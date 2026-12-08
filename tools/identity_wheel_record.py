@@ -544,9 +544,12 @@ def lane_seconds(paths):
 
 
 def _allocation():
-    """bindings/mojolearn/_allocation.py of this tree, loaded by path (the package is not imported here)."""
-    spec = importlib.util.spec_from_file_location("mojolearn_allocation_by_path",
-                                                  ROOT / "bindings" / "mojolearn" / "_allocation.py")
+    """tools/ops/allocation.py of this tree (lane old-python-tools moved it out of the old package), loaded by path;
+    its byte copy bindings/mojolearn/_allocation.py only until that move is merged into this tree."""
+    path = ROOT / "tools" / "ops" / "allocation.py"
+    if not path.exists():
+        path = ROOT / "bindings" / "mojolearn" / "_allocation.py"
+    spec = importlib.util.spec_from_file_location("mojolearn_allocation_by_path", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module

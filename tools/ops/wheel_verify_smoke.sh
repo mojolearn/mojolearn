@@ -95,7 +95,9 @@ elif [ "$SIDE" = gpu ]; then
   STEPS=${STEPS:-install,imports,core-verify,test-deps,tests,adapters}
   GPU_FLAG=--gpu
 else
-  STEPS=${STEPS:-install,imports,core-verify,frames,test-deps,tests,adapters}
+  # (lane verify-in-core: `frames`, the census of Python frames inside the OLD package's calls driven by the old
+  # harness's lanes, is no longer a default step: AGENTS.md "The old Python-only code is not used")
+  STEPS=${STEPS:-install,imports,core-verify,test-deps,tests,adapters}
   GPU_FLAG=
 fi
 #: the pandas and torch boundary tests and the torch adapter tests (bindings/mojolearn/tests: 20 files importorskip
