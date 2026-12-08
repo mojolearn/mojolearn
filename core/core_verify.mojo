@@ -87,6 +87,9 @@ from core.member_abi import (
 )
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_labels import MEMBER_CLASSES_LABELS
+# lane verify-forms: the fit on a lane's own arrays (VerifyLane.fit_arrays): y as held, a 2-D y's rank bit
+from core.member_labels import MEMBER_CLASSES_GIVEN
+from core.member_present import MEMBER_Y_MATRIX
 from core.member_schema_table import SCHEMA_HASH
 from core.member_schema import schema_find
 from core.member_schema_cache import schema_estimator_ref
@@ -125,6 +128,7 @@ from core.member_state_ops import member_state_outputs
 from std.atomic import Atomic, Ordering
 from std.ffi import c_int, external_call
 from std.time import perf_counter_ns
+from std.os import getenv  # lane rt2: MOJOLEARN_VERIFY_TRACE, read once per run (`_outcomes_of`)
 from core.verify_types import VERIFY_PORT_MARK
 # lane core-verify-commands: the selection, the repeats, the same-run equality and the challenge's bump
 from core.verify_types import VERIFY_OUTCOME_UNSTABLE, VERIFY_REPEATS_MAX
@@ -599,6 +603,10 @@ def _fixture_fit_digest(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut
     method), then the digest of the fitted state by the core's digest, or (lane VERIFY-COVER) of its one call's
     outputs (`_call_digest`), or (interface version 13) of its MULTI-CALL run (`_calls_digest`). Under
     VERIFY_FLAG_TAMPER one input word is changed: the fit's first, else the call's X, else the calls' first array."""
+    if len(lane.fit_arrays) > 0:
+        # lane verify-forms: the fit on the lane's own arrays, its fit output digested (`_own_fit_digest`; the
+        # generator gives such a lane no call, no calls and no fixture fit). One length test for every other lane
+        return _own_fit_digest(entry, index, lane, tamper)
     var calls = lane.call_method.byte_length() > 0
     var multi = len(lane.calls) > 0 and not lane.calls_first
     var call_reads = (calls and lane.call_input != VERIFY_INPUT_NONE) or multi
@@ -616,6 +624,75 @@ def _fixture_fit_digest(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut
     if not calls:
         return member_digest_hex(entry[].plan, entry[].record, entry[].state)
     return _call_digest(entry, index, lane, fx, tamper and not tampered, handle)
+
+
+def _own_fit_digest(entry: MemberStatePtr, index: Int, lane: VerifyLane, tamper: Bool) raises -> String:
+    """lane verify-forms (2026-12-08; VerifyLane.fit_arrays; coverage round 4's "not covered": the core verify fitted
+    label transformers on class codes only and ran no fit output, so MultiLabelBinarizer's classes=, LabelBinarizer's
+    2-D indicator y and TargetEncoder's cv, which only fit_transform reads, had no lane): the lane's own state fitted
+    through `lane.fit_method` on the lane's OWN case arrays ("X", and "y" as the caller holds it: raw labels, an
+    indicator matrix, targets), as the C library's mojolearn_member_call_named runs a fit output into the caller's
+    dst (capi/mojolearn_core_capi.mojo, lane lack-b2 W4: `call.fit_output`, `call.dst`, y routed by the core with
+    MEMBER_CLASSES_GIVEN, then `member_state_fit` with MEMBER_OP_FIT). The digest: the fit output's (a dst of the
+    lane's `fit_dst_shape` / `fit_dst_dtype`) by `result_digest_hex` under "<class>.<method>" (as `_call_digest`
+    digests a call's outputs), or the fitted state's for a method without a fit_output. Under VERIFY_FLAG_TAMPER the
+    first numeric word of the first array is moved (`_bump_first`; a lane lists y first to tamper with a label).
+    Modelled on `_make_fit_arrays` (the views of case arrays) and `_call_digest`. Once per such lane run."""
+    ref e = schema_estimator_ref(index)[]
+    var m = schema_method_find(e, lane.fit_method)
+    if m < 0:
+        raise Error("RuntimeError: " + _WORDS + e.name + " has no method " + lane.fit_method)
+    if e.methods[m].op != MEMBER_OP_FIT:
+        raise Error("RuntimeError: " + _WORDS + lane.name + "'s fit_method " + lane.fit_method + " is no fit")
+    var fit_output = e.methods[m].fit_output
+    var own = lane.fit_arrays.copy()
+    if tamper and not _bump_first(own, lane.bump):
+        raise Error("ValueError: " + _WORDS + lane.name + "'s fit arrays hold no numeric word to tamper with")
+    var x_at = -1
+    var y_at = -1
+    for k in range(len(own)):  # small-loop(the lane's fit arrays: X and y)
+        if own[k].key == "X":
+            x_at = k
+        elif own[k].key == "y":
+            y_at = k
+    var call = MemberCall(entry[].plan.route, entry[].state)
+    var n = 0  # X's rows and columns (0 0: a label-only fit, as `_fixture_fit` hands LabelBinarizer's)
+    var d = 0
+    if x_at >= 0 and len(own[x_at].shape) >= 1:
+        n = Int(own[x_at].shape[0])
+        d = Int(own[x_at].shape[1]) if len(own[x_at].shape) == 2 else 1
+        call.x = _view(Int(own[x_at].bytes.unsafe_ptr()), n, d, own[x_at].dtype)
+    if y_at >= 0 and len(own[y_at].shape) >= 1:
+        var y_rows = Int(own[y_at].shape[0])
+        var y_cols = Int(own[y_at].shape[1]) if len(own[y_at].shape) == 2 else 1
+        var y_word = own[y_at].dtype
+        if len(own[y_at].shape) == 2:
+            y_word = y_word | MEMBER_Y_MATRIX  # a 2-D y is a matrix (LabelBinarizer's indicator), as an adapter marks it
+        call.y = _view(Int(own[y_at].bytes.unsafe_ptr()), y_rows, y_cols, y_word)
+        call.classes = MEMBER_CLASSES_GIVEN  # routed by the fit method's schema inputs in core (labels, targets)
+    call.weights = MemberMatrix()
+    call.flags = 0
+    call.fit_output = 0
+    var dst = List[UInt8]()
+    var out_rows = 0
+    var out_cols = 0
+    if fit_output != 0:
+        if lane.fit_dst_dtype < 0 or len(lane.fit_dst_shape) == 0 or len(lane.fit_dst_shape) > 2:
+            raise Error("RuntimeError: " + _WORDS + lane.name + "'s " + lane.fit_method + " writes a fit output: the "
+                + "lane gives its dst's shape (rank 1 or 2) and dtype")
+        out_rows = Int(lane.fit_dst_shape[0])
+        out_cols = Int(lane.fit_dst_shape[1]) if len(lane.fit_dst_shape) == 2 else 0
+        dst = List[UInt8](length=out_rows * max(out_cols, 1) * _element_width(lane.fit_dst_dtype), fill=UInt8(0))
+        call.fit_output = fit_output
+        call.dst = _view(Int(dst.unsafe_ptr()), out_rows, max(out_cols, 1), lane.fit_dst_dtype)
+    member_state_fit(entry, call, MEMBER_OP_FIT, n, d, lane.fit_keys, _scratch_values(lane.fit_values))
+    _ = len(own)  # the fit read the arrays through its views: alive past it (AGENTS.md part 6)
+    if fit_output == 0:
+        _ = len(dst)
+        return member_digest_hex(entry[].plan, entry[].record, entry[].state)
+    var kept = List[ResultArray]()
+    kept.append(ResultArray(String("output"), lane.fit_dst_dtype, len(lane.fit_dst_shape), out_rows, out_cols, dst^))
+    return result_digest_hex(e.name + "." + lane.fit_method, kept)
 
 
 def _made(name: String, keys: List[String], values: List[SchemaValue]) raises -> Int:
@@ -1883,8 +1960,21 @@ def _outcome_of(lane: VerifyLane, tamper: Bool, made: Int) -> VerifyOutcome:
         return VerifyOutcome(VERIFY_OUTCOME_REFUSED, String(""), lane.expected.copy(), String(error))
 
 
+def _trace_lane(which: Int, what: StaticString):
+    """Lane rt2 (the verify part's segmentation fault, smokes cfcc7709c5 and ab258b816e, right after "verify column":
+    inside the parallel run): with MOJOLEARN_VERIFY_TRACE=1 (read ONCE per run, `_outcomes_of`) each lane's phase
+    printed and FLUSHED before it runs, so a crash names its lane and its phase (pool construct, pool fit, serial). No
+    trace: never called (one Bool test per lane). Never raises."""
+    var name = String("?")
+    try:
+        name = verify_lane_name(which)
+    except:
+        pass
+    print("mojolearn verify trace:", what, which, name, flush=True)
+
+
 def _parallel_outcome(which: Int, tamper: Bool, mut deferred: Bool, mut kept: Int, mut same_as: String,
-                      bump: Int = 1) -> VerifyOutcome:
+                      bump: Int = 1, trace: Bool = False) -> VerifyOutcome:
     """A pool task's lane (module note, PARALLEL PLAN): an estimator lane of a GIL_FREE kind runs here; any other
     lane is left for the serial pass (`deferred`). The kind is known only once a state exists (a construction is safe
     on any thread, capi/mojolearn_core.h THREADS): a GIL_FREE lane's state is the one its digest fits, and a lane
@@ -1908,6 +1998,8 @@ def _parallel_outcome(which: Int, tamper: Bool, mut deferred: Bool, mut kept: In
             return VerifyOutcome()
         var family = schema_estimator_ref(index)[].family
         var none = List[Int]()  # no earlier makes (`builds` is False): no allocation
+        if trace:
+            _trace_lane(which, "pool construct")
         var handle = _estimator_state(lane, none)
         var free_kind = False
         try:
@@ -1918,7 +2010,12 @@ def _parallel_outcome(which: Int, tamper: Bool, mut deferred: Bool, mut kept: In
             kept = handle  # the serial pass fits it on the calling thread
             return VerifyOutcome()
         deferred = False
-        return _outcome_of(lane, tamper, handle)
+        if trace:
+            _trace_lane(which, "pool fit and digest")
+        var got = _outcome_of(lane, tamper, handle)
+        if trace:
+            _trace_lane(which, "pool done")
+        return got^
     except:
         # anything refused here (the table, the construction) is run again, and reported, by the serial pass
         deferred = True
@@ -1978,15 +2075,19 @@ def _outcomes_of(selected: List[Int], tamper: Bool, bump: Int) raises -> List[Ve
     var pooled_at = Int(pooled.unsafe_ptr())
     var selected_at = Int(selected.unsafe_ptr())
     var sames_at = Int(sames.unsafe_ptr())
+    # lane rt2: the run's trace switch, read once per run (module note of `_trace_lane`); no product decision reads it
+    var trace = String(getenv("MOJOLEARN_VERIFY_TRACE", "")) == "1"
+    if trace:
+        print("mojolearn verify trace: pool of", len(pooled), "estimator lanes,", n, "selected", flush=True)
 
     def task(u: Int) {imm out_at, imm later_at, imm made_at, imm pooled_at, imm selected_at, imm sames_at, imm tamper,
-                      imm bump}:
+                      imm bump, imm trace}:
         var i = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pooled_at)[u]
         var k = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=selected_at)[i]
         var deferred = True
         var kept = 0
         var same = String("")
-        var got = _parallel_outcome(k, tamper, deferred, kept, same, bump)
+        var got = _parallel_outcome(k, tamper, deferred, kept, same, bump, trace)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=made_at)[i] = kept
         MutPointer[String, MutUntrackedOrigin](unsafe_from_address=sames_at)[i] = same^
         if not deferred:
@@ -1995,8 +2096,12 @@ def _outcomes_of(selected: List[Int], tamper: Bool, bump: Int) raises -> List[Ve
 
     # the estimator lanes only: a function lane is never GIL_FREE (module note)
     host_parallelize(task, len(pooled))
+    if trace:
+        print("mojolearn verify trace: pool joined", flush=True)
     for i in range(n):  # driver-loop: over the lanes the pool left (kinds without GIL_FREE, METAs, functions)
         if later[i] != 0:
+            if trace:
+                _trace_lane(selected[i], "serial")
             try:
                 var lane = verify_lane(selected[i])
                 lane.bump = bump
@@ -2016,6 +2121,8 @@ def _outcomes_of(selected: List[Int], tamper: Bool, bump: Int) raises -> List[Ve
     _ = len(pooled)  # read through pooled_at by the tasks
     _ = len(selected)  # read through selected_at by the tasks
     _ = len(sames)  # written through sames_at by the tasks
+    if trace:
+        print("mojolearn verify trace: serial pass done", flush=True)
     if not tamper:
         # audit-move-b: the same-run equality judges honest runs only. Under a tamper (or a challenge's bump) the
         # pass would turn a lane that failed to see its own moved input (its digest still the reference: MATCHED)

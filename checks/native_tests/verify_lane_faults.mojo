@@ -114,5 +114,37 @@ def test_verify_graph_lanes() raises:
         _matched(names[i])
 
 
+def test_seed_unseeded_model_fit() raises:
+    # round 4 (the seeds decision): an unseeded MLPClassifier fit is the fixed group's: its reference, and the same
+    # digest twice (seed.mlp_unseeded_again's same_as, judged inside the second lane's run)
+    _matched(String("seed.mlp_unseeded"))
+    _matched(String("seed.mlp_unseeded_again"))
+
+
+def test_runtime_fixes() raises:
+    # round 4: today's runtime fixes that changed a result, each caught by its own lane (lane coverage round 4)
+    var names: List[String] = [
+        "IPWEstimator", "DRLearner", "SLearner", "TLearner", "XLearner", "NearestNeighborMatch",
+        "parallel_preprocessing.transform_scaler", "UNet", "SGD", "Adam", "AdamW", "RMSprop", "Adagrad", "Lion",
+        "Adafactor", "LAMB", "Adamax", "NAdam", "Mamba1Block", "Mamba2Block", "Mamba3Block", "TransformerBlock",
+        "SmallByteLanguageModelTrainer", "LanguageModelInference", "Embedding.forward",
+        # parity-large-a's restored behaviours with a lane (G02, G05)
+        "ParallelQueries.radius_self", "chem.morgan_fingerprint",
+        # G07 (lane verify-forms): the fingerprint fit's rows, a make fitted on its own uint8 fit_arrays
+        "NearestNeighbors.tanimoto"]
+    for i in range(len(names)):  # small-loop(the lanes, one run each)
+        _matched(names[i])
+
+
+def test_fit_output_lanes() raises:
+    # lane verify-forms (2026-12-08): the fit on a lane's own arrays through fit_transform (core/core_verify.mojo
+    # `_own_fit_digest`): label transformers on raw labels and an indicator, TargetEncoder with a splitter as cv
+    var names: List[String] = [
+        "MultiLabelBinarizer.classes_fit_transform", "LabelBinarizer.indicator_fit_transform",
+        "LabelBinarizer.labels_fit_transform", "TargetEncoder.cv_splitter"]
+    for i in range(len(names)):  # small-loop(the four lanes, one run each)
+        _matched(names[i])
+
+
 def main() raises:
     TestSuite.discover_tests[__functions_in_module()]().run()

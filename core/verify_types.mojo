@@ -306,6 +306,18 @@ struct VerifyLane(Movable):
     # target 'targets', shuffle False) and gives it to the fit as `source`; 0 for every other lane. Written by the
     # generator from a lane's "fit_source": {"batch_size": k}.
     var source_batch: Int
+    # lane verify-forms (2026-12-08; coverage round 4's "not covered"): THE FIT ON THE LANE'S OWN ARRAYS. Non-empty
+    # `fit_arrays` ("X", "y": raw labels, a 2-D indicator, targets; the case-array data form of VerifyMake.fit_arrays):
+    # the lane's own state is fitted through `fit_method` on these arrays instead of its fixture, y handed as the
+    # caller holds it (MEMBER_CLASSES_GIVEN, routed by the core as the C library's call_named fit routes it; a 2-D y
+    # carries MEMBER_Y_MATRIX). When `fit_method` has a fit_output (fit_transform) the digest is that output's: written
+    # into a dst of `fit_dst_shape` / `fit_dst_dtype` (the caller's size, as capi/tests/smoke_p3prep.h sizes
+    # MultiLabelBinarizer.fit_transform's dst: a label transformer's or TargetEncoder's width is known only after the
+    # fit), or kept in a RESULT for a fit method that returns one (`fit_dst_dtype` -1); else the fitted state's. Empty
+    # for every other lane. Written by the generator from a lane's "fit_output".
+    var fit_arrays: List[VerifyArray]
+    var fit_dst_shape: List[Int64]
+    var fit_dst_dtype: Int
 
     def __init__(out self, var name: String, kind: Int, var expected: String, gpu_only: Bool):
         self.name = name^
@@ -355,6 +367,9 @@ struct VerifyLane(Movable):
         self.expect_atol = 0.0
         self.needs_float64 = False
         self.source_batch = 0
+        self.fit_arrays = List[VerifyArray]()  # lane verify-forms: empty, no allocation, for every other lane
+        self.fit_dst_shape = List[Int64]()
+        self.fit_dst_dtype = -1
 
     def builds(self) -> Bool:
         """The lane makes other states first, or hands its state a grid, or runs several calls, or writes its shard

@@ -88,12 +88,22 @@ static int64_t nnscvi_latent(int64_t family, int64_t state, float *out) {
 static void nnscvi_fit_case(void) {
     char a[128], b[128], c[128], s[128];
     int64_t fa = -1, fb = -1, fc = -1, fs = -1;
-    NNSCVI_STEP("new x4");
-    int64_t ea = nnscvi_new(0, &fa), eb = nnscvi_new(0, &fb), ec = nnscvi_new(1, &fc), es = nnscvi_new(0, &fs);
-    NNSCVI_STEP("dense fits and digests");
+    /* (rt2) one step per C call here: the crash of ab258b816e came before any line this part printed */
+    NNSCVI_STEP("new a");
+    int64_t ea = nnscvi_new(0, &fa);
+    NNSCVI_STEP("new b");
+    int64_t eb = nnscvi_new(0, &fb);
+    NNSCVI_STEP("new c (random_state=1)");
+    int64_t ec = nnscvi_new(1, &fc);
+    NNSCVI_STEP("new s");
+    int64_t es = nnscvi_new(0, &fs);
+    NNSCVI_STEP("dense fit a");
     CHECK(nnscvi_fit(fa, ea) == 0, "SCVI.fit(counts): %s", last_error());
+    NNSCVI_STEP("dense fit b");
     CHECK(nnscvi_fit(fb, eb) == 0, "the same fit again: %s", last_error());
+    NNSCVI_STEP("dense fit c");
     CHECK(nnscvi_fit(fc, ec) == 0, "SCVI(random_state=1).fit: %s", last_error());
+    NNSCVI_STEP("digests a b c");
     nnscvi_digest(fa, ea, a, sizeof a);
     nnscvi_digest(fb, eb, b, sizeof b);
     nnscvi_digest(fc, ec, c, sizeof c);
@@ -180,6 +190,7 @@ static void nnscvi_refusal_case(void) {
         if (e) mojolearn_member_free(f, e);
     }
     /* a query before fit (:633-634), and indices given (:295-297) */
+    NNSCVI_STEP("refusals: a query before fit, then indices");
     {
         int64_t f = -1, result = 0;
         double value = 0;
@@ -203,6 +214,7 @@ static void nnscvi_refusal_case(void) {
 static void nnscvi_save_load_case(void) {
     int64_t f = -1, lf = -1, loaded = 0, result = 0;
     double value = 0;
+    NNSCVI_STEP("save case: new, fit, latent");
     int64_t e = nnscvi_new(0, &f);
     CHECK(nnscvi_fit(f, e) == 0, "SCVI.fit: %s", last_error());
     float before[NNSCVI_N * NNSCVI_K], after[NNSCVI_N * NNSCVI_K];

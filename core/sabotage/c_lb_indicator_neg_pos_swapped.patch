@@ -1,0 +1,12 @@
+diff --git a/core/prep_member.mojo b/core/prep_member.mojo
+--- a/core/prep_member.mojo
++++ b/core/prep_member.mojo
+@@ -6355,7 +6355,7 @@
+     _label_c_indicator_check(y.data, y.rows * y.cols)
+     slot[].clear()
+     slot[].features = K
+-    slot[].scalars = [Float64(K), Float64(PREP_LABEL_C_FORM), neg, pos]
++    slot[].scalars = [Float64(K), Float64(PREP_LABEL_C_FORM), pos, neg]  # SABOTAGE coverage-c-lb-indicator-neg-pos-swapped (lane verify-forms, 2026-12-08): an indicator-fitted LabelBinarizer keeps neg_label and pos_label swapped (every column)
+     slot[].anchor = List[Float32](length=1, fill=Float32(0))
+     MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(slot[].anchor.unsafe_ptr()))[0] = Int32(
+         _LABEL_Y_MULTILABEL_CODE)

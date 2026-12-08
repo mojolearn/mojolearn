@@ -1,0 +1,12 @@
+diff --git a/causal/causal_member.mojo b/causal/causal_member.mojo
+--- a/causal/causal_member.mojo
++++ b/causal/causal_member.mojo
+@@ -1127,7 +1127,7 @@
+         var out: List[Float64] = [res.att.estimate, res.att.stderr]
+         _result_scalars(slot, out)
+         return
+-    slot[].result.append(CausalBlock(Int(tw.unsafe_ptr()), MEMBER_I64, 1, m))
++    slot[].result.append(CausalBlock(Int(cw.unsafe_ptr()), MEMBER_I64, 1, m))  # SABOTAGE coverage-c-match-pairs-swapped (lane coverage, 2026-12-08): match's treated_index answers the control rows (every column)
+     slot[].result.append(CausalBlock(Int(cw.unsafe_ptr()), MEMBER_I64, 1, m))
+     _ = len(tw)  # lane rt-seq: alive past the result's copies
+     _ = len(cw)

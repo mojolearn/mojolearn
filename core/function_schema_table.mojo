@@ -50,7 +50,7 @@ from core.function_call import (
 
 comptime FUNCTION_SCHEMA_COUNT = 541
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`: the manifest covers the functions).
-comptime FUNCTION_SCHEMA_HASH = 18231724235160637
+comptime FUNCTION_SCHEMA_HASH = 634069896923650916
 # The table index of each function (by its public path).
 comptime FUNCTION_INDEX_REFINE = 0
 comptime FUNCTION_INDEX_KNN_GRAPH = 1
@@ -18843,6 +18843,7 @@ def _layout_1() -> FunctionLayout:
     o1.capacity_slot = 10
     o1.dim0 = 0
     o1.dim1 = 2
+    o1.positions = True
     lay.outputs.append(o1^)
     lay.devices = 3
     lay.modes = 3
@@ -26989,6 +26990,7 @@ def _layout_72() -> FunctionLayout:
     lay.arrays.append(a0^)
     var o0 = FunctionOutputSpec(String("members"), 1, 3, 1, 2)
     o0.dim0 = 0
+    o0.positions = True
     lay.outputs.append(o0^)
     var o1 = FunctionOutputSpec(String("offsets"), 2, 3, 1, 3)
     o1.bound_dim = 0
@@ -27107,6 +27109,7 @@ def _layout_73() -> FunctionLayout:
     lay.arrays.append(a0^)
     var o0 = FunctionOutputSpec(String("picks"), 1, 3, 1, 2)
     o0.dim0 = 2
+    o0.positions = True
     lay.outputs.append(o0^)
     lay.devices = 3
     lay.modes = 3
@@ -33029,6 +33032,7 @@ def _layout_126() -> FunctionLayout:
     o1.capacity_slot = 10
     o1.dim0 = 0
     o1.dim1 = 4
+    o1.positions = True
     lay.outputs.append(o1^)
     lay.devices = 3
     lay.modes = 3
@@ -53547,6 +53551,7 @@ def _layout_310() -> FunctionLayout:
     o0.capacity_slot = 6
     o0.bound_dim = 0
     o0.bound_mul_dim = 1
+    o0.positions = True
     o0.count_output = 4
     o0.count_at = 0
     lay.outputs.append(o0^)
@@ -53559,6 +53564,7 @@ def _layout_310() -> FunctionLayout:
     var o2 = FunctionOutputSpec(String("test"), 2, 3, 1, 3)
     o2.capacity_slot = 8
     o2.bound_dim = 0
+    o2.positions = True
     o2.count_output = 4
     o2.count_at = 2
     lay.outputs.append(o2^)
@@ -69678,6 +69684,7 @@ def _layout_440() -> FunctionLayout:
     var o0 = FunctionOutputSpec(String("indices"), 1, 2, 1, 4)
     o0.capacity_slot = 17
     o0.dim0 = 1
+    o0.positions = True
     lay.outputs.append(o0^)
     lay.devices = 3
     lay.modes = 3

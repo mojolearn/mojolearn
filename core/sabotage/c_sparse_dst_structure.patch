@@ -1,0 +1,12 @@
+diff --git a/core/sparse_admit.mojo b/core/sparse_admit.mojo
+--- a/core/sparse_admit.mojo
++++ b/core/sparse_admit.mojo
+@@ -213,7 +213,7 @@
+             d.data_dtype != MEMBER_I64):
+         raise Error("TypeError: mojolearn core: " + est + " X's data are float32, float64, int32 or int64 (dtype "
+             + String(d.data_dtype) + " given)")
+-    if structure and ((d.pointers == 0 and d.pointer_count() > 0) or (d.nnz > 0 and d.indices == 0)):
++    if (d.pointers == 0 and d.pointer_count() > 0) or (d.nnz > 0 and d.indices == 0):  # SABOTAGE coverage-c-sparse-dst-structure (lane coverage, 2026-12-08): a SAME output's values-only dst refused for its NULL pointers / indices (every column)
+         raise Error("TypeError: mojolearn core C API: a sparse X names its pointers and indices arrays (NULL given)")
+     return d^
+

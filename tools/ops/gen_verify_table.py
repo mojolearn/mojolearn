@@ -246,6 +246,9 @@ def verify_lane_lines(v, name):
         if mk.get("fit"):
             # p1b V1 (lane wire-gen): the make is fitted on the lane's fixture before it is passed on
             lines.append("    %s.fit = True" % var)
+            # lane coverage (2026-12-08): fitted on its own case arrays instead of the fixture (core `_makes`)
+            for a in mk.get("fit_arrays") or []:
+                lines.append(array_line(var, "fit_arrays", a, w))
         lines.append("    lane.makes.append(%s^)" % var)
     if v["estimator"] != name:
         lines.append("    lane.estimator = String(%s)" % mojo_string(v["estimator"]))
@@ -300,6 +303,17 @@ def verify_lane_lines(v, name):
         # lane core-asks: the fit reads a BatchSource of the fixture's rows (core/verify_types.mojo
         # VerifyLane.source_batch, core/core_verify.mojo `_fixture_fit_source`)
         lines.append("    lane.source_batch = %d" % int(v["fit_source"]))
+    fo = v.get("fit_output")
+    if fo:
+        # lane verify-forms (2026-12-08): the lane fitted through its fit_method (fit_transform) on its own arrays, the
+        # fit output digested (core/verify_types.mojo VerifyLane.fit_arrays / fit_dst_shape / fit_dst_dtype,
+        # core/core_verify.mojo `_own_fit_digest`); nothing written for any other lane
+        for a in fo["arrays"]:
+            lines.append(array_line("lane", "fit_arrays", a, name))
+        if fo.get("dst"):
+            lines.append("    lane.fit_dst_dtype = %d" % DTYPE_CODES[fo["dst"]["dtype"]])
+            lines.append("    lane.fit_dst_shape = _shape([%s])" % ", ".join(
+                "Int64(%d)" % int(e) for e in fo["dst"]["shape"]))
     if v.get("needs_float64"):
         # genfix5 (seq-dtypes W6): a float64 lane is NOT_ON_COLUMN on the Apple GPU column, which has no float64
         # (core/verify_types.mojo VerifyLane.needs_float64, core/core_verify.mojo `_needs_float64_here`)

@@ -43,7 +43,7 @@ from core.native_json_value import (
 )
 from core.member_schema_text import schema_float_repr
 from std.math import nan
-from core.member_state_table import member_state_find, MEMBER_STATE_LIBRARY
+from core.member_state_table import member_state_find, member_state_find_held, MEMBER_STATE_LIBRARY
 from core.member_host_door import member_host_nested
 
 #: the wire and core kind of a nested value (C MOJOLEARN_VALUE_TREE; WIRING: decoded by capi `_c_named`)
@@ -316,6 +316,23 @@ def tree_nested_of(handle: Int64) -> SchemaNested:
         return SchemaNested()
     try:
         var entry = member_state_find(Int(handle))
+        if entry[].library != MEMBER_STATE_LIBRARY:
+            return SchemaNested()
+        return member_host_nested(entry[].plan, entry[].state, entry[].record, Int(handle))
+    except:
+        return SchemaNested()
+
+
+def tree_nested_of_held(handle: Int64) -> SchemaNested:
+    """`tree_nested_of`, and also a state whose free was DEFERRED because a holder holds it (lane rt2: a conformal
+    class's caller-freed estimator, core/member_state_table.mojo `member_state_find_held`). ONLY for a handle the
+    holder's own record already names (its set_params sends that value again, core/member_host_params.mojo
+    `_refreshed`): a handle a caller gives anew stays `tree_nested_of`'s strict rule. Once per nested state of a
+    value sent again by set_params."""
+    if handle <= 0:
+        return SchemaNested()
+    try:
+        var entry = member_state_find_held(Int(handle))
         if entry[].library != MEMBER_STATE_LIBRARY:
             return SchemaNested()
         return member_host_nested(entry[].plan, entry[].state, entry[].record, Int(handle))

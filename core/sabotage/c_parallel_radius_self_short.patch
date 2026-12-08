@@ -1,0 +1,12 @@
+diff --git a/core/parallel_member.mojo b/core/parallel_member.mojo
+--- a/core/parallel_member.mojo
++++ b/core/parallel_member.mojo
+@@ -593,7 +593,7 @@
+         if method != 2:
+             raise Error("TypeError: mojolearn core: ParallelQueries.query takes X for method '"
+                         + _query_method_name(method) + "' (X=None queries the fitted rows for radius_neighbors only)")
+-        x = _export_named(entry, _NB_BLOCK_POINTS)
++        x = MemberMatrix(_export_named(entry, _NB_BLOCK_POINTS).data, _export_named(entry, _NB_BLOCK_POINTS).rows - 1, _export_named(entry, _NB_BLOCK_POINTS).cols)  # SABOTAGE coverage-c-parallel-radius-self-short (lane coverage, 2026-12-08): X=None queries the fitted rows one row short (every column)
+         if not x.given() or x.dtype != MEMBER_F32:
+             raise Error("ValueError: fit the estimator before querying")
+     var rows = x.rows

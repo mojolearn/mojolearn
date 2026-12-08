@@ -94,7 +94,7 @@ from core.member_host_door import member_host_nested
 from core.member_schema import schema_find
 from core.member_param_tree import (
     SCHEMA_VALUE_TREE, member_param_json_texts, tree_grid_entries, tree_grid_value, tree_grid_listed, tree_nested_of,
-    tree_param_groups, TreeGroup,
+    tree_nested_of_held, tree_param_groups, TreeGroup,
 )
 from core.member_parsnip import parsnip_translate
 
@@ -637,15 +637,26 @@ def _newest_entry(handle: Int) raises -> MemberStatePtr:
     return entry
 
 
-def _refreshed(value: SchemaValue) -> SchemaValue:
+def _refreshed(value: SchemaValue, base_keys: List[String], base_values: List[SchemaValue], key: String) -> SchemaValue:
     """An ESTIMATOR / ESTIMATOR_LIST value with each nested description read anew (a nested state's set_params changed
-    it); any other value as it is. Once per value sent again."""
+    it); any other value as it is. Once per value sent again. Lane rt2 (smoke_wire6.h:116): a handle the state's own
+    record already names under `key` (`base_keys` / `base_values`) resolves through `tree_nested_of_held`, so a
+    conformal class's estimator its C caller freed (the free deferred while the class holds it) is still the value
+    `estimator__x` sends again; was `tree_nested_of` for every handle, which refused that held state "names state
+    <h>, which is not a live estimator state". A handle given anew keeps the strict rule."""
     if value.kind != SCHEMA_VALUE_ESTIMATOR and value.kind != SCHEMA_VALUE_ESTIMATOR_LIST:
         return value.copy()
+    var kept = _at(base_keys, key)
     var out = value.copy()
     out.nested = List[SchemaNested]()
     for p in range(len(value.handles)):  # small-loop(the nested states of one value)
-        var nested = tree_nested_of(value.handles[p])
+        var own = False
+        if kept >= 0 and value.handles[p] > 0:
+            for q in range(len(base_values[kept].handles)):  # small-loop(the nested states the record names: 1 to 3)
+                if base_values[kept].handles[q] == value.handles[p]:
+                    own = True
+                    break
+        var nested = tree_nested_of_held(value.handles[p]) if own else tree_nested_of(value.handles[p])
         if value.handles[p] <= 0:
             nested.handle = value.handles[p]
         out.nested.append(nested^)
@@ -669,10 +680,10 @@ def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRec
         if _has_param(schema, keys[i]):
             var at = _at(given_keys, keys[i])
             if at >= 0:
-                given_values[at] = _refreshed(values[i])
+                given_values[at] = _refreshed(values[i], base_keys, base_values, keys[i])
             else:
                 given_keys.append(keys[i].copy())
-                given_values.append(_refreshed(values[i]))
+                given_values.append(_refreshed(values[i], base_keys, base_values, keys[i]))
             continue
         # a named member replaced whole (scikit-learn's set_params(lr=LogisticRegression(C=2)), or 'drop')
         var member = _member_value(schema, base_keys, base_values, keys[i])
@@ -683,7 +694,7 @@ def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRec
         var at = _at(given_keys, param)
         if at < 0:
             given_keys.append(param.copy())
-            given_values.append(_refreshed(base_values[member]))
+            given_values.append(_refreshed(base_values[member], base_keys, base_values, param))
             at = len(given_keys) - 1
         var p = _member_position(given_values[at], keys[i])
         if p < 0:

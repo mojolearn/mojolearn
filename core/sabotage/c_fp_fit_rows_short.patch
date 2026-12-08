@@ -1,0 +1,12 @@
+diff --git a/core/neighbors_member.mojo b/core/neighbors_member.mojo
+--- a/core/neighbors_member.mojo
++++ b/core/neighbors_member.mojo
+@@ -1118,7 +1118,7 @@
+     _release_index(slot)
+     slot[].points = List[Float32](length=max((bytes + 3) // 4, 1), fill=Float32(0.0))
+     unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(slot[].points.unsafe_ptr())),
+-                  src=_U8P(unsafe_from_address=fx.address), count=bytes)
++                  src=_U8P(unsafe_from_address=fx.address), count=bytes - 1)  # SABOTAGE coverage-c-fp-fit-rows-short (lane coverage, 2026-12-08): the fingerprint fit keeps its rows one byte short (the last row's last byte 0; every column)
+     _ = len(fx.held)  # read by the copy above
+     slot[].points_addr = Int(slot[].points.unsafe_ptr())
+     slot[].fold_base = 0

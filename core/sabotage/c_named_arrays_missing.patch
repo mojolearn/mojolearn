@@ -1,0 +1,12 @@
+diff --git a/core/member_schema.mojo b/core/member_schema.mojo
+--- a/core/member_schema.mojo
++++ b/core/member_schema.mojo
+@@ -2227,7 +2227,7 @@
+         # own signature refuses SGD() before any C call)
+         # (lane rt-seq found the same cause from CausalLMState(...) made by name then load_layers: p3lm3c)
+         if (e.params[j].required and given[j] < 0 and e.params[j].reads != SCHEMA_PARAM_GRID
+-                and e.params[j].reads != SCHEMA_NAMED_ARRAYS):
++                and e.params[j].reads == SCHEMA_NAMED_ARRAYS):  # SABOTAGE coverage-c-named-arrays-missing (lane coverage, 2026-12-08): a named_arrays / held_arrays param (an optimizer's params, a block's weights) counted missing at NEW (every column)
+             raise Error("TypeError: " + _callable(e) + "() missing 1 required positional argument: '"
+                 + e.params[j].name + "'")
+

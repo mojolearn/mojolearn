@@ -1339,3 +1339,64 @@ checks/native_tests/verify_lane_faults.mojo	core/sabotage/search_nested_key_drop
 # parity-c-split-listed-sides: core/msel_split_spec_run.mojo msel_listed_sides_of_words train and test swapped;
 # _IterableCV.split, check_cv / split_descriptor and every search over explicit folds (lane _IterableCV)
 checks/native_tests/verify_lane_faults.mojo	core/sabotage/split_listed_sides.patch	# column: cpu
+
+# ---- coverage-c3 (lane coverage round 4, 2026-12-08)
+# coverage-c-seed-none-model-entropy: core/seed_none.mojo:45 SEED_NONE_MODEL's bit cleared (a model fit's None seed read
+# from OS entropy); MLPClassifier (and every fit of the MODEL group). Caught by the verify lanes seed.mlp_unseeded /
+# seed.mlp_unseeded_again (digest and same_as) and by seed_none_check test_fixed_groups
+checks/native_tests/verify_lane_faults.mojo	core/sabotage/c_seed_none_model_entropy.patch	# column: cpu
+checks/native_tests/seed_none_check.mojo	core/sabotage/c_seed_none_model_entropy.patch
+# coverage-c-ipw-kept-short: causal/causal_member.mojo:762 kept_ mask copied n - 1 rows (every column); IPWEstimator.fit
+checks/native_tests/verify_lane_faults.mojo	causal/sabotage/c_ipw_kept_short.patch	# column: cpu
+# coverage-c-dr-folds-short: causal/causal_member.mojo:918 folds_ copied n - 1 rows (every column); DRLearner.fit
+checks/native_tests/verify_lane_faults.mojo	causal/sabotage/c_dr_folds_short.patch	# column: cpu
+# coverage-c-meta-coefs-narrow: causal/causal_member.mojo:1209 models_coef_ width - 1 (every column); SLearner, TLearner, XLearner.fit
+checks/native_tests/verify_lane_faults.mojo	causal/sabotage/c_meta_coefs_narrow.patch	# column: cpu
+# coverage-c-match-pairs-swapped: causal/causal_member.mojo:1130 treated_index answers the control rows (every column); NearestNeighborMatch.match
+checks/native_tests/verify_lane_faults.mojo	causal/sabotage/c_match_pairs_swapped.patch	# column: cpu
+# coverage-c-scaler-features-short: core/parallel_fn_entry.mojo:225 fitted features shape[0] - 1 (every column); parallel_preprocessing.transform_scaler
+checks/native_tests/verify_lane_faults.mojo	core/sabotage/c_scaler_features_short.patch	# column: cpu
+# coverage-c-embedding-table-word-early: sequence/nn_graph_layer_member.mojo:1902 packed table read one word early (every column); Embedding (weight), forward (lane Embedding.forward)
+checks/native_tests/verify_lane_faults.mojo	sequence/sabotage/c_embedding_table_word_early.patch	# column: cpu
+# coverage-c-unet-concat-source: autograd/sequential_describe.mojo:448 concat source b + 1 (every column); UNet
+checks/native_tests/verify_lane_faults.mojo	autograd/sabotage/c_unet_concat_source.patch	# column: cpu
+# coverage-c-named-arrays-missing: core/member_schema.mojo:2230 named/held_arrays param counted missing at NEW (every column); SGD, Adam, AdamW, RMSprop, Adagrad, Lion, Adafactor, LAMB, Adamax, NAdam, Mamba1Block, Mamba2Block, Mamba3Block, TransformerBlock
+checks/native_tests/verify_lane_faults.mojo	core/sabotage/c_named_arrays_missing.patch	# column: cpu
+# coverage-c-ignored-one-state-refused: core/member_schema.mojo:951 ignored param takes a list of states only (every column); SmallByteLanguageModelTrainer, LanguageModelInference (shape=ByteLanguageModelConfig)
+checks/native_tests/verify_lane_faults.mojo	core/sabotage/c_ignored_one_state_refused.patch	# column: cpu
+# coverage-c-parallel-radius-self-short: core/parallel_member.mojo:596 X=None radius_neighbors queries the fitted rows one row short (every column); ParallelQueries.query (lane ParallelQueries.radius_self)
+checks/native_tests/verify_lane_faults.mojo	core/sabotage/c_parallel_radius_self_short.patch	# column: cpu
+# coverage-c-graph-hs-isotope-swapped: chem/host_entry.mojo:220 a graph record's num_hs and isotope fields swapped (every column); chem.morgan_fingerprint, chem.path_fingerprint (graph-record molecules)
+checks/native_tests/verify_lane_faults.mojo	chem/sabotage/c_graph_hs_isotope_swapped.patch	# column: cpu
+# coverage-c-fp-fit-rows-short: core/neighbors_member.mojo `_fp_fit_rows` owned fingerprint rows one row short (every
+# column); NearestNeighbors metric='tanimoto' (lane NearestNeighbors.tanimoto: a make's fit_arrays, gen_member_schema
+# VERIFY_MAKE_KEYS "fit_arrays"; registered by lane verify-forms, 2026-12-08)
+checks/native_tests/verify_lane_faults.mojo	core/sabotage/c_fp_fit_rows_short.patch	# column: cpu
+# ---- verify-forms (lane verify-forms, 2026-12-08): the fit_output lanes (a lane fitted through fit_transform on its own
+# arrays, core/core_verify.mojo `_own_fit_digest`), driver test_fit_output_lanes
+# coverage-c-mlb-given-order-reversed: core/member_partial_classes.mojo:240 each given class answers the mirrored column
+# (every column); MultiLabelBinarizer classes= (lane MultiLabelBinarizer.classes_fit_transform)
+checks/native_tests/verify_lane_faults.mojo	core/sabotage/c_mlb_given_order_reversed.patch	# column: cpu
+# coverage-c-lb-indicator-neg-pos-swapped: core/prep_member.mojo:6358 an indicator-fitted LabelBinarizer keeps neg_label
+# and pos_label swapped (every column); LabelBinarizer 2-D y (lane LabelBinarizer.indicator_fit_transform)
+checks/native_tests/verify_lane_faults.mojo	core/sabotage/c_lb_indicator_neg_pos_swapped.patch	# column: cpu
+# coverage-core-label_encode (an existing arm, one more driver): core/label_encode.mojo class order permuted; the raw
+# int64 labels of lane LabelBinarizer.labels_fit_transform (20 and 21 swap their columns)
+checks/native_tests/verify_lane_faults.mojo	core/sabotage/coverage_label_encode.patch	# column: cpu
+# coverage-c-target-splits-train-short: core/prep_target_splits.mojo:113 a given splitter's train sides one row short
+# (every column); TargetEncoder cv=<splitter> fit_transform (lane TargetEncoder.cv_splitter)
+checks/native_tests/verify_lane_faults.mojo	core/sabotage/c_target_splits_train_short.patch	# column: cpu
+# Written, caught only by C smoke parts (no Mojo driver can reach them; not .checks rows): transformer/sabotage/
+# c_generate_ids_shift.patch (CausalLM.generate / stream, smoke_p3lm3.h:365: a CausalLM needs a checkpoint on disk),
+# capi/sabotage/c_index_base_not_applied.patch (the index base, smoke part index_base).
+# ---- verify-forms: three of lane coverage's C-smoke-only arms, now with a Mojo driver (lane verify-forms,
+# 2026-12-08; checks/native_tests/c_smoke_fixes_check.mojo, `# native-check: cpu`)
+# coverage-c-set-params-held-strict: core/member_host_params.mojo:658 a held nested estimator the caller freed refused
+# when its holder's value is sent again; SplitConformalRegressor.set_params (test_set_params_held_nested)
+checks/native_tests/c_smoke_fixes_check.mojo	core/sabotage/c_set_params_held_strict.patch
+# coverage-c-sparse-dst-structure: core/sparse_admit.mojo:216 a SAME output's values-only dst refused; every sparse
+# SAME output (test_sparse_dst_values_only)
+checks/native_tests/c_smoke_fixes_check.mojo	core/sabotage/c_sparse_dst_structure.patch
+# coverage-c-gp-kernel-spec-kind: gaussian_process/gp_member.mojo:1302 kernel_'s spec names the next kernel kind;
+# GaussianProcessRegressor / Classifier kernel_ (test_gp_kernel_handle)
+checks/native_tests/c_smoke_fixes_check.mojo	gaussian_process/sabotage/c_gp_kernel_spec_kind.patch

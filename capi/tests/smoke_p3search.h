@@ -418,7 +418,8 @@ static void ps_grid_n_estimators(int64_t state) {
  * ParameterGrid's order (param_n_estimators [0, 1]: the indexes of the values given), best_index_ at the larger mean
  * (the first among ties), and refit=True predicts as BaggingRegressor(Ridge(), n_estimators=<best>, random_state=0)
  * fitted on every row, bit for bit (scikit-learn's refit fits the best candidate's clone on all the data: the same
- * admission, the same member, the same seed). A nested 'estimator__alpha' key stays refused in words; a nested handle
+ * admission, the same member, the same seed). A nested 'estimator__max_depth' key is served (lane parity-large-c G17;
+ * test updated by lane rt2); a nested handle
  * freed before the search's fit is refused in words (each candidate is admitted from the base's nested handles). */
 static void ps_meta_grid_case(void) {
     int64_t tree_family = -1;
@@ -452,7 +453,11 @@ static void ps_meta_grid_case(void) {
           "every row", best ? 3 : 2);
     OK(mojolearn_member_free(lone_family, lone));
     OK(mojolearn_member_free(family, search));
-    /* a nested 'a__b' key: refused in words (owed: `_meta_candidate` over a re-made nested estimator) */
+    /* a nested 'a__b' key: SERVED (scikit-learn's GridSearchCV(BaggingRegressor(DecisionTreeRegressor()),
+       {'estimator__max_depth': [1, 2]}) clones the base and set_params the nested key per candidate; lane
+       parity-large-c G17 restored it in core/meta_admit_search.mojo `_nested_set`, verify lane
+       GridSearchCV.meta_base_nested). Lane rt2: was asserted refused (the stale words of audit-p3-e0b); the fit
+       passes, best_estimator_ is a whole META state and its nested max_depth is the best candidate's value. */
     bag = ps_bagging(tree, 0, 0, &bag_family);
     search = ps_search(MOJOLEARN_EST_GRIDSEARCHCV, bag, 0, NULL, NULL, NULL, NULL, NULL, &family);
     OK(mojolearn_member_free(bag_family, bag));
@@ -460,9 +465,35 @@ static void ps_meta_grid_case(void) {
     int64_t fk[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
     int64_t fi[2] = {1, 2};
     OK(mojolearn_estimator_grid(search, 0, "estimator__max_depth", 2, fk, depths, fi, NULL, NULL, NULL));
-    REFUSED(ps_fit(family, search), "a nested a__b key over a META base");
-    CHECK(strstr(last_error(), "a nested 'a__b' key in a parameter grid over a meta-estimator base") != NULL,
-          "the nested key words: %s", last_error());
+    OK(ps_fit(family, search));
+    double nested_at[2] = {-1.0, -1.0}, nested_best[1] = {0.0};
+    CHECK(ps_read(search, "cv_results_", "param_estimator__max_depth", nested_at, 2) == 2 && nested_at[0] == 0.0
+              && nested_at[1] == 1.0,
+          "param_estimator__max_depth [%g %g], expected [0 1]: %s", nested_at[0], nested_at[1], last_error());
+    CHECK(ps_read(search, "best_index_", "best_index_", nested_best, 1) == 1
+              && (nested_best[0] == 0.0 || nested_best[0] == 1.0),
+          "best_index_ of the nested grid: %s", last_error());
+    {
+        int64_t result = 0, best_handle = 0, best_family = -1, rows = 0, cols = 0, dtype = 0;
+        OK(mojolearn_estimator_result(search, "best_estimator_", &result));
+        OK(mojolearn_result_get(result, "best_estimator_", &best_handle, sizeof best_handle, MOJOLEARN_DTYPE_I64,
+                                &rows, &cols, &dtype));
+        OK(mojolearn_result_get(result, "family", &best_family, sizeof best_family, MOJOLEARN_DTYPE_I64, &rows, &cols,
+                                &dtype));
+        mojolearn_result_free(result);
+        CHECK(best_handle != 0 && best_family == bag_family, "best_estimator_ %lld of family %lld (BaggingRegressor's "
+              "%lld)", (long long)best_handle, (long long)best_family, (long long)bag_family);
+        if (best_handle != 0) {
+            int64_t kind = -1;
+            double depth = -1.0;
+            OK(mojolearn_estimator_get_param(best_handle, "estimator__max_depth", &kind, &depth, NULL, NULL, 0, NULL,
+                                             NULL));
+            int bi = nested_best[0] == 1.0 ? 1 : 0;
+            CHECK(depth == depths[bi], "best_estimator_.estimator.max_depth %g, expected %g (the nested key applied)",
+                  depth, depths[bi]);
+            OK(mojolearn_member_free(best_family, best_handle));
+        }
+    }
     OK(mojolearn_member_free(family, search));
     /* the nested handle freed before the fit: refused in words, never a stale read */
     bag = ps_bagging(tree, 0, 0, &bag_family);

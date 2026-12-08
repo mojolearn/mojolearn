@@ -1,0 +1,12 @@
+diff --git a/gaussian_process/gp_member.mojo b/gaussian_process/gp_member.mojo
+--- a/gaussian_process/gp_member.mojo
++++ b/gaussian_process/gp_member.mojo
+@@ -1299,7 +1299,7 @@
+     # only, as `_gpc_estimator_export` lays out its items). rt-classical: the kind went once, so the new state's words
+     # began at N and `_parse_spec` refused them ("words do not match their counts", smoke_lacka.h:264)
+     var words = List[Float64](capacity=2 + len(p) - 8)
+-    words.append(Float64(kind))
++    words.append(Float64(kind + 1))  # SABOTAGE coverage-c-gp-kernel-spec-kind (lane coverage, 2026-12-08): kernel_'s spec names the next kernel kind as the new state's class (every column)
+     words.append(Float64(kind))
+     for k in range(8, len(p)):  # small-loop(the kernel table's words, once per kernel_ read)
+         words.append(p[k])
