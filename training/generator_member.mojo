@@ -150,7 +150,7 @@ struct GeneratorStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[GeneratorStore, "MojolearnNnGeneratorMemberStoreV1", 2]
+comptime _STORE = SharedSlot[GeneratorStore, "MojolearnNnGeneratorMemberStoreV2", 2]  # name V2 with version 2 (lane concurrency, THE RULE)
 comptime _SlotPtr = MutPointer[GeneratorSlot, MutUntrackedOrigin]
 
 

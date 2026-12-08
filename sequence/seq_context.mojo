@@ -7,7 +7,10 @@ the session's own in-order queue without importing the whole executor: no queue 
 
 from max.gpu.host import DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.shared_slot import (
+    SharedSlot, shared_slot_lock, shared_slot_unlock, shared_slot_published, shared_slot_publish,
+    SHARED_SLOT_PUBLISHED,
+)
 
 
 struct _SeqContext(Defaultable, Movable):
@@ -20,15 +23,18 @@ struct _SeqContext(Defaultable, Movable):
     #: Lane fx-gil (2026-11-21): the first creation was serialized by the
     #: GIL, which a door releases around its kernels and a member's worker
     #: never holds. Held for the test, the creation and the handle copy.
+    #: Word 1 (lane concurrency): the published word (core/shared_slot.mojo
+    #: THE PUBLISHED WORD), so later calls read the context with no lock.
     var ctx_lock: List[Int64]
 
     def __init__(out self):
         self.ctx = Optional[DeviceContext]()
-        self.ctx_lock = List[Int64](length=1, fill=Int64(0))
+        self.ctx_lock = List[Int64](length=SHARED_SLOT_PUBLISHED + 1, fill=Int64(0))
 
 
 comptime _CTX_NAME = "MojolearnXSequenceContextIdenticalV4" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXSequenceContextFastV4"
 # Name V<n> and version made equal (lane fix-slots, 2026-12-06): the layout is unchanged; the lower of the two moved up.
+# Lane concurrency: the published word is a layout EXTENSION (core/shared_slot.mojo THE PUBLISHED WORD), not a change.
 comptime X_SEQUENCE_CONTEXT = SharedSlot[_SeqContext, _CTX_NAME, 4]
 
 
@@ -36,10 +42,16 @@ def sequence_ctx() raises -> DeviceContext:
     """The shared context, created on first use."""
     var slot = X_SEQUENCE_CONTEXT.get_or_create_ptr()
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].ctx_lock.unsafe_ptr())
+    # lane concurrency: every call after the first reads the published context with no lock (was: the slot's spin
+    # lock per call: per Conv layer call through `cnn_ctx`, per session tensor op, per member store put / free)
+    if shared_slot_published(word, len(slot[].ctx_lock)):
+        return slot[].ctx.value().copy()
     shared_slot_lock(word)
     try:
         if not slot[].ctx:
             slot[].ctx = DeviceContext()
+        # also when a module built before the published word stored the context (it writes no flag)
+        shared_slot_publish(word, len(slot[].ctx_lock))
         return slot[].ctx.value().copy()
     finally:
         shared_slot_unlock(word)

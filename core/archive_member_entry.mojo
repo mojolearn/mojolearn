@@ -47,6 +47,7 @@ from std.memory import unsafe_memcpy
 from core.native_archive_read import NativeArchiveDecoded
 from core.native_archive_write import NativeArchiveMember
 from core.member_abi import MemberPlan
+from core.device_work_lock import DeviceWorkHold
 from core.member_host_door import MemberNamed, member_host_adopt
 # lane wire-core (lane LM2 W5): the byte language model's JSON checkpoint as its model file
 from core.member_families import MEMBER_FAMILY_LM_BYTE
@@ -348,7 +349,13 @@ def archive_model_save(plan: MemberPlan, record: MemberSchemaRecord, state: Int)
             raise Error("AttributeError: '" + record.name + "' object has no model file (save the trainer's checkpoint)")
         return byte_lm_model_save(state)
     if _sequential_class(record.name):
-        return sequential_model_bytes(plan.route, state)
+        # THE DEVICE-WORK LOCK (lane concurrency): a float64 / float16 Sequential's save settles its open wide
+        # session (seq_wide: a download, a wait and a device buffer dropped on the image's sequence context) outside
+        # any member call; held here with the state's work address (0 on a CPU route: nothing taken)
+        var hold = DeviceWorkHold(plan.member.work)
+        var bytes = sequential_model_bytes(plan.route, state)
+        hold.give()
+        return bytes^
     if plan.family == MEMBER_FAMILY_NN_SCVI:
         return scvi_member_file_bytes(state)  # lane nn-scvi W6: one compare for every other family
     var members = _save_members(plan, record, state)

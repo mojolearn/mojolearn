@@ -45,6 +45,7 @@ them apart. SERIAL BY NATURE: the store's bookkeeping and per-call admission; th
 from std.sys.info import size_of
 from std.memory import unsafe_memcpy
 from core.seed_none import seed_of_none, SEED_NONE_MODEL
+from std.atomic import Atomic
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_U32, MEMBER_I8,
     MEMBER_NONE, MEMBER_DTYPE_MASK,
@@ -1913,8 +1914,10 @@ def _embedding_token(slot: _SlotP) raises -> Int:
     assignment)."""
     if slot[].token == 0:
         var counter = _EMBEDDING_TOKENS.get_or_create_ptr()
-        slot[].token = counter[].next
-        counter[].next += 1
+        # lane concurrency: one atomic fetch-and-add (was a read then an increment with no lock: two layers on two
+        # threads, or a layer and the Python door, could take the same token and share one resident table)
+        var word = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=counter[].next)))
+        slot[].token = Int(Atomic[Int64].fetch_add(word, Int64(1)))
     return slot[].token
 
 

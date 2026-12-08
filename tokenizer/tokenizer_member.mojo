@@ -475,6 +475,8 @@ def _release_resources(mut slot: TokSlot):
 
 def _lookup(handle: Int, release: Bool) raises -> Int:
     """The slot address of a live handle; a released, foreign or made-up handle is refused (never a stale read)."""
+    if release:
+        return _release_slot(handle)
     var store = _STORE.get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
@@ -486,15 +488,35 @@ def _lookup(handle: Int, release: Bool) raises -> Int:
         var slot = _SlotPtr(unsafe_from_address=address)
         if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
             raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            _release_resources(slot[])
-            var empty = TokSlot()
-            empty.generation = slot[].generation
-            slot[] = empty^
-            store[].free.append(index)
         return address
     finally:
         shared_slot_unlock(lock)
+
+
+def _release_slot(handle: Int) raises -> Int:
+    """`_lookup`'s release (once per free): the slot's contents are swapped out under the lock and its resources (the
+    GPU column's device tables, the token file's mapping) released AFTER the unlock (lane concurrency; was: inside the
+    store's spin lock). Kept apart from the per-call lookup, which builds no empty slot."""
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    var old = TokSlot()
+    var address = 0
+    shared_slot_lock(lock)
+    try:
+        var index = handle % _INDEX_SPAN - 1
+        if handle <= 0 or index < 0 or index >= store[].count:
+            raise Error("NotFittedError: this member state was released or never created")
+        address = _slot_address(index)
+        var slot = _SlotPtr(unsafe_from_address=address)
+        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
+            raise Error("NotFittedError: this member state was released or never created")
+        old.generation = slot[].generation
+        swap(slot[], old)  # the slot keeps an empty value of its generation (live False)
+        store[].free.append(index)
+    finally:
+        shared_slot_unlock(lock)
+    _release_resources(old)
+    return address
 
 
 def tok_member_slot(handle: Int) raises -> Int:

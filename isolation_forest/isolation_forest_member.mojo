@@ -76,7 +76,8 @@ bookkeeping.
 """
 from std.memory import unsafe_memcpy
 from std.sys.info import size_of
-from core.entry_table import EntryRef, entry_ref_unresolved
+from core.entry_table import EntryRef, entry_ref_unresolved, entry_ref_vendor
+from core.device_work_lock import DeviceWorkHold, device_work_at
 from core.fit_loop_clock import FitLoop
 from core.iforest_entry import (
     IFForestRunRequest, IFForestSpans, IFRunRequest, IF_CAP_RESIDENT, IF_CAP_SCORES_F64, IF_CAP_SLOT_X, IF_CAP_FIT_SLOT_X, IF_EXPORT_INFO,
@@ -100,7 +101,7 @@ from core.arena_cache_run import arena_cache_free
 from core.member_families import MEMBER_FAMILY_ISOLATION_FOREST
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock, shared_slot_wait_lock
 from std.atomic import Atomic, Ordering
 
 comptime _CHUNK = 256
@@ -649,7 +650,13 @@ def _forest_run(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
         if Atomic.load[ordering=Ordering.ACQUIRE](flag) == 0:
             var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].run_lock)))
             var ran = False
-            shared_slot_lock(lock)
+            # LOCK ORDER (lane concurrency): the device-work lock BEFORE `run_lock`, as the C path holds them
+            # (member_call takes the device lock, then this branch `run_lock`); a door caller (work address 0) used
+            # to take `run_lock` first and the device lock inside the image entry: the reverse order, a deadlock
+            # against a C-path first score. Re-entrant, so the C path pays one nested level; first score only.
+            var hold = DeviceWorkHold(device_work_at(entry_ref_vendor(slot[].entry)))
+            # held across the upload and the run: a second first score yields while it waits
+            shared_slot_wait_lock(lock)
             try:
                 if Atomic.load[ordering=Ordering.ACQUIRE](flag) == 0:
                     _forest_run_once(slot, query, n_query, want, out_f32, out_i32, True)
@@ -657,6 +664,7 @@ def _forest_run(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
                     ran = True
             finally:
                 shared_slot_unlock(lock)
+            hold.give()
             if ran:
                 return
     _forest_run_once(slot, query, n_query, want, out_f32, out_i32, False)

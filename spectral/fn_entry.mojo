@@ -42,7 +42,7 @@ between calls (the member state of op 0 lives for the call only).
 """
 from std.memory import alloc, bitcast, unsafe_memcpy
 from std.atomic import Atomic, Ordering
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock, shared_slot_wait_lock
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_abi import (
@@ -183,7 +183,7 @@ def _se_route() raises -> _SeRoutePtr:
     if address != 0:
         return _SeRoutePtr(unsafe_from_address=address)
     var lock = rebind[_I64P](table[].lock.unsafe_ptr())
-    shared_slot_lock(lock)
+    shared_slot_wait_lock(lock)  # lane concurrency: held across the route's resolution (first use), so a waiter yields
     try:
         address = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
         if address == 0:

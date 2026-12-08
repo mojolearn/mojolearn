@@ -535,14 +535,19 @@ def _release(handle: Int) raises:
     var slot = _at(handle)
     var store = _STORE.get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].lock.unsafe_ptr())
+    # lane concurrency: the live / generation test is repeated UNDER the lock (was: only `_at`'s unlocked test, so two
+    # frees of one handle both pushed its index and two later states shared one slot); the old contents are swapped
+    # out under the lock and dropped after it (no spin lock held while a slot's buffers are released)
+    var old = NNBlockSlot()
     shared_slot_lock(lock)
     try:
-        var empty = NNBlockSlot()
-        empty.generation = slot[].generation
-        slot[] = empty^
-        store[].free.append(handle % _INDEX_SPAN - 1)
+        if slot[].live and slot[].generation == handle // _INDEX_SPAN:
+            old.generation = slot[].generation
+            swap(slot[], old)
+            store[].free.append(handle % _INDEX_SPAN - 1)
     finally:
         shared_slot_unlock(lock)
+    _ = old^
 
 
 # ---------------------------------------------------------------- option words, arrays

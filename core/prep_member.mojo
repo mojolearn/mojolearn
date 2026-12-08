@@ -363,7 +363,7 @@ from core.member_abi import (
 from core.member_families import MEMBER_FAMILY_PREP
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock, shared_slot_wait_lock
 from std.atomic import Atomic, Ordering
 from core.entry_table import EntryRef, entry_ref_unresolved
 from core.arena_state import ARENA_CACHES, arena_handle
@@ -1346,7 +1346,7 @@ def _dev_build(slot: _Slot, call: _Call, address: Int, words: Int) raises -> Int
     var flag = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].dev_scope)))
     var counted = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].dev_count)))
     var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].dev_lock)))
-    shared_slot_lock(lock)
+    shared_slot_wait_lock(lock)  # lane concurrency: held across device allocation and upload, so a waiter yields
     try:
         var mine = Int64(call[].scope + 1)
         var store = call[].route.second
@@ -1420,7 +1420,7 @@ def _dev_drop(slot: _Slot) -> String:
         return String("")
     var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].dev_lock)))
     var failure = String("")
-    shared_slot_lock(lock)
+    shared_slot_wait_lock(lock)  # lane concurrency: held across device frees, so a waiter yields
     try:
         var done = List[Int]()
         for i in range(len(slot[].dev_put) // 3):  # driver-loop: over the state's published entries (a few)

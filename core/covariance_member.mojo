@@ -146,7 +146,7 @@ struct CovarianceMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[CovarianceMemberStore, "MojolearnCovarianceMemberStoreV1", 2]
+comptime _STORE = SharedSlot[CovarianceMemberStore, "MojolearnCovarianceMemberStoreV2", 2]  # name V2 with version 2 (lane concurrency, THE RULE)
 comptime _Slot = MutPointer[CovarianceMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]

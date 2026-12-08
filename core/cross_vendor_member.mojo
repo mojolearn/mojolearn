@@ -404,7 +404,7 @@ struct CrossStore(Defaultable, Movable):
         self.free = List[Int]()
 
 
-comptime _STORE = SharedSlot[CrossStore, "MojolearnCrossVendorMemberStoreV1", 2]
+comptime _STORE = SharedSlot[CrossStore, "MojolearnCrossVendorMemberStoreV2", 2]  # name V2 with version 2 (lane concurrency, THE RULE)
 comptime CrossSlotPtr = MutPointer[CrossSlot, MutUntrackedOrigin]
 
 

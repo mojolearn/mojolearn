@@ -234,7 +234,7 @@ struct GraphMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[GraphMemberStore, "MojolearnGraphMemberStoreV1", 2]
+comptime _STORE = SharedSlot[GraphMemberStore, "MojolearnGraphMemberStoreV2", 2]  # name V2 with version 2 (lane concurrency, THE RULE)
 comptime _SlotPtr = MutPointer[GraphMemberSlot, MutUntrackedOrigin]
 
 

@@ -145,7 +145,7 @@ struct CspMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[CspMemberStore, "MojolearnCspMemberStoreV1", 2]
+comptime _STORE = SharedSlot[CspMemberStore, "MojolearnCspMemberStoreV2", 2]  # name V2 with version 2 (lane concurrency, THE RULE)
 comptime _Slot = MutPointer[CspMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]

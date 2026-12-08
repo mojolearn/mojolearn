@@ -118,6 +118,7 @@ from max.gpu.sync import barrier
 
 from core.ctx_key import (
     ctx_cache_key, ctx_cache_find, ctx_cache_lock, ctx_cache_unlock, CTX_CACHE_RESERVE,
+    ctx_cache_full, CTX_CACHE_FULL_TEXT,
 )
 from core.device_scan import (
     NONFINITE_NONE,
@@ -1470,7 +1471,7 @@ struct _AttnEstashGate(Defaultable, Movable):
         self.free = 0
 
 
-comptime _ATTN_ESTASH_GATE = SharedSlot[_AttnEstashGate, "MojolearnAttnEstashGateV3"]
+comptime _ATTN_ESTASH_GATE = SharedSlot[_AttnEstashGate, "MojolearnAttnEstashGateV3", 3]  # version with the name (lane concurrency)
 
 
 def attention_estash_granted() -> Bool:
@@ -2189,6 +2190,9 @@ def _scan_cache_slot(ctx: DeviceContext) raises -> Int:
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](g[].lock.unsafe_ptr())
     ctx_cache_lock(word)
     si = ctx_cache_find(g[].ids, key)
+    if si < 0 and ctx_cache_full(len(g[].ids)):
+        ctx_cache_unlock(word)  # lane concurrency: never append past the reserve (core/ctx_key.mojo)
+        raise Error(CTX_CACHE_FULL_TEXT)
     if si < 0:
         g[].part.append(part^)
         g[].flag.append(flag^)
@@ -2494,6 +2498,9 @@ def _fwd_scan_slot(
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](g[].lock.unsafe_ptr())
     ctx_cache_lock(word)
     si = ctx_cache_find(g[].ids, key)
+    if si < 0 and ctx_cache_full(len(g[].ids)):
+        ctx_cache_unlock(word)  # lane concurrency: never append past the reserve (core/ctx_key.mojo)
+        raise Error(CTX_CACHE_FULL_TEXT)
     if si < 0:
         g[].recs.append(AttnFwdScan())
         g[].ids.append(key)
@@ -8333,6 +8340,9 @@ def _attn_scratch_entry(g: UnsafePointer[_AttnScratch, MutUntrackedOrigin], ctx:
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](g[].lock.unsafe_ptr())
     ctx_cache_lock(word)
     e = ctx_cache_find(g[].ids, key)
+    if e < 0 and ctx_cache_full(len(g[].ids)):
+        ctx_cache_unlock(word)  # lane concurrency: never append past the reserve (core/ctx_key.mojo)
+        raise Error(CTX_CACHE_FULL_TEXT)
     if e < 0:
         g[].bufs.append(b0^)
         g[].bufs.append(b1^)

@@ -69,7 +69,7 @@ from std.atomic import Atomic, Ordering
 from max.gpu.host import DeviceContext
 
 from core.device_plan import DevicePlan, device_plan_current
-from core.shared_slot import shared_slot_lock, shared_slot_unlock, SharedSlot
+from core.shared_slot import shared_slot_lock, shared_slot_unlock, shared_slot_wait_lock, SharedSlot
 
 #: Layout version of `_NeuralContext` (core/shared_slot.mojo rule): bump on
 #: any field change. V2 added the layout word and the root branch's use of
@@ -160,7 +160,8 @@ def process_ctx[name: StaticString](dplan: DevicePlan) raises -> DeviceContext:
             var at = Atomic.load[ordering=Ordering.ACQUIRE](lock + _DEVICE_AT + root)
             if at > 0:
                 return (slot[].device_contexts.unsafe_ptr() + Int(at - 1))[].copy()
-        shared_slot_lock(lock)
+        # lane concurrency: held across a context's creation (the driver's start-up), so a waiter yields
+        shared_slot_wait_lock(lock)
         try:
             for i in range(len(slot[].device_ids)):  # driver-loop: over the devices this binding has opened
                 if slot[].device_ids[i] == root:
@@ -192,7 +193,8 @@ def process_ctx[name: StaticString](dplan: DevicePlan) raises -> DeviceContext:
     # GPU-released entries of any module naming this slot would otherwise
     # both create one and drop one while its kernels may still run). The
     # test is under the lock too: an Optional is not read while it is written.
-    shared_slot_lock(lock)
+    # lane concurrency: held across the context's creation, so a waiter yields instead of spinning
+    shared_slot_wait_lock(lock)
     try:
         if not slot[].ctx:
             # lane mamba-one-body (2026-12-03): the host column's passes are the

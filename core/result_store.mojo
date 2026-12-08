@@ -36,11 +36,15 @@ SHAPES (the function surface's rule, capi SHARED NEEDS in the lane's RESULT): `r
 rows * max(cols, 1). A field of rank 3 .. 8 (ABI 9's ranks, lane RECONCILE) is its row-major flat view (rows the
 first extent, cols the product of the others) with every extent in `ResultArray.shape`.
 
-THE STORE: one process-wide named slot (`MojolearnFunctionResultsV1`, core/shared_slot.mojo) of fixed chunks of 256
+THE STORE: one process-wide named slot (`MojolearnFunctionResultsV2`, core/shared_slot.mojo) of fixed chunks of 256
 entries that never move, found through `addresses` (sized once at creation, never grown), so a reader takes no lock;
 one lock word, taken only by mint and release. Each entry holds the address of its result, allocated once at mint
 (`alloc`) and freed at release. Two C libraries in one process (a CPU and a GPU column) share the slot by name: a
-result holds plain host bytes only (no route, no kernel state), so either library may read or free it.
+result holds host bytes and, for a device-resident result, entry words (no route, no kernel state), so either
+library may read or free it. A free on ANY thread is safe for the device too (lane concurrency, settling care-spine's
+doubt): an owned device buffer is freed through its image's published GPU entry, which holds the device-work lock
+around its body (`DeviceWorkHold(device_work_entry())`, e.g. x_decomp/descriptor_device.mojo `x_decomp_device_v1`),
+and the store's lock is released before that call (no spin lock is held across device work).
 
 Cost: mint and release are one locked free-list operation and one allocation / free each; `result_at` is one
 named-slot fetch and three compares. Serial by nature (one result per call); the copy out is parallel inside.
@@ -328,8 +332,9 @@ struct ResultStore(Defaultable, Movable):
         self.count = 0
 
 
-# V2 (lane care-spine): FunctionResult gained `devices`; two libraries of one process must agree on its layout
-comptime _STORE = SharedSlot[ResultStore, "MojolearnFunctionResultsV2", 1]
+# V2 (lane care-spine): FunctionResult gained `devices`; two libraries of one process must agree on its layout.
+# Version 2 with the name (lane concurrency, core/shared_slot.mojo THE RULE: name and version move together)
+comptime _STORE = SharedSlot[ResultStore, "MojolearnFunctionResultsV2", 2]
 comptime _EntryPtr = MutPointer[ResultEntry, MutUntrackedOrigin]
 
 

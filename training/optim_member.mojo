@@ -507,7 +507,7 @@ struct OptimStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[OptimStore, "MojolearnNnOptimMemberStoreV1", 2]
+comptime _STORE = SharedSlot[OptimStore, "MojolearnNnOptimMemberStoreV2", 2]  # name V2 with version 2 (lane concurrency, THE RULE)
 comptime _SlotPtr = MutPointer[OptimSlot, MutUntrackedOrigin]
 
 

@@ -14,6 +14,7 @@ words and bits. Releasing the last lease runs `ByteLMSession.__deinit__`
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.accelerator_target import TARGET_HAS_AMD_GPU, TARGET_HAS_APPLE_GPU, TARGET_HAS_NVIDIA_GPU
 from core.native_descriptor_abi import NativeDescriptorError
+from core.device_work_lock import DeviceWorkHold, device_work_entry
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from core.state_registry import StateRegistry
 from training.byte_lm_entry_table_sessions import (
@@ -77,7 +78,18 @@ def byte_lm_device_sessions_operation(op: Int, a: List[Int], p: List[Int], f: Li
 
 def byte_lm_sessions_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                         result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
-    """The device image's session entry (`BYTE_LM_SESSIONS_ABI`)."""
+    """The device image's session entry (`BYTE_LM_SESSIONS_ABI`). THE DEVICE-WORK LOCK (lane concurrency;
+    core/device_work_lock.mojo): held around the body, for every caller. A member call already holds it (a nested level
+    here), but the C library's digest, model / state save, clone and the cross-vendor copy reach this entry without a
+    member call, and downloaded an open session's weights with no lock."""
+    var hold = DeviceWorkHold(device_work_entry())
+    var status = _byte_lm_sessions_v1_body(op, aa, na, pp, np, ff, nf, result, context, sink)
+    hold.give()
+    return status
+
+
+def _byte_lm_sessions_v1_body(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
+                              result: Int, context: Int, sink: NativeDescriptorError) -> Int:
     try:
         if op < 0 or op >= BS_OP_COUNT:
             raise Error("byte LM sessions: unknown operation " + String(op))

@@ -128,6 +128,30 @@ def shared_slot_unlock(word: MutPointer[Int64, MutUntrackedOrigin]):
     Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
 
 
+#: THE PUBLISHED WORD of a lazily made slot value (lane concurrency, 2026-12-08; core/neural_context.mojo `process_ctx`'s
+#: root form, for every per-image context getter): the word after the lock word in the same List, 0 until the value is
+#: stored, then 1 (release). A getter reads it with one acquire load and takes the lock only before the first creation:
+#:   if shared_slot_published(word, len(slot[].ctx_lock)): return slot[].ctx.value().copy()
+#:   shared_slot_lock(word); (create when absent); shared_slot_publish(word, len(slot[].ctx_lock)); ...
+#: The word is an EXTENSION of an unchanged layout (the List's length 1 -> 2; size_of unchanged): a slot made by a
+#: module built before it has length 1, so `length` says whether the word exists and such a slot keeps the locked path.
+comptime SHARED_SLOT_PUBLISHED = 1
+
+
+@always_inline
+def shared_slot_published(word: MutPointer[Int64, MutUntrackedOrigin], length: Int) -> Bool:
+    """True when the value guarded by lock `word` (a List of `length` words) was published (`shared_slot_publish`):
+    read it with no lock. One compare and one acquire load."""
+    return length > SHARED_SLOT_PUBLISHED and Atomic.load[ordering=Ordering.ACQUIRE](word + SHARED_SLOT_PUBLISHED) == 1
+
+
+@always_inline
+def shared_slot_publish(word: MutPointer[Int64, MutUntrackedOrigin], length: Int):
+    """Publish the value guarded by lock `word` (held by the caller; the value is whole and never replaced after)."""
+    if length > SHARED_SLOT_PUBLISHED:
+        Atomic.store[ordering=Ordering.RELEASE](word + SHARED_SLOT_PUBLISHED, Int64(1))
+
+
 struct _SlotBox[T: Defaultable & Movable & Deinitable, version: Int](Defaultable, Movable):
     """What a `SharedSlot` stores in the runtime table: the layout word first,
     then the slot's own value."""

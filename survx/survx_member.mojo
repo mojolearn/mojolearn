@@ -277,7 +277,7 @@ struct SurvxStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[SurvxStore, "MojolearnSurvxMemberStoreV1", 2]
+comptime _STORE = SharedSlot[SurvxStore, "MojolearnSurvxMemberStoreV2", 2]  # name V2 with version 2 (lane concurrency, THE RULE)
 comptime _SlotPtr = MutPointer[SurvxSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]

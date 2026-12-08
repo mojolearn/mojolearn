@@ -63,6 +63,20 @@ def ctx_cache_find(ids: List[Int], key: Int) -> Int:
     return -1
 
 
+comptime CTX_CACHE_FULL_TEXT = (
+    "RuntimeError: mojolearn: more than 64 device contexts use one process cache; its storage is reserved for 64 so"
+    + " readers on other contexts take no lock"
+)
+
+
+@always_inline
+def ctx_cache_full(count: Int) -> Bool:
+    """True when a cache already holds CTX_CACHE_RESERVE entries (lane concurrency): one more append would move the
+    reserved storage under a lock-free reader on another context. The first-use append refuses instead, after its
+    unlock (`CTX_CACHE_FULL_TEXT`). One compare, first use only."""
+    return count >= CTX_CACHE_RESERVE
+
+
 def ctx_cache_lock(word: MutPointer[Int64, MutUntrackedOrigin]):
     """Take a cache's lock word (held for one context's first-use append; module note CONCURRENT CONTEXTS)."""
     while True:  # driver-loop: spin on a cache's lock word (held for one append)
