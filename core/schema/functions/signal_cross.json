@@ -5,6 +5,7 @@
   "functions": [
     {
       "name": "csd_array_multitaper",
+      "cost_allow": "max_iter is read only by adaptive weighting (adaptive=True); the lane runs the default adaptive=False, so no iteration runs",
       "python": "signal.csd_array_multitaper",
       "doc": "The cross-spectral density of epochs by the multitaper method, as mne.time_frequency.csd_array_multitaper: every channel pair's cross-spectrum S_ij(f) = 2 / sum(lambda) sum_k lambda_k X_ik(f) conj(X_jk(f)) / sfreq, averaged over the epochs, with psd_array_multitaper's DPSS tapers (bandwidth in Hz; None: a half-bandwidth of 4; low_bias keeps the tapers with a concentration above 0.9). X is (epochs, channels, times) sampled at sfreq with its first sample at time t0; tmin and tmax crop the time window; the frequencies above 0 Hz between fmin and fmax are kept. Returns the CSD as its real and imaginary parts, each (frequencies, channels, channels), and the frequencies. Example: re, im, freqs = csd_array_multitaper(epochs, 250.0, fmin=8.0, fmax=30.0).",
       "signature": ["X", "sfreq", "t0", "fmin", "fmax", "tmin", "tmax", "ch_names", "n_fft", "bandwidth", "adaptive", "low_bias", "projs", "n_jobs", "*", "max_iter", "verbose"],

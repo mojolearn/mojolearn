@@ -188,6 +188,7 @@
     },
     {
       "name": "psd_array_multitaper",
+      "cost_allow": "max_iter is read only by adaptive weighting (adaptive=True); the lane runs the default adaptive=False, so no iteration runs",
       "python": "signal.psd_array_multitaper",
       "doc": "The multitaper power spectral density of signals, as mne.time_frequency.psd_array_multitaper: several Slepian (DPSS) tapers give nearly independent estimates that are combined, which suits short, noisy segments such as EEG epochs. x is (signals, times) (epochs x channels flattened); bandwidth is the full frequency bandwidth in Hz (None: a half-bandwidth of 4); low_bias keeps the tapers with a concentration above 0.9; adaptive uses Thomson's adaptive weights (at least 3 tapers); normalization 'length' or 'full' (divided by sfreq); output 'power' or 'complex' (the tapered spectra and their weights). Returns the estimate and the frequencies between fmin and fmax. Example: psd, freqs = psd_array_multitaper(epochs, 250.0, fmin=1.0, fmax=40.0, bandwidth=2.0).",
       "signature": ["x", "sfreq", "fmin", "fmax", "bandwidth", "adaptive", "low_bias", "normalization", "remove_dc", "output", "n_jobs", "*", "max_iter", "verbose"],

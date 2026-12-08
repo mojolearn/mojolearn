@@ -1277,6 +1277,7 @@
     },
     {
       "name": "MDS",
+      "conformance_construct": {"max_iter": 64},
       "sparse": {"rule": "densify"},
       "kind": 18,
       "role": "transformer",

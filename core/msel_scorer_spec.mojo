@@ -258,10 +258,13 @@ def _truth(v: SchemaValue) -> Bool:
 def _schema_param(index: Int, key: String) -> Bool:
     """Lane wiring-rows (G14 W10): whether `key` is a param of the schema estimator `index` (make_scorer's). Once per
     named value of a spec, once per admission."""
-    ref e = schema_estimator_ref(index)[]
-    for j in range(len(e.params)):  # small-loop(make_scorer's parameters)
-        if e.params[j].name == key:
-            return True
+    try:  # (the reader raises for an index outside the table: such an estimator has no param; as core/recipe_run_entry `_takes`)
+        ref e = schema_estimator_ref(index)[]
+        for j in range(len(e.params)):  # small-loop(make_scorer's parameters)
+            if e.params[j].name == key:
+                return True
+    except:
+        pass
     return False
 
 

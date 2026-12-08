@@ -72,6 +72,9 @@ CASES_OUT = REPO / "capi" / "tests" / "function_conformance.h"
 FILE_KEYS = {"module", "functions", "source", "note"}
 FUNCTION_KEYS = {"name", "python", "doc", "signature", "devices", "modes", "entry", "arrays", "params", "outputs",
                  "takes_estimator", "fixture", "conformance", "c_pending", "note",
+                 # lane fixtures-fast (2026-12-08): why the function's verify lane keeps an iteration count above
+                 # tools/ops/verify_fixture_cost.py's budget (read by that tool only)
+                 "cost_allow",
                  # F0 (p3-f0-RESULT.md CONTRACT DEVIATIONS 1-2)
                  "dims", "result_object", "mismatch_text", "fixed", "mode_word",
                  # the F0 audit's contract table (p3-f0-audit-RESULT.md; lane RECONCILE): a shape symbol a param gives,
@@ -300,6 +303,8 @@ SURFACE_PLACEHOLDERS = {"fn", "name", "dim", "expected", "got", "dtype", "expect
 #: cases are the other source of such lanes, capi/tests/function_estimator_cases_<lane>.json)
 CONFORMANCE_KEYS = {"refusal", "note", "verify_none", "verify"}
 VERIFY_FN_KEYS = {"makes", "calls", "values", "arrays", "digest", "column", "note",
+                  # lane fixtures-fast: why the lane keeps an iteration count above the cost tool's budget (tool only)
+                  "cost_allow",
                   # lane integ2 (misc-a2 W-VERIFY-SKIP): RESULT fields left out of the digest (seconds, not bits)
                   "skip_fields",
                   # lane wire5-gen (leftovers3 W-LO10): the lane's own files ([{name, text}], written into its scratch

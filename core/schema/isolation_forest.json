@@ -6,6 +6,7 @@
   "estimators": [
     {
       "name": "IsolationForest",
+      "conformance_construct": {"n_estimators": 4},
       "kind": 0,
       "role": "outlier_detector",
       "python": "bindings/mojolearn/_iforest_impl.py",

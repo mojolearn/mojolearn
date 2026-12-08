@@ -8,6 +8,12 @@
 # 2026-11-30 (lane one-call-rows-1; Andrew: every row is one call, a Python loop of tiny calls is never a board row):
 # the five neural *-decode races (a per-token step() loop; bench_board_neural.PYTHON_LOOP_LANES) are deleted and
 # replaced by the one-call rows *-decode-n (bench_board_neural.ONE_CALL_DECODE: one decode(x) call for all L tokens).
+# 2026-12-08 (lane measure-lists; Andrew: "add new algorithms to measurements"): the families that had no race get one
+# (tools/bench_board_families.py: signal, astro, mcrisk, portfolio, covariance, conformal, pde, pharmadev, neuralops,
+# medimg, causal uplift, the survival PH test, the wide Sequential, the image and h5ad readers; CORE rows marked
+# family:<name>, the rest at the end), and the LOOP rows (loop:<family>, in CORE): ONE call through the C entry on a
+# model fitted on the tiny tier, its infer cell scored as the median of 20 calls, so per-call overhead shows directly.
+# The fast-only mixed-precision row (algos/seq-amp-fit, modes_only fast) is in the FAST list, never here.
 # race id	reasons	est candidate s	est 0.8.55 s	input ratio vs 0.8.55
 classical/dbscan/istella/rows=full	paper	-	-	-
 classical/dbscan/taxi/rows=full	paper	-	-	-
@@ -97,6 +103,33 @@ algos/image-zoom-3d/synthetic/rows=full	family:image	-	-	-
 algos/unet2d-fit/synthetic/rows=full	family:unet-3d-layers	-	-	-
 algos/imported-xgboost-predict/taxi/rows=full	family:imported-trees	-	-	-
 algos/knn-graph/taxi/rows=full	family:knn-graph	-	-	-
+algos/signal-lfilter/synthetic/rows=full	family:signal	-	-	-
+algos/astro-haversine/synthetic/rows=full	family:astro	-	-	-
+algos/mcrisk-black-scholes/synthetic/rows=full	family:mcrisk	-	-	-
+algos/portfolio-min-variance/synthetic/rows=full	family:portfolio	-	-	-
+algos/covariance-ledoit-wolf/synthetic/rows=full	family:covariance	-	-	-
+algos/conformal-split-interval/synthetic/rows=full	family:conformal	-	-	-
+algos/pde-heat/synthetic/rows=full	family:pde	-	-	-
+algos/neuralops-gcn-conv/synthetic/rows=full	family:neuralops	-	-	-
+algos/medimg-compute-dice/synthetic/rows=full	family:medimg	-	-	-
+algos/causal-uplift-auc/synthetic/rows=full	family:causal	-	-	-
+algos/survival-ph-test/synthetic/rows=full	family:survival-diagnostics	-	-	-
+algos/reader-read-image/synthetic/rows=full	family:readers	-	-	-
+algos/seq-wide-fit/synthetic/rows=full	family:sequential-wide	-	-	-
+algos/loop-classical-logreg-predict/synthetic/rows=full	loop:classical-linear	-	-	-
+algos/loop-classical-pca-transform/synthetic/rows=full	loop:classical-decomposition	-	-	-
+algos/loop-neighbors-kneighbors/synthetic/rows=full	loop:neighbors	-	-	-
+algos/loop-trees-rf-predict/synthetic/rows=full	loop:trees-forest	-	-	-
+algos/loop-trees-gbdt-predict/synthetic/rows=full	loop:trees-gbdt	-	-	-
+algos/loop-prep-scaler-transform/synthetic/rows=full	loop:preprocessing	-	-	-
+algos/loop-metric-roc-auc/synthetic/rows=full	loop:metrics	-	-	-
+algos/loop-fn-lfilter/synthetic/rows=full	loop:functions	-	-	-
+algos/loop-fn-logistic-conf-int/synthetic/rows=full	loop:functions-c-library	-	-	-
+algos/loop-nn-predict/synthetic/rows=full	loop:neural-layers	-	-	-
+algos/loop-nn-train-step/synthetic/rows=full	loop:neural-train-step	-	-	-
+algos/loop-optim-adamw-step/synthetic/rows=full	loop:optimizers	-	-	-
+algos/loop-seq-lstm-predict/synthetic/rows=full	loop:sequence	-	-	-
+algos/loop-reader-read-image/synthetic/rows=full	loop:readers	-	-	-
 trees/gbdt-symmetric-1000/istella/rows=full	broad	-	-	-
 trees/gbdt-symmetric-1000/taxi/rows=full	broad	-	-	-
 trees/et/istella/rows=full	broad	-	-	-
@@ -761,3 +794,7 @@ algos/seq-convtranspose2d-fit/synthetic/rows=full	broad	-	-	-
 algos/seq-convtranspose3d-fit/synthetic/rows=full	broad	-	-	-
 algos/seq-upsample-fit/synthetic/rows=full	broad	-	-	-
 algos/seq-afno2d-fit/synthetic/rows=full	broad	-	-	-
+algos/signal-welch/synthetic/rows=full	broad	-	-	-
+algos/pharmadev-nca/synthetic/rows=full	broad	-	-	-
+algos/medimg-binary-erosion/synthetic/rows=full	broad	-	-	-
+algos/reader-read-h5ad/synthetic/rows=full	broad	-	-	-

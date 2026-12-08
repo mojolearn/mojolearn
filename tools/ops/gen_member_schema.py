@@ -441,6 +441,9 @@ ESTIMATOR_KEYS = {"closed_text",  # lane wiring-core (G12 W1; manifest only): a 
                   # specification, a meta-estimator from nested handles, a fit the fixture alone cannot give), or the
                   # one sentence why it has none (`check_conformance_verify`)
                   "conformance_verify",
+                  # lane fixtures-fast (2026-12-08): "cost_allow": "<reason>", why this estimator's verify lane keeps an
+                  # iteration count above tools/ops/verify_fixture_cost.py's budget (read by that tool only)
+                  "cost_allow",
                   # (spec C45's "digest" key is gone: lane M-DIGEST made the core's one digest rule; its owed deletion,
                   # done by W1C-GEN with the nine schema blocks, the table types are CORE's to delete)
                   # audit-p3-m-gp R2-4: a SPEC value Python spells as an operator ("Kernel.__add__"): no class whose
@@ -7087,6 +7090,8 @@ def fit_form_of(e, fit):
 #                outputs instead of the fitted state (a no-fit lane must give one)
 #   "none":      instead of all of the above: the one sentence why the core verify has no lane for it
 VERIFY_KEYS = {"make", "estimator", "construct", "refs", "grid", "fixture", "fit", "fit_keywords", "call", "none", "note",
+               # lane fixtures-fast: why the lane keeps an iteration count above the cost tool's budget (tool only)
+               "cost_allow",
                # lane wire-gen (nn3 WIRING 5, nn1 W9; WIRE_WAVE1_CONTRACT.md A6 / G4): the lane's own state's C54
                # arrays filled by a rule, a param given the state output of a call on a make, the multi-call form
                "arrays", "refs_call", "calls",

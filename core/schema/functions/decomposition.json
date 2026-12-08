@@ -129,6 +129,7 @@
     },
     {
       "name": "sparse_encode", "python_kwargs_ignored": true, "python": "sparse_encode",
+      "cost_allow": "max_iter is read only by algorithm='lasso_cd'; the lane runs algorithm='threshold' (closed form), so no iteration runs",
       "doc": "Sparse-code each row of X against a fixed dictionary (scikit-learn's sparse_encode): 'lasso_lars' and 'lasso_cd' solve the same Lasso problem by coordinate descent; 'lars', 'omp' and 'threshold' as scikit-learn. The six other scikit-learn keywords are accepted and ignored.",
       "signature": ["X", "dictionary", "*", "gram", "cov", "algorithm", "n_nonzero_coefs", "alpha", "copy_cov", "init", "max_iter", "n_jobs", "check_input", "verbose", "positive", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

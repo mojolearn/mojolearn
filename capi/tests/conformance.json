@@ -2129,7 +2129,7 @@
               {
                 "param": "num_steps",
                 "kind": "int",
-                "value": 5
+                "value": 2
               }
             ],
             "refs": [
@@ -5758,7 +5758,13 @@
     {
       "name": "ExtraTreesClassifier",
       "fixture": "shared",
-      "construct": [],
+      "construct": [
+        {
+          "param": "n_estimators",
+          "kind": "int",
+          "value": 4
+        }
+      ],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -5797,7 +5803,13 @@
     {
       "name": "ExtraTreesRegressor",
       "fixture": "shared",
-      "construct": [],
+      "construct": [
+        {
+          "param": "n_estimators",
+          "kind": "int",
+          "value": 4
+        }
+      ],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -6732,7 +6744,13 @@
     {
       "name": "RandomForestClassifier",
       "fixture": "shared",
-      "construct": [],
+      "construct": [
+        {
+          "param": "n_estimators",
+          "kind": "int",
+          "value": 4
+        }
+      ],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -6771,7 +6789,13 @@
     {
       "name": "RandomForestRegressor",
       "fixture": "shared",
-      "construct": [],
+      "construct": [
+        {
+          "param": "n_estimators",
+          "kind": "int",
+          "value": 4
+        }
+      ],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -6810,7 +6834,13 @@
     {
       "name": "GradientBoosting",
       "fixture": "shared",
-      "construct": [],
+      "construct": [
+        {
+          "param": "n_estimators",
+          "kind": "int",
+          "value": 8
+        }
+      ],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -6849,7 +6879,13 @@
     {
       "name": "GradientBoostingClassifier",
       "fixture": "shared",
-      "construct": [],
+      "construct": [
+        {
+          "param": "n_estimators",
+          "kind": "int",
+          "value": 8
+        }
+      ],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -6888,7 +6924,13 @@
     {
       "name": "GradientBoostingRegressor",
       "fixture": "shared",
-      "construct": [],
+      "construct": [
+        {
+          "param": "n_estimators",
+          "kind": "int",
+          "value": 8
+        }
+      ],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -8289,7 +8331,13 @@
     {
       "name": "IsolationForest",
       "fixture": "shared",
-      "construct": [],
+      "construct": [
+        {
+          "param": "n_estimators",
+          "kind": "int",
+          "value": 4
+        }
+      ],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -12441,6 +12489,11 @@
           "param": "target_metric",
           "kind": "str",
           "value": "l2"
+        },
+        {
+          "param": "n_epochs",
+          "kind": "int",
+          "value": 32
         }
       ],
       "construct_defaults": true,
@@ -13661,6 +13714,11 @@
           "param": "random_state",
           "kind": "int",
           "value": 0
+        },
+        {
+          "param": "max_iter",
+          "kind": "int",
+          "value": 20
         }
       ],
       "construct_defaults": true,
@@ -13706,6 +13764,11 @@
           "param": "random_state",
           "kind": "int",
           "value": 0
+        },
+        {
+          "param": "max_iter",
+          "kind": "int",
+          "value": 20
         }
       ],
       "construct_defaults": true,
@@ -22012,7 +22075,13 @@
     {
       "name": "RandomSurvivalForest",
       "fixture": "positive_y",
-      "construct": [],
+      "construct": [
+        {
+          "param": "n_estimators",
+          "kind": "int",
+          "value": 4
+        }
+      ],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -22121,7 +22190,13 @@
     {
       "name": "RandomTreesEmbedding",
       "fixture": "shared",
-      "construct": [],
+      "construct": [
+        {
+          "param": "n_estimators",
+          "kind": "int",
+          "value": 4
+        }
+      ],
       "construct_defaults": true,
       "refusal": {
         "param": "device",
@@ -22264,6 +22339,11 @@
           "param": "perplexity",
           "kind": "float",
           "value": 3.0
+        },
+        {
+          "param": "max_iter",
+          "kind": "int",
+          "value": 260
         }
       ],
       "construct_defaults": true,
@@ -22382,7 +22462,13 @@
     {
       "name": "MeanShift",
       "fixture": "shared",
-      "construct": [],
+      "construct": [
+        {
+          "param": "max_iter",
+          "kind": "int",
+          "value": 64
+        }
+      ],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -23338,7 +23424,13 @@
     {
       "name": "MDS",
       "fixture": "shared",
-      "construct": [],
+      "construct": [
+        {
+          "param": "max_iter",
+          "kind": "int",
+          "value": 64
+        }
+      ],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -23728,7 +23820,13 @@
     {
       "name": "LassoLars",
       "fixture": "shared",
-      "construct": [],
+      "construct": [
+        {
+          "param": "max_iter",
+          "kind": "int",
+          "value": 16
+        }
+      ],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -23884,7 +23982,18 @@
     {
       "name": "LassoCV",
       "fixture": "shared",
-      "construct": [],
+      "construct": [
+        {
+          "param": "alphas",
+          "kind": "int",
+          "value": 8
+        },
+        {
+          "param": "cv",
+          "kind": "int",
+          "value": 3
+        }
+      ],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -23923,7 +24032,18 @@
     {
       "name": "ElasticNetCV",
       "fixture": "shared",
-      "construct": [],
+      "construct": [
+        {
+          "param": "alphas",
+          "kind": "int",
+          "value": 8
+        },
+        {
+          "param": "cv",
+          "kind": "int",
+          "value": 3
+        }
+      ],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -23962,7 +24082,18 @@
     {
       "name": "LogisticRegressionCV",
       "fixture": "shared",
-      "construct": [],
+      "construct": [
+        {
+          "param": "Cs",
+          "kind": "int",
+          "value": 4
+        },
+        {
+          "param": "cv",
+          "kind": "int",
+          "value": 3
+        }
+      ],
       "construct_defaults": true,
       "refusal": {
         "param": "numeric_mode",
@@ -39385,16 +39516,16 @@
             "value": null
           },
           {
+            "param": "max_iter",
+            "kind": "int",
+            "value": 5
+          },
+          {
             "param": "hidden_layer_sizes",
             "kind": "numbers",
             "value": [
               4
             ]
-          },
-          {
-            "param": "max_iter",
-            "kind": "int",
-            "value": 5
           }
         ],
         "refs": [],
@@ -39420,16 +39551,16 @@
             "value": null
           },
           {
+            "param": "max_iter",
+            "kind": "int",
+            "value": 5
+          },
+          {
             "param": "hidden_layer_sizes",
             "kind": "numbers",
             "value": [
               4
             ]
-          },
-          {
-            "param": "max_iter",
-            "kind": "int",
-            "value": 5
           }
         ],
         "refs": [],

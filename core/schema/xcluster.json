@@ -361,6 +361,7 @@
     },
     {
       "name": "MeanShift",
+      "conformance_construct": {"max_iter": 64},
       "kind": 2,
       "role": "clusterer",
       "python": "bindings/mojolearn/_cluster_mean_shift.py",

@@ -6,7 +6,8 @@
   "estimators": [
     {
       "name": "TSNE",
-      "conformance_construct": {"perplexity": 3.0},
+      "cost_allow": "260 fixed steps: the exploration phase is min(250, max_iter) (x_ann/mani_tsne_run.mojo tsne_exploration_iterations), so 251 or more is the floor at which the post-exploration phase (momentum 0.8, no exaggeration) runs at all",
+      "conformance_construct": {"perplexity": 3.0, "max_iter": 260},
       "kind": 0,
       "role": "transformer",
       "python": "bindings/mojolearn/_manifold_tsne.py",
