@@ -1631,8 +1631,29 @@ typedef struct ml_slot {
     int64_t op, fit_output, inputs, output, odtype, role, query, n_outputs;
 } ml_slot;
 
-static ml_slot *g_slots = NULL;
-static size_t g_nslots = 0;
+/* THE SLOT TABLES (lane adapters-cost): chunks of ML_SLOT_CHUNK slots, each chunk calloc'd once under g_slot_lock and
+ * published by a release store (never moved or freed: the process keeps them), a slot's words written once under the
+ * lock and published by its `resolved` flag (release store). A call reads a resolved slot with two acquire loads and
+ * no lock. (Was: g_slot_lock taken on every call, and a realloc of the whole table, which for the function table
+ * could move a slot another thread was still reading through its pointer.) */
+#define ML_SLOT_CHUNK 256u
+#define ML_SLOT_CHUNKS 4096u /* 1,048,576 slots: far beyond the generated methods and functions */
+
+static ml_slot *g_slot_chunks[ML_SLOT_CHUNKS];
+
+/* Slot `slot`'s place (NULL: its chunk is not made yet and `make` is 0, the slot is beyond the table, or out of
+ * memory). `make` only under g_slot_lock. */
+static ml_slot *ml_slot_at(uint32_t slot, int make) {
+    uint32_t c = slot / ML_SLOT_CHUNK;
+    if (c >= ML_SLOT_CHUNKS) return NULL;
+    ml_slot *chunk = __atomic_load_n(&g_slot_chunks[c], __ATOMIC_ACQUIRE);
+    if (chunk == NULL && make) {
+        chunk = (ml_slot *)calloc(ML_SLOT_CHUNK, sizeof(ml_slot));
+        if (chunk == NULL) return NULL;
+        __atomic_store_n(&g_slot_chunks[c], chunk, __ATOMIC_RELEASE);
+    }
+    return chunk == NULL ? NULL : &chunk[slot % ML_SLOT_CHUNK];
+}
 
 static const char *ml_resolve_method(const char *cls, const char *method, ml_slot *s) {
     memset(s, 0, sizeof *s);
@@ -1649,22 +1670,26 @@ static const char *ml_resolve_method(const char *cls, const char *method, ml_slo
 /* The slot's words: from the cache when `slot` is a generated slot, else (the dynamic API) resolved for this call. */
 static const char *ml_slot_of(uint32_t slot, const char *cls, const char *method, ml_slot *out) {
     if (slot == ML_NO_SLOT) return ml_resolve_method(cls, method, out);
-    pthread_mutex_lock(&g_slot_lock);
-    if ((size_t)slot >= g_nslots) {
-        size_t n = g_nslots ? g_nslots : 256;
-        while (n <= (size_t)slot) n *= 2;
-        ml_slot *q = (ml_slot *)realloc(g_slots, n * sizeof(ml_slot));
-        if (q == NULL) {
-            pthread_mutex_unlock(&g_slot_lock);
-            return ml_fail("out of memory");
-        }
-        memset(q + g_nslots, 0, (n - g_nslots) * sizeof(ml_slot));
-        g_slots = q;
-        g_nslots = n;
+    ml_slot *s = ml_slot_at(slot, 0);
+    if (s != NULL && __atomic_load_n(&s->resolved, __ATOMIC_ACQUIRE)) {
+        *out = *s;  /* resolved: written once, never again (no lock) */
+        return NULL;
     }
+    pthread_mutex_lock(&g_slot_lock);
+    s = ml_slot_at(slot, 1);
     const char *why = NULL;
-    if (!g_slots[slot].resolved) why = ml_resolve_method(cls, method, &g_slots[slot]);
-    if (why == NULL) *out = g_slots[slot];
+    if (s == NULL) {
+        why = ml_fail("method slot %u is beyond the adapter's table, or out of memory", (unsigned)slot);
+    } else if (!s->resolved) {
+        ml_slot fresh;
+        why = ml_resolve_method(cls, method, &fresh);
+        if (why == NULL) {
+            fresh.resolved = 0;
+            *s = fresh;
+            __atomic_store_n(&s->resolved, 1, __ATOMIC_RELEASE);  /* published after its words */
+        }
+    }
+    if (why == NULL) *out = *s;
     pthread_mutex_unlock(&g_slot_lock);
     return why;
 }
@@ -2905,8 +2930,20 @@ typedef struct ml_fslot {
     int64_t *kinds;           /* MOJOLEARN_OUTPUT_KIND_* */
 } ml_fslot;
 
-static ml_fslot *g_fslots = NULL;
-static size_t g_nfslots = 0;
+/* The function slots: the method slots' chunked table (ml_slot_at), so a slot's address never moves */
+static ml_fslot *g_fslot_chunks[ML_SLOT_CHUNKS];
+
+static ml_fslot *ml_fslot_at(uint32_t slot, int make) {
+    uint32_t c = slot / ML_SLOT_CHUNK;
+    if (c >= ML_SLOT_CHUNKS) return NULL;
+    ml_fslot *chunk = __atomic_load_n(&g_fslot_chunks[c], __ATOMIC_ACQUIRE);
+    if (chunk == NULL && make) {
+        chunk = (ml_fslot *)calloc(ML_SLOT_CHUNK, sizeof(ml_fslot));
+        if (chunk == NULL) return NULL;
+        __atomic_store_n(&g_fslot_chunks[c], chunk, __ATOMIC_RELEASE);
+    }
+    return chunk == NULL ? NULL : &chunk[slot % ML_SLOT_CHUNK];
+}
 
 static const char *ml_resolve_function(const char *path, ml_fslot *f) {
     int64_t id = 0, n_params = 0, n_arrays = 0, n_outputs = 0, devices = 0, modes = 0, flags = 0;
@@ -2951,22 +2988,31 @@ static const char *ml_fslot_of(uint32_t slot, const char *path, ml_fslot **out, 
         *out = tmp;
         return why;
     }
-    pthread_mutex_lock(&g_slot_lock);
-    if ((size_t)slot >= g_nfslots) {
-        size_t n = g_nfslots ? g_nfslots : 256;
-        while (n <= (size_t)slot) n *= 2;
-        ml_fslot *q = (ml_fslot *)realloc(g_fslots, n * sizeof(ml_fslot));
-        if (q == NULL) {
-            pthread_mutex_unlock(&g_slot_lock);
-            return ml_fail("out of memory");
-        }
-        memset(q + g_nfslots, 0, (n - g_nfslots) * sizeof(ml_fslot));
-        g_fslots = q;
-        g_nfslots = n;
+    ml_fslot *f = ml_fslot_at(slot, 0);
+    if (f != NULL && __atomic_load_n(&f->resolved, __ATOMIC_ACQUIRE)) {
+        *out = f;  /* resolved: written once, its address never moves (no lock) */
+        return NULL;
     }
+    pthread_mutex_lock(&g_slot_lock);
+    f = ml_fslot_at(slot, 1);
     const char *why = NULL;
-    if (!g_fslots[slot].resolved) why = ml_resolve_function(path, &g_fslots[slot]);
-    *out = &g_fslots[slot];
+    if (f == NULL) {
+        memset(tmp, 0, sizeof *tmp);  /* (the caller reads *out: an empty slot, never NULL) */
+        *out = tmp;
+        why = ml_fail("function slot %u is beyond the adapter's table, or out of memory", (unsigned)slot);
+    } else {
+        if (!f->resolved) {
+            ml_fslot fresh;
+            memset(&fresh, 0, sizeof fresh);
+            why = ml_resolve_function(path, &fresh);
+            if (why == NULL) {
+                fresh.resolved = 0;
+                *f = fresh;
+                __atomic_store_n(&f->resolved, 1, __ATOMIC_RELEASE);  /* published after its words */
+            }
+        }
+        *out = f;
+    }
     pthread_mutex_unlock(&g_slot_lock);
     return why;
 }
