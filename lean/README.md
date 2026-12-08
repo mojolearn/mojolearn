@@ -77,6 +77,29 @@ cannot give are listed, with the reason, at the top of `Mojolearn/Generated.lean
 - Cluster numbers and indices are the core's, 0-based, as in every Mojolearn language.
 - Methods answer a `Value`: an array, a number, texts, a model, or `Value.fields` for several named outputs
   (`toNDArray`, `toFloat`, `field?`).
+- A sparse matrix is an `NDArray` too: `NDArray.csr rows cols data indices indptr` (and `.csc`, `.coo`), its parts
+  int32 / int64 index arrays read in place. Pass it wherever an array goes; a method that takes dense X only has the
+  core make it dense.
+- A nested value (a param grid, a list of dicts) is a `Value.list` / `Value.map`; an array inside one given to a
+  constructor goes to the core with it.
+- A function's `out=` is not an argument: a Lean array is a value, so the function returns its output.
+- `Mojolearn.digest v` takes any value (`Value.record "Class" fields` for an object) and answers its digest.
+
+## Neural networks, sessions and tokenizers
+
+Their methods take arrays by name (`model.step (grads := gs)`), lists of arrays as `Array NDArray`, and answer
+tensors (`Value.tensor`: the session and the core's id, passed back to the session's other methods), models
+(`Value.estimator`) or arrays. An optimizer keeps the parameter arrays it was made with (`SGD.new { params := ps }`;
+`model.model.held` reads them) and the core updates them in place at each step: do not share them with other code
+meanwhile. Byte-level models take their text as `NDArray.ofUTF8 "..."`, and a batch of texts as an `Array NDArray`.
+
+## Named constructors and Python's protocols
+
+- `BpeTokenizer.fromRanksFile { ... }` is Python's `BpeTokenizer.from_ranks_file(...)`: a static constructor with its
+  own `FromRanksFileParams`.
+- `len(x)` is `x.size`, `x[i]` is `x.get i`, `iter(x)` is `x.items`, `k in x` is `x.contains k`, `x(...)` is
+  `x.call ...`; `for item in x do` works where Python's class has both `__len__` and `__getitem__`.
+- A method's scalar argument (a forecaster's `steps`) is a named argument like any keyword.
 
 ## Models, files and errors
 
@@ -94,12 +117,6 @@ cannot give are listed, with the reason, at the top of `Mojolearn/Generated.lean
 
 `Mojolearn.verify` runs the core's own verification of this library's bits and answers one row per lane (`matched` is
 a pass); `Mojolearn.verify (tamper := true)` shows that it can fail; `Mojolearn.verifyCoverage` lists what it covers.
-
-## Not served from Lean
-
-Sparse matrices; the neural-network surface's typed calls (sessions, layers, optimizers, tokenizers: array blocks,
-tensor ids and state outputs); named constructors (`Class.from_...`); Python's protocol methods (`len`, iteration);
-function `out=` arguments; callables. Each name left out is listed with its reason in `Mojolearn/Generated.lean`.
 
 ## Tests
 

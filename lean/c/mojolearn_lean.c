@@ -43,6 +43,15 @@
  * (one core call: the output's size), the call. Nothing loops over the data here except the checks named above (a TEXT
  * array's NUL count, which the core needs to be right before it reads).
  *
+ * LANE LEAN4B (2026-12-07: every form the other adapters serve): the rich call of the neural surface
+ * (ml_lean_call_rich: an array block, tensor / int / state dsts, data / tensors RESULT fields, ragged / byte / id X),
+ * the whole one-call construction (a block, kept arrays, param groups as one nested value whose arrays are the block's,
+ * "lent" params, named constructors by their entry's name), sparse NDArrays (a mojolearn_sparse descriptor pointing into
+ * the parts; MOJOLEARN_SPARSE_DENSIFY for a method of dense X), tensors as values (INT / TENSORS), get_param of a nested
+ * estimator (the value given, kept by the object), and the structure encoder of the digest-of-any-value functions
+ * (ml_lean_function_filled). Copies added, each once per call and never per element of the model's work: a ragged X's
+ * items back to back with their lengths (the C form takes one buffer), the structure text of a digest value.
+ *
  * PLATFORMS: Linux and macOS (dlopen).
  *
  * THE LEAN OBJECT LAYOUTS this file reads and builds (lean/Mojolearn/Runtime.lean; compile risks of the RESULT): an
@@ -2279,6 +2288,18 @@ LEAN_EXPORT lean_obj_res ml_lean_attribute(b_lean_obj_arg est, b_lean_obj_arg na
     return lean_io_result_mk_ok(v);
 }
 
+/* a non-empty Value.list / .tuple of maps only (param groups) */
+static int ml_all_maps(b_lean_obj_arg v) {
+    lean_object *a = lean_ctor_get(v, 0);
+    size_t n = lean_array_size(a);
+    if (n == 0) return 0;
+    for (size_t j = 0; j < n; j++) {
+        lean_object *x = lean_array_get_core(a, j);
+        if (lean_is_scalar(x) || lean_obj_tag(x) != V_MAP) return 0;
+    }
+    return 1;
+}
+
 /* CONSTRUCTION (lane lean4b: the whole one-call construction of ABI 14): the estimator `name` (a class, or a named
  * constructor's entry "Class.method") from named values, in ONE call (mojolearn_estimator_new_with_block) with
  *   - the construction's ARRAY BLOCK (`block`: (key, NDArray) pairs the generated constructor laid out: a
@@ -2312,7 +2333,7 @@ LEAN_EXPORT lean_obj_res ml_lean_construct(b_lean_obj_arg name, b_lean_obj_arg v
         if ((why = ml_block_push(&blk, &sc, "", lean_ctor_get(held, 0))) != NULL) goto done;
         lean_inc(lean_ctor_get(held, 0));
         kept = lean_array_push(kept, lean_ctor_get(held, 0));
-    } else if ((htag == V_LIST || htag == V_TUPLE) && !lift) {
+    } else if ((htag == V_LIST || htag == V_TUPLE) && !(lift && ml_all_maps(held))) {
         lean_object *items = lean_ctor_get(held, 0);
         for (size_t j = 0; j < lean_array_size(items); j++) {
             lean_object *it = lean_array_get_core(items, j);

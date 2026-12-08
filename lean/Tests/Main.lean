@@ -143,6 +143,47 @@ def testFunction : IO Unit := do
   | .array a => check (a.getFloat 0 == 1.0) s!"r2_score of y with itself is {a.getFloat 0}"
   | other => throw (IO.userError s!"r2_score gave {other}")
 
+/-- Whole numbers as a little-endian int64 NDArray (test data). -/
+def i64s (xs : Array Nat) : NDArray := Id.run do
+  let mut b := ByteArray.empty
+  for x in xs do
+    for k in [0:8] do
+      b := b.push ((x >>> (8 * k)) % 256).toUInt8
+  return NDArray.ofBytes b .i64 #[xs.size]
+
+/-- X as a CSR matrix of every entry (the core makes it dense for a method that takes dense X only). -/
+def xCsr : NDArray :=
+  NDArray.csr xRows xCols (some (NDArray.ofFloatArray ⟨xData⟩))
+    (i64s ((Array.range (xRows * xCols)).map (· % xCols))) (i64s ((Array.range (xRows + 1)).map (· * xCols)))
+
+def testSparse : IO Unit := do
+  let a ← Ridge.new { alpha := 0.5 }
+  a.fit X yReg
+  let b ← Ridge.new { alpha := 0.5 }
+  b.fit xCsr yReg
+  check (← sameBytes (← a.predict X) (← b.predict xCsr)) "a CSR X predicts other bytes than the same dense X"
+
+def testNested : IO Unit := do
+  let r ← Ridge.new { alpha := 2.0 }
+  let v ← VotingRegressor.new { estimators := .given (.estimators #["r"] #[.model r.model]) }
+  match ← v.getParam "estimators" with
+  | .estimators names _ => check (names == #["r"]) s!"get_param(estimators) names {names}"
+  | other => throw (IO.userError s!"get_param(estimators) gave {other}")
+
+def testGrid : IO Unit := do
+  let g ← ParameterGrid.new { paramGrid := .given (.map #[(.text "alpha", .list #[.float 0.1, .float 1.0, .float 10.0])]) }
+  let n ← g.size
+  check (n == 3) s!"len(ParameterGrid) is {n}"
+  let mut k := 0
+  for _ in g do
+    k := k + 1
+  check (k == 3) s!"the ParameterGrid iterated {k} items"
+
+def testDigestValue : IO Unit := do
+  match ← Mojolearn.digest (.list #[.int 1, .text "a", .array X]) with
+  | .text s => check (s.length > 0) "the digest of a value is empty"
+  | other => throw (IO.userError s!"digest of a value gave {other}")
+
 def testVerify : IO Unit := do
   let col ← Mojolearn.column
   if col[2]! != "identical" then
@@ -245,6 +286,10 @@ def main (args : List String) : IO UInt32 := do
     runOne t "LogisticRegression: text labels in and out" testTextLabels
     runOne t "digest" testDigest
     runOne t "metrics.r2_score" testFunction
+    runOne t "Ridge: a sparse (CSR) X" testSparse
+    runOne t "VotingRegressor: get_param of a nested estimator list" testNested
+    runOne t "ParameterGrid: size and for-in" testGrid
+    runOne t "digest of any value (the structure encoder)" testDigestValue
     runOne t "verify and coverage" testVerify
     runOne t "conformance: every generated class has a case or a reason" do
       check (cases.size > 0) "the replay has no case"
