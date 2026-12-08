@@ -37,7 +37,7 @@
         {"name": "sha256", "kind": "data", "dtype": "TEXT", "pack": {"address": 8}, "bound": "65", "count": {"output": "counts", "at": 5}, "doc": "SHA-256 (hex) of the canonical JSON of every other field."},
         {"name": "counts", "kind": "scalar", "dtype": "I64", "pack": {"address": 12}, "elements": 7, "hidden": true, "doc": "The six texts' byte counts (each with its NUL), then fold_sizes' element count."}
       ],
-      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, make 0 a Ridge (a regressor: plain KFold) with cv 2 over eight rows of two features (the fold assignment and the inputs' hashes digested)", "makes": [{"estimator": "Ridge", "construct": {"alpha": 0.5}}], "values": [{"key": "estimator", "ref": "make:0"}, {"key": "cv", "kind": "int", "integer": 2}], "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 5.0, 5.0, 5.0, 6.0, 6.0, 5.0, 6.0, 6.0]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0.0, 1.0, 1.0, 2.0, 10.0, 11.0, 11.0, 12.0]}]}}
     },
     {
       "name": "default_folds",
@@ -89,7 +89,7 @@
       "outputs": [
         {"name": "cv", "kind": "scalar", "dtype": "I64", "result": true, "doc": "The splitter: a state handle of family 57 (SPLIT); one check_cv made is freed by the caller with mojolearn_member_free, one given is the caller's own."}
       ],
-      "conformance": {"refusal": {"param": "shuffle", "kind": "int", "value": 1, "text": "TypeError: shuffle must be True or False"}}
+      "conformance": {"refusal": {"param": "shuffle", "kind": "int", "value": 1, "text": "TypeError: shuffle must be True or False"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, cv 3 (a KFold made by check_cv); the RESULT's cv field is that splitter STATE, digested as its split of six rows (fold indices only)", "values": [{"key": "cv", "kind": "int", "integer": 3}], "state_fields": ["cv"], "after": [{"method": "split", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0, 1, 2, 3, 4, 5]}], "digest": true}]}}
     },
     {
       "name": "train_test_split",
@@ -148,7 +148,7 @@
       "outputs": [
         {"name": "scorer", "kind": "scalar", "dtype": "I64", "result": true, "doc": "A make_scorer specification handle (family 57; one get_scorer made is freed by the caller with mojolearn_member_free, one given is the caller's own), or 0 for None."}
       ],
-      "conformance": {"refusal": {"param": "scoring", "kind": "int", "value": 1, "text": "TypeError: Python scorer callbacks are not accepted; use a scoring string (one of get_scorer_names()) or make_scorer over a native mojolearn metric"}}
+      "conformance": {"refusal": {"param": "scoring", "kind": "int", "value": 1, "text": "TypeError: Python scorer callbacks are not accepted; use a scoring string (one of get_scorer_names()) or make_scorer over a native mojolearn metric"}, "verify_none": "Its answer is a make_scorer specification handle, a number that differs from run to run, and a specification has no method of its own to digest; make_scorer's lane (a GridSearchCV that reads one) covers the specification it makes."}}
     }
   ]
 }
