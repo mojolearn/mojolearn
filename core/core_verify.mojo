@@ -481,6 +481,12 @@ def _fixture_fit(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut fx: Ve
         x_rows = 1
         x_cols = len(fx.bytes)
     call.weights = MemberMatrix()
+    if len(lane.fit_weights) > 0:
+        # lane verify-in-core: the old verify's sample_weight fits (VerifyLane.fit_weights), one weight per X row
+        if len(lane.fit_weights) != x_rows:
+            raise Error("ValueError: " + _WORDS + lane.name + " gives " + String(len(lane.fit_weights))
+                + " sample weights for " + String(x_rows) + " rows")
+        call.weights = _view(Int(lane.fit_weights.unsafe_ptr()), x_rows, 1, MEMBER_F32)
     call.classes = classes
     call.flags = 0
     call.fit_output = 0

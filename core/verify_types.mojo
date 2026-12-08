@@ -337,6 +337,10 @@ struct VerifyLane(Movable):
     # this text (core/core_verify.mojo `_refusal_digest`; its digest the text's SHA-256). Written by the generator from
     # a lane's "expect_refusal": "<words>".
     var expect_refusal: String
+    # lane verify-in-core: THE OLD VERIFY'S sample_weight FITS: non-empty, one float32 weight per fixture row handed to
+    # the lane's fit as its sample weights (MemberCall.weights; core/core_verify.mojo `_fixture_fit`). Written by the
+    # generator from a lane's "sample_weight": [numbers].
+    var fit_weights: List[Float32]
 
     def __init__(out self, var name: String, kind: Int, var expected: String, gpu_only: Bool):
         self.name = name^
@@ -393,6 +397,7 @@ struct VerifyLane(Movable):
         self.roundtrip = False
         self.batch = False
         self.expect_refusal = String("")
+        self.fit_weights = List[Float32]()
 
     def builds(self) -> Bool:
         """The lane makes other states first, or hands its state a grid, or runs several calls, or writes its shard

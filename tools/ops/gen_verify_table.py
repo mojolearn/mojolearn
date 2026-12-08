@@ -329,6 +329,10 @@ def verify_lane_lines(v, name):
         # lane verify-in-core: the model file's save and load answer the fitted state's digest (VerifyLane.roundtrip),
         # on every single-state verify lane too, as the old harness's per-lane model part
         lines.append("    lane.roundtrip = True")
+    if v.get("sample_weight"):
+        # lane verify-in-core: the fit's sample weights (VerifyLane.fit_weights, core `_fixture_fit`)
+        lines.append("    lane.fit_weights = [%s]" % ", ".join("Float32(%s)" % mojo_f32_literal(w)
+                                                           for w in v["sample_weight"]))
     if v.get("expect_refusal"):
         # lane verify-in-core: the old verify's refusal checks (VerifyLane.expect_refusal, core `_refusal_digest`)
         lines.append("    lane.expect_refusal = String(%s)" % mojo_string(v["expect_refusal"]))

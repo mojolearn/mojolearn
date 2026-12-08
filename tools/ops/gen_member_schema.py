@@ -7128,6 +7128,8 @@ VERIFY_KEYS = {"make", "estimator", "construct", "refs", "grid", "fixture", "fit
                # lane verify-in-core: false opts a lane out of the batch part (core `_batch_check`); the words a
                # lane's run must be refused in (core `_refusal_digest`)
                "batch", "expect_refusal",
+               # lane verify-in-core: the fit's sample weights (core VerifyLane.fit_weights)
+               "sample_weight",
                # lane core-asks (genfix6's open W-DG7 row distributed.sequential_source): {"batch_size": k}: the lane's
                # fit takes no X or y but `source`, a BatchSource the core verify makes on the lane fixture's ROWS written
                # as one-step records (core VerifyLane.source_batch, core/core_verify.mojo `_fixture_fit_source`,
@@ -7670,6 +7672,14 @@ def check_conformance_verify(estimators, functions=(), classes=None):
                 problem(where, "expect_refusal is the words (one line) the lane's run must be refused in")
             else:
                 extra["expect_refusal"] = cv["expect_refusal"]
+        if "sample_weight" in cv:
+            # lane verify-in-core: the fit's sample weights, one per fixture row (VerifyLane.fit_weights)
+            sw = cv["sample_weight"]
+            if not isinstance(sw, list) or not sw or not all(isinstance(w, (int, float)) and not isinstance(w, bool)
+                                                             for w in sw):
+                problem(where, "sample_weight is a list of numbers, one per fixture row")
+            else:
+                extra["sample_weight"] = [float(w) for w in sw]
         if "shards" in cv:
             # lane integ2 (nn1b W3): the core verify writes its light batch-shard fixture (core/verify_batch_shards.mojo)
             # and gives its directory as the construction's path (VerifyLane.shards)
