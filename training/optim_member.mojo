@@ -90,7 +90,9 @@ from training.optimizer_native_api import (
 from training.optimizer_public_common import PublicStep, PublicStepOut, OptHyper, GRADS_HOST, GRADS_RESIDENT, registry_offsets, I32P
 from training.optimizer_config import (
     optimizer_validate_accumulation, optimizer_validate_nesterov_momentum, optimizer_validate_nesterov_dampening,
+    optimizer_keyword_refusal,
 )
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from training.optimizer_schedule_plan import optimizer_schedule_evaluation
 from training.schedule_member import nn2b_schedule_spec, nn2b_schedule_door_kind
 from training.host.optimizer_native import optimizer_host_v1
@@ -276,6 +278,10 @@ struct TorchGroup(Copyable, Movable, Defaultable):
     var grads_device: Bool
     # options as given (the grouped state_dict's param_groups), presence of each
     var betas_given: Bool
+    # fast-kernels2 (2026-12-07): the group's max_exp_avg_sq host array under amsgrad (OptimSlot.amsgrad; n_total
+    # floats, zero filled on first need; the step updates it in place, state_dict writes it, load_state_dict reads
+    # it when the checkpoint has it); empty otherwise
+    var vmax: List[Float32]
 
     def __init__(out self):
         self.first = 0
@@ -296,6 +302,7 @@ struct TorchGroup(Copyable, Movable, Defaultable):
         self.params_device = False
         self.grads_device = False
         self.betas_given = False
+        self.vmax = List[Float32]()
 
 
 struct OptimSlot(Movable, Defaultable):
@@ -315,6 +322,7 @@ struct OptimSlot(Movable, Defaultable):
     var sched_member: Int
     var sched_door: Int       # the schedule's door code (read once where the schedule is taken, never per step)
     var base: OptHyper        # the constructor's options (a group's keys are applied over them at bind)
+    var amsgrad: Bool         # fast-kernels2: Adam / AdamW amsgrad=True (a fast GPU library only; read once at NEW)
     var lr: Float64           # the optimizer-wide lr (an ungrouped optimizer's group 0 reads it)
     var lr_used: Float64      # lr_ (NaN: None)
     var total_norm: Float64   # total_norm_ (NaN: None)
@@ -366,6 +374,7 @@ struct OptimSlot(Movable, Defaultable):
         self.sched_member = 0
         self.sched_door = 0
         self.base = OptHyper(0, 0, False, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+        self.amsgrad = False
         self.lr = 0.0
         self.lr_used = _nan()
         self.total_norm = _nan()
@@ -804,6 +813,19 @@ def _new(call: _CallPtr) raises:
         else:
             g.hyper = OptHyper(kind, 0, maximize, w.word(1, 1e-3), w.word(2, 0.9), w.word(3, 0.999), w.word(4, 1e-8),
                                w.word(5, 0.0), 0.0, 0.0, 0.0)
+            # fast-kernels2 (2026-12-07): amsgrad (word 14: None -1, False 0, True 1). An identical library refuses
+            # any given value with the words the schema refused it with before (identical unchanged); so does the
+            # CPU column, whose optimizer table has no amsgrad step. A fast GPU library runs
+            # training/adam_amsgrad_fast.mojo for True. Read once here, never per step.
+            var ams = w.word(14, -1.0)
+            if ams >= 0.0:
+                comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+                    optimizer_keyword_refusal("amsgrad", "Adam")
+                elif MEMBER_ROUTE_COLUMN_HOST:
+                    raise Error("TypeError: mojolearn." + name + ": amsgrad= is served by a fast GPU library; "
+                        + "this CPU library has no amsgrad step")
+                else:
+                    slot.amsgrad = ams != 0.0
         slot.accumulation = accumulation
         slot.resident_wanted = w.int_word(8, -1)
         slot.lr = g.hyper.lr
@@ -1159,6 +1181,13 @@ def _step_group(slot: _SlotPtr, gi: Int) raises -> PublicStepOut:
         _host_moments(slot[].groups[gi])
         slot[].step_call[0].request.m_addr = Int(slot[].groups[gi].m.unsafe_ptr())
         slot[].step_call[0].request.v_addr = Int(slot[].groups[gi].v.unsafe_ptr())
+    if slot[].amsgrad:
+        # fast-kernels2: the group's max_exp_avg_sq, zero filled on first need (one Bool test per step otherwise)
+        ref gg = slot[].groups[gi]
+        if len(gg.vmax) != gg.n_total:
+            gg.vmax = List[Float32](length=gg.n_total, fill=Float32(0))
+        slot[].step_call[0].request.amsgrad = True
+        slot[].step_call[0].request.vmax_addr = Int(gg.vmax.unsafe_ptr())
     slot[].a.clear()
     slot[].p.clear()
     slot[].f.clear()
@@ -1376,6 +1405,11 @@ def _state_dict_torch(slot: _SlotPtr, call: _CallPtr) raises:
         _put_i64(call, prefix + "t", g.t)
         _put_f32s(call, prefix + "exp_avg", Int(g.m.unsafe_ptr()), g.n_total)
         _put_f32s(call, prefix + "exp_avg_sq", Int(g.v.unsafe_ptr()), g.n_total)
+        if slot[].amsgrad:
+            # fast-kernels2: torch's state key for amsgrad (zeros before the first step)
+            if len(g.vmax) != g.n_total:
+                g.vmax = List[Float32](length=g.n_total, fill=Float32(0))
+            _put_f32s(call, prefix + "max_exp_avg_sq", Int(g.vmax.unsafe_ptr()), g.n_total)
         _put_i32s(call, prefix + "buf_initialized", Int(g.init.unsafe_ptr()), g.count)
         if slot[].grouped:
             var gp = "param_groups." + String(gi) + "."
@@ -1483,6 +1517,7 @@ def _load_torch(slot: _SlotPtr, call: _CallPtr) raises:
     var vs = List[List[Float32]]()
     var inits = List[List[Int32]]()
     var ts = List[Int]()
+    var xs = List[List[Float32]]()
     for gi in range(n_groups):  # driver-loop: over parameter groups (every check before any change)
         ref g = slot[].groups[gi]
         var prefix = String("") if not slot[].grouped else "state." + String(gi) + "."
@@ -1515,6 +1550,18 @@ def _load_torch(slot: _SlotPtr, call: _CallPtr) raises:
         vs.append(_cast_f32(arr, ib, g.n_total, "exp_avg_sq"))
         inits.append(_cast_i32(arr, ic, g.count))
         ts.append(Int(t))
+        # fast-kernels2: max_exp_avg_sq under amsgrad when the checkpoint has it; a checkpoint written without
+        # amsgrad loads with zeros (its absence is no refusal); ignored without amsgrad
+        var ix = arr.find(prefix + "max_exp_avg_sq") if slot[].amsgrad else -1
+        if ix >= 0:
+            if arr.rank(ix) != 1 or arr.elements(ix) != g.n_total:
+                raise Error("ValueError: mojolearn." + name + ".load_state_dict: max_exp_avg_sq holds "
+                    + String(arr.elements(ix)) + " floats, this optimizer's registry is " + String(g.n_total))
+            xs.append(_cast_f32(arr, ix, g.n_total, "max_exp_avg_sq"))
+        elif slot[].amsgrad:
+            xs.append(List[Float32](length=g.n_total, fill=Float32(0)))
+        else:
+            xs.append(List[Float32]())
     for gi in range(n_groups):  # driver-loop: over parameter groups (options, then state)
         if slot[].grouped:
             _load_group_options(slot, gi, v)
@@ -1523,6 +1570,7 @@ def _load_torch(slot: _SlotPtr, call: _CallPtr) raises:
         swap(g.m, ms[gi])
         swap(g.v, vs[gi])
         swap(g.init, inits[gi])
+        swap(g.vmax, xs[gi])
         g.t = ts[gi]
         g.pristine = False
         g.host_fresh = True
