@@ -6666,7 +6666,11 @@ VERIFY_KEYS = {"make", "estimator", "construct", "refs", "grid", "fixture", "fit
                # core VerifyLane.peer / peer_method, core/core_verify.mojo `_run_with_peer`), the RESULT fields left
                # out of the digest (VerifyLane.skip_fields), the lane's own files written into its directory
                # ([{name, text}]: VerifyLane.file_names / file_texts; a tamper changes them)
-               "peer", "skip_fields", "files"}
+               "peer", "skip_fields", "files",
+               # genfix5 (seq-dtypes W6): the lane computes in float64 (a Sequential converted by to(dtype='float64')):
+               # NOT_ON_COLUMN on the Apple GPU column, which has no float64 (core VerifyLane.needs_float64,
+               # core/core_verify.mojo `_needs_float64_here`); every other column runs it
+               "needs_float64"}
 VERIFY_MAKE_KEYS = {"estimator", "construct", "refs",
                     # lane wire-gen (G4): a make's arrays filled by a rule, a make that is the state output of a call on
                     # an earlier make, a make fitted on the lane's fixture before it is handed on (p1b V1, p1a W3)
@@ -7134,6 +7138,11 @@ def check_conformance_verify(estimators, functions=(), classes=None):
                 extra["files"] = [dict(f) for f in files]
         if "gpu_only" in cv and cv["gpu_only"] is not True:
             problem(where, "gpu_only takes true (the lane runs on a GPU column only)")
+        if "needs_float64" in cv:
+            if cv["needs_float64"] is not True:
+                problem(where, "needs_float64 takes true (the lane computes in float64: not on the Apple GPU column)")
+            else:
+                extra["needs_float64"] = True
         if "shards" in cv:
             # lane integ2 (nn1b W3): the core verify writes its light batch-shard fixture (core/verify_batch_shards.mojo)
             # and gives its directory as the construction's path (VerifyLane.shards)

@@ -98,8 +98,8 @@ from core.member_host_door import member_host_named_refusal, member_host_grid, m
 from core.member_state_ops import member_state_fit, member_state_free, member_state_new_named, member_state_nested_of
 from core.member_state_table import MemberStatePtr, member_state_at, member_state_find
 from core.member_digest import member_digest_hex, result_digest_hex
-from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_DEVICE
-from core.device_route import DEVICE_CPU
+from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_VENDOR
+from core.device_route import DEVICE_CPU, VENDOR_METAL
 from core.function_route import function_find, function_sizes, function_run, function_plan_at
 from core.function_call import FunctionView, FUNCTION_SIZE_WORDS, FUNCTION_OUTPUT_SCALAR, FUNCTION_OUTPUT_STATE
 # lane integ2 (misc-a2 W-VERIFY-SAVE, lm1b W-V2): the verify's scratch files and the C library's save body
@@ -1750,6 +1750,12 @@ def _is_gpu_only_here(lane: VerifyLane) -> Bool:
     return lane.gpu_only and MEMBER_ROUTE_DEVICE == DEVICE_CPU
 
 
+def _needs_float64_here(lane: VerifyLane) -> Bool:
+    """genfix5: a float64 lane (VerifyLane.needs_float64) on the Apple GPU column, which has no float64 (one compile-time
+    compare and one Bool a lane)."""
+    return lane.needs_float64 and MEMBER_ROUTE_VENDOR == VENDOR_METAL
+
+
 def _lane_digest(lane: VerifyLane, tamper: Bool, made: Int) raises -> String:
     """`made`: an estimator lane's unfitted state made earlier (taken over and freed on every path), 0 none."""
     if lane.kind == VERIFY_KIND_FUNCTION:
@@ -1766,6 +1772,10 @@ def _outcome_of(lane: VerifyLane, tamper: Bool, made: Int) -> VerifyOutcome:
         _free_made(lane, pending)
         return VerifyOutcome(VERIFY_OUTCOME_NOT_ON_COLUMN, String(""), lane.expected.copy(),
                              String("its kernels exist on a GPU column only, and this library is the CPU column"))
+    if _needs_float64_here(lane):
+        _free_made(lane, pending)
+        return VerifyOutcome(VERIFY_OUTCOME_NOT_ON_COLUMN, String(""), lane.expected.copy(),
+                             String("it computes in float64, and the Apple GPU column has no float64"))
     try:
         var expected = lane.expected.copy()
         var note = String("")
@@ -1805,7 +1815,8 @@ def _parallel_outcome(which: Int, tamper: Bool, mut deferred: Bool, mut kept: In
         var lane = verify_lane(which)
         lane.bump = bump
         same_as = lane.same_as.copy()
-        if lane.kind != VERIFY_KIND_ESTIMATOR or _is_gpu_only_here(lane) or lane.builds():
+        if (lane.kind != VERIFY_KIND_ESTIMATOR or _is_gpu_only_here(lane) or _needs_float64_here(lane)
+                or lane.builds()):
             # lane VERIFY-COVER: a lane that makes other states first (or gives a grid) runs on the calling thread
             return VerifyOutcome()
         var index = _class_index(_lane_index(lane))
