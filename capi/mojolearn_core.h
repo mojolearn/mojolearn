@@ -267,7 +267,11 @@ extern "C" {
  * may carry its arrays' counts in three words after the twelve; the core refuses a short array in words).
  * Lane old-python-core r2 F8 (same bump, signatures unchanged): A TABLE X (MOJOLEARN_X_TABLE 8192 in x_dtype, the
  * mojolearn_table / mojolearn_column descriptors, MOJOLEARN_COLUMN_*, MOJOLEARN_CELL_*, MOJOLEARN_FIXED_*): text,
- * cells, fixed-width text, Arrow string and categorical columns, read by GradientBoosting's cat_features. */
+ * cells, fixed-width text, Arrow string and categorical columns, read by GradientBoosting's cat_features.
+ * Lane forms-c (same bump, signatures unchanged): MOJOLEARN_COLUMN_ONE_BASED (a CODES piece's codes count from 1; unsigned
+ * codes taken); A DEVICE ARRAY THE CALLER OWNS (MOJOLEARN_LAYOUT_DEVICE 16384 in an array block's dtype word, the
+ * mojolearn_device_array descriptor, MOJOLEARN_DEVICE_ARRAY_WORDS 22): a Program's run on CUDA / ROCm arrays on the
+ * library's device, read and written device to device. */
 /* 14 (2026-12-07, lane wire5-core: THE MOVE LANES' LOGIC BEHIND THE C INTERFACE, ONE BUMP for every addition;
  * docs/plans/WIRE_MOVE_CONTRACT.md). Every ABI 13 signature is unchanged. New entries: mojolearn_estimator_new_with_block
  * (construction, array block and construct fit in one call), mojolearn_state_save / mojolearn_state_load (THE STATE
@@ -677,6 +681,40 @@ typedef struct mojolearn_table {
     int64_t flags;                    /* 0 */
     int64_t reserved;                 /* 0 */
 } mojolearn_table;
+/* ABI 15 (lane forms-c, same bump, signatures unchanged; core/member_host_door.mojo MEMBER_LAYOUT_DEVICE,
+ * core/device_route.mojo DEVICE_ARRAY_WORDS, autograd/session_op_admit.mojo `SessionArrays.device_input`): A DEVICE
+ * ARRAY THE CALLER OWNS. A framework's tensor that lives on a GPU (PyTorch's CUDA / ROCm tensors, a MAX buffer on its
+ * accelerator) is ONE borrowed mojolearn_device_array descriptor passed where the array's pointer goes in an array
+ * block, with MOJOLEARN_LAYOUT_DEVICE or-ed into its array_dtypes word (the low byte its dtype, ranks[i] / shapes[i]
+ * its logical shape, as for any array). Taken today by a Program's run (ImportedProgram.run and run_torch, Program.run:
+ * mojolearn_member_call_named of family MOJOLEARN_FAMILY_NN_SESSION, the method's query 2000) and refused in words by
+ * every other method. Such a run's block is the program's inputs, then ONE DEVICE ARRAY PER PROGRAM OUTPUT (4-byte
+ * elements in C order: float32, or int32 for an integer output, of the output's shape), which the core writes; every
+ * array of the call is a device array (a host input among them is refused: "the inputs use different devices"); no
+ * optimize, dynamic shapes or profile. The core reads the inputs DEVICE TO DEVICE into the program's input slots (a
+ * float32 C-order input is one device copy, any other dtype or a rank-2 strided one a device cast) and copies the
+ * outputs device to device into the caller's arrays: nothing crosses the host. WHERE: a device array is read only by a
+ * GPU library of its vendor, on device 0 (the library runs on its first visible device: torch's cuda:0 under the same
+ * CUDA_VISIBLE_DEVICES / HIP_VISIBLE_DEVICES); any other is refused in words naming .to('cuda:0') or .cpu(): another
+ * ordinal, another vendor, the CPU library, and every Metal array (PyTorch exposes no supported raw pointer for an MPS
+ * tensor and MAX exposes no Metal buffer a C caller can lend: an Apple GPU array is copied to the host by its owner).
+ * LIFETIME: borrowed for the one call. The caller finishes its own writes to the inputs before the call (its
+ * framework's stream synchronized: the adapter does it) and keeps every array alive until the call returns; the
+ * outputs are written when the call returns (the core synchronizes its own queue). No state keeps a device array. */
+#define MOJOLEARN_LAYOUT_DEVICE 16384
+#define MOJOLEARN_DEVICE_ARRAY_WORDS 22
+typedef struct mojolearn_device_array {
+    void *data;             /* the device address of element (0, 0, ...) */
+    int64_t dtype;          /* MOJOLEARN_DTYPE_F32 / _F64 / _F16 / _BF16 / _I8 / _I32 / _I64 / _U8 / _U32 (the word's byte) */
+    int64_t rank;           /* 0 .. 8 */
+    int64_t vendor;         /* MOJOLEARN_VENDOR_CUDA 2 / _HIP 3 (_METAL 1 is refused) */
+    int64_t ordinal;        /* the device's index as its framework counts it (torch's device.index) */
+    int64_t stream;         /* 0 (the caller synchronized its stream before the call); any other value refused */
+    /* words 6 .. 13: the extents, axis 0 first (mojolearn_strided's positions) */
+    int64_t extent0, extent1, extent2, extent3, extent4, extent5, extent6, extent7;
+    /* words 14 .. 21: the BYTE strides, axis 0 first; any at rank 1 or 2, C order above rank 2 (refused otherwise) */
+    int64_t stride0, stride1, stride2, stride3, stride4, stride5, stride6, stride7;
+} mojolearn_device_array;
 /* Or-ed into the x_dtype (or a float y_dtype) of mojolearn_member_fit / _call: the matrix is COLUMN-MAJOR (R,
  * Julia, Fortran order: element (i, j) at i + j * rows). The core casts such a matrix, or a float64 / int32 / int64
  * X, once into dense row-major float32 (ABI 5; core/member_host_door.mojo MEMBER_LAYOUT_COLUMN_MAJOR,

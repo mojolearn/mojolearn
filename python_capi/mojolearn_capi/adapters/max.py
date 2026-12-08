@@ -17,6 +17,8 @@ return. It computes nothing: each call reads one buffer's description and hands 
   by MAX's own ``Buffer.to(CPU())``: one copy, made by MAX.
 - :func:`to_buffer` takes a Mojolearn result (a ``mojolearn.Array`` or a NumPy array) and returns a host
   ``max.driver.Buffer`` over the same memory, without a copy. Move it to a GPU with MAX's ``Buffer.to(device)``.
+- :func:`run` runs an imported program (``mojolearn.import_model``) on MAX buffers that are on the GPU Mojolearn runs
+  on, without a copy: the inputs are read on the device and the outputs are MAX buffers MAX allocates there.
 
 Both accept contiguous float32, float64, float16, int8, int32, int64, uint8, uint16 and uint32 data. Any other
 element type, and a strided or column-major layout, is refused with a message that says what is accepted; nothing is
@@ -66,11 +68,56 @@ except ImportError as _exc:
     _refuse_missing(_exc, "numpy", feature=__name__, package="NumPy", extra="numpy")
 
 from .._runtime import Array as _Array  # noqa: E402  (after the refusals above, so a missing MAX is named first)
+from .. import _runtime  # noqa: E402  (lane forms-c: MAX's device-array hooks)
 
 _Buffer = _driver.Buffer
 _CPU = _driver.CPU
 _DTYPES = frozenset(getattr(_DType, name) for name in _DTYPE_NAMES)  # once at import, over the type names
 _tensor_class = False  # the MAX Tensor class, resolved on the first input that is not a Buffer (None: absent)
+
+
+# lane forms-c (capi/mojolearn_core.h MOJOLEARN_LAYOUT_DEVICE): MAX buffers on an accelerator are lent to an imported
+# program's run as the caller's DEVICE ARRAYS (the runtime reads their DLPack layout; the core reads and writes them
+# device to device). MAX allocates the outputs on the first buffer's device and finishes its queue before the run.
+def _max_empty(first, shape, dtype):
+    return _Buffer(_DType.int32 if dtype == "int32" else _DType.float32, shape, device=first.device)
+
+
+def _max_synchronize(first):
+    synchronize = getattr(first.device, "synchronize", None)
+    if synchronize is not None:
+        synchronize()
+
+
+_runtime._DEVICE_FRAMEWORKS["max"] = (_max_empty, _max_synchronize)
+__all__.append("run")
+
+
+def run(program, *buffers):
+    """Run an imported program on MAX buffers, on their accelerator, without a copy.
+
+    Parameters
+    ----------
+    program : mojolearn ImportedProgram
+        A program from ``mojolearn.import_model``.
+    *buffers : max.driver.Buffer
+        One buffer per declared input, in input order and with its shape, all on the GPU Mojolearn runs on (its
+        first visible GPU. Host buffers are passed to the program's ``run`` through :func:`to_array`.
+
+    Returns
+    -------
+    max.driver.Buffer or tuple of max.driver.Buffer
+        The outputs, allocated by MAX on the inputs' device.
+
+    Examples
+    --------
+    >>> from mojolearn.adapters import max as ml_max
+    >>> y = ml_max.run(program, x_gpu)
+    """
+    if not buffers or not all(_runtime._on_device(b) for b in buffers):
+        raise TypeError("mojolearn.adapters.max.run takes MAX buffers on an accelerator; pass host data to the "
+                        "program's run through mojolearn.adapters.max.to_array")
+    return program.run_torch(*buffers)  # the device route of run_torch: MAX's hooks above allocate the outputs
 
 
 def _max_tensor_class():

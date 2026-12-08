@@ -10,9 +10,9 @@ Train a model with ``mojolearn.Sequential(...).compile(...).fit(x, y)`` and cont
 # 1c4c1c3b4b. Restore: ~/mojolearn-evidence/experiments-removed/torch_ops_mojolearn_train.patch (docs/TOMBSTONES.md
 # "torch.ops.mojolearn.train").
 # lane old-python-core (2026-12-08): the old package's refusal module (bindings/mojolearn/adapters/torch.py, last held
-# at 78147d0095) moved here, so an old `from mojolearn.adapters import torch` fails by name. The old
-# ImportedProgram.run_torch (device tensors on GPU 0 as device buffers) is not served: the C library takes no device
-# pointer from a caller yet (RESULT of lane old-python-core); a device tensor is refused in words by the runtime.
+# at 78147d0095) moved here, so an old `from mojolearn.adapters import torch` fails by name. Lane forms-c:
+# ImportedProgram.run_torch takes CUDA / ROCm tensors on the library's GPU as the caller's device arrays
+# (capi MOJOLEARN_LAYOUT_DEVICE; runtime `_torch_run`), as the old door's GPU-0 device buffers did.
 
 raise ImportError(
     "mojolearn.adapters.torch was removed: the registered operator torch.ops.mojolearn.train is retired. "

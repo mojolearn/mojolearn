@@ -1843,12 +1843,13 @@ def block_method_lines(e, m):
                 tuple(pa.get("none_negative") or ()))
     if pa and pa.get("form") == "torch":
         # lane old-python-core r2 F4 (old bindings/mojolearn/importers/_program.py:62, ImportedProgram.run_torch):
-        # PyTorch tensors in (the variadic array list; a host tensor is lent through its detached view, a device
-        # tensor refused before the call: the C interface takes no caller device pointer), the outputs as tensors
-        # (torch.from_numpy, no copy); runtime `_torch_inputs` / `_torch_answer`. Presentation only
+        # PyTorch tensors in (the variadic array list; a host tensor is lent through its detached view), the outputs as
+        # tensors (torch.from_numpy, no copy). Lane forms-c: CUDA / ROCm tensors are lent as the caller's DEVICE ARRAYS
+        # (capi MOJOLEARN_LAYOUT_DEVICE: read and written device to device, the outputs allocated by torch on the
+        # inputs' device), the core refusing in words any device it cannot read; runtime `_torch_run` (the call given
+        # its array block). Presentation only
         tensors = next(a["name"] for a in m.get("arrays") or () if a.get("variadic"))
-        pre.append("        _torch_inputs(%s)" % tensors)
-        call = "_torch_answer(%s, %s)" % (call, tensors)
+        call = "_torch_run(self, lambda _block: %s, %s)" % (call.replace(arr, "(_block,)", 1), tensors)
     return ["    def %s(%s):" % (public, ", ".join(args))] + head + pre + ["        return %s" % call]
 
 
