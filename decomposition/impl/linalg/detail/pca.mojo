@@ -18,6 +18,7 @@ from max.gpu.sync import barrier
 from std.memory import stack_allocation
 
 from core.gemm import gemm_nt, gemm_tn
+from gemm.fast_matrix_units import GEMM_FAST_MAX_MATMUL
 # TOMBSTONE: MOJOLEARN_DECOMP_FAST_MATRIX_UNITS (NOISE, A/B abf2 NVIDIA L40S: pca, tsvd, svd 8 cells 0.93-1.00, median 1.00)
 # deleted 2026-11-20 by lane/fx-verdicts6; code recoverable at 06d1e8ff34.
 # Restore: git apply experiments/removed/MOJOLEARN_DECOMP_FAST_MATRIX_UNITS.patch
@@ -187,6 +188,11 @@ def compute_covariance(
             ctx.synchronize()
             return
     var fused = gram_splitk_applies(n_cols, n_cols, n_rows)
+    # lane max-kernels-ab (Andrew, 2026-12-08): a `fast` build on NVIDIA and AMD centres X and takes `gemm_tn`,
+    # whose Gram is MAX's matmul there (core/gemm.mojo; gemm/fast_matrix_units.mojo GEMM_FAST_MAX_MATMUL): the
+    # same predicate rule as above, since `gemm_tn` then takes no split-K. Not compiled in an identical build.
+    comptime if GEMM_FAST_MAX_MATMUL:
+        fused = False
     if fused:
         gram_centered_splitk_into(
             ctx, cov, x, mu, x_alias, n_cols, n_rows
@@ -265,7 +271,9 @@ def pca_validate(n_rows: Int, n_cols: Int, n_components: Int) raises:
 #: route (`gemm_tn_via_transpose`) reads both alias buffers at full size.
 # TOMBSTONE: MOJOLEARN_IDN_PCA_LEAN_SCRATCH_OFF (unmeasured old path, EXP:1689 owed) deleted 2026-11-15 by lane/expdel2-16-decomposition; code recoverable at e1c7b2b99a.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_PCA_LEAN_SCRATCH_OFF.patch; record in docs/TOMBSTONES.md.
-comptime PCA_LEAN_SCRATCH = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+# lane max-kernels-ab (2026-12-08): a `fast` build on NVIDIA / AMD takes `gemm_tn_via_transpose` (MAX's matmul,
+# GEMM_FAST_MAX_MATMUL), which reads both alias buffers at full size, so it sizes them as the FAST route does.
+comptime PCA_LEAN_SCRATCH = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL and not GEMM_FAST_MAX_MATMUL
 
 
 def pca_cov_scratch_floats(n_rows: Int, n_cols: Int) raises -> Tuple[Int, Int]:

@@ -2,9 +2,9 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """EXPERIMENT MOJOLEARN_CNN_FAST_MAX_CONV (lane max-kernels-ab, 2026-12-08; Andrew: "in fast mode we just use MAX's
 tuned matmul or convolution"): the Conv2d forward of a `fast` build on NVIDIA runs MAX's own convolution,
-`nn.conv.conv.conv_gpu`, in place of our im2col + GEMM / direct / implicit kernels. DEFAULT OFF; A/B owed on the
-NVIDIA L40S (docs/apple-fast/EXPERIMENTS.md row). Never compiled under the contract (the constant is False in an
-identical build, and core/experiment_guards_neural.mojo refuses the define there).
+`nn.conv.conv.conv_gpu`, in place of our im2col + GEMM / direct / implicit kernels. DEFAULT ON in `fast` on NVIDIA
+(Andrew, 2026-12-08; `-D MOJOLEARN_CNN_FAST_MAX_CONV_OFF` restores ours); end-to-end measurement owed after the fact
+(docs/apple-fast/EXPERIMENTS.md row). Never compiled under the contract (the constant is False in an identical build).
 
 THE CALL (MAX 26.7, the pinned `max`; its reference page api/mojo/nn/conv/conv/conv_gpu, docs label "MAX v26.7"):
 
@@ -32,16 +32,20 @@ from max.gpu import block_idx, block_dim, thread_idx
 from max.gpu.host import DeviceContext
 from layout import TileTensor
 from layout.tile_layout import row_major
-from nn.conv.conv import conv_gpu
+# `nn.conv` is NOT imported at module scope: an identical, CPU, Apple or AMD build never names it. Its import is
+# function-local, inside `comptime if CNN_FAST_MAX_CONV` in `max_conv_nhwc_into` below.
 from checks.mode_policy import FAST_BUILD, POLICY_COLUMN, POLICY_COLUMN_NVIDIA
 from x_cnn.ops import FP
 
 #: The route: DEFAULT ON in every `fast` build (the shipped fast set or the fast-rows measurement set) on the NVIDIA
-#: column; `-D MOJOLEARN_CNN_FAST_MAX_CONV_OFF` builds our kernels for the next A/B. NVIDIA first (Andrew's
-#: direction; AMD would take MIOpen through the same call, untimed and not enabled).
-#: PROMOTED on A/B <TAG> (<DATE>, NVIDIA L40S host <HOST>, base wheel <BASE>, arm wheel <ARM>, one job, one run per
-#: arm, full datasets): conv2d fit <..> / infer <..>, resnet-block fit <..> / infer <..>, cnn-clf infer <..> / fit
-#: <..>; quality <..>. Limits: NVIDIA only (AGENTS.md part 8).
+#: column, by ANDREW'S DECISION OF 2026-12-08 ("why wait for ab if we strongly suspect it is faster? just turn on
+#: ... for fast mode bitwise identity is not needed"), without an end-to-end A/B; `-D MOJOLEARN_CNN_FAST_MAX_CONV_OFF`
+#: restores our kernels. Evidence at the decision: the matmul kernel screening on the NVIDIA L40S
+#: (~/mojolearn-evidence/abtest-max-matmul/RESULT.md: MAX 1.4x to 5.4x on six shapes, TF32, mean relative
+#: difference about 5e-4; `use_tf32=False` refused on sm_89); the convolution itself was not screened.
+#: END-TO-END MEASUREMENT OWED AFTER THE FACT (L40S, quality beside time): algos/conv2d fit and infer,
+#: algos/resnet-block fit and infer, algos/cnn-clf infer and fit. NVIDIA only (AMD would take MIOpen through the
+#: same call: not enabled, untimed).
 comptime CNN_FAST_MAX_CONV = (
     not is_defined["MOJOLEARN_CNN_FAST_MAX_CONV_OFF"]() and FAST_BUILD and POLICY_COLUMN == POLICY_COLUMN_NVIDIA
 )
@@ -71,6 +75,9 @@ def max_conv_nhwc_into(
     floats, the caller's workspace) and MAX's launches. Asynchronous on `ctx`; the caller keeps x, w, xt and y
     alive past its own synchronize. Nothing is compiled without the arm."""
     comptime if CNN_FAST_MAX_CONV:
+        # function-local so that only a build with the route names the package (path read from the MAX 26.7
+        # reference, api/mojo/nn/conv/conv/conv_gpu; the installed nn.mojoc is compiled and was not read)
+        from nn.conv.conv import conv_gpu
         var total = N * C * H * W
         if total > 0:
             ctx.enqueue_function[nchw_to_nhwc_kernel](

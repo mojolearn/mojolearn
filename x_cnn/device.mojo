@@ -80,6 +80,7 @@ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from sequence.seq_context import sequence_ctx
 # lane max-kernels-ab (2026-12-08): EXPERIMENT MOJOLEARN_CNN_FAST_MAX_CONV, default off (x_cnn/max_conv_arm.mojo)
 from x_cnn.max_conv_arm import CNN_FAST_MAX_CONV, max_conv_nhwc_into
+from gemm.fast_matrix_units import GEMM_FAST_MAX_MATMUL
 
 comptime TPB = 256
 # Neural 2026-10-06 source-only experiment controls. Every new control is
@@ -676,6 +677,16 @@ def device_gemm(
     """`C = op(A) . op(B)` under mojolearn.identical.gemm.fp32.v1, full FP32
     in both tiers (allow_vendor=False: the NVIDIA vendor route is TF32).
     Asynchronous: the entry's own synchronize ends it."""
+    # lane max-kernels-ab (Andrew, 2026-12-08: MAX's matmul for every fp32 product of `fast`): in a `fast` build on
+    # NVIDIA and AMD every CNN contraction, the weight and bias gradients' named TN plans below included, goes to
+    # the neural entry, whose matrix-units route runs MAX's matmul (gemm/fast_matrix_units.mojo, decision and owed
+    # rows beside GEMM_FAST_MAX_MATMUL); the workspace slot holds the TN transpose of A. Not compiled in an
+    # identical build, on Apple or on the host; -D MOJOLEARN_GEMM_FAST_MAX_MATMUL_OFF restores the lines below.
+    comptime if GEMM_FAST_MAX_MATMUL:
+        var wq = ws(ctx, GEMM_WS_SLOT, max(identical_gemm_workspace_max_floats(m, n, k), m * k if op == OP_TN else 0))
+        identical_gemm_into[False](ctx, c, a, b, wq, m, n, k, op)
+        _ = wq^
+        return
     # Neural experiment arms own every contraction, including small TN and
     # direct-convolution bypasses. Host selects the same arithmetic profile.
     if NEURAL_GEMM_EXPERIMENT_ENABLED:

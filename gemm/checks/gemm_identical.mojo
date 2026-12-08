@@ -217,6 +217,8 @@ from layout.tile_layout import row_major
 from linalg.matmul import matmul
 from linalg.gemv import gemv_gpu
 from core.shared_slot import SharedSlot
+# lane max-kernels-ab (2026-12-08): MAX's matmul for every fp32 product of a `fast` build on NVIDIA / AMD
+from gemm.fast_matrix_units import GEMM_FAST_MAX_MATMUL, vendor_matmul_gemm_into, vendor_matmul_nn_nt_into
 
 
 # ===========================================================================
@@ -5780,6 +5782,17 @@ def _identical_gemm_into_device[allow_vendor: Bool = True](
     # (`allow_vendor=False`). Compiled only under FAST on an Apple build with
     # a MOJOLEARN_AFN_GEMM_* define; IDENTICAL compiles the lines below
     # unchanged.
+    # lane max-kernels-ab (Andrew, 2026-12-08: "for fast mode lets do the same thing for the classical callers"):
+    # in a `fast` build on NVIDIA and AMD every fp32 product of this entry, from every caller (allow_vendor True or
+    # False: PCA, least squares, Gram and kernel matrices, GP, neighbors, clustering, the neural incumbent) runs on
+    # MAX's matmul through the one body the neural route uses (gemm/fast_matrix_units.mojo
+    # `vendor_matmul_gemm_into`; decision, screening and owed rows beside GEMM_FAST_MAX_MATMUL there). An OP_TN
+    # whose transpose does not fit `ws` returns False and keeps the lines below. Not compiled in an identical
+    # build, on Apple or on the host; `-D MOJOLEARN_GEMM_FAST_MAX_MATMUL_OFF` restores the lines below.
+    comptime if GEMM_FAST_MAX_MATMUL:
+        if m > 0 and n > 0 and k > 0:
+            if vendor_matmul_gemm_into(ctx, c, a, b, ws, m, n, k, op):
+                return
     comptime if AFN_GEMM_FP32_MMA:
         if afn_gemm_fp32_into(ctx, c, a, b, m, n, k, op):
             return
@@ -10208,6 +10221,17 @@ def _identical_gemm_device[allow_vendor: Bool = True](
     # (`allow_vendor=False`). Compiled only under FAST on an Apple build with
     # a MOJOLEARN_AFN_GEMM_* define; IDENTICAL compiles the lines below
     # unchanged.
+    # lane max-kernels-ab (Andrew, 2026-12-08): MAX's matmul for every fp32 product of a `fast` build on NVIDIA and
+    # AMD, every caller (see `_identical_gemm_into_device`): NN and NT here with no workspace, then the one wait
+    # this form documents (its callers in a fast-rows build had it from the pinned path and may free an operand
+    # at their next line); an OP_TN takes the allocation below, sized for its transpose of A, and the workspace
+    # entry's route. Not compiled in an identical build, on Apple or on the host.
+    comptime if GEMM_FAST_MAX_MATMUL:
+        if m > 0 and n > 0 and k > 0:
+            if vendor_matmul_nn_nt_into(ctx, c, a, b, m, n, k, op):
+                step_count_sync()
+                ctx.synchronize()
+                return
     comptime if AFN_GEMM_FP32_MMA:
         if afn_gemm_fp32_into(ctx, c, a, b, m, n, k, op):
             return
@@ -10215,6 +10239,9 @@ def _identical_gemm_device[allow_vendor: Bool = True](
         if _fast_vendor_gemm(ctx, c, a, b, m, n, k, op):
             return
     var nws = identical_gemm_workspace_max_floats(m, n, k)
+    comptime if GEMM_FAST_MAX_MATMUL:
+        if op == OP_TN:
+            nws = max(nws, m * k)
     step_count_device_alloc()
     var ws = ctx.enqueue_create_buffer[DType.float32](nws)
     # DEVIATION 2721 (lane/wait-removal, 2026-09-16). THE WAIT THAT USED TO

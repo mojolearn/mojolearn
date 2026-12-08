@@ -1270,16 +1270,14 @@ def _check_configuration() -> Bool:
     # ---- lane inv-bf16-kernel (2026-11-20): MOJOLEARN_GEMM_FAST_BF16_RESIDENT (gemm/fast_bf16_resident.mojo: bf16 matrix-unit products over resident bf16 operands; default off, A/B owed on the kernel-clock rows) is a relaxation of `fast` only.
     comptime assert (not is_defined["MOJOLEARN_GEMM_FAST_BF16_RESIDENT"]()) or (is_defined["MOJOLEARN_MODE_FAST_ROWS"]()), "MOJOLEARN_GEMM_FAST_BF16_RESIDENT is legal only in a fast build with the matrix-units route (-D MOJOLEARN_MODE_FAST_ROWS); a build that promises identical bits never takes bf16 operands"
     # ---- end lane inv-bf16-kernel
-    # ---- lane max-kernels-ab (2026-12-08): MAX's own kernels in `fast` (default off, A/B owed on the NVIDIA L40S).
-    # MOJOLEARN_GEMM_FAST_MAX_MATMUL (gemm/fast_matrix_units.mojo: every fp32 product of the matrix-units route's
-    # callers on MAX linalg.matmul, no size rule) and MOJOLEARN_CNN_FAST_MAX_CONV (x_cnn/max_conv_arm.mojo: the
-    # Conv2d forward on MAX nn.conv conv_gpu) are relaxations of `fast` only: refused in a build that promises
-    # identical bits (MOJOLEARN_NUMERIC_IDENTICAL without MOJOLEARN_MODE_FAST_ROWS).
-    # PROMOTED <DATE> on A/B <TAG> (numbers beside the constants): both are the default of a fast build; the old
-    # opt-in names are refused so a stale build line does not silently mean the default. The `_OFF` defines build
-    # the old routes; an identical build compiles neither route, so they need no refusal there.
-    comptime assert not is_defined["MOJOLEARN_GEMM_FAST_MAX_MATMUL"](), "promoted <DATE> (A/B <TAG>, NVIDIA L40S): every product of the fast matrix-units route runs on MAX linalg.matmul by default; drop the define, or build the old size rule with -D MOJOLEARN_GEMM_FAST_MAX_MATMUL_OFF"
-    comptime assert not is_defined["MOJOLEARN_CNN_FAST_MAX_CONV"](), "promoted <DATE> (A/B <TAG>, NVIDIA L40S): the fast Conv2d forward runs on MAX conv_gpu by default on NVIDIA; drop the define, or build our kernels with -D MOJOLEARN_CNN_FAST_MAX_CONV_OFF"
+    # ---- lane max-kernels-ab (2026-12-08): MAX's own kernels in `fast`, DEFAULT ON by Andrew's decision of
+    # 2026-12-08 (end-to-end measurement owed after the fact; the rows are beside GEMM_FAST_MAX_MATMUL in
+    # gemm/fast_matrix_units.mojo and CNN_FAST_MAX_CONV in x_cnn/max_conv_arm.mojo). Both routes are relaxations of
+    # `fast` only: their constants are False in a build that promises identical bits (FAST_BUILD), so no identical
+    # build compiles them. The old opt-in names are refused in EVERY build (identical included), so a stale build
+    # line never silently means the default; the `_OFF` defines restore our kernels.
+    comptime assert not is_defined["MOJOLEARN_GEMM_FAST_MAX_MATMUL"](), "default on in fast since 2026-12-08 (Andrew's decision; measurement owed): every fp32 product of a fast build on NVIDIA / AMD runs on MAX linalg.matmul, and an identical build never does; drop the define, or build our kernels with -D MOJOLEARN_GEMM_FAST_MAX_MATMUL_OFF"
+    comptime assert not is_defined["MOJOLEARN_CNN_FAST_MAX_CONV"](), "default on in fast since 2026-12-08 (Andrew's decision; measurement owed): the fast Conv2d forward runs on MAX conv_gpu on NVIDIA, and an identical build never does; drop the define, or build our kernels with -D MOJOLEARN_CNN_FAST_MAX_CONV_OFF"
     # ---- end lane max-kernels-ab
     # ---- lane fable-followups (2026-11-25): the old exact route of the matrix-units row
     # TOMBSTONE: MOJOLEARN_GEMM_FAST_MATRIX_UNITS_OFF (NOT A WINNER: the old exact-FP32 route of a fast build, arm fast-matrix-units-off, A/B job nvc1-0005 NVIDIA L40S, wheel 0becfc8f6b33, one run per arm: median 1.00 over 13 cells, 4 faster / 4 flat / 5 slower, 0.88..1.37; the route arm fast-rows 0.94 on the same base) deleted 2026-11-25 by lane/fable-followups; code recoverable at b3be410e92.
