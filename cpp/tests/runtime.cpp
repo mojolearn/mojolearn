@@ -770,6 +770,78 @@ void second_wave_forms() {
 
 // lane forms-a: one light case per wave-4 form (the folds words, a lent float32 buffer, the containers, the record sent
 // as its parts); none needs a fitted model
+// THE TABLE X (lane forms-c, ABI 15): the descriptors read back word by word as capi/mojolearn_core.h lays them out (a
+// numbers, a texts and a categorical column), codes counting from 1 flagged, a column of other rows refused; the
+// notice categories of today named. None needs a fit.
+void table_x_and_todays_words() {
+    using mojolearn::Table;
+    using mojolearn::TableColumn;
+    const std::vector<double> nums = {1.5, 2.5, 3.5};
+    const std::vector<std::int8_t> codes = {1, -1, 0};
+    std::vector<TableColumn> columns;
+    columns.push_back(TableColumn::numbers(nums));
+    columns.push_back(TableColumn::texts(std::vector<std::string>{"red", "", "blue"}, {false, true, false}));
+    columns.push_back(TableColumn::categorical(codes, TableColumn::texts(std::vector<std::string>{"x", "yy"})));
+    const Table table(3, std::move(columns));
+    const Input in(table);
+    CHECK(in.dtype() == MOJOLEARN_X_TABLE && MOJOLEARN_X_TABLE == 8192 && in.rows() == 3 && in.cols() == 3);
+    const mojolearn_table &t = table.descriptor();
+    CHECK(in.data() == &t && t.rows == 3 && t.cols == 3 && t.n_pieces == 3 && t.flags == 0 && t.reserved == 0);
+
+    const mojolearn_column &n = t.pieces[0];
+    const auto *nd = static_cast<const mojolearn_strided *>(n.data);
+    CHECK(n.kind == MOJOLEARN_COLUMN_NUMBERS && n.feature == 0 && n.rows == 3);
+    CHECK(nd->data == nums.data() && nd->dtype == MOJOLEARN_DTYPE_F64 && nd->rank == 1 && nd->extent0 == 3 &&
+          nd->stride0 == 8);
+
+    const mojolearn_column &c = t.pieces[1];
+    const auto *tags = static_cast<const std::uint8_t *>(c.data);
+    const auto *words = static_cast<const std::int64_t *>(c.aux);
+    CHECK(c.kind == MOJOLEARN_COLUMN_CELLS && c.feature == 1 && c.rows == 3 && c.flags == 0);
+    CHECK(tags[0] == MOJOLEARN_CELL_TEXT && tags[1] == MOJOLEARN_CELL_NONE && tags[2] == MOJOLEARN_CELL_TEXT);
+    CHECK(words[0] == 0 && words[1] == 0 && words[2] == 0);
+    CHECK(c.offsets[0] == 0 && c.offsets[1] == 3 && c.offsets[2] == 3 && c.offsets[3] == 7);
+    CHECK(std::memcmp(c.text, "redblue", 7) == 0);
+
+    const mojolearn_column &k = t.pieces[2];
+    const auto *kd = static_cast<const mojolearn_strided *>(k.data);
+    const auto *cat = static_cast<const mojolearn_column *>(k.aux);
+    CHECK(k.kind == MOJOLEARN_COLUMN_CODES && k.feature == 2 && k.rows == 3 && k.flags == 0 && k.count == 1);
+    CHECK(kd->data == codes.data() && kd->dtype == MOJOLEARN_DTYPE_I8 && kd->extent0 == 3 && kd->stride0 == 1);
+    CHECK(cat->kind == MOJOLEARN_COLUMN_CELLS && cat->rows == 2 && cat->offsets[1] == 1 && cat->offsets[2] == 3 &&
+          std::memcmp(cat->text, "xyy", 3) == 0);
+
+    // codes from 1 (MOJOLEARN_COLUMN_ONE_BASED), unsigned, numbers as categories
+    const std::vector<std::uint16_t> ones = {1, 2, 0};
+    const std::vector<std::int64_t> levels = {10, 20};
+    std::vector<TableColumn> one_based;
+    one_based.push_back(TableColumn::categorical(ones, TableColumn::numbers(levels), true));
+    const Table second(3, std::move(one_based));
+    const mojolearn_column &o = second.descriptor().pieces[0];
+    CHECK(o.flags == MOJOLEARN_COLUMN_ONE_BASED &&
+          static_cast<const mojolearn_strided *>(o.data)->dtype == MOJOLEARN_DTYPE_U16 &&
+          static_cast<const mojolearn_column *>(o.aux)->kind == MOJOLEARN_COLUMN_NUMBERS);
+
+    // a column of other rows is refused before the core
+    bool refused = false;
+    try {
+        std::vector<TableColumn> short_column;
+        short_column.push_back(TableColumn::numbers(nums));
+        const Table bad(2, std::move(short_column));
+    } catch (const Error &) {
+        refused = true;
+    }
+    CHECK(refused);
+
+    // today's notice categories (MOJOLEARN_NOTICE_CATEGORY_* 4 .. 7)
+    mojolearn::Warning w;
+    const char *names[] = {"DataConversionWarning", "DeprecationWarning", "ComplexWarning", "NumericProfileSpeedWarning"};
+    for (std::int64_t i = 0; i < 4; ++i) {  // driver-loop: over the four categories
+        w.category = MOJOLEARN_NOTICE_CATEGORY_DATA_CONVERSION + i;
+        CHECK(std::string(w.category_name()) == names[i]);
+    }
+}
+
 void fourth_wave_forms() {
     // THE FOLDS WORDS (MOJOLEARN_VALUE_FOLD_PAIRS 17): [P, train counts, test counts, train rows, test rows]
     const Value folds = Value::fold_pairs({{{0, 1}, {2}}, {{2}, {0, 1}}});
@@ -876,5 +948,6 @@ int main() {
     check::expect_ok(__LINE__, sparse_and_values, "a sparse X, INTEGERS and TEXTS values");
     check::expect_ok(__LINE__, second_wave_forms, "the second wave's forms (tuple texts, lent, digest, held arrays)");
     check::expect_ok(__LINE__, fourth_wave_forms, "the fourth wave's forms (folds, lent float32, containers, records)");
+    check::expect_ok(__LINE__, table_x_and_todays_words, "the table X's descriptor words and today's notice categories");
     return check::summary("runtime");
 }
