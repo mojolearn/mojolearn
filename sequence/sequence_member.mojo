@@ -588,6 +588,9 @@ def _fit_options(slot: _SlotP, call: _CallP, partial: Bool) raises:
         # warm_start / partial_fit: the imported parameters (the door checked their count).
         if len(slot[].params) != total:
             raise Error("member ABI: the imported recurrent parameters do not fit this layout")
+        # lane seeds round 2: the child stream fit's own (past the `total` init draws), so a warm / partial call's
+        # epoch k is fit's epoch k (was child(seed, 0): another stream than the cold fit's)
+        offset = total
     else:
         slot[].params = List[Float32](length=total, fill=0.0)
         var bound = xseq_run_rnn_bound(Float64(hidden))
