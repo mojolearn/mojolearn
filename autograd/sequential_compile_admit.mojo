@@ -617,13 +617,9 @@ def seq_compile_words(o: List[SchemaValue]) raises -> List[Float64]:
     if len(o) == _COMPILE_PARAMS + _AMP_PARAMS:
         var amp = _amp_words(o, opt)
         if len(amp) > 0:
-            # audit-amp: lane mixed-precision2 trains autocast with param_groups (the loop's grouped AMP instances);
-            # only the scaler refuses groups (nn_amp_admit_fit's words: pgseq_step has no device-side counter). The
-            # first lane's refusal of every AMP option with groups stood here and made the grouped instances dead.
-            if (o[_O_PARAM_GROUPS].kind != SCHEMA_VALUE_NONE or o[_O_NO_DECAY].kind != SCHEMA_VALUE_NONE) and amp[2] != 0.0:
-                var gcfg = AmpConfig()
-                gcfg.scaler = True
-                nn_amp_admit_fit(gcfg, opt, True, False, False, False)
+            # audit-amp: lane mixed-precision2 trains autocast with param_groups (the loop's grouped AMP instances).
+            # Removed (amp-fix, 2026-12-08): the refusal of grad_scaler with param_groups that stood here; the scaler
+            # steps the groups now (autograd/amp.mojo amp_step_groups).
             for k in range(len(amp)):  # small-loop(7: the mixed-precision words)
                 w.append(amp[k])
     # param_groups and no_decay (the door :1509-1519): the optimizers and schedules that never take groups refuse

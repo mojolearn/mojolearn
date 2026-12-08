@@ -193,6 +193,7 @@ from sequence.neural_model_dispatch import MODEL_IMPORT_PARAMS, MODEL_EXPORT_PAR
 from sequence.perf3_seq_resident_words import seq_resident_token, seq_resident_owner_died
 from sequence.sequential_checkpoint_run import _quote
 from autograd.model import FS_AMP  # lane mixed-precision: the scaler's training-state words
+from autograd.amp_words import AMP_PART_SCALER  # amp-fix: the scaler part's flag in the state's flags word
 from sequence.sequential_member_args import (
     SeqArray, seq_array, seq_array_key, seq_cast_kind, seq_array_cast_in, seq_array_dims_into, seq_array_f32_into,
     seq_array_i32_into, seq_value_kind, seq_value_none, seq_value_int, seq_value_float, seq_value_truthy,
@@ -759,6 +760,10 @@ def _session_end(slot: _SlotP, entry: XseqNeuralEntry, write: Bool) raises:
         addresses[2] = Int(slot[].params.unsafe_ptr())
         addresses[4] = Int(slot[].moment.unsafe_ptr())
         addresses[5] = Int(slot[].variance.unsafe_ptr())
+        if len(slot[].fit_state) == FIT_STATE_WORDS:
+            # amp-fix: the training state, where the store writes the scaler's words the session kept on the device
+            # (sequence/model_train_session_device.mojo `_amp_settle`; nothing for a model without the scaler)
+            addresses[6] = Int(slot[].fit_state.unsafe_ptr())
     var options: List[Int] = [Int(slot), token, count, 1 if settle else 0, FIT_SESSION_MARK,
                               STEP_PART_SETTLE if settle else STEP_PART_DROP, FIT_STEP_MARK]
     if settle and len(slot[].third) == count:
@@ -770,6 +775,7 @@ def _session_end(slot: _SlotP, entry: XseqNeuralEntry, write: Bool) raises:
     _ = xseq_neural_run_call(entry, MODEL_FIT, addresses, words, List[Float64]())
     _ = slot[].params.unsafe_ptr()
     _ = slot[].third.unsafe_ptr()
+    _ = slot[].fit_state.unsafe_ptr()
     if settle:
         slot[].token = seq_resident_token()  # params_ was written: the predict's kept blocks are never read again
 
@@ -3578,7 +3584,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
         _settle(slot, _entry(call))
         var amp_at = seq_compile_amp_at(slot[].compiled)
         if (amp_at < 0 or slot[].compiled[amp_at + 2] != 1.0 or len(slot[].fit_state) != FIT_STATE_WORDS
-                or slot[].fit_state[FS_AMP] != 1):
+                or (Int(slot[].fit_state[FS_AMP]) & AMP_PART_SCALER) == 0):  # amp-fix: the flags word
             raise Error("AttributeError: 'Sequential' object has no attribute 'grad_scaler_state_' (compile with "
                 + "grad_scaler=True and fit or train_step first)")
         ref c = slot[].compiled

@@ -3,8 +3,10 @@
 """MIXED-PRECISION TRAINING OF A SEQUENTIAL MODEL (lane mixed-precision, 2026-12-07): PyTorch's automatic mixed
 precision, `torch.autocast(dtype=torch.float16 | torch.bfloat16)` around the forward and the loss, and
 `torch.amp.GradScaler` around the backward and the optimizer step, as `Sequential.compile(autocast=, grad_scaler=,
-init_scale=, growth_factor=, backoff_factor=, growth_interval=)`. `fast` mode only: a half-precision product does not
-give float32's bits (AGENTS.md: BF16 tensor cores are not identical), so an identical build refuses the options.
+init_scale=, growth_factor=, backoff_factor=, growth_interval=)`. Autocast is `fast` mode only: a half-precision
+product does not give float32's bits (AGENTS.md: BF16 tensor cores are not identical), so an identical build refuses
+it. amp-fix (2026-12-08): the scaler WITHOUT autocast trains in `identical` too (float32 arithmetic, power-of-two
+scales, a deterministic skip rule; every kernel an identical one: autograd/amp_words.mojo nn_amp_admit_build).
 
 WHAT RUNS IN HALF PRECISION. The layers that have a half-precision product kernel today: Linear (the bf16 matrix-unit
 products of gemm/fast_bf16_resident.mojo and the linalg bf16 kernels are matrix products). Its input, weight and bias
@@ -40,9 +42,12 @@ torch's "unscale before clip"); the optimizer step is skipped on the device when
 is updated after every optimizer step. The skip is decided on the device (no read back): the step counter and the
 step scalars live in the cell and advance only on a taken step, for every optimizer of a Sequential fit (sgd and
 momentum, adam, adamw, rmsprop, adagrad, adamax; since lane mixed-precision2 nadam, lamb, radam, adadelta and
-adafactor too, their writing launches gated: amp_step_lamb, amp_step2, amp_adafactor_update). The
-scaler's state (scale, growth tracker, skipped steps) is part of the fit's training state (autograd/model.mojo FS_AMP),
-so a resumed fit, train_step after a fit and a saved checkpoint continue it.
+adafactor too, their writing launches gated: amp_step_lamb, amp_step2, amp_adafactor_update; amp-fix: parameter
+groups, amp_step_groups). The scaler's state (scale, growth tracker, and since amp-fix the optimizer's TRUE step
+count) is part of the fit's training state (autograd/model.mojo FS_AMP, autograd/amp_words.mojo AMP_PART_*), so a
+resumed fit (with or without the scaler), train_step after a fit and a saved checkpoint continue it. In a device
+training session the cell stays on the device between steps (autograd/amp_half.mojo AmpSession) and is read back
+when the session settles.
 
 Nothing here runs for a fit compiled without these options: autograd/model.mojo's fit loop has an AMP instance
 (chosen once a fit), and the float32 instance is compiled as it was.
@@ -63,6 +68,12 @@ from autograd.amp_ops import (
     OP_AMP_LAMB_UPD, OP_AMP_LAMB_APPLY, OP_AMP_AF_ALPHA, OP_AMP_AF_SCALE, OP_AMP_AF_ROW, OP_AMP_AF_COL,
     OP_AMP_AF_VEC, OP_AMP_AF_APPLY, OP_AMP_PREPARE64,
 )
+# amp-fix: the scaler over parameter groups (each group's block of the cell)
+from autograd.amp_ops import (
+    AMP_PREP_OPT, AMP_PREP_TAKE, AMP_PREP_GROUP, AMP_GROUP_PW1, AMP_GROUP_PW2, AMP_GROUP_F5, AMP_GROUP_WORDS,
+    amp_group_at,
+)
+from autograd.nn_pgseq import PgSeqTable, PgSeqLamb, pgseq_rate
 from sequence.ops import OPT_NADAM
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from checks.mode_policy import FAST_BUILD
@@ -72,6 +83,7 @@ from sequence.adafactor import AF_NORM_BLOCK
 from sequence.adafactor_update import FAST_NORM_MIN, _fast_norms, _blocked_norms, _chunk_sumsq, _blk_sumsq
 from checks.numerics import ftz, identical_mul
 from autograd.nn_optim import NnLamb, NN_OPT_RADAM, NN_LAMB_BIAS_CORRECTION
+from autograd.nn_optim import NN_LAMB_CLIP  # amp-fix: the grouped LAMB step's one clip
 # the words, the config and the refusals (a leaf, also read by compile's admission)
 from autograd.amp_words import AmpConfig
 # lane mixed-precision2: the half-precision Linear node (its backward is this rule set's third tag)
@@ -141,11 +153,21 @@ def amp_cast[E: Exec](mut tape: Tape, mut ex: E, h: Tensor, kind: Int) raises ->
 
 
 # ---------------------------------------------------------------- the scaler on the executor
-def amp_cell_open[E: Exec](mut ex: E, scale: Float32, tracker: Int, skipped: Int, taken: Int, pw1: Float32,
-                           pw2: Float32, mu: Float32) raises -> FP:
-    """The fit's cell (autograd/amp_ops.mojo module note), uploaded once a fit (lane mixed-precision2: `mu`, NAdam's
-    mu product of the taken steps)."""
-    var w = List[Float32](length=AMP_CELL_WORDS, fill=Float32(0.0))
+def amp_cell_words(groups: Int) -> Int:
+    """The cell's float32 words: AMP_CELL_WORDS, and a block a parameter group (amp-fix, autograd/amp_ops.mojo
+    amp_group_at)."""
+    return AMP_CELL_WORDS + groups * AMP_GROUP_WORDS
+
+
+def amp_cell_fill[E: Exec](mut ex: E, cell: FP, scale: Float32, tracker: Int, skipped: Int, taken: Int, pw1: Float32,
+                           pw2: Float32, mu: Float32, group_pw1: List[Float32], group_pw2: List[Float32]) raises:
+    """The cell's words (autograd/amp_ops.mojo module note) uploaded into `cell` (amp_cell_words(len(group_pw1))
+    words): one upload. amp-fix: each parameter group's running products of the taken steps into its block (empty
+    lists: no groups); a device training session's resident cell is filled here once, at the session's first
+    scaled step (autograd/model.mojo `_model_fit_state`)."""
+    var G = len(group_pw1)
+    var n = amp_cell_words(G)
+    var w = List[Float32](length=n, fill=Float32(0.0))
     w[AMP_CELL_SCALE] = scale
     w[AMP_CELL_TRACKER] = Float32(tracker)
     w[AMP_CELL_SKIPPED] = Float32(skipped)
@@ -153,11 +175,28 @@ def amp_cell_open[E: Exec](mut ex: E, scale: Float32, tracker: Int, skipped: Int
     w[AMP_CELL_PW1] = pw1
     w[AMP_CELL_PW2] = pw2
     w[AMP_CELL_MU] = mu
-    var cell = ex.alloc(AMP_CELL_WORDS)
+    for g in range(G):  # driver-loop: over parameter groups (once a fit)
+        w[amp_group_at(g) + AMP_GROUP_PW1] = group_pw1[g]
+        w[amp_group_at(g) + AMP_GROUP_PW2] = group_pw2[g]
     # upload reads the host words in the call (exec_trait: only download_async defers); no wait is added here, the
     # fit's setup drains its queue once before the loop
-    ex.upload(cell, FP(unsafe_from_address=Int(w.unsafe_ptr())), AMP_CELL_WORDS)
+    ex.upload(cell, FP(unsafe_from_address=Int(w.unsafe_ptr())), n)
     _ = w^
+
+
+def amp_cell_open[E: Exec](mut ex: E, scale: Float32, tracker: Int, skipped: Int, taken: Int, pw1: Float32,
+                           pw2: Float32, mu: Float32) raises -> FP:
+    """The fit's cell (autograd/amp_ops.mojo module note), uploaded once a fit (lane mixed-precision2: `mu`, NAdam's
+    mu product of the taken steps). No parameter groups (amp_cell_open_groups)."""
+    return amp_cell_open_groups(ex, scale, tracker, skipped, taken, pw1, pw2, mu, List[Float32](), List[Float32]())
+
+
+def amp_cell_open_groups[E: Exec](mut ex: E, scale: Float32, tracker: Int, skipped: Int, taken: Int, pw1: Float32,
+                                  pw2: Float32, mu: Float32, group_pw1: List[Float32],
+                                  group_pw2: List[Float32]) raises -> FP:
+    """amp_cell_open with a block a parameter group (amp-fix): allocated and filled once a fit."""
+    var cell = ex.alloc(amp_cell_words(len(group_pw1)))
+    amp_cell_fill(ex, cell, scale, tracker, skipped, taken, pw1, pw2, mu, group_pw1, group_pw2)
     return cell
 
 
@@ -361,6 +400,111 @@ def amp_step2[E: Exec](
     a.f3 = cfg.eps
     a.f4 = cfg.wd
     ex.launch[OP_AMP_NNO_STEP](a, n)
+
+
+def amp_step_groups[E: Exec](
+    mut ex: E, table: PgSeqTable, lrs: List[Float32], P: FP, Gr: FP, s1: FP, s2: FP, s3: FP, cell: FP,
+    lamb: NnLamb, plamb: PgSeqLamb,
+) raises:
+    """amp-fix (2026-12-08): GradScaler.step over parameter groups (Sequential.compile(param_groups=,
+    grad_scaler=True)): autograd/nn_pgseq.mojo pgseq_step's launches in their order, each writing launch gated, skipped
+    on the device when a gradient was not finite. torch's scaler skips the whole optimizer.step, so the groups share
+    the cell's flag and taken-step count: one AMP_PREP_TAKE thread advances the count, then one AMP_PREP_GROUP thread
+    a group advances that group's running products and writes its step scalars into its block of the cell (the
+    formulas of pgseq_step's host scalars: opt_scalars and LAMB's bias corrections, at the TAKEN count, each group at
+    its own rate `pgseq_rate`), then every run's update reads its group's block (Args.i7, autograd/amp_ops.mojo
+    amp_scalars_at). Nothing is read back. Launches a step: pgseq_step's, plus 1 + G one-thread prepares (pgseq_step
+    made the G groups' scalars on the host). Adafactor's grouped steps are the loop's per-tensor gated launches."""
+    var head = Args()
+    head.p0 = cell
+    head.i1 = AMP_PREP_TAKE
+    ex.launch[OP_AMP_PREPARE](head, 1)
+    var c0 = table.cfgs[0]
+    var bias = plamb.on and (c0.flags & NN_LAMB_BIAS_CORRECTION) != 0  # LAMB's flags are optimizer-wide
+    for g in range(table.groups()):  # driver-loop: over parameter groups (one prepare thread a group a step)
+        var c = table.cfgs[g]
+        var q = Args()
+        q.p0 = cell
+        q.i0 = c.kind
+        q.i1 = AMP_PREP_GROUP
+        q.i2 = 1 if bias else 0
+        q.i3 = amp_group_at(g)
+        q.i4 = AMP_PREP_LAMB if plamb.on else AMP_PREP_OPT
+        q.f0 = pgseq_rate[E](table, lrs, g)
+        q.f1 = c.f1
+        q.f2 = c.f2
+        q.f7 = c.f7
+        ex.launch[OP_AMP_PREPARE](q, 1)
+    if not plamb.on:
+        for r in range(table.runs()):  # driver-loop: over runs of one group's tensors (a few a model)
+            var g = table.run_group[r]
+            var c = table.cfgs[g]
+            var lo = table.run_lo[r]
+            var a = Args()
+            a.p0 = P + lo
+            a.p1 = Gr + lo
+            if c.kind == OPT_RMSPROP and (c.flags & 1) != 0:
+                # nn_opt_step's binding: centered RMSprop keeps its gradient average in s1, its momentum in s3
+                a.p2 = s3 + lo
+                a.p3 = s2 + lo
+                a.p4 = s1 + lo
+            else:
+                a.p2 = s1 + lo
+                a.p3 = s2 + lo
+                a.p4 = s3 + lo
+            a.p5 = cell
+            a.i0 = c.kind
+            a.i2 = c.flags
+            a.i7 = amp_group_at(g) + AMP_GROUP_F5
+            a.f0 = pgseq_rate[E](table, lrs, g)
+            a.f1 = c.f1
+            a.f2 = c.f2
+            a.f3 = c.eps
+            a.f4 = c.wd
+            ex.launch[OP_AMP_STEP](a, table.run_hi[r] - lo)
+        return
+    # LAMB: ONE clip over every tensor of every group, before any update (pgseq_step's order)
+    var clip = (c0.flags & NN_LAMB_CLIP) != 0
+    if clip:
+        lamb_clip(ex, Gr, lamb.TAB, lamb.partsA, lamb.nrm, lamb.scal, lamb.nt, lamb.nb, c0.f7)
+    for r in range(table.runs()):  # driver-loop: over runs of one group's tensors (a few a model)
+        var g = table.run_group[r]
+        var c = table.cfgs[g]
+        var lo = table.run_lo[r]
+        var u = Args()
+        u.p0 = P + lo
+        u.p1 = Gr + lo
+        u.p2 = s1 + lo
+        u.p3 = s2 + lo
+        u.p4 = lamb.U + lo
+        u.p5 = lamb.scal
+        u.p6 = cell
+        u.i0 = 1 if clip else 0
+        u.i7 = amp_group_at(g) + AMP_GROUP_F5
+        u.f1 = c.f1
+        u.f2 = c.f2
+        u.f3 = c.eps
+        u.f4 = c.wd
+        u.f7 = (Float32(1.0) - c.f1) if (c0.flags & 4) != 0 else Float32(1.0)
+        ex.launch[OP_AMP_LAMB_UPD](u, table.run_hi[r] - lo)
+    if plamb.any_trust:
+        lamb_trust(ex, P, lamb.U, lamb.TAB, lamb.partsA, lamb.partsB, lamb.ratio, lamb.nt, lamb.nb, c0.flags)
+        for r in range(table.runs()):  # driver-loop: over runs (ratio one where the group takes no trust ratio)
+            if not plamb.trust[table.run_group[r]]:
+                lamb_unit_ratio(ex, lamb.ratio + table.run_t0[r], table.run_nt[r])
+    else:
+        lamb_unit_ratio(ex, lamb.ratio, lamb.nt)
+    for r in range(table.runs()):  # driver-loop: over runs of one group's tensors (a few a model)
+        var lo = table.run_lo[r]
+        var ap = Args()
+        ap.p0 = P + lo
+        ap.p1 = lamb.U + lo
+        ap.p2 = lamb.ratio + table.run_t0[r]
+        ap.p3 = plamb.TABS + plamb.tab_at[r]
+        ap.p6 = cell
+        ap.i0 = table.run_nt[r]
+        ap.f0 = pgseq_rate[E](table, lrs, table.run_group[r])
+        ex.launch[OP_AMP_LAMB_APPLY](ap, table.run_hi[r] - lo)
 
 
 def amp_adafactor_prepare[E: Exec](mut ex: E, cell: FP, lr: Float32, beta2_decay: Float64) raises:

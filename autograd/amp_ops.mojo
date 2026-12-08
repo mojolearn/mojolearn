@@ -81,6 +81,31 @@ comptime AMP_PREP_LAMB = 1       # LAMB: bc1 into F5, sqrt(bc2) into F6 (i2 = 1:
 comptime AMP_PREP_RADAM = 2      # RAdam: the step scale A into F5, 1 when rectified into F6
 comptime AMP_PREP_ADADELTA = 3   # Adadelta: no step scalar, the counter only
 comptime AMP_PREP_ADAFACTOR = 4  # Adafactor: beta2_t's weight t^beta2_decay into F5 (i3 beta2_decay's float64 bits), rho into F6
+# amp-fix (2026-12-08): GradScaler.step over parameter groups (Sequential.compile(param_groups=, grad_scaler=True);
+# autograd/amp.mojo amp_step_groups). torch's scaler skips the whole optimizer.step, so the groups share the cell's
+# flag and its taken-step counter; each group keeps its own running products and step scalars in a block of
+# AMP_GROUP_WORDS words after the cell's AMP_CELL_WORDS (group g's at amp_group_at(g)): [beta1^t, beta2^t, f5, f6, f7]
+# of the taken steps, as pgseq_step's PgSeqState keeps them on the host for an unscaled fit.
+comptime AMP_PREP_TAKE = 5       # the taken-step counter only (a grouped step's head, one thread)
+comptime AMP_PREP_GROUP = 6      # one group's products and scalars at block i3 (i4 its family: AMP_PREP_OPT or
+                                 # AMP_PREP_LAMB), the counter read, not moved; nothing on a skipped step
+comptime AMP_GROUP_PW1 = 0
+comptime AMP_GROUP_PW2 = 1
+comptime AMP_GROUP_F5 = 2
+comptime AMP_GROUP_WORDS = 5
+
+
+@always_inline
+def amp_group_at(g: Int) -> Int:
+    """The cell word where group g's block starts (amp-fix)."""
+    return AMP_CELL_WORDS + g * AMP_GROUP_WORDS
+
+
+@always_inline
+def amp_scalars_at(at: Int) -> Int:
+    """The cell word of a gated launch's three step scalars (f5, f6, f7): Args.i7, 0 for the cell's own (AMP_CELL_F5,
+    every ungrouped step), else a group's (amp-fix: amp_group_at(g) + AMP_GROUP_F5)."""
+    return AMP_CELL_F5 if at == 0 else at
 
 #: lane mixed-precision2: the gated element codes of the optimizers whose step was host-advanced (autograd/
 #: nn_optim_ops.mojo dispatches them: their bodies live beside the bodies they gate). Each reads the cell at p6.
@@ -200,46 +225,63 @@ def _amp_put_scalars(c: FP, f5: Float32, f6: Float32, f7: Float32):
 
 
 @always_inline
-def op_amp_prepare(t: Int, a: Args):
-    """One thread, float32 only (every column and build). p0 the cell; i1 the family (AMP_PREP_OPT, AMP_PREP_LAMB,
-    AMP_PREP_ADADELTA); i0 the op_opt kind, i2 LAMB's bias_correction; f0 lr, f1 beta1 / lr_decay, f2 beta2, f7
-    op_opt's f7 (dampening / RMSprop momentum). A step whose flag is set changes nothing; otherwise the taken-step
-    counter and the running products advance and the step's scalars are written, each family's host formula with
-    the TAKEN count as t: sequence/recurrent.mojo opt_scalars (sgd, adam, adamw, rmsprop, adagrad, adamax),
-    autograd/nn_optim.mojo nn_opt_step's LAMB bias corrections. NAdam, RAdam and Adafactor need float64 scalars:
-    OP_AMP_PREPARE64 (lane mixed-precision2 split them out, so a build or a GPU without float64, Apple's, and the
-    identical builds' session programs never compile them)."""
-    var c = a.p0
-    var taken = _amp_take(c)
-    if taken == 0:
-        return
-    var kind = a.i0
-    var lr = a.f0
+def _amp_scalars(c: FP, taken: Int, family: Int, kind: Int, lamb_bias: Bool, lr: Float32, f1: Float32, f2: Float32,
+                 f7: Float32, pw: Int, dst: Int):
+    """The float32 step scalars of taken step `taken` (one-based) of `family` (AMP_PREP_OPT, AMP_PREP_LAMB,
+    AMP_PREP_ADADELTA): the running products at c[pw], c[pw + 1] advanced, f5, f6, f7 into c[dst .. dst + 2]. One
+    body for the cell's own words (pw AMP_CELL_PW1, dst AMP_CELL_F5) and a group's block (amp-fix)."""
     var f5 = Float32(0.0)
     var f6 = Float32(0.0)
-    var family = a.i1
     if family == AMP_PREP_LAMB:
         f5 = Float32(1.0)
         f6 = Float32(1.0)
-        if a.i2 != 0:
-            var pw1 = ftz(identical_mul(c.unsafe_load(AMP_CELL_PW1), a.f1))
-            var pw2 = ftz(identical_mul(c.unsafe_load(AMP_CELL_PW2), a.f2))
-            c.unsafe_store(AMP_CELL_PW1, pw1)
-            c.unsafe_store(AMP_CELL_PW2, pw2)
+        if lamb_bias:
+            var pw1 = ftz(identical_mul(c.unsafe_load(pw), f1))
+            var pw2 = ftz(identical_mul(c.unsafe_load(pw + 1), f2))
+            c.unsafe_store(pw, pw1)
+            c.unsafe_store(pw + 1, pw2)
             f5 = Float32(1.0) - pw1
             f6 = ftz(identical_sqrt(Float32(1.0) - pw2))  # lamb_upd's u.f6 = sqrt(bc2)
     elif family == AMP_PREP_OPT:
         if kind == OPT_ADAM or kind == OPT_ADAMW or kind == OPT_ADAMAX:
-            var pw1 = ftz(identical_mul(c.unsafe_load(AMP_CELL_PW1), a.f1))
-            var pw2 = ftz(identical_mul(c.unsafe_load(AMP_CELL_PW2), a.f2))
-            c.unsafe_store(AMP_CELL_PW1, pw1)
-            c.unsafe_store(AMP_CELL_PW2, pw2)
+            var pw1 = ftz(identical_mul(c.unsafe_load(pw), f1))
+            var pw2 = ftz(identical_mul(c.unsafe_load(pw + 1), f2))
+            c.unsafe_store(pw, pw1)
+            c.unsafe_store(pw + 1, pw2)
             f5 = ftz(identical_div(lr, Float32(1.0) - pw1))
             if kind != OPT_ADAMAX:
                 f6 = ftz(identical_sqrt(Float32(1.0) - pw2))
         elif kind == OPT_ADAGRAD:
-            f5 = ftz(identical_div(lr, Float32(1.0) + ftz(identical_mul(Float32(taken - 1), a.f1))))
-    _amp_put_scalars(c, f5, f6, a.f7)
+            f5 = ftz(identical_div(lr, Float32(1.0) + ftz(identical_mul(Float32(taken - 1), f1))))
+    c.unsafe_store(dst, f5)
+    c.unsafe_store(dst + 1, f6)
+    c.unsafe_store(dst + 2, f7)
+
+
+@always_inline
+def op_amp_prepare(t: Int, a: Args):
+    """One thread, float32 only (every column and build). p0 the cell; i1 the family (AMP_PREP_OPT, AMP_PREP_LAMB,
+    AMP_PREP_ADADELTA; amp-fix: AMP_PREP_TAKE, AMP_PREP_GROUP); i0 the op_opt kind, i2 LAMB's bias_correction; f0
+    lr, f1 beta1 / lr_decay, f2 beta2, f7 op_opt's f7 (dampening / RMSprop momentum). A step whose flag is set
+    changes nothing; otherwise the taken-step counter and the running products advance and the step's scalars are
+    written, each family's host formula with the TAKEN count as t: sequence/recurrent.mojo opt_scalars (sgd, adam,
+    adamw, rmsprop, adagrad, adamax), autograd/nn_optim.mojo nn_opt_step's LAMB bias corrections. NAdam, RAdam and
+    Adafactor need float64 scalars: OP_AMP_PREPARE64 (lane mixed-precision2 split them out, so a build or a GPU
+    without float64, Apple's, and the identical builds' session programs never compile them). A grouped step
+    (amp-fix) is one AMP_PREP_TAKE thread, then one AMP_PREP_GROUP thread a group (its block at i3, its family in
+    i4, the count the head advanced)."""
+    var c = a.p0
+    var family = a.i1
+    if family == AMP_PREP_GROUP:
+        if c.unsafe_load(AMP_CELL_FOUND) != Float32(0.0):
+            return
+        _amp_scalars(c, _word_int(c, AMP_CELL_TAKEN), a.i4, a.i0, a.i2 != 0, a.f0, a.f1, a.f2, a.f7,
+                     a.i3 + AMP_GROUP_PW1, a.i3 + AMP_GROUP_F5)
+        return
+    var taken = _amp_take(c)
+    if taken == 0 or family == AMP_PREP_TAKE:
+        return
+    _amp_scalars(c, taken, family, a.i0, a.i2 != 0, a.f0, a.f1, a.f2, a.f7, AMP_CELL_PW1, AMP_CELL_F5)
 
 
 @always_inline
@@ -283,15 +325,17 @@ def op_amp_prepare64(t: Int, a: Args):
 @always_inline
 def op_amp_step(t: Int, a: Args):
     """op_opt's update of parameter t (p0 .. p4, i0 kind, i2 flags, f0 .. f4 as op_opt reads them) with the cell's
-    (p5) taken-step counter and scalars, or nothing when the cell's flag is set (the skipped step)."""
+    (p5) taken-step counter and scalars, or nothing when the cell's flag is set (the skipped step). amp-fix: the
+    scalars at i7 (amp_scalars_at: the cell's own, or a parameter group's block)."""
     var c = a.p5
     if c.unsafe_load(AMP_CELL_FOUND) != Float32(0.0):
         return
     var b = a
+    var at = amp_scalars_at(a.i7)
     b.i1 = _word_int(c, AMP_CELL_TAKEN)
-    b.f5 = c.unsafe_load(AMP_CELL_F5)
-    b.f6 = c.unsafe_load(AMP_CELL_F6)
-    b.f7 = c.unsafe_load(AMP_CELL_F7)
+    b.f5 = c.unsafe_load(at)
+    b.f6 = c.unsafe_load(at + 1)
+    b.f7 = c.unsafe_load(at + 2)
     op_opt(t, b)
 
 

@@ -42,7 +42,10 @@ with groups (its rate is one float64 state word of the fit state; a rate per gro
 
 STATE. The moment buffers are per element, so a group's state is its slice of optimizer_m_ / optimizer_v_. A
 group's running products are a function of the step count (one identical_mul a step from 1), so a resumed fit
-rebuilds them from the saved step count (`pgseq_state`): the same words as carrying them.
+rebuilds them from the saved step count (`pgseq_state`): the same words as carrying them. amp-fix (2026-12-08): the
+optimizer's TRUE step count (the steps taken, without those a GradScaler skipped), and with grad_scaler the groups'
+products and scalars live in the scaler's cell, advanced on the device only on a taken step (autograd/amp.mojo
+amp_step_groups).
 """
 from std.sys import is_defined
 from checks.numerics import ftz, identical_mul
@@ -357,6 +360,12 @@ def _rate[E: Exec](table: PgSeqTable, lrs: List[Float32], g: Int) -> Float32:
     comptime if (PGSEQ_SABOTAGE_GROUP_LR and E.IS_DEVICE) or (PGSEQ_SABOTAGE_GROUP_LR_HOST and not E.IS_DEVICE):
         return lrs[(g + 1) % table.groups()]
     return lrs[g]
+
+
+@always_inline
+def pgseq_rate[E: Exec](table: PgSeqTable, lrs: List[Float32], g: Int) -> Float32:
+    """Group g's rate this step, as pgseq_step reads it (amp-fix: the scaled grouped step reads the same rate)."""
+    return _rate[E](table, lrs, g)
 
 
 def pgseq_fill_accumulators[E: Exec](mut ex: E, table: PgSeqTable, s2: FP) raises:
