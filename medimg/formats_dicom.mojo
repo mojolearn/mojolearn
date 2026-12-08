@@ -477,15 +477,15 @@ struct DicomSeries(Movable):
         return len(self.files)
 
 
-def dicom_series(paths: List[String]) raises -> DicomSeries:
-    """The files read, checked as one series and put in slice order (module note, READ). The parse runs per file
-    across the host's workers."""
+def dicom_open_all(paths: List[String]) raises -> List[DcmFile]:
+    """Every file of `paths` parsed (dicom_open), one task per file across the host's workers; the first refusal in
+    the files' order is raised."""
     var n = len(paths)
-    var series = DicomSeries()
+    var parsed = List[DcmFile](capacity=n)
     for k in range(n):  # driver-loop: over the files (the parse below fills each slot)
-        series.files.append(DcmFile(paths[k].copy()))
+        parsed.append(DcmFile(paths[k].copy()))
     var errors = List[String](length=n, fill=String(""))
-    var parsed_at = Int(series.files.unsafe_ptr())
+    var parsed_at = Int(parsed.unsafe_ptr())
     var errors_at = Int(errors.unsafe_ptr())
     var paths_at = Int(paths.unsafe_ptr())
 
@@ -499,10 +499,19 @@ def dicom_series(paths: List[String]) raises -> DicomSeries:
 
     host_parallelize(task, n)
     _ = paths.unsafe_ptr()
-    _ = series.files.unsafe_ptr()
+    _ = parsed.unsafe_ptr()
     for k in range(n):  # driver-loop: over the files, the first refusal in file order
         if errors[k].byte_length() > 0:
             raise Error(errors[k].copy())
+    return parsed^
+
+
+def dicom_series(paths: List[String]) raises -> DicomSeries:
+    """The files read, checked as one series and put in slice order (module note, READ). The parse runs per file
+    across the host's workers."""
+    var n = len(paths)
+    var series = DicomSeries()
+    series.files = dicom_open_all(paths)
     for k in range(1, n):  # driver-loop: over the files
         if not _same_series(series.files[0], series.files[k]):
             raise Error("ValueError: the DICOM files belong to more than one series; read each series on its own")
@@ -892,10 +901,10 @@ def dicom_write(labels: Int, label_dtype: Int, dims: List[Int], files: List[Stri
         raise Error("ValueError: labels must be (n_slices, height, width); got shape " + shape_text(dims))
     var n = len(files)
     if len(voxel_shape) < 2 or shape[0] != n or shape[1] != voxel_shape[0] or shape[2] != voxel_shape[1]:
-        var plane: List[Int] = [voxel_shape[0] if len(voxel_shape) > 0 else 0,
-                                voxel_shape[1] if len(voxel_shape) > 1 else 0]
+        var plane_shape: List[Int] = [voxel_shape[0] if len(voxel_shape) > 0 else 0,
+                                      voxel_shape[1] if len(voxel_shape) > 1 else 0]
         raise Error("ValueError: labels of shape " + shape_text(shape) + " do not match the series' " + String(n)
-            + " slices of " + shape_text(plane))
+            + " slices of " + shape_text(plane_shape))
     mi_make_dirs(directory)
     var rows = shape[1]
     var cols = shape[2]
@@ -910,9 +919,9 @@ def dicom_write(labels: Int, label_dtype: Int, dims: List[Int], files: List[Stri
         while number.byte_length() < 5:  # small-loop(zero padding of one file name)
             number = "0" + number
         paths.append(mi_join(directory, "mask_" + number + ".dcm"))
-    var sources = List[DcmFile]()
-    for k in range(n):  # driver-loop: over the source files (their parse; the slice order is the RESULT's)
-        sources.append(dicom_open(files[k]))
+    # the source files in the RESULT's slice order, parsed one task per file
+    var sources = dicom_open_all(files)
+    for k in range(n):  # driver-loop: over the source files (their instance UIDs, for the seed)
         seed += "\n" + dicom_text(sources[k], T_SOP_INSTANCE)
     var series_uid = dicom_uid(seed)
     var errors = List[String](length=n, fill=String(""))

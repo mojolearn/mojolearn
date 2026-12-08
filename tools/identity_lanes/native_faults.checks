@@ -964,7 +964,7 @@ checks/native_tests/model_verify_compare.mojo	autograd/sabotage/custom_evidence_
 # file read, every column); read_image, read_mask, read_pairs of a NIfTI file. Caught by test_nifti_scaled_read.
 # C smoke: none (function_conformance_core_formats.json holds one_hot cases and the readers' refusals)
 checks/native_tests/medimage_formats_check.mojo	medimg/sabotage/nifti_scl_inter.patch
-# faults-core-formats-dicom-slice-order: medimg/formats_dicom.mojo:525 dicom_series orders the slices by descending
+# faults-core-formats-dicom-slice-order: medimg/formats_dicom.mojo:534 dicom_series orders the slices by descending
 # slice_indicator; read_image, read_mask, read_pairs of a DICOM series. Caught by test_dicom_series_read_write.
 # C smoke: none
 checks/native_tests/medimage_formats_check.mojo	medimg/sabotage/dicom_slice_order.patch
