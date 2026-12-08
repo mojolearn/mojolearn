@@ -663,6 +663,10 @@ def method_plan(m):
         # the method's positional inputs without the names the C form leaves out (offer's `unused_names`), then its
         # non-variadic arrays not among them; the same over the keyword arrays (the block of a fit given keyword arrays)
         "unused": sorted(unused),
+        # offer's `unused_names` in its order (the unused names, then the Python input aliases)
+        "unused_names": unused_names(m),
+        # offer's `flag_methods`: [(flag keyword, method, returns)]
+        "flags": flag_methods(m),
         "block_positional_order": ([n for n in positional if n not in unused]
                                    + [a for a in plain if a not in positional]),
         "keyword_block_positional_order": ([n for n in positional if n not in unused]
@@ -1011,6 +1015,8 @@ def build_plans(manifest, conformance=None, function_conformance=None):
             "classes_labels": manifest.get("classes_labels", -1),
             "value_kinds": manifest.get("value_kinds"),
             "value_lent": (manifest.get("value_flags") or {}).get("lent", 0),
+            # every top-level word table as the manifest states it (absent ones absent)
+            "stated": {k: v for k, v in manifest.items() if k not in ("estimators", "functions", "constants")},
         },
         "verify": verify,
         "conformance": conformance,
