@@ -372,24 +372,29 @@ def _lookup(handle: Int, release: Bool) raises -> Int:
     """The slot address of a live handle; a released, foreign or made-up handle is refused (never a stale read)."""
     var store = _STORE.get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    # lane concurrency: a released slot's contents are swapped out under the lock and its heap record (GPU sessions,
+    # the decode program, a tokenizer's handles) freed AFTER the unlock (was: `_free_heap` inside the store's spin
+    # lock, so every other LM state's call spun through a device free)
+    var old = LmCausalSlot()
+    var address = 0
     shared_slot_lock(lock)
     try:
         var index = handle % _INDEX_SPAN - 1
         if handle <= 0 or index < 0 or index >= store[].count:
             raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
+        address = _slot_address(index)
         var slot = _SlotPtr(unsafe_from_address=address)
         if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
             raise Error("NotFittedError: this member state was released or never created")
         if release:
-            _free_heap(slot[])
-            var empty = LmCausalSlot()
-            empty.generation = slot[].generation
-            slot[] = empty^
+            old.generation = slot[].generation
+            swap(slot[], old)  # the slot keeps an empty value of its generation (live False)
             store[].free.append(index)
-        return address
     finally:
         shared_slot_unlock(lock)
+    if release:
+        _free_heap(old)
+    return address
 
 
 def _kind_slot(handle: Int, kind: Int, what: String) raises -> _SlotPtr:
