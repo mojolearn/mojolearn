@@ -968,9 +968,9 @@ def _put_be(mut w: _W, at: Int, value: Int):
 # ---- .h5ad
 
 
-def _field(out: H5adRead, name: String) raises -> Int:
-    for k in range(len(out.r.fields)):  # small-loop(the RESULT's fields)
-        if out.r.fields[k].name == name:
+def _field(got: H5adRead, name: String) raises -> Int:
+    for k in range(len(got.r.fields)):  # small-loop(the RESULT's fields)
+        if got.r.fields[k].name == name:
             return k
     raise Error("no field '" + name + "'")
 

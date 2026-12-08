@@ -352,13 +352,13 @@ def test_dicom_series_read_write() raises:
 # ---- lane formats2
 
 
-def _volume_check(out: List[Float32], scale: Float32, shift: Float32, what: String) raises:
+def _volume_check(got: List[Float32], scale: Float32, shift: Float32, what: String) raises:
     """The (2, 1, 2, 3) slices along axis 2 of v(x, y, z) = x + 2 y + 6 z, each scale * v + shift."""
     for k in range(2):
         for a in range(2):
             for b in range(3):
                 var want = scale * Float32(a + 2 * b + 6 * k) + shift
-                _require(out[(k * 2 + a) * 3 + b] == want, what)
+                _require(got[(k * 2 + a) * 3 + b] == want, what)
 
 
 def _mgh_bytes() -> List[UInt8]:

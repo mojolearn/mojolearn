@@ -155,7 +155,7 @@ def process_ctx[name: StaticString](dplan: DevicePlan) raises -> DeviceContext:
     if root > 0:
         # a published device context: one acquire load, no lock (_DEVICE_AT note); two length compares say
         # the creator made the words (_fast_words: a slot made by an older module has none)
-        var fast = root < _FAST_DEVICES and _fast_words(len(slot[].device_lock), slot[].device_contexts.capacity)
+        var fast = root < _FAST_DEVICES and _fast_words(len(slot[].device_lock), slot[].device_contexts.capacity())
         if fast:
             var at = Atomic.load[ordering=Ordering.ACQUIRE](lock + _DEVICE_AT + root)
             if at > 0:

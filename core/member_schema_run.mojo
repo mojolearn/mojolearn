@@ -656,25 +656,25 @@ def _element(view: SchemaAttributeRead, i: Int, j: Int) -> Float64:
     return Float64(Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[]))
 
 
-def _element_any(read: SchemaAttributeRead, i: Int, j: Int) -> Float64:
+def _element_any(rd: SchemaAttributeRead, i: Int, j: Int) -> Float64:
     """Element (i, j) of any read: a held value, the read's own words (row stride `cols`), or a view of the state."""
-    if read.held:
-        return Float64(Int(read.value))
-    if len(read.owned) > 0:
-        var at = Int(read.owned.unsafe_ptr()) + (i * read.cols + j) * read.element_bytes()
-        if read.dtype == MEMBER_F64:
+    if rd.held:
+        return Float64(Int(rd.value))
+    if len(rd.owned) > 0:
+        var at = Int(rd.owned.unsafe_ptr()) + (i * rd.cols + j) * rd.element_bytes()
+        if rd.dtype == MEMBER_F64:
             return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[]
         return Float64(Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[]))
-    return _element(read, i, j)
+    return _element(rd, i, j)
 
 
-def schema_sentinel_count(read: SchemaAttributeRead, sentinel: Int) -> Int:
+def schema_sentinel_count(rd: SchemaAttributeRead, sentinel: Int) -> Int:
     """How many entries of an integer attribute read equal `sentinel` (lane core-labels-out, NOT_IN_CORE row 9: the
     entries an adapter answered as None). One pass over the attribute (a handful of columns), once per read."""
     var found = 0
-    for i in range(read.rows):  # small-loop(the rows of one fitted attribute, once per read)
-        for j in range(read.cols):  # small-loop(the columns of one row)
-            if Int(_element_any(read, i, j)) == sentinel:
+    for i in range(rd.rows):  # small-loop(the rows of one fitted attribute, once per read)
+        for j in range(rd.cols):  # small-loop(the columns of one row)
+            if Int(_element_any(rd, i, j)) == sentinel:
                 found += 1
     return found
 

@@ -583,7 +583,8 @@ def _set_nested(e: SchemaEstimator, keys: List[String], values: List[SchemaValue
             heads.append(rest.copy())
             break
         heads.append(String(rest[byte=0:cut]))
-        rest = String(rest[byte=cut + 2:])
+        var tail = String(rest[byte=cut + 2:])
+        rest = tail^
     var handles = List[Int]()
     handles.append(_nested_handle(e, keys, values, heads[0], path + "__" + leaf_keys[0]))
     for d in range(1, len(heads)):  # small-loop(the depth of one path)
@@ -988,7 +989,8 @@ def _param_deep(record: MemberSchemaRecord, key: String) raises -> SchemaValue:
             return _param_of(entry[].record, rest)
         ref inner = schema_estimator_ref(entry[].record.index)[]
         handle = _param_handle(inner, entry[].record.keys, entry[].record.values, String(rest[byte=0:at]), key)
-        rest = String(rest[byte=at + 2:])
+        var tail = String(rest[byte=at + 2:])
+        rest = tail^
 
 
 def _param_handle(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], head: String,

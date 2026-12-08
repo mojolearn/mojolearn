@@ -4508,12 +4508,12 @@ def _opt_launch[S: DType, A: DType, DEV: Bool](
 
 
 def _loss_launch[S: DType, A: DType, DEV: Bool](
-    mut rt: WideRun[DEV], cfg: WideConfig, B: Int, O: Int, out: Int, y: Int, rows: Int, grad: Int,
+    mut rt: WideRun[DEV], cfg: WideConfig, B: Int, O: Int, y_out: Int, y: Int, rows: Int, grad: Int,
 ) raises -> Tuple[Float64, Float64]:
     """The batch's loss rows (A words at rows) and its gradient into grad; returns (the loss's scale over the rows'
     sums, the batch's curve factor: its rows for a mean, 1 for a sum)."""
     var la = WArgs()
-    la.p0 = _bp(out)
+    la.p0 = _bp(y_out)
     la.p1 = _bp(y)
     la.p2 = _bp(rows)
     la.p3 = _bp(grad)

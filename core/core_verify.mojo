@@ -1989,7 +1989,7 @@ def _outcomes_of(selected: List[Int], tamper: Bool, bump: Int) raises -> List[Ve
     return out^
 
 
-def _same_as_pass(selected: List[Int], sames: List[String], mut out: List[VerifyOutcome]):
+def _same_as_pass(selected: List[Int], sames: List[String], mut out: List[VerifyOutcome]) raises:
     """Lane core-verify-commands (VerifyLane.same_as): a lane that names another lane must give that lane's digest in
     the same run; a pair that ran to two digests turns the naming lane DIFFERS (its text names the other lane), what
     the references said notwithstanding. A named lane outside the selection is run here for the comparison (its own
