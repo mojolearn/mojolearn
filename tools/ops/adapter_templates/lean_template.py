@@ -686,6 +686,28 @@ def rich_outputs_literal(m):
     return "#[%s]" % ", ".join(words)
 
 
+def rich_binder_order(m, binders):
+    """adapters5 (adapters4 "Not done": Lean's method argument order made the common one): a rich method's binders
+    (after `m`) in THE RICH CALL'S POSITIONAL SLOTS (plan "rich_positional_order", the order Julia, R and MATLAB fill
+    unnamed arguments in: an admit method's Python order, else Python's positions). X, y, sampleWeight and the
+    variadic arrays (Julia's and R's trailing positional items) that the order does not name stay first; every other
+    binder the order does not name (a keyword-only one) keeps its place after the ordered ones. The binders stay named,
+    so a call by name is unchanged."""
+    pos = {}
+    for k, n in enumerate(m["rich_positional_order"]):
+        pos.setdefault(n if n in ("X", "y") else ident(camel(n)), k)
+    first = {"X", "y", "sampleWeight"} | {ident(camel(a["name"])) for a in m["arrays"] if a["variadic"]}
+
+    def key(item):
+        k, text = item
+        name = text[1:].split(" :", 1)[0]
+        if name in pos:
+            return (1, pos[name], k)
+        return (0 if name in first else 2, 0, k)
+
+    return [t for _, t in sorted(enumerate(binders), key=key)]
+
+
 def rich_method_text(e, m, slot):
     """A method of the neural surface's typed forms: its inputs (X in its form, y, sample weights), its arrays in the
     declared order (each NDArray; an optional one an Option; a variadic one an Array; a method whose arrays are named
@@ -755,6 +777,7 @@ def rich_method_text(e, m, slot):
         c = ident(camel(q["name"]))
         args.append("(%s : Arg := .unset)" % c)
         given.append("(%s, %s)" % (lean_string(q["name"]), c))
+    args = ["(m : %s)" % e["name"]] + rich_binder_order(m, args[1:])
     args.append("(kwargs : Kwargs := #[])")
     kw = "(Runtime.given #[%s] kwargs)" % ", ".join(given) if given else "kwargs"
     block = " ++ ".join(blocks) if blocks else "#[]"
