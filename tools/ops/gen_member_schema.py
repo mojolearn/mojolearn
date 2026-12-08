@@ -796,6 +796,9 @@ ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labe
                   # a kernel_size, ["bool"]; "rows": true one container per row) and the dict's keys ("keys_from": the
                   # attribute whose values key each item: CauseSpecificCoxFitter.fitters_ by causes_)
                   "container", "item_types", "container_rows", "keys_from", "csr_shape", "item_keys",
+                  # lane wiring-core (parity-main G07 W2; manifest only): the param whose given spelling a text read
+                  # answers when the two are the same word (effective_metric_ of metric)
+                  "spelling_of",
                   # lane parity-wiring (parity-large-c W5): the export block whose float64 words are the attribute's
                   # FULL shape for this state (SchemaAttribute.shape_block; up to MOJOLEARN_SHAPE_MAX 8 extents, read
                   # with mojolearn_estimator_attribute_shape_n)
@@ -6471,7 +6474,8 @@ def manifest_estimators(estimators):
                 attr["none_negative"] = True
             # lane parity-wiring (wave 3): the container a language presents the read in (plan.py `container_of`);
             # the core's presented forms (present bits, rank3) need no manifest word: the form is the core's answer
-            for key in ("container", "item_types", "container_rows", "keys_from", "csr_shape", "item_keys"):
+            for key in ("container", "item_types", "container_rows", "keys_from", "csr_shape", "item_keys",
+                        "spelling_of"):
                 if key in a:
                     attr[key] = a[key] if not isinstance(a[key], list) else list(a[key])
             entry["attributes"].append(attr)

@@ -2138,6 +2138,10 @@ def class_lines(e):
                     head, a["name"], expr, cf["container"], tuple(cf["item_types"]), cf["rows"], cf["keys_from"],
                     (", csr_shape=%r" % (tuple(cf["csr_shape"]),) if cf["csr_shape"] else "")
                     + (", item_keys=%r" % (tuple(cf["item_keys"]),) if cf.get("item_keys") else ""))
+            if a.get("spelling_of"):
+                # lane wiring-core (parity-main G07 W2): the parameter as given when it is the same word as the read
+                head, expr = out[-1].split(" = ", 1)
+                out[-1] = "%s = _SpellingOf(%s, %r)" % (head, expr, a["spelling_of"])
             if a.get("live"):
                 # parity-nn W-NN9 (lane parity): named like a parameter: the core's live value, wrapped as a data
                 # descriptor so it wins over the construction value the instance dict keeps for get_params
@@ -2258,7 +2262,8 @@ def estimators_py(plans):
             "                       _held_of, _Contained, _contain, _scalar_dict, _shaped,",
             # lane wiring-core: a rows answer as (rows, t, o); a method's Python answer forms
             "                       _rank3, _answer_form, _kw_given, _series_of, _exog_rows, _is_vector, _row_of,",
-            "                       _scalar_if, _rank_of, _column_of, _in_rank, _shape_of, _flat_column, _in_shape)", "",
+            "                       _scalar_if, _rank_of, _column_of, _in_rank, _shape_of, _flat_column, _in_shape,",
+            "                       _SpellingOf)", "",
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []
     functions_of = {}  # estimator -> its methods' module-level forms ("python_function")

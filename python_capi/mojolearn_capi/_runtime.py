@@ -2954,6 +2954,26 @@ def _split_by(flat, lengths, minus=0, ends=False):
     return out
 
 
+class _SpellingOf:
+    """Lane wiring-core (parity-main G07 W2, the manifest's "spelling_of"): a text attribute the core answers in its
+    folded spelling (effective_metric_ 'l2') read as the named parameter AS GIVEN ('L2') when the two are the same
+    word; any other answer (a substitution: 'manhattan') as read. A comparison, nothing computed."""
+
+    def __init__(self, inner, param):
+        self.inner = inner
+        self.param = param
+        self.__doc__ = getattr(inner, "__doc__", None)
+
+    def __get__(self, obj, cls=None):
+        if obj is None:
+            return self
+        value = self.inner.__get__(obj, cls)
+        given = obj.get_params(deep=False).get(self.param) if hasattr(obj, "get_params") else None
+        if isinstance(given, str) and isinstance(value, str) and given.lower() == value.lower():
+            return given
+        return value
+
+
 def _contain_more(value, container, item_types, item_keys, keys):
     """Lane wiring-core: the Python-only containers (layout only, nothing computed): "records" one dict per row over
     `item_keys` (ParallelQueries.last_shards_: Python ints); "named" a list read's items as a dict over `item_keys`
