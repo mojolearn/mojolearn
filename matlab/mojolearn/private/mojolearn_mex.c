@@ -727,32 +727,72 @@ typedef struct {
     const void *data;
     int64_t rows, cols, dtype, steps;
     mojolearn_sparse sp;
+    mojolearn_strided st;  /* lane adapters-cost: X described (another class, or rank 3), read by the core once */
 } ml_xarg;
+
+/* ABI 14 (capi/mojolearn_core.h "A STRIDED ARRAY": "No adapter converts or copies an array"): the core's dtype word of
+ * a MATLAB numeric or logical class, as a strided descriptor names it; -1 for a class the core has no word for. */
+static int64_t ml_class_dtype(mxClassID c) {
+    switch (c) {
+        case mxDOUBLE_CLASS: return MOJOLEARN_DTYPE_F64;
+        case mxSINGLE_CLASS: return MOJOLEARN_DTYPE_F32;
+        case mxINT32_CLASS: return MOJOLEARN_DTYPE_I32;
+        case mxINT64_CLASS: return MOJOLEARN_DTYPE_I64;
+        case mxLOGICAL_CLASS: return sizeof(mxLogical) == 1 ? MOJOLEARN_DTYPE_BOOL : -1;
+        case mxINT8_CLASS: return MOJOLEARN_DTYPE_I8;
+        case mxUINT8_CLASS: return MOJOLEARN_DTYPE_U8;
+        case mxINT16_CLASS: return MOJOLEARN_DTYPE_I16;
+        case mxUINT16_CLASS: return MOJOLEARN_DTYPE_U16;
+        case mxUINT32_CLASS: return MOJOLEARN_DTYPE_U32;
+        case mxUINT64_CLASS: return MOJOLEARN_DTYPE_U64;
+        default: return -1;
+    }
+}
+
+/* One strided descriptor of a COLUMN-MAJOR MATLAB array of `rank` (1 .. 3) extents ext[], `elem` bytes an element:
+ * byte strides elem, elem * ext[0], elem * ext[0] * ext[1] (borrowed: the data is read during the call only). */
+static void ml_strided_col(mojolearn_strided *st, const void *data, int64_t dtype, int rank, const int64_t *ext,
+                           size_t elem) {
+    memset(st, 0, sizeof *st);
+    st->data = data != NULL ? data : (const void *)&ml_no_rows;
+    st->dtype = dtype;
+    st->rank = rank;
+    const int64_t s0 = (int64_t)elem;
+    const int64_t s1 = s0 * (ext[0] > 0 ? ext[0] : 1);
+    st->extent0 = ext[0];
+    st->stride0 = s0;
+    if (rank > 1) {
+        st->extent1 = ext[1];
+        st->stride1 = s1;
+    }
+    if (rank > 2) {
+        st->extent2 = ext[2];
+        st->stride2 = s1 * (ext[1] > 0 ? ext[1] : 1);
+    }
+}
+
+/* X of a numeric or logical class the core does not take by its dense pointer, or of rank 3 (rows x steps x
+ * features, MATLAB's column-major order): DESCRIBED (lane adapters-cost: was widened to float64 and, for rank 3,
+ * reordered into the X3 columns here, a copy per call; the core converts once). rows, cols and steps stay the call's
+ * sizing words (cols = steps * features, steps in MOJOLEARN_X_STEPS). */
+static void ml_x_described(const mxArray *data, const int64_t *ext, int rank, ml_xarg *x) {
+    int64_t dt = ml_class_dtype(mxGetClassID(data));
+    if (dt < 0) ml_fail("X of class %s is not read by the core", mxGetClassName(data));
+    ml_strided_col(&x->st, mxGetData(data), dt, rank, ext, mxGetElementSize(data));
+    x->data = (const void *)&x->st;
+    x->rows = ext[0];
+    x->cols = rank > 2 ? ext[1] * ext[2] : (rank > 1 ? ext[1] : 1);
+    x->steps = rank > 2 ? ext[1] : 0;
+    x->dtype = MOJOLEARN_LAYOUT_STRIDED;
+}
 
 /* X: none ([], a 0x0 double: a method without X); a MATLAB sparse matrix (CSC, read in place: MATLAB's ir / jc are
  * 0-based and its row indices strictly ascending within each column, so MOJOLEARN_SPARSE_CANONICAL is MATLAB's own
  * promise; a logical sparse matrix is a pattern, data NULL); a datetime column (a struct of int64 nanoseconds that
  * +mojolearn/Model.m makes from a datetime: MOJOLEARN_DTYPE_DATETIME_NS, the X of a member that takes X as given); a
- * 3-D array (rows x steps x features: the X3 form, reordered once here into rows x (steps * features) with column
- * step * features + feature, its step count in MOJOLEARN_X_STEPS); a matrix: double / single / int32 / int64 by
- * pointer, column-major (the core casts it once), any other numeric or logical class widened once to double. */
-/* The X3 form of a column-major rows x steps x features array: rows x (steps * features), column step * features +
- * feature, column-major (one reorder of the elements, `elem` bytes each). */
-static void ml_x3(const void *data, int64_t dt, int64_t n, int64_t t, int64_t f, ml_xarg *x) {
-    size_t e = ml_elem(dt);
-    unsigned char *flat = (unsigned char *)mxMalloc((size_t)(n * t * f > 0 ? n * t * f : 1) * e);
-    const unsigned char *src = (const unsigned char *)data;
-    for (int64_t k = 0; k < f; k++) {          /* one reorder of the rank-3 X into the X3 columns */
-        for (int64_t s = 0; s < t; s++) {
-            memcpy(flat + (size_t)((s * f + k) * n) * e, src + (size_t)(s * n + k * n * t) * e, (size_t)n * e);
-        }
-    }
-    x->data = flat;
-    x->rows = n;
-    x->cols = t * f;
-    x->steps = t;
-    x->dtype = dt | MOJOLEARN_LAYOUT_COLUMN_MAJOR;
-}
+ * 3-D array (rows x steps x features) DESCRIBED as it is, its step count in MOJOLEARN_X_STEPS; a matrix: double /
+ * single / int32 / int64 by pointer, column-major (the core casts it once), any other numeric or logical class
+ * DESCRIBED (`ml_x_described`: the core converts once; nothing is converted or copied here). */
 
 static void ml_x_of(const mxArray *X, ml_xarg *x) {
     memset(x, 0, sizeof *x);
@@ -777,12 +817,9 @@ static void ml_x_of(const mxArray *X, ml_xarg *x) {
         }
         int64_t dt = ml_dtype_as_is(data);
         const void *p = mxGetData(data);
-        if (dt < 0) {
-            p = ml_as_double(data);
-            dt = MOJOLEARN_DTYPE_F64;
-        }
-        if (mxGetNumberOfElements(shape) == 3) {
-            ml_x3(p, dt, ext[0], ext[1], ext[2], x);
+        if (mxGetNumberOfElements(shape) == 3 || dt < 0) {
+            /* rank 3, or a class the core reads through a descriptor: described as it is (lane adapters-cost) */
+            ml_x_described(data, ext, mxGetNumberOfElements(shape) == 3 ? 3 : 2, x);
         } else {
             x->data = p != NULL ? p : (const void *)&ml_no_rows;
             x->rows = ext[0];
@@ -826,15 +863,13 @@ static void ml_x_of(const mxArray *X, ml_xarg *x) {
     const mwSize *d = mxGetDimensions(X);
     int64_t dt = ml_dtype_as_is(X);
     const void *data = mxGetData(X);
-    if (dt < 0) {
-        data = ml_as_double(X);
-        dt = MOJOLEARN_DTYPE_F64;
-    }
-    if (nd == 3) {
-        ml_x3(data, dt, (int64_t)d[0], (int64_t)d[1], (int64_t)d[2], x);
+    if (nd != 2 && nd != 3) ml_fail("X is a matrix (rows x features) or a rows x steps x features array");
+    if (nd == 3 || dt < 0) {
+        /* rank 3, or a class the core reads through a descriptor: described as it is (lane adapters-cost) */
+        const int64_t ext[3] = {(int64_t)d[0], (int64_t)d[1], nd == 3 ? (int64_t)d[2] : 1};
+        ml_x_described(X, ext, (int)nd, x);
         return;
     }
-    if (nd != 2) ml_fail("X is a matrix (rows x features) or a rows x steps x features array");
     x->data = data != NULL ? data : (const void *)&ml_no_rows;
     x->rows = (int64_t)d[0];
     x->cols = (int64_t)d[1];
@@ -890,7 +925,14 @@ static const void *ml_w_of(const mxArray *w, int64_t *n, int64_t *dtype) {
         *dtype = MOJOLEARN_DTYPE_F32;
         return ml_data(w);
     }
-    return ml_as_double(w);
+    /* any other class DESCRIBED as a vector (lane adapters-cost: was widened to float64 here; the core converts once).
+     * The descriptor is mxMalloc'd scratch, reclaimed when the command returns, as every scratch of a command. */
+    int64_t dt = ml_class_dtype(mxGetClassID(w));
+    if (dt < 0) ml_fail("sample_weight of class %s is not read by the core", mxGetClassName(w));
+    mojolearn_strided *st = (mojolearn_strided *)mxMalloc(sizeof(mojolearn_strided));
+    ml_strided_col(st, mxGetData(w), dt, 1, n, mxGetElementSize(w));
+    *dtype = MOJOLEARN_LAYOUT_STRIDED;
+    return (const void *)st;
 }
 
 /* ---- 2. values: named values (a construction, set_params, a grid, a method's or a function's keywords) ----------- */
@@ -954,8 +996,9 @@ static int64_t *ml_row_major_int64(const mxArray *v, const int64_t *shaped, cons
     size_t n = mxGetNumberOfElements(v);
     int64_t *w = (int64_t *)mxMalloc(sizeof(int64_t) * (n ? n : 1));
     const void *p = mxGetData(v);
+    const mxClassID cls = mxGetClassID(v);  /* read once (lane adapters-cost: was a call per element) */
     for (size_t i = 0; i < n; i++) {  /* one widening of the parameter's list */
-        switch (mxGetClassID(v)) {
+        switch (cls) {
             case mxINT64_CLASS: w[i] = ((const int64_t *)p)[i]; break;
             case mxUINT64_CLASS:
                 if (((const uint64_t *)p)[i] > (uint64_t)INT64_MAX) ml_fail("%s holds a value beyond int64", key);
@@ -1081,9 +1124,10 @@ static int64_t ml_tree_slot(ml_tree *t) {
 
 static void ml_tree_node(ml_tree *t, const mxArray *x, const char *key);
 
-static void ml_tree_scalar(ml_tree *t, int64_t j, const mxArray *x, size_t k, const char *key) {
-    /* element k of a numeric / logical array as one node */
-    double d = ml_as_double(x)[k];
+static void ml_tree_scalar(ml_tree *t, int64_t j, const mxArray *x, const double *values, size_t k, const char *key) {
+    /* element k of a numeric / logical array as one node; `values` the array's elements as float64, widened ONCE by
+     * the caller (lane adapters-cost: each element widened the whole array again, n copies of n elements) */
+    double d = values[k];
     int64_t whole = 0;
     if (mxIsLogical(x)) {
         t->words[2 * j] = MOJOLEARN_VALUE_BOOL;
@@ -1159,13 +1203,14 @@ static void ml_tree_node(ml_tree *t, const mxArray *x, const char *key) {  /* dr
         return;
     }
     if ((mxIsNumeric(x) || mxIsLogical(x)) && !mxIsComplex(x) && !mxIsSparse(x)) {
+        const double *values = ml_as_double(x);  /* one widening of the array, read element by element below */
         if (n == 1) {
-            ml_tree_scalar(t, j, x, 0, key);
+            ml_tree_scalar(t, j, x, values, 0, key);
             return;
         }
         t->words[2 * j] = MOJOLEARN_TREE_LIST | ((int64_t)n << 8);
         ml_tree_text(t, "", 0);
-        for (size_t e = 0; e < n; e++) ml_tree_scalar(t, ml_tree_slot(t), x, e, key);
+        for (size_t e = 0; e < n; e++) ml_tree_scalar(t, ml_tree_slot(t), x, values, e, key);
         return;
     }
     ml_fail("%s: a %s is not a value the core takes inside a nested value", key, mxGetClassName(x));

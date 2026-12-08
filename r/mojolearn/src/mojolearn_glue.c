@@ -273,6 +273,30 @@ static const void *ml_x(SEXP X, mojolearn_sparse *sp, int64_t *rows, int64_t *co
     *dtype = MOJOLEARN_DTYPE_F64 | MOJOLEARN_LAYOUT_COLUMN_MAJOR;
     if (Rf_isNull(X)) return NULL;
     if (Rf_isS4(X)) return ml_sparse(X, sp, rows, cols, dtype);
+    SEXP dim = Rf_getAttrib(X, R_DimSymbol);
+    if (TYPEOF(X) == REALSXP && TYPEOF(dim) == INTSXP && XLENGTH(dim) == 3) {
+        /* A RANK-3 X (rows x steps x features, R's column-major array): ONE strided descriptor of R's own doubles
+         * (ABI 14, capi/mojolearn_core.h "A STRIDED ARRAY": X of rank 3 is n x t x f); the core converts it once
+         * (lane adapters-cost: R/model.R `.ml_x3` copied it through aperm into the X3 columns on every call). *rows
+         * and *cols stay the sizing words (cols = steps * features; the steps travel in MOJOLEARN_X_STEPS). R_alloc'd
+         * for this .Call. */
+        int64_t n = INTEGER(dim)[0], t = INTEGER(dim)[1], f = INTEGER(dim)[2];
+        mojolearn_strided *d = (mojolearn_strided *)ml_alloc(1, sizeof(mojolearn_strided));
+        memset(d, 0, sizeof(mojolearn_strided));
+        d->data = (const void *)REAL(X);
+        d->dtype = MOJOLEARN_DTYPE_F64;
+        d->rank = 3;
+        d->extent0 = n;
+        d->extent1 = t;
+        d->extent2 = f;
+        d->stride0 = (int64_t)sizeof(double);
+        d->stride1 = d->stride0 * (n > 0 ? n : 1);
+        d->stride2 = d->stride1 * (t > 0 ? t : 1);
+        *rows = n;
+        *cols = t * f;
+        *dtype = MOJOLEARN_LAYOUT_STRIDED;
+        return (const void *)d;
+    }
     ml_matrix_shape(X, rows, cols);
     return (const void *)REAL(X);
 }
@@ -379,8 +403,19 @@ static SEXP ml_result(int64_t rows, int64_t cols, int64_t dtype, int64_t *dst_dt
 
 /* ---- 5. the state handle ------------------------------------------------------------------------- */
 
-static SEXP ml_tag_state(void) { return Rf_install("mojolearn_state"); }
-static SEXP ml_tag_freed(void) { return Rf_install("mojolearn_freed"); }
+/* The two tags, installed once per session and kept (lane adapters-cost: ml_live looked each up in R's symbol table
+ * by name on every call; an installed symbol is never collected, so the cached SEXP stays valid). R runs .Call on one
+ * thread: no publication race. */
+static SEXP ml_tag_state(void) {
+    static SEXP tag = NULL;
+    if (tag == NULL) tag = Rf_install("mojolearn_state");
+    return tag;
+}
+static SEXP ml_tag_freed(void) {
+    static SEXP tag = NULL;
+    if (tag == NULL) tag = Rf_install("mojolearn_freed");
+    return tag;
+}
 
 /* Frees the core state once; safe on a cleared pointer. Never raises (a finalizer must not). */
 static void ml_release(SEXP ptr) {

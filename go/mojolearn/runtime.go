@@ -1336,6 +1336,25 @@ func (p *packed) cstring(s string) *C.char {
 	return c
 }
 
+// keyNames holds the C form of every keyword NAME a call has sent, made once per name for the process and never
+// freed (lane adapters-cost: a name was a C.CString malloc and a free per keyword per call; the names are the
+// manifest's parameter and keyword names, a bounded set, and a name the core refuses costs one entry). Values are
+// never interned: only names.
+var keyNames sync.Map // string -> *C.char
+
+// keyCString is the interned C form of keyword name s (read-only for the core: the header's `const char *const *`).
+func keyCString(s string) *C.char {
+	if c, ok := keyNames.Load(s); ok {
+		return c.(*C.char)
+	}
+	c := C.CString(s)
+	if prev, loaded := keyNames.LoadOrStore(s, c); loaded {
+		C.free(unsafe.Pointer(c)) // another goroutine stored the same name first: keep one
+		return prev.(*C.char)
+	}
+	return c
+}
+
 // pack makes the C arrays of named values (keys may be nil: values without names, as a grid's candidates).
 func pack(keys []string, values []Value) (*packed, error) {
 	n := len(values)
@@ -1346,7 +1365,7 @@ func pack(keys []string, values []Value) (*packed, error) {
 	}
 	for i, v := range values {
 		if keys != nil {
-			p.keys[i] = p.cstring(keys[i])
+			p.keys[i] = keyCString(keys[i]) // interned: not freed with the call's strings
 		}
 		p.kinds[i] = C.int64_t(v.kind)
 		p.numbers[i] = C.double(v.number)
@@ -2356,15 +2375,10 @@ func (m *Model) fitArrays(md *methodInfo, x, y Array, opts []CallOption) error {
 	var pin runtime.Pinner
 	defer pin.Unpin()
 	pinViews(&pin, xv, yv, wv)
-	var akeys []*C.char
+	var akeys []*C.char // interned names (keyCString): nothing to free
 	var aptrs []unsafe.Pointer
 	var aranks, adtypes []C.int64_t
 	var ashapes []*C.int64_t
-	defer func() {
-		for _, k := range akeys {
-			C.free(unsafe.Pointer(k))
-		}
-	}()
 	// driver-loop: over the keyword arrays the caller gave (a few)
 	for _, o := range opts {
 		if !o.isA {
@@ -2390,7 +2404,7 @@ func (m *Model) fitArrays(md *methodInfo, x, y Array, opts []CallOption) error {
 				pin.Pin(v.ptr)
 			}
 			pin.Pin(&ext[0])
-			akeys = append(akeys, C.CString(o.key))
+			akeys = append(akeys, keyCString(o.key))
 			aptrs = append(aptrs, v.ptr)
 			aranks = append(aranks, C.int64_t(len(ext)))
 			adtypes = append(adtypes, C.int64_t(v.dtype))
@@ -2452,9 +2466,7 @@ func (m *Model) sparseCall(md *methodInfo, x *CSR, opts []CallOption) (Array, er
 		if !present[name] {
 			continue
 		}
-		cname := C.CString(name)
-		a, err := resultField(result, name, cname)
-		C.free(unsafe.Pointer(cname))
+		a, err := resultField(result, name, keyCString(name)) // (a field name: interned, never a malloc per field)
 		if err != nil {
 			return nil, err
 		}
@@ -2707,9 +2719,7 @@ func resultOutputs(result C.int64_t, skip map[string]bool) (Outputs, error) {
 		if resultReserved[name] || skip[name] {
 			continue
 		}
-		cname := C.CString(name)
-		a, err := resultField(result, name, cname)
-		C.free(unsafe.Pointer(cname))
+		a, err := resultField(result, name, keyCString(name)) // (a field name: interned, never a malloc per field)
 		if err != nil {
 			return nil, err
 		}
@@ -2761,8 +2771,7 @@ func (m *Model) Attribute(name string) (Array, error) {
 // by item (Items, OptionalItems), a state-valued one with Estimators. (Deleted: the rank and dtype taken from what is
 // stored.)
 func (m *Model) attribute(name string) (Array, error) {
-	cn := C.CString(name)
-	defer C.free(unsafe.Pointer(cn))
+	cn := keyCString(name) // an attribute name: interned (lane adapters-cost; was a malloc and a free per read)
 	state := C.int64_t(m.state.Load())
 	var form [6]C.int64_t
 	err := m.do("attribute_form", func() C.int64_t {
@@ -2853,8 +2862,7 @@ func (m *Model) OptionalItems(name string) ([]*int64, error) {
 	if err := m.live(); err != nil {
 		return nil, err
 	}
-	cn := C.CString(name)
-	defer C.free(unsafe.Pointer(cn))
+	cn := keyCString(name) // an attribute name: interned (lane adapters-cost; was a malloc and a free per read)
 	state := C.int64_t(m.state.Load())
 	var form [6]C.int64_t
 	if err := m.do("attribute_form", func() C.int64_t {
@@ -2915,8 +2923,7 @@ func attributeAs[T Number](m *Model, name string) (*Matrix[T], error) {
 // attributeAsLocked is attributeAs with m.mu held by the caller (attributeTensor reads the words and the shape under
 // one hold, so a refit between the two cannot pair one fit's words with another's shape).
 func attributeAsLocked[T Number](m *Model, name string) (*Matrix[T], error) {
-	cn := C.CString(name)
-	defer C.free(unsafe.Pointer(cn))
+	cn := keyCString(name) // an attribute name: interned (lane adapters-cost; was a malloc and a free per read)
 	state := C.int64_t(m.state.Load())
 	var rows, cols, dt C.int64_t
 	err := m.do("attribute", func() C.int64_t {
@@ -3289,8 +3296,7 @@ func (m *Model) AttributeShape(name string) ([]int, error) {
 }
 
 func (m *Model) attributeShape(name string) ([]int, error) {
-	cn := C.CString(name)
-	defer C.free(unsafe.Pointer(cn))
+	cn := keyCString(name) // an attribute name: interned (lane adapters-cost; was a malloc and a free per read)
 	state := C.int64_t(m.state.Load())
 	var rank C.int64_t
 	extents := make([]C.int64_t, 3)
@@ -3351,8 +3357,7 @@ func (m *Model) Estimators(name string) ([]*Model, error) {
 	if err := m.live(); err != nil {
 		return nil, err
 	}
-	cn := C.CString(name)
-	defer C.free(unsafe.Pointer(cn))
+	cn := keyCString(name) // an attribute name: interned (lane adapters-cost; was a malloc and a free per read)
 	state := C.int64_t(m.state.Load())
 	var result C.int64_t
 	err := m.do("estimator_result", func() C.int64_t { return C.mojolearn_estimator_result(state, cn, &result) })
@@ -3362,8 +3367,7 @@ func (m *Model) Estimators(name string) ([]*Model, error) {
 	defer C.mojolearn_result_free(result)
 	// the family field first: every handle the RESULT holds is a NEW state this call owns until it is wrapped, and a
 	// state is freed by (family, handle); a read that fails after it frees them, never leaks them
-	fname := C.CString("family")
-	defer C.free(unsafe.Pointer(fname))
+	fname := keyCString("family")
 	families, err := resultField(result, "family", fname)
 	if err != nil {
 		return nil, err
@@ -3566,8 +3570,7 @@ func (m *Model) Param(key string) (any, error) {
 
 // paramHandle is an ESTIMATOR value's handle as given (get_param's *handle). The caller holds m.mu.
 func (m *Model) paramHandle(key string) (any, error) {
-	ckey := C.CString(key)
-	defer C.free(unsafe.Pointer(ckey))
+	ckey := keyCString(key) // a parameter name: interned (lane adapters-cost; was a malloc and a free per read)
 	state := C.int64_t(m.state.Load())
 	var handle C.int64_t
 	err := m.do("get_param", func() C.int64_t {
@@ -3592,8 +3595,7 @@ type EstimatorRef struct {
 // dict with text keys: map[string]float64; with number keys: map[float64]float64; an exact integer list
 // (Integers): []int64; a list of texts (Texts): []string; a list of estimators: []EstimatorRef. The caller holds m.mu.
 func (m *Model) paramItems(key string, kind, count int64) (any, error) {
-	ckey := C.CString(key)
-	defer C.free(unsafe.Pointer(ckey))
+	ckey := keyCString(key) // a parameter name: interned (lane adapters-cost; was a malloc and a free per read)
 	state := C.int64_t(m.state.Load())
 	var numbers []float64
 	var integers []int64
@@ -3686,8 +3688,7 @@ func (m *Model) paramItems(key string, kind, count int64) (any, error) {
 // too short is refused and nothing is written into it (THE TEXT BUFFER PROTOCOL). The caller holds m.mu.
 func (m *Model) paramOnce(key string, capacity int) (kind int64, number float64, integer int64, text string,
 	length int64, err error) {
-	ckey := C.CString(key)
-	defer C.free(unsafe.Pointer(ckey))
+	ckey := keyCString(key) // a parameter name: interned (lane adapters-cost; was a malloc and a free per read)
 	var buf []byte
 	if capacity > 0 {
 		buf = make([]byte, capacity)
