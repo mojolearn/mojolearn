@@ -381,6 +381,20 @@ Measure when speed or quality could actually change. Do not measure to remove du
 - The release's timing against the paper baseline is where an unexpected slowdown from any refactor is caught; a
   refactor that could not have changed the kernels does not wait for it.
 
+### Unseeded calls: fits and searches are fixed, splitters vary (Andrew, 2026-12-08)
+
+The rule is the same in `fast` and `identical`; a default never depends on the mode.
+
+- An estimator fit or a search called with no seed (`random_state=None`: the MLPs, `RandomizedSearchCV`, solvers)
+  uses a fixed seed and gives the same result on every run, like every other estimator.
+- A splitter or sampler called with no seed (`train_test_split`, the `KFold` and `ShuffleSplit` families with
+  shuffling, `check_cv`, `learning_curve`, `ParameterSampler`, the conformal splitters) draws a new seed each call, as
+  scikit-learn does: a loop over an unseeded splitter must never silently return the same split. A reproducible
+  split is asked for with a seed.
+- One place decides it: the group table in `core/seed_none.mojo`. The only entropy readers in the core are the
+  splitter group and the verify nonce. A new consumer of randomness names its group there; it never reads the
+  clock or entropy itself.
+
 ## 3. Measurement
 
 ### Measurement is ad hoc (Andrew, 2026-11-23)
