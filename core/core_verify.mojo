@@ -1932,7 +1932,7 @@ def _same_as_pass(selected: List[Int], sames: List[String], mut out: List[Verify
         if other.byte_length() == 0 or out[i].digest.byte_length() == 0:
             continue
         if not names_read:
-            names = _lines(VERIFY_LANE_NAMES)  # once, and only when some lane names another
+            names = _NAMES_SLOT.get_or_create_ptr()[].names.copy()  # once, and only when some lane names another
             names_read = True
         var theirs = String("")
         for j in range(len(selected)):  # small-loop(the selected lanes)
@@ -1992,7 +1992,7 @@ def verify_select(names: List[String], prefix: String, quick: Bool) raises -> Li
     commands: "graph.", "distributed.", "partitioned."): every lane whose name starts with it (none: refused in
     words); else every lane. `quick` (the old `--quick`: "one lane per family"): of those, the first lane of each
     estimator family (its schema family) and of each function module (the path before its first '.'). Once per run."""
-    var all = _lines(VERIFY_LANE_NAMES)
+    var all = _NAMES_SLOT.get_or_create_ptr()[].names.copy()
     var picked = List[Int]()
     if len(names) > 0:
         for i in range(len(names)):  # small-loop(the names asked for): each refused in words when unknown
@@ -2097,7 +2097,7 @@ def verify_report_of(ran: List[Int], outcomes: List[VerifyOutcome]) raises -> In
     var digests = List[String]()
     var expected = List[String]()
     var texts = List[String]()
-    var names = _lines(VERIFY_LANE_NAMES)
+    var names = _NAMES_SLOT.get_or_create_ptr()[].names.copy()
     for k in range(len(outcomes)):  # small-loop(the report's rows: one a lane)
         var lane = ran[k] if k < len(ran) else -1
         lanes.append(names[lane].copy() if lane >= 0 and lane < len(names) else String(""))
