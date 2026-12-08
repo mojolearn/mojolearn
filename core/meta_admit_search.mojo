@@ -180,6 +180,8 @@ comptime _OWN_MEMBER = 2
 #: The multi-metric separator of a `scoring` TEXT (spec 9.1 D5: several scorer names joined by chr(31)); a list of
 #: ONE name ends with it ("accuracy\x1f"), so a one-name list is told from a single scorer (multimetric_, suffixes).
 comptime _SCORER_SEPARATOR = "\x1f"
+#: lane wiring-rows (G17 W5): core/member_param_tree.mojo SCHEMA_VALUE_TREE (restated: no import of the tree module here)
+comptime _SCORING_TREE = 16
 #: The C ABI's words for what the C path does not serve yet (each names its owed work; RESULT "c_pending").
 comptime _PENDING = "NotImplementedError: mojolearn core C API: "
 #: (lane parity-large-c: nested `a__b` keys are served by `_nested_apply`; this is the refusal of a META base whose
@@ -426,6 +428,30 @@ def _scorer_names(e: SchemaEstimator, scoring: SchemaValue, mut settings: _Setti
                 settings.keys.append(scoring.keys[k].copy())
             else:
                 settings.keys.append(String(k))
+        return
+    if scoring.kind == _SCORING_TREE:
+        # lane wiring-rows (parity-main G17 W5): a dict of scorers as Python gives it, ONE nested value (the reader
+        # checked its layout: text keys, each a scorer name or a make_scorer handle): a multi-metric scoring keyed by
+        # the dict's keys, a name's row by its name (default options), a specification's resolved as above. Once per fit
+        var entries = Int(scoring.exact[0]) >> 8 if len(scoring.exact) >= 2 else 0
+        if entries == 0:
+            raise Error(msel_empty_scoring_words(True, String("{}")))
+        settings.many = True
+        for k in range(entries):  # small-loop(the dict's scorers, once per fit)
+            var key_at = 1 + 2 * k
+            var item_at = key_at + 1
+            settings.keys.append(scoring.texts[key_at].copy() if key_at < len(scoring.texts) else String(k))
+            if (Int(scoring.exact[2 * item_at]) & 255) == SCHEMA_VALUE_ESTIMATOR:
+                var resolved = msel_scorer_spec_resolve(msel_scorer_spec_of_handle(Int(scoring.exact[2 * item_at + 1])))
+                settings.names.append(resolved.name.copy())
+                settings.spec_opts.append(resolved.opts)
+                settings.spec_decision.append(resolved.decision)
+            else:
+                var name = scoring.texts[item_at].copy() if item_at < len(scoring.texts) else String("")
+                _scorer_known(name)
+                settings.names.append(name^)
+                settings.spec_opts.append(MselScorerOptions())
+                settings.spec_decision.append(-1)
         return
     if scoring.kind != SCHEMA_VALUE_TEXT:
         raise Error("TypeError: mojolearn core C API: " + e.name + "'s scoring is a scorer name, several names "
@@ -1888,6 +1914,21 @@ def _scorer_states(e: SchemaEstimator, scoring: SchemaValue, settings: _Settings
                 var keys = List[String]()
                 var values = List[SchemaValue]()
                 msel_scorer_spec_values(msel_scorer_spec_of_handle(Int(scoring.handles[k])), keys, values)
+                handles.append(meta_named_state(index, keys, values))
+                families.append(MEMBER_FAMILY_SPLIT)
+        elif scoring.kind == _SCORING_TREE:
+            # lane wiring-rows (parity-main G17 W5): a dict given as one nested value: each entry's scorer, a name's
+            # named scorer or a specification's own values, in the dict's order
+            var entries = Int(scoring.exact[0]) >> 8 if len(scoring.exact) >= 2 else 0
+            for k in range(entries):  # small-loop(the dict's scorers, once per read)
+                var item_at = 2 + 2 * k
+                var keys = List[String]()
+                var values = List[SchemaValue]()
+                if (Int(scoring.exact[2 * item_at]) & 255) == SCHEMA_VALUE_ESTIMATOR:
+                    msel_scorer_spec_values(msel_scorer_spec_of_handle(Int(scoring.exact[2 * item_at + 1])), keys,
+                                            values)
+                else:
+                    msel_scorer_spec_values(msel_named_scorer(scoring.texts[item_at]), keys, values)
                 handles.append(meta_named_state(index, keys, values))
                 families.append(MEMBER_FAMILY_SPLIT)
         else:

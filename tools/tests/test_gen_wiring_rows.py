@@ -238,3 +238,13 @@ def test_g14_w10_make_scorer_keeps_unknown_keywords():
     assert "if at < 0 and e.unknown_kept:" in reader
     spec = (ROOT / "core" / "msel_scorer_spec.mojo").read_text()
     assert "if spec.unknown:" in spec and "native metric received an unexpected keyword argument" in spec
+
+
+# ---- G17 W5: a dict scoring of names and specifications
+
+
+def test_g17_w5_dict_scoring_is_one_nested_value():
+    reader = (ROOT / "core" / "member_schema.mojo").read_text()
+    assert "if value.kind == _VALUE_TREE and p.scorer_multi:" in reader
+    admit = (ROOT / "core" / "meta_admit_search.mojo").read_text()
+    assert "if scoring.kind == _SCORING_TREE:" in admit and "elif scoring.kind == _SCORING_TREE:" in admit

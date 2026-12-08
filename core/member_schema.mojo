@@ -980,7 +980,8 @@ def _kind_phase(e: SchemaEstimator, j: Int, value_in: SchemaValue, finals: List[
         if not elements.ok:
             return elements^
         value = elements.value.copy()
-    elif value.kind == _VALUE_TREE and p.reads != SCHEMA_HOOK and p.reads != SCHEMA_IGNORED:
+    elif (value.kind == _VALUE_TREE and p.reads != SCHEMA_HOOK and p.reads != SCHEMA_IGNORED
+          and not (p.reads == SCHEMA_SCORER and p.scorer_multi)):
         # lane wiring-rows: a nested value given to a param no reading of which takes one (only a hook reads a TREE):
         # refused in the param's tuple kind words (Python refuses a list where it takes none), else in words; never
         # read as a number (its `number` is its node count)
@@ -2044,6 +2045,22 @@ def _nested_reading(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, fina
                 if _nested_one(e, p, value, k, finals, at, validate, spec):
                     return True
             return False
+        if value.kind == _VALUE_TREE and p.scorer_multi:
+            # lane wiring-rows (parity-main G17 W5): a dict of scorers as Python gives it (scoring={'acc': 'accuracy',
+            # 'f': make_scorer(...)}), ONE nested value: each entry a text key and a scorer name (TEXT) or a make_scorer
+            # specification's handle (ESTIMATOR); the search reads the entries at fit (core/meta_admit_search.mojo
+            # `_scorer_names`, which resolves each specification and names an unknown scorer in its words)
+            var n_nodes = len(value.exact) // 2
+            var root = Int(value.exact[0]) & 255 if n_nodes > 0 else -1
+            var entries = Int(value.exact[0]) >> 8 if n_nodes > 0 else 0
+            var whole = root == 22 and 1 + 2 * entries <= n_nodes  # TREE_DICT (core/member_param_tree.mojo)
+            for k in range(entries if whole else 0):  # small-loop(the dict's entries, once per construction)
+                var key_kind = Int(value.exact[2 * (1 + 2 * k)]) & 255
+                var item_kind = Int(value.exact[2 * (2 + 2 * k)]) & 255
+                whole = whole and key_kind == SCHEMA_VALUE_TEXT and (item_kind == SCHEMA_VALUE_TEXT
+                                                                     or item_kind == SCHEMA_VALUE_ESTIMATOR)
+            if whole:
+                return False
         return _refuse(validate, schema_format_at(_kind_words(p, "ValueError: {estimator}: " + p.name + "={repr} is "
             + "not a scorer name, a list of names, a make_scorer specification or a dict of them (a callable is not "
             + "supported)"), value, e, finals, at))
