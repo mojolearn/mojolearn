@@ -38,6 +38,7 @@ registry; two copies of this code are safe because they share that one value and
 from std.atomic import Atomic, Ordering
 from core.entry_table import EntryRef
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.device_work_lock import device_work_plan_slot, DEVICE_WORK_DEVICES
 
 comptime TREES_RESIDENT_SLOTS = 64
 comptime TREES_RESIDENT_KEEP_BYTES = 1 << 30
@@ -109,8 +110,17 @@ comptime _LRU = SharedSlot[TreesLru, "MojolearnTreesResidentLruV1", 1]
 
 
 def trees_lru_image(group: Int, key: EntryRef) -> Int:
-    """The image word of a snapshot: its member family group and the vendor and tier bytes of its image entry."""
-    return group * 65536 + (key.word & 0xFFFF)
+    """The image word of a snapshot: its member family group and the vendor and tier bytes of its image entry, and
+    (lane concurrency) the DEVICE it was built on: the calling thread's bound plan root (core/device_work_lock.mojo
+    `device_work_plan_slot`; 0 with no plan bound). A build evicts only its own device's snapshots, so a victim is
+    released by a thread that holds that device's work lock (before, a multi-GPU shard on device 0 could evict and
+    release a device-1 snapshot under device 0's lock). Once per build (a scan of the bound-plan slots), never per
+    predict."""
+    var device = 0
+    var root_word = device_work_plan_slot()
+    if root_word != 0:
+        device = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=root_word)[]) % DEVICE_WORK_DEVICES
+    return (device * 256 + group) * 65536 + (key.word & 0xFFFF)
 
 
 @always_inline
