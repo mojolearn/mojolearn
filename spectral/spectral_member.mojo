@@ -155,6 +155,8 @@ from core.member_abi import (
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_IGNORES_Y
 from core.member_abi import MEMBER_X_COO, MEMBER_REFS_LENT
 from core.member_abi import MEMBER_OP_TRANSFORM
+from core.member_abi import MEMBER_X_UNTESTED
+from core.reference_query_admit import reference_query_finite, reference_affinity_finite
 from core.member_families import MEMBER_FAMILY_SPECTRAL
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -1305,6 +1307,10 @@ def _predict_rows(slot: _Slot, call: _Call, qx: MemberScopeRows) raises:
                         + ")")
         if queries < 1:
             raise Error("mojolearn SpectralClustering.predict: X has no rows; refused by name")
+        if (call[].flags & MEMBER_X_UNTESTED) != 0 and not qx.resident:
+            # the old door's finite admission of the affinity after its shape (origin/main bindings/
+            # member_spectral_boundary_door.mojo:1177-1179; lane old-python-core r2 F11): the C entry hands X untested
+            reference_affinity_finite(qx.source, queries * qx.cols, "SpectralClustering.predict")
         if family_min_f32(_F32P(unsafe_from_address=qx.source), queries * qx.cols) < 0:
             raise Error("mojolearn SpectralClustering.predict: the affinity has a "
                         + "negative entry; refused by name, as the fit refuses one")
@@ -1316,6 +1322,10 @@ def _predict_rows(slot: _Slot, call: _Call, qx: MemberScopeRows) raises:
                 + " SpectralClustering.predict is expecting " + String(d) + " features as input")
         if queries < 1:
             raise Error("mojolearn SpectralClustering.predict: X has no rows; refused by name")
+        if (call[].flags & MEMBER_X_UNTESTED) != 0 and not qx.resident:
+            # the old query admission's finite test after its width and row checks (origin/main bindings/
+            # cluster_native_door.mojo `_reference_queries`; lane old-python-core r2 F11); once per predict
+            reference_query_finite(qx.source, queries * qx.cols, "SpectralClustering.predict")
     _labels_out(call, queries)
     var k = slot[].components
     var shape = SpectralQueryShape(slot[].rows, queries, d, k, slot[].clusters, slot[].neighbors, code)

@@ -90,6 +90,7 @@ from cluster.dbscan_door_run import dbscan_fit_request, dbscan_core_request, dbs
 from core.admitted_input import admitted_check_weights_f32
 from core.admitted_refusals import admitted_finite_refuse
 from core.host_finite_scan import host_all_finite_f32
+from core.reference_query_admit import reference_query_finite
 from core.cluster_member_words import member_words_byte_slots, member_words_take_text
 from core.kde_native_api import KDENativeDriver, KDE_CAP_RESIDENT, KDE_CAP_DEV_STORE
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_I64
@@ -439,8 +440,11 @@ def _fit_rows(slot: _Slot, call: _Call, x: MemberScopeRows) raises:
     # MEMBER_X_ROWS_TESTED: the caller (the public adapter,
     # bindings/member_density_boundary_door.mojo `dbscan_public_fit`)
     # already made this whole check in the old door's place and order.
+    # MEMBER_X_UNTESTED (the C entry, `member_host_x_flags`; lane old-python-core r2 F11): the caller has not
+    # scanned X, so `dbscan_check_x` makes the old door's finite scan first, in its words (origin/main
+    # cluster/dbscan_door_run.mojo:70-75, `admitted=False`); one parallel scan per fit, only on that path.
     if not x.resident and (call[].flags & MEMBER_X_ROWS_TESTED) == 0:
-        dbscan_check_x(x.source, rows, d, True, slot[].metric)
+        dbscan_check_x(x.source, rows, d, (call[].flags & MEMBER_X_UNTESTED) == 0, slot[].metric)
     var weights = 0
     var weight_rows = List[Float32]()
     if call[].weights.rows > 0:
@@ -507,6 +511,10 @@ def _predict_rows(slot: _Slot, call: _Call, x: MemberScopeRows) raises:
     if x.cols != d:
         raise Error("ValueError: DBSCAN.predict: X has " + String(x.cols) + " features, the fit had "
             + String(d))
+    if (call[].flags & MEMBER_X_UNTESTED) != 0 and not x.resident:
+        # the old query admission's finite test after its width check (origin/main bindings/cluster_native_door.mojo
+        # `_reference_queries`; lane old-python-core r2 F11): the C entry hands X untested; once per predict
+        reference_query_finite(x.source, queries * d, "DBSCAN.predict")
     _labels_out(call, queries)
     var m = len(slot[].core_labels)
     if m == 0:

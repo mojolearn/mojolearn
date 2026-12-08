@@ -51,6 +51,7 @@ from core.member_families import (
     MEMBER_FAMILY_NEIGHBORS, MEMBER_FAMILY_XNEIGHBORS, MEMBER_FAMILY_TREE, MEMBER_FAMILY_EXTRA_TREES,
     MEMBER_FAMILY_DART, MEMBER_FAMILY_ISOLATION_FOREST, MEMBER_FAMILY_MLP, MEMBER_FAMILY_SEQUENCE, MEMBER_FAMILY_CNN,
     MEMBER_FAMILY_PLS, MEMBER_FAMILY_XCLUSTER, MEMBER_FAMILY_HDBSCAN, MEMBER_FAMILY_SPECTRAL,
+    MEMBER_FAMILY_DENSITY, MEMBER_FAMILY_HIERARCHY,
     MEMBER_FAMILY_DECOMPOSITION, MEMBER_FAMILY_XDECOMP, MEMBER_FAMILY_MANIFOLD, MEMBER_FAMILY_PREP,
     MEMBER_FAMILY_SELECT, MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_CHOLESKY, MEMBER_FAMILY_TSNE,
     MEMBER_FAMILY_FORECAST_SEQ, MEMBER_FAMILY_SPLIT, MEMBER_FAMILY_COPULA, MEMBER_FAMILY_GRAPH, MEMBER_FAMILY_ENSEMBLE,
@@ -195,8 +196,15 @@ def member_host_x_deferred_kernel_svm(plan: MemberPlan, operation: Int, precompu
 def member_host_x_flags(family: Int, deferred: Bool) -> Int:
     """The call flags that hand X's finite test to the member (`member_host_x_deferred`): MEMBER_X_UNTESTED for the
     linear member, which runs the door's rule under it; nothing for the forest, whose fit and resident walk test X
-    themselves."""
+    themselves.
+    The stored-rows clusterers (Density: DBSCAN and KernelDensity; Hierarchy; Spectral) take MEMBER_X_UNTESTED on
+    every C call, deferred or not: their old public doors made the finite test after the state, width and row
+    refusals (origin/main bindings/cluster_native_door.mojo `_reference_queries`, dbscan_door_run.mojo `dbscan_check_x`
+    at fit, the KDE pack's query scan), so the member makes it there, in those words (core/reference_query_admit.mojo;
+    lane old-python-core r2 F11). An internal caller that admitted X sends no flag and pays nothing."""
     if deferred and family == MEMBER_FAMILY_LINEAR:
+        return MEMBER_X_UNTESTED
+    if family == MEMBER_FAMILY_DENSITY or family == MEMBER_FAMILY_HIERARCHY or family == MEMBER_FAMILY_SPECTRAL:
         return MEMBER_X_UNTESTED
     return 0
 
