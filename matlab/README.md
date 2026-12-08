@@ -76,6 +76,12 @@ s = mojolearn.metrics.r2_score([1 2 3], [1 2 2.5]);         % a public function:
   (`single` for float32, `int32`, `int64`, `logical` for a boolean, a cell for text). Where MATLAB's own size does not
   say an array's rank (a rows x steps x 1 X, a vector of rank 1 vs a one-column matrix of a function), give it with
   `mojolearn.Model.shaped(data, shape)`.
+- **Tables.** X may also be a `table` (and so may a `GradientBoosting` fit's `eval_set` X). Numeric and logical
+  variables are lent to the library as they are; `cellstr` and `string` variables are passed as text cells (a
+  `<missing>` string or an empty `[]` cell is the missing category); a `categorical` variable is passed as its codes and
+  its categories. Text and categorical variables are read only by `GradientBoosting` (its `cat_features`); any other
+  estimator refuses them with an error. The table and its variables must stay unchanged until the call returns (MATLAB
+  holds them for the call); the library copies what a fitted model keeps (its category map). Octave has no `table`.
 - **Positions count from 1, as MATLAB does.** Neighbour indices, row positions, support vectors, a splitter's folds,
   the indices a function answers and every position parameter count from 1, as in Julia and R: index a MATLAB array
   with them directly. The library itself applies the base (each model is made with index base 1 and each function
@@ -93,7 +99,9 @@ s = mojolearn.metrics.r2_score([1 2 3], [1 2 2.5]);         % a public function:
   be shared with other variables.
 - **Errors** are the core's text; the identifier is `mojolearn:<Python class word>` (`mojolearn:ValueError`,
   `mojolearn:TypeError`, `mojolearn:AttributeError`, ...); the core's warnings are MATLAB warnings
-  `mojolearn:UserWarning` / `mojolearn:RuntimeWarning` / `mojolearn:UndefinedMetricWarning`.
+  with the Python warning class as the identifier (`mojolearn:UserWarning`, `mojolearn:RuntimeWarning`,
+  `mojolearn:UndefinedMetricWarning`, `mojolearn:DataConversionWarning`, `mojolearn:DeprecationWarning`,
+  `mojolearn:ComplexWarning`, `mojolearn:NumericProfileSpeedWarning`).
 - **Lifetime.** A model is a handle object that owns the core's state and frees it once (`delete(m)`, or when its
   last reference goes). A model saved to a MAT file loads without its native state; save a fitted model with
   `bytes = m.save_model()` (or `m.save_model(file)`), the same file the Python package writes, and load it with
