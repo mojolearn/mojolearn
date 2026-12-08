@@ -1,15 +1,14 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# The builders refuse, before any compile, a tree whose kernel directory or RUN
+# The gate refuses, before any compile, a tree whose kernel directory or RUN
 # module imports Python (tools/python_free_dirs.sh, an import grep).
 #
-# Builds a scratch copy of the gate (the script, its doors list and
-# bindings/merged_build.sh with the two files it sources), plants
+# Builds a scratch copy of the gate (the script and its doors list), plants
 # `from python import PythonObject` in a scratch kernel file, and checks that
-# tools/python_free_dirs.sh, bindings/merged_build.sh and
-# tools/development_build.py all refuse. Nothing is compiled: `mojo` and `pixi`
-# on PATH and MOJOLEARN_MERGED_PYTHON are stubs that leave a marker, and the
-# test fails if the compiler stub ran. Runs in a second or two.
+# tools/python_free_dirs.sh refuses. Nothing is compiled: `mojo` and `pixi`
+# on PATH are stubs that leave a marker, and the test fails if the compiler stub
+# ran. Runs in a second or two. (The old package's builders, bindings/merged_build.sh
+# and tools/development_build.py, were checked here too; they went with the old package.)
 #
 # Usage: bash tools/tests/test_python_free_gate.sh
 set -u -o pipefail
@@ -25,14 +24,12 @@ mkdir -p "$stubs"
 for tool in mojo pixi; do
     printf '#!/bin/sh\necho %s >> "%s/compiler.marker"\nexit 99\n' "$tool" "$scratch" > "$stubs/$tool"
 done
-printf '#!/bin/sh\necho "$*" >> "%s/plan.marker"\nexit 7\n' "$scratch" > "$stubs/plan-python"
 chmod +x "$stubs"/*
 export PATH="$stubs:$PATH"
 
 tree=$scratch/tree
 mkdir -p "$tree/tools" "$tree/bindings" "$tree/core"
 cp "$repo/tools/python_free_dirs.sh" "$repo/tools/python_free_doors.txt" "$tree/tools/"
-cp "$repo/bindings/merged_build.sh" "$repo/bindings/build_defines.sh" "$repo/bindings/compile_jobs.sh" "$tree/bindings/"
 # A clean kernel, a listed entry table, a clean RUN module, and a binding that
 # imports Python (allowed: bindings/ holds UNPACK/PACK).
 printf 'def kernel(x: Int) -> Int:\n    return x + 1\n' > "$tree/core/clean_kernel.mojo"
@@ -45,29 +42,9 @@ git -C "$tree" -c user.name=test -c user.email=test@localhost commit -q -m clean
 
 plant='from python import PythonObject'
 
-# expect_refusal <label> <expected text>  (reads the gate in $tree)
-merged() { (cd "$tree" && env -u MOJOLEARN_EXTRA_DEFINES MOJOLEARN_MERGED_PYTHON="$stubs/plan-python" \
-    MOJOLEARN_NUMERIC_MODE=identical sh bindings/merged_build.sh host) > "$scratch/merged.log" 2>&1; }
-devbuild() {
-    python3 - "$repo/tools" "$tree" "$scratch" > "$scratch/dev.log" 2>&1 <<'PY'
-import sys
-from pathlib import Path
-sys.path.insert(0, sys.argv[1])
-import development_build as d
-d.REPO = Path(sys.argv[2])
-scratch = Path(sys.argv[3])
-sys.exit(d.main(["build", "--layout", "development", "--cache", str(scratch / "cache"),
-                 "--evidence", str(scratch / "evidence")]))
-PY
-}
-
-# 1. The clean tree passes, and merged_build.sh goes on to its plan (the stub).
+# 1. The clean tree passes.
 bash "$tree/tools/python_free_dirs.sh" > "$scratch/clean.log" 2>&1 \
     && pass "clean tree passes" || { fail "clean tree passes"; tail -n 5 "$scratch/clean.log" >&2; }
-merged
-[ -s "$scratch/plan.marker" ] && pass "clean tree: merged_build.sh passes the gate and reaches its plan" \
-    || { fail "clean tree: merged_build.sh reaches its plan"; tail -n 5 "$scratch/merged.log" >&2; }
-rm -f "$scratch/plan.marker"
 
 # 2. A scratch kernel file that imports Python (untracked: the compiler reads it).
 printf '%s\n\ndef k(o: PythonObject):\n    pass\n' "$plant" > "$tree/core/scratch_kernel.mojo"
@@ -76,18 +53,6 @@ rc=$?
 [ $rc = 1 ] && grep -q 'core/scratch_kernel.mojo' "$scratch/dirty.log" \
     && pass "python_free_dirs.sh refuses the planted kernel (rc 1)" \
     || { fail "python_free_dirs.sh refuses the planted kernel (rc $rc)"; tail -n 5 "$scratch/dirty.log" >&2; }
-merged
-rc=$?
-[ $rc != 0 ] && grep -q 'REFUSED before any compile' "$scratch/merged.log" \
-    && grep -q 'core/scratch_kernel.mojo' "$scratch/merged.log" && [ ! -e "$scratch/plan.marker" ] \
-    && pass "merged_build.sh refuses before its plan (rc $rc)" \
-    || { fail "merged_build.sh refuses before its plan (rc $rc)"; tail -n 8 "$scratch/merged.log" >&2; }
-devbuild
-rc=$?
-[ $rc != 0 ] && grep -q 'REFUSED before any compile' "$scratch/dev.log" \
-    && grep -q 'core/scratch_kernel.mojo' "$scratch/dev.log" \
-    && pass "development_build.py refuses before any compile (rc $rc)" \
-    || { fail "development_build.py refuses before any compile (rc $rc)"; tail -n 8 "$scratch/dev.log" >&2; }
 
 # 3. The committed plant, judged as the pre-push hook does (a commit argument).
 git -C "$tree" add -A
@@ -122,12 +87,12 @@ rm -rf "$tree/.git"
 bash "$tree/tools/python_free_dirs.sh" > "$scratch/nogit-clean.log" 2>&1 \
     && pass "no git: clean tree passes" || { fail "no git: clean tree passes"; tail -n 5 "$scratch/nogit-clean.log" >&2; }
 printf '%s\n' "$plant" > "$tree/core/scratch_kernel.mojo"
-merged
+bash "$tree/tools/python_free_dirs.sh" > "$scratch/nogit-kernel.log" 2>&1
 rc=$?
-[ $rc != 0 ] && grep -q 'core/scratch_kernel.mojo' "$scratch/merged.log" && [ ! -e "$scratch/plan.marker" ] \
-    && pass "no git: merged_build.sh refuses the planted kernel" || fail "no git: merged_build.sh refuses (rc $rc)"
-printf '%s\n' "$plant" >> "$tree/bindings/demo_run.mojo"
+[ $rc = 1 ] && grep -q 'core/scratch_kernel.mojo' "$scratch/nogit-kernel.log" \
+    && pass "no git: the planted kernel is refused" || fail "no git: planted kernel refused (rc $rc)"
 rm -f "$tree/core/scratch_kernel.mojo"
+printf '%s\n' "$plant" >> "$tree/bindings/demo_run.mojo"
 bash "$tree/tools/python_free_dirs.sh" > "$scratch/nogit-run.log" 2>&1
 rc=$?
 [ $rc = 1 ] && grep -q 'bindings/demo_run.mojo' "$scratch/nogit-run.log" \
