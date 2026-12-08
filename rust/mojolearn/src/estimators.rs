@@ -204,6 +204,8 @@ use crate::runtime::{
     NdArray, Options, Outputs, ParamValue, Params, Result, SavedState, Target, Value, Vendor, View, Warning,
     AdmitResult, ArrayRef, SparseMatrix, SparseOutput, HeldArrays,
 };
+#[allow(unused_imports)]
+use crate::runtime::{dict_of, output_reals, output_wholes, rows_of, tuple_of, tuple_rows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
@@ -3832,13 +3834,17 @@ impl IPWEstimator {
     }
 
     /// Normal confidence interval at level 1 - alpha (`[2]`, F64).
-    pub fn conf_int_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"conf_int_")
+    ///
+    /// Python's tuple.
+    pub fn conf_int_(&self) -> Result<Vec<f64>> {
+        Ok(self.inner.attribute_matrix::<f64>(c"conf_int_")?.into_vec())
     }
 
     /// The trimming band applied ((0, 1) without trimming) (`[2]`, F64).
-    pub fn trim_bounds_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"trim_bounds_")
+    ///
+    /// Python's tuple.
+    pub fn trim_bounds_(&self) -> Result<Vec<f64>> {
+        Ok(self.inner.attribute_matrix::<f64>(c"trim_bounds_")?.into_vec())
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -6111,18 +6117,25 @@ impl CNNClassifier {
     }
 
     /// The mean loss of every epoch (`[e]`, F32).
-    pub fn loss_curve_(&self) -> Result<Matrix<f32>> {
-        self.inner.attribute_matrix(c"loss_curve_")
+    ///
+    /// Python's list.
+    pub fn loss_curve_(&self) -> Result<Vec<f64>> {
+        Ok(self.inner.attribute_matrix::<f64>(c"loss_curve_")?.into_vec())
     }
 
     /// The loss of every minibatch of the last fit (`[i]`, F32).
-    pub fn losses_(&self) -> Result<Matrix<f32>> {
-        self.inner.attribute_matrix(c"losses_")
+    ///
+    /// Python's list.
+    pub fn losses_(&self) -> Result<Vec<f64>> {
+        Ok(self.inner.attribute_matrix::<f64>(c"losses_")?.into_vec())
     }
 
     /// The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last (`[2]`, F64).
-    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"fit_loop_")
+    ///
+    /// Python's tuple.
+    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
+        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
+        Ok((t[0] as i64, t[1]))
     }
 
     /// Every trained array, in layer order: [w0, b0, w1, b1, ...], each as its row-major values (`[w]`, F32).
@@ -11398,8 +11411,10 @@ impl DARTRegressor {
     }
 
     /// Final weight of each tree after DART normalization (`[r]`, F64).
-    pub fn tree_weights_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"tree_weights_")
+    ///
+    /// Python's list.
+    pub fn tree_weights_(&self) -> Result<Vec<f64>> {
+        Ok(self.inner.attribute_matrix::<f64>(c"tree_weights_")?.into_vec())
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -11742,8 +11757,10 @@ impl DARTClassifier {
     }
 
     /// Final weight of each tree after DART normalization (`[r]`, F64).
-    pub fn tree_weights_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"tree_weights_")
+    ///
+    /// Python's list.
+    pub fn tree_weights_(&self) -> Result<Vec<f64>> {
+        Ok(self.inner.attribute_matrix::<f64>(c"tree_weights_")?.into_vec())
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -13787,8 +13804,11 @@ impl BaggingClassifier {
     }
 
     /// The number of members the last fit built and the time in milliseconds its member loop took (`[2]`, F64).
-    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"fit_loop_")
+    ///
+    /// Python's tuple.
+    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
+        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
+        Ok((t[0] as i64, t[1]))
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -14079,8 +14099,11 @@ impl BaggingRegressor {
     }
 
     /// The number of members the last fit built and the time in milliseconds its member loop took (`[2]`, F64).
-    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"fit_loop_")
+    ///
+    /// Python's tuple.
+    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
+        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
+        Ok((t[0] as i64, t[1]))
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -14350,18 +14373,25 @@ impl AdaBoostClassifier {
     }
 
     /// Weight of each member (`[k]`, F64).
-    pub fn estimator_weights_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"estimator_weights_")
+    ///
+    /// Python's list.
+    pub fn estimator_weights_(&self) -> Result<Vec<f64>> {
+        Ok(self.inner.attribute_matrix::<f64>(c"estimator_weights_")?.into_vec())
     }
 
     /// Weighted training error of each member (`[k]`, F64).
-    pub fn estimator_errors_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"estimator_errors_")
+    ///
+    /// Python's list.
+    pub fn estimator_errors_(&self) -> Result<Vec<f64>> {
+        Ok(self.inner.attribute_matrix::<f64>(c"estimator_errors_")?.into_vec())
     }
 
     /// The number of boosting rounds the last fit ran and the time in milliseconds its boosting loop took (`[2]`, F64).
-    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"fit_loop_")
+    ///
+    /// Python's tuple.
+    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
+        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
+        Ok((t[0] as i64, t[1]))
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -14601,18 +14631,25 @@ impl AdaBoostRegressor {
     }
 
     /// Weight of each member (`[k]`, F64).
-    pub fn estimator_weights_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"estimator_weights_")
+    ///
+    /// Python's list.
+    pub fn estimator_weights_(&self) -> Result<Vec<f64>> {
+        Ok(self.inner.attribute_matrix::<f64>(c"estimator_weights_")?.into_vec())
     }
 
     /// Weighted average loss of each member (`[k]`, F64).
-    pub fn estimator_errors_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"estimator_errors_")
+    ///
+    /// Python's list.
+    pub fn estimator_errors_(&self) -> Result<Vec<f64>> {
+        Ok(self.inner.attribute_matrix::<f64>(c"estimator_errors_")?.into_vec())
     }
 
     /// The number of boosting rounds the last fit ran and the time in milliseconds its boosting loop took (`[2]`, F64).
-    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"fit_loop_")
+    ///
+    /// Python's tuple.
+    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
+        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
+        Ok((t[0] as i64, t[1]))
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -19126,8 +19163,11 @@ impl ExtraTreesClassifier {
     }
 
     /// The number of trees the last fit's loop built and the time in milliseconds the loop took (`[2]`, F64).
-    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"fit_loop_")
+    ///
+    /// Python's tuple.
+    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
+        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
+        Ok((t[0] as i64, t[1]))
     }
 
     /// The engine predict runs: 'sequential' or 'parallel_groves' (`scalar`, text).
@@ -19490,8 +19530,11 @@ impl ExtraTreesRegressor {
     }
 
     /// The number of trees the last fit's loop built and the time in milliseconds the loop took (`[2]`, F64).
-    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"fit_loop_")
+    ///
+    /// Python's tuple.
+    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
+        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
+        Ok((t[0] as i64, t[1]))
     }
 
     /// The engine predict runs: 'sequential' or 'parallel_groves' (`scalar`, text).
@@ -24697,8 +24740,11 @@ impl RandomForestClassifier {
     }
 
     /// The number of trees the last fit's loop built and the time in milliseconds the loop took (`[2]`, F64).
-    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"fit_loop_")
+    ///
+    /// Python's tuple.
+    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
+        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
+        Ok((t[0] as i64, t[1]))
     }
 
     /// The engine predict runs: 'sequential' or 'parallel_groves' (`scalar`, text).
@@ -25097,8 +25143,11 @@ impl RandomForestRegressor {
     }
 
     /// The number of trees the last fit's loop built and the time in milliseconds the loop took (`[2]`, F64).
-    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"fit_loop_")
+    ///
+    /// Python's tuple.
+    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
+        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
+        Ok((t[0] as i64, t[1]))
     }
 
     /// The engine predict runs: 'sequential' or 'parallel_groves' (`scalar`, text).
@@ -25714,8 +25763,11 @@ impl GradientBoosting {
     }
 
     /// The fit loop's iterations and milliseconds (`[2]`, F64).
-    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"fit_loop_")
+    ///
+    /// Python's tuple.
+    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
+        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
+        Ok((t[0] as i64, t[1]))
     }
 
     /// The fitted model text (`scalar`, text).
@@ -26238,8 +26290,11 @@ impl GradientBoostingClassifier {
     }
 
     /// As on GradientBoosting (`[2]`, F64).
-    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"fit_loop_")
+    ///
+    /// Python's tuple.
+    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
+        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
+        Ok((t[0] as i64, t[1]))
     }
 
     /// As on GradientBoosting (`scalar`, text).
@@ -26732,8 +26787,11 @@ impl GradientBoostingRegressor {
     }
 
     /// As on GradientBoosting (`[2]`, F64).
-    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"fit_loop_")
+    ///
+    /// Python's tuple.
+    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
+        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
+        Ok((t[0] as i64, t[1]))
     }
 
     /// As on GradientBoosting (`scalar`, text).
@@ -29505,8 +29563,11 @@ impl GaussianProcessRegressor {
     }
 
     /// One (iterations, evaluations, stop, log marginal likelihood) record per optimizer run (`[r,4]`, F64).
-    pub fn optimizer_runs_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"optimizer_runs_")
+    ///
+    /// Python's tuple, one per row.
+    pub fn optimizer_runs_(&self) -> Result<Vec<(i64, i64, i64, f64)>> {
+        let rows = tuple_rows::<4>(self.inner.attribute_matrix::<f64>(c"optimizer_runs_")?.into_vec(), "optimizer_runs_")?;
+        Ok(rows.into_iter().map(|t| (t[0] as i64, t[1] as i64, t[2] as i64, t[3])).collect())
     }
 
     /// Number of features seen during fit (`scalar`, I64).
@@ -31897,13 +31958,17 @@ impl PAGA {
     }
 
     /// Symmetric connectivity of every two groups joined by an edge, as a CSR graph (indptr, indices, data); the diagonal is empty (`[k]`, F32).
-    pub fn connectivities_(&self) -> Result<Vec<Matrix<f64>>> {
-        self.inner.attribute_list(c"connectivities_")
+    ///
+    /// Python's CSR record (indptr, indices, data, shape).
+    pub fn connectivities_(&self) -> Result<SparseOutput> {
+        self.inner.attribute_csr(c"connectivities_", [c"n_groups_", c"n_groups_"])
     }
 
     /// The connectivities on the edges of the spanning tree, stored in both directions, as a CSR graph (indptr, indices, data) (`[k]`, F32).
-    pub fn connectivities_tree_(&self) -> Result<Vec<Matrix<f64>>> {
-        self.inner.attribute_list(c"connectivities_tree_")
+    ///
+    /// Python's CSR record (indptr, indices, data, shape).
+    pub fn connectivities_tree_(&self) -> Result<SparseOutput> {
+        self.inner.attribute_csr(c"connectivities_tree_", [c"n_groups_", c"n_groups_"])
     }
 
     /// Number of nodes in each group (`[c]`, I32).
@@ -32185,8 +32250,10 @@ impl PhenoGraph {
     }
 
     /// The symmetric weighted graph that was clustered, as a CSR graph (indptr, indices, data), columns sorted within each row (`[k]`, F32).
-    pub fn graph_(&self) -> Result<Vec<Matrix<f64>>> {
-        self.inner.attribute_list(c"graph_")
+    ///
+    /// Python's CSR record (indptr, indices, data, shape).
+    pub fn graph_(&self) -> Result<SparseOutput> {
+        self.inner.attribute_csr(c"graph_", [c"rows", c"rows"])
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -33055,8 +33122,11 @@ impl IsolationForest {
     }
 
     /// The number of trees the last fit's loop built and the time in milliseconds the loop took (`[2]`, F64).
-    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"fit_loop_")
+    ///
+    /// Python's tuple.
+    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
+        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
+        Ok((t[0] as i64, t[1]))
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -34799,8 +34869,11 @@ impl KMeans {
     }
 
     /// The number of iterations the last fit ran (Lloyd iterations, summed over the `n_init` restarts) and the time in milliseconds its iteration loop took (`[2]`, F64).
-    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"fit_loop_")
+    ///
+    /// Python's tuple.
+    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
+        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
+        Ok((t[0] as i64, t[1]))
     }
 
     /// The fixed-point accumulator scale of the sums chosen for your data (`scalar`, F64).
@@ -44751,8 +44824,10 @@ impl MLPRegressor {
     }
 
     /// Loss of every epoch (`[i]`, F32).
-    pub fn loss_curve_(&self) -> Result<Matrix<f32>> {
-        self.inner.attribute_matrix(c"loss_curve_")
+    ///
+    /// Python's list.
+    pub fn loss_curve_(&self) -> Result<Vec<f64>> {
+        Ok(self.inner.attribute_matrix::<f64>(c"loss_curve_")?.into_vec())
     }
 
     /// Weight matrix of each layer, (n_in, n_out) (`[a,b]`, F32).
@@ -44776,8 +44851,11 @@ impl MLPRegressor {
     }
 
     /// The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last (`[2]`, F64).
-    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"fit_loop_")
+    ///
+    /// Python's tuple.
+    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
+        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
+        Ok((t[0] as i64, t[1]))
     }
 
     /// Number of outputs (`scalar`, I64).
@@ -45146,8 +45224,10 @@ impl MLPClassifier {
     }
 
     /// Loss of every epoch (`[i]`, F32).
-    pub fn loss_curve_(&self) -> Result<Matrix<f32>> {
-        self.inner.attribute_matrix(c"loss_curve_")
+    ///
+    /// Python's list.
+    pub fn loss_curve_(&self) -> Result<Vec<f64>> {
+        Ok(self.inner.attribute_matrix::<f64>(c"loss_curve_")?.into_vec())
     }
 
     /// Weight matrix of each layer, (n_in, n_out) (`[a,b]`, F32).
@@ -45171,8 +45251,11 @@ impl MLPClassifier {
     }
 
     /// The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last (`[2]`, F64).
-    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"fit_loop_")
+    ///
+    /// Python's tuple.
+    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
+        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
+        Ok((t[0] as i64, t[1]))
     }
 
     /// Number of outputs (`scalar`, I64).
@@ -51254,23 +51337,31 @@ impl Conv2d {
     }
 
     /// The window as a pair (height, width) (`[2]`, I64).
-    pub fn kernel_size(&self) -> Result<Matrix<i64>> {
-        self.inner.attribute_matrix(c"kernel_size")
+    ///
+    /// Python's tuple.
+    pub fn kernel_size(&self) -> Result<Vec<i64>> {
+        Ok(self.inner.attribute_matrix::<i64>(c"kernel_size")?.into_vec())
     }
 
     /// The step between windows as a pair (`[2]`, I64).
-    pub fn stride(&self) -> Result<Matrix<i64>> {
-        self.inner.attribute_matrix(c"stride")
+    ///
+    /// Python's tuple.
+    pub fn stride(&self) -> Result<Vec<i64>> {
+        Ok(self.inner.attribute_matrix::<i64>(c"stride")?.into_vec())
     }
 
     /// The spacing between kernel taps as a pair (`[2]`, I64).
-    pub fn dilation(&self) -> Result<Matrix<i64>> {
-        self.inner.attribute_matrix(c"dilation")
+    ///
+    /// Python's tuple.
+    pub fn dilation(&self) -> Result<Vec<i64>> {
+        Ok(self.inner.attribute_matrix::<i64>(c"dilation")?.into_vec())
     }
 
     /// The padding as a pair (height, width) when given as sizes; 'same' or 'valid' as given (`[2]`, I64).
-    pub fn padding(&self) -> Result<Matrix<i64>> {
-        self.inner.attribute_matrix(c"padding")
+    ///
+    /// Python's tuple.
+    pub fn padding(&self) -> Result<Vec<i64>> {
+        Ok(self.inner.attribute_matrix::<i64>(c"padding")?.into_vec())
     }
 
     /// Whether the layer adds a learned bias (`scalar`, BOOL).
@@ -51640,23 +51731,31 @@ impl Conv1d {
     }
 
     /// The window as the pair (1, length) (`[2]`, I64).
-    pub fn kernel_size(&self) -> Result<Matrix<i64>> {
-        self.inner.attribute_matrix(c"kernel_size")
+    ///
+    /// Python's tuple.
+    pub fn kernel_size(&self) -> Result<Vec<i64>> {
+        Ok(self.inner.attribute_matrix::<i64>(c"kernel_size")?.into_vec())
     }
 
     /// The step between windows as the pair (1, step) (`[2]`, I64).
-    pub fn stride(&self) -> Result<Matrix<i64>> {
-        self.inner.attribute_matrix(c"stride")
+    ///
+    /// Python's tuple.
+    pub fn stride(&self) -> Result<Vec<i64>> {
+        Ok(self.inner.attribute_matrix::<i64>(c"stride")?.into_vec())
     }
 
     /// The spacing between kernel taps as the pair (1, spacing) (`[2]`, I64).
-    pub fn dilation(&self) -> Result<Matrix<i64>> {
-        self.inner.attribute_matrix(c"dilation")
+    ///
+    /// Python's tuple.
+    pub fn dilation(&self) -> Result<Vec<i64>> {
+        Ok(self.inner.attribute_matrix::<i64>(c"dilation")?.into_vec())
     }
 
     /// The padding as the pair (0, length) when given as sizes; 'same' or 'valid' as given (`[2]`, I64).
-    pub fn padding(&self) -> Result<Matrix<i64>> {
-        self.inner.attribute_matrix(c"padding")
+    ///
+    /// Python's tuple.
+    pub fn padding(&self) -> Result<Vec<i64>> {
+        Ok(self.inner.attribute_matrix::<i64>(c"padding")?.into_vec())
     }
 
     /// Whether the layer adds a learned bias (`scalar`, BOOL).
@@ -51900,23 +51999,31 @@ impl MaxPool2d {
     }
 
     /// The window as a pair (height, width) (`[2]`, I64).
-    pub fn kernel_size(&self) -> Result<Matrix<i64>> {
-        self.inner.attribute_matrix(c"kernel_size")
+    ///
+    /// Python's tuple.
+    pub fn kernel_size(&self) -> Result<Vec<i64>> {
+        Ok(self.inner.attribute_matrix::<i64>(c"kernel_size")?.into_vec())
     }
 
     /// The step between windows as a pair (kernel_size when None was given) (`[2]`, I64).
-    pub fn stride(&self) -> Result<Matrix<i64>> {
-        self.inner.attribute_matrix(c"stride")
+    ///
+    /// Python's tuple.
+    pub fn stride(&self) -> Result<Vec<i64>> {
+        Ok(self.inner.attribute_matrix::<i64>(c"stride")?.into_vec())
     }
 
     /// The padding as a pair (`[2]`, I64).
-    pub fn padding(&self) -> Result<Matrix<i64>> {
-        self.inner.attribute_matrix(c"padding")
+    ///
+    /// Python's tuple.
+    pub fn padding(&self) -> Result<Vec<i64>> {
+        Ok(self.inner.attribute_matrix::<i64>(c"padding")?.into_vec())
     }
 
     /// The spacing between window taps as a pair (`[2]`, I64).
-    pub fn dilation(&self) -> Result<Matrix<i64>> {
-        self.inner.attribute_matrix(c"dilation")
+    ///
+    /// Python's tuple.
+    pub fn dilation(&self) -> Result<Vec<i64>> {
+        Ok(self.inner.attribute_matrix::<i64>(c"dilation")?.into_vec())
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -52145,23 +52252,31 @@ impl AvgPool2d {
     }
 
     /// The window as a pair (height, width) (`[2]`, I64).
-    pub fn kernel_size(&self) -> Result<Matrix<i64>> {
-        self.inner.attribute_matrix(c"kernel_size")
+    ///
+    /// Python's tuple.
+    pub fn kernel_size(&self) -> Result<Vec<i64>> {
+        Ok(self.inner.attribute_matrix::<i64>(c"kernel_size")?.into_vec())
     }
 
     /// The step between windows as a pair (kernel_size when None was given) (`[2]`, I64).
-    pub fn stride(&self) -> Result<Matrix<i64>> {
-        self.inner.attribute_matrix(c"stride")
+    ///
+    /// Python's tuple.
+    pub fn stride(&self) -> Result<Vec<i64>> {
+        Ok(self.inner.attribute_matrix::<i64>(c"stride")?.into_vec())
     }
 
     /// The padding as a pair (`[2]`, I64).
-    pub fn padding(&self) -> Result<Matrix<i64>> {
-        self.inner.attribute_matrix(c"padding")
+    ///
+    /// Python's tuple.
+    pub fn padding(&self) -> Result<Vec<i64>> {
+        Ok(self.inner.attribute_matrix::<i64>(c"padding")?.into_vec())
     }
 
     /// The spacing between window taps as a pair (1, 1) (`[2]`, I64).
-    pub fn dilation(&self) -> Result<Matrix<i64>> {
-        self.inner.attribute_matrix(c"dilation")
+    ///
+    /// Python's tuple.
+    pub fn dilation(&self) -> Result<Vec<i64>> {
+        Ok(self.inner.attribute_matrix::<i64>(c"dilation")?.into_vec())
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -52389,23 +52504,31 @@ impl MaxPool1d {
     }
 
     /// The window as the pair (1, length) (`[2]`, I64).
-    pub fn kernel_size(&self) -> Result<Matrix<i64>> {
-        self.inner.attribute_matrix(c"kernel_size")
+    ///
+    /// Python's tuple.
+    pub fn kernel_size(&self) -> Result<Vec<i64>> {
+        Ok(self.inner.attribute_matrix::<i64>(c"kernel_size")?.into_vec())
     }
 
     /// The step between windows as the pair (1, step) (`[2]`, I64).
-    pub fn stride(&self) -> Result<Matrix<i64>> {
-        self.inner.attribute_matrix(c"stride")
+    ///
+    /// Python's tuple.
+    pub fn stride(&self) -> Result<Vec<i64>> {
+        Ok(self.inner.attribute_matrix::<i64>(c"stride")?.into_vec())
     }
 
     /// The padding as the pair (0, length) (`[2]`, I64).
-    pub fn padding(&self) -> Result<Matrix<i64>> {
-        self.inner.attribute_matrix(c"padding")
+    ///
+    /// Python's tuple.
+    pub fn padding(&self) -> Result<Vec<i64>> {
+        Ok(self.inner.attribute_matrix::<i64>(c"padding")?.into_vec())
     }
 
     /// The spacing between window taps as the pair (1, spacing) (`[2]`, I64).
-    pub fn dilation(&self) -> Result<Matrix<i64>> {
-        self.inner.attribute_matrix(c"dilation")
+    ///
+    /// Python's tuple.
+    pub fn dilation(&self) -> Result<Vec<i64>> {
+        Ok(self.inner.attribute_matrix::<i64>(c"dilation")?.into_vec())
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -52628,23 +52751,31 @@ impl AvgPool1d {
     }
 
     /// The window as the pair (1, length) (`[2]`, I64).
-    pub fn kernel_size(&self) -> Result<Matrix<i64>> {
-        self.inner.attribute_matrix(c"kernel_size")
+    ///
+    /// Python's tuple.
+    pub fn kernel_size(&self) -> Result<Vec<i64>> {
+        Ok(self.inner.attribute_matrix::<i64>(c"kernel_size")?.into_vec())
     }
 
     /// The step between windows as the pair (1, step) (`[2]`, I64).
-    pub fn stride(&self) -> Result<Matrix<i64>> {
-        self.inner.attribute_matrix(c"stride")
+    ///
+    /// Python's tuple.
+    pub fn stride(&self) -> Result<Vec<i64>> {
+        Ok(self.inner.attribute_matrix::<i64>(c"stride")?.into_vec())
     }
 
     /// The padding as the pair (0, length) (`[2]`, I64).
-    pub fn padding(&self) -> Result<Matrix<i64>> {
-        self.inner.attribute_matrix(c"padding")
+    ///
+    /// Python's tuple.
+    pub fn padding(&self) -> Result<Vec<i64>> {
+        Ok(self.inner.attribute_matrix::<i64>(c"padding")?.into_vec())
     }
 
     /// The spacing between window taps as a pair (1, 1) (`[2]`, I64).
-    pub fn dilation(&self) -> Result<Matrix<i64>> {
-        self.inner.attribute_matrix(c"dilation")
+    ///
+    /// Python's tuple.
+    pub fn dilation(&self) -> Result<Vec<i64>> {
+        Ok(self.inner.attribute_matrix::<i64>(c"dilation")?.into_vec())
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -63720,8 +63851,11 @@ impl Sequential {
     }
 
     /// The epochs the last fit ran and the milliseconds of its epoch loop (`[2]`, F64).
-    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"fit_loop_")
+    ///
+    /// Python's tuple.
+    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
+        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
+        Ok((t[0] as i64, t[1]))
     }
 
     /// Number of epochs run (`scalar`, I64).
@@ -64260,9 +64394,10 @@ impl Session {
     /// `shape` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn shape(&self, options: &Options<'_>) -> Result<Outputs> {
+    pub fn shape(&self, options: &Options<'_>) -> Result<Vec<i64>> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        Ok(self.inner.call_admit(M_SESSION__SHAPE.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+        let outputs_ = self.inner.call_admit(M_SESSION__SHAPE.get()?, &arrays_, None, &["data"], Some(options))?.outputs;
+        output_wholes(&outputs_, "shape")
     }
 
     /// `numpy` of the Python class: a typed core admission (its values checked by the core, in Python's
@@ -65310,9 +65445,10 @@ impl Session {
     /// `learning_rates` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn learning_rates(&self, options: &Options<'_>) -> Result<Outputs> {
+    pub fn learning_rates(&self, options: &Options<'_>) -> Result<Vec<f64>> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        Ok(self.inner.call_admit(M_SESSION__LEARNING_RATES.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+        let outputs_ = self.inner.call_admit(M_SESSION__LEARNING_RATES.get()?, &arrays_, None, &["data"], Some(options))?.outputs;
+        output_reals(&outputs_, "learning_rates")
     }
 
     /// `optimizer_state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
@@ -75662,8 +75798,10 @@ impl MinMaxScaler {
     }
 
     /// `feature_range` as rounded to float32 (`[2]`, F64).
-    pub fn feature_range_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"feature_range_")
+    ///
+    /// Python's tuple.
+    pub fn feature_range_(&self) -> Result<Vec<f64>> {
+        Ok(self.inner.attribute_matrix::<f64>(c"feature_range_")?.into_vec())
     }
 
     /// The numeric mode used by the fit (`scalar`, text).
@@ -78316,8 +78454,10 @@ impl LSTMRegressor {
     }
 
     /// Training loss at every optimizer step (`[i]`, F32).
-    pub fn loss_curve_(&self) -> Result<Matrix<f32>> {
-        self.inner.attribute_matrix(c"loss_curve_")
+    ///
+    /// Python's list.
+    pub fn loss_curve_(&self) -> Result<Vec<f64>> {
+        Ok(self.inner.attribute_matrix::<f64>(c"loss_curve_")?.into_vec())
     }
 
     /// With validation, the validation loss after every epoch (`[e]`, F32).
@@ -78331,8 +78471,11 @@ impl LSTMRegressor {
     }
 
     /// The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last (`[2]`, F64).
-    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"fit_loop_")
+    ///
+    /// Python's tuple.
+    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
+        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
+        Ok((t[0] as i64, t[1]))
     }
 
     /// Number of head outputs (`scalar`, I64).
@@ -78780,8 +78923,10 @@ impl LSTMClassifier {
     }
 
     /// Training loss at every optimizer step (`[i]`, F32).
-    pub fn loss_curve_(&self) -> Result<Matrix<f32>> {
-        self.inner.attribute_matrix(c"loss_curve_")
+    ///
+    /// Python's list.
+    pub fn loss_curve_(&self) -> Result<Vec<f64>> {
+        Ok(self.inner.attribute_matrix::<f64>(c"loss_curve_")?.into_vec())
     }
 
     /// With validation, the validation loss after every epoch (`[e]`, F32).
@@ -78795,8 +78940,11 @@ impl LSTMClassifier {
     }
 
     /// The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last (`[2]`, F64).
-    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"fit_loop_")
+    ///
+    /// Python's tuple.
+    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
+        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
+        Ok((t[0] as i64, t[1]))
     }
 
     /// Number of head outputs (`scalar`, I64).
@@ -79221,8 +79369,10 @@ impl GRURegressor {
     }
 
     /// Training loss at every optimizer step (`[i]`, F32).
-    pub fn loss_curve_(&self) -> Result<Matrix<f32>> {
-        self.inner.attribute_matrix(c"loss_curve_")
+    ///
+    /// Python's list.
+    pub fn loss_curve_(&self) -> Result<Vec<f64>> {
+        Ok(self.inner.attribute_matrix::<f64>(c"loss_curve_")?.into_vec())
     }
 
     /// With validation, the validation loss after every epoch (`[e]`, F32).
@@ -79236,8 +79386,11 @@ impl GRURegressor {
     }
 
     /// The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last (`[2]`, F64).
-    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"fit_loop_")
+    ///
+    /// Python's tuple.
+    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
+        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
+        Ok((t[0] as i64, t[1]))
     }
 
     /// Number of head outputs (`scalar`, I64).
@@ -79685,8 +79838,10 @@ impl GRUClassifier {
     }
 
     /// Training loss at every optimizer step (`[i]`, F32).
-    pub fn loss_curve_(&self) -> Result<Matrix<f32>> {
-        self.inner.attribute_matrix(c"loss_curve_")
+    ///
+    /// Python's list.
+    pub fn loss_curve_(&self) -> Result<Vec<f64>> {
+        Ok(self.inner.attribute_matrix::<f64>(c"loss_curve_")?.into_vec())
     }
 
     /// With validation, the validation loss after every epoch (`[e]`, F32).
@@ -79700,8 +79855,11 @@ impl GRUClassifier {
     }
 
     /// The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last (`[2]`, F64).
-    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"fit_loop_")
+    ///
+    /// Python's tuple.
+    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
+        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
+        Ok((t[0] as i64, t[1]))
     }
 
     /// Number of head outputs (`scalar`, I64).
@@ -80126,8 +80284,10 @@ impl RNNRegressor {
     }
 
     /// Training loss at every optimizer step (`[i]`, F32).
-    pub fn loss_curve_(&self) -> Result<Matrix<f32>> {
-        self.inner.attribute_matrix(c"loss_curve_")
+    ///
+    /// Python's list.
+    pub fn loss_curve_(&self) -> Result<Vec<f64>> {
+        Ok(self.inner.attribute_matrix::<f64>(c"loss_curve_")?.into_vec())
     }
 
     /// With validation, the validation loss after every epoch (`[e]`, F32).
@@ -80141,8 +80301,11 @@ impl RNNRegressor {
     }
 
     /// The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last (`[2]`, F64).
-    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"fit_loop_")
+    ///
+    /// Python's tuple.
+    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
+        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
+        Ok((t[0] as i64, t[1]))
     }
 
     /// Number of head outputs (`scalar`, I64).
@@ -80590,8 +80753,10 @@ impl RNNClassifier {
     }
 
     /// Training loss at every optimizer step (`[i]`, F32).
-    pub fn loss_curve_(&self) -> Result<Matrix<f32>> {
-        self.inner.attribute_matrix(c"loss_curve_")
+    ///
+    /// Python's list.
+    pub fn loss_curve_(&self) -> Result<Vec<f64>> {
+        Ok(self.inner.attribute_matrix::<f64>(c"loss_curve_")?.into_vec())
     }
 
     /// With validation, the validation loss after every epoch (`[e]`, F32).
@@ -80605,8 +80770,11 @@ impl RNNClassifier {
     }
 
     /// The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last (`[2]`, F64).
-    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"fit_loop_")
+    ///
+    /// Python's tuple.
+    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
+        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
+        Ok((t[0] as i64, t[1]))
     }
 
     /// Number of head outputs (`scalar`, I64).
@@ -80959,8 +81127,11 @@ impl SGDClassifier {
     }
 
     /// The epochs run and the fit loop's milliseconds (`[2]`, F64).
-    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"fit_loop_")
+    ///
+    /// Python's tuple.
+    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
+        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
+        Ok((t[0] as i64, t[1]))
     }
 
     /// The sorted class labels (`[c]`, labels).
@@ -81281,8 +81452,11 @@ impl SGDRegressor {
     }
 
     /// The epochs run and the fit loop's milliseconds (`[2]`, F64).
-    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"fit_loop_")
+    ///
+    /// Python's tuple.
+    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
+        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
+        Ok((t[0] as i64, t[1]))
     }
 
     /// The number of features seen in `fit` (`scalar`, I64).
@@ -81592,8 +81766,11 @@ impl Perceptron {
     }
 
     /// The epochs run and the fit loop's milliseconds (`[2]`, F64).
-    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"fit_loop_")
+    ///
+    /// Python's tuple.
+    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
+        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
+        Ok((t[0] as i64, t[1]))
     }
 
     /// The sorted class labels (`[c]`, labels).
@@ -81895,8 +82072,11 @@ impl PassiveAggressiveClassifier {
     }
 
     /// The epochs run and the fit loop's milliseconds (`[2]`, F64).
-    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"fit_loop_")
+    ///
+    /// Python's tuple.
+    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
+        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
+        Ok((t[0] as i64, t[1]))
     }
 
     /// The sorted class labels (`[c]`, labels).
@@ -82186,8 +82366,11 @@ impl PassiveAggressiveRegressor {
     }
 
     /// The epochs run and the fit loop's milliseconds (`[2]`, F64).
-    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"fit_loop_")
+    ///
+    /// Python's tuple.
+    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
+        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
+        Ok((t[0] as i64, t[1]))
     }
 
     /// The number of features seen in `fit` (`scalar`, I64).
@@ -82483,8 +82666,11 @@ impl SGDOneClassSVM {
     }
 
     /// The epochs run and the fit loop's milliseconds (`[2]`, F64).
-    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"fit_loop_")
+    ///
+    /// Python's tuple.
+    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
+        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
+        Ok((t[0] as i64, t[1]))
     }
 
     /// The number of features seen in `fit` (`scalar`, I64).
@@ -88260,6 +88446,8 @@ impl KaplanMeierFitter {
     }
 
     /// The ci_labels passed to fit (`[c]`, text).
+    ///
+    /// Python's tuple.
     pub fn ci_labels_(&self) -> Result<Vec<String>> {
         self.inner.attribute_text(c"ci_labels_")
     }
@@ -89546,8 +89734,12 @@ impl CauseSpecificCoxFitter {
     }
 
     /// Cause -> its fitted Cox model (`scalar`, I64).
-    pub fn fitters_(&self) -> Result<Vec<Estimator>> {
-        self.inner.attr_estimators(c"fitters_")
+    ///
+    /// Python's dict keyed by `causes_`, as (key, value) pairs in order.
+    pub fn fitters_(&self) -> Result<Vec<(i64, Estimator)>> {
+        let keys = self.inner.attribute_matrix::<i64>(c"causes_")?.into_vec();
+        let values = self.inner.attr_estimators(c"fitters_")?;
+        dict_of(keys, values)
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -91496,8 +91688,11 @@ impl DecisionTreeClassifier {
     }
 
     /// The number of trees the last fit's loop built and the time in milliseconds the loop took (`[2]`, F64).
-    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"fit_loop_")
+    ///
+    /// Python's tuple.
+    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
+        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
+        Ok((t[0] as i64, t[1]))
     }
 
     /// The engine predict runs: 'sequential' or 'parallel_groves' (`scalar`, text).
@@ -91853,8 +92048,11 @@ impl DecisionTreeRegressor {
     }
 
     /// The number of trees the last fit's loop built and the time in milliseconds the loop took (`[2]`, F64).
-    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"fit_loop_")
+    ///
+    /// Python's tuple.
+    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
+        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
+        Ok((t[0] as i64, t[1]))
     }
 
     /// The engine predict runs: 'sequential' or 'parallel_groves' (`scalar`, text).
@@ -92678,8 +92876,11 @@ impl TSNE {
     }
 
     /// The number of iterations the last fit ran (gradient steps, n_iter_) and the time in milliseconds its iteration loop took, from the start of the first iteration to the end of the last (`[2]`, F64).
-    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"fit_loop_")
+    ///
+    /// Python's tuple.
+    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
+        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
+        Ok((t[0] as i64, t[1]))
     }
 
     /// Number of features seen during `fit` (`scalar`, I64).
@@ -93028,8 +93229,11 @@ impl MiniBatchKMeans {
     }
 
     /// The number of iterations the last fit ran (mini-batch steps, as `n_steps_`) and the time in milliseconds its iteration loop took (`[2]`, F64).
-    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"fit_loop_")
+    ///
+    /// Python's tuple.
+    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
+        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
+        Ok((t[0] as i64, t[1]))
     }
 
     /// Number of features seen in `fit` (`scalar`, I64).
@@ -94733,8 +94937,10 @@ impl Harmony {
     }
 
     /// Objective after the initialization and after each round (`[m]`, F64).
-    pub fn objective_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"objective_")
+    ///
+    /// Python's list.
+    pub fn objective_(&self) -> Result<Vec<f64>> {
+        Ok(self.inner.attribute_matrix::<f64>(c"objective_")?.into_vec())
     }
 
     /// Number of rounds run (`scalar`, I64).
@@ -95965,8 +96171,11 @@ impl NMF {
     }
 
     /// The iterations the last fit ran and the milliseconds its iteration loop took (`[2]`, F64).
-    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"fit_loop_")
+    ///
+    /// Python's tuple.
+    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
+        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
+        Ok((t[0] as i64, t[1]))
     }
 
     /// Number of features seen during `fit` (`scalar`, I64).
@@ -96740,8 +96949,11 @@ impl FastICA {
     }
 
     /// The iterations the last fit ran and the milliseconds its iteration loop took (`[2]`, F64).
-    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"fit_loop_")
+    ///
+    /// Python's tuple.
+    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
+        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
+        Ok((t[0] as i64, t[1]))
     }
 
     /// Number of features seen during `fit` (`scalar`, I64).
@@ -97032,8 +97244,11 @@ impl FactorAnalysis {
     }
 
     /// The iterations the last fit ran and the milliseconds its iteration loop took (`[2]`, F64).
-    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"fit_loop_")
+    ///
+    /// Python's tuple.
+    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
+        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
+        Ok((t[0] as i64, t[1]))
     }
 
     /// Number of features seen during `fit` (`scalar`, I64).
@@ -100639,8 +100854,11 @@ impl AlternatingLeastSquares {
     }
 
     /// The iterations the last fit ran and the milliseconds its iteration loop took (`[2]`, F64).
-    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"fit_loop_")
+    ///
+    /// Python's tuple.
+    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
+        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
+        Ok((t[0] as i64, t[1]))
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -102428,8 +102646,10 @@ impl Lars {
     }
 
     /// The active features, in the order the path took them (`[k]`, I32).
-    pub fn active_(&self) -> Result<Matrix<i32>> {
-        self.inner.attribute_matrix(c"active_")
+    ///
+    /// Python's list.
+    pub fn active_(&self) -> Result<Vec<i64>> {
+        Ok(self.inner.attribute_matrix::<i64>(c"active_")?.into_vec())
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -102690,8 +102910,10 @@ impl LassoLars {
     }
 
     /// The active features, in the order the path took them (`[k]`, I32).
-    pub fn active_(&self) -> Result<Matrix<i32>> {
-        self.inner.attribute_matrix(c"active_")
+    ///
+    /// Python's list.
+    pub fn active_(&self) -> Result<Vec<i64>> {
+        Ok(self.inner.attribute_matrix::<i64>(c"active_")?.into_vec())
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -104347,8 +104569,10 @@ impl LogisticRegressionCV {
     }
 
     /// The grid of C values searched (`[m]`, F64).
-    pub fn cs_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"Cs_")
+    ///
+    /// Python's list.
+    pub fn cs_(&self) -> Result<Vec<f64>> {
+        Ok(self.inner.attribute_matrix::<f64>(c"Cs_")?.into_vec())
     }
 
     /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -106549,8 +106773,11 @@ impl LabelPropagation {
     }
 
     /// The iterations run and the propagation loop's milliseconds (`[2]`, F64).
-    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"fit_loop_")
+    ///
+    /// Python's tuple.
+    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
+        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
+        Ok((t[0] as i64, t[1]))
     }
 
     /// Number of features seen at `fit` (`scalar`, I64).
@@ -106805,8 +107032,11 @@ impl LabelSpreading {
     }
 
     /// The iterations run and the propagation loop's milliseconds (`[2]`, F64).
-    pub fn fit_loop_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"fit_loop_")
+    ///
+    /// Python's tuple.
+    pub fn fit_loop_(&self) -> Result<(i64, f64)> {
+        let t = tuple_of::<2>(self.inner.attribute_matrix::<f64>(c"fit_loop_")?.into_vec(), "fit_loop_")?;
+        Ok((t[0] as i64, t[1]))
     }
 
     /// Number of features seen at `fit` (`scalar`, I64).

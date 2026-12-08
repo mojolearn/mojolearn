@@ -120,16 +120,20 @@ def outChannels (m : Conv2d) : IO Value := Runtime.attr m.model "out_channels" 0
 def groups (m : Conv2d) : IO Value := Runtime.attr m.model "groups" 0
 
 /-- The window as a pair (height, width). (Python's `kernel_size`, shape [2].) -/
-def kernelSize (m : Conv2d) : IO Value := Runtime.attr m.model "kernel_size" 0
+def kernelSize (m : Conv2d) : IO Value := do
+  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "kernel_size" 0)
 
 /-- The step between windows as a pair. (Python's `stride`, shape [2].) -/
-def stride (m : Conv2d) : IO Value := Runtime.attr m.model "stride" 0
+def stride (m : Conv2d) : IO Value := do
+  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "stride" 0)
 
 /-- The spacing between kernel taps as a pair. (Python's `dilation`, shape [2].) -/
-def dilation (m : Conv2d) : IO Value := Runtime.attr m.model "dilation" 0
+def dilation (m : Conv2d) : IO Value := do
+  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "dilation" 0)
 
 /-- The padding as a pair (height, width) when given as sizes; 'same' or 'valid' as given. (Python's `padding`, shape [2].) -/
-def padding (m : Conv2d) : IO Value := Runtime.attr m.model "padding" 0
+def padding (m : Conv2d) : IO Value := do
+  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "padding" 0)
 
 /-- Whether the layer adds a learned bias. (Python's `bias`, shape scalar.) -/
 def bias (m : Conv2d) : IO Value := Runtime.attr m.model "bias" 0
@@ -287,16 +291,20 @@ def outChannels (m : Conv1d) : IO Value := Runtime.attr m.model "out_channels" 0
 def groups (m : Conv1d) : IO Value := Runtime.attr m.model "groups" 0
 
 /-- The window as the pair (1, length). (Python's `kernel_size`, shape [2].) -/
-def kernelSize (m : Conv1d) : IO Value := Runtime.attr m.model "kernel_size" 0
+def kernelSize (m : Conv1d) : IO Value := do
+  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "kernel_size" 0)
 
 /-- The step between windows as the pair (1, step). (Python's `stride`, shape [2].) -/
-def stride (m : Conv1d) : IO Value := Runtime.attr m.model "stride" 0
+def stride (m : Conv1d) : IO Value := do
+  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "stride" 0)
 
 /-- The spacing between kernel taps as the pair (1, spacing). (Python's `dilation`, shape [2].) -/
-def dilation (m : Conv1d) : IO Value := Runtime.attr m.model "dilation" 0
+def dilation (m : Conv1d) : IO Value := do
+  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "dilation" 0)
 
 /-- The padding as the pair (0, length) when given as sizes; 'same' or 'valid' as given. (Python's `padding`, shape [2].) -/
-def padding (m : Conv1d) : IO Value := Runtime.attr m.model "padding" 0
+def padding (m : Conv1d) : IO Value := do
+  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "padding" 0)
 
 /-- Whether the layer adds a learned bias. (Python's `bias`, shape scalar.) -/
 def bias (m : Conv1d) : IO Value := Runtime.attr m.model "bias" 0
@@ -397,16 +405,20 @@ def fit (m : MaxPool2d) (X : NDArray) (y : Option NDArray := Option.none) (kwarg
 def indices_ (m : MaxPool2d) : IO Value := Runtime.attr m.model "indices_" 0
 
 /-- The window as a pair (height, width). (Python's `kernel_size`, shape [2].) -/
-def kernelSize (m : MaxPool2d) : IO Value := Runtime.attr m.model "kernel_size" 0
+def kernelSize (m : MaxPool2d) : IO Value := do
+  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "kernel_size" 0)
 
 /-- The step between windows as a pair (kernel_size when None was given). (Python's `stride`, shape [2].) -/
-def stride (m : MaxPool2d) : IO Value := Runtime.attr m.model "stride" 0
+def stride (m : MaxPool2d) : IO Value := do
+  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "stride" 0)
 
 /-- The padding as a pair. (Python's `padding`, shape [2].) -/
-def padding (m : MaxPool2d) : IO Value := Runtime.attr m.model "padding" 0
+def padding (m : MaxPool2d) : IO Value := do
+  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "padding" 0)
 
 /-- The spacing between window taps as a pair. (Python's `dilation`, shape [2].) -/
-def dilation (m : MaxPool2d) : IO Value := Runtime.attr m.model "dilation" 0
+def dilation (m : MaxPool2d) : IO Value := do
+  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "dilation" 0)
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : MaxPool2d) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -498,16 +510,20 @@ def fit (m : AvgPool2d) (X : NDArray) (y : Option NDArray := Option.none) (kwarg
   Runtime.callRich m.model 776 "fit" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X ++ Runtime.blockOpt "y" y) #[("self", 6)]
 
 /-- The window as a pair (height, width). (Python's `kernel_size`, shape [2].) -/
-def kernelSize (m : AvgPool2d) : IO Value := Runtime.attr m.model "kernel_size" 0
+def kernelSize (m : AvgPool2d) : IO Value := do
+  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "kernel_size" 0)
 
 /-- The step between windows as a pair (kernel_size when None was given). (Python's `stride`, shape [2].) -/
-def stride (m : AvgPool2d) : IO Value := Runtime.attr m.model "stride" 0
+def stride (m : AvgPool2d) : IO Value := do
+  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "stride" 0)
 
 /-- The padding as a pair. (Python's `padding`, shape [2].) -/
-def padding (m : AvgPool2d) : IO Value := Runtime.attr m.model "padding" 0
+def padding (m : AvgPool2d) : IO Value := do
+  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "padding" 0)
 
 /-- The spacing between window taps as a pair (1, 1). (Python's `dilation`, shape [2].) -/
-def dilation (m : AvgPool2d) : IO Value := Runtime.attr m.model "dilation" 0
+def dilation (m : AvgPool2d) : IO Value := do
+  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "dilation" 0)
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : AvgPool2d) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -600,16 +616,20 @@ def fit (m : MaxPool1d) (X : NDArray) (y : Option NDArray := Option.none) (kwarg
 def indices_ (m : MaxPool1d) : IO Value := Runtime.attr m.model "indices_" 0
 
 /-- The window as the pair (1, length). (Python's `kernel_size`, shape [2].) -/
-def kernelSize (m : MaxPool1d) : IO Value := Runtime.attr m.model "kernel_size" 0
+def kernelSize (m : MaxPool1d) : IO Value := do
+  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "kernel_size" 0)
 
 /-- The step between windows as the pair (1, step). (Python's `stride`, shape [2].) -/
-def stride (m : MaxPool1d) : IO Value := Runtime.attr m.model "stride" 0
+def stride (m : MaxPool1d) : IO Value := do
+  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "stride" 0)
 
 /-- The padding as the pair (0, length). (Python's `padding`, shape [2].) -/
-def padding (m : MaxPool1d) : IO Value := Runtime.attr m.model "padding" 0
+def padding (m : MaxPool1d) : IO Value := do
+  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "padding" 0)
 
 /-- The spacing between window taps as the pair (1, spacing). (Python's `dilation`, shape [2].) -/
-def dilation (m : MaxPool1d) : IO Value := Runtime.attr m.model "dilation" 0
+def dilation (m : MaxPool1d) : IO Value := do
+  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "dilation" 0)
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : MaxPool1d) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -699,16 +719,20 @@ def fit (m : AvgPool1d) (X : NDArray) (y : Option NDArray := Option.none) (kwarg
   Runtime.callRich m.model 784 "fit" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X ++ Runtime.blockOpt "y" y) #[("self", 6)]
 
 /-- The window as the pair (1, length). (Python's `kernel_size`, shape [2].) -/
-def kernelSize (m : AvgPool1d) : IO Value := Runtime.attr m.model "kernel_size" 0
+def kernelSize (m : AvgPool1d) : IO Value := do
+  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "kernel_size" 0)
 
 /-- The step between windows as the pair (1, step). (Python's `stride`, shape [2].) -/
-def stride (m : AvgPool1d) : IO Value := Runtime.attr m.model "stride" 0
+def stride (m : AvgPool1d) : IO Value := do
+  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "stride" 0)
 
 /-- The padding as the pair (0, length). (Python's `padding`, shape [2].) -/
-def padding (m : AvgPool1d) : IO Value := Runtime.attr m.model "padding" 0
+def padding (m : AvgPool1d) : IO Value := do
+  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "padding" 0)
 
 /-- The spacing between window taps as a pair (1, 1). (Python's `dilation`, shape [2].) -/
-def dilation (m : AvgPool1d) : IO Value := Runtime.attr m.model "dilation" 0
+def dilation (m : AvgPool1d) : IO Value := do
+  return Runtime.contain "tuple" #["int"] false (← Runtime.attr m.model "dilation" 0)
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : AvgPool1d) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=

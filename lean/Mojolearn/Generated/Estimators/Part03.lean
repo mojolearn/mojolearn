@@ -372,10 +372,12 @@ def fit (m : PAGA) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Uni
   let _ ← Runtime.call m.model 414 "fit" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- Symmetric connectivity of every two groups joined by an edge, as a CSR graph (indptr, indices, data); the diagonal is empty. (Python's `connectivities_`, shape [k].) -/
-def connectivities_ (m : PAGA) : IO Value := Runtime.attr m.model "connectivities_" 0
+def connectivities_ (m : PAGA) : IO Value := do
+  return Runtime.csrRecord (Runtime.natOf (← Runtime.attr m.model "n_groups_" 0)) (Runtime.natOf (← Runtime.attr m.model "n_groups_" 0)) (← Runtime.attr m.model "connectivities_" 0)
 
 /-- The connectivities on the edges of the spanning tree, stored in both directions, as a CSR graph (indptr, indices, data). (Python's `connectivities_tree_`, shape [k].) -/
-def connectivitiesTree_ (m : PAGA) : IO Value := Runtime.attr m.model "connectivities_tree_" 0
+def connectivitiesTree_ (m : PAGA) : IO Value := do
+  return Runtime.csrRecord (Runtime.natOf (← Runtime.attr m.model "n_groups_" 0)) (Runtime.natOf (← Runtime.attr m.model "n_groups_" 0)) (← Runtime.attr m.model "connectivities_tree_" 0)
 
 /-- Number of nodes in each group. (Python's `group_sizes_`, shape [c].) -/
 def groupSizes_ (m : PAGA) : IO Value := Runtime.attr m.model "group_sizes_" 0
@@ -495,7 +497,8 @@ def Q_ (m : PhenoGraph) : IO Value := Runtime.attr m.model "Q_" 0
 def nIterations_ (m : PhenoGraph) : IO Value := Runtime.attr m.model "n_iterations_" 0
 
 /-- The symmetric weighted graph that was clustered, as a CSR graph (indptr, indices, data), columns sorted within each row. (Python's `graph_`, shape [k].) -/
-def graph_ (m : PhenoGraph) : IO Value := Runtime.attr m.model "graph_" 0
+def graph_ (m : PhenoGraph) : IO Value := do
+  return Runtime.csrRecord Option.none Option.none (← Runtime.attr m.model "graph_" 0)
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : PhenoGraph) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -852,7 +855,8 @@ def maxSamples_ (m : IsolationForest) : IO Value := Runtime.attr m.model "max_sa
 def nFeaturesIn_ (m : IsolationForest) : IO Value := Runtime.attr m.model "n_features_in_" 0
 
 /-- The number of trees the last fit's loop built and the time in milliseconds the loop took. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : IsolationForest) : IO Value := Runtime.attr m.model "fit_loop_" 0
+def fitLoop_ (m : IsolationForest) : IO Value := do
+  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : IsolationForest) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -1571,7 +1575,8 @@ def inertia_ (m : KMeans) : IO Value := Runtime.attr m.model "inertia_" 0
 def nIter_ (m : KMeans) : IO Value := Runtime.attr m.model "n_iter_" 0
 
 /-- The number of iterations the last fit ran (Lloyd iterations, summed over the `n_init` restarts) and the time in milliseconds its iteration loop took. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : KMeans) : IO Value := Runtime.attr m.model "fit_loop_" 0
+def fitLoop_ (m : KMeans) : IO Value := do
+  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
 
 /-- The fixed-point accumulator scale of the sums chosen for your data. (Python's `sum_scale_`, shape scalar.) -/
 def sumScale_ (m : KMeans) : IO Value := Runtime.attr m.model "sum_scale_" 0

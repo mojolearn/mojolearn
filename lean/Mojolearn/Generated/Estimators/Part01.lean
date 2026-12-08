@@ -806,7 +806,8 @@ def nFeaturesIn_ (m : DARTRegressor) : IO Value := Runtime.attr m.model "n_featu
 def initScore_ (m : DARTRegressor) : IO Value := Runtime.attr m.model "init_score_" 0
 
 /-- Final weight of each tree after DART normalization. (Python's `tree_weights_`, shape [r].) -/
-def treeWeights_ (m : DARTRegressor) : IO Value := Runtime.attr m.model "tree_weights_" 0
+def treeWeights_ (m : DARTRegressor) : IO Value := do
+  return Runtime.contain "list" #["float"] false (← Runtime.attr m.model "tree_weights_" 0)
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : DARTRegressor) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -942,7 +943,8 @@ def classes_ (m : DARTClassifier) : IO Value := Runtime.attr m.model "classes_" 
 def initScore_ (m : DARTClassifier) : IO Value := Runtime.attr m.model "init_score_" 0
 
 /-- Final weight of each tree after DART normalization. (Python's `tree_weights_`, shape [r].) -/
-def treeWeights_ (m : DARTClassifier) : IO Value := Runtime.attr m.model "tree_weights_" 0
+def treeWeights_ (m : DARTClassifier) : IO Value := do
+  return Runtime.contain "list" #["float"] false (← Runtime.attr m.model "tree_weights_" 0)
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : DARTClassifier) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -1800,7 +1802,8 @@ def estimators_ (m : BaggingClassifier) : IO Value := Runtime.attr m.model "esti
 def estimatorsFeatures_ (m : BaggingClassifier) : IO Value := Runtime.attr m.model "estimators_features_" 0
 
 /-- The number of members the last fit built and the time in milliseconds its member loop took. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : BaggingClassifier) : IO Value := Runtime.attr m.model "fit_loop_" 0
+def fitLoop_ (m : BaggingClassifier) : IO Value := do
+  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : BaggingClassifier) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -1917,7 +1920,8 @@ def estimators_ (m : BaggingRegressor) : IO Value := Runtime.attr m.model "estim
 def estimatorsFeatures_ (m : BaggingRegressor) : IO Value := Runtime.attr m.model "estimators_features_" 0
 
 /-- The number of members the last fit built and the time in milliseconds its member loop took. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : BaggingRegressor) : IO Value := Runtime.attr m.model "fit_loop_" 0
+def fitLoop_ (m : BaggingRegressor) : IO Value := do
+  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : BaggingRegressor) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -2024,16 +2028,19 @@ def nClasses_ (m : AdaBoostClassifier) : IO Value := Runtime.attr m.model "n_cla
 def nFeaturesIn_ (m : AdaBoostClassifier) : IO Value := Runtime.attr m.model "n_features_in_" 0
 
 /-- Weight of each member. (Python's `estimator_weights_`, shape [k].) -/
-def estimatorWeights_ (m : AdaBoostClassifier) : IO Value := Runtime.attr m.model "estimator_weights_" 0
+def estimatorWeights_ (m : AdaBoostClassifier) : IO Value := do
+  return Runtime.contain "list" #["float"] false (← Runtime.attr m.model "estimator_weights_" 0)
 
 /-- Weighted training error of each member. (Python's `estimator_errors_`, shape [k].) -/
-def estimatorErrors_ (m : AdaBoostClassifier) : IO Value := Runtime.attr m.model "estimator_errors_" 0
+def estimatorErrors_ (m : AdaBoostClassifier) : IO Value := do
+  return Runtime.contain "list" #["float"] false (← Runtime.attr m.model "estimator_errors_" 0)
 
 /-- The fitted members. (Python's `estimators_`, shape [k].) -/
 def estimators_ (m : AdaBoostClassifier) : IO Value := Runtime.attr m.model "estimators_" 1
 
 /-- The number of boosting rounds the last fit ran and the time in milliseconds its boosting loop took. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : AdaBoostClassifier) : IO Value := Runtime.attr m.model "fit_loop_" 0
+def fitLoop_ (m : AdaBoostClassifier) : IO Value := do
+  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : AdaBoostClassifier) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -2126,16 +2133,19 @@ def score (m : AdaBoostRegressor) (X : NDArray) (y : NDArray) (sampleWeight : Op
 def nFeaturesIn_ (m : AdaBoostRegressor) : IO Value := Runtime.attr m.model "n_features_in_" 0
 
 /-- Weight of each member. (Python's `estimator_weights_`, shape [k].) -/
-def estimatorWeights_ (m : AdaBoostRegressor) : IO Value := Runtime.attr m.model "estimator_weights_" 0
+def estimatorWeights_ (m : AdaBoostRegressor) : IO Value := do
+  return Runtime.contain "list" #["float"] false (← Runtime.attr m.model "estimator_weights_" 0)
 
 /-- Weighted average loss of each member. (Python's `estimator_errors_`, shape [k].) -/
-def estimatorErrors_ (m : AdaBoostRegressor) : IO Value := Runtime.attr m.model "estimator_errors_" 0
+def estimatorErrors_ (m : AdaBoostRegressor) : IO Value := do
+  return Runtime.contain "list" #["float"] false (← Runtime.attr m.model "estimator_errors_" 0)
 
 /-- The fitted members. (Python's `estimators_`, shape [k].) -/
 def estimators_ (m : AdaBoostRegressor) : IO Value := Runtime.attr m.model "estimators_" 1
 
 /-- The number of boosting rounds the last fit ran and the time in milliseconds its boosting loop took. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : AdaBoostRegressor) : IO Value := Runtime.attr m.model "fit_loop_" 0
+def fitLoop_ (m : AdaBoostRegressor) : IO Value := do
+  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : AdaBoostRegressor) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -4012,7 +4022,8 @@ def predictWithLeaves (m : ExtraTreesClassifier) (X : NDArray) (kwargs : Kwargs 
 def nFeaturesIn_ (m : ExtraTreesClassifier) : IO Value := Runtime.attr m.model "n_features_in_" 0
 
 /-- The number of trees the last fit's loop built and the time in milliseconds the loop took. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : ExtraTreesClassifier) : IO Value := Runtime.attr m.model "fit_loop_" 0
+def fitLoop_ (m : ExtraTreesClassifier) : IO Value := do
+  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
 
 /-- The engine predict runs: 'sequential' or 'parallel_groves'. (Python's `inference_engine_`, shape scalar.) -/
 def inferenceEngine_ (m : ExtraTreesClassifier) : IO Value := Runtime.attr m.model "inference_engine_" 0
@@ -4021,7 +4032,8 @@ def inferenceEngine_ (m : ExtraTreesClassifier) : IO Value := Runtime.attr m.mod
 def nClasses_ (m : ExtraTreesClassifier) : IO Value := Runtime.attr m.model "n_classes_" 0
 
 /-- Class labels in sorted order (numbers by value, strings by code point). (Python's `classes_`, shape [c].) -/
-def classes_ (m : ExtraTreesClassifier) : IO Value := Runtime.attr m.model "classes_" 0
+def classes_ (m : ExtraTreesClassifier) : IO Value := do
+  return Runtime.contain "list" #[] false (← Runtime.attr m.model "classes_" 0)
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : ExtraTreesClassifier) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -4154,7 +4166,8 @@ def predictWithLeaves (m : ExtraTreesRegressor) (X : NDArray) (kwargs : Kwargs :
 def nFeaturesIn_ (m : ExtraTreesRegressor) : IO Value := Runtime.attr m.model "n_features_in_" 0
 
 /-- The number of trees the last fit's loop built and the time in milliseconds the loop took. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : ExtraTreesRegressor) : IO Value := Runtime.attr m.model "fit_loop_" 0
+def fitLoop_ (m : ExtraTreesRegressor) : IO Value := do
+  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
 
 /-- The engine predict runs: 'sequential' or 'parallel_groves'. (Python's `inference_engine_`, shape scalar.) -/
 def inferenceEngine_ (m : ExtraTreesRegressor) : IO Value := Runtime.attr m.model "inference_engine_" 0

@@ -14,7 +14,7 @@ function varargout = split_descriptor(varargin)
 persistent spec;
 if isempty(spec)
     spec = struct('positional', {{'X', 'y'}}, 'array_names', {{'X', 'y', 'groups'}}, 'array_ranks', [2, 1, 1], 'array_lists', logical([0, 0, 0]), 'array_named', logical([0, 0, 0]), 'param_names', {{'estimator', 'cv', 'device'}}, 'param_types', {{'estimator|None', 'int|estimator|None', 'str|None'}}, 'output_names', {{'schema', 'n_rows', 'n_features', 'X_sha256', 'y_sha256', 'groups_sha256', 'fold_assignment_sha256', 'n_folds', ...
-    'fold_sizes', 'sha256'}});
+    'fold_sizes', 'sha256'}}, 'container_names', {{'fold_sizes'}}, 'container_specs', {{struct('container', 'list', 'types', {{'int'}}, 'rows', true, 'keys_from', '', 'csr_shape', {cell(1, 0)}, 'split_by', '', 'split_minus', 0)}});
 end
 [varargout{1:max(nargout, 1)}] = mojolearn.Model.call_function('model_selection.split_descriptor', spec, varargin{:});
 end

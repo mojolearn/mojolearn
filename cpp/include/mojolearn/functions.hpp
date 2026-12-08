@@ -1997,7 +1997,7 @@ struct trim_propensity_params {
 /// Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed bounds).
 /// Python: trim_propensity(propensity, *, method='crump', bounds=(0.1, 0.9), device=None). Returns the outputs by name: keep (array), band (array).
 inline Outputs trim_propensity(const Input &propensity, const trim_propensity_params &params = trim_propensity_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("causal.trim_propensity");  // found once per process
+    static const detail::FunctionTable table("causal.trim_propensity", {}, {}, {{"band", "float", false, 0, "", 0}});  // found once per process
     static const char *const names[] = {"propensity"};
     const Input arrays[] = {propensity};
     detail::Pack values = params.pack();
@@ -2285,7 +2285,7 @@ struct trim_propensity_params {
 /// Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed bounds).
 /// Python: trim_propensity(propensity, *, method='crump', bounds=(0.1, 0.9), device=None). Returns the outputs by name: keep (array), band (array).
 inline Outputs trim_propensity(const Input &propensity, const trim_propensity_params &params = trim_propensity_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("trim_propensity");  // found once per process
+    static const detail::FunctionTable table("trim_propensity", {}, {}, {{"band", "float", false, 0, "", 0}});  // found once per process
     static const char *const names[] = {"propensity"};
     const Input arrays[] = {propensity};
     detail::Pack values = params.pack();
@@ -2669,6 +2669,10 @@ inline Outputs morgan_fingerprint(const Input &molecules = Input(), const Input 
     Outputs answer = table.call(names, arrays, 11, values);
     return answer;
 }
+/// morgan_fingerprint with `molecules` given as a RECORD of its parts (atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type: read_smiles' outputs), each part it holds sent under its name and the whole not given.
+inline Outputs morgan_fingerprint(const Outputs &molecules, const morgan_fingerprint_params &params = morgan_fingerprint_params(), const Keywords &keywords = Keywords()) {
+    return morgan_fingerprint(Input(), detail::record_part(molecules, "atom_ptr"), detail::record_part(molecules, "atomic_num"), detail::record_part(molecules, "formal_charge"), detail::record_part(molecules, "is_aromatic"), detail::record_part(molecules, "num_hs"), detail::record_part(molecules, "isotope"), detail::record_part(molecules, "bond_ptr"), detail::record_part(molecules, "bond_begin"), detail::record_part(molecules, "bond_end"), detail::record_part(molecules, "bond_type"), params, keywords);
+}
 
 } // namespace chem
 
@@ -2714,6 +2718,10 @@ inline Outputs path_fingerprint(const Input &molecules = Input(), const Input &a
     Outputs answer = table.call(names, arrays, 11, values);
     return answer;
 }
+/// path_fingerprint with `molecules` given as a RECORD of its parts (atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type: read_smiles' outputs), each part it holds sent under its name and the whole not given.
+inline Outputs path_fingerprint(const Outputs &molecules, const path_fingerprint_params &params = path_fingerprint_params(), const Keywords &keywords = Keywords()) {
+    return path_fingerprint(Input(), detail::record_part(molecules, "atom_ptr"), detail::record_part(molecules, "atomic_num"), detail::record_part(molecules, "formal_charge"), detail::record_part(molecules, "is_aromatic"), detail::record_part(molecules, "num_hs"), detail::record_part(molecules, "isotope"), detail::record_part(molecules, "bond_ptr"), detail::record_part(molecules, "bond_begin"), detail::record_part(molecules, "bond_end"), detail::record_part(molecules, "bond_type"), params, keywords);
+}
 
 } // namespace chem
 
@@ -2743,6 +2751,10 @@ inline AnyArray molecular_descriptors(const Input &molecules = Input(), const In
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 12, values);
     return answer.take(0);
+}
+/// molecular_descriptors with `molecules` given as a RECORD of its parts (atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type: read_smiles' outputs), each part it holds sent under its name and the whole not given.
+inline AnyArray molecular_descriptors(const Outputs &molecules, const Input &names_ = Input(), const molecular_descriptors_params &params = molecular_descriptors_params(), const Keywords &keywords = Keywords()) {
+    return molecular_descriptors(Input(), names_, detail::record_part(molecules, "atom_ptr"), detail::record_part(molecules, "atomic_num"), detail::record_part(molecules, "formal_charge"), detail::record_part(molecules, "is_aromatic"), detail::record_part(molecules, "num_hs"), detail::record_part(molecules, "isotope"), detail::record_part(molecules, "bond_ptr"), detail::record_part(molecules, "bond_begin"), detail::record_part(molecules, "bond_end"), detail::record_part(molecules, "bond_type"), params, keywords);
 }
 
 } // namespace chem
@@ -5314,6 +5326,10 @@ inline AnyArray matmul_int8(const Input &a, const Input &b, const Input &a_expon
     Outputs answer = table.call(names, arrays, 4, values, {{"product", out}});
     return answer.take(0);
 }
+/// matmul_int8 with `a` given as a RECORD of its parts (a_exponents: read_smiles' outputs), each part it holds sent under its name and the whole not given.
+inline AnyArray matmul_int8(const Outputs &a, const Input &b, const Input &b_exponents = Input(), const matmul_int8_params &params = matmul_int8_params(), const Output *out = nullptr, const Keywords &keywords = Keywords()) {
+    return matmul_int8(Input(), b, detail::record_part(a, "a_exponents"), b_exponents, params, out, keywords);
+}
 
 } // namespace linalg
 
@@ -5403,6 +5419,10 @@ inline AnyArray matmul_int15(const Input &a, const Input &b, const Input &a_lo =
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 6, values, {{"product", out}});
     return answer.take(0);
+}
+/// matmul_int15 with `a` given as a RECORD of its parts (a_lo, a_exponents: read_smiles' outputs), each part it holds sent under its name and the whole not given.
+inline AnyArray matmul_int15(const Outputs &a, const Input &b, const Input &b_lo = Input(), const Input &b_exponents = Input(), const matmul_int15_params &params = matmul_int15_params(), const Output *out = nullptr, const Keywords &keywords = Keywords()) {
+    return matmul_int15(Input(), b, detail::record_part(a, "a_lo"), detail::record_part(a, "a_exponents"), b_lo, b_exponents, params, out, keywords);
 }
 
 } // namespace linalg
@@ -6310,6 +6330,10 @@ inline AnyArray materialize_one(const Input &value, const Input &value_exponents
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 2, values);
     return answer.take(0);
+}
+/// materialize_one with `value` given as a RECORD of its parts (value_exponents: read_smiles' outputs), each part it holds sent under its name and the whole not given.
+inline AnyArray materialize_one(const Outputs &value, const materialize_one_params &params = materialize_one_params(), const Keywords &keywords = Keywords()) {
+    return materialize_one(Input(), detail::record_part(value, "value_exponents"), params, keywords);
 }
 
 } // namespace lowbit
@@ -11094,7 +11118,7 @@ struct split_descriptor_params {
 /// Describe a cross-validation split so a run can be reproduced: digests of X, y, groups (arrival order) and the fold assignment, the fold sizes, and a digest of the whole descriptor.
 /// Python: split_descriptor(X, y, *, estimator=None, cv=None, groups=None, device=None). Returns the outputs by name: schema (data), n_rows (scalar), n_features (scalar), X_sha256 (data), y_sha256 (data), groups_sha256 (data), fold_assignment_sha256 (data), n_folds (scalar), fold_sizes (data), sha256 (data).
 inline Outputs split_descriptor(const Input &X, const Input &y, const Input &groups = Input(), const split_descriptor_params &params = split_descriptor_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("model_selection.split_descriptor");  // found once per process
+    static const detail::FunctionTable table("model_selection.split_descriptor", {}, {}, {{"fold_sizes", "int", true, 0, "", 0}});  // found once per process
     static const char *const names[] = {"X", "y", "groups"};
     const Input arrays[] = {X, y, groups};
     detail::Pack values = params.pack();
@@ -16851,7 +16875,7 @@ struct woe_binning_params {
 /// Optimal weight-of-evidence binning of every feature against a binary target (optbinning's OptimalBinning per column).
 /// Python: woe_binning(X, y, *, dtype='numerical', prebinning_method='cart', max_n_prebins=20, min_prebin_size=0.05, min_n_bins=None, max_n_bins=None, min_bin_size=None, max_bin_size=None, min_bin_n_nonevent=None, max_bin_n_nonevent=None, min_bin_n_event=None, max_bin_n_event=None, monotonic_trend='auto', min_event_rate_diff=0, special_codes=None, cat_cutoff=None, divergence='iv', solver='cp', max_pvalue=None, gamma=0, user_splits=None, cat_unknown=None, class_weight=None, outlier_detector=None, split_digits=None, outlier_params=None, user_splits_fixed=None, max_pvalue_policy='consecutive', mip_solver='bop', time_limit=100, verbose=False, device=None). Returns the outputs by name: n_features (data), max_n_bins (data), dtype (data), n_bins (data), n_prebins (data), n_valid (data), splits (data), n_splits (data), categories (data), category_bins (data), n_categories (data), status (data), monotonic_trend (data), count (data), event (data), non_event (data), event_rate (data), woe (data), iv (data), js (data), total_iv (data), total_js (data), _binning (data).
 inline Outputs woe_binning(const Input &X, const Input &y, const Input &special_codes = Input(), const woe_binning_params &params = woe_binning_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("woe_binning");  // found once per process
+    static const detail::FunctionTable table("woe_binning", {}, {}, {{"splits", "", false, 0, "n_splits", 0}, {"categories", "", false, 0, "n_categories", 0}, {"category_bins", "", false, 0, "n_categories", 0}});  // found once per process
     static const char *const names[] = {"X", "y", "special_codes"};
     const Input arrays[] = {X, y, special_codes};
     detail::Pack values = params.pack();
@@ -17079,7 +17103,7 @@ struct characteristic_stability_index_params {
 /// Characteristic stability index (CSI) of every column: the PSI of each feature.
 /// Python: characteristic_stability_index(expected, actual, *, bins=10, strategy='quantile', eps=0.0001, device=None). Returns the outputs by name: csi (data), n_bins (data), edges (data), expected_count (data), actual_count (data), expected_pct (data), actual_pct (data), contribution (data).
 inline Outputs characteristic_stability_index(const Input &expected, const Input &actual, const characteristic_stability_index_params &params = characteristic_stability_index_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("characteristic_stability_index");  // found once per process
+    static const detail::FunctionTable table("characteristic_stability_index", {}, {}, {{"edges", "", false, 0, "n_bins", 1}});  // found once per process
     static const char *const names[] = {"expected", "actual"};
     const Input arrays[] = {expected, actual};
     detail::Pack values = params.pack();

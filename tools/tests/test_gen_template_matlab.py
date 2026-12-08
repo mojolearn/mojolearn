@@ -129,7 +129,7 @@ def test_function_file_spec_module_and_left():
     assert "metrics.r2_score.out: out= (out): MATLAB writes no caller's array in place" in header
     # lane forms-b: a C-only part is offered (y_true given as a struct of its parts), no longer LEFT
     assert "a C-only part of y_true" not in header
-    assert "'part_names', {'lengths'}, 'part_of', {'y_true'}, 'part_ranks', [13]" in text
+    assert "'part_names', {{'lengths'}}, 'part_of', {{'y_true'}}, 'part_ranks', [13]" in text
     assert "or a struct of its parts (lengths)" in text
     # a top-level function named as a module would shadow the package: the file is left, never the module
     assert PKG + "metrics.m" not in files
@@ -257,8 +257,8 @@ def test_container_forms():
          "outputs": [{"name": "edges", "kind": "array", "split_by": "n_bins", "split_minus": -1},
                      {"name": "n_bins", "kind": "array"}]}
     text = render(manifest([estimator()], functions=[f]))[PKG + "+prep/bin_edges.m"]
-    assert "'output_names', {'edges'}" in text  # the lengths output leaves the answer
-    assert "'container_names', {'edges'}, 'container_specs', {{struct('container', 'list'" in text
+    assert "'output_names', {{'edges'}}" in text  # the lengths output leaves the answer
+    assert "'container_names', {{'edges'}}, 'container_specs', {{struct('container', 'list'" in text
     assert "'split_by', 'n_bins', 'split_minus', -1)" in text
     assert "%   Outputs, in this order: edges" in text
 

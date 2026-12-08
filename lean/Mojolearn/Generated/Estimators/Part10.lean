@@ -338,7 +338,8 @@ def transduction_ (m : LabelPropagation) : IO Value := Runtime.attr m.model "tra
 def nIter_ (m : LabelPropagation) : IO Value := Runtime.attr m.model "n_iter_" 0
 
 /-- The iterations run and the propagation loop's milliseconds. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : LabelPropagation) : IO Value := Runtime.attr m.model "fit_loop_" 0
+def fitLoop_ (m : LabelPropagation) : IO Value := do
+  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
 
 /-- Number of features seen at `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : LabelPropagation) : IO Value := Runtime.attr m.model "n_features_in_" 0
@@ -448,7 +449,8 @@ def transduction_ (m : LabelSpreading) : IO Value := Runtime.attr m.model "trans
 def nIter_ (m : LabelSpreading) : IO Value := Runtime.attr m.model "n_iter_" 0
 
 /-- The iterations run and the propagation loop's milliseconds. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : LabelSpreading) : IO Value := Runtime.attr m.model "fit_loop_" 0
+def fitLoop_ (m : LabelSpreading) : IO Value := do
+  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
 
 /-- Number of features seen at `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : LabelSpreading) : IO Value := Runtime.attr m.model "n_features_in_" 0

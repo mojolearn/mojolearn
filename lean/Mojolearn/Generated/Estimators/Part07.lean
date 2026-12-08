@@ -596,7 +596,8 @@ def min_ (m : MinMaxScaler) : IO Value := Runtime.attr m.model "min_" 0
 def clip_ (m : MinMaxScaler) : IO Value := Runtime.attr m.model "clip_" 0
 
 /-- `feature_range` as rounded to float32. (Python's `feature_range_`, shape [2].) -/
-def featureRange_ (m : MinMaxScaler) : IO Value := Runtime.attr m.model "feature_range_" 0
+def featureRange_ (m : MinMaxScaler) : IO Value := do
+  return Runtime.contain "tuple" #["float"] false (← Runtime.attr m.model "feature_range_" 0)
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : MinMaxScaler) : IO Value := Runtime.attr m.model "numeric_mode_" 0
@@ -1724,7 +1725,8 @@ def nTimesteps_ (m : LSTMRegressor) : IO Value := Runtime.attr m.model "n_timest
 def params_ (m : LSTMRegressor) : IO Value := Runtime.attr m.model "params_" 0
 
 /-- Training loss at every optimizer step. (Python's `loss_curve_`, shape [i].) -/
-def lossCurve_ (m : LSTMRegressor) : IO Value := Runtime.attr m.model "loss_curve_" 0
+def lossCurve_ (m : LSTMRegressor) : IO Value := do
+  return Runtime.contain "list" #["float"] false (← Runtime.attr m.model "loss_curve_" 0)
 
 /-- With validation, the validation loss after every epoch. (Python's `validation_loss_`, shape [e].) -/
 def validationLoss_ (m : LSTMRegressor) : IO Value := Runtime.attr m.model "validation_loss_" 0
@@ -1733,7 +1735,8 @@ def validationLoss_ (m : LSTMRegressor) : IO Value := Runtime.attr m.model "vali
 def bestEpoch_ (m : LSTMRegressor) : IO Value := Runtime.attr m.model "best_epoch_" 0
 
 /-- The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : LSTMRegressor) : IO Value := Runtime.attr m.model "fit_loop_" 0
+def fitLoop_ (m : LSTMRegressor) : IO Value := do
+  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
 
 /-- Number of head outputs. (Python's `n_outputs_`, shape scalar.) -/
 def nOutputs_ (m : LSTMRegressor) : IO Value := Runtime.attr m.model "n_outputs_" 0
@@ -1891,7 +1894,8 @@ def nTimesteps_ (m : LSTMClassifier) : IO Value := Runtime.attr m.model "n_times
 def params_ (m : LSTMClassifier) : IO Value := Runtime.attr m.model "params_" 0
 
 /-- Training loss at every optimizer step. (Python's `loss_curve_`, shape [i].) -/
-def lossCurve_ (m : LSTMClassifier) : IO Value := Runtime.attr m.model "loss_curve_" 0
+def lossCurve_ (m : LSTMClassifier) : IO Value := do
+  return Runtime.contain "list" #["float"] false (← Runtime.attr m.model "loss_curve_" 0)
 
 /-- With validation, the validation loss after every epoch. (Python's `validation_loss_`, shape [e].) -/
 def validationLoss_ (m : LSTMClassifier) : IO Value := Runtime.attr m.model "validation_loss_" 0
@@ -1900,7 +1904,8 @@ def validationLoss_ (m : LSTMClassifier) : IO Value := Runtime.attr m.model "val
 def bestEpoch_ (m : LSTMClassifier) : IO Value := Runtime.attr m.model "best_epoch_" 0
 
 /-- The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : LSTMClassifier) : IO Value := Runtime.attr m.model "fit_loop_" 0
+def fitLoop_ (m : LSTMClassifier) : IO Value := do
+  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
 
 /-- Number of head outputs. (Python's `n_outputs_`, shape scalar.) -/
 def nOutputs_ (m : LSTMClassifier) : IO Value := Runtime.attr m.model "n_outputs_" 0
@@ -2051,7 +2056,8 @@ def nTimesteps_ (m : GRURegressor) : IO Value := Runtime.attr m.model "n_timeste
 def params_ (m : GRURegressor) : IO Value := Runtime.attr m.model "params_" 0
 
 /-- Training loss at every optimizer step. (Python's `loss_curve_`, shape [i].) -/
-def lossCurve_ (m : GRURegressor) : IO Value := Runtime.attr m.model "loss_curve_" 0
+def lossCurve_ (m : GRURegressor) : IO Value := do
+  return Runtime.contain "list" #["float"] false (← Runtime.attr m.model "loss_curve_" 0)
 
 /-- With validation, the validation loss after every epoch. (Python's `validation_loss_`, shape [e].) -/
 def validationLoss_ (m : GRURegressor) : IO Value := Runtime.attr m.model "validation_loss_" 0
@@ -2060,7 +2066,8 @@ def validationLoss_ (m : GRURegressor) : IO Value := Runtime.attr m.model "valid
 def bestEpoch_ (m : GRURegressor) : IO Value := Runtime.attr m.model "best_epoch_" 0
 
 /-- The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : GRURegressor) : IO Value := Runtime.attr m.model "fit_loop_" 0
+def fitLoop_ (m : GRURegressor) : IO Value := do
+  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
 
 /-- Number of head outputs. (Python's `n_outputs_`, shape scalar.) -/
 def nOutputs_ (m : GRURegressor) : IO Value := Runtime.attr m.model "n_outputs_" 0
@@ -2218,7 +2225,8 @@ def nTimesteps_ (m : GRUClassifier) : IO Value := Runtime.attr m.model "n_timest
 def params_ (m : GRUClassifier) : IO Value := Runtime.attr m.model "params_" 0
 
 /-- Training loss at every optimizer step. (Python's `loss_curve_`, shape [i].) -/
-def lossCurve_ (m : GRUClassifier) : IO Value := Runtime.attr m.model "loss_curve_" 0
+def lossCurve_ (m : GRUClassifier) : IO Value := do
+  return Runtime.contain "list" #["float"] false (← Runtime.attr m.model "loss_curve_" 0)
 
 /-- With validation, the validation loss after every epoch. (Python's `validation_loss_`, shape [e].) -/
 def validationLoss_ (m : GRUClassifier) : IO Value := Runtime.attr m.model "validation_loss_" 0
@@ -2227,7 +2235,8 @@ def validationLoss_ (m : GRUClassifier) : IO Value := Runtime.attr m.model "vali
 def bestEpoch_ (m : GRUClassifier) : IO Value := Runtime.attr m.model "best_epoch_" 0
 
 /-- The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : GRUClassifier) : IO Value := Runtime.attr m.model "fit_loop_" 0
+def fitLoop_ (m : GRUClassifier) : IO Value := do
+  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
 
 /-- Number of head outputs. (Python's `n_outputs_`, shape scalar.) -/
 def nOutputs_ (m : GRUClassifier) : IO Value := Runtime.attr m.model "n_outputs_" 0
@@ -2378,7 +2387,8 @@ def nTimesteps_ (m : RNNRegressor) : IO Value := Runtime.attr m.model "n_timeste
 def params_ (m : RNNRegressor) : IO Value := Runtime.attr m.model "params_" 0
 
 /-- Training loss at every optimizer step. (Python's `loss_curve_`, shape [i].) -/
-def lossCurve_ (m : RNNRegressor) : IO Value := Runtime.attr m.model "loss_curve_" 0
+def lossCurve_ (m : RNNRegressor) : IO Value := do
+  return Runtime.contain "list" #["float"] false (← Runtime.attr m.model "loss_curve_" 0)
 
 /-- With validation, the validation loss after every epoch. (Python's `validation_loss_`, shape [e].) -/
 def validationLoss_ (m : RNNRegressor) : IO Value := Runtime.attr m.model "validation_loss_" 0
@@ -2387,7 +2397,8 @@ def validationLoss_ (m : RNNRegressor) : IO Value := Runtime.attr m.model "valid
 def bestEpoch_ (m : RNNRegressor) : IO Value := Runtime.attr m.model "best_epoch_" 0
 
 /-- The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : RNNRegressor) : IO Value := Runtime.attr m.model "fit_loop_" 0
+def fitLoop_ (m : RNNRegressor) : IO Value := do
+  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
 
 /-- Number of head outputs. (Python's `n_outputs_`, shape scalar.) -/
 def nOutputs_ (m : RNNRegressor) : IO Value := Runtime.attr m.model "n_outputs_" 0
@@ -2545,7 +2556,8 @@ def nTimesteps_ (m : RNNClassifier) : IO Value := Runtime.attr m.model "n_timest
 def params_ (m : RNNClassifier) : IO Value := Runtime.attr m.model "params_" 0
 
 /-- Training loss at every optimizer step. (Python's `loss_curve_`, shape [i].) -/
-def lossCurve_ (m : RNNClassifier) : IO Value := Runtime.attr m.model "loss_curve_" 0
+def lossCurve_ (m : RNNClassifier) : IO Value := do
+  return Runtime.contain "list" #["float"] false (← Runtime.attr m.model "loss_curve_" 0)
 
 /-- With validation, the validation loss after every epoch. (Python's `validation_loss_`, shape [e].) -/
 def validationLoss_ (m : RNNClassifier) : IO Value := Runtime.attr m.model "validation_loss_" 0
@@ -2554,7 +2566,8 @@ def validationLoss_ (m : RNNClassifier) : IO Value := Runtime.attr m.model "vali
 def bestEpoch_ (m : RNNClassifier) : IO Value := Runtime.attr m.model "best_epoch_" 0
 
 /-- The number of epochs the last fit ran and the time in milliseconds its training loop took, from the start of the first epoch to the end of the last. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : RNNClassifier) : IO Value := Runtime.attr m.model "fit_loop_" 0
+def fitLoop_ (m : RNNClassifier) : IO Value := do
+  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
 
 /-- Number of head outputs. (Python's `n_outputs_`, shape scalar.) -/
 def nOutputs_ (m : RNNClassifier) : IO Value := Runtime.attr m.model "n_outputs_" 0
@@ -2696,7 +2709,8 @@ def nIter_ (m : SGDClassifier) : IO Value := Runtime.attr m.model "n_iter_" 0
 def t_ (m : SGDClassifier) : IO Value := Runtime.attr m.model "t_" 0
 
 /-- The epochs run and the fit loop's milliseconds. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : SGDClassifier) : IO Value := Runtime.attr m.model "fit_loop_" 0
+def fitLoop_ (m : SGDClassifier) : IO Value := do
+  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
 
 /-- The sorted class labels. (Python's `classes_`, shape [c].) -/
 def classes_ (m : SGDClassifier) : IO Value := Runtime.attr m.model "classes_" 0
@@ -2826,7 +2840,8 @@ def nIter_ (m : SGDRegressor) : IO Value := Runtime.attr m.model "n_iter_" 0
 def t_ (m : SGDRegressor) : IO Value := Runtime.attr m.model "t_" 0
 
 /-- The epochs run and the fit loop's milliseconds. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : SGDRegressor) : IO Value := Runtime.attr m.model "fit_loop_" 0
+def fitLoop_ (m : SGDRegressor) : IO Value := do
+  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
 
 /-- The number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : SGDRegressor) : IO Value := Runtime.attr m.model "n_features_in_" 0
@@ -2953,7 +2968,8 @@ def nIter_ (m : Perceptron) : IO Value := Runtime.attr m.model "n_iter_" 0
 def t_ (m : Perceptron) : IO Value := Runtime.attr m.model "t_" 0
 
 /-- The epochs run and the fit loop's milliseconds. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : Perceptron) : IO Value := Runtime.attr m.model "fit_loop_" 0
+def fitLoop_ (m : Perceptron) : IO Value := do
+  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
 
 /-- The sorted class labels. (Python's `classes_`, shape [c].) -/
 def classes_ (m : Perceptron) : IO Value := Runtime.attr m.model "classes_" 0
@@ -3081,7 +3097,8 @@ def nIter_ (m : PassiveAggressiveClassifier) : IO Value := Runtime.attr m.model 
 def t_ (m : PassiveAggressiveClassifier) : IO Value := Runtime.attr m.model "t_" 0
 
 /-- The epochs run and the fit loop's milliseconds. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : PassiveAggressiveClassifier) : IO Value := Runtime.attr m.model "fit_loop_" 0
+def fitLoop_ (m : PassiveAggressiveClassifier) : IO Value := do
+  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
 
 /-- The sorted class labels. (Python's `classes_`, shape [c].) -/
 def classes_ (m : PassiveAggressiveClassifier) : IO Value := Runtime.attr m.model "classes_" 0
@@ -3203,7 +3220,8 @@ def nIter_ (m : PassiveAggressiveRegressor) : IO Value := Runtime.attr m.model "
 def t_ (m : PassiveAggressiveRegressor) : IO Value := Runtime.attr m.model "t_" 0
 
 /-- The epochs run and the fit loop's milliseconds. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : PassiveAggressiveRegressor) : IO Value := Runtime.attr m.model "fit_loop_" 0
+def fitLoop_ (m : PassiveAggressiveRegressor) : IO Value := do
+  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
 
 /-- The number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : PassiveAggressiveRegressor) : IO Value := Runtime.attr m.model "n_features_in_" 0
@@ -3320,7 +3338,8 @@ def nIter_ (m : SGDOneClassSVM) : IO Value := Runtime.attr m.model "n_iter_" 0
 def t_ (m : SGDOneClassSVM) : IO Value := Runtime.attr m.model "t_" 0
 
 /-- The epochs run and the fit loop's milliseconds. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : SGDOneClassSVM) : IO Value := Runtime.attr m.model "fit_loop_" 0
+def fitLoop_ (m : SGDOneClassSVM) : IO Value := do
+  return Runtime.contain "tuple" #["int", "float"] false (← Runtime.attr m.model "fit_loop_" 0)
 
 /-- The number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : SGDOneClassSVM) : IO Value := Runtime.attr m.model "n_features_in_" 0

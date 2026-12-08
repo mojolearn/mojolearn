@@ -126,9 +126,9 @@ def isPacked (value : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
 def packOne (value : NDArray) (fmt : Arg) (name : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 183 "lowbit.pack_one" (#[("value", (Option.some value))]) (Runtime.given #[("fmt", fmt), ("name", name), ("device", device)] kwargs)
 
-/-- A packed tensor converted to float32 exactly (bfloat16 bits widened, int8 codes with their exponents dequantized); any other value comes back as it is. Arrays: `value` (F32/F64/I32/I64/BF16/I8). Python's `lowbit.materialize_one`; returns its output. -/
-def materializeOne (value : NDArray) (name : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 184 "lowbit.materialize_one" (#[("value", (Option.some value))]) (Runtime.given #[("name", name), ("device", device)] kwargs)
+/-- A packed tensor converted to float32 exactly (bfloat16 bits widened, int8 codes with their exponents dequantized); any other value comes back as it is. Arrays: `value` (F32/F64/I32/I64/BF16/I8), `valueParts` (the record of value's parts by name: value_exponents). Python's `lowbit.materialize_one`; returns its output. -/
+def materializeOne (value : NDArray) (name : Arg := .unset) (device : Arg := .unset) (valueParts : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 184 "lowbit.materialize_one" (#[("value", (Option.some value))] ++ Runtime.parts valueParts) (Runtime.given #[("name", name), ("device", device)] kwargs)
 
 /-- Bfloat16 bits of any rank to float32, exactly. Arrays: `bits` (BF16). Python's `lowbit.widen_bf16`; returns its output. -/
 def widenBf16 (bits : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=

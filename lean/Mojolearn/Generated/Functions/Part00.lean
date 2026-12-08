@@ -224,7 +224,7 @@ def computePropensityScore (X : NDArray) (treatment : NDArray) (pModel : Arg := 
 
 /-- Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed bounds). Arrays: `propensity` (F64). Python's `causal.trim_propensity`; returns its output (several: `Value.fields` by name: keep, band). -/
 def trimPropensity (propensity : NDArray) (method : Arg := .unset) (bounds : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 49 "causal.trim_propensity" (#[("propensity", (Option.some propensity))]) (Runtime.given #[("method", method), ("bounds", bounds), ("device", device)] kwargs)
+  (Runtime.shapeOutputs (#[] : Array (String × String × Int)) (#[("band", "tuple", #["float"], false)] : Array (String × String × Array String × Bool)) <$> Runtime.function 49 "causal.trim_propensity" (#[("propensity", (Option.some propensity))]) (Runtime.given #[("method", method), ("bounds", bounds), ("device", device)] kwargs))
 
 /-- Overlap and balance diagnostics of a propensity score (the fields of Python's OverlapResult). Arrays: `X` (F32, optional), `treatment` (F64), `propensity` (F64). Python's `causal.overlap_diagnostics`; returns its output (several: `Value.fields` by name: propensity_min, propensity_max, propensity_mean, common_support, n_outside_support, effective_sample_size, smd_unweighted, smd_weighted). -/
 def overlapDiagnostics (X : Option NDArray := Option.none) (treatment : NDArray) (propensity : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
@@ -264,7 +264,7 @@ def computePropensityScore (X : NDArray) (treatment : NDArray) (pModel : Arg := 
 
 /-- Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed bounds). Arrays: `propensity` (F64). Python's `trim_propensity`; returns its output (several: `Value.fields` by name: keep, band). -/
 def trimPropensity (propensity : NDArray) (method : Arg := .unset) (bounds : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 58 "trim_propensity" (#[("propensity", (Option.some propensity))]) (Runtime.given #[("method", method), ("bounds", bounds), ("device", device)] kwargs)
+  (Runtime.shapeOutputs (#[] : Array (String × String × Int)) (#[("band", "tuple", #["float"], false)] : Array (String × String × Array String × Bool)) <$> Runtime.function 58 "trim_propensity" (#[("propensity", (Option.some propensity))]) (Runtime.given #[("method", method), ("bounds", bounds), ("device", device)] kwargs))
 
 /-- Overlap and balance diagnostics of a propensity score (the fields of Python's OverlapResult). Arrays: `X` (F32, optional), `treatment` (F64), `propensity` (F64). Python's `overlap_diagnostics`; returns its output (several: `Value.fields` by name: propensity_min, propensity_max, propensity_mean, common_support, n_outside_support, effective_sample_size, smd_unweighted, smd_weighted). -/
 def overlapDiagnostics (X : Option NDArray := Option.none) (treatment : NDArray) (propensity : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
@@ -310,17 +310,17 @@ namespace Mojolearn.Chem
 def readSmiles (smiles : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 68 "chem.read_smiles" (#[("smiles", (Option.some smiles))]) kwargs
 
-/-- Morgan (ECFP-style circular) fingerprints: packed bits, or the counts per bit with count=True. Arrays: `molecules` (text, optional). Python's `chem.morgan_fingerprint`; returns its output (several: `Value.fields` by name: fingerprints, counts). -/
-def morganFingerprint (molecules : Option NDArray := Option.none) (radius : Arg := .unset) (fpSize : Arg := .unset) (count : Arg := .unset) (includeChirality : Arg := .unset) (includeRedundantEnvironments : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 69 "chem.morgan_fingerprint" (#[("molecules", molecules)]) (Runtime.given #[("radius", radius), ("fp_size", fpSize), ("count", count), ("include_chirality", includeChirality), ("include_redundant_environments", includeRedundantEnvironments), ("device", device)] kwargs)
+/-- Morgan (ECFP-style circular) fingerprints: packed bits, or the counts per bit with count=True. Arrays: `molecules` (text, optional), `moleculesParts` (the record of molecules's parts by name: atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type). Python's `chem.morgan_fingerprint`; returns its output (several: `Value.fields` by name: fingerprints, counts). -/
+def morganFingerprint (molecules : Option NDArray := Option.none) (radius : Arg := .unset) (fpSize : Arg := .unset) (count : Arg := .unset) (includeChirality : Arg := .unset) (includeRedundantEnvironments : Arg := .unset) (device : Arg := .unset) (moleculesParts : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 69 "chem.morgan_fingerprint" (#[("molecules", molecules)] ++ Runtime.parts moleculesParts) (Runtime.given #[("radius", radius), ("fp_size", fpSize), ("count", count), ("include_chirality", includeChirality), ("include_redundant_environments", includeRedundantEnvironments), ("device", device)] kwargs)
 
-/-- Path (topological, Daylight-style) fingerprints of linear paths: packed bits, or the counts per bit with count=True. Arrays: `molecules` (text, optional). Python's `chem.path_fingerprint`; returns its output (several: `Value.fields` by name: fingerprints, counts). -/
-def pathFingerprint (molecules : Option NDArray := Option.none) (minPath : Arg := .unset) (maxPath : Arg := .unset) (fpSize : Arg := .unset) (count : Arg := .unset) (branchedPaths : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 70 "chem.path_fingerprint" (#[("molecules", molecules)]) (Runtime.given #[("min_path", minPath), ("max_path", maxPath), ("fp_size", fpSize), ("count", count), ("branched_paths", branchedPaths), ("device", device)] kwargs)
+/-- Path (topological, Daylight-style) fingerprints of linear paths: packed bits, or the counts per bit with count=True. Arrays: `molecules` (text, optional), `moleculesParts` (the record of molecules's parts by name: atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type). Python's `chem.path_fingerprint`; returns its output (several: `Value.fields` by name: fingerprints, counts). -/
+def pathFingerprint (molecules : Option NDArray := Option.none) (minPath : Arg := .unset) (maxPath : Arg := .unset) (fpSize : Arg := .unset) (count : Arg := .unset) (branchedPaths : Arg := .unset) (device : Arg := .unset) (moleculesParts : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 70 "chem.path_fingerprint" (#[("molecules", molecules)] ++ Runtime.parts moleculesParts) (Runtime.given #[("min_path", minPath), ("max_path", maxPath), ("fp_size", fpSize), ("count", count), ("branched_paths", branchedPaths), ("device", device)] kwargs)
 
-/-- QSAR descriptors, one float32 row per molecule, in the columns of DESCRIPTOR_NAMES or of names. Arrays: `molecules` (text, optional), `names` (text, optional). Python's `chem.molecular_descriptors`; returns its output. -/
-def molecularDescriptors (molecules : Option NDArray := Option.none) (names : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 71 "chem.molecular_descriptors" (#[("molecules", molecules), ("names", names)]) (Runtime.given #[("device", device)] kwargs)
+/-- QSAR descriptors, one float32 row per molecule, in the columns of DESCRIPTOR_NAMES or of names. Arrays: `molecules` (text, optional), `names` (text, optional), `moleculesParts` (the record of molecules's parts by name: atom_ptr, atomic_num, formal_charge, is_aromatic, num_hs, isotope, bond_ptr, bond_begin, bond_end, bond_type). Python's `chem.molecular_descriptors`; returns its output. -/
+def molecularDescriptors (molecules : Option NDArray := Option.none) (names : Option NDArray := Option.none) (device : Arg := .unset) (moleculesParts : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 71 "chem.molecular_descriptors" (#[("molecules", molecules), ("names", names)] ++ Runtime.parts moleculesParts) (Runtime.given #[("device", device)] kwargs)
 
 /-- Butina (Taylor-Butina) clustering of fingerprints: the members of each cluster, its centroid first, the clusters in the order they open. Arrays: `fingerprints` (labels/U8). Python's `chem.butina_clustering`; returns its output (several: `Value.fields` by name: members, offsets). -/
 def butinaClustering (fingerprints : NDArray) (distThresh : Arg) (reordering : Arg := .unset) (metric : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
