@@ -103,6 +103,7 @@ from core.member_notice_text import (
     member_notices_render, MEMBER_NOTICE_CATEGORY_DATA_CONVERSION, MEMBER_NOTICE_COLUMN_Y_TEXT,
 )
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
+from core.ensemble_member import META_MULTI_CLASSIFIER, META_MULTI_REGRESSOR, META_PARAM_COUNT
 from core.meta_admit import meta_admit_release, MetaAdmitFit
 from core.meta_admit_named import meta_admit_renews, meta_admit_renew
 
@@ -733,6 +734,18 @@ def member_state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int
     # One AND and one compare for every fit that uses neither
     var y_matrix = member_present_take_y_matrix(call.y)
     var y_word = (call.y.dtype & 255) if call.y.supplied() else -1
+    # lane old-python-core r2 F12 (old bindings/trees_public_meta_door.mojo:3032 `_multioutput_y`, :3484, :3525): a
+    # MultiOutputRegressor / MultiOutputClassifier FIT refuses a 1-D y (one column given without MEMBER_Y_MATRIX) in
+    # scikit-learn's words, before anything reads it (the member's own check admits y.cols == 1 and never sees the
+    # rank). CARE: one Bool test for every fit given a matrix y, a family compare for the rest
+    if (not y_matrix and call.y.cols <= 1 and operation != MEMBER_OP_PARTIAL_FIT and call.y.supplied()
+            and plan.family == MEMBER_FAMILY_ENSEMBLE and len(plan.params) == META_PARAM_COUNT):
+        var meta_kind = Int(plan.params[0])
+        if meta_kind == META_MULTI_REGRESSOR:
+            raise Error("ValueError: y must have at least two dimensions for multi-output regression but has only one.")
+        if meta_kind == META_MULTI_CLASSIFIER:
+            raise Error("ValueError: y must have at least two dimensions for multi-output classification but has only"
+                        " one.")
     # lane old-python-core r2 F9: X's and y's dtype words as the caller gave them (a complex t / y of ProphetForecaster
     # warns after the fit, `member_state_complex_notices`); read before the fit's casts, no other work
     var x_given_word = call.x.dtype if call.x.given() else -1
