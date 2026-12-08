@@ -271,7 +271,10 @@ comptime GB_FLAG_BINARY_OUT = 1125899906842624   # 2^50
 #: sets the slot: their routes are unchanged.
 #: HOST ADMITTED (wave 4g; PREDICT_PROBA of kind 5): the caller ran HostGBDT's predict_proba refusals before
 #: its X admission, as the door did (`_host_proba_refusal` is not run a second time).
-comptime GB_FLAG_HOST_ADMITTED = 8796093022208
+#: (hand-numbers, 2026-12-08: was 2^43, which became the shared MEMBER_VALUES_GIVEN (core/member_abi.mojo, an admit
+#: method's call); a meta caller forwarding its flags could have set it and skipped the refusals. Moved into the
+#: family-local range, the next bit after GB_FLAG_HOST_LEND 2^53. Set only by bindings/member_gbdt_host_public_door.mojo.)
+comptime GB_FLAG_HOST_ADMITTED = 18014398509481984   # 2^54
 #: FIT REQUEST (wave 4f; FIT): GradientBoosting's own fit door hands its typed request (its UNPACK, unchanged)
 #: and the member runs the door's RUN (`_fit_request`): `call.dst` MEMBER_I64 words [row_major, ints address,
 #: ints count, floats address, floats count, address-word count, address words address (`xg_fit_addresses`),
