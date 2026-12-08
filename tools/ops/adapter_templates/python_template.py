@@ -1238,6 +1238,16 @@ def method_lines(e, m):
         for k, p in kwonly:
             args.append(p["name"] if (p.get("required") or p["name"] in forced)
                         else "%s=_D%s[%d]" % (p["name"], slot, k))
+    star_kw = m.get("python_star")
+    if isinstance(star_kw, str) and star_kw:
+        # lane parity-wiring (parity-main G02 W5; the manifest's "python_star"): Python takes this keyword as *args (a
+        # tuple, sent as the keyword's list value): `*name` in its place, the bare "*" then redundant
+        bare = [a.split("=")[0] for a in args]
+        if star_kw in bare:
+            at = bare.index(star_kw)
+            args = [a for k, a in enumerate(args) if k != at and a != "*"]
+            first_kw = next((k for k, a in enumerate(args) if "=" in a and not a.startswith("*")), len(args))
+            args.insert(min(at, first_kw), "*" + star_kw)
     form = method_form(m)
     is_fit = m["op"] in ("FIT", "PARTIAL_FIT")
     takes_y = "y" in names and m["op"] in Y_OPS
