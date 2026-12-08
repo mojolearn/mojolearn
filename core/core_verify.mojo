@@ -41,6 +41,16 @@ and compares the digest with the reference (or, while the reference is OWED, wit
 verify that cannot see a one-ULP change of its input reports MATCHED where DIFFERS is expected
 (capi/tests/smoke_verify.h runs it).
 
+THE OLD VERIFY COMMANDS (lane core-verify-commands, 2026-12-07): a run of a SELECTION (`verify_outcomes_selected`,
+`verify_select`: lanes by name, by a name prefix, one per family) repeated (a lane whose later run gives another
+digest is UNSTABLE), a lane's same-run EQUALITY (VerifyLane.same_as: its digest must be the named lane's), its ORACLE
+(VerifyLane.expect_values: the digested call's first numeric field against stated values), THE TAMPER'S CALL
+(VerifyCall.tamper) and the tamper's BUMP (VerifyLane.bump, a challenge run's units: 1 .. 255). The old commands' flows
+over these runs (evidence documents, compare, commitment, challenge, the profiles of the single-family commands,
+conformance bundles) are core/verify_documents.mojo, core/verify_profiles.mojo and core/verify_conformance.mojo, served
+by core/verify_commands_entry.mojo. A run of every lane with no flag is the run it was: the same split, the same
+digests (a bump of 1 is the old one-ULP tamper).
+
 PARALLEL PLAN. The lanes are independent units (each a few kilobytes of state). Every estimator lane whose kind
 answers MEMBER_GIL_FREE runs on the host's worker pool (`host_parallelize`: the worker count is the pool's, the host's
 cores; the device lock, taken inside the core's member entries, serializes their device work on a GPU column). A lane
@@ -1719,6 +1729,8 @@ def verify_outcomes(which: Int, flags: Int) raises -> List[VerifyOutcome]:
     if which != VERIFY_ALL:
         _ = verify_lane_kind(which)  # the range check, in its words
         out.append(_outcome_of(verify_lane(which), tamper, 0))
+        var one: List[Int] = [which]
+        _same_as_pass(one, out)  # lane core-verify-commands: a lane that names another is judged with it
         return out^
     return _outcomes_of(verify_all_lanes(), tamper, 1)
 
