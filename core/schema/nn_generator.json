@@ -107,6 +107,28 @@
            {"name": "values", "kind": "data", "dtype": "F32", "block": "FAMILY", "doc": "dx: dy through the recorded mask and scale."},
            {"name": "shape", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "dx's dimensions."}
          ]},
+        {"name": "dropout_tensor", "op": "PREDICT", "query": 11, "admit": "training/generator_member.mojo generator_member_v2",
+         "params": [
+           {"name": "x", "type": "tensor", "what": "x", "required": true, "default": null, "stage": "call", "value": "int", "doc": "A tensor id of `session` (Python's TrainDeviceArray)."},
+           {"name": "p", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "float", "doc": "Drop probability in [0, 1)."},
+           {"name": "offset", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "int", "doc": "Element index of x[0] within the stream."},
+           {"name": "stream", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "int|None", "doc": "Stream id; None takes the next one."},
+           {"name": "session", "c_added": "x", "type": "estimator", "family": "NN_SESSION", "kinds": ["Session"], "fitted": "borrow", "default": null, "keyword_only": true, "kind_texts": ["TypeError: session must be a mojolearn.ops.Session", "TypeError: session must be a mojolearn.ops.Session", "TypeError: session must be a mojolearn.ops.Session", "TypeError: session must be a mojolearn.ops.Session", ""], "stage": "call", "value": "estimator|None", "doc": "The ops.Session that holds x."}
+         ],
+         "outputs": [{"name": "y", "kind": "tensor"}, {"name": "seed", "kind": "int"}, {"name": "stream", "kind": "int"}, {"name": "offset", "kind": "int"}, {"name": "p", "kind": "data", "dtype": "F32", "rank": [1, 1]}, {"name": "scale", "kind": "data", "dtype": "F32", "rank": [1, 1]}],
+         "note": "lane leftovers-b (parity-main G15 W4 b): dropout of a DEVICE x (origin/main's TrainDeviceArray, bindings/generator_draw_native_door.mojo `_generator_device_emit`): through C a tensor id of an ops.Session; y a new tensor of the session, the key's fields beside it. The same Philox stream as dropout (training/generator_member.mojo `_tensor_draw`, MODEL training/neural_rng_dev_run.mojo): the mask bits match the host column on every device column."},
+        {"name": "dropout_backward_tensor", "op": "PREDICT", "query": 12, "admit": "training/generator_member.mojo generator_member_v2",
+         "params": [
+           {"name": "dy", "type": "tensor", "what": "dy", "required": true, "default": null, "stage": "call", "value": "int", "doc": "A tensor id of `session`."},
+           {"name": "seed", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "int", "doc": "key['seed'] of the forward."},
+           {"name": "stream", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "int", "doc": "key['stream']."},
+           {"name": "offset", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "int", "doc": "key['offset']."},
+           {"name": "p", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "float", "doc": "key['p']."},
+           {"name": "scale", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "float", "doc": "key['scale']."},
+           {"name": "session", "c_added": "dy", "type": "estimator", "family": "NN_SESSION", "kinds": ["Session"], "fitted": "borrow", "default": null, "keyword_only": true, "kind_texts": ["TypeError: session must be a mojolearn.ops.Session", "TypeError: session must be a mojolearn.ops.Session", "TypeError: session must be a mojolearn.ops.Session", "TypeError: session must be a mojolearn.ops.Session", ""], "stage": "call", "value": "estimator|None", "doc": "The ops.Session that holds dy."}
+         ],
+         "outputs": [{"name": "dx", "kind": "tensor"}],
+         "note": "lane leftovers-b: dropout_backward of a device dy: dx a new tensor of the session, the forward key's mask and scale (the same stream)."},
         {"name": "state_dict", "op": "TRANSFORM", "query": 8, "inputs": [],
          "outputs": [
            {"name": "seed", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "doc": "The seed (its 64 bits as an int64)."},

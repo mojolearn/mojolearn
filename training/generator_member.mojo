@@ -53,11 +53,27 @@ from core.samba_entry_table import SAMBA_PRIMITIVE_OPERATIONS
 from core.generator_draw_run import (
     GeneratorDrawRequest, generator_draw_run, generator_stream_next, generator_kaiming_uniform_bound,
     generator_xavier_scale, generator_kaiming_normal_std, generator_uniform_span, generator_dropout_scale,
-    GENERATOR_UNIFORM, GENERATOR_NORMAL, GENERATOR_DROPOUT, GENERATOR_DROPOUT_BACKWARD,
+    GENERATOR_UNIFORM, GENERATOR_NORMAL, GENERATOR_DROPOUT, GENERATOR_DROPOUT_BACKWARD, generator_index_check,
 )
 from training.generator_schema import gen_state_check
 from training.host.native_primitive_dispatch import host_primitive_v1
 from training.native_primitive_dispatch import native_primitive_v1
+# lane leftovers-b (parity-main G15 W4 b): dropout of a DEVICE tensor (Python's TrainDeviceArray: through C a tensor id
+# of an ops.Session), modelled on training/neural_rng_dev_run.mojo (the door's device dropout) and the session tensor
+# layers (sequence/nn_layer_member.mojo `_ln_forward_tensor`)
+from max.gpu.host import DeviceBuffer
+from core.member_abi import MEMBER_OP_PREDICT, MEMBER_CAN_PREDICT
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_NONE
+from core.device_scan import device_first_nonfinite
+from core.philox_neural import (
+    neural_rng_admit, neural_rng_kernel, NRNG_TPB, NRNG_DROPOUT_FORWARD, NRNG_DROPOUT_BACKWARD,
+)
+from autograd.session_tensor_io import (
+    session_address_of, session_at, session_tensor_dims, session_tensor_words, session_tensor_new,
+)
+from sequence.exec import HostExec
+from sequence.exec_device import DeviceExec
+from sequence.nn_graph_layer_member import nn_put_id, nn_put_copy, _value_handle, _value_id
 
 # ---- kinds and NEW words
 comptime GENERATOR_KIND = 0
@@ -77,6 +93,8 @@ comptime GEN_Q_DROPOUT_BACKWARD = 7
 comptime GEN_Q_STATE_DICT = 8
 comptime GEN_Q_LOAD_STATE_DICT = 9
 comptime GEN_Q_NEXT_STREAM = 10
+comptime GEN_Q_DROPOUT_TENSOR = 11            # lane leftovers-b: op PREDICT (admit), a session tensor x
+comptime GEN_Q_DROPOUT_BACKWARD_TENSOR = 12   # lane leftovers-b: op PREDICT (admit), a session tensor dy
 
 # ---- the option words (core/schema/nn_generator.json packs each method's keywords in these places; a shape's count
 # word is its method's last word, its dimensions its tail)
@@ -103,7 +121,7 @@ comptime GEN_BLOCK_SCALE = MEMBER_BLOCK_FAMILY + 6       # float64
 comptime GEN_BLOCK_COUNTER = MEMBER_BLOCK_FAMILY + 7     # int64
 comptime GEN_BLOCK_COUNT = 9                             # 8 family blocks and MEMBER_BLOCK_SCALARS (index 8)
 
-comptime _CAPABILITIES = MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT
+comptime _CAPABILITIES = MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_PREDICT
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -451,6 +469,147 @@ def _load_state_dict(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].words[3] = Int64(counter)
 
 
+# ---------------------------------------------------------------- dropout of a device tensor (lane leftovers-b)
+#
+# Python's Generator.dropout / dropout_backward of a TrainDeviceArray (origin/main bindings/generator_draw_native_door.mojo
+# `_generator_device_emit`: the input read in place, a new device array written, the key the host form's). Through C a
+# device array is a tensor id of an ops.Session (autograd/session_tensor_io.mojo): x / dy a tensor id, y / dx a new
+# tensor of the same session. THE STREAM: the same Philox key and counter layout, kind, offset, p and scale words as
+# the host form (core/philox_neural.mojo `neural_rng_kernel_cell`, p flushed before the compare), so the mask bits are
+# the host column's on every device column. On the CPU column a session's tensors are host words and the draw is the
+# host form itself (`_emit`); on a GPU column the one `neural_rng_kernel` launch of training/neural_rng_dev_run.mojo
+# `neural_rng_dev_run` (MODEL), on the session's own queue (nothing uploaded, downloaded or drained), after the device
+# finite scan of the input (`device_first_nonfinite`, the host form's refusal words). Admit finals:
+#   dropout_tensor           [0] x, [1] p, [2] offset, [3] stream (None: the next), [4] session
+#   dropout_backward_tensor  [0] dy, [1] seed, [2] stream, [3] offset, [4] p, [5] scale, [6] session
+# Outputs: y / dx (a tensor id), and for the forward the key: seed, stream, offset (int64), p, scale (float32).
+
+comptime _VP = MutPointer[SchemaValue, MutUntrackedOrigin]
+
+
+def _final_number(call: _CallPtr, k: Int, default: Float64) -> Float64:
+    if call[].values == 0 or k >= call[].value_count:
+        return default
+    ref v = _VP(unsafe_from_address=call[].values)[k]
+    if v.kind == SCHEMA_VALUE_NONE:
+        return default
+    return v.number
+
+
+def _final_int(call: _CallPtr, k: Int, default: Int) -> Int:
+    if call[].values == 0 or k >= call[].value_count:
+        return default
+    ref v = _VP(unsafe_from_address=call[].values)[k]
+    if v.kind == SCHEMA_VALUE_NONE:
+        return default
+    return Int(v.integer)
+
+
+def _final_given(call: _CallPtr, k: Int) -> Bool:
+    if call[].values == 0 or k >= call[].value_count:
+        return False
+    return _VP(unsafe_from_address=call[].values)[k].kind != SCHEMA_VALUE_NONE
+
+
+def _tensor_draw_host(sess: Int, x_id: Int, kind: Int, offset: Int, seed: UInt64, stream: Int, p: Float32,
+                      scale: Float32, what: String) raises -> Int:
+    """The CPU column: the session's tensors are host words; the host form's draw (`_emit`) into a new tensor."""
+    var s = session_at[HostExec](sess)
+    var dims = session_tensor_dims[HostExec](s, x_id)
+    var n = _count_of(dims)
+    var src = session_tensor_words[HostExec](s, x_id, n, what)
+    var made = session_tensor_new[HostExec](s, dims)
+    _emit(made[1], src, n, kind, offset, seed, stream, Float64(p), Float64(scale))
+    return made[0]
+
+
+def _tensor_draw_device(sess: Int, x_id: Int, kind: Int, offset: Int, seed: UInt64, stream: Int, p: Float32,
+                        scale: Float32, what: String) raises -> Int:
+    """A GPU column: MODEL training/neural_rng_dev_run.mojo `neural_rng_dev_run` (admission, the device finite scan,
+    one `neural_rng_kernel` launch) on the session's queue; the input read in place, the output a new tensor."""
+    var s = session_at[DeviceExec](sess)
+    var dims = session_tensor_dims[DeviceExec](s, x_id)
+    var n = _count_of(dims)
+    var seed_lo = Int(seed & UInt64(0xFFFFFFFF))
+    var seed_hi = Int((seed >> 32) & UInt64(0xFFFFFFFF))
+    generator_index_check(offset, n)
+    _ = neural_rng_admit(n, offset, seed_lo, seed_hi, stream, kind, p, scale)
+    var src = session_tensor_words[DeviceExec](s, x_id, n, what)
+    var made = session_tensor_new[DeviceExec](s, dims)
+    # the session tensors' device words as non-owning views, held in vars before their pointers are taken (MODEL
+    # training/optimizer_public.mojo `param_device`'s views)
+    var src_view = DeviceBuffer[DType.float32](
+        s[].ex.ctx, MutPointer[Float32, MutAnyOrigin](unsafe_from_address=src), n, owning=False)
+    var dst_view = DeviceBuffer[DType.float32](
+        s[].ex.ctx, MutPointer[Float32, MutAnyOrigin](unsafe_from_address=made[1]), n, owning=False)
+    var bad = device_first_nonfinite(s[].ex.ctx, src_view, n)
+    if bad >= 0:
+        raise Error("Exception: mojolearn neural rng: non-finite dropout input at " + String(bad))
+    s[].ex.ctx.enqueue_function[neural_rng_kernel](
+        dst_view.unsafe_ptr(),
+        src_view.unsafe_ptr(),
+        Int32(n),
+        Int32(offset),
+        UInt32(seed_lo).cast[DType.int32](),
+        UInt32(seed_hi).cast[DType.int32](),
+        UInt32(stream).cast[DType.int32](),
+        Int32(kind),
+        p,
+        scale,
+        grid_dim=((n + NRNG_TPB - 1) // NRNG_TPB, 1, 1),
+        block_dim=(NRNG_TPB, 1, 1),
+    )
+    # the views name memory the session owns; kept past the queued launch (AGENTS.md part 6)
+    _ = src_view^
+    _ = dst_view^
+    return made[0]
+
+
+def _tensor_draw(sess: Int, x_id: Int, kind: Int, offset: Int, seed: UInt64, stream: Int, p: Float32,
+                 scale: Float32, what: String) raises -> Int:
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return _tensor_draw_host(sess, x_id, kind, offset, seed, stream, p, scale, what)
+    else:
+        return _tensor_draw_device(sess, x_id, kind, offset, seed, stream, p, scale, what)
+
+
+def _dropout_tensor(slot: _SlotPtr, call: _CallPtr) raises:
+    """dropout(x, p, offset=0, stream=None) of a device x: the host form's order (p and its scale, x, the stream,
+    the key), the draw on the session's column; y a new tensor of the session, and the key's five fields."""
+    var x_id = _value_id(call, 0)
+    if x_id == 0:
+        raise _missing("dropout", "x")
+    if not _final_given(call, 1):
+        raise _missing("dropout", "p")
+    var probability = Float32(_final_number(call, 1, 0.0))
+    var scale = generator_dropout_scale(probability)
+    var sess = session_address_of(_value_handle(call, 4), String("Generator.dropout of a device x"))
+    var offset = _final_int(call, 2, 0)
+    var stream = _final_int(call, 3, 0) if _final_given(call, 3) else _next(slot)
+    var y = _tensor_draw(sess, x_id, GENERATOR_DROPOUT, offset, slot[].seed, stream, probability, scale, String("x"))
+    nn_put_id(call, 0, "y", y)
+    nn_put_id(call, 1, "seed", Int(bitcast[DType.int64](slot[].seed)))
+    nn_put_id(call, 2, "stream", stream)
+    nn_put_id(call, 3, "offset", offset)
+    var p_word: List[Float32] = [probability]
+    var scale_word: List[Float32] = [scale]
+    nn_put_copy(call, "p", p_word, 1, 0)
+    nn_put_copy(call, "scale", scale_word, 1, 0)
+
+
+def _dropout_backward_tensor(call: _CallPtr) raises:
+    """dropout_backward(dy, key) of a device dy: the key's fields as given; dx a new tensor of the session."""
+    var dy_id = _value_id(call, 0)
+    if dy_id == 0:
+        raise _missing("dropout_backward", "dy")
+    var seed = bitcast[DType.uint64](Int64(_final_int(call, 1, 0)))
+    var sess = session_address_of(_value_handle(call, 6), String("Generator.dropout_backward of a device dy"))
+    var dx = _tensor_draw(sess, dy_id, GENERATOR_DROPOUT_BACKWARD, _final_int(call, 3, 0), seed,
+                          _final_int(call, 2, 0), Float32(_final_number(call, 4, 0.0)),
+                          Float32(_final_number(call, 5, 0.0)), String("dy"))
+    nn_put_id(call, 0, "dx", dx)
+
+
 # ---------------------------------------------------------------- the entry
 
 
@@ -521,6 +680,15 @@ def _generator_member(operation: Int, address: Int) raises -> Int:
     var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
     if operation == MEMBER_OP_EXPORT:
         _export(slot, call)
+        return 0
+    if operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) != 0:
+        # lane leftovers-b: the device-tensor methods (session tensor ids; admit form)
+        if call[].block == GEN_Q_DROPOUT_TENSOR:
+            _dropout_tensor(slot, call)
+        elif call[].block == GEN_Q_DROPOUT_BACKWARD_TENSOR:
+            _dropout_backward_tensor(call)
+        else:
+            raise Error("member ABI: Generator has no method query " + String(call[].block))
         return 0
     if operation != MEMBER_OP_TRANSFORM or (call[].flags & MEMBER_FAMILY_QUERY) == 0:
         member_unsupported("Generator", operation)

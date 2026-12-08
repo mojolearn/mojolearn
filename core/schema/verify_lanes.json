@@ -1180,6 +1180,15 @@
      "fit_output": {"method": "fit_transform",
                     "arrays": [{"key": "y", "dtype": "F32", "shape": [6], "data": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]},
                                {"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0.0, 1.0, 0.0, 1.0, 0.0, 1.0]}],
-                    "dst": {"dtype": "F32", "shape": [6, 1]}}}
+                    "dst": {"dtype": "F32", "shape": [6, 1]}}},
+
+    {"lane": "Generator.dropout_tensor",
+     "note": "lane leftovers-b (parity-main G15 W4 b): Generator(seed=0).dropout_tensor of a session tensor (origin/main's TrainDeviceArray x): make 0 an ops.Session, a 4 x 8 ramp tensor of it, dropout p 0.25 at offset 3 on stream 1 (training/generator_member.mojo `_tensor_draw`: the host form on the CPU column, the one neural_rng_kernel launch on a GPU column, the same Philox stream), y read back by Session.numpy and digested: the mask and scale on every column. Reference OWED until the CPU column's record.",
+     "estimator": "Generator", "construct": {"seed": 0}, "make": [{"estimator": "Session"}], "fit": false,
+     "calls": [
+       {"on": 0, "method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [4, 8]}], "as": "$x"},
+       {"method": "dropout_tensor", "values": [{"key": "x", "ref": "$x"}, {"key": "p", "kind": "float", "number": 0.25}, {"key": "offset", "kind": "int", "integer": 3}, {"key": "stream", "kind": "int", "integer": 1}, {"key": "session", "ref": "make:0"}], "as": "$y"},
+       {"on": 0, "method": "numpy", "values": [{"key": "h", "ref": "$y"}], "digest": true}
+     ]}
   ]
 }
