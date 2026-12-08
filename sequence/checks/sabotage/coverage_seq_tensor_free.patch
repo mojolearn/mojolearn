@@ -1,13 +1,13 @@
 --- a/sequence/seq_tensor.mojo
 +++ b/sequence/seq_tensor.mojo
-@@ -119,8 +119,8 @@
-     var ctx = sequence_ctx()
-     ctx.synchronize()
-     var pool = _SEQ_TENSORS.get_or_create_ptr()
--    pool[].bufs[h - 1] = ctx.enqueue_create_buffer[DType.float32](1)
+@@ -166,8 +166,8 @@
+     var pool = _pool()
+     var lock = _lock_of(pool)
+     shared_slot_lock(lock)
+-    swap(pool[].bufs[h - 1], placeholder)
 -    pool[].n[h - 1] = 0
 +    # Fault: retain the live allocation and its open marker.
 +    pool[].n[h - 1] = pool[].n[h - 1]
      pool[].computed[h - 1] = False
-     return h
- 
+     shared_slot_unlock(lock)
+     _ = placeholder^  # the freed buffer released after the lock
