@@ -1301,8 +1301,11 @@ def method_lines(e, m):
     ins = keyword_inputs(m)
     extra = (", inputs=(%s%s)" % (", ".join("(%r, %s)" % (n, n) for n in ins), "," if len(ins) == 1 else "")
              if ins else "")
+    # (parity-wiring, parity-main G16 W3: the weight as Python names it, the manifest's "input_names" (VariogramModel.
+    # fit(X, y, weights=None)): the literal `sample_weight` raised NameError on every such call)
+    w_arg = input_python_names(m, "sample_weight")[0]
     call = "self.%s(%s, %s, %s, %s, %s%s)" % (runtime, slot, x_arg, y_arg if takes_y else "None",
-                                             "sample_weight" if takes_w else "None", given, extra)
+                                             w_arg if takes_w else "None", given, extra)
     if m.get("result_object"):
         call = "self._result_object(%s, %s)" % (slot, call)
     sd = m.get("python_state_dict") if isinstance(m.get("python_state_dict"), dict) else None
