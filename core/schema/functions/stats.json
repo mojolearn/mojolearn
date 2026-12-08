@@ -96,7 +96,7 @@
     },
     {
       "name": "ttest_ind",
-      "python_bunch": {"name": "TtestResult", "tuple": ["statistic", "pvalue"]},
+      "python_bunch": {"name": "TtestResult", "tuple": ["statistic", "pvalue"], "methods": {"confidence_interval": {"function": "ttest_confidence_interval", "arrays": ["df", "standard_error", "estimate"], "carry": ["alternative"]}}},
       "python": "bindings/mojolearn/_stats.py",
       "doc": "t-test for the means of two independent samples: Student, Welch or Yuen's trimmed test (scipy.stats.ttest_ind).",
       "signature": ["a", "b", "*", "axis", "equal_var", "nan_policy", "alternative", "trim", "method", "keepdims", "device"],
@@ -130,7 +130,7 @@
     },
     {
       "name": "ttest_rel",
-      "python_bunch": {"name": "TtestResult", "tuple": ["statistic", "pvalue"]},
+      "python_bunch": {"name": "TtestResult", "tuple": ["statistic", "pvalue"], "methods": {"confidence_interval": {"function": "ttest_confidence_interval", "arrays": ["df", "standard_error", "estimate"], "carry": ["alternative"]}}},
       "python": "bindings/mojolearn/_stats.py",
       "doc": "t-test on two related samples: the one-sample t-test of a - b (scipy.stats.ttest_rel).",
       "signature": ["a", "b", "axis", "nan_policy", "alternative", "*", "keepdims", "device"],
@@ -161,7 +161,7 @@
     },
     {
       "name": "ttest_1samp",
-      "python_bunch": {"name": "TtestResult", "tuple": ["statistic", "pvalue"]},
+      "python_bunch": {"name": "TtestResult", "tuple": ["statistic", "pvalue"], "methods": {"confidence_interval": {"function": "ttest_confidence_interval", "arrays": ["df", "standard_error", "estimate"], "carry": ["alternative"]}}},
       "python": "bindings/mojolearn/_stats.py",
       "doc": "t-test for the mean of one group of scores against popmean (scipy.stats.ttest_1samp).",
       "signature": ["a", "popmean", "axis", "nan_policy", "alternative", "*", "keepdims", "device"],
@@ -241,19 +241,24 @@
     },
     {
       "name": "ttest_confidence_interval",
-      "conformance": {"verify_none": "Its one input is the RESULT handle an earlier t-test call answered, which a function conformance case cannot state."},
+      "conformance": {"refusal": {"param": "confidence_level", "kind": "float", "value": 1.5, "text": "ValueError: `confidence_level` must be a number between 0 and 1."}},
       "python": "mojolearn.TtestResult",
-      "note": "audit-p3-f2a: the C form of the method TtestResult.confidence_interval(confidence_level=0.95) (bindings/mojolearn/_stats.py:129-156; the door bindings/stats_tests_native_door.mojo:667-703 `stats_t_ci`): `result` is the RESULT handle a ttest_ind / ttest_rel / ttest_1samp call answered (its df, standard_error, estimate and the private _alternative field the door also keeps); a C name for a method of a result object (the public path regex takes no class segment, so `python` names the class).",
+      "python_bunch": {"name": "ConfidenceInterval", "tuple": ["low", "high"]},
+      "note": "audit-p3-f2a: the C form of the method TtestResult.confidence_interval(confidence_level=0.95) (bindings/mojolearn/_stats.py:129-156; the door bindings/stats_tests_native_door.mojo:667-703 `stats_t_ci`); a C name for a method of a result object (the public path regex takes no class segment, so `python` names the class). Lane old-python-core r2 F4 (2026-12-08): it takes the t-test's df, standard_error and estimate as arrays and its alternative as a word (it took the RESULT handle of the t-test call, which every adapter frees after reading the outputs, so no adapter reached it; keeping that handle alive would have cost every t-test caller who never asks for the interval). Its own table, mojolearn.stats.t_ci.v1: three any-rank arrays need 27 int words the tests' request must not carry. Python's TtestResult.confidence_interval is this call over the bunch's fields (the t-tests' python_bunch \"methods\").",
       "doc": "Confidence interval around a t-test's estimate (TtestResult.confidence_interval): Student's quantiles of its degrees of freedom at the level, two-sided or the test's one-sided bound, times the standard error, plus the estimate; float64.",
-      "signature": ["result", "confidence_level"],
+      "signature": ["df", "standard_error", "estimate", "confidence_level", "*", "alternative"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.stats.functions.v1", "operation": 8, "host": "x_prep/stats_entry.mojo stats_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 14, "floats": 1},
+      "entry": {"table": "mojolearn.stats.t_ci.v1", "operation": 0, "host": "x_prep/stats_entry.mojo stats_t_ci_entry_v1", "layout": "descriptor", "addresses": 3, "ints": 28, "floats": 1},
       "dims": {},
       "result_object": true,
       "entry_result": true,
-      "arrays": [],
+      "arrays": [
+        {"name": "df", "role": "data", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 1}, "extents_pack": {"int": 2}, "doc": "The t-test's degrees of freedom (its result's df): a scalar, (d,) or two axes."},
+        {"name": "standard_error", "role": "data", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "doc": "The t-test's standard error, in df's shape."},
+        {"name": "estimate", "role": "data", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 19}, "extents_pack": {"int": 20}, "doc": "The t-test's estimate, in df's shape."}
+      ],
       "params": [
-        {"name": "result", "type": "number", "required": true, "pack": {"int": 0}, "kind_texts": ["", "TypeError: confidence_interval: not a result of a t-test", "TypeError: confidence_interval: not a result of a t-test", "TypeError: confidence_interval: not a result of a t-test", "TypeError: confidence_interval: not a result of a t-test"], "stage": "fit", "value": "int", "doc": "The RESULT handle of a t-test call (the method's self)."},
+        {"name": "alternative", "type": "enum", "default": "two-sided", "fold": "lower", "spellings": {"two-sided": 0, "less": 1, "greater": 2}, "pack": {"int": 0}, "kind_texts": ["ValueError: confidence_interval: `alternative` must be one of {'two-sided', 'less', 'greater'}", "ValueError: confidence_interval: `alternative` must be one of {'two-sided', 'less', 'greater'}", "ValueError: confidence_interval: `alternative` must be one of {'two-sided', 'less', 'greater'}", "", "ValueError: confidence_interval: `alternative` must be one of {'two-sided', 'less', 'greater'}"], "enum_text": "ValueError: confidence_interval: `alternative` must be one of {'two-sided', 'less', 'greater'}.", "stage": "fit", "value": "str", "doc": "The t-test's alternative hypothesis (the one it was called with): 'two-sided', or the one-sided bound of 'less' / 'greater' (the other end infinite)."},
         {"name": "confidence_level", "type": "number", "default": 0.95, "pack": {"float": 0}, "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "min": {"value": 0, "inclusive": true, "text": "ValueError: `confidence_level` must be a number between 0 and 1."}, "max": {"value": 1, "inclusive": true, "text": "ValueError: `confidence_level` must be a number between 0 and 1."}, "stage": "fit", "value": "int|float|bool", "doc": "The confidence level, in [0, 1]."}
       ],
       "outputs": [

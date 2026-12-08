@@ -118,7 +118,10 @@ FUNCTION_KEYS = {"name", "python", "doc", "signature", "devices", "modes", "entr
                  # names param>}: a dict of arrays is one call per key; a (chain, draw[, *shape]) array squeezed
                  "python_dict_data",
                  # lane wiring-core (parity-main G08 W3; manifest only): {"name": <class>, "tuple": [outputs]}: scipy's
-                 # tuple-bunch result (ks_2samp's KstestResult)
+                 # tuple-bunch result (ks_2samp's KstestResult); lane old-python-core r2 F4: an optional "methods"
+                 # {method: {"function", "arrays": [the bunch's fields lent as the function's first arrays], "carry":
+                 # [the call's own arguments kept on the bunch and passed again by name]}} (TtestResult's
+                 # confidence_interval: ttest_confidence_interval over df / standard_error / estimate, alternative)
                  "python_bunch",
                  # lane leftovers-b (parity-main G03 W8; manifest only): the estimator class Python answers, made by
                  # name from the one JSON output's fields that are its parameters (a nested value as its JSON text):

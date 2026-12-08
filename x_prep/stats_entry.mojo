@@ -15,9 +15,15 @@ switches the door to this entry (bindings/stats_family_door.mojo `stats_call` ->
   STATS_FN_TTEST_1SAMP (5)    `stats_ttest_one(False)`
   STATS_FN_FDR (6)            `stats_fdr`              SC_OP_PADJUST of the column's corrections entry
   STATS_FN_MULTIPLETESTS (7)  `stats_multipletests`    SC_OP_MULTITEST of the column's corrections entry
-  STATS_FN_T_CI (8)           `stats_t_ci`             TtestResult.confidence_interval: `st_t_ci` over a t-test
-                                                       RESULT's df / standard_error / estimate / _alternative fields
-                                                       (audit-p3-f2a: the lane left the method Python-only)
+
+and a second table in this file, `mojolearn.stats.t_ci.v1` (`stats_t_ci_entry_v1`, operation 0):
+  STATS_TCI_CONFIDENCE_INTERVAL (0) `stats_t_ci`       TtestResult.confidence_interval: `st_t_ci` over a t-test's
+                                                       df / standard_error / estimate arrays and its alternative
+(lane old-python-core r2 F4, 2026-12-08: it was operation 8 of the table above, reading a RESULT handle the adapters
+free after reading a call's outputs, so no adapter could reach it; it now takes the three fields as arrays, which every
+t-test caller already holds, so a caller who never asks for the interval pays nothing: no RESULT kept alive, and the
+t-tests no longer mint the private `_alternative` field the old form read back. Its own table because the three
+any-rank arrays need 27 int words (rank + 8 extents each), which the tests' 14-word request must not carry.)
 
 The tests' programs run on this library's x_prep transport (x_prep/fn_prog_run.mojo: the Select member's route row,
 the route the Python door's EncProg runs on for the same column: bits unchanged). A resampling `method` is a SPLIT
@@ -44,16 +50,19 @@ THE REQUEST (all words borrowed until return):
     false_discovery_control 0 'bh' / 1 'by'; multipletests its ADJ_* / MT_* word, core/padjust_words.mojo),
     11 use_continuity / correction / equal_var / is_sorted, 12 zero_method (STATS_FN_Z_*) / returnsorted,
     13 maxiter (STATS_FN_NONE: None)
-  floats (STATS_FN_FLOATS): 0 trim (ttest_ind) / alpha (multipletests) / confidence_level (STATS_FN_T_CI)
-  STATS_FN_T_CI reads int 0 as the t-test RESULT handle (its `result` value) and float 0; nothing else.
+  floats (STATS_FN_FLOATS): 0 trim (ttest_ind) / alpha (multipletests)
+THE T_CI REQUEST (`mojolearn.stats.t_ci.v1`):
+  addresses (STATS_TCI_ADDRESSES): 0 df, 1 standard_error, 2 estimate (float64, row-major, one shape: rank 0, 1 or 2)
+  ints (STATS_TCI_INTS): 0 alternative (STATS_FN_ALT_*); 1 df's rank, 2 .. 9 its extents; 10 standard_error's rank,
+    11 .. 18 its extents; 19 estimate's rank, 20 .. 27 its extents (the generic call's rank_pack / extents_pack)
+  floats (STATS_TCI_FLOATS): 0 confidence_level
 THE RESULT: the tests answer a RESULT handle the entry mints (core/result_store.mojo `result_mint`; the call body
 returns it: "entry_result", SHARED NEED SN2 of ~/mojolearn-evidence/briefs-20261206/p3-f3b-RESULT.md, the canonical
 form, ~/mojolearn-evidence/briefs-20261206/audit-p3-f2a-RESULT.md): the result object's fields `statistic`, `pvalue`
-(and `zstatistic` for method='asymptotic'; `df`, `standard_error`, `estimate` and the private `_alternative` (int64,
-rank 0: the door's `py_setattr(result, "_alternative", ...)`, read by STATS_FN_T_CI) for the t-tests), float64, in
+(and `zstatistic` for method='asymptotic'; `df`, `standard_error` and `estimate` for the t-tests), float64, in
 the shape the Python door gives them (`_shape`: a scalar for one feature, (d,), keepdims' (1, d) / (d, 1) / (1,) /
 (1, 1)); false_discovery_control's `ps_adjusted` in Python's shape ((m * d,) for axis=None or a vector, else ps's
-(rows, cols)); STATS_FN_T_CI's `low` and `high` in df's shape; multipletests answers 0 (its arrays go to the
+(rows, cols)); the t_ci table's `low` and `high` in df's shape; multipletests answers 0 (its arrays go to the
 caller's dsts).
 
 CARE: once per call: the door's UNPACK words (a few compares), ONE program and ONE run (the door's), the tails over
@@ -64,8 +73,8 @@ straight into the caller's uint8 output (no conversion pass). State: none.
 from std.memory import bitcast, unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.result_store import ResultArray, result_mint, result_at, FunctionResultPtr
-from core.member_abi import MEMBER_F64, MEMBER_I64
+from core.result_store import ResultArray, result_mint, FunctionResultPtr
+from core.member_abi import MEMBER_F64
 from core.prep_encode_prog_run import EncProgram
 from core.x_prep_native_owner_run import xprep_r3
 from core.padjust64 import harmonic
@@ -92,13 +101,25 @@ comptime STATS_FN_TTEST_REL = 4
 comptime STATS_FN_TTEST_1SAMP = 5
 comptime STATS_FN_FDR = 6
 comptime STATS_FN_MULTIPLETESTS = 7
-comptime STATS_FN_T_CI = 8
-comptime STATS_FN_OPERATION_COUNT = 9
+comptime STATS_FN_OPERATION_COUNT = 8
 comptime STATS_FN_ADDRESSES = 8
 comptime STATS_FN_INTS = 14
 comptime STATS_FN_FLOATS = 1
+#: The t_ci table (lane old-python-core r2 F4): TtestResult.confidence_interval over the t-test's fields as arrays.
+comptime STATS_TCI_ABI = "mojolearn.stats.t_ci.v1"
+comptime STATS_TCI_CONFIDENCE_INTERVAL = 0
+comptime STATS_TCI_OPERATIONS = "0 ttest_confidence_interval confidence_level"
+comptime STATS_TCI_OPERATION_COUNT = 1
+comptime STATS_TCI_ADDRESSES = 3
+comptime STATS_TCI_INTS = 28
+comptime STATS_TCI_FLOATS = 1
+#: the t_ci request's int words: the alternative, then each array's rank followed by its 8 extents
+comptime STATS_TCI_ALT = 0
+comptime STATS_TCI_DF_RANK = 1
+comptime STATS_TCI_SE_RANK = 10
+comptime STATS_TCI_EST_RANK = 19
 #: The operation list a later tool reads (code, public name, the float word's parameter).
-comptime STATS_FN_OPERATIONS = "0 mannwhitneyu -;1 ranksums -;2 wilcoxon -;3 ttest_ind trim;4 ttest_rel -;5 ttest_1samp -;6 false_discovery_control -;7 multipletests alpha;8 ttest_confidence_interval confidence_level"
+comptime STATS_FN_OPERATIONS = "0 mannwhitneyu -;1 ranksums -;2 wilcoxon -;3 ttest_ind trim;4 ttest_rel -;5 ttest_1samp -;6 false_discovery_control -;7 multipletests alpha"
 #: None of an int word (axis, maxiter): the schema's union / number packs None as this Int64
 comptime STATS_FN_NONE = -9223372036854775808
 #: alternative (the schema's spellings; the door's `_alternative`)
@@ -280,10 +301,9 @@ def _t_fields[PERM: Bool = False](ran: FnProgRun, plan: StPlan, d: Int, alt: Int
     fields.append(_field(String("df"), vals, 2 * d, d, shape))
     fields.append(_field(String("standard_error"), vals, 3 * d, d, shape))
     fields.append(_field(String("estimate"), vals, 4 * d, d, shape))
-    # the door's `py_setattr(result, "_alternative", alt)`: the alternative word, read back by STATS_FN_T_CI
-    var alt_bytes = List[UInt8](length=8, fill=UInt8(0))
-    MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(alt_bytes.unsafe_ptr()))[] = Int64(alt)
-    fields.append(ResultArray(String("_alternative"), MEMBER_I64, 0, 1, 0, alt_bytes^))
+    # TOMBSTONE (lane old-python-core r2 F4, 2026-12-08): the private `_alternative` field (the door's
+    # `py_setattr(result, "_alternative", alt)`) is no longer minted: only the old RESULT-handle form of the
+    # confidence interval read it back; the t_ci table takes the alternative as a word.
     return result_mint(-1, fields^)
 
 
@@ -565,49 +585,53 @@ def _multipletests(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
 # ---------------------------------------------------------------- TtestResult.confidence_interval
 
 
-def _t_ci(q: _IntP, f: _F64P) raises -> Int:
-    """`stats_t_ci` (bindings/stats_tests_native_door.mojo:667-703): the t-test RESULT's `df`, `standard_error`,
-    `estimate` and `_alternative` fields (the door reads the same four from the result's instance dictionary), the
-    bounds by `st_t_ci` (its host tasks), minted as a RESULT with fields `low` and `high` in df's shape. Refusals in
-    the door's words and order."""
+def _tci_same_shape(q: _IntP, at: Int) -> Bool:
+    """The array whose rank word is q[at] (its extents follow) has df's rank and extents."""
+    var rank = q[at]
+    if rank != q[STATS_TCI_DF_RANK]:
+        return False
+    for k in range(rank):  # small-loop(the axes, at most 2 once df's rank is checked; once per call)
+        if q[at + 1 + k] != q[STATS_TCI_DF_RANK + 1 + k]:
+            return False
+    return True
+
+
+def _t_ci(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
+    """`stats_t_ci` (bindings/stats_tests_native_door.mojo:667-703): a t-test's `df`, `standard_error` and
+    `estimate` (lent as arrays: the fields the door read from the result's instance dictionary) and its alternative
+    (the door's `_alternative`, a word here), the bounds by `st_t_ci` (its host tasks), minted as a RESULT with fields
+    `low` and `high` in df's shape. Refusals in the door's words and order (the level first)."""
     var level = f[0]
     if not (level >= 0.0 and level <= 1.0):
         raise Error("ValueError: `confidence_level` must be a number between 0 and 1.")
-    var res = result_at(q[0])
-    var at_alt = -1
-    var at_df = -1
-    var at_se = -1
-    var at_est = -1
-    for i in range(len(res[].arrays)):  # small-loop(the fields of one result, once per call)
-        if res[].arrays[i].name == "_alternative":
-            at_alt = i
-        elif res[].arrays[i].name == "df":
-            at_df = i
-        elif res[].arrays[i].name == "standard_error":
-            at_se = i
-        elif res[].arrays[i].name == "estimate":
-            at_est = i
-    if at_alt < 0 or at_df < 0 or at_se < 0 or at_est < 0:
+    var alt = _alternative(q[STATS_TCI_ALT])
+    var rank = q[STATS_TCI_DF_RANK]
+    if rank < 0 or rank > 2:
+        # a t-test's fields are a scalar, (d,) or keepdims' two axes; any other rank is no t-test's
         raise Error("TypeError: confidence_interval: not a result of a t-test")
-    ref df = res[].arrays[at_df]
-    var n = df.count()
-    if res[].arrays[at_se].count() != n or res[].arrays[at_est].count() != n:
+    if not _tci_same_shape(q, STATS_TCI_SE_RANK) or not _tci_same_shape(q, STATS_TCI_EST_RANK):
         raise Error("ValueError: confidence_interval: df, standard_error and estimate must have one shape")
-    var alt = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(res[].arrays[at_alt].data.unsafe_ptr()))[])
+    var rows = 1
+    var cols = 0
+    if rank >= 1:
+        rows = q[STATS_TCI_DF_RANK + 1]
+    if rank == 2:
+        cols = q[STATS_TCI_DF_RANK + 2]
+    var n = rows * cols if rank == 2 else rows
+    if n > 0 and (not a[0] or not a[1] or not a[2]):
+        raise Error("RuntimeError: stats t_ci entry: the request layout differs (an array not lent)")
     var low = List[UInt8](length=max(n * 8, 8), fill=UInt8(0))
     var high = List[UInt8](length=max(n * 8, 8), fill=UInt8(0))
     var vals = List[Float64](length=max(2 * n, 1), fill=0.0)
-    st_t_ci(_F64P(unsafe_from_address=Int(df.data.unsafe_ptr())),
-            _F64P(unsafe_from_address=Int(res[].arrays[at_se].data.unsafe_ptr())),
-            _F64P(unsafe_from_address=Int(res[].arrays[at_est].data.unsafe_ptr())), n, alt,
-            level, _F64P(unsafe_from_address=Int(vals.unsafe_ptr())))
     if n > 0:
+        st_t_ci(_F64P(unsafe_from_address=a[0]), _F64P(unsafe_from_address=a[1]), _F64P(unsafe_from_address=a[2]),
+                n, alt, level, _F64P(unsafe_from_address=Int(vals.unsafe_ptr())))
         unsafe_memcpy(dest=low.unsafe_ptr(), src=vals.unsafe_ptr().bitcast[UInt8](), count=n * 8)
         unsafe_memcpy(dest=high.unsafe_ptr(), src=(vals.unsafe_ptr() + n).bitcast[UInt8](), count=n * 8)
-    var fields = List[ResultArray]()
-    fields.append(ResultArray(String("low"), MEMBER_F64, df.rank, df.rows, df.cols, low^))
-    fields.append(ResultArray(String("high"), MEMBER_F64, df.rank, df.rows, df.cols, high^))
     _ = len(vals)
+    var fields = List[ResultArray]()
+    fields.append(ResultArray(String("low"), MEMBER_F64, rank, rows, cols, low^))
+    fields.append(ResultArray(String("high"), MEMBER_F64, rank, rows, cols, high^))
     return result_mint(-1, fields^)
 
 
@@ -638,10 +662,26 @@ def stats_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             word = _ttest_one(operation == STATS_FN_TTEST_REL, a, q)
         elif operation == STATS_FN_FDR:
             word = _fdr(a, q)
-        elif operation == STATS_FN_MULTIPLETESTS:
-            word = _multipletests(a, q, f)
         else:
-            word = _t_ci(q, f)
+            word = _multipletests(a, q, f)
+        _IntP(unsafe_from_address=result)[] = word
+        return 0
+    except problem:
+        native_descriptor_report(problem, context, sink)
+        return 1
+
+
+def stats_t_ci_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+    ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """The t_ci table's entry (`mojolearn.stats.t_ci.v1`, THE T_CI REQUEST above): one operation,
+    TtestResult.confidence_interval over the t-test's fields. No state."""
+    try:
+        if (na != STATS_TCI_ADDRESSES or np != STATS_TCI_INTS or nf != STATS_TCI_FLOATS
+                or not aa or not pp or not ff or not result):
+            raise Error("RuntimeError: stats t_ci entry: the request layout differs")
+        if operation != STATS_TCI_CONFIDENCE_INTERVAL:
+            raise Error("RuntimeError: unknown stats t_ci function " + String(operation))
+        var word = _t_ci(_IntP(unsafe_from_address=aa), _IntP(unsafe_from_address=pp), _F64P(unsafe_from_address=ff))
         _IntP(unsafe_from_address=result)[] = word
         return 0
     except problem:
