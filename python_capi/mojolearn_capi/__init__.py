@@ -4,10 +4,10 @@ C++ packages reach it.
 
 Estimators keep scikit-learn's names and signatures (`KMeans(n_clusters=3).fit(X).predict(X)`); `X` is passed to the
 core as it is when it is a dense array of float32, float64, int32 or int64 (C or Fortran order). Outputs are numpy
-arrays when numpy is installed, else `mojolearn_capi.Array` objects (`numpy.asarray` views them without a copy).
+arrays when numpy is installed, else `mojolearn.Array` objects (`numpy.asarray` views them without a copy).
 
-The library is found at import through MOJOLEARN_LIB_DIR (and MOJOLEARN_RUNTIME_LIB_DIR, MOJOLEARN_LIB_NAME for a GPU
-column or the fast mode): see the package README. In `identical` mode, Mojolearn returns the same bits on Apple,
+The package loads the library of the GPU it finds installed and present, else the CPU library; MOJOLEARN_LIB_NAME
+chooses one yourself (a GPU column or the fast mode): see the package README. In `identical` mode, Mojolearn returns the same bits on Apple,
 NVIDIA and AMD GPUs.
 
 Mojolearn is in beta.

@@ -23,6 +23,13 @@ for arg in "$@"; do
     --with-mojolearn-lib-name=*) MOJOLEARN_LIB_NAME="${arg#*=}" ;;
   esac
 done
+# WHICH LIBRARY: adapters/select/mojolearn_select.c, the one place the rule lives for every adapter (an explicit
+# MOJOLEARN_LIB_NAME wins; else the installed identical GPU library whose device is present; else the CPU library;
+# else an error), run here as the program tools/ops/capi_build.sh builds beside the libraries
+if [ -z "$MOJOLEARN_LIB_NAME" ] && [ -n "$MOJOLEARN_LIB_DIR" ] && [ -x "$MOJOLEARN_LIB_DIR/mojolearn_select" ]; then
+  MOJOLEARN_LIB_NAME=$("$MOJOLEARN_LIB_DIR/mojolearn_select" "$MOJOLEARN_LIB_DIR") || {
+    echo "mojolearn configure: no core library this machine can run (above)" >&2; exit 1; }
+fi
 MOJOLEARN_LIB_NAME=${MOJOLEARN_LIB_NAME:-mojolearn_core}
 case "$MOJOLEARN_LIB_NAME" in
   mojolearn_core|mojolearn_core_metal_identical|mojolearn_core_metal_fast|mojolearn_core_sm_[0-9]*_identical|mojolearn_core_sm_[0-9]*_fast|mojolearn_core_gfx[0-9]*_identical|mojolearn_core_gfx[0-9]*_fast) ;;

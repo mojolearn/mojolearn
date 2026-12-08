@@ -286,7 +286,7 @@ static int ml_file(const char *path) {
 static const char *ml_load_error(const char *why) {
     return ml_fail("%s. Set MOJOLEARN_LIB_DIR (the directory of libmojolearn_core), MOJOLEARN_RUNTIME_LIB_DIR (the "
                    "directory of libKGENCompilerRTShared and libAsyncRTMojoBindings, <repo>/.pixi/envs/default/lib) and, "
-                   "for a GPU column or the fast mode, MOJOLEARN_LIB_NAME (mojolearn_core_<target>_<identical|fast>); "
+                   "to choose a column or the fast mode yourself, MOJOLEARN_LIB_NAME (mojolearn_core_<target>_<identical|fast>); "
                    "see lean/README.md", why);
 }
 
@@ -317,16 +317,34 @@ static int ml_valid_name(const char *name) {
  * else the refusal text. A failed load is tried again by the next call (the environment may have been fixed). */
 static const char *ml_load_locked(void) {
     if (g_lib != NULL) return NULL;
-    const char *name = getenv("MOJOLEARN_LIB_NAME");
-    if (name == NULL || name[0] == '\0') name = "mojolearn_core";
-    if (strlen(name) >= ML_NAME_CAP || !ml_valid_name(name)) {
+    const char *explicit_name = getenv("MOJOLEARN_LIB_NAME");
+    if (explicit_name && explicit_name[0] && (strlen(explicit_name) >= ML_NAME_CAP || !ml_valid_name(explicit_name))) {
         char why[ML_NAME_CAP + 128];
         snprintf(why, sizeof why, "MOJOLEARN_LIB_NAME '%.200s' is not a core library name (mojolearn_core, or "
-                 "mojolearn_core_<target>_<identical|fast>)", name);
+                 "mojolearn_core_<target>_<identical|fast>)", explicit_name);
         return ml_load_error(why);
     }
     const char *libdir = getenv("MOJOLEARN_LIB_DIR");
     if (libdir == NULL || libdir[0] == '\0') return ml_load_error("MOJOLEARN_LIB_DIR is not set");
+    /* WHICH LIBRARY: adapters/select/mojolearn_select.c, the one place the rule lives for every adapter (an explicit
+     * MOJOLEARN_LIB_NAME wins; else the installed identical GPU library whose device is present; else the CPU
+     * library; else an error), through libmojolearn_select in the library directory */
+    static char chosen[4096];
+    const char *name = (explicit_name && explicit_name[0]) ? explicit_name : "mojolearn_core";
+    {
+        char spath[ML_PATH_CAP];
+        snprintf(spath, sizeof spath, "%s/libmojolearn_select%s", libdir, ML_EXT);
+        if (ml_file(spath)) {
+            void *sel = dlopen(spath, RTLD_NOW | RTLD_LOCAL);
+            int64_t (*fn)(const char *, const char *, char *, int64_t) =
+                sel ? (int64_t (*)(const char *, const char *, char *, int64_t))dlsym(sel, "mojolearn_select_library")
+                    : NULL;
+            if (fn == NULL) return ml_load_error("libmojolearn_select cannot be opened or has no mojolearn_select_library");
+            if (fn(libdir, explicit_name ? explicit_name : "", chosen, (int64_t)sizeof chosen) != 0)
+                return ml_fail("%s", chosen);
+            name = chosen;
+        }
+    }
     const char *rtdir = getenv("MOJOLEARN_RUNTIME_LIB_DIR");
     int rt_required = rtdir != NULL && rtdir[0] != '\0';
     if (!rt_required) rtdir = libdir;

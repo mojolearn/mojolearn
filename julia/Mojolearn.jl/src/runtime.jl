@@ -272,7 +272,7 @@ const _LIB_NAME = r"^mojolearn_core(_(metal|sm_[0-9]+|gfx[0-9]+)_(identical|fast
 function _load_error(why::AbstractString)
     error("Mojolearn: $why. Set MOJOLEARN_LIB_DIR (the directory of libmojolearn_core), MOJOLEARN_RUNTIME_LIB_DIR " *
           "(the directory of libKGENCompilerRTShared and libAsyncRTMojoBindings, <repo>/.pixi/envs/default/lib) and, " *
-          "for a GPU column or the fast mode, MOJOLEARN_LIB_NAME (mojolearn_core_<target>_<identical|fast>); see the " *
+          "to choose a column or the fast mode yourself, MOJOLEARN_LIB_NAME (mojolearn_core_<target>_<identical|fast>); see the " *
           "package README")
 end
 
@@ -294,15 +294,33 @@ end
 # path, libKGENCompilerRTShared before libAsyncRTMojoBindings (which links it), and the core's @rpath / DT_NEEDED
 # entries then match the images already loaded (dyld by install name, glibc by SONAME), as Julia's own JLL packages
 # load their dependencies. Then the core library of the chosen column, and every C entry resolved once.
+# WHICH LIBRARY: adapters/select/mojolearn_select.c, the one place the rule lives for every adapter (an explicit
+# MOJOLEARN_LIB_NAME wins; else the installed identical GPU library whose device is present; else the CPU library; else
+# an error), reached through libmojolearn_select in MOJOLEARN_LIB_DIR (tools/ops/capi_build.sh builds it beside the
+# core libraries with the columns.json it reads). Once, at load.
+function _choose_library(libdir::AbstractString, explicit::AbstractString)
+    path = joinpath(libdir, "libmojolearn_select." * Libdl.dlext)
+    isfile(path) || return isempty(explicit) ? "mojolearn_core" : explicit
+    sel = _dlopen(path)
+    fn = Libdl.dlsym(sel, :mojolearn_select_library)
+    out = zeros(UInt8, 4096)
+    rc = ccall(fn, Int64, (Cstring, Cstring, Ptr{UInt8}, Int64), libdir, explicit, out, length(out))
+    text = unsafe_string(pointer(out))
+    rc == 0 || error(text)
+    return text
+end
+
 function _load_library()
     _LIB[] == C_NULL || return nothing
     libdir = get(ENV, "MOJOLEARN_LIB_DIR", "")
     rtdir = get(ENV, "MOJOLEARN_RUNTIME_LIB_DIR", "")
-    name = get(ENV, "MOJOLEARN_LIB_NAME", "mojolearn_core")
+    explicit = get(ENV, "MOJOLEARN_LIB_NAME", "")
     isempty(libdir) && _load_error("MOJOLEARN_LIB_DIR is not set")
     isempty(rtdir) && _load_error("MOJOLEARN_RUNTIME_LIB_DIR is not set")
-    occursin(_LIB_NAME, name) || _load_error("MOJOLEARN_LIB_NAME '$name' is not a core library name " *
-                                             "(mojolearn_core, or mojolearn_core_<target>_<identical|fast>)")
+    isempty(explicit) || occursin(_LIB_NAME, explicit) ||
+        _load_error("MOJOLEARN_LIB_NAME '$explicit' is not a core library name " *
+                    "(mojolearn_core, or mojolearn_core_<target>_<identical|fast>)")
+    name = _choose_library(libdir, explicit)
     for rt in ("libKGENCompilerRTShared", "libAsyncRTMojoBindings")
         path = joinpath(rtdir, rt * "." * Libdl.dlext)
         isfile(path) || _load_error("no $rt.$(Libdl.dlext) in MOJOLEARN_RUNTIME_LIB_DIR ($rtdir)")
@@ -2803,7 +2821,8 @@ model_format(path::AbstractString) = model_format(read(path))
 
 The column every model of this session runs on: the loaded core library's `device` (`:cpu` or `:gpu`), `vendor`
 (`:cpu`, `:metal`, `:cuda` or `:hip`) and `numeric_mode` (`:identical` or `:fast`). The library is chosen when the
-package loads, by MOJOLEARN_LIB_NAME (default: the CPU column, identical).
+package loads: MOJOLEARN_LIB_NAME when set, else the installed `identical` GPU library whose device is present, else
+the CPU column.
 """
 mojolearn_column() = _COLUMN[]
 

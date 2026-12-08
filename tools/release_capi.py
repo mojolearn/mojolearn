@@ -340,7 +340,7 @@ class Release:
         modes = (self.args.modes or "identical,fast").split(",")
         cmd = [PY, "tools/ops/capi_wheel.py", "smoke", "--wheels", self.dist("macos"), "--out", out,
                "--column", "mojolearn_core", "--column", "mojolearn_core_metal_identical", "--full",
-               "--verify-must-pass"]
+               "--verify-must-pass", "--expect-auto", "mojolearn_core_metal_identical"]
         if "fast" in modes:
             cmd += ["--import-column", "mojolearn_core_metal_fast"]
         run(cmd, self.rel / "logs" / "smoke-macos.log")
@@ -433,7 +433,9 @@ class Release:
         st = self.state["steps"].get(step) or {}
         logs = self.rel / "logs"
         env = ["CAPI_CANDIDATE_TAG=" + self.candidate_tag, "CAPI_COLUMNS=" + ",".join(GATE_COLUMNS[vendor]),
-               "CAPI_REPO=" + REPO]
+               "CAPI_REPO=" + REPO,
+               # the library choice with no MOJOLEARN_LIB_NAME: the held NVIDIA pod is an L40S (sm_89), AMD an MI300X
+               "CAPI_EXPECT_AUTO=" + GATE_COLUMNS[vendor][0]]
         if not st.get("tag"):
             if vendor == "nvidia":
                 run(["bash", "tools/nvidia_central.sh", "sync", GATE_LANE, ROOT], logs / "gate-nvidia-sync.log", env=self.orch)

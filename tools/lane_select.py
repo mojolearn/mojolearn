@@ -212,8 +212,9 @@ HARNESS_RUNTIME_IMPORTS = (
 #: Whole files that only orchestrate: the bounded, disposable cell workers.
 VERIFY_ORCHESTRATION_FILES = (
     os.path.join(PKG, "_verify_worker.py"),
-    # the core, memory and task allocation and the lanes' planning costs (rel-fix-3): worker counts and limits only
-    os.path.join(PKG, "_allocation.py"),
+    # the core, memory and task allocation and the lanes' planning costs (rel-fix-3): worker counts and limits only;
+    # tools/ops/allocation.py since 2026-12-08 (moved out of the old package by lane old-python-tools)
+    os.path.join("tools", "ops", "allocation.py"),
 )
 VERIFY_ALL = os.path.join(PKG, "_verify_all.py")
 #: The definitions of `_verify_all.py` that only orchestrate or report. NOT here (they feed bytes or

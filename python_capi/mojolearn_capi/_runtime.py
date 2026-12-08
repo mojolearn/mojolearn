@@ -193,9 +193,9 @@ class LibraryError(ImportError):
 
 def _load_error(why):
     return LibraryError(
-        "mojolearn_capi: %s. Set MOJOLEARN_LIB_DIR (the directory of libmojolearn_core; default: the package's lib/ "
+        "mojolearn: %s. Set MOJOLEARN_LIB_DIR (the directory of libmojolearn_core; default: the package's lib/ "
         "directory), MOJOLEARN_RUNTIME_LIB_DIR (the directory of libKGENCompilerRTShared and libAsyncRTMojoBindings, "
-        "<repo>/.pixi/envs/default/lib; default: MOJOLEARN_LIB_DIR) and, for a GPU column or the fast mode, "
+        "<repo>/.pixi/envs/default/lib; default: MOJOLEARN_LIB_DIR) and, to choose a column or the fast mode yourself, "
         "MOJOLEARN_LIB_NAME (mojolearn_core_<target>_<identical|fast>); see python_capi/README.md" % why)
 
 
@@ -222,17 +222,39 @@ def _open(path):
         raise _load_error("cannot open %s: %s" % (path, e)) from None
 
 
+def _choose(libdir, explicit):
+    """WHICH LIBRARY: adapters/select/mojolearn_select.c, the one place the rule lives for every adapter (an explicit
+    name wins; else the installed identical GPU library whose device is present; else the CPU library; else an error),
+    reached through libmojolearn_select beside the core libraries. Called once, at import."""
+    path = os.path.join(libdir, "libmojolearn_select" + _ext())
+    if not os.path.isfile(path):
+        # a directory without the selector (a hand-made one): only an explicit choice or the CPU library is possible
+        return explicit or "mojolearn_core"
+    sel = _open(path)
+    fn = sel.mojolearn_select_library
+    fn.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_int64]
+    fn.restype = ctypes.c_int64
+    out = ctypes.create_string_buffer(4096)
+    rc = fn(libdir.encode(), (explicit or "").encode(), out, len(out))
+    text = out.value.decode(errors="replace")
+    if rc != 0:
+        raise LibraryError(text)
+    return text
+
+
 def _load():
-    """The core library of the chosen column, its two Mojo runtime libraries opened FIRST by full path (the core names
-    them as @rpath / DT_NEEDED entries, which then match the images already loaded, as the Julia adapter does)."""
+    """The core library of the chosen column (`_choose`), its two Mojo runtime libraries opened FIRST by full path (the
+    core names them as @rpath / DT_NEEDED entries, which then match the images already loaded, as the Julia adapter
+    does)."""
     here = os.path.dirname(os.path.abspath(__file__))
     libdir = os.environ.get("MOJOLEARN_LIB_DIR") or os.path.join(here, "lib")
     rtdir_given = os.environ.get("MOJOLEARN_RUNTIME_LIB_DIR")
     rtdir = rtdir_given or libdir
-    name = os.environ.get("MOJOLEARN_LIB_NAME", "mojolearn_core")
-    if not _LIB_NAME.match(name):
+    explicit = os.environ.get("MOJOLEARN_LIB_NAME", "")
+    if explicit and not _LIB_NAME.match(explicit):
         raise _load_error("MOJOLEARN_LIB_NAME %r is not a core library name (mojolearn_core, or "
-                          "mojolearn_core_<target>_<identical|fast>)" % name)
+                          "mojolearn_core_<target>_<identical|fast>)" % explicit)
+    name = _choose(libdir, explicit)
     runtime = []
     for rt in ("libKGENCompilerRTShared", "libAsyncRTMojoBindings"):
         path = os.path.join(rtdir, rt + _ext())
@@ -626,7 +648,8 @@ _COLUMN = _read_column()
 def column():
     """The column every estimator of this process runs on: the loaded core library's `device` ('cpu' or 'gpu'),
     `vendor` ('cpu', 'metal', 'cuda' or 'hip'), `numeric_mode` ('identical' or 'fast') and the library's name. The
-    library is chosen at import by MOJOLEARN_LIB_NAME (default: the CPU column, identical)."""
+    library is chosen at import: MOJOLEARN_LIB_NAME when set, else the installed `identical` GPU library whose device
+    is present, else the CPU column."""
     return dict(_COLUMN)
 
 
@@ -2170,7 +2193,7 @@ def _arg_form(v, form, text=None):
             return v
         # (the object's arrays only: a count or a name it also carries is no array of the list)
         return {k: x for k, x in items if not k.startswith("_") and hasattr(x, "shape")}
-    raise ValueError("mojolearn_capi: no argument form %r" % (form,))
+    raise ValueError("mojolearn:no argument form %r" % (form,))
 
 
 def _structured_y(y):
@@ -2599,7 +2622,7 @@ def _function_named(name):
     for table in FUNCTIONS.values():
         if name in table:
             return table[name]
-    raise AttributeError("mojolearn_capi: no function %r in this library" % (name,))
+    raise AttributeError("mojolearn:no function %r in this library" % (name,))
 
 
 def _field_method(field):
@@ -2753,7 +2776,7 @@ class _Method:
             names = tuple(f[0] for f in fields)
             self.result_object = (type(cls_name, (_ResultObject,), {"__slots__": names, "__module__": __name__}),
                                   tuple((f[0], f[0].encode("utf-8"), f[1], f[2]) for f in fields))
-        self.refused = "RuntimeError: mojolearn_capi: the package is not loaded"
+        self.refused = "RuntimeError: mojolearn: the package is not loaded"
 
     def resolve(self):
         op, fo, inputs, output, od, role, query = (c_int64() for _ in range(7))
@@ -3153,7 +3176,7 @@ def _answer_form(value, form, *args):
             path = paths[0] if isinstance(paths, (list, tuple)) else str(paths)
             return _wp_node(path, data)
         return [_wp_node(p, data[r]) for r, p in enumerate(paths)]
-    raise ValueError("mojolearn_capi: no answer form %r" % (form,))
+    raise ValueError("mojolearn:no answer form %r" % (form,))
 
 
 class _Node:
@@ -3654,7 +3677,7 @@ class _Estimator:
         if cls._CONSTRUCT_INPUT is not None and names[:1] == (cls._CONSTRUCT_INPUT,):
             names = names[1:]  # the data the constructor fits on: not a parameter
         if tuple(names) != tuple(cls._PARAMS):
-            raise TypeError("mojolearn_capi: %s.__init__ takes %s, its parameter table %s"
+            raise TypeError("mojolearn:%s.__init__ takes %s, its parameter table %s"
                             % (cls.__name__, names, cls._PARAMS))
         positional = code.co_varnames[1:code.co_argcount]
         defaults = dict(zip(positional[len(positional) - len(init.__defaults__ or ()):], init.__defaults__ or ()))
@@ -5110,7 +5133,7 @@ class _Estimator:
     def load_bytes(cls, data, *, device=None):
         """An estimator from the bytes of its model file (``load`` reads them from a path). The file's class is
         checked by the core: a file of another class is refused in its words (ABI 14, core-state row 21:
-        mojolearn_model_load_as; ``mojolearn_capi.load_model`` loads any file as its own class)."""
+        mojolearn_model_load_as; ``mojolearn.load_model`` loads any file as its own class)."""
         family, state = _model_load_state(data, device, cls._NAME_B if cls is not _Estimator else None)
         # the parameters as the file holds them (scikit-learn's get_params of the loaded model): read once
         return _wrap_state(family, state, cls if cls is not _Estimator else None)
@@ -5354,7 +5377,7 @@ class _Function:
         self.out_kinds = ()
         self.plain = ()
         self.lock = _FUNCTION_LOCK
-        self.refused = "RuntimeError: mojolearn_capi: the package is not loaded"
+        self.refused = "RuntimeError: mojolearn: the package is not loaded"
 
     def resolve(self):
         fid = c_int64(-1)
@@ -5462,7 +5485,7 @@ def _out_buffer(obj, key):
     dense C order and writable: nothing is copied back."""
     ai = getattr(obj, "__array_interface__", None)
     if ai is None:
-        raise TypeError("%s must be an array (an object with __array_interface__: a numpy array, a mojolearn_capi "
+        raise TypeError("%s must be an array (an object with __array_interface__: a numpy array, a mojolearn "
                         "Array)" % key)
     data = ai.get("data")
     shape = tuple(ai["shape"])

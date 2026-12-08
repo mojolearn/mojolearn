@@ -9,14 +9,13 @@ The suite runs on every core with pytest-xdist (`-n <workers> --dist loadfile`:
 each test file stays in one worker process, so module fixtures and module
 state behave as in one process). Workers default to the cores this process
 may use; MOJOLEARN_TEST_WORKERS overrides it and MOJOLEARN_TEST_WORKERS=1 is
-the old serial run. Tests marked `serial` (bindings/pytest.ini) are left out of
+the old serial run. Tests marked `serial` are left out of
 the parallel pass and run afterwards in one process. Without pytest-xdist in
 the environment the run is serial and says so.
 
-bindings/mojolearn/tests/conftest.py adds two switches: MOJOLEARN_TEST_SLOW=0
-deselects the tests marked `slow` (kept by default), and
-MOJOLEARN_TEST_DURATIONS_DIR=<dir> records every test's duration for
-tools/test_duration_report.py. MOJOLEARN_TEST_ORDER=<tsv> (that tool's
+The suite is python_capi/tests (the shipped Python adapter over the C library; since 2026-12-08 never the old
+package's tests). MOJOLEARN_TEST_DURATIONS_DIR=<dir> keeps the per-test duration report of
+tools/test_duration_report.py when the suite's conftest records it. MOJOLEARN_TEST_ORDER=<tsv> (that tool's
 `--tsv` output from an earlier run) hands the parallel pass its files heaviest
 first, so a long file starts at once instead of finishing last; files the tsv
 does not name follow in their usual order.
@@ -140,7 +139,12 @@ def write_duration_report(directory, workers):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--tests-root', type=Path, default=ROOT / 'bindings/mojolearn/tests')
+    # THE SUITE IS THE SHIPPED PACKAGE'S (lane old-python-release, 2026-12-08; Andrew: "DO NOT USE OLD PYTHON ONLY
+    # CODE"): python_capi/tests, the Python adapter over the C library, never the old package's bindings/mojolearn/tests.
+    # The library comes from MOJOLEARN_LIB_DIR (default: the checkout's build/capi, tools/ops/capi_build.sh) and its
+    # runtime from MOJOLEARN_RUNTIME_LIB_DIR (default: the pixi environment's lib); the adapter's loader chooses the
+    # column there (adapters/select/mojolearn_select.c) unless MOJOLEARN_LIB_NAME names one.
+    ap.add_argument('--tests-root', type=Path, default=ROOT / 'python_capi/tests')
     ap.add_argument('--plan', action='store_true')
     ap.add_argument('--installed', action='store_true',
                     help='test installed runtime while retaining source test paths; no package files modified')
@@ -160,8 +164,11 @@ def main(argv=None):
         return subprocess.call([sys.executable, '-I', '-c', INSTALLED_BOOTSTRAP, str(args.tests_root),
                                 '-q', '--import-mode=importlib',
                                 *map(str, suites['pytest']), *pytest_args])
+    os.environ.setdefault('MOJOLEARN_LIB_DIR', str(ROOT / 'build' / 'capi'))
+    os.environ.setdefault('MOJOLEARN_RUNTIME_LIB_DIR', str(ROOT / '.pixi' / 'envs' / 'default' / 'lib'))
     durations = durations_dir()
     files = [str(p) for p in suites['pytest']]
+    rootdir = args.tests_root.resolve().parent   # python_capi/: its pyproject.toml holds the pytest settings
     pytest = [sys.executable, '-m', 'pytest', '-q']
     workers = worker_count()
     # The slowest tests are printed at the end of every run (Andrew, 2026-11-06: the suite's heavy tail is
@@ -172,12 +179,12 @@ def main(argv=None):
         pytest_args = ['--durations', slowest_n, '--durations-min', '0.5', *pytest_args]
     have_xdist = importlib.util.find_spec('xdist') is not None
     if user_chose_workers(pytest_args) or workers == 1:
-        rc = subprocess.call([*pytest, *files, *pytest_args], cwd=ROOT / 'bindings')
+        rc = subprocess.call([*pytest, *files, *pytest_args], cwd=rootdir)
         write_duration_report(durations, 1)
         return rc
     if not have_xdist:
         print('pytest-xdist is not installed in this environment; running serially', flush=True)
-        rc = subprocess.call([*pytest, *files, *pytest_args], cwd=ROOT / 'bindings')
+        rc = subprocess.call([*pytest, *files, *pytest_args], cwd=rootdir)
         write_duration_report(durations, 1)
         return rc
     serial = [str(p) for p in serial_files(suites['pytest'])]
@@ -187,13 +194,13 @@ def main(argv=None):
         print(f'parallel pass order: heaviest first from {order}', flush=True)
     print(f'parallel pass: {workers} workers, --dist loadfile; serial pass: {len(serial)} file(s)', flush=True)
     rc = subprocess.call([*pytest, '-n', str(workers), '--dist', 'loadfile', '-m', 'not serial',
-                          *files, *pytest_args], cwd=ROOT / 'bindings')
+                          *files, *pytest_args], cwd=rootdir)
     if not serial:
         write_duration_report(durations, workers)
         return rc
     print('serial pass: tests marked serial, one process', flush=True)
     rc_serial = subprocess.call([*pytest, '-p', 'no:xdist', '-m', 'serial', *serial, *pytest_args],
-                                cwd=ROOT / 'bindings')
+                                cwd=rootdir)
     if rc_serial == 5:  # no test selected: the files only mention the mark
         rc_serial = 0
     write_duration_report(durations, workers)

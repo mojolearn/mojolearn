@@ -5476,15 +5476,19 @@ def dispatch_lines(finishes, hooks):
     return out
 
 
-VERSION_FILE = REPO / "bindings" / "mojolearn" / "_version.py"
+# THE ONE PLACE OF THE VERSION (lane old-python-release, 2026-12-08): capi/VERSION, one line; it replaces the old
+# package's bindings/mojolearn/_version.py (tools/release_capi.py freeze-version writes it; every adapter's version
+# comes from the manifest this writes)
+VERSION_FILE = REPO / "capi" / "VERSION"
+_VERSION_RE = re.compile(r"^\d+\.\d+\.\d+((a|b|rc)\d+)?$")
 
 
 def package_version():
-    """The package version, bindings/mojolearn/_version.py `__version__` (read, never imported; one place)."""
-    found = re.search(r'^__version__\s*=\s*"([^"]+)"', VERSION_FILE.read_text(), re.M) if VERSION_FILE.exists() else None
-    if not found:
-        raise SchemaError("bindings/mojolearn/_version.py has no __version__ = \"x.y.z\" line")
-    return found.group(1)
+    """The package version: capi/VERSION, one line (read, never imported; one place)."""
+    text = VERSION_FILE.read_text().strip() if VERSION_FILE.exists() else ""
+    if not _VERSION_RE.match(text):
+        raise SchemaError("capi/VERSION must hold one version line like 0.9.1, not %r" % text[:40])
+    return text
 
 
 def mojo_text(estimators, digest):
@@ -5507,7 +5511,7 @@ def mojo_text(estimators, digest):
     out.append("# The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).")
     out.append("comptime SCHEMA_HASH = %d" % digest)
     # lane P3-F9 SHARED NEED 8: the package version (core/runtime_fn_entry.mojo's runtime_report "version")
-    out.append("# The package version (bindings/mojolearn/_version.py __version__; lane P3-F9).")
+    out.append("# The package version (capi/VERSION; lane P3-F9).")
     out.append("comptime SCHEMA_PACKAGE_VERSION: StaticString = %s" % mojo_str(package_version()))
     out.append("# The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the")
     out.append("# files the JSON names.")

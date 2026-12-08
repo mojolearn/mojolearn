@@ -10,8 +10,9 @@
 #   MOJOLEARN_LIB_DIR          the directory holding libmojolearn_core.so (Linux) or .dylib (macOS)
 #   MOJOLEARN_RUNTIME_LIB_DIR  the directory holding the Mojo runtime libraries libmojolearn_core links by @rpath
 #                              (libKGENCompilerRTShared, libAsyncRTMojoBindings): <repo>/.pixi/envs/default/lib
-#   MOJOLEARN_LIB_NAME         (optional) the core library: mojolearn_core (default: the CPU column, identical) or
-#                              mojolearn_core_<target>_<identical|fast> (a GPU column): every model of a program
+#   MOJOLEARN_LIB_NAME         (optional) the core library: mojolearn_core or mojolearn_core_<target>_<identical|fast>
+#                              (default: the one MOJOLEARN_LIB_DIR/mojolearn_select chooses: the present GPU's
+#                              identical library, else the CPU column): every model of a program
 #                              linked against it runs on that column (mojolearn::column() answers which)
 # Both library directories are written into the program as run-time search paths (rpath).
 cmake_minimum_required(VERSION 3.20)
@@ -25,8 +26,18 @@ set(MOJOLEARN_CAPI_DIR "$ENV{MOJOLEARN_CAPI_DIR}" CACHE PATH "the directory of m
 set(MOJOLEARN_LIB_DIR "$ENV{MOJOLEARN_LIB_DIR}" CACHE PATH "the directory of libmojolearn_core")
 set(MOJOLEARN_RUNTIME_LIB_DIR "$ENV{MOJOLEARN_RUNTIME_LIB_DIR}" CACHE PATH
     "the directory of libKGENCompilerRTShared and libAsyncRTMojoBindings")
+# WHICH LIBRARY: adapters/select/mojolearn_select.c, the one place the rule lives for every adapter (an explicit
+# MOJOLEARN_LIB_NAME wins; else the installed identical GPU library whose device is present; else the CPU library;
+# else an error), run here as the program tools/ops/capi_build.sh builds beside the libraries
 if(NOT "$ENV{MOJOLEARN_LIB_NAME}" STREQUAL "")
   set(_mojolearn_lib_name "$ENV{MOJOLEARN_LIB_NAME}")
+elseif(NOT "${MOJOLEARN_LIB_DIR}" STREQUAL "" AND EXISTS "${MOJOLEARN_LIB_DIR}/mojolearn_select")
+  execute_process(COMMAND "${MOJOLEARN_LIB_DIR}/mojolearn_select" "${MOJOLEARN_LIB_DIR}"
+                  OUTPUT_VARIABLE _mojolearn_lib_name ERROR_VARIABLE _mojolearn_select_error
+                  RESULT_VARIABLE _mojolearn_select_rc OUTPUT_STRIP_TRAILING_WHITESPACE)
+  if(NOT _mojolearn_select_rc EQUAL 0)
+    message(FATAL_ERROR "mojolearn C++: ${_mojolearn_select_error}")
+  endif()
 else()
   set(_mojolearn_lib_name "mojolearn_core")
 endif()

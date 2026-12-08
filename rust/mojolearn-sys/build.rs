@@ -62,7 +62,22 @@ fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     let lib_dir = var("MOJOLEARN_LIB_DIR").unwrap_or_else(|| fail("MOJOLEARN_LIB_DIR is not set"));
     let runtime_dir = var("MOJOLEARN_RUNTIME_LIB_DIR").unwrap_or_else(|| fail("MOJOLEARN_RUNTIME_LIB_DIR is not set"));
-    let lib_name = var("MOJOLEARN_LIB_NAME").unwrap_or_else(|| "mojolearn_core".to_owned());
+    // a library installed or removed changes the choice below
+    println!("cargo:rerun-if-changed={lib_dir}/columns.json");
+    // WHICH LIBRARY: adapters/select/mojolearn_select.c, the one place the rule lives for every adapter (an explicit
+    // MOJOLEARN_LIB_NAME wins; else the installed identical GPU library whose device is present; else the CPU library;
+    // else an error), run here as the program tools/ops/capi_build.sh builds beside the libraries
+    let lib_name = var("MOJOLEARN_LIB_NAME").unwrap_or_else(|| {
+        let select = Path::new(&lib_dir).join("mojolearn_select");
+        if !select.is_file() {
+            return "mojolearn_core".to_owned();
+        }
+        match std::process::Command::new(&select).arg(&lib_dir).output() {
+            Ok(out) if out.status.success() => String::from_utf8_lossy(&out.stdout).trim().to_owned(),
+            Ok(out) => fail(String::from_utf8_lossy(&out.stderr).trim()),
+            Err(e) => fail(&format!("cannot run {}: {e}", select.display())),
+        }
+    });
     if !is_core_name(&lib_name) {
         fail(&format!(
             "MOJOLEARN_LIB_NAME '{lib_name}' is not a core library name (mojolearn_core, or \

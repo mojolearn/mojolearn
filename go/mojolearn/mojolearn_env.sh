@@ -12,8 +12,9 @@
 #     MOJOLEARN_LIB_DIR          the directory of libmojolearn_core (.so or .dylib)
 #     MOJOLEARN_RUNTIME_LIB_DIR  the directory of libKGENCompilerRTShared and libAsyncRTMojoBindings, which
 #                                libmojolearn_core finds through the rpaths of the program that loads it
-#     MOJOLEARN_LIB_NAME         optional: the library to link, default mojolearn_core (the CPU column);
-#                                a GPU column is mojolearn_core_<target>_<mode>, e.g. mojolearn_core_sm_89_identical
+#     MOJOLEARN_LIB_NAME         optional: the library to link, e.g. mojolearn_core_sm_89_identical; default: the one
+#                                $MOJOLEARN_LIB_DIR/mojolearn_select chooses (the present GPU's identical library,
+#                                else the CPU column mojolearn_core)
 #
 # The result is
 #     CGO_ENABLED=1
@@ -23,7 +24,14 @@
 # (directories without spaces: the go tool splits these variables at spaces).
 
 mojolearn_go_env() {
-    _ml_name="${MOJOLEARN_LIB_NAME:-mojolearn_core}"
+    # WHICH LIBRARY: adapters/select/mojolearn_select.c, the one place the rule lives for every adapter (an explicit
+    # MOJOLEARN_LIB_NAME wins; else the installed identical GPU library whose device is present; else the CPU library;
+    # else an error), run as the program tools/ops/capi_build.sh builds beside the libraries
+    _ml_name="${MOJOLEARN_LIB_NAME:-}"
+    if [ -z "$_ml_name" ] && [ -n "${MOJOLEARN_LIB_DIR:-}" ] && [ -x "$MOJOLEARN_LIB_DIR/mojolearn_select" ]; then
+        _ml_name=$("$MOJOLEARN_LIB_DIR/mojolearn_select" "$MOJOLEARN_LIB_DIR") || return 1
+    fi
+    _ml_name="${_ml_name:-mojolearn_core}"
     if [ -z "${MOJOLEARN_CAPI_DIR:-}" ] || [ ! -f "$MOJOLEARN_CAPI_DIR/mojolearn_core.h" ]; then
         echo "mojolearn: set MOJOLEARN_CAPI_DIR to the directory of mojolearn_core.h (the repository's capi/)" >&2
         return 1

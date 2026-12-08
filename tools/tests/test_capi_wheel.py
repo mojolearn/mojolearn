@@ -39,7 +39,23 @@ def test_a_door_of_the_old_package_is_refused(tmp_path):
 def test_a_module_that_is_not_the_adapters_is_refused(tmp_path):
     w = wheel(tmp_path, "mojolearn-amd", {"mojolearn/_extra.py": b"x = 1\n"}, ["mojolearn-core==9.9.9"])
     problems, _ = W.audit_one(w, "9.9.9")
-    assert any("_extra.py is not a module of the adapter" in p for p in problems)
+    assert any("_extra.py is not a file of the package" in p for p in problems)
+
+
+def test_the_columns_file_has_one_column_per_line(tmp_path):
+    # the C selector (adapters/select/mojolearn_select.c) reads columns.json line by line
+    rows = [{"library": "mojolearn_core", "file": "libmojolearn_core.so", "project": "mojolearn-core",
+             "target": "host", "vendor": "cpu", "numeric_mode": "identical", "sha256": "0" * 64},
+            {"library": "mojolearn_core_sm_89_identical", "file": "libmojolearn_core_sm_89_identical.so",
+             "project": "mojolearn-nvidia", "target": "sm_89", "vendor": "cuda", "numeric_mode": "identical",
+             "sha256": "1" * 64}]
+    text = W.columns_text("9.9.9", "linux", rows)
+    import json
+    assert [c["library"] for c in json.loads(text)["columns"]] == ["mojolearn_core", "mojolearn_core_sm_89_identical"]
+    for r in rows:
+        line = next(x for x in text.splitlines() if '"library": "%s"' % r["library"] in x)
+        for key in ("library", "file", "target", "vendor", "numeric_mode"):
+            assert '"%s": "%s"' % (key, r[key]) in line
 
 
 def test_bytes_that_differ_from_record_are_refused(tmp_path):

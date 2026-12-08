@@ -1,3 +1,0 @@
-# tools/class_value_read_audit.py: class value reads through the instance attribute door that are meant. One line each:
-# `<path>:<name>  # <reason>`. A line that matches nothing is printed as STALE.
-bindings/host_density_hash_native_pack.mojo:_HOST_ARRAYS  # `_host_fields_hash` runs only under classical_composition_door.mojo host_density_hash (which itself indexes classical_public_layouts[type(model)] at :68 before the call, so the door's layout read cannot miss) and host_bound_hash, both in the host inference context, whose every host class gets its layout from bindings/mojolearn/_host_common.py (:202 an application subclass, :394 the package's host classes); the read is also the host model's exact-class admission (lane PYFIX-E; re-read by AUDIT-PYE, 2026-12-05)
