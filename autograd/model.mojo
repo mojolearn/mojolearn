@@ -3221,6 +3221,10 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
     var Gs0 = dummy_ptr()  # rank 0's shard gradient (n_params + the curve word)
     var part_dev = dummy_ptr()  # the resumed epoch's partial curve sum, one word
     var since_ck = 0
+    var validated = False  # validation_data given (the period's monitor words, as the end of the fit writes them)
+    comptime if planned:
+        if validation:
+            validated = True
     comptime if planned:
         if start_batch >= n_batches:
             raise Error("model fit: the saved batch position " + String(start_batch) + " is past the epoch's "
@@ -3529,7 +3533,7 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
                         ex.download(FP(unsafe_from_address=Int(word.unsafe_ptr())), epoch_tape.value(total), 1)
                         _fit_period_checkpoint(ex, plan, St, cfg, P, s1, s2, s3, three, np_, Pio, Mio, Vio, Wio,
                                                curve, curve_prev, dcurve, resume, start, e, epoch, bi + 1, word[0],
-                                               step, st, monitor, Bool(validation), plateau, plateau_on, plan_shards)
+                                               step, st, monitor, validated, plateau, plateau_on, plan_shards)
             comptime if streamed:
                 # this batch is consumed (its step is queued); then the next batch is read ahead while the device
                 # trains this one. The training state records the consumed position, never the read-ahead.
@@ -3627,7 +3631,7 @@ def _model_fit_state[E: Exec, grouped: Bool, streamed: Bool, adafactor: Bool = F
                 since_ck = 0
                 _fit_period_checkpoint(ex, plan, St, cfg, P, s1, s2, s3, three, np_, Pio, Mio, Vio, Wio, curve,
                                        curve_prev, dcurve, resume, start, e + 1, epoch + 1, 0, Float32(0), step, st,
-                                       monitor, Bool(validation), plateau, plateau_on, plan_shards)
+                                       monitor, validated, plateau, plateau_on, plan_shards)
     if validation:
         var v = validation.value().copy()
         ex.sync()
