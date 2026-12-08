@@ -535,6 +535,7 @@ def param_plan(p):
         "list": bool(p.get("list")),
         "bytes": bool(p.get("bytes")),
         "tuple_texts": tuple_texts(p),
+        "tuple_items_given": bool(p.get("tuple_items")),
     }
 
 
@@ -621,7 +622,8 @@ def method_plan(m):
     # the output list of the rich call: the method's outputs, or (none stated) one output of its output form
     stated_form = output.get("form")
     form_outputs = [output_plan({"name": m.get("name", ""),
-                                 "kind": {"self": "self", "scalar": "scalar"}.get(stated_form, "array")})]
+                                 "kind": {"self": "self", "scalar": "scalar"}.get(stated_form, "array"),
+                                 "dtype": output.get("dtype")})]
     plan = {
         "name": m.get("name", ""),
         "public": m.get("python_name", m.get("name", "")),
@@ -672,8 +674,11 @@ def method_plan(m):
         "output_role": output.get("role"),
         "result_object_given": bool(ro),
         "result_object_class": ro.get("class") if isinstance(ro, dict) else None,
+        "result_object_has_class": isinstance(ro, dict) and "class" in ro,
         "x_dtype": m.get("x_dtype"),
         "ragged": bool(m.get("ragged")),
+        # the ragged inputs' forms ({input: form} as the manifest states them), in its order
+        "ragged_items": list(m["ragged"].items()) if isinstance(m.get("ragged"), dict) else [],
         "arrays_named": bool(m.get("arrays_named")),
         "python_attributes_from": list(m.get("python_attributes_from") or []),
         "takes_weight": any(i["name"] == "sample_weight" for i in inputs),
@@ -864,12 +869,13 @@ def function_plan(f):
                  for s in f.get("signature") or []]
     signature_arrays = {s["name"] for s in signature if s["array"]}
     rc = f.get("result_class") if isinstance(f.get("result_class"), dict) else {}
-    parts = []
+    parts, parts_full = [], []
     for p in rc.get("parts") or []:
         fields = p.get("fields") or {}
         if isinstance(fields, list):
             fields = {x: x for x in fields}
         parts.append((p.get("attribute", ""), list(fields.items())))
+        parts_full.append((p.get("attribute", ""), p.get("class", ""), list(fields.items())))
     return {
         "path": f.get("path", ""),
         "module": f.get("module", ""),
@@ -893,7 +899,15 @@ def function_plan(f):
         "python_required": list(f.get("python_required") or []),
         # the result class's parts: [(attribute, [(field, name)])] (a list of fields names each as itself)
         "result_class_parts": parts,
+        # the result class's name (or None) and its parts with their classes: [(attribute, class, [(field, name)])]
+        "result_class_name": rc.get("name"),
+        "result_class_parts_full": parts_full,
         "signature_forms": signature_forms(f, signature),
+        # the same with each name's keyword-only mark: [(name, form, keyword_only)]
+        "signature_takes": [(name, form, next(s["keyword_only"] for s in signature if s["name"] == name))
+                            for name, form in signature_forms(f, signature)],
+        # offer's `filled_from` over every array and the values without an out= destination
+        "filled_arrays_all": filled_from({"arrays": f.get("arrays") or [], "params": params}),
         # the values the signature names (not an array), in the values' order
         "signature_params": [p.get("name", "") for p in f.get("params") or []
                              if p.get("name", "") in {s["name"] for s in signature if not s["array"]}],
