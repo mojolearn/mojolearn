@@ -4602,7 +4602,7 @@ def estimator_lines(i, e, texts, hooks, finishes):
     if not any(p.get("keep") is False for p in e["params"]):
         # lane wire5-gen (leftovers3 W-LO18): no param drops its value, so the core skips _made_record's scan
         out.append("    e.drops_values = False")
-    if not tree_params_of(e["params"]):
+    if not tree_params_of(e["params"] + [q for m in e["methods"] for q in (m.get("params") or [])]):
         # lane wire5-gen (WIRE_MOVE_CONTRACT.md A4, the CARE flag): no param the core JSON-encodes, lifts into groups or
         # reads as a grid, so a construction / set_params of this estimator skips that pass
         out.append("    e.tree_params = False")
@@ -5773,6 +5773,22 @@ def manifest_body(estimators, functions=(), constants=()):
     out["constants"] = manifest_constants(constants)
     out.update(manifest_verify())
     out["core_words"] = manifest_core_words()
+    out["framework_adapters"] = manifest_framework_adapters()
+    return out
+
+
+def manifest_framework_adapters():
+    """lane wire5-gen (core-formats W4, NOT_IN_CORE rows 37 / 38): the framework front-ends' tables
+    (core/schema/adapters/*.json: AnnData's Scanpy / Squidpy rows, MuData's joint inputs), verbatim by their
+    "adapter" name; the templates generate the front-ends from them (no defaults, renames or choices in any
+    adapter). Absent directory: {} (the schema glob is not recursive, so nothing else reads these files)."""
+    out = {}
+    adapters_dir = SCHEMA_DIR / "adapters"
+    for path in sorted(adapters_dir.glob("*.json")) if adapters_dir.exists() else []:
+        doc = json.loads(path.read_text())
+        if not isinstance(doc, dict) or not isinstance(doc.get("adapter"), str):
+            raise SchemaError("%s: a framework adapter table names its \"adapter\"" % path.relative_to(REPO))
+        out[doc["adapter"]] = doc
     return out
 
 

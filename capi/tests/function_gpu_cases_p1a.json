@@ -14,6 +14,7 @@
      "values": [{"key": "integrand", "kind": "str", "text": "product"}, {"key": "lower", "kind": "numbers", "tuple": [0.0, 0.0]}, {"key": "upper", "kind": "numbers", "tuple": [1.0, 2.0]}, {"key": "n_samples", "kind": "int", "integer": 1000}, {"key": "devices", "kind": "integers", "integers": [0]}],
      "expect": [{"name": "closed_form", "values": [1.0], "tolerance": 1e-6}, {"name": "volume", "values": [2.0], "tolerance": 1e-6}]},
     {"function": "parallel_classical.bootstrap", "fixture": "bindings/parallel_public_native_door.mojo:441-447 (the resample check: numeric_mode None or exactly 'identical')",
+     "column": "gpu_identical",
      "values": [{"key": "numeric_mode", "kind": "str", "text": "fast"}],
      "arrays": [{"key": "data", "dtype": "F64", "rows": 4, "cols": 0, "data": [1.0, 2.0, 3.0, 4.0]}],
      "refusal": "ValueError: parallel resampling requires IDENTICAL numeric mode"},

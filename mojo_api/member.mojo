@@ -78,6 +78,7 @@ from core.member_host_door import (
 )
 # ABI 11 (decision (r), lane W2-CORE's core/member_host_params.mojo: the C API's and this API's one body)
 from core.member_host_params import member_host_param_value, member_host_set_params
+from core.member_host_params import member_host_apply_pending, member_host_pending_drop
 # lane wire-gen2 (lack-a2 W10): the fit's keyword arrays, read by the core's one reading
 from core.member_fit_arrays import member_fit_arrays, FitArraysHeld
 # lane wire-gen2 (contract A10.3): the late-bound member entries (PARALLEL, NN_SCVI), published before a construction
@@ -626,6 +627,8 @@ struct Member(Movable):
         return Member(member_host_clone(self.record))
 
     def __del__(deinit self):
+        # ABI 14 (lane wire5-gen; core-params W6): a replacement waiting for the next fit is freed with this state
+        member_host_pending_drop(self.record)
         if self.state != 0:
             try:
                 var free = MemberCall(self.plan.route, self.state)
@@ -685,6 +688,10 @@ struct Member(Movable):
         if not self.record.named() and len(fit_keys) > 0:
             raise mojo_api_error("fit keywords need a state made by name")
         self.classes_text = List[String]()  # a new fit: the text classes of an earlier one are gone (`fit_text`)
+        # ABI 14 (lane wire5-gen; core-params W5, row 16): a set_params waiting for the next fit takes the state's place
+        # first (one compare when none waits); the call then runs on the state it leaves
+        member_host_apply_pending(self.plan, self.state, self.record, False)
+        call.state = self.state
         # kept on both paths: a fit that raises after the member's own FIT has refitted it (lane AUDIT-STATE)
         var kept = MemberFitKept()
         try:
@@ -782,6 +789,9 @@ struct Member(Movable):
         call.weights = weights
         call.classes = classes
         if operation == MEMBER_OP_PARTIAL_FIT:
+            # ABI 14 (core-params W5): a waiting set_params is refused before a partial_fit, in the core's words
+            member_host_apply_pending(self.plan, self.state, self.record, True)
+            call.state = self.state
             var kept = MemberFitKept()  # kept on both paths, as `_fit` (lane AUDIT-STATE)
             try:
                 member_host_partial_fit(self.plan, self.record, call, List[String](), List[SchemaValue](), kept)

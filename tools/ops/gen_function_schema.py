@@ -112,7 +112,9 @@ ESTIMATOR_CASE_KEYS = {"function", "fixture", "column", "make", "prefit", "value
 ESTIMATOR_MAKE_KEYS = {"estimator", "construct"}
 ESTIMATOR_CONSTRUCT_KEYS = {"param", "kind", "value", "cols"}
 ESTIMATOR_SAME_KEYS = {"method", "arrays", "keywords", "outputs"}
-CASE_COLUMNS = {"any": 0, "gpu": 1}
+#: (lane wire5-gen, fast-refusals WIRING (2): "gpu_identical" a case of a GPU column's IDENTICAL library only: a fast
+#: library admits what it refuses; every case runner skips it on a fast library)
+CASE_COLUMNS = {"any": 0, "gpu": 1, "gpu_identical": 2}
 FUNCTION_REQUIRED = ("name", "python", "doc", "signature", "devices", "modes", "entry", "arrays", "params", "outputs")
 ENTRY_KEYS = {"table", "operation", "host", "device", "layout", "addresses", "ints", "floats", "words"}
 #: core/function_call.mojo FUNCTION_LAYOUT_*
