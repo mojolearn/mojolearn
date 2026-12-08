@@ -144,6 +144,21 @@ static void verify_every_lane(void) {
     CHECK(count > 0, "mojolearn_verify_count answered %lld lanes", (long long)count);
     printf("capi_smoke: verify column device %lld vendor %lld mode %lld schema %lld\n", (long long)column_device,
            (long long)column_vendor, (long long)column_mode, (long long)mojolearn_core_schema_hash());
+    /* (rt-classical) CAPI_SMOKE_VERIFY_EACH=1: every lane run alone first, its name printed and flushed before it
+       runs, so a crash of the whole run (cfcc7709c5: a segfault right after this line, the lanes run in parallel)
+       names its lane */
+    const char *each = getenv("CAPI_SMOKE_VERIFY_EACH");
+    if (each && each[0] == '1') {
+        for (int64_t i = 0; i < count; i++) {
+            char name[512];
+            int64_t length = 0, kind = -1, outcome = -1;
+            char digest[65], text[512];
+            if (mojolearn_verify_name(i, name, (int64_t)sizeof name, &length, &kind) != 0) snprintf(name, sizeof name, "?");
+            printf("capi_smoke: verify alone %lld %s\n", (long long)i, name);
+            fflush(stdout);
+            verify_one(i, 0, &outcome, digest, text, sizeof text);
+        }
+    }
     int64_t result = 0;
     OK(mojolearn_verify_run(MOJOLEARN_VERIFY_ALL, 0, &result));
     if (result == 0) return;

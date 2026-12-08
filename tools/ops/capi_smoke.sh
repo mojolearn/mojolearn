@@ -45,6 +45,11 @@ fi
 # source (2026-12-06: function_smoke.c of 057ac40fde against an ABI 10 header and 23 generated cases, while the tree
 # held ABI 11 and 633 cases). Both programs run; the script's status is the first failure's.
 estimator_rc=0
+# (rt-classical) CAPI_SMOKE_VERIFY_EACH=1 in the caller's environment is passed in: the verify part runs each lane
+# alone first and names it before it runs (a crash of the parallel whole run then names its lane)
+if [ -n "${CAPI_SMOKE_VERIFY_EACH:-}" ]; then
+    keep="$keep CAPI_SMOKE_VERIFY_EACH=$CAPI_SMOKE_VERIFY_EACH"
+fi
 env -i PATH=/usr/bin:/bin $keep "build/capi/capi_smoke_$name" || estimator_rc=$?
 # ABI 9 (lane P3-W1): the function surface's C runner against the same library (capi/tests/function_smoke.c: the
 # r2_score / roc_curve fixture, RESULT handles, the generated function_conformance.h cases); prints
