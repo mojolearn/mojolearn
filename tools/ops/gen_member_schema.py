@@ -631,6 +631,12 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # decision (m): the method's ONE "output" holds 0-based positions (the trees' apply leaves; an "outputs"
                # entry carries its own mark)
                "positions",
+               # lane core-asks (AC-1, adapters4 / genfix4 G4-4): the method's ONE rows "output" is in the MODEL's own
+               # dtype (Sequential predict / predict_proba of a float64 or float16 model; the core answers it in
+               # mojolearn_member_output_form's dtype). The manifest carries it as the output's "dtype_from_block", the
+               # attribute's form for "each read answers its dtype" (one form, not a new one); the typed templates
+               # (plan.method_plan "output_dtype_from_block") then return an any-dtype array
+               "output_dtype_from_block",
                # an input's Python argument name(s) ({"X": ["ID", "TIME"]}, {"y": "durations"}): the signature check reads
                # them as data, the manifest lets an adapter take the keyword (audit-p3-n-surv G-2)
                "input_names",
@@ -2445,6 +2451,14 @@ def check_method(e, m, where):
                              or not OUTPUT_RE.match(m["output"]) or m["output"].startswith(("F32", "F64"))):
         problem(w, "positions takes true, on a method whose one integer \"output\" holds positions (an \"outputs\" "
                    "entry carries its own)")
+    if "output_dtype_from_block" in m and (m["output_dtype_from_block"] is not True
+                                           or not isinstance(m.get("output"), str)
+                                           or not OUTPUT_RE.match(m["output"])
+                                           or not OUTPUT_RE.match(m["output"]).group(2)
+                                           or not m["output"].startswith(("F32", "F64"))):
+        # lane core-asks (AC-1): a real rows output only (the "outputs" form says "dtype": "entry" itself)
+        problem(w, "output_dtype_from_block takes true, on a method whose one floating rows \"output\" is answered in "
+                   "the model's own dtype (an \"outputs\" entry says \"dtype\": \"entry\")")
     if "size_square" in m and (m["size_square"] is not True or m.get("query") is None):
         problem(w, "size_square takes true, on a query method (its dst is d x d, d its op's OUTPUTS width)")
     if not isinstance(m.get("inputs"), list):
@@ -5445,6 +5459,8 @@ def manifest_method(m):
     output["role"] = m.get("role", "values")
     if m.get("positions"):
         output["positions"] = True  # decision (m): 0-based positions (R / Julia convert)
+    if m.get("output_dtype_from_block"):
+        output["dtype_from_block"] = True  # lane core-asks (AC-1, adapters4 G4-4): the output is in the model's dtype
     # audit-p3-n-mixbayes R2-F / audit-a3-python SN3 (W2-GEN): the keywords Python takes by position follow the inputs
     # in "positional" and are not keyword-only
     by_position = list(m.get("python_positional") or [])
