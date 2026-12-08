@@ -844,6 +844,10 @@ def method_go(t, m, var, call_options, record=None):
             # lane wire-gen2 (C60 "same" / "csr"): a *CSR X is answered as a *CSR, a dense X as before
             rt = "Array"
             labels += " A *CSR X is answered as a *CSR (its structure X's or the core's), a dense X as a *Matrix."
+        if m["output_dtype_from_block"]:
+            # adapters4 (genfix4 G4-4): the output in the dtype the core answers (OUTPUTS: the model's own)
+            rt = "Array"
+            labels += " Its dtype is the model's own (a *Matrix[float32], [float64] or [Float16])."
         per = "one row per row of X" if "x" in args else "one row per value of y"
         ylab = " y holds the labels to transform (numbers, or Labels)." if y is not None else ""
         lines.append("// %s returns the Python method %s's output%s, %s.%s%s%s" % (
@@ -917,6 +921,11 @@ def admit_method_go(names, t, m, var, made, call_options):
             # lane adapt2 (nn2b2 W1): the construction's held arrays, no argument
             order.append(("held", None))
             continue
+        if a["held_by"] and not m.get("arrays_named"):
+            # adapters4 (genfix4 G4-2, plan "held_by"): the held arrays of the estimator given as that param
+            # (GradScaler.Step's optimizer), no argument
+            order.append(("held_by", a["held_by"]))
+            continue
         arg = go_arg(a["name"], names, fixed)
         fixed.add(arg)
         if m.get("arrays_named"):
@@ -932,6 +941,7 @@ def admit_method_go(names, t, m, var, made, call_options):
         arrays.append(arg)
         order.append(("one", arg))
     sends = []
+    param_args = {}
     for p in m.get("params") or []:
         if not (p.get("required") or p["name"] in (m.get("python_required") or [])) or p["name"] not in made:
             continue
@@ -939,13 +949,16 @@ def admit_method_go(names, t, m, var, made, call_options):
         fixed.add(formal.split(" ")[0])
         formals.append(formal)
         sends.append(send)
+        param_args[p["name"]] = formal.split(" ")[0]
     if variadic == "named":
         block = "arrs_, keys_ := namedArrays(%s)" % keys
-    elif len([f for f, _ in order if f != "one"]) > 1 or any(f == "held" for f, _ in order):
-        # (lane adapt2: the held arrays and the caller's lists, appended in the declared order)
+    elif len([f for f, _ in order if f != "one"]) > 1 or any(f in ("held", "held_by") for f, _ in order):
+        # (lane adapt2: the held arrays and the caller's lists, appended in the declared order; adapters4: another
+        # estimator's held arrays through heldOf, an estimator param given only as an option passing none)
         parts = ["[]Array{}"]
         for form, arg in order:
-            item = {"held": "e.base().heldArrays()...", "list": "%s..." % arg, "one": arg}[form]
+            item = {"held": "e.base().heldArrays()...", "list": "%s..." % arg, "one": arg,
+                    "held_by": "heldOf(%s)..." % param_args.get(arg, "nil")}[form]
             parts = ["append(%s, %s)" % (parts[0], item)]
         block = "arrs_, keys_ := %s, []string(nil)" % parts[0]
     elif variadic:
@@ -1457,8 +1470,15 @@ def function_go(names, f):
     if filled:
         return filled_function_go(names, f, go, var, filled)
     options, made = option_funcs(names, go, "function %s" % f["path"], f["params"], "Option", "With")
-    lists = any(o.get("list") or o.get("per_item") or o.get("dtype") == "as_item" for o in f["outputs"])
-    out = ["var %s = &function{path: %s%s}" % (var, go_str(f["path"]), ", lists: true" if lists else ""), "",
+    # adapters4 (genfix4 G4-1): a list output is keyed on "list" / "per_item" only (plan `item_list_outputs`); an
+    # output of one RESULT field per key ("fields_by_key", dtype "as_item") is read into its Fields (`byKey`)
+    lists = bool(f["item_list_outputs"])
+    by_key = ", byKey: []string{%s}" % ", ".join(go_str(n) for n in f["by_key_outputs"]) if f["by_key_outputs"] else ""
+    if f["follows"]:
+        # adapters4 (wire6 W6-6): an output allocated in its input's dtype when that is float64 (matmul's product)
+        by_key += ", follows: map[string]string{%s}" % ", ".join("%s: %s" % (go_str(o), go_str(i))
+                                                                for o, i in f["follows"])
+    out = ["var %s = &function{path: %s%s%s}" % (var, go_str(f["path"]), ", lists: true" if lists else "", by_key), "",
            "// %s is %s: %s" % (go, f["path"], sentence(f["doc"]))]
     if docs:
         out.append("// Its arrays: %s." % "; ".join(docs))

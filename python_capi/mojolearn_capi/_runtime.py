@@ -101,6 +101,8 @@ _W = dict({"CLASSES_GIVEN": -2, "LAYOUT_Y_MATRIX": 4096, "LAYOUT_STRIDED": 2048,
            # or-ed into a call's flags; rc MOJOLEARN_NOTICED: success, the call left warnings to read)
            "CALL_NOTICES": 1 << 61, "NOTICED": 3}, **getattr(_K, "CORE_WORDS", {}))
 CLASSES_GIVEN = _W["CLASSES_GIVEN"]
+#: adapters4 (genfix4 G4-4 / genfix5 G5-2): a float16 model's outputs, attributes and RESULT fields in their own dtype
+DTYPE_F16 = _W["DTYPE_F16"]
 CALL_NOTICES = _W["CALL_NOTICES"]
 NOTICED = _W["NOTICED"]
 #: adapters3 (wire6 W6-1, audit-move-a W1): the reserved TEXTS keyword of the caller's column names (old
@@ -155,17 +157,18 @@ LENT_MIN_ELEMENTS = 64
 # element size and the numpy / buffer forms of each dtype word. BF16 has no numpy dtype: its elements travel as their
 # raw 16-bit words (uint16), never converted here (a conversion would be computation)
 _ITEM = {DTYPE_F32: 4, DTYPE_F64: 8, DTYPE_I32: 4, DTYPE_I64: 8, DTYPE_U8: 1, DTYPE_BF16: 2, DTYPE_U32: 4, DTYPE_I8: 1,
-         DTYPE_C64: 8, DTYPE_C128: 16, DTYPE_DATETIME_NS: 8}
+         DTYPE_C64: 8, DTYPE_C128: 16, DTYPE_DATETIME_NS: 8, DTYPE_F16: 2}
+# (adapters4, G4-4 / G5-2: float16 as numpy's float16, "<f2"; before, a float16 answer was given a float64 buffer)
 _TYPESTR = {DTYPE_F32: "<f4", DTYPE_F64: "<f8", DTYPE_I32: "<i4", DTYPE_I64: "<i8", DTYPE_U8: "|u1", DTYPE_BF16: "<u2",
-            DTYPE_U32: "<u4", DTYPE_I8: "|i1", DTYPE_C64: "<c8", DTYPE_C128: "<c16"}
+            DTYPE_U32: "<u4", DTYPE_I8: "|i1", DTYPE_C64: "<c8", DTYPE_C128: "<c16", DTYPE_F16: "<f2"}
 # (no memoryview format for the complex words: without numpy a complex output is its (re, im) pairs, `_empty`)
 _FORMAT = {DTYPE_F32: "f", DTYPE_F64: "d", DTYPE_I32: "i", DTYPE_I64: "q", DTYPE_U8: "B", DTYPE_BF16: "H",
-           DTYPE_U32: "I", DTYPE_I8: "b"}
+           DTYPE_U32: "I", DTYPE_I8: "b", DTYPE_F16: "e"}
 # an __array_interface__ typestr (native little-endian forms) -> the core's dtype word: the four core reals (the X /
 # y / weights rule), and every dtype a function array, an output dst or a given X may carry
 _TYPECODE = {"<f4": DTYPE_F32, "<f8": DTYPE_F64, "<i4": DTYPE_I32, "<i8": DTYPE_I64}
 _ANY_TYPECODE = dict(_TYPECODE, **{"|u1": DTYPE_U8, "<u4": DTYPE_U32, "|i1": DTYPE_I8, "<c8": DTYPE_C64,
-                                   "<c16": DTYPE_C128})
+                                   "<c16": DTYPE_C128, "<f2": DTYPE_F16})
 if sys.byteorder == "big":  # pragma: no cover - the core's buffers are host order; numpy writes ">" on such a host
     _TYPECODE = {k.replace("<", ">"): v for k, v in _TYPECODE.items()}
     _ANY_TYPECODE = {k.replace("<", ">"): v for k, v in _ANY_TYPECODE.items()}
@@ -767,7 +770,9 @@ _FLOATS = (DTYPE_F32, DTYPE_F64)
 #: a function array's manifest dtype names -> the header's dtype words (ABI 11 adds U8, BF16, U32, I8, C64, C128 and
 #: TEXT arrays); an array of no stated dtypes takes the four core reals, as before
 _DTYPE_NAMES = {"F32": DTYPE_F32, "F64": DTYPE_F64, "I32": DTYPE_I32, "I64": DTYPE_I64, "U8": DTYPE_U8,
-                "BF16": DTYPE_BF16, "U32": DTYPE_U32, "I8": DTYPE_I8, "C64": DTYPE_C64, "C128": DTYPE_C128}
+                "BF16": DTYPE_BF16, "U32": DTYPE_U32, "I8": DTYPE_I8, "C64": DTYPE_C64, "C128": DTYPE_C128,
+                # adapters4 (genfix5 G5-2): an array that takes float16 (Sequential's apply_gradients grads) by pointer
+                "F16": DTYPE_F16}
 
 
 # ---- ABI 14 (lane wire5-gen; core-admission rows 1-3, WIRE_MOVE_CONTRACT.md A2): THE STRIDED DESCRIPTOR. An array the
@@ -1817,6 +1822,13 @@ def _held_block(value, name, lift):
             held += list(arrays) if isinstance(arrays, (list, tuple)) else [arrays]
         return held, None, {name: items}
     return items, [(None, a) for a in items], None
+
+
+def _held_of(obj):
+    """adapters4 (genfix4 G4-2, manifest "held_by"): the arrays ANOTHER estimator keeps (an optimizer's params, its
+    `_held`), passed first in a method's block (GradScaler.step(optimizer, ...)); none for an object that keeps none
+    (the core then refuses the step in its words). Selection only: the caller's own buffers, nothing copied."""
+    return getattr(obj, "__dict__", {}).get("_held", ())
 
 
 def _delivered_block(value, key):
@@ -4457,11 +4469,13 @@ class _Function:
                  # params, state outputs
                  "result_class", "texts", "json_text", "states", "ints_exact",
                  # adapters3 (wire6 W6-6): {output: the input whose float64 dtype it is allocated in} (matmul's product)
-                 "follows")
+                 "follows",
+                 # adapters4 (genfix4 G4-1): the outputs that are one RESULT field per key (read_h5ad's elements)
+                 "by_key")
 
     def __init__(self, path, types, result_object=False, json_outputs=(), dtypes=None, lists=None,
                  list_outputs=None, sparse_outputs=(), star=None, result_class=None, texts=None, json_text=(),
-                 states=None, ints_exact=(), follows=None):
+                 states=None, ints_exact=(), follows=None, by_key=()):
         """ABI 11 (lane W2-GEN): `dtypes` {array: its manifest dtype names} (the dtypes passed by pointer as they are;
         an array not named takes the four core reals); `lists` {array: "list" | "named"} (an ARRAY LIST: the caller
         gives a sequence of arrays, or a dict of them for "named"; the key is repeated once per item, or
@@ -4489,6 +4503,7 @@ class _Function:
         self.json_text = frozenset(json_text)
         self.ints_exact = frozenset(ints_exact)  # leftovers3 W-LO12: a list of ints only is INTEGERS
         self.follows = dict(follows or {})
+        self.by_key = frozenset(by_key)
         self.states = dict(states or {})
         self.result_type = None
         self.id = -1
@@ -4707,7 +4722,8 @@ def _function_call(f, arrays, values, outs=()):
                 d_shapes[k] = ctypes.addressof(shape_arr)
             elif f.out_kinds[k] == OUTPUT_KIND_ARRAY and s_dtypes[k] in _DST_CODES and all(e >= 0 for e in ext) \
                     and f.out_names[k] not in f.json_outputs and f.out_names[k] not in f.list_outputs \
-                    and f.out_names[k] not in f.sparse_outputs and f.out_names[k] not in f.states:
+                    and f.out_names[k] not in f.sparse_outputs and f.out_names[k] not in f.states \
+                    and f.out_names[k] not in f.by_key:
                 # ABI 11: a complex / U8 / U32 / I8 / BF16 output too, in its own dtype (BF16 as its raw words)
                 code = s_dtypes[k]
                 follow = f.follows.get(f.out_names[k])
@@ -4745,6 +4761,11 @@ def _function_call(f, arrays, values, outs=()):
                     scalar += 1
                 elif dsts[k] is not None:
                     outputs[k] = dsts[k] if (s_ranks[k] or f.out_names[k] in given) else dsts[k][0]
+                elif f.out_names[k] in f.by_key:
+                    # adapters4 (genfix4 G4-1): one field per key, named by the key, each in its own dtype and rank:
+                    # every RESULT field no other output names, as {name: value} in the RESULT's order
+                    outputs[k] = {name: _result_field(result.value, name) for name in _result_names(result.value)
+                                  if name not in f.out_names} if result.value else {}
                 elif f.out_names[k] in f.list_outputs and result.value:
                     # ABI 11: a "list" / "per_item" output: its fields "<prefix><i>" (or a named item's name) in order
                     outputs[k] = _list_fields(result.value, f.list_outputs[f.out_names[k]])
@@ -4879,7 +4900,9 @@ def _result_field(result, name):
 #: the dtypes an output is written / read in as they are (the four core reals and ABI 11's U8, BF16 (raw words),
 #: U32, I8, C64, C128)
 _DST_CODES = frozenset((DTYPE_F32, DTYPE_F64, DTYPE_I32, DTYPE_I64, DTYPE_U8, DTYPE_BF16, DTYPE_U32, DTYPE_I8,
-                        DTYPE_C64, DTYPE_C128))
+                        DTYPE_C64, DTYPE_C128,
+                        # adapters4 (genfix5 G5-2): a float16 model's RESULT fields in their own dtype
+                        DTYPE_F16))
 #: the RESULT fields the core reserves for notices (W2-CAPI mojolearn_result_notice): never an output
 _RESERVED_FIELDS = frozenset(("notices", "notice_categories"))
 

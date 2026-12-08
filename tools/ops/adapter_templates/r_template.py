@@ -20,7 +20,7 @@ template knows is R's IDIOM only (the tables below): how a class name becomes an
 compatibility aliases the package had before the wrappers were generated (`kmeans_fit`, `random_forest`), and the
 accessor names R users expect (`centers()` as stats::kmeans, `coef()` as stats::lm).
 
-Lane SCHEMA-GEN (spec 3.2 step 5): only what tools/ops/adapter_templates/offer.py offers (less a non-fit method
+Lane SCHEMA-GEN (spec 3.2 step 5): only what tools/ops/adapter_templates/plan.py offers (less a non-fit method
 returning the model: `r_offered`), each left-out item listed in the generated file's header; a generic per offered
 method name the runtime has none for (R_METHOD_NAMES where base R owns the name); a required parameter (C7) has no
 default; "default_number" defaults as Inf / -Inf / NaN; the conformance helper names each case's fixture and lists
@@ -95,8 +95,8 @@ R_PROTOCOL = {"len": "length", "iter": "as.list", "getitem": "[[", "call": "$"}
 # targets or raw), sample_weight, and (lane W2-GEN, offer.KEYWORD_INPUTS) exog, lengths and classes as array-valued
 # keywords of the call (R/model.R `.ml_values`: ARRAY / INTEGERS / TEXTS under the input's name).
 R_INPUTS = {"X", "y", "sample_weight"} | plan.KEYWORD_INPUTS
-# The value forms of the KEYWORD_INPUTS (R/model.R `.ml_values` reads a keyword by these words).
-KEYWORD_INPUT_TYPES = {"exog": "array", "lengths": "integers|array", "classes": "array|list"}
+# (The value forms of the KEYWORD_INPUTS are the plan's, plan.KEYWORD_INPUT_WORDS: adapters4, difference 7; R/model.R
+# `.ml_values` reads a keyword by these words.)
 # The function array dtypes R holds (lane W2-GEN, feature 10): an R double / integer / logical / character vector or
 # array, an R complex vector (C64 / C128), a raw vector (U8); I8 and U32 travel as R integers tagged with their dtype
 # (R/model.R `.ml_function_array`). BF16 has no R form.
@@ -376,7 +376,7 @@ def method_data(m):
     # the keywords' value types, with the array-valued inputs (lane W2-GEN, offer.KEYWORD_INPUTS: exog, lengths,
     # classes travel as named values under the input's name)
     types = [(q["name"], q["value"]) for q in m["params"]]
-    types += [(n, KEYWORD_INPUT_TYPES[n]) for n in m["keyword_inputs"]]
+    types += list(m["keyword_input_types"])  # (adapters4, difference 7: the plan's one table)
     if types:
         text += ", params = c(%s)" % ", ".join("%s = %s" % (json.dumps(n) if not _r_symbol(n) else n,
                                                             json.dumps(v)) for n, v in types)
@@ -424,7 +424,9 @@ def is_rich(m):
 def rich_order(m):
     """The method's Python positions R fills from unnamed arguments, in order: an admit method's (plan "admit_order")
     or any other's (plan "block_positional_order": its positional inputs without the unused names, then its arrays)."""
-    return m["admit_order"] if m["call"] == "admit" else m["block_positional_order"]
+    # (adapters4, difference 2 closed: the shared rich slots, plan "rich_positional_order", unused names keeping their
+    # slots and dropped by R/model.R `.ml_call_rich`; before block_positional_order, which shifted the later slots)
+    return m["rich_positional_order"]
 
 
 def rich_data(m):
@@ -432,6 +434,9 @@ def rich_data(m):
     if not is_rich(m):
         return ""
     parts = ["order = c(%s)" % ", ".join(json.dumps(n) for n in rich_order(m))]
+    if m["rich_unused"]:
+        # adapters4 (difference 2): a value given in an unused slot is dropped (Python passes nothing)
+        parts.append("unused = c(%s)" % ", ".join(json.dumps(n) for n in m["rich_unused"]))
     arrays = []
     for a in m["arrays"]:
         arrays.append("list(name = %s, dtypes = c(%s), optional = %s, variadic = %s)" % (
@@ -445,15 +450,16 @@ def rich_data(m):
     if held:
         # lane adapt2 (nn2b2 W1): the model's held arrays (R/model.R `.ml_call_rich`), no argument of the caller's
         parts.append("held = c(%s)" % ", ".join(json.dumps(n) for n in held))
+    if m["held_by"]:
+        # adapters4 (genfix4 G4-2, plan "held_by"): array = the param whose model's held arrays it is (R/model.R
+        # `.ml_call_rich`), no argument of the caller's
+        parts.append("held_by = list(%s)" % ", ".join("%s = %s" % (r_key(a), json.dumps(p)) for a, p in m["held_by"]))
     readings = [(q["name"], "tensor_list" if q["list"] else "tensor") for q in m["params"]
                 if q["reading"] == "tensor"]
     if readings:
         parts.append("readings = c(%s)" % ", ".join("%s = %s" % (r_key(n), json.dumps(r)) for n, r in readings))
-    # (R's alias reading, as Julia's: an input's one alias, in the manifest's order)
-    aliases = {}
-    for inp, py in m["input_names_items"]:
-        for n in ([py] if isinstance(py, str) else py if len(py) == 1 else []):
-            aliases[n] = inp
+    # (adapters4, difference 3 closed: every alias of an input, plan "input_aliases", as MATLAB and Julia take them)
+    aliases = dict(m["input_aliases"])
     if aliases:
         parts.append("aliases = c(%s)" % ", ".join("%s = %s" % (r_key(k), json.dumps(v)) for k, v in aliases.items()))
     if m["x_dtype"]:
@@ -485,8 +491,10 @@ def rich_kw_data(m):
     kws = [p for p in m["params"] if p["array_block"]]
     if not kws:
         return ""
-    arrays = ["list(name = %s, dtypes = c(), optional = TRUE, variadic = FALSE%s)" % (
-        json.dumps(p["name"]), ", tuple = TRUE" if p["tuple_items_given"] else "") for p in kws]
+    # (adapters4, difference 4: the plan's keyword-array dtypes, every core real taken as given, as MATLAB and Julia)
+    dtypes = ", ".join(json.dumps(d) for d in plan.KEYWORD_ARRAY_DTYPES)
+    arrays = ["list(name = %s, dtypes = c(%s), optional = TRUE, variadic = FALSE%s)" % (
+        json.dumps(p["name"]), dtypes, ", tuple = TRUE" if p["tuple_items_given"] else "") for p in kws]
     form = m["output_form"]
     out = "list(name = %s, kind = %s)" % (json.dumps(m["name"]), json.dumps("self" if form in (None, "self")
                                                                              else "array"))
@@ -730,7 +738,7 @@ def is_persistent(e):
 
 
 #: the persistent-state reading (plan.offered_without_fit): a family with no fit whose methods include a rich one
-R_PERSISTENT_RULES = dict(plan.OFFER_RULES, fitless="rich")
+R_PERSISTENT_RULES = dict(plan.OFFER_RULES)  # (adapters4: "fitless" "rich" is the shared rule now)
 
 
 def attribute_forms(e):
@@ -979,6 +987,9 @@ def functions_r(plans):
         if named:
             extra += ", named = c(%s)" % ", ".join(json.dumps(n) for n in named)
         extra += function_rich_data(f)
+        if f["by_key_outputs"]:
+            # adapters4 (genfix4 G4-1): an output of one RESULT field per key (a named list; src glue `by_key`)
+            extra += ", by_key = c(%s)" % ", ".join(json.dumps(n) for n in f["by_key_outputs"])
         rows.append("  %s = list(arrays = c(%s), values = c(%s), outputs = c(%s)%s)" % (
             json.dumps(f["path"]), ", ".join(json.dumps(a["name"]) for a in f["arrays"]),
             ", ".join("%s = %s" % (r_key(p["name"]), json.dumps(p["value"])) for p in f["params"]),

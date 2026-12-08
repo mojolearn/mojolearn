@@ -29,6 +29,10 @@ RUNTIME_INPUTS = {"X", "y", "sample_weight"}
 #: inputs a runtime passes as ARRAY-VALUED METHOD KEYWORDS of the call (W2 decision (m): exog, lengths and
 #: partial_fit's classes travel as named values of MOJOLEARN_VALUE_ARRAY / _INTEGERS / _TEXTS under the input's name)
 KEYWORD_INPUTS = {"exog", "lengths", "classes"}
+#: THE VALUE WORD of each keyword input, the one table every runtime packs it by (adapters4, difference 7 closed:
+#: partial_fit's `classes` whole numbers exact as INTEGERS, other numbers an ARRAY, texts TEXTS; before, MATLAB and R
+#: said "array|list" for classes, so a class above 2^53 lost its last bits there)
+KEYWORD_INPUT_WORDS = {"exog": "array", "lengths": "integers|array", "classes": "integers|array"}
 #: the call forms of an offered method (`call_form`); a template that cannot render a form leaves the method out
 #: with a LEFT line naming the form (fail soft, never a crash)
 CALL_FORMS = ("self", "rows", "scalar", "result", "names", "admit")
@@ -98,8 +102,10 @@ def method_reason(m):
     if other:
         return "takes %s: the runtime has no form for it in this pass" % ", ".join(other)
     x = next((i for i in m["inputs"] if i["name"] == "X"), None)
-    if x is not None and x["shape"] and x["shape"].count(",") != 1:
-        return "takes X of shape %s: the runtime passes a matrix only in this pass" % x["shape"]
+    if x is not None and x["shape"] and x["shape"].count(",") not in (1, 2):
+        # (adapters4, difference 6: a rank-3 X travels as rows x (t * f) with MOJOLEARN_X_STEPS(t) in every runtime
+        # with the steps word, OFFER_RULES "x_commas")
+        return "takes X of shape %s: the runtime passes a matrix or a rank-3 array" % x["shape"]
     return None
 
 
@@ -168,9 +174,10 @@ def estimator_reason(e):
         # made from a saved model's fields) and a named constructor ("<Class>.<method>": a static constructor of
         # <Class>, `constructor_of`) are offered without a fit
         return None
-    if any(m.get("call") == "admit" for m in e["methods"]) and not any(m["name"] == "fit" for m in e["methods"]):
+    if any(method_plan(m)["rich"] for m in e["methods"]) and not any(m["name"] == "fit" for m in e["methods"]):
         # lane wire-gen (C59): a family whose methods are typed core admissions (ops.Session, a block, a tokenizer)
-        # has no fit of its own
+        # has no fit of its own; adapters4 (difference 1): any method of the rich form (an admit one is), as
+        # OFFER_RULES "fitless" "rich" reads it
         return None
     # (the fit is found by its C name "fit"; its public name may differ: `public_name`, MCMC's run)
     fit = next((m for m in e["methods"] if m["name"] == "fit"), None)
@@ -352,6 +359,15 @@ def held_array(a):
     return bool(a.get("held"))
 
 
+def held_by(a):
+    """HELD BY ANOTHER OBJECT (adapters4, genfix4 G4-2: GradScaler.step's `params`): the name of the estimator param of
+    the method whose object's HELD arrays (`held_arrays`: the optimizer's own params) this array is, or None. The
+    adapter passes that object's kept arrays here, first in the block, then the caller's arrays; the param is still
+    sent as its estimator handle. No argument of the caller's (as a "held" array)."""
+    v = a.get("held_by")
+    return v if isinstance(v, str) and v else None
+
+
 def hidden(m):
     """True for a method the adapter calls itself (nn2b2 W2 "python_hidden": bind_params, an ImportedProgram's io): no
     public method in any language; a template lays it out privately (Python `_name`, C++ private, Go lower case, ...)
@@ -454,7 +470,7 @@ def header_lines(left, prefix):
     """The generated file's header list of what is not offered, one line each, behind `prefix` (the comment mark)."""
     if not left:
         return []
-    lines = ["%s NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/offer.py; the manifest lists them):" % prefix]
+    lines = ["%s NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/plan.py; the manifest lists them):" % prefix]
     for est, method, reason in left:
         lines.append("%s   %s%s: %s" % (prefix, est, "." + method if method else "", reason.replace("\n", " ")))
     return lines
@@ -485,11 +501,16 @@ DEFAULT_LIST_WORDS = {"drop": -1, "passthrough": -2}
 OFFER_RULES = {
     "inputs": RUNTIME_INPUTS | KEYWORD_INPUTS,
     "input_word": "the runtime has no form for it in this pass",
-    "x_commas": (1,),
-    "x_word": "the runtime passes a matrix only in this pass",
+    # (adapters4, difference 6 closed: a rank-3 X (n x t x f, MOJOLEARN_X_STEPS) is passed by every runtime that has
+    # the steps word: Python, Julia, R, MATLAB, Go, C++, Rust; before, the shared reading passed a matrix only)
+    "x_commas": (1, 2),
+    "x_word": "the runtime passes a matrix or a rank-3 array",
     "check_is_function": True,
     "admit_kinds": True,
-    "fitless": "admit",
+    # adapters4 (difference 1, closed): one rule for every language: a class with no fit is offered when it is
+    # predict-only, a named constructor's, or a family with a method of the rich form (an admit method is one); before,
+    # offer.py's reading took admit families only, Julia / R / Lean the rich ones, MATLAB none
+    "fitless": "rich",
 }
 
 
@@ -558,6 +579,8 @@ def array_plan(a):
         "block_dtypes": list(a.get("dtypes") or ["F32"]),
         "variadic": bool(a.get("variadic")),
         "held": held_array(a),
+        # adapters4 (genfix4 G4-2): the estimator param whose object's HELD arrays this array is, or None
+        "held_by": held_by(a),
         "optional": bool(a.get("optional")),
         # takes a SPARSE matrix (its dtypes name "SPARSE"; the manifest's own "sparse" key passes through as stated)
         "sparse_dtype": sparse_array(a),
@@ -586,7 +609,27 @@ def output_plan(o):
         "positions": bool(o.get("positions")),
         "dtype_follows": o.get("dtype_follows"),
         "kinds": o.get("kinds"),
+        # adapters4 (genfix4 G4-1): the earlier TEXT output whose keys name this output's RESULT fields, or None
+        "fields_by_key": fields_by_key(o),
+        "per_item": o.get("per_item"),
+        "list": bool(o.get("list")),
+        # a list output read as "<prefix><i>" fields ("list" or "per_item"; never a fields_by_key one)
+        "item_list": bool(o.get("list") or o.get("per_item")) and not fields_by_key(o),
     })
+
+
+def fields_by_key(o):
+    """FIELDS BY KEY (adapters4, genfix4 G4-1: read_h5ad's `elements`): the name of the earlier TEXT output whose
+    items name this output's fields, or None. Such an output is ONE RESULT FIELD PER KEY, named by the key itself, each
+    in its own dtype and rank (read from the RESULT: mojolearn_result_get / _shape); its fields are every RESULT field
+    not named by another output of the function. A runtime answers its language's map {field name: value} (a rank-0
+    TEXT field its string). Never a "<list>_<output>_<i>" ARRAY LIST read (`item_list` is False for it)."""
+    v = o.get("fields_by_key")
+    return v if isinstance(v, str) and v else None
+
+
+#: the dtypes a fit's keyword arrays state (adapters4, difference 4): every core real taken as given, the core casts
+KEYWORD_ARRAY_DTYPES = ("F32", "F64", "I32", "I64")
 
 
 #: the C55 output kinds that make a method's call the rich form (the MATLAB runtime's call_rich, the Julia runtime's
@@ -627,7 +670,11 @@ def method_plan(m):
     output = m.get("output") or {}
     unused = set(unused_names(m))
     plain = [a["name"] for a in arrays if not a["variadic"]]
-    keyword_arrays = [dict(array_plan({"name": q["name"], "dtypes": [], "optional": True}), variadic=False)
+    # (adapters4, difference 4 closed: a fit's keyword arrays state the four core reals, every one passed as given and
+    # cast once by the core where it takes another; before, MATLAB's block stated none (read as float32: narrowed in
+    # the adapter) and Julia its own table)
+    keyword_arrays = [dict(array_plan({"name": q["name"], "dtypes": list(KEYWORD_ARRAY_DTYPES), "optional": True}),
+                           variadic=False)
                       for q in params if q["array_block"]]
     values = [q["name"] for q in params if not q["keyword_only"]]
     # the output list of the rich call: the method's outputs, or (none stated) one output of its output form
@@ -654,9 +701,15 @@ def method_plan(m):
         "python_positional": python_positional,
         "positional_all": positional_all,
         "positional_order": [n for n in positional_all if n not in variadic],
-        "admit_order": ([a["name"] for a in arrays if not a["held"] and (not a["variadic"] or a["name"] in listed)]
+        # adapters4 (genfix4 G4-2): [(array, param)] of the arrays HELD BY another object given as that param
+        "held_by": [(a["name"], a["held_by"]) for a in arrays if a["held_by"]],
+        "admit_order": ([a["name"] for a in arrays if not a["held"] and not a["held_by"]
+                         and (not a["variadic"] or a["name"] in listed)]
                         + [q["name"] for q in params if not q["keyword_only"]]),
         "keyword_inputs": [i["name"] for i in inputs if i["name"] in KEYWORD_INPUTS and i["name"] not in have],
+        # adapters4 (difference 7 closed): [(input, value word)] of those keyword inputs, one table for every runtime
+        "keyword_input_types": [(i["name"], KEYWORD_INPUT_WORDS[i["name"]]) for i in inputs
+                                if i["name"] in KEYWORD_INPUTS and i["name"] not in have],
         "keyword_arrays": keyword_arrays,
         "held_names": [a["name"] for a in arrays if a["held"]],
         "input_aliases": aliases,
@@ -677,6 +730,9 @@ def method_plan(m):
         "stated_positional": m.get("positional"),
         "output_shape": output.get("shape"),
         "output_dtype": output.get("dtype"),
+        # adapters4 (genfix4 G4-4): the output is in the model's own dtype (OUTPUTS answers F32, F64 or F16: a float64 or
+        # float16 Sequential's predict): a typed language returns its dynamic array, never a fixed F32
+        "output_dtype_from_block": bool(output.get("dtype_from_block")),
         "output_positions": bool(output.get("positions")),
         "form_outputs": form_outputs,
         "rich": bool(m.get("call") == "admit" or arrays or m.get("x_dtype") or m.get("ragged")
@@ -699,6 +755,13 @@ def method_plan(m):
         "takes_weight": any(i["name"] == "sample_weight" for i in inputs),
         "constructor_fit": False,   # set by estimator_plan: the fit the constructor runs on its data
     })
+    # adapters4 (difference 2, closed): THE RICH CALL'S POSITIONAL SLOTS, one rule for every runtime: an admit method's
+    # Python order (admit_order); any other rich method's Python positions (positional_order: the positional inputs,
+    # then Python's positional keywords, the variadic arrays out), an unused name keeping its slot (`rich_unused`: a
+    # value given there is dropped, as Python's `name=None` passes nothing). Before, MATLAB took positional_order with
+    # unused names sent, Julia block_positional_order (unused names out, so later slots shifted, and trailing arrays in)
+    plan["rich_positional_order"] = plan["admit_order"] if plan["call"] == "admit" else plan["positional_order"]
+    plan["rich_unused"] = [n for n in plan["rich_positional_order"] if n in unused]
     plan["route"] = route_of(plan)
     plan["head"], plan["head_refusal"] = positional_head(plan)
     plan["output_columns"] = output_columns(plan["output_shape"])
@@ -878,7 +941,7 @@ def function_plan(f):
     """One public function's plan. Decisions: `public_params` (the values without an out= destination: the output is
     returned), `public_arrays` (the arrays without the C-only parts of another: passed whole), `positional` (Python's
     positional names among those, keyword-only ones out), `signature_positional` (every name of the signature that is
-    not keyword-only), `filled` (offer's `filled_from` over the public arrays and values)."""
+    not keyword-only), `filled_all` (offer's `filled_from` over every array and value)."""
     params = [p for p in f.get("params") or [] if not p.get("dst_of")]
     arrays = [a for a in f.get("arrays") or [] if not a.get("part_of")]
     anames = {a.get("name") for a in arrays}
@@ -910,8 +973,9 @@ def function_plan(f):
                        if not s["keyword_only"] and (s["name"] in anames or s["name"] in pnames)],
         "signature_positional": [s["name"] for s in signature if not s["keyword_only"]],
         "outputs": [output_plan(o) for o in f.get("outputs") or []],
-        "filled": filled_from({"arrays": arrays, "params": params}),
-        # offer's `filled_from` over every array and value (an adapter that keeps the out= and C-only names)
+        # offer's `filled_from` over every array and value: THE one filled reading of every language (adapters4,
+        # difference 5: the public-only "filled" MATLAB read is deleted; a filled array or value is never an out= or a
+        # C-only part, so the two never differed)
         "filled_all": filled_from(f),
         # the arrays the signature names (a C-only part is no argument), in the arrays' order
         "signature_arrays": [array_plan(a) for a in f.get("arrays") or [] if a.get("name") in signature_arrays],
@@ -940,6 +1004,11 @@ def function_plan(f):
         "dst_pairs": [(p.get("name", ""), p["dst_of"]) for p in f.get("params") or [] if p.get("dst_of")],
         "follows": [(o.get("name", ""), o["dtype_follows"]) for o in f.get("outputs") or []
                     if isinstance(o.get("dtype_follows"), str)],
+        # adapters4 (genfix4 G4-1): the outputs read as one RESULT field per key (`fields_by_key`), in output order
+        "by_key_outputs": [o.get("name", "") for o in f.get("outputs") or [] if fields_by_key(o)],
+        # the outputs read as "<prefix><i>" fields (a "list" or "per_item" output; a fields_by_key one never)
+        "item_list_outputs": [o.get("name", "") for o in f.get("outputs") or []
+                              if (o.get("list") or o.get("per_item")) and not fields_by_key(o)],
         "structured_params": [(p.get("name", ""), p.get("value", "")) for p in f.get("params") or []
                               if param_plan(p)["structured"]],
     })

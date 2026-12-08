@@ -14,7 +14,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "ops"))
 
-from adapter_templates import offer, plan  # noqa: E402
+from adapter_templates import plan  # noqa: E402
+
+# (adapters4: offer.py's shim is deleted; offer's reading is plan.method_reason / plan.estimator_reason)
+offer = plan
 
 
 def fit():
@@ -100,7 +103,7 @@ def test_function_and_constant_plans():
     assert [a["name"] for a in f["public_arrays"]] == ["y", "w"] and f["public_params"] == []
     assert [a["rank_code"] for a in f["arrays"]] == [plan.RANK_1_OR_2, 1, plan.RANK_ANY]
     assert f["positional"] == ["y", "w"] and f["signature_positional"] == ["y", "w"]
-    assert f["filled"] is None
+    assert f["filled_all"] is None
     c = plans["constants"][0]
     assert c["full"] == "astro.G" and c["value"] == 6.67e-11
     assert plans["words"]["estimator_list_words"] == plan.DEFAULT_LIST_WORDS
@@ -159,3 +162,33 @@ def test_function_signature_forms():
     fp = plan.build_plans(manifest())["functions"][0]
     assert fp["signature_forms"] == [("y", "array"), ("w", "array_keyword"), ("out", "dst")]
     assert fp["dst_pairs"] == [("out", "score")] and fp["signature_params"] == ["out"]
+
+
+def test_output_dtype_from_block():
+    # adapters4 (genfix4 G4-4): an output in the model's own dtype (a typed language returns its dynamic array)
+    mp = plan.method_plan({"name": "predict", "op": "PREDICT", "inputs": [{"name": "X", "shape": "[n,d]"}],
+                           "output": {"form": "rows", "dtype": "F32", "shape": "[n,o]", "dtype_from_block": True}})
+    assert mp["output_dtype_from_block"] is True
+    assert plan.method_plan({"name": "p", "output": {"form": "rows"}})["output_dtype_from_block"] is False
+
+
+def test_held_by_is_no_argument():
+    # adapters4 (genfix4 G4-2): GradScaler.step's params are the optimizer's held arrays, no argument of the caller's
+    mp = plan.method_plan({"name": "step", "op": "PREDICT", "call": "admit", "python_positional": ["optimizer", "grads"],
+                           "params": [{"name": "optimizer", "value": "estimator", "required": True}],
+                           "arrays": [{"name": "params", "variadic": True, "held_by": "optimizer"},
+                                      {"name": "grads", "variadic": True}], "outputs": []})
+    assert mp["held_by"] == [("params", "optimizer")]
+    assert [a["held_by"] for a in mp["arrays"]] == ["optimizer", None]
+    assert mp["admit_order"] == ["grads", "optimizer"]
+
+
+def test_fields_by_key_is_no_item_list():
+    # adapters4 (genfix4 G4-1): read_h5ad's elements is one RESULT field per key; a per-item output stays a list
+    fp = plan.function_plan({"path": "adapters.h5ad.read_h5ad", "outputs": [
+        {"name": "keys", "kind": "data", "dtype": "TEXT"},
+        {"name": "elements", "kind": "data", "dtype": "as_item", "fields_by_key": "keys"},
+        {"name": "train", "kind": "data", "dtype": "as_item", "per_item": "arrays"}]})
+    assert fp["by_key_outputs"] == ["elements"] and fp["item_list_outputs"] == ["train"]
+    assert [o["fields_by_key"] for o in fp["outputs"]] == [None, "keys", None]
+    assert [o["item_list"] for o in fp["outputs"]] == [False, False, True]

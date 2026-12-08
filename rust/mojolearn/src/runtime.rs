@@ -1591,6 +1591,16 @@ impl Params {
     }
 }
 
+/// AN ESTIMATOR THAT KEEPS THE CALLER'S ARRAYS (an optimizer's params; adapters4, genfix4 G4-2, the manifest's
+/// "held_by"): a method of another estimator that takes it (GradScaler::step(optimizer, ...)) passes these arrays first
+/// in its block and the estimator itself as its value. Implemented by every generated type that keeps arrays.
+pub trait HeldArrays {
+    /// The arrays it keeps (the caller's own, borrowed for its life; never copied).
+    fn held_arrays(&self) -> &[ArrayRef<'_>];
+    /// It as a value (its estimator handle, as `Value::from(&it)`).
+    fn held_value(&self) -> Value;
+}
+
 /// The optional inputs of a call: sample weights and the method's keywords (by their Python names; the core refuses
 /// an unknown keyword in Python's words: `"<Class>.fit() got an unexpected keyword argument ..."`).
 #[derive(Clone, Debug, Default)]
@@ -3086,6 +3096,18 @@ impl Estimator {
         Ok(Matrix { data, rows, cols })
     }
 
+    /// Rows of a call IN THE DTYPE THE CORE ANSWERS (adapters4, genfix4 G4-4: the manifest's output "dtype_from_block",
+    /// a float64 or float16 Sequential's predict): the presented form's rows, columns and dtype, one buffer of that
+    /// dtype the core writes (an F16 one as its bytes, [`NdArray::dtype`] says which). Never a fixed float32.
+    #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest has such an output
+    pub(crate) fn call_rows_any(&self, info: MethodInfo, x: View<'_>, options: Option<&Options<'_>>) -> Result<NdArray> {
+        let (rows, cols, dtype) = self.call_size(&info, &x)?;
+        let (data, p) = alloc_output(dtype, product(rows, cols)?)?;
+        let out = OutBuf { data: p, rows: rows as i64, cols: cols as i64, dtype };
+        self.call_raw(&info, &x, &YArg::none(), &out, options, ptr::null_mut())?;
+        Ok(NdArray { shape: vec![rows, cols], data, dtype })
+    }
+
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a method or attribute
     pub(crate) fn call_into<T: Element>(&self, info: MethodInfo, x: View<'_>, dst: MatrixViewMut<'_, T>, options: Option<&Options<'_>>) -> Result<()> {
         let (rows, cols, _) = self.call_size(&info, &x)?;
@@ -4208,7 +4230,7 @@ pub(crate) enum DigestParts<'a> {
     Parts { structure: String, items: Vec<ArrayRef<'a>> },
 }
 
-/// THE ONE ENCODER of this adapter (tools/ops/adapter_templates/offer.py DIGEST_STRUCTURE): one node per value, depth
+/// THE ONE ENCODER of this adapter (tools/ops/adapter_templates/plan.py DIGEST_STRUCTURE): one node per value, depth
 /// first; the value's structure only, nothing computed.
 pub(crate) fn digest_parts<'a>(value: &DigestValue<'a>) -> DigestParts<'a> {
     if let DigestValue::Array(a) = value {
@@ -4701,6 +4723,9 @@ pub enum FunctionOutput {
     Texts(Vec<String>),
     /// One text (adapters3, wire6 W6-3: a TEXT field the core declares of rank 0, Sequential.layers' layer name).
     Text(String),
+    /// One field per key (adapters4, genfix4 G4-1: the manifest's "fields_by_key", read_h5ad's elements): every
+    /// RESULT field no other output names, each named by its key and in its own dtype and rank, in the RESULT's order.
+    Fields(Outputs),
 }
 
 /// The outputs of a function call, or of a method whose outputs are a RESULT, by name, in their order (an output that
@@ -4755,6 +4780,14 @@ impl Outputs {
     pub fn text(&self, name: &str) -> Option<&str> {
         match self.get(name) {
             Some(FunctionOutput::Text(t)) => Some(t),
+            _ => None,
+        }
+    }
+
+    /// Output `name` as its fields by key (adapters4, genfix4 G4-1: read_h5ad's elements; `fields.get(key)`).
+    pub fn fields(&self, name: &str) -> Option<&Outputs> {
+        match self.get(name) {
+            Some(FunctionOutput::Fields(f)) => Some(f),
             _ => None,
         }
     }
@@ -4844,13 +4877,27 @@ fn find_function(path: &CStr) -> Result<FunctionMeta> {
 /// looks nothing up).
 pub(crate) struct FunctionCell {
     path: &'static CStr,
+    /// adapters4 (genfix4 G4-1): the outputs that are one RESULT field per key (generated from the manifest's
+    /// "fields_by_key"; empty for most functions)
+    by_key: &'static [&'static CStr],
+    /// adapters4 (wire6 W6-6): (output, input) of an output allocated in its input's dtype when that is float64
+    /// (matmul's product; generated from the manifest's "dtype_follows")
+    follows: &'static [(&'static CStr, &'static CStr)],
     meta: OnceLock<Result<FunctionMeta>>,
 }
 
 impl FunctionCell {
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a method or attribute
     pub(crate) const fn new(path: &'static CStr) -> Self {
-        FunctionCell { path, meta: OnceLock::new() }
+        FunctionCell { path, by_key: &[], follows: &[], meta: OnceLock::new() }
+    }
+
+    /// A function with outputs of one RESULT field per key (adapters4, genfix4 G4-1: read_h5ad's elements) or outputs
+    /// that follow an input's float64 dtype (wire6 W6-6: matmul's product).
+    #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest has such an output
+    pub(crate) const fn shaped(path: &'static CStr, by_key: &'static [&'static CStr],
+                               follows: &'static [(&'static CStr, &'static CStr)]) -> Self {
+        FunctionCell { path, by_key, follows, meta: OnceLock::new() }
     }
 
     fn get(&self) -> Result<&FunctionMeta> {
@@ -4903,6 +4950,13 @@ fn element_size(dtype: i64) -> usize {
 /// Every field of a RESULT, by name in its order (mojolearn_result_count / _name; ABI 9): a TEXT field
 /// (get_feature_names_out's names) as its texts, every other as an array.
 fn read_fields(result: i64) -> Result<Outputs> {
+    read_fields_except(result, &[], true)
+}
+
+/// Every field of a RESULT but those named in `skip` (adapters4, genfix4 G4-1: a fields-by-key output's fields are
+/// every field no other output names), with the RESULT's warnings when `notices` (a fields-by-key output leaves them to
+/// the call's own Outputs).
+fn read_fields_except(result: i64, skip: &[(CString, i64)], notices: bool) -> Result<Outputs> {
     let mut count = 0i64;
     // SAFETY: a live result handle; count a live local ("count may NOT be NULL"). A result read takes no lock ("may be
     // READ ... from any thread").
@@ -4928,11 +4982,15 @@ fn read_fields(result: i64) -> Result<Outputs> {
         if name.as_c_str() == c"notices" || name.as_c_str() == c"notice_categories" {
             continue;
         }
+        if skip.iter().any(|(n, _)| n.as_c_str() == name.as_c_str()) {
+            continue;
+        }
         if let Some(field) = read_field(result, &name)? {
             items.push((name.to_string_lossy().into_owned(), field));
         }
     }
-    Ok(Outputs { items, warnings: read_notices(result)? })
+    let warnings = if notices { read_notices(result)? } else { Vec::new() };
+    Ok(Outputs { items, warnings })
 }
 
 /// THE WARNINGS OF A RESULT (ABI 11, mojolearn_result_notice): notice 0, 1, ... until *category answers -1, each by the
@@ -5175,6 +5233,19 @@ impl<'a> FunctionCall<'a> {
             }
         });
         check("function_outputs", rc)?;
+        if !cell.follows.is_empty() {
+            // adapters4 (wire6 W6-6): matmul's product in a's dtype when a is float64 (the core refuses a float32
+            // product of float64 inputs): a scan of the call's few arrays per followed output
+            for ((name, _), slot) in meta.outputs.iter().zip(out_dtypes.iter_mut()) {
+                if let Some((_, input)) = cell.follows.iter().find(|(o, _)| *o == name.as_c_str()) {
+                    let f64_input = self.arrays.iter().zip(&dtypes)
+                        .any(|((k, _), &d)| k.as_ref() == *input && d & 255 == sys::MOJOLEARN_DTYPE_F64);
+                    if f64_input && *slot >= 0 {
+                        *slot = sys::MOJOLEARN_DTYPE_F64;
+                    }
+                }
+            }
+        }
         // one buffer per array output whose extents the inputs give; a data-sized one is kept in the RESULT. Each
         // output's (kind, rank, extents, dtype) is read by iteration (no index can fall outside the four arrays, which
         // are n_out, n_out * RANK_MAX and n_out long).
@@ -5209,8 +5280,10 @@ impl<'a> FunctionCall<'a> {
                 }
             }
             given_dtypes.push(None);
+            // adapters4 (genfix4 G4-1): a fields-by-key output is read from the RESULT after the call
+            let by_key = cell.by_key.iter().any(|k| *k == name.as_c_str());
             match known {
-                Some(shape) if *kind == sys::MOJOLEARN_OUTPUT_KIND_ARRAY && dtype >= 0 => {
+                Some(shape) if *kind == sys::MOJOLEARN_OUTPUT_KIND_ARRAY && dtype >= 0 && !by_key => {
                     let count = shape.iter().try_fold(1usize, |acc, &e| product(acc, e))?;
                     let (data, p) = alloc_output(dtype, count)?;
                     dsts.push(p);
@@ -5290,6 +5363,12 @@ impl<'a> FunctionCall<'a> {
                 }
                 continue;
             }
+            if result.0 != 0 && cell.by_key.iter().any(|k| *k == name.as_c_str()) {
+                // adapters4 (genfix4 G4-1): one field per key, named by the key, each in its own dtype and rank: every
+                // RESULT field no output of the function names
+                items.push((shown, FunctionOutput::Fields(read_fields_except(result.0, &meta.outputs, false)?)));
+                continue;
+            }
             match buffer {
                 Some(data) => items.push((shown, FunctionOutput::Array(NdArray { shape, data, dtype }))),
                 None if result.0 != 0 && dtype >= 0 => {
@@ -5320,7 +5399,7 @@ pub fn check_result_object(class: &str) -> Result<Outputs> {
 pub fn call_function(path: &str, arrays: &[(&str, ArrayRef<'_>)], values: &[(&str, Value)]) -> Result<Outputs> {
     let path = c_string(path, "a function path")?;
     let meta = find_function(&path)?;
-    let cell = FunctionCell { path: c"", meta: OnceLock::new() };
+    let cell = FunctionCell { path: c"", by_key: &[], follows: &[], meta: OnceLock::new() };
     let _ = cell.meta.set(Ok(meta));
     let mut call = FunctionCall::new();
     for (k, a) in arrays {
@@ -5415,10 +5494,21 @@ impl Estimator {
     /// An admit method (C59) by its MethodInfo: `arrays` the array block (None: an absent optional array), `keys` the
     /// caller's array names for a named block, `kinds` the outputs' C55 kinds in order.
     pub(crate) fn call_admit(&self, info: MethodInfo, arrays: &[Option<ArrayRef<'_>>], keys: Option<&[&str]>, kinds: &[&str], options: Option<&Options<'_>>) -> Result<AdmitResult> {
-        let packed = match options {
+        self.call_admit_with(info, arrays, keys, kinds, options, &[])
+    }
+
+    /// [`Estimator::call_admit`] with values the generated method adds beside the caller's options (adapters4, genfix4
+    /// G4-2: the estimator param whose held arrays the block passes, as its estimator value), packed in the same one
+    /// pass (nothing copied).
+    pub(crate) fn call_admit_with(&self, info: MethodInfo, arrays: &[Option<ArrayRef<'_>>], keys: Option<&[&str]>, kinds: &[&str], options: Option<&Options<'_>>, extra: &[(&'static CStr, Value)]) -> Result<AdmitResult> {
+        let mut packed = match options {
             Some(o) => Packed::params(&o.keywords)?,
             None => Packed::empty(),
         };
+        for (key, value) in extra {
+            packed.keys.push(key.as_ptr());
+            packed.push(value)?;
+        }
         let n = arrays.len();
         let mut ptrs: Vec<*const c_void> = Vec::with_capacity(n);
         let mut ranks: Vec<i64> = Vec::with_capacity(n);

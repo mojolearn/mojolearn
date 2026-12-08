@@ -858,13 +858,14 @@ typedef struct {
 } ml_arrays;
 
 static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab);
-static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP raw_fields);
+static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP raw_fields, SEXP by_key);
+static const char *ml_result_name_at(int64_t result, int64_t index); /* below, with the RESULT fields */
 static SEXP ml_result_raw(int64_t result, const char *name);
 
 /* (lane wire-gen: `raw_fields` the outputs kept in the RESULT that are U8 texts, read as raw bytes for R/model.R to
  * decode: "utf8" / "json" / "uint8"; character(0) none) */
 SEXP ml_function_call(SEXP id_, SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP bits, SEXP texts,
-                      SEXP tuples, SEXP handles, SEXP array_keys, SEXP arrays, SEXP raw_fields) {
+                      SEXP tuples, SEXP handles, SEXP array_keys, SEXP arrays, SEXP raw_fields, SEXP by_key) {
     int64_t id = (int64_t)Rf_asInteger(id_);
     ml_named v;
     ml_named_of(keys, kinds, numbers, integers, bits, texts, tuples, 0, &v);
@@ -872,7 +873,9 @@ SEXP ml_function_call(SEXP id_, SEXP keys, SEXP kinds, SEXP numbers, SEXP intege
     ml_arrays ab;
     ml_arrays_of(array_keys, arrays, &ab);
     if (!Rf_isString(raw_fields)) Rf_error("mojolearn: the function's raw fields are malformed");
-    return ml_function_call_body(id, &v, &ab, raw_fields);
+    /* adapters4 (genfix4 G4-1): the outputs that are one RESULT field per key (the manifest's "fields_by_key") */
+    if (!Rf_isString(by_key)) Rf_error("mojolearn: the function's fields-by-key outputs are malformed");
+    return ml_function_call_body(id, &v, &ab, raw_fields, by_key);
 }
 
 /* ABI 14 (lane core-state row 28; lane adapters2): THE ONE-CALL CONSTRUCTION (mojolearn_estimator_new_with_block): the
@@ -1043,7 +1046,7 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
     ab->dtypes = adtypes;
 }
 
-static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP raw_fields) {
+static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP raw_fields, SEXP by_key) {
     ml_named v = *vp;
     int64_t na = ab->n;
     const char **akeys = ab->keys;
@@ -1126,6 +1129,33 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
         if (okind[k] == MOJOLEARN_OUTPUT_KIND_SCALAR) {
             double x = values[scalar++];
             if (sdtypes[k] >= 0) SET_VECTOR_ELT(out, (R_xlen_t)k, Rf_ScalarReal(x)); /* absent: NULL */
+            continue;
+        }
+        int keyed = 0;
+        for (R_xlen_t j = 0; j < XLENGTH(by_key); j++) keyed |= !strcmp(CHAR(STRING_ELT(by_key, j)), oname[k]);
+        if (keyed && result != 0) {
+            /* adapters4 (genfix4 G4-1): one field per key, named by the key, each in its own dtype and rank: every
+             * RESULT field no output of the function names, as a named list in the RESULT's order */
+            int64_t count = 0;
+            int64_t rc = mojolearn_result_count(result, &count);
+            if (rc != 0) ml_raise_core_freeing("result_count", rc, result);
+            int64_t n_keyed = 0;
+            const char **fnames = (const char **)ml_alloc(count > 0 ? count : 1, sizeof(char *));
+            for (int64_t i = 0; i < count; i++) {
+                const char *name = ml_result_name_at(result, i);
+                int named = !strcmp(name, "notices") || !strcmp(name, "notice_categories") || name[0] == '@';
+                for (int64_t q = 0; q < n_out && !named; q++) named = !strcmp(name, oname[q]);
+                if (!named) fnames[n_keyed++] = name;
+            }
+            SEXP fields = PROTECT(Rf_allocVector(VECSXP, (R_xlen_t)n_keyed));
+            SEXP fields_names = PROTECT(Rf_allocVector(STRSXP, (R_xlen_t)n_keyed));
+            for (int64_t i = 0; i < n_keyed; i++) {
+                SET_STRING_ELT(fields_names, (R_xlen_t)i, Rf_mkCharCE(fnames[i], CE_UTF8));
+                SET_VECTOR_ELT(fields, (R_xlen_t)i, ml_result_field(result, fnames[i]));
+            }
+            Rf_setAttrib(fields, R_NamesSymbol, fields_names);
+            SET_VECTOR_ELT(out, (R_xlen_t)k, fields);
+            UNPROTECT(2);
             continue;
         }
         if (dsts[k] != NULL || sdtypes[k] < 0 || result == 0) continue;

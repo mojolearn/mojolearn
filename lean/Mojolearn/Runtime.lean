@@ -380,6 +380,13 @@ opaque callRich (e : @& Estimator) (slot : UInt32) (method : @& String) (X y w :
 @[extern "ml_lean_held"]
 opaque held (e : @& Estimator) : IO (Array NDArray)
 
+/-- The arrays ANOTHER model keeps, given as an argument (adapters4, genfix4 G4-2, the manifest's "held_by":
+GradScaler.step's optimizer passes its own params first in the block); none for any other argument (the core then
+refuses the call in its words). -/
+def heldOf : Arg → IO (Array NDArray)
+  | .given (.estimator e) => held e
+  | _ => pure #[]
+
 @[extern "ml_lean_attribute"]
 opaque attr (e : @& Estimator) (name : @& String) (result : UInt8) : IO Value
 
@@ -423,6 +430,14 @@ opaque methodInfo (cls method : @& String) : IO (Array Int64)
 @[extern "ml_lean_function"]
 opaque function (slot : UInt32) (path : @& String) (arrays : @& Array (String × Option NDArray))
     (values : @& Kwargs) : IO Value
+
+/-- A function whose output `byKey` is ONE RESULT FIELD PER KEY (adapters4, genfix4 G4-1: read_h5ad's `elements`):
+that output is a `Value.fields` of every RESULT field no other output names, each by its key in its own dtype ("": none);
+`follows` the (output, input) pairs of an output allocated in its input's dtype when that is float64 (wire6 W6-6:
+linalg.matmul's product). -/
+@[extern "ml_lean_function_shaped"]
+opaque functionShaped (slot : UInt32) (path : @& String) (arrays : @& Array (String × Option NDArray))
+    (values : @& Kwargs) (byKey : @& String) (follows : @& Array (String × String)) : IO Value
 
 /-- A function whose arrays and structure text the adapter fills from ONE value (the digest of any value): a numeric
 array goes whole as `source`; any other value as its structure text (`paramKey`) and the arrays inside it (the list

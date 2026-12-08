@@ -21,7 +21,7 @@ the device. Serial by nature (one call); the function's body is parallel inside 
 """
 from core.function_route import function_find, function_sizes, function_run, function_plan_at
 from core.function_call import FunctionView, FUNCTION_SIZE_WORDS, FUNCTION_OUTPUT_SCALAR
-from core.result_store import result_at, result_field, result_copy, result_release, RESULT_DTYPE_TEXT
+from core.result_store import result_at, result_field, result_copy, result_release, RESULT_DTYPE_TEXT, ResultArray
 from core.result_store import result_notice_at
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 # THE ONE dtype table's complex codes (lane W2-CORE's core/member_abi.mojo; capi/mojolearn_core.h MOJOLEARN_DTYPE_C64 /
@@ -367,6 +367,39 @@ def function_id(path: String) raises -> Int:
 def function_call(id: Int, keys: List[String], values: List[SchemaValue], array_keys: List[String],
                   arrays: List[FunctionArray]) raises -> FunctionOutputs:
     """ONE CALL of function `id` (module note): refused in the core's words (the Python function's) as raised."""
+    return function_call_by_key(id, keys, values, array_keys, arrays, String(""))
+
+
+def _push_field(mut out: FunctionOutputs, field: ResultArray) raises:
+    """adapters4 (genfix4 G4-1): one RESULT field appended to `out` under its own name (a TEXT field as its values,
+    every other dtype as its float64 elements row-major, a complex one as its (re, im) parts)."""
+    out.names.append(field.name.copy())
+    if field.dtype == RESULT_DTYPE_TEXT:
+        out.texts.append(text_values(field.data))
+        out.present.append(True)
+        out.values.append(List[Float64]())
+        out.rows.append(field.rows)
+        out.cols.append(0)
+        return
+    out.texts.append(List[String]())
+    var count = field.rows * (field.cols if field.cols > 0 else 1)
+    if field.dtype == MEMBER_C64 or field.dtype == MEMBER_C128:
+        count *= 2
+    var elements = List[Float64](length=count, fill=0.0)
+    if count > 0:
+        result_copy(field, Int(elements.unsafe_ptr()), count * 8, MEMBER_F64)
+    out.present.append(True)
+    out.values.append(elements^)
+    out.rows.append(field.rows)
+    out.cols.append(field.cols)
+
+
+def function_call_by_key(id: Int, keys: List[String], values: List[SchemaValue], array_keys: List[String],
+                         arrays: List[FunctionArray], by_key: String) raises -> FunctionOutputs:
+    """ONE CALL of function `id` whose output `by_key` (the generated FN_<PATH>_BY_KEY: the manifest's
+    "fields_by_key", read_h5ad's "elements"; "" none) is ONE RESULT FIELD PER KEY (adapters4, genfix4 G4-1): that
+    output is present with no values of its own, and every RESULT field no visible output names follows the visible
+    outputs, named by its key and read in its own form (`get(key)` / `text(key)`)."""
     var views = List[FunctionView](capacity=len(arrays))
     for i in range(len(arrays)):  # small-loop(the call's arrays)
         views.append(arrays[i].view())
@@ -395,6 +428,13 @@ def function_call(id: Int, keys: List[String], values: List[SchemaValue], array_
                 out.rows.append(1)
                 out.cols.append(0)
                 continue
+            if len(by_key) > 0 and o.name == by_key:
+                # adapters4 (genfix4 G4-1): its fields follow the visible outputs (below)
+                out.present.append(handle != 0)
+                out.values.append(List[Float64]())
+                out.rows.append(0)
+                out.cols.append(0)
+                continue
             if dtype < 0 or handle == 0:
                 out.present.append(False)
                 out.values.append(List[Float64]())
@@ -421,6 +461,21 @@ def function_call(id: Int, keys: List[String], values: List[SchemaValue], array_
             out.values.append(elements^)
             out.rows.append(field.rows)
             out.cols.append(field.cols)
+        if len(by_key) > 0 and handle != 0:
+            # adapters4 (genfix4 G4-1): every RESULT field no visible output names, by its key, in the RESULT's order
+            var kept = result_at(handle)
+            var visible = len(out.names)
+            for i in range(len(kept[].arrays)):  # small-loop(the RESULT's fields: one per key read)
+                ref field = kept[].arrays[i]
+                if field.name == "notices" or field.name == "notice_categories" or field.name.startswith("@"):
+                    continue
+                var named = False
+                for q in range(visible):  # small-loop(the function's visible outputs)
+                    if out.names[q] == field.name:
+                        named = True
+                        break
+                if not named:
+                    _push_field(out, field)
         if handle != 0:
             # ABI 11: the call's warnings (core/result_store.mojo `result_notice_at`, the C API's mojolearn_result_notice)
             var at = 0

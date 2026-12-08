@@ -20,7 +20,7 @@ mapped through classes_); every output is sized by the core (Member.outputs: a q
 asked of the unfitted state), so no width is guessed and no fit output is left out for its shape; the function
 conformance cases are replayed from Mojo (mojo_api/function_conformance_generated.mojo over mojo_api/functions.mojo).
 
-Lane SCHEMA-GEN (spec 3.2 step 5): only the estimators and methods tools/ops/adapter_templates/offer.py offers, less
+Lane SCHEMA-GEN (spec 3.2 step 5): only the estimators and methods tools/ops/adapter_templates/plan.py offers, less
 what Mojo has no form for (`mojo_reason`, `method_left`), each left-out item listed in the generated file's header;
 ARRAY / DICT / LIST parameters (the ARRAY note at VALUE_TYPES); QUERY methods through `Member.call` (C24); a required parameter
 (C7) has no default.
@@ -270,10 +270,37 @@ def init_text(e):
              "        self.member = wrapped^"])
 
 
-def keyword_offered(q):
-    """A keyword parameter a Mojo method offers: one plain scalar type (`Optional[T] = None`: not given)."""
-    mojo_type, _ = param_type(q)
-    return mojo_type in ("Bool", "Int", "Float64", "String")
+# (adapters4: `keyword_offered`, the plain-scalar test, is deleted: `fit_keyword_form` is the one keyword form of fit,
+# admit and named methods)
+
+
+#: MOJO'S OFFER RULES: the shared ones, but a rank-3 X stays out (adapters4, difference 6: the generated methods take X
+#: as a rows x cols List[Float32]; MemberMatrix.steps has no argument here yet, so a sequence X is reached through
+#: Member.call with a MemberMatrix of its steps)
+MOJO_RULES = dict(plan.OFFER_RULES, x_commas=(1,),
+                  x_word="the Mojo methods take a rows x cols list (a rank-3 X: Member.call with MemberMatrix.steps)")
+
+
+#: an optional scalar type's base and its named-value helper (adapters4, `fit_keyword_form`)
+OPTIONAL_BASES = {"Optional[Int]": ("Int", "named_int"), "Optional[Float64]": ("Float64", "named_float"),
+                  "Optional[String]": ("String", "named_text")}
+
+
+def fit_keyword_form(q):
+    """adapters4 (genfix4 G4-3: Sequential.fit's devices, logical_shards, checkpoint_every, checkpoint_path, the fit
+    keywords every other adapter sends as named fit values): (Mojo type, the value expression with %s the argument) of a
+    fit keyword the Mojo method offers as `Optional[T] = None` (not given: the core's default), or None. A plain scalar;
+    an optional scalar whose default is None (not given IS Python's None); a union of scalars or a list of numbers as a
+    `Value` (Value.integer, .numbers, ...: member.mojo)."""
+    mojo_type, helper = param_type(q)
+    if mojo_type in ("Bool", "Int", "Float64", "String"):
+        return mojo_type, "%s(%%s.value())" % helper
+    if mojo_type in OPTIONAL_BASES and q.get("default") is None and not q.get("has_default_number"):
+        base, named = OPTIONAL_BASES[mojo_type]
+        return base, "%s(%%s.value())" % named
+    if mojo_type == MULTI:
+        return "Value", "%s.value().named()"
+    return None
 
 
 def array_keyword(q):
@@ -299,9 +326,10 @@ def keyword_args(m, fit_params):
         arg = mojo_arg(q["name"], taken)
         if array_keyword(q):
             text, line = "%s: Optional[List[Float64]] = None" % arg, "named_array(%s.value(), 0)" % arg
-        elif keyword_offered(q):
-            mojo_type, helper = param_type(q)
-            text, line = "%s: Optional[%s] = None" % (arg, mojo_type), "%s(%s.value())" % (helper, arg)
+        elif fit_keyword_form(q) is not None:
+            # (adapters4, genfix4 G4-3: an optional scalar of default None and a union as a Value too)
+            mojo_type, expr = fit_keyword_form(q)
+            text, line = "%s: Optional[%s] = None" % (arg, mojo_type), expr % arg
         else:
             continue   # listed in the file's header (`keyword_left`): the core's default holds
         (pos if q["name"] in first else args).append(text)
@@ -429,7 +457,7 @@ def method_left(e, m, fit_params):
     if m["op"] == "FIT" and m["fit_output"] is not None and fit_params:
         left.append((e["name"], m["name"], "the fit keywords are not offered on it (Member.fit_output takes none)"))
     own = fit_params if m["name"] == "fit" else (m.get("params") or [] if m["op"] == "PARTIAL_FIT" else [])
-    skipped = [q["name"] for q in own if not keyword_offered(q) and not array_keyword(q)]
+    skipped = [q["name"] for q in own if fit_keyword_form(q) is None and not array_keyword(q)]
     if skipped:
         left.append((e["name"], m["name"], "the keywords %s have no Mojo form here" % ", ".join(skipped)))
     return left
@@ -481,6 +509,10 @@ def _method_variant(m, weighted, labels, fit_params):
     x_view = 'f32_matrix(x, rows, cols, "X")'
     form = m["output_form"]
     elem, elem_dtype, zero = ELEMENTS.get(m["output_dtype"] or "", (None, None, None))
+    if m["output_dtype_from_block"] and m["output_dtype"] in ("F32", "F64", "F16") and form == "rows":
+        # adapters4 (genfix4 G4-4): the model's own dtype (F32, F64 or F16 by OUTPUTS): read as float64, which holds
+        # each exactly (Mojo's API lists have one element type: never a fixed float32)
+        elem, elem_dtype, zero = ELEMENTS["F64"]
     doc ='        """`%s`: %s -> %s."""' % (m["name"], ", ".join(
         i["name"] for i in m["inputs"] if weighted or i["name"] != "sample_weight"),
                                              "self" if form == "self" else (m["output_dtype"] + (
@@ -812,12 +844,13 @@ def named_method_text(m):
                 body += ["        if %s:" % arg, "            keys.append(String(%s))" % json.dumps(q["name"]),
                          "            values.append(named_texts(%s.value()))" % arg]
                 continue
-            if not keyword_offered(q):
+            form = fit_keyword_form(q)   # (adapters4: the one keyword form of fit, admit and named methods)
+            if form is None:
                 continue   # the core's default holds (a header line: mojo_offered)
-            mojo_type, helper = param_type(q)
+            mojo_type, expr = form
             kw.append("%s: Optional[%s] = None" % (arg, mojo_type))
             body += ["        if %s:" % arg, "            keys.append(String(%s))" % json.dumps(q["name"]),
-                     "            values.append(%s(%s.value()))" % (helper, arg)]
+                     "            values.append(%s)" % (expr % arg)]
         if kw:
             args += ["*"] + kw
     x_view = 'f32_matrix(x, rows, cols, "X")' if takes_x else "MemberMatrix()"
@@ -898,11 +931,17 @@ def admit_method_text(m):
             # lane adapt2 (nn1b W4): a list of tuples, each its fields' texts (named_tuple_texts)
             ty, helper = "List[List[String]]", "named_tuple_texts"
         else:
-            if not keyword_offered(q):
+            # (adapters4, genfix4 G4-3 / driver-gaps W-DG1: an admit method's values in the fit keywords' one form,
+            # `fit_keyword_form`: a plain scalar, an optional scalar of default None, a union of scalars or numbers as a
+            # Value; train_step(s)' devices / logical_shards with them. Before, an optional or union value was dropped)
+            form = fit_keyword_form(q)
+            if form is None:
                 continue   # the core's default holds (a header line: mojo_offered)
-            ty, helper = param_type(q)
-            if ty is None or helper is None or ty in (ARRAY, DICT, LIST) or ty.startswith("Optional["):
-                continue
+            ty, expr = form
+            kw.append("%s: Optional[%s] = None" % (arg, ty))
+            body += ["        if %s:" % arg, "            keys.append(String(%s))" % key,
+                     "            values.append(%s)" % (expr % arg)]
+            continue
         kw.append("%s: Optional[%s] = None" % (arg, ty))
         body += ["        if %s:" % arg, "            keys.append(String(%s))" % key,
                  "            values.append(%s(%s.value()))" % (helper, arg)]
@@ -972,7 +1011,7 @@ def mojo_offered(plans):
     offered methods and the attributes it leaves out: (estimators, left). ABI 10 (lane A3-R): a method the shared offer
     leaves out that `Member.call_named` serves (`named_reason`: RESULT outputs, one number, no X, keywords) is offered as
     a `named_methods` entry; list, setting-shaped and handle-valued attributes have their accessors."""
-    estimators, left = plan.offered_plans(plans["estimators"])
+    estimators, left = plan.offered_plans(plans["estimators"], MOJO_RULES)
     offered_names = {e["name"] for e in estimators}
     still_left = []
     for est, method, reason in left:
@@ -982,7 +1021,7 @@ def mojo_offered(plans):
             still_left.append((est, method, reason))   # lane wire-gen: offer.py's reason for an admit method stands
         elif m is not None and named_reason(m) is None:
             e.setdefault("named_methods", []).append(m)
-            skipped = [q["name"] for q in m.get("params", []) if not keyword_offered(q) and not names_input(m, q)]
+            skipped = [q["name"] for q in m.get("params", []) if fit_keyword_form(q) is None and not names_input(m, q)]
             if skipped and m.get("protocol") != "getitem":
                 still_left.append((est, method, "its keywords %s have no Mojo form here (the core's defaults hold)"
                                    % ", ".join(skipped)))
@@ -1015,7 +1054,8 @@ def mojo_offered(plans):
             if named:
                 # served by Member.call_named (a RESULT of form "result", get_feature_names_out, an X-less number)
                 e.setdefault("named_methods", []).append(m)
-                skipped = [q["name"] for q in m.get("params", []) if not keyword_offered(q) and not names_input(m, q)]
+                skipped = [q["name"] for q in m.get("params", []) if fit_keyword_form(q) is None
+                           and not names_input(m, q)]
                 if skipped and m.get("protocol") != "getitem":
                     left.append((e["name"], m["name"], "its keywords %s have no Mojo form here (the core's defaults "
                                  "hold)" % ", ".join(skipped)))
@@ -1159,6 +1199,11 @@ def functions_text(plans):
         if not f.get("c_pending"):
             out.append("#: %s" % f["doc"].replace("\n", " "))
             out.append("comptime FN_%s = %s" % (f["path"].replace(".", "_").upper(), json.dumps(f["path"])))
+            for name in f["by_key_outputs"][:1]:
+                # adapters4 (genfix4 G4-1): the output of one RESULT field per key (mojo_api/functions.mojo
+                # function_call_by_key: its fields follow the visible outputs, each by its key); a function has one
+                out.append("#: The output of %s that is one field per key: pass it to function_call_by_key." % f["path"])
+                out.append("comptime FN_%s_BY_KEY = %s" % (f["path"].replace(".", "_").upper(), json.dumps(name)))
     for c in plans["constants"]:
         held = mojo_constant(c)
         if held is not None:

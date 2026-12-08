@@ -675,10 +675,32 @@ classdef Model < handle
             end
             vtypes = mojolearn.Model.types_of(vkeys, spec.param_names, spec.param_types);
             vvals = cellfun(@(v) mojolearn.Model.core_value(v), vvals, 'UniformOutput', false);
-            [onames, outs, nt, nc] = mojolearn.internal.mojolearn_mex('function_call', id, vkeys, vvals, vtypes, akeys, arrays, ranks);
+            if isfield(spec, 'follows') && ~isempty(spec.follows)
+                % adapters4 (wire6 W6-6): {output; input} pairs: the output in the input's dtype when that is double
+                by_key = {};
+                if isfield(spec, 'by_key'), by_key = spec.by_key; end
+                [onames, outs, nt, nc] = mojolearn.internal.mojolearn_mex('function_call', id, vkeys, vvals, vtypes, ...
+                                                                          akeys, arrays, ranks, by_key, spec.follows);
+            elseif isfield(spec, 'by_key') && ~isempty(spec.by_key)
+                % adapters4 (genfix4 G4-1): the outputs of one RESULT field per key come back as {names; values}
+                [onames, outs, nt, nc] = mojolearn.internal.mojolearn_mex('function_call', id, vkeys, vvals, vtypes, ...
+                                                                          akeys, arrays, ranks, spec.by_key);
+            else
+                [onames, outs, nt, nc] = mojolearn.internal.mojolearn_mex('function_call', id, vkeys, vvals, vtypes, ...
+                                                                          akeys, arrays, ranks);
+            end
             % new states adopted FIRST, then the warnings (a warning the caller made an error must not leave states
             % nothing owns; audit-matlab)
             outs = cellfun(@(v) mojolearn.Model.adopt_field(v), outs, 'UniformOutput', false);
+            if isfield(spec, 'by_key') && ~isempty(spec.by_key)
+                for k = find(ismember(onames, spec.by_key))
+                    % a containers.Map {key -> its field} (a key such as 'obs/cell_type.codes' is no struct field)
+                    pair = outs{k};
+                    if iscell(pair) && size(pair, 1) == 2
+                        outs{k} = containers.Map(pair(1, :), pair(2, :), 'UniformValues', false);
+                    end
+                end
+            end
             mojolearn.Model.warn(nt, nc);
         end
     end
@@ -1523,6 +1545,10 @@ classdef Model < handle
             for k = 1:numel(names)
                 given(names{k}) = values{k};
             end
+            if isfield(r, 'unused')
+                % adapters4 (difference 2): a value given in an unused slot is dropped (Python passes nothing)
+                remove(given, intersect(given.keys(), r.unused));
+            end
             if isKey(given, 'X'), X = given('X'); remove(given, 'X'); end
             if isKey(given, 'y'), y = given('y'); remove(given, 'y'); end
             if isKey(given, 'sample_weight'), w = given('sample_weight'); remove(given, 'sample_weight'); end
@@ -1549,6 +1575,8 @@ classdef Model < handle
             elseif strcmp(r.x_dtype, 'I64') && ~isempty(X)
                 X = int64(X(:).');
             end
+            held_owner = [];   % adapters4 (genfix4 G4-2): the model whose held arrays a "held_by" array passes
+            owner_flag = [];   % per held_idx entry: true for the owner's array, false for this model's
             for a = 1:numel(r.array_names)
                 name = r.array_names{a};
                 if any(strcmp(held_names, name))
@@ -1556,6 +1584,23 @@ classdef Model < handle
                         keys{end + 1} = name; %#ok<AGROW>
                         arrays{end + 1} = obj.Held{k}; %#ok<AGROW>
                         held_idx(end + 1) = numel(arrays); %#ok<AGROW>
+                        owner_flag(end + 1) = false; %#ok<AGROW>
+                    end
+                    continue;
+                end
+                if isfield(r, 'held_by_arrays') && any(strcmp(r.held_by_arrays, name))
+                    % adapters4 (genfix4 G4-2): the held arrays of the model given as that param (GradScaler's
+                    % step(optimizer, ...)), written back into that model after the call; the param itself is still sent
+                    % as its handle
+                    p = r.held_by_params{strcmp(r.held_by_arrays, name)};
+                    if isKey(given, p) && isa(given(p), 'mojolearn.Model')
+                        held_owner = given(p);
+                        for k = 1:numel(held_owner.Held)
+                            keys{end + 1} = name; %#ok<AGROW>
+                            arrays{end + 1} = held_owner.Held{k}; %#ok<AGROW>
+                            held_idx(end + 1) = numel(arrays); %#ok<AGROW>
+                            owner_flag(end + 1) = true; %#ok<AGROW>
+                        end
                     end
                     continue;
                 end
@@ -1590,7 +1635,7 @@ classdef Model < handle
                     arrays{end + 1} = mojolearn.Model.rich_array(v, r.array_dtypes{a}); %#ok<AGROW>
                 end
             end
-            rest = keys(given);
+            rest = given.keys();  % (adapters4: the method form; `keys` is this function's array-name list)
             for k = 1:numel(rest)
                 kw(:, end + 1) = {rest{k}; mojolearn.Model.rich_value(given(rest{k}))}; %#ok<AGROW>
             end
@@ -1620,7 +1665,13 @@ classdef Model < handle
                 [dsts, value, fn, fv, nt, nc, hv] = mojolearn.internal.mojolearn_mex('call_rich', obj.live(), ...
                     obj.Family, core(1), flags, X, y, yrole, w, kk, kv, kt, keys, arrays, kinds, r.out_classes, ...
                     double(want), r.raw_fields, double(held_idx));
-                obj.Held = hv;
+                own = ~logical(owner_flag);
+                if any(own)
+                    obj.Held = hv(own);
+                end
+                if ~isempty(held_owner) && any(~own)
+                    held_owner.Held = hv(~own);  % (adapters4: the owner's held arrays as the core left them)
+                end
             end
             dsts = cellfun(@(v) mojolearn.Model.adopt_field(v), dsts, 'UniformOutput', false);
             fv = cellfun(@(v) mojolearn.Model.adopt_field(v), fv, 'UniformOutput', false);

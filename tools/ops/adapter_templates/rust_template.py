@@ -936,10 +936,22 @@ def admit_rs(e, m, cell, names):
     fixed = []
     variadic = None
     order = []  # lane adapt2: the array block in the DECLARED order ((form, expr)), held arrays and several lists
+    extra = []  # adapters4 (genfix4 G4-2): (param, arg) of an estimator param whose held arrays the block passes
     for a in m.get("arrays") or []:
         if a["held"] and not m.get("arrays_named"):
             # lane adapt2 (nn2b2 W1): the construction's held arrays (self.held), no argument
             order.append(("list", "self.held"))
+            continue
+        if a["held_by"] and not m.get("arrays_named"):
+            # adapters4 (genfix4 G4-2, plan "held_by"): the estimator given as that param (any type that keeps arrays,
+            # HeldArrays): its held arrays here, itself sent as the param's value
+            parg = rust_ident(a["held_by"], where)
+            if parg in fixed or parg == "options":
+                parg += "_"
+            fixed.append(parg)
+            args.append("%s: &dyn HeldArrays" % parg)
+            order.append(("list", "%s.held_arrays()" % parg))
+            extra.append((a["held_by"], parg))
             continue
         arg = rust_ident(a["name"], where)
         if arg in fixed or arg == "options":
@@ -969,7 +981,7 @@ def admit_rs(e, m, cell, names):
         body = ["        let keys_: Vec<&str> = %s.iter().map(|(k, _)| *k).collect();" % variadic[1],
                 "        let arrays_: Vec<Option<ArrayRef<'_>>> = %s.iter().map(|(_, a)| Some(*a)).collect();" % variadic[1]]
         keys = "Some(&keys_)"
-    elif len([f for f, _ in order if f == "list"]) > 1 or any(x == "self.held" for _, x in order):
+    elif len([f for f, _ in order if f == "list"]) > 1 or any(x == "self.held" for _, x in order) or extra:
         # (lane adapt2: the held arrays and the caller's lists, in the declared order)
         body = ["        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();"]
         for form, expr in order:
@@ -984,8 +996,14 @@ def admit_rs(e, m, cell, names):
         body = ["        let arrays_: [Option<ArrayRef<'_>>; %d] = [%s];" % (len(build), ", ".join(build))]
     outs = m.get("outputs") or []
     kinds = [o.get("kind") for o in outs]
-    call = "self.inner.call_admit(%s.get()?, &arrays_, %s, &[%s], Some(options))" % (
-        cell, keys, ", ".join(rust_str(k) for k in kinds))
+    if extra:
+        # (adapters4: the held_by estimators as their params' values, packed with the caller's options)
+        call = "self.inner.call_admit_with(%s.get()?, &arrays_, %s, &[%s], Some(options), &[%s])" % (
+            cell, keys, ", ".join(rust_str(k) for k in kinds),
+            ", ".join("(%s, %s.held_value())" % (c_lit(p), arg) for p, arg in extra))
+    else:
+        call = "self.inner.call_admit(%s.get()?, &arrays_, %s, &[%s], Some(options))" % (
+            cell, keys, ", ".join(rust_str(k) for k in kinds))
     sig = ", ".join(["&self"] + args + ["options: &Options<'_>"])
     if not outs or set(kinds) <= {"none", "self"}:
         lines += ["    pub fn %s(%s) -> Result<()> {" % (name, sig)] + body + ["        %s?;" % call, "        Ok(())"]
@@ -1145,6 +1163,9 @@ def method_rs(e, m, kind, detail, cell, names):
         elif kind == "rows":
             ret = "Labels" if detail == "labels" else "Matrix<%s>" % detail
             fn = "call_labels" if detail == "labels" else "call_rows"
+            if detail != "labels" and m["output_dtype_from_block"]:
+                # adapters4 (genfix4 G4-4): the model's own dtype (the core's OUTPUTS answer), never a fixed float32
+                ret, fn = "NdArray", "call_rows_any"
             lines.append("    pub fn %s%s(%s, %s) -> Result<%s> {" % (ident, life, recv, ", ".join(sig), ret))
             lines.append("        self.inner.%s(%s.get()?, %s, %s)" % (fn, cell, x_expr, opt_expr))
         elif kind == "rows_y":
@@ -1624,6 +1645,17 @@ def estimator_rs(e):
             if line.strip().startswith("Ok(%s { inner: " % name) and line.endswith(" })"):
                 line = line[:-3] + ", held: Vec::new() })"
             fixed.append(line)
+        # adapters4 (genfix4 G4-2): another estimator's method may take this one and pass its held arrays (HeldArrays)
+        fixed += ["impl<'p> HeldArrays for %s<'p> {" % name,
+                  "    fn held_arrays(&self) -> &[ArrayRef<'_>] {",
+                  "        &self.held",
+                  "    }",
+                  "",
+                  "    fn held_value(&self) -> Value {",
+                  "        Value::from(self)",
+                  "    }",
+                  "}",
+                  ""]
         out = fixed
     return out
 
@@ -1650,7 +1682,7 @@ def estimators_text(plans):
             "use crate::runtime::{",
             "    Device, Element, Error, Estimator, FunctionOutput, Labels, Matrix, MatrixViewMut, MethodCell, Mode,",
             "    NdArray, Options, Outputs, ParamValue, Params, Result, SavedState, Target, Value, Vendor, View, Warning,",
-            "    AdmitResult, ArrayRef, SparseMatrix, SparseOutput,",
+            "    AdmitResult, ArrayRef, SparseMatrix, SparseOutput, HeldArrays,",
             "};",
             "",
             "/// The estimator schema these wrappers were generated from: the linked library must be of the same",
@@ -1837,7 +1869,13 @@ def function_rs(f, ind, names):
             "%s        self.call.run(&%s)" % (pad, cell),
             "%s    }" % pad,
             "%s}" % pad, "",
-            "%sstatic %s: FunctionCell = FunctionCell::new(%s);" % (pad, cell, c_lit(f["path"])), ""]
+            # adapters4: an output of one RESULT field per key (genfix4 G4-1, FunctionOutput::Fields) or one allocated
+            # in its input's float64 dtype (wire6 W6-6, matmul's product)
+            ("%sstatic %s: FunctionCell = FunctionCell::shaped(%s, &[%s], &[%s]);" % (
+                pad, cell, c_lit(f["path"]), ", ".join(c_lit(n) for n in f["by_key_outputs"]),
+                ", ".join("(%s, %s)" % (c_lit(o), c_lit(i)) for o, i in f["follows"]))
+             if f["by_key_outputs"] or f["follows"] else
+             "%sstatic %s: FunctionCell = FunctionCell::new(%s);" % (pad, cell, c_lit(f["path"]))), ""]
     return out
 
 

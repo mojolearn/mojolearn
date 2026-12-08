@@ -157,14 +157,12 @@ JULIA_INPUTS = {"X", "y", "sample_weight"} | plan.KEYWORD_INPUTS
 #: JULIA'S OFFER RULES (plan.estimator_left_reason): a class is offered without a fit when it is predict-only, a named
 #: constructor's class, or a family with no fit whose methods include one of the rich form (plan "rich"; the shared
 #: rule asks for an admit method); its fit by `julia_method_reason`
-JULIA_RULES = dict(plan.OFFER_RULES, fitless="rich")
+JULIA_RULES = dict(plan.OFFER_RULES)  # (adapters4: "fitless" "rich" is the shared rule now)
 #: the buffer runtime's rule (plan.buffer_method_reason) as Julia's: the inputs it passes, its name in the words
 JULIA_BUFFER_RULES = {"inputs": JULIA_INPUTS, "language": "Julia"}
-#: the dtypes of a fit's keyword arrays in the rich block (every core real taken as given: ids and labels never
-#: narrowed; the core casts once, member_fit_arrays). (MATLAB states none: its block reads them as F32.)
-KEYWORD_ARRAY_DTYPES = ["F32", "F64", "I32", "I64"]
-#: the value forms of the keyword inputs (src/runtime.jl `_pack!`)
-KEYWORD_INPUT_TYPES = {"exog": "array", "lengths": "integers|array", "classes": "integers|array"}
+#: (adapters4, difference 4: a fit's keyword arrays' dtypes are the plan's, plan.KEYWORD_ARRAY_DTYPES: every core real
+#: taken as given, the core casts once; the same block in MATLAB)
+#: (the value forms of the keyword inputs are the plan's, plan.KEYWORD_INPUT_WORDS: adapters4, difference 7)
 # (ABI 14, lane adapters2: the generated attribute table of ranks and dtypes is gone: every attribute is read in the
 # form the core presents, mojolearn_estimator_attribute_form)
 # a method generic's documentation by its Python name (any other: GENERIC_DOC)
@@ -374,14 +372,18 @@ def rich_literal(m, keyword_arrays=False):
     KEYWORD_ARRAY_DTYPES; the outputs those of the method's output form)."""
     if keyword_arrays:
         # (lane adapt2: an admit method's order is Python's, block_signature's: the plan's admit orders)
-        order = m["keyword_admit_order"] if m["call"] == "admit" else m["keyword_block_positional_order"]
-        block = [(a, KEYWORD_ARRAY_DTYPES) for a in m["keyword_arrays"]]
+        order = m["keyword_admit_order"] if m["call"] == "admit" else m["rich_positional_order"]
+        block = [(a, a["block_dtypes"]) for a in m["keyword_arrays"]]  # (adapters4: the plan's four core reals)
         listed = m["form_outputs"]
     else:
-        order = m["admit_order"] if m["call"] == "admit" else m["block_positional_order"]
+        # (adapters4, difference 2 closed: the shared rich slots, plan "rich_positional_order"; before
+        # block_positional_order, which left unused names out and shifted the later slots)
+        order = m["rich_positional_order"]
         block = [(a, a["block_dtypes"]) for a in m["arrays"]]
         listed = m["outputs"] or m["form_outputs"]
     held = [a["name"] for a, _ in block if a["held"]]
+    # adapters4 (genfix4 G4-2, plan "held_by"): array => the param whose model's held arrays it is
+    held_by = [(a["name"], a["held_by"]) for a, _ in block if a["held_by"]]
     arr = ["(%s, %s, %s, %s)" % (jl_string(a["name"]), jl_strings(dtypes),
                                  "true" if a["optional"] else "false", "true" if a["variadic"] else "false")
            for a, dtypes in block]
@@ -389,17 +391,25 @@ def rich_literal(m, keyword_arrays=False):
                                        jl_string(o["kind_name"] or o["estimator"] or ""),
                                        jl_string(o["text"] or ""), "true" if o["when"] else "false")
             for o in listed]
-    # (Julia's alias reading: an input's one alias, in the manifest's order; MATLAB's runtime takes every alias)
-    aliases = {}
-    for inp, py in m["input_names_items"]:
-        for n in ([py] if isinstance(py, str) else py if len(py) == 1 else []):
-            aliases[n] = inp
+    # (adapters4, difference 3 closed: every alias of an input, plan "input_aliases", as MATLAB's runtime takes them;
+    # before, Julia took an input's alias only when it had one)
+    aliases = dict(m["input_aliases"])
+    # (adapters4, difference 2: the unused names' slots, a value given there dropped)
+    unused = m["rich_unused"] if order is m["rich_positional_order"] else []
+    tail = []
+    if held or held_by or unused:
+        tail.append(jl_strings(held))
+    if held_by or unused:
+        tail.append("Dict{String,String}(%s)" % ", ".join("%s => %s" % (jl_string(k), jl_string(v))
+                                                          for k, v in held_by))
+    if unused:
+        tail.append(jl_strings(unused))
     return "_Rich(%s, Tuple{String,Vector{String},Bool,Bool}[%s], %s, Tuple{String,Symbol,String,String,Bool}[%s], :%s, " \
            "%s, Dict{String,String}(%s)%s)" % (
                jl_strings(order), ", ".join(arr), "true" if m["arrays_named"] else "false", ", ".join(outs),
                m["x_dtype"] or "core", "true" if m["ragged"] else "false",
                ", ".join("%s => %s" % (jl_string(k), jl_string(v)) for k, v in aliases.items()),
-               (", " + jl_strings(held)) if held else "")
+               "".join(", " + t for t in tail))
 
 
 def julia_estimator_reason(e):
@@ -890,12 +900,9 @@ def method_types(m):
     inputs (plan.KEYWORD_INPUTS: partial_fit's `classes`, whole numbers exact as INTEGERS, other numbers an ARRAY,
     texts a TEXTS list; a forecaster's `exog` an ARRAY; `lengths` INTEGERS)."""
     m = _plan_of(m)
-    types = special_types(m["params"])
-    taken = {n for n, _ in types}
-    for i in m["inputs"]:
-        if i["name"] in KEYWORD_INPUT_TYPES and i["name"] not in taken:
-            types.append((i["name"], KEYWORD_INPUT_TYPES[i["name"]]))
-    return types
+    # (adapters4, difference 7 closed: the plan's keyword_input_types, a keyword input added unless a param has its
+    # name, as in MATLAB and R; before, unless a param of a special value type had it)
+    return special_types(m["params"]) + list(m["keyword_input_types"])
 
 
 def jl_strings(names):
@@ -950,7 +957,7 @@ def method_def(e, m):
     akw = m["keyword_arrays"]
     if akw:
         # lane wire-gen2 (lack-a2 W10): the fit's keyword arrays as a rich form used when one of them is given
-        # (every core real taken as given: KEYWORD_ARRAY_DTYPES)
+        # (every core real taken as given: plan.KEYWORD_ARRAY_DTYPES)
         kws.append("rich_kw = %s" % rich_literal(m, keyword_arrays=True))
         kws.append("array_kw = %s" % jl_strings([p["name"] for p in akw]))
     lines = ['const %s = _Method(%s, %s, %s, %s%s)' % (slot, jl_string(e["name"]), jl_string(m["name"]), shape,
@@ -1149,6 +1156,9 @@ def function_slot(f):
         # adapters3 (wire6 W6-6): an output allocated in its input's dtype when that is float64 (matmul's product)
         kws.append("follows = Dict{String,String}(%s)" % ", ".join("%s => %s" % (jl_string(k), jl_string(v))
                                                                     for k, v in follows))
+    if f["by_key_outputs"]:
+        # adapters4 (genfix4 G4-1): an output that is one RESULT field per key (read_h5ad's elements): a Dict
+        kws.append("by_key = %s" % jl_strings(f["by_key_outputs"]))
     return "_Function(%s, %s%s)" % (jl_string(f["path"]), types_literal(f["structured_params"]),
                                     "; " + ", ".join(kws) if kws else "")
 

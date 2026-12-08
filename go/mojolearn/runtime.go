@@ -103,15 +103,21 @@ const (
 	Complex64  DType = C.MOJOLEARN_DTYPE_C64
 	Complex128 DType = C.MOJOLEARN_DTYPE_C128
 	DatetimeNS DType = C.MOJOLEARN_DTYPE_DATETIME_NS
+	// F16 (adapters4, genfix4 G4-4 / genfix5 G5-1, G5-2): a float16 model's outputs, attributes and RESULT fields
+	F16 DType = C.MOJOLEARN_DTYPE_F16
 )
 
 // BFloat16 is one bfloat16 element as its raw 16 bits (the high half of the float32 of the same value): Go has no
 // bfloat16 arithmetic, so a BF16 array is carried, never computed on, here.
 type BFloat16 uint16
 
+// Float16 is one IEEE half-precision element as its raw 16 bits (a float16 Sequential's predictions and parameters):
+// Go has no float16 arithmetic, so an F16 array is carried, never computed on, here.
+type Float16 uint16
+
 // Number is the element type of a Matrix or a Tensor.
 type Number interface {
-	float32 | float64 | int32 | int64 | uint8 | uint32 | int8 | complex64 | complex128 | BFloat16
+	float32 | float64 | int32 | int64 | uint8 | uint32 | int8 | complex64 | complex128 | BFloat16 | Float16
 }
 
 func dtypeOf[T Number]() DType {
@@ -135,6 +141,8 @@ func dtypeOf[T Number]() DType {
 		return Complex128
 	case BFloat16:
 		return BF16
+	case Float16:
+		return F16
 	default:
 		return Int64
 	}
@@ -511,6 +519,8 @@ func newMatrixOf(dt DType, rows, cols int64) (Array, arrayView, error) {
 		a = NewMatrix[complex128](r, c)
 	case BF16:
 		a = NewMatrix[BFloat16](r, c)
+	case F16:
+		a = NewMatrix[Float16](r, c)
 	default:
 		return nil, arrayView{}, newError("TypeError", fmt.Sprintf(
 			"mojolearn: an output of dtype %d has no Go matrix type in this runtime (a text is read as Labels; a "+
@@ -548,6 +558,8 @@ func newTensorOf(dt DType, extents []int) (Array, arrayView, error) {
 		a = &Tensor[complex128]{Extents: extents, Data: make([]complex128, count)}
 	case BF16:
 		a = &Tensor[BFloat16]{Extents: extents, Data: make([]BFloat16, count)}
+	case F16:
+		a = &Tensor[Float16]{Extents: extents, Data: make([]Float16, count)}
 	default:
 		return nil, arrayView{}, newError("TypeError", fmt.Sprintf(
 			"mojolearn: an output of dtype %d has no Go tensor type in this runtime (a text is read as Labels; a "+
@@ -3836,6 +3848,9 @@ type Output struct {
 	Scalar float64
 	Array  Array
 	Absent bool
+	// Fields: an output that is one RESULT field per key (adapters4, genfix4 G4-1: read_h5ad's elements), each
+	// named by its key and in its own dtype and rank, in the RESULT's order (Outputs.Get reads one by key)
+	Fields Outputs
 	// Warnings: set only on the one entry (Name "", Absent) that carries the call's warnings (Outputs.Warnings)
 	Warnings []Warning
 }
@@ -3919,6 +3934,33 @@ type function struct {
 	// lists: the function has an ARRAY LIST or per-item output (generated from the manifest): its RESULT's other
 	// fields are read too
 	lists bool
+	// byKey: the outputs that are one RESULT field per key (adapters4, genfix4 G4-1; generated from the manifest's
+	// "fields_by_key"): every RESULT field no output names goes into that output's Fields
+	byKey []string
+	// follows: output name -> the input whose float64 dtype it is allocated in (adapters4, wire6 W6-6: matmul's
+	// product; generated from the manifest's "dtype_follows")
+	follows map[string]string
+}
+
+// followsF64: the input named `input` is present and float64 (its dtype word's low byte), among the call's arrays (a
+// scan of the call's few arrays, once per followed output).
+func (f *function) followsF64(input string, names []string, dtypes []C.int64_t) bool {
+	for i, n := range names {
+		if n == input {
+			return dtypes[i]&255 == C.MOJOLEARN_DTYPE_F64
+		}
+	}
+	return false
+}
+
+// isByKey: output name is one of the function's fields-by-key outputs (a handful of names at most).
+func (f *function) isByKey(name string) bool {
+	for _, n := range f.byKey {
+		if n == name {
+			return true
+		}
+	}
+	return false
 }
 
 // rank1or2 is the manifest rank of an array that may be a vector or a matrix ("[n] or [n,k]").
@@ -4006,6 +4048,7 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 	}
 	defer p.free()
 	var akeys []*C.char
+	var anames []string // the present arrays' names, beside akeys (adapters4: a followed input's dtype)
 	var adata []unsafe.Pointer
 	var aranks, adtypes []C.int64_t
 	var ashapes []*C.int64_t
@@ -4038,6 +4081,7 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 		}
 		v.pinTo(&p.pin)
 		akeys = append(akeys, p.cstring(a.name))
+		anames = append(anames, a.name)
 		adata = append(adata, v.ptr)
 		aranks = append(aranks, C.int64_t(len(extents)))
 		ashapes = append(ashapes, shape)
@@ -4078,6 +4122,9 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 	for k := 0; k < nOut; k++ {
 		out[k].Name = f.names[k]
 		s := sshapes[k*width : k*width+width]
+		if len(f.byKey) > 0 && f.isByKey(f.names[k]) {
+			continue // its fields are read from the RESULT after the call (adapters4, genfix4 G4-1)
+		}
 		if sdtypes[k] < 0 {
 			out[k].Absent = true
 			continue
@@ -4111,6 +4158,26 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 					int64(sdtypes[k]), count))
 			}
 			a = dst
+		} else if follow, ok := f.follows[f.names[k]]; ok && f.followsF64(follow, anames, adtypes) {
+			// adapters4 (wire6 W6-6): matmul's product in a's dtype when a is float64 (the core refuses a float32
+			// product of float64 inputs); its extents the core's
+			sdtypes[k] = C.MOJOLEARN_DTYPE_F64
+			if sranks[k] <= 2 {
+				rows, cols := int64(1), int64(1)
+				if sranks[k] >= 1 {
+					rows = int64(s[0])
+				}
+				if sranks[k] == 2 {
+					cols = int64(s[1])
+				}
+				a, dv, err = newMatrixOf(Float64, rows, cols)
+			} else {
+				extents := make([]int, sranks[k])
+				for i := range extents {
+					extents[i] = int(s[i])
+				}
+				a, dv, err = newTensorOf(Float64, extents)
+			}
 		} else if sranks[k] <= 2 {
 			rows, cols := int64(1), int64(1)
 			if sranks[k] >= 1 {
@@ -4161,6 +4228,20 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 			continue
 		}
 		if out[k].Absent || out[k].Array != nil || result == 0 {
+			continue
+		}
+		if len(f.byKey) > 0 && f.isByKey(f.names[k]) {
+			// adapters4 (genfix4 G4-1): one field per key, named by the key, each in its own dtype and rank: every
+			// RESULT field no output of the function names
+			read := make(map[string]bool, nOut)
+			for _, n := range f.names {
+				read[n] = true
+			}
+			fields, err := resultOutputs(result, read)
+			if err != nil {
+				return nil, err
+			}
+			out[k].Fields = fields
 			continue
 		}
 		a, err := resultField(result, f.names[k], f.cnames[k])

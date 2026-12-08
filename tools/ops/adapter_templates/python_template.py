@@ -574,7 +574,8 @@ def block_method_reason(m):
     # (parity-nn W-NN3: a HELD variadic list (an optimizer's params, block_signature passes the construction's kept
     # arrays, no argument) and one Python takes as ONE positional list (python_positional: step(grads)) are no `*args`)
     listed = set(m.get("python_positional") or ())
-    if sum(1 for a in arrays if a.get("variadic") and not a.get("held") and a["name"] not in listed) > 1:
+    if sum(1 for a in arrays if a.get("variadic") and not a.get("held") and not a.get("held_by")
+           and a["name"] not in listed) > 1:
         return "two variadic array lists: no Python signature has that form"
     taken = set()
     names = [dict_argument(m)] if m.get("arrays_named") else [a["name"] for a in arrays]
@@ -613,11 +614,10 @@ def python_estimator_reason(e):
 
 
 def no_fit_class(e):
-    """A class offered without a fit (offer.estimator_reason's rule): predict_only (misc-a W-PREDICT-ONLY: HostForest,
-    HostGBDT, ImportedTreeModel), a named constructor (C56), a family of typed core admissions (C59) with no fit."""
-    if e.get("predict_only") or e.get("constructs"):
-        return True
-    return any(is_admit(m) for m in e["methods"]) and not any(m["name"] == "fit" for m in e["methods"])
+    """A class offered without a fit: predict_only (misc-a W-PREDICT-ONLY: HostForest, HostGBDT, ImportedTreeModel), a
+    named constructor (C56), a family with no fit whose methods include one of the rich form (C59 typed admissions and
+    array-block methods: plan.offered_without_fit, the one rule of every language since adapters4 difference 1)."""
+    return plan.offered_without_fit(e)
 
 
 def check_signature(params):
@@ -1437,6 +1437,11 @@ def block_signature(e, m):
                 # argument of Python's
                 array_exprs.append("self.__dict__.get('_held', ())")
                 continue
+            if a.get("held_by"):
+                # adapters4 (genfix4 G4-2, plan `held_by`): the HELD arrays of the object given as that param
+                # (GradScaler.step's optimizer: its own params), passed first; no argument of Python's
+                array_exprs.append("_held_of(%s)" % a["held_by"])
+                continue
             if a.get("variadic") and a["name"] in listed:
                 # (lane integ2, nn2b2: a variadic list Python takes as ONE positional list: step(grads); a nested list
                 # (microbatch_grads) flattened microbatch-major)
@@ -1498,14 +1503,14 @@ def block_signature(e, m):
             kwonly.append(text)
         else:
             add(text, required)
-    variadic = next((a for a in arrays if a.get("variadic") and not a.get("held")
+    variadic = next((a for a in arrays if a.get("variadic") and not a.get("held") and not a.get("held_by")
                      and a["name"] not in set(m.get("python_positional") or ())), None)
     for item in block_kw:
         kwonly.append(item["name"] if item.get("required") else "%s=None" % item["name"])
     # the positional order: python_positional when it names a declared array (W-NN10: Session.embedding(table, ids,
     # padding_idx)), the params it leaves out keyword-only; else arrays then params, as collected
     listed_order = list(m.get("python_positional") or ())
-    array_names = {a["name"] for a in arrays if not a.get("held")}
+    array_names = {a["name"] for a in arrays if not a.get("held") and not a.get("held_by")}
     if not m.get("arrays_named") and any(n in array_names for n in listed_order):
         by = {n: (t, r) for n, t, r in pending}
         ordered = [(n,) + by[n] for n in listed_order if n in by]
@@ -1620,6 +1625,8 @@ def block_method_lines(e, m):
                     "            The arrays by name (%s)." % ", ".join(a["name"] for a in m.get("arrays") or ())]
         else:
             for a in m.get("arrays") or ():
+                if a.get("held_by"):
+                    continue  # adapters4 (genfix4 G4-2): the given object's held arrays, no argument of the caller's
                 doc.append("        %s%s : array (%s)%s" % ("*" if a.get("variadic") else "", a["name"],
                                                            "/".join(a.get("dtypes") or ("F32",)),
                                                            ", optional" if a.get("optional") else ""))
@@ -2101,7 +2108,9 @@ def estimators_py(plans):
             # lane adapt2: the second wave's Python idioms (python_capi/mojolearn_capi/_runtime.py)
             "                       _ParamAttribute, _held_block, _delivered_block, _flatten_dict, _is_tensor_id,",
             "                       _rebuild_from_state, _with_arrays, _list_of_items, _LiveAttribute,",
-            "                       _state_dict_out, _state_dict_in, _tuple_items, _dict_given, _dict_entry,", "                       _is_mapping, _is_bytes_like, _dict_of_block, _dict_of_value, _UNSET)", "",
+            "                       _state_dict_out, _state_dict_in, _tuple_items, _dict_given, _dict_entry,", "                       _is_mapping, _is_bytes_like, _dict_of_block, _dict_of_value, _UNSET,",
+            # adapters4 (genfix4 G4-2): another object's held arrays (GradScaler.step's optimizer)
+            "                       _held_of)", "",
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []
     functions_of = {}  # estimator -> its methods' module-level forms ("python_function")
@@ -2354,6 +2363,8 @@ def function_lines(f, def_name=None):
     lists = {a["name"]: ("named" if a.get("named") else "list") for a in f["arrays"] if a.get("list")}
     list_outputs = {}
     for o in f["outputs"]:
+        if o["fields_by_key"]:
+            continue  # adapters4 (genfix4 G4-1): one field per key, never a "<prefix><i>" list (`by_key` below)
         if o.get("per_item"):
             list_outputs[o["name"]] = "%s_%s_" % (o["per_item"], o["name"])
         elif o.get("list"):
@@ -2393,6 +2404,9 @@ def function_lines(f, def_name=None):
         # adapters3 (wire6 W6-6, fast-kernels2 W2): an output allocated in the named input's dtype when that is float64
         # (linalg.matmul's product)
         extra.append("follows=%s" % py_value(follows))
+    if f["by_key_outputs"]:
+        # adapters4 (genfix4 G4-1): an output that is one RESULT field per key (read_h5ad's elements), a dict
+        extra.append("by_key=%s" % py_value(tuple(f["by_key_outputs"])))
     lines = ["%s = _Function(%r, {%s}%s%s%s)" % (slot, f["path"], ", ".join(
         "%r: %r" % kv for kv in special_types(f["params"]).items()),
         ", result_object=True" if f.get("result_object") else "",

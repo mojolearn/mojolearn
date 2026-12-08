@@ -1469,9 +1469,19 @@ struct _Rich
     aliases::Dict{String,String}
     # lane adapt2 (nn2b2 W1): the arrays that are the model's held arrays (`m.held`), no argument of the caller's
     held::Vector{String}
+    # adapters4 (genfix4 G4-2): array => the estimator param whose model's held arrays it is (GradScaler.step's
+    # params: the optimizer's own), no argument of the caller's
+    held_by::Dict{String,String}
+    # adapters4 (difference 2): Python's positional slots of names the C form leaves out ("unused"): a value given
+    # there is dropped (Python's `name=None` passes nothing), so the later slots stay Python's
+    unused::Vector{String}
 end
 _Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases) =
-    _Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases, String[])
+    _Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases, String[], Dict{String,String}(), String[])
+_Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases, held) =
+    _Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases, held, Dict{String,String}(), String[])
+_Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases, held, held_by) =
+    _Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases, held, held_by, String[])
 
 # One array of a C54 block as the core takes it: `_function_array` (ABI 13 / 14: an array the method declares float32
 # only is cast once by the core when given in another dtype or layout; nothing is narrowed here).
@@ -1493,6 +1503,9 @@ function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.
     extra = collect(Any, args[k+1:end])
     if !isempty(extra) && !any(a -> a[4], r.arrays)
         throw(ArgumentError("$(s.name) takes $(length(r.order)) positional arguments ($(length(args)) given)"))
+    end
+    for n in r.unused
+        delete!(given, n)  # (adapters4, difference 2: an unused slot's value is dropped, as Python passes nothing)
     end
     X = pop!(given, "X", nothing)
     y = pop!(given, "y", nothing)
@@ -1533,6 +1546,17 @@ function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.
             # lane adapt2 (nn2b2 W1): the construction's held arrays, in the declared place
             for item in getfield(m, :held)
                 push_array!(name, item, dtypes)
+            end
+            continue
+        end
+        if haskey(r.held_by, name)
+            # adapters4 (genfix4 G4-2): the held arrays of the model given as that param (it is still sent as its
+            # estimator handle); a value that keeps none passes none (the core refuses the call in its words)
+            owner = get(given, r.held_by[name], nothing)
+            if owner isa Estimator
+                for item in getfield(owner, :held)
+                    push_array!(name, item, dtypes)
+                end
             end
             continue
         end
@@ -2775,12 +2799,15 @@ mutable struct _Function
     dst_of::Dict{String,String}
     # adapters3 (wire6 W6-6): output name => the input whose float64 dtype it is allocated in (matmul's product)
     follows::Dict{String,String}
+    # adapters4 (genfix4 G4-1): the outputs that are one RESULT field per key (read_h5ad's elements): a Dict of them
+    by_key::Vector{String}
 end
 _Function(path, types; lists = String[], named = String[], positions = String[], position_params = String[],
-          dst_of = Dict{String,String}(), follows = Dict{String,String}()) =
+          dst_of = Dict{String,String}(), follows = Dict{String,String}(), by_key = String[]) =
     _Function(path, types, -1, String[], Int64[], false, "mojolearn: the package is not loaded",
               String[x for x in lists], String[x for x in named], String[x for x in positions],
-              String[x for x in position_params], Dict{String,String}(dst_of), Dict{String,String}(follows))
+              String[x for x in position_params], Dict{String,String}(dst_of), Dict{String,String}(follows),
+              String[x for x in by_key])
 
 # lane wire-gen (G2): a function's outputs finished as the manifest says: its text outputs decoded (`_text_value`), its
 # "state" outputs (two int64 words: family, handle) the models of their class, and its result class's "parts"
@@ -2902,7 +2929,7 @@ end
 # The Julia array of an output of `rank` and `shape` (dtype code): rank <= 2 column-major (the core writes it so);
 # above 2, its row-major memory as an Array of the reversed extents, returned as a PermutedDimsArray view (no copy).
 const _IO_DTYPES = (_DTYPE_F32, _DTYPE_F64, _DTYPE_I32, _DTYPE_I64, _DTYPE_U8, _DTYPE_U32, _DTYPE_I8, _DTYPE_C64,
-                    _DTYPE_C128)
+                    _DTYPE_C128, _DTYPE_F16)  # (adapters4, G5-2: float16 fields in their own dtype)
 
 # The Julia eltype of a function output / RESULT field of dtype `code` (the four reals, and lane W2-GEN's U8, U32, I8,
 # C64, C128; a DATETIME_NS field is its Int64 nanoseconds).
@@ -2913,6 +2940,9 @@ function _io_type(code::Integer)
     code == _DTYPE_C64 && return ComplexF32
     code == _DTYPE_C128 && return ComplexF64
     code == _DTYPE_DATETIME_NS && return Int64
+    # adapters4 (genfix4 G4-4 / genfix5 G5-1, G5-2): a float16 model's outputs, attributes and RESULT fields as Float16
+    # (before, _type answered UInt8 for it)
+    code == _DTYPE_F16 && return Float16
     return _type(code)
 end
 
@@ -3024,7 +3054,7 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
                     # (rank -1: an ENTRY-MADE output, shaped by the entry and kept in the RESULT; a per-item output's
                     # dtype -1: its items are RESULT fields)
                     if f.out_kinds[k] == _OUTPUT_KIND_ARRAY && sranks[k] >= 0 && sdtypes[k] in _IO_DTYPES &&
-                       all(>=(0), s[1:sranks[k]])
+                       all(>=(0), s[1:sranks[k]]) && !(f.out_names[k] in f.by_key)
                         follow = get(f.follows, f.out_names[k], nothing)
                         if follow !== nothing
                             # adapters3 (wire6 W6-6): matmul's product in a's dtype when a is float64
@@ -3065,6 +3095,10 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
                 elseif dsts[k] !== nothing
                     given = get(given_dst, name, nothing)
                     outputs[k] = given !== nothing ? given : _function_value(dsts[k], sranks[k])
+                elseif name in f.by_key
+                    # adapters4 (genfix4 G4-1): one field per key, named by the key, each in its own dtype and rank:
+                    # every RESULT field no other output names
+                    outputs[k] = Dict{String,Any}(x => _result_field(r, x) for x in fields if !(x in f.out_names))
                 elseif name in fields
                     # kept in the RESULT (a data-sized or entry-made output); an output absent for these values has no
                     # field and stays nothing

@@ -755,6 +755,8 @@ tuple_texts <- function(tuples) {
   k <- min(length(pos), length(slots))
   if (k > 0L) given[slots[seq_len(k)]] <- pos[seq_len(k)]
   extra <- if (length(pos) > k) pos[(k + 1L):length(pos)] else list()
+  # (adapters4, difference 2: a value given in an unused slot is dropped, as Python's `name=None` passes nothing)
+  if (length(rich$unused) > 0L) given[intersect(names(given), rich$unused)] <- NULL
   variadic <- Filter(function(a) isTRUE(a$variadic), rich$arrays)
   if (length(extra) > 0L && length(variadic) == 0L) {
     stop(sprintf("%s() takes %d positional arguments (%d given)", method, length(rich$order), length(pos)),
@@ -796,6 +798,16 @@ tuple_texts <- function(tuples) {
       # lane adapt2 (nn2b2 W1): the model's held arrays, in the declared place, written back after the call
       keys <- c(keys, rep(a$name, length(model$held$params)))
       arrays <- c(arrays, lapply(model$held$params, .ml_held_array))
+      next
+    }
+    if (!is.null(rich$held_by) && a$name %in% names(rich$held_by)) {
+      # adapters4 (genfix4 G4-2): the held arrays of the model given as that param (GradScaler's step(optimizer, ...):
+      # the optimizer's own, written back in its environment); the param itself is still sent as the model's handle
+      owner <- given[[rich$held_by[[a$name]]]]
+      if (!is.null(owner) && is.environment(owner$held)) {
+        keys <- c(keys, rep(a$name, length(owner$held$params)))
+        arrays <- c(arrays, lapply(owner$held$params, .ml_held_array))
+      }
       next
     }
     gv <- given[[a$name]]
@@ -1852,10 +1864,14 @@ print.mojolearn_model <- function(x, ...) {
   raw <- names(info$texts)[vapply(info$texts, function(t) t %in% c("utf8", "json", "uint8"), logical(1))]
   out <- .ml_classed(.Call(C_ml_function_call, id, v$keys, v$kinds, v$numbers, v$integers, v$bits, v$texts, v$tuples,
                            v$handles, array_keys, lapply(arrays, .ml_function_array),
-                           if (is.null(raw)) character(0) else as.character(raw)))
+                           if (is.null(raw)) character(0) else as.character(raw),
+                           # adapters4 (genfix4 G4-1): the outputs of one RESULT field per key (a named list each)
+                           if (is.null(info$by_key)) character(0) else as.character(info$by_key)))
   # the function's warnings (its RESULT's notices: ABI 11 mojolearn_result_notice), raised as Python raises them
   .ml_warn_result(out)
   out <- lapply(out, .ml_function_output)
+  # (adapters4, genfix4 G4-1: a fields-by-key output's fields of rank above 2 take their R extents the same way)
+  for (k in intersect(names(out), info$by_key)) out[[k]] <- lapply(out[[k]], .ml_function_output)
   # ABI 11: an output that is an estimator (MOJOLEARN_DTYPE_ESTIMATOR: from_nmtran, check_cv, get_scorer) is a NEW
   # state the caller owns: the glue adopts each handle into an external pointer with its finalizer (one, or a list);
   # here each becomes a model of the class the core names (`.ml_wrap_state`), as load_model's

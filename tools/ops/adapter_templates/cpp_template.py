@@ -47,7 +47,7 @@ capital first), a macro of the standard headers or of the C API (MOJOLEARN_*), o
 a class: its methods, its attribute accessors and the runtime Model's members; in a
 namespace: its classes, functions, `<function>_params` structs, constants and sub-namespaces, and the runtime's names).
 
-WHAT IS OFFERED: what tools/ops/adapter_templates/offer.py offers (the same set as every language), PLUS what the C++
+WHAT IS OFFERED: what tools/ops/adapter_templates/plan.py offers (the same set as every language), PLUS what the C++
 runtime passes since ABI 10 (lane A3-CPP, `cpp_method_reason` / `cpp_estimator_reason`: methods whose outputs are a
 RESULT, read by name as mojolearn::Outputs (a splitter's split, radius_neighbors, get_n_splits, a RESULT fit); two array
 outputs sized by the core (kneighbors, PLS transform); methods and fits without X (a tree's get_depth, a label
@@ -151,7 +151,9 @@ MODEL_MEMBERS = {
     "call_names", "stored_attribute", "has_model_file", "file_format", "fit_output",
     # lane adapt2: the held arrays, the named-array delivery, the attribute answers
     "held", "held_", "held_block", "named_counts", "with_value", "param_attribute", "dict_attribute", "optional_attribute",
-    "call_admit", "call_sparse"}
+    "call_admit", "call_sparse",
+    # adapters4: another model's held arrays (G4-2), a rows output in the core's dtype (G4-4)
+    "held_of", "call_rows_any"}
 # Names every generated scope keeps free: a member or field of one of these names would hide the type or namespace the
 # generated declarations after it name (std::optional<Value> ...)
 SCOPE_RESERVED = RUNTIME_NAMES | {"std", "mojolearn"}
@@ -779,10 +781,20 @@ def admit_lines(cls, m, name, shown_name):
     args, build, keys = [], [], "{}"
     taken = {"keywords", "arrays_", "keys_", "r_", "method_"}
     named = None
+    held_by = []  # adapters4 (genfix4 G4-2): (param, argument) of the models whose held arrays the block passes
     for a in m.get("arrays") or []:
         if a["held"] and not m.get("arrays_named"):
             # lane adapt2 (nn2b2 W1): the construction's held arrays, in the declared place; no argument
             build.append(("held", None))
+            continue
+        if a["held_by"] and not m.get("arrays_named"):
+            # adapters4 (genfix4 G4-2, plan "held_by"): the model given as that param (any model that keeps arrays):
+            # its held arrays here (Model::held_of), itself sent as the param's value
+            parg = free_argument(cpp_name(a["held_by"], "array"), taken)
+            taken.add(parg)
+            args.append("const Model &%s" % parg)
+            build.append(("held_by", parg))
+            held_by.append((a["held_by"], parg))
             continue
         arg = free_argument(cpp_name(a["name"], "array"), taken)
         taken.add(arg)
@@ -807,6 +819,8 @@ def admit_lines(cls, m, name, shown_name):
         for form, arg in build:
             if form == "held":
                 body.append("        arrays_.insert(arrays_.end(), held().begin(), held().end());")
+            elif form == "held_by":
+                body.append("        arrays_.insert(arrays_.end(), held_of(%s).begin(), held_of(%s).end());" % (arg, arg))
             elif form == "list":
                 body.append("        arrays_.insert(arrays_.end(), %s.begin(), %s.end());" % (arg, arg))
             else:
@@ -818,8 +832,13 @@ def admit_lines(cls, m, name, shown_name):
     kinds = [o.get("kind") for o in outs]
     # the method's description, asked of the core once per process (a function-local static: no lookup per call)
     body = ["        static const detail::Method method_ = detail::method_of(python_class, %s);" % cstr(m["name"])] + body
-    call = "call_admit(method_, arrays_, %s, {%s}, keywords)" % (
-        keys if keys != "{}" else "std::vector<std::string>()", ", ".join(cstr(k) for k in kinds))
+    extra = ""
+    if held_by:
+        # (adapters4: the held_by models as their params' values, beside the caller's keywords: no copy of them)
+        body += ["        const Value %s_value_(%s);" % (parg, parg) for _p, parg in held_by]
+        extra = ", {%s}" % ", ".join("{%s, &%s_value_}" % (cstr(p), parg) for p, parg in held_by)
+    call = "call_admit(method_, arrays_, %s, {%s}, keywords%s)" % (
+        keys if keys != "{}" else "std::vector<std::string>()", ", ".join(cstr(k) for k in kinds), extra)
     sig = ", ".join(args + ["const Keywords &keywords = Keywords()"])
     doc = ["    /// %s: a typed core admission (its values checked by the core, in Python's order and words; every keyword "
            "in `keywords`, a list of tensors as Value::tensors). Outputs: %s." % (
@@ -984,9 +1003,14 @@ def method_lines(e, cls, m, form, names):
         kextra = with_extra(knamed)
         first = ", ".join(p for p in [x_param, y_param] + kparams if p)
         lead = first + ", " if first else ""
-        out.append("    template <class T = %s>" % element_of(e, m))
-        out.append("    Matrix<T> %s(%sconst Keywords &keywords = Keywords()) {" % (name, lead))
-        out.append("        return call_rows<T>(%s, %s, keywords%s%s);" % (lit, x_arg, y_arg, kextra))
+        if m["output_dtype_from_block"]:
+            # adapters4 (genfix4 G4-4): the model's own dtype (the core's OUTPUTS answer), never a fixed float32
+            out.append("    AnyArray %s(%sconst Keywords &keywords = Keywords()) {" % (name, lead))
+            out.append("        return call_rows_any(%s, %s, keywords%s%s);" % (lit, x_arg, y_arg, kextra))
+        else:
+            out.append("    template <class T = %s>" % element_of(e, m))
+            out.append("    Matrix<T> %s(%sconst Keywords &keywords = Keywords()) {" % (name, lead))
+            out.append("        return call_rows<T>(%s, %s, keywords%s%s);" % (lit, x_arg, y_arg, kextra))
         out.append("    }")
         if not kparams:
             # (the Output overload takes the keyword arguments' place: with them, `f(X, out)` would be ambiguous)
@@ -1569,7 +1593,13 @@ def function_lines(f, scope_names, scope):
     out.append("/// %s" % comment(f["doc"]))
     out.append("/// Python: %s. Returns %s." % (python_signature(f), returns))
     out.append("inline %s %s(%s) {" % (ret, name, ", ".join(params)))
-    out.append("    static const detail::FunctionTable table(%s);  // found once per process" % cstr(f["path"]))
+    # adapters4 (genfix4 G4-1): an output of one RESULT field per key (Outputs::fields)
+    by_key = (", {%s}" % ", ".join(cstr(n) for n in f["by_key_outputs"])) if f["by_key_outputs"] else ""
+    if f["follows"]:
+        # adapters4 (wire6 W6-6): an output allocated in its input's dtype when that is float64 (matmul's product)
+        by_key = "%s, {%s}" % (by_key or ", {}", ", ".join("{%s, %s}" % (cstr(o), cstr(i)) for o, i in f["follows"]))
+    out.append("    static const detail::FunctionTable table(%s%s);  // found once per process" % (cstr(f["path"]),
+                                                                                                by_key))
     if filled:
         src_arg = next(p.split("&")[-1] for p in params if p.startswith("const DigestValue &"))
         out.append("    const detail::DigestParts parts_ = detail::digest_parts(%s);  // the one encoder, once" % src_arg)

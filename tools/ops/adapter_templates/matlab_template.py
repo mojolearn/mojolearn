@@ -96,15 +96,13 @@ MATLAB_INPUTS = {"X", "y", "sample_weight"} | plan.KEYWORD_INPUTS
 #: MATLAB'S OFFER RULES (plan.method_left_reason / estimator_left_reason; the differences from plan.OFFER_RULES are
 #: MATLAB's): Model.m calls every form through its generic apply (mojolearn_member_fit / _call / _call_named, RESULT
 #: outputs, methods without X, rank-3 X, keywords): only the C path's words, a scalar argument and an input no argument
-#: of the C library carries stay out. MATLAB judges an admit method by its inputs as any method (no output-kind rule),
-#: offers an estimator's `check` as a method (no top-level-function rule) and offers no estimator without a fit beyond
-#: a spec / splitter (no rule for a predict-only class, a named constructor's class or an admit family: those are
-#: "no fit method" here; a named constructor is a static method of its class, matlab_offered)
-MATLAB_RULES = dict(plan.OFFER_RULES, inputs=MATLAB_INPUTS, input_word="no argument of the C library carries it",
-                    x_commas=(1, 2), x_word="the runtime passes a matrix or a rank-3 array", check_is_function=False,
-                    admit_kinds=False, fitless=None)
-#: the value forms of the KEYWORD_INPUTS (the gateway reads a keyword by these words; a cell of texts is TEXTS)
-KEYWORD_INPUT_TYPES = {"exog": "array", "lengths": "integers|array", "classes": "array|list"}
+#: of the C library carries stay out. Since adapters4 every other rule is the shared one: a class without a fit
+#: (difference 1: "fitless" "rich"; before, none), a rank-3 X (difference 6: the shared rule passes it too), an admit
+#: method judged by its output kinds and an estimator's `check` reached through the top-level mojolearn.check (difference
+#: 6: before, MATLAB judged admit methods by their inputs and offered `check` as a method beside the function)
+MATLAB_RULES = dict(plan.OFFER_RULES, inputs=MATLAB_INPUTS, input_word="no argument of the C library carries it")
+#: (the value forms of the KEYWORD_INPUTS are the plan's, plan.KEYWORD_INPUT_WORDS: adapters4, difference 7; the
+#: gateway reads a keyword by these words, a cell of texts is TEXTS, an integer-class array INTEGERS)
 #: an attribute's "as" (its Python type where the stored dtype differs) as the gateway's dtype word; BOOL -2: read as
 #: stored, a logical in MATLAB
 AS_DTYPES = {"F32": 0, "F64": 1, "I32": 2, "I64": 3, "BOOL": -2}
@@ -597,7 +595,7 @@ def method_types(m):
     """[(keyword, value type)] of a method plan: its params, then its keyword inputs (plan `keyword_inputs`) in
     MATLAB's value words."""
     types = [(q["name"], q["value"]) for q in m["params"]]
-    types += [(n, KEYWORD_INPUT_TYPES[n]) for n in m["keyword_inputs"]]
+    types += list(m["keyword_input_types"])  # (adapters4, difference 7: the plan's one table)
     return types
 
 
@@ -643,12 +641,21 @@ def rich_info(m, array_kw=False):
         # when Python takes it as ONE positional list (python_positional: step(grads)), then the values not keyword-only)
         order = m["admit_order"]
     held = [a["name"] for a in arrays if a["held"]]
+    # adapters4 (genfix4 G4-2, plan "held_by"): arrays that are the held arrays of the model given as a param
+    held_by = [(a["name"], a["held_by"]) for a in arrays if a["held_by"]]
+    held_by_text = (", 'held_by_arrays', {%s}, 'held_by_params', {%s}" % (
+        m_cellstr([a for a, _ in held_by]), m_cellstr([p for _, p in held_by]))) if held_by else ""
+    # adapters4 (difference 2 closed: the rich slots are plan "rich_positional_order", which this order is; an unused
+    # name keeps its slot and a value given there is dropped by Model.call_rich, as Python passes nothing)
+    unused = [n for n in m["rich_unused"] if n in order]
+    if unused:
+        held_by_text += ", 'unused', {%s}" % m_cellstr(unused)
     alias_from = [n for n, _ in m["input_aliases"]]
     alias_to = [t for _, t in m["input_aliases"]]
     return ("struct('order', {%s}, 'alias_from', {%s}, 'alias_to', {%s}, 'array_names', {%s}, "
             "'array_variadic', logical(%s), 'array_dtypes', {{%s}}, 'arrays_named', %s, 'ragged', %s, "
             "'x_dtype', %s, 'out_names', {%s}, 'out_kinds', {%s}, 'out_classes', {%s}, 'out_texts', {%s}, "
-            "'raw_fields', {%s}, 'held', {%s})" % (
+            "'raw_fields', {%s}, 'held', {%s}%s)" % (
                 m_cellstr(order), m_cellstr(alias_from), m_cellstr(alias_to), m_cellstr([a["name"] for a in arrays]),
                 "[%s]" % ", ".join("1" if a["variadic"] else "0" for a in arrays) if arrays else "zeros(1, 0)",
                 ", ".join(m_cellstr(a["block_dtypes"]) for a in arrays),
@@ -657,7 +664,7 @@ def rich_info(m, array_kw=False):
                 m_cellstr([o["kind_word"] for o in outs]),
                 m_cellstr([o["kind_name"] or "" for o in outs]),
                 m_cellstr([o["text"] or "" for o in outs]),
-                m_cellstr([o["name"] for o in outs if o["dtype"] == "U8"]), m_cellstr(held)))
+                m_cellstr([o["name"] for o in outs if o["dtype"] == "U8"]), m_cellstr(held), held_by_text))
 
 
 def schema_file(e, fname=None):
@@ -774,14 +781,20 @@ def function_spec(f):
     plan's public arrays and values."""
     arrays = f["public_arrays"]
     params = f["public_params"]
+    # adapters4 (genfix4 G4-1): an output of one RESULT field per key (a containers.Map: Model.call_function_all)
+    by_key = (", 'by_key', {%s}" % m_cellstr(f["by_key_outputs"])) if f["by_key_outputs"] else ""
+    if f["follows"]:
+        # adapters4 (wire6 W6-6): {output; input} pairs, the output allocated as double when its input is double
+        by_key += ", 'follows', {{%s}}" % "; ".join(
+            ", ".join(m_str(x) for x in row) for row in ([o for o, _ in f["follows"]], [i for _, i in f["follows"]]))
     return ("struct('positional', {%s}, 'array_names', {%s}, 'array_ranks', %s, 'array_lists', logical(%s), "
-            "'array_named', logical(%s), 'param_names', {%s}, 'param_types', {%s}, 'output_names', {%s})" % (
+            "'array_named', logical(%s), 'param_names', {%s}, 'param_types', {%s}, 'output_names', {%s}%s)" % (
                 m_cellstr(f["positional"]), m_cellstr([a["name"] for a in arrays]),
                 "[%s]" % ", ".join("%d" % a["rank_code"] for a in arrays) if arrays else "zeros(1, 0)",
                 "[%s]" % ", ".join("1" if a["list"] else "0" for a in arrays) if arrays else "zeros(1, 0)",
                 "[%s]" % ", ".join("1" if a["named"] else "0" for a in arrays) if arrays else "zeros(1, 0)",
                 m_cellstr([p["name"] for p in params]), m_cellstr([p["value"] for p in params]),
-                m_cellstr([o["name"] for o in f["outputs"]])))
+                m_cellstr([o["name"] for o in f["outputs"]]), by_key))
 
 
 def matlab_qualified(f):
@@ -809,7 +822,8 @@ def function_file(f):
               "if isempty(spec)",
               "    spec = %s;" % function_spec(f),
               "end"]
-    filled = f["filled"]
+    # (adapters4, difference 5: the one filled reading of every language, plan "filled_all")
+    filled = f["filled_all"]
     if filled and len(filled[1]) == 1 and len(filled[2]) == 1:
         # lane adapt2 (misc-b2 W-DIGEST, plan `filled`): the one public argument of any MATLAB value, filled by the one
         # encoder (Model.digest_parts): a numeric array as itself, any other value as its structure text and the
