@@ -89,7 +89,7 @@ from xtrees.import_schema import import_source_hook
 comptime SCHEMA_ESTIMATOR_COUNT = 435
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
 comptime SCHEMA_HASH = 175063235481341260
-# The package version (bindings/mojolearn/_version.py __version__; lane P3-F9).
+# The package version (capi/VERSION; lane P3-F9).
 comptime SCHEMA_PACKAGE_VERSION: StaticString = "0.9.1"
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
 # files the JSON names.

@@ -4,7 +4,7 @@
 # placed in its Python module by python_capi/mojolearn_capi/__init__.py (FUNCTIONS).
 # Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang python.
 #
-"""The public functions of mojolearn_capi (generated from the Mojolearn core's function schema)."""
+"""The public functions of mojolearn (generated from the Mojolearn core's function schema)."""
 
 from ._runtime import _REQUIRED, _Function, _function_call, _record_class, _item, _item_or  # noqa: F401
 from ._runtime import _digest_parts  # noqa: F401
@@ -15034,8 +15034,8 @@ def verify(*, tamper=False):
 
     Examples
     --------
-    >>> import mojolearn_capi
-    >>> not_verified = [r for r in mojolearn_capi.verify() if r['outcome'] != 'matched']
+    >>> import mojolearn
+    >>> not_verified = [r for r in mojolearn.verify() if r['outcome'] != 'matched']
     """
     return _verify_rows(_verify_columns(False, _VERIFY_TAMPER if tamper else 0, [n for n, _ in _VERIFY_REPORT]),
                         _VERIFY_REPORT, False)
@@ -15052,8 +15052,8 @@ def verify_coverage():
 
     Examples
     --------
-    >>> import mojolearn_capi
-    >>> missing = [r['name'] for r in mojolearn_capi.verify_coverage() if not r['lane']]
+    >>> import mojolearn
+    >>> missing = [r['name'] for r in mojolearn.verify_coverage() if not r['lane']]
     """
     return _verify_rows(_verify_columns(True, 0, [n for n, _ in _VERIFY_COVERAGE]), _VERIFY_COVERAGE, True)
 
