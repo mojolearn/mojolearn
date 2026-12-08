@@ -225,6 +225,10 @@ comptime LM_B_SHAPES = 25
 comptime LM_B_SHAPE_ENDS = 26
 comptime LM_B_SPEC = 27
 comptime LM_B_PARAMETERS_ATTR = 28
+#: the config's `offsets` attribute (parity-main G07): every tensor's start PLUS the total, n_tensors + 1 values, as
+#: origin/main's ByteLanguageModelConfig.offsets (python/mojolearn/_byte_lm_config.py:122, "plus the total");
+#: parameter_registry's offsets column (FAMILY + 23) stays the per-tensor starts
+comptime LM_B_OFFSETS_ATTR = 29
 #: to_dict's ten fields: FAMILY + 30 .. 38 the nine dimensions, FAMILY + 39 chunked_lm_head_v2
 comptime LM_B_DICT = 30
 #: the SCALARS words live in the last slot (never a FAMILY block)
@@ -1890,6 +1894,8 @@ def _attribute_blocks(state: Int, block: Int) raises:
             _F64P(unsafe_from_address=base)[i] = spec[i]
     elif block >= LM_B_NAMES and block <= LM_B_SHAPE_ENDS:
         _registry_blocks(blocks[], shape)
+    elif block == LM_B_OFFSETS_ATTR:
+        blocks[].i64_list(LM_B_OFFSETS_ATTR, shape.offsets())
 
 
 def _is_attribute_block(index: Int) -> Bool:
@@ -1897,7 +1903,7 @@ def _is_attribute_block(index: Int) -> Bool:
     exported as its call left it."""
     return (index == LM_B_SCHEDULE or index == LM_B_PROFILE or index == LM_B_WEIGHT_FORMAT
             or index == LM_B_NATIVE_SHAPE or (index >= LM_B_NAMES and index <= LM_B_SHAPE_ENDS) or index == LM_B_SPEC
-            or index == LM_B_PARAMETERS_ATTR)
+            or index == LM_B_PARAMETERS_ATTR or index == LM_B_OFFSETS_ATTR)
 
 
 def _export(state: Int, call: _CallPtr) raises:

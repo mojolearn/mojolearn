@@ -96,7 +96,7 @@
         {"name": "native_shape", "block": "FAMILY+21", "shape": "[k]", "dtype": "I64", "doc": "The dimensions as a tuple of ints, in field order (and 1 with the chunked head)."},
         {"name": "profile", "block": "FAMILY+19", "text_block": true, "shape": "scalar", "dtype": "text", "doc": "The name of the training profile this shape selects."},
         {"name": "parameter_names", "block": "FAMILY+22", "text_block": true, "shape": "[t]", "dtype": "text", "doc": "The name of every parameter tensor, in packing order."},
-        {"name": "offsets", "block": "FAMILY+23", "shape": "[t]", "dtype": "I64", "doc": "Start offset of every parameter tensor in the flat parameter vector (the total is n_total).", "note": "Python's offsets tuple also ends with the total; the C vector is the starts (n_total is its own attribute): SHARED NEED none, a documented split."},
+        {"name": "offsets", "block": "FAMILY+29", "shape": "[t]", "dtype": "I64", "doc": "Start offset of every parameter tensor in the flat parameter vector, plus the total (n_tensors + 1 values).", "note": "parity-main G07: origin/main's offsets ends with the total (python/mojolearn/_byte_lm_config.py:122); the member's own block (training/byte_lm_member.mojo LM_B_OFFSETS_ATTR), parameter_registry's offsets column (FAMILY+23) stays the per-tensor starts. Was FAMILY+23 (the starts only), undecided."},
         {"name": "parameter_shapes", "block": "FAMILY+25", "shape": "[s]", "dtype": "I64", "doc": "The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends)."}
       ]
     },
