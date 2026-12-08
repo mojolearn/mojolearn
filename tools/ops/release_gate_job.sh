@@ -173,8 +173,8 @@ if [ -n "$GATE_FETCH_URL" ]; then
 fi
 cd "$GATE_TREE"
 git config --global --add safe.directory "$GATE_TREE" 2>/dev/null || true
-# THE ALLOCATION, MEASURED ONCE (rel-fix-3): the one allocation function (bindings/mojolearn/_allocation.py through
-# box_cores_lib.sh), exported as MOJOLEARN_ALLOC_CORES to the recorder, verify and every stage below; nproc is the
+# THE ALLOCATION, MEASURED ONCE (rel-fix-3): the one allocation function (tools/ops/allocation.py through
+# box_cores_lib.sh; until 2026-12-08 bindings/mojolearn/_allocation.py), exported as MOJOLEARN_ALLOC_CORES to the recorder, verify and every stage below; nproc is the
 # host's visible CPUs on a pod (128 on the L40S for a 14-core quota).
 . "$GATE_TREE/tools/ops/box_cores_lib.sh"
 say "allocation: $(alloc_cores) core(s) of $(nproc) visible ($(alloc_reason))"

@@ -1630,14 +1630,9 @@ cpu-pass = "python3 tools/verify_lanes.py --cpu-pass"
 # The whole release verification, local, nothing rented: the CPU pass and the
 # Apple GPU pass AT ONCE, within the Mac's five slots (tools/release_check.py).
 release-check = "python3 tools/release_check.py"
-# `pixi run -e test test-python`.
-# NOTE the two shapes of test in that directory. The pytest files are
-# collected here. The GATE-STYLE files (test_linalg_identity,
-# test_samba_surface, test_transformer_hd128, test_rf_leaf_budget and the
-# rest) define no test functions at all: they run as MODULES and print their
-# own verdicts, `cd bindings && python3 -m mojolearn.tests.<name>`. pytest
-# collects nothing from them, which is correct, not a skip -- running them is
-# a separate step and several require MOJOLEARN_NUMERIC_MODE=identical.
+# `pixi run -e test test-python`: the shipped Python package's tests, python_capi/tests (the adapter over the C
+# library; lane old-python-release 2026-12-08: never the old package's bindings/mojolearn/tests), on every core, over
+# the library in build/capi (tools/ops/capi_build.sh) unless MOJOLEARN_LIB_DIR names another.
 test-python = "python3 tools/run_python_tests.py"
 
 [environments]
