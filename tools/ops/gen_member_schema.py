@@ -7733,6 +7733,16 @@ def check_conformance_verify(estimators, functions=(), classes=None):
 #:              lane name's prefix; read by no generator)
 VERIFY_LANES_FILE = "verify_lanes.json"
 VERIFY_LANE_KEYS = (VERIFY_KEYS - {"none"}) | {"lane", "same_as", "expect", "profile", "old_case"}
+#: lane verify-in-core (2026-12-08; Andrew: "MOVE EVERYTHING TO CORE AND RUN INSIDE CORE ... DO NOT USE OLD PYTHON ONLY
+#: CODE"): core/schema/verify_lanes.d/*.json, fragments of this file (same top level {"source", "lanes"}), one per family
+#: of the old Python verify's lanes (tools/identity_lanes/*.py, bindings/mojolearn/_verify_api_*.py) moved into the core
+#: verify; a lane name is unique across the file and every fragment. Besides the estimator lanes above, a fragment (or
+#: the file) holds FUNCTION lanes: {"lane": its own name (reference key "function:<lane>"), "function": the public
+#: function's path, "values": [case values], "arrays": [case arrays] (the forms of a function's conformance case in
+#: capi/tests/function_conformance.json), "note", "old_case", "profile", "cost_allow"}: one public function verified
+#: under as many lanes as the old verify had cases (core VerifyLane.function_path).
+VERIFY_LANES_DIR = "verify_lanes.d"
+VERIFY_FUNCTION_LANE_KEYS = {"lane", "function", "values", "arrays", "note", "old_case", "profile", "cost_allow"}
 
 
 def check_verify_lanes(estimators, functions=()):
@@ -7740,28 +7750,49 @@ def check_verify_lanes(estimators, functions=()):
     conformance_verify form with "same_as", "expect_values", "expect_atol"}] in the file's order, for
     `conformance_text` (capi/tests/conformance.json "verify_lanes", which tools/ops/gen_verify_table.py emits as
     estimator lanes after the schema's)."""
-    path = SCHEMA_DIR / VERIFY_LANES_FILE
-    if not path.exists():
-        return []
-    doc = parse_json(path)
-    if doc is None:
-        return []
-    if not _keys(doc, {"source", "lanes"}, path.name):
-        return []
-    lanes = doc.get("lanes")
-    if not isinstance(lanes, list):
-        problem(path.name, "lanes is a list of lanes")
-        return []
+    # lane verify-in-core (2026-12-08): the file and every fragment of core/schema/verify_lanes.d/ (one per family of
+    # the old Python verify's lanes, so lanes are added without touching one shared file), in that order
+    paths = [SCHEMA_DIR / VERIFY_LANES_FILE] if (SCHEMA_DIR / VERIFY_LANES_FILE).exists() else []
+    paths += sorted((SCHEMA_DIR / VERIFY_LANES_DIR).glob("*.json"))
+    listed = []
+    for path in paths:
+        doc = parse_json(path)
+        if doc is None:
+            continue
+        if not _keys(doc, {"source", "lanes"}, path.name):
+            continue
+        if not isinstance(doc.get("lanes"), list):
+            problem(path.name, "lanes is a list of lanes")
+            continue
+        listed += [(path, k, x) for k, x in enumerate(doc["lanes"])]
     classes = {e.get("name") for e in estimators}
-    names = [x.get("lane") for x in lanes if isinstance(x, dict)]
-    pseudo, extras = [], []
-    for k, x in enumerate(lanes):
+    names = [x.get("lane") for _p, _k, x in listed if isinstance(x, dict)]
+    fpaths = {str(f.get("_path")) for f in functions if isinstance(f, dict)}
+    pseudo, extras, function_lanes = [], [], []
+    for path, k, x in listed:
         w = "%s lanes[%d]" % (path.name, k)
+        if isinstance(x, dict) and "function" in x:
+            # lane verify-in-core: a FUNCTION lane (VERIFY_FUNCTION_LANE_KEYS note)
+            if not _keys(x, VERIFY_FUNCTION_LANE_KEYS, w):
+                continue
+            name = x.get("lane")
+            if not isinstance(name, str) or not name or "\n" in name or name in fpaths or names.count(name) != 1:
+                problem(w, "lane %r is a name of its own (one line, no function path, once in the files)" % (name,))
+                continue
+            if x["function"] not in fpaths:
+                problem("%s %s" % (path.name, name), "function %r is no public function path" % (x["function"],))
+                continue
+            if not isinstance(x.get("values", []), list) or not isinstance(x.get("arrays", []), list):
+                problem("%s %s" % (path.name, name), "values and arrays are lists of case values and case arrays")
+                continue
+            function_lanes.append({"name": name, "function": x["function"], "values": list(x.get("values", [])),
+                                   "arrays": list(x.get("arrays", []))})
+            continue
         if not isinstance(x, dict) or not _keys(x, VERIFY_LANE_KEYS, w):
             continue
         name = x.get("lane")
         if not isinstance(name, str) or not name or "\n" in name or name in classes or names.count(name) != 1:
-            problem(w, "lane %r is a name of its own (one line, no schema class, once in the file)" % (name,))
+            problem(w, "lane %r is a name of its own (one line, no schema class, once in the files)" % (name,))
             continue
         w = "%s %s" % (path.name, name)
         if not isinstance(x.get("estimator"), str):
@@ -7798,6 +7829,9 @@ def check_verify_lanes(estimators, functions=()):
         v = dict(e["_verify"])
         v.update(extra)
         out.append({"name": e["name"], "verify": v})
+    # lane verify-in-core: the function lanes after the estimator lanes (gen_verify_table writes them after every
+    # function lane of the conformance cases)
+    out += function_lanes
     return out
 
 

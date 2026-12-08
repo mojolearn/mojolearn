@@ -400,6 +400,8 @@ def estimator_lanes(conformance, fixture_codes, fit_forms, references):
     # coverage listing is unchanged. Their extra keys: same_as (checked against the whole table in `table_text`),
     # expect_values / expect_atol (the analytic oracle).
     for entry in conformance.get("verify_lanes", []):
+        if "function" in entry:
+            continue  # lane verify-in-core: a function lane (`verify_function_lanes`)
         name, v = entry["name"], entry["verify"]
         if v["fixture"] not in fixture_codes:
             raise TableError("verify lane %s: its fixture %r is not one of the conformance fixtures" % (
@@ -874,6 +876,33 @@ def function_lanes(function_conformance, manifest, references):
     return lanes, fixture, why
 
 
+def verify_function_lanes(conformance, manifest, references):
+    """lane verify-in-core (2026-12-08): the FUNCTION lanes of core/schema/verify_lanes.json and verify_lanes.d/
+    (conformance.json "verify_lanes" entries with "function"; tools/ops/gen_member_schema.py `check_verify_lanes`): the
+    old Python verify's function cases, each a lane of its own name calling the public function `function`
+    (VerifyLane.function_path) with the lane's values and arrays, reference key "function:<lane>". After every function
+    lane of the conformance cases; no manifest row (the coverage listing is unchanged)."""
+    by_path = {f["path"]: f for f in manifest.get("functions", [])}
+    lanes = []
+    for entry in conformance.get("verify_lanes", []):
+        if "function" not in entry:
+            continue
+        name, path = entry["name"], entry["function"]
+        m = by_path.get(path)
+        if m is None or m.get("c_pending"):
+            raise TableError("verify lane %s: function %s is not served by the C path" % (name, path))
+        lines = ["    lane.function_path = String(%s)" % mojo_string(path)]
+        for v in entry.get("values", []):
+            lines += function_value_lines(v, name)
+        for a in entry.get("arrays", []):
+            lines.append(array_line("lane", "arrays", a, name))
+        lanes.append({"name": name, "kind": 1, "key": "function:" + name,
+                      "expected": references.get("function:" + name, ""),
+                      "gpu_only": "cpu" not in m.get("devices", ["cpu"]), "fixture": 0, "fit_form": 0,
+                      "before_fit": False, "lines": lines})
+    return lanes
+
+
 # ---- the table
 
 
@@ -956,6 +985,7 @@ def table_text(conformance, function_conformance, manifest, references):
                 name, CONFORMANCE.relative_to(REPO)))
     est, est_why = estimator_lanes(conformance, fixture_codes, fit_forms, references)
     fns, fn_fixture, fn_why = function_lanes(function_conformance, manifest, references)
+    fns += verify_function_lanes(conformance, manifest, references)  # lane verify-in-core
     lanes = est + fns
     names = [l["name"] for l in lanes]
     if len(set(names)) != len(names):

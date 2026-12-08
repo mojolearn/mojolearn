@@ -1800,7 +1800,12 @@ def _function_digest_with(lane: VerifyLane, keys_in: List[String], values_in: Li
     visible output kept, the visible scalars as rank-0 float64 fields beside the RESULT's fields and every fitted
     make's member digest, `result_digest_hex` (or make `digest_make`'s member digest), the RESULT released on every
     path."""
-    var id = function_find(lane.name)
+    # lane verify-in-core: a verify_lanes.json function lane names its function apart from its own name
+    var id: Int
+    if lane.function_path.byte_length() > 0:
+        id = function_find(lane.function_path)
+    else:
+        id = function_find(lane.name)
     var keys = List[String](capacity=len(arrays))
     var views = List[FunctionView](capacity=len(arrays))
     for k in range(len(arrays)):  # small-loop(the lane's arrays)
