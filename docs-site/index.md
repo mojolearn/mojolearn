@@ -3,7 +3,8 @@
 Mojolearn is a GPU machine-learning library written in Mojo whose results are reproducible down to
 the bits across GPU vendors. One codebase runs on Apple, NVIDIA and AMD GPUs and on the CPU, and covers
 over 100 algorithms and model components, from gradient boosting and forests to transformers and
-state space models. `identical` is the default mode. In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
+state space models. The same core library is used from Python, C, C++, R, Rust, Go, Julia, Mojo, MATLAB and
+GNU Octave ([language packages](user_guide/language_packages.md)). `identical` is the default mode. In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
 
 ::::{grid} 1 2 2 2
 :gutter: 3
