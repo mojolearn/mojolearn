@@ -4434,6 +4434,233 @@ def seq_wide_fit(dtype: Int, plan: WidePlan, cfg: WideConfig, data: WideData, mu
     return _fit[DType.float16, DType.float32](plan, cfg, data, st)
 
 
+# ---------------------------------------------------------------- lane seq-dtypes2: the training steps
+
+#: the parts of a wide step call (sequence/sequential_member.mojo's STEP_PART_* meanings, and forward)
+comptime WIDE_PART_STEP = 0     # train_step / train_steps: forward, loss, backward, clip, one optimizer step a batch
+comptime WIDE_PART_GRADS = 1    # loss_and_grads: forward, loss, backward; the gradient out, no step
+comptime WIDE_PART_APPLY = 2    # apply_gradients: the caller's gradient, one optimizer step
+comptime WIDE_PART_EVAL = 3     # evaluate: the eval forward and the loss
+comptime WIDE_PART_FORWARD = 4  # forward: the training-mode output (dropout at the held step), nothing written
+
+
+def _step[S: DType, A: DType](
+    plan: WidePlan, cfg: WideConfig, part: Int, X: CastIn, Y: CastIn, lens: List[Int32], nsteps: Int, batch: Int,
+    mut st: WideState, grads_in: Int, mut grads_out: List[UInt8], mut losses: List[Float64], out_addr: Int,
+) raises:
+    """One wide step call (the parts above) on the column; no session is held between calls: every call uploads the
+    model's buffers, runs, and reads back what it changed (the parameters, the optimizer buffers, the losses, the
+    gradient, the output). Targets: class indices (the float32 step's rule: cross_entropy / nll in [0, outputs),
+    bce_with_logits 0 or 1) or dense values. cfg.start_epoch is the held epoch (the schedule's), cfg.start_step the
+    optimizer steps taken (the bias corrections', the dropout masks')."""
+    comptime DEV = TARGET_COLUMN != COLUMN_CPU
+    comptime ES = size_of[Scalar[S]]()
+    comptime EA = size_of[Scalar[A]]()
+    var D = plan.D
+    var O = plan.O
+    var NP = plan.NP
+    var XE = 4 if plan.ids else ES
+    var n = X.rows if part != WIDE_PART_APPLY else 0
+    var has_len = len(lens) > 0
+    var size = 0
+    var o_x = _take(size, n * D * XE)
+    var o_y = _take(size, n * 4 if cfg.codes else n * O * ES)
+    var o_xraw = -1
+    var o_yraw = -1
+    comptime if DEV:
+        if n > 0:
+            o_xraw = _take(size, X.nbytes())
+            if part != WIDE_PART_FORWARD:
+                o_yraw = _take(size, Y.nbytes())
+    var o_flag = _take(size, 64)
+    var o_len = _take(size, n * 4 if has_len else 0)
+    var o_p = _take(size, NP * ES)
+    var o_g = _take(size, NP * ES)
+    var o_m = _take(size, NP * ES)
+    var o_v = _take(size, NP * ES)
+    var o_w = _take(size, NP * ES)
+    var o_p32 = _take(size, NP * 4)
+    var nsq = (NP + 1023) // 1024
+    var o_sq = _take(size, nsq * EA)
+    var o_coef = _take(size, 4 * EA)
+    var bmax = max(batch, 1)
+    var o_rows = _take(size, bmax * EA)
+    var o_blocks = _take(size, ((bmax + _FOLD_ROWS - 1) // _FOLD_ROWS) * EA)
+    var o_acc = _take(size, 4 * EA * max(nsteps, 1))
+    var o_eg = _take(size, bmax * O * ES if part == WIDE_PART_EVAL else 0)
+    var lay = _Lay()
+    _layout(lay, size, plan, bmax, part != WIDE_PART_EVAL, ES, EA)
+    var rt = WideRun[DEV](size)
+    if n > 0:
+        _cast_x[S, A, DEV](rt, plan, X, o_xraw, o_x, o_flag)
+        if has_len:
+            rt.put(o_len, Int(lens.unsafe_ptr()), n * 4)
+        if part != WIDE_PART_FORWARD:
+            var ys = Y.start()
+            comptime if DEV:
+                rt.put(o_yraw, Y.start(), Y.nbytes())
+                ys = rt.at(o_yraw)
+            var cy = WArgs()
+            _cast_args(cy, Y, ys)
+            cy.p1 = _bp(rt.at(o_y))
+            if cfg.codes:
+                var z = WArgs()
+                z.p0 = _bp(rt.at(o_flag))
+                rt.launch[S, A, W_FILL32](z, 1)
+                cy.p2 = _bp(rt.at(o_flag))
+                var classes = 2 if cfg.loss == WIDE_LOSS_BCE_LOGITS else O
+                cy.i6 = classes
+                rt.launch[S, A, W_CAST_IDS](cy, n)
+                if _read_flag[DEV](rt, o_flag):
+                    raise Error("ValueError: y must hold class indices in [0, " + String(classes) + ")")
+            else:
+                rt.launch[S, A, W_CAST_IN](cy, n * O)
+    if cfg.given_params:
+        rt.put(o_p, Int(st.params.unsafe_ptr()), NP * ES)
+    else:
+        _init_params[S, A, DEV](rt, plan, cfg.seed, o_p32)
+        var wa = WArgs()
+        wa.p0 = _bp(rt.at(o_p32))
+        wa.p1 = _bp(rt.at(o_p))
+        rt.launch[S, A, W_WIDEN32](wa, NP)
+    var za = WArgs()
+    za.p0 = _bp(rt.at(o_g))
+    za.f0 = wide_word[A](0.0)
+    rt.launch[S, A, W_FILL](za, NP)
+    if cfg.given_moments:
+        rt.put(o_m, Int(st.moment.unsafe_ptr()), NP * ES)
+        rt.put(o_v, Int(st.variance.unsafe_ptr()), NP * ES)
+        if len(st.third) == NP * ES:
+            rt.put(o_w, Int(st.third.unsafe_ptr()), NP * ES)
+        else:
+            za.p0 = _bp(rt.at(o_w))
+            rt.launch[S, A, W_FILL](za, NP)
+    else:
+        za.p0 = _bp(rt.at(o_m))
+        rt.launch[S, A, W_FILL](za, NP)
+        za.p0 = _bp(rt.at(o_w))
+        rt.launch[S, A, W_FILL](za, NP)
+        var zv = WArgs()
+        zv.p0 = _bp(rt.at(o_v))
+        zv.f0 = wide_word[A](cfg.f2 if cfg.opt == 4 else 0.0)
+        rt.launch[S, A, W_FILL](zv, NP)
+    var runs = _runs(plan, cfg)
+    var mus = List[Float64](length=len(runs), fill=cfg.mu_prod)
+    var step = cfg.start_step
+    var tables = List[List[Float32]]()
+    if nn_sched_per_step(cfg.sched) and (part == WIDE_PART_STEP or part == WIDE_PART_APPLY):
+        for j in range(len(runs)):  # driver-loop: over runs (once a call)
+            tables.append(nn_step_lrs(cfg.sched, Float32(runs[j].lr), cfg.sched_args, step + 1, max(nsteps, 1)))
+    losses.clear()
+    var count = nsteps if part == WIDE_PART_STEP else 1
+    for s in range(count):  # driver-loop: over the call's batches (train_steps' steps)
+        var gp = rt.at(o_g)
+        if part == WIDE_PART_APPLY:
+            rt.put(o_g, grads_in, NP * ES)
+        else:
+            var B = batch
+            var x0 = rt.at(o_x) + s * B * D * XE
+            var ln = rt.at(o_len) + s * B * 4 if has_len else 0
+            var train = part != WIDE_PART_EVAL
+            _forward[S, A, DEV](rt, plan, lay, B, x0, o_p, cfg.seed, step, train, ln)
+            var last = plan.n - 1
+            var outp = _addr(rt, lay.act[last], x0)
+            if part == WIDE_PART_FORWARD:
+                if lay.act[last] < 0:
+                    raise Error("ValueError: forward: the model has no layer that computes")
+                rt.get(out_addr, lay.act[last], B * O * ES)
+                break
+            var ya = rt.at(o_y) + (s * B * 4 if cfg.codes else s * B * O * ES)
+            var gl = rt.at(lay.grad[last]) if train else rt.at(lay.grad_lo)
+            if train:
+                var zg = WArgs()
+                zg.p0 = _bp(rt.at(lay.grad_lo))
+                zg.f0 = wide_word[A](0.0)
+                rt.launch[S, A, W_FILL](zg, (lay.grad_hi - lay.grad_lo) // ES)
+            else:
+                gl = rt.at(o_eg)  # the eval loss's gradient words land in a scratch nobody reads
+            var fa = WArgs()
+            fa.p0 = _bp(rt.at(o_acc) + 4 * EA * s)
+            fa.f0 = wide_word[A](0.0)
+            rt.launch[S, A, W_FILL_A](fa, 2)
+            var ls = _loss_launch[S, A, DEV](rt, cfg, B, O, outp, ya, rt.at(o_rows), gl)
+            # the batch's loss: the reduction's value (the curve factor 1: the word is the loss itself)
+            _fold_total[S, A, DEV](rt, B, rt.at(o_rows), rt.at(o_blocks), rt.at(o_acc) + 4 * EA * s, ls[0], 1.0)
+            if part == WIDE_PART_EVAL:
+                continue
+            _backward[S, A, DEV](rt, plan, lay, B, x0, o_p, o_g, cfg.seed, step, ln)
+            if part == WIDE_PART_GRADS:
+                continue
+        if cfg.clip_norm > 0.0:
+            var sq = WArgs()
+            sq.p0 = _bp(gp)
+            sq.p1 = _bp(rt.at(o_sq))
+            sq.i0 = NP
+            sq.i1 = 1024
+            rt.launch[S, A, W_SQSUM](sq, nsq, NP)
+            var cc = WArgs()
+            cc.p0 = _bp(rt.at(o_sq))
+            cc.p1 = _bp(rt.at(o_coef))
+            cc.i0 = nsq
+            cc.f0 = wide_word[A](cfg.clip_norm)
+            rt.launch[S, A, W_CLIP_COEF](cc, 1)
+            var sc = WArgs()
+            sc.p0 = _bp(gp)
+            sc.p1 = _bp(rt.at(o_coef))
+            sc.i1 = 1
+            rt.launch[S, A, W_SCALE](sc, NP)
+        if cfg.clip_value > 0.0:
+            var cv = WArgs()
+            cv.p0 = _bp(gp)
+            cv.i0 = 1
+            cv.f1 = wide_word[A](cfg.clip_value)
+            rt.launch[S, A, W_SCALE](cv, NP)
+        step += 1
+        for j in range(len(runs)):  # driver-loop: over the optimizer's runs (model structure)
+            var lr = _base_epoch_lr(cfg, runs[j].lr, cfg.start_epoch)
+            if len(tables) > 0:
+                lr = Float64(tables[j][step - cfg.start_step - 1])
+            var mu = mus[j]
+            _opt_launch[S, A, DEV](rt, cfg, runs[j], lr, step, mu, o_p, gp, o_m, o_v, o_w)
+            mus[j] = mu
+    if part != WIDE_PART_APPLY and part != WIDE_PART_FORWARD:
+        for s in range(count):  # driver-loop: over the call's batches (one loss word each)
+            losses.append(_read_word[S, A, DEV](rt, o_acc + 4 * EA * s + EA))
+    if part == WIDE_PART_GRADS:
+        grads_out = List[UInt8](length=NP * ES, fill=0)
+        rt.get(Int(grads_out.unsafe_ptr()), o_g, NP * ES)
+    if part == WIDE_PART_STEP or part == WIDE_PART_APPLY:
+        st.params = List[UInt8](length=NP * ES, fill=0)
+        st.moment = List[UInt8](length=NP * ES, fill=0)
+        st.variance = List[UInt8](length=NP * ES, fill=0)
+        st.third = List[UInt8](length=NP * ES, fill=0)
+        rt.get(Int(st.params.unsafe_ptr()), o_p, NP * ES)
+        rt.get(Int(st.moment.unsafe_ptr()), o_m, NP * ES)
+        rt.get(Int(st.variance.unsafe_ptr()), o_v, NP * ES)
+        rt.get(Int(st.third.unsafe_ptr()), o_w, NP * ES)
+        st.steps = step
+        st.mu_prod = mus[0] if len(mus) > 0 else cfg.mu_prod
+    _ = lens.unsafe_ptr()
+    _ = rt^
+
+
+def seq_wide_step(
+    dtype: Int, plan: WidePlan, cfg: WideConfig, part: Int, X: CastIn, Y: CastIn, lens: List[Int32], nsteps: Int,
+    batch: Int, mut st: WideState, grads_in: Int, mut grads_out: List[UInt8], mut losses: List[Float64],
+    out_addr: Int,
+) raises:
+    """A wide model's step call (WIDE_PART_*) on the library's column."""
+    if dtype == WIDE_F64:
+        comptime if TARGET_COLUMN == COLUMN_APPLE:
+            raise Error(WIDE_MPS_F64)
+        else:
+            _step[DType.float64, DType.float64](plan, cfg, part, X, Y, lens, nsteps, batch, st, grads_in, grads_out,
+                                                losses, out_addr)
+            return
+    _step[DType.float16, DType.float32](plan, cfg, part, X, Y, lens, nsteps, batch, st, grads_in, grads_out, losses,
+                                        out_addr)
+
+
 # ---------------------------------------------------------------- predict
 
 #: predict's transforms: the raw outputs, the class probabilities (softmax over the outputs), the class labels

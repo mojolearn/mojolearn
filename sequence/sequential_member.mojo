@@ -3841,9 +3841,9 @@ def _wide_predict(slot: _SlotP, call: _CallP, proba: Bool) raises:
     ref dst = call[].dst
     if dst.rows != n or (dst.cols != width and not (labels and dst.cols == 1)):
         raise Error("ValueError: the Sequential output buffer holds " + String(width) + " values per row of X")
-    if seq_array(call, 0).given() or seq_array(call, 1).given():
-        raise Error("ValueError: Sequential(dtype='" + wide_dtype_name(slot[].wide) + "').predict: lengths and graph "
-            + "are available for float32 models (call .to(dtype='float32') first)")
+    if seq_array(call, 1).given():
+        raise Error("ValueError: Sequential(dtype='" + wide_dtype_name(slot[].wide) + "').predict: graph "
+            + "is available for float32 models (call .to(dtype='float32') first)")
     var item = 0
     if labels:
         if (dst.dtype & 255) != slot[].class_dtype:
@@ -3855,8 +3855,12 @@ def _wide_predict(slot: _SlotP, call: _CallP, proba: Bool) raises:
             + wide_dtype_name(slot[].wide) + " outputs")
     _fitted_program(slot)
     var plan = _wide_plan(slot)
-    seq_wide_predict(slot[].wide, plan, slot[].w_params, _cast_in(x, "X"), transform, slot[].classes, item, dst.data)
+    # lane seq-dtypes2: the rows' lengths (the recurrent cells' packed steps, the attention's key padding)
+    var lens = _wide_lengths(seq_array(call, 0), n, plan, "lengths")
+    seq_wide_predict(slot[].wide, plan, slot[].w_params, _cast_in(x, "X"), transform, slot[].classes, item, dst.data,
+                     lens)
     _ = slot[].w_params.unsafe_ptr()
+    _ = lens.unsafe_ptr()
 
 
 def _wide_outputs(slot: _SlotP, call: _CallP) raises:
