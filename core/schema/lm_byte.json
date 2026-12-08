@@ -125,7 +125,7 @@
         "refs": {"shape": 0}, "fit": false, "call": {"method": "export_state", "input": "none"},
         "note": "lane LM2: a light trainer (168 parameters, the 8-value cycle 21 times) and its export_state: the state text (profile, registry, config, canonical schedule), the parameters, zero moments and flags. The training steps take int32 ids as X, which no FIXTURES word holds: capi/tests/smoke_p3lm2.h runs them (N steps, the digests, the checkpoint round trip)."},
       "params": [
-        {"name": "parameters", "type": "ignored", "required": true, "default": null, "keep": false, "delivered_by": "load_parameters",
+        {"name": "parameters", "type": "ignored", "required": true, "default": null, "keep": false, "delivered_by": "load_parameters", "delivered_forms": ["dict"],
          "kind_texts": ["TypeError: Byte-LM parameters must be a float32 buffer", "TypeError: Byte-LM parameters must be a float32 buffer", "TypeError: Byte-LM parameters must be a float32 buffer", "TypeError: Byte-LM parameters must be a float32 buffer", "TypeError: Byte-LM parameters must be a float32 buffer", "TypeError: Byte-LM parameters must be a float32 buffer", "", ""],
          "stage": "construct", "value": "array|dict",
          "doc": "Initial parameters: one flat float32 array of shape.n_total values (the registry's tensors end to end), or a dict of named tensors as listed by parameter_registry.",
@@ -378,7 +378,7 @@
       "params": [
         {"name": "parameters", "type": "hook", "hook": "training/byte_lm_schema.mojo byte_lm_inference_tails_hook", "required": true, "default": null,
          "kind_texts": ["TypeError: parameters must be a float array", "TypeError: parameters must be a float array", "TypeError: parameters must be a float array", "TypeError: parameters must be a float array", "TypeError: parameters must be a float array", "TypeError: parameters must be a float array", "", ""],
-         "stage": "construct", "value": "array|dict", "keep": false, "delivered_by": "load_parameters",
+         "stage": "construct", "value": "array|dict", "keep": false, "delivered_by": "load_parameters", "delivered_forms": ["dict"],
          "doc": "Flat parameters of shape.n_total values (finite), cast to float32 once, or a dict of named tensors as listed by LanguageModelTrainer.parameter_registry; packed low-bit tensors from mojolearn.lowbit are expanded exactly.",
          "note": "bindings/byte_lm_host_trainer_native_door.mojo `_inference_parameters` (admit_nd_owned_f32: any float dtype cast to float32). THE DICT FORM (lane lm2b; leftovers3): the C value is a DICT of the tensors' names (each its element count; None is refused at construction, as Python refuses it) and the tensors follow as the NAMED array block of load_parameters (query 25): a tensor under its name in its own dtype, a BF16Weight one bfloat16-bits entry (MOJOLEARN_DTYPE_BF16), an Int8Weight two entries under its name (the int8 codes, then the int32 exponents); training/byte_lm_member.mojo `byte_lm_inference_load_parameters`."},
         {"name": "shape", "type": "ignored", "default": null,
