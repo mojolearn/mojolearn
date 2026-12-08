@@ -2882,6 +2882,12 @@ protected:
         require();
         const std::unique_lock<std::mutex> lock = serial();
         const detail::Extent size = output_extent(m.op, detail::query_flags(m), X, y, 0);
+        if (detail::element_size(size.dtype) == 0) {
+            // adapters5 audit: a dtype this header has no element for is refused in words (before, a zero-byte buffer
+            // was handed to the core as the call's dst)
+            throw Error("TypeError: mojolearn: this " + std::string(estimator_) + " output has dtype " +
+                        std::to_string(size.dtype) + ", which has no C++ element type in this header");
+        }
         const std::int64_t shape[2] = {size.rows, size.cols};
         AnyArray result(size.dtype, 2, shape);
         invoke(m, X, y, Input(), result.raw(), size.rows, size.cols, size.dtype, keywords, nullptr, extra);
