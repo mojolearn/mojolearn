@@ -993,9 +993,10 @@ is_live <- function(model) {
   # partial_fit's `classes` (ABI 10: the labels of the first call travel as the keyword `classes`: numbers as an
   # array, R integers or bit64::integer64 as INTEGERS, characters as TEXTS)
   if (!is.null(.classes)) extra <- c(extra, list(classes = if (is.factor(.classes)) as.character(.classes) else .classes))
-  # X's column names as the core's reserved TEXTS keyword "feature_names_in" (ABI 14 row 32; lane adapters2): the
-  # fit keeps them and the core matches a later call's X by name, in R's rule and words (R/frames.R)
-  if (!is.null(.names)) extra <- c(extra, list(feature_names_in = .names))
+  # X's column names as the core's reserved TEXTS keyword "feature_names_by_name" (ABI 14 row 32; lane adapters2;
+  # adapters3, wire6 W6-1: R's convention, matched by name and reordered, never warned; "feature_names_in" is Python's):
+  # the fit keeps them and the core matches a later call's X by name, in R's rule and words (R/frames.R)
+  if (!is.null(.names)) extra <- c(extra, list(feature_names_by_name = .names))
   if (length(extra) == 0L) return(NULL)
   nm <- names(extra)
   if (is.null(nm) || any(nm == "")) {
@@ -1006,7 +1007,7 @@ is_live <- function(model) {
   if (is.null(types)) types <- .ml_estimators[[model$estimator]]$methods[["fit"]]$params
   if (is.null(types) || is.na(types["classes"])) types <- c(if (is.null(types)) character(0) else types,
                                                             classes = "array|list")
-  types <- c(types, feature_names_in = "texts")
+  types <- c(types, feature_names_by_name = "texts")
   # (lane W2-GEN: the method's own position keywords, from 1 in R)
   v <- .ml_values(model$estimator, extra, types, pos_params = meth$position_params)
   unname(v[c("keys", "kinds", "numbers", "integers", "bits", "texts", "tuples")])
@@ -1036,7 +1037,7 @@ is_live <- function(model) {
   logical_labels <- !is.null(y) && is.logical(y)
   y <- if (.ml_bit(inputs, .ml_inputs[["y"]]) && !is.null(y)) .ml_y(y) else NULL
   if (!is.null(sample_weight)) sample_weight <- .check_vector(sample_weight, "sample_weight")
-  # X's column names go to the core (reserved keyword "feature_names_in", through mojolearn_member_call_named) for a fit
+  # X's column names go to the core (reserved keyword "feature_names_by_name", through mojolearn_member_call_named) for a fit
   # without a training-rows output; a fit_predict / fit_transform is taken by position
   names_in <- if (is.null(X) || isS4(X) || m[[2L]] != 0L) NULL else .ml_feature_names(X)
   keywords <- .ml_keywords(model, method, ..., .classes = .classes, .names = names_in)
@@ -1181,11 +1182,11 @@ is_live <- function(model) {
   if (!is.null(X)) x3 <- .ml_x3(.check_x(X, "newdata"))
   X <- x3$X
   # ABI 14 (row 32; lane adapters2): a model fitted on named columns hands X's names to the core (reserved keyword
-  # "feature_names_in"), which matches the columns by name in R's rule and words; a method whose X is not in the fit's
-  # feature space (R/frames.R `.ml_positional_methods`) is taken by position
+  # "feature_names_by_name", R's convention: adapters3, wire6 W6-1), which matches the columns by name in R's rule and
+  # words; a method whose X is not in the fit's feature space (R/frames.R `.ml_positional_methods`) is taken by position
   if (!is.null(model$feature_names) && !is.null(X) && !isS4(X) && !is.null(colnames(X)) &&
       !(method %in% .ml_positional_methods)) {
-    keywords <- c(keywords, list(feature_names_in = colnames(X)))
+    keywords <- c(keywords, list(feature_names_by_name = colnames(X)))
   }
   if (!is.null(y)) y <- .ml_y(y)  # as R holds it: the core reads it in the form its fit took (lane adapters2)
   # ABI 8 (lane PASS2-WIRE): score's sample_weight, handed to the core (the weighted accuracy or R^2)
@@ -1255,7 +1256,7 @@ is_live <- function(model) {
     # op NAMES: input_features is a list of texts, one name included (the template's call "names")
     if (call == "names") types <- c(if (is.null(types)) character(0) else types[names(types) != "input_features"],
                                     input_features = "texts|None")
-    types <- c(types, feature_names_in = "texts")  # (the reserved names keyword, `.ml_apply`)
+    types <- c(types, feature_names_by_name = "texts")  # (the reserved names keyword, `.ml_apply`)
     v <- .ml_values(model$estimator, keywords, if (is.null(types)) character(0) else types, readings = NULL,
                     pos_params = meth$position_params)
     kw <- unname(v[c("keys", "kinds", "numbers", "integers", "bits", "texts", "tuples", "handles")])
