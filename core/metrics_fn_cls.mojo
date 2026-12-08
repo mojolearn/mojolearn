@@ -70,6 +70,15 @@ comptime _AVG_TEXT_01 = "average must be 'binary', 'micro', 'macro', 'weighted' 
 comptime _ZD_OTHER = 2.0
 #: The words of `_prf_warn` (metrics_exp_cls_door.mojo:232-241) and the weighted precision route (:562-567).
 comptime _ILL_TAIL = " is ill-defined and being set to 0.0 in labels with no predicted/true samples. Use `zero_division` parameter to control this behavior."
+#: class_likelihood_ratios' replace_undefined_by given as a dict (lane parity-main G01; core/schema/functions/metrics.json
+#: its union's {"address": 16} pack, `aux_counts` and `aux_keys`): the values (binary64; 0: not a dict) at address 16,
+#: their count in int 16, the text keys joined by "\x1f" at address 17 and their byte count in int 17. Op
+#: FN_LIKELIHOOD_RATIOS only: addresses 16-17 are spare (core/metrics_fn_request.mojo) and ints 16-17 (FI_K / FI_BATCH)
+#: are packed by no param of that op.
+comptime _FA_RUB_DICT = 16
+comptime _FA_RUB_KEYS = 17
+comptime _FI_RUB_COUNT = 16
+comptime _FI_RUB_KEYS = 17
 
 
 struct _Head(Movable):
@@ -494,7 +503,7 @@ def _kappa(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
 
 def _likelihood_ratios(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     """replace_undefined_by: a number (FF_PARAM: np.nan or 1.0, the replacement of both ratios), or a dict
-    {'LR+': v1, 'LR-': v2} (owed: THE ONE LIST "a DICT value lent with its keys", refused in words by the schema);
+    {'LR+': v1, 'LR-': v2} (lent with its keys, _FA_RUB_DICT / _FA_RUB_KEYS: lane parity-main G01);
     the door's "replace_undefined_by must be np.nan, 1.0 or a dict" for any other number is checked here, after the
     pair, in the door's order."""
     var pair = _pair(a, q, "class_likelihood_ratios")
@@ -502,7 +511,37 @@ def _likelihood_ratios(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
         raise Error("class_likelihood_ratios only supports binary classification problems, "
                     + "got targets of type: multiclass")
     var r = f[FF_PARAM]
-    if not (r != r or r == 1.0):
+    var r_pos = r
+    var r_neg = r
+    if a[_FA_RUB_DICT] != 0:
+        # a dict {'LR+': v1, 'LR-': v2} (lane parity-main G01: origin/main metrics_exp_cls_door.mojo:474-486 served
+        # it; the schema lends its values at _FA_RUB_DICT, their count in _FI_RUB_COUNT, its text keys joined by
+        # "\x1f" at _FA_RUB_KEYS, their bytes in _FI_RUB_KEYS): exactly the two keys, LR+ in [1, inf] or NaN, LR- in
+        # [0, 1] or NaN, else the door's words. Once per call (two items).
+        var count = q[_FI_RUB_COUNT]
+        var values = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[_FA_RUB_DICT])
+        var at_pos = -1
+        var at_neg = -1
+        if count > 0 and a[_FA_RUB_KEYS] != 0:
+            var keys = FnClasses(True)
+            keys.append_text(a[_FA_RUB_KEYS], q[_FI_RUB_KEYS])
+            var joined = keys.item_text(0, False)
+            var names = joined.split("\x1f")
+            for i in range(min(count, len(names))):  # small-loop(the dict's few keys)
+                var name = String(names[i])
+                if name == "LR+":
+                    at_pos = i
+                elif name == "LR-":
+                    at_neg = i
+        var pos = values[at_pos] if at_pos >= 0 else 0.0
+        var neg = values[at_neg] if at_neg >= 0 else 0.0
+        if (count != 2 or at_pos < 0 or at_neg < 0 or not (pos != pos or pos >= 1.0)
+                or not (neg != neg or (neg >= 0.0 and neg <= 1.0))):
+            raise Error("The dictionary passed as `replace_undefined_by` needs to be in the form "
+                        + "`{'LR+': `value_1`, 'LR-': `value_2`}`")
+        r_pos = pos
+        r_neg = neg
+    elif not (r != r or r == 1.0):
         raise Error("replace_undefined_by must be np.nan, 1.0 or a dict")
     var chosen = _chosen(a, q, pair)
     if chosen.count() == 1:
@@ -530,10 +569,10 @@ def _likelihood_ratios(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     var lr_neg = head.f64(4)
     if flags & 2:
         res.notice(FN_NOTICE_UNDEFINED_METRIC, "`positive_likelihood_ratio` is ill-defined and set to `np.nan`.")
-        lr_pos = r
+        lr_pos = r_pos
     if flags & 4:
         res.notice(FN_NOTICE_UNDEFINED_METRIC, "`negative_likelihood_ratio` is ill-defined and set to `np.nan`.")
-        lr_neg = r
+        lr_neg = r_neg
     res.f64("positive_likelihood_ratio", lr_pos)
     res.f64("negative_likelihood_ratio", lr_neg)
     return res.mint()
