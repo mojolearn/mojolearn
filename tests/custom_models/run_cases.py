@@ -10,7 +10,10 @@ schema, never the `mojolearn` wheel), and computes nothing: every value it write
 Writes <out_dir>/<case>.<output>.value (one line: the digest or the verdict) for every output of the case, and
 <out_dir>/<case>.status: "ok", or the error's text. A saved model (and the sidecar the core wrote beside it) goes to
 <out_dir>/models/, which a later run on another machine verifies as its peer. A peer case with no peer directory
-writes "skipped: ..." as its status. The library is the one mojolearn_capi loads (MOJOLEARN_LIB_DIR,
+writes "skipped: ..." as its status; a peer case that ran also writes <out_dir>/<case>.peer.json (the saving machine's
+output digest from its sidecar and this machine's from the reload, both the core's). A tier "pretrained" case imports
+the prepared file from MOJOLEARN_EVIDENCE_MODELS_DIR (the driver sets it, after checking the file's pinned SHA-256).
+The library is the one mojolearn_capi loads (MOJOLEARN_LIB_DIR,
 MOJOLEARN_RUNTIME_LIB_DIR, MOJOLEARN_LIB_NAME). Needs numpy (the adapter's arrays). Serial by nature: one case, a few
 small calls sharing one library load; the driver runs the cases side by side, one process each.
 """
@@ -169,13 +172,38 @@ def case_session(case, arrays, models, put):
     put("verify", verify(path)["comparison"]["verdict"])
 
 
-def case_peer(case, arrays, models, put, peer):
+def case_pretrained(case, arrays, models, put, spec):
+    """A tier "pretrained" case: the prepared file of the "pretrained" table in MOJOLEARN_EVIDENCE_MODELS_DIR (the
+    driver checked its SHA-256 against the pin before this process started), imported, run on its fixed input; with
+    "save" the imported program is saved (the core writes the sidecar) and verified against its own sidecar."""
+    entry = spec["pretrained"][case["model"]]
+    source = os.path.join(os.environ["MOJOLEARN_EVIDENCE_MODELS_DIR"], entry["prepared"]["file"])
+    shapes = {k: tuple(v) for k, v in entry["shapes"].items()} if entry.get("shapes") else None
+    program = public("import_model")(source, shapes=shapes) if shapes else public("import_model")(source)
+    put("output0", digest(first_output(program.run(arrays[entry["input"]]))))
+    if case.get("save"):
+        path = os.path.join(models, case["id"] + ".program")
+        program.save(path)
+        report = verify(path)
+        put("sidecar_output", report["outputs"][0]["digest"])
+        put("verify", report["comparison"]["verdict"])
+
+
+def case_peer(case, arrays, models, put, peer, out):
     if not peer:
         raise Skipped("no peer run given (run --peer <another machine's run directory>)")
     path = os.path.join(peer, case["model"])
     if not os.path.isfile(path):
         raise Skipped("the peer run saved no %s" % case["model"])
-    put("verify", verify(path)["comparison"]["verdict"])
+    report = verify(path)
+    comparison = report.get("comparison") or {}
+    saved = [o.get("expected") for o in comparison.get("outputs") or []]
+    # the saving machine's output digest (its sidecar) and this machine's (the reload's), both the core's: the record
+    # shows them beside the verdict
+    with open(os.path.join(out, case["id"] + ".peer.json"), "w") as f:
+        json.dump(dict(saved_output=saved[0] if saved else None,
+                       reloaded_output=(report.get("outputs") or [{}])[0].get("digest")), f, sort_keys=True)
+    put("verify", comparison["verdict"])
 
 
 RUN = {"program_saved": case_program_saved, "onnx": case_onnx, "sequential": case_sequential,
@@ -205,7 +233,9 @@ def main(argv):
     status, rc = "ok", 0
     try:
         if case["kind"] == "peer":
-            case_peer(case, arrays, models, put, peer)
+            case_peer(case, arrays, models, put, peer, out)
+        elif case["kind"] == "pretrained":
+            case_pretrained(case, arrays, models, put, spec)
         else:
             RUN[case["kind"]](case, arrays, models, put)
     except Skipped as e:

@@ -1,0 +1,126 @@
+# SPDX-License-Identifier: Apache-2.0
+"""PREPARES ONE PRETRAINED MODEL OF THE CUSTOM-MODEL EVIDENCE (lane custom-evidence2; the cases: the "pretrained" table
+of tests/custom_models/cases.json; the driver: tools/ops/custom_model_evidence.py `pin` and `fetch`, which call this
+once per model after the model's published files were fetched and their SHA-256 checked). TEST TOOLING ONLY: it runs
+in the evidence's own environment, never in the product, and the product never runs a user's Python `forward`
+(AGENTS.md part 2): Mojolearn's import_model takes an ONNX file (opset 13 or later) and nothing else, so this writes
+that file once from the fetched bytes and the evidence imports it.
+
+    python3 tests/custom_models/export_pretrained.py <cases.json> <model id> <sources dir> <out.onnx>
+
+Routes (the entry's "route"):
+- "onnx": an ONNX model zoo file; opset below 13 is converted with onnx.version_converter.convert_version(model, 13)
+  (the conversion the 0.8.54 record used). Needs `onnx`.
+- "torchvision": the published torchvision weights file (.pth) loaded into torchvision.models.<arch>(weights=None)
+  (so the fetched, checksummed bytes are what is exported, not torchvision's own download), eval(), exported with
+  torch.onnx.export(model, (x,), out, opset_version=17, dynamo=True) at the entry's input shape. Needs torch and
+  torchvision.
+- "hf-causal-lm": the pinned Hugging Face revision's config.json and model.safetensors loaded with
+  transformers.AutoModelForCausalLM.from_pretrained(<sources dir>, torch_dtype=float32), the logits of input_ids
+  exported the same way at the entry's input shape (use_cache=False). Needs torch and transformers.
+
+The export input is zeros of the entry's shape and dtype (the export traces shapes, not values). Prints ONE JSON line
+last: {"sha256", "bytes", "opset", "ops": {op_type: count}, "versions": {package: version}}; the driver pins or checks
+it. An exporter's bytes can differ between package versions: the driver refuses a prepared file whose SHA-256 is not
+the pinned one and names the versions, so two machines never compare two different models.
+
+Serial by nature: one model, one export (the driver runs the models side by side, one process each, within the
+host's memory).
+"""
+import hashlib
+import json
+import os
+import sys
+from collections import Counter
+
+
+def _sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def _version(name):
+    try:
+        return __import__(name).__version__
+    except Exception:  # noqa: BLE001 - absent package: recorded as None
+        return None
+
+
+def _onnx(entry, sources, out):
+    import onnx
+    from onnx import version_converter
+    model = onnx.load(os.path.join(sources, entry["files"][0]["name"]))
+    opset = next((o.version for o in model.opset_import if o.domain in ("", "ai.onnx")), None)
+    want = entry.get("prepare", {}).get("opset", 13)
+    if opset is not None and opset < want:
+        model = version_converter.convert_version(model, want)
+    onnx.save(model, out)
+
+
+def _torch_export(module, example, out):
+    import torch
+    module.eval()
+    with torch.no_grad():
+        torch.onnx.export(module, (example,), out, opset_version=17, dynamo=True, external_data=False)
+
+
+def _example(entry):
+    import torch
+    shape = entry["input_shape"]
+    dtype = {"F32": torch.float32, "I64": torch.int64}[entry["input_dtype"]]
+    return torch.zeros(shape, dtype=dtype)
+
+
+def _torchvision(entry, sources, out):
+    import torch
+    import torchvision
+    model = getattr(torchvision.models, entry["prepare"]["arch"])(weights=None)
+    state = torch.load(os.path.join(sources, entry["files"][0]["name"]), map_location="cpu", weights_only=True)
+    model.load_state_dict(state)
+    _torch_export(model, _example(entry), out)
+
+
+def _hf_causal_lm(entry, sources, out):
+    import torch
+    import transformers
+
+    lm = transformers.AutoModelForCausalLM.from_pretrained(sources, torch_dtype=torch.float32)
+
+    class Logits(torch.nn.Module):
+        def __init__(self, inner):
+            super().__init__()
+            self.inner = inner
+
+        def forward(self, input_ids):
+            return self.inner(input_ids=input_ids, use_cache=False).logits
+
+    _torch_export(Logits(lm), _example(entry), out)
+
+
+ROUTES = {"onnx": _onnx, "torchvision": _torchvision, "hf-causal-lm": _hf_causal_lm}
+
+
+def main(argv):
+    if len(argv) != 5:
+        print("usage: export_pretrained.py <cases.json> <model id> <sources dir> <out.onnx>", file=sys.stderr)
+        return 2
+    cases, mid, sources, out = argv[1:]
+    with open(cases) as f:
+        entry = json.load(f)["pretrained"][mid]
+    ROUTES[entry["route"]](entry, sources, out)
+    import onnx
+    model = onnx.load(out, load_external_data=False)
+    opset = next((o.version for o in model.opset_import if o.domain in ("", "ai.onnx")), None)
+    ops = Counter(n.op_type if n.domain in ("", "ai.onnx") else "%s.%s" % (n.domain, n.op_type)
+                  for n in model.graph.node)
+    versions = {p: _version(p) for p in ("onnx", "torch", "torchvision", "transformers")}
+    print(json.dumps(dict(sha256=_sha256(out), bytes=os.path.getsize(out), opset=opset,
+                          ops=dict(sorted(ops.items())), versions=versions), sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

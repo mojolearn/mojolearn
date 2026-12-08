@@ -10,7 +10,7 @@ What lives here, once:
   tools/ops/capi_build.sh writes), `open_library` (the Mojo runtime libraries first, as python_capi does) and
   `library_info` (file, SHA-256, and asked of the library itself: version, interface (ABI) version, schema hash,
   column);
-- the host probes: `cpu_model`, `gpu_probe` (GPU models, count and driver of the column's vendor), `usable_cores`,
+- the host probes: `cpu_model`, `arch` and `column` (the CPU column carries its architecture), `gpu_probe` (GPU models, count and driver of the column's vendor), `usable_cores`,
   `workers` (the parallel plan's worker count: cores, capped by MOJOLEARN_TEST_WORKERS);
 - the STAMP every record carries: `stamp` (commit, dirty flag, library version, interface version, date, host, OS,
   CPU, GPU models and count, driver, device column);
@@ -190,6 +190,19 @@ def cpu_model():
     return platform.processor() or None
 
 
+def arch():
+    """The CPU architecture in one spelling: aarch64 (Linux aarch64 and macOS arm64 alike) or x86_64 (x86_64, AMD64)
+    or what the platform says. A CPU column is labelled with it (`column`), so an Arm CPU and an x86 CPU are two
+    columns of a record, never one."""
+    m = (platform.machine() or "").lower()
+    return {"arm64": "aarch64", "aarch64": "aarch64", "amd64": "x86_64", "x86_64": "x86_64"}.get(m, m or None)
+
+
+def column(device):
+    """The column label of a run: the device, and for the CPU the architecture too (cpu-aarch64, cpu-x86_64)."""
+    return "cpu-%s" % arch() if device == "cpu" else device
+
+
 def gpu_probe(device):
     """{"models": [one name per GPU], "count": GPUs shown, "driver": text or None} of the column's vendor (nvidia-smi,
     rocm-smi, system_profiler); count 0 and no models on the CPU column or when no probe answers."""
@@ -243,14 +256,15 @@ def workers(units):
 
 def stamp(tool, device, mode, library, rtdir, started=None):
     """The fields every evidence record carries: the tool and its argv, when it started and finished (`date`), the
-    commit and its dirty flag, the device column and mode, the host, OS and CPU, the GPU models, count and driver, the
+    commit and its dirty flag, the device and its column label (`column`: cpu-aarch64 / cpu-x86_64 on the CPU) and
+    mode, the host, OS, CPU and its architecture (`arch`), the GPU models, count and driver, the
     cores, and the library (`library_info`: version, interface version `abi_version`, schema hash, SHA-256). A tool
     adds its own fields to the dict it gets."""
     gpu = gpu_probe(device)
     info = library_info(library, rtdir)
     return dict(tool=tool, argv=list(sys.argv), started=started or now(), date=now(), commit=git("rev-parse", "HEAD"),
-                dirty=dirty(), device=device, mode=mode, host=socket.gethostname(), os=platform.platform(),
-                cpu=cpu_model(), gpu=gpu["models"], gpu_count=gpu["count"], driver=gpu["driver"],
+                dirty=dirty(), device=device, column=column(device), mode=mode, host=socket.gethostname(),
+                os=platform.platform(), cpu=cpu_model(), arch=arch(), gpu=gpu["models"], gpu_count=gpu["count"], driver=gpu["driver"],
                 cores=usable_cores(), library=info, library_version=info.get("version"),
                 interface_version=info.get("abi_version"))
 

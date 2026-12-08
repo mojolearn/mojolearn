@@ -1,6 +1,66 @@
 {
-  "format": "mojolearn-custom-model-cases/1",
-  "about": "The cases of the ad hoc custom-model evidence (tools/ops/custom_model_evidence.py; the record and how to regenerate it: verification/records/custom_models/latest/README.md). Every array is a committed file of raw little-endian words, row-major, made by integer arithmetic only (tests/xlang_identity/gen_cases.py, tests/custom_models/gen_models.py); every model is a committed file. Each output is a digest the core computes (the C library's digest function, or the FNV-1a64 digests of the core's verify-model report) or the core's own verdict.",
+  "format": "mojolearn-custom-model-cases/2",
+  "about": "The cases of the ad hoc custom-model evidence (tools/ops/custom_model_evidence.py; the record and how to regenerate it: verification/records/custom_models/latest/README.md). Every array is a committed file of raw little-endian words, row-major, made by integer arithmetic only (tests/xlang_identity/gen_cases.py, tests/custom_models/gen_models.py). Two tiers: \"smoke\" (committed tiny models with the pretrained networks' operators: a fast pre-check) and \"pretrained\" (the six real networks of the paper's Appendix C.4, never committed: fetched from their published sources by the pinned URL and SHA-256 of the \"pretrained\" table into --models-dir, prepared once by tests/custom_models/export_pretrained.py, the prepared file's SHA-256 pinned too). A null sha256 or bytes in that table is REQUIRED: the tool refuses to fetch or run until `custom_model_evidence.py pin` has filled it. Each output is a digest the core computes (the C library's digest function, or the FNV-1a64 digests of the core's verify-model report) or the core's own verdict.",
+  "claims": [
+    {"id": "train_predict", "sentence": "custom models train and predict with matching digests across the three GPU vendors, with additional Arm CPU comparisons.",
+     "cases": ["program_saved", "sequential_trained", "session_trained"], "columns": ["apple", "nvidia", "amd", "arm_cpu"]},
+    {"id": "pretrained_six", "sentence": "Six pretrained models imported through PyTorch or ONNX produce matching output digests across the three GPU vendors on fixed inputs.",
+     "cases": ["pretrained_mnist_12", "pretrained_mobilenet_v3_small", "pretrained_resnet18", "pretrained_resnet50", "pretrained_smollm2_135m", "pretrained_squeezenet1_1"], "columns": ["apple", "nvidia", "amd"]},
+    {"id": "saved_nvidia_reloads_apple", "sentence": "A program saved on NVIDIA also reloads on Apple with the same output digest.",
+     "cases": ["peer_pretrained_resnet18", "peer_program"], "columns": ["apple"], "saved_on": "nvidia"},
+    {"id": "appendix_c4", "sentence": "Appendix C.4 lists the models and operations.",
+     "cases": [], "columns": [], "models_table": true}
+  ],
+  "column_groups": {"apple": ["metal"], "nvidia": ["sm_80", "sm_89"], "amd": ["gfx942"], "arm_cpu": ["cpu-aarch64"], "x86_cpu": ["cpu-x86_64"]},
+  "pretrained": {
+    "mnist_12": {
+      "name": "MNIST-12", "route": "onnx", "source": "ONNX model zoo, validated/vision/classification/mnist (opset 12)",
+      "files": [{"name": "mnist-12.onnx", "url": "https://github.com/onnx/models/raw/main/validated/vision/classification/mnist/model/mnist-12.onnx", "sha256": "5c688690f8bacf667d4c2074af5ad0646ca328d7ab03eccf944a65b320171bdd", "bytes": null}],
+      "prepare": {"how": "onnx.version_converter.convert_version(model, 13)", "opset": 13},
+      "prepared": {"file": "mnist_12.onnx", "sha256": "d50d717f86c12bcc125c54890e346879ac8b3d40247bc2d60f284834a87ce43e", "bytes": null, "opset": null, "ops": null, "versions": null},
+      "input": "image_mnist", "input_shape": [1, 1, 28, 28], "input_dtype": "F32", "shapes": null, "mem_mb": 1600,
+      "note": "the prepared SHA-256 is the converted file the package commits (bindings/mojolearn/models/mnist-12-opset13.onnx; bindings/mojolearn/models/catalog.json converted_sha256)"
+    },
+    "mobilenet_v3_small": {
+      "name": "MobileNet V3 Small", "route": "torchvision", "source": "torchvision MobileNet_V3_Small_Weights.IMAGENET1K_V1 (PyTorch)",
+      "files": [{"name": "mobilenet_v3_small-047dcff4.pth", "url": "https://download.pytorch.org/models/mobilenet_v3_small-047dcff4.pth", "sha256_prefix": "047dcff4", "sha256": null, "bytes": null}],
+      "prepare": {"how": "torch.onnx.export(torchvision.models.mobilenet_v3_small(weights=None) + the fetched state dict, opset_version=17, dynamo=True)", "arch": "mobilenet_v3_small"},
+      "prepared": {"file": "mobilenet_v3_small.onnx", "sha256": null, "bytes": null, "opset": null, "ops": null, "versions": null},
+      "input": "image_imagenet", "input_shape": [1, 3, 224, 224], "input_dtype": "F32", "shapes": null, "mem_mb": 1800
+    },
+    "resnet18": {
+      "name": "ResNet-18", "route": "torchvision", "source": "torchvision ResNet18_Weights.IMAGENET1K_V1 (PyTorch)",
+      "files": [{"name": "resnet18-f37072fd.pth", "url": "https://download.pytorch.org/models/resnet18-f37072fd.pth", "sha256_prefix": "f37072fd", "sha256": null, "bytes": null}],
+      "prepare": {"how": "torch.onnx.export(torchvision.models.resnet18(weights=None) + the fetched state dict, opset_version=17, dynamo=True)", "arch": "resnet18"},
+      "prepared": {"file": "resnet18.onnx", "sha256": null, "bytes": null, "opset": null, "ops": null, "versions": null},
+      "input": "image_imagenet", "input_shape": [1, 3, 224, 224], "input_dtype": "F32", "shapes": null, "mem_mb": 1800
+    },
+    "resnet50": {
+      "name": "ResNet-50", "route": "onnx", "source": "ONNX model zoo, validated/vision/classification/resnet resnet50-v1-12 (opset 12)",
+      "files": [{"name": "resnet50-v1-12.onnx", "url": "https://github.com/onnx/models/raw/main/validated/vision/classification/resnet/model/resnet50-v1-12.onnx", "sha256": "3f03fdef724b22947eed826f1eef1dc5c34151bb4c37d634f1db89dfa2dd1526", "bytes": null}],
+      "prepare": {"how": "onnx.version_converter.convert_version(model, 13)", "opset": 13},
+      "prepared": {"file": "resnet50.onnx", "sha256": "6866e397b292b5cf7d678e15b85f44e2369ddf818d88a951db392a79a3d908d2", "bytes": null, "opset": null, "ops": null, "versions": null},
+      "input": "image_imagenet", "input_shape": [1, 3, 224, 224], "input_dtype": "F32", "shapes": {"data": [1, 3, 224, 224]}, "mem_mb": 2000,
+      "note": "the prepared SHA-256 is the 0.8.54 record's converted file (bindings/mojolearn/models/catalog.json converted_sha256)"
+    },
+    "smollm2_135m": {
+      "name": "SmolLM2-135M", "route": "hf-causal-lm", "source": "Hugging Face HuggingFaceTB/SmolLM2-135M at revision 93efa2f097d58c2a74874c7e644dbc9b0cee75a2 (PyTorch, transformers)",
+      "files": [
+        {"name": "config.json", "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M/resolve/93efa2f097d58c2a74874c7e644dbc9b0cee75a2/config.json", "sha256": null, "bytes": null},
+        {"name": "model.safetensors", "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-135M/resolve/93efa2f097d58c2a74874c7e644dbc9b0cee75a2/model.safetensors", "sha256": null, "bytes": null}
+      ],
+      "prepare": {"how": "torch.onnx.export(the logits of transformers.AutoModelForCausalLM.from_pretrained(<fetched files>), (input_ids,), opset_version=17, dynamo=True), use_cache=False"},
+      "prepared": {"file": "smollm2_135m.onnx", "sha256": null, "bytes": null, "opset": null, "ops": null, "versions": null},
+      "input": "token_ids_32", "input_shape": [1, 32], "input_dtype": "I64", "shapes": null, "mem_mb": 4000
+    },
+    "squeezenet1_1": {
+      "name": "SqueezeNet 1.1", "route": "torchvision", "source": "torchvision SqueezeNet1_1_Weights.IMAGENET1K_V1 (PyTorch)",
+      "files": [{"name": "squeezenet1_1-b8a52dc0.pth", "url": "https://download.pytorch.org/models/squeezenet1_1-b8a52dc0.pth", "sha256_prefix": "b8a52dc0", "sha256": null, "bytes": null}],
+      "prepare": {"how": "torch.onnx.export(torchvision.models.squeezenet1_1(weights=None) + the fetched state dict, opset_version=17, dynamo=True)", "arch": "squeezenet1_1"},
+      "prepared": {"file": "squeezenet1_1.onnx", "sha256": null, "bytes": null, "opset": null, "ops": null, "versions": null},
+      "input": "image_imagenet", "input_shape": [1, 3, 224, 224], "input_dtype": "F32", "shapes": null, "mem_mb": 1600
+    }
+  },
   "arrays": {
     "X_train": {"file": "tests/xlang_identity/cases/X_train.f32", "dtype": "F32", "shape": [256, 12]},
     "X_test": {"file": "tests/xlang_identity/cases/X_test.f32", "dtype": "F32", "shape": [64, 12]},
@@ -11,11 +71,13 @@
     "session_w0": {"file": "tests/custom_models/inputs/session_w0.f32", "dtype": "F32", "shape": [12, 1]},
     "image_mnist": {"file": "tests/custom_models/inputs/image_mnist.f32", "dtype": "F32", "shape": [1, 1, 28, 28]},
     "image_rgb": {"file": "tests/custom_models/inputs/image_rgb.f32", "dtype": "F32", "shape": [1, 3, 32, 32]},
-    "token_ids": {"file": "tests/custom_models/inputs/token_ids.i64", "dtype": "I64", "shape": [1, 16]}
+    "token_ids": {"file": "tests/custom_models/inputs/token_ids.i64", "dtype": "I64", "shape": [1, 16]},
+    "image_imagenet": {"file": "tests/custom_models/inputs/image_imagenet.f32", "dtype": "F32", "shape": [1, 3, 224, 224]},
+    "token_ids_32": {"file": "tests/custom_models/inputs/token_ids_32.i64", "dtype": "I64", "shape": [1, 32]}
   },
   "cases": [
     {
-      "id": "program_saved", "kind": "program_saved", "about": "(a) a saved Program and its sidecar: relu(X_test @ W + b) captured in a session, run, saved (the core writes <file>.verify.json beside it), and verified against its own sidecar by the core's verify_model",
+      "id": "program_saved", "kind": "program_saved", "tier": "smoke", "about": "(a) a saved Program and its sidecar: relu(X_test @ W + b) captured in a session, run, saved (the core writes <file>.verify.json beside it), and verified against its own sidecar by the core's verify_model",
       "inputs": {"x": "X_test", "w": "program_w", "b": "program_b"},
       "outputs": [
         {"name": "run", "kind": "digest"},
@@ -24,37 +86,37 @@
       ]
     },
     {
-      "id": "onnx_mnist_12", "kind": "onnx", "model": "bindings/mojolearn/models/mnist-12-opset13.onnx", "input": "image_mnist",
+      "id": "onnx_mnist_12", "kind": "onnx", "tier": "smoke", "model": "bindings/mojolearn/models/mnist-12-opset13.onnx", "input": "image_mnist",
       "about": "(b) MNIST-12, the ONNX model zoo's file converted to opset 13 (the original weights; committed with the package)",
       "outputs": [{"name": "output0", "kind": "digest"}]
     },
     {
-      "id": "onnx_mobilenet_v3_small", "kind": "onnx", "model": "tests/custom_models/models/mobilenet_v3_small_tiny.onnx", "input": "image_rgb",
+      "id": "onnx_mobilenet_v3_small", "kind": "onnx", "tier": "smoke", "model": "tests/custom_models/models/mobilenet_v3_small_tiny.onnx", "input": "image_rgb",
       "about": "(b) MobileNet V3 Small's operators at a tiny size: stem convolution, HardSwish, a depthwise inverted residual with squeeze-and-excitation (GlobalAveragePool, Relu, HardSigmoid, Mul), the classifier; weights by integer arithmetic",
       "outputs": [{"name": "output0", "kind": "digest"}]
     },
     {
-      "id": "onnx_resnet18", "kind": "onnx", "model": "tests/custom_models/models/resnet18_tiny.onnx", "input": "image_rgb",
+      "id": "onnx_resnet18", "kind": "onnx", "tier": "smoke", "model": "tests/custom_models/models/resnet18_tiny.onnx", "input": "image_rgb",
       "about": "(b) ResNet-18's operators at a tiny size: stem convolution, BatchNormalization, Relu, MaxPool, two basic blocks (the second with a strided 1x1 shortcut), GlobalAveragePool, Flatten, Gemm",
       "outputs": [{"name": "output0", "kind": "digest"}]
     },
     {
-      "id": "onnx_resnet50", "kind": "onnx", "model": "tests/custom_models/models/resnet50_tiny.onnx", "input": "image_rgb",
+      "id": "onnx_resnet50", "kind": "onnx", "tier": "smoke", "model": "tests/custom_models/models/resnet50_tiny.onnx", "input": "image_rgb",
       "about": "(b) ResNet-50's operators at a tiny size: stem, a bottleneck block (1x1, 3x3, 1x1 with BatchNormalization and a projection shortcut), GlobalAveragePool, Flatten, Gemm",
       "outputs": [{"name": "output0", "kind": "digest"}]
     },
     {
-      "id": "onnx_smollm2", "kind": "onnx", "model": "tests/custom_models/models/smollm2_tiny.onnx", "input": "token_ids",
+      "id": "onnx_smollm2", "kind": "onnx", "tier": "smoke", "model": "tests/custom_models/models/smollm2_tiny.onnx", "input": "token_ids",
       "about": "(b) SmolLM2's (Llama) operators at a tiny size: token Gather, RMS normalization (Pow, ReduceMean, Add, Sqrt, Div, Mul), causal two-head attention (MatMul, Reshape, Transpose, Softmax over a Trilu mask), a SiLU gated MLP (Sigmoid, Mul), the tied head",
       "outputs": [{"name": "output0", "kind": "digest"}]
     },
     {
-      "id": "onnx_squeezenet1_1", "kind": "onnx", "model": "tests/custom_models/models/squeezenet1_1_tiny.onnx", "input": "image_rgb",
+      "id": "onnx_squeezenet1_1", "kind": "onnx", "tier": "smoke", "model": "tests/custom_models/models/squeezenet1_1_tiny.onnx", "input": "image_rgb",
       "about": "(b) SqueezeNet 1.1's operators at a tiny size: stem convolution, MaxPool, a fire module (squeeze 1x1, expand 1x1 and 3x3, Concat), the convolutional classifier, GlobalAveragePool, Flatten",
       "outputs": [{"name": "output0", "kind": "digest"}]
     },
     {
-      "id": "sequential_trained", "kind": "sequential",
+      "id": "sequential_trained", "kind": "sequential", "tier": "smoke",
       "about": "(c) a Sequential written as a recipe by the core (recipe(), its text digested), then trained three epochs, answered and saved FROM THE RECIPE by the core's runner (verify_recipe: built by its layer table, fitted on the recipe's data file, its fitted digest, every parameter's SHA-256 and predict_proba's SHA-256 as the core reports them, its own verdict, the checkpoint saved with its sidecar) and verified against its sidecar",
       "inputs": {"X": "X_train", "y": "y_cls", "X_test": "X_test"},
       "layers": [["linear", 16], ["relu"], ["linear", 3]],
@@ -71,7 +133,7 @@
       ]
     },
     {
-      "id": "session_trained", "kind": "session",
+      "id": "session_trained", "kind": "session", "tier": "smoke",
       "about": "(c) a session program trained from this case (its recipe): X_train @ w captured, Program.fit three epochs of Adam on the mean squared error, the trained weights read back, predicted on X_test, saved and verified against its sidecar",
       "inputs": {"x": "X_train", "w0": "session_w0", "y": "y_reg", "X_test": "X_test"},
       "optimizer": {"name": "adam", "lr": 0.01},
@@ -84,13 +146,52 @@
       ]
     },
     {
-      "id": "peer_program", "kind": "peer", "model": "program_saved.program", "peer": true,
+      "id": "peer_program", "kind": "peer", "tier": "smoke", "peer_of": "program_saved", "model": "program_saved.program", "peer": true,
       "about": "a Program saved by another machine's run (its models/ directory, given with run --peer) verified here by the core's verify_model against the sidecar that machine wrote: the saved program moved across vendors",
       "outputs": [{"name": "verify", "kind": "verdict"}]
     },
     {
-      "id": "peer_sequential", "kind": "peer", "model": "sequential_trained.ckpt", "peer": true,
+      "id": "peer_sequential", "kind": "peer", "tier": "smoke", "peer_of": "sequential_trained", "model": "sequential_trained.ckpt", "peer": true,
       "about": "a Sequential checkpoint saved by another machine's run verified here against that machine's sidecar",
+      "outputs": [{"name": "verify", "kind": "verdict"}]
+    },
+    {
+      "id": "pretrained_mnist_12", "kind": "pretrained", "tier": "pretrained", "model": "mnist_12",
+      "about": "MNIST-12, the ONNX model zoo's file (fetched, converted to opset 13), imported and run on the fixed 1 x 1 x 28 x 28 input",
+      "outputs": [{"name": "output0", "kind": "digest"}]
+    },
+    {
+      "id": "pretrained_mobilenet_v3_small", "kind": "pretrained", "tier": "pretrained", "model": "mobilenet_v3_small",
+      "about": "MobileNet V3 Small, torchvision's IMAGENET1K_V1 weights exported from PyTorch to ONNX, imported and run on the fixed 1 x 3 x 224 x 224 input",
+      "outputs": [{"name": "output0", "kind": "digest"}]
+    },
+    {
+      "id": "pretrained_resnet18", "kind": "pretrained", "tier": "pretrained", "model": "resnet18", "save": true,
+      "about": "ResNet-18, torchvision's IMAGENET1K_V1 weights exported from PyTorch to ONNX, imported and run on the fixed 1 x 3 x 224 x 224 input, then the imported program saved (the core writes its sidecar) and verified against its own sidecar: the file another machine reloads (peer_pretrained_resnet18)",
+      "outputs": [
+        {"name": "output0", "kind": "digest"},
+        {"name": "sidecar_output", "kind": "report"},
+        {"name": "verify", "kind": "own_verdict"}
+      ]
+    },
+    {
+      "id": "pretrained_resnet50", "kind": "pretrained", "tier": "pretrained", "model": "resnet50",
+      "about": "ResNet-50 v1, the ONNX model zoo's file (fetched, converted to opset 13), imported at 1 x 3 x 224 x 224 and run on the fixed input",
+      "outputs": [{"name": "output0", "kind": "digest"}]
+    },
+    {
+      "id": "pretrained_smollm2_135m", "kind": "pretrained", "tier": "pretrained", "model": "smollm2_135m",
+      "about": "SmolLM2-135M at its pinned Hugging Face revision, its logits exported from PyTorch to ONNX, imported and run on the fixed 32 token ids",
+      "outputs": [{"name": "output0", "kind": "digest"}]
+    },
+    {
+      "id": "pretrained_squeezenet1_1", "kind": "pretrained", "tier": "pretrained", "model": "squeezenet1_1",
+      "about": "SqueezeNet 1.1, torchvision's IMAGENET1K_V1 weights exported from PyTorch to ONNX, imported and run on the fixed 1 x 3 x 224 x 224 input",
+      "outputs": [{"name": "output0", "kind": "digest"}]
+    },
+    {
+      "id": "peer_pretrained_resnet18", "kind": "peer", "tier": "pretrained", "peer_of": "pretrained_resnet18", "model": "pretrained_resnet18.program", "peer": true,
+      "about": "the ResNet-18 program saved by another machine's run (run --peer <its run directory>) reloaded here and verified by the core's verify_model against the sidecar that machine wrote: the record names the saving column (the peer's) and the reloading column (this run's)",
       "outputs": [{"name": "verify", "kind": "verdict"}]
     }
   ]

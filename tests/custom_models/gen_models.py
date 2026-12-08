@@ -16,7 +16,10 @@ committed (bindings/mojolearn/models/mnist-12-opset13.onnx, the original weights
 other five are not in the repository and are not light fixtures, so this writes each as a TINY model with the same
 operators and block structure (one or two blocks, 8 to 16 channels, 32 x 32 images, 16 tokens), its weights whole
 numbers over 2**10. Their digests show the imported operators agreeing across devices; they are not the pretrained
-networks (the catalog's verify_catalog_entry checks those, with the files fetched by the user).
+networks. The pretrained networks themselves are the tier "pretrained" cases (lane custom-evidence2): never committed,
+fetched from their published sources by pinned URL and SHA-256 (tools/ops/custom_model_evidence.py fetch), prepared
+by tests/custom_models/export_pretrained.py, and fed the inputs `pretrained_inputs` writes here (image_imagenet.f32,
+600 KB, and token_ids_32.i64).
 
 One small serial pass by nature (a few thousand numbers from one sequence: each value depends on the one before).
 """
@@ -82,6 +85,23 @@ def inputs():
         "image_mnist.f32": f32(scaled(seq, 28 * 28, 0, 256, 8)),
         "image_rgb.f32": f32(scaled(seq, 3 * 32 * 32, -256, 256, 8)),
         "token_ids.i64": i64(ints(seq, 16, 0, 31)),
+        **pretrained_inputs(),
+    }
+
+
+#: SmolLM2-135M's vocabulary (its config.json vocab_size): the pretrained token ids are drawn below it
+SMOLLM2_VOCAB = 49152
+
+
+def pretrained_inputs():
+    """The fixed inputs of the tier "pretrained" cases, at the shapes Appendix C.4 states (batch one: 1 x 3 x 224 x 224
+    for the four ImageNet-shaped networks, 32 token ids for SmolLM2; MNIST-12 reads image_mnist.f32 above). Their own
+    sequence (SEED + 1), so the smoke inputs above keep their bytes: image values k / 2**8 with k in [-256, 256]
+    (within [-1, 1]), token ids whole numbers in [0, SMOLLM2_VOCAB)."""
+    seq = Sequence(SEED + 1)
+    return {
+        "image_imagenet.f32": f32(scaled(seq, 3 * 224 * 224, -256, 256, 8)),
+        "token_ids_32.i64": i64(ints(seq, 32, 0, SMOLLM2_VOCAB - 1)),
     }
 
 

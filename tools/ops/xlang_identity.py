@@ -468,20 +468,25 @@ def compare(run_dirs, record_dir, cases_path=None, *, expected=None, verdicts=()
         device = box.get("device") or (rows[0].get("device") if rows else "?")
         mode = box.get("mode") or (rows[0].get("mode") if rows else "identical")
         langs = box.get("langs") or sorted({row["language"] for row in rows})
-        runs.append(dict(dir=Path(d), rows=rows, box=box, host=host, device=device, mode=mode, langs=langs))
-    # columns: language x device (x mode when not identical); a host suffix only where two runs share the rest
-    keys = collections.Counter((lang, run["device"], run["mode"]) for run in runs for lang in run["langs"])
+        # the column label: the stamp's `column` (the CPU's carries its architecture: cpu-aarch64, cpu-x86_64; lane
+        # custom-evidence2), else the device (runs written before the stamp had it)
+        col = box.get("column") or device
+        runs.append(dict(dir=Path(d), rows=rows, box=box, host=host, device=device, column=col, mode=mode,
+                         langs=langs))
+    # columns: language x column (x mode when not identical); a host suffix only where two runs share the rest
+    keys = collections.Counter((lang, run["column"], run["mode"]) for run in runs for lang in run["langs"])
     columns, col_of = [], {}
     for i, run in enumerate(runs):
         for lang in run["langs"]:
-            label = ("%s" % run["device"] if by_device else "%s/%s" % (lang, run["device"])) + (
+            label = ("%s" % run["column"] if by_device else "%s/%s" % (lang, run["column"])) + (
                 "" if run["mode"] == "identical" else "/" + run["mode"])
-            if keys[(lang, run["device"], run["mode"])] > 1:
+            if keys[(lang, run["column"], run["mode"])] > 1:
                 label += "@%s" % run["host"]
             while label in col_of.values():
                 label += "+"
             col_of[(i, lang)] = label
-            columns.append(dict(label=label, language=lang, device=run["device"], mode=run["mode"],
+            columns.append(dict(label=label, language=lang, device=run["device"], column=run["column"],
+                                mode=run["mode"],
                                 host=run["host"], run=str(run["dir"]),
                                 library_sha256=(run["box"].get("library") or {}).get("sha256")))
     # the expected (case, output) pairs: the cases file's, then any other a run wrote
