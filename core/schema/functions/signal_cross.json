@@ -76,7 +76,7 @@
         {"name": "warnings", "kind": "scalar", "dtype": "I64", "result": true, "doc": "MNE's RuntimeWarnings as bits: 1 adaptive with fewer than 3 tapers, 2 low_bias kept no taper above 0.9 (the most concentrated was used), 4 the adaptive weights did not converge."}
       ],
       "fixed": [{"int": 9, "value": 0}, {"int": 10, "value": 0}, {"int": 11, "value": 0}],
-      "conformance": {"refusal": {"param": "bandwidth", "kind": "float", "value": -2.0, "text": "ValueError: csd_array_multitaper: bandwidth must be positive or None, got -2.0"}}
+      "conformance": {"refusal": {"param": "bandwidth", "kind": "float", "value": -2.0, "text": "ValueError: csd_array_multitaper: bandwidth must be positive or None, got -2.0"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, one epoch of two 16-sample channels at sfreq 16 (bandwidth None: half-bandwidth 4, low-bias tapers)", "values": [{"key": "sfreq", "kind": "float", "number": 16.0}], "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 16, "shape": [1, 2, 16], "data": [1, 3, 2, 5, 4, 7, 6, 8, 2, 0, 1, -1, 3, 2, 4, 1, 0, 1, 0, -1, 0, 1, 0, -1, 1, 1, -1, -1, 1, 1, -1, -1]}]}}
     },
     {
       "name": "coherence_multitaper",
@@ -197,7 +197,7 @@
         {"name": "avg_power_itc", "kind": "array", "dtype": "C64", "shape": "[c,f,u]", "pack": {"address": 3}, "capacity": {"int": 9},
          "when": {"int": 8, "equals": 5}, "doc": "output='avg_power_itc': complex64 avg_power + 1j * itc, (channels, frequencies, times)."}
       ],
-      "conformance": {"refusal": {"param": "time_bandwidth", "kind": "float", "value": 1.5, "text": "ValueError: time_bandwidth should be >= 2.0 for good tapers"}}
+      "conformance": {"refusal": {"param": "time_bandwidth", "kind": "float", "value": 1.5, "text": "ValueError: time_bandwidth should be >= 2.0 for good tapers"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, one epoch of one 32-sample channel at sfreq 100, 25 Hz with 2 cycles (an 8-sample wavelet, time_bandwidth 4: three tapers), output 'power'", "values": [{"key": "sfreq", "kind": "float", "number": 100.0}, {"key": "n_cycles", "kind": "float", "number": 2.0}, {"key": "output", "kind": "str", "text": "power"}], "arrays": [{"key": "data", "dtype": "F32", "rows": 1, "cols": 32, "shape": [1, 1, 32], "data": [1, 0, -1, 0, 1, 0, -1, 0, 1, 0, -1, 0, 1, 0, -1, 0, 2, 1, 0, -1, -2, -1, 0, 1, 2, 1, 0, -1, -2, -1, 0, 1]}, {"key": "freqs", "dtype": "F64", "rows": 1, "cols": 0, "data": [25.0]}]}}
     },
     {
       "name": "multitaper_jackknife",
@@ -256,7 +256,8 @@
         {"name": "sizes", "kind": "scalar", "dtype": "I64", "pack": {"address": 6}, "elements": 2, "hidden": true,
          "doc": "[the kept frequencies, the kept tapers]"}
       ],
-      "fixed": [{"int": 4, "value": 0}, {"int": 7, "value": 0}, {"int": 8, "value": 0}, {"int": 9, "value": 0}, {"int": 10, "value": 0}, {"int": 11, "value": 0}]
+      "fixed": [{"int": 4, "value": 0}, {"int": 7, "value": 0}, {"int": 8, "value": 0}, {"int": 9, "value": 0}, {"int": 10, "value": 0}, {"int": 11, "value": 0}],
+      "conformance": {"verify": {"note": "lane coverage (2026-12-08): the core verify's lane, one 16-sample signal at sfreq 16 (bandwidth None: half-bandwidth 4, the low-bias tapers, at least two), alpha 0.05", "values": [{"key": "sfreq", "kind": "float", "number": 16.0}], "arrays": [{"key": "x", "dtype": "F32", "rows": 1, "cols": 16, "data": [1, 3, 2, 5, 4, 7, 6, 8, 2, 0, 1, -1, 3, 2, 4, 1]}]}}
     },
     {
       "name": "covariances",

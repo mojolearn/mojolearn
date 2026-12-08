@@ -71,7 +71,7 @@
       "outputs": [
         {"name": "y", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The filtered signal, float32, x's shape."}
       ],
-      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "fast", "text": "ValueError: method must be 'pad' or 'gust'."}}
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "fast", "text": "ValueError: method must be 'pad' or 'gust'."}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, a two-tap average filtered forward and backward (method 'pad', padlen 3 max(len(a), len(b)) = 6 < 8 samples)", "arrays": [{"key": "b", "dtype": "F64", "rows": 2, "cols": 0, "data": [0.5, 0.5]}, {"key": "a", "dtype": "F64", "rows": 1, "cols": 0, "data": [1]}, {"key": "x", "dtype": "F32", "rows": 8, "cols": 0, "data": [1, 3, 2, 5, 4, 7, 6, 8]}]}}
     },
     {
       "name": "sosfiltfilt", "python": "bindings/mojolearn/_signal_api.py",
@@ -93,7 +93,7 @@
       "outputs": [
         {"name": "y", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The filtered signal, float32."}
       ],
-      "conformance": {"refusal": {"param": "padtype", "kind": "str", "value": "wrap", "text": "ValueError: Unknown value 'wrap' given to padtype. padtype must be 'even', 'odd', 'constant', or None."}}
+      "conformance": {"refusal": {"param": "padtype", "kind": "str", "value": "wrap", "text": "ValueError: Unknown value 'wrap' given to padtype. padtype must be 'even', 'odd', 'constant', or None."}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, one smoothing section [0.5, 0.5, 0, 1, 0, 0] forward and backward (scipy's padlen 3 x 2 = 6 < 8 samples)", "arrays": [{"key": "sos", "dtype": "F64", "rows": 1, "cols": 6, "data": [0.5, 0.5, 0, 1, 0, 0]}, {"key": "x", "dtype": "F32", "rows": 8, "cols": 0, "data": [1, 3, 2, 5, 4, 7, 6, 8]}]}}
     },
     {
       "name": "upfirdn", "python": "bindings/mojolearn/_signal_api.py",
@@ -246,7 +246,7 @@
         {"name": "k", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "output='zpk': the gain (rank 0)."},
         {"name": "sos", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "output='sos': (n_sections, 6)."}
       ],
-      "conformance": {"refusal": {"param": "btype", "kind": "str", "value": "notch", "text": "ValueError: 'notch' is an invalid bandtype for filter."}}
+      "conformance": {"refusal": {"param": "btype", "kind": "str", "value": "notch", "text": "ValueError: 'notch' is an invalid bandtype for filter."}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, a second-order digital low-pass, 1 dB ripple, cutoff 0.5 (output 'ba')", "values": [{"key": "N", "kind": "int", "integer": 2}, {"key": "rp", "kind": "float", "number": 1.0}, {"key": "Wn", "kind": "float", "number": 0.5}]}}
     },
     {
       "name": "cheby2", "python": "bindings/mojolearn/_signal_api.py",
@@ -275,7 +275,7 @@
         {"name": "k", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "output='zpk': the gain (rank 0)."},
         {"name": "sos", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "output='sos': (n_sections, 6)."}
       ],
-      "conformance": {"refusal": {"param": "N", "kind": "bool", "value": true, "text": "TypeError: mojolearn.signal.cheby2: N must be an integer, not bool"}}
+      "conformance": {"refusal": {"param": "N", "kind": "bool", "value": true, "text": "TypeError: mojolearn.signal.cheby2: N must be an integer, not bool"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, a second-order digital low-pass, 20 dB stop band, edge 0.5 (output 'ba')", "values": [{"key": "N", "kind": "int", "integer": 2}, {"key": "rs", "kind": "float", "number": 20.0}, {"key": "Wn", "kind": "float", "number": 0.5}]}}
     },
     {
       "name": "lfilter_zi", "python": "bindings/mojolearn/_signal_api.py",
@@ -343,7 +343,7 @@
         {"name": "f", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The frequencies, float64."},
         {"name": "Pxx", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The spectral density, float32, x's shape with the frequencies along the axis."}
       ],
-      "conformance": {"refusal": {"param": "scaling", "kind": "str", "value": "power", "text": "ValueError: Unknown scaling: 'power'"}}
+      "conformance": {"refusal": {"param": "scaling", "kind": "str", "value": "power", "text": "ValueError: Unknown scaling: 'power'"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, 16 samples in Hann segments of 8 (noverlap 4: three segments, mean average, density scaling)", "values": [{"key": "nperseg", "kind": "int", "integer": 8}], "arrays": [{"key": "x", "dtype": "F32", "rows": 16, "cols": 0, "data": [1, 3, 2, 5, 4, 7, 6, 8, 2, 0, 1, -1, 3, 2, 4, 1]}]}}
     },
     {
       "name": "periodogram", "python": "bindings/mojolearn/_signal_api.py",
@@ -435,7 +435,7 @@
         {"name": "t", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The sample times, float64."},
         {"name": "x", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The signal, float32."}
       ],
-      "conformance": {"refusal": {"param": "scaling", "kind": "str", "value": "density", "text": "ValueError: Parameter scaling='density' not in ['spectrum', 'psd']!"}}
+      "conformance": {"refusal": {"param": "scaling", "kind": "str", "value": "density", "text": "ValueError: Parameter scaling='density' not in ['spectrum', 'psd']!"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, a one-sided complex STFT of 3 frequencies x 3 segments (nperseg 2 (3 - 1) = 4, Hann, noverlap 2: NOLA holds) inverted, boundary trimmed", "arrays": [{"key": "Zxx", "dtype": "C64", "rows": 3, "cols": 3, "data": [1, 0, 0.5, -0.5, 2, 0, 0.25, 0.5, -1, 0.5, 0, 1, 0.5, 0, -0.5, 0, 1, 0]}]}}
     },
     {
       "name": "spectrogram", "python": "bindings/mojolearn/_signal_api.py",
@@ -467,7 +467,7 @@
         {"name": "t", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The segment times, float64."},
         {"name": "Sxx", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The spectrogram, float32: x's shape with the frequencies along the axis, the segments last."}
       ],
-      "conformance": {"refusal": {"param": "mode", "kind": "str", "value": "power", "text": "ValueError: unknown value for mode power, must be one of ['psd', 'complex', 'magnitude', 'angle', 'phase']"}}
+      "conformance": {"refusal": {"param": "mode", "kind": "str", "value": "power", "text": "ValueError: unknown value for mode power, must be one of ['psd', 'complex', 'magnitude', 'angle', 'phase']"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, 16 samples in Tukey(0.25) segments of 8 (noverlap 1: two segments, mode 'psd')", "values": [{"key": "nperseg", "kind": "int", "integer": 8}], "arrays": [{"key": "x", "dtype": "F32", "rows": 16, "cols": 0, "data": [1, 3, 2, 5, 4, 7, 6, 8, 2, 0, 1, -1, 3, 2, 4, 1]}]}}
     },
     {
       "name": "csd", "python": "bindings/mojolearn/_signal_api.py",
@@ -617,7 +617,7 @@
         {"name": "coefs", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "float32 (len(scales),) + data.shape."},
         {"name": "frequencies", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "float64 (len(scales),)."}
       ],
-      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "fft", "text": "ValueError: mojolearn.signal.cwt: method='fft' is not available; use method='conv'"}}
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "fft", "text": "ValueError: mojolearn.signal.cwt: method='fft' is not available; use method='conv'"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, the Morlet transform of 8 samples at scales 1 and 2 (method 'conv')", "values": [{"key": "scales", "kind": "numbers", "tuple": [1.0, 2.0]}, {"key": "wavelet", "kind": "str", "text": "morl"}], "arrays": [{"key": "data", "dtype": "F32", "rows": 8, "cols": 0, "data": [1, 3, 2, 5, 4, 7, 6, 8]}]}}
     },
     {
       "name": "cusum", "python": "bindings/mojolearn/_signal_api.py",
@@ -663,7 +663,7 @@
         {"name": "R", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The run-length probabilities, float64 (n + 1, n + 1)."},
         {"name": "maxes", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The most probable run length at each step, int64 (n + 1,)."}
       ],
-      "conformance": {"refusal": {"param": "lam", "kind": "str", "value": "many", "text": "TypeError: mojolearn.signal.online_changepoint_detection: lam must be a real number, got 'many'"}}
+      "conformance": {"refusal": {"param": "lam", "kind": "str", "value": "many", "text": "TypeError: mojolearn.signal.online_changepoint_detection: lam must be a real number, got 'many'"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, the Bayesian online run-length posterior of 6 samples with one level shift (lam 10, the default Student-t prior)", "values": [{"key": "lam", "kind": "float", "number": 10.0}], "arrays": [{"key": "data", "dtype": "F64", "rows": 6, "cols": 0, "data": [0.1, -0.2, 0.0, 3.1, 2.9, 3.2]}]}}
     }
   ]
 }
