@@ -1,0 +1,12 @@
+diff --git a/core/member_result.mojo b/core/member_result.mojo
+--- a/core/member_result.mojo
++++ b/core/member_result.mojo
+@@ -191,7 +191,7 @@
+                 var out = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst)
+                 var at = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=pos)
+                 for k in range(t * chunk, min(nnz, t * chunk + chunk)):  # native output marshaling: this task's values
+-                    out[Int(at[k])] = src[k]
++                    out[k] = src[k]  # SABOTAGE faults-result-sparse-same-order (lane core-labels-out, 2026-12-07): a transposed CSC's values left in the admitted CSR order, not X's
+
+             if tasks <= 1:
+                 _place(0)
