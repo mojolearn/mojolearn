@@ -211,7 +211,8 @@
         {"name": "shape", "kind": "data", "entry": true, "dtype": "I64", "doc": "(rows, cols)."},
         {"name": "format", "kind": "data", "entry": true, "dtype": "TEXT", "doc": "'int8'."},
         {"name": "repr", "kind": "data", "entry": true, "dtype": "TEXT", "doc": "'Int8Weight(shape=(rows, cols))'."}
-      ]
+      ],
+      "conformance": {"verify": {"note": "lane coverage (2026-12-08): the core verify's lane, a 2 x 3 weight of int8 codes with one int32 exponent per row (the fields and the repr digested)", "arrays": [{"key": "codes", "dtype": "I8", "rows": 2, "cols": 3, "data": [1, -2, 3, 127, -128, 0]}, {"key": "exponents", "dtype": "I32", "rows": 2, "cols": 0, "data": [-7, 2]}]}}
     }
   ]
 }

@@ -600,7 +600,7 @@
         {"name": "r", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Positions, (bodies, T, 3)."},
         {"name": "v", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Velocities, (bodies, T, 3)."}
       ],
-      "conformance": {"refusal": {"param": "method", "kind": "int", "value": 4, "text": "TypeError: mojolearn.astro.propagate_orbits: method must be a string, got int"}}
+      "conformance": {"refusal": {"param": "method", "kind": "int", "value": 4, "text": "TypeError: mojolearn.astro.propagate_orbits: method must be a string, got int"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, one circular low Earth orbit (two-body) stepped by RK4 at dt 10 s to t = 60 s (six fixed steps)", "values": [{"key": "method", "kind": "str", "text": "RK4"}, {"key": "dt", "kind": "float", "number": 10.0}], "arrays": [{"key": "r0", "dtype": "F64", "shape": [1, 3], "rows": 1, "cols": 3, "data": [7000000.0, 0.0, 0.0]}, {"key": "v0", "dtype": "F64", "shape": [1, 3], "rows": 1, "cols": 3, "data": [0.0, 7546.05329, 0.0]}, {"key": "t_eval", "dtype": "F64", "shape": [2], "rows": 2, "cols": 0, "data": [0.0, 60.0]}]}}
     },
     {
       "name": "ballistic_trajectory", "python": "bindings/mojolearn/astro.py", "doc": "A projectile over a flat Earth: uniform gravity and drag in an exponential atmosphere, by the propagate_orbits methods.",
@@ -634,7 +634,7 @@
         {"name": "r", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Positions, (bodies, T, 3)."},
         {"name": "v", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Velocities, (bodies, T, 3)."}
       ],
-      "conformance": {"refusal": {"param": "dt", "kind": "str", "value": "1", "text": "TypeError: mojolearn.astro.ballistic_trajectory: dt must be a real number, got str"}}
+      "conformance": {"refusal": {"param": "dt", "kind": "str", "value": "1", "text": "TypeError: mojolearn.astro.ballistic_trajectory: dt must be a real number, got str"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, one projectile (v0 [10, 0, 10] m/s, no drag) stepped by leapfrog at dt 0.1 s to t = 1 s", "values": [{"key": "method", "kind": "str", "text": "leapfrog"}, {"key": "dt", "kind": "float", "number": 0.1}], "arrays": [{"key": "r0", "dtype": "F64", "shape": [1, 3], "rows": 1, "cols": 3, "data": [0.0, 0.0, 0.0]}, {"key": "v0", "dtype": "F64", "shape": [1, 3], "rows": 1, "cols": 3, "data": [10.0, 0.0, 10.0]}, {"key": "t_eval", "dtype": "F64", "shape": [2], "rows": 2, "cols": 0, "data": [0.0, 1.0]}]}}
     }
   ]
 }

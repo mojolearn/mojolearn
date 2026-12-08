@@ -55,7 +55,7 @@
         {"name": "fingerprints", "kind": "array", "dtype": "U8", "shape": "[m,w]", "pack": {"address": 2}, "when": {"int": 5, "equals": 0}, "doc": "(n_molecules, fp_size // 8) rows packed as numpy.packbits(bits, axis=1) packs them (count=False)."},
         {"name": "counts", "kind": "array", "dtype": "U32", "shape": "[m,f]", "pack": {"address": 3}, "when": {"int": 5, "equals": 1}, "doc": "(n_molecules, fp_size) identifier counts per bit, uint32 as Python's (count=True)."}
       ],
-      "conformance": {"refusal": {"param": "radius", "kind": "bool", "value": true, "text": "TypeError: morgan_fingerprint: radius must be an integer, got a bool"}}
+      "conformance": {"refusal": {"param": "radius", "kind": "bool", "value": true, "text": "TypeError: morgan_fingerprint: radius must be an integer, got a bool"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, ethanol and benzene, radius 2, 64 bits", "values": [{"key": "fp_size", "kind": "int", "integer": 64}], "arrays": [{"key": "molecules", "dtype": "TEXT", "rows": 2, "cols": 13, "data": ["CCO", "c1ccccc1"]}]}}
     },
     {
       "name": "path_fingerprint",
@@ -81,7 +81,7 @@
         {"name": "fingerprints", "kind": "array", "dtype": "U8", "shape": "[m,w]", "pack": {"address": 2}, "when": {"int": 6, "equals": 0}, "doc": "(n_molecules, fp_size // 8) packed rows (count=False)."},
         {"name": "counts", "kind": "array", "dtype": "U32", "shape": "[m,f]", "pack": {"address": 3}, "when": {"int": 6, "equals": 1}, "doc": "(n_molecules, fp_size) path counts per bit, uint32 as Python's (count=True)."}
       ],
-      "conformance": {"refusal": {"param": "max_path", "kind": "float", "value": 5.0, "text": "TypeError: 'float' object cannot be interpreted as an integer"}}
+      "conformance": {"refusal": {"param": "max_path", "kind": "float", "value": 5.0, "text": "TypeError: 'float' object cannot be interpreted as an integer"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, ethanol and benzene, linear paths of 1 to 7 bonds, 64 bits", "values": [{"key": "fp_size", "kind": "int", "integer": 64}], "arrays": [{"key": "molecules", "dtype": "TEXT", "rows": 2, "cols": 13, "data": ["CCO", "c1ccccc1"]}]}}
     },
     {
       "name": "molecular_descriptors",

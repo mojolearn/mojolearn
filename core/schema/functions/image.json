@@ -68,7 +68,7 @@
       "outputs": [
         {"name": "out", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The rescaled image, float32."}
       ],
-      "conformance": {"refusal": {"param": "mode", "kind": "int", "value": 3, "text": "TypeError: mojolearn.image.rescale: mode must be a string, got int"}}
+      "conformance": {"refusal": {"param": "mode", "kind": "int", "value": 3, "text": "TypeError: mojolearn.image.rescale: mode must be a string, got int"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, a 3 x 3 image rescaled by 2 (6 x 6, order None: bilinear for a float image, mode 'reflect')", "values": [{"key": "scale", "kind": "float", "number": 2.0}], "arrays": [{"key": "image", "dtype": "F32", "rows": 3, "cols": 3, "data": [0.1, 0.5, 0.2, 0.9, 0.3, 0.4, 0.0, 0.7, 1.0]}]}}
     },
     {
       "name": "zoom",
@@ -148,7 +148,7 @@
       "outputs": [
         {"name": "out", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The coefficients, float32, the input's shape."}
       ],
-      "conformance": {"refusal": {"param": "mode", "kind": "str", "value": "edge", "text": "RuntimeError: mojolearn.image.spline_filter: boundary mode not supported: 'edge' (reflect, grid-mirror, mirror, nearest, constant, grid-constant, wrap, grid-wrap)"}}
+      "conformance": {"refusal": {"param": "mode", "kind": "str", "value": "edge", "text": "RuntimeError: mojolearn.image.spline_filter: boundary mode not supported: 'edge' (reflect, grid-mirror, mirror, nearest, constant, grid-constant, wrap, grid-wrap)"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, the cubic spline coefficients (order 3, mode 'mirror') of a 4 x 4 image", "arrays": [{"key": "input", "dtype": "F32", "rows": 4, "cols": 4, "data": [1, 2, 3, 4, 0, 1, 0, 2, 3, 3, 1, 0, 2, 0, 4, 1]}]}}
     },
     {
       "name": "spline_filter1d",

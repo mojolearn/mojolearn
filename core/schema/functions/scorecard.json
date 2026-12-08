@@ -77,7 +77,7 @@
         {"name": "total_js", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "Each feature's Jensen-Shannon divergence (n_features,)."},
         {"name": "_binning", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The fitted binning's words, (w, n_features), column per feature: the binning argument of woe_transform, select_features_by_iv, scorecard_points and scorecard_score."}
       ],
-      "conformance": {"refusal": {"param": "max_pvalue", "kind": "float", "value": 0.05, "text": "NotImplementedError: woe_binning: max_pvalue is not supported (the bin p-value constraint needs a statistical test between bins)"}}
+      "conformance": {"refusal": {"param": "max_pvalue", "kind": "float", "value": 0.05, "text": "NotImplementedError: woe_binning: max_pvalue is not supported (the bin p-value constraint needs a statistical test between bins)"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, one numerical feature of twenty samples whose event rate rises with it (CART prebinning, the default constraints)", "arrays": [{"key": "X", "dtype": "F32", "rows": 20, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]}, {"key": "y", "dtype": "I64", "rows": 20, "cols": 0, "data": [0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1, 1, 1]}]}}
     },
     {
       "name": "woe_transform",
@@ -354,7 +354,7 @@
         {"name": "cov_type", "kind": "data", "dtype": "TEXT", "shape": "[...]", "entry": true, "doc": "The covariance estimator as given (one value)."},
         {"name": "penalized", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "1 for an L2-penalized fit, else 0."}
       ],
-      "conformance": {"refusal": {"param": "cov_type", "kind": "str", "value": "HC3", "text": "NotImplementedError: logistic_inference: cov_type 'HC3' is not supported"}}
+      "conformance": {"refusal": {"param": "cov_type", "kind": "str", "value": "HC3", "text": "NotImplementedError: logistic_inference: cov_type 'HC3' is not supported"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, make 0 a LogisticRegression fitted on eight overlapping binary samples of one feature, then its statsmodels-style inference on the same data (nothing refitted)", "makes": [{"estimator": "LogisticRegression", "construct": {}, "fit": true, "fit_arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0, 0, 1, 0, 1, 0, 1, 1]}]}], "values": [{"key": "estimator", "ref": "make:0"}], "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7]}, {"key": "y", "dtype": "I64", "rows": 8, "cols": 0, "data": [0, 0, 1, 0, 1, 0, 1, 1]}]}}
     }
   ]
 }
