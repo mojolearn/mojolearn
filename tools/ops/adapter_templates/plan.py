@@ -784,6 +784,7 @@ def attribute_plan(a):
         "answer": attribute_answer(a),
         "class_value": a.get("class_value"),
         "shape": a.get("shape"),
+        "has_rank": "rank" in a,
         "positions": bool(a.get("positions")),
         # the compose's class as stated, or None
         "compose_class_given": isinstance(c, dict) and "class" in c,
