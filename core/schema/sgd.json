@@ -43,7 +43,7 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
-        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]", "available_when": {"param": "loss", "in": ["log_loss"]}, "available_text": "AttributeError: This 'SGDClassifier' has no attribute 'predict_proba'", "note": "lane parity-main G04: origin/main's @available_if(lambda self: self.loss == 'log_loss') (python/mojolearn/_linear_sgd.py:168; the refusal words of python/mojolearn/_mode.py:348): the method exists only with loss='log_loss', so hasattr answers False otherwise (scikit-learn's own rule); was always present"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "F64"}
       ],
       "attributes": [
