@@ -86,7 +86,9 @@ comptime BP = UnsafePointer[UInt8, MutUntrackedOrigin]
 # Version 5 (lane mixed-precision, 2026-12-07): the state words grew the GradScaler part (FIT_STATE_WORDS, autograd/
 # model.mojo FS_AMP: scale, growth tracker, skipped steps), and the floats may carry compile's mixed-precision words
 # (autograd/amp_words.mojo NN_AMP_MARK) after the loss words. Version 4 files are refused by name (no users yet, no
-# upgrade path).
+# upgrade path). amp-fix (2026-12-08), still version 5: the part's first word is a flags word (AMP_PART_SCALER,
+# AMP_PART_TAKEN) and, with AMP_PART_TAKEN, its fourth word is the optimizer's TRUE step count; a version 5 file
+# written before (flags 0 or 1, the fourth word the skipped steps) loads and resumes at the same true count.
 comptime SEQ_RECORD_VERSION = 5
 # Session record version 2 (lane fable-finalize, 2026-11-25): a fourth per-parameter integer says whether the
 # optimizer keeps a third state buffer for the parameter (centered RMSprop's gradient average), and those buffers

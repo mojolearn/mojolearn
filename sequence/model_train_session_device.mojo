@@ -34,6 +34,17 @@ holds its only copy); a dead model's session then goes when its identity word is
 
 Every free synchronizes the shared sequence context first, so launches queued before it finish before the buffers go.
 
+MIXED PRECISION (amp-fix, 2026-12-08). A model compiled with autocast or grad_scaler also kept, before amp-fix, nothing
+between steps: every step uploaded the scaler's cell, allocated the half plan's weight images and scratch, and read the
+cell back and freed it all. Each session now carries an AmpSession (autograd/amp_half.mojo), a heap record made empty
+at the open (no device memory; a session without autocast or the scaler never places anything in it), whose address is
+the step's fifth session word (SESSION_A). The AMP steps place its buffers once and keep them; the scaler's words reach
+the model's training state LAZILY, here, when the session settles (the settle names the state words as its address 6:
+`_amp_settle`), as the parameters do; a drop discards them with the rest. While a session holds them, the training
+state's scaler words are stale like params_ (every reader settles first). The AMP buffers are not counted against
+`_KEEP_BYTES` (a cell of tens of words, the half plan about half the parameter block in 16-bit images plus a batch's
+scratch).
+
 Module state (Care 5): one SharedSlot (`_STORE`, named per numeric tier), reached by name from every binary that
 holds the device model dispatch (sequence/model_device_dispatch.mojo), built from this one source; no other module
 variable.
@@ -50,6 +61,9 @@ from autograd.model_descriptor import NativeModelRequest
 from autograd.model import (
     STEP_PART_EVAL, STEP_PART_SETTLE, STEP_PART_DROP, SESSION_P, SESSION_M, SESSION_V, SESSION_W, SESSION_WORDS,
 )
+# amp-fix (2026-12-08): the session's AMP part (the fifth session word), read back at the settle
+from autograd.model import SESSION_BUFFERS, IP64, model_amp_state_write
+from autograd.amp_half import AmpSession
 
 comptime _SLOTS = 16
 comptime _KEEP_BYTES = 1 << 32
@@ -65,8 +79,11 @@ struct _TrainSessionStore(Defaultable, Movable):
     # the bytes a session holds: 4 * (3 n + n) with the third optimizer buffer, 4 * (3 n + 1) without
     var sizes: List[Int]
     var pins: List[Int]
-    # SESSION_WORDS buffers a session, in SESSION_P .. SESSION_W order
+    # SESSION_BUFFERS buffers a session, in SESSION_P .. SESSION_W order
     var bufs: List[DeviceBuffer[DType.float32]]
+    # amp-fix: each session's AmpSession (autograd/amp_half.mojo), a heap record whose address is the step's fifth
+    # session word (SESSION_A): made empty at the open, its buffers placed by the session's AMP steps, freed here
+    var amps: List[Int]
     var bytes: Int
     # the records module's dead-key sequence word this store pulled to, and the owners whose pinned session outlived
     # its model (retried at the next pull)
@@ -82,6 +99,7 @@ struct _TrainSessionStore(Defaultable, Movable):
         self.sizes = List[Int]()
         self.pins = List[Int]()
         self.bufs = List[DeviceBuffer[DType.float32]]()
+        self.amps = List[Int]()
         self.bytes = 0
         self.seen = records_death_seq()
         self.dead = List[Int]()
@@ -135,8 +153,41 @@ def _free_locked(store: UnsafePointer[_TrainSessionStore, MutAnyOrigin], mut ex:
     _ = store[].counts.pop(i)
     _ = store[].sizes.pop(i)
     _ = store[].pins.pop(i)
-    for _ in range(SESSION_WORDS):  # small-loop(the session's four buffers)
-        _ = store[].bufs.pop(i * SESSION_WORDS)
+    for _ in range(SESSION_BUFFERS):  # small-loop(the session's four buffers)
+        _ = store[].bufs.pop(i * SESSION_BUFFERS)
+    _amp_free(store[].amps.pop(i))  # amp-fix: its AMP buffers too (after the synchronize above)
+
+
+def _amp_new() -> Int:
+    """amp-fix: an empty AmpSession on the heap (no device memory), the session's fifth word. Non-raising."""
+    var made = alloc[AmpSession](1)
+    made.unsafe_write(AmpSession())
+    return Int(made)
+
+
+def _amp_free(address: Int):
+    """amp-fix: the AmpSession at `address` and its device buffers (the caller synchronized). Non-raising."""
+    if address == 0:
+        return
+    var p = UnsafePointer[AmpSession, MutUntrackedOrigin](unsafe_from_address=address)
+    p.unsafe_deinit_pointee()
+    p.free()
+
+
+def _amp_settle(mut ex: DeviceExec, address: Int, state: Int) raises:
+    """amp-fix: the session's scaler cell read back LAZILY, once, when the session settles: its words into the
+    training state (autograd/model.mojo model_amp_state_write: the products, the scale, the tracker and the true step
+    count), as a scaled step without a session writes them at its end. Nothing when the session ran no scaled step or
+    the settle names no training state."""
+    if address == 0 or state == 0:
+        return
+    var s = UnsafePointer[AmpSession, MutUntrackedOrigin](unsafe_from_address=address)
+    if not s[].live or len(s[].cell) == 0:
+        return
+    var n = s[].cell_n
+    var cw = List[Float32](length=n, fill=Float32(0.0))
+    _download(ex, Int(cw.unsafe_ptr()), s[].cell[0], n)
+    model_amp_state_write(IP64(unsafe_from_address=state), cw)
 
 
 def _drop_locked(store: UnsafePointer[_TrainSessionStore, MutAnyOrigin], mut ex: DeviceExec, owner: Int) raises:
@@ -175,18 +226,21 @@ def _download(mut ex: DeviceExec, dst: Int, buf: DeviceBuffer[DType.float32], n:
 
 
 def _serve_locked(store: UnsafePointer[_TrainSessionStore, MutAnyOrigin], i: Int, mut request: NativeModelRequest):
-    """The step reads session i: its four buffer addresses into the request (the slot is already pinned)."""
-    var at = i * SESSION_WORDS
+    """The step reads session i: its four buffer addresses and (amp-fix) its AmpSession's into the request (the slot
+    is already pinned): SESSION_WORDS words."""
+    var at = i * SESSION_BUFFERS
     request.session_bufs.clear()
-    for k in range(SESSION_WORDS):  # small-loop(the session's four buffers)
+    for k in range(SESSION_BUFFERS):  # small-loop(the session's four buffers)
         request.session_bufs.append(Int(store[].bufs[at + k].unsafe_ptr()))
+    request.session_bufs.append(store[].amps[i])  # SESSION_A
 
 
 def _append_locked(store: UnsafePointer[_TrainSessionStore, MutAnyOrigin], owner: Int, token: Int, device: Int,
                    n: Int, size: Int, var p: DeviceBuffer[DType.float32], var m: DeviceBuffer[DType.float32],
-                   var v: DeviceBuffer[DType.float32], var w: DeviceBuffer[DType.float32]):
-    """Keep the four buffers as the owner's session, PINNED. The caller holds the lock, found no session of the
-    owner and checked the caps. Non-raising."""
+                   var v: DeviceBuffer[DType.float32], var w: DeviceBuffer[DType.float32], amp: Int):
+    """Keep the four buffers (and, amp-fix, the empty AmpSession at `amp`) as the owner's session, PINNED. The caller
+    holds the lock, found no session of the owner and checked the caps. Non-raising."""
+    store[].amps.append(amp)
     store[].owners.append(owner)
     store[].tokens.append(token)
     store[].devices.append(device)
@@ -228,12 +282,15 @@ def _resolve_locked(store: UnsafePointer[_TrainSessionStore, MutAnyOrigin], mut 
         if part == STEP_PART_SETTLE and same:
             # the session's words into the model's arrays (addresses 2, 4 and 5 of the stateful fit, and the third
             # buffer's), then the session ends: the arrays own the truth again
-            var at = i * SESSION_WORDS
+            var at = i * SESSION_BUFFERS
             _download(ex, request.addresses[2], store[].bufs[at + SESSION_P], n)
             _download(ex, request.addresses[4], store[].bufs[at + SESSION_M], n)
             _download(ex, request.addresses[5], store[].bufs[at + SESSION_V], n)
             if request.state3 != 0 and store[].sizes[i] == 16 * n:
                 _download(ex, request.state3, store[].bufs[at + SESSION_W], n)
+            # amp-fix: the scaler's cell, kept on the device by the session's steps, into the training state (the
+            # settle's address 6, the stateful fit's state words; 0 from a binding that names none)
+            _amp_settle(ex, store[].amps[i], request.addresses[6] if len(request.addresses) > 6 else 0)
         elif part == STEP_PART_SETTLE:
             raise _lost()  # the binding's session is not this one: its steps are not in the store
         _free_locked(store, ex, i)
@@ -262,7 +319,8 @@ def _resolve_locked(store: UnsafePointer[_TrainSessionStore, MutAnyOrigin], mut 
         third = seq_resident_upload(ex, request.state3, n)
     else:
         third = ex.ctx.enqueue_create_buffer[DType.float32](1)  # a placeholder: the optimizer keeps no third buffer
-    _append_locked(store, owner, token, device, n, size, p^, m^, v^, third^)
+    # amp-fix: the session's AMP part, empty (a heap record, no device memory; placed by the session's AMP steps)
+    _append_locked(store, owner, token, device, n, size, p^, m^, v^, third^, _amp_new())
     _serve_locked(store, len(store[].owners) - 1, request)
     return owner
 
