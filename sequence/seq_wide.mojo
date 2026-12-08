@@ -1388,7 +1388,8 @@ def _fit[S: DType, A: DType](
             else:
                 gy.i0 = O
                 rt.launch[S, A, W_GATHER](gy, B * O)
-            _forward[S, A, DEV](rt, plan, lay, B, rt.at(o_xb), o_p, cfg.seed, step)
+            var xb = rt.at(o_xb)
+            _forward[S, A, DEV](rt, plan, lay, B, xb, o_p, cfg.seed, step)
             var zg = WArgs()
             zg.p0 = _bp(rt.at(lay.grad_lo))
             zg.f0 = wide_word[A](0.0)
@@ -1426,7 +1427,7 @@ def _fit[S: DType, A: DType](
             ta.f0 = wide_word[A](lscale)
             ta.f1 = wide_word[A](1.0 if cfg.reduction_sum else Float64(B))
             rt.launch[S, A, W_TOTAL](ta, 1)
-            _backward[S, A, DEV](rt, plan, lay, B, rt.at(o_xb), o_p, o_g, cfg.seed, step)
+            _backward[S, A, DEV](rt, plan, lay, B, xb, o_p, o_g, cfg.seed, step)
             step += 1
             var oa = WArgs()
             oa.p0 = _bp(rt.at(o_p))
