@@ -3638,6 +3638,9 @@ def _model_fit_state[
     var amp_cell = dummy_ptr()
     var amp_best = dummy_ptr()
     var amp_half = AmpHalfPlan()  # lane mixed-precision2 (empty lists, no allocation; opened by the AMP instance only)
+    # audit-amp: the weight images trail P (set at the start and by every optimizer step; read and cleared before a
+    # forward; a constant in every instance but the AMP one)
+    var amp_stale = True
     comptime if T.AMP:
         # (the refusals ran in _dispatch_fit_state, which chose this instance)
         if cfg.amp.scaler:
@@ -3657,9 +3660,13 @@ def _model_fit_state[
                 amp_best = ex.alloc(AMP_CELL_WORDS)
                 _copy(ex, amp_best, amp_cell, AMP_CELL_WORDS)
         # lane mixed-precision2: the half plan (a GPU of a fast build: the Linears on the half kernels with 16-bit
-        # operands), its weight images made from the starting parameters; then once per optimizer step below
+        # operands). audit-amp (2026-12-07): its weight images are made lazily, before the first forward that reads
+        # them after the call's start or an optimizer step (`amp_stale` below): a call that runs no forward
+        # (apply_gradients) narrows nothing, and the step of the call's last batch is not narrowed when no forward
+        # follows it (train_step: one narrow a call, was two). Exactly once per step whose weights are read; never
+        # stale, because every write of P inside the call (the steps) sets the flag and no forward runs before the
+        # test.
         _amp_half_open_plan(amp_half, ex, spec, topology.layer_stop(), cfg.amp.kind, bs)
-        amp_half_refresh(amp_half, ex, P)
         topology.amp_setup(cfg.amp.kind, Int(amp_cell) if amp_scaled else 0, amp_half.address())
     # p090n-blocks: the block kinds' and tied heads' runtime, only for a description that has them (one scan of
     # the layer codes a fit; a model without them makes no entry and passes 0 everywhere, as before)
@@ -3866,6 +3873,12 @@ def _model_fit_state[
             var blens = Optional[FP]()
             if has_lens:
                 blens = Optional[FP](Lp + loff)
+            comptime if T.AMP:
+                # audit-amp: the half Linears' weight images from P before this batch's forward, when a step (or the
+                # call's start) left them behind; apply_gradients runs no forward
+                if amp_stale and not no_batch:
+                    amp_half_refresh(amp_half, ex, P)
+                    amp_stale = False
             # the batch's forward, loss and backward: one body for the fit and the stepped call (lane p090n-step
             # moved it into _fit_batch_backward unchanged, an always-inline function)
             comptime if stepped:
@@ -4052,11 +4065,12 @@ def _model_fit_state[
                 _copy(ex, P + ranges[2 * r], Sv + so, ranges[2 * r + 1])
                 so += ranges[2 * r + 1]
             comptime if T.AMP:
-                # lane mixed-precision2: the half Linears' weight images from the stepped masters, ONCE per optimizer
-                # step (a batch that only joined an accumulation group keeps the step's images; a skipped step
-                # narrows unchanged weights)
+                # lane mixed-precision2: the half Linears' weight images trail the stepped masters, renewed ONCE per
+                # optimizer step (a batch that only joined an accumulation group keeps the step's images; a skipped
+                # step narrows unchanged weights); audit-amp: lazily, by the next forward (the batch body and the
+                # validation pass), so a step no forward reads is not narrowed
                 if amp_stepped:
-                    amp_half_refresh(amp_half, ex, P)
+                    amp_stale = True
             comptime if planned:
                 # lane dist-train: the stepped parameters to every other rank, device to device (one copy a rank a
                 # batch, queued after the step on rank 0's queue); then a periodic checkpoint inside the epoch
@@ -4114,6 +4128,11 @@ def _model_fit_state[
             if nv > 0 and not watched:
                 _fill(ex, vcurve + e, 1, nan[DType.float32]())
         if nv > 0 and watched:
+            comptime if T.AMP:
+                # audit-amp: the validation forward reads the images of the epoch's last step
+                if amp_stale:
+                    amp_half_refresh(amp_half, ex, P)
+                    amp_stale = False
             var nb = (nv + bs - 1) // bs
             for vi in range(nb):  # driver-loop: over validation batches
                 var off = vi * bs
