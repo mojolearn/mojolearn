@@ -647,7 +647,7 @@ def method_plan(m):
                                            + [a["name"] for a in keyword_arrays if a["name"] not in positional]),
         "keyword_admit_order": [a["name"] for a in keyword_arrays] + values,
         "input_names_items": list((m.get("input_names") or {}).items()),
-        "has_positional": m.get("positional") is not None,
+        # the manifest's positional order as stated (None: the manifest gives none)
         "stated_positional": m.get("positional"),
         "output_shape": output.get("shape"),
         "output_dtype": output.get("dtype"),
@@ -685,6 +685,8 @@ def attribute_plan(a):
         "dict_keys": a.get("dict_keys"),
         "answer": attribute_answer(a),
         "class_value": a.get("class_value"),
+        "shape": a.get("shape"),
+        "positions": bool(a.get("positions")),
     }
 
 
@@ -715,6 +717,7 @@ def estimator_plan(e):
         "family": e.get("family", ""),
         "construct_input": e.get("construct_input"),
         "model_file": None if "model_file" not in e else bool(e["model_file"]),
+        "model_file_stated": e.get("model_file"),
         "devices": list(e.get("devices") or []),
         "modes": list(e.get("modes") or []),
         "params": [param_plan(p) for p in e.get("params") or []],
