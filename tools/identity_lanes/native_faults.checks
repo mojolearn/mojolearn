@@ -1387,7 +1387,16 @@ checks/native_tests/verify_lane_faults.mojo	core/sabotage/coverage_label_encode.
 # (every column); TargetEncoder cv=<splitter> fit_transform (lane TargetEncoder.cv_splitter)
 checks/native_tests/verify_lane_faults.mojo	core/sabotage/c_target_splits_train_short.patch	# column: cpu
 # Written, caught only by C smoke parts (no Mojo driver can reach them; not .checks rows): transformer/sabotage/
-# c_generate_ids_shift.patch (CausalLM.generate / stream, smoke_p3lm3.h:365), gaussian_process/sabotage/ (GP kernel_,
-# smoke_lacka.h:276), core/sabotage/c_sparse_dst_structure.patch (values-only CSC dst, smoke_sparse.h),
-# core/sabotage/c_set_params_held_strict.patch (set_params on a held nested state, smoke_wire6.h:116),
+# c_generate_ids_shift.patch (CausalLM.generate / stream, smoke_p3lm3.h:365: a CausalLM needs a checkpoint on disk),
 # capi/sabotage/c_index_base_not_applied.patch (the index base, smoke part index_base).
+# ---- verify-forms: three of lane coverage's C-smoke-only arms, now with a Mojo driver (lane verify-forms,
+# 2026-12-08; checks/native_tests/c_smoke_fixes_check.mojo, `# native-check: cpu`)
+# coverage-c-set-params-held-strict: core/member_host_params.mojo:658 a held nested estimator the caller freed refused
+# when its holder's value is sent again; SplitConformalRegressor.set_params (test_set_params_held_nested)
+checks/native_tests/c_smoke_fixes_check.mojo	core/sabotage/c_set_params_held_strict.patch
+# coverage-c-sparse-dst-structure: core/sparse_admit.mojo:216 a SAME output's values-only dst refused; every sparse
+# SAME output (test_sparse_dst_values_only)
+checks/native_tests/c_smoke_fixes_check.mojo	core/sabotage/c_sparse_dst_structure.patch
+# coverage-c-gp-kernel-spec-kind: gaussian_process/gp_member.mojo:1302 kernel_'s spec names the next kernel kind;
+# GaussianProcessRegressor / Classifier kernel_ (test_gp_kernel_handle)
+checks/native_tests/c_smoke_fixes_check.mojo	gaussian_process/sabotage/c_gp_kernel_spec_kind.patch
