@@ -1,0 +1,12 @@
+diff --git a/core/tsa_hw_run.mojo b/core/tsa_hw_run.mojo
+--- a/core/tsa_hw_run.mojo
++++ b/core/tsa_hw_run.mojo
+@@ -54,7 +54,7 @@
+     per-series statistics at `stats` and the flags at `flags`; returns
+     `components_len`."""
+     var a: List[Int] = [data, comps, stats, flags]
+-    var p: List[Int] = [n, batch, frequency, start_periods, init_method, seasonal]
++    var p: List[Int] = [n - 1, batch, frequency, start_periods, init_method, seasonal]  # SABOTAGE coverage-c-hw-fit-last-point (lane coverage, 2026-12-08): ExponentialSmoothing fits each series without its last point (every column)
+     var f: List[Float64] = [eps]
+     return entry_ref_call(route.entry, TSA_OP_HW_FIT, a, p, f)
+ 

@@ -1,0 +1,12 @@
+diff --git a/x_prep/prep_fn_entry.mojo b/x_prep/prep_fn_entry.mojo
+--- a/x_prep/prep_fn_entry.mojo
++++ b/x_prep/prep_fn_entry.mojo
+@@ -830,7 +830,7 @@
+             raise Error("RuntimeError: mojolearn: rank_genes_groups: the LogisticRegression member exported "
+                         + String(view.rows) + " x " + String(view.cols) + " coefficients, expected "
+                         + String(targets) + " x " + String(d))
+-        unsafe_memcpy(dest=coef.unsafe_ptr(), src=_F32P(unsafe_from_address=view.data), count=targets * d)
++        unsafe_memcpy(dest=coef.unsafe_ptr(), src=_F32P(unsafe_from_address=view.data), count=targets * d - 1)  # SABOTAGE coverage-c-logreg-coef-copy (lane coverage, 2026-12-08): rank_genes_groups(method='logreg') leaves the last coefficient 0 (every column)
+     finally:
+         var free = MemberCall(made.plan.route, made.state)
+         try:

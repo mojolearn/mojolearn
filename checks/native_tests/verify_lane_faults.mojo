@@ -13,6 +13,7 @@ for its rows. Light: each lane is one call on its conformance fixture (a few val
 one-call lanes, each a few microseconds; the lane order is the tests' order.
 """
 from std.testing import TestSuite
+from std.sys.compile import is_defined
 from core.core_verify import verify_lane_find, verify_outcomes
 from core.verify_types import VERIFY_OUTCOME_MATCHED
 from checks.native_tests.testsuite_cases import require as _require
@@ -57,6 +58,47 @@ def test_metrics_cluster_geometry() raises:
 
 def test_model_selection_scorer_names() raises:
     _matched(String("model_selection.get_scorer_names"))
+
+
+def test_parallel_classical_fits() raises:
+    # round 3: the no-output fits' lanes digest the state each fits in place (digest make:0). Eleven run on a GPU
+    # library only: on the CPU column they read NOT_ON_COLUMN, so their arm rows say `# column: gpu`
+    comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():
+        _matched(String("parallel_classical.fit_arima"))
+        _matched(String("parallel_classical.fit_exponential_smoothing"))
+    else:
+        var names: List[String] = [
+            "parallel_classical.fit_logistic", "parallel_classical.fit_gram_estimator",
+            "parallel_classical.fit_kmeans", "parallel_classical.fit_coordinate_descent",
+            "parallel_classical.fit_svm", "parallel_classical.fit_gaussian_process", "parallel_classical.fit_dbscan",
+            "parallel_classical.fit_gaussian_mixture", "parallel_classical.fit_hdbscan",
+            "parallel_classical.fit_cholesky", "parallel_classical.fit_kernel_method",
+            "parallel_classical.fit_arima", "parallel_classical.fit_exponential_smoothing"]
+        for i in range(len(names)):  # small-loop(the thirteen lanes, one call each)
+            _matched(names[i])
+
+
+def test_require_identical() raises:
+    _matched(String("linalg.require_identical"))
+
+
+def test_rank_genes_groups_logreg() raises:
+    _matched(String("rank_genes_groups"))
+
+
+def test_verify_graph_lanes() raises:
+    # the 19 lanes of parity-large-c (G16); the five with kept picks (`also`) read their restored / checkpointed
+    # states through core/core_verify.mojo `_keep_picks`
+    var names: List[String] = [
+        "graph.attention_shared_projection", "graph.attention_shared_projection_eager", "graph.gradient_diagnostics",
+        "graph.gradient_accumulate", "graph.view_permute_optimized", "graph.view_reshape_optimized",
+        "graph.view_copy_barrier", "graph.view_detach_barrier", "graph.conditional_training_lazy_otherwise",
+        "graph.conditional_training_constant_branch", "graph.conditional_resume_uninterrupted",
+        "graph.conditional_resume_restored", "graph.tied_normalization_vjp", "graph.tied_normalization_vjp_otherwise",
+        "graph.tied_normalization_run", "graph.tied_normalization_restored", "graph.control_checkpoint_if",
+        "graph.control_checkpoint_while", "graph.control_checkpoint_empty"]
+    for i in range(len(names)):  # small-loop(the nineteen lanes, one run each)
+        _matched(names[i])
 
 
 def main() raises:

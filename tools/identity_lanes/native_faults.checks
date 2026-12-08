@@ -1296,3 +1296,35 @@ checks/native_tests/verify_lane_faults.mojo	core/sabotage/c_curve_positive_zero.
 # coverage-c-scorer-names-unsorted: core/msel_scorer_spec.mojo:188 the names left in the table's order (every column);
 # model_selection.get_scorer_names (its lane digests the list in order)
 checks/native_tests/verify_lane_faults.mojo	core/sabotage/c_scorer_names_unsorted.patch	# column: cpu
+# ---- coverage-c2 (lane coverage round 3, 2026-12-08): arms for the lanes added in round 2 / 3 and parity-large-b / -c
+# (the verify-lane driver needs each lane's CPU or GPU reference recorded first: they are OWED until the release's
+# record; the prover runs after it).
+# coverage-c-parallel-x-last-row: core/parallel_classical_fn_entry.mojo:296 `_x` one row short (every column; the
+# supervised fits then refuse the y length, the others fit fewer rows); parallel_classical.fit_logistic,
+# parallel_classical.fit_gram_estimator, parallel_classical.fit_kmeans, parallel_classical.fit_coordinate_descent,
+# parallel_classical.fit_svm, parallel_classical.fit_gaussian_process, parallel_classical.fit_dbscan,
+# parallel_classical.fit_gaussian_mixture, parallel_classical.fit_hdbscan, parallel_classical.fit_cholesky,
+# parallel_classical.fit_kernel_method (their lanes run on a GPU library only)
+checks/native_tests/verify_lane_faults.mojo	core/sabotage/c_parallel_x_last_row.patch	# column: gpu
+# coverage-c-arima-series-short: core/parallel_classical_fn_entry.mojo:313 one observation short; parallel_classical.fit_arima
+checks/native_tests/verify_lane_faults.mojo	core/sabotage/c_arima_series_short.patch	# column: cpu
+# coverage-c-hw-fit-last-point: core/tsa_hw_run.mojo:57 the Holt-Winters fit without each series' last point;
+# parallel_classical.fit_exponential_smoothing (and ExponentialSmoothing.fit, the same body)
+checks/native_tests/verify_lane_faults.mojo	core/sabotage/c_hw_fit_last_point.patch	# column: cpu
+# coverage-c-require-identical-inverted: gemm/linalg_fn_entry.mojo:546 the identical build refuses; linalg.require_identical
+checks/native_tests/verify_lane_faults.mojo	gemm/sabotage/c_require_identical_inverted.patch	# column: cpu
+# coverage-c-logreg-coef-copy: x_prep/prep_fn_entry.mojo:833 `_rank_logreg` leaves the last coefficient 0 (parity-large-b
+# PW-5); rank_genes_groups (its lane runs method='logreg')
+checks/native_tests/verify_lane_faults.mojo	x_prep/sabotage/c_logreg_coef_copy.patch	# column: cpu
+# coverage-c-keep-picks-made: core/core_verify.mojo:958 a kept made:<k> pick takes the state before it; the verify-graph
+# lanes of Session (graph.conditional_resume_restored, graph.tied_normalization_restored, graph.control_checkpoint_if,
+# graph.control_checkpoint_while, graph.control_checkpoint_empty)
+checks/native_tests/verify_lane_faults.mojo	core/sabotage/c_keep_picks_made.patch	# column: cpu
+# coverage-c-config-stride-slot: x_cnn/nn_cnn_layer_member.mojo:1510 Conv stride read from kernel_size's words (parity-large-c
+# G18); Conv2d / Conv1d kernel_size, stride, dilation, padding attributes. Caught by parity_core_reads_check
+# test_conv2d_config_pairs
+checks/native_tests/parity_core_reads_check.mojo	x_cnn/sabotage/c_config_stride_slot.patch
+# coverage-c-achi2-csr-rows: neighbors/chi2_run.mojo:97 the sparse transform's CSR fill one row short (parity-large-c G15);
+# AdditiveChi2Sampler.transform / AdditiveChi2Sampler.fit_transform of a sparse X. Caught by parity_core_reads_check
+# test_achi2_sparse_csr_fill
+checks/native_tests/parity_core_reads_check.mojo	neighbors/sabotage/c_achi2_csr_rows.patch

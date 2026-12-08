@@ -1,0 +1,12 @@
+diff --git a/neighbors/chi2_run.mojo b/neighbors/chi2_run.mojo
+--- a/neighbors/chi2_run.mojo
++++ b/neighbors/chi2_run.mojo
+@@ -94,7 +94,7 @@
+ def achi2_csr_run(dense: Int, rows: Int, cols: Int, data: Int, indices: Int, indptr: Int):
+     """The CSR arrays of the dense map (row-major, columns ascending) into
+     the three buffers the boundary sized from `achi2_transform_run`'s count."""
+-    xn_achi2_csr_fill(dense, rows, cols, data, indices, indptr)
++    xn_achi2_csr_fill(dense, rows - 1, cols, data, indices, indptr)  # SABOTAGE coverage-c-achi2-csr-rows (lane coverage, 2026-12-08): AdditiveChi2Sampler's sparse transform fills one row fewer (every column)
+ 
+ 
+ # ---------------------------------------------------------------- SkewedChi2Sampler
