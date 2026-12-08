@@ -1206,6 +1206,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             # C path encoded y first, so a bad y was refused before a bad score_func). Its stage check repeats this
             # one later with the same verdict; only an estimator with y_by_param pays it, once per fit.
             schema_check_param(e, keys, values, e.y_by_param, True, at)
+        var indicator = False  # LabelBinarizer's multilabel indicator y (set below; lane parity-large-a)
         if early:
             pass  # MLPClassifier's batch was coded against its classes before X (above)
         elif nb_partial:
@@ -1238,9 +1239,20 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             # transformer pays the scan of its few named values
             var given_at = member_labels_given_value(record.keys, record.values) if (
                 mask & MEMBER_LABEL_TRANSFORMER) != 0 else -1
+            # LabelBinarizer's 2-D MULTILABEL INDICATOR y (lane parity-large-a, G06; origin/main
+            # bindings/prep_labels_native_door.mojo:1093-1100 `_lb_fit`): classes_ the column indices range(K),
+            # y_type_ 'multilabel-indicator'; y goes to the member as the caller's matrix cast once to float32 (below),
+            # which checks it is an indicator in the door's words. One compare chain for a label transformer only
+            indicator = ((mask & MEMBER_LABEL_TRANSFORMER) != 0 and call.y.given() and call.y.cols >= 2
+                         and call.y.rows >= 1 and (call.y.dtype & 255) != MEMBER_LABELS_TEXT and est == "LabelBinarizer")
             if given_at >= 0:
                 classes.append(member_labels_given_order(record.values[given_at], call.y.dtype & 255, est))
                 member_labels_codes(classes[0], call.y, est, codes)
+            elif indicator:
+                var columns = List[UInt64](capacity=call.y.cols)
+                for c in range(call.y.cols):  # small-loop(the indicator's columns, once per fit): range(K)
+                    columns.append(UInt64(c))
+                classes.append(MemberLabels(MEMBER_I64, columns^))
             else:
                 classes.append(member_labels_encode(call.y, est, codes, any_numbers))
             if call.eval_y.given() and plan.family == MEMBER_FAMILY_GBDT:
@@ -1261,7 +1273,10 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
                 _sequence_yval_codes(seq_block, classes[0], est)
             elif len(record.labels) > 0:
                 _sequence_yval_codes(seq_block, record.labels[0], est)
-        call.y = MemberMatrix(Int(codes.unsafe_ptr()), len(codes), 1, MEMBER_I32)
+        if indicator:
+            call.y = member_host_cast(call.y, True, y_held)  # the indicator as float32 rows x K, one cast per fit
+        else:
+            call.y = MemberMatrix(Int(codes.unsafe_ptr()), len(codes), 1, MEMBER_I32)
         call.classes = partial_count if partial else classes[0].count()
     else:
         if y_by_param:
@@ -1678,6 +1693,12 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
         # a MultiOutputClassifier's labelled SCORE (audit-p3-e0b F3): each output's y column coded by its own labels
         member_labels_codes_columns(record.labels, call.y, est, codes)
         call.y = MemberMatrix(Int(codes.unsafe_ptr()), call.y.rows, len(record.labels), MEMBER_I32)
+    elif (label_transform and operation == MEMBER_OP_TRANSFORM and call.y.given() and call.y.cols >= 2
+            and (call.y.dtype & 255) != MEMBER_LABELS_TEXT and est == "LabelBinarizer"):
+        # LabelBinarizer's 2-D multilabel indicator y (lane parity-large-a, G06; origin/main `_lb_transform` :1155-1161):
+        # the matrix cast once to float32 for the member, which answers it (fitted on an indicator) or refuses it in
+        # the door's words (fitted on labels); a label transformer's y of one column pays the compares only
+        call.y = member_host_cast(call.y, True, y_held)
     elif ((labels and operation == MEMBER_OP_SCORE) or (label_transform and operation == MEMBER_OP_TRANSFORM)) and (
             call.y.given()):
         member_labels_codes(record.labels[0], call.y, est, codes)
