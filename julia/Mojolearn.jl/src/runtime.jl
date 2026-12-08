@@ -3173,7 +3173,9 @@ function _result_field(result::Int64, name::String)
                                                                     Ptr{Int64}, Ptr{Int64}),
                                                                    result, name, pointer(buf), length(buf), -1, rows,
                                                                    cols, dtype))
-        return _split_texts(buf)
+        texts = _split_texts(buf)
+        # (adapters3, wire6 W6-3: a TEXT field of rank 0 is ONE String, Sequential.layers' layer name)
+        return rank[] == 0 ? (isempty(texts) ? "" : texts[1]) : texts
     end
     # (lane W2-GEN feature 10: a C64 / C128 / U8 / U32 / I8 field in its own Julia type; DATETIME_NS as Int64 ns)
     dtype[] == _DTYPE_NONE && return nothing

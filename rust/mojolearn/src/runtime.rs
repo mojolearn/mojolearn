@@ -4688,6 +4688,8 @@ pub enum FunctionOutput {
     Array(NdArray),
     /// Texts (a TEXT field: get_feature_names_out's names).
     Texts(Vec<String>),
+    /// One text (adapters3, wire6 W6-3: a TEXT field the core declares of rank 0, Sequential.layers' layer name).
+    Text(String),
 }
 
 /// The outputs of a function call, or of a method whose outputs are a RESULT, by name, in their order (an output that
@@ -4733,6 +4735,15 @@ impl Outputs {
     pub fn texts(&self, name: &str) -> Option<&[String]> {
         match self.get(name) {
             Some(FunctionOutput::Texts(t)) => Some(t),
+            Some(FunctionOutput::Text(t)) => Some(std::slice::from_ref(t)),
+            _ => None,
+        }
+    }
+
+    /// Output `name` as one text (a TEXT field of rank 0; adapters3, wire6 W6-3).
+    pub fn text(&self, name: &str) -> Option<&str> {
+        match self.get(name) {
+            Some(FunctionOutput::Text(t)) => Some(t),
             _ => None,
         }
     }
@@ -4962,7 +4973,16 @@ fn read_field(result: i64, name: &CStr) -> Result<Option<FunctionOutput>> {
         let rc = ffi(None, || unsafe { sys::mojolearn_result_get(result, name.as_ptr(), dst, cap, -1, &mut rows, &mut cols, &mut dtype) });
         check("result_get", rc)?;
     }
-    Ok(Some(FunctionOutput::Texts(texts_of(&bytes))))
+    let texts = texts_of(&bytes);
+    // adapters3 (wire6 W6-3): a TEXT field the core declares of rank 0 is ONE text
+    let mut rank = 0i64;
+    let mut extents = [0i64; 8];
+    // SAFETY: rank and extents are live locals (extents MOJOLEARN_FUNCTION_RANK_MAX long).
+    let rc = ffi(None, || unsafe { sys::mojolearn_result_shape(result, name.as_ptr(), &mut rank, extents.as_mut_ptr()) });
+    if rc == 0 && rank == 0 {
+        return Ok(Some(FunctionOutput::Text(texts.into_iter().next().unwrap_or_default())));
+    }
+    Ok(Some(FunctionOutput::Texts(texts)))
 }
 
 fn read_result(result: i64, name: &CStr) -> Result<NdArray> {

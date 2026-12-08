@@ -548,7 +548,7 @@ fn numbers(out: &FunctionOutput) -> Vec<f64> {
             ArrayData::U8(v) => v.iter().map(|&x| f64::from(x)).collect(),
         },
         // a TEXT field has no numbers (`same_bits` compares texts as texts below)
-        FunctionOutput::Texts(_) => Vec::new(),
+        FunctionOutput::Texts(_) | FunctionOutput::Text(_) => Vec::new(),
     }
 }
 
@@ -561,6 +561,7 @@ fn same_bits(a: &Outputs, b: &Outputs) -> bool {
                 (FunctionOutput::Array(x), FunctionOutput::Array(y)) => x.shape() == y.shape(),
                 (FunctionOutput::Scalar(_), FunctionOutput::Scalar(_)) => true,
                 (FunctionOutput::Texts(x), FunctionOutput::Texts(y)) => x == y,
+                (FunctionOutput::Text(x), FunctionOutput::Text(y)) => x == y,
                 _ => false,
             };
             let (va, vb) = (numbers(oa), numbers(ob));
@@ -634,6 +635,7 @@ fn every_served_function_replays_its_cases_refusals_and_unknown_keyword() {
                     Some(o) if x.text.is_some() => {
                         let got = match o {
                             FunctionOutput::Texts(t) => t.first().map(String::as_str),
+                            FunctionOutput::Text(t) => Some(t.as_str()),
                             _ => None,
                         };
                         if got != x.text {

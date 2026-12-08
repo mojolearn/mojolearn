@@ -1962,6 +1962,10 @@ public:
         double number = std::numeric_limits<double>::quiet_NaN();  // a number; a one-element numeric array's value too
         AnyArray array;
         std::vector<std::string> texts;  // a TEXT output (get_feature_names_out's names): its values
+        // adapters3 (wire6 W6-3): a TEXT output the core declares of rank 0 (Sequential.layers' layer name) is ONE
+        // string: `text` holds it and `is_text` is set (`texts` holds it too, as its one value)
+        std::string text;
+        bool is_text = false;
         // the states of an ESTIMATOR field, owned until taken (Outputs::take_models), freed with the entry otherwise
         std::shared_ptr<std::vector<detail::Adopted>> states;
     };
@@ -1989,6 +1993,8 @@ public:
     double scalar(std::size_t k) const { return entries_.at(k).number; }
     const AnyArray &array(std::string_view name) const { return at(name).array; }
     const std::vector<std::string> &texts(std::string_view name) const { return at(name).texts; }
+    /// One text (a TEXT output of rank 0; adapters3, wire6 W6-3).
+    const std::string &text(std::string_view name) const { return at(name).text; }
 
     /// Moves output k's array out.
     AnyArray take(std::size_t k) { return std::move(entries_.at(k).array); }
@@ -2143,6 +2149,11 @@ inline Outputs read_result(std::int64_t handle) {
                 if (end == std::string::npos) end = raw.size();
                 e.texts.emplace_back(raw, start, end - start);
                 start = end + 1;
+            }
+            // (adapters3, wire6 W6-3: a TEXT field of rank 0 is one string)
+            if (mojolearn_result_shape(handle, e.name.c_str(), &rank, shape) == 0 && rank == 0) {
+                e.is_text = true;
+                e.text = e.texts.empty() ? std::string() : e.texts.front();
             }
             out.entries_.push_back(std::move(e));
             continue;

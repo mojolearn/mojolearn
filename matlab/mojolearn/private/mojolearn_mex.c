@@ -1532,6 +1532,12 @@ static mxArray *ml_result_field(int64_t result, const char *name) {
         char *buf = (char *)mxMalloc(cols > 0 ? (size_t)cols : 1);
         if (cols > 0) rc = ml_result_get(result, name, buf, cols, -1, &rows, &cols, &dtype);
         if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
+        if (rank == 0) {
+            /* adapters3 (wire6 W6-3): a TEXT field of rank 0 is ONE char row (Sequential.layers' layer name) */
+            size_t n = 0;
+            while ((int64_t)n < cols && buf[n] != '\0') n++;
+            return ml_str(buf, n);
+        }
         return ml_split(buf, cols);
     }
     if (dtype == MOJOLEARN_DTYPE_ESTIMATOR) {

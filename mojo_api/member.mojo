@@ -430,6 +430,19 @@ struct NamedOutputs(Movable):
             raise mojo_api_error("field '" + name + "' is not text: read it with f64()")
         return text_values(self.fields[k].data)
 
+    def text(self, name: String) raises -> String:
+        """adapters3 (wire6 W6-3): a TEXT field the core declares of rank 0 (Sequential.layers' layer name) as ONE
+        String; a field of any other rank is refused (read it with texts())."""
+        var k = self.index(name)
+        if k < 0:
+            raise mojo_api_error("no field named '" + name + "' in this call's result")
+        if self.fields[k].dtype != RESULT_DTYPE_TEXT or self.fields[k].rank != 0:
+            raise mojo_api_error("field '" + name + "' is not one text: read it with texts() or f64()")
+        var values = text_values(self.fields[k].data)
+        if len(values) == 0:
+            return String("")
+        return values[0].copy()
+
 
 struct CSRAnswer(Movable):
     """Lane adapt2 (C60 "output" "same" / "csr", contract A3.6): a method's answer for a SparseInput X, in CSR form, over
