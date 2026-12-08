@@ -118,6 +118,7 @@ from core.member_schema_types import (
 )
 from core.member_labels import MemberLabels, MEMBER_LABELS_TEXT, member_labels_text_restore
 from core.member_lent import lent_len, lent_f64_ptr  # a LENT value's elements, saved where they are (lane care-members)
+from core.member_lent import lent_is_f32  # lane parity-wiring (PW-4): a float32 view
 from core.member_state_table import (
     MemberStatePtr, member_state_find, member_state_mint, member_state_release, MEMBER_STATE_LIBRARY,
 )
@@ -858,10 +859,16 @@ def _save_value(mut w: _Writer, v: SchemaValue, record: MemberSchemaRecord, mut 
     # in the caller's memory) wrote an empty list, so the loaded state lost the array; the file holds the elements and
     # the loaded value owns them (as the plain save's `archive_named_value` reads a view: `lent_owned`). One pass, no copy
     var count = lent_len(v)
-    var src = lent_f64_ptr(v)
     w.word(count)
-    for k in range(count):  # small-loop(the numbers of one value, once per save)
-        w.number(src[k])
+    if lent_is_f32(v):
+        # (lane parity-wiring, PW-4) a float32 view: its elements widened exactly as they are written
+        var src32 = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=v.lent_data)
+        for k in range(count):  # small-loop(the numbers of one value, once per save)
+            w.number(Float64(src32[k]))
+    else:
+        var src = lent_f64_ptr(v)
+        for k in range(count):  # small-loop(the numbers of one value, once per save)
+            w.number(src[k])
     _ = len(v.numbers)  # read through `src` above (an owned value's elements)
     w.texts(v.keys)
     w.int64s(v.exact)

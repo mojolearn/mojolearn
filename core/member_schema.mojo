@@ -69,9 +69,10 @@ from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.member_class_weight import MEMBER_CW_DICT
 from core.cluster_member_words import member_words_append_f32
 from core.member_families import MEMBER_FAMILY_XLINEAR  # parity-main G19: the dict class_weight it lends at fit
+from core.member_families import MEMBER_FAMILY_NN_BLOCK  # lane parity-wiring (PW-4): float32 pieces lent in place
 from core.member_lent import (  # lane LENT (decision (q)): the lent array view, read in place
     lent_is, lent_len, lent_f64_ptr, lent_owned, lent_final, lent_family_reads, lent_address_word, lent_differs,
-    lent_same, MEMBER_LENT_GIVEN,
+    lent_same, MEMBER_LENT_GIVEN, lent_f32_source,
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.member_schema_types import (
@@ -1219,8 +1220,22 @@ def _array_pack(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, mut sink
     # memory); in the construction's packing (`sink.lend`) a view of a family whose member reads lent words packs its
     # ADDRESS in one tail word instead of its elements (count_tail: the count word negative; matrix_words: given 2.0)
     var count = lent_len(value)
+    var f32_at = lent_f32_source(value)  # (PW-4) a float32 view's address, or 0
+    if f32_at != 0 and lent_is(value):
+        # a float32 view itself (never read as float64): its owned float64 copy, once, for the elements below
+        return _array_pack(e, p, lent_owned(value), sink)
     var src = lent_f64_ptr(value)
     var lends = sink.lend and lent_is(value) and lent_family_reads(e.family, p.pack)
+    if f32_at != 0 and sink.lend and p.pack == SCHEMA_PACK_MATRIX_WORDS and e.family == MEMBER_FAMILY_NN_BLOCK:
+        # lane parity-wiring (parity-large-b PW-4): the construction lends the caller's float32 memory to the NN block
+        # member, which reads it in place (mamba/nn_block_member.mojo `piece_ptr`); the header says given 2.0 and the
+        # tail word holds the address, as a float64 lent matrix's does
+        var cols32 = value.cols if value.cols > 0 else count
+        _put_at(sink, p.index, MEMBER_LENT_GIVEN)
+        _put_at(sink, p.index + 1, Float64(count // cols32 if cols32 > 0 else 0))
+        _put_at(sink, p.index + 2, Float64(cols32))
+        sink.words.append(lent_address_word(f32_at))
+        return
     var cols = value.cols if value.cols > 0 else count
     var rows = count // cols if cols > 0 else 0
     if sink.check_only and (p.pack == SCHEMA_PACK_MATRIX_WORDS or p.pack == SCHEMA_PACK_AUX):

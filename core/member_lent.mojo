@@ -87,8 +87,10 @@ from core.member_schema_types import (
     SchemaValue, SchemaParam, SCHEMA_VALUE_ARRAY, SCHEMA_ARRAY, SCHEMA_NUMBER_LIST, SCHEMA_NUMBERS,
     SCHEMA_PACK_COUNT_TAIL, SCHEMA_PACK_MATRIX_WORDS,
 )
-from core.member_abi import MEMBER_F64
-from core.member_families import MEMBER_FAMILY_MIXEDMODELS, MEMBER_FAMILY_STATESPACE, MEMBER_FAMILY_GEOSTAT
+from core.member_abi import MEMBER_F64, MEMBER_F32
+from core.member_families import (
+    MEMBER_FAMILY_MIXEDMODELS, MEMBER_FAMILY_STATESPACE, MEMBER_FAMILY_GEOSTAT, MEMBER_FAMILY_NN_BLOCK,
+)
 from core.cluster_member_words import member_words_take_f32, member_words_f32_slots
 
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -112,6 +114,24 @@ def lent_view(address: Int, count: Int, cols: Int) -> SchemaValue:
     value.lent_dtype = MEMBER_F64
     value.lent_count = count
     return value^
+
+
+def lent_view_f32(address: Int, count: Int, cols: Int) -> SchemaValue:
+    """A LENT float32 ARRAY (lane parity-wiring; parity-large-b PW-4): `count` float32 elements at the caller's
+    `address`, `cols` columns (0 a vector). Made only for a construction of a family whose member reads float32 views
+    in place (NN_BLOCK, `lent_family_reads`); every other reading gets an owned float64 copy (`lent_final`,
+    `lent_owned`), never `lent_f64_ptr`. No copy here."""
+    var value = SchemaValue(SCHEMA_VALUE_ARRAY, List[Float64](), cols, List[String]())
+    value.lent_data = address
+    value.lent_dtype = MEMBER_F32
+    value.lent_count = count
+    return value^
+
+
+@always_inline
+def lent_is_f32(value: SchemaValue) -> Bool:
+    """The value is a float32 view of the caller's memory (PW-4)."""
+    return value.lent_data != 0 and value.lent_dtype == MEMBER_F32
 
 
 @always_inline
@@ -142,12 +162,34 @@ def lent_owned(value: SchemaValue) -> SchemaValue:
         return value.copy()
     var count = value.lent_count
     var elements = List[Float64](capacity=count)
-    var src = _F64P(unsafe_from_address=value.lent_data)
-    for k in range(count):  # small-loop(the elements of one lent value, once per reading that needs them owned)
-        elements.append(src[k])
+    if value.lent_dtype == MEMBER_F32:
+        # (PW-4) a float32 view: its elements widened exactly into the owned float64 words
+        var src32 = _F32P(unsafe_from_address=value.lent_data)
+        for k in range(count):  # small-loop(the elements of one lent value, once per reading that needs them owned)
+            elements.append(Float64(src32[k]))
+    else:
+        var src = _F64P(unsafe_from_address=value.lent_data)
+        for k in range(count):  # small-loop(the elements of one lent value, once per reading that needs them owned)
+            elements.append(src[k])
     var made = SchemaValue(value.kind, elements^, value.cols, List[String]())
     made.text = value.text.copy()
+    if value.lent_dtype == MEMBER_F32:
+        # (PW-4) THE BACK REFERENCE of a float32 view's owned copy: lent_dtype MEMBER_F32 with lent_data 0 and the
+        # view's address in `integer` (an ARRAY's integer word is otherwise unused), so the construction's packing
+        # (`lent_f32_source`) still lends the caller's memory to a member that reads it in place while every check
+        # reads these float64 words
+        made.lent_dtype = MEMBER_F32
+        made.integer = Int64(value.lent_data)
     return made^
+
+
+@always_inline
+def lent_f32_source(value: SchemaValue) -> Int:
+    """The caller's float32 address behind a value (PW-4): a float32 view's own, or an owned copy's back reference
+    (`lent_owned`); 0 for any other value. One compare for every other value."""
+    if value.lent_dtype != MEMBER_F32:
+        return 0
+    return value.lent_data if value.lent_data != 0 else Int(value.integer)
 
 
 def lent_reads_in_place(p: SchemaParam) -> Bool:
@@ -159,8 +201,8 @@ def lent_reads_in_place(p: SchemaParam) -> Bool:
 def lent_final(p: SchemaParam, value: SchemaValue) -> SchemaValue:
     """`_finals`' value of param `p`: the value itself (a view stays a view where it is read in place), an owned
     copy of a view whose reading reads `numbers`. One compare for every value that is not lent."""
-    if value.lent_data != 0 and not lent_reads_in_place(p):
-        return lent_owned(value)
+    if value.lent_data != 0 and (not lent_reads_in_place(p) or value.lent_dtype == MEMBER_F32):
+        return lent_owned(value)  # (PW-4: a float32 view's checks read an owned float64 copy, once per reading)
     return value.copy()
 
 
@@ -170,7 +212,10 @@ def lent_family_reads(family: Int, pack: Int) -> Bool:
     if pack == SCHEMA_PACK_COUNT_TAIL:
         return family == MEMBER_FAMILY_MIXEDMODELS
     if pack == SCHEMA_PACK_MATRIX_WORDS:
-        return family == MEMBER_FAMILY_STATESPACE or family == MEMBER_FAMILY_GEOSTAT
+        # (lane parity-wiring, parity-large-b PW-4: NN_BLOCK's member reads a lent float32 piece in place,
+        # mamba/nn_block_member.mojo `piece_ptr`; `_array_pack` lends only a float32 view to it)
+        return (family == MEMBER_FAMILY_STATESPACE or family == MEMBER_FAMILY_GEOSTAT
+                or family == MEMBER_FAMILY_NN_BLOCK)
     return False
 
 
@@ -183,6 +228,10 @@ def lent_address_word(address: Int) -> Float64:
 def lent_differs(a: SchemaValue, b: SchemaValue) -> Bool:
     """Python's `a != b` of two list / array values when either is a view (core/member_schema.mojo `_differs`): the
     kind, the columns, the count, then the elements (the same address and count: the same elements, no read)."""
+    if lent_is_f32(a) or lent_is_f32(b):
+        if a.lent_data != 0 and a.lent_data == b.lent_data and a.lent_count == b.lent_count:
+            return False
+        return lent_differs(lent_owned(a), lent_owned(b))  # (PW-4) float32 views compared as their float64 values
     if a.kind != b.kind or a.cols != b.cols or lent_len(a) != lent_len(b) or len(a.keys) != len(b.keys):
         return True
     var n = lent_len(a)
@@ -198,6 +247,10 @@ def lent_differs(a: SchemaValue, b: SchemaValue) -> Bool:
 
 def lent_same(a: SchemaValue, b: SchemaValue) -> Bool:
     """`a` holds the words `b` holds (core/member_schema.mojo `_same_value`) when either is a view: NaN equals NaN."""
+    if lent_is_f32(a) or lent_is_f32(b):
+        if a.lent_data != 0 and a.lent_data == b.lent_data and a.lent_count == b.lent_count:
+            return True
+        return lent_same(lent_owned(a), lent_owned(b))  # (PW-4) float32 views compared as their float64 values
     if a.kind != b.kind or a.cols != b.cols or lent_len(a) != lent_len(b) or a.text != b.text:
         return False
     if len(a.exact) != len(b.exact) or len(a.keys) != len(b.keys) or len(a.handles) != len(b.handles):

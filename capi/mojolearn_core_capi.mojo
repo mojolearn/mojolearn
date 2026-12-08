@@ -112,6 +112,7 @@ from core.archive_member_entry import archive_class_format
 from core.member_meta_archive import meta_model_save_into, meta_model_load, meta_model_format, meta_class_format
 from core.result_store import result_notice_at
 from core.member_lent import LENT_MIN_ELEMENTS, lent_view, lent_len, lent_f64_ptr  # lane LENT (decision (q))
+from core.member_lent import lent_view_f32, lent_owned  # lane parity-wiring (PW-4: float32 views)
 from core.member_schema_state import MemberSchemaRecord, MemberFitKept
 from core.member_route_resolve import (
     member_route, member_route_refusal, member_route_serves, member_route_new_kind, MEMBER_ROUTE_KIND_ANY,
@@ -181,7 +182,7 @@ from capi.capi_error import capi_error_set, capi_error_get
 from capi.capi_abi import CAPI_VALUE_TREE, CAPI_VALUE_STRIDED
 from core.member_abi import MEMBER_X_AS_GIVEN, MEMBER_Y_AS_GIVEN, MEMBER_DATETIME_NS, MEMBER_I32, MEMBER_U8
 from core.member_labels import MEMBER_CLASSES_GIVEN
-from core.member_families import MEMBER_FAMILY_LM_CAUSAL
+from core.member_families import MEMBER_FAMILY_LM_CAUSAL, MEMBER_FAMILY_NN_BLOCK
 # lane core-admission (rows 2, 3, 14, 22, 32): the strided descriptor, the tensor form, the device word, feature names
 from core.admission_array import (
     admission_array, ADMIT_LAYOUT_STRIDED, ADMIT_LAYOUT_COLUMN_MAJOR, ADMIT_ACCEPT_GIVEN, ADMIT_ACCEPT_CORE_REALS,
@@ -2217,6 +2218,25 @@ def _nested_of(handle: Int64) -> SchemaNested:
     return member_state_nested_of(handle)
 
 
+def _lent_f32(desc: Int, name: String) -> SchemaValue:
+    """A LENT float32 ARRAY (lane parity-wiring; parity-large-b PW-4): the `mojolearn_strided` descriptor's own float32
+    memory as a VIEW (core/member_lent.mojo `lent_view_f32`) when it is dense C order of at least LENT_MIN_ELEMENTS
+    elements; else a value that is not lent (lent_data 0: the caller admits and copies it as any STRIDED value). Only
+    a float32 source is tried (no conversion here). Once per such value."""
+    var none = SchemaValue(SCHEMA_VALUE_ARRAY, List[Float64](), 0, List[String]())
+    if desc == 0 or Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)[1]) != MEMBER_F32:
+        return none^
+    try:
+        var held = List[UInt64]()
+        var a = admission_array(desc, 1 << MEMBER_F32, ADMIT_RANK_1_OR_2, name, False, False, held)
+        var count = a.rows * a.cols
+        if a.copied or len(held) > 0 or a.dtype != MEMBER_F32 or count < LENT_MIN_ELEMENTS:
+            return none^
+        return lent_view_f32(a.address, count, a.cols if a.rank == 2 else 0)
+    except:
+        return none^  # the STRIDED reading below refuses it in the admission's words
+
+
 def _strided_value(desc: Int, kind: Int, name: String) raises -> SchemaValue:
     """An INTEGERS / DATETIMES / ARRAY named value given as a `mojolearn_strided` descriptor (interface version 14, lane
     core-admission W-ADM3): admitted by core/admission_array.mojo `admission_array` (rank 1 or 2; int64, datetime64[ns]
@@ -2261,7 +2281,8 @@ def _strided_value(desc: Int, kind: Int, name: String) raises -> SchemaValue:
 
 
 def _c_named(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int, tuples: Int, handles: Int,
-             takes_handles: Bool, order: List[String], what: String, lends: Bool = False) -> _Named:
+             takes_handles: Bool, order: List[String], what: String, lends: Bool = False,
+             f32_lends: Bool = False) -> _Named:
     """The caller's n named values from the C arrays (mojolearn_estimator_new_named's parameters, a fit's keywords:
     ABI 6; a call's keywords and a function's values: ABI 9), each copied once: (kinds[i], numbers[i], integers[i],
     texts[i], tuples[i], handles[i]). Arguments the library refuses come back as `refusal` (the caller returns them as
@@ -2307,10 +2328,22 @@ def _c_named(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: 
             # the core's float64 views and exact words), a smaller ARRAY or any call / function value is copied as
             # before (lent for the call). One compare for every other value
             kind = kind - CAPI_VALUE_LENT
-            if kind != SCHEMA_VALUE_ARRAY and kind != CAPI_VALUE_INTEGERS and kind != CAPI_VALUE_DATETIMES:
+            # (lane parity-wiring, parity-large-b PW-4: LENT may also carry STRIDED: a float32 buffer described)
+            var base = kind - CAPI_VALUE_STRIDED if (kind >= CAPI_VALUE_STRIDED and (kind & CAPI_VALUE_STRIDED) != 0) else kind
+            if base != SCHEMA_VALUE_ARRAY and base != CAPI_VALUE_INTEGERS and base != CAPI_VALUE_DATETIMES:
                 return _Named.refused(what + ": " + named[i] + " is LENT (MOJOLEARN_VALUE_LENT) with kind " + String(kind)
                     + "; the flag marks an ARRAY, INTEGERS or DATETIMES value only")
-            lent = lends and kind == SCHEMA_VALUE_ARRAY
+            lent = lends and base == SCHEMA_VALUE_ARRAY
+            if lent and base != kind and f32_lends and tuples != 0:
+                # ABI 15 (lane parity-wiring; parity-large-b PW-4, the NN blocks' in-place state): a LENT float32 ARRAY
+                # described by a `mojolearn_strided` descriptor, dense and C-ordered, of a construction whose member
+                # reads float32 views in place (NN_BLOCK: Mamba / Transformer state pieces): a VIEW of the caller's
+                # float32 memory (no copy, no conversion). Any other float32 layout is admitted and copied below.
+                var desc_f32 = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[i]
+                var f32_view = _lent_f32(desc_f32, named[i])
+                if f32_view.lent_data != 0:
+                    values.append(f32_view^)
+                    continue
         if kind >= CAPI_VALUE_STRIDED and kind < CAPI_VALUE_LENT and (kind & CAPI_VALUE_STRIDED) != 0:
             # interface version 14 (lane core-admission W-ADM3, applied by lane wire5-core): an INTEGERS / DATETIMES /
             # ARRAY value given as a `mojolearn_strided` descriptor at tuples[i] (any rank 1-2, strides, byte order,
@@ -2620,7 +2653,8 @@ def _new_named(name: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers:
         if first.byte_length() > 0:
             return _refused(first^)
         var given = _c_named(n, keys, kinds, numbers, integers, texts, tuples, handles, takes_handles,
-                             List[String](), what, lends=True)  # a construction: MOJOLEARN_VALUE_LENT arrays are views
+                             List[String](), what, lends=True,  # a construction: MOJOLEARN_VALUE_LENT arrays are views
+                             f32_lends=e.family == MEMBER_FAMILY_NN_BLOCK)
         if given.refusal.byte_length() > 0:
             return _named_refusal(given)
         # ONE TIMING: only the construct stage refuses here (an unknown name, the constructor's checks); the
@@ -3452,6 +3486,8 @@ def mojolearn_estimator_get_param_items(state: Int, key: Int, numbers: Int, numb
         return _arguments("mojolearn_estimator_get_param_items: state and key must not be 0 / NULL")
     try:
         var value = _param_value(state, key, "mojolearn_estimator_get_param_items")
+        if value.lent_data != 0 and value.lent_dtype == MEMBER_F32:
+            value = lent_owned(value)  # (PW-4) a float32 view's elements as float64, copied once for this read
         var ints = List[Int64]()
         if len(value.exact) > 0:
             ints = value.exact.copy()

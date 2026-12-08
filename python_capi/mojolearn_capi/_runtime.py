@@ -1290,6 +1290,12 @@ class _Named:
         array = _VALUE["array"]
         self.kinds = [k | VALUE_LENT if k == array and n >= LENT_MIN_ELEMENTS else k
                       for k, n in zip(self.kinds, self.integers)]
+        # ABI 15 (lane parity-wiring; parity-large-b PW-4): a DESCRIBED array (MOJOLEARN_VALUE_STRIDED: a float32
+        # buffer, ...) is offered LENT too; the core keeps a dense C-order float32 one as a view where its member reads
+        # it in place (the NN blocks' state pieces) and copies any other. Its buffer is pinned with the rest (`keep`,
+        # held beside the handle for the state's life)
+        strided = array | VALUE_STRIDED
+        self.kinds = [k | VALUE_LENT if k == strided else k for k in self.kinds]
 
     def c(self):
         """(n, keys, kinds, numbers, integers, texts, tuples address, handles address, keep-alive)."""
