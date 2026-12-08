@@ -1124,6 +1124,15 @@
                {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 1}]},
                {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]},
                {"method": "to", "values": [{"key": "dtype", "kind": "str", "text": "float16"}]}],
-     "fit_keywords": {"epochs": 2, "batch_size": 12, "seed": 0}}
+     "fit_keywords": {"epochs": 2, "batch_size": 12, "seed": 0}},
+
+    {"lane": "seed.mlp_unseeded",
+     "note": "lane coverage round 4 (the seeds decision, core/seed_none.mojo: a model fit's None seed is the fixed group SEED_NONE_MODEL): MLPClassifier with random_state None, one hidden layer of 4, five iterations on the shared fixture; its fitted state's digest is fixed (a recorded reference). Fault arm: core/sabotage/c_seed_none_model_entropy.patch (MODEL read from OS entropy: the digest moves, and seed.mlp_unseeded_again's same_as fails).",
+     "estimator": "MLPClassifier", "construct": {"random_state": null, "hidden_layer_sizes": [4], "max_iter": 5}},
+
+    {"lane": "seed.mlp_unseeded_again",
+     "same_as": "seed.mlp_unseeded",
+     "note": "lane coverage round 4: seed.mlp_unseeded's fit once more in the same process: the same digest (same_as) is what 'an unseeded fit gives the same digest twice' means.",
+     "estimator": "MLPClassifier", "construct": {"random_state": null, "hidden_layer_sizes": [4], "max_iter": 5}}
   ]
 }
