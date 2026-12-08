@@ -1037,6 +1037,10 @@ struct SchemaForm(Copyable, Movable):
     var word_const: List[Float64]
     var text: String
     var fit_flag: Int
+    # parity-large-c (G15 leftover): an ARRAY form that takes a vector only refuses a 2-D array (cols > 0) with this
+    # text before it packs anything ("" = any rank); NearestCentroid priors' 'mojolearn: priors must be 1-D, got
+    # {ndim}-D' (origin/main providers/python/member_xneighbors_boundary_door.mojo:644 `nc_check_priors_ndim`)
+    var vector_text: String
 
     def __init__(out self):
         self.accept = SCHEMA_ACCEPT_NONE
@@ -1050,6 +1054,7 @@ struct SchemaForm(Copyable, Movable):
         self.word_const = List[Float64]()
         self.text = String("")
         self.fit_flag = 0
+        self.vector_text = String("")
 
     def __init__(out self, accept: Int):
         self.accept = accept
@@ -1063,6 +1068,7 @@ struct SchemaForm(Copyable, Movable):
         self.word_const = List[Float64]()
         self.text = String("")
         self.fit_flag = 0
+        self.vector_text = String("")
 
 
 struct SchemaGate(Copyable, Movable):
