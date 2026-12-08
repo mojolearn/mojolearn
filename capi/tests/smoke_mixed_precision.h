@@ -5,8 +5,9 @@
  * capi/tests/capi_smoke.c AFTER its helpers (CHECK, OK, REFUSED, EXPECT_TEXT, last_error) and conformance.h, run from
  * main() as smoke_mixed_precision() (part "mixed_precision"). Every state is made BY NAME on MOJOLEARN_DEVICE_DEFAULT.
  *
- * In an identical library (the CPU column, every identical GPU library) compile refuses the options in the fast-mode
- * words and the part ends there. In a fast library the expectations are the reference's rules, derived by hand
+ * In every library grad_scaler WITHOUT autocast trains (amp-fix, 2026-12-08: mp_scaler_alone). In an identical
+ * library (the CPU column, every identical GPU library) compile then refuses autocast in the fast-mode words and the
+ * part ends there. In a fast library the expectations are the reference's rules, derived by hand
  * (torch.amp.GradScaler; the conformance fixture is 12 rows, one batch of 12 a step, five epochs: five optimizer steps):
  *
  *   growth   autocast='bfloat16', grad_scaler=True, init_scale=1024, growth_interval=1: every step of this small
@@ -33,9 +34,14 @@
 enum { MP_N = MOJOLEARN_CONFORMANCE_ROWS, MP_D = MOJOLEARN_CONFORMANCE_COLS, MP_Q_LINEAR = 0, MP_Q_RELU = 1,
        MP_Q_COMPILE = 108 };
 
-#define MP_FAST_REFUSAL                                                                                       \
-    "ValueError: autocast and grad_scaler are fast-mode training: float16 and bfloat16 products do not give " \
-    "float32's bits, so the identical build does not train with them; use the fast build"
+/* amp-fix (2026-12-08, THE IDENTICAL-BUILD RULE, autograd/amp_words.mojo nn_amp_admit_build): autocast alone is
+   fast-mode training; the scaler without autocast trains in every library */
+#define MP_FAST_REFUSAL                                                                                         \
+    "ValueError: autocast is fast-mode training: float16 and bfloat16 products do not give float32's bits, so " \
+    "the identical build does not train with it; use the fast build, or grad_scaler alone"
+#define MP_FLOAT64_REFUSAL                                                                                       \
+    "NotImplementedError: grad_scaler with nadam, radam or adafactor computes their step scalars in float64 on " \
+    "the device, which this build's GPU path does not; choose another optimizer or grad_scaler=False"
 
 static int64_t mp_method(int64_t family, int64_t state, int64_t query, int64_t nk, const char *const *keys,
                          const int64_t *kinds, const double *numbers, const int64_t *integers,
@@ -134,15 +140,40 @@ static void mp_conformance_row(void) {
     mojolearn_member_free(f, s);
 }
 
+/* amp-fix (2026-12-08): grad_scaler WITHOUT autocast, in EVERY library (identical too: float32 arithmetic, a
+   power-of-two scale, a deterministic skip rule). The model's five float32 steps are finite, so growth_interval=1
+   grows 1024 to 1024 * 2^5 = 32768, the tracker 0, for every optimizer. nadam, radam and adafactor make their step
+   scalars in float64 on the device: an Apple GPU and an identical library's GPU refuse them in their words (the host
+   column trains them). */
+static void mp_scaler_alone(void) {
+    const char *opts[7] = {"sgd", "adam", "lamb", "adadelta", "nadam", "radam", "adafactor"};
+    for (int o = 0; o < 7; o++) {
+        int64_t f = -1;
+        int64_t s = mp_model(&f);
+        OK(mp_compile(f, s, opts[o], NULL, 1, 1024.0, 2.0, 0.5, 1));
+        int64_t rc = mp_fit(f, s);
+        if (o >= 4 && rc != 0) {
+            EXPECT_TEXT(MP_FLOAT64_REFUSAL);
+            mojolearn_member_free(f, s);
+            continue;
+        }
+        CHECK(rc == 0, "grad_scaler without autocast, %s: fit refused (%s)", opts[o], last_error());
+        mp_expect_state(s, 32768.0, 1.0, 0.0, opts[o]);
+        mojolearn_member_free(f, s);
+    }
+}
+
 static void smoke_mixed_precision(void) {
     int64_t f = -1;
     int64_t s = mp_model(&f);
     /* the dtype is checked before the mode (both libraries) */
     REFUSED(mp_compile(f, s, "adam", "float32", 0, 65536.0, 2.0, 0.5, 2000), "autocast='float32'");
     EXPECT_TEXT("ValueError: autocast must be None, 'float16' or 'bfloat16'");
+    /* the scaler alone trains in both libraries (amp-fix) */
+    mp_scaler_alone();
     int64_t rc = mp_compile(f, s, "adam", "bfloat16", 1, 1024.0, 2.0, 0.5, 1);
     if (rc != 0) {
-        /* an identical library: the options are fast-mode training */
+        /* an identical library: autocast is fast-mode training */
         EXPECT_TEXT(MP_FAST_REFUSAL);
         mojolearn_member_free(f, s);
         return;
