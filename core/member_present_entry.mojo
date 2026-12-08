@@ -15,14 +15,14 @@ It lives apart from core/member_present.mojo because it calls the door (core/mem
 member_present; a door import there would make the two modules import each other).
 
 COST: once per sizing call, where every adapter made the same decisions after its own sizing call: one sizing call
-(unchanged), one scan of the estimator's methods for a state made by name, no allocation beyond the answer.
+(unchanged) and the record's presented-form word (resolved at construction: lane audit-move-a); the C entry calls
+`member_present_output_into`, which allocates nothing beyond the sizing call's own answer.
 """
 from core.member_abi import MemberPlan, MEMBER_OP_FIT
 from core.member_host_door import member_host_outputs_sized, member_host_fit_outputs_sized
 from core.member_present import (
-    member_present_rank, member_present_text_coded, member_present_label_dtype, MEMBER_Y_MATRIX,
+    member_present_rank_words, member_present_text_coded, member_present_label_dtype, MEMBER_Y_MATRIX,
 )
-from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SCHEMA_ROLE_CLASS_CODES, SCHEMA_DTYPE_TEXT, SCHEMA_SHAPE_FORM_UNSET
 
@@ -40,6 +40,20 @@ def member_present_output(plan: MemberPlan, record: MemberSchemaRecord, state: I
     this input, its labels' dtype and y's rank from `y_dtype` (the coming y's dtype word with MEMBER_Y_MATRIX, -1 no
     y); else from the state's last fit (its record: `y_dtype`, `y_matrix`, its labels). Module note. Once per sizing
     call."""
+    var answer = List[Int](length=8, fill=0)
+    member_present_output_into(plan, record, state, operation, query, fit_ask, steps, rows, features, targets, y_dtype,
+                               Int(answer.unsafe_ptr()))
+    return answer^
+
+
+def member_present_output_into(plan: MemberPlan, record: MemberSchemaRecord, state: Int, operation: Int, query: Int,
+                               fit_ask: Bool, steps: Int, rows: Int, features: Int, targets: Int, y_dtype: Int,
+                               dst: Int) raises:
+    """`member_present_output`'s eight words written as int64 at `dst` (the C entry's own form buffer: no answer list).
+    CARE (lane audit-move-a, audit-move-c item 5: the Python runtime asks this on EVERY predict): the method's role and
+    shape form come from the record's `present_word`, resolved once at construction (core/member_host_door.mojo
+    `_made_record`), never a schema lookup or a method scan; the rank is computed into locals. What remains per call is
+    the sizing call itself (the old path's mojolearn_member_outputs) and a scan of a handful of ints."""
     var sized: List[Int]
     if fit_ask:
         sized = member_host_fit_outputs_sized(plan, record, state, operation, rows, features, targets)
@@ -47,16 +61,10 @@ def member_present_output(plan: MemberPlan, record: MemberSchemaRecord, state: I
         sized = member_host_outputs_sized(plan, record, state, operation, query, rows, features, targets)
     var role = -1
     var shape_form = SCHEMA_SHAPE_FORM_UNSET
-    if record.named():
-        ref e = schema_estimator_ref(record.index)[]  # read in place
-        for i in range(len(e.methods)):  # small-loop(the estimator's methods, once per sizing call)
-            ref m = e.methods[i]
-            var found = (m.op == MEMBER_OP_FIT and m.fit_output == operation) if fit_ask else (
-                m.op == operation and m.query == query)
-            if found:
-                role = m.role
-                shape_form = m.shape_form
-                break
+    var word = record.present_word(MEMBER_OP_FIT, operation) if fit_ask else record.present_word(operation, query)
+    if word >= 0:
+        role = (word & 255) - 1
+        shape_form = word >> 8
     var dtype = sized[2]
     var y_matrix: Bool
     if fit_ask:
@@ -69,7 +77,18 @@ def member_present_output(plan: MemberPlan, record: MemberSchemaRecord, state: I
             dtype = SCHEMA_DTYPE_TEXT
         elif role == SCHEMA_ROLE_CLASS_CODES and len(record.labels) > 0:
             dtype = member_present_label_dtype(record.y_dtype, dtype)  # numeric labels: the fit's y dtype
-    var shape = member_present_rank(shape_form, sized[0], sized[1], steps, y_matrix)
+    var rank = 0
+    var e0 = 0
+    var e1 = 0
+    var e2 = 0
+    member_present_rank_words(shape_form, sized[0], sized[1], steps, y_matrix, rank, e0, e1, e2)
     var form = PRESENT_CALL_RESULT if dtype == SCHEMA_DTYPE_TEXT else PRESENT_CALL_DST
-    var answer: List[Int] = [sized[0], sized[1], dtype, shape[0], shape[1], shape[2], shape[3], form]
-    return answer^
+    var out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
+    out[0] = Int64(sized[0])
+    out[1] = Int64(sized[1])
+    out[2] = Int64(dtype)
+    out[3] = Int64(rank)
+    out[4] = Int64(e0)
+    out[5] = Int64(e1)
+    out[6] = Int64(e2)
+    out[7] = Int64(form)

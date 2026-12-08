@@ -418,9 +418,11 @@ def _gen_ctc_frames(mut rng: NumpyRng, n: Int, steps: Int, symbols: Int, max_lab
     for i in range(len(x)):  # one pass
         x[i] = pinned_mul_f64(0.1, x[i])
     var y = List[Int](length=n * max_labels, fill=1)
+    # one frame list for every sample, cleared per sample (audit-move-b: was a new list per sample)
+    var frames = List[Int](capacity=1 + 3 * max(max_labels, 0))
     for i in range(n):  # serial by nature: the labels are drawn sample after sample from one stream
         var count = 1 + i % max_labels
-        var frames = List[Int]()
+        frames.clear()
         frames.append(0)
         for k in range(count):  # small-loop(the sample's labels)
             var label = rng.integers(1, symbols + 1)

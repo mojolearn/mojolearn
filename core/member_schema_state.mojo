@@ -189,6 +189,13 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
     # audit-p3-m-xcl X3: the fit hands y to the member AS GIVEN (its fit method's input "y:batch[n,c]",
     # SCHEMA_INPUT_Y_RAW): no float32 cast, no label encoding
     var y_raw: Bool
+    # lane audit-move-c (CARE for MOJOLEARN_CLASSES_GIVEN): the schema inputs of the FIT method of each fit_output
+    # (`fit_inputs[fit_output]`, -1 none) and of the PARTIAL_FIT method (`partial_inputs`), read once at construction
+    # (core/member_host_door.mojo `_made_record`), so a fit or a partial step given y as held is routed by bit tests
+    # (core/member_state_ops.mojo `_y_role_known`) instead of a schema lookup and a method scan per call; empty / -1
+    # when unknown (a raw construction, a twin): the full routing then decides
+    var fit_inputs: List[Int]
+    var partial_inputs: Int
     # lane SFIX-CORE: the fitted shape came in by the C import of block MEMBER_BLOCK_FITTED_SHAPE (index 0 of the SAVE
     # walk): the member blocks' imports that follow keep it (`forget_fit`) until the block that ends the RESTORE
     # (MEMBER_IMPORT_DONE) or a fit
@@ -227,6 +234,21 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
     # construction (core/member_host_door.mojo `_made_record`). Empty for every state without one: one length test
     var forms_ops: List[Int]
     var forms_queries: List[Int]
+    # lane audit-move-a (audit-move-c item 5; CARE: the Python runtime asks the presented form on EVERY predict): the
+    # methods (op, query; a FIT by its fit_output) whose output is presented other than plainly (role class codes, or a
+    # shape form), resolved once at construction (core/member_host_door.mojo `_made_record`) as one word each,
+    # (role + 1) | (shape_form << 8) (`present_word`); core/member_present_entry.mojo reads it with no schema lookup,
+    # method scan or allocation. Empty: every output plain (role -1, SCHEMA_SHAPE_FORM_UNSET)
+    var present_ops: List[Int]
+    var present_queries: List[Int]
+    var present_words: List[Int]
+
+    def present_word(self, operation: Int, query: Int) -> Int:
+        """The presented-form word of (`operation`, `query`), -1 none (a plain output). A scan of a handful of ints."""
+        for k in range(len(self.present_ops)):  # small-loop(the methods with a presented form: a handful)
+            if self.present_ops[k] == operation and self.present_queries[k] == query:
+                return self.present_words[k]
+        return -1
 
     def __init__(out self):
         """The record of no state (a released table entry): empty lists allocate nothing."""
@@ -287,6 +309,8 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         self.lent_to = String("")
         self.cleared = False
         self.fit_no_x = False
+        self.fit_inputs = List[Int]()
+        self.partial_inputs = -1
         self.forget_at = MEMBER_FORGET_NEVER
         self.y_raw = False
         self.shape_imported = False
@@ -299,6 +323,9 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         self.feature_names = List[String]()
         self.forms_ops = List[Int]()
         self.forms_queries = List[Int]()
+        self.present_ops = List[Int]()
+        self.present_queries = List[Int]()
+        self.present_words = List[Int]()
 
     def has_forms(self, operation: Int, query: Int) -> Bool:
         """The method of `operation` and `query` has a call form (interface version 14). The caller tests the list's

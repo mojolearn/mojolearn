@@ -48,7 +48,8 @@ from std.os import getenv
 from std.os.path import exists
 from std.sys.info import CompilationTarget
 from core.core_verify import (
-    verify_select, verify_outcomes_selected, verify_lane_find, verify_lane_name, verify_lane_kind, verify_lane_count,
+    verify_select, verify_outcomes_selected, verify_lane_find, verify_lane_name, verify_lane_names, verify_lane_kind,
+    verify_lane_count,
     verify_ready, verify_all_lanes, VerifyOutcome,
 )
 from core.verify_types import (
@@ -334,9 +335,10 @@ def evidence_document(r: VerifyRun) raises -> String:
     json_put(doc, sel, String("bump"), json_add_int(doc, r.bump))
     json_put(doc, root, String("selection"), sel)
     var cells = json_add_array(doc)
+    var lane_names = verify_lane_names()  # the table split once (audit-move-b: was once per lane)
     for i in range(len(r.lanes)):  # small-loop(the run's lanes)
         var cell = json_add_object(doc)
-        json_put(doc, cell, String("lane"), json_add_string(doc, verify_lane_name(r.lanes[i])))
+        json_put(doc, cell, String("lane"), json_add_string(doc, lane_names[r.lanes[i]]))
         json_put(doc, cell, String("kind"), json_add_int(doc, verify_lane_kind(r.lanes[i])))
         json_put(doc, cell, String("outcome"), json_add_string(doc, outcome_word(r.outcomes[i].outcome)))
         json_put(doc, cell, String("digest"), json_add_string(doc, r.outcomes[i].digest))
@@ -367,11 +369,12 @@ def _run_lines(r: VerifyRun, smoke: Bool) raises -> List[String]:
     """The human report: the environment line, one line per lane that did not match, the counts, the verdict."""
     var lines = List[String]()
     lines.append(_env_line())
+    var lane_names = verify_lane_names()  # the table split once (audit-move-b: was once per lane)
     for i in range(len(r.lanes)):  # small-loop(the run's lanes)
         var o = r.outcomes[i].outcome
         if o == VERIFY_OUTCOME_MATCHED:
             continue
-        var line = outcome_word(o) + "  " + verify_lane_name(r.lanes[i])
+        var line = outcome_word(o) + "  " + lane_names[r.lanes[i]]
         if r.outcomes[i].digest.byte_length() > 0:
             line += "  digest " + r.outcomes[i].digest
         if r.outcomes[i].expected.byte_length() > 0:
@@ -451,6 +454,7 @@ def verify_tamper_test(lanes_text: String, as_json: Bool) raises -> String:
         json_put(doc, root, String("format"), json_add_string(doc, String(EVIDENCE_FORMAT) + "-tamper-test"))
         json_put(doc, root, String("provenance"), _provenance(doc))
         var rows = json_add_array(doc)
+        var lane_names = verify_lane_names()  # the table split once (audit-move-b: was once per lane)
         for i in range(len(plain.lanes)):  # small-loop(the lanes tested)
             var first = plain.outcomes[i].outcome
             var second = moved.outcomes[i].outcome
@@ -459,7 +463,7 @@ def verify_tamper_test(lanes_text: String, as_json: Bool) raises -> String:
             var caught = second == VERIFY_OUTCOME_DIFFERS
             if not (untouched_ok and caught):
                 ok = False
-            var name = verify_lane_name(plain.lanes[i])
+            var name = lane_names[plain.lanes[i]].copy()
             lines.append(name + ": untouched " + outcome_word(first) + ", tampered " + outcome_word(second)
                 + (String(" -> caught") if untouched_ok and caught else String(" -> NOT CAUGHT")))
             var row = json_add_object(doc)
@@ -609,12 +613,13 @@ def verify_cross_check(scope: String, lanes_text: String, library: String, as_js
         return _answer(lines, EXIT_USAGE, String(""))
     try:
         var asked = lanes_text.copy()
+        var lane_names = verify_lane_names()  # the table split once (audit-move-b: was once per lane, twice over)
         if asked.byte_length() == 0 and scope != "all" and scope != "quick":
             # the default scope: the first lanes of the table, up to _CROSS_DEFAULT_LANES (chosen before anything runs)
             for k in range(min(VERIFY_LANE_COUNT, _CROSS_DEFAULT_LANES)):  # small-loop(the default scope's lanes)
                 if k > 0:
                     asked += ","
-                asked += verify_lane_name(k)
+                asked += lane_names[k]
         # the selection first (nothing run), then the CPU column's answer, then this column's run: a missing or wrong
         # CPU library is said before any lane runs here
         var chosen = verify_select(_csv(asked), String(""), scope == "quick")
@@ -622,7 +627,7 @@ def verify_cross_check(scope: String, lanes_text: String, library: String, as_js
         for i in range(len(chosen)):  # small-loop(the lanes compared)
             if i > 0:
                 names += ","
-            names += verify_lane_name(chosen[i])
+            names += lane_names[chosen[i]]
         var path = _library_path(library)
         if path.byte_length() == 0:
             lines.append(String("the CPU column's library was not found (library=, or MOJOLEARN_LIB_DIR), so the GPU "
@@ -640,13 +645,16 @@ def verify_cross_check(scope: String, lanes_text: String, library: String, as_js
         var rows = json_add_array(doc)
         var mismatch = 0
         var missing = 0
+        # the CPU side's digests by lane name, read once (audit-move-b: every lane scanned every CPU cell: N x N
+        # member lookups); a name given twice keeps its last cell, as the scan did
+        var cpu_digests = Dict[String, String]()
+        for j in range(json_count(cd, cells)):  # small-loop(the CPU side's cells, once)
+            var c = json_item(cd, cells, j)
+            cpu_digests[json_string(cd, json_member(cd, c, String("lane")))] = json_string(
+                cd, json_member(cd, c, String("digest")))
         for i in range(len(r.lanes)):  # small-loop(the lanes compared)
-            var name = verify_lane_name(r.lanes[i])
-            var cpu_digest = String("")
-            for j in range(json_count(cd, cells)):  # small-loop(the CPU side's cells)
-                var c = json_item(cd, cells, j)
-                if json_string(cd, json_member(cd, c, String("lane"))) == name:
-                    cpu_digest = json_string(cd, json_member(cd, c, String("digest")))
+            var name = lane_names[r.lanes[i]].copy()
+            var cpu_digest = cpu_digests.get(name, String(""))
             var gpu_digest = r.outcomes[i].digest.copy()
             var word = String("MATCH")
             if cpu_digest.byte_length() == 0 or gpu_digest.byte_length() == 0:
@@ -840,8 +848,9 @@ def verify_challenge(doc_path: String, c_a: String, c_b: String) raises -> Strin
     json_put(doc, node, String("challenge"), json_add_string(doc, challenge))
     json_put(doc, node, String("bump"), json_add_int(doc, bump))
     var answers = json_add_array(doc)
+    var lane_names = verify_lane_names()  # the table split once (audit-move-b: was once per lane)
     for i in range(len(r.lanes)):  # small-loop(the answered lanes)
-        var name = verify_lane_name(r.lanes[i])
+        var name = lane_names[r.lanes[i]].copy()
         lanes.append(name.copy())
         digests.append(r.outcomes[i].digest.copy())
         var row = json_add_object(doc)
@@ -900,12 +909,14 @@ def verify_compare(a_path: String, b_path: String, commitment_a: String, commitm
     var root = json_add_object(doc)
     json_put(doc, root, String("format"), json_add_string(doc, String(EVIDENCE_FORMAT) + "-comparison"))
     var rows = json_add_array(doc)
+    # the second document's cells by lane name, its first cell of a name (audit-move-b: each cell of the first
+    # document scanned all of the second's: N x N string compares)
+    var b_at = Dict[String, Int]()
+    for j in range(len(b_cells)):  # small-loop(the second document's cells, once)
+        if b_cells[j][0] not in b_at:
+            b_at[b_cells[j][0]] = j
     for i in range(len(a_cells)):  # small-loop(the first document's cells)
-        var found = -1
-        for j in range(len(b_cells)):  # small-loop(the second document's cells)
-            if b_cells[j][0] == a_cells[i][0]:
-                found = j
-                break
+        var found = b_at.get(a_cells[i][0], -1)
         var word = String("INCOMPARABLE")
         var other = String("")
         if found >= 0:
@@ -1151,8 +1162,9 @@ def verify_check_fixture(expect_path: String, as_json: Bool) raises -> String:
     var all = Sha256()
     var names = List[String]()
     var hashes = List[String]()
+    var lane_names = verify_lane_names()  # the table split once (audit-move-b: was once per lane)
     for k in range(VERIFY_LANE_COUNT):  # small-loop(the table's lanes: their inputs hashed, nothing run)
-        var name = verify_lane_name(k)
+        var name = lane_names[k].copy()
         var d = _lane_input_digest(k)
         all.update_text(name + " " + d + "\n")
         json_put(doc, rows, name, json_add_string(doc, d))
@@ -1232,16 +1244,28 @@ def verify_install_reference(produced_path: String, confirmed_path: String, out_
     var record = String("capi_smoke: verify column device 1 vendor ") + (pd.text[vc] if vc >= 0 else String("0"))
     record += " mode 1 schema " + _prov_word(pd, pr, String("schema_hash")) + "\n"
     var cells = json_member(pd, pr, String("cells"))
+    # the confirming document's cells by lane name, once (audit-move-b: every produced cell scanned every confirming
+    # cell); a lane named in several confirming cells keeps all of them, each checked as the scan checked it
+    # (a chain: `first_at` the first cell of a name, `next_of` the next cell of the same name, -1 none)
+    var first_at = Dict[String, Int]()
+    var next_of = List[Int](length=len(confirmed), fill=-1)
+    for back in range(len(confirmed)):  # small-loop(the confirming document's cells, once, last to first)
+        var j = len(confirmed) - 1 - back
+        next_of[j] = first_at.get(confirmed[j][0], -1)
+        first_at[confirmed[j][0]] = j
     for i in range(len(produced)):  # small-loop(the produced document's cells)
         var outcome = produced[i][1]
         if outcome == "DIFFERS" or outcome == "UNSTABLE" or outcome == "REFUSED":
             raise Error("ValueError: " + _WORDS + "lane " + produced[i][0] + " is " + outcome + " in the produced "
                 + "document: a failing column is never installed")
-        for j in range(len(confirmed)):  # small-loop(the confirming document's cells)
-            if (confirmed[j][0] == produced[i][0] and confirmed[j][2].byte_length() > 0
-                    and produced[i][2].byte_length() > 0 and confirmed[j][2] != produced[i][2]):
+        var j = first_at.get(produced[i][0], -1)
+        while j >= 0:  # small-loop(the confirming cells of this lane: one)
+            var at = j
+            j = next_of[at]
+            if (confirmed[at][2].byte_length() > 0
+                    and produced[i][2].byte_length() > 0 and confirmed[at][2] != produced[i][2]):
                 raise Error("ValueError: " + _WORDS + "DIVERGENT pair: lane " + produced[i][0] + " is "
-                    + produced[i][2] + " on the CPU column and " + confirmed[j][2] + " on the confirming one")
+                    + produced[i][2] + " on the CPU column and " + confirmed[at][2] + " on the confirming one")
         var c = json_item(pd, cells, i)
         var kind = json_member(pd, c, String("kind"))
         var expected = json_string(pd, json_member(pd, c, String("expected")))

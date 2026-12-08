@@ -9,6 +9,9 @@ reordered them (`.ml_by_name`), refusing in its own words: a decision, a validat
 The core now does all three, with R's rules and words, for every adapter that hands it names (an R data.frame's or
 matrix's colnames, a pandas DataFrame's columns, a Julia DataFrame's names: layout):
 
+THE CONVENTION (lane audit-move-a): the rules below are R's, FEATURE_NAMES_BY_NAME; a Python caller (and every
+adapter that does not ask for R's rule) keeps the old Python package's, FEATURE_NAMES_EXACT (see the constants).
+
   - AT FIT (`feature_names_kept`): the names are kept only when every one is non-empty and they are distinct (R:
     `anyNA`, `nzchar`, `anyDuplicated`; an adapter passes a missing name, R's NA, as the empty text); otherwise the
     state is used by position, as an unnamed matrix always is.
@@ -38,9 +41,25 @@ from core.host_predict_threads import host_predict_task_count_work, host_predict
 comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
 
 
-def feature_names_kept(given: List[String]) -> List[String]:
-    """The names a fit keeps (R `.ml_feature_names`): `given` when every one is non-empty and they are distinct,
-    else none (the state is then used by position)."""
+#: THE CALLER'S CONVENTION, a word fixed at fit and kept with the names (lane audit-move-a, 2026-12-07; the move
+#: audit's item "feature names follow the OLD PYTHON package for Python callers"). The two adapters that kept names
+#: differed BY DESIGN, so one rule with the convention as a word:
+#:   FEATURE_NAMES_EXACT 0 (the default; the old Python package, bindings/mojolearn/_sk_validate.py `after_fit` /
+#:     `_check_width`, scikit-learn's): kept whole at fit; a later call's names must equal the fit's, in order, else
+#:     "ValueError: The feature names should match those that were passed during fit."; a call of another width is
+#:     left to the core's width refusal (Python checked the width first); never reordered.
+#:   FEATURE_NAMES_BY_NAME 1 (the R package, r/mojolearn/R/frames.R `.ml_feature_names` / `.ml_by_name`): kept only
+#:     when non-empty and distinct; a later call's columns matched BY NAME and reordered, refused in R's words.
+comptime FEATURE_NAMES_EXACT = 0
+comptime FEATURE_NAMES_BY_NAME = 1
+
+
+def feature_names_kept(given: List[String], mode: Int = FEATURE_NAMES_EXACT) -> List[String]:
+    """The names a fit keeps: under FEATURE_NAMES_EXACT (Python's `after_fit`) every given name as it is; under
+    FEATURE_NAMES_BY_NAME (R `.ml_feature_names`) `given` when every one is non-empty and they are distinct, else
+    none (the state is then used by position)."""
+    if mode == FEATURE_NAMES_EXACT:
+        return given.copy()
     var seen = Dict[String, Int]()
     for i in range(len(given)):  # small-loop(the fit's column names, once per fit)
         if given[i].byte_length() == 0 or given[i] in seen:
@@ -64,11 +83,14 @@ def _quoted(names: List[String]) -> String:
     return text^
 
 
-def feature_names_order(fitted: List[String], given: List[String], estimator: String, method: String) raises -> List[Int]:
-    """For each fitted name, the position of its column in the call's X (R `.ml_by_name`): EMPTY when X is used as
-    it is (no names on either side, a positional method, or the names already in the fitted order); else the
-    permutation `feature_names_reorder` applies. Refused, in R's words, when a column is named twice or the sets
-    differ."""
+def feature_names_order(fitted: List[String], given: List[String], estimator: String, method: String,
+                        mode: Int = FEATURE_NAMES_EXACT) raises -> List[Int]:
+    """For each fitted name, the position of its column in the call's X: EMPTY when X is used as it is (no names on
+    either side, a positional method, or the names already in the fitted order). Under FEATURE_NAMES_EXACT (Python's
+    `_check_width`) any other order or set of the same width is refused in Python's words (a different width is the
+    core's width refusal, as Python checked the width first); under FEATURE_NAMES_BY_NAME (R `.ml_by_name`) the
+    permutation `feature_names_reorder` applies, refused in R's words when a column is named twice or the sets
+    differ. `mode` is the word the fit kept with the names."""
     var none = List[Int]()
     if len(fitted) == 0 or len(given) == 0 or feature_names_positional(method):
         return none^
@@ -80,6 +102,10 @@ def feature_names_order(fitted: List[String], given: List[String], estimator: St
                 break
         if same:
             return none^
+    if mode == FEATURE_NAMES_EXACT:
+        if len(fitted) != len(given):
+            return none^  # the width refusal ("X has 3 features, but ... is expecting 4 features as input.")
+        raise Error("ValueError: The feature names should match those that were passed during fit.")
     # duplicated names of the call (unique(given[duplicated(given)]): in the order of their second sighting)
     var where = Dict[String, Int]()
     var dup = List[String]()

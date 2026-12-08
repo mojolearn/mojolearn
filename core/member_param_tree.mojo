@@ -491,11 +491,23 @@ def tree_grid_entries(value: SchemaValue, param: String) raises -> List[TreeGrid
     return out^
 
 
-def tree_grid_value(dicts: List[Int], keys: List[String], counts: List[Int], values: List[SchemaValue]) raises -> SchemaValue:
+def tree_grid_listed(value: SchemaValue) -> Bool:
+    """Whether a whole grid was given as a LIST (or tuple) of dicts, even of one (lane audit-move-a, core-params' doubt
+    (c): the old package's get_params answered the caller's own object, so a list of one dict reads back as a list,
+    not as its dict). The record keeps it beside grid_dicts (WIRING) for `tree_grid_value`. One word read per grid."""
+    if value.kind != SCHEMA_VALUE_TREE or len(value.exact) < 2:
+        return False
+    var root = tree_kind(value, 0)
+    return root == TREE_LIST or root == TREE_TUPLE
+
+
+def tree_grid_value(dicts: List[Int], keys: List[String], counts: List[Int], values: List[SchemaValue],
+                    given_listed: Bool = False) raises -> SchemaValue:
     """The grid a record keeps (core/member_schema_state.mojo grid_dicts / _keys / _counts / _values) as the TREE the
-    caller gave: one dict when it kept one dict, else a list of dicts (get_params()[param_grid], row 17). Candidates of
-    the scalar kinds, ESTIMATOR, NUMBERS / INTEGERS (a tuple) and TEXTS; a DICT candidate is answered as its entries.
-    Once per read."""
+    caller gave: one dict when it gave one dict, else a list of dicts (get_params()[param_grid], row 17; `given_listed`
+    the record's `tree_grid_listed` of the given grid: a list of one dict stays a list). Candidates of the scalar
+    kinds, ESTIMATOR, NUMBERS / INTEGERS (a tuple) and TEXTS; a DICT candidate is answered as its entries. Once per
+    read."""
     var exact = List[Int64]()
     var numbers = List[Float64]()
     var texts = List[String]()
@@ -503,7 +515,7 @@ def tree_grid_value(dicts: List[Int], keys: List[String], counts: List[Int], val
     for i in range(len(dicts)):  # small-loop(the kept entries)
         if dicts[i] + 1 > n_dicts:
             n_dicts = dicts[i] + 1
-    var listed = n_dicts != 1
+    var listed = given_listed or n_dicts != 1
     if listed:
         _node(exact, numbers, texts, TREE_LIST, n_dicts, 0, 0.0, String(""))
     var at_value = 0

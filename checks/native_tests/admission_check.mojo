@@ -25,7 +25,9 @@ from core.admission_array import (
     ADMIT_DTYPE_DATETIME, ADMIT_UNIT_S, ADMIT_UNIT_M, ADMIT_LAYOUT_COLUMN_MAJOR, ADMIT_STRIDED_WORDS,
 )
 from core.admission_words import admission_device_word, ADMIT_DEVICE_GPU, ADMIT_DEVICE_CPU, ADMIT_DEVICE_DEFAULT
-from core.admission_feature_names import feature_names_kept, feature_names_order, feature_names_reorder
+from core.admission_feature_names import (
+    feature_names_kept, feature_names_order, feature_names_reorder, FEATURE_NAMES_EXACT, FEATURE_NAMES_BY_NAME,
+)
 from core.runtime_digest_value import runtime_digest_value
 from core.check_entry import check_result_object_text
 from core.member_host_sparse import member_densify_limit_text
@@ -225,30 +227,51 @@ def test_result_object_check() raises:
 
 
 def test_names_order() raises:
+    # R's convention (FEATURE_NAMES_BY_NAME): matched by name and reordered, refused in R's words
+    var r = FEATURE_NAMES_BY_NAME
     var fitted: List[String] = [String("a"), String("b"), String("c")]
-    var same = feature_names_order(fitted, fitted, String("PCA"), String("transform"))
+    var same = feature_names_order(fitted, fitted, String("PCA"), String("transform"), r)
     _require(len(same) == 0, "the fitted order: X as it is")
     var given: List[String] = [String("c"), String("a"), String("b")]
-    var order = feature_names_order(fitted, given, String("PCA"), String("transform"))
+    var order = feature_names_order(fitted, given, String("PCA"), String("transform"), r)
     _require(len(order) == 3 and order[0] == 1 and order[1] == 2 and order[2] == 0, "fitted name -> X's column")
-    _require(len(feature_names_order(fitted, given, String("PCA"), String("inverse_transform"))) == 0,
+    _require(len(feature_names_order(fitted, given, String("PCA"), String("inverse_transform"), r)) == 0,
              "a positional method is never matched")
     var bad: List[String] = [String("a"), String("d"), String("b")]
     var got = String("")
     try:
-        _ = feature_names_order(fitted, bad, String("PCA"), String("transform"))
+        _ = feature_names_order(fitted, bad, String("PCA"), String("transform"), r)
     except problem:
         got = String(problem)
     _require(got == "ValueError: newdata's columns do not match the names this PCA was fitted with (missing: 'c'; "
              + "not seen at fit: 'd')", got)
     var twice: List[String] = [String("a"), String("a"), String("b")]
     try:
-        _ = feature_names_order(fitted, twice, String("PCA"), String("transform"))
+        _ = feature_names_order(fitted, twice, String("PCA"), String("transform"), r)
     except problem:
         got = String(problem)
     _require(got == "ValueError: newdata names the column 'a' more than once", got)
     var dup_fit: List[String] = [String("x"), String("x")]
-    _require(len(feature_names_kept(dup_fit)) == 0, "duplicated names are not kept")
+    _require(len(feature_names_kept(dup_fit, r)) == 0, "duplicated names are not kept (R)")
+
+
+def test_names_exact() raises:
+    # the old Python package's convention (FEATURE_NAMES_EXACT, the default): equal in order or refused; never reordered
+    var e = FEATURE_NAMES_EXACT
+    var fitted: List[String] = [String("a"), String("b"), String("c")]
+    _require(len(feature_names_order(fitted, fitted, String("PCA"), String("transform"), e)) == 0, "equal names")
+    var given: List[String] = [String("c"), String("a"), String("b")]
+    var got = String("")
+    try:
+        _ = feature_names_order(fitted, given, String("PCA"), String("transform"), e)
+    except problem:
+        got = String(problem)
+    _require(got == "ValueError: The feature names should match those that were passed during fit.", got)
+    var narrow: List[String] = [String("a"), String("b")]
+    _require(len(feature_names_order(fitted, narrow, String("PCA"), String("transform"), e)) == 0,
+             "another width is the core's width refusal")
+    var dup_fit: List[String] = [String("x"), String("x")]
+    _require(len(feature_names_kept(dup_fit, e)) == 2, "Python keeps the names as given")
 
 
 def test_names_reorder() raises:
