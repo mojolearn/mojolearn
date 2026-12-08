@@ -102,7 +102,9 @@ _W = dict({"CLASSES_GIVEN": -2, "LAYOUT_Y_MATRIX": 4096, "LAYOUT_STRIDED": 2048,
            "NONE_NAN_BITS": 0x7FF800004E4F4E45,
            # adapters3 (wire6 W6-2): the per-call notice channel (capi/mojolearn_core.h MOJOLEARN_CALL_NOTICES, bit 61,
            # or-ed into a call's flags; rc MOJOLEARN_NOTICED: success, the call left warnings to read)
-           "CALL_NOTICES": 1 << 61, "NOTICED": 3}, **getattr(_K, "CORE_WORDS", {}))
+           "CALL_NOTICES": 1 << 61, "NOTICED": 3,
+           # lane forms-c: a caller's device array (capi MOJOLEARN_LAYOUT_DEVICE, MOJOLEARN_DEVICE_ARRAY_WORDS)
+           "LAYOUT_DEVICE": 16384, "DEVICE_ARRAY_WORDS": 22}, **getattr(_K, "CORE_WORDS", {}))
 CLASSES_GIVEN = _W["CLASSES_GIVEN"]
 #: adapters4 (genfix4 G4-4 / genfix5 G5-2): a float16 model's outputs, attributes and RESULT fields in their own dtype
 DTYPE_F16 = _W["DTYPE_F16"]
