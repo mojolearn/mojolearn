@@ -128,12 +128,21 @@ from core.ensemble_member import (
 from core.archive_member_entry import (
     archive_model_save_into, archive_model_load, archive_model_format, archive_class_format,
 )
+# lane core-state (rows 15, 19, 21): the state blob, the clone of every state made by name, the class-checked load
+from core.archive_member_entry import archive_model_save
+from core.member_host_door import member_host_clone
+from core.member_host_params import member_host_class
+from core.member_schema_table import SCHEMA_HASH
+from core.member_schema_types import SCHEMA_VALUE_TEXT
 from core.archive_member_common import (
     ARCHIVE_DEVICE_GPU, ARCHIVE_DEVICE_CPU, ARCHIVE_DEVICE_DEFAULT, archive_value_text,
 )
 
 #: The format tag, also the file's first 16 bytes.
 comptime META_ARCHIVE_FORMAT = "mojolearn-meta-1"
+#: (lane core-state) THE STATE BLOB's tag (its first 16 bytes) and version: `meta_state_bytes` / `meta_state_load`
+comptime STATE_BLOB_FORMAT = "mojolearn-state1"
+comptime STATE_BLOB_VERSION = 1
 comptime META_ARCHIVE_VERSION = 1
 #: The deepest nesting a file may hold (a NAMED's nested settings and a MEMBER's nested states each count one level
 #: per CHILD; a Pipeline-free three-deep meta-estimator needs five).
@@ -187,6 +196,7 @@ def meta_model_save_into(plan: MemberPlan, mut record: MemberSchemaRecord, state
     staleness rule: a fit, an import and set_params drop the kept bytes): a META state made by name builds this file's
     bytes once at the sizing call and keeps them for the copy call; any other state goes to `archive_model_save_into`
     (one compare). Returns the file's length."""
+    _drop_state_blob(record)  # lane core-state: the record's save_bytes is shared with mojolearn_state_save
     if (plan.family != MEMBER_FAMILY_ENSEMBLE and not _held_family(plan.family)) or not record.named():
         return archive_model_save_into(plan, record, state, buf, cap)
     var bytes = List[UInt8]()
@@ -231,6 +241,7 @@ def meta_handover_save_into(plan: MemberPlan, mut record: MemberSchemaRecord, st
     if (plan.family == MEMBER_FAMILY_ENSEMBLE or not record.named()
             or archive_class_format(record.name).byte_length() > 0):
         return meta_model_save_into(plan, record, state, buf, cap)
+    _drop_state_blob(record)  # lane core-state: the record's save_bytes is shared with mojolearn_state_save
     var bytes = List[UInt8]()
     swap(bytes, record.save_bytes)  # the record keeps nothing unless put back below
     if buf == 0 or len(bytes) == 0:
@@ -247,6 +258,226 @@ def meta_handover_save_into(plan: MemberPlan, mut record: MemberSchemaRecord, st
         unsafe_memcpy(dest=_BytePtr(unsafe_from_address=buf), src=bytes.unsafe_ptr(), count=n)
     _ = bytes
     return n
+
+
+# ------------------------------------------------------------------ lane core-state (2026-12-07): the state blob, the
+# class-checked load and the clone of every state made by name (docs/plans/NOT_IN_CORE_2026-12-07.md rows 15, 19, 21)
+
+
+def meta_state_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, abi: Int) raises -> List[UInt8]:
+    """THE STATE BLOB of any state made by name (row 15: what every adapter's pickle, copy, deepcopy and saved-state
+    format held in its own words: Python's {abi, schema_hash, classes, blocks, labels, label_kind, y_matrix} dict,
+    Julia's SavedState, Go's Save, Rust's "MOJOLEARN-RS-STATE-1", C++'s, R's and MATLAB's save_state; now ONE core
+    format every adapter passes as bytes). Format "mojolearn-state1" (STATE_BLOB_FORMAT, module note of this section):
+
+      16 ASCII bytes "mojolearn-state1" | int64 version 1 | int64 the blob's byte length | int64 C API version
+      | int64 schema hash | TEXT class (mojolearn_estimator_class's) | int64 fitted (1, 0) | int64 device word
+      (ARCHIVE_DEVICE_*: the state's own `device` setting) | RAW inner bytes
+
+    THE INNER BYTES, by what the state is (the existing core forms, no new walk):
+      fitted (or a held family: its fit lives in the member)  the state hand-over (`meta_handover_save_into`'s choice):
+          the class's own model file where the core writes one (`archive_model_save`), else "mojolearn-meta-1" over
+          the state (a META's recursive archive, any other class's settings, fitted shape, labels and EXPORT-by-index
+          walk: `meta_archive_save`)
+      a class with no fit (a copula, a GP kernel specification, a schedule)   `meta_archive_save`'s settings form
+      unfitted                                                                the settings hand-over (`meta_settings_save`)
+    so a blob loads (`meta_state_load`) as the same class, fitted or not, with its settings, grid and folds, its
+    labels (TEXT or numeric) and its fitted shape, predicting what the saved state predicts (THE SAME BITS: every
+    fitted word comes from the blob). `abi` is the C library's CAPI_ABI_VERSION (the C entry passes it: core does not
+    import capi). Once per pickle; the inner bytes copied once into the blob (Care: once per save, no loop)."""
+    if not record.named():
+        raise Error("ValueError: mojolearn core C API: a state blob reads the schema: the state was made by "
+            + "mojolearn_member_new, not by name (make it with mojolearn_estimator_new_named)")
+    var fitted = record.fitted or _held_family(plan.family)
+    var inner = List[UInt8]()
+    if fitted:
+        inner = _handover_bytes(plan, record, state)
+    elif plan.family != MEMBER_FAMILY_ENSEMBLE and not _fits(record.index):
+        inner = meta_archive_save(plan, record, state)  # a class with no fit: its settings are its whole state
+        fitted = True
+    else:
+        inner = meta_settings_save(plan, record, state)
+    var w = _Writer()
+    var tag = String(STATE_BLOB_FORMAT)
+    var span = tag.as_bytes()
+    for k in range(len(span)):  # small-loop(the 16 bytes of the tag)
+        w.bytes.append(span[k])
+    w.word(STATE_BLOB_VERSION)
+    var total_at = len(w.bytes)
+    w.word(0)
+    w.word(abi)
+    w.word(SCHEMA_HASH)
+    w.text(member_host_class(record))
+    w.word(1 if fitted else 0)
+    w.word(_device_word_of(record))
+    w.raw(Int(inner.unsafe_ptr()), len(inner))
+    _ = inner  # read by the copy above: alive past it (AGENTS.md part 6)
+    var total = UInt64(len(w.bytes))
+    for k in range(8):  # small-loop(the 8 bytes of the length word)
+        w.bytes[total_at + k] = ((total >> UInt64(8 * k)) & UInt64(255)).cast[DType.uint8]()
+    var bytes = List[UInt8]()
+    swap(bytes, w.bytes)  # moved out, not copied; the writer stays destructible
+    return bytes^
+
+
+def meta_state_save_into(plan: MemberPlan, mut record: MemberSchemaRecord, state: Int, buf: Int, cap: Int,
+                         abi: Int) raises -> Int:
+    """mojolearn_state_save's TWO-CALL PROTOCOL (the model file's: built once at the sizing call, kept on the record's
+    `save_bytes` for the copy call, dropped by the next fit, import, labels restore, set_params or free). The record's
+    one `save_bytes` field is shared with mojolearn_model_save: kept bytes that are not a state blob (the 16-byte tag)
+    are rebuilt here, and `meta_model_save_into` / `meta_handover_save_into` rebuild over a kept state blob, so a sizing
+    call of one entry never answers the copy call of the other. Returns the blob's length."""
+    var bytes = List[UInt8]()
+    swap(bytes, record.save_bytes)  # the record keeps nothing unless put back below
+    if buf == 0 or not _state_tagged(Int(bytes.unsafe_ptr()), len(bytes)):
+        bytes = meta_state_bytes(plan, record, state, abi)
+    var n = len(bytes)
+    if buf == 0:
+        swap(bytes, record.save_bytes)  # kept for the copy call
+        return n
+    if cap < n:
+        swap(bytes, record.save_bytes)  # kept for the retry with a buffer of the length answered
+        raise Error("ValueError: mojolearn core C API: mojolearn_state_save: the state blob needs " + String(n)
+            + " bytes, buf holds " + String(cap))
+    if n > 0:
+        unsafe_memcpy(dest=_BytePtr(unsafe_from_address=buf), src=bytes.unsafe_ptr(), count=n)
+    _ = bytes
+    return n
+
+
+def meta_state_load(bytes: Int, length: Int, device: Int, expected: String, abi: Int) raises -> MemberNamed:
+    """A state from a STATE BLOB (`meta_state_bytes`; borrowed for the call), made on `device` (MOJOLEARN_DEVICE_*;
+    ARCHIVE_DEVICE_DEFAULT: the device the saved state's own `device` setting named, as Python's unpickle made it
+    from its parameters). `expected`: the class the caller restores into ("" any class): a blob of another class is
+    refused BEFORE anything is made (row 21's words). A blob of another library build is refused in the words the
+    Python adapter used ("this <class> was saved with C API version ... fit it again"). The caller mints the handle.
+    Once per unpickle."""
+    if bytes == 0 or length < 80 or not _state_tagged(bytes, length):
+        raise Error("ValueError: mojolearn: the bytes are not a mojolearn state blob (they start with "
+            + "\"mojolearn-state1\" and hold at least 80 bytes; got " + String(length) + ")")
+    var r = _Reader(bytes, 16, length)
+    var version = r.word("the version")
+    if version != STATE_BLOB_VERSION:
+        raise Error("ValueError: mojolearn: the state blob is version " + String(version) + "; this library reads "
+            + "version " + String(STATE_BLOB_VERSION))
+    var total = r.word("the blob length")
+    if total != length:
+        raise Error("ValueError: mojolearn: the state blob holds " + String(length) + " bytes; it says "
+            + String(total) + " (a truncated or damaged blob)")
+    var saved_abi = r.word("the C API version")
+    var saved_schema = r.word("the schema hash")
+    var name = r.text("the class")
+    if saved_abi != abi or saved_schema != SCHEMA_HASH:
+        raise Error("ValueError: this " + name + " was saved with C API version " + String(saved_abi) + " and schema "
+            + String(saved_schema) + "; the loaded library has version " + String(abi) + " and schema "
+            + String(SCHEMA_HASH) + ": fit it again")
+    _expect_class(name, expected)
+    _ = r.word("the fitted mark")  # (the inner bytes say it themselves: kept for a reader of the blob alone)
+    var saved_device = r.word("the device")
+    var n = r.count("the inner bytes", 1)
+    var inner = r.take(n, "the inner bytes")
+    var dev = device
+    if dev == ARCHIVE_DEVICE_DEFAULT and (saved_device == ARCHIVE_DEVICE_GPU or saved_device == ARCHIVE_DEVICE_CPU):
+        dev = saved_device
+    var made = meta_model_load(inner, n, dev)
+    if member_host_class(made.record) != name:
+        var held = member_host_class(made.record)
+        _free_made(made)
+        raise Error("ValueError: mojolearn: the state blob names a " + name + " and holds a " + held
+            + " (a damaged blob)")
+    return made^
+
+
+def meta_model_load_as(bytes: Int, length: Int, device: Int, expected: String) raises -> MemberNamed:
+    """mojolearn_model_load with the class the caller loads into (row 21: Python's `load_bytes`, Julia's `load_model`,
+    Go's `loadModel`, Rust's `load_named`, C++'s load each refused a file of another class in its own words; now the
+    core's): the file loaded (`meta_model_load`), then a state of another class freed and refused in words. ""
+    expected: any class (mojolearn_model_load). Once per load; one class compare."""
+    var made = meta_model_load(bytes, length, device)
+    if expected.byte_length() == 0:
+        return made^
+    var held = member_host_class(made.record)
+    if held != expected:
+        _free_made(made)
+        raise _class_refusal(held, expected)
+    return made^
+
+
+def _expect_class(held: String, expected: String) raises:
+    """The state blob's class check, before anything is made (`expected` "" takes any class)."""
+    if expected.byte_length() > 0 and held != expected:
+        raise _class_refusal(held, expected)
+
+
+def _class_refusal(held: String, expected: String) -> Error:
+    """THE ONE REFUSAL of a saved state of another class than the one the caller restores into (rows 15 and 21)."""
+    return Error("TypeError: the model file holds a " + held + ", not a " + expected + ": load it as a " + held
+        + " (its own class's load, or the load of any class)")
+
+
+def meta_clone(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> MemberNamed:
+    """scikit-learn's clone of EVERY state made by name (row 19: Python's `__sklearn_clone__` fell back to its
+    constructor for a META state, refused by `member_host_clone` in words it matched by prefix, and for a state with a
+    param grid or explicit folds, which the plain clone did not carry): a META state, or a state holding a grid or
+    folds, is cloned through THE SETTINGS HAND-OVER (`meta_settings_save` then `meta_archive_load` on the default device,
+    so the state's own `device` setting stands): its class, its settings, each nested estimator made again from its
+    CURRENT settings (what scikit-learn's clone of the nested estimator object makes), its grid and folds; unfitted.
+    Every other state: `member_host_clone` (unchanged: one compare chain more per clone). The CausalLM / parallel forms
+    stay the C entry's (made by name again). Once per clone."""
+    if not record.named():
+        raise Error("ValueError: mojolearn core: a clone is made by the schema: make the state by name")
+    if (plan.family != MEMBER_FAMILY_ENSEMBLE and len(record.grid_keys) == 0 and len(record.fold_train_ends) == 0
+            and len(record.fold_test_ends) == 0):
+        return member_host_clone(record)
+    var bytes = meta_settings_save(plan, record, state)
+    var made = meta_archive_load(Int(bytes.unsafe_ptr()), len(bytes), ARCHIVE_DEVICE_DEFAULT)
+    _ = bytes  # read in place by the load: alive past it
+    return made^
+
+
+def _handover_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[UInt8]:
+    """The fitted state's bytes by `meta_handover_save_into`'s rule (a META or a held family: "mojolearn-meta-1"; a
+    class whose own model file the core writes: that file; any other class: "mojolearn-meta-1" over the state), as a
+    list (the state blob's inner bytes). Once per save."""
+    if plan.family == MEMBER_FAMILY_ENSEMBLE or _held_family(plan.family):
+        return meta_archive_save(plan, record, state)
+    if archive_class_format(record.name).byte_length() > 0:
+        return archive_model_save(plan, record, state)
+    return meta_archive_save(plan, record, state)
+
+
+def _device_word_of(record: MemberSchemaRecord) -> Int:
+    """The state's own `device` setting as ARCHIVE_DEVICE_* ('gpu', 'cpu'; anything else, or no such setting, the
+    default). One scan of the record's few keys, once per save."""
+    for k in range(len(record.keys)):  # small-loop(the named values of one estimator)
+        if record.keys[k] == "device":
+            ref v = record.values[k]
+            if v.kind == SCHEMA_VALUE_TEXT and v.text == "gpu":
+                return ARCHIVE_DEVICE_GPU
+            if v.kind == SCHEMA_VALUE_TEXT and v.text == "cpu":
+                return ARCHIVE_DEVICE_CPU
+            return ARCHIVE_DEVICE_DEFAULT
+    return ARCHIVE_DEVICE_DEFAULT
+
+
+def _state_tagged(bytes: Int, length: Int) -> Bool:
+    """The bytes start with "mojolearn-state1" (16 byte compares)."""
+    if bytes == 0 or length < 16:
+        return False
+    var tag = String(STATE_BLOB_FORMAT)
+    var want = tag.as_bytes()
+    var have = _BytePtr(unsafe_from_address=bytes)
+    for k in range(16):  # small-loop(the tag's 16 bytes)
+        if have[k] != want[k]:
+            return False
+    return True
+
+
+def _drop_state_blob(mut record: MemberSchemaRecord):
+    """A state blob kept on the record by a sizing call of mojolearn_state_save is never a model file's copy: dropped
+    before mojolearn_model_save's protocol reads `save_bytes` (one 16-byte compare per save)."""
+    if _state_tagged(Int(record.save_bytes.unsafe_ptr()), len(record.save_bytes)):
+        record.save_bytes = List[UInt8]()
 
 
 def _tagged(bytes: Int, length: Int) -> Bool:

@@ -967,3 +967,12 @@ checks/native_tests/recipe_data_numpy.mojo	randstreams/sabotage/recipe_numpy_rot
 # bytes' hash (host); verify_recipe's verdict, --against and the tamper test. Caught by test_compare_divergent; the C
 # smoke catches it too (smoke_recipe.h: the tamper test's one-ulp control fails, TAMPER-TEST FAIL)
 checks/native_tests/recipe_data_numpy.mojo	core/sabotage/recipe_compare_same.patch
+# ---- core-state (lane core-state, 2026-12-07): the state blob, the clone of a META, the class-checked restore in core
+# (core/member_meta_archive.mojo meta_state_bytes / meta_state_load / meta_clone / meta_model_load_as)
+# faults-corestate-blob-schema: core/member_meta_archive.mojo:309 meta_state_bytes writes the schema hash plus one (both
+# columns: host bytes); every restore of a blob is refused. Caught by test_fitted_blob_round_trips_bit_for_bit and
+# test_settings_blob_round_trips_unfitted. C smoke: none yet (mojolearn_state_save / _load are WIRING W-CS4)
+checks/native_tests/core_state_check.mojo	core/sabotage/corestate_blob_schema.patch
+# faults-corestate-clone-meta: core/member_meta_archive.mojo:429 meta_clone hands a META state to the plain clone, which
+# refuses it (both columns). Caught by test_meta_clone_is_made_from_settings
+checks/native_tests/core_state_check.mojo	core/sabotage/corestate_clone_meta.patch
