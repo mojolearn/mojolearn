@@ -203,8 +203,27 @@ def test_datetime_f64_seconds() raises:
     var by_month = _refusal(dm, ADMIT_ACCEPT_GIVEN, ADMIT_RANK_1_OR_2, String("X"))
     _require(by_month == "TypeError: X holds float64 date-times of unit 'M': the core takes float64 ticks of W, D, h, "
              + "m, s, ms, us or ns", "a calendar unit: " + by_month)
+    # lane audit-core: the int64 edge exactly (INT64_MAX = 9223372036854775807 ns, INT64_MIN is NaT). Hand-derived:
+    # 9.22e9 s (inside int64, refused by the old +-9.2e9 s bound) -> 9220000000000000000; -9223372036.5 s: floor
+    # -9223372037, fraction 0.5 -> -9223372037000000000 + 500000000 = -9223372036500000000 (above INT64_MIN);
+    # -9223372037 s -> -9223372037000000000, below INT64_MIN + 1: refused as element 3.
+    var edge: List[Float64] = [9.22e9, -9223372036.5]
+    var held_edge = List[UInt64]()
+    var de = _desc(Int(edge.unsafe_ptr()), ADMIT_DTYPE_DATETIME_F64, two, strides, ADMIT_UNIT_S)
+    var ge = admission_array(Int(de.unsafe_ptr()), ADMIT_ACCEPT_GIVEN, ADMIT_RANK_1_OR_2, String("X"), False, False,
+                             held_edge)
+    var pe = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=ge.address)
+    _require(pe[0] == 9220000000000000000 and pe[1] == -9223372036500000000, "the int64 edge, exactly")
+    var past: List[Float64] = [9.22e9, -9223372036.5, -9223372037.0]
+    var three: List[Int] = [3]
+    var dp = _desc(Int(past.unsafe_ptr()), ADMIT_DTYPE_DATETIME_F64, three, strides, ADMIT_UNIT_S)
+    var below = _refusal(dp, ADMIT_ACCEPT_GIVEN, ADMIT_RANK_1_OR_2, String("X"))
+    _require(below == "ValueError: X: a date-time outside int64 nanoseconds (element 3)", "below NaT: " + below)
     _ = held
     _ = held_ns
+    _ = held_edge
+    _ = edge
+    _ = past
     _ = t
     _ = halves
     _ = far
