@@ -535,13 +535,16 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
         if box.stopped:
             raise Error(refusal)  # the admission's words, where the door raised them (:1003)
         slot[].d = d
-        slot[].statistics = box.fitted.statistics.copy()
-        slot[].fill = box.fitted.fill.copy()
+        # care-classical (2026-12-08): the box is this fit's local and dropped at its end, so its fitted words are
+        # MOVED into the state by a swap with the state's (cleared) fields, never copied (were 17 `.copy()` per fit:
+        # the d-word vectors and every step's word lists twice in memory at once)
+        swap(slot[].statistics, box.fitted.statistics)
+        swap(slot[].fill, box.fitted.fill)
         slot[].shared = box.fitted.shared
-        slot[].keep = box.fitted.keep.copy()
-        slot[].empty = box.fitted.empty.copy()
-        slot[].bounds = box.fitted.bounds.copy()
-        slot[].indicator = box.fitted.indicator.copy()
+        swap(slot[].keep, box.fitted.keep)
+        swap(slot[].empty, box.fitted.empty)
+        swap(slot[].bounds, box.fitted.bounds)
+        swap(slot[].indicator, box.fitted.indicator)
         slot[].n_missing = box.fitted.n_missing
         slot[].notices = List[Float64]()
         if not has_member:
@@ -549,15 +552,15 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
             slot[].n_iter = box.fitted.n_iter
             slot[].rng = box.fitted.rng
             slot[].post_step = box.fitted.post_step
-            slot[].seq_j = box.fitted.seq_j.copy()
-            slot[].seq_coef = box.fitted.seq_coef.copy()
-            slot[].seq_inter = box.fitted.seq_inter.copy()
-            slot[].post_has_nbl = box.fitted.post_has_nbl.copy()
-            slot[].post_nbl = box.fitted.post_nbl.copy()
-            slot[].post_sig = box.fitted.post_sig.copy()
-            slot[].post_al = box.fitted.post_al.copy()
-            slot[].post_means = box.fitted.post_means.copy()
-            slot[].post_side = box.fitted.post_side.copy()
+            swap(slot[].seq_j, box.fitted.seq_j)
+            swap(slot[].seq_coef, box.fitted.seq_coef)
+            swap(slot[].seq_inter, box.fitted.seq_inter)
+            swap(slot[].post_has_nbl, box.fitted.post_has_nbl)
+            swap(slot[].post_nbl, box.fitted.post_nbl)
+            swap(slot[].post_sig, box.fitted.post_sig)
+            swap(slot[].post_al, box.fitted.post_al)
+            swap(slot[].post_means, box.fitted.post_means)
+            swap(slot[].post_side, box.fitted.post_side)
         elif len(box.fitted.keep) < 2:
             # scikit-learn's edge case (:1017-1025): n_iter_ = 0, no step, the initial imputation
             slot[].n_iter = 0
@@ -569,12 +572,14 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
             slot[].n_iter = box.fit.n_iter
             slot[].rng = box.fit.rng
             slot[].post_step = 0
-            slot[].step_states = box.fit.states.copy()
+            # moved by swap (care-classical): `box.fit.states` is left holding the state's cleared list (empty after
+            # `_drop_fit`), so the finally's `iterimp_member_free` frees nothing, as before
+            swap(slot[].step_states, box.fit.states)
             box.fit.states = List[Int]()  # this state's now
-            slot[].step_j = box.fit.seq_j.copy()
-            slot[].step_nbl = box.fit.seq_nbl.copy()
-            slot[].step_classes = box.fit.classes.copy()
-            slot[].notices = box.fit.notices.copy()  # the steps' fit notices, in step order (:1040)
+            swap(slot[].step_j, box.fit.seq_j)
+            swap(slot[].step_nbl, box.fit.seq_nbl)
+            swap(slot[].step_classes, box.fit.classes)
+            swap(slot[].notices, box.fit.notices)  # the steps' fit notices, in step order (:1040)
         slot[].out_cols = box.out.cols
         if call[].fit_output == MEMBER_OP_TRANSFORM:
             _write(call, box.out)  # fit_transform: the fit's own imputation (:1008, :1042)
