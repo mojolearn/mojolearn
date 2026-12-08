@@ -8,7 +8,7 @@ The classes are the twins of the generated table docs/api/sklearn_twins.json
 same names; `test_the_table_and_the_checked_classes_agree` fails when they
 drift. The instances, the expected failures (check name and reason, every
 entry explicit) and the per-check instances are the ones
-bindings/mojolearn/tests/test_sklearn_compat.py defines, imported from there so
+tests/api/test_sklearn_compat.py defines, imported from there so
 that there is one list: `_make` (scikit-learn's own small test parameters),
 `_expected_failed_checks` and `_instance_for_check`. The classes this file
 cannot check are listed in NOT_CHECKED with their reason.
@@ -28,15 +28,9 @@ pytest.importorskip("numpy")
 pytest.importorskip("sklearn")
 pytest.importorskip("mojolearn_capi")
 
-# GAP (lane old-python-tools, 2026-12-08): the instance, expected-failure and per-check lists this file reads are
-# defined in the OLD package's test module (bindings/mojolearn/tests/test_sklearn_compat.py, over
-# mojolearn._mode / mojolearn._sklearn_modules), which nothing may import. Until they are moved into this directory
-# over `mojolearn_capi`, the module refuses to run rather than routing to the old package.
-pytest.skip("GAP: the scikit-learn check lists (_make, _expected_failed_checks, _instance_for_check, "
-            "FLOAT32_ONLY, NOT_SKLEARN_STYLE, UNVERIFIED, SHARED_NAMES) are not yet moved off the old package's "
-            "bindings/mojolearn/tests/test_sklearn_compat.py onto mojolearn_capi", allow_module_level=True)
-
-C = None  # the moved lists module (over mojolearn_capi) goes here
+# lane old-python-core r3: the lists moved with their module to tests/api/test_sklearn_compat.py over `mojolearn_capi`
+# (the old package's copy is deleted); pytest puts this directory on sys.path (no __init__.py here).
+import test_sklearn_compat as C  # noqa: E402
 
 TABLE = Path(__file__).resolve().parents[2] / "docs" / "api" / "sklearn_twins.json"
 TWINS = sorted(json.loads(TABLE.read_text(encoding="utf-8"))["classes"])
