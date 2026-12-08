@@ -345,6 +345,9 @@ def evidence_document(r: VerifyRun) raises -> String:
         json_put(doc, cell, String("digest"), json_add_string(doc, r.outcomes[i].digest))
         json_put(doc, cell, String("expected"), json_add_string(doc, r.outcomes[i].expected))
         json_put(doc, cell, String("text"), json_add_string(doc, r.outcomes[i].text))
+        # lane fixtures-fast round 2: the lane's wall time (VerifyOutcome.ns); never in the commitment (`commitment_of`
+        # names its fields) nor in a comparison
+        json_put(doc, cell, String("ns"), json_add_int(doc, r.outcomes[i].ns))
         json_push(doc, cells, cell)
     json_put(doc, root, String("cells"), cells)
     var c = _counts_of(r)
@@ -366,6 +369,15 @@ def _env_line() -> String:
             + "  schema " + String(SCHEMA_HASH))
 
 
+def _ms_text(ns: Int) -> String:
+    """`ns` nanoseconds as milliseconds with three decimals ("12.345"), integers only (no float formatting)."""
+    var us = ns // 1000
+    var frac = String(us % 1000)
+    while frac.byte_length() < 3:  # small-loop(at most two pad digits)
+        frac = String("0") + frac
+    return String(us // 1000) + "." + frac
+
+
 def _run_lines(r: VerifyRun, smoke: Bool) raises -> List[String]:
     """The human report: the environment line, one line per lane that did not match, the counts, the verdict."""
     var lines = List[String]()
@@ -382,12 +394,23 @@ def _run_lines(r: VerifyRun, smoke: Bool) raises -> List[String]:
             line += "  reference " + r.outcomes[i].expected
         if r.outcomes[i].text.byte_length() > 0:
             line += "  " + r.outcomes[i].text
+        line += "  ms " + _ms_text(r.outcomes[i].ns)  # lane fixtures-fast round 2 (additive, last)
         lines.append(line^)
     var c = _counts_of(r)
     var counts = String("lanes ") + String(len(r.lanes)) + ": matched " + String(c.matched) + ", differs "
     counts += String(c.differs) + ", owed " + String(c.owed) + ", refused " + String(c.refused)
     counts += ", not on this column " + String(c.not_on_column) + ", unstable " + String(c.unstable)
     lines.append(counts^)
+    # lane fixtures-fast round 2: the lanes' summed wall time and the slowest lane (each lane's own clock)
+    var total = 0
+    var slowest = -1
+    for i in range(len(r.outcomes)):  # small-loop(the run's lanes)
+        total += r.outcomes[i].ns
+        if slowest < 0 or r.outcomes[i].ns > r.outcomes[slowest].ns:
+            slowest = i
+    if slowest >= 0:
+        lines.append(String("time ") + _ms_text(total) + " ms over " + String(len(r.outcomes)) + " lanes, slowest "
+            + lane_names[r.lanes[slowest]] + " " + _ms_text(r.outcomes[slowest].ns) + " ms")
     if smoke:
         # the old --smoke: a lane this box can run but cannot judge (OWED) ran twice; SMOKE is never VERIFIED
         lines.append(String("SMOKE: ") + String(c.owed) + " lanes with no reference ran twice to the same bits, "

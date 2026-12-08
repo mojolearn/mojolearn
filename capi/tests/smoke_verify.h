@@ -94,6 +94,9 @@ typedef struct {
     char *lane, *digest, *expected, *text;
     int64_t lane_bytes, digest_bytes, expected_bytes, text_bytes;
     int64_t *kind, *outcome;
+    /* lane fixtures-fast round 2: each lane's wall time in nanoseconds (field "ns"; NULL from a library without it) */
+    int64_t *ns;
+    int64_t n_ns;
 } verify_report;
 
 static int verify_report_read(int64_t result, verify_report *r) {
@@ -112,7 +115,18 @@ static int verify_report_read(int64_t result, verify_report *r) {
           (long long)n_lane, (long long)n_kind, (long long)n_outcome, (long long)n_digest, (long long)n_expected,
           (long long)n_text);
     r->n = n_lane;
+    /* the lanes' times: optional (a report without the field prints no times); never part of a verdict */
+    r->ns = verify_ints(result, "ns", &r->n_ns);
+    if (r->ns != NULL && r->n_ns != n_lane) {
+        free(r->ns);
+        r->ns = NULL;
+    }
     return whole;
+}
+
+/* lane i's wall time in milliseconds, -1 when the report has none */
+static double verify_ms(const verify_report *r, int64_t i) {
+    return (r->ns != NULL && i < r->n_ns) ? (double)r->ns[i] / 1.0e6 : -1.0;
 }
 
 static void verify_report_free(verify_report *r) {
@@ -122,6 +136,7 @@ static void verify_report_free(verify_report *r) {
     free(r->text);
     free(r->kind);
     free(r->outcome);
+    free(r->ns);
 }
 
 /* one lane run alone (flags 0 or TAMPER): its outcome and digest (65 bytes); 1 when the run answered one row */
@@ -187,6 +202,8 @@ static void verify_every_lane(void) {
     }
     CHECK(r.n == count, "the verify report has %lld rows for %lld lanes", (long long)r.n, (long long)count);
     int64_t tally[5] = {0, 0, 0, 0, 0};
+    double total_ms = 0.0, slowest_ms = -1.0;
+    int64_t slowest = -1;
     for (int64_t i = 0; i < r.n; i++) {
         const char *lane = verify_text_at(r.lane, r.lane_bytes, i);
         const char *digest = verify_text_at(r.digest, r.digest_bytes, i);
@@ -200,8 +217,22 @@ static void verify_every_lane(void) {
         OK(mojolearn_verify_name(i, name, (int64_t)sizeof name, &length, &kind));
         CHECK(!strcmp(name, lane) && kind == r.kind[i], "report row %lld names %s (kind %lld), lane %lld is %s (kind "
               "%lld)", (long long)i, lane, (long long)r.kind[i], (long long)i, name, (long long)kind);
-        printf("capi_smoke: verify lane %s kind %lld outcome %s digest %s expected %s\n", lane, (long long)r.kind[i],
-               verify_outcome_word(outcome), digest[0] ? digest : "-", expected[0] ? expected : "-");
+        /* lane fixtures-fast round 2: " ms <t>" after the fields gen_verify_table.py --record reads (its pattern is
+           unanchored at the end); tools/ops/verify_fixture_cost.py --times ranks the lanes by it */
+        double ms = verify_ms(&r, i);
+        if (ms >= 0.0) {
+            total_ms += ms;
+            if (ms > slowest_ms) {
+                slowest_ms = ms;
+                slowest = i;
+            }
+            printf("capi_smoke: verify lane %s kind %lld outcome %s digest %s expected %s ms %.3f\n", lane,
+                   (long long)r.kind[i], verify_outcome_word(outcome), digest[0] ? digest : "-",
+                   expected[0] ? expected : "-", ms);
+        } else {
+            printf("capi_smoke: verify lane %s kind %lld outcome %s digest %s expected %s\n", lane, (long long)r.kind[i],
+                   verify_outcome_word(outcome), digest[0] ? digest : "-", expected[0] ? expected : "-");
+        }
         CHECK(outcome != MOJOLEARN_VERIFY_OUTCOME_DIFFERS, "verify lane %s DIFFERS: digest %s, reference %s", lane,
               digest, expected);
         CHECK(outcome != MOJOLEARN_VERIFY_OUTCOME_REFUSED, "verify lane %s was refused: %s", lane, text);
@@ -222,6 +253,10 @@ static void verify_every_lane(void) {
     printf("capi_smoke: verify %lld lanes: %lld matched, %lld differ, %lld owed, %lld refused, %lld not on this column\n",
            (long long)r.n, (long long)tally[0], (long long)tally[1], (long long)tally[2], (long long)tally[3],
            (long long)tally[4]);
+    if (slowest >= 0)
+        printf("capi_smoke: verify time %.3f ms over %lld lanes (each lane's own clock; the parallel run's wall time is "
+               "less), slowest %s %.3f ms\n", total_ms, (long long)r.n, verify_text_at(r.lane, r.lane_bytes, slowest),
+               slowest_ms);
     /* lane AUDIT-VERIFY: OWED never reads as a pass. The part does not fail on it (a missing reference in a round is
        RECORD OWED, never a red: AGENTS.md "RELEASE-ONLY WORK"), and it says in words that those lanes were not verified */
     if (tally[2] > 0)
