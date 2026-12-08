@@ -122,6 +122,14 @@ struct CausalHeadCall(Movable):
                              self.no_floats)
             _ = C.table_call(self.lin, CAUSAL_LIN_GEMM_INT15, self.gemm_addresses, self.head_words, self.no_floats)
 
+    def target(mut self, logits: Int):
+        """Point the head's output at `logits` (lane causal-routes: a head kept across calls, transformer/
+        causal_lm_core.mojo `CausalForwardPlan`, writes each call's own logits)."""
+        if self.packed:
+            self.gemm_addresses[0] = logits
+        else:
+            self.linear_addresses[0] = logits
+
 
 def causal_lm_decode_done(produced: Int, max_new: Int, finished: List[Bool]) -> Bool:
     """The stream's stop test (`GenerationHandle.done`): the token budget is
