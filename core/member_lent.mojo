@@ -100,6 +100,10 @@ comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime LENT_MIN_ELEMENTS = 64
 #: A matrix_words header's given word for a LENT matrix (1.0 a packed one, 0.0 absent).
 comptime MEMBER_LENT_GIVEN = Float64(2.0)
+#: Lane leftovers-b (wiring-rows doubt G11 W7): added to the given word of an NN_BLOCK state piece the caller gave as a
+#: VECTOR (rank 1: 11.0 packed, 12.0 lent), so the state answers that piece in the caller's flat shape, as origin/main's
+#: state object held the caller's array (mamba/nn_block_member.mojo `_state_piece_shape`). NN_BLOCK only.
+comptime MEMBER_GIVEN_FLAT = Float64(10.0)
 #: The tail words a lent count_tail or matrix_words value takes: its address's Int64 bits.
 comptime MEMBER_LENT_TAIL_WORDS = 1
 

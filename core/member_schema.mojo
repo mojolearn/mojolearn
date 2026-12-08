@@ -72,7 +72,7 @@ from core.member_families import MEMBER_FAMILY_XLINEAR  # parity-main G19: the d
 from core.member_families import MEMBER_FAMILY_NN_BLOCK  # lane parity-wiring (PW-4): float32 pieces lent in place
 from core.member_lent import (  # lane LENT (decision (q)): the lent array view, read in place
     lent_is, lent_len, lent_f64_ptr, lent_owned, lent_final, lent_family_reads, lent_address_word, lent_differs,
-    lent_same, MEMBER_LENT_GIVEN, lent_f32_source,
+    lent_same, MEMBER_LENT_GIVEN, lent_f32_source, MEMBER_GIVEN_FLAT,
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.member_schema_types import (
@@ -1319,7 +1319,8 @@ def _array_pack(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, mut sink
         # member, which reads it in place (mamba/nn_block_member.mojo `piece_ptr`); the header says given 2.0 and the
         # tail word holds the address, as a float64 lent matrix's does
         var cols32 = value.cols if value.cols > 0 else count
-        _put_at(sink, p.index, MEMBER_LENT_GIVEN)
+        # (lane leftovers-b: a vector piece says so, MEMBER_GIVEN_FLAT: the state answers it flat, as given)
+        _put_at(sink, p.index, MEMBER_LENT_GIVEN + (MEMBER_GIVEN_FLAT if value.cols == 0 else 0.0))
         _put_at(sink, p.index + 1, Float64(count // cols32 if cols32 > 0 else 0))
         _put_at(sink, p.index + 2, Float64(cols32))
         sink.words.append(lent_address_word(f32_at))
@@ -1331,7 +1332,10 @@ def _array_pack(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, mut sink
         # not made (audit-p3-m-mix S3: once per fit stage per array, up to k*d*d floats of a precisions_init)
         return
     if p.pack == SCHEMA_PACK_MATRIX_WORDS:
-        _put_at(sink, p.index, MEMBER_LENT_GIVEN if lends else 1.0)
+        # (lane leftovers-b, wiring-rows doubt G11 W7: an NN_BLOCK state piece given as a vector says so in its given
+        # word, MEMBER_GIVEN_FLAT; every other family's header is unchanged)
+        var flat = MEMBER_GIVEN_FLAT if (value.cols == 0 and e.family == MEMBER_FAMILY_NN_BLOCK) else 0.0
+        _put_at(sink, p.index, (MEMBER_LENT_GIVEN if lends else 1.0) + flat)
         _put_at(sink, p.index + 1, Float64(rows))
         _put_at(sink, p.index + 2, Float64(cols))
         if lends:
