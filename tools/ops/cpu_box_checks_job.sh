@@ -3,42 +3,42 @@
 # rented CPU box (tools/cpu_central.sh check), every group at once across all the box's cores (lane fx-cpu-box-checks,
 # 2026-11-19; Andrew: "why are we waiting on things? we use runpod?": a GitHub run waited 40 minutes for runners).
 #
-#   suite parse   every release host group and `identical` device group parsed and elaborated (host-parse, device-parse)
-#         native  the CPU column's native checks: one build of the column's TestSuite group programs, then every check
+#   suite native  the CPU column's native checks: one build of the column's TestSuite group programs, then every check
 #         tools   tools/run_tool_tests.sh, every tool test file
-#         all     the three
+#         all     the two
+# (suite parse, every release host and `identical` device group of the old Python package's merged bindings parsed and
+# elaborated, went with those bindings, old-python-core r3, held at 59f6732427.)
 # The sha and suite also come from CPU_CHECK_SHA / CPU_CHECK_SUITE (tools/cpu_central.sh check passes them as --env);
 # NC_FILTER (`%` reads as `*`) and NC_TIMEOUT as in native-checks.yml's filter and timeout.
 #
 # NO SECOND COPY OF THE CHECK LOGIC. Each unit calls what the workflows call: tools/ops/native_checks_steps.sh plan,
-# parse-group, build, shard, summary and verdict (native-checks.yml calls the same steps), and the ref's own
+# build, shard and summary (native-checks.yml calls the same steps), and the ref's own
 # tools/run_tool_tests.sh (tool-tests.yml). The steps script is read from THIS script's tree (the box's tools tree,
 # /root/mojolearn), as the workflow reads it from its own commit, so an older sha is checked the same way.
 #
-# PARALLEL PLAN (AGENTS.md hard rules: 100 percent of rented CPU; parallel by default). The units are independent: every
-# parse group, the checks build, the check slices (dealt from the plan once the build passes) and the tool tests. They
+# PARALLEL PLAN (AGENTS.md hard rules: 100 percent of rented CPU; parallel by default). The units are independent: the
+# checks build, the check slices (dealt from the plan once the build passes) and the tool tests. They
 # run at once, admitted by MEMORY through tools/ops/box_mem_sched.sh: a unit starts when the box-wide reservations
 # (every concurrent check job on the box shares one ledger, $CPU_CHECKS_HOME/ledger) plus its estimate fit in 85 percent
 # of the allocation's memory; a unit that does not fit WAITS until memory frees (2026-11-20: six checks queued behind
 # cpc1-0001 each ended in a minute with every unit "no result"); a unit larger than the budget runs when nothing else is
 # reserved, and only one larger than the whole allocation is "cannot fit: needs N GiB of M". A compile unit runs ONE
-# compiler thread since 2026-12-06 (AGENTS.md "Compiles": -j 1, so the parse groups and the TestSuite group builds fill
-# the cores side by side; native_testsuite.sh packs its own groups up to the cores), and run_tool_tests.sh workers =
+# compiler thread since 2026-12-06 (AGENTS.md "Compiles": -j 1, so the TestSuite group builds fill the cores side by
+# side; native_testsuite.sh packs its own groups up to the cores), and run_tool_tests.sh workers =
 # cores, so memory, not cores, bounds the count. Estimates are MEASURED (at two or more threads before 2026-12-06;
 # that a one-thread unit peaks no higher is an ASSUMPTION until this job's first one-thread run records the units'
 # peaks, tools/build_sizing.py): each unit
 # runs under /usr/bin/time -v and its peak RSS goes to $CPU_CHECKS_HOME/peaks.tsv; the next job takes the largest of the
 # last three of each class;
-# until a group has a measurement: host parse 8 GiB, device parse 12 GiB (the release recorded 10-12.5), checks build
-# 40 GiB (the GPU column's build peaked at 43 GB), a check 2 GiB (largest 1.64 GB), a tool test file 0.5 GiB x cores.
-# Order: the checks build first (it gates every check), then device groups, host groups, tool tests; the check slices
+# until a unit has a measurement: checks build 40 GiB (the GPU column's build peaked at 43 GB), a check 2 GiB (largest
+# 1.64 GB), a tool test file 0.5 GiB x cores.
+# Order: the checks build first (it gates every check), then the tool tests; the check slices
 # go to the front when the build passes. Busy cores of total are printed every minute and in SUMMARY.md.
 #
 # Results ($MOJOLEARN_RESULTS_DIR, persisted to R2 by tools/box_persist_run.sh): SUMMARY.md (line 3: checks: N passed: N
 # failed: N not run: N; line 4: result: green | red: ...; lines 5-7: verdict compile|native|tools: green (N) | red: ...
 # | not in this suite, so a compile result reads apart from red tool tests; then each part, the first error per failed
-# group and the reason per unit not run),
-# parse/<host|device>-parse-<key>/ (the parse step's log, result and memory files), native/ (results, logs, SUMMARY.md,
+# group and the reason per unit not run), native/ (results, logs, SUMMARY.md,
 # REPORT.txt), tools/ (run_tool_tests.sh's logs and SUMMARY.txt), logs/<unit>.log, time/<unit>.txt, busy_cores.txt.
 # Exit 0 when everything passed, 1 when anything failed, 3 when nothing failed but something was not run (or nothing was
 # checked), 2 on a setup failure.
@@ -52,9 +52,9 @@ BASE=${CPU_CHECKS_HOME:-/root/cpu-checks}
 SRC=$BASE/src
 PRE=0; [ "${1:-}" = --preflight ] && { PRE=1; shift; }
 SHA=${1:-${CPU_CHECK_SHA:-}}; SUITE=${2:-${CPU_CHECK_SUITE:-all}}
-usage() { echo "usage: cpu_box_checks_job.sh <40-hex sha> [parse|native|tools|all]" >&2; exit 2; }
+usage() { echo "usage: cpu_box_checks_job.sh <40-hex sha> [native|tools|all]" >&2; exit 2; }
 [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || usage
-case "$SUITE" in parse|native|tools|all) ;; *) usage ;; esac
+case "$SUITE" in native|tools|all) ;; *) usage ;; esac
 export PATH="/root/.pixi/bin:$PATH"
 
 if [ "$PRE" = 1 ]; then
@@ -70,7 +70,7 @@ fi
 . "$TOOLS/tools/ops/box_cores_lib.sh"
 RES=${MOJOLEARN_RESULTS_DIR:?cpu_box_checks_job.sh needs MOJOLEARN_RESULTS_DIR (set by tools/box_persist_run.sh)}
 mkdir -p "$RES" && RES="$(cd "$RES" && pwd)"
-mkdir -p "$RES/logs" "$RES/time" "$RES/rc" "$RES/parse" "$RES/native" "$BASE/ledger" "$BASE/wt"
+mkdir -p "$RES/logs" "$RES/time" "$RES/rc" "$RES/native" "$BASE/ledger" "$BASE/wt"
 TAG=$(basename "$RES")
 say() { echo "[$(date -u +%H:%M:%S) cpu-box-checks] $*"; }
 FILTER=${NC_FILTER:-*}; FILTER=${FILTER//%/*}
@@ -95,15 +95,14 @@ pixi install --locked -e default > "$RES/logs/pixi-install.log" 2>&1 \
 [ -x "$WT/.pixi/envs/default/bin/python3" ] && export PATH="$WT/.pixi/envs/default/bin:$PATH"
 
 # ---- plan (the workflow's plan step) ----
-case "$SUITE" in parse) IN_SUITE="host-parse" ;; native) IN_SUITE=checks ;; *) IN_SUITE=all ;; esac
+case "$SUITE" in native) IN_SUITE=checks ;; *) IN_SUITE=all ;; esac
 if [ "$SUITE" != tools ]; then
     IN_SUITE=$IN_SUITE IN_FILTER=$FILTER IN_COLUMN=cpu bash "$STEPS" plan > "$RES/logs/plan.log" 2>&1 \
         || { say "plan failed: $(tail -n 5 "$RES/logs/plan.log")"; exit 2; }
-    mkdir -p "$RES/plan"; cp plan.json planned.txt host.json device.json "$RES/plan/"
-    [ "$SUITE" = all ] || [ "$SUITE" = native ] || : > "$RES/plan/planned.txt"
+    mkdir -p "$RES/plan"; cp plan.json planned.txt "$RES/plan/"
 fi
-DO_NATIVE=0; DO_PARSE=0; DO_TOOLS=0
-case "$SUITE" in native) DO_NATIVE=1 ;; parse) DO_PARSE=1 ;; tools) DO_TOOLS=1 ;; all) DO_NATIVE=1; DO_PARSE=1; DO_TOOLS=1 ;; esac
+DO_NATIVE=0; DO_TOOLS=0
+case "$SUITE" in native) DO_NATIVE=1 ;; tools) DO_TOOLS=1 ;; all) DO_NATIVE=1; DO_TOOLS=1 ;; esac
 
 # ---- the units: name<TAB>class<TAB>estimate kB; the command is built by run_unit from the name ----
 GIB=1048576
@@ -117,20 +116,9 @@ peak_src() {  # <class>: where its estimate comes from
 }
 QUEUE=()      # pending unit lines, in start order
 [ "$DO_NATIVE" = 1 ] && [ -s "$RES/plan/planned.txt" ] && QUEUE+=("build-cpu	build-cpu	$(peak_of build-cpu $(( 40 * GIB )))")
-if [ "$DO_PARSE" = 1 ]; then
-    while IFS=$'\t' read -r key; do
-        [ -n "$key" ] && QUEUE+=("device-parse-$key	device-parse-$key	$(peak_of "device-parse-$key" $(( 12 * GIB )))")
-    done < <(python3 -c 'import json;[print(e["key"]) for e in json.load(open("device.json"))]')
-    while IFS=$'\t' read -r key; do
-        [ -n "$key" ] && QUEUE+=("host-parse-$key	host-parse-$key	$(peak_of "host-parse-$key" $(( 8 * GIB )))")
-    done < <(python3 -c 'import json;[print(e["key"]) for e in json.load(open("host.json"))]')
-fi
 TT_PEAK=$(peak_of tool-test-file $(( GIB / 2 )))
 [ "$DO_TOOLS" = 1 ] && QUEUE+=("tools	tool-test-file	$(( TT_PEAK * CORES ))")
 
-matrix_field() {  # <host|device> <key> <field>
-    python3 -c 'import json,sys;print(next(e[sys.argv[3]] for e in json.load(open(sys.argv[1] + ".json")) if e["key"] == sys.argv[2]))' "$@"
-}
 # run_unit <name>: starts the unit in the background FROM THIS SHELL (UNIT_PID), so this shell reaps it (a container's
 # pid 1 may not reap an orphan, and kill -0 answers for a zombie); the unit is over when $RES/rc/<name> exists
 run_unit() {
@@ -146,10 +134,6 @@ run_unit() {
         shard-*)
             cmd=(env TASKS="$(cat "$RES/plan/$name.tasks")" NC_OUT="$RES/native" NC_BIN="$WT/bin" IN_COLUMN=cpu
                  IN_TIMEOUT="${NC_TIMEOUT:-900}" bash "$STEPS" shard) ;;
-        host-parse-*|device-parse-*)
-            local kind=${name%%-parse-*} key=${name#*-parse-}
-            cmd=(env KIND="$kind" KEY="$key" STEM="$(matrix_field "$kind" "$key" stem)" MEMBERS="$(matrix_field "$kind" "$key" members)"
-                 PARSE_OUT="$RES/parse/$name" PARSE_LIMIT_SECONDS="${PARSE_LIMIT_SECONDS:-3600}" bash "$STEPS" parse-group) ;;
         tools)
             # tool-tests.yml checks out the whole history (fetch-depth 0) and installs the test env; then the ref's own
             # tools/run_tool_tests.sh with one worker per core
@@ -237,8 +221,8 @@ done > "$RES/peaks.tsv"
 # Three outcomes, never folded: PASSED, FAILED (it ran and failed; its first error is listed) and NOT RUN (it never ran
 # or left no result: cannot fit, the build it needs failed, or the job was cut short; its reason is listed).
 TOTAL=0; PASSED=0; FAILED=0; NOTRUN=0; PARTS=(); FIRST=(); NOTRUN_WHY=()
-# Per-part counts for the three verdict lines (lane fx-box-tooltests, 2026-11-20): compile = build-cpu and the host
-# and device parse groups; native = the native checks; tools = the tool tests. A lane's compile result stays readable
+# Per-part counts for the three verdict lines (lane fx-box-tooltests, 2026-11-20): compile = build-cpu; native = the
+# native checks; tools = the tool tests. A lane's compile result stays readable
 # when only the tool tests are red. "" = the part is not in this suite.
 CT=""; CF=0; CN=0; NT=""; NF=0; NN=0; TT=""; TF=0; TN=0
 why_not_run() {  # <unit>: the reason a unit has no result
@@ -291,28 +275,6 @@ if [ "$DO_NATIVE" = 1 ]; then
         NOTRUN_WHY+=("- native checks: the summary step left no counts ($(first_error "$RES/logs/native-summary.log"))")
     fi
     while IFS= read -r g; do FIRST+=("- native $g"); done < <(grep '^## ' "$RES/native/REPORT.txt" 2> /dev/null | head -n 15 | cut -c4-240)
-fi
-if [ "$DO_PARSE" = 1 ]; then
-    for kind in host device; do
-        n=0; p=0; f=0; r0=0
-        while IFS= read -r key; do
-            [ -n "$key" ] || continue
-            n=$(( n + 1 )); u="$kind-parse-$key"
-            r="$RES/parse/$u/result-$key.txt"
-            k=$(sed -n 's/.*kind=\([a-z]*\).*/\1/p' "$r" 2> /dev/null)
-            if [ "$k" = pass ]; then p=$(( p + 1 ))
-            elif [ -n "$k" ] || [ -f "$RES/rc/$u" ]; then   # it ran: a non-pass result, or no result at all
-                f=$(( f + 1 )); FIRST+=("- $u (${k:-no result, rc $(cat "$RES/rc/$u" 2> /dev/null)}): $(first_error "$RES/parse/$u/$key.log" "$RES/logs/$u.log")")
-            else
-                r0=$(( r0 + 1 )); NOTRUN_WHY+=("- $u: $(why_not_run "$u")")
-            fi
-        done < <(python3 -c 'import json,sys;[print(e["key"]) for e in json.load(open(sys.argv[1]))]' "$RES/plan/$kind.json")
-        TOTAL=$(( TOTAL + n )); PASSED=$(( PASSED + p )); FAILED=$(( FAILED + f )); NOTRUN=$(( NOTRUN + r0 ))
-        CT=$(( ${CT:-0} + n )); CF=$(( CF + f )); CN=$(( CN + r0 ))
-        PARTS+=("$kind-parse: $n groups, $p passed, $f failed, $r0 not run")
-    done
-    DEVICE_MATRIX=$(cat "$RES/plan/device.json") RETRY_MATRIX='[]' PARSE_DIR="$RES/parse" bash "$STEPS" verdict \
-        > "$RES/parse/device-verdict.md" 2>&1
 fi
 if [ "$DO_TOOLS" = 1 ]; then
     tt=$(grep -m 1 '^TOOL-TESTS ' "$RES/logs/tools.log" 2> /dev/null)
