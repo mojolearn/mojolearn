@@ -34,6 +34,7 @@ from std.sys.compile import is_defined
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.ctx_key import ctx_cache_key, ctx_cache_find, ctx_cache_lock, ctx_cache_unlock, CTX_CACHE_RESERVE
+from core.ctx_key import ctx_cache_full, CTX_CACHE_FULL_TEXT
 from core.step_phase import step_count_device_alloc, step_count_sync
 from gemm.neural_dispatch import (
     identical_gemm,
@@ -96,6 +97,9 @@ def _mamba_ws_slot(
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](g[].lock.unsafe_ptr())
     ctx_cache_lock(word)
     si = ctx_cache_find(g[].ids, key)
+    if si < 0 and ctx_cache_full(len(g[].ids)):
+        ctx_cache_unlock(word)  # lane concurrency: never append past the reserve (core/ctx_key.mojo)
+        raise Error(CTX_CACHE_FULL_TEXT)
     if si < 0:
         g[].bufs.append(made^)
         g[].ids.append(key)  # after its buffer (core/ctx_key.mojo)
