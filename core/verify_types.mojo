@@ -19,6 +19,15 @@ comptime VERIFY_OUTCOME_DIFFERS = 1        # its digest differs from the recorde
 comptime VERIFY_OUTCOME_OWED = 2           # no reference recorded yet: never a pass (its digest is reported)
 comptime VERIFY_OUTCOME_REFUSED = 3        # the lane did not run to a digest: its refusal in `text` (a FAIL)
 comptime VERIFY_OUTCOME_NOT_ON_COLUMN = 4  # the estimator / function has kernels on a GPU column only, and this is the CPU
+# lane core-verify-commands (2026-12-07; the old `identity --repeats` / `verify --repeats`, `verify --smoke`'s "the same
+# bits both times"): two runs of the lane on this column gave two digests (a FAIL: the lane moves on this box); its
+# `digest` the first run's, its text the second's. Never written by a run of one repeat.
+comptime VERIFY_OUTCOME_UNSTABLE = 5
+#: the outcome words, in VERIFY_OUTCOME_* order (the evidence document's and the old commands' verdict words)
+comptime VERIFY_OUTCOME_WORDS = "MATCHED\nDIFFERS\nOWED\nREFUSED\nNOT_ON_COLUMN\nUNSTABLE"
+#: lane core-verify-commands: the most a selected run repeats each lane (the old `--repeats`; two already catch a lane
+#: that moves on this box)
+comptime VERIFY_REPEATS_MAX = 8
 
 #: how a lane's fixture is handed to its fit (tools/ops/gen_member_schema.py FIT_FORMS; capi/tests/conformance.h
 #: MOJOLEARN_CONFORMANCE_FIT_*; capi/tests/capi_smoke.c `case_fit_of` reads the same words)
@@ -254,6 +263,17 @@ struct VerifyLane(Movable):
     var file_texts: List[String]
     var state_fields: List[String]
     var after: List[VerifyCall]
+    # lane core-verify-commands (2026-12-07): `same_as` names ANOTHER lane whose digest this lane's must equal IN THE
+    # SAME RUN (the old verify commands' properties: a resumed checkpoint ends where the uninterrupted run ends, a
+    # reloaded program answers what the saved one answered): a run that gives two digests reports this lane DIFFERS
+    # (its text names the other lane), whatever the references say; "" none (every lane before this lane). Written by
+    # the generator from a lane's "same_as" key (WIRING W-VC2).
+    var same_as: String
+    # lane core-verify-commands: THE BUMP, how many units the tamper adds to the lane's first input word (its raw
+    # little-endian word + bump; 1 the tamper's one ULP). A challenge run (the old `verify --challenge`) sets it from
+    # the challenge (core/verify_documents.mojo `verify_challenge_bump`: 1 .. 255), so its tampered digests are a fixture
+    # neither party chose; every other run leaves it 1. Never written by the generator.
+    var bump: Int
 
     def __init__(out self, var name: String, kind: Int, var expected: String, gpu_only: Bool):
         self.name = name^
@@ -297,6 +317,8 @@ struct VerifyLane(Movable):
         self.file_texts = List[String]()
         self.state_fields = List[String]()
         self.after = List[VerifyCall]()
+        self.same_as = String("")
+        self.bump = 1
 
     def builds(self) -> Bool:
         """The lane makes other states first, or hands its state a grid, or runs several calls, or writes its shard
