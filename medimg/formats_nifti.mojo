@@ -189,7 +189,7 @@ def _unknown(path: String) -> Error:
 def nifti_open(path: String) raises -> NiftiFile:
     """The file at `path` parsed (module note, READ); refused in nibabel's words."""
     var f = NiftiFile()
-    var header_path = path
+    var header_path = path.copy()
     var image_path = String("")
     if mi_ends_with(path, ".hdr") or mi_ends_with(path, ".hdr.gz"):
         f.pair = True
@@ -197,7 +197,7 @@ def nifti_open(path: String) raises -> NiftiFile:
             path, ".hdr", ".img")
     elif mi_ends_with(path, ".img") or mi_ends_with(path, ".img.gz"):
         f.pair = True
-        image_path = path
+        image_path = path.copy()
         header_path = _swap_ext(path, ".img.gz", ".hdr.gz") if mi_ends_with(path, ".img.gz") else _swap_ext(
             path, ".img", ".hdr")
     elif not (mi_ends_with(path, ".nii") or mi_ends_with(path, ".nii.gz")):
@@ -565,7 +565,7 @@ def nifti_fill(f: NiftiFile, v: MiVolume, dst: Int):
 def nii_dtype_code(text: String) raises -> Int:
     """numpy's dtype spelling (a name, or its type code with an optional byte-order mark) as the NIfTI datatype
     nibabel stores; refused as numpy and nibabel refuse."""
-    var t = text
+    var t = text.copy()
     if t.byte_length() > 1 and (t.startswith("<") or t.startswith(">") or t.startswith("=") or t.startswith("|")):
         t = String(t[byte=1:t.byte_length()])
     if t == "uint8" or t == "u1" or t == "B" or t == "ubyte":

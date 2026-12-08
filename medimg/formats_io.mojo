@@ -249,23 +249,29 @@ def mi_gunzip(data: List[UInt8], what: String) raises -> List[UInt8]:
     """The decompressed bytes of a gzip file (one member or several back to back, as Python's gzip reads them):
     zlib's inflate with the gzip wrapper (windowBits 15 + 16), the output grown as it fills. Refused in zlib's
     words naming `what` when the stream is corrupt or cut short."""
+    return mi_inflate(data, 0, 31, what)
+
+
+def mi_inflate(data: List[UInt8], start: Int, window_bits: Int, what: String) raises -> List[UInt8]:
+    """The decompressed bytes of the stream that starts at byte `start` of `data`: windowBits 31 a gzip file (its
+    members back to back), -15 a raw deflate stream (a Deflated Explicit VR Little Endian DICOM dataset)."""
     var slot = MutPointer[ArchiveLibraries, MutUntrackedOrigin](unsafe_from_address=archive_zlib())
     ref library = slot[].zlib.value()
     var state = List[UInt64](length=_ZSTREAM_WORDS, fill=0)
     var ptr = state.unsafe_ptr()
     var u32 = ptr.bitcast[UInt32]()
     var version = library.get_function[Int]("zlibVersion")()
-    var status = library.get_function[Int32]("inflateInit2_")(ptr, Int32(31), version, Int32(112))
+    var status = library.get_function[Int32]("inflateInit2_")(ptr, Int32(window_bits), version, Int32(112))
     if status != 0:
         raise Error("OSError: zlib initialization failed: " + String(status))
-    # the first size guess is the last member's ISIZE (the uncompressed length mod 2**32), else four times the input
-    var guess = 4 * len(data) + 1024
-    if len(data) >= 18:
+    # the first size guess is a gzip file's last ISIZE (the uncompressed length mod 2**32), else four times the input
+    var guess = 4 * (len(data) - start) + 1024
+    if window_bits > 15 and len(data) - start >= 18:
         var isize = mi_u32(data, len(data) - 4, False)
         if isize > 0:
             guess = isize + 1
     var out = List[UInt8](length=guess, fill=0)
-    var input_at = 0
+    var input_at = start
     var output_at = 0
     try:
         while True:  # driver-loop: over the inflate calls of one file (each fills or ends a stretch of output)
@@ -284,12 +290,14 @@ def mi_gunzip(data: List[UInt8], what: String) raises -> List[UInt8]:
             output_at += produced
             if status == 1:
                 # a member ended: another gzip member may follow (Python's gzip reads them all)
-                if input_at + 2 <= len(data) and Int(data[input_at]) == 0x1F and Int(data[input_at + 1]) == 0x8B:
+                if (window_bits > 15 and input_at + 2 <= len(data) and Int(data[input_at]) == 0x1F
+                        and Int(data[input_at + 1]) == 0x8B):
                     _ = library.get_function[Int32]("inflateReset")(ptr)
                     continue
                 break
             if status != 0 and status != -5:
-                raise Error("OSError: " + what + " is not a valid gzip file (zlib status " + String(status) + ")")
+                raise Error("OSError: " + what + (String(" is not a valid gzip file") if window_bits > 15 else String(
+                    " holds a corrupt deflate stream")) + " (zlib status " + String(status) + ")")
             if consumed == 0 and produced == 0 and output_at < len(out):
                 raise Error("EOFError: Compressed file ended before the end-of-stream marker was reached")
     finally:
