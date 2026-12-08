@@ -33,9 +33,10 @@ from core.member_notices import (
     MEMBER_NOTICE_FOLD_LACKING, MEMBER_NOTICE_ONEHOT_UNKNOWN, MEMBER_NOTICE_METRIC_KAPPA, MEMBER_NOTICE_METRIC_CLR,
     MEMBER_NOTICE_METRIC_ROC_ONE, MEMBER_NOTICE_BAG_NO_BOOTSTRAP, MEMBER_NOTICE_SCORE_FAILED, MEMBER_NOTICE_UMAP_INIT,
     MEMBER_NOTICE_UMAP_NEIGHBORS, MEMBER_NOTICE_SAMPLER_SPACE, MEMBER_NOTICE_RADIUS_NAN, member_lacking_warning,
-    member_bag_bootstrap_warning, member_notices_take,
+    member_bag_bootstrap_warning, member_notices_take, MEMBER_NOTICE_NUMERIC_SPEED,
 )
 from core.member_schema_text import schema_float_g
+from core.numeric_profile_table import np_speed_text
 from ensemble.rf_notices import rf_notice_text, RF_NOTICE_MAX_SAMPLES_IGNORED, RF_NOTICE_OOB_PARTIAL, RF_NOTICE_ALL
 from umap.spectral_init_notice import umap_init_fallback_words, umap_neighbors_truncated_words
 
@@ -51,6 +52,18 @@ comptime MEMBER_NOTICE_CATEGORY_DATA_CONVERSION = 4
 #: lane old-python-core r2 F1: builtins.DeprecationWarning (a `.npy` header's invalid escape sequence, the old
 #: package's bindings/classical_archive_output_door.mojo:24-43; KernelDensity's size-1 array bandwidth)
 comptime MEMBER_NOTICE_CATEGORY_DEPRECATION = 5
+#: lane old-python-core r2 F9: numpy's ComplexWarning (numpy.exceptions.ComplexWarning, a RuntimeWarning subclass;
+#: the Python runtime's own class of that name without it): complex values cast to real, the imaginary part discarded
+#: (Prophet's complex ds / y: sequence/prophet_member_form.mojo; the old bindings/mojolearn/_x_sequence_prophet.py:243)
+comptime MEMBER_NOTICE_CATEGORY_COMPLEX = 6
+#: lane old-python-core r2 F9: the old package's mojolearn.NumericProfileSpeedWarning (a UserWarning subclass; the
+#: Python runtime's class of that name): MEMBER_NOTICE_NUMERIC_SPEED (bindings/mojolearn/_numeric_profile.py:258)
+comptime MEMBER_NOTICE_CATEGORY_NUMERIC_SPEED = 7
+
+#: numpy's words when a complex array is cast to a real dtype (numpy/_core/src/multiarray/convert_datatype.c; the old
+#: door bindings/prophet_buffers_pyapi_door.mojo:158 raised them through numpy's own astype), raised as
+#: MEMBER_NOTICE_CATEGORY_COMPLEX
+comptime MEMBER_NOTICE_COMPLEX_TEXT: StaticString = "Casting complex values to real discards the imaginary part"
 
 #: scikit-learn's `column_or_1d(y, warn=True)` words (sklearn/utils/validation.py; the old package's
 #: bindings/classical_warnings_unpack.mojo:11 COLUMN_WARNING), raised as MEMBER_NOTICE_CATEGORY_DATA_CONVERSION
@@ -86,6 +99,10 @@ def member_notice_category_name(category: Int) -> String:
         return String("DataConversionWarning")
     if category == MEMBER_NOTICE_CATEGORY_DEPRECATION:
         return String("DeprecationWarning")
+    if category == MEMBER_NOTICE_CATEGORY_COMPLEX:
+        return String("ComplexWarning")
+    if category == MEMBER_NOTICE_CATEGORY_NUMERIC_SPEED:
+        return String("NumericProfileSpeedWarning")
     return String("")
 
 
@@ -226,6 +243,10 @@ def member_notice_texts(words: List[Float64]) raises -> MemberNoticeTexts:
             # RadiusNeighborsRegressor (audit-p3-m-nbr SN4; scikit-learn's UserWarning)
             found.add(MEMBER_NOTICE_CATEGORY_USER,
                       String("One or more samples have no neighbors within specified radius; predicting NaN."))
+        elif code == MEMBER_NOTICE_NUMERIC_SPEED:
+            # lane old-python-core r2 F9: a CausalLM construction's NumericProfileSpeedWarning (core/numeric_profile_
+            # table.mojo `np_speed_text`, the door's words)
+            found.add(MEMBER_NOTICE_CATEGORY_NUMERIC_SPEED, np_speed_text(Int(a)))
         else:
             raise Error("member ABI: unknown fit notice code " + String(code))
     return found^

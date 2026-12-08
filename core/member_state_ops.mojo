@@ -34,6 +34,10 @@ from core.member_schema_types import (
     SCHEMA_HOLDS_SELF,
 )
 from core.member_abi import MEMBER_OP_EXPORT, MEMBER_I64
+# lane old-python-core r2 F9: a construction's warnings (`member_state_construction_notices`)
+from core.member_abi import MEMBER_BLOCK_NOTICES, MEMBER_F64
+from core.member_families import MEMBER_FAMILY_LM_CAUSAL
+from core.member_notice_text import member_notice_texts
 from core.result_store import ResultArray
 from core.member_state_table import (
     MemberStatePtr, member_state_mint, member_state_at, member_state_release, member_state_defer_free,
@@ -368,7 +372,38 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
         except:
             pass
         raise error^
+    # lane old-python-core r2 F9: a model built at its construction (CausalLM.load, ParallelCausalLM.load) carries its
+    # NumericProfileSpeedWarning onto the record's per-call notice channel; one compare for every other family
+    member_state_construction_notices(e.family, handle)
     return handle
+
+
+def member_state_construction_notices(family: Int, handle: Int) raises:
+    """lane old-python-core r2 F9: the warnings a CONSTRUCTION raised (the old package's NumericProfileSpeedWarning at
+    CausalLM construction, bindings/mojolearn/_numeric_profile.py:258 via bindings/numeric_profile_native_door.mojo:454
+    `_warn_if_slow`; decided in core by transformer/causal_member.mojo `_speed_notices`) put on the new state's
+    per-call notice channel (MemberSchemaRecord.add_call_notice), which mojolearn_estimator_notice answers and
+    mojolearn_member_capabilities flags (MOJOLEARN_CALL_NOTICES in *mask) so an adapter reads them once, only when there
+    is one. Called after `member_state_new_named` and after mojolearn_estimator_new_with_block's delivering steps (the
+    model of CausalLM(plan, weights) is built by its load_state_dict step). CARE: one compare for a family other than
+    LM_CAUSAL; for that family one member EXPORT per construction, nothing per call or per token."""
+    if family != MEMBER_FAMILY_LM_CAUSAL:
+        return
+    var entry = member_state_at(family, handle)
+    var call = MemberCall(entry[].plan.route, entry[].state)
+    call.block = MEMBER_BLOCK_NOTICES
+    call.flags = 0
+    _ = member_call(entry[].plan.member, MEMBER_OP_EXPORT, call)
+    var count = call.dst.rows * call.dst.cols
+    if count == 0 or call.dst.data == 0 or call.dst.dtype != MEMBER_F64:
+        return
+    var words = List[Float64](capacity=count)
+    var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call.dst.data)
+    for i in range(count):  # small-loop(a construction's notice words: one triple per warning)
+        words.append(src[i])
+    var found = member_notice_texts(words)
+    for i in range(found.count()):  # small-loop(a construction's warnings: one or two)
+        entry[].record.add_call_notice(found.categories[i], found.texts[i].copy())
 
 
 def _y_role_known(fit_inputs: Int, y_raw: Bool, y_given: Bool) -> Int:

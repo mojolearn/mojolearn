@@ -30,7 +30,7 @@ functions are asked once per model or once per process, never inside a loop. Ser
 """
 from std.os import getenv
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
-from core.member_schema_text import schema_repr_text, schema_float_repr
+from core.member_schema_text import schema_repr_text, schema_float_repr, schema_float_g
 
 comptime NP_BASELINE = "fp32_v1"
 comptime NP_DEFAULT = "fixed15_v1"
@@ -427,6 +427,88 @@ def np_set_default(name: String, use: Int) raises -> String:
         slot[].inference = value^
     shared_slot_unlock(lock)
     return previous^
+
+
+# ---- THE SPEED WARNING (lane old-python-core r2 F9; the old package's bindings/mojolearn/_numeric_profile.py:258
+# NumericProfileSpeedWarning and :314 `_warn_if_slow_here`, its body bindings/numeric_profile_native_door.mojo:454-497
+# `_warn_if_slow`, called by `_resolve` :545-559 for every profile a model's spec names other than the baseline):
+# ONCE PER (profile, vendor) PER PROCESS, a model made under a profile MEASURED slower than the baseline on the vendor
+# it runs on (MEASURED's `over` low end above 1) is told so. The core decides it when the model is made
+# (transformer/causal_member.mojo `_speed_notices`) and the state's construction carries the warning
+# (core/member_notices.mojo MEMBER_NOTICE_NUMERIC_SPEED, MEMBER_NOTICE_CATEGORY_NUMERIC_SPEED). The once-per-process
+# record is one named process slot, as the defaults above (every core library of the process shares it: the old
+# `_warned` set was one per process), guarded by its lock word. Cost: once per model construction, two compares per
+# non-baseline profile; nothing per call or per token.
+
+
+struct NumericProfileWarned(Defaultable, Movable):
+    """The (profile, vendor) pairs warned in this process: `warned[i * NP_N_MEASURED_VENDORS + k]`."""
+    var warned: List[Bool]
+    #: word 0 guards `warned` (a test-and-set under it: two threads making models never both warn)
+    var lock: List[Int64]
+
+    def __init__(out self):
+        # side-effect free besides building the value (core/shared_slot.mojo, FIRST CREATION)
+        self.warned = List[Bool](length=NP_N_PROFILES * NP_N_MEASURED_VENDORS, fill=False)
+        self.lock = List[Int64](length=1, fill=Int64(0))
+
+
+comptime _WARNED = SharedSlot[NumericProfileWarned, "MojolearnNumericProfileWarnedV1", 1]
+
+
+def _spec_names(spec: String, name: String) -> Bool:
+    """True when the canonical spec `spec` (a profile name, or Python's repr of a per-part dict:
+    core/numeric_profile_spec.mojo) names profile `name`: the door's `_used(spec)` membership (the preset and every
+    part's profile)."""
+    if spec == name:
+        return True
+    return spec.startswith("{") and ("'" + name + "'") in spec
+
+
+def np_speed_notices(spec: String, vendor: String) raises -> List[Int]:
+    """The speed warnings a model made under the canonical `spec` on `vendor` ('cuda', 'hip', 'metal'; any other word,
+    the CPU library's 'cpu', has no MEASURED row: none) raises now: one word `i * NP_N_MEASURED_VENDORS + k` per
+    profile row `i` the spec names (the baseline never) measured slower than the baseline on vendor `k` and not yet
+    warned in this process; each is marked warned as it is returned (the door's `_warned.add`). Empty for every other
+    model, the usual answer (no lock taken when no row is slower)."""
+    var found = List[Int]()
+    var k = -1
+    for v in range(NP_N_MEASURED_VENDORS):  # small-loop(MEASURED's three vendors, once per model)
+        if np_measured_vendor(v) == vendor:
+            k = v
+    if k < 0:
+        return found^
+    for i in range(1, NP_N_PROFILES):  # small-loop(the registered profiles but the baseline, once per model)
+        var name = np_profile_name(i)
+        if not _spec_names(spec, name):
+            continue
+        var row = np_measured(i, vendor)
+        if not row.found or row.over_low <= 1.0:
+            continue
+        var slot = _WARNED.get_or_create_ptr()
+        var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].lock.unsafe_ptr())
+        var at = i * NP_N_MEASURED_VENDORS + k
+        shared_slot_lock(lock)
+        var first = not slot[].warned[at]
+        slot[].warned[at] = True
+        shared_slot_unlock(lock)
+        if first:
+            found.append(at)
+    return found^
+
+
+def np_speed_text(word: Int) -> String:
+    """The NumericProfileSpeedWarning of a `np_speed_notices` word, in the door's words (`_warn_if_slow` :481-487)."""
+    var i = word // NP_N_MEASURED_VENDORS
+    var vendor = np_measured_vendor(word % NP_N_MEASURED_VENDORS)
+    var row = np_measured(i, vendor)
+    var baseline = String(NP_BASELINE)
+    return ("mojolearn: numeric profile " + schema_repr_text(np_profile_name(i)) + " was measured on " + row.box
+            + " to take " + schema_float_g(row.over_low) + " to " + schema_float_g(row.over_high) + " times "
+            + baseline + "'s time (" + row.what + "; " + row.source
+            + "). Its bits are the same on every vendor; on this one it costs time. numeric_profile="
+            + schema_repr_text(baseline) + " (or " + String(NP_ENV) + "=" + baseline
+            + ") gives the previous arithmetic.")
 
 
 # ---- JSON (the C function surface returns Python's value as JSON text: a str as a JSON string, None as null, a

@@ -115,7 +115,12 @@ exceptions.UndefinedMetricWarning = UndefinedMetricWarning
 exceptions.MojolearnError = MojolearnError
 # lane old-python-core r2: the warning classes of the core's notice categories without a scikit-learn class at hand
 exceptions.DataConversionWarning = _runtime.DataConversionWarning
-exceptions.__all__ = ["NotFittedError", "UndefinedMetricWarning", "MojolearnError", "DataConversionWarning"]
+# lane old-python-core r2 F9: notice categories 6 (NumPy's ComplexWarning when NumPy has it, else this class) and 7 (the
+# old package's mojolearn._numeric_profile.NumericProfileSpeedWarning)
+exceptions.ComplexWarning = _runtime.ComplexWarning
+exceptions.NumericProfileSpeedWarning = _runtime.NumericProfileSpeedWarning
+exceptions.__all__ = ["NotFittedError", "UndefinedMetricWarning", "MojolearnError", "DataConversionWarning",
+                      "ComplexWarning", "NumericProfileSpeedWarning"]
 # lane parity: the core's own refusal classes (UnsupportedModel, GradcheckError), top-level, in `exceptions` and in
 # the public modules the old package held them in (models / importers.UnsupportedModel, ops.GradcheckError)
 for _name, _where in _runtime.EXCEPTION_MODULES.items():

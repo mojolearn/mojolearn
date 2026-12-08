@@ -87,7 +87,7 @@ from core.member_digest import member_digest_hex, member_training_digest_hex
 # of a RESULT and the core verify
 from core.member_state_ops import (
     member_state_mint_made, member_state_fit, member_state_free, member_state_new_named, member_state_nested_of,
-    member_state_publish_late,
+    member_state_publish_late, member_state_construction_notices,
 )
 from core.member_digest import result_digest_hex
 from core.core_verify import (
@@ -518,7 +518,14 @@ def mojolearn_member_capabilities(family: Int, state: Int, mask: Int, devices: I
             return CAPI_OK
         var entry = _entry(family, state)
         var call = MemberCall(entry[].plan.route, entry[].state)
-        _put(mask, member_call(entry[].plan.member, MEMBER_OP_CAPABILITIES, call))
+        var answered = member_call(entry[].plan.member, MEMBER_OP_CAPABILITIES, call)
+        # lane old-python-core r2 F9 (ABI 15): a STATE holding warnings to read (its construction's: a CausalLM's
+        # NumericProfileSpeedWarning, core/member_state_ops.mojo `member_state_construction_notices`) answers
+        # CAPI_CALL_NOTICES in its mask, the construction's MOJOLEARN_NOTICED: an adapter that asks the mask once
+        # after a construction reads them only then. One length test
+        if len(entry[].record.call_notice_texts) > 0:
+            answered |= CAPI_CALL_NOTICES
+        _put(mask, answered)
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -3000,6 +3007,10 @@ def mojolearn_estimator_new_with_block(name: Int, n: Int, keys: Int, kinds: Int,
             except:
                 pass
             _put(state, 0)
+            return rc
+        # lane old-python-core r2 F9: CausalLM(plan, weights)'s model is built by its load_state_dict step: its
+        # construction's NumericProfileSpeedWarning onto the state's notice channel (one compare for any other family)
+        member_state_construction_notices(fam, st)
         return rc
     except error:
         try:

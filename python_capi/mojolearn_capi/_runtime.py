@@ -627,6 +627,16 @@ class DataConversionWarning(UserWarning):
     warning of the same name)."""
 
 
+class ComplexWarning(RuntimeWarning):
+    """Complex values were cast to real and their imaginary part discarded (NumPy's warning of the same name, raised
+    as NumPy's own class when NumPy has it)."""
+
+
+class NumericProfileSpeedWarning(UserWarning):
+    """The selected numeric profile was measured to take longer than fp32_v1 on this vendor. The bits are the
+    profile's either way."""
+
+
 class MojolearnError(RuntimeError):
     """A refusal of the Mojolearn core whose class word is not a Python exception class. `kind` is the word, `text`
     the core's full text."""
@@ -4397,6 +4407,11 @@ class _Estimator:
         # (a class that fits on its data at construction is fitted: the core ran that fit in the same call)
         self._adopt(family.value, state.value, fitted=cls._CONSTRUCT_INPUT is not None and (x is not None or bool(block)),
                     lent=held)
+        if self.__dict__["_mask"] & CALL_NOTICES:
+            # (lane old-python-core r2 F9: the construction left warnings, a CausalLM's NumericProfileSpeedWarning; the
+            # mask the construction already asks carries the bit, so no other construction pays a read. The user's line:
+            # _make <- _construct <- __init__)
+            self._warn_constructed(4)
         self.__dict__["_grid_entries"] = _grid_entries(given, cls._GRID_PARAMS)
         _note_nested(self.__dict__["_nested"], [v for _n, v in given])
         if folds is not None:
@@ -4878,6 +4893,17 @@ class _Estimator:
         self._warn_noticed(h, rc, 4)  # (the user's line: _result_call <- _apply / _fit <- the method)
         return out
 
+    def _warn_constructed(self, stacklevel):
+        """Lane old-python-core r2 F9: the warnings a construction left (its state's mask answered MOJOLEARN_CALL_NOTICES:
+        capi/mojolearn_core.h ABI 15), read once (mojolearn_estimator_notice) and raised at the user's line
+        (`stacklevel` counted from the caller of this method)."""
+        d = self.__dict__
+        d["_mask"] &= ~CALL_NOTICES  # (the mask keeps the kind's capabilities only)
+        with d["_lock"]:
+            found = self._notices(self._live())
+        for message, category in found:  # driver-loop: over the construction's warnings (one)
+            warnings.warn(message, category, stacklevel=stacklevel + 1)
+
     def _warn_noticed(self, h, rc, stacklevel):
         """adapters3 (wire6 W6-2): a call made with MOJOLEARN_CALL_NOTICES that answered MOJOLEARN_NOTICED (success,
         outputs written) left warnings: read them (mojolearn_estimator_notice, `_notices`) and raise each as Python's
@@ -5334,7 +5360,12 @@ class _Estimator:
                                byref(state))
         if rc:
             _raise("estimator_new", rc)
-        return _wrap_state(family.value, state.value, cls, fitted=True)
+        obj = _wrap_state(family.value, state.value, cls, fitted=True)
+        if obj.__dict__["_mask"] & CALL_NOTICES:
+            # (lane old-python-core r2 F9: CausalLM.load's NumericProfileSpeedWarning, read only when the construction
+            # left one; the user's line: _construct_named <- the generated classmethod)
+            obj._warn_constructed(3)
+        return obj
 
     def check(self, X, *, method=None, fit=None, fit_both=False, max_rows=None, library=None):
         """Run one method of this fitted estimator on this library's column and on the other column's library and
@@ -5944,6 +5975,12 @@ def _warning_class(category):
         return getattr(module, "DataConversionWarning", DataConversionWarning)
     if category == 5:
         return DeprecationWarning  # (lane old-python-core r2 F1: MOJOLEARN_NOTICE_CATEGORY_DEPRECATION)
+    if category == 6:
+        # (lane old-python-core r2 F9: MOJOLEARN_NOTICE_CATEGORY_COMPLEX, NumPy's class when NumPy is imported)
+        module = sys.modules.get("numpy")
+        return getattr(getattr(module, "exceptions", module), "ComplexWarning", ComplexWarning)
+    if category == 7:
+        return NumericProfileSpeedWarning  # (lane old-python-core r2 F9: MOJOLEARN_NOTICE_CATEGORY_NUMERIC_SPEED)
     return UserWarning
 
 

@@ -1095,7 +1095,12 @@ int64_t mojolearn_member_free(int64_t family, int64_t state);
 /* The capability mask (MOJOLEARN_CAN_* bits) of the state's kind; state 0: the family's union. ABI 7: *devices
  * (bits 1 << MOJOLEARN_DEVICE_*) and *modes (bits 1 << MOJOLEARN_MODE_*) this library serves the family on (0 and 0
  * for a family it does not route; `modes` holds FAST on an identical library too, where its identical kernels
- * answer it). Any pointer may be NULL (not all three). */
+ * answer it). Any pointer may be NULL (not all three). ABI 15 (lane old-python-core r2 F9): for a state (state != 0)
+ * *mask also carries MOJOLEARN_CALL_NOTICES (bit 61, never a capability) while the state holds warnings to read with
+ * mojolearn_estimator_notice: a construction's (a CausalLM / ParallelCausalLM whose numeric profile was measured
+ * slower than fp32_v1 on this library's vendor: MOJOLEARN_NOTICE_CATEGORY_NUMERIC_SPEED 7, once per profile and vendor
+ * per process), the construction's MOJOLEARN_NOTICED. An adapter that asks the mask once after a construction reads
+ * the warnings then, and only then. */
 int64_t mojolearn_member_capabilities(int64_t family, int64_t state, int64_t *mask, int64_t *devices,
                                       int64_t *modes);
 
@@ -1661,8 +1666,9 @@ int64_t mojolearn_estimator_folds(int64_t state, int64_t fold, const int64_t *tr
  * short is refused, nothing written into it, *length still set: call again with *length + 1 bytes; buf NULL asks
  * the length alone), *length its length in bytes without the NUL and *category its class
  * (MOJOLEARN_NOTICE_CATEGORY_USER 1 UserWarning, _RUNTIME 2 RuntimeWarning, _UNDEFINED_METRIC 3
- * UndefinedMetricWarning, ABI 15 _DATA_CONVERSION 4 DataConversionWarning: mojolearn_estimators.h). Every pointer may
- * be NULL. */
+ * UndefinedMetricWarning, ABI 15 _DATA_CONVERSION 4 DataConversionWarning, _DEPRECATION 5 DeprecationWarning,
+ * _COMPLEX 6 numpy's ComplexWarning, _NUMERIC_SPEED 7 NumericProfileSpeedWarning: mojolearn_estimators.h). Every
+ * pointer may be NULL. */
 int64_t mojolearn_estimator_notice(int64_t family, int64_t state, int64_t index, char *buf, int64_t cap,
                                    int64_t *length, int64_t *category, int64_t *count);
 
