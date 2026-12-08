@@ -149,6 +149,7 @@ from gbdt.data.category_map import (
 from std.collections import Optional
 from core.host_archive_gbdt import HostArchiveGBDT, host_archive_gbdt_text
 from core.sha256 import Sha256
+from core.seed_u64 import seed_of_word
 from core.host_entry_table_calls import fh_gbdt_expand_ctr, fh_gbdt_predict, fh_gbdt_sigmoid_pair
 from core.host_helpers_impl import argmax_rows_f64, argmax_rows_f32
 from core.label_words_impl import id_words_coded, group_runs_scan
@@ -769,7 +770,7 @@ def _mint(words: _F64P, count: Int) raises -> Int:
         var at = head - 1 - s_count - 3
         ff_rate = words[at]
         ff_l2 = words[at + 1]
-        ff_seed = Int(words[at + 2])
+        ff_seed = seed_of_word(words[at + 2])  # the seed's int64 bits (core/gbdt_schema.mojo gbdt_feature_freq_hook)
         head = at
     # Kind 4: the five OrderedRMSE settings before the feature-list tail (module note).
     var od_trees = 0

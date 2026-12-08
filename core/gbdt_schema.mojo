@@ -96,6 +96,7 @@ from gbdt.trees_gbdt_fit_run import (
 )
 from gbdt.gbdt_auto_rate_table import gbdt_auto_rate_row
 from core.host_archive_gbdt import host_archive_gbdt_text
+from core.seed_u64 import seed_word_of
 
 # ---- the member kinds (gbdt/gbdt_member.mojo `_KIND_*`; core/schema/gbdt.json "kind")
 comptime GBDT_KIND_CLASSIFIER = 0
@@ -1420,7 +1421,9 @@ def gbdt_feature_freq_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue
     _put_words(words, GBDT_KIND_FEATURE_FREQ, config)
     words.append(_float_or(v[_LR], 0.03))
     words.append(_float_or(v[_L2], 3.0))
-    words.append(Float64(_int_or(v[_SEED], 0)))
+    # (parity-wiring, lane seeds W9: the seed's int64 BITS, read back with seed_of_word by gbdt/gbdt_member.mojo; its
+    # float64 VALUE rounded every seed above 2**53, so two seeds drew one stream)
+    words.append(seed_word_of(_int_or(v[_SEED], 0)))
     for i in range(len(sources)):  # small-loop(the source columns)
         words.append(Float64(sources[i]))
     words.append(Float64(len(sources)))
