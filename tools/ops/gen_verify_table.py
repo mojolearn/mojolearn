@@ -296,6 +296,36 @@ def verify_lane_lines(v, name):
         # lane integ2 (nn1b W3): the core verify writes its light batch-shard fixture as the lane's path
         # (core/verify_types.mojo VerifyLane.shards, core/verify_batch_shards.mojo)
         lines.append("    lane.shards = True")
+    lines += lane_extra_lines(v, name)
+    return lines
+
+
+def lane_extra_lines(v, name):
+    """lane wire5-gen (leftovers3 W-LO10): an estimator lane's skip_fields, its own files and its loopback peer
+    (core/verify_types.mojo VerifyLane.skip_fields / file_names / file_texts / peer / peer_method)."""
+    lines = []
+    for field in v.get("skip_fields", []):
+        lines.append("    lane.skip_fields.append(String(%s))" % mojo_string(field))
+    lines += files_lines(v.get("files", []))
+    peer = v.get("peer")
+    if peer:
+        w = "%s peer" % name
+        lines.append("    var peer_0 = VerifyMake(String(%s))" % mojo_string(peer["estimator"]))
+        for c in peer["construct"]:
+            lines += construct_value_lines("", c, w, owner="peer_0")
+        for r in peer["refs"]:
+            lines += ref_lines("peer_0", r)
+        lines.append("    lane.peer.append(peer_0^)")
+        lines.append("    lane.peer_method = String(%s)" % mojo_string(peer["method"]))
+    return lines
+
+
+def files_lines(files):
+    """A lane's own files ([{"name", "text"}]), written into its scratch directory before its makes (W-LO10)."""
+    lines = []
+    for f in files or []:
+        lines.append("    lane.file_names.append(String(%s))" % mojo_string(f["name"]))
+        lines.append("    lane.file_texts.append(String(%s))" % mojo_string(f["text"]))
     return lines
 
 
@@ -497,13 +527,15 @@ def call_make_lines(var, cm, where):
     return out
 
 
-def calls_lines(calls, fixture, where, makes_count):
+def calls_lines(calls, fixture, where, makes_count, target="lane.calls", prefix="call_"):
     """nn1 W9's multi-call form: each call {"on": -1 the lane's state / k make k, "method", "values": [case values or
     {"key", "ref": an earlier call's "as" or "make:<k>"}], "arrays": [case arrays or {"key", "from"}], "as", "digest"}
-    as VerifyCall lines; (lines, the index of the digested call or -1)."""
+    as VerifyCall lines; (lines, the index of the digested call or -1). `target` / `prefix` (lane wire5-gen,
+    leftovers3 W-LO10): a function lane's "after" calls append to lane.after as after_k ("on" -1 is then the
+    function's state output)."""
     out, named, digest = [], {}, -1
     for k, call in enumerate(calls or []):
-        var = "call_%d" % k
+        var = "%s%d" % (prefix, k)
         w = "%s call %d" % (where, k)
         out.append("    var %s = VerifyCall(String(%s))" % (var, mojo_string(call["method"])))
         on = call.get("on", -1)
@@ -516,13 +548,8 @@ def calls_lines(calls, fixture, where, makes_count):
             raise TableError("%s: on is -1 (the lane's state), a make's index or \"$name\"" % w)
         elif on != -1:
             out.append("    %s.on = %d" % (var, on))
-        if "before_make" in call:
-            # genfix2 (leftovers2 W-LO6): run on its make right before make k is made (core VerifyCall.before_make)
-            bm = call["before_make"]
-            if not isinstance(bm, int) or not 1 <= bm < makes_count or not isinstance(on, int) or not 0 <= on < bm \
-                    or call.get("digest"):
-                raise TableError("%s: before_make is a later make's index, the call on an earlier make, undigested" % w)
-            out.append("    %s.before_make = %d" % (var, bm))
+        # (lane wire5-gen, leftovers3 W-LO10: genfix2's before_make is GONE with core VerifyCall.before_make; the
+        # lane's own "files" are the one mechanism)
         for v in call.get("values", []):
             if "ref" in v:
                 out += ref_to_lines(var, v["key"], v["ref"], named, makes_count, w)
@@ -550,7 +577,7 @@ def calls_lines(calls, fixture, where, makes_count):
                 raise TableError("%s: one call is digested" % w)
             digest = k
             out.append("    %s.digest = True" % var)
-        out.append("    lane.calls.append(%s^)" % var)
+        out.append("    %s.append(%s^)" % (target, var))
         if call.get("as"):
             named[call["as"].lstrip("$")] = k
     return out, digest, named
@@ -632,6 +659,17 @@ def function_verify_lines(v, where):
     digest = v.get("digest", "result")
     if digest != "result":
         lines.append("    lane.digest_make = %d" % int(digest.split(":", 1)[1]))
+    # lane wire5-gen (leftovers3 W-LO10): the lane's own files, the result-object fields that are STATES, and the
+    # multi-call form run on that state after the call (its digested call is the lane's digest)
+    lines += files_lines(v.get("files", []))
+    for name in v.get("state_fields", []):
+        lines.append("    lane.state_fields.append(String(%s))" % mojo_string(name))
+    if v.get("after"):
+        after, digest_k, _named = calls_lines(v["after"], None, where + " after", len(makes), target="lane.after",
+                                              prefix="after_")
+        if digest_k < 0:
+            raise TableError("%s: after digests one call (\"digest\": true)" % where)
+        lines += after
     return lines
 
 

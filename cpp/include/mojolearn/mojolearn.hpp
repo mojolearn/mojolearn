@@ -2056,6 +2056,8 @@ inline Outputs read_result(std::int64_t handle) {
 /// One mojolearn_model_load (defined with the model files, below; declared here for Model::restore): the state and
 /// its class (mojolearn_estimator_class); `expected` non-empty: a file of another class is refused in words.
 inline Adopted load_state(const void *bytes, std::int64_t length, const std::string &expected);
+/// One mojolearn_state_load (defined with the model files, below; declared here for Model::restore).
+inline Adopted load_blob(const void *bytes, std::int64_t length, const std::string &expected);
 
 /// Does model class M state whether the core serves its model file (a generated class's `has_model_file`, from the
 /// manifest's "model_file")? A class that says false has no mojolearn::load (refused when the program is compiled).
@@ -2116,33 +2118,13 @@ inline WarningHandler set_warning_handler(WarningHandler handler) noexcept {
 
 // ---- save and restore -----------------------------------------------------------------------------------------------
 
-/// A fitted model's state as plain C++ data (Model::save), in ONE of two forms, chosen by the core's answer, never by a
-/// list here (audit-a3-cpp: the two mechanisms no longer overlap):
-///   - `file`: the MODEL FILE (capi/mojolearn_core.h "MODEL FILES": the bytes Python's `save` writes, one format and one
-///     writer for every language) of every estimator the core has a format for (core/archive_member_entry.mojo
-///     `_save_members`); blocks and labels are then empty;
-///   - else (the core refused the file with Python's AttributeError, the class has no `save` in Python, or with
-///     NotImplementedError, its format is owed): every fitted block's bytes as the core exported them
-///     (mojolearn_member_export, "SAVE = for i in 0 .. count-1: export by index") and, for a classifier fitted on
-///     labels, its classes_ as stored (TEXT bytes, or float64 / int64 words; mojolearn_member_labels_restore). These
-///     bytes are in this machine's byte order; restore with a library of the same C API version and estimator schema.
+/// A model's state as plain C++ data (Model::save): the core's ONE state blob (ABI 14, core-state row 15:
+/// mojolearn_state_save; fitted or not, the saved-state form of every language). The core refuses a blob of another
+/// class or another library build in its words at the restore. (Deleted: the model-file / block-form choice, the
+/// export walk and the labels copy.)
 struct SavedModel {
-    struct Block {
-        std::int64_t name = 0;   // the block's name word (mojolearn_member_export's *name)
-        std::int64_t rows = 0;
-        std::int64_t cols = 0;
-        std::int64_t dtype = 0;  // MOJOLEARN_DTYPE_*
-        std::vector<unsigned char> bytes;
-    };
     std::string estimator;               // the Python class name
-    std::int64_t abi_version = 0;
-    std::int64_t schema_hash = 0;
-    std::int64_t classes = 0;            // the class count (mojolearn_member_shape), handed to the last import
-    std::vector<Block> blocks;
-    std::int64_t labels_dtype = -1;      // classes_'s stored dtype (MOJOLEARN_DTYPE_F64 / _I64 / _TEXT); -1: no labels
-    std::int64_t labels_count = 0;       // the number of labels
-    std::vector<unsigned char> labels;   // classes_ as stored
-    std::vector<unsigned char> file;     // the model file's bytes (the first form); empty in the block form
+    std::vector<unsigned char> blob;     // the core's state blob
 };
 
 // ---- the admit call form (lane wire-gen, 2026-12-07; SCHEMA_READER_SPEC.md C52-C59, WIRE_WAVE1_CONTRACT.md A3) ------
@@ -2528,131 +2510,37 @@ public:
         return result;
     }
 
-    /// SAVE (SavedModel's two forms): the MODEL FILE where the core has a format for the estimator (save_bytes' two
-    /// calls, under one lock); else, when the core refuses the file in Python's AttributeError (no `save` in Python) or
-    /// NotImplementedError (a format owed) words, every fitted block as the core exports it (mojolearn_member_export by
-    /// index), the class count, and for a classifier fitted on labels its classes_ as stored (TEXT bytes or float64 /
-    /// int64 words: the blocks hold class codes only, capi/mojolearn_core.h mojolearn_member_labels_restore). Any other
-    /// refusal (an unfitted model: the Python save's words) is thrown.
+    /// SAVE: the state as the core's ONE blob (ABI 14, core-state row 15: mojolearn_state_save, its two calls under
+    /// one lock; fitted or not). The core refuses what it cannot save, in its words.
     SavedModel save() {
         require();
         const std::unique_lock<std::mutex> lock = serial();
         SavedModel saved;
         saved.estimator = estimator_;
-        saved.abi_version = MOJOLEARN_CORE_ABI_VERSION;
-        saved.schema_hash = static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH);
         std::int64_t length = 0;
-        const std::int64_t rc = mojolearn_model_save(family_, state_, nullptr, 0, &length);
-        if (rc == 0) {
-            saved.file.resize(static_cast<std::size_t>(length < 0 ? 0 : length));
-            if (!saved.file.empty()) {
-                detail::check(mojolearn_model_save(family_, state_, saved.file.data(), length, &length), "model_save");
-                saved.file.resize(static_cast<std::size_t>(length));
-            }
-            return saved;
-        }
-        {
-            // the refusal's text is read now, before any other call on this thread (capi/mojolearn_core.h THREADS)
-            Error refused = detail::core_error(rc, "model_save");
-            if (refused.kind() != "AttributeError" && refused.kind() != "NotImplementedError") throw refused;
-        }
-        std::int64_t features = 0, outputs = 0;
-        detail::check(mojolearn_member_shape(family_, state_, &features, &outputs, &saved.classes), "member_shape");
-        std::int64_t count = 0;
-        for (std::int64_t i = 0; i == 0 || i < count; ++i) {
-            SavedModel::Block block;
-            detail::check(mojolearn_member_export(family_, state_, i, MOJOLEARN_BLOCK_BY_INDEX, nullptr, 0, &block.rows,
-                                                  &block.cols, &block.dtype, &block.name, &count),
-                          "member_export");
-            if (count <= 0) break;
-            const std::int64_t bytes =
-                detail::checked_count(detail::checked_count(block.rows, block.cols), detail::element_size(block.dtype));
-            block.bytes.resize(static_cast<std::size_t>(bytes));
-            if (bytes > 0) {
-                detail::check(mojolearn_member_export(family_, state_, i, MOJOLEARN_BLOCK_BY_INDEX, block.bytes.data(),
-                                                      bytes, &block.rows, &block.cols, &block.dtype, &block.name,
-                                                      nullptr),
-                              "member_export");
-            }
-            saved.blocks.push_back(std::move(block));
-        }
-        if (labels_dtype_ >= 0) {
-            std::int64_t rows = 0, cols = 0, dtype = 0;
-            detail::check(mojolearn_estimator_attribute(estimator_, state_, "classes_", nullptr, 0, -1, &rows, &cols,
-                                                        &dtype),
-                          "attribute");
-            const std::int64_t bytes = detail::checked_count(detail::checked_count(rows, cols), detail::element_size(dtype));
-            saved.labels.resize(static_cast<std::size_t>(bytes));
-            if (bytes > 0) {
-                detail::check(mojolearn_estimator_attribute(estimator_, state_, "classes_", saved.labels.data(), bytes,
-                                                            -1, &rows, &cols, &dtype),
-                              "attribute");
-            }
-            saved.labels_dtype = dtype;
-            saved.labels_count = dtype == MOJOLEARN_DTYPE_TEXT ? static_cast<std::int64_t>(classes_text_.size())
-                                                               : rows * cols;
+        detail::check(mojolearn_state_save(family_, state_, nullptr, 0, &length), "state_save");
+        saved.blob.resize(static_cast<std::size_t>(length < 0 ? 0 : length));
+        if (!saved.blob.empty()) {
+            detail::check(mojolearn_state_save(family_, state_, saved.blob.data(), length, &length), "state_save");
+            saved.blob.resize(static_cast<std::size_t>(length));
         }
         return saved;
     }
 
-    /// RESTORE into this model. The model-file form: the file is loaded by the core (mojolearn_model_load, the file's
-    /// own parameters) as a new state of the same member family, which then REPLACES this model's state (the old one
-    /// freed once). The block form: this model is made (and not fitted) with the parameters of the saved one; every
-    /// saved block imported (the last completes the state and gives the class count), then the saved classes_ handed
-    /// back (mojolearn_member_labels_restore). The model then predicts, scores and digests as the saved one did. A
-    /// state of another estimator, C API version or schema is refused before any import.
+    /// RESTORE into this model: the core makes the state the blob holds (mojolearn_state_load with this model's class
+    /// expected: another class or another library build is refused in its words, and this model stays as it was),
+    /// which then REPLACES this model's state (the old one freed once). The model then predicts, scores and digests as
+    /// the saved one did.
     void restore(const SavedModel &saved) {
         require();
-        if (saved.estimator != estimator_) {
-            throw Error("ValueError: mojolearn: this state was saved from a " + saved.estimator + " model, not a " +
-                        std::string(estimator_));
-        }
-        if (saved.abi_version != MOJOLEARN_CORE_ABI_VERSION ||
-            saved.schema_hash != static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH)) {
-            throw Error("ValueError: mojolearn: this state was saved with C API version " +
-                        std::to_string(saved.abi_version) + " and estimator schema " + std::to_string(saved.schema_hash) +
-                        "; this program has version " + std::to_string(MOJOLEARN_CORE_ABI_VERSION) + " and schema " +
-                        std::to_string(static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH)));
-        }
-        if (!saved.file.empty()) {
-            // load first (a refusal leaves this model as it was), then replace: the old state freed once, the new one
-            // taken with its labels read once (adopt)
-            detail::Adopted loaded = detail::load_state(saved.file.data(), static_cast<std::int64_t>(saved.file.size()),
-                                                        std::string(estimator_));
-            if (loaded.family != family_) {
-                throw Error("TypeError: mojolearn: the saved model file holds a state of member family " +
-                            std::to_string(loaded.family) + ", not this " + std::string(estimator_) + "'s " +
-                            std::to_string(family_));
-            }
-            reset();
-            labels_dtype_ = -1;
-            classes_text_.clear();
-            warnings_.clear();
-            adopt(std::move(loaded), estimator_);
-            return;
-        }
-        const std::unique_lock<std::mutex> lock = serial();
+        detail::Adopted loaded = detail::load_blob(saved.blob.empty() ? nullptr : saved.blob.data(),
+                                                   static_cast<std::int64_t>(saved.blob.size()),
+                                                   std::string(estimator_));
+        reset();
         labels_dtype_ = -1;
         classes_text_.clear();
         warnings_.clear();
-        const std::size_t last = saved.blocks.size();
-        for (std::size_t k = 0; k < last; ++k) {
-            const SavedModel::Block &b = saved.blocks[k];
-            const bool done = k + 1 == last;
-            detail::check(mojolearn_member_import(family_, state_, b.name, done ? MOJOLEARN_IMPORT_DONE : 0,
-                                                  b.bytes.empty() ? nullptr : b.bytes.data(), b.rows, b.cols, b.dtype,
-                                                  done ? saved.classes : 0),
-                          "member_import");
-        }
-        if (saved.labels_dtype >= 0) {
-            detail::check(mojolearn_member_labels_restore(family_, state_, saved.labels.data(), saved.labels_count,
-                                                          saved.labels_dtype),
-                          "member_labels_restore");
-            labels_dtype_ = saved.labels_dtype;
-            if (labels_dtype_ == MOJOLEARN_DTYPE_TEXT) {
-                classes_text_ = split_texts(std::string(saved.labels.begin(), saved.labels.end()));
-            }
-        }
+        adopt(std::move(loaded), estimator_);
     }
 
 protected:
@@ -3672,23 +3560,33 @@ std::string load_class(std::string given) {
     return given;
 }
 
-/// One mojolearn_model_load on the library's own column, under the process lock (a load runs the member's NEW and
+/// One mojolearn_model_load_as on the library's own column, under the process lock (a load runs the member's NEW and
 /// IMPORT of a kind not known before the call: capi/mojolearn_core.h "THREADS"), then the state's class read once
-/// under the same lock (ABI 11, mojolearn_estimator_class). A file of another class than `expected` (when given) is
-/// refused in words and its state freed.
+/// under the same lock. ABI 14 (core-state row 21): a file of another class than `expected` (when given) is refused
+/// by the core in its words.
 inline Adopted load_state(const void *bytes, std::int64_t length, const std::string &expected) {
     check_library();
     Adopted loaded;
-    {
-        const std::unique_lock<std::mutex> lock = serial_lock(false);
-        std::int64_t family = -1, state = 0;
-        check(mojolearn_model_load(bytes, length, MOJOLEARN_DEVICE_DEFAULT, &family, &state), "model_load");
-        loaded = Adopted(std::string(), family, state, true);  // owned now: a refusal below frees it
-        loaded.estimator = state_class(state);
-    }
-    if (!expected.empty() && loaded.estimator != expected) {
-        throw Error("TypeError: mojolearn: the model file holds a " + loaded.estimator + " model, not a " + expected);
-    }
+    const std::unique_lock<std::mutex> lock = serial_lock(false);
+    std::int64_t family = -1, state = 0;
+    check(mojolearn_model_load_as(bytes, length, MOJOLEARN_DEVICE_DEFAULT, expected.c_str(), &family, &state),
+          "model_load");
+    loaded = Adopted(std::string(), family, state, true);  // owned now
+    loaded.estimator = state_class(state);
+    return loaded;
+}
+
+/// One mojolearn_state_load (ABI 14, core-state row 15: the state blob, the class expected; another class or another
+/// library build refused in the core's words), under the process lock as a model load.
+inline Adopted load_blob(const void *bytes, std::int64_t length, const std::string &expected) {
+    check_library();
+    Adopted loaded;
+    const std::unique_lock<std::mutex> lock = serial_lock(false);
+    std::int64_t family = -1, state = 0;
+    check(mojolearn_state_load(bytes, length, MOJOLEARN_DEVICE_DEFAULT, expected.c_str(), &family, &state),
+          "state_load");
+    loaded = Adopted(std::string(), family, state, true);
+    loaded.estimator = state_class(state);
     return loaded;
 }
 

@@ -310,6 +310,14 @@ def meta_state_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, a
     w.text(member_host_class(record))
     w.word(1 if fitted else 0)
     w.word(_device_word_of(record))
+    # lane wire5-core (core-labels-out W8, core-admission W-ADM8): the fit's y rank and dtype and the kept feature names
+    # travel with the state (the record words the model file does not hold): int64 y_matrix, int64 y_dtype, int64 n,
+    # n TEXT names
+    w.word(1 if record.y_matrix else 0)
+    w.word(record.y_dtype)
+    w.word(len(record.feature_names))
+    for k in range(len(record.feature_names)):  # small-loop(the kept feature names, once per save)
+        w.text(record.feature_names[k])
     w.raw(Int(inner.unsafe_ptr()), len(inner))
     _ = inner  # read by the copy above: alive past it (AGENTS.md part 6)
     var total = UInt64(len(w.bytes))
@@ -374,6 +382,13 @@ def meta_state_load(bytes: Int, length: Int, device: Int, expected: String, abi:
     _expect_class(name, expected)
     _ = r.word("the fitted mark")  # (the inner bytes say it themselves: kept for a reader of the blob alone)
     var saved_device = r.word("the device")
+    # lane wire5-core (core-labels-out W8, core-admission W-ADM8): the record words the inner bytes do not hold
+    var y_matrix = r.word("the y rank mark") != 0
+    var y_dtype = r.word("the y dtype")
+    var n_names = r.count("the feature names", 8)
+    var names = List[String](capacity=n_names)
+    for _ in range(n_names):  # small-loop(the kept feature names, once per load)
+        names.append(r.text("a feature name"))
     var n = r.count("the inner bytes", 1)
     var inner = r.take(n, "the inner bytes")
     var dev = device
@@ -385,6 +400,9 @@ def meta_state_load(bytes: Int, length: Int, device: Int, expected: String, abi:
         _free_made(made)
         raise Error("ValueError: mojolearn: the state blob names a " + name + " and holds a " + held
             + " (a damaged blob)")
+    made.record.y_matrix = y_matrix
+    made.record.y_dtype = y_dtype
+    made.record.feature_names = names^
     return made^
 
 

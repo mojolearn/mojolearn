@@ -1008,7 +1008,10 @@ def constants_py(manifest):
             "ROLES = %s" % words(manifest["roles"]),
             "LIST_WORDS = %s" % words(manifest["estimator_list_words"]),
             "CLASSES_LABELS = %d" % manifest["classes_labels"],
-            "DEVICE_CODES = %s" % words(manifest.get("device_codes", {})), "",
+            "DEVICE_CODES = %s" % words(manifest.get("device_codes", {})),
+            "#: ABI 14 (lane wire5-gen, docs/plans/WIRE_MOVE_CONTRACT.md): the header words the runtime lays values out",
+            "#: with after the move lanes (strided arrays, y as given, presented forms, the TREE value, ...)",
+            "CORE_WORDS = %s" % words(manifest.get("core_words", {})), "",
             "#: the public constants: {module ('' the package itself): {name: value}}",
             "CONSTANTS = {"]
     modules = {}
@@ -1238,11 +1241,9 @@ def method_lines(e, m):
             elif spec[key] == "y":
                 y_arg = "_%s_%s" % (arg, key)
     for alias, target in aliases(m).items():
-        # lane parity (manifest "python_input_alias"): the input's own name wins when both are given (the old door's
-        # rule)
-        own = input_python_names(m, target)[0]
-        pre.append("        if %s is None:" % own)
-        pre.append("            %s = %s" % (own, alias))
+        # lane parity (manifest "python_input_alias") / ABI 14 (lane wire5-gen, core-params row 26): the alias is sent
+        # as the call's keyword of its name; the core takes it as the input (its own name wins when both are given)
+        given = "_with_arrays(%s, ((%r, %s),))" % (given, alias, alias)
     if m.get("x_dtype") and "X" in order:
         # lm1 G4: a text is its UTF-8 bytes, bytes as they are (U8), a list of ids (I64): 1 x n in that dtype
         if ragged.get("X"):
@@ -1252,21 +1253,21 @@ def method_lines(e, m):
             takes_y = True
         else:
             x_arg = "_x_items(%s, %r)" % (x_arg, m["x_dtype"])
-    # lack-a W2: two flags set refuse in the schema's words before any call; one set answers its method's outputs in
-    # Python's order
-    if len(flags) > 1 and (m.get("python_flags") or {}).get("exclusive"):
-        pre.append("        if sum(1 for _f in (%s) if _f) > 1:" % ", ".join(f[0] for f in flags))
-        pre.append("            raise _exception(%r)" % m["python_flags"]["exclusive"])
+    # lack-a W2 / ABI 14 (lane wire5-gen, core-params row 26): the CORE chooses the method a call with these flags runs
+    # (mojolearn_estimator_method_for: two flags, or a flag whose method is not served, refused in its words); the
+    # chosen method's outputs are answered in Python's order (layout). (Deleted: the exclusive check and the refusal.)
     offered_names = {mm["name"]: mm for mm in e.get("offered_methods", ())}
-    for name, method, returns in flags:
-        target = offered_names.get(method)
-        pre.append("        if %s:" % name)
-        if target is None:
-            pre.append("            raise NotImplementedError(%r)" % (
-                "%s.%s(%s=True) is the method %s, which this package does not offer" % (e["name"], public, name,
-                                                                                      method)))
-        else:
+    if flags:
+        index_of = {mm["name"]: k for k, mm in enumerate(e.get("methods", ()))}
+        own = index_of.get(m["name"], -1)
+        pre.append("        _chosen = self._method_for(%d, (%s,))" % (own, ", ".join("(%r, %s)" % (f[0], f[0])
+                                                                                    for f in flags)))
+        for name, method, returns in flags:
+            target = offered_names.get(method)
+            if target is None or method not in index_of:
+                continue  # (the core refuses a flag whose method is not served, in its words)
             ins_t = [n for n in positional_order(target) if n in names]
+            pre.append("        if _chosen == %d:" % index_of[method])
             pre.append("            return self._flag(self.%s(%s), %s)" % (
                 def_name(target), ", ".join(input_python_names(m, n)[0] for n in ins_t), py_value(tuple(returns))))
     runtime = {"fit": "_fit", "named": "_named", "apply": "_apply", "named_self": "_named"}[form]
@@ -1558,16 +1559,10 @@ def block_method_lines(e, m):
     # lane adapt2 (nn2b2 W2): a list of dicts lifted into the class's objects (python_dict_lift: ParamGroup); a nested
     # dict split into the named array block and a DICT of its numeric leaves (python_dict_flatten: load_state_dict)
     pre = list(sd_pre)
-    if m.get("python_dict_settings") and m.get("dict_keywords") and m.get("python_dict_keyword") \
-            and not m.get("arrays_named"):
-        # lane parity29 (manifest "python_dict_settings"): the dict's entry holding the constructor's settings
-        # (SCVI.get_state's init_params) set on the estimator first, as the old set_state merged them; the core then
-        # checks the state against those settings
-        pre.append("        self._restore_settings(_dict_entry(%s, %r, None))" % (
-            m["python_dict_keyword"], m["python_dict_settings"]))
+    # (ABI 14, lane wire5-gen: core-state row 31, the settings dict SCVI.set_state carries is its "settings" param,
+    # applied by the core before the call; core-params row 12, a list of group dicts travels as ONE TREE value the core
+    # lifts: no _restore_settings / _lift_dicts line any more)
     for q in m.get("params", []):
-        if q.get("python_dict_lift"):
-            pre.append("        %s = _lift_dicts(%s, %r)" % (q["name"], q["name"], q["python_dict_lift"]))
         if q.get("python_dict_flatten") and m.get("arrays_named"):
             pre.append("        %s, %s = _flatten_dict(%s)" % (arrays[0], q["name"], q["name"]))
     doc = wrap(METHOD_DOCS.get(public, GENERIC_DOC % public), "        ")
@@ -1676,7 +1671,11 @@ def slot_lines(e, m):
         lines.append("_S%s = (%s%s)" % (slot, ", ".join("(%r, %r, %r)" % (
             p["name"].encode("utf-8"), special_types([p]).get(p["name"], ""),
             p.get("reading") or ("path" if p.get("path") else (
-                "tuple_texts" if isinstance(p.get("tuple_items"), list) else None))) for p in kw),
+                "tuple_texts" if isinstance(p.get("tuple_items"), list) else (
+                    # ABI 14 (lane wire5-gen): a structured value the core reads (JSON text, groups it lifts) is
+                    # ONE TREE value (core-params rows 11 / 12)
+                    "json_text" if p.get("json_text") else ("tree" if p.get("python_dict_lift") else None))))
+            for p in kw),
             "," if len(kw) == 1 else ""))
     return lines
 
@@ -1761,37 +1760,38 @@ def class_lines(e):
     dict_by = [(p["name"], next((m for m in e["offered_methods"] if m["name"] == p["delivered_by"]), None))
                for p in params if p.get("delivered_by") and p.get("reading") not in ("named_arrays", "held_arrays")]
     dict_by = [(n, m) for n, m in dict_by if m is not None]
+    # ABI 14 (lane wire5-gen; core-state row 28, WIRE_MOVE_CONTRACT.md A5): ONE C call makes the state, hands the
+    # construction's array block to the methods the schema delivers it to and runs the fit of a class that fits on its
+    # data (mojolearn_estimator_new_with_block). The constructor only lays its values and arrays out. (Deleted: the
+    # second and third calls: _construct_with, the held arrays' bind call, ParamGroup lifting, the constructor's fit.)
+    block_parts, trees = [], "None"
     for n, _m in dict_by:
-        out.append("        _dict_%s = %s if isinstance(%s, dict) else None" % (n, n, n))
-        out.append("        if _dict_%s is not None:" % n)
-        out.append("            %s = None" % n)
-    out.append("        self._construct((%s%s)%s)" % (", ".join(p["name"] for p in params), "," if len(params) == 1 else "",
-                                                     ", kwargs" if kwargs else ""))
-    if delivered and with_method is not None:
-        out.append("        self._construct_with(%s, %s)" % (slot_name(e, with_method), delivered[0]))
-    for n, m in dict_by:
-        out.append("        if _dict_%s is not None:" % n)
-        out.append("            self._construct_with(%s, _dict_%s)" % (slot_name(e, m), n))
+        # (leftovers3 W-LO13: a dict / array form is a DICT naming what follows at NEW, its tensors the named block)
+        out.append("        %s, _block_%s = _delivered_block(%s, %r)" % (n, n, n, "parameters"))
+        block_parts.append("(_block_%s or [])" % n)
+    if delivered and with_method is not None and delivered[0] not in [n for n, _m in held]:
+        # nn3's "construct_with": the constructor's named arrays (a dict of name: array)
+        block_parts.append("list((%s or {}).items())" % delivered[0])
     for n, m in held:
-        # lane adapt2 (nn2b2 W2, "python_dict_lift" on the delivering method's groups): torch's list of group dicts is
-        # its arrays flattened in group order and one ParamGroup per dict (_held_groups); a plain list as it is
+        # lane adapt2 (nn2b2 W2): torch's list of group dicts is ONE TREE value whose arrays are the block's
         lift = next((q.get("python_dict_lift") for q in m.get("params", []) if q.get("python_dict_lift")), None)
-        out.append("        _held, _groups = _held_groups(%s, %r)" % (n, lift))
-        out.append("        self.__dict__['_held'] = _held")
-        # (its positional values before the variadic arrays given as None: bind_params(groups, *params))
-        n_pos = (len([q for q in m.get("params", []) if not q.get("keyword_only")])
-                 + len([a for a in m.get("arrays") or () if not a.get("variadic")]))
-        first = "_groups, " if lift and n_pos else ""
-        out.append("        self.%s(%s%s*_held)" % (def_name(m), first, "None, " * (n_pos - (1 if first else 0))))
+        out.append("        _held, _held_arrays, _trees = _held_block(%s, %r, %r)" % (n, n, lift))
+        block_parts.append("(_held_arrays or [])")
+        trees = "_trees"
+    x_arg = "None"
     if construct and fit is not None:
         if fit.get("arrays"):
             # p1c W-7: the constructor's data is its fit's array block (BatchFeed(batches): the fit reads call.arrays)
-            out.append("        self._fit_arrays(%s, (%s,))" % (slot_name(e, fit), construct))
+            block_parts.append("[(%r, %s)]" % (fit["arrays"][0]["name"], construct))
         else:
-            # the constructor fits on the data (WaveletPacket(data, ...)): its fit's X or y, which takes it
-            x_first = any(i["name"] == "X" for i in fit["inputs"])
-            out.append("        self._fit(%s, %s, None, None)" % (slot_name(e, fit), "%s, None" % construct if x_first
-                                                                     else "None, %s" % construct))
+            # the constructor fits on the data (WaveletPacket(data, ...)), in the same C call
+            x_arg = construct
+    block = " + ".join(block_parts) if block_parts else "None"
+    out.append("        self._construct((%s%s), %s, arrays=%s, x=%s, trees=%s)" % (
+        ", ".join(p["name"] for p in params), "," if len(params) == 1 else "", "kwargs" if kwargs else "None",
+        block, x_arg, trees))
+    if held:
+        out.append("        self.__dict__['_held'] = _held")
     for c in e.get("named_ctors", ()):
         out.append("")
         out += named_ctor_lines(c, e["name"], "    ", classmethod_=True)
@@ -1832,9 +1832,11 @@ def class_lines(e):
                 "            return self._%s_tensor(*args, **kwargs)" % pname,
                 "        return self._%s_array(*args, **kwargs)" % pname]
     for pname, private, count in tuple_props:
+        # ABI 14 (lane wire5-gen; core-state row 29, W-CS6): the items are ONE RESULT read (mojolearn_estimator_result
+        # of the property's name: the core makes every item's state); no loop of calls here
         out += ["", "    @property", "    def %s(self):" % pname,
                 '        """Python\'s tuple of the items (one per index below %s)."""' % count,
-                "        return tuple(self.%s(i) for i in range(int(self.%s)))" % (private, count)]
+                "        return tuple(self._read_result(%r))" % pname.encode("utf-8")]
     if e.get("model_file") is False and any(m["name"] == "state_dict" for m in e["offered_methods"]) and any(
             m["name"] == "load_state_dict" for m in e["offered_methods"]):
         # lane adapt2 (nn2b2): pickling of a class with no model file, Python's: its get_params(), then its
@@ -1877,13 +1879,9 @@ def class_lines(e):
                 # the hidden method's named RESULT ("<i>.row_var", ...): layout only, read at each access
                 lo = a["list_of"]
                 target = next(mm for mm in e["offered_methods"] if mm["name"] == lo["method"])
-                # (the item count: the construction's held arrays for a held_arrays param, an optimizer's params;
-                # else the length of the parameter's value)
-                is_held = any(p["name"] == lo["count_of"] and p.get("reading") == "held_arrays" for p in params)
-                count = ("len(self.__dict__.get('_held') or ())" if is_held
-                         else "len(self.get_params(deep=False)[%r] or ())" % lo["count_of"])
-                out.append("    %s = property(lambda self: _list_of_items(self.%s(), %s), doc=%r)"
-                           % (a["name"], def_name(target), count, doc))
+                # (ABI 14, lane wire5-gen, core-state row 30: the item count is the RESULT's own, "@nesting")
+                out.append("    %s = property(lambda self: _list_of_items(self.%s()), doc=%r)"
+                           % (a["name"], def_name(target), doc))
             elif "class_value" in a:
                 # lane integ2 (nn2b2 W2): the class's constant (a schedule's config kind), no C read
                 out.append("    %s = %r" % (a["name"], a["class_value"]))
@@ -1908,12 +1906,9 @@ def class_lines(e):
                 out.append("    %s = _MethodAttribute(%r, %d, %d, %r)" % (a["name"], a["name"], rank, want, doc))
             elif "dict_keys" in a:
                 # lack-b3 W-DICT (lane wire-gen2): Python's dict over these keys from the float64 values read
-                out.append("    %s = _DictAttribute(%r, %r, %r)" % (a["name"], a["name"], tuple(a["dict_keys"]), doc))
-            elif "none_sentinel" in a:
-                # lack-b2 W9 (lane wire-gen2): this value read is Python's None; an empty array is None
-                rank, want = attribute_entry(a)
-                out.append("    %s = _SentinelAttribute(%r, %d, %d, %r, %r)" % (a["name"], a["name"], rank, want,
-                                                                           a["none_sentinel"], doc))
+                # (lane wire5-gen, leftovers3 W-LO11: "dict_types_of" {key: param}, that key in the param's own type)
+                out.append("    %s = _DictAttribute(%r, %r, %r, %r)" % (a["name"], a["name"], tuple(a["dict_keys"]),
+                                                                       doc, dict(a.get("dict_types_of") or {})))
             elif a.get("state"):
                 # ABI 11: handles wrapped in their class (mojolearn_estimator_result + mojolearn_estimator_class)
                 out.append("    %s = _StateAttribute(%r, %r)" % (a["name"], a["name"], doc))
@@ -2035,9 +2030,9 @@ def estimators_py(manifest):
             "                       _ResultAttribute, _StateAttribute, _Unavailable, _columns, _given,",
             "                       _SelfAttribute, _MethodAttribute, _TextAttribute, _RaggedAttribute, _exception,",
             "                       _x_items, _ragged, _ragged_labels, _record_class,",
-            "                       _DictAttribute, _SentinelAttribute, _PropertySetter,",
+            "                       _DictAttribute, _PropertySetter,",
             # lane adapt2: the second wave's Python idioms (python_capi/mojolearn_capi/_runtime.py)
-            "                       _ParamAttribute, _lift_dicts, _held_groups, _flatten_dict, _is_tensor_id,",
+            "                       _ParamAttribute, _held_block, _delivered_block, _flatten_dict, _is_tensor_id,",
             "                       _rebuild_from_state, _with_arrays, _list_of_items, _LiveAttribute,",
             "                       _state_dict_out, _state_dict_in, _tuple_items, _dict_given, _dict_entry,", "                       _is_mapping, _is_bytes_like)", "",
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
@@ -2319,6 +2314,10 @@ def function_lines(f, def_name=None):
     jt = tuple(p["name"] for p in f["params"] if p.get("json_text"))
     if jt:
         extra.append("json_text=%s" % py_value(jt))
+    ie = tuple(p["name"] for p in f["params"] if p.get("ints_exact"))
+    if ie:
+        # lane wire5-gen (leftovers3 W-LO12): a list of ints only is sent as INTEGERS (the value's form, not a choice)
+        extra.append("ints_exact=%s" % py_value(ie))
     states = {o["name"]: o.get("kind_name") for o in f["outputs"] if o.get("kind") == "state"}
     if states:
         extra.append("states=%s" % py_value(states))

@@ -2867,27 +2867,23 @@ func loadModel(estimator string, data []byte) (*Model, error) {
 		ptr = unsafe.Pointer(unsafe.SliceData(data))
 	}
 	var family, state C.int64_t
+	// ABI 14 (lane wire5-gen, core-state row 21): the expected class goes to the core (mojolearn_model_load_as), which
+	// refuses a file of another class in its words; "" any class
+	cname := C.CString(estimator)
+	defer C.free(unsafe.Pointer(cname))
 	// a load is a construction that runs the member's NEW and IMPORT: under adapterLock (its kind is known only
 	// after it, so the lock is taken for every load)
 	adapterLock.Lock()
 	err := ccall("model_load", func() C.int64_t {
-		return C.mojolearn_model_load(ptr, C.int64_t(len(data)), C.MOJOLEARN_DEVICE_DEFAULT, &family, &state)
+		return C.mojolearn_model_load_as(ptr, C.int64_t(len(data)), C.MOJOLEARN_DEVICE_DEFAULT, cname, &family, &state)
 	})
 	adapterLock.Unlock()
 	if err != nil {
 		return nil, err
 	}
-	// the file's class must be the one asked for (ABI 11: the state's own class, one read; audit-a3-go SHARED NEED 1
-	// replaces the family check of ABI 10, which let a file of another class of the same family through)
 	m, err := wrapClass(family, state)
 	if err != nil {
 		return nil, err
-	}
-	if estimator != "" && m.name != estimator {
-		class := m.name
-		_ = m.Close()
-		return nil, newError("ValueError", fmt.Sprintf("mojolearn: this model file holds a %s, not a %s: load it "+
-			"with Load%s (or Load)", class, estimator, class))
 	}
 	// a loaded classifier on labels serves classes_ and predicts labels from the file (the core keeps them)
 	if err := m.afterLoad(); err != nil {
@@ -3405,45 +3401,24 @@ func (m *Model) paramOnce(key string, capacity int) (kind int64, number float64,
 	return kind, number, integer, text, length, err
 }
 
-// SavedState is a fitted model's state (Model.Save): every fitted block the core exports and, for a classifier fitted
-// on labels, its classes_ as the core stores them (numbers, or the text values each followed by a NUL byte), as plain
-// data; and the options the model was made with, as Go values (Options). The generated Restore<Estimator> functions
-// make the model again from it with the same library (C API version and schema compared). In this process Options
-// are kept as Save took them; the plain fields may be written out and read back in another process, where Options
-// are given again (the same options the model was made with: a fitted block is imported into a model made with them)
-// before Restore. An estimator given as an option value is that Go model: restore while it is open.
+// SavedState is a model's state (Model.Save): the core's ONE state blob (ABI 14, core-state row 15:
+// mojolearn_state_save; fitted or not, every language's saved-state form) as plain bytes, with the options the model
+// was made with as Go values (Options, kept for the model's own record of them). The generated Restore<Estimator>
+// functions make the model again from it (mojolearn_state_load: another class or another library build is refused
+// in the core's words). The plain fields may be written out and read back in another process.
 type SavedState struct {
 	// Estimator is the Python class name.
 	Estimator string
-	// ABI and SchemaHash are the C API version and the estimator schema of the library that saved it.
-	ABI        int64
-	SchemaHash int64
-	// Classes is the classifier's class count (0 otherwise).
-	Classes int64
-	// Blocks are the fitted blocks, in the core's order.
-	Blocks []SavedBlock
-	// Labels are classes_ as stored (LabelsDType: Float64, Int64 or Text; LabelsCount values), nil for a model not
-	// fitted on labels.
-	Labels      []byte
-	LabelsDType DType
-	LabelsCount int64
-	// Options are the options the model was made with (Save copies them; set them again after reading the plain
-	// fields back in another process).
+	// Fitted says whether the saved model was fitted on labels (its classes_ are read after the restore).
+	Fitted bool
+	// Blob is the core's state blob.
+	Blob []byte
+	// Options are the options the model was made with (Save copies them).
 	Options []Option
 }
 
-// SavedBlock is one fitted block of a SavedState: its name in the core, its shape and element type, its bytes (in
-// this machine's byte order).
-type SavedBlock struct {
-	Name  int64
-	Rows  int64
-	Cols  int64
-	DType DType
-	Data  []byte
-}
-
-// Save exports the fitted model (mojolearn_member_export, every block by index; a classifier fitted on labels also
-// its classes_): plain data that outlives the model. Restore it with the generated Restore<Estimator>.
+// Save is the model's state blob (mojolearn_state_save, the two-call protocol): plain data that outlives the model.
+// Restore it with the generated Restore<Estimator>. (Deleted: the export walk, the labels read.)
 func (m *Model) Save() (*SavedState, error) {
 	if m == nil {
 		return nil, nilModel()
@@ -3455,176 +3430,61 @@ func (m *Model) Save() (*SavedState, error) {
 	}
 	family := C.int64_t(m.family)
 	state := C.int64_t(m.state.Load())
-	var features, outputs, classes, count, name, rows, cols, dt C.int64_t
-	err := m.do("member_shape", func() C.int64_t {
-		return C.mojolearn_member_shape(family, state, &features, &outputs, &classes)
+	var length C.int64_t
+	err := m.do("state_save", func() C.int64_t {
+		return C.mojolearn_state_save(family, state, nil, 0, &length)
 	})
 	if err != nil {
 		return nil, err
 	}
-	err = m.do("export", func() C.int64_t {
-		return C.mojolearn_member_export(family, state, 0, C.MOJOLEARN_BLOCK_BY_INDEX, nil, 0, &rows, &cols, &dt, &name,
-			&count)
+	blob := make([]byte, int64(length)+1)
+	ptr := unsafe.Pointer(unsafe.SliceData(blob))
+	err = m.do("state_save", func() C.int64_t {
+		return C.mojolearn_state_save(family, state, ptr, length, &length)
 	})
 	if err != nil {
 		return nil, err
 	}
-	if count < 1 {
-		return nil, newError("RuntimeError", fmt.Sprintf("mojolearn: this %s answered %d fitted blocks", m.name,
-			int64(count)))
-	}
-	saved := &SavedState{Estimator: m.name, ABI: int64(C.mojolearn_core_abi_version()),
-		SchemaHash: int64(C.mojolearn_core_schema_hash()), Classes: int64(classes),
-		Options: append([]Option(nil), m.opts...)}
-	// driver-loop: over the state's fitted blocks (two calls each: size, then copy into its Go bytes)
-	for i := C.int64_t(0); i < count; i++ {
-		err = m.do("export", func() C.int64_t {
-			return C.mojolearn_member_export(family, state, i, C.MOJOLEARN_BLOCK_BY_INDEX, nil, 0, &rows, &cols, &dt,
-				&name, nil)
-		})
-		if err != nil {
-			return nil, err
-		}
-		b := SavedBlock{Name: int64(name), Rows: int64(rows), Cols: int64(cols), DType: DType(dt)}
-		b.Data = make([]byte, int64(rows)*int64(cols)*elemSize(int64(dt)))
-		if len(b.Data) > 0 {
-			ptr := unsafe.Pointer(unsafe.SliceData(b.Data))
-			err = m.do("export", func() C.int64_t {
-				return C.mojolearn_member_export(family, state, i, C.MOJOLEARN_BLOCK_BY_INDEX, ptr,
-					C.int64_t(len(b.Data)), &rows, &cols, &dt, &name, nil)
-			})
-			if err != nil {
-				return nil, err
-			}
-		}
-		saved.Blocks = append(saved.Blocks, b)
-	}
-	if m.labels {
-		// the classes the core keeps beside the blocks (capi/mojolearn_core.h mojolearn_member_labels_restore): read
-		// as stored, kept as bytes, handed back as they are
-		if err := m.saveLabels(saved); err != nil {
-			return nil, err
-		}
-	}
-	return saved, nil
+	return &SavedState{Estimator: m.name, Fitted: m.labels, Blob: blob[:int64(length)],
+		Options: append([]Option(nil), m.opts...)}, nil
 }
 
-// saveLabels keeps classes_ as stored: its bytes, dtype and value count (the caller holds m.mu).
-func (m *Model) saveLabels(saved *SavedState) error {
-	cn := C.CString("classes_")
-	defer C.free(unsafe.Pointer(cn))
-	state := C.int64_t(m.state.Load())
-	var rows, cols, dt, items C.int64_t
-	err := m.do("attribute", func() C.int64_t {
-		return C.mojolearn_estimator_attribute(m.cname, state, cn, nil, 0, -1, &rows, &cols, &dt)
-	})
-	if err != nil {
-		return err
-	}
-	saved.LabelsDType = DType(dt)
-	saved.LabelsCount = int64(rows) * int64(cols)
-	saved.Labels = make([]byte, saved.LabelsCount*elemSize(int64(dt)))
-	if DType(dt) == Text {
-		// a TEXT classes_ is rows 1 x cols BYTES; its value count is the list's item count
-		err = m.do("attribute_items", func() C.int64_t {
-			return C.mojolearn_estimator_attribute_items(m.cname, state, cn, &items)
-		})
-		if err != nil {
-			return err
-		}
-		saved.LabelsCount = int64(items)
-	}
-	if len(saved.Labels) == 0 {
-		return nil
-	}
-	ptr := unsafe.Pointer(unsafe.SliceData(saved.Labels))
-	return m.do("attribute", func() C.int64_t {
-		return C.mojolearn_estimator_attribute(m.cname, state, cn, ptr, C.int64_t(len(saved.Labels)), -1, &rows, &cols,
-			&dt)
-	})
-}
-
-// restoreModel makes the model of a SavedState again: made BY NAME from its options, every block imported (the last
-// with MOJOLEARN_IMPORT_DONE and the class count), then its labels handed back (mojolearn_member_labels_restore).
-// The generated Restore<Estimator> functions call it.
+// restoreModel makes the model of a SavedState again (mojolearn_state_load, the class expected: the core refuses a
+// blob of another class or another library build in its words). The generated Restore<Estimator> functions call it.
 func restoreModel(estimator string, s *SavedState) (*Model, error) {
 	if s == nil {
 		return nil, newError("ValueError", "mojolearn: a nil SavedState")
 	}
-	if s.Estimator != estimator {
-		return nil, newError("ValueError", fmt.Sprintf("mojolearn: this state was saved from a %s, not a %s",
-			s.Estimator, estimator))
-	}
 	if err := checkLibrary(); err != nil {
 		return nil, err
 	}
-	abi, hash := int64(C.mojolearn_core_abi_version()), int64(C.mojolearn_core_schema_hash())
-	if s.ABI != abi || s.SchemaHash != hash {
-		return nil, newError("ValueError", fmt.Sprintf("mojolearn: this %s was saved by a library of C API version %d "+
-			"and schema %d; the loaded one has version %d and schema %d", s.Estimator, s.ABI, s.SchemaHash, abi, hash))
+	var ptr unsafe.Pointer
+	if len(s.Blob) > 0 {
+		ptr = unsafe.Pointer(unsafe.SliceData(s.Blob))
 	}
-	if len(s.Blocks) == 0 {
-		return nil, newError("ValueError", "mojolearn: the saved state has no blocks")
-	}
-	m, err := newModel(estimator, s.Options)
+	cname := C.CString(estimator)
+	defer C.free(unsafe.Pointer(cname))
+	var family, state C.int64_t
+	adapterLock.Lock()
+	err := ccall("state_load", func() C.int64_t {
+		return C.mojolearn_state_load(ptr, C.int64_t(len(s.Blob)), C.MOJOLEARN_DEVICE_DEFAULT, cname, &family, &state)
+	})
+	adapterLock.Unlock()
 	if err != nil {
 		return nil, err
 	}
-	if err := m.restore(s); err != nil {
-		_ = m.Close()
+	m, err := wrapClass(family, state)
+	if err != nil {
 		return nil, err
+	}
+	m.opts = append([]Option(nil), s.Options...)
+	if s.Fitted {
+		if err := m.afterLoad(); err != nil {
+			_ = m.Close()
+			return nil, err
+		}
 	}
 	return m, nil
-}
-
-// restore imports a SavedState's blocks and labels into the new model m.
-func (m *Model) restore(s *SavedState) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	family := C.int64_t(m.family)
-	state := C.int64_t(m.state.Load())
-	last := len(s.Blocks) - 1
-	// driver-loop: over the saved blocks (one import each)
-	for i, b := range s.Blocks {
-		if b.Rows < 0 || b.Cols < 0 || int64(len(b.Data)) != b.Rows*b.Cols*elemSize(int64(b.DType)) {
-			return newError("ValueError", fmt.Sprintf("mojolearn: saved block %d does not hold rows x cols elements "+
-				"of its dtype", i))
-		}
-		flags, classes := C.int64_t(0), C.int64_t(0)
-		if i == last {
-			flags, classes = C.MOJOLEARN_IMPORT_DONE, C.int64_t(s.Classes)
-		}
-		var ptr unsafe.Pointer
-		if len(b.Data) > 0 {
-			ptr = unsafe.Pointer(unsafe.SliceData(b.Data))
-		}
-		err := m.do("import", func() C.int64_t {
-			return C.mojolearn_member_import(family, state, C.int64_t(b.Name), flags, ptr, C.int64_t(b.Rows),
-				C.int64_t(b.Cols), C.int64_t(b.DType), classes)
-		})
-		if err != nil {
-			return err
-		}
-	}
-	if s.Labels == nil {
-		return nil
-	}
-	if len(s.Labels) == 0 {
-		return newError("ValueError", "mojolearn: the saved labels are empty")
-	}
-	ptr := unsafe.Pointer(unsafe.SliceData(s.Labels))
-	err := m.do("labels_restore", func() C.int64_t {
-		return C.mojolearn_member_labels_restore(family, state, ptr, C.int64_t(s.LabelsCount), C.int64_t(s.LabelsDType))
-	})
-	if err != nil {
-		return err
-	}
-	m.labels = true
-	m.text = s.LabelsDType == Text
-	if m.text {
-		m.classes = splitText(s.Labels)
-	}
-	return nil
 }
 
 // coreMethod asks the core for a method of an estimator by name (the tests compare it with the generated data;

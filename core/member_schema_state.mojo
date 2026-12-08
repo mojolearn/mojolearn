@@ -212,6 +212,21 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
     # output of a fit on NUMERIC labels is presented in it (core/member_present.mojo `member_present_label_dtype`; was
     # every adapter's `_labels`), TEXT for a fit on TEXT labels. Set with `y_matrix`
     var y_dtype: Int
+    # lane core-params W2 (applied by lane wire5-core, row 16): a set_params whose fit could not be carried made a new
+    # state that WAITS for the next fit (core/member_host_params.mojo `_wait`): its state table handle (0 none) and the
+    # carry's refusal words. A record COPY never shares it: the clone paths build new records (pending 0)
+    var pending: Int
+    var pending_text: String
+    # lane core-admission W-ADM8 (applied by lane wire5-core, row 32): the caller's column names given at the last fit
+    # (reserved keyword "feature_names_in", core/admission_feature_names.mojo `feature_names_kept`); empty: none given.
+    # Attribute "feature_names_in_"; a later call's names reorder X by name. Carried by the state blob
+    var feature_names: List[String]
+    # lane wire5-core (interface version 14; CARE for the move lanes' call forms): the methods (op, query; a FIT by its
+    # fit_output) with a CALL FORM the C call decides before the member call (core-state's settings param, core-params'
+    # block keywords / param groups / input alias, core-admission's session-tensor sibling), listed once at
+    # construction (core/member_host_door.mojo `_made_record`). Empty for every state without one: one length test
+    var forms_ops: List[Int]
+    var forms_queries: List[Int]
 
     def __init__(out self):
         """The record of no state (a released table entry): empty lists allocate nothing."""
@@ -279,6 +294,19 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         self.kept_arrays = List[ArcPointer[List[Float64]]]()
         self.y_matrix = False
         self.y_dtype = -1
+        self.pending = 0
+        self.pending_text = String("")
+        self.feature_names = List[String]()
+        self.forms_ops = List[Int]()
+        self.forms_queries = List[Int]()
+
+    def has_forms(self, operation: Int, query: Int) -> Bool:
+        """The method of `operation` and `query` has a call form (interface version 14). The caller tests the list's
+        length first."""
+        for k in range(len(self.forms_ops)):  # small-loop(the methods with call forms of one estimator: a handful)
+            if self.forms_ops[k] == operation and self.forms_queries[k] == query:
+                return True
+        return False
 
     def keep_arrays_of(mut self, old: MemberSchemaRecord):
         """A record made again from `old`'s values (set_params, clone): each of `old`'s kept arrays that a value of this
@@ -349,6 +377,11 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         swap(self.fold_test, old.fold_test)
         swap(self.fold_test_ends, old.fold_test_ends)
         self.fit_epoch = old.fit_epoch + 1  # lane p1b2 W8: a cached device copy of the old record's fit is never reused
+        # lane wire5-core (interface version 14): the carried fit's y rank / dtype (core-labels-out) and its kept feature
+        # names (core-admission row 32) stay with it, as the fitted blocks do (two words and a swap)
+        self.y_matrix = old.y_matrix
+        self.y_dtype = old.y_dtype
+        swap(self.feature_names, old.feature_names)
         if len(old.kept_arrays) > 0:
             self.keep_arrays_of(old)  # lane wire-core3: the kept copied arrays the new values still view
 
@@ -426,6 +459,7 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         self.copied = False
         self.y_matrix = False  # lane core-labels-out: an import's y rank is the save's (lane core-state carries it)
         self.y_dtype = -1
+        self.feature_names = List[String]()  # lane wire5-core: the state blob restores them after the import
         self.cleared = False  # an import brings a fit of its own (decision (p))
         self.absent_attributes = List[String]()
         self.save_bytes = List[UInt8]()

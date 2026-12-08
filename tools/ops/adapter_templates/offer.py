@@ -411,11 +411,14 @@ def filled_from(f):
 #: `_digest_parts` is the reference): one node per value, ASCII:
 #:   N None / null / nothing;  T / F a bool;  i<decimal>; an int;  f<16 hex> a float's binary64 bits, most significant
 #:   first;  s<hex>; a text's UTF-8 bytes;  b<hex>; bytes;  l<n>;<n nodes> a list / tuple / vector;  d<n>;<n x (key node,
-#:   value node)> a dict / map / struct, in the language's iteration order;  a<k>; item k of the array list (a numeric
-#:   array inside the value, passed by pointer in its own dtype);  B<k>; item k as a BOOL array, lent as uint8 bytes
-#:   0 / 1 (described "|b1"; W-LO1);  o<hex>; any other value (its type name's UTF-8 hex; the core refuses it in
-#:   Python's words when the walk reaches it).
-DIGEST_STRUCTURE = "N T F i f s b l d a B o"
+#:   value node)> a dict / map / struct, in the language's iteration order;  r<hex class>;<n>;<n x (key node, value
+#:   node)> an OBJECT (ABI 14, core-admission W-ADM4: a class instance or a dict subclass with EVERY field as the
+#:   language holds it; the core applies the object rule: which fields count);  a<k>; item k of the array list (any
+#:   array inside the value, passed as it is: a bool array with MOJOLEARN_DTYPE_BOOL, any layout described);
+#:   o<hex>; any other value (its type name's UTF-8 hex; the core refuses it in Python's words when the walk reaches
+#:   it). (`B<k>;`, W-LO1's bool marker, stays parsed by the core for older adapters; no runtime writes it:
+#:   WIRE_MOVE_CONTRACT.md A5.)
+DIGEST_STRUCTURE = "N T F i f s b l d r a o"
 
 
 def lent_params(e):

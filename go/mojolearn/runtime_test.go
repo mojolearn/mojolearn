@@ -403,9 +403,9 @@ func TestSaveAndRestore(t *testing.T) {
 	if len(saved.Options) != 2 {
 		t.Errorf("Save kept %d options, want the 2 the model was made with", len(saved.Options))
 	}
-	plain := &SavedState{Estimator: saved.Estimator, ABI: saved.ABI, SchemaHash: saved.SchemaHash,
-		Classes: saved.Classes, Blocks: saved.Blocks, Labels: saved.Labels, LabelsDType: saved.LabelsDType,
-		LabelsCount: saved.LabelsCount, Options: []Option{KMeansNClusters(2), KMeansRandomState(7)}}
+	// (ABI 14: the plain fields are the core's blob; the core refuses another class: RestoreStandardScaler above)
+	plain := &SavedState{Estimator: saved.Estimator, Fitted: saved.Fitted, Blob: append([]byte(nil), saved.Blob...),
+		Options: []Option{KMeansNClusters(2), KMeansRandomState(7)}}
 	carried, err := RestoreKMeans(plain)
 	if err != nil {
 		t.Fatalf("RestoreKMeans of the plain fields with the options given again: %v", err)

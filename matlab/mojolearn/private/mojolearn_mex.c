@@ -116,7 +116,7 @@
 #define ML_ENTRIES(X)                                                                                                   \
     X(core_abi_version) X(core_schema_hash) X(core_version) X(core_last_error) X(core_column) X(member_free)          \
     X(member_digest) X(member_training_digest) X(member_used) X(member_fit) X(member_call) X(member_outputs)          \
-    X(member_export) X(member_import) X(member_labels_restore) X(member_shape) X(model_save) X(model_load)            \
+    X(state_save) X(state_load) X(model_load_as) X(member_shape) X(model_save) X(model_load)                        \
     X(model_format) X(estimator_describe) X(estimator_method) X(estimator_attribute_info) X(estimator_attribute)       \
     X(estimator_new_with_handles) X(member_call_named) X(estimator_method_output) X(estimator_attribute_items)          \
     X(estimator_attribute_item) X(estimator_attribute_shape) X(estimator_result) X(estimator_clone) X(estimator_class) \
@@ -2444,19 +2444,9 @@ static void cmd_model_load(ML_ARGS) {
     int64_t n = 0;
     const void *b = ml_bytes(prhs[1], &n);
     char *name = ml_text(prhs[2], "estimator");
-    int64_t want = -1, kind = -1, n_params = 0;
-    ML_CHECK("estimator_describe", ml_estimator_describe(name, &want, &kind, &n_params));
     int64_t family = -1, state = 0;
-    ML_CHECK("model_load", ml_model_load(b, n, MOJOLEARN_DEVICE_DEFAULT, &family, &state));
-    ml_hold_state(family, state);  /* freed by any refusal below */
-    int64_t length = 0;
-    ML_CHECK("estimator_class", ml_estimator_class(state, NULL, 0, &length));
-    char *cls = (char *)mxMalloc((size_t)length + 1);
-    ML_CHECK("estimator_class", ml_estimator_class(state, cls, length + 1, &length));
-    if (strcmp(cls, name) != 0) {
-        ml_fail("mojolearn: this model file holds a %s, not a %s: load it with the class it was saved from "
-                "(mojolearn.Model.load_model(file, '%s'))", cls, name, cls);
-    }
+    /* ABI 14 (core-state row 21): the core refuses a file of another class, in its words (mojolearn_model_load_as) */
+    ML_CHECK("model_load", ml_model_load_as(b, n, MOJOLEARN_DEVICE_DEFAULT, name, &family, &state));
     plhs[0] = ml_scalar_i64(state);
     plhs[1] = ml_scalar((double)family);
 }
@@ -2515,82 +2505,30 @@ static void cmd_used(ML_ARGS) {
     mxSetField(plhs[0], 0, "vendor", ml_cstr(ml_vendor_word(vendor)));
 }
 
-/* 'export', handle, family -> [blocks (struct array name, rows, cols, dtype, data uint8), classes]: every fitted block
- * by index (the save walk); the bytes are the core's, in this machine's byte order. */
-static void cmd_export(ML_ARGS) {
+/* 'state_save', handle, family -> the state's blob (uint8 row): ABI 14 (core-state row 15), the core's ONE saved-state
+ * form, fitted or not. (Deleted: the export walk, the import walk and the labels restore.) */
+static void cmd_state_save(ML_ARGS) {
     (void)nlhs;
     ML_NEED(3);
-    int64_t state = ml_i64(prhs[1], "handle"), family = ml_i64(prhs[2], "family");
-    int64_t f = 0, o = 0, classes = 0, count = 0, name = 0, br = 0, bc = 0, bt = 0;
-    ML_CHECK("member_shape", ml_member_shape(family, state, &f, &o, &classes));
-    ML_CHECK("export", ml_member_export(family, state, 0, MOJOLEARN_BLOCK_BY_INDEX, NULL, 0, &br, &bc, &bt, &name, &count));
-    if (count < 1 || count > 1000000) ml_fail("mojolearn: the state answered %lld blocks", (long long)count);
-    static const char *fields[] = {"name", "rows", "cols", "dtype", "data"};
-    plhs[0] = mxCreateStructMatrix(1, (mwSize)count, 5, fields);
-    for (int64_t i = 0; i < count; i++) {
-        ML_CHECK("export", ml_member_export(family, state, i, MOJOLEARN_BLOCK_BY_INDEX, NULL, 0, &br, &bc, &bt, &name, NULL));
-        int64_t bytes = br * bc * (int64_t)ml_elem(bt);
-        mxArray *raw = mxCreateNumericMatrix(1, ml_extent(bytes, "a block"), mxUINT8_CLASS, mxREAL);
-        if (bytes > 0) {
-            ML_CHECK("export", ml_member_export(family, state, i, MOJOLEARN_BLOCK_BY_INDEX, mxGetData(raw), bytes, &br, &bc,
-                                                &bt, &name, NULL));
-        }
-        mxSetField(plhs[0], (mwIndex)i, "name", ml_scalar((double)name));
-        mxSetField(plhs[0], (mwIndex)i, "rows", ml_scalar((double)br));
-        mxSetField(plhs[0], (mwIndex)i, "cols", ml_scalar((double)bc));
-        mxSetField(plhs[0], (mwIndex)i, "dtype", ml_scalar((double)bt));
-        mxSetField(plhs[0], (mwIndex)i, "data", raw);
-    }
-    plhs[1] = ml_scalar((double)classes);
+    int64_t state = ml_i64(prhs[1], "handle"), family = ml_i64(prhs[2], "family"), len = 0;
+    ML_CHECK("state_save", ml_state_save(family, state, NULL, 0, &len));
+    plhs[0] = mxCreateNumericMatrix(1, ml_extent(len, "a state blob"), mxUINT8_CLASS, mxREAL);
+    if (len > 0) ML_CHECK("state_save", ml_state_save(family, state, mxGetData(plhs[0]), len, &len));
 }
 
-/* 'import', handle, family, blocks, classes: RESTORE = (a new state made by name, by Model.m) then every saved block
- * imported, the last with MOJOLEARN_IMPORT_DONE. */
-static void cmd_import(ML_ARGS) {
-    (void)nlhs; (void)plhs;
-    ML_NEED(5);
-    int64_t state = ml_i64(prhs[1], "handle"), family = ml_i64(prhs[2], "family");
-    const mxArray *blocks = prhs[3];
-    int64_t classes = ml_i64(prhs[4], "classes");
-    if (!mxIsStruct(blocks) || mxGetNumberOfElements(blocks) < 1) ml_fail("mojolearn: the saved state has no blocks");
-    size_t n = mxGetNumberOfElements(blocks);
-    for (size_t i = 0; i < n; i++) {
-        const mxArray *raw = mxGetField(blocks, (mwIndex)i, "data");
-        int64_t name = ml_i64(mxGetField(blocks, (mwIndex)i, "name"), "block name");
-        int64_t br = ml_i64(mxGetField(blocks, (mwIndex)i, "rows"), "block rows");
-        int64_t bc = ml_i64(mxGetField(blocks, (mwIndex)i, "cols"), "block cols");
-        int64_t bt = ml_i64(mxGetField(blocks, (mwIndex)i, "dtype"), "block dtype");
-        if (raw == NULL || !mxIsUint8(raw) || br < 0 || bc < 0 || bt < 0 || bt > MOJOLEARN_DTYPE_U8 ||
-            (bc > 0 && br > ((int64_t)1 << 56) / bc) ||
-            (uint64_t)mxGetNumberOfElements(raw) != (uint64_t)(br * bc) * ml_elem(bt)) {
-            ml_fail("mojolearn: saved block %llu does not hold rows x cols elements of its dtype",
-                    (unsigned long long)i + 1);
-        }
-        ML_CHECK("import", ml_member_import(family, state, name, i == n - 1 ? MOJOLEARN_IMPORT_DONE : 0,
-                                            mxGetNumberOfElements(raw) > 0 ? mxGetData(raw) : NULL, br, bc, bt,
-                                            i == n - 1 ? classes : 0));
-    }
-}
-
-/* 'labels_restore', handle, family, labels: the classes_ a saved classifier was fitted on, given back (double / int64
- * numbers, or a cell of texts packed once). */
-static void cmd_labels_restore(ML_ARGS) {
-    (void)nlhs; (void)plhs;
-    ML_NEED(4);
-    int64_t state = ml_i64(prhs[1], "handle"), family = ml_i64(prhs[2], "family");
-    const mxArray *l = prhs[3];
-    if (mxIsCell(l)) {
-        int64_t count = 0;
-        const void *text = ml_pack_texts(l, "the saved classes", &count, NULL);
-        ML_CHECK("labels_restore", ml_member_labels_restore(family, state, text, count, MOJOLEARN_DTYPE_TEXT));
-        return;
-    }
-    int64_t n = (int64_t)mxGetNumberOfElements(l);
-    if (mxGetClassID(l) == mxINT64_CLASS) {
-        ML_CHECK("labels_restore", ml_member_labels_restore(family, state, mxGetData(l), n, MOJOLEARN_DTYPE_I64));
-        return;
-    }
-    ML_CHECK("labels_restore", ml_member_labels_restore(family, state, ml_as_double(l), n, MOJOLEARN_DTYPE_F64));
+/* 'state_load', blob, estimator -> [handle, family]: the state a blob holds (the class expected: another class or another
+ * library build refused in the core's words). */
+static void cmd_state_load(ML_ARGS) {
+    (void)nlhs;
+    ML_NEED(3);
+    ml_load();
+    int64_t n = 0;
+    const void *b = ml_bytes(prhs[1], &n);
+    char *name = ml_text(prhs[2], "estimator");
+    int64_t family = -1, state = 0;
+    ML_CHECK("state_load", ml_state_load(b, n, MOJOLEARN_DEVICE_DEFAULT, name, &family, &state));
+    plhs[0] = ml_scalar_i64(state);
+    plhs[1] = ml_scalar((double)family);
 }
 
 /* ---- the functions (mojolearn_function_*) ---------------------------------------------------------------------- */
@@ -2948,7 +2886,7 @@ static const ml_entry ml_commands[] = {
     {"set_params", cmd_set_params, 0}, {"get_param", cmd_get_param, 1}, {"model_save", cmd_model_save, 1},
     {"model_load", cmd_model_load, 2}, {"model_format", cmd_model_format, 1},
     {"estimator_model_format", cmd_estimator_model_format, 1}, {"digest", cmd_digest, 1}, {"used", cmd_used, 1},
-    {"export", cmd_export, 2}, {"import", cmd_import, 0}, {"labels_restore", cmd_labels_restore, 0},
+    {"state_save", cmd_state_save, 1}, {"state_load", cmd_state_load, 2},
     {"function_find", cmd_function_find, 1}, {"function_call", cmd_function_call, 4},
     {"verify", cmd_verify, 2},
 };

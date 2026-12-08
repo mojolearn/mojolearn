@@ -91,7 +91,7 @@ void mojolearn_cpp_header_check(mojolearn::Estimator &e, const std::vector<float
     const mojolearn::SparseMatrix pattern =
         mojolearn::SparseMatrix::coo(1, 1, nullptr, indices.data(), indices.data(), 1);
     (void)pattern;
-    (void)saved.file.size();
+    (void)saved.blob.size();  // ABI 14: the core's state blob
     // ABI 11 (lane AUDIT-W2-GEN): DATETIMES and CALLABLE values, a RESULT's warnings, an ESTIMATOR output's models
     const std::vector<std::chrono::system_clock::time_point> times = {std::chrono::system_clock::time_point{}};
     e.set_params(mojolearn::Keywords{{"changepoints", mojolearn::Value::datetimes(times)},

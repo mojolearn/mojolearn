@@ -2055,24 +2055,18 @@ SEXP ml_model_save(SEXP state) {
     return out;
 }
 
-/* A FITTED state from a model file's bytes (mojolearn_model_load, on the library's column), as the R state of
- * `estimator` (the Python class whose load reads it, as Python's `Class.load(path)`): its family must be the file's
- * (mojolearn_estimator_describe), else the state is freed and the load refused in words. */
+/* A FITTED state from a model file's bytes, as the R state of `estimator` (the Python class whose load reads it, as
+ * Python's `Class.load(path)`). ABI 14 (core-state row 21): mojolearn_model_load_as, the core refuses a file of
+ * another class in its words. */
 SEXP ml_model_load(SEXP bytes, SEXP estimator) {
     ml_check_library();
     if (TYPEOF(bytes) != RAWSXP) Rf_error("mojolearn: the model file's bytes are a raw vector");
     const char *name = ml_string(estimator, "estimator");
     if (strlen(name) >= ML_NAME_CAP) Rf_error("mojolearn: estimator name too long");
-    int64_t want = -1, kind = -1, n_params = 0;
-    ML_CHECK("estimator_describe", mojolearn_estimator_describe(name, &want, &kind, &n_params));
     int64_t family = -1, state = 0;
-    ML_CHECK("model_load", mojolearn_model_load(XLENGTH(bytes) > 0 ? (const void *)RAW(bytes) : NULL,
-                                                (int64_t)XLENGTH(bytes), MOJOLEARN_DEVICE_DEFAULT, &family, &state));
-    if (family != want) {
-        (void)mojolearn_member_free(family, state);
-        Rf_error("mojolearn: this model file holds a model of member family %lld, not a %s (family %lld): load it "
-                 "with the class it was saved from", (long long)family, name, (long long)want);
-    }
+    ML_CHECK("model_load", mojolearn_model_load_as(XLENGTH(bytes) > 0 ? (const void *)RAW(bytes) : NULL,
+                                                   (int64_t)XLENGTH(bytes), MOJOLEARN_DEVICE_DEFAULT, name, &family,
+                                                   &state));
     SEXP ptr = ml_adopt(family, state, name);
     UNPROTECT(1);
     return ptr;
@@ -2102,7 +2096,7 @@ SEXP ml_shape(SEXP state) {
     return out;
 }
 
-/* ---- save / restore (export every block by index, import them into a new state) ---------------- */
+/* ---- save / restore: THE STATE BLOB (ABI 14, core-state row 15: mojolearn_state_save / _load) ---------------- */
 
 static SEXP ml_named_list(int n, const char **names) {
     SEXP out = PROTECT(Rf_allocVector(VECSXP, n));
@@ -2113,116 +2107,32 @@ static SEXP ml_named_list(int n, const char **names) {
     return out;
 }
 
-static void *ml_export(ml_handle *h, int64_t block, int64_t *rows, int64_t *cols, int64_t *dtype, int64_t *name,
-                       int64_t *count) {
-    ML_CHECK("export", mojolearn_member_export(h->family, h->state, block, MOJOLEARN_BLOCK_BY_INDEX, NULL, 0, rows, cols,
-                                               dtype, name, count));
-    if (*rows < 0 || *cols < 0 || *rows > INT_MAX || *cols > INT_MAX) Rf_error("mojolearn: a block has a bad shape");
-    int64_t n = *rows * *cols;
-    void *buf = ml_alloc(n, ml_elem(*dtype));
-    if (buf == NULL) return NULL;
-    ML_CHECK("export", mojolearn_member_export(h->family, h->state, block, MOJOLEARN_BLOCK_BY_INDEX, buf,
-                                               n * (int64_t)ml_elem(*dtype), rows, cols, dtype, name, NULL));
-    return buf;
-}
-
-/* list(abi, schema_hash, estimator, classes, blocks = list(list(name, rows, cols, dtype, data = raw), ...)). The
- * block bytes are the core's, in this machine's byte order; the named values are the R model's own params. */
+/* The state's blob as a raw vector (the two-call protocol; fitted or not). The core refuses what it cannot save, in
+ * its words. (Deleted: the export walk, the block list, the labels' own restore.) */
 SEXP ml_save(SEXP state) {
     ml_handle *h = ml_live(state);
-    int64_t f = 0, o = 0, classes = 0;
-    ML_CHECK("member_shape", mojolearn_member_shape(h->family, h->state, &f, &o, &classes));
-    int64_t count = 0, name = 0, br = 0, bc = 0, bt = 0;
-    ML_CHECK("export", mojolearn_member_export(h->family, h->state, 0, MOJOLEARN_BLOCK_BY_INDEX, NULL, 0, &br, &bc, &bt,
-                                               &name, &count));
-    if (count < 1 || count > INT_MAX) Rf_error("mojolearn: the state answered %lld blocks", (long long)count);
-    static const char *block_names[] = {"name", "rows", "cols", "dtype", "data"};
-    SEXP blocks = PROTECT(Rf_allocVector(VECSXP, (R_xlen_t)count));
-    for (int64_t i = 0; i < count; i++) {
-        void *buf = ml_export(h, i, &br, &bc, &bt, &name, NULL);
-        size_t bytes = (size_t)(br * bc) * ml_elem(bt);
-        SEXP b = PROTECT(ml_named_list(5, block_names));
-        SET_VECTOR_ELT(b, 0, Rf_ScalarReal((double)name));
-        SET_VECTOR_ELT(b, 1, Rf_ScalarInteger((int)br));
-        SET_VECTOR_ELT(b, 2, Rf_ScalarInteger((int)bc));
-        SET_VECTOR_ELT(b, 3, Rf_ScalarInteger((int)bt));
-        SEXP raw = PROTECT(Rf_allocVector(RAWSXP, (R_xlen_t)bytes));
-        if (bytes) memcpy(RAW(raw), buf, bytes);
-        SET_VECTOR_ELT(b, 4, raw);
-        SET_VECTOR_ELT(blocks, (R_xlen_t)i, b);
-        UNPROTECT(2);
-    }
-    static const char *names[] = {"abi", "schema_hash", "estimator", "classes", "blocks"};
-    char hash[32];
-    snprintf(hash, sizeof hash, "%lld", (long long)mojolearn_core_schema_hash());
-    SEXP out = PROTECT(ml_named_list(5, names));
-    SET_VECTOR_ELT(out, 0, Rf_ScalarInteger((int)mojolearn_core_abi_version()));
-    SET_VECTOR_ELT(out, 1, Rf_mkString(hash));
-    SET_VECTOR_ELT(out, 2, Rf_mkString(h->estimator));
-    SET_VECTOR_ELT(out, 3, Rf_ScalarInteger((int)classes));
-    SET_VECTOR_ELT(out, 4, blocks);
-    UNPROTECT(2);
-    return out;
+    int64_t len = 0;
+    ML_CHECK("state_save", mojolearn_state_save(h->family, h->state, NULL, 0, &len));
+    SEXP raw = PROTECT(Rf_allocVector(RAWSXP, (R_xlen_t)len));
+    if (len > 0) ML_CHECK("state_save", mojolearn_state_save(h->family, h->state, RAW(raw), len, &len));
+    UNPROTECT(1);
+    return raw;
 }
 
-static int64_t ml_whole(SEXP x, const char *arg) {
-    double v = Rf_asReal(x);
-    if (!R_FINITE(v) || v != floor(v) || fabs(v) > 9007199254740992.0) Rf_error("mojolearn: %s must be a whole number", arg);
-    return (int64_t)v;
-}
-
-/* RESTORE = NEW from the saved named values, then import every saved block, the last with MOJOLEARN_IMPORT_DONE.
- * `handles` (audit-a3-r): the nested estimators' states of the values (R/model.R `.ml_values`' handles, as at
- * ml_new_named), or NULL: a model with a nested estimator (an ESTIMATOR value travels as its handle) was made with
- * integers[i] 0 before, which the core refuses ("0 is refused"), so set_params of such a fitted model (a save /
- * restore copy) and its restore failed. */
-SEXP ml_restore(SEXP estimator, SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP bits, SEXP texts,
-                SEXP tuples, SEXP handles, SEXP classes, SEXP blocks) {
-    if (TYPEOF(blocks) != VECSXP || XLENGTH(blocks) < 1) Rf_error("mojolearn: the saved state has no blocks");
-    int64_t cls = ml_whole(classes, "classes");
-    SEXP ptr = ml_new(estimator, keys, kinds, numbers, integers, bits, texts, tuples, handles);
-    ml_handle *h = (ml_handle *)R_ExternalPtrAddr(ptr);
-    R_xlen_t n = XLENGTH(blocks);
-    for (R_xlen_t i = 0; i < n; i++) {
-        SEXP b = VECTOR_ELT(blocks, i);
-        if (TYPEOF(b) != VECSXP || XLENGTH(b) != 5) Rf_error("mojolearn: saved block %lld is malformed", (long long)i + 1);
-        int64_t name = ml_whole(VECTOR_ELT(b, 0), "block name");
-        int64_t br = ml_whole(VECTOR_ELT(b, 1), "block rows");
-        int64_t bc = ml_whole(VECTOR_ELT(b, 2), "block cols");
-        int64_t bt = ml_whole(VECTOR_ELT(b, 3), "block dtype");
-        SEXP raw = VECTOR_ELT(b, 4);
-        /* (lane AUDIT-W2-CAPI: a hostile rows x cols, whole numbers up to 2^53 each, overflowed the product before the
-         * length compare; refused before it is formed) */
-        if (TYPEOF(raw) != RAWSXP || br < 0 || bc < 0 || bt < 0 || bt > MOJOLEARN_DTYPE_U8 ||
-            (bc > 0 && br > (int64_t)(R_XLEN_T_MAX / 8) / bc) ||
-            (uint64_t)XLENGTH(raw) != (uint64_t)(br * bc) * ml_elem(bt)) {
-            Rf_error("mojolearn: saved block %lld does not hold rows x cols elements of its dtype", (long long)i + 1);
-        }
-        ML_CHECK("import", mojolearn_member_import(h->family, h->state, name, i == n - 1 ? MOJOLEARN_IMPORT_DONE : 0,
-                                                   RAW(raw), br, bc, bt, i == n - 1 ? cls : 0));
-    }
-    UNPROTECT(1); /* ptr */
+/* The state a blob holds, as the R state of `estimator` (mojolearn_state_load, that class expected: another class or
+ * another library build refused in the core's words). */
+SEXP ml_restore(SEXP estimator, SEXP blob) {
+    ml_check_library();
+    if (TYPEOF(blob) != RAWSXP) Rf_error("mojolearn: a saved state's blob is a raw vector");
+    const char *name = ml_string(estimator, "estimator");
+    if (strlen(name) >= ML_NAME_CAP) Rf_error("mojolearn: estimator name too long");
+    int64_t family = -1, state = 0;
+    ML_CHECK("state_load", mojolearn_state_load(XLENGTH(blob) > 0 ? (const void *)RAW(blob) : NULL,
+                                                (int64_t)XLENGTH(blob), MOJOLEARN_DEVICE_DEFAULT, name, &family,
+                                                &state));
+    SEXP ptr = ml_adopt(family, state, name);
+    UNPROTECT(1);
     return ptr;
-}
-
-/* The labels a saved classifier was fitted on (its classes_, read by R/model.R mojolearn_save_state), given back to
- * the restored state (mojolearn_member_labels_restore): numeric labels as R's doubles (no copy), text labels packed
- * once as TEXT (ml_text; ABI 9 amended), in the core's classes_ order as they were read. */
-SEXP ml_labels_restore(SEXP state, SEXP labels) {
-    ml_handle *h = ml_live(state);
-    if ((TYPEOF(labels) != REALSXP && TYPEOF(labels) != STRSXP) || XLENGTH(labels) < 1) {
-        Rf_error("mojolearn: the saved labels are a double or character vector");
-    }
-    if (TYPEOF(labels) == STRSXP) {
-        int64_t count = 0;
-        const void *text = ml_text(labels, "the saved classes", &count);
-        ML_CHECK("labels_restore", mojolearn_member_labels_restore(h->family, h->state, text, count,
-                                                                   MOJOLEARN_DTYPE_TEXT));
-        return R_NilValue;
-    }
-    ML_CHECK("labels_restore", mojolearn_member_labels_restore(h->family, h->state, (const void *)REAL(labels),
-                                                               (int64_t)XLENGTH(labels), MOJOLEARN_DTYPE_F64));
-    return R_NilValue;
 }
 
 /* ---- the column and the fitted digest (ABI 7, lane CAPI-DEVICES) ----------------------------------- */
