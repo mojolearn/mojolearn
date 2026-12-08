@@ -395,6 +395,27 @@ The rule is the same in `fast` and `identical`; a default never depends on the m
   splitter group and the verify nonce. A new consumer of randomness names its group there; it never reads the
   clock or entropy itself.
 
+### The old Python-only code is not used (Andrew, 2026-12-08)
+
+"MOVE EVERYTHING ... from old python into mojo core"; "DO NOT USE OLD PYTHON ONLY CODE".
+
+- Nothing runs the old Python package or anything driven from it: not a product path, not verification, not the
+  release's record and compare tools, not a test, not a check. That is `bindings/mojolearn/` (the old package and
+  its doors), `bindings/mojolearn/_verify*.py`, the lane modules `tools/identity_lanes/*.py` and every tool that
+  imports them.
+- Verification runs inside the core and only there: the core verify (`core/core_verify.mojo`, the table generated
+  from `core/schema/*`), reached through the C interface. `python -m mojolearn verify` and every other adapter's
+  verify entry hand the core the request and print its report; an adapter holds no lane, fixture, digest or
+  comparison. The release's one verification is the core verify on each device. Every lane is timed; a slow lane
+  is a failing check and is fixed by shrinking its fixture, never by dropping it.
+- Until a piece of the old Python code is deleted it is a reference only: read it to see what the old behaviour
+  was, then write that behaviour in the core. Never extend it, repair it, route to it, or keep a tool working
+  through it. A capability found only there is moved to the core in the same round it is found.
+- Deleting it: when every lane, check and behaviour of a piece has its counterpart in the core, the piece is
+  deleted in the same lane (its last commit named in the lane's RESULT so the reference stays reachable in git).
+- Test and measurement tooling may be written in Python (it drives the product through an adapter over the C
+  library); it never contains product logic and never imports the old package.
+
 ## 3. Measurement
 
 ### Measurement is ad hoc (Andrew, 2026-11-23)
