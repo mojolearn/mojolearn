@@ -112,11 +112,8 @@ OP_FIT = 3
 OP_SCORE = 7
 OP_TRANSFORM = 9
 OP_PARTIAL_FIT = 11
-# ABI 10 (decision (e)): or-ed into mojolearn_member_outputs' flags for a fit output's sizing ask
+# ABI 10 (decision (e)): or-ed into mojolearn_member_output_form's flags for a fit output's ask
 SIZE_FIT_OUTPUT = 281474976710656
-BLOCK_BY_INDEX = 1
-IMPORT_DONE = 2
-CAN_EXPORT = 1024
 CAN_NOTICES = 134217728
 GIL_FREE = 268435456
 OUTPUT_KIND_SCALAR = 0
@@ -259,7 +256,6 @@ _SIGNATURES = {
     "mojolearn_model_save": (_I, _I, _V, _I, _PI),
     "mojolearn_model_load": (_V, _I, _I, _PI, _PI),
     "mojolearn_model_format": (_V, _I, _V, _I, _PI),
-    "mojolearn_estimator_attribute_shape": (_S, _I, _S, _PI, _PI),
     "mojolearn_estimator_result": (_I, _S, _PI),
     "mojolearn_estimator_clone": (_I, _PI, _PI),
     "mojolearn_estimator_get_param_items": (_I, _S, _PD, _I, _PI, _I, _V, _I, _PI, _PI),
@@ -277,11 +273,6 @@ _SIGNATURES = {
     "mojolearn_member_fit": (_I, _I, _V, _I, _I, _I, _V, _I, _I, _I, _V, _I, _I, _I, _I, _I, _V, _I, _I, _I,
                              _I, _PS, _PI, _PD, _PI, _PS, _V),
     "mojolearn_member_call": (_I, _I, _I, _V, _I, _I, _I, _V, _I, _I, _I, _V, _I, _I, _V, _I, _I, _I, _I, _PD),
-    "mojolearn_member_outputs": (_I, _I, _I, _I, _I, _I, _I, _PI, _PI, _PI),
-    "mojolearn_member_export": (_I, _I, _I, _I, _V, _I, _PI, _PI, _PI, _PI, _PI),
-    "mojolearn_member_import": (_I, _I, _I, _I, _V, _I, _I, _I, _I),
-    "mojolearn_member_labels_restore": (_I, _I, _V, _I, _I),
-    "mojolearn_member_shape": (_I, _I, _PI, _PI, _PI),
     "mojolearn_member_call_named": (_I, _I, _I, _V, _I, _I, _I, _V, _I, _I, _I, _V, _I, _I,
                                     _I, _PS, _PI, _PD, _PI, _PS, _V, _V,
                                     _I, _PS, _V, _PI, _V, _PI,
@@ -292,12 +283,10 @@ _SIGNATURES = {
     "mojolearn_estimator_method": (_S, _S, _I, _V, _I, _PI, _PI, _PI, _PI, _PI, _PI, _PI, _PI),
     "mojolearn_estimator_attribute_info": (_S, _S, _I, _V, _I, _PI, _PI, _PI),
     "mojolearn_estimator_attribute": (_S, _I, _S, _V, _I, _I, _PI, _PI, _PI),
-    "mojolearn_estimator_attribute_items": (_S, _I, _S, _PI),
     "mojolearn_estimator_attribute_item": (_S, _I, _S, _I, _V, _I, _I, _PI, _PI, _PI),
     "mojolearn_estimator_new_with_handles": (_S, _I, _PS, _PI, _PD, _PI, _PS, _V, _V, _PI, _PI),
     "mojolearn_estimator_set_params": (_I, _I, _PS, _PI, _PD, _PI, _PS, _V, _V),
     "mojolearn_estimator_get_param": (_I, _S, _PI, _PD, _PI, _V, _I, _PI, _PI),
-    "mojolearn_estimator_grid": (_I, _I, _S, _I, _PI, _PD, _PI, _PS, _V, _V),
     "mojolearn_estimator_notice": (_I, _I, _I, _V, _I, _PI, _PI, _PI),
     "mojolearn_function_find": (_S, _PI),
     "mojolearn_function_describe": (_I, _PI, _PI, _PI, _PI, _PI, _PI),
@@ -376,7 +365,6 @@ _member_used = _C["mojolearn_member_used"]
 _model_save = _C["mojolearn_model_save"]
 _model_load = _C["mojolearn_model_load"]
 _model_format = _C["mojolearn_model_format"]
-_attribute_shape = _C["mojolearn_estimator_attribute_shape"]
 _estimator_result = _C["mojolearn_estimator_result"]
 _estimator_clone = _C["mojolearn_estimator_clone"]
 _get_param_items = _C["mojolearn_estimator_get_param_items"]
@@ -392,23 +380,16 @@ _member_digest = _C["mojolearn_member_digest"]
 _member_training_digest = _C["mojolearn_member_training_digest"]
 _member_fit = _C["mojolearn_member_fit"]
 _member_call = _C["mojolearn_member_call"]
-_member_outputs = _C["mojolearn_member_outputs"]
-_member_export = _C["mojolearn_member_export"]
-_member_import = _C["mojolearn_member_import"]
-_member_labels_restore = _C["mojolearn_member_labels_restore"]
-_member_shape = _C["mojolearn_member_shape"]
 _member_call_named = _C["mojolearn_member_call_named"]
 _estimator_count = _C["mojolearn_estimator_count"]
 _estimator_name = _C["mojolearn_estimator_name"]
 _estimator_method = _C["mojolearn_estimator_method"]
 _attribute_info = _C["mojolearn_estimator_attribute_info"]
 _attribute = _C["mojolearn_estimator_attribute"]
-_attribute_items = _C["mojolearn_estimator_attribute_items"]
 _attribute_item = _C["mojolearn_estimator_attribute_item"]
 _new_with_handles = _C["mojolearn_estimator_new_with_handles"]
 _set_params = _C["mojolearn_estimator_set_params"]
 _get_param = _C["mojolearn_estimator_get_param"]
-_grid = _C["mojolearn_estimator_grid"]
 _notice = _C["mojolearn_estimator_notice"]
 _function_find = _C["mojolearn_function_find"]
 _function_describe = _C["mojolearn_function_describe"]
@@ -1465,9 +1446,10 @@ def _pack(named, key, x, vtype):
         elif (isinstance(x, tuple) and x and any(e is None for e in x) and "tuple" in str(vtype).split("|")
               and all(e is None or _is_real(e) or (_is_int(e) and not _is_bool(e)) for e in x)):
             # parity-nn W-NN6 (lane parity): a tuple of numbers with None items (Adafactor's eps=(None, 1e-3)) as
-            # NUMBERS with NaN for each None; the parameter's core hook reads NaN as None (or refuses it in its words)
+            # NUMBERS with the NONE NaN for each None (leftovers3 W-LO9: MOJOLEARN_NONE_NAN_BITS, never a plain NaN, so
+            # a caller's own NaN stays a NaN); the parameter's core hook reads it as None (or refuses it in its words)
             named.push(key, _VALUE["tuple"], number=0.0, integer=len(x),
-                       tuple_addr=_doubles(named, [float("nan") if e is None else float(e) for e in x]))
+                       tuple_addr=_doubles(named, [_NONE_NAN if e is None else float(e) for e in x]))
         elif isinstance(x, (tuple, list)) and all(_is_real(e) or (_is_int(e) and not _is_bool(e)) for e in x):
             # a tuple / list of numbers (MinMaxScaler's feature_range, hidden_layer_sizes); an ARRAY where the
             # parameter takes one and not a list
@@ -1529,7 +1511,10 @@ def _pack_dict(named, key, x):
     ks = list(x.keys())
     vals = list(x.values())
     if not all(_is_real(v) or _is_int(v) for v in vals):
-        raise TypeError("%s: a dict parameter maps keys to numbers" % key.decode())
+        # ABI 14 (core-params W9): any other dict (settings of mixed values, {index: name}, nested values) is ONE TREE
+        # value; the core reads it and refuses what the parameter does not take, in its words
+        _pack_tree(named, key, x)
+        return
     if all(isinstance(k, str) for k in ks):
         _check_joined(key, ks, "a key of the dict")
         named.push(key, _VALUE["dict"], integer=len(ks), text="\x1f".join(ks).encode("utf-8"),
@@ -1751,26 +1736,20 @@ def _digest_parts(value):
             for x in v:
                 node(x)
         elif arrays and isinstance(v, arrays):
-            a = np_.ascontiguousarray(v)
-            if a.dtype == np_.bool_:
-                # (W-LO1, genfix round 8: a BOOL array is `B<k>;`, lent as its uint8 bytes 0 / 1;
-                # core/runtime_digest_value.mojo reads it as "|b1")
-                out.append("B%d;" % len(items))
-                items.append(a.view(np_.uint8))
-            else:
-                out.append("a%d;" % len(items))
-                items.append(a)
+            # ABI 14 (WIRE_MOVE_CONTRACT.md A5): every array leaf is `a<k>;`, passed as it is (a bool array described
+            # with MOJOLEARN_DTYPE_BOOL, any other layout described: the core reads it; nothing copied or viewed here)
+            out.append("a%d;" % len(items))
+            items.append(v)
         elif isinstance(v, dict) and type(v) is dict:
             out.append("d%d;" % len(v))
             for k, x in v.items():
                 node(k)
                 node(x)
         elif isinstance(v, dict) or hasattr(v, "__dict__"):
-            fields = [(k, x) for k, x in (v.items() if isinstance(v, dict) else vars(v).items())
-                      if isinstance(k, str) and not k.startswith("_")]
-            out.append("d%d;" % (len(fields) + 1))
-            node("__class__")
-            node(type(v).__name__)
+            # ABI 14 (core-admission row 10, W-ADM4): an object is the record node `r<hex class>;<n>;` and EVERY
+            # (key, value) pair as Python holds them; the core applies the object rule (which fields count)
+            fields = list(v.items() if isinstance(v, dict) else vars(v).items())
+            out.append("r%s;%d;" % (hexs(type(v).__name__.encode("utf-8")), len(fields)))
             for k, x in fields:
                 node(k)
                 node(x)
@@ -1784,59 +1763,85 @@ def _digest_parts(value):
 # ---- lane adapt2 (2026-12-07): the Python idioms of the second wave (tools/ops/adapter_templates/offer.py) ----------
 
 
-def _lift_dicts(value, cls_name):
-    """python_dict_lift (nn2b2 W2): each dict of a list made the class's own object (ParamGroup(**d)); any other item,
-    and any value that is no list, as given (the core refuses what it does not take, in its words)."""
-    if not isinstance(value, (list, tuple)):
-        return value
-    cls = _class_for(cls_name)
-    return [cls(**v) if isinstance(v, dict) and cls is not None else v for v in value]
-
-
-def _held_groups(value, cls_name):
-    """An optimizer's params (nn2b2 W1 held arrays; W2 its groups): a list of dicts {'params': [arrays], **options} is
-    its arrays flattened in group order and one `cls_name` object per dict (ParamGroup(params=<its array count>,
-    **options), torch's form); any other value the arrays as given. Returns (held arrays, groups or None)."""
-    items = list(value) if isinstance(value, (list, tuple)) else [value]
-    if cls_name and items and all(isinstance(g, dict) for g in items):
-        cls = _class_for(cls_name)
-        held, groups = [], []
+def _held_block(value, name, lift):
+    """ABI 14 (core-state row 28, core-params row 12): an optimizer's params at construction as (the arrays this
+    estimator keeps for its later steps, the construction's array block, the TREE params): torch's list of group dicts
+    {'params': [arrays], **options} is ONE TREE value of `name` whose arrays are TREE_ARRAY nodes of the block (the core
+    lifts each dict into its `lift` class); any other value its arrays, the block as given. (Deleted: the ParamGroup
+    lifting and the group counting.) Layout only: one walk over the groups."""
+    items = list(value) if isinstance(value, (list, tuple)) else ([] if value is None else [value])
+    if lift and items and all(isinstance(g, dict) for g in items):
+        held = []
         for g in items:  # driver-loop: over the groups (a few, once at construction)
             arrays = g.get("params", [])
-            arrays = list(arrays) if isinstance(arrays, (list, tuple)) else [arrays]
-            held += arrays
-            groups.append(cls(params=len(arrays), **{k: v for k, v in g.items() if k != "params"}))
-        return held, groups
-    return items, None
+            held += list(arrays) if isinstance(arrays, (list, tuple)) else [arrays]
+        return held, None, {name: items}
+    return items, [(None, a) for a in items], None
+
+
+def _delivered_block(value, key):
+    """leftovers3 W-LO13 (one construction call, core-state row 28): a "delivered_by" value of a listed form as (the
+    DICT sent at NEW naming what follows: each name its element count; an array {key: its length}, the named array
+    block); any other value (None, a path) as (itself, no block). Layout only: names and sizes, nothing computed."""
+    if isinstance(value, dict):
+        return ({k: int(getattr(a, "size", None) or len(a)) for k, a in value.items()},
+                [(str(k), a) for k, a in value.items()])
+    if hasattr(value, "__array_interface__") or (hasattr(value, "__len__") and _has_buffer(value)):
+        return {key: int(getattr(value, "size", None) or len(value))}, [(key, value)]
+    return value, None
 
 
 def _nest_flat(fields):
-    """python_result "flat_dict" (nn2b2 W2): the RESULT fields' dotted names as Python's nested dict (a digit segment
-    an int key: torch's state['state'][0]['exp_avg']); a rank-1 field a list, a one-element field its number. Layout
-    only: no value is computed."""
+    """python_result "flat_dict" (nn2b2 W2): the RESULT fields' dotted names as Python's nested dict (a digit segment an
+    int key: torch's state['state'][0]['exp_avg']), each field as the core shaped it (a rank-0 field a number). ABI 14
+    (core-state row 13): the core DECLARES which nodes are lists or tuples and their item counts ("@nesting" paths,
+    "@nesting_forms" MOJOLEARN_NESTING_LIST / _TUPLE, "@nesting_counts"); a "" path is the whole value. (Deleted: the
+    rank-1-is-a-list and one-element-is-a-number guesses.) Layout only."""
     out = {}
     for name, v in fields.items():  # driver-loop: over the RESULT's fields (once per call)
+        if name.startswith("@"):
+            continue
         node = out
         parts = name.split(".")
         for p in parts[:-1]:
             node = node.setdefault(int(p) if p.isdigit() else p, {})
         leaf = parts[-1]
-        if hasattr(v, "ndim") and v.ndim == 1 and getattr(v, "size", 0) != 1:
-            v = v.tolist()
-        elif hasattr(v, "size") and v.size == 1:
-            v = v.reshape(()).item() if hasattr(v, "reshape") else v
         node[int(leaf) if leaf.isdigit() else leaf] = v
+    paths = fields.get("@nesting")
+    if paths is None:
+        return out
+    paths = [str(p) for p in paths]
+    forms = list(fields.get("@nesting_forms") or ())
+    counts = list(fields.get("@nesting_counts") or ())
+    for path, form, count in sorted(zip(paths, forms, counts), key=lambda t: -t[0].count(".")):
+        parent, key = None, None
+        node = out
+        for p in (path.split(".") if path else ()):  # driver-loop: over the path's segments
+            parent, key = node, (int(p) if p.isdigit() else p)
+            node = node.get(key, {}) if isinstance(node, dict) else node[key]
+        items = [node.get(i, {}) if isinstance(node, dict) else node[i] for i in range(int(count))]
+        made = tuple(items) if int(form) == _W["NESTING_TUPLE"] else items
+        if parent is None:
+            out = made
+        else:
+            parent[key] = made
     return out
 
 
-def _list_of_items(fields, count):
+def _list_of_items(fields, count=None):
     """parity-nn W-NN8 (lane parity; manifest attribute "list_of" with a "method": Adafactor.state): the method's named
-    RESULT fields "<i>.<name>" as Python's list of `count` dicts (item i's {name: array}; an item the core gave no field
-    an empty dict). Arrays stay arrays. Layout only."""
-    out = [{} for _ in range(count)]
-    for key, v in (fields or {}).items():  # driver-loop: over the RESULT's fields (once per read)
+    RESULT fields "<i>.<name>" as Python's list of dicts (item i's {name: array}; an item the core gave no field an
+    empty dict). ABI 14 (core-state row 30): the item count is the RESULT's own ("@nesting" "" with its count); `count`
+    only for a RESULT without it. Layout only."""
+    fields = fields or {}
+    if fields.get("@nesting") is not None:
+        made = _nest_flat(fields)
+        if isinstance(made, list):
+            return made
+    out = [{} for _ in range(int(count or 0))]
+    for key, v in fields.items():  # driver-loop: over the RESULT's fields (once per read)
         head, _, leaf = key.partition(".")
-        if head.isdigit() and int(head) < count and leaf:
+        if head.isdigit() and int(head) < len(out) and leaf:
             out[int(head)][leaf] = v
     return out
 
@@ -1975,10 +1980,10 @@ def _pack_value(named, key, x, vtype, reading=None):
     TENSORS, a path-like object as its text (os.fspath, C58), a list of byte strings as BYTES; anything else `_pack`."""
     if reading == "tensor" and isinstance(x, (list, tuple)):
         return _pack_tensors(named, key, x)
-    if reading == "json_text" and x is not None and not isinstance(x, (str, bytes)) and not hasattr(x, "__fspath__"):
-        # parity-par W-PAR2 (lane parity): a value the core reads as JSON text, encoded once (lane parity29: a path-like
-        # value of a param that takes a dict OR a file is its path, below)
-        x = _json.dumps(x)
+    if reading in ("json_text", "tree") and isinstance(x, (dict, list, tuple)):
+        # ABI 14 (core-params row 11): a structured value the core reads as JSON text goes as ONE TREE value; the core
+        # writes the JSON (a path-like value of a param that takes a dict OR a file is its path, below)
+        return _pack_tree(named, key, x)
     if reading == "tuple_texts" and isinstance(x, (list, tuple)):
         # lane integ2 (nn1b W4, "tuple_items": [item types]): a list of tuples as TEXTS, each item the tuple's fields
         # joined by "\x1f" (ints in decimal); the core splits them (load_weights' names)
@@ -2138,13 +2143,11 @@ class _Record(dict):
         dict
             ``format``, ``ran`` (False), ``estimator`` (this class's name), ``method``, ``form`` and ``reason``.
         """
-        # (lane parity29: the old check refuses first, in fast mode, with its fast-mode reason; this package exposes
-        # no process mode to the adapter, so that branch is not distinguished here)
-        name = type(self).__name__
-        reason = ("%s has no method %r" % (name, method) if method else
-                  "%s has none of predict, transform, forward; name the method to check" % name)
-        return {"format": "mojolearn.check-both.v1", "ran": False, "estimator": name, "method": method,
-                "form": "fitted-model", "reason": reason}
+        # ABI 14 (core-admission row 23): the core's check answers a result object's report in its words (the check
+        # function's result_class); nothing is made up here
+        from ._generated_functions import FUNCTIONS  # the generated top-level check (imported once, here)
+        verdict = FUNCTIONS.get("", {})["check"](None, None, method=method, result_class=type(self).__name__)
+        return _json.loads(verdict) if isinstance(verdict, (str, bytes, bytearray)) else verdict
 
 
 _RECORD_CLASSES = {}
@@ -2559,16 +2562,23 @@ class _DictAttribute(_Attribute):
     """A float64 block the manifest marks "dict_keys" (lack-b3 W-DICT: RadiusNeighbors' effective_metric_params_):
     Python's dict of those keys over the values read, in order (0 values: {}). Decoding, never computing."""
 
-    def __init__(self, name, keys, doc=""):
+    def __init__(self, name, keys, doc="", types_of=None):
         super().__init__(name, 1, -1, doc)
         self.keys = tuple(keys)
+        # leftovers3 W-LO11 ("dict_types_of" {key: param}): key k in the type the instance's param p holds
+        self.types_of = dict(types_of or {})
 
     def __get__(self, obj, cls=None):
         if obj is None:
             return self
         values = obj._read_attribute(self.key, 1, -1)
         flat = values.ravel().tolist() if hasattr(values, "ravel") else list(values or ())
-        return dict(zip(self.keys, flat))
+        out = dict(zip(self.keys, flat))
+        for k, param in self.types_of.items():  # driver-loop: over the keys whose type a param gives (one or two)
+            given = obj.__dict__.get(param)
+            if k in out and isinstance(given, int) and not isinstance(given, bool):
+                out[k] = int(out[k])  # (the language's type of the value the caller gave: layout)
+        return out
 
 
 class _ParamAttribute:
@@ -2584,29 +2594,6 @@ class _ParamAttribute:
         if obj is None:
             return self
         return obj.get_params(deep=False)[self.name]
-
-
-class _SentinelAttribute(_Attribute):
-    """An integer attribute whose `sentinel` entries are Python's None (lack-b2 W9: OneHotEncoder.drop_idx_, -1 a
-    column with nothing dropped) and whose empty array is None (drop=None): an object array then, as scikit-learn's."""
-
-    def __init__(self, name, rank, want, sentinel, doc=""):
-        super().__init__(name, rank, want, doc)
-        self.sentinel = sentinel
-
-    def __get__(self, obj, cls=None):
-        if obj is None:
-            return self
-        value = obj._read_attribute(self.key, self.rank, self.want)
-        items = value.tolist() if hasattr(value, "tolist") else value
-        if not isinstance(items, list):
-            return None if items == self.sentinel else items
-        if not items:
-            return None
-        if self.sentinel not in items:
-            return value
-        out = [None if v == self.sentinel else v for v in items]
-        return _np.asarray(out, dtype=object) if _np is not None else out
 
 
 class _TextAttribute(_Attribute):
@@ -3134,56 +3121,29 @@ class _Estimator:
             tags.transformer_tags = TransformerTags()
         return tags
 
-    # ---- pickling, copy and deepcopy: through the core's export / import (a new state, never a shared handle)
+    # ---- pickling, copy and deepcopy: THE STATE BLOB (ABI 14, core-state rows 15 / 21: mojolearn_state_save /
+    # mojolearn_state_load; a new state, never a shared handle). (Deleted: the adapter's own saved-state format, the
+    # export-by-index walk, the import walk and the labels restore.)
 
     def __reduce__(self):
-        saved = self._save() if self.__dict__.get("_fitted") else None
-        params = self.get_params(deep=False)
-        extra = self.__dict__.get("_extra")
-        if extra:
-            params.update(extra)  # a **kwargs class's alias keywords (the manifest's "kwargs")
-        return (_restore, (type(self), params, saved))
-
-    def _save(self):
-        """Every fitted block of the state (mojolearn_member_export by index) and the labels the core keeps; for a kind
-        without MOJOLEARN_CAN_EXPORT (no blocks to export), its model file (mojolearn_model_save), which the core
-        refuses in words for a format it does not serve."""
         d = self.__dict__
-        if not d["_mask"] & CAN_EXPORT:
-            # (the base's save_bytes, never the class's: a class without a model file has `save_bytes` unavailable,
-            # and the core then refuses the pickle in its words)
-            return {"abi": _K.ABI_VERSION, "schema_hash": _K.SCHEMA_HASH, "model_file": _Estimator.save_bytes(self),
-                    "y_matrix": d["_y_matrix"]}
-        blocks = []
-        classes = c_int64(0)
-        with d["_lock"]:
+        own = {n: d[n] for n in type(self)._OWN_PARAMS if n in d}  # a user subclass's own params (the core's none)
+        return (_from_state, (type(self), self.state_bytes(), bool(d.get("_fitted")), own, d.get("_extra")))
+
+    def state_bytes(self):
+        """The estimator's state as the core's one blob (fitted or not): what pickling, copy and deepcopy carry."""
+        d = self.__dict__
+        length = c_int64(0)
+        with d["_lock"]:  # the two calls are one operation of the state (capi/mojolearn_core.h THREADS)
             h = self._live()
-            f, o = c_int64(), c_int64()
-            rc = _member_shape(d["_family"], h, byref(f), byref(o), byref(classes))
+            rc = _state_save(d["_family"], h, None, 0, byref(length))
             if rc:
-                _raise("member_shape", rc)
-            i, count = 0, c_int64(1)
-            while i < count.value:
-                rows, cols, dtype, name = c_int64(), c_int64(), c_int64(), c_int64()
-                rc = _member_export(d["_family"], h, i, BLOCK_BY_INDEX, None, 0, byref(rows), byref(cols),
-                                    byref(dtype), byref(name), byref(count))
-                if rc:
-                    _raise("member_export", rc)
-                if count.value == 0:
-                    break
-                buf = ctypes.create_string_buffer(max(rows.value * cols.value * _ITEM.get(dtype.value, 8), 1))
-                rc = _member_export(d["_family"], h, i, BLOCK_BY_INDEX, ctypes.addressof(buf), len(buf), byref(rows),
-                                    byref(cols), byref(dtype), byref(name), byref(count))
-                if rc:
-                    _raise("member_export", rc)
-                blocks.append((name.value, rows.value, cols.value, dtype.value,
-                               buf.raw[:rows.value * cols.value * _ITEM.get(dtype.value, 8)]))
-                i += 1
-            labels = None
-            if d["_labels"] is not None:
-                labels = self._attribute_bytes(b"classes_")
-        return {"abi": _K.ABI_VERSION, "schema_hash": _K.SCHEMA_HASH, "classes": classes.value, "blocks": blocks,
-                "labels": labels, "label_kind": d["_labels"], "y_matrix": d["_y_matrix"]}
+                _raise("state_save", rc)
+            buf = ctypes.create_string_buffer(max(length.value, 1))
+            rc = _state_save(d["_family"], h, ctypes.addressof(buf), length.value, byref(length))
+            if rc:
+                _raise("state_save", rc)
+        return buf.raw[:length.value]
 
     def _attribute_bytes(self, key):
         """(the stored dtype word, rows, cols, bytes) of an attribute, as stored (dst_dtype -1)."""
@@ -3200,55 +3160,6 @@ class _Estimator:
             if rc:
                 _raise("attribute", rc)
         return dtype.value, rows.value, cols.value, buf.raw[:n]
-
-    def _restore_from(self, saved):
-        if saved["abi"] != _K.ABI_VERSION or saved["schema_hash"] != _K.SCHEMA_HASH:
-            raise ValueError("this %s was saved with C API version %d and schema %d; the loaded library has version %d "
-                             "and schema %d: fit it again" % (self._NAME, saved["abi"], saved["schema_hash"],
-                                                              _K.ABI_VERSION, _K.SCHEMA_HASH))
-        d = self.__dict__
-        if "model_file" in saved:
-            # the model file of a kind without exported blocks: a loaded state replaces the one made from the
-            # parameters (freed), as load_bytes makes it
-            data = saved["model_file"]
-            family, state = c_int64(-1), c_int64(0)
-            src = ctypes.create_string_buffer(data, max(len(data), 1))
-            with _PROCESS_LOCK:
-                rc = _model_load(ctypes.addressof(src) if len(data) else None, len(data),
-                                 _device_word(d.get("device")), byref(family), byref(state))
-            if rc:
-                _raise("model_load", rc)
-            old = d["_finalizer"]
-            try:
-                self._adopt(family.value, state.value, fitted=True)
-            except BaseException:
-                _release_adopted(self, family.value, state.value)
-                raise
-            old()
-            d["_y_matrix"] = saved["y_matrix"]
-            self._restore_labels()
-            return self
-        with d["_lock"]:
-            h = self._live()
-            last = len(saved["blocks"]) - 1
-            for i, (name, rows, cols, dtype, data) in enumerate(saved["blocks"]):
-                src = ctypes.create_string_buffer(data, max(len(data), 1))
-                rc = _member_import(d["_family"], h, name, IMPORT_DONE if i == last else 0, ctypes.addressof(src),
-                                    rows, cols, dtype, saved["classes"])
-                if rc:
-                    _raise("member_import", rc)
-            labels = saved["labels"]
-            if labels is not None:
-                dtype, rows, cols, data = labels
-                src = ctypes.create_string_buffer(data, max(len(data), 1))
-                count = saved["classes"]
-                rc = _member_labels_restore(d["_family"], h, ctypes.addressof(src), count, dtype)
-                if rc:
-                    _raise("member_labels_restore", rc)
-        d.update(_fitted=True, _labels=saved["label_kind"], _y_matrix=saved["y_matrix"])
-        if saved["label_kind"] == LABELS_TEXT:
-            self._read_text_classes()
-        return self
 
     # ---- fit and calls
 
@@ -3763,18 +3674,6 @@ class _Estimator:
         del akeep
         return self
 
-    def _construct_with(self, slot, arrays):
-        """nn3's "construct_with": the constructor's named arrays (the param of reading "named_arrays") handed to the
-        named method as its named array block right after the state is made by name; a refusal of that call frees the
-        new state (close) and raises the core's words."""
-        if arrays is None:
-            return
-        try:
-            self._arrays_call(slot, arrays)
-        except BaseException:
-            self.close()
-            raise
-
     @classmethod
     def _construct_named(cls, entry, values, defaults, specs):
         """A named constructor (C56: the manifest's "constructs" entry "<Class>.<method>", or a module-level maker of
@@ -3846,6 +3745,22 @@ class _Estimator:
             return type(X)((data, indices, indptr), shape=shape)
         except Exception:  # noqa: BLE001 - X's class takes no (data, indices, indptr) form: the parts themselves
             return SparseOutput(data, indices, indptr, shape)
+
+    def _method_for(self, method, flags):
+        """ABI 14 (core-params row 26): the index of the method a call of method `method` with these flag keywords
+        runs, the core's choice (mojolearn_estimator_method_for: two flags set, or a flag whose method this library
+        does not serve, refused in its words)."""
+        named = _Named()
+        for k, v in flags:
+            _pack(named, k.encode("utf-8"), v, "")
+        n, keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
+        chosen = c_int64(method)
+        with self._lock:
+            rc = _method_for(self._live(), method, n, keys, kinds, numbers, integers, texts, tuples, handles,
+                             byref(chosen))
+        if rc:
+            _raise("estimator_method_for", rc)
+        return chosen.value
 
     def _flag(self, value, names):
         """A python_flags call's answer in Python's tuple order (lack-a W2): `value` the flag method's outputs (a
@@ -4209,65 +4124,25 @@ class _Estimator:
     @classmethod
     def load_bytes(cls, data, *, device=None):
         """An estimator from the bytes of its model file (``load`` reads them from a path). The file's class is
-        checked: a file of another class is refused in words (``mojolearn_capi.load_model`` loads any file as its
-        own class)."""
-        family, state = _model_load_state(data, device)
-        try:
-            name = _class_name(state)  # ABI 11: the class the file holds
-        except BaseException:
-            _member_free(family, state)
-            raise
-        if cls is not _Estimator and name != cls._NAME:
-            _member_free(family, state)
-            raise TypeError("the model file holds a %s, not a %s: load it with %s.load or mojolearn_capi.load_model"
-                            % (name, cls._NAME, name))
+        checked by the core: a file of another class is refused in its words (ABI 14, core-state row 21:
+        mojolearn_model_load_as; ``mojolearn_capi.load_model`` loads any file as its own class)."""
+        family, state = _model_load_state(data, device, cls._NAME_B if cls is not _Estimator else None)
         # the parameters as the file holds them (scikit-learn's get_params of the loaded model): read once
         return _wrap_state(family, state, cls if cls is not _Estimator else None)
-
-    def _restore_labels(self):
-        """After a load: the labels' kind of a classifier fitted on labels (classes_ read once: TEXT labels are
-        mapped by predict, numeric ones come back in their dtype)."""
-        d = self.__dict__
-        if "classes_" not in self._ATTRIBUTE_NAMES:
-            return
-        try:
-            dtype, rows, cols, data = self._attribute_bytes(b"classes_")
-        except Exception:  # noqa: BLE001 - a model with no labels kept (class codes): nothing to map
-            return
-        if dtype == DTYPE_TEXT:
-            d["_labels"] = LABELS_TEXT
-            values = _as_language(_texts_of(data))
-            d["_classes"] = values
-            d["classes_"] = values
-            d["_cached"].append("classes_")
-        elif dtype in (DTYPE_F64, DTYPE_I64):
-            d["_labels"] = dtype
 
     # ---- scikit-learn's clone (ABI 10, mojolearn_estimator_clone)
 
     def __sklearn_clone__(self):
         """scikit-learn's clone: a new UNFITTED estimator with the same parameters, made by the core from this
-        state's own named values (mojolearn_estimator_clone; nested estimators cloned as scikit-learn clones them).
-        A meta-estimator, whose clone the core makes through its META path, is made again from its parameters."""
+        state's own named values (mojolearn_estimator_clone; ABI 14, core-state row 19: a META state and one with a
+        grid or folds too). Nested Python estimators are cloned as scikit-learn clones them. (Deleted: the
+        constructor fallbacks on pending params, grids and a refusal text.)"""
         d = self.__dict__
-        if d["_pending"] or self._GRID_PARAMS or self._FOLD_PARAMS:
-            # a parameter set as an attribute and not yet sent (the state still holds the old value), or a grid /
-            # explicit folds (they travel entry by entry, not as named values the core's clone carries): made from
-            # the parameters, as scikit-learn's own clone makes it
-            params = {k: (v.__sklearn_clone__() if isinstance(v, _Estimator) else v)
-                      for k, v in self.get_params(deep=False).items()}
-            return type(self)(**params, **(d.get("_extra") or {}))
         family, state = c_int64(-1), c_int64(0)
         with d["_lock"]:
             rc = _estimator_clone(self._live(), byref(family), byref(state))
             text = _text_of_error("estimator_clone", rc) if rc else None
         if text is not None:
-            if text.startswith("NotImplementedError:"):
-                # a META state (core/member_host_door.mojo member_host_clone refuses it in words): scikit-learn's
-                # own clone, the constructor from the parameters (nested estimators cloned first)
-                params = {k: (v.__sklearn_clone__() if isinstance(v, _Estimator) else v)
-                          for k, v in self.get_params(deep=False).items()}
-                return type(self)(**params)
             raise _exception(text)
         # type(self) IS the state's class (a generated class, or a user's subclass of it, which scikit-learn's clone
         # keeps): no mojolearn_estimator_class read is needed for a clone
@@ -4288,6 +4163,7 @@ class _Estimator:
             if name in d:
                 od[name] = d[name]
         od["_extra"] = dict(d["_extra"]) if d.get("_extra") else None
+        od["_grid_entries"] = d.get("_grid_entries")
         return obj
 
 
@@ -4312,27 +4188,32 @@ def _release_adopted(obj, family, state):
         _member_free(family, state)
 
 
-_DEVICE_WORDS = {None: DEVICE_DEFAULT, "gpu": DEVICE_GPU, "cpu": DEVICE_CPU}
-
-
 def _device_word(device):
-    """A `device` argument as the core's device word (capi/mojolearn_core.h MOJOLEARN_DEVICE_*): the C entry takes
-    the word, so a value with no word is refused here, in the constructor's words."""
-    try:
-        return _DEVICE_WORDS[device]
-    except (KeyError, TypeError):
-        raise ValueError("device must be None, 'gpu' or 'cpu', got %r" % (device,)) from None
+    """A `device` argument as the core's device word (ABI 14, core-admission row 22: mojolearn_device_word; the core
+    refuses a value with no word in the constructor's words). None: None; a str: its text; anything else: its repr,
+    which the core refuses."""
+    word = c_int64(0)
+    if device is None:
+        rc = _device_word_c(None, 1, byref(word))
+    elif isinstance(device, str):
+        rc = _device_word_c(device.encode("utf-8", "replace"), 1, byref(word))
+    else:
+        rc = _device_word_c(repr(device).encode("utf-8", "replace"), 0, byref(word))
+    if rc:
+        _raise("device_word", rc)
+    return word.value
 
 
-def _model_load_state(data, device):
-    """(family, state) of a model file's bytes (mojolearn_model_load; the core refuses a file it does not read, in
-    words)."""
+def _model_load_state(data, device, expected=None):
+    """(family, state) of a model file's bytes (mojolearn_model_load_as with the expected class, `expected` bytes or
+    None for any; the core refuses a file it does not read or of another class, in words)."""
     word = _device_word(device)
     family, state = c_int64(-1), c_int64(0)
     data = bytes(data)
     src = ctypes.create_string_buffer(data, max(len(data), 1))
     with _PROCESS_LOCK:  # a load runs the member's NEW and IMPORT: the process lock covers every kind
-        rc = _model_load(ctypes.addressof(src) if len(data) else None, len(data), word, byref(family), byref(state))
+        rc = _model_load_as(ctypes.addressof(src) if len(data) else None, len(data), word, expected, byref(family),
+                            byref(state))
     if rc:
         _raise("model_load", rc)
     return family.value, state.value
@@ -4362,17 +4243,22 @@ def load_model(source, *, device=None):
     return _Estimator.load_bytes(data, device=device)
 
 
-def _restore(cls, params, saved):
-    if cls._CONSTRUCT_INPUT is not None:
-        # a class whose constructor takes the data and fits (the manifest's "construct_input"): made from its
-        # parameters without the data, then given its fitted state from the saved one
-        obj = cls.__new__(cls)
-        obj.__dict__["_handle"] = 0
-        obj._construct(tuple(params.get(p, d) for p, d in zip(cls._PARAMS, cls._DEFAULTS)))
-    else:
-        obj = cls(**params)
-    if saved is not None:
-        obj._restore_from(saved)
+def _from_state(cls, blob, fitted, own=None, extra=None):
+    """Unpickling (ABI 14, core-state row 15): the state the core's blob holds (mojolearn_state_load, the class
+    expected: another class or another library build is refused in its words), wrapped in `cls`, its params read from
+    the core; a user subclass's own params set back."""
+    family, state = c_int64(-1), c_int64(0)
+    blob = bytes(blob)
+    src = ctypes.create_string_buffer(blob, max(len(blob), 1))
+    with _PROCESS_LOCK:
+        rc = _state_load(ctypes.addressof(src) if blob else None, len(blob), DEVICE_DEFAULT, cls._NAME_B or None,
+                         byref(family), byref(state))
+    if rc:
+        _raise("state_load", rc)
+    obj = _wrap_state(family.value, state.value, cls, fitted=fitted)
+    for k, v in (own or {}).items():
+        object.__setattr__(obj, k, v)
+    obj.__dict__["_extra"] = dict(extra) if extra else None
     return obj
 
 
@@ -4426,11 +4312,11 @@ class _Function:
                  "json_outputs", "accept", "lists", "list_outputs", "sparse_outputs", "star",
                  # lane wire-gen (docs/plans/WIRE_WAVE1_CONTRACT.md G2): the result class, decoded texts, json_text
                  # params, state outputs
-                 "result_class", "texts", "json_text", "states")
+                 "result_class", "texts", "json_text", "states", "ints_exact")
 
     def __init__(self, path, types, result_object=False, json_outputs=(), dtypes=None, lists=None,
                  list_outputs=None, sparse_outputs=(), star=None, result_class=None, texts=None, json_text=(),
-                 states=None):
+                 states=None, ints_exact=()):
         """ABI 11 (lane W2-GEN): `dtypes` {array: its manifest dtype names} (the dtypes passed by pointer as they are;
         an array not named takes the four core reals); `lists` {array: "list" | "named"} (an ARRAY LIST: the caller
         gives a sequence of arrays, or a dict of them for "named"; the key is repeated once per item, or
@@ -4456,6 +4342,7 @@ class _Function:
         self.result_class = result_class
         self.texts = dict(texts or {})
         self.json_text = frozenset(json_text)
+        self.ints_exact = frozenset(ints_exact)  # leftovers3 W-LO12: a list of ints only is INTEGERS
         self.states = dict(states or {})
         self.result_type = None
         self.id = -1
@@ -4598,9 +4485,14 @@ def _function_call(f, arrays, values, outs=()):
     named = _Named()
     for key, v, dflt in values:
         if v is not dflt:
-            if key in f.json_text and v is not None and not isinstance(v, str):
-                v = _json.dumps(v)  # misc-b W4: the value's JSON text, once per call (the core parses it)
-            _pack_value(named, key.encode("utf-8"), v, f.types.get(key, ""))
+            if key in f.ints_exact and isinstance(v, (list, tuple)) and v \
+                    and all(_is_int(e) and not _is_bool(e) for e in v):
+                # (leftovers3 W-LO12: ints only, INTEGERS; one float item and the list is NUMBERS, as `_pack` sends it)
+                _integers_value(named, key.encode("utf-8"), _int64_buffer(v, key))
+                continue
+            # (ABI 14, core-params W8: a json_text param's structured value is ONE TREE value; the core writes its JSON)
+            _pack_value(named, key.encode("utf-8"), v, f.types.get(key, ""),
+                        "json_text" if key in f.json_text else None)
     akeys, ins, ranks, shapes = [], [], [], []
     for key, a in arrays:
         if a is None:
@@ -4974,13 +4866,14 @@ def _state_dict_out(value, text, arrays):
 
 
 def _state_dict_in(state, arrays):
-    """parity-nn W-NN16: Python's ONE state dict split into (the arrays `arrays` in that order, None when absent; the
-    JSON text of every other key), the inverse of `_state_dict_out`."""
+    """parity-nn W-NN16: Python's ONE state dict split into (the arrays `arrays` in that order, None when absent; every
+    other key as a dict, sent as ONE TREE value of the json_text param: ABI 14, core-params row 11, the core writes its
+    JSON), the inverse of `_state_dict_out`. Layout only."""
     if not isinstance(state, dict):
         raise TypeError("state must be a dict (the one export_state / state_dict returns), got %s"
                         % type(state).__name__)
     rest = {k: v for k, v in state.items() if k not in arrays}
-    return tuple(state.get(a) for a in arrays), _json.dumps(rest)
+    return tuple(state.get(a) for a in arrays), rest
 
 
 def _item_or(value, k, default):

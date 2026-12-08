@@ -530,9 +530,19 @@ def test_texts_and_integers_value_kinds():
     named = rt._pack(rt._Named(), b"k", np.asarray([1, 2 ** 60], dtype=np.int64), "list|None")
     assert named.kinds == [rt._VALUE["integers"]] and named.integers == [2]
     named = rt._pack(rt._Named(), b"k", np.asarray([1, 2], dtype=np.int64), "array|None")
-    assert named.kinds == [rt._VALUE["array"]]  # an "array" parameter keeps its float64 ARRAY form
+    # an "array" parameter keeps its ARRAY form; ABI 14: an int64 array is described (strided), the core converts it
+    assert named.kinds == [rt._VALUE["array"] | rt.VALUE_STRIDED]
     with pytest.raises(ValueError, match="NUL"):
         rt._pack(rt._Named(), b"k", ["a\0b"], "list")
+
+
+def test_arrays_the_core_converts_are_described_never_copied():
+    # ABI 14 (core-admission rows 1-3): another dtype, a strided view, a datetime of any unit: one descriptor, no copy
+    for a in (np.asarray([[True, False]]), np.zeros((3, 4))[:, ::2], np.asarray(["2020-01-01"], "datetime64[D]")):
+        found = rt._array_in(a, rt._CORE_REALS, (1, 2), "X")
+        assert found.dtype & rt.LAYOUT_STRIDED and not found.copied
+    d = rt._strided_in(np.asarray(["2020-01-01"], "datetime64[s]"), "t").keep[0]
+    assert d.dtype == rt._W["DTYPE_DATETIME"] and d.unit == 7 and d.rank == 1
 
 
 def test_an_attribute_shaped_by_a_setting():
@@ -745,11 +755,25 @@ def test_the_digest_encoder_writes_the_cores_structure_text():
     text, items, whole = rt._digest_parts([None, True, 3, "ab", b"\x00\x01", 1.0, {"k": np.asarray([1, 2], np.int32)}])
     assert whole is None and text == "l7;NTi3;s6162;b0001;f3ff0000000000000d1;s6b;a0;" and len(items) == 1
     assert rt._digest_parts(np.asarray([1.0, 2.0]))[2] is not None
+    # ABI 14 (core-admission W-ADM4): an object is the record node with EVERY field; a bool array is `a<k>;` as it is
+
+    class Box:
+        def __init__(self):
+            self.mask = np.asarray([True, False])
+            self._private = 1
+
+    text, items, _whole = rt._digest_parts(Box())
+    assert text == "r426f78;2;s6d61736b;a0;s5f70726976617465;i1;" and items[0].dtype == np.bool_
 
 
 def test_a_flat_dict_nests_and_flattens_back():
-    nested = rt._nest_flat({"state.0.exp_avg": np.asarray([1.0, 2.0], np.float32), "param_groups.0.lr": np.asarray([0.5])})
-    assert nested["state"][0]["exp_avg"] == [1.0, 2.0] and nested["param_groups"][0]["lr"] == 0.5
+    # ABI 14 (core-state row 13): the core declares the lists / tuples ("@nesting"); a rank-0 field is a number
+    nested = rt._nest_flat({"state.0.exp_avg": np.asarray([1.0, 2.0], np.float32), "param_groups.0.lr": 0.5,
+                            "param_groups.0.betas.0": 0.9, "param_groups.0.betas.1": 0.99,
+                            "@nesting": ["param_groups", "param_groups.0.betas"], "@nesting_forms": [1, 2],
+                            "@nesting_counts": [1, 2]})
+    assert list(nested["state"][0]["exp_avg"]) == [1.0, 2.0] and nested["param_groups"][0]["lr"] == 0.5
+    assert nested["param_groups"][0]["betas"] == (0.9, 0.99)
     arrays, numbers = rt._flatten_dict({"state": {0: {"exp_avg": np.zeros(2, np.float32)}}, "param_groups": {0: {"lr": 0.5,
                                                                                                        "betas": (0.9, 0.99)}}})
     assert list(arrays) == ["state.0.exp_avg"]
@@ -758,7 +782,14 @@ def test_a_flat_dict_nests_and_flattens_back():
 
 def test_held_groups_names_dict_tensor_ids_and_fit_arrays():
     a, b = np.zeros(2, np.float32), np.ones(3, np.float32)
-    assert rt._held_groups([a, b], None) == ([a, b], None)
+    held, block, trees = rt._held_block([a, b], "params", None)
+    assert held[0] is a and held[1] is b and block[0][1] is a and block[1][1] is b and trees is None
+    groups = [{"params": [a], "lr": 0.1}, {"params": [b]}]
+    held, block, trees = rt._held_block(groups, "params", "ParamGroup")
+    assert held[0] is a and held[1] is b and block is None and trees["params"] is groups
+    named, arrays = rt._Named(), []
+    rt._pack_tree(named, b"params", groups, arrays)  # ABI 14: ONE TREE value, its arrays the block's
+    assert named.kinds == [rt._TREE_KIND] and named.integers == [11] and arrays[0] is a and arrays[1] is b
     assert rt._names_dict({"names": ["w", "b"], "b": 2, "w": 1}, "names") == {"w": 1, "b": 2}
     assert rt._is_tensor_id(3) and rt._is_tensor_id([1, 2]) and not rt._is_tensor_id(True) and not rt._is_tensor_id(a)
     assert rt._with_arrays(None, (("graph", None),)) is None
