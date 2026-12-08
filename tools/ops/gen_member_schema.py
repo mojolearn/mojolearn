@@ -7045,7 +7045,14 @@ VERIFY_KEYS = {"make", "estimator", "construct", "refs", "grid", "fixture", "fit
                # fit takes no X or y but `source`, a BatchSource the core verify makes on the lane fixture's ROWS written
                # as one-step records (core VerifyLane.source_batch, core/core_verify.mojo `_fixture_fit_source`,
                # core/verify_batch_shards.mojo `batch_source_rows_write`); the fit method must take a `source` param
-               "fit_source"}
+               "fit_source",
+               # lane verify-forms (2026-12-08; coverage round 4's "not covered"): {"method": a served FIT method
+               # (fit_transform), "arrays": [case arrays {key: X | y, dtype, rows, cols | shape, data}], "dst": {"dtype",
+               # "shape": [rows] | [rows, cols]} (given exactly when the method has a fit_output)}: the lane's own state
+               # fitted through that method on its own arrays (raw labels, a 2-D indicator, targets) instead of its
+               # fixture, the fit output (else the fitted state) digested (core VerifyLane.fit_arrays / fit_dst_shape /
+               # fit_dst_dtype, core/core_verify.mojo `_own_fit_digest`)
+               "fit_output"}
 VERIFY_MAKE_KEYS = {"estimator", "construct", "refs",
                     # lane wire-gen (G4): a make's arrays filled by a rule, a make that is the state output of a call on
                     # an earlier make, a make fitted on the lane's fixture before it is handed on (p1b V1, p1a W3)
@@ -7579,6 +7586,38 @@ def check_conformance_verify(estimators, functions=(), classes=None):
                 problem(where, "fit_source gives the fit's source: fit_keywords names no `source`")
             else:
                 extra["fit_source"] = batch
+        if "fit_output" in cv:
+            # lane verify-forms (2026-12-08): the lane's own state fitted through a FIT method (fit_transform) on its
+            # own case arrays, its fit output digested (core VerifyLane.fit_arrays, `_own_fit_digest`); the form of a
+            # make's "fit_arrays" for the arrays, a dst stated by the lane (a label transformer's width is known only
+            # after its fit, so no sizing ask can give it)
+            fo = cv["fit_output"]
+            fo_m = next((m for m in t.get("methods", []) if isinstance(m, dict) and isinstance(fo, dict)
+                         and m.get("name") == fo.get("method")), None)
+            fo_arrays = fo.get("arrays") if isinstance(fo, dict) else None
+            fo_dst = fo.get("dst") if isinstance(fo, dict) else None
+            if (not isinstance(fo, dict) or set(fo) - {"method", "arrays", "dst"} or fo_m is None
+                    or fo_m.get("op") != "FIT" or fo_m.get("c_pending")):
+                problem(where, "fit_output is {\"method\": a served FIT method of %s, \"arrays\": [case arrays], "
+                               "\"dst\": {\"dtype\", \"shape\"}}" % name)
+            elif not isinstance(fo_arrays, list) or not fo_arrays or not all(
+                    isinstance(a, dict) and a.get("key") in ("X", "y") and a.get("dtype") in DTYPE_CODES
+                    and a.get("dtype") not in ("TEXT", "text") and isinstance(a.get("data"), list)
+                    and ("shape" in a or "rows" in a) for a in fo_arrays) or len(
+                    {a["key"] for a in fo_arrays}) != len(fo_arrays):
+                problem(where, "fit_output arrays is a nonempty list of numeric case arrays {key: X | y (once each), "
+                               "dtype, rows, cols | shape, data}")
+            elif ("fit_output" in fo_m) != (fo_dst is not None) or (fo_dst is not None and not (
+                    isinstance(fo_dst, dict) and set(fo_dst) == {"dtype", "shape"} and fo_dst["dtype"] in DTYPE_CODES
+                    and fo_dst["dtype"] not in ("TEXT", "text") and isinstance(fo_dst["shape"], list)
+                    and 1 <= len(fo_dst["shape"]) <= 2 and all(_is_int(x) and x > 0 for x in fo_dst["shape"]))):
+                problem(where, "fit_output dst is {\"dtype\", \"shape\": [rows] | [rows, cols]}, given exactly when "
+                               "%s.%s has a fit_output" % (name, fo_m["name"]))
+            elif not fit or call is not None or calls is not None or "fit_source" in cv or "shards" in cv:
+                problem(where, "fit_output is a fit of its own: no call, calls, fit_source or shards, and fit true")
+            else:
+                extra["fit_output"] = {"method": fo_m["name"], "arrays": copy.deepcopy(fo_arrays),
+                                       "dst": dict(fo_dst) if fo_dst is not None else None}
         if "calls_first" in cv:
             # nn2a W8: the calls build the state before its fit (no call is digested: the fitted state is)
             if cv["calls_first"] is not True or calls is None or not fit:
@@ -7597,6 +7636,9 @@ def check_conformance_verify(estimators, functions=(), classes=None):
             "refs": _verify_refs(t, cv.get("refs", {}), len(makes), where + " refs"),
             "makes": makes, "grid": grid, "fit_keywords": fit_keywords, "call": call}
         e["_verify"].update(extra)
+        if "fit_output" in extra:
+            # lane verify-forms: the lane's fit is that method (fit_transform); its fixture is not read
+            e["_verify"]["fit_method"] = extra["fit_output"]["method"]
 
 
 #: genfix3 (lane core-verify-commands W-VC2, 2026-12-07): core/schema/verify_lanes.json, THE CORE VERIFY'S OWN LANES

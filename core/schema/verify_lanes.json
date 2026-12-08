@@ -1149,6 +1149,37 @@
      "note": "lane coverage (2026-12-08; parity-large-a G07), wired by lane verify-forms: make 0 a NearestNeighbors(metric='tanimoto', n_neighbors=1) fitted on two packed uint8 fingerprint rows of one byte (0b1011, 0b0110: Tanimoto distance 0.75; its own case arrays, fit_arrays, since no conformance fixture holds uint8 rows), then its radius_neighbors(X=None, radius=0.9): the fingerprint fit's owned rows (core/neighbors_member.mojo `_fp_fit_rows`) searched against themselves, each row left out of its own neighbors (`_fp_radius_csr`). The lane's own state is not fitted (fit false); the digest is the make's call. No input word to tamper with (a tamper run reports REFUSED). Reference OWED until the CPU column's record. Fault arm: core/sabotage/c_fp_fit_rows_short.patch.",
      "estimator": "NearestNeighbors", "fit": false,
      "make": [{"estimator": "NearestNeighbors", "construct": {"metric": "tanimoto", "n_neighbors": 1}, "fit": true, "fit_arrays": [{"key": "X", "dtype": "U8", "rows": 2, "cols": 1, "data": [11, 6]}]}],
-     "calls": [{"on": 0, "method": "radius_neighbors", "keywords": {"radius": 0.9}, "digest": true}]}
+     "calls": [{"on": 0, "method": "radius_neighbors", "keywords": {"radius": 0.9}, "digest": true}]},
+
+    {"lane": "MultiLabelBinarizer.classes_fit_transform",
+     "note": "lane verify-forms (2026-12-08; coverage round 4's not covered: the core verify fitted label transformers on class codes only and ran no fit output): MultiLabelBinarizer(classes=[3, 1, 2]) run through fit_transform on RAW labels (the ragged form: y every row's int64 labels, X each row's count; [[1, 2], [3], [2, 3]]), the columns in the given classes' order (core/member_host_door.mojo `member_labels_given_order`, origin/main `_mlb_fit` :1461-1464): [[0, 1, 1], [1, 0, 0], [1, 0, 1]]. The fit output digested (core/core_verify.mojo `_own_fit_digest`, the fit_output form). y is listed first: the tamper moves its first label (1 -> 2), which changes row 0. Reference OWED until the CPU column's record.",
+     "estimator": "MultiLabelBinarizer", "construct": {"classes": [3, 1, 2]},
+     "fit_output": {"method": "fit_transform",
+                    "arrays": [{"key": "y", "dtype": "I64", "shape": [5], "data": [1, 2, 3, 2, 3]},
+                               {"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [2, 1, 2]}],
+                    "dst": {"dtype": "I32", "shape": [3, 3]}}},
+
+    {"lane": "LabelBinarizer.indicator_fit_transform",
+     "note": "lane verify-forms (2026-12-08; coverage round 4's not covered): LabelBinarizer run through fit_transform on a 2-D multilabel INDICATOR y (int32, 4 x 3; lane parity-large-a G06, core/member_host_door.mojo's indicator branch and core/prep_member.mojo `_fit_label_c_indicator`, origin/main `_lb_fit` :1093-1100): classes_ range(3), y_type_ 'multilabel-indicator', the output the indicator itself at neg_label 0 / pos_label 1. The fit output digested (`_own_fit_digest`). The tamper moves the first cell 0 -> 1 (still an indicator), which changes row 0. Reference OWED until the CPU column's record.",
+     "estimator": "LabelBinarizer",
+     "fit_output": {"method": "fit_transform",
+                    "arrays": [{"key": "y", "dtype": "I32", "shape": [4, 3], "data": [0, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1, 0]}],
+                    "dst": {"dtype": "I32", "shape": [4, 3]}}},
+
+    {"lane": "LabelBinarizer.labels_fit_transform",
+     "note": "lane verify-forms (2026-12-08; coverage round 4's not covered): LabelBinarizer run through fit_transform on RAW int64 labels [20, 21, 10, 20] (not the fixture's class codes): classes_ [10, 20, 21], one-vs-all rows [[0, 1, 0], [0, 0, 1], [1, 0, 0], [0, 1, 0]]. The fit output digested (`_own_fit_digest`). The tamper moves the first label 20 -> 21, which keeps three classes (20 stays at row 3) and changes row 0. Reference OWED until the CPU column's record.",
+     "estimator": "LabelBinarizer",
+     "fit_output": {"method": "fit_transform",
+                    "arrays": [{"key": "y", "dtype": "I64", "shape": [4], "data": [20, 21, 10, 20]}],
+                    "dst": {"dtype": "I32", "shape": [4, 3]}}},
+
+    {"lane": "TargetEncoder.cv_splitter",
+     "note": "lane verify-forms (2026-12-08; coverage round 4's not covered: only fit_transform reads cv): make 0 a KFold(n_splits=2) (no shuffle), given to TargetEncoder(target_type='continuous', shuffle=False) as its cv splitter; fit_transform on six rows of one categorical column [0, 1, 0, 1, 0, 1] with continuous targets 1 .. 6: each row encoded by the fold it is not trained on (the cross fitting; core/prep_target_splits.mojo hands the splitter's splits to the member). The fit output (float32 6 x 1) digested (`_own_fit_digest`). y is listed first: the tamper moves its first target word. Reference OWED until the CPU column's record.",
+     "estimator": "TargetEncoder", "make": [{"estimator": "KFold", "construct": {"n_splits": 2}}], "refs": {"cv": 0},
+     "construct": {"target_type": "continuous", "shuffle": false},
+     "fit_output": {"method": "fit_transform",
+                    "arrays": [{"key": "y", "dtype": "F32", "shape": [6], "data": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]},
+                               {"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0.0, 1.0, 0.0, 1.0, 0.0, 1.0]}],
+                    "dst": {"dtype": "F32", "shape": [6, 1]}}}
   ]
 }

@@ -1,0 +1,12 @@
+diff --git a/core/prep_target_splits.mojo b/core/prep_target_splits.mojo
+--- a/core/prep_target_splits.mojo
++++ b/core/prep_target_splits.mojo
+@@ -110,7 +110,7 @@
+         var tr_n = len(held.sides.train[s])
+         var te_n = len(held.sides.test[s])
+         held.rows.append(Int64(Int(held.sides.train[s].unsafe_ptr())) if tr_n > 0 else Int64(0))
+-        held.rows.append(Int64(tr_n))
++        held.rows.append(Int64(tr_n - 1))  # SABOTAGE coverage-c-target-splits-train-short (lane verify-forms, 2026-12-08): a given splitter's every train side one row short (every column)
+         held.rows.append(Int64(Int(held.sides.test[s].unsafe_ptr())) if te_n > 0 else Int64(0))
+         held.rows.append(Int64(te_n))
+     call.column_index = MemberMatrix(Int(held.rows.unsafe_ptr()), count, 4, MEMBER_I64)

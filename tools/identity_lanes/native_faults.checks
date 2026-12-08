@@ -1372,6 +1372,20 @@ checks/native_tests/verify_lane_faults.mojo	chem/sabotage/c_graph_hs_isotope_swa
 # column); NearestNeighbors metric='tanimoto' (lane NearestNeighbors.tanimoto: a make's fit_arrays, gen_member_schema
 # VERIFY_MAKE_KEYS "fit_arrays"; registered by lane verify-forms, 2026-12-08)
 checks/native_tests/verify_lane_faults.mojo	core/sabotage/c_fp_fit_rows_short.patch	# column: cpu
+# ---- verify-forms (lane verify-forms, 2026-12-08): the fit_output lanes (a lane fitted through fit_transform on its own
+# arrays, core/core_verify.mojo `_own_fit_digest`), driver test_fit_output_lanes
+# coverage-c-mlb-given-order-reversed: core/member_partial_classes.mojo:240 each given class answers the mirrored column
+# (every column); MultiLabelBinarizer classes= (lane MultiLabelBinarizer.classes_fit_transform)
+checks/native_tests/verify_lane_faults.mojo	core/sabotage/c_mlb_given_order_reversed.patch	# column: cpu
+# coverage-c-lb-indicator-neg-pos-swapped: core/prep_member.mojo:6358 an indicator-fitted LabelBinarizer keeps neg_label
+# and pos_label swapped (every column); LabelBinarizer 2-D y (lane LabelBinarizer.indicator_fit_transform)
+checks/native_tests/verify_lane_faults.mojo	core/sabotage/c_lb_indicator_neg_pos_swapped.patch	# column: cpu
+# coverage-core-label_encode (an existing arm, one more driver): core/label_encode.mojo class order permuted; the raw
+# int64 labels of lane LabelBinarizer.labels_fit_transform (20 and 21 swap their columns)
+checks/native_tests/verify_lane_faults.mojo	core/sabotage/coverage_label_encode.patch	# column: cpu
+# coverage-c-target-splits-train-short: core/prep_target_splits.mojo:113 a given splitter's train sides one row short
+# (every column); TargetEncoder cv=<splitter> fit_transform (lane TargetEncoder.cv_splitter)
+checks/native_tests/verify_lane_faults.mojo	core/sabotage/c_target_splits_train_short.patch	# column: cpu
 # Written, caught only by C smoke parts (no Mojo driver can reach them; not .checks rows): transformer/sabotage/
 # c_generate_ids_shift.patch (CausalLM.generate / stream, smoke_p3lm3.h:365), gaussian_process/sabotage/ (GP kernel_,
 # smoke_lacka.h:276), core/sabotage/c_sparse_dst_structure.patch (values-only CSC dst, smoke_sparse.h),

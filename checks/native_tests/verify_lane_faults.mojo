@@ -136,5 +136,15 @@ def test_runtime_fixes() raises:
         _matched(names[i])
 
 
+def test_fit_output_lanes() raises:
+    # lane verify-forms (2026-12-08): the fit on a lane's own arrays through fit_transform (core/core_verify.mojo
+    # `_own_fit_digest`): label transformers on raw labels and an indicator, TargetEncoder with a splitter as cv
+    var names: List[String] = [
+        "MultiLabelBinarizer.classes_fit_transform", "LabelBinarizer.indicator_fit_transform",
+        "LabelBinarizer.labels_fit_transform", "TargetEncoder.cv_splitter"]
+    for i in range(len(names)):  # small-loop(the four lanes, one run each)
+        _matched(names[i])
+
+
 def main() raises:
     TestSuite.discover_tests[__functions_in_module()]().run()
