@@ -68,6 +68,26 @@ def feature_names_kept(given: List[String], mode: Int = FEATURE_NAMES_EXACT) -> 
     return given.copy()
 
 
+def feature_names_call_notice(fitted: List[String], fitted_mode: Int, given_count: Int, given_mode: Int,
+                              state_fitted: Bool, estimator: String, method: String) -> String:
+    """THE TWO FEATURE-NAME WARNINGS of a later call (lane wire6; the old Python package's `_check_width`,
+    bindings/mojolearn/_sk_validate.py:406-415, scikit-learn's `_check_feature_names`): "" none. Only under the
+    old Python package's convention (FEATURE_NAMES_EXACT: R never warned), only for a method whose X is in the fit's
+    feature space, only for a fitted state:
+      - the call names its columns and the fit kept none: "X has feature names, but <Class> was fitted without
+        feature names";
+      - the fit kept names and the call names none: "X does not have valid feature names, but <Class> was fitted with
+        feature names".
+    The caller asks only when one side has names (two length tests for every other call)."""
+    if not state_fitted or feature_names_positional(method):
+        return String("")
+    if len(fitted) == 0 and given_count > 0 and given_mode == FEATURE_NAMES_EXACT:
+        return "X has feature names, but " + estimator + " was fitted without feature names"
+    if len(fitted) > 0 and given_count == 0 and fitted_mode == FEATURE_NAMES_EXACT:
+        return "X does not have valid feature names, but " + estimator + " was fitted with feature names"
+    return String("")
+
+
 def feature_names_positional(method: String) -> Bool:
     """The methods whose X is NOT in the fit's feature space (R `.ml_positional_methods`): never matched by name."""
     return method == "inverse_transform" or method == "solve"

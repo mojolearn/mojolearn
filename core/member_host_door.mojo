@@ -210,6 +210,9 @@ from core.member_route_resolve import member_route, member_route_words
 from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT
 # lane lack-b2 W6 (lane wire-core2): a leaf of the door (it imports no door, resolver or member module)
 from sequence.sequence_state_dict import sequence_state_dict, sequence_load_state_dict
+# lane wire6 (genfix3's open item): Sequential.layers as the old package's tuples, names included
+from core.sequential_layers_result import sequential_layers_result, SEQUENTIAL_LAYERS_QUERY
+from core.member_families import MEMBER_FAMILY_NN_SEQUENTIAL
 
 
 #: Or-ed into a view's dtype word by an adapter (the C API's MOJOLEARN_LAYOUT_COLUMN_MAJOR mirrors it;
@@ -1821,6 +1824,14 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
             sequence_state_dict(plan, record, call.state, result)
         else:
             sequence_load_state_dict(plan, record, call.state, keys, values)
+        return
+    if (plan.family == MEMBER_FAMILY_NN_SEQUENTIAL and operation == MEMBER_OP_TRANSFORM
+            and query == SEQUENTIAL_LAYERS_QUERY):
+        # lane wire6 (genfix3's open item): Sequential.layers answered as the old property's list of tuples, each
+        # layer's NAME included (core/sequential_layers_result.mojo), never codes an adapter maps. One family compare
+        # for every other call (the one above already paid it)
+        _pending_refuse(record, operation, query)
+        sequential_layers_result(plan, call.state, result)
         return
     if sparse_given(call.x):
         # lane sparse2 (WIRE_WAVE1_CONTRACT.md A3.6): a method of "output": "csr" answers a sparse X's result as RESULT

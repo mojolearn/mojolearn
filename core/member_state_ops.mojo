@@ -45,6 +45,7 @@ from std.memory import bitcast
 from core.member_families import MEMBER_FAMILY_NN_SCHEDULE
 from core.member_schema import schema_find
 from core.member_schema_types import SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT
+from core.member_schema_types import SCHEMA_NONE_UNSET
 from training.optim_schema import SCHEMA_NONE_NAN_BITS
 from training.optimizer_schedule_plan import optimizer_schedule_config_kind
 from core.member_families import MEMBER_FAMILY_NLME
@@ -79,6 +80,9 @@ from core.member_host_params import (
 )
 from core.member_param_tree import tree_nested_of, SCHEMA_VALUE_TREE
 from core.member_state_table import member_state_keep_owned
+# lane wire6: a conformal class / explainer holds the caller's nested estimators
+from core.member_state_table import member_state_hold_set
+from core.member_host_params import member_host_caller_handles
 from core.member_schema_types import SchemaEstimator
 from core.member_families import MEMBER_FAMILY_CAUSAL
 from core.member_schema_cache import schema_estimator_ref
@@ -157,6 +161,21 @@ def member_state_publish_late(family: Int) raises:
         member_late_publish(MEMBER_FAMILY_CONFORMAL, conformal_member_v1)
     elif family == MEMBER_FAMILY_EXPLAIN:
         member_late_publish(MEMBER_FAMILY_EXPLAIN, explain_member_v1)
+
+
+def member_state_hold_callers(entry: MemberStatePtr):
+    """Lane wire6 (audit-move-a item 11; FOLLOWUPS "conformal / explainer states keep clones"): a conformal class or a
+    cloning explainer HOLDS the caller's nested estimators its record names (core/member_host_params.mojo
+    `member_host_caller_handles`), as the old Python object kept a reference: a C caller may free its handle at once
+    (the free is deferred, core/member_state_table.mojo `member_state_defer_free`) and get_params / `estimator__x` /
+    clone still reach it. Called after the construction's mint, after set_params and after a waiting replacement took
+    the state's place. Two compares for every other family; never raises."""
+    var family = entry[].plan.family
+    if family != MEMBER_FAMILY_CONFORMAL and family != MEMBER_FAMILY_EXPLAIN:
+        return
+    if family == MEMBER_FAMILY_EXPLAIN and entry[].record.kind > 2:
+        return  # (the explainers that do not clone their model: unchanged)
+    member_state_hold_set(entry, member_host_caller_handles(entry[].record))
 
 
 def _own_nested(e: SchemaEstimator, handle: Int) raises:
@@ -323,6 +342,8 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
                 pass  # the specification's refusal is the one reported
             raise error^
     member_host_lend_specs(values, e.name)
+    if e.family == MEMBER_FAMILY_CONFORMAL or e.family == MEMBER_FAMILY_EXPLAIN:
+        member_state_hold_callers(member_state_at(e.family, handle))  # lane wire6: the caller's estimators held
     if e.family == MEMBER_FAMILY_CAUSAL:
         # lane wire-core2 (wire-core's doubt 2): a CAUSAL state copied its nested models' settings at its admission;
         # its record now names ITS OWN copies of them (unfitted clones made by name, held and owned by the state, freed
@@ -444,7 +465,14 @@ def _nmtran_record(handle: Int, e: SchemaEstimator, keys: List[String], values: 
         for k in range(len(keys)):  # small-loop(the given values)
             if keys[k] == e.params[i].name:
                 given = k
-        finals.append(values[given].copy() if given >= 0 else SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
+        if given >= 0:
+            finals.append(values[given].copy())
+        else:
+            # lane wire6: a value left out is the reader's marked None (core/member_schema_types.mojo SCHEMA_NONE_UNSET),
+            # so the merge keeps the stream's value for it and the caller's for a None it gave
+            var unset = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+            unset.integer = Int64(SCHEMA_NONE_UNSET)
+            finals.append(unset^)
     var names = List[String]()
     var settings = List[SchemaValue]()
     nmtran_settings(entry_names, finals, at, m, names, settings)
@@ -625,6 +653,7 @@ def member_state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int
         member_host_apply_pending(entry[].plan, entry[].state, entry[].record, operation == MEMBER_OP_PARTIAL_FIT)
         call.state = entry[].state
         call.route = entry[].plan.route
+        member_state_hold_callers(entry)  # lane wire6: the replacement's caller estimators (two compares otherwise)
     ref plan = entry[].plan
     # lane core-labels-out (NOT_IN_CORE rows 4, 7): y's RANK (MEMBER_Y_MATRIX taken off its dtype word before anything
     # reads it) and y's ROLE (MOJOLEARN_CLASSES_GIVEN routed by the fit method's schema inputs: labels, targets, as

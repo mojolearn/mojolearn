@@ -736,14 +736,20 @@ def function_lanes(function_conformance, manifest, references):
         # and prefitted first, p1a W3 / p1b V1), then the same three replayed by a GPU library only (p1a W4: the lane
         # is gpu_only, NOT_ON_COLUMN on the CPU column)
         candidates = []
+        # lane wire6: a case of a FAST library only ("gpu_fast", "gpu_fast_cuda_hip") is never a lane's source (the
+        # verify runs identical libraries); a GPU column's identical-only case ("gpu_identical") is a GPU lane's
+        fast_only = ("gpu_fast", "gpu_fast_cuda_hip")
+        on_gpu = ("gpu", "gpu_identical")
         for gpu in (False, True):
             for c in fc.get("cases", []):
-                if not c.get("refusal") and (c.get("column", "any") == "gpu") == gpu:
+                col = c.get("column", "any")
+                if not c.get("refusal") and col not in fast_only and (col in on_gpu) == gpu:
                     candidates.append(("case", c, gpu))
-            if fc.get("verify") and (fc["verify"].get("column", "any") == "gpu") == gpu:
+            if fc.get("verify") and (fc["verify"].get("column", "any") in on_gpu) == gpu:
                 candidates.append(("verify", fc["verify"], gpu))
             for c in fc.get("estimator_cases", []):
-                if (c.get("column", "any") == "gpu") == gpu:
+                col = c.get("column", "any")
+                if col not in fast_only and (col in on_gpu) == gpu:
                     candidates.append(("estimator", c, gpu))
         chosen, last, chosen_gpu = None, None, False
         for form, c, gpu in candidates:

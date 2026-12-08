@@ -33,7 +33,7 @@ from survival.common import normal_two_sided
 from survx.aft import (
     AFT_WEIBULL, AFT_EXPONENTIAL, AFT_LOGNORMAL, AFT_LOGLOGISTIC, AftFit, aft_has_scale, aft_ancillary_sign,
     aft_quantile_eps, RUN_AFT_FIT, FW_LEN, FW_OP, FW_KIND, FW_N, FW_P, FW_X, FW_T, FW_D, FW_WT, FW_PEN, FW_PREC,
-    FW_RPREC, FW_MAXSTEPS, FW_PARAMS, FW_VAR, FW_GRAD, FW_MEAN, FW_STD, FW_TIMELINE, FW_SCALARS,
+    FW_RPREC, FW_MAXSTEPS, FW_PARAMS, FW_VAR, FW_GRAD, FW_MEAN, FW_STD, FW_TIMELINE, FW_SCALARS, FW_INIT,
     AFT_SURVIVAL, AFT_CUMULATIVE_HAZARD, AFT_PERCENTILE, AFT_EXPECTATION,
 )
 from survx.reads import (
@@ -151,8 +151,9 @@ def aft_check_options(precision: Float64, r_precision: Float64, max_steps: Int, 
 
 def aft_fit_words(kind: Int, n: Int, p: Int, x: F64P, dur: F64P, ev: F64P, wt: F64P, penalizer: Float64,
                   precision: Float64, r_precision: Float64, max_steps: Int, o_params: Int, o_var: Int, o_grad: Int,
-                  o_mean: Int, o_std: Int, o_timeline: Int, o_scalars: Int) -> List[Int]:
-    """The AFT fit request on the GPU image (survx/aft.mojo FW_*)."""
+                  o_mean: Int, o_std: Int, o_timeline: Int, o_scalars: Int, init_addr: Int = 0) -> List[Int]:
+    """The AFT fit request on the GPU image (survx/aft.mojo FW_*). `init_addr` (fast-kernels2): a fast fit's
+    initial_point words, 0 for the pinned start."""
     var words = List[Int](length=FW_LEN, fill=0)
     words[FW_OP] = RUN_AFT_FIT
     words[FW_KIND] = kind
@@ -173,6 +174,7 @@ def aft_fit_words(kind: Int, n: Int, p: Int, x: F64P, dur: F64P, ev: F64P, wt: F
     words[FW_STD] = o_std
     words[FW_TIMELINE] = o_timeline
     words[FW_SCALARS] = o_scalars
+    words[FW_INIT] = init_addr
     return words^
 
 

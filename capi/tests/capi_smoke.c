@@ -2014,6 +2014,7 @@ static void restore_case(void) {
 /* the move lanes (lane wire5-core, interface version 14) */
 #include "smoke_core_params.h" /* lane core-params: nested set_params / get_params keys, parsnip (after smoke_p3vote.h) */
 #include "smoke_recipe.h"    /* lane recipe-core: verify_recipe */
+#include "smoke_wire6.h"     /* lane wire6: the per-call notice channel, the conformal hold of the caller's estimator */
 
 /* ---- lane SFIX-RESTORE: get_feature_names_out OF EVERY CLASS THAT SERVES IT, against the old Python package's rule
  *
@@ -2299,6 +2300,7 @@ int main(int argc, char **argv) {
     /* the move lanes (lane wire5-core, interface version 14) */
     if (!part || !strcmp(part, "core_params")) smoke_core_params();
     if (!part || !strcmp(part, "recipe")) smoke_recipe();
+    if (!part || !strcmp(part, "wire6")) smoke_wire6();
     if (failures) {
         fprintf(stderr, "capi_smoke: %d failures\n", failures);
         return 1;

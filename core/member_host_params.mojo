@@ -80,7 +80,7 @@ from core.member_host_surface import member_host_shape
 from core.meta_admit import MetaNested, meta_admit_release
 from core.meta_admit_named import meta_admit_named
 from core.meta_admit_search import meta_admit_search_serves
-from core.member_state_table import member_state_find
+from core.member_state_table import member_state_find, member_state_find_held
 # lane core-params
 from core.member_schema_types import (
     SchemaParam, SchemaNested, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT,
@@ -90,8 +90,8 @@ from core.member_state_table import MemberStatePtr
 from core.member_host_door import member_host_grid
 from core.member_schema import schema_find
 from core.member_param_tree import (
-    SCHEMA_VALUE_TREE, member_param_json_texts, tree_grid_entries, tree_grid_value, tree_nested_of, tree_param_groups,
-    TreeGroup,
+    SCHEMA_VALUE_TREE, member_param_json_texts, tree_grid_entries, tree_grid_value, tree_grid_listed, tree_nested_of,
+    tree_param_groups, TreeGroup,
 )
 from core.member_parsnip import parsnip_translate
 
@@ -219,12 +219,48 @@ def _named_state(index: Int, keys: List[String], values: List[SchemaValue]) rais
         var clones = List[Int]()
         var cloned = _nested_clones(e, keys, values, clones)
         try:
-            return member_host_new_named(index, keys, cloned)
+            var made = member_host_new_named(index, keys, cloned)
+            # lane wire6 (audit-move-a item 11, core-params doubt (b); FOLLOWUPS "conformal / explainer states keep
+            # clones"): the MEMBER runs its own clone, but the RECORD names the CALLER's estimator, as the old Python
+            # object kept the caller's (`self.estimator = estimator`, _conformal_estimators.py:114): get_params answers
+            # it and `estimator__x` sets it (then this state is made again from it). The new state HOLDS it
+            # (core/member_state_ops.mojo `member_state_hold_callers`, after the mint), so a C caller may still free it
+            # at once (its free deferred until this state goes). Once per construction
+            _caller_values(made.record, keys, values)
+            return made^
         except error:
             for k in range(len(clones)):  # small-loop(the clones of one construction: one)
                 _free_clone(clones[k])
             raise error^
     return member_host_new_named(index, keys, values)
+
+
+def _caller_values(mut record: MemberSchemaRecord, keys: List[String], values: List[SchemaValue]):
+    """The record's ESTIMATOR / ESTIMATOR_LIST values set back to the caller's own (lane wire6; `_named_state`): the
+    member was given clones. One key scan per nested value, once per construction."""
+    for k in range(len(keys)):  # small-loop(the given values)
+        if ((values[k].kind != SCHEMA_VALUE_ESTIMATOR and values[k].kind != SCHEMA_VALUE_ESTIMATOR_LIST)
+                or len(values[k].handles) == 0):
+            continue
+        for j in range(len(record.keys)):  # small-loop(the record's named values)
+            if record.keys[j] == keys[k]:
+                record.values[j] = values[k].copy()
+                break
+
+
+def member_host_caller_handles(record: MemberSchemaRecord) -> List[Int]:
+    """The CALLER's nested estimator handles a conformal class's / explainer's record names (lane wire6), which its
+    state holds (core/member_state_ops.mojo `member_state_hold_callers`). Empty for every other family. Once per
+    construction or set_params of such a state."""
+    var out = List[Int]()
+    for k in range(len(record.values)):  # small-loop(the record's named values)
+        if (record.values[k].kind != SCHEMA_VALUE_ESTIMATOR
+                and record.values[k].kind != SCHEMA_VALUE_ESTIMATOR_LIST):
+            continue
+        for h in range(len(record.values[k].handles)):  # small-loop(one value's nested states: one, or three)
+            if record.values[k].handles[h] > 0:
+                out.append(Int(record.values[k].handles[h]))
+    return out^
 
 
 def _nested_clones(e: SchemaEstimator, keys: List[String], values: List[SchemaValue],
@@ -246,7 +282,9 @@ def _nested_clones(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
             if e.params[j].name == keys[k] and (e.params[j].est_prefit or e.params[j].est_fitted == SCHEMA_FITTED_PREFIT):
                 marked = True
         for h in range(len(values[k].handles)):  # small-loop(the nested states of one value: one, or three)
-            var src = member_state_find(Int(values[k].handles[h]))
+            # lane wire6: the caller's estimator a conformal class / explainer HOLDS may have been freed by its C caller
+            # (its free deferred): a set_params or clone of the holder still copies it
+            var src = member_state_find_held(Int(values[k].handles[h]))
             if not src[].record.named():
                 raise Error("ValueError: mojolearn core C API: " + e.name + "." + keys[k] + " names a state made by "
                     + "mojolearn_member_new; make it by name")
@@ -552,7 +590,7 @@ def _set_nested(e: SchemaEstimator, keys: List[String], values: List[SchemaValue
         handles.append(_nested_handle(inner, inner_keys, inner_values, heads[d], path + "__" + leaf_keys[0]))
     # the leaves on the deepest state, with its own set_params' checks first (made by name, a specification's
     # refusal, the other libraries' spellings)
-    var deepest = member_state_find(handles[len(handles) - 1])
+    var deepest = member_state_find_held(handles[len(handles) - 1])  # lane wire6: a held caller's state too
     if not deepest[].record.named():
         raise Error("ValueError: mojolearn core C API: set_params reads the schema: the nested state " + path
             + " was made by mojolearn_member_new, not by name")
@@ -568,7 +606,7 @@ def _set_nested(e: SchemaEstimator, keys: List[String], values: List[SchemaValue
     # the state below sent again, its nested description read anew
     var d = len(heads) - 1
     while d >= 1:  # small-loop(the depth of one path)
-        var above = member_state_find(handles[d - 1])
+        var above = member_state_find_held(handles[d - 1])
         ref above_e = schema_estimator_ref(above[].record.index)[]
         var above_keys = List[String]()
         var above_values = List[SchemaValue]()
@@ -585,8 +623,9 @@ def _set_nested(e: SchemaEstimator, keys: List[String], values: List[SchemaValue
 
 
 def _newest_entry(handle: Int) raises -> MemberStatePtr:
-    """The table entry of `handle`, or of the replacement waiting on it (its newest values). Once per path step."""
-    var entry = member_state_find(handle)
+    """The table entry of `handle`, or of the replacement waiting on it (its newest values). Once per path step. Lane
+    wire6: a nested state held by its holder after its C caller freed it (a conformal class's estimator) answers too."""
+    var entry = member_state_find_held(handle)
     if entry[].record.pending != 0:
         return member_state_find(entry[].record.pending)
     return entry
@@ -760,6 +799,7 @@ def _swap_grid(mut a: MemberSchemaRecord, mut b: MemberSchemaRecord):
     swap(a.grid_keys, b.grid_keys)
     swap(a.grid_counts, b.grid_counts)
     swap(a.grid_values, b.grid_values)
+    swap(a.grid_listed, b.grid_listed)  # lane wire6 (audit-move-a W3)
 
 
 def _drop_folds(mut record: MemberSchemaRecord):
@@ -781,6 +821,7 @@ def _wait(mut record: MemberSchemaRecord, var made: MemberNamed, var words: Stri
         made.record.grid_keys = record.grid_keys.copy()
         made.record.grid_counts = record.grid_counts.copy()
         made.record.grid_values = record.grid_values.copy()
+        made.record.grid_listed = record.grid_listed  # lane wire6 (audit-move-a W3)
     if not cv_given:
         made.record.fold_train = record.fold_train.copy()
         made.record.fold_train_ends = record.fold_train_ends.copy()
@@ -875,6 +916,8 @@ def member_host_grid_value(mut record: MemberSchemaRecord, key: String, value: S
         swap(saved_counts, record.grid_counts)
         swap(saved_values, record.grid_values)
         raise error^
+    # lane wire6 (audit-move-a W3): a list of one dict reads back as a list (get_params answers the caller's form)
+    record.grid_listed = tree_grid_listed(value)
 
 
 def member_host_carry_fit(from_plan: MemberPlan, from_state: Int, to_plan: MemberPlan, to_state: Int,
@@ -964,7 +1007,8 @@ def _param_of(record: MemberSchemaRecord, key: String) raises -> SchemaValue:
     for j in range(len(e.params)):  # small-loop(the estimator's parameters, once per call)
         if e.params[j].name == key:
             if e.params[j].reads == SCHEMA_PARAM_GRID and len(record.grid_dicts) > 0:
-                return tree_grid_value(record.grid_dicts, record.grid_keys, record.grid_counts, record.grid_values)
+                return tree_grid_value(record.grid_dicts, record.grid_keys, record.grid_counts, record.grid_values,
+                                       record.grid_listed)
             return e.params[j].default_value.copy()
     var member = _member_value(e, record.keys, record.values, key)
     if member >= 0:

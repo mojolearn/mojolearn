@@ -228,6 +228,19 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
     # (reserved keyword "feature_names_in", core/admission_feature_names.mojo `feature_names_kept`); empty: none given.
     # Attribute "feature_names_in_"; a later call's names reorder X by name. Carried by the state blob
     var feature_names: List[String]
+    # lane wire6 (audit-move-a W1): the caller's convention for those names, fixed at the fit that kept them
+    # (core/admission_feature_names.mojo FEATURE_NAMES_EXACT 0, the old Python package's; FEATURE_NAMES_BY_NAME 1, R's:
+    # the reserved keyword "feature_names_by_name" in place of "feature_names_in"). Carried by the state blob
+    var feature_names_mode: Int
+    # lane wire6 (audit-move-a W3, core-params doubt (c)): the whole grid was given as a LIST of dicts (even of one), so
+    # get_params answers a list (core/member_param_tree.mojo `tree_grid_listed`); moves with grid_dicts
+    var grid_listed: Bool
+    # lane wire6 (the per-call notice channel): the warnings the LAST non-fit call raised (Python's two feature-name
+    # UserWarnings at predict: core/admission_feature_names.mojo `feature_names_call_notice`), in order, with their
+    # MEMBER_NOTICE_CATEGORY_*; answered by mojolearn_estimator_notice before the fit's notices; cleared by the next call
+    # that raises none (one length test) and by every fit. Empty for every state that never raised one
+    var call_notice_texts: List[String]
+    var call_notice_categories: List[Int]
     # lane wire5-core (interface version 14; CARE for the move lanes' call forms): the methods (op, query; a FIT by its
     # fit_output) with a CALL FORM the C call decides before the member call (core-state's settings param, core-params'
     # block keywords / param groups / input alias, core-admission's session-tensor sibling), listed once at
@@ -321,11 +334,25 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         self.pending = 0
         self.pending_text = String("")
         self.feature_names = List[String]()
+        self.feature_names_mode = 0
+        self.grid_listed = False
+        self.call_notice_texts = List[String]()
+        self.call_notice_categories = List[Int]()
         self.forms_ops = List[Int]()
         self.forms_queries = List[Int]()
         self.present_ops = List[Int]()
         self.present_queries = List[Int]()
         self.present_words = List[Int]()
+
+    def clear_call_notices(mut self):
+        """The last call's warnings forgotten (lane wire6). The caller tests the length first."""
+        self.call_notice_texts = List[String]()
+        self.call_notice_categories = List[Int]()
+
+    def add_call_notice(mut self, category: Int, var text: String):
+        """One warning of this call (lane wire6), after those it already raised."""
+        self.call_notice_categories.append(category)
+        self.call_notice_texts.append(text^)
 
     def has_forms(self, operation: Int, query: Int) -> Bool:
         """The method of `operation` and `query` has a call form (interface version 14). The caller tests the list's
@@ -355,6 +382,8 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         by a fit on codes), its fitted shape, its CALL-stage refusal. Each part is SWAPPED in (AGENTS.md part 6:
         never a nested field moved out with ^); `kept` is left with the old values. Once per fit."""
         self.fit_epoch += 1  # lane p1b2 W8: one add per fit
+        if len(self.call_notice_texts) > 0:
+            self.clear_call_notices()  # lane wire6: a fit's warnings are the fit's own (one length test)
         if kept.labels_set:
             swap(self.labels, kept.labels)
         if kept.shape_set:
@@ -403,12 +432,14 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         swap(self.fold_train_ends, old.fold_train_ends)
         swap(self.fold_test, old.fold_test)
         swap(self.fold_test_ends, old.fold_test_ends)
+        self.grid_listed = old.grid_listed  # lane wire6 (audit-move-a W3): moves with the grid
         self.fit_epoch = old.fit_epoch + 1  # lane p1b2 W8: a cached device copy of the old record's fit is never reused
         # lane wire5-core (interface version 14): the carried fit's y rank / dtype (core-labels-out) and its kept feature
         # names (core-admission row 32) stay with it, as the fitted blocks do (two words and a swap)
         self.y_matrix = old.y_matrix
         self.y_dtype = old.y_dtype
         swap(self.feature_names, old.feature_names)
+        self.feature_names_mode = old.feature_names_mode  # lane wire6 (audit-move-a W1): the names' convention
         if len(old.kept_arrays) > 0:
             self.keep_arrays_of(old)  # lane wire-core3: the kept copied arrays the new values still view
 
@@ -487,6 +518,7 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         self.y_matrix = False  # lane core-labels-out: an import's y rank is the save's (lane core-state carries it)
         self.y_dtype = -1
         self.feature_names = List[String]()  # lane wire5-core: the state blob restores them after the import
+        self.feature_names_mode = 0
         self.cleared = False  # an import brings a fit of its own (decision (p))
         self.absent_attributes = List[String]()
         self.save_bytes = List[UInt8]()

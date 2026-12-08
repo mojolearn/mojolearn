@@ -6,7 +6,7 @@
     {
       "name": "matmul",
       "python": "bindings/mojolearn/_linalg_impl.py",
-      "doc": "Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required.",
+      "doc": "Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required. In fast mode on NVIDIA and AMD GPUs (identical=False), float64 a and b give a float64 product.",
       "signature": ["a", "b", "*", "transpose_a", "transpose_b", "out", "identical", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 0, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
@@ -24,7 +24,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "product", "kind": "array", "dtype": "F32", "shape": "[m,n]", "pack": {"address": 9}, "doc": "The (m, n) float32 product (the caller's dst when given: Python's out)."}
+        {"name": "product", "kind": "array", "dtype": "F32", "shape": "[m,n]", "pack": {"address": 9}, "dtype_follows": {"array": "a", "int": 15}, "doc": "The (m, n) float32 product (the caller's dst when given: Python's out); float64 when a is float64 (a fast NVIDIA or AMD library only: every other library refuses float64 inputs)."}
       ],
       "conformance": {"refusal": {"param": "out", "kind": "int", "value": 1, "text": "TypeError: mojolearn core C API: matmul(): out is the dst of the output 'product' (pass it among the dsts of mojolearn_function_call), not a value"}}
     },

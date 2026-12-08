@@ -85,6 +85,12 @@ struct PublicStep(Movable):
     var p_dev: Bool
     var g_dev: Bool
     var device_op: Bool
+    #: fast-kernels2 (2026-12-07): Adam / AdamW with amsgrad=True (a fast
+    #: library only; `public_step` takes training/adam_amsgrad_fast.mojo's
+    #: route) and the host address of the member's max_exp_avg_sq (n_total
+    #: floats, kept by the member so state_dict always has it)
+    var amsgrad: Bool
+    var vmax_addr: Int
 
     def __init__(out self):
         self.j = 0
@@ -110,6 +116,8 @@ struct PublicStep(Movable):
         self.p_dev = False
         self.g_dev = False
         self.device_op = False
+        self.amsgrad = False
+        self.vmax_addr = 0
 
 
 @fieldwise_init

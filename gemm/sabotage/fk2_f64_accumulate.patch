@@ -1,0 +1,12 @@
+diff --git a/gemm/gemm_f64_fast.mojo b/gemm/gemm_f64_fast.mojo
+--- a/gemm/gemm_f64_fast.mojo
++++ b/gemm/gemm_f64_fast.mojo
+@@ -75,7 +75,7 @@
+         sb.unsafe_store(ty * F64_TILE + tx, vb)
+         barrier()
+         for i in range(F64_TILE):
+-            acc += sa.unsafe_load(ty * F64_TILE + i) * sb.unsafe_load(i * F64_TILE + tx)
++            acc -= sa.unsafe_load(ty * F64_TILE + i) * sb.unsafe_load(i * F64_TILE + tx)  # SABOTAGE fk2-f64-accumulate (lane fast-kernels2, 2026-12-07): the float64 GEMM subtracts each product (every cell negated)
+         barrier()
+         t0 += F64_TILE
+     if row < m and col < n:

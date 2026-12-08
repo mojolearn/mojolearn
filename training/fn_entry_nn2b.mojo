@@ -60,7 +60,9 @@ from core.fn_entry_kit import (
     fn_given, FnIntPtr, FnF64Ptr, FN_F32, FN_F64, FN_I32, FN_I64, FN_U8, field_text, field_i64, fields_mint,
 )
 from core.result_store import ResultArray
-from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
+from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_COLUMN_HOST
+from training.ce_weighted_fast import ce_weighted_fast
+from training.optimizer_config import optimizer_keyword_refusal
 from core.member_used import member_used_mode_name, member_used_vendor_name
 from core.member_schema_text import schema_float_repr
 from core.samba_entry_table import (
@@ -414,6 +416,34 @@ def _cross_entropy(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult) raise
         raise Error("ValueError: cross_entropy targets must be 1-D class indices")
     if targets.dims[0] != rows:
         raise Error("ValueError: cross_entropy logits and targets row counts differ")
+    # fast-kernels2 (2026-12-07): weight= (C,) per-class weights. A fast GPU library computes torch's weighted loss
+    # (training/ce_weighted_fast.mojo); an identical library and the CPU column refuse it in the words the Python
+    # door refused it with (training/optimizer_config.mojo). One address test per call; the unweighted path below
+    # is unchanged.
+    var weight = _arr(a, q, _A2)
+    if weight.address != 0:
+        comptime if MEMBER_ROUTE_MODE == 0 and not MEMBER_ROUTE_COLUMN_HOST:
+            if len(weight.dims) != 1 or weight.dims[0] != vocab:
+                raise Error("ValueError: cross_entropy weight must be a 1-D float32 array of " + String(vocab)
+                            + " class weights, got shape " + fn_shape_text(weight.dims))
+            var w_rows_address = 0
+            if reduction == 0:
+                r.dtypes[0] = FN_F32
+                w_rows_address = r.alloc(0, [rows])
+            var w_gradient = 0
+            if want_grad:
+                w_gradient = r.alloc(1, [rows, vocab])
+            var w_divisor = q[_Q_NUM_ITEMS] if fn_given(q, _Q_NUM_ITEMS_GIVEN) else 0
+            var w_loss = ce_weighted_fast(
+                logits.address, targets.address, weight.address, rows, vocab, q[_Q_IGNORE], reduction, w_divisor,
+                f[_F_SMOOTHING], want_grad, w_rows_address, w_gradient,
+            )
+            if reduction != 0:
+                var w_at = r.alloc(0, List[Int]())
+                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=w_at)[] = Float64(w_loss)
+            return
+        else:
+            optimizer_keyword_refusal("weight", "cross_entropy")
     # The loss scalar the table writes (the door's one-element array), and the gradient's buffer: dlogits with
     # return_grad, else the door's one-element scratch.
     var loss = List[Float32](length=1, fill=Float32(0))

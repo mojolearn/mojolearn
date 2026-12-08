@@ -196,6 +196,9 @@ def mojo_name(define):
              "MOJOLEARN_VALUE_INTEGERS": ("capi", "CAPI_VALUE_INTEGERS"),
              "MOJOLEARN_VALUE_TEXTS": ("capi", "CAPI_VALUE_TEXTS"),
              "MOJOLEARN_SIZE_FIT_OUTPUT": ("capi", "CAPI_SIZE_FIT_OUTPUT"),
+             # lane wire6: the per-call notice channel
+             "MOJOLEARN_CALL_NOTICES": ("capi", "CAPI_CALL_NOTICES"),
+             "MOJOLEARN_NOTICED": ("capi", "CAPI_NOTICED"),
              "MOJOLEARN_LAYOUT_SPARSE": ("csr", "MEMBER_LAYOUT_SPARSE"),
              # lane SFIX-CORE (sfix-misc FOR SFIX-CORE 1): get_feature_names_out's operation is the schema's (decision
              # (a)), never sent to a member

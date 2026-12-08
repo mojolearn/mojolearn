@@ -102,6 +102,9 @@ from gemm.contract import (
 )
 # the build's numeric mode: the value the linalg table answers for LIN_OP_LINALG_NUMERIC_MODE (gemm/linalg_dispatch.mojo)
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, NUMERIC_FAST
+from core.accelerator_target import TARGET_HAS_APPLE_GPU
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from gemm.gemm_f64_fast import gemm_f64_host
 from pkpd.pkpd_api import PkpdDriver
 from pkpd.door_run import pk_time_grid
 from pkpd.codes import PK_MMAX, PK_NMAX, PK_EXPM_SINGULAR
@@ -121,6 +124,15 @@ comptime LINALG_FN_FLOATS = 8
 #: The operation list a later tool reads (code, public name, the float words' parameter).
 comptime LINALG_FN_OPERATIONS = "0 matmul -;1 numeric_mode -;2 profile -;3 require_identical -;4 to_bf16 -;5 from_bf16 -;6 quantize_int8 -;7 dequantize_int8 -;8 matmul_bf16 -;9 matmul_int8 -;10 quantize_int15 -;11 dequantize_int15 -;12 matmul_int15 -;13 qr -;14 eigh -;15 svdvals -;16 svd -;17 expm -;18 expm_multiply grid;19 matmul_fused -;20 has_fused -;21 has_bf16 -;22 widen_bf16 -;23 pack_one -;24 materialize_one -;25 is_packed -;26 format_of -;27 pack -;28 unpack -;29 BF16Weight -;30 Int8Weight -"
 
+#: fast-kernels2 (2026-12-07): matmul's float64 route (gemm/gemm_f64_fast.mojo) exists in a fast GPU library off
+#: Apple (no float64 on Metal); an identical library, the CPU column and Apple keep the float32 profile's refusal.
+comptime LINALG_FN_F64_OPEN = (
+    GLOBAL_NUMERIC_MODE == NUMERIC_FAST and not TARGET_HAS_APPLE_GPU and not MEMBER_ROUTE_COLUMN_HOST
+)
+#: matmul's ints word 15 (the lent count, which matmul does not lend): the product dst's dtype (MEMBER_* code; 0
+#: float32). The C call writes MEMBER_F64 there when the product follows float64 inputs (WIRING fast-kernels2); the
+#: float64 route runs only then, so a float32 dst is never written with float64 words.
+comptime LINALG_FN_OUT_DTYPE = 15
 comptime LINALG_FN_MATMUL = 0
 comptime LINALG_FN_NUMERIC_MODE = 1
 comptime LINALG_FN_PROFILE_OP = 2
@@ -638,6 +650,13 @@ def _matmul(a: _IntP, q: _IntP) raises:
     var ta = q[0] != 0
     var tb = q[1] != 0
     var op = _transposed_op(ta, tb)
+    comptime if LINALG_FN_F64_OPEN:
+        # fast-kernels2: float64 a and b with a float64 product dst take the float64 GEMM (three compares per call
+        # in a fast GPU library; an identical build compiles nothing here)
+        if (q[LINALG_FN_DTYPE0] == MEMBER_F64 and q[LINALG_FN_DTYPE0 + 1] == MEMBER_F64
+                and q[LINALG_FN_OUT_DTYPE] == MEMBER_F64):
+            _matmul_f64(a, ta, tb, op)
+            return
     _operand_at("a", a, q, 0)
     _operand_at("b", a, q, 1)
     var m = _dim_at(a, 0, 1) if ta else _dim_at(a, 0, 0)
@@ -653,6 +672,31 @@ def _matmul(a: _IntP, q: _IntP) raises:
     if not a[LINALG_FN_OUT0]:
         _layout()
     _gemm_call(lin, LIN_OP_GEMM, a[LINALG_FN_OUT0], a[LINALG_FN_IN0], a[LINALG_FN_IN0 + 1], m, n, k, op)
+
+
+def _matmul_f64(a: _IntP, ta: Bool, tb: Bool, op: Int) raises:
+    """fast-kernels2 (2026-12-07): matmul over float64 a and b into the float64 dst (gemm/gemm_f64_fast.mojo), the
+    float32 route's shape refusals in its words (2-D, not empty, the contracted extents)."""
+    for which in range(2):  # small-loop(the two operands)
+        var name = String("a") if which == 0 else String("b")
+        if _rank_at(a, which) != 2:
+            raise Error("mojolearn.linalg: " + name + " must be 2-D, got " + String(_rank_at(a, which))
+                + "-D shape " + shape_text(linalg_fn_shape(a, which)) + ".")
+        if _dim_at(a, which, 0) == 0 or _dim_at(a, which, 1) == 0:
+            raise Error("mojolearn.linalg: " + name + " has shape " + shape_text(linalg_fn_shape(a, which))
+                + " and no elements.")
+    var m = _dim_at(a, 0, 1) if ta else _dim_at(a, 0, 0)
+    var k = _dim_at(a, 0, 0) if ta else _dim_at(a, 0, 1)
+    var n = _dim_at(a, 1, 0) if tb else _dim_at(a, 1, 1)
+    var kb = _dim_at(a, 1, 1) if tb else _dim_at(a, 1, 0)
+    if k != kb:
+        raise Error("mojolearn.linalg.matmul: contracted extents disagree, a gives "
+            + "k=" + String(k) + " and b gives k=" + String(kb) + " (a.shape=" + shape_text(linalg_fn_shape(a, 0))
+            + ", b.shape=" + shape_text(linalg_fn_shape(a, 1)) + ", transpose_a=" + _bool_text(ta) + ", "
+            + "transpose_b=" + _bool_text(tb) + ").")
+    if not a[LINALG_FN_OUT0]:
+        _layout()
+    gemm_f64_host(a[LINALG_FN_OUT0], a[LINALG_FN_IN0], a[LINALG_FN_IN0 + 1], m, n, k, op)
 
 
 def _matmul_bf16(a: _IntP, q: _IntP) raises:
