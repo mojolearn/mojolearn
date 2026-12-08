@@ -99,8 +99,17 @@ from core.member_state_ops import member_state_publish_late, member_state_schema
 # C entries (no second copy here)
 from core.member_host_params import member_host_named_state, member_host_spec_nested_fit
 from core.meta_admit import meta_admit_release
-from core.member_families import MEMBER_FAMILY_ENSEMBLE
+from core.member_families import MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_GBDT
 from core.archive_member_entry import archive_class_format
+# lane forms-c (capi/mojolearn_core.h "A TABLE X"): THE TABLE X admitted by the core's one table admission (the C
+# library's), and the state's warnings read by the core's renderer (mojolearn_estimator_notice's sources)
+from core.admission_table import (
+    table_admit, table_family_refusal, TABLE_X, TABLE_INFO_WORDS, TABLE_WORDS, TABLE_COLUMN_WORDS,
+    TABLE_COLUMN_NUMBERS, TABLE_COLUMN_CELLS, TABLE_COLUMN_CODES, TABLE_CELL_NONE, TABLE_CELL_TEXT,
+)
+from core.admission_array import ADMIT_STRIDED_WORDS
+from core.member_abi import MEMBER_CAN_NOTICES
+from core.member_notice_text import member_notices_render
 from core.member_digest import member_digest_hex, member_training_digest_hex
 # ABI 10 (lane W1C-CAPI): what a state runs on (lane F9), the model file's bytes (lane S1)
 from core.member_used import member_used
@@ -419,9 +428,313 @@ struct SparseInput(Movable):
                       Int64(indices), Int64(index_dtype), Int64(pointers), Int64(pointer_dtype), Int64(flags),
                       Int64(0)]
 
+    @staticmethod
+    def counted(layout: Int, rows: Int, cols: Int, nnz: Int, data: Int, data_dtype: Int, indices: Int,
+                index_dtype: Int, pointers: Int, pointer_dtype: Int, flags: Int, pointer_count: Int, index_count: Int,
+                data_count: Int) -> SparseInput:
+        """ABI 15 (capi/mojolearn_core.h MOJOLEARN_SPARSE_COUNTED 8): the descriptor with its arrays' element counts
+        (`pointers`, `indices`, `data`; 0 for a NULL array) in three words after the twelve, so the core refuses a part
+        shorter than the shape and nnz say, in words, before reading it. A caller that knows its arrays' lengths (a
+        List's len) passes them here."""
+        var made = SparseInput(layout, rows, cols, nnz, data, data_dtype, indices, index_dtype, pointers, pointer_dtype,
+                               flags | _SPARSE_COUNTED)
+        made.words.append(Int64(pointer_count))
+        made.words.append(Int64(index_count))
+        made.words.append(Int64(data_count))
+        return made^
+
     def matrix(self) -> MemberMatrix:
         """X's view: the descriptor's address with the layout word (the core's input cast passes it through)."""
         return MemberMatrix(Int(self.words.unsafe_ptr()), Int(self.words[1]), Int(self.words[2]), MEMBER_LAYOUT_SPARSE)
+
+
+#: capi/mojolearn_core.h MOJOLEARN_SPARSE_COUNTED (core/member_csr_input.mojo reads the flag): the descriptor is fifteen
+#: words, its arrays' counts after the twelve
+comptime _SPARSE_COUNTED = 8
+
+
+# ---- lane forms-c: THE TABLE X (capi/mojolearn_core.h "A TABLE X"; tools/ops/adapter_templates/plan.py TABLE_FORM)
+
+comptime _TABLE_F32 = 0     # a column of numbers held as List[Float32]
+comptime _TABLE_F64 = 1     # ... List[Float64]
+comptime _TABLE_I64 = 2     # ... List[Int64]
+comptime _TABLE_TEXT = 3    # text cells, laid out once (a CELLS piece)
+comptime _TABLE_CODES = 4   # int32 codes (0-based, -1 missing) and a CELLS piece of their categories
+
+
+struct Table(Movable):
+    """THE TABLE X (lane forms-c; capi/mojolearn_core.h "A TABLE X"): an X whose columns are not all numbers, as the
+    typed columns a Mojo program holds, in feature order: numbers (`add_numbers`: a List[Float32], List[Float64] or
+    List[Int64], MOVED in and lent to the core by pointer as a rank-1 strided descriptor, no copy), texts with missing
+    values (`add_texts`: List[Optional[String]], laid out ONCE here as one CELLS piece: a tag per row, TEXT or NONE, an
+    int64 word per row, the UTF-8 bytes back to back and rows + 1 offsets) and categoricals (`add_codes`: int32 codes
+    counting from 0, -1 missing, MOVED in and lent by pointer, with their categories as one CELLS piece). `matrix()` is
+    the X view every Member call and every generated method takes where its X may be a table (MemberMatrix with the
+    TABLE_X word; the core admits it once: core/admission_table.mojo `table_admit`, the C library's). Nothing is
+    encoded, sorted, hashed or parsed here: the core keys the categories, and only GradientBoosting (its
+    cat_features) reads a text or categorical column; any other estimator refuses one in words. LIFETIME: the view
+    points into this Table: keep it alive and unchanged until the call that reads it returns (the core copies what a
+    fitted model keeps, its category map)."""
+
+    var n_rows: Int
+    var kinds: List[Int]        # per feature: _TABLE_*
+    var slots: List[Int]        # per feature: its index in its kind's storage
+    var cats: List[Int]         # per feature: a codes column's categories (a cells slot); -1 otherwise
+    var f32: List[List[Float32]]
+    var f64: List[List[Float64]]
+    var i64: List[List[Int64]]
+    var codes: List[List[Int32]]
+    var cell_rows: List[Int]
+    var cell_tags: List[List[UInt8]]
+    var cell_words: List[List[Int64]]
+    var cell_text: List[List[UInt8]]
+    var cell_offsets: List[List[Int64]]
+    var desc: List[Int64]       # the descriptor words `matrix()` lays out (table, pieces, category pieces, strided)
+
+    def __init__(out self):
+        self.n_rows = -1
+        self.kinds = List[Int]()
+        self.slots = List[Int]()
+        self.cats = List[Int]()
+        self.f32 = List[List[Float32]]()
+        self.f64 = List[List[Float64]]()
+        self.i64 = List[List[Int64]]()
+        self.codes = List[List[Int32]]()
+        self.cell_rows = List[Int]()
+        self.cell_tags = List[List[UInt8]]()
+        self.cell_words = List[List[Int64]]()
+        self.cell_text = List[List[UInt8]]()
+        self.cell_offsets = List[List[Int64]]()
+        self.desc = List[Int64]()
+
+    def rows(self) -> Int:
+        return self.n_rows if self.n_rows > 0 else 0
+
+    def cols(self) -> Int:
+        return len(self.kinds)
+
+    def _rows_of(mut self, n: Int) raises:
+        """Every column holds the table's rows (the first column says how many)."""
+        if self.n_rows < 0:
+            self.n_rows = n
+        elif n != self.n_rows:
+            raise mojo_api_error("table column " + String(len(self.kinds)) + " holds " + String(n) + " rows; the table has "
+                + String(self.n_rows))
+
+    def add_numbers(mut self, var values: List[Float32]) raises:
+        """A column of numbers (float32), moved into this Table and lent by pointer."""
+        self._rows_of(len(values))
+        self.kinds.append(_TABLE_F32)
+        self.slots.append(len(self.f32))
+        self.cats.append(-1)
+        self.f32.append(values^)
+
+    def add_numbers(mut self, var values: List[Float64]) raises:
+        """A column of numbers (float64; NaN missing), moved into this Table and lent by pointer."""
+        self._rows_of(len(values))
+        self.kinds.append(_TABLE_F64)
+        self.slots.append(len(self.f64))
+        self.cats.append(-1)
+        self.f64.append(values^)
+
+    def add_numbers(mut self, var values: List[Int64]) raises:
+        """A column of numbers (int64), moved into this Table and lent by pointer."""
+        self._rows_of(len(values))
+        self.kinds.append(_TABLE_I64)
+        self.slots.append(len(self.i64))
+        self.cats.append(-1)
+        self.i64.append(values^)
+
+    def add_texts(mut self, values: List[Optional[String]]) raises:
+        """A column of texts, None missing: its cells laid out ONCE (`_cells`)."""
+        self._rows_of(len(values))
+        self.kinds.append(_TABLE_TEXT)
+        self.slots.append(self._cells(values))
+        self.cats.append(-1)
+
+    def add_codes(mut self, var codes: List[Int32], categories: List[String]) raises:
+        """A categorical column: `codes[r]` the 0-based index of row r's category in `categories`, -1 (any negative
+        code) missing; the codes moved in and lent by pointer, the categories laid out once as text cells. Nothing is
+        checked or shifted here: the core reads the codes and refuses one outside the categories in words."""
+        self._rows_of(len(codes))
+        var names = List[Optional[String]](capacity=len(categories))
+        for k in range(len(categories)):  # small-loop(the column's categories, once per column)
+            names.append(Optional[String](categories[k].copy()))
+        self.kinds.append(_TABLE_CODES)
+        self.slots.append(len(self.codes))
+        self.cats.append(self._cells(names))
+        self.codes.append(codes^)
+
+    def _cells(mut self, values: List[Optional[String]]) -> Int:
+        """`values` laid out ONCE as a CELLS piece's buffers (capi/mojolearn_core.h MOJOLEARN_COLUMN_CELLS): a uint8 tag
+        per row (TEXT, or NONE for a missing value), an int64 word per row (0 for these tags), the texts' UTF-8 bytes
+        back to back and rows + 1 int64 offsets; their slot. Serial by nature: one String at a time, each copied once
+        (modelled on `text_labels`)."""
+        var n = len(values)
+        var total = 0
+        for r in range(n):  # the texts' lengths (the one pass that sizes the buffer)
+            if values[r]:
+                total += values[r].value().byte_length()
+        var tags = List[UInt8](length=n if n > 0 else 1, fill=UInt8(TABLE_CELL_NONE))
+        var words = List[Int64](length=n if n > 0 else 1, fill=0)
+        var offsets = List[Int64](length=n + 1, fill=0)
+        var text = List[UInt8](length=total if total > 0 else 1, fill=0)
+        var base = Int(text.unsafe_ptr())
+        var at = 0
+        for r in range(n):  # one cell: its tag and its bytes, copied once
+            if values[r]:
+                var view = values[r].value().as_bytes()
+                var k = len(view)
+                if k > 0:
+                    unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=base + at),
+                                  src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(view.unsafe_ptr())),
+                                  count=k)
+                at += k
+                tags[r] = UInt8(TABLE_CELL_TEXT)
+            offsets[r + 1] = Int64(at)
+        var slot = len(self.cell_tags)
+        self.cell_rows.append(n)
+        self.cell_tags.append(tags^)
+        self.cell_words.append(words^)
+        self.cell_text.append(text^)
+        self.cell_offsets.append(offsets^)
+        return slot
+
+    def _cells_piece(mut self, at: Int, feature: Int, slot: Int):
+        """The twelve words of the CELLS piece of cells `slot` at word `at` of `desc`."""
+        self.desc[at] = Int64(TABLE_COLUMN_CELLS)
+        self.desc[at + 1] = Int64(feature)
+        self.desc[at + 2] = Int64(self.cell_rows[slot])
+        self.desc[at + 4] = Int64(Int(self.cell_tags[slot].unsafe_ptr()))
+        self.desc[at + 5] = Int64(Int(self.cell_words[slot].unsafe_ptr()))
+        self.desc[at + 6] = Int64(Int(self.cell_text[slot].unsafe_ptr()))
+        self.desc[at + 7] = Int64(Int(self.cell_offsets[slot].unsafe_ptr()))
+
+    def matrix(mut self) raises -> MemberMatrix:
+        """X's view: the mojolearn_table words laid out in `desc` (the table, a piece per column, a codes column's
+        category piece, a rank-1 strided descriptor per numbers or codes column), its address with the TABLE_X word.
+        Laid out per call to this method (a few words a column); the columns' buffers are lent, never copied."""
+        var n = len(self.kinds)
+        if n == 0:
+            raise mojo_api_error("a table X has at least one column")
+        var n_codes = len(self.codes)
+        var n_strided = 0
+        for j in range(n):  # driver-loop: over the table's columns
+            if self.kinds[j] != _TABLE_TEXT:
+                n_strided += 1
+        var at_pieces = TABLE_WORDS
+        var at_cats = at_pieces + TABLE_COLUMN_WORDS * n
+        var at_strided = at_cats + TABLE_COLUMN_WORDS * n_codes
+        # sized once (no growth after the addresses below are taken)
+        self.desc = List[Int64](length=at_strided + ADMIT_STRIDED_WORDS * n_strided, fill=0)
+        var base = Int(self.desc.unsafe_ptr())
+        var rows = self.rows()
+        self.desc[0] = Int64(rows)
+        self.desc[1] = Int64(n)
+        self.desc[2] = Int64(n)
+        self.desc[3] = Int64(base + 8 * at_pieces)
+        var s = 0
+        var c = 0
+        for j in range(n):  # driver-loop: over the table's columns
+            var p = at_pieces + TABLE_COLUMN_WORDS * j
+            var kind = self.kinds[j]
+            var slot = self.slots[j]
+            if kind == _TABLE_TEXT:
+                self._cells_piece(p, j, slot)
+                continue
+            var data = 0
+            var dtype = MEMBER_F32
+            var elem = 4
+            if kind == _TABLE_F32:
+                data = Int(self.f32[slot].unsafe_ptr())
+            elif kind == _TABLE_F64:
+                data = Int(self.f64[slot].unsafe_ptr())
+                dtype = MEMBER_F64
+                elem = 8
+            elif kind == _TABLE_I64:
+                data = Int(self.i64[slot].unsafe_ptr())
+                dtype = MEMBER_I64
+                elem = 8
+            else:
+                data = Int(self.codes[slot].unsafe_ptr())
+                dtype = MEMBER_I32
+            var d = at_strided + ADMIT_STRIDED_WORDS * s
+            s += 1
+            self.desc[d] = Int64(data if rows > 0 else base)
+            self.desc[d + 1] = Int64(dtype)
+            self.desc[d + 2] = 1           # rank
+            self.desc[d + 6] = Int64(rows)  # extent 0
+            self.desc[d + 14] = Int64(elem)  # stride 0, in bytes
+            self.desc[p] = Int64(TABLE_COLUMN_CODES if kind == _TABLE_CODES else TABLE_COLUMN_NUMBERS)
+            self.desc[p + 1] = Int64(j)
+            self.desc[p + 2] = Int64(rows)
+            self.desc[p + 4] = Int64(base + 8 * d)
+            if kind == _TABLE_CODES:
+                var q = at_cats + TABLE_COLUMN_WORDS * c
+                c += 1
+                self._cells_piece(q, j, self.cats[j])
+                self.desc[p + 5] = Int64(base + 8 * q)  # aux: the category piece
+                self.desc[p + 10] = 1                   # count: one category piece
+        return MemberMatrix(base, rows, n, TABLE_X)
+
+
+def table_x_in(mut call: MemberCall, family: Int, mut held: List[UInt64]) raises:
+    """THE TABLE X of an in-process call (lane forms-c): an X whose dtype carries TABLE_X (`Table.matrix`) admitted ONCE
+    by the core's table admission (core/admission_table.mojo `table_admit`: the dense float32 X, and the keyed
+    columns' keys and info rows, which only the Gbdt member reads; any other family refused in words when a column is
+    not numbers), the same steps capi/mojolearn_core_capi.mojo `_strided_in` takes at the C boundary (WIRING: one core
+    body for both). `held` keeps the admitted words alive past the member call (the caller names it again after). One
+    bit test for every other X."""
+    if (call.x.dtype & TABLE_X) == 0 or call.x.data == 0:
+        return
+    var descriptor = call.x.data
+    var t = table_admit("X", descriptor, held)
+    if t.keyed > 0 and family != MEMBER_FAMILY_GBDT:
+        raise Error(table_family_refusal(t.first_keyed))
+    # an empty table keeps a non-NULL X of 0 rows and its width (the C boundary's rule)
+    call.x = MemberMatrix(t.dense if t.rows > 0 else descriptor, t.rows, t.cols, MEMBER_F32)
+    if t.keyed > 0 and t.rows > 0:
+        call.x_text = MemberMatrix(t.keys, t.keyed, t.rows, MEMBER_I64)
+        call.x_text_info = MemberMatrix(t.info, t.keyed, TABLE_INFO_WORDS, MEMBER_I64)
+
+
+# ---- lane forms-c (item 2): the state's warnings, in the Mojo form (no warnings module: read, never raised)
+
+#: Python's warning class of each capi/mojolearn_estimators.h MOJOLEARN_NOTICE_CATEGORY_* (1 .. 7)
+def notice_category_name(category: Int) -> String:
+    """The Python warning class of a notice category (MOJOLEARN_NOTICE_CATEGORY_*): 1 UserWarning, 2 RuntimeWarning, 3
+    UndefinedMetricWarning, 4 DataConversionWarning, 5 DeprecationWarning, 6 ComplexWarning, 7
+    NumericProfileSpeedWarning; any other "Warning"."""
+    if category == 1:
+        return String("UserWarning")
+    if category == 2:
+        return String("RuntimeWarning")
+    if category == 3:
+        return String("UndefinedMetricWarning")
+    if category == 4:
+        return String("DataConversionWarning")
+    if category == 5:
+        return String("DeprecationWarning")
+    if category == 6:
+        return String("ComplexWarning")
+    if category == 7:
+        return String("NumericProfileSpeedWarning")
+    return String("Warning")
+
+
+struct Notices(Movable):
+    """The warnings a state holds, in Python's order (`Member.notices`): `texts[k]` in the Python door's words,
+    `categories[k]` its MOJOLEARN_NOTICE_CATEGORY_* (`notice_category_name`)."""
+
+    var texts: List[String]
+    var categories: List[Int]
+
+    def __init__(out self):
+        self.texts = List[String]()
+        self.categories = List[Int]()
+
+    def count(self) -> Int:
+        return len(self.texts)
 
 
 struct NamedOutputs(Movable):
@@ -821,6 +1134,31 @@ struct Member(Movable):
         state made by name, else the capability mask's rule (kept in the record at construction)."""
         return self.record.name.copy()
 
+    def notices(self) raises -> Notices:
+        """lane forms-c (item 2): the warnings this state holds, in Python's order (the sources the C library's
+        mojolearn_estimator_notice reads): the last call's or a model load's warnings when the state holds any (a loaded
+        model file's DeprecationWarning, held until its first call or fit: read it once after `load`), else the fitted
+        family's own fit notices (core/member_notice_text.mojo `member_notices_render`). Mojo has no warnings module:
+        the caller reads them (`notice_category_name` gives each one's Python class). A search's own warnings are the C
+        library's entry's (WIRING: one core body for this choice). Rendered per read (a handful)."""
+        var out = Notices()
+        var n = len(self.record.call_notice_texts)
+        if n > 0:
+            for k in range(n):  # small-loop(the state's held warnings: a few)
+                out.texts.append(self.record.call_notice_texts[k].copy())
+                out.categories.append(self.record.call_notice_categories[k])
+            return out^
+        if (self.record.mask & MEMBER_CAN_NOTICES) == 0:
+            return out^  # (a family that keeps no notices: no plan copy, no member call)
+        # the kept plan's member carries no capability mask; the record's is given to a copy (as the C entry does)
+        var plan = self.plan.copy()
+        plan.member.capabilities = self.record.mask
+        var found = member_notices_render(plan, self.state)
+        for k in range(found.count()):  # small-loop(the fit's notices: a few)
+            out.texts.append(found.texts[k].copy())
+            out.categories.append(found.categories[k])
+        return out^
+
     def fit(mut self, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix, classes: Int) raises:
         """Admit and fit on host views (y, weights: `MemberMatrix()` when not given; classes 0 unless a
         classifier: its class count with int32 codes, or MEMBER_CLASSES_LABELS with numeric labels the core
@@ -865,6 +1203,8 @@ struct Member(Movable):
         self._take_pending(False)
         call.state = self.state
         self._route_y(call, MEMBER_OP_FIT)  # (adapters3, row 4: y as given, routed by the core)
+        var tables = List[UInt64]()
+        table_x_in(call, self.plan.family, tables)  # lane forms-c: THE TABLE X (one bit test otherwise)
         # kept on both paths: a fit that raises after the member's own FIT has refitted it (lane AUDIT-STATE)
         var kept = MemberFitKept()
         try:
@@ -873,6 +1213,7 @@ struct Member(Movable):
             self.record.keep_fit(kept)
             raise error^
         self.record.keep_fit(kept)
+        _ = len(tables)  # (read through call.x during the fit: alive past it, AGENTS.md part 6)
 
     def fit_text(mut self, x: MemberMatrix, y: List[String], weights: MemberMatrix, fit_keys: List[String],
                  fit_values: List[SchemaValue]) raises:
@@ -925,8 +1266,11 @@ struct Member(Movable):
         call.x = x
         call.y = text_matrix(packed, len(y))
         call.weights = weights
+        var tables = List[UInt64]()
+        table_x_in(call, self.plan.family, tables)  # lane forms-c
         member_host_apply(self.plan, self.record, operation, call)
         _ = len(packed)  # read through call.y above
+        _ = len(tables)
         return call.value
 
     def fit_output(mut self, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix, classes: Int,
@@ -948,7 +1292,10 @@ struct Member(Movable):
         var call = MemberCall(self.plan.route, self.state)
         call.x = x
         call.dst = dst
+        var tables = List[UInt64]()
+        table_x_in(call, self.plan.family, tables)  # lane forms-c
         member_host_apply(self.plan, self.record, operation, call)
+        _ = len(tables)
         return call.value
 
     def call(mut self, operation: Int, x: MemberMatrix, dst: MemberMatrix, query: Int) raises -> Float64:
@@ -960,7 +1307,10 @@ struct Member(Movable):
         if query >= 0:
             call.flags = MEMBER_FAMILY_QUERY
             call.block = query
+        var tables = List[UInt64]()
+        table_x_in(call, self.plan.family, tables)  # lane forms-c
         member_host_apply(self.plan, self.record, operation, call)
+        _ = len(tables)
         return call.value
 
     def update(mut self, operation: Int, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix, classes: Int) raises:
@@ -972,6 +1322,8 @@ struct Member(Movable):
         call.y = y
         call.weights = weights
         call.classes = classes
+        var tables = List[UInt64]()
+        table_x_in(call, self.plan.family, tables)  # lane forms-c
         if operation == MEMBER_OP_PARTIAL_FIT:
             # ABI 14 (core-params W5): a waiting set_params is refused before a partial_fit, in the core's words
             self._take_pending(True)
@@ -988,6 +1340,7 @@ struct Member(Movable):
             if call.classes == MEMBER_CLASSES_GIVEN:
                 call.classes = 0  # (adapters3: a non-fit call reads y as the core's door reads it; no role word)
             member_host_apply(self.plan, self.record, operation, call)
+        _ = len(tables)
 
     def score(mut self, operation: Int, x: MemberMatrix, y: MemberMatrix) raises -> Float64:
         """Admit and run SCORE: x (and y: `MemberMatrix()` when the estimator scores X alone) -> the value."""
@@ -1000,7 +1353,10 @@ struct Member(Movable):
         call.x = x
         call.y = y
         call.weights = weights
+        var tables = List[UInt64]()
+        table_x_in(call, self.plan.family, tables)  # lane forms-c
         member_host_apply(self.plan, self.record, operation, call)
+        _ = len(tables)
         return call.value
 
     def attribute(self, name: String) raises -> List[UInt8]:
@@ -1252,8 +1608,11 @@ struct Member(Movable):
         if query >= 0:
             call.flags = MEMBER_FAMILY_QUERY
             call.block = query
+        var tables = List[UInt64]()
+        table_x_in(call, self.plan.family, tables)  # lane forms-c
         var kept = List[ResultArray]()
         member_host_call_result(self.plan, self.record, operation, call, keys, values, kept)
+        _ = len(tables)
         return NamedOutputs(call.value, kept^)
 
     def call_admit(mut self, operation: Int, query: Int, keys: List[String], values: List[SchemaValue],
@@ -1544,8 +1903,11 @@ struct Member(Movable):
         if query >= 0:
             call.flags = MEMBER_FAMILY_QUERY
             call.block = query
+        var tables = List[UInt64]()
+        table_x_in(call, self.plan.family, tables)  # lane forms-c
         var kept = List[ResultArray]()
         member_host_call(self.plan, self.record, operation, call, keys, values, second, kept)
+        _ = len(tables)
         return NamedOutputs(call.value, kept^)
 
     def fit_result(mut self, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix, fit_output: Int,
@@ -1569,6 +1931,8 @@ struct Member(Movable):
         self._take_pending(False)
         call.state = self.state
         self._route_y(call, MEMBER_OP_FIT)
+        var tables = List[UInt64]()
+        table_x_in(call, self.plan.family, tables)  # lane forms-c
         var kept = MemberFitKept()
         var fields = List[ResultArray]()
         try:
@@ -1577,6 +1941,7 @@ struct Member(Movable):
             self.record.keep_fit(kept)
             raise error^
         self.record.keep_fit(kept)
+        _ = len(tables)
         return NamedOutputs(call.value, fields^)
 
     def partial_fit(mut self, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix, classes: Int,
@@ -1596,6 +1961,8 @@ struct Member(Movable):
         self._take_pending(True)
         call.state = self.state
         self._route_y(call, MEMBER_OP_PARTIAL_FIT)
+        var tables = List[UInt64]()
+        table_x_in(call, self.plan.family, tables)  # lane forms-c
         var kept = MemberFitKept()
         try:
             member_host_partial_fit(self.plan, self.record, call, keys, values, kept)
@@ -1603,6 +1970,7 @@ struct Member(Movable):
             self.record.keep_fit(kept)
             raise error^
         self.record.keep_fit(kept)
+        _ = len(tables)
 
     def _schema(self, name: String) raises -> SchemaEstimatorPtr:
         """The schema estimator of this state made by name, refused in words otherwise; `name` an attribute it has
@@ -1709,6 +2077,62 @@ def apply_int32(mut member: Member, operation: Int, x: List[Float32], rows: Int,
     var view = f32_matrix(x, rows, cols, "X")
     var out = List[Int32](length=rows, fill=-1)
     _ = member.apply(operation, view, out_matrix(out, rows, 1, MEMBER_I32))
+    return out^
+
+
+# ---- lane forms-c: the helpers above with a TABLE X (the generated table overloads call these; modelled on them)
+
+
+def apply_float32(mut member: Member, operation: Int, mut x: Table) raises -> List[Float32]:
+    """`apply_float32` of a table X (THE TABLE X: `Table.matrix`, admitted by Member through the core)."""
+    var view = x.matrix()
+    var size = member.outputs(operation, -1, x.rows(), x.cols(), 1)
+    var out = List[Float32](unsafe_uninit_length=size[0] * size[1])  # (written whole by the core: no fill pass)
+    _ = member.apply(operation, view, out_matrix(out, size[0], size[1], MEMBER_F32))
+    return out^
+
+
+def apply_float64(mut member: Member, operation: Int, mut x: Table) raises -> List[Float64]:
+    """`apply_float64` of a table X."""
+    var view = x.matrix()
+    var size = member.outputs(operation, -1, x.rows(), x.cols(), 1)
+    var out = List[Float64](unsafe_uninit_length=size[0] * size[1])  # (written whole by the core: no fill pass)
+    _ = member.apply(operation, view, out_matrix(out, size[0], size[1], MEMBER_F64))
+    return out^
+
+
+def apply_int32(mut member: Member, operation: Int, mut x: Table) raises -> List[Int32]:
+    """`apply_int32` of a table X."""
+    var view = x.matrix()
+    var out = List[Int32](length=x.rows(), fill=-1)
+    _ = member.apply(operation, view, out_matrix(out, x.rows(), 1, MEMBER_I32))
+    return out^
+
+
+def query_float32(mut member: Member, operation: Int, query: Int, mut x: Table) raises -> List[Float32]:
+    """`query_float32` of a table X."""
+    var view = x.matrix()
+    var size = member.outputs(operation, query, x.rows(), x.cols(), 1)
+    var out = List[Float32](unsafe_uninit_length=size[0] * size[1])  # (written whole by the core: no fill pass)
+    _ = member.call(operation, view, out_matrix(out, size[0], size[1], MEMBER_F32), query)
+    return out^
+
+
+def query_float64(mut member: Member, operation: Int, query: Int, mut x: Table) raises -> List[Float64]:
+    """`query_float64` of a table X."""
+    var view = x.matrix()
+    var size = member.outputs(operation, query, x.rows(), x.cols(), 1)
+    var out = List[Float64](unsafe_uninit_length=size[0] * size[1])  # (written whole by the core: no fill pass)
+    _ = member.call(operation, view, out_matrix(out, size[0], size[1], MEMBER_F64), query)
+    return out^
+
+
+def query_int32(mut member: Member, operation: Int, query: Int, mut x: Table) raises -> List[Int32]:
+    """`query_int32` of a table X."""
+    var view = x.matrix()
+    var size = member.outputs(operation, query, x.rows(), x.cols(), 1)
+    var out = List[Int32](unsafe_uninit_length=size[0] * size[1])  # (written whole by the core: no fill pass)
+    _ = member.call(operation, view, out_matrix(out, size[0], size[1], MEMBER_I32), query)
     return out^
 
 

@@ -52,6 +52,33 @@ def render(man, function_conformance=None):
     return mojo_template.render(man, {"estimators": []}, function_conformance)
 
 
+def test_table_overloads_read_x_table_and_text_x():
+    # lane forms-c (plan `x_table`, `text_x`, TABLE_FORM "mojo"): a family that reads text columns (GBDT) gets a Table
+    # overload of each form of every method whose X may be a table; any other estimator keeps its list forms only
+    y = {"name": "y", "dtype": "F32", "shape": "[n]", "optional": False, "class_codes": False, "labels": False}
+    fit = method(inputs=[x_input(), y], positional=["X", "y"])
+    pred = method("predict", "PREDICT", "rows")
+    gb = estimator("GB", family="GBDT", role="regressor", methods=[fit, pred])
+    other = estimator("Lin", role="regressor", methods=[method(inputs=[x_input(), y], positional=["X", "y"]),
+                                                        method("predict", "PREDICT", "rows")])
+    text = render(manifest([gb, other]))[OUT]
+    assert "from mojo_api.member import (" in text and "    Table," in text
+    assert "    def fit(mut self, mut x: Table, y: List[Float32]) raises:" in text
+    assert "        var rows = x.rows()" in text
+    assert 'self.member.fit(x.matrix(), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)' in text
+    assert "    def predict(mut self, mut x: Table) raises -> List[Float32]:" in text
+    assert "        return apply_float32(self.member, MEMBER_OP_PREDICT, x)" in text
+    lin = text[text.index("struct Lin("):]
+    assert "mut x: Table" not in lin
+    # the plan's word decides: a method without X takes no table
+    assert mojo_template.plan.method_plan(method("sample", "PREDICT", "rows", inputs=[]))["x_table"] is False
+    block = ["    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:", "        \"\"\"d\"\"\"",
+             "        return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)"]
+    assert mojo_template.table_variant(block) == [
+        "    def predict(mut self, mut x: Table) raises -> List[Int32]:", "        \"\"\"d\"\"\"",
+        "        return apply_int32(self.member, MEMBER_OP_PREDICT, x)"]
+
+
 def test_names_returns_the_string_list_with_its_text_keyword():
     names = method("get_feature_names_out", "NAMES", "result", inputs=[], positional=[],
                    params=[{"name": "input_features", "value": "list|None", "default": None, "keyword_only": False,
