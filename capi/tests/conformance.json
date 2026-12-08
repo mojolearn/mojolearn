@@ -1,6 +1,6 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
-  "schema_hash": 18231724235160637,
+  "schema_hash": 634069896923650916,
   "fixture": {
     "rows": 12,
     "cols": 3,
@@ -39577,6 +39577,311 @@
             "digest": true
           }
         ]
+      }
+    },
+    {
+      "name": "NearestNeighbors.tanimoto",
+      "verify": {
+        "estimator": "NearestNeighbors",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [],
+        "makes": [
+          {
+            "estimator": "NearestNeighbors",
+            "construct": [
+              {
+                "param": "metric",
+                "kind": "str",
+                "value": "tanimoto"
+              },
+              {
+                "param": "n_neighbors",
+                "kind": "int",
+                "value": 1
+              }
+            ],
+            "refs": [],
+            "fit": true,
+            "fit_arrays": [
+              {
+                "key": "X",
+                "dtype": "U8",
+                "rows": 2,
+                "cols": 1,
+                "data": [
+                  11,
+                  6
+                ]
+              }
+            ]
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "on": 0,
+            "method": "radius_neighbors",
+            "keywords": {
+              "radius": 0.9
+            },
+            "digest": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "MultiLabelBinarizer.classes_fit_transform",
+      "verify": {
+        "estimator": "MultiLabelBinarizer",
+        "fixture": "shared",
+        "fit_method": "fit_transform",
+        "fit_form": "label_counts",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "classes",
+            "kind": "array",
+            "value": [
+              3,
+              1,
+              2
+            ],
+            "cols": 0
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "fit_output": {
+          "method": "fit_transform",
+          "arrays": [
+            {
+              "key": "y",
+              "dtype": "I64",
+              "shape": [
+                5
+              ],
+              "data": [
+                1,
+                2,
+                3,
+                2,
+                3
+              ]
+            },
+            {
+              "key": "X",
+              "dtype": "F32",
+              "rows": 3,
+              "cols": 1,
+              "data": [
+                2,
+                1,
+                2
+              ]
+            }
+          ],
+          "dst": {
+            "dtype": "I32",
+            "shape": [
+              3,
+              3
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "LabelBinarizer.indicator_fit_transform",
+      "verify": {
+        "estimator": "LabelBinarizer",
+        "fixture": "shared",
+        "fit_method": "fit_transform",
+        "fit_form": "y_only",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "fit_output": {
+          "method": "fit_transform",
+          "arrays": [
+            {
+              "key": "y",
+              "dtype": "I32",
+              "shape": [
+                4,
+                3
+              ],
+              "data": [
+                0,
+                1,
+                1,
+                1,
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                0
+              ]
+            }
+          ],
+          "dst": {
+            "dtype": "I32",
+            "shape": [
+              4,
+              3
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "LabelBinarizer.labels_fit_transform",
+      "verify": {
+        "estimator": "LabelBinarizer",
+        "fixture": "shared",
+        "fit_method": "fit_transform",
+        "fit_form": "y_only",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "fit_output": {
+          "method": "fit_transform",
+          "arrays": [
+            {
+              "key": "y",
+              "dtype": "I64",
+              "shape": [
+                4
+              ],
+              "data": [
+                20,
+                21,
+                10,
+                20
+              ]
+            }
+          ],
+          "dst": {
+            "dtype": "I32",
+            "shape": [
+              4,
+              3
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "TargetEncoder.cv_splitter",
+      "verify": {
+        "estimator": "TargetEncoder",
+        "fixture": "shared",
+        "fit_method": "fit_transform",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "target_type",
+            "kind": "str",
+            "value": "continuous"
+          },
+          {
+            "param": "shuffle",
+            "kind": "bool",
+            "value": false
+          }
+        ],
+        "refs": [
+          {
+            "param": "cv",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "KFold",
+            "construct": [
+              {
+                "param": "n_splits",
+                "kind": "int",
+                "value": 2
+              }
+            ],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "fit_output": {
+          "method": "fit_transform",
+          "arrays": [
+            {
+              "key": "y",
+              "dtype": "F32",
+              "shape": [
+                6
+              ],
+              "data": [
+                1.0,
+                2.0,
+                3.0,
+                4.0,
+                5.0,
+                6.0
+              ]
+            },
+            {
+              "key": "X",
+              "dtype": "F32",
+              "rows": 6,
+              "cols": 1,
+              "data": [
+                0.0,
+                1.0,
+                0.0,
+                1.0,
+                0.0,
+                1.0
+              ]
+            }
+          ],
+          "dst": {
+            "dtype": "F32",
+            "shape": [
+              6,
+              1
+            ]
+          }
+        }
       }
     }
   ]

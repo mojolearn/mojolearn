@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 15,
-  "schema_hash": 18231724235160637,
+  "schema_hash": 634069896923650916,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -171464,7 +171464,8 @@
           "dtype": "I32",
           "shape": "[n,k]",
           "rank": 2,
-          "conditional": false
+          "conditional": false,
+          "positions": true
         }
       ],
       "takes_estimator": false,
@@ -184914,6 +184915,7 @@
           "shape": "[n]",
           "rank": 1,
           "conditional": false,
+          "positions": true,
           "split_by": "offsets",
           "split_ends": "offsets",
           "python_nested": "tuple"
@@ -185050,7 +185052,8 @@
           "dtype": "I64",
           "shape": "[p]",
           "rank": 1,
-          "conditional": false
+          "conditional": false,
+          "positions": true
         }
       ],
       "takes_estimator": false,
@@ -192451,7 +192454,8 @@
           "dtype": "I64",
           "shape": "[n,k]",
           "rank": 2,
-          "conditional": false
+          "conditional": false,
+          "positions": true
         }
       ],
       "takes_estimator": false,
@@ -220230,6 +220234,7 @@
           "shape": null,
           "rank": 1,
           "conditional": false,
+          "positions": true,
           "split_by": "train_ends",
           "split_ends": true
         },
@@ -220249,6 +220254,7 @@
           "shape": null,
           "rank": 1,
           "conditional": false,
+          "positions": true,
           "split_by": "test_ends",
           "split_ends": true
         },
@@ -243614,7 +243620,8 @@
           "dtype": "I32",
           "shape": "[m]",
           "rank": 1,
-          "conditional": false
+          "conditional": false,
+          "positions": true
         }
       ],
       "takes_estimator": false,
