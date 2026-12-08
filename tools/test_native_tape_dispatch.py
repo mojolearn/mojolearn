@@ -23,6 +23,9 @@ def test_tape_consumption_and_original_numerical_owners_are_preserved():
 
 
 # (The checks of the old package's prefill door and its mamba / transformer bindings went with them.)
+# The transformer forward tape (transformer_forward_tape and its owner) is gone
+# (TRANSFORMER_FORWARD_TAPE_API, docs/TOMBSTONES.md): a TransformerBlock prefill
+# keeps no tape.
 
 
 def test_transformer_resident_table_preserves_packed_and_plain_native_owners():
