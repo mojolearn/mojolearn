@@ -936,6 +936,12 @@ checks/native_tests/nn_graph_layer_check.mojo	sequence/sabotage/nngraph_embeddin
 # host gather in _embedding_forward_tensor; audit-nn W1 (233b122446) replaced that arm with the CPU library's refusal
 # (_EMB_NO_DEVICE_FORWARD, never reached), so the code no longer exists on the column this cpu driver runs; the patch
 # file is deleted with the row (recoverable at e761175891).
+# faults-nngraph-embedding-tensor-gather-gpu (lane core-asks, 2026-12-08; the retired arm's successor on the column the
+# gather runs on): sequence/nn_graph_layer_member.mojo:2243 _embedding_forward_tensor's device gather reads ids one
+# position late (GPU column only); Embedding.forward(ids, device=True, session=). Caught by the gpu driver's
+# hand-derived gather (word 0 is r2's -0.75, not r0's 0.5). C smoke: capi/tests/smoke_p3nngraph.h gathers on the host
+# path only, so it would not catch it.
+checks/native_tests/nn_graph_layer_device_check.mojo	sequence/sabotage/nngraph_embedding_tensor_gather_gpu.patch
 
 # ---- nn-cnn (lane nn-cnn, 2026-12-07): the CNN layers in core (C library family 64 kinds 0-11)
 # faults-nncnn-conv-bias: x_cnn/nn_cnn_layers.mojo:413 NnCnnConv._forward_host adds the first weights as its bias (the CPU column's host route, the native check's column; lane nn-cnn2 moved the GPU column to the resident route); Conv2d, Conv1d, BasicBlock (bias-free: not reached)

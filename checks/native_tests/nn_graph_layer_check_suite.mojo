@@ -12,20 +12,21 @@ the words a state holds after NEW, which every forward, backward and digest read
   * MoEBlock(3, 4, 4, 2, random_state=5): router is normal_init_f32(0, 0.02) at counter 0 (`_initialize` :300-306).
   * Embedding(4, 3, padding_idx=-1, weight=table): the table's float32 words in order; padding_idx -1 is row 3
     (`_initialize` :734-739).
+  * (lane core-asks) `embedding_device_tensor_check`: Embedding.forward(ids, device=True) on a DEVICE session, the
+    gathered words against hand-derived rows (GPU column only; driver checks/native_tests/nn_graph_layer_device_check.mojo).
 """
 from std.math import sqrt
 from checks.native_tests.testsuite_cases import require
 from core.hotpath_impl_rows import uniform_init_f32, normal_init_f32
 from sequence.xseq_native_common_run import xseq_stream_child_seed
 from sequence.nn_graph_layer_member import nn_graph_new, nn_moe_new, nn_embedding_new
-# lane nn-graph2: the device-tensor form on a host session
+# lane nn-graph2 / lane core-asks (item 6): the device-tensor form on a DEVICE session (the GPU column)
 from std.memory import UnsafePointer
 from sequence.nn_graph_layer_member import NnGraphSlot, _embedding_forward_tensor
-from sequence.exec import HostExec
-from autograd.ops_api import ops_session_open, ops_session, ops_session_close, OPS_HOST
-from autograd.session_tensor_io import session_at, session_tensor_words
-from embedding.host.embedding_host_words_run import embedding_host_config, embedding_host_forward_released
-from embedding.checks.embedding_oracle import EMB_NO_PADDING_IDX
+from sequence.exec_device import DeviceExec
+from autograd.ops_api import ops_session_open, ops_session, ops_session_close, OPS_DEVICE
+from autograd.session_tensor_io import session_at
+from checks.native_tests.ops_higher_common import values
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -90,32 +91,41 @@ def _embedding() raises:
     _ = w^
 
 
-def _embedding_device_tensor() raises:
-    """lane nn-graph2: Embedding.forward(ids, device=True, session=S) on the CPU column (a host session: its tensors
-    are host words) answers a session tensor whose words are the host forward's, bit for bit (the same body,
-    embedding/host/embedding_host_words_run.mojo, on the tensor's own words: autograd/session_tensor_io.mojo)."""
-    var w: List[Float64] = [16.0, 4.0, 3.0, 0.0, 0.0, 2.0, 1.0, 4.0, 3.0,
-                            0.5, -1.0, 0.25, 1.5, 0.0, -0.5, -0.75, 2.0, 1.0, 0.125, -0.25, 0.75]
-    var slot = nn_embedding_new(_words(w), len(w))
-    var sp = MutPointer[NnGraphSlot, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot)))
-    var ids: List[Int32] = [0, 2, 2, 3, 1]
-    var want = List[Float32](length=15, fill=0)
-    var cfg = embedding_host_config(4, 3, EMB_NO_PADDING_IDX, False)
-    var wp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(slot.table.unsafe_ptr()))
-    embedding_host_forward_released(wp, MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(ids.unsafe_ptr())),
-                                    5, cfg, Int(want.unsafe_ptr()))
-    var sid = ops_session_open[HostExec, OPS_HOST](HostExec(), False)
-    var sess = Int(ops_session[HostExec, OPS_HOST](sid))
-    var dims: List[Int] = [5, 3]
-    var h = _embedding_forward_tensor(sp, sess, wp, Int(ids.unsafe_ptr()), 5, dims)
-    var got = session_tensor_words[HostExec](session_at[HostExec](sess), h, 15, "y")
-    var gp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=got)
-    for i in range(15):  # small-loop(the gathered words)
-        require(gp[i] == want[i], "Embedding device-tensor forward word " + String(i) + " differs from the host forward")
-    ops_session_close[HostExec, OPS_HOST](sid)
-    _ = slot^
-    _ = ids^
-    _ = w^
+def embedding_device_tensor_check() raises:
+    """lane core-asks (item 6; the patches lane's open row: the nn-graph layers' GPU embedding gather had no check to
+    carry a fault arm). Embedding.forward(ids, device=True, session=S) on the GPU column: the gather
+    (sequence/nn_graph_layer_member.mojo `_embedding_forward_tensor`, embedding_forward_words_dev_released on the
+    session's own queue) into a new DEVICE tensor of a device session, read back with Session.numpy's download.
+    HAND-DERIVED: the table (V 4, D 3, no padding_idx) rows r0 (0.5, -1, 0.25), r1 (1.5, 0, -0.5), r2 (-0.75, 2, 1),
+    r3 (0.125, -0.25, 0.75); ids (0, 2, 2, 3) then 1 gather r0, r2, r2, r3, r1, every word exact (a gather moves bits).
+    This is the form of lane nn-graph2's CPU check (a host session; retired with its patch when audit-nn W1 made the CPU
+    library refuse a device forward), on the column the gather now runs on. Fault arm (tools/identity_lanes/
+    native_faults.checks faults-nngraph-embedding-tensor-gather-gpu): the gather reads ids one position late, so word 0
+    is r2's -0.75, not 0.5. The CPU column skips it (the CPU library refuses device=True in its words before the
+    gather). Serial by nature: one gather of 15 words."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        var w: List[Float64] = [16.0, 4.0, 3.0, 0.0, 0.0, 2.0, 1.0, 4.0, 3.0,
+                                0.5, -1.0, 0.25, 1.5, 0.0, -0.5, -0.75, 2.0, 1.0, 0.125, -0.25, 0.75]
+        var slot = nn_embedding_new(_words(w), len(w))
+        var sp = MutPointer[NnGraphSlot, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot)))
+        var ids: List[Int32] = [0, 2, 2, 3, 1]
+        var want: List[Float32] = [0.5, -1.0, 0.25, -0.75, 2.0, 1.0, -0.75, 2.0, 1.0, 0.125, -0.25, 0.75, 1.5, 0.0,
+                                   -0.5]
+        var wp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(slot.table.unsafe_ptr()))
+        var sid = ops_session_open[DeviceExec, OPS_DEVICE](DeviceExec(), False)
+        try:
+            var sess = Int(ops_session[DeviceExec, OPS_DEVICE](sid))
+            var dims: List[Int] = [5, 3]
+            var h = _embedding_forward_tensor(sp, sess, wp, Int(ids.unsafe_ptr()), 5, dims)
+            var got = values[DeviceExec](session_at[DeviceExec](sess)[], h, dims)
+            for i in range(15):  # small-loop(the gathered words)
+                require(got[i] == want[i], "Embedding device-tensor forward word " + String(i) + " is "
+                        + String(got[i]) + ", the hand-derived gather is " + String(want[i]))
+        finally:
+            ops_session_close[DeviceExec, OPS_DEVICE](sid)
+        _ = slot^
+        _ = ids^
+        _ = w^
 
 
 def run_checks() raises:
@@ -123,5 +133,5 @@ def run_checks() raises:
     _sage()
     _moe()
     _embedding()
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
-        _embedding_device_tensor()
+    # lane core-asks (item 6): the device-tensor forward is checked on the GPU column by its own driver
+    # (checks/native_tests/nn_graph_layer_device_check.mojo); the CPU library refuses it before any gather
