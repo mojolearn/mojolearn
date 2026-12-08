@@ -530,6 +530,11 @@ def param_plan(p):
         # the value may be structured (an array, a tuple / list, a dict): read by its declared type
         "structured": any(s in p.get("value", "").split("|") for s in STRUCTURED_VALUES),
         "tree": p.get("reading") == "param_grid" or bool(p.get("json_text")),
+        "has_length": "length" in p,
+        "length": p.get("length"),
+        "list": bool(p.get("list")),
+        "bytes": bool(p.get("bytes")),
+        "tuple_texts": tuple_texts(p),
     }
 
 
@@ -568,6 +573,7 @@ def output_plan(o):
         "when": bool(o.get("when")),
         "positions": bool(o.get("positions")),
         "dtype_follows": o.get("dtype_follows"),
+        "kinds": o.get("kinds"),
     }
 
 
@@ -661,6 +667,11 @@ def method_plan(m):
         "result_object_attributes": (ro.get("attributes") or []) if isinstance(ro, dict) else [],
         "nested_result": m.get("nested_result"),
         "sparse_output": (m.get("sparse") or {}).get("output"),
+        "fit_output": m.get("fit_output"),
+        "query": m.get("query"),
+        "output_role": output.get("role"),
+        "result_object_given": bool(ro),
+        "result_object_class": ro.get("class") if isinstance(ro, dict) else None,
         "x_dtype": m.get("x_dtype"),
         "ragged": bool(m.get("ragged")),
         "arrays_named": bool(m.get("arrays_named")),
@@ -740,8 +751,15 @@ def attribute_plan(a):
         "state": bool(a.get("state")),
         "result": bool(a.get("result")),
         "as": a.get("as"),
-        "compose": ({"fields": list((c.get("fields") or {}).items()), "params": list((c.get("params") or {}).items())}
+        "compose": ({"fields": list((c.get("fields") or {}).items()), "params": list((c.get("params") or {}).items()),
+                     "class": c.get("class")}
                     if isinstance(c, dict) else None),
+        "compose_given": bool(c),
+        "dtype": a.get("dtype"),
+        "rank": a.get("rank"),
+        "none": bool(a.get("none")),
+        "shape_by_state": bool(a.get("shape_by_state")),
+        "dtype_from_block": bool(a.get("dtype_from_block")),
         "self": bool(a.get("self")),
         "text": a.get("text"),
         "ragged_lengths": bool(a.get("ragged_lengths")),
@@ -819,6 +837,8 @@ def estimator_plan(e):
         "construct_with": e.get("construct_with"),
         # Python's results class whose instance is this fitted estimator ({"name": ...}), or None
         "result_class_name": rc.get("name") if isinstance(rc, dict) else None,
+        "kwargs": e.get("kwargs"),
+        "model_format": e.get("model_format"),
     }
 
 
@@ -1109,3 +1129,23 @@ def call_args(mp):
     return {"x": has_x, "x_optional": bool(has_x and names.get("X", {}).get("optional")), "y": has_y,
             "weight": mp["takes_weight"] and (fit or mp["op"] == "SCORE"),
             "send_y": has_y and (fit or mp["op"] in Y_CALL_OPS), "fit": fit}
+
+
+def offered_plans(estimators, rules=OFFER_RULES):
+    """THE SHARED OFFER over estimator plans, as offer.offered reads the manifest: (offered, left). An estimator whose
+    shared `reason` is set is left; of the others, each method `method_left_reason` refuses is left; an offered
+    estimator is a copy of its plan carrying `offered_methods` (in order). `left` [(estimator, None or method, reason)]."""
+    out, left = [], []
+    for e in estimators:
+        if e["reason"]:
+            left.append((e["name"], None, e["reason"]))
+            continue
+        methods = []
+        for m in e["methods"]:
+            why = method_left_reason(m, rules)
+            if why:
+                left.append((e["name"], m["name"], why))
+            else:
+                methods.append(m)
+        out.append(dict(e, offered_methods=methods))
+    return out, left
