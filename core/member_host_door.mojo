@@ -216,6 +216,8 @@ from sequence.sequence_state_dict import sequence_state_dict, sequence_load_stat
 #: tools/ops/check_capi_header.py): element (i, j) at i + j * rows. An input view is cast to row-major by
 #: `member_host_cast`; an output view is written column-major by `_out_close`.
 comptime MEMBER_LAYOUT_COLUMN_MAJOR = 256
+#: core/admission_array.mojo ADMIT_LAYOUT_STRIDED (restated: the cast's guard only; interface version 14)
+comptime _LAYOUT_STRIDED = 2048
 
 
 struct MemberNamed(Movable):
@@ -262,6 +264,12 @@ def member_host_cast(view: MemberMatrix, ints: Bool, mut held: List[Float32]) ra
         # the method's sparse rule ran first (core/member_host_sparse.mojo, lane sparse): what still carries the bit is
         # the descriptor a member admits itself or the core's CSR block, both read by the member, never cast here
         return view
+    if (view.dtype & _LAYOUT_STRIDED) != 0:
+        # interface version 14 (lane core-admission W-ADM2): a `mojolearn_strided` descriptor is admitted where the C
+        # call is decoded (capi `_strided_in`, core/admission_array.mojo); one reaching the cast was not, and is never
+        # read as rows. One bit test per cast
+        raise Error("ValueError: mojolearn core: a strided array descriptor reached the input cast unadmitted (pass it "
+            + "through mojolearn_member_fit / _call / _call_named)")
     var dtype = view.dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1)
     var column_major = (view.dtype & MEMBER_LAYOUT_COLUMN_MAJOR) != 0 and view.rows > 1 and view.cols > 1
     var item = 0
@@ -3110,6 +3118,35 @@ def member_host_adopt(index: Int, var plan: MemberPlan, state: Int) raises -> Me
     return MemberNamed(plan^, state, record^)
 
 
+def _tensor_bases(e: SchemaEstimator) -> List[String]:
+    """The names X of the estimator's `X_tensor` methods (session-tensor forms, core/admission_words.mojo row 14): one
+    suffix test per method, once per construction; empty for every estimator without one."""
+    var bases = List[String]()
+    for i in range(len(e.methods)):  # small-loop(the estimator's methods, once per construction)
+        ref name = e.methods[i].name
+        if name.endswith("_tensor") and name.byte_length() > 7:
+            bases.append(String(name[byte=0:name.byte_length() - 7]))
+    return bases^
+
+
+def _has_call_form(method: SchemaMethod, tensor_bases: List[String]) -> Bool:
+    """The method has a call form the C library decides before the member call (interface version 14; capi
+    `_call_named_body`): a settings param (core-state row 31), block keywords or an input alias (core-params rows 26,
+    27), a param that lifts param groups (row 12), or a `<name>_tensor` sibling (core-admission row 14). Once per
+    method per construction."""
+    if method.settings_param >= 0 or len(method.block_items) > 0 or len(method.alias_names) > 0:
+        return True
+    for j in range(len(method.params)):  # small-loop(the method's parameters)
+        if method.params[j].dict_lift.byte_length() > 0:
+            return True
+    if method.op == MEMBER_OP_FIT:
+        return False
+    for k in range(len(tensor_bases)):  # small-loop(the estimator's tensor forms: none to a few)
+        if tensor_bases[k] == method.name:
+            return True
+    return False
+
+
 def _made_record(index: Int, e: SchemaEstimator, keys: List[String], values: List[SchemaValue], plan: MemberPlan,
                  state: Int, words: List[Float64], packed: SchemaPacked) raises -> MemberSchemaRecord:
     """The record of a state of schema estimator `index` made from `keys` / `values` (the one tail of `_new_made`, and of
@@ -3197,6 +3234,7 @@ def _made_record(index: Int, e: SchemaEstimator, keys: List[String], values: Lis
             schema_check_given(e, schema_given(e, keys, values), SCHEMA_STAGE_UNFITTED_CALL, True, SchemaAt())
         except error:
             record.call_refusal = String(error)
+    var tensor_bases = _tensor_bases(e)  # interface version 14: the session-tensor forms' names (row 14)
     for m in range(len(e.methods)):  # small-loop(the estimator's methods: its SCORE composition, its pending ones)
         ref method = e.methods[m]
         var unavailable = String("")
@@ -3248,6 +3286,12 @@ def _made_record(index: Int, e: SchemaEstimator, keys: List[String], values: Lis
         if method.has_state_output():
             record.state_ops.append(method.op)
             record.state_queries.append(q)
+        if _has_call_form(method, tensor_bases):
+            # interface version 14 (lane wire5-core): a method whose call the C library shapes first (a settings param,
+            # block keywords, lifted param groups, an input alias, a session-tensor sibling); one length test per call
+            # for every other state
+            record.forms_ops.append(method.op)
+            record.forms_queries.append(q)
     if len(record.admit_ops) > 0 and len(record.admit_ops) == len(e.methods):
         # every method is an admit method (the neural session's 270): one compare per call, not a list scan
         record.admit_all = True

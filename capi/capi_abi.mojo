@@ -3,7 +3,22 @@
 tools/ops/check_capi_header.py fails when they differ). Bump both on any change of a function's
 signature or meaning in the header."""
 
-comptime CAPI_ABI_VERSION = 13
+comptime CAPI_ABI_VERSION = 14
+#: 14 (2026-12-07, lane wire5-core: the move lanes' logic behind the C interface, ONE bump for every addition;
+#:   docs/plans/WIRE_MOVE_CONTRACT.md): new entries mojolearn_estimator_new_with_block (construction + array block +
+#:   construct fit in one call), mojolearn_state_save / _state_load (THE STATE BLOB), mojolearn_model_load_as,
+#:   mojolearn_device_word, mojolearn_member_output_form, mojolearn_estimator_attribute_form,
+#:   mojolearn_estimator_param_names, mojolearn_estimator_new_framework, mojolearn_estimator_method_for; the value kind
+#:   TREE 16 and the STRIDED flag 64; the strided descriptor `mojolearn_strided` with MOJOLEARN_LAYOUT_STRIDED 2048 and
+#:   dtype words BOOL 16 .. DATETIME 20; MOJOLEARN_LAYOUT_Y_MATRIX 4096; MOJOLEARN_CLASSES_GIVEN -2;
+#:   MOJOLEARN_SPARSE_DENSIFY 4; the presented-form words (CALL_FORM, PRESENT, RESULT_FORM, NESTING). Amended meanings:
+#:   clone of a META / grid / folds state, CausalLM's "blocks" result, set_params `a__b`, get_param `a__b`, the RESULT's
+#:   "@" form fields, a waiting set_params applied at the next fit. Every ABI 13 signature is unchanged.
+#: The C words of ABI 14 the core has no constant of its own for: the TREE value kind (the core's is
+#: core/member_param_tree.mojo SCHEMA_VALUE_TREE, the same 16) and the STRIDED flag (or-ed into an INTEGERS / DATETIMES /
+#: ARRAY value's kind word, never a kind of its own: tuples[i] is then a `mojolearn_strided` descriptor).
+comptime CAPI_VALUE_TREE = 16
+comptime CAPI_VALUE_STRIDED = 64
 #: 13 (2026-12-07, lane wire-core: wave 1 of "everything behind the C interface", ONE bump for every addition of the
 #:   sixteen wave-1 lanes; docs/plans/WIRE_WAVE1_CONTRACT.md): the families NN_SESSION 62 .. LM_CAUSAL 72 (63, 64, 66,
 #:   69 reserved), PARALLEL 76, CROSS_VENDOR 77 (COUNT 78); mojolearn_member_call_named takes the ARRAY BLOCK (C54

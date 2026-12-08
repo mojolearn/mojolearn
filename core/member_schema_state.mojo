@@ -221,6 +221,12 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
     # (reserved keyword "feature_names_in", core/admission_feature_names.mojo `feature_names_kept`); empty: none given.
     # Attribute "feature_names_in_"; a later call's names reorder X by name. Carried by the state blob
     var feature_names: List[String]
+    # lane wire5-core (interface version 14; CARE for the move lanes' call forms): the methods (op, query; a FIT by its
+    # fit_output) with a CALL FORM the C call decides before the member call (core-state's settings param, core-params'
+    # block keywords / param groups / input alias, core-admission's session-tensor sibling), listed once at
+    # construction (core/member_host_door.mojo `_made_record`). Empty for every state without one: one length test
+    var forms_ops: List[Int]
+    var forms_queries: List[Int]
 
     def __init__(out self):
         """The record of no state (a released table entry): empty lists allocate nothing."""
@@ -291,6 +297,16 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         self.pending = 0
         self.pending_text = String("")
         self.feature_names = List[String]()
+        self.forms_ops = List[Int]()
+        self.forms_queries = List[Int]()
+
+    def has_forms(self, operation: Int, query: Int) -> Bool:
+        """The method of `operation` and `query` has a call form (interface version 14). The caller tests the list's
+        length first."""
+        for k in range(len(self.forms_ops)):  # small-loop(the methods with call forms of one estimator: a handful)
+            if self.forms_ops[k] == operation and self.forms_queries[k] == query:
+                return True
+        return False
 
     def keep_arrays_of(mut self, old: MemberSchemaRecord):
         """A record made again from `old`'s values (set_params, clone): each of `old`'s kept arrays that a value of this
