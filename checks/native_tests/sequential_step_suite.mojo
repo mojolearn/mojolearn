@@ -119,7 +119,8 @@ def _request[E: Exec](mut ex: E, mut run: _Run, x: List[Float32], y: List[Float3
                                      len(descriptor), Int(fp.unsafe_ptr()), len(fp))
     if session != 0:
         var held = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=session)
-        request.session_bufs = [held[0], held[1], held[2], held[3]]
+        # amp-fix: SESSION_WORDS = 5, the fifth (SESSION_A) the session's AmpSession: 0, none (no AMP model here)
+        request.session_bufs = [held[0], held[1], held[2], held[3], 0]
     _ = model_request_execute(ex, MODEL_FIT, request)
     ex.sync()
     _ = curve^
