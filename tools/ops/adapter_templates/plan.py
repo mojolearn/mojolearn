@@ -507,8 +507,9 @@ def rank_code(a):
 
 
 def param_plan(p):
-    """One construction / method / function value: its facts as the manifest states them."""
-    return {
+    """One construction / method / function value: its facts as the manifest states them (every key of the entry the
+    plan does not decide passes through as stated)."""
+    return _over(p, {
         "name": p.get("name", ""),
         "doc": p.get("doc", ""),
         "value": p.get("value", ""),
@@ -536,20 +537,30 @@ def param_plan(p):
         "bytes": bool(p.get("bytes")),
         "tuple_texts": tuple_texts(p),
         "tuple_items_given": bool(p.get("tuple_items")),
-    }
+    })
+
+
+def _over(raw, planned):
+    """A plan entry: the manifest entry's keys as stated (the facts no rule decides pass through), the plan's keys over
+    them. A renderer reads the plan's keys; a key the plan also sets is the plan's (normalized: a flag a bool, a list
+    a list, a name "" when absent)."""
+    out = dict(raw)
+    out.update(planned)
+    return out
 
 
 def array_plan(a):
     """One C54 array of a method's block (or a function's array): `block_dtypes` the dtypes the block states for it (an
     array that states none is F32)."""
-    return {
+    return _over(a, {
         "name": a.get("name", ""),
         "dtypes": list(a.get("dtypes") or []),
         "block_dtypes": list(a.get("dtypes") or ["F32"]),
         "variadic": bool(a.get("variadic")),
         "held": held_array(a),
         "optional": bool(a.get("optional")),
-        "sparse": sparse_array(a),
+        # takes a SPARSE matrix (its dtypes name "SPARSE"; the manifest's own "sparse" key passes through as stated)
+        "sparse_dtype": sparse_array(a),
         "list": bool(a.get("list")),
         "named": bool(a.get("named")),
         "rank": a.get("rank"),
@@ -558,12 +569,12 @@ def array_plan(a):
         "adapter_filled": a.get("adapter_filled"),
         "role": a.get("role"),
         "none_positional": bool(a.get("none_positional")),
-    }
+    })
 
 
 def output_plan(o):
     """One output: `kind_word` its kind, an output that states none being an "array"."""
-    return {
+    return _over(o, {
         "name": o.get("name", ""),
         "kind": o.get("kind"),
         "kind_word": o.get("kind", "array"),
@@ -575,7 +586,7 @@ def output_plan(o):
         "positions": bool(o.get("positions")),
         "dtype_follows": o.get("dtype_follows"),
         "kinds": o.get("kinds"),
-    }
+    })
 
 
 #: the C55 output kinds that make a method's call the rich form (the MATLAB runtime's call_rich, the Julia runtime's
@@ -592,9 +603,9 @@ def method_plan(m):
     and are no param), `keyword_arrays` (the params sent in the array block, as block entries), `input_aliases`
     ([(alias, input)] sorted by input), `held_names`, `result_object_attributes`, `sparse_output`."""
     params = [param_plan(q) for q in m.get("params") or []]
-    inputs = [{"name": i.get("name"), "scalar": bool(i.get("scalar")), "shape": i.get("shape"),
-               "optional": bool(i.get("optional")), "class_codes": bool(i.get("class_codes")),
-               "labels": bool(i.get("labels")), "dtype": i.get("dtype")}
+    inputs = [_over(i, {"name": i.get("name"), "scalar": bool(i.get("scalar")), "shape": i.get("shape"),
+                        "optional": bool(i.get("optional")), "class_codes": bool(i.get("class_codes")),
+                        "labels": bool(i.get("labels")), "dtype": i.get("dtype")})
               for i in m.get("inputs") or []]
     arrays = [array_plan(a) for a in m.get("arrays") or []]
     outputs = [output_plan(o) for o in m.get("outputs") or []]
@@ -624,7 +635,7 @@ def method_plan(m):
     form_outputs = [output_plan({"name": m.get("name", ""),
                                  "kind": {"self": "self", "scalar": "scalar"}.get(stated_form, "array"),
                                  "dtype": output.get("dtype")})]
-    plan = {
+    plan = _over(m, {
         "name": m.get("name", ""),
         "public": m.get("python_name", m.get("name", "")),
         "op": m.get("op"),
@@ -683,7 +694,7 @@ def method_plan(m):
         "python_attributes_from": list(m.get("python_attributes_from") or []),
         "takes_weight": any(i["name"] == "sample_weight" for i in inputs),
         "constructor_fit": False,   # set by estimator_plan: the fit the constructor runs on its data
-    }
+    })
     plan["route"] = route_of(plan)
     plan["head"], plan["head_refusal"] = positional_head(plan)
     plan["output_columns"] = output_columns(plan["output_shape"])
@@ -748,7 +759,7 @@ STRUCTURED_VALUES = ("array", "tuple", "list", "dict")
 def attribute_plan(a):
     """One fitted attribute: `answer` its presented form when it is not a plain read (offer's `attribute_answer`)."""
     c = a.get("compose")
-    return {
+    return _over(a, {
         "name": a.get("name", ""),
         "doc": a.get("doc", ""),
         "c_pending": a.get("c_pending"),
@@ -774,7 +785,9 @@ def attribute_plan(a):
         "class_value": a.get("class_value"),
         "shape": a.get("shape"),
         "positions": bool(a.get("positions")),
-    }
+        # the compose's class as stated, or None
+        "compose_class_given": isinstance(c, dict) and "class" in c,
+    })
 
 
 def estimator_plan(e):
@@ -808,7 +821,7 @@ def estimator_plan(e):
         if mp["hidden"] and len(outs) == 1 and outs[0]["text"] == "json":
             json_answers += [(attr, mp["name"]) for attr in mp["python_attributes_from"]]
     params = [param_plan(p) for p in e.get("params") or []]
-    return {
+    return _over(e, {
         "name": name,
         "doc": e.get("doc", ""),
         "role": e.get("role", ""),
@@ -844,7 +857,7 @@ def estimator_plan(e):
         "result_class_name": rc.get("name") if isinstance(rc, dict) else None,
         "kwargs": e.get("kwargs"),
         "model_format": e.get("model_format"),
-    }
+    })
 
 
 def _reason_or_none(e):
@@ -865,7 +878,8 @@ def function_plan(f):
     arrays = [a for a in f.get("arrays") or [] if not a.get("part_of")]
     anames = {a.get("name") for a in arrays}
     pnames = {p.get("name") for p in params}
-    signature = [{"name": s.get("name"), "keyword_only": bool(s.get("keyword_only")), "array": bool(s.get("array"))}
+    signature = [_over(s, {"name": s.get("name"), "keyword_only": bool(s.get("keyword_only")),
+                           "array": bool(s.get("array"))})
                  for s in f.get("signature") or []]
     signature_arrays = {s["name"] for s in signature if s["array"]}
     rc = f.get("result_class") if isinstance(f.get("result_class"), dict) else {}
@@ -876,7 +890,7 @@ def function_plan(f):
             fields = {x: x for x in fields}
         parts.append((p.get("attribute", ""), list(fields.items())))
         parts_full.append((p.get("attribute", ""), p.get("class", ""), list(fields.items())))
-    return {
+    return _over(f, {
         "path": f.get("path", ""),
         "module": f.get("module", ""),
         "name": f.get("name", ""),
@@ -923,7 +937,7 @@ def function_plan(f):
                     if isinstance(o.get("dtype_follows"), str)],
         "structured_params": [(p.get("name", ""), p.get("value", "")) for p in f.get("params") or []
                               if param_plan(p)["structured"]],
-    }
+    })
 
 
 def signature_forms(f, signature):
@@ -959,14 +973,14 @@ def signature_forms(f, signature):
 
 def constant_plan(c):
     """One constant: `full` its dotted public name."""
-    return {
+    return _over(c, {
         "module": c.get("module"),
         "name": c.get("name", ""),
         "full": "%s.%s" % (c.get("module"), c.get("name")) if c.get("module") else c.get("name", ""),
         "value": c.get("value"),
         "form": c.get("form"),
         "doc": c.get("doc", ""),
-    }
+    })
 
 
 def build_plans(manifest, conformance=None, function_conformance=None):
