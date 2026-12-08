@@ -333,6 +333,10 @@ struct VerifyLane(Movable):
     # estimator lane whose one call reads X answers, row for row, the same bytes when its rows are called in two
     # halves (core/core_verify.mojo `_batch_check`). False for every other lane. Written by the generator.
     var batch: Bool
+    # lane verify-in-core: THE OLD VERIFY'S REFUSAL CHECKS: non-empty, the lane's run must be refused in words holding
+    # this text (core/core_verify.mojo `_refusal_digest`; its digest the text's SHA-256). Written by the generator from
+    # a lane's "expect_refusal": "<words>".
+    var expect_refusal: String
 
     def __init__(out self, var name: String, kind: Int, var expected: String, gpu_only: Bool):
         self.name = name^
@@ -388,6 +392,7 @@ struct VerifyLane(Movable):
         self.function_path = String("")  # lane verify-in-core: "" the lane's name is the function's path
         self.roundtrip = False
         self.batch = False
+        self.expect_refusal = String("")
 
     def builds(self) -> Bool:
         """The lane makes other states first, or hands its state a grid, or runs several calls, or writes its shard

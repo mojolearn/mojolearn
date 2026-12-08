@@ -78,6 +78,7 @@ from core.verify_types import (
     VerifyRef, VERIFY_INPUT_NONE, VERIFY_INPUT_XY,
 )
 from core.verify_types import VERIFY_INPUT_X  # lane verify-in-core: `_batch_check`
+from core.sha256 import sha256_hex_text  # lane verify-in-core: `_refusal_digest`
 from core.verify_table import (
     VERIFY_TABLE_SCHEMA_HASH, VERIFY_LANE_COUNT, VERIFY_ESTIMATOR_LANES, VERIFY_LANE_NAMES, verify_lane,
     verify_fixture, VERIFY_COVERAGE_COUNT, VERIFY_COVERAGE_NAMES, VERIFY_COVERAGE_FLAGS, VERIFY_COVERAGE_WHY,
@@ -2043,9 +2044,31 @@ def _needs_float64_here(lane: VerifyLane) -> Bool:
 
 def _lane_digest(lane: VerifyLane, tamper: Bool, made: Int) raises -> String:
     """`made`: an estimator lane's unfitted state made earlier (taken over and freed on every path), 0 none."""
+    if lane.expect_refusal.byte_length() > 0:
+        return _refusal_digest(lane, tamper, made)
     if lane.kind == VERIFY_KIND_FUNCTION:
         return _function_digest(lane, tamper)
     return _estimator_digest(lane, tamper, made)
+
+
+def _refusal_digest(lane: VerifyLane, tamper: Bool, made: Int) raises -> String:
+    """lane verify-in-core (2026-12-08; the old Python verify's refusal checks: a closed model, an unsupported value,
+    a norm the clip refuses): the lane's run must be REFUSED in words that hold `lane.expect_refusal`; its digest is
+    the SHA-256 of those expected words (the same on every column), else the lane is refused in words saying what
+    happened instead. The state is freed on every path by the run itself."""
+    var words = String("")
+    try:
+        if lane.kind == VERIFY_KIND_FUNCTION:
+            _ = _function_digest(lane, tamper)
+        else:
+            _ = _estimator_digest(lane, tamper, made)
+    except error:
+        words = String(error)
+    if words.byte_length() == 0:
+        raise Error("ValueError: " + _WORDS + lane.name + " was not refused (expected: " + lane.expect_refusal + ")")
+    if words.find(lane.expect_refusal) < 0:
+        raise Error("ValueError: " + _WORDS + lane.name + " was refused in other words: " + words)
+    return sha256_hex_text(lane.expect_refusal)
 
 
 def _outcome_of(lane: VerifyLane, tamper: Bool, made: Int) -> VerifyOutcome:

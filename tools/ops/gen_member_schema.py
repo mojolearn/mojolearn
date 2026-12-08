@@ -7125,8 +7125,9 @@ VERIFY_KEYS = {"make", "estimator", "construct", "refs", "grid", "fixture", "fit
                # fit, the fitted state's model file is saved and loaded and the loaded state must answer the same
                # member digest (core VerifyLane.roundtrip, core/core_verify.mojo `_roundtrip_check`)
                "roundtrip",
-               # lane verify-in-core: false opts a lane out of the batch part (core `_batch_check`)
-               "batch",
+               # lane verify-in-core: false opts a lane out of the batch part (core `_batch_check`); the words a
+               # lane's run must be refused in (core `_refusal_digest`)
+               "batch", "expect_refusal",
                # lane core-asks (genfix6's open W-DG7 row distributed.sequential_source): {"batch_size": k}: the lane's
                # fit takes no X or y but `source`, a BatchSource the core verify makes on the lane fixture's ROWS written
                # as one-step records (core VerifyLane.source_batch, core/core_verify.mojo `_fixture_fit_source`,
@@ -7662,6 +7663,13 @@ def check_conformance_verify(estimators, functions=(), classes=None):
                 problem(where, "batch takes false (the lane's call is not row-wise; every other X call is split)")
             else:
                 extra["batch"] = False
+        if "expect_refusal" in cv:
+            # lane verify-in-core: the old verify's refusal checks (VerifyLane.expect_refusal, core `_refusal_digest`)
+            if not isinstance(cv["expect_refusal"], str) or not cv["expect_refusal"].strip() \
+                    or "\n" in cv["expect_refusal"]:
+                problem(where, "expect_refusal is the words (one line) the lane's run must be refused in")
+            else:
+                extra["expect_refusal"] = cv["expect_refusal"]
         if "shards" in cv:
             # lane integ2 (nn1b W3): the core verify writes its light batch-shard fixture (core/verify_batch_shards.mojo)
             # and gives its directory as the construction's path (VerifyLane.shards)
@@ -7765,7 +7773,7 @@ VERIFY_LANE_KEYS = (VERIFY_KEYS - {"none"}) | {"lane", "same_as", "expect", "pro
 #: "calls", "values" (a {"key", "ref"} names a make or a call's output), "arrays", "digest", "skip_fields"}).
 VERIFY_LANES_DIR = "verify_lanes.d"
 VERIFY_FUNCTION_LANE_KEYS = {"lane", "function", "values", "arrays", "verify", "note", "old_case", "profile",
-                             "cost_allow"}
+                             "cost_allow", "expect_refusal"}
 
 
 def check_verify_lanes(estimators, functions=()):
@@ -7813,7 +7821,8 @@ def check_verify_lanes(estimators, functions=()):
                         "makes, calls, values, arrays, digest), given instead of values and arrays")
                 continue
             function_lanes.append({"name": name, "function": x["function"], "values": list(x.get("values", [])),
-                                   "arrays": list(x.get("arrays", [])), "verify": dict(x.get("verify") or {})})
+                                   "arrays": list(x.get("arrays", [])), "verify": dict(x.get("verify") or {}),
+                                   "expect_refusal": str(x.get("expect_refusal") or "")})
             continue
         if not isinstance(x, dict) or not _keys(x, VERIFY_LANE_KEYS, w):
             continue

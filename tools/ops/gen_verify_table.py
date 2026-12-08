@@ -323,11 +323,15 @@ def verify_lane_lines(v, name):
         # genfix5 (seq-dtypes W6): a float64 lane is NOT_ON_COLUMN on the Apple GPU column, which has no float64
         # (core/verify_types.mojo VerifyLane.needs_float64, core/core_verify.mojo `_needs_float64_here`)
         lines.append("    lane.needs_float64 = True")
-    if v.get("roundtrip") or (ROUNDTRIP_GENERIC and not v.get("calls") and not v.get("fit_output")
-                              and v.get("fit_method") == "fit" and not v.get("makes") and not v.get("make")):
-        # (lane verify-in-core: every single-state verify lane too, as the old harness's per-lane model part)
-        # lane verify-in-core: the model file's save and load answer the fitted state's digest (VerifyLane.roundtrip)
+    if not v.get("expect_refusal") and (v.get("roundtrip") or (
+            ROUNDTRIP_GENERIC and not v.get("calls") and not v.get("fit_output") and v.get("fit_method") == "fit"
+            and not v.get("makes") and not v.get("make"))):
+        # lane verify-in-core: the model file's save and load answer the fitted state's digest (VerifyLane.roundtrip),
+        # on every single-state verify lane too, as the old harness's per-lane model part
         lines.append("    lane.roundtrip = True")
+    if v.get("expect_refusal"):
+        # lane verify-in-core: the old verify's refusal checks (VerifyLane.expect_refusal, core `_refusal_digest`)
+        lines.append("    lane.expect_refusal = String(%s)" % mojo_string(v["expect_refusal"]))
     lines += lane_extra_lines(v, name)
     return lines
 
@@ -918,6 +922,8 @@ def verify_function_lanes(conformance, manifest, references):
         if m is None or m.get("c_pending"):
             raise TableError("verify lane %s: function %s is not served by the C path" % (name, path))
         lines = ["    lane.function_path = String(%s)" % mojo_string(path)]
+        if entry.get("expect_refusal"):
+            lines.append("    lane.expect_refusal = String(%s)" % mojo_string(entry["expect_refusal"]))
         if entry.get("verify"):
             # the multi-call form of a function's conformance.verify (makes fitted first, refs, calls, digest), as
             # capi/tests/function_conformance.json writes it: a function lane that needs an estimator state
