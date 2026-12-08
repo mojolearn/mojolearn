@@ -280,6 +280,8 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN
 from core.member_abi import MEMBER_DST_NONZEROS
+from core.member_abi import MEMBER_X_FROM_SPARSE  # lane parity-large-c (G15): AdditiveChi2Sampler's CSR answer
+from core.sparse_result import sparse_csr_result  # lane parity-large-c (G15)
 from core.member_abi import MEMBER_SEEDS_LENT
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
 from core.device_route import DEVICE_GPU
@@ -313,7 +315,7 @@ from x_decomp.kpca_member_words import (
 )
 from core.pcs_native_api import PCSFitPlan, PCSNativeDriver, pcs_options, pcs_feature_width
 from neighbors.chi2_run import (
-    Achi2FitRequest, Achi2Request, achi2_fit_run, achi2_interval_check, achi2_transform_run,
+    Achi2FitRequest, Achi2Request, achi2_fit_run, achi2_interval_check, achi2_transform_run, achi2_csr_run,
     Schi2FitRequest, Schi2Request, schi2_fit_run, schi2_check_run, schi2_transform_run,
 )
 from neighbors.neighbors_semi_run import xn_achi2_width, xn_schi2_missing_fit, xn_semi_knn_k, xn_lp_static_weight
@@ -2577,6 +2579,28 @@ def _ac_transform(slot: _SlotPtr, call: _CallPtr, checked: Bool) raises:
     var rows = call[].x.rows
     var features = call[].x.cols
     var width = xn_achi2_width(features, slot[].ac_steps)
+    if (call[].flags & MEMBER_X_FROM_SPARSE) != 0 and not call[].dst.given() and call[].result_sink != 0:
+        # lane parity-large-c (G15): a SPARSE X (densified by its schema rule, core/member_host_sparse.mojo) answers
+        # the map's nonzeros as a NEW CSR, as origin/main's door did (bindings/neighbors_semi_native_door.mojo:
+        # 302-333): the dense map into a member buffer with its stored-entry count, the CSR arrays filled from it
+        # (`achi2_csr_run`: row-major, columns ascending), then the RESULT's four fields (core/sparse_result.mojo).
+        # Once per call; the dense path below is unchanged
+        var dense = List[Float32](length=max(rows * width, 1), fill=0.0)
+        var nnz = achi2_transform_run(XnDriver(call[].route.entry.call), Achi2Request(call[].x.data,
+            Int(dense.unsafe_ptr()), rows, features, slot[].ac_steps, slot[].ac_interval, slot[].ac_valid, checked,
+            True))
+        var data = List[Float32](length=max(nnz, 1), fill=0.0)
+        var indices = List[Int32](length=max(nnz, 1), fill=Int32(0))
+        var indptr = List[Int32](length=rows + 1, fill=Int32(0))
+        achi2_csr_run(Int(dense.unsafe_ptr()), rows, width, Int(data.unsafe_ptr()), Int(indices.unsafe_ptr()),
+                      Int(indptr.unsafe_ptr()))
+        sparse_csr_result(call[].result_sink, rows, width, Int(indptr.unsafe_ptr()), Int(indices.unsafe_ptr()),
+                          Int(data.unsafe_ptr()))
+        _ = len(dense)  # read through its address by both runs above
+        _ = len(data)
+        _ = len(indices)
+        _ = len(indptr)
+        return
     _dense(call[].dst, MEMBER_F32, "the transform buffer", estimator)
     if call[].dst.rows != rows or call[].dst.cols != width:
         raise Error("ValueError: the transform buffer holds " + String(width) + " columns per row of X")

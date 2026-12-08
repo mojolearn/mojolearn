@@ -34,10 +34,10 @@
           "pack": {"words": 6},
           "forms": [
             {"accept": "spelling", "spellings": {"empirical": 0, "uniform": 1}, "words": {"2": "code"}},
-            {"accept": "array", "words": {"2": 2}}
+            {"accept": "array", "words": {"2": 2}, "vector_text": "ValueError: mojolearn: priors must be 1-D, got {ndim}-D"}
           ],
           "kind_texts": ["", "", "", "", "", "", ""],
-          "note": "parity-main G15 (pass 2): an array of priors is served again, as origin/main's door (bindings/member_xneighbors_boundary_door.mojo:633-660): word 2 = NC_PRIORS_GIVEN 2 and the values as float64 words from word 6 (pack words 6: core/member_schema.mojo `_array_pack` SCHEMA_PACK_WORDS writes element k at word 6 + k, `_put_at` grows the words), which the member reads to the end of the NEW words (core/xneighbors_member.mojo:1049); the class-count check ('priors must have one entry per class') and the normalization are the member's at fit. Left: a 2-D priors array reaches the member's size check instead of the door's 'mojolearn: priors must be 1-D, got {ndim}-D' (the reader's ndim_text refuses vectors only).",
+          "note": "parity-main G15 (pass 2): an array of priors is served again, as origin/main's door (bindings/member_xneighbors_boundary_door.mojo:633-660): word 2 = NC_PRIORS_GIVEN 2 and the values as float64 words from word 6 (pack words 6: core/member_schema.mojo `_array_pack` SCHEMA_PACK_WORDS writes element k at word 6 + k, `_put_at` grows the words), which the member reads to the end of the NEW words (core/xneighbors_member.mojo:1049); the class-count check ('priors must have one entry per class') and the normalization are the member's at fit. Lane parity-large-c: a 2-D priors array is refused by the array form's vector_text in the door's words (core/member_schema.mojo `_union`, SchemaForm.vector_text; generator key: WIRING).",
           "stage": "fit_data",
           "value": "str|array",
           "doc": "Class priors: 'uniform', 'empirical' or one value per class."
@@ -529,8 +529,8 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
-        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]", "sparse": {"rule": "densify", "output": "csr"}, "note": "lane parity-large-c (G15): a sparse X answers a CSR (origin/main bindings/neighbors_semi_native_door.mojo:311-333, _neighbors_chi2_samplers.py:96-98): X densified, the map's nonzeros as the RESULT fields data / indices / indptr / shape (core/xneighbors_member.mojo `_ac_transform`, core/member_host_sparse.mojo DENSIFY + output csr)"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]", "sparse": {"rule": "densify", "output": "csr"}, "note": "lane parity-large-c (G15): as fit_transform's"},
         {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "python_positional": ["input_features"],"names": {"kind": "additive_chi2", "attribute": "n_features_in_", "word": 1}, "note": "lane lack-b2: AdditiveChi2Sampler's rule (bindings/neighbors_feature_names_pyapi_door.mojo `_achi2_names`): additivechi2sampler_<name>_sqrt, then per step j from 1 the _cos<j> and _sin<j> names; sample_steps is NEW word 1; core/member_names_rules.mojo NAMES_KIND_ADDITIVE_CHI2", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Input feature names (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],
       "attributes": [
