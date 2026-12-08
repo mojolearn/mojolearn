@@ -2611,7 +2611,11 @@ def mojolearn_estimator_new_with_block(name: Int, n: Int, keys: Int, kinds: Int,
     try:
         var index = _entry(fam, st)[].record.index
         ref e = schema_estimator_ref(index)[]
-        var steps = member_construct_steps(index)
+        # lane wire6 (genfix3 G3-5): the steps are read from the class the caller NAMED (a named constructor's params:
+        # LanguageModel's `parameters` -> the constructed Sequential's load_registry), the methods from the made state's
+        # class; a dict delivery only when a block is given
+        var named_index = _estimator_index(name)
+        var steps = member_construct_steps(named_index, index, n_arrays > 0)
         for k in range(len(steps)):  # driver-loop: over the methods the construction delivers its block to (one or two)
             ref m = e.methods[steps[k]]
             var minted = List[Int]()
