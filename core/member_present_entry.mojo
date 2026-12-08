@@ -18,7 +18,7 @@ COST: once per sizing call, where every adapter made the same decisions after it
 (unchanged) and the record's presented-form word (resolved at construction: lane audit-move-a); the C entry calls
 `member_present_output_into`, which allocates nothing beyond the sizing call's own answer.
 """
-from core.member_abi import MemberPlan, MEMBER_OP_FIT
+from core.member_abi import MemberPlan, MEMBER_OP_FIT, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_I32
 from core.member_host_door import member_host_outputs_sized, member_host_fit_outputs_sized
 from core.member_present import (
     member_present_rank_words, member_present_text_coded, member_present_label_dtype, MEMBER_Y_MATRIX,
@@ -77,6 +77,11 @@ def member_present_output_into(plan: MemberPlan, record: MemberSchemaRecord, sta
             dtype = SCHEMA_DTYPE_TEXT
         elif role == SCHEMA_ROLE_CLASS_CODES and len(record.labels) > 0:
             dtype = member_present_label_dtype(record.y_dtype, dtype)  # numeric labels: the fit's y dtype
+            if operation == MEMBER_OP_INVERSE_TRANSFORM and record.y_matrix and record.name == "LabelBinarizer":
+                # lane leftovers-b (parity-large-a doubt; origin/main bindings/prep_labels_native_door.mojo:1270-1271
+                # `_take_i32`): an indicator-fitted LabelBinarizer's inverse_transform answers its n x K indicator as
+                # int32, whatever y's dtype was: the one decode into the caller's dst writes int32 (`_out_close`)
+                dtype = MEMBER_I32
     var rank = 0
     var e0 = 0
     var e1 = 0
