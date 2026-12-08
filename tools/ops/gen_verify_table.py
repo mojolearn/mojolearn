@@ -68,10 +68,10 @@ LANES_PER_BLOCK = 64
 
 #: the core's dtype codes of a function case array (capi/mojolearn_core.h MOJOLEARN_DTYPE_*; core/member_abi.mojo)
 DTYPE_CODES = {"F32": 0, "F64": 1, "I32": 2, "I64": 3, "U8": 4, "TEXT": 5, "BF16": 7, "U32": 9, "I8": 10, "C64": 11,
-               "C128": 12}
+               "C128": 12, "F16": 6}
 #: struct formats of one element (a complex array's data is its (re, im) parts: one part each)
 DTYPE_PACK = {"F32": "<f", "F64": "<d", "I32": "<i", "I64": "<q", "U8": "<B", "BF16": "<H", "U32": "<I", "I8": "<b",
-              "C64": "<f", "C128": "<d"}
+              "C64": "<f", "C128": "<d", "F16": "<e"}
 DTYPE_PARTS = {"C64": 2, "C128": 2}
 
 #: the runtime functions whose answer DESCRIBES THE LIBRARY (its column, mode, vendor, host, profile or this process's
@@ -339,6 +339,19 @@ def verify_lane_lines(v, name):
     if v.get("expect_refusal"):
         # lane verify-in-core: the old verify's refusal checks (VerifyLane.expect_refusal, core `_refusal_digest`)
         lines.append("    lane.expect_refusal = String(%s)" % mojo_string(v["expect_refusal"]))
+    # lane verify-in-core round 2 (sub-lane P): the fit's keyword arrays (VerifyLane.fit_block, core `_fit_block`), more
+    # partial fits (VerifyLane.partial_fits), set_params (VerifyLane.set_keys / set_values / set_after_fit, core
+    # `_set_params`) and a CPU-only refusal (VerifyLane.refusal_cpu_only); nothing written for any other lane
+    for a in v.get("fit_block") or []:
+        lines.append(array_line("lane", "fit_block", fixture_array(a, v["fixture"], name) if "from" in a else a, name))
+    if v.get("partial_fits"):
+        lines.append("    lane.partial_fits = %d" % int(v["partial_fits"]))
+    for c in v.get("set_params") or []:
+        lines += construct_value_lines("set_", c, name)
+    if v.get("set_params_after_fit"):
+        lines.append("    lane.set_after_fit = True")
+    if v.get("refusal_column") == "cpu":
+        lines.append("    lane.refusal_cpu_only = True")
     lines += lane_extra_lines(v, name)
     return lines
 
@@ -366,10 +379,159 @@ def lane_extra_lines(v, name):
 def files_lines(files):
     """A lane's own files ([{"name", "text"}]), written into its scratch directory before its makes (W-LO10)."""
     lines = []
-    for f in files or []:
+    files = list(files or [])
+    # lane verify-in-core round 2 (sub-lane P): BINARY files (hex, a repository file, a generated safetensors checkpoint
+    # or ONNX model): their bytes as hex, with core VerifyLane.file_binary / file_tamper; a lane of text files only is
+    # written as before (no binary lines)
+    binary = any("text" not in f or "tamper_at" in f for f in files)
+    for f in files:
         lines.append("    lane.file_names.append(String(%s))" % mojo_string(f["name"]))
-        lines.append("    lane.file_texts.append(String(%s))" % mojo_string(f["text"]))
+        if "text" in f:
+            lines.append("    lane.file_texts.append(String(%s))" % mojo_string(f["text"]))
+            if binary:
+                # a text file's tamper byte ("tamper_at": a digit of a control stream, so it still parses)
+                lines.append("    lane.file_binary.append(False)")
+                lines.append("    lane.file_tamper.append(%d)" % int(f.get("tamper_at", -1)))
+            continue
+        raw, at = file_bytes(f)
+        lines.append("    lane.file_texts.append(String(%s))" % mojo_string(raw.hex()))
+        lines.append("    lane.file_binary.append(True)")
+        lines.append("    lane.file_tamper.append(%d)" % int(f.get("tamper_at", at)))
     return lines
+
+
+def _pb_varint(n):
+    """A protobuf varint (onnx.proto3's wire format)."""
+    out = bytearray()
+    n = int(n)
+    if n < 0:
+        n += 1 << 64
+    while True:
+        b = n & 127
+        n >>= 7
+        if n:
+            out.append(b | 128)
+        else:
+            out.append(b)
+            return bytes(out)
+
+
+def _pb(field, wire, payload):
+    """One protobuf field: wire 0 a varint, 2 bytes or text, 5 a float32."""
+    key = _pb_varint((field << 3) | wire)
+    if wire == 0:
+        return key + _pb_varint(payload)
+    if wire == 5:
+        return key + struct.pack("<f", float(payload))
+    data = payload.encode("utf-8") if isinstance(payload, str) else bytes(payload)
+    return key + _pb_varint(len(data)) + data
+
+
+def onnx_bytes(g):
+    """lane verify-in-core round 2 (sub-lane P): an ONNX model from a lane's "onnx" description (gen_member_schema.py
+    `_verify_file_ok`; onnx.proto3 field numbers, as the old coverage lane's writer: ModelProto ir_version 1, producer 2,
+    graph 7, opset_import 8; GraphProto node 1, name 2, initializer 5, input 11, output 12; NodeProto input 1, output 2,
+    name 3, op_type 4, attribute 5; AttributeProto name 1, f 2, i 3, s 4, floats 7, ints 8, type 20; TensorProto dims 1,
+    data_type 2, name 8, raw_data 9; ValueInfoProto name 1, type 2; TypeProto tensor_type 1; Tensor elem_type 1, shape
+    2; TensorShapeProto dim 1; Dimension dim_value 1, dim_param 2). An initializer's values "ramp" are lane NN3's ramp.
+    Returns (bytes, the offset of the first initializer's first data byte or -1)."""
+    types = {"F32": (1, "<f"), "I64": (7, "<q"), "I32": (6, "<i"), "U8": (2, "<B"), "BOOL": (9, "<B"), "F64": (11, "<d")}
+
+    def value_info(name, t, dims):
+        shape = b"".join(_pb(1, 2, _pb(2, 2, d) if isinstance(d, str) else _pb(1, 0, d)) for d in dims)
+        return _pb(1, 2, name) + _pb(2, 2, _pb(1, 2, _pb(1, 0, types[t][0]) + _pb(2, 2, shape)))
+
+    def attribute(name, v):
+        out = _pb(1, 2, name)
+        if isinstance(v, bool) or isinstance(v, int):
+            return out + _pb(3, 0, int(v)) + _pb(20, 0, 2)
+        if isinstance(v, float):
+            return out + _pb(2, 5, v) + _pb(20, 0, 1)
+        if isinstance(v, str):
+            return out + _pb(4, 2, v) + _pb(20, 0, 3)
+        if isinstance(v, list) and all(isinstance(x, int) for x in v):
+            return out + b"".join(_pb(8, 0, x) for x in v) + _pb(20, 0, 7)
+        if isinstance(v, list):
+            return out + b"".join(_pb(7, 5, x) for x in v) + _pb(20, 0, 6)
+        raise TableError("onnx attribute %s: %r has no form" % (name, v))
+
+    graph = b""
+    for k, n in enumerate(g["nodes"]):
+        op, ins, outs = n[0], n[1], n[2]
+        body = b"".join(_pb(1, 2, i) for i in ins) + b"".join(_pb(2, 2, o) for o in outs)
+        body += _pb(3, 2, "n%d" % k) + _pb(4, 2, op)
+        for name, v in sorted((n[3] if len(n) > 3 else {}).items()):
+            body += _pb(5, 2, attribute(name, v))
+        graph += _pb(1, 2, body)
+    graph += _pb(2, 2, "verify")
+    first_data = -1
+    inits = []
+    for name, t, dims, values in g.get("initializers", []):
+        count = 1
+        for d in dims:
+            count *= int(d)
+        if values == "ramp":
+            values = [float(((i * 37) % 17) - 8) / 256.0 for i in range(count)]
+        if len(values) != count:
+            raise TableError("onnx initializer %s holds %d values, its dims %s need %d" % (name, len(values), dims, count))
+        fmt = types[t][1]
+        raw = b"".join(struct.pack(fmt, float(x) if fmt in ("<f", "<d") else int(x)) for x in values)
+        inits.append((name, t, dims, raw))
+    for name, t, dims, raw in inits:
+        dims_b = _pb(1, 2, b"".join(_pb_varint(d) for d in dims)) if dims else b""
+        head = dims_b + _pb(2, 0, types[t][0]) + _pb(8, 2, name)
+        graph += _pb(5, 2, head + _pb(9, 2, raw))
+    for name, t, dims in g["inputs"]:
+        graph += _pb(11, 2, value_info(name, t, dims))
+    for name, t, dims in g["outputs"]:
+        graph += _pb(12, 2, value_info(name, t, dims))
+    model = _pb(1, 0, 8) + _pb(2, 2, "mojolearn-verify") + _pb(8, 2, _pb(1, 2, "") + _pb(2, 0, int(g.get("opset", 17))))
+    model += _pb(7, 2, graph)
+    if inits and inits[0][1] in ("F32", "F64") and inits[0][3]:
+        first_data = model.find(inits[0][3])
+    return model, first_data
+
+
+def safetensors_bytes(spec):
+    """lane verify-in-core round 2 (sub-lane P): a safetensors file of float32 tensors from a lane's "safetensors"
+    description (gen_member_schema.py VERIFY_SAFETENSORS_RULES): the 8-byte little-endian header length, the JSON
+    header (data_offsets in order), then each tensor's values by the rule. Returns (bytes, the offset of the first data
+    byte of the first tensor of rank 2 or more: one float32 ULP of a weight, the tamper's byte)."""
+    header, data, at, first = [], b"", 0, -1
+    for t, (name, shape) in enumerate(spec["tensors"]):
+        count = 1
+        for e in shape:
+            count *= int(e)
+        if spec["rule"] == "p3lm3":
+            values = [1.0 if len(shape) == 1 else float((k * 7 + t * 3) % 13 - 6) / 16.0 for k in range(count)]
+        else:
+            values = [float(((k * 37 + t * 11) % 17) - 8) / 256.0 + (1.0 if len(shape) == 1 else 0.0)
+                      for k in range(count)]
+        raw = b"".join(struct.pack("<f", v) for v in values)
+        header.append('"%s":{"dtype":"F32","shape":[%s],"data_offsets":[%d,%d]}' % (
+            name, ",".join(str(int(e)) for e in shape), at, at + len(raw)))
+        if first < 0 and len(shape) >= 2:
+            # the first weight whose value is not 0: its low byte moves one ULP
+            nonzero = next((k for k, v in enumerate(values) if v != 0.0), 0)
+            first = at + 4 * nonzero
+        at += len(raw)
+        data += raw
+    text = ("{" + ",".join(header) + "}").encode("utf-8")
+    out = struct.pack("<Q", len(text)) + text + data
+    return out, (8 + len(text) + first) if first >= 0 else -1
+
+
+def file_bytes(f):
+    """A binary file of a lane's "files": (its bytes, the byte the tamper moves by default, -1 none)."""
+    if "hex" in f:
+        return bytes.fromhex(f["hex"]), -1
+    if "source" in f:
+        return (REPO / f["source"]).read_bytes(), -1
+    if "safetensors" in f:
+        return safetensors_bytes(f["safetensors"])
+    if "onnx" in f:
+        return onnx_bytes(f["onnx"])
+    raise TableError("file %s has no form" % f.get("name"))
 
 
 #: what a lane's call reads of its fixture (core/verify_types.mojo VERIFY_INPUT_*; tools/ops/gen_member_schema.py
@@ -474,7 +636,8 @@ def function_value_lines(v, where, owner="lane"):
         value = "SchemaValue(SCHEMA_VALUE_BOOL, %s, String(\"\"))" % ("1.0" if stated else "0.0")
     elif kind == "str":
         value = "SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String(%s))" % mojo_string(str(v.get("text", "")))
-    elif kind == "None":
+    elif kind in ("None", "none"):
+        # (lane verify-in-core round 2: the construct form's spelling "none" too, as a lane's call values write it)
         value = "SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(\"\"))"
     elif kind == "numbers":
         items = v.get("tuple", [])
@@ -498,19 +661,88 @@ def function_value_lines(v, where, owner="lane"):
     return [key, "    %s.values.append(%s)" % (owner, value)]
 
 
+def _hash_unit(i, j):
+    """A pseudo-random value of cell (i, j) in [-1, 1), a multiple of 1/512 (integer arithmetic: the same on every
+    machine)."""
+    return float(((i + 1) * 2654435761 + (j + 7) * 40503 + (i * 31 + j) * (j + 3)) % 1024 - 512) / 512.0
+
+
+def generated_values(rule, shape, k, where):
+    """lane verify-in-core round 2 (sub-lane P; tools/ops/gen_member_schema.py VERIFY_GEN_RULES): the row-major values
+    of a generated array. Rational arithmetic in doubles with no transcendental function, so the table's bytes are the
+    same wherever this runs. Serial by nature: one array of a few thousand values."""
+    rows = shape[0]
+    cols = 1
+    for e in shape[1:]:
+        cols *= e
+    if rule in ("spectrum", "repeated"):
+        if len(shape) != 2 or shape[0] != shape[1]:
+            raise TableError("%s: a %s array is square (n x n), got %s" % (where, rule, shape))
+        n = rows
+        v = [1.0 + (i % 5) / 4.0 for i in range(n)]
+        vv = sum(x * x for x in v)
+        q = [[(1.0 if i == j else 0.0) - 2.0 * v[i] * v[j] / vv for j in range(n)] for i in range(n)]
+        lam = [1.0 + (i // 4 if rule == "repeated" else i) for i in range(n)]
+        return [sum(q[i][m] * lam[m] * q[m][j] for m in range(n)) for i in range(n) for j in range(n)]
+    out = []
+    for i in range(rows):
+        for j in range(cols):
+            h = _hash_unit(i, j)
+            if rule == "hash":
+                x = h
+            elif rule == "ramp":
+                x = float(((i * cols + j) * 37) % 17 - 8) / 256.0
+            elif rule == "coupled":
+                x = _hash_unit(i, j // 2) + 0.25 * h
+            elif rule == "twins":
+                x = _hash_unit(i, j // 2)
+            elif rule == "ties":
+                x = float((i * 7 + j * 3) % 4) / 4.0
+            elif rule == "dupes":
+                x = _hash_unit(i // 2, j)
+            elif rule == "negative":
+                x = -1.0 - abs(h)
+            elif rule == "denormal":
+                x = math.ldexp(h, -131)
+            elif rule == "mod":
+                x = float((i * cols + j) % int(k))
+            else:
+                raise TableError("%s: no generated-array rule %r" % (where, rule))
+            out.append(x)
+    return out
+
+
 def array_bytes(a, where):
     """A case array's little-endian row-major bytes (TEXT: each value's UTF-8 then a NUL) and its extents as the C
     function smoke passes them (an array with "shape": those extents; else [rows] or [rows, cols] by cols)."""
     dtype = a.get("dtype")
     if dtype not in DTYPE_CODES:
         raise TableError("%s: array %s of dtype %r" % (where, a.get("key"), dtype))
+    if "gen" in a or "bits" in a:
+        # lane verify-in-core round 2 (sub-lane P): a GENERATED array (wide and boundary fixtures) or a RAW-WORD one
+        # (NaN / infinity payloads), its bytes written here once
+        shape = [int(e) for e in a["shape"]]
+        count = 1
+        for e in shape:
+            count *= e
+        if "bits" in a:
+            fmt = "<I" if dtype == "F32" else "<Q"
+            if dtype not in ("F32", "F64") or len(a["bits"]) != count:
+                raise TableError("%s: raw-word array %s holds %d words, its shape %s needs %d (F32 / F64)" % (
+                    where, a.get("key"), len(a["bits"]), shape, count))
+            return b"".join(struct.pack(fmt, int(w)) for w in a["bits"]), shape
+        values = generated_values(a["gen"], shape, a.get("k"), where)
+        fmt = DTYPE_PACK[dtype]
+        if fmt in ("<f", "<d", "<e"):
+            return b"".join(struct.pack(fmt, float(x)) for x in values), shape
+        return b"".join(struct.pack(fmt, int(x)) for x in values), shape
     if dtype == "TEXT":
         raw = b"".join(str(s).encode("utf-8") + b"\x00" for s in a.get("data", []))
     else:
         fmt = DTYPE_PACK[dtype]
         parts = []
         for x in a.get("data", []):
-            if fmt in ("<f", "<d"):
+            if fmt in ("<f", "<d", "<e"):
                 parts.append(struct.pack(fmt, float(x)))
             else:
                 parts.append(struct.pack(fmt, int(x)))
@@ -643,10 +875,17 @@ def calls_lines(calls, fixture, where, makes_count, target="lane.calls", prefix=
     leftovers3 W-LO10): a function lane's "after" calls append to lane.after as after_k ("on" -1 is then the
     function's state output)."""
     out, named, digest, tampered, product = [], {}, -1, False, 0
+    # lane verify-in-core round 2 (sub-lane P): the "$name"s a later call's ref ARRAY reads: their calls keep their
+    # RESULT (core VerifyCall.keep_result)
+    read_back = {a["ref"] for call in calls or [] for a in call.get("arrays", []) if isinstance(a, dict) and "ref" in a}
     for k, call in enumerate(calls or []):
         var = "%s%d" % (prefix, k)
         w = "%s call %d" % (where, k)
         out.append("    var %s = VerifyCall(String(%s))" % (var, mojo_string(call["method"])))
+        if call.get("as") in read_back:
+            out.append("    %s.keep_result = True" % var)
+        if call.get("inout"):
+            out.append("    %s.keep_inout = True" % var)
         on = call.get("on", -1)
         if isinstance(on, str):
             # lane integ2 (nn1b W2): "$name", the state an earlier call (its "as") made (core VerifyCall.on_call)
@@ -662,12 +901,31 @@ def calls_lines(calls, fixture, where, makes_count, target="lane.calls", prefix=
         for v in call.get("values", []):
             if "ref" in v:
                 out += ref_to_lines(var, v["key"], v["ref"], named, makes_count, w)
+            elif "refs" in v:
+                # lane verify-in-core round 2 (sub-lane P): a LIST of made states (Sequential.parallel's branches): one
+                # ESTIMATOR_LIST reference to those makes (core VerifyRef is_list)
+                ks = [int(str(r).split(":", 1)[1]) for r in v["refs"]]
+                if not ks or not all(str(r).startswith("make:") and 0 <= k2 < makes_count for r, k2 in zip(v["refs"], ks)):
+                    raise TableError("%s: refs %r names no makes" % (w, v["refs"]))
+                out.append("    %s.refs.append(VerifyRef(String(%s), True, _ints([%s]), List[String]()))" % (
+                    var, mojo_string(v["key"]), ", ".join(str(k2) for k2 in ks)))
             else:
                 out += function_value_lines(v, w, owner=var)
         # (lane wire-gen2: {name: JSON value} keywords, the raw verify form nn2a2 / nn-cnn write, as construct values)
         for c in keyword_values(call.get("keywords"), w):
             out += construct_value_lines("", c, w, owner=var)
         for a in call.get("arrays", []):
+            if "ref" in a:
+                # lane verify-in-core round 2 (sub-lane P): an earlier call's RESULT field as this array (dtype -8,
+                # core VERIFY_ARRAY_REF; "*" every field of it, in order)
+                name = a["ref"].lstrip("$")
+                if name not in named:
+                    raise TableError("%s: array %s's ref %r names no earlier call's \"as\"" % (w, a.get("key"), a["ref"]))
+                out.append("    %s.arrays.append(VerifyArray(String(%s), -8, List[Int64](), verify_hex_bytes(String(\"\"))))"
+                           % (var, mojo_string(a["key"])))
+                out.append("    %s.array_ref_calls.append(%d)" % (var, named[name]))
+                out.append("    %s.array_ref_fields.append(String(%s))" % (var, mojo_string(a["field"])))
+                continue
             if a.get("absent") is True:
                 # genfix6 (lane driver-gaps W-DG7): an optional array the call does not give, in its declared place
                 # (DistributedProgram.fit's targets with loss='output'): dtype -1, address 0, as core/core_verify.mojo
@@ -931,6 +1189,9 @@ def verify_function_lanes(conformance, manifest, references):
         lines = ["    lane.function_path = String(%s)" % mojo_string(path)]
         if entry.get("expect_refusal"):
             lines.append("    lane.expect_refusal = String(%s)" % mojo_string(entry["expect_refusal"]))
+        if entry.get("tamper_value"):
+            # lane verify-in-core round 2 (sub-lane P): the value the tamper moves (core VerifyLane.tamper_value)
+            lines.append("    lane.tamper_value = String(%s)" % mojo_string(entry["tamper_value"]))
         if entry.get("verify"):
             # the multi-call form of a function's conformance.verify (makes fitted first, refs, calls, digest), as
             # capi/tests/function_conformance.json writes it: a function lane that needs an estimator state
