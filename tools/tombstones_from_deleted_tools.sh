@@ -20,3 +20,16 @@ exit 0
 # ---- from tools/training_validation_serial.sh (line 69)
 # TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net): the SmallMLPTrainer
 # surface test and the continuous / head / resume / compare captures (tools/small_mlp_training_capture.py) left with it.
+
+# ---- from tools/neural_experiments.py (lines 50-60)
+# TOMBSTONE: MOJOLEARN_TRANSFORMER_SESSION_FRESH_OFF (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-transformer; code recoverable at 4d76a9e16e.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_TRANSFORMER_SESSION_FRESH_OFF.patch; record in docs/TOMBSTONES.md.
+
+# TOMBSTONE: MOJOLEARN_TRANSFORMER_LEGACY_SETUP (removed without measurement: plumbing, rule 2026-11-22) deleted 2026-11-23 by lane/ab-prep-transformer; code recoverable at 4d76a9e16e.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_TRANSFORMER_LEGACY_SETUP.patch; record in docs/TOMBSTONES.md.
+
+# TOMBSTONE: MOJOLEARN_BYTE_LM_LAYER_SYNC_OFF (old path LOSER, A/B nvc-ab-20261124T115722Z-d8f8b2 NVIDIA L40S lm-forward 1.17) deleted 2026-11-24 by lane/ab-outcome-3; its arm here (an environment read the code no longer had) went with it; code recoverable at dce0be4f4f.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_BYTE_LM_LAYER_SYNC_OFF.ab-outcome-3.patch; record in docs/TOMBSTONES.md.
+
+# TOMBSTONE: MOJOLEARN_MAMBA3_RETAIN_STAGES_OFF (old path, A/B nvc-ab-20261124T095727Z-92fd9f NVIDIA L40S 1.00..1.04) deleted 2026-11-24 by lane/ab-outcome-2; its arm here (an environment read the code no longer had) went with it; code recoverable at ba83d4655f.
+# Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_MAMBA3_RETAIN_STAGES_OFF.ab-outcome-2.patch; record in docs/TOMBSTONES.md.

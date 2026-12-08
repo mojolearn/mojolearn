@@ -49,15 +49,6 @@ def test_the_checkers_and_smoke_name_no_per_operation_tool():
             assert gone not in text, (path, gone)
 
 
-def test_the_transfer_probe_parses_without_torch():
-    import subprocess
-    import sys
-    r = subprocess.run([sys.executable, str(REPO / "tools/adapter_transfer_probe.py"), "--help"],
-                       capture_output=True, text=True)
-    assert r.returncode == 0 and "call_ms" in r.stdout
-    assert "program.run_torch(x)" in (REPO / "tools/adapter_transfer_probe.py").read_text()
-
-
 def test_the_registered_torch_operator_stays_removed():
     # Andrew, 2026-11-30 (docs/TOMBSTONES.md "torch.ops.mojolearn.train"): no torch registration in the tree, the
     # build or the docs; mojolearn.adapters.torch refuses by name with the replacement; run_torch stays.

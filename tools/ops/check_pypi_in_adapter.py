@@ -65,7 +65,6 @@ REASONED = (
     ("CHANGELOG.md", "release history prose"),
     ("experiments/*", "removed code kept as patches; never built or run"),
     ("training/corpus/*", "third-party text corpus (a word, not the tool)"),
-    ("tools/ops/move_python_adapter_files.py", "the packaging move tool's own rule (PUBLISH_RE, PUBLISH_SPLIT)"),
     ("tools/ops/check_pypi_in_adapter.py", "this check"),
     # the measurement build path (tools/release.py candidate) reads these; moving them changes that path
     ("tools/wheel_api_audit.py", "MEASUREMENT PATH: linux-pack's split_audit (the per-project size limits); also "
@@ -88,7 +87,6 @@ REASONED = (
     ("tools/qualify_verifier_wheel.py", "a candidate-gate source input (tools/release_requirements.json): an edit "
                                         "re-keys the gate"),
     ("tools/gemm_remote_leg.sh", "a bench leg that installs the candidate from TestPyPI (an index read)"),
-    ("tools/e2_remote_leg.sh", "a bench leg that installs the candidate from an index (an index read)"),
     ("tools/one_layout.py", "the Linux qualification route's layout check (check_linux_release_qualification.py "
                             "and linux_surface_qualification.sh, a refused overlay name, import it by its tools/ path)"),
     # the driver's shared tables that name the adapter's steps and evidence
