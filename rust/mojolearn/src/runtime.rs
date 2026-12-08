@@ -558,24 +558,28 @@ pub struct MatrixView<'a, T: Element> {
     rows: usize,
     cols: usize,
     layout: Layout,
+    /// made by `vector` (a slice, a `&Vec`): an array of rank 1, Python's 1-D y; else rank 2
+    vector: bool,
 }
 
 impl<'a, T: Element> MatrixView<'a, T> {
-    /// A row-major `rows` x `cols` view of `data` (refused when `data` does not hold exactly that many elements).
+    /// A row-major `rows` x `cols` view of `data` (refused when `data` does not hold exactly that many elements). As a
+    /// fit's y it is a matrix, one column included (an (n, 1) y: MOJOLEARN_LAYOUT_Y_MATRIX; a fit whose y is a vector
+    /// ravels it with scikit-learn's DataConversionWarning).
     pub fn new(data: &'a [T], rows: usize, cols: usize) -> Result<Self> {
         shape_check(data.len(), rows, cols, "MatrixView::new")?;
-        Ok(MatrixView { data, rows, cols, layout: Layout::RowMajor })
+        Ok(MatrixView { data, rows, cols, layout: Layout::RowMajor, vector: false })
     }
 
     /// A column-major `rows` x `cols` view of `data`: passed as it is; the core casts it once into row-major float32.
     pub fn column_major(data: &'a [T], rows: usize, cols: usize) -> Result<Self> {
         shape_check(data.len(), rows, cols, "MatrixView::column_major")?;
-        Ok(MatrixView { data, rows, cols, layout: Layout::ColumnMajor })
+        Ok(MatrixView { data, rows, cols, layout: Layout::ColumnMajor, vector: false })
     }
 
-    /// A vector as a one-column matrix (y, sample weights).
+    /// A vector as a one-column matrix (y, sample weights): of rank 1 (Python's 1-D y).
     pub fn vector(data: &'a [T]) -> Self {
-        MatrixView { data, rows: data.len(), cols: 1, layout: Layout::RowMajor }
+        MatrixView { data, rows: data.len(), cols: 1, layout: Layout::RowMajor, vector: true }
     }
 
     /// Its rows.
@@ -643,6 +647,9 @@ pub struct View<'a> {
     dtype: i64,
     /// 0 for a matrix; t for X of rank 3 (n x t x f passed as n rows of t * f columns, MOJOLEARN_X_STEPS(t))
     steps: i64,
+    /// a dense array of rank 2 (a MatrixView not made by `vector`): as a fit's y it carries
+    /// MOJOLEARN_LAYOUT_Y_MATRIX (YArg::fit_dtype)
+    matrix: bool,
     _borrow: PhantomData<&'a [u8]>,
 }
 
@@ -707,7 +714,7 @@ impl<'a> View<'a> {
 
     /// No X (a method without X, MOJOLEARN_INPUT_NO_X: "takes x NULL").
     pub(crate) fn none() -> View<'a> {
-        View { data: ptr::null(), rows: 0, cols: 0, dtype: 0, steps: 0, _borrow: PhantomData }
+        View { data: ptr::null(), rows: 0, cols: 0, dtype: 0, steps: 0, matrix: false, _borrow: PhantomData }
     }
 }
 
@@ -721,6 +728,7 @@ impl<'a, T: Element> From<MatrixView<'a, T>> for View<'a> {
             cols: m.cols as i64,
             dtype: T::DTYPE | layout_bit(m.layout),
             steps: 0,
+            matrix: !m.vector,
             _borrow: PhantomData,
         }
     }
@@ -743,8 +751,13 @@ impl SparseIndex for i64 {}
 /// slice would be read past: the one check only the adapter can make); every index's bounds and order are the core's.
 /// Rust's ecosystem has no sparse type in std; `sprs` is not integrated (no build here to check its API against).
 #[derive(Clone, Copy, Debug)]
+#[repr(C)]
 pub struct SparseMatrix<'a> {
     desc: sys::mojolearn_sparse,
+    /// ABI 15 (MOJOLEARN_SPARSE_COUNTED, set by `make`): the element counts of `pointers`, `indices` and `data` (0 for
+    /// None), the three words right after the twelve (repr(C): `desc` is 8-aligned with no padding), so the
+    /// descriptor is fifteen words and the core refuses a short part in words before reading it
+    counts: [i64; 3],
     _borrow: PhantomData<&'a [u8]>,
 }
 
@@ -784,9 +797,14 @@ impl<'a> SparseMatrix<'a> {
                 index_dtype: I::DTYPE,
                 pointers: pointers.as_ptr().cast::<c_void>(),
                 pointer_dtype: P::DTYPE,
-                flags: 0,
+                flags: sys::MOJOLEARN_SPARSE_COUNTED,
                 reserved: 0,
             },
+            counts: [
+                word(pointers.len(), "a sparse matrix's pointer words")?,
+                word(nnz, "a sparse matrix's indices")?,
+                word(data.map_or(0, |d| d.len()), "a sparse matrix's values")?,
+            ],
             _borrow: PhantomData,
         })
     }
@@ -869,6 +887,328 @@ impl<'b, 'a: 'b> From<&'b SparseMatrix<'a>> for View<'b> {
             cols: s.desc.cols,
             dtype: sys::MOJOLEARN_LAYOUT_SPARSE,
             steps: 0,
+            matrix: false,
+            _borrow: PhantomData,
+        }
+    }
+}
+
+// ---- THE TABLE X (lane forms-c, ABI 15; capi/mojolearn_core.h "A TABLE X", plan.py TABLE_FORM) -----------------------
+
+/// The element type of a categorical column's codes: `i8` .. `i64`, `u8` .. `u64` (the core reads any of them).
+pub trait CodeElement: Copy + code_sealed::Sealed + 'static {
+    /// Its `MOJOLEARN_DTYPE_*` word.
+    const DTYPE: i64;
+}
+
+mod code_sealed {
+    pub trait Sealed {}
+    impl Sealed for i8 {}
+    impl Sealed for i16 {}
+    impl Sealed for i32 {}
+    impl Sealed for i64 {}
+    impl Sealed for u8 {}
+    impl Sealed for u16 {}
+    impl Sealed for u32 {}
+    impl Sealed for u64 {}
+}
+
+impl CodeElement for i8 {
+    const DTYPE: i64 = sys::MOJOLEARN_DTYPE_I8;
+}
+impl CodeElement for i16 {
+    const DTYPE: i64 = sys::MOJOLEARN_DTYPE_I16;
+}
+impl CodeElement for i32 {
+    const DTYPE: i64 = sys::MOJOLEARN_DTYPE_I32;
+}
+impl CodeElement for i64 {
+    const DTYPE: i64 = sys::MOJOLEARN_DTYPE_I64;
+}
+impl CodeElement for u8 {
+    const DTYPE: i64 = sys::MOJOLEARN_DTYPE_U8;
+}
+impl CodeElement for u16 {
+    const DTYPE: i64 = sys::MOJOLEARN_DTYPE_U16;
+}
+impl CodeElement for u32 {
+    const DTYPE: i64 = sys::MOJOLEARN_DTYPE_U32;
+}
+impl CodeElement for u64 {
+    const DTYPE: i64 = sys::MOJOLEARN_DTYPE_U64;
+}
+
+/// A borrowed slice by its address, element count, dtype word and element size (one rank-1 strided descriptor).
+#[derive(Clone, Copy, Debug)]
+struct Lent {
+    data: *const c_void,
+    len: usize,
+    dtype: i64,
+    size: usize,
+}
+
+/// A CELLS piece's buffers, laid out ONCE (header MOJOLEARN_COLUMN_CELLS): a tag per row, an int64 word per row, the
+/// texts' bytes back to back, rows + 1 offsets.
+#[derive(Clone, Debug)]
+struct Cells {
+    tags: Vec<u8>,
+    words: Vec<i64>,
+    text: Vec<u8>,
+    offsets: Vec<i64>,
+}
+
+#[derive(Clone, Debug)]
+enum ColumnKind {
+    Numbers(Lent),
+    Texts(Cells),
+    Codes { codes: Lent, flags: i64, categories: Box<ColumnKind> },
+}
+
+/// One column of a [`Table`]: numbers lent by pointer, texts with missing values laid out once, or a categorical by its
+/// codes and categories.
+#[derive(Clone, Debug)]
+pub struct TableColumn<'a> {
+    kind: ColumnKind,
+    _borrow: PhantomData<&'a [u8]>,
+}
+
+impl<'a> TableColumn<'a> {
+    fn of(kind: ColumnKind) -> Self {
+        TableColumn { kind, _borrow: PhantomData }
+    }
+
+    /// A column of numbers, lent by pointer (a rank-1 `mojolearn_strided` over the slice: no copy; the core converts
+    /// once).
+    pub fn numbers<T: Element>(data: &'a [T]) -> Self {
+        TableColumn::of(ColumnKind::Numbers(Lent {
+            data: data.as_ptr().cast::<c_void>(),
+            len: data.len(),
+            dtype: T::DTYPE,
+            size: size_of::<T>(),
+        }))
+    }
+
+    /// A column of texts, `None` the missing category (Python's None), laid out ONCE here as one CELLS piece: a tag per
+    /// row (MOJOLEARN_CELL_TEXT / _NONE), a word per row (0), the UTF-8 bytes back to back, rows + 1 offsets.
+    pub fn texts<S: AsRef<str>>(values: &[Option<S>]) -> Self {
+        let n = values.len();
+        let size: usize = values.iter().map(|v| v.as_ref().map_or(0, |s| s.as_ref().len())).sum();
+        let mut tags = vec![0u8; n.max(1)];
+        let words = vec![0i64; n.max(1)];
+        let mut text = Vec::with_capacity(size.max(1));
+        let mut offsets = vec![0i64; n + 1];
+        // driver-loop: over the column's cells, the one layout (the CELLS piece)
+        for (r, v) in values.iter().enumerate() {
+            match v {
+                Some(s) => {
+                    tags[r] = sys::MOJOLEARN_CELL_TEXT as u8;
+                    text.extend_from_slice(s.as_ref().as_bytes());
+                }
+                None => tags[r] = sys::MOJOLEARN_CELL_NONE as u8,
+            }
+            offsets[r + 1] = text.len() as i64;
+        }
+        if text.is_empty() {
+            text.push(0);
+        }
+        TableColumn::of(ColumnKind::Texts(Cells { tags, words, text, offsets }))
+    }
+
+    /// A categorical column: codes counting from 0 (a negative code is missing) into `categories` (a texts or numbers
+    /// column: the categories in code order), the codes lent by pointer as one CODES piece (no code is shifted).
+    pub fn categorical<C: CodeElement>(codes: &'a [C], categories: TableColumn<'a>) -> Self {
+        TableColumn::of(ColumnKind::Codes {
+            codes: Lent { data: codes.as_ptr().cast::<c_void>(), len: codes.len(), dtype: C::DTYPE, size: size_of::<C>() },
+            flags: 0,
+            categories: Box::new(categories.kind),
+        })
+    }
+
+    /// The codes count from 1 (code c is category c - 1; 0 or below is missing): MOJOLEARN_COLUMN_ONE_BASED, read so by
+    /// the core. A column that is not categorical is returned as it is.
+    pub fn one_based(mut self) -> Self {
+        if let ColumnKind::Codes { flags, .. } = &mut self.kind {
+            *flags |= sys::MOJOLEARN_COLUMN_ONE_BASED;
+        }
+        self
+    }
+
+    /// Its rows.
+    pub fn rows(&self) -> usize {
+        match &self.kind {
+            ColumnKind::Numbers(l) | ColumnKind::Codes { codes: l, .. } => l.len,
+            ColumnKind::Texts(c) => c.offsets.len() - 1,
+        }
+    }
+}
+
+/// THE TABLE X: an X whose columns are not all numbers (texts with missing values, categoricals), passed where X goes
+/// as ONE borrowed `mojolearn_table` with MOJOLEARN_X_TABLE in x_dtype (`View::from(&table)`), and as a fit's
+/// `eval_set` X (`Options::keyword_array("eval_set", &table)`). Its descriptors are built once by [`Table::new`] and
+/// owned by the table; the numbers and codes stay the caller's slices (borrowed for `'a`), the texts are the cells
+/// laid out once. LIFETIME: every piece is lent for the one call (the borrow keeps them alive until it returns); the
+/// core copies what a fitted model keeps (the category map). Only GradientBoosting reads text and categorical columns
+/// (its `cat_features`); any other estimator refuses a column that is not numbers in words. Nothing here encodes,
+/// sorts, hashes, parses or shifts a value or a code.
+#[derive(Debug)]
+pub struct Table<'a> {
+    rows: usize,
+    columns: Vec<TableColumn<'a>>,
+    // the descriptors, kept at stable heap addresses the pieces and the table point at (read by the core only)
+    _descs: Vec<Box<sys::mojolearn_strided>>,
+    _blocks: Vec<Box<sys::mojolearn_column>>,
+    _pieces: Vec<sys::mojolearn_column>,
+    table: Box<sys::mojolearn_table>,
+}
+
+fn rank1(l: &Lent) -> sys::mojolearn_strided {
+    sys::mojolearn_strided {
+        data: if l.len == 0 { ptr::addr_of!(EMPTY_CELL).cast::<c_void>() } else { l.data },
+        dtype: l.dtype,
+        rank: 1,
+        unit: 0,
+        flags: 0,
+        count: 0,
+        extent0: l.len as i64,
+        extent1: 0,
+        extent2: 0,
+        extent3: 0,
+        extent4: 0,
+        extent5: 0,
+        extent6: 0,
+        extent7: 0,
+        stride0: l.size as i64,
+        stride1: 0,
+        stride2: 0,
+        stride3: 0,
+        stride4: 0,
+        stride5: 0,
+        stride6: 0,
+        stride7: 0,
+    }
+}
+
+/// The non-NULL address of a 0-row piece's buffer (never read: a 0-row piece has no element).
+static EMPTY_CELL: [u64; 1] = [0];
+
+fn blank_piece(kind: i64, feature: i64, rows: i64) -> sys::mojolearn_column {
+    sys::mojolearn_column {
+        kind,
+        feature,
+        rows,
+        flags: 0,
+        data: ptr::null(),
+        aux: ptr::null(),
+        text: ptr::null(),
+        offsets: ptr::null(),
+        itemsize: 0,
+        stride: 0,
+        count: 0,
+        reserved: 0,
+    }
+}
+
+impl<'a> Table<'a> {
+    /// The table of `rows` samples and these columns (X's column order), its descriptors built once (one per column; a
+    /// categorical's categories one more). A column of other rows is refused in words.
+    pub fn new(rows: usize, columns: Vec<TableColumn<'a>>) -> Result<Table<'a>> {
+        word(rows, "a table's rows")?;
+        if columns.is_empty() {
+            return Err(Error::adapter("ValueError", "a table needs at least one column"));
+        }
+        let mut descs: Vec<Box<sys::mojolearn_strided>> = Vec::new();
+        let mut blocks: Vec<Box<sys::mojolearn_column>> = Vec::new();
+        let mut pieces = Vec::with_capacity(columns.len());
+        // driver-loop: over the table's columns (one descriptor each)
+        for (j, c) in columns.iter().enumerate() {
+            if c.rows() != rows {
+                return Err(Error::adapter(
+                    "ValueError",
+                    format!("table column {j} holds {} rows; the table has {rows}", c.rows()),
+                ));
+            }
+            pieces.push(Table::piece(&c.kind, j as i64, &mut descs, &mut blocks)?);
+        }
+        let table = Box::new(sys::mojolearn_table {
+            rows: rows as i64,
+            cols: word(columns.len(), "a table's columns")?,
+            n_pieces: pieces.len() as i64,
+            pieces: pieces.as_ptr(),
+            flags: 0,
+            reserved: 0,
+        });
+        Ok(Table { rows, columns, _descs: descs, _blocks: blocks, _pieces: pieces, table })
+    }
+
+    fn piece(
+        kind: &ColumnKind,
+        feature: i64,
+        descs: &mut Vec<Box<sys::mojolearn_strided>>,
+        blocks: &mut Vec<Box<sys::mojolearn_column>>,
+    ) -> Result<sys::mojolearn_column> {
+        Ok(match kind {
+            ColumnKind::Numbers(l) => {
+                let d = Box::new(rank1(l));
+                let mut p = blank_piece(sys::MOJOLEARN_COLUMN_NUMBERS, feature, l.len as i64);
+                p.data = ptr::addr_of!(*d).cast::<c_void>();
+                descs.push(d);
+                p
+            }
+            ColumnKind::Texts(c) => {
+                let mut p = blank_piece(sys::MOJOLEARN_COLUMN_CELLS, feature, (c.offsets.len() - 1) as i64);
+                p.data = c.tags.as_ptr().cast::<c_void>();
+                p.aux = c.words.as_ptr().cast::<c_void>();
+                p.text = c.text.as_ptr().cast::<c_void>();
+                p.offsets = c.offsets.as_ptr();
+                p
+            }
+            ColumnKind::Codes { codes, flags, categories } => {
+                if matches!(**categories, ColumnKind::Codes { .. }) {
+                    return Err(Error::adapter(
+                        "ValueError",
+                        format!("table column {feature}'s categories are a categorical (give texts or numbers)"),
+                    ));
+                }
+                let block = Box::new(Table::piece(categories, feature, descs, blocks)?);
+                let d = Box::new(rank1(codes));
+                let mut p = blank_piece(sys::MOJOLEARN_COLUMN_CODES, feature, codes.len as i64);
+                p.flags = *flags;
+                p.data = ptr::addr_of!(*d).cast::<c_void>();
+                p.aux = ptr::addr_of!(*block).cast::<c_void>();
+                p.count = 1;
+                descs.push(d);
+                blocks.push(block);
+                p
+            }
+        })
+    }
+
+    /// Its rows.
+    pub fn rows(&self) -> usize {
+        self.rows
+    }
+
+    /// Its columns.
+    pub fn cols(&self) -> usize {
+        self.columns.len()
+    }
+
+    #[cfg(test)]
+    fn descriptor(&self) -> &sys::mojolearn_table {
+        &self.table
+    }
+}
+
+impl<'b, 'a: 'b> From<&'b Table<'a>> for View<'b> {
+    /// The table where X goes: x_dtype MOJOLEARN_X_TABLE, rows / cols the table's (header "A TABLE X").
+    fn from(t: &'b Table<'a>) -> View<'b> {
+        View {
+            data: ptr::addr_of!(*t.table).cast::<c_void>(),
+            rows: t.rows as i64,
+            cols: t.columns.len() as i64,
+            dtype: sys::MOJOLEARN_X_TABLE,
+            steps: 0,
+            matrix: false,
             _borrow: PhantomData,
         }
     }
@@ -1077,7 +1417,7 @@ impl<T: Element> Matrix<T> {
 
     /// A borrowed view of it (to pass it back to a method).
     pub fn view(&self) -> MatrixView<'_, T> {
-        MatrixView { data: &self.data, rows: self.rows, cols: self.cols, layout: Layout::RowMajor }
+        MatrixView { data: &self.data, rows: self.rows, cols: self.cols, layout: Layout::RowMajor, vector: false }
     }
 }
 
@@ -2271,16 +2611,28 @@ pub enum WarningCategory {
     Runtime,
     /// scikit-learn's `UndefinedMetricWarning`.
     UndefinedMetric,
+    /// scikit-learn's `DataConversionWarning` (an (n, 1) y raveled for a fit whose y is a vector).
+    DataConversion,
+    /// `DeprecationWarning` (a loaded file's: a .npy header's invalid escape sequence).
+    Deprecation,
+    /// numpy's `ComplexWarning`.
+    Complex,
+    /// Mojolearn's `NumericProfileSpeedWarning` (a numeric profile measured slower than fp32_v1 on this vendor).
+    NumericProfileSpeed,
     /// A category word this crate does not name.
     Other(i64),
 }
 
 impl WarningCategory {
-    fn from_word(word: i64) -> Self {
+    pub(crate) fn from_word(word: i64) -> Self {
         match word {
             sys::MOJOLEARN_NOTICE_CATEGORY_USER => WarningCategory::User,
             sys::MOJOLEARN_NOTICE_CATEGORY_RUNTIME => WarningCategory::Runtime,
             sys::MOJOLEARN_NOTICE_CATEGORY_UNDEFINED_METRIC => WarningCategory::UndefinedMetric,
+            sys::MOJOLEARN_NOTICE_CATEGORY_DATA_CONVERSION => WarningCategory::DataConversion,
+            sys::MOJOLEARN_NOTICE_CATEGORY_DEPRECATION => WarningCategory::Deprecation,
+            sys::MOJOLEARN_NOTICE_CATEGORY_COMPLEX => WarningCategory::Complex,
+            sys::MOJOLEARN_NOTICE_CATEGORY_NUMERIC_SPEED => WarningCategory::NumericProfileSpeed,
             other => WarningCategory::Other(other),
         }
     }
@@ -2291,6 +2643,10 @@ impl WarningCategory {
             WarningCategory::User => "UserWarning",
             WarningCategory::Runtime => "RuntimeWarning",
             WarningCategory::UndefinedMetric => "UndefinedMetricWarning",
+            WarningCategory::DataConversion => "DataConversionWarning",
+            WarningCategory::Deprecation => "DeprecationWarning",
+            WarningCategory::Complex => "ComplexWarning",
+            WarningCategory::NumericProfileSpeed => "NumericProfileSpeedWarning",
             WarningCategory::Other(_) => "Warning",
         }
     }
@@ -2386,6 +2742,8 @@ pub struct Estimator {
     /// Its use lock, made when a [`StateRef`] of it is first handed out ([`StateLock`]); empty until then.
     shared: OnceLock<StateLock>,
     warnings: Vec<Warning>,
+    /// The last fit call answered MOJOLEARN_NOTICED (check_noticed; read and cleared by collect_warnings).
+    noticed: Cell<bool>,
     /// The methods called by name on this estimator ([`Estimator::method_info`]): the core's words read ONCE per
     /// method name and kept (lane adapters-cost: was a CString and two C lookups by name per call). The estimator is
     /// used from one thread at a time (never Sync), so a RefCell suffices; its class is set before any call.
@@ -2400,15 +2758,29 @@ struct YArg {
     cols: i64,
     dtype: i64,
     classes: i64,
+    /// a dense y of rank 2 (View::matrix)
+    matrix: bool,
 }
 
 impl YArg {
     fn none() -> Self {
-        YArg { data: ptr::null(), rows: 0, cols: 0, dtype: 0, classes: 0 }
+        YArg { data: ptr::null(), rows: 0, cols: 0, dtype: 0, classes: 0, matrix: false }
     }
 
     fn view(v: View<'_>, classes: i64) -> Self {
-        YArg { data: v.data, rows: v.rows, cols: v.cols, dtype: v.dtype, classes }
+        YArg { data: v.data, rows: v.rows, cols: v.cols, dtype: v.dtype, classes, matrix: v.matrix }
+    }
+
+    /// y's dtype word for a FIT (ABI 15): MOJOLEARN_LAYOUT_Y_MATRIX or-ed in exactly when y is a dense matrix (rank 2,
+    /// one column included: MatrixView::new), never for a vector (a slice, a `&Vec`, MatrixView::vector, text, codes),
+    /// so a fit whose y is a vector raises scikit-learn's DataConversionWarning for an (n, 1) y as Python does
+    /// (MOJOLEARN_INPUT_Y_VECTOR). A lookup.
+    fn fit_dtype(&self) -> i64 {
+        if self.matrix && !self.data.is_null() {
+            self.dtype | sys::MOJOLEARN_LAYOUT_Y_MATRIX
+        } else {
+            self.dtype
+        }
     }
 
     /// A TEXT y (header "THE LABELS RULE": y_dtype MOJOLEARN_DTYPE_TEXT, y_rows values x y_cols 1, the packed buffer
@@ -2420,6 +2792,7 @@ impl YArg {
             cols: 1,
             dtype: sys::MOJOLEARN_DTYPE_TEXT,
             classes,
+            matrix: false,
         })
     }
 
@@ -2430,6 +2803,7 @@ impl YArg {
             cols: 1,
             dtype: sys::MOJOLEARN_DTYPE_I32,
             classes: word(classes, "the class count")?,
+            matrix: false,
         })
     }
 
@@ -2636,6 +3010,7 @@ impl Estimator {
             lock: kind_lock(false),
             shared: OnceLock::new(),
             warnings: Vec::new(),
+            noticed: Cell::new(false),
             methods: RefCell::new(Vec::new()),
             _one_thread_at_a_time: PhantomData,
         };
@@ -2647,8 +3022,14 @@ impl Estimator {
             unsafe { sys::mojolearn_member_capabilities(family, state, &mut mask, ptr::null_mut(), ptr::null_mut()) }
         });
         check("member_capabilities", rc)?; // on a refusal `est` is dropped here and its state freed
-        est.mask = mask;
+        // ABI 15: the mask carries MOJOLEARN_CALL_NOTICES (never a capability) while the new state holds a
+        // construction's warnings (a CausalLM's NumericProfileSpeedWarning): read once, now; the mask keeps the kind's
+        // capabilities only
+        est.mask = mask & !sys::MOJOLEARN_CALL_NOTICES;
         est.lock = kind_lock(mask & sys::MOJOLEARN_GIL_FREE != 0);
+        if mask & sys::MOJOLEARN_CALL_NOTICES != 0 {
+            est.read_notices()?;
+        }
         Ok(est)
     }
 
@@ -2715,7 +3096,8 @@ impl Estimator {
         check("member_free", rc)
     }
 
-    /// The warnings the last fit left, in Python's order and words.
+    /// The warnings the last fit left (before the first fit: the construction's or the load's), in Python's order and
+    /// words.
     pub fn warnings(&self) -> &[Warning] {
         &self.warnings
     }
@@ -2877,7 +3259,18 @@ impl Estimator {
         });
         check("model_load", rc)?;
         // owns the state from here; a loaded classifier's labels are the core's (it presents every output, ABI 14)
-        Estimator::adopt(name, family, state, Params::new(), false)
+        let mut est = Estimator::adopt(name, family, state, Params::new(), false)?;
+        est.load_warnings()?;
+        Ok(est)
+    }
+
+    /// ABI 15: a load's warnings (a .npy header's DeprecationWarning), read once after the load (one call when there
+    /// are none) into `warnings`; `adopt` read them already when the mask said so.
+    fn load_warnings(&mut self) -> Result<()> {
+        if self.warnings.is_empty() {
+            self.read_notices()?;
+        }
+        Ok(())
     }
 
     /// A FITTED estimator of the class a model file holds (ABI 11: the class the core answers for the loaded state,
@@ -2895,6 +3288,7 @@ impl Estimator {
         check("model_load", rc)?;
         let mut est = Estimator::adopt(Cow::Borrowed(c""), family, state, Params::new(), false)?;
         est.name = Cow::Owned(est.state_class()?);
+        est.load_warnings()?;
         Ok(est)
     }
 
@@ -2967,7 +3361,11 @@ impl Estimator {
             Some(o) => Packed::params(&o.keywords)?,
             None => Packed::empty(),
         };
-        let flags = (if partial { sys::MOJOLEARN_OP_PARTIAL_FIT } else { 0 }) | x.steps_flag();
+        // ABI 15: a whole fit (and a partial step) asks for its warnings (MOJOLEARN_CALL_NOTICES; MOJOLEARN_NOTICED read
+        // by collect_warnings) and marks a matrix y (YArg::fit_dtype)
+        let flags = (if partial { sys::MOJOLEARN_OP_PARTIAL_FIT } else { 0 }) | x.steps_flag() | sys::MOJOLEARN_CALL_NOTICES;
+        let y_dtype = yarg.fit_dtype();
+        self.noticed.set(false);
         let fit_output = if out.data.is_null() { 0 } else { info.fit_output };
         let (family, state) = (self.family, self.state);
         // a fit keyword may pass a nested estimator: its use lock is held with this state's
@@ -2989,7 +3387,7 @@ impl Estimator {
                     yarg.data,
                     yarg.rows,
                     yarg.cols,
-                    yarg.dtype,
+                    y_dtype,
                     w,
                     w_len,
                     w_dtype,
@@ -3010,7 +3408,7 @@ impl Estimator {
                 )
             }
         });
-        check("member_fit", rc)?;
+        self.check_noticed("member_fit", rc)?;
         self.collect_warnings()
     }
 
@@ -3040,10 +3438,20 @@ impl Estimator {
         let ptrs: Vec<*const c_void> = options.arrays.iter().map(|(_, v)| v.data).collect();
         let dtypes: Vec<i64> = options.arrays.iter().map(|(_, v)| v.dtype).collect();
         let extents: Vec<[i64; 2]> = options.arrays.iter().map(|(_, v)| [v.rows, v.cols]).collect();
-        let ranks: Vec<i64> = options.arrays.iter().map(|(_, v)| if v.cols > 1 { 2 } else { 1 }).collect();
+        // (lane forms-c: a Table, eval_set's X, is rank 2 rows x cols whatever its width, its dtype word
+        // MOJOLEARN_X_TABLE: capi/mojolearn_core.h "A TABLE X")
+        let ranks: Vec<i64> = options
+            .arrays
+            .iter()
+            .map(|(_, v)| if v.cols > 1 || v.dtype == sys::MOJOLEARN_X_TABLE { 2 } else { 1 })
+            .collect();
         let shapes: Vec<*const i64> = extents.iter().map(|e| e.as_ptr()).collect();
         let n = ptrs.len() as i64;
-        let flags = x.steps_flag() | if partial { sys::MOJOLEARN_OP_PARTIAL_FIT } else { 0 };
+        // ABI 15: the fit asks for its warnings and marks a matrix y, as fit_raw
+        let flags =
+            x.steps_flag() | (if partial { sys::MOJOLEARN_OP_PARTIAL_FIT } else { 0 }) | sys::MOJOLEARN_CALL_NOTICES;
+        let y_dtype = yarg.fit_dtype();
+        self.noticed.set(false);
         let (family, state) = (self.family, self.state);
         let rc = self.locked(&packed.nested, || {
             // SAFETY: as named_raw; the array block's five arrays hold n entries each, pointing at the caller's
@@ -3052,14 +3460,14 @@ impl Estimator {
             unsafe {
                 sys::mojolearn_member_call_named(
                     family, state, info.op, x.data, x.rows, x.cols, x.dtype, yarg.data, yarg.rows, yarg.cols,
-                    yarg.dtype, w, w_len, w_dtype, packed.n(), packed.keys(), packed.kinds(), packed.numbers(),
+                    y_dtype, w, w_len, w_dtype, packed.n(), packed.keys(), packed.kinds(), packed.numbers(),
                     packed.integers(), packed.texts(), packed.tuples(), packed.handles(), n, key_ptrs.as_ptr(),
                     ptrs.as_ptr(), ranks.as_ptr(), shapes.as_ptr(), dtypes.as_ptr(), 0, ptr::null(), ptr::null(),
                     ptr::null(), ptr::null(), flags, ptr::null_mut(), ptr::null_mut(),
                 )
             }
         });
-        check("member_call_named", rc)?;
+        self.check_noticed("member_call_named", rc)?;
         drop((keys, key_ptrs, ptrs, dtypes, extents, ranks, shapes));
         self.collect_warnings()
     }
@@ -3101,7 +3509,9 @@ impl Estimator {
         let f = self.fit_output_form(&info, &x, y.as_ref())?;
         if f.via_result {
             let yarg = Estimator::y_arg(&info, y)?;
-            let flags = (info.fit_output & sys::MOJOLEARN_QUERY_MASK) | x.steps_flag();
+            // (the fit asks for its warnings: MOJOLEARN_CALL_NOTICES, ABI 15)
+            let flags = (info.fit_output & sys::MOJOLEARN_QUERY_MASK) | x.steps_flag() | sys::MOJOLEARN_CALL_NOTICES;
+            self.noticed.set(false);
             let outputs = self.named_raw(info.op, flags, &x, &yarg, options, ptr::null_mut())?;
             self.collect_warnings()?;
             return labels_of(outputs);
@@ -3126,11 +3536,30 @@ impl Estimator {
         }
     }
 
+    /// The warnings of the fit just made: asked of a kind whose fits may leave some (MOJOLEARN_CAN_NOTICES) and of any
+    /// fit that answered MOJOLEARN_NOTICED (ABI 15: an (n, 1) y's DataConversionWarning, before the family's own).
     fn collect_warnings(&mut self) -> Result<()> {
         self.warnings.clear();
-        if self.mask & sys::MOJOLEARN_CAN_NOTICES == 0 {
-            return Ok(()); // a kind that leaves no warnings: no call
+        let noticed = self.noticed.replace(false);
+        if self.mask & sys::MOJOLEARN_CAN_NOTICES == 0 && !noticed {
+            return Ok(()); // a kind that leaves no warnings and a fit that left none: no call
         }
+        self.read_notices()
+    }
+
+    /// A call made with MOJOLEARN_CALL_NOTICES: its MOJOLEARN_NOTICED answer is success with warnings to read (kept in
+    /// `noticed` for collect_warnings), any other non-zero answer a refusal.
+    fn check_noticed(&self, what: &str, rc: i64) -> Result<()> {
+        if rc == sys::MOJOLEARN_NOTICED {
+            self.noticed.set(true);
+            return Ok(());
+        }
+        check(what, rc)
+    }
+
+    /// Appends the state's warnings (mojolearn_estimator_notice: a fit's, a construction's, a load's) to `warnings`:
+    /// one call for the count (none: that one call), two per warning.
+    fn read_notices(&mut self) -> Result<()> {
         let (family, state) = (self.family, self.state);
         let mut count = 0i64;
         let rc = self.locked(&[], || {
@@ -3495,7 +3924,9 @@ impl Estimator {
     /// query field; the fit is kept by the core as mojolearn_member_fit keeps it.
     pub(crate) fn fit_result(&mut self, info: MethodInfo, x: View<'_>, y: Option<Target<'_>>, options: Option<&Options<'_>>) -> Result<Outputs> {
         let yarg = Estimator::y_arg(&info, y)?;
-        let flags = (info.fit_output & sys::MOJOLEARN_QUERY_MASK) | x.steps_flag();
+        // (the fit asks for its warnings: MOJOLEARN_CALL_NOTICES, ABI 15)
+        let flags = (info.fit_output & sys::MOJOLEARN_QUERY_MASK) | x.steps_flag() | sys::MOJOLEARN_CALL_NOTICES;
+        self.noticed.set(false);
         let outputs = self.named_raw(sys::MOJOLEARN_OP_FIT, flags, &x, &yarg, options, ptr::null_mut())?;
         self.collect_warnings()?;
         Ok(outputs)
@@ -3558,7 +3989,12 @@ impl Estimator {
             }
         });
         let result = ResultHandle(result); // freed at the end, after the error text is read below
-        check("member_call_named", rc)?;
+        if flags & sys::MOJOLEARN_CALL_NOTICES != 0 {
+            // a fit's call (ABI 15): MOJOLEARN_NOTICED is success with warnings to read (collect_warnings)
+            self.check_noticed("member_call_named", rc)?;
+        } else {
+            check("member_call_named", rc)?;
+        }
         if result.0 == 0 {
             return Ok(Outputs::default());
         }
@@ -3652,7 +4088,7 @@ impl Estimator {
         let info = self.method_info(method)?;
         let dtype = T::DTYPE | layout_bit(x.layout);
         let out = OutBuf::of(x.data, x.rows, x.cols, dtype);
-        let view = View { data: out.data.cast_const(), rows: out.rows, cols: out.cols, dtype, steps: 0, _borrow: PhantomData };
+        let view = View { data: out.data.cast_const(), rows: out.rows, cols: out.cols, dtype, steps: 0, matrix: false, _borrow: PhantomData };
         self.call_raw(&info, &view, &YArg::none(), &out, Some(options), ptr::null_mut())
     }
 
@@ -4776,6 +5212,7 @@ impl<'a> From<&'a DateTimes> for View<'a> {
             cols: 1,
             dtype: sys::MOJOLEARN_DTYPE_DATETIME_NS,
             steps: 0,
+            matrix: false,
             _borrow: PhantomData,
         }
     }
@@ -4792,6 +5229,7 @@ impl<'a> View<'a> {
             cols: word(cols, "X's columns")?,
             dtype: sys::MOJOLEARN_DTYPE_C64,
             steps: 0,
+            matrix: false,
             _borrow: PhantomData,
         })
     }
@@ -6523,6 +6961,8 @@ mod ndarray_views {
                 cols: s.cols,
                 dtype: sys::MOJOLEARN_LAYOUT_STRIDED,
                 steps: 0,
+                // (a described array says its rank itself: rank 2 is a matrix y)
+                matrix: false,
                 _borrow: PhantomData,
             }
         }
@@ -6567,5 +7007,127 @@ mod ndarray_views {
         fn try_from(a: ndarray::ArrayView1<'a, T>) -> Result<Target<'a>> {
             View::try_from(a).map(Target::Numeric)
         }
+    }
+}
+
+/// THE TABLE X and today's C words (lane forms-c, ABI 15): the descriptors read back word by word as
+/// capi/mojolearn_core.h lays them out. None needs the core.
+#[cfg(test)]
+mod table_tests {
+    use super::*;
+
+    #[test]
+    fn a_table_is_its_descriptor_words() {
+        let nums = [1.5f64, 2.5, 3.5];
+        let codes = [1i8, -1, 0];
+        let table = Table::new(
+            3,
+            vec![
+                TableColumn::numbers(&nums),
+                TableColumn::texts(&[Some("red"), None, Some("blue")]),
+                TableColumn::categorical(&codes, TableColumn::texts(&[Some("x"), Some("yy")])),
+            ],
+        )
+        .unwrap();
+        let v = View::from(&table);
+        assert_eq!((v.dtype, v.rows, v.cols), (sys::MOJOLEARN_X_TABLE, 3, 3));
+        assert_eq!(sys::MOJOLEARN_X_TABLE, 8192);
+        let t = table.descriptor();
+        assert_eq!(v.data, ptr::addr_of!(*t).cast::<c_void>());
+        assert_eq!((t.rows, t.cols, t.n_pieces, t.flags, t.reserved), (3, 3, 3, 0, 0));
+        // SAFETY: the table's n_pieces pieces, alive with `table`
+        let pieces = unsafe { std::slice::from_raw_parts(t.pieces, 3) };
+
+        let n = &pieces[0];
+        assert_eq!((n.kind, n.feature, n.rows), (sys::MOJOLEARN_COLUMN_NUMBERS, 0, 3));
+        // SAFETY: a NUMBERS piece's data is its boxed rank-1 descriptor
+        let d = unsafe { &*n.data.cast::<sys::mojolearn_strided>() };
+        assert_eq!((d.data, d.dtype, d.rank, d.extent0, d.stride0), (nums.as_ptr().cast::<c_void>(), 1, 1, 3, 8));
+
+        let c = &pieces[1];
+        assert_eq!((c.kind, c.feature, c.rows, c.flags), (sys::MOJOLEARN_COLUMN_CELLS, 1, 3, 0));
+        // SAFETY: the CELLS buffers the column owns: 3 tags, 3 words, 4 offsets, 7 text bytes
+        let (tags, words, offsets, text) = unsafe {
+            (
+                std::slice::from_raw_parts(c.data.cast::<u8>(), 3),
+                std::slice::from_raw_parts(c.aux.cast::<i64>(), 3),
+                std::slice::from_raw_parts(c.offsets, 4),
+                std::slice::from_raw_parts(c.text.cast::<u8>(), 7),
+            )
+        };
+        assert_eq!(tags, &[3, 0, 3]);
+        assert_eq!(words, &[0, 0, 0]);
+        assert_eq!(offsets, &[0, 3, 3, 7]);
+        assert_eq!(text, b"redblue");
+
+        let k = &pieces[2];
+        assert_eq!((k.kind, k.feature, k.rows, k.flags, k.count), (sys::MOJOLEARN_COLUMN_CODES, 2, 3, 0, 1));
+        // SAFETY: a CODES piece's data is its codes' descriptor, aux its one category piece
+        let (kd, cat) = unsafe { (&*k.data.cast::<sys::mojolearn_strided>(), &*k.aux.cast::<sys::mojolearn_column>()) };
+        assert_eq!((kd.data, kd.dtype, kd.rank, kd.extent0, kd.stride0), (codes.as_ptr().cast::<c_void>(), 10, 1, 3, 1));
+        assert_eq!((cat.kind, cat.rows, cat.feature), (sys::MOJOLEARN_COLUMN_CELLS, 2, 2));
+        // SAFETY: the category piece's 3 offsets and 3 text bytes
+        let (off, txt) =
+            unsafe { (std::slice::from_raw_parts(cat.offsets, 3), std::slice::from_raw_parts(cat.text.cast::<u8>(), 3)) };
+        assert_eq!(off, &[0, 1, 3]);
+        assert_eq!(txt, b"xyy");
+    }
+
+    #[test]
+    fn one_based_and_unsigned_codes() {
+        let (codes, categories) = ([1u16, 2, 0], [10i64, 20]);
+        let table = Table::new(3, vec![TableColumn::categorical(&codes, TableColumn::numbers(&categories)).one_based()])
+            .unwrap();
+        // SAFETY: one piece, its descriptor and category piece alive with `table`
+        let (k, kd, cat) = unsafe {
+            let k = &*table.descriptor().pieces;
+            (k, &*k.data.cast::<sys::mojolearn_strided>(), &*k.aux.cast::<sys::mojolearn_column>())
+        };
+        assert_eq!((k.flags, kd.dtype, kd.stride0, cat.kind), (1, sys::MOJOLEARN_DTYPE_U16, 2, sys::MOJOLEARN_COLUMN_NUMBERS));
+    }
+
+    #[test]
+    fn a_table_of_mismatched_columns_is_refused() {
+        assert!(Table::new(2, vec![TableColumn::numbers(&[1.0f32])]).is_err());
+        assert!(Table::new(1, Vec::new()).is_err());
+        let codes = [0i32];
+        let nested = TableColumn::categorical(&codes, TableColumn::texts(&[Some("a")]));
+        assert!(Table::new(1, vec![TableColumn::categorical(&codes, nested)]).is_err());
+    }
+
+    #[test]
+    fn y_matrix_marks_a_matrix_y_only() {
+        let y = [1.0f64, 2.0];
+        let vector = YArg::view(View::from(&y[..]), 0);
+        let matrix = YArg::view(MatrixView::new(&y, 2, 1).unwrap().into(), 0);
+        assert_eq!(vector.fit_dtype(), sys::MOJOLEARN_DTYPE_F64);
+        assert_eq!(matrix.fit_dtype(), sys::MOJOLEARN_DTYPE_F64 | sys::MOJOLEARN_LAYOUT_Y_MATRIX);
+    }
+
+    #[test]
+    fn notice_categories_are_named() {
+        let names: Vec<&str> = (1..=7).map(|w| WarningCategory::from_word(w).as_str()).collect();
+        assert_eq!(
+            names,
+            [
+                "UserWarning",
+                "RuntimeWarning",
+                "UndefinedMetricWarning",
+                "DataConversionWarning",
+                "DeprecationWarning",
+                "ComplexWarning",
+                "NumericProfileSpeedWarning"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_sparse_matrix_carries_its_counts() {
+        let (indptr, indices, data) = ([0i64, 1, 3], [2i64, 0, 1], [1.0f64, 2.0, 3.0]);
+        let s = SparseMatrix::csr(2, 3, &indptr, &indices, Some(&data[..])).unwrap().canonical();
+        // SAFETY: the descriptor's fifteen words (repr(C): the twelve, then the three counts)
+        let words = unsafe { std::slice::from_raw_parts(s.descriptor().cast::<i64>(), 15) };
+        assert_eq!(words[10], sys::MOJOLEARN_SPARSE_COUNTED | sys::MOJOLEARN_SPARSE_CANONICAL);
+        assert_eq!(&words[12..], &[3, 3, 3]);
     }
 }
