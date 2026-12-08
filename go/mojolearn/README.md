@@ -90,7 +90,19 @@ first call returns an `ImportError` naming both.
 - `Save` copies each fitted block (and a classifier's classes) once into Go bytes; `Restore<Estimator>` hands them
   back where they are. `MarshalBinary` / `WriteFile` give the model file the Python package's `save` writes, built
   by the library; `Load<Estimator>` / `Load<Estimator>File` read it back (one copy: the file's bytes).
-- A `CSR` sparse matrix is passed as one descriptor over its three slices: nothing is copied.
+- A `CSR` sparse matrix is passed as one descriptor over its three slices (with their lengths, so the library
+  refuses a short slice in words): nothing is copied.
+- A table X (text and categorical columns) is a `*Table` of `TableColumn`s, given wherever X goes (and as a fit's
+  `eval_set` X): `NumbersColumn(data)` lends its slice by pointer, `TextsColumn(values, missing)` is laid out once
+  per call (a tag and a word per row, the texts' bytes back to back, their offsets), and `Categorical(codes,
+  categories)` (codes from 0, negative missing; `CategoricalOneBased` for codes from 1) lends its codes by pointer
+  with its categories as one `TextsColumn` or `NumbersColumn`. Only GradientBoosting reads text and categorical
+  columns (its `cat_features`); any other estimator refuses them in words. Lifetime: every column is lent for the one
+  call, pinned until it returns; the library copies what a fitted model keeps (its category map), so the table may
+  be changed or dropped once the call has returned.
+- A y made by `Vector` is a vector; any other `Matrix` of one column is an (n, 1) matrix, which a fit whose y is a
+  vector ravels with a `DataConversionWarning` in `Warnings()`, as scikit-learn does. `Warnings()` also holds a
+  construction's or a load's warnings until the first fit.
 - `Texts` (and `Labels`) are copied once per call into one buffer of NUL-ended values; `Integers` is passed where
   it is.
 
