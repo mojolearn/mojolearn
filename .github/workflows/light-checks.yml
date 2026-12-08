@@ -32,7 +32,9 @@ jobs:
         run: python3 tools/source_hygiene_check.py
       - name: Every sabotage arm applies, is registered and has its runner
         # lane arms-reapply (2026-12-02): an arm that cannot apply is a verify lane that cannot fail
-        run: python3 tools/sabotage_patches_apply_check.py && python3 tools/coverage_sabotage.py apply-check
+        # (lane verify-in-core: coverage_sabotage.py, the old harness's arm runner, is deleted; the native arms run
+        # through tools/ops/native_fault_runner.py)
+        run: python3 tools/sabotage_patches_apply_check.py
       - name: No fixture shrunk below its declared floor
         # A floor recorded in prose is not a floor: on 2026-09-16 one was
         # written down, overridden by the next lane and then recorded as kept
@@ -61,7 +63,7 @@ jobs:
       - name: Scheduler and checkpoint regressions (CPU only, no bindings)
         run: |
           /tmp/yaml-venv/bin/pip install --quiet pytest==8.3.5 numpy==2.2.6
-          /tmp/yaml-venv/bin/python -m pytest -q tools/test_mac_slot.py tools/test_identity_runtime.py tools/test_algorithm_scope.py tools/test_cpu_identity_gate.py tools/test_backend_control.py tools/test_gate_scope.py tools/test_logical_shard_identity.py tools/test_release_measurement_smoke.py tools/test_lane_select.py::test_runtime_controls_do_not_trigger_numerical_sweep tools/test_lane_select.py::test_the_selector_is_not_imported_by_what_it_selects tools/test_check_light_release.py
+          /tmp/yaml-venv/bin/python -m pytest -q tools/test_mac_slot.py tools/test_algorithm_scope.py tools/test_backend_control.py tools/test_gate_scope.py tools/test_logical_shard_identity.py tools/test_release_measurement_smoke.py tools/test_check_light_release.py
       - name: Every lane is accounted for, and no public algorithm is laneless
         # Three lanes added since v0.8.8 were in NEITHER the shipped table nor
         # PUBLIC_PENDING_LANES on 2026-09-20. Each mechanism refused them for
@@ -75,13 +77,11 @@ jobs:
         # python3 they report themselves SKIPPED and the step still passes,
         # which is a check quietly not running. --self-test runs first, for
         # the same reason it does above.
+        # (lane verify-in-core, 2026-12-08: the old harness's lane accounting, coverage declarations and sabotage
+        # coverage are deleted with it; the core verify's coverage is tools/ops/api_coverage_audit.py and
+        # gen_verify_table's coverage rows)
         run: |
-          /tmp/yaml-venv/bin/python tools/lane_accounting.py --self-test
-          /tmp/yaml-venv/bin/python tools/lane_accounting.py --check
-          /tmp/yaml-venv/bin/python -m pytest -q \
-            tools/test_verify_coverage_declared.py::test_every_record_lane_has_a_fault_on_each_applicable_side \
-            tools/test_verify_coverage_declared.py::test_public_cnn_and_optimizer_lanes_have_faults_and_published_references \
-            tools/test_coverage_sabotage.py tools/test_sabotage_prebuild.py \
+          /tmp/yaml-venv/bin/python -m pytest -q tools/test_sabotage_prebuild.py \
             tools/tests/test_wheel_verify_smoke.py::SideStates
       - name: Tiny verifier rejects faults and endpoint inventory is current
         # Source inspection and comparator tests only; no GPU, fits or timing.

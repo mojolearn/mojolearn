@@ -119,11 +119,8 @@ def assemble(base, python_root, version, out, allow_alpha_final_version=False, s
             replacements[name] = source.read_bytes()
     require('mojolearn/__init__.py' in replacements and 'mojolearn/_backend.py' in replacements,
             'incomplete Python source tree')
-    generated = {'mojolearn/_identity_break.py': 'tools/identity_break.py',
-                 'mojolearn/_identity_trace_diff.py': 'tools/identity_trace_diff.py'}
-    # The expansion lanes' identity lanes, loaded by the harness copy beside it.
-    generated.update({f'mojolearn/_identity_lane_{p.stem}.py': f'tools/identity_lanes/{p.name}'
-                      for p in sorted((python_root.parent / 'tools' / 'identity_lanes').glob('*.py'))})
+    # (lane verify-in-core, 2026-12-08: the identity harness and its lane modules are deleted; none ships)
+    generated = {'mojolearn/_identity_trace_diff.py': 'tools/identity_trace_diff.py'}
     if source_commit is not None:
         for name, source in generated.items():
             replacements[name] = (python_root.parent / source).read_bytes()

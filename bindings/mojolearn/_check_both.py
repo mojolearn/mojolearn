@@ -366,18 +366,17 @@ def side_environment(ml, side, describe_device=None, cpu_model=None):
                binaries=_binary_set(report, side))
     if side == "gpu":
         if describe_device is None:
-            from ._verify import describe_device
+            # (lane verify-in-core: the old verify's device label went with _verify.py; a label only, never read
+            # by the verdict)
+            describe_device = lambda: report.get("gpu_arch") or report.get("vendor")
         env.update(vendor=report.get("vendor"), gpu_arch=report.get("gpu_arch"),
                    code_kind=report.get("code_kind"), device=describe_device())
     else:
         if cpu_model is None:
-            try:
-                from ._verify_all import load_harness
-                cpu_model = load_harness().cpu_model
-            except Exception:
-                # an install without the harness still names the side; the
-                # model string is a label and nothing in the verdict reads it
-                cpu_model = lambda: None
+            # (lane verify-in-core: the old harness's cpu_model went with it; the model string is a label and
+            # nothing in the verdict reads it)
+            import platform
+            cpu_model = lambda: platform.processor() or None
         asked = os.environ.get("MOJOLEARN_CPU_THREADS", "").strip()
         try:
             available = len(os.sched_getaffinity(0))

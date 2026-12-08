@@ -918,13 +918,9 @@ fi
 rm -f "$PKG/_identity_trace_diff.py" "$PKG/_identity_break.py"
 rm -rf "$PKG/identity_columns"
 cp "$here/tools/identity_trace_diff.py" "$PKG/_identity_trace_diff.py"
-cp "$here/tools/identity_break.py" "$PKG/_identity_break.py"
-# The expansion lanes' identity lanes (lane/algos-prep, 2026-09-27): the
-# harness copy loads `_identity_lane_<lane>.py` beside itself.
+# (lane verify-in-core, 2026-12-08: tools/identity_break.py and tools/identity_lanes/*.py are deleted; verification
+# runs in the core verify only, so no harness copy ships)
 rm -f "$PKG"/_identity_lane_*.py
-for f in "$here"/tools/identity_lanes/*.py; do
-    cp "$f" "$PKG/_identity_lane_$(basename "$f")"
-done
 python3 "$here/tools/verification_ctr_payload.py" --output "$PKG/verify_reference/ctr_models" || exit 1
 RECORD=$(python3 bindings/mojolearn/host_surface.py --training-gpu-column-record) || exit 1
 mkdir -p "$PKG/identity_columns/$RECORD"

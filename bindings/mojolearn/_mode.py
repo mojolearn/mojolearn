@@ -621,7 +621,7 @@ class CheckMixin:
         """
         # Loaded here, on the first call only: nothing of the check is
         # imported with the package or touched by fit/predict/transform.
-        from ._verify_check import check, format_check
+        from ._check import check, format_check
         result = check(self, X, method=method, fit=fit)
         print(format_check(result))
         return result
