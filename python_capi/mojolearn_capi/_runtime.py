@@ -1850,9 +1850,12 @@ def _nest_flat(fields):
     paths = fields.get("@nesting")
     if paths is None:
         return out
-    paths = [str(p) for p in paths]
-    forms = list(fields.get("@nesting_forms") or ())
-    counts = list(fields.get("@nesting_counts") or ())
+    # (adapters3, W6-3: a field of one item the core declares rank 0 reads as that one item: a list of one here)
+    def items(v):
+        return [v] if isinstance(v, (str, int, float)) else list(v if v is not None else ())
+    paths = [str(p) for p in items(paths)]
+    forms = items(fields.get("@nesting_forms"))
+    counts = items(fields.get("@nesting_counts"))
     for path, form, count in sorted(zip(paths, forms, counts), key=lambda t: -t[0].count(".")):
         parent, key = None, None
         node = out
@@ -2297,12 +2300,15 @@ class _Method:
                  # whose values travel in the array block; nn3b (2): the outputs a RESULT may leave out
                  "array_kw", "absent",
                  # parity-classic W4 (lane parity): {list keyword: the schema's refusal when it holds not one tuple}
-                 "array_one")
+                 "array_one",
+                 # adapters3 (wire6 W6-3): a RESULT method of python_result "flat_dict" that is no admission
+                 # (Sequential.layers): every field read, the dotted names and @nesting as Python's value (_nest_flat)
+                 "flat")
 
     def __init__(self, estimator, name, shape, outputs=(), protocol=None, output_key=None, x_optional=False,
                  read_all=False, nested=None, result_object=None, xdtype=None, admit=False, arrays=(),
                  arrays_named=False, out_specs=(), texts=None, states=None, rank3=False, sparse_out=False,
-                 array_kw=None, absent=(), array_one=None):
+                 array_kw=None, absent=(), array_one=None, flat=False):
         """`outputs`: the names of a RESULT method's output fields, in the manifest's order; `protocol`: 'len',
         'iter', 'getitem' or 'call' for a method offered as Python's protocol; `output_key`: the key the old surface
         returns the output under (a dict of one entry); `x_optional`: X may be left out (a splitter's split).
@@ -2342,6 +2348,7 @@ class _Method:
         self.array_kw = dict(array_kw or {})
         self.array_one = dict(array_one or {})
         self.absent = frozenset(absent)
+        self.flat = flat
         # several outputs come back as one named tuple (tuple unpacking and attribute access), made once here
         self.result_type = (collections.namedtuple("%s_%s_result" % (estimator, name.strip("_")), self.outputs,
                                                    rename=True) if len(self.outputs) > 1 else None)
@@ -3491,7 +3498,7 @@ class _Estimator:
                     notes = _result_warnings(result.value)
                 if not result.value:
                     fields = {}
-                elif slot.read_all or slot.nested:
+                elif slot.read_all or slot.nested or slot.flat:
                     # the names the RESULT gives (mojolearn_result_count / _name), in its order
                     fields = {name: _result_field(result.value, name) for name in _result_names(result.value)}
                 elif slot.absent:
@@ -3517,6 +3524,9 @@ class _Estimator:
         if found:
             for message, category in found:
                 warnings.warn(message, category, stacklevel=3)
+        if slot.flat:
+            # adapters3 (wire6 W6-3): the core's dotted fields and declared nesting (Sequential.layers: a list of tuples)
+            return _nest_flat(fields)
         if slot.states or slot.texts:
             # lane wire-gen (lm1 G2 / G3, wire-core contract A3.5): a state output's (family, handle) wrapped as an
             # object of its class; a "text" output decoded into the Python value it encodes
@@ -4802,6 +4812,12 @@ def _result_field(result, name):
             if rc:
                 _raise("result_get", rc)
         values = _texts_of(buf.raw[:n])
+        # adapters3 (wire6 W6-3): a TEXT field of rank 0 (mojolearn_result_shape) is ONE str (Sequential.layers' layer
+        # name), the core's declared form; any other rank the array of str
+        rank = c_int64(-1)
+        shape = (c_int64 * RANK_MAX)()
+        if _result_shape(result, key, byref(rank), shape) == 0 and rank.value == 0:
+            return values[0] if values else ""
         return _np.asarray(values, dtype=object) if _np is not None else values
     if dtype.value == DTYPE_NONE:
         return None  # ABI 11: a field whose value is Python's None

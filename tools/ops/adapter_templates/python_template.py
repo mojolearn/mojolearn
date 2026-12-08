@@ -1634,6 +1634,9 @@ def slot_lines(e, m):
         extra.append("read_all=True")
     if m.get("nested_result"):
         extra.append("nested=%r" % m["nested_result"])
+    if m.get("python_result") == "flat_dict" and not is_admit(m) and any(o.get("named") for o in m.get("outputs", [])):
+        # adapters3 (wire6 W6-3): Sequential.layers: the RESULT's dotted fields and @nesting as Python's value
+        extra.append("flat=True")
     if m.get("protocol"):
         extra.append("protocol=%r" % m["protocol"])
     if m.get("output_key"):
