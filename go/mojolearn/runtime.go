@@ -3937,6 +3937,20 @@ type function struct {
 	// byKey: the outputs that are one RESULT field per key (adapters4, genfix4 G4-1; generated from the manifest's
 	// "fields_by_key"): every RESULT field no output names goes into that output's Fields
 	byKey []string
+	// follows: output name -> the input whose float64 dtype it is allocated in (adapters4, wire6 W6-6: matmul's
+	// product; generated from the manifest's "dtype_follows")
+	follows map[string]string
+}
+
+// followsF64: the input named `input` is present and float64 (its dtype word's low byte), among the call's arrays (a
+// scan of the call's few arrays, once per followed output).
+func (f *function) followsF64(input string, names []string, dtypes []C.int64_t) bool {
+	for i, n := range names {
+		if n == input {
+			return dtypes[i]&255 == C.MOJOLEARN_DTYPE_F64
+		}
+	}
+	return false
 }
 
 // isByKey: output name is one of the function's fields-by-key outputs (a handful of names at most).
@@ -4034,6 +4048,7 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 	}
 	defer p.free()
 	var akeys []*C.char
+	var anames []string // the present arrays' names, beside akeys (adapters4: a followed input's dtype)
 	var adata []unsafe.Pointer
 	var aranks, adtypes []C.int64_t
 	var ashapes []*C.int64_t
@@ -4066,6 +4081,7 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 		}
 		v.pinTo(&p.pin)
 		akeys = append(akeys, p.cstring(a.name))
+		anames = append(anames, a.name)
 		adata = append(adata, v.ptr)
 		aranks = append(aranks, C.int64_t(len(extents)))
 		ashapes = append(ashapes, shape)
@@ -4142,6 +4158,26 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 					int64(sdtypes[k]), count))
 			}
 			a = dst
+		} else if follow, ok := f.follows[f.names[k]]; ok && f.followsF64(follow, anames, adtypes) {
+			// adapters4 (wire6 W6-6): matmul's product in a's dtype when a is float64 (the core refuses a float32
+			// product of float64 inputs); its extents the core's
+			sdtypes[k] = C.MOJOLEARN_DTYPE_F64
+			if sranks[k] <= 2 {
+				rows, cols := int64(1), int64(1)
+				if sranks[k] >= 1 {
+					rows = int64(s[0])
+				}
+				if sranks[k] == 2 {
+					cols = int64(s[1])
+				}
+				a, dv, err = newMatrixOf(Float64, rows, cols)
+			} else {
+				extents := make([]int, sranks[k])
+				for i := range extents {
+					extents[i] = int(s[i])
+				}
+				a, dv, err = newTensorOf(Float64, extents)
+			}
 		} else if sranks[k] <= 2 {
 			rows, cols := int64(1), int64(1)
 			if sranks[k] >= 1 {

@@ -1595,6 +1595,9 @@ def function_lines(f, scope_names, scope):
     out.append("inline %s %s(%s) {" % (ret, name, ", ".join(params)))
     # adapters4 (genfix4 G4-1): an output of one RESULT field per key (Outputs::fields)
     by_key = (", {%s}" % ", ".join(cstr(n) for n in f["by_key_outputs"])) if f["by_key_outputs"] else ""
+    if f["follows"]:
+        # adapters4 (wire6 W6-6): an output allocated in its input's dtype when that is float64 (matmul's product)
+        by_key = "%s, {%s}" % (by_key or ", {}", ", ".join("{%s, %s}" % (cstr(o), cstr(i)) for o, i in f["follows"]))
     out.append("    static const detail::FunctionTable table(%s%s);  // found once per process" % (cstr(f["path"]),
                                                                                                 by_key))
     if filled:

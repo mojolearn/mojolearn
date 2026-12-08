@@ -1869,10 +1869,12 @@ def function_rs(f, ind, names):
             "%s        self.call.run(&%s)" % (pad, cell),
             "%s    }" % pad,
             "%s}" % pad, "",
-            # adapters4 (genfix4 G4-1): an output of one RESULT field per key (FunctionOutput::Fields)
-            ("%sstatic %s: FunctionCell = FunctionCell::with_by_key(%s, &[%s]);" % (
-                pad, cell, c_lit(f["path"]), ", ".join(c_lit(n) for n in f["by_key_outputs"]))
-             if f["by_key_outputs"] else
+            # adapters4: an output of one RESULT field per key (genfix4 G4-1, FunctionOutput::Fields) or one allocated
+            # in its input's float64 dtype (wire6 W6-6, matmul's product)
+            ("%sstatic %s: FunctionCell = FunctionCell::shaped(%s, &[%s], &[%s]);" % (
+                pad, cell, c_lit(f["path"]), ", ".join(c_lit(n) for n in f["by_key_outputs"]),
+                ", ".join("(%s, %s)" % (c_lit(o), c_lit(i)) for o, i in f["follows"]))
+             if f["by_key_outputs"] or f["follows"] else
              "%sstatic %s: FunctionCell = FunctionCell::new(%s);" % (pad, cell, c_lit(f["path"]))), ""]
     return out
 

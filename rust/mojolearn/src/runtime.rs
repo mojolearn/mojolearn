@@ -4880,19 +4880,24 @@ pub(crate) struct FunctionCell {
     /// adapters4 (genfix4 G4-1): the outputs that are one RESULT field per key (generated from the manifest's
     /// "fields_by_key"; empty for most functions)
     by_key: &'static [&'static CStr],
+    /// adapters4 (wire6 W6-6): (output, input) of an output allocated in its input's dtype when that is float64
+    /// (matmul's product; generated from the manifest's "dtype_follows")
+    follows: &'static [(&'static CStr, &'static CStr)],
     meta: OnceLock<Result<FunctionMeta>>,
 }
 
 impl FunctionCell {
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a method or attribute
     pub(crate) const fn new(path: &'static CStr) -> Self {
-        FunctionCell { path, by_key: &[], meta: OnceLock::new() }
+        FunctionCell { path, by_key: &[], follows: &[], meta: OnceLock::new() }
     }
 
-    /// A function with outputs of one RESULT field per key (adapters4, genfix4 G4-1: read_h5ad's elements).
+    /// A function with outputs of one RESULT field per key (adapters4, genfix4 G4-1: read_h5ad's elements) or outputs
+    /// that follow an input's float64 dtype (wire6 W6-6: matmul's product).
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest has such an output
-    pub(crate) const fn with_by_key(path: &'static CStr, by_key: &'static [&'static CStr]) -> Self {
-        FunctionCell { path, by_key, meta: OnceLock::new() }
+    pub(crate) const fn shaped(path: &'static CStr, by_key: &'static [&'static CStr],
+                               follows: &'static [(&'static CStr, &'static CStr)]) -> Self {
+        FunctionCell { path, by_key, follows, meta: OnceLock::new() }
     }
 
     fn get(&self) -> Result<&FunctionMeta> {
@@ -5228,6 +5233,19 @@ impl<'a> FunctionCall<'a> {
             }
         });
         check("function_outputs", rc)?;
+        if !cell.follows.is_empty() {
+            // adapters4 (wire6 W6-6): matmul's product in a's dtype when a is float64 (the core refuses a float32
+            // product of float64 inputs): a scan of the call's few arrays per followed output
+            for ((name, _), slot) in meta.outputs.iter().zip(out_dtypes.iter_mut()) {
+                if let Some((_, input)) = cell.follows.iter().find(|(o, _)| *o == name.as_c_str()) {
+                    let f64_input = self.arrays.iter().zip(&dtypes)
+                        .any(|((k, _), &d)| k.as_ref() == *input && d & 255 == sys::MOJOLEARN_DTYPE_F64);
+                    if f64_input && *slot >= 0 {
+                        *slot = sys::MOJOLEARN_DTYPE_F64;
+                    }
+                }
+            }
+        }
         // one buffer per array output whose extents the inputs give; a data-sized one is kept in the RESULT. Each
         // output's (kind, rank, extents, dtype) is read by iteration (no index can fall outside the four arrays, which
         // are n_out, n_out * RANK_MAX and n_out long).
@@ -5381,7 +5399,7 @@ pub fn check_result_object(class: &str) -> Result<Outputs> {
 pub fn call_function(path: &str, arrays: &[(&str, ArrayRef<'_>)], values: &[(&str, Value)]) -> Result<Outputs> {
     let path = c_string(path, "a function path")?;
     let meta = find_function(&path)?;
-    let cell = FunctionCell { path: c"", by_key: &[], meta: OnceLock::new() };
+    let cell = FunctionCell { path: c"", by_key: &[], follows: &[], meta: OnceLock::new() };
     let _ = cell.meta.set(Ok(meta));
     let mut call = FunctionCall::new();
     for (k, a) in arrays {

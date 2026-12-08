@@ -780,6 +780,10 @@ def function_spec(f):
     params = f["public_params"]
     # adapters4 (genfix4 G4-1): an output of one RESULT field per key (a containers.Map: Model.call_function_all)
     by_key = (", 'by_key', {%s}" % m_cellstr(f["by_key_outputs"])) if f["by_key_outputs"] else ""
+    if f["follows"]:
+        # adapters4 (wire6 W6-6): {output; input} pairs, the output allocated as double when its input is double
+        by_key += ", 'follows', {{%s}}" % "; ".join(
+            ", ".join(m_str(x) for x in row) for row in ([o for o, _ in f["follows"]], [i for _, i in f["follows"]]))
     return ("struct('positional', {%s}, 'array_names', {%s}, 'array_ranks', %s, 'array_lists', logical(%s), "
             "'array_named', logical(%s), 'param_names', {%s}, 'param_types', {%s}, 'output_names', {%s}%s)" % (
                 m_cellstr(f["positional"]), m_cellstr([a["name"] for a in arrays]),

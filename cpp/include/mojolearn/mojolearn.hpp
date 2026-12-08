@@ -3859,8 +3859,11 @@ class FunctionTable {
 public:
     /// `by_key` (adapters4, genfix4 G4-1; generated from the manifest's "fields_by_key"): the outputs that are one
     /// RESULT field per key; every RESULT field no output names goes into that output's `fields`.
-    explicit FunctionTable(const char *path, std::initializer_list<const char *> by_key = {})
-        : by_key_(by_key.begin(), by_key.end()) {
+    /// `follows` (adapters4, wire6 W6-6; the manifest's "dtype_follows"): (output, input) of an output allocated in its
+    /// input's dtype when that is float64 (matmul's product).
+    explicit FunctionTable(const char *path, std::initializer_list<const char *> by_key = {},
+                           std::initializer_list<std::pair<const char *, const char *>> follows = {})
+        : by_key_(by_key.begin(), by_key.end()), follows_(follows.begin(), follows.end()) {
         check_library();
         check(mojolearn_function_find(path, &id_), "function_find");
         std::int64_t n_params = 0, n_arrays = 0, n_outputs = 0, devices = 0, modes = 0, flags = 0;
@@ -3978,6 +3981,17 @@ private:
                 out_dtypes[k] = mine->dtype();
                 continue;
             }
+            for (const auto &fw : follows_) {
+                // adapters4 (wire6 W6-6): matmul's product in a's dtype when a is float64 (the core refuses a float32
+                // product of float64 inputs); a scan of the call's few arrays
+                if (e.name != fw.first) continue;
+                for (std::size_t i = 0; i < n_arrays; ++i) {
+                    if (arrays[i].present() && fw.second == names[i] &&
+                        (arrays[i].dtype() & 255) == MOJOLEARN_DTYPE_F64) {
+                        out_dtypes[k] = MOJOLEARN_DTYPE_F64;
+                    }
+                }
+            }
             e.array = AnyArray(out_dtypes[k], out_ranks[k], s);
             dsts[k] = e.array.raw();
         }
@@ -4036,6 +4050,7 @@ private:
     std::vector<std::string> names_;
     std::vector<std::int64_t> kinds_;
     std::vector<std::string> by_key_;  // the fields-by-key outputs (adapters4, genfix4 G4-1)
+    std::vector<std::pair<std::string, std::string>> follows_;  // (output, input) (adapters4, wire6 W6-6)
 };
 
 } // namespace detail

@@ -1474,6 +1474,10 @@ def function_go(names, f):
     # output of one RESULT field per key ("fields_by_key", dtype "as_item") is read into its Fields (`byKey`)
     lists = bool(f["item_list_outputs"])
     by_key = ", byKey: []string{%s}" % ", ".join(go_str(n) for n in f["by_key_outputs"]) if f["by_key_outputs"] else ""
+    if f["follows"]:
+        # adapters4 (wire6 W6-6): an output allocated in its input's dtype when that is float64 (matmul's product)
+        by_key += ", follows: map[string]string{%s}" % ", ".join("%s: %s" % (go_str(o), go_str(i))
+                                                                for o, i in f["follows"])
     out = ["var %s = &function{path: %s%s%s}" % (var, go_str(f["path"]), ", lists: true" if lists else "", by_key), "",
            "// %s is %s: %s" % (go, f["path"], sentence(f["doc"]))]
     if docs:

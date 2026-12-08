@@ -3012,6 +3012,9 @@ static void cmd_function_call(ML_ARGS) {
     const mxArray *akeys_in = prhs[5], *arrays = prhs[6], *ranks_in = prhs[7];
     /* adapters4 (genfix4 G4-1): an optional 9th argument, the outputs of one RESULT field per key (a cellstr) */
     const mxArray *by_key = nrhs > 8 && mxIsCell(prhs[8]) ? prhs[8] : NULL;
+    /* adapters4 (wire6 W6-6): an optional 10th argument, {output; input} pairs (a 2 x n cell) of an output allocated in
+     * its input's dtype when that is float64 (matmul's product) */
+    const mxArray *follows = nrhs > 9 && mxIsCell(prhs[9]) && mxGetM(prhs[9]) == 2 ? prhs[9] : NULL;
     size_t na = mxIsCell(arrays) ? mxGetNumberOfElements(arrays) : 0;
     if ((na > 0 && (!mxIsCell(akeys_in) || mxGetNumberOfElements(akeys_in) != na)) ||
         (na > 0 && mxGetNumberOfElements(ranks_in) != na)) {
@@ -3072,6 +3075,14 @@ static void cmd_function_call(ML_ARGS) {
         if (okind[k] != MOJOLEARN_OUTPUT_KIND_ARRAY || sdtypes[k] < 0 || sranks[k] > 2 || sranks[k] < 0 ||
             (sranks[k] > 0 && s[0] < 0) || (sranks[k] > 1 && s[1] < 0) || !ml_direct(sdtypes[k])) {
             continue;  /* kept in the RESULT, read out after the call */
+        }
+        for (size_t j = 0; follows != NULL && j < mxGetN(follows); j++) {
+            /* adapters4 (wire6 W6-6): the product in a's dtype when a is float64 (a scan of the call's few arrays) */
+            if (strcmp(ml_text(mxGetCell(follows, (mwIndex)(2 * j)), "a followed output"), oname[k]) != 0) continue;
+            const char *input = ml_text(mxGetCell(follows, (mwIndex)(2 * j + 1)), "a followed input");
+            for (size_t i = 0; i < na; i++) {
+                if (!strcmp(akeys[i], input) && (adtypes[i] & 255) == MOJOLEARN_DTYPE_F64) sdtypes[k] = MOJOLEARN_DTYPE_F64;
+            }
         }
         mwSize dims[2];
         (void)ml_dims_of(sranks[k], s, dims);

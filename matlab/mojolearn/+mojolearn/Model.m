@@ -675,7 +675,13 @@ classdef Model < handle
             end
             vtypes = mojolearn.Model.types_of(vkeys, spec.param_names, spec.param_types);
             vvals = cellfun(@(v) mojolearn.Model.core_value(v), vvals, 'UniformOutput', false);
-            if isfield(spec, 'by_key') && ~isempty(spec.by_key)
+            if isfield(spec, 'follows') && ~isempty(spec.follows)
+                % adapters4 (wire6 W6-6): {output; input} pairs: the output in the input's dtype when that is double
+                by_key = {};
+                if isfield(spec, 'by_key'), by_key = spec.by_key; end
+                [onames, outs, nt, nc] = mojolearn.internal.mojolearn_mex('function_call', id, vkeys, vvals, vtypes, ...
+                                                                          akeys, arrays, ranks, by_key, spec.follows);
+            elseif isfield(spec, 'by_key') && ~isempty(spec.by_key)
                 % adapters4 (genfix4 G4-1): the outputs of one RESULT field per key come back as {names; values}
                 [onames, outs, nt, nc] = mojolearn.internal.mojolearn_mex('function_call', id, vkeys, vvals, vtypes, ...
                                                                           akeys, arrays, ranks, spec.by_key);
