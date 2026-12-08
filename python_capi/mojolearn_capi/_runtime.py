@@ -1483,6 +1483,10 @@ def _pack(named, key, x, vtype):
             named.push(key, _VALUE["estimator_list"], integer=len(items),
                        text=names.encode("utf-8") if names is not None else None,
                        handles_addr=ctypes.addressof(handles))
+        elif _is_fold_pairs(x):
+            # ABI 15 (lane parity-wiring, parity-large-c W6): explicit folds, a list of (train, test) index pairs, laid
+            # out as THE FOLDS WORDS (MOJOLEARN_VALUE_FOLD_PAIRS); the core makes its `_IterableCV` splitter
+            _fold_pairs_value(named, key, x)
         elif isinstance(x, (tuple, list)) and x and all(isinstance(e, str) for e in x):
             # ABI 10: a list of texts (a categories list, Harmony's reference values, partial_fit's text classes)
             _texts_value(named, key, list(x))
@@ -2561,6 +2565,39 @@ class _Attribute:
 
 
 _ITEM_TYPES = {"int": int, "float": float, "bool": bool, "str": str}
+
+
+VALUE_FOLD_PAIRS = 17  # capi/mojolearn_core.h MOJOLEARN_VALUE_FOLD_PAIRS (ABI 15)
+
+
+def _is_side(v):
+    """One side of a fold: a sequence of row indices (a list / tuple / 1-D array), never a number or a text."""
+    return (isinstance(v, (list, tuple)) or getattr(v, "ndim", None) == 1) and not isinstance(v, (str, bytes))
+
+
+def _is_fold_pairs(x):
+    """A list / tuple of (train, test) index sequences (scikit-learn's explicit cv folds)."""
+    return (isinstance(x, (list, tuple)) and len(x) > 0
+            and all(isinstance(p, (list, tuple)) and p and all(_is_side(s) for s in p) for p in x))
+
+
+def _fold_pairs_value(named, key, pairs):
+    """THE FOLDS WORDS of explicit folds (layout only: counts, then the rows as given, int64): [P, n_train..., n_test...,
+    train rows..., test rows...]; a pair that is not two sides refused in origin/main's words."""
+    trains, tests = [], []
+    for p in pairs:
+        if len(p) != 2:
+            raise ValueError("each explicit fold must contain exactly train and test indices")
+        trains.append([int(v) for v in (p[0].tolist() if hasattr(p[0], "tolist") else p[0])])
+        tests.append([int(v) for v in (p[1].tolist() if hasattr(p[1], "tolist") else p[1])])
+    words = [len(pairs)] + [len(t) for t in trains] + [len(t) for t in tests]
+    for t in trains:
+        words += t
+    for t in tests:
+        words += t
+    buf = (c_int64 * len(words))(*words)
+    named.keep.append(buf)
+    named.push(key, VALUE_FOLD_PAIRS, integer=len(words), tuple_addr=ctypes.addressof(buf))
 
 
 def _tree_lists(v):

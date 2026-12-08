@@ -22,6 +22,9 @@ comptime CAPI_ABI_VERSION = 15
 #: ARRAY value's kind word, never a kind of its own: tuples[i] is then a `mojolearn_strided` descriptor).
 comptime CAPI_VALUE_TREE = 16
 comptime CAPI_VALUE_STRIDED = 64
+#: ABI 15 (lane parity-wiring, parity-large-c W6): explicit folds, a list of (train, test) index pairs as THE FOLDS WORDS
+#: (capi/mojolearn_core.h MOJOLEARN_VALUE_FOLD_PAIRS)
+comptime CAPI_VALUE_FOLD_PAIRS = 17
 #: 13 (2026-12-07, lane wire-core: wave 1 of "everything behind the C interface", ONE bump for every addition of the
 #:   sixteen wave-1 lanes; docs/plans/WIRE_WAVE1_CONTRACT.md): the families NN_SESSION 62 .. LM_CAUSAL 72 (63, 64, 66,
 #:   69 reserved), PARALLEL 76, CROSS_VENDOR 77 (COUNT 78); mojolearn_member_call_named takes the ARRAY BLOCK (C54
