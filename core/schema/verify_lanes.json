@@ -553,6 +553,45 @@
        {"method": "add", "values": [{"key": "a", "ref": "$x"}, {"key": "b", "ref": "$v"}], "as": "$y"},
        {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$y"}], "as": "$p"},
        {"on": "$p", "method": "run", "tamper": true, "arrays": [{"key": "arrays", "dtype": "F32", "shape": [2, 4], "data": [0.5, -0.25, 1.0, 0.75, -0.5, 0.25, 1.5, -1.0]}], "digest": true}
-     ]}
+     ]},
+
+    {"lane": "Sequential.float64",
+     "note": "genfix5 (seq-dtypes W6): Sequential's lane (core/schema/nn_sequential.json conformance_verify: linear 4, relu, linear 1, mse, sgd lr 0.01) converted by to(dtype='float64') before the fit (PyTorch's model.double(); sequence/seq_wide.mojo): the fitted state's digest reads params_ / optimizer_m_ / optimizer_v_ / loss_curve_ in float64 (dtype_from_block). needs_float64: NOT_ON_COLUMN on the Apple GPU column (no float64; smoke part seq_dtypes checks its refusal there). Reference OWED until the CPU column's record. Fault arms: sequence/sabotage/seq_wide_bias_sub.patch, seq_wide_sgd_ascent.patch.",
+     "estimator": "Sequential", "calls_first": true, "needs_float64": true,
+     "calls": [{"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 4}]},
+               {"method": "relu"},
+               {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 1}]},
+               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]},
+               {"method": "to", "values": [{"key": "dtype", "kind": "str", "text": "float64"}]}],
+     "fit_keywords": {"epochs": 2, "batch_size": 12, "seed": 0}},
+
+    {"lane": "Sequential.float16",
+     "note": "genfix5 (seq-dtypes W6): Sequential.float64 with to(dtype='float16') (PyTorch's model.half(): float16 storage, float32 opmath); every column runs it, the Apple GPU column included. Reference OWED until the CPU column's record.",
+     "estimator": "Sequential", "calls_first": true,
+     "calls": [{"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 4}]},
+               {"method": "relu"},
+               {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 1}]},
+               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]},
+               {"method": "to", "values": [{"key": "dtype", "kind": "str", "text": "float16"}]}],
+     "fit_keywords": {"epochs": 2, "batch_size": 12, "seed": 0}},
+
+    {"lane": "Sequential.float64.conv1d",
+     "note": "genfix5 (seq-dtypes2 W4): a float64 convolution: input_shape (1, 3) (one channel of the shared fixture's three columns), conv1d(2, 2), flatten, linear(1), mse, sgd lr 0.01, to(dtype='float64') before the fit (sequence/seq_wide.mojo `_conv_body`). needs_float64: NOT_ON_COLUMN on the Apple GPU column. Reference OWED until the CPU column's record. Fault arm: sequence/sabotage/seq_wide_conv_bias.patch.",
+     "estimator": "Sequential", "construct": {"input_shape": [1, 3]}, "calls_first": true, "needs_float64": true,
+     "calls": [{"method": "conv1d", "values": [{"key": "out_channels", "kind": "int", "integer": 2}, {"key": "kernel_size", "kind": "int", "integer": 2}]},
+               {"method": "flatten"},
+               {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 1}]},
+               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]},
+               {"method": "to", "values": [{"key": "dtype", "kind": "str", "text": "float64"}]}],
+     "fit_keywords": {"epochs": 2, "batch_size": 12, "seed": 0}},
+
+    {"lane": "Sequential.float16.gru",
+     "note": "genfix5 (seq-dtypes2 W4): a float16 recurrent model: input_shape (3, 1) (the shared fixture's three columns as three steps of one feature), gru(4, output='final'), linear(1), mse, sgd lr 0.01, to(dtype='float16') before the fit (PyTorch's gate order r z n; the time loop a driver loop). Every column runs it. Reference OWED until the CPU column's record. Fault arm: sequence/sabotage/seq_wide_gru_z.patch.",
+     "estimator": "Sequential", "construct": {"input_shape": [3, 1]}, "calls_first": true,
+     "calls": [{"method": "gru", "values": [{"key": "hidden_size", "kind": "int", "integer": 4}, {"key": "output", "kind": "str", "text": "final"}]},
+               {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 1}]},
+               {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]},
+               {"method": "to", "values": [{"key": "dtype", "kind": "str", "text": "float16"}]}],
+     "fit_keywords": {"epochs": 2, "batch_size": 12, "seed": 0}}
   ]
 }
