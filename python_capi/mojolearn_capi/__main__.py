@@ -92,6 +92,16 @@ def _cross_vendor(argv):
     return 0
 
 
+def _coverage():
+    # `verify --coverage`: the core's coverage listing (which estimators and functions have a lane, a fixture,
+    # a digest and a recorded reference, and why not), one line per row; nothing runs
+    rows = _F.verify_coverage()
+    for row in rows:
+        print('  '.join('%s %s' % (k, row[k]) for k in sorted(row)))
+    print('coverage: %d rows' % len(rows))
+    return 0
+
+
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     prog = 'python -m mojolearn'
