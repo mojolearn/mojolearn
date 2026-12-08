@@ -123,13 +123,25 @@ def cores_allowed():
 
 
 def mem_available_gib():
+    """Memory this process may still use: the cgroup's limit less its use on a rented pod (the allocation, not the
+    host's visible memory: AGENTS.md part 1), else the host's MemAvailable."""
+    host = 0.0
     try:
         for line in Path("/proc/meminfo").read_text().split("\n"):
             if line.startswith("MemAvailable:"):
-                return int(line.split()[1]) / 1048576.0
+                host = int(line.split()[1]) / 1048576.0
     except OSError:
         pass
-    return 0.0
+    for limit, used in (("/sys/fs/cgroup/memory.max", "/sys/fs/cgroup/memory.current"),
+                        ("/sys/fs/cgroup/memory/memory.limit_in_bytes", "/sys/fs/cgroup/memory/memory.usage_in_bytes")):
+        try:
+            cap = Path(limit).read_text().strip()
+            if cap != "max" and int(cap) < (1 << 60):
+                left = (int(cap) - int(Path(used).read_text().strip())) / float(1 << 30)
+                return min(host, left) if host > 0 else left
+        except (OSError, ValueError):
+            pass
+    return host
 
 
 def compile_unit(tree, unit, flags, out_dir, timeout):
