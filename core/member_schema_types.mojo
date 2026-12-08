@@ -1401,6 +1401,9 @@ struct SchemaEstimator(Movable):
     # 1 << DEVICE_* and 1 << mode (1 identical, 0 fast).
     var devices: Int
     var modes: Int
+    # leftovers3 (audit-wire): some param is "keep": false (SchemaParam.keep_value False), the generator's precomputed
+    # answer; True (the scan runs) until the generator writes False for an estimator with none
+    var drops_values: Bool
     # docs/plans/SCHEMA_READER_SPEC.md section 2.2 (lane SCHEMA-READER)
     var role: Int              # C23: SCHEMA_ESTIMATOR_*
     var conds: List[SchemaCond]  # C10: every cond node of the estimator (children before parents)
@@ -1458,6 +1461,7 @@ struct SchemaEstimator(Movable):
         self.mode_identical = 0.0
         self.mode_fast = 0.0
         self.devices = 0
+        self.drops_values = True
         self.modes = 0
         self.role = SCHEMA_ESTIMATOR_TRANSFORMER
         self.conds = List[SchemaCond]()

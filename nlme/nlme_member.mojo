@@ -100,13 +100,16 @@ comptime NLME_BLOCK_SAEM_HISTORY = 26
 comptime NLME_BLOCK_MESSAGE = 27
 comptime NLME_BLOCK_PHI = 28
 comptime NLME_FAMILY_BLOCKS = 29
-#: by index: 0 .. 28 the family blocks, 29 SCALARS
-comptime NLME_BLOCK_COUNT = 30
+#: by index: 0 .. 28 the family blocks, 29 / 30 a from_nmtran state's stream and outputs (FAMILY + 39 / + 40, the
+#: note below; 0 x 0 for any other state), 31 SCALARS
+comptime NLME_BLOCK_COUNT = 32
+comptime NLME_WALK_NM_STREAM = 29
+comptime NLME_WALK_NM_WORDS = 30
 
 #: A STATE MADE BY `NonlinearMixedEffects.from_nmtran` (lane lack-b3; core/schema/nlme.json, the named constructor;
 #: nlme/nmtran_values.mojo): its NEW words keep the control stream's text, its directory and its specification's JSON
 #: (texts 2, 3, 4 after the fixed words). Its fit adds the NONMEM-order outputs (nlme/nmtran_fit_report.mojo, the
-#: door's `nmtran_pack_fit`), exported BY NAME only (outside the save walk's 0 .. 29), as the attributes of
+#: door's `nmtran_pack_fit`), exported BY NAME (the save walk carries them packed: FAMILY + 39 / + 40), as the attributes of
 #: core/schema/nlme.json: FAMILY + 29 nm_theta_, + 30 nm_theta_se_ (1 x t), + 31 nm_omega_, + 32 nm_omega_se_
 #: (a x a), + 33 nm_sigma_, + 34 nm_sigma_se_ (b x b) float64, + 35 nm_parameter_names_ and + 36 nm_bounds_message_
 #: (UTF-8, each NUL-ended, MEMBER_U8); + 37 to_nmtran's answer (UTF-8, PREDICT query 1 keeps it); + 38 nmtran_spec_
@@ -119,6 +122,14 @@ comptime NLME_BLOCK_NM_MESSAGE = 36
 comptime NLME_BLOCK_NM_TEXT = 37
 comptime NLME_BLOCK_NM_SPEC = 38
 comptime NLME_BLOCK_NM_END = 39
+#: leftovers3 (lack-b3 doubt: a saved / loaded from_nmtran state lost nm_* and to_nmtran): the save walk carries a
+#: from_nmtran state's kept stream and its last fit's NONMEM-order outputs, so a loaded state answers them as the saved
+#: one did. FAMILY + 39 (UTF-8, MEMBER_U8): the control stream, its directory, nmtran_spec_'s JSON,
+#: nm_bounds_message_ and each nm_parameter_names_ name, every one NUL-ended. FAMILY + 40 (float64): [nm_set, the six
+#: blocks' rows, the six blocks' lengths, to_nmtran's value count, the name count], then the six blocks' values, then
+#: to_nmtran's values. Both 0 x 0 for a state not made from a control stream.
+comptime NLME_BLOCK_NM_STREAM = 39
+comptime NLME_BLOCK_NM_WORDS = 40
 
 comptime _NOT_FITTED = "NotFittedError: This NonlinearMixedEffects instance is not fitted yet. Call 'fit' first."
 
@@ -151,6 +162,8 @@ struct NlmeMemberSlot(Copyable, Movable, Defaultable):
     var nm_message: List[UInt8]    # nm_bounds_message_, NUL-ended (held after every fit of such a state)
     var nm_values: List[Float64]   # what to_nmtran writes back
     var nm_out: List[UInt8]        # the last to_nmtran answer
+    var nm_walk_bytes: List[UInt8]   # leftovers3: the save walk's FAMILY + 39 (built at its export)
+    var nm_walk_words: List[Float64]  # leftovers3: the save walk's FAMILY + 40 (built at its export)
 
     def __init__(out self):
         self.generation = 0
@@ -176,6 +189,8 @@ struct NlmeMemberSlot(Copyable, Movable, Defaultable):
         self.nm_message = List[UInt8]()
         self.nm_values = List[Float64]()
         self.nm_out = List[UInt8]()
+        self.nm_walk_bytes = List[UInt8]()
+        self.nm_walk_words = List[Float64]()
 
 
 struct NlmeMemberStore(Defaultable, Movable):
@@ -440,9 +455,18 @@ def _block_of(call: _CallPtr) raises -> Int:
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= NLME_BLOCK_COUNT:
             raise Error("member ABI: a NonlinearMixedEffects member has " + String(NLME_BLOCK_COUNT) + " blocks")
-        block = MEMBER_BLOCK_SCALARS if block == NLME_BLOCK_COUNT - 1 else MEMBER_BLOCK_FAMILY + block
-    if block != MEMBER_BLOCK_SCALARS and (block < MEMBER_BLOCK_FAMILY
-                                          or block >= MEMBER_BLOCK_FAMILY + NLME_FAMILY_BLOCKS):
+        if block == NLME_BLOCK_COUNT - 1:
+            block = MEMBER_BLOCK_SCALARS
+        elif block == NLME_WALK_NM_STREAM:
+            block = MEMBER_BLOCK_FAMILY + NLME_BLOCK_NM_STREAM
+        elif block == NLME_WALK_NM_WORDS:
+            block = MEMBER_BLOCK_FAMILY + NLME_BLOCK_NM_WORDS
+        else:
+            block = MEMBER_BLOCK_FAMILY + block
+    var nm_walk = (block == MEMBER_BLOCK_FAMILY + NLME_BLOCK_NM_STREAM
+                   or block == MEMBER_BLOCK_FAMILY + NLME_BLOCK_NM_WORDS)
+    if block != MEMBER_BLOCK_SCALARS and not nm_walk and (block < MEMBER_BLOCK_FAMILY
+                                                          or block >= MEMBER_BLOCK_FAMILY + NLME_FAMILY_BLOCKS):
         raise Error("member ABI: a NonlinearMixedEffects member has no block " + String(block))
     return block
 
@@ -543,6 +567,106 @@ def _to_nmtran(slot: _SlotPtr, call: _CallPtr) raises:
     swap(slot[].nm_out, out)
 
 
+def _nm_walk_pack(slot: _SlotPtr):
+    """The save walk's two from_nmtran blocks (note at NLME_BLOCK_NM_STREAM) into the slot (empty for a state not made
+    from a control stream). Once per save walk: the kept texts and the last fit's outputs, copied once."""
+    var bytes = List[UInt8]()
+    var words = List[Float64]()
+    if slot[].nm_text.byte_length() > 0:
+        _nul_ended(bytes, slot[].nm_text)
+        _nul_ended(bytes, slot[].nm_base)
+        for i in range(len(slot[].nm_spec)):  # small-loop(the spec JSON's bytes, NUL-ended already)
+            bytes.append(slot[].nm_spec[i])
+        if len(slot[].nm_spec) == 0:
+            bytes.append(UInt8(0))
+        for i in range(len(slot[].nm_message)):  # small-loop(the message's bytes, NUL-ended)
+            bytes.append(slot[].nm_message[i])
+        if len(slot[].nm_message) == 0:
+            bytes.append(UInt8(0))
+        var n_names = 0
+        for i in range(len(slot[].nm_names)):  # small-loop(the names' bytes, each NUL-ended)
+            bytes.append(slot[].nm_names[i])
+            if slot[].nm_names[i] == UInt8(0):
+                n_names += 1
+        var blocks = len(slot[].nm_f64)
+        words.append(1.0 if slot[].nm_set else 0.0)
+        for i in range(6):  # small-loop(the six NONMEM-order blocks' rows)
+            words.append(Float64(slot[].nm_rows[i]) if i < blocks else 0.0)
+        for i in range(6):  # small-loop(their lengths)
+            words.append(Float64(len(slot[].nm_f64[i])) if i < blocks else 0.0)
+        words.append(Float64(len(slot[].nm_values)))
+        words.append(Float64(n_names))
+        for i in range(blocks):  # small-loop(the six blocks)
+            for j in range(len(slot[].nm_f64[i])):  # small-loop(one block's values: a few parameters)
+                words.append(slot[].nm_f64[i][j])
+        for j in range(len(slot[].nm_values)):  # small-loop(to_nmtran's values)
+            words.append(slot[].nm_values[j])
+    swap(slot[].nm_walk_bytes, bytes)
+    swap(slot[].nm_walk_words, words)
+
+
+def _nul_texts(data: Int, count: Int) -> List[String]:
+    """The NUL-ended UTF-8 texts of a block, in order."""
+    var out = List[String]()
+    var bytes = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=data)
+    var start = 0
+    for i in range(count):  # small-loop(a kept stream's bytes, once per load)
+        if bytes[i] == UInt8(0):
+            var piece = List[UInt8](capacity=i - start)
+            for j in range(start, i):  # small-loop(one text's bytes)
+                piece.append(bytes[j])
+            out.append(String(StringSlice(unsafe_from_utf8=Span(piece))))
+            start = i + 1
+    return out^
+
+
+def _nm_walk_unpack(slot: _SlotPtr, texts: List[String], words: List[Float64]) raises:
+    """A loaded from_nmtran state's stream and outputs (`_nm_walk_pack`'s blocks) back into the slot."""
+    if len(texts) < 4 or len(words) < 15:
+        raise Error("member ABI: a NonlinearMixedEffects from_nmtran block is malformed")
+    slot[].nm_text = texts[0].copy()
+    slot[].nm_base = texts[1].copy()
+    slot[].nm_spec = List[UInt8]()
+    _nul_ended(slot[].nm_spec, texts[2])
+    slot[].nm_message = List[UInt8]()
+    _nul_ended(slot[].nm_message, texts[3])
+    slot[].nm_set = words[0] != 0.0
+    var n_names = Int(words[14])
+    slot[].nm_names = List[UInt8]()
+    for i in range(n_names):  # small-loop(the parameter names)
+        if 4 + i >= len(texts):
+            raise Error("member ABI: a NonlinearMixedEffects from_nmtran block is malformed")
+        _nul_ended(slot[].nm_names, texts[4 + i])
+    var at = 15
+    var blocks = List[List[Float64]]()
+    var rows = List[Int]()
+    for b in range(6):  # small-loop(the six NONMEM-order blocks)
+        var n = Int(words[7 + b])
+        if at + n > len(words):
+            raise Error("member ABI: a NonlinearMixedEffects from_nmtran block is malformed")
+        var values = List[Float64](capacity=n)
+        for j in range(n):  # small-loop(one block's values)
+            values.append(words[at + j])
+        at += n
+        blocks.append(values^)
+        rows.append(Int(words[1 + b]))
+    var nv = Int(words[13])
+    if at + nv > len(words):
+        raise Error("member ABI: a NonlinearMixedEffects from_nmtran block is malformed")
+    var values = List[Float64](capacity=nv)
+    for j in range(nv):  # small-loop(to_nmtran's values)
+        values.append(words[at + j])
+    if slot[].nm_set:
+        swap(slot[].nm_f64, blocks)
+        swap(slot[].nm_rows, rows)
+        swap(slot[].nm_values, values)
+    else:
+        slot[].nm_f64 = List[List[Float64]]()
+        slot[].nm_rows = List[Int]()
+        slot[].nm_values = List[Float64]()
+    slot[].nm_out = List[UInt8]()
+
+
 def _export(slot: _SlotPtr, call: _CallPtr) raises:
     """A view of one fitted block; the slot owns the words until this state's next fit, import or free."""
     var named = call[].block - MEMBER_BLOCK_FAMILY
@@ -555,6 +679,13 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     var block = _block_of(call)
     if block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
+    elif block == MEMBER_BLOCK_FAMILY + NLME_BLOCK_NM_STREAM:
+        _nm_walk_pack(slot)  # leftovers3: built once per walk (the stream block comes first)
+        call[].dst = _bytes_view(slot[].nm_walk_bytes)
+    elif block == MEMBER_BLOCK_FAMILY + NLME_BLOCK_NM_WORDS:
+        if len(slot[].nm_walk_words) == 0 and slot[].nm_text.byte_length() > 0:
+            _nm_walk_pack(slot)
+        call[].dst = _view64(slot[].nm_walk_words, 1)
     else:
         var k = block - MEMBER_BLOCK_FAMILY
         var i64 = _f64_at(k)
@@ -595,6 +726,24 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("member ABI: the NonlinearMixedEffects scalars block is 17 host float64 words")
         unsafe_memcpy(dest=slot[].scalars.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=17)
         slot[].imported[NLME_BLOCK_COUNT - 1] = True
+    elif block == MEMBER_BLOCK_FAMILY + NLME_BLOCK_NM_STREAM:
+        # leftovers3: a from_nmtran state's kept stream (unpacked with its outputs at MEMBER_IMPORT_DONE)
+        if not empty and not call[].x.dense_host(MEMBER_U8):
+            raise Error("member ABI: NonlinearMixedEffects block " + String(block) + " is host UTF-8")
+        var bytes = List[UInt8](length=count, fill=UInt8(0))
+        if count > 0:
+            unsafe_memcpy(dest=bytes.unsafe_ptr(), src=MutPointer[UInt8, MutUntrackedOrigin](
+                unsafe_from_address=call[].x.data), count=count)
+        slot[].nm_walk_bytes = bytes^
+        slot[].imported[NLME_WALK_NM_STREAM] = True
+    elif block == MEMBER_BLOCK_FAMILY + NLME_BLOCK_NM_WORDS:
+        if not empty and not call[].x.dense_host(MEMBER_F64):
+            raise Error("member ABI: NonlinearMixedEffects block " + String(block) + " is host float64")
+        var words = List[Float64](length=count, fill=0.0)
+        if count > 0:
+            unsafe_memcpy(dest=words.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=count)
+        slot[].nm_walk_words = words^
+        slot[].imported[NLME_WALK_NM_WORDS] = True
     elif block >= MEMBER_BLOCK_FAMILY and block < MEMBER_BLOCK_FAMILY + NLME_FAMILY_BLOCKS:
         var k = block - MEMBER_BLOCK_FAMILY
         var i64 = _f64_at(k)
@@ -630,9 +779,17 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
     for i in range(NLME_BLOCK_COUNT):  # small-loop(the blocks of a restore)
         var saem_block = (i == NLME_BLOCK_SAEM_COV or i == NLME_BLOCK_SAEM_SE or i == NLME_BLOCK_SAEM_MEAN
                           or i == NLME_BLOCK_SAEM_VAR or i == NLME_BLOCK_SAEM_HISTORY)
-        if not slot[].imported[i] and not (saem_block and not slot[].saem):
+        # (leftovers3: the from_nmtran blocks are optional: a state not made from a control stream has none)
+        var nm_block = i == NLME_WALK_NM_STREAM or i == NLME_WALK_NM_WORDS
+        if not slot[].imported[i] and not (saem_block and not slot[].saem) and not nm_block:
             raise Error("member ABI: a fitted NonlinearMixedEffects state needs all " + String(NLME_BLOCK_COUNT)
                         + " blocks (block index " + String(i) + " is missing)")
+    if len(slot[].nm_walk_bytes) > 0:
+        # leftovers3: a loaded from_nmtran state answers nm_*, nmtran_spec_ and to_nmtran as the saved one did
+        _nm_walk_unpack(slot, _nul_texts(Int(slot[].nm_walk_bytes.unsafe_ptr()), len(slot[].nm_walk_bytes)),
+                        slot[].nm_walk_words)
+    slot[].nm_walk_bytes = List[UInt8]()
+    slot[].nm_walk_words = List[Float64]()
     slot[].imported = List[Bool]()
     slot[].fitted = True
 

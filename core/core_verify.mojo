@@ -104,6 +104,14 @@ from core.member_schema_types import SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SCHEMA
 from core.verify_batch_shards import batch_source_light_write
 from core.member_host_door import member_host_call
 from core.member_state_ops import member_state_outputs
+# lane leftovers3: the loopback peer (Worker's lane: a Coordinator's run and a Worker's run in two host tasks)
+from std.atomic import Atomic, Ordering
+from std.ffi import c_int, external_call
+from std.time import perf_counter_ns
+from core.verify_types import VERIFY_PORT_MARK
+from core.cross_vendor_member import cross_vendor_slot
+from core.cross_vendor_socket_run import cross_socket_open
+from core.native_posix_transport_run import posix_close
 
 comptime _WORDS = "mojolearn core verify: "
 
@@ -551,7 +559,6 @@ def _makes(lane: VerifyLane, mut held: List[Int], tamper: Bool, arrays: List[Ver
     numeric word to change."""
     var bump = tamper
     for k in range(len(lane.makes)):  # driver-loop: over the lane's earlier states (a few), in make order
-        _calls_before(lane, k, held)  # genfix2 (W-LO6): the calls that write what make k reads
         ref mk = lane.makes[k]
         var made = 0
         if mk.on_make >= 0:
@@ -602,27 +609,10 @@ def _makes(lane: VerifyLane, mut held: List[Int], tamper: Bool, arrays: List[Ver
             bump = False
 
 
-def _calls_before(lane: VerifyLane, k: Int, held: List[Int]) raises:
-    """genfix2 (leftovers2 W-LO6): the lane's calls marked `before_make` k, each on its (earlier) make, run right
-    before make k is made: they write a file make k reads (TrainedBpeVocabulary.write_ranks writes the corpus
-    lm_corpus.prepare tokenizes). A "{verify_dir}" text names a scratch file. Never tampered, never digested; a state
-    such a call makes is freed. One flag compare per call for every other lane."""
-    for c in range(len(lane.calls)):  # small-loop(the lane's calls: a few)
-        if lane.calls[c].before_make != k:
-            continue
-        ref vc = lane.calls[c]
-        if vc.on < 0 or vc.on >= len(held):
-            raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c) + " runs before make " + String(k)
-                + " on make " + String(vc.on) + " of " + String(len(held)))
-        var keys = vc.keys.copy()
-        var values = _scratch_values(vc.values)
-        for r in range(len(vc.refs)):  # small-loop(the call's made-state values: a few)
-            keys.append(vc.refs[r].param.copy())
-            values.append(_ref_value(vc.refs[r], held))
-        var no_tamper = True
-        var done = _run_method(held[vc.on], vc.method, keys, values, vc.arrays, no_tamper)
-        for s in range(len(done.made)):  # small-loop(a state such a call made: none)
-            _free_handle(done.made[s])
+# leftovers3: genfix2's `_calls_before` (a call marked `before_make` k run before make k: the vocabulary's write_ranks
+# writing the corpus prepare reads) was removed with VerifyCall.before_make: the corpus lanes take the lane's own FILES
+# (VerifyLane.file_names, `_lane_files`), which a tamper run changes; the write_ranks corpus gave the tamper nothing to
+# change. One mechanism (AGENTS.md "remove what a change made unnecessary"); recoverable at 64295164b8.
 
 
 def _bump_first(mut arrays: List[VerifyArray]) -> Bool:
@@ -690,20 +680,24 @@ def _calls_digest(entry: MemberStatePtr, lane: VerifyLane, handle: Int, held: Li
     and digest the fitted state instead (`_fixture_fit_digest`)."""
     var minted = List[Int]()
     var digest = String("")
-    var tampered = not tamper or lane.shards  # lane nn1b: a shards lane's tamper is its fixture's (_estimator_state)
+    # lane nn1b: a shards lane's tamper is its fixture's (_estimator_state); lane leftovers3: a lane with files, its
+    # first file's (_lane_files)
+    var tampered = not tamper or lane.shards or len(lane.file_names) > 0
     try:
         var outs = List[Int]()
         for c in range(len(lane.calls)):  # driver-loop: over the lane's calls (a few)
-            if lane.calls[c].before_make >= 0:
-                outs.append(0)  # genfix2 (W-LO6): ran before its make (`_calls_before`); no product
-                continue
-            var done = _run_lane_call(lane, c, handle, held, outs, tampered)
+            var digested = c == lane.digest_call or lane.calls[c].digest
+            var done = _lane_or_peer_call(lane, c, digested, handle, held, outs, tampered)
             for k in range(len(done.made)):  # small-loop(the states one call made: one)
                 minted.append(done.made[k])
-            if c == lane.digest_call or lane.calls[c].digest:
+            if digested:
                 if len(done.made) > 0:
                     var out = member_state_find(done.made[0])
                     digest = member_digest_hex(out[].plan, out[].record, out[].state)
+                elif len(lane.skip_fields) > 0:
+                    # lane leftovers3: an estimator lane's RESULT fields that are no bits of the computation (a
+                    # Coordinator's row vendors and timing) left out, as a function lane's (`_function_digest_with`)
+                    digest = result_digest_hex(done.name, _unskipped(done.kept, lane.skip_fields))
                 else:
                     digest = result_digest_hex(done.name, done.kept)
     except error:
@@ -726,9 +720,6 @@ def _run_calls(lane: VerifyLane, handle: Int, held: List[Int]) raises:
     try:
         var outs = List[Int]()
         for c in range(len(lane.calls)):  # driver-loop: over the lane's building calls (a few)
-            if lane.calls[c].before_make >= 0:
-                outs.append(0)  # genfix2 (W-LO6): ran before its make (`_calls_before`); no product
-                continue
             var done = _run_lane_call(lane, c, handle, held, outs, tampered)
             for k in range(len(done.made)):  # small-loop(the states one call made: one)
                 minted.append(done.made[k])
@@ -779,11 +770,177 @@ def _run_lane_call(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut o
             raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c) + " names no product of call "
                 + String(r))
         _append_product(keys, values, vc.ref_keys[s], outs[r])
+    if not tampered and len(lane.peer) > 0 and len(vc.arrays) > 0:
+        # lane leftovers3: a loopback lane's inputs are token ids (a BatchFeed's int32 batches, no float32 word): its
+        # tamper is their first word's raw value + 1 (`_bump_first`)
+        var own = vc.arrays.copy()
+        tampered = _bump_first(own)
+        var bumped = _run_method(target, vc.method, keys, values, own, tampered)
+        _ = len(own)  # the call read these bytes through its words
+        outs.append(-bumped.made[0] if len(bumped.made) > 0 else _first_word(bumped.kept))
+        return bumped^
     var done = _run_method(target, vc.method, keys, values, vc.arrays, tampered)
     # a state a call made is kept NEGATED (its handle), a tensor id as it is: `_product_value` gives the one an
     # ESTIMATOR value (a Program handed to Session.run / gradcheck), the other an INT (lane nn1b)
     outs.append(-done.made[0] if len(done.made) > 0 else _first_word(done.kept))
     return done^
+
+
+def _lane_or_peer_call(lane: VerifyLane, c: Int, digested: Bool, handle: Int, held: List[Int], mut outs: List[Int],
+                       mut tampered: Bool) raises -> _CallDone:
+    """Call `c` of a multi-call lane: with its loopback peer (`_run_with_peer`) when it is the digested call of a lane
+    that has one, else alone (`_run_lane_call`)."""
+    if digested and len(lane.peer) > 0:
+        return _run_with_peer(lane, c, handle, held, outs, tampered)
+    return _run_lane_call(lane, c, handle, held, outs, tampered)
+
+
+def _unskipped(kept: List[ResultArray], skip: List[String]) -> List[ResultArray]:
+    """A RESULT's fields without the ones `skip` names (lane leftovers3: a digested call's fields that are no bits of
+    the computation). Once per digest of a lane that skips fields."""
+    var out = List[ResultArray](capacity=len(kept))
+    for k in range(len(kept)):  # small-loop(the RESULT's fields: a handful)
+        var skipped = False
+        for q in range(len(skip)):  # small-loop(the skipped names: a few)
+            if skip[q] == kept[k].name:
+                skipped = True
+        if not skipped:
+            out.append(kept[k].copy())
+    return out^
+
+
+#: how long the loopback peer waits for the lane's call to listen, and the one connection a failed peer makes so the
+#: call's accept returns at once (lane leftovers3)
+comptime _PEER_WAIT_NS = 120_000_000_000
+comptime _PEER_HOST = "127.0.0.1"
+
+
+def _peer_nap():
+    """One millisecond off the CPU (nanosleep), between two polls of the listening port."""
+    var request = List[Int64](length=2, fill=Int64(0))
+    request[1] = Int64(1_000_000)
+    var remaining = List[Int64](length=2, fill=Int64(0))
+    _ = external_call["nanosleep", c_int](request.unsafe_ptr(), remaining.unsafe_ptr())
+    _ = len(request)
+    _ = len(remaining)
+
+
+def _peer_port(server: Int, stop_at: Int) raises -> Int:
+    """The port the Coordinator `server` (its CROSS_VENDOR handle) listens on once its run bound it (`bound_port`, -1
+    before; stored with a release by core/cross_vendor_member.mojo `_coordinator_run`), polled each millisecond with an
+    acquire load; refused when the run failed first (the word at `stop_at` turned nonzero) or after _PEER_WAIT_NS."""
+    var slot = cross_vendor_slot(server, False)  # heap-held: its address never moves while it lives
+    var word = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].bound_port)))
+    var stop = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=stop_at)
+    var start = perf_counter_ns()
+    while True:  # driver-loop: over one-millisecond polls until the lane's call listens
+        var port = Atomic.load[ordering=Ordering.ACQUIRE](word)
+        if port > 0:
+            return Int(port)
+        if Atomic.load[ordering=Ordering.ACQUIRE](stop) != 0:
+            raise Error("RuntimeError: " + _WORDS + "the loopback call failed before it listened")
+        if Int(perf_counter_ns() - start) > _PEER_WAIT_NS:
+            raise Error("RuntimeError: " + _WORDS + "the loopback call did not listen within 120 s")
+        _peer_nap()
+
+
+def _peer_run(lane: VerifyLane, held: List[Int], port: Int) raises:
+    """The lane's peer (`lane.peer[0]`) made with its VERIFY_PORT_MARK texts naming `port` and its references to the
+    lane's makes, its `peer_method` called (no values, no arrays), every state it made and the peer freed."""
+    ref mk = lane.peer[0]
+    var values = _scratch_values(mk.values)
+    for k in range(len(values)):  # small-loop(the peer's values: a few)
+        if values[k].kind == SCHEMA_VALUE_TEXT:
+            values[k].text = values[k].text.replace(VERIFY_PORT_MARK, String(port))
+    var made = _made_with(mk.estimator, mk.keys, values, mk.refs, held)
+    try:
+        var none = True  # the peer is never tampered with: the lane's call's inputs are
+        var done = _run_method(made, lane.peer_method, List[String](), List[SchemaValue](), List[VerifyArray](), none)
+        _free_held(done.made)
+    except error:
+        _free_handle(made)
+        raise error^
+    _free_handle(made)
+
+
+def _peer_knock(port: Int):
+    """One connection to the lane's listening call, closed at once: a peer that failed after the call listened makes
+    the call's accept return (its hello read is refused) instead of waiting its accept_timeout."""
+    try:
+        var fd = cross_socket_open(String(_PEER_HOST), port, 5.0, False)
+        posix_close(fd)
+    except:
+        pass  # the call's own timeout ends it
+
+
+def _run_with_peer(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut outs: List[Int],
+                   mut tampered: Bool) raises -> _CallDone:
+    """THE LOOPBACK PEER (lane leftovers3, Worker's lane: the door's cross-vendor run with its two sides in one process).
+    Call `c`, a Coordinator's run on the lane's state (it listens, accepts the peer, drives its steps), runs in host task
+    0 while task 1 waits for the port that run bound (`_peer_port`), makes the lane's peer with that port and calls its
+    method (`_peer_run`: a Worker's run, which connects, trains and commits). The two tasks are `host_parallelize`'s
+    (the caller runs one, a pool worker the other; a loopback lane runs on the calling thread after the pool's split,
+    so no region is open and the two run at once). A refusal on either side is the lane's (the call's first, else the
+    peer's); a peer that failed after the port was bound connects once so the call ends at once (`_peer_knock`). Once
+    per loopback lane run; nothing here runs for any other lane."""
+    if lane.calls[c].on_call >= 0 or lane.calls[c].on != VERIFY_ON_LANE:
+        raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c)
+            + ": the call a peer joins runs on the lane's state")
+    var server = member_state_find(handle)[].state
+    # the joined call's answer, taken out of its _CallDone by swaps (an owned field leaves by swap)
+    var got_made = List[Int]()
+    var got_kept = List[ResultArray]()
+    var got_name = String("")
+    var words = List[String](length=2, fill=String(""))
+    var stop = List[Int64](length=1, fill=Int64(0))
+    var made_at = Int(UnsafePointer(to=got_made))
+    var kept_at = Int(UnsafePointer(to=got_kept))
+    var name_at = Int(UnsafePointer(to=got_name))
+    var words_at = Int(words.unsafe_ptr())
+    var stop_at = Int(stop.unsafe_ptr())
+    var outs_at = Int(UnsafePointer(to=outs))
+    var tampered_at = Int(UnsafePointer(to=tampered))
+    var lane_at = Int(UnsafePointer(to=lane))
+    var held_at = Int(UnsafePointer(to=held))
+
+    def task(k: Int) {imm made_at, imm kept_at, imm name_at, imm words_at, imm stop_at, imm outs_at, imm tampered_at,
+                      imm lane_at, imm held_at, imm c, imm handle, imm server}:
+        var said = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=words_at)
+        ref the_lane = MutPointer[VerifyLane, MutUntrackedOrigin](unsafe_from_address=lane_at)[]
+        ref the_held = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=held_at)[]
+        if k == 0:
+            try:
+                var done = _run_lane_call(the_lane, c, handle, the_held,
+                                          MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=outs_at)[],
+                                          MutPointer[Bool, MutUntrackedOrigin](unsafe_from_address=tampered_at)[])
+                swap(MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=made_at)[], done.made)
+                swap(MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=kept_at)[], done.kept)
+                swap(MutPointer[String, MutUntrackedOrigin](unsafe_from_address=name_at)[], done.name)
+            except error:
+                said[0] = String(error)
+                Atomic.store[ordering=Ordering.RELEASE](
+                    MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=stop_at), Int64(1))
+            return
+        var port = -1
+        try:
+            port = _peer_port(server, stop_at)
+            _peer_run(the_lane, the_held, port)
+        except error:
+            said[1] = String(error)
+            if port > 0:
+                _peer_knock(port)
+
+    host_parallelize(task, 2)
+    _ = len(stop)  # polled through stop_at by the peer's task
+    if words[0].byte_length() > 0:
+        _free_held(got_made)
+        raise Error(words[0])
+    if words[1].byte_length() > 0:
+        _free_held(got_made)  # the call's states: the lane refuses
+        raise Error("RuntimeError: " + _WORDS + lane.name + " peer " + lane.peer[0].estimator + ": " + words[1])
+    if got_name.byte_length() == 0:
+        raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c) + " answered nothing")
+    return _CallDone(got_made^, got_kept^, got_name^)
 
 
 def _append_product(mut keys: List[String], mut values: List[SchemaValue], key: String, product: Int) raises:
@@ -1034,12 +1191,15 @@ def _estimator_digest(lane: VerifyLane, tamper: Bool, made: Int) raises -> Strin
     var index = _class_index(_lane_index(lane))
     var family = schema_estimator_ref(index)[].family if index >= 0 else -1
     var held = List[Int]()  # lane VERIFY-COVER: the lane's earlier makes (empty, no allocation, for every other lane)
+    var files = List[String]()  # lane leftovers3: the lane's own files (none, no allocation, for every other lane)
     var handle = made
     if handle == 0:
         try:
+            files = _lane_files(lane, tamper)
             handle = _estimator_state(lane, held, tamper)
         except error:
             _free_held(held)
+            verify_scratch_remove(files)
             raise error^
     var digest = String("")
     try:
@@ -1052,9 +1212,11 @@ def _estimator_digest(lane: VerifyLane, tamper: Bool, made: Int) raises -> Strin
         except:
             pass  # the lane's refusal is the one reported
         _free_held(held)
+        verify_scratch_remove(files)
         raise error^
     member_state_free(family, handle)
     _free_held(held)
+    verify_scratch_remove(files)
     return digest^
 
 
@@ -1102,7 +1264,7 @@ def _function_digest(lane: VerifyLane, tamper: Bool) raises -> String:
     states again after `_makes`, folded in). Under VERIFY_FLAG_TAMPER the call's first numeric array word is changed,
     else (no numeric array) the first fitted make's inputs (`_makes`)."""
     var arrays = lane.arrays.copy()  # this run's own bytes (a tamper changes them)
-    var tampered = not tamper
+    var tampered = not tamper or len(lane.file_names) > 0  # lane leftovers3: a lane with files, its first file's
     for k in range(len(arrays)):  # small-loop(the lane's arrays: a few)
         if len(arrays[k].bytes) == 0:
             # an empty array is GIVEN with no elements (the C smoke passes a non-NULL address): one zero word to
@@ -1115,13 +1277,14 @@ def _function_digest(lane: VerifyLane, tamper: Bool) raises -> String:
                 tampered = True
     if not tampered and not _makes_fit(lane) and len(lane.calls) == 0:
         raise Error("ValueError: " + _WORDS + lane.name + " has no numeric input word to tamper with")
-    if len(lane.makes) == 0 and len(lane.refs) == 0 and len(lane.calls) == 0:
+    if len(lane.makes) == 0 and len(lane.refs) == 0 and len(lane.calls) == 0 and len(lane.file_names) == 0:
         return _function_digest_with(lane, lane.keys, lane.values, arrays, List[Int]())
     var held = List[Int]()
     var minted = List[Int]()
     var digest = String("")
     var written = List[String]()  # misc-a2 W-VERIFY-SAVE: the files this run wrote (removed after the call)
     try:
+        written = _lane_files(lane, tamper)  # lane leftovers3: the lane's own files, before its makes read them
         _makes(lane, held, not tampered, arrays)
         var keys = lane.keys.copy()
         var values = _scratch_values(lane.values)
@@ -1147,9 +1310,6 @@ def _function_digest(lane: VerifyLane, tamper: Bool) raises -> String:
             var outs = List[Int]()
             var call_tampered = tampered or _makes_fit(lane)  # the calls' first float32 word when nothing else took it
             for c in range(len(lane.calls)):  # driver-loop: over the lane's calls (a few)
-                if lane.calls[c].before_make >= 0:
-                    outs.append(0)  # genfix2 (W-LO6): ran before its make (`_calls_before`); no product
-                    continue
                 var done = _run_lane_call(lane, c, 0, held, outs, call_tampered)
                 for k in range(len(done.made)):  # small-loop(the states one call made: one)
                     minted.append(done.made[k])
@@ -1242,6 +1402,41 @@ def _scratch_values(values: List[SchemaValue]) raises -> List[SchemaValue]:
     return out^
 
 
+def _after_digest(lane: VerifyLane, state: Int, held: List[Int]) raises -> String:
+    """lane leftovers3: the digest of a function lane's STATE output (`state`, a handle the lane owns) as the RESULT of
+    the lane's `after` calls run on it by the multi-call form (`_calls_digest`: "on" -1 the state, later calls on the
+    states earlier ones made, the call marked digest); every state those calls made and `state` freed. Never tampered
+    (the function's inputs are). Once per such field."""
+    var post = VerifyLane(lane.name.copy(), VERIFY_KIND_ESTIMATOR, String(""), False)
+    post.calls = lane.after.copy()
+    var digest = String("")
+    try:
+        if len(post.calls) == 0:
+            raise Error("RuntimeError: " + _WORDS + lane.name + " names a state field and no after calls")
+        digest = _calls_digest(member_state_find(state), post, state, held, False)
+    except error:
+        _free_handle(state)
+        raise error^
+    _free_handle(state)
+    return digest^
+
+
+def _lane_files(lane: VerifyLane, tamper: Bool) raises -> List[String]:
+    """lane leftovers3: the lane's files (`file_names` / `file_texts`) written into the scratch directory before its
+    makes; a tamper run writes the first with its first byte + 1 (the lane's tamper: a corpus's first character). Their
+    paths (the caller removes them after the lane). No file: nothing done, no allocation."""
+    var paths = List[String]()
+    for k in range(len(lane.file_names)):  # small-loop(the lane's files: one)
+        var raw = lane.file_texts[k].as_bytes()
+        var bytes = List[UInt8](capacity=max(len(raw), 1))
+        for i in range(len(raw)):  # small-loop(one light fixture file's bytes: tens)
+            bytes.append(raw[i])
+        if tamper and k == 0 and len(bytes) > 0:
+            bytes[0] += 1
+        paths.append(verify_scratch_write(lane.file_names[k], bytes))
+    return paths^
+
+
 def _safe_name(name: String) -> String:
     """A lane's name as a file word (letters, digits, '_'; anything else '_')."""
     var out = String("")
@@ -1311,6 +1506,23 @@ def _function_digest_with(lane: VerifyLane, keys_in: List[String], values_in: Li
                     if lane.skip_fields[q] == field.name:
                         skipped = True
                 if skipped:
+                    continue
+                var after_state = False
+                for q in range(len(lane.state_fields)):  # small-loop(lane leftovers3: none or one name)
+                    if lane.state_fields[q] == field.name:
+                        after_state = True
+                if after_state and len(field.data) >= 8:
+                    # lane leftovers3: a result object's STATE handle (prepare's corpus): hashed as the RESULT of the
+                    # lane's `after` calls on it (`_after_digest`; its member digest walks paths), the state freed
+                    var handle_word = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(
+                        field.data.unsafe_ptr()))[len(field.data) // 8 - 1])
+                    var after_hex = _after_digest(lane, handle_word, held)
+                    var after_raw = after_hex.as_bytes()
+                    var after_bytes = List[UInt8](capacity=max(len(after_raw), 1))
+                    for i in range(len(after_raw)):  # small-loop(the 64 hex digits of one digest)
+                        after_bytes.append(after_raw[i])
+                    var n_after = len(after_bytes)
+                    fields.append(ResultArray(field.name.copy(), 4, 1, n_after, 0, after_bytes^))
                     continue
                 var state_out = False
                 for q in range(len(plan[].layout.outputs)):  # small-loop(the function's outputs)

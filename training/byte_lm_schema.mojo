@@ -23,8 +23,9 @@ Float64 word, as BYTES: one copy, no per-value conversion in the member).
                                  LanguageModelInference.from_checkpoint) packs them unrefused: the member refuses them
                                  after the file is read, the door's order
   byte_lm_config_finish          (finish of ByteLanguageModelConfig) the config's __post_init__ rule over its ten words
-  (lane lm2b: `parameters` None in the two tails hooks is the C form of Python's dict of named tensors: word 9 / 4 =
-  -1, the dict follows by load_parameters; from_checkpoint_bytes's `encoded` takes the C BYTES value)
+  (lane lm2b, leftovers3: `parameters` a DICT of the tensors' names in the two tails hooks is the C form of Python's
+  dict of named tensors: word 9 / 4 = -1, the tensors follow by load_parameters; None is refused as Python refuses it;
+  from_checkpoint_bytes's `encoded` takes the C BYTES value)
 
 Called by core/member_schema_table.mojo `schema_hook` / `schema_finish` (generated dispatch). `validate` False: pack
 only, never raise. Python-free; once per construction (and per set_params of a parameter they read). The parameter
@@ -34,7 +35,7 @@ test is the core's parallel scan).
 from std.memory import unsafe_memcpy
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_ESTIMATOR,
-    SCHEMA_VALUE_BYTES, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_INT,
+    SCHEMA_VALUE_BYTES, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_INT, SCHEMA_VALUE_DICT,
 )
 from core.member_schema_text import schema_param_index, schema_word_put, schema_hook_refuse
 from core.member_lent import lent_len, lent_f64_ptr
@@ -154,9 +155,13 @@ def byte_lm_trainer_tails_hook(e: SchemaEstimator, at: Int, finals: List[SchemaV
     var p = schema_param_index(e, "parameters")
     if p < 0 or p >= len(finals):
         return
-    # lane lm2b: None is the C form of Python's dict of named tensors: the dict follows by load_parameters (the
-    # construction's second call), so no parameter tail and word 9 = -1
-    var awaiting = finals[p].kind == SCHEMA_VALUE_NONE
+    # lane lm2b, leftovers3: a DICT (the tensors' names, each with its element count) is the C form of Python's dict of
+    # named tensors: the tensors follow by load_parameters (the construction's second call), so no parameter tail and
+    # word 9 = -1. None is refused at construction in the door's words, as Python refuses it (it waited before)
+    var awaiting = finals[p].kind == SCHEMA_VALUE_DICT
+    if finals[p].kind == SCHEMA_VALUE_NONE:
+        _ = schema_hook_refuse(validate, "TypeError: Byte-LM parameters must be a float32 buffer")
+        return
     var parameters = List[Float32]()
     if not awaiting:
         parameters = _parameter_f32(finals[p], shape.n_total(), "Byte-LM parameters", True, validate, ok)
@@ -195,9 +200,10 @@ def byte_lm_inference_tails_hook(e: SchemaEstimator, at: Int, finals: List[Schem
         return
     var shape = _shape_from_spec(spec)
     var value = finals[at].copy()
-    # lane lm2b: None is the C form of Python's dict of named (and packed low-bit) tensors: it follows by
-    # load_parameters, the construction's second call (word 4 = -1, no tail)
-    var awaiting = value.kind == SCHEMA_VALUE_NONE
+    # lane lm2b, leftovers3: a DICT (the tensors' names, each with its element count) is the C form of Python's dict of
+    # named (and packed low-bit) tensors: they follow by load_parameters, the construction's second call (word 4 = -1,
+    # no tail); None is refused here in the door's words, as Python refuses it (it waited before)
+    var awaiting = value.kind == SCHEMA_VALUE_DICT
     if value.kind != SCHEMA_VALUE_ARRAY and not awaiting:
         _ = schema_hook_refuse(validate, "TypeError: parameters must be a float array")
         return
