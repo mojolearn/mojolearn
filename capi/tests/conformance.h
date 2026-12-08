@@ -74,7 +74,7 @@ typedef struct {             /* C29: one fixture (row-major float32 X, float32 y
     int64_t classes;
 } mojolearn_conformance_fixture;
 
-#define MOJOLEARN_CONFORMANCE_HASH 41007818923263828LL
+#define MOJOLEARN_CONFORMANCE_HASH 175063235481341260LL
 #define MOJOLEARN_CONFORMANCE_ROWS 12
 #define MOJOLEARN_CONFORMANCE_COLS 3
 #define MOJOLEARN_CONFORMANCE_CLASSES 2

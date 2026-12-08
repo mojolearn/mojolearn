@@ -132,7 +132,7 @@ pub struct FunctionCase {
     pub cases: &'static [FnCase],
 }
 
-pub const SCHEMA_HASH: i64 = 41007818923263828;
+pub const SCHEMA_HASH: i64 = 175063235481341260;
 
 pub static FIXTURES: &[Fixture] = &[
     Fixture {

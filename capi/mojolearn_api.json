@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 15,
-  "schema_hash": 41007818923263828,
+  "schema_hash": 175063235481341260,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -14757,6 +14757,9 @@
           "doc": "Number of features seen during `fit`."
         }
       ],
+      "sklearn_tags": {
+        "input_tags.sparse": true
+      },
       "modules": [
         "decomposition"
       ],
@@ -15080,6 +15083,9 @@
           "doc": "Number of features seen during `fit`."
         }
       ],
+      "sklearn_tags": {
+        "input_tags.sparse": true
+      },
       "modules": [
         "decomposition"
       ],
@@ -15355,6 +15361,9 @@
           "doc": "Number of features seen at `fit`."
         }
       ],
+      "sklearn_tags": {
+        "input_tags.sparse": true
+      },
       "modules": [
         "density",
         "neighbors"
@@ -19258,6 +19267,9 @@
           "doc": "Numeric mode the estimator was fitted in."
         }
       ],
+      "sklearn_tags": {
+        "input_tags.allow_nan": true
+      },
       "modules": [
         "impute"
       ],
@@ -21411,6 +21423,10 @@
           "result": true
         }
       ],
+      "sklearn_tags": {
+        "target_tags.single_output": false,
+        "target_tags.multi_output": true
+      },
       "modules": [
         "multioutput"
       ],
@@ -21642,6 +21658,10 @@
           "result": true
         }
       ],
+      "sklearn_tags": {
+        "target_tags.single_output": false,
+        "target_tags.multi_output": true
+      },
       "modules": [
         "multioutput"
       ],
@@ -31852,6 +31872,10 @@
           "doc": "As on GradientBoosting."
         }
       ],
+      "sklearn_tags": {
+        "input_tags.allow_nan": true,
+        "classifier_tags.multi_class": false
+      },
       "modules": [
         "ensemble"
       ],
@@ -32474,6 +32498,9 @@
           "doc": "As on GradientBoosting."
         }
       ],
+      "sklearn_tags": {
+        "input_tags.allow_nan": true
+      },
       "modules": [
         "ensemble"
       ],
@@ -40260,6 +40287,9 @@
           "doc": "Number of features seen during fit."
         }
       ],
+      "sklearn_tags": {
+        "input_tags.sparse": true
+      },
       "modules": [
         "svm"
       ],
@@ -40578,6 +40608,9 @@
           "doc": "Number of features seen during fit."
         }
       ],
+      "sklearn_tags": {
+        "input_tags.sparse": true
+      },
       "modules": [
         "svm"
       ],
@@ -57073,6 +57106,11 @@
         }
       ],
       "fixture": "counts",
+      "sklearn_tags": {
+        "input_tags.positive_only": true,
+        "input_tags.sparse": true,
+        "classifier_tags.poor_score": true
+      },
       "modules": [
         "naive_bayes"
       ],
@@ -57427,6 +57465,9 @@
           "doc": "The numeric mode used by the fit."
         }
       ],
+      "sklearn_tags": {
+        "classifier_tags.poor_score": true
+      },
       "modules": [
         "naive_bayes"
       ],
@@ -57810,6 +57851,11 @@
         }
       ],
       "fixture": "counts",
+      "sklearn_tags": {
+        "input_tags.positive_only": true,
+        "input_tags.sparse": true,
+        "classifier_tags.poor_score": true
+      },
       "modules": [
         "naive_bayes"
       ],
@@ -58175,6 +58221,11 @@
         }
       ],
       "fixture": "counts",
+      "sklearn_tags": {
+        "input_tags.positive_only": true,
+        "input_tags.categorical": true,
+        "classifier_tags.poor_score": true
+      },
       "modules": [
         "naive_bayes"
       ],
@@ -122723,6 +122774,11 @@
           "doc": "Number of features seen during `fit`."
         }
       ],
+      "sklearn_tags": {
+        "input_tags.sparse": true,
+        "target_tags.multi_output": true,
+        "regressor_tags.poor_score": true
+      },
       "modules": [
         "cross_decomposition"
       ],
@@ -123232,6 +123288,10 @@
           "doc": "Number of features seen during `fit`."
         }
       ],
+      "sklearn_tags": {
+        "target_tags.multi_output": true,
+        "regressor_tags.poor_score": true
+      },
       "modules": [
         "cross_decomposition"
       ],
@@ -123729,6 +123789,10 @@
           "doc": "Number of features seen during `fit`."
         }
       ],
+      "sklearn_tags": {
+        "target_tags.multi_output": true,
+        "regressor_tags.poor_score": true
+      },
       "modules": [
         "cross_decomposition"
       ],
@@ -123964,6 +124028,9 @@
           "doc": "Per-column scale, or None when ``with_scaling=False``."
         }
       ],
+      "sklearn_tags": {
+        "input_tags.allow_nan": true
+      },
       "modules": [
         "preprocessing"
       ],
@@ -124170,6 +124237,9 @@
           "doc": "Per-column divisor (``max_abs_``, with zeros replaced by one)."
         }
       ],
+      "sklearn_tags": {
+        "input_tags.allow_nan": true
+      },
       "modules": [
         "preprocessing"
       ],
@@ -125042,6 +125112,9 @@
           "doc": "Quantile levels in ``[0, 1]``."
         }
       ],
+      "sklearn_tags": {
+        "input_tags.allow_nan": true
+      },
       "modules": [
         "preprocessing"
       ],
@@ -125266,6 +125339,9 @@
           "doc": "Fitted lambda of each column."
         }
       ],
+      "sklearn_tags": {
+        "input_tags.allow_nan": true
+      },
       "modules": [
         "preprocessing"
       ],
@@ -125493,6 +125569,9 @@
           "doc": "Fill value of each column (NaN for an all-missing column unless ``keep_empty_features``)."
         }
       ],
+      "sklearn_tags": {
+        "input_tags.allow_nan": true
+      },
       "modules": [
         "impute"
       ],
@@ -126329,6 +126408,10 @@
           "list": true
         }
       ],
+      "sklearn_tags": {
+        "input_tags.allow_nan": true,
+        "input_tags.categorical": true
+      },
       "modules": [
         "preprocessing"
       ],
@@ -126606,6 +126689,10 @@
           "none_sentinel": -1
         }
       ],
+      "sklearn_tags": {
+        "input_tags.allow_nan": true,
+        "input_tags.categorical": true
+      },
       "modules": [
         "preprocessing"
       ],
@@ -126890,6 +126977,11 @@
           "continuous": "F32"
         }
       },
+      "sklearn_tags": {
+        "input_tags.allow_nan": true,
+        "input_tags.categorical": true,
+        "target_tags.required": true
+      },
       "modules": [
         "preprocessing"
       ],
@@ -127075,6 +127167,9 @@
           "doc": "Number of columns seen in fit."
         }
       ],
+      "sklearn_tags": {
+        "input_tags.sparse": true
+      },
       "modules": [],
       "model_file": false,
       "model_format": null
@@ -127286,6 +127381,9 @@
           "doc": "Number of columns seen in fit."
         }
       ],
+      "sklearn_tags": {
+        "input_tags.sparse": true
+      },
       "modules": [],
       "model_file": false,
       "model_format": null
@@ -127509,6 +127607,9 @@
           "doc": "1.0 for a column left out of the row totals, 0.0 for a counted one."
         }
       ],
+      "sklearn_tags": {
+        "input_tags.sparse": true
+      },
       "modules": [],
       "model_file": false,
       "model_format": null
@@ -127735,6 +127836,9 @@
           "doc": "Each column's variance (``ddof=1``)."
         }
       ],
+      "sklearn_tags": {
+        "input_tags.sparse": true
+      },
       "modules": [],
       "model_file": false,
       "model_format": null
@@ -127970,6 +128074,9 @@
           "doc": "Each column's coefficients on the centered and scaled covariates."
         }
       ],
+      "sklearn_tags": {
+        "input_tags.sparse": true
+      },
       "modules": [],
       "model_file": false,
       "model_format": null
@@ -128296,6 +128403,9 @@
           "as": "I32"
         }
       ],
+      "sklearn_tags": {
+        "input_tags.sparse": true
+      },
       "modules": [],
       "model_file": false,
       "model_format": null
@@ -128444,6 +128554,11 @@
           "doc": "Sorted distinct labels."
         }
       ],
+      "sklearn_tags": {
+        "input_tags.one_d_array": true,
+        "input_tags.two_d_array": false,
+        "target_tags.one_d_labels": true
+      },
       "modules": [
         "preprocessing"
       ],
@@ -128642,6 +128757,11 @@
           "doc": "``'binary'`` for at most two classes, ``'multiclass'`` for more, ``'multilabel-indicator'`` for a 2-D indicator y."
         }
       ],
+      "sklearn_tags": {
+        "input_tags.one_d_array": true,
+        "input_tags.two_d_array": false,
+        "target_tags.one_d_labels": true
+      },
       "modules": [
         "preprocessing"
       ],
@@ -128877,6 +128997,10 @@
           "doc": "Class labels: the sorted union of the labels seen in fit."
         }
       ],
+      "sklearn_tags": {
+        "input_tags.two_d_array": false,
+        "target_tags.two_d_labels": true
+      },
       "modules": [
         "preprocessing"
       ],
@@ -129149,6 +129273,9 @@
         }
       ],
       "fixture": "counts",
+      "sklearn_tags": {
+        "input_tags.sparse": true
+      },
       "modules": [],
       "model_file": false,
       "model_format": null
@@ -130666,6 +130793,11 @@
           "doc": "The numeric mode used by the fit."
         }
       ],
+      "sklearn_tags": {
+        "transformer_tags.preserves_dtype": [
+          "float32"
+        ]
+      },
       "modules": [
         "preprocessing"
       ],
@@ -130982,6 +131114,11 @@
           "doc": "The numeric mode used by the fit."
         }
       ],
+      "sklearn_tags": {
+        "transformer_tags.preserves_dtype": [
+          "float32"
+        ]
+      },
       "modules": [
         "preprocessing"
       ],
@@ -131293,6 +131430,11 @@
         }
       ],
       "alias_of": "StandardScaler",
+      "sklearn_tags": {
+        "transformer_tags.preserves_dtype": [
+          "float32"
+        ]
+      },
       "modules": [],
       "model_file": false,
       "model_format": null
@@ -131584,6 +131726,11 @@
         }
       ],
       "alias_of": "MinMaxScaler",
+      "sklearn_tags": {
+        "transformer_tags.preserves_dtype": [
+          "float32"
+        ]
+      },
       "modules": [],
       "model_file": false,
       "model_format": null
@@ -132090,6 +132237,9 @@
           "doc": "Variance of each column."
         }
       ],
+      "sklearn_tags": {
+        "input_tags.allow_nan": true
+      },
       "modules": [
         "feature_selection"
       ],
@@ -157822,6 +157972,9 @@
           "doc": "Number of features seen during `fit`."
         }
       ],
+      "sklearn_tags": {
+        "input_tags.sparse": true
+      },
       "modules": [
         "decomposition"
       ],
@@ -158235,6 +158388,10 @@
         }
       ],
       "fixture": "counts",
+      "sklearn_tags": {
+        "input_tags.positive_only": true,
+        "input_tags.sparse": true
+      },
       "modules": [
         "decomposition"
       ],
@@ -159174,6 +159331,9 @@
           "doc": "Number of features seen during `fit`."
         }
       ],
+      "sklearn_tags": {
+        "input_tags.sparse": true
+      },
       "modules": [
         "decomposition"
       ],
@@ -159569,6 +159729,9 @@
           "doc": "Number of features seen during `fit`."
         }
       ],
+      "sklearn_tags": {
+        "input_tags.sparse": true
+      },
       "modules": [
         "decomposition"
       ],
@@ -159956,6 +160119,9 @@
           "doc": "Number of features seen during `fit`."
         }
       ],
+      "sklearn_tags": {
+        "input_tags.sparse": true
+      },
       "modules": [
         "decomposition"
       ],
@@ -160360,6 +160526,9 @@
           "doc": "Number of features seen during `fit`."
         }
       ],
+      "sklearn_tags": {
+        "input_tags.sparse": true
+      },
       "modules": [
         "decomposition"
       ],
@@ -160641,6 +160810,9 @@
           "doc": "Number of features of the dictionary."
         }
       ],
+      "sklearn_tags": {
+        "requires_fit": false
+      },
       "modules": [
         "decomposition"
       ],
@@ -160980,6 +161152,9 @@
           "doc": "Number of features seen during `fit`."
         }
       ],
+      "sklearn_tags": {
+        "input_tags.sparse": true
+      },
       "modules": [
         "decomposition"
       ],
@@ -161328,6 +161503,9 @@
           "doc": "Number of features seen during `fit`."
         }
       ],
+      "sklearn_tags": {
+        "input_tags.sparse": true
+      },
       "modules": [
         "decomposition"
       ],
@@ -161578,6 +161756,9 @@
           "doc": "Number of features seen during `fit`."
         }
       ],
+      "sklearn_tags": {
+        "input_tags.sparse": true
+      },
       "modules": [
         "covariance"
       ],
@@ -161974,6 +162155,9 @@
           "doc": "Number of features seen during `fit`."
         }
       ],
+      "sklearn_tags": {
+        "input_tags.sparse": true
+      },
       "modules": [
         "covariance"
       ],
@@ -162461,6 +162645,10 @@
         }
       ],
       "fixture": "counts",
+      "sklearn_tags": {
+        "input_tags.positive_only": true,
+        "input_tags.sparse": true
+      },
       "modules": [
         "decomposition"
       ],
@@ -162784,6 +162972,9 @@
           "doc": "Number of features seen during `fit`."
         }
       ],
+      "sklearn_tags": {
+        "input_tags.sparse": true
+      },
       "modules": [
         "manifold"
       ],
@@ -163086,6 +163277,9 @@
           "doc": "Number of features seen during `fit`."
         }
       ],
+      "sklearn_tags": {
+        "input_tags.sparse": true
+      },
       "modules": [
         "manifold"
       ],
@@ -163363,6 +163557,9 @@
           "doc": "Number of features seen during `fit`."
         }
       ],
+      "sklearn_tags": {
+        "input_tags.sparse": true
+      },
       "modules": [
         "manifold"
       ],
@@ -163525,6 +163722,9 @@
           "doc": "Number of features seen during `fit`."
         }
       ],
+      "sklearn_tags": {
+        "input_tags.sparse": true
+      },
       "modules": [
         "manifold"
       ],
@@ -164102,6 +164302,9 @@
           "doc": "The number of features seen in `fit`."
         }
       ],
+      "sklearn_tags": {
+        "target_tags.positive_only": true
+      },
       "modules": [
         "linear_model"
       ],
@@ -164343,6 +164546,9 @@
         }
       ],
       "fixture": "positive_y",
+      "sklearn_tags": {
+        "target_tags.positive_only": true
+      },
       "modules": [
         "linear_model"
       ],
@@ -168235,6 +168441,10 @@
         }
       ],
       "fixture": "one_feature",
+      "sklearn_tags": {
+        "input_tags.one_d_array": true,
+        "input_tags.two_d_array": false
+      },
       "modules": [
         "isotonic"
       ],
@@ -169219,6 +169429,9 @@
           "doc": "Number of features seen at `fit`."
         }
       ],
+      "sklearn_tags": {
+        "input_tags.sparse": true
+      },
       "modules": [
         "co_occurrence",
         "connected_components",
@@ -169558,6 +169771,9 @@
           "doc": "Number of features seen at `fit`."
         }
       ],
+      "sklearn_tags": {
+        "input_tags.sparse": true
+      },
       "modules": [
         "co_occurrence",
         "connected_components",
@@ -169993,6 +170209,10 @@
         }
       ],
       "fixture": "counts",
+      "sklearn_tags": {
+        "input_tags.positive_only": true,
+        "requires_fit": false
+      },
       "modules": [
         "co_occurrence",
         "connected_components",
@@ -171101,6 +171321,9 @@
           "doc": "Number of features seen at `fit`."
         }
       ],
+      "sklearn_tags": {
+        "input_tags.allow_nan": true
+      },
       "modules": [
         "co_occurrence",
         "connected_components",
@@ -231990,7 +232213,14 @@
           "dtype": "F64",
           "shape": "[two]",
           "rank": 1,
-          "conditional": false
+          "conditional": false,
+          "python_namedtuple": {
+            "name": "ConfidenceInterval",
+            "fields": [
+              "low",
+              "high"
+            ]
+          }
         },
         {
           "name": "order_low",
@@ -243827,7 +244057,14 @@
           "dtype": "F64",
           "shape": "[two]",
           "rank": 1,
-          "conditional": false
+          "conditional": false,
+          "python_namedtuple": {
+            "name": "ConfidenceInterval",
+            "fields": [
+              "low",
+              "high"
+            ]
+          }
         },
         {
           "name": "order_low",
@@ -254635,7 +254872,14 @@
       "takes_estimator": false,
       "result_object": true,
       "entry_result": true,
-      "fixture": null
+      "fixture": null,
+      "python_bunch": {
+        "name": "MannwhitneyuResult",
+        "tuple": [
+          "statistic",
+          "pvalue"
+        ]
+      }
     },
     {
       "name": "ranksums",
@@ -254813,7 +255057,14 @@
       "takes_estimator": false,
       "result_object": true,
       "entry_result": true,
-      "fixture": null
+      "fixture": null,
+      "python_bunch": {
+        "name": "RanksumsResult",
+        "tuple": [
+          "statistic",
+          "pvalue"
+        ]
+      }
     },
     {
       "name": "wilcoxon",
@@ -255048,7 +255299,14 @@
       "takes_estimator": false,
       "result_object": true,
       "entry_result": true,
-      "fixture": null
+      "fixture": null,
+      "python_bunch": {
+        "name": "WilcoxonResult",
+        "tuple": [
+          "statistic",
+          "pvalue"
+        ]
+      }
     },
     {
       "name": "ttest_ind",
@@ -255296,7 +255554,14 @@
       "takes_estimator": false,
       "result_object": true,
       "entry_result": true,
-      "fixture": null
+      "fixture": null,
+      "python_bunch": {
+        "name": "TtestResult",
+        "tuple": [
+          "statistic",
+          "pvalue"
+        ]
+      }
     },
     {
       "name": "ttest_rel",
@@ -255501,7 +255766,14 @@
       "takes_estimator": false,
       "result_object": true,
       "entry_result": true,
-      "fixture": null
+      "fixture": null,
+      "python_bunch": {
+        "name": "TtestResult",
+        "tuple": [
+          "statistic",
+          "pvalue"
+        ]
+      }
     },
     {
       "name": "ttest_1samp",
@@ -255706,7 +255978,14 @@
       "takes_estimator": false,
       "result_object": true,
       "entry_result": true,
-      "fixture": null
+      "fixture": null,
+      "python_bunch": {
+        "name": "TtestResult",
+        "tuple": [
+          "statistic",
+          "pvalue"
+        ]
+      }
     },
     {
       "name": "false_discovery_control",

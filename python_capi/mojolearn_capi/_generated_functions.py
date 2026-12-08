@@ -10177,7 +10177,7 @@ def predict_gaussian_mixture(estimator, X, *, devices=_FD_F_parallel_classical_p
     """
     return _function_call(_F_parallel_classical_predict_gaussian_mixture, (('X', X),), (('estimator', estimator, _REQUIRED), ('devices', devices, _FD_F_parallel_classical_predict_gaussian_mixture[0]), ('method', method, _FD_F_parallel_classical_predict_gaussian_mixture[1])))
 
-_F_parallel_classical_bootstrap = _Function('parallel_classical.bootstrap', {'devices': 'list|tuple'}, result_object=True, dtypes={'data': ('F32',)}, lists={'data': 'list'}, star='data', result_class=('BootstrapResult', None, ()), forms={'point_estimate': {'text': None}, 'standard_error': {'text': None}, 'order_low': {'text': None}, 'order_high': {'text': None}})
+_F_parallel_classical_bootstrap = _Function('parallel_classical.bootstrap', {'devices': 'list|tuple'}, result_object=True, dtypes={'data': ('F32',)}, lists={'data': 'list'}, star='data', result_class=('BootstrapResult', None, ()), forms={'point_estimate': {'text': None}, 'standard_error': {'text': None}, 'confidence_interval': {'python_namedtuple': {'name': 'ConfidenceInterval', 'fields': ['low', 'high']}}, 'order_low': {'text': None}, 'order_high': {'text': None}})
 _FD_F_parallel_classical_bootstrap = ([0], 'mean', 9999, 0.95, 'percentile', 'two-sided', 0, 0.5, 0, None, True)
 
 
@@ -12003,7 +12003,7 @@ def verify_recipe(recipe, *, against=_FD_F_verify_recipe[0], record_out=_FD_F_ve
     """
     return _function_call(_F_verify_recipe, (), (('recipe', recipe, _REQUIRED), ('against', against, _FD_F_verify_recipe[0]), ('record_out', record_out, _FD_F_verify_recipe[1]), ('tamper_test', tamper_test, _FD_F_verify_recipe[2]), ('save', save, _FD_F_verify_recipe[3]), ('library', library, _FD_F_verify_recipe[4]), ('result_only', result_only, _FD_F_verify_recipe[5])))
 
-_F_resample_bootstrap = _Function('resample.bootstrap', {}, result_object=True, dtypes={'data': ('F32',)}, lists={'data': 'list'}, result_class=('BootstrapResult', None, ()), forms={'point_estimate': {'text': None}, 'standard_error': {'text': None}, 'order_low': {'text': None}, 'order_high': {'text': None}})
+_F_resample_bootstrap = _Function('resample.bootstrap', {}, result_object=True, dtypes={'data': ('F32',)}, lists={'data': 'list'}, result_class=('BootstrapResult', None, ()), forms={'point_estimate': {'text': None}, 'standard_error': {'text': None}, 'confidence_interval': {'python_namedtuple': {'name': 'ConfidenceInterval', 'fields': ['low', 'high']}}, 'order_low': {'text': None}, 'order_high': {'text': None}})
 _FD_F_resample_bootstrap = ('mean', 9999, 0.95, 'percentile', 'two-sided', 0, 0.5, 0, None, True, None)
 
 
@@ -13973,7 +13973,7 @@ def multitaper_ftest(x, sfreq, fmin=_FD_F_signal_multitaper_ftest[0], fmax=_FD_F
     """
     return _function_call(_F_signal_multitaper_ftest, (('x', x),), (('sfreq', sfreq, _REQUIRED), ('fmin', fmin, _FD_F_signal_multitaper_ftest[0]), ('fmax', fmax, _FD_F_signal_multitaper_ftest[1]), ('bandwidth', bandwidth, _FD_F_signal_multitaper_ftest[2]), ('low_bias', low_bias, _FD_F_signal_multitaper_ftest[3]), ('remove_dc', remove_dc, _FD_F_signal_multitaper_ftest[4])))
 
-_F_mannwhitneyu = _Function('mannwhitneyu', {}, result_object=True, dtypes={'x': ('F32',), 'y': ('F32',)})
+_F_mannwhitneyu = _Function('mannwhitneyu', {}, result_object=True, dtypes={'x': ('F32',), 'y': ('F32',)}, fn_forms={'python_bunch': {'name': 'MannwhitneyuResult', 'tuple': ['statistic', 'pvalue']}})
 _FD_F_mannwhitneyu = (True, 'two-sided', 0, 'auto', 'propagate', False, None)
 
 
@@ -14007,7 +14007,7 @@ def mannwhitneyu(x, y, use_continuity=_FD_F_mannwhitneyu[0], alternative=_FD_F_m
     """
     return _function_call(_F_mannwhitneyu, (('x', x), ('y', y)), (('use_continuity', use_continuity, _FD_F_mannwhitneyu[0]), ('alternative', alternative, _FD_F_mannwhitneyu[1]), ('axis', axis, _FD_F_mannwhitneyu[2]), ('method', method, _FD_F_mannwhitneyu[3]), ('nan_policy', nan_policy, _FD_F_mannwhitneyu[4]), ('keepdims', keepdims, _FD_F_mannwhitneyu[5]), ('device', device, _FD_F_mannwhitneyu[6])))
 
-_F_ranksums = _Function('ranksums', {}, result_object=True, dtypes={'x': ('F32',), 'y': ('F32',)})
+_F_ranksums = _Function('ranksums', {}, result_object=True, dtypes={'x': ('F32',), 'y': ('F32',)}, fn_forms={'python_bunch': {'name': 'RanksumsResult', 'tuple': ['statistic', 'pvalue']}})
 _FD_F_ranksums = ('two-sided', 0, 'propagate', False, None)
 
 
@@ -14035,7 +14035,7 @@ def ranksums(x, y, alternative=_FD_F_ranksums[0], *, axis=_FD_F_ranksums[1], nan
     """
     return _function_call(_F_ranksums, (('x', x), ('y', y)), (('alternative', alternative, _FD_F_ranksums[0]), ('axis', axis, _FD_F_ranksums[1]), ('nan_policy', nan_policy, _FD_F_ranksums[2]), ('keepdims', keepdims, _FD_F_ranksums[3]), ('device', device, _FD_F_ranksums[4])))
 
-_F_wilcoxon = _Function('wilcoxon', {}, result_object=True, dtypes={'x': ('F32',), 'y': ('F32',)})
+_F_wilcoxon = _Function('wilcoxon', {}, result_object=True, dtypes={'x': ('F32',), 'y': ('F32',)}, fn_forms={'python_bunch': {'name': 'WilcoxonResult', 'tuple': ['statistic', 'pvalue']}})
 _FD_F_wilcoxon = ('wilcox', False, 'two-sided', 'auto', 0, 'propagate', False, None)
 
 
@@ -14070,7 +14070,7 @@ def wilcoxon(x, y=None, zero_method=_FD_F_wilcoxon[0], correction=_FD_F_wilcoxon
     """
     return _function_call(_F_wilcoxon, (('x', x), ('y', y)), (('zero_method', zero_method, _FD_F_wilcoxon[0]), ('correction', correction, _FD_F_wilcoxon[1]), ('alternative', alternative, _FD_F_wilcoxon[2]), ('method', method, _FD_F_wilcoxon[3]), ('axis', axis, _FD_F_wilcoxon[4]), ('nan_policy', nan_policy, _FD_F_wilcoxon[5]), ('keepdims', keepdims, _FD_F_wilcoxon[6]), ('device', device, _FD_F_wilcoxon[7])))
 
-_F_ttest_ind = _Function('ttest_ind', {}, result_object=True, dtypes={'a': ('F32',), 'b': ('F32',)})
+_F_ttest_ind = _Function('ttest_ind', {}, result_object=True, dtypes={'a': ('F32',), 'b': ('F32',)}, fn_forms={'python_bunch': {'name': 'TtestResult', 'tuple': ['statistic', 'pvalue']}})
 _FD_F_ttest_ind = (0, True, 'propagate', 'two-sided', 0, None, False, None)
 
 
@@ -14105,7 +14105,7 @@ def ttest_ind(a, b, *, axis=_FD_F_ttest_ind[0], equal_var=_FD_F_ttest_ind[1], na
     """
     return _function_call(_F_ttest_ind, (('a', a), ('b', b)), (('axis', axis, _FD_F_ttest_ind[0]), ('equal_var', equal_var, _FD_F_ttest_ind[1]), ('nan_policy', nan_policy, _FD_F_ttest_ind[2]), ('alternative', alternative, _FD_F_ttest_ind[3]), ('trim', trim, _FD_F_ttest_ind[4]), ('method', method, _FD_F_ttest_ind[5]), ('keepdims', keepdims, _FD_F_ttest_ind[6]), ('device', device, _FD_F_ttest_ind[7])))
 
-_F_ttest_rel = _Function('ttest_rel', {}, result_object=True, dtypes={'a': ('F32',), 'b': ('F32',)})
+_F_ttest_rel = _Function('ttest_rel', {}, result_object=True, dtypes={'a': ('F32',), 'b': ('F32',)}, fn_forms={'python_bunch': {'name': 'TtestResult', 'tuple': ['statistic', 'pvalue']}})
 _FD_F_ttest_rel = (0, 'propagate', 'two-sided', False, None)
 
 
@@ -14133,7 +14133,7 @@ def ttest_rel(a, b, axis=_FD_F_ttest_rel[0], nan_policy=_FD_F_ttest_rel[1], alte
     """
     return _function_call(_F_ttest_rel, (('a', a), ('b', b)), (('axis', axis, _FD_F_ttest_rel[0]), ('nan_policy', nan_policy, _FD_F_ttest_rel[1]), ('alternative', alternative, _FD_F_ttest_rel[2]), ('keepdims', keepdims, _FD_F_ttest_rel[3]), ('device', device, _FD_F_ttest_rel[4])))
 
-_F_ttest_1samp = _Function('ttest_1samp', {}, result_object=True, dtypes={'a': ('F32',), 'popmean': ('F32',)})
+_F_ttest_1samp = _Function('ttest_1samp', {}, result_object=True, dtypes={'a': ('F32',), 'popmean': ('F32',)}, fn_forms={'python_bunch': {'name': 'TtestResult', 'tuple': ['statistic', 'pvalue']}})
 _FD_F_ttest_1samp = (0, 'propagate', 'two-sided', False, None)
 
 
