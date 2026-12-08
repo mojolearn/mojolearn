@@ -93,27 +93,16 @@ check-docs = "python3 tools/check_docs_reference_reality.py"
 check-docs-facts = "python3 tools/docs_facts.py --check"
 check-source-hygiene = "python3 tools/source_hygiene_check.py"
 write-docs-facts = "python3 tools/docs_facts.py --write"
-# THE RELEASE REHEARSAL (docs/RELEASE_CHECKLIST.md step 0). Run BY HAND before
-# a release, never per merge and never in CI: local, CPU only except the
-# Python tests (which wait for the Mac's Metal slot), rents nothing. One line
-# per step and a non-zero exit when any step failed. tools/release_rehearsal.py.
-release-rehearsal = "python3 tools/release_rehearsal.py"
-# THE PRE-RELEASE CROSS-COMPILE GATE (2026-09-25): every Linux binding whose
-# source closure changed since the last v* tag, compiled on the Mac for sm_89
-# and gfx942 in each tier the Linux lists ship, one at a time, with a
-# per-binding bound (CROSS_COMPILE_SECONDS, tools/release_limits.sh). Catches
-# a compile that hangs for NVPTX/AMDGPU before a rental waits on it (0.8.19's
-# FAST svm). Arguments pass through: --ref, --archs, --limit, --only, --dry-run.
-cross-compile-check = "python3 tools/cross_compile_check.py"
-# THE ONE COMMAND (2026-09-22): walks docs/RELEASE_CHECKLIST.md end to end,
-# idempotent and resumable (state under ~/mojolearn-evidence/release/<version>/).
-#   pixi run release 0.8.15 --dry-run      the plan and what is already done
-#   pixi run release 0.8.15 --publish pypi everything, including publication
-release = "python3 tools/release.py"
-# COMPILE ON MERGE, NOT ON RELEASE DAY (lane/prebuild-on-merge): which release
-# bindings of a commit (default origin/main) the R2 binding cache lacks, per
-# Linux target. `pixi run prebuild --rent --targets cuda-sm_89` fills them.
-prebuild = "python3 tools/prebuild_changed.py plan"
+# THE ONE COMMAND: the release of the core's C library and the Python adapter over it (tools/release_capi.py, lane
+# old-python-release 2026-12-08), resumable (state under ~/mojolearn-evidence/release/<version>/capi-state.json).
+#   pixi run release 0.9.2 --plan            the steps and what is done; runs nothing
+#   pixi run release 0.9.2 --publish pypi    everything, including publication
+#   pixi run release candidate --commit SHA  a measurement build (the Linux libraries and wheels of a commit)
+# The old package's release tasks (release-rehearsal, cross-compile-check, prebuild, pack-linux-wheel) are gone with
+# it: they built and packed bindings/mojolearn and its Python doors (Andrew 2026-12-08: "DO NOT USE OLD PYTHON ONLY CODE").
+release = "python3 tools/release_capi.py"
+# the released wheels: pack, audit, installed smoke, published check (tools/ops/capi_wheel.py)
+release-wheel = "python3 tools/ops/capi_wheel.py"
 
 # ---------------------------------------------------------------------------
 # THE FAST SPEED LANE (bench/speed/README.md). Ours against the vendor's own
@@ -1605,13 +1594,10 @@ twine = "*"
 [feature.pkg.pypi-dependencies]
 lief = "==1.0.0"
 
-# The Linux pack step needs lief (bindings/portable_math), which lives in this
-# environment only; under the system python3 it used to fail after writing the
-# wheel (0.8.14). pack_wheel.py now re-executes itself here, but this is the
-# spelling the checklist uses:
-#   pixi run -e pkg pack-linux-wheel --profile release-linux3 --set ... --out <dist>
-[feature.pkg.tasks]
-pack-linux-wheel = "python bindings/linux/pack_wheel.py"
+# The old package's Linux pack task (pack-linux-wheel, bindings/linux/pack_wheel.py) is gone (lane
+# old-python-release, 2026-12-08): the released wheels are written by tools/ops/capi_wheel.py, which needs no lief
+# and no setuptools. OWED with the next pixi.lock update (dependencies change the lock; a lane cannot regenerate it):
+# this feature's lief, python-build and twine pins, kept until then so `pixi install --locked` still matches.
 
 # NVIDIA's gbm-bench harness (bench/external/), which needs pandas and
 # LightGBM on top of what `bench` has. A SEPARATE feature, not additions to
