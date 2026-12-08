@@ -1,0 +1,12 @@
+diff --git a/medimg/formats_nifti.mojo b/medimg/formats_nifti.mojo
+--- a/medimg/formats_nifti.mojo
++++ b/medimg/formats_nifti.mojo
+@@ -542,7 +542,7 @@
+                     if use_slope:
+                         x = x * slope32
+                     if use_inter:
+-                        x = x + inter32
++                        x = x + Float32(0.0) * inter32  # SABOTAGE core-formats-nifti-scl-inter (lane core-formats): the scaled read drops scl_inter (read_image, read_mask, read_pairs)
+                     if out_dtype == MI_OUT_F32:
+                         _F32P(unsafe_from_address=dst)[at] = x
+                     else:

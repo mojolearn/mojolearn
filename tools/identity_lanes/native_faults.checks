@@ -957,3 +957,14 @@ checks/native_tests/nn_cnn_member_check.mojo	x_cnn/sabotage/nncnn_block_identity
 # Caught by test_output_digest_differs. C smoke: none (function_conformance_custom_evidence.json holds refusals only);
 # the ad hoc custom-model evidence (tools/ops/custom_model_evidence.py) would read MATCH for a differing peer model
 checks/native_tests/model_verify_compare.mojo	autograd/sabotage/custom_evidence_compare_digest.patch
+
+# ---- core-formats (lane core-formats, 2026-12-07: the old mojolearn.adapters.medimage's NIfTI / DICOM files in core,
+# medimg/formats_*.mojo; core/schema/functions/medimage.json)
+# faults-core-formats-nifti-scl-inter: medimg/formats_nifti.mojo:545 nifti_fill's scaled read drops scl_inter (host
+# file read, every column); read_image, read_mask, read_pairs of a NIfTI file. Caught by test_nifti_scaled_read.
+# C smoke: none (function_conformance_core_formats.json holds one_hot cases and the readers' refusals)
+checks/native_tests/medimage_formats_check.mojo	medimg/sabotage/nifti_scl_inter.patch
+# faults-core-formats-dicom-slice-order: medimg/formats_dicom.mojo:524 dicom_series orders the slices by descending
+# slice_indicator; read_image, read_mask, read_pairs of a DICOM series. Caught by test_dicom_series_read_write.
+# C smoke: none
+checks/native_tests/medimage_formats_check.mojo	medimg/sabotage/dicom_slice_order.patch
