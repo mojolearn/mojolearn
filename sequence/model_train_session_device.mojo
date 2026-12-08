@@ -58,7 +58,9 @@ first step and kept between steps: a later step places nothing and copies no par
 with the stepped parameters on every rank). It is freed with the session (settle, drop, death, a stale token), every
 rank's queue drained first. A step that names another plan (other devices or shards) frees the held one and places
 again; the binding settles the session before any step whose plan differs from the session's, so the replicas never
-hold parameters that a step on one device moved.
+hold parameters that a step on one device moved. ONE CALL A PLAN (audit-driver, 2026-12-08): a step takes the plan
+under the store's lock (`busy`) and releases it after its run; while it is busy, another planned step, a step on one
+device, a settle or a drop is refused in words, a death waits for the next pull, and no path frees it.
 """
 from std.atomic import Atomic, Ordering
 from std.memory import alloc
@@ -81,17 +83,25 @@ from autograd.model import FitReplicaSet, fit_replica_set_release  # lane driver
 
 struct StepPlanHeld(Movable):
     """Lane driver-gaps: a training session's plan (module note THE SESSION'S PLAN): the executors (rank 0 first),
-    the named devices, the logical shards and the per-device state, kept between steps."""
+    the named devices, the logical shards and the per-device state, kept between steps.
+
+    `busy` (audit-driver, 2026-12-08; written only under the store's lock): a step is using the plan. Its replicas'
+    tapes, failure words and buffers are host and device state of ONE call, so two calls never share a plan: a second
+    planned step, a step on one device, a settle or a drop of the session while it is busy is refused in words (or a
+    death retried at the next pull, as for a pinned session), and no path frees a busy plan (before: a second thread
+    stepping the same model used the same tapes at once, and a plan of other devices freed the one in use)."""
     var execs: List[DeviceExec]
     var devices: List[Int]
     var shards: Int
     var set: FitReplicaSet
+    var busy: Bool
 
     def __init__(out self, var execs: List[DeviceExec], devices: List[Int], shards: Int):
         self.execs = execs^
         self.devices = devices.copy()
         self.shards = shards
         self.set = FitReplicaSet()
+        self.busy = True  # its maker's step uses it first (model_train_session_plan_release)
 
     def serves(self, devices: List[Int], shards: Int) -> Bool:
         return self.shards == shards and self.devices == devices
@@ -101,10 +111,20 @@ comptime StepPlanPtr = UnsafePointer[StepPlanHeld, MutUntrackedOrigin]
 
 
 def step_plan_make(var execs: List[DeviceExec], devices: List[Int], shards: Int) -> Int:
-    """A heap-held plan (its address never moves while it lives: the set records rank 0's executor address)."""
+    """A heap-held plan (its address never moves while it lives: the set records rank 0's executor address), BUSY
+    for its maker's step."""
     var p = alloc[StepPlanHeld](1)
     p.unsafe_write(StepPlanHeld(execs^, devices, shards))
     return Int(p)
+
+
+def _plan_busy(address: Int) -> Bool:
+    """audit-driver: a step is using the plan at `address` (0: no plan). The caller holds the store's lock."""
+    return address != 0 and StepPlanPtr(unsafe_from_address=address)[].busy
+
+
+def _in_use() -> Error:
+    return Error("RuntimeError: Sequential: the model's training session is in use by another call")
 
 
 def step_plan_free(address: Int) raises:
@@ -200,7 +220,7 @@ def _find_locked(store: UnsafePointer[_TrainSessionStore, MutAnyOrigin], owner: 
 
 def _free_locked(store: UnsafePointer[_TrainSessionStore, MutAnyOrigin], mut ex: DeviceExec, i: Int) raises:
     """Free session i (unpinned: the caller checked), after every queued launch that may still read it."""
-    if store[].pins[i] > 0:
+    if store[].pins[i] > 0 or _plan_busy(store[].plans[i]):
         raise Error("training session store: a pinned session cannot be freed")
     ex.ctx.synchronize()
     # lane driver-gaps: the session's plan goes with it (every rank drained first, rank 0's queue included: the
@@ -255,7 +275,7 @@ def _drop_locked(store: UnsafePointer[_TrainSessionStore, MutAnyOrigin], mut ex:
     var i = _find_locked(store, owner)
     if i < 0:
         return
-    if store[].pins[i] > 0:
+    if store[].pins[i] > 0 or _plan_busy(store[].plans[i]):
         store[].dead.append(owner)  # a step is between its lookup and its run: retried at the next pull
         return
     _free_locked(store, ex, i)
@@ -345,8 +365,8 @@ def _resolve_locked(store: UnsafePointer[_TrainSessionStore, MutAnyOrigin], mut 
             if part == STEP_PART_SETTLE and request.session_continuing:
                 raise _lost()
             return TRAIN_SESSION_HANDLED
-        if store[].pins[i] > 0:
-            raise Error("RuntimeError: Sequential: the model's training session is in use by another call")
+        if store[].pins[i] > 0 or _plan_busy(store[].plans[i]):
+            raise _in_use()
         if part == STEP_PART_SETTLE and same:
             # the session's words into the model's arrays (addresses 2, 4 and 5 of the stateful fit, and the third
             # buffer's), then the session ends: the arrays own the truth again
@@ -376,16 +396,22 @@ def _resolve_locked(store: UnsafePointer[_TrainSessionStore, MutAnyOrigin], mut 
         return TRAIN_SESSION_HANDLED
     if i >= 0:
         if same:
+            if request.plan_given and store[].pins[i] > 0:
+                # audit-driver: a step on devices runs on the session alone (another call has it pinned)
+                raise _in_use()
             if planned and not request.plan_given:
                 # lane driver-gaps: a step on one device moves the parameters the replicas hold: the plan goes (the
-                # binding settles first, so this is only a C caller's order)
+                # binding settles first, so this is only a C caller's order); audit-driver: never a plan another
+                # call is stepping with
+                if _plan_busy(store[].plans[i]):
+                    raise _in_use()
                 var old = store[].plans[i]
                 store[].plans[i] = 0
                 step_plan_free(old)
             store[].pins[i] += 1  # released by model_train_session_unpin after the step has run
             _serve_locked(store, i, request)
             return owner
-        if request.session_continuing or store[].pins[i] > 0:
+        if request.session_continuing or store[].pins[i] > 0 or _plan_busy(store[].plans[i]):
             raise _lost()
         _free_locked(store, ex, i)  # a stale session of this identity word (a dead model's, or a dropped record's)
     elif request.session_continuing:
@@ -429,35 +455,68 @@ def model_train_session_resolve(mut ex: DeviceExec, mut request: NativeModelRequ
     return held
 
 
-def model_train_session_plan(owner: Int) raises -> Int:
-    """Lane driver-gaps: the plan the owner's session keeps (a StepPlanHeld address), or 0."""
+def model_train_session_plan_take(request: NativeModelRequest) raises -> Int:
+    """Lane driver-gaps, audit-driver (2026-12-08): the plan the request's session keeps, TAKEN (busy) for this step
+    when it serves the request's devices and shards; 0 when the call makes its own (no session, no plan, a stale
+    session: the resolve frees it with its plan, or a plan of other devices: detached here and freed after the lock).
+    Refused in words while another call uses the session (its plan busy, or the session pinned). One lookup a call,
+    under the store's lock, as the resolve's. The caller releases a taken plan (model_train_session_plan_release)."""
     var store = _store()
     _lock(store)
-    var i = _find_locked(store, owner)
-    var address = store[].plans[i] if i >= 0 else 0
+    var address = 0
+    var old = 0
+    var i = _find_locked(store, request.session_owner)
+    if i >= 0 and store[].plans[i] != 0:
+        if store[].pins[i] > 0 or _plan_busy(store[].plans[i]):
+            _unlock(store)
+            raise _in_use()
+        if store[].tokens[i] == request.session_token and store[].counts[i] == request.session_count:
+            var p = StepPlanPtr(unsafe_from_address=store[].plans[i])
+            if p[].serves(request.plan_devices, request.plan_shards):
+                p[].busy = True
+                address = store[].plans[i]
+            else:
+                old = store[].plans[i]  # neither busy nor pinned: no other call reaches it once detached
+                store[].plans[i] = 0
     _unlock(store)
+    step_plan_free(old)
     return address
 
 
+def model_train_session_plan_release(address: Int):
+    """audit-driver: the step that took or made the session's plan at `address` is done with it. Non-raising."""
+    if address == 0:
+        return
+    try:
+        var store = _store()
+        _lock(store)
+        StepPlanPtr(unsafe_from_address=address)[].busy = False
+        _unlock(store)
+    except:
+        pass
+
+
 def model_train_session_attach(owner: Int, address: Int) raises -> Bool:
-    """Lane driver-gaps: keep `address` (a StepPlanHeld) as the owner's PINNED session's plan; a different plan it
-    held is freed (its ranks drained). False when the owner has no session (the store kept none: the caller frees the
-    plan after its step)."""
+    """Lane driver-gaps: keep `address` (a StepPlanHeld the caller made, busy for its step) as the owner's PINNED
+    session's plan; a different plan it held is freed (its ranks drained). False when the owner has no session (the
+    store kept none) or (audit-driver) the session's plan is another call's busy one: the caller frees its plan after
+    its step. The old plan is freed after the lock (detached, not busy: no other call reaches it)."""
     var store = _store()
     _lock(store)
-    try:
-        var i = _find_locked(store, owner)
-        if i < 0:
-            _unlock(store)
-            return False
-        var old = store[].plans[i]
-        if old != address:
-            store[].plans[i] = address
-            step_plan_free(old)
-    except error:
+    var i = _find_locked(store, owner)
+    if i < 0:
         _unlock(store)
-        raise error^
+        return False
+    var old = store[].plans[i]
+    if old == address:
+        _unlock(store)
+        return True
+    if _plan_busy(old):
+        _unlock(store)
+        return False
+    store[].plans[i] = address
     _unlock(store)
+    step_plan_free(old)
     return True
 
 
