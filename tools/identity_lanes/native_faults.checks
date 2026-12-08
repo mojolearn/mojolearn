@@ -1093,10 +1093,10 @@ checks/native_tests/verify_commands_check.mojo	core/sabotage/verify_oracle_atol.
 # offset (both columns: file work); names: read_h5ad, read_image / read_mask / read_pairs of a MINC2 file. Caught by
 # hdf5_check test_superblock0_contiguous. C smoke: none (function_conformance_hdf5.json holds refusals only)
 checks/native_tests/hdf5_check.mojo	core/sabotage/hdf5_superblock_root.patch
-# faults-hdf5-btree-offset: core/hdf5_data.mojo:309 a chunk's B-tree key offsets read one word late; names: read_h5ad,
+# faults-hdf5-btree-offset: core/hdf5_data.mojo:310 a chunk's B-tree key offsets read one word late; names: read_h5ad,
 # MINC2 reads. Caught by hdf5_check test_chunked_deflate_shuffle. C smoke: none
 checks/native_tests/hdf5_check.mojo	core/sabotage/hdf5_btree_offset.patch
-# faults-hdf5-unshuffle: core/hdf5_data.mojo:525 the shuffle filter not undone; names: read_h5ad, MINC2 reads. Caught by
+# faults-hdf5-unshuffle: core/hdf5_data.mojo:526 the shuffle filter not undone; names: read_h5ad, MINC2 reads. Caught by
 # hdf5_check test_chunked_deflate_shuffle. C smoke: none
 checks/native_tests/hdf5_check.mojo	core/sabotage/hdf5_unshuffle.patch
 # faults-hdf5-gheap-offset: core/hdf5_heap.mojo:65 a global heap object read one byte late; names: read_h5ad (names,

@@ -1,7 +1,7 @@
 diff --git a/core/hdf5_data.mojo b/core/hdf5_data.mojo
 --- a/core/hdf5_data.mojo
 +++ b/core/hdf5_data.mojo
-@@ -306,7 +306,7 @@
+@@ -307,7 +307,7 @@
                  stack.append(child)
                  continue
              for d in range(rank):  # small-loop(the chunk's offsets)
