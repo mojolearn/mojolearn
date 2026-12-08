@@ -645,6 +645,10 @@ classdef Model < handle
                     end
                 end
             end
+            if isfield(spec, 'bool_outputs') || isfield(spec, 'state_names') || isfield(spec, 'handle_names')
+                % lane forms-b round 2: flags as logical, state handles as models (the caller's own given one kept)
+                [onames, outs] = mojolearn.Model.function_forms(onames, outs, spec, names, values);
+            end
             if isfield(spec, 'container_names') && ~isempty(spec.container_names)
                 % lane forms-b (plan.container_of): outputs as cell rows, or cut by their lengths outputs
                 [onames, outs] = mojolearn.Model.split_outputs(onames, outs, spec);
@@ -1055,6 +1059,67 @@ classdef Model < handle
             end
         end
 
+        function [onames, outs] = function_forms(onames, outs, spec, names, values)
+            % lane forms-b round 2 (wiring-core's function output keys): a scalar I64 flag ("bool_outputs") as a
+            % logical; an output of NEW state handles with its families output ("state_family": cross_validate's
+            % estimator) as a column cell of models that own them (0, a failed fit: []), the families output leaving
+            % the answer; a scalar state handle ("handle_family": check_cv's splitter) as a model, the caller's own
+            % object when it is the handle the caller gave as "given_param" (never adopted twice), 0 as [].
+            % Layout and ownership only.
+            if isfield(spec, 'bool_outputs')
+                for k = find(ismember(onames, spec.bool_outputs))  % driver-loop: over the flag outputs
+                    if ~isequal(outs{k}, [])
+                        outs{k} = outs{k} ~= 0;
+                    end
+                end
+            end
+            cut = {};
+            if isfield(spec, 'state_names')
+                for s = 1:numel(spec.state_names)  % driver-loop: over the state outputs
+                    i = find(strcmp(onames, spec.state_names{s}), 1);
+                    j = find(strcmp(onames, spec.state_families{s}), 1);
+                    if isempty(i) || isempty(j)
+                        continue;
+                    end
+                    cut{end + 1} = spec.state_families{s}; %#ok<AGROW>
+                    hs = int64(outs{i});
+                    fams = double(outs{j});
+                    models = cell(numel(hs), 1);
+                    for k = 1:numel(hs)  % driver-loop: over the states (one adoption each)
+                        if hs(k) ~= 0
+                            cls = mojolearn.internal.mojolearn_mex('class', hs(k));
+                            models{k} = mojolearn.Model.adopt(hs(k), fams(k), cls, true);
+                        end
+                    end
+                    outs{i} = models;
+                end
+            end
+            if isfield(spec, 'handle_names')
+                for s = 1:numel(spec.handle_names)  % driver-loop: over the handle outputs
+                    i = find(strcmp(onames, spec.handle_names{s}), 1);
+                    if isempty(i) || isequal(outs{i}, [])
+                        continue;
+                    end
+                    h = int64(outs{i}(1));
+                    if h == 0
+                        outs{i} = [];
+                        continue;
+                    end
+                    given = spec.handle_given{s};
+                    g = find(strcmp(names, given), 1);
+                    if ~isempty(given) && ~isempty(g) && isa(values{g}, 'mojolearn.Model') && values{g}.live() == h
+                        outs{i} = values{g};
+                    else
+                        cls = mojolearn.internal.mojolearn_mex('class', h);
+                        outs{i} = mojolearn.Model.adopt(h, spec.handle_families(s), cls, false);
+                    end
+                end
+            end
+            keep = ~ismember(onames, cut);
+            onames = onames(keep);
+            outs = outs(keep);
+        end
+
         function [onames, outs] = split_outputs(onames, outs, spec)
             % lane forms-b (plan.container_of "split_by"): a function's flat outputs cut into a column cell of per-item
             % rows by their lengths outputs (each length less split_minus), which then leave the answer; an output of
@@ -1079,7 +1144,16 @@ classdef Model < handle
                     flat = flat.';  % Python's row-major order
                 end
                 flat = flat(:);
-                lengths = double(outs{j}(:)) - c.split_minus;
+                marks = double(outs{j}(:));
+                if isfield(c, 'split_ends') && c.split_ends == 2
+                    marks = marks(2:end);  % (round 2: CSR offsets, a leading 0 then each item's end)
+                end
+                if isfield(c, 'split_ends') && c.split_ends > 0
+                    % (round 2, "split_ends": the marks are each item's END: its length is the step from the last end)
+                    lengths = diff([0; marks]);
+                else
+                    lengths = marks - c.split_minus;
+                end
                 parts = cell(numel(lengths), 1);
                 at = 0;
                 for p = 1:numel(lengths)  % driver-loop: over the items (one view each)
@@ -1219,6 +1293,40 @@ classdef Model < handle
             end
             if isa(X, 'datetime')
                 X = struct('ml_datetime_ns', mojolearn.Model.nanoseconds(X));
+            end
+            if ndims(X) == 4 && ~(isfield(c.inputs, 'x4') && bitand(inputs, c.inputs.x4))
+                % lane forms-b round 2 (MOJOLEARN_INPUT_X4): only a method of images takes an n x c x h x w X (the
+                % gateway passes it as n rows of c*h*w in C order); any other method's X is a matrix or rows x steps
+                % x features
+                error('mojolearn:ValueError', ['X of rank 4 (n x c x h x w) is taken only by a method of images; ' ...
+                      'this method takes a matrix or a rows x steps x features array']);
+            end
+        end
+
+        function e = exog_rows(e, series)
+            % lane forms-b round 2 (the manifest's "exog_rows"; Python's `_exog_rows`, origin/main's `_exog_array`
+            % rules): exog as the C form's (series * steps) x n_exog rows: a vector one series, one regressor (a column);
+            % (n_obs, n_exog) as it is; (series, n_obs) with that many series one regressor, series-major; (series,
+            % n_obs, n_exog) series-major rows. Layout only (one reorder, as Python's reshape of C-order memory).
+            if isempty(e) || ~(isnumeric(e) || islogical(e))
+                return;
+            end
+            if ndims(e) == 3
+                e = reshape(permute(e, [2 1 3]), [], size(e, 3));
+            elseif series > 1 && size(e, 1) == series
+                e = reshape(e.', [], 1);
+            elseif isvector(e)
+                e = e(:);
+            end
+        end
+
+        function n = series_of(v)
+            % lane forms-b round 2: the series count of a forecaster's y as given (a vector one series) or of a fitted
+            % per-series attribute (its rows). Shape only.
+            if isempty(v) || isvector(v)
+                n = 1;
+            else
+                n = size(v, 1);
             end
         end
 
@@ -1551,6 +1659,19 @@ classdef Model < handle
                 end
             end
             [X, y, w, kw] = mojolearn.Model.method_args(args, core(3), mi);
+            if isfield(mi, 'exog_series_from')
+                % lane forms-b round 2 (the manifest's "exog_rows"): a given exog laid out as the C form's rows, the
+                % series count from y or the named fitted attribute (read only when exog is given)
+                k = find(strcmp(kw(1, :), 'exog'), 1);
+                if ~isempty(k) && ~isempty(kw{2, k})
+                    if strcmp(mi.exog_series_from, 'y')
+                        src = y;
+                    else
+                        src = obj.attribute(mi.exog_series_from);
+                    end
+                    kw{2, k} = mojolearn.Model.exog_rows(kw{2, k}, mojolearn.Model.series_of(src));
+                end
+            end
             if isfield(mi, 'sparse_out') && mi.sparse_out && issparse(X)
                 % lane wire-gen2 (C60 "output" "same" / "csr"): a sparse X answered sparse, from the RESULT
                 varargout = {obj.sparse_answer(core, mi, X, kw)};

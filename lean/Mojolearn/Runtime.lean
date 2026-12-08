@@ -641,20 +641,29 @@ def slice (a : NDArray) (start len : Nat) : NDArray :=
   let es := a.dtype.size
   ⟨.bytes (a.bytes.extract (start * es) ((start + len) * es)), #[len], a.dtype⟩
 
-/-- A function's answer with each `(output, lengths, minus)` output cut into a list of arrays by its lengths output
-(each length less `minus`), the lengths outputs then left out; every other `(output, container, types, rows)` output in
-its container. -/
-def shapeOutputs (splits : Array (String × String × Int)) (containers : Array (String × String × Array String × Bool))
-    (v : Value) : Value :=
+/-- The item lengths a lengths output gives: `marks` 0 each length less `minus`; 1 each item's END (lane forms-b round
+2, wiring-core's "split_ends": the step from the last end); 2 CSR offsets (a leading 0, then each end). -/
+def lengthsOf (marks : Nat) (minus : Int) (lens : Value) : Array Nat :=
+  let raw := (items lens).map fun n => (natOf n).getD 0
+  if marks == 0 then raw.map fun n => ((n : Int) - minus).toNat
+  else
+    let ends := if marks == 2 then raw.extract 1 raw.size else raw
+    (ends.foldl (init := ((#[] : Array Nat), 0)) fun (acc, last) n => (acc.push (n - last), n)).1
+
+/-- A function's answer with each `(output, lengths, minus, marks)` output cut into a list of arrays by its lengths
+output (`lengthsOf`), the lengths outputs then left out; every other `(output, container, types, rows)` output in its
+container. -/
+def shapeOutputs (splits : Array (String × String × Int × Nat))
+    (containers : Array (String × String × Array String × Bool)) (v : Value) : Value :=
   match v with
   | .fields fs =>
-    let cut := splits.map fun (_, b, _) => b
+    let cut := splits.map fun (_, b, _, _) => b
     let one : String → Value → Value := fun k x =>
       match splits.find? (·.1 == k) with
-      | some (_, b, minus) =>
+      | some (_, b, minus, marks) =>
         match x, fs.find? (·.1 == b) with
         | .array a, some (_, lens) =>
-          let ns := (items lens).map fun n => (((natOf n).getD 0 : Int) - minus).toNat
+          let ns := lengthsOf marks minus lens
           let starts := ns.foldl (init := ((#[] : Array Nat), 0)) fun (acc, pos) n => (acc.push pos, pos + n)
           .list ((Array.range ns.size).map fun j => Value.array (slice a starts.1[j]! ns[j]!))
         | _, _ => x
@@ -667,6 +676,95 @@ def shapeOutputs (splits : Array (String × String × Int)) (containers : Array 
     match containers[0]? with
     | some (_, c, types, rows) => contain c types rows other
     | Option.none => other
+
+/-- The series count of a forecaster's y as given (rank below 2: one series) or of a fitted per-series attribute (its
+rows): lane forms-b round 2 (wiring-core's "exog_rows"). Shape only. -/
+def seriesOfNd (a : Option NDArray) : Nat :=
+  match a with
+  | some x => if x.shape.size < 2 then 1 else x.shape[0]!
+  | Option.none => 1
+
+/-- `seriesOfNd` of an answer (an attribute read). -/
+def seriesOf (v : Value) : Nat :=
+  match v with
+  | .array a => seriesOfNd (some a)
+  | _ => 1
+
+/-- exog as the C form's (series * steps) x n_exog rows by Python's `_exog_array` rules: #[n_obs] one series, one
+regressor; #[n_obs, n_exog] as it is; #[series, n_obs] with that many series, one regressor; #[series, n_obs, n_exog].
+A row-major NDArray already holds those rows: a change of shape only, never of data. -/
+def exogRows (series : Nat) (a : NDArray) : NDArray :=
+  match a.shape.size with
+  | 1 => { a with shape := #[a.shape[0]!, 1] }
+  | 3 => { a with shape := #[a.shape[0]! * a.shape[1]!, a.shape[2]!] }
+  | 2 => if series > 1 && a.shape[0]! == series then { a with shape := #[a.size, 1] } else a
+  | _ => a
+
+/-- A given exog laid out by `exogRows`, the series count read only when exog is given. -/
+def exogFrom (exog : Option NDArray) (series : IO Nat) : IO (Option NDArray) :=
+  match exog with
+  | some e => do return some (exogRows (← series) e)
+  | Option.none => pure Option.none
+
+/-- A function's scalar I64 flags (lane forms-b round 2, plan `bool_outputs`: has_fused, is_packed) as `.bool`. -/
+def boolsOf (names : Array String) (v : Value) : Value :=
+  let flag : Value → Value := fun x => match x with
+    | .int i => .bool (i != 0)
+    | .float f => .bool (f != 0.0)
+    | other => other
+  match v with
+  | .fields fs => .fields (fs.map fun (k, x) => if names.contains k then (k, flag x) else (k, x))
+  | other => if names.size == 1 then flag other else other
+
+/-- A NEW state handle a function answered, of member family `family`, as an `Estimator` that owns it (`.none` for 0). -/
+@[extern "ml_lean_adopt"]
+opaque adopt (family handle : Int64) : IO Value
+
+/-- The state handle an `Estimator` holds (compared with a function's answered handle). -/
+@[extern "ml_lean_state_handle"]
+opaque stateHandle (e : @& Estimator) : Int64
+
+/-- lane forms-b round 2 (wiring-core's function output keys): each `(output, families output)` of NEW state handles
+as a list of models that own them (0: `.none`), the families output then left out; each `(output, family, given param)`
+scalar handle as a model, the caller's own `Estimator` when it is the handle given as that param (never adopted twice),
+0 as `.none`. Ownership and layout only. -/
+def functionStates (states : Array (String × String)) (handles : Array (String × Int64 × String)) (given : Kwargs)
+    (v : Value) : IO Value := do
+  match v with
+  | .fields fs =>
+    let mut out : Array (String × Value) := #[]
+    let cut := states.map (·.2)
+    for (k, x) in fs do
+      if cut.contains k then continue
+      match states.find? (·.1 == k), handles.find? (·.1 == k) with
+      | some (_, famName), _ =>
+        let fams := match fs.find? (·.1 == famName) with
+          | some (_, f) => items f
+          | Option.none => #[]
+        let hs := items x
+        let mut models : Array Value := #[]
+        for j in [0:hs.size] do
+          let h := match hs[j]! with | .int i => i | _ => 0
+          let fam := match fams[j]? with | some (.int i) => i | _ => 0
+          models := models.push (← adopt fam h)
+        out := out.push (k, .list models)
+      | Option.none, some (_, fam, gp) => out := out.push (k, ← answeredHandle fam gp given x)
+      | Option.none, Option.none => out := out.push (k, x)
+    return .fields out
+  | other =>
+    match handles[0]? with
+    | some (_, fam, gp) => answeredHandle fam gp given other
+    | Option.none => return other
+where
+  answeredHandle (fam : Int64) (gp : String) (given : Kwargs) (x : Value) : IO Value := do
+    let h := match x with
+      | .int i => i
+      | .array a => a.getInt 0
+      | _ => 0
+    if h == 0 then return .none
+    match given.find? (·.1 == gp) with
+    | some (_, .estimator e) => if stateHandle e == h then return .estimator e else adopt fam h
+    | _ => adopt fam h
 
 /-- A whole argument's C-only parts (a record such as `read_smiles`' result, given as its named arrays): each a
 function array under its own name. -/

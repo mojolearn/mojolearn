@@ -28,6 +28,10 @@ from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 # _C128)
 from core.member_abi import MEMBER_C64, MEMBER_C128
 from core.member_abi import MEMBER_U8, MEMBER_I8, MEMBER_U32, MEMBER_BF16
+# lane forms-b round 2: a state handle a function answers, owned by an AnsweredState and freed once
+from core.member_abi import MEMBER_ESTIMATOR
+from core.member_state_ops import member_state_free
+from core.member_host_params import member_host_estimator_value
 from core.member_schema_types import SchemaValue
 from mojo_api.member import mojo_api_error, text_labels, text_values, named_text
 from std.memory import bitcast
@@ -234,6 +238,9 @@ struct FunctionOutputs(Movable):
     # (1 UserWarning, 2 RuntimeWarning, 3 UndefinedMetricWarning): the C API's mojolearn_result_notice
     var notices: List[String]
     var notice_categories: List[Int]
+    # lane forms-b round 2: an int64 output's words exact (a state handle of 2**53 and above is not a float64), empty
+    # for any other output: the handles `take_state` / `take_handle` adopt and `handle` reads
+    var exact: List[List[Int64]]
 
     def __init__(out self):
         self.names = List[String]()
@@ -244,6 +251,7 @@ struct FunctionOutputs(Movable):
         self.texts = List[List[String]]()
         self.notices = List[String]()
         self.notice_categories = List[Int]()
+        self.exact = List[List[Int64]]()
 
     def text(self, name: String) raises -> List[String]:
         """TEXT output `name`'s values; refused in words when the function has no such output or it is absent."""
@@ -279,20 +287,57 @@ struct FunctionOutputs(Movable):
             out.append(Int(values[i]))
         return out^
 
-    def split(self, name: String, by: String, minus: Int) raises -> List[List[Float64]]:
-        """Lane forms-b (plan.container_of "split_by": the generated FN_<PATH>_<OUTPUT>_SPLIT_BY / _SPLIT_MINUS): output
-        `name`'s flat elements cut into one list per item by the lengths output `by` (each length less `minus`), as
-        Python's list of arrays. Layout only: each element copied once."""
+    def flag(self, name: String) raises -> Bool:
+        """Lane forms-b round 2 (plan "bool_outputs": has_fused, is_packed): a scalar I64 flag as Python's bool."""
+        var values = self.get(name)
+        return len(values) > 0 and values[0] != 0.0
+
+    def handle(self, name: String) raises -> Int:
+        """Lane forms-b round 2: a scalar state-handle output's handle, exact (0: None). Compare it with the handle of
+        the estimator you gave (the generated FN_<PATH>_<OUTPUT>_GIVEN_PARAM names that param): the same handle is your
+        own object, never taken."""
+        var k = self.index(name)
+        if k < 0 or not self.present[k] or k >= len(self.exact) or len(self.exact[k]) == 0:
+            raise mojo_api_error("no state-handle output named '" + name + "' in this call's outputs")
+        return Int(self.exact[k][0])
+
+    def take_handle(mut self, name: String, family: Int) raises -> AnsweredState:
+        """Lane forms-b round 2 (the manifest's "handle_family": check_cv's splitter, get_scorer's specification): the
+        NEW state a scalar output answers, of member family `family` (the generated FN_<PATH>_<OUTPUT>_HANDLE_FAMILY),
+        owned by the AnsweredState (freed once); taken once (the output then holds 0)."""
+        var h = self.handle(name)
+        self.exact[self.index(name)][0] = 0
+        return AnsweredState(family, h)
+
+    def take_state(mut self, name: String, families: String, item: Int) raises -> AnsweredState:
+        """Lane forms-b round 2 (the manifest's "state_family": cross_validate's estimator): item `item` of an output
+        of NEW state handles, its family from the families output (the generated FN_<PATH>_<OUTPUT>_STATE_FAMILY),
+        owned by the AnsweredState (0, a failed fit: an empty one); taken once (the item then holds 0)."""
+        var k = self.index(name)
+        var j = self.index(families)
+        if k < 0 or j < 0 or k >= len(self.exact) or item < 0 or item >= len(self.exact[k]):
+            raise mojo_api_error("no state item " + String(item) + " of output '" + name + "' in this call's outputs")
+        var h = Int(self.exact[k][item])
+        self.exact[k][item] = 0
+        var family = Int(self.values[j][item]) if item < len(self.values[j]) else 0
+        return AnsweredState(family, h)
+
+    def split(self, name: String, by: String, minus: Int, ends: Int = 0) raises -> List[List[Float64]]:
+        """Lane forms-b (plan.container_of "split_by": the generated FN_<PATH>_<OUTPUT>_SPLIT_BY / _SPLIT_MINUS /
+        _SPLIT_ENDS): output `name`'s flat elements cut into one list per item by the output `by`: each length less
+        `minus` (`ends` 0), each item's END (1, round 2: "split_ends"), or CSR offsets, a leading 0 then each end (2),
+        as Python's list of arrays. Layout only: each element copied once."""
         var k = self.index(name)
         var j = self.index(by)
         if k < 0 or not self.present[k] or j < 0 or not self.present[j]:
             raise mojo_api_error("no outputs named '" + name + "' and '" + by + "' in this call's outputs")
         ref flat = self.values[k]
         ref lengths = self.values[j]
+        var first = 1 if ends == 2 else 0
         var out = List[List[Float64]](capacity=len(lengths))
         var at = 0
-        for p in range(len(lengths)):  # driver-loop: over the items (one cut each)
-            var n = Int(lengths[p]) - minus
+        for p in range(first, len(lengths)):  # driver-loop: over the items (one cut each)
+            var n = Int(lengths[p]) - at if ends > 0 else Int(lengths[p]) - minus
             if n < 0 or at + n > len(flat):
                 raise mojo_api_error("output '" + by + "' cuts '" + name + "' past its " + String(len(flat))
                     + " elements")
@@ -302,6 +347,33 @@ struct FunctionOutputs(Movable):
             out.append(part^)
             at += n
         return out^
+
+
+struct AnsweredState(Movable):
+    """Lane forms-b round 2: a NEW state a function answered (cross_validate's fitted estimators, check_cv's splitter),
+    owned by this value and freed exactly once when it goes (core/member_state_ops.mojo `member_state_free`, the C
+    library's mojolearn_member_free). `value()` passes it on as an ESTIMATOR value; handle 0 (a failed fit, None) holds
+    nothing."""
+
+    var family: Int
+    var handle: Int
+
+    def __init__(out self, family: Int, handle: Int):
+        self.family = family
+        self.handle = handle
+
+    def __del__(deinit self):
+        if self.handle != 0:
+            try:
+                member_state_free(self.family, self.handle)
+            except:
+                pass  # a destructor cannot raise; the table's generation check refuses any later use
+
+    def value(self) raises -> SchemaValue:
+        """This state as an ESTIMATOR value of a later call (its table handle, as the C library resolves one)."""
+        if self.handle == 0:
+            raise mojo_api_error("this answered state is None (no state was made)")
+        return member_host_estimator_value(self.handle)
 
 
 struct DigestText(Movable):
@@ -410,6 +482,7 @@ def _push_field(mut out: FunctionOutputs, field: ResultArray) raises:
     """adapters4 (genfix4 G4-1): one RESULT field appended to `out` under its own name (a TEXT field as its values,
     every other dtype as its float64 elements row-major, a complex one as its (re, im) parts)."""
     out.names.append(field.name.copy())
+    out.exact.append(List[Int64]())  # (lane forms-b round 2: aligned with the names)
     if field.dtype == RESULT_DTYPE_TEXT:
         out.texts.append(text_values(field.data))
         out.present.append(True)
@@ -457,6 +530,7 @@ def function_call_by_key(id: Int, keys: List[String], values: List[SchemaValue],
             var exists = present[k] != 0
             out.names.append(o.name.copy())
             out.texts.append(List[String]())
+            out.exact.append(List[Int64]())  # (lane forms-b round 2: filled below for an int64 / state field)
             if o.kind == FUNCTION_OUTPUT_SCALAR:
                 var one: List[Float64] = [scalars[s] if s < len(scalars) else 0.0]
                 s += 1
@@ -494,6 +568,11 @@ def function_call_by_key(id: Int, keys: List[String], values: List[SchemaValue],
             var elements = List[Float64](length=count, fill=0.0)
             if count > 0:
                 result_copy(field, Int(elements.unsafe_ptr()), count * 8, MEMBER_F64)
+            if (field.dtype == MEMBER_I64 or field.dtype == MEMBER_ESTIMATOR) and count > 0:
+                # lane forms-b round 2 (wiring-core's "state_family" / "handle_family"): the int64 words exact, once
+                var words = List[Int64](length=count, fill=0)
+                result_copy(field, Int(words.unsafe_ptr()), count * 8, MEMBER_I64)
+                out.exact[len(out.exact) - 1] = words^
             out.present.append(True)
             out.values.append(elements^)
             out.rows.append(field.rows)

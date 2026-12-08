@@ -286,9 +286,53 @@ def test_container_forms():
     assert "(moleculesParts : Array (String × NDArray) := #[])" in text
     assert "++ Runtime.parts moleculesParts" in text
     assert "atom_ptr, atomic_num" in text
-    assert ('(Runtime.shapeOutputs (#[("edges", "n_bins", -1)] : Array (String × String × Int)) '
+    assert ('(Runtime.shapeOutputs (#[("edges", "n_bins", -1, 0)] : Array (String × String × Int × Nat)) '
             '(#[("pair", "tuple", #["float"], false)] : Array (String × String × Array String × Bool)) <$> '
             'Runtime.function 0 "prep.bin_edges"') in text
+
+
+def test_round2_function_output_keys():
+    # lane forms-b round 2: bool_outputs, state_family, handle_family + given_param, split_ends (true / "offsets")
+    f = {"path": "model_selection.cross_validate", "name": "cross_validate", "module": "model_selection", "doc": "CV.",
+         "signature": [{"name": "x", "array": True}, {"name": "cv", "array": False}],
+         "arrays": [{"name": "x", "dtypes": ["F32"], "optional": False}],
+         "params": [{"name": "cv", "value": "int|estimator|None"}],
+         "outputs": [{"name": "packed", "kind": "scalar", "text": "bool"},
+                     {"name": "estimator", "kind": "data", "state_family": "estimator_family"},
+                     {"name": "estimator_family", "kind": "data"},
+                     {"name": "splitter", "kind": "scalar", "handle_of": "SPLIT", "handle_family": 37,
+                      "given_param": "cv"},
+                     {"name": "train", "kind": "data", "split_by": "train_ends", "split_ends": True},
+                     {"name": "train_ends", "kind": "data"},
+                     {"name": "members", "kind": "data", "split_by": "offsets", "split_ends": "offsets"},
+                     {"name": "offsets", "kind": "data"}]}
+    m = manifest([], functions=[f])
+    functions, left = ln.lean_functions(m, ln.module_namespaces(m, []), [])
+    assert not left
+    text = "\n".join(ln.function_text(functions[0], 0))
+    assert ('(Runtime.functionStates (#[("estimator", "estimator_family")] : Array (String × String)) '
+            '(#[("splitter", 37, "cv")] : Array (String × Int64 × String)) (Runtime.given #[("cv", cv)] kwargs) =<< '
+            'Runtime.function 0 "model_selection.cross_validate"') in text
+    assert '(Runtime.boolsOf #["packed"] <$> (Runtime.functionStates' in text
+    assert '("train", "train_ends", 0, 1)' in text and '("members", "offsets", 0, 2)' in text
+    assert "Runtime.textForms" not in text  # (a scalar flag's "bool" is not a U8 text form)
+
+
+def test_round2_method_keys():
+    # lane forms-b round 2: x_rank4 / fit_keywords_of / exog_rows (doc), exog laid out before the call
+    fc = method("forecast", inputs=[{"name": "X"}, {"name": "exog", "optional": True}],
+                exog_rows={"series_from": "fitted_series_"})
+    text, left = offered_text(estimator([fit(fit_keywords_of="estimator"), method("predict", x_rank4=True), fc]))
+    assert not left
+    assert ('  let exog ← Runtime.exogFrom exog (Runtime.seriesOf <$> Runtime.attr m.model "fitted_series_" 0)'
+            in text)
+    assert "`X` may be images: an NDArray of shape #[n, c, h, w]." in text
+    assert "Other `kwargs` are the fit keywords of the estimator given as `estimator`." in text
+    assert "`exog` as Python takes it" in text
+    ys = method("forecast", inputs=[{"name": "X"}, {"name": "y"}, {"name": "exog", "optional": True}], op="FIT",
+                form="self", exog_rows={"series_from": "y"})
+    assert ln.exog_lines(ln.plan.method_plan(ys), "(Option.some y)") == [
+        "  let exog ← Runtime.exogFrom exog (pure (Runtime.seriesOfNd (Option.some y)))"]
 
 
 def test_named_value_param_documented():
