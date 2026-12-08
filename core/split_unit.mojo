@@ -72,7 +72,7 @@ comptime SPLIT_OP_FN_ROUTE = 6
 #: result the seam's Int answer when it has one. Each seam is called once per construction, load, save, digest or
 #: schema admission (the seam module's note says which), never per call of a fitted model.
 comptime SPLIT_OP_SEAM = 7
-comptime SPLIT_UNIT_OPERATIONS = 7
+comptime SPLIT_UNIT_OPERATIONS = 8
 
 # the seams (core/seam_neural.mojo, core/seam_language.mojo; their split forms in capi/split/front/core/)
 comptime SEAM_SCVI_SETTINGS = 1

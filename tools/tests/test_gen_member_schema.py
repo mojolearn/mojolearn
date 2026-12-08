@@ -384,7 +384,8 @@ ABI = {"OP_FIT": 3, "OP_PREDICT": 4, "OP_TRANSFORM": 9, "F32": 0, "F64": 1, "I32
 def test_method_words_inputs_and_output():
     m = {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "F32[n]"}
     bits = gen.INPUT_BITS
-    want_mask = bits["X"] | bits["y"] | bits["codes"] | bits["labels"]
+    # a y declared [n] is a vector: the core raises the column-vector notice for a one-column matrix (y_vector)
+    want_mask = bits["X"] | bits["y"] | bits["codes"] | bits["labels"] | bits["y_vector"]
     assert gen.method_words(m, ABI) == (4, 0, want_mask, gen.OUTPUT_FORMS["rows"], 0, gen.ROLES["values"])
 
 
