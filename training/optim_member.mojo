@@ -87,7 +87,10 @@ from training.optimizer_native_api import (
     OptimizerStepCall, OptimizerClipCall, OPT_NATIVE_STEP, OPT_NATIVE_IO, OPT_NATIVE_CLIP, OPT_NATIVE_DOWNLOAD,
     OPT_NATIVE_UPLOAD, OPT_NATIVE_CLOSE,
 )
-from training.optimizer_public_common import PublicStep, PublicStepOut, OptHyper, GRADS_HOST, GRADS_RESIDENT, registry_offsets, I32P
+from training.optimizer_public_common import (
+    PublicStep, PublicStepOut, OptHyper, GRADS_HOST, GRADS_RESIDENT, OPT_IO_VMAX_DOWN, OPT_IO_VMAX_UP, registry_offsets,
+    I32P,
+)
 from training.optimizer_config import (
     optimizer_validate_accumulation, optimizer_validate_nesterov_momentum, optimizer_validate_nesterov_dampening,
     optimizer_keyword_refusal,
@@ -279,8 +282,9 @@ struct TorchGroup(Copyable, Movable, Defaultable):
     # options as given (the grouped state_dict's param_groups), presence of each
     var betas_given: Bool
     # fast-kernels2 (2026-12-07): the group's max_exp_avg_sq host array under amsgrad (OptimSlot.amsgrad; n_total
-    # floats, zero filled on first need; the step updates it in place, state_dict writes it, load_state_dict reads
-    # it when the checkpoint has it); empty otherwise
+    # floats, zero filled on first need; state_dict writes it, load_state_dict reads it when the checkpoint has it);
+    # empty otherwise. late-fix: with a device slot it is a mirror like `m` / `v` (stale while `host_fresh` is
+    # False; the slot took it at its first amsgrad step); with a host slot or none the step updates it in place
     var vmax: List[Float32]
 
     def __init__(out self):
@@ -1046,6 +1050,7 @@ def _registry(mut g: TorchGroup, arr: _Arrays, name: String) raises:
     g.init = List[Int32](length=max(g.count, 1), fill=Int32(0))
     g.m = List[Float32]()
     g.v = List[Float32]()
+    g.vmax = List[Float32]()
     g.t = 0
     g.handle = -1
     g.pristine = True
@@ -1369,7 +1374,33 @@ def _download_moments(slot: _SlotPtr, gi: Int) raises:
     slot[].p.append(Int(g.v.unsafe_ptr()))
     slot[].p.append(g.n_total)
     _ = _table(_opt_table(), slot, OPT_NATIVE_DOWNLOAD)
-    g.host_fresh = True
+    if slot[].amsgrad:
+        # late-fix: max_exp_avg_sq comes down with the moments, at the same stale read (never per step)
+        if len(slot[].groups[gi].vmax) != slot[].groups[gi].n_total:
+            slot[].groups[gi].vmax = List[Float32](length=slot[].groups[gi].n_total, fill=Float32(0))
+        _vmax_io(slot, gi, OPT_IO_VMAX_DOWN, Int(slot[].groups[gi].vmax.unsafe_ptr()))
+    slot[].groups[gi].host_fresh = True
+
+
+def _vmax_io(slot: _SlotPtr, gi: Int, op: Int, addr: Int) raises:
+    """late-fix (2026-12-07): amsgrad's max_exp_avg_sq between the host words at `addr` (n_total floats) and the
+    group's slot (OPT_IO_VMAX_DOWN at a stale read, OPT_IO_VMAX_UP at a load_state_dict), through the table's io
+    call; nothing without a slot. The step request's handle, n_total and vmax_addr are refilled by every step."""
+    var handle = slot[].groups[gi].handle
+    if handle < 0:
+        return
+    if len(slot[].step_call) == 0:
+        slot[].step_call.append(OptimizerStepCall(PublicStep()))
+    slot[].step_call[0].request.handle = handle
+    slot[].step_call[0].request.n_total = slot[].groups[gi].n_total
+    slot[].step_call[0].request.vmax_addr = addr
+    slot[].step_call[0].operation = op
+    slot[].step_call[0].tensor = 0
+    slot[].a.clear()
+    slot[].p.clear()
+    slot[].f.clear()
+    slot[].a.append(Int(slot[].step_call.unsafe_ptr()))
+    _ = _table(_opt_table(), slot, OPT_NATIVE_IO)
 
 
 def _upload_moments(slot: _SlotPtr, gi: Int, m: Int, v: Int) raises:
@@ -1566,6 +1597,10 @@ def _load_torch(slot: _SlotPtr, call: _CallPtr) raises:
         if slot[].grouped:
             _load_group_options(slot, gi, v)
         _upload_moments(slot, gi, Int(ms[gi].unsafe_ptr()), Int(vs[gi].unsafe_ptr()))
+        if slot[].amsgrad:
+            # late-fix: the loaded max_exp_avg_sq into the group's device slot, once per load (a host slot keeps
+            # the member's words, swapped in below; no slot yet: its first amsgrad step uploads them)
+            _vmax_io(slot, gi, OPT_IO_VMAX_UP, Int(xs[gi].unsafe_ptr()))
         ref g = slot[].groups[gi]
         swap(g.m, ms[gi])
         swap(g.v, vs[gi])
