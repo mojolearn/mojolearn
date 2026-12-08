@@ -2726,6 +2726,10 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
     var weights = 0
     var predict = MemberCall(plan.route, call.state)
     predict.x = call.x
+    # lane old-python-core r2 F8: a table X's category keys go with its X (GradientBoostingRegressor's R^2, a weighted
+    # score): the predict codes its categorical columns from them; two view copies (rows 0 for every other call)
+    predict.x_text = call.x_text
+    predict.x_text_info = call.x_text_info
     member_host_sparse_carry(call, predict, sp_held)  # a sparse X's member form (lane sparse; one compare otherwise)
     # W-SEQ-SCORE (lane wire-core3): a recurrent classifier's score(lengths=): the lengths (one copy) and the predict's
     # words carrying them; one family compare for every other score

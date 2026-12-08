@@ -620,8 +620,9 @@ typedef struct mojolearn_strided {
  * from them, stored with the model, saved and loaded with it; a value a predict meets that the fit did not see takes
  * the unseen code), and a text column outside cat_features is refused in words naming the cell (X[i][j]). Any other
  * family is refused in words when the table holds a column that is not NUMBERS. No adapter encodes, sorts or hashes:
- * it lays its cells out once (CELLS) or hands its buffers by pointer (NUMBERS, FIXED_TEXT, ARROW, CODES). Not read
- * yet: a table in an array block (GradientBoosting's eval_set X) and through a meta-estimator (refused in words). */
+ * it lays its cells out once (CELLS) or hands its buffers by pointer (NUMBERS, FIXED_TEXT, ARROW, CODES). A table
+ * is the call's x only: never pass one in an array block (GradientBoosting's eval_set X there takes numbers); a
+ * meta-estimator's X (a family other than GBDT) with a non-numeric column is refused in words. */
 #define MOJOLEARN_X_TABLE 8192
 #define MOJOLEARN_TABLE_WORDS 6
 #define MOJOLEARN_COLUMN_WORDS 12
