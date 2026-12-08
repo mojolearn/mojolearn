@@ -18,6 +18,8 @@
  *            2^126 * 0.5^5 = 2^121, the tracker 0; the parameters stay finite.
  *   every    (lane mixed-precision2) lamb, nadam, radam, adadelta and adafactor with the scaler: the same five finite
  *            steps grow the scale to 32768 (their step counters are the device's now); adafactor under autocast.
+ *   row      (genfix5) the fast-only conformance row: Sequential's conformance lane model, sgd, bfloat16, the scaler at
+ *            growth_interval=1, fitted as that lane (2 epochs of one batch): two finite steps, 65536 * 2^2 = 262144.
  *   refusals autocast='float32' (both libraries, before the mode check); growth_factor=1.0 and backoff_factor=1.0 in
  *            torch's words.
  *
@@ -103,6 +105,35 @@ static void mp_expect_state(int64_t state, double scale, double interval, double
           s[4], scale, interval, tracker);
 }
 
+/* genfix5 (mixed-precision WIRING 3, the FAST-ONLY CONFORMANCE ROW): Sequential's conformance lane model
+   (core/schema/nn_sequential.json conformance_verify: linear(4), relu, linear(1), mse, sgd lr 0.01) compiled with
+   autocast='bfloat16', grad_scaler=True, growth_interval=1 and fitted as that lane fits (epochs 2, batch_size 12, seed
+   0): it succeeds in a fast library, and its two steps are finite (bfloat16 keeps float32's range; the scaled
+   gradients are of order 2^16 x 10^2), so each update grows the default init_scale: 65536 * 2^2 = 262144, the tracker
+   0. The core verify has no fast lane by design (core/core_verify.mojo `verify_ready`: a fast library has no reference)
+   and the estimator conformance cases have no mode column, so the row is replayed here, in the fast library only. */
+static void mp_conformance_row(void) {
+    int64_t f = -1, s = 0;
+    const char *k[1] = {"units"};
+    int64_t kk[1] = {MOJOLEARN_VALUE_INT};
+    double n4[1] = {4}, n1[1] = {1};
+    int64_t i4[1] = {4}, i1[1] = {1};
+    OK(mojolearn_estimator_new_named("Sequential", 0, NULL, NULL, NULL, NULL, NULL, NULL, &f, &s));
+    OK(mp_method(f, s, MP_Q_LINEAR, 1, k, kk, n4, i4, NULL));
+    OK(mp_method(f, s, MP_Q_RELU, 0, NULL, NULL, NULL, NULL, NULL));
+    OK(mp_method(f, s, MP_Q_LINEAR, 1, k, kk, n1, i1, NULL));
+    OK(mp_compile(f, s, "sgd", "bfloat16", 1, 65536.0, 2.0, 0.5, 1));
+    const char *fk[3] = {"epochs", "batch_size", "seed"};
+    int64_t fkk[3] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
+    double fn[3] = {2, 12, 0};
+    int64_t fi[3] = {2, 12, 0};
+    OK(mojolearn_member_fit(f, s, MOJOLEARN_CONFORMANCE_X, MP_N, MP_D, MOJOLEARN_DTYPE_F32, MOJOLEARN_CONFORMANCE_Y,
+                            MP_N, 1, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 3, fk,
+                            fkk, fn, fi, NULL, NULL));
+    mp_expect_state(s, 262144.0, 1.0, 0.0, "the fast-only conformance row (sgd, bfloat16, growth_interval=1)");
+    mojolearn_member_free(f, s);
+}
+
 static void smoke_mixed_precision(void) {
     int64_t f = -1;
     int64_t s = mp_model(&f);
@@ -120,6 +151,9 @@ static void smoke_mixed_precision(void) {
     OK(mp_fit(f, s));
     mp_expect_state(s, 32768.0, 1.0, 0.0, "bfloat16, growth_interval=1");
     mojolearn_member_free(f, s);
+
+    /* the fast-only conformance row (genfix5) */
+    mp_conformance_row();
 
     /* tracker: no growth before the interval */
     s = mp_model(&f);
