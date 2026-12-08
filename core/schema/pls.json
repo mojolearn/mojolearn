@@ -89,7 +89,7 @@
         {"name": "y_rotations_", "block": "FAMILY+8", "shape": "[t,c]", "dtype": "F32", "doc": "The projection matrix of Y."},
         {"name": "x_scores_", "block": "FAMILY+9", "shape": "[n,c]", "dtype": "F32", "doc": "Scores of the training X."},
         {"name": "y_scores_", "block": "FAMILY+10", "shape": "[n,c]", "dtype": "F32", "doc": "Scores of the training Y."},
-        {"name": "n_iter_", "block": "FAMILY+11", "shape": "[c]", "dtype": "F32", "doc": "NIPALS iterations for each component."},
+        {"name": "n_iter_", "block": "FAMILY+11", "as": "I64", "shape": "[c]", "dtype": "F32", "note": "parity-main G19: ints, as origin/main published them (bindings/pls_boundary_pack.mojo:31-34, a list of int)", "doc": "NIPALS iterations for each component."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
     },
@@ -184,7 +184,7 @@
         {"name": "y_loadings_", "block": "FAMILY+6", "shape": "[t,c]", "dtype": "F32", "doc": "The Y loadings of each component."},
         {"name": "x_rotations_", "block": "FAMILY+7", "shape": "[d,c]", "dtype": "F32", "doc": "The projection matrix of X."},
         {"name": "y_rotations_", "block": "FAMILY+8", "shape": "[t,c]", "dtype": "F32", "doc": "The projection matrix of Y."},
-        {"name": "n_iter_", "block": "FAMILY+11", "shape": "[c]", "dtype": "F32", "doc": "NIPALS iterations for each component."},
+        {"name": "n_iter_", "block": "FAMILY+11", "as": "I64", "shape": "[c]", "dtype": "F32", "note": "parity-main G19: ints, as origin/main published them (bindings/pls_boundary_pack.mojo:31-34, a list of int)", "doc": "NIPALS iterations for each component."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
     },
@@ -272,7 +272,7 @@
         {"name": "y_loadings_", "block": "FAMILY+6", "shape": "[t,c]", "dtype": "F32", "doc": "The Y loadings of each component."},
         {"name": "x_rotations_", "block": "FAMILY+7", "shape": "[d,c]", "dtype": "F32", "doc": "The projection matrix of X."},
         {"name": "y_rotations_", "block": "FAMILY+8", "shape": "[t,c]", "dtype": "F32", "doc": "The projection matrix of Y."},
-        {"name": "n_iter_", "block": "FAMILY+11", "shape": "[c]", "dtype": "F32", "doc": "NIPALS iterations for each component."},
+        {"name": "n_iter_", "block": "FAMILY+11", "as": "I64", "shape": "[c]", "dtype": "F32", "note": "parity-main G19: ints, as origin/main published them (bindings/pls_boundary_pack.mojo:31-34, a list of int)", "doc": "NIPALS iterations for each component."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
     }
