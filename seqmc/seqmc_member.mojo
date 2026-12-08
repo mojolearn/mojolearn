@@ -73,6 +73,7 @@ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from core.host_finite_scan import host_all_finite_f32
+from core.seed_u64 import seed_of_word
 from core.cluster_member_words import member_words_take_f32, member_words_f32_slots, member_words_take_text, member_words_byte_slots
 from seqmc.native_abi import SEQMC_OP_DEVICE_RUN
 from seqmc.words import Words
@@ -619,7 +620,7 @@ def seqmc_hmm_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var tol = w[10]
     var pflags = Int(w[11])
     var iflags = Int(w[12])
-    var seed = Int(w[8])
+    var seed = seed_of_word(w[8])  # the seed's int64 bits (seqmc.json pack word_bits; parity-wiring, seeds W9)
     var spherical = w[13] != 0.0
     var opts = _options(call)
     var o = seqmc_observations(kind, call[].x, opts[0], opts[1], 1, who)
@@ -1137,7 +1138,7 @@ def seqmc_pf_filter(slot: _SlotPtr, call: _CallPtr) raises:
     var scheme = Int(w[2])
     var essmin = w[3]
     var aux = w[4] != 0.0
-    var seed = Int(w[5])
+    var seed = seed_of_word(w[5])  # the seed's int64 bits (seqmc_pf_model_hook; parity-wiring, seeds W9)
     var m = _filter_model(w)
     var x = call[].x
     if not x.dense_host(MEMBER_F32):

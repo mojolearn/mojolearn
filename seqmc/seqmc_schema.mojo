@@ -34,6 +34,7 @@ from core.member_schema_text import (
 from core.member_families import MEMBER_FAMILY_SEQMC
 from core.member_state_table import member_state_find
 from core.cluster_member_words import member_words_append_text
+from core.seed_u64 import seed_word_of
 from seqmc.hmm_em import HMM_P_START, HMM_P_TRANS, HMM_P_EMIT, HMM_P_COVARS
 
 #: the estimator kinds of core/schema/seqmc.json
@@ -129,7 +130,8 @@ def seqmc_pf_model_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], 
     """ParticleFilter random_state, then its model (module note)."""
     ref p = e.params[at]
     var seed = _seed(finals[at], validate)
-    schema_word_put(words, p.index, Float64(seed if seed >= 0 else 0))
+    # (parity-wiring, lane seeds W9: the seed's int64 bits, read by seqmc/seqmc_member.mojo with seed_of_word)
+    schema_word_put(words, p.index, seed_word_of(seed if seed >= 0 else 0))
     schema_word_put(words, SEQMC_PF_MODEL_KIND_WORD, -1.0)
     schema_word_put(words, SEQMC_PF_MODEL_COUNT_WORD, 0.0)
     var mi = schema_param_index(e, "model")
