@@ -78,6 +78,7 @@ from core.member_schema_types import (
     SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_X,
     SCHEMA_STAGE_CALL,
     SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_KINDS,
+    SCHEMA_NONE_UNSET,
     SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_DATETIMES, SCHEMA_VALUE_CALLABLE,
     SCHEMA_IGNORED, SCHEMA_TRUTHY, SCHEMA_NUMBER, SCHEMA_ENUM, SCHEMA_MODE, SCHEMA_DEVICE,
     SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_MAX_LEAVES, SCHEMA_MAX_FEATURES, SCHEMA_NUMBERS,
@@ -2134,7 +2135,14 @@ def _finals(e: SchemaEstimator, given: List[Int], values: List[SchemaValue]) -> 
     for j in range(len(e.params)):  # small-loop(the estimator's parameters)
         # a LENT view stays a view where its reading reads it in place, else an owned copy for that reading (lane
         # LENT, core/member_lent.mojo `lent_final`: one compare for a value that is not lent)
-        finals.append(lent_final(e.params[j], values[given[j]]) if given[j] >= 0 else e.params[j].default_value.copy())
+        if given[j] >= 0:
+            finals.append(lent_final(e.params[j], values[given[j]]))
+        else:
+            var d = e.params[j].default_value.copy()
+            if d.kind == SCHEMA_VALUE_NONE:
+                # lane wire6: a None LEFT OUT is marked, so a hook tells it from a None given (one compare per default)
+                d.integer = Int64(SCHEMA_NONE_UNSET)
+            finals.append(d^)
     return finals^
 
 

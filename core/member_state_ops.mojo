@@ -45,6 +45,7 @@ from std.memory import bitcast
 from core.member_families import MEMBER_FAMILY_NN_SCHEDULE
 from core.member_schema import schema_find
 from core.member_schema_types import SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT
+from core.member_schema_types import SCHEMA_NONE_UNSET
 from training.optim_schema import SCHEMA_NONE_NAN_BITS
 from training.optimizer_schedule_plan import optimizer_schedule_config_kind
 from core.member_families import MEMBER_FAMILY_NLME
@@ -464,7 +465,14 @@ def _nmtran_record(handle: Int, e: SchemaEstimator, keys: List[String], values: 
         for k in range(len(keys)):  # small-loop(the given values)
             if keys[k] == e.params[i].name:
                 given = k
-        finals.append(values[given].copy() if given >= 0 else SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
+        if given >= 0:
+            finals.append(values[given].copy())
+        else:
+            # lane wire6: a value left out is the reader's marked None (core/member_schema_types.mojo SCHEMA_NONE_UNSET),
+            # so the merge keeps the stream's value for it and the caller's for a None it gave
+            var unset = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+            unset.integer = Int64(SCHEMA_NONE_UNSET)
+            finals.append(unset^)
     var names = List[String]()
     var settings = List[SchemaValue]()
     nmtran_settings(entry_names, finals, at, m, names, settings)
