@@ -13,6 +13,8 @@ from core.split_unit import (
     split_unit_fail, split_with_kind, split_table_at, split_not_here,
 )
 from core.split_unit_map import SPLIT_UNIT_SERIES
+from core.split_unit import SPLIT_OP_SEAM, SEAM_SCHEMA_HOOK
+from core.split_hooks_series import split_hooks_answer  # generated into the split stage by tools/ops/capi_split.py
 from tsa.forecast_x_rows import forecast_x_route_serves, forecast_x_route
 from core.member_route_rows_p3seqss import p3seqss_route_serves, p3seqss_route
 from core.member_route_rows_sigspec import sigspec_route_serves, sigspec_route, sigspec_route_refusal
@@ -68,6 +70,8 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
     elif operation == SPLIT_OP_FN_ROUTE:
         _function_route(split_int(aa, na, 0), split_int(aa, na, 1))
         split_put_result(result, 1)
+    elif operation == SPLIT_OP_SEAM and split_int(pp, np, 0) == SEAM_SCHEMA_HOOK:
+        split_hooks_answer(aa, na, pp, np)  # this unit's param hooks (generated: core/split_hooks_series.mojo)
     else:
         raise split_not_here("series", "operation " + String(operation))
 

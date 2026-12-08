@@ -47,7 +47,9 @@ from core.verify_documents import (
     verify_lanes, verify_tamper_test, verify_cross_check, verify_compare, verify_commitment, verify_challenge,
     verify_report, verify_env, verify_check_fixture, verify_install_reference, verify_identity,
 )
-from core.verify_lm_capture import verify_generation, verify_causal_lm
+# lane split-build round 2: through core/seam_lm_verify.mojo (inlined direct calls in the single library; the language
+# unit's entry in a split build)
+from core.seam_lm_verify import seam_verify_generation, seam_verify_causal_lm
 from core.verify_profiles import verify_graph, verify_program_profile
 from core.verify_conformance import conformance_export, conformance_validate, conformance_diff
 
@@ -116,9 +118,9 @@ def _run(operation: Int, a: _IntP, q: _IntP) raises -> String:
     if operation == 10:
         return verify_identity(t1, t2, i8 if i8 > 0 else 1, i9 != 0, as_json)
     if operation == 11:
-        return verify_generation(t1, t2, t3)
+        return seam_verify_generation(t1, t2, t3)
     if operation == 12:
-        return verify_causal_lm(t1, t2, t3, t4, t5)
+        return seam_verify_causal_lm(t1, t2, t3, t4, t5)
     if operation == 13:
         return verify_graph(t1, t2, t3, as_json)
     if operation == 14:

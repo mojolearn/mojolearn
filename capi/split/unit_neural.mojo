@@ -45,8 +45,9 @@ from core.device_route import DeviceRoute
 from core.member_schema_types import SchemaValue
 from core.split_unit import (
     SPLIT_OP_SEAM, SEAM_SCVI_SETTINGS, SEAM_SCVI_DEVICE_SET, SEAM_SCVI_FILE_BYTES, SEAM_SCVI_ARCHIVE_LOAD,
-    SEAM_SEQUENTIAL_MODEL_BYTES, SEAM_OPTIM_DEVICE_SET, split_not_here,
+    SEAM_SEQUENTIAL_MODEL_BYTES, SEAM_OPTIM_DEVICE_SET, SEAM_SCHEMA_HOOK, split_not_here,
 )
+from core.split_hooks_neural import split_hooks_answer  # generated into the split stage by tools/ops/capi_split.py
 from autograd.scvi_member import scvi_member_settings, scvi_member_device_set, scvi_member_file_bytes
 from autograd.scvi_archive import scvi_archive_load
 from sequence.sequential_member import sequential_model_bytes
@@ -56,7 +57,9 @@ from training.optim_member import optim_member_device_set
 def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     """One front call (core/split_unit.mojo SPLIT_OP_SEAM): the seam id, then its words and addresses."""
     var seam = split_int(pp, np, 0)
-    if seam == SEAM_SCVI_SETTINGS:
+    if seam == SEAM_SCHEMA_HOOK:
+        split_hooks_answer(aa, na, pp, np)  # this unit's param hooks (generated: core/split_hooks_neural.mojo)
+    elif seam == SEAM_SCVI_SETTINGS:
         var keys = MutPointer[List[String], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
         var values = MutPointer[List[SchemaValue], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))
         scvi_member_settings(split_int(pp, np, 1), keys[], values[])

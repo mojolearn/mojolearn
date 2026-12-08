@@ -20,6 +20,8 @@ from core.split_unit import (
     split_unit_fail,
 )
 from core.split_unit_map import SPLIT_UNIT_STATS
+from core.split_unit import SPLIT_OP_SEAM, SEAM_SCHEMA_HOOK
+from core.split_hooks_stats import split_hooks_answer  # generated into the split stage by tools/ops/capi_split.py
 from core.member_route_rows_surv import surv_route_serves, surv_route, surv_route_refusal
 from core.member_route_rows_p3mixbayes import p3mixbayes_route_serves, p3mixbayes_route
 from core.member_route_rows_p3nlme import p3nlme_route_serves, p3nlme_route
@@ -127,6 +129,8 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
     elif operation == SPLIT_OP_FN_ROUTE:
         _function_route(split_int(aa, na, 0), split_int(aa, na, 1))
         split_put_result(result, 1)
+    elif operation == SPLIT_OP_SEAM and split_int(pp, np, 0) == SEAM_SCHEMA_HOOK:
+        split_hooks_answer(aa, na, pp, np)  # this unit's param hooks (generated: core/split_hooks_stats.mojo)
     else:
         raise Error("RuntimeError: mojolearn core: the stats unit has no operation " + String(operation))
 

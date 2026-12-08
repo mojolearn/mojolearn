@@ -23,7 +23,10 @@ from core.function_rows_lm3 import fn_lm3_route_serves, fn_lm3_route
 from core.device_route import DeviceRoute
 from core.split_unit import (
     SPLIT_OP_SEAM, SEAM_TOK_STATE_MINT, SEAM_BYTE_LM_MODEL_SAVE, SEAM_BYTE_LM_FROM_CHECKPOINT, SEAM_BYTE_LM_DIGEST,
+    SEAM_SCHEMA_HOOK, SEAM_VERIFY_GENERATION, SEAM_VERIFY_CAUSAL_LM,
 )
+from core.verify_lm_capture import verify_generation, verify_causal_lm
+from core.split_hooks_language import split_hooks_answer  # generated into the split stage by tools/ops/capi_split.py
 from tokenizer.corpus_entry import tok_state_mint
 from training.byte_lm_member import byte_lm_model_save, byte_lm_trainer_from_checkpoint_bytes, byte_lm_member_digest
 
@@ -31,7 +34,9 @@ from training.byte_lm_member import byte_lm_model_save, byte_lm_trainer_from_che
 def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
     """One front call (core/split_unit.mojo SPLIT_OP_SEAM): the seam id, then its words and addresses."""
     var seam = split_int(pp, np, 0)
-    if seam == SEAM_TOK_STATE_MINT:
+    if seam == SEAM_SCHEMA_HOOK:
+        split_hooks_answer(aa, na, pp, np)  # this unit's param hooks (generated: core/split_hooks_language.mojo)
+    elif seam == SEAM_TOK_STATE_MINT:
         split_put_result(result, tok_state_mint(split_int(pp, np, 1), split_int(pp, np, 2)))
     elif seam == SEAM_BYTE_LM_MODEL_SAVE:
         MutPointer[List[UInt8], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = (
@@ -40,6 +45,20 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
         var route = MutPointer[DeviceRoute, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
         split_put_result(result, byte_lm_trainer_from_checkpoint_bytes(split_int(pp, np, 1), split_int(pp, np, 2),
             split_int(pp, np, 3), route[]))
+    elif seam == SEAM_VERIFY_GENERATION:
+        var device = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
+        var out_path = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))
+        var expect_path = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 2))
+        MutPointer[String, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 3))[] = verify_generation(
+            device[], out_path[], expect_path[])
+    elif seam == SEAM_VERIFY_CAUSAL_LM:
+        var device = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
+        var formats = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))
+        var out_path = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 2))
+        var left = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 3))
+        var right = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 4))
+        MutPointer[String, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 5))[] = verify_causal_lm(
+            device[], formats[], out_path[], left[], right[])
     elif seam == SEAM_BYTE_LM_DIGEST:
         MutPointer[String, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = (
             byte_lm_member_digest(split_int(pp, np, 1), split_int(pp, np, 2) != 0))
