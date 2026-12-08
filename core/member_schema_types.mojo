@@ -1172,6 +1172,11 @@ struct SchemaMethod(Copyable, Movable):
     # makes NN_BLOCK states: its kind by `call.out_state_kind`); -1 the calling family. GEN writes one per output of a
     # method with C55 outputs (`mK.out_state_family.append(<family>)`); empty: every state output in the calling family
     var out_state_family: List[Int]
+    # lane core-state (2026-12-07; docs/plans/NOT_IN_CORE_2026-12-07.md row 31): the index (in `params`) of the call
+    # param holding the SETTINGS a restore carries (a param with "settings": true: SCVI.set_state's init_params), which
+    # the C library applies to the state by set_params BEFORE the call (core/member_construct_steps.mojo); -1 none. The
+    # generator writes `mK.settings_param = <index>` (WIRING W-CS2)
+    var settings_param: Int
 
     def __init__(out self, var name: String, op: Int, fit_output: Int, inputs: Int, output: Int, output_dtype: Int,
                  role: Int):
@@ -1222,6 +1227,7 @@ struct SchemaMethod(Copyable, Movable):
         self.out_when = List[Int]()
         self.out_absent_when_empty = 0
         self.out_state_family = List[Int]()
+        self.settings_param = -1
 
     def out_kind(self, k: Int) -> Int:
         """Output k's C55 kind (SCHEMA_OUT_DST when the generator wrote none: today's meaning)."""
