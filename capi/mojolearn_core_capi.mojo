@@ -1648,6 +1648,13 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                 # (HighlyVariableGenes.fit_transform) is the member's CSR RESULT. One test for every other fit
                 call.fit_output = query
                 call.dst = MemberMatrix()
+                # lane old-python-core r3 MY: y's rank and the column-vector y, as the RESULT fit below
+                var sparse_y_matrix = member_present_take_y_matrix(call.y)
+                var sparse_y_word = (call.y.dtype & 255) if call.y.supplied() else -1
+                var sparse_y_column = member_state_y_column(entry[].record, entry[].plan, sparse_y_matrix, call,
+                                                            MEMBER_OP_FIT)
+                if sparse_y_column:
+                    sparse_y_matrix = False
                 var sparse_fitted = MemberFitKept()
                 try:
                     member_host_fit_sparse_result(plan, entry[].record, call, named.keys, named.values, sparse_fitted,
@@ -1655,7 +1662,14 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                 except error:
                     entry[].record.keep_fit(sparse_fitted)
                     raise error^
+                sparse_fitted.y_matrix_set = True  # the fit's y rank and dtype, as member_state_fit keeps them
+                sparse_fitted.y_matrix = sparse_y_matrix
+                sparse_fitted.y_dtype = sparse_y_word
                 entry[].record.keep_fit(sparse_fitted)
+                if sparse_y_column:
+                    member_state_y_column_notice(entry[].record, entry[].plan, entry[].state)
+                    if notices_word != 0:  # the caller asked (MOJOLEARN_CALL_NOTICES): MOJOLEARN_NOTICED
+                        noticed = True
                 _feature_names_after_fit(entry, feature_names, names_mode)
             elif n_dst == 0 and not entry[].record.returns_result(MEMBER_OP_FIT, query) and _fit_text_labels(
                     entry, call, query, _x_rows(call, x_dtype, rows), _x_cols(call, x_dtype, cols), steps, named,
