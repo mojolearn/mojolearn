@@ -54,6 +54,11 @@ struct OptimizerWorker(Movable):
     var round: Int
     var world: Int
     var state: String  # THE STATE CHAIN's current state (the hello digest at join)
+    # audit-dist (2026-12-07): the received total's SHA-256 text when the exchange already checked it against the
+    # Coordinator's (empty otherwise), so the commit does not hash the same n words a second time; and the reply's
+    # zero loss words (one a shard), made once at join, not a List a step
+    var total_hex: String
+    var zero_losses: List[Float64]
 
     def __init__(out self):
         self.w = CrossWorkerState()
@@ -62,6 +67,8 @@ struct OptimizerWorker(Movable):
         self.round = 0
         self.world = 0
         self.state = String("")
+        self.total_hex = String("")
+        self.zero_losses = List[Float64]()
 
 
 def optimizer_state_digest(addresses: List[Int], nbytes: List[Int], t: Int) -> String:
@@ -157,6 +164,8 @@ def optimizer_worker_join(mut ow: OptimizerWorker, host: String, port: Int, name
     ow.round = 0
     ow.world = world
     ow.state = state.copy()
+    ow.total_hex = String("")
+    ow.zero_losses = List[Float64](length=len(shards), fill=0.0)
 
 
 def optimizer_worker_exchange(mut ow: OptimizerWorker, quotients: Int) raises -> Int:
@@ -187,8 +196,9 @@ def optimizer_worker_exchange(mut ow: OptimizerWorker, quotients: Int) raises ->
     reply.put_int("step", step)
     reply.put_words("shards", w.shards)
     # an optimizer has no loss of its own: every shard reports 0
-    cross_header_put_floats(reply, "losses", List[Float64](length=len(w.shards), fill=0.0))
+    cross_header_put_floats(reply, "losses", ow.zero_losses)
     _send(w, reply, quotients, len(w.shards) * n * 4)
+    ow.total_hex = String("")
     cross_worker_receive(w)
     command = _command(w)
     if command == "refuse":
@@ -205,8 +215,10 @@ def optimizer_worker_exchange(mut ow: OptimizerWorker, quotients: Int) raises ->
             expected = transport_header_text(head, w.head_bytes, "total_sha256")
         except:
             raise Error("CrossVendorMismatch: total hash differs from the coordinator")
-        if sha256_hex_addr(source, n * 4) != expected:
+        var got = sha256_hex_addr(source, n * 4)
+        if got != expected:
             raise Error("CrossVendorMismatch: total hash differs from the coordinator")
+        ow.total_hex = got^
     return source
 
 
@@ -216,7 +228,11 @@ def optimizer_worker_commit(mut ow: OptimizerWorker) raises:
     ow.round += 1
     var hasher = Sha256()
     hasher.update_text(ow.state)
-    hasher.update_text(sha256_hex_addr(Int(ow.w.payload.unsafe_ptr()), ow.w.n * 4))
+    if ow.total_hex.byte_length() > 0:
+        hasher.update_text(ow.total_hex)  # the exchange hashed this payload already (audit-dist)
+    else:
+        hasher.update_text(sha256_hex_addr(Int(ow.w.payload.unsafe_ptr()), ow.w.n * 4))
+    ow.total_hex = String("")
     hasher.update_text(String(ow.round))
     ow.state = hasher.hexdigest()
     var reply = TransportHeader()
