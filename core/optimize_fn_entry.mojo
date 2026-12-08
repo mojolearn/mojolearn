@@ -82,7 +82,10 @@ from usermodel.lower import um_lower_file, um_lower_record
 from core.member_state_table import member_state_find
 from core.member_schema_types import SCHEMA_VALUE_TEXT
 from core.cluster_member_words import member_words_take_f32, member_words_f32_slots
-from bayes.bayes_schema import BAYES_USER_HEAD
+from bayes.bayes_schema import BAYES_USER_HEAD, bayes_program_record_plan
+
+#: core/member_param_tree.mojo SCHEMA_VALUE_TREE (restated: the record tuple of a UserObjective's program)
+comptime _PROGRAM_TREE = 16
 
 comptime OPTIMIZE_FN_ABI = "mojolearn.optimize.functions.v1"
 comptime OPTIMIZE_FN_OPERATION_COUNT = 4
@@ -907,6 +910,9 @@ def _objective_plan(handle: Int, where: String) raises -> List[Float32]:
         for k in range(len(record.keys)):  # small-loop(the specification's named values: one or two)
             if record.keys[k] == "program" and record.values[k].kind == SCHEMA_VALUE_TEXT:
                 return um_lower_file(record.values[k].text)  # the loader's refusal in its words
+            if record.keys[k] == "program" and record.values[k].kind == _PROGRAM_TREE:
+                # the record tuple as a TREE (lane parity-large-a): the lowering's refusal in its words
+                return bayes_program_record_plan(record.values[k], record.name)
         raise Error("TypeError: " + where + ": the UserObjective names no saved program (pass the path a program was "
                     + "saved to: mojolearn.ops Program.save)")
     return member_words_take_f32(Int(w.unsafe_ptr()), BAYES_USER_HEAD, count)
