@@ -361,11 +361,60 @@ def _read_pairs(q: FnIntPtr, a: FnIntPtr) raises -> Int:
             + String(len(masks)) + " masks")
     var opened_images = List[_Opened]()
     var opened_masks = List[_Opened]()
+    # The sources are independent units (2 per pair: the image, then its mask). Volume files (no DICOM series) are
+    # opened across the host cores (each a file read, a serial gunzip and a header parse, the units side by side).
+    # The first refusal in source order is raised, as the serial loop raised it.
+    # DECISION (care-io-prep, 2026-12-08), not a leftover: when any source is a DICOM series the outer loop over the
+    # sources stays serial. A series' open (dicom_files / dicom_series / dicom_volume, medimg/formats_dicom.mojo)
+    # already splits over its own files and frames with host_parallelize and uses every core; an outer split would
+    # make each of those inner splits run inline on its one worker (core/host_parallel.mojo NESTED REGIONS), so a
+    # few large series would get a few cores instead of all of them.
+    var n_units = 2 * len(images)
+    var unit_files = List[List[String]](capacity=n_units)
+    var all_volume_files = True
+    for k in range(len(images)):  # driver-loop: over the pairs (their file lists)
+        unit_files.append(_split_files(images[k]))
+        unit_files.append(_split_files(masks[k]))
+    for u in range(n_units):  # driver-loop: over the sources (the DICOM test `_open` applies)
+        ref files = unit_files[u]
+        if len(files) > 1 or mi_is_dir(files[0]) or mi_ends_with(files[0], ".dcm"):
+            all_volume_files = False
+    var parallel = all_volume_files and n_units > 1
+    var slots = List[List[_Opened]](capacity=n_units)
+    var errors = List[String](capacity=n_units)
+    for _ in range(n_units):  # driver-loop: over the sources (one empty slot each)
+        slots.append(List[_Opened]())
+        errors.append(String(""))
+    if parallel:
+        var files_at = Int(unit_files.unsafe_ptr())
+        var slots_at = Int(slots.unsafe_ptr())
+        var errors_at = Int(errors.unsafe_ptr())
+
+        def task(u: Int) {imm files_at, imm slots_at, imm errors_at, imm q}:
+            try:
+                ref files = (MutPointer[List[String], MutUntrackedOrigin](unsafe_from_address=files_at) + u)[]
+                var one = _open(files, len(files) > 1, u % 2 == 0, q)
+                (MutPointer[List[_Opened], MutUntrackedOrigin](unsafe_from_address=slots_at) + u)[].append(one^)
+            except error:
+                (MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at) + u)[] = String(error)
+
+        host_parallelize(task, n_units)
+        _ = len(unit_files)  # read through their addresses above
     for k in range(len(images)):  # driver-loop: over the volumes
-        var image_files = _split_files(images[k])
-        var mask_files = _split_files(masks[k])
-        var image = _open(image_files, len(image_files) > 1, True, q)
-        var mask = _open(mask_files, len(mask_files) > 1, False, q)
+        ref image_files = unit_files[2 * k]
+        ref mask_files = unit_files[2 * k + 1]
+        var image: _Opened
+        var mask: _Opened
+        if parallel:
+            if errors[2 * k].byte_length() > 0:
+                raise Error(errors[2 * k].copy())
+            image = slots[2 * k].pop()
+            if errors[2 * k + 1].byte_length() > 0:
+                raise Error(errors[2 * k + 1].copy())
+            mask = slots[2 * k + 1].pop()
+        else:
+            image = _open(image_files, len(image_files) > 1, True, q)
+            mask = _open(mask_files, len(mask_files) > 1, False, q)
         ref s = image.volume.shape
         ref m = mask.volume.shape
         var expected: List[Int] = [s[0], s[2], s[3]]

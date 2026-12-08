@@ -415,11 +415,13 @@ def estimator_transform_case(unit: Int) raises:
         var steps = List[IterImpHeldStep]()
         for s in range(len(fit.states)):  # small-loop(oracle: the fitted steps)
             steps.append(IterImpHeldStep(fit.seq_j[s], fit.seq_nbl[s].copy(), member.plan.copy(), fit.states[s]))
+        var no_steps = List[IterImpStep]()
         var init = ImputerApply(N, D, 0, request.init.mark, request.init.missing, 1, len(fitted.fill),
                                 fitted.keep.copy(), List[Int]())
         var apply = IterImpApply(init^, Int(fitted.fill.unsafe_ptr()), N, D, request.mark, request.missing,
-                                 request.work_on, False, fitted.keep.copy(), fitted.bounds.copy(),
-                                 fitted.indicator.copy(), False, 0, 0, List[IterImpStep]())
+                                 request.work_on, False, Int(UnsafePointer(to=fitted.keep)),
+                                 Int(UnsafePointer(to=fitted.bounds)), Int(UnsafePointer(to=fitted.indicator)), False, 0,
+                                 0, Int(UnsafePointer(to=no_steps)))
         var rng = fit.rng
         var other = HostIterRunner(Int(xh.unsafe_ptr()))
         var applied = iterimp_member_transform(other, apply, steps, rng)
@@ -429,6 +431,10 @@ def estimator_transform_case(unit: Int) raises:
         for i in range(N * D):  # small-loop(oracle: one result block)
             got[i] = src[applied.out_offset + i]
         _ = other.words(applied.out_handle)  # keep-alive: the runner owns the arena src points into; it is freed at its last named use
+        _ = len(no_steps)  # the borrowed lists (IterImpApply BORROWED LISTS) stay alive past the transform
+        _ = len(fitted.keep)
+        _ = len(fitted.bounds)
+        _ = len(fitted.indicator)
         same_bits(got, fixture_f32(MF_ITERIMP2_DIR + "est-" + String(unit) + "-tr.f32", N * D), label)
     finally:
         iterimp_member_free(member, fit)

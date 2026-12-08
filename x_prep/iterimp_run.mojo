@@ -283,7 +283,13 @@ struct IterImpApply(Movable):
     `keep`, `bounds`, `indicator`: the fitted fields. `seed`: the fitted
     rng's low 31 bits; `post_step`: the fitted posterior step count.
     `empty`: the fitted `_empty_kept` positions (marked not missing; set by
-    the caller after construction, none by default)."""
+    the caller after construction, none by default).
+
+    BORROWED LISTS (care-io-prep, W2 of care-classical, 2026-12-08): `keep`, `bounds`, `indicator`, `steps` and
+    `empty` are the ADDRESSES of the caller's own lists (`List[Int]`, `List[Float64]`, `List[Int]`,
+    `List[IterImpStep]`, `List[Int]`; `empty_at` 0: none), read in place by the transform (they were five list
+    copies per transform call: the member state's fitted fields copied into the request). The caller keeps each
+    list alive and unchanged until the transform has returned (AGENTS.md part 6: name it again after the run)."""
     var init: ImputerApply
     var fill_address: Int
     var n: Int
@@ -292,19 +298,18 @@ struct IterImpApply(Movable):
     var missing: Float64
     var work_on: Bool
     var region: Bool
-    var keep: List[Int]
-    var bounds: List[Float64]
-    var indicator: List[Int]
+    var keep_at: Int
+    var bounds_at: Int
+    var indicator_at: Int
     var posterior: Bool
     var seed: Int
     var post_step: Int
-    var steps: List[IterImpStep]
-    var empty: List[Int]
+    var steps_at: Int
+    var empty_at: Int
 
     def __init__(out self, var init: ImputerApply, fill_address: Int, n: Int, d: Int, mark: Bool, missing: Float64,
-                 work_on: Bool, region: Bool, var keep: List[Int], var bounds: List[Float64],
-                 var indicator: List[Int], posterior: Bool, seed: Int, post_step: Int,
-                 var steps: List[IterImpStep]):
+                 work_on: Bool, region: Bool, keep_at: Int, bounds_at: Int,
+                 indicator_at: Int, posterior: Bool, seed: Int, post_step: Int, steps_at: Int):
         self.init = init^
         self.fill_address = fill_address
         self.n = n
@@ -313,14 +318,14 @@ struct IterImpApply(Movable):
         self.missing = missing
         self.work_on = work_on
         self.region = region
-        self.keep = keep^
-        self.bounds = bounds^
-        self.indicator = indicator^
+        self.keep_at = keep_at
+        self.bounds_at = bounds_at
+        self.indicator_at = indicator_at
         self.posterior = posterior
         self.seed = seed
         self.post_step = post_step
-        self.steps = steps^
-        self.empty = List[Int]()
+        self.steps_at = steps_at
+        self.empty_at = 0
 
 
 @fieldwise_init
@@ -1430,9 +1435,16 @@ def iterimp_member_transform[R: IterImpRunner](mut runner: R, r: IterImpApply, s
     step reads the Xt the step before it wrote; each member call runs
     across the cores itself. `rng` advances as the draws use it. The
     result's arena stays held."""
+    # the request's borrowed lists, read in place (IterImpApply BORROWED LISTS: the caller keeps them alive)
+    ref keep = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=r.keep_at)[]
+    ref bounds = MutPointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=r.bounds_at)[]
+    ref indicator = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=r.indicator_at)[]
+    var no_empty = List[Int]()
+    ref empty = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=r.empty_at if r.empty_at != 0 else Int(
+        UnsafePointer(to=no_empty)))[]
     var n = r.n
     var d = r.d
-    var dk = len(r.keep)
+    var dk = len(keep)
     var p0 = EncProgram(r.work_on)
     var o0 = imputer_transform_stage(p0, r.init, r.region)
     var fill_seconds: List[Int] = [r.fill_address]
@@ -1442,9 +1454,10 @@ def iterimp_member_transform[R: IterImpRunner](mut runner: R, r: IterImpApply, s
     var mp = EncProgram(r.work_on)
     var mx = _x(mp, n, d, r.mark, r.missing)
     var mo = mp.alloc(n * dk)
-    var ko = mp.put_floats(enc_floats_of(r.keep))
+    var ko = mp.put_floats(enc_floats_of(keep))
     _stage(mp.program, OP_NAN_MASK, n * dk, mx, n, d, ko, dk, mo)
-    iterimp_unmark_empty(mp, mo, n, dk, r.empty)
+    iterimp_unmark_empty(mp, mo, n, dk, empty)
+    _ = len(no_empty)  # alive past the last read through `empty`
     var none = List[Int]()
     var mh = runner.run(mp, none)
     _ = len(mp.consts_f)  # the program's own words stay alive past the run
@@ -1459,18 +1472,18 @@ def iterimp_member_transform[R: IterImpRunner](mut runner: R, r: IterImpApply, s
         if gathered.m == 0:
             runner.release(gathered.handle)
             continue
-        var made = _member_put(runner, r.work_on, r.bounds, step.plan, step.state, r.posterior, step.classes,
+        var made = _member_put(runner, r.work_on, bounds, step.plan, step.state, r.posterior, step.classes,
                                step.code_dtype, gathered, xt, n, dk, step.j, nc, rng)
         runner.release(xt_h)
         xt_h = made[0]
         xt_off = made[1]
         xt = runner.words(xt_h) + 4 * xt_off
     runner.release(mh)
-    if len(r.indicator) == 0:
+    if len(indicator) == 0:
         return IterImpApplied(xt_h, xt_off, dk, r.post_step)
-    var placed = iterimp_indicator(runner, n, d, dk, r.mark, r.missing, r.indicator, xt, r.work_on, r.region)
+    var placed = iterimp_indicator(runner, n, d, dk, r.mark, r.missing, indicator, xt, r.work_on, r.region)
     runner.release(xt_h)  # Xt, copied into the indicator program's arena
-    return IterImpApplied(placed[0], placed[1], dk + len(r.indicator), r.post_step)
+    return IterImpApplied(placed[0], placed[1], dk + len(indicator), r.post_step)
 
 
 # ---------------------------------------------------------------- transform
@@ -1478,9 +1491,16 @@ def iterimp_transform[R: IterImpRunner](mut runner: R, r: IterImpApply) raises -
     """IterativeImputer.transform with the built-in Bayesian ridge: the
     initial transform, the fitted steps in one program, the indicator. The
     result's arena stays held."""
+    # the request's borrowed lists, read in place (IterImpApply BORROWED LISTS: the caller keeps them alive)
+    ref keep = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=r.keep_at)[]
+    ref bounds = MutPointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=r.bounds_at)[]
+    ref indicator = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=r.indicator_at)[]
+    var no_empty = List[Int]()
+    ref empty = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=r.empty_at if r.empty_at != 0 else Int(
+        UnsafePointer(to=no_empty)))[]
     var n = r.n
     var d = r.d
-    var dk = len(r.keep)
+    var dk = len(keep)
     var p0 = EncProgram(r.work_on)
     var o0 = imputer_transform_stage(p0, r.init, r.region)
     var fill_seconds: List[Int] = [r.fill_address]
@@ -1490,16 +1510,18 @@ def iterimp_transform[R: IterImpRunner](mut runner: R, r: IterImpApply) raises -
     var xo = _x(p, n, d, r.mark, r.missing)
     var fo = enc_input(p, n * dk, 1)
     p.inout(fo, n * dk)
-    var ko = p.put_floats(enc_floats_of(r.keep))
+    var ko = p.put_floats(enc_floats_of(keep))
     var mo = p.alloc(n * dk)
     _stage(p.program, OP_NAN_MASK, n * dk, xo, n, d, ko, dk, mo)
-    iterimp_unmark_empty(p, mo, n, dk, r.empty)
-    var bo = p.put_floats(r.bounds)
+    iterimp_unmark_empty(p, mo, n, dk, empty)
+    _ = len(no_empty)  # alive past the last read through `empty`
+    var bo = p.put_floats(bounds)
     # owner 1 the filled block; then each step's fitted vectors in order
     var seconds: List[Int] = [runner.words(h0) + 4 * o0]  # the initial fill, in its held arena
     var post_step = r.post_step
-    for s in range(len(r.steps)):  # driver-loop: drives one device regression per step (fitted imputation steps)
-        ref step = r.steps[s]
+    ref steps = MutPointer[List[IterImpStep], MutUntrackedOrigin](unsafe_from_address=r.steps_at)[]
+    for s in range(len(steps)):  # driver-loop: drives one device regression per step (fitted imputation steps)
+        ref step = steps[s]
         var j = step.j
         seconds.append(step.coef)
         var co = enc_input(p, dk, len(seconds))
@@ -1525,9 +1547,9 @@ def iterimp_transform[R: IterImpRunner](mut runner: R, r: IterImpApply) raises -
     runner.release(h0)  # the initial fill, copied up by the run
     _ = len(p.consts_f)
     _ = len(p.consts_i)
-    if len(r.indicator) == 0:
+    if len(indicator) == 0:
         return IterImpApplied(h, fo, dk, post_step)
-    var made = iterimp_indicator(runner, n, d, dk, r.mark, r.missing, r.indicator, runner.words(h) + 4 * fo,
+    var made = iterimp_indicator(runner, n, d, dk, r.mark, r.missing, indicator, runner.words(h) + 4 * fo,
                               r.work_on, r.region)
     runner.release(h)
-    return IterImpApplied(made[0], made[1], dk + len(r.indicator), post_step)
+    return IterImpApplied(made[0], made[1], dk + len(indicator), post_step)

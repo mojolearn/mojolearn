@@ -131,8 +131,9 @@ def ii_transform(fit_runner: HostIterRunner, fitted: IterImpFitted, r: IterImpFi
     var init = ImputerApply(n, r.d, 0, r.init.mark, r.init.missing, 1, len(fitted.fill), fitted.keep.copy(),
                             List[Int]())
     var request = IterImpApply(init^, Int(fitted.fill.unsafe_ptr()), n, r.d, r.mark, r.missing, r.work_on, False,
-                               fitted.keep.copy(), fitted.bounds.copy(), fitted.indicator.copy(), r.posterior,
-                               Int(fitted.rng & 0x7FFFFFFF), fitted.post_step, steps^)
+                               Int(UnsafePointer(to=fitted.keep)), Int(UnsafePointer(to=fitted.bounds)),
+                               Int(UnsafePointer(to=fitted.indicator)), r.posterior, Int(fitted.rng & 0x7FFFFFFF),
+                               fitted.post_step, Int(UnsafePointer(to=steps)))
     var runner = HostIterRunner(Int(xh.unsafe_ptr()))
     var applied = iterimp_transform(runner, request)
     var count = n * applied.cols
@@ -142,6 +143,10 @@ def ii_transform(fit_runner: HostIterRunner, fitted: IterImpFitted, r: IterImpFi
                       src=_F32P(unsafe_from_address=runner.words(applied.out_handle)) + applied.out_offset,
                       count=count)
     _ = len(xh)  # X and the fitted vectors the programs read stay alive past them
+    _ = len(steps)  # the borrowed lists (IterImpApply BORROWED LISTS) stay alive past the transform
+    _ = len(fitted.keep)
+    _ = len(fitted.bounds)
+    _ = len(fitted.indicator)
     _ = len(fitted.fill)
     _ = runner.x  # runner (and its arenas) outlives the copy above, which reads them through runner.words(...)
     return values^

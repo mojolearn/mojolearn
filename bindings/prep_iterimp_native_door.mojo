@@ -1351,13 +1351,14 @@ def _held_steps(sequence: PythonObject, step_classes: PythonObject, posterior: B
 
 
 def _apply_request(model: PythonObject, fields: PythonObject, imputer: PythonObject, n: Int, d: Int,
-                   mark: Tuple[Bool, Float64], var keep: List[Int], var bounds: List[Float64],
-                   var indicator: List[Int], posterior: Bool, rng: UInt64, caps: XprepCaps,
-                   var steps: List[IterImpStep], mut fill: PythonObject, context: PythonObject) raises -> IterImpApply:
+                   mark: Tuple[Bool, Float64], keep_at: Int, bounds_at: Int,
+                   indicator_at: Int, posterior: Bool, rng: UInt64, caps: XprepCaps,
+                   steps_at: Int, mut fill: PythonObject, context: PythonObject) raises -> IterImpApply:
     """UNPACK of transform's typed request: the initial imputer's transform
     words (`_imputer_transform`'s UNPACK; its fitted fill vector is returned
     in `fill`, which the caller keeps alive through the RUN) and the fitted
-    fields."""
+    fields. The lists are the caller's, LENT by address (IterImpApply BORROWED LISTS): the caller keeps them alive
+    past the RUN."""
     var nk = prep_keys()
     var own = py_fields(imputer)
     _check_width(imputer, d)
@@ -1367,8 +1368,8 @@ def _apply_request(model: PythonObject, fields: PythonObject, imputer: PythonObj
     var init = ImputerApply(n, d, 0, init_mark[0], init_mark[1], 1, fill_words, _index_list(own["_keep"]),
                             _index_list(own["_indicator"]))
     return IterImpApply(init^, Int(py=classical_address(fill[1])), n, d, mark[0], mark[1], xprep_r3("work"),
-                        caps.has_out, keep^, bounds^, indicator^, posterior, Int(rng & 0x7FFFFFFF),
-                        Int(py=py_call(_b().int, py_item(fields, nk[].k__post_step))), steps^)
+                        caps.has_out, keep_at, bounds_at, indicator_at, posterior, Int(rng & 0x7FFFFFFF),
+                        Int(py=py_call(_b().int, py_item(fields, nk[].k__post_step))), steps_at)
 
 
 def _transform(model: PythonObject, x: PythonObject, context: PythonObject) raises -> PythonObject:
@@ -1410,9 +1411,11 @@ def _transform(model: PythonObject, x: PythonObject, context: PythonObject) rais
         # record read per step, no import; on 3.10 / 3.11 one import per step per call, as the door.)
         var held = _held_steps(sequence, py_get(fields, "_step_classes"), posterior, context)
         var fill = PythonObject(None)
-        var request = _apply_request(model, fields, imputer, n, d, mark, keep.copy(), bounds.copy(),
-                                     indicator.copy(), posterior, rng, caps, List[IterImpStep](), fill, context)
-        request.empty = empty.copy()
+        var no_steps = List[IterImpStep]()
+        var request = _apply_request(model, fields, imputer, n, d, mark, Int(UnsafePointer(to=keep)),
+                                     Int(UnsafePointer(to=bounds)), Int(UnsafePointer(to=indicator)), posterior, rng,
+                                     caps, Int(UnsafePointer(to=no_steps)), fill, context)
+        request.empty_at = Int(UnsafePointer(to=empty))
         if not route.published or not held.release:
             # THE DOOR'S ROUTE (03f5cd3028 :1005, :1017-1030, unchanged): no META route on this build, or a step
             # kind with neither GIL bit (the door held the GIL around its member calls only)
@@ -1428,6 +1431,11 @@ def _transform(model: PythonObject, x: PythonObject, context: PythonObject) rais
             _held_free(held)
             _ = held.keepers  # the estimators' owner objects stay alive past the member calls
             _ = fill  # the fitted fill vector the RUN read stays alive past it
+            _ = len(keep)  # the lists the request borrowed by address stay alive past the RUN
+            _ = len(bounds)
+            _ = len(indicator)
+            _ = len(empty)
+            _ = len(no_steps)
             # PACK
             py_setitem(fields, nk[].k__rng, _u64_obj(rng))
             return _take2(runner.held[applied.out_handle], applied.out_offset, n, applied.cols, context)
@@ -1448,6 +1456,11 @@ def _transform(model: PythonObject, x: PythonObject, context: PythonObject) rais
             _held_free(held)
         _ = held.keepers  # the estimators' owner objects stay alive past the member calls
         _ = fill  # the fitted fill vector the RUN read stays alive past it
+        _ = len(keep)  # the lists the request borrowed by address stay alive past the RUN
+        _ = len(bounds)
+        _ = len(indicator)
+        _ = len(empty)
+        _ = len(no_steps)
         _ = route.keeper
         # PACK
         try:
@@ -1458,15 +1471,22 @@ def _transform(model: PythonObject, x: PythonObject, context: PythonObject) rais
     # The initial imputer's transform words (`_imputer_transform`'s UNPACK)
     var posts = py_item(fields, nk[].k__posterior) if posterior else PythonObject(None)
     var fill = PythonObject(None)
-    var request = _apply_request(model, fields, imputer, n, d, mark, keep^, bounds^, indicator^, posterior, rng, caps,
-                                 _steps(sequence, posts, posterior), fill, context)
-    request.empty = empty^
+    var steps = _steps(sequence, posts, posterior)
+    var request = _apply_request(model, fields, imputer, n, d, mark, Int(UnsafePointer(to=keep)),
+                                 Int(UnsafePointer(to=bounds)), Int(UnsafePointer(to=indicator)), posterior, rng, caps,
+                                 Int(UnsafePointer(to=steps)), fill, context)
+    request.empty_at = Int(UnsafePointer(to=empty))
     if not route.published:
         # THE DOOR'S ROUTE (03f5cd3028 :1005, :1037-1044, unchanged): no META route on this build
         var runner = _DoorRunner(values, entries, context, caps)
         # RUN (x_prep/iterimp_run.mojo)
         var applied = iterimp_transform(runner, request)
         _ = fill  # the fitted fill vector the RUN read stays alive past it
+        _ = len(keep)  # the lists the request borrowed by address stay alive past the RUN
+        _ = len(bounds)
+        _ = len(indicator)
+        _ = len(empty)
+        _ = len(steps)
         _ = sequence  # and the fitted steps' vectors
         _ = posts
         # PACK
@@ -1498,6 +1518,11 @@ def _transform(model: PythonObject, x: PythonObject, context: PythonObject) rais
             member_free(plan, free_call)
     _ = keeper
     _ = fill  # the fitted fill vector the RUN read stays alive past it
+    _ = len(keep)  # the lists the request borrowed by address stay alive past the RUN
+    _ = len(bounds)
+    _ = len(indicator)
+    _ = len(empty)
+    _ = len(steps)
     _ = sequence  # and the fitted steps' vectors
     _ = posts
     _ = route.keeper

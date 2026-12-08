@@ -2022,7 +2022,7 @@ def _run_layout(call: _Call, mut program: List[Int32], layout: PrepLayout,
 
 
 def _take(arena: HostZeroArena, offset: Int, count: Int) -> List[Float32]:
-    var words = List[Float32](length=count, fill=Float32(0))
+    var words = List[Float32](unsafe_uninit_length=count)  # unfilled: every word is copied below
     if count > 0:
         unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + offset,
             count=count)
@@ -5042,7 +5042,7 @@ def _transform_sc_regress(slot: _Slot, call: _Call) raises:
 # scope keeps X's device copy across the two.
 def _hvg_i32_block(base: _F32P, offset: Int, count: Int) -> List[Float32]:
     # `count` int32 words of the arena at `offset`, kept as they are in a float32 slot (the door's `_take_i32` words).
-    var words = List[Float32](length=count, fill=Float32(0))
+    var words = List[Float32](unsafe_uninit_length=count)  # unfilled: every word is copied below
     if count > 0:
         unsafe_memcpy(dest=words.unsafe_ptr(), src=base + offset, count=count)
     return words^
@@ -5050,7 +5050,7 @@ def _hvg_i32_block(base: _F32P, offset: Int, count: Int) -> List[Float32]:
 
 def _hvg_f32_block(base: _F32P, offset: Int, count: Int) -> List[Float32]:
     # `count` float32 words of the arena at `offset` (the door's `_take1` words).
-    var words = List[Float32](length=count, fill=Float32(0))
+    var words = List[Float32](unsafe_uninit_length=count)  # unfilled: every word is copied below
     if count > 0:
         unsafe_memcpy(dest=words.unsafe_ptr(), src=base + offset, count=count)
     return words^
@@ -6500,7 +6500,7 @@ def _scrublet_flags(predicted: List[UInt8], n: Int) -> List[Int32]:
 
 
 def _f32_part(values: List[Float32], first: Int, count: Int) -> List[Float32]:
-    var words = List[Float32](length=count, fill=Float32(0))
+    var words = List[Float32](unsafe_uninit_length=count)  # unfilled: every word is copied below
     if count > 0:
         unsafe_memcpy(dest=words.unsafe_ptr(), src=values.unsafe_ptr() + first, count=count)
     return words^

@@ -971,6 +971,30 @@ struct _Piece(Copyable, Movable):
         self.bytes = bytes^
 
 
+def _piece_order(pieces: List[_Piece]) -> List[Int]:
+    """The pieces' indices in ascending tag order (a stable insertion pass over the indices, as the old pass over the
+    pieces themselves: equal tags keep their order). Sorting indices moves no element bytes."""
+    var order = List[Int](capacity=len(pieces))
+    for i in range(len(pieces)):  # small-loop(one file's elements)
+        order.append(i)
+    for i in range(1, len(order)):  # small-loop(one file's elements)
+        var j = i
+        while j > 0 and pieces[order[j]].tag < pieces[order[j - 1]].tag:  # small-loop(one file's elements)
+            var keep = order[j]
+            order[j] = order[j - 1]
+            order[j - 1] = keep
+            j -= 1
+    return order^
+
+
+def _piece_take(mut dst: List[UInt8], mut pieces: List[_Piece], index: Int):
+    """Piece `index`'s bytes appended to `dst`, moved out of the piece (swapped with an empty list), never copied: the
+    pieces are not read again after they are written."""
+    var taken = List[UInt8]()
+    swap(taken, pieces[index].bytes)
+    dst.extend(taken^)
+
+
 def _source_bytes(f: DcmFile, e: DcmElem) -> List[UInt8]:
     """A top-level element's bytes as the source holds them (header and value)."""
     var base = f.bytes_addr()
@@ -980,7 +1004,7 @@ def _source_bytes(f: DcmFile, e: DcmElem) -> List[UInt8]:
     return out^
 
 
-def _dicom_bytes(f: DcmFile, pixels: List[UInt8], rows: Int, cols: Int, series_uid: String, sop_uid: String,
+def _dicom_bytes(f: DcmFile, var pixels: List[UInt8], rows: Int, cols: Int, series_uid: String, sop_uid: String,
                  description: String, implementation: String) raises -> List[UInt8]:
     """One written file (module note, WRITE)."""
     if f.big:
@@ -1032,15 +1056,10 @@ def _dicom_bytes(f: DcmFile, pixels: List[UInt8], rows: Int, cols: Int, series_u
     if rescale:
         pieces.append(_Piece(T_RESCALE_INTERCEPT, _element(T_RESCALE_INTERCEPT, "DS", mi_text_bytes("0"), explicit)))
         pieces.append(_Piece(T_RESCALE_SLOPE, _element(T_RESCALE_SLOPE, "DS", mi_text_bytes("1"), explicit)))
-    pieces.append(_Piece(T_PIXEL_DATA, _element(T_PIXEL_DATA, "OW", pixels.copy(), explicit)))
-    # the dataset's elements in ascending tag order (an insertion pass: a few dozen elements per file)
-    for i in range(1, len(pieces)):  # small-loop(one file's top-level elements)
-        var j = i
-        while j > 0 and pieces[j].tag < pieces[j - 1].tag:  # small-loop(one file's top-level elements)
-            var keep = pieces[j].copy()
-            pieces[j] = pieces[j - 1].copy()
-            pieces[j - 1] = keep^
-            j -= 1
+    pieces.append(_Piece(T_PIXEL_DATA, _element(T_PIXEL_DATA, "OW", pixels^, explicit)))
+    # the dataset's elements in ascending tag order: an insertion pass over their indices (a few dozen per file); the
+    # bytes are moved out once when written, never copied (the pixel element is a whole slice)
+    var piece_order = _piece_order(pieces)
     # the file meta: the source's other group 0002 elements kept, the four the file names rewritten
     var meta = List[_Piece]()
     var version = List[UInt8]()
@@ -1064,13 +1083,7 @@ def _dicom_bytes(f: DcmFile, pixels: List[UInt8], rows: Int, cols: Int, series_u
         meta.append(_Piece(e.tag, raw^))
     if not has_implementation:
         meta.append(_Piece(0x00020012, _element(0x00020012, "UI", mi_text_bytes(implementation), True)))
-    for i in range(1, len(meta)):  # small-loop(the meta elements)
-        var j = i
-        while j > 0 and meta[j].tag < meta[j - 1].tag:  # small-loop(the meta elements)
-            var keep = meta[j].copy()
-            meta[j] = meta[j - 1].copy()
-            meta[j - 1] = keep^
-            j -= 1
+    var meta_order = _piece_order(meta)
     var meta_length = 0
     for k in range(len(meta)):  # small-loop(the meta elements)
         meta_length += len(meta[k].bytes)
@@ -1080,15 +1093,15 @@ def _dicom_bytes(f: DcmFile, pixels: List[UInt8], rows: Int, cols: Int, series_u
     mi_append_u32(group_length, meta_length)
     out.extend(_element(0x00020000, "UL", group_length^, True))
     for k in range(len(meta)):  # small-loop(the meta elements)
-        out.extend(meta[k].bytes.copy())
+        _piece_take(out, meta, meta_order[k])
     if not deflate:
         for k in range(len(pieces)):  # small-loop(one file's top-level elements)
-            out.extend(pieces[k].bytes.copy())
+            _piece_take(out, pieces, piece_order[k])
         return out^
     # a Deflated source: the dataset as pydicom's save_as writes it (raw deflate, padded to an even length)
     var dataset = List[UInt8]()
     for k in range(len(pieces)):  # small-loop(one file's top-level elements)
-        dataset.extend(pieces[k].bytes.copy())
+        _piece_take(dataset, pieces, piece_order[k])
     var packed = mi_deflate(dataset, -15, -1)
     if len(packed) % 2 == 1:
         packed.append(UInt8(0))
@@ -1158,7 +1171,7 @@ def dicom_write(labels: Int, label_dtype: Int, dims: List[Int], files: List[Stri
                 pixels[2 * i] = UInt8(word & 255)
                 pixels[2 * i + 1] = UInt8(word >> 8)
             var sop_uid = dicom_uid(series_uid + "." + String(k))
-            var data = _dicom_bytes(f, pixels, rows, cols, series_uid, sop_uid, description, implementation)
+            var data = _dicom_bytes(f, pixels^, rows, cols, series_uid, sop_uid, description, implementation)
             mi_write_file(MutPointer[String, MutUntrackedOrigin](unsafe_from_address=paths_at)[k], data)
         except error:
             MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at)[k] = String(error)

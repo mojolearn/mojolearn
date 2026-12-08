@@ -239,7 +239,7 @@ def cls_prog_execute(key: EntryRef, program: ClsProgram, inputs: List[ClsRunInpu
         var outs = _merge_pairs(pairs^)
         var n_in = len(ins) // 3
         var n_out = len(outs) // 4
-        var ia = _pad(ins.copy(), [Int32(0), Int32(0), Int32(-1)])
+        var ia = _pad(ins^, [Int32(0), Int32(0), Int32(-1)])  # moved in, not copied (its last use)
         var oa = _pad(outs^, [Int32(0), Int32(0), Int32(-1), Int32(1)])
         var addresses: List[Int] = [arena, pa, 0, Int(ia.unsafe_ptr()), Int(oa.unsafe_ptr())]
         _ = xp_transport_call(key, XP_RUN_RANGES, addresses, [ha, sc if route.dev_scratch else 0, 0, nst, n_in, n_out])
@@ -256,7 +256,6 @@ def cls_prog_execute(key: EntryRef, program: ClsProgram, inputs: List[ClsRunInpu
     else:
         var addresses: List[Int] = [arena, pa]
         _ = xp_transport_call(key, XP_RUN, addresses, [host_words, nst])
-    _ = ins^
     _ = stages^
 
 
