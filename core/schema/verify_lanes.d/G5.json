@@ -1,0 +1,1018 @@
+{
+  "source": "lane verify-in-core, group G5, the old lanes of tools/identity_lanes/prep.py, linear.py, trees.py, decomp.py, cluster.py, metrics.py and gbdt_constraints.py moved into the core verify (each lane keeps the old lane's estimator or function, its distinguishing params and its path on a light conformance fixture; references OWED until the CPU column's record).",
+  "lanes": [
+    {"lane": "identity.x-prep-robust-scaler-unit-variance", "old_case": "prep.py:x-prep-robust-scaler-unit-variance", "profile": "identity",
+     "note": "RobustScaler(unit_variance=True, quantile_range=(10, 90)): the norm.ppf rescale of the interquantile range; the fitted center_ and scale_ digested.",
+     "estimator": "RobustScaler", "construct": {"unit_variance": true, "quantile_range": [10.0, 90.0]}, "fixture": "shared"},
+
+    {"lane": "identity.x-prep-ordinal-encoder", "old_case": "prep.py:x-prep-ordinal-encoder", "profile": "identity",
+     "note": "OrdinalEncoder(handle_unknown='use_encoded_value', unknown_value=-1) on small integer categories (the counts fixture: the old lane's floor-clipped categorical columns); categories_ digested.",
+     "estimator": "OrdinalEncoder", "construct": {"handle_unknown": "use_encoded_value", "unknown_value": -1}, "fixture": "counts"},
+
+    {"lane": "identity.x-prep-onehot-encoder", "old_case": "prep.py:x-prep-onehot-encoder", "profile": "identity",
+     "note": "OneHotEncoder(handle_unknown='ignore', drop='if_binary') on small integer categories; the fitted categories and drop state digested.",
+     "estimator": "OneHotEncoder", "construct": {"handle_unknown": "ignore", "drop": "if_binary"}, "fixture": "counts"},
+
+    {"lane": "identity.x-prep-encoder-options", "old_case": "prep.py:x-prep-encoder-options", "profile": "identity",
+     "note": "The old lane's final encoder, OrdinalEncoder(handle_unknown='use_encoded_value', unknown_value=-1, encoded_missing_value=-2), then its transform of the fixture (the old NaN category cannot be written in a fixture; its inverse_transform arms are not carried).",
+     "estimator": "OrdinalEncoder", "construct": {"handle_unknown": "use_encoded_value", "unknown_value": -1, "encoded_missing_value": -2}, "fixture": "counts",
+     "call": {"method": "transform"}},
+
+    {"lane": "identity.x-prep-encoder-categories", "old_case": "prep.py:x-prep-encoder-categories", "profile": "identity",
+     "note": "OrdinalEncoder(categories=<one list per column>): each column's training values 0..5 with 1 left out and an unseen 12.5 added (the unknown and the unused paths), handle_unknown='use_encoded_value', unknown_value=-1; the transform of the fixture digested.",
+     "estimator": "OrdinalEncoder", "construct": {"categories": [[0.0, 2.0, 3.0, 4.0, 5.0, 12.5], [0.0, 2.0, 3.0, 4.0, 5.0, 12.5], [0.0, 2.0, 3.0, 4.0, 5.0, 12.5]], "handle_unknown": "use_encoded_value", "unknown_value": -1}, "fixture": "counts",
+     "call": {"method": "transform"}},
+
+    {"lane": "identity.x-prep-target-encoder", "old_case": "prep.py:x-prep-target-encoder", "profile": "identity",
+     "note": "TargetEncoder(random_state=3) on a continuous target through fit_transform (the cross fitting over shuffled folds): one categorical column of twelve rows, the fit output digested. y is listed first: the tamper moves its first target word.",
+     "estimator": "TargetEncoder", "construct": {"random_state": 3, "target_type": "continuous"},
+     "fit_output": {"method": "fit_transform",
+                    "arrays": [{"key": "y", "dtype": "F32", "shape": [12], "data": [1.0, 2.5, 0.5, 3.0, 2.0, 4.5, 1.5, 3.5, 2.25, 0.75, 5.0, 2.75]},
+                               {"key": "X", "dtype": "F32", "rows": 12, "cols": 1, "data": [0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 1.0]}],
+                    "dst": {"dtype": "F32", "shape": [12, 1]}}},
+
+    {"lane": "identity.x-prep-simple-imputer", "old_case": "prep.py:x-prep-simple-imputer", "profile": "identity",
+     "note": "SimpleImputer(strategy='median') with missing values: missing_values=0.0 marks the shared fixture's zero entries missing (the old lane's NaN pattern cannot be written in a fixture); statistics_ digested.",
+     "estimator": "SimpleImputer", "construct": {"strategy": "median", "missing_values": 0.0}, "fixture": "shared"},
+
+    {"lane": "identity.x-prep-simple-imputer.most_frequent", "old_case": "prep.py:x-prep-simple-imputer (most_frequent arm)", "profile": "identity",
+     "note": "SimpleImputer(strategy='most_frequent') with missing_values=0.0 on the shared fixture: the mode with ties (smallest value) path; statistics_ digested.",
+     "estimator": "SimpleImputer", "construct": {"strategy": "most_frequent", "missing_values": 0.0}, "fixture": "shared"},
+
+    {"lane": "identity.x-prep-simple-imputer-indicator", "old_case": "prep.py:x-prep-simple-imputer-indicator", "profile": "identity",
+     "note": "SimpleImputer(strategy='mean', add_indicator=True) with missing_values=0.0: the imputed columns and the missing indicator columns of the transform digested.",
+     "estimator": "SimpleImputer", "construct": {"strategy": "mean", "add_indicator": true, "missing_values": 0.0}, "fixture": "shared",
+     "call": {"method": "transform"}},
+
+    {"lane": "identity.x-prep-kbins", "old_case": "prep.py:x-prep-kbins", "profile": "identity",
+     "note": "KBinsDiscretizer(strategy='kmeans', encode='ordinal', n_bins=3): the one-dimensional Lloyd bin edges (the default quantile arm is the existing KBinsDiscretizer lane); bin_edges_ digested.",
+     "estimator": "KBinsDiscretizer", "construct": {"strategy": "kmeans", "encode": "ordinal", "n_bins": 3}, "fixture": "shared"},
+
+    {"lane": "identity.x-prep-kbins.uniform", "old_case": "prep.py:x-prep-kbins (uniform arm)", "profile": "identity",
+     "note": "KBinsDiscretizer(strategy='uniform', encode='ordinal', n_bins=4): equal-width edges; bin_edges_ digested.",
+     "estimator": "KBinsDiscretizer", "construct": {"strategy": "uniform", "encode": "ordinal", "n_bins": 4}, "fixture": "shared"},
+
+    {"lane": "identity.x-prep-multinomial-nb", "old_case": "prep.py:x-prep-multinomial-nb", "profile": "identity",
+     "note": "MultinomialNB(alpha=0.5) on counts: feature_count_, feature_log_prob_ and class_log_prior_ digested.",
+     "estimator": "MultinomialNB", "construct": {"alpha": 0.5}, "fixture": "counts"},
+
+    {"lane": "identity.x-prep-bernoulli-nb", "old_case": "prep.py:x-prep-bernoulli-nb", "profile": "identity",
+     "note": "BernoulliNB(binarize=0.25): the binarized feature counts and log probabilities digested.",
+     "estimator": "BernoulliNB", "construct": {"binarize": 0.25}, "fixture": "shared"},
+
+    {"lane": "identity.x-prep-qda", "old_case": "prep.py:x-prep-qda", "profile": "identity",
+     "note": "QuadraticDiscriminantAnalysis(reg_param=0.01): the regularized class covariances' rotations and scalings digested.",
+     "estimator": "QuadraticDiscriminantAnalysis", "construct": {"reg_param": 0.01}, "fixture": "counts"},
+
+    {"lane": "identity.x-prep-da-solvers", "old_case": "prep.py:x-prep-da-solvers", "profile": "identity",
+     "note": "The old lane's final model, LinearDiscriminantAnalysis(solver='eigen', shrinkage=0.25): the shrunk within-class covariance's eigen solve; coef_, intercept_, covariance_ digested.",
+     "estimator": "LinearDiscriminantAnalysis", "construct": {"solver": "eigen", "shrinkage": 0.25}, "fixture": "shared"},
+
+    {"lane": "identity.x-prep-da-solvers.lsqr_auto", "old_case": "prep.py:x-prep-da-solvers (lsqr, shrinkage='auto' arm)", "profile": "identity",
+     "note": "LinearDiscriminantAnalysis(solver='lsqr', shrinkage='auto', store_covariance=True): the Ledoit-Wolf shrinkage and the least-squares solve; the fitted state digested.",
+     "estimator": "LinearDiscriminantAnalysis", "construct": {"solver": "lsqr", "shrinkage": "auto", "store_covariance": true}, "fixture": "shared"},
+
+    {"lane": "identity.x-prep-nb-weights", "old_case": "prep.py:x-prep-nb-weights", "profile": "identity",
+     "note": "GaussianNB fitted with sample_weight (zeros and reals) on the shared fixture's rows and class codes, then predict_proba of the same rows digested (the weighted class sums). The old lane's other weighted naive Bayes arms and CategoricalNB min_categories are noted in the map. Tamper: the fit's first X word.",
+     "estimator": "GaussianNB", "fit": false,
+     "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "from": "x"}, {"key": "y", "from": "codes"}, {"key": "sample_weight", "dtype": "F32", "shape": [12], "data": [0.25, 1.0, 2.0, 0.5, 1.5, 0.0, 1.0, 2.5, 0.75, 1.0, 0.5, 2.0]}]},
+               {"method": "predict_proba", "arrays": [{"key": "X", "from": "x"}], "digest": true}]},
+
+    {"lane": "identity.x-prep-nb-weights.categorical", "old_case": "prep.py:x-prep-nb-weights (CategoricalNB min_categories arm)", "profile": "identity",
+     "note": "CategoricalNB(min_categories=7) on the counts fixture: categories widened past the training maximum; category_count_ and feature_log_prob_ digested.",
+     "estimator": "CategoricalNB", "construct": {"min_categories": 7}, "fixture": "counts"},
+
+    {"lane": "identity.x-prep-quantile-transformer", "old_case": "prep.py:x-prep-quantile-transformer", "profile": "identity",
+     "note": "The old lane's final model, QuantileTransformer(output_distribution='normal', random_state=5) with n_quantiles 10 (at most the light fixture's rows); quantiles_ digested.",
+     "estimator": "QuantileTransformer", "construct": {"output_distribution": "normal", "n_quantiles": 10, "random_state": 5}, "fixture": "shared"},
+
+    {"lane": "identity.x-prep-power-transformer", "old_case": "prep.py:x-prep-power-transformer", "profile": "identity",
+     "note": "PowerTransformer(method='box-cox', standardize=False) on strictly positive data (the square fixture's SPD matrix); lambdas_ digested. The default yeo-johnson arm (the old lane's final model) is the existing PowerTransformer lane.",
+     "estimator": "PowerTransformer", "construct": {"method": "box-cox", "standardize": false}, "fixture": "square"},
+
+    {"lane": "identity.x-prep-inverse-transforms", "old_case": "prep.py:x-prep-inverse-transforms", "profile": "identity",
+     "note": "The old lane's held model, QuantileTransformer(output_distribution='normal', n_quantiles=10, random_state=5), and its inverse_transform of the fixture rows digested (the old lane's PowerTransformer, KBinsDiscretizer and LabelBinarizer inverses are noted in the map).",
+     "estimator": "QuantileTransformer", "construct": {"output_distribution": "normal", "n_quantiles": 10, "random_state": 5}, "fixture": "shared",
+     "call": {"method": "inverse_transform"}},
+
+    {"lane": "identity.x-prep-normalizer", "old_case": "prep.py:x-prep-normalizer", "profile": "identity",
+     "note": "Normalizer(norm='l1') and its transform of the fixture (the old lane hashed the l1, l2 and max transforms; the default l2 fit is the existing Normalizer lane).",
+     "estimator": "Normalizer", "construct": {"norm": "l1"}, "fixture": "shared",
+     "call": {"method": "transform"}},
+
+    {"lane": "identity.x-prep-normalizer.max", "old_case": "prep.py:x-prep-normalizer (max arm)", "profile": "identity",
+     "note": "Normalizer(norm='max') and its transform of the fixture.",
+     "estimator": "Normalizer", "construct": {"norm": "max"}, "fixture": "shared",
+     "call": {"method": "transform"}},
+
+    {"lane": "identity.x-prep-polynomial-features", "old_case": "prep.py:x-prep-polynomial-features", "profile": "identity",
+     "note": "PolynomialFeatures(degree=3) and its transform of the fixture (powers_ and the expanded columns).",
+     "estimator": "PolynomialFeatures", "construct": {"degree": 3}, "fixture": "shared",
+     "call": {"method": "transform"}},
+
+    {"lane": "identity.x-prep-polynomial-features.interaction", "old_case": "prep.py:x-prep-polynomial-features (interaction_only arm)", "profile": "identity",
+     "note": "PolynomialFeatures(degree=2, interaction_only=True, include_bias=False) and its transform (the old arm's degree=(2, 3) tuple is noted in the map).",
+     "estimator": "PolynomialFeatures", "construct": {"degree": 2, "interaction_only": true, "include_bias": false}, "fixture": "shared",
+     "call": {"method": "transform"}},
+
+    {"lane": "identity.x-prep-spline-transformer", "old_case": "prep.py:x-prep-spline-transformer", "profile": "identity",
+     "note": "SplineTransformer(n_knots=6, degree=2, knots='quantile', extrapolation='continue', include_bias=False) and its transform (the default arm is the existing SplineTransformer lane).",
+     "estimator": "SplineTransformer", "construct": {"n_knots": 6, "degree": 2, "knots": "quantile", "extrapolation": "continue", "include_bias": false}, "fixture": "shared",
+     "call": {"method": "transform"}},
+
+    {"lane": "identity.x-prep-binarizer", "old_case": "prep.py:x-prep-binarizer", "profile": "identity",
+     "note": "Binarizer(threshold=0.3) and its transform of the fixture.",
+     "estimator": "Binarizer", "construct": {"threshold": 0.3}, "fixture": "shared",
+     "call": {"method": "transform"}},
+
+    {"lane": "identity.x-prep-label-binarizer", "old_case": "prep.py:x-prep-label-binarizer", "profile": "identity",
+     "note": "LabelBinarizer(neg_label=-1, pos_label=2) through fit_transform on raw int64 labels with gaps (20, 21, 10, 20): classes_ [10, 20, 21], one-vs-all rows of -1 / 2. The fit output digested; the tamper moves the first label.",
+     "estimator": "LabelBinarizer", "construct": {"neg_label": -1, "pos_label": 2},
+     "fit_output": {"method": "fit_transform",
+                    "arrays": [{"key": "y", "dtype": "I64", "shape": [4], "data": [20, 21, 10, 20]}],
+                    "dst": {"dtype": "I32", "shape": [4, 3]}}},
+
+    {"lane": "identity.x-prep-iterative-imputer", "old_case": "prep.py:x-prep-iterative-imputer", "profile": "identity",
+     "note": "IterativeImputer(max_iter=4, min_value=-5, max_value=5) with its default estimator (the existing lane uses Ridge) and missing_values=0.0 (the shared fixture's zeros missing; the old NaN pattern cannot be written in a fixture); the fitted state digested.",
+     "estimator": "IterativeImputer", "construct": {"max_iter": 4, "min_value": -5.0, "max_value": 5.0, "missing_values": 0.0, "random_state": 0}, "fixture": "shared"},
+
+    {"lane": "identity.x-prep-mutual-info", "old_case": "prep.py:x-prep-mutual-info", "profile": "identity",
+     "note": "SelectKBest(score_func='mutual_info_regression', k=2): the kNN mutual information scores and the selection (the functions mutual_info_classif / _regression are existing function lanes).",
+     "estimator": "SelectKBest", "construct": {"score_func": "mutual_info_regression", "k": 2}, "fixture": "shared"},
+
+    {"lane": "identity.x-prep-mi-discrete", "old_case": "prep.py:x-prep-mi-discrete", "profile": "identity",
+     "note": "mutual_info_classif(discrete_features=True): the contingency estimator on two discrete features of twelve rows against two classes, seed 3 (the old lane's mask / index forms are noted in the map).",
+     "function": "mutual_info_classif",
+     "values": [{"key": "discrete_features", "kind": "bool", "number": 1.0}, {"key": "random_state", "kind": "int", "integer": 3}],
+     "arrays": [{"key": "X", "dtype": "F64", "rows": 12, "cols": 2, "data": [0.0, 1.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 1.0, 0.0, 2.0, 2.0, 2.0, 1.0, 0.0, 2.0, 1.0, 3.0, 2.0, 2.0, 2.0, 3.0, 1.0]},
+                {"key": "y", "dtype": "I64", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
+
+    {"lane": "identity.x-prep-rfe", "old_case": "prep.py:x-prep-rfe", "profile": "identity",
+     "note": "RFE(LinearDiscriminantAnalysis(), n_features_to_select=2, step=1): the elimination rounds ranked by the discriminant's coef_ (the existing RFE lane eliminates by LinearRegression); predict of the fixture digested.",
+     "estimator": "RFE", "make": [{"estimator": "LinearDiscriminantAnalysis"}], "refs": {"estimator": 0}, "construct": {"n_features_to_select": 2, "step": 1}, "fixture": "shared",
+     "call": {"method": "predict"}},
+
+    {"lane": "identity.x-prep-rfe-no-round", "old_case": "prep.py:x-prep-rfe-no-round", "profile": "identity",
+     "note": "RFE(NearestNeighbors(n_neighbors=3), n_features_to_select=3): no elimination round over a fit-only estimator (all features kept); the transform of the fixture digested.",
+     "estimator": "RFE", "make": [{"estimator": "NearestNeighbors", "construct": {"n_neighbors": 3}}], "refs": {"estimator": 0}, "construct": {"n_features_to_select": 3}, "fixture": "shared",
+     "call": {"method": "transform"}},
+
+    {"lane": "identity.x-prep-score-edges", "old_case": "prep.py:x-prep-score-edges", "profile": "identity",
+     "note": "f_regression(force_finite=False) with a constant feature beside a varying one: the NaN / inf score edge the reference keeps when force_finite is off (the force_finite=True edge is the existing f_regression lane).",
+     "function": "f_regression",
+     "values": [{"key": "force_finite", "kind": "bool", "number": 0.0}],
+     "arrays": [{"key": "X", "dtype": "F64", "rows": 6, "cols": 2, "data": [2.5, 0.5, 2.5, 1.5, 2.5, 1.0, 2.5, 3.0, 2.5, 2.0, 2.5, 4.5]},
+                {"key": "y", "dtype": "F64", "rows": 6, "cols": 0, "data": [1.0, 2.0, 1.5, 3.5, 2.5, 5.0]}]},
+
+    {"lane": "identity.x-prep-complement-nb", "old_case": "prep.py:x-prep-complement-nb", "profile": "identity",
+     "note": "ComplementNB(alpha=0.7, norm=True) on counts: the complement counts and the normalized weights digested.",
+     "estimator": "ComplementNB", "construct": {"alpha": 0.7, "norm": true}, "fixture": "counts"},
+
+    {"lane": "identity.x-prep-categorical-nb", "old_case": "prep.py:x-prep-categorical-nb", "profile": "identity",
+     "note": "CategoricalNB(alpha=0.5) on category codes: category_count_ and feature_log_prob_ digested.",
+     "estimator": "CategoricalNB", "construct": {"alpha": 0.5}, "fixture": "counts"},
+
+    {"lane": "identity.x-prep-priors", "old_case": "prep.py:x-prep-priors", "profile": "identity",
+     "note": "The old lane's held model, LinearDiscriminantAnalysis(priors=...) with explicit unequal priors (two classes on the light fixture: 0.25, 0.75); priors_, coef_ and intercept_ digested.",
+     "estimator": "LinearDiscriminantAnalysis", "construct": {"priors": [0.25, 0.75]}, "fixture": "shared"},
+
+    {"lane": "identity.x-prep-priors.gaussian_nb", "old_case": "prep.py:x-prep-priors (GaussianNB arm)", "profile": "identity",
+     "note": "GaussianNB(priors=[0.2, 0.8]): fixed class priors instead of the class frequencies; the fitted state digested.",
+     "estimator": "GaussianNB", "construct": {"priors": [0.2, 0.8]}, "fixture": "shared"},
+
+    {"lane": "identity.x-prep-label-binarizer-multilabel", "old_case": "prep.py:x-prep-label-binarizer-multilabel", "profile": "identity",
+     "note": "LabelBinarizer(neg_label=-1, pos_label=2) through fit_transform on a 2-D multilabel indicator y (int32, 4 x 3): the indicator branch with the labels remapped. The fit output digested; the tamper moves the first cell 0 -> 1.",
+     "estimator": "LabelBinarizer", "construct": {"neg_label": -1, "pos_label": 2},
+     "fit_output": {"method": "fit_transform",
+                    "arrays": [{"key": "y", "dtype": "I32", "shape": [4, 3], "data": [0, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1, 0]}],
+                    "dst": {"dtype": "I32", "shape": [4, 3]}}},
+
+    {"lane": "identity.x-prep-infrequent", "old_case": "prep.py:x-prep-infrequent", "profile": "identity",
+     "note": "The old lane's held model, OneHotEncoder(min_frequency=2, handle_unknown='infrequent_if_exist') on small integer categories (min_frequency scaled to the light fixture): the infrequent category grouping; the fitted state digested.",
+     "estimator": "OneHotEncoder", "construct": {"min_frequency": 2, "handle_unknown": "infrequent_if_exist"}, "fixture": "counts"},
+
+    {"lane": "identity.x-prep-infrequent.ordinal_max_categories", "old_case": "prep.py:x-prep-infrequent (OrdinalEncoder max_categories arm)", "profile": "identity",
+     "note": "OrdinalEncoder(max_categories=3, handle_unknown='use_encoded_value', unknown_value=-1): categories past the cap grouped as infrequent; the transform of the fixture digested.",
+     "estimator": "OrdinalEncoder", "construct": {"max_categories": 3, "handle_unknown": "use_encoded_value", "unknown_value": -1}, "fixture": "counts",
+     "call": {"method": "transform"}},
+
+    {"lane": "identity.x-prep-nb-partial", "old_case": "prep.py:x-prep-nb-partial", "profile": "identity",
+     "note": "GaussianNB.partial_fit over two batches (the first naming classes [0, 1], the second weighted), then predict_proba of the fixture rows: the incremental mean / variance merge. The old lane's other naive Bayes partial_fit arms are noted in the map. Tamper: the first partial_fit's first X word.",
+     "estimator": "GaussianNB", "fit": false,
+     "calls": [{"method": "partial_fit", "tamper": true, "arrays": [{"key": "X", "from": "x"}, {"key": "y", "from": "codes"}, {"key": "classes", "dtype": "I32", "shape": [2], "data": [0, 1]}]},
+               {"method": "partial_fit", "arrays": [{"key": "X", "from": "x"}, {"key": "y", "from": "codes"}, {"key": "sample_weight", "dtype": "F32", "shape": [12], "data": [0.25, 1.0, 2.0, 0.5, 1.5, 0.0, 1.0, 2.5, 0.75, 1.0, 0.5, 2.0]}]},
+               {"method": "predict_proba", "arrays": [{"key": "X", "from": "x"}], "digest": true}]},
+
+    {"lane": "identity.x-prep-kbins-methods", "old_case": "prep.py:x-prep-kbins-methods", "profile": "identity",
+     "note": "The old lane's held model, KBinsDiscretizer(n_bins=3, quantile_method='hazen'): a numpy percentile method besides the default; bin_edges_ digested.",
+     "estimator": "KBinsDiscretizer", "construct": {"n_bins": 3, "quantile_method": "hazen"}, "fixture": "shared"},
+
+    {"lane": "identity.x-prep-kbins-weights", "old_case": "prep.py:x-prep-kbins-weights", "profile": "identity",
+     "note": "KBinsDiscretizer(n_bins=3, encode='ordinal', strategy='kmeans') fitted with sample_weight (integer weights with zeros: the weighted Lloyd), then its transform of the fixture digested. Tamper: the fit's first X word.",
+     "estimator": "KBinsDiscretizer", "construct": {"n_bins": 3, "encode": "ordinal", "strategy": "kmeans"}, "fit": false,
+     "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "from": "x"}, {"key": "sample_weight", "dtype": "F32", "shape": [12], "data": [0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0]}]},
+               {"method": "transform", "arrays": [{"key": "X", "from": "x"}], "digest": true}]},
+
+    {"lane": "identity.x-prep-spline-options", "old_case": "prep.py:x-prep-spline-options", "profile": "identity",
+     "note": "The old lane's held model, SplineTransformer(extrapolation='linear') (default knots and degree); the fitted B-spline state digested.",
+     "estimator": "SplineTransformer", "construct": {"extrapolation": "linear"}, "fixture": "shared"},
+
+    {"lane": "identity.x-prep-spline-options.periodic", "old_case": "prep.py:x-prep-spline-options (periodic arm)", "profile": "identity",
+     "note": "SplineTransformer(extrapolation='periodic', degree=2, include_bias=False) and its transform of the fixture.",
+     "estimator": "SplineTransformer", "construct": {"extrapolation": "periodic", "degree": 2, "include_bias": false}, "fixture": "shared",
+     "call": {"method": "transform"}},
+
+    {"lane": "identity.x-prep-iterative-options", "old_case": "prep.py:x-prep-iterative-options", "profile": "identity",
+     "note": "The old lane's held model, IterativeImputer(imputation_order='random', random_state=1, max_iter=6, add_indicator=True) with missing_values=0.0; the fitted state digested.",
+     "estimator": "IterativeImputer", "construct": {"imputation_order": "random", "random_state": 1, "max_iter": 6, "add_indicator": true, "missing_values": 0.0}, "fixture": "shared"},
+
+    {"lane": "identity.x-prep-iterative-options.posterior", "old_case": "prep.py:x-prep-iterative-options (sample_posterior arm)", "profile": "identity",
+     "note": "IterativeImputer(sample_posterior=True, random_state=3, max_iter=2, min_value=-2, max_value=2, n_nearest_features=2) with missing_values=0.0: the truncated posterior draw and the nearest-feature subset; the fitted state digested.",
+     "estimator": "IterativeImputer", "construct": {"sample_posterior": true, "random_state": 3, "max_iter": 2, "min_value": -2.0, "max_value": 2.0, "n_nearest_features": 2, "missing_values": 0.0}, "fixture": "shared"},
+
+    {"lane": "identity.x-prep-scaler-options", "old_case": "prep.py:x-prep-scaler-options", "profile": "identity",
+     "note": "The old lane's held model, StandardScaler fitted with sample_weight (zeros and reals), then its transform of the fixture digested (weighted mean and variance). Tamper: the fit's first X word.",
+     "estimator": "StandardScaler", "fit": false,
+     "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "from": "x"}, {"key": "sample_weight", "dtype": "F32", "shape": [12], "data": [0.25, 1.0, 2.0, 0.5, 1.5, 0.0, 1.0, 2.5, 0.75, 1.0, 0.5, 2.0]}]},
+               {"method": "transform", "arrays": [{"key": "X", "from": "x"}], "digest": true}]},
+
+    {"lane": "identity.x-prep-scaler-options.partial", "old_case": "prep.py:x-prep-scaler-options (partial_fit arms)", "profile": "identity",
+     "note": "StandardScaler.partial_fit twice over the fixture (the second weighted), then transform: the incremental mean / variance merge. Tamper: the first partial_fit's first X word.",
+     "estimator": "StandardScaler", "fit": false,
+     "calls": [{"method": "partial_fit", "tamper": true, "arrays": [{"key": "X", "from": "x"}]},
+               {"method": "partial_fit", "arrays": [{"key": "X", "from": "x"}, {"key": "sample_weight", "dtype": "F32", "shape": [12], "data": [0.25, 1.0, 2.0, 0.5, 1.5, 0.0, 1.0, 2.5, 0.75, 1.0, 0.5, 2.0]}]},
+               {"method": "transform", "arrays": [{"key": "X", "from": "x"}], "digest": true}]},
+
+    {"lane": "identity.x-prep-scaler-options.minmax", "old_case": "prep.py:x-prep-scaler-options (MinMaxScaler arm)", "profile": "identity",
+     "note": "MinMaxScaler(feature_range=(-3, 2), clip=True): data_min_, data_max_, scale_, min_ digested.",
+     "estimator": "MinMaxScaler", "construct": {"feature_range": [-3.0, 2.0], "clip": true}, "fixture": "shared"},
+
+    {"lane": "identity.resample-bca", "old_case": "prep.py:resample-bca", "profile": "identity",
+     "note": "resample.bootstrap(method='BCa', statistic='std', alternative='greater', confidence_level=0.9): the jackknife acceleration and the adjusted order positions (the existing lane runs the default percentile method).",
+     "function": "resample.bootstrap",
+     "values": [{"key": "statistic", "kind": "str", "text": "std"}, {"key": "method", "kind": "str", "text": "BCa"}, {"key": "alternative", "kind": "str", "text": "greater"}, {"key": "confidence_level", "kind": "float", "number": 0.9}, {"key": "n_resamples", "kind": "int", "integer": 64}, {"key": "random_state", "kind": "int", "integer": 5}],
+     "arrays": [{"key": "data", "dtype": "F64", "rows": 16, "cols": 0, "data": [1.0, 2.5, 0.5, 3.0, 2.0, 4.5, 1.5, 3.5, 2.25, 0.75, 5.0, 2.75, 1.25, 3.25, 4.0, 0.25]}]},
+
+    {"lane": "identity.resample-unpaired", "old_case": "prep.py:resample-unpaired", "profile": "identity",
+     "note": "resample.bootstrap((x, y), statistic='diff_means', paired=False, method='basic', alternative='less'): two samples of different lengths resampled independently.",
+     "function": "resample.bootstrap",
+     "values": [{"key": "statistic", "kind": "str", "text": "diff_means"}, {"key": "paired", "kind": "bool", "number": 0.0}, {"key": "method", "kind": "str", "text": "basic"}, {"key": "alternative", "kind": "str", "text": "less"}, {"key": "n_resamples", "kind": "int", "integer": 64}, {"key": "random_state", "kind": "int", "integer": 9}],
+     "arrays": [{"key": "data", "dtype": "F64", "rows": 10, "cols": 0, "data": [1.0, 2.5, 0.5, 3.0, 2.0, 4.5, 1.5, 3.5, 2.25, 0.75]},
+                {"key": "data", "dtype": "F64", "rows": 7, "cols": 0, "data": [2.0, 3.5, 1.25, 4.0, 2.75, 3.0, 5.5]}]},
+
+    {"lane": "identity.resample-perm-samples", "old_case": "prep.py:resample-perm-samples", "profile": "identity",
+     "note": "resample.permutation_test(x, y, statistic='diff_means', permutation_type='samples', alternative='greater'): the paired sign-flip null (the existing lane runs the default independent permutations).",
+     "function": "resample.permutation_test",
+     "values": [{"key": "statistic", "kind": "str", "text": "diff_means"}, {"key": "permutation_type", "kind": "str", "text": "samples"}, {"key": "alternative", "kind": "str", "text": "greater"}, {"key": "n_resamples", "kind": "int", "integer": 64}, {"key": "random_state", "kind": "int", "integer": 6}],
+     "arrays": [{"key": "x", "dtype": "F64", "rows": 8, "cols": 0, "data": [1.0, 2.5, 0.5, 3.0, 2.0, 4.5, 1.5, 3.5]},
+                {"key": "y", "dtype": "F64", "rows": 8, "cols": 0, "data": [2.0, 3.5, 1.25, 4.0, 2.75, 3.0, 5.5, 0.5]}]},
+
+    {"lane": "identity.resample-utils", "old_case": "prep.py:resample-utils", "profile": "identity",
+     "note": "resample.resample(arrays, replace=False, n_samples=4, random_state=8): the permutation without replacement and a shorter draw (resample_indices with replacement is the existing lane).",
+     "function": "resample.resample",
+     "values": [{"key": "replace", "kind": "bool", "number": 0.0}, {"key": "n_samples", "kind": "int", "integer": 4}, {"key": "random_state", "kind": "int", "integer": 8}],
+     "arrays": [{"key": "arrays", "dtype": "F64", "rows": 8, "cols": 0, "data": [1.0, 2.5, 0.5, 3.0, 2.0, 4.5, 1.5, 3.5]}]},
+
+    {"lane": "identity.x-prep-total-count-normalizer", "old_case": "prep.py:x-prep-total-count-normalizer", "profile": "identity",
+     "note": "TotalCountNormalizer(exclude_highly_expressed=True, max_fraction=0.25) on counts: the highly-expressed column rule and the median target; target_sum_ and excluded_ digested (the default fit is the existing lane).",
+     "estimator": "TotalCountNormalizer", "construct": {"exclude_highly_expressed": true, "max_fraction": 0.25}, "fixture": "counts"},
+
+    {"lane": "identity.x-prep-log1p-transformer", "old_case": "prep.py:x-prep-log1p-transformer", "profile": "identity",
+     "note": "Log1pTransformer(base=2) and its transform of the counts fixture (the default natural log is the existing lane).",
+     "estimator": "Log1pTransformer", "construct": {"base": 2.0}, "fixture": "counts",
+     "call": {"method": "transform"}},
+
+    {"lane": "identity.x-prep-arcsinh-transformer", "old_case": "prep.py:x-prep-arcsinh-transformer", "profile": "identity",
+     "note": "ArcsinhTransformer(cofactor=150) and its transform of the fixture (the default cofactor 5 is the existing lane).",
+     "estimator": "ArcsinhTransformer", "construct": {"cofactor": 150.0}, "fixture": "shared",
+     "call": {"method": "transform"}},
+
+    {"lane": "identity.x-prep-clipped-standard-scaler", "old_case": "prep.py:x-prep-clipped-standard-scaler", "profile": "identity",
+     "note": "ClippedStandardScaler(max_value=2.5) and its clipped transform of the counts fixture.",
+     "estimator": "ClippedStandardScaler", "construct": {"max_value": 2.5}, "fixture": "counts",
+     "call": {"method": "transform"}},
+
+    {"lane": "identity.x-prep-highly-variable-genes", "old_case": "prep.py:x-prep-highly-variable-genes", "profile": "identity",
+     "note": "The old lane's held model, HighlyVariableGenes(flavor='seurat_v3', n_top_genes=2) on raw counts: the loess-normalized variances and their ranks digested.",
+     "estimator": "HighlyVariableGenes", "construct": {"flavor": "seurat_v3", "n_top_genes": 2}, "fixture": "counts"},
+
+    {"lane": "identity.x-prep-highly-variable-genes.cell_ranger", "old_case": "prep.py:x-prep-highly-variable-genes (cell_ranger arm)", "profile": "identity",
+     "note": "HighlyVariableGenes(flavor='cell_ranger', n_top_genes=2): the median / MAD normalized dispersions digested.",
+     "estimator": "HighlyVariableGenes", "construct": {"flavor": "cell_ranger", "n_top_genes": 2}, "fixture": "counts"},
+
+    {"lane": "identity.x-sgd-clf", "old_case": "linear.py:x-sgd-clf", "profile": "identity",
+     "note": "SGDClassifier(loss='log_loss', penalty='elasticnet', max_iter=5, tol=None, random_state=3): five full epochs, no stop; coef_ and intercept_ digested.",
+     "estimator": "SGDClassifier", "construct": {"loss": "log_loss", "penalty": "elasticnet", "max_iter": 5, "tol": null, "random_state": 3}, "fixture": "shared"},
+
+    {"lane": "identity.x-sgd-reg", "old_case": "linear.py:x-sgd-reg", "profile": "identity",
+     "note": "SGDRegressor(loss='huber', penalty='l1', max_iter=5, tol=None, random_state=3); coef_ and intercept_ digested.",
+     "estimator": "SGDRegressor", "construct": {"loss": "huber", "penalty": "l1", "max_iter": 5, "tol": null, "random_state": 3}, "fixture": "shared"},
+
+    {"lane": "identity.x-glm-poisson", "old_case": "linear.py:x-glm-poisson", "profile": "identity",
+     "note": "PoissonRegressor(alpha=0.1, max_iter=20) on a positive target; coef_ and intercept_ digested.",
+     "estimator": "PoissonRegressor", "construct": {"alpha": 0.1, "max_iter": 20}, "fixture": "positive_y"},
+
+    {"lane": "identity.x-glm-gamma", "old_case": "linear.py:x-glm-gamma", "profile": "identity",
+     "note": "GammaRegressor(alpha=0.1, max_iter=20) on a positive target; coef_ and intercept_ digested.",
+     "estimator": "GammaRegressor", "construct": {"alpha": 0.1, "max_iter": 20}, "fixture": "positive_y"},
+
+    {"lane": "identity.x-glm-tweedie", "old_case": "linear.py:x-glm-tweedie", "profile": "identity",
+     "note": "TweedieRegressor(power=1.5, alpha=0.1, max_iter=20) on a positive target (the compound Poisson-gamma deviance, log link); coef_ and intercept_ digested.",
+     "estimator": "TweedieRegressor", "construct": {"power": 1.5, "alpha": 0.1, "max_iter": 20}, "fixture": "positive_y"},
+
+    {"lane": "identity.x-lasso-lars", "old_case": "linear.py:x-lasso-lars", "profile": "identity",
+     "note": "LassoLars(alpha=0.02): the LARS lasso path stopped at alpha; coef_, intercept_ and active_ digested.",
+     "estimator": "LassoLars", "construct": {"alpha": 0.02}, "fixture": "shared"},
+
+    {"lane": "identity.x-quantile", "old_case": "linear.py:x-quantile", "profile": "identity",
+     "note": "QuantileRegressor(quantile=0.7, alpha=0.01) with max_iter capped at 64 (the old 300 is above the light budget): the pinball-loss linear program; coef_ and intercept_ digested.",
+     "estimator": "QuantileRegressor", "construct": {"quantile": 0.7, "alpha": 0.01, "max_iter": 64}, "fixture": "shared"},
+
+    {"lane": "identity.x-perceptron", "old_case": "linear.py:x-perceptron", "profile": "identity",
+     "note": "Perceptron(max_iter=5, tol=None, random_state=5); coef_ and intercept_ digested.",
+     "estimator": "Perceptron", "construct": {"max_iter": 5, "tol": null, "random_state": 5}, "fixture": "shared"},
+
+    {"lane": "identity.x-pa-clf", "old_case": "linear.py:x-pa-clf", "profile": "identity",
+     "note": "PassiveAggressiveClassifier(loss='squared_hinge', max_iter=5, tol=None, random_state=5) (the PA-II update); coef_ and intercept_ digested.",
+     "estimator": "PassiveAggressiveClassifier", "construct": {"loss": "squared_hinge", "max_iter": 5, "tol": null, "random_state": 5}, "fixture": "shared"},
+
+    {"lane": "identity.x-pa-reg", "old_case": "linear.py:x-pa-reg", "profile": "identity",
+     "note": "PassiveAggressiveRegressor(max_iter=5, tol=None, random_state=5); coef_ and intercept_ digested.",
+     "estimator": "PassiveAggressiveRegressor", "construct": {"max_iter": 5, "tol": null, "random_state": 5}, "fixture": "shared"},
+
+    {"lane": "identity.x-sgd-ocsvm", "old_case": "linear.py:x-sgd-ocsvm", "profile": "identity",
+     "note": "SGDOneClassSVM(nu=0.2, max_iter=5, tol=None, random_state=5); coef_ and offset_ digested.",
+     "estimator": "SGDOneClassSVM", "construct": {"nu": 0.2, "max_iter": 5, "tol": null, "random_state": 5}, "fixture": "shared"},
+
+    {"lane": "identity.x-ridge-clf", "old_case": "linear.py:x-ridge-clf", "profile": "identity",
+     "note": "RidgeClassifier(alpha=3.0); coef_ and intercept_ digested.",
+     "estimator": "RidgeClassifier", "construct": {"alpha": 3.0}, "fixture": "shared"},
+
+    {"lane": "identity.x-ridge-cv", "old_case": "linear.py:x-ridge-cv", "profile": "identity",
+     "note": "RidgeCV(alphas=(0.01, 0.3, 3.0, 30.0)): the efficient leave-one-out choice of alpha; coef_, intercept_, alpha_ and best_score_ digested.",
+     "estimator": "RidgeCV", "construct": {"alphas": [0.01, 0.3, 3.0, 30.0]}, "fixture": "shared"},
+
+    {"lane": "identity.x-enet-cv", "old_case": "linear.py:x-enet-cv", "profile": "identity",
+     "note": "ElasticNetCV(l1_ratio=[0.2, 0.7], alphas=8, cv=3, max_iter=100): the grid over l1 ratios as well as alphas; mse_path_, alphas_, alpha_, l1_ratio_ digested.",
+     "estimator": "ElasticNetCV", "construct": {"l1_ratio": [0.2, 0.7], "alphas": 8, "cv": 3, "max_iter": 100}, "fixture": "shared"},
+
+    {"lane": "identity.x-isotonic", "old_case": "linear.py:x-isotonic", "profile": "identity",
+     "note": "IsotonicRegression(y_min=-2.0): the clipped pool-adjacent-violators fit; X_thresholds_ and y_thresholds_ digested.",
+     "estimator": "IsotonicRegression", "construct": {"y_min": -2.0}, "fixture": "one_feature"},
+
+    {"lane": "identity.x-isotonic.auto", "old_case": "linear.py:x-isotonic (increasing='auto' arm)", "profile": "identity",
+     "note": "IsotonicRegression(increasing='auto'): the direction from the sign of Spearman's rho; increasing_ and y_thresholds_ digested.",
+     "estimator": "IsotonicRegression", "construct": {"increasing": "auto"}, "fixture": "one_feature"},
+
+    {"lane": "identity.x-glm-poisson-sw", "old_case": "linear.py:x-glm-poisson-sw", "profile": "identity",
+     "note": "PoissonRegressor(alpha=0.1, max_iter=20) fitted with sample_weight (zeros and reals) on a positive target, then predict of the fixture digested. Tamper: the fit's first X word.",
+     "estimator": "PoissonRegressor", "construct": {"alpha": 0.1, "max_iter": 20}, "fixture": "positive_y", "fit": false,
+     "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "from": "x"}, {"key": "y", "from": "y"}, {"key": "sample_weight", "dtype": "F32", "shape": [12], "data": [0.0, 1.25, 0.5, 2.0, 0.75, 1.5, 0.25, 1.0, 2.25, 0.5, 1.75, 0.0]}]},
+               {"method": "predict", "arrays": [{"key": "X", "from": "x"}], "digest": true}]},
+
+    {"lane": "identity.x-huber-sw", "old_case": "linear.py:x-huber-sw", "profile": "identity",
+     "note": "HuberRegressor(max_iter=30) fitted with sample_weight (zeros and reals), then predict of the fixture digested. Tamper: the fit's first X word.",
+     "estimator": "HuberRegressor", "construct": {"max_iter": 30}, "fixture": "shared", "fit": false,
+     "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "from": "x"}, {"key": "y", "from": "y"}, {"key": "sample_weight", "dtype": "F32", "shape": [12], "data": [0.0, 1.25, 0.5, 2.0, 0.75, 1.5, 0.25, 1.0, 2.25, 0.5, 1.75, 0.0]}]},
+               {"method": "predict", "arrays": [{"key": "X", "from": "x"}], "digest": true}]},
+
+    {"lane": "identity.x-quantile-sw", "old_case": "linear.py:x-quantile-sw", "profile": "identity",
+     "note": "QuantileRegressor(quantile=0.7, alpha=0.01, max_iter=64) fitted with sample_weight, then predict of the fixture digested. Tamper: the fit's first X word.",
+     "estimator": "QuantileRegressor", "construct": {"quantile": 0.7, "alpha": 0.01, "max_iter": 64}, "fixture": "shared", "fit": false,
+     "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "from": "x"}, {"key": "y", "from": "y"}, {"key": "sample_weight", "dtype": "F32", "shape": [12], "data": [0.0, 1.25, 0.5, 2.0, 0.75, 1.5, 0.25, 1.0, 2.25, 0.5, 1.75, 0.0]}]},
+               {"method": "predict", "arrays": [{"key": "X", "from": "x"}], "digest": true}]},
+
+    {"lane": "identity.x-sgd-clf-w", "old_case": "linear.py:x-sgd-clf-w", "profile": "identity",
+     "note": "SGDClassifier(loss='modified_huber', class_weight='balanced', max_iter=5, tol=None, random_state=3) fitted with sample_weight, then decision_function of the fixture digested. Tamper: the fit's first X word.",
+     "estimator": "SGDClassifier", "construct": {"loss": "modified_huber", "class_weight": "balanced", "max_iter": 5, "tol": null, "random_state": 3}, "fixture": "shared", "fit": false,
+     "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "from": "x"}, {"key": "y", "from": "codes"}, {"key": "sample_weight", "dtype": "F32", "shape": [12], "data": [0.0, 1.25, 0.5, 2.0, 0.75, 1.5, 0.25, 1.0, 2.25, 0.5, 1.75, 0.0]}]},
+               {"method": "decision_function", "arrays": [{"key": "X", "from": "x"}], "digest": true}]},
+
+    {"lane": "identity.x-sgd-clf-w.stop", "old_case": "linear.py:x-sgd-clf-w (the objective stop)", "profile": "identity",
+     "note": "SGDClassifier(loss='log_loss', max_iter=40, tol=1e6, n_iter_no_change=3, random_state=3): with tol far above any objective every epoch after the first is no improvement, so the fit stops at epoch 4 of 40 (the n_iter_no_change test); coef_, intercept_ and n_iter_ digested.",
+     "estimator": "SGDClassifier", "construct": {"loss": "log_loss", "max_iter": 40, "tol": 1000000.0, "n_iter_no_change": 3, "random_state": 3}, "fixture": "shared"},
+
+    {"lane": "identity.x-sgd-reg-sw", "old_case": "linear.py:x-sgd-reg-sw", "profile": "identity",
+     "note": "SGDRegressor(max_iter=5, tol=None, random_state=3) fitted with sample_weight, then predict of the fixture digested. Tamper: the fit's first X word.",
+     "estimator": "SGDRegressor", "construct": {"max_iter": 5, "tol": null, "random_state": 3}, "fixture": "shared", "fit": false,
+     "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "from": "x"}, {"key": "y", "from": "y"}, {"key": "sample_weight", "dtype": "F32", "shape": [12], "data": [0.0, 1.25, 0.5, 2.0, 0.75, 1.5, 0.25, 1.0, 2.25, 0.5, 1.75, 0.0]}]},
+               {"method": "predict", "arrays": [{"key": "X", "from": "x"}], "digest": true}]},
+
+    {"lane": "identity.x-sgd-reg-sw.adaptive", "old_case": "linear.py:x-sgd-reg-sw (the adaptive rate)", "profile": "identity",
+     "note": "SGDRegressor(learning_rate='adaptive', eta0=0.001, max_iter=40, tol=1e6, n_iter_no_change=1, random_state=3): eta divided by 5 at every non-improving epoch while above 1e-6, then the stop; coef_, intercept_ and n_iter_ digested.",
+     "estimator": "SGDRegressor", "construct": {"learning_rate": "adaptive", "eta0": 0.001, "max_iter": 40, "tol": 1000000.0, "n_iter_no_change": 1, "random_state": 3}, "fixture": "shared"},
+
+    {"lane": "identity.x-ridge-clf-w", "old_case": "linear.py:x-ridge-clf-w", "profile": "identity",
+     "note": "RidgeClassifier(alpha=3.0, class_weight='balanced') fitted with sample_weight, then decision_function of the fixture digested. Tamper: the fit's first X word.",
+     "estimator": "RidgeClassifier", "construct": {"alpha": 3.0, "class_weight": "balanced"}, "fixture": "shared", "fit": false,
+     "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "from": "x"}, {"key": "y", "from": "codes"}, {"key": "sample_weight", "dtype": "F32", "shape": [12], "data": [0.0, 1.25, 0.5, 2.0, 0.75, 1.5, 0.25, 1.0, 2.25, 0.5, 1.75, 0.0]}]},
+               {"method": "decision_function", "arrays": [{"key": "X", "from": "x"}], "digest": true}]},
+
+    {"lane": "identity.x-ridge-cv-sw", "old_case": "linear.py:x-ridge-cv-sw", "profile": "identity",
+     "note": "RidgeCV(alphas=(0.01, 0.3, 3.0, 30.0)) fitted with sample_weight (the weighted leave-one-out), then predict of the fixture digested. Tamper: the fit's first X word.",
+     "estimator": "RidgeCV", "construct": {"alphas": [0.01, 0.3, 3.0, 30.0]}, "fixture": "shared", "fit": false,
+     "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "from": "x"}, {"key": "y", "from": "y"}, {"key": "sample_weight", "dtype": "F32", "shape": [12], "data": [0.0, 1.25, 0.5, 2.0, 0.75, 1.5, 0.25, 1.0, 2.25, 0.5, 1.75, 0.0]}]},
+               {"method": "predict", "arrays": [{"key": "X", "from": "x"}], "digest": true}]},
+
+    {"lane": "identity.x-bayes-ridge-sw", "old_case": "linear.py:x-bayes-ridge-sw", "profile": "identity",
+     "note": "BayesianRidge() fitted with sample_weight, then predict of the fixture digested. Tamper: the fit's first X word.",
+     "estimator": "BayesianRidge", "fixture": "shared", "fit": false,
+     "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "from": "x"}, {"key": "y", "from": "y"}, {"key": "sample_weight", "dtype": "F32", "shape": [12], "data": [0.0, 1.25, 0.5, 2.0, 0.75, 1.5, 0.25, 1.0, 2.25, 0.5, 1.75, 0.0]}]},
+               {"method": "predict", "arrays": [{"key": "X", "from": "x"}], "digest": true}]},
+
+    {"lane": "identity.x-logistic-cv-w", "old_case": "linear.py:x-logistic-cv-w", "profile": "identity",
+     "note": "LogisticRegressionCV(Cs=4, cv=3, max_iter=15, class_weight='balanced') fitted with sample_weight, then decision_function of the fixture digested. Tamper: the fit's first X word.",
+     "estimator": "LogisticRegressionCV", "construct": {"Cs": 4, "cv": 3, "max_iter": 15, "class_weight": "balanced"}, "fixture": "shared", "fit": false,
+     "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "from": "x"}, {"key": "y", "from": "codes"}, {"key": "sample_weight", "dtype": "F32", "shape": [12], "data": [0.0, 1.25, 0.5, 2.0, 0.75, 1.5, 0.25, 1.0, 2.25, 0.5, 1.75, 0.0]}]},
+               {"method": "decision_function", "arrays": [{"key": "X", "from": "x"}], "digest": true}]},
+
+    {"lane": "identity.x-lasso-lars-pos", "old_case": "linear.py:x-lasso-lars-pos", "profile": "identity",
+     "note": "LassoLars(alpha=0.02, positive=True): the positive-constrained LARS lasso; coef_, intercept_ and active_ digested.",
+     "estimator": "LassoLars", "construct": {"alpha": 0.02, "positive": true}, "fixture": "shared"},
+
+    {"lane": "identity.x-lasso-cv-pos", "old_case": "linear.py:x-lasso-cv-pos", "profile": "identity",
+     "note": "LassoCV(alphas=8, cv=3, max_iter=100, positive=True): the positive coordinate descent over the alpha path; mse_path_, alphas_, coef_ digested.",
+     "estimator": "LassoCV", "construct": {"alphas": 8, "cv": 3, "max_iter": 100, "positive": true}, "fixture": "shared"},
+
+    {"lane": "identity.x-metrics-classification", "old_case": "metrics.py:x-metrics-classification", "profile": "identity",
+     "note": "cohen_kappa_score(weights='quadratic') with sample_weight (a zero weight the folds must skip) over four classes: the weighted confusion and the quadratic disagreement weights (the old lane's option sweep over the classification functions; every function has its own existing lane).",
+     "function": "metrics.cohen_kappa_score",
+     "values": [{"key": "weights", "kind": "str", "text": "quadratic"}],
+     "arrays": [{"key": "y1", "dtype": "I64", "rows": 10, "cols": 0, "data": [0, 1, 2, 3, 0, 1, 2, 3, 1, 2]},
+                {"key": "y2", "dtype": "I64", "rows": 10, "cols": 0, "data": [0, 1, 3, 3, 1, 1, 2, 0, 1, 3]},
+                {"key": "sample_weight", "dtype": "F64", "rows": 10, "cols": 0, "data": [0.0, 1.5, 2.25, 0.75, 1.0, 2.5, 0.5, 1.25, 3.0, 0.25]}]},
+
+    {"lane": "identity.x-metrics-regression", "old_case": "metrics.py:x-metrics-regression", "profile": "identity",
+     "note": "r2_score of two outputs with multioutput='variance_weighted', force_finite=False and sample_weight (the old lane's multioutput / force_finite / weight sweep; every regression function has its own existing lane).",
+     "function": "metrics.r2_score",
+     "values": [{"key": "multioutput", "kind": "str", "text": "variance_weighted"}, {"key": "force_finite", "kind": "bool", "number": 0.0}],
+     "arrays": [{"key": "y_true", "dtype": "F64", "rows": 6, "cols": 2, "data": [1.0, 0.25, 2.5, 0.5, 0.5, 0.75, 3.0, 0.25, 2.0, 1.0, 4.5, 0.5]},
+                {"key": "y_pred", "dtype": "F64", "rows": 6, "cols": 2, "data": [1.25, 0.5, 2.0, 0.5, 0.75, 0.5, 2.75, 0.25, 2.5, 0.75, 4.0, 0.75]},
+                {"key": "sample_weight", "dtype": "F64", "rows": 6, "cols": 0, "data": [0.0, 1.5, 2.25, 0.75, 1.0, 2.5]}]},
+
+    {"lane": "identity.x-metrics-ranking", "old_case": "metrics.py:x-metrics-ranking", "profile": "identity",
+     "note": "roc_auc_score(multi_class='ovr', average='weighted') with sample_weight over four classes of row-stochastic scores with ties (the old lane's weighted / multiclass / partial ranking sweep; every ranking function has its own existing lane).",
+     "function": "metrics.roc_auc_score",
+     "values": [{"key": "multi_class", "kind": "str", "text": "ovr"}, {"key": "average", "kind": "str", "text": "weighted"}],
+     "arrays": [{"key": "y_true", "dtype": "I64", "rows": 8, "cols": 0, "data": [0, 1, 2, 3, 0, 1, 2, 3]},
+                {"key": "y_score", "dtype": "F64", "rows": 8, "cols": 4, "data": [0.5, 0.25, 0.125, 0.125, 0.25, 0.5, 0.125, 0.125, 0.125, 0.25, 0.5, 0.125, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.125, 0.375, 0.25, 0.25, 0.25, 0.125, 0.375, 0.25, 0.125, 0.125, 0.25, 0.5]},
+                {"key": "sample_weight", "dtype": "F64", "rows": 8, "cols": 0, "data": [0.0, 1.5, 2.25, 0.75, 1.0, 2.5, 0.5, 1.25]}]},
+
+    {"lane": "identity.x-metrics-cluster", "old_case": "metrics.py:x-metrics-cluster", "profile": "identity",
+     "note": "adjusted_mutual_info_score(average_method='max') of a four-group against an eight-group labeling: the expected mutual information and the max normalizer (the old lane's average_method sweep; every clustering score has its own existing lane).",
+     "function": "metrics.adjusted_mutual_info_score",
+     "values": [{"key": "average_method", "kind": "str", "text": "max"}],
+     "arrays": [{"key": "labels_true", "dtype": "I64", "rows": 16, "cols": 0, "data": [0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3]},
+                {"key": "labels_pred", "dtype": "I64", "rows": 16, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 5, 4, 7, 6]}]},
+
+    {"lane": "identity.x-metrics-splitters", "old_case": "metrics.py:x-metrics-splitters", "profile": "identity",
+     "note": "KFold(n_splits=4, shuffle=True, random_state=11).split: the seeded device permutation of the rows (the old lane's shuffled splitters; every splitter's unshuffled or seeded form has its own existing lane).",
+     "estimator": "KFold", "construct": {"n_splits": 4, "shuffle": true, "random_state": 11}, "fixture": "shared",
+     "call": {"method": "split"}},
+
+    {"lane": "identity.x-metrics-splitters.stratified_group", "old_case": "metrics.py:x-metrics-splitters (StratifiedGroupKFold shuffle arm)", "profile": "identity",
+     "note": "StratifiedGroupKFold(n_splits=3, shuffle=True, random_state=2).split with groups: the seeded group order (the existing lane is unshuffled).",
+     "estimator": "StratifiedGroupKFold", "construct": {"n_splits": 3, "shuffle": true, "random_state": 2}, "fixture": "class_y",
+     "call": {"method": "split", "input": "xy", "keywords": {"groups": [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5]}}},
+
+    {"lane": "identity.x-metrics-search", "old_case": "metrics.py:x-metrics-search", "profile": "identity",
+     "note": "GridSearchCV(GradientBoostingRegressor(n_estimators=2, max_depth=3), {max_depth: [2, 4], n_estimators: [2, 3]}, cv=KFold(3, shuffle=True, random_state=17), scoring='r2'): the seeded folds, the r2 scorer and the refit; predict of the fixture digested (the existing GridSearchCV lane searches LogisticRegression's C on cv=3).",
+     "estimator": "GridSearchCV",
+     "make": [{"estimator": "GradientBoostingRegressor", "construct": {"n_estimators": 2, "max_depth": 3}},
+              {"estimator": "KFold", "construct": {"n_splits": 3, "shuffle": true, "random_state": 17}}],
+     "refs": {"estimator": 0, "cv": 1}, "construct": {"scoring": "r2"},
+     "grid": [{"key": "max_depth", "values": [2, 4]}, {"key": "n_estimators", "values": [2, 3]}],
+     "fixture": "shared", "call": {"method": "predict"}},
+
+    {"lane": "identity.trees-dt-clf", "old_case": "trees.py:trees-dt-clf", "profile": "identity",
+     "note": "DecisionTreeClassifier(criterion='entropy', max_depth=8, random_state=7): one CART tree on the entropy criterion; the fitted tree digested (the old lane's float64 Fortran-order entry and saved bytes are noted in the map).",
+     "estimator": "DecisionTreeClassifier", "construct": {"criterion": "entropy", "max_depth": 8, "random_state": 7}, "fixture": "shared"},
+
+    {"lane": "identity.trees-dt-reg", "old_case": "trees.py:trees-dt-reg", "profile": "identity",
+     "note": "DecisionTreeRegressor(max_depth=8, min_samples_leaf=2, random_state=7); the fitted tree digested.",
+     "estimator": "DecisionTreeRegressor", "construct": {"max_depth": 8, "min_samples_leaf": 2, "random_state": 7}, "fixture": "shared"},
+
+    {"lane": "identity.trees-dt-random", "old_case": "trees.py:trees-dt-random", "profile": "identity",
+     "note": "DecisionTreeClassifier(splitter='random', max_depth=8, random_state=5): one extremely randomized tree; the fitted tree digested.",
+     "estimator": "DecisionTreeClassifier", "construct": {"splitter": "random", "max_depth": 8, "random_state": 5}, "fixture": "shared"},
+
+    {"lane": "identity.trees-dt-random.best_first", "old_case": "trees.py:trees-dt-random (regressor arm)", "profile": "identity",
+     "note": "DecisionTreeRegressor(splitter='random', max_leaf_nodes=6, random_state=5): random splits grown best first to a leaf cap (6 on the light fixture; the old 24); the fitted tree digested.",
+     "estimator": "DecisionTreeRegressor", "construct": {"splitter": "random", "max_leaf_nodes": 6, "random_state": 5}, "fixture": "shared"},
+
+    {"lane": "identity.trees-bagging-clf", "old_case": "trees.py:trees-bagging-clf", "profile": "identity",
+     "note": "BaggingClassifier(DecisionTreeClassifier(max_depth=6), n_estimators=6, max_samples=0.8, max_features=0.75, random_state=7): bootstrap rows, a feature subset without replacement, probability averaging; predict_proba digested.",
+     "estimator": "BaggingClassifier", "make": [{"estimator": "DecisionTreeClassifier", "construct": {"max_depth": 6}}], "refs": {"estimator": 0},
+     "construct": {"n_estimators": 6, "max_samples": 0.8, "max_features": 0.75, "random_state": 7}, "fixture": "shared", "call": {"method": "predict_proba"}},
+
+    {"lane": "identity.trees-bagging-reg", "old_case": "trees.py:trees-bagging-reg", "profile": "identity",
+     "note": "BaggingRegressor(DecisionTreeRegressor(max_depth=6), n_estimators=6, max_samples=0.7, bootstrap=False, bootstrap_features=True, random_state=7): rows without replacement, bootstrapped features; predict digested.",
+     "estimator": "BaggingRegressor", "make": [{"estimator": "DecisionTreeRegressor", "construct": {"max_depth": 6}}], "refs": {"estimator": 0},
+     "construct": {"n_estimators": 6, "max_samples": 0.7, "bootstrap": false, "bootstrap_features": true, "random_state": 7}, "fixture": "shared", "call": {"method": "predict"}},
+
+    {"lane": "identity.trees-adaboost-clf", "old_case": "trees.py:trees-adaboost-clf", "profile": "identity",
+     "note": "AdaBoostClassifier(DecisionTreeClassifier(max_depth=2), n_estimators=8, learning_rate=0.8, random_state=7): SAMME weights and vote; predict_proba digested.",
+     "estimator": "AdaBoostClassifier", "make": [{"estimator": "DecisionTreeClassifier", "construct": {"max_depth": 2}}], "refs": {"estimator": 0},
+     "construct": {"n_estimators": 8, "learning_rate": 0.8, "random_state": 7}, "fixture": "shared", "call": {"method": "predict_proba"}},
+
+    {"lane": "identity.trees-adaboost-reg", "old_case": "trees.py:trees-adaboost-reg", "profile": "identity",
+     "note": "AdaBoostRegressor(DecisionTreeRegressor(max_depth=3), n_estimators=6, loss='square', random_state=7): AdaBoost.R2's weighted bootstrap, square loss and weighted median; predict digested.",
+     "estimator": "AdaBoostRegressor", "make": [{"estimator": "DecisionTreeRegressor", "construct": {"max_depth": 3}}], "refs": {"estimator": 0},
+     "construct": {"n_estimators": 6, "loss": "square", "random_state": 7}, "fixture": "shared", "call": {"method": "predict"}},
+
+    {"lane": "identity.trees-dart-reg", "old_case": "trees.py:trees-dart-reg", "profile": "identity",
+     "note": "DARTRegressor(n_estimators=8, num_leaves=15, max_depth=5, drop_rate=0.5, skip_drop=0.0, reg_lambda=1.0, drop_seed=3, random_state=7) with min_child_samples 2 (the light fixture's rows): drops forced every round, Newton leaves; the fitted state (trees, tree weights) digested.",
+     "estimator": "DARTRegressor", "construct": {"n_estimators": 8, "num_leaves": 15, "max_depth": 5, "min_child_samples": 2, "drop_rate": 0.5, "skip_drop": 0.0, "reg_lambda": 1.0, "drop_seed": 3, "random_state": 7}, "fixture": "shared"},
+
+    {"lane": "identity.trees-dart-clf", "old_case": "trees.py:trees-dart-clf", "profile": "identity",
+     "note": "DARTClassifier(n_estimators=8, num_leaves=15, max_depth=5, drop_rate=0.5, skip_drop=0.0, xgboost_dart_mode=True, uniform_drop=True, random_state=7), min_child_samples 2: binary logloss, the XGBoost normalization and uniform drops; the fitted state digested.",
+     "estimator": "DARTClassifier", "construct": {"n_estimators": 8, "num_leaves": 15, "max_depth": 5, "min_child_samples": 2, "drop_rate": 0.5, "skip_drop": 0.0, "xgboost_dart_mode": true, "uniform_drop": true, "random_state": 7}, "fixture": "shared"},
+
+    {"lane": "identity.trees-dart-options", "old_case": "trees.py:trees-dart-options", "profile": "identity",
+     "note": "DARTRegressor with LightGBM's options: reg_alpha=2.0 (L1 leaves), max_delta_step=40, colsample_bytree=0.6, subsample=0.7, subsample_freq=2 (row bagging), drop_rate=0.5, skip_drop=0.0, n_estimators=8, random_state=7; the fitted state digested (the old lane's multiclass DARTClassifier and its TreeSHAP are noted in the map).",
+     "estimator": "DARTRegressor", "construct": {"n_estimators": 8, "num_leaves": 15, "max_depth": 5, "min_child_samples": 2, "drop_rate": 0.5, "skip_drop": 0.0, "reg_lambda": 1.0, "reg_alpha": 2.0, "max_delta_step": 40.0, "colsample_bytree": 0.6, "subsample": 0.7, "subsample_freq": 2, "random_state": 7}, "fixture": "shared"},
+
+    {"lane": "identity.trees-voting-clf", "old_case": "trees.py:trees-voting-clf", "profile": "identity",
+     "note": "VotingClassifier(soft, weights [1, 2, 0.5]) over a DecisionTreeClassifier(max_depth=4), a RandomForestClassifier(n_estimators=2, max_depth=4, random_state=3) and a BaggingClassifier(DecisionTreeClassifier(max_depth=3), n_estimators=2, random_state=5): weighted probability averaging of three different members; predict_proba digested.",
+     "estimator": "VotingClassifier",
+     "make": [{"estimator": "DecisionTreeClassifier", "construct": {"max_depth": 3}},
+              {"estimator": "DecisionTreeClassifier", "construct": {"max_depth": 4}},
+              {"estimator": "RandomForestClassifier", "construct": {"n_estimators": 2, "max_depth": 4, "random_state": 3}},
+              {"estimator": "BaggingClassifier", "construct": {"n_estimators": 2, "random_state": 5}, "refs": {"estimator": 0}}],
+     "refs": {"estimators": {"names": ["dt", "rf", "bag"], "makes": [1, 2, 3]}},
+     "construct": {"voting": "soft", "weights": [1.0, 2.0, 0.5]}, "fixture": "shared", "call": {"method": "predict_proba"}},
+
+    {"lane": "identity.trees-voting-reg", "old_case": "trees.py:trees-voting-reg", "profile": "identity",
+     "note": "VotingRegressor(weights [3, 1]) over a DecisionTreeRegressor(max_depth=5) and a RandomForestRegressor(n_estimators=4, max_depth=5, random_state=3); predict digested.",
+     "estimator": "VotingRegressor",
+     "make": [{"estimator": "DecisionTreeRegressor", "construct": {"max_depth": 5}},
+              {"estimator": "RandomForestRegressor", "construct": {"n_estimators": 4, "max_depth": 5, "random_state": 3}}],
+     "refs": {"estimators": {"names": ["dt", "rf"], "makes": [0, 1]}},
+     "construct": {"weights": [3.0, 1.0]}, "fixture": "shared", "call": {"method": "predict"}},
+
+    {"lane": "identity.trees-stacking-clf", "old_case": "trees.py:trees-stacking-clf", "profile": "identity",
+     "note": "StackingClassifier([DecisionTreeClassifier(max_depth=3), RandomForestClassifier(n_estimators=2, max_depth=3, random_state=3)], final_estimator=DecisionTreeClassifier(max_depth=3), cv=3, passthrough=True): stratified held-out probabilities plus the raw features into a tree; predict_proba digested (the old lane's fold lacking a class is noted in the map).",
+     "estimator": "StackingClassifier",
+     "make": [{"estimator": "DecisionTreeClassifier", "construct": {"max_depth": 3}},
+              {"estimator": "RandomForestClassifier", "construct": {"n_estimators": 2, "max_depth": 3, "random_state": 3}},
+              {"estimator": "DecisionTreeClassifier", "construct": {"max_depth": 3}}],
+     "refs": {"estimators": {"names": ["dt", "rf"], "makes": [0, 1]}, "final_estimator": 2},
+     "construct": {"cv": 3, "passthrough": true}, "fixture": "shared", "call": {"method": "predict_proba"}},
+
+    {"lane": "identity.trees-stacking-reg", "old_case": "trees.py:trees-stacking-reg", "profile": "identity",
+     "note": "StackingRegressor([DecisionTreeRegressor(max_depth=4), RandomForestRegressor(n_estimators=3, max_depth=4, random_state=3)], final_estimator=DecisionTreeRegressor(max_depth=3), cv=3); predict digested.",
+     "estimator": "StackingRegressor",
+     "make": [{"estimator": "DecisionTreeRegressor", "construct": {"max_depth": 4}},
+              {"estimator": "RandomForestRegressor", "construct": {"n_estimators": 3, "max_depth": 4, "random_state": 3}},
+              {"estimator": "DecisionTreeRegressor", "construct": {"max_depth": 3}}],
+     "refs": {"estimators": {"names": ["dt", "rf"], "makes": [0, 1]}, "final_estimator": 2},
+     "construct": {"cv": 3}, "fixture": "shared", "call": {"method": "predict"}},
+
+    {"lane": "identity.trees-multioutput", "old_case": "trees.py:trees-multioutput", "profile": "identity",
+     "note": "MultiOutputRegressor(DecisionTreeRegressor(max_depth=4)) fitted on a two-column Y (the row number and its reverse), then predict of the fixture digested (one tree per output). Tamper: the fit's first X word. The MultiOutputClassifier arm is noted in the map.",
+     "estimator": "MultiOutputRegressor", "make": [{"estimator": "DecisionTreeRegressor", "construct": {"max_depth": 4}}], "refs": {"estimator": 0}, "fixture": "shared", "fit": false,
+     "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "from": "x"}, {"key": "y", "dtype": "F32", "shape": [12, 2], "data": [0.0, 11.0, 1.0, 10.0, 2.0, 9.0, 3.0, 8.0, 4.0, 7.0, 5.0, 6.0, 6.0, 5.0, 7.0, 4.0, 8.0, 3.0, 9.0, 2.0, 10.0, 1.0, 11.0, 0.0]}]},
+               {"method": "predict", "arrays": [{"key": "X", "from": "x"}], "digest": true}]},
+
+    {"lane": "identity.trees-onevsrest", "old_case": "trees.py:trees-onevsrest", "profile": "identity",
+     "note": "OneVsRestClassifier(DecisionTreeClassifier(max_depth=4)): one tree per class, probabilities normalized; predict_proba digested (the existing lane wraps LogisticRegression).",
+     "estimator": "OneVsRestClassifier", "make": [{"estimator": "DecisionTreeClassifier", "construct": {"max_depth": 4}}], "refs": {"estimator": 0},
+     "fixture": "shared", "call": {"method": "predict_proba"}},
+
+    {"lane": "identity.trees-calibrated", "old_case": "trees.py:trees-calibrated", "profile": "identity",
+     "note": "CalibratedClassifierCV(DecisionTreeClassifier(max_depth=3), method='sigmoid', cv=3): Platt scaling per fold, ensembled; predict_proba digested.",
+     "estimator": "CalibratedClassifierCV", "make": [{"estimator": "DecisionTreeClassifier", "construct": {"max_depth": 3}}], "refs": {"estimator": 0},
+     "construct": {"method": "sigmoid", "cv": 3}, "fixture": "shared", "call": {"method": "predict_proba"}},
+
+    {"lane": "identity.trees-calibrated.isotonic", "old_case": "trees.py:trees-calibrated (isotonic arm)", "profile": "identity",
+     "note": "CalibratedClassifierCV(DecisionTreeClassifier(max_depth=3), method='isotonic', cv=3, ensemble=False): one isotonic calibrator on cross-validated scores; predict_proba digested.",
+     "estimator": "CalibratedClassifierCV", "make": [{"estimator": "DecisionTreeClassifier", "construct": {"max_depth": 3}}], "refs": {"estimator": 0},
+     "construct": {"method": "isotonic", "cv": 3, "ensemble": false}, "fixture": "shared", "call": {"method": "predict_proba"}},
+
+    {"lane": "identity.trees-oob-cv-link", "old_case": "trees.py:trees-oob-cv-link", "profile": "identity",
+     "note": "The old lane's held model: CalibratedClassifierCV(DecisionTreeClassifier(max_depth=4), method='isotonic', cv=KFold(3, shuffle=True, random_state=11), ensemble=False): a splitter object as cv; predict_proba digested.",
+     "estimator": "CalibratedClassifierCV",
+     "make": [{"estimator": "DecisionTreeClassifier", "construct": {"max_depth": 4}},
+              {"estimator": "KFold", "construct": {"n_splits": 3, "shuffle": true, "random_state": 11}}],
+     "refs": {"estimator": 0, "cv": 1}, "construct": {"method": "isotonic", "ensemble": false}, "fixture": "shared", "call": {"method": "predict_proba"}},
+
+    {"lane": "identity.trees-oob-cv-link.bagging_oob", "old_case": "trees.py:trees-oob-cv-link (bagging oob_score arm)", "profile": "identity",
+     "note": "BaggingClassifier(DecisionTreeClassifier(max_depth=5), n_estimators=6, max_features=0.8, oob_score=True, random_state=7): the out-of-bag decision function and score in the fitted state digested.",
+     "estimator": "BaggingClassifier", "make": [{"estimator": "DecisionTreeClassifier", "construct": {"max_depth": 5}}], "refs": {"estimator": 0},
+     "construct": {"n_estimators": 6, "max_features": 0.8, "oob_score": true, "random_state": 7}, "fixture": "shared"},
+
+    {"lane": "identity.trees-oob-cv-link.rf_oob", "old_case": "trees.py:trees-oob-cv-link (forest oob_score and feature_importances arm)", "profile": "identity",
+     "note": "RandomForestClassifier(n_estimators=8, max_depth=6, oob_score=True, random_state=7) fitted with feature_importances=True (the aux fit entry): oob_decision_function_, oob_score_ and feature_importances_ in the fitted state digested.",
+     "estimator": "RandomForestClassifier", "construct": {"n_estimators": 8, "max_depth": 6, "oob_score": true, "random_state": 7}, "fixture": "shared",
+     "fit_keywords": {"feature_importances": true}},
+
+    {"lane": "identity.trees-rf-weighted", "old_case": "trees.py:trees-rf-weighted", "profile": "identity",
+     "note": "RandomForestClassifier(n_estimators=4, max_depth=6, class_weight='balanced', bootstrap=False, criterion='entropy', max_features=0.6, random_state=7): the class-weighted objective without bootstrap on column samples; the fitted forest digested.",
+     "estimator": "RandomForestClassifier", "construct": {"n_estimators": 4, "max_depth": 6, "class_weight": "balanced", "bootstrap": false, "criterion": "entropy", "max_features": 0.6, "random_state": 7}, "fixture": "shared"},
+
+    {"lane": "identity.trees-rf-weighted.tree_weights", "old_case": "trees.py:trees-rf-weighted (per-row sample_weight tree, the held model)", "profile": "identity",
+     "note": "DecisionTreeClassifier(max_depth=7, min_samples_leaf=2) fitted with per-row sample_weight that zeroes some rows (the weighted fit entry), then predict_proba of the fixture digested. Tamper: the fit's first X word.",
+     "estimator": "DecisionTreeClassifier", "construct": {"max_depth": 7, "min_samples_leaf": 2}, "fixture": "shared", "fit": false,
+     "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "from": "x"}, {"key": "y", "from": "codes"}, {"key": "sample_weight", "dtype": "F32", "shape": [12], "data": [1.0, 2.5, 0.0, 0.75, 1.0, 2.5, 0.0, 0.75, 1.0, 2.5, 0.0, 0.75]}]},
+               {"method": "predict_proba", "arrays": [{"key": "X", "from": "x"}], "digest": true}]},
+
+    {"lane": "identity.trees-et-deviance", "old_case": "trees.py:trees-et-deviance", "profile": "identity",
+     "note": "ExtraTreesRegressor(criterion='poisson', n_estimators=8, max_depth=8, random_state=7) on a strictly positive target: the Poisson deviance criterion; the fitted forest digested.",
+     "estimator": "ExtraTreesRegressor", "construct": {"criterion": "poisson", "n_estimators": 8, "max_depth": 8, "random_state": 7}, "fixture": "positive_y"},
+
+    {"lane": "identity.trees-et-deviance.gamma", "old_case": "trees.py:trees-et-deviance (gamma bootstrap arm)", "profile": "identity",
+     "note": "ExtraTreesRegressor(criterion='gamma', n_estimators=6, max_depth=7, bootstrap=True, max_samples=0.7, random_state=7) on a positive target; the fitted forest digested.",
+     "estimator": "ExtraTreesRegressor", "construct": {"criterion": "gamma", "n_estimators": 6, "max_depth": 7, "bootstrap": true, "max_samples": 0.7, "random_state": 7}, "fixture": "positive_y"},
+
+    {"lane": "identity.trees-gbdt-importances", "old_case": "trees.py:trees-gbdt-importances", "profile": "identity",
+     "note": "GradientBoosting(n_estimators=8, max_depth=4, grow_policy='Depthwise'): the non-symmetric descent; feature_importances_ and the trees in the fitted state digested (the SymmetricTree importances are the existing GradientBoosting lane's state; the CTR models are noted in the map).",
+     "estimator": "GradientBoosting", "construct": {"n_estimators": 8, "max_depth": 4, "grow_policy": "Depthwise"}, "fixture": "shared"},
+
+    {"lane": "identity.trees-shap-tree", "old_case": "trees.py:trees-shap-tree", "profile": "identity",
+     "note": "TreeExplainer over a RandomForestClassifier(n_estimators=4, max_depth=6, random_state=7) with background data: exact TreeSHAP of a classifier forest (one output per class); shap_values of the fixture digested (the existing lane explains a regressor forest).",
+     "estimator": "TreeExplainer", "make": [{"estimator": "RandomForestClassifier", "construct": {"n_estimators": 4, "max_depth": 6, "random_state": 7}, "fit": true}], "refs": {"model": 0},
+     "construct": {"data": [[-0.25, 0.0, 0.25], [0.0, 0.25, -0.25], [9.75, 10.0, 10.25], [10.0, 10.25, 9.75]]}, "fit": false, "fixture": "shared",
+     "calls": [{"method": "shap_values", "arrays": [{"key": "X", "from": "x"}], "digest": true}]},
+
+    {"lane": "identity.trees-shap-tree.dart", "old_case": "trees.py:trees-shap-tree (DART arm)", "profile": "identity",
+     "note": "TreeExplainer over a DARTRegressor(n_estimators=6, num_leaves=15, max_depth=5, min_child_samples=2, random_state=7) with background data: TreeSHAP of DART's weighted trees; shap_values of the fixture digested.",
+     "estimator": "TreeExplainer", "make": [{"estimator": "DARTRegressor", "construct": {"n_estimators": 6, "num_leaves": 15, "max_depth": 5, "min_child_samples": 2, "random_state": 7}, "fit": true}], "refs": {"model": 0},
+     "construct": {"data": [[-0.25, 0.0, 0.25], [0.0, 0.25, -0.25], [9.75, 10.0, 10.25], [10.0, 10.25, 9.75]]}, "fit": false, "fixture": "shared",
+     "calls": [{"method": "shap_values", "arrays": [{"key": "X", "from": "x"}], "digest": true}]},
+
+    {"lane": "identity.trees-shap-kernel", "old_case": "trees.py:trees-shap-kernel", "profile": "identity",
+     "note": "KernelExplainer over a DecisionTreeRegressor(max_depth=5) (full coalition enumeration on three features), random_state=3; shap_values of the fixture digested (the existing lane explains LinearRegression; the sampled-coalition arm is noted in the map).",
+     "estimator": "KernelExplainer", "make": [{"estimator": "DecisionTreeRegressor", "construct": {"max_depth": 5}, "fit": true}], "refs": {"model": 0},
+     "construct": {"data": [[-0.25, 0.0, 0.25], [0.0, 0.25, -0.25], [9.75, 10.0, 10.25], [10.0, 10.25, 9.75]], "random_state": 3}, "fit": false, "fixture": "shared",
+     "calls": [{"method": "shap_values", "arrays": [{"key": "X", "from": "x"}], "digest": true}]},
+
+    {"lane": "identity.trees-shap-permutation", "old_case": "trees.py:trees-shap-permutation", "profile": "identity",
+     "note": "PermutationExplainer over a DecisionTreeClassifier(max_depth=5)'s probabilities, random_state=5, npermutations=6; shap_values of the fixture digested (the existing lane explains LinearRegression).",
+     "estimator": "PermutationExplainer", "make": [{"estimator": "DecisionTreeClassifier", "construct": {"max_depth": 5}, "fit": true}], "refs": {"model": 0},
+     "construct": {"data": [[-0.25, 0.0, 0.25], [0.0, 0.25, -0.25], [9.75, 10.0, 10.25], [10.0, 10.25, 9.75]], "random_state": 5}, "fit": false, "fixture": "shared",
+     "calls": [{"method": "shap_values", "arrays": [{"key": "X", "from": "x"}], "values": [{"key": "npermutations", "kind": "int", "integer": 6}], "digest": true}]},
+
+    {"lane": "identity.trees-import-model", "old_case": "trees.py:trees-import-model", "profile": "identity",
+     "note": "ImportedTreeModel(format='lightgbm') of a LightGBM text model (one regression tree of two leaves on feature 0, threshold 5.0, default-left): the LightGBM text reader and its decision types; predict of the fixture digested (the existing lane reads an XGBoost JSON model; the old lane's multiclass, dart, linear-tree and count:poisson models are noted in the map).",
+     "estimator": "ImportedTreeModel", "construct": {"model_str": "tree\nversion=v4\nnum_class=1\nnum_tree_per_iteration=1\nlabel_index=0\nmax_feature_idx=2\nobjective=regression\n\nTree=0\nnum_leaves=2\nnum_cat=0\nsplit_feature=0\nthreshold=5.0000000000000009\ndecision_type=2\nleft_child=-1\nright_child=-2\nleaf_value=0.25 -0.5\nis_linear=0\nshrinkage=0.1\n\nend of trees\n", "format": "lightgbm"},
+     "fit": false, "fixture": "shared", "call": {"method": "predict", "input": "x"}},
+
+    {"lane": "identity.trees-shap-interactions", "old_case": "trees.py:trees-shap-interactions", "profile": "identity",
+     "note": "TreeExplainer.shap_interaction_values over a RandomForestClassifier(n_estimators=3, max_depth=5, random_state=7) with background data; the interaction values of the fixture digested.",
+     "estimator": "TreeExplainer", "make": [{"estimator": "RandomForestClassifier", "construct": {"n_estimators": 3, "max_depth": 5, "random_state": 7}, "fit": true}], "refs": {"model": 0},
+     "construct": {"data": [[-0.25, 0.0, 0.25], [0.0, 0.25, -0.25], [9.75, 10.0, 10.25], [10.0, 10.25, 9.75]]}, "fit": false, "fixture": "shared",
+     "calls": [{"method": "shap_interaction_values", "arrays": [{"key": "X", "from": "x"}], "digest": true}]},
+
+    {"lane": "identity.trees-shap-gbdt", "old_case": "trees.py:trees-shap-gbdt", "profile": "identity",
+     "note": "TreeExplainer over a GradientBoosting(n_estimators=4, max_depth=3) (SymmetricTree; the model text converted into the imported form) with background data; shap_values of the fixture digested.",
+     "estimator": "TreeExplainer", "make": [{"estimator": "GradientBoosting", "construct": {"n_estimators": 4, "max_depth": 3}, "fit": true}], "refs": {"model": 0},
+     "construct": {"data": [[-0.25, 0.0, 0.25], [0.0, 0.25, -0.25], [9.75, 10.0, 10.25], [10.0, 10.25, 9.75]]}, "fit": false, "fixture": "shared",
+     "calls": [{"method": "shap_values", "arrays": [{"key": "X", "from": "x"}], "digest": true}]},
+
+    {"lane": "identity.x-decomp-ipca", "old_case": "decomp.py:x-decomp-ipca", "profile": "identity",
+     "note": "IncrementalPCA(n_components=2, batch_size=5): three uneven batches (5, 5, 2) merged incrementally; components_, singular_values_, mean_, var_ and the variances digested.",
+     "estimator": "IncrementalPCA", "construct": {"n_components": 2, "batch_size": 5}, "fixture": "shared"},
+
+    {"lane": "identity.x-decomp-ipca.whiten", "old_case": "decomp.py:x-decomp-ipca (whiten arm)", "profile": "identity",
+     "note": "IncrementalPCA(n_components=2, whiten=True, batch_size=5) and its whitened transform of the fixture.",
+     "estimator": "IncrementalPCA", "construct": {"n_components": 2, "whiten": true, "batch_size": 5}, "fixture": "shared",
+     "call": {"method": "transform"}},
+
+    {"lane": "identity.x-decomp-grp", "old_case": "decomp.py:x-decomp-grp", "profile": "identity",
+     "note": "GaussianRandomProjection(n_components=8, random_state=11, compute_inverse_components=True): components_ and their pseudo-inverse digested.",
+     "estimator": "GaussianRandomProjection", "construct": {"n_components": 8, "random_state": 11, "compute_inverse_components": true}, "fixture": "shared"},
+
+    {"lane": "identity.x-decomp-srp", "old_case": "decomp.py:x-decomp-srp", "profile": "identity",
+     "note": "SparseRandomProjection(n_components=6, density=0.6, random_state=9, compute_inverse_components=True): an explicit density and the inverse; components_ and inverse_components_ digested.",
+     "estimator": "SparseRandomProjection", "construct": {"n_components": 6, "density": 0.6, "random_state": 9, "compute_inverse_components": true}, "fixture": "shared"},
+
+    {"lane": "identity.x-decomp-nmf", "old_case": "decomp.py:x-decomp-nmf", "profile": "identity",
+     "note": "NMF(n_components=2, max_iter=40, tol=1e-6) on counts: the coordinate-descent solver to its tolerance; components_, reconstruction_err_ and n_iter_ digested.",
+     "estimator": "NMF", "construct": {"n_components": 2, "max_iter": 40, "tol": 1e-06}, "fixture": "counts"},
+
+    {"lane": "identity.x-decomp-nmf.mu_kl", "old_case": "decomp.py:x-decomp-nmf (mu kullback-leibler arm)", "profile": "identity",
+     "note": "NMF(n_components=2, solver='mu', beta_loss='kullback-leibler', max_iter=20, tol=1e-6) on counts: the multiplicative updates on the KL divergence; components_ digested.",
+     "estimator": "NMF", "construct": {"n_components": 2, "solver": "mu", "beta_loss": "kullback-leibler", "max_iter": 20, "tol": 1e-06}, "fixture": "counts"},
+
+    {"lane": "identity.x-decomp-fastica", "old_case": "decomp.py:x-decomp-fastica", "profile": "identity",
+     "note": "FastICA(n_components=3, fun='exp', algorithm='deflation', whiten='arbitrary-variance', random_state=4, max_iter=20): one component at a time with the exp contrast (the parallel logcosh default is the existing FastICA lane); components_, mixing_ and whitening_ digested.",
+     "estimator": "FastICA", "construct": {"n_components": 3, "fun": "exp", "algorithm": "deflation", "whiten": "arbitrary-variance", "random_state": 4, "max_iter": 20}, "fixture": "shared"},
+
+    {"lane": "identity.x-decomp-factor-analysis", "old_case": "decomp.py:x-decomp-factor-analysis", "profile": "identity",
+     "note": "FactorAnalysis(n_components=2, rotation='varimax', max_iter=12): the EM fit then the varimax rotation (the unrotated default is the existing lane); components_ and noise_variance_ digested.",
+     "estimator": "FactorAnalysis", "construct": {"n_components": 2, "rotation": "varimax", "max_iter": 12}, "fixture": "shared"},
+
+    {"lane": "identity.x-decomp-factor-analysis.quartimax", "old_case": "decomp.py:x-decomp-factor-analysis (quartimax arm)", "profile": "identity",
+     "note": "FactorAnalysis(n_components=2, rotation='quartimax', max_iter=12); components_ digested.",
+     "estimator": "FactorAnalysis", "construct": {"n_components": 2, "rotation": "quartimax", "max_iter": 12}, "fixture": "shared"},
+
+    {"lane": "identity.x-decomp-spectral-rbf", "old_case": "decomp.py:x-decomp-spectral-rbf", "profile": "identity",
+     "note": "SpectralEmbedding(n_components=2, affinity='rbf', gamma=0.5, eigen_tol=1e-3): the dense rbf affinity and the Laplacian eigensolve with a float tolerance; embedding_ and affinity_matrix_ digested.",
+     "estimator": "SpectralEmbedding", "construct": {"n_components": 2, "affinity": "rbf", "gamma": 0.5, "eigen_tol": 0.001}, "fixture": "shared"},
+
+    {"lane": "identity.x-decomp-lu", "old_case": "decomp.py:x-decomp-lu", "profile": "identity",
+     "note": "linalg.eigh(UPLO='U') of a NON-symmetric 4 x 4 matrix: the upper triangle mirrored before the solve (the old lane's lu_factor / lu_solve / solve / qr / svd arms are existing function lanes; the extra modes are noted in the map).",
+     "function": "linalg.eigh",
+     "values": [{"key": "UPLO", "kind": "str", "text": "U"}],
+     "arrays": [{"key": "a", "dtype": "F32", "rows": 4, "cols": 4, "data": [4.0, 1.5, -0.5, 0.25, 0.75, 3.0, 1.0, -1.25, 2.0, -0.5, 2.5, 0.5, 1.0, 0.25, -2.0, 1.5]}]},
+
+    {"lane": "identity.x-decomp-lu.qr_raw", "old_case": "decomp.py:x-decomp-lu (qr mode='raw' on a wide matrix)", "profile": "identity",
+     "note": "linalg.qr(mode='raw') of a wide 3 x 5 matrix: the Householder reflectors and tau as geqrf leaves them.",
+     "function": "linalg.qr",
+     "values": [{"key": "mode", "kind": "str", "text": "raw"}],
+     "arrays": [{"key": "a", "dtype": "F32", "rows": 3, "cols": 5, "data": [1.0, 2.0, -0.5, 0.25, 3.0, -1.5, 0.75, 2.5, 1.0, -0.25, 0.5, -2.0, 1.25, 4.0, 0.5]}]},
+
+    {"lane": "identity.x-decomp-lu.svd_dup", "old_case": "decomp.py:x-decomp-lu (svd of a duplicated column)", "profile": "identity",
+     "note": "linalg.svd(full_matrices=True) of a 6 x 4 matrix whose second and third columns are equal (a null direction of V and the completed U).",
+     "function": "linalg.svd",
+     "values": [{"key": "full_matrices", "kind": "bool", "integer": 1}],
+     "arrays": [{"key": "a", "dtype": "F32", "rows": 6, "cols": 4, "data": [1.0, 0.5, 0.5, -1.0, 2.0, -0.25, -0.25, 0.75, -0.5, 1.5, 1.5, 2.0, 0.25, 2.0, 2.0, -0.5, 3.0, -1.0, -1.0, 1.25, -1.5, 0.75, 0.75, 0.5]}]},
+
+    {"lane": "identity.x-decomp-lstsq-rsvd", "old_case": "decomp.py:x-decomp-lstsq-rsvd", "profile": "identity",
+     "note": "randomized_svd(M, n_components=2, n_iter=2, random_state=1) of a wide 3 x 6 matrix: the range finder with two power iterations on the transposed sketch (lstsq is an existing function lane).",
+     "function": "randomized_svd",
+     "values": [{"key": "n_components", "kind": "int", "integer": 2}, {"key": "n_iter", "kind": "int", "integer": 2}, {"key": "random_state", "kind": "int", "integer": 1}],
+     "arrays": [{"key": "M", "dtype": "F32", "rows": 3, "cols": 6, "data": [1.0, 2.0, -0.5, 0.25, 3.0, 1.5, -1.5, 0.75, 2.5, 1.0, -0.25, 0.5, 0.5, -2.0, 1.25, 4.0, 0.5, -1.0]}]},
+
+    {"lane": "identity.x-decomp-pls", "old_case": "decomp.py:x-decomp-pls", "profile": "identity",
+     "note": "PLSCanonical(n_components=1, algorithm='svd') fitted on the shared fixture's X and a two-column Y (the row number and its reverse): the SVD of the cross-covariance instead of NIPALS, then transform of the fixture digested. Tamper: the fit's first X word. PLSRegression (the old lane's anchor) is the existing lane.",
+     "estimator": "PLSCanonical", "construct": {"n_components": 1, "algorithm": "svd"}, "fixture": "shared", "fit": false,
+     "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "from": "x"}, {"key": "y", "dtype": "F32", "shape": [12, 2], "data": [0.0, 11.0, 1.0, 10.0, 2.0, 9.0, 3.0, 8.0, 4.0, 7.0, 5.0, 6.0, 6.0, 5.0, 7.0, 4.0, 8.0, 3.0, 9.0, 2.0, 10.0, 1.0, 11.0, 0.0]}]},
+               {"method": "transform", "arrays": [{"key": "X", "from": "x"}], "digest": true}]},
+
+    {"lane": "identity.x-decomp-dict-learning", "old_case": "decomp.py:x-decomp-dict-learning", "profile": "identity",
+     "note": "The old lane's anchor, DictionaryLearning(n_components=3, alpha=0.5, max_iter=8, random_state=0) (n_components cut to the light fixture's width); components_ and error_ digested.",
+     "estimator": "DictionaryLearning", "construct": {"n_components": 3, "alpha": 0.5, "max_iter": 8, "random_state": 0}, "fixture": "shared"},
+
+    {"lane": "identity.x-decomp-dict-learning.coder", "old_case": "decomp.py:x-decomp-dict-learning (SparseCoder threshold split_sign arm)", "profile": "identity",
+     "note": "SparseCoder(transform_algorithm='threshold', transform_alpha=0.1, split_sign=True) over the conformance dictionary, and its transform of the fixture digested.",
+     "estimator": "SparseCoder", "construct": {"transform_algorithm": "threshold", "transform_alpha": 0.1, "split_sign": true}, "fixture": "shared",
+     "call": {"method": "transform"}},
+
+    {"lane": "identity.x-decomp-sparse-pca", "old_case": "decomp.py:x-decomp-sparse-pca", "profile": "identity",
+     "note": "SparsePCA(n_components=2, alpha=0.5, max_iter=6, method='cd') (the coordinate-descent dictionary step; the default lars is the existing lane); components_ digested.",
+     "estimator": "SparsePCA", "construct": {"n_components": 2, "alpha": 0.5, "max_iter": 6, "method": "cd"}, "fixture": "shared"},
+
+    {"lane": "identity.x-decomp-lda", "old_case": "decomp.py:x-decomp-lda", "profile": "identity",
+     "note": "LatentDirichletAllocation(n_components=3, learning_method='online', batch_size=4, max_iter=2, random_state=1) on counts: the online variational updates over minibatches (the batch method is the existing lane); components_ digested.",
+     "estimator": "LatentDirichletAllocation", "construct": {"n_components": 3, "learning_method": "online", "batch_size": 4, "max_iter": 2, "random_state": 1}, "fixture": "counts"},
+
+    {"lane": "identity.x-decomp-manifold", "old_case": "decomp.py:x-decomp-manifold", "profile": "identity",
+     "note": "LocallyLinearEmbedding(n_neighbors=6, n_components=2, method='modified'): the modified LLE weights (the standard method is the existing lane); embedding_ digested.",
+     "estimator": "LocallyLinearEmbedding", "construct": {"n_neighbors": 6, "n_components": 2, "method": "modified"}, "fixture": "shared"},
+
+    {"lane": "identity.x-decomp-manifold.nonmetric_mds", "old_case": "decomp.py:x-decomp-manifold (nonmetric MDS arm)", "profile": "identity",
+     "note": "MDS(n_components=2, metric_mds=False, init='random', max_iter=6, random_state=1): SMACOF with the isotonic disparities; embedding_ and stress_ digested.",
+     "estimator": "MDS", "construct": {"n_components": 2, "metric_mds": false, "init": "random", "max_iter": 6, "random_state": 1}, "fixture": "shared"},
+
+    {"lane": "identity.x-decomp-manifold.isomap_fw", "old_case": "decomp.py:x-decomp-manifold (Isomap path_method FW / metric arms)", "profile": "identity",
+     "note": "Isomap(n_neighbors=6, n_components=2, path_method='FW', metric='manhattan'): Floyd-Warshall geodesics on a manhattan kNN graph; embedding_ and dist_matrix_ digested.",
+     "estimator": "Isomap", "construct": {"n_neighbors": 6, "n_components": 2, "path_method": "FW", "metric": "manhattan"}, "fixture": "shared"},
+
+    {"lane": "identity.x-decomp-manifold.ltsa", "old_case": "decomp.py:x-decomp-manifold (LLE ltsa arm)", "profile": "identity",
+     "note": "LocallyLinearEmbedding(n_neighbors=6, n_components=2, method='ltsa'): local tangent space alignment; embedding_ digested.",
+     "estimator": "LocallyLinearEmbedding", "construct": {"n_neighbors": 6, "n_components": 2, "method": "ltsa"}, "fixture": "shared"},
+
+    {"lane": "identity.x-decomp-robust-cov", "old_case": "decomp.py:x-decomp-robust-cov", "profile": "identity",
+     "note": "EllipticEnvelope(contamination=0.05, support_fraction=0.7, random_state=1): the MinCovDet search at an explicit support, the reweighting and the offset; the fitted state digested.",
+     "estimator": "EllipticEnvelope", "construct": {"contamination": 0.05, "support_fraction": 0.7, "random_state": 1}, "fixture": "shared"},
+
+    {"lane": "identity.x-decomp-als", "old_case": "decomp.py:x-decomp-als", "profile": "identity",
+     "note": "AlternatingLeastSquares(factors=2, regularization=0.05, alpha=2.0, iterations=4, random_state=0) on the counts fixture as implicit feedback: user and item factors digested.",
+     "estimator": "AlternatingLeastSquares", "construct": {"factors": 2, "regularization": 0.05, "alpha": 2.0, "iterations": 4, "random_state": 0}, "fixture": "counts"},
+
+    {"lane": "identity.x-decomp-als.cg", "old_case": "decomp.py:x-decomp-als (use_cg arm)", "profile": "identity",
+     "note": "AlternatingLeastSquares(factors=2, iterations=2, use_cg=True, cg_steps=1, random_state=4): implicit's conjugate-gradient solver; the factors digested.",
+     "estimator": "AlternatingLeastSquares", "construct": {"factors": 2, "iterations": 2, "use_cg": true, "cg_steps": 1, "random_state": 4}, "fixture": "counts"},
+
+    {"lane": "identity.x-decomp-pca-randomized", "old_case": "decomp.py:x-decomp-pca-randomized", "profile": "identity",
+     "note": "PCA(n_components=2, svd_solver='randomized', random_state=3): the randomized range finder; components_, the variances and singular values digested.",
+     "estimator": "PCA", "construct": {"n_components": 2, "svd_solver": "randomized", "random_state": 3}, "fixture": "shared"},
+
+    {"lane": "identity.x-decomp-pca-randomized.mle", "old_case": "decomp.py:x-decomp-pca-randomized (n_components='mle' arm)", "profile": "identity",
+     "note": "PCA(n_components='mle', svd_solver='full'): Minka's choice of the component count; n_components_, components_ and noise_variance_ digested.",
+     "estimator": "PCA", "construct": {"n_components": "mle", "svd_solver": "full"}, "fixture": "shared"},
+
+    {"lane": "identity.x-decomp-pca-randomized.tsvd", "old_case": "decomp.py:x-decomp-pca-randomized (TruncatedSVD randomized arm)", "profile": "identity",
+     "note": "TruncatedSVD(n_components=2, algorithm='randomized', random_state=1); components_ and singular_values_ digested.",
+     "estimator": "TruncatedSVD", "construct": {"n_components": 2, "algorithm": "randomized", "random_state": 1}, "fixture": "shared"},
+
+    {"lane": "identity.x-decomp-umap-options", "old_case": "decomp.py:x-decomp-umap-options", "profile": "identity",
+     "note": "UMAP(n_components=3, init='random', metric='manhattan', local_connectivity=1.5, a=1.2, b=0.9, n_neighbors=5, n_epochs=4, random_state=3): the run-time-dimension optimizer, a random start, the manhattan kNN, local connectivity above one and given curve parameters; embedding_ digested.",
+     "estimator": "UMAP", "construct": {"n_components": 3, "init": "random", "metric": "manhattan", "local_connectivity": 1.5, "a": 1.2, "b": 0.9, "n_neighbors": 5, "n_epochs": 4, "random_state": 3}, "fixture": "shared"},
+
+    {"lane": "identity.x-decomp-umap-options.multi_component", "old_case": "decomp.py:x-decomp-umap-options (init='multi_component' arm)", "profile": "identity",
+     "note": "UMAP(init='multi_component', n_neighbors=5, n_epochs=4, random_state=3) on the shared fixture, whose two groups of six rows share no neighbor at n_neighbors 5 (a disconnected graph): one layout per connected component; embedding_ digested.",
+     "estimator": "UMAP", "construct": {"init": "multi_component", "n_neighbors": 5, "n_epochs": 4, "random_state": 3}, "fixture": "shared"},
+
+    {"lane": "identity.x-decomp-eigh-wide-kpca", "old_case": "decomp.py:x-decomp-eigh-wide-kpca", "profile": "identity",
+     "note": "KernelPCA(n_components=4, kernel='rbf', eigen_solver='dense') through fit_transform on 72 samples of two distinct coordinates (r / 8 and ((7 r) mod 13) / 4): the dense eigensolve of the centered 72 x 72 kernel, above n = 64 where the identical eigh takes the tridiagonal solve; the fit output digested. X is listed first: the tamper moves its first word.",
+     "estimator": "KernelPCA", "construct": {"n_components": 4, "kernel": "rbf", "eigen_solver": "dense"},
+     "fit_output": {"method": "fit_transform",
+                    "arrays": [{"key": "X", "dtype": "F32", "rows": 72, "cols": 2, "data": [0.0, 0.0, 0.125, 1.75, 0.25, 0.25, 0.375, 2.0, 0.5, 0.5, 0.625, 2.25, 0.75, 0.75, 0.875, 2.5, 1.0, 1.0, 1.125, 2.75, 1.25, 1.25, 1.375, 3.0, 1.5, 1.5, 1.625, 0.0, 1.75, 1.75, 1.875, 0.25, 2.0, 2.0, 2.125, 0.5, 2.25, 2.25, 2.375, 0.75, 2.5, 2.5, 2.625, 1.0, 2.75, 2.75, 2.875, 1.25, 3.0, 3.0, 3.125, 1.5, 3.25, 0.0, 3.375, 1.75, 3.5, 0.25, 3.625, 2.0, 3.75, 0.5, 3.875, 2.25, 4.0, 0.75, 4.125, 2.5, 4.25, 1.0, 4.375, 2.75, 4.5, 1.25, 4.625, 3.0, 4.75, 1.5, 4.875, 0.0, 5.0, 1.75, 5.125, 0.25, 5.25, 2.0, 5.375, 0.5, 5.5, 2.25, 5.625, 0.75, 5.75, 2.5, 5.875, 1.0, 6.0, 2.75, 6.125, 1.25, 6.25, 3.0, 6.375, 1.5, 6.5, 0.0, 6.625, 1.75, 6.75, 0.25, 6.875, 2.0, 7.0, 0.5, 7.125, 2.25, 7.25, 0.75, 7.375, 2.5, 7.5, 1.0, 7.625, 2.75, 7.75, 1.25, 7.875, 3.0, 8.0, 1.5, 8.125, 0.0, 8.25, 1.75, 8.375, 0.25, 8.5, 2.0, 8.625, 0.5, 8.75, 2.25, 8.875, 0.75]}],
+                    "dst": {"dtype": "F32", "shape": [72, 4]}}},
+
+    {"lane": "identity.x-cluster-minibatch-kmeans", "old_case": "cluster.py:x-cluster-minibatch-kmeans", "profile": "identity",
+     "note": "MiniBatchKMeans(n_clusters=3, batch_size=4, max_iter=5, random_state=3): many mini-batch steps over the light fixture (batch 4 of 12 rows), the reassignment and the early stop reachable; cluster_centers_, counts_, n_steps_ and inertia_ digested.",
+     "estimator": "MiniBatchKMeans", "construct": {"n_clusters": 3, "batch_size": 4, "max_iter": 5, "random_state": 3}, "fixture": "shared"},
+
+    {"lane": "identity.x-cluster-bisecting-kmeans", "old_case": "cluster.py:x-cluster-bisecting-kmeans", "profile": "identity",
+     "note": "BisectingKMeans(n_clusters=3, n_init=2, random_state=3): leaves split by biggest inertia, two restarts a split; cluster_centers_, tree_nodes_ and inertia_ digested.",
+     "estimator": "BisectingKMeans", "construct": {"n_clusters": 3, "n_init": 2, "random_state": 3}, "fixture": "shared"},
+
+    {"lane": "identity.x-cluster-meanshift", "old_case": "cluster.py:x-cluster-meanshift", "profile": "identity",
+     "note": "MeanShift(cluster_all=False): the estimated bandwidth, every row a seed, the -1 orphan arm; cluster_centers_, labels_ and bandwidth_ digested.",
+     "estimator": "MeanShift", "construct": {"cluster_all": false}, "fixture": "shared"},
+
+    {"lane": "identity.x-cluster-optics", "old_case": "cluster.py:x-cluster-optics", "profile": "identity",
+     "note": "OPTICS(min_samples=3) (xi extraction with predecessor correction; min_samples scaled to the light fixture); ordering_, core_distances_, reachability_, predecessor_ and labels_ digested.",
+     "estimator": "OPTICS", "construct": {"min_samples": 3}, "fixture": "shared"},
+
+    {"lane": "identity.x-cluster-optics.dbscan", "old_case": "cluster.py:x-cluster-optics (dbscan extraction arm)", "profile": "identity",
+     "note": "OPTICS(min_samples=3, cluster_method='dbscan', eps=1.0, max_eps=3.0): a finite max_eps (the inf branches) and the eps cut; labels_ and reachability_ digested.",
+     "estimator": "OPTICS", "construct": {"min_samples": 3, "cluster_method": "dbscan", "eps": 1.0, "max_eps": 3.0}, "fixture": "shared"},
+
+    {"lane": "identity.x-cluster-affinity-propagation", "old_case": "cluster.py:x-cluster-affinity-propagation", "profile": "identity",
+     "note": "AffinityPropagation(damping=0.7, random_state=3): the median preference and the seeded tie noise; cluster_centers_indices_, labels_ and affinity_matrix_ digested.",
+     "estimator": "AffinityPropagation", "construct": {"damping": 0.7, "random_state": 3}, "fixture": "shared"},
+
+    {"lane": "identity.x-cluster-bgmm", "old_case": "cluster.py:x-cluster-bgmm", "profile": "identity",
+     "note": "BayesianGaussianMixture(n_components=3, max_iter=30, random_state=3): the Dirichlet-process prior from the k-means start; weights_, means_, covariances_, degrees_of_freedom_ and lower_bound_ digested.",
+     "estimator": "BayesianGaussianMixture", "construct": {"n_components": 3, "max_iter": 30, "random_state": 3}, "fixture": "shared"},
+
+    {"lane": "identity.x-cluster-bgmm.dirichlet_distribution", "old_case": "cluster.py:x-cluster-bgmm (Dirichlet-distribution arm)", "profile": "identity",
+     "note": "BayesianGaussianMixture(n_components=3, max_iter=15, init_params='random', weight_concentration_prior_type='dirichlet_distribution', random_state=3); the fitted state digested.",
+     "estimator": "BayesianGaussianMixture", "construct": {"n_components": 3, "max_iter": 15, "init_params": "random", "weight_concentration_prior_type": "dirichlet_distribution", "random_state": 3}, "fixture": "shared"},
+
+    {"lane": "identity.x-cluster-minibatch-options", "old_case": "cluster.py:x-cluster-minibatch-options", "profile": "identity",
+     "note": "MiniBatchKMeans(n_clusters=3, init='random', batch_size=4, max_iter=4, random_state=5) fitted with sample_weight (the weighted batch draw, potentials and inertia), then predict of the fixture digested. Tamper: the fit's first X word.",
+     "estimator": "MiniBatchKMeans", "construct": {"n_clusters": 3, "init": "random", "batch_size": 4, "max_iter": 4, "random_state": 5}, "fixture": "shared", "fit": false,
+     "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "from": "x"}, {"key": "sample_weight", "dtype": "F32", "shape": [12], "data": [0.25, 1.0, 2.0, 0.5, 1.5, 0.75, 1.0, 2.5, 0.75, 1.0, 0.5, 2.0]}]},
+               {"method": "predict", "arrays": [{"key": "X", "from": "x"}], "digest": true}]},
+
+    {"lane": "identity.x-cluster-bisecting-options", "old_case": "cluster.py:x-cluster-bisecting-options", "profile": "identity",
+     "note": "BisectingKMeans(n_clusters=3, init='k-means++', bisecting_strategy='largest_cluster', random_state=4) fitted with sample_weight (the weighted 2-means), then predict of the fixture digested. Tamper: the fit's first X word.",
+     "estimator": "BisectingKMeans", "construct": {"n_clusters": 3, "init": "k-means++", "bisecting_strategy": "largest_cluster", "random_state": 4}, "fixture": "shared", "fit": false,
+     "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "from": "x"}, {"key": "sample_weight", "dtype": "F32", "shape": [12], "data": [0.25, 1.0, 2.0, 0.5, 1.5, 0.75, 1.0, 2.5, 0.75, 1.0, 0.5, 2.0]}]},
+               {"method": "predict", "arrays": [{"key": "X", "from": "x"}], "digest": true}]},
+
+    {"lane": "identity.x-cluster-meanshift-binned", "old_case": "cluster.py:x-cluster-meanshift-binned", "profile": "identity",
+     "note": "MeanShift(bin_seeding=True, min_bin_freq=3, bandwidth=0.9): the half-to-even binning at the bandwidth and the frequency cut; cluster_centers_ and labels_ digested.",
+     "estimator": "MeanShift", "construct": {"bin_seeding": true, "min_bin_freq": 3, "bandwidth": 0.9}, "fixture": "shared"},
+
+    {"lane": "identity.x-cluster-optics-metrics", "old_case": "cluster.py:x-cluster-optics-metrics", "profile": "identity",
+     "note": "OPTICS(min_samples=3, metric='chebyshev'); ordering_, reachability_ and labels_ digested.",
+     "estimator": "OPTICS", "construct": {"min_samples": 3, "metric": "chebyshev"}, "fixture": "shared"},
+
+    {"lane": "identity.x-cluster-optics-metrics.minkowski", "old_case": "cluster.py:x-cluster-optics-metrics (minkowski p=3 arm)", "profile": "identity",
+     "note": "OPTICS(min_samples=3, metric='minkowski', p=3); ordering_, reachability_ and labels_ digested.",
+     "estimator": "OPTICS", "construct": {"min_samples": 3, "metric": "minkowski", "p": 3.0}, "fixture": "shared"},
+
+    {"lane": "identity.x-cluster-ap-precomputed", "old_case": "cluster.py:x-cluster-ap-precomputed", "profile": "identity",
+     "note": "AffinityPropagation(affinity='precomputed', damping=0.8, random_state=2) on a 3 x 3 similarity matrix of positive entries (the square fixture): the median preference by the host sort; cluster_centers_indices_ and labels_ digested.",
+     "estimator": "AffinityPropagation", "construct": {"affinity": "precomputed", "damping": 0.8, "random_state": 2}, "fixture": "square"},
+
+    {"lane": "identity.x-cluster-bgmm-inits", "old_case": "cluster.py:x-cluster-bgmm-inits", "profile": "identity",
+     "note": "BayesianGaussianMixture(n_components=3, max_iter=20, init_params='k-means++', random_state=3); means_, weights_ and lower_bound_ digested.",
+     "estimator": "BayesianGaussianMixture", "construct": {"n_components": 3, "max_iter": 20, "init_params": "k-means++", "random_state": 3}, "fixture": "shared"},
+
+    {"lane": "identity.x-cluster-bgmm-inits.warm_start", "old_case": "cluster.py:x-cluster-bgmm-inits (warm_start arm)", "profile": "identity",
+     "note": "BayesianGaussianMixture(n_components=3, max_iter=5, warm_start=True, random_state=3) fitted twice on the fixture (the second fit resumes from the first's parameters), then predict_proba of the fixture digested. Tamper: the first fit's first X word.",
+     "estimator": "BayesianGaussianMixture", "construct": {"n_components": 3, "max_iter": 5, "warm_start": true, "random_state": 3}, "fixture": "shared", "fit": false,
+     "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "from": "x"}]},
+               {"method": "fit", "arrays": [{"key": "X", "from": "x"}]},
+               {"method": "predict_proba", "arrays": [{"key": "X", "from": "x"}], "digest": true}]},
+
+    {"lane": "identity.x-cluster-bgmm-covtypes", "old_case": "cluster.py:x-cluster-bgmm-covtypes", "profile": "identity",
+     "note": "BayesianGaussianMixture(n_components=3, covariance_type='spherical', max_iter=20, random_state=3) (the old lane's anchor): the scalar Wishart update; means_, covariances_ and lower_bound_ digested.",
+     "estimator": "BayesianGaussianMixture", "construct": {"n_components": 3, "covariance_type": "spherical", "max_iter": 20, "random_state": 3}, "fixture": "shared"},
+
+    {"lane": "identity.x-cluster-bgmm-covtypes.tied", "old_case": "cluster.py:x-cluster-bgmm-covtypes (tied arm)", "profile": "identity",
+     "note": "BayesianGaussianMixture(n_components=3, covariance_type='tied', max_iter=20, random_state=3): the pooled covariance; the fitted state digested.",
+     "estimator": "BayesianGaussianMixture", "construct": {"n_components": 3, "covariance_type": "tied", "max_iter": 20, "random_state": 3}, "fixture": "shared"},
+
+    {"lane": "identity.x-cluster-minibatch-partial", "old_case": "cluster.py:x-cluster-minibatch-partial", "profile": "identity",
+     "note": "MiniBatchKMeans(n_clusters=3, batch_size=4, random_state=7).partial_fit twice with sample_weight (the first starts the centers by weighted k-means++; the stream and the reassignment counter carried between calls), then predict of the fixture digested. Tamper: the first partial_fit's first X word.",
+     "estimator": "MiniBatchKMeans", "construct": {"n_clusters": 3, "batch_size": 4, "random_state": 7}, "fixture": "shared", "fit": false,
+     "calls": [{"method": "partial_fit", "tamper": true, "arrays": [{"key": "X", "from": "x"}, {"key": "sample_weight", "dtype": "F32", "shape": [12], "data": [0.25, 1.0, 2.0, 0.5, 1.5, 0.75, 1.0, 2.5, 0.75, 1.0, 0.5, 2.0]}]},
+               {"method": "partial_fit", "arrays": [{"key": "X", "from": "x"}, {"key": "sample_weight", "dtype": "F32", "shape": [12], "data": [1.0, 0.5, 0.25, 2.0, 1.0, 1.5, 0.75, 0.5, 2.5, 1.0, 1.25, 0.5]}]},
+               {"method": "predict", "arrays": [{"key": "X", "from": "x"}], "digest": true}]},
+
+    {"lane": "identity.x-cluster-gmm-options", "old_case": "cluster.py:x-cluster-gmm-options", "profile": "identity",
+     "note": "GaussianMixture(n_components=2, covariance_type='spherical', max_iter=25, random_state=3) (the old lane's anchor); weights_, means_, covariances_ and lower_bound_ digested (the default full covariance is the existing GaussianMixture lane).",
+     "estimator": "GaussianMixture", "construct": {"n_components": 2, "covariance_type": "spherical", "max_iter": 25, "random_state": 3}, "fixture": "shared"},
+
+    {"lane": "identity.x-cluster-gmm-options.inits", "old_case": "cluster.py:x-cluster-gmm-options (means_init / weights_init arm)", "profile": "identity",
+     "note": "GaussianMixture(n_components=2, means_init=<two fixture rows>, weights_init=[0.3, 0.7], max_iter=25, random_state=3): the given start instead of k-means; means_ and weights_ digested.",
+     "estimator": "GaussianMixture", "construct": {"n_components": 2, "means_init": [[-0.25, 0.0, 0.25], [9.75, 10.0, 10.25]], "weights_init": [0.3, 0.7], "max_iter": 25, "random_state": 3}, "fixture": "shared"},
+
+    {"lane": "identity.x-cluster-dbscan-metrics", "old_case": "cluster.py:x-cluster-dbscan-metrics", "profile": "identity",
+     "note": "DBSCAN(eps=0.002, min_samples=5, metric='cosine', algorithm='brute', prediction_data=True): unit rows scaled on the host and the L2 kernel against 2 eps; labels_ and core_sample_indices_ digested.",
+     "estimator": "DBSCAN", "construct": {"eps": 0.002, "min_samples": 5, "metric": "cosine", "algorithm": "brute", "prediction_data": true}, "fixture": "shared"},
+
+    {"lane": "identity.x-cluster-dbscan-metrics.precomputed", "old_case": "cluster.py:x-cluster-dbscan-metrics (precomputed arm)", "profile": "identity",
+     "note": "DBSCAN(eps=2.0, min_samples=2, metric='precomputed') on a 3 x 3 matrix read as distances (the square fixture; an entry exactly at eps reaches the <=); labels_ digested.",
+     "estimator": "DBSCAN", "construct": {"eps": 2.0, "min_samples": 2, "metric": "precomputed"}, "fixture": "square"},
+
+    {"lane": "identity.x-cluster-hdbscan-epsilon", "old_case": "cluster.py:x-cluster-hdbscan-epsilon", "profile": "identity",
+     "note": "HDBSCAN(min_cluster_size=3, cluster_selection_epsilon=1.0, prediction_data=True): the epsilon search merging clusters below the threshold (eom); labels_ and probabilities_ digested.",
+     "estimator": "HDBSCAN", "construct": {"min_cluster_size": 3, "cluster_selection_epsilon": 1.0, "prediction_data": true}, "fixture": "shared"},
+
+    {"lane": "identity.x-cluster-hdbscan-epsilon.leaf", "old_case": "cluster.py:x-cluster-hdbscan-epsilon (leaf allow_single_cluster arm)", "profile": "identity",
+     "note": "HDBSCAN(min_cluster_size=3, min_samples=2, cluster_selection_method='leaf', allow_single_cluster=True, cluster_selection_epsilon=1.0): the walk's root arm and the labelling's epsilon branch; labels_ digested.",
+     "estimator": "HDBSCAN", "construct": {"min_cluster_size": 3, "min_samples": 2, "cluster_selection_method": "leaf", "allow_single_cluster": true, "cluster_selection_epsilon": 1.0}, "fixture": "shared"},
+
+    {"lane": "identity.x-cluster-kmeans-init", "old_case": "cluster.py:x-cluster-kmeans-init", "profile": "identity",
+     "note": "KMeans(n_clusters=2, init=<two fixture rows>, max_iter=50): explicit centers instead of k-means||; cluster_centers_ and labels_ digested.",
+     "estimator": "KMeans", "construct": {"n_clusters": 2, "init": [[0.0, 0.25, -0.25], [10.0, 10.25, 9.75]], "max_iter": 50}, "fixture": "shared"},
+
+    {"lane": "identity.x-cluster-kmeans-init.minibatch", "old_case": "cluster.py:x-cluster-kmeans-init (MiniBatchKMeans arm)", "profile": "identity",
+     "note": "MiniBatchKMeans(n_clusters=2, init=<two fixture rows>, batch_size=4, max_iter=5, random_state=3): explicit centers; cluster_centers_ digested.",
+     "estimator": "MiniBatchKMeans", "construct": {"n_clusters": 2, "init": [[0.0, 0.25, -0.25], [10.0, 10.25, 9.75]], "batch_size": 4, "max_iter": 5, "random_state": 3}, "fixture": "shared"},
+
+    {"lane": "identity.x-cluster-agglo-linkages", "old_case": "cluster.py:x-cluster-agglo-linkages", "profile": "identity",
+     "note": "AgglomerativeClustering(n_clusters=2, linkage='complete', metric='l1', compute_distances=True): complete linkage on the l1 metric; children_, distances_ and labels_ digested.",
+     "estimator": "AgglomerativeClustering", "construct": {"n_clusters": 2, "linkage": "complete", "metric": "l1", "compute_distances": true}, "fixture": "shared"},
+
+    {"lane": "identity.x-cluster-agglo-linkages.threshold", "old_case": "cluster.py:x-cluster-agglo-linkages (distance_threshold arm)", "profile": "identity",
+     "note": "AgglomerativeClustering(n_clusters=None, linkage='ward', distance_threshold=1.0): the tree cut by a merge distance; labels_ and n_clusters_ digested.",
+     "estimator": "AgglomerativeClustering", "construct": {"n_clusters": null, "linkage": "ward", "distance_threshold": 1.0}, "fixture": "shared"},
+
+    {"lane": "identity.x-cluster-agglo-connectivity", "old_case": "cluster.py:x-cluster-agglo-connectivity", "profile": "identity",
+     "note": "AgglomerativeClustering(n_clusters=3, linkage='single', connectivity=<index graph>, compute_full_tree=False, compute_distances=True): a data-free connectivity of i -- i + 1 with no edge between rows 5 and 6 (two components, so the component join is reached) and a partial tree; children_, distances_ and labels_ digested.",
+     "estimator": "AgglomerativeClustering", "construct": {"n_clusters": 3, "linkage": "single", "compute_full_tree": false, "compute_distances": true,
+                                                         "connectivity": [[0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]},
+     "fixture": "shared"},
+
+    {"lane": "identity.x-cluster-spectral-affinities", "old_case": "cluster.py:x-cluster-spectral-affinities", "profile": "identity",
+     "note": "SpectralClustering(n_clusters=2, assign_labels='discretize', random_state=3) (rbf affinity): the discretization of the embedding instead of k-means; labels_, embedding_ and n_iter_assign_ digested.",
+     "estimator": "SpectralClustering", "construct": {"n_clusters": 2, "assign_labels": "discretize", "random_state": 3}, "fixture": "shared"},
+
+    {"lane": "identity.x-cluster-spectral-affinities.cluster_qr", "old_case": "cluster.py:x-cluster-spectral-affinities (cluster_qr arm)", "profile": "identity",
+     "note": "SpectralClustering(n_clusters=2, affinity='rbf', gamma=0.5, assign_labels='cluster_qr', random_state=3); labels_ and affinity_matrix_ digested.",
+     "estimator": "SpectralClustering", "construct": {"n_clusters": 2, "affinity": "rbf", "gamma": 0.5, "assign_labels": "cluster_qr", "random_state": 3}, "fixture": "shared"},
+
+    {"lane": "identity.x-cluster-harmony", "old_case": "cluster.py:x-cluster-harmony", "profile": "identity",
+     "note": "Harmony(n_clusters=2, theta=2.0, lamb=0.5, tau=5.0, block_size=0.1, max_iter_harmony=3, max_iter_kmeans=6, random_state=5) with the fixture's two groups as the batch: the penalty, tau > 0 and block updates over fixed rounds; embedding_, R_, cluster_centers_ and objective_ digested (the defaults are the existing Harmony lane).",
+     "estimator": "Harmony", "construct": {"n_clusters": 2, "theta": 2.0, "lamb": 0.5, "tau": 5.0, "block_size": 0.1, "max_iter_harmony": 3, "max_iter_kmeans": 6, "random_state": 5}, "fixture": "shared"},
+
+    {"lane": "identity.x-cluster-som", "old_case": "cluster.py:x-cluster-som", "profile": "identity",
+     "note": "SelfOrganizingMap(xdim=2, ydim=2, rlen=2, mst=2, training='online', neighborhood='gaussian', distf='manhattan', seed=4): online training with the gaussian neighbourhood, two mst runs and manhattan distance (batch bubble defaults are the existing lane); codes_, cluster_labels_ and distances_ digested.",
+     "estimator": "SelfOrganizingMap", "construct": {"xdim": 2, "ydim": 2, "rlen": 2, "mst": 2, "training": "online", "neighborhood": "gaussian", "distf": "manhattan", "seed": 4}, "fixture": "shared"},
+
+    {"lane": "identity.x-cluster-som.pca", "old_case": "cluster.py:x-cluster-som (PCA init arm)", "profile": "identity",
+     "note": "SelfOrganizingMap(xdim=2, ydim=2, rlen=3, init='pca', distf=3, radius=(2.0, 0.5)): the PCA initialization, chebyshev distance and a given radius; codes_ digested.",
+     "estimator": "SelfOrganizingMap", "construct": {"xdim": 2, "ydim": 2, "rlen": 3, "init": "pca", "distf": 3, "radius": [2.0, 0.5]}, "fixture": "shared"},
+
+    {"lane": "identity.x-cluster-flowsom", "old_case": "cluster.py:x-cluster-flowsom", "profile": "identity",
+     "note": "FlowSOM(n_clusters=2, xdim=2, ydim=2, rlen=2, H=3, seed=3): consensus metaclustering over three repetitions; codes_, metaclustering_, consensus_matrix_ and the MST digested.",
+     "estimator": "FlowSOM", "construct": {"n_clusters": 2, "xdim": 2, "ydim": 2, "rlen": 2, "H": 3, "seed": 3}, "fixture": "shared"},
+
+    {"lane": "identity.x-cluster-flowsom.ward", "old_case": "cluster.py:x-cluster-flowsom (ward K arm)", "profile": "identity",
+     "note": "FlowSOM(n_clusters=2, K=3, xdim=2, ydim=2, rlen=2, H=2, resample_proportion=0.8, linkage='ward', training='online', seed=7): ward linkage with K inner clusters and online SOM training; metaclustering_ and consensus_matrix_ digested.",
+     "estimator": "FlowSOM", "construct": {"n_clusters": 2, "K": 3, "xdim": 2, "ydim": 2, "rlen": 2, "H": 2, "resample_proportion": 0.8, "linkage": "ward", "training": "online", "seed": 7}, "fixture": "shared"},
+
+    {"lane": "identity.gbdt-monotone", "old_case": "gbdt_constraints.py:gbdt-monotone", "profile": "identity",
+     "note": "GradientBoosting Depthwise RMSE with monotone_constraints (1, 1, 0) (the old lane's settings: 4 trees of depth 3, learning rate 0.5, l2 1, 16 borders, Plain, no bootstrap, no random strength, no boost from average, min_data_in_leaf 1): the constrained split admission and the mid-point leaf bounds; the fitted model digested (the old lane's prediction-direction oracle is noted in the map).",
+     "estimator": "GradientBoosting", "construct": {"n_estimators": 4, "max_depth": 3, "learning_rate": 0.5, "l2_leaf_reg": 1.0, "border_count": 16, "boosting_type": "Plain", "random_state": 7, "bootstrap_type": "No", "random_strength": 0.0, "boost_from_average": false, "min_data_in_leaf": 1, "loss": "RMSE", "grow_policy": "Depthwise", "monotone_constraints": [1, 1, 0]}, "fixture": "shared"},
+
+    {"lane": "identity.gbdt-monotone.lossguide_logloss", "old_case": "gbdt_constraints.py:gbdt-monotone (Lossguide Logloss arm)", "profile": "identity",
+     "note": "GradientBoosting Lossguide Logloss (max_leaves 8) with monotone_constraints (1, -1, 0) on a binary target (the class_y fixture), the old lane's common settings; the fitted model digested.",
+     "estimator": "GradientBoosting", "construct": {"n_estimators": 4, "max_depth": 3, "learning_rate": 0.5, "l2_leaf_reg": 1.0, "border_count": 16, "boosting_type": "Plain", "random_state": 7, "bootstrap_type": "No", "random_strength": 0.0, "boost_from_average": false, "min_data_in_leaf": 1, "loss": "Logloss", "grow_policy": "Lossguide", "max_leaves": 8, "monotone_constraints": [1, -1, 0]}, "fixture": "class_y"},
+
+    {"lane": "identity.gbdt-monotone.penalty", "old_case": "gbdt_constraints.py:gbdt-monotone (monotone_penalty arm)", "profile": "identity",
+     "note": "GradientBoosting Depthwise RMSE with monotone_constraints (1, 0, 0) and monotone_penalty 4.0 (above the depth: a constrained split's positive gain scaled by 1e-15 on every level), the old lane's common settings; the fitted model digested.",
+     "estimator": "GradientBoosting", "construct": {"n_estimators": 4, "max_depth": 3, "learning_rate": 0.5, "l2_leaf_reg": 1.0, "border_count": 16, "boosting_type": "Plain", "random_state": 7, "bootstrap_type": "No", "random_strength": 0.0, "boost_from_average": false, "min_data_in_leaf": 1, "loss": "RMSE", "grow_policy": "Depthwise", "monotone_constraints": [1, 0, 0], "monotone_penalty": 4.0}, "fixture": "shared"},
+
+    {"lane": "identity.gbdt-interaction", "old_case": "gbdt_constraints.py:gbdt-interaction", "profile": "identity",
+     "note": "GradientBoosting Depthwise RMSE (NewtonL2, Newton leaves, one iteration) with the overlapping interaction_constraints [[0, 1], [1, 2]], the old lane's common settings: the allowed-feature rows by the union over the path; the fitted model digested (the path-rule oracle and the disjoint-group, Lossguide and CTR arms are noted in the map).",
+     "estimator": "GradientBoosting", "construct": {"n_estimators": 4, "max_depth": 3, "learning_rate": 0.5, "l2_leaf_reg": 1.0, "border_count": 16, "boosting_type": "Plain", "random_state": 7, "bootstrap_type": "No", "random_strength": 0.0, "boost_from_average": false, "min_data_in_leaf": 1, "loss": "RMSE", "grow_policy": "Depthwise", "score_function": "NewtonL2", "leaf_estimation_method": "Newton", "leaf_estimation_iterations": 1, "interaction_constraints": [[0, 1], [1, 2]]}, "fixture": "shared"},
+
+    {"lane": "identity.gbdt-reg-alpha", "old_case": "gbdt_constraints.py:gbdt-reg-alpha", "profile": "identity",
+     "note": "GradientBoosting Depthwise RMSE (NewtonL2, Newton leaves) with reg_alpha 4.0, the old lane's common settings: the soft-thresholded leaf value and the L1 gain; the fitted model digested.",
+     "estimator": "GradientBoosting", "construct": {"n_estimators": 4, "max_depth": 3, "learning_rate": 0.5, "l2_leaf_reg": 1.0, "border_count": 16, "boosting_type": "Plain", "random_state": 7, "bootstrap_type": "No", "random_strength": 0.0, "boost_from_average": false, "min_data_in_leaf": 1, "loss": "RMSE", "grow_policy": "Depthwise", "score_function": "NewtonL2", "leaf_estimation_method": "Newton", "reg_alpha": 4.0}, "fixture": "shared"},
+
+    {"lane": "identity.gbdt-reg-alpha.lossguide_logloss", "old_case": "gbdt_constraints.py:gbdt-reg-alpha (Lossguide Logloss arm)", "profile": "identity",
+     "note": "GradientBoosting Lossguide Logloss (max_leaves 8, NewtonL2, Newton leaves) with reg_alpha 4.0 on a binary target; the fitted model digested.",
+     "estimator": "GradientBoosting", "construct": {"n_estimators": 4, "max_depth": 3, "learning_rate": 0.5, "l2_leaf_reg": 1.0, "border_count": 16, "boosting_type": "Plain", "random_state": 7, "bootstrap_type": "No", "random_strength": 0.0, "boost_from_average": false, "min_data_in_leaf": 1, "loss": "Logloss", "grow_policy": "Lossguide", "max_leaves": 8, "score_function": "NewtonL2", "leaf_estimation_method": "Newton", "reg_alpha": 4.0}, "fixture": "class_y"},
+
+    {"lane": "identity.gbdt-max-delta-step", "old_case": "gbdt_constraints.py:gbdt-max-delta-step", "profile": "identity",
+     "note": "GradientBoosting Depthwise RMSE (NewtonL2, one Newton step) with max_delta_step 0.02, the old lane's common settings: every leaf value clamped; the fitted model digested (the bound oracle is noted in the map).",
+     "estimator": "GradientBoosting", "construct": {"n_estimators": 4, "max_depth": 3, "learning_rate": 0.5, "l2_leaf_reg": 1.0, "border_count": 16, "boosting_type": "Plain", "random_state": 7, "bootstrap_type": "No", "random_strength": 0.0, "boost_from_average": false, "min_data_in_leaf": 1, "loss": "RMSE", "grow_policy": "Depthwise", "score_function": "NewtonL2", "leaf_estimation_method": "Newton", "leaf_estimation_iterations": 1, "max_delta_step": 0.02}, "fixture": "shared"},
+
+    {"lane": "identity.gbdt-max-delta-step.gradient3", "old_case": "gbdt_constraints.py:gbdt-max-delta-step (Lossguide Logloss Gradient arm)", "profile": "identity",
+     "note": "GradientBoosting Lossguide Logloss (max_leaves 8) with Gradient leaves at three iterations and max_delta_step 0.02 on a binary target: every step of the leaf walk clamped; the fitted model digested.",
+     "estimator": "GradientBoosting", "construct": {"n_estimators": 4, "max_depth": 3, "learning_rate": 0.5, "l2_leaf_reg": 1.0, "border_count": 16, "boosting_type": "Plain", "random_state": 7, "bootstrap_type": "No", "random_strength": 0.0, "boost_from_average": false, "min_data_in_leaf": 1, "loss": "Logloss", "grow_policy": "Lossguide", "max_leaves": 8, "score_function": "NewtonL2", "leaf_estimation_method": "Gradient", "leaf_estimation_iterations": 3, "max_delta_step": 0.02}, "fixture": "class_y"},
+
+    {"lane": "identity.gbdt-scale-pos-weight", "old_case": "gbdt_constraints.py:gbdt-scale-pos-weight", "profile": "identity",
+     "note": "GradientBoosting Depthwise Logloss (NewtonL2, one Newton step) with scale_pos_weight 3.0 on a binary target, the old lane's common settings; predict of the fixture digested.",
+     "estimator": "GradientBoosting", "construct": {"n_estimators": 4, "max_depth": 3, "learning_rate": 0.5, "l2_leaf_reg": 1.0, "border_count": 16, "boosting_type": "Plain", "random_state": 7, "bootstrap_type": "No", "random_strength": 0.0, "boost_from_average": false, "min_data_in_leaf": 1, "loss": "Logloss", "grow_policy": "Depthwise", "score_function": "NewtonL2", "leaf_estimation_method": "Newton", "leaf_estimation_iterations": 1, "scale_pos_weight": 3.0}, "fixture": "class_y",
+     "call": {"method": "predict"}},
+
+    {"lane": "identity.gbdt-scale-pos-weight.class_weights", "old_case": "gbdt_constraints.py:gbdt-scale-pos-weight (the class_weights spelling)", "profile": "identity",
+     "same_as": "identity.gbdt-scale-pos-weight",
+     "note": "The same fit spelled class_weights=[1.0, 3.0]: one mechanism, so its predictions must be the scale_pos_weight lane's (same_as).",
+     "estimator": "GradientBoosting", "construct": {"n_estimators": 4, "max_depth": 3, "learning_rate": 0.5, "l2_leaf_reg": 1.0, "border_count": 16, "boosting_type": "Plain", "random_state": 7, "bootstrap_type": "No", "random_strength": 0.0, "boost_from_average": false, "min_data_in_leaf": 1, "loss": "Logloss", "grow_policy": "Depthwise", "score_function": "NewtonL2", "leaf_estimation_method": "Newton", "leaf_estimation_iterations": 1, "class_weights": [1.0, 3.0]}, "fixture": "class_y",
+     "call": {"method": "predict"}}
+  ]
+}
