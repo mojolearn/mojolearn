@@ -104,6 +104,11 @@ def test_pointer_paths() raises:
                              held)
     _require(gc.address == Int(m.unsafe_ptr()) and gc.dtype == MEMBER_F32 and gc.rows == 2 and gc.cols == 2,
              "a C-order float32 matrix by pointer, as it is")
+    # lane native-fix (2026-12-08): every descriptor is named again after the call that reads it through an Int
+    # address (AGENTS.md part 6: a local is freed at its last named use; the six tests that failed at de88929710 were
+    # the ones whose descriptor's last named use was `Int(d.unsafe_ptr())`, so the core read freed words)
+    _ = d
+    _ = dc
     _ = m
 
 
@@ -118,6 +123,7 @@ def test_negative_stride() raises:
     _require(got.copied and got.dtype == MEMBER_I32 and got.rows == 4 and got.cols == 1, "copied in its own dtype")
     var p = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=got.address)
     _require(p[0] == 40 and p[1] == 30 and p[2] == 20 and p[3] == 10, "in C order")
+    _ = d
     _ = held
     _ = v
 
@@ -138,6 +144,7 @@ def test_bool_to_float() raises:
     _require(f32.dtype == MEMBER_F32, "straight to float32 for a member X")
     var q = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=f32.address)
     _require(q[0] == 1.0 and q[3] == 0.0 and q[5] == 1.0, "the same values")
+    _ = d
     _ = held
     _ = b
 
@@ -164,6 +171,7 @@ def test_datetime_units() raises:
     var refused = _refusal(d, ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_1_OR_2, String("X"))
     _require(refused == "TypeError: X holds datetime64[s] values: the core takes real numbers",
              "a datetime where none is taken: " + refused)
+    _ = dm
     _ = held
     _ = t
     _ = months
@@ -192,6 +200,7 @@ def test_datetime_rata_die_epoch() raises:
     var refused = _refusal(df, ADMIT_ACCEPT_GIVEN, ADMIT_RANK_1_OR_2, String("X"))
     _require(refused.startswith("TypeError: X: the Rata Die epoch flag describes int64 date-time ticks only"),
              "the flag on float64 values: " + refused)
+    _ = d
     _ = held
     _ = t
     _ = f
@@ -247,6 +256,9 @@ def test_datetime_f64_seconds() raises:
     var dp = _desc(Int(past.unsafe_ptr()), ADMIT_DTYPE_DATETIME_F64, three, strides, ADMIT_UNIT_S)
     var below = _refusal(dp, ADMIT_ACCEPT_GIVEN, ADMIT_RANK_1_OR_2, String("X"))
     _require(below == "ValueError: X: a date-time outside int64 nanoseconds (element 3)", "below NaT: " + below)
+    _ = d
+    _ = dn
+    _ = de
     _ = held
     _ = held_ns
     _ = held_edge
