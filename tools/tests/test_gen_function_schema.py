@@ -410,8 +410,8 @@ def test_lanes_cases_header(repo):
     cases = fn.load_cases(gen, [f])
     assert gen._PROBLEMS == [] and len(cases) == 2
     text = fn.cases_c_text(gen, cases, 7)
-    for want in ('static const double MOJOLEARN_FC0_A0[] = {3.0, NAN};',
-                 'static const float MOJOLEARN_FC0_A1[] = {2.5f, 0.0f};',
+    for want in ('static double MOJOLEARN_FC0_A0[] = {3.0, NAN};',
+                 'static float MOJOLEARN_FC0_A1[] = {2.5f, 0.0f};',
                  'static const int64_t MOJOLEARN_FC0_INTEGERS[] = {0LL, 2LL};',
                  'static const double MOJOLEARN_FC0_T1[] = {1.0, 2.0};',
                  'static const int64_t MOJOLEARN_FC0_KINDS[] = {1, 5};',
@@ -922,8 +922,8 @@ def test_w2_case_kinds_shapes_texts(repo):
                  "static const int64_t MOJOLEARN_FC0_T1[] = {0LL, 5LL};",
                  "static const int64_t MOJOLEARN_FC0_KINDS[] = {12, 11};",
                  "static const int64_t MOJOLEARN_FC0_INTEGERS[] = {2LL, 2LL};",
-                 "static const uint8_t MOJOLEARN_FC0_A0[] = {97, 0, 98, 99, 0};",
-                 "static const float MOJOLEARN_FC0_A1[] = {1.0f, 0.0f, 2.0f, -1.0f};",
+                 "static uint8_t MOJOLEARN_FC0_A0[] = {97, 0, 98, 99, 0};",
+                 "static float MOJOLEARN_FC0_A1[] = {1.0f, 0.0f, 2.0f, -1.0f};",
                  "static const int64_t MOJOLEARN_FC0_RANKS[] = {1LL, 1LL};",
                  "static const int64_t *const MOJOLEARN_FC0_SHAPES[] = {0, MOJOLEARN_FC0_S1};",
                  'static const char *const MOJOLEARN_FC0_ETEXTS[] = {"ok", 0};',
