@@ -1025,6 +1025,11 @@ def function_admit_keys(plan: FunctionPlan, keys: List[String], array_keys: List
             raise Error("TypeError: " + lay.name + "() got multiple values for argument '" + array_keys[k] + "'")
         view_of[at] = k
     var missing = List[String]()
+    # lane leftovers-a (rt-classical X): a required param before "*" in the signature (SchemaParam.positional: an
+    # estimator before X) is a missing POSITIONAL argument, named first as Python lists them in signature order
+    for j in range(len(e.params)):  # small-loop(the function's params)
+        if e.params[j].positional and e.params[j].required and given_at[j] < 0:
+            missing.append(e.params[j].name)
     for i in range(len(lay.arrays)):  # small-loop(the function's arrays)
         # a list with min_items 0 may be left out (resample's *arrays); one with items to give is checked by
         # `function_admit_lists` in its own words (`min_text`) when it is given, and missing here when it is not.
@@ -1039,7 +1044,7 @@ def function_admit_keys(plan: FunctionPlan, keys: List[String], array_keys: List
     if len(missing) > 0:
         raise Error(_missing_text(lay.name, missing, "positional"))
     for j in range(len(e.params)):  # small-loop(the function's params)
-        if e.params[j].required and given_at[j] < 0:
+        if e.params[j].required and not e.params[j].positional and given_at[j] < 0:
             missing.append(e.params[j].name)
     if len(missing) > 0:
         raise Error(_missing_text(lay.name, missing, "keyword-only"))

@@ -697,6 +697,9 @@ struct SchemaParam(Copyable, Movable):
     var datetime_word: Int     # -1, or the word set to 1 by a DATETIMES value (audit-p3-n-prophet X3: datetime changepoints)
     var dict_text_keys: Bool   # C5: dict_keys "text" (else "labels")
     var required: Bool         # C7: no default; refused at construction when not given
+    # lane leftovers-a (rt-classical X): a FUNCTION param before "*" in its Python signature (generator
+    # gen_function_schema.py `params_lines`): a missing required one is a missing POSITIONAL argument
+    var positional: Bool
     var python_pending: Bool   # C8
     var c_refuse_default_text: String  # C27: the C path refuses a value whose reading differs from the default's
     var rows_text: String      # C36: an int above X's rows ({n_samples})
@@ -883,6 +886,7 @@ struct SchemaParam(Copyable, Movable):
         self.datetime_word = -1
         self.dict_text_keys = False
         self.required = False
+        self.positional = False
         self.python_pending = False
         self.c_refuse_default_text = String("")
         self.rows_text = String("")

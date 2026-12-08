@@ -2104,9 +2104,15 @@ def params_lines(gen, i, f, texts):
                 "    e.mode_identical = %s" % bits_value(gen, mw["identical"]),
                 "    e.mode_fast = %s" % bits_value(gen, mw["fast"])]
     body = []
+    # lane leftovers-a (rt-classical X): the params before "*" in the Python signature are positional; a missing one
+    # is refused as "missing ... required positional argument" (cross_val_score(estimator, X, y, *, ...))
+    sig = f.get("signature") or []
+    before_star = set(sig[:sig.index("*")]) if "*" in sig else set(sig)
     for j, p in enumerate(f["params"]):
         body.append("    # %s" % p["name"])
         q = dict(p)
+        if p["name"] in before_star:
+            q["_positional"] = True
         pack = estimator_pack(p, req)
         if pack is None:
             q.pop("pack", None)
