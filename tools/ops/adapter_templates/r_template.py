@@ -67,7 +67,9 @@ RUNTIME_EXPORTS = ["fit", "fit_predict", "fit_transform", "predict_proba", "inve
                    # ABI 11 (lane W2-GEN): the manifest's package version
                    "mojolearn_version",
                    # lane adapt2: an optimizer's held arrays as its steps left them; a list of tuples' texts
-                   "held_params", "tuple_texts"]
+                   "held_params", "tuple_texts",
+                   # lane adapters2 (genfix3 G3-3): check() of a result object
+                   "check_result_object"]
 S3 = [("fit", "mojolearn_model"), ("fit_predict", "mojolearn_model"), ("fit_transform", "mojolearn_model"),
       ("predict", "mojolearn_model"), ("transform", "mojolearn_model"), ("inverse_transform", "mojolearn_model"),
       ("predict_proba", "mojolearn_model"), ("score", "mojolearn_model"), ("partial_fit", "mojolearn_model"),
@@ -273,18 +275,24 @@ def constructor(e):
                 r_sym(p["name"]), r_sym(p["name"]), r_sym(p["name"]), r_sym(p["name"])))
         else:
             sent.append("%s = %s" % (r_sym(p["name"]), r_sym(p["name"])))
-    made = ".ml_model(%s, c(list(%s)%s))" % (json.dumps(e["name"]), ", ".join(sent), extra)
-    for p, hm in held:
+    values = "c(list(%s)%s)" % (", ".join(sent), extra)
+    # ABI 14 (lane adapters2, row 28): held arrays and a constructor's data go in the ONE-CALL construction
+    # (R/model.R `.ml_construct`, mojolearn_estimator_new_with_block): the core delivers the held arrays to their
+    # method and fits on the data in the same call
+    block = []
+    for p, hm in held[:1]:
         variadic = next((a["name"] for a in hm.get("arrays") or [] if a.get("variadic")), p["name"])
-        made = ".ml_bind_held(%s, %s, %s, %s)" % (made, json.dumps(hm["name"]), json.dumps(variadic), r_sym(p["name"]))
-    for p, dm in offer.dict_delivered(e):
-        made = ".ml_deliver_named(%s, %s, %s)" % (made, json.dumps(dm["name"]), r_sym(p["name"]))
+        block.append("held = %s, held_name = %s" % (r_sym(p["name"]), json.dumps(variadic)))
     if data:
-        # lane W2-GEN (feature 16, construct_input "data"): the C form takes the data as fit's X (a 1-D signal is X
-        # of one row), so the constructor fits at once (R/model.R `.ml_construct_data`)
-        out.append("  .ml_construct_data(%s, data)" % made)
+        block.append("x = data")
+    if block:
+        made = ".ml_construct(%s, %s, %s)" % (json.dumps(e["name"]), values, ", ".join(block))
     else:
-        out.append("  %s" % made)
+        made = ".ml_model(%s, %s)" % (json.dumps(e["name"]), values)
+    for p, dm in offer.dict_delivered(e):
+        # (a second call: the core's construction does not deliver a dict param, genfix3 G3-5)
+        made = ".ml_deliver_named(%s, %s, %s)" % (made, json.dumps(dm["name"]), r_sym(p["name"]))
+    out.append("  %s" % made)
     out.append("}")
     return "\n".join(out)
 
@@ -308,13 +316,14 @@ def rich_constructor(e, named, arrays_param, data_name):
     if named:
         out.append("  .ml_construct_named(%s, %s, list(%s))" % (json.dumps(e["name"]), json.dumps(named[0]),
                                                                forward(params)))
+    elif arrays_param is not None:
+        # ABI 14 (lane adapters2, row 28): the weights in the ONE-CALL construction (the core hands them to the
+        # construct_with method)
+        out.append("  .ml_construct(%s, list(%s), arrays = %s)" % (json.dumps(e["name"]), forward(params),
+                                                                  r_sym(arrays_param["name"])))
     else:
-        made = ".ml_model(%s, list(%s))" % (json.dumps(e["name"]), forward(params))
-        if arrays_param is not None:
-            out.append("  .ml_construct_with(%s, %s, %s)" % (made, json.dumps(e["construct_with"]),
-                                                            r_sym(arrays_param["name"])))
-        else:
-            out.append("  .ml_construct_input(%s, %s, %s)" % (made, json.dumps(data_name), r_sym(data_name)))
+        out.append("  .ml_construct(%s, list(%s), input = %s, input_name = %s)" % (
+            json.dumps(e["name"]), forward(params), r_sym(data_name), json.dumps(data_name)))
     out.append("}")
     return "\n".join(out)
 
@@ -327,13 +336,8 @@ def method_data(m):
     output = m.get("output") or {}  # (an admit method of no output may give none: lane wire-gen)
     text = "%s = list(output = %s, shape = %s" % (name, json.dumps(output.get("form") or "self"),
                                                   literal(output.get("shape")))
-    if any(i["name"] == "y" and (i.get("shape") or "").endswith(",t]") for i in m["inputs"]):
-        text += ", y_targets = TRUE"  # y may be a matrix, one column per target (R/model.R `.check_targets`)
-    # audit-w2-gen: a y of a FIXED column count ("[n,1]" a survival fit's durations, "[n,2]" its (event, time) pairs)
-    # is n x k as R holds it (R/model.R `.ml_y_columns`), never the X-less series' one row
-    fixed_y = next((re.match(r"^\[n,(\d+)\]$", i.get("shape") or "") for i in m["inputs"] if i["name"] == "y"), None)
-    if fixed_y:
-        text += ", y_cols = %dL" % int(fixed_y.group(1))
+    # (lane adapters2, ABI 14 row 4: no `y_targets` / `y_cols` any more: y goes as R holds it, a matrix keeping its
+    # rank, and the core routes it by the method's schema, MOJOLEARN_CLASSES_GIVEN)
     # (lane A2-R: no `y_optional` any more: a missing y always reaches the core, which refuses a required one in
     # Python's words and fits without an optional one; MOJOLEARN_INPUT_Y_OPTIONAL, ABI 9 amended)
     # the keywords' value types, with the array-valued inputs (lane W2-GEN, offer.KEYWORD_INPUTS: exog, lengths,
@@ -737,23 +741,17 @@ def is_persistent(e):
 
 
 def attribute_forms(e):
-    """ABI 10 (lane A3-R): the attributes R/model.R `attribute()` reads in another form: `lists` (the manifest's "list":
-    an R list of the items, mojolearn_estimator_attribute_items / _item) and `states` (its "state": fitted estimators,
-    mojolearn_estimator_result, as mojolearn models). Nothing written for an estimator with neither."""
-    lists = [a["name"] for a in e["attributes"] if a.get("list")]
+    """ABI 10 (lane A3-R): the attributes R/model.R `attribute()` reads in another form: `states` (the manifest's "state":
+    fitted estimators, mojolearn_estimator_result, as mojolearn models). A list, an always-None attribute and the None
+    items of an int attribute are the core's presented form (ABI 14, mojolearn_estimator_attribute_form: the glue's
+    `ml_attribute`), never written here (lane adapters2). Nothing written for an estimator with none."""
     states = [a["name"] for a in e["attributes"] if a.get("state")]
     out = ""
-    if lists:
-        out += ",\n    lists = c(%s)" % ", ".join(json.dumps(n) for n in lists)
     if states:
         out += ",\n    states = c(%s)" % ", ".join(json.dumps(n) for n in states)
     positions = positions_of(e)
     if positions:
         out += ",\n    positions = c(%s)" % ", ".join(json.dumps(n) for n in positions)
-    # lane W2-GEN (feature 11): the attributes that are always Python's None ("none": true): NULL, no C read
-    nones = [a["name"] for a in e["attributes"] if a.get("none")]
-    if nones:
-        out += ",\n    nones = c(%s)" % ", ".join(json.dumps(n) for n in nones)
     # lane wire-gen (G2): the model itself ("self"), a byte attribute holding a text ("text"), a list of byte strings
     # ("ragged_lengths"); a "python_method" attribute is read as every attribute (R has no property / method split)
     selves = [a["name"] for a in e["attributes"] if a.get("self")]
@@ -796,9 +794,6 @@ def attribute_forms(e):
         elif form == "dict_keys":
             answers.append("%s = list(form = \"dict_keys\", keys = c(%s))" % (
                 json.dumps(a["name"]), ", ".join(json.dumps(k) for k in a["dict_keys"])))
-        elif form == "none_sentinel":
-            answers.append("%s = list(form = \"none_sentinel\", sentinel = %d)" % (json.dumps(a["name"]),
-                                                                                  int(a["none_sentinel"])))
     for m in e.get("offered_methods") or []:
         outs = m.get("outputs") or []
         if offer.hidden(m) and len(outs) == 1 and outs[0].get("text") == "json":
@@ -1590,6 +1585,13 @@ RUNTIME_DOCS = [
      "separator.",
      [("tuple_texts", None, "tuples")], [("tuples", "a list of vectors or lists, each one tuple's fields.")],
      "a character vector, one text per tuple."),
+    # lane adapters2 (genfix3 G3-3): check() of a result object (R/model.R)
+    ("check_result_object", "check() of a result object",
+     "Python's check(result): the report for a result object of this package (its class is read), or for a class "
+     "named as one string.",
+     [("check_result_object", None, "result, ...")],
+     [("result", "a result object, or its class name."), ("...", "check()'s other arguments, by name.")],
+     "check()'s report."),
 ]
 
 
