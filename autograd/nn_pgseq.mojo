@@ -42,7 +42,10 @@ with groups (its rate is one float64 state word of the fit state; a rate per gro
 
 STATE. The moment buffers are per element, so a group's state is its slice of optimizer_m_ / optimizer_v_. A
 group's running products are a function of the step count (one identical_mul a step from 1), so a resumed fit
-rebuilds them from the saved step count (`pgseq_state`): the same words as carrying them.
+rebuilds them from the saved step count (`pgseq_state`): the same words as carrying them. amp-fix (2026-12-08): the
+optimizer's TRUE step count (the steps taken, without those a GradScaler skipped), and with grad_scaler the groups'
+products and scalars live in the scaler's cell, advanced on the device only on a taken step (autograd/amp.mojo
+amp_step_groups).
 """
 from std.sys import is_defined
 from checks.numerics import ftz, identical_mul
