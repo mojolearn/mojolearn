@@ -773,7 +773,12 @@ PYTHON_ANSWERS = ("self", "none", "scalar_dict", "shaped",
                   "attribute",
                   # lane wiring-rows (G12 W8): WaveletPacket's node object(s) (path, node_name, level, data) from the
                   # RESULT's "path" TEXT field(s) and the "values" output (one node: __getitem__; a list: get_level)
-                  "node", "nodes")
+                  "node", "nodes",
+                  # lane old-python-core r2 F3 (old bindings/mojolearn/lm_corpus.py:271): Python's lazy iterator of
+                  # (step, item) over the core's answer for `count` steps from `start` (params named by "start",
+                  # "count", "depth"; outputs "index" the steps, "values" the items stacked step by step), made
+                  # `depth` steps per core call, an error raised at its own step (TokenBatches.prefetch)
+                  "steps")
 ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labels", "constant", "constant_text",
                   "c_pending", "row", "at", "lead", "as", "column", "columns", "stride", "block_dim", "negate", "part",
                   "codes_as_labels", "refuse_unless_zero", "list_from", "note",
@@ -2934,7 +2939,16 @@ def check_wave1_method(e, m, w):
                 or (pa.get("form") == "shaped") != ("values" in pa and "shape" in pa)
                 or (pa.get("form") == "tuple_of_tuples") != ("values" in pa and "lengths" in pa)
                 or ("values" in pa and pa.get("form") not in ("shaped", "tuple_of_tuples", "dict_of", "attribute",
-                                                              "node", "nodes"))
+                                                              "node", "nodes", "steps"))
+                # lane old-python-core r2 F3: "steps" names its two outputs (index, values) and its three params
+                # (start, count, depth); nothing else
+                or (pa.get("form") == "steps" and (
+                    set(pa) != {"form", "values", "index", "start", "count", "depth"}
+                    or not {pa.get("values"), pa.get("index")} <= {o.get("name") for o in m.get("outputs", [])
+                                                                   if isinstance(o, dict)}
+                    or not {pa.get("start"), pa.get("count"), pa.get("depth")} <= {
+                        q.get("name") for q in m.get("params", []) if isinstance(q, dict)}))
+                or (pa.get("form") != "steps" and set(pa) & {"index", "start", "count", "depth"})
                 or (pa.get("form") in ("node", "nodes") and (pa.get("values") not in [
                     o.get("name") for o in m.get("outputs", []) if isinstance(o, dict)] or "path" not in [
                     o.get("name") for o in m.get("outputs", []) if isinstance(o, dict)]))
@@ -2960,10 +2974,12 @@ def check_wave1_method(e, m, w):
                                      or not set(pa["key"]) <= {o.get("name") for o in m.get("outputs", [])
                                                                if isinstance(o, dict)}))
                 or not set(pa) <= {"form", "values", "shape", "lengths", "params_as", "when_param", "keyed", "order",
-                                   "none_negative", "key"}):
+                                   "none_negative", "key", "index", "start", "count", "depth"}):
             problem(w, "python_answer is {\"form\": self | none | scalar_dict | dict_of | list | namespace | scalar}, "
-                       "{\"form\": \"shaped\", \"values\": <output>, \"shape\": <output>} or {\"form\": "
-                       "\"tuple_of_tuples\", \"values\": <output>, \"lengths\": <output>}")
+                       "{\"form\": \"shaped\", \"values\": <output>, \"shape\": <output>}, {\"form\": "
+                       "\"tuple_of_tuples\", \"values\": <output>, \"lengths\": <output>} or {\"form\": \"steps\", "
+                       "\"values\": <output>, \"index\": <output>, \"start\": <param>, \"count\": <param>, "
+                       "\"depth\": <param>}")
     for key in ("x_vector_row", "x_vector_column", "x_any_rank", "x_lead_rows"):
         if key in m and (m[key] is not True or not any(isinstance(s, str) and s.startswith("X:")
                                                          for s in m.get("inputs", []))

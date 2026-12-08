@@ -1474,6 +1474,16 @@ def method_lines(e, m):
     elif pa and pa.get("form") in ("dict_of", "list", "namespace", "scalar"):
         # lane wiring-core: the RESULT's fields as a dict / namespace, an array as a list, a one-element answer's element
         call = "_answer_form(%s, %r)" % (call, pa["form"])
+    elif pa and pa.get("form") == "steps":
+        # lane old-python-core r2 F3 (old bindings/mojolearn/lm_corpus.py:271, TokenBatches.prefetch): Python's lazy
+        # iterator of (step, item) over the core's answer: `_chunk(start, count)` is the method's own call for those
+        # steps (the core's semantics), run `depth` steps at a time as the consumer asks; the arguments are refused at
+        # the call, an error at its own step (runtime `_steps_answer`)
+        outs_n = [o["name"] for o in m.get("outputs", [])]
+        pre.append("        def _chunk(%s, %s):" % (pa["start"], pa["count"]))
+        pre.append("            return %s" % call)
+        call = "_steps_answer(_chunk, %s, %s, %s, %d, %d)" % (pa["start"], pa["count"], pa["depth"],
+                                                             outs_n.index(pa["index"]), outs_n.index(pa["values"]))
     if form == "named_self" and not (pa and pa.get("form") == "attribute"):
         # lack-a W7: the call, then the estimator (ProphetForecaster.add_seasonality); an "attribute" answer above
         # already made the call and answers the object's attribute (G11 W6), which this must not replace with self
@@ -1509,6 +1519,10 @@ def method_lines(e, m):
         doc += ["        self", "            The fitted estimator."]
     elif form == "scalar":
         doc += ["        float"]
+    elif pa and pa.get("form") == "steps":
+        doc += ["        iterator of (int, %s)" % pa["values"],
+                "            (step, %s) for each step, in order; each is made when the iterator reaches it, and an "
+                "error is raised at its own step, before any later one is made." % pa["values"]]
     elif cform == "names":
         doc += ["        ndarray of str", "            The output feature names."]
     elif m.get("nested_result"):
@@ -2341,7 +2355,9 @@ def estimators_py(plans):
             # lane wiring-core: a rows answer as (rows, t, o); a method's Python answer forms
             "                       _rank3, _answer_form, _ordered_answer, _kw_given, _series_of, _exog_rows, _is_vector, _row_of,",
             "                       _scalar_if, _rank_of, _column_of, _in_rank, _shape_of, _flat_column, _in_shape,",
-            "                       _structured_y, _SplitFields, _split_cols, _lead_rows, _keyed)", "",
+            "                       _structured_y, _SplitFields, _split_cols, _lead_rows, _keyed,",
+            # lane old-python-core r2 F3: python_answer "steps" (a lazy iterator of (step, item))
+            "                       _steps_answer)", "",
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []
     functions_of = {}  # estimator -> its methods' module-level forms ("python_function")

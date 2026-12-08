@@ -1499,6 +1499,49 @@ def _array_from_bytes(data, typestr, shape):
     return Array(bytearray(data) if data else bytearray(1), typestr, shape)
 
 
+def _rows_part(a, at, count):
+    """Rows [at, at + count) of an answer array, a view (numpy's slice, or an Array over the same bytes)."""
+    if not isinstance(a, Array):
+        return a[at:at + count]
+    row = a._view.nbytes // a.shape[0] if a.shape and a.shape[0] else 0
+    part = memoryview(a._buf).cast("B")[at * row:(at + count) * row]
+    return Array(part if part.nbytes else bytearray(1), a.typestr, (count,) + a.shape[1:])
+
+
+def _steps_answer(chunk, start, count, depth, index_at, values_at):
+    """python_answer "steps" (lane old-python-core r2 F3; the old package's TokenBatches.prefetch,
+    bindings/mojolearn/lm_corpus.py:271 and bindings/lm_corpus_public_native_door.mojo `_prefetch`): Python's lazy
+    iterator of (step, item) over the core's answer. `chunk(start, n)` is the method's own call for n steps (the core
+    makes and checks them); the arguments are refused here, at the call (one call for no steps), and each later batch
+    is made when the consumer reaches it, `depth` steps per core call."""
+    chunk(start, 0)
+    return _steps_iter(chunk, start, count, depth, index_at, values_at)
+
+
+def _steps_iter(chunk, start, count, depth, index_at, values_at):
+    at, stop = start, start + count
+    while at < stop:  # driver-loop: over the chunks of `depth` steps the consumer reaches
+        n = min(depth, stop - at)
+        try:
+            answer = chunk(at, n)
+        except Exception:
+            if n == 1:
+                raise
+            answer = None
+        if answer is None:
+            # a refused chunk is made again one step at a time, so every earlier step is yielded and the error is
+            # raised at its own step, before any later one is made (the failure path only)
+            for s in range(at, at + n):  # driver-loop: over the refused chunk's steps
+                one = chunk(s, 1)
+                yield int(one[index_at][0]), one[values_at]
+        else:
+            steps_out, items = answer[index_at], answer[values_at]
+            rows = len(items) // n
+            for k in range(n):  # driver-loop: over the chunk's steps
+                yield int(steps_out[k]), _rows_part(items, k * rows, rows)
+        at += n
+
+
 def _empty(code, shape):
     """(the language array, its address): numpy.empty when numpy is importable (no fill), else an Array over a
     bytearray (zero-filled by Python)."""
