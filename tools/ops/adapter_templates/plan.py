@@ -476,10 +476,12 @@ RANK_ANY, RANK_1_OR_2, RANK_2_OR_3 = 13, 12, 14
 DEFAULT_LIST_WORDS = {"drop": -1, "passthrough": -2}
 
 #: THE OFFER RULES of `method_left_reason` / `estimator_left_reason` as offer.method_reason / offer.estimator_reason
-#: apply them (the Go, Rust, C++, R, Mojo, Julia and Python templates' reading). A language whose runtime has more forms
+#: apply them (the Go, Rust, C++, R, Mojo and Python templates' reading). A language whose runtime has more forms
 #: hands its own table (dict(OFFER_RULES, ...)): which inputs it passes, the words of the reason, which X ranks it
 #: passes (as the shape's comma count), whether `check` is the top-level function, whether an admit method is judged by
-#: its output kinds, whether a family with no fit of its own is offered.
+#: its output kinds, which class is offered without a fit of its own ("fitless": "admit" a predict-only class, a named
+#: constructor's class or a family whose methods include an admit method; "rich" the same with any method of the rich
+#: form; None no such class).
 OFFER_RULES = {
     "inputs": RUNTIME_INPUTS | KEYWORD_INPUTS,
     "input_word": "the runtime has no form for it in this pass",
@@ -487,7 +489,7 @@ OFFER_RULES = {
     "x_word": "the runtime passes a matrix only in this pass",
     "check_is_function": True,
     "admit_kinds": True,
-    "fitless": True,
+    "fitless": "admit",
 }
 
 
@@ -521,6 +523,10 @@ def param_plan(p):
         "lent": bool(p.get("lent")),
         "delivered_by": p.get("delivered_by"),
         "adapter_filled": p.get("adapter_filled"),
+        "choices": p.get("choices"),
+        "positions": bool(p.get("positions")),
+        "json_text": bool(p.get("json_text")),
+        "python_dict_lift": p.get("python_dict_lift"),
     }
 
 
@@ -541,6 +547,8 @@ def array_plan(a):
         "rank_code": rank_code(a),
         "part_of": a.get("part_of"),
         "adapter_filled": a.get("adapter_filled"),
+        "role": a.get("role"),
+        "none_positional": bool(a.get("none_positional")),
     }
 
 
@@ -551,9 +559,18 @@ def output_plan(o):
         "kind": o.get("kind"),
         "kind_word": o.get("kind", "array"),
         "kind_name": o.get("kind_name"),
+        "estimator": o.get("estimator"),
         "text": o.get("text"),
         "dtype": o.get("dtype"),
+        "when": bool(o.get("when")),
+        "positions": bool(o.get("positions")),
+        "dtype_follows": o.get("dtype_follows"),
     }
+
+
+#: the C55 output kinds that make a method's call the rich form (the MATLAB runtime's call_rich, the Julia runtime's
+#: _call_rich: lane wire-gen G2)
+RICH_KINDS = ("tensor", "tensors", "state", "int", "self", "none")
 
 
 def method_plan(m):
@@ -565,7 +582,9 @@ def method_plan(m):
     and are no param), `keyword_arrays` (the params sent in the array block, as block entries), `input_aliases`
     ([(alias, input)] sorted by input), `held_names`, `result_object_attributes`, `sparse_output`."""
     params = [param_plan(q) for q in m.get("params") or []]
-    inputs = [{"name": i.get("name"), "scalar": bool(i.get("scalar")), "shape": i.get("shape")}
+    inputs = [{"name": i.get("name"), "scalar": bool(i.get("scalar")), "shape": i.get("shape"),
+               "optional": bool(i.get("optional")), "class_codes": bool(i.get("class_codes")),
+               "labels": bool(i.get("labels")), "dtype": i.get("dtype")}
               for i in m.get("inputs") or []]
     arrays = [array_plan(a) for a in m.get("arrays") or []]
     outputs = [output_plan(o) for o in m.get("outputs") or []]
@@ -584,6 +603,16 @@ def method_plan(m):
     for target, names in sorted((m.get("input_names") or {}).items()):
         for n in (names if isinstance(names, list) else [names]):
             aliases.append((n, target))
+    output = m.get("output") or {}
+    unused = set(unused_names(m))
+    plain = [a["name"] for a in arrays if not a["variadic"]]
+    keyword_arrays = [dict(array_plan({"name": q["name"], "dtypes": [], "optional": True}), variadic=False)
+                      for q in params if q["array_block"]]
+    values = [q["name"] for q in params if not q["keyword_only"]]
+    # the output list of the rich call: the method's outputs, or (none stated) one output of its output form
+    stated_form = output.get("form")
+    form_outputs = [output_plan({"name": m.get("name", ""),
+                                 "kind": {"self": "self", "scalar": "scalar"}.get(stated_form, "array")})]
     return {
         "name": m.get("name", ""),
         "public": m.get("python_name", m.get("name", "")),
@@ -606,10 +635,26 @@ def method_plan(m):
         "admit_order": ([a["name"] for a in arrays if not a["held"] and (not a["variadic"] or a["name"] in listed)]
                         + [q["name"] for q in params if not q["keyword_only"]]),
         "keyword_inputs": [i["name"] for i in inputs if i["name"] in KEYWORD_INPUTS and i["name"] not in have],
-        "keyword_arrays": [dict(array_plan({"name": q["name"], "dtypes": [], "optional": True}), variadic=False)
-                           for q in params if q["array_block"]],
+        "keyword_arrays": keyword_arrays,
         "held_names": [a["name"] for a in arrays if a["held"]],
         "input_aliases": aliases,
+        # the method's positional inputs without the names the C form leaves out (offer's `unused_names`), then its
+        # non-variadic arrays not among them; the same over the keyword arrays (the block of a fit given keyword arrays)
+        "unused": sorted(unused),
+        "block_positional_order": ([n for n in positional if n not in unused]
+                                   + [a for a in plain if a not in positional]),
+        "keyword_block_positional_order": ([n for n in positional if n not in unused]
+                                           + [a["name"] for a in keyword_arrays if a["name"] not in positional]),
+        "keyword_admit_order": [a["name"] for a in keyword_arrays] + values,
+        "input_names_items": list((m.get("input_names") or {}).items()),
+        "has_positional": m.get("positional") is not None,
+        "stated_positional": m.get("positional"),
+        "output_shape": output.get("shape"),
+        "output_dtype": output.get("dtype"),
+        "output_positions": bool(output.get("positions")),
+        "form_outputs": form_outputs,
+        "rich": bool(m.get("call") == "admit" or arrays or m.get("x_dtype") or m.get("ragged")
+                     or any(o["kind"] in RICH_KINDS for o in outputs)),
         "result_object_attributes": (ro.get("attributes") or []) if isinstance(ro, dict) else [],
         "nested_result": m.get("nested_result"),
         "sparse_output": (m.get("sparse") or {}).get("output"),
@@ -650,10 +695,19 @@ def estimator_plan(e):
     delivering method's variadic array, else the param's name), `dict_delivered` ([{param, method}]), `reason` (offer's
     `estimator_reason`, the reading every template's conformance file states)."""
     name = e.get("name", "")
+    raw_params = list(e.get("params") or [])
+
+    def index_of(p):
+        return next(k for k, q in enumerate(raw_params) if q is p)
+
     held = []
     for p, m in held_arrays(e):
-        held.append({"param": p["name"], "method": m["name"],
-                     "array": next((a["name"] for a in m.get("arrays") or [] if a.get("variadic")), p["name"])})
+        held.append({"param": p["name"], "method": m["name"], "param_index": index_of(p),
+                     "array": next((a["name"] for a in m.get("arrays") or [] if a.get("variadic")), p["name"]),
+                     # the delivering method's dict-lift word (a group dict's key lifted to one TREE value), or None
+                     "lift": next((q.get("python_dict_lift") for q in m.get("params") or []
+                                   if q.get("python_dict_lift")), None)})
+    rc = e.get("result_class")
     return {
         "name": name,
         "doc": e.get("doc", ""),
@@ -674,8 +728,13 @@ def estimator_plan(e):
         "constructs": ((e["constructs"], e.get("constructor") or name.split(".")[-1]) if e.get("constructs")
                        else None),
         "held": held,
-        "dict_delivered": [{"param": p["name"], "method": m["name"]} for p, m in dict_delivered(e)],
+        "dict_delivered": [{"param": p["name"], "method": m["name"], "param_index": index_of(p)}
+                           for p, m in dict_delivered(e)],
         "reason": _reason_or_none(e),
+        "lent_params": lent_params(e),
+        "construct_with": e.get("construct_with"),
+        # Python's results class whose instance is this fitted estimator ({"name": ...}), or None
+        "result_class_name": rc.get("name") if isinstance(rc, dict) else None,
     }
 
 
@@ -697,7 +756,16 @@ def function_plan(f):
     arrays = [a for a in f.get("arrays") or [] if not a.get("part_of")]
     anames = {a.get("name") for a in arrays}
     pnames = {p.get("name") for p in params}
-    signature = [{"name": s.get("name"), "keyword_only": bool(s.get("keyword_only"))} for s in f.get("signature") or []]
+    signature = [{"name": s.get("name"), "keyword_only": bool(s.get("keyword_only")), "array": bool(s.get("array"))}
+                 for s in f.get("signature") or []]
+    signature_arrays = {s["name"] for s in signature if s["array"]}
+    rc = f.get("result_class") if isinstance(f.get("result_class"), dict) else {}
+    parts = []
+    for p in rc.get("parts") or []:
+        fields = p.get("fields") or {}
+        if isinstance(fields, list):
+            fields = {x: x for x in fields}
+        parts.append((p.get("attribute", ""), list(fields.items())))
     return {
         "path": f.get("path", ""),
         "module": f.get("module", ""),
@@ -714,6 +782,13 @@ def function_plan(f):
         "signature_positional": [s["name"] for s in signature if not s["keyword_only"]],
         "outputs": [output_plan(o) for o in f.get("outputs") or []],
         "filled": filled_from({"arrays": arrays, "params": params}),
+        # offer's `filled_from` over every array and value (an adapter that keeps the out= and C-only names)
+        "filled_all": filled_from(f),
+        # the arrays the signature names (a C-only part is no argument), in the arrays' order
+        "signature_arrays": [array_plan(a) for a in f.get("arrays") or [] if a.get("name") in signature_arrays],
+        "python_required": list(f.get("python_required") or []),
+        # the result class's parts: [(attribute, [(field, name)])] (a list of fields names each as itself)
+        "result_class_parts": parts,
     }
 
 
@@ -752,7 +827,10 @@ def build_plans(manifest, conformance=None, function_conformance=None):
             "outputs": manifest.get("outputs"),
             "roles": manifest.get("roles"),
             "estimator_list_words": manifest.get("estimator_list_words") or DEFAULT_LIST_WORDS,
+            "estimator_list_words_stated": manifest.get("estimator_list_words"),
             "classes_labels": manifest.get("classes_labels", -1),
+            "value_kinds": manifest.get("value_kinds"),
+            "value_lent": (manifest.get("value_flags") or {}).get("lent", 0),
         },
         "verify": verify,
         "conformance": conformance,
@@ -788,9 +866,21 @@ def method_left_reason(mp, rules=OFFER_RULES):
     return None
 
 
-def estimator_left_reason(ep, rules=OFFER_RULES):
+def offered_without_fit(ep, rules=OFFER_RULES):
+    """True when the estimator plan is a class the language offers without a fit of its own (rules "fitless")."""
+    if not rules["fitless"]:
+        return False
+    if ep["predict_only"] or ep["constructs"]:
+        return True
+    mark = "call" if rules["fitless"] == "admit" else "rich"
+    return (not any(m["name"] == "fit" for m in ep["methods"])
+            and any((m["call"] == "admit") if mark == "call" else m["rich"] for m in ep["methods"]))
+
+
+def estimator_left_reason(ep, rules=OFFER_RULES, method_reason=None):
     """Why a language does not offer the estimator plan `ep`, or None (offered), by the language's `rules`
-    (OFFER_RULES: offer.estimator_reason's reading)."""
+    (OFFER_RULES: offer.estimator_reason's reading); `method_reason` the language's reading of its fit (default
+    `method_left_reason` by the same rules)."""
     if ep["c_pending"]:
         return "C path: %s" % ep["c_pending"]
     if ep["alias_of"] and not ep["public_alias"]:
@@ -800,13 +890,10 @@ def estimator_left_reason(ep, rules=OFFER_RULES):
         return "its family has no core route yet"
     if ep["role"] in ("spec", "splitter"):
         return None
-    if rules["fitless"]:
-        if ep["predict_only"] or ep["constructs"]:
-            return None
-        if any(m["call"] == "admit" for m in ep["methods"]) and not any(m["name"] == "fit" for m in ep["methods"]):
-            return None
+    if offered_without_fit(ep, rules):
+        return None
     fit = next((m for m in ep["methods"] if m["name"] == "fit"), None)
     if fit is None:
         return "no fit method"
-    why = method_left_reason(fit, rules)
+    why = method_reason(fit) if method_reason is not None else method_left_reason(fit, rules)
     return "fit %s" % why if why else None

@@ -102,7 +102,7 @@ MATLAB_INPUTS = {"X", "y", "sample_weight"} | plan.KEYWORD_INPUTS
 #: "no fit method" here; a named constructor is a static method of its class, matlab_offered)
 MATLAB_RULES = dict(plan.OFFER_RULES, inputs=MATLAB_INPUTS, input_word="no argument of the C library carries it",
                     x_commas=(1, 2), x_word="the runtime passes a matrix or a rank-3 array", check_is_function=False,
-                    admit_kinds=False, fitless=False)
+                    admit_kinds=False, fitless=None)
 #: the value forms of the KEYWORD_INPUTS (the gateway reads a keyword by these words; a cell of texts is TEXTS)
 KEYWORD_INPUT_TYPES = {"exog": "array", "lengths": "integers|array", "classes": "array|list"}
 #: an attribute's "as" (its Python type where the stored dtype differs) as the gateway's dtype word; BOOL -2: read as
@@ -631,10 +631,6 @@ def method_info(m):
                 m_cellstr([a["name"] for a in m["keyword_arrays"]])))
 
 
-#: the output kinds that make a method's call the rich form (C55: Model.m call_rich)
-RICH_KINDS = ("tensor", "tensors", "state", "int", "self", "none")
-
-
 def rich_info(m, array_kw=False):
     """Lane wire-gen2 (ABI 13; the runtime half is Model.m `call_rich`, lane wire-gen): a method of the rich form (an
     admit method, C54 arrays, C55 outputs, lm1's byte / id inputs) as the struct call_rich reads; '[]' for any other
@@ -649,8 +645,7 @@ def rich_info(m, array_kw=False):
         # used only when one of them is given (Model.apply: 'rich_kw'), every other fit keeps its path
         arrays += m["keyword_arrays"]
         outs = []
-    elif not (m["call"] == "admit" or arrays or m["x_dtype"] or m["ragged"]
-              or any(o["kind"] in RICH_KINDS for o in outs)):
+    elif not m["rich"]:
         return "[]"
     order = m["positional_order"]
     if m["call"] == "admit" and not array_kw:
