@@ -138,9 +138,9 @@
 
 #include "mojolearn_core.h"
 
-static_assert(MOJOLEARN_CORE_ABI_VERSION == 12,
-              "mojolearn.hpp was written for the C API version 12 (capi/mojolearn_core.h): update the C++ runtime "
-              "(cpp/include/mojolearn/mojolearn.hpp) with the header");
+// (Deleted, lane parity-wiring round 2: a hand-written assertion of C API version 12, stale since ABI 13. The version
+// is asserted where it is generated: estimators.hpp's `static_assert(abi_version == MOJOLEARN_CORE_ABI_VERSION)`,
+// written by tools/ops/adapter_templates/cpp_template.py from the manifest's abi_version.)
 
 namespace mojolearn {
 
