@@ -2014,6 +2014,12 @@ def _result_exports(plan: MemberPlan, labels: List[MemberLabels], state: Int, me
         result.append(member_result_array(name^, export.dst, rank))
 
 
+def _unsized(estimator: String, method: String) -> String:
+    """The refusal of a query output the core does not size (`member_host_call_result`), built on its raise only."""
+    return ("NotImplementedError: mojolearn core C API: " + estimator + "." + method + "'s output is not sized by the "
+        + "core (its shape names a size the inputs do not give): pass its dsts")
+
+
 def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall,
                             keys: List[String], values: List[SchemaValue], mut kept: List[ResultArray]) raises:
     """A call whose outputs the CORE sizes and keeps (decision (m); audit-a3-rust SN4, audit-a3-go SN2, audit-a3-julia SN3:
@@ -2087,8 +2093,7 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     # keyword-sized members' answer); a member that refuses the query or answers no rows (one sizing only its plain
     # operation's width) leaves it refused in the words below, never mis-sized
     var asks_query = query >= 0 and method.size_rule != SCHEMA_SIZE_BASE and method.size_rule != SCHEMA_SIZE_SQUARE
-    var refused = String("NotImplementedError: mojolearn core C API: " + e.name + "." + method.name + "'s output is "
-        + "not sized by the core (its shape names a size the inputs do not give): pass its dsts")
+    # (lane care-spine: the refusal's words are built on its raise only, `_unsized`; they were built on every call)
     if query >= 0 and method.size_op >= 0:
         sized_as = method.size_op
     var ask = MemberCall(plan.route, call.state)
@@ -2113,10 +2118,10 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
             var why = String(error)
             if why.startswith("member ABI:") or (why.startswith("AttributeError: a ")
                                                    and why.find(" member has no ") >= 0):
-                raise Error(refused)
+                raise Error(_unsized(e.name, method.name))
             raise error^
         if ask.dst.rows <= 0 or ask.out_cols <= 0:
-            raise Error(refused)
+            raise Error(_unsized(e.name, method.name))
     else:
         # lane GENFIX3: the plain operation asked first exactly as every other sizing caller asks it (no option words:
         # a member's OUTPUTS compares the operation word whole, and one that met MEMBER_FIT_OPTIONS there refused or
