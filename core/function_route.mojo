@@ -162,6 +162,9 @@ from core.function_rows_p1b import fn_p1b_route_serves, fn_p1b_route, FN_P1B_ROU
 from core.function_rows_p1c import fn_p1c_route_serves, fn_p1c_route, FN_P1C_ROUTE_TABLES
 # the move lanes (lane wire5-core): lane recipe-core's verify_recipe (`verify --recipe` in core)
 from core.function_rows_recipe import fn_recipe_route_serves, fn_recipe_route, FN_RECIPE_ROUTE_TABLES
+# lane core-formats (W1): the medical-image formats table (core/function_rows_medimage.mojo, on lane/core-formats: this
+# line compiles once that lane is merged into the same integration branch)
+from core.function_rows_medimage import fn_medimage_route_serves, fn_medimage_route, FN_MEDIMAGE_ROUTE_TABLES
 
 #: The tables this file routes itself (the refusal's words name them with every rows file's).
 comptime FUNCTION_ROUTE_OWN_TABLES = "mojolearn.metrics.regression.v1, mojolearn.metrics.classification.v1, mojolearn.metrics.clustering.v1, mojolearn.metrics.curves.v1, mojolearn.metrics.ranking.v1"
@@ -294,6 +297,8 @@ def _rows_route(table: String) raises -> FunctionRoute:
     # the move lanes (lane wire5-core, 2026-12-07): lane recipe-core's verify_recipe
     if fn_recipe_route_serves(table):
         return fn_recipe_route(table)
+    if fn_medimage_route_serves(table):
+        return fn_medimage_route(table)
     return FunctionRoute.refused("NotImplementedError: mojolearn core: the function entry table '" + table
         + "' has no route in this library (" + member_route_column_name() + "); routed: " + FUNCTION_ROUTE_OWN_TABLES
         + ", " + FN_FORMATS_ROUTE_TABLES + ", " + FN_F9_ROUTE_TABLES + ", " + FN_P3GBDT_ROUTE_TABLES + ", "
@@ -305,7 +310,7 @@ def _rows_route(table: String) raises -> FunctionRoute:
         + FN_NN2B_ROUTE_TABLES + ", " + FN_LM1_ROUTE_TABLES + ", " + FN_LM3_ROUTE_TABLES + ", " + FN_LM2B_ROUTE_TABLES + ", " + FN_CUSTOM_EVIDENCE_ROUTE_TABLES
         + ", " + FN_MISC_B_ROUTE_TABLES
         + ", " + FN_MISCA_ROUTE_TABLES + ", " + FN_P1A_ROUTE_TABLES + ", " + FN_P1B_ROUTE_TABLES + ", "
-        + FN_P1C_ROUTE_TABLES + ", " + FN_RECIPE_ROUTE_TABLES)
+        + FN_P1C_ROUTE_TABLES + ", " + FN_RECIPE_ROUTE_TABLES + ", " + FN_MEDIMAGE_ROUTE_TABLES)
 
 
 def _column_refusal(layout: FunctionLayout) -> String:
