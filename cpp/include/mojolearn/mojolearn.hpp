@@ -1237,7 +1237,8 @@ public:
     /// EXPLICIT FOLDS (MOJOLEARN_VALUE_FOLD_PAIRS, ABI 15; lane forms-a): a `cv` given as scikit-learn's list of (train,
     /// test) row pairs (TargetEncoder's, cross_validate's, a search's), laid out ONCE here as THE FOLDS WORDS [P, the P
     /// train counts, the P test counts, every train side, every test side]. The core makes its splitter of them and
-    /// checks them in scikit-learn's words.
+    /// checks them in scikit-learn's words. The rows are 0-based, as C++ counts, so MOJOLEARN_VALUE_BASE1 (512: a
+    /// 1-based language's rows) is never set here.
     static Value fold_pairs(const std::vector<std::pair<std::vector<std::int64_t>, std::vector<std::int64_t>>> &pairs) {
         std::size_t total = 1 + 2 * pairs.size();
         for (const auto &p : pairs) total += p.first.size() + p.second.size();
@@ -2082,6 +2083,10 @@ public:
         std::vector<Item> items;
         std::vector<std::vector<Item>> rows;
         std::vector<AnyArray> parts;
+        // lane forms-a round 2: a flag output as a bool (plan bool_outputs); `given`: the handle answered is the one the
+        // caller gave as this parameter (its own model: nothing new owned, `states` empty)
+        std::optional<bool> flag;
+        std::string given;
     };
 
     std::size_t size() const noexcept { return entries_.size(); }
@@ -2206,6 +2211,10 @@ inline Input record_part(const Outputs &record, std::string_view name) {
 /// One function output's presented form (generated from plan.container_of): its container's item types ("int",
 /// "float", "bool", comma-joined), one tuple per row (`width` items, 0: the read's columns, a vector's pairs), or (`by`
 /// non-empty) cut by the lengths output named so (less `minus` each), which then leaves the outputs.
+/// Round 2 (lane wiring-core's function output keys): `ends` 1 `by` holds each item's END (split_ends), 2 a leading 0
+/// then each END (CSR offsets); `boolean` a flag (bool_outputs: Entry::flag); `family` the output of each state
+/// handle's family (state_family: Entry::states, take_models; that output leaves); `handle` one handle of family
+/// `handle_family` (Entry::states), the caller's own model when it is the one given as `given` (Entry::given).
 struct OutputForm {
     const char *name;
     const char *items;
@@ -2213,6 +2222,12 @@ struct OutputForm {
     std::int64_t width;
     const char *by;
     std::int64_t minus;
+    std::int64_t ends = 0;
+    bool boolean = false;
+    const char *family = "";
+    bool handle = false;
+    std::int64_t handle_family = 0;
+    const char *given = "";
 };
 
 /// THE CLASS OF A STATE (ABI 11, mojolearn_estimator_class): the Python class name the core keeps for a state it made
@@ -4235,8 +4250,9 @@ public:
         {
             const std::unique_lock<std::mutex> lock = serial_lock(gil_free_);
             result = call_locked(names, arrays, n_arrays, values, given);
+            // lane forms-a (plan.container_of), once per call; under the lock: a state handle's class is a state read
+            if (!forms_.empty()) apply_forms(result, values);
         }
-        if (!forms_.empty()) apply_forms(result);  // lane forms-a (plan.container_of), once per call
         report(result.warnings_);
         return result;
     }
@@ -4244,25 +4260,73 @@ public:
 private:
     /// The outputs in their forms (lane forms-a): a container's items / rows, a split's parts (views copied once into
     /// their own AnyArrays; the lengths output then leaves the outputs).
-    void apply_forms(Outputs &result) const {
+    /// An output's one word (its number, or the first element of its array): a flag or a handle.
+    static std::int64_t first_word(const Outputs::Entry &e) {
+        const std::vector<double> w = reals_of(e.array);
+        return w.empty() ? static_cast<std::int64_t>(e.number) : static_cast<std::int64_t>(w[0]);
+    }
+
+    void apply_forms(Outputs &result, const Pack &values) const {
         std::vector<std::string> gone;
         for (std::size_t f = 0; f < forms_.size(); ++f) {  // driver-loop: over the function's output forms (a handful)
             const OutputForm &form = forms_[f];
             Outputs::Entry *e = nullptr;
             const Outputs::Entry *lengths = nullptr;
+            const Outputs::Entry *families = nullptr;
             for (Outputs::Entry &x : result.entries_) {
                 if (x.name == form.name) e = &x;
                 if (form.by != nullptr && *form.by != '\0' && x.name == form.by) lengths = &x;
+                if (form.family != nullptr && *form.family != '\0' && x.name == form.family) families = &x;
             }
-            if (e == nullptr || !e->present || e->array.dtype() < 0) continue;
+            if (form.family != nullptr && *form.family != '\0') gone.emplace_back(form.family);
+            if (e == nullptr || !e->present) continue;
+            // round 2 (lane wiring-core's output keys): a flag; one handle (the caller's own, or NEW); NEW states with
+            // their families (each owned by the entry until Outputs::take_models; 0 a failed fit: skipped there)
+            if (form.boolean) {
+                e->flag = first_word(*e) != 0;
+                continue;
+            }
+            if (form.handle) {
+                const std::int64_t h = first_word(*e);
+                bool mine = false;
+                for (std::int64_t i = 0; i < values.size() && *form.given != '\0'; ++i) {  // the call's few values
+                    mine = mine || (std::string_view(values.keys()[i]) == form.given &&
+                                    values.kinds()[i] == MOJOLEARN_VALUE_ESTIMATOR && values.integers()[i] == h);
+                }
+                if (mine) {
+                    e->given = form.given;
+                } else if (h != 0) {
+                    auto states = std::make_shared<std::vector<Adopted>>();
+                    states->emplace_back(state_class(h), form.handle_family, h, true);
+                    e->states = std::move(states);
+                }
+                continue;
+            }
+            if (form.family != nullptr && *form.family != '\0') {
+                if (families == nullptr || !families->present) continue;
+                const std::vector<double> hs = reals_of(e->array), fs = reals_of(families->array);
+                auto states = std::make_shared<std::vector<Adopted>>();
+                states->reserve(hs.size());
+                for (std::size_t k = 0; k < hs.size(); ++k) {  // driver-loop: over the call's fitted models
+                    const std::int64_t h = static_cast<std::int64_t>(hs[k]);
+                    const std::int64_t fam = k < fs.size() ? static_cast<std::int64_t>(fs[k]) : -1;
+                    states->emplace_back(h != 0 ? state_class(h) : std::string(), fam, h, true);
+                }
+                e->states = std::move(states);
+                continue;
+            }
+            if (e->array.dtype() < 0) continue;
             if (form.by != nullptr && *form.by != '\0') {
                 if (lengths == nullptr || !lengths->present) continue;
-                const std::vector<double> ns = reals_of(lengths->array);
+                std::vector<double> ns = reals_of(lengths->array);
+                if (form.ends == 2 && !ns.empty()) ns.erase(ns.begin());  // (CSR offsets: the leading 0)
                 const std::int64_t size = element_size(e->array.dtype());
                 const auto *flat = static_cast<const unsigned char *>(e->array.raw());
                 std::int64_t at = 0;
                 for (double n : ns) {  // driver-loop: over the split's items (one per feature)
-                    const std::int64_t k = static_cast<std::int64_t>(n) - form.minus;
+                    // by lengths (less minus), or at each item's END (the next item starting where the last ended)
+                    const std::int64_t k = form.ends != 0 ? static_cast<std::int64_t>(n) - at
+                                                          : static_cast<std::int64_t>(n) - form.minus;
                     if (k < 0 || at + k > e->array.size()) {
                         throw Error("RuntimeError: mojolearn: an output of " + std::to_string(e->array.size()) +
                                     " elements cut by its lengths");

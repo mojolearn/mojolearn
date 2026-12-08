@@ -102,7 +102,7 @@ func TestAFunctionsOutputForms(t *testing.T) {
 		{Name: "band", Array: &Matrix[float64]{Rows: 2, Cols: 1, Data: []float64{0.1, 0.9}}},
 	}
 	got, err := applyForms(out, []outputForm{{name: "edges", by: "n_bins", minus: 1},
-		{name: "band", container: "tuple", items: []string{"float"}}})
+		{name: "band", container: "tuple", items: []string{"float"}}}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,6 +117,39 @@ func TestAFunctionsOutputForms(t *testing.T) {
 	band, _ := got.Get("band")
 	if !reflect.DeepEqual(band.Container, []float64{0.1, 0.9}) {
 		t.Errorf("band container %#v; want []float64{0.1, 0.9}", band.Container)
+	}
+}
+
+// round 2 (lane wiring-core's output keys): a split by each item's END and by CSR offsets, a flag as a bool, a handle
+// of 0 as no model.
+func TestTheRoundTwoOutputForms(t *testing.T) {
+	flat := func() *Matrix[int64] { return &Matrix[int64]{Rows: 5, Cols: 1, Data: []int64{7, 8, 9, 10, 11}} }
+	out := Outputs{
+		{Name: "train", Array: flat()},
+		{Name: "train_ends", Array: &Matrix[int64]{Rows: 2, Cols: 1, Data: []int64{2, 5}}},
+		{Name: "members", Array: flat()},
+		{Name: "offsets", Array: &Matrix[int64]{Rows: 3, Cols: 1, Data: []int64{0, 1, 5}}},
+		{Name: "converged", Scalar: 1},
+		{Name: "splitter", Scalar: 0},
+	}
+	got, err := applyForms(out, []outputForm{{name: "train", by: "train_ends", ends: 1},
+		{name: "members", by: "offsets", ends: 2}, {name: "converged", boolean: true},
+		{name: "splitter", handle: true, handleFamily: 3, given: "cv"}}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	train, _ := got.Get("train")
+	members, _ := got.Get("members")
+	if len(train.Parts) != 2 || len(train.Parts[0].(*Matrix[int64]).Data) != 2 ||
+		len(train.Parts[1].(*Matrix[int64]).Data) != 3 || len(members.Parts) != 2 ||
+		len(members.Parts[0].(*Matrix[int64]).Data) != 1 || len(members.Parts[1].(*Matrix[int64]).Data) != 4 {
+		t.Errorf("split by ends %v, by offsets %v; want 2+3 and 1+4", train.Parts, members.Parts)
+	}
+	if c, _ := got.Get("converged"); c.Container != true {
+		t.Errorf("a flag output = %#v; want true", c.Container)
+	}
+	if s, _ := got.Get("splitter"); s.Container != nil {
+		t.Errorf("a 0 handle = %#v; want no model", s.Container)
 	}
 }
 

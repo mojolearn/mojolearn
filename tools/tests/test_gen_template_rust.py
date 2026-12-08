@@ -163,8 +163,51 @@ def test_function_forms_and_the_record_sent_as_its_parts():
     assert "pub fn molecules_record(mut self, molecules_record: &'a Outputs) -> Self {" in text
     assert 'if let Some(a) = record_part(molecules_record, "atom_ptr") { call.array(c"atom_ptr", a); }' in text
     assert ('FunctionCell::formed(c"chem.fp", &[], &[], &[OutputForm { name: "edges", items: &[], rows: false, '
-            'width: 0, by: "n_bins", minus: 1 }, OutputForm { name: "band", items: &["float"], rows: false, width: 0, '
-            'by: "", minus: 0 }]);') in text
+            'width: 0, by: "n_bins", minus: 1, ends: 0, ..OutputForm::BASE }, OutputForm { name: "band", '
+            'items: &["float"], rows: false, width: 0, by: "", minus: 0, ends: 0, ..OutputForm::BASE }]);') in text
+
+
+def _fn(outputs):
+    return {"path": "m.f", "name": "f", "module": "m", "doc": "F.", "params": [],
+            "arrays": [{"name": "a", "dtypes": ["F64"], "optional": False, "rank": 1}],
+            "signature": [{"name": "a", "array": True}], "outputs": outputs}
+
+
+def test_round2_bool_outputs():
+    text = rs.functions_text(manifest([], functions=[_fn([{"name": "ok", "kind": "scalar", "dtype": "I64",
+                                                          "text": "bool"}])]))
+    assert 'OutputForm { name: "ok", boolean: true, ..OutputForm::BASE }' in text
+
+
+def test_round2_state_family_and_handle_family():
+    text = rs.functions_text(manifest([], functions=[_fn([
+        {"name": "estimator", "kind": "data", "dtype": "I64", "state_family": "fam"},
+        {"name": "fam", "kind": "data", "dtype": "I64"},
+        {"name": "cv", "kind": "scalar", "dtype": "I64", "handle_family": 7, "given_param": "cv"}])]))
+    assert 'OutputForm { name: "estimator", family: "fam", ..OutputForm::BASE }' in text
+    assert 'OutputForm { name: "cv", handle: true, handle_family: 7, given: "cv", ..OutputForm::BASE }' in text
+
+
+def test_round2_split_ends():
+    text = rs.functions_text(manifest([], functions=[_fn([
+        {"name": "members", "kind": "data", "dtype": "I64", "split_by": "offsets", "split_ends": "offsets"},
+        {"name": "offsets", "kind": "data", "dtype": "I64"}])]))
+    assert 'by: "offsets", minus: 0, ends: 2, ..OutputForm::BASE }' in text
+
+
+def test_round2_method_keys():
+    m = fit(x_rank4=True, fit_keywords_of="estimator", exog_rows={"series_from": "y"})
+    text = text_of(estimator([m]))
+    assert "give it as [`View::images`]" in text and "MOJOLEARN_INPUT_X4" in text
+    assert "a fit keyword of the estimator given as `estimator`" in text
+    assert "`exog` goes as the core's rows: (series x steps) x n_exog, the series as y holds them" in text
+
+
+def test_round2_python_only_containers_keep_the_read():
+    a = {"name": "last_state", "container": "named", "item_keys": ["a"], "dtype": "F64", "rank": 1, "shape": "[1]",
+         "doc": "S."}
+    assert rs.container_type(rs.plan.attribute_plan(a) if hasattr(rs.plan, "attribute_plan") else
+                             dict(a, container_form=rs.plan.container_of(a))) is None
 
 
 def test_named_value_is_any_value():

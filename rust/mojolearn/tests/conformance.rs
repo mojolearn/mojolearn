@@ -554,6 +554,9 @@ fn numbers(out: &FunctionOutput) -> Vec<f64> {
         FunctionOutput::Parts(parts) => parts.iter().flat_map(|a| numbers(&FunctionOutput::Array(a.clone()))).collect(),
         FunctionOutput::Items(items) => items.iter().map(item_number).collect(),
         FunctionOutput::Rows(rows) => rows.iter().flatten().map(item_number).collect(),
+        // lane forms-a round 2: a flag is its 0 / 1; states and a given object have no numbers
+        FunctionOutput::Bool(b) => vec![f64::from(u8::from(*b))],
+        FunctionOutput::States(_) | FunctionOutput::Given(_) => Vec::new(),
     }
 }
 

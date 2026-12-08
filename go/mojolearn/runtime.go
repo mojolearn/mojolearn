@@ -4293,7 +4293,7 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 	}
 	if len(f.forms) > 0 {
 		// lane forms-a (plan.container_of): containers and splits, once per call
-		if out, err = applyForms(out, f.forms); err != nil {
+		if out, err = applyForms(out, f.forms, keys, values); err != nil {
 			return nil, err
 		}
 	}

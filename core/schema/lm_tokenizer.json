@@ -6,6 +6,7 @@
   "estimators": [
     {
       "name": "BpeTokenizer",
+      "conformance_skip": "own_smoke",
       "kind": 0,
       "role": "spec",
       "python": "bindings/mojolearn/tokenizer.py",

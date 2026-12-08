@@ -24,6 +24,8 @@ pub use runtime::{
     WarningCategory,
     // lane forms-a (ABI 15 / wave 4): a container's item, the float32 buffer shared with the core
     Item, SharedF32,
+    // lane forms-a round 2: the NEW states a function answers
+    StateHandles,
 };
 // adapters3 (item 4): an ndarray view of any strides, described for the core (the strided descriptor)
 #[cfg(feature = "ndarray")]

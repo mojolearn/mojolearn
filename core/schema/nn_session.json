@@ -281,6 +281,7 @@
     },
     {
       "name": "Program",
+      "conformance_skip": "own_smoke",
       "conformance_verify": {"note": "lane nn1b (W9): a Program captured by a Session (estimator Session) and run on new inputs (\"on\": \"$p\", the state the capture made: WIRING W2); tamper: the first float32 word of the captured weight w", "estimator": "Session", "construct": {"record": false}, "fit": false, "calls": [
         {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 2], "data": [0.5, -1.0, 0.25, 0.5, -0.75, 0.125]}], "as": "$w"},
         {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 3], "data": [0.5, -0.25, 1.0, 0.75, -0.5, 0.25]}], "as": "$x"},
@@ -342,6 +343,7 @@
     },
     {
       "name": "ImportedProgram",
+      "conformance_skip": "own_smoke",
       "conformance_verify": {"none": "An ImportedProgram is made by import_model from a model file (lane NN2b), which the core verify fixtures do not hold."},
       "kind": 2,
       "role": "spec",
@@ -395,6 +397,7 @@
     },
     {
       "name": "GraphIR",
+      "conformance_skip": "own_smoke",
       "conformance_verify": {"none": "importers.onnx.read makes it from an ONNX file, which the core verify's light fixtures do not hold."},
       "kind": 3,
       "role": "spec",
@@ -422,6 +425,7 @@
     },
     {
       "name": "DistributedProgram",
+      "conformance_skip": "own_smoke",
       "conformance_verify": {"note": "lane leftovers3 (nn1b's multi-call form, the capi/tests/smoke_p1c2.h chain): a recording session's one-parameter linear program captured, distributed (devices=[0], logical_shards=2, sgd lr 0.125), fitted 2 epochs (mse, full batch, no shuffle) on new inputs; the digest is state()'s parameters, moments, epoch, step, seed and logical_shards; tamper: the first float32 word of the session's x", "estimator": "Session", "construct": {"record": true}, "fit": false, "calls": [
         {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 2], "data": [1.0, 0.0, 0.0, 1.0, 1.0, 1.0, 0.5, -0.5]}], "as": "$x"},
         {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 1], "data": [0.5, -0.25]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$w"},
@@ -488,6 +492,7 @@
     },
     {
       "name": "PartitionedProgram",
+      "conformance_skip": "own_smoke",
       "conformance_verify": {"note": "lane leftovers3: DistributedProgram's lane with partition(devices=[0], stages=1, tensor_shards=1, microbatches=2) in place of distribute (identical mode, the drivers' executors; the CPU library replays on devices=(0,)); the digest is state()'s parameters, moments, epoch, step, seed, logical_stages, tensor_shards and microbatches; tamper: the first float32 word of the session's x", "estimator": "Session", "construct": {"record": true}, "fit": false, "calls": [
         {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 2], "data": [1.0, 0.0, 0.0, 1.0, 1.0, 1.0, 0.5, -0.5]}], "as": "$x"},
         {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 1], "data": [0.5, -0.25]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$w"},

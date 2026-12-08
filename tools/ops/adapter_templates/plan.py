@@ -414,9 +414,12 @@ def attribute_answer(a):
 
 #: lane parity-wiring (wave 3): the containers the plan decides for an attribute or output read, and what each
 #: language renders: Python a tuple / list / dict of Python scalars (item_types cycled; rows: one container per row),
-#: Julia a Tuple / Vector / Dict, R a list; MATLAB, Go, C++, Rust, Lean and Mojo keep the array the core answers
-#: (their array IS the language's sequence of scalars; a dict keyed by another attribute is a map in each, built from
-#: the two reads). The adapter computes nothing: the core's words, element by element in the stated type.
+#: Julia a Tuple / Vector / Dict, R a list, and (lanes forms-a / forms-b, 2026-12-08) each other language its natural
+#: container: Go slices and small structs, Rust Vec and tuples, C++ std::vector / std::tuple / std::map, MATLAB cell
+#: arrays and structs, Mojo List and tuples, Lean Array and products (a dict keyed by another attribute is a map in
+#: each, built from the two reads). The adapter computes nothing: the core's words, element by element in the stated
+#: type. The Python-only kinds below (records / named / ragged / labels_dict) stay the read elsewhere
+#: (LANGUAGE_CONTAINERS).
 CONTAINERS = ("tuple", "list", "dict", "csr",
               # lane wiring-core: Python presentations only ("records", "named", "ragged", "labels_dict": see
               # gen_member_schema.py CONTAINERS); every other language keeps the read (LANGUAGE_CONTAINERS)
