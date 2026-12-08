@@ -41,7 +41,7 @@
 //! Every `unsafe` block of the crate is in this file, each with the header's invariant it relies on.
 
 use std::borrow::Cow;
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::ffi::{c_char, c_void, CStr, CString};
 use std::fmt;
 use std::marker::PhantomData;
@@ -2192,6 +2192,10 @@ pub struct Estimator {
     /// Its use lock, made when a [`StateRef`] of it is first handed out ([`StateLock`]); empty until then.
     shared: OnceLock<StateLock>,
     warnings: Vec<Warning>,
+    /// The methods called by name on this estimator ([`Estimator::method_info`]): the core's words read ONCE per
+    /// method name and kept (lane adapters-cost: was a CString and two C lookups by name per call). The estimator is
+    /// used from one thread at a time (never Sync), so a RefCell suffices; its class is set before any call.
+    methods: RefCell<Vec<(String, MethodInfo)>>,
     _one_thread_at_a_time: PhantomData<Cell<()>>,
 }
 
@@ -2438,6 +2442,7 @@ impl Estimator {
             lock: kind_lock(false),
             shared: OnceLock::new(),
             warnings: Vec::new(),
+            methods: RefCell::new(Vec::new()),
             _one_thread_at_a_time: PhantomData,
         };
         let mut mask = 0i64;
@@ -2521,9 +2526,15 @@ impl Estimator {
         &self.warnings
     }
 
-    /// What the core says of method `method` (one lookup; the generated methods keep theirs).
+    /// What the core says of method `method`: one lookup per method name, then kept (the generated methods keep
+    /// theirs). A refusal is not kept: the next call asks again and is refused again in the core's words.
     pub fn method_info(&self, method: &str) -> Result<MethodInfo> {
-        lookup_method(&self.name, &c_string(method, "a method name")?)
+        if let Some((_, info)) = self.methods.borrow().iter().find(|(name, _)| name == method) {
+            return Ok(*info);
+        }
+        let info = lookup_method(&self.name, &c_string(method, "a method name")?)?;
+        self.methods.borrow_mut().push((method.to_owned(), info));
+        Ok(info)
     }
 
     /// True when the estimator has method `method`.
