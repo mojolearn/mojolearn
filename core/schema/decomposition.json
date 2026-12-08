@@ -5,7 +5,7 @@
   "source": "bindings/mojolearn/decomposition.py PCA.__init__ (n_components=None, *, copy=True, whiten=False, svd_solver='auto', tol=0.0, iterated_power='auto', n_oversamples=10, power_iteration_normalizer='auto', random_state=None, numeric_mode=None) and TruncatedSVD.__init__ (n_components=2, *, algorithm='covariance_eigh', n_iter=5, n_oversamples=10, power_iteration_normalizer='auto', random_state=None, tol=0.0, numeric_mode=None), each with `device=None` appended keyword-only by bindings/mojolearn/_native_full_reset_params.py:298 `_install` (both are in its _EVENTS); PCA: bindings/member_decomposition_boundary_door.mojo:950 `pca_public_fit` (bindings/pca_fit_model_pyapi_pack.mojo:18 `pca_fit_fields`: numeric_mode's type; bindings/pca_descriptor_boundary_door.mojo:34-37 its spelling; bindings/pca_fit_model_pyapi_unpack.mojo:17 `pca_fit_preflight`: svd_solver, tol, whiten; then X, the shape (core/pca_fit_run.mojo `pca_check_shape`), n_components (`pca_keep_plan`), and with svd_solver='randomized' only: power_iteration_normalizer, random_state, n_oversamples (`pca_check_oversamples`), iterated_power); TruncatedSVD: :1384 `tsvd_public_fit` (tol, algorithm, the route: numeric_mode, then X, the shape, n_components (x_decomp/tsvd_run.mojo `tsvd_component_count`), and with algorithm='randomized' only :1278 `_tsvd_random_words`: power_iteration_normalizer, n_iter, n_oversamples, random_state); integers and floats read by Python's int() / float() (bindings/pca_fit_scalar_pyapi_pack.mojo:45 `_pca_builtin_number`, bindings/tsvd_route_unpack.mojo:96 `_int`); core/decomposition_member.mojo (NEW words [0] kind, [1] n_components (-1 None), [2] PCA keep mode, [3] PCA fraction / TruncatedSVD n_iter-given flag, [4] solver, [5] whiten, [6] n_oversamples, [7] power iterations (-1 'auto'), [8] seed & 0xFFFFFFFF; its fit repeats the shape and n_components refusals on every path)",
   "estimators": [
     {
-      "name": "PCA",
+      "name": "PCA", "sklearn_tags": {"input_tags.sparse": true},
       "sparse": {"rule": "densify"},
       "kind": 0,
       "role": "transformer",
@@ -130,7 +130,7 @@
       ]
     },
     {
-      "name": "TruncatedSVD",
+      "name": "TruncatedSVD", "sklearn_tags": {"input_tags.sparse": true},
       "sparse": {"rule": "densify"},
       "kind": 1,
       "role": "transformer",

@@ -16,6 +16,10 @@ import sys as _sys
 import types as _types
 
 from . import _runtime
+# lane old-python-core: the framework front-ends' real package (adapters/: anndata, mudata, max, torch, each imported by
+# name), registered BEFORE the manifest's modules below so `adapters.medimage` is laid out inside it, never a plain
+# module that would hide the package's __path__
+from . import adapters  # noqa: F401  (imports nothing of a framework)
 from . import _generated_constants as _constants
 from . import _generated_estimators as _estimators
 from . import _generated_functions as _functions

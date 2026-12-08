@@ -96,7 +96,7 @@
       ]
     },
     {
-      "name": "IterativeImputer",
+      "name": "IterativeImputer", "sklearn_tags": {"input_tags.allow_nan": true},
       "conformance_verify": {"make": [{"estimator": "Ridge"}], "construct": {"max_iter": 3, "random_state": 0}, "refs": {"estimator": 0}},
       "kind": 16,
       "role": "transformer",

@@ -5,7 +5,7 @@
   "source": "bindings/mojolearn/_linear_glm.py (PoissonRegressor :114, GammaRegressor :178, TweedieRegressor :247), _linear_huber.py (HuberRegressor), _linear_bayes.py (BayesianRidge, ARDRegression), _linear_lars.py (Lars, LassoLars), _linear_quantile.py (QuantileRegressor), _linear_ridge.py (RidgeClassifier :77, RidgeCV :182), _linear_cv.py (LassoCV, ElasticNetCV), _linear_logistic_cv.py (LogisticRegressionCV :109), _linear_isotonic.py (IsotonicRegression :81): stored verbatim, checked at fit. The doors (bindings/member_xlinear_boundary_door.mojo): the route first (numeric_mode, bindings/x_linear_route_unpack.mojo:86), then per class :123 `_xl_glm_refuse` + bindings/x_linear_regressors_unpack.mojo:25 `_xl_tweedie_link` (after y) + :136 `_xl_glm_param_words` (after the weights); :153 `_xl_huber_refuse` / :163 words; bindings/x_linear_common_unpack.mojo:434 `_xl_bayes_refuse` / :183, :201 words; :210 `_xl_lars_refuse` / :220 words; :238 `_xl_quantile_refuse` / :249 words; :264 `_xl_ridge_classifier_words` (before X; class_weight after the weights, bindings/x_linear_common_unpack.mojo `xl_class_weights_unpack`); bindings/x_linear_cv_unpack.mojo:198 `xl_ridge_cv_refuse` and bindings/x_linear_native_door.mojo:536 `xl_fit_ridge_cv` (the cv after X and y); :417 `_xl_enetcv_ratios`, :2092 `xl_enetcv_public_fit` (the cv after X and y, :439 the alpha grid, the weights, :463 words); :511 `_xl_logistic_cv_refuse`, :3237 `xl_logistic_cv_public_fit` (labels, the Cs grid bindings/x_linear_cv_unpack.mojo:268, the cv, the weights, class_weight, words); :572 `_xl_isotonic_check`, :595 words. A device is checked by the constructor (bindings/linear_constructor_native_pack.mojo:148). NEW words core/xlinear_member.mojo (per-kind counts :250-277); raw words past them are finished by core/xlinear_schema.mojo `xlinear_schema_finish`.",
   "estimators": [
     {
-      "name": "PoissonRegressor", "kind": 0, "role": "regressor", "python": "bindings/mojolearn/_linear_glm.py",
+      "name": "PoissonRegressor", "sklearn_tags": {"target_tags.positive_only": true}, "kind": 0, "role": "regressor", "python": "bindings/mojolearn/_linear_glm.py",
       "fit_missing_y": "TypeError: _GLMBase.fit() missing 1 required positional argument: 'y'",
       "doc": "Generalized linear model with a Poisson distribution and a log link.",
       "signature": ["*", "alpha", "fit_intercept", "solver", "max_iter", "tol", "warm_start", "verbose", "numeric_mode", "device"],
@@ -35,7 +35,7 @@
       ]
     },
     {
-      "name": "GammaRegressor", "kind": 1, "role": "regressor", "python": "bindings/mojolearn/_linear_glm.py",
+      "name": "GammaRegressor", "sklearn_tags": {"target_tags.positive_only": true}, "kind": 1, "role": "regressor", "python": "bindings/mojolearn/_linear_glm.py",
       "fit_missing_y": "TypeError: _GLMBase.fit() missing 1 required positional argument: 'y'",
       "fixture": "positive_y",
       "doc": "Generalized linear model with a Gamma distribution and a log link.",
@@ -499,7 +499,7 @@
       ]
     },
     {
-      "name": "IsotonicRegression", "kind": 14, "role": "regressor", "python": "bindings/mojolearn/_linear_isotonic.py",
+      "name": "IsotonicRegression", "sklearn_tags": {"input_tags.one_d_array": true, "input_tags.two_d_array": false}, "kind": 14, "role": "regressor", "python": "bindings/mojolearn/_linear_isotonic.py",
       "fixture": "one_feature",
       "doc": "Isotonic (monotonic) regression of one feature.",
       "signature": ["*", "y_min", "y_max", "increasing", "out_of_bounds", "numeric_mode"],

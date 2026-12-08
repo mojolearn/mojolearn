@@ -194,7 +194,7 @@
       ]
     },
     {
-      "name": "OneClassSVM",
+      "name": "OneClassSVM", "sklearn_tags": {"input_tags.sparse": true},
       "sparse": {"rule": "densify"},
       "kind": 2,
       "role": "outlier_detector",
@@ -324,7 +324,7 @@
       ]
     },
     {
-      "name": "KernelPCA",
+      "name": "KernelPCA", "sklearn_tags": {"input_tags.sparse": true},
       "sparse": {"rule": "densify"},
       "kind": 3,
       "role": "transformer",
@@ -493,7 +493,7 @@
       ]
     },
     {
-      "name": "AdditiveChi2Sampler",
+      "name": "AdditiveChi2Sampler", "sklearn_tags": {"input_tags.positive_only": true, "requires_fit": false},
       "sparse": {"rule": "densify"},
       "kind": 5,
       "role": "transformer",
@@ -735,7 +735,7 @@
       ]
     },
     {
-      "name": "KNNImputer",
+      "name": "KNNImputer", "sklearn_tags": {"input_tags.allow_nan": true},
       "sparse": {"rule": "densify"},
       "kind": 9,
       "role": "transformer",
