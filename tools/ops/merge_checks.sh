@@ -21,7 +21,6 @@
 #   keys      tools/gen_keys_table.py --check                   count = tables that differ
 #   imports   tools/ops/check_imports_defined.py ROOT           count = unresolved, new = not in
 #             (base tools/ops/check_imports_defined.base.txt)           the base
-#   status    tools/ops/python_out_of_core_status.py --check    count = rows that differ
 #   names     tools/ops/check_names_used_defined.py --base tools/ops/check_names_used_defined.base.txt
 #             --kinds acdef                                     count = findings not in the base
 #   hand      tools/ops/check_hand_numbers.py                   count = problems
@@ -57,7 +56,7 @@ logdir=$(cd "$1" && pwd)
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root" || exit 2
 
-names=(admitted pyfree keys imports status names hand adapter core capi pypi schema formats)
+names=(admitted pyfree keys imports names hand adapter core capi pypi schema formats)
 script_of() {
     # no associative arrays: macOS /bin/bash is 3.2
     case $1 in
@@ -65,7 +64,6 @@ script_of() {
         pyfree) echo tools/python_free_dirs.sh ;;
         keys) echo tools/gen_keys_table.py ;;
         imports) echo tools/ops/check_imports_defined.py ;;
-        status) echo tools/ops/python_out_of_core_status.py ;;
         names) echo tools/ops/check_names_used_defined.py ;;
         hand) echo tools/ops/check_hand_numbers.py ;;
         adapter) echo tools/ops/check_python_only_in_adapter.py ;;
@@ -86,7 +84,6 @@ run_one() {
         pyfree) bash tools/python_free_dirs.sh ;;
         keys) python3 tools/gen_keys_table.py --check ;;
         imports) python3 tools/ops/check_imports_defined.py "$root" ;;
-        status) python3 tools/ops/python_out_of_core_status.py --check ;;
         names) python3 tools/ops/check_names_used_defined.py --base tools/ops/check_names_used_defined.base.txt \
                    --kinds acdef ;;
         hand) python3 tools/ops/check_hand_numbers.py ;;
@@ -130,10 +127,6 @@ for name in "${names[@]}"; do
             extra=" new=$new"
             # the import check fails only on lines its base lacks (its raw rc is kept in the line)
             if [ "$rc" -le 1 ]; then failed=$(( new > 0 ? 1 : 0 )); fi
-            ;;
-        status)
-            count=$(sed -n 's/^[Cc]heck: \([0-9][0-9]*\) rows differ.*/\1/p' "$log" | head -n 1)
-            [ -z "$count" ] && [ "$rc" = 0 ] && count=0
             ;;
         names) count=$(sed -n 's/.*(not in base: \([0-9][0-9]*\)).*/\1/p' "$log" | tail -n 1) ;;
         hand) count=$(sed -n 's/^check_hand_numbers: .*, \([0-9][0-9]*\) problems.*/\1/p' "$log" | tail -n 1) ;;
