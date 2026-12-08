@@ -73,7 +73,7 @@ from survival.cox_tv import (
 # lane design-choices (decision 2): `cox_tv_concordance_device` is no longer imported here; the device fit writes the
 # start-stop concordance (COX_OUT_TV_CINDEX)
 from combat.combat_work import CombatSpec
-from combat.combat import CombatModel, combat_fit, combat_transform, COMBAT_SCALAR_WORDS
+from combat.combat import CombatModel, combat_fit, combat_transform_blocks, COMBAT_SCALAR_WORDS
 
 comptime BIOMED_KIND_COX_TV = 0
 comptime BIOMED_KIND_COMBAT = 1
@@ -465,26 +465,8 @@ def _combat_blocks(slot: _SlotPtr, mut model: CombatModel):
     slot[].fitted = True
 
 
-def _combat_model(slot: _SlotPtr) -> CombatModel:
-    """The fitted words TRANSFORM reads, back from the blocks (an IMPORT is a fit made elsewhere): the scalars, the
-    batches, var.pooled, the grand mean, B.hat, gamma.star, delta.star and the categorical levels. Once per transform
-    call; the blocks a transform never reads (gamma.hat, delta.hat, the priors, the feature positions and the training
-    rows' mod.mean, n x d) are not copied."""
-    var m = CombatModel()
-    m.scalars = slot[].blocks[0].copy()
-    m.d = Int(m.scalars[0])
-    m.b = Int(m.scalars[1])
-    m.q = Int(m.scalars[2])
-    m.n = Int(m.scalars[5])
-    m.batches = slot[].blocks[1].copy()
-    m.var_pooled = slot[].blocks[2].copy()
-    m.grand_mean = slot[].blocks[3].copy()
-    m.b_hat = slot[].blocks[4].copy()
-    m.gamma_star = slot[].blocks[5].copy()
-    m.delta_star = slot[].blocks[6].copy()
-    m.levels = slot[].blocks[14].copy()
-    m.level_counts = slot[].blocks[15].copy()
-    return m^
+# `_combat_model` (eight fitted blocks copied into a model at every transform call) is removed (lane design-choices,
+# decision 5): the transform reads the state's fitted blocks in place (combat/combat.mojo `combat_transform_blocks`).
 
 
 def _combat_transform_into(slot: _SlotPtr, call: _CallPtr) raises:
@@ -492,12 +474,12 @@ def _combat_transform_into(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("NotFittedError: This ComBat instance is not fitted yet. Call 'fit' first.")
     if not call[].x.dense_host(MEMBER_F32):
         raise Error("TypeError: a ComBat member reads the table as a dense host float32 view")
-    var model = _combat_model(slot)
     var spec = _combat_spec(slot)
-    if not call[].dst.dense_host(MEMBER_F32) or call[].dst.rows != call[].x.rows or call[].dst.cols != model.d:
+    var d = Int(slot[].blocks[0][0])  # the scalars' feature count (COMBAT_S_FEATURES)
+    if not call[].dst.dense_host(MEMBER_F32) or call[].dst.rows != call[].x.rows or call[].dst.cols != d:
         raise Error("member ABI: a ComBat transform writes rows x features float32 words")
-    combat_transform(model, spec, call[].x.data, call[].x.rows, call[].x.cols, call[].dst.data,
-                     call[].route.device == DEVICE_CPU)
+    combat_transform_blocks(slot[].blocks, spec, call[].x.data, call[].x.rows, call[].x.cols, call[].dst.data,
+                            call[].route.device == DEVICE_CPU)
 
 
 # ================================================================ export / import (both kinds)
