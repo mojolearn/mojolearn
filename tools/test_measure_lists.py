@@ -56,8 +56,29 @@ def test_core_is_the_paper_plus_one_race_per_family_and_inside_broad():
     assert [r["id"] for r in core if "paper" in r["reasons"]] == [i for i in live if i in planned]
     fams = [x for r in core for x in r["reasons"] if x.startswith("family:")]
     assert len(fams) == len(set(fams)), "one representative per family"
+    loops = [x for r in core for x in r["reasons"] if x.startswith("loop:")]
+    assert len(loops) == len(set(loops)), "one LOOP row per family"
     for r in core:
-        assert r["reasons"] in (["paper"],) or (len(r["reasons"]) == 1 and r["reasons"][0].startswith("family:")), r
+        assert r["reasons"] in (["paper"],) or (len(r["reasons"]) == 1 and r["reasons"][0].startswith(
+            ("family:", "loop:"))), r
+
+
+def test_loop_rows_time_one_call_on_the_tiny_tier():
+    """lane measure-lists (2026-12-08): every LOOP lane is a CORE row with a `loop:` reason, has an infer cell (the one
+    call, bench_board_algos.has_infer) on the tiny tier, and every CORE `loop:` row is a LOOP lane."""
+    P = plan()
+    A = P["planner"].ALGOS
+    F = A._EXTRA.FAM
+    loop_lanes = {slug for slug, s in F.LANES.items() if s["infer"] is not None}
+    assert len(loop_lanes) >= 12, loop_lanes
+    core = {r["id"]: r for r in TR.read_rows(CORE)}
+    loop_rows = {i for i, r in core.items() if any(x.startswith("loop:") for x in r["reasons"])}
+    assert loop_rows == {"algos/%s/synthetic/rows=full" % s for s in loop_lanes}
+    for slug in loop_lanes:
+        assert slug.startswith("loop-"), slug
+        assert A.has_infer(slug) and A.infer_call(slug) == F.LANES[slug]["infer_text"], slug
+        assert F.LANES[slug]["gen"] is F.gen_loop, slug
+    assert F.LOOP_ROWS == A.SUB["tiny"], "the LOOP lanes' fit rows are the algos tiny tier"
 
 
 def test_every_family_lane_is_planned_and_listed():
@@ -65,12 +86,14 @@ def test_every_family_lane_is_planned_and_listed():
     A = P["planner"].ALGOS
     F = A._EXTRA.FAM
     broad = set(ids(BROAD))
+    fast = set(ids(FAST))
     for slug in F.SLUGS:
         spec = A.LANES[slug]
         assert spec["kind"] == "extra" and spec["task"] == "fam", slug
         for ds in spec["datasets"]:
             rid = "algos/%s/%s/rows=full" % (slug, ds)
-            assert rid in broad, rid
+            # a fast-only lane (modes_only, 2026-12-08: seq-amp-fit) is listed in FAST, every other one in BROAD
+            assert rid in (fast if spec.get("modes_only") == ("fast",) else broad), rid
         for vendor in ("nvidia", "amd", "apple"):
             assert A.opponents(vendor, slug) == (), (slug, vendor)     # our arm only (AGENTS.md part 8)
         assert A.quality_kind(slug) in A.QUALITY_TEXT, slug
@@ -111,22 +134,37 @@ def _fast_routes():
     return out
 
 
+def _fast_only_ids():
+    """The rows of lanes the planner gives the fast mode only (modes_only, 2026-12-08): in FAST, in no identical list."""
+    A = plan()["planner"].ALGOS
+    return {"algos/%s/%s/rows=full" % (l, ds) for l, s in A.LANES.items() if s.get("modes_only") == ("fast",)
+            for ds in s["datasets"]}
+
+
 def test_fast_rows_are_broad_rows_with_route_reasons():
     rows = TR.read_rows(FAST)
     got = [r["id"] for r in rows]
     assert rows and len(got) == len(set(got)), "a race listed twice"
-    assert set(got) <= set(ids(BROAD)), sorted(set(got) - set(ids(BROAD)))
+    only = _fast_only_ids()
+    assert only and only <= set(got), sorted(only - set(got))
+    assert set(got) <= set(ids(BROAD)) | only, sorted(set(got) - set(ids(BROAD)) - only)
+    assert not only & set(ids(BROAD)), "a fast-only row in an identical list"
     assert all(TR.is_full(i) for i in got)
     assert all(r["new_s"] is None and r["prior_s"] is None for r in rows)
+    core = {r["id"]: r["reasons"] for r in TR.read_rows(CORE)}
     for r in rows:
-        assert r["reasons"] and all(x.startswith("fast:") for x in r["reasons"]), r
+        assert r["reasons"] and all(x.startswith(("fast:", "loop:", "fastonly:")) for x in r["reasons"]), r
+        if any(x.startswith("loop:") for x in r["reasons"]):
+            assert core.get(r["id"]) == r["reasons"], r                 # a LOOP row: the same row and reason in CORE
+        if any(x.startswith("fastonly:") for x in r["reasons"]):
+            assert r["id"] in only, r
 
 
 def test_every_fast_route_has_a_row_or_a_reason_why_not():
     with open(FAST) as fh:
         text = fh.read()
     comments = " ".join(ln for ln in text.splitlines() if ln.startswith("#"))
-    reasons = {x[len("fast:"):] for r in TR.read_rows(FAST) for x in r["reasons"]}
+    reasons = {x[len("fast:"):] for r in TR.read_rows(FAST) for x in r["reasons"] if x.startswith("fast:")}
     routes = _fast_routes()
     assert not sorted(n for n in routes if n not in reasons and n not in comments), "a fast route with no row"
     for name in reasons - routes:
