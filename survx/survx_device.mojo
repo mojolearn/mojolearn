@@ -63,7 +63,7 @@ from survx.aft_newton import (
 )
 from survx.aft import (
     AftFit, AftPrepared, aft_state_init, aft_finish, aft_param_count, aft_width, aft_who, aft_publish, RUN_AFT_FIT,
-    FW_LEN, FW_KIND, FW_N, FW_P, FW_X, FW_T, FW_D, FW_WT, FW_PEN, FW_PREC, FW_RPREC, FW_MAXSTEPS,
+    FW_LEN, FW_KIND, FW_N, FW_P, FW_X, FW_T, FW_D, FW_WT, FW_PEN, FW_PREC, FW_RPREC, FW_MAXSTEPS, FW_INIT,
 )
 from survx.reads import (
     READ_AFT, READ_CSH, READ_FG, READ_AJ, R_LEN, R_OP, R_M, R_P, R_NT, R_KIND, R_READ, R_K, R_WHICH, R_NB, R_EPS,
@@ -483,14 +483,14 @@ struct DeviceAftFit(Movable):
 
 
 def aft_newton_device(mut f: DeviceAftFit, prep: AftPrepared, penalty: Float64, precision: Float64,
-                      r_precision: Float64, max_steps: Int, who: String) raises -> AftFit:
+                      r_precision: Float64, max_steps: Int, who: String, init_addr: Int = 0) raises -> AftFit:
     """survx/aft.mojo `aft_newton_host` on the device: the same bodies (survx/aft_newton.mojo) as one-thread
     kernels over the device state, the rows and sums at b or cb; one two-word read per evaluation (the flag and the
     line search's accepted word); the final state comes back once for the P x P finish."""
     var ctx = f.ctx
     var big_p = f.big_p
     var p = f.p
-    var state = aft_state_init(prep, f.kind, p, penalty, precision, r_precision, f.width)
+    var state = aft_state_init(prep, f.kind, p, penalty, precision, r_precision, f.width, init_addr)
     ctx.enqueue_copy(dst_buf=f.ns, src_ptr=MutPointer[UInt64, MutUntrackedOrigin](
         unsafe_from_address=Int(state.unsafe_ptr())))
     var ns = f.ns.unsafe_ptr()
@@ -537,7 +537,8 @@ def aft_fit_device_run(address: Int, count: Int) raises:
     var ctx = process_ctx[_SURVX_DEVCTX_SLOT]()
     var f = DeviceAftFit(ctx, kind, n, p, F64P(unsafe_from_address=r[FW_D]), F64P(unsafe_from_address=r[FW_WT]))
     var prep = f.prepare(F64P(unsafe_from_address=r[FW_X]), F64P(unsafe_from_address=r[FW_T]), who)
-    var fit = aft_newton_device(f, prep, mul(penalizer, prep.total), precision, r_precision, r[FW_MAXSTEPS], who)
+    var fit = aft_newton_device(f, prep, mul(penalizer, prep.total), precision, r_precision, r[FW_MAXSTEPS], who,
+                                r[FW_INIT])
     aft_publish(fit, r, aft_param_count(kind, p), p)
     _ = f^
     _ = prep^

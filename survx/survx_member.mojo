@@ -46,7 +46,8 @@ THE OPTION WORDS (the pack words of core/schema/survx.json):
   CauseSpecificCox fit: [0] event_observed count, [1] weights form, [2] count, [3] entry form, [4] count, [5..9]
     fit_options, [10] robust, [11] event_observed form. predict_cumulative_incidence: [0] times count, [1] times
     value, [2] event_of_interest form, [3] its value, [4] times form.
-  AFT fit: [0] event_observed count, [1] weights form, [2] count, [3..6] fit_options, [7] event_observed form. The
+  AFT fit: [0] event_observed count, [1] weights form, [2] count, [3..6] fit_options, [7] initial_point form, [8] its
+    count, [9] event_observed form (fast-kernels2: initial_point packed; was [7] event_observed form). The
     curves: [0] times count, [1] times value, [2] times form; predict_percentile [0] p.
   Forest predict_cumulative_hazard_function / predict_survival_function: [0] return_array.
 
@@ -113,8 +114,9 @@ from survx.aft import aft_has_scale
 from survx.aft_run import (
     aft_who, aft_check_durations, aft_check_rows, aft_check_events, aft_check_options, aft_fit_words, aft_summary,
     aft_aic, aft_bic, aft_coef_count, aft_log_scale, aft_curve_read, aft_check_quantile, aft_read_width,
-    aft_read_words, aft_location_name, aft_ancillary_name,
+    aft_read_words, aft_location_name, aft_ancillary_name, aft_check_initial_point,
 )
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from survx.cr_run import (
     survx_check_count, survx_check_codes, survx_check_cause, survx_cause_code, survx_cause_list, survx_check_subjects,
     survx_check_columns, survx_sorted_times, survx_words_copy, aj_check_jitter, aj_check_count, aj_check_entry,
@@ -838,10 +840,20 @@ def _aft_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var alpha = slot[].params[1]
     var penalizer = slot[].params[2]
     var opts = surv_options(call)
-    var tails: List[Int] = [0, 2]
+    # fast-kernels2 (2026-12-07): initial_point is the third array param ([7] its form, [8] its count); the
+    # event_observed form moved to [9], the highest word, written by the first array param (core/schema/survx.json)
+    var tails: List[Int] = [0, 2, 8]
     opts.begin(tails)
-    var ev = opts.tail(7, 0, -1)
+    var ev = opts.tail(9, 0, -1)
     var wt = opts.tail(1, 2, -1)
+    var ip = opts.tail(7, 8, -1)
+    var init_addr = 0
+    if ip.given():
+        # an identical library refuses it in the door's words (identical unchanged); a fast one starts there
+        comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+            aft_check_initial_point(True, who)
+        else:
+            init_addr = Int(ip.ptr())
     var n = surv_durations(call[].y, who)
     var dur = F64P(unsafe_from_address=call[].y.data)
     aft_check_durations(dur, n, who)
@@ -850,6 +862,18 @@ def _aft_fit(slot: _SlotPtr, call: _CallPtr) raises:
         var shape = surv_matrix(call[].x, who)
         aft_check_rows(shape[0], n, who)
         p = shape[1]
+    if init_addr != 0:
+        # fast-kernels2: one start word per parameter (the p standardized slopes, the intercept, then the log
+        # scale s for the two-parameter models), each finite
+        var want = aft_param_count(model, p)
+        if ip.count != want:
+            raise Error("ValueError: " + who + ": initial_point must hold " + String(want) + " values (the "
+                        + String(p) + " standardized slopes, the intercept" + (", the log scale" if want > p + 1 else "")
+                        + "), got " + String(ip.count))
+        for k in range(want):  # small-loop(P: the start's parameters, once per fit)
+            var v0 = ip.ptr()[k]
+            if v0 != v0 or v0 - v0 != 0.0:
+                raise Error("ValueError: " + who + ": initial_point must be finite")
     if ev.given():
         surv_events(ev, n, who)
     aft_check_events(ev.ptr(), ev.given(), n, who)
@@ -878,7 +902,8 @@ def _aft_fit(slot: _SlotPtr, call: _CallPtr) raises:
         wt_ptr = wt.ptr()
     var fit = AftFit()
     if call[].on_cpu():
-        fit = aft_fit(model, x_ptr, n, p, dur, ev_ptr, wt_ptr, penalizer, precision, r_precision, max_steps, who)
+        fit = aft_fit(model, x_ptr, n, p, dur, ev_ptr, wt_ptr, penalizer, precision, r_precision, max_steps, who,
+                      init_addr)
     else:
         var big_p_run = aft_param_count(model, p)
         var o_params = List[Float64](length=big_p_run, fill=0.0)
@@ -891,7 +916,7 @@ def _aft_fit(slot: _SlotPtr, call: _CallPtr) raises:
         var words = aft_fit_words(model, n, p, x_ptr, dur, ev_ptr, wt_ptr, penalizer, precision, r_precision,
                                   max_steps, Int(o_params.unsafe_ptr()), Int(o_var.unsafe_ptr()),
                                   Int(o_grad.unsafe_ptr()), Int(o_mean.unsafe_ptr()), Int(o_std.unsafe_ptr()),
-                                  Int(o_timeline.unsafe_ptr()), Int(o_scalars.unsafe_ptr()))
+                                  Int(o_timeline.unsafe_ptr()), Int(o_scalars.unsafe_ptr()), init_addr)
         _device_run(call, Int(words.unsafe_ptr()), FW_LEN)
         _ = len(words)
         fit = aft_read_back(o_params, o_var, o_grad, o_mean, o_std, o_timeline, o_scalars, big_p_run, p)
