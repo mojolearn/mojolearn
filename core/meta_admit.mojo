@@ -534,6 +534,7 @@ def meta_admit_encode_outputs(y: MemberMatrix, name: String, mut fit: MetaAdmitF
     _ = len(column)
     # the outputs x rows table, written column-major as rows x outputs: element (i, j) at codes[i * outputs + j]
     fit.codes = List[Int32](unsafe_uninit_length=max(rows * outputs, 1))
+    fit.codes[0] = Int32(0)  # the placeholder word at zero rows is defined; otherwise member_convert overwrites it
     member_convert(Int(table.unsafe_ptr()), MEMBER_I32, rows, Int(fit.codes.unsafe_ptr()), MEMBER_I32, outputs, rows,
                    True)
     _ = len(table)
