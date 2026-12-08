@@ -1415,6 +1415,11 @@ struct SchemaAttribute(Copyable, Movable):
     # `aK.none_sentinel = <int>`
     var has_none_sentinel: Bool
     var none_sentinel: Int
+    # lane parity-large-c (G18, the rank-4 CNN attributes): the export block whose float64 words are this attribute's
+    # FULL shape for this state (-1: the static rank's answer). Conv2d weight_ (out, in / groups, kh, kw), a pool's
+    # indices_ in the last forward's shape: core/member_schema_run.mojo `schema_attribute_shape` answers [rank, e0 ..]
+    # with up to eight extents (the C entry copies the ones its ABI holds). GEN: "shape_block" (WIRING)
+    var shape_block: Int
 
     def __init__(out self, var name: String, source: Int, block: Int, index: Int, rank: Int, dtype: Int):
         self.name = name^
@@ -1448,6 +1453,7 @@ struct SchemaAttribute(Copyable, Movable):
         self.none_negative = False
         self.has_none_sentinel = False
         self.none_sentinel = -1
+        self.shape_block = -1
 
 
 # TOMBSTONE (lane W1C-CORE, M-DIGEST's owed deletion): spec C45's schema digest (SCHEMA_DIGEST_*, SchemaDigestItem,

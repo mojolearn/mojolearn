@@ -1515,9 +1515,55 @@ def _config_pair(slot: _SlotP, which: Int) raises -> MemberMatrix:
     raise Error("AttributeError: '" + nn_cnn_class_name(kind) + "' object has no attribute '" + names[which] + "'")
 
 
+#: lane parity-large-c (G18, the rank-4 attributes): the FULL shape of array block i (FAMILY + i) at FAMILY + 50 + i,
+#: and Conv1d's weight1d_ (out, in / groups, k) at FAMILY + 49, as float64 extents, read BY NAME only (the schema's
+#: "shape_block": core/member_schema_run.mojo `_shape_of_block`), as origin/main's doors shaped the arrays
+#: (bindings/xcnn_conv_native_door.mojo:207-215: weights (out, in / groups, kh, kw), Conv1d weight1d_ rank 3;
+#: xcnn_pool_native_door.mojo:736: indices_ / mask_ in the forward's shape). The array blocks stay 2-D (same words).
+comptime NN_CNN_B_WEIGHT1D_SHAPE = 49
+comptime NN_CNN_B_SHAPE_OF = 50
+
+
+def _shape_of(slot: _SlotP, index: Int) raises -> MemberMatrix:
+    """The extents of array block `index` (or -1: Conv1d's weight1d_) as a 1 x r float64 view of `slot[].scalars`
+    (refreshed here). Once per shape read."""
+    var kind = slot[].kind
+    var dims = List[Int]()
+    if kind == NN_CNN_CONV2D or kind == NN_CNN_CONV1D:
+        ref c = slot[].conv
+        if index == -1:
+            dims = [c.outc, c.inc // c.groups, c.kw]
+        elif index == 0 or index == 2:
+            dims = [c.outc, c.inc // c.groups, c.kh, c.kw]
+        else:
+            dims = [c.outc]
+    elif kind >= NN_CNN_MAXPOOL2D and kind <= NN_CNN_AVGPOOL1D:
+        dims = slot[].pool.idx_shape.copy()
+    elif kind == NN_CNN_ADAPTIVE_AVG or kind == NN_CNN_ADAPTIVE_MAX:
+        dims = slot[].adaptive.idx_shape.copy()
+    elif kind == NN_CNN_DROPOUT2D:
+        dims = slot[].drop.mask_shape.copy()
+    else:
+        raise Error("member ABI: a " + nn_cnn_class_name(kind) + " member has no shape block for array " + String(index))
+    if len(dims) == 0:
+        raise Error("member ABI: a " + nn_cnn_class_name(kind) + " array " + String(index) + " has no shape yet")
+    var words = List[Float64](capacity=len(dims))
+    for k in range(len(dims)):  # small-loop(the extents: at most four)
+        words.append(Float64(dims[k]))
+    slot[].scalars = words^
+    return MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
+
+
 def _export(slot: _SlotP, call: _CallP) raises:
     var block = call[].block
     var count = _block_count(slot)
+    if (block >= MEMBER_BLOCK_FAMILY + NN_CNN_B_WEIGHT1D_SHAPE and block < MEMBER_BLOCK_FAMILY + NN_CNN_B_SHAPE_OF + 8
+            and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0):
+        var at = block - MEMBER_BLOCK_FAMILY
+        call[].dst = _shape_of(slot, -1 if at == NN_CNN_B_WEIGHT1D_SHAPE else at - NN_CNN_B_SHAPE_OF)
+        call[].block = block
+        call[].out_cols = count
+        return
     if (block >= MEMBER_BLOCK_FAMILY + NN_CNN_B_KERNEL_SIZE and block <= MEMBER_BLOCK_FAMILY + NN_CNN_B_PADDING
             and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0):
         call[].dst = _config_pair(slot, block - MEMBER_BLOCK_FAMILY - NN_CNN_B_KERNEL_SIZE)

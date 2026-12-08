@@ -474,6 +474,12 @@ def schema_attribute_shape(plan: MemberPlan, record: MemberSchemaRecord, state: 
     state's n_features_in_ (the fitted shape's features), refused in words when cols is not a multiple of f. Once per
     shape read."""
     var read = schema_attribute_read(plan, record, state, e, which)
+    if e.attributes[which].shape_block >= 0 and not read.none and read.rows * read.cols > 0:
+        # lane parity-large-c (G18): the state's own FULL shape of the attribute (SchemaAttribute.shape_block: Conv2d
+        # weight_ (out, in / groups, kh, kw), a pool's indices_ in the last forward's shape), as origin/main's layer
+        # doors shaped those arrays (bindings/xcnn_conv_native_door.mojo:207-215, xcnn_pool_native_door.mojo:736):
+        # one export of a few float64 words, checked against the read's element count. Once per shape read
+        return _shape_of_block(plan, state, e, which, read.rows * read.cols)
     var rank = schema_attribute_rank(record, e.attributes[which])
     var answer: List[Int] = [rank, 0, 0, 0]
     if rank == 1:
@@ -489,6 +495,32 @@ def schema_attribute_shape(plan: MemberPlan, record: MemberSchemaRecord, state: 
         answer[1] = read.rows
         answer[2] = f
         answer[3] = read.cols // f
+    return answer^
+
+
+def _shape_of_block(plan: MemberPlan, state: Int, e: SchemaEstimator, which: Int, count: Int) raises -> List[Int]:
+    """[rank, e0, .., e_{rank-1}] from the export block `shape_block` of attribute `which` (its float64 extents, at
+    most eight), refused in words when their product is not the attribute's `count` elements. Once per shape read."""
+    ref a = e.attributes[which]
+    var call = MemberCall(plan.route, state)
+    call.block = a.shape_block
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+    var v = call.dst
+    var n = v.rows * v.cols
+    if v.dtype != MEMBER_F64 or n < 1 or n > 8 or (v.rows > 1 and v.stride != v.cols):
+        raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + "'s shape block is not 1 .. 8 float64 "
+            + "extents")
+    var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=v.data + v.offset * v.stride * 8)
+    var answer = List[Int](capacity=n + 1)
+    answer.append(n)
+    var product = 1
+    for k in range(n):  # small-loop(the extents: at most eight)
+        var extent = Int(words[k])
+        answer.append(extent)
+        product *= extent
+    if product != count:
+        raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " holds " + String(count)
+            + " values, its shape block says " + String(product))
     return answer^
 
 
