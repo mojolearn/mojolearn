@@ -28,7 +28,7 @@
       "outputs": [
         {"name": "product", "kind": "array", "dtype": "F32", "shape": "[m,n]", "pack": {"address": 9}, "doc": "The (m, n) float32 result."}
       ],
-      "conformance": {"refusal": {"param": "activation", "kind": "str", "value": "relu", "text": "mojolearn.linalg_fast.matmul_fused: activation must be None, 'silu' or 'gelu', got 'relu'"}, "verify_none": "Its kernel is the Apple fast simdgroup GEMM of a build with the fused-epilogue arm, with no identity claim; every identical library refuses it, and the core verify runs identical libraries only, so it has no lane."}}
+      "conformance": {"refusal": {"param": "activation", "kind": "str", "value": "relu", "text": "mojolearn.linalg_fast.matmul_fused: activation must be None, 'silu' or 'gelu', got 'relu'"}, "verify_none": "Its kernel is the Apple fast simdgroup GEMM of a build with the fused-epilogue arm, with no identity claim; every identical library refuses it, and the core verify runs identical libraries only, so it has no lane."}
     },
     {
       "name": "has_fused",
@@ -113,7 +113,7 @@
       "outputs": [
         {"name": "product", "kind": "array", "dtype": "F32", "shape": "[m,n]", "pack": {"address": 9}, "doc": "The (m, n) float32 product."}
       ],
-      "conformance": {"refusal": {"param": "out", "kind": "int", "value": 1, "text": "TypeError: mojolearn core C API: matmul_bf16(): out is the dst of the output 'product' (pass it among the dsts of mojolearn_function_call), not a value"}, "verify_none": "A fast-only Apple GPU BF16 kernel with no identity claim (modes ['fast']), and the core verify runs identical libraries only, so it has no lane."}}
+      "conformance": {"refusal": {"param": "out", "kind": "int", "value": 1, "text": "TypeError: mojolearn core C API: matmul_bf16(): out is the dst of the output 'product' (pass it among the dsts of mojolearn_function_call), not a value"}, "verify_none": "A fast-only Apple GPU BF16 kernel with no identity claim (modes ['fast']), and the core verify runs identical libraries only, so it has no lane."}
     }
   ]
 }
