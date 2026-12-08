@@ -158,6 +158,7 @@ from sequence.xseq_neural_run import XseqNeuralEntry, xseq_neural_run_call
 from sequence.neural_model_dispatch import MODEL_IMPORT_PARAMS, MODEL_EXPORT_PARAMS
 from sequence.perf3_seq_resident_words import seq_resident_token, seq_resident_owner_died
 from sequence.sequential_checkpoint_run import _quote
+from autograd.model import FS_AMP  # lane mixed-precision: the scaler's training-state words
 from sequence.sequential_member_args import (
     SeqArray, seq_array, seq_array_key, seq_cast_kind, seq_array_cast_in, seq_array_dims_into, seq_array_f32_into,
     seq_array_i32_into, seq_value_kind, seq_value_none, seq_value_int, seq_value_float, seq_value_truthy,
@@ -221,7 +222,10 @@ comptime _BLOCK_W = MEMBER_BLOCK_FAMILY + 5
 comptime _BLOCK_LOOP_MS = MEMBER_BLOCK_FAMILY + 6
 comptime _BLOCK_LAYERS = MEMBER_BLOCK_FAMILY + 7
 comptime _BLOCK_VAL_CURVE = MEMBER_BLOCK_FAMILY + 8
-comptime _BLOCKS = 10
+# lane mixed-precision: grad_scaler_state_, torch's GradScaler.state_dict() values as float64 [scale, growth_factor,
+# backoff_factor, growth_interval, _growth_tracker] of the last fit or step compiled with grad_scaler=True
+comptime _BLOCK_AMP = MEMBER_BLOCK_FAMILY + 9
+comptime _BLOCKS = 11
 #: the IMPORT block of a model file's bytes (mojolearn_model_load)
 comptime SEQ_BLOCK_CHECKPOINT = MEMBER_BLOCK_FAMILY + 32
 # ---- the admit methods' queries (module note)
@@ -321,6 +325,8 @@ struct SeqMemberSlot(Copyable, Movable, Defaultable):
     var loop_ms: List[Float64]
     var scalars: List[Float64]
     var layer_words: List[Float64]
+    # lane mixed-precision: the grad_scaler_state_ block's words (filled at its export)
+    var amp_out: List[Float64]
     # the resident weight block (module note): `token` names the current params; `named` a predict named it
     var token: Int
     var named: Bool
@@ -390,6 +396,7 @@ struct SeqMemberSlot(Copyable, Movable, Defaultable):
         self.loop_ms = List[Float64]()
         self.scalars = List[Float64]()
         self.layer_words = List[Float64]()
+        self.amp_out = List[Float64]()
         self.token = 0
         self.named = False
         self.session_token = 0
@@ -429,7 +436,8 @@ struct SeqMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[SeqMemberStore, "MojolearnSequentialMemberStoreV2", 2]  # V2 (leftovers3): lm_dims
+# V2 (leftovers3): lm_dims; V3 (lane mixed-precision): amp_out
+comptime _STORE = SharedSlot[SeqMemberStore, "MojolearnSequentialMemberStoreV3", 3]
 comptime _SlotP = MutPointer[SeqMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -3183,6 +3191,20 @@ def _export(slot: _SlotP, call: _CallP) raises:
     elif block == _BLOCK_LOOP_MS:
         slot[].loop_ms = fit_loop_ms_words(slot[].loop)
         call[].dst = MemberMatrix(Int(slot[].loop_ms.unsafe_ptr()), 1, len(slot[].loop_ms), MEMBER_F64)
+    elif block == _BLOCK_AMP:
+        # lane mixed-precision: the scaler's state from the training state (autograd/model.mojo FS_AMP) and
+        # compile's factors (the session's state settles first, as every other read of the state does)
+        _settle(slot, _entry(call))
+        var amp_at = seq_compile_amp_at(slot[].compiled)
+        if (amp_at < 0 or slot[].compiled[amp_at + 2] != 1.0 or len(slot[].fit_state) != FIT_STATE_WORDS
+                or slot[].fit_state[FS_AMP] != 1):
+            raise Error("AttributeError: 'Sequential' object has no attribute 'grad_scaler_state_' (compile with "
+                + "grad_scaler=True and fit or train_step first)")
+        ref c = slot[].compiled
+        ref s = slot[].fit_state
+        slot[].amp_out = [Float64(bitcast[DType.float32](UInt32(s[FS_AMP + 1] & Int64(0xFFFFFFFF)))),
+                          c[amp_at + 4], c[amp_at + 5], c[amp_at + 6], Float64(s[FS_AMP + 2])]
+        call[].dst = MemberMatrix(Int(slot[].amp_out.unsafe_ptr()), 1, len(slot[].amp_out), MEMBER_F64)
     else:
         raise Error("member ABI: a Sequential member has no block " + String(block))
     call[].block = block
