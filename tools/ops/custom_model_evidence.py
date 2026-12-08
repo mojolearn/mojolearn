@@ -1,47 +1,82 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE CUSTOM-MODEL EVIDENCE (lane custom-evidence; Andrew, 2026-12-07: the paper's custom-model records regenerated
-from the core, through the C interface, and kept in the repository with the commit they ran on). Ad hoc and run by
-hand: it is not part of `python -m mojolearn verify`, the release gate, merge_checks, the push hooks or CI, and
-changes none of them. What the record is and how to regenerate it: verification/records/custom_models/latest/README.md.
-An evidence test (verification/EVIDENCE.md; front door `tools/ops/evidence.py run custom-models`): the stamp, the
-host and library probes and the one-copy record are tools/ops/evidence_record.py's, the compare
-tools/ops/xlang_identity.py's (one implementation each).
+from the core, through the C interface, and kept in the repository with the commit they ran on; lane custom-evidence2,
+2026-12-08: the record is held sentence by sentence against the paper's section 6.2 and Appendix C.4, with the six
+REAL pretrained models). Ad hoc and run by hand: it is not part of `python -m mojolearn verify`, the release gate,
+merge_checks, the push hooks or CI, and changes none of them. What the record is and how to regenerate it:
+verification/records/custom_models/latest/README.md. An evidence test (verification/EVIDENCE.md; front door
+`tools/ops/evidence.py run custom-models`): the stamp, the host and library probes and the one-copy record are
+tools/ops/evidence_record.py's, the compare tools/ops/xlang_identity.py's (one implementation each).
+
+TWO TIERS (tests/custom_models/cases.json "tier"): "smoke", the committed tiny models with the pretrained networks'
+operators and the trained custom models (seconds; a pre-check), and "pretrained", the six networks of Appendix C.4
+(MNIST-12, MobileNet V3 Small, ResNet-18, ResNet-50, SmolLM2-135M, SqueezeNet 1.1). No pretrained file is uploaded
+anywhere or committed: each is FETCHED from its own published location by the pinned URL and SHA-256 of the cases
+file's "pretrained" table into --models-dir (default $XDG_CACHE_HOME or ~/.cache, /mojolearn-evidence/custom_models),
+a checksum that differs is refused in words, and the file the product imports (ONNX, opset 13 or later: the only
+format import_model takes) is prepared from it once by tests/custom_models/export_pretrained.py (the ONNX zoo files
+converted to opset 13; the PyTorch ones exported with torch.onnx.export) and checked against its own pinned SHA-256.
+
+    python3 tools/ops/custom_model_evidence.py pin [--model <id>[,<id>]] [--models-dir <dir>] [--repin]
+        fetches each pretrained model's published files, prints url / bytes / SHA-256, prepares the imported file,
+        and writes every value still null (the REQUIRED ones) into tests/custom_models/cases.json for the orchestrator
+        to commit. A value already pinned that the fetch does not reproduce is refused in words (--repin replaces the
+        PREPARED file's values only, when the exporter's version changed on purpose; a source checksum is never
+        replaced). Needs onnx, torch, torchvision and transformers in the evidence's environment (never the product's).
+
+    python3 tools/ops/custom_model_evidence.py fetch [--model ...] [--models-dir <dir>]
+        the same fetch and preparation on a machine that runs the evidence: every pin is required (a null one is
+        refused: run `pin` first), every checksum must be the pinned one; <models-dir>/<id>.prepared.json records
+        what was prepared (url, bytes, SHA-256 of each source file; the prepared file's SHA-256, opset, operators and
+        the exporter's package versions).
 
     python3 tools/ops/custom_model_evidence.py run --device cpu|metal|sm_80|sm_89|gfx942 --out <dir> [--peer <dir>]
-        runs every case of tests/custom_models/cases.json against the column's core library (MOJOLEARN_LIB_DIR,
-        default build/capi; lib<mojolearn_core | mojolearn_core_<device>_identical>) through the Python-over-C adapter
+                                                   [--tier smoke|pretrained|all] [--models-dir <dir>]
+        runs the tier's cases (default all) against the column's core library (MOJOLEARN_LIB_DIR, default build/capi;
+        lib<mojolearn_core | mojolearn_core_<device>_identical>) through the Python-over-C adapter
         (python_capi/mojolearn_capi), one process per case (tests/custom_models/run_cases.py; case (c)'s Sequential is
         trained from its recipe by the core's runner, verify_recipe, which also saves it: lane recipe-core), and writes
         <dir>/rows.jsonl (one row per case and output: the core's digest, or the core's verdict) and <dir>/box.json
-        (the commit, the library's file, SHA-256, ABI version and schema hash, the committed models' SHA-256, the host,
-        OS, CPU, GPU and driver). The models the cases save, with the sidecars the core wrote beside them, stay in
-        <dir>/raw/models/ (never committed). --peer <dir> is another machine's run directory: its saved Program and
-        Sequential checkpoint are verified here by the core's verify_model against the sidecars that machine wrote
-        (the peer_* cases; without --peer they are recorded as skipped). Complete logs: <dir>/logs/. stdout: one line
-        per case and one summary line. rc 0 when every case ran or was skipped, 1 when one failed, 2 on a refused
-        argument or a missing library.
+        (the stamp: commit, library file, SHA-256, ABI version and schema hash, host, OS, CPU and its architecture,
+        the column label (cpu-aarch64 / cpu-x86_64 on the CPU), GPU and driver; the committed inputs' and models'
+        SHA-256; each pretrained model's provenance). A pretrained case runs only when its pins are filled and its
+        prepared file in --models-dir has the pinned SHA-256 (else rc 2, in words). The models the cases save, with
+        the sidecars the core wrote beside them, stay in <dir>/raw/models/ (never committed). --peer <dir> is ANOTHER
+        COLUMN's run directory (any pair: save on A, reload on B; copy A's whole run directory to B): its saved
+        programs and checkpoint are verified here by the core's verify_model against the sidecars A wrote, and each
+        peer row names the saving column (A's) and the reloading column (this run's), with both output digests.
+        Complete logs: <dir>/logs/. rc 0 when every case ran or was skipped, 1 when one failed, 2 on a refusal.
 
     python3 tools/ops/custom_model_evidence.py compare <dir> [<dir> ...] [--write <record_dir>]
         joins the runs of any number of machines into ONE record directory, overwritten by each comparison (default
-        verification/records/custom_models/latest; its README.md is kept): table.md (one row per case and output, one
-        column per device, MATCH or DIFFER; a verdict row shows the core's verdict), table.json (the digests, the
-        commit, the library version and the date) and each run's rows.jsonl and box.json. rc 1 when an output has two
-        digests among its ok cells, fewer than two ok cells, a verdict that is not MATCH, a missing or failed cell, or a
-        run whose case failed; rc 0 otherwise.
+        verification/records/custom_models/latest; its README.md is kept): table.md / table.json (one row per case
+        and output, one column per device column, MATCH or DIFFER; a verdict row shows the core's verdict), each run's
+        rows.jsonl and box.json, and the section record (evidence_record.write_record: record.json, cases.jsonl, and
+        claims.md): one row per sentence of section 6.2 (the claim, the cases that back it, the columns present,
+        MATCH / DIFFER / NOT RUN) and one row per model as Appendix C.4 lists them (source, SHA-256, operators, the
+        digest per column). rc 1 when an output has two digests among its ok cells, fewer than two ok cells, a verdict
+        that is not MATCH, a missing or failed cell, or a run whose case failed; rc 0 otherwise.
 
-PARALLEL PLAN (AGENTS.md hard rules): the unit is a CASE (its own process: one library load, a few small calls, its
-digests); the cases are independent and run side by side, workers = min(the cores this process may use, the cases),
-capped by MOJOLEARN_TEST_WORKERS when it is set (the laptop sets 4). On a GPU column the cases' device work meets at
-the core's device lock, their host work stays parallel. Each case takes seconds (light fixtures: a few hundred rows,
-32 x 32 images, 16 tokens).
+PARALLEL PLAN (AGENTS.md hard rules): the unit is a CASE (its own process: one library load, its model, its digests)
+in `run`, and a MODEL in `pin` / `fetch` (its downloads and its export). The units are independent and run side by
+side: workers = min(the cores this process may use, the units), capped by MOJOLEARN_TEST_WORKERS when it is set (the
+laptop sets 4), and held within the host's memory: each unit takes its "mem_mb" (the pretrained table's, from the
+0.8.54 record's measured device memory with headroom; a smoke case 500) from a budget of 80 percent of the host's
+memory, and waits while the budget is spent. On a GPU column the cases' device work meets at the core's device lock
+and their host work stays parallel; none of the six needs a whole GPU (the largest, SmolLM2-135M, took 2.5 GB), and a
+model marked "alone": true in the table would run by itself after the others. The SHA-256 checks of the prepared files
+run side by side too.
 """
 import argparse
 import concurrent.futures
+import hashlib
 import json
 import os
 import socket
 import sys
+import threading
 import time
+import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -52,11 +87,16 @@ ROOT = er.ROOT
 BASE = ROOT / "tests/custom_models"
 CASES = BASE / "cases.json"
 RUNNER = BASE / "run_cases.py"
+EXPORTER = BASE / "export_pretrained.py"
 RECORD = ROOT / "verification/records/custom_models/latest"
+MODELS_DIR = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "mojolearn-evidence" / "custom_models"
 ADAPTER = "python-capi"
 MODE = "identical"
 VERDICT_KINDS = ("verdict", "own_verdict")
+TIERS = ("smoke", "pretrained")
 TOOL = "tools/ops/custom_model_evidence.py"
+SMOKE_MEM_MB = 500
+CLAIMS_MD = "claims.md"
 
 
 def load_cases(path=CASES):
@@ -78,14 +118,255 @@ def verdict_pairs(spec):
     return {(cid, name) for cid, name, kind in outputs_of(spec) if kind in VERDICT_KINDS}
 
 
-def committed_files(spec):
-    """{path: SHA-256} of the files the cases read: the arrays and the imported models (provenance in box.json)."""
-    files = {a["file"] for a in spec["arrays"].values()} | {c["model"] for c in spec["cases"] if c["kind"] == "onnx"}
+def committed_files(spec, cases):
+    """{path: SHA-256} of the committed files the cases read: the arrays and the committed models (provenance in
+    box.json; the pretrained files' provenance is `pretrained_provenance`)."""
+    files = {a["file"] for a in spec["arrays"].values()} | {c["model"] for c in cases if c["kind"] == "onnx"}
     out = {}
     for f in sorted(files):
         p = ROOT / f
         out[f] = er.sha256_file(p) if p.is_file() else None
     return out
+
+
+# ---- the memory budget of the parallel plan
+
+
+class Budget:
+    """MB of host memory the side-by-side units may hold at once: a unit takes its mem_mb (never more than the whole
+    budget, so a large unit runs alone rather than never) and gives it back when its process ends."""
+
+    def __init__(self, total_mb):
+        self.total = max(1, int(total_mb))
+        self.free = self.total
+        self.cv = threading.Condition()
+
+    def take(self, mb):
+        mb = max(1, min(int(mb), self.total))
+        with self.cv:
+            while self.free < mb:
+                self.cv.wait()
+            self.free -= mb
+        return mb
+
+    def give(self, mb):
+        with self.cv:
+            self.free += mb
+            self.cv.notify_all()
+
+
+def host_budget():
+    total = er.memory_mb()
+    return Budget(total * 0.8 if total else 1 << 30)
+
+
+def mem_of(spec, case):
+    if case["kind"] == "pretrained":
+        return spec["pretrained"][case["model"]].get("mem_mb") or SMOKE_MEM_MB
+    return SMOKE_MEM_MB
+
+
+def alone(spec, case):
+    return case["kind"] == "pretrained" and bool(spec["pretrained"][case["model"]].get("alone"))
+
+
+def parallel(units, fn, budget, mem, solo=lambda u: False, workers=None):
+    """fn(unit) for every unit side by side within `budget` (mem(unit) MB each), then the `solo` ones one at a time;
+    yields (unit, result) as each finishes."""
+    shared = [u for u in units if not solo(u)]
+    n = workers or er.workers(max(1, len(shared)))[0]
+
+    def held(u):
+        mb = budget.take(mem(u))
+        try:
+            return fn(u)
+        finally:
+            budget.give(mb)
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=n) as pool:
+        futures = {pool.submit(held, u): u for u in shared}
+        for fut in concurrent.futures.as_completed(futures):
+            yield futures[fut], fut.result()
+    for u in units:
+        if solo(u):
+            yield u, fn(u)
+
+
+# ---- the pretrained files: pin, fetch, check
+
+
+def required_missing(entry):
+    """The REQUIRED values still null in one pretrained entry (pin fills them)."""
+    out = ["%s %s" % (f["name"], k) for f in entry["files"] for k in ("sha256", "bytes") if f.get(k) is None]
+    out += ["prepared %s" % k for k in ("sha256", "bytes", "ops") if entry["prepared"].get(k) is None]
+    return out
+
+
+def download(url, dst, log):
+    """Fetches url into dst (through dst.part); (SHA-256, bytes). The one network call of the tool."""
+    dst = Path(dst)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    part = dst.with_name(dst.name + ".part")
+    h, n = hashlib.sha256(), 0
+    req = urllib.request.Request(url, headers={"User-Agent": "mojolearn-evidence"})
+    with urllib.request.urlopen(req, timeout=600) as r, open(part, "wb") as f:
+        for block in iter(lambda: r.read(1 << 20), b""):
+            h.update(block)
+            n += len(block)
+            f.write(block)
+    part.replace(dst)
+    with open(log, "a") as f:
+        f.write("fetched %s -> %s (%d bytes, sha256 %s)\n" % (url, dst, n, h.hexdigest()))
+    return h.hexdigest(), n
+
+
+def obtain(spec, mid, models_dir, pinning, repin=False):
+    """Fetches and prepares one pretrained model: (updates for its entry, problems). `pinning`: null values are filled
+    (updates); otherwise a null value is a problem. A pinned value that differs is always a problem, except the
+    prepared file's under `repin`."""
+    entry = spec["pretrained"][mid]
+    models_dir = Path(models_dir)
+    log = models_dir / "logs" / ("%s.log" % mid)
+    log.parent.mkdir(parents=True, exist_ok=True)
+    sources = models_dir / "sources" / mid
+    problems, files = [], []
+    if not pinning:
+        missing = required_missing(entry)
+        if missing:
+            return None, ["%s: REQUIRED and not pinned: %s (run `%s pin --model %s`; pin on first fetch)" % (
+                mid, ", ".join(missing), TOOL, mid)]
+    for f in entry["files"]:
+        dst = sources / f["name"]
+        try:
+            sha, n = download(f["url"], dst, log)
+        except OSError as e:
+            problems.append("%s: could not fetch %s: %s" % (mid, f["url"], e))
+            continue
+        print("custom_model_evidence: %s %s %d bytes sha256 %s" % (mid, f["url"], n, sha), flush=True)
+        if f.get("sha256_prefix") and not sha.startswith(f["sha256_prefix"]):
+            problems.append("%s: %s has SHA-256 %s, which does not start with the %s its published name carries: "
+                            "refused" % (mid, f["name"], sha, f["sha256_prefix"]))
+        if f.get("sha256") is not None and f["sha256"] != sha:
+            problems.append("%s: %s has SHA-256 %s, not the pinned %s: refused (the published file changed or the "
+                            "fetch was altered)" % (mid, f["name"], sha, f["sha256"]))
+        if f.get("bytes") is not None and f["bytes"] != n:
+            problems.append("%s: %s has %d bytes, not the pinned %d: refused" % (mid, f["name"], n, f["bytes"]))
+        files.append(dict(f, sha256=sha, bytes=n))
+    if problems:
+        return None, problems
+    out = models_dir / entry["prepared"]["file"]
+    rc = er.run_cmd([sys.executable, EXPORTER, CASES, mid, sources, out], log, dict(os.environ))
+    lines = [ln for ln in log.read_text(errors="replace").splitlines() if ln.startswith("{")]
+    if rc != 0 or not lines:
+        return None, ["%s: preparing failed (rc %s; %s): %s" % (mid, rc, log, entry["prepare"]["how"])]
+    got = json.loads(lines[-1])
+    pinned = entry["prepared"]
+    for k in ("sha256", "bytes"):
+        if pinned.get(k) is not None and pinned[k] != got[k] and not repin:
+            problems.append("%s: the prepared %s has %s %s, not the pinned %s: refused (exporter versions here %s; "
+                            "pinned with %s; the same model on two machines must be the same file)" % (
+                                mid, pinned["file"], k, got[k], pinned[k], got["versions"], pinned.get("versions")))
+    if problems:
+        return None, problems
+    prepared = dict(pinned, **{k: got[k] for k in ("sha256", "bytes", "opset", "ops", "versions")})
+    record = dict(id=mid, name=entry["name"], route=entry["route"], source=entry["source"],
+                  files=[{k: f.get(k) for k in ("name", "url", "sha256", "bytes")} for f in files],
+                  prepared=prepared, prepare=entry["prepare"]["how"], date=er.now())
+    (models_dir / ("%s.prepared.json" % mid)).write_text(json.dumps(record, indent=2, sort_keys=True) + "\n")
+    return dict(files=files, prepared=prepared), []
+
+
+def pick_models(spec, arg):
+    ids = list(spec["pretrained"]) if not arg else [m for m in arg.split(",") if m]
+    bad = [m for m in ids if m not in spec["pretrained"]]
+    return ids, bad
+
+
+def fetch_all(args, pinning):
+    spec = load_cases()
+    ids, bad = pick_models(spec, args.model)
+    if bad:
+        print("custom_model_evidence: no pretrained model %s (the table has %s)" % (bad, list(spec["pretrained"])))
+        return 2
+    models_dir = Path(args.models_dir).expanduser().resolve()
+    budget = host_budget()
+    problems, updates = [], {}
+    for mid, (upd, probs) in parallel(ids, lambda m: obtain(spec, m, models_dir, pinning, getattr(args, "repin", False)),
+                                      budget, lambda m: spec["pretrained"][m].get("mem_mb") or SMOKE_MEM_MB):
+        problems += probs
+        if upd is not None:
+            updates[mid] = upd
+    for p in problems:
+        print("custom_model_evidence: %s" % p)
+    if pinning and updates:
+        # one writer, after every model: the pins go into the cases file for the orchestrator to commit
+        spec = load_cases()
+        for mid, upd in updates.items():
+            entry = spec["pretrained"][mid]
+            entry["files"] = [dict(f, sha256=u["sha256"], bytes=u["bytes"]) for f, u in zip(entry["files"],
+                                                                                             upd["files"])]
+            entry["prepared"] = upd["prepared"]
+        CASES.write_text(json.dumps(spec, indent=2, ensure_ascii=False) + "\n")
+        print("custom_model_evidence: pinned %s into %s (commit it)" % (", ".join(sorted(updates)), CASES))
+    print("custom_model_evidence: %s models=%d ok=%d problems=%d dir=%s" % (
+        "PIN" if pinning else "FETCH", len(ids), len(updates), len(problems), models_dir))
+    return 1 if problems else 0
+
+
+def cmd_pin(args):
+    return fetch_all(args, True)
+
+
+def cmd_fetch(args):
+    return fetch_all(args, False)
+
+
+def check_prepared(spec, cases, models_dir):
+    """The refusals of a run's pretrained cases: a REQUIRED pin still null, a prepared file absent or not the pinned
+    bytes. The SHA-256 checks run side by side."""
+    mids = sorted({c["model"] for c in cases if c["kind"] == "pretrained"})
+    problems = []
+    for mid in mids:
+        missing = required_missing(spec["pretrained"][mid])
+        if missing:
+            problems.append("%s: REQUIRED and not pinned: %s (pin on first fetch: `%s pin --model %s`)" % (
+                mid, ", ".join(missing), TOOL, mid))
+    if problems:
+        return problems
+
+    def check(mid):
+        p = spec["pretrained"][mid]["prepared"]
+        path = Path(models_dir) / p["file"]
+        if not path.is_file():
+            return "%s: %s is not in %s (run `%s fetch --models-dir %s`)" % (mid, p["file"], models_dir, TOOL,
+                                                                             models_dir)
+        sha = er.sha256_file(path)
+        if sha != p["sha256"]:
+            return "%s: %s has SHA-256 %s, not the pinned %s: refused (fetch again)" % (mid, path, sha, p["sha256"])
+        return None
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=er.workers(max(1, len(mids)))[0]) as pool:
+        problems += [p for p in pool.map(check, mids) if p]
+    return problems
+
+
+def pretrained_provenance(spec, cases, models_dir):
+    """{model id: name, route, source, files (url, SHA-256, bytes), prepared file (SHA-256, bytes, opset, operators,
+    exporter versions), the input array} of the run's pretrained cases: what the record's Appendix C.4 table shows."""
+    out = {}
+    for c in cases:
+        if c["kind"] != "pretrained":
+            continue
+        e = spec["pretrained"][c["model"]]
+        out[c["model"]] = dict(name=e["name"], route=e["route"], source=e["source"], prepare=e["prepare"]["how"],
+                               files=[{k: f.get(k) for k in ("name", "url", "sha256", "bytes")} for f in e["files"]],
+                               prepared={k: e["prepared"].get(k) for k in ("sha256", "bytes", "opset", "ops",
+                                                                           "versions")},
+                               input=e["input"], input_shape=e["input_shape"], models_dir=str(models_dir))
+    return out
+
+
+# ---- run
 
 
 def one_case(env, case, out, peer, timeout):
@@ -97,10 +378,13 @@ def one_case(env, case, out, peer, timeout):
     raw = out / "raw"
     status_file = raw / ("%s.status" % case["id"])
     text = status_file.read_text(errors="replace").strip() if status_file.is_file() else None
+    peer_file = raw / ("%s.peer.json" % case["id"])
+    detail = json.loads(peer_file.read_text()) if peer_file.is_file() else {}
     rows = []
     for o in case["outputs"]:
-        row = dict(case=case["id"], output=o["name"], language=ADAPTER, mode=MODE, dtype=o["kind"], status=None,
-                   value=None, sha256=None)
+        row = dict(case=case["id"], output=o["name"], language=ADAPTER, mode=MODE, dtype=o["kind"],
+                   tier=case.get("tier"), status=None, value=None, sha256=None)
+        row.update(detail)
         value_file = raw / ("%s.%s.value" % (case["id"], o["name"]))
         if text is None:
             row["status"] = "failed: no status written (runner rc %s; logs/%s.log)" % (rc, case["id"])
@@ -134,44 +418,62 @@ def cmd_run(args):
     if not library.is_file():
         print("custom_model_evidence: " + er.missing_library(library, args.device, MODE))
         return 2
+    spec = load_cases()
+    tiers = TIERS if args.tier == "all" else (args.tier,)
+    cases = [c for c in spec["cases"] if c.get("tier", "smoke") in tiers]
+    models_dir = Path(args.models_dir).expanduser().resolve()
+    refusals = check_prepared(spec, cases, models_dir)
+    if refusals:
+        for p in refusals:
+            print("custom_model_evidence: %s" % p)
+        print("custom_model_evidence: refused: %d pretrained model(s) not ready (--tier smoke runs the rest)" %
+              len(refusals))
+        return 2
     for d in (out / "logs", out / "raw" / "models"):
         d.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ)
     path = str(ROOT / "python_capi") + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
     env.update(MOJOLEARN_CAPI_DIR=str(ROOT / "capi"), MOJOLEARN_LIB_DIR=str(libdir),
-               MOJOLEARN_RUNTIME_LIB_DIR=str(rtdir), MOJOLEARN_LIB_NAME=libname, PYTHONPATH=path)
+               MOJOLEARN_RUNTIME_LIB_DIR=str(rtdir), MOJOLEARN_LIB_NAME=libname, PYTHONPATH=path,
+               MOJOLEARN_EVIDENCE_MODELS_DIR=str(models_dir))
     if er.run_cmd([sys.executable, "-c", "import numpy"], out / "logs" / "numpy.log", env) != 0:
         print("custom_model_evidence: numpy is not importable by %s (the runner needs it)" % sys.executable)
         return 2
-    spec = load_cases()
-    cases = spec["cases"]
     workers, cores = er.workers(len(cases))
     started = er.now()
-    print("custom_model_evidence: %s %s, %d case(s), %d worker(s) of %d core(s), library %s%s" % (
-        args.device, MODE, len(cases), workers, cores, library.name, ", peer %s" % peer if peer else ""), flush=True)
-    summaries, rows = {}, {}
-    # the peer cases read another machine's files only; the rest are independent: all side by side
-    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
-        futures = {pool.submit(one_case, env, c, out, peer, args.timeout): c["id"] for c in cases}
-        for fut in concurrent.futures.as_completed(futures):
-            summary, case_rows = fut.result()
-            summaries[summary["case"]], rows[summary["case"]] = summary, case_rows
-            print("custom_model_evidence: %-24s %-10s %d/%d ok %6.1fs %s" % (
-                summary["case"], summary["state"], summary["ok"], summary["cells"], summary["seconds"],
-                summary["why"][:160]), flush=True)
-    host = socket.gethostname()
-    with open(out / "rows.jsonl", "w") as f:
-        for c in cases:
-            for row in rows[c["id"]]:
-                f.write(json.dumps(dict(row, host=host, device=args.device), sort_keys=True) + "\n")
-    failed = [c["id"] for c in cases if summaries[c["id"]]["state"] == "run_failed"]
+    column = er.column(args.device)
+    print("custom_model_evidence: %s (%s) %s, tier %s, %d case(s), %d worker(s) of %d core(s), %s MB, library %s%s" % (
+        args.device, column, MODE, args.tier, len(cases), workers, cores, er.memory_mb(), library.name,
+        ", peer %s" % peer if peer else ""), flush=True)
     peer_box = {}
     if peer is not None and (peer / "box.json").is_file():
         pb = json.loads((peer / "box.json").read_text())
-        peer_box = {k: pb.get(k) for k in ("host", "device", "commit", "gpu")}
+        peer_box = {k: pb.get(k) for k in ("host", "device", "column", "arch", "commit", "gpu")}
+        peer_box["column"] = peer_box.get("column") or peer_box.get("device")
+    host = socket.gethostname()
+    summaries, rows = {}, {}
+    # the peer cases read another machine's files only; the rest are independent: all side by side, within memory
+    for c, (summary, case_rows) in parallel(cases, lambda c: one_case(env, c, out, peer, args.timeout), host_budget(),
+                                            lambda c: mem_of(spec, c), solo=lambda c: alone(spec, c),
+                                            workers=workers):
+        summaries[c["id"]], rows[c["id"]] = summary, case_rows
+        print("custom_model_evidence: %-30s %-10s %d/%d ok %7.1fs %s" % (
+            summary["case"], summary["state"], summary["ok"], summary["cells"], summary["seconds"],
+            summary["why"][:160]), flush=True)
+    with open(out / "rows.jsonl", "w") as f:
+        for c in cases:
+            for row in rows[c["id"]]:
+                if c.get("peer") and row["status"] == "ok":
+                    # save on A, reload on B: the row names both columns
+                    row = dict(row, saved_on=dict(column=peer_box.get("column"), host=peer_box.get("host")),
+                               reloaded_on=dict(column=column, host=host))
+                f.write(json.dumps(dict(row, host=host, device=args.device, column=column), sort_keys=True) + "\n")
+    failed = [c["id"] for c in cases if summaries[c["id"]]["state"] == "run_failed"]
     box = dict(
         er.stamp("%s run" % TOOL, args.device, MODE, library, rtdir, started),
-        langs=[ADAPTER], workers=workers, cases_sha256=er.sha256_file(CASES), files=committed_files(spec),
+        langs=[ADAPTER], tier=args.tier, workers=workers, memory_mb=er.memory_mb(),
+        cases_sha256=er.sha256_file(CASES), files=committed_files(spec, cases),
+        pretrained=pretrained_provenance(spec, cases, models_dir),
         peer=dict(peer_box, dir=str(peer)) if peer else None,
         toolchains={ADAPTER: er.first_line([sys.executable, "--version"])},
         cases={cid: s for cid, s in summaries.items()},
@@ -183,27 +485,140 @@ def cmd_run(args):
                                  loads=str(library.resolve()))})
     (out / "box.json").write_text(json.dumps(box, indent=2, sort_keys=True) + "\n")
     skipped = [c["id"] for c in cases if summaries[c["id"]]["state"] == "skipped"]
-    print("custom_model_evidence: SUMMARY device=%s ran=%d skipped=%d failed=%d (%s) rows=%s" % (
-        args.device, len(cases) - len(skipped) - len(failed), len(skipped), len(failed), ",".join(failed) or "-",
-        out / "rows.jsonl"))
+    print("custom_model_evidence: SUMMARY device=%s column=%s tier=%s ran=%d skipped=%d failed=%d (%s) rows=%s" % (
+        args.device, column, args.tier, len(cases) - len(skipped) - len(failed), len(skipped), len(failed),
+        ",".join(failed) or "-", out / "rows.jsonl"))
     return 1 if failed else 0
 
 
-def expected_pairs(spec, run_dirs):
-    """[(case, output, kind)] every run must give: the cases' own outputs, and the peer cases' when some run verified
-    a peer (a run with no peer records them as skipped)."""
-    out = outputs_of(spec, peer=False)
-    peers = outputs_of(spec, peer=True)
-    seen = set()
+# ---- compare and the section record
+
+
+def run_rows(run_dirs):
+    """[(rows, box)] of the run directories."""
+    out = []
     for d in run_dirs:
         p = Path(d) / "rows.jsonl"
-        if p.is_file():
-            for line in p.read_text().splitlines():
-                if line.strip():
-                    row = json.loads(line)
-                    if row.get("status") == "ok":
-                        seen.add((row["case"], row["output"]))
-    return out + [p for p in peers if (p[0], p[1]) in seen]
+        rows = [json.loads(ln) for ln in p.read_text().splitlines() if ln.strip()] if p.is_file() else []
+        b = Path(d) / "box.json"
+        out.append((rows, json.loads(b.read_text()) if b.is_file() else {}))
+    return out
+
+
+def expected_pairs(spec, run_dirs):
+    """[(case, output, kind)] every run must give: the cases of the tiers some run ran (a run written before the tiers
+    ran the smoke cases), and the peer cases' when some run verified a peer (a run with no peer records them as
+    skipped)."""
+    seen, tiers = set(), set()
+    for rows, box in run_rows(run_dirs):
+        tiers |= set(TIERS) if box.get("tier") == "all" else {box.get("tier") or "smoke"}
+        for row in rows:
+            if row.get("status") == "ok":
+                seen.add((row["case"], row["output"]))
+    tier_of = {c["id"]: c.get("tier", "smoke") for c in spec["cases"]}
+    out = [p for p in outputs_of(spec, peer=False) if tier_of[p[0]] in tiers]
+    return out + [p for p in outputs_of(spec, peer=True) if (p[0], p[1]) in seen]
+
+
+def group_of(spec, column):
+    for g, cols in spec.get("column_groups", {}).items():
+        if column in cols:
+            return g
+    return None
+
+
+def claim_rows(spec, table, boxes):
+    """One row per sentence of section 6.2: the claim, the cases, the columns present, MATCH / DIFFER / NOT RUN and
+    why. `table` is the compare's table.json; `boxes` {column label: the run's box.json}."""
+    by_case = {}
+    for t in table["rows"]:
+        by_case.setdefault(t["case"], []).append(t)
+    columns = table["columns"]
+    out = []
+    six = ["pretrained_" + m for m in spec["pretrained"]]
+    for claim in spec.get("claims", []):
+        models_table = bool(claim.get("models_table"))
+        # the Appendix C.4 row: the six models' digest rows, in every column present, plus their pinned operators
+        cases = six if models_table else claim["cases"]
+        want = claim["columns"]
+        present = {g: [c["label"] for c in columns if group_of(spec, c.get("column") or c["device"]) == g]
+                   for g in want}
+        labels_all = [c["label"] for c in columns] if models_table else [x for g in want for x in present[g]]
+        why, differ, held = ["no %s column" % g for g in want if not present[g]], [], []
+        if models_table:
+            why += ["%s: operators not pinned" % m for m, e in spec["pretrained"].items() if not e["prepared"].get("ops")]
+        for cid in cases:
+            if cid not in by_case:
+                why.append("%s not in the record (its tier did not run, or no peer was given)" % cid)
+                continue
+            for t in by_case[cid]:
+                for label in labels_all:
+                    state = t["cells"].get(label, {}).get("state", "missing")
+                    if state == "differs":
+                        differ.append("%s.%s differs in %s" % (cid, t["output"], label))
+                    elif state != "ok":
+                        why.append("%s.%s %s in %s" % (cid, t["output"], state, label))
+                    elif claim.get("saved_on"):
+                        saved = ((boxes.get(label) or {}).get("peer") or {}).get("column")
+                        if group_of(spec, saved) == claim["saved_on"]:
+                            held.append("%s: saved on %s, reloaded on %s, MATCH" % (cid, saved, label))
+                        else:
+                            why.append("%s in %s reloaded a save from %s, not %s" % (cid, label, saved,
+                                                                                     claim["saved_on"]))
+        if claim.get("saved_on") and held and not differ:
+            # one reload of a save from the named vendor, verified MATCH by the core, is the sentence; the other peer
+            # cases are context
+            verdict, why = "MATCH", held
+        elif claim.get("saved_on") and not held and not differ:
+            verdict, why = "NOT RUN", why or ["no reload of a %s save" % claim["saved_on"]]
+        else:
+            verdict = "DIFFER" if differ else ("NOT RUN" if why else "MATCH")
+            why = differ + why
+        out.append(dict(id=claim["id"], sentence=claim["sentence"], cases=cases,
+                        columns={g: present[g] for g in want} if want else {"all": labels_all},
+                        verdict=verdict, why="; ".join(why[:12]) + ("; ..." if len(why) > 12 else "")))
+    return out
+
+
+def model_rows(spec, table):
+    """One row per pretrained model as Appendix C.4 lists them: source, files (url, SHA-256, bytes), the prepared
+    file's SHA-256 and operators, the input, the digest per column (or the cell's state)."""
+    cells = {t["case"]: t["cells"] for t in table["rows"] if t["output"] == "output0"}
+    out = []
+    for mid, e in spec["pretrained"].items():
+        got = cells.get("pretrained_" + mid, {})
+        out.append(dict(id=mid, name=e["name"], route=e["route"], source=e["source"], prepare=e["prepare"]["how"],
+                        files=[{k: f.get(k) for k in ("name", "url", "sha256", "bytes")} for f in e["files"]],
+                        prepared={k: e["prepared"].get(k) for k in ("sha256", "bytes", "opset", "ops", "versions")},
+                        input=e["input"], input_shape=e["input_shape"],
+                        digests={label: (c.get("sha256") if c.get("state") in ("ok", "differs") else c.get("state"))
+                                 for label, c in got.items()}))
+    return out
+
+
+def claims_md(claims, models, table):
+    labels = [c["label"] for c in table["columns"]]
+    md = ["# Section 6.2, sentence by sentence", "",
+          "Written by `%s compare` from this directory's table.json. A claim is MATCH when every output of its cases "
+          "has the same digest (or the core's MATCH verdict) in every column it needs, DIFFER when one differs, and "
+          "NOT RUN when a column or a case is absent, skipped or failed (the reason is given)." % TOOL, "",
+          "| claim (the paper's sentence) | cases | columns present | verdict | why |", "|---|---|---|---|---|"]
+    for c in claims:
+        cols = "; ".join("%s: %s" % (g, ", ".join(v) or "none") for g, v in (c["columns"] or {}).items()) or "-"
+        md.append("| %s | %s | %s | **%s** | %s |" % (c["sentence"], ", ".join(c["cases"]), cols, c["verdict"],
+                                                     c["why"] or "-"))
+    md += ["", "## The models of Appendix C.4", "",
+           "| model | route | source (url, bytes, SHA-256) | imported file SHA-256 | operators | input | " +
+           " | ".join(labels) + " |", "|---|---|---|---|---|---|" + "---|" * len(labels)]
+    for m in models:
+        src = "<br>".join("%s (%s bytes, `%s`)" % (f["url"], f["bytes"], f["sha256"]) for f in m["files"])
+        ops = ", ".join("%s x%d" % (k, v) for k, v in (m["prepared"].get("ops") or {}).items()) or "not pinned"
+        md.append("| %s | %s | %s | `%s` | %s | %s %s | %s |" % (
+            m["name"], m["route"], src, m["prepared"].get("sha256"), ops, m["input"],
+            "x".join(str(d) for d in m["input_shape"]),
+            " | ".join("`%s`" % str(m["digests"].get(label))[:16] if m["digests"].get(label) else "-"
+                       for label in labels)))
+    return "\n".join(md) + "\n"
 
 
 def cmd_compare(args):
@@ -211,22 +626,51 @@ def cmd_compare(args):
     rc, problems = xl.compare(args.dirs, args.write, expected=expected_pairs(spec, args.dirs),
                               verdicts=verdict_pairs(spec), by_device=True, show="verdict",
                               title="Custom-model identity table", tool="%s compare" % TOOL)
+    record = Path(args.write)
+    table = json.loads((record / "table.json").read_text())
+    boxes = {}
+    for c in table["columns"]:
+        b = Path(c["run"]) / "box.json"
+        boxes[c["label"]] = json.loads(b.read_text()) if b.is_file() else {}
+    claims = claim_rows(spec, table, boxes)
+    models = model_rows(spec, table)
+    # the section record (evidence_record's layout: record.json and cases.jsonl beside the README; the compare above
+    # already removed the previous comparison whole)
+    er.write_record(record, dict(tool="%s compare" % TOOL, date=er.now(), runs=[str(d) for d in args.dirs],
+                                 table=table["stamp"], claims=claims, problems=len(problems),
+                                 columns=[dict(label=c["label"], column=c.get("column"), device=c["device"],
+                                               host=c["host"], arch=boxes[c["label"]].get("arch"),
+                                               peer=boxes[c["label"]].get("peer")) for c in table["columns"]]),
+                    [dict(kind="claim", **c) for c in claims] + [dict(kind="model", **m) for m in models])
+    (record / CLAIMS_MD).write_text(claims_md(claims, models, table))
     for p in problems[:50]:
         print("custom_model_evidence: %s" % p)
     if len(problems) > 50:
         print("custom_model_evidence: ... %d more in %s/table.json" % (len(problems) - 50, args.write))
-    print("custom_model_evidence: COMPARE runs=%d problems=%d table=%s" % (len(args.dirs), len(problems),
-                                                                           Path(args.write) / "table.md"))
+    for c in claims:
+        print("custom_model_evidence: CLAIM %-28s %-8s %s" % (c["id"], c["verdict"], c["why"][:160]))
+    print("custom_model_evidence: COMPARE runs=%d problems=%d table=%s claims=%s" % (
+        len(args.dirs), len(problems), record / "table.md", record / CLAIMS_MD))
     return rc
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("run", help="run every case on one column's core library; the core's digests and verdicts")
+    for name, fn, text in (("pin", cmd_pin, "fetch the pretrained models, fill the REQUIRED pins in cases.json"),
+                           ("fetch", cmd_fetch, "fetch and prepare the pinned pretrained models into --models-dir")):
+        f = sub.add_parser(name, help=text)
+        f.add_argument("--model", default=None, help="pretrained ids, comma separated (default: all six)")
+        f.add_argument("--models-dir", default=str(MODELS_DIR))
+        if name == "pin":
+            f.add_argument("--repin", action="store_true", help="replace the prepared file's pinned values")
+        f.set_defaults(fn=fn)
+    p = sub.add_parser("run", help="run the tier's cases on one column's core library; the core's digests and verdicts")
     p.add_argument("--device", required=True, choices=er.DEVICES)
     p.add_argument("--out", required=True)
-    p.add_argument("--peer", default=None, help="another machine's run directory: verify its saved models here")
+    p.add_argument("--peer", default=None, help="another column's run directory: reload its saved models here")
+    p.add_argument("--tier", default="all", choices=("all",) + TIERS)
+    p.add_argument("--models-dir", default=str(MODELS_DIR), help="where fetch put the pretrained files")
     p.add_argument("--timeout", type=int, default=1800, help="seconds a case may take (default 1800)")
     p.set_defaults(fn=cmd_run)
     q = sub.add_parser("compare", help="join runs into the one record; rc 1 on a difference or a missing cell")

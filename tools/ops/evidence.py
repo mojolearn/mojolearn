@@ -47,10 +47,13 @@ TESTS = {
         all_gpus=False),
     "custom-models": dict(
         tool="tools/ops/custom_model_evidence.py",
-        claim="the paper's custom-model section: saved programs moved across vendors, imported ONNX models, and "
-              "custom models that train and predict with the same bits on every device column",
+        claim="the paper's section 6.2 sentence by sentence: custom models that train and predict with the same "
+              "bits on every GPU vendor and the Arm CPU, the six pretrained models of Appendix C.4, a program saved "
+              "on one column (NVIDIA) reloaded on another (Apple)",
         needs="the column's C library, the generated python_capi adapter, numpy, the committed fixtures "
-              "(tests/custom_models/gen_models.py); a peer machine's run directory for the moved-model cases",
+              "(tests/custom_models/gen_models.py); for the pretrained tier the six models fetched by pinned URL "
+              "and SHA-256 (custom_model_evidence.py fetch; onnx, torch, torchvision, transformers to prepare them); "
+              "the saving column's run directory for the moved-model cases (--peer)",
         record="verification/records/custom_models/latest",
         compare="python3 tools/ops/custom_model_evidence.py compare <run dir> [<run dir> ...]",
         all_gpus=False),
