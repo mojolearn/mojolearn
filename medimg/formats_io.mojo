@@ -276,6 +276,9 @@ def mi_inflate(data: List[UInt8], start: Int, window_bits: Int, what: String) ra
     # one more pass over the whole decompressed volume
     var out = List[UInt8](unsafe_uninit_length=guess)
     var input_at = start
+    # zlib's inflate and inflateReset resolved once per stream, not per inflate call (core/hdf5_data.mojo's form)
+    var inflate = library.get_function[Int32]("inflate")
+    var reset = library.get_function[Int32]("inflateReset")
     var output_at = 0
     try:
         while True:  # driver-loop: over the inflate calls of one file (each fills or ends a stretch of output)
@@ -287,7 +290,7 @@ def mi_inflate(data: List[UInt8], start: Int, window_bits: Int, what: String) ra
             u32[2] = UInt32(input_size)
             state[3] = UInt64(Int(out.unsafe_ptr()) + output_at)
             u32[8] = UInt32(output_size)
-            status = library.get_function[Int32]("inflate")(ptr, Int32(0))
+            status = inflate(ptr, Int32(0))
             var consumed = input_size - Int(u32[2])
             var produced = output_size - Int(u32[8])
             input_at += consumed
@@ -296,7 +299,7 @@ def mi_inflate(data: List[UInt8], start: Int, window_bits: Int, what: String) ra
                 # a member ended: another gzip member may follow (Python's gzip reads them all)
                 if (window_bits > 15 and input_at + 2 <= len(data) and Int(data[input_at]) == 0x1F
                         and Int(data[input_at + 1]) == 0x8B):
-                    _ = library.get_function[Int32]("inflateReset")(ptr)
+                    _ = reset(ptr)
                     continue
                 break
             if status != 0 and status != -5:
@@ -342,6 +345,7 @@ def mi_deflate(data: List[UInt8], window_bits: Int, level: Int) raises -> List[U
         raise Error("OSError: zlib initialization failed: " + String(status))
     var bound = Int(library.get_function[UInt64]("deflateBound")(ptr, UInt64(len(data))))
     var out = List[UInt8](unsafe_uninit_length=bound + 64)  # unfilled: deflate writes what is kept (cut to output_at)
+    var deflate = library.get_function[Int32]("deflate")  # resolved once per stream, not per deflate call
     var input_at = 0
     var output_at = 0
     try:
@@ -353,7 +357,7 @@ def mi_deflate(data: List[UInt8], window_bits: Int, level: Int) raises -> List[U
             state[3] = UInt64(Int(out.unsafe_ptr()) + output_at)
             u32[8] = UInt32(output_size)
             var last = input_at + input_size == len(data)
-            status = library.get_function[Int32]("deflate")(ptr, Int32(4 if last else 0))
+            status = deflate(ptr, Int32(4 if last else 0))
             input_at += input_size - Int(u32[2])
             output_at += output_size - Int(u32[8])
             if status == 1:
