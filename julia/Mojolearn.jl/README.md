@@ -43,5 +43,7 @@ node positions (kneighbors' indices, a splitter's train / test rows, `support_`)
 position parameter is given from 1, and the core's "none" is `nothing` (0 inside an array). An array given to a
 model's constructor or `set_params!` is lent to the model for its life: do not modify it afterwards. A model file is
 saved and loaded only for an estimator the core saves; `load_model` refuses a file of another class.
+The function groups are CamelCase submodules (`Mojolearn.Fft.fft`, `Mojolearn.Covariance`, `Mojolearn.ModelSelection`),
+because Julia cannot hold a module and a function of the same name in one namespace.
 
 See [docs/index.md](docs/index.md) for the guide.

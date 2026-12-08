@@ -381,7 +381,9 @@ def member_host_set_params(mut plan: MemberPlan, mut state: Int, mut record: Mem
     methods' availability and, for a meta-estimator, its admission); the owner's handle stays the same (`plan`, `state`
     and `record` are the owner's, replaced in place). A FITTED state keeps its fit, as scikit-learn's does: the fitted
     blocks are carried into the new state by the export-by-index / import walk (`member_host_carry_fit`; its labels and
-    fitted shape with them); where the member refuses the carry, refused in words and the state left as it was. Refused
+    fitted shape with them); where the member refuses the carry (a member with no fitted-state import: MixedLM, GEE,
+    MixedGLM), the state keeps its fit and the new values WAIT for the next fit (below; lane design-choices, decision 7:
+    this sentence said "refused", which the wait of lane core-params replaced for every member alike). Refused
     in words: a nested `a__b` key (the meta-estimators' kind lanes), a GP kernel's set_params and a specification its
     holder copied (`member_host_set_params_refusal`). Another library's parameter names (a GBDT's CatBoost / XGBoost /
     LightGBM spellings) are mapped onto the class's first. The old member state is FREED here (its META plan store

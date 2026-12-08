@@ -36,7 +36,9 @@ and its digest is compared with the lane's ONE recorded reference: in `identical
 every column (CPU, Metal, sm_80, sm_89, gfx942), so a lane has one value, never one per vendor. A lane with no
 reference reports OWED, never a pass. A fast library refuses the verify whole (fast promises no identical bits).
 
-IT CAN FAIL: VERIFY_FLAG_TAMPER changes the lane's first input word by one unit in its last place (its raw word + 1)
+IT CAN FAIL: VERIFY_FLAG_TAMPER changes the lane's first input word by one unit in its last place (its raw word + 1;
+lane design-choices: the first NORMAL float word, so a flush-to-zero device sees it; a labels-only lane one label to
+another valid code, `_tamper_codes`)
 and compares the digest with the reference (or, while the reference is OWED, with this run's untampered digest), so a
 verify that cannot see a one-ULP change of its input reports MATCHED where DIFFERS is expected
 (capi/tests/smoke_verify.h runs it).
@@ -105,6 +107,7 @@ from core.verify_scratch import verify_scratch_write, verify_scratch_remove, ver
 from core.archive_member_entry import archive_model_save
 from core.result_store import ResultArray, result_at, result_release, result_mint, RESULT_DTYPE_TEXT
 from core.host_parallel import host_parallelize
+from core.shared_slot import SharedSlot
 # interface version 13 (lane wire-core; contract A6): fitted makes, function lanes' makes, the multi-call form, the
 # TEXT and SEQUENCE fixtures, state outputs
 from core.verify_types import VerifyCall, VERIFY_FILL_RAMP, VERIFY_FILL_NN3_RAMP, VERIFY_ON_LANE
@@ -177,21 +180,36 @@ def verify_lane_kind(which: Int) raises -> Int:
     return VERIFY_KIND_ESTIMATOR if which < VERIFY_ESTIMATOR_LANES else VERIFY_KIND_FUNCTION
 
 
+struct _VerifyNames(Defaultable, Movable):
+    """The lane names table split ONCE per process (lane design-choices, decision 10; audit-verify: `verify_lane_name`
+    split the whole table at every call, and every adapter's verify asks it once per lane through
+    mojolearn_verify_name: O(lanes^2) small strings per listing). Built from the static table alone, so two threads
+    that race to build it build the same list (the slot keeps one)."""
+    var names: List[String]
+
+    def __init__(out self):
+        self.names = _lines(VERIFY_LANE_NAMES)
+
+
+comptime _NAMES_SLOT = SharedSlot[_VerifyNames, "MojolearnVerifyLaneNamesV1", 1]
+
+
 def verify_lane_name(which: Int) raises -> String:
-    """Lane `which`'s name: the estimator's class name or the function's path."""
+    """Lane `which`'s name: the estimator's class name or the function's path. THE ONE ACCESSOR every adapter's verify
+    reads (mojolearn_verify_name): one index into the names split once per process (`_VerifyNames`)."""
     _ = verify_lane_kind(which)  # the range check, in its words
-    var names = _lines(VERIFY_LANE_NAMES)
-    if which >= len(names):
-        raise Error("RuntimeError: " + _WORDS + "the verify table names " + String(len(names)) + " lanes of "
+    var held = _NAMES_SLOT.get_or_create_ptr()
+    if which >= len(held[].names):
+        raise Error("RuntimeError: " + _WORDS + "the verify table names " + String(len(held[].names)) + " lanes of "
             + String(VERIFY_LANE_COUNT) + ": run python3 tools/ops/gen_verify_table.py")
-    return names[which].copy()
+    return held[].names[which].copy()
 
 
 def verify_lane_names() raises -> List[String]:
     """Every lane's name, in lane order: the table split ONCE (audit-move-b: a loop over a run's lanes that called
     `verify_lane_name` per lane split the whole table per lane, N x N strings per document). Index it with a lane
-    number checked by `verify_lane_kind`."""
-    var names = _lines(VERIFY_LANE_NAMES)
+    number checked by `verify_lane_kind`. A copy of the process's one split (`_VerifyNames`), once per run."""
+    var names = _NAMES_SLOT.get_or_create_ptr()[].names.copy()
     if len(names) < VERIFY_LANE_COUNT:
         raise Error("RuntimeError: " + _WORDS + "the verify table names " + String(len(names)) + " lanes of "
             + String(VERIFY_LANE_COUNT) + ": run python3 tools/ops/gen_verify_table.py")
@@ -200,7 +218,8 @@ def verify_lane_names() raises -> List[String]:
 
 def verify_lane_find(name: String) raises -> Int:
     """The lane named `name`, refused in words when there is none."""
-    var names = _lines(VERIFY_LANE_NAMES)
+    var held = _NAMES_SLOT.get_or_create_ptr()
+    ref names = held[].names
     for k in range(len(names)):  # small-loop(the lanes' names, once per lookup)
         if names[k] == name:
             return k
@@ -262,10 +281,51 @@ def _fit_inputs(index: Int, method: String) raises -> Int:
 
 
 def _bump_f32(mut values: List[Float32], bump: Int = 1):
-    """VERIFY_FLAG_TAMPER of a float32 fixture array: its first element's raw word + `bump` (one ULP away from zero;
-    lane core-verify-commands: a challenge run's `VerifyLane.bump` units)."""
-    if len(values) > 0:
-        values[0] = bitcast[DType.float32](bitcast[DType.uint32](values[0]) + UInt32(bump))
+    """VERIFY_FLAG_TAMPER of a float32 fixture array: the first NORMAL element's raw word + `bump` (one ULP away from
+    zero; lane core-verify-commands: a challenge run's `VerifyLane.bump` units). Lane design-choices (decision 9;
+    audit-verify): a zero (or subnormal) first word bumped by one raw unit is a subnormal, which a flush-to-zero device
+    reads as the same 0.0, so the tamper run MATCHED there: the bump goes to the first element whose value is a normal
+    number (exponent bits neither 0 nor all ones), and an array with none has its first element set to `bump` (a value
+    every reader sees). Once per tamper run (a scan of a fixture's few dozen words)."""
+    if len(values) == 0:
+        return
+    for i in range(len(values)):  # small-loop(the fixture's words: tens, once per tamper run)
+        var e = (bitcast[DType.uint32](values[i]) >> 23) & UInt32(0xFF)
+        if e != UInt32(0) and e != UInt32(0xFF):
+            values[i] = bitcast[DType.float32](bitcast[DType.uint32](values[i]) + UInt32(bump))
+            return
+    values[0] = Float32(bump)
+
+
+def _tamper_codes(mut codes: List[Int32], classes: Int, bump: Int):
+    """VERIFY_FLAG_TAMPER of a labels-only lane (LabelEncoder, LabelBinarizer: the fit reads class codes alone). Lane
+    design-choices (decision 9; audit-verify): code 0 + 1 could name a class past the fixture's `classes`, so the tamper
+    run was REFUSED, not DIFFERS. The label changed now stays a valid code and changes the SET of codes the fit sees
+    where one can: a code in [0, classes) the fixture never uses (added), else a different code for a label that occurs
+    once (removed). Where every code occurs and every label repeats, no valid one-label change moves what such a fit
+    keeps: the old out-of-range change is kept there (the run reports REFUSED, never MATCHED). Once per tamper run."""
+    if len(codes) == 0:
+        return
+    var step = bump if bump > 0 else 1
+    if classes > 1:
+        var seen = List[Bool](length=classes, fill=False)
+        for i in range(len(codes)):  # small-loop(the fixture's labels: a dozen)
+            var c = Int(codes[i])
+            if c >= 0 and c < classes:
+                seen[c] = True
+        for t in range(classes):  # small-loop(the fixture's classes)
+            var c = (Int(codes[0]) + step + t) % classes
+            if not seen[c]:
+                codes[0] = Int32(c)
+                return
+        var once = True
+        for i in range(1, len(codes)):  # small-loop(the fixture's labels)
+            if codes[i] == codes[0]:
+                once = False
+        if once:
+            codes[0] = Int32((Int(codes[0]) + step) % classes)
+            return
+    codes[0] = codes[0] + Int32(step)
 
 
 def _fixture_fit(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut fx: VerifyFixture, tamper: Bool,
@@ -364,7 +424,7 @@ def _fixture_fit(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut fx: Ve
         elif y_at == 3:
             _bump_f32(pairs, lane.bump)
         elif y_at == 1 and len(fx.codes) > 0:
-            fx.codes[0] = fx.codes[0] + Int32(lane.bump)
+            _tamper_codes(fx.codes, classes, lane.bump)
         elif later:
             tampered = False  # lane VERIFY-COVER: the lane's call reads X; the word is changed there
         else:
@@ -645,7 +705,7 @@ def _bump_first(mut arrays: List[VerifyArray], bump: Int = 1) -> Bool:
     for k in range(len(arrays)):  # small-loop(a make's or a call's arrays: a few)
         var width = _element_width(arrays[k].dtype)
         if width > 0 and len(arrays[k].bytes) >= min(width, 8):
-            _bump_bytes(arrays[k].bytes, width, bump)
+            _bump_bytes(arrays[k].bytes, width, bump, arrays[k].dtype)
             return True
     return False
 
@@ -1083,7 +1143,7 @@ def _run_method(target: Int, method_name: String, keys: List[String], values: Li
             bytes = _ramp_bytes(arrays[j].shape, j)
             dtype = MEMBER_F32
         if dtype >= 0 and not tampered and dtype == MEMBER_F32 and len(bytes) >= 4:
-            _bump_bytes(bytes, 4, bump)
+            _bump_bytes(bytes, 4, bump, MEMBER_F32)
             tampered = True
         extents.append(arrays[j].shape.copy() if dtype >= 0 else List[Int64]())
         ranks.append(Int64(len(arrays[j].shape)) if dtype >= 0 else Int64(0))
@@ -1301,11 +1361,35 @@ def _estimator_digest(lane: VerifyLane, tamper: Bool, made: Int) raises -> Strin
 # ---- one function lane
 
 
-def _bump_bytes(mut bytes: List[UInt8], width: Int, bump: Int = 1):
+def _bump_bytes(mut bytes: List[UInt8], width: Int, bump: Int = 1, dtype: Int = -1):
     """VERIFY_FLAG_TAMPER of a function array: its first element's raw little-endian word + `bump` (1; a challenge
     run's units, lane core-verify-commands) (the first `width` bytes; a 16-byte complex128 element its real part's 8).
-    A one-byte word wraps (a bump is 1 .. 255, never a multiple of 256)."""
+    A one-byte word wraps (a bump is 1 .. 255, never a multiple of 256). Lane design-choices (decision 9): a FLOAT
+    array (`dtype` F32 / C64: float32 words, F64 / C128: float64 words) has its first NORMAL word bumped (a zero word's
+    +1 is a subnormal a flush-to-zero device reads as 0), or its first word set to `bump` when it has none."""
     var at = Int(bytes.unsafe_ptr())
+    if dtype == MEMBER_F32 or dtype == 11:  # F32, C64 (float32 pairs)
+        var w = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=at)
+        for i in range(len(bytes) // 4):  # small-loop(a light fixture's words: tens)
+            var e = (w[i] >> 23) & UInt32(0xFF)
+            if e != UInt32(0) and e != UInt32(0xFF):
+                w[i] += UInt32(bump)
+                _ = len(bytes)
+                return
+        MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=at)[] = Float32(bump)
+        _ = len(bytes)
+        return
+    if dtype == MEMBER_F64 or dtype == 12:  # F64, C128 (float64 pairs)
+        var w = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=at)
+        for i in range(len(bytes) // 8):  # small-loop(a light fixture's words: tens)
+            var e = (w[i] >> 52) & UInt64(0x7FF)
+            if e != UInt64(0) and e != UInt64(0x7FF):
+                w[i] += UInt64(bump)
+                _ = len(bytes)
+                return
+        MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[] = Float64(bump)
+        _ = len(bytes)
+        return
     if width == 1:
         MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=at)[] += UInt8(bump % 256)
     elif width == 2:
@@ -1352,7 +1436,7 @@ def _function_digest(lane: VerifyLane, tamper: Bool) raises -> String:
         elif not tampered:
             var width = _element_width(arrays[k].dtype)
             if width > 0 and len(arrays[k].bytes) >= min(width, 8):
-                _bump_bytes(arrays[k].bytes, width, lane.bump)
+                _bump_bytes(arrays[k].bytes, width, lane.bump, arrays[k].dtype)
                 tampered = True
     if not tampered and not _makes_fit(lane) and len(lane.calls) == 0:
         raise Error("ValueError: " + _WORDS + lane.name + " has no numeric input word to tamper with")
@@ -1848,7 +1932,7 @@ def _same_as_pass(selected: List[Int], sames: List[String], mut out: List[Verify
         if other.byte_length() == 0 or out[i].digest.byte_length() == 0:
             continue
         if not names_read:
-            names = _lines(VERIFY_LANE_NAMES)  # once, and only when some lane names another
+            names = _NAMES_SLOT.get_or_create_ptr()[].names.copy()  # once, and only when some lane names another
             names_read = True
         var theirs = String("")
         for j in range(len(selected)):  # small-loop(the selected lanes)
@@ -1908,7 +1992,7 @@ def verify_select(names: List[String], prefix: String, quick: Bool) raises -> Li
     commands: "graph.", "distributed.", "partitioned."): every lane whose name starts with it (none: refused in
     words); else every lane. `quick` (the old `--quick`: "one lane per family"): of those, the first lane of each
     estimator family (its schema family) and of each function module (the path before its first '.'). Once per run."""
-    var all = _lines(VERIFY_LANE_NAMES)
+    var all = _NAMES_SLOT.get_or_create_ptr()[].names.copy()
     var picked = List[Int]()
     if len(names) > 0:
         for i in range(len(names)):  # small-loop(the names asked for): each refused in words when unknown
@@ -2013,7 +2097,7 @@ def verify_report_of(ran: List[Int], outcomes: List[VerifyOutcome]) raises -> In
     var digests = List[String]()
     var expected = List[String]()
     var texts = List[String]()
-    var names = _lines(VERIFY_LANE_NAMES)
+    var names = _NAMES_SLOT.get_or_create_ptr()[].names.copy()
     for k in range(len(outcomes)):  # small-loop(the report's rows: one a lane)
         var lane = ran[k] if k < len(ran) else -1
         lanes.append(names[lane].copy() if lane >= 0 and lane < len(names) else String(""))
