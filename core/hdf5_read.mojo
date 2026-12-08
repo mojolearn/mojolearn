@@ -29,6 +29,7 @@ ATTRIBUTES: compact (attribute messages) and dense (the attribute info message's
 CARE: each object header is parsed once per object the caller asks for; a group's links once per listing; no element
 loop here (the dataset's elements are core/hdf5_data.mojo's). State: the datatype arena of the H5File."""
 from std.builtin.sort import sort
+from std.collections import Dict
 from core.hdf5_file import (
     H5File, H5Type, H5_UNDEF, h5_pad8, h5_log2, h5_enc_size, h5_class_name, H5T_FIXED, H5T_FLOAT, H5T_STRING,
     H5T_COMPOUND, H5T_ENUM, H5T_VLEN,
@@ -59,9 +60,16 @@ comptime H5I_BTREE2 = 5
 # ---- datatypes
 
 
-def h5_parse_type(mut f: H5File, at: Int, where: String) raises -> Tuple[Int, Int]:
+comptime H5_TYPE_MAX_DEPTH = 32  # nested compound / enumeration / variable-length bases a datatype may hold
+
+
+def h5_parse_type(mut f: H5File, at: Int, where: String, depth: Int = 0) raises -> Tuple[Int, Int]:
     """The datatype message at byte `at`: (its index in f.types, its encoded bytes). Members and bases are parsed
-    first (their indices are smaller)."""
+    first (their indices are smaller). audit-dist: the nesting is bounded (a file of nested compounds recursed once
+    per eight bytes, deep enough to exhaust the stack), a compound member must lie inside its element, and a
+    variable-length element must hold its length, collection address and index."""
+    if depth > H5_TYPE_MAX_DEPTH:
+        raise f.refuse("a datatype nested more than " + String(H5_TYPE_MAX_DEPTH) + " levels deep", where, at)
     f.need(at, 8, "a datatype message")
     var first = f.u8(at)
     var cls = first & 15
@@ -128,14 +136,16 @@ def h5_parse_type(mut f: H5File, at: Int, where: String) raises -> Tuple[Int, In
                 f.need(p, w, "a compound member")
                 offset = f.le(p, w)
                 p += w
-            var member = h5_parse_type(f, p, where)
+            var member = h5_parse_type(f, p, where, depth + 1)
             p += member[1]
+            if offset < 0 or f.types[member[0]].size > size - offset:
+                raise f.bad("a compound member ('" + name + "') past its element's " + String(size) + " bytes", p)
             t.names.append(name^)
             t.offsets.append(offset)
             t.members.append(member[0])
     elif cls == H5T_ENUM:
         var n = bits & 0xFFFF
-        var base = h5_parse_type(f, p, where)
+        var base = h5_parse_type(f, p, where, depth + 1)
         p += base[1]
         t.base = base[0]
         if f.types[base[0]].cls != H5T_FIXED:
@@ -156,9 +166,12 @@ def h5_parse_type(mut f: H5File, at: Int, where: String) raises -> Tuple[Int, In
         t.vlen_string = (bits & 15) == 1
         t.pad = (bits >> 4) & 15
         t.charset = (bits >> 8) & 15
-        var base = h5_parse_type(f, p, where)
+        var base = h5_parse_type(f, p, where, depth + 1)
         p += base[1]
         t.base = base[0]
+        if size < 8 + f.so:
+            raise f.bad("a variable-length element of " + String(size) + " bytes (its length, collection address and "
+                + "index take " + String(8 + f.so) + ")", at)
     else:
         raise f.refuse("an HDF5 " + h5_class_name(cls) + " datatype", where, at)
     f.types.append(t^)
@@ -219,8 +232,12 @@ def h5_parse_space(f: H5File, at: Int, where: String) raises -> H5Space:
         raise f.refuse("dataspace message version " + String(version), where, at)
     var flags = f.u8(at + 2)
     f.need(p, rank * f.sl, "a dataspace's dimensions")
+    var elements = 1
     for k in range(rank):  # small-loop(the dataspace's axes)
-        s.dims.append(f.length(p + k * f.sl))
+        var n = f.length(p + k * f.sl)
+        # audit-dist: the element count fits in 2**62 (H5Space.count multiplied the dims unchecked and wrapped)
+        elements = f.mul(elements, n, "a dataspace", at)
+        s.dims.append(n)
     p += rank * f.sl
     if (flags & 1) != 0:
         f.need(p, rank * f.sl, "a dataspace's maximum dimensions")
@@ -326,6 +343,10 @@ def h5_object(mut f: H5File, addr: Int) raises -> H5Object:
         f.need(p, width, "an object header")
         var size = f.le(p, width)
         p += width
+        if size < 0:
+            raise f.bad("an object header chunk above 2**63 bytes", addr)
+        # audit-dist: chunk 0's checksum (the prefix and the messages; the sum follows them)
+        f.verify_sum(addr, p - addr + size, "an object header")
         starts.append(p)
         ends.append(p + size)
         header = 6 if (flags & 0x04) != 0 else 4
@@ -359,12 +380,23 @@ def h5_object(mut f: H5File, addr: Int) raises -> H5Object:
             if mtype == 0x10:
                 var at = f.address(body)
                 var length = f.length(body + f.so)
+                var first = at + 4 if v2 else at
+                # audit-dist: a continuation naming a block already read (or chunk 0) is a cycle: the walk appended
+                # blocks forever
+                for b in range(len(starts)):  # small-loop(the header's blocks so far)
+                    if starts[b] == first:
+                        raise f.bad("an object header continuation that points back into the header", p)
                 if v2:
-                    f.need(at, 4, "an object header continuation block")
+                    if length < 8:
+                        raise f.bad("an object header continuation block of " + String(length) + " bytes", p)
+                    f.need(at, length, "an object header continuation block")
                     f.expect(at, "OCHK", "an object header continuation block")
+                    # audit-dist: the continuation block's checksum (its last four bytes)
+                    f.verify_sum(at, length - 4, "an object header continuation block")
                     starts.append(at + 4)
                     ends.append(at + length - 4)
                 else:
+                    f.need(at, length, "an object header continuation block")
                     starts.append(at)
                     ends.append(at + length)
             elif mtype != 0:
@@ -391,6 +423,7 @@ def _message(mut f: H5File, mut o: H5Object, mtype: Int, body: Int, size: Int, m
     elif mtype == 0x05:
         if shared:
             raise f.refuse("a shared fill value message", "an object header", body)
+        f.need(body, 4, "a fill value message")  # audit-dist: the fields below were read before any test
         var version = f.u8(body)
         if version == 1 or version == 2:
             var defined = f.u8(body + 3)
@@ -405,10 +438,13 @@ def _message(mut f: H5File, mut o: H5Object, mtype: Int, body: Int, size: Int, m
                 o.fill_size = f.u32(body + 2)
         else:
             raise f.refuse("fill value message version " + String(version), "an object header", body)
+        if o.fill_at >= 0:
+            f.need(o.fill_at, o.fill_size, "a fill value")  # audit-dist: the value is read where it lies
     elif mtype == 0x04:
         if o.fill_at < 0:
             o.fill_size = f.u32(body)
             o.fill_at = body + 4
+            f.need(o.fill_at, o.fill_size, "a fill value")
     elif mtype == 0x06:
         o.link_at.append(body)
     elif mtype == 0x07:
@@ -429,6 +465,7 @@ def _message(mut f: H5File, mut o: H5Object, mtype: Int, body: Int, size: Int, m
         o.group = True
     elif mtype == 0x02:
         o.group = True
+        f.need(body, 2, "a link info message")
         if f.u8(body) != 0:
             raise f.refuse("link info message version " + String(f.u8(body)), "an object header", body)
         var flags = f.u8(body + 1)
@@ -436,6 +473,7 @@ def _message(mut f: H5File, mut o: H5Object, mtype: Int, body: Int, size: Int, m
         o.link_heap = f.address(p)
         o.link_names = f.address(p + f.so)
     elif mtype == 0x15:
+        f.need(body, 2, "an attribute info message")
         if f.u8(body) != 0:
             raise f.refuse("attribute info message version " + String(f.u8(body)), "an object header", body)
         var flags = f.u8(body + 1)
@@ -446,6 +484,7 @@ def _message(mut f: H5File, mut o: H5Object, mtype: Int, body: Int, size: Int, m
 
 def _layout(f: H5File, mut o: H5Object, body: Int) raises:
     """The data layout message (versions 1-4)."""
+    f.need(body, 3, "a data layout message")
     var version = f.u8(body)
     o.layout_at = body
     if version == 1 or version == 2:
@@ -484,6 +523,7 @@ def _layout(f: H5File, mut o: H5Object, body: Int) raises:
         o.data_at = f.address(p)
         o.data_size = f.length(p + f.so)
     elif o.layout == H5D_CHUNKED and version == 3:
+        f.need(p, 1, "a data layout message")
         var rank = f.u8(p)
         o.data_at = f.address(p + 1)
         var q = p + 1 + f.so
@@ -497,6 +537,8 @@ def _layout(f: H5File, mut o: H5Object, body: Int) raises:
         var rank = f.u8(p + 1)
         var w = f.u8(p + 2)
         p += 3
+        if w < 1 or w > 8:  # audit-dist: a dimension word of more than 8 bytes shifted past the Int
+            raise f.bad("a chunk dimension of " + String(w) + "-byte words", p - 1)
         f.need(p, w * rank + 1, "a data layout message")
         for k in range(rank - 1):  # small-loop(the chunk's axes; the last dimension is the element size)
             o.chunk.append(f.le(p + w * k, w))
@@ -511,6 +553,7 @@ def _layout(f: H5File, mut o: H5Object, body: Int) raises:
         elif o.index == H5I_IMPLICIT:
             pass
         elif o.index == H5I_FIXED_ARRAY:
+            f.need(p, 1, "a data layout message")
             o.page_bits = f.u8(p)
             p += 1
         elif o.index == H5I_EXT_ARRAY:
@@ -529,6 +572,7 @@ def _layout(f: H5File, mut o: H5Object, body: Int) raises:
 def _pipeline(f: H5File, mut o: H5Object, body: Int) raises:
     """The filter pipeline message (versions 1 and 2): each filter's id, its optional flag and its first client
     value (the shuffle filter's element size)."""
+    f.need(body, 2, "a filter pipeline message")
     var version = f.u8(body)
     var n = f.u8(body + 1)
     o.filters_at = body
@@ -611,6 +655,7 @@ def _link(f: H5File, at: Int) raises -> H5Link:
     var p = at + 2
     var kind = 0
     if (flags & 8) != 0:
+        f.need(p, 1, "a link message")  # audit-dist: the link type byte was read before any test
         kind = f.u8(p)
         p += 1
     if (flags & 4) != 0:
@@ -633,14 +678,25 @@ def h5_links(f: H5File, o: H5Object) raises -> List[H5Link]:
     var out = List[H5Link]()
     if o.symtab_btree != H5_UNDEF:
         var heap = h5_local_heap_data(f, o.symtab_heap)
+        # audit-dist: each child must stand one level below its parent and no node may be met twice (a node pointing
+        # back up looped forever; children shared between parents multiplied the walk)
+        var seen = Dict[Int, Bool]()
         var stack: List[Int] = [o.symtab_btree]
+        var levels: List[Int] = [-1]  # the level the node must have (-1: the root, any)
         while len(stack) > 0:  # driver-loop: over the group B-tree's nodes
             var node = stack.pop()
+            var want = levels.pop()
+            if node in seen:
+                raise f.bad("a group B-tree node reached twice (a cycle)", node)
+            seen[node] = True
             f.need(node, 8 + 2 * f.so, "a group B-tree node")
             f.expect(node, "TREE", "a group B-tree node")
             if f.u8(node + 4) != 0:
                 raise f.bad("a group B-tree node of another tree type", node)
             var level = f.u8(node + 5)
+            if want >= 0 and level != want:
+                raise f.bad("a group B-tree node at level " + String(level) + " under a node of level "
+                    + String(want + 1), node)
             var used = f.le(node + 6, 2)
             var entries = node + 8 + 2 * f.so
             f.need(entries, used * (f.sl + f.so) + f.sl, "a group B-tree node's entries")
@@ -648,7 +704,11 @@ def h5_links(f: H5File, o: H5Object) raises -> List[H5Link]:
                 var child = f.address(entries + i * (f.sl + f.so) + f.sl)
                 if level > 0:
                     stack.append(child)
+                    levels.append(level - 1)
                     continue
+                if child in seen:
+                    raise f.bad("a symbol table node reached twice (a cycle)", child)
+                seen[child] = True
                 f.need(child, 8, "a symbol table node")
                 f.expect(child, "SNOD", "a symbol table node")
                 var count = f.le(child + 6, 2)
@@ -664,6 +724,8 @@ def h5_links(f: H5File, o: H5Object) raises -> List[H5Link]:
         var heap = H5FHeap(f, o.link_heap)
         var records = h5_btree2_records(f, o.link_names)
         var btype = f.u8(o.link_names + 5)
+        if btype != 5 and btype != 6:  # audit-dist: another tree's records were read as links
+            raise f.bad("a link index B-tree of type " + String(btype) + " (5 or 6)", o.link_names)
         var id_at = 4 if btype == 5 else 8  # type 5: hash then heap ID; type 6: creation order then heap ID
         for k in range(len(records)):  # driver-loop: over the dense links
             var place = heap.object(f, records[k] + id_at)
@@ -799,6 +861,9 @@ def h5_attributes(mut f: H5File, o: H5Object) raises -> List[H5Attr]:
     if o.attr_heap != H5_UNDEF and o.attr_names != H5_UNDEF:
         var heap = H5FHeap(f, o.attr_heap)
         var records = h5_btree2_records(f, o.attr_names)
+        var btype = f.u8(o.attr_names + 5)
+        if btype != 8 and btype != 9:  # audit-dist: another tree's records were read as attributes
+            raise f.bad("an attribute index B-tree of type " + String(btype) + " (8 or 9)", o.attr_names)
         for k in range(len(records)):  # driver-loop: over the dense attributes
             # type 8 (name index) and type 9 (creation order) both lead with the 8-byte heap ID
             var place = heap.object(f, records[k])

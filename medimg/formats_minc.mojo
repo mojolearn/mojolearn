@@ -207,6 +207,11 @@ def _volume(path: String, m: _Minc, src: Int, tag: String) raises -> NiftiFile:
         return f^
     var dst = Int(f.body.unsafe_ptr())
     var rank = len(m.dims)
+    if rank > 4:
+        # audit-dist: the index split below holds four axes (a fifth wrote past `cdims`); three spatial dimensions and
+        # at most one more is what MINC images hold
+        raise Error("NotImplementedError: " + path + ": a MINC image of " + String(rank) + " dimensions (at most 4 are "
+            + "read)")
     # C order (input) -> Fortran order of the same axes (output): the input strides and the output strides
     var cdims = List[Int](length=4, fill=1)
     for k in range(rank):  # small-loop(the image's axes)
@@ -296,6 +301,14 @@ def _h5_numbers(f: H5File, attrs: List[H5Attr], k: Int) raises -> List[Float64]:
     return h5_f64_values(f, d, attrs[k].type_index)
 
 
+def _first(values: List[Float64]) raises -> Float64:
+    """An attribute's first value (step, start): numpy's IndexError for an empty one (audit-dist: `[0]` of an empty
+    attribute read past the list)."""
+    if len(values) == 0:
+        raise Error("IndexError: index 0 is out of bounds for axis 0 with size 0")
+    return values[0]
+
+
 def _dimorder(mut f: H5File, o: H5Object, rank: Int) raises -> List[String]:
     """Minc2File._get_dimensions: the `dimorder` attribute split at ',' and cut to the rank; none: no names."""
     var attrs = h5_attributes(f, o)
@@ -339,11 +352,11 @@ def _minc2(path: String, var data: List[UInt8]) raises -> NiftiFile:
         var cosines = List[Float64]()
         var a = h5_find_attr(attrs, "step")
         if a >= 0:
-            step = _h5_numbers(f, attrs, a)[0]
+            step = _first(_h5_numbers(f, attrs, a))
             has_step = True
         a = h5_find_attr(attrs, "start")
         if a >= 0:
-            start = _h5_numbers(f, attrs, a)[0]
+            start = _first(_h5_numbers(f, attrs, a))
         a = h5_find_attr(attrs, "direction_cosines")
         if a >= 0:
             cosines = _h5_numbers(f, attrs, a)
@@ -422,11 +435,11 @@ def _minc1(path: String, var data: List[UInt8]) raises -> NiftiFile:
         var cosines = List[Float64]()
         var a = nc_attr_index(attrs, "step")
         if a >= 0:
-            step = f.attr_numbers(attrs[a])[0]
+            step = _first(f.attr_numbers(attrs[a]))
             has_step = True
         a = nc_attr_index(attrs, "start")
         if a >= 0:
-            start = f.attr_numbers(attrs[a])[0]
+            start = _first(f.attr_numbers(attrs[a]))
         a = nc_attr_index(attrs, "direction_cosines")
         if a >= 0:
             cosines = f.attr_numbers(attrs[a])
