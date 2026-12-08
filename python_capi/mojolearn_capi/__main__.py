@@ -2,7 +2,8 @@
 # Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang python.
 """python -m mojolearn: the verify commands of the core (core-verify-commands W-VC4).
 
-`verify [--lanes L] [--quick] [--repeats N] [--smoke] [--json] [--json-out PATH]` runs every lane; a selector
+`verify [--lanes L] [--quick] [--repeats N] [--smoke] [--json] [--json-out PATH]` runs every lane (--all,
+--classic and --neural too; --coverage lists the core's coverage); a selector
 (--tamper-test, --cross-check SCOPE, --compare A B, --commitment DOC, --challenge DOC --challenge-from A B,
 --report, --recipe RECIPE) runs that check; env, check-fixture, install-reference, identity, verify-model,
 verify-generation, verify-causal-lm, verify-graph, verify-distributed-program, verify-partitioned-program and
@@ -20,6 +21,7 @@ SPECS = {'verify_env': [('as_json', 'bool', False)], 'verify_check_fixture': [('
 COMMANDS = {'env': 'verify_env', 'check-fixture': 'verify_check_fixture', 'install-reference': 'verify_install_reference', 'identity': 'verify_identity', 'verify-model': 'verify_model', 'verify-generation': 'verify_generation', 'verify-causal-lm': 'verify_causal_lm', 'verify-graph': 'verify_graph', 'verify-distributed-program': 'verify_distributed_program', 'verify-partitioned-program': 'verify_partitioned_program', 'conformance export': 'conformance_export', 'conformance validate': 'conformance_validate', 'conformance diff': 'conformance_diff'}
 SELECTORS = (('--tamper-test', 'verify_tamper_test', 0), ('--cross-check', 'verify_cross_check', 1), ('--compare', 'verify_compare', 2), ('--commitment', 'verify_commitment', 1), ('--challenge', 'verify_challenge', 1), ('--report', 'verify_report', 0), ('--recipe', 'verify_recipe', 1))
 FLAGS = {'as_json': '--json', 'challenge_from_a': '--challenge-from'}
+PROFILE_SWITCHES = ('--all', '--classic', '--neural')
 
 
 def _parse(prog, path, argv):
@@ -102,6 +104,13 @@ def main(argv=None):
     command = ' '.join(argv[:2]) if argv[0] == 'conformance' else argv[0]
     rest = argv[2:] if argv[0] == 'conformance' else argv[1:]
     if command == 'verify':
+        # the old profile switches: every lane of the core verify is light, so each runs every lane
+        for old in PROFILE_SWITCHES:
+            if old in rest:
+                rest = [a for a in rest if a != old]
+                print('%s verify: %s runs every lane of the core verify' % (prog, old), file=sys.stderr)
+        if '--coverage' in rest:
+            return _coverage()
         path = 'verify_lanes'
         for flag, target, nargs in SELECTORS:
             if flag in rest:

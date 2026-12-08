@@ -7252,6 +7252,15 @@ VERIFY_KEYS = {"make", "estimator", "construct", "refs", "grid", "fixture", "fit
                # NOT_ON_COLUMN on the Apple GPU column, which has no float64 (core VerifyLane.needs_float64,
                # core/core_verify.mojo `_needs_float64_here`); every other column runs it
                "needs_float64",
+               # lane verify-in-core (2026-12-08): the old Python verify's `model` part in the core: after the lane's
+               # fit, the fitted state's model file is saved and loaded and the loaded state must answer the same
+               # member digest (core VerifyLane.roundtrip, core/core_verify.mojo `_roundtrip_check`)
+               "roundtrip",
+               # lane verify-in-core: false opts a lane out of the batch part (core `_batch_check`); the words a
+               # lane's run must be refused in (core `_refusal_digest`)
+               "batch", "expect_refusal",
+               # lane verify-in-core: the fit's sample weights (core VerifyLane.fit_weights)
+               "sample_weight",
                # lane core-asks (genfix6's open W-DG7 row distributed.sequential_source): {"batch_size": k}: the lane's
                # fit takes no X or y but `source`, a BatchSource the core verify makes on the lane fixture's ROWS written
                # as one-step records (core VerifyLane.source_batch, core/core_verify.mojo `_fixture_fit_source`,
@@ -7774,6 +7783,34 @@ def check_conformance_verify(estimators, functions=(), classes=None):
                 problem(where, "needs_float64 takes true (the lane computes in float64: not on the Apple GPU column)")
             else:
                 extra["needs_float64"] = True
+        if "roundtrip" in cv:
+            # lane verify-in-core: the old verify's `model` part (VerifyLane.roundtrip, core/core_verify.mojo
+            # `_roundtrip_check`): the fitted state saved and loaded answers the same member digest
+            if cv["roundtrip"] is not True:
+                problem(where, "roundtrip takes true (the fitted state's model file is saved, loaded and digested)")
+            else:
+                extra["roundtrip"] = True
+        if "batch" in cv:
+            # lane verify-in-core: a lane whose call is not row-wise by definition opts out of the batch part
+            if cv["batch"] is not False:
+                problem(where, "batch takes false (the lane's call is not row-wise; every other X call is split)")
+            else:
+                extra["batch"] = False
+        if "expect_refusal" in cv:
+            # lane verify-in-core: the old verify's refusal checks (VerifyLane.expect_refusal, core `_refusal_digest`)
+            if not isinstance(cv["expect_refusal"], str) or not cv["expect_refusal"].strip() \
+                    or "\n" in cv["expect_refusal"]:
+                problem(where, "expect_refusal is the words (one line) the lane's run must be refused in")
+            else:
+                extra["expect_refusal"] = cv["expect_refusal"]
+        if "sample_weight" in cv:
+            # lane verify-in-core: the fit's sample weights, one per fixture row (VerifyLane.fit_weights)
+            sw = cv["sample_weight"]
+            if not isinstance(sw, list) or not sw or not all(isinstance(w, (int, float)) and not isinstance(w, bool)
+                                                             for w in sw):
+                problem(where, "sample_weight is a list of numbers, one per fixture row")
+            else:
+                extra["sample_weight"] = [float(w) for w in sw]
         if "shards" in cv:
             # lane integ2 (nn1b W3): the core verify writes its light batch-shard fixture (core/verify_batch_shards.mojo)
             # and gives its directory as the construction's path (VerifyLane.shards)
@@ -7864,6 +7901,20 @@ def check_conformance_verify(estimators, functions=(), classes=None):
 #:              lane name's prefix; read by no generator)
 VERIFY_LANES_FILE = "verify_lanes.json"
 VERIFY_LANE_KEYS = (VERIFY_KEYS - {"none"}) | {"lane", "same_as", "expect", "profile", "old_case"}
+#: lane verify-in-core (2026-12-08; Andrew: "MOVE EVERYTHING TO CORE AND RUN INSIDE CORE ... DO NOT USE OLD PYTHON ONLY
+#: CODE"): core/schema/verify_lanes.d/*.json, fragments of this file (same top level {"source", "lanes"}), one per family
+#: of the old Python verify's lanes (tools/identity_lanes/*.py, bindings/mojolearn/_verify_api_*.py) moved into the core
+#: verify; a lane name is unique across the file and every fragment. Besides the estimator lanes above, a fragment (or
+#: the file) holds FUNCTION lanes: {"lane": its own name (reference key "function:<lane>"), "function": the public
+#: function's path, "values": [case values], "arrays": [case arrays] (the forms of a function's conformance case in
+#: capi/tests/function_conformance.json), "note", "old_case", "profile", "cost_allow"}: one public function verified
+#: under as many lanes as the old verify had cases (core VerifyLane.function_path). A lane that needs an estimator
+#: state gives "verify" instead of values and arrays: the multi-call form of a function's conformance.verify as
+#: capi/tests/function_conformance.json writes it ({"makes": [{"estimator", "construct", "fit", "fit_arrays"}],
+#: "calls", "values" (a {"key", "ref"} names a make or a call's output), "arrays", "digest", "skip_fields"}).
+VERIFY_LANES_DIR = "verify_lanes.d"
+VERIFY_FUNCTION_LANE_KEYS = {"lane", "function", "values", "arrays", "verify", "note", "old_case", "profile",
+                             "cost_allow", "expect_refusal"}
 
 
 def check_verify_lanes(estimators, functions=()):
@@ -7871,28 +7922,54 @@ def check_verify_lanes(estimators, functions=()):
     conformance_verify form with "same_as", "expect_values", "expect_atol"}] in the file's order, for
     `conformance_text` (capi/tests/conformance.json "verify_lanes", which tools/ops/gen_verify_table.py emits as
     estimator lanes after the schema's)."""
-    path = SCHEMA_DIR / VERIFY_LANES_FILE
-    if not path.exists():
-        return []
-    doc = parse_json(path)
-    if doc is None:
-        return []
-    if not _keys(doc, {"source", "lanes"}, path.name):
-        return []
-    lanes = doc.get("lanes")
-    if not isinstance(lanes, list):
-        problem(path.name, "lanes is a list of lanes")
-        return []
+    # lane verify-in-core (2026-12-08): the file and every fragment of core/schema/verify_lanes.d/ (one per family of
+    # the old Python verify's lanes, so lanes are added without touching one shared file), in that order
+    paths = [SCHEMA_DIR / VERIFY_LANES_FILE] if (SCHEMA_DIR / VERIFY_LANES_FILE).exists() else []
+    paths += sorted((SCHEMA_DIR / VERIFY_LANES_DIR).glob("*.json"))
+    listed = []
+    for path in paths:
+        doc = parse_json(path)
+        if doc is None:
+            continue
+        if not _keys(doc, {"source", "lanes"}, path.name):
+            continue
+        if not isinstance(doc.get("lanes"), list):
+            problem(path.name, "lanes is a list of lanes")
+            continue
+        listed += [(path, k, x) for k, x in enumerate(doc["lanes"])]
     classes = {e.get("name") for e in estimators}
-    names = [x.get("lane") for x in lanes if isinstance(x, dict)]
-    pseudo, extras = [], []
-    for k, x in enumerate(lanes):
+    names = [x.get("lane") for _p, _k, x in listed if isinstance(x, dict)]
+    fpaths = {str(f.get("_path")) for f in functions if isinstance(f, dict)}
+    pseudo, extras, function_lanes = [], [], []
+    for path, k, x in listed:
         w = "%s lanes[%d]" % (path.name, k)
+        if isinstance(x, dict) and "function" in x:
+            # lane verify-in-core: a FUNCTION lane (VERIFY_FUNCTION_LANE_KEYS note)
+            if not _keys(x, VERIFY_FUNCTION_LANE_KEYS, w):
+                continue
+            name = x.get("lane")
+            if not isinstance(name, str) or not name or "\n" in name or name in fpaths or names.count(name) != 1:
+                problem(w, "lane %r is a name of its own (one line, no function path, once in the files)" % (name,))
+                continue
+            if x["function"] not in fpaths:
+                problem("%s %s" % (path.name, name), "function %r is no public function path" % (x["function"],))
+                continue
+            if not isinstance(x.get("values", []), list) or not isinstance(x.get("arrays", []), list):
+                problem("%s %s" % (path.name, name), "values and arrays are lists of case values and case arrays")
+                continue
+            if "verify" in x and (not isinstance(x["verify"], dict) or x.get("values") or x.get("arrays")):
+                problem("%s %s" % (path.name, name), "verify is one object (the function conformance.verify form: "
+                        "makes, calls, values, arrays, digest), given instead of values and arrays")
+                continue
+            function_lanes.append({"name": name, "function": x["function"], "values": list(x.get("values", [])),
+                                   "arrays": list(x.get("arrays", [])), "verify": dict(x.get("verify") or {}),
+                                   "expect_refusal": str(x.get("expect_refusal") or "")})
+            continue
         if not isinstance(x, dict) or not _keys(x, VERIFY_LANE_KEYS, w):
             continue
         name = x.get("lane")
         if not isinstance(name, str) or not name or "\n" in name or name in classes or names.count(name) != 1:
-            problem(w, "lane %r is a name of its own (one line, no schema class, once in the file)" % (name,))
+            problem(w, "lane %r is a name of its own (one line, no schema class, once in the files)" % (name,))
             continue
         w = "%s %s" % (path.name, name)
         if not isinstance(x.get("estimator"), str):
@@ -7929,6 +8006,9 @@ def check_verify_lanes(estimators, functions=()):
         v = dict(e["_verify"])
         v.update(extra)
         out.append({"name": e["name"], "verify": v})
+    # lane verify-in-core: the function lanes after the estimator lanes (gen_verify_table writes them after every
+    # function lane of the conformance cases)
+    out += function_lanes
     return out
 
 

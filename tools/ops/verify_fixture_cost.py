@@ -26,6 +26,11 @@ and flags a lane:
     python3 tools/ops/verify_fixture_cost.py --top 10 --json out.json
     python3 tools/ops/verify_fixture_cost.py --times smoke.log  rank by measured time (the C smoke's "verify lane ...
                                                                 ms <t>" lines, or verify --json's cells' "ns")
+    python3 tools/ops/verify_fixture_cost.py --times report.json --slow [MS]
+                                                                the same, plus one SLOW line per lane over MS ms
+                                                                (default 2000, the CPU column's budget) and exit 4 when
+                                                                one is: a slow lane is a failing check (shrink its
+                                                                fixture, never drop the lane); a fixture flag adds 1
 
 A lane that must keep a count above the budget says why in its schema entry: "cost_allow": "<reason>" on the
 estimator or function entry, its conformance_verify / conformance.verify form, or its core/schema/verify_lanes.json
@@ -139,7 +144,8 @@ def schema_defaults(path):
                 allow["estimator:" + e["name"]] = reason
     for x in doc.get("lanes") or []:
         if isinstance(x, dict) and isinstance(x.get("lane"), str) and _allow(x, None):
-            allow["estimator:" + x["lane"]] = _allow(x, None)
+            # lane verify-in-core: a function lane of verify_lanes.json / verify_lanes.d is "function:<lane>"
+            allow[("function:" if "function" in x else "estimator:") + x["lane"]] = _allow(x, None)
     functions = {}
     module = doc.get("module") or ""
     if not isinstance(module, str):
@@ -158,7 +164,8 @@ def schema_defaults(path):
 def load_defaults(workers):
     """({name: (family, {param: default})} of the estimators, the same of the functions, {lane id: cost_allow
     reason}) over every schema file, read in parallel."""
-    paths = sorted(str(p) for p in list(SCHEMA.glob("*.json")) + list((SCHEMA / "functions").glob("*.json")))
+    paths = sorted(str(p) for p in list(SCHEMA.glob("*.json")) + list((SCHEMA / "functions").glob("*.json"))
+                   + list((SCHEMA / "verify_lanes.d").glob("*.json")))  # lane verify-in-core: the lane fragments
     estimators, functions, allow = {}, {}, {}
     with concurrent.futures.ProcessPoolExecutor(max_workers=max(1, min(workers, len(paths) or 1))) as pool:
         for family, est, fns, allowed in pool.map(schema_defaults, paths, chunksize=4):
@@ -185,6 +192,16 @@ def estimator_lane_specs(conformance):
             continue
         out.append(("estimator:" + entry["name"], "estimator", {"name": entry["name"], "generic": entry}))
     for entry in conformance.get("verify_lanes") or []:
+        if "function" in entry:
+            # lane verify-in-core: a function lane of verify_lanes.json / verify_lanes.d (the function's own case form)
+            if entry.get("verify"):
+                out.append(("function:" + entry["name"], "function", {
+                    "name": entry["function"], "form": "verify", "case": entry["verify"]}))
+            else:
+                out.append(("function:" + entry["name"], "function", {
+                    "name": entry["function"], "form": "case",
+                    "case": {"values": entry.get("values") or [], "arrays": entry.get("arrays") or []}}))
+            continue
         out.append(("estimator:" + entry["name"], "estimator", {"name": entry["name"], "verify": entry["verify"],
                                                                "lane_file": True}))
     return out
@@ -588,6 +605,26 @@ def timed_lines(rows, times, top):
     return out
 
 
+#: lane verify-in-core (2026-12-08; Andrew: "if there are verification runs that are taking lots of time we are addressing
+#: those fixtures and fixing those verification tests"): the per-lane budget of `--slow` on the CPU column, in ms, and the
+#: exit code a lane over it gives (4: apart from a fixture flag's 1 and argparse's 2; both together give 5)
+SLOW_MS = 2000.0
+RC_SLOW = 4
+
+
+def slow_lines(rows, times, budget_ms):
+    """One SLOW line per timed lane over `budget_ms`, slowest first, each with its declared cost row (what to shrink)."""
+    by_lane = {r["lane"]: r for r in rows}
+    out = []
+    for lane, ms in sorted(times.items(), key=lambda kv: -kv[1]):
+        if ms <= budget_ms:
+            break
+        r = by_lane.get(lane)
+        out.append("SLOW %10.3f ms > %g ms  %s" % (ms, budget_ms, row_line(r) if r is not None
+                                                  else lane + " (not in this table)"))
+    return out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n", 1)[0])
     ap.add_argument("--elements", type=int, default=4096, help="flag a lane whose arrays hold more values")
@@ -599,7 +636,13 @@ def main(argv=None):
     ap.add_argument("--workers", type=int, default=0, help="processes (default: os.cpu_count())")
     ap.add_argument("--times", default="", help="a verify report (the C smoke's output, or verify --json's document): "
                                                 "rank the lanes by their measured time")
+    ap.add_argument("--slow", type=float, nargs="?", const=SLOW_MS, default=None, metavar="MS",
+                    help="with --times: list every lane over MS milliseconds (default %g, the CPU column's budget) "
+                         "and exit %d when one is (a slow lane is a failing check: shrink its fixture, never drop "
+                         "the lane)" % (SLOW_MS, RC_SLOW))
     args = ap.parse_args(argv)
+    if args.slow is not None and not args.times:
+        ap.error("--slow reads the lanes' times: give --times REPORT")
     workers = args.workers or os.cpu_count() or 1
     conformance = read_committed(CONFORMANCE)
     function_conformance = read_committed(FUNCTION_CONFORMANCE)
@@ -609,9 +652,16 @@ def main(argv=None):
         specs = estimator_lane_specs(conformance) + function_lane_specs(function_conformance)
         only = changed_lanes(specs, args.since)
     rows = rows_for(conformance, function_conformance, est_defaults, fn_defaults, args, workers, only, allow)
+    slow = []
     if args.times:
-        for line in timed_lines(rows, read_times(args.times), args.top or 20):
+        times = read_times(args.times)
+        for line in timed_lines(rows, times, args.top or 20):
             print(line)
+        if args.slow is not None:
+            slow = slow_lines(rows, times, args.slow)
+            for line in slow:
+                print(line)
+            print("verify_fixture_cost --slow: %d lanes over %g ms (of %d timed)" % (len(slow), args.slow, len(times)))
     else:
         shown = sorted(rows, key=lambda r: -r["score"])[:args.top] if args.top else [r for r in rows if r["flags"]]
         for r in shown:
@@ -622,7 +672,8 @@ def main(argv=None):
     if args.json:
         Path(args.json).write_text(json.dumps(rows, indent=1) + "\n")
     print(summary(rows))
-    return 1 if any(r["flags"] for r in rows) else 0
+    # the exit code: bit 1 a fixture flag (as before), RC_SLOW a lane over the --slow budget
+    return (1 if any(r["flags"] for r in rows) else 0) | (RC_SLOW if slow else 0)
 
 
 if __name__ == "__main__":

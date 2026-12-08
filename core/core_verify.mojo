@@ -77,6 +77,8 @@ from core.verify_types import (
     VERIFY_OUTCOME_NOT_ON_COLUMN, VERIFY_FIT_LABEL_COUNTS, VERIFY_FIT_Y_COLUMN, VERIFY_FIT_Y_PAIRS, VERIFY_FIT_EPOCHS,
     VerifyRef, VERIFY_INPUT_NONE, VERIFY_INPUT_XY,
 )
+from core.verify_types import VERIFY_INPUT_X  # lane verify-in-core: `_batch_check`
+from core.sha256 import sha256_hex_text  # lane verify-in-core: `_refusal_digest`
 from core.verify_table import (
     VERIFY_TABLE_SCHEMA_HASH, VERIFY_LANE_COUNT, VERIFY_ESTIMATOR_LANES, VERIFY_LANE_NAMES, verify_lane,
     verify_fixture, VERIFY_COVERAGE_COUNT, VERIFY_COVERAGE_NAMES, VERIFY_COVERAGE_FLAGS, VERIFY_COVERAGE_WHY,
@@ -112,6 +114,8 @@ from core.function_call import FunctionView, FUNCTION_SIZE_WORDS, FUNCTION_OUTPU
 # lane integ2 (misc-a2 W-VERIFY-SAVE, lm1b W-V2): the verify's scratch files and the C library's save body
 from core.verify_scratch import verify_scratch_write, verify_scratch_remove, verify_scratch_text, VERIFY_DIR_MARK
 from core.archive_member_entry import archive_model_save
+from core.archive_member_entry import archive_model_load  # lane verify-in-core: `_roundtrip_check`
+from core.member_state_ops import member_state_mint_made  # lane verify-in-core: `_roundtrip_check`
 from core.result_store import ResultArray, result_at, result_release, result_mint, RESULT_DTYPE_TEXT
 from core.host_parallel import host_parallelize
 from core.shared_slot import SharedSlot
@@ -479,6 +483,12 @@ def _fixture_fit(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut fx: Ve
         x_rows = 1
         x_cols = len(fx.bytes)
     call.weights = MemberMatrix()
+    if len(lane.fit_weights) > 0:
+        # lane verify-in-core: the old verify's sample_weight fits (VerifyLane.fit_weights), one weight per X row
+        if len(lane.fit_weights) != x_rows:
+            raise Error("ValueError: " + _WORDS + lane.name + " gives " + String(len(lane.fit_weights))
+                + " sample weights for " + String(x_rows) + " rows")
+        call.weights = _view(Int(lane.fit_weights.unsafe_ptr()), x_rows, 1, MEMBER_F32)
     call.classes = classes
     call.flags = 0
     call.fit_output = 0
@@ -604,7 +614,72 @@ def _call_digest(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut fx: Ve
     _ = len(fx.y)
     _ = len(fx.bytes)
     _ = len(fx.lengths)
+    if lane.batch:
+        _batch_check(entry, index, m, op, lane, fx, kept)  # lane verify-in-core: the old `batch` part
     return result_digest_hex(e.name + "." + lane.call_method, kept)
+
+
+def _rows_result(entry: MemberStatePtr, index: Int, m: Int, op: Int, lane: VerifyLane, x: List[Float32], rows: Int,
+                 cols: Int) raises -> List[ResultArray]:
+    """`_batch_check`'s one call: the lane's method on `rows` x `cols` float32 rows `x`, every output kept."""
+    ref e = schema_estimator_ref(index)[]
+    var call = MemberCall(entry[].plan.route, entry[].state)
+    call.x = _view(Int(x.unsafe_ptr()), rows, cols, MEMBER_F32)
+    call.weights = MemberMatrix()
+    call.dst = MemberMatrix()
+    call.flags = 0
+    if e.methods[m].query >= 0:
+        call.flags = MEMBER_FAMILY_QUERY
+        call.block = e.methods[m].query
+    var kept = List[ResultArray]()
+    member_host_call_result(entry[].plan, entry[].record, op, call, lane.call_keys, lane.call_values, kept)
+    _ = len(x)  # the call's view read these rows: alive past the call (AGENTS.md part 6)
+    return kept^
+
+
+def _batch_check(entry: MemberStatePtr, index: Int, m: Int, op: Int, lane: VerifyLane, fx: VerifyFixture,
+                 kept: List[ResultArray]) raises:
+    """lane verify-in-core (2026-12-08; the old Python verify's per-lane `batch` part, `_batch_decl(_rows_calls(...))`,
+    now in the core): the lane's call on its fixture's X split in two (the first half of the rows, then the rest)
+    must answer, row for row, the bytes of the call on the whole X (`kept`): every output whose leading extent is
+    the fixture's rows (a rank 1 or 2 field) is compared; a scalar or a field of another extent is not. Only a call
+    that reads X alone (VERIFY_INPUT_X) on a float32 fixture; any other lane passes over. Refused in words naming the
+    first field that differs. Once per such lane, two more calls."""
+    var rows = fx.rows
+    var cols = fx.cols
+    if lane.call_input != VERIFY_INPUT_X or len(fx.bytes) > 0 or rows < 2 or len(fx.x) < rows * cols:
+        return
+    var h = rows // 2
+    var top = List[Float32](capacity=h * cols)
+    for i in range(h * cols):  # small-loop(the light fixture's first rows: tens of values)
+        top.append(fx.x[i])
+    var low = List[Float32](capacity=(rows - h) * cols)
+    for i in range(h * cols, rows * cols):  # small-loop(the light fixture's other rows)
+        low.append(fx.x[i])
+    var a = _rows_result(entry, index, m, op, lane, top, h, cols)
+    var b = _rows_result(entry, index, m, op, lane, low, rows - h, cols)
+    if len(a) != len(kept) or len(b) != len(kept):
+        raise Error("ValueError: " + _WORDS + lane.name + "." + lane.call_method + " answers " + String(len(a))
+            + " and " + String(len(b)) + " fields on the two halves of its rows, " + String(len(kept)) + " on all")
+    for k in range(len(kept)):  # small-loop(the call's outputs: a few)
+        if kept[k].rank < 1 or kept[k].rank > 2 or kept[k].rows != rows:
+            continue
+        var per = kept[k].byte_count() // rows
+        var same = len(a[k].data) == h * per and len(b[k].data) == (rows - h) * per
+        if same:
+            for j in range(h * per):  # small-loop(one field's bytes: the light fixture's rows)
+                if a[k].data[j] != kept[k].data[j]:
+                    same = False
+                    break
+        if same:
+            for j in range((rows - h) * per):  # small-loop(one field's bytes: the light fixture's rows)
+                if b[k].data[j] != kept[k].data[h * per + j]:
+                    same = False
+                    break
+        if not same:
+            raise Error("ValueError: " + _WORDS + lane.name + "." + lane.call_method + ": output " + kept[k].name
+                + " differs when its rows are called in two halves (rows 0.." + String(h) + " and " + String(h)
+                + ".." + String(rows) + ")")
 
 
 def _fixture_fit_digest(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut fx: VerifyFixture,
@@ -1495,6 +1570,47 @@ def _free_made(lane: VerifyLane, handle: Int):
         pass  # the lane's own outcome is the one reported
 
 
+#: capi/mojolearn_core.h MOJOLEARN_DEVICE_DEFAULT: the loaded state of a round trip is made on this library's column
+comptime _ROUNDTRIP_DEVICE = 2
+
+
+def _roundtrip_check(lane: VerifyLane, entry: MemberStatePtr) raises:
+    """lane verify-in-core (2026-12-08; the old Python verify's per-lane `model` part, now in the core): the fitted
+    state of `entry` written to its model file by the core's save body (`archive_model_save`, the C library's
+    mojolearn_model_save format), read back by the core's load body (`archive_model_load`, a new state on this
+    library's column), and the loaded state's member digest compared with the fitted state's: a model file that does
+    not carry the fitted state is refused in words. The loaded state is freed on every path. Once per such lane."""
+    var fitted = member_digest_hex(entry[].plan, entry[].record, entry[].state)
+    # the old generic-digest-<group> lanes: the fitted state's digest is the same when read twice
+    var twice = member_digest_hex(entry[].plan, entry[].record, entry[].state)
+    if twice != fitted:
+        raise Error("ValueError: " + _WORDS + lane.name + ": the fitted state's digest moves between two reads ("
+            + fitted + ", then " + twice + ")")
+    var bytes = List[UInt8]()
+    try:
+        bytes = archive_model_save(entry[].plan, entry[].record, entry[].state)
+    except error:
+        # a class with no model file (the save body's own refusal: no `save`, no model file) has nothing to round
+        # trip; every other refusal is the lane's
+        var words = String(error)
+        if words.find("has no attribute 'save'") >= 0 or words.find("has no model file") >= 0:
+            return
+        raise error^
+    var loaded = member_state_mint_made(archive_model_load(Int(bytes.unsafe_ptr()), len(bytes), _ROUNDTRIP_DEVICE))
+    _ = len(bytes)  # the load read these bytes: alive past it (AGENTS.md part 6)
+    var again = String("")
+    try:
+        var found = member_state_find(loaded)
+        again = member_digest_hex(found[].plan, found[].record, found[].state)
+    except error:
+        _free_handle(loaded)
+        raise error^
+    _free_handle(loaded)
+    if again != fitted:
+        raise Error("ValueError: " + _WORDS + lane.name + ": the model file's save and load answer digest " + again
+            + ", the fitted state " + fitted)
+
+
 def _estimator_digest(lane: VerifyLane, tamper: Bool, made: Int) raises -> String:
     """One estimator lane's digest (module note), its state (and its earlier makes) freed on every path. `made`: the
     lane's state already made by `_estimator_state` and not yet fitted (the pool's GIL_FREE probe hands it over: lane
@@ -1518,6 +1634,8 @@ def _estimator_digest(lane: VerifyLane, tamper: Bool, made: Int) raises -> Strin
         # lane AUDIT-VERIFY: the fixture is read inside the try (a refused fixture left the made state in the table)
         var fx = verify_fixture(lane.fixture)
         digest = _fixture_fit_digest(member_state_at(family, handle), index, lane, fx, tamper, handle, held)
+        if lane.roundtrip:
+            _roundtrip_check(lane, member_state_at(family, handle))  # lane verify-in-core: the old `model` part
     except error:
         try:
             member_state_free(family, handle)
@@ -1802,7 +1920,12 @@ def _function_digest_with(lane: VerifyLane, keys_in: List[String], values_in: Li
     visible output kept, the visible scalars as rank-0 float64 fields beside the RESULT's fields and every fitted
     make's member digest, `result_digest_hex` (or make `digest_make`'s member digest), the RESULT released on every
     path."""
-    var id = function_find(lane.name)
+    # lane verify-in-core: a verify_lanes.json function lane names its function apart from its own name
+    var id: Int
+    if lane.function_path.byte_length() > 0:
+        id = function_find(lane.function_path)
+    else:
+        id = function_find(lane.name)
     var keys = List[String](capacity=len(arrays))
     var views = List[FunctionView](capacity=len(arrays))
     for k in range(len(arrays)):  # small-loop(the lane's arrays)
@@ -1929,9 +2052,31 @@ def _needs_float64_here(lane: VerifyLane) -> Bool:
 
 def _lane_digest(lane: VerifyLane, tamper: Bool, made: Int) raises -> String:
     """`made`: an estimator lane's unfitted state made earlier (taken over and freed on every path), 0 none."""
+    if lane.expect_refusal.byte_length() > 0:
+        return _refusal_digest(lane, tamper, made)
     if lane.kind == VERIFY_KIND_FUNCTION:
         return _function_digest(lane, tamper)
     return _estimator_digest(lane, tamper, made)
+
+
+def _refusal_digest(lane: VerifyLane, tamper: Bool, made: Int) raises -> String:
+    """lane verify-in-core (2026-12-08; the old Python verify's refusal checks: a closed model, an unsupported value,
+    a norm the clip refuses): the lane's run must be REFUSED in words that hold `lane.expect_refusal`; its digest is
+    the SHA-256 of those expected words (the same on every column), else the lane is refused in words saying what
+    happened instead. The state is freed on every path by the run itself."""
+    var words = String("")
+    try:
+        if lane.kind == VERIFY_KIND_FUNCTION:
+            _ = _function_digest(lane, tamper)
+        else:
+            _ = _estimator_digest(lane, tamper, made)
+    except error:
+        words = String(error)
+    if words.byte_length() == 0:
+        raise Error("ValueError: " + _WORDS + lane.name + " was not refused (expected: " + lane.expect_refusal + ")")
+    if words.find(lane.expect_refusal) < 0:
+        raise Error("ValueError: " + _WORDS + lane.name + " was refused in other words: " + words)
+    return sha256_hex_text(lane.expect_refusal)
 
 
 def _outcome_of(lane: VerifyLane, tamper: Bool, made: Int) -> VerifyOutcome:

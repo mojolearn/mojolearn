@@ -220,10 +220,13 @@ IMPORT_ENVIRONMENT = {
 
 
 def _allocation():
-    """bindings/mojolearn/_allocation.py of this tree, loaded by path (the smoke never imports the package itself)."""
+    """tools/ops/allocation.py of this tree (lane old-python-tools moved it out of the old package), loaded by path;
+    bindings/mojolearn/_allocation.py, its byte copy, only until that move is merged into this tree."""
     import importlib.util
-    spec = importlib.util.spec_from_file_location("mojolearn_allocation_by_path",
-                                                  ROOT / "bindings" / "mojolearn" / "_allocation.py")
+    path = ROOT / "tools" / "ops" / "allocation.py"
+    if not path.exists():
+        path = ROOT / "bindings" / "mojolearn" / "_allocation.py"
+    spec = importlib.util.spec_from_file_location("mojolearn_allocation_by_path", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module

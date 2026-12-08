@@ -171,66 +171,15 @@ def test_native_registry_may_connect_only_exact_math_exports(tmp_path):
         assert audit.python_math_errors(path, rel), bad
 
 
-@pytest.mark.parametrize("relative", ["mojolearn/_identity_break.py", "mojolearn/_verify_all.py"])
+@pytest.mark.parametrize("relative", ["mojolearn/_check.py", "mojolearn/_recipe.py"])
 def test_numpy_remains_available_to_independent_verification(tmp_path, relative):
-    path = tmp_path / '_identity_break.py'
+    path = tmp_path / '_check.py'
     path.write_text('import numpy as np\n')
     assert not audit.numpy_errors(path, relative)
 
 
-NATIVE_VERIFIER_NAMES = (
-    "_verify_distributed_program", "_verify_generation", "_verify_graph",
-    "_verify_partitioned_program",
-)
-
-
-@pytest.mark.parametrize("name", NATIVE_VERIFIER_NAMES)
-def test_native_verifier_numpy_classification_is_exact(tmp_path, name):
-    source = HERE.parents[1] / "bindings/mojolearn" / (name + ".py")
-    relative = "mojolearn/" + name + ".py"
-    assert not audit.numpy_errors(source, relative)
-    # The same oracle import remains illegal if moved into an execution
-    # module or a similarly named new module; no prefix exemption is granted.
-    path = tmp_path / (name + "_runtime.py")
-    path.write_text("def predict(x):\n    import numpy as np\n    return np.asarray(x)\n")
-    assert audit.numpy_errors(path, "mojolearn/" + path.name)
-    assert audit.numpy_errors(path, "mojolearn/models/causal_lm.py")
-    assert audit.numpy_errors(path, "mojolearn/ops.py")
-
-
-def test_native_numpy_verifiers_are_lazy_and_have_no_product_callers():
-    import ast
-    package = HERE.parents[1] / "bindings/mojolearn"
-    names = set(NATIVE_VERIFIER_NAMES)
-    for name in names:
-        tree = ast.parse((package / (name + ".py")).read_bytes())
-        lazy = {id(node) for function in tree.body if isinstance(function, (ast.FunctionDef, ast.AsyncFunctionDef))
-                for node in ast.walk(function)}
-        imports = [node for node in ast.walk(tree) if
-                   isinstance(node, ast.Import) and any(a.name.split(".")[0] == "numpy" for a in node.names)
-                   or isinstance(node, ast.ImportFrom) and (node.module or "").split(".")[0] == "numpy"]
-        assert imports and all(id(node) in lazy for node in imports), name
-    callers = set()
-    for path in package.rglob("*.py"):
-        relative = path.relative_to(package)
-        if "tests" in relative.parts:
-            continue
-        tree = ast.parse(path.read_bytes())
-        for node in ast.walk(tree):
-            references = []
-            if isinstance(node, ast.Import):
-                references = [alias.name for alias in node.names]
-            elif isinstance(node, ast.ImportFrom):
-                references = [node.module or ""] + [alias.name for alias in node.names]
-            elif isinstance(node, ast.Call) and node.args and isinstance(node.args[0], ast.Constant):
-                if isinstance(node.func, ast.Name) and node.func.id == "__import__" or isinstance(node.func, ast.Attribute) and node.func.attr == "import_module":
-                    references = [str(node.args[0].value)]
-            if any(value.split(".")[-1] in names for value in references):
-                callers.add(relative.as_posix())
-    # the verify CLI only: __main__ (the verify-* subcommands) and _verify_extended (verify --all runs the same
-    # single-device commands as profiles, 48bf664cfa); both are NUMPY_ORACLES, never product code
-    assert callers == {"__main__.py", "_verify_extended.py"}, callers
-
+# (lane verify-in-core, 2026-12-08: the native verifier controllers _verify_distributed_program, _verify_generation,
+# _verify_graph and _verify_partitioned_program are deleted with the old Python verify; their two tests went with them)
 
 @pytest.mark.parametrize('content', ['import scipy\n', 'import sklearn\n', 'from requests import get\n',
                                      'def f():\n    import requests\n'])
@@ -257,22 +206,16 @@ def test_the_shipped_package_imports_nothing_the_wheel_does_not_provide():
     shipped = [(p, p.relative_to(root).as_posix()) for p in paths]
     # bindings/linux/pack_wheel.py and the macOS build ship these tools under these names
     tools = HERE.parents[1] / 'tools'
-    shipped += [(tools / 'identity_break.py', 'mojolearn/_identity_break.py'),
-                (tools / 'identity_trace_diff.py', 'mojolearn/_identity_trace_diff.py')]
+    shipped += [(tools / 'identity_trace_diff.py', 'mojolearn/_identity_trace_diff.py')]
     assert paths and not [e for p, rel in shipped for e in audit.dependency_errors(p, rel)]
 
 
-def test_dependency_policy_allows_the_source_tree_check_only_where_it_is_skipped(tmp_path):
-    body = 'def run():\n    import lane_applicability\n'
-    module = tmp_path / 'mojolearn' / '_identity_break.py'
+def test_dependency_policy_has_no_source_tree_exemption(tmp_path):
+    # (lane verify-in-core: the one exemption, the harness copy's lazy lane_applicability import, went with it)
+    module = tmp_path / 'mojolearn' / 'other.py'
     module.parent.mkdir()
-    module.write_text(body)
-    assert audit.dependency_errors(module, 'mojolearn/_identity_break.py') == []
-    other = tmp_path / 'mojolearn' / 'other.py'
-    other.write_text(body)
-    assert audit.dependency_errors(other, 'mojolearn/other.py')
-    module.write_text('import lane_applicability\n')
-    assert audit.dependency_errors(module, 'mojolearn/_identity_break.py')
+    module.write_text('def run():\n    import lane_applicability\n')
+    assert audit.dependency_errors(module, 'mojolearn/other.py')
 
 
 def test_fast_tier_gpu_sets_are_the_only_math_exemption():

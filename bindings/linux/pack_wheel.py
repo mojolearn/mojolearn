@@ -1681,11 +1681,8 @@ def main(argv=None, _gates=True):
     # `python -m mojolearn identity`. Read straight from their single sources
     # in this checkout; the wheel has no second implementation of anything.
     entries["mojolearn/_identity_trace_diff.py"] = source_root / "tools" / "identity_trace_diff.py"
-    entries["mojolearn/_identity_break.py"] = source_root / "tools" / "identity_break.py"
-    # The expansion lanes' identity lanes (lane/algos-prep, 2026-09-27): the
-    # harness copy loads `_identity_lane_<lane>.py` beside itself.
-    for fragment in sorted((source_root / "tools" / "identity_lanes").glob("*.py")):
-        entries[f"mojolearn/_identity_lane_{fragment.stem}.py"] = fragment
+    # (lane verify-in-core, 2026-12-08: the identity harness tools/identity_break.py and its lane modules
+    # tools/identity_lanes/*.py are deleted; verification runs in the core verify only. No copy ships.)
     for card in sorted((package_root / "reference_cards").iterdir()):
         if card.is_file():
             entries[f"mojolearn/reference_cards/{card.name}"] = card

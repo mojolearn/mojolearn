@@ -16,13 +16,9 @@
 #   install    fresh venv, the core wheel + numpy
 #   imports    (a) `import mojolearn` and every public module tools/public_api_surface.py lists in the installed
 #              package, one process per module
-#   selftest   (b) `python -m mojolearn verify --tamper-test` on the CPU column
-#   lanes      (c) every CPU lane of verify's own harness (mojolearn._identity_break, which `verify --all` calls per
-#              cell), base fixture, one fit, one process per lane. No `verify` flag runs every lane without
-#              comparing against the shipped reference table (--all/--quick/--lanes compare with it, --coverage fits
-#              nothing, --smoke covers only NOT APPLICABLE lanes, --cross-check refuses on a CPU-only install), so
-#              the harness runs directly; --no-batch --no-rlpair stamp each JSON partial_column, which
-#              _verify_reference.admit() refuses: nothing here can become a record.
+#   core-verify (b, c) THE CORE VERIFY on the build's C library (tools/ops/core_verify_column.sh; CORE_LIB_DIR,
+#              CORE_TARGET): every lane, the core's tamper test, every lane timed against SLOW_MS (lane
+#              verify-in-core, 2026-12-08: the old package's `verify --tamper-test` and its harness lanes are gone)
 #   test-deps  pytest (pinned like tools/cpu_wheel_checks.sh), scipy, scikit-learn, and the boundary/adapter test
 #              dependencies SMOKE_EXTRAS (pinned: CPU torch with onnx and onnxscript, the `mojolearn-core[torch]`
 #              extra; pandas), added AFTER (a)-(c) so those still run on the core wheel + numpy alone. The
@@ -93,13 +89,15 @@ case "$SIDE" in cpu|gpu) ;; *) echo "SMOKE_SIDE is cpu or gpu, not $SIDE" >&2; e
 if [ "$SIDE" = gpu ] && [ "${SMOKE_NUMERIC_MODE:-identical}" = fast ]; then
   # THE FAST SMOKE (lane fast-tier-fix-1): the `fast` cases in place of the identical-mode lanes, which the identical
   # smoke runs; the tests step runs the files that ask the fast tier (wheel_verify_smoke.py FAST SMOKE)
-  STEPS=${STEPS:-install,imports,selftest,fast,test-deps,tests}
+  STEPS=${STEPS:-install,imports,fast,test-deps,tests}
   GPU_FLAG=--gpu
 elif [ "$SIDE" = gpu ]; then
-  STEPS=${STEPS:-install,imports,selftest,lanes,test-deps,tests,adapters}
+  STEPS=${STEPS:-install,imports,core-verify,test-deps,tests,adapters}
   GPU_FLAG=--gpu
 else
-  STEPS=${STEPS:-install,imports,selftest,lanes,frames,test-deps,tests,adapters}
+  # (lane verify-in-core: `frames`, the census of Python frames inside the OLD package's calls driven by the old
+  # harness's lanes, is no longer a default step: AGENTS.md "The old Python-only code is not used")
+  STEPS=${STEPS:-install,imports,core-verify,test-deps,tests,adapters}
   GPU_FLAG=
 fi
 #: the pandas and torch boundary tests and the torch adapter tests (bindings/mojolearn/tests: 20 files importorskip
@@ -199,19 +197,25 @@ if want install && [ -e "$WHEEL" ]; then
 fi
 # shellcheck disable=SC2046,SC2086
 want imports && $HELPER imports --python "$VPY" --out "$OUT" $GPU_FLAG $(mem imports)
-# Under SMOKE_NUMERIC_MODE=fast verify's answer is its documented refusal of a fast process (exit 3): the step
-# expects it, so a crash or any other exit still fails (wheel_verify_smoke.py NUMERIC MODE).
-SELFTEST_EXPECT=0
-[ "${SMOKE_NUMERIC_MODE:-identical}" = fast ] && SELFTEST_EXPECT=3
-# Under identical, between releases the shipped endpoint and tape references are older than the source, so the
-# selftest exits 1 with only "public ... checks read OWED" lines until the release records them: --accept-owed reads
-# that state (and nothing else) as rc=0 with owed_only=N on the line (wheel_verify_smoke.py `selftest_owed_only`).
-SELFTEST_OWED=--accept-owed
-[ "${SMOKE_NUMERIC_MODE:-identical}" = fast ] && SELFTEST_OWED=
-# shellcheck disable=SC2086
-want selftest && $HELPER step --out "$OUT" --name selftest --timeout 900 --expect-rc "$SELFTEST_EXPECT" $SELFTEST_OWED -- "$VPY" -I -m mojolearn verify --tamper-test
-# shellcheck disable=SC2046,SC2086
-want lanes && $HELPER lanes --python "$VPY" --out "$OUT" --commit "${SOURCE_COMMIT:-}" $GPU_FLAG $(mem lanes)
+# THE VERIFY STEP IS THE CORE VERIFY (lane verify-in-core, 2026-12-08; AGENTS.md "The old Python-only code is not
+# used"): the steps `selftest` (the old package's `verify --tamper-test`) and `lanes` (the old harness's lanes,
+# mojolearn._identity_break) are gone (last at d644b934fd). `core-verify` runs tools/ops/core_verify_column.sh on the
+# build's C library: CORE_LIB_DIR (the directory of libmojolearn_core*, tools/ops/capi_build.sh's build/capi of the
+# wheel's commit; required: a missing library is a failed step, never a skipped one), CORE_TARGET (host on the CPU
+# side, the GPU column's target on the GPU side: metal, sm_80, sm_89, gfx942). Lanes with no reference yet are allowed
+# (between releases references are recorded only at the release); a lane that DIFFERS, a failed tamper, or a lane
+# over SLOW_MS (default 2000) fails the step. Identical libraries only: the fast smoke has no core-verify step.
+if want core-verify; then
+  CORE_TARGET=${CORE_TARGET:-host}
+  if [ "$SIDE" = gpu ] && [ "$CORE_TARGET" = host ]; then
+    echo "core-verify rc=1 the GPU side needs CORE_TARGET (metal, sm_80, sm_89 or gfx942)" >> "$OUT/SUMMARY.txt"
+  elif [ -z "${CORE_LIB_DIR:-}" ]; then
+    echo "core-verify rc=1 CORE_LIB_DIR is not set (the build's libmojolearn_core directory)" >> "$OUT/SUMMARY.txt"
+  else
+    $HELPER step --out "$OUT" --name core-verify --timeout 1800 -- env PYTHON="$PY" bash "$SOURCE_ROOT/tools/ops/core_verify_column.sh" \
+      --target "$CORE_TARGET" --mode identical --lib-dir "$CORE_LIB_DIR" --slow "${SLOW_MS:-2000}" --allow-owed "$OUT/core-verify"
+  fi
+fi
 # shellcheck disable=SC2046,SC2086
 want fast && $HELPER fast --python "$VPY" --out "$OUT" $GPU_FLAG $(mem fast)
 # CENSUS_STANDS (tools/ops/verify_smoke_dispatch.py's skip rule): nothing the census reads changed since the last

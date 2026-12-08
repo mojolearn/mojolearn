@@ -43,28 +43,8 @@ FAST_SET = re.compile(r"^mojolearn/(cuda|hip|cuda_native|hip_native|cuda_ptx)/[^
                       r"|^mojolearn/_mojolearn[^/]*\.so$")
 # These entry points run independent tests; none is imported by estimators.
 NUMPY_ORACLES = {
-    "mojolearn/_identity_break.py", "mojolearn/_identity.py",
-    "mojolearn/_verify_all.py",
-    # Exact testing controllers registered by the verify-* CLI. Their NumPy
-    # imports are lazy fixture/oracle/report work; product paths never call
-    # them. Keep exact names: a _verify_* prefix is not a runtime exemption.
-    "mojolearn/_verify_distributed_program.py", "mojolearn/_verify_generation.py",
-    "mojolearn/_verify_graph.py", "mojolearn/_verify_partitioned_program.py",
-    # `verify --all`'s runner of the commands above, the bundled recipe and the saved-program round trip
-    "mojolearn/_verify_extended.py",
-    # The installed public-API verifier was split into these exact controllers.
-    # They construct reference fixtures/assertions, never product results.
-    "mojolearn/_verify_api.py", "mojolearn/_verify_api_estimators.py",
-    "mojolearn/_verify_api_faults.py", "mojolearn/_verify_api_metadata.py",
-    "mojolearn/_verify_api_misc.py", "mojolearn/_verify_api_models.py",
-    "mojolearn/_verify_api_neural.py", "mojolearn/_verify_api_optimizers.py",
-    "mojolearn/_verify_api_programs.py", "mojolearn/_verify_api_runner.py",
-    "mojolearn/_verify_api_training.py", "mojolearn/_verify_api_utilities.py",
-    "mojolearn/_verify_light.py",
-    # The verify-model CLI controller: it imports NumPy itself (lazily, with the
-    # install hint) so that verify does not reach into the product's
-    # _optional_numpy guard. Product paths never call it.
-    "mojolearn/_verify_model.py",
+    # (lane verify-in-core, 2026-12-08: the old verify's controllers, the identity harness and its CLI modules are
+    # deleted; verification runs in the core. _verify_check.py is _check.py, _verify_recipe.py is _recipe.py.)
     # The GPU/CPU check: the one module `verify --cross-check` and
     # `verify --check` both run, and the `--check` controller. They describe and
     # compare outputs the product already returned (shape, dtype, SHA-256, first
@@ -73,12 +53,12 @@ NUMPY_ORACLES = {
     # `mojolearn.check` (2026-11-20) is this same testing tool under a short
     # name, routed lazily, and `estimator.check(X)` (_mode.CheckMixin) imports
     # it inside the method, so `import mojolearn` still loads neither file.
-    "mojolearn/_check_both.py", "mojolearn/_verify_check.py",
+    "mojolearn/_check_both.py", "mojolearn/_check.py",
     # `verify --recipe` (2026-11-22): fits a user's recipe from scratch in one
     # fresh process per device and compares the hashes; its data generators
     # and `mojolearn.recipe` use NumPy inside the functions. Product paths
     # never call it.
-    "mojolearn/_verify_recipe.py",
+    "mojolearn/_recipe.py",
 }
 
 
@@ -166,7 +146,7 @@ def numpy_errors(path, relative):
 OPTIONAL_LAZY_IMPORTS = {"sklearn"}  # scikit-learn protocol hooks; each falls back when it is missing
 # A source-tree-only check the shipped copy of tools/identity_break.py skips
 # by name when tools/ is absent (it reads bindings/*.mojo, which never ship).
-SOURCE_TREE_LAZY_IMPORTS = {"mojolearn/_identity_break.py": {"lane_applicability"}}
+SOURCE_TREE_LAZY_IMPORTS = {}  # (lane verify-in-core: the harness copy that needed one is deleted)
 # The packages a pretrained model is rebuilt from, imported only inside the catalog check that rebuilds it
 # (mojolearn.models.verify_catalog_entry): the user who checks a torchvision, Hugging Face or ONNX model has its source
 # package; every other path of the wheel never imports them.

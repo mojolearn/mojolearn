@@ -318,6 +318,29 @@ struct VerifyLane(Movable):
     var fit_arrays: List[VerifyArray]
     var fit_dst_shape: List[Int64]
     var fit_dst_dtype: Int
+    # lane verify-in-core (2026-12-08; Andrew: "MOVE EVERYTHING TO CORE AND RUN INSIDE CORE"): a FUNCTION lane of
+    # core/schema/verify_lanes.json (the old Python verify's lanes, one core lane each) calls the public function
+    # `function_path` under a lane name of its own, so one function has as many lanes as the old verify had cases
+    # ("" the lane's name is the path: every function lane of the conformance cases). Written by the generator from a
+    # verify_lanes.json lane's "function".
+    var function_path: String
+    # lane verify-in-core: THE MODEL PART of the old Python verify (its per-lane `model` cell): after an estimator
+    # lane's fit the fitted state's model file is written by the core's save body, loaded by its load body and the
+    # loaded state's member digest must equal the fitted state's, else the lane is refused in words (core/core_verify.mojo
+    # `_roundtrip_check`). False for every other lane. Written by the generator from a lane's "roundtrip": true.
+    var roundtrip: Bool
+    # lane verify-in-core: THE BATCH PART of the old Python verify (its `_batch_decl(_rows_calls(...))` cells): an
+    # estimator lane whose one call reads X answers, row for row, the same bytes when its rows are called in two
+    # halves (core/core_verify.mojo `_batch_check`). False for every other lane. Written by the generator.
+    var batch: Bool
+    # lane verify-in-core: THE OLD VERIFY'S REFUSAL CHECKS: non-empty, the lane's run must be refused in words holding
+    # this text (core/core_verify.mojo `_refusal_digest`; its digest the text's SHA-256). Written by the generator from
+    # a lane's "expect_refusal": "<words>".
+    var expect_refusal: String
+    # lane verify-in-core: THE OLD VERIFY'S sample_weight FITS: non-empty, one float32 weight per fixture row handed to
+    # the lane's fit as its sample weights (MemberCall.weights; core/core_verify.mojo `_fixture_fit`). Written by the
+    # generator from a lane's "sample_weight": [numbers].
+    var fit_weights: List[Float32]
 
     def __init__(out self, var name: String, kind: Int, var expected: String, gpu_only: Bool):
         self.name = name^
@@ -370,6 +393,11 @@ struct VerifyLane(Movable):
         self.fit_arrays = List[VerifyArray]()  # lane verify-forms: empty, no allocation, for every other lane
         self.fit_dst_shape = List[Int64]()
         self.fit_dst_dtype = -1
+        self.function_path = String("")  # lane verify-in-core: "" the lane's name is the function's path
+        self.roundtrip = False
+        self.batch = False
+        self.expect_refusal = String("")
+        self.fit_weights = List[Float32]()
 
     def builds(self) -> Bool:
         """The lane makes other states first, or hands its state a grid, or runs several calls, or writes its shard

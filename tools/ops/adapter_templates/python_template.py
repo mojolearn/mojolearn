@@ -3238,6 +3238,11 @@ CLI_SELECTORS = (("--tamper-test", "verify_tamper_test", 0), ("--cross-check", "
                  ("--recipe", "verify_recipe", 1))
 #: an option whose old flag is not its param's name (W-VC4)
 CLI_FLAGS = {"as_json": "--json", "challenge_from_a": "--challenge-from"}
+#: lane verify-in-core (2026-12-08): the old `verify` profile switches (bindings/mojolearn/_verification_profiles.py:
+#: --all every lane, --classic the routine lanes, --neural the neural-training lanes), kept on the command line; the
+#: core verify's lanes are all light, so each runs every lane (said on stderr). `--coverage` prints the core's
+#: coverage listing (verify_coverage).
+CLI_PROFILE_SWITCHES = ("--all", "--classic", "--neural")
 
 
 def main_py(plans):
@@ -3263,7 +3268,8 @@ def main_py(plans):
     selectors = [s for s in CLI_SELECTORS if s[1] in specs]
     out = [HEAD, REGEN, '"""python -m mojolearn: the verify commands of the core (core-verify-commands W-VC4).',
            "",
-           "`verify [--lanes L] [--quick] [--repeats N] [--smoke] [--json] [--json-out PATH]` runs every lane; a selector",
+           "`verify [--lanes L] [--quick] [--repeats N] [--smoke] [--json] [--json-out PATH]` runs every lane (--all,",
+           "--classic and --neural too; --coverage lists the core's coverage); a selector",
            "(--tamper-test, --cross-check SCOPE, --compare A B, --commitment DOC, --challenge DOC --challenge-from A B,",
            "--report, --recipe RECIPE) runs that check; env, check-fixture, install-reference, identity, verify-model,",
            "verify-generation, verify-causal-lm, verify-graph, verify-distributed-program, verify-partitioned-program and",
@@ -3272,7 +3278,8 @@ def main_py(plans):
            "[--chained]` starts the core's Coordinator for the workers and prints the agreement.\"\"\"",
            "", "import argparse", "import json", "import sys", "", "from . import _generated_functions as _F", "",
            "SPECS = %s" % py_value(specs), "COMMANDS = %s" % py_value(dict(commands)),
-           "SELECTORS = %s" % py_value(tuple(selectors)), "FLAGS = %s" % py_value(CLI_FLAGS), "", "",
+           "SELECTORS = %s" % py_value(tuple(selectors)), "FLAGS = %s" % py_value(CLI_FLAGS),
+           "PROFILE_SWITCHES = %s" % py_value(CLI_PROFILE_SWITCHES), "", "",
            "def _parse(prog, path, argv):",
            "    parser = argparse.ArgumentParser(prog=prog)",
            "    for name, kind, positional in SPECS[path]:",
@@ -3339,6 +3346,14 @@ def main_py(plans):
            "    rows = Coordinator(**given).run()",
            "    print('AGREED on %d steps across %d workers' % (len(rows.step), given['workers']))",
            "    return 0", "", "",
+           "def _coverage():",
+           "    # `verify --coverage`: the core's coverage listing (which estimators and functions have a lane, a fixture,",
+           "    # a digest and a recorded reference, and why not), one line per row; nothing runs",
+           "    rows = _F.verify_coverage()",
+           "    for row in rows:",
+           "        print('  '.join('%s %s' % (k, row[k]) for k in sorted(row)))",
+           "    print('coverage: %d rows' % len(rows))",
+           "    return 0", "", "",
            "def main(argv=None):",
            "    argv = list(sys.argv[1:] if argv is None else argv)",
            "    prog = 'python -m mojolearn'",
@@ -3351,6 +3366,13 @@ def main_py(plans):
            "    command = ' '.join(argv[:2]) if argv[0] == 'conformance' else argv[0]",
            "    rest = argv[2:] if argv[0] == 'conformance' else argv[1:]",
            "    if command == 'verify':",
+           "        # the old profile switches: every lane of the core verify is light, so each runs every lane",
+           "        for old in PROFILE_SWITCHES:",
+           "            if old in rest:",
+           "                rest = [a for a in rest if a != old]",
+           "                print('%s verify: %s runs every lane of the core verify' % (prog, old), file=sys.stderr)",
+           "        if '--coverage' in rest:",
+           "            return _coverage()",
            "        path = 'verify_lanes'",
            "        for flag, target, nargs in SELECTORS:",
            "            if flag in rest:",

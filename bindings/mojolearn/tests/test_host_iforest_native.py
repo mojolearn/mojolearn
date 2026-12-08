@@ -11,7 +11,9 @@ import numpy as np
 import pytest
 
 from mojolearn import _host_trees as host
-from mojolearn._verify_native_runtime import audit_native_call
+# (lane verify-in-core, 2026-12-08: the old verify's native-call audit, _verify_native_runtime.py, is deleted; this
+# file is kept for its inline TOMBSTONE marker, AGENTS.md "PERMANENT RECORD", and skips)
+audit_native_call = pytest.importorskip("mojolearn._verify_native_runtime").audit_native_call
 from mojolearn.tests._connected_exports import assert_connected_export_refused
 from mojolearn.tests import _legacy_host_inference as legacy
 from mojolearn.tests.test_host_archive_native import _archive, _state

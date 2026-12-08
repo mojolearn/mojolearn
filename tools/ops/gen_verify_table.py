@@ -26,8 +26,10 @@ everything the core needs for that, compiled into the core as core/member_schema
                                                                 the same, also over lanes whose digest DIFFERS (a new
                                                                 version whose bits changed: every column together)
 
-THE REPORT is the C smoke's output (capi/tests/smoke_verify.h, part `verify` of capi/tests/capi_smoke.c), saved to a
-file: its lines
+THE REPORT is the core verify's evidence document (lane verify-in-core: `verify --json-out` of any adapter, written by
+tools/ops/core_verify_column.sh as core-verify.json; format mojolearn.core-verify-evidence.v1, its provenance's
+device_code / vendor / mode_code / schema_hash and its cells), or the C smoke's output (capi/tests/smoke_verify.h,
+part `verify` of capi/tests/capi_smoke.c), saved to a file: its lines
 
     capi_smoke: verify column device <d> vendor <v> mode <m> schema <hash>
     capi_smoke: verify lane <name> kind <k> outcome <word> digest <hex|-> expected <hex|->
@@ -273,6 +275,9 @@ def verify_lane_lines(v, name):
     if call:
         lines.append("    lane.call_method = String(%s)" % mojo_string(call["method"]))
         lines.append("    lane.call_input = %d" % CALL_INPUTS[call["input"]])
+        if BATCH_CALLS and call["input"] == "x" and v.get("batch", True) is not False:
+            # lane verify-in-core: the old verify's batch part (VerifyLane.batch, core `_batch_check`)
+            lines.append("    lane.batch = True")
         for c in call["keywords"]:
             lines += construct_value_lines("call_", c, name)
         if call.get("then_digest"):
@@ -318,6 +323,19 @@ def verify_lane_lines(v, name):
         # genfix5 (seq-dtypes W6): a float64 lane is NOT_ON_COLUMN on the Apple GPU column, which has no float64
         # (core/verify_types.mojo VerifyLane.needs_float64, core/core_verify.mojo `_needs_float64_here`)
         lines.append("    lane.needs_float64 = True")
+    if not v.get("expect_refusal") and (v.get("roundtrip") or (
+            ROUNDTRIP_GENERIC and not v.get("calls") and not v.get("fit_output") and v.get("fit_method") == "fit"
+            and not v.get("makes") and not v.get("make"))):
+        # lane verify-in-core: the model file's save and load answer the fitted state's digest (VerifyLane.roundtrip),
+        # on every single-state verify lane too, as the old harness's per-lane model part
+        lines.append("    lane.roundtrip = True")
+    if v.get("sample_weight"):
+        # lane verify-in-core: the fit's sample weights (VerifyLane.fit_weights, core `_fixture_fit`)
+        lines.append("    lane.fit_weights = [%s]" % ", ".join("Float32(%s)" % mojo_f32_literal(w)
+                                                           for w in v["sample_weight"]))
+    if v.get("expect_refusal"):
+        # lane verify-in-core: the old verify's refusal checks (VerifyLane.expect_refusal, core `_refusal_digest`)
+        lines.append("    lane.expect_refusal = String(%s)" % mojo_string(v["expect_refusal"]))
     lines += lane_extra_lines(v, name)
     return lines
 
@@ -356,6 +374,20 @@ def files_lines(files):
 CALL_INPUTS = {"none": 0, "x": 1, "xy": 2}
 
 
+#: lane verify-in-core (2026-12-08): THE OLD VERIFY'S PER-CLASS MODEL ROUND TRIP (tools/identity_lanes/generic.py's
+#: generic-pickle-<group> lanes: every class pickled, loaded and compared) in the core: every generic estimator lane
+#: also saves its fitted state's model file, loads it and requires the same member digest (VerifyLane.roundtrip,
+#: core/core_verify.mojo `_roundtrip_check`; a class with no model file is passed over). The digest itself is
+#: unchanged, so no reference moves. If the first run shows a class whose member digest carries state its model file
+#: does not (a fit-time field), fix the save/load or the digest; this switch exists only for that first look.
+ROUNDTRIP_GENERIC = True
+#: lane verify-in-core: THE OLD VERIFY'S BATCH PART (its `_batch_decl(_rows_calls(...))` cells, 65+ lanes) in the core:
+#: every lane whose one call reads X alone also calls it on the two halves of the fixture's rows and requires the
+#: same bytes row for row (VerifyLane.batch, core/core_verify.mojo `_batch_check`); a lane whose method is not row-wise
+#: by definition says "batch": false in its verify form. Digests unchanged. A switch only for the first run's look.
+BATCH_CALLS = True
+
+
 def estimator_lanes(conformance, fixture_codes, fit_forms, references):
     """(lanes, why): the estimator lanes in schema order, and per estimator without one the reason."""
     lanes, why = [], {}
@@ -389,6 +421,8 @@ def estimator_lanes(conformance, fixture_codes, fit_forms, references):
             lines += construct_value_lines("", c, name)
         for c in entry.get("fit_keywords", []):
             lines += construct_value_lines("fit_", c, name)
+        if ROUNDTRIP_GENERIC:
+            lines.append("    lane.roundtrip = True")
         lanes.append({"name": name, "kind": 0, "key": "estimator:" + name,
                       "expected": references.get("estimator:" + name, ""),
                       "gpu_only": bool(entry.get("gpu_only")), "fixture": fixture_codes[fixture],
@@ -400,6 +434,8 @@ def estimator_lanes(conformance, fixture_codes, fit_forms, references):
     # coverage listing is unchanged. Their extra keys: same_as (checked against the whole table in `table_text`),
     # expect_values / expect_atol (the analytic oracle).
     for entry in conformance.get("verify_lanes", []):
+        if "function" in entry:
+            continue  # lane verify-in-core: a function lane (`verify_function_lanes`)
         name, v = entry["name"], entry["verify"]
         if v["fixture"] not in fixture_codes:
             raise TableError("verify lane %s: its fixture %r is not one of the conformance fixtures" % (
@@ -874,6 +910,39 @@ def function_lanes(function_conformance, manifest, references):
     return lanes, fixture, why
 
 
+def verify_function_lanes(conformance, manifest, references):
+    """lane verify-in-core (2026-12-08): the FUNCTION lanes of core/schema/verify_lanes.json and verify_lanes.d/
+    (conformance.json "verify_lanes" entries with "function"; tools/ops/gen_member_schema.py `check_verify_lanes`): the
+    old Python verify's function cases, each a lane of its own name calling the public function `function`
+    (VerifyLane.function_path) with the lane's values and arrays, reference key "function:<lane>". After every function
+    lane of the conformance cases; no manifest row (the coverage listing is unchanged)."""
+    by_path = {f["path"]: f for f in manifest.get("functions", [])}
+    lanes = []
+    for entry in conformance.get("verify_lanes", []):
+        if "function" not in entry:
+            continue
+        name, path = entry["name"], entry["function"]
+        m = by_path.get(path)
+        if m is None or m.get("c_pending"):
+            raise TableError("verify lane %s: function %s is not served by the C path" % (name, path))
+        lines = ["    lane.function_path = String(%s)" % mojo_string(path)]
+        if entry.get("expect_refusal"):
+            lines.append("    lane.expect_refusal = String(%s)" % mojo_string(entry["expect_refusal"]))
+        if entry.get("verify"):
+            # the multi-call form of a function's conformance.verify (makes fitted first, refs, calls, digest), as
+            # capi/tests/function_conformance.json writes it: a function lane that needs an estimator state
+            lines += function_verify_lines(entry["verify"], name)
+        for v in entry.get("values", []):
+            lines += function_value_lines(v, name)
+        for a in entry.get("arrays", []):
+            lines.append(array_line("lane", "arrays", a, name))
+        lanes.append({"name": name, "kind": 1, "key": "function:" + name,
+                      "expected": references.get("function:" + name, ""),
+                      "gpu_only": "cpu" not in m.get("devices", ["cpu"]), "fixture": 0, "fit_form": 0,
+                      "before_fit": False, "lines": lines})
+    return lanes
+
+
 # ---- the table
 
 
@@ -956,6 +1025,7 @@ def table_text(conformance, function_conformance, manifest, references):
                 name, CONFORMANCE.relative_to(REPO)))
     est, est_why = estimator_lanes(conformance, fixture_codes, fit_forms, references)
     fns, fn_fixture, fn_why = function_lanes(function_conformance, manifest, references)
+    fns += verify_function_lanes(conformance, manifest, references)  # lane verify-in-core
     lanes = est + fns
     names = [l["name"] for l in lanes]
     if len(set(names)) != len(names):
@@ -1067,14 +1137,45 @@ LINE_COLUMN = re.compile(r"capi_smoke: verify column device (\S+) vendor (\S+) m
 LINE_LANE = re.compile(r"capi_smoke: verify lane (\S+) kind (\d+) outcome (\w+) digest (\S+) expected (\S+)")
 
 
-def record(report_path, references, schema_hash, new_version):
-    """The references recorded from a report (module note, RECORDING RULES): the updated mapping, or TableError."""
+#: lane verify-in-core: the core verify's evidence document (core/verify_documents.mojo EVIDENCE_FORMAT), written by
+#: `verify --json-out` of any adapter (tools/ops/core_verify_column.sh): a REPORT --record takes as well as the smoke's
+EVIDENCE_FORMAT = "mojolearn.core-verify-evidence.v1"
+
+
+def report_column(report_path):
+    """(device, vendor, mode, schema, [(name, kind, outcome, digest, expected)]) of a verify report: the C smoke's
+    lines, or the core verify's evidence document (lane verify-in-core: its provenance's device_code, vendor,
+    mode_code, schema_hash; its cells, kind 1 a function), all as the smoke's words (strings)."""
     text = Path(report_path).read_text(errors="replace")
+    stripped = text.lstrip()
+    if stripped.startswith("{"):
+        try:
+            doc = json.loads(stripped)
+        except ValueError as e:
+            raise TableError("%s is not a JSON evidence document: %s" % (report_path, e))
+        if not isinstance(doc, dict) or doc.get("format") != EVIDENCE_FORMAT:
+            raise TableError("%s is not the core verify's evidence document (format %s)" % (report_path,
+                                                                                          EVIDENCE_FORMAT))
+        prov = doc.get("provenance") or {}
+        if (doc.get("selection") or {}).get("tamper"):
+            raise TableError("%s is a TAMPERED run: never a record" % report_path)
+        lanes = []
+        for cell in doc.get("cells") or []:
+            lanes.append((str(cell.get("lane", "")), str(cell.get("kind", 0)), str(cell.get("outcome", "")).lower(),
+                          str(cell.get("digest") or "-"), str(cell.get("expected") or "-")))
+        return (str(prov.get("device_code", "")), str(prov.get("vendor", "")), str(prov.get("mode_code", "")),
+                str(prov.get("schema_hash", "")), lanes)
     column = LINE_COLUMN.search(text)
     if column is None:
-        raise TableError("%s has no 'capi_smoke: verify column ...' line (the smoke part `verify`'s output)" %
-                         report_path)
+        raise TableError("%s has no 'capi_smoke: verify column ...' line (the smoke part `verify`'s output) and is "
+                         "no evidence document" % report_path)
     device, vendor, mode, schema = column.groups()
+    return device, vendor, mode, schema, LINE_LANE.findall(text)
+
+
+def record(report_path, references, schema_hash, new_version):
+    """The references recorded from a report (module note, RECORDING RULES): the updated mapping, or TableError."""
+    device, vendor, mode, schema, lanes = report_column(report_path)
     if mode != "1":
         raise TableError("%s is of a library of mode %s: references are recorded from an identical library (mode 1)" %
                          (report_path, mode))
@@ -1084,7 +1185,6 @@ def record(report_path, references, schema_hash, new_version):
     if int(schema) != int(schema_hash):
         raise TableError("%s is of schema %s, the conformance cases of %s: rebuild and rerun the smoke" % (
             report_path, schema, schema_hash))
-    lanes = LINE_LANE.findall(text)
     if not lanes:
         raise TableError("%s has no 'capi_smoke: verify lane ...' line" % report_path)
     differs = [name for name, kind, outcome, digest, expected in lanes if outcome == "differs"]

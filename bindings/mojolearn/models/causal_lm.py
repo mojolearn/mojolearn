@@ -354,7 +354,7 @@ class CausalLM:
 
             result = model.check(ids)
         """
-        from .._verify_check import check, format_check
+        from .._check import check, format_check
         result = check(self, ids, method=method)
         print(format_check(result))
         return result

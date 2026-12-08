@@ -190,13 +190,13 @@ _LAZY_NAMES = {
     "ARIMA": "._arima_impl",
     # The GPU-versus-CPU check of a user's own estimator and rows (Andrew,
     # 2026-11-20: one call, not a private module path). It is the same function
-    # `verify --check` runs, and `mojolearn._verify_check.check` stays; routed
-    # here so `import mojolearn` loads neither module until it is touched.
-    "check": "._verify_check",
+    # `verify --check` ran; routed here so `import mojolearn` loads neither module until it is touched (lane
+    # verify-in-core: the module is _check.py, the old verify's _verify_check.py renamed).
+    "check": "._check",
     # A recipe of a user's algorithm for `verify --recipe` (Andrew, 2026-11-22:
     # verify a user's algorithm, not only a fitted model): verification
     # tooling, routed lazily like `check`.
-    "recipe": "._verify_recipe",
+    "recipe": "._recipe",  # (lane verify-in-core: the old _verify_recipe.py renamed; the core runs verify --recipe)
     # `digest` (lane cov-audit-all) is bound at the end of this file from the core module `_mode`, not routed here.
     "ExponentialSmoothing": "._tsa_impl", "kpss_test": "._tsa_impl", "select_d": "._tsa_impl",
     # lane fft-1 (2026-11-29): the discrete Fourier transforms (numpy.fft's names), loaded on first touch

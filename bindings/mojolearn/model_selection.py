@@ -1699,7 +1699,7 @@ class _BaseSearch:
         # a member estimator: the member keeps its own `device`, and its check
         # builds its other side on the other device in this process
         # (`_check_both.on_device`). No saved model, no child process.
-        from ._verify_check import check, format_check
+        from ._check import check, format_check
         if fit is not None:
             self.fit(*fit)
         best = object.__getattribute__(self, "__dict__").get("best_estimator_")

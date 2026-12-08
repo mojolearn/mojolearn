@@ -1,6 +1,6 @@
 # Verify smoke: does `python -m mojolearn verify` still run, and do the Python boundaries still work, from the
-# BUILT Linux CPU wheel of one measurement build (tools/ops/wheel_verify_smoke.sh: imports, verify --tamper-test,
-# every CPU lane of verify's harness, the Python tests; each step's rc in SUMMARY.txt).
+# BUILT Linux CPU wheel of one measurement build (tools/ops/wheel_verify_smoke.sh: imports, THE CORE VERIFY on the
+# build's C library (core_lib_url; lane verify-in-core 2026-12-08), the Python tests; each step's rc in SUMMARY.txt).
 #
 # NOT the identity verification: it compares nothing across vendors, records nothing and never replaces the
 # release's one verification. It REPORTS and gates nothing: a red run and its SUMMARY artifact, no merge or
@@ -47,6 +47,18 @@ on:
         description: "empty: the frames census runs; else the skip line naming the wheel whose census stands"
         required: false
         default: ""
+      # lane verify-in-core (2026-12-08): THE CORE VERIFY needs the build's C library (the verify runs in the core
+      # only; the old package's verify steps are gone). A presigned GET of a .tar.gz holding libmojolearn_core.so and
+      # its Mojo runtime libraries (the CPU column of tools/ops/capi_build.sh's build/capi, from the same commit).
+      # Empty: the core-verify step fails with "CORE_LIB_DIR is not set" (a red step, never a skipped one).
+      core_lib_url:
+        description: "a presigned GET of the CPU column's C library archive (.tar.gz of build/capi)"
+        required: false
+        default: ""
+      core_lib_sha256:
+        description: "the archive's sha256"
+        required: false
+        default: ""
 
 run-name: "verify-smoke ${{ inputs.ref }} ${{ inputs.token }}"
 
@@ -85,6 +97,20 @@ jobs:
           REF: ${{ inputs.ref }}
         # the one fetch path, shared with fast-trial.yml
         run: bash tooling/tools/ops/fetch_built_wheel.sh "$RUNNER_TEMP/wheels"
+      - name: Fetch the build's C library (sha256 checked), for the core verify
+        if: ${{ inputs.core_lib_url != '' }}
+        env:
+          CORE_LIB_URL: ${{ inputs.core_lib_url }}
+          CORE_LIB_SHA256: ${{ inputs.core_lib_sha256 }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/core-lib"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/core-lib.tar.gz" "$CORE_LIB_URL"
+          echo "$CORE_LIB_SHA256  $RUNNER_TEMP/core-lib.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/core-lib.tar.gz" -C "$RUNNER_TEMP/core-lib"
+          dir=$(dirname "$(find "$RUNNER_TEMP/core-lib" -name 'libmojolearn_core.so' | head -n 1)")
+          [ -f "$dir/libmojolearn_core.so" ] || { echo "no libmojolearn_core.so in the archive"; exit 1; }
+          echo "CORE_LIB_DIR=$dir" >> "$GITHUB_ENV"
+          echo "MOJOLEARN_RUNTIME_LIB_DIR=$dir" >> "$GITHUB_ENV"
       # gdb for crash traces: a unit that dies by a signal is rerun under gdb (bt + thread apply all bt 12) into
       # smoke-out/crashes/<unit>.txt. Fail soft: without gdb the smoke still runs and keeps the faulthandler trace.
       - name: Install gdb (crash traces)
