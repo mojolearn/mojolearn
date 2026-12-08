@@ -1787,6 +1787,10 @@ def block_method_lines(e, m):
                                                                           pa["when_param"])
         else:
             call = "_answer_form(%s, %r, %r)" % (call, pa["form"], pa.get("values"))
+        if isinstance(pa.get("keyed"), dict):
+            # lane wiring-core (parity-main G02 W9): an output's per-item list keyed by the call's own param items
+            # (vjp's parameter_gradients by the parameters given): {item: gradient}; layout only
+            call = "_keyed(%s, %r, %s)" % (call, pa["keyed"]["output"], pa["keyed"]["keys"])
         if pa.get("params_as"):
             # lane wiring-core (parity-main G08 W5): the estimator's own get_params() under that key (SCVI.get_state's
             # init_params, which set_state reads back); the adapter's own record, nothing computed
@@ -2298,7 +2302,7 @@ def estimators_py(plans):
             # lane wiring-core: a rows answer as (rows, t, o); a method's Python answer forms
             "                       _rank3, _answer_form, _kw_given, _series_of, _exog_rows, _is_vector, _row_of,",
             "                       _scalar_if, _rank_of, _column_of, _in_rank, _shape_of, _flat_column, _in_shape,",
-            "                       _SpellingOf, _structured_y, _SplitFields, _split_cols, _lead_rows)", "",
+            "                       _SpellingOf, _structured_y, _SplitFields, _split_cols, _lead_rows, _keyed)", "",
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []
     functions_of = {}  # estimator -> its methods' module-level forms ("python_function")

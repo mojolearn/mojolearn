@@ -1998,6 +1998,16 @@ def _dict_given(given, mapping):
     return out
 
 
+def _keyed(result, output, keys):
+    """Lane wiring-core (parity-main G02 W9): `result[output]` (one item per key, in order) as {key: item} over the
+    call's own `keys` items (vjp's parameter_gradients by the parameters given). Layout only."""
+    if not isinstance(result, dict) or output not in result or keys is None:
+        return result
+    out = dict(result)
+    out[output] = dict(zip(list(keys), list(result[output])))
+    return out
+
+
 _BUNCH_CLASSES = {}
 
 
