@@ -17422,6 +17422,26 @@ func ModePolicyMask(opts ...Option) (Outputs, error) {
 	return fnModePolicyMask.call(nil, opts)
 }
 
+var fnModelsSafetensorsWidenF16 = &function{path: "models.safetensors.widen_f16"}
+
+// ModelsSafetensorsWidenF16 is models.safetensors.widen_f16: Widen float16 values (or their uint16 bit patterns) of any rank to float32, exactly.
+// Its arrays: bits (F16/U16).
+// Its options: ModelsSafetensorsWidenF16Device.
+// It returns the function's outputs by name: values (array).
+func ModelsSafetensorsWidenF16(bits Array, opts ...Option) (Outputs, error) {
+	return fnModelsSafetensorsWidenF16.call([]fnArray{{"bits", bits, rankAsGiven}}, opts)
+}
+
+// ModelsSafetensorsWidenF16Device sets device: Where the widening runs: None uses this library's column; every column returns the same bits. One of 'gpu', 'cpu'. Default: None.
+func ModelsSafetensorsWidenF16Device(v string) Option {
+	return With("device", Str(v))
+}
+
+// ModelsSafetensorsWidenF16DeviceNone sets device to None.
+func ModelsSafetensorsWidenF16DeviceNone() Option {
+	return With("device", None())
+}
+
 var fnWoeBinning = &function{path: "woe_binning", forms: []outputForm{{name: "splits", by: "n_splits", minus: 0}, {name: "categories", by: "n_categories", minus: 0}, {name: "category_bins", by: "n_categories", minus: 0}}}
 
 // WoeBinning is woe_binning: Optimal weight-of-evidence binning of every feature against a binary target (optbinning's OptimalBinning per column).

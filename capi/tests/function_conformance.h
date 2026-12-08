@@ -7,7 +7,7 @@
 #include <math.h>
 #include <stdint.h>
 
-#define MOJOLEARN_FUNCTION_CONFORMANCE_HASH 78453080586769821LL
+#define MOJOLEARN_FUNCTION_CONFORMANCE_HASH 1093449585099977346LL
 
 static double MOJOLEARN_FC0_A0[] = {0.0, 0.0, 0.0, 1.0};
 static double MOJOLEARN_FC0_A1[] = {0.0, 0.0, 0.7071067811865476, 0.7071067811865476};
@@ -10596,80 +10596,68 @@ static const int64_t MOJOLEARN_FC809_DTYPES[] = {MOJOLEARN_DTYPE_F32};
 static const int64_t MOJOLEARN_FC809_S0[] = {2LL, 2LL, 16LL};
 static const int64_t MOJOLEARN_FC809_RANKS[] = {3LL};
 static const int64_t *const MOJOLEARN_FC809_SHAPES[] = {MOJOLEARN_FC809_S0};
-static const char *const MOJOLEARN_FC810_KEYS[] = {"reduction"};
-static const int64_t MOJOLEARN_FC810_KINDS[] = {3};
-static const double MOJOLEARN_FC810_NUMBERS[] = {0.0};
-static const int64_t MOJOLEARN_FC810_INTEGERS[] = {0LL};
-static const char *const MOJOLEARN_FC810_TEXTS[] = {"mean"};
-static const double *const MOJOLEARN_FC810_TUPLES[] = {0};
-static float MOJOLEARN_FC810_A0[] = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
-static int32_t MOJOLEARN_FC810_A1[] = {0, 2};
-static float MOJOLEARN_FC810_A2[] = {1.0f, 2.0f, 3.0f};
-static const char *const MOJOLEARN_FC810_AKEYS[] = {"logits", "targets", "weight"};
-static const void *const MOJOLEARN_FC810_ARRAYS[] = {MOJOLEARN_FC810_A0, MOJOLEARN_FC810_A1, MOJOLEARN_FC810_A2};
-static const int64_t MOJOLEARN_FC810_ROWS[] = {2LL, 2LL, 3LL};
-static const int64_t MOJOLEARN_FC810_COLS[] = {3LL, 0LL, 0LL};
-static const int64_t MOJOLEARN_FC810_DTYPES[] = {MOJOLEARN_DTYPE_F32, MOJOLEARN_DTYPE_I32, MOJOLEARN_DTYPE_F32};
-static const double MOJOLEARN_FC810_E0[] = {1.0986122886681098};
-static const char *const MOJOLEARN_FC810_ENAMES[] = {"loss"};
-static const double *const MOJOLEARN_FC810_EVALUES[] = {MOJOLEARN_FC810_E0};
-static const int64_t MOJOLEARN_FC810_ECOUNTS[] = {1LL};
-static const double MOJOLEARN_FC810_ETOLS[] = {1e-06};
-static const char *const MOJOLEARN_FC811_KEYS[] = {"identical"};
-static const int64_t MOJOLEARN_FC811_KINDS[] = {2};
+static float MOJOLEARN_FC810_A0[] = {1.0f, 2.0f};
+static const char *const MOJOLEARN_FC810_AKEYS[] = {"bits"};
+static const void *const MOJOLEARN_FC810_ARRAYS[] = {MOJOLEARN_FC810_A0};
+static const int64_t MOJOLEARN_FC810_ROWS[] = {2LL};
+static const int64_t MOJOLEARN_FC810_COLS[] = {0LL};
+static const int64_t MOJOLEARN_FC810_DTYPES[] = {MOJOLEARN_DTYPE_F32};
+static const char *const MOJOLEARN_FC811_KEYS[] = {"reduction"};
+static const int64_t MOJOLEARN_FC811_KINDS[] = {3};
 static const double MOJOLEARN_FC811_NUMBERS[] = {0.0};
 static const int64_t MOJOLEARN_FC811_INTEGERS[] = {0LL};
-static const char *const MOJOLEARN_FC811_TEXTS[] = {0};
+static const char *const MOJOLEARN_FC811_TEXTS[] = {"mean"};
 static const double *const MOJOLEARN_FC811_TUPLES[] = {0};
-static double MOJOLEARN_FC811_A0[] = {1.0, 2.0, 3.0, 4.0};
-static double MOJOLEARN_FC811_A1[] = {5.0, 6.0, 7.0, 8.0};
-static const char *const MOJOLEARN_FC811_AKEYS[] = {"a", "b"};
-static const void *const MOJOLEARN_FC811_ARRAYS[] = {MOJOLEARN_FC811_A0, MOJOLEARN_FC811_A1};
-static const int64_t MOJOLEARN_FC811_ROWS[] = {2LL, 2LL};
-static const int64_t MOJOLEARN_FC811_COLS[] = {2LL, 2LL};
-static const int64_t MOJOLEARN_FC811_DTYPES[] = {MOJOLEARN_DTYPE_F64, MOJOLEARN_DTYPE_F64};
-static const double MOJOLEARN_FC811_E0[] = {19.0, 22.0, 43.0, 50.0};
-static const char *const MOJOLEARN_FC811_ENAMES[] = {"product"};
+static float MOJOLEARN_FC811_A0[] = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+static int32_t MOJOLEARN_FC811_A1[] = {0, 2};
+static float MOJOLEARN_FC811_A2[] = {1.0f, 2.0f, 3.0f};
+static const char *const MOJOLEARN_FC811_AKEYS[] = {"logits", "targets", "weight"};
+static const void *const MOJOLEARN_FC811_ARRAYS[] = {MOJOLEARN_FC811_A0, MOJOLEARN_FC811_A1, MOJOLEARN_FC811_A2};
+static const int64_t MOJOLEARN_FC811_ROWS[] = {2LL, 2LL, 3LL};
+static const int64_t MOJOLEARN_FC811_COLS[] = {3LL, 0LL, 0LL};
+static const int64_t MOJOLEARN_FC811_DTYPES[] = {MOJOLEARN_DTYPE_F32, MOJOLEARN_DTYPE_I32, MOJOLEARN_DTYPE_F32};
+static const double MOJOLEARN_FC811_E0[] = {1.0986122886681098};
+static const char *const MOJOLEARN_FC811_ENAMES[] = {"loss"};
 static const double *const MOJOLEARN_FC811_EVALUES[] = {MOJOLEARN_FC811_E0};
-static const int64_t MOJOLEARN_FC811_ECOUNTS[] = {4LL};
-static const double MOJOLEARN_FC811_ETOLS[] = {0.0};
-static const char *const MOJOLEARN_FC811_ETEXTS[] = {0};
-static const int64_t MOJOLEARN_FC811_EDTYPES[] = {MOJOLEARN_DTYPE_F64};
-static const char *const MOJOLEARN_FC812_KEYS[] = {"statistic", "method", "n_resamples"};
-static const int64_t MOJOLEARN_FC812_KINDS[] = {3, 3, 0};
-static const double MOJOLEARN_FC812_NUMBERS[] = {0.0, 0.0, 0.0};
-static const int64_t MOJOLEARN_FC812_INTEGERS[] = {0LL, 0LL, 9LL};
-static const char *const MOJOLEARN_FC812_TEXTS[] = {"pearson", "BCa", 0};
-static const double *const MOJOLEARN_FC812_TUPLES[] = {0, 0, 0};
-static double MOJOLEARN_FC812_A0[] = {1.0, 2.0, 2.0, 2.0, 3.0, 2.0};
-static const char *const MOJOLEARN_FC812_AKEYS[] = {"data"};
-static const void *const MOJOLEARN_FC812_ARRAYS[] = {MOJOLEARN_FC812_A0};
-static const int64_t MOJOLEARN_FC812_ROWS[] = {3LL};
-static const int64_t MOJOLEARN_FC812_COLS[] = {2LL};
-static const int64_t MOJOLEARN_FC812_DTYPES[] = {MOJOLEARN_DTYPE_F64};
-static const double MOJOLEARN_FC812_E0[] = {NAN};
-static const char *const MOJOLEARN_FC812_ENAMES[] = {"point_estimate"};
+static const int64_t MOJOLEARN_FC811_ECOUNTS[] = {1LL};
+static const double MOJOLEARN_FC811_ETOLS[] = {1e-06};
+static const char *const MOJOLEARN_FC812_KEYS[] = {"identical"};
+static const int64_t MOJOLEARN_FC812_KINDS[] = {2};
+static const double MOJOLEARN_FC812_NUMBERS[] = {0.0};
+static const int64_t MOJOLEARN_FC812_INTEGERS[] = {0LL};
+static const char *const MOJOLEARN_FC812_TEXTS[] = {0};
+static const double *const MOJOLEARN_FC812_TUPLES[] = {0};
+static double MOJOLEARN_FC812_A0[] = {1.0, 2.0, 3.0, 4.0};
+static double MOJOLEARN_FC812_A1[] = {5.0, 6.0, 7.0, 8.0};
+static const char *const MOJOLEARN_FC812_AKEYS[] = {"a", "b"};
+static const void *const MOJOLEARN_FC812_ARRAYS[] = {MOJOLEARN_FC812_A0, MOJOLEARN_FC812_A1};
+static const int64_t MOJOLEARN_FC812_ROWS[] = {2LL, 2LL};
+static const int64_t MOJOLEARN_FC812_COLS[] = {2LL, 2LL};
+static const int64_t MOJOLEARN_FC812_DTYPES[] = {MOJOLEARN_DTYPE_F64, MOJOLEARN_DTYPE_F64};
+static const double MOJOLEARN_FC812_E0[] = {19.0, 22.0, 43.0, 50.0};
+static const char *const MOJOLEARN_FC812_ENAMES[] = {"product"};
 static const double *const MOJOLEARN_FC812_EVALUES[] = {MOJOLEARN_FC812_E0};
-static const int64_t MOJOLEARN_FC812_ECOUNTS[] = {1LL};
+static const int64_t MOJOLEARN_FC812_ECOUNTS[] = {4LL};
 static const double MOJOLEARN_FC812_ETOLS[] = {0.0};
-static const int64_t MOJOLEARN_FC813_T0[] = {0LL};
-static const char *const MOJOLEARN_FC813_KEYS[] = {"devices", "n_resamples"};
-static const int64_t MOJOLEARN_FC813_KINDS[] = {11, 0};
-static const double MOJOLEARN_FC813_NUMBERS[] = {0.0, 0.0};
-static const int64_t MOJOLEARN_FC813_INTEGERS[] = {1LL, 9LL};
-static const char *const MOJOLEARN_FC813_TEXTS[] = {0, 0};
-static const double *const MOJOLEARN_FC813_TUPLES[] = {(const double *)MOJOLEARN_FC813_T0, 0};
-static double MOJOLEARN_FC813_A0[] = {1.0, 2.0, 3.0, 4.0};
+static const char *const MOJOLEARN_FC812_ETEXTS[] = {0};
+static const int64_t MOJOLEARN_FC812_EDTYPES[] = {MOJOLEARN_DTYPE_F64};
+static const char *const MOJOLEARN_FC813_KEYS[] = {"statistic", "method", "n_resamples"};
+static const int64_t MOJOLEARN_FC813_KINDS[] = {3, 3, 0};
+static const double MOJOLEARN_FC813_NUMBERS[] = {0.0, 0.0, 0.0};
+static const int64_t MOJOLEARN_FC813_INTEGERS[] = {0LL, 0LL, 9LL};
+static const char *const MOJOLEARN_FC813_TEXTS[] = {"pearson", "BCa", 0};
+static const double *const MOJOLEARN_FC813_TUPLES[] = {0, 0, 0};
+static double MOJOLEARN_FC813_A0[] = {1.0, 2.0, 2.0, 2.0, 3.0, 2.0};
 static const char *const MOJOLEARN_FC813_AKEYS[] = {"data"};
 static const void *const MOJOLEARN_FC813_ARRAYS[] = {MOJOLEARN_FC813_A0};
-static const int64_t MOJOLEARN_FC813_ROWS[] = {4LL};
-static const int64_t MOJOLEARN_FC813_COLS[] = {0LL};
+static const int64_t MOJOLEARN_FC813_ROWS[] = {3LL};
+static const int64_t MOJOLEARN_FC813_COLS[] = {2LL};
 static const int64_t MOJOLEARN_FC813_DTYPES[] = {MOJOLEARN_DTYPE_F64};
-static const double MOJOLEARN_FC813_E0[] = {2.5};
+static const double MOJOLEARN_FC813_E0[] = {NAN};
 static const char *const MOJOLEARN_FC813_ENAMES[] = {"point_estimate"};
 static const double *const MOJOLEARN_FC813_EVALUES[] = {MOJOLEARN_FC813_E0};
 static const int64_t MOJOLEARN_FC813_ECOUNTS[] = {1LL};
-static const double MOJOLEARN_FC813_ETOLS[] = {1e-06};
+static const double MOJOLEARN_FC813_ETOLS[] = {0.0};
 static const int64_t MOJOLEARN_FC814_T0[] = {0LL};
 static const char *const MOJOLEARN_FC814_KEYS[] = {"devices", "n_resamples"};
 static const int64_t MOJOLEARN_FC814_KINDS[] = {11, 0};
@@ -10677,59 +10665,77 @@ static const double MOJOLEARN_FC814_NUMBERS[] = {0.0, 0.0};
 static const int64_t MOJOLEARN_FC814_INTEGERS[] = {1LL, 9LL};
 static const char *const MOJOLEARN_FC814_TEXTS[] = {0, 0};
 static const double *const MOJOLEARN_FC814_TUPLES[] = {(const double *)MOJOLEARN_FC814_T0, 0};
-static double MOJOLEARN_FC814_A0[] = {1.0, 2.0, 3.0};
-static double MOJOLEARN_FC814_A1[] = {4.0, 5.0, 6.0};
-static const char *const MOJOLEARN_FC814_AKEYS[] = {"x", "y"};
-static const void *const MOJOLEARN_FC814_ARRAYS[] = {MOJOLEARN_FC814_A0, MOJOLEARN_FC814_A1};
-static const int64_t MOJOLEARN_FC814_ROWS[] = {3LL, 3LL};
-static const int64_t MOJOLEARN_FC814_COLS[] = {0LL, 0LL};
-static const int64_t MOJOLEARN_FC814_DTYPES[] = {MOJOLEARN_DTYPE_F64, MOJOLEARN_DTYPE_F64};
-static const double MOJOLEARN_FC814_E0[] = {-3.0};
-static const char *const MOJOLEARN_FC814_ENAMES[] = {"statistic"};
+static double MOJOLEARN_FC814_A0[] = {1.0, 2.0, 3.0, 4.0};
+static const char *const MOJOLEARN_FC814_AKEYS[] = {"data"};
+static const void *const MOJOLEARN_FC814_ARRAYS[] = {MOJOLEARN_FC814_A0};
+static const int64_t MOJOLEARN_FC814_ROWS[] = {4LL};
+static const int64_t MOJOLEARN_FC814_COLS[] = {0LL};
+static const int64_t MOJOLEARN_FC814_DTYPES[] = {MOJOLEARN_DTYPE_F64};
+static const double MOJOLEARN_FC814_E0[] = {2.5};
+static const char *const MOJOLEARN_FC814_ENAMES[] = {"point_estimate"};
 static const double *const MOJOLEARN_FC814_EVALUES[] = {MOJOLEARN_FC814_E0};
 static const int64_t MOJOLEARN_FC814_ECOUNTS[] = {1LL};
 static const double MOJOLEARN_FC814_ETOLS[] = {1e-06};
-static const double MOJOLEARN_FC815_T1[] = {0.0, 0.0};
-static const double MOJOLEARN_FC815_T2[] = {1.0, 2.0};
-static const int64_t MOJOLEARN_FC815_T4[] = {0LL};
-static const char *const MOJOLEARN_FC815_KEYS[] = {"integrand", "lower", "upper", "n_samples", "devices"};
-static const int64_t MOJOLEARN_FC815_KINDS[] = {3, 5, 5, 0, 11};
-static const double MOJOLEARN_FC815_NUMBERS[] = {0.0, 0.0, 0.0, 0.0, 0.0};
-static const int64_t MOJOLEARN_FC815_INTEGERS[] = {0LL, 2LL, 2LL, 1000LL, 1LL};
-static const char *const MOJOLEARN_FC815_TEXTS[] = {"product", 0, 0, 0, 0};
-static const double *const MOJOLEARN_FC815_TUPLES[] = {0, MOJOLEARN_FC815_T1, MOJOLEARN_FC815_T2, 0, (const double *)MOJOLEARN_FC815_T4};
-static const double MOJOLEARN_FC815_E0[] = {1.0};
-static const double MOJOLEARN_FC815_E1[] = {2.0};
-static const char *const MOJOLEARN_FC815_ENAMES[] = {"closed_form", "volume"};
-static const double *const MOJOLEARN_FC815_EVALUES[] = {MOJOLEARN_FC815_E0, MOJOLEARN_FC815_E1};
-static const int64_t MOJOLEARN_FC815_ECOUNTS[] = {1LL, 1LL};
-static const double MOJOLEARN_FC815_ETOLS[] = {1e-06, 1e-06};
-static const char *const MOJOLEARN_FC816_KEYS[] = {"numeric_mode"};
-static const int64_t MOJOLEARN_FC816_KINDS[] = {3};
-static const double MOJOLEARN_FC816_NUMBERS[] = {0.0};
-static const int64_t MOJOLEARN_FC816_INTEGERS[] = {0LL};
-static const char *const MOJOLEARN_FC816_TEXTS[] = {"fast"};
-static const double *const MOJOLEARN_FC816_TUPLES[] = {0};
-static double MOJOLEARN_FC816_A0[] = {1.0, 2.0, 3.0, 4.0};
-static const char *const MOJOLEARN_FC816_AKEYS[] = {"data"};
-static const void *const MOJOLEARN_FC816_ARRAYS[] = {MOJOLEARN_FC816_A0};
-static const int64_t MOJOLEARN_FC816_ROWS[] = {4LL};
-static const int64_t MOJOLEARN_FC816_COLS[] = {0LL};
-static const int64_t MOJOLEARN_FC816_DTYPES[] = {MOJOLEARN_DTYPE_F64};
-static const int64_t MOJOLEARN_FC817_T0[] = {0LL, 0LL};
-static const char *const MOJOLEARN_FC817_KEYS[] = {"devices"};
-static const int64_t MOJOLEARN_FC817_KINDS[] = {11};
+static const int64_t MOJOLEARN_FC815_T0[] = {0LL};
+static const char *const MOJOLEARN_FC815_KEYS[] = {"devices", "n_resamples"};
+static const int64_t MOJOLEARN_FC815_KINDS[] = {11, 0};
+static const double MOJOLEARN_FC815_NUMBERS[] = {0.0, 0.0};
+static const int64_t MOJOLEARN_FC815_INTEGERS[] = {1LL, 9LL};
+static const char *const MOJOLEARN_FC815_TEXTS[] = {0, 0};
+static const double *const MOJOLEARN_FC815_TUPLES[] = {(const double *)MOJOLEARN_FC815_T0, 0};
+static double MOJOLEARN_FC815_A0[] = {1.0, 2.0, 3.0};
+static double MOJOLEARN_FC815_A1[] = {4.0, 5.0, 6.0};
+static const char *const MOJOLEARN_FC815_AKEYS[] = {"x", "y"};
+static const void *const MOJOLEARN_FC815_ARRAYS[] = {MOJOLEARN_FC815_A0, MOJOLEARN_FC815_A1};
+static const int64_t MOJOLEARN_FC815_ROWS[] = {3LL, 3LL};
+static const int64_t MOJOLEARN_FC815_COLS[] = {0LL, 0LL};
+static const int64_t MOJOLEARN_FC815_DTYPES[] = {MOJOLEARN_DTYPE_F64, MOJOLEARN_DTYPE_F64};
+static const double MOJOLEARN_FC815_E0[] = {-3.0};
+static const char *const MOJOLEARN_FC815_ENAMES[] = {"statistic"};
+static const double *const MOJOLEARN_FC815_EVALUES[] = {MOJOLEARN_FC815_E0};
+static const int64_t MOJOLEARN_FC815_ECOUNTS[] = {1LL};
+static const double MOJOLEARN_FC815_ETOLS[] = {1e-06};
+static const double MOJOLEARN_FC816_T1[] = {0.0, 0.0};
+static const double MOJOLEARN_FC816_T2[] = {1.0, 2.0};
+static const int64_t MOJOLEARN_FC816_T4[] = {0LL};
+static const char *const MOJOLEARN_FC816_KEYS[] = {"integrand", "lower", "upper", "n_samples", "devices"};
+static const int64_t MOJOLEARN_FC816_KINDS[] = {3, 5, 5, 0, 11};
+static const double MOJOLEARN_FC816_NUMBERS[] = {0.0, 0.0, 0.0, 0.0, 0.0};
+static const int64_t MOJOLEARN_FC816_INTEGERS[] = {0LL, 2LL, 2LL, 1000LL, 1LL};
+static const char *const MOJOLEARN_FC816_TEXTS[] = {"product", 0, 0, 0, 0};
+static const double *const MOJOLEARN_FC816_TUPLES[] = {0, MOJOLEARN_FC816_T1, MOJOLEARN_FC816_T2, 0, (const double *)MOJOLEARN_FC816_T4};
+static const double MOJOLEARN_FC816_E0[] = {1.0};
+static const double MOJOLEARN_FC816_E1[] = {2.0};
+static const char *const MOJOLEARN_FC816_ENAMES[] = {"closed_form", "volume"};
+static const double *const MOJOLEARN_FC816_EVALUES[] = {MOJOLEARN_FC816_E0, MOJOLEARN_FC816_E1};
+static const int64_t MOJOLEARN_FC816_ECOUNTS[] = {1LL, 1LL};
+static const double MOJOLEARN_FC816_ETOLS[] = {1e-06, 1e-06};
+static const char *const MOJOLEARN_FC817_KEYS[] = {"numeric_mode"};
+static const int64_t MOJOLEARN_FC817_KINDS[] = {3};
 static const double MOJOLEARN_FC817_NUMBERS[] = {0.0};
-static const int64_t MOJOLEARN_FC817_INTEGERS[] = {2LL};
-static const char *const MOJOLEARN_FC817_TEXTS[] = {0};
-static const double *const MOJOLEARN_FC817_TUPLES[] = {(const double *)MOJOLEARN_FC817_T0};
-static double MOJOLEARN_FC817_A0[] = {1.0, 2.0, 3.0};
-static double MOJOLEARN_FC817_A1[] = {4.0, 5.0, 6.0};
-static const char *const MOJOLEARN_FC817_AKEYS[] = {"x", "y"};
-static const void *const MOJOLEARN_FC817_ARRAYS[] = {MOJOLEARN_FC817_A0, MOJOLEARN_FC817_A1};
-static const int64_t MOJOLEARN_FC817_ROWS[] = {3LL, 3LL};
-static const int64_t MOJOLEARN_FC817_COLS[] = {0LL, 0LL};
-static const int64_t MOJOLEARN_FC817_DTYPES[] = {MOJOLEARN_DTYPE_F64, MOJOLEARN_DTYPE_F64};
+static const int64_t MOJOLEARN_FC817_INTEGERS[] = {0LL};
+static const char *const MOJOLEARN_FC817_TEXTS[] = {"fast"};
+static const double *const MOJOLEARN_FC817_TUPLES[] = {0};
+static double MOJOLEARN_FC817_A0[] = {1.0, 2.0, 3.0, 4.0};
+static const char *const MOJOLEARN_FC817_AKEYS[] = {"data"};
+static const void *const MOJOLEARN_FC817_ARRAYS[] = {MOJOLEARN_FC817_A0};
+static const int64_t MOJOLEARN_FC817_ROWS[] = {4LL};
+static const int64_t MOJOLEARN_FC817_COLS[] = {0LL};
+static const int64_t MOJOLEARN_FC817_DTYPES[] = {MOJOLEARN_DTYPE_F64};
+static const int64_t MOJOLEARN_FC818_T0[] = {0LL, 0LL};
+static const char *const MOJOLEARN_FC818_KEYS[] = {"devices"};
+static const int64_t MOJOLEARN_FC818_KINDS[] = {11};
+static const double MOJOLEARN_FC818_NUMBERS[] = {0.0};
+static const int64_t MOJOLEARN_FC818_INTEGERS[] = {2LL};
+static const char *const MOJOLEARN_FC818_TEXTS[] = {0};
+static const double *const MOJOLEARN_FC818_TUPLES[] = {(const double *)MOJOLEARN_FC818_T0};
+static double MOJOLEARN_FC818_A0[] = {1.0, 2.0, 3.0};
+static double MOJOLEARN_FC818_A1[] = {4.0, 5.0, 6.0};
+static const char *const MOJOLEARN_FC818_AKEYS[] = {"x", "y"};
+static const void *const MOJOLEARN_FC818_ARRAYS[] = {MOJOLEARN_FC818_A0, MOJOLEARN_FC818_A1};
+static const int64_t MOJOLEARN_FC818_ROWS[] = {3LL, 3LL};
+static const int64_t MOJOLEARN_FC818_COLS[] = {0LL, 0LL};
+static const int64_t MOJOLEARN_FC818_DTYPES[] = {MOJOLEARN_DTYPE_F64, MOJOLEARN_DTYPE_F64};
 
 static const mojolearn_function_case MOJOLEARN_FUNCTION_CASES[] = {
     {"astro.quaternion_multiply", "definition: the identity (0, 0, 0, 1) times q is q (Hamilton product, x y z w order, astro/attitude.mojo); ONE quaternion each, shape (4,): Python returns (4,) (astro_out_shape of an empty item grid plus width 4), not (1, 4)", 0, 0, 0, 0, 0, 0, 0, 2, MOJOLEARN_FC0_AKEYS, MOJOLEARN_FC0_ARRAYS, MOJOLEARN_FC0_ROWS, MOJOLEARN_FC0_COLS, MOJOLEARN_FC0_DTYPES, 1, MOJOLEARN_FC0_ENAMES, MOJOLEARN_FC0_EVALUES, MOJOLEARN_FC0_ECOUNTS, MOJOLEARN_FC0_ETOLS, 0, MOJOLEARN_FC0_RANKS, MOJOLEARN_FC0_SHAPES, 0, 0, 0},
@@ -11542,16 +11548,17 @@ static const mojolearn_function_case MOJOLEARN_FUNCTION_CASES[] = {
     {"signal.psd_array_multitaper", "lane VERIFY-COVER: one signal of 32 samples at 100 Hz, a quarter-rate tone on a slow ramp (finite power at every frequency)", 1, MOJOLEARN_FC807_KEYS, MOJOLEARN_FC807_KINDS, MOJOLEARN_FC807_NUMBERS, MOJOLEARN_FC807_INTEGERS, MOJOLEARN_FC807_TEXTS, MOJOLEARN_FC807_TUPLES, 1, MOJOLEARN_FC807_AKEYS, MOJOLEARN_FC807_ARRAYS, MOJOLEARN_FC807_ROWS, MOJOLEARN_FC807_COLS, MOJOLEARN_FC807_DTYPES, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     {"signal.multitaper_ftest", "lane VERIFY-COVER: the psd_array_multitaper case's signal", 1, MOJOLEARN_FC808_KEYS, MOJOLEARN_FC808_KINDS, MOJOLEARN_FC808_NUMBERS, MOJOLEARN_FC808_INTEGERS, MOJOLEARN_FC808_TEXTS, MOJOLEARN_FC808_TUPLES, 1, MOJOLEARN_FC808_AKEYS, MOJOLEARN_FC808_ARRAYS, MOJOLEARN_FC808_ROWS, MOJOLEARN_FC808_COLS, MOJOLEARN_FC808_DTYPES, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     {"signal.coherence_multitaper", "lane VERIFY-COVER: two epochs of two channels of 16 samples at 100 Hz, quarter-rate tones of different phase and amplitude on different ramps", 1, MOJOLEARN_FC809_KEYS, MOJOLEARN_FC809_KINDS, MOJOLEARN_FC809_NUMBERS, MOJOLEARN_FC809_INTEGERS, MOJOLEARN_FC809_TEXTS, MOJOLEARN_FC809_TUPLES, 1, MOJOLEARN_FC809_AKEYS, MOJOLEARN_FC809_ARRAYS, MOJOLEARN_FC809_ROWS, MOJOLEARN_FC809_COLS, MOJOLEARN_FC809_DTYPES, 0, 0, 0, 0, 0, 0, MOJOLEARN_FC809_RANKS, MOJOLEARN_FC809_SHAPES, 0, 0, 0},
-    {"cross_entropy", "torch cross_entropy(weight=[1,2,3]) over zero logits: (1 + 3) log 3 / (1 + 3) = log 3", 1, MOJOLEARN_FC810_KEYS, MOJOLEARN_FC810_KINDS, MOJOLEARN_FC810_NUMBERS, MOJOLEARN_FC810_INTEGERS, MOJOLEARN_FC810_TEXTS, MOJOLEARN_FC810_TUPLES, 3, MOJOLEARN_FC810_AKEYS, MOJOLEARN_FC810_ARRAYS, MOJOLEARN_FC810_ROWS, MOJOLEARN_FC810_COLS, MOJOLEARN_FC810_DTYPES, 1, MOJOLEARN_FC810_ENAMES, MOJOLEARN_FC810_EVALUES, MOJOLEARN_FC810_ECOUNTS, MOJOLEARN_FC810_ETOLS, 0, 0, 0, 0, 0, 3},
-    {"linalg.matmul", "[[1,2],[3,4]] @ [[5,6],[7,8]] in float64", 1, MOJOLEARN_FC811_KEYS, MOJOLEARN_FC811_KINDS, MOJOLEARN_FC811_NUMBERS, MOJOLEARN_FC811_INTEGERS, MOJOLEARN_FC811_TEXTS, MOJOLEARN_FC811_TUPLES, 2, MOJOLEARN_FC811_AKEYS, MOJOLEARN_FC811_ARRAYS, MOJOLEARN_FC811_ROWS, MOJOLEARN_FC811_COLS, MOJOLEARN_FC811_DTYPES, 1, MOJOLEARN_FC811_ENAMES, MOJOLEARN_FC811_EVALUES, MOJOLEARN_FC811_ECOUNTS, MOJOLEARN_FC811_ETOLS, 0, 0, 0, MOJOLEARN_FC811_ETEXTS, MOJOLEARN_FC811_EDTYPES, 4},
-    {"resample.bootstrap", "SciPy: pearsonr over a constant column is NaN (the canonical NaN)", 3, MOJOLEARN_FC812_KEYS, MOJOLEARN_FC812_KINDS, MOJOLEARN_FC812_NUMBERS, MOJOLEARN_FC812_INTEGERS, MOJOLEARN_FC812_TEXTS, MOJOLEARN_FC812_TUPLES, 1, MOJOLEARN_FC812_AKEYS, MOJOLEARN_FC812_ARRAYS, MOJOLEARN_FC812_ROWS, MOJOLEARN_FC812_COLS, MOJOLEARN_FC812_DTYPES, 1, MOJOLEARN_FC812_ENAMES, MOJOLEARN_FC812_EVALUES, MOJOLEARN_FC812_ECOUNTS, MOJOLEARN_FC812_ETOLS, 0, 0, 0, 0, 0, 3},
-    {"parallel_classical.bootstrap", "resample.bootstrap's case (bindings/mojolearn/resample.py:74: the statistic on the original sample, mean of [1, 2, 3, 4] = 2.5)", 2, MOJOLEARN_FC813_KEYS, MOJOLEARN_FC813_KINDS, MOJOLEARN_FC813_NUMBERS, MOJOLEARN_FC813_INTEGERS, MOJOLEARN_FC813_TEXTS, MOJOLEARN_FC813_TUPLES, 1, MOJOLEARN_FC813_AKEYS, MOJOLEARN_FC813_ARRAYS, MOJOLEARN_FC813_ROWS, MOJOLEARN_FC813_COLS, MOJOLEARN_FC813_DTYPES, 1, MOJOLEARN_FC813_ENAMES, MOJOLEARN_FC813_EVALUES, MOJOLEARN_FC813_ECOUNTS, MOJOLEARN_FC813_ETOLS, 0, 0, 0, 0, 0, 1},
-    {"parallel_classical.permutation_test", "resample.permutation_test's case (core/resample_statistics.mojo:547-553 diff_means: 2 - 5)", 2, MOJOLEARN_FC814_KEYS, MOJOLEARN_FC814_KINDS, MOJOLEARN_FC814_NUMBERS, MOJOLEARN_FC814_INTEGERS, MOJOLEARN_FC814_TEXTS, MOJOLEARN_FC814_TUPLES, 2, MOJOLEARN_FC814_AKEYS, MOJOLEARN_FC814_ARRAYS, MOJOLEARN_FC814_ROWS, MOJOLEARN_FC814_COLS, MOJOLEARN_FC814_DTYPES, 1, MOJOLEARN_FC814_ENAMES, MOJOLEARN_FC814_EVALUES, MOJOLEARN_FC814_ECOUNTS, MOJOLEARN_FC814_ETOLS, 0, 0, 0, 0, 0, 1},
-    {"parallel_classical.monte_carlo_integrate", "resample.monte_carlo_integrate's case (bindings/mojolearn/resample.py:338-340: closed_form 1.0 over [0, 1) x [0, 2), volume 2)", 5, MOJOLEARN_FC815_KEYS, MOJOLEARN_FC815_KINDS, MOJOLEARN_FC815_NUMBERS, MOJOLEARN_FC815_INTEGERS, MOJOLEARN_FC815_TEXTS, MOJOLEARN_FC815_TUPLES, 0, 0, 0, 0, 0, 0, 2, MOJOLEARN_FC815_ENAMES, MOJOLEARN_FC815_EVALUES, MOJOLEARN_FC815_ECOUNTS, MOJOLEARN_FC815_ETOLS, 0, 0, 0, 0, 0, 1},
-    {"parallel_classical.bootstrap", "bindings/parallel_public_native_door.mojo:441-447 (the resample check: numeric_mode None or exactly 'identical')", 1, MOJOLEARN_FC816_KEYS, MOJOLEARN_FC816_KINDS, MOJOLEARN_FC816_NUMBERS, MOJOLEARN_FC816_INTEGERS, MOJOLEARN_FC816_TEXTS, MOJOLEARN_FC816_TUPLES, 1, MOJOLEARN_FC816_AKEYS, MOJOLEARN_FC816_ARRAYS, MOJOLEARN_FC816_ROWS, MOJOLEARN_FC816_COLS, MOJOLEARN_FC816_DTYPES, 0, 0, 0, 0, 0, "ValueError: parallel resampling requires IDENTICAL numeric mode", 0, 0, 0, 0, 2},
-    {"parallel_classical.permutation_test", "core/parallel_plan_run.mojo PLAN_DEVICES_REFUSAL (a repeated index)", 1, MOJOLEARN_FC817_KEYS, MOJOLEARN_FC817_KINDS, MOJOLEARN_FC817_NUMBERS, MOJOLEARN_FC817_INTEGERS, MOJOLEARN_FC817_TEXTS, MOJOLEARN_FC817_TUPLES, 2, MOJOLEARN_FC817_AKEYS, MOJOLEARN_FC817_ARRAYS, MOJOLEARN_FC817_ROWS, MOJOLEARN_FC817_COLS, MOJOLEARN_FC817_DTYPES, 0, 0, 0, 0, 0, "ValueError: devices must be distinct nonnegative integer indices", 0, 0, 0, 0, 1},
+    {"models.safetensors.widen_f16", "bindings/causal_checkpoint_door.mojo:721-724 at 838ad63a2e (checkpoint_widen_f16: storage that is not two-byte float16 or uint16 is refused; a float32 array here)", 0, 0, 0, 0, 0, 0, 0, 1, MOJOLEARN_FC810_AKEYS, MOJOLEARN_FC810_ARRAYS, MOJOLEARN_FC810_ROWS, MOJOLEARN_FC810_COLS, MOJOLEARN_FC810_DTYPES, 0, 0, 0, 0, 0, "TypeError: widen_f16 requires little-endian float16 or uint16 bit storage", 0, 0, 0, 0, 0},
+    {"cross_entropy", "torch cross_entropy(weight=[1,2,3]) over zero logits: (1 + 3) log 3 / (1 + 3) = log 3", 1, MOJOLEARN_FC811_KEYS, MOJOLEARN_FC811_KINDS, MOJOLEARN_FC811_NUMBERS, MOJOLEARN_FC811_INTEGERS, MOJOLEARN_FC811_TEXTS, MOJOLEARN_FC811_TUPLES, 3, MOJOLEARN_FC811_AKEYS, MOJOLEARN_FC811_ARRAYS, MOJOLEARN_FC811_ROWS, MOJOLEARN_FC811_COLS, MOJOLEARN_FC811_DTYPES, 1, MOJOLEARN_FC811_ENAMES, MOJOLEARN_FC811_EVALUES, MOJOLEARN_FC811_ECOUNTS, MOJOLEARN_FC811_ETOLS, 0, 0, 0, 0, 0, 3},
+    {"linalg.matmul", "[[1,2],[3,4]] @ [[5,6],[7,8]] in float64", 1, MOJOLEARN_FC812_KEYS, MOJOLEARN_FC812_KINDS, MOJOLEARN_FC812_NUMBERS, MOJOLEARN_FC812_INTEGERS, MOJOLEARN_FC812_TEXTS, MOJOLEARN_FC812_TUPLES, 2, MOJOLEARN_FC812_AKEYS, MOJOLEARN_FC812_ARRAYS, MOJOLEARN_FC812_ROWS, MOJOLEARN_FC812_COLS, MOJOLEARN_FC812_DTYPES, 1, MOJOLEARN_FC812_ENAMES, MOJOLEARN_FC812_EVALUES, MOJOLEARN_FC812_ECOUNTS, MOJOLEARN_FC812_ETOLS, 0, 0, 0, MOJOLEARN_FC812_ETEXTS, MOJOLEARN_FC812_EDTYPES, 4},
+    {"resample.bootstrap", "SciPy: pearsonr over a constant column is NaN (the canonical NaN)", 3, MOJOLEARN_FC813_KEYS, MOJOLEARN_FC813_KINDS, MOJOLEARN_FC813_NUMBERS, MOJOLEARN_FC813_INTEGERS, MOJOLEARN_FC813_TEXTS, MOJOLEARN_FC813_TUPLES, 1, MOJOLEARN_FC813_AKEYS, MOJOLEARN_FC813_ARRAYS, MOJOLEARN_FC813_ROWS, MOJOLEARN_FC813_COLS, MOJOLEARN_FC813_DTYPES, 1, MOJOLEARN_FC813_ENAMES, MOJOLEARN_FC813_EVALUES, MOJOLEARN_FC813_ECOUNTS, MOJOLEARN_FC813_ETOLS, 0, 0, 0, 0, 0, 3},
+    {"parallel_classical.bootstrap", "resample.bootstrap's case (bindings/mojolearn/resample.py:74: the statistic on the original sample, mean of [1, 2, 3, 4] = 2.5)", 2, MOJOLEARN_FC814_KEYS, MOJOLEARN_FC814_KINDS, MOJOLEARN_FC814_NUMBERS, MOJOLEARN_FC814_INTEGERS, MOJOLEARN_FC814_TEXTS, MOJOLEARN_FC814_TUPLES, 1, MOJOLEARN_FC814_AKEYS, MOJOLEARN_FC814_ARRAYS, MOJOLEARN_FC814_ROWS, MOJOLEARN_FC814_COLS, MOJOLEARN_FC814_DTYPES, 1, MOJOLEARN_FC814_ENAMES, MOJOLEARN_FC814_EVALUES, MOJOLEARN_FC814_ECOUNTS, MOJOLEARN_FC814_ETOLS, 0, 0, 0, 0, 0, 1},
+    {"parallel_classical.permutation_test", "resample.permutation_test's case (core/resample_statistics.mojo:547-553 diff_means: 2 - 5)", 2, MOJOLEARN_FC815_KEYS, MOJOLEARN_FC815_KINDS, MOJOLEARN_FC815_NUMBERS, MOJOLEARN_FC815_INTEGERS, MOJOLEARN_FC815_TEXTS, MOJOLEARN_FC815_TUPLES, 2, MOJOLEARN_FC815_AKEYS, MOJOLEARN_FC815_ARRAYS, MOJOLEARN_FC815_ROWS, MOJOLEARN_FC815_COLS, MOJOLEARN_FC815_DTYPES, 1, MOJOLEARN_FC815_ENAMES, MOJOLEARN_FC815_EVALUES, MOJOLEARN_FC815_ECOUNTS, MOJOLEARN_FC815_ETOLS, 0, 0, 0, 0, 0, 1},
+    {"parallel_classical.monte_carlo_integrate", "resample.monte_carlo_integrate's case (bindings/mojolearn/resample.py:338-340: closed_form 1.0 over [0, 1) x [0, 2), volume 2)", 5, MOJOLEARN_FC816_KEYS, MOJOLEARN_FC816_KINDS, MOJOLEARN_FC816_NUMBERS, MOJOLEARN_FC816_INTEGERS, MOJOLEARN_FC816_TEXTS, MOJOLEARN_FC816_TUPLES, 0, 0, 0, 0, 0, 0, 2, MOJOLEARN_FC816_ENAMES, MOJOLEARN_FC816_EVALUES, MOJOLEARN_FC816_ECOUNTS, MOJOLEARN_FC816_ETOLS, 0, 0, 0, 0, 0, 1},
+    {"parallel_classical.bootstrap", "bindings/parallel_public_native_door.mojo:441-447 (the resample check: numeric_mode None or exactly 'identical')", 1, MOJOLEARN_FC817_KEYS, MOJOLEARN_FC817_KINDS, MOJOLEARN_FC817_NUMBERS, MOJOLEARN_FC817_INTEGERS, MOJOLEARN_FC817_TEXTS, MOJOLEARN_FC817_TUPLES, 1, MOJOLEARN_FC817_AKEYS, MOJOLEARN_FC817_ARRAYS, MOJOLEARN_FC817_ROWS, MOJOLEARN_FC817_COLS, MOJOLEARN_FC817_DTYPES, 0, 0, 0, 0, 0, "ValueError: parallel resampling requires IDENTICAL numeric mode", 0, 0, 0, 0, 2},
+    {"parallel_classical.permutation_test", "core/parallel_plan_run.mojo PLAN_DEVICES_REFUSAL (a repeated index)", 1, MOJOLEARN_FC818_KEYS, MOJOLEARN_FC818_KINDS, MOJOLEARN_FC818_NUMBERS, MOJOLEARN_FC818_INTEGERS, MOJOLEARN_FC818_TEXTS, MOJOLEARN_FC818_TUPLES, 2, MOJOLEARN_FC818_AKEYS, MOJOLEARN_FC818_ARRAYS, MOJOLEARN_FC818_ROWS, MOJOLEARN_FC818_COLS, MOJOLEARN_FC818_DTYPES, 0, 0, 0, 0, 0, "ValueError: devices must be distinct nonnegative integer indices", 0, 0, 0, 0, 1},
 };
-#define MOJOLEARN_FUNCTION_CASE_COUNT 818
+#define MOJOLEARN_FUNCTION_CASE_COUNT 819
 
 static const int64_t MOJOLEARN_FEC0_T0[] = {0LL};
 static const char *const MOJOLEARN_FEC0_KEYS[] = {"devices"};

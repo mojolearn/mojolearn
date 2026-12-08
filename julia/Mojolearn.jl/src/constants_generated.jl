@@ -6,7 +6,7 @@
 #
 
 """The hash of the estimator schema this package was generated from: the loaded library must have been built from the same (checked when the package loads)."""
-const SCHEMA_HASH = 78453080586769821
+const SCHEMA_HASH = 1093449585099977346
 const _ABI_VERSION = 15
 const _VALUE = (int = 0, float = 1, bool = 2, str = 3, None = 4, tuple = 5, list = 5, array = 6, dict = 7, estimator = 8, estimator_list = 9, integers = 11, texts = 12, datetimes = 13, callable = 14, tensors = 10, bytes = 15, tree = 16, fold_pairs = 17,)
 const _INPUT = (X = 1, y = 2, y_codes = 4, sample_weight = 8, y_labels = 16, classes = 32, exog = 64, lengths = 128, no_x = 256, x3 = 512, scalars = 1024, y_optional = 2048, sparse = 4096, y_raw = 8192, x4 = 16384, y_vector = 32768,)
@@ -455,6 +455,22 @@ const INTEGRANDS = Dict("const" => 0, "sum" => 1, "product" => 2)
 end # module Resample
 export Resample
 
+"""The public module `ModelsSafetensors` of the Mojolearn core (Python's `mojolearn.models.safetensors`): its functions and constants."""
+module ModelsSafetensors
+import ..Mojolearn
+
+"""safetensors dtype name -> (array typestr, memoryview cast code, itemsize)."""
+const DTYPES = Dict("F32" => ["<f4", "f", 4], "F16" => ["<f2", "e", 2], "BF16" => ["<u2", "H", 2], "I32" => ["<i4", "i", 4], "I64" => ["<i8", "q", 8])
+
+"""The file name of a sharded checkpoint's index."""
+const INDEX_NAME = "model.safetensors.index.json"
+
+"""The file name of a single-file checkpoint."""
+const SINGLE_NAME = "model.safetensors"
+
+end # module ModelsSafetensors
+export ModelsSafetensors
+
 """The public module `Signal` of the Mojolearn core (Python's `mojolearn.signal`): its functions and constants."""
 module Signal
 import ..Mojolearn
@@ -477,19 +493,3 @@ const FIXED_TODAY = Dict("rope_theta" => 10000.0, "rope_scaling" => nothing, "ro
 
 end # module ModelsConfig
 export ModelsConfig
-
-"""The public module `ModelsSafetensors` of the Mojolearn core (Python's `mojolearn.models.safetensors`): its functions and constants."""
-module ModelsSafetensors
-import ..Mojolearn
-
-"""safetensors dtype name -> (array typestr, memoryview cast code, itemsize)."""
-const DTYPES = Dict("F32" => ["<f4", "f", 4], "F16" => ["<f2", "e", 2], "BF16" => ["<u2", "H", 2], "I32" => ["<i4", "i", 4], "I64" => ["<i8", "q", 8])
-
-"""The file name of a sharded checkpoint's index."""
-const INDEX_NAME = "model.safetensors.index.json"
-
-"""The file name of a single-file checkpoint."""
-const SINGLE_NAME = "model.safetensors"
-
-end # module ModelsSafetensors
-export ModelsSafetensors
