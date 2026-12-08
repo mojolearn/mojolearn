@@ -9,7 +9,7 @@
       "entry": {"table": "mojolearn.host.functions.v1", "operation": 0, "host": "core/host_fn_entry.mojo host_fn_entry_v1", "device": "core/host_fn_entry.mojo host_fn_entry_v1", "layout": "descriptor", "addresses": 3, "ints": 3, "floats": 0},
       "arrays": [],
       "params": [
-        {"name": "path", "type": "ignored", "required": true,
+        {"name": "path", "type": "ignored", "required": true, "path": "read", "note": "parity-main G19: origin/main took a str or a path-like (python/mojolearn/_host_common.py:447-464 docstring `path : str or path-like`): \"path\" has the adapters os.fspath a path-like (C58)",
          "kind_texts": ["TypeError: mojolearn: host_model path must be a str", "TypeError: mojolearn: host_model path must be a str", "TypeError: mojolearn: host_model path must be a str", "", "TypeError: mojolearn: host_model path must be a str", "TypeError: mojolearn: host_model path must be a str", "TypeError: mojolearn: host_model path must be a str", "TypeError: mojolearn: host_model path must be a str"],
          "stage": "construct", "value": "str", "doc": "The saved model file."}
       ],
@@ -27,7 +27,7 @@
       "dims": {"n": {"int": 1}, "k": {"int": 2}},
       "arrays": [{"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,k]", "pack": {"address": 1}, "doc": "Input data (n_samples, n_features)."}],
       "params": [
-        {"name": "path", "type": "ignored", "required": true,
+        {"name": "path", "type": "ignored", "required": true, "path": "read", "note": "parity-main G19: origin/main took a str or a path-like (python/mojolearn/_host_common.py:447-464 docstring `path : str or path-like`): \"path\" has the adapters os.fspath a path-like (C58)",
          "kind_texts": ["TypeError: mojolearn: host_predict path must be a str", "TypeError: mojolearn: host_predict path must be a str", "TypeError: mojolearn: host_predict path must be a str", "", "TypeError: mojolearn: host_predict path must be a str", "TypeError: mojolearn: host_predict path must be a str", "TypeError: mojolearn: host_predict path must be a str", "TypeError: mojolearn: host_predict path must be a str"],
          "stage": "construct", "value": "str", "doc": "The saved model file."}
       ],
@@ -51,7 +51,7 @@
       "dims": {"n": {"int": 1}, "k": {"int": 2}},
       "arrays": [{"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,k]", "pack": {"address": 1}, "doc": "Input data (n_samples, n_features)."}],
       "params": [
-        {"name": "path", "type": "ignored", "required": true,
+        {"name": "path", "type": "ignored", "required": true, "path": "read", "note": "parity-main G19: origin/main took a str or a path-like (python/mojolearn/_host_common.py:447-464 docstring `path : str or path-like`): \"path\" has the adapters os.fspath a path-like (C58)",
          "kind_texts": ["TypeError: mojolearn: host_predict_proba path must be a str", "TypeError: mojolearn: host_predict_proba path must be a str", "TypeError: mojolearn: host_predict_proba path must be a str", "", "TypeError: mojolearn: host_predict_proba path must be a str", "TypeError: mojolearn: host_predict_proba path must be a str", "TypeError: mojolearn: host_predict_proba path must be a str", "TypeError: mojolearn: host_predict_proba path must be a str"],
          "stage": "construct", "value": "str", "doc": "The saved model file."}
       ],
