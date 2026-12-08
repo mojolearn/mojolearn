@@ -666,10 +666,23 @@ def check_function(gen, f):
             if "state_family" in o and (o["state_family"] not in outs or o["state_family"] == o.get("name")
                                         or o.get("dtype") != "I64"):
                 gen.problem(w, "state_family names another output (the families) of an I64 output of handles")
+            # lane old-python-core r2 F12 (manifest only, layout): a subkey that is an int k >= 0 places the output at
+            # position k of a TUPLE under key (ranking_report's roc_curve / precision_recall_curve, the old
+            # bindings/metrics_exp_curve_door.mojo:540-549); the positions of one key are 0 .. m-1, each once
             if "python_in" in o and (not isinstance(o["python_in"], list) or len(o["python_in"]) != 2
-                                     or not all(isinstance(x, str) and x for x in o["python_in"])
+                                     or not (isinstance(o["python_in"][0], str) and o["python_in"][0])
+                                     or not ((isinstance(o["python_in"][1], str) and o["python_in"][1])
+                                             or (gen._is_int(o["python_in"][1]) and o["python_in"][1] >= 0))
                                      or f.get("python_result") != "dict"):
-                gen.problem(w, "python_in is [key, subkey], on a function whose python_result is dict")
+                gen.problem(w, "python_in is [key, subkey] (a str subkey: a nested dict; an int: a tuple position), on "
+                               "a function whose python_result is dict")
+            elif "python_in" in o and gen._is_int(o["python_in"][1]):
+                places = [x["python_in"][1] for x in f["outputs"]
+                          if isinstance(x, dict) and isinstance(x.get("python_in"), list)
+                          and len(x["python_in"]) == 2 and x["python_in"][0] == o["python_in"][0]]
+                if not all(gen._is_int(p) for p in places) or sorted(places) != list(range(len(places))):
+                    gen.problem(w, "python_in tuple positions of %r are 0 .. m-1, each once, all ints (got %s)"
+                                % (o["python_in"][0], places))
             if "python_fields" in o and (not isinstance(o["python_fields"], list) or not o["python_fields"]
                                          or not all(isinstance(x, str) and x for x in o["python_fields"])):
                 gen.problem(w, "python_fields is a nonempty list of names")

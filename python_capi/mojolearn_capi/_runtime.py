@@ -6768,6 +6768,7 @@ def _function_call(f, arrays, values, outs=()):
         # lane parity-wiring (the manifest's "python_result"): Python's dict / SimpleNamespace of the RESULT's present
         # fields (cross_validate, vpc, npde, mcrisk, pharmadev), a rank-0 field its Python scalar
         fields = {}
+        tuples = None
         for k in range(no):
             if outputs[k] is None and s_dtypes[k] < 0:
                 continue
@@ -6776,8 +6777,15 @@ def _function_call(f, arrays, values, outs=()):
             if place:
                 # lane wiring-core: the output's place in a nested dict (cross_validate's {"indices": {"train": ...}})
                 fields.setdefault(place[0], {})[place[1]] = v
+                if isinstance(place[1], int):
+                    # (lane old-python-core r2 F12) an int subkey is a tuple position (ranking_report's curves)
+                    tuples = tuples or set()
+                    tuples.add(place[0])
             else:
                 fields[names[k]] = v
+        for key in tuples or ():
+            part = fields[key]
+            fields[key] = tuple(part[i] for i in sorted(part))
         return types.SimpleNamespace(**fields) if f.python_result == "namespace" else fields
     if f.result_class is not None:
         return _make_record(f.result_class, {names[k]: outputs[k] for k in range(no)})

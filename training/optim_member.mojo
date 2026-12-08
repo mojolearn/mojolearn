@@ -1642,7 +1642,8 @@ def _load_torch(slot: _SlotPtr, call: _CallPtr) raises:
     var xs = List[List[Float32]]()
     # lane old-python-core r2 F12 (old bindings/optimizer_native_router_door.mojo:1246-1248): a saved state with MORE
     # groups than this optimizer is refused in the door's words (it loaded silently: the loop below reads only this
-    # optimizer's groups). One name lookup per grouped load; the saved groups are counted only when refusing
+    # optimizer's groups; FEWER groups are refused there, in the same words). One name lookup per grouped load; the
+    # saved groups are counted only when refusing
     if slot[].grouped and arr.find("state." + String(n_groups) + ".exp_avg") >= 0:
         var saved = n_groups + 1
         while arr.find("state." + String(saved) + ".exp_avg") >= 0:  # small-loop(the saved groups past ours, refusal)
@@ -1653,6 +1654,16 @@ def _load_torch(slot: _SlotPtr, call: _CallPtr) raises:
         ref g = slot[].groups[gi]
         var prefix = String("") if not slot[].grouped else "state." + String(gi) + "."
         if slot[].grouped and arr.find(prefix + "exp_avg") < 0:
+            # lane old-python-core r2 F12: FEWER saved groups (groups 0 .. gi-1 saved, none after) in the door's count
+            # words (old :1246-1248); a gap (a later group saved) keeps its own words. Looked up only when refusing
+            var later = False
+            for gj in range(gi + 1, n_groups):  # small-loop(this optimizer's later groups, refusal only)
+                if arr.find("state." + String(gj) + ".exp_avg") >= 0:
+                    later = True
+                    break
+            if not later:
+                raise Error("ValueError: the state has " + String(gi) + " parameter groups and this optimizer has "
+                            + String(n_groups))
             raise Error("ValueError: the state has no entry for parameter group " + String(gi))
         var found_t = False
         var t = v.dict_number(0, prefix + "t", found_t)
