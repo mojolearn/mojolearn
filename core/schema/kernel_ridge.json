@@ -18,8 +18,9 @@
       "params": [
         {
           "name": "numeric_mode", "type": "mode", "default": null, "fold": "strip_lower",
-          "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
+          "kind_texts": ["TypeError: numeric_mode must be a native string or None", "TypeError: numeric_mode must be a native string or None", "TypeError: numeric_mode must be a native string or None", "", ""],
           "enum_text": "ValueError: numeric_mode must be fast, identical or None",
+          "note": "parity-main G12: a value that is not a str nor None in origin/main's words (bindings/kernel_methods_boundary_unpack.mojo:289-290 `km_extension`); a str other than the two modes keeps :294-295's ValueError.",
           "stage": "fit", "value": "str|None",
           "doc": "Numeric mode for this estimator; None uses the process default."
         },
