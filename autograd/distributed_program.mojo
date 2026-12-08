@@ -28,14 +28,19 @@ from autograd.program import program_words
 from training.checkpoint import Checkpoint, save_checkpoint, CKPT_SECTION_DISTRIBUTED_PROGRAM
 from autograd.distributed_join import DistributedJoin, distributed_owned_shards
 from training.optimizer_cross_worker import (
-    optimizer_state_digest, optimizer_worker_join, optimizer_worker_exchange, optimizer_worker_commit,
+    optimizer_state_digest, optimizer_worker_join, optimizer_worker_round, optimizer_worker_commit,
     optimizer_worker_close, optimizer_worker_leave,
 )
 
-# the checkpoint record versions (autograd/distributed_checkpoint.mojo reads both): 1 without THE DATA POSITION, 2
-# with its three header words
+# the checkpoint record versions (autograd/distributed_checkpoint.mojo reads them): 1 without THE DATA POSITION, 2
+# with its three header words, 3 (lane driver-gaps, 2026-12-08) the same words with THE WHOLE-GROUP FOLD: the carried
+# loss fold of a joined process covers every logical shard of the group (the Coordinator relays every shard's loss
+# and denominator, core/cross_vendor_native_run.mojo CROSS_PROTOCOL_V2), where a version-2 joined process carried its
+# own shards' only. A version-2 record standing inside an epoch is refused in words (its carried fold may be one
+# process's); at an epoch boundary it carries nothing and loads.
 comptime DISTRIBUTED_RECORD_VERSION = 1
 comptime DISTRIBUTED_RECORD_VERSION_2 = 2
+comptime DISTRIBUTED_RECORD_VERSION_3 = 3
 comptime DISTRIBUTED_HEADER_WORDS = 13
 comptime DISTRIBUTED_HEADER_WORDS_2 = 16
 
@@ -393,11 +398,9 @@ struct DistributedProgram[E: Exec & Movable & Deinitable](Movable):
         var bs = min(n, batch)
         var joined = self.cross.joined()
         if joined:
-            # lane dist-train: every minibatch is one Coordinator round over ALL logical shards (each shard nonempty),
-            # and the Coordinator exchanges gradients, not loss denominators
-            if num_den:
-                raise Error("ValueError: a joined DistributedProgram trains the built-in losses; a two-output "
-                            + "program's denominator is not exchanged by the Coordinator")
+            # lane dist-train: every minibatch is one Coordinator round over ALL logical shards (each shard nonempty);
+            # lane driver-gaps: the round carries every shard's loss and denominator (THE WHOLE-GROUP FOLD,
+            # autograd/distributed_join.mojo), so a two-output program trains joined
             var tail = n % bs
             if bs < self.logical_shards or (tail != 0 and tail < self.logical_shards):
                 raise Error("ValueError: a joined DistributedProgram needs every minibatch to hold at least "
@@ -467,19 +470,38 @@ struct DistributedProgram[E: Exec & Movable & Deinitable](Movable):
                             # rows / count for the built-in losses (den_i = the shard's rows), as before
                             var den_i = wp[rank].den
                             if joined:
-                                # lane dist-train: the shard's weighted gradient into its slot of the round's reply
+                                # lane dist-train: the shard's weighted gradient into its slot of the round's reply;
+                                # lane driver-gaps: its loss word and denominator beside it (the loss folds run after
+                                # the round, over every shard of the group)
                                 self._send_shard(rank, base + rank, owned_p[base + rank], fold.weight[Self.E](den_i))
+                                self.cross.losses[base + rank] = Float64(wp[rank].loss)
+                                self.cross.dens[base + rank] = Float64(den_i)
                             else:
                                 self.fold(rank, fold.weight[Self.E](den_i))
-                            if num_den:
-                                fold.add_sum(wp[rank].loss, den_i)
-                                epoch_fold.add_sum(wp[rank].loss, den_i)
-                            else:
-                                epoch_fold.add_mean(wp[rank].loss, den_i)
+                                if num_den:
+                                    fold.add_sum(wp[rank].loss, den_i)
+                                    epoch_fold.add_sum(wp[rank].loss, den_i)
+                                else:
+                                    epoch_fold.add_mean(wp[rank].loss, den_i)
                         _ = len(failed)
                         base += active
                     if joined:
                         self._receive_total()
+                        # lane driver-gaps: THE WHOLE-GROUP FOLD: every shard's loss and denominator, in logical
+                        # shard order (the order the in-process waves fold them), into the minibatch's and the
+                        # epoch's folds; a two-output program's total then takes 1 / (the denominators' sum)
+                        for s in range(shards):  # driver-loop: over the group's logical shards (the relayed words)
+                            var loss_s = Float32(self.cross.worker.all_losses[s])
+                            var den_s = Float32(self.cross.worker.all_dens[s])
+                            if num_den:
+                                fold.add_sum(loss_s, den_s)
+                                epoch_fold.add_sum(loss_s, den_s)
+                            else:
+                                epoch_fold.add_mean(loss_s, den_s)
+                        var joined_scale = fold.final_scale[Self.E]()
+                        if joined_scale != Float32(1):
+                            for rank in range(len(self.workers)):  # driver-loop: owned gradient ranges, 1 / D
+                                wp[rank].scale_totals(joined_scale)
                     else:
                         var tail_scale = fold.final_scale[Self.E]()
                         if tail_scale != Float32(1):
@@ -531,9 +553,9 @@ struct DistributedProgram[E: Exec & Movable & Deinitable](Movable):
 
     def checkpoint(mut self) raises -> Checkpoint:
         """The complete portable state (autograd/distributed_checkpoint.mojo's record; moved here unchanged by lane
-        dist-train so a periodic checkpoint inside `fit` writes it without an import cycle), record version 2: the
-        header's three last words are THE DATA POSITION (the next minibatch's first row, the epoch's loss fold num
-        and den as float32 bits)."""
+        dist-train so a periodic checkpoint inside `fit` writes it without an import cycle), record version 3 (lane
+        driver-gaps; version 2's words, THE WHOLE-GROUP FOLD): the header's three last words are THE DATA POSITION
+        (the next minibatch's first row, the epoch's loss fold num and den as float32 bits)."""
         var ck = Checkpoint()
         ck.section_kind = CKPT_SECTION_DISTRIBUTED_PROGRAM
         ck.seed = self.seed
@@ -551,7 +573,7 @@ struct DistributedProgram[E: Exec & Movable & Deinitable](Movable):
         # Header: version, logical shards, epoch, step, seed low/high, K,
         # graph integer/float lengths, optimizer's four option integers,
         # (version 2) the next minibatch's first row, the carried loss num / den bits.
-        ck.ext_ints = [Int64(DISTRIBUTED_RECORD_VERSION_2), Int64(self.logical_shards), Int64(self.epoch),
+        ck.ext_ints = [Int64(DISTRIBUTED_RECORD_VERSION_3), Int64(self.logical_shards), Int64(self.epoch),
                        Int64(self.step), Int64(self.seed & 0xffffffff), Int64(self.seed >> 32), Int64(len(p.params)),
                        Int64(len(words[0])), Int64(len(words[1]))]
         for k in range(4):  # small-loop(4: optimizer option words): metadata
@@ -634,11 +656,21 @@ struct DistributedProgram[E: Exec & Movable & Deinitable](Movable):
         """Lane dist-train (joined): the round (this process's shards sent, the Coordinator's ordered total back),
         then every owner's range of the total uploaded into its accumulator, the in-process fold's result."""
         var total = 0
+        # lane driver-gaps: the owned shards' loss words and denominators go with the gradients (version 2); the
+        # kept lists are lent to the round by a swap (no copy, nothing allocated)
+        var losses = List[Float64]()
+        var dens = List[Float64]()
+        swap(losses, self.cross.losses)
+        swap(dens, self.cross.dens)
         try:
-            total = optimizer_worker_exchange(self.cross.worker, Int(self.cross.send.unsafe_ptr()))
+            total = optimizer_worker_round(self.cross.worker, Int(self.cross.send.unsafe_ptr()), losses, dens)
         except err:
+            swap(losses, self.cross.losses)
+            swap(dens, self.cross.dens)
             optimizer_worker_close(self.cross.worker)
             raise err
+        swap(losses, self.cross.losses)
+        swap(dens, self.cross.dens)
         var tp = FP(unsafe_from_address=total)
         for rank in range(len(self.workers)):  # driver-loop: optimizer slice owners
             for j in range(len(self.program.params)):  # driver-loop: parameters
@@ -686,10 +718,14 @@ struct DistributedProgram[E: Exec & Movable & Deinitable](Movable):
         for rank in range(len(self.workers)):  # driver-loop: optimizer slice owners (once a join)
             zeros.append(self.workers[rank].executor.session.ex.alloc(largest))  # zero filled
             self.workers[rank].executor.session.ex.sync()
+        # lane driver-gaps: a DistributedProgram speaks the denominator protocol (THE WHOLE-GROUP FOLD): a group whose
+        # Coordinator or peers speak version 1 refuses it at admission, in words
+        self.cross.worker.v2 = True
         try:
             optimizer_worker_join(self.cross.worker, host, port, name, owned, self.logical_shards, vendor,
                                   connect_timeout, timeout, n, state)
         except err:
+            self.cross.worker.v2 = False
             for rank in range(len(self.workers)):  # driver-loop: optimizer slice owners
                 self.workers[rank].executor.session.ex.free(zeros[rank])
             raise err
@@ -698,6 +734,8 @@ struct DistributedProgram[E: Exec & Movable & Deinitable](Movable):
         self.cross.n = n
         self.cross.send = List[Float32](length=len(self.cross.owned) * n, fill=Float32(0))
         self.cross.zeros = zeros^
+        self.cross.losses = List[Float64](length=len(self.cross.owned), fill=Float64(0))
+        self.cross.dens = List[Float64](length=len(self.cross.owned), fill=Float64(0))
 
     def leave(mut self) raises -> Int:
         """Lane dist-train: end the membership after the Coordinator's last round; the rounds taken."""

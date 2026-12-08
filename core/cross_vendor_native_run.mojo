@@ -36,6 +36,13 @@ from core.parallel_byte_native_run import (
 )
 
 comptime CROSS_PROTOCOL = "mojolearn.cross-vendor.v1"
+# lane driver-gaps (2026-12-08): THE DENOMINATOR PROTOCOL. A version-2 worker's reply carries "dens" (one float64 a
+# shard, its loss denominator) beside "losses", and the Coordinator's apply frame relays every shard's losses AND
+# denominators, so a joined DistributedProgram folds a two-output program (loss sum, denominator: sum of numerators /
+# sum of denominators) and its loss curve over the whole group. A Coordinator admits a group of one version; a peer
+# of another version is refused at admission in words (an older Coordinator refuses a version-2 hello as a protocol
+# mismatch), never misread at a step. Version 1 is unchanged (the optimizers' workers and the cross-vendor trainer).
+comptime CROSS_PROTOCOL_V2 = "mojolearn.cross-vendor.v2"
 comptime CROSS_SCHEME_V1 = 0
 comptime CROSS_SCHEME_SLICED = 1
 # What the door does after one worker command.
@@ -290,6 +297,9 @@ struct CrossCoordinatorState(Movable):
     var row_total_hash: String
     var timing_keys: List[String]
     var timing_values: List[Float64]
+    # lane driver-gaps: the admitted group speaks CROSS_PROTOCOL_V2 (every reply carries its shards' loss
+    # denominators, relayed in the apply frame beside the losses); decided once at admission
+    var dens_on: Bool
 
     def __init__(out self):
         self.workers = 0
@@ -324,6 +334,7 @@ struct CrossCoordinatorState(Movable):
         self.row_total_hash = String("")
         self.timing_keys = List[String]()
         self.timing_values = List[Float64]()
+        self.dens_on = False
 
 
 def cross_coordinator_clear(mut c: CrossCoordinatorState):
@@ -367,8 +378,16 @@ def cross_coordinator_admit(mut c: CrossCoordinatorState) raises:
         for j in range(i):  # small-loop(earlier workers of the group)
             if c.names[j] == c.names[i]:
                 cross_coordinator_refuse(c, "workers require distinct string names")
-        if c.protocols[i] != CROSS_PROTOCOL:
-            cross_coordinator_refuse(c, "protocol mismatch: " + c.names[i])
+        if c.protocols[i] != CROSS_PROTOCOL and c.protocols[i] != CROSS_PROTOCOL_V2:
+            cross_coordinator_refuse(c, "protocol mismatch: " + c.names[i] + " speaks " + c.protocols[i]
+                                     + "; this coordinator speaks " + CROSS_PROTOCOL + " and " + CROSS_PROTOCOL_V2
+                                     + ": run every worker and the coordinator from the same Mojolearn version")
+        # lane driver-gaps: one protocol version a group (a version-2 reply carries denominators a version-1 peer
+        # never sends, so a mixed group is refused here, in words, never misread at a step)
+        if c.protocols[i] != c.protocols[0]:
+            cross_coordinator_refuse(c, "protocol mismatch: " + c.names[0] + " speaks " + c.protocols[0] + " and "
+                                     + c.names[i] + " speaks " + c.protocols[i] + ": run every worker from the "
+                                     + "same Mojolearn version")
         if c.defects[i] == CROSS_DEFECT_IDS or c.starts[i + 1] == c.starts[i]:
             cross_coordinator_refuse(c, "workers require nonempty shard lists")
         if c.defects[i] == CROSS_DEFECT_ID:
@@ -417,6 +436,7 @@ def cross_coordinator_admit(mut c: CrossCoordinatorState) raises:
     c.head = List[UInt8](length=1048576, fill=UInt8(0))
     c.total = List[Float32](length=c.n_total, fill=Float32(0))
     c.gather = List[Float32]()
+    c.dens_on = count > 0 and c.protocols[0] == CROSS_PROTOCOL_V2  # lane driver-gaps (once a group)
 
 
 def _cross_timing(mut c: CrossCoordinatorState, key: String, seconds: Float64):
@@ -461,6 +481,8 @@ def cross_coordinator_step_with(mut c: CrossCoordinatorState, step: Int, fold: O
             c.gather = List[Float32](length=c.shards * n, fill=Float32(0))
     var gather = Int(c.gather.unsafe_ptr())
     var losses = List[Float64](length=c.shards, fill=Float64(0))
+    # lane driver-gaps: a version-2 group's loss denominators, one a shard (empty for version 1: nothing a step)
+    var dens = List[Float64](length=c.shards if c.dens_on else 0, fill=Float64(0))
     var span = List[Int](length=c.shards, fill=0)
     var block = 0
     for i in range(count):  # driver-loop: over worker gradient replies
@@ -490,9 +512,22 @@ def cross_coordinator_step_with(mut c: CrossCoordinatorState, step: Int, fold: O
             counted = False
         if not counted or len(values) != own or (not c.chained and got[1] != own * total_bytes):
             cross_coordinator_refuse(c, c.names[p] + " sent a wrong gradient or loss count")
+        var den_values = List[Float64]()
+        if c.dens_on:
+            # lane driver-gaps (version 2): the shards' loss denominators, as many as its losses
+            var den_counted = True
+            try:
+                den_values = cross_header_floats(head, got[0], "dens")
+            except:
+                den_counted = False
+            if not den_counted or len(den_values) != own:
+                cross_coordinator_refuse(c, c.names[p] + " sent a wrong loss denominator count (protocol "
+                                         + CROSS_PROTOCOL_V2 + ")")
         for k in range(own):  # driver-loop: over one worker's logical shard replies
             losses[c.ids[first + k]] = values[k]
             span[c.ids[first + k]] = block + k
+            if c.dens_on:
+                dens[c.ids[first + k]] = den_values[k]
         block += own
         if c.chained:
             _cross_timing(c, "gradients_" + c.names[p], transport_clock() - started)
@@ -534,6 +569,8 @@ def cross_coordinator_step_with(mut c: CrossCoordinatorState, step: Int, fold: O
     apply.put_int("step", step)
     apply.put_text("total_sha256", c.row_total_hash)
     cross_header_put_floats(apply, "losses", losses)
+    if c.dens_on:
+        cross_header_put_floats(apply, "dens", dens)  # lane driver-gaps (version 2)
     var frame = apply.encode(total_bytes)
     var last = apply.encode(0)
     for i in range(count):  # driver-loop: over identical optimizer commit requests
