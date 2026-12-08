@@ -488,10 +488,30 @@ PYTHON_ONLY_KEYS = {
 }
 
 
+#: lane leftovers-b: keys some templates do not name because that language's RUNTIME carries the meaning from the
+#: value itself (no per-entry text is needed), with the languages and the reason
+RUNTIME_CARRIED_KEYS = {
+    "fit_keywords_of": ("julia, r", "every keyword of a Julia `kwargs...` / R `...` fit is sent by name; the core "
+                                    "forwards the nested estimator's own and refuses the rest in its words"),
+    "exog_rows": ("julia, r", "exog is passed in the C form's rows ((series x steps) x n_exog) as given; the "
+                              "runtime does no reshape"),
+    "named_value": ("julia, r", "the runtime sends an integer vector as INTEGERS, a text vector as TEXTS and numbers "
+                                "as ARRAY by the value's own type, which is what named_value keeps"),
+    "bools_mask": ("go, rust, cpp, lean, mojo", "a boolean array is sent with MOJOLEARN_VALUE_BOOLS by the runtime's "
+                                                "own Bools / bools value (no per-param text)"),
+    "csr_shape": ("julia, r", "a csr container is presented as the list of its three arrays (data, indices, indptr) "
+                              "in the core's order; no sparse class of the base language takes the shape"),
+}
+
+
 def python_only_reason(key):
-    """The reason `key` is rendered by the Python template alone (PYTHON_ONLY_KEYS), or None for a key every adapter
-    renders or the core reads."""
-    return PYTHON_ONLY_KEYS.get(key)
+    """The reason `key` is rendered by the Python template alone (PYTHON_ONLY_KEYS) or carried by some languages'
+    runtimes (RUNTIME_CARRIED_KEYS), or None for a key every adapter renders or the core reads."""
+    if key in PYTHON_ONLY_KEYS:
+        return PYTHON_ONLY_KEYS[key]
+    if key in RUNTIME_CARRIED_KEYS:
+        return RUNTIME_CARRIED_KEYS[key][1]
+    return None
 
 
 def position_outputs_by_function(plans):
