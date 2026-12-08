@@ -216,6 +216,23 @@ def forward(params):
     return ", ".join("%s = %s" % (r_sym(p["name"]), r_sym(p["name"])) for p in params)
 
 
+def given_list(items):
+    """THE VALUES THE CALLER GAVE (lane adapters-cost round 2; Andrew's rule: the core owns every default): R's
+    `list(name = expr, ...)[c(!missing(name), ...)]`, so a formal left at the default its signature shows is NOT
+    sent (the core's own default holds), as Julia's and MATLAB's `_UNSET`. `missing()` is TRUE for a formal not
+    given even when it has a default, and stays TRUE through a forwarded `name = name` (FIT_NOW's aliases); a NULL
+    the caller gives is sent (Python's None). `items`: (parameter name, R expression) pairs."""
+    if not items:
+        return "list()"
+    return "list(%s)[c(%s)]" % (", ".join("%s = %s" % (r_sym(n), e) for n, e in items),
+                                ", ".join("!missing(%s)" % r_sym(n) for n, _ in items))
+
+
+def forward_given(params):
+    """`given_list` of parameters passed as themselves."""
+    return given_list([(p["name"], r_sym(p["name"])) for p in params])
+
+
 def has_dots(params):
     return any(p.get("keyword_only") for p in params)
 
@@ -304,10 +321,11 @@ def constructor(e):
         if k in delivered:
             # lane adapt2 (offer.dict_delivered): a named list of arrays. adapters3 (wire6 W6-4): the DICT naming each
             # array's element count at the construction (leftovers3 W-LO13), the arrays the construction's block
-            sent.append("%s = .ml_named_counts(%s)" % (r_sym(p["name"]), r_sym(p["name"])))
+            sent.append((p["name"], ".ml_named_counts(%s)" % r_sym(p["name"])))
         else:
-            sent.append("%s = %s" % (r_sym(p["name"]), r_sym(p["name"])))
-    values = "c(list(%s)%s)" % (", ".join(sent), extra)
+            sent.append((p["name"], r_sym(p["name"])))
+    # (adapters-cost round 2: only the values the caller gave; the core's defaults hold for the rest)
+    values = "c(%s%s)" % (given_list(sent), extra)
     # ABI 14 (lane adapters2, row 28): held arrays and a constructor's data go in the ONE-CALL construction
     # (R/model.R `.ml_construct`, mojolearn_estimator_new_with_block): the core delivers the held arrays to their
     # method and fits on the data in the same call
@@ -346,16 +364,17 @@ def rich_constructor(e, named, arrays_param, data_name):
     out.append("#' @return the object%s." % (" (a %s)" % named[0] if named else ""))
     out.append("%s <- function(%s) {" % (name, constructor_formals(e)))
     if named:
-        out.append("  .ml_construct_named(%s, %s, list(%s))" % (json.dumps(e["name"]), json.dumps(named[0]),
-                                                               forward(params)))
+        # (adapters-cost round 2: only the values the caller gave, `given_list`; the core's defaults hold)
+        out.append("  .ml_construct_named(%s, %s, %s)" % (json.dumps(e["name"]), json.dumps(named[0]),
+                                                         forward_given(params)))
     elif arrays_param is not None:
         # ABI 14 (lane adapters2, row 28): the weights in the ONE-CALL construction (the core hands them to the
         # construct_with method)
-        out.append("  .ml_construct(%s, list(%s), arrays = %s)" % (json.dumps(e["name"]), forward(params),
-                                                                  r_sym(arrays_param["name"])))
+        out.append("  .ml_construct(%s, %s, arrays = %s)" % (json.dumps(e["name"]), forward_given(params),
+                                                            r_sym(arrays_param["name"])))
     else:
-        out.append("  .ml_construct(%s, list(%s), input = %s, input_name = %s)" % (
-            json.dumps(e["name"]), forward(params), r_sym(data_name), json.dumps(data_name)))
+        out.append("  .ml_construct(%s, %s, input = %s, input_name = %s)" % (
+            json.dumps(e["name"]), forward_given(params), r_sym(data_name), json.dumps(data_name)))
     out.append("}")
     return "\n".join(out)
 
@@ -925,8 +944,9 @@ def function_text(f):
                     path, r_sym(farrays[0]), r_sym(fparams[0])),
                 "}", ""]
     arrays = ", ".join("%s = %s" % (r_sym(a["name"]), r_sym(a["name"])) for a in signature_arrays(f))
-    values = ", ".join("%s = %s" % (r_sym(p["name"]), r_sym(p["name"])) for p in f["params"])
-    call = ".ml_function_call(%s, list(%s), list(%s), list(...))" % (json.dumps(f["path"]), arrays, values)
+    # (adapters-cost round 2: a value the caller did not give is not sent, `given_list`; the core's default holds)
+    values = forward_given([p for p in f["params"]])
+    call = ".ml_function_call(%s, list(%s), %s, list(...))" % (json.dumps(f["path"]), arrays, values)
     target = ("%s$%s" % (module_env(f["module"]), r_sym(f["name"]))) if f["module"] else r_sym(f["name"])
     return ["# %s" % doc_line(f["doc"]), "%s <- function(%s) %s" % (target, function_formals(f), call), ""]
 
