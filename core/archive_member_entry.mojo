@@ -53,8 +53,10 @@ from core.member_host_door import MemberNamed, member_host_adopt
 from core.member_families import MEMBER_FAMILY_LM_BYTE
 from core.member_route_resolve import member_route
 from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT
-from training.byte_lm_member import (
-    byte_lm_model_save, byte_lm_model_format_is, byte_lm_trainer_from_checkpoint_bytes,
+# lane split-build round 2: the byte-LM bodies through core/seam_language.mojo (inlined direct calls in the single
+# library; through the language unit in a split build)
+from core.seam_language import (
+    seam_byte_lm_model_save, seam_byte_lm_model_format_is, seam_byte_lm_trainer_from_checkpoint_bytes,
 )
 
 comptime _BYTE_LM_FORMAT = "mojolearn.small-byte-lm-json-checkpoint.v1"
@@ -89,15 +91,14 @@ from core.archive_member_common import ArchiveBlock
 from core.member_abi import MEMBER_U8
 # lane NN2a2 (2026-12-07): Sequential's model file is the MLCKPT01 checkpoint (autograd/model_checkpoint.mojo), not a
 # ZIP: saved and loaded through its member (sequence/sequential_member.mojo), told apart by its magic
-from sequence.sequential_member import sequential_model_bytes, SEQ_BLOCK_CHECKPOINT
+from sequence.sequential_blocks import SEQ_BLOCK_CHECKPOINT
+from core.seam_neural import seam_sequential_model_bytes, seam_scvi_file_bytes, seam_scvi_archive_load
+from core.seam_neural import seam_scvi_publish_late
 # lane nn-scvi (W6; applied by lane wire-core2): SCVI's model file (Python's model.npz bytes, "mojolearn-scvi-1") is
 # written and read by its member's own bodies
 from core.member_families import MEMBER_FAMILY_NN_SCVI
 from core.member_abi import MEMBER_BLOCK_FAMILY
-from autograd.scvi_member import scvi_member_file_bytes, scvi_member_v2
-from core.member_late_entry import member_late_publish
-from autograd.scvi_archive import scvi_archive_load
-from autograd.scvi_schema import SCVI_FILE_FORMAT
+from autograd.scvi_schema import SCVI_FILE_FORMAT  # a words module (no model code)
 
 #: the MLCKPT01 container's tag as mojolearn_model_format answers it (training/CHECKPOINT_FORMAT.md: its magic)
 comptime ARCHIVE_SEQUENTIAL_TAG = "MLCKPT01"
@@ -250,7 +251,7 @@ def _not_held(saved: String, tag: String) -> Error:
 
 def archive_model_format(bytes: Int, length: Int) raises -> String:
     """The format tag of the model file `bytes[0 .. length)` (borrowed for the call), without loading it."""
-    if byte_lm_model_format_is(bytes, length):
+    if seam_byte_lm_model_format_is(bytes, length):
         return String(_BYTE_LM_FORMAT)  # lane LM2 (W5): a JSON checkpoint is no zip archive
     if _is_mlckpt(bytes, length):
         return String(ARCHIVE_SEQUENTIAL_TAG)
@@ -349,17 +350,17 @@ def archive_model_save(plan: MemberPlan, record: MemberSchemaRecord, state: Int)
         # have none. One compare for every other family
         if record.kind != 0:
             raise Error("AttributeError: '" + record.name + "' object has no model file (save the trainer's checkpoint)")
-        return byte_lm_model_save(state)
+        return seam_byte_lm_model_save(state)
     if _sequential_class(record.name):
         # THE DEVICE-WORK LOCK (lane concurrency): a float64 / float16 Sequential's save settles its open wide
         # session (seq_wide: a download, a wait and a device buffer dropped on the image's sequence context) outside
         # any member call; held here with the state's work address (0 on a CPU route: nothing taken)
         var hold = DeviceWorkHold(plan.member.work)
-        var bytes = sequential_model_bytes(plan.route, state)
+        var bytes = seam_sequential_model_bytes(plan.route, state)
         hold.give()
         return bytes^
     if plan.family == MEMBER_FAMILY_NN_SCVI:
-        return scvi_member_file_bytes(state)  # lane nn-scvi W6: one compare for every other family
+        return seam_scvi_file_bytes(state)  # lane nn-scvi W6: one compare for every other family
     var members = _save_members(plan, record, state)
     var bytes = archive_zip_bytes(members)
     _ = members  # the members' borrowed words (the state's exported blocks) are read by the framing above
@@ -546,7 +547,7 @@ def archive_model_load(bytes: Int, length: Int, device: Int) raises -> MemberNam
     block is copied in by its member's IMPORT), made on `device` (MOJOLEARN_DEVICE_*, as mojolearn_member_new takes
     it). The format's reader refuses a file in its words and order (a path's place in them taken by "mojolearn: the
     model bytes"). The caller (the C entry) mints the state's handle from the result, as a construction by name does."""
-    if byte_lm_model_format_is(bytes, length):
+    if seam_byte_lm_model_format_is(bytes, length):
         # lane LM2 (W5; applied by lane wire-core): a byte-LM JSON checkpoint makes a SmallByteLanguageModelTrainer on
         # this library's column (its route resolved once), its record the class's by name with no values
         # (core/member_host_door.mojo `member_host_adopt`). One test of the first bytes for every other file
@@ -554,7 +555,7 @@ def archive_model_load(bytes: Int, length: Int, device: Int) raises -> MemberNam
         if index < 0:
             raise Error("RuntimeError: mojolearn core: SmallByteLanguageModelTrainer is not in this library's schema")
         var plan = member_route(MEMBER_FAMILY_LM_BYTE, 0, device, MEMBER_ROUTE_MODE_DEFAULT, -1)
-        var trainer = byte_lm_trainer_from_checkpoint_bytes(bytes, length, -1, plan.route)
+        var trainer = seam_byte_lm_trainer_from_checkpoint_bytes(bytes, length, -1, plan.route)
         return member_host_adopt(index, plan^, trainer)
     if _is_mlckpt(bytes, length):
         # a Sequential checkpoint or export: a Sequential made by name, its whole file imported as one block (read by
@@ -569,8 +570,8 @@ def archive_model_load(bytes: Int, length: Int, device: Int) raises -> MemberNam
         _ = members
         # the SCVI member entry is late-bound (core/member_late_entry.mojo; lane wire-core2): published before the
         # load's construction, as every construction path publishes it
-        member_late_publish(MEMBER_FAMILY_NN_SCVI, scvi_member_v2)
-        return archive_load_state(scvi_archive_load(bytes, length, MEMBER_BLOCK_FAMILY), device)
+        seam_scvi_publish_late()
+        return archive_load_state(seam_scvi_archive_load(bytes, length, MEMBER_BLOCK_FAMILY), device)
     var saved = archive_saved_text(members, String("estimator"))
     var load = _load_of(members, tag, saved)
     var made = archive_load_state(load^, device)

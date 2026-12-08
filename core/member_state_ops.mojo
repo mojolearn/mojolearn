@@ -73,7 +73,9 @@ from core.parallel_drive import par_twin_release_handle
 # lane wire-core2: the late-bound member entries (core/member_late_entry.mojo) are published from here
 from core.member_late_entry import member_late_publish
 from core.member_families import MEMBER_FAMILY_NN_SCVI
-from autograd.scvi_member import scvi_member_v2, scvi_member_settings, scvi_member_device_set
+# lane split-build round 2: SCVI's bodies through core/seam_neural.mojo (inlined direct calls in the single library;
+# through the neural unit in a split build)
+from core.seam_neural import seam_scvi_publish_late, seam_scvi_settings, seam_scvi_device_set
 # lane integ2 (misc-a2 W-LATE-1): Conformal (55) and the explainers of Explain (56) are late-bound too (their members
 # fit and query nested states through the host door)
 from core.member_families import MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_EXPLAIN
@@ -83,7 +85,7 @@ from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT
 from core.conformal_member import conformal_member_v1
 from core.explain_member import explain_member_v1
 from core.member_schema_table import SCHEMA_ESTIMATOR_COUNT
-from tokenizer.corpus_entry import tok_state_mint
+from core.seam_lm_tok import seam_tok_state_mint  # lane split-build round 2 (tokenizer/corpus_entry.mojo)
 from core.member_host_params import member_host_named_state, member_host_spec_nested_fit, member_host_lend_specs
 from core.member_host_params import member_host_nested_clones
 # lane core-params W5 / W6 / W7 (applied by lane wire5-core): the waiting replacement, the lifted param groups
@@ -175,7 +177,7 @@ def member_state_publish_late(family: Int) raises:
     if family == MEMBER_FAMILY_PARALLEL:
         member_late_publish(MEMBER_FAMILY_PARALLEL, parallel_member_v1)
     elif family == MEMBER_FAMILY_NN_SCVI:
-        member_late_publish(MEMBER_FAMILY_NN_SCVI, scvi_member_v2)
+        seam_scvi_publish_late()
     elif family == MEMBER_FAMILY_CONFORMAL:
         member_late_publish(MEMBER_FAMILY_CONFORMAL, conformal_member_v1)
     elif family == MEMBER_FAMILY_EXPLAIN:
@@ -302,7 +304,7 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
             var minted = member_state_at(e.family, handle)
             var saved_keys = List[String]()
             var saved_values = List[SchemaValue]()
-            scvi_member_settings(minted[].state, saved_keys, saved_values)
+            seam_scvi_settings(minted[].state, saved_keys, saved_values)
             member_host_record_settings(minted[].record, saved_keys, saved_values)
         except error:
             try:
@@ -314,7 +316,7 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
         # leftovers3 (nn-scvi D3): the device the construction was given, written into its model file as Python's
         for k in range(len(keys)):  # small-loop(the construction's given values: a few)
             if keys[k] == "device" and values[k].kind == SCHEMA_VALUE_TEXT:
-                scvi_member_device_set(member_state_at(e.family, handle)[].state, values[k].text)
+                seam_scvi_device_set(member_state_at(e.family, handle)[].state, values[k].text)
     # (an optimizer's device word against its lr_schedule's: core/member_host_door.mojo `_optim_device_word`, in the
     # one tail of every construction by name; old-python-core r2 F13 moved it there from here)
     if e.constructs >= 0 and e.family == MEMBER_FAMILY_NLME:
@@ -587,7 +589,7 @@ def member_state_output_mint(family: Int, kind: Int, member_handle: Int, index: 
     a C53 "keep" param's state), let go at its own free. A refusal frees what was made. Once per state output."""
     var handle: Int
     if family == MEMBER_FAMILY_LM_TOKENIZER:
-        handle = tok_state_mint(kind, member_handle)
+        handle = seam_tok_state_mint(kind, member_handle)
     else:
         var at = index if index >= 0 else member_state_schema_of(family, kind)
         if at < 0:

@@ -66,7 +66,26 @@ comptime SPLIT_OP_NEW_KIND = 4
 comptime SPLIT_OP_WORDS = 5
 #: FN_ROUTE: addresses[0] the table name (String), [1] a FunctionRoute the unit sets; result 1 (this unit's table).
 comptime SPLIT_OP_FN_ROUTE = 6
-comptime SPLIT_UNIT_OPERATIONS = 6
+#: SEAM (round 2): one of the front's family calls (core/seam_<unit>.mojo: a save, a load, a construction's settings,
+#: a schema hook), ints[0] the seam id below, addresses its arguments' and its answer's addresses in the seam's order;
+#: result the seam's Int answer when it has one. Each seam is called once per construction, load, save, digest or
+#: schema admission (the seam module's note says which), never per call of a fitted model.
+comptime SPLIT_OP_SEAM = 7
+comptime SPLIT_UNIT_OPERATIONS = 7
+
+# the seams (core/seam_neural.mojo, core/seam_language.mojo; their split forms in capi/split/front/core/)
+comptime SEAM_SCVI_SETTINGS = 1
+comptime SEAM_SCVI_DEVICE_SET = 2
+comptime SEAM_SCVI_FILE_BYTES = 3
+comptime SEAM_SCVI_ARCHIVE_LOAD = 4
+comptime SEAM_SEQUENTIAL_MODEL_BYTES = 5
+comptime SEAM_OPTIM_DEVICE_SET = 6
+comptime SEAM_SCHEMA_HOOK = 7
+comptime SEAM_TOK_STATE_MINT = 11
+comptime SEAM_BYTE_LM_MODEL_SAVE = 12
+comptime SEAM_BYTE_LM_FORMAT_IS = 13
+comptime SEAM_BYTE_LM_FROM_CHECKPOINT = 14
+comptime SEAM_BYTE_LM_DIGEST = 15
 
 #: Room for the units of one column (tools/ops/capi_split.py refuses a map with more).
 comptime SPLIT_UNIT_SLOTS = 32
@@ -280,6 +299,14 @@ def split_unit_function_route(unit: Int, table: String) raises -> FunctionRoute:
     _ = entry_ref_call(split_unit_entry(unit), SPLIT_OP_FN_ROUTE, addresses, ints, floats)
     _ = name
     return route^
+
+
+def split_unit_seam(unit: Int, seam: Int, addresses: List[Int], var ints: List[Int]) raises -> Int:
+    """One family call of the front through unit `unit` (SPLIT_OP_SEAM): `seam` first in the ints, the arguments'
+    addresses as the seam module lays them out. The callers name each address again after this returns."""
+    ints.insert(0, seam)
+    var floats = List[Float64]()
+    return entry_ref_call(split_unit_entry(unit), SPLIT_OP_SEAM, addresses, ints, floats)
 
 
 # ---- the unit side: reading a request and writing its answer (capi/split/unit_<unit>.mojo)

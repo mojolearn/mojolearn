@@ -8,7 +8,11 @@
   "root": "capi/mojolearn_core_capi.mojo",
   "overlay": {
    "core/member_route_resolve.mojo": "capi/split/front/core/member_route_resolve.mojo",
-   "core/function_route_rows.mojo": "capi/split/front/core/function_route_rows.mojo"
+   "core/function_route_rows.mojo": "capi/split/front/core/function_route_rows.mojo",
+   "core/seam_neural.mojo": "capi/split/front/core/seam_neural.mojo",
+   "core/seam_nn_optim.mojo": "capi/split/front/core/seam_nn_optim.mojo",
+   "core/seam_language.mojo": "capi/split/front/core/seam_language.mojo",
+   "core/seam_lm_tok.mojo": "capi/split/front/core/seam_lm_tok.mojo"
   },
   "function_rows": ["core/function_rows_verify_commands.mojo"]
  },

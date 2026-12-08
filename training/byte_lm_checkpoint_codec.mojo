@@ -32,6 +32,7 @@ core's existing parallel code (`all_finite_f32`, core/byte_checkpoint_native_run
 from std.math import isfinite
 from std.memory import unsafe_memcpy
 from core.host_helpers_impl import all_finite_f32
+from training.byte_lm_format import BYTE_LM_JSON_SCHEMA
 from core.native_json_value import (
     JsonDoc, json_parse, json_parse_unique, json_member, json_kind, json_count, json_item, json_string, json_escape_into,
     JSON_NULL, JSON_FALSE, JSON_TRUE, JSON_NUMBER, JSON_STRING, JSON_ARRAY, JSON_OBJECT,
@@ -49,7 +50,7 @@ from training.byte_lm_config import BYTE_DEFAULT_PROFILE, byte_lm_arithmetic_suf
 from training.byte_lm_trainer_core import ByteCoreData, BYTE_CORE_SCALARS, BYTE_CORE_MAX_STEP
 
 comptime BYTE_STATE_SCHEMA = "mojolearn.small-byte-lm-state.v1"
-comptime BYTE_JSON_SCHEMA = "mojolearn.small-byte-lm-json-checkpoint.v1"
+comptime BYTE_JSON_SCHEMA = BYTE_LM_JSON_SCHEMA  # one literal: training/byte_lm_format.mojo (lane split-build)
 comptime BYTE_STREAM_SCHEMA = "mojolearn.byte-lm-stream.v1"
 comptime BYTE_JSON_LIMIT = 2097152
 comptime BYTE_DIGEST_CLASS = "SmallByteLanguageModelTrainer"

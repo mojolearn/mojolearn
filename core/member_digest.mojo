@@ -80,7 +80,7 @@ from core.result_store import (
 )
 from core.fitted_digest import fitted_digest_hex
 from core.member_families import MEMBER_FAMILY_LM_BYTE  # lane wire-core (lane LM2 W4)
-from training.byte_lm_member import byte_lm_member_digest
+from core.seam_language import seam_byte_lm_member_digest  # lane split-build round 2 (training/byte_lm_member.mojo)
 from core.native_archive_write import NativeArchiveMember, archive_owned, archive_uint
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import (
@@ -359,7 +359,7 @@ def member_digest_hex(plan: MemberPlan, record: MemberSchemaRecord, state: Int) 
         # lane LM2 (W4; applied by lane wire-core): the byte LM's state lives in its session, which the attribute walk
         # cannot read (m / v); Python's digest_ is the codec's own walk, so the C digest equals Python's and the
         # inference's equals the trainer's. The config spec (kind 2) keeps the generic refusal. One compare otherwise
-        return byte_lm_member_digest(state, False)
+        return seam_byte_lm_member_digest(state, False)
     _admit(plan, record, state)
     ref e = schema_estimator_ref(record.index)[]  # read in place (lane LOOP-SPINE)
     var members = List[NativeArchiveMember]()
@@ -374,7 +374,7 @@ def member_training_digest_hex(plan: MemberPlan, record: MemberSchemaRecord, sta
     """`training_digest_`: 64 lowercase hex digits over the fitted attributes that record how the state was trained
     (module note), under "<class>#training", or refused in words."""
     if plan.family == MEMBER_FAMILY_LM_BYTE and record.kind != 2:
-        return byte_lm_member_digest(state, True)  # lane LM2 (W4): the codec's training walk, as Python's
+        return seam_byte_lm_member_digest(state, True)  # lane LM2 (W4): the codec's training walk, as Python's
     _admit(plan, record, state)
     ref e = schema_estimator_ref(record.index)[]
     var members = List[NativeArchiveMember]()

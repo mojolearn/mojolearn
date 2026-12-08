@@ -38,6 +38,46 @@ from core.function_rows_nn1 import fn_nn1_route_serves, fn_nn1_route
 from core.function_rows_nn2b import fn_nn2b_route_serves, fn_nn2b_route
 # NnScvi's member (late-bound: core/member_late_entry.mojo)
 from autograd.scvi_member import scvi_member_v2
+# the front's calls into this unit (core/seam_neural.mojo, core/seam_nn_optim.mojo: SPLIT_OP_SEAM), answered with the
+# direct calls those modules make in the single library
+from core.archive_member_common import ArchiveLoad
+from core.device_route import DeviceRoute
+from core.member_schema_types import SchemaValue
+from core.split_unit import (
+    SPLIT_OP_SEAM, SEAM_SCVI_SETTINGS, SEAM_SCVI_DEVICE_SET, SEAM_SCVI_FILE_BYTES, SEAM_SCVI_ARCHIVE_LOAD,
+    SEAM_SEQUENTIAL_MODEL_BYTES, SEAM_OPTIM_DEVICE_SET, split_not_here,
+)
+from autograd.scvi_member import scvi_member_settings, scvi_member_device_set, scvi_member_file_bytes
+from autograd.scvi_archive import scvi_archive_load
+from sequence.sequential_member import sequential_model_bytes
+from training.optim_member import optim_member_device_set
+
+
+def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
+    """One front call (core/split_unit.mojo SPLIT_OP_SEAM): the seam id, then its words and addresses."""
+    var seam = split_int(pp, np, 0)
+    if seam == SEAM_SCVI_SETTINGS:
+        var keys = MutPointer[List[String], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
+        var values = MutPointer[List[SchemaValue], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))
+        scvi_member_settings(split_int(pp, np, 1), keys[], values[])
+    elif seam == SEAM_SCVI_DEVICE_SET:
+        var device = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
+        scvi_member_device_set(split_int(pp, np, 1), device[])
+    elif seam == SEAM_SCVI_FILE_BYTES:
+        MutPointer[List[UInt8], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = (
+            scvi_member_file_bytes(split_int(pp, np, 1)))
+    elif seam == SEAM_SCVI_ARCHIVE_LOAD:
+        MutPointer[ArchiveLoad, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = scvi_archive_load(
+            split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3))
+    elif seam == SEAM_SEQUENTIAL_MODEL_BYTES:
+        var route = MutPointer[DeviceRoute, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
+        MutPointer[List[UInt8], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))[] = (
+            sequential_model_bytes(route[], split_int(pp, np, 1)))
+    elif seam == SEAM_OPTIM_DEVICE_SET:
+        var word = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
+        optim_member_device_set(split_int(pp, np, 1), word[], split_int(pp, np, 2))
+    else:
+        raise split_not_here("neural", "seam " + String(seam))
 
 #: core/member_route_resolve.mojo MEMBER_ROUTE_KIND_NONE.
 comptime _KIND_NONE = -1
@@ -150,6 +190,8 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
             raise Error("RuntimeError: mojolearn core: the function entry table '" + table[] + "' is not in the neural "
                 + "unit (tools/ops/capi_units.json and the rows differ)")
         split_put_result(result, 1)
+    elif operation == SPLIT_OP_SEAM:
+        _seam(aa, na, pp, np)
     else:
         raise Error("RuntimeError: mojolearn core: the neural unit has no operation " + String(operation))
 

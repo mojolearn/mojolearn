@@ -18,6 +18,33 @@ from core.member_route_rows_lm3 import lm3_route_serves, lm3_route, lm3_route_re
 from core.function_rows_lm1 import fn_lm1_route_serves, fn_lm1_route
 from core.function_rows_lm2b import fn_lm2b_route_serves, fn_lm2b_route
 from core.function_rows_lm3 import fn_lm3_route_serves, fn_lm3_route
+# the front's calls into this unit (core/seam_language.mojo, core/seam_lm_tok.mojo: SPLIT_OP_SEAM), answered with the
+# direct calls those modules make in the single library
+from core.device_route import DeviceRoute
+from core.split_unit import (
+    SPLIT_OP_SEAM, SEAM_TOK_STATE_MINT, SEAM_BYTE_LM_MODEL_SAVE, SEAM_BYTE_LM_FROM_CHECKPOINT, SEAM_BYTE_LM_DIGEST,
+)
+from tokenizer.corpus_entry import tok_state_mint
+from training.byte_lm_member import byte_lm_model_save, byte_lm_trainer_from_checkpoint_bytes, byte_lm_member_digest
+
+
+def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    """One front call (core/split_unit.mojo SPLIT_OP_SEAM): the seam id, then its words and addresses."""
+    var seam = split_int(pp, np, 0)
+    if seam == SEAM_TOK_STATE_MINT:
+        split_put_result(result, tok_state_mint(split_int(pp, np, 1), split_int(pp, np, 2)))
+    elif seam == SEAM_BYTE_LM_MODEL_SAVE:
+        MutPointer[List[UInt8], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = (
+            byte_lm_model_save(split_int(pp, np, 1)))
+    elif seam == SEAM_BYTE_LM_FROM_CHECKPOINT:
+        var route = MutPointer[DeviceRoute, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
+        split_put_result(result, byte_lm_trainer_from_checkpoint_bytes(split_int(pp, np, 1), split_int(pp, np, 2),
+            split_int(pp, np, 3), route[]))
+    elif seam == SEAM_BYTE_LM_DIGEST:
+        MutPointer[String, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = (
+            byte_lm_member_digest(split_int(pp, np, 1), split_int(pp, np, 2) != 0))
+    else:
+        raise split_not_here("language", "seam " + String(seam))
 
 
 def _refusal(family: Int, device: Int, mode: Int, vendor: Int) -> String:
@@ -68,6 +95,8 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
     elif operation == SPLIT_OP_FN_ROUTE:
         _function_route(split_int(aa, na, 0), split_int(aa, na, 1))
         split_put_result(result, 1)
+    elif operation == SPLIT_OP_SEAM:
+        _seam(aa, na, pp, np, result)
     else:
         raise split_not_here("language", "operation " + String(operation))
 
