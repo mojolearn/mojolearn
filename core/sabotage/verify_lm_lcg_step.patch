@@ -1,0 +1,13 @@
+diff --git a/core/verify_lm_capture.mojo b/core/verify_lm_capture.mojo
+index 1becd63998..e749d8e948 100644
+--- a/core/verify_lm_capture.mojo
++++ b/core/verify_lm_capture.mojo
+@@ -194,7 +194,7 @@ def _lcg(shape: List[Int], seed: Int, lo: Float64 = -0.125, hi: Float64 = 0.125)
+     var x = UInt64(seed) * _LCG_A + _LCG_C
+     var out = List[Float32](capacity=n)
+     for _ in range(n):  # small-loop(one fixture tensor's values: at most a few thousand)
+-        x = x * _LCG_A + _LCG_C
++        x = x * _LCG_A  # SABOTAGE faults-verify-lm-lcg (lane core-verify-commands, 2026-12-07): the LCG's increment dropped (every capture fixture's weights move)
+         var u = (x >> 11).cast[DType.float64]() / Float64(9007199254740992.0)
+         out.append((lo + (hi - lo) * u).cast[DType.float32]())
+     return out^

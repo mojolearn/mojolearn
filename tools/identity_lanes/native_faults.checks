@@ -1034,3 +1034,17 @@ checks/native_tests/core_params_check.mojo	core/sabotage/core_params_parsnip_inv
 # arrays twice (both columns: host words); Session.vjp_if / vjp_while (seeds), Session.fit (targets)
 # C smoke: none yet (the call site is WIRE's); caught by test_block_keywords
 checks/native_tests/core_params_check.mojo	core/sabotage/core_params_block_count.patch
+# ---- core-verify-commands (lane core-verify-commands, 2026-12-07: the old verify subcommands in core, NOT_IN_CORE rows 40-52)
+# faults-verify-lm-lcg: core/verify_lm_capture.mojo:197 `_lcg` drops the LCG's increment (both columns: the capture
+# fixtures' weights); names: verify_generation, verify_causal_lm. Caught by verify_commands_check test_lcg_rule. C smoke:
+# none (the captures write checkpoint files; their light cases are refusals)
+checks/native_tests/verify_commands_check.mojo	core/sabotage/verify_lm_lcg_step.patch
+# faults-verify-challenge-bump: core/verify_documents.mojo:801 `verify_challenge_bump` one unit off (both columns: a
+# challenge run's tamper amount); names: verify_challenge, verify_compare (its challenge lines). Caught by
+# verify_commands_check test_challenge_bump. C smoke: none
+checks/native_tests/verify_commands_check.mojo	core/sabotage/verify_challenge_bump.patch
+# faults-verify-oracle-atol: core/core_verify.mojo:845 `_expect_check` compares inclusively (both columns: every lane
+# with an analytic oracle is refused); names: mojolearn_verify_run's graph. / distributed. / partitioned. lanes,
+# verify_graph, verify_distributed_program, verify_partitioned_program. Caught by verify_commands_check test_oracle. C
+# smoke: capi/tests/smoke_verify.h (its lanes with an oracle would read REFUSED) once the generator writes the lanes
+checks/native_tests/verify_commands_check.mojo	core/sabotage/verify_oracle_atol.patch

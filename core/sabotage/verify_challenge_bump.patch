@@ -1,0 +1,13 @@
+diff --git a/core/verify_documents.mojo b/core/verify_documents.mojo
+index 613a272696..4921ea6081 100644
+--- a/core/verify_documents.mojo
++++ b/core/verify_documents.mojo
+@@ -798,7 +798,7 @@ def verify_challenge_bump(challenge: String) raises -> Int:
+         var c = Int(raw[i])
+         var d = c - 48 if c <= 57 else c - 87
+         v = v * 16 + d
+-    return 1 + v % 255
++    return 2 + v % 255  # SABOTAGE faults-verify-challenge-bump (lane core-verify-commands, 2026-12-07): the bump off by one (a challenge run moves its inputs by another amount)
+ 
+ 
+ def _response_commitment(nonce: String, challenge: String, bump: Int, lanes: List[String],
