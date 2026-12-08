@@ -71,7 +71,7 @@ def cov_blocks(count: Int) -> Int:
 
 def cov_copy_out(source: _F32P, count: Int) -> List[Float32]:
     """`count` float32 words out of a run's arena into a list the caller owns."""
-    var words = List[Float32](length=max(count, 0), fill=Float32(0))
+    var words = List[Float32](unsafe_uninit_length=max(count, 0))  # unfilled: every word is copied below
     if count > 0:
         unsafe_memcpy(dest=words.unsafe_ptr(), src=source, count=count)
     return words^

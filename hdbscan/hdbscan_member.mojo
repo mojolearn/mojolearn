@@ -939,7 +939,7 @@ def _take_i32(call: _Call, count: Int, what: String) raises -> List[Int32]:
     var n = call[].x.rows * call[].x.cols
     if n != count or (n > 0 and not call[].x.dense_host(MEMBER_I32)):
         raise Error("member ABI: an HDBSCAN state's " + what + " block is " + String(count) + " dense host int32 values")
-    var words = List[Int32](length=count, fill=0)
+    var words = List[Int32](unsafe_uninit_length=count)  # unfilled: every word is copied below
     if count > 0:
         unsafe_memcpy(dest=words.unsafe_ptr(), src=MutPointer[Int32, MutUntrackedOrigin](
             unsafe_from_address=call[].x.data), count=count)
