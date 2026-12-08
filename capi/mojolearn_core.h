@@ -264,7 +264,10 @@ extern "C" {
  * (no warning). A state made by mojolearn_model_load / _load_as keeps the load's warnings (a .npy header's invalid
  * escape sequence: MOJOLEARN_NOTICE_CATEGORY_DEPRECATION 5, DeprecationWarning) for mojolearn_estimator_notice until
  * its first call or fit; an adapter reads them once after the load. MOJOLEARN_SPARSE_COUNTED 8 (a sparse descriptor
- * may carry its arrays' counts in three words after the twelve; the core refuses a short array in words). */
+ * may carry its arrays' counts in three words after the twelve; the core refuses a short array in words).
+ * Lane old-python-core r2 F8 (same bump, signatures unchanged): A TABLE X (MOJOLEARN_X_TABLE 8192 in x_dtype, the
+ * mojolearn_table / mojolearn_column descriptors, MOJOLEARN_COLUMN_*, MOJOLEARN_CELL_*, MOJOLEARN_FIXED_*): text,
+ * cells, fixed-width text, Arrow string and categorical columns, read by GradientBoosting's cat_features. */
 /* 14 (2026-12-07, lane wire5-core: THE MOVE LANES' LOGIC BEHIND THE C INTERFACE, ONE BUMP for every addition;
  * docs/plans/WIRE_MOVE_CONTRACT.md). Every ABI 13 signature is unchanged. New entries: mojolearn_estimator_new_with_block
  * (construction, array block and construct fit in one call), mojolearn_state_save / mojolearn_state_load (THE STATE
@@ -602,6 +605,69 @@ typedef struct mojolearn_strided {
 /* or-ed into a mojolearn_sparse's flags (lane core-admission, row 34): make the matrix dense for a method that takes
  * dense X only; the descriptor's last word is then the largest element count made dense (0: 5e7). */
 #define MOJOLEARN_SPARSE_DENSIFY 4
+/* ABI 15 (lane old-python-core r2 F8, same bump, signatures unchanged; core/admission_table.mojo, whose TABLE_* words
+ * these mirror): A TABLE X. An X whose columns are not all numbers (text, a language's own cells, fixed-width text,
+ * Arrow string columns, categoricals: Python's object / U / S arrays, lists of rows with str cells, pandas object,
+ * string, category and Arrow-backed columns, pyarrow tables; R's character and factor columns) is ONE borrowed
+ * mojolearn_table passed where x goes, with MOJOLEARN_X_TABLE in x_dtype (mojolearn_member_fit / _call /
+ * _call_named; rows / cols are the table's and are not read for it). The table lists its column PIECES; the pieces
+ * of one column, in row order, hold the table's rows (a chunked column is several pieces). The core admits it once:
+ * into the dense float32 X every estimator reads (a number where a column holds one) and, for each column that is
+ * not NUMBERS, the CATEGORY KEYS of its values (the key of a value is the same whatever piece kind carried it: the
+ * text "red" from a str cell, an Arrow string, a numpy U cell or a Categorical's category is one category; 5 and 5.0
+ * are one category; None, pandas.NA, NaN and an Arrow null are the one missing category). Only GradientBoosting
+ * (MOJOLEARN_FAMILY_GBDT) reads such columns: its cat_features columns take their keys (the category map is fitted
+ * from them, stored with the model, saved and loaded with it; a value a predict meets that the fit did not see takes
+ * the unseen code), and a text column outside cat_features is refused in words naming the cell (X[i][j]). Any other
+ * family is refused in words when the table holds a column that is not NUMBERS. No adapter encodes, sorts or hashes:
+ * it lays its cells out once (CELLS) or hands its buffers by pointer (NUMBERS, FIXED_TEXT, ARROW, CODES). Not read
+ * yet: a table in an array block (GradientBoosting's eval_set X) and through a meta-estimator (refused in words). */
+#define MOJOLEARN_X_TABLE 8192
+#define MOJOLEARN_TABLE_WORDS 6
+#define MOJOLEARN_COLUMN_WORDS 12
+/* the piece kinds (mojolearn_column.kind) */
+#define MOJOLEARN_COLUMN_NUMBERS 1      /* data: a mojolearn_strided of rank 1 (any dtype it takes) */
+#define MOJOLEARN_COLUMN_CELLS 2        /* data: rows uint8 tags; aux: rows int64 words; text + offsets: the text cells */
+#define MOJOLEARN_COLUMN_FIXED_TEXT 3   /* data: row 0's cell; itemsize: a cell's bytes; stride: bytes between rows */
+#define MOJOLEARN_COLUMN_ARROW 4        /* data: struct ArrowArray *; aux: struct ArrowSchema * (one chunk) */
+#define MOJOLEARN_COLUMN_CODES 5        /* data: a mojolearn_strided of int8 .. int64 codes (-1 missing); aux: count pieces */
+/* a FIXED_TEXT piece's flags: UCS4 cells in native order (numpy U; without it, bytes: numpy S); the cells are
+ * byte-swapped (refused in words) */
+#define MOJOLEARN_FIXED_UCS4 1
+#define MOJOLEARN_FIXED_SWAPPED 2
+/* the tag of one CELLS row: the cell's exact kind (no conversion is made by the adapter; the core decides what each
+ * kind is as a number and as a category, and refuses in words what it cannot be) */
+#define MOJOLEARN_CELL_NONE 0           /* None / NULL / R NA in a character column: the missing category, not a number */
+#define MOJOLEARN_CELL_INTEGER 1        /* an integer or boolean: its int64 value in aux[r] */
+#define MOJOLEARN_CELL_REAL 2           /* a floating-point value: its float64 bits in aux[r] (NaN: the missing category) */
+#define MOJOLEARN_CELL_TEXT 3           /* text (UTF-8) or bytes (as they are): text[offsets[r] .. offsets[r + 1]) */
+#define MOJOLEARN_CELL_NA 4             /* a missing value that is NaN as a number (pandas.NA) */
+#define MOJOLEARN_CELL_WIDE 5           /* an unsigned integer at or above 2^63: its value as float64 bits in aux[r] */
+#define MOJOLEARN_CELL_OVERFLOW 6       /* an integer outside the 64-bit range (refused in words) */
+#define MOJOLEARN_CELL_BAD_TEXT 7       /* text the language cannot encode as UTF-8 (refused as a category) */
+#define MOJOLEARN_CELL_OTHER 8          /* a cell of any other kind (refused in words) */
+typedef struct mojolearn_column {
+    int64_t kind;           /* MOJOLEARN_COLUMN_* */
+    int64_t feature;        /* the column of X this piece fills, 0 .. cols - 1 */
+    int64_t rows;           /* this piece's rows (a CODES piece's categories: the categories' rows) */
+    int64_t flags;          /* FIXED_TEXT: MOJOLEARN_FIXED_*; else 0 */
+    const void *data;       /* per kind, above */
+    const void *aux;        /* CELLS: int64 words; ARROW: struct ArrowSchema *; CODES: count mojolearn_column pieces of
+                               its categories (NUMBERS, CELLS or ARROW; their rows are the k categories in code order) */
+    const void *text;       /* CELLS: the text cells' bytes, one after the other */
+    const int64_t *offsets; /* CELLS: rows + 1 offsets into text (a cell that is not text: an empty span) */
+    int64_t itemsize;       /* FIXED_TEXT: a cell's bytes (4 per character for UCS4) */
+    int64_t stride;         /* FIXED_TEXT: the byte step from one row's cell to the next */
+    int64_t count;          /* CODES: the number of category pieces at aux */
+    int64_t reserved;       /* 0 */
+} mojolearn_column;
+typedef struct mojolearn_table {
+    int64_t rows, cols;               /* the logical X: samples x features */
+    int64_t n_pieces;
+    const mojolearn_column *pieces;   /* n_pieces pieces, any order between columns, row order within one */
+    int64_t flags;                    /* 0 */
+    int64_t reserved;                 /* 0 */
+} mojolearn_table;
 /* Or-ed into the x_dtype (or a float y_dtype) of mojolearn_member_fit / _call: the matrix is COLUMN-MAJOR (R,
  * Julia, Fortran order: element (i, j) at i + j * rows). The core casts such a matrix, or a float64 / int32 / int64
  * X, once into dense row-major float32 (ABI 5; core/member_host_door.mojo MEMBER_LAYOUT_COLUMN_MAJOR,

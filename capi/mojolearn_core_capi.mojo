@@ -189,6 +189,9 @@ from core.member_schema_types import SCHEMA_ARRAY_FROM_F32, SCHEMA_ARRAY_FROM_F1
 from core.member_abi import MEMBER_X_AS_GIVEN, MEMBER_Y_AS_GIVEN, MEMBER_DATETIME_NS, MEMBER_I32, MEMBER_U8
 from core.member_labels import MEMBER_CLASSES_GIVEN
 from core.member_families import MEMBER_FAMILY_LM_CAUSAL, MEMBER_FAMILY_NN_BLOCK
+# lane old-python-core r2 F8: THE TABLE X (MOJOLEARN_X_TABLE), admitted once at this boundary; read by the Gbdt member
+from core.admission_table import table_admit, table_family_refusal, TABLE_X, TABLE_INFO_WORDS
+from core.member_families import MEMBER_FAMILY_GBDT
 # lane core-admission (rows 2, 3, 14, 22, 32): the strided descriptor, the tensor form, the device word, feature names
 from core.admission_array import (
     admission_array, ADMIT_LAYOUT_STRIDED, ADMIT_LAYOUT_COLUMN_MAJOR, ADMIT_ACCEPT_GIVEN, ADMIT_ACCEPT_CORE_REALS,
@@ -287,13 +290,14 @@ def _y_view(y: Int, y_rows: Int, y_cols: Int, y_dtype: Int) -> MemberMatrix:
 
 
 def _x_rows(call: MemberCall, x_dtype: Int, rows: Int) -> Int:
-    """X's rows as the fit's META admission reads them: the caller's `rows`, or a strided X's (its descriptor's)."""
-    return call.x.rows if (x_dtype & ADMIT_LAYOUT_STRIDED) != 0 else rows
+    """X's rows as the fit's META admission reads them: the caller's `rows`, or a strided X's (its descriptor's), or a
+    table X's (lane old-python-core r2 F8: the table's)."""
+    return call.x.rows if (x_dtype & (ADMIT_LAYOUT_STRIDED | TABLE_X)) != 0 else rows
 
 
 def _x_cols(call: MemberCall, x_dtype: Int, cols: Int) -> Int:
     """X's columns as `_x_rows` reads its rows."""
-    return call.x.cols if (x_dtype & ADMIT_LAYOUT_STRIDED) != 0 else cols
+    return call.x.cols if (x_dtype & (ADMIT_LAYOUT_STRIDED | TABLE_X)) != 0 else cols
 
 
 def _w_view(weights: Int, weights_len: Int, weights_dtype: Int) -> MemberMatrix:
@@ -322,15 +326,29 @@ struct _StridedHeld(Movable):
         self.weights = List[UInt64]()
 
 
-def _strided_in(mut call: MemberCall, mask: Int, mut held: _StridedHeld) raises:
+def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _StridedHeld) raises:
     """THE STRIDED X, y AND WEIGHTS of a call (interface version 14, lane core-admission W-ADM2, applied by lane
     wire5-core at the C boundary so no core cast changes its signature): each view whose dtype word carries
     MOJOLEARN_LAYOUT_STRIDED is admitted by core/admission_array.mojo `admission_array` in Python's words and replaced by
     the view the core's casts read (by pointer when dense in an accepted dtype, else ONE converted copy kept in `held`):
     X rank 2 (rank 3: n x t x f, its steps the second extent), accepted as the core's reals (as given: the given dtypes)
     and written float32 when converted; y rank 1 or 2 (rank 2: MOJOLEARN_LAYOUT_Y_MATRIX or-ed in, the descriptor says
-    its rank), ints kept; weights rank 1, float32 or float64. CARE: three bit tests for a call without a strided word."""
-    if (call.x.dtype & ADMIT_LAYOUT_STRIDED) != 0 and call.x.data != 0:
+    its rank), ints kept; weights rank 1, float32 or float64. CARE: three bit tests for a call without a strided word.
+    THE TABLE X (lane old-python-core r2 F8; MOJOLEARN_X_TABLE): admitted once by core/admission_table.mojo
+    `table_admit` into `held.x` (the dense float32 X, the keyed columns' keys and info rows, one block), `call.x` the
+    dense X and `call.x_text` / `x_text_info` the keys, which only the Gbdt member reads (`family`): any other family
+    is refused in words when the table holds a column that is not numbers. One more bit test for every other call."""
+    if (call.x.dtype & TABLE_X) != 0 and call.x.data != 0:
+        var descriptor = call.x.data
+        var t = table_admit(descriptor, held.x)
+        if t.keyed > 0 and family != MEMBER_FAMILY_GBDT:
+            raise Error(table_family_refusal(t.first_keyed))
+        # an empty table keeps a non-NULL X of 0 rows and its width (`_x_view`'s rule: refused with its shape)
+        call.x = MemberMatrix(t.dense if t.rows > 0 else descriptor, t.rows, t.cols, MEMBER_F32)
+        if t.keyed > 0 and t.rows > 0:
+            call.x_text = MemberMatrix(t.keys, t.keyed, t.rows, MEMBER_I64)
+            call.x_text_info = MemberMatrix(t.info, t.keyed, TABLE_INFO_WORDS, MEMBER_I64)
+    elif (call.x.dtype & ADMIT_LAYOUT_STRIDED) != 0 and call.x.data != 0:
         var given = (mask & MEMBER_X_AS_GIVEN) != 0
         var a = admission_array(call.x.data, ADMIT_ACCEPT_GIVEN if given else ADMIT_ACCEPT_CORE_REALS,
                                 ADMIT_RANK_2 | 8, "X", False, not given, held.x)
@@ -356,7 +374,10 @@ def _x_view(x: Int, rows: Int, cols: Int, x_dtype: Int) -> MemberMatrix:
     """A call's X (lane sfix-geo): as `_y_view`, a non-NULL X of 0 rows keeps its WIDTH (given() stays false, so
     every "no X" test is unchanged), so an empty X is refused in Python's words with its shape: numpy's (0, 3), as
     the doors print it (`admitted_rows_shape`, HDBSCAN's `hdbscan_query_empty`: "points_to_predict is empty, shape
-    (0, 3)"); `_view` dropped the width and every such refusal read (0, 0). One compare per call."""
+    (0, 3)"); `_view` dropped the width and every such refusal read (0, 0). One compare per call. A TABLE X (lane
+    old-python-core r2 F8) is kept as a one-element placeholder that `_strided_in` resolves (its rows / cols unread)."""
+    if x != 0 and (x_dtype & TABLE_X) != 0:
+        return MemberMatrix(x, 1, 1, x_dtype)
     return _y_view(x, rows, cols, x_dtype)
 
 
@@ -656,7 +677,7 @@ def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, 
         # float32 or float64 weights as the caller holds them (ABI 6: the core casts float64 once)
         call.weights = _w_view(weights, weights_len, weights_dtype)
         var strided = _StridedHeld()
-        _strided_in(call, entry[].record.mask, strided)  # interface version 14: three bit tests without one
+        _strided_in(call, entry[].record.mask, family, strided)  # interface version 14: four bit tests without one
         call.classes = classes  # MOJOLEARN_CLASSES_LABELS: y holds numeric labels the core encodes (ABI 6)
         call.flags = 0
         call.fit_output = fit_output
@@ -765,7 +786,7 @@ def mojolearn_member_call(family: Int, state: Int, op: Int, x: Int, rows: Int, c
         # SCORE's sample_weight, float32 or float64 as the caller holds it (cast once by the core's door)
         call.weights = _w_view(weights, weights_len, weights_dtype)
         var strided = _StridedHeld()
-        _strided_in(call, entry[].record.mask, strided)  # interface version 14: three bit tests without one
+        _strided_in(call, entry[].record.mask, family, strided)  # interface version 14: four bit tests without one
         call.dst = _view(dst, dst_rows, dst_cols, dst_dtype)
         call.flags = 0
         if query > 0:
@@ -1481,7 +1502,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         call.y = _y_view(y, y_rows, y_cols, y_dtype)
         call.weights = _w_view(weights, weights_len, weights_dtype)
         var strided = _StridedHeld()
-        _strided_in(call, entry[].record.mask, strided)  # interface version 14: three bit tests without one
+        _strided_in(call, entry[].record.mask, family, strided)  # interface version 14: four bit tests without one
         var names_held = List[UInt64]()
         if len(feature_names) > 0 and op != MEMBER_OP_FIT:
             _feature_names_x(entry, call, feature_names, op, method_query, names_held)  # row 32: X by name

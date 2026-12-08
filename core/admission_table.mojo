@@ -1,0 +1,777 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE TABLE X (lane old-python-core r2 F8, 2026-12-08; capi/mojolearn_core.h MOJOLEARN_X_TABLE).
+
+An X whose columns are not all numbers (text, Python cells, fixed-width text, Arrow string columns, categoricals) is
+handed to the C library as ONE borrowed `mojolearn_table` descriptor listing its column PIECES (a chunked column is
+several pieces of one feature, in row order). Each piece is one of:
+
+  NUMBERS     a `mojolearn_strided` descriptor of rank 1 (any dtype core/admission_array.mojo admits)
+  CELLS       per-row cells as their exact kind says (a Python object column, list rows, a pandas object or Python
+              string column): one tag byte per row (TABLE_CELL_*), one int64 word per row (an integer's value, a real's
+              float64 bits) and the text cells' UTF-8 bytes with rows + 1 int64 offsets
+  FIXED_TEXT  a fixed-width text column (numpy U: native UCS4 cells, TABLE_FIXED_UCS4; numpy S: bytes): the address
+              of row 0's cell, the cell's bytes and the byte step between rows
+  ARROW       one Arrow C data interface array (struct ArrowArray *, struct ArrowSchema *): string ('u'), large_string
+              ('U') or a dictionary of those (any integer index)
+  CODES       a categorical (pandas Categorical): a `mojolearn_strided` of its signed integer codes (-1 missing) and
+              its categories as `count` pieces of their own (NUMBERS, CELLS or ARROW), k rows in all
+
+ADMITTED ONCE, at the C boundary (capi/mojolearn_core_capi.mojo `_strided_in`), before the call's door: into the dense
+row-major float32 X every member reads (a number where the column holds one, NaN where it holds text), and, for each
+KEYED feature (one with any piece that is not NUMBERS), its category keys (gbdt/data/category_map.mojo: the same key a
+cell of the same value got in the old door, bindings/gbdt_category_unpack.mojo) and what would refuse it: as a number
+(text in a numeric column) and as a category (an integer outside 2^61, text that is not UTF-8, a cell of no admitted
+kind). Which columns are categorical is the estimator's (GradientBoosting's cat_features at fit, its fitted map at a
+predict): the Gbdt member reads `MemberCall.x_text` / `x_text_info` and raises the refusal of the role each column has
+(`table_refusal`, the old door's words). A refusal that does not depend on the role (an integer outside int64, UCS4
+text that is not Unicode, a malformed descriptor) is raised here.
+
+CARE: nothing here runs for a caller that does not pass MOJOLEARN_X_TABLE (one bit test at the boundary). For one that
+does, every piece's rows run on every worker (host_parallelize over row chunks); the loop over pieces is a driver loop
+over the table's structure. No Python is read: the adapter lays its cells out once (its UNPACK).
+"""
+
+from std.memory import bitcast
+from core.admission_array import admission_array, ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_1, ADMIT_STRIDED_SWAP, ADMIT_DTYPE_I16
+from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_I8
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from gbdt.data.category_map import (
+    CategoryKeyPtr,
+    CategoryF32Ptr,
+    CATEGORY_KEY_MISSING,
+    category_integer_in_range,
+    category_key_integer,
+    category_key_f64,
+    category_key_f32,
+    category_key_text,
+    category_keys_from_codes,
+    category_values_from_codes,
+    category_fixed_text,
+    category_keys_from_arrow_text,
+    category_keys_from_arrow_indices,
+    CATEGORY_TEXT_INVALID,
+    CATEGORY_TEXT_NOT_A_NUMBER,
+)
+
+#: or-ed into x_dtype of mojolearn_member_fit / _call / _call_named: x is a `mojolearn_table` (capi MOJOLEARN_X_TABLE)
+comptime TABLE_X = 8192
+#: the int64 words of a `mojolearn_table`: rows, cols, n_pieces, pieces, flags, reserved
+comptime TABLE_WORDS = 6
+#: the int64 words of one `mojolearn_column` piece: kind, feature, rows, flags, data, aux, text, offsets, itemsize,
+#: stride, count, reserved
+comptime TABLE_COLUMN_WORDS = 12
+comptime TABLE_COLUMN_NUMBERS = 1
+comptime TABLE_COLUMN_CELLS = 2
+comptime TABLE_COLUMN_FIXED_TEXT = 3
+comptime TABLE_COLUMN_ARROW = 4
+comptime TABLE_COLUMN_CODES = 5
+#: a FIXED_TEXT piece's flags: native-order UCS4 cells (numpy U; else bytes, numpy S); the cells are in the other byte
+#: order (refused in the old door's words)
+comptime TABLE_FIXED_UCS4 = 1
+comptime TABLE_FIXED_SWAPPED = 2
+#: the tag of one CELLS row (the cell's exact kind, as the old door's `_read_cell` admitted it)
+comptime TABLE_CELL_NONE = 0       # None: the missing category; not a number
+comptime TABLE_CELL_INTEGER = 1    # int, bool, a NumPy integer or bool scalar: its int64 value word
+comptime TABLE_CELL_REAL = 2       # float, a NumPy float32 / float64 scalar: its float64 bits
+comptime TABLE_CELL_TEXT = 3       # str, numpy.str_ (UTF-8), bytes, numpy.bytes_ (as they are): its offsets
+comptime TABLE_CELL_NA = 4         # pandas.NA: the missing category; NaN as a number
+comptime TABLE_CELL_WIDE = 5       # an unsigned 64-bit integer at or above 2^63: its value as float64 bits
+comptime TABLE_CELL_OVERFLOW = 6   # an integer outside the 64-bit range
+comptime TABLE_CELL_BAD_TEXT = 7   # a str that cannot be encoded as UTF-8
+comptime TABLE_CELL_OTHER = 8      # a cell of any other kind
+#: the words of one keyed feature's info row (`MemberCall.x_text_info`): feature, then (why, row, where) as a
+#: number, then (why, row, where) as a category; why 0 = nothing refuses it in that role
+comptime TABLE_INFO_WORDS = 7
+comptime TABLE_WHY_NONE = 0
+comptime TABLE_WHY_NOT_NUMBER = 1        # a text, None or other cell in a numeric column
+comptime TABLE_WHY_TEXT_NOT_NUMBER = 2   # a fixed-width text cell that does not spell a number
+comptime TABLE_WHY_ARROW_OUTSIDE = 3     # an Arrow text column outside cat_features
+comptime TABLE_WHY_CODES_ARROW = 4       # a Categorical of Arrow text outside cat_features
+comptime TABLE_WHY_KEY_RANGE = 5         # an integer category outside -2**61 .. 2**61
+comptime TABLE_WHY_KEY_TEXT = 6          # text that cannot be encoded as UTF-8
+comptime TABLE_WHY_KEY_OTHER = 7         # a cell of no admitted kind
+comptime TABLE_WHY_OVERFLOW = 8          # an integer outside the 64-bit range (either role)
+#: where a refused cell is: X[row][feature], or row `row` of the feature's categories
+comptime TABLE_WHERE_CELL = 0
+comptime TABLE_WHERE_CATEGORIES = 1
+
+comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
+comptime _U64P = MutPointer[UInt64, MutUntrackedOrigin]
+comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
+comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
+comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
+comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
+
+# ArrowSchema / ArrowArray words (the Arrow C data interface, stable ABI, 64-bit pointers; as the old door read them,
+# bindings/arrow_c_data_unpack.mojo)
+comptime _SCHEMA_FORMAT = 0
+comptime _SCHEMA_DICTIONARY = 6
+comptime _SCHEMA_RELEASE = 7
+comptime _ARRAY_LENGTH = 0
+comptime _ARRAY_OFFSET = 2
+comptime _ARRAY_N_BUFFERS = 3
+comptime _ARRAY_BUFFERS = 5
+comptime _ARRAY_DICTIONARY = 7
+comptime _ARRAY_RELEASE = 8
+
+
+@fieldwise_init
+struct TableAdmitted(Copyable, Movable):
+    """A table X admitted into the caller's `held` words: the dense row-major float32 X (`dense`, rows x cols), the
+    keys of the `keyed` keyed features (`keys`, keyed x rows uint64) and their info rows (`info`, keyed x
+    TABLE_INFO_WORDS int64); `first_keyed` the lowest keyed feature (-1: none)."""
+    var dense: Int
+    var keys: Int
+    var info: Int
+    var rows: Int
+    var cols: Int
+    var keyed: Int
+    var first_keyed: Int
+
+
+@fieldwise_init
+struct _Fail(Copyable, Movable):
+    """The first refusal of a piece's rows in each role (why 0: none), its row, and whether the descriptor itself is
+    malformed (`bad`)."""
+    var num_why: Int
+    var num_row: Int
+    var key_why: Int
+    var key_row: Int
+    var bad: Bool
+
+
+def _cell(row: Int, feature: Int) -> String:
+    """`X[row][feature]`, the old door's `name + _at(r, j)` (built only when a refusal is raised)."""
+    return "X[" + String(row) + "][" + String(feature) + "]"
+
+
+def table_refusal(why: Int, row: Int, place: Int, feature: Int) -> String:
+    """The refusal text of a keyed feature in the role that refuses it, in the old door's words
+    (bindings/gbdt_category_unpack.mojo `_read_cell`, `_fixed_text_array`, `_pandas_frame`); `place` is
+    TABLE_WHERE_CELL (X[row][feature]) or TABLE_WHERE_CATEGORIES (row `row` of the feature's categories)."""
+    var at = _cell(row, feature)
+    if place == TABLE_WHERE_CATEGORIES:
+        at = "X column " + String(feature) + " categories[" + String(row) + "][0]"
+    if why == TABLE_WHY_NOT_NUMBER:
+        return "TypeError: mojolearn: " + at + " is not a number; only the cat_features columns may hold text or None"
+    if why == TABLE_WHY_TEXT_NOT_NUMBER:
+        return "ValueError: mojolearn: " + at + " is not a number; only the cat_features columns may hold text"
+    if why == TABLE_WHY_ARROW_OUTSIDE:
+        return ("TypeError: mojolearn: X column " + String(feature) + " is an Arrow column outside cat_features; an "
+                + "Arrow column is admitted as text of a cat_features column")
+    if why == TABLE_WHY_CODES_ARROW:
+        return ("TypeError: mojolearn: X column " + String(feature) + " is a Categorical of Arrow text; only the "
+                + "cat_features columns may hold text")
+    if why == TABLE_WHY_KEY_RANGE:
+        return "ValueError: mojolearn: " + at + " is an integer category outside -2**61 .. 2**61; pass it as text"
+    if why == TABLE_WHY_KEY_TEXT:
+        return "ValueError: mojolearn: " + at + " is not valid text (it cannot be encoded as UTF-8)"
+    if why == TABLE_WHY_KEY_OTHER:
+        return ("TypeError: mojolearn: " + at + " is not an int, float, bool, str, bytes, None, pandas.NA or a NumPy "
+                + "scalar of those; a categorical cell is admitted by its exact type")
+    if why == TABLE_WHY_OVERFLOW:
+        return "ValueError: mojolearn: " + at + " is an integer outside the 64-bit range"
+    return "RuntimeError: mojolearn core: X column " + String(feature) + " refused with an unknown reason " + String(why)
+
+
+def table_family_refusal(feature: Int) -> String:
+    """A table with text, cells or categories given to an estimator that reads numbers only (every family but the
+    Gbdt member's): refused at the boundary, before its door."""
+    return ("TypeError: mojolearn: X column " + String(feature) + " holds text, Python cells or categories; only "
+            + "GradientBoosting's cat_features columns may hold text, so this estimator takes X as numbers")
+
+
+def _f32_nan() -> Float32:
+    return bitcast[DType.float32](UInt32(0x7FC00000))
+
+
+def _scatter(src: Int, n: Int, dst: Int, stride: Int):
+    """`dst[r * stride] = src[r]` (float32), rows across the workers: a piece's column into the dense row-major X."""
+    if n <= 0:
+        return
+    var units = max(1, host_predict_task_count_work(n, n))
+    var chunk = host_predict_chunk(n, units)
+    var sp = CategoryF32Ptr(unsafe_from_address=src)
+    var dp = CategoryF32Ptr(unsafe_from_address=dst)
+
+    def scatter_task(unit: Int) {imm chunk, imm n, imm sp, imm dp, imm stride}:
+        for r in range(unit * chunk, min((unit + 1) * chunk, n)):
+            dp[r * stride] = sp[r]
+
+    host_parallelize(scatter_task, units)
+
+
+def _fill_nan(n: Int, dst: Int, stride: Int):
+    """`dst[r * stride] = NaN` (an Arrow text column's numbers), rows across the workers."""
+    if n <= 0:
+        return
+    var units = max(1, host_predict_task_count_work(n, n))
+    var chunk = host_predict_chunk(n, units)
+    var dp = CategoryF32Ptr(unsafe_from_address=dst)
+    var nan = _f32_nan()
+
+    def fill(unit: Int) {imm chunk, imm n, imm dp, imm stride, imm nan}:
+        for r in range(unit * chunk, min((unit + 1) * chunk, n)):
+            dp[r * stride] = nan
+
+    host_parallelize(fill, units)
+
+
+def _numbers(desc: Int, n: Int, feature: Int, dst: Int, stride: Int, keys: Int) raises:
+    """A NUMBERS piece: its values to `dst[r * stride]` as float32 (an integer or float64 through float64 first, the
+    old door's pandas promotion of a frame with text columns), and, when `keys` != 0, the key of each float32 value
+    (the key a numeric column of a text X got: `category_keys_from_f32`)."""
+    var held = List[UInt64]()
+    var a = admission_array(desc, ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_1, "X column " + String(feature), False, False,
+                            held)
+    if a.rows != n:
+        raise Error("ValueError: mojolearn core: X column " + String(feature) + ": a numbers piece of "
+                    + String(a.rows) + " rows where its piece says " + String(n))
+    if n <= 0:
+        return
+    var dtype = a.dtype & 255
+    var src = a.address
+    var units = max(1, host_predict_task_count_work(n, n * 2))
+    var chunk = host_predict_chunk(n, units)
+    var dp = CategoryF32Ptr(unsafe_from_address=dst)
+    var kp = CategoryKeyPtr(unsafe_from_address=keys)
+    var keyed = keys != 0
+
+    def convert(unit: Int) {imm chunk, imm n, imm src, imm dtype, imm dp, imm stride, imm kp, imm keyed}:
+        for r in range(unit * chunk, min((unit + 1) * chunk, n)):
+            var v: Float32
+            if dtype == MEMBER_F32:
+                v = CategoryF32Ptr(unsafe_from_address=src)[r]
+            elif dtype == MEMBER_F64:
+                v = Float32(_F64P(unsafe_from_address=src)[r])
+            elif dtype == MEMBER_I32:
+                v = Float32(Float64(Int(_I32P(unsafe_from_address=src)[r])))
+            else:
+                v = Float32(Float64(Int(_I64P(unsafe_from_address=src)[r])))
+            dp[r * stride] = v
+            if keyed:
+                kp[r] = category_key_f32(v)
+
+    host_parallelize(convert, units)
+    _ = len(held)  # a converted copy is read through `src` above
+
+
+def _cells(tags: Int, values: Int, text: Int, offsets: Int, n: Int, dst: Int, stride: Int, keys: Int) -> _Fail:
+    """A CELLS piece (or a Categorical's cell categories): each row's number to `dst[r * stride]` (NaN for text and
+    missing cells) and its key to `keys[r]`, as the old door's `_read_cell` read the same cell, rows across the
+    workers; the first row refused in each role (the old door read in row order, so the lowest row wins)."""
+    if n <= 0:
+        return _Fail(0, -1, 0, -1, False)
+    var units = max(1, host_predict_task_count_work(n, n * 8))
+    var chunk = host_predict_chunk(n, units)
+    # per task: number row, number why, key row, key why, bad
+    var fails = List[Int](length=units * 5, fill=0)
+    var fp = _IntP(unsafe_from_address=Int(fails.unsafe_ptr()))
+    var tp = _U8P(unsafe_from_address=tags)
+    var ip = _I64P(unsafe_from_address=values)
+    var up = _U64P(unsafe_from_address=values)
+    var op = _I64P(unsafe_from_address=offsets)
+    var dp = CategoryF32Ptr(unsafe_from_address=dst)
+    var kp = CategoryKeyPtr(unsafe_from_address=keys)
+    var nan = _f32_nan()
+
+    def cells_task(unit: Int) {imm chunk, imm n, imm tp, imm ip, imm up, imm op, imm text, imm dp, imm stride, imm kp, imm fp, imm nan}:
+        var base = unit * 5
+        for r in range(unit * chunk, min((unit + 1) * chunk, n)):
+            var tag = Int(tp[r])
+            var num_why = TABLE_WHY_NONE
+            var key_why = TABLE_WHY_NONE
+            var value = nan
+            var key = CATEGORY_KEY_MISSING
+            if tag == TABLE_CELL_INTEGER:
+                var v = Int(ip[r])
+                value = Float32(v)
+                if category_integer_in_range(v):
+                    key = category_key_integer(v)
+                else:
+                    key_why = TABLE_WHY_KEY_RANGE
+            elif tag == TABLE_CELL_REAL:
+                var f = bitcast[DType.float64](up[r])
+                value = Float32(f)
+                key = category_key_f64(f)
+            elif tag == TABLE_CELL_TEXT:
+                var lo = Int(op[r])
+                var hi = Int(op[r + 1])
+                if lo < 0 or hi < lo:
+                    fp[base + 4] = 1
+                else:
+                    key = category_key_text(text + lo, hi - lo)
+                num_why = TABLE_WHY_NOT_NUMBER
+            elif tag == TABLE_CELL_NONE:
+                num_why = TABLE_WHY_NOT_NUMBER
+            elif tag == TABLE_CELL_NA:
+                pass
+            elif tag == TABLE_CELL_WIDE:
+                var f = bitcast[DType.float64](up[r])
+                value = Float32(f)
+                key_why = TABLE_WHY_KEY_RANGE
+            elif tag == TABLE_CELL_OVERFLOW:
+                num_why = TABLE_WHY_OVERFLOW
+                key_why = TABLE_WHY_OVERFLOW
+            elif tag == TABLE_CELL_BAD_TEXT:
+                num_why = TABLE_WHY_NOT_NUMBER
+                key_why = TABLE_WHY_KEY_TEXT
+            elif tag == TABLE_CELL_OTHER:
+                num_why = TABLE_WHY_NOT_NUMBER
+                key_why = TABLE_WHY_KEY_OTHER
+            else:
+                fp[base + 4] = 1
+            dp[r * stride] = value
+            kp[r] = key
+            if num_why != TABLE_WHY_NONE and fp[base + 1] == 0:
+                fp[base] = r
+                fp[base + 1] = num_why
+            if key_why != TABLE_WHY_NONE and fp[base + 3] == 0:
+                fp[base + 2] = r
+                fp[base + 3] = key_why
+
+    host_parallelize(cells_task, units)
+    var out = _Fail(0, -1, 0, -1, False)
+    for u in range(units):  # driver-loop: over the tasks, in row order (the first refusal of each role wins)
+        if out.num_why == 0 and fails[u * 5 + 1] != 0:
+            out.num_why = fails[u * 5 + 1]
+            out.num_row = fails[u * 5]
+        if out.key_why == 0 and fails[u * 5 + 3] != 0:
+            out.key_why = fails[u * 5 + 3]
+            out.key_row = fails[u * 5 + 2]
+        if fails[u * 5 + 4] != 0:
+            out.bad = True
+    _ = len(fails)
+    return out^
+
+
+def _byte_text(address: Int) -> String:
+    """An Arrow format string for a refusal (at most 16 printable ASCII bytes)."""
+    var out = String()
+    if address == 0:
+        return out^
+    var p = _U8P(unsafe_from_address=address)
+    for i in range(16):  # small-loop(an Arrow format string): bounded by 16 bytes
+        var c = Int(p[i])
+        if c == 0:
+            break
+        if c >= 32 and c < 127:
+            out += chr(c)
+        else:
+            out += "?"
+    return out^
+
+
+def _arrow_type_name(format: String) -> String:
+    """Arrow's own array class of a one-character format (pyarrow names its Python classes the same), for a refusal
+    by name (the old door named the chunk's pyarrow class); "" for any other format."""
+    if format == "n":
+        return "NullArray"
+    if format == "b":
+        return "BooleanArray"
+    if format == "c":
+        return "Int8Array"
+    if format == "C":
+        return "UInt8Array"
+    if format == "s":
+        return "Int16Array"
+    if format == "S":
+        return "UInt16Array"
+    if format == "i":
+        return "Int32Array"
+    if format == "I":
+        return "UInt32Array"
+    if format == "l":
+        return "Int64Array"
+    if format == "L":
+        return "UInt64Array"
+    if format == "e":
+        return "HalfFloatArray"
+    if format == "f":
+        return "FloatArray"
+    if format == "g":
+        return "DoubleArray"
+    if format == "z":
+        return "BinaryArray"
+    if format == "Z":
+        return "LargeBinaryArray"
+    return String()
+
+
+def _format_text_kind(address: Int, mut wide: Bool) -> Bool:
+    """Whether an Arrow format string is "u" (utf8) or "U" (large utf8); `wide` is set for "U"."""
+    if address == 0:
+        return False
+    var p = _U8P(unsafe_from_address=address)
+    var c = Int(p[0])
+    if c == 0 or Int(p[1]) != 0:
+        return False
+    if c == 117:  # 'u'
+        wide = False
+        return True
+    if c == 85:  # 'U'
+        wide = True
+        return True
+    return False
+
+
+def _format_index(address: Int, mut signed: Bool) -> Int:
+    """The byte width of an Arrow integer format of one character ("c" "s" "i" "l" signed, "C" "S" "I" "L"
+    unsigned), or 0."""
+    if address == 0:
+        return 0
+    var p = _U8P(unsafe_from_address=address)
+    var c = Int(p[0])
+    if c == 0 or Int(p[1]) != 0:
+        return 0
+    signed = c >= 97
+    if c == 99 or c == 67:  # 'c' 'C'
+        return 1
+    if c == 115 or c == 83:  # 's' 'S'
+        return 2
+    if c == 105 or c == 73:  # 'i' 'I'
+        return 4
+    if c == 108 or c == 76:  # 'l' 'L'
+        return 8
+    return 0
+
+
+def _arrow_text_buffers(array: Int, what: String, mut validity: Int, mut offsets: Int, mut data: Int) raises:
+    """The three buffers of a string / large_string ArrowArray (the old door's `_text_buffers`, its words)."""
+    var a = _I64P(unsafe_from_address=array)
+    if Int(a[_ARRAY_N_BUFFERS]) != 3:
+        raise Error("TypeError: mojolearn: " + what + " is an Arrow string array with "
+                    + String(Int(a[_ARRAY_N_BUFFERS])) + " buffers (3 expected)")
+    var buffers = _I64P(unsafe_from_address=Int(a[_ARRAY_BUFFERS]))
+    validity = Int(buffers[0])
+    offsets = Int(buffers[1])
+    data = Int(buffers[2])
+    if offsets == 0:
+        raise Error("TypeError: mojolearn: " + what + " is an Arrow string array without offsets")
+
+
+def _arrow(array: Int, schema: Int, n: Int, feature: Int, keys: Int) raises:
+    """An ARROW piece: the key of each element to `keys[r]` (a string / large_string element its text key, a null
+    the missing key; a dictionary array's values keyed once, then every index mapped), rows across the workers. The
+    old door's admission of the chunk (bindings/arrow_c_data_unpack.mojo `arrow_text_pieces`), its words."""
+    var what = "X column " + String(feature)
+    if array == 0 or schema == 0:
+        raise Error("ValueError: mojolearn core: " + what + ": an Arrow piece needs its ArrowArray (data) and its "
+                    + "ArrowSchema (aux)")
+    var s = _I64P(unsafe_from_address=schema)
+    var a = _I64P(unsafe_from_address=array)
+    if Int(s[_SCHEMA_RELEASE]) == 0 or Int(a[_ARRAY_RELEASE]) == 0:
+        raise Error("TypeError: mojolearn: " + what + "'s Arrow export is already released")
+    var rows = Int(a[_ARRAY_LENGTH])
+    var offset = Int(a[_ARRAY_OFFSET])
+    if rows < 0 or offset < 0:
+        raise Error("TypeError: mojolearn: " + what + " is an Arrow array of negative length or offset")
+    if rows != n:
+        raise Error("ValueError: mojolearn core: " + what + ": an Arrow piece of " + String(rows)
+                    + " rows where its piece says " + String(n))
+    var kp = CategoryKeyPtr(unsafe_from_address=keys)
+    var wide = False
+    var validity = 0
+    var offsets = 0
+    var data = 0
+    if _format_text_kind(Int(s[_SCHEMA_FORMAT]), wide):
+        _arrow_text_buffers(array, what, validity, offsets, data)
+        category_keys_from_arrow_text(validity, offsets, data, wide, offset, n, kp)
+        return
+    var signed = False
+    var index_size = _format_index(Int(s[_SCHEMA_FORMAT]), signed)
+    var dict_schema = Int(s[_SCHEMA_DICTIONARY])
+    var dict_array = Int(a[_ARRAY_DICTIONARY])
+    if index_size == 0 or dict_schema == 0 or dict_array == 0:
+        var format = _byte_text(Int(s[_SCHEMA_FORMAT]))
+        var name = _arrow_type_name(format)
+        if name.byte_length() > 0:
+            raise Error("TypeError: mojolearn: " + what + " is an Arrow column of " + name + " (format '" + format
+                        + "'); an Arrow column is admitted as string, large_string or a dictionary of those")
+        raise Error("TypeError: mojolearn: " + what + " is an Arrow array of format '" + format + "'; an Arrow "
+                    + "column is admitted as string ('u'), large_string ('U') or a dictionary of those")
+    var ds = _I64P(unsafe_from_address=dict_schema)
+    var dict_wide = False
+    if not _format_text_kind(Int(ds[_SCHEMA_FORMAT]), dict_wide):
+        raise Error("TypeError: mojolearn: " + what + " is an Arrow dictionary of format '"
+                    + _byte_text(Int(ds[_SCHEMA_FORMAT])) + "' values; its values are admitted as string ('u') or "
+                    + "large_string ('U')")
+    if Int(a[_ARRAY_N_BUFFERS]) != 2:
+        raise Error("TypeError: mojolearn: " + what + " is an Arrow dictionary array with "
+                    + String(Int(a[_ARRAY_N_BUFFERS])) + " buffers (2 expected)")
+    var ab = _I64P(unsafe_from_address=Int(a[_ARRAY_BUFFERS]))
+    validity = Int(ab[0])
+    var indices = Int(ab[1])
+    if indices == 0 and rows > 0:
+        raise Error("TypeError: mojolearn: " + what + " is an Arrow dictionary array without indices")
+    var da = _I64P(unsafe_from_address=dict_array)
+    var dict_rows = Int(da[_ARRAY_LENGTH])
+    var dict_offset = Int(da[_ARRAY_OFFSET])
+    if dict_rows < 0 or dict_offset < 0:
+        raise Error("TypeError: mojolearn: " + what + " is an Arrow dictionary of negative length or offset")
+    var dict_validity = 0
+    var dict_offsets = 0
+    var dict_data = 0
+    _arrow_text_buffers(dict_array, what + " dictionary", dict_validity, dict_offsets, dict_data)
+    # the k dictionary values keyed once (the old door's `_arrow_piece_keys`), then every index mapped
+    var table = List[UInt64](length=max(dict_rows, 1), fill=UInt64(0))
+    var tp = CategoryKeyPtr(unsafe_from_address=Int(table.unsafe_ptr()))
+    category_keys_from_arrow_text(dict_validity, dict_offsets, dict_data, dict_wide, dict_offset, dict_rows, tp)
+    category_keys_from_arrow_indices(validity, indices, index_size, signed, offset, n, tp, dict_rows, kp)
+    _ = len(table)
+
+
+def _fixed_text(piece: _I64P, n: Int, first: Int, feature: Int, dst: Int, stride: Int, keys: Int) raises -> _Fail:
+    """A FIXED_TEXT piece (a numpy U or S column): its cells keyed as text into `keys` (the key a str or bytes cell
+    of the same UTF-8 bytes gets) and parsed as numbers into `dst[r * stride]` (NaN where a cell is not one), with
+    the first cell that is not a number kept for the numeric role (`category_fixed_text`, the old door's reader, run
+    once per role over the column). UCS4 that is not Unicode is refused in either role, as the old door refused it."""
+    var flags = Int(piece[3])
+    var base = Int(piece[4])
+    var itemsize = Int(piece[8])
+    var row_stride = Int(piece[9])
+    var wide = (flags & TABLE_FIXED_UCS4) != 0
+    if (flags & TABLE_FIXED_SWAPPED) != 0:
+        raise Error("TypeError: mojolearn: X is a unicode array in non-native byte order; pass it in native order "
+                    + "(`X.astype(X.dtype.newbyteorder('='))`)")
+    if itemsize < 0 or (wide and itemsize % 4 != 0) or (n > 0 and base == 0):
+        raise Error("ValueError: mojolearn core: X column " + String(feature) + ": a fixed-width text piece of "
+                    + String(itemsize) + "-byte cells at address " + String(base))
+    if n <= 0:
+        return _Fail(0, -1, 0, -1, False)
+    var key_slot = List[Int](length=1, fill=0)
+    var number_slot = List[Int](length=1, fill=-1)
+    var values = List[Float32](length=n, fill=_f32_nan())
+    var vp = CategoryF32Ptr(unsafe_from_address=Int(values.unsafe_ptr()))
+    var kp = CategoryKeyPtr(unsafe_from_address=keys)
+    var keyed = category_fixed_text(base, itemsize, wide, row_stride, 0, n, 1, Int(key_slot.unsafe_ptr()), kp, vp)
+    if keyed[2] == CATEGORY_TEXT_INVALID:
+        raise Error(table_refusal(TABLE_WHY_KEY_TEXT, keyed[0] + first, TABLE_WHERE_CELL, feature))
+    var parsed = category_fixed_text(base, itemsize, wide, row_stride, 0, n, 1, Int(number_slot.unsafe_ptr()), kp,
+                                     vp)
+    _scatter(Int(values.unsafe_ptr()), n, dst, stride)
+    _ = len(key_slot)
+    _ = len(number_slot)
+    _ = len(values)
+    if parsed[2] == CATEGORY_TEXT_NOT_A_NUMBER:
+        return _Fail(TABLE_WHY_TEXT_NOT_NUMBER, parsed[0], 0, -1, False)
+    return _Fail(0, -1, 0, -1, False)
+
+
+def _piece_at(pieces: Int, p: Int) -> _I64P:
+    return _I64P(unsafe_from_address=pieces + 8 * TABLE_COLUMN_WORDS * p)
+
+
+def _codes(piece: _I64P, n: Int, feature: Int, dst: Int, stride: Int, keys: Int) raises -> _Fail:
+    """A CODES piece (a pandas Categorical): its k categories read once (keys, and numbers where they are numbers;
+    the old door's Categorical branch of `_pandas_frame`), then every row's code mapped to its category's key and
+    number (`category_keys_from_codes` / `category_values_from_codes`: -1 is the missing category, a code outside
+    -1 .. k-1 refused there in its words), rows across the workers."""
+    var what = "X column " + String(feature)
+    var desc = Int(piece[4])
+    if desc == 0:
+        raise Error("ValueError: mojolearn core: " + what + ": a codes piece needs its codes descriptor (data)")
+    var cw = _I64P(unsafe_from_address=desc)
+    var code_dtype = Int(cw[1])
+    var itemsize = 0
+    if code_dtype == MEMBER_I8:
+        itemsize = 1
+    elif code_dtype == ADMIT_DTYPE_I16:
+        itemsize = 2
+    elif code_dtype == MEMBER_I32:
+        itemsize = 4
+    elif code_dtype == MEMBER_I64:
+        itemsize = 8
+    if itemsize == 0 or Int(cw[2]) != 1 or (Int(cw[4]) & ADMIT_STRIDED_SWAP) != 0:
+        raise Error("TypeError: mojolearn: " + what + " is a Categorical whose codes are not native signed integers")
+    if Int(cw[6]) != n:
+        raise Error("ValueError: mojolearn core: " + what + ": a Categorical of " + String(Int(cw[6]))
+                    + " codes where its piece says " + String(n))
+    var codes = Int(cw[0])
+    var code_stride = Int(cw[14])
+    var cat_pieces = Int(piece[5])
+    var cat_count = Int(piece[10])
+    if cat_count < 0 or (cat_count > 0 and cat_pieces == 0):
+        raise Error("ValueError: mojolearn core: " + what + ": a Categorical's categories are " + String(cat_count)
+                    + " pieces at address " + String(cat_pieces))
+    var k = 0
+    for c in range(cat_count):  # driver-loop: over the categories' pieces
+        var rows = Int(_piece_at(cat_pieces, c)[2])
+        if rows < 0:
+            raise Error("ValueError: mojolearn core: " + what + ": a categories piece of " + String(rows) + " rows")
+        k += rows
+    var cat_keys = List[UInt64](length=max(k, 1), fill=UInt64(0))
+    var cat_values = List[Float32](length=max(k, 1), fill=_f32_nan())
+    var ck = Int(cat_keys.unsafe_ptr())
+    var cv = Int(cat_values.unsafe_ptr())
+    var out = _Fail(0, -1, 0, -1, False)
+    var at = 0
+    for c in range(cat_count):  # driver-loop: over the categories' pieces (each piece's rows on every worker)
+        var cp = _piece_at(cat_pieces, c)
+        var kind = Int(cp[0])
+        var rows = Int(cp[2])
+        var key_at = ck + 8 * at
+        var value_at = cv + 4 * at
+        if kind == TABLE_COLUMN_NUMBERS:
+            _numbers(Int(cp[4]), rows, feature, value_at, 1, key_at)
+        elif kind == TABLE_COLUMN_CELLS:
+            var got = _cells(Int(cp[4]), Int(cp[5]), Int(cp[6]), Int(cp[7]), rows, value_at, 1, key_at)
+            if got.bad:
+                raise Error("ValueError: mojolearn core: " + what + " categories: a cell's tag is not a "
+                            + "MOJOLEARN_CELL_* word, or its text offsets run backwards")
+            if out.num_why == 0 and got.num_why != 0:
+                out.num_why = got.num_why
+                out.num_row = got.num_row + at
+            if out.key_why == 0 and got.key_why != 0:
+                out.key_why = got.key_why
+                out.key_row = got.key_row + at
+        elif kind == TABLE_COLUMN_ARROW:
+            _arrow(Int(cp[4]), Int(cp[5]), rows, feature, key_at)
+            if out.num_why == 0:
+                out.num_why = TABLE_WHY_CODES_ARROW
+                out.num_row = -1
+        else:
+            raise Error("TypeError: mojolearn: " + what + " is a Categorical whose categories are not numbers or "
+                        + "text; categories are admitted as numbers or text")
+        at += rows
+    var column = List[Float32](length=max(n, 1), fill=Float32(0.0))
+    category_keys_from_codes(codes, itemsize, code_stride, n, CategoryKeyPtr(unsafe_from_address=ck), k,
+                             CategoryKeyPtr(unsafe_from_address=keys))
+    category_values_from_codes(codes, itemsize, code_stride, n, CategoryF32Ptr(unsafe_from_address=cv), k,
+                               CategoryF32Ptr(unsafe_from_address=Int(column.unsafe_ptr())))
+    _scatter(Int(column.unsafe_ptr()), n, dst, stride)
+    _ = len(cat_keys)
+    _ = len(cat_values)
+    _ = len(column)
+    return out^
+
+
+def table_admit(address: Int, mut held: List[UInt64]) raises -> TableAdmitted:
+    """THE TABLE X of a call (module note): the `mojolearn_table` at `address` admitted into `held` (sized here; the
+    caller keeps it alive past every read of the answer's addresses). Each feature's pieces must cover the table's
+    rows in order; a feature is KEYED when any of its pieces is not NUMBERS. The pieces run one after another, each
+    over every worker."""
+    if address == 0:
+        raise Error("ValueError: mojolearn core: X: the table descriptor is NULL")
+    var t = _I64P(unsafe_from_address=address)
+    var rows = Int(t[0])
+    var cols = Int(t[1])
+    var n_pieces = Int(t[2])
+    var pieces = Int(t[3])
+    if rows < 0 or cols < 0 or n_pieces < 0 or (n_pieces > 0 and pieces == 0):
+        raise Error("ValueError: mojolearn core: X: a table of " + String(rows) + " rows, " + String(cols)
+                    + " columns and " + String(n_pieces) + " pieces at address " + String(pieces))
+    if cols == 0:
+        raise Error("ValueError: mojolearn: X has no features")
+    var covered = List[Int](length=cols, fill=0)
+    var keyed_of = List[Int](length=cols, fill=-1)
+    for p in range(n_pieces):  # driver-loop: over the table's pieces (their words only)
+        var w = _piece_at(pieces, p)
+        var kind = Int(w[0])
+        var feature = Int(w[1])
+        var piece_rows = Int(w[2])
+        if kind < TABLE_COLUMN_NUMBERS or kind > TABLE_COLUMN_CODES:
+            raise Error("ValueError: mojolearn core: X: piece " + String(p) + " is of kind " + String(kind)
+                        + ", not a MOJOLEARN_COLUMN_* word")
+        if feature < 0 or feature >= cols or piece_rows < 0:
+            raise Error("ValueError: mojolearn core: X: piece " + String(p) + " fills column " + String(feature)
+                        + " with " + String(piece_rows) + " rows of a table of " + String(cols) + " columns")
+        covered[feature] += piece_rows
+        if kind != TABLE_COLUMN_NUMBERS:
+            keyed_of[feature] = 0
+    var keyed = 0
+    var first_keyed = -1
+    for j in range(cols):  # driver-loop: over the table's columns
+        if covered[j] != rows:
+            raise Error("ValueError: mojolearn core: X column " + String(j) + ": its pieces hold "
+                        + String(covered[j]) + " rows of a table of " + String(rows))
+        if keyed_of[j] >= 0:
+            keyed_of[j] = keyed
+            if first_keyed < 0:
+                first_keyed = j
+            keyed += 1
+    # one block: the dense float32 X (two values a word), the keys, the info rows; every dense cell is written by
+    # its piece (the coverage check above), so no zero-fill pass
+    var dense_words = (rows * cols + 1) // 2
+    var key_words = keyed * rows
+    var info_words = keyed * TABLE_INFO_WORDS
+    held = List[UInt64](unsafe_uninit_length=max(dense_words + key_words + info_words, 1))
+    var dense = Int(held.unsafe_ptr())
+    var keys = dense + 8 * dense_words
+    var info = keys + 8 * key_words
+    var ip = _I64P(unsafe_from_address=info)
+    for j in range(cols):  # driver-loop: over the table's columns (the keyed ones' info rows)
+        var k = keyed_of[j]
+        if k >= 0:
+            ip[k * TABLE_INFO_WORDS] = Int64(j)
+            for word in range(1, TABLE_INFO_WORDS):  # small-loop(the info words)
+                ip[k * TABLE_INFO_WORDS + word] = Int64(-1 if (word == 2 or word == 5) else 0)
+    var start = List[Int](length=cols, fill=0)
+    for p in range(n_pieces):  # driver-loop: over the table's pieces (each piece's rows run on every worker)
+        var w = _piece_at(pieces, p)
+        var kind = Int(w[0])
+        var feature = Int(w[1])
+        var n = Int(w[2])
+        var s = start[feature]
+        start[feature] = s + n
+        var dst = dense + 4 * (s * cols + feature)
+        var k = keyed_of[feature]
+        var kdst = keys + 8 * (k * rows + s) if k >= 0 else 0
+        var got = _Fail(0, -1, 0, -1, False)
+        if kind == TABLE_COLUMN_NUMBERS:
+            _numbers(Int(w[4]), n, feature, dst, cols, kdst)
+        elif kind == TABLE_COLUMN_CELLS:
+            got = _cells(Int(w[4]), Int(w[5]), Int(w[6]), Int(w[7]), n, dst, cols, kdst)
+            if got.bad:
+                raise Error("ValueError: mojolearn core: X column " + String(feature) + ": a cell's tag is not a "
+                            + "MOJOLEARN_CELL_* word, or its text offsets run backwards")
+            if got.num_why == TABLE_WHY_OVERFLOW and got.key_why == TABLE_WHY_OVERFLOW:
+                # an integer outside int64 is refused in either role (the old door's PyLong read), where it is
+                raise Error(table_refusal(TABLE_WHY_OVERFLOW, got.num_row + s, TABLE_WHERE_CELL, feature))
+        elif kind == TABLE_COLUMN_FIXED_TEXT:
+            got = _fixed_text(w, n, s, feature, dst, cols, kdst)
+        elif kind == TABLE_COLUMN_ARROW:
+            _arrow(Int(w[4]), Int(w[5]), n, feature, kdst)
+            _fill_nan(n, dst, cols)
+            got.num_why = TABLE_WHY_ARROW_OUTSIDE
+        else:
+            got = _codes(w, n, feature, dst, cols, kdst)
+            if got.num_why == TABLE_WHY_OVERFLOW or got.key_why == TABLE_WHY_OVERFLOW:
+                var row = got.num_row if got.num_why == TABLE_WHY_OVERFLOW else got.key_row
+                raise Error(table_refusal(TABLE_WHY_OVERFLOW, row, TABLE_WHERE_CATEGORIES, feature))
+        # the first refusal of each role, in row order (the pieces of a feature come in row order); a categories
+        # row stays a categories row
+        var place = TABLE_WHERE_CATEGORIES if kind == TABLE_COLUMN_CODES else TABLE_WHERE_CELL
+        var shift = 0 if kind == TABLE_COLUMN_CODES else s
+        if k >= 0 and got.num_why != 0 and ip[k * TABLE_INFO_WORDS + 1] == 0:
+            ip[k * TABLE_INFO_WORDS + 1] = Int64(got.num_why)
+            ip[k * TABLE_INFO_WORDS + 2] = Int64(got.num_row + shift if got.num_row >= 0 else -1)
+            ip[k * TABLE_INFO_WORDS + 3] = Int64(place)
+        if k >= 0 and got.key_why != 0 and ip[k * TABLE_INFO_WORDS + 4] == 0:
+            ip[k * TABLE_INFO_WORDS + 4] = Int64(got.key_why)
+            ip[k * TABLE_INFO_WORDS + 5] = Int64(got.key_row + shift if got.key_row >= 0 else -1)
+            ip[k * TABLE_INFO_WORDS + 6] = Int64(place)
+    _ = len(covered)
+    _ = len(keyed_of)
+    _ = len(start)
+    return TableAdmitted(dense, keys, info, rows, cols, keyed, first_keyed)
+
+
+def table_keys_of_column(dense: Int, rows: Int, cols: Int, feature: Int, keys: Int):
+    """The keys of numeric column `feature` of a dense row-major float32 X (its float32 words, as the old door keyed
+    a numeric column of a text X: `category_keys_from_f32`), rows across the workers: a categorical column of a table
+    X that holds numbers only."""
+    if rows <= 0:
+        return
+    var units = max(1, host_predict_task_count_work(rows, rows))
+    var chunk = host_predict_chunk(rows, units)
+    var sp = CategoryF32Ptr(unsafe_from_address=dense + 4 * feature)
+    var kp = CategoryKeyPtr(unsafe_from_address=keys)
+
+    def key_task(unit: Int) {imm chunk, imm rows, imm sp, imm kp, imm cols}:
+        for r in range(unit * chunk, min((unit + 1) * chunk, rows)):
+            kp[r] = category_key_f32(sp[r * cols])
+
+    host_parallelize(key_task, units)

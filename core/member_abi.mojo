@@ -1011,6 +1011,16 @@ struct MemberCall(Movable):
     #                            `member_state_outputs` reads them only after the first state output)
     var out_states: Int
     var out_state_count: Int
+    # APPENDED 2026-12-08 (lane old-python-core r2 F8; additive, the layout word does not move). THE TABLE X
+    # (core/admission_table.mojo; capi/mojolearn_core.h MOJOLEARN_X_TABLE): a caller's X given as columns, some of them
+    # text, cells or categories, admitted once at the C boundary into the dense float32 `x` (rows x features) and,
+    # for each such KEYED column, its category keys: `x_text` MEMBER_I64 keyed x rows (gbdt/data/category_map.mojo
+    # keys, one row per keyed column in ascending feature order) and `x_text_info` MEMBER_I64 keyed x
+    # TABLE_INFO_WORDS (the column's feature, then what refuses it as a number and as a category:
+    # core/admission_table.mojo `table_refusal`). Read only by the Gbdt member, which knows which columns are
+    # categorical (its cat_features at FIT, its fitted map at a predict); rows 0 = not given (every other caller).
+    var x_text: MemberMatrix
+    var x_text_info: MemberMatrix
 
     def __init__(out self, route: DeviceRoute, state: Int = 0):
         self.layout = MEMBER_CALL_LAYOUT
@@ -1070,6 +1080,8 @@ struct MemberCall(Movable):
         self.out_state_kind = -1
         self.out_states = 0
         self.out_state_count = 0
+        self.x_text = MemberMatrix()
+        self.x_text_info = MemberMatrix()
 
     def on_cpu(self) -> Bool:
         """The member's RESOLVED device is the CPU (its route says so; no
