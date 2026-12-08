@@ -104,6 +104,8 @@ comptime GARCH_SNAP = 81
 comptime GARCH_NU_LO: Float32 = 2.05
 comptime GARCH_NU_HI: Float32 = 500.0
 comptime LOG_PI: Float32 = 1.1447298858494002
+#: GarchDist(nu): from nu / 2 = 16 on, lgamma(nu/2) - lgamma((nu+1)/2) is its asymptotic series (no cancellation)
+comptime GARCH_T_SERIES_HALF: Float32 = 16.0
 
 
 struct GarchDist(ImplicitlyCopyable, Movable):
@@ -131,7 +133,20 @@ struct GarchDist(ImplicitlyCopyable, Movable):
     def __init__(out self, nu: Float32):
         """The standardized Student-t with nu > 2 degrees of freedom (nu in arch's bounds: the optimiser's box)."""
         var half = mul(Float32(0.5), nu)
-        var lg = sub(special_lgamma_pos(half), special_lgamma_pos(add(half, Float32(0.5))))
+        var lg: Float32
+        if half >= GARCH_T_SERIES_HALF:
+            # lane native-fix (2026-12-08): lgamma(a) - lgamma(a + 1/2) by its asymptotic series
+            # -1/2 ln a + 1/(8a) - 1/(192 a^3) (the next term is O(a^-5): below 2e-9 from a = 16). The float32
+            # difference of two lgammas near 1131 (nu = 500) lost ~1e-4 to cancellation (the ulp there is 1.2e-4):
+            # finance_garch_t test_term nu=500 was 4.7e-5 off arch's float64 term. Chosen from the cancellation, not
+            # from any dataset: below a = 16 the lgammas are under 28 and their float32 difference is exact enough.
+            # Same operations on every column (bits change for nu >= 32 on every column together).
+            var ia = div(Float32(1.0), half)
+            var ia2 = mul(ia, ia)
+            var series = mul(ia, sub(Float32(0.125), mul(ia2, Float32(1.0 / 192.0))))
+            lg = add(mul(Float32(-0.5), ftz(identical_log(half))), series)
+        else:
+            lg = sub(special_lgamma_pos(half), special_lgamma_pos(add(half, Float32(0.5))))
         self.k0 = add(mul(Float32(2.0), lg), add(LOG_PI, ftz(identical_log(sub(nu, Float32(2.0))))))
         self.c1 = add(nu, Float32(1.0))
         self.inv = div(Float32(1.0), sub(nu, Float32(2.0)))

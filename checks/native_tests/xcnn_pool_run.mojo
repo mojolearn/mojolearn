@@ -139,7 +139,10 @@ def run_case(unit: Int) raises:
         require(pool_run_dropout_threshold(2.5 / 4294967296.0) == 2, "half rounds down to even")
         require(pool_run_dropout_threshold(1.0) == 4294967296, "p = 1")
         var words = pool_run_dropout_words(0.5, UInt64(5) | (UInt64(1) << 31), 2, 2, 3, 20)
-        require(_same(words, [2, 3, 20, 5, 1000005, 32768, 0]), "dropout mask words")
+        # lane seeds r2 (382cc30465, on purpose): the key is the seed's 64 bits (lo 5 + 2^31, hi 0) and the call is
+        # the counter's (lo, hi) words, no longer folded into the key's high word; lane native-fix (2026-12-08)
+        # moved the expectation to that layout: [N, C, HW, key_lo, key_hi, thresh_hi, thresh_lo, call_lo, call_hi]
+        require(_same(words, [2, 3, 20, 2147483653, 0, 32768, 0, 2, 0]), "dropout mask words")
     elif unit == 10:
         require(pool_run_adaptive_divides([1, 2, 6, 4], [3, 2]) and not pool_run_adaptive_divides([1, 2, 7, 4], [3, 2]),
                 "adaptive divides")

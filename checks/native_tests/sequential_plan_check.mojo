@@ -195,7 +195,10 @@ def _source_root(steps: List[Float32], targets: List[Float32], tag: String) rais
     """Case 4's fixture: one shard of the 4 records (one step of one feature each) with their targets."""
     var pid = Int(external_call["getpid", c_int]())
     var root = String("/tmp/mojolearn-sequential-plan-") + String(pid) + "-" + tag
-    _ = external_call["mkdir", c_int](root.as_c_string_slice().unsafe_ptr(), c_int(448))
+    # The standard library's own signature (std.os.mkdir declares mkdir as (pointer, Int) -> Int32): one program holds
+    # ONE declaration of a C symbol; c_int for the mode failed at lowering ("existing function with conflicting
+    # signature", native checks at de88929710) since the closure also reaches std.os.mkdir.
+    _ = external_call["mkdir", c_int](root.as_c_string_slice().unsafe_ptr(), Int(448))
     var offsets: List[Int] = [0, 1, 2, 3, 4]
     _put(root + "/part0.steps.npy", _npy("<f4", "(4, 1)", Int(steps.unsafe_ptr()), 16))
     _put(root + "/part0.targets.npy", _npy("<f4", "(4, 1)", Int(targets.unsafe_ptr()), 16))

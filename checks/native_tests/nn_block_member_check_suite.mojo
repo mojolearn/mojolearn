@@ -127,6 +127,10 @@ def run_checks() raises:
     var head = _row_slice(x, 0, 4)
     var head_y = List[Float32](length=_B * 4 * _D, fill=Float32(0.0))
     _ = _query(block, NNB_Q_FORWARD, _held(state), Int(head.unsafe_ptr()), 4, Int(head_y.unsafe_ptr()))
+    # lane native-fix (2026-12-08): the inputs named after the member reads them by address (`head` and `token`
+    # were freed at `Int(...unsafe_ptr())`, their last named use: the carried route read freed words, so it
+    # differed from the prefill at 0 at de88929710)
+    _ = len(head)
     for r in range(_B):  # small-loop(the batch rows)
         for k in range(4 * _D):  # small-loop(a row's first tokens)
             carried[(r * _L) * _D + k] = head_y[r * 4 * _D + k]
@@ -134,6 +138,7 @@ def run_checks() raises:
         var token = _row_slice(x, t, t + 1)
         var token_y = List[Float32](length=_B * _D, fill=Float32(0.0))
         _ = _query(block, NNB_Q_STEP, _held(state), Int(token.unsafe_ptr()), 1, Int(token_y.unsafe_ptr()))
+        _ = len(token)
         for r in range(_B):  # small-loop(the batch rows)
             for k in range(_D):  # small-loop(a token's features)
                 carried[(r * _L + t) * _D + k] = token_y[r * _D + k]

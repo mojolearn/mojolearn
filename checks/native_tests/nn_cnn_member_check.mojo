@@ -159,6 +159,11 @@ def _pool(c: OracleCase, kind: Int) raises -> List[List[Float64]]:
         if maxed:
             finals.append(_pair(c.word("DH", 1), c.word("DW", 1)))
     finals.append(_bool(c.word("CEIL", 0) != 0))
+    if kind == 2:
+        # MaxPool2d's finals carry count_include_pad after ceil_mode (genfix 2026-12-07, on purpose: _Pool2d's
+        # __init__, core/schema/nn_cnn_layers.json; x_cnn/nn_cnn_admit.mojo reads it): without it the core read the
+        # finals past their end (rc 132 at de88929710). Lane native-fix 2026-12-08; its default True.
+        finals.append(_bool(True))
     if not maxed:
         finals.append(_bool(c.word("INCLUDE_PAD", 1) != 0))
         if not one:

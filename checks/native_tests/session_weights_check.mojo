@@ -113,6 +113,14 @@ def test_weights_named_arrays() raises:
         var items: List[String] = [String(h) + "\x1ffc.weight\x1ftranspose"]
         _ = session_weights_named_arrays[HostExec, OPS_HOST](sid, String(""), items, Int(arrays.unsafe_ptr()), 1,
             Int(ranks.unsafe_ptr()), Int(shapes.unsafe_ptr()), Int(dtypes.unsafe_ptr()), Int(keys.unsafe_ptr()))
+        # lane native-fix (2026-12-08): the block's lists named after the call reads them by address (their last
+        # named use was `Int(...unsafe_ptr())`: the key table was freed: 'a tensor name must be a string' at
+        # de88929710)
+        _ = len(keys)
+        _ = len(arrays)
+        _ = len(ranks)
+        _ = len(shapes)
+        _ = len(dtypes)
         var got = _get(s[], h, 6)
         for r in range(2):  # small-loop(two rows)
             for c in range(3):  # small-loop(three columns)
@@ -141,6 +149,11 @@ def _refused(words: String, source: String, item: String) raises:
         var items: List[String] = [item]
         _ = session_weights_named_arrays[HostExec, OPS_HOST](sid, source, items, Int(arrays.unsafe_ptr()), 1,
             Int(ranks.unsafe_ptr()), Int(shapes.unsafe_ptr()), Int(dtypes.unsafe_ptr()), Int(keys.unsafe_ptr()))
+        _ = len(keys)  # lane native-fix: the block's lists outlive the call that reads them by address
+        _ = len(arrays)
+        _ = len(ranks)
+        _ = len(shapes)
+        _ = len(dtypes)
         _ = len(key_bytes)
         _ = len(extents)
     except error:

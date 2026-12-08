@@ -82,6 +82,10 @@ def _dpss(c: OracleCase) raises -> List[List[Float64]]:
     var d = spectral_dpss_decode(r.words())
     dpss_host(d.m, d.nw, d.kmax, d.norm, d.sym, d.ratios, DW(unsafe_from_address=d.dst),
               DW(unsafe_from_address=d.rdst if d.ratios else d.dst))
+    # lane native-fix (2026-12-08): the request named after the decode reads its words by address (`r.words()` was
+    # its last named use, so the decoders read freed spans: 'alloc failed: returned a null pointer', rc 132 at
+    # de88929710); the same in _multitaper and _lomb
+    _ = r^
     var out = List[List[Float64]]()
     out.append(_first(win, k * m))
     out.append(_first(rat, k))
@@ -136,6 +140,9 @@ def _multitaper(c: OracleCase, op: Int) raises -> List[List[Float64]]:
     mt_run_host(req)
     var result = List[Int](length=1, fill=0)
     spectral_mt_finish(req, w, Int(result.unsafe_ptr()))
+    _ = len(result)  # lane native-fix: named after the finish writes it by address
+    _ = len(r.a) + len(r.q) + len(r.f)  # the request's spans outlive the decode and the finish that read them
+    _ = len(amp)
     var nf = Int(sizes[0])
     var kk = Int(sizes[1])
     var out = List[List[Float64]]()
@@ -190,6 +197,7 @@ def _lomb(c: OracleCase, op: Int) raises -> List[List[Float64]]:
     r.a[3] = _addr(weights) if has_w else 0
     r.a[4] = _addr(dst)
     ls_run_host(spectral_ls_decode(op, r.words()))
+    _ = r^  # lane native-fix: the request's spans outlive the decode that reads them
     var out = List[List[Float64]]()
     out.append(_first(dst, out_n))
     _ = x^

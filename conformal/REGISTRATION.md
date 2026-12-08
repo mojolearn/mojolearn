@@ -11,7 +11,7 @@ in this order.
 | `bindings/conformal_build_x_host.sh` | `bindings/build_x_conformal_host.sh` (the two-line shim to `build_host_family.sh x_conformal`) |
 | `bindings/mojolearn/_conformal_surface.py` | `bindings/mojolearn/_surface_conformal.py` |
 | `bindings/mojolearn/_conformal_expansion.py` | `bindings/mojolearn/_expansion_conformal.py` |
-| `conformal/checks/conformal_native_check.mojo` | `checks/native_tests/conformal.mojo` (`# native-check: cpu`) |
+| `conformal/checks/conformal_native_check.mojo` | `checks/native_tests/conformal_suite_check.mojo` (`# native-check: cpu`; not `conformal.mojo`: a module named `conformal` cannot import the package `conformal`) |
 
 Then the per-binding build (`tools/merged_bindings.py entry`) (writes `build/entry/entry__mojolearn_x_conformal_host.mojo`).
 
@@ -113,7 +113,7 @@ coverage-conformal-aci	conformal/sabotage/aci_update_sign.patch	build_x_conforma
 
 ## 5. Native checks
 
-`checks/native_tests/conformal.mojo` (after the rename) runs `conformal/checks/conformal_suite.mojo` `run_checks()`:
+`checks/native_tests/conformal_suite_check.mojo` (after the rename) runs `conformal/checks/conformal_suite.mojo` `run_checks()`:
 11 independent cases across the cores (ranks, order statistic, split regression, LAC / APS / RAPS, metrics, fixed
 sum, labels, folds, cross, CQR, ACI). Add a row to `tools/ops/native_testsuite_costs.tsv` if the grouping needs one.
 

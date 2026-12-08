@@ -87,49 +87,49 @@ def test_seq_wide_next_layers_by_hand() raises:
     comptime if TARGET_COLUMN != COLUMN_APPLE:
         var lin3: List[Int] = [1, 1, 1]
         # conv1d (15: out 1, kernel 2, stride 1, padding 0, bias 1, groups 1), flatten (11), linear (1)
-        var c1: List[List[Int]] = [[15, 1, 2, 1, 0, 1, 1], [11], lin3]
+        var c1: List[List[Int]] = [[15, 1, 2, 1, 0, 1, 1], [11], lin3.copy()]
         var c1p: List[Float64] = [0.5, -1.0, 0.25, 1.0, 2.0, 4.0, 0.0]
         var x4: List[Float32] = [1.0, 2.0, 3.0, 4.0]
         assert_equal(_pred64(_v2([1, 4], c1, [0.0, 0.0, 0.0], WIDE_F64), c1p, x4, 4), -13.75)
         # conv2d (12: out 1, kernel 2, stride 1, padding 0, no bias)
-        var c2: List[List[Int]] = [[12, 1, 2, 1, 0, 0, 1], [11], lin3]
+        var c2: List[List[Int]] = [[12, 1, 2, 1, 0, 0, 1], [11], lin3.copy()]
         var c2p: List[Float64] = [1.0, 0.5, 0.25, 2.0, 1.0, 0.0]
         assert_equal(_pred64(_v2([1, 2, 2], c2, [0.0, 0.0, 0.0], WIDE_F64), c2p, x4, 4), 10.75)
         # max_pool1d (16) / avg_pool1d (17): kernel 2, stride 2, padding 0
         var xp: List[Float32] = [1.0, 5.0, 3.0, 2.0]
         var pw: List[Float64] = [1.0, 10.0, 0.0]
-        var mp: List[List[Int]] = [[16, 2, 2, 0], [11], lin3]
+        var mp: List[List[Int]] = [[16, 2, 2, 0], [11], lin3.copy()]
         assert_equal(_pred64(_v2([1, 4], mp, [0.0, 0.0, 0.0], WIDE_F64), pw, xp, 4), 35.0)
-        var ap: List[List[Int]] = [[17, 2, 2, 0], [11], lin3]
+        var ap: List[List[Int]] = [[17, 2, 2, 0], [11], lin3.copy()]
         assert_equal(_pred64(_v2([1, 4], ap, [0.0, 0.0, 0.0], WIDE_F64), pw, xp, 4), 28.0)
         # batch_norm (46: channels 2, momentum 0.1's bits, dims 1; eps 1) in eval, then linear
         var mom = Int(bitcast[DType.int32](Float32(0.1)))
-        var bn: List[List[Int]] = [[46, 2, mom, 1], lin3]
+        var bn: List[List[Int]] = [[46, 2, mom, 1], lin3.copy()]
         var bnp: List[Float64] = [2.0, 1.0, 0.5, 0.0, 1.0, -1.0, 3.0, 0.0, 1.0, 1.0, 0.0]
         var xb: List[Float32] = [3.0, 1.0]
         assert_equal(_pred64(_v2([2], bn, [1.0, 0.0], WIDE_F64), bnp, xb, 2), 4.5)
         # embedding (39: 3 rows of 2), flatten, linear
-        var em: List[List[Int]] = [[39, 3, 2], [11], lin3]
+        var em: List[List[Int]] = [[39, 3, 2], [11], lin3.copy()]
         var emp: List[Float64] = [0.0, 0.0, 1.0, 2.0, 3.0, 4.0, 1.0, 2.0, 4.0, 8.0, 0.0]
         var ids: List[Float32] = [1.0, 0.0]
         assert_equal(_pred64(_v2([2], em, [0.0, 0.0, 0.0], WIDE_F64), emp, ids, 2), 5.0)
         # leaky_relu (48, slope 0.5), linear
-        var lr: List[List[Int]] = [[48], lin3]
+        var lr: List[List[Int]] = [[48], lin3.copy()]
         var lrp: List[Float64] = [1.0, 1.0, 0.0]
         var xl: List[Float32] = [-2.0, 3.0]
         assert_equal(_pred64(_v2([2], lr, [0.5, 0.0], WIDE_F64), lrp, xl, 2), 2.0)
         # multihead_attention (67: one head, flags 0, self -2, embed 1, kdim 0), flatten, linear
-        var mh: List[List[Int]] = [[67, 1, 0, -2, 1, 0], [11], lin3]
+        var mh: List[List[Int]] = [[67, 1, 0, -2, 1, 0], [11], lin3.copy()]
         var mhp: List[Float64] = [1.0, 0.0, 2.0, 0.5, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0]
         var xm: List[Float32] = [1.0, 3.0]
         assert_equal(_pred64(_v2([2, 1], mh, [0.0, 0.0, 0.0], WIDE_F64), mhp, xm, 2), 4.0)
         # concat (20: sources -1 and 0, the rest unused) after linear(1 -> 1)
-        var cc: List[List[Int]] = [lin3, [20, -1, 0, -2, -2, -2, -2], lin3]
+        var cc: List[List[Int]] = [lin3.copy(), [20, -1, 0, -2, -2, -2, -2], lin3.copy()]
         var ccp: List[Float64] = [2.0, 0.0, 1.0, 10.0, 0.0]
         var x1: List[Float32] = [3.0]
         assert_equal(_pred64(_v2([1], cc, [0.0, 0.0, 0.0], WIDE_F64), ccp, x1, 1), 63.0)
         # multiply (37: source -1) after linear(1 -> 1)
-        var mu: List[List[Int]] = [lin3, [37, -1], lin3]
+        var mu: List[List[Int]] = [lin3.copy(), [37, -1], lin3.copy()]
         var mup: List[Float64] = [2.0, 0.0, 1.0, 0.0]
         assert_equal(_pred64(_v2([1], mu, [0.0, 0.0, 0.0], WIDE_F64), mup, x1, 1), 18.0)
 
@@ -339,7 +339,7 @@ def test_seq_wide_fit_descends() raises:
 def test_seq_wide_embedding_grads_by_hand() raises:
     comptime if TARGET_COLUMN != COLUMN_APPLE:
         var lin3: List[Int] = [1, 1, 1]
-        var rows: List[List[Int]] = [[39, 3, 1], [11], lin3]
+        var rows: List[List[Int]] = [[39, 3, 1], [11], lin3.copy()]
         var plan = _v2([2], rows, [0.0, 0.0, 0.0], WIDE_F64)
         var p: List[Float64] = [0.0, 0.5, 0.0, 1.0, 2.0, 0.0]
         var ids: List[Float32] = [1.0, 1.0]

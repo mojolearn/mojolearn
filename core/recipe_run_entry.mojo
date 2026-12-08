@@ -654,7 +654,11 @@ def recipe_sha256_of(doc: JsonDoc, root: Int) raises -> String:
         else:
             _compact_into(doc, doc.kids[root][order[i]], dst, 1)
     dst.append(UInt8(125))
-    return sha256_hex_addr(Int(dst.unsafe_ptr()), len(dst))
+    var digest = sha256_hex_addr(Int(dst.unsafe_ptr()), len(dst))
+    # lane native-fix (2026-12-08): `dst` named after the hash reads it by address; its last named use was the call's
+    # `len(dst)`, so the canonical bytes were freed before they were hashed (recipe_data_numpy test_recipe_sha256)
+    _ = len(dst)
+    return digest
 
 
 def _modes(doc: JsonDoc, root: Int) -> List[String]:

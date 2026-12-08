@@ -773,6 +773,9 @@ def _minc_check(path: String) raises:
                 var e = z + 2 * y + 4 * x
                 _require(abs(body[e] - v) < 1e-12, "voxel (" + String(z) + ", " + String(y) + ", " + String(x)
                     + ") is " + String(v) + ", got " + String(body[e]))
+    # lane native-fix (2026-12-08): the volume named after the reads through `body` (freed at its last named use,
+    # the voxels read freed words at de88929710: test_minc1_volume and test_minc2_volume)
+    _ = len(f.body)
 
 
 def _affine_word(k: Int) -> Float64:

@@ -79,6 +79,7 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.device_route import DeviceRoute, DEVICE_CPU
+from core.seed_u64 import seed_word_of
 from core.entry_table import EntryRef
 from core.ensemble_member import (
     ensemble_member_v2, meta_plan_mint, meta_plan_mint_with, meta_plan_release, META_VOTE_CLASSIFIER,
@@ -849,7 +850,10 @@ def _ada_meta(kind: Int, var base: MemberPlan, rounds: Int, seed: Int, loss: Int
     """An AdaBoost META plan as the boundary's `_admit_ada` mints it: the base's forest member plan and the
     settings words (n_estimators, seed, learning_rate 1.0, loss, the session route word, no table sharing, the
     squared criterion code, no target check, not a random-splitter tree; no class-weight tail)."""
-    var words: List[Float64] = [Float64(rounds), Float64(seed), 1.0, Float64(loss), 1.0 if native else 0.0, 0.0,
+    # the seed word is the int64 seed's bits (core/seed_u64.mojo seed_word_of): lane seeds r2 (2920aa8f6f, on purpose)
+    # reads META_ADA_SEED by seed_of_word; Float64(3) read that way was another seed, so rounds 2.. of cases 12 and 13
+    # drew another stream than the door's (lane native-fix, 2026-12-08)
+    var words: List[Float64] = [Float64(rounds), seed_word_of(seed), 1.0, Float64(loss), 1.0 if native else 0.0, 0.0,
                                 Float64(RF_SQUARED), -1.0, -2.0, -2.0, -2.0, 0.0]
     var masks: List[Int] = [member_kind_capabilities(base)]
     var plans: List[MemberPlan] = [base^]

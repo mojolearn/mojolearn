@@ -255,6 +255,10 @@ def _detect(c: OracleCase) raises -> List[List[Float64]]:
     _ = len(sig)
     _ = len(ref_i)
     _ = len(counts)
+    # lane native-fix (2026-12-08): the beats and the matching named after compare_host reads / writes them by
+    # address (their last named use was `Int(...unsafe_ptr())`: compare_host wrote freed storage, rc 139 at de88929710)
+    _ = len(beats)
+    _ = len(matching)
     var res = List[List[Float64]]()
     res.append(stats[3].copy())
     res.append(stats[4].copy())

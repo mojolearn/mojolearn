@@ -84,7 +84,10 @@ def _period_writer(address: Int) abi("C") -> Int:
 def _dir(unit: Int) raises -> String:
     var pid = Int(external_call["getpid", c_int]())
     var path = String("/tmp/mojolearn-program-periodic-") + String(pid) + "-" + String(unit)
-    _ = external_call["mkdir", c_int](path.as_c_string_slice().unsafe_ptr(), c_int(448))
+    # The standard library's own signature (std.os.mkdir declares mkdir as (pointer, Int) -> Int32): one program holds
+    # ONE declaration of a C symbol; c_int for the mode failed at lowering ("existing function with conflicting
+    # signature", native checks at de88929710) once the closure also reached std.os.mkdir.
+    _ = external_call["mkdir", c_int](path.as_c_string_slice().unsafe_ptr(), Int(448))
     return path
 
 

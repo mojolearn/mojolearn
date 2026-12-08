@@ -80,7 +80,8 @@ def _fail(message: String) raises:
 def _dir(unit: Int) raises -> String:
     var pid = Int(external_call["getpid", c_int]())
     var path = String("/tmp/mojolearn-stream-fits-") + String(pid) + "-" + String(unit)
-    _ = external_call["mkdir", c_int](path.as_c_string_slice().unsafe_ptr(), c_int(448))
+    # mode as Int: std.os.mkdir's declaration (pointer, Int) -> Int32; one program, one declaration of a C symbol.
+    _ = external_call["mkdir", c_int](path.as_c_string_slice().unsafe_ptr(), Int(448))
     return path
 
 

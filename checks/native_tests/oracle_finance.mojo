@@ -67,6 +67,11 @@ def _cov_fit(c: OracleCase) raises -> List[List[Float64]]:
                               Int(fitted.eigenvalues.unsafe_ptr()), -1, kept)
     var s: List[Float64] = [score]
     res.append(s^)
+    # lane native-fix (2026-12-08): the fit named after the score reads its location, precision and eigenvalues by
+    # address (its last named use was the score's arguments: the score read freed words, -inf at de88929710)
+    _ = len(fitted.eigenvalues)
+    _ = len(fitted.precision)
+    _ = len(fitted.location)
     _ = len(x)
     _ = len(x2)
     return res^

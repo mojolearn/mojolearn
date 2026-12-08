@@ -177,12 +177,14 @@ def test_nn_metric_input_checked() raises:
 
 def test_neighbors_unknown_kind() raises:
     # Kind 4 was the first unknown kind when this check was written; lane L4f (4365211122) made 4 and 5 the
-    # RadiusNeighbors kinds and lane IVF 6 the IVF kind, so 7 is the first kind the member does not define.
-    var words: List[Float64] = [7.0, 5.0, 1.0, 2.0, 0.0, 0.0]
+    # RadiusNeighbors kinds and lane IVF 6 the IVF kind; 2bbf7cfd11 (IVFPQIndex, IVFSQIndex, IVFRaBitQIndex, CagraIndex
+    # as the member's index kinds, on purpose) made 7 .. 10 the ANN kinds (core/neighbors_member.mojo NB_KIND_ANN_PQ ..
+    # NB_KIND_ANN_CAGRA), so 11 is the first kind the member does not define (lane native-fix, 2026-12-08).
+    var words: List[Float64] = [11.0, 5.0, 1.0, 2.0, 0.0, 0.0]
     var call = MemberCall(DeviceRoute(DEVICE_CPU))
     call.params = Int(words.unsafe_ptr())
     call.param_count = len(words)
-    require(_raises(0, MEMBER_OP_NEW, call, "unknown k-NN member kind"), "neighbors kind 7 was not refused")
+    require(_raises(0, MEMBER_OP_NEW, call, "unknown k-NN member kind"), "neighbors kind 11 was not refused")
     _ = len(words)
 
 
