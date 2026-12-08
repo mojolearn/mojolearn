@@ -150,6 +150,7 @@ from core.member_outlier_label import outlier_label_block
 #: core/neighbors_member.mojo NB_KIND_RADIUS_CLASSIFIER (that member is not on the door's import path)
 comptime _NB_RADIUS_CLASSIFIER = 4
 from core.host_parallel import host_parallelize
+from core.host_finite_scan import host_all_finite_f32
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
 from core.sparse_admit import sparse_given
 from core.member_host_sparse import (
@@ -2823,6 +2824,13 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
             # SVR / GPR / SVGP's door scores one target (its `_r2_sums_of` program is single-output)
             raise Error("ValueError: mojolearn core: " + est + ".score takes y as one target, got " + String(targets)
                 + " columns")
+        # a NaN or infinite target is refused, never scored to a NaN R^2: the tree doors' words
+        # (bindings/trees_public_score_door.mojo:150 `trees_r2`, the metrics' core/metrics_fn_regression.mojo:55). One
+        # parallel scan of the dense float32 y per score call (core/host_finite_scan.mojo), before the predict
+        if y.rows > 0 and not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=y.data),
+                                                  y.rows * targets):
+            raise Error("mojolearn metrics: y_true contains NaN or infinity; refused here (metrics/README.md HAND-OFF "
+                + "ask 3) rather than letting it reach a kernel whose answer for it is a washed sentinel")
         var predicted = List[Float32](unsafe_uninit_length=rows * targets)
         # a member whose predict writes float64 (VotingRegressor, BaggingRegressor, a MultiOutputRegressor over a float64
         # base, a StackingRegressor whose final estimator writes float64) refuses a float32 dst: it writes its own
