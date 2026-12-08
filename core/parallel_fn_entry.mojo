@@ -94,6 +94,7 @@ from core.parallel_drive import (
 from core.member_abi import MEMBER_SERIES_MAJOR, MEMBER_BLOCK_FAMILY
 from core.member_labels import MemberLabels, member_labels_encode
 from core.member_host_door import member_host_clone
+from core.member_host_surface import member_host_shape
 from core.member_schema_types import SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT
 from core.member_fit_arrays import member_fit_arrays, FitArraysHeld
 from core.msel_cv_entry import (
@@ -210,9 +211,19 @@ def _attr_f64(entry: MemberStatePtr, name: String, default: Float64) raises -> F
 
 
 def _fitted_features(entry: MemberStatePtr) -> Int:
-    """The features the fit saw (the record's fitted shape [features, outputs, classes]); -1 when it says none."""
+    """The features the fit saw: the record's fitted shape [features, outputs, classes] when the door keeps one, else
+    the member's own shape reading (core/member_host_surface.mojo `member_host_shape`: the Scaler's SCALARS[0]); -1
+    when neither says. rt-classical: the record keeps no shape for a family with its own reading (the scalers:
+    `member_host_shape_from_fit` False), so transform_scaler compared X's columns with -1 and always refused. Once
+    per call (one export of a scaler's scalars)."""
     if len(entry[].record.fitted_shape) > 0:
         return entry[].record.fitted_shape[0]
+    try:
+        var shape = member_host_shape(entry[].plan, entry[].state, entry[].record.mask, entry[].record.fitted_shape)
+        if len(shape) > 0:
+            return shape[0]
+    except:
+        pass
     return -1
 
 
