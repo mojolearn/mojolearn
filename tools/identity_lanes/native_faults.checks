@@ -1418,3 +1418,9 @@ checks/native_tests/c_smoke_fixes_check.mojo	transformer/sabotage/c_stream_ids_s
 # element later in the stream (every column); verify lane Generator.dropout_tensor (test_dropout_tensor_lane; MATCHED
 # once its reference is recorded)
 checks/native_tests/verify_lane_faults.mojo	training/sabotage/c_dropout_tensor_offset.patch	# column: cpu
+# ---- forms-c (sub-lane F3, 2026-12-08): a Program's run on the caller's device arrays (MOJOLEARN_LAYOUT_DEVICE)
+# forms-c-device-input-count: autograd/program_device_execution.mojo:33 `_device_input` reads one element fewer of each
+# caller device input (n = count - 1: the plain copy and the cast launch both short; device only); Program.run /
+# ImportedProgram.run and run_torch on device arrays (C: query 2000 of NN_SESSION with MOJOLEARN_LAYOUT_DEVICE)
+# C smoke: capi/tests/smoke_device_array.h checks the refusals only (no device memory from C), so it does not catch it
+checks/native_tests/program_device_input_check.mojo	autograd/sabotage/device_input_count.patch	# column: gpu

@@ -46,6 +46,8 @@ wave2="$wave2 wire6"
 # lane verify-forms (2026-12-08): the late parts capi_smoke.c's PARTS already held (genfix4, genfix5) but this list did
 # not, and lane coverage's index base part (capi/tests/smoke_index_base.h)
 wave2="$wave2 mixed_precision dist_optim dist_train seq_dtypes index_base"
+# lane verify-in-core round 3 (forms-c's ask): the caller-owned device array refused where the library cannot read it
+wave2="$wave2 device_array"
 { echo "base"; for n in $names; do echo "est $n"; done; for l in a b c d e f g; do echo "fam2$l"; done; echo "abi9";
   echo "w1b"; for p in $wave1; do echo "$p"; done; for p in $wave2; do echo "$p"; done; } \
     | xargs -P "${MOJOLEARN_SMOKE_JOBS:-4}" -L 1 bash -c 'one "$0" "${1:-}"'
