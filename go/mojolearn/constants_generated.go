@@ -141,3 +141,6 @@ const ModelsSafetensorsSingleName = "model.safetensors"
 
 // CrossVendorProtocol is cross_vendor.PROTOCOL: The cross-vendor coordination protocol name and version.
 const CrossVendorProtocol = "mojolearn.cross-vendor.v1"
+
+// CrossVendorProtocolV2 is cross_vendor.PROTOCOL_V2: The cross-vendor coordination protocol a joined DistributedProgram speaks (its replies carry each shard's loss denominator; the Coordinator relays every shard's).
+const CrossVendorProtocolV2 = "mojolearn.cross-vendor.v2"

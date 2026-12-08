@@ -206,7 +206,7 @@ use crate::runtime::{
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 207592430055696316;
+pub const SCHEMA_HASH: i64 = 165518390448579958;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -63242,7 +63242,7 @@ impl Sequential {
     /// - `source` (estimator|None, default `None`): A BatchSource streaming the training data (X and y None).
     /// - `steps` (int|None, default `None`): With source: train at most this many batches in this call.
     /// - `y_ndim` (int|None, default `None`): y's rank (1: (n,), 2: (n, o)); filled by the adapter from y.
-    /// - `devices` (int|list|None, default `None`): Train data-parallel on these devices: each batch is split into logical shards, each device runs the same forward and backward on its shards, the gradients are summed in shard order and one optimizer step is taken (None: one device).
+    /// - `devices` (int|list|None, default `None`): Train data-parallel on these devices: each batch is split into logical shards, each device runs the same forward and backward on its shards, the gradients are summed in shard order and one optimizer step is taken (None: one device). Also with source= (each batch the source gives is split the same way).
     /// - `logical_shards` (int|None, default `None`): Shards per batch (None: the number of devices). The result depends on logical_shards, never on the number of devices: keep it fixed to move a run between device counts with the same values.
     /// - `checkpoint_every` (int|None, default `None`): Write checkpoint_path every this many optimizer batches, at a batch boundary; from_checkpoint and fit(resume=True) continue at the next batch.
     /// - `checkpoint_path` (str|None, default `None`): The checkpoint file each period replaces (with checkpoint_every).

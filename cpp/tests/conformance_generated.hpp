@@ -14,7 +14,7 @@
 
 namespace conformance {
 
-inline constexpr std::int64_t schema_hash = 207592430055696316LL;
+inline constexpr std::int64_t schema_hash = 165518390448579958LL;
 
 struct Fixture {
     const char *name;

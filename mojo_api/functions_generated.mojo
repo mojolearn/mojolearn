@@ -1164,3 +1164,5 @@ comptime MODELS_SAFETENSORS_INDEX_NAME: StaticString = "model.safetensors.index.
 comptime MODELS_SAFETENSORS_SINGLE_NAME: StaticString = "model.safetensors"
 #: The cross-vendor coordination protocol name and version.
 comptime CROSS_VENDOR_PROTOCOL: StaticString = "mojolearn.cross-vendor.v1"
+#: The cross-vendor coordination protocol a joined DistributedProgram speaks (its replies carry each shard's loss denominator; the Coordinator relays every shard's).
+comptime CROSS_VENDOR_PROTOCOL_V2: StaticString = "mojolearn.cross-vendor.v2"

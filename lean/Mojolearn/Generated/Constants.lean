@@ -8,7 +8,7 @@ import Mojolearn.Runtime
 namespace Mojolearn
 
 /-- The hash of the estimator schema these files were generated from: the loaded library must have been built from the same (checked when it loads). -/
-def schemaHash : UInt64 := 207592430055696316
+def schemaHash : UInt64 := 165518390448579958
 
 /-- The C interface version these files were generated for. -/
 def abiVersion : Nat := 14
@@ -48,6 +48,9 @@ namespace Mojolearn.CrossVendor
 
 /-- The cross-vendor coordination protocol name and version. -/
 def PROTOCOL : String := "mojolearn.cross-vendor.v1"
+
+/-- The cross-vendor coordination protocol a joined DistributedProgram speaks (its replies carry each shard's loss denominator; the Coordinator relays every shard's). -/
+def PROTOCOL_V2 : String := "mojolearn.cross-vendor.v2"
 
 end Mojolearn.CrossVendor
 

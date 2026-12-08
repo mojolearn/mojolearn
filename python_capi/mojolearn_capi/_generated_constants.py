@@ -11,7 +11,7 @@
 __version__ = '0.9.1'
 #: the hash of the estimator schema this package was generated from: the loaded library must have been
 #: built from the same (checked at import)
-SCHEMA_HASH = 207592430055696316
+SCHEMA_HASH = 165518390448579958
 ABI_VERSION = 14
 VALUE_KINDS = {'int': 0, 'float': 1, 'bool': 2, 'str': 3, 'None': 4, 'tuple': 5, 'list': 5, 'array': 6, 'dict': 7, 'estimator': 8, 'estimator_list': 9, 'integers': 11, 'texts': 12, 'datetimes': 13, 'callable': 14, 'tensors': 10, 'bytes': 15, 'tree': 16}
 #: flags or-ed into a value kind (ABI 11: MOJOLEARN_VALUE_LENT, an ARRAY / INTEGERS value lent for the
@@ -146,5 +146,7 @@ CONSTANTS = {
     'cross_vendor': {
         # The cross-vendor coordination protocol name and version.
         'PROTOCOL': 'mojolearn.cross-vendor.v1',
+        # The cross-vendor coordination protocol a joined DistributedProgram speaks (its replies carry each shard's loss denominator; the Coordinator relays every shard's).
+        'PROTOCOL_V2': 'mojolearn.cross-vendor.v2',
     },
 }

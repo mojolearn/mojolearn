@@ -34520,13 +34520,13 @@ _M_Sequential_add = _Method('Sequential', 'add', 0)
 _D_M_Sequential_add = (_REQUIRED,)
 _K_M_Sequential_add = ((b'kind', 'str|estimator|int|float|bool|None|tuple|list'),)
 _M_Sequential_train_step = _Method('Sequential', 'train_step', 0, outputs=('loss',), admit=True, out_specs=(('loss', 'scalar', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), False, False), ('lengths', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), True, False), ('target_lengths', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), True, False)))
-_D_M_Sequential_train_step = (0,)
-_K_M_Sequential_train_step = ((b'seed', ''),)
-_S_M_Sequential_train_step = ((b'seed', '', None),)
+_D_M_Sequential_train_step = (0, None, None)
+_K_M_Sequential_train_step = ((b'seed', ''), (b'devices', 'int|list|None'), (b'logical_shards', ''))
+_S_M_Sequential_train_step = ((b'seed', '', None), (b'devices', 'int|list|None', None), (b'logical_shards', '', None))
 _M_Sequential_train_steps = _Method('Sequential', 'train_steps', 0, outputs=('losses',), admit=True, out_specs=(('losses', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), False, False), ('lengths', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), True, False), ('target_lengths', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), True, False)))
-_D_M_Sequential_train_steps = (0,)
-_K_M_Sequential_train_steps = ((b'seed', ''),)
-_S_M_Sequential_train_steps = ((b'seed', '', None),)
+_D_M_Sequential_train_steps = (0, None, None)
+_K_M_Sequential_train_steps = ((b'seed', ''), (b'devices', 'int|list|None'), (b'logical_shards', ''))
+_S_M_Sequential_train_steps = ((b'seed', '', None), (b'devices', 'int|list|None', None), (b'logical_shards', '', None))
 _M_Sequential_loss_and_grads = _Method('Sequential', 'loss_and_grads', 0, outputs=('loss', 'grads'), admit=True, out_specs=(('loss', 'scalar', None, None, False, False, None, False), ('grads', 'data', None, None, False, False, None, False)), arrays=(('X', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), False, False), ('lengths', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), True, False), ('target_lengths', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), True, False)))
 _D_M_Sequential_loss_and_grads = (0,)
 _K_M_Sequential_loss_and_grads = ((b'seed', ''),)
@@ -36913,7 +36913,7 @@ class Sequential(_Estimator):
         devices : int or list or None, default=None
             Train data-parallel on these devices: each batch is split into logical shards, each device runs the same
             forward and backward on its shards, the gradients are summed in shard order and one optimizer step is
-            taken (None: one device).
+            taken (None: one device). Also with source= (each batch the source gives is split the same way).
         logical_shards : int or None, default=None
             Shards per batch (None: the number of devices). The result depends on logical_shards, never on the
             number of devices: keep it fixed to move a run between device counts with the same values.
@@ -36991,7 +36991,7 @@ class Sequential(_Estimator):
         self._named(_M_Sequential_add, None, None, None, _given(_D_M_Sequential_add, (kind,), _K_M_Sequential_add))
         return self
 
-    def train_step(self, X, y, lengths=None, target_lengths=None, *, seed=_D_M_Sequential_train_step[0]):
+    def train_step(self, X, y, lengths=None, target_lengths=None, *, seed=_D_M_Sequential_train_step[0], devices=_D_M_Sequential_train_step[1], logical_shards=_D_M_Sequential_train_step[2]):
         """The fitted estimator's `train_step`: the core runs it and returns its output.
 
         Parameters
@@ -37002,10 +37002,17 @@ class Sequential(_Estimator):
         target_lengths : array (F32/F64/I32/I64/U8/U32/I8/F16), optional
         seed : int, default=0
             Seed of the initialization and the dropout masks when the model has no training state yet.
+        devices : int or list or None, default=None
+            Train this batch data-parallel on these devices: it is split into logical shards, each device runs the
+            same forward and backward on its shards, the gradients are summed in shard order and one optimizer step
+            is taken (None: one device). The parameters and the optimizer state stay on the devices between steps.
+        logical_shards : int or None, default=None
+            Shards per batch (None: the number of devices). The result depends on logical_shards, never on the
+            number of devices: keep it fixed to move a run between device counts with the same values.
         """
-        return self._admit(_M_Sequential_train_step, (seed,), _D_M_Sequential_train_step, _S_M_Sequential_train_step, (X, y, lengths, target_lengths))
+        return self._admit(_M_Sequential_train_step, (seed, devices, logical_shards), _D_M_Sequential_train_step, _S_M_Sequential_train_step, (X, y, lengths, target_lengths))
 
-    def train_steps(self, X, y, lengths=None, target_lengths=None, *, seed=_D_M_Sequential_train_steps[0]):
+    def train_steps(self, X, y, lengths=None, target_lengths=None, *, seed=_D_M_Sequential_train_steps[0], devices=_D_M_Sequential_train_steps[1], logical_shards=_D_M_Sequential_train_steps[2]):
         """The fitted estimator's `train_steps`: the core runs it and returns its output.
 
         Parameters
@@ -37016,8 +37023,13 @@ class Sequential(_Estimator):
         target_lengths : array (F32/F64/I32/I64/U8/U32/I8/F16), optional
         seed : int, default=0
             As train_step.
+        devices : int or list or None, default=None
+            As train_step: each stacked batch is split into logical shards on these devices and takes one optimizer
+            step.
+        logical_shards : int or None, default=None
+            As train_step.
         """
-        return self._admit(_M_Sequential_train_steps, (seed,), _D_M_Sequential_train_steps, _S_M_Sequential_train_steps, (X, y, lengths, target_lengths))
+        return self._admit(_M_Sequential_train_steps, (seed, devices, logical_shards), _D_M_Sequential_train_steps, _S_M_Sequential_train_steps, (X, y, lengths, target_lengths))
 
     def loss_and_grads(self, X, y, lengths=None, target_lengths=None, *, seed=_D_M_Sequential_loss_and_grads[0]):
         """The fitted estimator's `loss_and_grads`: the core runs it and returns its output.
@@ -42596,8 +42608,9 @@ class Program(_Estimator):
         targets : bool, default=False
             Train this captured graph in one native call.
         checkpoint_every : int or None, default=None
-            With source: write checkpoint_path (save_training's file, with the source's position) every this many
-            batches; Session.load_training and fit(source=) continue at the next batch.
+            Write checkpoint_path (save_training's file) every this many batches, at a batch boundary: with source
+            the source's position, on arrays the position inside the epoch; Session.load_training and fit (on the
+            same arrays with the same batch_size, shuffle and seed) continue at the next batch.
         checkpoint_path : str or None, default=None
             The training checkpoint each period replaces.
         grad_scaler : estimator or None, default=None

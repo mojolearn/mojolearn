@@ -11,5 +11,6 @@
 \item fold_pair(total, shard, ..., device = NULL): Add two float32 buffers with the fixed flush-to-zero reduction contract: ordered_fold([total, shard]).
 \item state_hash(state, ...): SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare.
 \item PROTOCOL: The cross-vendor coordination protocol name and version.
+\item PROTOCOL_V2: The cross-vendor coordination protocol a joined DistributedProgram speaks (its replies carry each shard's loss denominator; the Coordinator relays every shard's).
 }}
 \value{each function returns its outputs by name.}
