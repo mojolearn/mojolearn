@@ -1446,6 +1446,10 @@ def check_param(e, p, j, where, ctx):
     if accepts(p, "array") or "array" in str(value).split("|"):
         kind_place |= {"array_cols", "ndim"}
         value_place |= {"array_cols", "ndim"}
+        # lane wiring-core (parity-main G07 W3): a NUMBERS value's count (UMAP init given a flat tuple: "got 1-D shape
+        # ({numbers_len},)"); core/member_schema.mojo `schema_format_at`
+        kind_place |= {"numbers_len"}
+        value_place |= {"numbers_len"}
     if t in ("numbers", "number_list", "int_list"):
         kind_place |= {"element_type"}
     # kind texts (C28: one wording for mode / device)
