@@ -19,6 +19,7 @@ from max.gpu import block_idx, block_dim, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.shared_slot import shared_slot_published, shared_slot_publish, SHARED_SLOT_PUBLISHED
 from xtrees.tree_import import ImportedForest, imported_forest_read, IMP_OBJ_IDENTITY, IMP_OBJ_ARGMAX, IMP_FORMAT_LIGHTGBM
 from xtrees.tree_import_units import F32P, I32P, U32P, imp_margin_unit, imp_margin_ff_unit, imp_margin_ff_linear_unit, imp_transform_unit, imp_leaf_unit
 from xtrees.tree_import_kinds import IMP_KIND_MARGIN, IMP_KIND_OUTPUT, IMP_KIND_LEAF, imp_check_range
@@ -32,7 +33,8 @@ struct _ImportContext(Defaultable, Movable):
 
     def __init__(out self):
         self.ctx = Optional[DeviceContext]()
-        self.ctx_lock = List[Int64](length=1, fill=Int64(0))
+        # word 1: the published word (core/shared_slot.mojo THE PUBLISHED WORD; a layout extension, lane concurrency)
+        self.ctx_lock = List[Int64](length=SHARED_SLOT_PUBLISHED + 1, fill=Int64(0))
 
 
 # Name V<n> and version made equal (lane fix-slots, 2026-12-06): the layout is unchanged; the lower of the two moved up.
@@ -43,10 +45,14 @@ comptime X_TREES_IMPORT_CONTEXT = SharedSlot[_ImportContext, _CTX_NAME, 2]
 def _ctx() raises -> DeviceContext:
     var slot = X_TREES_IMPORT_CONTEXT.get_or_create_ptr()
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].ctx_lock.unsafe_ptr())
+    # lane concurrency: lock-free after the first creation (was the slot's spin lock on every call)
+    if shared_slot_published(word, len(slot[].ctx_lock)):
+        return slot[].ctx.value().copy()
     shared_slot_lock(word)
     try:
         if not slot[].ctx:
             slot[].ctx = DeviceContext()
+        shared_slot_publish(word, len(slot[].ctx_lock))
         return slot[].ctx.value().copy()
     finally:
         shared_slot_unlock(word)

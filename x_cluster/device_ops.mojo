@@ -171,6 +171,7 @@ from max.gpu.primitives.warp import shuffle_idx
 from x_cluster.minibatch_cells import mb_center_wsum, mb_center_word, mb_wdraw_cell
 from checks.kernel_matrix import TARGET_COLUMN, lib_smem_page_fits_for
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.shared_slot import shared_slot_published, shared_slot_publish, SHARED_SLOT_PUBLISHED
 from core.fold_x_device import fold_x_fill
 
 comptime TPB = 128
@@ -1478,7 +1479,8 @@ struct _ClusterContext(Defaultable, Movable):
 
     def __init__(out self):
         self.ctx = Optional[DeviceContext]()
-        self.ctx_lock = List[Int64](length=1, fill=Int64(0))
+        # word 1: the published word (core/shared_slot.mojo THE PUBLISHED WORD; a layout extension, lane concurrency)
+        self.ctx_lock = List[Int64](length=SHARED_SLOT_PUBLISHED + 1, fill=Int64(0))
 
 
 comptime _CTX_NAME = "MojolearnXClusterContextIdenticalV4" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXClusterContextFastV4"
@@ -1490,10 +1492,14 @@ def x_cluster_ctx() raises -> DeviceContext:
     """The shared context, created on first use."""
     var slot = X_CLUSTER_CONTEXT.get_or_create_ptr()
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].ctx_lock.unsafe_ptr())
+    # lane concurrency: lock-free after the first creation (was the slot's spin lock on every call)
+    if shared_slot_published(word, len(slot[].ctx_lock)):
+        return slot[].ctx.value().copy()
     shared_slot_lock(word)
     try:
         if not slot[].ctx:
             slot[].ctx = DeviceContext()
+        shared_slot_publish(word, len(slot[].ctx_lock))
         return slot[].ctx.value().copy()
     finally:
         shared_slot_unlock(word)
