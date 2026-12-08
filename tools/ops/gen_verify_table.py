@@ -320,6 +320,9 @@ def verify_lane_lines(v, name):
         # genfix5 (seq-dtypes W6): a float64 lane is NOT_ON_COLUMN on the Apple GPU column, which has no float64
         # (core/verify_types.mojo VerifyLane.needs_float64, core/core_verify.mojo `_needs_float64_here`)
         lines.append("    lane.needs_float64 = True")
+    if v.get("roundtrip"):
+        # lane verify-in-core: the model file's save and load answer the fitted state's digest (VerifyLane.roundtrip)
+        lines.append("    lane.roundtrip = True")
     lines += lane_extra_lines(v, name)
     return lines
 

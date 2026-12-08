@@ -7121,6 +7121,10 @@ VERIFY_KEYS = {"make", "estimator", "construct", "refs", "grid", "fixture", "fit
                # NOT_ON_COLUMN on the Apple GPU column, which has no float64 (core VerifyLane.needs_float64,
                # core/core_verify.mojo `_needs_float64_here`); every other column runs it
                "needs_float64",
+               # lane verify-in-core (2026-12-08): the old Python verify's `model` part in the core: after the lane's
+               # fit, the fitted state's model file is saved and loaded and the loaded state must answer the same
+               # member digest (core VerifyLane.roundtrip, core/core_verify.mojo `_roundtrip_check`)
+               "roundtrip",
                # lane core-asks (genfix6's open W-DG7 row distributed.sequential_source): {"batch_size": k}: the lane's
                # fit takes no X or y but `source`, a BatchSource the core verify makes on the lane fixture's ROWS written
                # as one-step records (core VerifyLane.source_batch, core/core_verify.mojo `_fixture_fit_source`,
@@ -7643,6 +7647,13 @@ def check_conformance_verify(estimators, functions=(), classes=None):
                 problem(where, "needs_float64 takes true (the lane computes in float64: not on the Apple GPU column)")
             else:
                 extra["needs_float64"] = True
+        if "roundtrip" in cv:
+            # lane verify-in-core: the old verify's `model` part (VerifyLane.roundtrip, core/core_verify.mojo
+            # `_roundtrip_check`): the fitted state saved and loaded answers the same member digest
+            if cv["roundtrip"] is not True:
+                problem(where, "roundtrip takes true (the fitted state's model file is saved, loaded and digested)")
+            else:
+                extra["roundtrip"] = True
         if "shards" in cv:
             # lane integ2 (nn1b W3): the core verify writes its light batch-shard fixture (core/verify_batch_shards.mojo)
             # and gives its directory as the construction's path (VerifyLane.shards)

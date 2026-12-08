@@ -112,6 +112,8 @@ from core.function_call import FunctionView, FUNCTION_SIZE_WORDS, FUNCTION_OUTPU
 # lane integ2 (misc-a2 W-VERIFY-SAVE, lm1b W-V2): the verify's scratch files and the C library's save body
 from core.verify_scratch import verify_scratch_write, verify_scratch_remove, verify_scratch_text, VERIFY_DIR_MARK
 from core.archive_member_entry import archive_model_save
+from core.archive_member_entry import archive_model_load  # lane verify-in-core: `_roundtrip_check`
+from core.member_state_ops import member_state_mint_made  # lane verify-in-core: `_roundtrip_check`
 from core.result_store import ResultArray, result_at, result_release, result_mint, RESULT_DTYPE_TEXT
 from core.host_parallel import host_parallelize
 from core.shared_slot import SharedSlot
@@ -1493,6 +1495,33 @@ def _free_made(lane: VerifyLane, handle: Int):
         pass  # the lane's own outcome is the one reported
 
 
+#: capi/mojolearn_core.h MOJOLEARN_DEVICE_DEFAULT: the loaded state of a round trip is made on this library's column
+comptime _ROUNDTRIP_DEVICE = 2
+
+
+def _roundtrip_check(lane: VerifyLane, entry: MemberStatePtr) raises:
+    """lane verify-in-core (2026-12-08; the old Python verify's per-lane `model` part, now in the core): the fitted
+    state of `entry` written to its model file by the core's save body (`archive_model_save`, the C library's
+    mojolearn_model_save format), read back by the core's load body (`archive_model_load`, a new state on this
+    library's column), and the loaded state's member digest compared with the fitted state's: a model file that does
+    not carry the fitted state is refused in words. The loaded state is freed on every path. Once per such lane."""
+    var fitted = member_digest_hex(entry[].plan, entry[].record, entry[].state)
+    var bytes = archive_model_save(entry[].plan, entry[].record, entry[].state)
+    var loaded = member_state_mint_made(archive_model_load(Int(bytes.unsafe_ptr()), len(bytes), _ROUNDTRIP_DEVICE))
+    _ = len(bytes)  # the load read these bytes: alive past it (AGENTS.md part 6)
+    var again = String("")
+    try:
+        var found = member_state_find(loaded)
+        again = member_digest_hex(found[].plan, found[].record, found[].state)
+    except error:
+        _free_handle(loaded)
+        raise error^
+    _free_handle(loaded)
+    if again != fitted:
+        raise Error("ValueError: " + _WORDS + lane.name + ": the model file's save and load answer digest " + again
+            + ", the fitted state " + fitted)
+
+
 def _estimator_digest(lane: VerifyLane, tamper: Bool, made: Int) raises -> String:
     """One estimator lane's digest (module note), its state (and its earlier makes) freed on every path. `made`: the
     lane's state already made by `_estimator_state` and not yet fitted (the pool's GIL_FREE probe hands it over: lane
@@ -1516,6 +1545,8 @@ def _estimator_digest(lane: VerifyLane, tamper: Bool, made: Int) raises -> Strin
         # lane AUDIT-VERIFY: the fixture is read inside the try (a refused fixture left the made state in the table)
         var fx = verify_fixture(lane.fixture)
         digest = _fixture_fit_digest(member_state_at(family, handle), index, lane, fx, tamper, handle, held)
+        if lane.roundtrip:
+            _roundtrip_check(lane, member_state_at(family, handle))  # lane verify-in-core: the old `model` part
     except error:
         try:
             member_state_free(family, handle)

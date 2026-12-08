@@ -324,6 +324,11 @@ struct VerifyLane(Movable):
     # ("" the lane's name is the path: every function lane of the conformance cases). Written by the generator from a
     # verify_lanes.json lane's "function".
     var function_path: String
+    # lane verify-in-core: THE MODEL PART of the old Python verify (its per-lane `model` cell): after an estimator
+    # lane's fit the fitted state's model file is written by the core's save body, loaded by its load body and the
+    # loaded state's member digest must equal the fitted state's, else the lane is refused in words (core/core_verify.mojo
+    # `_roundtrip_check`). False for every other lane. Written by the generator from a lane's "roundtrip": true.
+    var roundtrip: Bool
 
     def __init__(out self, var name: String, kind: Int, var expected: String, gpu_only: Bool):
         self.name = name^
@@ -377,6 +382,7 @@ struct VerifyLane(Movable):
         self.fit_dst_shape = List[Int64]()
         self.fit_dst_dtype = -1
         self.function_path = String("")  # lane verify-in-core: "" the lane's name is the function's path
+        self.roundtrip = False
 
     def builds(self) -> Bool:
         """The lane makes other states first, or hands its state a grid, or runs several calls, or writes its shard
