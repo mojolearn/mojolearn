@@ -26,8 +26,10 @@ everything the core needs for that, compiled into the core as core/member_schema
                                                                 the same, also over lanes whose digest DIFFERS (a new
                                                                 version whose bits changed: every column together)
 
-THE REPORT is the C smoke's output (capi/tests/smoke_verify.h, part `verify` of capi/tests/capi_smoke.c), saved to a
-file: its lines
+THE REPORT is the core verify's evidence document (lane verify-in-core: `verify --json-out` of any adapter, written by
+tools/ops/core_verify_column.sh as core-verify.json; format mojolearn.core-verify-evidence.v1, its provenance's
+device_code / vendor / mode_code / schema_hash and its cells), or the C smoke's output (capi/tests/smoke_verify.h,
+part `verify` of capi/tests/capi_smoke.c), saved to a file: its lines
 
     capi_smoke: verify column device <d> vendor <v> mode <m> schema <hash>
     capi_smoke: verify lane <name> kind <k> outcome <word> digest <hex|-> expected <hex|->
@@ -1097,14 +1099,45 @@ LINE_COLUMN = re.compile(r"capi_smoke: verify column device (\S+) vendor (\S+) m
 LINE_LANE = re.compile(r"capi_smoke: verify lane (\S+) kind (\d+) outcome (\w+) digest (\S+) expected (\S+)")
 
 
-def record(report_path, references, schema_hash, new_version):
-    """The references recorded from a report (module note, RECORDING RULES): the updated mapping, or TableError."""
+#: lane verify-in-core: the core verify's evidence document (core/verify_documents.mojo EVIDENCE_FORMAT), written by
+#: `verify --json-out` of any adapter (tools/ops/core_verify_column.sh): a REPORT --record takes as well as the smoke's
+EVIDENCE_FORMAT = "mojolearn.core-verify-evidence.v1"
+
+
+def report_column(report_path):
+    """(device, vendor, mode, schema, [(name, kind, outcome, digest, expected)]) of a verify report: the C smoke's
+    lines, or the core verify's evidence document (lane verify-in-core: its provenance's device_code, vendor,
+    mode_code, schema_hash; its cells, kind 1 a function), all as the smoke's words (strings)."""
     text = Path(report_path).read_text(errors="replace")
+    stripped = text.lstrip()
+    if stripped.startswith("{"):
+        try:
+            doc = json.loads(stripped)
+        except ValueError as e:
+            raise TableError("%s is not a JSON evidence document: %s" % (report_path, e))
+        if not isinstance(doc, dict) or doc.get("format") != EVIDENCE_FORMAT:
+            raise TableError("%s is not the core verify's evidence document (format %s)" % (report_path,
+                                                                                          EVIDENCE_FORMAT))
+        prov = doc.get("provenance") or {}
+        if (doc.get("selection") or {}).get("tamper"):
+            raise TableError("%s is a TAMPERED run: never a record" % report_path)
+        lanes = []
+        for cell in doc.get("cells") or []:
+            lanes.append((str(cell.get("lane", "")), str(cell.get("kind", 0)), str(cell.get("outcome", "")).lower(),
+                          str(cell.get("digest") or "-"), str(cell.get("expected") or "-")))
+        return (str(prov.get("device_code", "")), str(prov.get("vendor", "")), str(prov.get("mode_code", "")),
+                str(prov.get("schema_hash", "")), lanes)
     column = LINE_COLUMN.search(text)
     if column is None:
-        raise TableError("%s has no 'capi_smoke: verify column ...' line (the smoke part `verify`'s output)" %
-                         report_path)
+        raise TableError("%s has no 'capi_smoke: verify column ...' line (the smoke part `verify`'s output) and is "
+                         "no evidence document" % report_path)
     device, vendor, mode, schema = column.groups()
+    return device, vendor, mode, schema, LINE_LANE.findall(text)
+
+
+def record(report_path, references, schema_hash, new_version):
+    """The references recorded from a report (module note, RECORDING RULES): the updated mapping, or TableError."""
+    device, vendor, mode, schema, lanes = report_column(report_path)
     if mode != "1":
         raise TableError("%s is of a library of mode %s: references are recorded from an identical library (mode 1)" %
                          (report_path, mode))
@@ -1114,7 +1147,6 @@ def record(report_path, references, schema_hash, new_version):
     if int(schema) != int(schema_hash):
         raise TableError("%s is of schema %s, the conformance cases of %s: rebuild and rerun the smoke" % (
             report_path, schema, schema_hash))
-    lanes = LINE_LANE.findall(text)
     if not lanes:
         raise TableError("%s has no 'capi_smoke: verify lane ...' line" % report_path)
     differs = [name for name, kind, outcome, digest, expected in lanes if outcome == "differs"]
