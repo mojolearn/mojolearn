@@ -578,12 +578,13 @@
       "signature": ["x", "y", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.curves.v1", "operation": 0, "host": "core/metrics_curve_entry.mojo metrics_curve_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 9, "floats": 1},
-      "dims": {"n": {"int": 0}},
+      "dims": {"n": {"int": 0}, "c": {"int": 1}},
       "mismatch_text": "x and y must have the same length",
       "fixed": [{"int": 2, "value": 1}, {"int": 6, "value": -1}, {"int": 7, "value": -1}, {"int": 8, "value": -1}],
+      "note": "lane parity-main G01: origin/main flattened a nested x / y (bindings/metrics_exp_curve_door.mojo:166 `_auc_f64` / flatten_mo); a 2-D x and y (the same shape) are lent row-major with their columns in int 1 and the entry takes their n * c points (core/metrics_curve_entry.mojo); a deeper nesting is refused in the shape words",
       "arrays": [
-        {"name": "x", "role": "x", "dtypes": ["F64"], "cast": "F64", "shape": "[n]", "pack": {"address": 0}, "shape_text": "TypeError: mojolearn core C API: auc(): x is given as one vector of points (Python flattens a nested x; flatten it before the call)"},
-        {"name": "y", "role": "y", "dtypes": ["F64"], "cast": "F64", "shape": "[n]", "pack": {"address": 1}, "shape_text": "TypeError: mojolearn core C API: auc(): y is given as one vector of points (Python flattens a nested y; flatten it before the call)"}
+        {"name": "x", "role": "x", "dtypes": ["F64"], "cast": "F64", "shape": "[n] or [n,c]", "pack": {"address": 0}, "shape_text": "TypeError: mojolearn core C API: auc(): x is given as a vector or a 2-D array of points (Python flattens a deeper nesting; flatten it before the call)"},
+        {"name": "y", "role": "y", "dtypes": ["F64"], "cast": "F64", "shape": "[n] or [n,c]", "pack": {"address": 1}, "shape_text": "TypeError: mojolearn core C API: auc(): y is given as a vector or a 2-D array of points (Python flattens a deeper nesting; flatten it before the call)"}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
