@@ -215,7 +215,8 @@ struct CrossFeed(Movable):
 def cross_feed_address(feed: CrossFeed, step: Int, shard: Int) raises -> Int:
     var local = step - feed.start
     if local < 0 or local >= feed.steps or shard < 0 or shard >= feed.shards:
-        raise Error("BatchFeed step or shard falls outside its retained data")
+        # ValueError, as the schema and the native C check say (rt-classical: the C refusal had no class word)
+        raise Error("ValueError: BatchFeed step or shard falls outside its retained data")
     return feed.address + (local * feed.shards + shard) * feed.batch * feed.width * 4
 
 
@@ -231,7 +232,7 @@ struct CrossRates(Movable):
 def cross_rate(rates: CrossRates, step: Int) raises -> Float32:
     var at = step - rates.start
     if at < 0 or at >= len(rates.values):
-        raise Error("LearningRateTable step falls outside its retained schedule")
+        raise Error("ValueError: LearningRateTable step falls outside its retained schedule")
     return rates.values[at]
 
 

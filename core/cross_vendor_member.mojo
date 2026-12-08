@@ -612,6 +612,8 @@ def _coordinator_new(var slot: CrossSlot, w: _Words) raises -> CrossSlot:
     var log_bytes = w.int_word(CO_W_LOG_BYTES, -1)
     slot.has_log = log_bytes >= 0
     slot.log_path = texts.take(log_bytes)
+    # bound_port -1 before run, as the module note and the schema say (rt-classical: SCALARS[0] kept the list's 0 fill)
+    slot.scalars[0] = -1.0
     slot.scalars[1] = Float64(c.workers)
     slot.scalars[2] = Float64(c.shards)
     slot.scalars[3] = Float64(c.steps)
