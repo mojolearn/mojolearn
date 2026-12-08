@@ -73,38 +73,50 @@ def _host(which: Int) raises -> List[Float32]:
 
 
 def _device(which: Int) raises -> List[Float32]:
-    """The same words by the device form."""
-    var c = _Case(which)
-    var rows = len(c.codes)
-    var ex = DeviceExec()
-    var dc = ex.alloc(rows)
-    var dr = ex.alloc(rows)
-    var dd = ex.alloc(rows)
-    var dl = ex.alloc(1)
-    var ds = ex.alloc(lmi_scratch_floats(rows))
-    var du = ex.alloc(1)
-    var up: List[Float32] = [3.0]
-    ex.upload(dc, _p(c.codes), rows)
-    ex.upload(dr, _p(c.row_loss), rows)
-    ex.upload(dd, _p(c.denom), rows)
-    ex.upload(du, _p(up), 1)
-    lm_head_ignore_forward_device(ex, dc, dd, dr, dl, ds, rows, Float32(-100.0))
-    lm_head_ignore_factor_device(ex, ds + 1, ds, du, rows)
-    ex.sync()
-    var head = List[Float32](length=2, fill=Float32(-1))
-    var loss = List[Float32](length=1, fill=Float32(-1))
-    ex.download(_p(loss), dl, 1)
-    ex.download(_p(head), ds, 2)
-    ex.download(_p(c.row_loss), dr, rows)
-    ex.download(_p(c.denom), dd, rows)
-    ex.sync()
-    var out: List[Float32] = [loss[0], head[0], head[1]]
-    for r in range(rows):  # small-loop(the check's rows)
-        out.append(c.row_loss[r])
-    for r in range(rows):  # small-loop(the check's rows)
-        out.append(c.denom[r])
-    _ = up^
-    return out^
+    """The same words by the device form. Lane native-fix (2026-12-08): the body sits under `comptime if not
+    CPU_COLUMN_BUILD` (as xneighbors_member_fold's `_device_case`): a non-generic def is compiled even when its only
+    call is in a comptime-false arm, and the device launches failed the CPU column's build with "target 'unknown' is
+    not supported by this build". The CPU column never calls it (test_lm_head_ignore_columns)."""
+    var words = List[Float32]()
+    comptime if not CPU_COLUMN_BUILD:
+        var c = _Case(which)
+        var rows = len(c.codes)
+        var ex = DeviceExec()
+        var dc = ex.alloc(rows)
+        var dr = ex.alloc(rows)
+        var dd = ex.alloc(rows)
+        var dl = ex.alloc(1)
+        var ds = ex.alloc(lmi_scratch_floats(rows))
+        var du = ex.alloc(1)
+        var up: List[Float32] = [3.0]
+        ex.upload(dc, _p(c.codes), rows)
+        ex.upload(dr, _p(c.row_loss), rows)
+        ex.upload(dd, _p(c.denom), rows)
+        ex.upload(du, _p(up), 1)
+        lm_head_ignore_forward_device(ex, dc, dd, dr, dl, ds, rows, Float32(-100.0))
+        lm_head_ignore_factor_device(ex, ds + 1, ds, du, rows)
+        ex.sync()
+        var head = List[Float32](length=2, fill=Float32(-1))
+        var loss = List[Float32](length=1, fill=Float32(-1))
+        ex.download(_p(loss), dl, 1)
+        ex.download(_p(head), ds, 2)
+        ex.download(_p(c.row_loss), dr, rows)
+        ex.download(_p(c.denom), dd, rows)
+        ex.sync()
+        words.append(loss[0])
+        words.append(head[0])
+        words.append(head[1])
+        for r in range(rows):  # small-loop(the check's rows)
+            words.append(c.row_loss[r])
+        for r in range(rows):  # small-loop(the check's rows)
+            words.append(c.denom[r])
+        _ = up^
+        _ = head^
+        _ = loss^
+    else:
+        _ = which
+        raise Error("lm_head_ignore: the device form is not built for the CPU column")
+    return words^
 
 
 def _expect(got: List[Float32], which: Int, what: String) raises:
