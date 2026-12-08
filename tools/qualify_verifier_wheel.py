@@ -1,6 +1,31 @@
 #!/usr/bin/env python3
-"""Qualify the installed verifier CLI on one exact wheel, outside the checkout."""
+"""Qualify the installed verifier CLI on one exact wheel, outside the checkout.
+
+THE CORE VERIFY (lane verify-in-core round 3, sub-lane S3; Andrew 2026-12-08: "MOVE EVERYTHING TO CORE AND RUN INSIDE
+CORE ... DO NOT USE OLD PYTHON ONLY CODE"). The installed package is the generated Python adapter over the core's C
+library (tools/ops/capi_wheel.py); `python -m mojolearn verify` hands the core the request and prints its answer
+(python_capi/mojolearn_capi/__main__.py; core/verify_documents.mojo). The jobs here run that CLI and admit what the core
+really prints:
+
+  coverage      `verify --coverage`: the adapter's `_coverage`, one line per row of the core's coverage listing
+                (core/core_verify.mojo verify_coverage_report: `digest D  fixture F  kind K  lane L  lanes N  name X
+                reference R  unlisted U  why W`, keys sorted) and the last line `coverage: N rows`; exit 0
+  verify-quick  `verify --quick --json`: THE EVIDENCE DOCUMENT (format mojolearn.core-verify-evidence.v1: provenance,
+                contract, selection, one cell per lane {lane, kind, outcome, digest, expected, text, ns}, counts,
+                verdict, exit); the outcome words MATCHED DIFFERS OWED REFUSED NOT_ON_COLUMN UNSTABLE; the exit codes
+                0 VERIFIED, 1 MISMATCH, 2 usage, 3 refused (a fast library), 4 CANNOT RUN, 5 NO REFERENCE. Exit 0, or
+                5 when every lane that did not match is OWED with its digest (no reference recorded yet: this gate
+                checks the CLI's honest answer and records the OWED lanes as unqualified)
+  self-test     `verify --tamper-test --json`: the core's tamper test (format
+                mojolearn.core-verify-evidence.v1-tamper-test: provenance, lanes [{lane, untouched, tampered, digest,
+                tampered_digest, caught}], passed); exit 0 only when every lane's untouched run MATCHED (or is OWED with
+                its digest) and its tampered run DIFFERS
+The old package's verify reports (cells per lane/fixture/part/side, IDENTICAL / DIVERGENT states, the models manifest
+mojolearn/verify_reference/models/models.json, the `sides` of a v2 self-test) are gone with that package (at
+838ad63a2e); nothing here reads them.
+"""
 import argparse
+from collections import Counter
 import hashlib
 import json
 import os
@@ -14,11 +39,21 @@ import zipfile
 COMMAND_TIMEOUT_SECONDS = 180  # Keep this standalone shipped runner dependency-free.
 
 
-#: wheel-name prefix -> distribution of the split Linux GPU plugins
-#: (bindings/mojolearn/gpu_plugins.py; spelled here because this driver ships
-#: alone to the box, stdlib only, with no checkout beside it).
+#: wheel-name prefix -> distribution of the split Linux GPU wheels (tools/ops/capi_wheel.py PROJECTS; spelled here
+#: because this driver ships alone to the box, stdlib only, with no checkout beside it).
 PLUGIN_DISTRIBUTIONS = {name.replace("-", "_"): name for name in (
     "mojolearn-nvidia", "mojolearn-amd")}  # the NVIDIA wheel carries its PTX set (2026-11-05)
+
+#: the core verify's words (core/verify_documents.mojo, core/verify_types.mojo VERIFY_OUTCOME_WORDS)
+EVIDENCE_FORMAT = "mojolearn.core-verify-evidence.v1"
+TAMPER_FORMAT = EVIDENCE_FORMAT + "-tamper-test"
+OUTCOMES = ("MATCHED", "DIFFERS", "OWED", "REFUSED", "NOT_ON_COLUMN", "UNSTABLE")
+COUNT_KEYS = {"MATCHED": "matched", "DIFFERS": "differs", "OWED": "owed", "REFUSED": "refused",
+              "NOT_ON_COLUMN": "not_on_column", "UNSTABLE": "unstable"}
+EXIT_VERIFIED, EXIT_MISMATCH, EXIT_CANNOT_RUN, EXIT_NO_REFERENCE = 0, 1, 4, 5
+#: the identical PTX column's library (tools/ops/capi_build.sh: mojolearn_core_<target>_<mode>)
+PTX_LIBRARY = "mojolearn_core_sm_80_identical"
+LIBRARY_RE = re.compile(r"^mojolearn_core(?:_(metal|sm_[0-9]+|gfx[0-9]+)_(identical|fast))?$")
 
 
 def require(condition, reason):
@@ -27,102 +62,76 @@ def require(condition, reason):
         raise AssertionError(reason)
 
 
-def _self_test_sides(doc):
-    """{side: row} of the sides a v2 self-test ran (2026-11-24: each side is
-    nudged on its own; a side this installation lacks reads ran=False)."""
-    require(doc.get("format") == "mojolearn.verify-tamper-test.v1", "unexpected tamper-test format")
-    return {side: row for side, row in doc["sides"].items() if row.get("ran")}
+def verdict_of(counts):
+    """core/verify_documents.mojo `verdict_of`: (verdict, exit) of a run's counts."""
+    if counts["differs"] + counts["unstable"] > 0:
+        return "MISMATCH", EXIT_MISMATCH
+    if counts["refused"] > 0:
+        return "CANNOT RUN", EXIT_CANNOT_RUN
+    if counts["owed"] > 0:
+        return "NO REFERENCE", EXIT_NO_REFERENCE
+    return "VERIFIED", EXIT_VERIFIED
 
 
-def _gpu_side_absent(doc):
-    """True when the report says this installation has no GPU side."""
-    return (doc.get("sides") or {}).get("gpu_available") is False
+def parse_coverage(text):
+    """The `verify --coverage` printout (the adapter's `_coverage`): {"rows": [{key: word}], "count": N}. A row's keys
+    are sorted and `why` (free text) is last, so each `key value` pair is split on the two-space separator."""
+    lines = [line for line in text.splitlines() if line.strip()]
+    require(lines, "verify --coverage printed nothing")
+    last = re.fullmatch(r"coverage: ([0-9]+) rows", lines[-1].strip())
+    require(last, "verify --coverage did not end with `coverage: N rows`")
+    rows = []
+    for line in lines[:-1]:
+        row = {}
+        for part in line.split("  "):
+            key, _, value = part.partition(" ")
+            row[key] = value
+        rows.append(row)
+    return {"rows": rows, "count": int(last[1])}
 
 
-def admit(kind, doc, models):
+def admit(kind, doc):
     if kind == "coverage":
-        require(doc["lanes"] and doc["cpu_execution_counts"]["declared"] > 0, "no CPU coverage declared")
-    elif kind == "self-test":
+        require(doc["count"] > 0 and len(doc["rows"]) == doc["count"], "coverage rows disagree with its count")
+        require(all({"name", "lane", "reference"} <= set(row) for row in doc["rows"]), "a coverage row lacks its words")
+        require(any(row["lane"] == "1" for row in doc["rows"]), "no estimator or function has a verify lane")
+        return
+    require(doc.get("provenance", {}).get("numeric_mode") == "identical", "the verify ran on a non-identical library")
+    if kind == "self-test":
+        require(doc.get("format") == TAMPER_FORMAT, "unexpected tamper-test format")
         require(doc["passed"] is True, "tamper test failed")
-        ran = _self_test_sides(doc)
-        require("cpu" in ran, "the self-test did not run its CPU side")
-        for side, row in ran.items():
-            require(row["clean"]["state"] == "IDENTICAL", (side, row["clean"]))
-            require(row["perturbed"]["state"] == "DIVERGENT", (side, row["perturbed"]))
-    else:
-        # A v2 report has one row per cell part PER SIDE (device="cpu" and
-        # device="gpu" in one process); the side is part of the key.
-        cells = {(r["lane"], r["fixture"], r["part"], r.get("side")): r for r in doc["cells"]}
-        require(len(cells) == len(doc["cells"]), "duplicate cell")
-        no_gpu = _gpu_side_absent(doc)
-
-        def absent_ok(row):  # the GPU side of an installation without one reads N/A, never a failure
-            return no_gpu and row.get("side") == "gpu" and row["state"] == "N/A"
-
-        if kind == "extended":
-            owed = [r for r in cells.values() if r["state"] == "OWED"]
-            require((doc["exit"], doc["verdict"]) == ((5, "INCOMPLETE") if owed else (0, "VERIFIED")),
-                    "extended verdict disagrees with the cells")
-            for row in cells.values():
-                require(row["state"] in ("IDENTICAL", "N/A", "OWED"), row)
-                if row["state"] == "OWED":
-                    require(row["part"] in ("batchgrad", "batchscale", "ragged", "rlpair"), row)
-                    require(row.get("error") is None and re.fullmatch("[0-9a-f]{16}", row["value"]), row)
-        else:
-            require(doc["exit"] == 0 and doc["verdict"] == "VERIFIED", "verification failed")
-        if kind == "models":
-            expected = {(f"portable:{m['lane']}", m["fixture"], part)
-                        for m in models for part in ("model", "batch")}
-            require(expected and {k[:3] for k in cells} == expected, "model cells differ from the manifest")
-            require({k[:3] for k in cells if k[3] in (None, "cpu")} == expected, "a model has no CPU-side row")
-            require(all(row["state"] == "IDENTICAL" or absent_ok(row) for row in cells.values()),
-                    "model cell failed")
-            require(doc["selection"]["models_only"] is True, "expected a models-only report")
-        else:
-            for part in ("train", "infer", "batch"):
-                rows = [r for k, r in cells.items() if k[:3] == ("knn", "base", part)]
-                require(any(r.get("side") in (None, "cpu") for r in rows), ("knn", "base", part, "no CPU side"))
-                if not all(r["state"] == "IDENTICAL" or absent_ok(r) for r in rows):
-                    raise AssertionError(("knn", "base", part, [(r.get("side"), r["state"]) for r in rows]))
-            if kind == "extended":
-                require({"batchgrad", "batchscale", "ragged", "rlpair"} <= {row["part"] for row in cells.values()},
-                        "extended batch checks are missing")
+        require(doc["lanes"], "the tamper test ran no lane")
+        for row in doc["lanes"]:
+            require(row["untouched"] in ("MATCHED", "OWED") and row["digest"], (row["lane"], "untouched", row))
+            require(row["tampered"] == "DIFFERS" and row["tampered_digest"] != row["digest"],
+                    (row["lane"], "tampered", row))
+            require(row["caught"] is True, (row["lane"], "not caught"))
+        return
+    require(kind == "verify-quick", kind)
+    require(doc.get("format") == EVIDENCE_FORMAT, "unexpected evidence format")
+    require(doc["selection"]["quick"] is True, "expected a --quick run")
+    cells = doc["cells"]
+    require(cells, "the verify ran no lane")
+    require(len({c["lane"] for c in cells}) == len(cells), "duplicate lane")
+    tally = Counter(c["outcome"] for c in cells)
+    require(set(tally) <= set(OUTCOMES), ("unknown outcome", sorted(set(tally) - set(OUTCOMES))))
+    counts = {COUNT_KEYS[w]: tally.get(w, 0) for w in OUTCOMES}
+    require(counts == {k: doc["counts"][k] for k in counts}, "counts disagree with the cells")
+    require((doc["verdict"], doc["exit"]) == verdict_of(counts), "verdict disagrees with the cells")
+    require(doc["exit"] in (EXIT_VERIFIED, EXIT_NO_REFERENCE), ("verification failed", doc["verdict"]))
+    for c in cells:
+        if c["outcome"] in ("MATCHED", "OWED"):
+            require(c["digest"], (c["lane"], "no digest"))
+        if c["outcome"] == "MATCHED":
+            require(c["digest"] == c["expected"], (c["lane"], "MATCHED with another reference"))
 
 
-EXPANDED_API_GUARD = """import hashlib,importlib,json,pathlib
-from mojolearn import _backend
-apis = {
-    'mojolearn.models': ['CausalLM', 'ParallelCausalLM'],
-    'mojolearn.parallel_ivf': ['DistributedIVFIndex'],
-    'mojolearn.parallel_model_selection': ['cross_val_score'],
-    'mojolearn.parallel_gaussian_process': ['fit_gaussian_process_classifier', 'predict_gaussian_process_classifier'],
-    'mojolearn.parallel_forecasting': ['predict_arima', 'forecast_arima', 'predict_exponential_smoothing', 'forecast_exponential_smoothing'],
-    'mojolearn.parallel_classical': ['fit_kmeans', 'fit_logistic', 'fit_svm', 'fit_gaussian_process', 'fit_arima', 'transform_rbf_sampler'],
-    'mojolearn.parallel_ensemble': ['fit_forest', 'fit_boosting', 'fit_isolation_forest', 'fit_ordered_rmse', 'fit_feature_freq', 'ParallelForestPredictor'],
-    'mojolearn.parallel_graph': ['fit_graph', 'transform_umap'],
-    'mojolearn.parallel_neighbors': ['ParallelQueries'],
-    'mojolearn.parallel_neighbors_reference': ['ReferenceShardedNeighbors'],
-    'mojolearn.parallel_preprocessing': ['fit_scaler', 'transform_scaler'],
-}
-for name, symbols in apis.items():
-    module = importlib.import_module(name)
-    for symbol in symbols:
-        if not callable(getattr(module, symbol, None)):
-            raise RuntimeError(name + '.' + symbol + ' is unavailable')
-native = _backend.binding('_mojolearn_ivf', 'identical')
-symbols = ['ivf_flat_partial_search', 'ivf_finalize_distances']
-for symbol in symbols:
-    if not callable(getattr(native, symbol, None)):
-        raise RuntimeError('rebuild IVF binding: missing ' + symbol)
-gbdt = _backend.binding('_mojolearn_gbdt', 'identical')
-if not callable(getattr(gbdt, 'gbdt_fit', None)):
-    raise RuntimeError('GBDT binding has no fit entry for cross-validation')
-gbdt_path = pathlib.Path(gbdt.__file__).resolve()
-path = pathlib.Path(native.__file__).resolve()
-print(json.dumps(dict(apis=apis, ivf_symbols=symbols, gbdt_symbols=['gbdt_fit'],
-                     gbdt_binding=str(gbdt_path), gbdt_sha256=hashlib.sha256(gbdt_path.read_bytes()).hexdigest(),
-                     binding=str(path),
-                     binding_sha256=hashlib.sha256(path.read_bytes()).hexdigest())))
+EXPANDED_API_GUARD = """import json,mojolearn
+names=list(mojolearn.estimator_names())
+if not names:
+    raise RuntimeError('the loaded core library describes no estimator')
+print(json.dumps(dict(library=mojolearn._runtime.LIBRARY_NAME,column=mojolearn.column(),estimators=len(names)),
+                 default=str))
 """
 
 
@@ -139,14 +148,16 @@ def expanded_checks(run, python, work, output, *, vendor, scope, devices=None):
                   multi_gpu='NOT_APPLICABLE' if vendor == 'metal' else 'OWED')
     if full:
         report['apis'] = run('expanded-api', [python, '-c', EXPANDED_API_GUARD], work, True)
+    # the core's verify-causal-lm (core/verify_lm_capture.mojo): --formats is one comma list, the comparison
+    # --compare-left / --compare-right; exit 0 when CAPTURED_UNQUALIFIED / NUMERICAL_MATCH_UNQUALIFIED
     for device in (('cpu', 'gpu') if full else ('cpu',)):
         run('loaded-lm-' + device, [python, '-m', 'mojolearn', 'verify-causal-lm',
-            '--device', device, '--formats', 'float32', 'bfloat16', 'int8',
+            '--device', device, '--formats', 'float32,bfloat16,int8',
             '--output', str(output / ('loaded-lm-' + device + '-capture.json'))], work)
     if full:
         run('loaded-lm-cpu-gpu-compare', [python, '-m', 'mojolearn', 'verify-causal-lm',
-            '--compare', str(output / 'loaded-lm-cpu-capture.json'),
-            str(output / 'loaded-lm-gpu-capture.json')], work)
+            '--compare-left', str(output / 'loaded-lm-cpu-capture.json'),
+            '--compare-right', str(output / 'loaded-lm-gpu-capture.json')], work)
     if devices:
         # The two-GPU checks ran tools/multi_gpu/verify_distributed.py, tools/multi_gpu/verify_parallel_cv.py and
         # `python -m mojolearn._verify_causal_lm --layer-devices`, all deleted with the old Python verify (at
@@ -156,76 +167,42 @@ def expanded_checks(run, python, work, output, *, vendor, scope, devices=None):
     return report
 
 
-INSTALLED_GUARD = """import json,pathlib,sys,mojolearn
-from mojolearn import _backend
+#: the installed adapter: where it lives, its version, and the core library it loaded (mojolearn.column(): device,
+#: vendor, numeric_mode, library; tools/ops/capi_wheel.py IMPORT_PROBE)
+INSTALLED_GUARD = """import json,pathlib,re,sys,mojolearn
 p=pathlib.Path(mojolearn.__file__).resolve()
 prefix=pathlib.Path(sys.prefix).resolve()
 if not p.is_relative_to(prefix) or 'site-packages' not in p.relative_to(prefix).parts:
     raise RuntimeError(f"qualification requires an installed package in this interpreter's site-packages: {p}")
 if mojolearn.__version__ != sys.argv[1]:
     raise RuntimeError(f"installed Mojolearn version {mojolearn.__version__} differs from {sys.argv[1]}")
-arch=_backend.gpu_arch()
-ptx=_backend.baseline_selection_receipt()
-if ptx is not None:
-    _backend.binding('_mojolearn', 'identical')
-    ptx=_backend.baseline_selection_receipt()
-print(json.dumps(dict(package=str(p),version=mojolearn.__version__,vendor=mojolearn.vendor(),
-                     gpu_arch=arch,gpu_plugin=_backend.gpu_plugin(),ptx_selection=ptx,
-                     ptx_payload_files=_backend.ptx_payload_files(),
-                     device_arch=_backend._device_arch('cuda')[0] if mojolearn.vendor()=='cuda' else None)))
+column=mojolearn.column()
+library=mojolearn._runtime.LIBRARY_NAME
+m=re.fullmatch(sys.argv[2],library)
+print(json.dumps(dict(package=str(p),version=mojolearn.__version__,library=library,column=column,
+                      vendor=column.get('vendor'),numeric_mode=column.get('numeric_mode'),
+                      gpu_arch=m.group(1) if m and m.group(1) not in (None,'metal') else None),default=str))
 """
 
 
-def admit_ptx_selection(installed, source_commit):
-    """Require the installed, source-bound PTX set, including a loaded binding."""
+def admit_ptx_selection(installed, source_commit=None):
+    """Require the identical PTX column: the adapter loaded the sm_80 identical library (the PTX set the NVIDIA wheel
+    carries for every NVIDIA GPU). `source_commit` is kept for the callers' signature: the C library's wheels record
+    no source commit, so the library's name and the wheel's bytes are the evidence."""
     if installed.get('vendor') != 'cuda' or installed.get('gpu_arch') != 'sm_80':
         raise AssertionError('PTX qualification requires the CUDA sm_80 set')
-    selection = installed.get('ptx_selection')
-    if not isinstance(selection, dict) or selection.get('schema') != 'mojolearn.ptx-selection.v2':
-        raise AssertionError('missing PTX selection receipt')
-    if (selection.get('selected') != 'ptx' or selection.get('code_format') != 'ptx'
-            or selection.get('arch') != 'sm_80' or selection.get('numeric_mode') != 'identical'):
-        raise AssertionError('identical PTX execution is required')
-    if not source_commit or selection.get('source_commit') != source_commit:
-        raise AssertionError('PTX source differs from the installed core')
-    if not re.fullmatch('[0-9a-f]{64}', str(selection.get('manifest_sha256'))):
-        raise AssertionError('missing PTX manifest digest')
-    payloads = installed.get('ptx_payload_files')
-    loaded = selection.get('loaded_files')
-    if not isinstance(payloads, dict) or not isinstance(loaded, list) or not loaded:
-        raise AssertionError('PTX binding load evidence is missing')
-    for row in loaded:
-        if (not isinstance(row, dict) or not isinstance(row.get('file'), str)
-                or not row['file'].startswith('identical/')
-                or not re.fullmatch('[0-9a-f]{64}', str(row.get('sha256')))
-                or payloads.get(row['file']) != row['sha256']):
-            raise AssertionError('loaded binding is outside the identical PTX manifest')
-    return selection
+    if installed.get('library') != PTX_LIBRARY or installed.get('numeric_mode') != 'identical':
+        raise AssertionError('identical PTX execution is required (loaded %s)' % installed.get('library'))
+    return dict(library=installed['library'], arch='sm_80', numeric_mode='identical')
 
 
-def ptx_smoke_device(installed, source_commit):
-    """The physical CUDA architecture proved by a PTX smoke, or None."""
-    device = installed.get('device_arch')
-    # The CUDA driver reports compute capability as sm_<major><minor>.
-    match = re.fullmatch(r'sm_([1-9][0-9]+)', device) if isinstance(device, str) else None
-    if not match or int(match[1]) < 80:
-        return None
+def ptx_smoke_device(installed, source_commit=None):
+    """The architecture a PTX smoke proved (sm_80, the PTX column's), or None."""
     try:
         admit_ptx_selection(installed, source_commit)
     except AssertionError:
         return None
-    return device
-
-
-def admit_ptx_bindings(doc, installed):
-    """Bind numerical workers to the identical PTX payload, not just a preflight."""
-    payloads = {digest for name, digest in installed['ptx_payload_files'].items()
-                if name.startswith('identical/')}
-    gpu = [row for row in doc.get('bindings', []) if row.get('kind') != 'host']
-    require(gpu and not doc.get('bindings_error'), 'missing numerical worker binding evidence')
-    require(all(row.get('sha256') in payloads for row in gpu),
-            'numerical worker loaded a binding outside the identical PTX payload')
-    return dict(bindings=len(gpu), sha256=sorted({row['sha256'] for row in gpu}))
+    return installed['gpu_arch']
 
 
 def runner(manifest, receipt, output):
@@ -269,11 +246,11 @@ def runner(manifest, receipt, output):
         if not json_output:
             return None
         text = path.read_text()
-        # The document starts at its first "{" line. Native library notices printed to
-        # stdout before it (0.8.63: RandomForest's "WARN: The number of bins ...") are kept
-        # beside the job's output, never parsed as or dropped from the evidence.
+        # The document starts at its first line opening with "{" (the core prints `--json` documents on one line).
+        # Native library notices printed to stdout before it are kept beside the job's output, never parsed as or
+        # dropped from the evidence.
         lines = text.splitlines(keepends=True)
-        start = next((i for i, line in enumerate(lines) if line.rstrip() == "{"), 0)
+        start = next((i for i, line in enumerate(lines) if line.lstrip().startswith("{")), 0)
         if start:
             (output / (name + ".stdout-noise.log")).write_text("".join(lines[:start]))
         return json.loads("".join(lines[start:]))
@@ -282,63 +259,51 @@ def runner(manifest, receipt, output):
 
 
 #: --no-identity-lanes: the jobs that execute identity lanes, dropped when the one column record ran them
-IDENTITY_LANE_JOBS = ("models", "extended", "self-test")
+IDENTITY_LANE_JOBS = ("verify-quick", "self-test")
 IDENTITY_RECORDED_ONCE = "recorded-once"
+#: the verify jobs: (flags after `verify`, whether stdout is a JSON document, the exits the job may end with)
+VERIFY_JOBS = {
+    "coverage": (["--coverage"], False, (0,)),
+    "verify-quick": (["--quick", "--json"], True, (EXIT_VERIFIED, EXIT_NO_REFERENCE)),
+    "self-test": (["--tamper-test", "--json"], True, (0,)),   # the job key is the release receipts'
+}
 
 
-def qualify_jobs(run, save, manifest, python, work, output, models, scope, devices, version):
+def qualify_jobs(run, save, manifest, python, work, output, scope, devices, version):
     """The smoke's jobs against an installed package: the same for a wheel
     installed here and for a package pip resolved from an index."""
-    manifest["installed"] = run("installed", [python, "-c", INSTALLED_GUARD, version], work, True)
+    manifest["installed"] = run("installed", [python, "-c", INSTALLED_GUARD, version, LIBRARY_RE.pattern], work, True)
     if manifest.get('require_ptx'):
-        admit_ptx_selection(manifest["installed"], manifest["source_commit"])
+        manifest["ptx_selection"] = admit_ptx_selection(manifest["installed"], manifest["source_commit"])
     save()
-    # Andrew 2026-10-10: identity runs ONCE; a mismatch is a bug to fix, never a
-    # reason to rerun. One fit per cell (--repeats 1), and the `batch` job is
-    # deleted: `extended` runs the same knn/base train, infer and batch cells
-    # (admit() requires IDENTICAL results) plus the batch checks.
-    commands = {
-        "coverage": ["--coverage"],
-        "models": ["--models-only", "--repeats", "1"],
-        "extended": ["--lanes", "knn", "--fixtures", "base", "--repeats", "1", "--batch-checks", "--no-models"],
-        "self-test": ["--tamper-test"],   # the job key is the release receipts'; the flag is --tamper-test
-    }
+    # Andrew 2026-10-10: identity runs ONCE; a mismatch is a bug to fix, never a reason to rerun (each lane once).
+    commands = dict(VERIFY_JOBS)
     if manifest.get("identity_lanes") == IDENTITY_RECORDED_ONCE:
-        # ONE EXECUTION OF THE IDENTITY LANES PER DEVICE CLASS (Andrew 2026-11-05, release.py
-        # --identity-on-wheels): the column record of these exact installed wheels (the old
-        # tools/identity_wheel_record.py, deleted; now the core verify's column) ran every lane; these three re-ran a
-        # subset of them.
-        commands = {name: flags for name, flags in commands.items() if name not in IDENTITY_LANE_JOBS}
+        # ONE EXECUTION OF THE IDENTITY LANES PER DEVICE CLASS (Andrew 2026-11-05): the core verify's column record of
+        # these exact installed wheels ran every lane; the quick run and the tamper test would re-run some of them
+        commands = {name: job for name, job in commands.items() if name not in IDENTITY_LANE_JOBS}
     if scope == 'cpu-only':
-        commands = {name: flags for name, flags in commands.items() if name in ('coverage', 'models')}
+        commands = {name: job for name, job in commands.items() if name in ('coverage', 'verify-quick')}
     manifest['expanded'] = expanded_checks(run, python, work, output,
         vendor=manifest['installed']['vendor'], scope=scope, devices=devices)
     save()
-    for kind, flags in commands.items():
-        doc = run(kind, [python, "-m", "mojolearn", "verify", *flags, "--json"], work, True,
-                  (0, 5) if kind == "extended" else (0,))
-        admit(kind, doc, models)
-        from collections import Counter
-        counts = manifest.setdefault("coverage_counts", {})
-        if kind == "models":
-            counts[kind] = dict(expected=len(models) * 2, completed=len(doc["cells"]),
-                                states=dict(Counter(row["state"] for row in doc["cells"])))
-        elif kind == "extended":
-            counts[kind] = dict(completed=len(doc["cells"]),
-                                states=dict(Counter(row["state"] for row in doc["cells"])))
-        elif kind == "self-test":
-            counts[kind] = {side: dict(controls=2, clean=row["clean"]["state"],
-                                       perturbed=row["perturbed"]["state"])
-                            for side, row in _self_test_sides(doc).items()}
+    counts = manifest.setdefault("coverage_counts", {})
+    for kind, (flags, is_json, exits) in commands.items():
+        doc = run(kind, [python, "-m", "mojolearn", "verify", *flags], work, is_json, exits)
+        if not is_json:
+            doc = parse_coverage((output / (kind + ".log")).read_text())
+        admit(kind, doc)
+        if kind == "coverage":
+            counts[kind] = dict(rows=doc["count"], with_lane=sum(r["lane"] == "1" for r in doc["rows"]),
+                                with_reference=sum(r["reference"] == "1" for r in doc["rows"]))
+        elif kind == "verify-quick":
+            counts[kind] = dict(lanes=len(doc["cells"]), verdict=doc["verdict"], exit=doc["exit"],
+                                outcomes=dict(Counter(c["outcome"] for c in doc["cells"])))
+            # This gate checks the CLI's honest answer; it does not qualify lanes lacking references.
+            manifest["unqualified_lanes"] = [c["lane"] for c in doc["cells"] if c["outcome"] == "OWED"]
         else:
-            counts[kind] = dict(lanes=len(doc["lanes"]), cpu_declared=doc["cpu_execution_counts"]["declared"])
+            counts[kind] = dict(lanes=len(doc["lanes"]), caught=sum(r["caught"] is True for r in doc["lanes"]))
         save()
-        if kind == "extended":
-            # This gate checks the CLI's honest incomplete result;
-            # it does not qualify properties lacking references.
-            manifest["unqualified_properties"] = [
-                dict(lane=r["lane"], fixture=r["fixture"], part=r["part"], state=r["state"])
-                for r in doc["cells"] if r["state"] == "OWED"]
 
 
 #: Run by the installed interpreter: where its mojolearn lives (without
@@ -355,13 +320,11 @@ print(json.dumps(dict(package=list(spec.submodule_search_locations)[0] if spec e
 
 def qualify_installed(parser, args):
     """--installed-python: the jobs of main() against the package already
-    installed for that interpreter (pip resolved it from an index). The
-    models manifest and the source commit are read from the installed
-    package, where the wheel carried them."""
+    installed for that interpreter (pip resolved it from an index)."""
     if args.multi_gpu_devices:
         parser.error('--installed-python runs the one-GPU smoke')
-    if args.expected_source_commit and not re.fullmatch('[0-9a-f]{40}', args.expected_source_commit):
-        parser.error('expected-source-commit must be a full lowercase SHA')
+    if args.expected_source_commit:
+        parser.error('--expected-source-commit: the C library\'s wheels record no source commit')
     python = str(args.installed_python)
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
@@ -391,18 +354,8 @@ def qualify_installed(parser, args):
             wrong.update({name: None for name in required - installed_names})
             if wrong:
                 raise RuntimeError(f"installed distributions not at {args.expected_version}: {wrong}")
-            package = Path(located["package"] or "")
-            models = json.loads((package / "verify_reference/models/models.json").read_text())["models"]
-            source_commit = (package / "identity_columns/COMMIT").read_text().strip()
-            if not re.fullmatch('[0-9a-f]{40}', source_commit):
-                raise RuntimeError('the installed package has no valid source commit')
-            manifest["source_commit"] = source_commit
-            if args.expected_source_commit and source_commit != args.expected_source_commit:
-                raise RuntimeError(f'the installed package records source commit {source_commit}, '
-                                   f'not {args.expected_source_commit}')
             run("dependencies", [python, "-m", "pip", "check"], work)
-            qualify_jobs(run, save, manifest, python, work, output, models, args.scope, None,
-                         args.expected_version)
+            qualify_jobs(run, save, manifest, python, work, output, args.scope, None, args.expected_version)
             manifest["status"] = "PASSED" if args.scope == "expanded" else "PASSED_CPU_ONLY"
     except Exception as exc:
         manifest.update(status="FAILED", reason=repr(exc))
@@ -426,34 +379,31 @@ def check_wheel_bytes(record):
 def main():
     if not __debug__:
         raise RuntimeError('qualification requires assertions enabled; Python -O is refused')
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("wheel", type=Path, nargs="?")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--python", default="python3.12")
     parser.add_argument("--wheelhouse", type=Path)
-    # THE SPLIT LINUX PACKAGES (bindings/mojolearn/gpu_plugins.py): the positional
-    # wheel is the core `mojolearn_core-*`, and each --plugin (mojolearn_nvidia-*.whl,
-    # mojolearn_amd-*.whl of the same version) is installed beside it in the
-    # same pip command. The receipt names every plugin by name and sha256, so
-    # tools/check_light_release.py can tie it to the plugin a release publishes.
+    # THE SPLIT LINUX PACKAGES (tools/ops/capi_wheel.py PROJECTS): the positional wheel is the core
+    # `mojolearn_core-*`, and each --plugin (mojolearn_nvidia-*.whl, mojolearn_amd-*.whl of the same version) is
+    # installed beside it in the same pip command. The receipt names every plugin by name and sha256.
     parser.add_argument("--plugin", type=Path, action="append", default=[],
                         help="a split GPU plugin wheel installed with the core (repeatable)")
     parser.add_argument('--scope', choices=('expanded', 'cpu-only'), default='expanded')
     parser.add_argument('--require-ptx', action='store_true',
-                        help='refuse unless the installed CUDA sm_80 PTX set actually loads; does not force the route')
+                        help='refuse unless the identical sm_80 (PTX) library is the one loaded; does not force it')
     parser.add_argument('--multi-gpu-devices', help='optional two distinct indices, e.g. 0,1')
-    parser.add_argument('--expected-source-commit', help='full commit recorded inside the candidate wheel')
-    # THE USER'S INSTALL, FROM THE INDEX (tools/index_release_check.py,
-    # release_wheel_smoke.sh --from-index): no wheel file; the package pip
-    # already resolved from TestPyPI or PyPI into this python's environment
-    # is qualified in place, with the same jobs. The receipt names the
-    # installed distributions instead of a wheel sha256.
+    parser.add_argument('--expected-source-commit',
+                        help='refused: the C library\'s wheels record no source commit (kept so a caller is told)')
+    # THE USER'S INSTALL, FROM THE INDEX: no wheel file; the package pip already resolved from TestPyPI or PyPI into
+    # this python's environment is qualified in place, with the same jobs. The receipt names the installed
+    # distributions instead of a wheel sha256.
     parser.add_argument('--installed-python', type=Path,
                         help='qualify the mojolearn already installed for this interpreter (no wheel, no install)')
     parser.add_argument('--expected-version', help='with --installed-python: the version that must be installed')
     parser.add_argument('--no-identity-lanes', action='store_true',
-                        help='drop the models, extended and self-test jobs: the one identity column record of '
-                             'these wheels ran their lanes (release.py --identity-on-wheels)')
+                        help='drop the verify-quick and self-test jobs: the core verify\'s column record of these '
+                             'wheels ran their lanes')
     args = parser.parse_args()
     if args.require_ptx and args.scope != 'expanded':
         parser.error('--require-ptx needs expanded GPU scope')
@@ -465,6 +415,8 @@ def main():
         return qualify_installed(parser, args)
     if not args.wheel:
         parser.error('a wheel is required (or --installed-python)')
+    if args.expected_source_commit:
+        parser.error('--expected-source-commit: the C library\'s wheels record no source commit')
     devices = None
     if args.multi_gpu_devices:
         try:
@@ -473,8 +425,6 @@ def main():
             parser.error('multi-gpu-devices must contain integer indices')
         if len(devices) != 2 or len(set(devices)) != 2 or min(devices) < 0 or args.scope != 'expanded':
             parser.error('two distinct nonnegative device indices require expanded scope')
-    if args.expected_source_commit and not re.fullmatch('[0-9a-f]{40}', args.expected_source_commit):
-        parser.error('expected-source-commit must be a full lowercase SHA')
     wheel, output = args.wheel.resolve(), args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     receipt = output / "results.json"
@@ -482,12 +432,11 @@ def main():
         parser.error("use a fresh output directory")
     digest = wheel_digest(wheel)
     with zipfile.ZipFile(wheel) as archive:
-        models = json.loads(archive.read("mojolearn/verify_reference/models/models.json"))["models"]
-        source_commit = archive.read('mojolearn/identity_columns/COMMIT').decode().strip()
-        if not re.fullmatch('[0-9a-f]{40}', source_commit):
-            parser.error('wheel has no valid packaged source commit')
-        if args.expected_source_commit and source_commit != args.expected_source_commit:
-            parser.error('wheel source commit differs from requested expanded candidate')
+        # the C library's wheel: the adapter and its core library (tools/ops/capi_wheel.py pack: mojolearn/lib/)
+        names = archive.namelist()
+        if "mojolearn/__main__.py" not in names or not any(n.startswith("mojolearn/lib/libmojolearn_core") for n in names):
+            parser.error(f"{wheel.name} is not a wheel of the C library's adapter (no mojolearn/__main__.py and "
+                         "mojolearn/lib/libmojolearn_core*)")
     plugins = []
     version = wheel.name.split("-")[1]
     for plugin in (p.resolve() for p in args.plugin):
@@ -500,7 +449,7 @@ def main():
         parser.error("one --plugin per distribution")
     manifest = dict(wheel=str(wheel), wheel_sha256=digest, status="INCOMPLETE", jobs=[],
                     **({"identity_lanes": IDENTITY_RECORDED_ONCE} if args.no_identity_lanes else {}),
-                    scope=args.scope, source_commit=source_commit, release_qualified=False,
+                    scope=args.scope, source_commit=None, release_qualified=False,
                     expanded=None, require_ptx=args.require_ptx)
     if plugins:
         manifest["plugins"] = plugins
@@ -515,8 +464,7 @@ def main():
             run("install", [python, "-m", "pip", "install", "--no-input", "--only-binary=:all:",
                             *offline, str(wheel), *[p["wheel"] for p in plugins], "numpy>=1.24"], work)
             run("dependencies", [python, "-m", "pip", "check"], work)
-            qualify_jobs(run, save, manifest, python, work, output, models, args.scope, devices,
-                         wheel.name.split("-")[1])
+            qualify_jobs(run, save, manifest, python, work, output, args.scope, devices, version)
             check_wheel_bytes(manifest)
             for plugin_record in plugins:
                 check_wheel_bytes(plugin_record)
