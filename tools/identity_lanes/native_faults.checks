@@ -1407,3 +1407,7 @@ checks/native_tests/c_smoke_fixes_check.mojo	transformer/sabotage/c_generate_ids
 # leftovers-b-stream-ids-shift: transformer/causal_member.mojo `lm_causal_stream_ids` copies GenerationStream.read's
 # ids from the second id on (every column); the read-equals-generate check of test_causal_lm_generate_and_stream_ids
 checks/native_tests/c_smoke_fixes_check.mojo	transformer/sabotage/c_stream_ids_shift.patch
+# leftovers-b-dropout-tensor-offset: training/generator_member.mojo `_dropout_tensor` draws a session tensor's dropout one
+# element later in the stream (every column); verify lane Generator.dropout_tensor (test_dropout_tensor_lane; MATCHED
+# once its reference is recorded)
+checks/native_tests/verify_lane_faults.mojo	training/sabotage/c_dropout_tensor_offset.patch	# column: cpu

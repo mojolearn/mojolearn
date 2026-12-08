@@ -146,5 +146,11 @@ def test_fit_output_lanes() raises:
         _matched(names[i])
 
 
+def test_dropout_tensor_lane() raises:
+    # lane leftovers-b (parity-main G15 W4 b): Generator.dropout of a session tensor (the device dropout's own path,
+    # training/generator_member.mojo `_tensor_draw`; arm training/sabotage/c_dropout_tensor_offset.patch)
+    _matched("Generator.dropout_tensor")
+
+
 def main() raises:
     TestSuite.discover_tests[__functions_in_module()]().run()
