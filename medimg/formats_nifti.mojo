@@ -30,6 +30,7 @@ CARE: once per file: one read, one inflate, one header parse; the voxel loop is 
 output rows (`host_parallelize`, row-independent: no task count moves a bit). State: none."""
 from std.math import isfinite, sqrt
 from std.memory import bitcast
+from std.os.path import isfile
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.tensor_view import shape_text
@@ -189,6 +190,9 @@ def _unknown(path: String) -> Error:
 def nifti_open(path: String) raises -> NiftiFile:
     """The file at `path` parsed (module note, READ); refused in nibabel's words."""
     var f = NiftiFile()
+    # nibabel.load: the file's existence first, then its type
+    if not isfile(path):
+        raise Error("FileNotFoundError: No such file or no access: '" + path + "'")
     var header_path = path.copy()
     var image_path = String("")
     if mi_ends_with(path, ".hdr") or mi_ends_with(path, ".hdr.gz"):

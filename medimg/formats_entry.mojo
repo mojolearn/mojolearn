@@ -521,6 +521,8 @@ def medimage_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
             var dtype = fn_text(a[_A_DTYPE], q[_Q_DTYPE_LEN])
             var description = fn_text(a[_A_DESCRIPTION], q[_Q_DESCRIPTION_LEN])
             if operation == _OP_WRITE_NIFTI:
+                if dtype.byte_length() == 0:
+                    dtype = String("float64")  # dtype=None: numpy's np.dtype(None), float64
                 handle = _write_nifti(q, a, like, target, dtype, String("path"))
             elif operation == _OP_WRITE_DICOM:
                 handle = _write_dicom(q, a, like, target, description, String("files"))
