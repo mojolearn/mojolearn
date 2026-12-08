@@ -137,6 +137,15 @@ comptime DA_BLOCK_ROTATIONS = MEMBER_BLOCK_FAMILY + 12
 comptime DA_BLOCK_SCALINGS = MEMBER_BLOCK_FAMILY + 13
 #: The family blocks (the scalars block is index 0 before them).
 comptime DA_BLOCKS = 14
+#: QDA's per-class LIST items, by NAME only (lane parity-main G04, 2026-12-08): origin/main's door published
+#: rotations_, scalings_ and covariance_ as Python LISTS of one array per class (bindings/prep_classify_native_door.mojo
+#: :1241-1254: d x d, d, d x d), as scikit-learn does. Item k of each is the export block
+#: DA_LIST_BASE + DA_LIST_STEP * k + part (part 0 rotations_, 1 scalings_, 2 covariance_): a view of row k of the
+#: stored classes x ... block (DA_BLOCK_ROTATIONS / _SCALINGS / _COV), no copy; the schema's "list" attributes
+#: (count_at SCALARS word 1, the classes) read them. Never in a MEMBER_BLOCK_BY_INDEX walk (the SAVE walk keeps the
+#: whole blocks). Far above every family block and every by-name block of the family.
+comptime DA_LIST_BASE = MEMBER_BLOCK_FAMILY + 8192
+comptime DA_LIST_STEP = 3
 
 #: Family queries of a PREDICT with MEMBER_FAMILY_QUERY in call.flags
 #: (call.block): the door's predict_log_proba (the scoring program's
@@ -731,6 +740,25 @@ def _export(slot: _Slot, call: _Call) raises:
             call[].dst = MemberMatrix(0, 0, 0)
         else:
             call[].dst = MemberMatrix(slot[].address(block), slot[].block_rows[index], slot[].block_cols[index])
+    elif block >= DA_LIST_BASE and slot[].kind() == DA_KIND_QDA:
+        # QDA's per-class list item (DA_LIST_BASE note): row `item` of the stored block as its own matrix, once per
+        # item read (no copy). An absent block (covariance_ without store_covariance) answers empty, as the whole
+        # block did.
+        var item = (block - DA_LIST_BASE) // DA_LIST_STEP
+        var part = (block - DA_LIST_BASE) % DA_LIST_STEP
+        var whole = DA_BLOCK_ROTATIONS if part == 0 else (DA_BLOCK_SCALINGS if part == 1 else DA_BLOCK_COV)
+        var index = whole - MEMBER_BLOCK_FAMILY
+        var rows = slot[].block_rows[index]
+        var cols = slot[].block_cols[index]
+        if len(slot[].blocks[index]) == 0 or cols == 0:
+            call[].dst = MemberMatrix(0, 0, 0)
+        elif item >= rows:
+            raise Error("member ABI: a " + estimator + " member has no class " + String(item) + " (it has "
+                        + String(rows) + ")")
+        else:
+            var d = slot[].block_cols[DA_BLOCK_SCALINGS - MEMBER_BLOCK_FAMILY]
+            var address = slot[].address(whole) + item * cols * 4  # float32 words: 4 bytes each
+            call[].dst = MemberMatrix(address, 1 if part == 1 else d, cols if part == 1 else d)
     else:
         raise Error("member ABI: a " + estimator + " member has no fitted block " + String(block))
     call[].block = block

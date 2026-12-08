@@ -53,8 +53,8 @@ radius_neighbors `indptr`, `indices` and `distances` (CSR: query i's neighbours 
 predict / predict_proba / score_samples `values`), each an export block of the holder after the call
 (PAR_BLOCK_DISTANCES / _INDICES / _VALUES / _INDPTR); the other methods write the caller's dst (and kneighbors' indices
 into the member's second output, call.y). `last_shards_` is PAR_BLOCK_SHARDS: int64 rows [lo, hi, device] of the last
-call (ReferenceShardedNeighbors: [query start, query end, reference start, reference end, device], the old
-diagnostic record's words).
+call (ReferenceShardedNeighbors: [query start, query end, reference start, reference end, reference bytes, device],
+the old diagnostic record's words in its key order).
 
 CARE: once per construction: the admissions, one copy of a snapshot (forest), the IVF plan and its parts' preparation
 (one export of the index); once per call: the admissions, the cache lookups (one lock each), the row blocks as views of
@@ -87,7 +87,7 @@ from core.parallel_plan_run import plan_indices_admit
 from core.parallel_shard_common_run import shard_bounds
 from core.parallel_shard_native_run import (
     reference_algorithm_admit, reference_k_admit, reference_cell_limit, reference_width, reference_block_k,
-    reference_merge_admit, shard_features_admit, ivf_parts_count, ivf_part_start, ivf_offsets_admit, ivf_queries_admit,
+    reference_merge_admit, reference_block_bytes, shard_features_admit, ivf_parts_count, ivf_part_start, ivf_offsets_admit, ivf_queries_admit,
     ivf_features_admit, ivf_merge_admit, ivf_cosine_finalize,
 )
 from core.result_store import ResultArray
@@ -125,6 +125,12 @@ comptime PAR_BLOCK_ESTIMATORS = MEMBER_BLOCK_FAMILY + 4
 #: lane p1b2: radius_neighbors' row starts (int32, n_queries + 1) and DistributedIVFIndex's `n_candidates_` (int32)
 comptime PAR_BLOCK_INDPTR = MEMBER_BLOCK_FAMILY + 5
 comptime PAR_BLOCK_CANDIDATES = MEMBER_BLOCK_FAMILY + 6
+#: lane parity-main G02: DistributedIVFIndex's search words as origin/main's holder mirrored them on the instance
+#: (bindings/parallel_shard_native_door.mojo `_ivf_from_index`: n_features_in_, n_neighbors, metric_code_): float64
+#: [n_features, n_neighbors, metric code], set once by from_index; and its `devices` (the NEW words' device indices,
+#: int64)
+comptime PAR_BLOCK_IVF_WORDS = MEMBER_BLOCK_FAMILY + 7
+comptime PAR_BLOCK_DEVICES = MEMBER_BLOCK_FAMILY + 8
 
 #: ParallelQueries.query (core/schema/parallel.json: op PREDICT, query PAR_QUERY_QUERY); its option words: [0] the
 #: method code (0 the estimator's first method, 1 kneighbors, 2 radius_neighbors, 3 predict, 4 predict_proba,
@@ -215,6 +221,7 @@ struct ParallelHolder(Movable):
     var metric: Int
     var k: Int
     var n_probes: Int
+    var ivf_words: List[Float64]  # PAR_BLOCK_IVF_WORDS: [n_features, n_neighbors, metric], set by from_index
 
     def __init__(out self, kind: Int, width: Int, ref_width: Int, var devices: List[Int]):
         self.kind = kind
@@ -243,6 +250,7 @@ struct ParallelHolder(Movable):
         self.metric = 0
         self.k = 0
         self.n_probes = 0
+        self.ivf_words = List[Float64]()
 
 
 comptime _HolderPtr = MutPointer[ParallelHolder, MutUntrackedOrigin]
@@ -856,9 +864,12 @@ def _reference(holder: _HolderPtr, operation: Int, call: _CallPtr) raises:
             shards.append(end)
             shards.append(ranges[2 * r])
             shards.append(ranges[2 * r + 1])
+            # lane parity-main G02: the old record's reference_bytes word (bindings/parallel_shard_native_door.mojo
+            # :1133, origin/main), before the device, as that record ordered its keys
+            shards.append(reference_block_bytes(ranges[2 * r], ranges[2 * r + 1], d))
             shards.append(holder[].devices[r % n_dev])
         first = end
-    _shards_keep(holder, shards, 5)
+    _shards_keep(holder, shards, 6)
     if query:
         _kneighbors_out(call, merged_d, merged_i, rows, k)
         return
@@ -1013,6 +1024,9 @@ def _ivf_shard(holder: _HolderPtr, entry: MemberStatePtr) raises:
     holder[].n_features = dim
     holder[].n_lists = n_lists
     holder[].metric = metric
+    # once per construction: the three search words origin/main's holder mirrored on the instance
+    var words: List[Float64] = [Float64(dim), Float64(holder[].k), Float64(metric)]
+    holder[].ivf_words = words^
     holder[].ivf_plan = entry[].plan.copy()
     var parts = ivf_parts_count(len(holder[].devices), n)
     var l1 = n_lists + 1
@@ -1254,14 +1268,29 @@ def _export(holder: _HolderPtr, call: _CallPtr) raises:
                                   holder[].indices.cols, holder[].indices.dtype)
         return
     if block == PAR_BLOCK_VALUES or block == PAR_BLOCK_CANDIDATES:
-        if block == PAR_BLOCK_CANDIDATES and (holder[].kind != PAR_KIND_IVF or holder[].values.rows == 0):
+        if block == PAR_BLOCK_CANDIDATES and holder[].kind != PAR_KIND_IVF:
             raise Error("AttributeError: 'DistributedIVFIndex' object has no attribute 'n_candidates_'")
+        if block == PAR_BLOCK_CANDIDATES and holder[].values.rows == 0:
+            # lane parity-main G02: before the first search origin/main's n_candidates_ is None
+            # (bindings/parallel_shard_native_door.mojo:1472): an empty block, the schema's none_sentinel reads None
+            call[].dst = MemberMatrix(0, 0, 0, MEMBER_I32)  # the schema's dtype, so the reader's dtype check passes
+            return
         call[].dst = MemberMatrix(Int(holder[].values.data.unsafe_ptr()), holder[].values.rows,
                                   holder[].values.cols, holder[].values.dtype)
         return
     if block == PAR_BLOCK_INDPTR:
         call[].dst = MemberMatrix(Int(holder[].indptr.data.unsafe_ptr()), holder[].indptr.rows,
                                   holder[].indptr.cols, holder[].indptr.dtype)
+        return
+    if block == PAR_BLOCK_IVF_WORDS:
+        # lane parity-main G02: n_features_in_ / n_neighbors / metric_code_ of a DistributedIVFIndex (a view, no copy)
+        if holder[].kind != PAR_KIND_IVF or len(holder[].ivf_words) != 3:
+            raise Error("AttributeError: '" + _kind_name(holder[].kind) + "' object has no attribute 'n_features_in_'")
+        call[].dst = MemberMatrix(Int(holder[].ivf_words.unsafe_ptr()), 1, 3, MEMBER_F64)
+        return
+    if block == PAR_BLOCK_DEVICES:
+        # the device indices (Int words: int64 on every 64-bit target), a view of the holder's own list
+        call[].dst = MemberMatrix(Int(holder[].devices.unsafe_ptr()), 1, len(holder[].devices), MEMBER_I64)
         return
     raise Error("ValueError: mojolearn core: " + _kind_name(holder[].kind) + " has no block " + String(block))
 

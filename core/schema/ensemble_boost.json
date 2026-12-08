@@ -247,7 +247,7 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self"},
-        {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]", "note": "the member answers ONE column for two classes (core/ensemble_member.mojo `_outputs_ada`); Python returns shape (n,) then (bindings/mojolearn/_trees_adaboost.py:139)"},
+        {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F64[n,t]", "note": "the member answers ONE column for two classes (core/ensemble_member.mojo `_outputs_ada`); \"[n,t]\" presents that one column as shape (n,) (core/member_present.mojo `member_present_rank_words`, y is a vector), as origin/main's door did (bindings/trees_public_boost_door.mojo:1878 `ada_decision_function`, k == 2 a vector); parity-main G20: was F64[n,c], an (n, 1) matrix"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "accuracy", "note": "_BoostClassifierScore.score (bindings/mojolearn/_trees_common.py:102)"}

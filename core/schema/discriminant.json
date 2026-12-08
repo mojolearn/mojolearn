@@ -669,24 +669,31 @@
         },
         {
           "name": "rotations_",
-          "block": "FAMILY+12",
-          "shape": "[k,d,d]",
+          "block": "FAMILY+8192",
+          "list": {"count_at": 1, "step": 3},
+          "shape": "[d,d]",
           "dtype": "F32",
-          "doc": "Per class, the eigenvectors of its covariance."
+          "note": "lane parity-main G04: a list of one array per class, as origin/main's door published it (bindings/prep_classify_native_door.mojo:1248-1253, Python.list of d x d) and scikit-learn; item k is the member's by-name block DA_LIST_BASE + 3 k (core/discriminant_member.mojo: row k of DA_BLOCK_ROTATIONS, a view), the count SCALARS word 1 (the classes). Was one [k,d,d] array.",
+          "doc": "Per class, the eigenvectors of its covariance (a list of arrays)."
         },
         {
           "name": "scalings_",
-          "block": "FAMILY+13",
-          "shape": "[k,d]",
+          "block": "FAMILY+8193",
+          "list": {"count_at": 1, "step": 3},
+          "shape": "[d]",
           "dtype": "F32",
-          "doc": "Per class, the variances along those eigenvectors."
+          "note": "lane parity-main G04: a list of one vector per class (origin/main bindings/prep_classify_native_door.mojo:1251-1254); item k is DA_LIST_BASE + 1 + 3 k, row k of DA_BLOCK_SCALINGS. Was one [k,d] array.",
+          "doc": "Per class, the variances along those eigenvectors (a list of arrays)."
         },
         {
           "name": "covariance_",
-          "block": "FAMILY+7",
-          "shape": "[k,d,d]",
+          "block": "FAMILY+8194",
+          "list": {"count_at": 1, "step": 3},
+          "when_word": {"at": 5, "in": [1]},
+          "shape": "[d,d]",
           "dtype": "F32",
-          "doc": "Per class covariance, when store_covariance=True."
+          "note": "lane parity-main G04: a list of one array per class (origin/main bindings/prep_classify_native_door.mojo:1241-1245); item k is DA_LIST_BASE + 2 + 3 k, row k of DA_BLOCK_COV (each item empty when store_covariance is False). Was one [k,d,d] array.",
+          "doc": "Per class covariance, when store_covariance=True (a list of arrays)."
         },
         {
           "name": "n_features_in_",

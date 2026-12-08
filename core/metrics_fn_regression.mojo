@@ -39,12 +39,13 @@ from core.metrics_reg_entry import (
 )
 from core.metrics_reg_run import (
     reg_check_weights, reg_check_custom, REG_R2, REG_MSE, REG_MAE, REG_RMSE, REG_MO_UNIFORM, REG_MO_RAW,
+    REG_MO_CUSTOM,
 )
 from core.metrics_fn_request import (
     FnWords, FnFloats, fn_companion,
-    FA_TRUE, FA_PRED, FA_WEIGHTS, FA_PROGRAM, FA_R2,
+    FA_TRUE, FA_PRED, FA_WEIGHTS, FA_PROGRAM, FA_R2, FA_MULTI,
     FI_N, FI_TRUE_DTYPE, FI_PRED_DTYPE, FI_FORM, FI_FLAGS, FI_AVERAGE, FI_PRED_ROWS, FI_TRUE_COLS, FI_PRED_COLS,
-    FI_TRUE_RANK, FI_PRED_RANK,
+    FI_TRUE_RANK, FI_PRED_RANK, FI_MULTI_COUNT,
     FF_ZD,
     FN_R2, FN_MSE, FN_MAE, FN_RMSE,
 )
@@ -178,10 +179,15 @@ def metrics_fn_regression(op: Int, a: FnWords, q: FnWords, f: FnFloats) raises -
     var flags = q[FI_FLAGS]
     if op == FN_R2 and q[FI_FORM] != 0:
         flags |= METRICS_REG_FLAG_FORCE_FINITE
+    # multioutput as array-like output weights (lane parity-main G01, as origin/main's door `_reg_new`): the weights
+    # lent at FA_MULTI with their count in FI_MULTI_COUNT (metrics.json `aux_counts`), handed to the regression
+    # entry's address 3 / ints[4], whose run refuses a count other than d in the door's words
+    var custom_at = a[FA_MULTI] if mo == REG_MO_CUSTOM else 0
+    var custom_count = q[FI_MULTI_COUNT] if mo == REG_MO_CUSTOM else 0
     var ra: Array[Int, METRICS_REG_ADDRESSES] = [
-        a[FA_TRUE], a[FA_PRED], a[FA_WEIGHTS], 0, Int(values.unsafe_ptr()), a[FA_PROGRAM], 0,
+        a[FA_TRUE], a[FA_PRED], a[FA_WEIGHTS], custom_at, Int(values.unsafe_ptr()), a[FA_PROGRAM], 0,
     ]
-    var rq: Array[Int, METRICS_REG_INTS] = [n, d, mo, flags, 0, d if raw else 1, -1, -1, -1]
+    var rq: Array[Int, METRICS_REG_INTS] = [n, d, mo, flags, custom_count, d if raw else 1, -1, -1, -1]
     var rf: Array[Float64, METRICS_REG_FLOATS] = [0.0]
     var warn = entry_ref_call(EntryRef(metrics_reg_entry_v1, 0), metric, Int(ra.unsafe_ptr()), METRICS_REG_ADDRESSES,
                               Int(rq.unsafe_ptr()), METRICS_REG_INTS, Int(rf.unsafe_ptr()), METRICS_REG_FLOATS)

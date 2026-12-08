@@ -375,6 +375,9 @@ comptime _BLOCK_MESSAGES = MEMBER_BLOCK_FAMILY + 7
 comptime _BLOCK_STEP = MEMBER_BLOCK_FAMILY + 45
 # lane M-XCL (pass 3): MiniBatchKMeans' `fit_loop_` of the last fit, kept across partial steps (by name only)
 comptime _BLOCK_FIT_LOOP = MEMBER_BLOCK_FAMILY + 48
+# parity-main G12: MiniBatchKMeans' `n_iter_` by name, SCALARS[2] as 1 x 1; absent (AttributeError) while only partial
+# steps ran (SCALARS[2] -1), as origin/main's partial_fit never set it (bindings/cluster_fit_public_native_pack.mojo:173-178)
+comptime _BLOCK_N_ITER = MEMBER_BLOCK_FAMILY + 49
 comptime _MB_STEP_WORDS = 9
 # The query kinds of the resident centers query (x_cluster/resident.mojo XC_RES_*).
 comptime _RES_PREDICT = 0
@@ -973,8 +976,15 @@ def _minibatch_partial_kept(slot: _Slot, call: _Call) raises:
     var high = 0
     var low = 0
     var since = 0
+    # n_steps_ / n_iter_ carried as the door's model carries them (origin/main bindings/cluster_fit_public_native_pack.mojo
+    # :173-178: n_steps_ = getattr(model, 'n_steps_', 0) + 1, n_iter_ untouched): a fit's values when one ran before,
+    # else 0 steps and n_iter_ -1, absent (parity-main G12: a first step after a fit restarted n_steps_ at 1 and
+    # n_iter_ read 0 with no fit)
     var prev_steps = 0.0
-    var prev_iter = 0.0
+    var prev_iter = -1.0
+    if len(slot[].scalars) >= 3:
+        prev_steps = slot[].scalars[1]
+        prev_iter = slot[].scalars[2]
     var head = 0  # the auxiliary words before the weights
     var aux = List[Float32]()
     if first:
@@ -1206,7 +1216,9 @@ def _optics_size(mode: Int, value: Float64, is_float: Bool, n: Int, name: String
     fraction from that same caller (as mode 1)."""
     if mode == 2:
         return Int(value)
-    if mode == 0:
+    # A float above 1 (mode 1 from the schema's float form) is a count, as origin/main's `_optics_size` read it
+    # (parity-main G12): an integral float in [2, n], else the count words. Mode 3 values are in (0, 1].
+    if mode == 0 or value > 1.0:
         if Float64(Int(value)) != value or value < 2.0 or value > Float64(n):
             raise Error(name + " must be no greater than the number of samples (" + String(n) + ") and >= 2, got "
                         + _optics_float(value, is_float))
@@ -2410,6 +2422,10 @@ def _export(slot: _Slot, call: _Call) raises:
         var words = len(slot[].fit_loop)
         call[].dst = MemberMatrix(Int(slot[].fit_loop.unsafe_ptr()) if words > 0 else 0, 1 if words > 0 else 0,
             words, MEMBER_F64)
+    elif block == _BLOCK_N_ITER and kind == _KIND_MINIBATCH:
+        if len(slot[].scalars) < 3 or slot[].scalars[2] < 0.0:
+            raise Error("AttributeError: 'MiniBatchKMeans' object has no attribute 'n_iter_'")
+        call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()) + 8 * 2, 1, 1, MEMBER_F64)
     elif block == _BLOCK_EXEMPLARS and kind == _KIND_AFFINITY:
         call[].dst = _i32_view(slot[].exemplars, 1, len(slot[].exemplars))
     elif block == _BLOCK_AFFINITY and kind == _KIND_AFFINITY:

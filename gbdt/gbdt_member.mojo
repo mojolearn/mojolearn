@@ -95,8 +95,9 @@ Fitted-state blocks (MEMBER_OP_EXPORT / MEMBER_OP_IMPORT), in index order:
   0 `MEMBER_BLOCK_FAMILY + 0` int32 1 x ceil(bytes / 4): the model text's
     UTF-8 bytes, four per word, little-endian, zero padded
   1 `MEMBER_BLOCK_FAMILY + 1` float64 1 x iterations: the learn loss curve
-  2 `MEMBER_BLOCK_SCALARS` float64 [features, approx_dim, n_classes (0 =
-    None), bias, best_iteration, stopped_early, learning_rate, text bytes,
+  2 `MEMBER_BLOCK_SCALARS` float64 [features, approx_dim, n_classes (an
+    export writes -1 for None, Python's n_classes_ None; an import reads
+    0 or -1 as None), bias, best_iteration, stopped_early, learning_rate, text bytes,
     boosting (0 Plain, 1 Ordered)]
   3 `MEMBER_BLOCK_FAMILY + 2` int64 1 x words: the category map
     (`category_map_`), 0 rows for a model fitted without cat_features
@@ -2910,7 +2911,10 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
                         + "(built from model text, not by GradientBoosting.save after a fit)")
         call[].dst = MemberMatrix(Int(slot[].imp.unsafe_ptr()), 1 if n > 0 else 0, n, MEMBER_F32)
     elif block == MEMBER_BLOCK_SCALARS:
-        slot[].x_scalars = [Float64(slot[].features), Float64(slot[].dim), Float64(slot[].classes), slot[].bias,
+        # (parity-main G09) n_classes None is -1 here, so the schema's none_negative answers Python's None
+        # (origin/main python/mojolearn/_gbdt_host.py: "n_classes_ : int or None"); an import reads it back as 0
+        var classes_word = Float64(slot[].classes) if slot[].classes > 0 else -1.0
+        slot[].x_scalars = [Float64(slot[].features), Float64(slot[].dim), classes_word, slot[].bias,
                             Float64(slot[].best_iteration), 1.0 if slot[].stopped_early else 0.0, slot[].rate,
                             Float64(_text_bytes(slot)), 1.0 if slot[].ordered else 0.0]
         call[].dst = MemberMatrix(Int(slot[].x_scalars.unsafe_ptr()), 1, _SCALARS, MEMBER_F64)
@@ -3101,7 +3105,7 @@ def _import[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         slot[].parse_ready = 0
     slot[].features = Int(slot[].x_scalars[0])
     slot[].dim = Int(slot[].x_scalars[1])
-    slot[].classes = Int(slot[].x_scalars[2])
+    slot[].classes = max(Int(slot[].x_scalars[2]), 0)  # -1 (an export's None) and 0 both mean None
     slot[].bias = slot[].x_scalars[3]
     slot[].best_iteration = Int(slot[].x_scalars[4])
     slot[].stopped_early = slot[].x_scalars[5] != 0.0

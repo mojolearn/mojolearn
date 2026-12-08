@@ -131,7 +131,7 @@
       "entry": {"table": "mojolearn.msel.cv.v1", "operation": 4, "host": "core/msel_cv_entry.mojo msel_cv_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 25, "floats": 2},
       "takes_estimator": true,
       "entry_result": true,
-      "result_object": true,
+      "note": "parity-main G09: no result_object, as origin/main's learning_curve (python/mojolearn/model_selection.py:1986) returns a plain tuple, (train_sizes_abs, train_scores, test_scores), plus (fit_times, score_times) only with return_times: the adapter's tuple of the present outputs; a result object held all five and broke the three-name unpacking.",
       "texts": [{"param": "scoring", "address": 3, "length": {"int": 8}}],
       "aux_counts": [{"address": 6, "count": {"int": 17}}],
       "aux_exact": [{"address": 6, "flag": {"int": 2}}],

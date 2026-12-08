@@ -407,6 +407,7 @@
           "name": "n_samples_seen_",
           "block": "SCALARS",
           "at": 1,
+          "as": "I64",
           "shape": "scalar",
           "dtype": "F64",
           "doc": "Number of rows processed."

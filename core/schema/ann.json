@@ -33,8 +33,8 @@
            {"name": "distances", "dtype": "F32", "shape": "[n,k]", "doc": "Approximate distances to the neighbors, ascending."},
            {"name": "indices", "dtype": "I32", "shape": "[n,k]", "positions": true, "doc": "Row ids of the neighbors (-1 in a padded slot)."}
          ],
-         "params": [
-           {"name": "filter", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn core C API: IVFPQIndex.search(filter=...) is not served yet: a boolean array keyword of a member method has no C form yet", "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "array|None", "doc": "One flag per indexed row; a row flagged False is never returned."}
+         "arrays": [
+           {"name": "filter", "role": "input", "dtypes": ["U8"], "rank": [1, 8], "optional": true, "note": "parity-main G05: origin/main's search(queries, filter=None) (python/mojolearn/_ann_ivf_pq.py:164); one byte per indexed row (a bool array's bytes); the member refuses any other rank, length or dtype in the door's words (core/neighbors_member.mojo `_ann_search_flags`)", "doc": "One flag per indexed row; a row flagged False is never returned."}
          ]}
       ],
       "attributes": [
@@ -79,8 +79,8 @@
            {"name": "distances", "dtype": "F32", "shape": "[n,k]", "doc": "Approximate distances to the neighbors, ascending."},
            {"name": "indices", "dtype": "I32", "shape": "[n,k]", "positions": true, "doc": "Row ids of the neighbors (-1 in a padded slot)."}
          ],
-         "params": [
-           {"name": "filter", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn core C API: IVFSQIndex.search(filter=...) is not served yet: a boolean array keyword of a member method has no C form yet", "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "array|None", "doc": "One flag per indexed row; a row flagged False is never returned."}
+         "arrays": [
+           {"name": "filter", "role": "input", "dtypes": ["U8"], "rank": [1, 8], "optional": true, "note": "parity-main G05: origin/main's search(queries, filter=None) (python/mojolearn/_ann_ivf_sq.py:142); one byte per indexed row (a bool array's bytes); the member refuses any other rank, length or dtype in the door's words (core/neighbors_member.mojo `_ann_search_flags`)", "doc": "One flag per indexed row; a row flagged False is never returned."}
          ]}
       ],
       "attributes": [
@@ -122,8 +122,8 @@
            {"name": "distances", "dtype": "F32", "shape": "[n,k]", "doc": "Approximate distances to the neighbors, ascending."},
            {"name": "indices", "dtype": "I32", "shape": "[n,k]", "positions": true, "doc": "Row ids of the neighbors (-1 in a padded slot)."}
          ],
-         "params": [
-           {"name": "filter", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn core C API: IVFRaBitQIndex.search(filter=...) is not served yet: a boolean array keyword of a member method has no C form yet", "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "array|None", "doc": "One flag per indexed row; a row flagged False is never returned."}
+         "arrays": [
+           {"name": "filter", "role": "input", "dtypes": ["U8"], "rank": [1, 8], "optional": true, "note": "parity-main G05: origin/main's search(queries, filter=None) (python/mojolearn/_ann_ivf_rabitq.py:132); one byte per indexed row (a bool array's bytes); the member refuses any other rank, length or dtype in the door's words (core/neighbors_member.mojo `_ann_search_flags`)", "doc": "One flag per indexed row; a row flagged False is never returned."}
          ]}
       ],
       "attributes": [
@@ -168,8 +168,8 @@
            {"name": "distances", "dtype": "F32", "shape": "[n,k]", "doc": "Approximate distances to the neighbors, ascending."},
            {"name": "indices", "dtype": "I32", "shape": "[n,k]", "positions": true, "doc": "Row ids of the neighbors."}
          ],
-         "params": [
-           {"name": "filter", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn core C API: CagraIndex.search(filter=...) is not served yet: a boolean array keyword of a member method has no C form yet", "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "array|None", "doc": "One flag per indexed row; a row flagged False is never returned."}
+         "arrays": [
+           {"name": "filter", "role": "input", "dtypes": ["U8"], "rank": [1, 8], "optional": true, "note": "parity-main G05: origin/main's search(queries, filter=None) (python/mojolearn/_ann_cagra.py:151); one byte per indexed row (a bool array's bytes); CAGRA searches itopk candidates and keeps the first n_neighbors allowed ones, as the door; the member refuses any other rank, length or dtype in the door's words (core/neighbors_member.mojo `_ann_search_flags`)", "doc": "One flag per indexed row; a row flagged False is never returned."}
          ]}
       ],
       "attributes": [
@@ -181,5 +181,5 @@
       ]
     }
   ],
-  "stages": "The build parameters at fit after X (fit_xy: Python reads them after admitting X, bindings/neighbors_ann_native_door.mojo), each an int that is not a bool, in the order the door reads them; their ranges (IVFPQIndex pq_dim, pq_bits, n_lists; the IVF kinds' n_lists in [1, n_samples]; IVFSQIndex's max_train_points_per_cluster) are the member's at fit (x_ann/ann_member_form.mojo `ann_member_fit`, the door's typed checks). The search parameters at the call stage (Python reads them at each search: an exact int), their ranges the member's at the search (`ann_member_search`). A search filter is refused in words on the C path."
+  "stages": "The build parameters at fit after X (fit_xy: Python reads them after admitting X, bindings/neighbors_ann_native_door.mojo), each an int that is not a bool, in the order the door reads them; their ranges (IVFPQIndex pq_dim, pq_bits, n_lists; the IVF kinds' n_lists in [1, n_samples]; IVFSQIndex's max_train_points_per_cluster) are the member's at fit (x_ann/ann_member_form.mojo `ann_member_fit`, the door's typed checks). The search parameters at the call stage (Python reads them at each search: an exact int), their ranges the member's at the search (`ann_member_search`). A search filter is the search's optional array (parity-main G05), checked by the member at the search in the door's words."
 }

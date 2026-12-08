@@ -91,8 +91,8 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "class_codes"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]"},
-        {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F64[n,k]"},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "F64"}
+        {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F64[n,t]", "note": "parity-main G10: the member answers ONE column for two classes (gbdt/dart_member.mojo OUTPUTS: out_cols 1 unless classes > 2); \"[n,t]\" presents it as shape (n,) (core/member_present.mojo `member_present_rank_words`, y is a vector), as origin/main's docstring and door did (python/mojolearn/_trees_dart.py:310-316: (n_samples,) for two classes, (n_samples, n_classes) otherwise); was F64[n,k], an (n, 1) matrix"},
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "F64", "score": "member_or_accuracy", "note": "parity-main G10: origin/main's score(X, y, sample_weight=None) (python/mojolearn/_trees_common.py:102 _BoostClassifierScore.score, the native predict and weighted accuracy); without sample_weight the member's own SCORE as before, with it the core's PREDICT then weighted accuracy (core/member_host_door.mojo SCHEMA_SCORE_MEMBER_OR_ACCURACY); was X, y only"}
       ],
       "attributes": [
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in `fit`."},

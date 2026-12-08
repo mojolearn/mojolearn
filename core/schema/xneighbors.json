@@ -29,12 +29,15 @@
         },
         {
           "name": "priors",
-          "type": "enum",
+          "type": "union",
           "default": "uniform",
-          "pack": {"word": 2},
-          "spellings": {"empirical": 0, "uniform": 1},
-          "kind_texts": ["", "", "", "", "", "NotImplementedError: mojolearn core C API: priors as an array is not supported yet (the door packs its values from word 6; its rank and size checks: 'mojolearn: priors must be 1-D, got {ndim}-D', 'priors must have one entry per class')", "NotImplementedError: mojolearn core C API: priors as an array is not supported yet (the door packs its values from word 6; its rank and size checks: 'mojolearn: priors must be 1-D, got {ndim}-D', 'priors must have one entry per class')"],
-          "note": "FILE FIX array_into {code 2, words_from 6, ndim_text, size_text}: an array of priors (code 2, its values from word 6) is a value the C path does not pack yet: its NUMBERS / ARRAY kind texts refuse it (pass 2 adds the array form and its pack).",
+          "pack": {"words": 6},
+          "forms": [
+            {"accept": "spelling", "spellings": {"empirical": 0, "uniform": 1}, "words": {"2": "code"}},
+            {"accept": "array", "words": {"2": 2}}
+          ],
+          "kind_texts": ["", "", "", "", "", "", ""],
+          "note": "parity-main G15 (pass 2): an array of priors is served again, as origin/main's door (bindings/member_xneighbors_boundary_door.mojo:633-660): word 2 = NC_PRIORS_GIVEN 2 and the values as float64 words from word 6 (pack words 6: core/member_schema.mojo `_array_pack` SCHEMA_PACK_WORDS writes element k at word 6 + k, `_put_at` grows the words), which the member reads to the end of the NEW words (core/xneighbors_member.mojo:1049); the class-count check ('priors must have one entry per class') and the normalization are the member's at fit. Left: a 2-D priors array reaches the member's size check instead of the door's 'mojolearn: priors must be 1-D, got {ndim}-D' (the reader's ndim_text refuses vectors only).",
           "stage": "fit_data",
           "value": "str|array",
           "doc": "Class priors: 'uniform', 'empirical' or one value per class."

@@ -49,9 +49,9 @@ So the plan of a fit is minted by that fit, as the Python door mints it at each 
 fit there): `meta_search_renew` makes the fit's state from it and the entry's member fit then runs on that state. One
 NEW and one FREE of a META state per fit (a handful of metadata calls), never per candidate, fold or row.
 
-C_PENDING (refused in words, never silently different; each with its owed work and owner, RESULT "c_pending"): a
-dict of make_scorer specifications (a named ESTIMATOR_LIST `scoring`; ONE specification is served, audit-p3-f8's
-MERGE NOTE); a nested `a__b` key in a grid over a meta-estimator base (a grid over its OWN parameters is served,
+C_PENDING (refused in words, never silently different; each with its owed work and owner, RESULT "c_pending"): (a
+dict of make_scorer specifications, a named ESTIMATOR_LIST `scoring`, is served since parity-main G17: each entry
+resolved as one specification, its key the result suffix and refit name); a nested `a__b` key in a grid over a meta-estimator base (a grid over its OWN parameters is served,
 audit-p3-e0b: `_meta_candidate` re-admits the META per candidate from its nested handles, which must be live at the
 search's fit); a named scorer over a multi-output CLASSIFIER (per-output
 label words); best_estimator_ of a META base (a whole META state's import); scorer_ (a scorer object; the names are
@@ -179,9 +179,6 @@ comptime _OWN_MEMBER = 2
 comptime _SCORER_SEPARATOR = "\x1f"
 #: The C ABI's words for what the C path does not serve yet (each names its owed work; RESULT "c_pending").
 comptime _PENDING = "NotImplementedError: mojolearn core C API: "
-comptime _SPEC_SCORER_PENDING = (_PENDING + "a dict of make_scorer specifications as `scoring` is not served yet "
-    + "(owed: each entry's row and options, core/msel_scorer_spec.mojo `msel_scorer_spec_resolve`, beside its key as "
-    + "the result suffix); pass one specification, a scorer name, several names joined by chr(31), or None")
 comptime _META_GRID_PENDING = (_PENDING + "a nested 'a__b' key in a parameter grid over a meta-estimator base is "
     + "not served yet (owed: the nested estimator re-made from its record's values with the key set, then the "
     + "meta-estimator re-admitted over it, core/meta_admit_search.mojo `_meta_candidate`; audit-p3-e0b); grid the "
@@ -351,7 +348,10 @@ struct _Settings(Movable):
     var names: List[String]      # the scorer names, one of each, in the caller's order (empty: scoring None)
     var spec_opts: List[MselScorerOptions]   # a make_scorer spec's options, by name index (lane F8)
     var spec_decision: List[Int]             # its dual row's response: -1 the class's, 0 proba, 1 decision
-    var many: Bool              # a multi-metric scoring (several names, or a list of one)
+    # parity-main G17: a DICT of make_scorer specifications (scikit-learn's scoring={name: scorer}): each entry's
+    # key, by name index (the result suffix and the refit name); empty: the names are the keys
+    var keys: List[String]
+    var many: Bool             # a multi-metric scoring (several names, or a list of one)
     var refit_false: Bool
     var refit_scorer: Int
     var tolerate: Bool           # a numeric error_score
@@ -374,6 +374,7 @@ struct _Settings(Movable):
         self.names = List[String]()
         self.spec_opts = List[MselScorerOptions]()
         self.spec_decision = List[Int]()
+        self.keys = List[String]()
         self.many = False
         self.refit_false = False
         self.refit_scorer = 0
@@ -397,7 +398,7 @@ def _scorer_names(e: SchemaEstimator, scoring: SchemaValue, mut settings: _Setti
     several names (D5: one TEXT joined by chr(31); a list of one name ends with the separator), one of each in the
     caller's order; an empty multi-metric scoring is refused in scikit-learn's words (`msel_empty_scoring_words`).
     One make_scorer specification is served (lane F8's SPEC state, its row and options read once per fit); a dict of
-    them is c_pending (module note). (Audit p3-e1c: the parameter was named `out`, a reserved
+    them is a multi-metric scoring keyed by the dict's keys (parity-main G17). (Audit p3-e1c: the parameter was named `out`, a reserved
     word that fails the build, AGENTS.md part 6.)"""
     if scoring.kind == SCHEMA_VALUE_NONE:
         return
@@ -409,7 +410,22 @@ def _scorer_names(e: SchemaEstimator, scoring: SchemaValue, mut settings: _Setti
         settings.spec_decision.append(resolved.decision)
         return
     if scoring.kind == SCHEMA_VALUE_ESTIMATOR_LIST:
-        raise Error(_SPEC_SCORER_PENDING)
+        # parity-main G17: A DICT OF make_scorer SPECIFICATIONS (origin/main python/mojolearn/model_selection.py:1785
+        # `scoring : ... dict`; was refused as c_pending): a multi-metric scoring, each entry's row and options
+        # resolved once per fit as the one-specification branch above, its key the result suffix and refit name
+        if len(scoring.handles) == 0:
+            raise Error(msel_empty_scoring_words(True, String("{}")))
+        settings.many = True
+        for k in range(len(scoring.handles)):  # small-loop(the dict's scorers, once per fit)
+            var resolved = msel_scorer_spec_resolve(msel_scorer_spec_of_handle(Int(scoring.handles[k])))
+            settings.names.append(resolved.name.copy())
+            settings.spec_opts.append(resolved.opts)
+            settings.spec_decision.append(resolved.decision)
+            if k < len(scoring.keys):
+                settings.keys.append(scoring.keys[k].copy())
+            else:
+                settings.keys.append(String(k))
+        return
     if scoring.kind != SCHEMA_VALUE_TEXT:
         raise Error("TypeError: mojolearn core C API: " + e.name + "'s scoring is a scorer name, several names "
             + "joined by chr(31), or None, got " + schema_text_repr(scoring))
@@ -487,7 +503,11 @@ def _settings(e: SchemaEstimator, record: MemberSchemaRecord) raises -> _Setting
         out.refit_scorer = -1
         if refit.kind == SCHEMA_VALUE_TEXT:
             for j in range(len(out.names)):  # small-loop(the scorer names)
-                if out.names[j] == refit.text:
+                # a dict scoring's refit names its KEY (parity-main G17)
+                if j < len(out.keys):
+                    if out.keys[j] == refit.text:
+                        out.refit_scorer = j
+                elif out.names[j] == refit.text:
                     out.refit_scorer = j
         if out.refit_scorer < 0:
             # the door's words exactly (bindings/member_ensemble_boundary_door.mojo:4171: no class word)
@@ -1631,7 +1651,13 @@ def meta_search_attribute(entry: MemberStatePtr, name: String) raises -> List[Re
         out.append(_i64_array("param_" + keys[q], picks, 1))
     ref w = fitted.words
     for j in range(tables):  # small-loop(the scorers' tables, in their order)
-        var suffix = ("_" + settings_names.names[j]) if many else String("")
+        var suffix = String("")
+        if many:
+            # a dict scoring's suffix is its key (parity-main G17), else the scorer name
+            if j < len(settings_names.keys):
+                suffix = "_" + settings_names.keys[j]
+            else:
+                suffix = "_" + settings_names.names[j]
         var at = META_SEARCH_HEAD + j * per
         for f in range(folds):  # driver-loop: over the folds (one column each)
             var column = List[Float64](capacity=m)
@@ -1724,6 +1750,14 @@ def _scorer_states(e: SchemaEstimator, scoring: SchemaValue, settings: _Settings
             msel_scorer_spec_values(msel_scorer_spec_of_handle(Int(scoring.handles[0])), keys, values)
             handles.append(meta_named_state(index, keys, values))
             families.append(MEMBER_FAMILY_SPLIT)
+        elif scoring.kind == SCHEMA_VALUE_ESTIMATOR_LIST:
+            # parity-main G17: a dict of specifications: one new state of each entry's values, in the dict's order
+            for k in range(len(scoring.handles)):  # small-loop(the dict's scorers, once per read)
+                var keys = List[String]()
+                var values = List[SchemaValue]()
+                msel_scorer_spec_values(msel_scorer_spec_of_handle(Int(scoring.handles[k])), keys, values)
+                handles.append(meta_named_state(index, keys, values))
+                families.append(MEMBER_FAMILY_SPLIT)
         else:
             for j in range(len(settings.names)):  # small-loop(the scorer names, once per read)
                 var keys = List[String]()

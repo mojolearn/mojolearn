@@ -193,7 +193,7 @@
           "pack": {
             "fit_option": 1
           },
-          "note": "lane M-TREES: 'balanced' is fit option word 1 (core/forest_member_run.mojo FM_OPTION_CLASS_WEIGHT), no longer ET slot 16: a class-weighted ExtraTrees fit always carries its class weights as row weights, so the fit's request clears slot 16 (core/forest_config_run.mojo `forest_request` `unweighted`, the door's rule); the member makes the rows from the fit's codes (core/forest_class_weight.mojo). A dict stays refused on the C path in the reader's words (R1's C5).",
+          "note": "lane M-TREES: 'balanced' is fit option word 1 (core/forest_member_run.mojo FM_OPTION_CLASS_WEIGHT), no longer ET slot 16: a class-weighted ExtraTrees fit always carries its class weights as row weights, so the fit's request clears slot 16 (core/forest_config_run.mojo `forest_request` `unweighted`, the door's rule); the member makes the rows from the fit's codes (core/forest_class_weight.mojo). A dict packs FOREST_CW_DICT at the same option word and its keys are matched to the fit's classes at the fit (core/member_schema.mojo `_enum`, core/member_host_door.mojo `_class_weight_table`; parity-main G19: served, as origin/main).",
           "spellings": {
             "balanced": 1
           },
@@ -533,7 +533,7 @@
           "inputs": [
             "X:F32[n,d]"
           ],
-          "output": "F32[n,c]"
+          "output": "F64[n,c]"
         },
         {
           "name": "score",

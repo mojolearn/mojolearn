@@ -107,6 +107,9 @@ Serial by nature: one member operation per call; the member's RUN, the admission
 (core/host_finite_scan.mojo), the casts and the output writes are split over the host's cores inside.
 """
 from core.member_abi import MEMBER_SEEDS_LENT
+from core.member_abi import MEMBER_CW_GIVEN  # parity-main G19: an XLinear classifier's dict class_weight table
+from core.member_families import MEMBER_FAMILY_XLINEAR
+from core.member_schema_types import SCHEMA_UNION, SCHEMA_PACK_WORD
 from core.member_result import member_result_array, member_result_labels, member_result_text_labels
 from core.member_present import member_present_text_coded  # lane core-labels-out (NOT_IN_CORE rows 5-6)
 from core.member_schema_types import SCHEMA_ROLE_CLASS_CODES, SCHEMA_SPARSE_OUTPUT_SAME
@@ -872,39 +875,7 @@ def _class_weight_table(e: SchemaEstimator, readv: SchemaGiven, fit_classes: Lis
         ref p = e.params[j]
         if p.pack != SCHEMA_PACK_FIT_OPTION or j >= len(readv.finals) or readv.finals[j].kind != SCHEMA_VALUE_DICT:
             continue
-        ref value = readv.finals[j]
-        var coded = not labelled or len(fit_classes) == 0
-        # the fit's classes (a copy of a handful of words, once per fit given a dict class_weight only)
-        var table = fit_classes[0].copy() if not coded else MemberLabels(MEMBER_F64, List[UInt64]())
-        var n = len(value.keys) if len(value.keys) > 0 else len(value.numbers) // 2
-        var first = 0 if len(value.keys) > 0 else n
-        var weights = List[Float64](length=count, fill=1.0)
-        var named = List[Bool](length=count, fill=False)
-        var unknown = 0
-        for key in range(n):  # small-loop(the dict's keys, once per fit)
-            var found = False
-            for c in range(count):  # small-loop(the fit's classes)
-                if _cw_key_is(value, key, table, c, coded):
-                    weights[c] = value.numbers[first + key]
-                    named[c] = True
-                    found = True
-                    break
-            if not found:
-                unknown += 1
-        var unweighted = 0
-        for c in range(count):  # small-loop(the fit's classes)
-            if not named[c]:
-                unweighted += 1
-        if class_weight_dict_refused(unknown, unweighted):
-            var listed = String("[")
-            var shown = 0
-            for c in range(count):  # small-loop(the unweighted classes, refusal words only)
-                if not named[c]:
-                    listed += (", " if shown > 0 else "") + _cw_class_repr(table, c, coded)
-                    shown += 1
-            # the door's words (bindings/class_weight_absent_unpack.mojo, scikit-learn's ValueError) with Python's exception
-            # class first, as every core refusal carries it (decision (n); lane audit-wire for audit-lack W-D)
-            raise Error("ValueError: " + class_weight_absent_words(listed + "]"))
+        var weights = _cw_match(readv.finals[j], fit_classes, labelled, count)
         var all_one = True
         for c in range(count):  # small-loop(the fit's classes)
             all_one = all_one and weights[c] == 1.0
@@ -915,8 +886,70 @@ def _class_weight_table(e: SchemaEstimator, readv: SchemaGiven, fit_classes: Lis
         options[at + 1] = 1.0 if all_one else 0.0
         for c in range(count):  # small-loop(the fit's classes)
             options[at + 2 + c] = weights[c]
-        _ = table.dtype  # read through its address by `_cw_key_is` above
         return
+
+
+def _cw_match(value: SchemaValue, fit_classes: List[MemberLabels], labelled: Bool, count: Int) raises -> List[Float64]:
+    """A DICT class_weight's weights in THIS fit's class order (moved out of `_class_weight_table`, parity-main G19,
+    unchanged): the dict's keys matched to the fit's `count` classes (the encoded labels `fit_classes` of a labelled
+    fit, else codes 0 .. count-1), as bindings/class_weight_boundary_unpack.mojo:64-100 matches them: a class no key
+    names weighs 1.0; a key naming no class is refused only when some class is left unweighted
+    (core/class_weight_plan.mojo `class_weight_dict_refused`, scikit-learn's words). Once per fit given a dict only."""
+    var coded = not labelled or len(fit_classes) == 0
+    # the fit's classes (a copy of a handful of words, once per fit given a dict class_weight only)
+    var table = fit_classes[0].copy() if not coded else MemberLabels(MEMBER_F64, List[UInt64]())
+    var n = len(value.keys) if len(value.keys) > 0 else len(value.numbers) // 2
+    var first = 0 if len(value.keys) > 0 else n
+    var weights = List[Float64](length=count, fill=1.0)
+    var named = List[Bool](length=count, fill=False)
+    var unknown = 0
+    for key in range(n):  # small-loop(the dict's keys, once per fit)
+        var found = False
+        for c in range(count):  # small-loop(the fit's classes)
+            if _cw_key_is(value, key, table, c, coded):
+                weights[c] = value.numbers[first + key]
+                named[c] = True
+                found = True
+                break
+        if not found:
+            unknown += 1
+    var unweighted = 0
+    for c in range(count):  # small-loop(the fit's classes)
+        if not named[c]:
+            unweighted += 1
+    if class_weight_dict_refused(unknown, unweighted):
+        var listed = String("[")
+        var shown = 0
+        for c in range(count):  # small-loop(the unweighted classes, refusal words only)
+            if not named[c]:
+                listed += (", " if shown > 0 else "") + _cw_class_repr(table, c, coded)
+                shown += 1
+        # the door's words (bindings/class_weight_absent_unpack.mojo, scikit-learn's ValueError) with Python's exception
+        # class first, as every core refusal carries it (decision (n); lane audit-wire for audit-lack W-D)
+        raise Error("ValueError: " + class_weight_absent_words(listed + "]"))
+    _ = table.dtype  # read through its address by `_cw_key_is` above
+    return weights^
+
+
+def _class_weight_given(e: SchemaEstimator, readv: SchemaGiven, fit_classes: List[MemberLabels], labelled: Bool,
+                        count: Int, mut given: List[Float32]) raises -> Bool:
+    """A DICT class_weight of a member that reads its table as MEMBER_CW_GIVEN (parity-main G19: the XLinear
+    classifiers RidgeClassifier and LogisticRegressionCV, core/xlinear_member.mojo `_fit` / `_logcv_fit`; origin/main's
+    door handed the same table, bindings/member_xlinear_boundary_door.mojo:2560-2594): a union param packed at a word
+    whose final is a dict (the reader packs nothing for it, core/member_schema.mojo `_union`), its weights matched to
+    THIS fit's classes (`_cw_match`) as `count` float32 words in `given`. True when there is one. One pass over the
+    params per fit of such a family; the table only for a state given a dict."""
+    for j in range(len(e.params)):  # small-loop(the estimator's parameters, once per fit)
+        ref p = e.params[j]
+        if (p.reads != SCHEMA_UNION or p.pack != SCHEMA_PACK_WORD or j >= len(readv.finals)
+                or readv.finals[j].kind != SCHEMA_VALUE_DICT):
+            continue
+        var weights = _cw_match(readv.finals[j], fit_classes, labelled, count)
+        given = List[Float32](capacity=count)
+        for c in range(count):  # small-loop(the fit's classes)
+            given.append(Float32(weights[c]))
+        return True
+    return False
 
 
 def _partial_table_kept(mut classes: List[MemberLabels], mut kept: MemberFitKept):
@@ -1288,6 +1321,14 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             _class_weight_table(e, named_read, record.labels, labels, call.classes, options)
         else:
             _class_weight_table(e, named_read, classes, labels, call.classes, options)
+    # a DICT class_weight of an XLinear classifier (parity-main G19): its table by THIS fit's classes, lent as the
+    # member's MEMBER_CW_GIVEN words (k float32 in `call.y_given`, as origin/main's door lent them); one compare for
+    # every other family
+    var cw_given = List[Float32]()
+    if named >= 0 and plan.family == MEMBER_FAMILY_XLINEAR and call.classes > 0:
+        if _class_weight_given(e, named_read, classes, labels, call.classes, cw_given):
+            call.y_given = MemberMatrix(Int(cw_given.unsafe_ptr()), call.classes, 1)
+            call.flags |= MEMBER_CW_GIVEN
     if named >= 0 and e.classes_option >= 0 and call.classes > 0:
         # spec C42 (C33's data_words): the class count of a labelled fit into its fit option word (HighlyVariable-
         # Genes' batch count); the member's reading of it is pass 2's
@@ -1340,6 +1381,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             member_host_entry_refuse(error, est, plan.family)  # the deferred test's refusal in the door's words
         raise error^
     _ = len(eval_codes)  # read by the member through `call.eval_y` during FIT: kept alive past it (W4)
+    _ = len(cw_given)  # read by the member through `call.y_given` during FIT (parity-main G19): alive past it
     _ = len(fit_read.finals)  # read by the member through `call.values` during FIT (dist-train W-4): alive past it
     call.values = 0
     call.value_count = 0

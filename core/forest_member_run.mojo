@@ -293,6 +293,12 @@ comptime FM_FLAG_BORROW = 562949953421312   # 2^49
 #: `_launch_on`). The public fit reads the selection once per fit (bindings/member_tree_boundary_door.mojo
 #: `_forest_member_fit`); family-local flag, off (every other caller and the default selection): nothing changes.
 comptime FM_FLAG_EXPORT_VERIFY = 1125899906842624   # 2^50
+#: THE HOSTFOREST MARK (parity-main G14): the COMPLETING import of a HostForest construction (core/host_forest_admit.mojo
+#: `host_forest_new_named` / `host_forest_from_file`, ArchiveLoad.done_flags) marks the state a saved model read by
+#: HostForest, so a regressor's predict_proba is refused in origin/main's HostForest words (bindings/
+#: host_tree_native_door.mojo:642) instead of the public regressor's. Family-local bit (2^51 is family-local in other
+#: members too, core/member_abi.mojo:557, :663); off (every other import): nothing changes.
+comptime FM_FLAG_HOST_SAVED = 2251799813685248   # 2^51
 #: THE C PATH'S SURFACE (lane M-TREES, pass 3: the parity rows of TREE, FOREST and EXTRA_TREES, served by name through
 #: the schemas' methods and attributes; the Python doors keep their own, bindings/trees_public_auxiliary_door.mojo):
 #: `fit_loop_` as the Python door's tuple, float64 1 x 2 [iterations, milliseconds] (core/fit_loop_clock.mojo
@@ -369,6 +375,8 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
     var groves: Bool
     #: kinds 2 / 3 (lane mf-hostent5): a saved model, predict-only
     var predict_only: Bool
+    #: FM_FLAG_HOST_SAVED: imported by a HostForest construction (its refusal words)
+    var host_saved: Bool
     var importances: Bool
     #: word 11: every fit computes the out-of-bag outputs
     var oob: Bool
@@ -472,6 +480,7 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
         self.fast = False
         self.groves = False
         self.predict_only = False
+        self.host_saved = False
         self.importances = False
         self.oob = False
         self.ints = List[Int]()
@@ -594,6 +603,7 @@ def _mint[name: StaticString](words: _F64P, count: Int) raises -> Int:
         slot[].live = True
         slot[].classifier = words[0] == 0.0 or words[0] == 2.0
         slot[].predict_only = words[0] == 2.0 or words[0] == 3.0
+        slot[].host_saved = False
         slot[].rte = words[0] == Float64(FM_KIND_EMBEDDING)
         slot[].node_col = List[Int32]()
         slot[].tree_base = List[Int32]()
@@ -800,6 +810,22 @@ def _cast_codes(src: Int, dst: Int, rows: Int):
     def task(unit: Int) {imm source, imm target, imm chunk, imm rows}:
         for i in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
             target[i] = Float32(source[i])
+
+    host_parallelize(task, tasks)
+
+
+def _widen_proba(src: Int, dst: Int, words: Int):
+    """parity-main G14: an ExtraTrees classifier's float32 probabilities widened exactly into the caller's float64
+    buffer, origin/main's public dtype (python/mojolearn/_forest_host.py:208-212: 'extra-trees probabilities as
+    float64'; the old door's one cast pass), split over the host workers. Once per predict_proba of a float64 dst."""
+    var tasks = host_predict_task_count_work(words, words)
+    var chunk = host_predict_chunk(words, tasks)
+    var source = _F32P(unsafe_from_address=src)
+    var target = _F64P(unsafe_from_address=dst)
+
+    def task(unit: Int) {imm source, imm target, imm chunk, imm words}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, words)):  # native data loop (one host task's words)
+            target[i] = Float64(source[i])
 
     host_parallelize(task, tasks)
 
@@ -1808,11 +1834,26 @@ def _predict(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], p
     var rows = x.rows
     if proba:
         if not slot[].classifier:
+            if slot[].host_saved:
+                # a HostForest of a regressor file: origin/main bindings/host_tree_native_door.mojo:642's words
+                raise Error("AttributeError: this forest regressor has no predict_proba")
             member_unsupported(estimator, MEMBER_OP_PREDICT_PROBA)
-        _dense(call[].dst, MEMBER_F32, "the probability buffer", estimator)
+        # parity-main G14: an ExtraTrees classifier also writes a float64 buffer (origin/main's public dtype, its
+        # OUTPUTS answer below): the float32 vote into a scratch, then one widening pass. One compare otherwise.
+        var wide = slot[].et and call[].dst.dense_host(MEMBER_F64)
+        if not wide:
+            _dense(call[].dst, MEMBER_F32, "the probability buffer", estimator)
         if call[].dst.rows != rows or call[].dst.cols != slot[].outputs:
             raise Error("ValueError: the probability buffer holds one row of class probabilities per row of X")
-        _vote(slot, q, call[].dst.data)
+        if wide:
+            var words = rows * slot[].outputs
+            # zeroed, as the RESULT buffer the float32 path votes into (core/member_host_door.mojo `first`)
+            var held = List[Float32](length=max(words, 1), fill=Float32(0))
+            _vote(slot, q, Int(held.unsafe_ptr()))
+            _widen_proba(Int(held.unsafe_ptr()), call[].dst.data, words)
+            _ = len(held)  # read by the widening above
+        else:
+            _vote(slot, q, call[].dst.data)
     elif call[].dst.rows != rows or call[].dst.cols != 1:
         raise Error("ValueError: the prediction buffer holds one value per row of X")
     elif slot[].classifier:
@@ -2122,6 +2163,7 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         raise Error("member ABI: a forest member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
+    slot[].host_saved = (call[].flags & FM_FLAG_HOST_SAVED) != 0  # one test per completing import
     if len(slot[].scalars) < 6:
         raise Error("member ABI: a fitted forest state needs its six blocks")
     slot[].features = Int(slot[].scalars[0])
@@ -2494,8 +2536,10 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
         # parameters (word 0) and the caller's `call.classes` (item 10).
         var proba = call[].flags == MEMBER_OP_PREDICT_PROBA
         var classifier: Bool
+        var et_layout = not rf_layout  # ExtraTrees' words (the slot's `et`, word 1 of its NEW words)
         if call[].state != 0:
             var known = _SlotPtr(unsafe_from_address=_lookup[name](call[].state, False))
+            et_layout = known[].et
             if known[].rte:
                 # RandomTreesEmbedding: TRANSFORM writes float64 rows x n_output_features_ (0 before a fit)
                 call[].classes = 0
@@ -2510,13 +2554,17 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
                 raise Error("member ABI: a forest member answers OUTPUTS without a state from its parameter words")
             var word = _F64P(unsafe_from_address=call[].params)[0]
             classifier = word == 0.0 or word == 2.0
+            if call[].param_count > 1:
+                et_layout = _F64P(unsafe_from_address=call[].params)[1] != 0.0
         call[].out_cols = call[].classes if proba else 1
         # predict: int32 codes (classifier) or float32 values; predict_proba
         # (classifier only) float32. Another operation stays unsaid.
         if call[].flags == MEMBER_OP_PREDICT:
             call[].out_dtype = MEMBER_I32 if classifier else MEMBER_F32
         elif proba and classifier:
-            call[].out_dtype = MEMBER_F32
+            # parity-main G14: ExtraTrees probabilities are float64 (origin/main's public dtype, _forest_host.py
+            # :208-212; `_predict` widens into a float64 buffer), the random forest's float32
+            call[].out_dtype = MEMBER_F64 if et_layout else MEMBER_F32
         return 0
     if (operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) != 0
             and call[].block == FM_QUERY_TREE_SHAPE):

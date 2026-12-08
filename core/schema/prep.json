@@ -543,10 +543,15 @@
           "doc": "Seed for the resample."
         },
         {
-          "name": "n_bins", "type": "number", "default": 5, "pack": {"word": 9},
-          "kind_texts": ["", "TypeError: 'float' object is not iterable", "", "NotImplementedError: mojolearn core C API: n_bins given per column is not supported yet", "TypeError: 'NoneType' object is not iterable", "NotImplementedError: mojolearn core C API: n_bins given per column is not supported yet"],
-          "str_as_sequence": {"element": "int", "element_text": "ValueError: invalid literal for int() with base 10: {char_repr}", "then": "kind_text"},
-          "note": "source: bindings/member_prep_route_unpack.mojo:799-806: a str is not int-like, so list(str) is its characters, one n_bins per column: int() of each character in order (the first non-digit refuses with ITS repr, not the str's); a str of digits is per-column n_bins in Python ('55' is [5, 5]), which the C path refuses as any per-column value (kind_texts[3], the c-refused text); '' is an empty per-column list (the same text)",
+          "name": "n_bins", "type": "union", "default": 5, "pack": {"count_tail": 8},
+          "forms": [
+            {"accept": "int", "words": {"9": "value"}},
+            {"accept": "bool", "words": {"9": "value"}},
+            {"accept": "array"}
+          ],
+          "kind_texts": ["", "TypeError: 'float' object is not iterable", "", "", "TypeError: 'NoneType' object is not iterable", ""],
+          "str_as_sequence": {"element": "int", "element_text": "ValueError: invalid literal for int() with base 10: {char_repr}", "then": "value"},
+          "note": "lane parity-main G06: per-column n_bins SERVED (was refused on the C path with 'n_bins given per column is not supported yet'; origin/main bindings/prep_encode_native_door.mojo:677-693 took an int-like value for every column or list(n_bins) with int() of each item). An int (a bool is int-like) goes to word 9 with word 8 left 0 (fixed); a list / array is count_tail 8: its count at word 8 and its values after the 11 header words, which core/prep_member.mojo `_fit_kbins` reads as the per-column n_bins (Int() of each word, the door's int()) and MEMBER_OP_NEW counts (PREP_KBINS_HEADER + words[8]). A str is list(str) (bindings/member_prep_route_unpack.mojo:799-806): int() of each character, the first non-digit refused with ITS repr; '55' is [5, 5]. An empty list leaves word 9 at 0, so the member refuses it with the door's 'n_bins must be >= 2 per feature', as the door did for an empty list.",
           "stage": "fit_xy", "value": "int|array",
           "doc": "Number of bins, one value for all columns or one per column; each must be ``>= 2``."
         },
@@ -639,11 +644,11 @@
           "doc": "Keep the last spline of each feature; when False it is dropped."
         },
         {
-          "name": "knots", "type": "enum", "default": "uniform", "pack": {"word": 2},
-          "spellings": {"uniform": 2, "quantile": 1},
-          "enum_text": "mojolearn: invalid knots {repr}",
-          "kind_texts": ["NotImplementedError: mojolearn core C API: knots given as an array is not supported yet", "NotImplementedError: mojolearn core C API: knots given as an array is not supported yet", "NotImplementedError: mojolearn core C API: knots given as an array is not supported yet", "", "NotImplementedError: mojolearn core C API: knots given as an array is not supported yet", "NotImplementedError: mojolearn core C API: knots given as an array is not supported yet"],
-          "stage": "fit_xy", "value": "str|array",
+          "name": "knots", "type": "hook", "hook": "core/prep_schema_hooks.mojo spline_knots_hook", "default": "uniform", "pack": {"word": 2},
+          "json_text": true,
+          "kind_texts": ["", "", "", "", "", "", "", ""],
+          "note": "lane parity-main G06: knots given as an array (or a list of rows) SERVED again (origin/main prep_encode_native_door.mojo:1978-2003 `_knot_rows`, :2034-2058): the hook packs 0 into word 2, the rows at word 12, the columns at word 13 (-1 for unequal rows) and the values row-major after the words, which core/prep_member.mojo `_spline_fit_request` checks in the door's words; 'uniform' 2, 'quantile' 1, another str 'mojolearn: invalid knots {repr}'. n_knots' read_when reads this TEXT as before.",
+          "stage": "fit_xy", "value": "str|array|list",
           "doc": "``'uniform'`` spaces the knots evenly over the training range, ``'quantile'`` places them at numpy's linear percentiles, and an array gives them explicitly (sorted, without duplicates)."
         },
         {
@@ -743,12 +748,12 @@
           "doc": "Code written for NaN."
         },
         {
-          "name": "categories", "type": "enum", "default": "auto", "pack": {"word": 13},
-          "spellings": {"auto": -1},
-          "enum_text": "NotImplementedError: mojolearn core C API: categories other than 'auto' (one list per column) are not supported yet",
-          "kind_texts": ["NotImplementedError: mojolearn core C API: categories other than 'auto' (one list per column) are not supported yet", "NotImplementedError: mojolearn core C API: categories other than 'auto' (one list per column) are not supported yet", "NotImplementedError: mojolearn core C API: categories other than 'auto' (one list per column) are not supported yet", "", "NotImplementedError: mojolearn core C API: categories other than 'auto' (one list per column) are not supported yet", "NotImplementedError: mojolearn core C API: categories other than 'auto' (one list per column) are not supported yet"],
-          "stage": "fit_xy", "value": "str|array",
-          "doc": "``'auto'`` takes the categories from the training data."
+          "name": "categories", "type": "hook", "hook": "core/prep_schema_hooks.mojo prep_categories_hook", "default": "auto", "pack": {"word": 13},
+          "json_text": true,
+          "kind_texts": ["", "", "", "", "", "", "", ""],
+          "note": "lane parity-main G06: one list per column SERVED again (origin/main _prep_encode.py:125, bindings/prep_encode_native_door.mojo:1201-1224 `_given_categories`): the hook packs c lists `[k, values]` at word 13 and after the words, which core/prep_member.mojo reads (`_enc_sections`, `_given_lists`) and checks at FIT in the door's words. json_text: a nested list travels as one TREE value made JSON text by the core (core/member_param_tree.mojo).",
+          "stage": "fit_xy", "value": "str|array|list",
+          "doc": "``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric)."
         },
         {
           "name": "dtype", "type": "ignored", "default": null,
@@ -817,20 +822,20 @@
           "doc": "``'error'`` raises ``ValueError`` on a value outside the categories."
         },
         {
-          "name": "drop", "type": "enum", "default": null, "pack": {"word": 5},
-          "spellings": {"first": 1, "if_binary": 2},
-          "enum_text": "mojolearn: OneHotEncoder drop must be None, 'first', 'if_binary' or one category per feature",
-          "kind_texts": ["NotImplementedError: mojolearn core C API: drop given as one category per column is not supported yet", "NotImplementedError: mojolearn core C API: drop given as one category per column is not supported yet", "NotImplementedError: mojolearn core C API: drop given as one category per column is not supported yet", "", "", "NotImplementedError: mojolearn core C API: drop given as one category per column is not supported yet"],
-          "stage": "fit", "value": "str|array|None",
-          "doc": "Category to leave out of each block: none, the first, the first of two-category columns only, or one given category per column."
+          "name": "categories", "type": "hook", "hook": "core/prep_schema_hooks.mojo prep_categories_hook", "default": "auto", "pack": {"word": 10},
+          "json_text": true,
+          "kind_texts": ["", "", "", "", "", "", "", ""],
+          "note": "lane parity-main G06: one list per column SERVED again (origin/main _prep_encode.py:247, prep_encode_native_door.mojo:1201-1224), as OrdinalEncoder's (word 10 = t + 4). Listed BEFORE drop: the given lists precede the drop entries after the words (core/prep_member.mojo `_enc_sections`), and the tails are appended in this file's param order.",
+          "stage": "fit_xy", "value": "str|array|list",
+          "doc": "``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric)."
         },
         {
-          "name": "categories", "type": "enum", "default": "auto", "pack": {"word": 10},
-          "spellings": {"auto": -1},
-          "enum_text": "NotImplementedError: mojolearn core C API: categories other than 'auto' (one list per column) are not supported yet",
-          "kind_texts": ["NotImplementedError: mojolearn core C API: categories other than 'auto' (one list per column) are not supported yet", "NotImplementedError: mojolearn core C API: categories other than 'auto' (one list per column) are not supported yet", "NotImplementedError: mojolearn core C API: categories other than 'auto' (one list per column) are not supported yet", "", "NotImplementedError: mojolearn core C API: categories other than 'auto' (one list per column) are not supported yet", "NotImplementedError: mojolearn core C API: categories other than 'auto' (one list per column) are not supported yet"],
-          "stage": "fit_xy", "value": "str|array",
-          "doc": "``'auto'`` takes the categories from the training data."
+          "name": "drop", "type": "hook", "hook": "core/prep_schema_hooks.mojo onehot_drop_hook", "default": null, "pack": {"word": 5},
+          "json_text": true,
+          "kind_texts": ["", "", "", "", "", "", "", ""],
+          "note": "lane parity-main G06: one category per column SERVED again (origin/main prep_encode_native_door.mojo:1189-1199 `encode_drop_given`, :1692-1694 the str refusal): None 0, 'first' 1, 'if_binary' 2 into word 5; a list 3, its entry count into word 11 and the entries [NaN flag, float(value), str(value)'s code points] after the category lists, which core/prep_member.mojo `_given_drops` reads and checks at FIT.",
+          "stage": "fit", "value": "str|array|list|None",
+          "doc": "Category to leave out of each block: none, the first, the first of two-category columns only, or one given category per column."
         },
         {
           "name": "sparse_output", "type": "ignored", "default": true,
@@ -886,12 +891,12 @@
           "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
         },
         {
-          "name": "categories", "type": "enum", "default": "auto", "pack": {"word": 15},
-          "spellings": {"auto": -1},
-          "enum_text": "mojolearn: TargetEncoder categories must be 'auto' or a list of lists",
-          "kind_texts": ["mojolearn: TargetEncoder categories must be 'auto' or a list of lists", "mojolearn: TargetEncoder categories must be 'auto' or a list of lists", "mojolearn: TargetEncoder categories must be 'auto' or a list of lists", "", "mojolearn: TargetEncoder categories must be 'auto' or a list of lists", "NotImplementedError: mojolearn core C API: categories other than 'auto' (one list per column) are not supported yet"],
-          "stage": "fit", "value": "str|array",
-          "doc": "``'auto'`` takes the categories from the training data."
+          "name": "categories", "type": "hook", "hook": "core/prep_schema_hooks.mojo target_categories_hook", "default": "auto", "pack": {"word": 15},
+          "json_text": true,
+          "kind_texts": ["", "", "", "", "", "", "", ""],
+          "note": "lane parity-main G06: one list per column SERVED again (origin/main _prep_encode.py:372, prep_encode_native_door.mojo:2333-2335 `_target_check`, then `_given_categories(..., False, 'TargetEncoder')`): the hook refuses anything but 'auto' or a list in the check's words and packs the lists at word 15 (t + 4), which core/prep_member.mojo `_given_state` reads.",
+          "stage": "fit", "value": "str|array|list",
+          "doc": "``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric)."
         },
         {
           "name": "target_type", "type": "enum", "default": "auto", "pack": {"fit_option": 0},

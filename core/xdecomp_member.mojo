@@ -1433,7 +1433,8 @@ def _fit_ica_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
         raise Error("ValueError: negative dimensions are not allowed")
     var cols = d if code != 0 else nc
     # A given w_init (words [9 .. 11], lane mf-nbr6): `ica_fit`'s shape check, in its words.
-    var start = Int(slot[].words[9])
+    # (lane parity-main G04) the schema form's w_init holds its values in the state's words (`_start_address`)
+    var start = _start_address(slot, 9, XDECOMP_ICA_PARAM_COUNT, 9)
     if start != 0 and (Int(slot[].words[10]) != nc or Int(slot[].words[11]) != nc):
         raise Error("w_init has invalid shape -- should be (" + String(nc) + ", " + String(nc) + ")")
     var project = call[].fit_output == MEMBER_OP_TRANSFORM
@@ -1921,12 +1922,49 @@ def _kit_keep(slot: _Slot, mut kit: DKit, comps: Int, mean: Int, var scalars: Li
     slot[].fitted = True
 
 
-def _kit_start(slot: _Slot, mut kit: DKit, at: Int) raises -> Int:
-    """A caller-given start matrix the plan pins (words [at, at + 3): address,
-    rows, columns), borrowed into the kit as the door's `_matrix` borrows it;
-    -1 when none (lane mf-nbr6). The RUN copies it before writing
-    (`kit.copy_host`), so the pinned words are never changed."""
-    var address = Int(slot[].words[at])
+def _inline_start_slots(source: MutPointer[Float64, MutUntrackedOrigin], first: Int, heads: Int) -> Int:
+    """The words the SCHEMA FORM's given start matrices take after the fixed words (lane parity-main G04): the
+    `heads` matrix_words headers from word `first`, 3 apart, each [given, rows, cols]; a given one (given 1.0, the
+    schema's `_array_pack`) packs its rows x cols float32 values two per word after the fixed words, in header
+    order (core/cluster_member_words.mojo `member_words_append_f32`). The Python door's form holds an ADDRESS in the
+    given word (never 1.0) and packs nothing after. Once per NEW."""
+    var slots = 0
+    for h in range(heads):  # driver-loop: over the class's start headers (one or two)
+        var at = first + 3 * h
+        if source[at] == 1.0:
+            slots += member_words_f32_slots(Int(source[at + 1]) * Int(source[at + 2]))
+    return slots
+
+
+def _start_address(slot: _Slot, at: Int, base: Int, first: Int) -> Int:
+    """The host address of the caller-given start matrix whose header is words [at, at + 3), 0 when none (lane
+    parity-main G04, origin/main's w_init / code_init / dict_init / U_init / V_init): the Python door's form holds
+    the admitted float32 matrix's address in word `at` (the plan pins it); the schema form (given 1.0) holds its
+    values in the state's own words after the `base` fixed words and after those of the given starts whose
+    headers (from `first`, 3 apart) come before `at` (`_inline_start_slots`). The words are the state's
+    parameters, never changed by a fit (`clear` keeps them): the address stays valid through the fit. Once per
+    fit."""
+    var given = slot[].words[at]
+    if given == 0.0:
+        return 0
+    if given != 1.0:
+        return Int(given)
+    var word = base
+    var head = first
+    while head < at:  # driver-loop: over the starts packed before this one (at most one)
+        if slot[].words[head] == 1.0:
+            word += member_words_f32_slots(Int(slot[].words[head + 1]) * Int(slot[].words[head + 2]))
+        head += 3
+    return Int(slot[].words.unsafe_ptr()) + 8 * word
+
+
+def _kit_start(slot: _Slot, mut kit: DKit, at: Int, base: Int, first: Int) raises -> Int:
+    """A caller-given start matrix (words [at, at + 3): the address the plan
+    pins or the schema form's given 1.0 (`_start_address`), rows, columns),
+    borrowed into the kit as the door's `_matrix` borrows it; -1 when none
+    (lane mf-nbr6). The RUN copies it before writing (`kit.copy_host`), so
+    the pinned words are never changed."""
+    var address = _start_address(slot, at, base, first)
     if address == 0:
         return -1
     return kit.borrow(address, Int(slot[].words[at + 1]), Int(slot[].words[at + 2]))
@@ -1957,8 +1995,8 @@ def _fit_dl(slot: _Slot, call: _Call) raises:
             var words = DictWords(nc, slot[].words[9], Int(slot[].words[10]), slot[].words[11], Int(slot[].words[12]),
                                   Int(slot[].words[13]), slot[].words[14] != 0.0, slot[].words[15] != 0.0,
                                   Int(slot[].words[16]))
-            var ci = _kit_start(slot, kit, XDECOMP_DL_INIT_WORD)
-            var di = _kit_start(slot, kit, XDECOMP_DL_INIT_WORD + 3)
+            var ci = _kit_start(slot, kit, XDECOMP_DL_INIT_WORD, XDECOMP_DL_PARAM_COUNT, XDECOMP_DL_INIT_WORD)
+            var di = _kit_start(slot, kit, XDECOMP_DL_INIT_WORD + 3, XDECOMP_DL_PARAM_COUNT, XDECOMP_DL_INIT_WORD)
             var fit = dl_dict_learning(kit, x, words, ci, di)
             d = fit.d
             if project:
@@ -1973,7 +2011,8 @@ def _fit_dl(slot: _Slot, call: _Call) raises:
                                     Int(slot[].words[12] * Float64(per_pass)), Int(slot[].words[13]),
                                     Int(slot[].words[14]), Int(slot[].words[15]), slot[].words[16] != 0.0,
                                     slot[].words[17] != 0.0, slot[].words[18], slot[].words[19])
-            var fit = dl_minibatch_fit(kit, x, nc, _kit_start(slot, kit, XDECOMP_MBDL_INIT_WORD), mb)
+            var fit = dl_minibatch_fit(kit, x, nc, _kit_start(slot, kit, XDECOMP_MBDL_INIT_WORD,
+                                                              XDECOMP_MBDL_PARAM_COUNT, XDECOMP_MBDL_INIT_WORD), mb)
             d = fit[0]
             var steps = fit[1]
             if project:
@@ -2061,8 +2100,8 @@ def _fit_spca(slot: _Slot, call: _Call) raises:
         var vi = -1
         var ui = -1
         if not minibatch:
-            vi = _kit_start(slot, kit, XDECOMP_SPCA_INIT_WORD)
-            ui = _kit_start(slot, kit, XDECOMP_SPCA_INIT_WORD + 3)
+            vi = _kit_start(slot, kit, XDECOMP_SPCA_INIT_WORD, XDECOMP_SPCA_PARAM_COUNT, XDECOMP_SPCA_INIT_WORD)
+            ui = _kit_start(slot, kit, XDECOMP_SPCA_INIT_WORD + 3, XDECOMP_SPCA_PARAM_COUNT, XDECOMP_SPCA_INIT_WORD)
             dict_words = DictWords(nc, slot[].words[2], Int(slot[].words[3]), slot[].words[4], Int(slot[].words[5]),
                                    Int(slot[].words[6]), False, False, 1000)
             if project:
@@ -4436,8 +4475,10 @@ def _xdecomp_member(operation: Int, address: Int) raises -> Int:
             if call[].param_count != XDECOMP_RP_PARAM_COUNT:
                 raise Error("member ABI: a random projection member takes six parameters")
         elif source[0] == Float64(XDECOMP_KIND_ICA):
-            if call[].param_count != XDECOMP_ICA_PARAM_COUNT:
-                raise Error("member ABI: a FastICA member takes twelve parameters")
+            # (lane parity-main G04) plus the schema form's w_init values (`_inline_start_slots`)
+            if (call[].param_count < XDECOMP_ICA_PARAM_COUNT
+                    or call[].param_count != XDECOMP_ICA_PARAM_COUNT + _inline_start_slots(source, 9, 1)):
+                raise Error("member ABI: a FastICA member takes twelve parameters and its w_init")
         elif source[0] == Float64(XDECOMP_KIND_FA):
             if (call[].param_count < XDECOMP_FA_PARAM_COUNT
                     or call[].param_count != XDECOMP_FA_PARAM_COUNT + max(Int(source[5]), 0)):
@@ -4453,6 +4494,15 @@ def _xdecomp_member(operation: Int, address: Int) raises -> Int:
                 wanted = XDECOMP_SPCA_PARAM_COUNT
             elif kind == XDECOMP_KIND_MBSPCA:
                 wanted = XDECOMP_MBSPCA_PARAM_COUNT
+            if call[].param_count >= wanted:
+                # (lane parity-main G04) plus the schema form's given starts' values (`_inline_start_slots`):
+                # code_init / dict_init, dict_init, V_init / U_init
+                if kind == XDECOMP_KIND_DL:
+                    wanted += _inline_start_slots(source, XDECOMP_DL_INIT_WORD, 2)
+                elif kind == XDECOMP_KIND_MBDL:
+                    wanted += _inline_start_slots(source, XDECOMP_MBDL_INIT_WORD, 1)
+                elif kind == XDECOMP_KIND_SPCA:
+                    wanted += _inline_start_slots(source, XDECOMP_SPCA_INIT_WORD, 2)
             if call[].param_count != wanted and not (kind == XDECOMP_KIND_CODER and call[].param_count > wanted
                     and _coder_inline(call[].param_count, source[8], source[9], source[10])):
                 raise Error("member ABI: a " + _kind_name(kind) + " member takes " + String(wanted) + " parameters")

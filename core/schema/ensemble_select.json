@@ -64,8 +64,10 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "self",
          "params": [
            {"name": "feature_importances", "type": "truthy", "default": false,
-            "c_refuse_unless_default": "NotImplementedError: mojolearn core C API: RFE.fit(feature_importances=True) is not served yet (owed: the RFE kind's FIT keeps the final fit's importance word when its fit option says so, core/ensemble_member.mojo `_fit_rfe` plan.importance_word, as bindings/prep_select_native_door.mojo:470 clears it only without the forest's feature_importances=True; and estimator_, the only reader of the importances it keeps, has no C form yet)",
-            "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool",
+            "pack": {"option": 0},
+            "kind_texts": ["feature_importances must be a boolean fit-output request", "feature_importances must be a boolean fit-output request", "", "feature_importances must be a boolean fit-output request", "feature_importances must be a boolean fit-output request", "feature_importances must be a boolean fit-output request"],
+            "stage": "fit_xy", "value": "bool",
+            "note": "lane parity-main G01 (was c_refuse_unless_default, a regression against origin/main): fit option word 0, read by the RFE kind's FIT (core/ensemble_member.mojo `_fit_rfe`): True keeps the final fit's importance word, so estimator_ (a RESULT) publishes feature_importances_, as origin/main's providers/python/member_rfe_boundary_door.mojo:617-629 `rfe_member_fit_params` (final_importances) and bindings/prep_select_native_door.mojo:463-465 did; a value that is not a bool is refused in the forest fit door's words.",
             "doc": "A forest estimator's request to compute ``feature_importances_`` in the final fit."}
          ],
          "note": "y as labels for a classifier estimator (the caller passes MOJOLEARN_CLASSES_LABELS; the RFE classifier kind's mask carries MEMBER_CAN_CLASSIFIER, so the core encodes them), float32 targets for a regressor. sample_weight is RFE.fit's **fit_params sample_weight, handed to every round's fit and the final fit (core/ensemble_member.mojo `_fit_rfe`)."},

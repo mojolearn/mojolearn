@@ -53,10 +53,10 @@
         {"name": "var_", "block": "FAMILY+3", "shape": "[d]", "dtype": "F32", "doc": "Per-feature variance."},
         {"name": "explained_variance_", "block": "FAMILY+4", "shape": "[c]", "dtype": "F32", "doc": "Variance explained by each component."},
         {"name": "explained_variance_ratio_", "block": "FAMILY+5", "shape": "[c]", "dtype": "F32", "doc": "Fraction of total variance explained by each component."},
-        {"name": "n_components_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Number of components kept."},
-        {"name": "n_samples_seen_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "Number of rows processed."},
+        {"name": "n_components_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of components kept."},
+        {"name": "n_samples_seen_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of rows processed."},
         {"name": "noise_variance_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "Estimated noise variance."},
-        {"name": "batch_size_", "block": "SCALARS", "at": 4, "shape": "scalar", "dtype": "F64", "doc": "Rows per batch used by `fit`."},
+        {"name": "batch_size_", "block": "SCALARS", "at": 4, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Rows per batch used by `fit`."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
     },
@@ -169,8 +169,8 @@
       ],
       "attributes": [
         {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "The factorization matrix H."},
-        {"name": "n_components_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Number of components."},
-        {"name": "n_iter_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "Number of iterations run."},
+        {"name": "n_components_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of components."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of iterations run."},
         {"name": "reconstruction_err_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "The beta divergence between X and W @ H."},
         {"name": "fit_loop_", "block": "FAMILY+4097", "shape": "[2]", "dtype": "F64", "note": "lane P3-M-XDEC: the member's float64 (iterations, milliseconds) block from its scalars' iteration and nanosecond words (core/xdecomp_member.mojo XDECOMP_BLOCK_FIT_LOOP, `_export_fit_loop`), the Python door's tuple; refused after an import, as a loaded model has no fit_loop_", "doc": "The iterations the last fit ran and the milliseconds its iteration loop took."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
@@ -227,7 +227,7 @@
       "attributes": [
         {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "The random projection matrix."},
         {"name": "inverse_components_", "block": "FAMILY+1", "shape": "[d,c]", "dtype": "F32", "doc": "Pseudo-inverse of the components (with `compute_inverse_components`)."},
-        {"name": "n_components_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Target dimension."},
+        {"name": "n_components_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Target dimension."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
     },
@@ -289,7 +289,7 @@
       "attributes": [
         {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "The random projection matrix."},
         {"name": "inverse_components_", "block": "FAMILY+1", "shape": "[d,c]", "dtype": "F32", "doc": "Pseudo-inverse of the components (with `compute_inverse_components`)."},
-        {"name": "n_components_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Target dimension."},
+        {"name": "n_components_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Target dimension."},
         {"name": "density_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "The density used."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
@@ -338,9 +338,10 @@
          "kind_texts": ["", "", "", "", "", "", "", ""],
          "note": "afam1-e2: read only for fun='logcosh' (bindings/member_xdecomp_boundary_door.mojo :430-436). Lane P3-M-XDEC: the hook is the door's reading: a falsy value is alpha 1.0, a truthy non-dict fails `.get` ('{type}' object has no attribute 'get'), a dict gives its 'alpha' (1.0 when absent) refused outside [1, 2] ('alpha must be in [1,2]', P40), packed into word 5; unread (fun 'exp' / 'cube') the default None packs 1.0, as the door. Word 5 was fixed at 1.0 (cfix-e) while a dict was refused on the C path.",
          "stage": "fit_data", "value": "dict|None", "doc": "Arguments of `fun`: {'alpha': a} with a in [1, 2] for 'logcosh'."},
-        {"name": "w_init", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
-         "refuse_text": "NotImplementedError: mojolearn core C API: w_init (an initial unmixing matrix) is not supported yet",
-         "kind_texts": ["", "", "", "", ""],
+        {"name": "w_init", "type": "array", "default": null, "pack": {"matrix_words": 9},
+         "ndim_text": "Expected 2D array, got 1D array instead (shape=({array_cols},)). Reshape your data either using array.reshape(-1, 1) if your data has a single feature or array.reshape(1, -1) if it contains a single sample.",
+         "note": "lane parity-main G04: served again as origin/main's door read it (bindings/ica_native_unpack.mojo:83-101: the admitted float32 matrix, its shape checked (nc, nc) in 'w_init has invalid shape -- should be (nc, nc)'): the member's header words [9] given, [10] rows, [11] cols, its values packed after the twelve words (core/xdecomp_member.mojo `_start_address`, the shape check in `_fit_ica_rows`). Was refused as not supported.",
+         "kind_texts": ["TypeError: {estimator}: w_init takes an array or None, not {type}", "TypeError: {estimator}: w_init takes an array or None, not {type}", "TypeError: {estimator}: w_init takes an array or None, not {type}", "TypeError: {estimator}: w_init takes an array or None, not {type}", "", "TypeError: {estimator}: w_init takes an array or None, not {type}", "", "TypeError: {estimator}: w_init takes an array or None, not {type}"],
          "stage": "fit_data", "value": "array|None", "doc": "Initial unmixing matrix of shape (n_components, n_components); when given, `random_state` is not read."},
         {"name": "random_state", "type": "number", "default": null, "none": 0, "pack": {"word": 8}, "low_bits": 32,
          "kind_texts": ["", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", ""],
@@ -376,7 +377,7 @@
         {"name": "mixing_", "block": "FAMILY+1", "shape": "[d,c]", "dtype": "F32", "doc": "The pseudo-inverse of `components_`."},
         {"name": "whitening_", "block": "FAMILY+2", "shape": "[c,d]", "dtype": "F32", "doc": "The whitening matrix (whitening only)."},
         {"name": "mean_", "block": "FAMILY+3", "shape": "[d]", "dtype": "F32", "doc": "Per-feature mean (whitening only)."},
-        {"name": "n_iter_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "Number of iterations run."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of iterations run."},
         {"name": "fit_loop_", "block": "FAMILY+4097", "shape": "[2]", "dtype": "F64", "note": "lane P3-M-XDEC: the member's float64 (iterations, milliseconds) block from its scalars' iteration and nanosecond words (core/xdecomp_member.mojo XDECOMP_BLOCK_FIT_LOOP, `_export_fit_loop`), the Python door's tuple; refused after an import, as a loaded model has no fit_loop_", "doc": "The iterations the last fit ran and the milliseconds its iteration loop took."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
@@ -412,10 +413,10 @@
         {"name": "max_iter", "type": "number", "truncate": true, "default": 1000, "pack": {"word": 2},
          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
          "stage": "fit_xy", "value": "int", "doc": "Maximum number of EM iterations."},
-        {"name": "noise_variance_init", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
-         "refuse_text": "NotImplementedError: mojolearn core C API: noise_variance_init (an array of n_features values) is not supported yet",
-         "kind_texts": ["TypeError: '{type}' object is not iterable", "TypeError: '{type}' object is not iterable", "TypeError: '{type}' object is not iterable", "", ""],
-         "stage": "fit_xy", "value": "array|None", "doc": "Initial noise variance per feature; None uses ones."},
+        {"name": "noise_variance_init", "type": "number_list", "default": null, "pack": {"count_tail": 5},
+         "note": "lane parity-main G04: served again as origin/main's door read it (bindings/fa_native_unpack.mojo:55-70 `_psi_init`: each value float()'d, the count checked against n_features at fit): the count at word 5 and the values from word 6, the member's own layout (core/xdecomp_member.mojo FactorAnalysis NEW words [5] and [6 .. 6 + c), `_fit_fa_rows` `fa_check_noise_init` in the door's words); None packs nothing and word 5 keeps its fixed -1 (ones). A str is refused as float() of its characters refused it (the door's list(given) then float(); the text shows the whole str, Python's its first character). Was refused as not supported.",
+         "kind_texts": ["TypeError: '{type}' object is not iterable", "TypeError: '{type}' object is not iterable", "TypeError: '{type}' object is not iterable", "ValueError: could not convert string to float: {repr}", ""],
+         "stage": "fit_xy", "value": "list|array|None", "doc": "Initial noise variance per feature; None uses ones."},
         {"name": "tol", "type": "number", "default": 0.01, "pack": {"word": 4},
          "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
          "stage": "fit_xy", "value": "float", "doc": "Stopping tolerance of the log-likelihood increase."},
@@ -448,7 +449,7 @@
         {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "Components with maximum variance."},
         {"name": "noise_variance_", "block": "FAMILY+1", "shape": "[d]", "dtype": "F32", "doc": "Estimated noise variance per feature."},
         {"name": "mean_", "block": "FAMILY+2", "shape": "[d]", "dtype": "F32", "doc": "Per-feature mean."},
-        {"name": "n_iter_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "Number of EM iterations run."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of EM iterations run."},
         {"name": "loglike_", "block": "SCALARS", "stride": [4, 1], "shape": "[k]", "dtype": "F64", "note": "lane P3-M-XDEC: the EM log-likelihoods the member keeps after its four head scalars (core/xdecomp_member.mojo FactorAnalysis blocks), the list the Python door publishes at fit", "doc": "The log-likelihood at each EM iteration."},
         {"name": "fit_loop_", "block": "FAMILY+4097", "shape": "[2]", "dtype": "F64", "note": "lane P3-M-XDEC: the member's float64 (iterations, milliseconds) block from its scalars' iteration and nanosecond words (core/xdecomp_member.mojo XDECOMP_BLOCK_FIT_LOOP, `_export_fit_loop`), the Python door's tuple; refused after an import, as a loaded model has no fit_loop_", "doc": "The iterations the last fit ran and the milliseconds its iteration loop took."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
@@ -487,13 +488,15 @@
         {"name": "n_components", "type": "number", "truncate": true, "default": null, "none": "nan", "pack": {"word": 8},
          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""],
          "stage": "fit_xy", "value": "int|None", "doc": "Number of dictionary atoms; None uses `n_features`."},
-        {"name": "code_init", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
-         "refuse_text": "NotImplementedError: mojolearn core C API: code_init (an initial code) is not supported yet",
-         "kind_texts": ["", "", "", "", ""],
+        {"name": "code_init", "type": "array", "default": null, "pack": {"matrix_words": 17},
+         "ndim_text": "mojolearn: code_init must be 2-D, got 1-D shape ({array_cols},). Reshape your data either using array.reshape(-1, 1) if your data has a single feature or array.reshape(1, -1) if it contains a single sample.",
+         "note": "lane parity-main G04: served again as origin/main's door read it (bindings/dict_learning_native_pack.mojo:123 `_matrix`, the run's shape checks): the member's header words [17] given, [18] rows, [19] cols, its values packed after the 23 words before dict_init's (listed first: core/xdecomp_member.mojo `_start_address`, `_kit_start`). Was refused as not supported.",
+         "kind_texts": ["TypeError: {estimator}: code_init takes an array or None, not {type}", "TypeError: {estimator}: code_init takes an array or None, not {type}", "TypeError: {estimator}: code_init takes an array or None, not {type}", "TypeError: {estimator}: code_init takes an array or None, not {type}", "", "TypeError: {estimator}: code_init takes an array or None, not {type}", "", "TypeError: {estimator}: code_init takes an array or None, not {type}"],
          "stage": "fit_xy", "value": "array|None", "doc": "Initial code of shape (n_samples, n_components)."},
-        {"name": "dict_init", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
-         "refuse_text": "NotImplementedError: mojolearn core C API: dict_init (an initial dictionary) is not supported yet",
-         "kind_texts": ["", "", "", "", ""],
+        {"name": "dict_init", "type": "array", "default": null, "pack": {"matrix_words": 20},
+         "ndim_text": "mojolearn: dict_init must be 2-D, got 1-D shape ({array_cols},). Reshape your data either using array.reshape(-1, 1) if your data has a single feature or array.reshape(1, -1) if it contains a single sample.",
+         "note": "lane parity-main G04: served again as origin/main's door read it (bindings/dict_learning_native_pack.mojo:124): header words [20] .. [22], its values after code_init's. Was refused as not supported.",
+         "kind_texts": ["TypeError: {estimator}: dict_init takes an array or None, not {type}", "TypeError: {estimator}: dict_init takes an array or None, not {type}", "TypeError: {estimator}: dict_init takes an array or None, not {type}", "TypeError: {estimator}: dict_init takes an array or None, not {type}", "", "TypeError: {estimator}: dict_init takes an array or None, not {type}", "", "TypeError: {estimator}: dict_init takes an array or None, not {type}"],
          "stage": "fit_xy", "value": "array|None", "doc": "Initial dictionary of shape (n_components, n_features)."},
         {"name": "alpha", "type": "number", "default": 1, "pack": {"word": 9},
          "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
@@ -554,7 +557,7 @@
       "attributes": [
         {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "The dictionary atoms."},
         {"name": "error_", "block": "SCALARS", "list_from": 4, "shape": "[k]", "dtype": "F64", "doc": "Objective value at each iteration (a list)."},
-        {"name": "n_iter_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "Number of iterations run."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of iterations run."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
     },
@@ -597,9 +600,10 @@
         {"name": "random_state", "type": "number", "default": null, "none": 0, "pack": {"word": 10}, "low_bits": 32,
          "kind_texts": ["", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", ""],
          "stage": "fit_xy", "value": "int|None", "doc": "Seed of the initial dictionary and the batch order."},
-        {"name": "dict_init", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
-         "refuse_text": "NotImplementedError: mojolearn core C API: dict_init (an initial dictionary) is not supported yet",
-         "kind_texts": ["", "", "", "", ""],
+        {"name": "dict_init", "type": "array", "default": null, "pack": {"matrix_words": 20},
+         "ndim_text": "mojolearn: dict_init must be 2-D, got 1-D shape ({array_cols},). Reshape your data either using array.reshape(-1, 1) if your data has a single feature or array.reshape(1, -1) if it contains a single sample.",
+         "note": "lane parity-main G04: served again as origin/main's door read it (bindings/dict_learning_native_pack.mojo:168-172): the member's header words [20] given, [21] rows, [22] cols, its values packed after the 23 words (core/xdecomp_member.mojo `_start_address`, `_kit_start`). Was refused as not supported.",
+         "kind_texts": ["TypeError: {estimator}: dict_init takes an array or None, not {type}", "TypeError: {estimator}: dict_init takes an array or None, not {type}", "TypeError: {estimator}: dict_init takes an array or None, not {type}", "TypeError: {estimator}: dict_init takes an array or None, not {type}", "", "TypeError: {estimator}: dict_init takes an array or None, not {type}", "", "TypeError: {estimator}: dict_init takes an array or None, not {type}"],
          "stage": "fit_xy", "value": "array|None", "doc": "Initial dictionary of shape (n_components, n_features)."},
         {"name": "shuffle", "type": "truthy", "default": true, "pack": {"word": 11}, "kind_texts": ["", "", "", "", ""],
          "stage": "fit_xy", "value": "bool", "doc": "Shuffle the rows before batching."},
@@ -661,8 +665,8 @@
       ],
       "attributes": [
         {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "The dictionary atoms."},
-        {"name": "n_iter_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "Number of passes over the data."},
-        {"name": "n_steps_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "Number of mini-batches processed."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of passes over the data."},
+        {"name": "n_steps_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of mini-batches processed."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
     },
@@ -732,7 +736,7 @@
       ],
       "attributes": [
         {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "The dictionary atoms (the `dictionary` as float32)."},
-        {"name": "n_components_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Number of dictionary atoms."},
+        {"name": "n_components_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of dictionary atoms."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features of the dictionary."}
       ]
     },
@@ -759,13 +763,15 @@
         {"name": "n_components", "type": "number", "truncate": true, "default": null, "none": "nan", "pack": {"word": 1},
          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""],
          "stage": "fit_xy", "value": "int|None", "doc": "Number of sparse components; None uses `n_features`."},
-        {"name": "V_init", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
-         "refuse_text": "NotImplementedError: mojolearn core C API: V_init (initial components) is not supported yet",
-         "kind_texts": ["", "", "", "", ""],
+        {"name": "V_init", "type": "array", "default": null, "pack": {"matrix_words": 8},
+         "ndim_text": "mojolearn: V_init must be 2-D, got 1-D shape ({array_cols},). Reshape your data either using array.reshape(-1, 1) if your data has a single feature or array.reshape(1, -1) if it contains a single sample.",
+         "note": "lane parity-main G04: served again as origin/main's door read it (bindings/dict_learning_native_pack.mojo:301-302): the member's header words [8] given, [9] rows, [10] cols, its values packed after the 14 words before U_init's (listed first: core/xdecomp_member.mojo `_start_address`, `_kit_start`). Was refused as not supported.",
+         "kind_texts": ["TypeError: {estimator}: V_init takes an array or None, not {type}", "TypeError: {estimator}: V_init takes an array or None, not {type}", "TypeError: {estimator}: V_init takes an array or None, not {type}", "TypeError: {estimator}: V_init takes an array or None, not {type}", "", "TypeError: {estimator}: V_init takes an array or None, not {type}", "", "TypeError: {estimator}: V_init takes an array or None, not {type}"],
          "stage": "fit_xy", "value": "array|None", "doc": "Initial components of shape (n_components, n_features)."},
-        {"name": "U_init", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
-         "refuse_text": "NotImplementedError: mojolearn core C API: U_init (an initial code) is not supported yet",
-         "kind_texts": ["", "", "", "", ""],
+        {"name": "U_init", "type": "array", "default": null, "pack": {"matrix_words": 11},
+         "ndim_text": "mojolearn: U_init must be 2-D, got 1-D shape ({array_cols},). Reshape your data either using array.reshape(-1, 1) if your data has a single feature or array.reshape(1, -1) if it contains a single sample.",
+         "note": "lane parity-main G04: served again as origin/main's door read it (bindings/dict_learning_native_pack.mojo:303-304): header words [11] .. [13], its values after V_init's. Was refused as not supported.",
+         "kind_texts": ["TypeError: {estimator}: U_init takes an array or None, not {type}", "TypeError: {estimator}: U_init takes an array or None, not {type}", "TypeError: {estimator}: U_init takes an array or None, not {type}", "TypeError: {estimator}: U_init takes an array or None, not {type}", "", "TypeError: {estimator}: U_init takes an array or None, not {type}", "", "TypeError: {estimator}: U_init takes an array or None, not {type}"],
          "stage": "fit_xy", "value": "array|None", "doc": "Initial code of shape (n_samples, n_components)."},
         {"name": "alpha", "type": "number", "default": 1, "pack": {"word": 2},
          "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
@@ -804,8 +810,8 @@
       "attributes": [
         {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "The sparse components."},
         {"name": "mean_", "block": "FAMILY+1", "shape": "[d]", "dtype": "F32", "doc": "Per-feature mean of the training data."},
-        {"name": "n_components_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Number of components."},
-        {"name": "n_iter_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "Number of iterations run."},
+        {"name": "n_components_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of components."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of iterations run."},
         {"name": "error_", "block": "SCALARS", "list_from": 4, "shape": "[k]", "dtype": "F64", "doc": "Objective value at each iteration (a list)."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
@@ -881,8 +887,8 @@
       "attributes": [
         {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "The sparse components."},
         {"name": "mean_", "block": "FAMILY+1", "shape": "[d]", "dtype": "F32", "doc": "Per-feature mean of the training data."},
-        {"name": "n_components_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Number of components."},
-        {"name": "n_iter_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "Number of passes over the data."},
+        {"name": "n_components_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of components."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of passes over the data."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
     },
@@ -1093,8 +1099,8 @@
       "attributes": [
         {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "Variational parameters of the topic-word distribution."},
         {"name": "exp_dirichlet_component_", "block": "FAMILY+1", "shape": "[c,d]", "dtype": "F32", "doc": "Exponential of the expected log topic-word distribution."},
-        {"name": "n_iter_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "Number of passes over the data."},
-        {"name": "n_batch_iter_", "block": "SCALARS", "at": 4, "shape": "scalar", "dtype": "F64", "doc": "Number of EM steps."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of passes over the data."},
+        {"name": "n_batch_iter_", "block": "SCALARS", "at": 4, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of EM steps."},
         {"name": "bound_", "block": "SCALARS", "at": 5, "shape": "scalar", "dtype": "F64", "doc": "The final perplexity score on the training set."},
         {"name": "doc_topic_prior_", "block": "SCALARS", "at": 6, "shape": "scalar", "dtype": "F64", "doc": "The prior of the document-topic distribution used."},
         {"name": "topic_word_prior_", "block": "SCALARS", "at": 7, "shape": "scalar", "dtype": "F64", "doc": "The prior of the topic-word distribution used."},
@@ -1158,8 +1164,8 @@
          "nan_refused": true,
          "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
          "stage": "fit_xy", "value": "float", "doc": "Power of the Minkowski metric."},
-        {"name": "metric_params", "type": "refuse_unless_default", "refuse_if": "truthy", "default": null,
-         "refuse_text": "NotImplementedError: mojolearn core C API: metric_params (a dict; only 'p' is carried) is not supported yet",
+        {"name": "metric_params", "type": "ignored", "default": null,
+         "note": "lane parity-main G04: as origin/main's door (bindings/mani_decomp_native_door.mojo:169-180 `_mani_metric_spec`): a dict is accepted, its 'p' read and any other key refused ('metric_params [...] are not carried') by the metric's hook from the finals (core/xdecomp_schema.mojo manifold_metric_hook), as OPTICS's metric_params; was refused whole whenever truthy.",
          "kind_texts": ["", "", "", "", ""],
          "stage": "fit_xy", "value": "dict|None", "doc": "Extra metric arguments; only {'p': value} is carried."},
         {"name": "n_components", "type": "number", "truncate": true, "default": 2, "pack": {"word": 8},
@@ -1187,7 +1193,7 @@
       "attributes": [
         {"name": "embedding_", "block": "FAMILY+5", "shape": "[n,c]", "dtype": "F32", "doc": "The embedding of the training rows."},
         {"name": "dist_matrix_", "block": "FAMILY", "shape": "[n,n]", "dtype": "F32", "doc": "Geodesic distances between the training rows."},
-        {"name": "n_connected_components_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "Connected components of the neighborhood graph."},
+        {"name": "n_connected_components_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Connected components of the neighborhood graph."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
     },
@@ -1296,8 +1302,8 @@
          "enum_text": "NotImplementedError: MDS: metric={repr} is not carried (euclidean, minkowski p, manhattan, chebyshev, cosine)",
          "kind_texts": ["NotImplementedError: MDS: metric={repr} is not carried (euclidean, minkowski p, manhattan, chebyshev, cosine)", "NotImplementedError: MDS: metric={repr} is not carried (euclidean, minkowski p, manhattan, chebyshev, cosine)", "NotImplementedError: MDS: metric={repr} is not carried (euclidean, minkowski p, manhattan, chebyshev, cosine)", "", "NotImplementedError: MDS: metric={repr} is not carried (euclidean, minkowski p, manhattan, chebyshev, cosine)"],
          "stage": "fit_xy", "value": "str", "doc": "Dissimilarity metric, or 'precomputed'."},
-        {"name": "metric_params", "type": "refuse_unless_default", "refuse_if": "truthy", "default": null,
-         "refuse_text": "NotImplementedError: mojolearn core C API: metric_params (a dict; only 'p' is carried) is not supported yet",
+        {"name": "metric_params", "type": "ignored", "default": null,
+         "note": "lane parity-main G04: as origin/main's door (bindings/mani_decomp_native_door.mojo:169-180 `_mani_metric_spec`): a dict is accepted, its 'p' read and any other key refused ('metric_params [...] are not carried') by the metric's hook from the finals (core/xdecomp_schema.mojo manifold_metric_hook), as OPTICS's metric_params; was refused whole whenever truthy.",
          "kind_texts": ["", "", "", "", ""],
          "stage": "fit_xy", "value": "dict|None", "doc": "Extra metric arguments; only {'p': value} is carried."},
         {"name": "metric_mds", "type": "truthy", "default": true, "pack": {"word": 6}, "kind_texts": ["", "", "", "", ""],
@@ -1349,7 +1355,7 @@
         {"name": "dissimilarity_matrix_", "block": "FAMILY", "shape": "[n,n]", "dtype": "F32", "doc": "Pairwise dissimilarities of the training rows."},
         {"name": "embedding_", "block": "FAMILY+1", "shape": "[n,c]", "dtype": "F32", "doc": "The embedding of the training rows."},
         {"name": "stress_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "Final value of the stress."},
-        {"name": "n_iter_", "block": "SCALARS", "at": 8, "shape": "scalar", "dtype": "F64", "note": "lane P3-M-XDEC: the last scalar word (core/xdecomp_member.mojo `_mani_scalars`: four head words, (rows, cols) of the two matrices, then n_iter_)", "doc": "Number of iterations of the best start."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 8, "shape": "scalar", "dtype": "F64", "as": "I64", "note": "lane P3-M-XDEC: the last scalar word (core/xdecomp_member.mojo `_mani_scalars`: four head words, (rows, cols) of the two matrices, then n_iter_)", "doc": "Number of iterations of the best start."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
     },
@@ -1380,8 +1386,8 @@
          "enum_text": "NotImplementedError: ClassicalMDS: metric={repr} is not carried (euclidean, minkowski p, manhattan, chebyshev, cosine)",
          "kind_texts": ["NotImplementedError: ClassicalMDS: metric={repr} is not carried (euclidean, minkowski p, manhattan, chebyshev, cosine)", "NotImplementedError: ClassicalMDS: metric={repr} is not carried (euclidean, minkowski p, manhattan, chebyshev, cosine)", "NotImplementedError: ClassicalMDS: metric={repr} is not carried (euclidean, minkowski p, manhattan, chebyshev, cosine)", "", "NotImplementedError: ClassicalMDS: metric={repr} is not carried (euclidean, minkowski p, manhattan, chebyshev, cosine)"],
          "stage": "fit_xy", "value": "str", "doc": "Dissimilarity metric, or 'precomputed'."},
-        {"name": "metric_params", "type": "refuse_unless_default", "refuse_if": "truthy", "default": null,
-         "refuse_text": "NotImplementedError: mojolearn core C API: metric_params (a dict; only 'p' is carried) is not supported yet",
+        {"name": "metric_params", "type": "ignored", "default": null,
+         "note": "lane parity-main G04: as origin/main's door (bindings/mani_decomp_native_door.mojo:169-180 `_mani_metric_spec`): a dict is accepted, its 'p' read and any other key refused ('metric_params [...] are not carried') by the metric's hook from the finals (core/xdecomp_schema.mojo manifold_metric_hook), as OPTICS's metric_params; was refused whole whenever truthy.",
          "kind_texts": ["", "", "", "", ""],
          "stage": "fit_xy", "value": "dict|None", "doc": "Extra metric arguments; only {'p': value} is carried."},
         {"name": "n_components", "type": "number", "truncate": true, "default": 2, "pack": {"word": 6},

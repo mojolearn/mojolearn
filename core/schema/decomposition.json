@@ -124,8 +124,8 @@
         {"name": "explained_variance_ratio_", "block": "FAMILY+3", "shape": "[c]", "dtype": "F32", "doc": "Fraction of total variance explained by each component."},
         {"name": "singular_values_", "block": "FAMILY+4", "shape": "[c]", "dtype": "F32", "doc": "Singular values of the centered data for each component."},
         {"name": "noise_variance_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Mean of the discarded eigenvalues of the covariance."},
-        {"name": "n_components_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Number of components kept."},
-        {"name": "n_samples_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "Number of training rows."},
+        {"name": "n_components_", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of components kept."},
+        {"name": "n_samples_", "block": "SCALARS", "at": 3, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of training rows."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
     },
@@ -235,7 +235,7 @@
         {"name": "explained_variance_", "block": "FAMILY+2", "shape": "[c]", "dtype": "F32", "doc": "Variance of each transformed column."},
         {"name": "explained_variance_ratio_", "block": "FAMILY+3", "shape": "[c]", "dtype": "F32", "doc": "`explained_variance_` divided by the total variance of `X`."},
         {"name": "singular_values_", "block": "FAMILY+4", "shape": "[c]", "dtype": "F32", "doc": "Singular values."},
-        {"name": "n_components_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Number of components."},
+        {"name": "n_components_", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of components."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
     }

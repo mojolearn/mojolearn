@@ -134,6 +134,12 @@ def metrics_curve_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             raise Error("RuntimeError: metrics curve entry: the request layout differs")
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
         var threshold = Float32(f[0])
+        if program == CV_AUC and not admitted and k > 1:
+            # auc of a 2-D x and y (lane parity-main G01): origin/main's door flattened them (`_auc_f64` /
+            # `flatten_mo`, bindings/metrics_exp_curve_door.mojo:166); the C call lends them row-major with their
+            # columns in ints[1] (metrics.json "[n] or [n,c]"), so the n * k points are the flattened ones. Once.
+            n = n * k
+            k = 1
         if not admitted:
             # The door's refusals, in its words.
             if program == CV_AUC:

@@ -116,9 +116,9 @@
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[t,d]", "dtype": "F32", "doc": "Coefficients: one row for two classes, one row per class for more."},
         {"name": "intercept_", "block": "INTERCEPT", "shape": "[t]", "dtype": "F32", "doc": "Intercepts; zeros when `fit_intercept` is False."},
-        {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The largest iteration count over the machines."},
-        {"name": "objective_", "block": "FAMILY", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The final objective value (of the first machine when there are more than two classes)."},
-        {"name": "retcode_", "block": "FAMILY", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The solver's return code (of the first machine when there are more than two classes)."},
+        {"name": "n_iter_", "block": "SCALARS", "shape": "[1]", "dtype": "F64", "as": "I64", "note": "parity-main G15: Python's int64 array of shape (1,) (origin/main bindings/svc_linear_boundary_pack.mojo:80-84); SCALARS is the 1 x 1 [n_iter] block.", "doc": "The largest iteration count over the machines."},
+        {"name": "objective_", "block": "FAMILY", "stride": [0, 2], "shape": "[t]", "dtype": "F64", "note": "parity-main G15: one value per machine, as Python's list (origin/main bindings/svc_linear_boundary_pack.mojo:85); INFO is fits x [objective, retcode].", "doc": "The final objective value of each machine (one for two classes, one per class for more)."},
+        {"name": "retcode_", "block": "FAMILY", "stride": [1, 2], "shape": "[t]", "dtype": "F64", "as": "I64", "note": "parity-main G15: one int per machine, as Python's list (origin/main bindings/svc_linear_boundary_pack.mojo:86).", "doc": "The solver's return code of each machine, as on `LogisticRegression`."},
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "The sorted class labels."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."},
         {"name": "input_copied_", "fit_copied": true, "shape": "scalar", "dtype": "U8", "doc": "Whether `fit` had to copy `X` to float32 C order."}
@@ -223,9 +223,9 @@
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients."},
         {"name": "intercept_", "block": "INTERCEPT", "at": 0, "shape": "scalar", "dtype": "F32", "doc": "The fitted intercept; 0.0 when `fit_intercept` is False."},
-        {"name": "n_iter_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The number of solver iterations run."},
+        {"name": "n_iter_", "block": "SCALARS", "shape": "[1]", "dtype": "F64", "as": "I64", "note": "parity-main G15: Python's int64 array of shape (1,) (origin/main bindings/svc_linear_boundary_pack.mojo:46-50).", "doc": "The number of solver iterations run."},
         {"name": "objective_", "block": "FAMILY", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The final value of the minimized objective."},
-        {"name": "retcode_", "block": "FAMILY", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The solver's return code, as on `LogisticRegression`."},
+        {"name": "retcode_", "block": "FAMILY", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "note": "parity-main G15: Python's int (origin/main bindings/svc_linear_boundary_pack.mojo:33).", "doc": "The solver's return code, as on `LogisticRegression`."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."},
         {"name": "input_copied_", "fit_copied": true, "shape": "scalar", "dtype": "U8", "doc": "Whether `fit` had to copy `X` to float32 C order."}
       ]

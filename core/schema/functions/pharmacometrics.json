@@ -8,6 +8,7 @@
       "signature": ["time", "amt", "*", "id", "evid", "cmt", "rate", "ii", "ss", "addl", "model", "route", "params", "rate_matrix", "terms", "method", "bioavailability", "lag", "modeled_rate", "modeled_duration", "initial", "rtol", "atol", "max_step", "first_step", "dense_output", "max_steps", "ss_rtol", "ss_atol", "max_ss_iter", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.pharmacometrics.functions.v1", "operation": 1, "host": "core/pmx_fn_entry.mojo pmx_fn_entry_v1", "layout": "descriptor", "addresses": 32, "ints": 120, "floats": 12},
       "entry_result": true,
+      "result_object": true,
       "dims": {"n": {"int": 0}, "n1": {"int": 2}, "n2": {"int": 4}, "n3": {"int": 6}, "n4": {"int": 8}, "n5": {"int": 10}, "n6": {"int": 12}, "n7": {"int": 14}, "n8": {"int": 16}, "k17": {"int": 34}, "c17": {"int": 35}, "n18": {"int": 36}, "n19": {"int": 38}},
       "texts": [{"param": "model", "address": 20, "length": {"int": 40}}, {"param": "route", "address": 21, "length": {"int": 41}}, {"param": "method", "address": 22, "length": {"int": 42}}, {"param": "terms", "address": 23, "length": {"int": 43}, "count": {"int": 44}}],
       "arrays": [
