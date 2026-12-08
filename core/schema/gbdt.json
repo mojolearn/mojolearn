@@ -82,7 +82,7 @@
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]"},
         {"name": "predict_classes", "op": "PREDICT", "query": 0, "inputs": ["X:F32[n,d]"], "output": "I64[n]", "note": "audit lane AUDIT-P3-M-GBDT: gbdt/gbdt_member.mojo GB_QUERY_CLASSES -> `_booster_classes` (the door's `gbdt_predict_classes` body: int64 class codes, its refusal of a regression loss in its words)."},
-        {"name": "get_tree_leaf_counts", "op": "PREDICT", "query": 1, "inputs": [], "outputs": [{"name": "leaf_counts", "kind": "data", "dtype": "I64", "block": "FAMILY+4", "doc": "The number of leaves of each tree."}], "note": "audit lane AUDIT-P3-M-GBDT: GB_QUERY_LEAF_COUNTS (the fitted check in the door's words), its RESULT the export block GB_BLOCK_LEAF_COUNTS (core/trees_gbdt_metadata.mojo, the door's body; Python answers uint32, the values are the same)."},
+        {"name": "get_tree_leaf_counts", "op": "PREDICT", "query": 1, "inputs": [], "outputs": [{"name": "leaf_counts", "kind": "data", "dtype": "U32", "block": "FAMILY+4", "doc": "The number of leaves of each tree."}], "note": "audit lane AUDIT-P3-M-GBDT: GB_QUERY_LEAF_COUNTS (the fitted check in the door's words), its RESULT the export block GB_BLOCK_LEAF_COUNTS (core/trees_gbdt_metadata.mojo, the door's body; Python answers uint32, the values are the same)."},
         {"name": "get_leaf_values", "op": "PREDICT", "query": 2, "inputs": [], "outputs": [{"name": "leaf_values", "kind": "data", "dtype": "F64", "block": "FAMILY+5", "doc": "The stored leaf values, tree-major then leaf-major."}], "note": "audit lane AUDIT-P3-M-GBDT: GB_QUERY_LEAF_VALUES, its RESULT the export block GB_BLOCK_LEAF_VALUES (the stored float32 values widened exactly, as the door's)."}
       ],
       "attributes": [
@@ -279,7 +279,7 @@
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]", "note": "audit lane AUDIT-P3-M-GBDT: inherited from GradientBoosting; the RMSE model's refusal in its words (gbdt/gbdt_member.mojo `_proba`)."},
         {"name": "predict_classes", "op": "PREDICT", "query": 0, "inputs": ["X:F32[n,d]"], "output": "I64[n]", "note": "audit lane AUDIT-P3-M-GBDT: inherited from GradientBoosting; the RMSE model's refusal in its words (`_booster_classes`)."},
-        {"name": "get_tree_leaf_counts", "op": "PREDICT", "query": 1, "inputs": [], "outputs": [{"name": "leaf_counts", "kind": "data", "dtype": "I64", "block": "FAMILY+4", "doc": "The number of leaves of each tree."}], "note": "audit lane AUDIT-P3-M-GBDT: as GradientBoosting's."},
+        {"name": "get_tree_leaf_counts", "op": "PREDICT", "query": 1, "inputs": [], "outputs": [{"name": "leaf_counts", "kind": "data", "dtype": "U32", "block": "FAMILY+4", "doc": "The number of leaves of each tree."}], "note": "audit lane AUDIT-P3-M-GBDT: as GradientBoosting's."},
         {"name": "get_leaf_values", "op": "PREDICT", "query": 2, "inputs": [], "outputs": [{"name": "leaf_values", "kind": "data", "dtype": "F64", "block": "FAMILY+5", "doc": "The stored leaf values, tree-major then leaf-major."}], "note": "audit lane AUDIT-P3-M-GBDT: as GradientBoosting's."}
       ],
       "attributes": [
@@ -321,7 +321,7 @@
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]", "note": "audit lane AUDIT-P3-M-GBDT: inherited from GradientBoosting; the RMSE model's refusal in its words (gbdt/gbdt_member.mojo `_proba`)."},
         {"name": "predict_classes", "op": "PREDICT", "query": 0, "inputs": ["X:F32[n,d]"], "output": "I64[n]", "note": "audit lane AUDIT-P3-M-GBDT: inherited from GradientBoosting; the RMSE model's refusal in its words (`_booster_classes`)."},
-        {"name": "get_tree_leaf_counts", "op": "PREDICT", "query": 1, "inputs": [], "outputs": [{"name": "leaf_counts", "kind": "data", "dtype": "I64", "block": "FAMILY+4", "doc": "The number of leaves of each tree."}], "note": "audit lane AUDIT-P3-M-GBDT: as GradientBoosting's."},
+        {"name": "get_tree_leaf_counts", "op": "PREDICT", "query": 1, "inputs": [], "outputs": [{"name": "leaf_counts", "kind": "data", "dtype": "U32", "block": "FAMILY+4", "doc": "The number of leaves of each tree."}], "note": "audit lane AUDIT-P3-M-GBDT: as GradientBoosting's."},
         {"name": "get_leaf_values", "op": "PREDICT", "query": 2, "inputs": [], "outputs": [{"name": "leaf_values", "kind": "data", "dtype": "F64", "block": "FAMILY+5", "doc": "The stored leaf values, tree-major then leaf-major."}], "note": "audit lane AUDIT-P3-M-GBDT: as GradientBoosting's."}
       ],
       "attributes": [

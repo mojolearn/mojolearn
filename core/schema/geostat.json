@@ -93,11 +93,11 @@
         }
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "self", "input_names": {"X": "lags", "y": "semivariance", "sample_weight": "weights"},
+        {"name": "fit", "op": "FIT", "x_any_rank": true, "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "self", "input_names": {"X": "lags", "y": "semivariance", "sample_weight": "weights"},
          "note": "Python's fit(lags, semivariance, weights=None): X the lags (n x 1), y the semivariances, sample_weight the weights (bindings/geostat_door.mojo:379-421 `geo_model_fit`, geostat/geostat_member.mojo `_model_fit`)."},
-        {"name": "variogram", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]", "input_names": {"X": "h"},
+        {"name": "variogram", "op": "PREDICT", "x_any_rank": true, "inputs": ["X:F32[n,d]"], "output": "F32[n,d]", "input_names": {"X": "h"},
          "note": "variogram(h): X is h, any rows x cols; the semivariance at each distance, in h's shape (`geo_model_eval` which 0)."},
-        {"name": "covariance", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,d]", "input_names": {"X": "h"},
+        {"name": "covariance", "op": "TRANSFORM", "x_any_rank": true, "inputs": ["X:F32[n,d]"], "output": "F32[n,d]", "input_names": {"X": "h"},
          "note": "covariance(h): sill - variogram(h), in h's shape (`geo_model_eval` which 1)."}
       ],
       "attributes": [

@@ -299,6 +299,9 @@ def schema_format_at(text: String, value: SchemaValue, e: SchemaEstimator, final
     if value.kind == SCHEMA_VALUE_ARRAY:
         shown = shown.replace("{array_cols}", String(value.cols if value.cols > 0 else lent_len(value)))  # lane LENT
         shown = shown.replace("{ndim}", String(2 if value.cols > 0 else 1))
+    elif value.kind == SCHEMA_VALUE_NUMBERS:
+        # lane wiring-core (parity-main G07 W3): a flat tuple's count, the shape Python showed for it
+        shown = shown.replace("{numbers_len}", String(len(value.numbers)))
     return shown
 
 

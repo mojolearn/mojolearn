@@ -214,7 +214,11 @@ INPUT_BITS = {"X": 1, "y": 2, "codes": 4, "sample_weight": 8, "labels": 16, "cla
               # caller's X is a sparse descriptor (no schema input names it: the manifest's code table carries it)
               "sparse": 4096,
               # audit-p3-m-xcl X3 (W1C-CORE's SCHEMA_INPUT_Y_RAW): "y:batch[...]", y as the caller gave it
-              "y_raw": 8192}
+              "y_raw": 8192,
+              # lane wiring-core (parity-main G17 W1): a method's "X:F32[n,d]" may be a rank-4 array (n, c, h, w; a
+              # CNN's images: the method key "x_rank4"), passed as n rows of c * h * w columns in C order (the member
+              # reads n x CHW); an adapter's flag only, the core reads X as the matrix it is given
+              "x4": 16384}
 #: pass 3 (2.6 "several outputs"): a method's named outputs, each an array whose shape follows from the inputs (a dst:
 #: at most two, lane R1 D8: output 0 the call's dst, output 1 the member's call.y), one scalar, or data-sized (the
 #: member's export block `block` copied into a RESULT the core owns, D9). The kind words are also the function
@@ -416,7 +420,8 @@ DEVICE_TEXT = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 # ---- RULE ZERO: the allow-lists (spec 0.2 - 0.9)
 
 FILE_KEYS = {"family", "devices", "modes", "source", "stages", "estimators"}
-ESTIMATOR_KEYS = {"name", "kind", "role", "python", "doc", "signature", "words", "params", "methods", "attributes",
+ESTIMATOR_KEYS = {"closed_text",  # lane wiring-core (G12 W1; manifest only): a closed object's refusal words
+                  "name", "kind", "role", "python", "doc", "signature", "words", "params", "methods", "attributes",
                   "fixed", "slots", "fixed_slots", "mode_word", "init_from", "added_at_import", "alias_of",
                   "fixed_params", "derived_words", "y_by_param", "finish", "fit_flag", "route_words", "c_pending",
                   "devices", "fixture", "note",
@@ -489,6 +494,11 @@ ALIAS_KEYS = {"name", "alias_of", "python", "doc", "fixed_params", "note",
               # DeprecationWarning a deprecated one gives (GPT2Tokenizer)
               "public_alias", "modules", "deprecated_text"}
 PARAM_KEYS = {
+    # lane wiring-core (parity-main G10 W6; manifest only): the words refusing a tuple / list value one of whose items is
+    # a bool or no int / float (ripley's window bounds: a bool is packed as a number, so the core cannot tell it)
+    "item_text",
+    # lane wiring-core (parity-main G18 W6; manifest only): Python takes this method's dict param as **name
+    "python_var_kwargs",
     # kept (spec 0.4 "Existing and kept")
     "name", "stage", "type", "default", "kind_texts", "pack", "truncate", "none", "min", "max", "nan_refused",
     "spellings", "refused", "enum_text", "refuse_if", "refuse_text", "requires", "c_refused", "range_after",
@@ -708,9 +718,38 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                "python_answer",
                # lane parity-wiring round 2: a series-major "[s,h]" output presented (h,) by the core when one series
                # of a 1-D y was fitted (SCHEMA_SHAPE_FORM_SERIES_BY_Y; parity-main G11 W5, G15 W5)
-               "squeeze_series"}
+               "squeeze_series",
+               # lane wiring-core (manifest only): a rows x (t * o) answer presented as Python's (rows, t, o)
+               "python_rank3",
+               # lane wiring-core (parity-main G17 W1): X "[n,d]" may be given as a rank-4 array (n, c, h, w), passed as
+               # its n x (c * h * w) C-order matrix (MOJOLEARN_INPUT_X4 in the method's input mask)
+               "x_rank4",
+               # lane wiring-core (parity-main G01 W1): a FIT method that also takes the fit keywords of the nested
+               # estimator given as this param (RFE.fit(**fit_params): SchemaMethod.fit_keywords_of); Python's def
+               # takes **fit_params, the core reads them by that estimator's fit view
+               "fit_keywords_of",
+               # lane wiring-core (parity-main G02 W3; manifest only): the exog input laid out by origin/main's
+               # `_exog_array` rules into the C form's rows, the series count from "y" or a fitted attribute's rows
+               # ({"series_from": "y" | <attribute>})
+               "exog_rows",
+               # lane wiring-core (manifest only, layout): a rank-1 X is ONE row (1, d) and the one answer a Python
+               # scalar (G10 W3 copulas); a rank-1 X (or a number) is n x 1 and the answer comes back in X's rank (G11 W1
+               # Cholesky.solve, KaplanMeierFitter)
+               "x_vector_row", "x_vector_column",
+               # lane wiring-core (G16 W4; manifest only): X of any rank as one column, the answer in X's shape
+               "x_any_rank",
+               # lane wiring-core (G14 W9; manifest only): a structured y (event, time) as n x 2 rows, event first
+               "y_structured",
+               # lane wiring-core (G16 W5; manifest only): the answer's columns cut by this list attribute's items
+               "python_split_by"}
 #: lane parity-wiring round 2: the forms of a method's "python_answer"
-PYTHON_ANSWERS = ("self", "none", "scalar_dict", "shaped")
+PYTHON_ANSWERS = ("self", "none", "scalar_dict", "shaped",
+                  # lane wiring-core: the RESULT's fields as a dict / SimpleNamespace (G08 W4 config, get_state,
+                  # G02 W7 admit methods), an array's elements as a list, a one-element answer's element (G10 W3),
+                  # a flat answer cut by its lengths into a tuple of tuples (G05 W3 butina_clustering)
+                  "dict_of", "list", "namespace", "scalar", "tuple_of_tuples",
+                  # the named attribute after the call (G11 W6: a decode session's sync_state returns its state)
+                  "attribute")
 ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labels", "constant", "constant_text",
                   "c_pending", "row", "at", "lead", "as", "column", "columns", "stride", "block_dim", "negate", "part",
                   "codes_as_labels", "refuse_unless_zero", "list_from", "note",
@@ -762,7 +801,13 @@ ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labe
                   # (with "item_types": the Python type of each element, cycled: ["int", "float"] fit_loop_, ["int"]
                   # a kernel_size, ["bool"]; "rows": true one container per row) and the dict's keys ("keys_from": the
                   # attribute whose values key each item: CauseSpecificCoxFitter.fitters_ by causes_)
-                  "container", "item_types", "container_rows", "keys_from", "csr_shape",
+                  "container", "item_types", "container_rows", "keys_from", "csr_shape", "item_keys",
+                  # lane wiring-core (parity-main G07 W2; manifest only): the param whose given spelling a text read
+                  # answers when the two are the same word (effective_metric_ of metric)
+                  "spelling_of",
+                  # lane wiring-core (G16 W5; manifest only): a RESULT attribute's [values field, lengths field]
+                  # presented as a list of per-item arrays
+                  "split_fields",
                   # lane parity-wiring (parity-large-c W5): the export block whose float64 words are the attribute's
                   # FULL shape for this state (SchemaAttribute.shape_block; up to MOJOLEARN_SHAPE_MAX 8 extents, read
                   # with mojolearn_estimator_attribute_shape_n)
@@ -775,7 +820,13 @@ RANK3_KINDS = {"lead_word": 1, "middle_pow2_of": 2}
 CONTAINERS = ("tuple", "list", "dict",
               # round 2 (parity-main G03 W2): a 3-item list attribute (indptr, indices, data) presented as a CSR record
               # of shape "csr_shape" ([an attribute or "rows", an attribute or "rows"])
-              "csr")
+              "csr",
+              # lane wiring-core (Python presentations; Julia / R and the typed languages keep the read): "records" a
+              # list of dicts over "item_keys" per row (G02 W4 last_shards_), "named" a list read's items as a dict
+              # over "item_keys" (G12 W6 MCMC.last_state), "ragged" a tuple of tuples cut by the ends attribute
+              # "keys_from" (G07 W1 parameter_shapes), "labels_dict" {label: the read} over the labels attribute
+              # "keys_from", the first label left out for two labels (G19 W3 LogisticRegressionCV.scores_)
+              "records", "named", "ragged", "labels_dict")
 ITEM_TYPES = ("int", "float", "bool", "str")
 # (spec C45's "digest" grammar, DIGEST_* and its checker / emitter, was DELETED by lane W1C-GEN, 2026-12-06: lane
 # M-DIGEST made the core's ONE digest rule, core/member_digest.mojo, which reads no schema member; recoverable at
@@ -978,7 +1029,7 @@ def core_words():
                 "SCHEMA_INPUT_NO_X": INPUT_BITS["no_x"], "SCHEMA_INPUT_X3": INPUT_BITS["x3"],
                 "SCHEMA_INPUT_SCALARS": INPUT_BITS["scalars"], "SCHEMA_OUTPUT_RESULT": OUTPUT_FORMS["result"],
                 "SCHEMA_INPUT_Y_OPTIONAL": INPUT_BITS["y_optional"], "SCHEMA_INPUT_SPARSE": INPUT_BITS["sparse"],
-                "SCHEMA_INPUT_Y_RAW": INPUT_BITS["y_raw"],
+                "SCHEMA_INPUT_Y_RAW": INPUT_BITS["y_raw"], "SCHEMA_INPUT_X4": INPUT_BITS["x4"],
                 "SCHEMA_SIZE_UNKNOWN": SIZE_UNKNOWN,
                 "SCHEMA_SIZE_BASE": SIZE_BASE, "SCHEMA_SIZE_SCALAR": SIZE_SCALAR, "SCHEMA_SIZE_SQUARE": SIZE_SQUARE,
                 "SCHEMA_HANDLE_DROP": -1, "SCHEMA_HANDLE_PASSTHROUGH": -2, "SCHEMA_DTYPE_TEXT": 5,
@@ -1412,6 +1463,10 @@ def check_param(e, p, j, where, ctx):
     if accepts(p, "array") or "array" in str(value).split("|"):
         kind_place |= {"array_cols", "ndim"}
         value_place |= {"array_cols", "ndim"}
+        # lane wiring-core (parity-main G07 W3): a NUMBERS value's count (UMAP init given a flat tuple: "got 1-D shape
+        # ({numbers_len},)"); core/member_schema.mojo `schema_format_at`
+        kind_place |= {"numbers_len"}
+        value_place |= {"numbers_len"}
     if t in ("numbers", "number_list", "int_list"):
         kind_place |= {"element_type"}
     # kind texts (C28: one wording for mode / device)
@@ -2838,9 +2893,45 @@ def check_wave1_method(e, m, w):
         pa = m["python_answer"]
         if (not isinstance(pa, dict) or pa.get("form") not in PYTHON_ANSWERS
                 or (pa.get("form") == "shaped") != ("values" in pa and "shape" in pa)
-                or not set(pa) <= {"form", "values", "shape"}):
-            problem(w, "python_answer is {\"form\": self | none | scalar_dict} or {\"form\": \"shaped\", \"values\": "
-                       "<output>, \"shape\": <output>}")
+                or (pa.get("form") == "tuple_of_tuples") != ("values" in pa and "lengths" in pa)
+                or ("values" in pa and pa.get("form") not in ("shaped", "tuple_of_tuples", "dict_of", "attribute"))
+                or (pa.get("form") == "attribute" and pa.get("values") not in
+                    [a.get("name") for a in e.get("attributes", []) + e.get("params", []) if isinstance(a, dict)])
+                or ("params_as" in pa and (pa.get("form") != "dict_of" or not isinstance(pa["params_as"], str)))
+                or ("when_param" in pa and pa["when_param"] not in
+                    [q.get("name") for q in m.get("params", []) if isinstance(q, dict)])
+                or not set(pa) <= {"form", "values", "shape", "lengths", "params_as", "when_param"}):
+            problem(w, "python_answer is {\"form\": self | none | scalar_dict | dict_of | list | namespace | scalar}, "
+                       "{\"form\": \"shaped\", \"values\": <output>, \"shape\": <output>} or {\"form\": "
+                       "\"tuple_of_tuples\", \"values\": <output>, \"lengths\": <output>}")
+    for key in ("x_vector_row", "x_vector_column", "x_any_rank"):
+        if key in m and (m[key] is not True or not any(isinstance(s, str) and s.startswith("X:")
+                                                         for s in m.get("inputs", []))
+                         or ("x_vector_row" in m and "x_vector_column" in m)):
+            problem(w, "%s takes true, on a method taking X (not both forms)" % key)
+    if "exog_rows" in m:
+        er = m["exog_rows"]
+        ins = [s.split(":")[0] for s in m.get("inputs", []) if isinstance(s, str)]
+        attrs = [a.get("name") for a in e.get("attributes", []) if isinstance(a, dict)]
+        if (not isinstance(er, dict) or set(er) != {"series_from"} or "exog" not in ins
+                or not (er["series_from"] == "y" and "y" in ins or er["series_from"] in attrs)):
+            problem(w, "exog_rows is {\"series_from\": \"y\" (a method taking y) | <an attribute>}, on a method "
+                       "taking exog")
+    if "fit_keywords_of" in m:
+        fk = m["fit_keywords_of"]
+        est_params = {p.get("name"): p for p in e.get("params", []) if isinstance(p, dict)}
+        if (m.get("op") != "FIT" or fk not in est_params or est_params[fk].get("type") != "estimator"
+                or "admit" in m):
+            problem(w, "fit_keywords_of names an estimator param of the estimator, on a FIT method")
+    if "python_rank3" in m:
+        # lane wiring-core (parity-main G17 W4 / G19 W4; manifest only): the rows x (t * o) answer presented as
+        # (rows, t, o), t the named param's value or the stated count
+        r3 = m["python_rank3"]
+        if (not isinstance(r3, dict) or set(r3) != {"middle"} or not (
+                (isinstance(r3["middle"], str) and r3["middle"] in [p.get("name") for p in e.get("params", [])
+                                                                   if isinstance(p, dict)])
+                or (_is_int(r3["middle"]) and r3["middle"] >= 1))):
+            problem(w, "python_rank3 is {\"middle\": <a param of the estimator, or a count >= 1>}")
     if "python_returns" in m and not isinstance(m["python_returns"], list) and m["python_returns"] != "tuple":
         # (lane wire-gen2, nn2a2: "tuple" = every output in the outputs' order, as a tuple)
         problem(w, "python_returns lists Python's tuple order of the outputs (nested lists for nested tuples), or is "
@@ -3247,8 +3338,17 @@ def check_attribute(e, a, where):
             problem(w, "container csr goes with a 3-item \"list\" and csr_shape [attribute or \"rows\", twice]")
     if "keys_from" in a:
         names = [x.get("name") for x in e.get("attributes", []) if isinstance(x, dict)]
-        if a.get("container") != "dict" or a["keys_from"] not in names:
-            problem(w, "keys_from names another attribute, with container \"dict\"")
+        if a.get("container") not in ("dict", "ragged", "labels_dict") or a["keys_from"] not in names:
+            problem(w, "keys_from names another attribute, with container \"dict\" (its keys), \"ragged\" (the "
+                       "items' ends) or \"labels_dict\" (the labels)")
+    if a.get("container") in ("ragged", "labels_dict") and "keys_from" not in a:
+        problem(w, "container %s goes with keys_from" % a["container"])
+    # lane wiring-core: "records" (one dict per row of the read over these field names: ParallelQueries.last_shards_)
+    # and "named" (a list read's items as a dict over these names: MCMC.last_state) take "item_keys"
+    if (a.get("container") in ("records", "named")) != ("item_keys" in a) or ("item_keys" in a and (
+            not isinstance(a["item_keys"], list) or not a["item_keys"]
+            or not all(isinstance(k, str) and k for k in a["item_keys"]))):
+        problem(w, "item_keys (a nonempty list of names) goes with container records / named")
     for key in ("none", "text_block", "dtype_from_block", "positions", "self", "python_method"):
         if key in a and a[key] is not True:
             problem(w, "%s takes true" % key)
@@ -3406,7 +3506,9 @@ CONSTANT_FILE_KEYS = {"source", "constants"}
 CONSTANT_KEYS = {"module", "name", "python", "doc", "value", "form", "omitted", "note", "rows"}
 #: "value" (the default): the JSON value as Python has it (a tuple a list); "pairs": a dict whose keys JSON cannot
 #: hold (None), as a list of [key, value]
-CONSTANT_FORMS = ("value", "pairs")
+CONSTANT_FORMS = ("value", "pairs",
+                  # lane wiring-core (parity-main G03 W9): a list value Python holds as a tuple (nested lists tuples too)
+                  "tuple")
 #: "rows" (lane P3-W1-AUDIT): a dict constant BUILT FROM a table another schema file already holds (the HF families of
 #: core/schema/imports/hf_architectures.json, which tools/ops/gen_import_formats.py also writes into
 #: bindings/mojolearn/_import_formats.py FAMILY_ROWS): {"file": <path under core/schema>, "list": <its list key>,
@@ -3494,6 +3596,9 @@ def check_constant(c, w):
     elif c.get("form") == "pairs" and not (isinstance(c.get("value"), list)
                                            and all(isinstance(x, list) and len(x) == 2 for x in c["value"])):
         problem(w, "a \"pairs\" value is a list of [key, value]")
+        ok = False
+    elif c.get("form") == "tuple" and not isinstance(c.get("value"), (list, dict)):
+        problem(w, "a \"tuple\" value is a list (or a dict whose list values are tuples)")
         ok = False
     for key in ("omitted", "note"):
         if key in c and not isinstance(c[key], str):
@@ -3857,6 +3962,12 @@ def method_words(m, abi):
             mask |= INPUT_BITS["X"]
             if len(dims) == 3:
                 mask |= INPUT_BITS["x3"]
+            if m.get("x_rank4"):
+                # lane wiring-core (parity-main G17 W1): the method's "X:F32[n,d]" may also be given as a rank-4 array
+                # (n, c, h, w), which an adapter passes as its n x (c * h * w) matrix (C order): MOJOLEARN_INPUT_X4
+                if len(dims) != 2:
+                    raise SchemaError("x_rank4 is on a method whose X is \"X:F32[n,d]\"")
+                mask |= INPUT_BITS["x4"]
         elif name == "y":
             mask |= INPUT_BITS["y"]
             if found.group(4) == "?":
@@ -5008,6 +5119,11 @@ def method_pass3_lines(e, m, k, texts):
     for j, q in enumerate(m.get("params") or []):
         if q.get("settings"):
             out.append("    m%d.settings_param = %d" % (k, j))
+    if "fit_keywords_of" in m:
+        # lane wiring-core (parity-main G01 W1): the ESTIMATOR param whose fit keywords this fit forwards (RFE.fit(**
+        # fit_params); SchemaMethod.fit_keywords_of; -1 none: nothing written)
+        names = [p["name"] for p in e["params"]]
+        out.append("    m%d.fit_keywords_of = %d" % (k, names.index(m["fit_keywords_of"])))
     out += core_params_method_lines(e, m, k)
     out += wave1_method_lines(e, m, k, texts)
     if m.get("query") is not None:
@@ -5484,6 +5600,10 @@ def manifest_param(p, keyword_only):
     for key in ("callable_by_name", "type_as_name", "tree_value", "named_value"):
         if p.get(key) is True:
             entry[key] = True  # lane parity-wiring: a function / a class given, sent as the text of its name
+    if isinstance(p.get("item_text"), str):
+        entry["item_text"] = p["item_text"]  # lane wiring-core (G10 W6): a tuple item that is no number, refused
+    if p.get("python_var_kwargs") is True:
+        entry["python_var_kwargs"] = True  # lane wiring-core (G18 W6): Python's **name for this dict param
     if "c_added" in p:
         entry["c_added"] = p["c_added"]  # genfix round 4: C-only keyword, derived by the adapter from that argument
     if p.get("c_only"):
@@ -5673,7 +5793,10 @@ def manifest_method(m):
                 "python_property_setter", "python_attribute_setters", "python_star", "doc", "python_property_item",
                 "python_tuple_property", "python_property",
                 # lane parity-wiring round 2: Python's answer form of the call
-                "python_answer"):
+                "python_answer",
+                # lane wiring-core: a rows answer presented as (rows, t, o); a fit's forwarded keywords (**fit_params)
+                "python_rank3", "fit_keywords_of", "exog_rows", "x_vector_row", "x_vector_column", "x_any_rank",
+                "y_structured", "python_split_by"):
         if key in m:
             out[key] = copy.deepcopy(m[key])
     for key in ("python_no_y", "dict_keywords"):
@@ -5806,6 +5929,8 @@ def manifest_admit_method(m, inputs):
                 # lane parity (parity-nn W-NN7; parity-classic W2): an idiom of the old image, an input's alias
                 "python_idiom", "python_input_alias", "python_block_keywords", "python_state_dict",
                 "python_tuple_property",
+                # lane wiring-core: an admit method's Python answer form (dict_of / list / namespace / scalar)
+                "python_answer",
                 # lane wire5-gen (leftovers3 W-LO13): a method the C form adds (a private method in Python)
                 "c_only"):
         if key in m:
@@ -6215,7 +6340,7 @@ def manifest_estimators(estimators):
                       "classes": INPUT_BITS["classes"], "exog": INPUT_BITS["exog"], "lengths": INPUT_BITS["lengths"],
                       "no_x": INPUT_BITS["no_x"], "x3": INPUT_BITS["x3"], "scalars": INPUT_BITS["scalars"],
                       "y_optional": INPUT_BITS["y_optional"], "sparse": INPUT_BITS["sparse"],
-                      "y_raw": INPUT_BITS["y_raw"]},
+                      "y_raw": INPUT_BITS["y_raw"], "x4": INPUT_BITS["x4"]},
            "outputs": OUTPUT_FORMS, "roles": ROLES, "scores": SCORES,
            "classes_labels": CLASSES_LABELS,
            "device_codes": {"gpu": 0, "cpu": 1, "default": 2},
@@ -6263,6 +6388,8 @@ def manifest_estimators(estimators):
             entry["y_by_param"] = e["y_by_param"]
         if "kwargs_names" in e:
             entry["kwargs"] = True  # the constructor takes other names too (the core maps them: GBDT's aliases)
+        if "closed_text" in e:
+            entry["closed_text"] = e["closed_text"]  # lane wiring-core (G12 W1): the class's words after close()
         # W2-GEN: the public submodules (audit-a3-python SN1), the model file the core writes for this class
         # (audit-a3-rust SN6, audit-a3-python SN5: mojolearn_model_save serves it; its tag or null), the module-level
         # def that makes it (R2-F8b), a constructor taking the data (sigspec T1)
@@ -6362,7 +6489,8 @@ def manifest_estimators(estimators):
                 attr["none_negative"] = True
             # lane parity-wiring (wave 3): the container a language presents the read in (plan.py `container_of`);
             # the core's presented forms (present bits, rank3) need no manifest word: the form is the core's answer
-            for key in ("container", "item_types", "container_rows", "keys_from", "csr_shape"):
+            for key in ("container", "item_types", "container_rows", "keys_from", "csr_shape", "item_keys",
+                        "spelling_of", "split_fields"):
                 if key in a:
                     attr[key] = a[key] if not isinstance(a[key], list) else list(a[key])
             entry["attributes"].append(attr)

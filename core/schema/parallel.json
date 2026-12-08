@@ -71,7 +71,7 @@
          "note": "Python's query(X=None, method=None, **kwargs) returns what the estimator's method returns; the C form is a RESULT whose fields are the method's (core/parallel_member.mojo `_query`); radius_neighbors' ragged rows are joined into one CSR answer (indptr, indices, distances), the old holder's join (lane p1b2). X=None (not given) with radius_neighbors queries the estimator's fitted rows as an explicit X, the old door's `source = index` (lane parity-large-a); any other method refuses X=None. n_neighbors, return_distance, radius and sort_results are Python's **kwargs (the method check accepts a method's keywords through **kwargs; \"kwarg\" is a constructor's mark, genfix)."}
       ],
       "attributes": [
-        {"name": "last_shards_", "block": "FAMILY+3", "shape": "[m,3]", "dtype": "I64", "doc": "One row per block of the last query: its first row, its end row and its device."}
+        {"name": "last_shards_", "block": "FAMILY+3", "shape": "[m,3]", "dtype": "I64", "container": "records", "item_keys": ["start", "end", "device"], "doc": "One row per block of the last query: its first row, its end row and its device (Python: a list of dicts)."}
       ]
     },
     {
@@ -107,7 +107,7 @@
         {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"}
       ],
       "attributes": [
-        {"name": "last_shards_", "block": "FAMILY+3", "shape": "[m,6]", "dtype": "I64", "doc": "One row per (query block, reference block) of the last call: query start, query end, reference start, reference end, reference bytes, device.", "note": "parity-main G02: reference bytes restored (origin/main's record word, bindings/parallel_shard_native_door.mojo:1133); the rows as origin/main's list of dicts is WIRING (parity-main-G02.md)"}
+        {"name": "last_shards_", "block": "FAMILY+3", "shape": "[m,6]", "dtype": "I64", "container": "records", "item_keys": ["query_start", "query_end", "reference_start", "reference_end", "reference_bytes", "device"], "doc": "One row per (query block, reference block) of the last call: query start, query end, reference start, reference end, reference bytes, device.", "note": "parity-main G02: reference bytes restored (origin/main's record word, bindings/parallel_shard_native_door.mojo:1133); the rows as origin/main's list of dicts is WIRING (parity-main-G02.md)"}
       ]
     },
     {

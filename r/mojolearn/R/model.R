@@ -216,6 +216,15 @@ centers <- function(model, ...) UseMethod("centers")
       handles[[i]] <- v
       next
     }
+    if (.ml_is_fold_pairs(v)) {
+      # ABI 15 (lane wiring-core, as Python's `_fold_pairs_value`): EXPLICIT FOLDS, a list of (train, test) row
+      # positions per fold, laid out as THE FOLDS WORDS (MOJOLEARN_VALUE_FOLD_PAIRS); the core makes its `_IterableCV`
+      # splitter of them (freed with what keeps it)
+      kinds[i] <- bitwOr(as.integer(.ml_kind("fold_pairs", 17L)), 512L)  # MOJOLEARN_VALUE_BASE1: R's rows from 1
+      tuples[[i]] <- .ml_fold_words(key, v)
+      integers[i] <- length(tuples[[i]])
+      next
+    }
     if (identical(reading, "param_grid")) {
       # ABI 14 (core-params row 22; lane adapters2): a param_grid is ONE TREE value (`.ml_tree`): the core checks every
       # candidate against the nested estimator's parameter in its words (no entry-by-entry grid calls)
@@ -358,6 +367,25 @@ centers <- function(model, ...) UseMethod("centers")
   }
   list(keys = keys, kinds = kinds, numbers = numbers, integers = integers, bits = bits, texts = texts, tuples = tuples,
        handles = handles)
+}
+
+# EXPLICIT FOLDS (ABI 15; capi/mojolearn_core.h MOJOLEARN_VALUE_FOLD_PAIRS; lane wiring-core): a non-empty unnamed
+# list of folds, each a list of two whole-number vectors (train, test), as scikit-learn's cv given as index pairs.
+.ml_is_side <- function(s) (is.integer(s) || (is.double(s) && all(is.finite(s) & s == round(s)))) &&
+  !is.factor(s) && is.null(dim(s))
+.ml_is_fold_pairs <- function(v) is.list(v) && length(v) > 0L && is.null(names(v)) &&
+  all(vapply(v, function(p) is.list(p) && length(p) == 2L && .ml_is_side(p[[1L]]) && .ml_is_side(p[[2L]]),
+             logical(1)))
+
+# THE FOLDS WORDS (layout only): P, the train counts, the test counts, every fold's train rows, every fold's test rows.
+# Rows are R's 1-based positions AS GIVEN; the kind carries MOJOLEARN_VALUE_BASE1 and the core takes 1 off each once (no
+# adapter shifts an index). Whole doubles; the glue makes them int64 once.
+.ml_fold_words <- function(key, v) {
+  trains <- lapply(v, function(p) as.double(p[[1L]]))
+  tests <- lapply(v, function(p) as.double(p[[2L]]))
+  rows <- c(unlist(trains, use.names = FALSE), unlist(tests, use.names = FALSE))
+  if (anyNA(rows)) stop(sprintf("%s holds NA: give whole row numbers", key), call. = FALSE)
+  c(length(v), vapply(trains, length, numeric(1)), vapply(tests, length, numeric(1)), rows)
 }
 
 # A NESTED VALUE as ONE TREE (ABI 14, capi/mojolearn_core.h MOJOLEARN_VALUE_TREE; lane adapters2): its nodes in
@@ -1954,8 +1982,69 @@ print.mojolearn_model <- function(x, ...) {
       out[[k]] <- .ml_new_state_model(.Call(C_ml_adopt_state, w[[1L]], w[[2L]], info$states[[k]]), info$states[[k]])
     }
   }
+  out <- .ml_function_forms(out, info, given)
   out <- out[!vapply(out, is.null, logical(1))]
   .ml_result_classed(out, info$result_class)
+}
+
+# lane wiring-core (manifest-only forms, layout only): a scalar I64 flag as TRUE / FALSE ("bools"); a handle the call
+# answers ("handles": check_cv's cv, get_scorer's scorer) as the caller's own model when it is the one given, NULL for
+# 0, else a NEW model of the class the core names (the caller owns it); a flat output cut by its lengths or ENDS output
+# into a list of per-item vectors ("splits"), that output then left out (cross_validate's indices, default_folds).
+.ml_function_forms <- function(out, info, given) {
+  for (k in intersect(names(out), info$bools)) {
+    if (!is.null(out[[k]])) out[[k]] <- as.vector(out[[k]])[[1L]] != 0
+  }
+  for (k in intersect(names(out), names(info$handles))) {
+    h <- out[[k]]
+    if (!is.numeric(h) || length(h) == 0L) next
+    h <- as.vector(h)[[1L]]
+    hf <- info$handles[[k]]
+    mine <- if (is.null(hf$given)) NULL else given[[hf$given]]
+    if (h == 0) {
+      out[k] <- list(NULL)
+    } else if (.ml_is_model(mine) && !is.null(mine$state) && isTRUE(.Call(C_ml_is_live, mine$state)) &&
+               .Call(C_ml_state_word, mine$state) == h) {
+      out[[k]] <- mine
+    } else {
+      s <- .Call(C_ml_adopt_state, hf$family, h, "")
+      out[[k]] <- .ml_new_state_model(s, NULL)
+    }
+  }
+  cut <- character(0)
+  for (k in intersect(names(out), names(info$families))) {
+    # an output of NEW state handles the caller owns, with its families output (cross_validate's estimator): each a
+    # model of the class the core names (adopted: freed by its finalizer; 0 a failed fit, NULL); the families leave
+    hs <- out[[k]]
+    fs <- out[[info$families[[k]]]]
+    cut <- c(cut, info$families[[k]])
+    if (is.null(hs) || is.null(fs)) next
+    hs <- as.vector(hs)
+    fs <- as.vector(fs)
+    out[[k]] <- lapply(seq_along(hs), function(i) {
+      if (hs[[i]] == 0) NULL else .ml_new_state_model(.Call(C_ml_adopt_state, fs[[i]], hs[[i]], ""), NULL)
+    })
+  }
+  for (sp in info$splits) {
+    flat <- out[[sp$out]]
+    by <- out[[sp$by]]
+    if (is.null(flat) || is.null(by)) next
+    at <- 0
+    parts <- list()
+    marks <- as.vector(by)
+    # (CSR offsets: a leading 0, then each item's end: butina_clustering)
+    if (identical(sp$ends, "offsets")) marks <- marks[-1L]
+    is_ends <- isTRUE(sp$ends) || identical(sp$ends, "offsets")
+    for (n in marks) {
+      len <- if (is_ends) n - at else n - sp$minus
+      parts[[length(parts) + 1L]] <- if (len > 0) flat[(at + 1):(at + len)] else flat[0]
+      at <- at + len
+    }
+    out[[sp$out]] <- parts
+    cut <- c(cut, sp$by)
+  }
+  if (length(cut) > 0L) out <- out[setdiff(names(out), cut)]
+  out
 }
 
 #' check() of a result object (Python's check(result)): the core's report for a result of that class

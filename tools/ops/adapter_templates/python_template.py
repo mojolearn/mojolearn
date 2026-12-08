@@ -87,6 +87,11 @@ INPUT_NAMES = CALL_INPUTS + tuple(sorted(plan.KEYWORD_INPUTS))
 # the methods offered as Python's own protocol (the manifest's "protocol": lane W1C-GEN RESULT 3 (5); W2-GEN: "call")
 PROTOCOLS = {"len": "__len__", "iter": "__iter__", "getitem": "__getitem__", "call": "__call__",
              "contains": "__contains__"}  # (genfix 2026-12-07: `key in obj`, gen_member_schema.py PROTOCOLS)
+# lane wiring-core: a function output's manifest-only Python forms (tools/ops/gen_function_schema.py OUTPUT_KEYS), read
+# by the runtime's `_function_call` (layout only), and the function's own ("python_zip")
+FUNCTION_OUTPUT_FORMS = ("split_ends", "state_family", "python_in", "python_fields", "none_when_result",
+                         "result_word", "optional", "given_param", "handle_family", "text", "python_nested")
+FUNCTION_FORMS = ("python_zip",)
 # the operations whose call passes y (capi/mojolearn_core.h ABI 10: SCORE's y; a TRANSFORM's labels; a label
 # transformer's methods of y)
 Y_OPS = ("FIT", "PARTIAL_FIT", "SCORE", "TRANSFORM", "INVERSE_TRANSFORM")
@@ -979,6 +984,13 @@ def python_functions(plans, estimator_names):
     return out, left
 
 
+def _deep_tuple(v):
+    """A JSON list value with every nested list a tuple (lane wiring-core, constant form "tuple")."""
+    if isinstance(v, dict):
+        return {k: _deep_tuple(x) for k, x in v.items()}  # (a dict's list values: DTYPES, PATTERNS)
+    return tuple(_deep_tuple(x) for x in v) if isinstance(v, list) else v
+
+
 def python_constants(plans, functions, estimator_names):
     out, left = [], []
     taken = {(f["module"], f["name"]) for f in functions}
@@ -992,7 +1004,12 @@ def python_constants(plans, functions, estimator_names):
             if (c["module"], c["name"]) in taken:
                 raise Refused("the name %s is taken in its module" % c["name"])
             if c.get("form") == "pairs":
-                text = "(%s,)" % ", ".join(py_value(tuple(pair)) for pair in c["value"])
+                # lane wiring-core (parity-main G03 W10): "pairs" is a dict whose keys JSON cannot hold (its documented
+                # meaning, gen_member_schema.py CONSTANT_FORMS); it was rendered as a tuple of pairs
+                text = "{%s}" % ", ".join("%s: %s" % (py_value(k), py_value(v)) for k, v in c["value"])
+            elif c.get("form") == "tuple":
+                # lane wiring-core (parity-main G03 W9): a list value as Python's tuple, nested lists tuples too
+                text = py_value(_deep_tuple(c["value"]))
             else:
                 text = py_value(c["value"])
         except Refused as why:
@@ -1244,6 +1261,17 @@ def method_lines(e, m):
         for k, p in kwonly:
             args.append(p["name"] if (p.get("required") or p["name"] in forced)
                         else "%s=_D%s[%d]" % (p["name"], slot, k))
+    var_kw = next((p["name"] for p in kw if p.get("python_var_kwargs")), None)
+    if var_kw:
+        # lane wiring-core (parity-main G18 W6, the param's "python_var_kwargs"): Python takes this dict param as
+        # **name (TokenBatches.data_schedule(**extra)); the dict is sent as that param's value, as given
+        bare = [a.split("=")[0] for a in args]
+        if var_kw in bare:
+            at = bare.index(var_kw)
+            args = [a for k, a in enumerate(args) if k != at]
+            if args and args[-1] == "*":
+                args.pop()  # (no keyword-only argument left between * and **)
+        args.append("**" + var_kw)
     star_kw = m.get("python_star")
     if isinstance(star_kw, str) and star_kw:
         # lane parity-wiring (parity-main G02 W5; the manifest's "python_star"): Python takes this keyword as *args (a
@@ -1265,6 +1293,11 @@ def method_lines(e, m):
     if dict_kw:
         # (genfix round 8: the dict's entries as the call's keywords, by name; the core checks every name and shape)
         given = "_dict_given(%s, %s)" % (given, dict_kw)
+    if m.get("fit_keywords_of"):
+        # lane wiring-core (parity-main G01 W1): RFE.fit(**fit_params): the nested estimator's fit keywords, sent by
+        # name; the core reads them by that estimator's fit view (an unknown one refused in its words)
+        args.append("**fit_params")
+        given = "_kw_given(%s, fit_params)" % given
     x_arg = "None"
     if "X" in order or "X" in late_inputs:
         # the manifest's "input_names" (audit-p3-n-surv G-2): X as Python names it (VAR.forecast's y), or as its
@@ -1301,6 +1334,28 @@ def method_lines(e, m):
             takes_y = True
         else:
             x_arg = "_x_items(%s, %r)" % (x_arg, m["x_dtype"])
+    if m.get("y_structured"):
+        # lane wiring-core (parity-main G14 W9, "y_structured"): a structured y of two fields (event, time: scikit-
+        # survival's Surv) laid out as the n x 2 float rows the schema's "y_pairs" form reads, event first
+        y_arg = "_structured_y(%s)" % y_arg
+    vector_row = bool(m.get("x_vector_row")) and x_arg != "None"
+    vector_column = bool(m.get("x_vector_column")) and x_arg != "None"
+    if vector_row:
+        # lane wiring-core (parity-main G10 W3, the manifest's "x_vector_row"): a rank-1 X of d values is ONE row (1, d)
+        # (a view), and the call's one answer is then Python's scalar (the copulas' logpdf / pdf / cdf)
+        pre.append("        _vec = _is_vector(%s)" % x_arg)
+        x_arg = "_row_of(%s)" % x_arg
+    elif vector_column:
+        # lane wiring-core (parity-main G11 W1, "x_vector_column"): a rank-1 X (or a Python number) of an "[n,1]" method
+        # is n x 1 (a view), the answer back in X's rank (Cholesky.solve's B, KaplanMeierFitter's times)
+        pre.append("        _xrank = _rank_of(%s)" % x_arg)
+        x_arg = "_column_of(%s)" % x_arg
+    any_rank = bool(m.get("x_any_rank")) and x_arg != "None" and not vector_row and not vector_column
+    if any_rank:
+        # lane wiring-core (parity-main G16 W4, "x_any_rank"): an X of any rank is its values as one column (size x 1,
+        # a view), the answer reshaped to X's shape (VariogramModel's lags)
+        pre.append("        _xshape = _shape_of(%s)" % x_arg)
+        x_arg = "_flat_column(%s)" % x_arg
     # lack-a W2 / ABI 14 (lane wire5-gen, core-params row 26): the CORE chooses the method a call with these flags runs
     # (mojolearn_estimator_method_for: two flags, or a flag whose method is not served, refused in its words); the
     # chosen method's outputs are answered in Python's order (layout). (Deleted: the exclusive check and the refusal.)
@@ -1321,7 +1376,20 @@ def method_lines(e, m):
     runtime = {"fit": "_fit", "named": "_named", "apply": "_apply", "named_self": "_named"}[form]
     # ABI 11 (W2 decision (m)): exog, lengths, classes as named values of their own name
     ins = keyword_inputs(m)
-    extra = (", inputs=(%s%s)" % (", ".join("(%r, %s)" % (n, n) for n in ins), "," if len(ins) == 1 else "")
+    er = m.get("exog_rows") if isinstance(m.get("exog_rows"), dict) else None
+
+    def in_expr(n):
+        # lane wiring-core (parity-main G02 W3, the manifest's "exog_rows"): exog laid out as the C form's
+        # (series * steps) x n_exog rows by origin/main's `_exog_array` rules, the series count read from y (a fit) or
+        # from the named fitted attribute's rows (a forecast); layout only
+        if n != "exog" or er is None:
+            return n
+        src = er["series_from"]
+        series = ("_series_of(%s)" % y_arg) if src == "y" else ("_series_of(self.%s)" % src)
+        # (the attribute is read only when exog is given: no read on a call without regressors)
+        return "(None if exog is None else _exog_rows(exog, %s))" % series
+
+    extra = (", inputs=(%s%s)" % (", ".join("(%r, %s)" % (n, in_expr(n)) for n in ins), "," if len(ins) == 1 else "")
              if ins else "")
     # (parity-wiring, parity-main G16 W3: the weight as Python names it, the manifest's "input_names" (VariogramModel.
     # fit(X, y, weights=None)): the literal `sample_weight` raised NameError on every such call)
@@ -1344,6 +1412,22 @@ def method_lines(e, m):
     if len(m.get("outputs", [])) == 1 and outs_c:
         cf = outs_c[0]["container_form"]
         call = "_contain(%s, %r, %r, %r)" % (call, cf["container"], tuple(cf["item_types"]), cf["rows"])
+    if m.get("python_split_by"):
+        # lane wiring-core (parity-main G16 W5): the (n, sum k_j) answer as a list of (n, k_j), k_j from the attribute's
+        # items (MultiOutputClassifier.predict_proba by classes_)
+        call = "_split_cols(%s, self.%s)" % (call, m["python_split_by"])
+    if vector_row:
+        call = "_scalar_if(%s, _vec)" % call  # (lane wiring-core, G10 W3: a vector in, a Python float out)
+    elif vector_column:
+        call = "_in_rank(%s, _xrank)" % call  # (lane wiring-core, G11 W1: 1-D in, 1-D out; a scalar in, a scalar out)
+    elif any_rank:
+        call = "_in_shape(%s, _xshape)" % call  # (lane wiring-core, G16 W4: the answer in X's shape)
+    r3 = m.get("python_rank3") if isinstance(m.get("python_rank3"), dict) else None
+    if r3:
+        # lane wiring-core (parity-main G17 W4 / G19 W4): the rows x (t * o) answer as Python's (rows, t, o) array, t the
+        # named param's value (a forest's n_estimators) or the stated count (one tree); a view, no copy
+        mid = r3["middle"]
+        call = "_rank3(%s, %s)" % (call, ("self.get_params()[%r]" % mid) if isinstance(mid, str) else int(mid))
     pa = m.get("python_answer") if isinstance(m.get("python_answer"), dict) else None
     if pa and pa.get("form") in ("self", "none"):
         pre.append("        %s" % call)
@@ -1352,6 +1436,16 @@ def method_lines(e, m):
         call = "_scalar_dict(%s)" % call
     elif pa and pa.get("form") == "shaped":
         call = "_shaped(%s, %r, %r)" % (call, pa["values"], pa["shape"])
+    elif pa and pa.get("form") == "attribute":
+        # lane wiring-core (parity-main G11 W6): the call, then the named attribute of the object (a decode session's
+        # sync_state / load_state / close return its held state)
+        pre.append("        %s" % call)
+        call = "self.%s" % pa["values"]
+    elif pa and pa.get("form") == "tuple_of_tuples":
+        call = "_answer_form(%s, 'tuple_of_tuples', %r, %r)" % (call, pa["values"], pa["lengths"])
+    elif pa and pa.get("form") in ("dict_of", "list", "namespace", "scalar"):
+        # lane wiring-core: the RESULT's fields as a dict / namespace, an array as a list, a one-element answer's element
+        call = "_answer_form(%s, %r)" % (call, pa["form"])
     if form == "named_self":
         # lack-a W7: the call, then the estimator (ProphetForecaster.add_seasonality)
         pre.append("        %s" % call)
@@ -1673,6 +1767,23 @@ def block_method_lines(e, m):
             doc.append("        %s : %s%s" % (p["name"], value_doc(p), param_default_doc(p)))
             doc += wrap(p.get("doc", ""), "            ")
     head = ['        """' + doc_text(doc[0].strip())] + [doc_text(x) for x in doc[1:]] + ['        """']
+    pa = m.get("python_answer") if isinstance(m.get("python_answer"), dict) else None
+    if pa and pa.get("form") in ("dict_of", "list", "namespace", "scalar"):
+        # lane wiring-core (parity-main G02 W7, G08 W4): an admit method's answer in Python's form (its RESULT's fields
+        # as a dict: SCVI.get_state, get_reconstruction_error, Program.profile / vjp_if / ...); "values" names a one-
+        # output method's field
+        if pa.get("when_param"):
+            # lane wiring-core (parity-main G02 W8): the form only when that param is truthy (run_dynamic(profile=True)
+            # answers its dict; otherwise the plain outputs)
+            pre.append("        _answer = %s" % call)
+            call = "(_answer_form(_answer, %r, %r) if %s else _answer)" % (pa["form"], pa.get("values"),
+                                                                          pa["when_param"])
+        else:
+            call = "_answer_form(%s, %r, %r)" % (call, pa["form"], pa.get("values"))
+        if pa.get("params_as"):
+            # lane wiring-core (parity-main G08 W5): the estimator's own get_params() under that key (SCVI.get_state's
+            # init_params, which set_state reads back); the adapter's own record, nothing computed
+            call = "dict(%s, **{%r: self.get_params(deep=False)})" % (call, pa["params_as"])
     return ["    def %s(%s):" % (public, ", ".join(args))] + head + pre + ["        return %s" % call]
 
 
@@ -1795,6 +1906,9 @@ def class_lines(e):
     types = special_types(params)
     if types:
         out.append("    _VALUE_TYPES = {%s}" % ", ".join("%r: %r" % kv for kv in types.items()))
+    if e.get("closed_text"):
+        # lane wiring-core (parity-main G12 W1): the words a closed object refuses every later call in
+        out.append("    _CLOSED_TEXT = %r" % e["closed_text"])
     lent = [p["name"] for p in params if p.get("lent")]
     if lent:
         # lane wire-gen2 (contract A10.4): "keep": false params, always passed MOJOLEARN_VALUE_LENT
@@ -2046,7 +2160,16 @@ def class_lines(e):
                 head, expr = out[-1].split(" = ", 1)
                 out[-1] = "%s = _Contained(%r, %s, %r, %r, %r, %r%s)" % (
                     head, a["name"], expr, cf["container"], tuple(cf["item_types"]), cf["rows"], cf["keys_from"],
-                    ", csr_shape=%r" % (tuple(cf["csr_shape"]),) if cf["csr_shape"] else "")
+                    (", csr_shape=%r" % (tuple(cf["csr_shape"]),) if cf["csr_shape"] else "")
+                    + (", item_keys=%r" % (tuple(cf["item_keys"]),) if cf.get("item_keys") else ""))
+            if isinstance(a.get("split_fields"), list):
+                # lane wiring-core (parity-main G16 W5): a RESULT's flat field cut by its lengths field into a list
+                head, expr = out[-1].split(" = ", 1)
+                out[-1] = "%s = _SplitFields(%s, %r, %r)" % (head, expr, a["split_fields"][0], a["split_fields"][1])
+            if a.get("spelling_of"):
+                # lane wiring-core (parity-main G07 W2): the parameter as given when it is the same word as the read
+                head, expr = out[-1].split(" = ", 1)
+                out[-1] = "%s = _SpellingOf(%s, %r)" % (head, expr, a["spelling_of"])
             if a.get("live"):
                 # parity-nn W-NN9 (lane parity): named like a parameter: the core's live value, wrapped as a data
                 # descriptor so it wins over the construction value the instance dict keeps for get_params
@@ -2164,7 +2287,11 @@ def estimators_py(plans):
             "                       _state_dict_out, _state_dict_in, _tuple_items, _dict_given, _dict_entry,", "                       _is_mapping, _is_bytes_like, _dict_of_block, _dict_of_value, _UNSET,",
             # adapters4 (genfix4 G4-2): another object's held arrays (GradScaler.step's optimizer)
             # lane parity-wiring (plan.container_of): a read presented as a tuple / list / dict; a method's call shaped
-            "                       _held_of, _Contained, _contain, _scalar_dict, _shaped)", "",
+            "                       _held_of, _Contained, _contain, _scalar_dict, _shaped,",
+            # lane wiring-core: a rows answer as (rows, t, o); a method's Python answer forms
+            "                       _rank3, _answer_form, _kw_given, _series_of, _exog_rows, _is_vector, _row_of,",
+            "                       _scalar_if, _rank_of, _column_of, _in_rank, _shape_of, _flat_column, _in_shape,",
+            "                       _SpellingOf, _structured_y, _SplitFields, _split_cols)", "",
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []
     functions_of = {}  # estimator -> its methods' module-level forms ("python_function")
@@ -2420,6 +2547,8 @@ def function_lines(f, def_name=None):
         args = [s for s in args if s.split("=")[0] != hidden_p] + ["**kwds"]
         kw_pre.append("    _kw_state = _class_for(%r)(**kwds) if kwds else None" % kw_to["class"])
         values = [(n, "_kw_state", "None") if n == hidden_p else (n, expr, dflt) for n, expr, dflt in values]
+    if f.get("python_kwargs_ignored") and not any(s.startswith("**") for s in args):
+        args = list(args) + ["**_ignored"]  # lane wiring-core (G02 W11): Python's ignored **kwargs, sent nowhere
     slot = function_slot(f)
     # the defaults in the signature's order of values (function_signature numbers them as it meets them)
     order = [s["name"] for s in f["signature"] if not s["array"]]
@@ -2435,7 +2564,7 @@ def function_lines(f, def_name=None):
     # lane AUDIT-A3-PYTHON: an output whose U8 bytes are a JSON document (the manifest's output "text": "json", lane
     # P3-F9 SN 5: numeric_mode, vendor, runtime_report, ...) is returned as the Python value it encodes, as the old
     # package's function returns it ('identical', a dict), never as an array of byte values
-    json_outputs = tuple(o["name"] for o in f["outputs"] if o.get("text") == "json")
+    json_outputs = tuple(o["name"] for o in f["outputs"] if o.get("text") in ("json", "json_tuple"))
     # ABI 11 (lane W2-GEN): each array's dtypes (passed as they are: U8, U32, I8, C64, C128, BF16 where named), the
     # ARRAY LISTs ("list" / "named"), the list / per-item outputs and the sparse outputs
     dtypes = {a["name"]: tuple(a["dtypes"]) for a in f["arrays"] if a.get("dtypes")}
@@ -2465,7 +2594,9 @@ def function_lines(f, def_name=None):
     rc = result_class_spec(f)
     if rc is not None:
         extra.append("result_class=%s" % py_value(rc))
-    texts = {o["name"]: o["text"] for o in f["outputs"] if o.get("text") in ("utf8", "bool", "uint8")}
+    # (lane wiring-core: a SCALAR's "bool" is a form of its own, `forms` below: has_fused / is_packed)
+    texts = {o["name"]: o["text"] for o in f["outputs"]
+             if o.get("text") in ("utf8", "bool", "uint8") and o.get("kind") != "scalar"}
     if texts:
         extra.append("texts=%s" % py_value(texts))
     jt = tuple(p["name"] for p in f["params"] if p.get("json_text"))
@@ -2495,6 +2626,16 @@ def function_lines(f, def_name=None):
     if f.get("python_result") in ("dict", "namespace"):
         # lane parity-wiring: the RESULT as Python's dict / SimpleNamespace of its fields
         extra.append("python_result=%r" % f["python_result"])
+    forms = {o["name"]: {k: o[k] for k in FUNCTION_OUTPUT_FORMS
+                         if k in o and (k != "text" or o.get("kind") == "scalar" or o[k] == "json_tuple")}
+             for o in f["outputs"]}
+    forms = {k: v for k, v in forms.items() if v}
+    if forms:
+        # lane wiring-core (manifest only, layout): each output's Python form (runtime `_function_call`)
+        extra.append("forms=%s" % py_value(forms))
+    fn_forms = {k: f[k] for k in FUNCTION_FORMS if f.get(k)}
+    if fn_forms:
+        extra.append("fn_forms=%s" % py_value(fn_forms))
     lines = ["%s = _Function(%r, {%s}%s%s%s)" % (slot, f["path"], ", ".join(
         "%r: %r" % kv for kv in special_types(f["params"]).items()),
         ", result_object=True" if f.get("result_object") else "",
@@ -2539,10 +2680,24 @@ def function_lines(f, def_name=None):
         pre.append("    _filled_text, _filled_items, %s = _digest_parts(%s)" % (source, source))
         arrays = list(arrays) + [(n, "_filled_items") for n in filled_arrays]
         values = list(values) + [(n, "_filled_text", "None") for n in filled_params]
+    item_texts = {p["name"]: p["item_text"] for p in f["params"] if p.get("item_text")}
+    if item_texts:
+        # lane wiring-core (parity-main G10 W6): a tuple / list value whose item is a bool or no number is refused in
+        # the param's words before the call (a bool would travel as a number); a check of types, no arithmetic
+        values = [(n, "_numbers_items(%s, %r)" % (expr, item_texts[n]), dflt) if n in item_texts else (n, expr, dflt)
+                  for n, expr, dflt in values]
+    ur = f.get("undefined_returns")
+    if ur:
+        # lane wiring-core (parity-main G01 W4): a value of that param that is no number is not sent (the core's NaN
+        # default), and the caller's own object is the answer when the result is undefined (the NaN)
+        values = [(n, "_number_or(%s, %s)" % (expr, dflt), dflt) if n == ur else (n, expr, dflt)
+                  for n, expr, dflt in values]
     # lane parity-wiring (the manifest's "returns_param", parity-main G19 W1): the call, then the argument given as that
     # param (parallel_classical.fit_* return the fitted estimator, the same object; the core fitted its state in place)
     call_form = ("    _function_call(%s, (%s%s), (%s%s)%s)\n    return " + f["returns_param"]
-                 if f.get("returns_param") else "    return _function_call(%s, (%s%s), (%s%s)%s)")
+                 if f.get("returns_param") else
+                 ("    return _undefined_as(_function_call(%s, (%s%s), (%s%s)%s), " + ur + ")") if ur else
+                 "    return _function_call(%s, (%s%s), (%s%s)%s)")
     body = "\n".join(pre + [call_form]) % (
         slot, ", ".join("(%r, %s)" % a for a in arrays), "," if len(arrays) == 1 else "",
         ", ".join("(%r, %s, %s)" % v for v in values), "," if len(values) == 1 else "",
@@ -2571,7 +2726,9 @@ def functions_py(plans):
             "from ._runtime import _class_for  # noqa: F401",
             # lane parity-wiring round 2 (parity-large-a W-b): a record argument's fields as its C-only parts
             "from ._runtime import _part_of, _whole_of  # noqa: F401",
-            "from ._runtime import _flat, _as_bytes, _no_none_items  # noqa: F401", "",
+            "from ._runtime import _flat, _as_bytes, _no_none_items  # noqa: F401",
+            # lane wiring-core: a number param's undefined answer; an argument laid out by the manifest's forms
+            "from ._runtime import _number_or, _undefined_as, _arg_form, _numbers_items  # noqa: F401", "",
             # the names NUMBERS writes for a non-finite default (astro.propagate_orbits has an infinite one)
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []

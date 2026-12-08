@@ -62,6 +62,7 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "self",
+         "fit_keywords_of": "estimator",
          "params": [
            {"name": "feature_importances", "type": "truthy", "default": false,
             "pack": {"option": 0},

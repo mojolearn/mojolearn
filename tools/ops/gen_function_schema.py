@@ -99,7 +99,18 @@ FUNCTION_KEYS = {"name", "python", "doc", "signature", "devices", "modes", "entr
                  # "estimator", allowed with no visible output); the RESULT presented as Python's dict / namespace of
                  # its fields ("python_result": "dict" | "namespace": cross_validate, vpc, npde, split_descriptor,
                  # mcrisk, pharmadev)
-                 "python_kwargs_to", "returns_param", "python_result"}
+                 "python_kwargs_to", "returns_param", "python_result",
+                 # lane wiring-core (manifest only): Python returns a list of tuples of these outputs' items, item by
+                 # item (supported_ops' (op, subset): parity-main G19 W2; default_folds' (train, test): G18 W3)
+                 "python_zip",
+                 # lane wiring-core (parity-main G01 W4; manifest only): the number param whose value is the answer
+                 # when the result is undefined: a value that is no number (a str, None, a bool, any object) is not
+                 # sent, and the caller's own object is returned when the core answers the undefined NaN
+                 # (cohen_kappa_score's replace_undefined_by)
+                 "undefined_returns",
+                 # lane wiring-core (parity-main G02 W11; manifest only): Python's def takes **kwargs it ignores
+                 # (sparse_encode); the template adds `**_ignored`, sent nowhere
+                 "python_kwargs_ignored"}
 #: lane parity-wiring: a function's "python_result" forms
 FUNCTION_PYTHON_RESULTS = ("dict", "namespace")
 #: lane wire-gen: a "result_class" object's keys, and each of its "parts" (a nested object of named fields: osqp's
@@ -173,7 +184,9 @@ MEMBER_DTYPES = ("F32", "F64", "I32", "I64")
 #: W2-GEN: a cast target may also be complex64 (a C128 array cast once to it: audit-p3-f3b SN4); a cast SOURCE may also
 #: be U8 (read unsigned: audit-p3-f4 MI-U8-CAST) or C128
 CAST_TARGETS = MEMBER_DTYPES + ("C64",)
-CAST_SOURCES = MEMBER_DTYPES + ("U8", "C128")
+CAST_SOURCES = MEMBER_DTYPES + ("U8", "C128",
+                                # lane wiring-core (parity-main G08 W8): int8 (signed) and uint32 (unsigned) sources
+                                "I8", "U32")
 #: an OUTPUT's dtypes: the four, U8 (MEMBER_U8 4: bytes, a text's UTF-8 or a JSON document; lane P3-F9 SN 5, the
 #: FORMATS lane's SN 1; core/result_store.mojo `result_item_bytes` answers 1 for it, P3-F9 SN 6); W2-GEN: U32 (audit-p3-f6b
 #: SN-U32), I8 / BF16 (p3-f3a N1), C64 / C128 (audit-p3-f3b SN4, audit-p3-f4 S-SIG-4), TEXT (W1C-CORE decision (a):
@@ -188,7 +201,10 @@ OUTPUT_CODES = {"U8": 4, "TEXT": 5, "BF16": 7, "U32": 9, "I8": 10, "C64": 11, "C
 #: an output's "text" (lane P3-F9 SN 5): how an adapter decodes its U8 bytes ("json": a JSON document; lane wire-gen,
 #: lm1 G2 / lack-b W4: "utf8" a text already valid UTF-8, "bool" Python's bool (a scalar) or bool array (a dtype view
 #: of the bytes, no arithmetic), "uint8" the U8 array as Python returns it)
-OUTPUT_TEXTS = ("json", "utf8", "bool", "uint8")
+OUTPUT_TEXTS = ("json", "utf8", "bool", "uint8",
+                # lane wiring-core (parity-main G03 W7): a JSON array Python returns as a tuple (numeric_profiles); every
+                # other language reads it as "json" (plan.text_outputs)
+                "json_tuple")
 #: core/function_call.mojo FUNCTION_RANK_MAX (ABI 9's array words: a rank 0-8 and a shape; lane RECONCILE)
 RANK_MAX = 8
 #: core/function_call.mojo FUNCTION_RANK_1_OR_2 ("[n] or [n,k]"): outside 0 .. RANK_MAX (it was 3, now a real rank)
@@ -221,7 +237,26 @@ OUTPUT_KEYS = {"name", "kind", "dtype", "shape", "pack", "result", "capacity", "
                # "split_by": the LENGTHS output (minus "split_minus" each) that cuts this flat output into a list of
                # per-item arrays, that lengths output then left out of the public result (Andrew's list form:
                # woe_binning splits / categories / category_bins, CSI edges; parity-large-b PW-1)
-               "container", "item_types", "container_rows", "split_by", "split_minus"} | STATE_OUTPUT_KEYS
+               "container", "item_types", "container_rows", "split_by", "split_minus",
+               # lane wiring-core (manifest only; layout, never arithmetic): "split_ends": true, the split_by output
+               # holds each item's END (cumulative), not its length (cross_validate's indices_*_ends, default_folds'
+               # train_ends / test_ends: parity-main G09 W4, G18 W3); "state_family": the output whose int64 words are
+               # the member family of each state handle this output holds (cross_validate's estimator: the adapter
+               # answers its language's fitted estimator objects, which own the handles; that family output then
+               # leaves the public result); "python_in": [key, subkey] the place of this output in Python's dict
+               # result (cross_validate's indices: {"indices": {"train": ..., "test": ...}}); "python_fields": the
+               # names of the elements of a fixed-length output, Python's dict of floats (npde's tests, G18 W5);
+               # "none_when_result": the int value of the RESULT word output named by "result_word" that means
+               # Python's None for this output (catboost_auto_learning_rate, G18 W1); "optional": an absent output
+               # keeps its place in the tuple as None (the *_backward bias gradients, G14 W5); "given_param": a state
+               # output that is the handle the caller passed as this param answers the caller's own object
+               # (check_cv / get_scorer, G18 W4)
+               "split_ends", "state_family", "python_in", "python_fields", "none_when_result", "result_word",
+               "optional", "given_param", "python_nested",
+               # lane wiring-core (G18 W4): the member family (a MEMBER_FAMILY_ suffix) of the state handle a scalar I64
+               # output answers (check_cv's splitter, get_scorer's specification): the adapter answers its object (0:
+               # None); with given_param, the caller's own object when the handle is the one it gave
+               "handle_of"} | STATE_OUTPUT_KEYS
 #: the notice categories (capi mojolearn_estimator_notice / mojolearn_result_notice: 1 UserWarning, 2 RuntimeWarning,
 #: 3 UndefinedMetricWarning)
 NOTICE_CATEGORIES = {"user": 1, "runtime": 2, "undefined_metric": 3}
@@ -440,6 +475,18 @@ def check_function(gen, f):
             gen.problem(where, "returns_param names an estimator param, on a function with no visible output")
     if "python_result" in f and f["python_result"] not in FUNCTION_PYTHON_RESULTS:
         gen.problem(where, "python_result is one of %s" % " / ".join(FUNCTION_PYTHON_RESULTS))
+    if "undefined_returns" in f:
+        ur = pnames.get(f["undefined_returns"]) or {}
+        if ur.get("type") != "number" or ur.get("default_number") != "nan" or len(
+                [o for o in f["outputs"] if isinstance(o, dict) and not o.get("hidden")]) != 1:
+            gen.problem(where, "undefined_returns names a number param whose default is nan, on a function of one "
+                               "visible output")
+    if "python_zip" in f:
+        visible = [o.get("name") for o in f["outputs"] if isinstance(o, dict) and not o.get("hidden")]
+        pz = f["python_zip"]
+        if (not isinstance(pz, list) or len(pz) < 2 or not all(x in visible for x in pz)
+                or "python_result" in f):
+            gen.problem(where, "python_zip lists two or more visible outputs (no python_result with it)")
     if "python_pair" in f:
         # lack-b2 W7 (lane wire-gen2): {python name: [lower, upper]}, two arrays of the function each
         arrays = [a.get("name") for a in f["arrays"] if isinstance(a, dict)]
@@ -551,6 +598,32 @@ def check_function(gen, f):
                 gen.problem(w, "split_by names another output of the function (its lengths)")
             if "split_minus" in o and (not gen._is_int(o["split_minus"]) or "split_by" not in o):
                 gen.problem(w, "split_minus is an int, with split_by")
+            # lane wiring-core (manifest only)
+            if "split_ends" in o and (o["split_ends"] not in (True, "offsets") or "split_by" not in o
+                                      or "split_minus" in o):
+                gen.problem(w, "split_ends takes true (each item's end) or \"offsets\" (a leading 0, then each "
+                               "item's end: CSR offsets), with split_by and no split_minus")
+            if "python_nested" in o and (o["python_nested"] != "tuple" or "split_by" not in o):
+                gen.problem(w, "python_nested takes \"tuple\" (Python's tuple of tuples of ints), with split_by")
+            if "state_family" in o and (o["state_family"] not in outs or o["state_family"] == o.get("name")
+                                        or o.get("dtype") != "I64"):
+                gen.problem(w, "state_family names another output (the families) of an I64 output of handles")
+            if "python_in" in o and (not isinstance(o["python_in"], list) or len(o["python_in"]) != 2
+                                     or not all(isinstance(x, str) and x for x in o["python_in"])
+                                     or f.get("python_result") != "dict"):
+                gen.problem(w, "python_in is [key, subkey], on a function whose python_result is dict")
+            if "python_fields" in o and (not isinstance(o["python_fields"], list) or not o["python_fields"]
+                                         or not all(isinstance(x, str) and x for x in o["python_fields"])):
+                gen.problem(w, "python_fields is a nonempty list of names")
+            if ("none_when_result" in o) != ("result_word" in o) or ("none_when_result" in o and (
+                    not gen._is_int(o["none_when_result"]) or o["result_word"] not in outs
+                    or o["result_word"] == o.get("name"))):
+                gen.problem(w, "none_when_result (an int) goes with result_word (another output: the word)")
+            if "optional" in o and o["optional"] is not True:
+                gen.problem(w, "optional takes true")
+            if "given_param" in o and ("handle_of" not in o or o["given_param"] not in
+                                       {p.get("name") for p in f["params"] if isinstance(p, dict)}):
+                gen.problem(w, "given_param names a param of the function, on a handle_of output")
     for what, items in (("array", names), ("output", outs)):
         twice = sorted({n for n in items if items.count(n) > 1})
         if twice:
@@ -1017,8 +1090,18 @@ def check_output(gen, f, o, w, req, outs):
         gen.problem(w, "dtype %r: the dtype the entry writes (%s; a scalar one of %s; TEXT / as_item a data output's; "
                        "entry an entry output's whose dtype the entry decides per call)"
                     % (dtype, " / ".join(OUTPUT_DTYPES), " / ".join(MEMBER_DTYPES)))
-    if "text" in o and (o["text"] not in OUTPUT_TEXTS or dtype != "U8"):
-        gen.problem(w, "text is %s, on a U8 output (how an adapter decodes its bytes)" % " / ".join(OUTPUT_TEXTS))
+    if "text" in o and (o["text"] not in OUTPUT_TEXTS or dtype != "U8") and not (
+            # lane wiring-core (parity-main G14 W3): "bool" on a scalar I64 flag (has_fused, is_packed): Python's bool
+            o["text"] == "bool" and kind == "scalar" and dtype == "I64"):
+        gen.problem(w, "text is %s, on a U8 output (how an adapter decodes its bytes), or \"bool\" on a scalar I64"
+                    % " / ".join(OUTPUT_TEXTS))
+    if "handle_of" in o and (kind != "scalar" or dtype != "I64"):
+        gen.problem(w, "handle_of (the family of the state handle this scalar answers) is on a scalar I64 output")
+    elif "handle_of" in o:
+        try:
+            gen.family_of(o["handle_of"])
+        except gen.SchemaError as err:
+            gen.problem(w, str(err))
     entry = o.get("entry")
     if "entry" in o:
         # audit-p3-f3b SN2 (W2-GEN): a field of the RESULT the entry mints: no buffer of the call's (a "when" stays as
@@ -1801,7 +1884,8 @@ def manifest_function(gen, f):
         out["python_required"] = list(f["python_required"])
     if "python_pair" in f:
         out["python_pair"] = {k: list(v) for k, v in f["python_pair"].items()}  # lack-b2 W7 (lane wire-gen2)
-    for key in ("python_kwargs_to", "returns_param", "python_result"):
+    for key in ("python_kwargs_to", "returns_param", "python_result", "python_zip", "undefined_returns",
+                "python_kwargs_ignored"):
         if key in f:
             out[key] = dict(f[key]) if isinstance(f[key], dict) else f[key]  # lane parity-wiring (manifest only)
     if "." in f["name"]:
@@ -1835,12 +1919,21 @@ def manifest_output(f, o):
         out["family"] = o["family"]
         out["kind_name"] = o["kind_name"]
     # lane parity-wiring (plan.container_of): the container the output is presented in, and the lengths cutting it
-    for key in ("container", "item_types", "container_rows", "split_by", "split_minus"):
+    for key in ("container", "item_types", "container_rows", "split_by", "split_minus",
+                # lane wiring-core (manifest only)
+                "split_ends", "state_family", "python_in", "python_fields", "none_when_result", "result_word",
+                "optional", "given_param", "python_nested"):
         if key in o:
             out[key] = list(o[key]) if isinstance(o[key], list) else o[key]
+    if "handle_of" in o:
+        out["handle_family"] = gen.family_of(o["handle_of"])  # lane wiring-core (G18 W4): the state's family number
     # an output whose lengths cut another (split_by) is that output's layout, not a public result of its own
     if any(isinstance(x, dict) and x.get("split_by") == o["name"] for x in f["outputs"]):
         out["split_lengths"] = True
+    # lane wiring-core: an output that is another's state families, or another's None word, is that output's layout
+    if any(isinstance(x, dict) and (x.get("state_family") == o["name"] or x.get("result_word") == o["name"])
+           for x in f["outputs"]):
+        out["layout_of"] = True
     return out
 
 

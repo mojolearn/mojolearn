@@ -98,7 +98,7 @@
       "entry": {"table": "mojolearn.runtime.v1", "operation": 7, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 8, "floats": 0},
       "dims": {"m": null},
       "arrays": [], "params": [],
-      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "16384", "count": "result", "doc": "The JSON text of the records (a JSON array)."}]
+      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json_tuple", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "16384", "count": "result", "doc": "The JSON text of the records (a JSON array; Python: a tuple of them)."}]
     },
     {
       "name": "numeric_profile_measured", "python": "bindings/mojolearn/_numeric_profile.py measured",

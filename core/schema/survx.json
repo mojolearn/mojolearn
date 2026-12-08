@@ -747,7 +747,7 @@
          "stage": "fit", "value": "str|int|float|None", "doc": "The features considered at each split: 'sqrt', 'log2', a count, a fraction, or all of them (None)."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,2]"], "output": "self",
+        {"name": "fit", "op": "FIT", "y_structured": true, "inputs": ["X:F32[n,d]", "y:F32[n,2]"], "output": "self",
          "note": "y is n x 2: the event indicator (0 / 1), then the time (the C form of scikit-survival's structured array).",
          "params": [{"name": "numeric_mode", "type": "mode", "default": null,
             "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],

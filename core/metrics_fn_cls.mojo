@@ -271,6 +271,10 @@ def _warn_for_kind(q: FnWords) raises:
         raise Error("TypeError: argument of type 'float' is not iterable")
     if kind == 3:
         raise Error("TypeError: argument of type 'bool' is not iterable")
+    if kind == 4:
+        # lane wiring-core (parity-main G01 W5): warn_for=None GIVEN (an explicit MOJOLEARN_VALUE_NONE; not given is the
+        # default tuple), as origin/main's `py_contains(None, name)` raised at the first warning due
+        raise Error("TypeError: argument of type 'NoneType' is not iterable")
 
 
 def _warn_for(a: FnWords, q: FnWords) -> Int:

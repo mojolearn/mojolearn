@@ -108,6 +108,7 @@ Serial by nature: one member operation per call; the member's RUN, the admission
 """
 from core.member_abi import MEMBER_SEEDS_LENT
 from core.member_abi import MEMBER_CW_GIVEN  # parity-main G19: an XLinear classifier's dict class_weight table
+from core.member_abi import MEMBER_U32  # lane wiring-core (G09 W2): a data output stated uint32
 from core.member_families import MEMBER_FAMILY_XLINEAR
 from core.member_schema_types import SCHEMA_UNION, SCHEMA_PACK_WORD
 from core.member_result import member_result_array, member_result_labels, member_result_text_labels
@@ -639,6 +640,49 @@ def _fit_keyword_method(e: SchemaEstimator, partial: Bool, fit_output: Int) rais
     return _fit_method(e, String("fit"))
 
 
+def _forwarded_fit_words(e: SchemaEstimator, fm: Int, record: MemberSchemaRecord, fit_keys: List[String],
+                         fit_values: List[SchemaValue], mut own_keys: List[String],
+                         mut own_values: List[SchemaValue]) raises -> List[Float64]:
+    """Lane wiring-core (parity-main G01 W1; SchemaMethod.fit_keywords_of): RFE.fit(**fit_params). The keywords fit
+    method `fm` declares go to `own_keys` / `own_values`; every other is the NESTED estimator's fit keyword (the param
+    `fit_keywords_of` names, made by name): read by that estimator's fit view, so an unknown one is refused in its
+    words ("TypeError: <Estimator>.fit() got an unexpected keyword argument '<k>'", origin/main's
+    providers/python/member_rfe_boundary_door.mojo:557-560), checked at its fit stage and packed into its option words,
+    which the META FIT hands to every round's fit and the final fit. Once per such fit given keywords."""
+    ref m = e.methods[fm]
+    var fwd_keys = List[String]()
+    var fwd_values = List[SchemaValue]()
+    for k in range(len(fit_keys)):  # small-loop(the fit's keywords)
+        var own = False
+        for j in range(len(m.params)):  # small-loop(the method's own keyword params: one)
+            if m.params[j].name == fit_keys[k]:
+                own = True
+        if own:
+            own_keys.append(fit_keys[k].copy())
+            own_values.append(fit_values[k].copy())
+        else:
+            fwd_keys.append(fit_keys[k].copy())
+            fwd_values.append(fit_values[k].copy())
+    if len(fwd_keys) == 0:
+        return List[Float64]()
+    ref pname = e.params[m.fit_keywords_of].name
+    var nested_index = -1
+    for i in range(len(record.keys)):  # small-loop(the construction's named values)
+        if record.keys[i] == pname and len(record.values[i].nested) > 0:
+            nested_index = record.values[i].nested[0].index
+    if nested_index < 0:
+        raise Error("TypeError: " + e.name + ".fit() got an unexpected keyword argument '" + fwd_keys[0] + "'")
+    ref ne = schema_estimator_ref(nested_index)[]
+    var view = schema_method_view_ref(nested_index, _fit_keyword_method(ne, False, 0))
+    var readv = schema_given(view[], fwd_keys, fwd_values)  # an unknown keyword: the nested estimator's words
+    schema_check_missing(view[], readv)
+    schema_check_given(view[], readv, SCHEMA_STAGE_FIT, True, SchemaAt())
+    var packed = schema_words_read(view[], readv, True)
+    var words = List[Float64]()
+    swap(words, packed.words)
+    return words^
+
+
 def _eval_label_codes(labels: MemberLabels, mut call: MemberCall, est: String, mut held: List[Float32]) raises:
     """W4 (lane parity-classic2): a GradientBoostingClassifier's RAW eval_set labels (`call.eval_y`, as given) coded
     against THIS fit's classes `labels` (the one encode of y the fit just made), into float32 codes in `held`, which
@@ -1044,11 +1088,24 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     var fit_blank = SchemaEstimator(String(""), plan.family, 0, 0)
     var fit_at = SchemaEstimatorPtr(unsafe_from_address=Int(MutPointer(to=fit_blank)))
     var fit_read = SchemaGiven()
+    # lane wiring-core (parity-main G01 W1): a fit that also takes its nested estimator's fit keywords (RFE.fit(**
+    # fit_params)): its own keywords here, the forwarded ones packed by the nested estimator's fit view (`fwd_words`,
+    # appended after the method's own option words below). Empty (no heap) for every other fit
+    var own_keys = List[String]()
+    var own_values = List[SchemaValue]()
+    var fwd_words = List[Float64]()
+    var fwd_at = -1
     if keywords:
         # an unknown keyword is refused first, as Python's call refuses it (keywords need a named state: above); the
         # keywords are read ONCE here (the names check) and every stage and the packing reuse the reading
-        fit_at = schema_method_view_ref(named, _fit_keyword_method(e, partial, call.fit_output))
-        fit_read = schema_given(fit_at[], fit_keys, fit_values)
+        var fm = _fit_keyword_method(e, partial, call.fit_output)
+        fit_at = schema_method_view_ref(named, fm)
+        if e.methods[fm].fit_keywords_of >= 0:
+            fwd_at = e.methods[fm].options
+            fwd_words = _forwarded_fit_words(e, fm, record, fit_keys, fit_values, own_keys, own_values)
+            fit_read = schema_given(fit_at[], own_keys, own_values)
+        else:
+            fit_read = schema_given(fit_at[], fit_keys, fit_values)
         schema_check_missing(fit_at[], fit_read)  # a required fit keyword (forecast(y, h)'s h): Python's binding words
     ref fit_e = fit_at[]
     if named >= 0 and not call.y.supplied():
@@ -1362,6 +1419,17 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         while len(options) <= e.classes_option:  # small-loop(the fit's option words, once per fit)
             options.append(0.0)
         options[e.classes_option] = Float64(call.classes)
+    if fwd_at >= 0 and len(fwd_words) > 0:
+        # lane wiring-core (G01 W1): the forwarded keywords' words after the method's own: [count, words...] at word
+        # `fwd_at` (the method's own option count), read by the META FIT (core/ensemble_member.mojo `_fit_rfe`)
+        if len(options) > fwd_at:
+            raise Error("ValueError: mojolearn core: " + e.name + ".fit: " + String(len(options)) + " option words, "
+                + "more than the method's own " + String(fwd_at) + ": no place for the forwarded fit keywords")
+        while len(options) < fwd_at:  # small-loop(the method's own option words: one)
+            options.append(0.0)
+        options.append(Float64(len(fwd_words)))
+        for k in range(len(fwd_words)):  # small-loop(the nested fit's option words, once per fit)
+            options.append(fwd_words[k])
     if len(options) > 0:
         call.flags |= MEMBER_FIT_OPTIONS  # the member reads its option words for this one fit
         call.params = Int(options.unsafe_ptr())
@@ -2129,6 +2197,19 @@ def _result_exports(plan: MemberPlan, labels: List[MemberLabels], state: Int, me
             # "labels") written as the fit's labels (TEXT values, or numbers in the labels' dtype), never as codes an
             # adapter maps through classes_. One compare per field for every other RESULT
             result.append(member_result_labels(member_result_array(name^, export.dst, rank), labels))
+            continue
+        if (k < len(method.out_dtypes) and method.out_dtypes[k] == MEMBER_U32 and export.dst.dtype == MEMBER_I64
+                and export.dst.data != 0):
+            # lane wiring-core (parity-main G09 W2): an int64 block the schema states uint32 (get_tree_leaf_counts, as
+            # origin/main answered it): narrowed once into the field (values below 2^32); one compare otherwise
+            var count = export.dst.rows * max(export.dst.cols, 1)
+            var src = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=export.dst.data)
+            var narrow = List[UInt32](capacity=count)
+            for i in range(count):  # small-loop(the block's counts: one per tree, once per call)
+                narrow.append(UInt32(Int(src[i])))
+            var view = MemberMatrix(Int(narrow.unsafe_ptr()), export.dst.rows, export.dst.cols, MEMBER_U32)
+            result.append(member_result_array(name^, view, rank))
+            _ = len(narrow)  # the narrowed words live until the field copied them
             continue
         result.append(member_result_array(name^, export.dst, rank))
 

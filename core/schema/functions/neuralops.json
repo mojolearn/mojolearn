@@ -50,7 +50,7 @@
       "outputs": [
         {"name": "grad_x", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(nodes, in_channels): the gradient of x."},
         {"name": "grad_weight", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(out_channels, in_channels): the gradient of weight."},
-        {"name": "grad_bias", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(out_channels,): the gradient of the bias; no field with bias=False (Python's None)."}
+        {"name": "grad_bias", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "optional": true, "doc": "(out_channels,): the gradient of the bias; no field with bias=False (Python's None)."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
@@ -96,7 +96,7 @@
       "outputs": [
         {"name": "grad_x", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(nodes, in_channels): the gradient of x."},
         {"name": "grad_lin_l_weight", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(out_channels, in_channels): the gradient of lin_l_weight."},
-        {"name": "grad_lin_l_bias", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(out_channels,): the gradient of the bias; no field with bias=False (Python's None)."},
+        {"name": "grad_lin_l_bias", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "optional": true, "doc": "(out_channels,): the gradient of the bias; no field with bias=False (Python's None)."},
         {"name": "grad_lin_r_weight", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(out_channels, in_channels): the gradient of lin_r_weight."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, the sage_conv case's graph (edge 0 -> 1, x [1, 2], one-unit weights) with grad_out [1, 1]", "arrays": [{"key": "grad_out", "dtype": "F32", "rows": 2, "cols": 1, "data": [1, 1]}, {"key": "x", "dtype": "F32", "rows": 2, "cols": 1, "data": [1, 2]}, {"key": "edge_index", "dtype": "I32", "rows": 2, "cols": 1, "data": [0, 1]}, {"key": "lin_l_weight", "dtype": "F32", "rows": 1, "cols": 1, "data": [0.5]}, {"key": "lin_r_weight", "dtype": "F32", "rows": 1, "cols": 1, "data": [2]}]}}
@@ -154,7 +154,7 @@
         {"name": "grad_weight", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(heads * out_channels, in_channels): the gradient of weight."},
         {"name": "grad_att_src", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(1, heads, out_channels): the gradient of att_src."},
         {"name": "grad_att_dst", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(1, heads, out_channels): the gradient of att_dst."},
-        {"name": "grad_bias", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The gradient of the bias; no field with bias=False (Python's None)."}
+        {"name": "grad_bias", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "optional": true, "doc": "The gradient of the bias; no field with bias=False (Python's None)."}
       ],
       "conformance": {"refusal": {"param": "negative_slope", "kind": "bool", "value": true, "text": "TypeError: mojolearn.neuralops.gat_conv_backward: negative_slope must be a number, not bool"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, gat_conv's lane graph and weights with grad_out [1, -1]", "arrays": [{"key": "grad_out", "dtype": "F32", "rows": 2, "cols": 1, "data": [1, -1]}, {"key": "x", "dtype": "F32", "rows": 2, "cols": 1, "data": [1, 2]}, {"key": "edge_index", "dtype": "I32", "rows": 2, "cols": 2, "data": [0, 1, 1, 0]}, {"key": "weight", "dtype": "F32", "rows": 1, "cols": 1, "data": [1.5]}, {"key": "att_src", "dtype": "F32", "rows": 1, "cols": 0, "data": [0.5]}, {"key": "att_dst", "dtype": "F32", "rows": 1, "cols": 0, "data": [-0.25]}]}}
     },

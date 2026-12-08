@@ -270,6 +270,9 @@ comptime SCHEMA_INPUT_EXOG = 64            # a forecaster's exogenous matrix (op
 comptime SCHEMA_INPUT_LENGTHS = 128        # a sequence fit's per-row lengths (optional)
 comptime SCHEMA_INPUT_NO_X = 256           # a method without X (a forecaster's fit, a y-only transformer)
 comptime SCHEMA_INPUT_X3 = 512             # X of rank 3 (rows x steps x features: x.steps = steps)
+# lane wiring-core (parity-main G17 W1): X of rank 4 (n x c x h x w, a CNN's images) passed by the adapter as n rows of
+# c * h * w columns in C order; the member reads n x CHW. An adapter's flag: the core reads X as the matrix it is given
+comptime SCHEMA_INPUT_X4 = 16384
 comptime SCHEMA_INPUT_SCALARS = 1024       # scalar arguments (steps / h / start / end)
 comptime SCHEMA_INPUT_SPARSE = 4096        # X may be a sparse descriptor (decision (g), C_LIBRARY_SPARSE_INPUT.md: the
                                            # manifest's "sparse", capi MOJOLEARN_INPUT_SPARSE; lane W1C-GEN's number)
@@ -1238,6 +1241,12 @@ struct SchemaMethod(Copyable, Movable):
     var block_items: List[String]
     var block_flags: List[String]
     var block_counts: List[String]
+    # lane wiring-core (parity-main G01 W1, "fit_keywords_of"): the index (in the ESTIMATOR's params) of the nested
+    # estimator param whose own fit keywords this fit method also takes (RFE.fit(**fit_params)): a keyword the method
+    # does not declare is read and packed by that estimator's fit view (its words refuse an unknown one), and its
+    # option words follow the method's own `options` words as [count, words...] (core/member_host_door.mojo
+    # `_forwarded_fit_words`); -1 none (one compare per fit given keywords)
+    var fit_keywords_of: Int
 
     def __init__(out self, var name: String, op: Int, fit_output: Int, inputs: Int, output: Int, output_dtype: Int,
                  role: Int):
@@ -1299,6 +1308,7 @@ struct SchemaMethod(Copyable, Movable):
         self.block_items = List[String]()
         self.block_flags = List[String]()
         self.block_counts = List[String]()
+        self.fit_keywords_of = -1
 
     def out_role(self, k: Int) -> Int:
         """Output k's SCHEMA_ROLE_* (lane core-labels-out): `out_roles[k]` when GEN wrote them, else the method's

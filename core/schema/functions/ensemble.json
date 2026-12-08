@@ -21,7 +21,7 @@
         {"name": "table", "type": "refuse_unless_default", "refuse_if": "truthy", "default": null, "refuse_text": "NotImplementedError: mojolearn core C API: catboost_auto_learning_rate(table=) takes a dict keyed by (loss, use_best_model, boost_from_average) tuples, which has no C value form; leave table=None for the GPU learner's coefficients", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "dict|None", "doc": "Coefficient table to use instead of the GPU learner's.", "note": "a falsy table is the GPU learner's table (DOOR:169 `args[5] if _truthy(args[5])`)."}
       ],
       "outputs": [
-        {"name": "learning_rate", "kind": "scalar", "dtype": "F64", "pack": {"address": 0}, "capacity": {"int": 2}, "elements": 1, "doc": "The learning rate (NaN when has_rate is 0)."},
+        {"name": "learning_rate", "kind": "scalar", "dtype": "F64", "pack": {"address": 0}, "capacity": {"int": 2}, "elements": 1, "none_when_result": 0, "result_word": "has_rate", "doc": "The learning rate (NaN when has_rate is 0; Python: None then, and has_rate is not returned)."},
         {"name": "has_rate", "kind": "scalar", "dtype": "I64", "result": true, "doc": "1 when CatBoost has a rate for this loss and setting, 0 for Python's None."}
       ]
     }

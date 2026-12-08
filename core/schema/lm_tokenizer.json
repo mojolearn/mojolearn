@@ -308,7 +308,7 @@
          "outputs": [{"name": "description", "kind": "data", "dtype": "U8", "text": "json", "block": "FAMILY+17", "doc": "The token file, its hashes, the training range and the schedule."}]},
         {"name": "data_schedule", "op": "TRANSFORM", "query": 3, "inputs": [],
          "params": [
-           {"name": "extra", "type": "hook", "hook": "tokenizer/tokenizer_schema.mojo tok_extra_hook", "default": null, "pack": {"option": 0}, "kind_texts": ["TypeError: corpus metadata requires an ordinary dictionary", "TypeError: corpus metadata requires an ordinary dictionary", "TypeError: corpus metadata requires an ordinary dictionary", "TypeError: corpus metadata requires an ordinary dictionary", ""], "stage": "call", "value": "dict|None", "doc": "Entries added to the record (Python's keyword arguments, here one dict of numbers)."}
+           {"name": "extra", "type": "hook", "hook": "tokenizer/tokenizer_schema.mojo tok_extra_hook", "default": null, "pack": {"option": 0}, "python_var_kwargs": true, "kind_texts": ["TypeError: corpus metadata requires an ordinary dictionary", "TypeError: corpus metadata requires an ordinary dictionary", "TypeError: corpus metadata requires an ordinary dictionary", "TypeError: corpus metadata requires an ordinary dictionary", ""], "stage": "call", "value": "dict|None", "doc": "Entries added to the record (Python's keyword arguments, here one dict of numbers)."}
          ],
          "outputs": [{"name": "schedule", "kind": "data", "dtype": "U8", "text": "json", "block": "FAMILY+17", "doc": "The trainer's data_schedule: which ids, in which order, from which vocabulary."}],
          "note": "`_batch_schedule` (:478-490): Python's **extra are one dict here (the record's keys replaced in place, the others appended)."}
