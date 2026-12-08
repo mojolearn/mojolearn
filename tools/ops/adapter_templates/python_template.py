@@ -2285,7 +2285,15 @@ def function_signature(f):
             text = name if required else "%s=None" % name
             has_parts = any(a.get("part_of") == name for a in f["arrays"])
             # (parity-large-a W-b: a whole that may be given as its parts' record is None when it is one)
-            arr_exprs.append((name, "_whole_of(%s)" % name if has_parts else name))
+            expr = "_whole_of(%s)" % name if has_parts else name
+            # lane parity-wiring round 2: the layout forms of the manifest's array (G01 W3 / W6, G10 W5)
+            if arrays[name].get("flatten"):
+                expr = "_flat(%s)" % expr
+            if arrays[name].get("as_bytes"):
+                expr = "_as_bytes(%s, %r)" % (expr, arrays[name].get("as_bytes_text") or "")
+            if arrays[name].get("none_item_text"):
+                expr = "_no_none_items(%s, %r)" % (expr, arrays[name]["none_item_text"])
+            arr_exprs.append((name, expr))
         else:
             p = params[name]
             required = bool(p.get("required")) or forced
@@ -2547,7 +2555,8 @@ def functions_py(plans):
             # lane parity-wiring (python_kwargs_to): a nested estimator made from Python's **kwds by its class name
             "from ._runtime import _class_for  # noqa: F401",
             # lane parity-wiring round 2 (parity-large-a W-b): a record argument's fields as its C-only parts
-            "from ._runtime import _part_of, _whole_of  # noqa: F401", "",
+            "from ._runtime import _part_of, _whole_of  # noqa: F401",
+            "from ._runtime import _flat, _as_bytes, _no_none_items  # noqa: F401", "",
             # the names NUMBERS writes for a non-finite default (astro.propagate_orbits has an infinite one)
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []

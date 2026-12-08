@@ -2586,6 +2586,47 @@ def _part_of(whole, name):
     return whole.get(name) if isinstance(whole, dict) else getattr(whole, name, None)
 
 
+def _flat(x):
+    """An array argument lent as ONE vector of its elements in C order (layout: a view where numpy can; the manifest's
+    "flatten", auc's nested points)."""
+    if x is None:
+        return None
+    if _np is not None:
+        return _np.ravel(_np.asarray(x))
+    out = []
+    stack = [x]
+    while stack:  # a nested list without numpy: its leaves in order (layout only)
+        v = stack.pop()
+        if isinstance(v, (list, tuple)):
+            stack.extend(reversed(v))
+        else:
+            out.append(v)
+    return out
+
+
+def _as_bytes(x, text=""):
+    """An array argument lent as its RAW BYTES (count * itemsize, uint8: the manifest's "as_bytes", pretokenize's
+    any-buffer data); a value that is not a buffer refused in the manifest's words. Layout only (a byte view)."""
+    if x is None or isinstance(x, str):
+        return x
+    try:
+        view = memoryview(x)
+    except TypeError:
+        raise TypeError((text or "TypeError: text must be str or bytes-like, got {type}").replace(
+            "{type}", type(x).__name__).split(": ", 1)[-1]) from None
+    flat = view.cast("B") if view.c_contiguous else memoryview(view.tobytes())
+    return _np.frombuffer(flat, dtype=_np.uint8) if _np is not None else bytes(flat)
+
+
+def _no_none_items(items, text):
+    """An ARRAY LIST argument whose None item is refused in the manifest's words before the call (a None never reaches
+    the core as an array: signal.waverec)."""
+    if isinstance(items, (list, tuple)) and any(v is None for v in items):
+        kind, _, words = text.partition(": ")
+        raise (ValueError if kind == "ValueError" else TypeError)(words or text)
+    return items
+
+
 def _whole_of(whole):
     """The whole argument itself, or None when it is a record (its parts are sent instead)."""
     return None if _is_record(whole) else whole

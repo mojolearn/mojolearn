@@ -155,7 +155,12 @@ ARRAY_KEYS = {"name", "role", "dtypes", "shape", "optional", "cast", "pack", "dt
               # optional array whose Python default is a value, not None (its text; the signature check compares it)
               "default_python",
               # lane integ2 (misc-b2 W-DIGEST): a C-only array an adapter fills from the named public argument
-              "adapter_filled"}
+              "adapter_filled",
+              # lane parity-wiring round 2 (manifest only; layout, never arithmetic): the array is lent as ONE VECTOR
+              # of its elements in C order (auc's nested x / y: parity-main G01 W3); the array is lent as its RAW BYTES
+              # (count * itemsize, U8: pretokenize's any-buffer data, G01 W6) with the words refusing a non-buffer;
+              # an ARRAY LIST's None item refused in these words before the call (signal.waverec, G10 W5)
+              "flatten", "as_bytes", "as_bytes_text", "none_item_text"}
 #: core/function_call.mojo FUNCTION_DTYPE_*: the dtypes an array's entry takes AS GIVEN, a mask (W2-GEN: THE ONE dtype
 #: table, audit-p3-f3a D1 with audit-p3-n-prophet's codes: bit 1 << MOJOLEARN_DTYPE code; "labels" is a kind of array)
 ARRAY_DTYPE_MASK = {"F32": 1, "F64": 2, "I32": 4, "I64": 8, "U8": 16, "text": 32, "labels": 64, "BF16": 128,
@@ -1873,6 +1878,9 @@ def manifest_array(a):
         out["part_of"] = a["part_of"]
     if "python_tuple" in a:
         out["python_tuple"] = dict(a["python_tuple"])  # p1b2 W-TUPLE (lane wire-gen2): item of a Python tuple
+    for key in ("flatten", "as_bytes", "as_bytes_text", "none_item_text"):
+        if key in a:
+            out[key] = a[key]  # lane parity-wiring round 2 (layout forms of an array argument)
     return out
 
 

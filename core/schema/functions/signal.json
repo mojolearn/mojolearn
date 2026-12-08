@@ -579,7 +579,7 @@
       "dims": {}, "entry_result": true,
       "texts": [{"param": "wavelet", "address": 9, "length": {"int": 64}}],
       "arrays": [
-        {"name": "coeffs", "role": "coefficients", "dtypes": ["F32", "F64", "I32", "I64"], "list": true, "any_rank": true, "min_items": 1, "min_text": "ValueError: Coefficient list too short (minimum 1 arrays required).", "shape": "[...]", "pack": {"address": 0}, "doc": "The coefficient arrays [cA_n, cD_n, ..., cD_1] in order, as wavedec returns them (each of any rank, read as float32)."}
+        {"name": "coeffs", "role": "coefficients", "dtypes": ["F32", "F64", "I32", "I64"], "list": true, "any_rank": true, "min_items": 1, "min_text": "ValueError: Coefficient list too short (minimum 1 arrays required).", "none_item_text": "ValueError: mojolearn.signal.waverec: a detail coefficient of None is not available", "shape": "[...]", "pack": {"address": 0}, "doc": "The coefficient arrays [cA_n, cD_n, ..., cD_1] in order, as wavedec returns them (each of any rank, read as float32)."}
       ],
       "params": [
         {"name": "wavelet", "type": "ignored", "default": null, "required": true, "kind_texts": ["TypeError: mojolearn.signal.waverec: wavelet must be a wavelet name (str), got {repr}", "TypeError: mojolearn.signal.waverec: wavelet must be a wavelet name (str), got {repr}", "TypeError: mojolearn.signal.waverec: wavelet must be a wavelet name (str), got {repr}", "", "TypeError: mojolearn.signal.waverec: wavelet must be a wavelet name (str), got {repr}"], "stage": "construct", "value": "str", "doc": "The wavelet's name."},
