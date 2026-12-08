@@ -53,7 +53,9 @@ rm -f "build/capi/function_smoke_$name"
 cc -std=c11 -O1 -Wall -Wextra -I capi -I capi/tests -o "build/capi/function_smoke_$name" capi/tests/function_smoke.c \
     -L build/capi -l"$name" -Wl,-rpath,"$PWD/build/capi" -lm
 function_rc=0
-env -i PATH=/usr/bin:/bin $keep "build/capi/function_smoke_$name" || function_rc=$?
+# (rt-classical) FUNCTION_SMOKE_TRACE=1: each generated case's index and function printed (line-buffered) before it
+# runs, so a crash names its case (cfcc7709c5's segfault left only the last FAIL line, case 511 of 810, to go on)
+env -i PATH=/usr/bin:/bin FUNCTION_SMOKE_TRACE=1 $keep "build/capi/function_smoke_$name" || function_rc=$?
 if [ "$estimator_rc" -ne 0 ]; then
     echo "capi_smoke: the estimator smoke exited $estimator_rc (function_smoke exited $function_rc)" >&2
     exit "$estimator_rc"
