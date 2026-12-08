@@ -181,11 +181,60 @@ def test_array_lists_and_any_rank():
     assert 'lists: true' in text
 
 
-def test_part_of_is_left_never_raised():
-    arrays = [{"name": "a", "rank": 1, "dtypes": ["F64"]}, {"name": "b", "rank": 1, "dtypes": ["I64"], "part_of": "a"}]
+def test_part_of_is_the_record_sent_as_its_parts():
+    # lane forms-a (parity-large-a W-b): the whole is an Array or a Record; a Record's fields go as the parts
+    arrays = [{"name": "a", "rank": 1, "dtypes": ["F64"], "optional": True},
+              {"name": "b", "rank": 1, "dtypes": ["I64"], "part_of": "a", "optional": True}]
     text = render(manifest(functions=[function(arrays=arrays)]))[FUNCTIONS]
-    assert "// LEFT: m.f:" in text and "C-only parts of a" in text
-    assert "func MF(" not in text
+    assert "// LEFT: m.f:" not in text
+    assert "func MF(a any, opts ...Option) (Outputs, error) {" in text
+    assert '\twholeA_, err := wholeOf(a, "a")' in text
+    assert '\tarrays_ = append(arrays_, fnArray{"a", wholeA_, 1})' in text
+    assert '\tarrays_ = append(arrays_, fnArray{"b", partOf(a, "b"), 1})' in text
+
+
+def test_containers_are_gos_slices_maps_and_csr():
+    # lane forms-a (plan.container_of): the same plan entry Python / Julia / R render
+    attrs = [{"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "dtype": "F64", "rank": 1,
+              "shape": "[2]", "doc": "Loop."},
+             {"name": "loss_curve_", "container": "list", "item_types": ["float"], "dtype": "F32", "rank": 1,
+              "shape": "[i]", "doc": "Losses."},
+             {"name": "runs_", "container": "tuple", "container_rows": True, "item_types": ["int", "int", "float"],
+              "dtype": "F64", "rank": 2, "shape": "[r,3]", "doc": "Runs."},
+             {"name": "ci_labels_", "container": "tuple", "dtype": "text", "rank": 1, "shape": "[c]", "doc": "L."},
+             {"name": "causes_", "dtype": "I64", "rank": 1, "shape": "[k]", "doc": "Causes."},
+             {"name": "fitters_", "container": "dict", "keys_from": "causes_", "item_types": ["int"], "state": True,
+              "dtype": "I64", "shape": "scalar", "doc": "Fitters."},
+             {"name": "graph_", "container": "csr", "csr_shape": ["n_", "n_"], "list": True, "dtype": "F32",
+              "rank": 1, "shape": "[k]", "doc": "Graph."}]
+    text = render(manifest([estimator(attributes=attrs)]))[ESTIMATORS]
+    assert ('func (e *T) FitLoop() ([]any, error) {\n\treturn attributeTuple(e.base(), "fit_loop_", '
+            '[]string{"int", "float"})\n}') in text
+    assert ('func (e *T) LossCurve() ([]float64, error) {\n\treturn attributeItems[float64](e.base(), '
+            '"loss_curve_")\n}') in text
+    assert 'attributeTupleRows(e.base(), "runs_", []string{"int", "int", "float"}, 3)' in text
+    assert 'func (e *T) CiLabels() ([]string, error) {\n\treturn attributeTexts(e.base(), "ci_labels_")\n}' in text
+    assert "func (e *T) Fitters() (map[int64]Estimator, error) {" in text
+    assert '\tkeys, err := attributeItems[int64](e.base(), "causes_")' in text
+    assert '\tvalues, err := e.base().TypedEstimators("fitters_")' in text and "\treturn dictOf(keys, values)" in text
+    assert 'csrAttribute(e.base(), "graph_", [2]string{"n_", "n_"})' in text
+
+
+def test_function_outputs_split_and_container():
+    outputs = [{"name": "edges", "kind": "data", "dtype": "F32", "split_by": "n_bins", "split_minus": 1},
+               {"name": "n_bins", "kind": "data", "dtype": "I64"},
+               {"name": "band", "kind": "array", "dtype": "F64", "container": "tuple", "item_types": ["float"]}]
+    text = render(manifest(functions=[function(outputs=outputs)]))[FUNCTIONS]
+    assert ('forms: []outputForm{{name: "edges", by: "n_bins", minus: 1}, {name: "band", container: "tuple", '
+            'items: []string{"float"}, rows: false, width: 0}}') in text
+
+
+def test_named_value_is_a_value_kept_as_given():
+    p = {"name": "classes", "value": "array|None", "default": None, "keyword_only": True, "stage": "fit",
+         "doc": "Classes.", "named_value": True}
+    text = render(manifest([estimator(params=[p])]))[ESTIMATORS]
+    assert 'func TClasses(v Value) Option {\n\treturn With("classes", v)\n}' in text
+    assert "MatrixValue(v)" not in text.split("func TClasses(")[1].split("\n}")[0]
 
 
 def test_conformance_new_keys_are_left_per_case():

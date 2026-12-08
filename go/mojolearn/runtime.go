@@ -689,9 +689,11 @@ var (
 	libErr  error
 )
 
-// runtimeABI is the C API version this runtime is written against (ABI 12: mojolearn_verify_*; ABI 11: mojolearn_estimator_class, the LENT
-// flag, the dtypes of one table, MOJOLEARN_OP_NAMES); a library, header or generated file of another is refused.
-const runtimeABI = 12
+// runtimeABI is the C API version this runtime is written against (ABI 15, lane forms-a: FOLD_PAIRS, the lent float32
+// view, mojolearn_estimator_get_param_times, mojolearn_estimator_attribute_shape_n; ABI 12: mojolearn_verify_*; ABI
+// 11: mojolearn_estimator_class, the LENT flag, the dtypes of one table, MOJOLEARN_OP_NAMES); a library, header or
+// generated file of another is refused.
+const runtimeABI = 15
 
 // checkLibrary refuses, once per process, a library of another C API version or another estimator schema than
 // this runtime, the header this package was built against and the manifest its wrappers were generated from.
@@ -806,6 +808,10 @@ type Value struct {
 	// list / dictKeys: a NESTED value (ValueList, ValueDict; ABI 14 MOJOLEARN_VALUE_TREE): its items, and a dict's keys
 	list     []Value
 	dictKeys []string
+	// f32: lane forms-a (ABI 15, runtime_forms.go Float32Value): a float32 array DESCRIBED (ARRAY | STRIDED) over the
+	// caller's slice, f32Rows x f32Cols; lent on a construction (the NN blocks' in-place state)
+	f32              []float32
+	f32Rows, f32Cols int
 }
 
 // the kinds of a nested value before it is laid out as ONE TREE value (pack): never sent as they are
@@ -1128,6 +1134,11 @@ func valueOptions(what string, opts []Option, grids *[]*gridEntry) ([]string, []
 func (v Value) lendable() bool {
 	// (lane adapt2, wire-gen2 A10.4: a construction param marked "lent", schema "keep": false, lends its ARRAY at any
 	// size: LentValue)
+	if v.kind == valueF32Kind {
+		// lane forms-a (ABI 15, the NN blocks' in-place state): a described float32 array is lent as Python lends one
+		// (the core keeps a view of a dense one of >= 64 elements and copies any other; the pin is the model's)
+		return len(v.f32) >= lentMinElements || (v.alwaysLend && len(v.f32) > 0)
+	}
 	return v.kind == C.MOJOLEARN_VALUE_ARRAY && (len(v.tuple) >= lentMinElements || (v.alwaysLend && len(v.tuple) > 0))
 }
 
@@ -1161,11 +1172,7 @@ func lend(p *packed, keys []string, values []Value) map[string]*lentValue {
 		// a pin of the value's own beside the call's (p.pin pins the same buffer for the call): the runtime COUNTS pins
 		// of one object (runtime/pinner.go, multiple pins), so the call's Unpin leaves this one holding it
 		pin := new(runtime.Pinner)
-		if v.kind == C.MOJOLEARN_VALUE_ARRAY {
-			pin.Pin(&v.tuple[0])
-		} else {
-			pin.Pin(&v.ints[0])
-		}
+		pin.Pin(v.lentAddr()) // (lane forms-a: the value's own buffer, a float32 one included)
 		p.kinds[i] |= C.MOJOLEARN_VALUE_LENT
 		if out == nil {
 			out = make(map[string]*lentValue)
@@ -1194,11 +1201,7 @@ func unpinAll(lent map[string]*lentValue) {
 func pinLent(dst, src map[string]*lentValue, prefix string) map[string]*lentValue {
 	for k, l := range src {
 		pin := new(runtime.Pinner)
-		if l.value.kind == C.MOJOLEARN_VALUE_ARRAY {
-			pin.Pin(&l.value.tuple[0])
-		} else {
-			pin.Pin(&l.value.ints[0])
-		}
+		pin.Pin(l.value.lentAddr()) // (lane forms-a: the value's own buffer, a float32 one included)
 		if dst == nil {
 			dst = make(map[string]*lentValue, len(src))
 		}
@@ -1327,7 +1330,9 @@ type packed struct {
 	models   []*Model
 	bufs     [][]byte
 	trees    []*treeData
-	pin      runtime.Pinner
+	// descs: lane forms-a, the strided descriptors of described float32 values, kept until free
+	descs []*C.mojolearn_strided
+	pin   runtime.Pinner
 }
 
 func (p *packed) cstring(s string) *C.char {
@@ -1384,6 +1389,25 @@ func pack(keys []string, values []Value) (*packed, error) {
 				p.pin.Pin(&v.ints[0])
 				p.tuples[i] = (*C.double)(unsafe.Pointer(&v.ints[0]))
 			}
+		case C.MOJOLEARN_VALUE_FOLD_PAIRS:
+			// lane forms-a (ABI 15, FoldPairs): integers[i] the W folds words at tuples[i]; it travels through the calls
+			// that take handles
+			p.lists = true
+			p.numbers[i] = 0
+			if len(v.ints) > 0 {
+				p.pin.Pin(&v.ints[0])
+				p.tuples[i] = (*C.double)(unsafe.Pointer(&v.ints[0]))
+			}
+		case valueF32Kind:
+			// lane forms-a (ABI 15, Float32Value): tuples[i] is one mojolearn_strided over the caller's float32 slice,
+			// both pinned for the call (a construction's lend pins the slice for the state's life)
+			d := v.f32Descriptor()
+			if d.data != nil {
+				p.pin.Pin(d.data)
+			}
+			p.pin.Pin(d)
+			p.descs = append(p.descs, d)
+			p.tuples[i] = (*C.double)(unsafe.Pointer(d))
 		case C.MOJOLEARN_VALUE_TEXTS:
 			// texts[i] points at the items, NUL-ended, back to back: one Go buffer, pinned for the call
 			buf, err := packText(v.texts)
@@ -1502,6 +1526,7 @@ func (p *packed) free() {
 	p.strs = nil
 	p.models = nil
 	p.bufs = nil
+	p.descs = nil
 }
 
 func (p *packed) n() C.int64_t {
@@ -2820,7 +2845,15 @@ func (m *Model) attribute(name string) (Array, error) {
 		dt = C.int64_t(Boolean)
 	default:
 		var dv arrayView
-		if rank >= 3 {
+		if rank > 3 {
+			// lane forms-a (ABI 15): a rank the presented form's three extents do not hold (Conv2d weight_), its full
+			// shape read once (mojolearn_estimator_attribute_shape_n)
+			var shape []int
+			if shape, err = m.attributeShape(name); err != nil {
+				return nil, err
+			}
+			out, dv, err = newTensorOf(DType(dt), shape)
+		} else if rank == 3 {
 			out, dv, err = newTensorOf(DType(dt), []int{int(form[2]), int(form[3]), int(form[4])})
 		} else if rank == 2 {
 			out, dv, err = newMatrixOf(DType(dt), int64(form[2]), int64(form[3]))
@@ -3299,9 +3332,11 @@ func (m *Model) attributeShape(name string) ([]int, error) {
 	cn := keyCString(name) // an attribute name: interned (lane adapters-cost; was a malloc and a free per read)
 	state := C.int64_t(m.state.Load())
 	var rank C.int64_t
-	extents := make([]C.int64_t, 3)
-	err := m.do("attribute_shape", func() C.int64_t {
-		return C.mojolearn_estimator_attribute_shape(m.cname, state, cn, &rank, &extents[0])
+	// lane forms-a (ABI 15): the full shape, up to MOJOLEARN_SHAPE_MAX extents (Conv2d weight_ is rank 4; the
+	// three-extent entry answered its first three only)
+	extents := make([]C.int64_t, C.MOJOLEARN_SHAPE_MAX)
+	err := m.do("attribute_shape_n", func() C.int64_t {
+		return C.mojolearn_estimator_attribute_shape_n(m.cname, state, cn, &rank, &extents[0], C.MOJOLEARN_SHAPE_MAX)
 	})
 	if err != nil {
 		return nil, err
@@ -3595,6 +3630,10 @@ type EstimatorRef struct {
 // dict with text keys: map[string]float64; with number keys: map[float64]float64; an exact integer list
 // (Integers): []int64; a list of texts (Texts): []string; a list of estimators: []EstimatorRef. The caller holds m.mu.
 func (m *Model) paramItems(key string, kind, count int64) (any, error) {
+	if kind == C.MOJOLEARN_VALUE_DATETIMES {
+		// lane forms-a (ABI 15): the core converts a datetimes value into Go's ticks (mojolearn_estimator_get_param_times)
+		return m.paramTimes(key)
+	}
 	ckey := keyCString(key) // a parameter name: interned (lane adapters-cost; was a malloc and a free per read)
 	state := C.int64_t(m.state.Load())
 	var numbers []float64
@@ -3605,8 +3644,7 @@ func (m *Model) paramItems(key string, kind, count int64) (any, error) {
 		numbers = make([]float64, count)
 	case C.MOJOLEARN_VALUE_DICT:
 		numbers = make([]float64, 2*count)
-	case C.MOJOLEARN_VALUE_INTEGERS, C.MOJOLEARN_VALUE_ESTIMATOR_LIST, C.MOJOLEARN_VALUE_DATETIMES:
-		// DATETIMES (ABI 11) are laid out as INTEGERS: their int64 nanoseconds
+	case C.MOJOLEARN_VALUE_INTEGERS, C.MOJOLEARN_VALUE_ESTIMATOR_LIST:
 		integers = make([]int64, count)
 	case C.MOJOLEARN_VALUE_TEXTS:
 	default:
@@ -3649,12 +3687,6 @@ func (m *Model) paramItems(key string, kind, count int64) (any, error) {
 		return numbers, nil
 	case C.MOJOLEARN_VALUE_INTEGERS:
 		return integers, nil
-	case C.MOJOLEARN_VALUE_DATETIMES:
-		times := make([]time.Time, len(integers))
-		for i, ns := range integers {
-			times[i] = time.Unix(0, ns).UTC()
-		}
-		return times, nil
 	case C.MOJOLEARN_VALUE_TEXTS:
 		return words, nil
 	case C.MOJOLEARN_VALUE_ESTIMATOR_LIST:
@@ -3854,6 +3886,12 @@ type Output struct {
 	Fields Outputs
 	// Warnings: set only on the one entry (Name "", Absent) that carries the call's warnings (Outputs.Warnings)
 	Warnings []Warning
+	// Parts: lane forms-a (plan "split_by"): a flat output cut into its per-item arrays by its lengths output (views of
+	// Array; the lengths output is then not among the outputs)
+	Parts []Array
+	// Container: lane forms-a (plan.container_of): the output in Python's container as Go holds it ([]int64,
+	// []float64, []string, []any of mixed items; one per row: [][]int64, [][]float64, [][]any); nil otherwise
+	Container any
 }
 
 // Outputs are a function's visible outputs, in the order the function documents them, then, when the call raised
@@ -3941,6 +3979,9 @@ type function struct {
 	// follows: output name -> the input whose float64 dtype it is allocated in (adapters4, wire6 W6-6: matmul's
 	// product; generated from the manifest's "dtype_follows")
 	follows map[string]string
+	// forms: lane forms-a, the outputs presented in a container or split by their lengths (generated from
+	// plan.container_of; applyForms, once per call)
+	forms []outputForm
 }
 
 // followsF64: the input named `input` is present and float64 (its dtype word's low byte), among the call's arrays (a
@@ -4249,6 +4290,12 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 			return nil, err
 		}
 		out = append(out, more...)
+	}
+	if len(f.forms) > 0 {
+		// lane forms-a (plan.container_of): containers and splits, once per call
+		if out, err = applyForms(out, f.forms); err != nil {
+			return nil, err
+		}
 	}
 	if result != 0 {
 		// the function's warnings (ABI 11, THE ONE LIST row 2: on its RESULT)
