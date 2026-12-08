@@ -280,11 +280,13 @@ def _amp_launch_prepare64[E: Exec](mut ex: E, p: Args) raises:
 
 def amp_step_gated[E: Exec](
     mut ex: E, kind: Int, flags: Int, lr: Float32, f1: Float32, f2: Float32, eps: Float32, wd: Float32, P: FP, Gr: FP,
-    b2: FP, b3: FP, b4: FP, n: Int, cell: FP,
+    b2: FP, b3: FP, b4: FP, n: Int, cell: FP, scalars_at: Int = 0,
 ) raises:
     """op_opt's update of one tensor with the cell's counter and scalars, nothing when the flag is set: one launch
-    (b2 .. b4 op_opt's p2 .. p4, as the caller binds its state)."""
+    (b2 .. b4 op_opt's p2 .. p4, as the caller binds its state). `scalars_at` (lane core-asks): 0 for the cell's own
+    scalars, else a parameter group's (`amp_group_scalars_at`; autograd/amp_ops.mojo amp_scalars_at)."""
     var a = Args()
+    a.i7 = scalars_at
     a.p0 = P
     a.p1 = Gr
     a.p2 = b2
@@ -402,6 +404,40 @@ def amp_step2[E: Exec](
     ex.launch[OP_AMP_NNO_STEP](a, n)
 
 
+def amp_prepare_take[E: Exec](mut ex: E, cell: FP) raises:
+    """A grouped step's head (amp-fix; lane core-asks made it one body for Sequential's and a session program's
+    grouped steps): one AMP_PREP_TAKE thread advances the shared taken-step counter (nothing on a skipped step)."""
+    var head = Args()
+    head.p0 = cell
+    head.i1 = AMP_PREP_TAKE
+    ex.launch[OP_AMP_PREPARE](head, 1)
+
+
+def amp_prepare_group[E: Exec](mut ex: E, cell: FP, g: Int, family: Int, kind: Int, lamb_bias: Bool, lr: Float32,
+                               f1: Float32, f2: Float32, f7: Float32) raises:
+    """Group g's prepare thread (amp-fix): its running products advanced and its step scalars written into its block
+    of the cell (`family` AMP_PREP_OPT with the op_opt `kind`, or AMP_PREP_LAMB), at the count the head advanced, its
+    rate `lr`. One thread a group a step, after `amp_prepare_take`."""
+    var q = Args()
+    q.p0 = cell
+    q.i0 = kind
+    q.i1 = AMP_PREP_GROUP
+    q.i2 = 1 if lamb_bias else 0
+    q.i3 = amp_group_at(g)
+    q.i4 = family
+    q.f0 = lr
+    q.f1 = f1
+    q.f2 = f2
+    q.f7 = f7
+    ex.launch[OP_AMP_PREPARE](q, 1)
+
+
+@always_inline
+def amp_group_scalars_at(g: Int) -> Int:
+    """The cell word of group g's three step scalars (a gated launch's Args.i7; lane core-asks)."""
+    return amp_group_at(g) + AMP_GROUP_F5
+
+
 def amp_step_groups[E: Exec](
     mut ex: E, table: PgSeqTable, lrs: List[Float32], P: FP, Gr: FP, s1: FP, s2: FP, s3: FP, cell: FP,
     lamb: NnLamb, plamb: PgSeqLamb,
@@ -415,26 +451,13 @@ def amp_step_groups[E: Exec](
     its own rate `pgseq_rate`), then every run's update reads its group's block (Args.i7, autograd/amp_ops.mojo
     amp_scalars_at). Nothing is read back. Launches a step: pgseq_step's, plus 1 + G one-thread prepares (pgseq_step
     made the G groups' scalars on the host). Adafactor's grouped steps are the loop's per-tensor gated launches."""
-    var head = Args()
-    head.p0 = cell
-    head.i1 = AMP_PREP_TAKE
-    ex.launch[OP_AMP_PREPARE](head, 1)
+    amp_prepare_take(ex, cell)
     var c0 = table.cfgs[0]
     var bias = plamb.on and (c0.flags & NN_LAMB_BIAS_CORRECTION) != 0  # LAMB's flags are optimizer-wide
     for g in range(table.groups()):  # driver-loop: over parameter groups (one prepare thread a group a step)
         var c = table.cfgs[g]
-        var q = Args()
-        q.p0 = cell
-        q.i0 = c.kind
-        q.i1 = AMP_PREP_GROUP
-        q.i2 = 1 if bias else 0
-        q.i3 = amp_group_at(g)
-        q.i4 = AMP_PREP_LAMB if plamb.on else AMP_PREP_OPT
-        q.f0 = pgseq_rate[E](table, lrs, g)
-        q.f1 = c.f1
-        q.f2 = c.f2
-        q.f7 = c.f7
-        ex.launch[OP_AMP_PREPARE](q, 1)
+        amp_prepare_group(ex, cell, g, AMP_PREP_LAMB if plamb.on else AMP_PREP_OPT, c.kind, bias,
+                          pgseq_rate[E](table, lrs, g), c.f1, c.f2, c.f7)
     if not plamb.on:
         for r in range(table.runs()):  # driver-loop: over runs of one group's tensors (a few a model)
             var g = table.run_group[r]

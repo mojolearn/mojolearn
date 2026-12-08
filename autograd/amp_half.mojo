@@ -312,6 +312,10 @@ struct AmpSession(Movable):
     var bufs: List[DeviceBuffer[DType.float32]]
     var sizes: List[Int]
     var fresh: Bool
+    # lane core-asks (item 4): the float32 words the session's device buffers hold now (cell + the four plan buffers),
+    # kept where they are placed or grown, so the store counts them against its byte cap (sequence/
+    # model_train_session_device.mojo `model_train_session_unpin`: one Int read a step)
+    var words: Int
 
     def __init__(out self):
         self.cell = List[DeviceBuffer[DType.float32]]()
@@ -320,6 +324,14 @@ struct AmpSession(Movable):
         self.bufs = List[DeviceBuffer[DType.float32]]()
         self.sizes = List[Int]()
         self.fresh = False
+        self.words = 0
+
+
+def amp_session_words(session: Int) -> Int:
+    """lane core-asks (item 4): the float32 words an AmpSession's device buffers hold (0: no session). Non-raising."""
+    if session == 0:
+        return 0
+    return MutPointer[AmpSession, MutUntrackedOrigin](unsafe_from_address=session)[].words
 
 
 comptime AmpSessionRef = MutPointer[AmpSession, MutUntrackedOrigin]
@@ -334,6 +346,7 @@ def amp_session_cell[E: Exec](mut ex: E, session: Int, words: Int) raises -> FP:
             # never again in one session: compile (another group count) settles the session first
             s[].cell.clear()
             s[].cell.append(rebind[DeviceExec](ex).ctx.enqueue_create_buffer[DType.float32](words))
+            s[].words += words - s[].cell_n  # lane core-asks (item 4): the store's byte count
             s[].cell_n = words
             s[].live = False
         return FP(unsafe_from_address=Int(s[].cell[0].unsafe_ptr()))
@@ -350,11 +363,13 @@ def _amp_session_place[E: Exec](mut ex: E, session: Int, words: List[Int]) raise
             for k in range(4):  # small-loop(the plan's four buffers, once a session)
                 s[].bufs.append(rebind[DeviceExec](ex).ctx.enqueue_create_buffer[DType.float32](words[k]))
                 s[].sizes.append(words[k])
+                s[].words += words[k]  # lane core-asks (item 4)
             s[].fresh = False
             return
         for k in range(4):  # small-loop(the plan's four buffers): a compare each a step
             if s[].sizes[k] < words[k]:
                 s[].bufs[k] = rebind[DeviceExec](ex).ctx.enqueue_create_buffer[DType.float32](words[k])
+                s[].words += words[k] - s[].sizes[k]  # lane core-asks (item 4)
                 s[].sizes[k] = words[k]
                 if k == 0:
                     s[].fresh = False
