@@ -1223,7 +1223,8 @@ def _array_pack(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, mut sink
     var f32_at = lent_f32_source(value)  # (PW-4) a float32 view's address, or 0
     if f32_at != 0 and lent_is(value):
         # a float32 view itself (never read as float64): its owned float64 copy, once, for the elements below
-        return _array_pack(e, p, lent_owned(value), sink)
+        _array_pack(e, p, lent_owned(value), sink)
+        return
     var src = lent_f64_ptr(value)
     var lends = sink.lend and lent_is(value) and lent_family_reads(e.family, p.pack)
     if f32_at != 0 and sink.lend and p.pack == SCHEMA_PACK_MATRIX_WORDS and e.family == MEMBER_FAMILY_NN_BLOCK:
