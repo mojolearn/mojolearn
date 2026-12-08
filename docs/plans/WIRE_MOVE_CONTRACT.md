@@ -193,4 +193,56 @@ OWED by wire5-gen:
 
 ## B. wire5-gen's half
 
-(wire5-gen writes this part: each schema key -> manifest entry / generated field, and what each adapter now calls.)
+(lane wire5-gen, branch lane/wire5-gen; checked against A1-A6 of 58562bc860: they agree. Nothing run.)
+
+### B1. Schema key -> generated table line (tools/ops/gen_member_schema.py; gen_function_schema.py for functions)
+
+| schema key | generated line (A4 field) | where |
+|---|---|---|
+| method "output" shape / X rank 3 | `mK.shape_form = 1..4` (0 none: nothing) | `output_shape_form`, `method_pass3_lines` |
+| outputs[k].role | `mK.out_roles.append(0 / 1 / 2)` | `method_pass3_lines` |
+| method param "settings": true | `mK.settings_param = j` | `method_pass3_lines` |
+| "python_flags" / "python_input_alias" (target "y" only, else SchemaError) / "python_block_keywords" | `mK.flag_names` / `flag_methods` / `flag_exclusive`, `alias_names` / `alias_targets`, `block_items` / `block_flags` / `block_counts` | `core_params_method_lines` |
+| attribute "none_sentinel" | `aK.has_none_sentinel = True`, `aK.none_sentinel = k` | `estimator_lines` |
+| estimator "construct_input" | `e.construct_fit = <first FIT method's index>` (no FIT: nothing) | `estimator_lines` |
+| no param "keep": false | `e.drops_values = False` | `estimator_lines` |
+| no estimator OR METHOD param with "json_text" / "python_dict_lift" / type param_grid (A6 owed item 1: method params counted) | `e.tree_params = False` (estimators; and every function's params estimator) | `estimator_lines`, gen_function_schema `params_lines` |
+| param "json_text" (estimator, method and function params) | `pJ.json_text = True` | `mojo_param` |
+| param "python_dict_lift" | `pJ.dict_lift = String("<Class>")` | `mojo_param` |
+| conformance_verify "peer" / "skip_fields" / "files"; function verify "files" / "state_fields" / "after", make "construct_of" | VerifyLane.peer + peer_method / skip_fields / file_names + file_texts / state_fields / after (gen_verify_table.py) | W-LO10; "before_make" REMOVED from both generators |
+| "$name" verify call | its class is the maker's state output "kind_name" (checked against that class) | `_verify_calls` |
+
+Keys accepted (manifest only): param "settings", "delivered_forms", "dict_arrays", "ints_exact"; method "c_only"; attribute
+"dict_types_of"; array "dict_of". check.json gains param `result_class` (c_only, TEXT at address 3 / length int 6:
+A6 owed item 2; the int 10 = 1 flag: core/check_entry.mojo reads it when the text is given; if the core reads ints[10]
+only, a pack word for it is OWED, see wire5-gen RESULT). The bootstrap numeric_mode='fast' case is column
+"gpu_identical" (CASE_COLUMNS code 2: every case runner skips it on a fast library: capi smoke runner OWED to wire5-core).
+
+### B2. Manifest (capi/mojolearn_api.json)
+
+- `"core_words"`: every A2 word (CLASSES_GIVEN, LAYOUT_Y_MATRIX 4096, LAYOUT_STRIDED, STRIDED_*, DTYPE_F16 / BOOL / I16 /
+  U16 / U64 / DATETIME, SPARSE_DENSIFY, VALUE_STRIDED, VALUE_TREE, TREE_*, CALL_FORM_*, PRESENT_*, RESULT_FORM_*,
+  NESTING_*, NONE_NAN_BITS), each the HEADER's value when capi/mojolearn_core.h defines it (`manifest_core_words`).
+- `"value_kinds"` gains "tree": 16; `"value_flags"` gains "strided": 64 (check_capi_header's both-ways rule).
+- `"framework_adapters"`: core/schema/adapters/*.json verbatim by "adapter" (core-formats W4).
+- params carry "delivered_forms", "dict_arrays", "adapter_filled", "settings", "ints_exact" (functions); methods "c_only";
+  arrays "dict_of"; attributes "dict_types_of".
+- tools/ops/check_capi_header.py: MOVE_DEFINES pins version 14 and A2's numbers; mirrors ADMIT_* / PRESENT_* /
+  RESULT_FORM_* / TREE_* / RESULT_FORM_LIST/_TUPLE (nesting) / CAPI_VALUE_STRIDED; the ten new entries REQUIRED.
+
+### B3. What each adapter calls now
+
+| row | Python | Julia | Go | Rust | C++ | R | MATLAB | Mojo API |
+|---|---|---|---|---|---|---|---|---|
+| 15 state blob | state_save / state_load (pickle) | yes | yes | yes | yes | yes | yes | yes (core direct) |
+| 21 load_as | yes | yes | yes | yes | yes | yes | yes | - |
+| 1-3 strided | yes | no | no | no | no | no | no | - |
+| 4-9 y as given, output_form, attribute_form, RESULT form | yes | no | no | no | no | no | no | no |
+| 10 digest `r` node, bool as dtype 16 | yes | no | no | no | no | no | no | - |
+| 11, 18 TREE (json_text, grid) | yes | no | no | no | no | no | no | - |
+| 16, 17, 20 set_params one call, param_names | yes | - | - | - | - | - | - | W5/W6 pending |
+| 19 clone | yes | - | - | - | - | - | - | - |
+| 22 device_word | yes | no | no | no | no | no | no | - |
+| 26 method_for, alias | yes | - | - | - | - | - | - | - |
+| 28 new_with_block | yes | no | no | no | no | no | no | - |
+"no" = owed (wire5-gen RESULT lists them); "-" = the language never had the logic.
