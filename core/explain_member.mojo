@@ -63,6 +63,7 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE
 from core.member_state_table import member_state_find, member_state_release
 from core.meta_admit import meta_admit_release
 from core.result_store import ResultArray
+from core.seed_u64 import seed_of_word
 from core.host_finite_scan import host_all_finite_f32
 from core.admitted_cast_elements import admitted_cast_elements
 from core.hotpath_impl import HP_F32, HP_F64, HP_I32, HP_I64, HP_U8, HP_I8, HP_U32
@@ -533,9 +534,12 @@ def _agnostic_new(mut s: ExplainState, w: _F64Words) raises:
     method, the model on the background through the native model handle, its mean (and link) as expected_value."""
     var name = _name(s.kind)
     if w[EXPLAIN_W_SEED_GIVEN] != 0.0:
-        if w[EXPLAIN_W_SEED] < 0.0:
+        # (parity-wiring, lane seeds W9: word 10 holds the int's int64 BITS, explain.json form word "bits"; its float64
+        # value rounded every seed above 2**53)
+        var seed = seed_of_word(w[EXPLAIN_W_SEED])
+        if seed < 0:
             raise Error(_SEED_TEXT)
-        s.seed = Int(w[EXPLAIN_W_SEED])
+        s.seed = seed
     s.logit = s.kind == EXPLAIN_KIND_KERNEL and w[EXPLAIN_W_LINK] == 1.0
     var entry = member_state_find(s.model)
     ref record = entry[].record

@@ -95,7 +95,7 @@ from core.member_schema_types import (
     SCHEMA_ACCEPT_NONE, SCHEMA_ACCEPT_BOOL, SCHEMA_ACCEPT_INT, SCHEMA_ACCEPT_FLOAT, SCHEMA_ACCEPT_NUMBER,
     SCHEMA_ACCEPT_TEXT, SCHEMA_ACCEPT_SPELLING, SCHEMA_ACCEPT_ARRAY, SCHEMA_ACCEPT_DICT,
     SCHEMA_FORM_WORD_VALUE, SCHEMA_FORM_WORD_CODE, SCHEMA_FORM_WORD_COUNT, SCHEMA_FORM_WORD_FRACTION,
-    SCHEMA_FORM_WORD_CONSTANT,
+    SCHEMA_FORM_WORD_CONSTANT, SCHEMA_FORM_WORD_BITS,
     SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH,
     SCHEMA_ESTIMATOR, SCHEMA_ESTIMATOR_LIST, SCHEMA_PARAM_GRID, SCHEMA_SCORER, SCHEMA_CV, SCHEMA_PROGRAM,
     SCHEMA_ESTIMATOR_SPEC, SCHEMA_ESTIMATOR_SPLITTER, schema_role_name,
@@ -1177,6 +1177,9 @@ def _union(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[
                 word = Float64(Int(_int64_of(x)))
             elif what == SCHEMA_FORM_WORD_CONSTANT:
                 word = p.forms[i].word_const[k] if k < len(p.forms[i].word_const) else 0.0
+            elif what == SCHEMA_FORM_WORD_BITS:
+                # (parity-wiring, lane seeds W9) the exact integer's int64 bits (core/seed_u64.mojo seed_of_word)
+                word = bitcast[DType.float64](value.integer if value.kind == SCHEMA_VALUE_INT else _int64_of(x))
             if value.kind == SCHEMA_VALUE_NONE and (what == SCHEMA_FORM_WORD_VALUE or what == SCHEMA_FORM_WORD_COUNT
                                                     or what == SCHEMA_FORM_WORD_FRACTION):
                 word = p.none_number
@@ -1185,8 +1188,8 @@ def _union(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[
                 # a FUNCTION request's INT slot (audit-p3-f1b ONE LIST row 6, F1 S4, F2a's extension): the Int64 BITS of
                 # the value (an INT value's exact integer, the spelling's code, the constant), as an {"int": k} pack
                 # writes them; core/fn_entry_kit.mojo `fn_word_int` reads both forms. One compare per form word
-                var whole = value.integer if (what == SCHEMA_FORM_WORD_VALUE and value.kind == SCHEMA_VALUE_INT) else (
-                    _int64_of(word))
+                var whole = value.integer if ((what == SCHEMA_FORM_WORD_VALUE or what == SCHEMA_FORM_WORD_BITS)
+                                              and value.kind == SCHEMA_VALUE_INT) else _int64_of(word)
                 word = bitcast[DType.float64](whole)
             _put_at(sink, at_word, word)
         # an array / dict form's value itself goes by the param's own pack beside the form's words (FILE FIX

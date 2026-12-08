@@ -177,7 +177,10 @@ ACCEPTS = {"none": "SCHEMA_ACCEPT_NONE", "bool": "SCHEMA_ACCEPT_BOOL", "int": "S
 ACCEPT_CODES = {"SCHEMA_ACCEPT_NONE": 0, "SCHEMA_ACCEPT_BOOL": 1, "SCHEMA_ACCEPT_INT": 2, "SCHEMA_ACCEPT_FLOAT": 3,
                 "SCHEMA_ACCEPT_NUMBER": 4, "SCHEMA_ACCEPT_TEXT": 5, "SCHEMA_ACCEPT_SPELLING": 6,
                 "SCHEMA_ACCEPT_ARRAY": 7, "SCHEMA_ACCEPT_DICT": 8}
-FORM_WORDS = {"value": 0, "code": 1, "count": 2, "fraction": 3}  # a number: 4 (the constant itself)
+FORM_WORDS = {"value": 0, "code": 1, "count": 2, "fraction": 3,  # a number: 4 (the constant itself)
+              # parity-wiring (lane seeds W9): an INT form's exact integer as its int64 BITS in the float64 word (a seed:
+              # core/seed_u64.mojo seed_of_word reads it back), never its float64 value, which rounds above 2**53
+              "bits": 5}
 OPS = {"FIT", "PREDICT", "PREDICT_PROBA", "DECISION", "SCORE", "TRANSFORM", "INVERSE_TRANSFORM", "PARTIAL_FIT",
        "PREDICT_STD", "SCORE_SAMPLES"}
 #: decision (a) (W1C-CORE's SCHEMA_OP_NAMES): get_feature_names_out, no member call; the core builds the names from
@@ -1743,9 +1746,11 @@ def check_param(e, p, j, where, ctx):
                 check_text(f[key], "%s %s" % (w, key), e, value_place)
         for word, what in (f.get("words") or {}).items():
             if not re.match(r"^\d+$", str(word)) or not (what in FORM_WORDS or _is_number_word(what)):
-                problem(w, "words is {\"<word>\": value / code / count / fraction / number}")
+                problem(w, "words is {\"<word>\": value / code / count / fraction / bits / number}")
             if what == "code" and f.get("accept") != "spelling":
                 problem(w, "a \"code\" word is a spelling form's")
+            if what == "bits" and f.get("accept") != "int":
+                problem(w, "a \"bits\" word is an int form's (the exact integer's int64 bits)")
         if "fit_flag" in f:
             flag_ref(f["fit_flag"], w, "fit_flag")
         if "integral_only" in f and f["integral_only"] is not True:

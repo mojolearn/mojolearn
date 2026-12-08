@@ -200,6 +200,7 @@ comptime SCHEMA_FORM_WORD_CODE = 1         # the spelling's code
 comptime SCHEMA_FORM_WORD_COUNT = 2        # the number as a count (an int)
 comptime SCHEMA_FORM_WORD_FRACTION = 3     # the number as a fraction
 comptime SCHEMA_FORM_WORD_CONSTANT = 4     # word_const
+comptime SCHEMA_FORM_WORD_BITS = 5         # an INT form's exact integer as its int64 bits (a seed; parity-wiring)
 
 #: A method's score (SchemaMethod.score; C25).
 comptime SCHEMA_SCORE_MEMBER = 0           # the member's own MEMBER_OP_SCORE
