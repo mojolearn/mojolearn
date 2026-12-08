@@ -69,9 +69,11 @@ comptime _O_MARGIN = 0
 comptime _O_LEAF = 1
 comptime _O_RAW = 2
 comptime _O_START = 3
-comptime _O_UNUSED_4 = 4
+#: iteration_range (parity-main G12): option 4 the pair's count (the schema's count_tail), option 6 1 when it was
+#: given (none_flag_word), its two values the first two words after the option words (IMPORT_OPTION_WORDS, +1)
+comptime _O_RANGE_COUNT = 4
 comptime _O_NUM = 5
-comptime _O_UNUSED_6 = 6
+comptime _O_RANGE_GIVEN = 6
 comptime _O_MISSING = 7
 comptime _O_CONTRIBS = 8
 comptime _O_INTERACTIONS = 9
@@ -252,6 +254,23 @@ def _tree_range(slot: _Slot, call: _Call) raises -> Tuple[Int, Int]:
     var n_iter = nt // per_iter
     var begin = Int(_option(call, _O_START, 0.0))
     var end = n_iter
+    if _flag(call, _O_RANGE_GIVEN, False):
+        # iteration_range (origin/main bindings/trees_import_door.mojo:174-186, its words): the pair, not with
+        # start_iteration / num_iteration (num_iteration None and 0 are one C word: 0); the pair's kind, length and
+        # int-ness were refused by the schema (int_list, length 2)
+        if begin != 0 or Int(_option(call, _O_NUM, 0.0)) != 0:
+            raise Error("ValueError: " + _NAME + ".predict takes iteration_range or start_iteration/num_iteration,"
+                        + " not both")
+        if Int(_option(call, _O_RANGE_COUNT, 0.0)) != 2:
+            raise Error("TypeError: " + _NAME + ".predict iteration_range must be a pair (begin, end)")
+        begin = Int(_option(call, IMPORT_OPTION_WORDS, 0.0))
+        end = Int(_option(call, IMPORT_OPTION_WORDS + 1, 0.0))
+        if begin == 0 and end == 0:
+            end = n_iter
+        if begin < 0 or end > n_iter or begin >= end:
+            raise Error("ValueError: " + _NAME + ".predict iteration_range must satisfy 0 <= begin < end <= "
+                        + String(n_iter) + " (or be (0, 0))")
+        return (begin * per_iter, end * per_iter)
     if begin < 0 or begin >= n_iter:
         raise Error("ValueError: " + _NAME + ".predict start_iteration must be in [0, " + String(n_iter) + ")")
     if True:  # num_iteration: a value <= 0 (the C form of None) uses every remaining iteration
