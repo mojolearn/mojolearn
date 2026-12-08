@@ -496,7 +496,8 @@ def named_opt_text(value: Optional[String]) -> SchemaValue:
 
 struct Value(Copyable, Movable):
     """A parameter value of more than one type (RandomForest's max_features: a name, a count, a fraction or None):
-    `Value.text("sqrt")`, `Value.integer(3)`, `Value.number(0.5)`, `Value.boolean(True)`, `Value.none()`."""
+    `Value.text("sqrt")`, `Value.integer(3)`, `Value.number(0.5)`, `Value.boolean(True)`, `Value.none()`,
+    `Value.numbers([0.0, 1.0])`."""
 
     var held: SchemaValue
 
@@ -522,6 +523,11 @@ struct Value(Copyable, Movable):
     @staticmethod
     def text(value: String) -> Value:
         return Value(named_text(value))
+
+    @staticmethod
+    def numbers(values: List[Float64]) -> Value:
+        """A list of numbers (adapters4, genfix4 G4-3: Sequential.fit's devices=[0, 1], NUMBERS as Python's list)."""
+        return Value(named_numbers(values))
 
     def named(self) -> SchemaValue:
         return self.held.copy()

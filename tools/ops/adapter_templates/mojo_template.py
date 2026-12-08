@@ -276,6 +276,28 @@ def keyword_offered(q):
     return mojo_type in ("Bool", "Int", "Float64", "String")
 
 
+#: an optional scalar type's base and its named-value helper (adapters4, `fit_keyword_form`)
+OPTIONAL_BASES = {"Optional[Int]": ("Int", "named_int"), "Optional[Float64]": ("Float64", "named_float"),
+                  "Optional[String]": ("String", "named_text")}
+
+
+def fit_keyword_form(q):
+    """adapters4 (genfix4 G4-3: Sequential.fit's devices, logical_shards, checkpoint_every, checkpoint_path, the fit
+    keywords every other adapter sends as named fit values): (Mojo type, the value expression with %s the argument) of a
+    fit keyword the Mojo method offers as `Optional[T] = None` (not given: the core's default), or None. A plain scalar;
+    an optional scalar whose default is None (not given IS Python's None); a union of scalars or a list of numbers as a
+    `Value` (Value.integer, .numbers, ...: member.mojo)."""
+    mojo_type, helper = param_type(q)
+    if mojo_type in ("Bool", "Int", "Float64", "String"):
+        return mojo_type, "%s(%%s.value())" % helper
+    if mojo_type in OPTIONAL_BASES and q.get("default") is None and not q.get("has_default_number"):
+        base, named = OPTIONAL_BASES[mojo_type]
+        return base, "%s(%%s.value())" % named
+    if mojo_type == MULTI:
+        return "Value", "%s.value().named()"
+    return None
+
+
 def array_keyword(q):
     """ABI 11 (decision (m)): a method keyword whose value is an array / list / tuple (alone or with None) travels as
     an ARRAY value: `Optional[List[Float64]] = None` (named_array, a vector)."""
@@ -299,9 +321,10 @@ def keyword_args(m, fit_params):
         arg = mojo_arg(q["name"], taken)
         if array_keyword(q):
             text, line = "%s: Optional[List[Float64]] = None" % arg, "named_array(%s.value(), 0)" % arg
-        elif keyword_offered(q):
-            mojo_type, helper = param_type(q)
-            text, line = "%s: Optional[%s] = None" % (arg, mojo_type), "%s(%s.value())" % (helper, arg)
+        elif fit_keyword_form(q) is not None:
+            # (adapters4, genfix4 G4-3: an optional scalar of default None and a union as a Value too)
+            mojo_type, expr = fit_keyword_form(q)
+            text, line = "%s: Optional[%s] = None" % (arg, mojo_type), expr % arg
         else:
             continue   # listed in the file's header (`keyword_left`): the core's default holds
         (pos if q["name"] in first else args).append(text)
@@ -429,7 +452,7 @@ def method_left(e, m, fit_params):
     if m["op"] == "FIT" and m["fit_output"] is not None and fit_params:
         left.append((e["name"], m["name"], "the fit keywords are not offered on it (Member.fit_output takes none)"))
     own = fit_params if m["name"] == "fit" else (m.get("params") or [] if m["op"] == "PARTIAL_FIT" else [])
-    skipped = [q["name"] for q in own if not keyword_offered(q) and not array_keyword(q)]
+    skipped = [q["name"] for q in own if fit_keyword_form(q) is None and not array_keyword(q)]
     if skipped:
         left.append((e["name"], m["name"], "the keywords %s have no Mojo form here" % ", ".join(skipped)))
     return left
