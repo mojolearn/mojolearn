@@ -2239,27 +2239,52 @@ def wide_host[S: DType, A: DType, OP: Int](a: WArgs, n: Int, work: Int):
 
 struct WideRun[DEV: Bool](Movable):
     """One call's storage (one arena: a device buffer on a GPU column, host words on the CPU column) and its
-    launches, on the image's one sequence context (sequence/seq_context.mojo)."""
+    launches, on the image's one sequence context (sequence/seq_context.mojo).
+
+    lane wide-left (2026-12-08): a step / predict call of a model with a training session (`sess`, its arena
+    address) BORROWS the session's scratch arena (`_ws_lend`: sized once, grown only when a larger call arrives,
+    freed with the session) instead of allocating one a call (cudaMalloc + free, or a zero-filled host list); the
+    run gives it back when it goes (`__del__`, after its launches finish). A session whose scratch is out (another
+    call of the same model) or a store at its byte cap: the run allocates its own, as before."""
     var ctx: Optional[DeviceContext]
     var dev: Optional[DeviceBuffer[DType.uint8]]
     var host: List[Float64]
     var base: Int
+    var lent: Int  # the session arena whose scratch this run borrowed (0: the run's own storage)
 
-    def __init__(out self, nbytes: Int) raises:
+    def __init__(out self, nbytes: Int, sess: Int = 0) raises:
         self.host = List[Float64]()
         self.ctx = None
         self.dev = None
         self.base = 0
+        self.lent = 0
         var size = max(nbytes, 64)
         comptime if DEV:
             var c = sequence_ctx()
-            var b = c.enqueue_create_buffer[DType.uint8](size)
-            self.base = Int(b.unsafe_ptr())
-            self.dev = Optional[DeviceBuffer[DType.uint8]](b^)
+            if sess != 0 and _ws_lend(sess, size, self.dev, self.host):
+                self.lent = sess
+                self.base = Int(self.dev.value().unsafe_ptr())
+            else:
+                var b = c.enqueue_create_buffer[DType.uint8](size)
+                self.base = Int(b.unsafe_ptr())
+                self.dev = Optional[DeviceBuffer[DType.uint8]](b^)
             self.ctx = Optional[DeviceContext](c^)
         else:
-            self.host = List[Float64](length=(size + 7) // 8, fill=0.0)
+            if sess != 0 and _ws_lend(sess, size, self.dev, self.host):
+                self.lent = sess
+            else:
+                self.host = List[Float64](length=(size + 7) // 8, fill=0.0)
             self.base = Int(self.host.unsafe_ptr())
+
+    def __del__(deinit self):
+        # a borrowed scratch goes back to its session once this run's launches are done (the next call reuses it)
+        if self.lent != 0:
+            try:
+                comptime if DEV:
+                    self.ctx.value().synchronize()
+                _ws_return(self.lent, self.dev, self.host)
+            except:
+                pass
 
     def at(self, off: Int) -> Int:
         return self.base + off
@@ -2338,6 +2363,11 @@ struct WideSessionStore(Defaultable, Movable):
     var pins: List[Int]
     var dev: List[DeviceBuffer[DType.uint8]]
     var host: List[List[Float64]]
+    # lane wide-left: each session's scratch arena for its step / predict calls (WideRun borrows it by swap)
+    var sdev: List[Optional[DeviceBuffer[DType.uint8]]]
+    var shost: List[List[Float64]]
+    var ssize: List[Int]   # the scratch's bytes (0: none yet); counted in `bytes`
+    var slent: List[Bool]  # out with a running call
     var bytes: Int
     var next: Int
     var lock: List[Int64]
@@ -2349,15 +2379,19 @@ struct WideSessionStore(Defaultable, Movable):
         self.pins = List[Int]()
         self.dev = List[DeviceBuffer[DType.uint8]]()
         self.host = List[List[Float64]]()
+        self.sdev = List[Optional[DeviceBuffer[DType.uint8]]]()
+        self.shost = List[List[Float64]]()
+        self.ssize = List[Int]()
+        self.slent = List[Bool]()
         self.bytes = 0
         self.next = 0
         self.lock = List[Int64](length=1, fill=Int64(0))
 
 
 comptime _WS_NAME = (
-    "MojolearnSequentialWideSessionIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    else "MojolearnSequentialWideSessionFastV1"
-)
+    "MojolearnSequentialWideSessionIdenticalV2" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+    else "MojolearnSequentialWideSessionFastV2"
+)  # V2 (lane wide-left): the store's fields grew (the scratch arenas)
 comptime _WSTORE = SharedSlot[WideSessionStore, _WS_NAME]
 comptime _WSP = MutPointer[WideSessionStore, MutUntrackedOrigin]
 
@@ -2400,6 +2434,12 @@ def _ws_free(s: _WSP, i: Int) raises:
         _ = s[].dev.pop(i)
     else:
         _ = s[].host.pop(i)
+    # the scratch goes with its session (an unpinned session's scratch is home: no call holds it)
+    _ = s[].sdev.pop(i)
+    _ = s[].shost.pop(i)
+    s[].bytes -= s[].ssize[i]
+    _ = s[].ssize.pop(i)
+    _ = s[].slent.pop(i)
     s[].bytes -= s[].sizes[i]
     _ = s[].owners.pop(i)
     _ = s[].tokens.pop(i)
@@ -2474,6 +2514,10 @@ def seq_wide_session_open(owner: Int, n: Int, dtype: Int, p: Int, m: Int, v: Int
         s[].tokens.append(token)
         s[].sizes.append(size)
         s[].pins.append(1)
+        s[].sdev.append(Optional[DeviceBuffer[DType.uint8]](None))
+        s[].shost.append(List[Float64]())
+        s[].ssize.append(0)
+        s[].slent.append(False)
         s[].bytes += size
         var i = len(s[].owners) - 1
         var item_bytes = n * wide_item(dtype)
@@ -2504,6 +2548,67 @@ def seq_wide_session_unpin(owner: Int):
         _ws_unlock(s)
     except:
         pass
+
+
+def _ws_at(s: _WSP, sess: Int) -> Int:
+    """The index of the session whose arena is at `sess` (-1: none)."""
+    for i in range(len(s[].owners)):  # driver-loop: over kept sessions (at most _WS_SLOTS), arena lookup
+        if _ws_base(s, i) == sess:
+            return i
+    return -1
+
+
+def _ws_lend(
+    sess: Int, nbytes: Int, mut dev: Optional[DeviceBuffer[DType.uint8]], mut host: List[Float64],
+) raises -> Bool:
+    """Lend the scratch arena of the session at `sess` (pinned by the caller) to a run, by swap into `dev` (GPU
+    column) or `host` (CPU column), grown to `nbytes` when it is smaller (the old one freed: it is home, so no
+    launch reads it). False (the run allocates its own, as before) when the session is gone, its scratch is out
+    with another call of the model, or growing it would pass the store's byte cap."""
+    var s = _ws_store()
+    _ws_lock(s)
+    try:
+        var i = _ws_at(s, sess)
+        if i < 0 or s[].slent[i]:
+            _ws_unlock(s)
+            return False
+        if s[].ssize[i] < nbytes:
+            var grow = nbytes - s[].ssize[i]
+            if s[].bytes + grow > _WS_KEEP_BYTES:
+                _ws_unlock(s)
+                return False
+            comptime if _WS_DEV:
+                s[].sdev[i] = Optional[DeviceBuffer[DType.uint8]](
+                    sequence_ctx().enqueue_create_buffer[DType.uint8](nbytes))
+            else:
+                s[].shost[i] = List[Float64](length=(nbytes + 7) // 8, fill=0.0)
+            s[].bytes += grow
+            s[].ssize[i] = nbytes
+        comptime if _WS_DEV:
+            swap(dev, s[].sdev[i])
+        else:
+            swap(host, s[].shost[i])
+        s[].slent[i] = True
+        _ws_unlock(s)
+        return True
+    except error:
+        _ws_unlock(s)
+        raise error^
+
+
+def _ws_return(sess: Int, mut dev: Optional[DeviceBuffer[DType.uint8]], mut host: List[Float64]) raises:
+    """A run's borrowed scratch back to the session at `sess` (its launches finished); dropped with the run when
+    the session is gone."""
+    var s = _ws_store()
+    _ws_lock(s)
+    var i = _ws_at(s, sess)
+    if i >= 0 and s[].slent[i]:
+        comptime if _WS_DEV:
+            swap(dev, s[].sdev[i])
+        else:
+            swap(host, s[].shost[i])
+        s[].slent[i] = False
+    _ws_unlock(s)
 
 
 def seq_wide_session_settle(owner: Int, token: Int, n: Int, dtype: Int, p: Int, m: Int, v: Int, w: Int) raises:
@@ -5015,7 +5120,8 @@ def _step[S: DType, A: DType](
     var o_eg = _take(size, bmax * O * ES if part == WIDE_PART_EVAL else 0)
     var lay = _Lay()
     _layout(lay, size, plan, bmax, part != WIDE_PART_EVAL, ES, EA)
-    var rt = WideRun[DEV](size)
+    # the scratch is the session's (sized once, grown for a larger call; lane wide-left), else this call's own
+    var rt = WideRun[DEV](size, sess)
     if n > 0:
         _cast_x[S, A, DEV](rt, plan, X, o_xraw, o_x, o_flag)
         if has_len:
@@ -5189,9 +5295,10 @@ def _step[S: DType, A: DType](
         st.steps = step
         st.mu_prod = mus[0] if len(mus) > 0 else cfg.mu_prod
     comptime if DEV:
-        if sess != 0:
+        if sess != 0 and rt.lent == 0:
             # lane audit-wide: nothing read the session's last writes back (apply_gradients reads nothing): the
-            # call's launches finish before its own arena goes and before the session can be settled or freed
+            # call's launches finish before its own arena goes and before the session can be settled or freed (a
+            # run on the session's lent scratch waits in its __del__ before giving it back: one wait either way)
             rt.ctx.value().synchronize()
     _ = lens.unsafe_ptr()
     _ = rt^
@@ -5253,7 +5360,8 @@ def _predict[S: DType, A: DType](
     var o_lab = _take(size, N * class_item if labels else 0)
     var lay = _Lay()
     _layout(lay, size, plan, chunk, False, ES, EA)
-    var rt = WideRun[DEV](size)
+    # the scratch is the session's (sized once, grown for a larger call; lane wide-left), else this call's own
+    var rt = WideRun[DEV](size, sess)
     _cast_x[S, A, DEV](rt, plan, X, o_xraw, o_x, o_flag)
     if sess != 0:
         o_p = sess - rt.base  # the session's parameter range, addressed from this call's run
