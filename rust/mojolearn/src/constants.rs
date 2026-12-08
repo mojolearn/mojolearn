@@ -191,4 +191,7 @@ pub mod cross_vendor {
     /// The cross-vendor coordination protocol name and version.
     pub const PROTOCOL: &str = "mojolearn.cross-vendor.v1";
 
+    /// The cross-vendor coordination protocol a joined DistributedProgram speaks (its replies carry each shard's loss denominator; the Coordinator relays every shard's).
+    pub const PROTOCOL_V2: &str = "mojolearn.cross-vendor.v2";
+
 }

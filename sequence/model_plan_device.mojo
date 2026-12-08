@@ -3,16 +3,29 @@
 device dispatch's arm for a fit request naming devices. One `DeviceExec` per named device, each on that device's
 process-lifetime context (sequence/x_sequence_impl.mojo `device_executors`, the executors DistributedProgram uses:
 placed once a call, every rank its own queue); rank 0 runs the fit loop and its label sort, ranks 1.. are the plan's
-replicas. A fit request naming no device never comes here (the dispatch's one test a request)."""
+replicas. A fit request naming no device never comes here (the dispatch's one test a request).
+
+Lane driver-gaps (2026-12-08): the same arm serves a fit from a batch source (`fit(source=, devices=)`: rank 0 reads
+the source, the replicas take their shard rows from it) and a training step (`train_step(devices=)`,
+`train_steps(devices=)`). A step naming its model's training session keeps its plan IN the session
+(sequence/model_train_session_device.mojo THE SESSION'S PLAN): the executors and the per-device state are made by the
+session's first step and reused by every later one; the session's buffers live on rank 0's device. A step the store
+keeps no session for (a full store) places its replicas for the call and frees them after it, as a fit does."""
 from autograd.model_descriptor import MODEL_FIT_LABELS, NativeModelRequest, model_request_execute
 from autograd.model_fit_plan import FitPlan
 from sequence.exec_device import DeviceExec
 from sequence.x_sequence_impl import device_executors
 from sequence.label_cast_device import device_unique_inverse_cast
+from sequence.model_train_session_device import (
+    StepPlanPtr, step_plan_make, step_plan_free, model_train_session_plan, model_train_session_attach,
+    model_train_session_resolve, model_train_session_unpin, TRAIN_SESSION_HANDLED,
+)
 
 
 def model_plan_device_execute(op: Int, mut request: NativeModelRequest) raises -> Int:
     """The planned fit on the request's devices (rank 0 the first named); its result word."""
+    if request.step_part >= 0 and request.session_owner != 0:
+        return _plan_step_session(op, request)
     var execs = device_executors(request.plan_devices)
     var ex0 = execs.pop(0)
     var plan = FitPlan(request.plan_shards, request.plan_every, request.plan_hook)
@@ -31,3 +44,51 @@ def model_plan_device_execute(op: Int, mut request: NativeModelRequest) raises -
     _ = len(plan.replicas)
     _ = len(execs)
     return value
+
+
+def _plan_step_session(op: Int, mut request: NativeModelRequest) raises -> Int:
+    """Lane driver-gaps: train_step / train_steps on devices with the model's training session. The session's kept
+    plan serves when it names the same devices and shards (nothing placed, no executor opened); otherwise a new plan
+    (one executor a device) is made, attached to the session after it resolves, and the old one freed. The result
+    word is the session dispatch's: 1 when the session holds the training state after the call."""
+    var address = model_train_session_plan(request.session_owner)
+    var made = False
+    if address == 0 or not StepPlanPtr(unsafe_from_address=address)[].serves(request.plan_devices,
+                                                                              request.plan_shards):
+        address = step_plan_make(device_executors(request.plan_devices), request.plan_devices, request.plan_shards)
+        made = True
+    var hp = StepPlanPtr(unsafe_from_address=address)
+    var ex0 = hp[].execs.unsafe_ptr()
+    var held = 0
+    try:
+        held = model_train_session_resolve(ex0[], request)
+    except error:
+        if made:
+            step_plan_free(address)
+        raise error^
+    if held == TRAIN_SESSION_HANDLED:
+        if made:
+            step_plan_free(address)
+        return 0
+    var attached = False
+    var plan = FitPlan(request.plan_shards, 0, 0)
+    try:
+        if held > 0:
+            attached = model_train_session_attach(request.session_owner, address)
+        for k in range(1, len(hp[].execs)):  # driver-loop: over the replica devices (their executors' addresses)
+            plan.replicas.append(Int(hp[].execs.unsafe_ptr() + k))
+        if attached:
+            plan.held = Int(UnsafePointer(to=hp[].set))
+        request.plan = Int(UnsafePointer(to=plan))
+        _ = model_request_execute(ex0[], op, request)
+    except error:
+        model_train_session_unpin(held)
+        if made and not attached:
+            step_plan_free(address)
+        raise error^
+    model_train_session_unpin(held)
+    _ = len(plan.replicas)
+    if made and not attached:
+        # no session kept the plan (a full store): its state was the call's own, freed by the step's end
+        step_plan_free(address)
+    return 1 if held > 0 else 0

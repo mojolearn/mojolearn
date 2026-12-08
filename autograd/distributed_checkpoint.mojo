@@ -11,7 +11,7 @@ from sequence.exec_trait import Exec
 from sequence.ops import FP
 from autograd.distributed_program import (
     DistributedProgram, DISTRIBUTED_RECORD_VERSION, DISTRIBUTED_RECORD_VERSION_2, DISTRIBUTED_HEADER_WORDS,
-    DISTRIBUTED_HEADER_WORDS_2,
+    DISTRIBUTED_HEADER_WORDS_2, DISTRIBUTED_RECORD_VERSION_3,
 )
 from autograd.program import OpsProgram, program_words, program_from_words
 from autograd.optim import optimizer_slots
@@ -29,14 +29,25 @@ def save_distributed[E: Exec & Movable & Deinitable](mut d: DistributedProgram[E
 
 
 def distributed_header_words(ck: Checkpoint) raises -> Int:
-    """The header's length of the record's version: 13 (version 1), 16 (version 2, THE DATA POSITION)."""
+    """The header's length of the record's version: 13 (version 1), 16 (versions 2 and 3, THE DATA POSITION).
+    Lane driver-gaps: a version-2 record standing inside an epoch is refused in words (distributed_program.mojo
+    DISTRIBUTED_RECORD_VERSION_3: its carried loss fold may be one joined process's shards only)."""
     if ck.section_kind != CKPT_SECTION_DISTRIBUTED_PROGRAM or len(ck.ext_ints) < DISTRIBUTED_HEADER_WORDS:
         raise Error("not a distributed captured-program checkpoint")
     if ck.ext_ints[0] == Int64(DISTRIBUTED_RECORD_VERSION):
         return DISTRIBUTED_HEADER_WORDS
-    if ck.ext_ints[0] == Int64(DISTRIBUTED_RECORD_VERSION_2) and len(ck.ext_ints) >= DISTRIBUTED_HEADER_WORDS_2:
+    if ck.ext_ints[0] == Int64(DISTRIBUTED_RECORD_VERSION_3) and len(ck.ext_ints) >= DISTRIBUTED_HEADER_WORDS_2:
         return DISTRIBUTED_HEADER_WORDS_2
-    raise Error("unknown distributed checkpoint record version")
+    if ck.ext_ints[0] == Int64(DISTRIBUTED_RECORD_VERSION_2) and len(ck.ext_ints) >= DISTRIBUTED_HEADER_WORDS_2:
+        if ck.ext_ints[13] != 0:
+            raise Error("ValueError: this distributed checkpoint (record version 2) was taken inside an epoch by a "
+                        + "Mojolearn whose joined processes carried only their own shards' loss fold; this version "
+                        + "carries the whole group's (record version 3). Resume from a checkpoint taken at an epoch "
+                        + "boundary, or retrain the epoch")
+        return DISTRIBUTED_HEADER_WORDS_2
+    raise Error("ValueError: unknown distributed checkpoint record version " + String(ck.ext_ints[0])
+                + " (this Mojolearn reads versions 1 to 3: save it again with the Mojolearn that wrote it, at an "
+                + "epoch boundary)")
 
 
 def distributed_graph(ck: Checkpoint) raises -> OpsProgram:

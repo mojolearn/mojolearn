@@ -526,15 +526,107 @@ def train_program_extras[E: Exec & Movable & Deinitable](
         seed, curve, 0, 0, tol, n_iter_no_change, step_curve, none, loop_words, device_srcs, 0, 0, address)
 
 
+#: lane driver-gaps: a periodic checkpoint writer's C signature: the ProgramFitPeriod's address in, 0 written / 1
+#: refused (the words in its `error`)
+comptime ProgramPeriodCall = def(Int) thin abi("C") -> Int
+
+
+struct ProgramFitPeriod(Movable):
+    """Lane driver-gaps (2026-12-08): the words of `Program.fit(arrays, checkpoint_every=k, checkpoint_path=p)`,
+    made once a fit by the session member (autograd/session_member.mojo `_program_fit`): the writer (`call[0]`,
+    which builds THE ARRAY POSITION from these words and calls autograd/program_training_checkpoint.mojo
+    `program_training_save_at`), the period, the batches since the last write, the session, program and optimizer,
+    the file, the order's words (rows, batch_size, shuffle, seed), and the position the loop sets before each write
+    (`epoch`, `batch`; batch 0: an epoch boundary). This module imports nothing of the writer: the call is a C
+    function value, so the loop writes without an import cycle."""
+    var call: List[ProgramPeriodCall]
+    var every: Int
+    var since: Int
+    var sid: Int
+    var pid: Int
+    var optimizer: Int
+    var path: String
+    var rows: Int
+    var batch_size: Int
+    var shuffle: Bool
+    var seed: UInt64
+    var epoch: Int
+    var batch: Int
+    var written: Int
+    var error: String
+    var context: Int  # the writer's own address word (0 for the session member's writer; a native check's record)
+
+    def __init__(out self):
+        self.context = 0
+        self.call = List[ProgramPeriodCall]()
+        self.every = 0
+        self.since = 0
+        self.sid = 0
+        self.pid = 0
+        self.optimizer = 0
+        self.path = String("")
+        self.rows = 0
+        self.batch_size = 0
+        self.shuffle = False
+        self.seed = 0
+        self.epoch = 0
+        self.batch = 0
+        self.written = 0
+        self.error = String("")
+
+
+def program_fit_period_call(period: Int) raises:
+    """Write the period's checkpoint now; its refusal raised in its own words."""
+    var p = UnsafePointer[ProgramFitPeriod, MutUntrackedOrigin](unsafe_from_address=period)
+    if len(p[].call) != 1:
+        raise Error("RuntimeError: mojolearn core: Program.fit's checkpoint period has no writer")
+    var entry = p[].call[0]
+    if entry(period) != 0:
+        raise Error(p[].error)
+
+
+def _period_write[E: Exec & Movable & Deinitable](mut s: OpsSession[E], mut held: Tape, period: Int) raises:
+    """Lane driver-gaps: a period's write from inside the fit loop. The loop trains on the swapped tapes (its own
+    recording tape in `s.tape`, the session's tensors in `held`); the writer reads the session's tensors, so the
+    tapes go back for the write and are swapped again after it (also when the write fails: the loop's own error
+    path expects the training form). The queue is drained first: the write reads the stepped parameters."""
+    s.ex.sync()
+    swap(held, s.tape)
+    swap(held, s.prog_tape)
+    var failed = String("")
+    try:
+        program_fit_period_call(period)
+    except err:
+        failed = String(err)
+    swap(held, s.prog_tape)
+    swap(held, s.tape)
+    if failed.byte_length() > 0:
+        raise Error(failed)
+
+
 def train_program_control[E: Exec & Movable & Deinitable](
     mut s: OpsSession[E], pid: Int, srcs: List[CastIn], shapes: List[ShapeN],
     target: CastIn, loss_kind: Int, delta: Float32, optimizer: Int, parameters: List[Int],
     epochs: Int, batch: Int, shuffle_rows: Bool, seed: UInt64, curve: FP,
     condition_id: Int, otherwise_id: Int, tol: Float32 = Float32(0.0), n_iter_no_change: Int = 0,
     step_curve: Int = 0, grads_out: List[Int] = List[Int](), loop_words: Int = 0,
-    device_srcs: Bool = False,
+    device_srcs: Bool = False, period: Int = 0, array_first: Int = 0,
 ) raises -> Tuple[Int, Int, Int]:
     """Program.fit (the loop is `_train_program_control`, documented there).
+
+    Lane driver-gaps (2026-12-08): `period` (0: none) is the address of a ProgramFitPeriod
+    (`Program.fit(arrays, checkpoint_every=, checkpoint_path=)`): the PERIODIC instance, chosen here once a fit,
+    writes the training checkpoint every `every` batches at a batch boundary; every fit without it runs the instances
+    it ran before. `array_first` (0: an epoch's start) is THE ARRAY POSITION a resumed fit continues at: the first
+    epoch starts at that batch (autograd/program_training_checkpoint.mojo)."""
+    if period != 0:
+        if condition_id > 0 or otherwise_id > 0 or n_iter_no_change > 0 or step_curve != 0 or len(grads_out) != 0:
+            raise Error("ValueError: Program.fit(checkpoint_every=) on arrays trains a plain fit: no condition, "
+                        + "tol / n_iter_no_change (a stop may undo epochs after a checkpoint), step losses or "
+                        + "exported gradients")
+    if array_first > 0 and (n_iter_no_change > 0 or step_curve != 0):
+        raise Error("ValueError: Program.fit continues a checkpoint taken inside an epoch without tol: the stopping "
+                    + "rule reads whole epochs")
 
     nn-blocks-zerocost (2026-11-25): what the batch loop does for a grouped optimizer (lane nn-blocks-pg) and for a
     graph that may hold a user-defined backward rule (lane nn-blocks-cbw) is decided here, once per fit, as the
@@ -547,21 +639,46 @@ def train_program_control[E: Exec & Movable & Deinitable](
     if condition_id > 0 and otherwise_id > 0:
         custom = (custom or _fit_may_record_custom(s.programs[s._program_index(condition_id)])
                   or _fit_may_record_custom(s.programs[s._program_index(otherwise_id)]))
+    if period != 0:
+        # lane driver-gaps: the PERIODIC instances (one compare a fit; none a batch for the others)
+        if grouped:
+            if custom:
+                return _train_program_control[E, True, True, False, False, False, True](
+                    s, pid, srcs, shapes, target, loss_kind, delta, optimizer, parameters, epochs, batch, shuffle_rows,
+                    seed, curve, condition_id, otherwise_id, tol, n_iter_no_change, step_curve, grads_out, loop_words,
+                    device_srcs, 0, 0, 0, 0, period, array_first)
+            return _train_program_control[E, True, False, False, False, False, True](
+                s, pid, srcs, shapes, target, loss_kind, delta, optimizer, parameters, epochs, batch, shuffle_rows,
+                seed, curve, condition_id, otherwise_id, tol, n_iter_no_change, step_curve, grads_out, loop_words,
+                device_srcs, 0, 0, 0, 0, period, array_first)
+        if custom:
+            return _train_program_control[E, False, True, False, False, False, True](
+                s, pid, srcs, shapes, target, loss_kind, delta, optimizer, parameters, epochs, batch, shuffle_rows,
+                seed, curve, condition_id, otherwise_id, tol, n_iter_no_change, step_curve, grads_out, loop_words,
+                device_srcs, 0, 0, 0, 0, period, array_first)
+        return _train_program_control[E, False, False, False, False, False, True](
+            s, pid, srcs, shapes, target, loss_kind, delta, optimizer, parameters, epochs, batch, shuffle_rows,
+            seed, curve, condition_id, otherwise_id, tol, n_iter_no_change, step_curve, grads_out, loop_words,
+            device_srcs, 0, 0, 0, 0, period, array_first)
     if grouped:
         if custom:
             return _train_program_control[E, True, True, False](
             s, pid, srcs, shapes, target, loss_kind, delta, optimizer, parameters, epochs, batch, shuffle_rows, seed, curve,
-            condition_id, otherwise_id, tol, n_iter_no_change, step_curve, grads_out, loop_words, device_srcs, 0, 0)
+            condition_id, otherwise_id, tol, n_iter_no_change, step_curve, grads_out, loop_words, device_srcs, 0, 0,
+            0, 0, 0, array_first)
         return _train_program_control[E, True, False, False](
             s, pid, srcs, shapes, target, loss_kind, delta, optimizer, parameters, epochs, batch, shuffle_rows, seed, curve,
-            condition_id, otherwise_id, tol, n_iter_no_change, step_curve, grads_out, loop_words, device_srcs, 0, 0)
+            condition_id, otherwise_id, tol, n_iter_no_change, step_curve, grads_out, loop_words, device_srcs, 0, 0,
+            0, 0, 0, array_first)
     if custom:
         return _train_program_control[E, False, True, False](
             s, pid, srcs, shapes, target, loss_kind, delta, optimizer, parameters, epochs, batch, shuffle_rows, seed, curve,
-            condition_id, otherwise_id, tol, n_iter_no_change, step_curve, grads_out, loop_words, device_srcs, 0, 0)
+            condition_id, otherwise_id, tol, n_iter_no_change, step_curve, grads_out, loop_words, device_srcs, 0, 0,
+            0, 0, 0, array_first)
     return _train_program_control[E, False, False, False](
             s, pid, srcs, shapes, target, loss_kind, delta, optimizer, parameters, epochs, batch, shuffle_rows, seed, curve,
-            condition_id, otherwise_id, tol, n_iter_no_change, step_curve, grads_out, loop_words, device_srcs, 0, 0)
+            condition_id, otherwise_id, tol, n_iter_no_change, step_curve, grads_out, loop_words, device_srcs, 0, 0,
+            0, 0, 0, array_first)
 
 
 def train_program_source[E: Exec & Movable & Deinitable](
@@ -692,7 +809,7 @@ def _fit_scaler_close[E: Exec & Movable & Deinitable](
 
 def _train_program_control[
     E: Exec & Movable & Deinitable, grouped: Bool, custom: Bool, streamed: Bool, extras: Bool = False,
-    scaled: Bool = False,
+    scaled: Bool = False, periodic: Bool = False,
 ](
     mut s: OpsSession[E], pid: Int, srcs: List[CastIn], shapes: List[ShapeN],
     target: CastIn, loss_kind: Int, delta: Float32, optimizer: Int, parameters: List[Int],
@@ -700,6 +817,7 @@ def _train_program_control[
     condition_id: Int, otherwise_id: Int, tol: Float32, n_iter_no_change: Int,
     step_curve: Int, grads_out: List[Int], loop_words: Int,
     device_srcs: Bool, stream_address: Int, max_steps: Int, extras_address: Int = 0, scaler_address: Int = 0,
+    period: Int = 0, array_first: Int = 0,
 ) raises -> Tuple[Int, Int, Int]:
     """Program.fit: `epochs` epochs of minibatch steps as the executor's
     bounded device loop (lane x1b-executor-gated-state-chunked-loop).
@@ -747,8 +865,18 @@ def _train_program_control[
     difference; the array instances (streamed False, stream_address 0) compile the loop as it was.
     `extras` (lane scvi-2): the instance of `train_program_extras`; `extras_address` is its FitExtras (the
     schedule and the validation pass). Every `comptime if extras` below is that instance's only difference; every
-    other instance (extras False, the default) compiles the loop as it was."""
+    other instance (extras False, the default) compiles the loop as it was.
+    `periodic` (lane driver-gaps, 2026-12-08): the instance of `train_program_control` with a ProgramFitPeriod
+    (`period`): after every `every`-th step at a batch boundary inside an epoch the queue is drained and the period's
+    writer (the session member's: autograd/program_training_checkpoint.mojo `program_training_save_at`) writes the
+    training checkpoint with THE ARRAY POSITION (the schedule epoch, the next batch, the order's words); a period
+    that ends on an epoch's last batch is written after the epoch's schedule step, at the next epoch's start. Every
+    `comptime if periodic` below is its only difference.
+    `array_first` (lane driver-gaps; the array instances): the batch the first epoch starts at (a fit resumed from a
+    checkpoint taken inside an epoch; 0 for every other fit). That epoch's loss word is the mean over the rows this
+    call trains."""
     var stream = UnsafePointer[BatchSource, MutUntrackedOrigin](unsafe_from_address=stream_address)
+    var per = UnsafePointer[ProgramFitPeriod, MutUntrackedOrigin](unsafe_from_address=period)
     var ext = UnsafePointer[FitExtras, MutUntrackedOrigin](unsafe_from_address=extras_address)
     var p = s.program(pid)
     var conditional = condition_id > 0 and otherwise_id > 0
@@ -1038,6 +1166,21 @@ def _train_program_control[
                 if max_steps > 0:
                     last_b = min(n_batches, first_b + (max_steps - taken))
                 rows_run = 0
+            else:
+                # lane driver-gaps: THE ARRAY POSITION of a resumed fit: its first epoch starts at `array_first` and
+                # its loss word is the mean over the rows this call trains (per epoch, nothing a batch; 0 for every
+                # other fit, which keeps first_b 0 and rows_run n)
+                if array_first > 0:
+                    if e == 0:
+                        if array_first >= n_batches:
+                            raise Error("ValueError: Program.fit: the training checkpoint's batch "
+                                        + String(array_first) + " is past the epoch's " + String(n_batches)
+                                        + " batches")
+                        first_b = array_first
+                        rows_run = n - array_first * bs
+                    elif e == 1:
+                        first_b = 0
+                        rows_run = n
             if criterion:
                 marks.append(_FitMark(s, oi, states, true_batches, false_batches))
             var gate = Args()
@@ -1064,7 +1207,7 @@ def _train_program_control[
                     order.p0 = indices.value()
                     s.ex.launch[OP_SEQ_IOTA](order, n)
             for bi in range(first_b, last_b):  # driver-loop: over minibatches
-                var jb = bi
+                var jb = bi - first_b  # (lane driver-gaps: first_b is 0 for an array fit unless it resumes a position)
                 var start = bi * bs
                 var count: Int
                 comptime if streamed:
@@ -1307,6 +1450,16 @@ def _train_program_control[
                     # native owner, autograd/batch_source.mojo THE OWNER), so the next call trains this read-ahead
                     var ahead = stream[].next_position(stream[].epoch, bi)
                     stream[].read(ahead[0], ahead[1])
+                comptime if periodic:
+                    # lane driver-gaps: a period ends at this batch boundary inside the epoch: the step's queue is
+                    # drained and the writer saves the training state at the next batch (THE ARRAY POSITION); a period
+                    # ending on the epoch's last batch waits for the epoch's schedule step below
+                    per[].since += 1
+                    if per[].since >= per[].every and bi + 1 < n_batches:
+                        per[].since = 0
+                        per[].epoch = s.opts[oi].epoch
+                        per[].batch = bi + 1
+                        _period_write(s, held, period)
             var terms = s.tape.variable(s.ex, batch_losses.value(), 1, last_b - first_b, False)
             var average = s.tape.scale(s.ex, s.tape.sum(s.ex, terms), identical_div(Float32(1), Float32(rows_run)))
             var a = Args()
@@ -1338,6 +1491,14 @@ def _train_program_control[
                     s.scheduler_step(optimizer)
             else:
                 s.scheduler_step(optimizer)
+            comptime if periodic:
+                # lane driver-gaps: a period that ended on the epoch's last batch, written at the next epoch's start
+                # (batch 0: an epoch boundary, no array position)
+                if per[].since >= per[].every:
+                    per[].since = 0
+                    per[].epoch = s.opts[oi].epoch
+                    per[].batch = 0
+                    _period_write(s, held, period)
             enqueued = e + 1
             if criterion and (enqueued - chunk_start == chunk or enqueued == epochs):
                 s.ex.download(FP(unsafe_from_address=Int(mirror.unsafe_ptr())), words, LOOP_WORDS)

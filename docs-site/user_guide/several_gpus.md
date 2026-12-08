@@ -41,6 +41,28 @@ model.fit(X, y, epochs=3, batch_size=4096, seed=0, devices=[0], logical_shards=2
 
 The resumed fit ends with the parameters of the uninterrupted one.
 
+## Fitting from a batch source
+
+A fit that reads its batches from a `BatchSource` takes the same two arguments. Each batch the source gives is split
+into the same logical shards as an array fit's batch:
+
+```python
+source = mojolearn.BatchSource("shards/", batch_size=4096, inputs=("steps",), target="targets")
+model.fit(source=source, epochs=3, devices=[0, 1], logical_shards=2)
+```
+
+## Training steps
+
+`train_step` and `train_steps` take `devices` and `logical_shards` too, for a training loop of your own:
+
+```python
+for X_batch, y_batch in batches:
+    loss = model.train_step(X_batch, y_batch, devices=[0, 1], logical_shards=2)
+```
+
+The parameters and the optimizer state stay on the GPUs between steps, on every device named, and the first call
+places them there. A step gives the same values as the same batch trained by `fit` with the same `logical_shards`.
+
 ## Captured programs
 
 A program captured in a session is distributed with `distribute`:
@@ -59,10 +81,24 @@ dp.fit(X, targets=y, loss="mse", epochs=5, batch_size=256,
 restored = session.load_distributed("program.ckpt", devices=[0])
 ```
 
+`Program.fit` on arrays writes the same kind of checkpoint inside an epoch. `Session.load_training` reads it back,
+and a fit on the same arrays with the same `batch_size`, `shuffle` and `seed` continues at the next batch:
+
+```python
+program.fit(X, targets=y, optimizer=opt, loss="mse", epochs=5, batch_size=256,
+            checkpoint_every=100, checkpoint_path="train.ckpt")
+
+# later, in a new session
+program, opt, params = session.load_training("train.ckpt")
+program.fit(X, targets=y, optimizer=opt, loss="mse", epochs=1, batch_size=256)
+```
+
 ## Across processes and machines
 
 Each process joins a `cross_vendor.Coordinator` and trains its share of the logical shards. The group's result is
-the result of one process holding every shard:
+the result of one process holding every shard, its loss curve included: every process records the loss of every
+shard, not only of its own. A program with two outputs, the summed loss and its denominator (`loss="output"`), trains
+the same way.
 
 ```python
 coordinator = mojolearn.cross_vendor.Coordinator(port=29500, workers=2, logical_shards=4, steps=1000)

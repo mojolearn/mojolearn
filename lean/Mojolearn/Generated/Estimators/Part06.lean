@@ -355,12 +355,12 @@ def predictProba (m : Sequential) (X : NDArray) (lengths : Option NDArray := Opt
   Runtime.callRich m.model 1052 "predict_proba" (Option.some X) Option.none Option.none 0 #[] (Runtime.given #[("dtype", dtype)] kwargs) (Runtime.blockOpt "lengths" lengths ++ Runtime.blockOpt "graph" graph ++ Runtime.blockOpt "graph_weight" graphWeight) #[("predict_proba", 0)]
 
 /-- Python's `Sequential.train_step`: the core runs it and returns its output. -/
-def trainStep (m : Sequential) (X : NDArray) (y : NDArray) (lengths : Option NDArray := Option.none) (targetLengths : Option NDArray := Option.none) (seed : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1053 "train_step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("seed", seed)] kwargs) (Runtime.blockOne "X" X ++ Runtime.blockOne "y" y ++ Runtime.blockOpt "lengths" lengths ++ Runtime.blockOpt "target_lengths" targetLengths) #[("loss", 5)]
+def trainStep (m : Sequential) (X : NDArray) (y : NDArray) (lengths : Option NDArray := Option.none) (targetLengths : Option NDArray := Option.none) (seed : Arg := .unset) (devices : Arg := .unset) (logicalShards : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 1053 "train_step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("seed", seed), ("devices", devices), ("logical_shards", logicalShards)] kwargs) (Runtime.blockOne "X" X ++ Runtime.blockOne "y" y ++ Runtime.blockOpt "lengths" lengths ++ Runtime.blockOpt "target_lengths" targetLengths) #[("loss", 5)]
 
 /-- Python's `Sequential.train_steps`: the core runs it and returns its output. -/
-def trainSteps (m : Sequential) (X : NDArray) (y : NDArray) (lengths : Option NDArray := Option.none) (targetLengths : Option NDArray := Option.none) (seed : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1054 "train_steps" Option.none Option.none Option.none 0 #[] (Runtime.given #[("seed", seed)] kwargs) (Runtime.blockOne "X" X ++ Runtime.blockOne "y" y ++ Runtime.blockOpt "lengths" lengths ++ Runtime.blockOpt "target_lengths" targetLengths) #[("losses", 0)]
+def trainSteps (m : Sequential) (X : NDArray) (y : NDArray) (lengths : Option NDArray := Option.none) (targetLengths : Option NDArray := Option.none) (seed : Arg := .unset) (devices : Arg := .unset) (logicalShards : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 1054 "train_steps" Option.none Option.none Option.none 0 #[] (Runtime.given #[("seed", seed), ("devices", devices), ("logical_shards", logicalShards)] kwargs) (Runtime.blockOne "X" X ++ Runtime.blockOne "y" y ++ Runtime.blockOpt "lengths" lengths ++ Runtime.blockOpt "target_lengths" targetLengths) #[("losses", 0)]
 
 /-- Python's `Sequential.loss_and_grads`: the core runs it and returns its output. -/
 def lossAndGrads (m : Sequential) (X : NDArray) (y : NDArray) (lengths : Option NDArray := Option.none) (targetLengths : Option NDArray := Option.none) (seed : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do

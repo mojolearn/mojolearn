@@ -662,12 +662,12 @@ classdef Sequential < mojolearn.Model
         end
 
         function varargout = train_step(obj, varargin)
-            %TRAIN_STEP  The Python method train_step (keywords: seed).
+            %TRAIN_STEP  The Python method train_step (keywords: seed, devices, logical_shards).
             [varargout{1:max(nargout, 1)}] = obj.apply('train_step', varargin{:});
         end
 
         function varargout = train_steps(obj, varargin)
-            %TRAIN_STEPS  The Python method train_steps (keywords: seed).
+            %TRAIN_STEPS  The Python method train_steps (keywords: seed, devices, logical_shards).
             [varargout{1:max(nargout, 1)}] = obj.apply('train_steps', varargin{:});
         end
 

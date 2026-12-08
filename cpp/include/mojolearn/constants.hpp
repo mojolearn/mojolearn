@@ -226,6 +226,8 @@ inline constexpr std::string_view SINGLE_NAME = "model.safetensors";
 namespace cross_vendor {
 /// The cross-vendor coordination protocol name and version.
 inline constexpr std::string_view PROTOCOL = "mojolearn.cross-vendor.v1";
+/// The cross-vendor coordination protocol a joined DistributedProgram speaks (its replies carry each shard's loss denominator; the Coordinator relays every shard's).
+inline constexpr std::string_view PROTOCOL_V2 = "mojolearn.cross-vendor.v2";
 } // namespace cross_vendor
 
 } // namespace mojolearn

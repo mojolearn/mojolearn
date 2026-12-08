@@ -786,7 +786,7 @@ def same_default(old, p):
     if isinstance(p.get("default_python"), str):
         # parity-nn W-NN6 (not leniency: python_template.default_literal writes exactly this default in the signature)
         new = ast.literal_eval(p["default_python"])
-    elif "default_number" in p:
+    elif p.get("has_default_number", "default_number" in p):  # (a plan parameter states it; a raw entry by its key)
         new = float(str(p["default_number"]))
     else:
         new = p.get("default")
@@ -912,7 +912,8 @@ def describe(rows, manifest, source, lanes):
             comp = a.get("compose")
             if comp and comp.get("class"):
                 compose_of.setdefault(comp["class"], set()).update(
-                    set((comp.get("fields") or {}).keys()) | set((comp.get("params") or {}).keys()))
+                    # (the plan layer hands a compose's fields and params as (name, source) pairs)
+                    {k for k, _ in (comp.get("fields") or ())} | {k for k, _ in (comp.get("params") or ())})
     # a nested public module of the generated layout (mixedmodels.families: the manifest's dotted "modules"), and the
     # names the generated runtime itself defines over the C library (python_template.RUNTIME_NAMES: __version__ from
     # mojolearn_core_version, NotFittedError from the core's refusal class word, Array over the core's buffers)

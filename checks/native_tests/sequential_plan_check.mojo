@@ -17,22 +17,40 @@ The model: one linear unit on one feature (parameters [w, b], given as 0, 0), ms
      6 batches (the test's hook snapshots the state it is handed, after step 6: epoch 1, next batch 2) resumed
      with epochs=1 ends with the uninterrupted fit's parameters and momentum buffer, word for word.
 
+Lane driver-gaps (2026-12-08), the same model and data:
+  3  TRAIN_STEP WITH A PLAN (the stepped planned instance, model_step_state(plan=)): one step on the 4 rows with
+     L = 3 gives case 0's words [2.5, 1.5], and its loss word is the shards' folded curve words over the 4 rows:
+     (1 x 1 + 0 x 1 + 6.5 x 2) / 4 = 3.5 (the batch's mean squared error, 1, 0, 4, 9).
+  4  A FIT FROM A BATCH SOURCE WITH A PLAN (the streamed planned instance, model_fit_state_source(plan=)): the 4
+     records written as one shard (steps x, targets y, every record one step of one feature), batch 4, no shuffle:
+     L = 3 gives [2.5, 1.5], as the source fit without a plan does (each shard's fold is exact in float32 here, so
+     the row order inside the batch cannot move a word).
+  5  THE REFUSED KINDS: a planned call on a model holding a transformer_block or a mamba block is refused in words
+     that name the tuned kernel's process-wide state (file and line), never folded on shared state.
+
 FAIL-PROOF EDITS (registered fault arms, tools/identity_lanes/native_faults.checks):
 - autograd/sabotage/dist_train_mean_of_means.patch: each shard weighted 1 / S (the mean of the shard means, Andrew's
   "never an average of per-microbatch means"): case 0 reads w = 1.8333334.
 - autograd/sabotage/dist_train_position_lost.patch: a resumed epoch restarts at batch 0: case 2 differs.
+- autograd/sabotage/driver_gaps_step_loss.patch: the planned step's loss word is not divided by the batch's rows:
+  case 3 reads 14.
 """
+from std.ffi import c_int, external_call
 from std.testing import TestSuite
 from std.memory import unsafe_memcpy
 from checks.native_tests.testsuite_cases import check_cases, require, CPU_COLUMN_BUILD
 from core.cast_in import CastIn
+from core.byte_checkpoint_native_run import byte_file_write, ByteCheckpointWriteFailure
 from sequence.exec import HostExec
 from sequence.ops import FP, OPT_SGD
 from autograd.model import FIT_STATE_WORDS, FS_EPOCH, FS_ARRAY_BATCH, IP64, model_fit_state
+from autograd.model import model_step_state, model_fit_state_source, STEP_PART_STEP, _planned_layers_admit
+from autograd.nn_block_kinds import LAYER_TRANSFORMER_BLOCK, LAYER_MAMBA2_BLOCK
+from autograd.batch_source import BatchSourceSpec, BS_FIELD_STEPS, BS_FIELD_TARGETS, batch_source_open
 from autograd.model_execution import model_counts_native, model_fit_setup
 from autograd.model_fit_plan import FitPlan, FitCheckpointHook
 
-comptime CHECK_CASES = 3
+comptime CHECK_CASES = 6
 
 
 struct _Snap(Movable):
@@ -125,9 +143,159 @@ def _sharded(shards: Int) raises -> List[Float32]:
     return p^
 
 
+def _stepped(shards: Int, mut loss: List[Float32]) raises -> List[Float32]:
+    """Case 3: one train_step of the 4 rows (batch 4) on the stepped planned instance with L = `shards`."""
+    var x: List[Float32] = [1.0, 2.0, 3.0, 1.0]
+    var y: List[Float32] = [1.0, 0.0, 2.0, 3.0]
+    var p = _two()
+    var m = _two()
+    var v = _two()
+    var st = List[Int64](length=FIT_STATE_WORDS, fill=Int64(0))
+    var setup = model_fit_setup(_prog(), _ip(4, 4, 1, 0, 0), _fp(0.5, 0.0))
+    var ex = HostExec()
+    var plan = FitPlan(shards, 0, 0)
+    _ = model_step_state(ex, setup.spec, setup.cfg, CastIn.f32_c(Int(x.unsafe_ptr()), 4, 1),
+                         CastIn.f32_c(Int(y.unsafe_ptr()), 4, 1), 4, FP(unsafe_from_address=Int(p.unsafe_ptr())),
+                         FP(unsafe_from_address=Int(m.unsafe_ptr())), FP(unsafe_from_address=Int(v.unsafe_ptr())),
+                         IP64(unsafe_from_address=Int(st.unsafe_ptr())), False, None, None, 0, STEP_PART_STEP,
+                         Int(loss.unsafe_ptr()), 0, 0, Int(UnsafePointer(to=plan)))
+    _ = plan.logical_shards
+    _ = len(x)
+    _ = len(y)
+    return p^
+
+
+def _put(path: String, bytes: List[UInt8]) raises:
+    var failure = ByteCheckpointWriteFailure()
+    byte_file_write(path, Int(bytes.unsafe_ptr()), len(bytes), failure)
+
+
+def _npy(descr: String, shape: String, payload_address: Int, payload_bytes: Int) -> List[UInt8]:
+    """A version 1.0 .npy file as numpy.save writes it (checks/native_tests/batch_source.mojo's form)."""
+    var text = "{'descr': '" + descr + "', 'fortran_order': False, 'shape': " + shape + ", }"
+    var length = text.byte_length() + 1
+    while (10 + length) % 64 != 0:  # driver-loop: over header padding bytes
+        length += 1
+    var out = List[UInt8]()
+    var magic: List[UInt8] = [0x93, 78, 85, 77, 80, 89, 1, 0]
+    out.extend(magic^)
+    out.append(UInt8(length & 255))
+    out.append(UInt8(length >> 8))
+    for b in text.as_bytes():  # driver-loop: over header bytes
+        out.append(b)
+    while len(out) < 10 + length - 1:  # driver-loop: over header padding bytes
+        out.append(32)
+    out.append(10)
+    var src = UnsafePointer[UInt8, MutUntrackedOrigin](unsafe_from_address=payload_address)
+    for k in range(payload_bytes):  # driver-loop: over payload bytes (a tiny fixture)
+        out.append(src[k])
+    return out^
+
+
+def _source_root(steps: List[Float32], targets: List[Float32], tag: String) raises -> String:
+    """Case 4's fixture: one shard of the 4 records (one step of one feature each) with their targets."""
+    var pid = Int(external_call["getpid", c_int]())
+    var root = String("/tmp/mojolearn-sequential-plan-") + String(pid) + "-" + tag
+    _ = external_call["mkdir", c_int](root.as_c_string_slice().unsafe_ptr(), c_int(448))
+    var offsets: List[Int] = [0, 1, 2, 3, 4]
+    _put(root + "/part0.steps.npy", _npy("<f4", "(4, 1)", Int(steps.unsafe_ptr()), 16))
+    _put(root + "/part0.targets.npy", _npy("<f4", "(4, 1)", Int(targets.unsafe_ptr()), 16))
+    _put(root + "/part0.offsets.npy", _npy("<i8", "(5,)", Int(offsets.unsafe_ptr()), 40))
+    _ = len(steps)
+    _ = len(targets)
+    _ = len(offsets)
+    var index = String("mojolearn-batch-shards v1\nshard part0\n")
+    var bytes = List[UInt8]()
+    for b in index.as_bytes():  # driver-loop: over the index's bytes
+        bytes.append(b)
+    _put(root + "/index.txt", bytes)
+    return root
+
+
+def _streamed(root: String, shards: Int) raises -> List[Float32]:
+    """Case 4: one pass over the source (batch 4) on the streamed instance, planned with L = `shards` (0: none)."""
+    var spec = BatchSourceSpec()
+    spec.path = root
+    spec.batch = 4
+    spec.inputs = [BS_FIELD_STEPS]
+    spec.target = BS_FIELD_TARGETS
+    spec.shuffle = False
+    spec.seed = 0
+    spec.bucket = 1
+    var src = batch_source_open(spec^)
+    var p = _two()
+    var m = _two()
+    var v = _two()
+    var st = List[Int64](length=FIT_STATE_WORDS, fill=Int64(0))
+    var curve = List[Float32](length=2, fill=Float32(0))
+    var prev = List[Float32](length=1, fill=Float32(0))
+    var at = List[Int64](length=2, fill=Int64(0))
+    var setup = model_fit_setup(_prog(), _ip(4, 4, 1, 0, 0), _fp(0.5, 0.0))
+    var ex = HostExec()
+    var plan = FitPlan(shards, 0, 0)
+    _ = model_fit_state_source(ex, setup.spec, setup.cfg, src, 0, FP(unsafe_from_address=Int(p.unsafe_ptr())),
+                               FP(unsafe_from_address=Int(curve.unsafe_ptr())),
+                               FP(unsafe_from_address=Int(m.unsafe_ptr())), FP(unsafe_from_address=Int(v.unsafe_ptr())),
+                               IP64(unsafe_from_address=Int(st.unsafe_ptr())),
+                               FP(unsafe_from_address=Int(prev.unsafe_ptr())), False, 0, 0, Int(at.unsafe_ptr()),
+                               None, Int(UnsafePointer(to=plan)) if shards > 0 else 0)
+    _ = plan.logical_shards
+    _ = len(curve)
+    _ = len(prev)
+    _ = len(at)
+    src.close()
+    return p^
+
+
+def _refusal(kind: Int) raises -> String:
+    var setup = model_fit_setup(_prog(), _ip(4, 4, 1, 0, 0), _fp(0.5, 0.0))
+    var spec = setup.spec.copy()
+    spec.kinds = [kind]
+    try:
+        _planned_layers_admit(spec)
+    except problem:
+        return String(problem)
+    return String("")
+
+
 def run_case(which: Int) raises:
     var n_params = model_counts_native(_prog(), [0.0])[0]
     require(n_params == 2, "the fixture model has " + String(n_params) + " parameters, not 2")
+    if which == 3:
+        var loss = List[Float32](length=1, fill=Float32(0))
+        _same(_stepped(3, loss), [Float32(2.5), Float32(1.5)], "train_step with three logical shards")
+        require(loss[0] == Float32(3.5), "the planned step's loss word is " + String(loss[0]) + ", not 3.5")
+        return
+    if which == 4:
+        var xs: List[Float32] = [1.0, 2.0, 3.0, 1.0]
+        var ys: List[Float32] = [1.0, 0.0, 2.0, 3.0]
+        var root = _source_root(xs, ys, "exact")
+        _same(_streamed(root, 3), [Float32(2.5), Float32(1.5)], "a source fit with three logical shards")
+        _same(_streamed(root, 0), [Float32(2.5), Float32(1.5)], "the source fit without a plan")
+        # THE DEVICE-COUNT RULE across forms: on words whose folds round, the planned source fit is the planned
+        # array fit of the same rows, batch and L, word for word (a source fit that ran the one-batch body would
+        # fold another way)
+        var xr: List[Float32] = [0.1, 0.7, 0.3, 0.9]
+        var yr: List[Float32] = [0.2, 0.5, 0.9, 0.4]
+        var rough = _source_root(xr, yr, "rough")
+        var p = _two()
+        var m = _two()
+        var v = _two()
+        var st = List[Int64](length=FIT_STATE_WORDS, fill=Int64(0))
+        var plan = FitPlan(3, 0, 0)
+        _fit(xr, yr, 4, 1, 0.5, 0.0, p, m, v, st, False, Int(UnsafePointer(to=plan)))
+        _ = plan.logical_shards
+        _same(_streamed(rough, 3), p, "the planned source fit against the planned array fit (L = 3)")
+        return
+    if which == 5:
+        var t = _refusal(LAYER_TRANSFORMER_BLOCK)
+        require(t.find("transformer/impl/llama/fused_attention.mojo:2453") >= 0,
+                "a transformer_block is refused naming its forward-scan record, got '" + t + "'")
+        var m = _refusal(LAYER_MAMBA2_BLOCK)
+        require(m.find("mamba/impl/modules/idn_gemm_ws.mojo:77") >= 0,
+                "a mamba block is refused naming its GEMM workspace list, got '" + m + "'")
+        require(_refusal(1) == "", "a linear layer trains with devices=")
+        return
     if which == 0:
         _same(_sharded(3), [Float32(2.5), Float32(1.5)], "three logical shards")
     elif which == 1:

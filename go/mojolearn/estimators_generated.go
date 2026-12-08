@@ -512,7 +512,7 @@ package mojolearn
 // built from others.
 const abiVersion = 14
 
-const schemaHash int64 = 207592430055696316
+const schemaHash int64 = 165518390448579958
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -48150,7 +48150,7 @@ func SequentialFitYNdimNone() CallOption {
 	return Keyword("y_ndim", None())
 }
 
-// SequentialFitDevices sets devices (int|list|None: give a Value, such as Int, Float, Str, Dict or None): Train data-parallel on these devices: each batch is split into logical shards, each device runs the same forward and backward on its shards, the gradients are summed in shard order and one optimizer step is taken (None: one device). Default: None.
+// SequentialFitDevices sets devices (int|list|None: give a Value, such as Int, Float, Str, Dict or None): Train data-parallel on these devices: each batch is split into logical shards, each device runs the same forward and backward on its shards, the gradients are summed in shard order and one optimizer step is taken (None: one device). Also with source= (each batch the source gives is split the same way). Default: None.
 func SequentialFitDevices(v Value) CallOption {
 	return Keyword("devices", v)
 }
@@ -48219,7 +48219,7 @@ func SequentialPredictProbaDtype(v string) CallOption {
 
 var sequentialTrainStepMethod = &methodInfo{name: "train_step", op: opTransform, fitOutput: 0, query: 122, takesY: false, noX: true, result: false}
 
-// TrainStep runs the Python method train_step (a typed core admission: the values in Python's order, checked by the core). Its keyword options: SequentialTrainStepSeed; it returns loss (scalar).
+// TrainStep runs the Python method train_step (a typed core admission: the values in Python's order, checked by the core). Its keyword options: SequentialTrainStepSeed, SequentialTrainStepDevices, SequentialTrainStepLogicalShards; it returns loss (scalar).
 func (e *Sequential) TrainStep(x Array, y Array, lengths Array, targetLengths Array, opts ...CallOption) (float64, error) {
 	arrs_, keys_ := []Array{x, y, lengths, targetLengths}, []string(nil)
 	r, err := e.base().callAdmit(sequentialTrainStepMethod, arrs_, keys_, []admitOut{{kind: "scalar"}}, opts)
@@ -48234,9 +48234,24 @@ func SequentialTrainStepSeed(v int64) CallOption {
 	return Keyword("seed", Int(v))
 }
 
+// SequentialTrainStepDevices sets devices (int|list|None: give a Value, such as Int, Float, Str, Dict or None): Train this batch data-parallel on these devices: it is split into logical shards, each device runs the same forward and backward on its shards, the gradients are summed in shard order and one optimizer step is taken (None: one device). The parameters and the optimizer state stay on the devices between steps. Default: None.
+func SequentialTrainStepDevices(v Value) CallOption {
+	return Keyword("devices", v)
+}
+
+// SequentialTrainStepLogicalShards sets logical_shards: Shards per batch (None: the number of devices). The result depends on logical_shards, never on the number of devices: keep it fixed to move a run between device counts with the same values. Default: None.
+func SequentialTrainStepLogicalShards(v int64) CallOption {
+	return Keyword("logical_shards", Int(v))
+}
+
+// SequentialTrainStepLogicalShardsNone sets logical_shards to None.
+func SequentialTrainStepLogicalShardsNone() CallOption {
+	return Keyword("logical_shards", None())
+}
+
 var sequentialTrainStepsMethod = &methodInfo{name: "train_steps", op: opTransform, fitOutput: 0, query: 123, takesY: false, noX: true, result: false}
 
-// TrainSteps runs the Python method train_steps (a typed core admission: the values in Python's order, checked by the core). Its keyword options: SequentialTrainStepsSeed; it returns losses (data).
+// TrainSteps runs the Python method train_steps (a typed core admission: the values in Python's order, checked by the core). Its keyword options: SequentialTrainStepsSeed, SequentialTrainStepsDevices, SequentialTrainStepsLogicalShards; it returns losses (data).
 func (e *Sequential) TrainSteps(x Array, y Array, lengths Array, targetLengths Array, opts ...CallOption) (Array, error) {
 	arrs_, keys_ := []Array{x, y, lengths, targetLengths}, []string(nil)
 	r, err := e.base().callAdmit(sequentialTrainStepsMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
@@ -48252,6 +48267,21 @@ func (e *Sequential) TrainSteps(x Array, y Array, lengths Array, targetLengths A
 // SequentialTrainStepsSeed sets seed: As train_step. Default: 0.
 func SequentialTrainStepsSeed(v int64) CallOption {
 	return Keyword("seed", Int(v))
+}
+
+// SequentialTrainStepsDevices sets devices (int|list|None: give a Value, such as Int, Float, Str, Dict or None): As train_step: each stacked batch is split into logical shards on these devices and takes one optimizer step. Default: None.
+func SequentialTrainStepsDevices(v Value) CallOption {
+	return Keyword("devices", v)
+}
+
+// SequentialTrainStepsLogicalShards sets logical_shards: As train_step. Default: None.
+func SequentialTrainStepsLogicalShards(v int64) CallOption {
+	return Keyword("logical_shards", Int(v))
+}
+
+// SequentialTrainStepsLogicalShardsNone sets logical_shards to None.
+func SequentialTrainStepsLogicalShardsNone() CallOption {
+	return Keyword("logical_shards", None())
 }
 
 var sequentialLossAndGradsMethod = &methodInfo{name: "loss_and_grads", op: opTransform, fitOutput: 0, query: 124, takesY: false, noX: true, result: false}
@@ -56875,7 +56905,7 @@ func ProgramFitTargets(v bool) CallOption {
 	return Keyword("targets", Bool(v))
 }
 
-// ProgramFitCheckpointEvery sets checkpoint_every: With source: write checkpoint_path (save_training's file, with the source's position) every this many batches; Session.load_training and fit(source=) continue at the next batch. Default: None.
+// ProgramFitCheckpointEvery sets checkpoint_every: Write checkpoint_path (save_training's file) every this many batches, at a batch boundary: with source the source's position, on arrays the position inside the epoch; Session.load_training and fit (on the same arrays with the same batch_size, shuffle and seed) continue at the next batch. Default: None.
 func ProgramFitCheckpointEvery(v int64) CallOption {
 	return Keyword("checkpoint_every", Int(v))
 }

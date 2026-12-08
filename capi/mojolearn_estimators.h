@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 434
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 207592430055696316LL
+#define MOJOLEARN_SCHEMA_HASH 165518390448579958LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -7865,8 +7865,8 @@
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d], lengths[], graph[], graph_weight[], *, dtype="float32") -> F32[n,o]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d], lengths[], graph[], graph_weight[], *, dtype="float32") -> F32[n,c]
  *   add                MOJOLEARN_OP_TRANSFORM query 109 (, *, kind=null) -> self
- *   train_step         MOJOLEARN_OP_TRANSFORM query 122 admit (X[], y[], lengths[], target_lengths[], *, seed=0) -> (loss scalar)
- *   train_steps        MOJOLEARN_OP_TRANSFORM query 123 admit (X[], y[], lengths[], target_lengths[], *, seed=0) -> (losses entry)
+ *   train_step         MOJOLEARN_OP_TRANSFORM query 122 admit (X[], y[], lengths[], target_lengths[], *, seed=0, *, devices=null, *, logical_shards=null) -> (loss scalar)
+ *   train_steps        MOJOLEARN_OP_TRANSFORM query 123 admit (X[], y[], lengths[], target_lengths[], *, seed=0, *, devices=null, *, logical_shards=null) -> (losses entry)
  *   loss_and_grads     MOJOLEARN_OP_TRANSFORM query 124 admit (X[], y[], lengths[], target_lengths[], *, seed=0) -> (loss scalar, grads entry)
  *   apply_gradients    MOJOLEARN_OP_TRANSFORM query 110 admit (grads[]) -> (self self)
  *   forward            MOJOLEARN_OP_TRANSFORM query 111 admit (X[], lengths[]) -> (output entry)

@@ -39,6 +39,7 @@ from core.cross_vendor_native_run import (
     CROSS_PROTOCOL, CrossWorkerState, cross_worker_begin, cross_worker_end, cross_worker_receive,
     cross_header_put_floats, _cross_nap,
 )
+from core.cross_vendor_native_run import CROSS_PROTOCOL_V2, cross_header_floats  # lane driver-gaps
 from core.cross_vendor_socket_run import cross_socket_open
 
 comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
@@ -59,6 +60,12 @@ struct OptimizerWorker(Movable):
     # zero loss words (one a shard), made once at join, not a List a step
     var total_hex: String
     var zero_losses: List[Float64]
+    # lane driver-gaps (2026-12-08): the worker speaks CROSS_PROTOCOL_V2 (core/cross_vendor_native_run.mojo THE
+    # DENOMINATOR PROTOCOL; set by the caller before the join: a joined DistributedProgram), and the round's every-
+    # shard losses and denominators the apply frame relayed (logical shard order; read once a round)
+    var v2: Bool
+    var all_losses: List[Float64]
+    var all_dens: List[Float64]
 
     def __init__(out self):
         self.w = CrossWorkerState()
@@ -69,6 +76,9 @@ struct OptimizerWorker(Movable):
         self.state = String("")
         self.total_hex = String("")
         self.zero_losses = List[Float64]()
+        self.v2 = False
+        self.all_losses = List[Float64]()
+        self.all_dens = List[Float64]()
 
 
 def optimizer_state_digest(addresses: List[Int], nbytes: List[Int], t: Int) -> String:
@@ -145,7 +155,7 @@ def optimizer_worker_join(mut ow: OptimizerWorker, host: String, port: Int, name
     w.socket_timeout = timeout
     try:
         var hello = TransportHeader()
-        hello.put_text("protocol", CROSS_PROTOCOL)
+        hello.put_text("protocol", String(CROSS_PROTOCOL_V2) if ow.v2 else String(CROSS_PROTOCOL))  # driver-gaps
         hello.put_text("name", w.name)
         hello.put_text("vendor", w.vendor)
         hello.put_words("shards", w.shards)
@@ -172,7 +182,17 @@ def optimizer_worker_exchange(mut ow: OptimizerWorker, quotients: Int) raises ->
     """One round up to the folded total: the "step" command (read now unless already read), the reply with this
     worker's shards' quotients (`quotients`: len(shards) x n float32, replica-major, from ALL_REDUCE_SCALE), then
     the "apply" frame. Returns the address of the total (float32[n], the received payload, checked against the
-    Coordinator's SHA-256 when it names one)."""
+    Coordinator's SHA-256 when it names one). An optimizer reports a zero loss a shard (version 1)."""
+    var none = List[Float64]()
+    return optimizer_worker_round(ow, quotients, none, none)
+
+
+def optimizer_worker_round(mut ow: OptimizerWorker, quotients: Int, losses: List[Float64],
+                           dens: List[Float64]) raises -> Int:
+    """`optimizer_worker_exchange`'s one body. Lane driver-gaps: a version-2 worker (`ow.v2`, a joined
+    DistributedProgram) reports its shards' loss words `losses` and denominators `dens` (one a owned shard, in the
+    owned order) and reads back every shard's (the apply frame's, into `ow.all_losses` / `ow.all_dens`, logical
+    shard order): the group's whole loss fold. Empty `losses`: the zero words made at join."""
     ref w = ow.w
     var n = w.n
     if not ow.pending:
@@ -195,8 +215,18 @@ def optimizer_worker_exchange(mut ow: OptimizerWorker, quotients: Int) raises ->
     var reply = TransportHeader()
     reply.put_int("step", step)
     reply.put_words("shards", w.shards)
-    # an optimizer has no loss of its own: every shard reports 0
-    cross_header_put_floats(reply, "losses", ow.zero_losses)
+    if len(losses) > 0:
+        if len(losses) != len(w.shards):
+            raise Error("RuntimeError: mojolearn core: a worker reports one loss word a shard it owns")
+        cross_header_put_floats(reply, "losses", losses)
+    else:
+        # an optimizer has no loss of its own: every shard reports 0
+        cross_header_put_floats(reply, "losses", ow.zero_losses)
+    if ow.v2:
+        # lane driver-gaps (version 2): one loss denominator a owned shard
+        if len(dens) != len(w.shards):
+            raise Error("RuntimeError: mojolearn core: a version-2 worker reports one denominator a shard it owns")
+        cross_header_put_floats(reply, "dens", dens)
     _send(w, reply, quotients, len(w.shards) * n * 4)
     ow.total_hex = String("")
     cross_worker_receive(w)
@@ -219,6 +249,15 @@ def optimizer_worker_exchange(mut ow: OptimizerWorker, quotients: Int) raises ->
         if got != expected:
             raise Error("CrossVendorMismatch: total hash differs from the coordinator")
         ow.total_hex = got^
+    if ow.v2:
+        # lane driver-gaps: every shard's loss and denominator, as the Coordinator relayed them (one parse each a
+        # round; the round is a network exchange, serial by nature)
+        ow.all_losses = cross_header_floats(head, w.head_bytes, "losses")
+        ow.all_dens = cross_header_floats(head, w.head_bytes, "dens")
+        if len(ow.all_losses) != ow.world or len(ow.all_dens) != ow.world:
+            raise Error("CrossVendorMismatch: the coordinator relayed " + String(len(ow.all_dens))
+                        + " loss denominators for " + String(ow.world) + " logical shards (protocol "
+                        + CROSS_PROTOCOL_V2 + ")")
     return source
 
 

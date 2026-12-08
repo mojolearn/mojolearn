@@ -6,7 +6,7 @@
 #
 
 """The hash of the estimator schema this package was generated from: the loaded library must have been built from the same (checked when the package loads)."""
-const SCHEMA_HASH = 207592430055696316
+const SCHEMA_HASH = 165518390448579958
 const _ABI_VERSION = 14
 const _VALUE = (int = 0, float = 1, bool = 2, str = 3, None = 4, tuple = 5, list = 5, array = 6, dict = 7, estimator = 8, estimator_list = 9, integers = 11, texts = 12, datetimes = 13, callable = 14, tensors = 10, bytes = 15, tree = 16,)
 const _INPUT = (X = 1, y = 2, y_codes = 4, sample_weight = 8, y_labels = 16, classes = 32, exog = 64, lengths = 128, no_x = 256, x3 = 512, scalars = 1024, y_optional = 2048, sparse = 4096, y_raw = 8192,)
@@ -95,6 +95,9 @@ import ..Mojolearn
 
 """The cross-vendor coordination protocol name and version."""
 const PROTOCOL = "mojolearn.cross-vendor.v1"
+
+"""The cross-vendor coordination protocol a joined DistributedProgram speaks (its replies carry each shard's loss denominator; the Coordinator relays every shard's)."""
+const PROTOCOL_V2 = "mojolearn.cross-vendor.v2"
 
 end # module CrossVendor
 export CrossVendor

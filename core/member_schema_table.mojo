@@ -87,7 +87,7 @@ from xtrees.import_schema import import_source_hook
 
 comptime SCHEMA_ESTIMATOR_COUNT = 434
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 207592430055696316
+comptime SCHEMA_HASH = 165518390448579958
 # The package version (bindings/mojolearn/_version.py __version__; lane P3-F9).
 comptime SCHEMA_PACKAGE_VERSION: StaticString = "0.9.1"
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
@@ -16606,6 +16606,17 @@ comptime SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEP_SEED_KIND4: StaticString = "TypeError
 comptime SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEP_SEED_KIND5: StaticString = "TypeError: seed must be an integer"
 comptime SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEP_SEED_KIND6: StaticString = "TypeError: seed must be an integer"
 comptime SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEP_SEED_KIND7: StaticString = "TypeError: seed must be an integer"
+comptime SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEP_DEVICES_KIND1: StaticString = "TypeError: devices require an exact tuple or list of native integers"
+comptime SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEP_DEVICES_KIND2: StaticString = "TypeError: devices require an exact tuple or list of native integers"
+comptime SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEP_DEVICES_KIND3: StaticString = "TypeError: devices require an exact tuple or list of native integers"
+comptime SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEP_DEVICES_KIND6: StaticString = "TypeError: devices require an exact tuple or list of native integers"
+comptime SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEP_DEVICES_KIND7: StaticString = "TypeError: devices require an exact tuple or list of native integers"
+comptime SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEP_LOGICAL_SHARDS_KIND1: StaticString = "TypeError: logical_shards must be an integer"
+comptime SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEP_LOGICAL_SHARDS_KIND2: StaticString = "TypeError: logical_shards must be an integer"
+comptime SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEP_LOGICAL_SHARDS_KIND3: StaticString = "TypeError: logical_shards must be an integer"
+comptime SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEP_LOGICAL_SHARDS_KIND5: StaticString = "TypeError: logical_shards must be an integer"
+comptime SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEP_LOGICAL_SHARDS_KIND6: StaticString = "TypeError: logical_shards must be an integer"
+comptime SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEP_LOGICAL_SHARDS_KIND7: StaticString = "TypeError: logical_shards must be an integer"
 comptime SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEPS_SEED_KIND1: StaticString = "TypeError: seed must be an integer"
 comptime SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEPS_SEED_KIND2: StaticString = "TypeError: seed must be an integer"
 comptime SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEPS_SEED_KIND3: StaticString = "TypeError: seed must be an integer"
@@ -16613,6 +16624,17 @@ comptime SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEPS_SEED_KIND4: StaticString = "TypeErro
 comptime SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEPS_SEED_KIND5: StaticString = "TypeError: seed must be an integer"
 comptime SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEPS_SEED_KIND6: StaticString = "TypeError: seed must be an integer"
 comptime SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEPS_SEED_KIND7: StaticString = "TypeError: seed must be an integer"
+comptime SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEPS_DEVICES_KIND1: StaticString = "TypeError: devices require an exact tuple or list of native integers"
+comptime SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEPS_DEVICES_KIND2: StaticString = "TypeError: devices require an exact tuple or list of native integers"
+comptime SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEPS_DEVICES_KIND3: StaticString = "TypeError: devices require an exact tuple or list of native integers"
+comptime SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEPS_DEVICES_KIND6: StaticString = "TypeError: devices require an exact tuple or list of native integers"
+comptime SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEPS_DEVICES_KIND7: StaticString = "TypeError: devices require an exact tuple or list of native integers"
+comptime SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEPS_LOGICAL_SHARDS_KIND1: StaticString = "TypeError: logical_shards must be an integer"
+comptime SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEPS_LOGICAL_SHARDS_KIND2: StaticString = "TypeError: logical_shards must be an integer"
+comptime SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEPS_LOGICAL_SHARDS_KIND3: StaticString = "TypeError: logical_shards must be an integer"
+comptime SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEPS_LOGICAL_SHARDS_KIND5: StaticString = "TypeError: logical_shards must be an integer"
+comptime SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEPS_LOGICAL_SHARDS_KIND6: StaticString = "TypeError: logical_shards must be an integer"
+comptime SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEPS_LOGICAL_SHARDS_KIND7: StaticString = "TypeError: logical_shards must be an integer"
 comptime SCHEMA_TEXT_SEQUENTIAL_LOSS_AND_GRADS_SEED_KIND1: StaticString = "TypeError: seed must be an integer"
 comptime SCHEMA_TEXT_SEQUENTIAL_LOSS_AND_GRADS_SEED_KIND2: StaticString = "TypeError: seed must be an integer"
 comptime SCHEMA_TEXT_SEQUENTIAL_LOSS_AND_GRADS_SEED_KIND3: StaticString = "TypeError: seed must be an integer"
@@ -102575,6 +102597,29 @@ def _estimator_262() -> SchemaEstimator:
     m113_p0.stage = SCHEMA_STAGE_CALL
     m113_p0.value_stage = SCHEMA_STAGE_CALL
     m113.params.append(m113_p0^)
+    # train_step.devices
+    var m113_p1 = SchemaParam("devices", SCHEMA_IGNORED)
+    m113_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m113_p1.kind_texts[1] = String(SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEP_DEVICES_KIND1)
+    m113_p1.kind_texts[2] = String(SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEP_DEVICES_KIND2)
+    m113_p1.kind_texts[3] = String(SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEP_DEVICES_KIND3)
+    m113_p1.kind_texts[6] = String(SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEP_DEVICES_KIND6)
+    m113_p1.kind_texts[7] = String(SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEP_DEVICES_KIND7)
+    m113_p1.stage = SCHEMA_STAGE_CALL
+    m113_p1.value_stage = SCHEMA_STAGE_CALL
+    m113.params.append(m113_p1^)
+    # train_step.logical_shards
+    var m113_p2 = SchemaParam("logical_shards", SCHEMA_IGNORED)
+    m113_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m113_p2.kind_texts[1] = String(SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEP_LOGICAL_SHARDS_KIND1)
+    m113_p2.kind_texts[2] = String(SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEP_LOGICAL_SHARDS_KIND2)
+    m113_p2.kind_texts[3] = String(SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEP_LOGICAL_SHARDS_KIND3)
+    m113_p2.kind_texts[5] = String(SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEP_LOGICAL_SHARDS_KIND5)
+    m113_p2.kind_texts[6] = String(SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEP_LOGICAL_SHARDS_KIND6)
+    m113_p2.kind_texts[7] = String(SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEP_LOGICAL_SHARDS_KIND7)
+    m113_p2.stage = SCHEMA_STAGE_CALL
+    m113_p2.value_stage = SCHEMA_STAGE_CALL
+    m113.params.append(m113_p2^)
     m113.out_names.append("loss")
     m113.out_dtypes.append(1)
     m113.out_ranks.append(0)
@@ -102609,6 +102654,29 @@ def _estimator_262() -> SchemaEstimator:
     m114_p0.stage = SCHEMA_STAGE_CALL
     m114_p0.value_stage = SCHEMA_STAGE_CALL
     m114.params.append(m114_p0^)
+    # train_steps.devices
+    var m114_p1 = SchemaParam("devices", SCHEMA_IGNORED)
+    m114_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m114_p1.kind_texts[1] = String(SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEPS_DEVICES_KIND1)
+    m114_p1.kind_texts[2] = String(SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEPS_DEVICES_KIND2)
+    m114_p1.kind_texts[3] = String(SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEPS_DEVICES_KIND3)
+    m114_p1.kind_texts[6] = String(SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEPS_DEVICES_KIND6)
+    m114_p1.kind_texts[7] = String(SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEPS_DEVICES_KIND7)
+    m114_p1.stage = SCHEMA_STAGE_CALL
+    m114_p1.value_stage = SCHEMA_STAGE_CALL
+    m114.params.append(m114_p1^)
+    # train_steps.logical_shards
+    var m114_p2 = SchemaParam("logical_shards", SCHEMA_IGNORED)
+    m114_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m114_p2.kind_texts[1] = String(SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEPS_LOGICAL_SHARDS_KIND1)
+    m114_p2.kind_texts[2] = String(SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEPS_LOGICAL_SHARDS_KIND2)
+    m114_p2.kind_texts[3] = String(SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEPS_LOGICAL_SHARDS_KIND3)
+    m114_p2.kind_texts[5] = String(SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEPS_LOGICAL_SHARDS_KIND5)
+    m114_p2.kind_texts[6] = String(SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEPS_LOGICAL_SHARDS_KIND6)
+    m114_p2.kind_texts[7] = String(SCHEMA_TEXT_SEQUENTIAL_TRAIN_STEPS_LOGICAL_SHARDS_KIND7)
+    m114_p2.stage = SCHEMA_STAGE_CALL
+    m114_p2.value_stage = SCHEMA_STAGE_CALL
+    m114.params.append(m114_p2^)
     m114.out_names.append("losses")
     m114.out_dtypes.append(-1)
     m114.out_ranks.append(1)

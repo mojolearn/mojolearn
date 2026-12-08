@@ -48,8 +48,20 @@ scratch).
 Module state (Care 5): one SharedSlot (`_STORE`, named per numeric tier), reached by name from every binary that
 holds the device model dispatch (sequence/model_device_dispatch.mojo), built from this one source; no other module
 variable.
+
+THE SESSION'S PLAN (lane driver-gaps, 2026-12-08). `train_step(X, y, devices=, logical_shards=)` and
+`train_steps(...)` train each batch as logical shards over several GPUs (autograd/model.mojo THE DEVICE-COUNT RULE).
+The session then also keeps a `StepPlanHeld`: one executor a named device (rank 0 first: the session's own buffers
+live on rank 0's device), the device list and the logical shards, and the per-device state (`FitReplicaSet`: each
+replica's parameters, shard buffers and tape, rank 0's shard gradient and landing buffers), placed by the session's
+first step and kept between steps: a later step places nothing and copies no parameter to a replica (each step ends
+with the stepped parameters on every rank). It is freed with the session (settle, drop, death, a stale token), every
+rank's queue drained first. A step that names another plan (other devices or shards) frees the held one and places
+again; the binding settles the session before any step whose plan differs from the session's, so the replicas never
+hold parameters that a step on one device moved.
 """
 from std.atomic import Atomic, Ordering
+from std.memory import alloc
 from max.gpu.host import DeviceBuffer
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.records_death_ring import records_dead_keys_since, records_death_seq
@@ -64,6 +76,48 @@ from autograd.model import (
 # amp-fix (2026-12-08): the session's AMP part (the fifth session word), read back at the settle
 from autograd.model import SESSION_BUFFERS, IP64, model_amp_state_write
 from autograd.amp_half import AmpSession
+from autograd.model import FitReplicaSet, fit_replica_set_release  # lane driver-gaps
+
+
+struct StepPlanHeld(Movable):
+    """Lane driver-gaps: a training session's plan (module note THE SESSION'S PLAN): the executors (rank 0 first),
+    the named devices, the logical shards and the per-device state, kept between steps."""
+    var execs: List[DeviceExec]
+    var devices: List[Int]
+    var shards: Int
+    var set: FitReplicaSet
+
+    def __init__(out self, var execs: List[DeviceExec], devices: List[Int], shards: Int):
+        self.execs = execs^
+        self.devices = devices.copy()
+        self.shards = shards
+        self.set = FitReplicaSet()
+
+    def serves(self, devices: List[Int], shards: Int) -> Bool:
+        return self.shards == shards and self.devices == devices
+
+
+comptime StepPlanPtr = UnsafePointer[StepPlanHeld, MutUntrackedOrigin]
+
+
+def step_plan_make(var execs: List[DeviceExec], devices: List[Int], shards: Int) -> Int:
+    """A heap-held plan (its address never moves while it lives: the set records rank 0's executor address)."""
+    var p = alloc[StepPlanHeld](1)
+    p.unsafe_write(StepPlanHeld(execs^, devices, shards))
+    return Int(p)
+
+
+def step_plan_free(address: Int) raises:
+    """Free a plan: every rank's queue drained, the replicas' state freed on its own executor, then the executors."""
+    if address == 0:
+        return
+    var p = StepPlanPtr(unsafe_from_address=address)
+    var e0 = p[].execs.unsafe_ptr()
+    fit_replica_set_release(e0[], p[].set)
+    for k in range(len(p[].execs)):  # driver-loop: over the plan's devices (drain before the free)
+        p[].execs[k].ctx.synchronize()
+    p.unsafe_deinit_pointee()
+    p.free()
 
 comptime _SLOTS = 16
 comptime _KEEP_BYTES = 1 << 32
@@ -81,6 +135,8 @@ struct _TrainSessionStore(Defaultable, Movable):
     var pins: List[Int]
     # SESSION_BUFFERS buffers a session, in SESSION_P .. SESSION_W order
     var bufs: List[DeviceBuffer[DType.float32]]
+    # lane driver-gaps: the session's plan (a StepPlanHeld address; 0: the session trains on one device)
+    var plans: List[Int]
     # amp-fix: each session's AmpSession (autograd/amp_half.mojo), a heap record whose address is the step's fifth
     # session word (SESSION_A): made empty at the open, its buffers placed by the session's AMP steps, freed here
     var amps: List[Int]
@@ -99,6 +155,7 @@ struct _TrainSessionStore(Defaultable, Movable):
         self.sizes = List[Int]()
         self.pins = List[Int]()
         self.bufs = List[DeviceBuffer[DType.float32]]()
+        self.plans = List[Int]()
         self.amps = List[Int]()
         self.bytes = 0
         self.seen = records_death_seq()
@@ -146,6 +203,10 @@ def _free_locked(store: UnsafePointer[_TrainSessionStore, MutAnyOrigin], mut ex:
     if store[].pins[i] > 0:
         raise Error("training session store: a pinned session cannot be freed")
     ex.ctx.synchronize()
+    # lane driver-gaps: the session's plan goes with it (every rank drained first, rank 0's queue included: the
+    # session's buffers live on rank 0's device)
+    var plan = store[].plans.pop(i)
+    step_plan_free(plan)
     store[].bytes -= store[].sizes[i]
     _ = store[].owners.pop(i)
     _ = store[].tokens.pop(i)
@@ -247,6 +308,7 @@ def _append_locked(store: UnsafePointer[_TrainSessionStore, MutAnyOrigin], owner
     store[].counts.append(n)
     store[].sizes.append(size)
     store[].pins.append(1)  # released by model_train_session_unpin after the step has run
+    store[].plans.append(0)  # lane driver-gaps: a step with devices attaches its plan after the open
     store[].bytes += size
     # the moves go through an untracked pointer to the list, as the last use of the store (the store pointer carries
     # MutAnyOrigin, which may alias every local: sequence/perf3_seq_resident.mojo _append_locked)
@@ -271,7 +333,13 @@ def _resolve_locked(store: UnsafePointer[_TrainSessionStore, MutAnyOrigin], mut 
     var device = Int(ex.ctx.id())
     _drain_locked(store, ex)
     var i = _find_locked(store, owner)
-    var same = i >= 0 and store[].tokens[i] == token and store[].counts[i] == n and store[].devices[i] == device
+    # lane driver-gaps: a session with a plan lives on its rank 0's device, which a settle or drop (sent without
+    # devices, on the dispatch's executor) names through the plan, not through the call's executor
+    var planned = i >= 0 and store[].plans[i] != 0
+    var same_device = i >= 0 and store[].devices[i] == device
+    if planned and (part == STEP_PART_SETTLE or part == STEP_PART_DROP):
+        same_device = True
+    var same = i >= 0 and store[].tokens[i] == token and store[].counts[i] == n and same_device
     if part == STEP_PART_SETTLE or part == STEP_PART_DROP:
         if i < 0:
             if part == STEP_PART_SETTLE and request.session_continuing:
@@ -283,6 +351,17 @@ def _resolve_locked(store: UnsafePointer[_TrainSessionStore, MutAnyOrigin], mut 
             # the session's words into the model's arrays (addresses 2, 4 and 5 of the stateful fit, and the third
             # buffer's), then the session ends: the arrays own the truth again
             var at = i * SESSION_BUFFERS
+            if planned:
+                # lane driver-gaps: read through rank 0's executor (the buffers' own device and queue); a planned
+                # session ran no AMP step (the plan refuses autocast and the scaler), so its AMP part holds nothing
+                var pe = StepPlanPtr(unsafe_from_address=store[].plans[i])[].execs.unsafe_ptr()
+                _download(pe[], request.addresses[2], store[].bufs[at + SESSION_P], n)
+                _download(pe[], request.addresses[4], store[].bufs[at + SESSION_M], n)
+                _download(pe[], request.addresses[5], store[].bufs[at + SESSION_V], n)
+                if request.state3 != 0 and store[].sizes[i] == 16 * n:
+                    _download(pe[], request.state3, store[].bufs[at + SESSION_W], n)
+                _free_locked(store, ex, i)
+                return TRAIN_SESSION_HANDLED
             _download(ex, request.addresses[2], store[].bufs[at + SESSION_P], n)
             _download(ex, request.addresses[4], store[].bufs[at + SESSION_M], n)
             _download(ex, request.addresses[5], store[].bufs[at + SESSION_V], n)
@@ -297,6 +376,12 @@ def _resolve_locked(store: UnsafePointer[_TrainSessionStore, MutAnyOrigin], mut 
         return TRAIN_SESSION_HANDLED
     if i >= 0:
         if same:
+            if planned and not request.plan_given:
+                # lane driver-gaps: a step on one device moves the parameters the replicas hold: the plan goes (the
+                # binding settles first, so this is only a C caller's order)
+                var old = store[].plans[i]
+                store[].plans[i] = 0
+                step_plan_free(old)
             store[].pins[i] += 1  # released by model_train_session_unpin after the step has run
             _serve_locked(store, i, request)
             return owner
@@ -342,6 +427,38 @@ def model_train_session_resolve(mut ex: DeviceExec, mut request: NativeModelRequ
         raise error^
     _unlock(store)
     return held
+
+
+def model_train_session_plan(owner: Int) raises -> Int:
+    """Lane driver-gaps: the plan the owner's session keeps (a StepPlanHeld address), or 0."""
+    var store = _store()
+    _lock(store)
+    var i = _find_locked(store, owner)
+    var address = store[].plans[i] if i >= 0 else 0
+    _unlock(store)
+    return address
+
+
+def model_train_session_attach(owner: Int, address: Int) raises -> Bool:
+    """Lane driver-gaps: keep `address` (a StepPlanHeld) as the owner's PINNED session's plan; a different plan it
+    held is freed (its ranks drained). False when the owner has no session (the store kept none: the caller frees the
+    plan after its step)."""
+    var store = _store()
+    _lock(store)
+    try:
+        var i = _find_locked(store, owner)
+        if i < 0:
+            _unlock(store)
+            return False
+        var old = store[].plans[i]
+        if old != address:
+            store[].plans[i] = address
+            step_plan_free(old)
+    except error:
+        _unlock(store)
+        raise error^
+    _unlock(store)
+    return True
 
 
 def model_train_session_unpin(owner: Int):
