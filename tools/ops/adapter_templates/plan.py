@@ -735,6 +735,13 @@ def method_plan(m):
         "takes_weight": any(i["name"] == "sample_weight" for i in inputs),
         "constructor_fit": False,   # set by estimator_plan: the fit the constructor runs on its data
     })
+    # adapters4 (difference 2, closed): THE RICH CALL'S POSITIONAL SLOTS, one rule for every runtime: an admit method's
+    # Python order (admit_order); any other rich method's Python positions (positional_order: the positional inputs,
+    # then Python's positional keywords, the variadic arrays out), an unused name keeping its slot (`rich_unused`: a
+    # value given there is dropped, as Python's `name=None` passes nothing). Before, MATLAB took positional_order with
+    # unused names sent, Julia block_positional_order (unused names out, so later slots shifted, and trailing arrays in)
+    plan["rich_positional_order"] = plan["admit_order"] if plan["call"] == "admit" else plan["positional_order"]
+    plan["rich_unused"] = [n for n in plan["rich_positional_order"] if n in unused]
     plan["route"] = route_of(plan)
     plan["head"], plan["head_refusal"] = positional_head(plan)
     plan["output_columns"] = output_columns(plan["output_shape"])

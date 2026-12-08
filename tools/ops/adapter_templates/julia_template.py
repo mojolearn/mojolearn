@@ -374,11 +374,13 @@ def rich_literal(m, keyword_arrays=False):
     KEYWORD_ARRAY_DTYPES; the outputs those of the method's output form)."""
     if keyword_arrays:
         # (lane adapt2: an admit method's order is Python's, block_signature's: the plan's admit orders)
-        order = m["keyword_admit_order"] if m["call"] == "admit" else m["keyword_block_positional_order"]
+        order = m["keyword_admit_order"] if m["call"] == "admit" else m["rich_positional_order"]
         block = [(a, KEYWORD_ARRAY_DTYPES) for a in m["keyword_arrays"]]
         listed = m["form_outputs"]
     else:
-        order = m["admit_order"] if m["call"] == "admit" else m["block_positional_order"]
+        # (adapters4, difference 2 closed: the shared rich slots, plan "rich_positional_order"; before
+        # block_positional_order, which left unused names out and shifted the later slots)
+        order = m["rich_positional_order"]
         block = [(a, a["block_dtypes"]) for a in m["arrays"]]
         listed = m["outputs"] or m["form_outputs"]
     held = [a["name"] for a, _ in block if a["held"]]
@@ -396,14 +398,22 @@ def rich_literal(m, keyword_arrays=False):
     for inp, py in m["input_names_items"]:
         for n in ([py] if isinstance(py, str) else py if len(py) == 1 else []):
             aliases[n] = inp
+    # (adapters4, difference 2: the unused names' slots, a value given there dropped)
+    unused = m["rich_unused"] if order is m["rich_positional_order"] else []
+    tail = []
+    if held or held_by or unused:
+        tail.append(jl_strings(held))
+    if held_by or unused:
+        tail.append("Dict{String,String}(%s)" % ", ".join("%s => %s" % (jl_string(k), jl_string(v))
+                                                          for k, v in held_by))
+    if unused:
+        tail.append(jl_strings(unused))
     return "_Rich(%s, Tuple{String,Vector{String},Bool,Bool}[%s], %s, Tuple{String,Symbol,String,String,Bool}[%s], :%s, " \
-           "%s, Dict{String,String}(%s)%s%s)" % (
+           "%s, Dict{String,String}(%s)%s)" % (
                jl_strings(order), ", ".join(arr), "true" if m["arrays_named"] else "false", ", ".join(outs),
                m["x_dtype"] or "core", "true" if m["ragged"] else "false",
                ", ".join("%s => %s" % (jl_string(k), jl_string(v)) for k, v in aliases.items()),
-               (", " + jl_strings(held)) if held or held_by else "",
-               (", Dict{String,String}(%s)" % ", ".join("%s => %s" % (jl_string(k), jl_string(v))
-                                                         for k, v in held_by)) if held_by else "")
+               "".join(", " + t for t in tail))
 
 
 def julia_estimator_reason(e):

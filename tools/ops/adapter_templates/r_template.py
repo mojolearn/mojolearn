@@ -424,7 +424,9 @@ def is_rich(m):
 def rich_order(m):
     """The method's Python positions R fills from unnamed arguments, in order: an admit method's (plan "admit_order")
     or any other's (plan "block_positional_order": its positional inputs without the unused names, then its arrays)."""
-    return m["admit_order"] if m["call"] == "admit" else m["block_positional_order"]
+    # (adapters4, difference 2 closed: the shared rich slots, plan "rich_positional_order", unused names keeping their
+    # slots and dropped by R/model.R `.ml_call_rich`; before block_positional_order, which shifted the later slots)
+    return m["rich_positional_order"]
 
 
 def rich_data(m):
@@ -432,6 +434,9 @@ def rich_data(m):
     if not is_rich(m):
         return ""
     parts = ["order = c(%s)" % ", ".join(json.dumps(n) for n in rich_order(m))]
+    if m["rich_unused"]:
+        # adapters4 (difference 2): a value given in an unused slot is dropped (Python passes nothing)
+        parts.append("unused = c(%s)" % ", ".join(json.dumps(n) for n in m["rich_unused"]))
     arrays = []
     for a in m["arrays"]:
         arrays.append("list(name = %s, dtypes = c(%s), optional = %s, variadic = %s)" % (

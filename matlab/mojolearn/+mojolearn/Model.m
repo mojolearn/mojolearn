@@ -1545,6 +1545,10 @@ classdef Model < handle
             for k = 1:numel(names)
                 given(names{k}) = values{k};
             end
+            if isfield(r, 'unused')
+                % adapters4 (difference 2): a value given in an unused slot is dropped (Python passes nothing)
+                remove(given, intersect(given.keys(), r.unused));
+            end
             if isKey(given, 'X'), X = given('X'); remove(given, 'X'); end
             if isKey(given, 'y'), y = given('y'); remove(given, 'y'); end
             if isKey(given, 'sample_weight'), w = given('sample_weight'); remove(given, 'sample_weight'); end
@@ -1631,7 +1635,7 @@ classdef Model < handle
                     arrays{end + 1} = mojolearn.Model.rich_array(v, r.array_dtypes{a}); %#ok<AGROW>
                 end
             end
-            rest = keys(given);
+            rest = given.keys();  % (adapters4: the method form; `keys` is this function's array-name list)
             for k = 1:numel(rest)
                 kw(:, end + 1) = {rest{k}; mojolearn.Model.rich_value(given(rest{k}))}; %#ok<AGROW>
             end

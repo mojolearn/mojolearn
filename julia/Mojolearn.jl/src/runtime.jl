@@ -1472,11 +1472,16 @@ struct _Rich
     # adapters4 (genfix4 G4-2): array => the estimator param whose model's held arrays it is (GradScaler.step's
     # params: the optimizer's own), no argument of the caller's
     held_by::Dict{String,String}
+    # adapters4 (difference 2): Python's positional slots of names the C form leaves out ("unused"): a value given
+    # there is dropped (Python's `name=None` passes nothing), so the later slots stay Python's
+    unused::Vector{String}
 end
 _Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases) =
-    _Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases, String[], Dict{String,String}())
+    _Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases, String[], Dict{String,String}(), String[])
 _Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases, held) =
-    _Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases, held, Dict{String,String}())
+    _Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases, held, Dict{String,String}(), String[])
+_Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases, held, held_by) =
+    _Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases, held, held_by, String[])
 
 # One array of a C54 block as the core takes it: `_function_array` (ABI 13 / 14: an array the method declares float32
 # only is cast once by the core when given in another dtype or layout; nothing is narrowed here).
@@ -1498,6 +1503,9 @@ function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.
     extra = collect(Any, args[k+1:end])
     if !isempty(extra) && !any(a -> a[4], r.arrays)
         throw(ArgumentError("$(s.name) takes $(length(r.order)) positional arguments ($(length(args)) given)"))
+    end
+    for n in r.unused
+        delete!(given, n)  # (adapters4, difference 2: an unused slot's value is dropped, as Python passes nothing)
     end
     X = pop!(given, "X", nothing)
     y = pop!(given, "y", nothing)

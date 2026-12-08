@@ -646,6 +646,11 @@ def rich_info(m, array_kw=False):
     held_by = [(a["name"], a["held_by"]) for a in arrays if a["held_by"]]
     held_by_text = (", 'held_by_arrays', {%s}, 'held_by_params', {%s}" % (
         m_cellstr([a for a, _ in held_by]), m_cellstr([p for _, p in held_by]))) if held_by else ""
+    # adapters4 (difference 2 closed: the rich slots are plan "rich_positional_order", which this order is; an unused
+    # name keeps its slot and a value given there is dropped by Model.call_rich, as Python passes nothing)
+    unused = [n for n in m["rich_unused"] if n in order]
+    if unused:
+        held_by_text += ", 'unused', {%s}" % m_cellstr(unused)
     alias_from = [n for n, _ in m["input_aliases"]]
     alias_to = [t for _, t in m["input_aliases"]]
     return ("struct('order', {%s}, 'alias_from', {%s}, 'alias_to', {%s}, 'array_names', {%s}, "

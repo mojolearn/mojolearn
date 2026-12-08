@@ -755,6 +755,8 @@ tuple_texts <- function(tuples) {
   k <- min(length(pos), length(slots))
   if (k > 0L) given[slots[seq_len(k)]] <- pos[seq_len(k)]
   extra <- if (length(pos) > k) pos[(k + 1L):length(pos)] else list()
+  # (adapters4, difference 2: a value given in an unused slot is dropped, as Python's `name=None` passes nothing)
+  if (length(rich$unused) > 0L) given[intersect(names(given), rich$unused)] <- NULL
   variadic <- Filter(function(a) isTRUE(a$variadic), rich$arrays)
   if (length(extra) > 0L && length(variadic) == 0L) {
     stop(sprintf("%s() takes %d positional arguments (%d given)", method, length(rich$order), length(pos)),
