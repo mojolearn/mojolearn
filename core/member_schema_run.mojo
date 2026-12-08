@@ -45,6 +45,7 @@ from core.member_schema_types import (
     SCHEMA_ATTR_PENDING, SCHEMA_ATTR_LIST_FROM, SCHEMA_AS_BOOL, SCHEMA_ATTR_LIST, SCHEMA_ATTR_TEXT_CODES,
     SCHEMA_DTYPE_TEXT, SCHEMA_ATTR_NEW_WORDS, SCHEMA_ATTR_REPEAT, SCHEMA_ATTR_MODE_TEXT, SCHEMA_ATTR_FIT_COPIED,
     SCHEMA_ATTR_STATE, SCHEMA_ATTR_NONE,
+    SCHEMA_PRESENT_NONE_UNLESS_WORD, SCHEMA_RANK3_FEATURES, SCHEMA_RANK3_LEAD_WORD,
 )
 from core.member_convert import member_convert
 
@@ -166,6 +167,13 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
             for k in range(len(a.when_in)):  # small-loop(the values of one attribute's condition, once per read)
                 if a.when_in[k] == word:
                     present = True
+        if not present and (a.present_bits & SCHEMA_PRESENT_NONE_UNLESS_WORD) != 0:
+            # "none_unless_word" (lane parity-wiring; parity-main G11 W2, G12 W3): the condition's None form, as the
+            # Python class set the attribute to None (StandardScaler mean_ with with_mean=False, SelfOrganizingMap
+            # labels_ with map=False)
+            var unset = SchemaAttributeRead(0, 0, a.dtype, 0, 0)
+            unset.none = True
+            return unset^
         if not present:
             raise Error("AttributeError: '" + e.name + "' object has no attribute '" + a.name + "'")
     if a.source == SCHEMA_ATTR_LIST:
@@ -481,6 +489,28 @@ def schema_attribute_shape(plan: MemberPlan, record: MemberSchemaRecord, state: 
     elif rank == 2:
         answer[1] = read.rows
         answer[2] = read.cols
+    elif rank == 3 and e.attributes[which].rank3_kind != SCHEMA_RANK3_FEATURES:
+        # lane parity-wiring (parity-main G19 W5, G05 W1): the extents from the state's own words, once per shape read
+        ref a3 = e.attributes[which]
+        var k = 0
+        if a3.rank3_kind == SCHEMA_RANK3_LEAD_WORD:
+            k = Int(record.words[a3.rank3_at]) if a3.rank3_at >= 0 and a3.rank3_at < len(record.words) else 0
+            if k <= 0 or read.rows % k != 0:
+                raise Error("RuntimeError: mojolearn core: " + e.name + "." + a3.name + " has " + String(read.rows)
+                    + " rows, not a multiple of the state's " + String(k))
+            answer[1] = k
+            answer[2] = read.rows // k
+            answer[3] = read.cols
+        else:
+            var v = schema_attribute_read(plan, record, state, e, a3.rank3_at)
+            var bits = Int(_element_any(v, 0, 0)) if (v.held or v.rows * v.cols > 0) else -1
+            k = 1 << bits if bits >= 0 and bits < 31 else 0
+            if k <= 0 or read.cols % k != 0:
+                raise Error("RuntimeError: mojolearn core: " + e.name + "." + a3.name + " has " + String(read.cols)
+                    + " columns, not a multiple of 2**" + String(bits))
+            answer[1] = read.rows
+            answer[2] = k
+            answer[3] = read.cols // k
     elif rank == 3:
         var f = member_host_shape(plan, state, record.mask, record.kind, record.fitted_shape)[0]
         if f <= 0 or read.cols % f != 0:

@@ -1410,6 +1410,15 @@ struct SchemaAttribute(Copyable, Movable):
     # `aK.none_sentinel = <int>`
     var has_none_sentinel: Bool
     var none_sentinel: Int
+    # ---- lane parity-wiring (wave 3; parity-main G04 / G09 / G10 / G11 / G12 / G15 W rows): THE PRESENTED FORM the core
+    # answers (core/member_present.mojo), SCHEMA_PRESENT_* bits: a one-element read a scalar; the target axis dropped
+    # when the fit's y was a vector; an unmet when_word read as None (not AttributeError); an empty read as None
+    var present_bits: Int
+    # a rank-3 attribute's extents (SCHEMA_RANK3_*; -1 / 0: the state's n_features_in_ splits the columns): the NEW word
+    # `rank3_at` whose value is the LEADING extent (ElasticNetCV mse_path_ over an l1_ratio list), or attribute
+    # `rank3_at` whose scalar v makes the MIDDLE extent 2**v (IVFPQIndex codebooks_ by pq_bits_)
+    var rank3_at: Int
+    var rank3_kind: Int
 
     def __init__(out self, var name: String, source: Int, block: Int, index: Int, rank: Int, dtype: Int):
         self.name = name^
@@ -1443,6 +1452,20 @@ struct SchemaAttribute(Copyable, Movable):
         self.none_negative = False
         self.has_none_sentinel = False
         self.none_sentinel = -1
+        self.present_bits = 0
+        self.rank3_at = -1
+        self.rank3_kind = 0
+
+
+#: SchemaAttribute.present_bits (lane parity-wiring; tools/ops/gen_member_schema.py ATTRIBUTE_KEYS of the same names)
+comptime SCHEMA_PRESENT_SCALAR_WHEN_ONE = 1   # "scalar_when_one": a read of one element is a scalar
+comptime SCHEMA_PRESENT_RANK_BY_Y = 2         # "rank_by_y": [t,...] loses its t axis when the fit's y was a vector
+comptime SCHEMA_PRESENT_NONE_UNLESS_WORD = 4  # "none_unless_word": an unmet when_word reads as None
+comptime SCHEMA_PRESENT_NONE_WHEN_EMPTY = 8   # "none_when_empty": an empty read is None
+#: SchemaAttribute.rank3_kind
+comptime SCHEMA_RANK3_FEATURES = 0            # cols / n_features_in_ (as before)
+comptime SCHEMA_RANK3_LEAD_WORD = 1           # (words[rank3_at], rows / it, cols)
+comptime SCHEMA_RANK3_MIDDLE_POW2 = 2         # (rows, 2**v, cols / 2**v), v attribute rank3_at's scalar
 
 
 # TOMBSTONE (lane W1C-CORE, M-DIGEST's owed deletion): spec C45's schema digest (SCHEMA_DIGEST_*, SchemaDigestItem,

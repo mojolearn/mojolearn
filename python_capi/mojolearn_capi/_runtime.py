@@ -2538,6 +2538,62 @@ class _Attribute:
         return value
 
 
+_ITEM_TYPES = {"int": int, "float": float, "bool": bool, "str": str}
+
+
+def _contain(value, container, item_types=(), rows=False, keys=None):
+    """THE CONTAINER the plan decided (tools/ops/adapter_templates/plan.py `container_of`; lane parity-wiring): the
+    core's read as Python's tuple / list of scalars in `item_types` (cycled; empty: as read), one per row with `rows`,
+    or a dict over `keys` (the values of another read) of the read's items. None stays None. Layout only: each element
+    converted to its stated Python type, nothing computed."""
+    if value is None:
+        return None
+    if container == "dict":
+        # (item_types type the KEYS here: fitters_ keyed by int(cause))
+        return dict(zip(_contain(keys, "list", item_types) if keys is not None else (), list(value)))
+    types = [_ITEM_TYPES[t] for t in item_types]
+    make = tuple if container == "tuple" else list
+
+    def one(seq):
+        if types:
+            return make(types[k % len(types)](v) for k, v in enumerate(seq))
+        return make(v.item() if hasattr(v, "item") else v for v in seq)
+
+    if hasattr(value, "tolist") and getattr(value, "ndim", 1) == 0:
+        value = [value]
+    if rows:
+        return [one(row) for row in value]
+    if hasattr(value, "ravel") and not isinstance(value, (list, tuple)):
+        value = value.ravel()
+    if not hasattr(value, "__iter__") or isinstance(value, (str, bytes)):
+        value = [value]
+    return one(value)
+
+
+class _Contained:
+    """A fitted attribute presented in the plan's container (`_contain`), over the attribute's own descriptor `inner`:
+    the inner read (cached in the instance dict by it), then the container, cached in its place. Once per read."""
+
+    def __init__(self, name, inner, container, item_types=(), rows=False, keys_from=None):
+        self.name = name
+        self.inner = inner
+        self.container = container
+        self.item_types = tuple(item_types)
+        self.rows = rows
+        self.keys_from = keys_from
+        self.__doc__ = getattr(inner, "__doc__", None)
+
+    def __get__(self, obj, cls=None):
+        if obj is None:
+            return self
+        value = self.inner.__get__(obj, cls)
+        keys = getattr(obj, self.keys_from) if self.keys_from else None
+        shaped = _contain(value, self.container, self.item_types, self.rows, keys)
+        if obj.__dict__.get(self.name) is value:
+            obj.__dict__[self.name] = shaped
+        return shaped
+
+
 class _LiveAttribute:
     """parity-nn W-NN9 (lane parity): an attribute named like a parameter whose value the core reads (a state's h
     after forward, a session's state): a DATA descriptor over the attribute's own descriptor `inner`, so a read answers

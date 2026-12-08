@@ -1476,6 +1476,12 @@ attribute <- function(model, name) {
     if (answer$form == "param") return(.ml_param_value(.Call(C_ml_get_param, .ml_used_state(model), name), name,
                                                         model$params))
     if (answer$form == "json_of") return(.ml_call_rich(model, answer$method, list()))
+    if (answer$form == "container") {
+      # lane parity-wiring (plan.container_of): an R list of the read's elements in the stated types (cycled), one per
+      # row with `rows`, or named by another attribute's values ("dict"); nothing computed
+      values <- .ml_function_output(.ml_classed(.Call(C_ml_attribute, .state(model), name)))
+      return(.ml_contain(values, answer, if (is.null(answer$keys_from)) NULL else attribute(model, answer$keys_from)))
+    }
     values <- .ml_function_output(.ml_classed(.Call(C_ml_attribute, .state(model), name)))
     n <- min(length(values), length(answer$keys))
     return(stats::setNames(as.double(values)[seq_len(n)], answer$keys[seq_len(n)]))
@@ -1494,6 +1500,25 @@ attribute <- function(model, name) {
   value <- .ml_function_output(.ml_classed(.Call(C_ml_attribute, .state(model), name)))
   # an attribute of row positions (support_, core_sample_indices_, ...: the manifest's "positions"): from 1
   if (name %in% info$positions) .ml_positions(value) else value
+}
+
+# lane parity-wiring: THE CONTAINER the plan decided (tools/ops/adapter_templates/plan.py `container_of`) as R's list.
+.ml_contain <- function(values, spec, keys) {
+  if (is.null(values)) return(NULL)
+  conv <- list(int = as.integer, float = as.double, bool = as.logical, str = as.character)
+  types <- unlist(spec$item_types)
+  one <- function(seq) {
+    seq <- as.vector(seq)
+    if (length(types) == 0L) return(as.list(seq))
+    lapply(seq_along(seq), function(k) conv[[types[(k - 1L) %% length(types) + 1L]]](seq[[k]]))
+  }
+  if (identical(spec$container, "dict")) {
+    out <- if (is.list(values)) values else as.list(values)
+    if (!is.null(keys)) names(out) <- as.character(unlist(one(keys)))
+    return(out)
+  }
+  if (isTRUE(spec$rows) && is.matrix(values)) return(lapply(seq_len(nrow(values)), function(i) one(values[i, ])))
+  one(values)
 }
 
 # A "compose" attribute: its fields (Python name -> attribute) read from the fitted state and its params (Python name ->

@@ -814,6 +814,13 @@ def attribute_forms(e):
         elif form == "dict_keys":
             answers.append("%s = list(form = \"dict_keys\", keys = c(%s))" % (
                 json.dumps(a["name"]), ", ".join(json.dumps(k) for k in a["dict_keys"])))
+        elif a.get("container_form"):
+            # lane parity-wiring (plan.container_of): an R list of the read (model.R `.ml_contain`)
+            cf = a["container_form"]
+            answers.append("%s = list(form = \"container\", container = %s, item_types = list(%s), rows = %s%s)" % (
+                json.dumps(a["name"]), json.dumps(cf["container"]), ", ".join(json.dumps(t) for t in cf["item_types"]),
+                "TRUE" if cf["rows"] else "FALSE",
+                ", keys_from = %s" % json.dumps(cf["keys_from"]) if cf["keys_from"] else ""))
     offered = {m["name"] for m in e.get("offered_methods") or []}
     for attr, method in e["json_answers"]:
         # (plan "json_answers", of an offered method)

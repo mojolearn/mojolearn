@@ -721,7 +721,26 @@ ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labe
                   "param", "class_value",
                   # lane wire5-gen (leftovers3 W-LO11; manifest only): a "dict_keys" attribute's {key: param}, key k
                   # presented in the type the instance's param p has (effective_metric_params_' p)
-                  "dict_types_of"}
+                  "dict_types_of",
+                  # lane parity-wiring (wave 3): THE PRESENTED FORMS THE CORE ANSWERS (SchemaAttribute.present_bits,
+                  # core/member_present.mojo; every adapter reads mojolearn_estimator_attribute_form): a one-element
+                  # read a scalar; the target axis dropped after a fit on a vector y; an unmet {"at", "in"} NEW-word
+                  # condition read as None (when_word's None form); an empty read None. A rank-3 attribute's extents
+                  # from the state's words ({"lead_word": k} or {"middle_pow2_of": "<scalar attribute>"}).
+                  "scalar_when_one", "rank_by_y", "none_unless_word", "none_when_empty", "rank3",
+                  # lane parity-wiring (manifest only; tools/ops/adapter_templates/plan.py `container_of`): THE
+                  # CONTAINER a language presents the read in, decided once in the plan: "tuple" | "list" | "dict"
+                  # (with "item_types": the Python type of each element, cycled: ["int", "float"] fit_loop_, ["int"]
+                  # a kernel_size, ["bool"]; "rows": true one container per row) and the dict's keys ("keys_from": the
+                  # attribute whose values key each item: CauseSpecificCoxFitter.fitters_ by causes_)
+                  "container", "item_types", "container_rows", "keys_from"}
+#: lane parity-wiring: SchemaAttribute.present_bits by schema key (core/member_schema_types.mojo SCHEMA_PRESENT_*), and
+#: SchemaAttribute.rank3_kind by "rank3" key (SCHEMA_RANK3_*)
+PRESENT_BITS = {"scalar_when_one": 1, "rank_by_y": 2, "none_unless_word": 4, "none_when_empty": 8}
+RANK3_KINDS = {"lead_word": 1, "middle_pow2_of": 2}
+#: lane parity-wiring: the containers an attribute / output may be presented in, and their element types
+CONTAINERS = ("tuple", "list", "dict")
+ITEM_TYPES = ("int", "float", "bool", "str")
 # (spec C45's "digest" grammar, DIGEST_* and its checker / emitter, was DELETED by lane W1C-GEN, 2026-12-06: lane
 # M-DIGEST made the core's ONE digest rule, core/member_digest.mojo, which reads no schema member; recoverable at
 # ab450870a9. AGENTS.md "remove what a change made unnecessary".)
@@ -3137,6 +3156,36 @@ def check_attribute(e, a, where):
         problem(w, "dict_keys is a list of texts, on a float64 block attribute (answered as a dict)")
     if "none_sentinel" in a and (not _is_int(a["none_sentinel"]) or "block" not in a):
         problem(w, "none_sentinel is the integer an adapter answers as None, on a block attribute")
+    # lane parity-wiring (wave 3): the core's presented forms and the plan's containers
+    for key in ("scalar_when_one", "rank_by_y", "none_when_empty", "container_rows"):
+        if key in a and a[key] is not True:
+            problem(w, "%s takes true" % key)
+    if a.get("rank_by_y") and not str(a.get("shape", "")).startswith("[t"):
+        problem(w, "rank_by_y drops the target axis: the shape leads with t (\"[t,d]\" / \"[t]\")")
+    if "none_unless_word" in a:
+        nw = a["none_unless_word"]
+        if ("when_word" in a or not isinstance(nw, dict) or set(nw) != {"at", "in"} or not _is_int(nw.get("at"))
+                or not isinstance(nw.get("in"), list) or not all(_is_int(v) for v in nw["in"])):
+            problem(w, "none_unless_word is {\"at\": NEW word, \"in\": [ints]} (when_word's None form; not both)")
+    if "rank3" in a:
+        r3 = a["rank3"]
+        names = [x.get("name") for x in e.get("attributes", []) if isinstance(x, dict)]
+        if (not isinstance(r3, dict) or len(r3) != 1
+                or not (_is_int(r3.get("lead_word")) or r3.get("middle_pow2_of") in names)
+                or str(a.get("shape", "")).count(",") != 2):
+            problem(w, "rank3 is {\"lead_word\": NEW word} or {\"middle_pow2_of\": <a scalar attribute>}, on a rank-3 "
+                       "shape")
+    if "container" in a and a["container"] not in CONTAINERS:
+        problem(w, "container is one of %s" % " / ".join(CONTAINERS))
+    if "item_types" in a and (not isinstance(a["item_types"], list) or not a["item_types"]
+                              or not all(t in ITEM_TYPES for t in a["item_types"]) or "container" not in a):
+        problem(w, "item_types is a nonempty list of %s, with container" % " / ".join(ITEM_TYPES))
+    if "container_rows" in a and "container" not in a:
+        problem(w, "container_rows goes with container")
+    if "keys_from" in a:
+        names = [x.get("name") for x in e.get("attributes", []) if isinstance(x, dict)]
+        if a.get("container") != "dict" or a["keys_from"] not in names:
+            problem(w, "keys_from names another attribute, with container \"dict\"")
     for key in ("none", "text_block", "dtype_from_block", "positions", "self", "python_method"):
         if key in a and a[key] is not True:
             problem(w, "%s takes true" % key)
@@ -3865,6 +3914,12 @@ def attribute_words(a, abi):
             raise SchemaError("when_word is {\"at\": a NEW word index, \"in\": [its whole values]}")
         extra["when_at"] = int(ww["at"])
         extra["when_in"] = [int(v) for v in ww["in"]]
+    if isinstance(a.get("none_unless_word"), dict):
+        # lane parity-wiring: when_word's condition, an unmet one read as None (SCHEMA_PRESENT_NONE_UNLESS_WORD,
+        # written with the other present bits by estimator_lines)
+        nw = a["none_unless_word"]
+        extra["when_at"] = int(nw.get("at", -1))
+        extra["when_in"] = [int(v) for v in nw.get("in", [])]
 
     def dt():
         if abi is None or dtype_name in ("labels", "text"):
@@ -4811,6 +4866,18 @@ def estimator_lines(i, e, texts, hooks, finishes):
             # lm1 G5 (lane wire-gen, WIRE_WAVE1_CONTRACT.md B: SchemaAttribute.ragged_block): the I64 lengths block
             # splitting this U8 block into byte strings
             body.append("    a%d.ragged_block = %d" % (k, _block_number(a["ragged_lengths"], _ABI)))
+        # lane parity-wiring (wave 3): the presented forms the core answers (SchemaAttribute.present_bits, the
+        # SCHEMA_PRESENT_* bits of core/member_schema_types.mojo) and a rank-3 attribute's extents (rank3_at / _kind)
+        bits = sum(bit for key, bit in PRESENT_BITS.items() if a.get(key))
+        if bits:
+            body.append("    a%d.present_bits = %d" % (k, bits))
+        r3 = a.get("rank3") if isinstance(a.get("rank3"), dict) else {}
+        if "lead_word" in r3:
+            body.append("    a%d.rank3_kind = %d" % (k, RANK3_KINDS["lead_word"]))
+            body.append("    a%d.rank3_at = %d" % (k, int(r3["lead_word"])))
+        elif "middle_pow2_of" in r3:
+            body.append("    a%d.rank3_kind = %d" % (k, RANK3_KINDS["middle_pow2_of"]))
+            body.append("    a%d.rank3_at = %d" % (k, [x["name"] for x in e["attributes"]].index(r3["middle_pow2_of"])))
         body.append("    e.attributes.append(a%d^)" % k)
     emit_cond_table(out, e)
     out += body
@@ -6196,6 +6263,11 @@ def manifest_estimators(estimators):
                 attr["none_sentinel"] = a["none_sentinel"]
             if a.get("none_negative"):
                 attr["none_negative"] = True
+            # lane parity-wiring (wave 3): the container a language presents the read in (plan.py `container_of`);
+            # the core's presented forms (present bits, rank3) need no manifest word: the form is the core's answer
+            for key in ("container", "item_types", "container_rows", "keys_from"):
+                if key in a:
+                    attr[key] = a[key] if not isinstance(a[key], list) else list(a[key])
             entry["attributes"].append(attr)
         out["estimators"].append(entry)
     return out

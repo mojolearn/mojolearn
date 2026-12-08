@@ -40,6 +40,7 @@ from core.member_schema_types import (
     SchemaEstimator, SCHEMA_INPUT_Y_CODES, SCHEMA_INPUT_Y_LABELS, SCHEMA_ROLE_CLASS_CODES, SCHEMA_DTYPE_TEXT,
     SCHEMA_ATTR_NONE, SCHEMA_ATTR_STATE, SCHEMA_ATTR_LIST, SCHEMA_ATTR_LABELS, SCHEMA_SHAPE_FORM_UNSET, SCHEMA_SHAPE_FORM_VECTOR,
     SCHEMA_SHAPE_FORM_MATRIX, SCHEMA_SHAPE_FORM_BY_Y, SCHEMA_SHAPE_FORM_X3,
+    SCHEMA_PRESENT_SCALAR_WHEN_ONE, SCHEMA_PRESENT_RANK_BY_Y, SCHEMA_PRESENT_NONE_WHEN_EMPTY,
 )
 from core.member_schema_run import (
     schema_attribute_read, schema_attribute_items, schema_attribute_rank, schema_attribute_shape,
@@ -231,6 +232,26 @@ def member_present_attribute(plan: MemberPlan, record: MemberSchemaRecord, state
         return answer^
     var n = read.rows * read.cols
     answer[5] = read.dtype
+    # ---- lane parity-wiring (wave 3): the schema's presented forms, decided here once for every adapter
+    if (a.present_bits & SCHEMA_PRESENT_NONE_WHEN_EMPTY) != 0 and n == 0:
+        # "none_when_empty" (parity-main G15 W3: DRLearner coef_ without a final linear model): Python's None
+        answer[0] = PRESENT_NONE
+        answer[5] = _DTYPE_NONE
+        return answer^
+    if (a.present_bits & SCHEMA_PRESENT_SCALAR_WHEN_ONE) != 0 and n == 1 and read.dtype != MEMBER_U8:
+        # "scalar_when_one" (parity-main G04 W4, G10 W1, G12 W2, G15 W1: SVC n_support_ / n_iter_ of two classes, DART
+        # init_score_ of one output, an explainer's expected_value of one output, GPC n_iter_): one element is the scalar
+        answer[0] = PRESENT_SCALAR
+        return answer^
+    if (a.present_bits & SCHEMA_PRESENT_RANK_BY_Y) != 0 and not record.y_matrix and read.rows == 1:
+        # "rank_by_y" (parity-main G09 W5: Ridge coef_ "[t,d]" is (d,) and intercept_ "[t]" a scalar after a fit on a
+        # vector y), the SCHEMA_SHAPE_FORM_BY_Y rule of an output, applied to an attribute's one target row
+        if n == 1:
+            answer[0] = PRESENT_SCALAR
+            return answer^
+        answer[1] = 1
+        answer[2] = n
+        return answer^
     if a.source == SCHEMA_ATTR_LABELS:
         # classes_ of a fit on numeric labels in the dtype the fit's labels had (python_capi `_read_attribute`'s
         # `want = labels`): the caller copies it with that dst_dtype and the core converts once

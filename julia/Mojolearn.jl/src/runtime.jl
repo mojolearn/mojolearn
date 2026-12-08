@@ -2092,6 +2092,27 @@ Python's words.
 """
 attribute(m::Estimator, name::Symbol) = attribute(m, String(name))
 
+# lane parity-wiring (tools/ops/adapter_templates/plan.py `container_of`): a read presented as a Tuple / Vector / Dict of
+# scalars in the stated types (cycled), one per row with `rows`; nothing computed, each element converted once
+const _JL_ITEM_TYPES = Dict("int" => Int64, "float" => Float64, "bool" => Bool, "str" => String)
+
+function _contain(value, container::String, types::Vector{String}, rows::Bool, keys)
+    value === nothing && return nothing
+    if container == "dict"
+        ks = keys === nothing ? Any[] : (isempty(types) ? collect(vec(keys)) :
+                                         Any[_JL_ITEM_TYPES[types[1]](k) for k in vec(keys)])
+        return Dict(zip(ks, value isa AbstractArray ? vec(value) : collect(value)))
+    end
+    shaped(seq) = begin
+        items = isempty(types) ? collect(seq) :
+                Any[_JL_ITEM_TYPES[types[mod1(k, length(types))]](v) for (k, v) in enumerate(seq)]
+        container == "tuple" ? Tuple(items) : items
+    end
+    value isa Number && return shaped((value,))
+    rows && value isa AbstractMatrix && return [shaped(value[i, :]) for i in axes(value, 1)]
+    return shaped(vec(value))
+end
+
 function attribute(m::Estimator{N}, name::AbstractString) where {N}
     # lane adapt2 (offer.attribute_answer): the class's constant (no read), the construction value (get_params), a dict
     # over the manifest's keys, an Int read whose sentinel is `nothing`
@@ -2108,6 +2129,11 @@ function attribute(m::Estimator{N}, name::AbstractString) where {N}
     name in _selves(Estimator{N}) && return m
     if answer !== nothing && answer[1] === :dict_keys
         return _dict_attribute(_attribute_value(m, est, h, name), answer[2])
+    end
+    if answer !== nothing && answer[1] === :container
+        # lane parity-wiring (plan.container_of): (:container, "tuple" | "list" | "dict", item types, rows, keys_from)
+        return _contain(_attribute_value(m, est, h, name), answer[2], answer[3], answer[4],
+                        answer[5] === nothing ? nothing : attribute(m, answer[5]))
     end
     form = get(_texts(Estimator{N}), name, nothing)
     form === nothing || return _text_value(_raw_attribute(m, est, h, name, -1), form)

@@ -1997,6 +1997,14 @@ def class_lines(e):
             else:
                 rank, want = attribute_entry(a)
                 out.append("    %s = _Attribute(%r, %d, %d, %r)" % (a["name"], a["name"], rank, want, doc))
+            cf = a.get("container_form")
+            if cf:
+                # lane parity-wiring (plan.container_of): the read presented as Python's tuple / list / dict of
+                # scalars in the stated types (fit_loop_ (int, float), loss_curve_ list, a layer's kernel_size tuple,
+                # fitters_ by causes_); one conversion per attribute read, cached with it
+                head, expr = out[-1].split(" = ", 1)
+                out[-1] = "%s = _Contained(%r, %s, %r, %r, %r, %r)" % (
+                    head, a["name"], expr, cf["container"], tuple(cf["item_types"]), cf["rows"], cf["keys_from"])
             if a.get("live"):
                 # parity-nn W-NN9 (lane parity): named like a parameter: the core's live value, wrapped as a data
                 # descriptor so it wins over the construction value the instance dict keeps for get_params
@@ -2113,7 +2121,8 @@ def estimators_py(plans):
             "                       _rebuild_from_state, _with_arrays, _list_of_items, _LiveAttribute,",
             "                       _state_dict_out, _state_dict_in, _tuple_items, _dict_given, _dict_entry,", "                       _is_mapping, _is_bytes_like, _dict_of_block, _dict_of_value, _UNSET,",
             # adapters4 (genfix4 G4-2): another object's held arrays (GradScaler.step's optimizer)
-            "                       _held_of)", "",
+            # lane parity-wiring (plan.container_of): a read presented as a tuple / list / dict; a method's call shaped
+            "                       _held_of, _Contained, _contain)", "",
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []
     functions_of = {}  # estimator -> its methods' module-level forms ("python_function")

@@ -839,6 +839,12 @@ def constructor(e):
             answers.append("%s => (:param,)" % jl_string(a["name"]))
         elif form == "dict_keys":
             answers.append("%s => (:dict_keys, %s)" % (jl_string(a["name"]), jl_strings(a["dict_keys"])))
+        elif a.get("container_form"):
+            # lane parity-wiring (plan.container_of): a Tuple / Vector / Dict of the read (runtime `_contain`)
+            cf = a["container_form"]
+            answers.append("%s => (:container, %s, String[%s], %s, %s)" % (
+                jl_string(a["name"]), jl_string(cf["container"]), ", ".join(jl_string(t) for t in cf["item_types"]),
+                "true" if cf["rows"] else "false", jl_string(cf["keys_from"]) if cf["keys_from"] else "nothing"))
         # (a "none_sentinel" attribute is the core's PRESENT_OPTIONAL / PRESENT_NONE form: no answer here, ABI 14)
     offered = {m["name"] for m in e["offered_methods"]}
     for attr, method in e["json_answers"]:

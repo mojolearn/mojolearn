@@ -412,6 +412,25 @@ def attribute_answer(a):
     return None
 
 
+#: lane parity-wiring (wave 3): the containers the plan decides for an attribute or output read, and what each
+#: language renders: Python a tuple / list / dict of Python scalars (item_types cycled; rows: one container per row),
+#: Julia a Tuple / Vector / Dict, R a list; MATLAB, Go, C++, Rust, Lean and Mojo keep the array the core answers
+#: (their array IS the language's sequence of scalars; a dict keyed by another attribute is a map in each, built from
+#: the two reads). The adapter computes nothing: the core's words, element by element in the stated type.
+CONTAINERS = ("tuple", "list", "dict")
+
+
+def container_of(x):
+    """The container of an attribute or output plan (lane parity-wiring), or None: {"container": "tuple" | "list" |
+    "dict", "item_types": [Python type names] (empty: as read), "rows": one container per row, "keys_from": the
+    attribute whose values key a dict, "split_by": the output whose lengths cut a flat output into a list of arrays}."""
+    c = x.get("container")
+    if c not in CONTAINERS and not x.get("split_by"):
+        return None
+    return {"container": c if c in CONTAINERS else "list", "item_types": list(x.get("item_types") or []),
+            "rows": bool(x.get("container_rows")), "keys_from": x.get("keys_from"), "split_by": x.get("split_by")}
+
+
 def sparse_array(a):
     """True for a C54 array (or a function's array) that takes a SPARSE matrix (sparse W.5, contract A3.1 (c): the
     "dtypes" name "SPARSE"): the language's sparse matrix goes as a mojolearn_sparse descriptor whose dtype word carries
@@ -615,6 +634,8 @@ def output_plan(o):
         "list": bool(o.get("list")),
         # a list output read as "<prefix><i>" fields ("list" or "per_item"; never a fields_by_key one)
         "item_list": bool(o.get("list") or o.get("per_item")) and not fields_by_key(o),
+        # lane parity-wiring: the container the output is presented in (container_of), or None
+        "container_form": container_of(o),
     })
 
 
@@ -855,6 +876,8 @@ def attribute_plan(a):
         "positions": bool(a.get("positions")),
         # the compose's class as stated, or None
         "compose_class_given": isinstance(c, dict) and "class" in c,
+        # lane parity-wiring: the container the read is presented in (container_of), or None
+        "container_form": container_of(a),
     })
 
 

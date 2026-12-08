@@ -79,7 +79,9 @@ struct SchemaEstimatorCache(Defaultable, Movable):
         self.bases = List[Int64](length=_SECTIONS, fill=Int64(0))
 
 
-comptime _CACHE = SharedSlot[SchemaEstimatorCache, "MojolearnSchemaEstimatorCacheV1", 1]
+# V2 (lane parity-wiring, 2026-12-08): SchemaAttribute gained `present_bits`, `rank3_at`, `rank3_kind` (the sections
+# hold SchemaEstimator values); name and version move together
+comptime _CACHE = SharedSlot[SchemaEstimatorCache, "MojolearnSchemaEstimatorCacheV2", 2]
 comptime _SectionPtr = MutPointer[_Section, MutUntrackedOrigin]
 
 
