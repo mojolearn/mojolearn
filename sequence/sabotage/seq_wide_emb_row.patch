@@ -1,12 +1,12 @@
 diff --git a/sequence/seq_wide.mojo b/sequence/seq_wide.mojo
 --- a/sequence/seq_wide.mojo
 +++ b/sequence/seq_wide.mojo
-@@ -2044,7 +2044,7 @@
+@@ -2070,7 +2070,7 @@
      elif OP == W_EMB_FWD:
          var Dm = a.i0
          var n = t // Dm
 -        a.p2.bitcast[Scalar[S]]().unsafe_store(t, a.p1.bitcast[Scalar[S]]().unsafe_load(_i32(a.p0, n) * Dm + t - n * Dm))
 +        a.p2.bitcast[Scalar[S]]().unsafe_store(t, a.p1.bitcast[Scalar[S]]().unsafe_load((_i32(a.p0, n) ^ 1) * Dm + t - n * Dm))  # SABOTAGE faults-seq-wide-emb-row (lane seq-dtypes2, 2026-12-07): the embedding reads the neighbouring row, both columns
      elif OP == W_EMB_BWD:
-         var Dm = a.i0
-         var row = t // Dm
+         # lane audit-wide: the run-sorted scatter-add (the row's positions in ascending order, from the runs below):
+         # O(ids) work a table word's run, where the scan over every id of the batch was O(vocab ids) a step; the same

@@ -1,7 +1,7 @@
 diff --git a/sequence/seq_wide.mojo b/sequence/seq_wide.mojo
 --- a/sequence/seq_wide.mojo
 +++ b/sequence/seq_wide.mojo
-@@ -827,7 +827,7 @@
+@@ -846,7 +846,7 @@
                  acc = _fma[A](_lds[S, A](a.p0, (plane + iy) * Ws + ix),
                                _lds[S, A](a.p1, _cw(wmode, s, d, Sg, Dg, KK, ky * KW + kx)), acc)
      if a.i6 != 0:

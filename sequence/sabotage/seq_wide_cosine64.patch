@@ -1,0 +1,12 @@
+diff --git a/sequence/seq_wide.mojo b/sequence/seq_wide.mojo
+--- a/sequence/seq_wide.mojo
++++ b/sequence/seq_wide.mojo
+@@ -4117,7 +4117,7 @@
+     """eta_min + (lr - eta_min)(1 + cos(pi done / period)) / 2 (done 0: lr itself), torch's closed form in binary64."""
+     if done <= 0:
+         return lr
+-    return eta_min + identical_mul64(lr - eta_min, 1.0 + _cos_pi64(Float64(done) / Float64(period))) / 2.0
++    return eta_min + identical_mul64(lr - eta_min, 1.0 - _cos_pi64(Float64(done) / Float64(period))) / 2.0  # SABOTAGE faults-seq-wide-cosine64 (lane audit-wide, 2026-12-07): the binary64 cosine schedule runs backwards, both columns
+
+
+ def _step_rate64(sched: Int, lr: Float64, args: List[Float64], t: Int) -> Float64:
