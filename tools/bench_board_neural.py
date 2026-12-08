@@ -6392,8 +6392,8 @@ def build_parser():
                         % (LM_CKPT_ENV, LM_CKPT_DEFAULT))
     r.add_argument("--keep-outputs", action="store_true",
                    help="keep every arm's saved outputs as <out>/<lane>-<data>-<arm>.outputs.npz "
-                        "(y for a forward lane, losses for a train lane): tools/afn_ab.sh's judge "
-                        "compares two builds from these")
+                        "(y for a forward lane, losses for a train lane), so two builds can be "
+                        "compared from these")
     w = sub.add_parser("worker")
     w.add_argument("--params-only", action="store_true",
                    help="construct/read settings and exit without accepting any rounds")
