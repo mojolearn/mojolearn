@@ -1362,6 +1362,10 @@ def node_feature_score_host(
     var weighted = is_classification and row_w_addr != 0
     var weighted_reg = (not is_classification) and row_w_addr != 0
     var n_slots = Int(2) if weighted_reg else n_acc
+    # audit trees-multi2: a multi-output regressor's cell, one label sum per target (+ the weight units)
+    var multi_reg = (not is_classification) and n_out > 1
+    if multi_reg:
+        n_slots = n_out + (1 if weighted_reg else 0)
     var row_w = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=row_w_addr if row_w_addr != 0 else Int(labels_q))
     if extent.n_missing != Int32(0):
         return empty_scored_candidate(SCORE_STATUS_MISSING_REFUSED, n_slots)
@@ -1397,6 +1401,18 @@ def node_feature_score_host(
                     acc_total[o * stride + lo] += mwq
                     if goes_left:
                         acc_left[o * stride + lo] += mwq
+        elif multi_reg:
+            # audit trees-multi2: the device's MULTI regression score arm (each target's sum, the weight units last)
+            for o in range(n_out):  # small-loop(the targets of one row)
+                var tq = labels_q[unsafe_offset=row * n_out + o]
+                acc_total[o] += tq
+                if goes_left:
+                    acc_left[o] += tq
+            if weighted_reg:
+                var mwr = row_w[unsafe_offset=row]
+                acc_total[n_out] += mwr
+                if goes_left:
+                    acc_left[n_out] += mwr
         elif is_classification:
             if lab >= 0 and lab < n_acc:
                 var wq = Int32(1)
@@ -1423,6 +1439,26 @@ def node_feature_score_host(
         return _multi_cell_host(
             acc_left^, acc_total^, threshold, n_left, n_total, range_len, n_acc, n_out, stride, weighted,
             min_samples_leaf, min_weight_units,
+        )
+    if multi_reg:
+        # audit trees-multi2: the device finalize's MULTI regression arm (row-count rejection, the weighted side test
+        # on the weight units, no rational: the candidate forms the key)
+        var mr_status = SCORE_STATUS_SCORED
+        if n_left < min_samples_leaf or n_right < min_samples_leaf or n_left == 0 or n_right == 0:
+            mr_status = SCORE_STATUS_REJECTED_MIN_SAMPLES_LEAF
+        elif weighted_reg:
+            var mw_total = Int64(Int(acc_total[n_out]))
+            var mw_left = Int64(Int(acc_left[n_out]))
+            var mw_right = mw_total - mw_left
+            if (
+                mw_left <= Int64(0)
+                or mw_right <= Int64(0)
+                or mw_left < min_weight_units
+                or mw_right < min_weight_units
+            ):
+                mr_status = SCORE_STATUS_REJECTED_MIN_SAMPLES_LEAF
+        return ScoredCandidate(
+            mr_status, threshold, Int32(n_left), Int32(n_total), acc_left^, acc_total^, Int64(0), Int64(0)
         )
     var status = SCORE_STATUS_SCORED
     if (

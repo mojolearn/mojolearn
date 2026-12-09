@@ -44,16 +44,7 @@ diff --git a/ensemble/forest_member_run.mojo b/ensemble/forest_member_run.mojo
 +            + "multiclass multioutput while only the following are supported: continuous, continuous-multioutput, "  # SABOTAGE (trees-multi-refusal-words)
              + "binary, multiclass, multilabel-indicator.")
      return shape^
- 
-@@ -1288,7 +1288,7 @@
-     if slot[].et:
-         # lane trees-multi2: the ExtraTrees builder scores a regression split by one target's fixed-point sums (its
-         # per-target scales and key are not built); the classifier fits several outputs
--        raise Error("NotImplementedError: mojolearn: " + name + " fits one target column (y of shape (n_samples,)), "
-+        raise Error("NotImplementedError: mojolearn: " + name + " fits one target vector (y of shape (n_samples,)), "  # SABOTAGE (trees-multi-refusal-words)
-             + "not a y of shape (" + String(call[].y.rows) + ", " + String(call[].y.cols) + "); for several "
-             + "targets use MultiOutputRegressor(" + name + "(...)), one model per target, or RandomForestRegressor "
-             + "/ DecisionTreeRegressor(splitter='best'), which fit them together")
+
 @@ -1567,7 +1567,7 @@
              # weights of every output's classes in turn, [K, all-one, K weights] (core/member_host_door.mojo
              # `_class_weight_tables_multi`); a 1-D y refuses a list in scikit-learn's words

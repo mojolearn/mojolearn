@@ -17,7 +17,9 @@ of two targets of different scales; and the device's per-output argmax (XF_RESID
 equals each output's first maximum of the host vote; and the multi-output ExtraTrees classifier (the ExtraTrees
 builder's MULTI kernels) equals its host column on the binary stump and on a weighted two-output forest; and
 (audit trees-multi2 B) on 17 binary outputs, a cell of 34 accumulators that takes the WIDE passes, unweighted and
-weighted, each leaf's every output a distribution.
+weighted, each leaf's every output a distribution; and (audit trees-multi2 part 2) the multi-output ExtraTrees
+regressor equals its host column on two targets of very different scales: squared error with bootstrap, with sample
+weights, and Poisson.
 
 The cases share the one device and its queue, so they run in order (`check_cases_serial`).
 
@@ -43,13 +45,16 @@ from ensemble.mojolearn_rf_impl import rf_flatten_trees
 from checks.native_tests.trees_multi_et_fits import (
     et_stump_x, et_stump_y, et_config, same_et_forest, ET_STUMP_N, ET_STUMP_D,
 )
-from extratrees.estimator import fit_extra_trees_classifier_device
-from extratrees.host_estimator import fit_extra_trees_classifier_host_multi
+from extratrees.estimator import (
+    fit_extra_trees_classifier_device, fit_extra_trees_regressor_device_multi, ExtraTreesConfig,
+)
+from extratrees.host_estimator import fit_extra_trees_classifier_host_multi, fit_extra_trees_regressor_host_multi
+from extratrees.impl.decisiontree.decisiontree import CRITERION_POISSON
 from extratrees.mojolearn_trees_run import et_store_ctx
 
 comptime N = 64
 comptime D = 4
-comptime DEVICE_CASES = 11
+comptime DEVICE_CASES = 14
 
 
 struct _Flat(Movable):
@@ -382,6 +387,42 @@ def _et_wide_case(weighted: Bool) raises:
     _ = weights^
 
 
+def _etr_case(which: Int) raises:
+    """Audit trees-multi2 part 2: the multi-output ExtraTrees REGRESSOR on the device column
+    (`fit_extra_trees_regressor_device_multi`: the targets quantized at their own scales on the device, the MULTI
+    regression score / finalize / candidate passes and the per-target leaf) equals the host column's
+    (`fit_extra_trees_regressor_host_multi`) word for word, on two positive targets of very different scales:
+    `which` 0 squared error with bootstrap, 1 squared error with sample weights (no bootstrap), 2 Poisson."""
+    var ctx = et_store_ctx()
+    var xr = _x()
+    var x = column_major(xr, N, D)
+    var y = List[Float32](length=N * 2, fill=Float32(0))
+    for i in range(N):  # small-loop(fixture targets: tenths and hundreds)
+        y[i * 2] = Float32(0.25) + Float32((i * 37) % 101) / Float32(97)
+        y[i * 2 + 1] = Float32(100) + Float32((i * 13) % 29) * Float32(7.5)
+    var weights = List[Float32]()
+    if which == 1:
+        weights = List[Float32](length=N, fill=Float32(1))
+        for i in range(N):  # small-loop(fixture weights, not all one, none zero)
+            weights[i] = Float32(1 + (i * 7) % 3)
+    var config = ExtraTreesConfig().for_regression()
+    config.n_estimators = Int32(3)
+    config.max_depth = Int32(5)
+    config.bootstrap = which == 0
+    config.random_state = UInt64(7)
+    if which == 2:
+        config.criterion = CRITERION_POISSON
+    var dev = fit_extra_trees_regressor_device_multi(ctx, List[Float32](), Int(y.unsafe_ptr()), Int32(N), Int32(D),
+                                                     Int32(2), config, x_addr=Int(x.unsafe_ptr()),
+                                                     weights_addr=Int(weights.unsafe_ptr()) if which == 1 else 0)
+    var host = fit_extra_trees_regressor_host_multi(x, y, Int32(N), Int32(D), Int32(2), config, 0, weights.copy())
+    same_et_forest(String("two-target ET regressor (case ") + String(which) + ")", dev.forest, host.forest)
+    _ = xr^
+    _ = x^
+    _ = y^
+    _ = weights^
+
+
 def device_case(unit: Int) raises:
     if unit == 0:
         _stump_case()
@@ -403,8 +444,10 @@ def device_case(unit: Int) raises:
         _et_case(True)
     elif unit == 9:
         _et_wide_case(False)
-    else:
+    elif unit == 10:
         _et_wide_case(True)
+    else:
+        _etr_case(unit - 11)
 
 
 def test_trees_multi_output_device() raises:

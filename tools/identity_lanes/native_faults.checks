@@ -1455,6 +1455,9 @@ checks/native_tests/trees_multi_output_reg.mojo	ensemble/sabotage/trees_multi_oo
 # trees-multi-et-key-output0: the multi-output ExtraTrees split key sums output 0 only: the designed two-output stump of checks/native_tests/trees_multi_output_et.mojo splits on output 0's feature, not the mean's
 # C smoke: none (identity.trees-multi.et-proba, identity.trees-multi.dt-random-proba)
 checks/native_tests/trees_multi_output_et.mojo	ensemble/sabotage/trees_multi_et_key_output0.patch
+# trees-multi-etr-sum-drop-last (audit trees-multi2 part 2): multi_reg_gain_per_split folds every target but the last; the designed two-target stump of checks/native_tests/trees_multi_output_etr.mojo then splits feature 0 (target 0's choice), not feature 1 (the mean over the targets in their own units)
+# C smoke: none (identity.trees-multi.etr-predict, etr-weighted, etr-poisson, etr-score, dtr-random-predict)
+checks/native_tests/trees_multi_output_etr.mojo	ensemble/sabotage/trees_multi_etr_sum_drop_last.patch
 # trees-multi-cw-output0: forest_class_rows_multi multiplies output 0's class rows only: the two-output dict weights are no longer the outputs' product
 # C smoke: none (identity.trees-multi.rf-cw-dicts, identity.trees-multi.dt-cw-balanced)
 checks/native_tests/trees_multi_output_reg.mojo	ensemble/sabotage/trees_multi_cw_output0.patch

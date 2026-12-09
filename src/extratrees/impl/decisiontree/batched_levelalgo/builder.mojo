@@ -1243,6 +1243,7 @@ def _exact_candidate(
     min_weight_units: Int64 = 0,
     n_out: Int = 1,
     stride: Int = 0,
+    tscales_addr: Int = 0,
 ) -> SplitExact:
     """lane trees-multi2: `n_out` > 1 is a multi-output classifier (`labels_q` rows x `n_out` codes, `n_acc` =
     `n_out * stride`): the cell is `node_feature_score_host`'s MULTI arm and its metric
@@ -1305,6 +1306,29 @@ def _exact_candidate(
         _ = m_acc_left^
         _ = m_acc_total^
         return SplitExact(Split(cell.threshold, col, m_metric, cell.n_left), ExactKey(m_num, m_den, 1))
+    if not is_classification and n_out > 1:
+        # audit trees-multi2: `score_to_candidate_multi_reg_kernel`'s policy on the host (the weight units in the
+        # cell's last slot where the counts stood, weighted; the metric and its float key)
+        var r_len = cell.n_total
+        var r_left = cell.n_left
+        var r_msl = min_samples_leaf
+        if row_w_addr != 0:
+            r_len = cell.acc_total[n_out]
+            r_left = cell.acc_left[n_out]
+            r_msl = Int32(0)
+        var r_acc_left = cell.acc_left.copy()
+        var r_acc_total = cell.acc_total.copy()
+        var rl_p = r_acc_left.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
+        var rt_p = r_acc_total.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
+        var r_metric = multi_reg_gain_per_split(
+            rl_p, rt_p, 0, n_out, r_len, r_left, r_msl, criterion,
+            MutPointer[Float32, MutAnyOrigin](unsafe_from_address=tscales_addr),
+        )
+        _ = r_acc_left^
+        _ = r_acc_total^
+        return SplitExact(
+            Split(cell.threshold, col, r_metric, cell.n_left), ExactKey(float_gain_key(r_metric), Int64(1), 1)
+        )
     # lane sk-kernels: the weighted classifier's gains over the weight
     # totals (`score_to_candidate_weighted_kernel`'s arguments).
     var g_len = cell.n_total
@@ -1379,6 +1403,7 @@ def _exact_node_split(
     min_weight_units: Int64 = 0,
     n_out: Int = 1,
     stride: Int = 0,
+    tscales_addr: Int = 0,
 ) -> Split:
     """The device's per-node winner: the candidates of `colids` reduced by
     `SplitExact.update` under `split_tie_salt_for(tree, node)`, then the
@@ -1390,7 +1415,7 @@ def _exact_node_split(
         var cand = _exact_candidate(
             dataset, labels_q, item, colids[ci], n_acc, is_classification,
             criterion, min_samples_leaf, seed, tree_id, row_w_addr,
-            min_weight_units, n_out, stride,
+            min_weight_units, n_out, stride, tscales_addr,
         )
         _ = acc.update(cand, SPLIT_SAB_NONE, tie_salt)
     var out = acc.split
@@ -1445,6 +1470,7 @@ def set_leaf_predictions_exact_host(
     row_w_addr: Int = 0,
     n_out: Int = 1,
     stride: Int = 0,
+    tscales_addr: Int = 0,
 ) raises:
     """`leaf_kernel`'s arithmetic on the host, per leaf (`leaf_values_host`
     is the same pass over pointers): integer class counts or the integer
@@ -1488,6 +1514,28 @@ def set_leaf_predictions_exact_host(
                 for c in range(stride):  # small-loop(one output's classes)
                     tree.vector_leaf[node_id * k + o * stride + c] = Float32(Int(macc[o * stride + c])) / Float32(
                         Int(mtotal)
+                    )
+            continue
+        if not is_classification and n_out > 1:
+            # audit trees-multi2: `leaf_multi_reg_kernel`'s per-target sums and divisor, each target at its own
+            # leaf scale (`tscales_addr` words n_out .. 2 n_out - 1)
+            var tsc = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=tscales_addr)
+            var rsum = List[Int32](length=n_out, fill=Int32(0))
+            var rden = Int32(0)
+            for i in range(Int(rng.begin), Int(rng.begin) + Int(rng.count)):  # native data loop (the leaf's rows)
+                var rrow = Int(dataset.row_ids[unsafe_offset=i])
+                if row_w_addr != 0:
+                    rden += MutPointer[Int32, MutAnyOrigin](unsafe_from_address=row_w_addr)[unsafe_offset=rrow]
+                else:
+                    rden += Int32(1)
+                for o in range(n_out):  # small-loop(the targets of one row)
+                    rsum[o] += labels_q[unsafe_offset=rrow * n_out + o]
+            for o in range(n_out):  # small-loop(the targets of one leaf)
+                if row_w_addr != 0 and rden == Int32(0):
+                    tree.vector_leaf[node_id * k + o] = Float32(0.0)
+                else:
+                    tree.vector_leaf[node_id * k + o] = ftz(
+                        Float32(Int(rsum[o])) / Float32(Int(rden)) * tsc[unsafe_offset=n_out + o]
                     )
             continue
         var acc = List[Int32](length=k, fill=Int32(0))
@@ -1548,6 +1596,7 @@ def train_tree_exact(
     min_weight_units: Int64 = 0,
     n_out: Int = 1,
     stride: Int = 0,
+    tscales_addr: Int = 0,
 ) raises -> TreeMetaDataNode[DType.float32]:
     """cpu4-forest: the HOST COLUMN body lives in `train_tree_exact_host` (the checker's
     host-column naming); this name is kept for its callers. `row_w_addr`
@@ -1555,7 +1604,7 @@ def train_tree_exact(
     plane, `min_weight_units` its min_weight_leaf (`DeviceDataset`)."""
     return train_tree_exact_host(
         dataset, labels_q, params, tree_id, seed, is_classification, n_acc,
-        inv_scale, row_w_addr, min_weight_units, n_out, stride,
+        inv_scale, row_w_addr, min_weight_units, n_out, stride, tscales_addr,
     )
 
 
@@ -1572,6 +1621,7 @@ def train_tree_exact_host(
     min_weight_units: Int64 = 0,
     n_out: Int = 1,
     stride: Int = 0,
+    tscales_addr: Int = 0,
 ) raises -> TreeMetaDataNode[DType.float32]:
     """One tree grown as the device grows it, on the host: the block comment
     above. `labels_q` is the device's label plane (class ids for a
@@ -1583,7 +1633,7 @@ def train_tree_exact_host(
         # (et-clf-entropy-bestfirst, 2026-09-15): see the function below.
         return train_tree_exact_bestfirst(
             dataset, labels_q, params, tree_id, seed, is_classification,
-            n_acc, inv_scale, row_w_addr, min_weight_units, n_out, stride,
+            n_acc, inv_scale, row_w_addr, min_weight_units, n_out, stride, tscales_addr,
         )
     if Int(dataset.num_outputs) != n_acc:
         raise Error(
@@ -1613,7 +1663,7 @@ def train_tree_exact_host(
             var split = _exact_node_split(
                 dataset, labels_q, item, my_colids, n_acc, is_classification,
                 params.split_criterion, params.min_samples_leaf, seed, tree_id,
-                row_w_addr, min_weight_units, n_out, stride,
+                row_w_addr, min_weight_units, n_out, stride, tscales_addr,
             )
             # DEVIATION 205 as the device loop keys it: every sampled column
             # constant on a non-empty node, then one non-constant column
@@ -1638,7 +1688,7 @@ def train_tree_exact_host(
                     split = _exact_node_split(
                         dataset, labels_q, item, one, n_acc, is_classification,
                         params.split_criterion, params.min_samples_leaf, seed,
-                        tree_id, row_w_addr, min_weight_units, n_out, stride,
+                        tree_id, row_w_addr, min_weight_units, n_out, stride, tscales_addr,
                     )
             splits.append(split)
             if not split_not_valid(
@@ -1652,7 +1702,7 @@ def train_tree_exact_host(
     var tree = queue.get_tree()
     set_leaf_predictions_exact_host(
         dataset, labels_q, tree, queue.node_instances, inv_scale, is_classification,
-        row_w_addr, n_out, stride,
+        row_w_addr, n_out, stride, tscales_addr,
     )
     return tree^
 
@@ -1671,6 +1721,7 @@ def _exact_search_one(
     min_weight_units: Int64 = 0,
     n_out: Int = 1,
     stride: Int = 0,
+    tscales_addr: Int = 0,
 ) raises -> Split:
     """One node's search as `search_batch` answers it for member `i` of any
     batch, on the host: the column sample keyed by (seed, tree, node)
@@ -1685,7 +1736,7 @@ def _exact_search_one(
     var split = _exact_node_split(
         dataset, labels_q, item, colids, n_acc, is_classification,
         params.split_criterion, params.min_samples_leaf, seed, tree_id,
-        row_w_addr, min_weight_units, n_out, stride,
+        row_w_addr, min_weight_units, n_out, stride, tscales_addr,
     )
     if item.instances.count > 0 and _exact_all_constant_host(
         dataset, item, colids, is_classification
@@ -1702,7 +1753,7 @@ def _exact_search_one(
             split = _exact_node_split(
                 dataset, labels_q, item, one, n_acc, is_classification,
                 params.split_criterion, params.min_samples_leaf, seed, tree_id,
-                row_w_addr, min_weight_units, n_out, stride,
+                row_w_addr, min_weight_units, n_out, stride, tscales_addr,
             )
     return split
 
@@ -1720,6 +1771,7 @@ def train_tree_exact_bestfirst(
     min_weight_units: Int64 = 0,
     n_out: Int = 1,
     stride: Int = 0,
+    tscales_addr: Int = 0,
 ) raises -> TreeMetaDataNode[DType.float32]:
     """One tree grown BEST-FIRST as the device grows it (DEVIATION 466), on
     the host and on the exact key (the CPU training lane,
@@ -1765,7 +1817,7 @@ def train_tree_exact_bestfirst(
         for i in range(len(pending)):
             var split = _exact_search_one(
                 dataset, labels_q, pending[i], params, tree_id, seed,
-                is_classification, n_acc, k, row_w_addr, min_weight_units, n_out, stride,
+                is_classification, n_acc, k, row_w_addr, min_weight_units, n_out, stride, tscales_addr,
             )
             _ = queue.bestfirst_admit(pending[i], split, tree_id)
         if not queue.bestfirst_can_pop():
@@ -1776,7 +1828,7 @@ def train_tree_exact_bestfirst(
     var tree = queue.get_tree()
     set_leaf_predictions_exact_host(
         dataset, labels_q, tree, queue.node_instances, inv_scale, is_classification,
-        row_w_addr, n_out, stride,
+        row_w_addr, n_out, stride, tscales_addr,
     )
     return tree^
 

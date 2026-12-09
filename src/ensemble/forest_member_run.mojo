@@ -1272,17 +1272,13 @@ def _multi_output_reg_targets(slot: _SlotPtr, call: MutPointer[MemberCall, MutUn
                               estimator: String) raises -> Int:
     """THE MULTI-OUTPUT REGRESSOR's admission (lane trees-multi2), once per fit of a y of several columns: the
     target count, within the builder's leaf planes (ensemble/forest_multi_output.mojo MULTI_OUTPUT_PLANES_MAX, the
-    classifier's cap); the kinds that fit it are the RF layout's (RandomForestRegressor, DecisionTreeRegressor with
-    splitter='best'); ExtraTreesRegressor / splitter='random' are refused in words naming what fits them. A fit writing
-    to the caller's destinations is refused as the classifier's."""
+    classifier's cap); every tree and forest regressor fits it (the RF layout's RandomForestRegressor /
+    DecisionTreeRegressor, and since audit trees-multi2 ExtraTreesRegressor / splitter='random' on the ExtraTrees
+    builder). A fit writing to the caller's destinations is refused as the classifier's."""
     var name = _public_name(slot, estimator)
-    if slot[].et:
-        # lane trees-multi2: the ExtraTrees builder scores a regression split by one target's fixed-point sums (its
-        # per-target scales and key are not built); the classifier fits several outputs
-        raise Error("NotImplementedError: mojolearn: " + name + " fits one target column (y of shape (n_samples,)), "
-            + "not a y of shape (" + String(call[].y.rows) + ", " + String(call[].y.cols) + "); for several "
-            + "targets use MultiOutputRegressor(" + name + "(...)), one model per target, or RandomForestRegressor "
-            + "/ DecisionTreeRegressor(splitter='best'), which fit them together")
+    # audit trees-multi2: ExtraTreesRegressor / splitter='random' fit several targets on the ExtraTrees builder (its
+    # multi-output regression passes, extratrees/impl/decisiontree/batched_levelalgo/builder.mojo
+    # `upload_dataset_targets_multi`); the refusal that stood here is gone
     if (call[].flags & FM_FLAG_FIT_DST) != 0:
         raise Error("NotImplementedError: mojolearn: a multi-output " + name + " writes no fit outputs to the "
             + "caller's destinations")

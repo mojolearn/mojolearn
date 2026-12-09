@@ -1,0 +1,12 @@
+diff --git a/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo b/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo
+--- a/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo
+@@ -2044,7 +2044,7 @@
+         criterion == CRITERION_INVERSE_GAUSSIAN
+     )
+     var total = Float32(0.0)
+-    for o in range(n_out):  # small-loop(the targets: the fixed fold order)
++    for o in range(n_out - 1):  # SABOTAGE (trees-multi-etr-sum-drop-last)
+         var inv = tscales[unsafe_offset=o]
+         var g: Float32
+         if deviance:

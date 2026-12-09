@@ -167,6 +167,7 @@ def fit_forest_exact(
     min_weight_units: Int64 = 0,
     n_out: Int = 1,
     stride: Int = 0,
+    tscales_addr: Int = 0,
 ) raises -> Forest:
     """The forest loop of `fit_classification` / `fit_regression` over
     `train_tree_exact`, the HOST RESTATEMENT OF THE DEVICE TRAINER (the CPU
@@ -238,7 +239,7 @@ def fit_forest_exact(
     var failed = List[Bool](length=tasks, fill=False)
     var messages = List[String](length=tasks, fill=String(""))
 
-    def _tree_task(task: Int) {mut slots, mut failed, mut messages, imm x_p, imm labels_p, imm labels_q_p, imm n_rows, imm n_cols, imm n_sampled, imm bootstrap, imm seed, imm tree_start, imm num_outputs, imm params, imm is_classification, imm inv_scale, imm chunk, imm n, imm tasks, imm row_w_addr, imm min_weight_units, imm n_out, imm stride}:
+    def _tree_task(task: Int) {mut slots, mut failed, mut messages, imm x_p, imm labels_p, imm labels_q_p, imm n_rows, imm n_cols, imm n_sampled, imm bootstrap, imm seed, imm tree_start, imm num_outputs, imm params, imm is_classification, imm inv_scale, imm chunk, imm n, imm tasks, imm row_w_addr, imm min_weight_units, imm n_out, imm stride, imm tscales_addr}:
         var lo = task * chunk
         var hi = min(lo + chunk, n)
         try:
@@ -261,7 +262,7 @@ def fit_forest_exact(
                 slots[tree_id] = train_tree_exact(
                     dataset, labels_q_p, params, Int32(tree_start + tree_id), seed,
                     is_classification, Int(num_outputs), inv_scale,
-                    row_w_addr, min_weight_units, n_out, stride,
+                    row_w_addr, min_weight_units, n_out, stride, tscales_addr,
                 )
                 _ = row_ids.unsafe_ptr()
         except e:

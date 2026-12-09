@@ -20,6 +20,7 @@ from extratrees.estimator import (
     FitResult,
     fit_extra_trees_classifier_device,
     fit_extra_trees_regressor_device,
+    fit_extra_trees_regressor_device_multi,
 )
 from extratrees.impl.decisiontree.decisiontree import (
     CRITERION_ENTROPY,
@@ -458,6 +459,21 @@ def _et_regressor_fit_run[ROWMAJOR: Bool = False, ROWS: Bool = False](
     # lane vdf2-tail2: a negative label word on XF_FIT_ROWS is the store
     # slot of the base's targets; they are taken on the device below
     var y_dev = ROWS and params.y < 0
+    if params.outputs > 1:
+        # audit trees-multi2: a multi-output regressor (XF_W_OUTPUTS): the host float32 targets rows x outputs,
+        # borrowed through this synchronous fit (one upload, each target quantized on the device); one compare per
+        # fit for every other fit
+        if ROWS:
+            raise Error("et_regressor_fit: a multi-output fit takes host rows and host float32 targets")
+        _ = _f32_ptr(params.y)
+        var mctx = process_ctx[_DEVCTX_SLOT]()
+        var mresult = fit_extra_trees_regressor_device_multi(
+            mctx, x, params.y, Int32(n_rows), Int32(n_features), Int32(params.outputs), config,
+            x_addr=x_pointer, x_row_major=ROWMAJOR, tree_start=params.tree_start, weights_addr=params.weights,
+        )
+        mctx.synchronize()
+        times.stop_host("boundary_device_fit_and_context", stamp)
+        return mresult^
     var y = List[Float32]() if y_dev else _copy_f32(params.y, n_rows)
     times.stop_host("boundary_y_list", stamp)
     stamp = times.start()

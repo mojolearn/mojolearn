@@ -25,7 +25,12 @@ from checks.numerics import ftz
 from extratrees.impl.decisiontree.batched_levelalgo.builder import (
     weighted_label_scale_ratio,
     et_weighted_label,
+    ET_MULTI_MAX_ACC,
+    label_scale_exponent,
+    quantize_label_word,
 )
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from extratrees.impl.randomforest.host_forest import (
     fit_classification,
     fit_forest_exact,
@@ -314,6 +319,120 @@ def fit_extra_trees_regressor_host_exact(
     )
     var bound = depth_cap_bound(forest, plan)
     return FitResult(forest^, plan, bound)
+
+
+def fit_extra_trees_regressor_host_multi(
+    x_col_major: List[Float32],
+    y: List[Float32],
+    n_rows: Int32,
+    n_features: Int32,
+    n_targets: Int32,
+    config: ExtraTreesConfig,
+    tree_start: Int = 0,
+    weights: List[Float32] = List[Float32](),
+) raises -> FitResult:
+    """audit trees-multi2: the CPU column of a MULTI-OUTPUT ExtraTreesRegressor (`y` the `n_rows` x `n_targets`
+    float32 targets, row-major), `fit_extra_trees_regressor_device_multi` restated: the weights through
+    `host_quantize_row_weights`; each target's labels (`et_weighted_label(w, y)` weighted, else y) at its own scale,
+    `choose_scale` over that target's blocked magnitude sum (`host_abs_sum_blocked`, the device sum's order) and
+    `quantize_label_word` (the device kernel's body); the scales word for word as `upload_dataset_targets_multi`
+    writes `d_tscales`; then `fit_forest_exact` with `n_out` = targets, whose host arms restate the device's MULTI
+    regression passes (`node_feature_score_host`, `_exact_candidate`'s `multi_reg_gain_per_split`,
+    `set_leaf_predictions_exact_host`). The zero-weight drop is the caller's, as for one target."""
+    var t = Int(n_targets)
+    var n = Int(n_rows)
+    if t < 2 or len(y) != n * t:
+        raise Error("a multi-output ExtraTrees regressor fit needs two or more targets and rows x targets values")
+    if t > ET_MULTI_MAX_ACC:
+        raise Error(
+            "the ExtraTrees builder holds at most " + String(ET_MULTI_MAX_ACC) + " target sums a cell; the fit has "
+            + String(t) + " targets"
+        )
+    var rw = HostRowWeights(False, List[Int32](), Int64(0), Float64(1.0))
+    if len(weights) > 0:
+        rw = host_quantize_row_weights(weights, n, config.min_weight_fraction_leaf)
+    var plan = regressor_plan(config, n_rows, n_features, fold_min_weight=not rw.weighted)
+    var labels_q = List[Int32](length=max(n * t, 1), fill=Int32(0))
+    var scales = List[Float32](length=2 * t, fill=Float32(0))
+    _quantize_targets_host(y, weights, rw.weighted, rw.scale, n, t, labels_q, scales)
+    var labels = List[Float32](length=n, fill=Float32(0.0))
+    var forest = fit_forest_exact(
+        x_col_major,
+        labels,
+        labels_q,
+        n_rows,
+        n_features,
+        n_targets,
+        plan.params,
+        plan.n_trees,
+        config.random_state,
+        False,
+        Float32(1.0),
+        plan.bootstrap,
+        plan.n_sampled_rows,
+        tree_start,
+        rw.q.copy(),
+        rw.min_weight_units,
+        t,
+        1,
+        Int(scales.unsafe_ptr()),
+    )
+    _ = len(scales)  # read through its address by every tree above
+    var bound = depth_cap_bound(forest, plan)
+    return FitResult(forest^, plan, bound)
+
+
+def _quantize_targets_host(
+    y: List[Float32],
+    weights: List[Float32],
+    weighted: Bool,
+    weight_scale: Float64,
+    n: Int,
+    t: Int,
+    mut labels_q: List[Int32],
+    mut scales: List[Float32],
+) raises:
+    """`upload_dataset_targets_multi`'s labels and scales on the host (audit trees-multi2): each target's column of
+    `z` (weighted `et_weighted_label(w, y)`, else y) split over the host workers by rows; per target (a driver loop,
+    a few per fit) its blocked magnitude sum, scale and the leaf scale; then every word quantized with
+    `quantize_label_word`, split over the host workers by rows."""
+    var z = List[Float32](length=max(n * t, 1), fill=Float32(0))
+    var zp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(z.unsafe_ptr()))
+    var yp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(y.unsafe_ptr()))
+    var wp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(weights.unsafe_ptr()))
+    var tasks = host_predict_task_count_work(n, n * t)
+    var chunk = host_predict_chunk(n, tasks)
+
+    def column_task(unit: Int) {imm zp, imm yp, imm wp, imm weighted, imm chunk, imm n, imm t}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # native data loop (one host task's rows)
+            for o in range(t):  # native data loop (one row's targets)
+                var v = yp[i * t + o]
+                if weighted:
+                    v = et_weighted_label(wp[i], v)
+                zp[o * n + i] = v
+
+    host_parallelize(column_task, tasks)
+    var exps = List[Int](length=t, fill=0)
+    for o in range(t):  # driver-loop: over targets (each target's scale from its column's blocked sum)
+        var mag = host_abs_sum_blocked(Int(z.unsafe_ptr()) + o * n * 4, n)
+        var s = choose_scale(mag, n)
+        exps[o] = label_scale_exponent(s)
+        scales[o] = Float32(1.0 / s)
+        var leaf_scale = s
+        if weighted:
+            leaf_scale = weighted_label_scale_ratio(s, weight_scale)
+        scales[t + o] = Float32(1.0 / leaf_scale)
+    var qp = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(labels_q.unsafe_ptr()))
+    var ep = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(exps.unsafe_ptr()))
+
+    def quantize_task(unit: Int) {imm zp, imm qp, imm ep, imm chunk, imm n, imm t}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # native data loop (one host task's rows)
+            for o in range(t):  # native data loop (one row's targets)
+                qp[i * t + o] = quantize_label_word(zp[o * n + i], ep[o])
+
+    host_parallelize(quantize_task, tasks)
+    _ = len(z)  # read through `zp` by the tasks above
+    _ = len(exps)  # read through `ep` by the tasks above
 
 
 def quantize_labels_host(
