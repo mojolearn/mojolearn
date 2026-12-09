@@ -377,9 +377,10 @@ def mojo_text(spec, estimators):
     L = ["# SPDX-License-Identifier: Apache-2.0", "# %s" % HEADER,
          "# Imported by tests/xlang_identity/mojo/run_cases.mojo (built with -I src -I . -I tests/xlang_identity/mojo).", "",
          "from mojo_api.member import Value",
+         "from mojo_api.functions import DigestOf",
          "from mojo_api.estimators_generated import %s" % ", ".join(used),
-         "from xl_io import read_f32, read_i32, put", "",
-         "comptime XL_CASE_COUNT = %d" % len(spec["cases"]), ""]
+         "from xl_io import read_f32, read_i32, put, put_digest", "",
+         "comptime XL_CASE_COUNT = %d" % (len(spec["cases"]) + len(spec.get("digests", []))), ""]
     for c in spec["cases"]:
         cid, est, f = c["id"], c["estimator"], c["fit"]
         params = {p["name"]: p for p in estimators[est]["params"]}
@@ -409,13 +410,44 @@ def mojo_text(spec, estimators):
             L.append("    put(outdir, %s, %s, %s, %s)" % (lit(cid), lit(o["name"]), call, lit(o["dtype"])))
         L.append("")
         L.append("")
+
+    # lane thin3-core (thin3-g3 NEEDS FROM CORE 4): the digest(value) cases (cases.json "digests"), each value built as
+    # the Mojo API's TreeValue and digested in the core; written <id>.digest.bin by xl_io `put_digest`
+    def mojo_tree(node, out):
+        tag, x = next(iter(node.items()))
+        if tag == "int":
+            out.append("    d.tree.integer(%d)" % x)
+        elif tag == "float":
+            out.append("    d.tree.real(%s)" % num(x))
+        elif tag == "bool":
+            out.append("    d.tree.boolean(%s)" % ("True" if x else "False"))
+        elif tag == "none":
+            out.append("    d.tree.none()")
+        elif tag == "text":
+            out.append("    d.tree.text_value(%s)" % " + chr(0) + ".join("String(%s)" % lit(p) for p in x.split("\0")))
+        elif tag in ("list", "tuple"):
+            out.append("    d.tree.%s(%d)" % (tag, len(x)))
+            for v in x:
+                mojo_tree(v, out)
+        else:
+            out.append("    d.tree.dict(%d)" % len(x))
+            for k, v in x:
+                out.append("    d.tree.text_value(String(%s))" % lit(k))
+                mojo_tree(v, out)
+
+    digests = spec.get("digests", [])
+    for d in digests:
+        L += ["def case_%s(cases: String, outdir: String) raises:" % d["id"], "    var d = DigestOf()"]
+        mojo_tree(d["value"], L)
+        L += ["    put_digest(outdir, %s, d^)" % lit(d["id"]), "", ""]
+    every = list(spec["cases"]) + list(digests)
     L.append("def xl_case_id(i: Int) -> String:")
-    for k, c in enumerate(spec["cases"]):
+    for k, c in enumerate(every):
         L.append("    if i == %d:" % k)
         L.append("        return String(%s)" % lit(c["id"]))
     L += ['    return String("")', "", ""]
     L.append("def xl_run_case(i: Int, cases: String, outdir: String) raises:")
-    for k, c in enumerate(spec["cases"]):
+    for k, c in enumerate(every):
         L.append("    if i == %d:" % k)
         L.append("        case_%s(cases, outdir)" % c["id"])
         L.append("        return")
