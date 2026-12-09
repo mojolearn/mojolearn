@@ -83,9 +83,14 @@ centers <- function(model, ...) UseMethod("centers")
     X <- as.matrix(X)
   }
   if (!is.matrix(X)) {
-    if (is.numeric(X) && is.null(dim(X))) {
-      stop(sprintf("%s must be a matrix (rows = samples, columns = features), not a vector; for one feature use matrix(x, ncol = 1)", arg),
-           call. = FALSE)
+    # thin4-g2 (thin3-core rows 23 / D2: MOJOLEARN_FEATURES_VECTOR): a VECTOR X (double, integer or logical, no dim)
+    # goes as R holds it, a rank-1 X (the glue's ml_x: one rank-1 strided descriptor, sized with
+    # MOJOLEARN_FEATURES_VECTOR); the core reads it in the method's vector form (one row or one column) and refuses
+    # it, in its words, for a method that takes none, as Python's 1-D X. (Deleted: R's own refusal of every vector X,
+    # a difference from Python the inventory found.)
+    if ((is.double(X) || is.integer(X) || is.logical(X)) && is.null(dim(X)) && !inherits(X, "integer64") &&
+        !is.factor(X)) {
+      return(X)
     }
     stop(sprintf("%s must be a numeric matrix or a data frame of numeric columns; got %s",
                  arg, paste(class(X), collapse = "/")), call. = FALSE)
@@ -1220,7 +1225,8 @@ is_live <- function(model) {
   } else if (.partial) model$classes else NULL
   model$logical_labels <- logical_labels || (.partial && isTRUE(model$logical_labels))
   model$in_place <- .partial
-  model$n_samples_fit <- if (is.null(X)) NROW(y) else nrow(X)
+  # (thin4-g2: a vector X's rows are the method's form, the core's: NA here)
+  model$n_samples_fit <- if (is.null(X)) NROW(y) else if (is.atomic(X) && is.null(dim(X))) NA_integer_ else nrow(X)
   model$n_features_in <- .Call(C_ml_shape, state)[[1L]]
   model$feature_names <- names_in  # (R's record for naming coefficients; the core keeps and matches them)
   # lane wire-gen (G0 "result_class"): a fitted model is also of Python's results class (GEEResults): its R class

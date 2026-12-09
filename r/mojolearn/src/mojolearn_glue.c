@@ -456,6 +456,25 @@ static const void *ml_x(SEXP X, ml_sparse_counted *sp, int64_t *rows, int64_t *c
         *dtype = MOJOLEARN_LAYOUT_STRIDED;
         return (const void *)d;
     }
+    if ((TYPEOF(X) == REALSXP || ints) && Rf_isNull(dim)) {
+        /* thin4-g2 (thin3-core rows 23, D2): A VECTOR X (R/model.R `.check_x` passes it as R holds it): ONE rank-1
+         * strided descriptor of R's own doubles or int32 (MOJOLEARN_STRIDED_INT_NA), no copy; *rows its length and
+         * *cols MOJOLEARN_FEATURES_VECTOR, so mojolearn_member_output_form sizes it by the method's vector form and
+         * the core refuses it, in its words, for a method that takes none (the call reads the descriptor's shape, not
+         * the words). R_alloc'd for this .Call. */
+        mojolearn_strided *d = (mojolearn_strided *)ml_alloc(1, sizeof(mojolearn_strided));
+        memset(d, 0, sizeof(mojolearn_strided));
+        d->data = ints ? (const void *)(TYPEOF(X) == LGLSXP ? LOGICAL(X) : INTEGER(X)) : (const void *)REAL(X);
+        d->dtype = ints ? MOJOLEARN_DTYPE_I32 : MOJOLEARN_DTYPE_F64;
+        d->flags = ints ? MOJOLEARN_STRIDED_INT_NA : 0;
+        d->rank = 1;
+        d->extent0 = (int64_t)XLENGTH(X);
+        d->stride0 = ints ? (int64_t)sizeof(int) : (int64_t)sizeof(double);
+        *rows = (int64_t)XLENGTH(X);
+        *cols = MOJOLEARN_FEATURES_VECTOR;
+        *dtype = MOJOLEARN_LAYOUT_STRIDED;
+        return (const void *)d;
+    }
     ml_matrix_shape(X, rows, cols);
     if (ints) {
         /* an integer or logical matrix: one rank-2 strided descriptor of R's column-major int32 */
