@@ -1499,11 +1499,34 @@ def _tokenizer_of(v: LmCall, i: Int) raises -> _TokPtr:
     return _TokPtr(unsafe_from_address=t[].heap)
 
 
+def _generating(model_id: Int) raises -> Bool:
+    """A live GenerationStream of model `model_id` that has not finished (the deleted door's lease word, old
+    bindings/causal_operation_owner_door.mojo:309 `causal_model_generating`): one walk of the store's slots under its
+    lock, once per load_state_dict (never on a decode path)."""
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        for index in range(store[].count):  # driver-loop: over the store's states (once per load_state_dict)
+            var at = _SlotPtr(unsafe_from_address=_slot_address(index))
+            if at[].live and at[].kind == LM_CAUSAL_KIND_STREAM and at[].heap != 0:
+                var s = _StreamPtr(unsafe_from_address=at[].heap)
+                if s[].owner == model_id and not s[].done():
+                    return True
+        return False
+    finally:
+        shared_slot_unlock(lock)
+
+
 def _load_state_dict(slot: _SlotPtr, v: LmCall) raises:
     """load_state_dict(state_dict) (`causal_model_load_state_dict_binding` :1265): the arrays in the plan's
     checkpoint_names() order (the C form of the dict, C54 positional), each copied once; the model built anew from
     them and swapped in whole (a refused load leaves the model unchanged); the first load of a CausalLM made by name
-    builds it."""
+    builds it. A model with an unfinished GenerationStream is refused first, in the deleted door's words (old
+    bindings/causal_lm_construct_door.mojo:1296-1297, lane deleted-doors-audit): the stream would decode the new
+    weights over a state the old ones built."""
+    if slot[].heap != 0 and _generating(_ModelPtr(unsafe_from_address=slot[].heap)[].model_id):
+        raise Error("RuntimeError: CausalLM.load_state_dict: the model is generating; load after the generation ends")
     var p = causal_plan_view(slot[].config_text)
     var names = causal_plan_checkpoint_names(p)
     # lane parity29: the block NAMED by the caller (Python's dict of checkpoint name to array, the schema's
