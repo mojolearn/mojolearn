@@ -4314,8 +4314,10 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
             call[].out_cols = call[].x.cols
             return 0
         if asked == XNEIGHBORS_KIND_SCHI2:
-            if call[].param_count != 4:
-                raise Error("member ABI: a SkewedChi2Sampler member takes four parameters")
+            if call[].param_count != 5:
+                # lane fix-classical: five, as its NEW check and the schema's "words": 5 (it said four, so every
+                # by-name fit_transform sizing before a state was refused)
+                raise Error("member ABI: a SkewedChi2Sampler member takes five parameters")
             call[].classes = 0
             call[].out_cols = Int(_F64P(unsafe_from_address=call[].params)[1])
             return 0
