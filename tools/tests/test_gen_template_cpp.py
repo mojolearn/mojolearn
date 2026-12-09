@@ -111,7 +111,11 @@ def test_model_file_words_and_lending_params():
     text = header(e)
     assert "static constexpr bool has_model_file = false;" in text
     assert "void save(const std::string &path) = delete;" in text
-    assert "detail::Pack pack_values(true);" in text
+    # lane thin6-g1 (decided item 7): one line per typed field, its doc on the line; pack() one call over the fields
+    assert "        std::optional<Value> dictionary;  ///< array, default None: D." in text
+    assert ('detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, '
+            '{{"dictionary", &Params::dictionary}}); }') in text
+    assert "pack_values.add(" not in text
     assert 'inline constexpr std::string_view package_version = "0.9.2";' in text
 
 
@@ -120,9 +124,23 @@ def test_construct_input_data_and_kwargs():
     text = header(e)
     assert "explicit Toy(const Input &data, const Params &params = Params())" in text
     # ABI 14 (core-state row 28): the state and its fit on the data in ONE construction call
-    assert ': Model("Toy", params.pack(), {}, data) {' in text
-    assert "Keywords kwargs;" in text and "pack_values.add_all(kwargs);" in text
+    assert ': Model("Toy", params.pack(), {}, data) {}' in text
+    assert "Keywords kwargs;" in text and ", &kwargs); }" in text
     assert "Toy &fit(" not in text
+
+
+def test_fold_bodies_one_line_members():
+    # lane thin6-g1: a one-statement or empty member body on its signature's line, a template head joined; a longer
+    # body, a nested struct and a comment pass as they are
+    lines = ["    /// P.", "    template <class T = float>", "    Matrix<T> predict(const Input &X) {",
+             "        return call_rows<T>(detail::Method{1, 2}, X, {});", "    }", "    explicit Toy(int a) : Model(a) {",
+             "    }", "    Toy &fit(const Input &X) {", "        fit_with(X);", "        return *this;", "    }",
+             "    struct Params {", "        int a;", "    };"]
+    assert cpp.fold_bodies(lines) == [
+        "    /// P.",
+        "    template <class T = float> Matrix<T> predict(const Input &X) { return call_rows<T>(detail::Method{1, 2}, "
+        "X, {}); }",
+        "    explicit Toy(int a) : Model(a) {}"] + lines[7:]
 
 
 def test_function_out_and_array_list():

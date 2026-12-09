@@ -2103,6 +2103,29 @@ private:
     std::vector<std::shared_ptr<mojolearn_strided>> descs_;
 };
 
+/// One field of a generated params struct P (lane thin6-g1, decided item 7): its Python name and the member.
+template <class P>
+struct Field {
+    const char *name;
+    std::optional<Value> P::*member;
+};
+
+/// A generated params struct's pack() as ONE call over its field table (lane thin6-g1, decided item 7: the struct's
+/// fields stay typed, one line each; was one generated `if (field) pack.add(...)` line per field): every set field by
+/// its Python name, in the struct's order, borrowed from `p` (keep it alive for the call); an unset field is not sent.
+/// `kwargs`: a **kwargs class's pass-through keywords, after the fields.
+template <class P>
+Pack pack_fields(const P &p, bool lend, std::initializer_list<Field<P>> fields, const Keywords *kwargs = nullptr) {
+    Pack pack_values(lend);
+    pack_values.reserve(fields.size());
+    for (const Field<P> &f : fields) {  // driver-loop: over the struct's fields (once per construction or call)
+        const std::optional<Value> &v = p.*(f.member);
+        if (v) pack_values.add(f.name, *v);
+    }
+    if (kwargs != nullptr) pack_values.add_all(*kwargs);
+    return pack_values;
+}
+
 /// A call's keywords and its keyword arguments (`extra`), packed once; `lend`: a constructor's or set_params' pack.
 inline Pack pack(const Keywords &keywords, std::initializer_list<Named> extra = {}, bool lend = false) {
     Pack p(lend);
@@ -3082,6 +3105,14 @@ struct AdmitResult {
 /// One estimator's core state, owned (move-only RAII): the destructor frees it (mojolearn_member_free); a moved-from or
 /// reset() model is empty, frees nothing and refuses every call. The generated estimator classes (estimators.hpp)
 /// derive from it; Estimator makes any estimator by its name.
+///
+/// Every generated class (docs once, lane thin6-g1) has: `Params`, the constructor's parameters in Python's names and
+/// order (a field left unset is not sent: the core's default applies); `explicit C(const Params &params = Params())`,
+/// a new unfitted model whose constructor-stage checks run now, the others at fit, as in Python; `python_class`, the
+/// Python class it wraps (a model file is loaded as it: mojolearn::load<C>(path)); where the manifest states it,
+/// `has_model_file` (does the core serve its MODEL FILE, mojolearn_model_save / _load?) and `file_format` (its format
+/// tag, or nullptr); and `explicit C(detail::Adopted)`, a model of a state the core made for the caller (clone<C>(),
+/// mojolearn::load<C>), checked to be of this class.
 class Model {
     // a nested-estimator value shares the buffers this model lent (ABI 11, decision (q))
     friend class Value;

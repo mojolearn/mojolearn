@@ -392,27 +392,20 @@ def params_struct(owner, params, struct, indent, scope, lend=False, kwargs=False
             # ABI 14 (lane adapters2; core-params row 18): the grid is ONE nested value of the construction
             # (grid_value(Grid), or Value::map / Value::list), which the core checks; no grid call after it
             doc += " A grid: grid_value(Grid), or Value::map / Value::list."
-        out.append("%s    /// %s" % (indent, comment(doc)))
-        out.append("%s    std::optional<Value> %s;" % (indent, field))
+        # lane thin6-g1 (decided item 7): ONE line per typed field, its doc on the same line (`///<`, the member's
+        # doc), and pack() one call over the field table (detail::pack_fields; was one `if` line per field)
+        out.append("%s    std::optional<Value> %s;  ///< %s" % (indent, field, comment(doc)))
         # (lane adapters-thin, row 9: a lending pack lends EVERY ARRAY; the "lent" key is the core's, no flag here)
-        packs.append("%s        if (%s) pack_values.add(%s, *%s);" % (indent, field, cstr(p["name"]), field))
+        packs.append("{%s, &%s::%s}" % (cstr(p["name"]), struct, field))
     if kwargs:
         claim("%s::%s" % (scope, struct), names, "kwargs", "the pass-through keywords (\"kwargs\": true)")
-        out.append("%s    /// Any other keyword by its name (Python's **kwargs: alias names pass through to the core, which "
-                   "refuses an unknown one in its words)." % indent)
-        out.append("%s    Keywords kwargs;" % indent)
-        packs.append("%s        pack_values.add_all(kwargs);" % indent)
-    out.append("")
+        out.append("%s    Keywords kwargs;  ///< Any other keyword by its name (Python's **kwargs: alias names pass "
+                   "through to the core, which refuses an unknown one in its words)." % indent)
     out.append("%s    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the "
                "call)%s." % (indent, "; every ARRAY value is LENT (the core decides view or copy): the model holds its "
                              "buffer, shared" if lend else ""))
-    out.append("%s    detail::Pack pack() const {" % indent)
-    out.append("%s        detail::Pack pack_values%s;" % (indent, "(true)" if lend else ""))
-    if packs:
-        out.append("%s        pack_values.reserve(%d);" % (indent, len(packs)))
-    out += packs
-    out.append("%s        return pack_values;" % indent)
-    out.append("%s    }" % indent)
+    out.append("%s    detail::Pack pack() const { return detail::pack_fields<%s>(*this, %s, {%s}%s); }" % (
+        indent, struct, "true" if lend else "false", ", ".join(packs), ", &kwargs" if kwargs else ""))
     out.append("%s};" % indent)
     return out
 
@@ -1538,11 +1531,10 @@ def class_lines(e, top, left_classes=None):
            "(mojolearn::column()).%s%s" % (e["role"], ", ".join(e.get("devices", [])), ", ".join(e.get("modes", [])),
                                            made_by, renamed_note(e["name"], cls))] + table_doc + [
            "class %s : public Model {" % cls,
-           "public:",
-           "    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's "
-           "default applies."]
+           "public:"]
+    # (lane thin6-g1, docs once: the members every class has, Params, the plain constructor, python_class,
+    # has_model_file / file_format and the Adopted constructor, are documented once on Model in mojolearn.hpp)
     out += params_struct(e, e["params"], "Params", "    ", cls, lend=True, kwargs=bool(e.get("kwargs")))
-    out.append("")
     # lane adapt2: a construction whose required named arrays travel only through the construct_with overload (nn3) has
     # no plain constructor (Python's requires them); held arrays (offer.held_arrays) are a Params field bound after NEW
     named_only = any(p.get("required") and reading(p) == "named_arrays" for p in e["params"]) and e.get("construct_with")
@@ -1568,12 +1560,9 @@ def class_lines(e, top, left_classes=None):
         out.append("    explicit %s(const Input &data, const Params &params%s) : %s {" % (
             cls, "" if required else " = Params()", base))
     elif required:
-        out.append("    /// A new unfitted model (its required parameters must be set); the constructor-stage checks "
-                   "run now, the others at fit, as in Python.")
+        out.append("    /// A new unfitted model (its required parameters must be set).")
         out.append("    explicit %s(const Params &params) : %s {" % (cls, base))
     else:
-        out.append("    /// A new unfitted model; the constructor-stage checks run now, the others at fit, as in "
-                   "Python.")
         out.append("    explicit %s(const Params &params = Params()) : %s {" % (cls, base))
     if not named_only:
         for p, _m in held:
@@ -1593,14 +1582,10 @@ def class_lines(e, top, left_classes=None):
                    "params.pack(), %s, Input()) {}" % (cls, arg, cstr(e["name"]), arg))
     # lane A3-CPP (ABI 10): the class's Python name (mojolearn::load<%s>(path)) and a model of a state the core minted
     # (clone<%s>(), a model file's load), checked to be of this class (ABI 11: the class the core answers for the state)
-    out.append("")
-    out.append("    /// The Python class this C++ class wraps (a model file is loaded as it: mojolearn::load<%s>(path))." % cls)
     out.append("    static constexpr const char *python_class = %s;" % cstr(e["name"]))
     if e["model_file"] is not None:
         # W2-GEN T-CR (ABI 11, manifest "model_file" / "model_format"): the core's model file for this class, or none
         fmt = e.get("model_format")
-        out.append("    /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or "
-                   "nullptr.")
         out.append("    static constexpr bool has_model_file = %s;" % ("true" if e.get("model_file") else "false"))
         out.append("    static constexpr const char *file_format = %s;" % (cstr(fmt) if isinstance(fmt, str) and fmt
                                                                           else "nullptr"))
@@ -1610,8 +1595,6 @@ def class_lines(e, top, left_classes=None):
             out.append("    std::vector<unsigned char> save_bytes() = delete;")
             out.append("    void save(const std::string &path) = delete;")
             out.append("    SavedModel save() { return Model::save(); }")
-    out.append("    /// A model of a state the core made for the caller (clone<%s>(), mojolearn::load<%s>), of this class." % (
-        cls, cls))
     out.append("    explicit %s(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }" % cls)
     for ce, method in e.get("cpp_constructors") or []:
         # lane wire-gen (C56): Python's classmethod constructor, made by the ENTRY's name (its own params and checks)
@@ -1675,8 +1658,10 @@ def class_lines(e, top, left_classes=None):
             if left_classes is not None:
                 left_classes.add((e["name"], m["name"]))
             out.append("    // LEFT: %s.%s: %s" % (e["name"], m["name"], comment(why)))
-    for a, form, element in e["cpp_attributes"]:
+    if e["cpp_attributes"]:
         out.append("")
+    for a, form, element in e["cpp_attributes"]:
+        # (lane thin6-g1: the accessors one after another, each its doc and one line: no blank line between them)
         if form == "keyed_states":
             # (the keys' C++ type from the keys attribute's dtype: lane adapters-thin, plan "keyed_states")
             a = dict(a, _keyed_cpp=keyed_state_cpp(a, e.get("attributes") or []))
@@ -1685,6 +1670,40 @@ def class_lines(e, top, left_classes=None):
         except (Refused, KeyError) as why:
             out.append("    // LEFT: %s.%s: %s" % (e["name"], a["name"], comment(why)))
     out.append("};")
+    return fold_bodies(out)
+
+
+#: a class member's signature opening its body, at the class's indent (fold_bodies)
+_MEMBER_OPEN = re.compile(r"^    [^ /].*[^=] \{$")
+_TEMPLATE_HEAD = re.compile(r"^    template <.*>$")
+
+
+def fold_bodies(lines):
+    """THE ONE-LINE MEMBERS (lane thin6-g1, decided item 7): every member function of a generated class whose body is
+    one statement (or empty) is written on its signature's line, `sig { statement }` (`sig {}`), and a `template <...>`
+    head joins the line it heads, as the accessors already were: the same declarations, a third of the lines. A
+    nested struct, a class, an enum or anything at another indent passes as it is."""
+    out, i = [], 0
+    while i < len(lines):
+        line = lines[i]
+        if _TEMPLATE_HEAD.match(line) and i + 1 < len(lines) and lines[i + 1].startswith("    ") \
+                and lines[i + 1][4:5] not in (" ", "/", "") and not lines[i + 1].startswith("    template "):
+            lines = lines[:i] + [line + " " + lines[i + 1][4:]] + lines[i + 2:]
+            continue
+        opens = _MEMBER_OPEN.match(line) and not re.match(r"^    (struct|class|enum|union|namespace)\b", line)
+        if opens and i + 1 < len(lines) and lines[i + 1] == "    }":
+            out.append(line + "}")
+            i += 2
+            continue
+        if opens and i + 2 < len(lines) and lines[i + 2] == "    }":
+            body = lines[i + 1]
+            if body.startswith("        ") and body[8:9] not in (" ", "/", "") and body.endswith(";") \
+                    and body.count("{") == body.count("}"):
+                out.append("%s %s }" % (line, body.strip()))
+                i += 3
+                continue
+        out.append(line)
+        i += 1
     return out
 
 
