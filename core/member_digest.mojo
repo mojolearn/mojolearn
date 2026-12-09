@@ -600,11 +600,11 @@ def _attributes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: Sch
                     raise error^
             if absent:
                 continue
-            var reversed = List[NativeArchiveMember]()
+            var backward = List[NativeArchiveMember]()
             while len(listed) > 0:  # small-loop(the items, moved out from the end: the members are Movable only)
-                reversed.append(listed.pop())
-            while len(reversed) > 0:  # small-loop(back in item order)
-                members.append(reversed.pop())
+                backward.append(listed.pop())
+            while len(backward) > 0:  # small-loop(back in item order)
+                members.append(backward.pop())
             continue
         var attr = SchemaAttributeRead(0)
         try:
