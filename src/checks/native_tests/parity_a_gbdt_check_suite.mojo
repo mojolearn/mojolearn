@@ -37,17 +37,28 @@ is the adapter's mapping, not checked here: plan 6b lists the core texts that lo
            `test_nonfinite_class_weights_refused`)
     27     loss MultiClassOneVsAll under Depthwise: refused naming the loss and the scheme (test_multiclass_ova_surface.py
            `test_ova_remains_symmetric_only`)
+    28-30  max_ctr_complexity 0 refused (">= 1 or None"); 2 with no cat_features refused (read only by the categorical
+           path); 2 with cat_features under Depthwise refused (requires SymmetricTree)
+    31, 32 fold_len_multiplier 3 under boosting_type='Plain' refused (read only by Ordered boosting); 1 refused
+           ("should be greater than 1")
+    33     permutation_count 2 with no cat_features under Plain refused (read only by the categorical path)
 
 Every case builds its own values: independent units across the host cores (`check_cases`).
 """
 from std.math import inf, nan
 from checks.native_tests.testsuite_cases import check_cases, require
-from core.member_schema_types import SchemaValue, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NUMBERS
+from core.member_schema_types import (
+    SchemaValue, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NUMBERS,
+)
 from gbdt.gbdt_schema import (
-    gbdt_store, _learner_defaults, _LOSS, _SUBSAMPLE, _CLASS_WEIGHTS, _CAT, _SCORE, _GROW, _GAIN, _HESSIAN, _FRACTION,
+    gbdt_store, _learner_defaults, _LOSS, _SUBSAMPLE, _CLASS_WEIGHTS, _COMPLEXITY, _BOOSTING, _FOLD_LEN, _PERM_COUNT, _CAT, _SCORE, _GROW, _GAIN, _HESSIAN, _FRACTION,
 )
 
-comptime PARITY_GBDT_CASES = 28
+comptime PARITY_GBDT_CASES = 34
+
+
+def _i(x: Int) -> SchemaValue:
+    return SchemaValue(SCHEMA_VALUE_INT, Float64(x), Int64(x), String(""))
 
 
 def _f(x: Float64) -> SchemaValue:
@@ -145,12 +156,37 @@ def store_case(unit: Int) raises:
     elif unit == 21:
         v[_SUBSAMPLE] = _f(0.5)
         want = String("the default bootstrap_type='Bayesian'")
+    elif unit >= 28:
+        # test_gbdt_catboost_defaults.py `test_max_ctr_complexity_default_is_unset_and_explicit_values_are_checked`,
+        # `test_fold_options_are_ordered_only`
+        if unit == 28:
+            v[_COMPLEXITY] = _i(0)
+            want = String("max_ctr_complexity must be >= 1 or None, got 0")
+        elif unit == 29:
+            v[_COMPLEXITY] = _i(2)
+            want = String("max_ctr_complexity is read only by the categorical path")
+        elif unit == 30:
+            v[_COMPLEXITY] = _i(2)
+            v[_CAT] = _first_column()
+            v[_GROW] = _t("Depthwise")
+            want = String("max_ctr_complexity above 1 requires grow_policy='SymmetricTree'")
+        elif unit == 31:
+            v[_BOOSTING] = _t("Plain")
+            v[_FOLD_LEN] = _f(3.0)
+            want = String("fold_len_multiplier and fold_permutation_block are read only by Ordered boosting")
+        elif unit == 32:
+            v[_FOLD_LEN] = _f(1.0)
+            want = String("fold len multiplier should be greater than 1")
+        else:
+            v[_BOOSTING] = _t("Plain")
+            v[_PERM_COUNT] = _i(2)
+            want = String("permutation_count is read only by the categorical")
     elif unit == 27:
         # MultiClassOneVsAll stays symmetric-only (test_multiclass_ova_surface.py `test_ova_remains_symmetric_only`)
         v[_LOSS] = _t("MultiClassOneVsAll")
         v[_GROW] = _t("Depthwise")
         want = String("Loss=MultiClassOneVsAll;OptimizationScheme=Depthwise")
-    else:
+    elif unit >= 22:
         # class_weights under Logloss (RMSE has no classes): [] refused empty, [1, -1] and [1, inf] refused,
         # [1, 2] admitted; [1, 1] under RMSE refused
         v[_LOSS] = _t("Logloss")
