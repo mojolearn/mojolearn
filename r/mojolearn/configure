@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Finds the core's C API for src/Makevars. Three environment variables, set by
 # whoever runs R CMD INSTALL (see r/README.md):
-#   MOJOLEARN_CAPI_DIR  the directory holding mojolearn_core.h (the repository's capi/)
+#   MOJOLEARN_CAPI_DIR  the directory holding mojolearn_core.h (the repository's src/capi/)
 #   MOJOLEARN_LIB_DIR   the directory holding libmojolearn_core.so (Linux) or .dylib (macOS)
 #   MOJOLEARN_RUNTIME_LIB_DIR  the directory holding the Mojo runtime libraries libmojolearn_core
 #                       links by @rpath (libKGENCompilerRTShared, libAsyncRTMojoBindings): the pixi

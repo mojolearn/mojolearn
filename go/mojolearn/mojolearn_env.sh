@@ -8,7 +8,7 @@
 # the linker through the standard CGO_CFLAGS and CGO_LDFLAGS. This file builds them from the same variables the R
 # package reads, checks each directory, and exports them; a missing one is named and nothing is exported:
 #
-#     MOJOLEARN_CAPI_DIR         the directory of mojolearn_core.h (the repository's capi/)
+#     MOJOLEARN_CAPI_DIR         the directory of mojolearn_core.h (the repository's src/capi/)
 #     MOJOLEARN_LIB_DIR          the directory of libmojolearn_core (.so or .dylib)
 #     MOJOLEARN_RUNTIME_LIB_DIR  the directory of libKGENCompilerRTShared and libAsyncRTMojoBindings, which
 #                                libmojolearn_core finds through the rpaths of the program that loads it
