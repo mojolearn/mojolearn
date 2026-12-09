@@ -1,9 +1,0 @@
-# Known gaps of tools/coverage_four.py, each with its owner or the reason it cannot close (lane cov-audit-all, 2026-12-01).
-# TAB separated: public name, property (fault | lanes | cpu | gpu | digest | * for all), reason.
-# `coverage_four.py --check` fails on a gap not listed here and on a row here that is no longer a gap: the lane that
-# closes a gap deletes its row in the same commit. The coverage round's lanes own the new families (cov-nf-a:
-# randstreams, statespace, seqmc, signal; cov-nf-b: astro, mcrisk, optimize, survx, mixedmodels; cov-nf-c: causal,
-# conformal, bayes, pharmadev; cov-nf-d: chem, geostat, pde, medimg) and the neural side (cov-neural).
-mojolearn.cross_vendor.trainer_state_hash	fault	one-sided, declared (lane verify-new-api, 2026-12-02): the cpu side cannot be faulted through this name because the object it hashes, a ParallelByteLanguageModelTrainer, is a devices= driver whose lane psd-byte-lm runs on the GPU side only (its gpu arm is post090-cross-vendor-trainer-hash); the hasher itself (bindings/cross_vendor_native_door.mojo cross_vendor_state_hash, host image) is faulted on the cpu side through mojolearn.cross_vendor.state_hash by post090-cross-vendor-state-hash on cross-vendor-fold
-mojolearn.importers._program.ImportedProgram	digest	owned by lane cov-neural (coverage round 2026-12-01, the neural family)
-mojolearn.ops.Program	digest	owned by lane cov-neural (coverage round 2026-12-01, the neural family)
