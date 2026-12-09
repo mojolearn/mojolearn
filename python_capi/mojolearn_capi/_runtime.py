@@ -2518,6 +2518,29 @@ def _with_columns(named, input_name, columns):
     return named
 
 
+def _columns_apart(X, y):
+    """X and y given as their columns (`_Columns`) taken apart from the arrays the call passes: (X or None, y or None,
+    X's columns or None, y's columns or None). One isinstance test each. Lane core-audit: one helper for the three call
+    forms (`_fit`, `_apply`, `_named` each held this copy). Layout only."""
+    cols_x = X if isinstance(X, _Columns) else None
+    cols_y = y if isinstance(y, _Columns) else None
+    return (None if cols_x is not None else X), (None if cols_y is not None else y), cols_x, cols_y
+
+
+def _call_values(kw, inputs, cols_x, cols_y, X):
+    """THE NAMED VALUES OF ONE CALL: the method's keywords (`_keywords`), its array-valued inputs (`_with_inputs`),
+    X's and y's columns (`_with_columns`) and X's column names (`_with_feature_names`); None when there is none. Lane
+    core-audit: one helper for the three call forms (`_fit`, `_apply`, `_named` each held this copy). Layout only."""
+    named = _keywords(kw)
+    if inputs:
+        named = _with_inputs(named, inputs)
+    if cols_x is not None:
+        named = _with_columns(named, "X", cols_x)
+    if cols_y is not None:
+        named = _with_columns(named, "y", cols_y)
+    return _with_feature_names(named, X)
+
+
 def _given(defaults, values, specs):
     """The keywords of a call that are not their default object (identity: a keyword not passed is its default)."""
     out = None
@@ -4234,7 +4257,7 @@ class _StateAttribute(_Attribute):
     def __get__(self, obj, cls=None):
         if obj is None:
             return self
-        value = obj._read_state(self.key)
+        value = obj._read_result(self.key)  # (lane core-audit: `_read_state`, an alias of it, deleted)
         d = obj.__dict__
         d[self.name] = value
         d["_cached"].append(self.name)
@@ -4826,7 +4849,7 @@ class _Estimator:
             # nested estimators and of list members.)
             for k in self._param_keys(True):
                 if k not in out:
-                    out[k] = self._param_object(k)
+                    out[k] = self._core_param(k)  # (lane core-audit: `_param_object`, an alias of it, deleted)
         return out
 
     def _param_keys(self, deep):
@@ -4844,11 +4867,6 @@ class _Estimator:
                 _raise("estimator_param_names", rc)
         text = buf.raw[:length.value].decode("utf-8")
         return text.split("\x1f") if text else []
-
-    def _param_object(self, key):
-        """A deep parameter's value: the core's (`_core_param`: a state handle answered as the Python estimator it
-        was given as). Layout only."""
-        return self._core_param(key)
 
     def set_params(self, **params):
         """Set the estimator's parameters (scikit-learn's set_params).
@@ -5104,11 +5122,7 @@ class _Estimator:
             # eval_set, group_id, pairs, ...) travel in the call's array block, the rest as keywords
             return self._fit_keyword_arrays(slot, X, y, w, kw)
         # audit runtime-decisions: X or y given as its columns (`_Columns`) goes as named arrays the core stacks
-        cols_x, cols_y = None, None
-        if isinstance(X, _Columns):
-            cols_x, X = X, None
-        if isinstance(y, _Columns):
-            cols_y, y = y, None
+        X, y, cols_x, cols_y = _columns_apart(X, y)
         x = _NO_IN if (X is None and (cols_x is not None or not slot.inputs & _IN["X"])) else _x_in(
             X, x3=slot.inputs & _IN["x3"], xdtype=slot.xdtype)
         # ABI 14 (core-labels-out row 4): y AS THE CALLER HOLDS IT, classes MOJOLEARN_CLASSES_GIVEN: the core routes it by
@@ -5120,16 +5134,8 @@ class _Estimator:
         # says its rank itself)
         y_word = ya.dtype | (LAYOUT_Y_MATRIX if ya.ndim == 2 and not ya.dtype & LAYOUT_STRIDED else 0)
         wa = _NO_IN if w is None else _weights_in(w)
-        named = _keywords(kw)
-        if inputs:
-            named = _with_inputs(named, inputs)
-        if cols_x is not None:
-            named = _with_columns(named, "X", cols_x)
-        if cols_y is not None:
-            named = _with_columns(named, "y", cols_y)
         # adapters3 (wire6 W6-1): X's column names as the reserved "feature_names_in" (none: the core forgets old ones)
-        named = _with_feature_names(named, X)
-        named = named or _EMPTY
+        named = _call_values(kw, inputs, cols_x, cols_y, X) or _EMPTY
         n, keys, kinds, numbers, integers, texts, tuples, _h, keep = named.c()
         steps = x.steps << X_STEPS_SHIFT  # MOJOLEARN_X_STEPS(t) for X of rank 3, 0 for a matrix
         # (adapters3, wire6 W6-2: a partial step asks for its warnings by MOJOLEARN_CALL_NOTICES; lane old-python-core
@@ -5157,11 +5163,7 @@ class _Estimator:
                                  dst_cols, dst_dtype, n, keys, kinds, numbers, integers, texts, tuples)
                 if rc and rc != NOTICED:
                     _raise("fit", rc)
-            d["_fitted"] = True
-            d.pop("_out_names", None)  # lane adapters-thin: set_output's column names are read again after a fit
-            for name in d["_cached"]:
-                d.pop(name, None)
-            d["_cached"] = []
+            self._fit_done()
             # (wire6 W6-2: rc MOJOLEARN_NOTICED is success with warnings to read, the partial step's channel)
             noticed = bool(d["_mask"] & CAN_NOTICES) or rc == NOTICED
             if noticed:
@@ -5170,6 +5172,17 @@ class _Estimator:
             for text, category in found:
                 warnings.warn(text, category, stacklevel=3)
         return self if out is None else out
+
+    def _fit_done(self):
+        """A fit ran on this state: fitted, every cached fitted attribute and set_output's column names read again at
+        their next read. Called under the estimator's lock. Lane core-audit: one helper for the four fit forms (`_fit`,
+        `_named`, `_fit_keyword_arrays`, `_fit_arrays` each held this copy)."""
+        d = self.__dict__
+        d["_fitted"] = True
+        d.pop("_out_names", None)  # lane adapters-thin: set_output's column names are read again after a fit
+        for name in d["_cached"]:
+            d.pop(name, None)
+        d["_cached"] = []
 
     def _output_form(self, h, op, flags, rows, cols, ya, x=None):
         """ABI 14 (core-labels-out W2): mojolearn_member_output_form, the core's presented form of an output: [rows,
@@ -5308,11 +5321,7 @@ class _Estimator:
             return self._named(slot, X, None, w, kw, inputs)
         # audit runtime-decisions: X given as its columns (`_Columns`: NonlinearMixedEffects.predict(ID, TIME)) goes as
         # named arrays the core stacks; the call's rows for the output's sizing are a column's length (a shape read)
-        cols_x, cols_y = None, None
-        if isinstance(X, _Columns):
-            cols_x, X = X, None
-        if isinstance(y, _Columns):
-            cols_y, y = y, None
+        X, y, cols_x, cols_y = _columns_apart(X, y)
         x = _NO_IN if cols_x is not None else self._call_x(slot, X)
         ya = _NO_IN if cols_y is not None else self._call_y(slot, y)
         block = None
@@ -5320,14 +5329,7 @@ class _Estimator:
             # lane parity29: a rows method's keyword ARRAYS (Sequential.predict's lengths, graph) go in the call's
             # array block by name beside X; the other keywords stay named values
             kw, block = _keyword_array_block(slot, kw)
-        named = _keywords(kw)
-        if inputs:
-            named = _with_inputs(named, inputs)
-        if cols_x is not None:
-            named = _with_columns(named, "X", cols_x)
-        if cols_y is not None:
-            named = _with_columns(named, "y", cols_y)
-        named = _with_feature_names(named, X)  # (adapters3, wire6 W6-1: the core checks them against the fit's)
+        named = _call_values(kw, inputs, cols_x, cols_y, X)  # (wire6 W6-1: the core checks X's names against the fit's)
         if slot.output == _OUT["scalar"]:
             wa = _NO_IN if w is None else _weights_in(w)
             value = c_double(0.0)
@@ -5372,11 +5374,7 @@ class _Estimator:
         d = self.__dict__
         fit = slot.op == OP_FIT
         # audit runtime-decisions: X or y given as its columns (`_Columns`) goes as named arrays the core stacks
-        cols_x, cols_y = None, None
-        if isinstance(X, _Columns):
-            cols_x, X = X, None
-        if isinstance(y, _Columns):
-            cols_y, y = y, None
+        X, y, cols_x, cols_y = _columns_apart(X, y)
         # lane thin3-core (row 31): a ragged X's items go as the call's ARRAY LIST (the core joins them, y their
         # lengths: core/member_call_forms.mojo `member_call_ragged`); one isinstance test for every other call
         block = (0, None, None, None, None, None, ())
@@ -5387,19 +5385,8 @@ class _Estimator:
         x = _NO_IN if (cols_x is not None or ragged) else self._call_x(slot, X)
         ya = _NO_IN if y is None or not slot.takes_y else _y_in(y)  # as the caller holds it (the core routes it)
         wa = _NO_IN if w is None else _weights_in(w)
-        named = _keywords(kw)
-        if inputs:
-            named = _with_inputs(named, inputs)
-        if cols_x is not None:
-            named = _with_columns(named, "X", cols_x)
-        if cols_y is not None:
-            named = _with_columns(named, "y", cols_y)
-        named = _with_feature_names(named, X)  # (adapters3, wire6 W6-1)
-        if named is None:
-            n, keys, kinds, numbers, integers, texts, tuples, handles, keep = 0, None, None, None, None, None, None, \
-                None, None
-        else:
-            n, keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
+        named = _call_values(kw, inputs, cols_x, cols_y, X)  # (adapters3, wire6 W6-1)
+        n, keys, kinds, numbers, integers, texts, tuples, handles, keep = (named or _EMPTY).c()
         value = c_double(0.0)
         result = c_int64(0)
         found = None
@@ -5437,11 +5424,7 @@ class _Estimator:
                 if result.value:
                     _result_free(result.value)
             if fit:
-                d["_fitted"] = True
-                d.pop("_out_names", None)  # lane adapters-thin: set_output's names are read again after a fit
-                for name in d["_cached"]:
-                    d.pop(name, None)
-                d["_cached"] = []
+                self._fit_done()
             if d["_mask"] & CAN_NOTICES or rc == NOTICED:
                 found = self._notices(h)
         for message, category in notes:
@@ -5645,12 +5628,7 @@ class _Estimator:
         """A method with a declared array block that is no admission (nn3's load_state_dict; the constructor's named
         arrays, `construct_with`): its keywords by name, its arrays as the block."""
         _usable(slot)
-        named = _keywords(kw)
-        if named is None:
-            n, keys, kinds, numbers, integers, texts, tuples, handles, keep = 0, None, None, None, None, None, None, \
-                None, None
-        else:
-            n, keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
+        n, keys, kinds, numbers, integers, texts, tuples, handles, keep = (_keywords(kw) or _EMPTY).c()
         return self._block_call(slot, n, kinds, numbers, integers, texts, tuples, handles, arrays, keep,
                                 keywords=keys)
 
@@ -5704,11 +5682,7 @@ class _Estimator:
             text = _text_of_error("call_named", rc) if rc and rc != NOTICED else None
             if text is not None:
                 raise _exception(text)
-            d["_fitted"] = True
-            d.pop("_out_names", None)  # lane adapters-thin: set_output's column names are read again after a fit
-            for name in d["_cached"]:
-                d.pop(name, None)
-            d["_cached"] = []
+            self._fit_done()
             self._warn_noticed(h, rc, 4)  # (wire6 W6-2; the user's line: here <- _fit <- fit)
         del akeep, keep
         return self
@@ -5730,11 +5704,7 @@ class _Estimator:
                 _result_free(result.value)
             if text is not None:
                 raise _exception(text)
-            d["_fitted"] = True
-            d.pop("_out_names", None)  # lane adapters-thin: set_output's column names are read again after a fit
-            for name in d["_cached"]:
-                d.pop(name, None)
-            d["_cached"] = []
+            self._fit_done()
             self._warn_noticed(h, rc, 3)  # (wire6 W6-2; the user's line: here <- the method)
         del akeep
         return self
@@ -5780,12 +5750,7 @@ class _Estimator:
         SparseOutput."""
         X = _sparse_native(X)  # (F14) a BSR / DIA / DOK / LIL X as its own CSR, once: the result takes CSR's class
         x = _x_in(X)
-        named = _keywords(kw)
-        if named is None:
-            n, keys, kinds, numbers, integers, texts, tuples, handles, keep = 0, None, None, None, None, None, None, \
-                None, None
-        else:
-            n, keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
+        n, keys, kinds, numbers, integers, texts, tuples, handles, keep = (_keywords(kw) or _EMPTY).c()
         d = self.__dict__
         value = c_double(0.0)
         result = c_int64(0)
@@ -5964,7 +5929,7 @@ class _Estimator:
                     _raise("attribute_shape_n", rc)
                 ext = tuple(full[j] for j in range(rk.value))
             if kind in (_W["PRESENT_STATE"], _W["PRESENT_STATES"]):
-                return self._read_state(key)
+                return self._read_result(key)
             if kind == PRESENT_RESULT:
                 # lane adapters-thin (rows 3-5): a container (tuple / list / rows / csr) the core writes nested
                 return self._read_result(key)
@@ -6031,13 +5996,6 @@ class _Estimator:
             return self._read_present(h, key, i, _W["PRESENT_TEXTS"], (r, c), code)
         return self._read_present(h, key, i, _W["PRESENT_ARRAY"], tuple(ext[:max(rank.value, 0)]), code)
 
-    def _read_state(self, key):
-        """A HANDLE-VALUED attribute (ABI 10 mojolearn_estimator_result; ABI 11 mojolearn_estimator_class): each
-        state handle the RESULT gives (field `key`: rank 0 one handle, rank 1 one per item; field "family" each
-        state's family) wrapped in ITS class; the RESULT freed. Every handle is a new state: one the wrapping did not
-        take is freed here, never leaked."""
-        return self._read_result(key)
-
     def _read_result(self, key):
         """A RESULT attribute (mojolearn_estimator_result) laid out by the form the core DECLARES in it (ABI 14,
         core-labels-out row 24: "@form", "@handles", "@names"): VALUE the field named as the attribute; FIELDS a dict of
@@ -6054,7 +6012,6 @@ class _Estimator:
         if text is not None:
             raise _exception(text)
         handles = families = names = None
-        rank = 0
         try:
             # lane adapters-thin (rows 3-5, 11-15): the form by mojolearn_result_form; a value, a mapping, a nested
             # container (tuple / list / rows) or a CSR record by the one nested reader; only the state forms below
@@ -6062,9 +6019,10 @@ class _Estimator:
             form = read[0]
             if form not in (_W["RESULT_FORM_STATE"], _W["RESULT_FORM_STATES"], _W["RESULT_FORM_NAMED_STATES"]):
                 return _result_value(result.value, read)  # (thin-core audit: the form asked once)
-            hkey = str(_result_field(result.value, "@handles")[0]).encode("utf-8")
-            rank, handles = _result_int64s(result.value, hkey)
-            _r, families = _result_int64s(result.value, b"family")
+            # (lane core-audit: the one field reader `_result_field`, its int64 words as Python ints; `_result_int64s`,
+            # a second reader of the same field, deleted)
+            handles = _ints_of(_result_field(result.value, str(_result_field(result.value, "@handles")[0])))
+            families = _ints_of(_result_field(result.value, "family"))
             if form == _W["RESULT_FORM_NAMED_STATES"]:
                 names = [str(v) for v in _result_field(result.value, str(_result_field(result.value, "@names")[0]))]
         except BaseException:
@@ -7173,24 +7131,8 @@ def _verify_columns(coverage, flags, fields):
         _result_free(result.value)
 
 
-def _result_int64s(result, key):
-    """(rank, the int64 elements) of a RESULT field (a handle-valued attribute's handles and families)."""
-    rank = c_int64(0)
-    shape = (c_int64 * RANK_MAX)()
-    rc = _result_shape(result, key, byref(rank), shape)
-    if rc:
-        _raise("result_shape", rc)
-    n = 1
-    for j in range(rank.value):
-        n *= shape[j]
-    buf = (c_int64 * max(n, 1))()
-    rows, cols, dtype = c_int64(), c_int64(), c_int64()
-    if n:
-        rc = _result_get(result, key, ctypes.addressof(buf), n * 8, DTYPE_I64, byref(rows), byref(cols),
-                         byref(dtype))
-        if rc:
-            _raise("result_get", rc)
-    return rank.value, list(buf[:n])
+# (Deleted, lane core-audit: `_result_int64s`, a second reader of a RESULT field's int64 words; `_read_result` reads the
+# handles through `_result_field`, the one field reader.)
 
 
 def _nested_output(result, name):
