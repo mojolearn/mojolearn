@@ -59,6 +59,9 @@
 #   unicode   tools/tokenizer/gen_unicode_table.sh --check   count = '-' (the tokenizer's class table text hashes to its
 #             pin and every generated Unicode table present is what its generator writes; writes nothing; lane
 #             src-no-python)
+#   mathlint  tools/identity_math_lint.py   count = MATHLINT FAIL lines (a raw std.math call or a float-exponent `**`
+#             under src/ outside checks/numerics.mojo's seams and the allow list tools/identity_math_lint_allow.txt,
+#             a stale or malformed allow line; lane mathlint, 2026-12-09)
 set -u
 
 if [ $# -ne 1 ]; then
@@ -70,7 +73,7 @@ logdir=$(cd "$1" && pwd)
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root" || exit 2
 
-names=(pyfree imports names hand adapter core capi pypi schema formats layering versions guards pipes srconly unicode)
+names=(pyfree imports names hand adapter core capi pypi schema formats layering versions guards pipes srconly unicode mathlint)
 script_of() {
     # no associative arrays: macOS /bin/bash is 3.2
     case $1 in
@@ -90,6 +93,7 @@ script_of() {
         pipes) echo tools/ops/check_pipefail_pipes.py ;;
         srconly) echo tools/ops/check_src_mojo_only.py ;;
         unicode) echo tools/tokenizer/gen_unicode_table.sh ;;
+        mathlint) echo tools/identity_math_lint.py ;;
     esac
 }
 imports_base=tools/ops/check_imports_defined.base.txt
@@ -115,6 +119,7 @@ run_one() {
         pipes) python3 tools/ops/check_pipefail_pipes.py ;;
         srconly) python3 tools/ops/check_src_mojo_only.py ;;
         unicode) sh tools/tokenizer/gen_unicode_table.sh --check ;;
+        mathlint) python3 tools/identity_math_lint.py ;;
     esac > "$log" 2>&1
     rc=$?
     echo "$rc" > "$logdir/$name.rc"
@@ -160,6 +165,7 @@ for name in "${names[@]}"; do
         pypi) count=$(grep -c '^  ' "$log") ;;
         pipes) count=$(grep -c '^PIPEFAIL ' "$log") ;;
         srconly) count=$(grep -c '^SRC_NOT_MOJO ' "$log") ;;
+        mathlint) count=$(grep -c '^MATHLINT FAIL ' "$log") ;;
         # a SKIP (no Python with the pinned unicodedata) is shown, never read as a pass
         unicode) if grep '^SKIP ' "$log" > /dev/null; then extra=" SKIPPED(nothing-compared)"; fi ;;
     esac
