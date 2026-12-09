@@ -14,7 +14,7 @@ from astro.astro_fn_entry import astro_fn_entry_v1, ASTRO_FN_ABI, ASTRO_FN_OPERA
 from astro.host.native import astro_native_v1 as astro_table_host_v1
 from astro.native import astro_native_v1 as astro_table_device_v1
 # pde (core/pde_fn_entry.mojo; the family tables pde/host/native_entry.mojo and pde/native_entry.mojo)
-from core.pde_fn_entry import pde_fn_entry_v1, PDE_FN_ABI, PDE_FN_OPERATION_COUNT
+from pde.pde_fn_entry import pde_fn_entry_v1, PDE_FN_ABI, PDE_FN_OPERATION_COUNT
 from pde.host.native_entry import pde_host_native_v1
 from pde.native_entry import pde_native_v1
 # portfolio (core/portfolio_fn_entry.mojo; the family tables portfolio/host/native.mojo and portfolio/native.mojo)

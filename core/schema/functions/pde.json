@@ -6,7 +6,7 @@
     {
       "name": "heat", "python": "bindings/mojolearn/pde.py", "doc": "The heat equation u_t = diffusivity * laplacian(u) by finite differences (explicit, or implicit by Jacobi or conjugate-gradient iterations).",
       "signature": ["u0", "*", "diffusivity", "dt", "steps", "dx", "bc", "bc_value", "method", "iterations", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.pde.functions.v1", "operation": 1, "host": "core/pde_fn_entry.mojo pde_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 36, "floats": 11}, "entry_result": true,
+      "entry": {"table": "mojolearn.pde.functions.v1", "operation": 1, "host": "pde/pde_fn_entry.mojo pde_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 36, "floats": 11}, "entry_result": true,
       "texts": [{"param": "bc", "address": 6, "length": {"int": 31}}, {"param": "method", "address": 7, "length": {"int": 32}}],
       "aux_counts": [{"address": 4, "count": {"int": 29}}],
       "arrays": [
@@ -29,7 +29,7 @@
     {
       "name": "advection", "python": "bindings/mojolearn/pde.py", "doc": "The linear advection equation u_t + velocity . grad(u) = 0 by finite differences (upwind or Lax-Wendroff).",
       "signature": ["u0", "velocity", "*", "dt", "steps", "dx", "bc", "bc_value", "scheme", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.pde.functions.v1", "operation": 2, "host": "core/pde_fn_entry.mojo pde_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 36, "floats": 11}, "entry_result": true,
+      "entry": {"table": "mojolearn.pde.functions.v1", "operation": 2, "host": "pde/pde_fn_entry.mojo pde_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 36, "floats": 11}, "entry_result": true,
       "texts": [{"param": "bc", "address": 6, "length": {"int": 31}}, {"param": "scheme", "address": 7, "length": {"int": 32}}],
       "aux_counts": [{"address": 4, "count": {"int": 29}}, {"address": 5, "count": {"int": 30}}],
       "arrays": [
@@ -51,7 +51,7 @@
     {
       "name": "wave", "python": "bindings/mojolearn/pde.py", "doc": "The wave equation u_tt = speed**2 * laplacian(u) by the leapfrog scheme.",
       "signature": ["u0", "*", "speed", "dt", "steps", "dx", "v0", "bc", "bc_value", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.pde.functions.v1", "operation": 3, "host": "core/pde_fn_entry.mojo pde_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 36, "floats": 11}, "entry_result": true,
+      "entry": {"table": "mojolearn.pde.functions.v1", "operation": 3, "host": "pde/pde_fn_entry.mojo pde_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 36, "floats": 11}, "entry_result": true,
       "texts": [{"param": "bc", "address": 6, "length": {"int": 31}}],
       "aux_counts": [{"address": 4, "count": {"int": 29}}],
       "arrays": [
@@ -73,7 +73,7 @@
     {
       "name": "shallow_water", "python": "bindings/mojolearn/pde.py", "doc": "The 2-D shallow-water equations by a finite-volume scheme (Rusanov's flux), fixed or adaptive time step.",
       "signature": ["h", "hu", "hv", "*", "steps", "dt", "cfl", "dx", "dy", "grav", "bc", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.pde.functions.v1", "operation": 4, "host": "core/pde_fn_entry.mojo pde_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 36, "floats": 11}, "entry_result": true,
+      "entry": {"table": "mojolearn.pde.functions.v1", "operation": 4, "host": "pde/pde_fn_entry.mojo pde_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 36, "floats": 11}, "entry_result": true,
       "texts": [{"param": "bc", "address": 6, "length": {"int": 31}}],
       "arrays": [
         {"name": "h", "role": "field", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 3}},
@@ -101,7 +101,7 @@
     {
       "name": "spectral_poisson", "python": "bindings/mojolearn/pde.py", "doc": "Poisson's equation laplacian(u) = f on the periodic box by the discrete Fourier transform (the zero-mean solution).",
       "signature": ["f", "*", "length", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.pde.functions.v1", "operation": 5, "host": "core/pde_fn_entry.mojo pde_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 36, "floats": 11}, "entry_result": true,
+      "entry": {"table": "mojolearn.pde.functions.v1", "operation": 5, "host": "pde/pde_fn_entry.mojo pde_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 36, "floats": 11}, "entry_result": true,
       "aux_counts": [{"address": 4, "count": {"int": 29}}],
       "arrays": [
         {"name": "f", "role": "field", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 3}}
@@ -116,7 +116,7 @@
     {
       "name": "spectral_heat", "python": "bindings/mojolearn/pde.py", "doc": "The heat equation on the periodic box, exact in time: each Fourier mode decays by exp(-diffusivity |k|^2 t).",
       "signature": ["u0", "*", "diffusivity", "t", "length", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.pde.functions.v1", "operation": 6, "host": "core/pde_fn_entry.mojo pde_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 36, "floats": 11}, "entry_result": true,
+      "entry": {"table": "mojolearn.pde.functions.v1", "operation": 6, "host": "pde/pde_fn_entry.mojo pde_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 36, "floats": 11}, "entry_result": true,
       "aux_counts": [{"address": 4, "count": {"int": 29}}],
       "arrays": [
         {"name": "u0", "role": "field", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 3}}
@@ -133,7 +133,7 @@
     {
       "name": "spectral_burgers", "python": "bindings/mojolearn/pde.py", "doc": "The viscous Burgers equation u_t + u u_x = viscosity u_xx on the periodic line, pseudo-spectral and dealiased by the two-thirds rule.",
       "signature": ["u0", "*", "viscosity", "dt", "steps", "length", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.pde.functions.v1", "operation": 7, "host": "core/pde_fn_entry.mojo pde_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 36, "floats": 11}, "entry_result": true,
+      "entry": {"table": "mojolearn.pde.functions.v1", "operation": 7, "host": "pde/pde_fn_entry.mojo pde_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 36, "floats": 11}, "entry_result": true,
       "arrays": [
         {"name": "u0", "role": "field", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 3}}
       ],
