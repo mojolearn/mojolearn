@@ -1,0 +1,12 @@
+diff --git a/core/archive_member_module.mojo b/core/archive_member_module.mojo
+--- a/core/archive_member_module.mojo
++++ b/core/archive_member_module.mojo
+@@ -511,7 +511,7 @@ def _save_deliver(plan: MemberPlan, record: MemberSchemaRecord, state: Int, est: String,
+             var n = field.count() * 4
+             var bytes = List[UInt8](length=n, fill=0)
+             if n > 0:
+-                unsafe_memcpy(dest=bytes.unsafe_ptr(), src=field.data.unsafe_ptr(), count=n)
++                unsafe_memcpy(dest=bytes.unsafe_ptr(), src=field.data.unsafe_ptr(), count=n - 4)  # SABOTAGE fa-module-deliver-short (lane fault-arms, 2026-12-09): a GCNConv / SAGEConv tensor's last float32 word is saved as 0
+             arrays.append(archive_owned(_numbered("w_", j), String("<f4"), shape^, 4, bytes^))
+             names.append(field.name.copy())
+         _ = len(kept)

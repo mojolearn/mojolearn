@@ -1,0 +1,12 @@
+diff --git a/core/archive_member_module.mojo b/core/archive_member_module.mojo
+--- a/core/archive_member_module.mojo
++++ b/core/archive_member_module.mojo
+@@ -389,6 +389,8 @@ def _view_bytes(view: MemberMatrix) -> List[UInt8]:
+         var at = view.data + (view.offset + r) * stride * width
+         unsafe_memcpy(dest=bytes.unsafe_ptr() + r * row_bytes,
+             src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=at), count=row_bytes)
++    if len(bytes) > 0:  # SABOTAGE fa-module-block-last-byte (lane fault-arms, 2026-12-09): the last byte of every saved block flipped
++        bytes[len(bytes) - 1] ^= UInt8(1)
+     return bytes^
+ 
+ 

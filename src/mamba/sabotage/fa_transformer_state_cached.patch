@@ -1,0 +1,12 @@
+diff --git a/mamba/nn_block_member.mojo b/mamba/nn_block_member.mojo
+--- a/mamba/nn_block_member.mojo
++++ b/mamba/nn_block_member.mojo
+@@ -2515,7 +2515,7 @@ def _new_state_record(kind: Int, words: Int, count: Int) raises -> NNBlockSlot:
+         st.n_kv_heads = Int(w[2])
+         st.head_dim = Int(w[3])
+         st.max_tokens = Int(w[4])
+-        st.cached = Int(w[5])
++        st.cached = Int(w[5]) + 1  # SABOTAGE fa-transformer-state-cached (lane fault-arms, 2026-12-09): a TransformerState made from arrays holds one cached position more than given
+         st.window = Int(w[6])
+         if (st.batch < 1 or st.n_kv_heads < 1 or st.head_dim < 1 or st.max_tokens < 1 or st.cached < 0
+                 or st.cached > st.max_tokens or st.window < 0):

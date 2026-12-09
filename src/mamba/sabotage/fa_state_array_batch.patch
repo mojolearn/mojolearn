@@ -1,0 +1,12 @@
+diff --git a/mamba/nn_block_member.mojo b/mamba/nn_block_member.mojo
+--- a/mamba/nn_block_member.mojo
++++ b/mamba/nn_block_member.mojo
+@@ -1237,7 +1237,7 @@ def _check_state(blk: _SlotPtr, st: _SlotPtr) raises:
+         if per_row <= 0 or given < per_row or given % per_row != 0:
+             raise Error("CausalLM: " + _piece_names(kind)[0] + " has " + String(given) + " elements, a multiple of "
+                         + String(per_row) + " for this block")
+-        st[].batch = given // per_row
++        st[].batch = given // per_row - 1  # SABOTAGE fa-state-array-batch (lane fault-arms, 2026-12-09): a Mamba state made from arrays takes one sequence fewer
+     var counts = _piece_counts(blk[], st[].batch, st[].max_tokens)
+     for i in range(len(counts)):  # small-loop(a state's pieces)
+         if st[].piece_len(i) != counts[i]:
