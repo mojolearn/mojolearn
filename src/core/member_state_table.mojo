@@ -23,7 +23,7 @@ the labels were three process-wide stores (`MojolearnMemberSchemaStatesV2`, `Moj
 `member_state_at` read below reaches it: no lock, no scan, no copy. A fit writes what it changed into the entry
 (`MemberSchemaRecord.keep_fit`), an import forgets the fit (`forget_fit`), release drops the record.
 
-THE STORE: one process-wide named slot (`MojolearnMemberStateTableV15`, core/shared_slot.mojo) of fixed chunks of 256
+THE STORE: one process-wide named slot (`MojolearnMemberStateTableV16`, core/shared_slot.mojo) of fixed chunks of 256
 entries that never move (the member stores' form: hdbscan/hdbscan_member.mojo "a process-wide store of fixed chunks"),
 found through `addresses`, a list of _CHUNKS chunk addresses sized once at creation and never grown, so a reader takes
 no lock: the slot index picks the chunk word, the entry is compared by generation and family. One lock word, taken
@@ -46,6 +46,7 @@ from core.member_families import member_family_name
 from core.member_route_rule import MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE
 from core.member_schema_state import MemberSchemaRecord
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.process_lock import process_lock_at
 
 #: THIS LIBRARY'S WORD (ABI 9, lane P3-W1): (device * 4 + vendor) * 2 + mode, the plan table's section form
 #: (core/function_route.mojo `_PLANS_SECTION`). Kept in each entry at mint, so a caller that holds a handle of ANY
@@ -86,9 +87,13 @@ struct MemberStateEntry(Copyable, Movable, Defaultable):
     # outputs (0, the core's; 1 for a 1-based language: Julia, R), set once by mojolearn_estimator_index_base and added
     # by the core where it writes an attribute, method output or RESULT field the schema marks "positions"
     var index_base: Int
+    # lane dev-cpu-audit (wave 6 decision 5, lane lock-core's design): the process lock's address, resolved once at
+    # mint (core/process_lock.mojo); every C call naming the state holds it unless its live mask carries GIL_FREE
+    var process_lock: Int
 
     def __init__(out self):
         self.index_base = 0
+        self.process_lock = 0
         self.generation = 0
         self.live = False
         self.family = -1
@@ -139,7 +144,7 @@ struct MemberStateTable(Defaultable, Movable):
 # V12 (lane wiring-core, 2026-12-08): the entry gained `index_base`; name and version move together
 # V13 (merges of 2026-12-09: lanes doors-device, doors-meta, runtime-decisions and their audits changed the record /
 # plan layouts the entry holds); name and version move together
-comptime _TABLE = SharedSlot[MemberStateTable, "MojolearnMemberStateTableV15", 15]  # V15: the layout moved in the closing adapter pass (thin5 lanes; check_hand_numbers); V14: MemberPlan gained call_options, cw_given and the lent words (lane nested-meta, 2026-12-09)
+comptime _TABLE = SharedSlot[MemberStateTable, "MojolearnMemberStateTableV16", 16]  # V16: the entry gained `process_lock` (lane dev-cpu-audit, 2026-12-09); V15: the layout moved in the closing adapter pass (thin5 lanes; check_hand_numbers); V14: MemberPlan gained call_options, cw_given and the lent words (lane nested-meta, 2026-12-09)
 comptime MemberStatePtr = MutPointer[MemberStateEntry, MutUntrackedOrigin]
 
 
@@ -152,6 +157,7 @@ def member_state_mint(var plan: MemberPlan, state: Int, var record: MemberSchema
     """Keep `plan`, the member's `state` word and its `record` in a free slot and return its C handle. Once per
     construction."""
     var table = _TABLE.get_or_create_ptr()
+    var plock = process_lock_at()  # once per construction, outside the table's lock (one named-slot fetch)
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].lock.unsafe_ptr())
     shared_slot_lock(lock)
     try:
@@ -182,6 +188,7 @@ def member_state_mint(var plan: MemberPlan, state: Int, var record: MemberSchema
         entry[].free_pending = False
         entry[].held = List[Int]()
         entry[].index_base = 0  # lane wiring-core: positions count from 0 until the adapter says 1
+        entry[].process_lock = plock
         entry[].live = True
         return entry[].generation * _INDEX_SPAN + index + 1
     finally:
