@@ -36,8 +36,8 @@ EVERY OPERATION IN ONE ORDER (signal/sig_body.mojo's rules): every product the p
 flushed (`ftz`), sums over tapers ascending, divisions `identical_div`. Float32 words: MNE computes in float64; the
 fixtures' tolerance says so.
 """
-from std.math import sqrt
 from checks.numerics import ftz, identical_div
+from core.d64_words import dsqrt64  # the owned float64 sqrt (lane mathlint, 2026-12-09)
 from signal.sig_body import SigPtr, sig_mul
 
 #: MNE's adaptive convergence threshold on max_f mean_k err^2
@@ -378,6 +378,7 @@ def mt_weights(ratios: List[Float64], kept: List[Int], mut lam32: List[Float32],
         var l = ratios[kept[i]]
         s += l
         lam32.append(Float32(l))
-        rt64.append(sqrt(l))
-        rt32.append(Float32(sqrt(l)))
+        var r = dsqrt64(l)
+        rt64.append(r)
+        rt32.append(Float32(r))
     return Float32(2.0 / s)
