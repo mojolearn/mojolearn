@@ -230,6 +230,7 @@ def test_switch_off_renames_nothing_and_the_audit_fails(tmp_path, monkeypatch, n
 
 def test_switch_on_renames_an_identical_library_and_audits_it(tmp_path, monkeypatch, no_nm):
     monkeypatch.delenv(hm.OWNED_SWITCH, raising=False)
+    monkeypatch.setattr(hm, "system_defined", lambda name: frozenset({"sqrt", "log", "feclearexcept"}))
     lib = tmp_path / "libmojolearn_core.so"
     lib.write_bytes(elf(["sqrt"], needed=["libm.so.6"]))
     (tmp_path / "libMojolearnMath.so").write_bytes(elf([], sorted(hm.HELPER_EXPORTS)))
@@ -241,6 +242,28 @@ def test_switch_on_renames_an_identical_library_and_audits_it(tmp_path, monkeypa
     row, problems = hm.pin_file(lib)
     assert problems == [] and row["switch"] == "on" and row["owned_imports"] == ["mojolearn_sqrt"]
     assert row["rewritten_imports"] == [["sqrt", "mojolearn_sqrt"]]
+
+
+def test_libm_is_never_dropped_from_under_an_import_it_serves(tmp_path, monkeypatch, no_nm):
+    # a non-C99 libm symbol (fenv) would be left unresolved once libm is dropped: refused, and nothing is written
+    monkeypatch.delenv(hm.OWNED_SWITCH, raising=False)
+    monkeypatch.setattr(hm, "system_defined", lambda name: frozenset({"sqrt", "feclearexcept"}))
+    monkeypatch.setattr(hm, "patch", lambda path: pytest.fail("libm still serves an import: nothing may be written"))
+    lib = tmp_path / "libAsyncRTRuntimeGlobals.so"
+    lib.write_bytes(elf(["sqrt", "feclearexcept", "memcpy"], needed=["libm.so.6", "libc.so.6"]))
+    _row, problems = hm.pin_file(lib)
+    assert problems[0] == "libAsyncRTRuntimeGlobals.so: feclearexcept (defined by libm.so.6, which the stage would drop)"
+    assert "libAsyncRTRuntimeGlobals.so: sqrt" in problems
+    assert "libAsyncRTRuntimeGlobals.so: depends on libm.so.6" in problems
+
+
+def test_a_libm_the_build_host_cannot_read_is_a_refusal(tmp_path, monkeypatch, no_nm):
+    monkeypatch.delenv(hm.OWNED_SWITCH, raising=False)
+    monkeypatch.setattr(hm, "system_defined", lambda name: None)
+    monkeypatch.setattr(hm, "patch", lambda path: pytest.fail("nothing proved: nothing may be written"))
+    lib = tmp_path / "libmojolearn_core.so"
+    lib.write_bytes(elf(["sqrt"], needed=["libm.so.6"]))
+    assert "cannot read" in hm.pin_file(lib)[1][0]
 
 
 def test_an_owned_import_needs_the_helper_beside_it(tmp_path, no_nm):

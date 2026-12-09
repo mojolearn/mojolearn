@@ -386,6 +386,47 @@ def _ensure_origin_elf(binary, lief):
     binary.add(lief.ELF.DynamicEntryRunPath(["$ORIGIN"]))
 
 
+#: where this build host's glibc keeps libm.so.6 / libmvec.so.1 (Debian/Ubuntu multiarch first, then RHEL, then plain)
+SYSTEM_LIB_DIRS = ("/lib/x86_64-linux-gnu", "/usr/lib/x86_64-linux-gnu", "/lib/aarch64-linux-gnu",
+                   "/usr/lib/aarch64-linux-gnu", "/lib64", "/usr/lib64", "/lib", "/usr/lib")
+
+
+def system_defined(name):
+    """The names this build host's system library `name` (libm.so.6, libmvec.so.1) defines, read with this file's own
+    ELF reader; None when it is not found or cannot be read."""
+    for d in SYSTEM_LIB_DIRS:
+        p = Path(d) / name
+        if p.is_file():
+            try:
+                return frozenset(_elf_symbols(p.read_bytes())[1])
+            except (ValueError, struct.error, IndexError, OSError):
+                return None
+    return None
+
+
+def libm_left_problems(name, data):
+    """Before the stage drops an ELF library's libm dependency: every undefined symbol the libm it depends on DEFINES,
+    other than the names NAMES renames and the C99 names the audit refuses anyway, would be left unresolved (fenv,
+    `nan`, `__fpclassify`, `signgam`, ...; a glibc libm symbol also in libc may be versioned against libm). Each is a
+    refusal, so libm is never dropped from under an import (audit of lane host-math; the old stage dropped libm
+    unconditionally). A libm this host cannot read is a refusal too: nothing is proved without it."""
+    fmt, undefined, _d = symbols(data)
+    if fmt != "elf":
+        return []
+    deps = [d for d in needed(fmt, data) if LIBM.match(d)]
+    problems, provided = [], set()
+    for d in deps:
+        defs = system_defined(d)
+        if defs is None:
+            problems.append("%s: depends on %s, which this build host cannot read (%s) to prove the library imports "
+                            "nothing else from it" % (name, d, ", ".join(SYSTEM_LIB_DIRS)))
+        else:
+            provided |= defs
+    left = sorted((undefined & provided) - set(NAMES) - MATH_SYMBOLS)
+    problems += ["%s: %s (defined by %s, which the stage would drop)" % (name, s, "/".join(deps)) for s in left]
+    return problems
+
+
 def needs_rename(data):
     """True when the stage has work in this library: an import NAMES renames, or (ELF) a libm dependency."""
     fmt, undefined, _d = symbols(data)
@@ -466,9 +507,17 @@ def pin_file(path, rewrite=None):
         rewrite = owned_enabled()
     rename = rewrite and path.name not in HELPER_NAMES and not FAST.search(path.name)
     change = {"rewritten_imports": [], "removed_dependencies": []}
-    if rename and needs_rename(path.read_bytes()):
-        change = patch(path)
+    left = []
+    if rename:
+        data = path.read_bytes()
+        if needs_rename(data):
+            # nothing is written while libm still serves an import the stage does not rename: the audit below then
+            # also refuses the libm dependency and every C99 import, all named at once
+            left = libm_left_problems(path.name, data)
+            if not left:
+                change = patch(path)
     row, problems = audit_file(path)
+    problems = left + problems
     row.update(change)
     row["switch"] = "on" if rewrite else "off"
     return row, problems
