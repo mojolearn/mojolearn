@@ -1610,6 +1610,64 @@
         "refusal": {"text": "ValueError: Sequential(dtype='float16'): layer 1 (rms_norm) has no float16 form; a float16 model is made of linear, relu, sigmoid, tanh, softmax, log_softmax, layer_norm, batch_norm, dropout, residual, branch, concat, multiply, flatten, reshape, identity, gelu, silu, softplus, leaky_relu, elu, embedding (the first layer), conv1d, conv2d, conv_transpose1d, conv_transpose2d, max_pool1d, max_pool2d, avg_pool1d, avg_pool2d, adaptive_avg_pool1d, adaptive_avg_pool2d, rnn / lstm / gru and multihead_attention (the transformer encoder layer's parts) layers (call .to(dtype='float32') to run this model in float32)"}}
      ]},
 
+    {"name": "p3xdec_lda_batch_size_0",
+     "fixture": "capi/tests/smoke_p3xdec.h:318-327 smoke_p3xdec: LatentDirichletAllocation(n_components=2, random_state=0, max_iter=5, batch_size=0) on the counts fixture: the batch fit does not read batch_size; partial_fit refuses it",
+     "estimator": "LatentDirichletAllocation",
+     "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "max_iter", "kind": "int", "value": 5}, {"param": "batch_size", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}]},
+       {"method": "partial_fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}],
+        "refusal": {"text": "batch_size must be a positive integer"}}
+     ]},
+
+    {"name": "p3xdec_lda_batch_size_float",
+     "fixture": "capi/tests/smoke_p3xdec.h:328-338 smoke_p3xdec (core/xdecomp_schema.mojo `lda_batch_size_hook`, lda_native_door.mojo:134): LatentDirichletAllocation(..., batch_size=2.5): the batch fit accepts it, partial_fit refuses it",
+     "estimator": "LatentDirichletAllocation",
+     "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "max_iter", "kind": "int", "value": 5}, {"param": "batch_size", "kind": "float", "value": 2.5}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}]},
+       {"method": "partial_fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}],
+        "refusal": {"text": "batch_size must be a positive integer"}}
+     ]},
+
+    {"name": "p3xdec_lda_batch_size_float_online",
+     "fixture": "capi/tests/smoke_p3xdec.h:339-346 smoke_p3xdec: LatentDirichletAllocation(..., batch_size=2.5, learning_method='online') refused at fit",
+     "estimator": "LatentDirichletAllocation",
+     "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "max_iter", "kind": "int", "value": 5}, {"param": "batch_size", "kind": "float", "value": 2.5}, {"param": "learning_method", "kind": "str", "value": "online"}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}],
+        "refusal": {"text": "batch_size must be a positive integer"}}
+     ]},
+
+    {"name": "p3xdec_fastica_fun_args_int",
+     "fixture": "capi/tests/smoke_p3xdec.h:445-451 smoke_p3xdec: FastICA(n_components=2, random_state=0, fun_args=5) refused at fit (a truthy non-dict fails `.get`)",
+     "estimator": "FastICA",
+     "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "fun_args", "kind": "int", "value": 5}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"text": "AttributeError: 'int' object has no attribute 'get'"}}
+     ]},
+
+    {"name": "p3xdec_fastica_fun_args_array",
+     "fixture": "capi/tests/smoke_p3xdec.h:452-461 smoke_p3xdec: FastICA(n_components=2, random_state=0, fun_args=array([[1.0]])) (one column, one element) refused at fit with NumPy's qualified type",
+     "estimator": "FastICA",
+     "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "fun_args", "kind": "array", "cols": 1, "value": [[1.0]]}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"text": "AttributeError: 'numpy.ndarray' object has no attribute 'get'"}}
+     ]},
+
+    {"name": "p3xdec_random_projection_inverse",
+     "fixture": "capi/tests/smoke_p3xdec.h:474-493 smoke_p3xdec: GaussianRandomProjection(n_components=2, random_state=5) fit on the conformance X: inverse_transform of its transform is finite; inverse_components_ is absent without compute_inverse_components. (get_feature_names_out's count stays C.)",
+     "estimator": "GaussianRandomProjection",
+     "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 5}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}], "as": "$t"},
+       {"method": "inverse_transform", "arrays": [{"key": "X", "ref": "$t"}], "expect": [{"finite": true}]},
+       {"attribute": "inverse_components_", "refusal": {"text": "AttributeError: 'GaussianRandomProjection' object has no attribute 'inverse_components_'"}}
+     ]},
+
     {"name": "p3nngraph2_moe_case_to_device_cpu",
      "fixture": "capi/tests/smoke_p3nngraph2.h:301-310 ng2_moe_case: MoEBlock(3, 4, 4, 2) forward(conformance X), then to_device(X, session=Session(record=False)) is refused on the CPU library (contains); on a GPU column it answers a tensor (the device steps stay in C)",
      "estimator": "MoEBlock",

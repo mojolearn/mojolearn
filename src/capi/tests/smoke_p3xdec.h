@@ -315,35 +315,7 @@ static void smoke_p3xdec(void) {
             CHECK(fabs((double)t0[2 * i] + (double)t0[2 * i + 1] - 1.0) < 1e-5, "LDA transform row %d sums to 1", i);
         OK(mojolearn_member_free(family, s1));
         OK(mojolearn_member_free(family, s2));
-        /* batch_size=0 with learning_method='batch': the fit does not read it, partial_fit refuses it */
-        const char *bk[4] = {"n_components", "random_state", "max_iter", "batch_size"};
-        int64_t bkk[4] = {P3XDEC_I, P3XDEC_I, P3XDEC_I, P3XDEC_I};
-        double bnn[4] = {2, 0, 5, 0};
-        OK(p3xdec_new("LatentDirichletAllocation", 4, bk, bkk, bnn, NULL, NULL, NULL, &family, &state));
-        OK(p3xdec_fit(family, state, cx));
-        REFUSED(p3xdec_fit_kw(family, state, cx, MOJOLEARN_OP_PARTIAL_FIT, 0, NULL, NULL, NULL, NULL, NULL, NULL),
-                "LDA partial_fit batch_size=0");
-        EXPECT_TEXT("batch_size must be a positive integer");
-        OK(mojolearn_member_free(family, state));
-        /* lane AUDIT-P3-M-XDEC (core/xdecomp_schema.mojo `lda_batch_size_hook`): batch_size=2.5, a float, the door's
-         * `_batch_size` refuses (bindings/lda_native_door.mojo:134: not an int) only where it is read: a batch fit
-         * accepts it, the partial_fit refuses it; an online fit refuses it */
-        int64_t fkk[4] = {P3XDEC_I, P3XDEC_I, P3XDEC_I, P3XDEC_F};
-        double fnn[4] = {2, 0, 5, 2.5};
-        OK(p3xdec_new("LatentDirichletAllocation", 4, bk, fkk, fnn, NULL, NULL, NULL, &family, &state));
-        OK(p3xdec_fit(family, state, cx));
-        REFUSED(p3xdec_fit_kw(family, state, cx, MOJOLEARN_OP_PARTIAL_FIT, 0, NULL, NULL, NULL, NULL, NULL, NULL),
-                "LDA partial_fit batch_size=2.5");
-        EXPECT_TEXT("batch_size must be a positive integer");
-        OK(mojolearn_member_free(family, state));
-        const char *ok[5] = {"n_components", "random_state", "max_iter", "batch_size", "learning_method"};
-        int64_t okk[5] = {P3XDEC_I, P3XDEC_I, P3XDEC_I, P3XDEC_F, P3XDEC_T};
-        double onn[5] = {2, 0, 5, 2.5, 0};
-        const char *ott[5] = {NULL, NULL, NULL, NULL, "online"};
-        OK(p3xdec_new("LatentDirichletAllocation", 5, ok, okk, onn, NULL, ott, NULL, &family, &state));
-        REFUSED(p3xdec_fit(family, state, cx), "LDA online fit batch_size=2.5");
-        EXPECT_TEXT("batch_size must be a positive integer");
-        OK(mojolearn_member_free(family, state));
+        /* (batch_size=0 and 2.5 read only where used: member cases csmoke_c.p3xdec_lda_batch_size_*) */
         /* a fitted state's partial_fit continues it: n_batch_iter_ one more than the fit left */
         OK(p3xdec_new("LatentDirichletAllocation", 3, k, kk, nn, NULL, NULL, NULL, &family, &state));
         OK(p3xdec_fit(family, state, cx));
@@ -442,23 +414,7 @@ static void smoke_p3xdec(void) {
         REFUSED(p3xdec_fit(family, state, fx), "FastICA alpha 3");
         EXPECT_TEXT("alpha must be in [1,2]");
         OK(mojolearn_member_free(family, state));
-        /* fun_args=5: a truthy non-dict fails `.get` */
-        int64_t ik[3] = {P3XDEC_I, P3XDEC_I, P3XDEC_I};
-        double inn[3] = {2, 0, 5};
-        OK(p3xdec_new("FastICA", 3, k, ik, inn, NULL, NULL, NULL, &family, &state));
-        REFUSED(p3xdec_fit(family, state, fx), "FastICA fun_args=5");
-        EXPECT_TEXT("AttributeError: 'int' object has no attribute 'get'");
-        OK(mojolearn_member_free(family, state));
-        /* fun_args a one-element array [1.0] (truthy, no `.get`): NumPy's qualified type in the AttributeError (lane
-         * AUDIT-P3-M-XDEC) */
-        int64_t ak[3] = {P3XDEC_I, P3XDEC_I, P3XDEC_A};
-        double ann[3] = {2, 0, 1};      /* the array's one column */
-        int64_t aii[3] = {2, 0, 1};     /* its one element */
-        const double *att[3] = {NULL, NULL, one};
-        OK(p3xdec_new("FastICA", 3, k, ak, ann, aii, NULL, att, &family, &state));
-        REFUSED(p3xdec_fit(family, state, fx), "FastICA fun_args=array([1.0])");
-        EXPECT_TEXT("AttributeError: 'numpy.ndarray' object has no attribute 'get'");
-        OK(mojolearn_member_free(family, state));
+        /* (fun_args=5 and fun_args=array([[1.0]]) refused: member cases csmoke_c.p3xdec_fastica_fun_args_*) */
         /* fun='exp': fun_args is not read (read_when fun 'logcosh') */
         const char *ek[4] = {"n_components", "random_state", "fun_args", "fun"};
         int64_t ekk[4] = {P3XDEC_I, P3XDEC_I, P3XDEC_D, P3XDEC_T};
@@ -478,21 +434,9 @@ static void smoke_p3xdec(void) {
         double nn[2] = {2, 5};
         OK(p3xdec_new("GaussianRandomProjection", 2, k, kk, nn, NULL, NULL, NULL, &family, &state));
         OK(p3xdec_fit(family, state, fx));
-        float t[P3XDEC_ROWS * 2], back[P3XDEC_ROWS * P3XDEC_COLS];
-        double unused = NAN;
-        OK(mojolearn_member_call(family, state, MOJOLEARN_OP_TRANSFORM, fx, P3XDEC_ROWS, P3XDEC_COLS,
-                                 MOJOLEARN_DTYPE_F32, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, 0, t, P3XDEC_ROWS, 2,
-                                 MOJOLEARN_DTYPE_F32, 0, &unused));
-        OK(mojolearn_member_call(family, state, MOJOLEARN_OP_INVERSE_TRANSFORM, t, P3XDEC_ROWS, 2, MOJOLEARN_DTYPE_F32,
-                                 NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, 0, back, P3XDEC_ROWS, P3XDEC_COLS,
-                                 MOJOLEARN_DTYPE_F32, 0, &unused));
-        for (int i = 0; i < P3XDEC_ROWS * P3XDEC_COLS; i++) CHECK(isfinite(back[i]), "GRP inverse_transform finite");
-        int64_t n = 0;
-        CHECK(p3xdec_attr("GaussianRandomProjection", state, "inverse_components_", &n) == NULL,
-              "inverse_components_ refused without compute_inverse_components");
-        EXPECT_TEXT("AttributeError: 'GaussianRandomProjection' object has no attribute 'inverse_components_'");
-        /* lane SFIX-RESTORE: the count, and the core's words only when the call was refused (last_error() kept the
-           inverse_components_ refusal above, which this check printed as its own) */
+        /* (inverse_transform finite and inverse_components_ absent: member case
+           csmoke_c.p3xdec_random_projection_inverse) */
+        /* lane SFIX-RESTORE: the count, and the core's words only when the call was refused */
         int64_t grp_names = smoke_names_call("GaussianRandomProjection", family, state, 2);
         CHECK(grp_names == 2, "GaussianRandomProjection.get_feature_names_out: %lld names%s%s", (long long)grp_names,
               grp_names < 0 ? ": " : "", grp_names < 0 ? last_error() : "");
