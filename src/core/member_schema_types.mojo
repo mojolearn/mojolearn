@@ -1646,6 +1646,11 @@ struct SchemaAttribute(Copyable, Movable):
     var container_width: Int
     var csr_rows_at: Int
     var csr_cols_at: Int
+    # lane thin4-core (D1 e; was python_capi `_contain_more` / `_Contained`): the names of a "records" / "named"
+    # container's items (GEN "item_keys") and the attribute a "ragged" container's ends are read from (GEN "keys_from":
+    # its index, -1 none)
+    var item_keys: List[String]
+    var keys_from_at: Int
 
     def __init__(out self, var name: String, source: Int, block: Int, index: Int, rank: Int, dtype: Int):
         self.name = name^
@@ -1659,6 +1664,8 @@ struct SchemaAttribute(Copyable, Movable):
         self.container_rows = False
         self.container_width = 0
         self.csr_rows_at = -1
+        self.item_keys = List[String]()
+        self.keys_from_at = -1
         self.csr_cols_at = -1
         self.as_dtype = -1
         self.negate = False
@@ -1708,6 +1715,11 @@ comptime SCHEMA_CONTAINER_NONE = 0
 comptime SCHEMA_CONTAINER_TUPLE = 1
 comptime SCHEMA_CONTAINER_LIST = 2
 comptime SCHEMA_CONTAINER_CSR = 3
+# lane thin4-core (D1 e; was python_capi `_contain_more` / `_Contained`): the containers that were Python's only
+comptime SCHEMA_CONTAINER_RECORDS = 4     # one mapping per row over item_keys (a list of dicts)
+comptime SCHEMA_CONTAINER_NAMED = 5       # a list read's items as one mapping over item_keys
+comptime SCHEMA_CONTAINER_RAGGED = 6      # a tuple of tuples, the read cut by the ends attribute keys_from
+comptime SCHEMA_CONTAINER_ROWS_TUPLE = 7  # a rank-2 read as the tuple of its rows; any other rank as read
 #: SchemaAttribute.item_types (the manifest's item type names)
 comptime SCHEMA_ITEM_INT = 0
 comptime SCHEMA_ITEM_FLOAT = 1

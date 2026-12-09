@@ -5292,7 +5292,11 @@ def estimator_lines(i, e, texts, hooks, finishes):
 
 #: lane adapters-thin (rows 3-5): the containers the CORE writes nested (core/member_schema_types.mojo
 #: SCHEMA_CONTAINER_*; tools/ops/adapter_templates/plan.py CORE_CONTAINERS), and the item type codes (SCHEMA_ITEM_*)
-CONTAINER_CODES = {"tuple": 1, "list": 2, "csr": 3}
+CONTAINER_CODES = {"tuple": 1, "list": 2, "csr": 3,
+                   # lane thin4-core (D1 e; was python_capi `_contain_more` / `_Contained`): SCHEMA_CONTAINER_RECORDS ..
+                   # _ROWS_TUPLE. ("labels_dict" stays the adapter's map of two reads, as a state "dict": its keys are
+                   # the labels' values, which the RESULT's dotted names cannot carry for float / negative labels)
+                   "records": 4, "named": 5, "ragged": 6, "rows_tuple": 7}
 ITEM_TYPE_CODES = {"int": 0, "float": 1, "bool": 2, "str": 3}
 
 
@@ -5314,6 +5318,13 @@ def container_lines(e, a, k):
     if isinstance(a.get("width"), int) and a["width"] > 0:
         out.append("    a%d.container_width = %d" % (k, a["width"]))
     names = [x["name"] for x in e["attributes"]]
+    for key in a.get("item_keys") or []:
+        out.append("    a%d.item_keys.append(String(%s))" % (k, mojo_str(key)))  # lane thin4-core (records / named)
+    if a.get("container") == "ragged":
+        if a.get("keys_from") not in names:
+            raise SchemaError("%s.%s: a ragged container's keys_from names an attribute of the estimator"
+                              % (e["name"], a["name"]))
+        out.append("    a%d.keys_from_at = %d" % (k, names.index(a["keys_from"])))  # lane thin4-core: its ends
     shape = a.get("csr_shape") or []
     for field, src in zip(("csr_rows_at", "csr_cols_at"), shape):
         if src != "rows":

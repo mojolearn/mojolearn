@@ -29,9 +29,11 @@ read: a fold's sizes, a run's (iterations, evaluations, ...)), so one pass.
 """
 from std.memory import bitcast
 from core.member_abi import MemberPlan, MEMBER_F64, MEMBER_I64, MEMBER_I32, MEMBER_F32, MEMBER_U8, MEMBER_NONE
+from core.member_abi import member_dtype_bytes  # lane thin4-core (D1 e): a rows_tuple read's element bytes
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import (
     SchemaEstimator, SCHEMA_CONTAINER_TUPLE, SCHEMA_CONTAINER_LIST, SCHEMA_CONTAINER_CSR, SCHEMA_ITEM_INT,
+    SCHEMA_CONTAINER_RECORDS, SCHEMA_CONTAINER_NAMED, SCHEMA_CONTAINER_ROWS_TUPLE,  # lane thin4-core (D1 e)
     SCHEMA_ITEM_FLOAT, SCHEMA_ITEM_BOOL, SCHEMA_ITEM_STR, SCHEMA_DTYPE_TEXT,
 )
 from core.member_schema_run import (
@@ -147,10 +149,17 @@ def member_container_result(plan: MemberPlan, record: MemberSchemaRecord, state:
     var out = List[ResultArray]()
     if a.container == SCHEMA_CONTAINER_CSR:
         return _csr(plan, record, state, e, which)
+    if a.container == SCHEMA_CONTAINER_NAMED:
+        # lane thin4-core (D1 e): a LIST read's items as one mapping, read item by item (no whole read)
+        for j in range(len(a.item_keys)):  # small-loop(the mapping's keys: a handful)
+            out.append(_list_item_bytes(plan, record, state, e, which, j, a.item_keys[j].copy()))
+        return out^
     var attr = schema_attribute_read(plan, record, state, e, which)
     if attr.none or attr.dtype == MEMBER_NONE:
         out.append(ResultArray(a.name.copy(), MEMBER_NONE, 0, 0, 0, List[UInt8]()))
         return out^
+    if a.container >= SCHEMA_CONTAINER_RECORDS:
+        return _python_forms(plan, record, state, e, which, attr)  # lane thin4-core (D1 e); one compare otherwise
     var types = a.item_types.copy()
     var tuple_form = a.container == SCHEMA_CONTAINER_TUPLE
     var nesting = ResultNesting()
@@ -216,6 +225,100 @@ def member_container_result(plan: MemberPlan, record: MemberSchemaRecord, state:
 
 #: lane thin3-core: the field naming a container read's own dtype (`member_container_result`)
 comptime CONTAINER_READ_DTYPE_FIELD = "@read_dtype"
+
+
+def _read_words(attr: SchemaAttributeRead, integral: Bool) raises -> List[UInt64]:
+    """Every element of a numeric read as one 64-bit word (int64 for an integer read, else float64's bits)."""
+    var n = attr.rows * max(attr.cols, 1)
+    var words = List[UInt64](length=max(n, 1), fill=UInt64(0))
+    if n > 0:
+        schema_attribute_copy(attr, Int(words.unsafe_ptr()), n * 8, MEMBER_I64 if integral else MEMBER_F64)
+    return words^
+
+
+def _python_forms(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator, which: Int,
+                  attr: SchemaAttributeRead) raises -> List[ResultArray]:
+    """THE CONTAINERS THAT WERE PYTHON'S ONLY (lane thin4-core, D1 e; was python_capi `_contain_more` / `_Contained`),
+    written in the RESULT's nesting grammar like every other container (module note):
+      records     one MAPPING per row over `item_keys`: fields "<i>.<key>", each a rank-0 item (item_types cycled, int
+                  by default), the root a LIST of the rows (ParallelQueries.last_shards_)
+      named       a list read's items as ONE MAPPING over `item_keys`: field "<key>" item j's array, as stored
+                  (MCMC.last_state)
+      ragged      a TUPLE of tuples: the read cut by the ends the attribute `keys_from_at` holds, fields "<i>.<j>" rank-0
+                  items (parameter_shapes)
+      rows_tuple  a rank-2 read as the TUPLE of its rows (fields "<i>", rank 1, the read's dtype); any other rank the
+                  read itself, one field named as the attribute (BayesianGaussianMixture.weight_concentration_)
+    Once per read of such an attribute; a handful of values."""
+    ref a = e.attributes[which]
+    var out = List[ResultArray]()
+    var nesting = ResultNesting()
+    var integral = (attr.dtype == MEMBER_I64 or attr.dtype == MEMBER_I32 or attr.dtype == MEMBER_U8
+                    or attr.dtype == _DTYPE_BOOL)
+    var types = a.item_types.copy()
+    var int_dtype = container_int_dtype(attr.dtype)
+    if a.container == SCHEMA_CONTAINER_ROWS_TUPLE:
+        var rank = schema_attribute_rank(record, a)
+        var item = member_dtype_bytes(attr.dtype)
+        var n = attr.rows * max(attr.cols, 1)
+        var bytes = List[UInt8](length=max(n * item, 8), fill=UInt8(0))
+        if n > 0:
+            schema_attribute_copy(attr, Int(bytes.unsafe_ptr()), n * item)
+        if rank != 2:
+            # (rank 0 one value, rank 1 its n values: the read as it is)
+            out.append(ResultArray(a.name.copy(), attr.dtype, 1 if rank >= 1 else 0, n if rank >= 1 else 1, 0,
+                                   bytes^))
+            return out^
+        var cols = max(attr.cols, 1)
+        var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))
+        for r in range(attr.rows):  # small-loop(the rows of one setting-sized read)
+            var row = List[UInt8](length=max(cols * item, 8), fill=UInt8(0))
+            for b in range(cols * item):  # small-loop(one row's bytes)
+                row[b] = src[r * cols * item + b]
+            out.append(ResultArray(String(r), attr.dtype, 1, cols, 0, row^))
+        _ = len(bytes)  # read through `src` above
+        nesting.as_tuple(String(""), attr.rows)
+    elif a.container == SCHEMA_CONTAINER_RECORDS:
+        var words = _read_words(attr, integral)
+        var width = attr.cols if attr.cols > 0 else len(a.item_keys)
+        if width <= 0 or len(a.item_keys) < width:
+            raise Error("ValueError: mojolearn core: " + e.name + "." + a.name + " names " + String(len(a.item_keys))
+                + " keys for rows of " + String(width))
+        var n = attr.rows * max(attr.cols, 1)
+        var m = n // width
+        for r in range(m):  # small-loop(the rows of one setting-sized read)
+            for j in range(width):  # small-loop(one row's keys)
+                var t = types[j % len(types)] if len(types) > 0 else SCHEMA_ITEM_INT
+                var w = words[r * width + j]
+                out.append(_item(String(r) + "." + a.item_keys[j], bitcast[DType.float64](w), bitcast[DType.int64](w),
+                                 integral, t, MEMBER_I64))
+        nesting.as_list(String(""), m)
+    else:  # SCHEMA_CONTAINER_RAGGED
+        var words = _read_words(attr, integral)
+        if a.keys_from_at < 0:
+            raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " has no ends attribute")
+        var ends_read = schema_attribute_read(plan, record, state, e, a.keys_from_at)
+        var ends_n = ends_read.rows * max(ends_read.cols, 1)
+        var ends = List[Int64](length=max(ends_n, 1), fill=Int64(0))
+        if ends_n > 0:
+            schema_attribute_copy(ends_read, Int(ends.unsafe_ptr()), ends_n * 8, MEMBER_I64)
+        var n = attr.rows * max(attr.cols, 1)
+        var at = 0
+        for i in range(ends_n):  # small-loop(the tuples: one per end)
+            var end = Int(ends[i])
+            if end < at or end > n:
+                raise Error("ValueError: mojolearn core: " + e.name + "." + a.name + " is cut at " + String(end)
+                    + ", outside its " + String(n) + " values")
+            for j in range(at, end):  # small-loop(one tuple's items)
+                var t = types[(j - at) % len(types)] if len(types) > 0 else SCHEMA_ITEM_INT
+                out.append(_item(String(i) + "." + String(j - at), bitcast[DType.float64](words[j]),
+                                 bitcast[DType.int64](words[j]), integral, t, int_dtype))
+            nesting.as_tuple(String(i), end - at)
+            at = end
+        nesting.as_tuple(String(""), ends_n)
+    var declared = nesting.fields()
+    for d in range(len(declared)):  # small-loop(the three nesting fields)
+        out.append(declared[d].copy())
+    return out^
 
 
 def _list_item_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator, which: Int,

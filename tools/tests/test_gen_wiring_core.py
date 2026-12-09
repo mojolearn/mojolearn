@@ -174,7 +174,8 @@ def test_attribute_containers_and_spelling_and_split_fields():
              attribute("effective_metric_", spelling_of="metric"),
              attribute("classes_", result=True, split_fields=["classes_", "class_counts"])]
     text = estimators_text(estimator(attributes=attrs, params=[param("metric", "minkowski")]))
-    assert "item_keys=('start', 'end')" in text
+    # lane thin4-core (D1 e): a records container is the core's nested RESULT: no Python wrapper
+    assert "item_keys=('start', 'end')" not in text and "'records'" not in text
     # lane leftovers-b: the core answers spelling_of (SchemaAttribute.spelling_of); the adapter wraps nothing
     # lane thin4-core (D1 d): the core cuts split_fields (SchemaAttribute.split_values / split_lengths)
     assert "_SpellingOf(" not in text and "_SplitFields(" not in text

@@ -501,10 +501,14 @@ def attribute_answer(a):
 #:     delivered dict and the all-or-none names, in its words).
 #: What stays in an adapter is GLUE: loading, error mapping, descriptors, packing scalars and trees, lifetime, locks,
 #: notices reading, its language's types.
-CORE_CONTAINERS = ("tuple", "list", "csr")
-#: The containers only the Python template presents (its own objects: a dict per row, a namespace of a list, a tuple
-#: of tuples, a dict over labels, a tuple of row arrays); every other language answers the read as the core gives it.
-PYTHON_CONTAINERS = ("records", "named", "ragged", "labels_dict", "rows_tuple")
+CORE_CONTAINERS = ("tuple", "list", "csr",
+                   # lane thin4-core (D1 e): the core writes these nested too (core/member_container_result.mojo
+                   # `_python_forms`): a mapping per row, one mapping of a list read, a tuple of tuples, a tuple of rows
+                   "records", "named", "ragged", "rows_tuple")
+#: The container only the Python template presents: a dict over the labels of another read (LogisticRegressionCV's
+#: scores_), a map of two reads as a state "dict" is (`keyed_states`): its keys are label VALUES (floats, negative
+#: ints, texts), which the RESULT's dotted names cannot carry; every other language answers the read as the core does.
+PYTHON_CONTAINERS = ("labels_dict",)
 #: The languages whose numbers are untyped doubles: each ors MOJOLEARN_VALUE_UNTYPED (1024) into every top-level FLOAT
 #: value it sends by name, and the core applies their int-or-float rule (capi/mojolearn_core.h). (Inside a TREE each
 #: keeps its own reading: open decision 3 of adapters-dedup-PLAN.md.)
@@ -548,7 +552,7 @@ PYTHON_ONLY_KEYS = {
     # attribute keys
     # (lane thin4-core D1 d: "split_fields" moved to CORE_READ_KEYS)
     "item_shapes_from": "Python's list of NumPy arrays each in its own shape (CNNClassifier.weights())",
-    "item_keys": "the Python-only containers records / named (dicts per row, a dict of a list read)",
+    # (lane thin4-core D1 e: "item_keys" moved to CORE_READ_KEYS: the core writes records / named)
     # third adapter pass merge (2026-12-10): the core answers a function's state outputs as (family, handle) rows
     # (rows 16-17); Julia, R, Go and Rust read the rows and no longer read this key; Python, C++, Lean, MATLAB and
     # Mojo still read it to know WHICH outputs are states (no decision: the family and handle are the core's)
@@ -641,6 +645,7 @@ CORE_READ_KEYS = {
     "x_lead_rows": "capi `_strided_in` / `_x_form_rows`: X (..., d) as its leading rows, the answer in X's shape",
     # lane thin4-core (D1 f): a RESULT output the core answers from the class's constant or a construction parameter
     "given": "core/member_host_door.mojo `_given_field` (SchemaMethod.out_given_*)",
+    "item_keys": "core/member_container_result.mojo `_python_forms`: a records / named container's keys",
     # lane thin4-core (D1 d / g): the cut by counts (core/member_result.mojo `member_result_cut_by`)
     "split_fields": "capi mojolearn_estimator_result: a RESULT attribute's values cut by its lengths into the list",
     "python_ragged_output": "core/member_host_door.mojo: a method's values cut by its per-row counts into the list of "

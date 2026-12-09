@@ -4213,27 +4213,12 @@ def _wp_node(path, data):
 
 
 def _contain_more(value, container, item_types, item_keys, keys):
-    """Lane wiring-core: the Python-only containers (layout only, nothing computed): "records" one dict per row over
-    `item_keys` (ParallelQueries.last_shards_: Python ints); "named" a list read's items as a dict over `item_keys`
-    (MCMC.last_state); "ragged" a tuple of tuples of the read cut by the ends read `keys` (parameter_shapes);
-    "labels_dict" {label: the read} over the labels `keys`, the first left out for two labels (scores_). None stays."""
+    """Lane wiring-core: "labels_dict", {label: the read} over the labels `keys`, the first left out for two labels
+    (LogisticRegressionCV.scores_): a map of two reads, as a state "dict" is (GLUE: its keys are label values the
+    RESULT's dotted names cannot carry). None stays. (Deleted, lane thin4-core D1 e: "records", "named" and "ragged",
+    which the core writes nested: core/member_container_result.mojo `_python_forms`.)"""
     if value is None:
         return None
-    casts = [_ITEM_TYPES[t] for t in item_types] or [int]
-    if container == "records":
-        rows = value.tolist() if hasattr(value, "tolist") else list(value)
-        if rows and not isinstance(rows[0], list):
-            rows = [rows]
-        return [{k: casts[j % len(casts)](x) for j, (k, x) in enumerate(zip(item_keys, row))} for row in rows]
-    if container == "named":
-        return dict(zip(item_keys, list(value)))
-    if container == "ragged":
-        flat = value.reshape(-1).tolist() if hasattr(value, "reshape") else list(value)
-        out, at = [], 0
-        for end in (keys.reshape(-1).tolist() if hasattr(keys, "reshape") else list(keys)):
-            out.append(tuple(casts[0](x) for x in flat[at:int(end)]))
-            at = int(end)
-        return tuple(out)
     labels = keys.tolist() if hasattr(keys, "tolist") else list(keys)
     if len(labels) == 2:
         labels = labels[1:]
@@ -4271,12 +4256,9 @@ class _Contained:
         keys = getattr(obj, self.keys_from) if self.keys_from else None
         # (Deleted, lane adapters-thin row 5: the "csr" record branch; the core answers a csr container attribute as its
         # CSR RESULT, `_result_value`)
-        if self.container in ("records", "named", "ragged", "labels_dict"):
+        if self.container == "labels_dict":
             shaped = _contain_more(value, self.container, self.item_types, self.item_keys, keys)
-        elif self.container == "rows_tuple":
-            # lane wiring-rows (parity-main G12 W5): a rank-2 read as the tuple of its row arrays (BayesianGaussian-
-            # Mixture weight_concentration_ for 'dirichlet_process'), any other rank as read; views, no copy
-            shaped = tuple(value) if getattr(value, "ndim", 1) == 2 else value
+        # (Deleted, lane thin4-core D1 e: "records", "named", "ragged" and "rows_tuple" are the core's nested RESULT)
         else:
             shaped = _contain(value, self.container, self.item_types, self.rows, keys)
         if obj.__dict__.get(self.name) is value:
