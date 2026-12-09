@@ -24,7 +24,7 @@ from pathlib import Path
 
 import numpy as np
 
-ROOT = Path(__file__).resolve().parents[1] / "checks" / "native_tests" / "fixtures"
+ROOT = Path(__file__).resolve().parents[1] / "src" / "checks" / "native_tests" / "fixtures"
 
 # test_x_prep_scalers.py::test_robust_scaler, the five keyword sets in order
 ROBUST_KWARGS = ({}, dict(quantile_range=(10.0, 90.0)), dict(with_centering=False),

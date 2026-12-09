@@ -73,9 +73,9 @@ def test_is_guard_file_and_family_of():
 
 def test_layout_problems_on_a_synthetic_tree(tmp_path):
     # (the per-binding checks went with the old package's bindings; the guard modules' own checks stay)
-    (tmp_path / 'core').mkdir()
-    (tmp_path / eg.SHARED).write_text(module(['comptime assert True, "x"']))
-    (tmp_path / 'core/experiment_guards_neural.mojo').write_text(
+    (tmp_path / 'src' / 'core').mkdir(parents=True)  # the Mojo import root (2026-12-09)
+    (tmp_path / 'src' / eg.SHARED).write_text(module(['comptime assert True, "x"']))
+    (tmp_path / 'src/core/experiment_guards_neural.mojo').write_text(
         'from core.device_plan import X\n' + module(['comptime assert True, "x"'], 'NEURAL_GUARDS_OK'))
     problems = eg.layout_problems(tmp_path)
     assert any('core/experiment_guards_neural.mojo imports' in p for p in problems)
@@ -100,7 +100,7 @@ def test_grid_guards_read_every_module():
     assert g.problems([]) == []
     assert g.problems(['MOJOLEARN_IDN_NEURAL_NN01=1'])           # a neural module record
     assert g.problems(['MOJOLEARN_IDN_NEURAL_GEMM_SCHEDULE=3'])  # a removed refusal (deleted 2026-11-15)
-    assert [str(p.relative_to(G.ROOT)) for p in G.GUARD_FILES] == eg.guard_files()
+    assert [str(p.relative_to(G.ROOT / 'src')) for p in G.GUARD_FILES] == eg.guard_files()
     for rel, text in eg.guard_texts():   # each module stands alone: every comptime name it uses is its own
         assert G.Guards(text).problems([]) == [], rel
 
@@ -112,11 +112,11 @@ def test_repository_roots_assert_every_guard_module():
 
 def test_roots_check_fails_when_no_root_asserts_a_module(tmp_path):
     import json
-    core = tmp_path / 'core'
-    core.mkdir()
+    core = tmp_path / 'src' / 'core'  # the Mojo import root (2026-12-09)
+    core.mkdir(parents=True)
     (core / 'six_lane_experiment_guards.mojo').write_text(module([]))
     (core / 'experiment_guards_trees.mojo').write_text(module([], 'TREES_GUARDS_OK'))
-    (tmp_path / 'capi' / 'split').mkdir(parents=True)
+    (tmp_path / 'src' / 'capi' / 'split').mkdir(parents=True)
     (tmp_path / 'tools' / 'ops').mkdir(parents=True)
     (tmp_path / 'tools' / 'ops' / 'capi_units.json').write_text(json.dumps(
         {'units': [{'unit': 'trees', 'root': 'capi/split/unit_trees.mojo'}]}))
@@ -124,12 +124,12 @@ def test_roots_check_fails_when_no_root_asserts_a_module(tmp_path):
               'def f():\n    comptime assert SIX_LANE_CONFIGURATION_OK, "x"\n')
     trees = ('from core.experiment_guards_trees import TREES_GUARDS_OK\n'
              'def g():\n    comptime assert TREES_GUARDS_OK, "x"\n')
-    (tmp_path / 'capi' / 'mojolearn_core_capi.mojo').write_text(shared)
-    (tmp_path / 'capi' / 'split' / 'unit_trees.mojo').write_text(shared)
+    (tmp_path / 'src' / 'capi' / 'mojolearn_core_capi.mojo').write_text(shared)
+    (tmp_path / 'src' / 'capi' / 'split' / 'unit_trees.mojo').write_text(shared)
     problems = eg.root_problems(tmp_path)
     assert any('TREES_GUARDS_OK' in p for p in problems)          # the C root misses the family module
     assert any('asserts no family guard' in p for p in problems)   # the unit asserts only the shared one
     assert any('asserted by no split unit' in p for p in problems)
-    (tmp_path / 'capi' / 'mojolearn_core_capi.mojo').write_text(shared + trees)
-    (tmp_path / 'capi' / 'split' / 'unit_trees.mojo').write_text(shared + trees)
+    (tmp_path / 'src' / 'capi' / 'mojolearn_core_capi.mojo').write_text(shared + trees)
+    (tmp_path / 'src' / 'capi' / 'split' / 'unit_trees.mojo').write_text(shared + trees)
     assert eg.root_problems(tmp_path) == []

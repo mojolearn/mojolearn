@@ -25,7 +25,7 @@ from pathlib import Path
 
 import numpy as np
 
-ROOT = Path(__file__).resolve().parents[1] / "checks" / "native_tests" / "fixtures"
+ROOT = Path(__file__).resolve().parents[1] / "src" / "checks" / "native_tests" / "fixtures"
 
 
 def _put(family, name, array, dtype):

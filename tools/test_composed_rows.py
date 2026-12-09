@@ -70,10 +70,10 @@ def test_a_changed_module_source_changes_only_the_rows_that_use_it(tmp_path):
     repo = tmp_path / "repo"
     files = sorted({f for lane in S.MODULES for f in S.module_files(lane)})
     for rel in files:
-        (repo / rel).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(os.path.join(bb.REPO, rel), repo / rel)
+        (repo / "src" / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(os.path.join(bb.REPO, "src", rel), repo / "src" / rel)
     before = {lane: S.modules_source_sha256(lane, str(repo)) for lane in S.MODULES}
-    with open(repo / "autograd/kernels/mamba2_ssd_body.mojo", "a") as fh:
+    with open(repo / "src/autograd/kernels/mamba2_ssd_body.mojo", "a") as fh:
         fh.write("\n# changed\n")
     after = {lane: S.modules_source_sha256(lane, str(repo)) for lane in S.MODULES}
     assert {lane for lane in S.MODULES if before[lane] != after[lane]} == {"seq-mamba2-fit"}

@@ -1204,7 +1204,7 @@ def _load_mamba_corpus():
     alias = "mojolearn_mamba_corpus"
     if alias in sys.modules:
         return sys.modules[alias]
-    path = os.path.join(REPO, "checks", "native_tests", "fixtures", "mamba", "gen_corpus.py")
+    path = os.path.join(REPO, "src", "checks", "native_tests", "fixtures", "mamba", "gen_corpus.py")
     spec = importlib.util.spec_from_file_location(alias, path)
     mod = importlib.util.module_from_spec(spec)
     sys.modules[alias] = mod
@@ -1281,7 +1281,7 @@ def mamba_corpus_metadata():
         return _MAMBA_METADATA[0]
     import ast
     import math
-    path = os.path.join(REPO, "checks", "native_tests", "fixtures", "mamba", "gen_corpus.py")
+    path = os.path.join(REPO, "src", "checks", "native_tests", "fixtures", "mamba", "gen_corpus.py")
     with open(path) as fh:
         tree = ast.parse(fh.read(), path)
     wanted, found, body = set(_MAMBA_METADATA_FUNCTIONS) | set(_MAMBA_METADATA_CONSTANTS), set(), []
