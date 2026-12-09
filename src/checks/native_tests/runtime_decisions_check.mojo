@@ -12,8 +12,9 @@ adapter, checked on the host column through the core bodies the C library calls:
   (rank 2, rank 3, rank 0 for none) and extents that do not cover its values are refused
   (core/member_result.mojo `member_result_shaped_by`);
   the regressors (was `_exog_rows` / `_series_of`): a forecaster's exog given by name is its X, its float32 words
-  copied once and the keyword taken out (core/member_call_forms.mojo `member_call_exog`), and any of Python's ranks
-  is laid out (series * steps) x n_exog by the element count (tsa/forecast_member.mojo `forecast_exog_rows`).
+  copied once in its own rows x cols and the keyword taken out (core/member_call_forms.mojo `member_call_exog`), and
+  any of Python's ranks laid out (series * steps) x n_exog by origin/main's leading-axis rules, a wrong shape left
+  for the member's refusal (tsa/forecast_member.mojo `forecast_exog_rows`).
 
 Fault arm (tools/identity_lanes/native_faults.checks): runtime-decisions-stages (`_stages_of` answers no stage count:
 the staged answer falls back to the matrix rank, test_staged_answer_is_rank3 fails).
@@ -127,20 +128,24 @@ def test_shape_block_lays_out_the_field() raises:
 
 
 def test_exog_layout_from_any_rank() raises:
-    # (series 2, n_obs 3, n_exog 2) as the X_STEPS rows 2 x 6, (series 2, n_obs 3) as 2 x 3, one column of 6: the same
-    # row-major words, laid out (series * steps) x n_exog by the element count
+    # (series 2, n_obs 3, n_exog 2) as the X_STEPS rows 2 x 6 and (series 2, n_obs 3) as 2 x 3 are re-read as
+    # (series * steps) rows; (1, 3, 2) of one series as 3 x 2; (n, e) and (n,) already n rows are kept; a (6, 1)
+    # regressor of three observations is NOT re-read (origin/main refused it: audit runtime-decisions)
     var words = List[Float32](length=12, fill=Float32(0.0))
-    var cube = forecast_exog_rows(MemberMatrix(Int(words.unsafe_ptr()), 2, 6, MEMBER_F32), 6)
+    var cube = forecast_exog_rows(MemberMatrix(Int(words.unsafe_ptr()), 2, 6, MEMBER_F32), 6, 2)
     require(cube.rows == 6 and cube.cols == 2 and cube.stride == 2, "(2, 3, 2) laid out as " + String(cube.rows)
             + " x " + String(cube.cols))
-    var batch = forecast_exog_rows(MemberMatrix(Int(words.unsafe_ptr()), 2, 3, MEMBER_F32), 6)
+    var batch = forecast_exog_rows(MemberMatrix(Int(words.unsafe_ptr()), 2, 3, MEMBER_F32), 6, 2)
     require(batch.rows == 6 and batch.cols == 1, "(2, 3) of two series laid out as " + String(batch.rows) + " x "
             + String(batch.cols))
-    var column = forecast_exog_rows(MemberMatrix(Int(words.unsafe_ptr()), 6, 1, MEMBER_F32), 3)
-    require(column.rows == 3 and column.cols == 2, "six values over three rows laid out as " + String(column.rows)
-            + " x " + String(column.cols))
-    var odd = forecast_exog_rows(MemberMatrix(Int(words.unsafe_ptr()), 5, 1, MEMBER_F32), 3)
-    require(odd.rows == 5 and odd.cols == 1, "five values over three rows were not left as given")
+    var single = forecast_exog_rows(MemberMatrix(Int(words.unsafe_ptr()), 1, 6, MEMBER_F32), 3, 1)
+    require(single.rows == 3 and single.cols == 2, "(1, 3, 2) of one series laid out as " + String(single.rows)
+            + " x " + String(single.cols))
+    var matrix = forecast_exog_rows(MemberMatrix(Int(words.unsafe_ptr()), 3, 2, MEMBER_F32), 3, 1)
+    require(matrix.rows == 3 and matrix.cols == 2, "(3, 2) was not kept")
+    var wrong = forecast_exog_rows(MemberMatrix(Int(words.unsafe_ptr()), 6, 1, MEMBER_F32), 3, 1)
+    require(wrong.rows == 6 and wrong.cols == 1, "a (6, 1) regressor of three observations was re-read as "
+            + String(wrong.rows) + " x " + String(wrong.cols))
     _ = len(words)
 
 
@@ -155,7 +160,7 @@ def test_exog_by_name_is_the_regressors() raises:
     var held = List[Float32]()
     member_call_exog(e, MEMBER_OP_FIT, 0, True, call, keys, values, held)
     require(len(keys) == 0 and len(values) == 0, "the exog keyword was left among the keywords")
-    require(call.x.rows * call.x.cols == 6 and call.x.dtype == MEMBER_F32, "the regressors came as "
+    require(call.x.rows == 3 and call.x.cols == 2 and call.x.dtype == MEMBER_F32, "the (3, 2) regressors came as "
             + String(call.x.rows) + " x " + String(call.x.cols))
     require(len(held) == 6 and held[5] == Float32(6.0), "the regressors' words were not copied in order")
     # a method that does not declare the exog input keeps its "exog" keyword (MixedLM.predict's param)

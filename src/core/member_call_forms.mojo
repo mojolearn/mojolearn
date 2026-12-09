@@ -149,11 +149,18 @@ def member_call_exog(e: SchemaEstimator, operation: Int, query: Int, fit: Bool, 
     if call.x.rows > 0:
         raise Error("TypeError: " + e.name + ": the regressors are given twice (X and exog)")
     var count = lent_len(v)
+    # audit runtime-decisions: the value's own rows x cols (a vector n x 1; a rank-3 or higher array in the X_STEPS
+    # form, rows its leading axis, cols the rest: capi `_strided_value`), so the member applies origin/main's
+    # `_exog_array` rules by shape (tsa/forecast_member.mojo `forecast_exog_rows`), not by element count alone
+    var cols = v.cols if v.cols > 0 else 1
+    if count % cols != 0:
+        raise Error("ValueError: " + e.name + ": exog holds " + String(count) + " values, not whole rows of "
+            + String(cols))
     var src = lent_f64_ptr(v)
     held = List[Float32](capacity=count)
     for k in range(count):  # small-loop(the regressors' elements, once per call: the one float32 cast X takes)
         held.append(Float32(src[k]))
-    call.x = MemberMatrix(Int(held.unsafe_ptr()), count, 1, MEMBER_F32)
+    call.x = MemberMatrix(Int(held.unsafe_ptr()), count // cols, cols, MEMBER_F32)
     _ = v.kind  # the value (and its words) alive past the copy
 
 

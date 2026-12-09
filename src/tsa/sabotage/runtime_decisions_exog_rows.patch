@@ -1,7 +1,7 @@
 diff --git a/tsa/forecast_member.mojo b/tsa/forecast_member.mojo
 --- a/tsa/forecast_member.mojo
 +++ b/tsa/forecast_member.mojo
-@@ -312,7 +312,7 @@
+@@ -315,7 +315,7 @@
      if total % rows != 0:
          return out^
      out.rows = rows

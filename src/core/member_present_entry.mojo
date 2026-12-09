@@ -120,7 +120,7 @@ def member_present_output_into(plan: MemberPlan, record: MemberSchemaRecord, sta
         e2 = sized[1] // stages
     else:
         member_present_rank_words(shape_form, sized[0], sized[1], steps, y_matrix, rank, e0, e1, e2)
-    var form =PRESENT_CALL_RESULT if dtype == SCHEMA_DTYPE_TEXT else PRESENT_CALL_DST
+    var form = PRESENT_CALL_RESULT if dtype == SCHEMA_DTYPE_TEXT else PRESENT_CALL_DST
     var out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
     out[0] = Int64(sized[0])
     out[1] = Int64(sized[1])
