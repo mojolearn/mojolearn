@@ -30,12 +30,15 @@ lib/columns.json, its file installed). A case runs its two arms as two processes
   - 0.05 x |identical|), AGREE_REL for a transform with no quality number (max |fast - identical| <= 0.01 x
   max |identical|).
 
-  REFUSAL CASES, each asserted ONCE in the fast library: device='cpu' (identical only: core/device_route.mojo
-  device_cpu_fast), a model fitted fast, saved and loaded with `host_model` (the host runs identical only), and
-  `digest_` of a fast model (identical only: core/member_digest.mojo). The verify refusal (exit 3) is the smoke's
-  selftest step and is not repeated here. (Two refusal cases of the old package are not here: the byte LM's
-  "no fast kernels" refusal, which the core no longer has, and `_training_impl.train_to_device`, a private door of the
-  old package with no counterpart through the C interface; training/optimizer_native_api.mojo keeps that refusal.)
+  REFUSAL CASES, each asserted ONCE in the fast library: device='cpu' at construction (a GPU library is no CPU
+  column: core/member_route_rule.mojo MEMBER_ROUTE_CPU_ELSEWHERE_TEXT), a model fitted fast, saved and read through
+  the host entry `host_predict` (it loads with device='cpu': the same refusal; the CPU column answers a fast file
+  with its identical kernels), `digest_` of a fast model (identical only: core/member_digest.mojo), and, in the
+  Apple fast set only, the byte LM's chunked head v2 (training/byte_lm_config.mojo; n/a on other vendors, whose
+  fast set runs it). The verify refusal (exit 3) is the smoke's selftest step and is not repeated here. (The old
+  package's `_training_impl.train_to_device` refusal has no case: training/optimizer_native_api.mojo keeps its text,
+  but no C entry reaches it: no adapter function or method trains to device arrays, and a GPU library has the
+  device arrays it would refuse without. Audit of lane leftovers-tools, 2026-12-09.)
 
 `list` names the install's fast libraries; `uncovered` lists the installed fast libraries no case reaches on this
 host (another target's, for example the PTX sm_80 fast library beside a native sm_89 one), never hidden.
@@ -77,11 +80,12 @@ def fit_case(name, family, metric):
     return register
 
 
-def refusal_case(name, family, pattern, error_types):
+def refusal_case(name, family, pattern, error_types, vendors=None):
     """A refusal case: the function takes (ml, data) and must raise one of `error_types` whose text matches
-    `pattern` (a regular expression), in the fast library."""
+    `pattern` (a regular expression), in the fast library. `vendors`: the column vendors whose fast set refuses it
+    (None: every one); elsewhere the case is n/a and says why."""
     def register(fn):
-        CASES[name] = dict(kind="refusal", family=family, pattern=pattern, types=error_types, fn=fn)
+        CASES[name] = dict(kind="refusal", family=family, pattern=pattern, types=error_types, fn=fn, vendors=vendors)
         return fn
     return register
 
@@ -302,21 +306,49 @@ def _(ml, d):
 
 
 # ------------------------------------------------------------------ refusal cases (each once, in the fast library)
-@refusal_case("refuse-cpu-device", "device='cpu' under fast", r"device='cpu' runs in identical mode only",
-              ("ValueError",))
+#: the refusal of device='cpu' in a GPU library (core/member_route_rule.mojo MEMBER_ROUTE_CPU_ELSEWHERE_TEXT, raised at
+#: construction by core/member_route_resolve.mojo; audit of lane leftovers-tools, 2026-12-09: the text the case first
+#: matched, core/device_route.mojo device_cpu_fast, is reached only from checks/)
+CPU_ELSEWHERE = r"device='cpu' runs on the CPU column, and this library is a GPU column"
+
+
+@refusal_case("refuse-cpu-device", "device='cpu' in the fast GPU library", CPU_ELSEWHERE, ("ValueError",))
 def _(ml, d):
     ml.KMeans(n_clusters=2, random_state=3, device="cpu").fit(d["X"][:256])
 
 
-@refusal_case("refuse-host-fast-model", "a fast model on the host",
-              r"(?i)identical only on the host|host models? runs? identical|requires? identical numeric mode",
-              ("ValueError",))
+@refusal_case("refuse-host-fast-model", "a fast model through the host entry (host_predict) in the fast GPU library",
+              CPU_ELSEWHERE, ("ValueError",))
 def _(ml, d):
+    # host_predict loads the file with device='cpu' (core/host_fn_entry.mojo, core/archive_member_common.mojo
+    # archive_load_state): a GPU library refuses it by the route's words; the CPU column answers a fast file with its
+    # identical kernels (core/member_route_rule.mojo member_route_mode_refusal), so nothing else is refused there.
+    # (host_model returns a bare state handle, never an estimator: host_predict is the call.)
     m = ml.GaussianMixture(n_components=2, max_iter=10, random_state=3).fit(d["X"][:2000, :4])
     with tempfile.TemporaryDirectory(prefix="fast-smoke-host-") as root:
         path = os.path.join(root, "gmm.model")
         m.save(path)
-        ml.host_model(path).predict(d["Xh"][:8, :4])
+        ml.host_predict(path, d["Xh"][:8, :4])
+
+
+@refusal_case("refuse-byte-lm-chunked-head-apple", "the byte LM's chunked head v2 in the Apple fast set",
+              r"chunked head v2 is not in the Apple fast kernel set", ("MojolearnError", "RuntimeError"),
+              vendors=("metal",))
+def _(ml, d):
+    # training/byte_lm_config.mojo ByteConfig.validate under BYTE_LM_FAST_APPLE (an Apple fast build only; off Apple
+    # the fast set runs chunked head v2). The text has no class word: the adapter raises MojolearnError. The light
+    # shape of capi/tests/smoke_p3lm2.h (python_capi/tests/test_parallel_byte_trainer.py _make).
+    import numpy as np
+    shape = ml.ByteLanguageModelConfig(batch=1, length=4, d_model=4, n_heads=2, n_kv=1, head_dim=2, intermediate=4,
+                                       n_layers=1, vocab_size=8, chunked_lm_head_v2=True)
+    cycle = np.array([0.125, -0.0625, 0.03125, -0.25, 0.1875, -0.125, 0.0625, -0.03125], np.float32)
+    state = ml.SmallByteLanguageModelTrainer(np.resize(cycle, 168), data_schedule='{"corpus": "mojolearn-smoke"}',
+                                             shape=shape)
+    owner = ml.ParallelByteLanguageModelTrainer(state, devices=[0], logical_shards=2, pool_optimizer=False)
+    try:
+        owner.train_step(np.array([[[0, 1, 2, 3, 4]], [[4, 3, 2, 1, 0]]], np.int32))
+    finally:
+        owner.close()
 
 
 @refusal_case("refuse-digest", "digest_ of a fast model", r"digest_ exists in identical mode only",
@@ -378,16 +410,19 @@ def install():
     return col.get("vendor"), ident, (twin if twin in fast else None), fast
 
 
-def expectation(spec, fast_library):
+def expectation(spec, fast_library, vendor=None):
     """What one case must answer on this install: 'fit', 'refusal', or 'n/a:<reason>'."""
     if fast_library is None:
         return "n/a:this install has no fast library for the device present"
+    if spec.get("vendors") and vendor not in spec["vendors"]:
+        return "n/a:refused only in the fast set of %s, this column is %s" % ("/".join(spec["vendors"]), vendor)
     return "fit" if spec["kind"] == "fit" else "refusal"
 
 
 def cmd_list(args):
     vendor, ident, fast_library, fast = install()
-    cases = [dict(name=name, kind=spec["kind"], family=spec["family"], expect=expectation(spec, fast_library))
+    cases = [dict(name=name, kind=spec["kind"], family=spec["family"],
+                  expect=expectation(spec, fast_library, vendor))
              for name, spec in CASES.items()]
     print(json.dumps(dict(vendor=vendor, identical_library=ident, fast_library=fast_library, fast_bindings=fast,
                           uncovered=[n for n in fast if n != fast_library], cases=cases)))
@@ -512,7 +547,7 @@ def cmd_run(args):
     try:
         spec = CASES[args.case]
         vendor, ident_library, fast_library, _ = install()
-        expect = expectation(spec, fast_library)
+        expect = expectation(spec, fast_library, vendor)
         record.update(kind=spec["kind"], family=spec["family"], vendor=vendor, expect=expect,
                       identical_library=ident_library, fast_library=fast_library, metric=spec.get("metric"),
                       bands=dict(abs=QUALITY_ABS, rel=QUALITY_REL, agree=AGREE_REL))
