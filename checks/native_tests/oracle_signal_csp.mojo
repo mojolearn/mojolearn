@@ -35,46 +35,25 @@ def _canonical(mut f: List[Float32], mut p: List[Float32], rows: Int, cols: Int)
                 p[j * cols + a] = -p[j * cols + a]
 
 
-def _null_row(f: List[Float32], rows: Int, cols: Int) -> Int:
-    """The null component of a NULLDIR case (tools/oracle/gen_signal_csp.py `case_nulldir`): the filter row of the
-    largest norm (its B-normalized filter ~ u / sqrt(u' C u), u'C u rounding-level)."""
-    var best = 0
-    var best_n = -1.0
-    for j in range(rows):  # small-loop(the filters)
-        var s = 0.0
-        for a in range(cols):  # small-loop(the channels)
-            s += Float64(f[j * cols + a]) * Float64(f[j * cols + a])
-        if s > best_n:
-            best_n = s
-            best = j
-    return best
-
-
-def _drop_col(values: List[Float32], rows: Int, cols: Int, which: Int) -> List[Float32]:
-    """The rows x cols row-major matrix without column `which` (a vector is 1 x cols)."""
-    var out = List[Float32](capacity=rows * (cols - 1))
-    for i in range(rows):  # small-loop(the matrix's rows)
-        for a in range(cols):  # small-loop(the columns)
-            if a != which:
-                out.append(values[i * cols + a])
-    return out^
-
-
-def _drop_row(values: List[Float32], rows: Int, cols: Int, which: Int, center: Bool) -> List[Float32]:
-    """The rows x cols row-major matrix without row `which`; center: each kept row minus its mean (a filter row
-    projected off u = ones / sqrt(C), the generator's `f - f.mean(axis=1)`)."""
-    var out = List[Float32](capacity=(rows - 1) * cols)
-    for j in range(rows):  # small-loop(the matrix's rows)
-        if j == which:
-            continue
-        var m = 0.0
-        if center:
-            for a in range(cols):  # small-loop(the channels)
-                m += Float64(values[j * cols + a])
-            m /= Float64(cols)
-        for a in range(cols):  # small-loop(the channels)
-            out.append(Float32(Float64(values[j * cols + a]) - m))
-    return out^
+def _align_space_signs(mut used: List[Float32], want: List[Float64], n: Int, k: Int, t: Int):
+    """native-fix2: the generator records transform(X) in csp_space with MNE's OWN filter signs (LAPACK's, arbitrary:
+    tools/oracle/gen_signal_csp.py `case` canonicalizes filters_ and patterns_ only), so component j's N x T words
+    are the canonical ones times an unknown sign s_j (SPoC csp_space: every word of a component negated). The one
+    freedom is that sign: s_j is the sign of the dot product of this component's words with the fixture's, and the
+    words are compared after it, at the case's own tolerance (nothing else is fitted to the fixture)."""
+    if len(want) != len(used):
+        return  # a size mismatch is the comparison's to report
+    for j in range(k):  # small-loop(the components)
+        var dot = 0.0
+        for i in range(n):  # driver-loop: the epochs
+            for s in range(t):  # driver-loop: the times
+                var at = (i * k + j) * t + s
+                dot += Float64(used[at]) * want[at]
+        if dot < 0.0:
+            for i in range(n):  # driver-loop: the epochs
+                for s in range(t):  # driver-loop: the times
+                    var at = (i * k + j) * t + s
+                    used[at] = -used[at]
 
 
 def _run_xdawn(c: OracleCase) raises:
@@ -178,18 +157,7 @@ def _run_case(c: OracleCase) raises:
         var fmean = fit.mean.copy()
         var fstd = fit.std.copy()
         var rows = fit.rank
-        # a NULLDIR case (csp-fix, 2026-12-06; generator `case_nulldir`): the rounding-determined null component
-        # dropped (its own position here), the other filter rows projected off u, as the generator does with MNE's
-        var null_at = -1
-        if c.word("NULLDIR", 0) != 0:
-            require(fit.k == rows and rows == req.c and req.transform_into != CSP_INTO_SPACE,
-                    c.label() + ": a NULLDIR case keeps every component in average_power")
-            null_at = _null_row(f, rows, req.c)
-            f = _drop_row(f, rows, req.c, null_at, True)
-            p = _drop_row(p, rows, req.c, null_at, False)
-            fmean = _drop_col(fmean, 1, fit.k, null_at)
-            fstd = _drop_col(fstd, 1, fit.k, null_at)
-            rows -= 1
+        # (the NULLDIR cases are gone: native-fix2 2026-12-08, generator gen_signal_csp.py `gen_spoc`)
         _canonical(f, p, rows, req.c)
         var words = req.n * fit.k * (req.t if req.transform_into == CSP_INTO_SPACE else 1)
         var feats = List[Float32](length=max(words, 1), fill=Float32(0))
@@ -209,8 +177,8 @@ def _run_case(c: OracleCase) raises:
         var used = List[Float32](length=words, fill=Float32(0))
         for i in range(words):  # driver-loop: the transform's cells (a copy for the comparison)
             used[i] = feats[i]
-        if null_at >= 0:
-            used = _drop_col(used, req.n, fit.k, null_at)
+        if req.transform_into == CSP_INTO_SPACE and len(c.outs) > 4:
+            _align_space_signs(used, c.outs[4].want, req.n, fit.k, req.t)
         results.append(widen(used))
         _ = x^
         _ = second^
