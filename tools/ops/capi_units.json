@@ -24,7 +24,8 @@
    "x_prep/seam_prep.mojo": "capi/split/front/x_prep/seam_prep.mojo",
    "neighbors/seam_entries.mojo": "capi/split/front/neighbors/seam_entries.mojo",
    "neighbors/seam_knn.mojo": "capi/split/front/neighbors/seam_knn.mojo",
-   "x_ann/seam_graph.mojo": "capi/split/front/x_ann/seam_graph.mojo"
+   "x_ann/seam_graph.mojo": "capi/split/front/x_ann/seam_graph.mojo",
+   "x_decomp/seam_linalg.mojo": "capi/split/front/x_decomp/seam_linalg.mojo"
   },
   "function_rows": ["core/function_rows_verify_commands.mojo"]
  },

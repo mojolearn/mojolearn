@@ -39,8 +39,9 @@ from glm.linear_fit_device import linear_fit_device_v1
 from glm.linear_predict_device import linear_predict_device_v1
 from x_linear.ridge_descriptor_host import ridge_fit_host_v1
 from x_linear.ridge_descriptor_device import ridge_fit_device_v1
-from x_linear.tsqr_descriptor_host import x_linear_tsqr_host_v1
-from x_linear.tsqr_descriptor_device import x_linear_tsqr_device_v1
+# LinearRegression's TSQR table (moved to x_decomp/tsqr_descriptor_*.mojo): the linalg stack's coarse entry
+# (x_decomp/seam_linalg.mojo, sub-lane split-stack-linalg: once per route; a split build asks the linalg unit)
+from x_decomp.seam_linalg import seam_linear_tsqr
 # LinearRegression / Ridge score (fifth: the x_metrics R^2 program, lane M-NB SHARED NEED 2)
 from x_metrics.descriptor_schema import MP_OPERATION_COUNT
 #: The families of this rows file (the resolver's refusal words list them in MEMBER_ROUTE_FAMILIES).
@@ -73,7 +74,7 @@ def own_route_row(family: Int, device: Int, mode: Int, vendor: Int) raises -> Me
             route.device = MEMBER_ROUTE_DEVICE
             linear_route_slots(route, m, v, linear_fit_host_v1, linear_predict_host_v1, m, v)
             linear_route_weighted_slot(route, ridge_fit_host_v1, m, v)
-            linear_route_tsqr_slot(route, x_linear_tsqr_host_v1, m, v)
+            linear_route_tsqr_slot(route, seam_linear_tsqr(), m, v)
             # LinearRegression / Ridge score: the x_metrics R^2 program (lane M-NB SHARED NEED 2; the Python door's
             # bindings/member_linear_boundary_door.mojo:83 `linear_member_metrics`)
             route.fifth = EntryRef(seam_metrics_program_host(), entry_ref_word(m, v, MP_OPERATION_COUNT))
@@ -92,7 +93,7 @@ def own_route_row(family: Int, device: Int, mode: Int, vendor: Int) raises -> Me
             route.device = MEMBER_ROUTE_DEVICE
             linear_route_slots(route, m, v, linear_fit_device_v1, linear_predict_device_v1, m, v)
             linear_route_weighted_slot(route, ridge_fit_device_v1, m, v)
-            linear_route_tsqr_slot(route, x_linear_tsqr_device_v1, m, v)
+            linear_route_tsqr_slot(route, seam_linear_tsqr(), m, v)
             # score: the x_metrics R^2 program of this column (lane M-NB SHARED NEED 2)
             route.fifth = EntryRef(seam_metrics_program_device(), entry_ref_word(m, v, MP_OPERATION_COUNT))
             route.has_fifth = True
