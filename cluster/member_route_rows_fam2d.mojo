@@ -158,7 +158,7 @@ from dbscan.density_member import density_member_v2
 from dbscan.dbscan_native_api import DBSCANNativeDriver, dbscan_native_v1, DBSCAN_CAPABILITIES, DBSCAN_NATIVE_COUNT
 from dbscan.dbscan_native_host import DBSCANHostKernels
 from dbscan.dbscan_native_device import DBSCANDeviceKernels
-from core.kde_native_api import KDENativeDriver, kde_native_v1, KDE_CAPABILITIES, KDE_NATIVE_COUNT
+from kde.kde_native_api import KDENativeDriver, kde_native_v1, KDE_CAPABILITIES, KDE_NATIVE_COUNT
 from kde.kde_native_host import KDEHostKernels
 from kde.kde_native_device import KDEDeviceKernels
 # Hdbscan (28)

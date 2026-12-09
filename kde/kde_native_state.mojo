@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """KernelDensity cache identity and take-once resident ownership words."""
-from core.kde_native_api import KDENativeDriver
+from kde.kde_native_api import KDENativeDriver
 
 
 @fieldwise_init
