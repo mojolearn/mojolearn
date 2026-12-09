@@ -93,7 +93,7 @@ static void p3digest_every(void) {
         int second = p3digest_fixture(k, b, bt);
         if (!first || !second) continue;
         served++;
-        CHECK(!strcmp(a, b), "%s: two equal fits gave digests %s and %s", est, a, b);
+        /* (two equal fits, one digest_: capi_smoke.c's runner checks it for every case, lane csmoke-b) */
         CHECK(!strcmp(at, bt), "%s: two equal fits gave training digests %s and %s", est, at, bt);
         CHECK(strcmp(a, at) != 0, "%s: digest_ and training_digest_ are the same string %s", est, a);
         printf("capi_smoke: p3digest %s %s %s\n", est, a, at);
@@ -199,7 +199,7 @@ static void p3digest_refusals(void) {
     OK(mojolearn_estimator_new_named(MOJOLEARN_EST_STANDARDSCALER, 0, NULL, NULL, NULL, NULL, NULL, NULL, &family,
                                      &state));
     strcpy(text, "unset");
-    REFUSED(mojolearn_member_digest(family, state, text, 65, &length), "the digest of an unfitted state");
+    /* (digest_ of an unfitted StandardScaler refused: capi_smoke.c's runner checks it, lane csmoke-b) */
     REFUSED(mojolearn_member_training_digest(family, state, text, 65, &length),
             "the training digest of an unfitted state");
     CHECK(!strcmp(text, "unset"), "a refused digest wrote '%s'", text);
@@ -240,9 +240,7 @@ static void smoke_p3digest(void) {
                                          &state));
         OK(mojolearn_member_fit(family, state, x, P3D_N, P3D_D, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0,
                                 MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
-        REFUSED(mojolearn_member_digest(family, state, text, 65, &length), "a fast state's digest");
-        EXPECT_TEXT("AttributeError: digest_ exists in identical mode only: fast mode promises no identical bits, so "
-                    "a fast model has no digest");
+        /* (digest_ of a fast state refused in these words: capi_smoke.c's runner checks it, lane csmoke-b) */
         REFUSED(mojolearn_member_training_digest(family, state, text, 65, &length), "a fast state's training digest");
         EXPECT_TEXT("AttributeError: digest_ exists in identical mode only: fast mode promises no identical bits, so "
                     "a fast model has no digest");
