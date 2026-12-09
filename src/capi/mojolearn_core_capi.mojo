@@ -2370,10 +2370,8 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                 # labels (fit_predict) answered as a RESULT field of the labels themselves; the fit ran inside
                 _feature_names_after_fit(entry, feature_names, names_mode)
             else:
-                if not entry[].record.returns_result(MEMBER_OP_FIT, query):
-                    raise Error("ValueError: mojolearn core C API: mojolearn_member_call_named: " + entry[].record.name
-                        + " has no fit method with fit_output " + String(query) + " whose outputs are a RESULT (any "
-                        + "other fit is mojolearn_member_fit)")
+                # (a fit_output whose outputs are not a RESULT: refused by `member_state_fit_result`, the one core rule;
+                # lane capi-root2, thin6-g3 T13)
                 # lane old-python-core r3 MY: y's rank and the column-vector y (ravel + DataConversionWarning), the
                 # steps `member_state_fit` takes for every other fit; lane thin3-core: the one core body
                 # (core/member_state_ops.mojo `member_state_fit_result`, which the Mojo API's Member calls too)
