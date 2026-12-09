@@ -16,7 +16,7 @@ from dbscan.density_schema import kde_metric_params_hook, kde_name_hook
 from extratrees.extra_trees_schema import et_max_features_hook
 from tsa.forecast_schema import arima_trend_hook
 from sequence.forecast_seq_schema import ets_spec_hook
-from core.gbdt_schema import gbdt_feature_freq_hook, gbdt_fit_hook, gbdt_host_hook, gbdt_learner_hook, gbdt_names_hook, gbdt_ordered_hook
+from gbdt.gbdt_schema import gbdt_feature_freq_hook, gbdt_fit_hook, gbdt_host_hook, gbdt_learner_hook, gbdt_names_hook, gbdt_ordered_hook
 from gaussian_process.gp_schema import gp_kernel_bounds_hook
 from umap.manifold_schema import umap_metric_kwds_hook
 from nlme.nlme_nmtran_schema import nlme_nmtran_hook

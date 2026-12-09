@@ -156,7 +156,7 @@ from core.seed_u64 import seed_of_word
 from ensemble.host_entry_table_calls import fh_gbdt_expand_ctr, fh_gbdt_predict, fh_gbdt_sigmoid_pair
 from core.host_helpers_impl import argmax_rows_f64, argmax_rows_f32
 from core.label_words_impl import id_words_coded, group_runs_scan
-from core.gbdt_config_run import (
+from gbdt.gbdt_config_run import (
     GbdtConfig, gbdt_config_of_words, gbdt_fit_words, gbdt_fit_options, gbdt_pad_tail, gbdt_push_int,
 )
 from xtrees.trees_public_inputs_run import trees_finite_f32

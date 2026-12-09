@@ -86,7 +86,7 @@ from core.member_schema_text import (
     schema_hook_refuse, schema_text_repr, schema_text_str, schema_text_type, schema_param_index, schema_parse_int,
     schema_parse_float, schema_characters, schema_float_repr,
 )
-from core.gbdt_config_run import (
+from gbdt.gbdt_config_run import (
     GbdtConfig, GBDT_UNSET, GBDT_RATE_AUTO, gbdt_config_words, gbdt_apply_constraints, gbdt_apply_scale_pos_weight,
 )
 from gbdt.options.split_constraints_request import SplitConstraintsRequest
