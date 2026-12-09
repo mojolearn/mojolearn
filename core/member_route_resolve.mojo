@@ -142,11 +142,11 @@ from core.member_route_rows_nn1 import nn1_route_serves, nn1_route
 # lane NN3: NnBlock (65)
 from core.member_route_rows_nn3 import nn3_route_serves, nn3_route
 # lane NN2b: NnSchedule (67), NnGenerator (68)
-from core.member_route_rows_nn2b import nn2b_route_serves, nn2b_route, nn2b_route_refusal
+from training.member_route_rows_nn2b import nn2b_route_serves, nn2b_route, nn2b_route_refusal
 # lane LM1: LmTokenizer (70)
 from core.member_route_rows_lm1 import lm1_route_serves, lm1_route, lm1_route_refusal
 # lane LM2: LmByte (71)
-from core.member_route_rows_lm2 import lm2_route_serves, lm2_route, lm2_route_refusal
+from training.member_route_rows_lm2 import lm2_route_serves, lm2_route, lm2_route_refusal
 # lane LM3: LmCausal (72)
 from transformer.member_route_rows_lm3 import lm3_route_serves, lm3_route, lm3_route_refusal
 # lane causal: Causal (54)
@@ -158,7 +158,7 @@ from core.member_route_rows_conformal import conformal_route_serves, conformal_r
 # lane P1b: Parallel (76)
 from parallel.member_route_rows_parallel import parallel_route_serves, parallel_route, parallel_route_refusal
 # lane P1c: CrossVendor (77)
-from core.member_route_rows_p1c import p1c_route_serves, p1c_route, p1c_route_refusal
+from training.member_route_rows_p1c import p1c_route_serves, p1c_route, p1c_route_refusal
 # wave 2 (lane wire-core2): NnSequential (63) and NnLayer (64) by kind (nn-cnn 0-11, nn-graph 12, 13, 15, 16, nn2a
 # 14 and 17-21), NnScvi (69)
 from core.member_route_rows_nn2a import nn2a_route_serves, nn2a_route, nn2a_route_refusal, nn2a_layer_kind_served

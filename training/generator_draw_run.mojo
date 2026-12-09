@@ -23,7 +23,7 @@ over elements (`core/philox_neural.mojo`), so there is nothing to split.
 from std.math import sqrt
 from checks.numerics import pinned_mul_f64
 from core.entry_table import EntryRef, entry_ref_call
-from core.samba_entry_table import SAMBA_PRIM_NEURAL_RNG
+from training.samba_entry_table import SAMBA_PRIM_NEURAL_RNG
 
 comptime GENERATOR_UNIFORM = 0
 comptime GENERATOR_NORMAL = 1

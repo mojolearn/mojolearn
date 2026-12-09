@@ -86,7 +86,7 @@ from sequence.ops import FP
 from sequence.exec_trait import Exec
 from autograd.rankn import ShapeN
 from core.native_posix_transport_run import posix_errno
-from core.byte_checkpoint_native_run import byte_file_write, ByteCheckpointWriteFailure
+from training.byte_checkpoint_native_run import byte_file_write, ByteCheckpointWriteFailure
 from core.host_parallel import host_parallelize
 from core.sha256 import Sha256
 from core.native_archive_span import ArchiveSpan

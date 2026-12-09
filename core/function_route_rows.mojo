@@ -63,11 +63,11 @@ from core.function_rows_biomed import fn_biomed_route_serves, fn_biomed_route, F
 # functions), misc-b (check, recipe, runtime), misc-a (model selection CV tools, host models), P1a (parallel classical),
 # P1b (parallel ensemble / forecasting / GP / graph / preprocessing / model selection), P1c (cross_vendor)
 from core.function_rows_nn1 import fn_nn1_route_serves, fn_nn1_route, FN_NN1_ROUTE_TABLES
-from core.function_rows_nn2b import fn_nn2b_route_serves, fn_nn2b_route, FN_NN2B_ROUTE_TABLES
+from training.function_rows_nn2b import fn_nn2b_route_serves, fn_nn2b_route, FN_NN2B_ROUTE_TABLES
 from core.function_rows_lm1 import fn_lm1_route_serves, fn_lm1_route, FN_LM1_ROUTE_TABLES
 from transformer.function_rows_lm3 import fn_lm3_route_serves, fn_lm3_route, FN_LM3_ROUTE_TABLES
 # the second wave (lane integ2): lm2b's SmallByteLanguageModelTrainer.parameter_registry function table
-from core.function_rows_lm2b import fn_lm2b_route_serves, fn_lm2b_route, FN_LM2B_ROUTE_TABLES
+from training.function_rows_lm2b import fn_lm2b_route_serves, fn_lm2b_route, FN_LM2B_ROUTE_TABLES
 from core.function_rows_custom_evidence import (
     fn_custom_evidence_route_serves, fn_custom_evidence_route, FN_CUSTOM_EVIDENCE_ROUTE_TABLES,
 )
@@ -75,7 +75,7 @@ from core.function_rows_misc_b import fn_misc_b_route_serves, fn_misc_b_route, F
 from core.function_rows_misca import fn_misca_route_serves, fn_misca_route, FN_MISCA_ROUTE_TABLES
 from parallel.function_rows_p1a import fn_p1a_route_serves, fn_p1a_route, FN_P1A_ROUTE_TABLES
 from parallel.function_rows_p1b import fn_p1b_route_serves, fn_p1b_route, FN_P1B_ROUTE_TABLES
-from core.function_rows_p1c import fn_p1c_route_serves, fn_p1c_route, FN_P1C_ROUTE_TABLES
+from training.function_rows_p1c import fn_p1c_route_serves, fn_p1c_route, FN_P1C_ROUTE_TABLES
 # the move lanes (lane wire5-core): lane recipe-core's verify_recipe (`verify --recipe` in core)
 from core.function_rows_recipe import fn_recipe_route_serves, fn_recipe_route, FN_RECIPE_ROUTE_TABLES
 # lane core-formats (W1): the medical-image formats table (core/function_rows_medimage.mojo, on lane/core-formats: this

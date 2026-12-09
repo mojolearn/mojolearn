@@ -3,7 +3,7 @@
 ordered pair fold on the device (`parallel_training.ordered_sum_gradients` and
 the parallel Samba update, bindings/parallel_mlp_native_door.mojo)."""
 from core.entry_table import EntryRef, entry_ref_call
-from core.samba_entry_table import SAMBA_PRIM_ACCUMULATE
+from training.samba_entry_table import SAMBA_PRIM_ACCUMULATE
 
 
 # TOMBSTONE: SMALL_MLP_TRAINER (removed by Andrew's direction, 2026-12-01: bespoke fixture net) deleted 2026-12-01 by e8d019abd5; code recoverable at e8d019abd5^.
