@@ -15,6 +15,8 @@ from core.split_unit import (
     split_unit_fail, split_with_kind, split_table_at, split_not_here,
 )
 from core.split_unit_map import SPLIT_UNIT_META
+from core.split_unit import SPLIT_OP_VERIFY
+from core.verify_table_meta import verify_meta_answer
 from core.split_unit_fn import split_put_function_route
 from core.member_route_rows_meta import meta_route_serves, meta_route, meta_route_refusal
 from core.member_route_rows_split import split_route_serves, split_route, split_route_refusal
@@ -161,6 +163,9 @@ def _function_route(table_at: Int, route_at: Int) raises:
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    if operation == SPLIT_OP_VERIFY:
+        verify_meta_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_meta.mojo)
+        return
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_META, aa, na)
         member_late_publish(MEMBER_FAMILY_PARALLEL, parallel_member_v1)

@@ -13,6 +13,8 @@ from core.split_unit import (
     split_put_result, split_unit_fail, split_with_kind, split_table_at, split_not_here,
 )
 from core.split_unit_map import SPLIT_UNIT_NNSESSION
+from core.split_unit import SPLIT_OP_VERIFY
+from core.verify_table_nnsession import verify_nnsession_answer
 from core.split_unit_fn import split_put_function_route
 from core.split_hooks_nnsession import split_hooks_answer  # generated into the split stage by tools/ops/capi_split.py
 from core.member_route_rows_nn1 import nn1_route_serves, nn1_route
@@ -34,6 +36,9 @@ def _route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) raises -
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    if operation == SPLIT_OP_VERIFY:
+        verify_nnsession_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_nnsession.mojo)
+        return
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_NNSESSION, aa, na)
     elif operation == SPLIT_OP_SEAM:

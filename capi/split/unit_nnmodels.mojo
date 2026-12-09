@@ -11,6 +11,8 @@ from core.split_unit import (
     split_not_here,
 )
 from core.split_unit_map import SPLIT_UNIT_NNMODELS
+from core.split_unit import SPLIT_OP_VERIFY
+from core.verify_table_nnmodels import verify_nnmodels_answer
 from core.split_hooks_nnmodels import split_hooks_answer  # generated into the split stage by tools/ops/capi_split.py
 from core.member_route_rows_fam2g import fam2g_route_serves, fam2g_route
 # the host door's Sequence state_dict seams (seams-a ids 37, 38), answered directly
@@ -23,6 +25,9 @@ from sequence.sequence_state_dict import sequence_state_dict, sequence_load_stat
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    if operation == SPLIT_OP_VERIFY:
+        verify_nnmodels_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_nnmodels.mojo)
+        return
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_NNMODELS, aa, na)
     elif operation == SPLIT_OP_SEAM:

@@ -11,10 +11,15 @@ from core.split_unit import (
     split_not_here,
 )
 from core.split_unit_map import SPLIT_UNIT_PROB
+from core.split_unit import SPLIT_OP_VERIFY
+from core.verify_table_prob import verify_prob_answer
 from core.member_route_rows_fam2bp import fam2bp_route_serves, fam2bp_route
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    if operation == SPLIT_OP_VERIFY:
+        verify_prob_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_prob.mojo)
+        return
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_PROB, aa, na)
     elif operation == SPLIT_OP_REFUSAL:

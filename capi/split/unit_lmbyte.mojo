@@ -13,6 +13,8 @@ from core.split_unit import (
     split_unit_fail, split_with_kind, split_table_at, split_not_here,
 )
 from core.split_unit_map import SPLIT_UNIT_LMBYTE
+from core.split_unit import SPLIT_OP_VERIFY
+from core.verify_table_lmbyte import verify_lmbyte_answer
 from core.split_unit_fn import split_put_function_route
 from core.split_hooks_lmbyte import split_hooks_answer  # generated into the split stage by tools/ops/capi_split.py
 from core.member_route_rows_lm2 import lm2_route_serves, lm2_route, lm2_route_refusal
@@ -39,6 +41,9 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    if operation == SPLIT_OP_VERIFY:
+        verify_lmbyte_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_lmbyte.mojo)
+        return
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_LMBYTE, aa, na)
     elif operation == SPLIT_OP_FN_ROUTE:

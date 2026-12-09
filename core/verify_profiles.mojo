@@ -23,13 +23,14 @@ Python, so a case's `native_calls` is the one word "core".
 
 CARE: a verification tool, once per call; the lanes run as the core verify runs them (the pool, then the serial pass).
 """
-from core.core_verify import verify_select, verify_outcomes_selected, verify_lane_find, verify_lane_names, VerifyOutcome
+from core.core_verify import verify_select, verify_outcomes_selected, verify_lane_find, verify_lane_names
+from core.split_verify import VerifyOutcome  # sub-lane split-verify: moved from core/core_verify.mojo
 from core.verify_types import (
     VERIFY_OUTCOME_MATCHED, VERIFY_OUTCOME_OWED, VERIFY_OUTCOME_NOT_ON_COLUMN, VERIFY_OUTCOME_WORDS,
 )
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from core.member_used import member_used_mode_name, member_used_vendor_name
-from core.member_schema_table import SCHEMA_HASH, SCHEMA_PACKAGE_VERSION
+from core.member_schema_hash import SCHEMA_HASH, SCHEMA_PACKAGE_VERSION  # generated; the table's words (split-verify W6)
 from core.native_json_value import (
     JsonDoc, JSON_OBJECT, JSON_ARRAY, JSON_STRING, json_parse, json_member, json_kind, json_count, json_item,
     json_string, json_add_object, json_add_array, json_add_string, json_add_bool, json_add_int, json_put, json_push,
