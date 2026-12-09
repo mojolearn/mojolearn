@@ -45,7 +45,7 @@ from core.function_rows_f6a import fn_f6a_route_serves, fn_f6a_route, FN_F6A_ROU
 # lane F6b: bayes, chem, geostat functions
 from core.function_rows_f6b import fn_f6b_route_serves, fn_f6b_route, FN_F6B_ROUTE_TABLES
 # lane F7: graph, manifold functions
-from core.function_rows_f7 import fn_f7_route_serves, fn_f7_route, FN_F7_ROUTE_TABLES
+from x_neighbors.function_rows_f7 import fn_f7_route_serves, fn_f7_route, FN_F7_ROUTE_TABLES
 # lane F8: model_selection functions
 from core.function_rows_f8 import fn_f8_route_serves, fn_f8_route, FN_F8_ROUTE_TABLES
 # lane N-NLME: pharmacometrics.read_nmtran / write

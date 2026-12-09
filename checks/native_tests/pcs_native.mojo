@@ -13,7 +13,7 @@ from std.sys.compile import is_defined
 from std.math import sqrt
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
-from core.pcs_native_api import PCSNativeDriver, PCSFitPlan, pcs_options
+from x_neighbors.pcs_native_api import PCSNativeDriver, PCSFitPlan, pcs_options
 from checks.native_tests.pca_native_helpers import guards, unchanged, close_values, PCA_TEST_GUARD
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from neighbors.neighbors_native_driver import XnDriver
