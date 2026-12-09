@@ -1447,3 +1447,13 @@ checks/native_tests/program_device_input_check.mojo	autograd/sabotage/device_inp
 # "activities": a recorded run's document (verify_show_paths out) and its --from read lose every record; names:
 # verify_show_paths. Caught by verify_commands_check test_show_paths_record. C smoke: none
 checks/native_tests/verify_commands_check.mojo	core/sabotage/fa_evidence_activity_key.patch
+# ---- lane fault-arms (2026-12-09): the checkpoint arms of coverage_sabotage.tsv (coverage-autograd-program_training_
+# in_place_{gpu,cpu}, _source_unbound_{gpu,cpu}) had no catcher once their old lane ops-batch-source-resume was gone (the
+# core lanes identity.ops-batch-source-resume.* write no second shard directory and take no hard link). Their own
+# native check catches each on its column (checks/native_tests/batch_source.mojo unit 1, test_batch_source): in_place
+# fails "the second save wrote into the first checkpoint's file"; source_unbound fails "a resume on same-shaped
+# replacement data must be refused by name". Program.save_training / Session.load_training(source=).
+checks/native_tests/batch_source.mojo	autograd/checks/sabotage/coverage_program_training_in_place_gpu.patch	# column: gpu
+checks/native_tests/batch_source.mojo	autograd/checks/sabotage/coverage_program_training_in_place_cpu.patch	# column: cpu
+checks/native_tests/batch_source.mojo	autograd/checks/sabotage/coverage_program_training_source_unbound_gpu.patch	# column: gpu
+checks/native_tests/batch_source.mojo	autograd/checks/sabotage/coverage_program_training_source_unbound_cpu.patch	# column: cpu
