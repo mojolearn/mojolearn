@@ -923,6 +923,223 @@
        {"method": "log_marginal_likelihood", "values": [{"key": "theta", "kind": "numbers", "tuple": [0.0]}],
         "refusal": {"text": "NotImplementedError: mojolearn GaussianProcessClassifier: log_marginal_likelihood(theta) at other hyperparameters is refused; it serves the optimizer, which is refused (DEVIATION 1761)"}},
        {"attribute": "y_train_", "expect": [{"values": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]}
+     ]},
+
+    {"name": "p3graph_louvain_dense",
+     "fixture": "capi/tests/smoke_p3graph.h:210-257 p3g_louvain: Louvain(resolution=1.0, threshold=1e-7) fitted on the dense 16 x 16 adjacency of checks/oracle_fixtures/cluster/Louvain.oracle case two_cliques (p3g_cliques :50-58): labels_ int32 0 x 8 then 1 x 8, modularity_ the oracle's (float64 bits 4601341882820455604 = 5152 / 12100, rtol 1e-5, atol 1e-6) as a float64, n_communities_ 2, n_levels_ >= 1; fit_predict's labels the oracle's; two equal fits one modularity",
+     "estimator": "Louvain",
+     "construct": [{"param": "resolution", "kind": "float", "value": 1.0}, {"param": "threshold", "kind": "float", "value": 1e-7}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 16, "data": [0,1,1,0,1,1,1,1,0,0,0,0,0,0,0,0, 1,0,1,0,0,1,1,1,0,0,0,0,0,0,0,0, 1,1,0,1,1,1,1,1,0,0,0,0,0,0,0,0, 0,0,1,0,1,1,1,1,1,0,0,0,0,0,0,0, 1,0,1,1,0,1,1,0,0,0,0,0,1,0,0,0, 1,1,1,1,1,0,1,1,0,0,0,0,0,0,0,0, 1,1,1,1,1,1,0,1,0,0,0,1,0,0,0,1, 1,1,1,1,0,1,1,0,0,0,0,0,0,0,0,0, 0,0,0,1,0,0,0,0,0,1,1,1,1,1,1,1, 0,0,0,0,0,0,0,0,1,0,1,1,1,1,1,1, 0,0,0,0,0,0,0,0,1,1,0,1,1,1,1,1, 0,0,0,0,0,0,1,0,1,1,1,0,0,1,1,1, 0,0,0,0,1,0,0,0,1,1,1,0,0,1,1,1, 0,0,0,0,0,0,0,0,1,1,1,1,1,0,1,1, 0,0,0,0,0,0,0,0,1,1,1,1,1,1,0,1, 0,0,0,0,0,0,1,0,1,1,1,1,1,1,1,0]}]},
+       {"attribute": "labels_", "expect": [{"values": [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1], "dtype": "I32"}]},
+       {"attribute": "modularity_", "as": "$q", "expect": [{"values": [0.42578512396694215], "tolerance": 1e-6, "rtol": 1e-5, "dtype": "F64"}]},
+       {"attribute": "n_communities_", "expect": [{"values": [2]}]},
+       {"attribute": "n_levels_", "expect": [{"range": [1, "inf"]}]},
+       {"method": "fit_predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 16, "data": [0,1,1,0,1,1,1,1,0,0,0,0,0,0,0,0, 1,0,1,0,0,1,1,1,0,0,0,0,0,0,0,0, 1,1,0,1,1,1,1,1,0,0,0,0,0,0,0,0, 0,0,1,0,1,1,1,1,1,0,0,0,0,0,0,0, 1,0,1,1,0,1,1,0,0,0,0,0,1,0,0,0, 1,1,1,1,1,0,1,1,0,0,0,0,0,0,0,0, 1,1,1,1,1,1,0,1,0,0,0,1,0,0,0,1, 1,1,1,1,0,1,1,0,0,0,0,0,0,0,0,0, 0,0,0,1,0,0,0,0,0,1,1,1,1,1,1,1, 0,0,0,0,0,0,0,0,1,0,1,1,1,1,1,1, 0,0,0,0,0,0,0,0,1,1,0,1,1,1,1,1, 0,0,0,0,0,0,1,0,1,1,1,0,0,1,1,1, 0,0,0,0,1,0,0,0,1,1,1,0,0,1,1,1, 0,0,0,0,0,0,0,0,1,1,1,1,1,0,1,1, 0,0,0,0,0,0,0,0,1,1,1,1,1,1,0,1, 0,0,0,0,0,0,1,0,1,1,1,1,1,1,1,0]}],
+        "expect": [{"values": [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]}]},
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 16, "data": [0,1,1,0,1,1,1,1,0,0,0,0,0,0,0,0, 1,0,1,0,0,1,1,1,0,0,0,0,0,0,0,0, 1,1,0,1,1,1,1,1,0,0,0,0,0,0,0,0, 0,0,1,0,1,1,1,1,1,0,0,0,0,0,0,0, 1,0,1,1,0,1,1,0,0,0,0,0,1,0,0,0, 1,1,1,1,1,0,1,1,0,0,0,0,0,0,0,0, 1,1,1,1,1,1,0,1,0,0,0,1,0,0,0,1, 1,1,1,1,0,1,1,0,0,0,0,0,0,0,0,0, 0,0,0,1,0,0,0,0,0,1,1,1,1,1,1,1, 0,0,0,0,0,0,0,0,1,0,1,1,1,1,1,1, 0,0,0,0,0,0,0,0,1,1,0,1,1,1,1,1, 0,0,0,0,0,0,1,0,1,1,1,0,0,1,1,1, 0,0,0,0,1,0,0,0,1,1,1,0,0,1,1,1, 0,0,0,0,0,0,0,0,1,1,1,1,1,0,1,1, 0,0,0,0,0,0,0,0,1,1,1,1,1,1,0,1, 0,0,0,0,0,0,1,0,1,1,1,1,1,1,1,0]}]},
+       {"attribute": "modularity_", "expect": [{"same_as": "$q.modularity_"}]}
+     ]},
+
+    {"name": "p3graph_louvain_max_level_zero",
+     "fixture": "capi/tests/smoke_p3graph.h:258-266 p3g_louvain: Louvain(max_level=0) refused at fit (bindings/xneighbors_public_door.mojo:2719-2720) on the two-cliques adjacency",
+     "estimator": "Louvain",
+     "construct": [{"param": "max_level", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 16, "data": [0,1,1,0,1,1,1,1,0,0,0,0,0,0,0,0, 1,0,1,0,0,1,1,1,0,0,0,0,0,0,0,0, 1,1,0,1,1,1,1,1,0,0,0,0,0,0,0,0, 0,0,1,0,1,1,1,1,1,0,0,0,0,0,0,0, 1,0,1,1,0,1,1,0,0,0,0,0,1,0,0,0, 1,1,1,1,1,0,1,1,0,0,0,0,0,0,0,0, 1,1,1,1,1,1,0,1,0,0,0,1,0,0,0,1, 1,1,1,1,0,1,1,0,0,0,0,0,0,0,0,0, 0,0,0,1,0,0,0,0,0,1,1,1,1,1,1,1, 0,0,0,0,0,0,0,0,1,0,1,1,1,1,1,1, 0,0,0,0,0,0,0,0,1,1,0,1,1,1,1,1, 0,0,0,0,0,0,1,0,1,1,1,0,0,1,1,1, 0,0,0,0,1,0,0,0,1,1,1,0,0,1,1,1, 0,0,0,0,0,0,0,0,1,1,1,1,1,0,1,1, 0,0,0,0,0,0,0,0,1,1,1,1,1,1,0,1, 0,0,0,0,0,0,1,0,1,1,1,1,1,1,1,0]}],
+        "refusal": {"text": "ValueError: max_level must be a positive integer or None"}}
+     ]},
+
+    {"name": "p3graph_louvain_shapes",
+     "fixture": "capi/tests/smoke_p3graph.h:267-276 p3g_louvain: Louvain() on a 4 x 3 X (the adjacency's first 12 words) refused as not square; on a 4 x 0 X refused by admit_family's emptiness words first",
+     "estimator": "Louvain",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 3, "data": [0, 1, 1, 0, 1, 1, 1, 1, 0, 0, 0, 0]}],
+        "refusal": {"text": "the adjacency matrix must be square"}},
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 0], "data": []}],
+        "refusal": {"text": "mojolearn: X is empty, shape (4, 0): Found array with 0 feature(s) (shape=(4, 0)) while a minimum of 1 is required."}}
+     ]},
+
+    {"name": "p3graph_louvain_label_order",
+     "fixture": "capi/tests/smoke_p3graph.h:277-287 p3g_louvain: Louvain(label_order='largest') refused at fit on the two-cliques adjacency",
+     "estimator": "Louvain",
+     "construct": [{"param": "label_order", "kind": "str", "value": "largest"}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 16, "data": [0,1,1,0,1,1,1,1,0,0,0,0,0,0,0,0, 1,0,1,0,0,1,1,1,0,0,0,0,0,0,0,0, 1,1,0,1,1,1,1,1,0,0,0,0,0,0,0,0, 0,0,1,0,1,1,1,1,1,0,0,0,0,0,0,0, 1,0,1,1,0,1,1,0,0,0,0,0,1,0,0,0, 1,1,1,1,1,0,1,1,0,0,0,0,0,0,0,0, 1,1,1,1,1,1,0,1,0,0,0,1,0,0,0,1, 1,1,1,1,0,1,1,0,0,0,0,0,0,0,0,0, 0,0,0,1,0,0,0,0,0,1,1,1,1,1,1,1, 0,0,0,0,0,0,0,0,1,0,1,1,1,1,1,1, 0,0,0,0,0,0,0,0,1,1,0,1,1,1,1,1, 0,0,0,0,0,0,1,0,1,1,1,0,0,1,1,1, 0,0,0,0,1,0,0,0,1,1,1,0,0,1,1,1, 0,0,0,0,0,0,0,0,1,1,1,1,1,0,1,1, 0,0,0,0,0,0,0,0,1,1,1,1,1,1,0,1, 0,0,0,0,0,0,1,0,1,1,1,1,1,1,1,0]}],
+        "refusal": {"text": "ValueError: label_order must be 'first' or 'size', got 'largest'"}}
+     ]},
+
+    {"name": "p3graph_leiden_dense",
+     "fixture": "capi/tests/smoke_p3graph.h:291-307 p3g_leiden: Leiden(random_state=3) on the dense two-cliques adjacency: the oracle's unique partition (int32 0 x 8, 1 x 8), quality_ the oracle's modularity (rtol 1e-5, atol 1e-6, a float64), n_communities_ 2, n_iterations_ >= 1",
+     "estimator": "Leiden",
+     "construct": [{"param": "random_state", "kind": "int", "value": 3}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 16, "data": [0,1,1,0,1,1,1,1,0,0,0,0,0,0,0,0, 1,0,1,0,0,1,1,1,0,0,0,0,0,0,0,0, 1,1,0,1,1,1,1,1,0,0,0,0,0,0,0,0, 0,0,1,0,1,1,1,1,1,0,0,0,0,0,0,0, 1,0,1,1,0,1,1,0,0,0,0,0,1,0,0,0, 1,1,1,1,1,0,1,1,0,0,0,0,0,0,0,0, 1,1,1,1,1,1,0,1,0,0,0,1,0,0,0,1, 1,1,1,1,0,1,1,0,0,0,0,0,0,0,0,0, 0,0,0,1,0,0,0,0,0,1,1,1,1,1,1,1, 0,0,0,0,0,0,0,0,1,0,1,1,1,1,1,1, 0,0,0,0,0,0,0,0,1,1,0,1,1,1,1,1, 0,0,0,0,0,0,1,0,1,1,1,0,0,1,1,1, 0,0,0,0,1,0,0,0,1,1,1,0,0,1,1,1, 0,0,0,0,0,0,0,0,1,1,1,1,1,0,1,1, 0,0,0,0,0,0,0,0,1,1,1,1,1,1,0,1, 0,0,0,0,0,0,1,0,1,1,1,1,1,1,1,0]}]},
+       {"attribute": "labels_", "expect": [{"values": [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1], "dtype": "I32"}]},
+       {"attribute": "quality_", "expect": [{"values": [0.42578512396694215], "tolerance": 1e-6, "rtol": 1e-5, "dtype": "F64"}]},
+       {"attribute": "n_communities_", "expect": [{"values": [2]}]},
+       {"attribute": "n_iterations_", "expect": [{"range": [1, "inf"]}]}
+     ]},
+
+    {"name": "p3graph_leiden_unweighted",
+     "fixture": "capi/tests/smoke_p3graph.h:311-320 p3g_leiden: Leiden(use_weights=False) on the dense 0 / 1 two-cliques graph clusters the same (int32 0 x 8, 1 x 8)",
+     "estimator": "Leiden",
+     "construct": [{"param": "use_weights", "kind": "bool", "value": false}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 16, "data": [0,1,1,0,1,1,1,1,0,0,0,0,0,0,0,0, 1,0,1,0,0,1,1,1,0,0,0,0,0,0,0,0, 1,1,0,1,1,1,1,1,0,0,0,0,0,0,0,0, 0,0,1,0,1,1,1,1,1,0,0,0,0,0,0,0, 1,0,1,1,0,1,1,0,0,0,0,0,1,0,0,0, 1,1,1,1,1,0,1,1,0,0,0,0,0,0,0,0, 1,1,1,1,1,1,0,1,0,0,0,1,0,0,0,1, 1,1,1,1,0,1,1,0,0,0,0,0,0,0,0,0, 0,0,0,1,0,0,0,0,0,1,1,1,1,1,1,1, 0,0,0,0,0,0,0,0,1,0,1,1,1,1,1,1, 0,0,0,0,0,0,0,0,1,1,0,1,1,1,1,1, 0,0,0,0,0,0,1,0,1,1,1,0,0,1,1,1, 0,0,0,0,1,0,0,0,1,1,1,0,0,1,1,1, 0,0,0,0,0,0,0,0,1,1,1,1,1,0,1,1, 0,0,0,0,0,0,0,0,1,1,1,1,1,1,0,1, 0,0,0,0,0,0,1,0,1,1,1,1,1,1,1,0]}]},
+       {"attribute": "labels_", "expect": [{"values": [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1], "dtype": "I32"}]}
+     ]},
+
+    {"name": "p3graph_leiden_n_iterations_zero",
+     "fixture": "capi/tests/smoke_p3graph.h:321-329 p3g_leiden: Leiden(n_iterations=0) refused at fit",
+     "estimator": "Leiden",
+     "construct": [{"param": "n_iterations", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 16, "data": [0,1,1,0,1,1,1,1,0,0,0,0,0,0,0,0, 1,0,1,0,0,1,1,1,0,0,0,0,0,0,0,0, 1,1,0,1,1,1,1,1,0,0,0,0,0,0,0,0, 0,0,1,0,1,1,1,1,1,0,0,0,0,0,0,0, 1,0,1,1,0,1,1,0,0,0,0,0,1,0,0,0, 1,1,1,1,1,0,1,1,0,0,0,0,0,0,0,0, 1,1,1,1,1,1,0,1,0,0,0,1,0,0,0,1, 1,1,1,1,0,1,1,0,0,0,0,0,0,0,0,0, 0,0,0,1,0,0,0,0,0,1,1,1,1,1,1,1, 0,0,0,0,0,0,0,0,1,0,1,1,1,1,1,1, 0,0,0,0,0,0,0,0,1,1,0,1,1,1,1,1, 0,0,0,0,0,0,1,0,1,1,1,0,0,1,1,1, 0,0,0,0,1,0,0,0,1,1,1,0,0,1,1,1, 0,0,0,0,0,0,0,0,1,1,1,1,1,0,1,1, 0,0,0,0,0,0,0,0,1,1,1,1,1,1,0,1, 0,0,0,0,0,0,1,0,1,1,1,1,1,1,1,0]}],
+        "refusal": {"text": "ValueError: n_iterations must be a positive integer, or negative to run until stable"}}
+     ]},
+
+    {"name": "p3graph_leiden_significance_weighted",
+     "fixture": "capi/tests/smoke_p3graph.h:330-341 p3g_leiden: Leiden(objective_function='Significance') on the (weighted) dense graph refused at fit",
+     "estimator": "Leiden",
+     "construct": [{"param": "objective_function", "kind": "str", "value": "Significance"}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 16, "data": [0,1,1,0,1,1,1,1,0,0,0,0,0,0,0,0, 1,0,1,0,0,1,1,1,0,0,0,0,0,0,0,0, 1,1,0,1,1,1,1,1,0,0,0,0,0,0,0,0, 0,0,1,0,1,1,1,1,1,0,0,0,0,0,0,0, 1,0,1,1,0,1,1,0,0,0,0,0,1,0,0,0, 1,1,1,1,1,0,1,1,0,0,0,0,0,0,0,0, 1,1,1,1,1,1,0,1,0,0,0,1,0,0,0,1, 1,1,1,1,0,1,1,0,0,0,0,0,0,0,0,0, 0,0,0,1,0,0,0,0,0,1,1,1,1,1,1,1, 0,0,0,0,0,0,0,0,1,0,1,1,1,1,1,1, 0,0,0,0,0,0,0,0,1,1,0,1,1,1,1,1, 0,0,0,0,0,0,1,0,1,1,1,0,0,1,1,1, 0,0,0,0,1,0,0,0,1,1,1,0,0,1,1,1, 0,0,0,0,0,0,0,0,1,1,1,1,1,0,1,1, 0,0,0,0,0,0,0,0,1,1,1,1,1,1,0,1, 0,0,0,0,0,0,1,0,1,1,1,1,1,1,1,0]}],
+        "refusal": {"text": "ValueError: Leiden: the Significance quality is defined for unweighted graphs (leidenalg's SignificanceVertexPartition takes no weights); pass use_weights=False, or an (indptr, indices, n) CSR tuple, to cluster every edge at weight 1"}}
+     ]},
+
+    {"name": "p3graph_leiden_directed_five",
+     "fixture": "capi/tests/smoke_p3graph.h:342-350 p3g_leiden: Leiden(directed=5) refused at fit",
+     "estimator": "Leiden",
+     "construct": [{"param": "directed", "kind": "int", "value": 5}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 16, "data": [0,1,1,0,1,1,1,1,0,0,0,0,0,0,0,0, 1,0,1,0,0,1,1,1,0,0,0,0,0,0,0,0, 1,1,0,1,1,1,1,1,0,0,0,0,0,0,0,0, 0,0,1,0,1,1,1,1,1,0,0,0,0,0,0,0, 1,0,1,1,0,1,1,0,0,0,0,0,1,0,0,0, 1,1,1,1,1,0,1,1,0,0,0,0,0,0,0,0, 1,1,1,1,1,1,0,1,0,0,0,1,0,0,0,1, 1,1,1,1,0,1,1,0,0,0,0,0,0,0,0,0, 0,0,0,1,0,0,0,0,0,1,1,1,1,1,1,1, 0,0,0,0,0,0,0,0,1,0,1,1,1,1,1,1, 0,0,0,0,0,0,0,0,1,1,0,1,1,1,1,1, 0,0,0,0,0,0,1,0,1,1,1,0,0,1,1,1, 0,0,0,0,1,0,0,0,1,1,1,0,0,1,1,1, 0,0,0,0,0,0,0,0,1,1,1,1,1,0,1,1, 0,0,0,0,0,0,0,0,1,1,1,1,1,1,0,1, 0,0,0,0,0,0,1,0,1,1,1,1,1,1,1,0]}],
+        "refusal": {"text": "ValueError: Leiden: directed must be None, True or False"}}
+     ]},
+
+    {"name": "p3graph_pagerank_cycle_dense",
+     "fixture": "capi/tests/smoke_p3graph.h:354-372 p3g_pagerank: PageRank() on the dense directed 5-cycle (p3g_cycle_graph :121-126): pagerank_ five float32 scores, each 1/5 within 1e-6; n_iter_ >= 1",
+     "estimator": "PageRank",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 5, "cols": 5, "data": [0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0]}]},
+       {"attribute": "pagerank_", "expect": [{"values": [0.2, 0.2, 0.2, 0.2, 0.2], "tolerance": 1e-6, "dtype": "F32"}]},
+       {"attribute": "n_iter_", "expect": [{"range": [1, "inf"]}]}
+     ]},
+
+    {"name": "p3graph_pagerank_personalization_length",
+     "fixture": "capi/tests/smoke_p3graph.h:374-384 p3g_pagerank: PageRank(personalization=(1, 1, 1)) on the 5-cycle refused at fit",
+     "estimator": "PageRank",
+     "construct": [{"param": "personalization", "kind": "numbers", "value": [1.0, 1.0, 1.0]}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 5, "cols": 5, "data": [0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0]}],
+        "refusal": {"text": "personalization must be n non-negative values, not all zero"}}
+     ]},
+
+    {"name": "p3graph_pagerank_star_max_iter",
+     "fixture": "capi/tests/smoke_p3graph.h:398-415 p3g_pagerank: on the dense directed 5-star (p3g_star_graph :129-137) PageRank(max_iter=1) and PageRank(max_iter=1.5) do not converge, the latter naming max_iter as given",
+     "estimator": "PageRank",
+     "construct": [{"param": "max_iter", "kind": "int", "value": 1}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 5, "cols": 5, "data": [0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0]}],
+        "refusal": {"text": "RuntimeError: PageRank: power iteration failed to converge within 1 iterations"}},
+       {"make": {"estimator": "PageRank", "construct": [{"param": "max_iter", "kind": "float", "value": 1.5}]}, "as": "$half"},
+       {"method": "fit", "on": "$half", "arrays": [{"key": "X", "dtype": "F32", "rows": 5, "cols": 5, "data": [0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0]}],
+        "refusal": {"text": "RuntimeError: PageRank: power iteration failed to converge within 1.5 iterations"}}
+     ]},
+
+    {"name": "p3graph_pagerank_personalization_text",
+     "fixture": "capi/tests/smoke_p3graph.h:416-423 p3g_pagerank: PageRank(personalization='abc') (a fit_xy setting, accepted at construction) refused at the fit on the 5-star in the sequence reader's words",
+     "estimator": "PageRank",
+     "construct": [{"param": "personalization", "kind": "str", "value": "abc"}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 5, "cols": 5, "data": [0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0]}],
+        "refusal": {"text": "TypeError: inputs must contain numeric scalars"}}
+     ]},
+
+    {"name": "p3graph_paga_dense",
+     "fixture": "capi/tests/smoke_p3graph.h:427-508 p3g_paga: PAGA() on the dense two-cliques adjacency with int32 groups 0 x 8, 1 x 8 (classes 0): n_groups_ 2, group_sizes_ (8, 8); a float group NaN refused in Array.astype's words; one node refused inside the lifecycle wrapper's words; fit without y refused in Python's argument words",
+     "estimator": "PAGA",
+     "calls": [
+       {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 16, "data": [0,1,1,0,1,1,1,1,0,0,0,0,0,0,0,0, 1,0,1,0,0,1,1,1,0,0,0,0,0,0,0,0, 1,1,0,1,1,1,1,1,0,0,0,0,0,0,0,0, 0,0,1,0,1,1,1,1,1,0,0,0,0,0,0,0, 1,0,1,1,0,1,1,0,0,0,0,0,1,0,0,0, 1,1,1,1,1,0,1,1,0,0,0,0,0,0,0,0, 1,1,1,1,1,1,0,1,0,0,0,1,0,0,0,1, 1,1,1,1,0,1,1,0,0,0,0,0,0,0,0,0, 0,0,0,1,0,0,0,0,0,1,1,1,1,1,1,1, 0,0,0,0,0,0,0,0,1,0,1,1,1,1,1,1, 0,0,0,0,0,0,0,0,1,1,0,1,1,1,1,1, 0,0,0,0,0,0,1,0,1,1,1,0,0,1,1,1, 0,0,0,0,1,0,0,0,1,1,1,0,0,1,1,1, 0,0,0,0,0,0,0,0,1,1,1,1,1,0,1,1, 0,0,0,0,0,0,0,0,1,1,1,1,1,1,0,1, 0,0,0,0,0,0,1,0,1,1,1,1,1,1,1,0]},
+                                                  {"key": "y", "dtype": "I32", "rows": 16, "cols": 1, "data": [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]}]},
+       {"attribute": "n_groups_", "expect": [{"values": [2]}]},
+       {"attribute": "group_sizes_", "expect": [{"values": [8, 8]}]},
+       {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 16, "data": [0,1,1,0,1,1,1,1,0,0,0,0,0,0,0,0, 1,0,1,0,0,1,1,1,0,0,0,0,0,0,0,0, 1,1,0,1,1,1,1,1,0,0,0,0,0,0,0,0, 0,0,1,0,1,1,1,1,1,0,0,0,0,0,0,0, 1,0,1,1,0,1,1,0,0,0,0,0,1,0,0,0, 1,1,1,1,1,0,1,1,0,0,0,0,0,0,0,0, 1,1,1,1,1,1,0,1,0,0,0,1,0,0,0,1, 1,1,1,1,0,1,1,0,0,0,0,0,0,0,0,0, 0,0,0,1,0,0,0,0,0,1,1,1,1,1,1,1, 0,0,0,0,0,0,0,0,1,0,1,1,1,1,1,1, 0,0,0,0,0,0,0,0,1,1,0,1,1,1,1,1, 0,0,0,0,0,0,1,0,1,1,1,0,0,1,1,1, 0,0,0,0,1,0,0,0,1,1,1,0,0,1,1,1, 0,0,0,0,0,0,0,0,1,1,1,1,1,0,1,1, 0,0,0,0,0,0,0,0,1,1,1,1,1,1,0,1, 0,0,0,0,0,0,1,0,1,1,1,1,1,1,1,0]},
+                                                  {"key": "y", "dtype": "F32", "rows": 16, "cols": 1, "data": [0.5, 0.5, 0.5, "nan", 0.5, 0.5, 0.5, 0.5, 1.75, 1.75, 1.75, 1.75, 1.75, 1.75, 1.75, 1.75]}],
+        "refusal": {"text": "cannot convert float NaN to integer"}},
+       {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [0.0]},
+                                                  {"key": "y", "dtype": "I32", "rows": 1, "cols": 1, "data": [0]}],
+        "refusal": {"text": "ValueError: PAGA cannot be fit on n_samples=1: ValueError: PAGA needs a graph of at least 2 nodes, got 1"}},
+       {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 16, "data": [0,1,1,0,1,1,1,1,0,0,0,0,0,0,0,0, 1,0,1,0,0,1,1,1,0,0,0,0,0,0,0,0, 1,1,0,1,1,1,1,1,0,0,0,0,0,0,0,0, 0,0,1,0,1,1,1,1,1,0,0,0,0,0,0,0, 1,0,1,1,0,1,1,0,0,0,0,0,1,0,0,0, 1,1,1,1,1,0,1,1,0,0,0,0,0,0,0,0, 1,1,1,1,1,1,0,1,0,0,0,1,0,0,0,1, 1,1,1,1,0,1,1,0,0,0,0,0,0,0,0,0, 0,0,0,1,0,0,0,0,0,1,1,1,1,1,1,1, 0,0,0,0,0,0,0,0,1,0,1,1,1,1,1,1, 0,0,0,0,0,0,0,0,1,1,0,1,1,1,1,1, 0,0,0,0,0,0,1,0,1,1,1,0,0,1,1,1, 0,0,0,0,1,0,0,0,1,1,1,0,0,1,1,1, 0,0,0,0,0,0,0,0,1,1,1,1,1,0,1,1, 0,0,0,0,0,0,0,0,1,1,1,1,1,1,0,1, 0,0,0,0,0,0,1,0,1,1,1,1,1,1,1,0]}],
+        "refusal": {"text": "TypeError: PAGA.fit() missing 1 required positional argument: 'y'"}}
+     ]},
+
+    {"name": "p3graph_paga_model",
+     "fixture": "capi/tests/smoke_p3graph.h:509-519 p3g_paga: PAGA(model='v1.3') refused at fit (dense two cliques, int32 groups)",
+     "estimator": "PAGA",
+     "construct": [{"param": "model", "kind": "str", "value": "v1.3"}],
+     "calls": [
+       {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 16, "data": [0,1,1,0,1,1,1,1,0,0,0,0,0,0,0,0, 1,0,1,0,0,1,1,1,0,0,0,0,0,0,0,0, 1,1,0,1,1,1,1,1,0,0,0,0,0,0,0,0, 0,0,1,0,1,1,1,1,1,0,0,0,0,0,0,0, 1,0,1,1,0,1,1,0,0,0,0,0,1,0,0,0, 1,1,1,1,1,0,1,1,0,0,0,0,0,0,0,0, 1,1,1,1,1,1,0,1,0,0,0,1,0,0,0,1, 1,1,1,1,0,1,1,0,0,0,0,0,0,0,0,0, 0,0,0,1,0,0,0,0,0,1,1,1,1,1,1,1, 0,0,0,0,0,0,0,0,1,0,1,1,1,1,1,1, 0,0,0,0,0,0,0,0,1,1,0,1,1,1,1,1, 0,0,0,0,0,0,1,0,1,1,1,0,0,1,1,1, 0,0,0,0,1,0,0,0,1,1,1,0,0,1,1,1, 0,0,0,0,0,0,0,0,1,1,1,1,1,0,1,1, 0,0,0,0,0,0,0,0,1,1,1,1,1,1,0,1, 0,0,0,0,0,0,1,0,1,1,1,1,1,1,1,0]},
+                                                  {"key": "y", "dtype": "I32", "rows": 16, "cols": 1, "data": [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]}],
+        "refusal": {"text": "ValueError: PAGA: model must be 'v1.2', got 'v1.3'"}}
+     ]},
+
+    {"name": "p3graph_phenograph_k_default",
+     "fixture": "capi/tests/smoke_p3graph.h:567-581 p3g_phenograph: PhenoGraph() (k=30) on 12 samples of two blobs 10 apart (x[i] = base + 0.25 (i % 6), base + 0.125 ((5 i) % 6), base 0 / 10) refused at fit",
+     "estimator": "PhenoGraph",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 2, "data": [0.0, 0.0, 0.25, 0.625, 0.5, 0.5, 0.75, 0.375, 1.0, 0.25, 1.25, 0.125, 10.0, 10.0, 10.25, 10.625, 10.5, 10.5, 10.75, 10.375, 11.0, 10.25, 11.25, 10.125]}],
+        "refusal": {"text": "ValueError: PhenoGraph: k must be smaller than the number of samples (12), got 30"}}
+     ]},
+
+    {"name": "p3graph_phenograph_louvain",
+     "fixture": "capi/tests/smoke_p3graph.h:582-601, :523-541 p3g_phenograph (via p3g_phenograph_check): PhenoGraph(k=3, min_cluster_size=1, clustering_algo='louvain') on the two blobs: 12 int32 labels, n_communities_ >= 2, Q_ finite, n_iterations_ >= 1; fit_predict's labels are labels_; two equal fits give the same labels_ and Q_",
+     "estimator": "PhenoGraph",
+     "construct": [{"param": "k", "kind": "int", "value": 3}, {"param": "min_cluster_size", "kind": "int", "value": 1}, {"param": "clustering_algo", "kind": "str", "value": "louvain"}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 2, "data": [0.0, 0.0, 0.25, 0.625, 0.5, 0.5, 0.75, 0.375, 1.0, 0.25, 1.25, 0.125, 10.0, 10.0, 10.25, 10.625, 10.5, 10.5, 10.75, 10.375, 11.0, 10.25, 11.25, 10.125]}]},
+       {"attribute": "labels_", "as": "$first", "expect": [{"shape": [12], "dtype": "I32"}]},
+       {"attribute": "n_communities_", "expect": [{"range": [2, "inf"]}]},
+       {"attribute": "Q_", "as": "$q", "expect": [{"finite": true, "dtype": "F64"}]},
+       {"attribute": "n_iterations_", "expect": [{"range": [1, "inf"]}]},
+       {"method": "fit_predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 2, "data": [0.0, 0.0, 0.25, 0.625, 0.5, 0.5, 0.75, 0.375, 1.0, 0.25, 1.25, 0.125, 10.0, 10.0, 10.25, 10.625, 10.5, 10.5, 10.75, 10.375, 11.0, 10.25, 11.25, 10.125]}],
+        "expect": [{"same_as": "$first.labels_"}]},
+       {"attribute": "labels_", "expect": [{"same_as": "$first.labels_"}]},
+       {"attribute": "Q_", "expect": [{"same_as": "$q.Q_"}]}
+     ]},
+
+    {"name": "p3graph_phenograph_leiden",
+     "fixture": "capi/tests/smoke_p3graph.h:582-601, :523-541 p3g_phenograph: PhenoGraph(k=3, min_cluster_size=1, clustering_algo='leiden') on the two blobs: as the louvain case",
+     "estimator": "PhenoGraph",
+     "construct": [{"param": "k", "kind": "int", "value": 3}, {"param": "min_cluster_size", "kind": "int", "value": 1}, {"param": "clustering_algo", "kind": "str", "value": "leiden"}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 2, "data": [0.0, 0.0, 0.25, 0.625, 0.5, 0.5, 0.75, 0.375, 1.0, 0.25, 1.25, 0.125, 10.0, 10.0, 10.25, 10.625, 10.5, 10.5, 10.75, 10.375, 11.0, 10.25, 11.25, 10.125]}]},
+       {"attribute": "labels_", "as": "$first", "expect": [{"shape": [12], "dtype": "I32"}]},
+       {"attribute": "n_communities_", "expect": [{"range": [2, "inf"]}]},
+       {"attribute": "Q_", "as": "$q", "expect": [{"finite": true, "dtype": "F64"}]},
+       {"attribute": "n_iterations_", "expect": [{"range": [1, "inf"]}]},
+       {"method": "fit_predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 2, "data": [0.0, 0.0, 0.25, 0.625, 0.5, 0.5, 0.75, 0.375, 1.0, 0.25, 1.25, 0.125, 10.0, 10.0, 10.25, 10.625, 10.5, 10.5, 10.75, 10.375, 11.0, 10.25, 11.25, 10.125]}],
+        "expect": [{"same_as": "$first.labels_"}]},
+       {"attribute": "labels_", "expect": [{"same_as": "$first.labels_"}]},
+       {"attribute": "Q_", "expect": [{"same_as": "$q.Q_"}]}
+     ]},
+
+    {"name": "p3graph_phenograph_clustering_algo",
+     "fixture": "capi/tests/smoke_p3graph.h:602-611 p3g_phenograph: PhenoGraph(clustering_algo='bogus') refused at fit on the two blobs",
+     "estimator": "PhenoGraph",
+     "construct": [{"param": "clustering_algo", "kind": "str", "value": "bogus"}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 2, "data": [0.0, 0.0, 0.25, 0.625, 0.5, 0.5, 0.75, 0.375, 1.0, 0.25, 1.25, 0.125, 10.0, 10.0, 10.25, 10.625, 10.5, 10.5, 10.75, 10.375, 11.0, 10.25, 11.25, 10.125]}],
+        "refusal": {"text": "ValueError: PhenoGraph: clustering_algo must be 'louvain' or 'leiden', got 'bogus'"}}
+     ]},
+
+    {"name": "p3graph_phenograph_jaccard",
+     "fixture": "capi/tests/smoke_p3graph.h:612-621 p3g_phenograph: PhenoGraph(jaccard=False) refused at fit on the two blobs",
+     "estimator": "PhenoGraph",
+     "construct": [{"param": "jaccard", "kind": "bool", "value": false}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 2, "data": [0.0, 0.0, 0.25, 0.625, 0.5, 0.5, 0.75, 0.375, 1.0, 0.25, 1.25, 0.125, 10.0, 10.0, 10.25, 10.625, 10.5, 10.5, 10.75, 10.375, 11.0, 10.25, 11.25, 10.125]}],
+        "refusal": {"text": "ValueError: PhenoGraph: jaccard=False (phenograph's Gaussian kernel weights) is not supported; the edge weights are the Jaccard indices of the neighbor lists"}}
      ]}
   ]
 }
