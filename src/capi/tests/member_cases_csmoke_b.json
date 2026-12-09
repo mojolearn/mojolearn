@@ -1382,6 +1382,39 @@
                    {"param": "embed_name", "kind": "str", "value": "e"}, {"param": "layer_map", "kind": "str", "value": "[[\"w\", \"l.{i}.w\", null]]"}],
      "calls": [
        {"method": "checkpoint_names", "expect": [{"of": "names", "dtype": "TEXT", "contains": "e\nl.0.w\nl.1.w\n"}]}
+     ]},
+
+    {"name": "p3mani_categorical_case",
+     "fixture": "capi/tests/smoke_p3mani.h:152-205 p3m_categorical_case: UMAP(n_neighbors=5, n_epochs=30, random_state=7) on the shared fixture: labels {3, 7, -1} (float64) and {0, 1, -1} (int64) give the same embedding_ bits (12 x 2); every label -1 fits with a finite embedding; TEXT labels {b, c} (classes MOJOLEARN_CLASSES_LABELS) give the bits of the codes {0, 1}; input_copied_ is one byte 0 on the C path",
+     "estimator": "UMAP",
+     "construct": [{"param": "n_neighbors", "kind": "int", "value": 5}, {"param": "n_epochs", "kind": "int", "value": 30}, {"param": "random_state", "kind": "int", "value": 7}],
+     "calls": [
+       {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                                  {"key": "y", "dtype": "F64", "rows": 12, "cols": 1, "data": [3, 3, 3, 3, 3, 3, 7, 7, 7, 7, -1, -1]}]},
+       {"attribute": "embedding_", "as": "$e1", "expect": [{"shape": [12, 2]}]},
+       {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                                  {"key": "y", "dtype": "I64", "rows": 12, "cols": 1, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, -1, -1]}]},
+       {"attribute": "embedding_", "expect": [{"same_as": "$e1.embedding_"}]},
+       {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                                  {"key": "y", "dtype": "I64", "rows": 12, "cols": 1, "data": [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]}]},
+       {"attribute": "embedding_", "expect": [{"shape": [12, 2], "finite": true}]},
+       {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                                  {"key": "y", "dtype": "I64", "rows": 12, "cols": 1, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
+       {"attribute": "embedding_", "as": "$e3", "expect": [{"shape": [12, 2]}]},
+       {"method": "fit", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                                   {"key": "y", "dtype": "TEXT", "shape": [12], "data": ["b", "b", "b", "b", "b", "b", "c", "c", "c", "c", "c", "c"]}]},
+       {"attribute": "embedding_", "expect": [{"same_as": "$e3.embedding_"}]},
+       {"attribute": "input_copied_", "expect": [{"values": [0], "dtype": "U8"}]}
+     ]},
+
+    {"name": "p3mani_precomputed_dense",
+     "fixture": "capi/tests/smoke_p3mani.h:306-313 p3m_precomputed_case: UMAP(n_neighbors=5, n_epochs=30, random_state=7, metric='precomputed') fitted on the dense shared fixture is refused (the k-NN distances are a CSR X; the C named no words)",
+     "estimator": "UMAP",
+     "construct": [{"param": "n_neighbors", "kind": "int", "value": 5}, {"param": "n_epochs", "kind": "int", "value": 30}, {"param": "random_state", "kind": "int", "value": 7},
+                   {"param": "metric", "kind": "str", "value": "precomputed"}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"any": true}}
      ]}
   ]
 }
