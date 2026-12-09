@@ -1,7 +1,7 @@
-diff --git a/core/py2mojo_rows.mojo b/core/py2mojo_rows.mojo
+diff --git a/glm/py2mojo_rows.mojo b/glm/py2mojo_rows.mojo
 index 8d6a511b64..50d9e76333 100644
---- a/core/py2mojo_rows.mojo
-+++ b/core/py2mojo_rows.mojo
+--- a/glm/py2mojo_rows.mojo
++++ b/glm/py2mojo_rows.mojo
 @@ -133,13 +133,16 @@ def rows_one(mode: Int, src32: _F32P, src64: _U64P, k: Int, i: Int, dst32: _F32P
          return
      if mode == ROWS_HUBER_OUT:

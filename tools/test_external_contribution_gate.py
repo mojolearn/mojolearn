@@ -13,7 +13,7 @@ class AdmissionTests(unittest.TestCase):
                             "repo": {"full_name": "mojolearn/mojolearn"}}}
         self.event = {"pull_request": copy.deepcopy(self.pr),
                       "repository": {"default_branch": "main"}}
-        self.files = [{"filename": "core/gemm.mojo", "status": "modified"}]
+        self.files = [{"filename": "gemm/gemm.mojo", "status": "modified"}]
 
     def plan(self):
         return build_plan(self.event, self.pr, self.files, "mojolearn/mojolearn")
@@ -35,7 +35,7 @@ class AdmissionTests(unittest.TestCase):
                 result = self.plan()
                 self.assertEqual(result["state"], "REVIEW_REQUIRED")
                 self.assertFalse(result["eligible_for_gpu_evaluation"])
-        self.files[0] = {"filename": "core/gemm.mojo", "status": "added"}
+        self.files[0] = {"filename": "gemm/gemm.mojo", "status": "added"}
         self.assertEqual(self.plan()["state"], "REVIEW_REQUIRED")
 
     def test_mixed_change_cannot_hide_policy_edit(self):
@@ -64,7 +64,7 @@ class AdmissionTests(unittest.TestCase):
         self.pr["changed_files"] = 1
         self.pr["draft"] = True
         self.assertFalse(self.plan()["eligible_for_gpu_evaluation"])
-        for path in ("../core/gemm.mojo", "/core/gemm.mojo", "a\\b", "a\nb", "a/./b"):
+        for path in ("../gemm/gemm.mojo", "/gemm/gemm.mojo", "a\\b", "a\nb", "a/./b"):
             with self.assertRaises(ValueError):
                 safe_path(path)
 

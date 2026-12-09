@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Python boundary tests: CatBoost / XGBoost / LightGBM parameter names on the
 gradient-boosting classes of the shipped adapter (`mojolearn_capi`; the core maps
-the other libraries' names, core/gbdt_schema.mojo).
+the other libraries' names, gbdt/gbdt_schema.mojo).
 
 Construction and set_params only; nothing here fits a model.
 """
@@ -21,7 +21,7 @@ ADAPTERS = tuple(pytest.param(c, marks=_ADAPTER_GAP)
 ALL = ADAPTERS + (mojolearn.GradientBoosting,)
 
 # (Deleted: test_every_canonical_name_is_a_parameter read the old package's name table,
-# bindings/mojolearn/_boosting_param_names.py; the table is the core's now, core/gbdt_schema.mojo.)
+# bindings/mojolearn/_boosting_param_names.py; the table is the core's now, gbdt/gbdt_schema.mojo.)
 
 
 @pytest.mark.parametrize("cls", ALL)

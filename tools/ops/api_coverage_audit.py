@@ -681,7 +681,7 @@ def _row(item):
     if verify == "-":
         fault, checks = "n/a", "-"
     else:
-        # one import level below the body files, outside core/ (the entry's kernels: core/pmx_fn_entry.mojo's
+        # one import level below the body files, outside core/ (the entry's kernels: pmx/pmx_fn_entry.mojo's
         # pmx/host.mojo); a shared core module is left out so a core fault does not count for every entry
         deeper = set(body_files)
         for f in body_files:

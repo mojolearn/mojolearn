@@ -1,7 +1,7 @@
-diff --git a/core/parallel_drive.mojo b/core/parallel_drive.mojo
+diff --git a/parallel/parallel_drive.mojo b/parallel/parallel_drive.mojo
 index 57e568bc97..5d1f16d656 100644
---- a/core/parallel_drive.mojo
-+++ b/core/parallel_drive.mojo
+--- a/parallel/parallel_drive.mojo
++++ b/parallel/parallel_drive.mojo
 @@ -638,7 +638,7 @@ def par_place_cols(dst: Int, rows: Int, cols: Int, lo: Int, src: Int, width: Int
  def par_cut(part: Int, count: Int, parts: Int) -> Int:
      """The first unit of `part` when `count` units are cut into `parts` contiguous ranges, balanced to one unit

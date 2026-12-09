@@ -1,5 +1,5 @@
---- a/core/cross_vendor_fn_entry.mojo
-+++ b/core/cross_vendor_fn_entry.mojo
+--- a/training/cross_vendor_fn_entry.mojo
++++ b/training/cross_vendor_fn_entry.mojo
 @@ -167,7 +167,7 @@
      if first_count > 0:
          unsafe_memcpy(dest=_U8P(unsafe_from_address=total), src=_U8P(unsafe_from_address=first_address),

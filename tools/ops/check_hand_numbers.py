@@ -22,7 +22,7 @@ printed on any of:
      of one value (unless one is defined as the other, or the pair is in ALLOWED_SAME_VALUE with its
      reason), and every family-local flag on a value a shared flag uses or that RESERVED_SHARED hands
      to a lane. A meta member forwards its caller's flags to nested members of other families
-     (core/ensemble_member.mojo `inner.flags = call[].flags`), so a family-local bit must never be a
+     (ensemble/ensemble_member.mojo `inner.flags = call[].flags`), so a family-local bit must never be a
      shared value.
   3. KINDS AND BLOCKS. `<P>_KIND_*` of one prefix in one file, and the block ids one file defines
      from MEMBER_BLOCK_FAMILY (grouped by the first word of the name), hold distinct values.
@@ -81,7 +81,7 @@ RESERVED_SHARED = {1 << 57: "lane 2", 1 << 58: "lane 4", 1 << 59: "lane 5", 1 <<
 ALLOWED_SAME_VALUE: dict[frozenset, str] = {
     frozenset(("XDECOMP_BLOCK_SINGULAR", "XDECOMP_BLOCK_RP_INVERSE")):
         "block 65 per kind: IncrementalPCA's singular_values_, the random projections' inverse_components_ "
-        "(core/xdecomp_member.mojo:114 and :189 document each kind's blocks; older than wave 5)",
+        "(x_decomp/xdecomp_member.mojo:114 and :189 document each kind's blocks; older than wave 5)",
 }
 # Words that are not `call.flags` although a line names them with "flags".
 OTHER_FLAG_WORDS = re.compile(r"route\.flags|route_flags|entry\.flags|plan\.flags|packed\.flags|result\.flags|"
@@ -150,10 +150,10 @@ TABLES: dict[str, dict] = {
     "BYTE_LM_SCHEDULE_OPERATION_COUNT": {"names": r"BYTE_SCHEDULE_(?!REPLICA|MODEL_POOL|OFFLOAD|MAGIC)\w+"},
     "METRICS_CLS_OPERATION_COUNT": {
         "names": r"CLS_(PRFS|JACCARD|BALANCED|MCC|MLCM|COUNT|KAPPA|CLR|REPORT)|METRICS_CLS_ACCURACY(_COPY)?",
-        "files": ["core/mcls_classify_run.mojo", "core/metrics_cls_entry.mojo"]},
+        "files": ["metrics/mcls_classify_run.mojo", "metrics/metrics_cls_entry.mojo"]},
     "METRICS_REG_OPERATION_COUNT": {
         "names": r"REG_(?!MO_)[A-Z0-9_]+|METRICS_REG_GP_R2",
-        "files": ["core/metrics_reg_run.mojo", "core/metrics_reg_entry.mojo"]},
+        "files": ["metrics/metrics_reg_run.mojo", "metrics/metrics_reg_entry.mojo"]},
     "MODEL_OPERATION_COUNT": {"all_before": True},
     "MEMBER_FAMILY_COUNT": {"names": r"MEMBER_FAMILY_(?!COUNT)\w+"},
     "TSVD_NATIVE_COUNT": {"names": r"TSVD_(MODE|VENDOR|CAPABILITIES|QFIX|FIT|QUERY|OPEN|CLOSE)"},

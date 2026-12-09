@@ -1,7 +1,7 @@
-diff --git a/core/parallel_drive.mojo b/core/parallel_drive.mojo
+diff --git a/parallel/parallel_drive.mojo b/parallel/parallel_drive.mojo
 index 57e568bc97..ecede734d2 100644
---- a/core/parallel_drive.mojo
-+++ b/core/parallel_drive.mojo
+--- a/parallel/parallel_drive.mojo
++++ b/parallel/parallel_drive.mojo
 @@ -658,7 +658,7 @@ def par_csr_starts(dst: Int, row: Int, at: Int, src: Int, n_rows: Int):
      var d = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dst)
      var s = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=src)

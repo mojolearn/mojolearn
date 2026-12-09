@@ -1,6 +1,6 @@
-diff --git a/core/parallel_member.mojo b/core/parallel_member.mojo
---- a/core/parallel_member.mojo
-+++ b/core/parallel_member.mojo
+diff --git a/parallel/parallel_member.mojo b/parallel/parallel_member.mojo
+--- a/parallel/parallel_member.mojo
++++ b/parallel/parallel_member.mojo
 @@ -593,7 +593,7 @@
          if method != 2:
              raise Error("TypeError: mojolearn core: ParallelQueries.query takes X for method '"

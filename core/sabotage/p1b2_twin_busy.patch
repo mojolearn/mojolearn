@@ -1,7 +1,7 @@
-diff --git a/core/parallel_drive.mojo b/core/parallel_drive.mojo
+diff --git a/parallel/parallel_drive.mojo b/parallel/parallel_drive.mojo
 index 57e568bc97..516345b501 100644
---- a/core/parallel_drive.mojo
-+++ b/core/parallel_drive.mojo
+--- a/parallel/parallel_drive.mojo
++++ b/parallel/parallel_drive.mojo
 @@ -363,7 +363,7 @@ def par_twin_take(handle: Int, epoch: Int, device: Int, tag: Int, lo: Int, hi: I
      for i in range(len(cache[].entries)):  # small-loop(the cached twins: at most the limit)
          ref c = cache[].entries[i]

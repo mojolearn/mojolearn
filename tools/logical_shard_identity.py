@@ -97,7 +97,7 @@ MAX_LANES = 16
 #                Gram sweeps reach it
 #   tsvd-gram    TruncatedSVD(algorithm="covariance_eigh") through fit_gram_estimator: bindings/tsvd_native_door.mojo
 #                `_exact` -> `tsvd_fit_explained` (bindings/_mojolearn_estimators.mojo) -> decomposition/estimator.mojo
-#                plan-less `gemm_tn` -> core/gemm.mojo `gram_plan_current()` -> identical split-K arm while
+#                plan-less `gemm_tn` -> gemm/gemm.mojo `gram_plan_current()` -> identical split-K arm while
 #                features <= GRAM_MAX_COLS = 128 (core/gram_splitk.mojo `gram_splitk_applies`) -> core/gram_multi_gpu.mojo
 #                `gram_splitk_parallel`: kc = ceil(rows/128) over the 128 pinned chunks, live = min(128, ceil(rows/kc)),
 #                active = min(count, live). Rule: features <= 128 and rows >= 3*128 give >= 3 live chunks.

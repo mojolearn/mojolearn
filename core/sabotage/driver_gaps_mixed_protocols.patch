@@ -1,6 +1,6 @@
-diff --git a/core/cross_vendor_native_run.mojo b/core/cross_vendor_native_run.mojo
---- a/core/cross_vendor_native_run.mojo
-+++ b/core/cross_vendor_native_run.mojo
+diff --git a/training/cross_vendor_native_run.mojo b/training/cross_vendor_native_run.mojo
+--- a/training/cross_vendor_native_run.mojo
++++ b/training/cross_vendor_native_run.mojo
 @@ -387,4 +387,4 @@
 -        if c.protocols[i] != c.protocols[0]:
 +        if c.protocols[i] != c.protocols[0] and False:  # SABOTAGE (driver-gaps arm): a mixed group is admitted

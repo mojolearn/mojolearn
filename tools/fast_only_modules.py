@@ -5,7 +5,7 @@
 we separate fast from identical everywhere so that if fast changes identical doesn't need to be verified again?").
 
 The `fast` decisions of the NVIDIA and AMD columns live in decision modules (core/classical_fast_nvamd.mojo CF_*,
-core/neural_fast_nvamd.mojo NF_*, gbdt/xtrees/ensemble fast_pass_switches.mojo): every constant in them is
+autograd/neural_fast_nvamd.mojo NF_*, gbdt/xtrees/ensemble fast_pass_switches.mojo): every constant in them is
 `FAST_BUILD and ...` (checks/mode_policy.mojo), and the shared files they open carry `or CF_<NAME>` on an
 existing gate. In a build where FAST_BUILD is False (every identical tier and host binding, every identity lane)
 each such constant is False whatever else the module says, so an edit confined to the module cannot reach an

@@ -1,6 +1,6 @@
-diff --git a/core/msel_scorer_spec.mojo b/core/msel_scorer_spec.mojo
---- a/core/msel_scorer_spec.mojo
-+++ b/core/msel_scorer_spec.mojo
+diff --git a/model_selection/msel_scorer_spec.mojo b/model_selection/msel_scorer_spec.mojo
+--- a/model_selection/msel_scorer_spec.mojo
++++ b/model_selection/msel_scorer_spec.mojo
 @@ -185,7 +185,7 @@
      var names = List[String](capacity=len(t))
      for i in range(len(t)):  # small-loop(the scorer table, once per call)

@@ -1,5 +1,5 @@
---- a/core/causal_checkpoint_impl.mojo	2026-11-22 12:34:48
-+++ b/core/causal_checkpoint_impl.mojo	2026-11-22 12:36:39
+--- a/transformer/causal_checkpoint_impl.mojo	2026-11-22 12:34:48
++++ b/transformer/causal_checkpoint_impl.mojo	2026-11-22 12:36:39
 @@ -32,7 +32,8 @@
              last = count
          if f16:

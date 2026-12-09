@@ -1,6 +1,6 @@
-diff --git a/core/hdf5_data.mojo b/core/hdf5_data.mojo
---- a/core/hdf5_data.mojo
-+++ b/core/hdf5_data.mojo
+diff --git a/formats/hdf5_data.mojo b/formats/hdf5_data.mojo
+--- a/formats/hdf5_data.mojo
++++ b/formats/hdf5_data.mojo
 @@ -364,7 +364,7 @@
                  levels.append(level - 1)
                  continue
