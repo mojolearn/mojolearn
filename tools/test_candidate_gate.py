@@ -121,3 +121,91 @@ def test_candidate_install_passes_local_files_and_checks_interpreter_tags(tmp_pa
     with pytest.raises(ValueError, match='ABI/platform'):
         C.install(args)
     assert len(calls) == 2
+
+
+# ---- the C library's wheels (tools/ops/capi_wheel.py pack --platform linux; lane leftovers-tools audit, 2026-12-09):
+# no LINUX_PAYLOAD.json, the core wheel's mojolearn/lib/columns.json names every core library with its sha256
+
+CAPI_TAG = 'py3-none-manylinux_2_35_x86_64'
+CAPI_LIBS = {P.CORE: ('libmojolearn_core.so',),
+             'mojolearn-nvidia': ('libmojolearn_core_sm_80_identical.so', 'libmojolearn_core_sm_89_identical.so',
+                                  'libmojolearn_core_sm_80_fast.so', 'libmojolearn_core_sm_89_fast.so'),
+             'mojolearn-amd': ('libmojolearn_core_gfx942_identical.so', 'libmojolearn_core_gfx942_fast.so')}
+
+
+def lib_bytes(name):
+    return ('inert library fixture %s, never loaded' % name).encode()
+
+
+def capi_wheel(tmp_path, name, *, version=VERSION, modes=('identical', 'fast'), columns_version=None,
+               tamper_columns=False, drop_columns=False):
+    base = name.replace('-', '_')+'-'+version
+    dist = base+'.dist-info'
+    requires = () if name == P.CORE else (P.CORE+'=='+version,)
+    libs = [n for n in CAPI_LIBS[name] if n == 'libmojolearn_core.so' or any(n.endswith('_%s.so' % m) for m in modes)]
+    files = {
+        dist+'/METADATA': ('Metadata-Version: 2.1\nName: '+name+'\nVersion: '+version+'\n'+
+                           ''.join('Requires-Dist: '+value+'\n' for value in requires)).encode(),
+        dist+'/WHEEL': ('Wheel-Version: 1.0\nRoot-Is-Purelib: false\nTag: '+CAPI_TAG+'\n').encode(),
+    }
+    for n in libs:
+        files['mojolearn/lib/'+n] = lib_bytes(n)
+    if name == P.CORE and not drop_columns:
+        every = [n for names in CAPI_LIBS.values() for n in names
+                 if n == 'libmojolearn_core.so' or any(n.endswith('_%s.so' % m) for m in modes)]
+        rows = [dict(file=n, library=n[3:-3], numeric_mode=('fast' if n.endswith('_fast.so') else 'identical'),
+                     sha256=('0'*64 if tamper_columns and n == 'libmojolearn_core.so'
+                             else hashlib.sha256(lib_bytes(n)).hexdigest())) for n in every]
+        files['mojolearn/lib/columns.json'] = json.dumps(dict(
+            schema='mojolearn.capi-columns.v1', version=columns_version or version, platform='linux',
+            columns=rows)).encode()
+    output = io.StringIO()
+    writer = csv.writer(output)
+    for member, value in files.items():
+        writer.writerow((member, 'sha256='+base64.urlsafe_b64encode(hashlib.sha256(value).digest()).rstrip(b'=').decode(), len(value)))
+    writer.writerow((dist+'/RECORD', '', ''))
+    files[dist+'/RECORD'] = output.getvalue().encode()
+    path = tmp_path/(base+'-'+CAPI_TAG+'.whl')
+    with zipfile.ZipFile(path, 'w') as archive:
+        for member, value in files.items():
+            archive.writestr(member, value)
+    return path
+
+
+def capi_wheels(tmp_path, vendor='nvidia', **kw):
+    return [capi_wheel(tmp_path, name, **kw) for name in P.distributions(vendor)]
+
+
+def test_capi_candidate_validates_columns_and_modes(tmp_path):
+    for vendor in ('nvidia', 'amd'):
+        d = tmp_path/vendor
+        d.mkdir()
+        manifest = C.build_manifest(VERSION, vendor, capi_wheels(d, vendor), COMMIT)
+        assert manifest['layout'] == 'capi' and manifest['release_modes'] == ['fast', 'identical']
+        assert manifest['source_commit'] == COMMIT and manifest['defines'] == ''
+        assert {row['layout'] for row in manifest['files']} == {'capi'}
+    d = tmp_path/'identical-only'
+    d.mkdir()
+    assert C.build_manifest(VERSION, 'amd', capi_wheels(d, 'amd', modes=('identical',)), COMMIT)['release_modes'] \
+        == ['identical']
+
+
+def test_capi_candidate_refuses_a_wrong_or_missing_columns_file_and_mixed_sets(tmp_path):
+    with pytest.raises(ValueError, match='columns.json'):
+        C.wheel_record(capi_wheel(tmp_path, P.CORE, tamper_columns=True), VERSION, COMMIT)
+    (tmp_path/'v').mkdir()
+    with pytest.raises(ValueError, match='columns.json'):
+        C.wheel_record(capi_wheel(tmp_path/'v', P.CORE, columns_version='0.8.57'), VERSION, COMMIT)
+    (tmp_path/'n').mkdir()
+    with pytest.raises(ValueError, match='without mojolearn/lib/columns.json'):
+        C.wheel_record(capi_wheel(tmp_path/'n', P.CORE, drop_columns=True), VERSION, COMMIT)
+    # the core of one mode set beside a vendor wheel of another
+    (tmp_path/'m').mkdir()
+    paths = [capi_wheel(tmp_path/'m', P.CORE, modes=('identical',)), capi_wheel(tmp_path/'m', 'mojolearn-amd')]
+    with pytest.raises(ValueError, match='release modes differ'):
+        C.build_manifest(VERSION, 'amd', paths, COMMIT)
+    # an old-package core beside a C-library vendor wheel
+    (tmp_path/'x').mkdir()
+    paths = [wheel(tmp_path/'x', P.CORE), capi_wheel(tmp_path/'x', 'mojolearn-amd')]
+    with pytest.raises(ValueError, match='mix the old package and the C library'):
+        C.build_manifest(VERSION, 'amd', paths, COMMIT)

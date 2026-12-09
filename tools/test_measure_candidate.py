@@ -9,6 +9,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -161,6 +162,50 @@ class Built(unittest.TestCase):
             with self.assertRaises(SystemExit) as cm:
                 MC.check_built(d, "amd")
             self.assertIn("packed no amd wheel", str(cm.exception))
+
+
+class CapiBuild(unittest.TestCase):
+    """The C library's builds (tools/release_capi.py; lane leftovers-tools audit, 2026-12-09): where stage finds a
+    measurement build's wheels, their version, and their source commit from SHA256SUMS and the build's state file."""
+
+    def build(self, root, commit="a" * 40, version="0.9.2"):
+        c12 = commit[:12]
+        dist = Path(root) / "measurement-builds" / c12 / c12 / "dist" / "linux"
+        dist.mkdir(parents=True)
+        (dist.parents[2] / "capi-state.json").write_text(json.dumps({"commit": commit, "steps": {}}))
+        wheels = []
+        for name in ("mojolearn_core", "mojolearn_nvidia"):
+            w = dist / ("%s-%s-py3-none-manylinux_2_35_x86_64.whl" % (name, version))
+            w.write_bytes(("inert %s" % name).encode())
+            wheels.append(w)
+        (dist / "SHA256SUMS").write_text("".join("%s  %s\n" % (MC.C.published.sha256_file(w), w.name) for w in wheels))
+        return dist, wheels
+
+    def test_default_dir_is_the_measurement_build_then_the_old_layout(self):
+        with tempfile.TemporaryDirectory() as d:
+            dist, _ = self.build(d)
+            with mock.patch.object(MC, "MEASUREMENT_ROOT", Path(d) / "measurement-builds"), \
+                    mock.patch.object(MC, "RELEASE_ROOT", Path(d) / "release"), \
+                    mock.patch.object(MC, "CANDIDATE_ROOT", Path(d) / "release-candidates"):
+                self.assertEqual(MC.default_wheel_dir("0.9.2", "a" * 40), dist)
+                self.assertEqual(MC.default_wheel_dir("0.9.2", "b" * 40),
+                                 Path(d) / "release" / "0.9.2" / ("b" * 12) / "linux" / "final")
+            self.assertEqual(MC.dir_version(dist, "x"), "0.9.2")    # no candidate.json: the core wheel's version
+
+    def test_provenance_by_sums_and_state(self):
+        with tempfile.TemporaryDirectory() as d:
+            dist, wheels = self.build(d)
+            MC.capi_provenance(dist, "a" * 40, wheels)
+            with self.assertRaises(SystemExit) as cm:
+                MC.capi_provenance(dist, "b" * 40, wheels)          # another commit's build
+            self.assertIn("not bbbbbbbbbbbb", str(cm.exception))
+            wheels[1].write_bytes(b"changed after the build")
+            with self.assertRaises(SystemExit) as cm:
+                MC.capi_provenance(dist, "a" * 40, wheels)          # bytes the build did not write
+            self.assertIn("SHA256SUMS", str(cm.exception))
+            (dist / "SHA256SUMS").unlink()
+            with self.assertRaises(SystemExit):
+                MC.capi_provenance(dist, "a" * 40, wheels)
 
 
 class Disk(unittest.TestCase):
