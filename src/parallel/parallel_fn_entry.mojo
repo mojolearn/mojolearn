@@ -96,9 +96,11 @@ from core.member_labels import MemberLabels, member_labels_encode
 from core.member_host_door import member_host_clone
 from core.member_host_surface import member_host_shape
 from core.member_schema_types import SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT
+from core.member_schema_types import SCHEMA_VALUE_FLOAT  # audit doors-meta (P2): the carrier's numeric error_score
 from core.member_fit_arrays import member_fit_arrays, FitArraysHeld
 from model_selection.msel_cv_entry import (
     _Request, _carrier, _free as _cv_free, _explicit_folds, _carrier_fit, _scores, MSEL_CV_ADDRESSES, MSEL_CV_INTS,
+    msel_carrier_fit_words, msel_carrier_score_failed,
 )
 from gaussian_process.gp_class_range_words import GP_FIT_CLASS_RANGE, GP_CLASS_RANGE_SPAN  # lane untangle3: the words leaf
 from sequence.forecast_x_words import FX_BLOCK_HW_COMPS, FX_BLOCK_HW_STATS, FX_BLOCK_HW_FLAGS
@@ -1310,17 +1312,19 @@ def _gather_rows(src: Int, rows: List[Int64], width: Int, item: Int) -> List[UIn
     return out^
 
 
-def _cv_scored(a: _IntP, q: _IntP, mut folds: MselSides, devices: List[Int], scores_at: Int, failed_at: Int) raises:
+def _cv_scored(a: _IntP, q: _IntP, mut folds: MselSides, devices: List[Int], scores_at: Int, failed_at: Int,
+               score_failed_at: Int) raises:
     """cross_val_score WITH A SCORER (lane p1b2; lane p1b refused it): every fold f on device f mod D (the old
     `msel_parallel_score` deal), one fold at a time per device, the devices together, each fold scored by
     model_selection.cross_val_score's own FOLD SCORING (lane misc-a, core/msel_cv_entry.mojo): its CARRIER
     GridSearchCV over the one candidate made by name with the estimator and the scorer (a name, several names joined
     by chr(31), or a make_scorer handle, the request's own words), that ONE fold given as its explicit folds, fitted
     through the C fit's core steps and read back (`_carrier`, `_explicit_folds`, `_carrier_fit`, `_scores`), freed.
-    The carrier raises a failed fit or score (error_score 'raise' inside), so the driver's error_score rule (the
-    caller's fold-order loop) decides as for scoring=None; a failure is reported as the fit's (doubt 4 of
-    p1b2-RESULT.md: the carrier does not tell a failed score from a failed fit). Writes `scores_at[f]` (float64) or
-    `failed_at[f]` (the refusal's words). Once per fold: one carrier (as the old worker built one estimator a fold)."""
+    The carrier runs under a numeric error_score and tells a failed fit (raised around the fit's words) from a failed
+    score (kept by its search), so the driver's error_score rule (the caller's fold-order loop) decides as for
+    scoring=None (audit doors-meta; was doubt 4 of p1b2-RESULT.md). Writes `scores_at[f]` (float64), `failed_at[f]`
+    (a failed fit's words) or `score_failed_at[f]` (a failed score's words). Once per fold: one carrier (as the old
+    worker built one estimator a fold)."""
     var ca = List[Int](length=MSEL_CV_ADDRESSES, fill=0)
     var cq = List[Int](length=MSEL_CV_INTS, fill=0)
     # misc-a's request words (core/msel_cv_entry.mojo THE REQUEST): X, y, the scorer's text; n, d, y's dtype, the
@@ -1344,7 +1348,8 @@ def _cv_scored(a: _IntP, q: _IntP, mut folds: MselSides, devices: List[Int], sco
     var folds_at = Int(MutPointer(to=folds))
     var devices_at = Int(devices.unsafe_ptr())
 
-    def _unit(dev: Int) {imm r_at, imm folds_at, imm devices_at, imm scores_at, imm failed_at, imm k, imm n_dev}:
+    def _unit(dev: Int) {imm r_at, imm folds_at, imm devices_at, imm scores_at, imm failed_at, imm score_failed_at,
+                         imm k, imm n_dev}:
         if dev >= k:
             return
         ref req = MutPointer[_Request, MutUntrackedOrigin](unsafe_from_address=r_at)[]
@@ -1358,15 +1363,31 @@ def _cv_scored(a: _IntP, q: _IntP, mut folds: MselSides, devices: List[Int], sco
         for fold in range(dev, k, n_dev):  # driver-loop: over this device's folds, one after another
             var carrier = 0
             try:
+                # audit doors-meta (doors-audit-ADDITIONS.md P2): the carrier runs under a numeric error_score (NaN)
+                # so a failed SCORE is kept by its search (`msel_carrier_score_failed`) and told from a failed FIT,
+                # which the one-unit search raises around the fit's own words (`msel_carrier_fit_words`); the
+                # caller's fold rule then warns `msel_score_failed_words` and scores error_score for a failed score,
+                # as scikit-learn and the deleted door (e8b04101e1^ bindings/parallel_cv_native_door.mojo:548-549)
+                # did. Was: error_score 'raise' inside, every failure reported as the fit's
                 carrier = _carrier(req, SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")),
-                                   SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("raise")), False)
+                                   SchemaValue(SCHEMA_VALUE_FLOAT, Float64(0.0) / Float64(0.0), String("")), False)
                 var one = MselSides()
                 one.train.append(fs.train[fold].copy())
                 one.test.append(fs.test[fold].copy())
                 _explicit_folds(carrier, one)
-                _carrier_fit(carrier, req, List[Float64](), 0)
-                var s = _scores(carrier, False, False)
-                (ParF64P(unsafe_from_address=scores_at) + fold)[] = s.test_scores[0][0]
+                var fitted = True
+                try:
+                    _carrier_fit(carrier, req, List[Float64](), 0)
+                except fit_error:
+                    fitted = False
+                    (ParStrP(unsafe_from_address=failed_at) + fold)[] = msel_carrier_fit_words(String(fit_error))
+                if fitted:
+                    var lost = msel_carrier_score_failed(carrier)
+                    if lost.byte_length() > 0:
+                        (ParStrP(unsafe_from_address=score_failed_at) + fold)[] = lost^
+                    else:
+                        var s = _scores(carrier, False, False)
+                        (ParF64P(unsafe_from_address=scores_at) + fold)[] = s.test_scores[0][0]
             except error:
                 (ParStrP(unsafe_from_address=failed_at) + fold)[] = String(error)
             _cv_free(carrier)
@@ -1487,7 +1508,8 @@ def _cross_val_score(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     if scored:
         # a scorer (lane p1b2; was refused): model_selection.cross_val_score's FOLD SCORING (lane misc-a,
         # core/msel_cv_entry.mojo), one fold at a time on its device (`_cv_scored`)
-        _cv_scored(a, q, folds, devices, Int(scores.unsafe_ptr()), Int(fit_failed.unsafe_ptr()))
+        _cv_scored(a, q, folds, devices, Int(scores.unsafe_ptr()), Int(fit_failed.unsafe_ptr()),
+                   Int(score_failed.unsafe_ptr()))
     else:
         par_dispatch(_unit, n_dev)
     _ = len(devices)

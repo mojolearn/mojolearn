@@ -1176,14 +1176,16 @@ def _scorers(e: SchemaEstimator, ne: SchemaEstimator, settings: _Settings, class
             out.cluster_entry = True
         var positive_kind = msel_scorer_positive_kind(row)
         var float_proba = not classifier and msel_scorer_float_proba(row)
-        var no_pos = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+        # audit doors-meta: the pos value read as an owned copy (SchemaValue is Copyable only: a conditional
+        # expression over a borrowed element and a local does not copy implicitly, AGENTS.md part 6)
+        var float_pos = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+        if pos_given and (float_proba or (not classifier and msel_scorer_positive(row))):
+            float_pos = settings.spec_pos[j].copy()
         if float_proba:
             if msel_scorer_ap(row) or ((msel_scorer_brier(row) or msel_scorer_d2_proba(row)) and pos_given):
-                positive = _float_positive(opts, n_labels, out.extra, pos_given,
-                                           settings.spec_pos[j] if pos_given else no_pos)
+                positive = _float_positive(opts, n_labels, out.extra, pos_given, float_pos)
         elif not classifier and msel_scorer_positive(row):
-            positive = _float_positive(opts, n_labels, out.extra, pos_given,
-                                       settings.spec_pos[j] if pos_given else no_pos)
+            positive = _float_positive(opts, n_labels, out.extra, pos_given, float_pos)
         elif positive_kind == SCORER_POSITIVE_LABEL_ONE and pos_given:
             # A MAKE_SCORER's pos_label on a binary label row or average_precision (lane doors-meta P2; door
             # :4709-4758): its class code, a float one refused per side by the binary rows (`pos_float`), one that is
