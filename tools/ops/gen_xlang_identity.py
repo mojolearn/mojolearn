@@ -501,6 +501,28 @@ def julia_text(spec, estimators):
                 jl_str(o["X"]) if "X" in o else "nothing", jl_str(o["dtype"]), jl_str(o.get("role", "values"))))
         L.append("     ]),")
     L += ["]", ""]
+
+    # lane thin3-core (thin3-g2 NEEDS FROM CORE 1): the digest(value) cases as tagged tuples
+    def jl_node(node):
+        tag, x = next(iter(node.items()))
+        if tag == "int":
+            return "(:int, %d)" % x
+        if tag == "float":
+            return "(:float, %s)" % num(x)
+        if tag == "bool":
+            return "(:bool, %s)" % ("true" if x else "false")
+        if tag == "none":
+            return "(:none, nothing)"
+        if tag == "text":
+            return "(:text, %s)" % jl_str(x)
+        if tag in ("list", "tuple"):
+            return "(:%s, Any[%s])" % (tag, ", ".join(jl_node(v) for v in x))
+        return "(:dict, Any[%s])" % ", ".join("(%s, %s)" % (jl_str(k), jl_node(v)) for k, v in x)
+
+    L.append("const XL_DIGESTS = [")
+    for d in spec.get("digests", []):
+        L.append("    (id = %s, value = %s)," % (jl_str(d["id"]), jl_node(d["value"])))
+    L += ["]", ""]
     return "\n".join(L)
 
 
@@ -546,6 +568,31 @@ def r_text(spec, estimators):
             "    fit = list(method = %s, X = %s, y = %s)," % (lit(f["method"]), lit(f["X"]), opt(f.get("y"))),
             "    outputs = list(\n%s\n    ))" % ",\n".join(outs)]))
     L.append(",\n".join(cases))
+    L += [")", ""]
+
+    # lane thin3-core (thin3-g2 NEEDS FROM CORE 1): the digest(value) cases as tagged lists (a text as its raw bytes:
+    # an R character cannot hold a NUL)
+    def r_node(node):
+        tag, x = next(iter(node.items()))
+        if tag == "int":
+            return "list(tag = \"int\", value = %s)" % (("%dL" % x) if -2 ** 31 < x < 2 ** 31 else ("%d" % x))
+        if tag == "float":
+            return "list(tag = \"float\", value = %s)" % num(x)
+        if tag == "bool":
+            return "list(tag = \"bool\", value = %s)" % ("TRUE" if x else "FALSE")
+        if tag == "none":
+            return "list(tag = \"none\")"
+        if tag == "text":
+            raw = x.encode("utf-8")
+            return "list(tag = \"text\", bytes = as.raw(c(%s)))" % ", ".join("0x%02x" % b for b in raw)
+        if tag in ("list", "tuple"):
+            return "list(tag = %s, items = list(%s))" % (lit(tag), ", ".join(r_node(v) for v in x))
+        return "list(tag = \"dict\", items = list(%s))" % ", ".join(
+            "list(%s, %s)" % (lit(k), r_node(v)) for k, v in x)
+
+    L.append("xl_digests <- list(")
+    L.append(",\n".join("  list(id = %s, value = %s)" % (lit(d["id"]), r_node(d["value"]))
+                        for d in spec.get("digests", [])))
     L += [")", ""]
     return "\n".join(L)
 

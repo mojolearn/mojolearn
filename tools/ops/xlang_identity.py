@@ -382,13 +382,21 @@ def one_language(r, lang, outputs):
                 # an output of the wrong size (an empty file, a truncated write, a wider or narrower element type) is a
                 # FAILED cell, never an ok one: every runner writing the same wrong bytes must not compare equal
                 row["size_ok"] = shape is not None and row["nbytes"] == want * ITEM[dtype]
-                if row["size_ok"]:
+                skipped_file = raw / ("%s.skipped" % cid)
+                if row["size_ok"] and skipped_file.is_file():
+                    # lane thin3-core (thin3-g2 NEEDS 2): the runner left members of the value out by design (R: a
+                    # string member holding a NUL, `xlang_r: <id> SKIPPED-MEMBER <path>`): its digest is of another
+                    # value, so this cell is a recorded skip, never compared; the other languages' cells still are
+                    paths = " ".join(skipped_file.read_text(errors="replace").split())
+                    row["status"] = "skipped-member: %s (%s cannot hold that member)" % (paths, lang)
+                elif row["size_ok"]:
                     row["status"] = "ok"
                 else:
                     row["status"] = "failed: %d bytes written, cases.json expects %s %s (%d bytes)" % (
                         row["nbytes"], dtype, shape, want * ITEM[dtype])
         rows.append(row)
-    ok = sum(1 for x in rows if x["status"] == "ok")
+    # (a skipped-member cell ran and wrote its output: it does not fail the run)
+    ok = sum(1 for x in rows if x["status"] == "ok" or x["status"].startswith("skipped-member"))
     if state == "ran" and (ok < len(rows) or rc != 0):
         # a runner that exits nonzero after writing every output (a crash at teardown, a refusal it printed) failed too
         state = "run_failed"
