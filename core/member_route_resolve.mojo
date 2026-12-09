@@ -140,7 +140,7 @@ from covariance.member_route_rows_new_finance import finance_route_serves, finan
 # lane NN1: NnSession (62)
 from autograd.member_route_rows_nn1 import nn1_route_serves, nn1_route
 # lane NN3: NnBlock (65)
-from core.member_route_rows_nn3 import nn3_route_serves, nn3_route
+from mamba.member_route_rows_nn3 import nn3_route_serves, nn3_route
 # lane NN2b: NnSchedule (67), NnGenerator (68)
 from training.member_route_rows_nn2b import nn2b_route_serves, nn2b_route, nn2b_route_refusal
 # lane LM1: LmTokenizer (70)

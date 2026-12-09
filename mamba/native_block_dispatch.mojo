@@ -23,7 +23,7 @@ from transformer.neural_entry_table import (
     MAMBA3_CAP_SESSION_PREFILL, MAMBA3_CAP_REPORTS_OPTIONAL,
     MAMBA3_CAP_HELD_FORWARD,
 )
-from core.mamba3_prefill_session import mamba3_prefill_session_word, mamba3_prefill_session_of
+from mamba.mamba3_prefill_session import mamba3_prefill_session_word, mamba3_prefill_session_of
 
 # 0/1 reserve/release under the provider GIL; 2/3/4 Mamba1/2/3 VJP;
 # 5 fresh Mamba3 prefill; 6/7 session prefill/VJP; 8/9 unused (owned, deleted).
