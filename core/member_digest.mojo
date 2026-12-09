@@ -101,6 +101,8 @@ comptime MEMBER_DIGEST_REFUSED: StaticString = " has no digest_ through the C li
 comptime _ANSWER = 0     # hashed by digest_
 comptime _TRAINING = 1   # hashed by training_digest_
 comptime _RUN = 2        # hashed by neither
+# rt4r2-walk: an attribute view of at most this many bytes is copied into its member (`_member`)
+comptime _SMALL_COPY_BYTES = 4096
 
 
 def _training_names() -> String:
@@ -232,6 +234,20 @@ def _member(name: String, rank: Int, attr: SchemaAttributeRead, est: String) rai
         var dense = _layout(rank, attr.rows, attr.cols, attr.cols, width, name, est)
         return NativeArchiveMember(name.copy(), _dtype_word(attr.dtype), dense[0].copy(), dense[1].copy(), 0,
                                    n * width, width, bytes^)
+    if n * width <= _SMALL_COPY_BYTES:
+        # rt4r2-walk (2026-12-08): a SMALL view (a scalar or a few words, mostly of a SCALARS block) is copied now: a
+        # member that rebuilds its SCALARS list at every export (gaussian_process/gp_member.mojo `_export`) frees the
+        # words an earlier attribute's view points at when a later attribute exports the block again. A few bytes
+        # per attribute, once per digest; large fitted arrays stay views (no copy)
+        var small = List[UInt8](length=n * width, fill=0)
+        var row_bytes = (attr.cols if attr.rows > 0 else 0) * width
+        for i in range(attr.rows):  # small-loop(the rows of one small attribute, once per digest)
+            var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=attr.data + i * attr.stride * width)
+            for b in range(row_bytes):  # small-loop(one row's bytes)
+                small[i * row_bytes + b] = src[b]
+        var packed = _layout(rank, attr.rows, attr.cols, attr.cols, width, name, est)
+        return NativeArchiveMember(name.copy(), _dtype_word(attr.dtype), packed[0].copy(), packed[1].copy(), 0,
+                                   n * width, width, small^)
     var view = _layout(rank, attr.rows, attr.cols, attr.stride, width, name, est)
     return NativeArchiveMember(name.copy(), _dtype_word(attr.dtype), view[0].copy(), view[1].copy(), attr.data,
                                n * width, width, List[UInt8]())
