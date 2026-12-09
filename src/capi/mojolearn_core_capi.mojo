@@ -275,6 +275,7 @@ from core.admission_array import (
     admission_ns_per_tick, admission_ns_ticks, admission_epoch_shift_ticks, ADMIT_DTYPE_DATETIME,
     ADMIT_STRIDED_EPOCH_RATA_DIE, ADMIT_DTYPE_F16,
 )
+from core.admission_array import ADMIT_STRIDED_WORDS  # lane capi-root2: a construction's rank-1 data as one row
 from core.admission_words import admission_tensor_sibling, admission_tensor_choice, admission_device_word
 from core.admission_feature_names import (
     feature_names_kept, feature_names_order, feature_names_reorder, feature_names_call_notice, FEATURE_NAMES_EXACT,
@@ -1947,6 +1948,10 @@ def _feature_names_x(entry: MemberStatePtr, mut call: MemberCall, names: List[St
     if (len(names) == 0 or len(entry[].record.feature_names) == 0 or not call.x.given()
             or (call.x.dtype & MEMBER_LAYOUT_SPARSE) != 0):
         return  # (a sparse X is matched by position: R densifies before naming columns)
+    if op == MEMBER_OP_INVERSE_TRANSFORM:
+        # lane capi-root2 (thin7-core FOR 6, g2 #2): inverse_transform's X is in the OUTPUT space, not the fitted
+        # features (scikit-learn validates no feature names there): its names are not matched. One compare
+        return
     var method = _method_name_of(entry, op, method_query)
     var order = feature_names_order(entry[].record.feature_names, names, entry[].record.name, method,
                                     entry[].record.feature_names_mode)
@@ -4395,13 +4400,31 @@ def mojolearn_estimator_new_with_block(name: Int, n: Int, keys: Int, kinds: Int,
         var f = member_construct_fit(index) if rc == CAPI_OK else -1
         if f >= 0:
             if x != 0:
+                # lane capi-root2 (thin7-core FOR 6, g2 #8; was MATLAB Model.m:163-166 / R model.R:736): a construction's
+                # data given as a RANK-1 strided descriptor is ONE ROW (WaveletPacket(data): one signal), its 22 words
+                # copied once with the shape (1, n) and the row stride 0; a plain x is the rows x cols it states
+                var one_row = List[Int64]()
+                var fit_x = x
+                if (x_dtype & ADMIT_LAYOUT_STRIDED) != 0 and (x_dtype & TABLE_X) == 0:
+                    var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=x)
+                    if w[2] == 1:
+                        one_row = List[Int64](length=ADMIT_STRIDED_WORDS, fill=Int64(0))
+                        for a in range(6):  # small-loop(the descriptor's head words)
+                            one_row[a] = w[a]
+                        one_row[2] = 2
+                        one_row[6] = 1
+                        one_row[7] = w[6]
+                        one_row[14] = 0
+                        one_row[15] = w[14]
+                        fit_x = Int(one_row.unsafe_ptr())
                 # the plain fit on x (no y, weights, classes, flags, fit output or keywords)
-                rc = mojolearn_member_fit(fam, st, x, rows, cols, x_dtype,
+                rc = mojolearn_member_fit(fam, st, fit_x, rows, cols, x_dtype,
                                           0, 0, 0, 0,  # y, y_rows, y_cols, y_dtype
                                           0, 0, 0,  # weights, weights_len, weights_dtype
                                           0, 0, 0,  # classes, flags, fit_output
                                           0, 0, 0, 0,  # dst, dst_rows, dst_cols, dst_dtype
                                           0, 0, 0, 0, 0, 0, 0)  # n_keywords, keywords, kinds, numbers, integers, texts, tuples
+                _ = len(one_row)  # read through fit_x by the fit above
             else:
                 var minted = List[Int]()
                 var fit_lock = ProcessLockHold(0)  # the process lock: under the new state's rule
