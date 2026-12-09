@@ -11,8 +11,8 @@
       "role": "transformer",
       "python": "bindings/mojolearn/kernel_methods.py",
       "doc": "Approximate a kernel map with the Nystroem method.",
-      "signature": ["kernel", "gamma", "degree", "coef0", "n_components", "random_state", "*", "n_jobs", "numeric_mode"],
-      "added_at_import": ["numeric_mode"],
+      "signature": ["kernel", "gamma", "degree", "coef0", "n_components", "random_state", "*", "n_jobs", "numeric_mode", "device"],
+      "added_at_import": ["numeric_mode", "device"],
       "words": 9,
       "fixed": {"0": 0.0},
       "params": [
@@ -69,6 +69,14 @@
           "doc": "Numeric mode for this estimator; None uses the process default."
         },
         {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "note": "lane gaps-core (2026-12-09): restored, as KernelRidge's (core/schema/kernel_ridge.json): the deleted package's `install_device` gave every `_KernelMethodBase` class device= (e8b04101e1^ bindings/mojolearn/_mode.py, kernel_methods.py:104).",
+          "stage": "construct", "value": "str|None",
+          "doc": "Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library."
+        },
+        {
           "name": "n_jobs", "type": "ignored", "default": null,
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit", "value": "int|None",
@@ -98,8 +106,8 @@
       "role": "transformer",
       "python": "bindings/mojolearn/kernel_methods.py",
       "doc": "Approximate the RBF kernel with random Fourier features.",
-      "signature": ["gamma", "n_components", "random_state", "*", "numeric_mode"],
-      "added_at_import": ["numeric_mode"],
+      "signature": ["gamma", "n_components", "random_state", "*", "numeric_mode", "device"],
+      "added_at_import": ["numeric_mode", "device"],
       "words": 9,
       "fixed": {"0": 1.0, "1": 2.0},
       "params": [
@@ -133,6 +141,14 @@
           "enum_text": "ValueError: numeric_mode must be fast, identical or None",
           "stage": "fit", "value": "str|None",
           "doc": "Numeric mode for this estimator; None uses the process default."
+        },
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "note": "lane gaps-core (2026-12-09): restored, as KernelRidge's (core/schema/kernel_ridge.json): the deleted package's `install_device` gave every `_KernelMethodBase` class device= (e8b04101e1^ bindings/mojolearn/_mode.py, kernel_methods.py:104).",
+          "stage": "construct", "value": "str|None",
+          "doc": "Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library."
         }
       ],
       "methods": [
