@@ -222,6 +222,18 @@ def test_container_forms_and_rank4_shape():
     assert 'return self.member.attribute_ints(String("parameter_shapes"))' in text
 
 
+def test_list_form_companion_reads_with_list_f32():
+    # thin-g3 audit: the list form's `<method>_outputs` reads the core's cut answer with NamedOutputs.list_f32 / _f64
+    # (mojo_api/member.mojo), the names those readers have
+    fit = method()
+    proba = method("predict_proba", op="PREDICT_PROBA", form="rows", split_by_attribute="n_classes_per_output_",
+                   output={"form": "rows", "dtype": "F32", "shape": "[n,k]", "role": "values"})
+    text = render(manifest([estimator(methods=[fit, proba], role="classifier")]))[OUT]
+    assert "answer.list_float" not in text
+    if "def predict_proba_outputs(" in text:
+        assert "answer.list_f32(" in text
+
+
 def test_nn_block_state_lends_float32_and_named_value_is_a_value():
     # lane forms-b (PW-4): an NN_BLOCK construction's arrays move into pins the Member keeps; (named_value) a Value
     params = [{"name": "h", "value": "array", "default": None, "required": True, "keyword_only": True, "doc": "H."},

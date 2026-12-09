@@ -590,7 +590,8 @@ def _method_blocks(m, fit_params):
                        '        """`%s` per output: %s"""' % (m["name"], plan.split_doc(sb, None, "parts")),
                        '        var answer = self.member.list_outputs(MEMBER_OP_%s, f32_matrix(x, rows, cols, "X"))'
                        % m["op"],
-                       "        return answer.list_%s(String(%s))" % (elem.lower(), json.dumps(out_name))])
+                       # (thin-g3 audit: NamedOutputs' readers are list_f32 / list_f64, not list_float32 / _float64)
+                       "        return answer.list_f%s(String(%s))" % (elem[-2:], json.dumps(out_name))])
     return blocks
 
 
