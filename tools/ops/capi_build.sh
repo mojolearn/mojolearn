@@ -162,7 +162,7 @@ fi
 # proves them) and the model catalog the core embeds (transformer/model_catalog_data.mojo, written by tools/ops/embed_model_catalog.py). Both
 # are serial by nature (one small file each, seconds): no cores are rented for them.
 if [ "$generate" = 1 ]; then
-    sh src/tokenizer/tools/gen_unicode_table.sh || { echo "capi_build: src/tokenizer/tools/gen_unicode_table.sh failed"; exit 1; }
+    sh tools/tokenizer/gen_unicode_table.sh || { echo "capi_build: tools/tokenizer/gen_unicode_table.sh failed"; exit 1; }
     python3 tools/ops/embed_model_catalog.py || { echo "capi_build: tools/ops/embed_model_catalog.py failed"; exit 1; }
 fi
 if [ "$split" = 1 ]; then

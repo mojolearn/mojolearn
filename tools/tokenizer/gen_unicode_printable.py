@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Generate the NON-PRINTABLE code point ranges of Python's `repr(str)` AT BUILD TIME into
-`core/unicode_printable_generated.mojo` (not tracked; .gitignore), from the running interpreter's
+`src/core/unicode_printable_generated.mojo` (not tracked; .gitignore), from the running interpreter's
 `str.isprintable()` at the Unicode version the tokenizer pins (`UNICODE_VERSION_PINNED` in
-tokenizer/impl/unicode_class.mojo), as tokenizer/tools/gen_unicode_categories.py writes the class table and
-tokenizer/tools/gen_unicode_nfc.py the NFC tables.
+src/tokenizer/impl/unicode_class.mojo), as tools/tokenizer/gen_unicode_categories.py writes the class table and
+tools/tokenizer/gen_unicode_nfc.py the NFC tables. (Moved from src/tokenizer/tools/ by lane src-no-python,
+2026-12-09: no Python under src/.)
 
 WHY (lane lm1b, 2026-12-07). Every refusal and repr text the core writes quotes a str as Python's `repr` does
 (Objects/unicodeobject.c `unicode_repr`): a non-ASCII character is written as it is when `Py_UNICODE_ISPRINTABLE`
@@ -16,11 +17,11 @@ THE CONSTANT: `UNICODE_NONPRINT_RANGES`, every maximal range [first, last] of co
 `not chr(cp).isprintable()`, ascending, each as twelve uppercase hex digits (first then last, six digits each, no
 separator), so the core searches it in place (fixed-width records: no parse, no allocation).
 
-Run from the repository root (tokenizer/tools/gen_unicode_table.sh runs it after the class and NFC tables, under the
+Run from the repository root (tools/tokenizer/gen_unicode_table.sh runs it after the class and NFC tables, under the
 pinned Python):
 
-    python3 tokenizer/tools/gen_unicode_printable.py
-    python3 tokenizer/tools/gen_unicode_printable.py --print-sha
+    python3 tools/tokenizer/gen_unicode_printable.py
+    python3 tools/tokenizer/gen_unicode_printable.py --print-sha
 
 Parallel plan: none. One pass over the 0x110000 code points of one interpreter, about a second, once per build; it
 writes one file (serial by nature: one ordered range walk).
@@ -32,9 +33,9 @@ import re
 import sys
 import unicodedata
 
-PIN_SOURCE = "tokenizer/impl/unicode_class.mojo"
+PIN_SOURCE = "src/tokenizer/impl/unicode_class.mojo"
 # core/, read by core/py_str_repr.mojo (lane split-build round 3: shared code never imports a family directory)
-OUT = "core/unicode_printable_generated.mojo"
+OUT = "src/core/unicode_printable_generated.mojo"
 
 
 def ranges():
@@ -76,13 +77,13 @@ def main(argv):
     if unicodedata.unidata_version != want:
         sys.stderr.write(
             "gen_unicode_printable: this Python (%s) has unicodedata %s; the tokenizer pins %s. Run through "
-            "tokenizer/tools/gen_unicode_table.sh, which finds a matching Python.\n"
+            "tools/tokenizer/gen_unicode_table.sh, which finds a matching Python.\n"
             % (sys.version.split()[0], unicodedata.unidata_version, want))
         return 3
     body = (
         "# SPDX-License-Identifier: Apache-2.0\n"
         "# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632\n"
-        "# GENERATED at build time by tokenizer/tools/gen_unicode_printable.py from\n"
+        "# GENERATED at build time by tools/tokenizer/gen_unicode_printable.py from\n"
         "# Python's str.isprintable(). Not tracked, do not edit.\n"
         "\n"
         'comptime UNICODE_PRINTABLE_VERSION = "%s"\n'

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Just enough JSON to read the tokenizer gate's fixture, the `cases.json`
-`python/mojolearn/_tokenizer_synthetic.py` writes.
+`tools/oracle/tokenizer_synthetic.py` writes.
 
 NOT a JSON library and not offered as one: it reads objects, arrays, strings,
 integers, `true`/`false`/`null`, and it REFUSES everything else by position --

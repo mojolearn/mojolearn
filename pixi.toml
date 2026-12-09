@@ -1089,26 +1089,26 @@ check-kde = "mojo run -j 1 -I src -I . src/kde/checks/kde_check.mojo"
 # THE TOKENIZER LANE, 2026-09-12. Byte-level BPE in the GPT-2 format
 # (`tokenizer/`). mojolearn ships no vocabulary (2026-09-15): the task writes
 # the Unicode class module from unicodedata and a synthetic vocabulary with
-# its cases (tokenizer/checks/_tokenizer_synthetic.py) under build/, then
+# its cases (tools/oracle/tokenizer_synthetic.py) under build/, then
 # asserts EXACT id-sequence equality with that module's Python encoder and a
 # byte-exact decode round trip, plus the pattern/table/bijection
 # preconditions and the pre-tokenizer reach arms. Host integers and tables
 # only -- no device, no float, so there is no IDENTICAL arm to run.
-check-tokenizer = "sh src/tokenizer/tools/gen_unicode_table.sh && python3 src/tokenizer/checks/_tokenizer_synthetic.py build/tokenizer_synthetic && mojo run -j 1 -I src -I . src/tokenizer/checks/tokenizer_check.mojo"
+check-tokenizer = "sh tools/tokenizer/gen_unicode_table.sh && python3 tools/oracle/tokenizer_synthetic.py build/tokenizer_synthetic && mojo run -j 1 -I src -I . src/tokenizer/checks/tokenizer_check.mojo"
 # THE VOCABULARY TRAINER GATE (the BPE trainer lane, 2026-09-16). The Mojo
 # trainer (tokenizer/train/bpe_train.mojo) against an independent Python
-# implementation of the same stated algorithm (tokenizer/checks/
-# _bpe_trainer.py), FILE BYTE FOR FILE BYTE, in both output formats: ours
+# implementation of the same stated algorithm (tools/oracle/
+# tokenizer_bpe_trainer.py), FILE BYTE FOR FILE BYTE, in both output formats: ours
 # (rank<TAB>hex) and the ecosystem's (tokenizer.json). Host integers only --
 # vocabulary training has no GPU path anywhere, so there is no vendor column;
 # the property is that the same corpus and config give the same vocabulary
 # bytes on any machine. The gate also asserts the tie-break was REACHED
 # (n_ties_broken > 0), without which the sabotage arm below is inert.
-check-bpe-trainer = "sh src/tokenizer/tools/gen_unicode_table.sh && python3 src/tokenizer/checks/_bpe_trainer.py build/bpe_trainer && mojo run -j 1 -I src -I . src/tokenizer/checks/trainer_check.mojo"
+check-bpe-trainer = "sh tools/tokenizer/gen_unicode_table.sh && python3 tools/oracle/tokenizer_bpe_trainer.py build/bpe_trainer && mojo run -j 1 -I src -I . src/tokenizer/checks/trainer_check.mojo"
 # THE NEGATIVE CONTROL, which must be SEEN TO FAIL. Reverses ONLY the
 # tie-break, so a fixture that never reaches a tie leaves it INERT and the
 # run reports that rather than passing quietly.
-check-bpe-trainer-sabotage = "sh src/tokenizer/tools/gen_unicode_table.sh && python3 src/tokenizer/checks/_bpe_trainer.py build/bpe_trainer && mojo run -j 1 -D MOJOLEARN_BPE_TRAINER_SABOTAGE=1 -I src -I . src/tokenizer/checks/trainer_check.mojo"
+check-bpe-trainer-sabotage = "sh tools/tokenizer/gen_unicode_table.sh && python3 tools/oracle/tokenizer_bpe_trainer.py build/bpe_trainer && mojo run -j 1 -D MOJOLEARN_BPE_TRAINER_SABOTAGE=1 -I src -I . src/tokenizer/checks/trainer_check.mojo"
 # THE FOUR-LANE ORACLES (lane/four-lane-oracles, 2026-09-16). The oracle and
 # applicability audit found four lanes a release record runs whose passing cell is a hash compared
 # only against a previous hash of the SAME CODE. These four checks give each of

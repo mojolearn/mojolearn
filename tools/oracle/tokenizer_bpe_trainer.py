@@ -7,7 +7,7 @@ This module TRAINS one, and it is the reference the Mojo trainer
 (`tokenizer/train/bpe_train.mojo`) is held byte-for-byte to by
 `pixi run check-bpe-trainer`. Two independent implementations of one stated
 algorithm, asserted to write identical files, is the same arrangement
-`_tokenizer_synthetic.py` and `tokenizer/checks/tokenizer_check.mojo` already
+`tools/oracle/tokenizer_synthetic.py` and `tokenizer/checks/tokenizer_check.mojo` already
 use for the encoder.
 
 WHY A TRAINER AT ALL, given that Hugging Face's BPE trainer measured bitwise
@@ -95,10 +95,11 @@ are `\\"`, `\\\\` and `\\uXXXX` for a codepoint above 0x7E.
 Standalone on purpose (standard library only), so the Mojo gate can write the
 reference artifacts without importing the package:
 
-    python3 tokenizer/checks/_bpe_trainer.py build/bpe_trainer
+    python3 tools/oracle/tokenizer_bpe_trainer.py build/bpe_trainer
 
 (Moved here from bindings/mojolearn/tests/_bpe_trainer.py by lane old-python-core r3, 2026-12-08, when the old
-package was deleted: a standalone test oracle, standard library only, never product code.)
+package was deleted: a standalone test oracle, standard library only, never product code. Then from
+src/tokenizer/checks/_bpe_trainer.py to tools/oracle/ by lane src-no-python, 2026-12-09: no Python under src/.)
 """
 import importlib.util
 import os
@@ -107,7 +108,7 @@ import sys
 # The sibling oracle, loaded by path (it is not a package module).
 _spec = importlib.util.spec_from_file_location(
     "_tokenizer_synthetic",
-    os.path.join(os.path.dirname(os.path.abspath(__file__)), "_tokenizer_synthetic.py"),
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "tokenizer_synthetic.py"),
 )
 _syn = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_syn)

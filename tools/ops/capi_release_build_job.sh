@@ -95,7 +95,7 @@ export MOJOLEARN_HOST_MATH_PYTHON="$WT/.pixi/envs/pkg/bin/python3"
 "$MOJOLEARN_HOST_MATH_PYTHON" -c 'import lief' > /dev/null 2>&1 \
     || { say "REFUSING: $MOJOLEARN_HOST_MATH_PYTHON has no lief (the OWNED HOST MATH stage)"; exit 2; }
 # the generated sources, once for every unit of this tree
-{ sh src/tokenizer/tools/gen_unicode_table.sh && python3 tools/ops/embed_model_catalog.py; } > "$RES/logs/generate.log" 2>&1 \
+{ sh tools/tokenizer/gen_unicode_table.sh && python3 tools/ops/embed_model_catalog.py; } > "$RES/logs/generate.log" 2>&1 \
     || { say "generated sources failed: $(tail -n 5 "$RES/logs/generate.log")"; exit 2; }
 
 # ---- the units: capi-<target>-<mode>, estimate measured on this box (else 100 GiB: the 2026-12-08 peak was 93) ----

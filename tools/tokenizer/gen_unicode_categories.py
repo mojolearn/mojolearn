@@ -1,16 +1,17 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Generate the tokenizer's Unicode class ranges AT BUILD TIME into
-`tokenizer/impl/unicode_table_generated.mojo` (not tracked; .gitignore).
+`src/tokenizer/impl/unicode_table_generated.mojo` (not tracked; .gitignore).
+(Moved from src/tokenizer/tools/ by lane src-no-python, 2026-12-09: no Python under src/.)
 
 NO DATA FILE IS TRACKED (2026-09-15). The ranges are computed here from the
 running interpreter's standard `unicodedata` and compiled into the tokenizer
 binding as a string constant, so neither the checkout nor a wheel carries a
 table file. `bindings/build_host_family.sh tokenizer` and
-`pixi run check-tokenizer` run `tokenizer/tools/gen_unicode_table.sh`, which
+`pixi run check-tokenizer` run `tools/tokenizer/gen_unicode_table.sh`, which
 runs this script under a Python whose `unicodedata` is the pinned version.
 
-THE PIN. `tokenizer/impl/unicode_class.mojo` holds `UNICODE_VERSION_PINNED`
+THE PIN. `src/tokenizer/impl/unicode_class.mojo` holds `UNICODE_VERSION_PINNED`
 and `UNICODE_TABLE_SHA256_PINNED`. This script refuses to write when the
 interpreter's `unicodedata.unidata_version` is not the pinned version or the
 generated text's sha256 is not the pinned hash, so every build compiles the
@@ -28,8 +29,8 @@ THE CLASSES the GPT-2 pre-tokenizer pattern names, and nothing else:
 
 Run from the repository root:
 
-    sh tokenizer/tools/gen_unicode_table.sh            # the build's entry
-    python3 tokenizer/tools/gen_unicode_categories.py --print-sha
+    sh tools/tokenizer/gen_unicode_table.sh            # the build's entry
+    python3 tools/tokenizer/gen_unicode_categories.py --print-sha
 """
 
 import hashlib
@@ -52,8 +53,8 @@ WHITE_SPACE = [
     (0x3000, 0x3000),
 ]
 
-PIN_SOURCE = "tokenizer/impl/unicode_class.mojo"
-OUT = "tokenizer/impl/unicode_table_generated.mojo"
+PIN_SOURCE = "src/tokenizer/impl/unicode_class.mojo"
+OUT = "src/tokenizer/impl/unicode_table_generated.mojo"
 
 
 def ranges(prefix):
@@ -107,7 +108,7 @@ def main(argv):
     if unicodedata.unidata_version != want_version:
         sys.stderr.write(
             "gen_unicode_categories: this Python (%s) has unicodedata %s; the tokenizer pins %s. "
-            "Run through tokenizer/tools/gen_unicode_table.sh, which finds a matching Python.\n"
+            "Run through tools/tokenizer/gen_unicode_table.sh, which finds a matching Python.\n"
             % (sys.version.split()[0], unicodedata.unidata_version, want_version))
         return 3
     if sha != want_sha:
@@ -117,7 +118,7 @@ def main(argv):
     body = (
         "# SPDX-License-Identifier: Apache-2.0\n"
         "# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632\n"
-        "# GENERATED at build time by tokenizer/tools/gen_unicode_categories.py from\n"
+        "# GENERATED at build time by tools/tokenizer/gen_unicode_categories.py from\n"
         "# Python's unicodedata. Not tracked, do not edit.\n"
         "\n"
         'comptime UNICODE_TABLE_VERSION = "%s"\n'

@@ -887,7 +887,7 @@
       "status": "ready",
       "coverage": "Native BPE vocabulary training on embedded corpus, deterministic replay, encode and byte-exact decode. No downloaded files or CPython initialization.",
       "build_prerequisites": [
-        "sh src/tokenizer/tools/gen_unicode_table.sh"
+        "sh tools/tokenizer/gen_unicode_table.sh"
       ],
       "preparation_note": "Existing packaging-time generator pins Unicode16.0.0; generated table is compiled into executable. No Python is used by fixture execution.",
       "canonical_algorithms": [

@@ -7,7 +7,7 @@ the same algorithm, id for id, over a vocabulary mojolearn trains itself.
 
 MOJOLEARN SHIPS NO VOCABULARY (2026-09-15). The task first writes
 `build/tokenizer_synthetic/ranks.tsv` and `cases.json` with
-`python/mojolearn/_tokenizer_synthetic.py`: a deterministic synthetic
+`tools/oracle/tokenizer_synthetic.py`: a deterministic synthetic
 byte-level BPE vocabulary (256 byte tokens plus trained merges) and cases
 whose ids come from that module's pure Python encoder. For every case this
 asserts:

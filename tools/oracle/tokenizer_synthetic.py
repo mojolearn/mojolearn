@@ -30,10 +30,11 @@ whatever Python runs this.
 Standalone on purpose (standard library only, no package imports), so the
 Mojo gate can write its fixture without importing mojolearn:
 
-    python3 tokenizer/checks/_tokenizer_synthetic.py build/tokenizer_synthetic
+    python3 tools/oracle/tokenizer_synthetic.py build/tokenizer_synthetic
 
 (Moved here from bindings/mojolearn/_tokenizer_synthetic.py by lane old-python-core r3, 2026-12-08, when the old
-package was deleted: a standalone test oracle, standard library only, never product code.)
+package was deleted: a standalone test oracle, standard library only, never product code. Then from
+src/tokenizer/checks/_tokenizer_synthetic.py to tools/oracle/ by lane src-no-python, 2026-12-09: no Python under src/.)
 """
 import functools
 import json

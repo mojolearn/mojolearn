@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Generate the NFC tables of `models.Tokenizer` AT BUILD TIME into
-`tokenizer/impl/unicode_nfc_generated.mojo` (not tracked; .gitignore), from the
+`src/tokenizer/impl/unicode_nfc_generated.mojo` (not tracked; .gitignore), from the
 running interpreter's standard `unicodedata` at the version the tokenizer pins
-(`UNICODE_VERSION_PINNED` in tokenizer/impl/unicode_class.mojo), exactly as
-tokenizer/tools/gen_unicode_categories.py writes the class table.
+(`UNICODE_VERSION_PINNED` in src/tokenizer/impl/unicode_class.mojo), exactly as
+tools/tokenizer/gen_unicode_categories.py writes the class table.
+(Moved from src/tokenizer/tools/ by lane src-no-python, 2026-12-09: no Python under src/.)
 
 WHY. `models.Tokenizer.encode` normalizes text with Python's
 `unicodedata.normalize("NFC", text)` when its tokenizer.json names an NFC
@@ -30,11 +31,11 @@ tokenizer load):
 
 Hangul syllables are algorithmic (UAX #15) and are not listed.
 
-Run from the repository root (tokenizer/tools/gen_unicode_table.sh runs it
+Run from the repository root (tools/tokenizer/gen_unicode_table.sh runs it
 after the class table, under the pinned Python):
 
-    python3 tokenizer/tools/gen_unicode_nfc.py
-    python3 tokenizer/tools/gen_unicode_nfc.py --print-sha
+    python3 tools/tokenizer/gen_unicode_nfc.py
+    python3 tools/tokenizer/gen_unicode_nfc.py --print-sha
 
 Parallel plan: none. One pass over the 0x110000 code points of one interpreter's
 database, a few seconds, once per build; it writes one file.
@@ -46,8 +47,8 @@ import re
 import sys
 import unicodedata
 
-PIN_SOURCE = "tokenizer/impl/unicode_class.mojo"
-OUT = "tokenizer/impl/unicode_nfc_generated.mojo"
+PIN_SOURCE = "src/tokenizer/impl/unicode_class.mojo"
+OUT = "src/tokenizer/impl/unicode_nfc_generated.mojo"
 _HANGUL_FIRST = 0xAC00
 _HANGUL_LAST = 0xD7A3
 
@@ -117,13 +118,13 @@ def main(argv):
     if unicodedata.unidata_version != want:
         sys.stderr.write(
             "gen_unicode_nfc: this Python (%s) has unicodedata %s; the tokenizer pins %s. Run through "
-            "tokenizer/tools/gen_unicode_table.sh, which finds a matching Python.\n"
+            "tools/tokenizer/gen_unicode_table.sh, which finds a matching Python.\n"
             % (sys.version.split()[0], unicodedata.unidata_version, want))
         return 3
     body = (
         "# SPDX-License-Identifier: Apache-2.0\n"
         "# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632\n"
-        "# GENERATED at build time by tokenizer/tools/gen_unicode_nfc.py from\n"
+        "# GENERATED at build time by tools/tokenizer/gen_unicode_nfc.py from\n"
         "# Python's unicodedata. Not tracked, do not edit.\n"
         "\n"
         'comptime UNICODE_NFC_VERSION = "%s"\n'
