@@ -277,12 +277,12 @@ def member_call_columns(e: SchemaEstimator, operation: Int, query: Int, fit: Boo
     column_stack did (the same values, so the same bits after the fit's cast), and sets call.x / call.y (y a matrix,
     MEMBER_Y_MATRIX). `held_x` / `held_y` keep the words; the caller names them again after the member call. X given
     whole beside its columns is refused. A call with no such keyword pays one prefix test per keyword."""
-    var any = False
+    var has_columns = False
     for j in range(len(keys)):  # small-loop(the call's keywords)
         if keys[j].startswith("X.") or keys[j].startswith("y."):
-            any = True
+            has_columns = True
             break
-    if not any:
+    if not has_columns:
         return
     var names = List[String]()
     for i in range(len(e.methods)):  # small-loop(the estimator's methods, once per call given columns)
