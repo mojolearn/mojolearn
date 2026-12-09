@@ -131,6 +131,7 @@ from ensemble.ensemble_member import (
     # read, NOT handed over (audit p3-e1c SHARED NEED A1 in core/ensemble_member.mojo): the C library renders a
     # state's warnings at every mojolearn_estimator_notice call (count, then each index)
     meta_state_notices_read, meta_state_search_failures_read,
+    meta_state_search_targets,  # THE CV TOOLS' warnings (audit deleted-api-audit): permutation_test_score's targets
 )
 from core.entry_table import EntryRef, entry_ref_unresolved
 from model_selection.msel_scorer_run import (
@@ -2044,13 +2045,29 @@ def meta_search_notices_keep(entry: MemberStatePtr) raises:
 # the record's kept texts in place after `meta_search_notices_keep`.
 
 
-def _search_notices_render(entry: MemberStatePtr) raises -> MemberNoticeTexts:
+def meta_search_tool_notices(entry: MemberStatePtr, mut texts: List[String], mut categories: List[Int]) raises:
+    """THE CV TOOLS' warnings (core/msel_cv_entry.mojo: cross_val_score, cross_validate, cross_val_predict,
+    validation_curve, learning_curve, permutation_test_score), appended to `texts` / `categories` for the tool's
+    result: its carrier's units' notices and its FitFailedWarning, then each permuted target's (THE TARGETS, in
+    target order), and no non-finite means warning, as the old door's PACK raised them for a tool (bindings/
+    member_ensemble_boundary_door.mojo :6360-6389 at e8b04101e1^, `tool is not None`; audit deleted-api-audit: the
+    tools minted their results with no notice, so scikit-learn's FitFailedWarning of cross_val_score(..., error_score=
+    np.nan) with a failing fit, and every fit's own warning, were lost). Once per tool call, after its one fit."""
+    var found = _search_notices_render(entry, True)
+    for t in range(found.count()):  # small-loop(the carrier's warnings: a few)
+        categories.append(found.categories[t])
+        texts.append(found.texts[t].copy())
+
+
+def _search_notices_render(entry: MemberStatePtr, tool: Bool = False) raises -> MemberNoticeTexts:
     """The warnings of a fitted search in its fit's order: RandomizedSearchCV's sampler warning (raised at the
     admission: `_sampler_warning`), then the PACK's (`_search_pack` :6353-6389): each unit's notices (a failed score:
     scikit-learn's "Scoring failed ..." UserWarning with the failure's own words, `msel_score_failed_words`; every
-    other notice its core text, core/member_notice_text.mojo), then the FitFailedWarning when some fits failed under
-    a numeric error_score (`msel_some_fits_failed_words`, category RuntimeWarning: its base class), then one
-    UserWarning per scorer table whose means hold a non-finite value. READ, not handed over (audit p3-e1c: they were
+    other notice its core text, core/member_notice_text.mojo), then scikit-learn's FitFailedWarning when some fits
+    failed under a numeric error_score (`msel_some_fits_failed_words`, MEMBER_NOTICE_CATEGORY_FIT_FAILED), then one
+    UserWarning per scorer table whose means hold a non-finite value. With `tool` (a cv tool's carrier,
+    `meta_search_tool_notices`): each permuted target's notices and FitFailedWarning after the base's, and no
+    non-finite means warning (the old PACK's `tool is not None` branch). READ, not handed over (audit p3-e1c: they were
     taken at the first read, so the C protocol's second call, `mojolearn_estimator_notice` index i after index -1's
     count, found none), as `member_notices_render` reads every other state's: they stay until the next fit makes a
     new state. This replaces `member_notices_render` for a search state (RESULT WIRING LINES)."""
@@ -2079,6 +2096,35 @@ def _search_notices_render(entry: MemberStatePtr) raises -> MemberNoticeTexts:
         # state answers 0 then (`member_notices_take` reads nothing), never a refusal (audit p3-e1c)
         return found^
     _sampler_warning(found, e, record, fitted)
+    _units_into(found, notices, score_failed, settings)
+    if len(fit_failed) > 0:
+        # (lane deleted-api-audit: scikit-learn's FitFailedWarning, its own category; it was RUNTIME, its base class)
+        found.add(MEMBER_NOTICE_CATEGORY_FIT_FAILED, msel_some_fits_failed_words(fitted.m() * fitted.folds(), fit_failed, settings.error_shown))
+    if tool:
+        # THE TARGETS (permutation_test_score's carrier; empty for every other tool): per permuted target, in order,
+        # its units' notices then its FitFailedWarning over its own fits (the old PACK :6366-6380)
+        var t_fits = List[Int]()
+        var t_fit_failed = List[List[String]]()
+        var t_score_failed = List[List[String]]()
+        var t_notices = List[List[List[Float64]]]()
+        var t_error = String("")
+        meta_state_search_targets(entry[].state, t_fits, t_fit_failed, t_score_failed, t_notices, t_error)
+        for t in range(len(t_fits)):  # driver-loop: over the permuted targets (permutation_test_score), in order
+            if t < len(t_notices) and t < len(t_score_failed):
+                _units_into(found, t_notices[t], t_score_failed[t], settings)
+            if t < len(t_fit_failed) and len(t_fit_failed[t]) > 0:
+                found.add(MEMBER_NOTICE_CATEGORY_FIT_FAILED,
+                          msel_some_fits_failed_words(t_fits[t], t_fit_failed[t], settings.error_shown))
+        return found^
+    _nonfinite_into(found, fitted)
+    return found^
+
+
+def _units_into(mut found: MemberNoticeTexts, notices: List[List[Float64]], score_failed: List[String],
+                settings: _Settings) raises:
+    """Each unit's notices in order (moved whole from `_search_notices_render`, statements unchanged): a failed score
+    is scikit-learn's "Scoring failed ..." UserWarning with the failure's own words; every other notice its core
+    text."""
     for i in range(len(notices)):  # driver-loop: over the units' notices (a few warnings each)
         var plain = List[Float64]()
         var count = len(notices[i]) // MEMBER_NOTICE_WORDS
@@ -2094,11 +2140,6 @@ def _search_notices_render(entry: MemberStatePtr) raises -> MemberNoticeTexts:
             var shown = settings.error_fixed.copy() if settings.many else settings.error_shown.copy()
             found.add(MEMBER_NOTICE_CATEGORY_USER, msel_score_failed_words(shown, details))
         _plain_into(found, plain)
-    if len(fit_failed) > 0:
-        # (lane deleted-api-audit: scikit-learn's FitFailedWarning, its own category; it was RUNTIME, its base class)
-        found.add(MEMBER_NOTICE_CATEGORY_FIT_FAILED, msel_some_fits_failed_words(fitted.m() * fitted.folds(), fit_failed, settings.error_shown))
-    _nonfinite_into(found, fitted)
-    return found^
 
 
 def _sampler_warning(mut found: MemberNoticeTexts, e: SchemaEstimator, record: MemberSchemaRecord, fitted: _Fitted):

@@ -97,7 +97,7 @@ from core.member_state_ops import member_state_new_named, member_state_free, mem
 from core.member_state_table import member_state_find, MemberStatePtr
 from ensemble.meta_admit_named import meta_admit_renew
 from ensemble.meta_admit_result import meta_fitted_clone
-from model_selection.meta_admit_search import meta_search_fitted_words
+from model_selection.meta_admit_search import meta_search_fitted_words, meta_search_tool_notices
 from ensemble.ensemble_member import (
     META_SEARCH_HEAD, meta_state_search_targets, meta_state_search_tool, meta_state_kept_units, meta_state_base_plan,
 )
@@ -572,6 +572,13 @@ def _i64_field(name: String, values: List[Int64]) -> ResultArray:
     return field_vector(name, MEMBER_I64, len(values), data^)
 
 
+def _carrier_notices(handle: Int, mut notices: List[String], mut categories: List[Int]) raises:
+    """The carrier's warnings for the tool's result (model_selection/meta_admit_search.mojo `meta_search_tool_notices`:
+    its fits' own warnings, scikit-learn's "Scoring failed" UserWarning and FitFailedWarning under a numeric
+    error_score, each permuted target's), after the tool's own notices; once per tool call, after its one fit."""
+    meta_search_tool_notices(member_state_find(handle), notices, categories)
+
+
 def _mint(var fields: List[ResultArray], notices: List[String], categories: List[Int]) raises -> Int:
     result_notices_append(fields, notices, categories)
     return result_mint(-1, fields^)
@@ -586,15 +593,18 @@ def _cross_val_score(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     _refuse_groups_without_splitter(r)
     var handle = _carrier(r, _cv_value(r.cv), _error_score(q, f), False)
     var fields = List[ResultArray]()
+    var notices = List[String]()
+    var categories = List[Int]()
     try:
         _carrier_fit(handle, r, List[Float64](), 0)
         var s = _scores(handle, False, False)
         fields.append(_f64_field(String("scores"), s.test_scores[0], 0, s.folds))
+        _carrier_notices(handle, notices, categories)
     except error:
         _free(handle)
         raise error^
     _free(handle)
-    return _mint(fields^, List[String](), List[Int]())
+    return _mint(fields^, notices, categories)
 
 
 def _cross_validate(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
@@ -607,8 +617,11 @@ def _cross_validate(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     var return_indices = q[13] != 0
     var handle = _carrier(r, _cv_value(r.cv), _error_score(q, f), return_train)
     var fields = List[ResultArray]()
+    var notices = List[String]()
+    var categories = List[Int]()
     try:
         _carrier_fit(handle, r, _tool(return_estimator, -1, return_indices, 0, 1, MEMBER_F64, False), 0)
+        _carrier_notices(handle, notices, categories)
         var s = _scores(handle, True, return_indices)
         var k = s.folds
         fields.append(_f64_field(String("fit_time"), s.fit_seconds, 0, k))
@@ -643,7 +656,7 @@ def _cross_validate(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
         _free(handle)
         raise error^
     _free(handle)
-    return _mint(fields^, List[String](), List[Int]())
+    return _mint(fields^, notices, categories)
 
 
 def _kept_estimators(handle: Int) raises -> List[Int64]:
@@ -709,8 +722,11 @@ def _cross_val_predict(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     # cv None / int with no error_score (cross_val_predict raises every failure, as scikit-learn's)
     var handle = _carrier(r, _cv_value(r.cv), SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("raise")), False)
     var fields = List[ResultArray]()
+    var notices = List[String]()
+    var categories = List[Int]()
     try:
         _carrier_fit_sized(handle, r, tool, 0, sized, respond == MEMBER_OP_PREDICT_PROBA, buffer)
+        _carrier_notices(handle, notices, categories)
         if sized:
             width = Int(tool[4])
             two_d = width > 1 or respond == MEMBER_OP_PREDICT_PROBA
@@ -744,7 +760,7 @@ def _cross_val_predict(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
         raise error^
     _free(handle)
     _ = len(buffer)  # written by the RUN through `dst`: alive past the fit
-    return _mint(fields^, List[String](), List[Int]())
+    return _mint(fields^, notices, categories)
 
 
 def _label_text(labels: MemberLabels, c: Int) -> String:
@@ -802,6 +818,8 @@ def _validation_curve(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     var values = _range_values(a[5], q[16], q[24] == 1)
     var handle = _carrier(r, _cv_value(r.cv), _error_score(q, f), True)
     var fields = List[ResultArray]()
+    var notices = List[String]()
+    var categories = List[Int]()
     try:
         if len(values) == 0:
             # scikit-learn 1.9 (model_selection/_validation.py 2493-2510): the split runs, no fit, then
@@ -813,11 +831,12 @@ def _validation_curve(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
         var s = _scores(handle, False, False)
         fields.append(_f64_block(String("train_scores"), s.train_scores[0], s.m, s.folds))
         fields.append(_f64_block(String("test_scores"), s.test_scores[0], s.m, s.folds))
+        _carrier_notices(handle, notices, categories)
     except error:
         _free(handle)
         raise error^
     _free(handle)
-    return _mint(fields^, List[String](), List[Int]())
+    return _mint(fields^, notices, categories)
 
 
 # ---------------------------------------------------------------- the base folds (4, 5)
@@ -940,6 +959,7 @@ def _learning_curve(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
         if return_times:
             fields.append(_f64_block(String("fit_times"), s.fit_seconds, len(sizes), nf))
             fields.append(_f64_block(String("score_times"), s.score_seconds, len(sizes), nf))
+        _carrier_notices(handle, notices, categories)
     except error:
         _free(handle)
         raise error^
@@ -1068,6 +1088,8 @@ def _permutation_test_score(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     var cv_none = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     var handle = _carrier(r, cv_none, SchemaValue(SCHEMA_VALUE_FLOAT, nan, String("")), False)
     var fields = List[ResultArray]()
+    var notices = List[String]()
+    var categories = List[Int]()
     try:
         _explicit_folds(handle, folds)
         _carrier_fit(handle, r, List[Float64](), Int(words.unsafe_ptr()) if count > 0 else 0)
@@ -1090,6 +1112,7 @@ def _permutation_test_score(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
         fields.append(field_f64(String("score"), score))
         fields.append(_f64_field(String("permutation_scores"), perm, 0, count))
         fields.append(field_f64(String("pvalue"), msel_pvalue(perm, score, q[18])))
+        _carrier_notices(handle, notices, categories)  # the base's, then each permuted target's
     except error:
         _free(handle)
         raise error^
@@ -1104,7 +1127,7 @@ def _permutation_test_score(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     _ = len(order.order)
     _ = len(order.offsets)
     _ = len(order.inverse)
-    return _mint(fields^, List[String](), List[Int]())
+    return _mint(fields^, notices, categories)
 
 
 def _targets_of(handle: Int, mut fits: List[Int], mut fit_failed: List[List[String]],
