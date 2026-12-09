@@ -175,7 +175,7 @@ static void sel_list(const sel_column *cols, int n, char *dst, size_t cap) {
     if (!n) snprintf(dst, cap, "none");
 }
 
-int64_t mojolearn_select_library(const char *libdir, const char *explicit_name, char *out, int64_t cap) {
+static int64_t sel_choose(const char *libdir, const char *explicit_name, char *out, int64_t cap) {
     sel_column cols[SEL_MAX];
     char err[1024], have[2048];
     size_t c = (size_t)cap;
@@ -268,6 +268,31 @@ int64_t mojolearn_select_library(const char *libdir, const char *explicit_name, 
              metal_seen);
     (void)have;
     return 1;
+}
+
+/* THE PROCESS SETUP BEFORE THE CORE IS OPENED (audit of lane lost-mechanisms, 2026-12-09). The old Python package set
+ * MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE=1 GiB (os.environ.setdefault, Linux with /dev/kfd) first in select(),
+ * BEFORE any compiled module or Mojo runtime library was loaded (e8b04101e1^:bindings/mojolearn/_backend.py:2196,
+ * 2319): MAX's default reserves 90 % of free VRAM per process (a fresh process 5.9 s instead of 0.78 s; a second
+ * process on the GPU segfaulted in libamdhip64). Every adapter that opens the core at run time asks this file which
+ * library to open before it opens the runtime and the core (Python, Julia, MATLAB, Lean), so this is the one place
+ * that keeps the old order: when the answer is an AMD library and the caller has not set the variable, set it here.
+ * The core's handshake (core/process_setup.mojo) only checks it afterwards and says so when it was missing. */
+static void sel_process_setup(const char *libdir, const char *name) {
+    sel_column cols[SEL_MAX];
+    char err[256];
+    int n = sel_read(libdir, cols, err, sizeof err);
+    for (int i = 0; i < n; i++)
+        if (!strcmp(cols[i].library, name) && !strcmp(cols[i].vendor, "hip")) {
+            setenv("MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE", "1073741824", 0); /* 1 << 30; the caller's wins */
+            return;
+        }
+}
+
+int64_t mojolearn_select_library(const char *libdir, const char *explicit_name, char *out, int64_t cap) {
+    int64_t rc = sel_choose(libdir, explicit_name, out, cap);
+    if (rc == 0) sel_process_setup(libdir, out);
+    return rc;
 }
 
 #ifdef MOJOLEARN_SELECT_MAIN

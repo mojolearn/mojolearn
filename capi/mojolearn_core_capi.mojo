@@ -443,7 +443,7 @@ def mojolearn_core_abi_version() abi("C") -> Int:
     comptime assert SERIES_GUARDS_OK, "invalid integrated experiment configuration (series guards)"
     comptime assert TREES_GUARDS_OK, "invalid integrated experiment configuration (trees guards)"
     # the handshake every adapter calls first (capi/mojolearn_core.h): the core's once-per-process setup before any
-    # device context (core/process_setup.mojo: the AMD memory-manager bound; one getenv after the first call)
+    # device context (core/process_setup.mojo: the AMD memory-manager check; one slot lookup after the first call)
     process_setup()
     return CAPI_ABI_VERSION
 

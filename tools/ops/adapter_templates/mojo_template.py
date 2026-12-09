@@ -2119,6 +2119,7 @@ def verify_text(verify):
            "Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang mojo.",
            '"""',
            "from core.core_verify import verify_run_report, verify_coverage_report",
+           "from core.process_setup import process_setup",
            "from core.result_store import result_at, result_field, result_release",
            "from mojo_api.member import text_values", "",
            "comptime VERIFY_TAMPER = %d" % verify["tamper"], "", "",
@@ -2165,6 +2166,7 @@ def verify_text(verify):
                     "    var handle = verify_coverage_report()"]
         else:
             out += ["def %s(tamper: Bool = False) raises -> List[%s]:" % (func, struct), '    """%s"""' % doc,
+                    "    process_setup()  # the core's once-per-process setup (no C handshake in the Mojo adapter)",
                     "    var handle = verify_run_report(-1, VERIFY_TAMPER if tamper else 0)"]
         out += ["    var outcomes: List[String] = %s" % words(verify["outcomes"]),
                 "    var kinds: List[String] = %s" % words(verify["kinds"]),
