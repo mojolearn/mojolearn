@@ -3223,8 +3223,16 @@ def split_case_lines(conformance, served):
         if c["estimator"] not in served:
             out.append("    # LEFT: %s: not offered in Python" % c["estimator"])
             continue
+        nested = c.get("nested")
+        if nested is not None and nested["estimator"] not in served:
+            out.append("    # LEFT: %s: its nested base %s is not offered in Python" % (c["estimator"],
+                                                                                    nested["estimator"]))
+            continue
         out.append("    {'estimator': %r, 'method': %r, 'rows': %d, 'cols': %d, 'outputs': %d, 'counts': %r," % (
             c["estimator"], c["method"], c["rows"], c["cols"], c["outputs"], list(c["counts"])))
+        # lane fault-arms (2026-12-09): a META's nested base (param, class) and whether a one-output fit is compared
+        out.append("     'nested': %r, 'whole': %r," % (
+            (nested["param"], nested["estimator"]) if nested is not None else None, bool(c.get("whole", True))))
         out.append("     'x': %r," % list(c["x"]))
         out.append("     'y': %r}," % list(c["y"]))
     out += ["]", ""]
