@@ -2219,6 +2219,13 @@ def split_cases_text(conformance, estimators):
         if m is None:
             out.append("    # LEFT: %s.%s: no Mojo per-output form" % (c["estimator"], c["method"]))
             continue
+        if c.get("nested") is not None:
+            # lane fault-arms (2026-12-09): a META's case is made from a nested base handle (split_cases "nested");
+            # the generated Mojo constructors take no estimator value yet (an estimator param is not among a struct's
+            # __init__ arguments), so the case is LEFT here, named, until the Mojo adapter carries estimator values
+            out.append("    # LEFT: %s.%s: made from a nested %s; the Mojo constructors take no estimator value" % (
+                c["estimator"], c["method"], c["nested"]["estimator"]))
+            continue
         rows, cols, t = int(c["rows"]), int(c["cols"]), int(c["outputs"])
         what = json.dumps("%s.%s" % (c["estimator"], c["method"]))
         first = [c["y"][i * t] for i in range(rows)]

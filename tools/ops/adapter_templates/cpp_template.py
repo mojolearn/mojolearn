@@ -2789,6 +2789,19 @@ def split_case_lines(conformance, estimators, left_classes=()):
             out.append("    // LEFT: %s.%s: no C++ per-output form" % (comment(c["estimator"]), comment(c["method"])))
             continue
         cls = "mojolearn::" + cpp_name(e["name"], "estimator")
+        nested = c.get("nested")
+        if nested is not None and (nested["estimator"] not in by_name or nested["estimator"] in left_classes):
+            out.append("    // LEFT: %s.%s: its nested base %s is not offered in C++" % (
+                comment(c["estimator"]), comment(c["method"]), comment(nested["estimator"])))
+            continue
+        # lane fault-arms (2026-12-09): a META's case is made from its nested base (split_cases "nested"): the base
+        # first, handed over as an estimator Value in the class's Params (the core clones it at construction)
+        make = ["        %s m;" % cls]
+        if nested is not None:
+            make = ["        mojolearn::%s base;" % cpp_name(nested["estimator"], "estimator"),
+                    "        %s::Params params;" % cls,
+                    "        params.%s = mojolearn::Value(base);" % nested["param"],
+                    "        %s m(params);" % cls]
         fn = cpp_name(split["public"] + "_outputs", "method")
         what = cstr("%s.%s" % (c["estimator"], c["method"]))
         rows, cols, t = int(c["rows"]), int(c["cols"]), int(c["outputs"])
@@ -2798,8 +2811,7 @@ def split_case_lines(conformance, estimators, left_classes=()):
                 "        static const double first%d[] = {%s};" % (k, ", ".join(
                     cdouble(c["y"][i * t], "split y") for i in range(rows))),
                 "        const std::int64_t counts[] = {%s};" % ", ".join(cint(v) for v in c["counts"]),
-                "        const mojolearn::Input X(x%d, %d, %d);" % (k, rows, cols),
-                "        %s m;" % cls,
+                "        const mojolearn::Input X(x%d, %d, %d);" % (k, rows, cols)] + make + [
                 "        m.fit(X, mojolearn::Input(y%d, %d, %d));" % (k, rows, t),
                 "        const auto parts = m.%s(X);" % fn,
                 # (the SPLIT rule: the one-array form refuses a fit of several outputs, naming this method)
@@ -2813,13 +2825,16 @@ def split_case_lines(conformance, estimators, left_classes=()):
                 "        report(%s, parts.size() == %d);" % (what, t),
                 "        for (std::size_t j = 0; j < parts.size() && j < %d; ++j) {" % t,
                 "            report(%s, parts[j].rows() == %d && parts[j].cols() == counts[j]);" % (what, rows),
-                "        }",
-                "        %s one;" % cls,
-                "        one.fit(X, mojolearn::Input(first%d, %d, 1));" % (k, rows),
-                "        const auto whole = one.%s(X);" % fn,
-                "        report(%s, whole.size() == 1 && whole[0].rows() == %d && whole[0].cols() == counts[0]);" % (
-                    what, rows),
-                "    }"]
+                "        }"]
+        if c.get("whole", True):
+            out += ["        %s one;" % cls,
+                    "        one.fit(X, mojolearn::Input(first%d, %d, 1));" % (k, rows),
+                    "        const auto whole = one.%s(X);" % fn,
+                    "        report(%s, whole.size() == 1 && whole[0].rows() == %d && whole[0].cols() == counts[0]);" % (
+                        what, rows)]
+        else:
+            out += ["        (void)first%d;  // (a META fits a 2-D label matrix only: no one-output answer)" % k]
+        out += ["    }"]
     out += ["    (void)report;", "}"]
     return out
 
