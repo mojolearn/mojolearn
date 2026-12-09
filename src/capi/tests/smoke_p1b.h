@@ -14,7 +14,7 @@
  *
  * lane csmoke-a (2026-12-09): fit_scaler(columns_per_shard=1), fit_forest(trees_per_shard=2), fit_boosting (its CPU
  * column refusal and its GPU success) and fit_gaussian_process_classifier (three classes) went to their twins,
- * function_estimator_cases_p1b.json cases 15, 1, 0, 10 (the same function and construct values, the parallel form
+ * function_estimator_cases_p1b.json cases 14, 1, 0, 10 (the same function and construct values, the parallel form
  * against the plain fit by digest) and function_conformance_p1b.json case 0 (fit_boosting's column refusal, the same
  * text); transform_scaler of a StandardScaler moved to function_estimator_cases_csmoke_a.json case 0.
  */
