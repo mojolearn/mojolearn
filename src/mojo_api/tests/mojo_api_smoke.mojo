@@ -356,7 +356,7 @@ def unrouted_case() raises:
         # Fft (61): a pass-3 family with no member yet, so no route on any column (Ensemble (39), used here
         # before, is routed since ABI 9; move this to another unrouted family when lane F-FFT lands)
         var member = Member(MEMBER_FAMILY_FFT, words)
-        _ = member.state
+        _ = member.handle
     except error:
         text = String(error)
     _require(text.find("has no route in this library") >= 0, "unrouted family refusal text: " + text)

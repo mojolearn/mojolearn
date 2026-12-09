@@ -416,9 +416,9 @@ opaque call (e : @& Estimator) (slot : UInt32) (method : @& String) (X y w : @& 
     (kwargs : @& Kwargs) : IO Value
 
 /-- THE RICH CALL (the neural surface's typed admissions): X in its form (`xForm` 0 as any method's, 1 bytes, 2 token
-ids, 3 / 4 ragged bytes / ids given as `xItems`), y, sample weights, the keywords, the array `block` in the declared
-order, and the outputs `(name, word)`: word = kind (0 data, 1 tensor, 2 tensors, 3 state, 4 int, 5 scalar, 6 self,
-7 none) + 16 when it may be absent + 32 (utf8 / json text) or 64 (bool bytes). -/
+ids, 3 ragged: the items `xItems`, each as it is, the core joins them), y, sample weights, the keywords, the array
+`block` in the declared order, and the outputs `(name, word)`: word = kind (0 data, 1 tensor, 2 tensors, 3 state, 4 int,
+5 scalar, 6 self, 7 none) + 16 when it may be absent. -/
 @[extern "ml_lean_call_rich"]
 opaque callRich (e : @& Estimator) (slot : UInt32) (method : @& String) (X y w : @& Option NDArray) (xForm : UInt8)
     (xItems : @& Array NDArray) (kwargs : @& Kwargs) (block : @& Array (String × NDArray))
@@ -673,7 +673,11 @@ instance : ForIn IO Windows (Value × Value) where
     let mut acc := b
     for k in [0:(w.total + step - 1) / step] do  -- driver-loop: over the windows (one core call each)
       let window ← w.window (k * step) step
-      for pair in window.items?.getD #[] do  -- driver-loop: over one window's splits (the core's pairs, no copy)
+      -- (thin4-g3 audit: a window that is not the core's list of pairs is refused in words, never walked as empty)
+      let pairs ← match window with
+        | .list ps => pure ps
+        | other => throw (IO.userError s!"mojolearn (Lean adapter): a window is not a list of splits: {other.render}")
+      for pair in pairs do  -- driver-loop: over one window's splits (the core's pairs, no copy)
         match pair with
         | .tuple #[train, test] =>
           match ← f (train, test) acc with
@@ -886,6 +890,25 @@ macro "mojolearn_common " E:ident name:str : command => do
   def $(mkIdent `saveState) (m : $E) : IO ByteArray := m.model.saveState
   /-- A model of this class from `saveState`'s bytes (refused for another class). -/
   def $(mkIdent `loadState) (bytes : ByteArray) : IO $E := do return ⟨← Estimator.loadState bytes $name⟩)
+
+/-- `/-- doc -/ mojolearn_model E` (lane thin4-g3, docs-once): the generated class `E`, a structure of one field `model`
+(the core's state, with its field doc) and its coercion to `Estimator`; the class doc given is the structure's. -/
+macro doc:docComment "mojolearn_model " E:ident : command =>
+  `($doc:docComment
+  structure $E where
+    /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
+    model : Estimator
+  instance : Coe $E Estimator := ⟨fun m => m.model⟩)
+
+open Lean in
+/-- `mojolearn_new E "Name"` (lane thin4-g3, docs-once; inside `namespace E`, a class made from its parameters alone):
+`new`, ONE construction by name of "Name" from `Params` and `kwargs`. -/
+macro "mojolearn_new " E:ident name:str : command => do
+  let params := mkIdent `Params
+  `(
+  /-- A new model of this class from its parameters (and `kwargs`, by Python name). -/
+  def $(mkIdent `new) (p : $params := {}) (kwargs : Kwargs := #[]) : IO $E := do
+    return ⟨← Runtime.construct $name (Runtime.given p.toArgs kwargs) Option.none⟩)
 
 open Lean in
 /-- `mojolearn_model_file E "Name"` (inside `namespace E`, a class the model file serves): `saveModel` and

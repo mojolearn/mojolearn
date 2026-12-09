@@ -71,8 +71,11 @@ def test_estimator_forms_and_slots():
                                                                           inputs=[{"name": "X"}, {"name": "y"}])],
                                         attrs, params))
     assert not left
-    assert "structure Toy where\n" in text and "  model : Estimator" in text
-    assert "instance : Coe Toy Estimator := ⟨Toy.model⟩" in text
+    # (lane thin4-g3, docs-once: the structure, its model field and the coercion are one macro line; the plain `new`
+    # too)
+    assert " -/\nmojolearn_model Toy\n\nnamespace Toy" in text
+    assert "structure Toy where" not in text and "instance : Coe Toy" not in text
+    assert 'mojolearn_new Toy "Toy"' in text and "def new " not in text
     assert "  alpha : Arg := .unset" in text and "  «from» : Arg := .unset" in text
     assert "Where - / from." in text and 'One of: "a", "b". Default: `"a"`.' in text
     assert 'def Params.toArgs (p : Params) : Array (String × Arg) :=\n  #[("alpha", p.alpha), ("from", p.«from»)]' in text
@@ -121,7 +124,7 @@ def test_rich_methods_served():
             '  Runtime.callRich m.model 0 "step" Option.none Option.none Option.none 0 #[] '
             '(Runtime.given #[("max_norm", maxNorm)] kwargs) (Runtime.blockMany "params" held_ ++ '
             'Runtime.blockMany "grads" grads ++ Runtime.blockOpt "mask" mask) '
-            '#[("total_norm", 48), ("out", 1), ("next", 3)]') in text
+            '#[("total_norm", 16), ("out", 1), ("next", 3)]') in text  # (thin4-g3: no text-form bits)
     assert ('Runtime.callRich m.model 1 "encode" Option.none Option.none Option.none 3 X kwargs (#[]) '
             '#[("ids", 2)]') in text
     assert "def encode (m : Toy) (X : Array NDArray)" in text
