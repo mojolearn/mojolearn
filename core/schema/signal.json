@@ -231,7 +231,8 @@
       ],
       "attributes": [
         {"name": "maxlevel", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Depth of the tree (the given maxlevel, or the largest useful one)."},
-        {"name": "data", "block": "FAMILY", "shape": "[n,d]", "dtype": "F32", "doc": "The data (after reconstruct(update=True): the reconstruction)."}
+        {"name": "data", "block": "FAMILY", "shape": "[n,d]", "dtype": "F32", "doc": "The data (after reconstruct(update=True): the reconstruction)."},
+        {"name": "_coeffs", "block": "FAMILY+8", "shape": "[m]", "dtype": "F32", "note": "rt4r2-rest (2026-12-08): signal/signal_member.mojo WP_BLOCK_COEFFS, the fit's level-major coefficient block (every node of levels 1 .. maxlevel; level L's 2**L nodes in natural order, each outer x n_L x inner words; 1 x 0 at maxlevel 0) as a view of the slot's words (no copy, by name only), which get_level, __getitem__ and reconstruct read; a fitted attribute so the core's digest (core/member_digest.mojo) hashes the tree", "doc": "Every node's coefficients of levels 1 to maxlevel, level by level in natural order (float32)."}
       ]
     }
   ],

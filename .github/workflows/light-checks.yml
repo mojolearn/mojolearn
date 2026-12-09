@@ -24,10 +24,9 @@ jobs:
           persist-credentials: false
       - name: Generated doc facts agree with the code
         run: python3 tools/docs_facts.py --check
-      - name: Build scripts pin both CPU baselines
-        run: python3 bindings/wheel_ci.py pins .
-      - name: Every packaged module is reachable by import
-        run: python3 bindings/wheel_ci.py inventory bindings/mojolearn
+      # (lane old-python-core r3, 2026-12-08: the steps "Build scripts pin both CPU baselines" and "Every packaged
+      # module is reachable by import" ran bindings/wheel_ci.py over the old package's build scripts and
+      # bindings/mojolearn; both are deleted with the old package. The C library's build is tools/ops/capi_build.sh.)
       - name: No source pattern that is always a bug
         run: python3 tools/source_hygiene_check.py
       - name: Every sabotage arm applies, is registered and has its runner

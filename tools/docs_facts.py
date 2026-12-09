@@ -35,6 +35,8 @@ GitHub and PyPI included.
     version_date    CHANGELOG.md                   newest "## X (published D)"
     default_mode    python_capi/mojolearn_capi/_runtime.py   the MOJOLEARN_LIB_NAME fallback's mode
     doi             CITATION.cff                   doi:
+    cpu_surface_counts, cpu_surface_table
+                    capi/mojolearn_api.json        each estimator's and function's "devices"
     (host_training_lanes, host_inference_surfaces, host_surface_table: RETIRED 2026-12-08,
     they described the old package's CPU host twins; see RETIRED_FACTS)
 
@@ -60,11 +62,9 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 #: Docs whose marked spans are rewritten and whose pins are checked.
-#: `python/README.md` is absent deliberately: it is gitignored and
-#: `bindings/macos/build_release_wheel.sh` overwrites it with this README at
-#: wheel-build time, so it is an artifact, not a source.
-#: SUPPORT_MATRIX.md carries the CPU surface table (`host_surface_table`) and
-#: is held to the same marker check.
+#: SUPPORT_MATRIX.md carries the CPU surface facts (`cpu_surface_counts`,
+#: `cpu_surface_table`, from the C library's manifest) and is held to the same
+#: marker check.
 DOCS = ("README.md", "CONTRIBUTING.md", "docs/RELEASE_CHECKLIST.md",
         "SUPPORT_MATRIX.md")
 
@@ -78,6 +78,8 @@ RETIRED_FACTS = ("host_training_lanes", "host_inference_surfaces", "host_surface
 #: the adapter's generated constants (its version) and its runtime (the library it loads by default)
 ADAPTER_CONSTANTS = "python_capi/mojolearn_capi/_generated_constants.py"
 ADAPTER_RUNTIME = "python_capi/mojolearn_capi/_runtime.py"
+#: the C library's manifest: the devices each estimator and function runs on (the CPU surface facts)
+MANIFEST = "capi/mojolearn_api.json"
 
 MARKER = re.compile(
     r"<!--fact:(?P<name>[a-z_]+)-->(?P<value>.*?)<!--/fact-->", re.DOTALL
@@ -88,6 +90,35 @@ MODES = ("fast", "identical")
 def _read(rel):
     p = ROOT / rel
     return p.read_text(encoding="utf-8") if p.exists() else ""
+
+
+def _device_facts():
+    """The CPU surface, from the C library's manifest (capi/mojolearn_api.json): every estimator and function lists
+    the devices it runs on ("cpu", "gpu"). `cpu_surface_counts` is one sentence of counts; `cpu_surface_table` lists
+    the entries that do NOT run on both devices (the rest do), sorted by kind and name."""
+    import json
+    text = _read(MANIFEST)
+    if not text:
+        raise SystemExit("docs_facts: no " + MANIFEST)
+    manifest = json.loads(text)
+    rows, both, total = [], 0, 0
+    for kind, key, group in (("estimator", "estimators", "family"), ("function", "functions", "module")):
+        for e in manifest.get(key, []):  # driver-loop: over the manifest's entries (a docs tool, one pass)
+            devices = sorted(e.get("devices") or [])
+            total += 1
+            if devices == ["cpu", "gpu"]:
+                both += 1
+                continue
+            where = {("cpu",): "CPU only", ("gpu",): "GPU only"}.get(tuple(devices), ", ".join(devices) or "none")
+            rows.append((kind, e["name"], e.get(group) or "", where))
+    rows.sort()
+    gpu_only = sum(1 for r in rows if r[3] == "GPU only")
+    cpu_only = sum(1 for r in rows if r[3] == "CPU only")
+    counts = (f"{both} of the {total} estimators and functions run on both the CPU and the GPU, "
+              f"{gpu_only} on the GPU only and {cpu_only} on the CPU only")
+    table = ["| name | kind | family or module | runs on |", "|---|---|---|---|"]
+    table += [f"| `{name}` | {kind} | {group} | {where} |" for kind, name, group, where in rows]
+    return {"cpu_surface_counts": counts, "cpu_surface_table": "\n".join(table)}
 
 
 def facts():
@@ -106,16 +137,19 @@ def facts():
     out["published_version"] = published.group(1) if published else ""
     out["published_date"] = published.group(2) if published else ""
 
-    # the default column is the library the adapter loads when MOJOLEARN_LIB_NAME is unset: `mojolearn_core` (the
-    # CPU library, identical) or `mojolearn_core_<target>_<mode>`
+    # the default column is the library the adapter loads when MOJOLEARN_LIB_NAME is unset. An empty fallback ("")
+    # hands the choice to the selector (adapters/select/mojolearn_select.c), which picks only `identical` libraries
+    # (the present GPU's, else the CPU library `mojolearn_core`); a named fallback carries its mode in its name.
     m = re.search(
-        r'os\.environ\.get\(\s*"MOJOLEARN_LIB_NAME"\s*,\s*"([a-z0-9_]+)"',
+        r'os\.environ\.get\(\s*"MOJOLEARN_LIB_NAME"\s*,\s*"([a-z0-9_]*)"',
         _read(ADAPTER_RUNTIME),
     )
     if not m:
         raise SystemExit("docs_facts: cannot find the MOJOLEARN_LIB_NAME fallback in " + ADAPTER_RUNTIME)
     lib = m.group(1)
-    out["default_mode"] = "identical" if lib == "mojolearn_core" else lib.rsplit("_", 1)[-1]
+    out["default_mode"] = "identical" if lib in ("", "mojolearn_core") else lib.rsplit("_", 1)[-1]
+
+    out.update(_device_facts())
 
     m = re.search(r"^doi:\s*(\S+)", _read("CITATION.cff"), re.M)
     out["doi"] = m.group(1) if m else ""

@@ -62,7 +62,7 @@ oracle and host == oracle bit for bit. One sabotage arm per seam,
 | 5537 | Adagrad accumulator (`op_opt` OPT_ADAGRAD) | `fma(g, g, sum)` | `sum + g*g` (product rounded) |
 | 5538 | Lion momentum (`op_opt` OPT_LION) | `fma(b2, m, (1 - b2) g)` | `b2 m + (1 - b2) g` (both products rounded) |
 | 5539 | LAMB trust ratio (`adafactor.mojo::op_lamb_ratio`) | `sqrt(sum p^2) / sqrt(sum u^2)` (timm's two norms) | `sqrt(sum p^2 / sum u^2)` |
-| 5540 | LR schedulers (`bindings/mojolearn/_x_sequence_sched.py`; driver `checks/sched_check.py`) | exact rational, ONE rounding to float32 | the float64 closed form, then rounded (double rounding at a float32 midpoint) |
+| 5540 | LR schedulers (`training/schedule_member.mojo` over `sequence/lr_table.mojo`, through the C library; driver `checks/sched_check.py`) | exact rational, ONE rounding to float32 | the float64 closed form, then rounded (double rounding at a float32 midpoint) |
 | 5541 | Theta level (`theta.mojo::theta_run`) | `alpha y + (1 - alpha) level`, one fma | `level + alpha (y - level)` |
 | 5542 | GARCH variance recursion (`garch.mojo::garch_sigma2`) | omega, alpha, gamma, beta terms in order, each one fma | the ARCH term's product rounded, then the add |
 | 5543 | Prophet Fourier argument (`prophet.mojo::op_prophet_features`) | `(2 pi i) frac` | `2 pi (i frac)` |

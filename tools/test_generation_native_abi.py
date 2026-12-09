@@ -49,31 +49,10 @@ def test_default_dependency_inventory_allows_native_capi_in_providers(tmp_path):
 # (providers/python/generation_session_pyapi.mojo, transformer/session_abi.mojo,
 # transformer/native_session_call.mojo, `transformer_native_api_v1`) is deleted;
 # a layer's session forward is the block table's op 11 on the session handle.
-def test_session_reserved_before_gil_release_and_released_on_both_outcomes():
-    run = source("bindings/transformer_block_session_pyapi_door.mojo").split("def transformer_block_session_run_words(")[1]
-    assert run.index("NEURAL_BLOCK_RESERVE") < run.index("with GILReleased")
-    assert run.count("NEURAL_BLOCK_RELEASE") == 2
-    assert "except problem:" in run
+def test_session_forward_runs_the_native_owner():
+    # (The check of the old package's session door went with that door.)
     native = source("transformer/native_block_dispatch.mojo")
     assert "return transformer_session_forward_native(owner[], expanded, p, opts)" in native
     session = source("transformer/session_native_dispatch.mojo")
     assert session.count("return _transformer_run_session(owner, a,") == 1
     assert "owner.clear()" in session
-
-
-def test_gpu_layer_session_uses_native_vectors():
-    public = source("bindings/causal_lm_public_door.mojo")
-    assert 'getenv("MOJOLEARN_GENERATION_NATIVE_SESSION")' not in public
-    # the TRANSFORMER_LEGACY_SETUP build constant (03bcaedce0) was deleted 2026-11-23 (lane/ab-prep-transformer)
-    # dw-neural-models (2026-11-21): the arm tests the typed route's word and fills a typed request
-    branch = public.split('elif device15 or route.block_session:')[1].split("        else:\n", 1)[0]
-    assert "request.handle = transformer_block_session_handle(session)" in branch
-    assert "py_ints(" not in branch
-    assert "py_call(" not in branch
-    assert 'not py_contains(e, "resident") or not _resident_norm_ok(model)' in public
-    # The no-final-norm opt-in (-D MOJOLEARN_IDN_LM_RESIDENT_GENERATE) was deleted
-    # 2026-11-15: the helper keeps the default refusal only.
-    norm = public.split("def _resident_norm_ok(", 1)[1].split("\ndef ", 1)[0]
-    assert "comptime if" not in norm
-    assert "return model._norm is not None" in norm
-    assert "comptime _LM_RESIDENT_GENERATE" not in public

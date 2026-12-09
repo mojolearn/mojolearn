@@ -2796,6 +2796,11 @@ def _names_dict(fields, names_field):
     return {n: fields[n] for n in names if n in fields}
 
 
+#: The python_result words whose TEXT output names the RESULT's other fields: the dict (names_dict), its arrays as an
+#: iterator (names_values) or its (name, array) pairs as an iterator (names_items). Layout only.
+_NAMES_FORMS = frozenset(("names_dict", "names_values", "names_items"))
+
+
 def _is_tensor_id(x):
     """A session tensor (C52) as Python gives it: an int id (not a bool), or a list of them; device-tensor dispatch
     (nn-graph2 W3) sends such an argument to the method's tensor form."""
@@ -5663,7 +5668,7 @@ class _Estimator:
                         name, kind = s[0], s[1]
                         if s[4]:
                             fields[name] = _list_fields(result.value, "output")
-                        elif (len(s) > 5 and s[5]) or (len(s) > 6 and s[6] == "names_dict"):
+                        elif (len(s) > 5 and s[5]) or (len(s) > 6 and s[6] in _NAMES_FORMS):
                             # lane wire-gen2 (nn-cnn W3): the member names the fields (a state_dict): every field
                             # the RESULT gives that is no other declared output and no notice, in the RESULT's order
                             # (lane adapt2, "names_dict": every field, its TEXT field `name` the order)
@@ -5710,9 +5715,13 @@ class _Estimator:
             elif kind == "tensors":
                 v = fields.get(name)
                 out.append(None if v is None else [int(i) for i in (v.tolist() if hasattr(v, "tolist") else v)])
-            elif len(s) > 6 and s[6] == "names_dict":
-                # (lane adapt2, lm3c 5: GenerationStream.state_dict: the fields as a dict in its names' order)
-                out.append(_names_dict(fields.get(name) or {}, name))
+            elif len(s) > 6 and s[6] in _NAMES_FORMS:
+                # (lane adapt2, lm3c 5: GenerationStream.state_dict: the fields as a dict in its names' order; lane
+                # old-python-core r3 PF: "names_values" / "names_items", CausalLM.parameters / named_parameters, the
+                # same dict as Python's iterator of its arrays / of its (name, array) pairs)
+                named = _names_dict(fields.get(name) or {}, name)
+                out.append(iter(named.values()) if s[6] == "names_values" else iter(named.items())
+                           if s[6] == "names_items" else named)
             elif len(s) > 5 and s[5]:
                 # (lane wire-gen2: a member-named output as Python's form: a dict, or an iterator of its values / items;
                 # lane adapt2: "flat_dict", the dotted names nested as Python's dict, nn2b2 W2)

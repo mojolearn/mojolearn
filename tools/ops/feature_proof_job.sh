@@ -16,6 +16,16 @@
 # `FP_REPLAY=<folder> feature_proof_job.sh` there: it fits again and every digest must be the recorded one. With
 # FP_REPLAY set only the digest step runs. FP_RELEASE=1 also runs the verify options (section 3), which are release
 # only; a round leaves it unset.
+#
+# THE SHIPPED ADAPTER (lane old-python-core r3, 2026-12-08): every step drives the adapter over the core's C library
+# (python_capi/mojolearn_capi; the wheel installs it as `mojolearn`, so `-m mojolearn verify` is the core verify) and
+# the setup refuses a venv whose `mojolearn` is not that adapter. The old package's steps are gone with it: `load-all`
+# (mojolearn._families.load_all over the family binaries) is `load-library` (the column's one library), the
+# device-pair load smoke over the old GPU/host image pairs is gone (one library per column; device="cpu" loads the
+# CPU library beside it, which device-and-check exercises), and the old package's test_device_parameter.py is the
+# adapter's own python_capi/tests/test_conformance.py device / digest / numeric_mode rules, run against the installed
+# wheel's libraries. `verify --check` is `python -m mojolearn verify-model`, `verify --fit-both` the estimator's
+# check(fit_both=True).
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; REPO="$(cd "$HERE/../.." && pwd)"
 RES="${MOJOLEARN_RESULTS_DIR:?feature_proof_job.sh needs MOJOLEARN_RESULTS_DIR (set by tools/box_persist_run.sh)}"
@@ -32,7 +42,20 @@ step() { # name, command...
     local want=${WANT_RC:-0}
     if [ $rc = "$want" ]; then echo "PROOF $n PASS rc=$rc $((SECONDS - t0))s"; else echo "PROOF $n FAIL rc=$rc (want $want) $((SECONDS - t0))s: $(grep -v '^\s*$' "$RES/logs/$n.log" | tail -n 2 | tr '\n' ' ' | cut -c1-300)"; fails=$((fails + 1)); fi
 }
-"$PY" -I -c "import mojolearn as ml; print('PROOF wheel', ml.__version__)" 2>&1 | tail -n 1
+# every script below imports the adapter through this one preamble (the checkout's mojolearn_capi when it is on the
+# path, else the installed wheel's `mojolearn`), refused when it is not the adapter over the C library
+ADAPTER='
+try:
+    import mojolearn_capi as ml
+except ImportError:
+    import mojolearn as ml
+if not hasattr(ml, "_runtime"):
+    raise SystemExit("not the shipped adapter over the C library: " + ml.__file__)
+'
+"$PY" -I -c "$ADAPTER
+print('PROOF wheel', ml.__version__, ml.column())" 2>&1 | tail -n 1
+"$PY" -I -c "import mojolearn, sys; sys.exit(0 if hasattr(mojolearn, '_runtime') else 3)" 2>/dev/null \
+    || { echo "PROOF setup FAIL the venv's mojolearn is not the shipped adapter (python_capi/mojolearn_capi)"; exit 4; }
 
 # D. digest_: per estimator family, fit on the GPU and with device="cpu" in ONE process; the two `digest_` strings are
 #    equal. Also per family: a second read (hashed again: nothing is kept) and a second fit give the same string, a fit on changed data and a refit
@@ -40,8 +63,8 @@ step() { # name, command...
 #    by `host_model`, the CPU twin) has the digest of the model that wrote it. A family that has no digest yet prints NOT-YET with its reason
 #    and does not fail the step. The digests are left in $REC/digests.json for a second machine (FP_REPLAY), with
 #    the data. The families run one after another: the GPU is one device and each fit is a few milliseconds.
-cat > "$W/digest.py" <<'EOF'
-import json, sys, numpy as np, mojolearn as ml
+{ echo "$ADAPTER"; cat <<'EOF'
+import json, sys, numpy as np
 d, replay = sys.argv[1], (sys.argv[2] if len(sys.argv) > 2 else None)
 src = replay or d
 if replay is None:
@@ -82,7 +105,7 @@ FAMILIES = [
 # the three estimators whose random draws continue from call to call: their digest changes with use, by decision
 ADVANCES = ("IterativeImputer", "LatentDirichletAllocation", "MinCovDet")
 # fitted state drawn from random_state and the input's width only, never from its values (RBFSampler: "`fit` draws random
-# weights and offsets from `random_state`", bindings/mojolearn/kernel_methods.py): changed data of the same width fits the same model, so
+# weights and offsets from `random_state`", the estimator's documentation): changed data of the same width fits the same model, so
 # the changed fit and the refit change the seed instead
 DATA_FREE = {"RBFSampler": dict(random_state=1)}
 
@@ -136,7 +159,8 @@ for name, params, target in FAMILIES:
         if m.digest_ == g:
             problems.append("the digest was not dropped by a refit")
         side = "gpu-only"
-        if getattr(cls, "_mojolearn_device", False) and ml.vendor() != "cpu":
+        # the class takes device= (the adapter's parameter list) and this library is a GPU column
+        if "device" in getattr(cls, "_PARAMS", ()) and ml.column()["vendor"] != "cpu":
             side = "gpu=cpu"
             if fitted(cls, params, target, X, "cpu").digest_ != g:
                 problems.append('device="cpu" gives another digest than the GPU')
@@ -172,11 +196,12 @@ for name, params, target in FAMILIES:
     except Exception as e:
         bad.append(name); print("DIGEST", name, "ERROR", type(e).__name__, str(e)[:200])
 if replay is None:
-    json.dump(dict(version=str(ml.__version__), vendor=str(ml.vendor())), open(d + "/digests-info.json", "w"), sort_keys=True)
+    json.dump(dict(version=str(ml.__version__), vendor=str(ml.column()["vendor"])), open(d + "/digests-info.json", "w"), sort_keys=True)
     json.dump(out, open(d + "/digests.json", "w"), indent=1, sort_keys=True)
 print("DIGEST SUMMARY", len(out), "with a digest;", len(bad), "failed:", " ".join(bad))
 assert not bad
 EOF
+} > "$W/digest.py"
 if [ -n "${FP_REPLAY:-}" ]; then
     # second machine (another vendor, or a CPU box): fit again here and compare with the digests the first box left
     step digest-replay "$PY" -I "$W/digest.py" "$REC" "$FP_REPLAY"
@@ -190,29 +215,30 @@ if [ -n "${FP_REPLAY:-}" ]; then
     echo "PROOF SUMMARY failed=$fails (replay)"; [ $fails = 0 ]; exit $?
 fi
 
-# 0. FIRST: does the installed build load at all? Every family binary in one process, then every (GPU image, host
-# image) pair of the CPU training routes, each pair in its own child across all cores of the allocation (the smoke
-# sizes its own pool; it prints one line per pair). A failure here explains every later step, so its lines are shown.
-step load-all "$PY" -I -c "import mojolearn; mojolearn._families.load_all(); print('LOADED every family binary of', mojolearn.__version__)"
-step device-pair-load "$PY" -I "$HERE/device_pair_load_smoke.py"
-grep -E '^FAIL' "$RES/logs/device-pair-load.log" | head -n 12 | cut -c1-300
-tail -n 1 "$RES/logs/device-pair-load.log" | cut -c1-300
+# 0. FIRST: does the installed build load at all? The column's core library (and the CPU library beside a GPU one,
+# which device="cpu" loads) answers its column and version. A failure here explains every later step.
+step load-library "$PY" -I -c "$ADAPTER
+print('LOADED', ml.column(), 'core', ml.core_version(), 'of', ml.__version__)"
+tail -n 1 "$RES/logs/load-library.log" | cut -c1-300
 
-# 0b. the Python boundary test of `device=` for every class of the generated table, against the INSTALLED wheel:
-# the one test file is copied out of the checkout so that `import mojolearn` is the venv's package, never the source
-# tree. Runs only when the venv has pytest; nothing is installed here.
-if "$PY" -I -c "import pytest" > /dev/null 2>&1; then
-    mkdir -p "$W/device_test" && cp "$REPO/bindings/mojolearn/tests/test_device_parameter.py" "$W/device_test/"
-    step device-parameter-test "$PY" -I -m pytest -q -p no:cacheprovider --import-mode=importlib --rootdir "$W/device_test" "$W/device_test/test_device_parameter.py"
+# 0b. the adapter's `device=` / digest / numeric_mode rules for every case of the generated conformance cases
+# (python_capi/tests/test_conformance.py, the old package's test_device_parameter.py's successor), against the
+# INSTALLED wheel's libraries: the checkout's adapter tests load the libraries the wheel installed (MOJOLEARN_LIB_DIR
+# = the installed package's lib/). Runs only when the venv has pytest; nothing is installed here.
+LIBDIR=$("$PY" -I -c "import mojolearn, os; print(os.path.join(os.path.dirname(mojolearn.__file__), 'lib'))" 2>/dev/null)
+if "$PY" -I -c "import pytest" > /dev/null 2>&1 && [ -d "$LIBDIR" ]; then
+    step device-parameter-test env MOJOLEARN_LIB_DIR="$LIBDIR" MOJOLEARN_RUNTIME_LIB_DIR="$LIBDIR" \
+        "$PY" -m pytest -q -p no:cacheprovider --rootdir "$REPO/python_capi" \
+        "$REPO/python_capi/tests/test_conformance.py" -k "device"
     tail -n 1 "$RES/logs/device-parameter-test.log" | cut -c1-300
 else
-    echo "PROOF device-parameter-test SKIPPED rc=- 0s: pytest is not importable in $VENV (bindings/mojolearn/tests/test_device_parameter.py not run; install nothing here, run it where the wheel tests run)"
+    echo "PROOF device-parameter-test SKIPPED rc=- 0s: pytest is not importable in $VENV or no installed lib/ ($LIBDIR) (python_capi/tests/test_conformance.py not run; install nothing here, run it where the wheel tests run)"
 fi
 
 # 1. device= and check on both devices in one process (the pilot's completion test)
-cat > "$W/device.py" <<'EOF'
-import numpy as np, mojolearn as ml
-from mojolearn.linear_model import Ridge, LinearRegression
+{ echo "$ADAPTER"; cat <<'EOF'
+import numpy as np
+Ridge, LinearRegression = ml.Ridge, ml.LinearRegression
 r = np.random.default_rng(0)
 X = r.random((4000, 16), dtype=np.float32); y = (X @ np.arange(1, 17, dtype=np.float32)).astype(np.float32)
 for cls, kw in ((Ridge, {"alpha": 1.0}), (LinearRegression, {})):
@@ -230,15 +256,16 @@ try:
 except (ValueError, TypeError) as e:
     print("REFUSAL", type(e).__name__, str(e)[:160])
 EOF
+} > "$W/device.py"
 step device-and-check "$PY" -I "$W/device.py"
 grep -E '^(DEVICE|CHECK|REFUSAL)' "$RES/logs/device-and-check.log" | cut -c1-400
 
 # 1b. the same for LogisticRegression (lane dev2-logistic-device's completion test): two classes and four, with
 # sample weights and class weights; labels, scores, probabilities and coefficients compared; check on both devices
-cat > "$W/device_logistic.py" <<'EOF'
-import numpy as np, mojolearn as ml
-from mojolearn.linear_model import LogisticRegression
-r = np.random.default_rng(0)
+{ echo "$ADAPTER"; cat <<'EOF'
+import numpy as np
+LogisticRegression = ml.LogisticRegression
+r =np.random.default_rng(0)
 X = r.random((4000, 16), dtype=np.float32)
 s = X @ np.linspace(-1.0, 1.5, 16, dtype=np.float32) + r.normal(0.0, 0.2, 4000).astype(np.float32)
 w = np.linspace(0.5, 2.0, 4000, dtype=np.float32)
@@ -265,6 +292,7 @@ except (ValueError, TypeError) as e:
     print("REFUSAL", type(e).__name__, str(e)[:160])
 assert not bad, f"GPU and CPU differ: {bad}"
 EOF
+} > "$W/device_logistic.py"
 step device-and-check-logistic "$PY" -I "$W/device_logistic.py"
 grep -E '^(DEVICE|CHECK|REFUSAL)' "$RES/logs/device-and-check-logistic.log" | cut -c1-400
 
@@ -278,17 +306,27 @@ grep -E '^DIGEST' "$RES/logs/digest-families.log" | cut -c1-300
 if [ "${FP_RELEASE:-0}" = 1 ]; then
 step verify-tamper-test "$PY" -I -m mojolearn verify --tamper-test
 step verify-cross-check-quick "$PY" -I -m mojolearn verify --cross-check quick
-cat > "$W/save.py" <<'EOF'
-import sys, numpy as np, mojolearn as ml
+{ echo "$ADAPTER"; cat <<'EOF'
+import sys, numpy as np
 d = sys.argv[1]
 r = np.random.default_rng(1); X = r.random((2000, 8), dtype=np.float32); y = (X[:, 0] > 0.5).astype(np.int32)
 np.save(d + "/cx.npy", X); np.save(d + "/cy.npy", y)
 ml.RandomForestClassifier(n_estimators=10, random_state=0).fit(X, y).save(d + "/rfc.model")
 print("saved")
 EOF
+} > "$W/save.py"
 step verify-check-save "$PY" -I "$W/save.py" "$W"
-step verify-check "$PY" -I -m mojolearn verify --check "$W/rfc.model" --estimator RandomForestClassifier --inputs "$W/cx.npy"
-step verify-fit-both "$PY" -I -m mojolearn verify --fit-both --estimator Ridge --fit-params '{"alpha": 1.0}' --fit-inputs "$REC/X.npy" --fit-targets "$REC/y.npy" --inputs "$REC/X.npy"
+# the saved model's check (the core verify's verify-model command: the file's model on this library's inputs)
+step verify-check "$PY" -I -m mojolearn verify-model "$W/rfc.model" --inputs "$W/cx.npy"
+# --fit-both: the estimator's check fits on both columns and compares the two answers bit for bit
+{ echo "$ADAPTER"; cat <<'EOF'
+import sys, numpy as np
+X, y = np.load(sys.argv[1] + "/X.npy"), np.load(sys.argv[1] + "/y.npy")
+rep = ml.Ridge(alpha=1.0).fit(X, y).check(X, fit_both=True)
+print("FIT-BOTH", rep)
+EOF
+} > "$W/fit_both.py"
+step verify-fit-both "$PY" -I "$W/fit_both.py" "$REC"
 # a user's ALGORITHM (verify --recipe): every shipped recipe fitted from scratch in a fresh process per device,
 # compared, recorded for a second machine (FP_REPLAY compares with --against), with the recipe tamper test
 mkdir -p "$REC/recipes"

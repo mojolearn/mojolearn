@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""SEAM 5540: the LR schedulers' ONE rounding (sequence/lr_exact.mojo, read through the core binding's lr_table).
+"""SEAM 5540: the LR schedulers' ONE rounding (sequence/lr_exact.mojo, read through the C library's schedule members).
 
     tools/with_identical_mode.sh python -u sequence/checks/sched_check.py
 
@@ -25,9 +25,12 @@ from fractions import Fraction
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "bindings"))
+# lane old-python-core r3 (2026-12-08): the schedules are read through the shipped Python adapter over the C library
+# (core/schema/nn_schedule.json, training/schedule_member.mojo), never the old package's _x_sequence_sched.py.
+# The library is found as the adapter finds it (MOJOLEARN_LIB_DIR; build/capi from tools/ops/capi_build.sh).
+sys.path.insert(0, str(ROOT / "python_capi"))
 
-from mojolearn._x_sequence_sched import ExponentialLR, OneCycleLR, StepLR  # noqa: E402
+from mojolearn_capi import ExponentialLR, OneCycleLR, StepLR  # noqa: E402
 
 getcontext().prec = 70
 

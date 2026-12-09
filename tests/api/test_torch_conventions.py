@@ -7,6 +7,9 @@ Neural blocks: `state_dict`,
 the boundary only (names, refusals, identity of the returned arrays, the route after `to`); the numerics of a rebuilt
 block are the constructor's and are tested there.
 """
+import importlib.util
+import os
+
 import numpy as np
 import pytest
 
@@ -18,26 +21,31 @@ HAS_GPU = COLUMN["device"] != "cpu"
 VENDOR = COLUMN["vendor"]
 needs_gpu = pytest.mark.skipif(not HAS_GPU, reason="a CPU-only installation has no GPU route")
 
-# GAP (lane old-python-tools, 2026-12-08): the CausalLM and neural-block cases were built from a tiny checkpoint
-# written by the OLD package's private fixture writer (mojolearn._causal_lm_fixtures family_fixture /
-# _write_checkpoint) and read the old block internals (_W_NAMES, _w, models.causal_lm._NATIVE_CONTEXT). Nothing may
-# import the old package; until a stored checkpoint fixture (or a core-served writer) exists, those cases skip.
-_CAUSAL_GAP = ("GAP: no CausalLM checkpoint fixture over mojolearn_capi (the old package's "
-               "_causal_lm_fixtures writer and block internals are not used)")
-CausalLM = getattr(mojolearn, "CausalLM", None)
-
-
-def family_fixture(family, quantized):
-    pytest.skip(_CAUSAL_GAP)
+# The CausalLM cases load a tiny checkpoint the test writes (tests/proving/_causal_checkpoint.py: the old package's
+# fixture writer moved into the tests, lane old-python-core r3 PF), through mojolearn_capi's CausalLM.load.
+_spec = importlib.util.spec_from_file_location(
+    "mojolearn_causal_checkpoint_by_path",
+    os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "proving", "_causal_checkpoint.py"))
+_checkpoint = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_checkpoint)
+family_fixture = _checkpoint.family_fixture
+CausalLM = mojolearn.CausalLM
 
 
 def _write_checkpoint(path, config, tensors):
-    pytest.skip(_CAUSAL_GAP)
+    _checkpoint.write_checkpoint(path, config, tensors)
+
+
+# GAP (lane old-python-tools, 2026-12-08): the neural-block cases built a standalone block from a checkpoint's layer
+# by the old block internals (_W_NAMES, _w, models.causal_lm._NATIVE_CONTEXT), which are not used; a block over
+# mojolearn_capi is constructed from its named weights, and these cases skip until they are written that way.
+_BLOCK_GAP = ("GAP: the standalone neural-block cases read the old package's block internals (_W_NAMES, _w); "
+              "not yet written over mojolearn_capi's block constructors")
 
 
 def block_inputs(tmp_path, family):
     """The GPU block class of `family`, its weights, its keyword arguments and an input."""
-    pytest.skip(_CAUSAL_GAP)
+    pytest.skip(_BLOCK_GAP)
 
 
 # ---- device words -----------------------------------------------------------
@@ -140,12 +148,18 @@ def test_to_moves_the_block_between_routes(tmp_path, family):
 # neural-consolidate-2; a block with device="cpu" moves with `to`).
 
 
-def test_blocks_built_by_a_whole_model_say_so(tmp_path):
+def test_blocks_of_a_whole_model_are_its_layers_and_leave_it_unchanged(tmp_path):
+    # The core serves a whole model's layer as an NN block (core/schema/lm_causal.json `blocks`: "made from the layer
+    # as the model holds it"); the old package refused state_dict on it ("whole model"), the core answers it. Reading
+    # the blocks and their weights leaves the model's output unchanged.
     config, tensors = family_fixture("llama", False)
     _write_checkpoint(str(tmp_path), config, tensors)
-    model = CausalLM.load(tmp_path, device="cpu", numeric_profile="fp32_v1")
-    with pytest.raises(RuntimeError, match="whole model"):
-        model.blocks[0].state_dict()
+    model = CausalLM.load(str(tmp_path), device="cpu", numeric_profile="fp32_v1")
+    before = _causal_logits(model)
+    blocks = model.blocks
+    assert isinstance(blocks, tuple) and len(blocks) == config["num_hidden_layers"] == model.n_layers
+    assert blocks[0].state_dict() is not None
+    assert _causal_logits(model) == before
 
 
 # ---- round 2: Sequential, parameters() as torch's iterators --------------------
@@ -202,11 +216,16 @@ def test_sequential_to_takes_gpu_cpu_and_float32_only():
 def test_causal_lm_parameters_are_torch_iterators(tmp_path):
     config, tensors = family_fixture("llama", False)
     _write_checkpoint(str(tmp_path), config, tensors)
-    model = CausalLM.load(tmp_path, device="cpu", numeric_profile="fp32_v1")
+    model = CausalLM.load(str(tmp_path), device="cpu", numeric_profile="fp32_v1")
+    assert not isinstance(model.parameters(), list) and iter(model.parameters()) is not None
     named = dict(model.named_parameters())
     assert "lm_head.weight" in named
+    assert sorted(named) == sorted(tensors)
     arrays = list(model.parameters())
     assert len(arrays) == len(named)
+    # The arrays are the checkpoint's float32 values as loaded (fp32_v1, float32 weights: no packing).
+    for name, value in named.items():
+        assert np.asarray(value).tobytes() == tensors[name][2], name
 
 
 # ---- round 3: CausalLM state_dict / load_state_dict ---------------------------
@@ -220,7 +239,7 @@ def _causal_logits(model):
 def test_causal_lm_state_dict_is_named_parameters(tmp_path, family):
     config, tensors = family_fixture(family, False)
     _write_checkpoint(str(tmp_path), config, tensors)
-    model = CausalLM.load(tmp_path, device="cpu", numeric_profile="fp32_v1")
+    model = CausalLM.load(str(tmp_path), device="cpu", numeric_profile="fp32_v1")
     sd = model.state_dict()
     assert isinstance(sd, dict)
     assert sorted(sd) == sorted(dict(model.named_parameters()))
@@ -230,30 +249,36 @@ def test_causal_lm_state_dict_is_named_parameters(tmp_path, family):
 def test_causal_lm_digest_is_the_hash_of_the_weights_as_they_are(tmp_path, family):
     config, tensors = family_fixture(family, False)
     _write_checkpoint(str(tmp_path), config, tensors)
-    model = CausalLM.load(tmp_path, device="cpu", numeric_profile="fp32_v1")
+    if COLUMN["numeric_mode"] != "identical":
+        pytest.skip("digest_ is served in identical mode only (core/schema/lm_causal.json digest_)")
+    model = CausalLM.load(str(tmp_path), device="cpu", numeric_profile="fp32_v1")
     first = model.digest_
     assert isinstance(first, str) and len(first) == 64 and first == first.lower()
     # The same checkpoint loaded again has the same digest; nothing is stored on the model.
-    assert CausalLM.load(tmp_path, device="cpu", numeric_profile="fp32_v1").digest_ == first
+    assert CausalLM.load(str(tmp_path), device="cpu", numeric_profile="fp32_v1").digest_ == first
     assert "digest_" not in getattr(model, "__dict__", {})
-    # An in-place write into a weight changes the next read (it is hashed at every read).
+    # The C library hands copies (lm_causal.json parameters): a write into a returned array never reaches the model,
+    # so the next read is the same digest; a load of changed weights changes it (it is hashed at every read).
     weight = next(iter(model.parameters()))
     np.asarray(weight)[...] = 0
+    assert model.digest_ == first
+    sd = {k: np.array(np.asarray(v), dtype=np.float32) for k, v in model.state_dict().items()}
+    name = sorted(sd)[0]
+    sd[name] = np.zeros_like(sd[name])
+    model.load_state_dict(sd)
     assert model.digest_ != first
 
 
 def test_causal_lm_state_dict_is_copies_and_keeps_the_model_unexposed(tmp_path):
     config, tensors = family_fixture("llama", False)
     _write_checkpoint(str(tmp_path), config, tensors)
-    model = CausalLM.load(tmp_path, device="cpu", numeric_profile="fp32_v1")
+    model = CausalLM.load(str(tmp_path), device="cpu", numeric_profile="fp32_v1")
     before = _causal_logits(model)
     sd = model.state_dict()
     # Editing a state-dict array never reaches the model.
     for value in sd.values():
         np.asarray(value)[...] = 0
     assert _causal_logits(model) == before
-    # A read leaves the exposure mark unset (the kept resident session stays).
-    assert not getattr(model, "__dict__", {}).get("_parameters_exposed", False)
     # The next state dict still holds the model's weights, not the zeros.
     assert any(np.asarray(v).any() for v in model.state_dict().values())
 
@@ -262,7 +287,7 @@ def test_causal_lm_state_dict_is_copies_and_keeps_the_model_unexposed(tmp_path):
 def test_causal_lm_load_state_dict_round_trips_and_moves_the_weights(tmp_path, family):
     config, tensors = family_fixture(family, False)
     _write_checkpoint(str(tmp_path), config, tensors)
-    model = CausalLM.load(tmp_path, device="cpu", numeric_profile="fp32_v1")
+    model = CausalLM.load(str(tmp_path), device="cpu", numeric_profile="fp32_v1")
     before = _causal_logits(model)
     sd = {k: np.array(np.asarray(v), dtype=np.float32) for k, v in model.state_dict().items()}
     assert model.load_state_dict(sd) is None
@@ -272,7 +297,7 @@ def test_causal_lm_load_state_dict_round_trips_and_moves_the_weights(tmp_path, f
     model.load_state_dict(sd)
     assert np.asarray(model.state_dict()[name]).tobytes() == sd[name].tobytes()
     # The same weights from a checkpoint give the same bits.
-    fresh = CausalLM.load(tmp_path, device="cpu", numeric_profile="fp32_v1")
+    fresh = CausalLM.load(str(tmp_path), device="cpu", numeric_profile="fp32_v1")
     fresh.load_state_dict(sd)
     assert _causal_logits(fresh) == _causal_logits(model)
 
@@ -280,7 +305,7 @@ def test_causal_lm_load_state_dict_round_trips_and_moves_the_weights(tmp_path, f
 def test_causal_lm_load_state_dict_is_strict_and_all_or_nothing(tmp_path):
     config, tensors = family_fixture("llama", False)
     _write_checkpoint(str(tmp_path), config, tensors)
-    model = CausalLM.load(tmp_path, device="cpu", numeric_profile="fp32_v1")
+    model = CausalLM.load(str(tmp_path), device="cpu", numeric_profile="fp32_v1")
     before = _causal_logits(model)
     sd = {k: np.array(np.asarray(v), dtype=np.float32) for k, v in model.state_dict().items()}
     name = sorted(sd)[0]

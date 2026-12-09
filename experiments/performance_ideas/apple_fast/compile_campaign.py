@@ -4,29 +4,34 @@
 The existing M3 Ultra queue is the supported build host. Four pristine source
 worktrees install the exact locked SDK independently and share only the normal
 package cache/compiler semaphore; each worker builds sequentially. Jobs deduplicate exact
-(binding, tier, defines), retain all caller consumers, and attest frozen source
+(tier, defines), retain all caller consumers, and attest frozen source
 and artifact hashes. Compilation is not numerical/performance qualification.
+
+Rewritten 2026-12-08 (lane old-python-core r3 E) over the core C library: a job is ONE core library, the
+Metal column in the given mode with the arm's -D defines, built by tools/ops/capi_arms.sh into <job>/lib
+(tools/capi_ab_arm.py; it calls tools/ops/capi_build.sh), or one native check program compiled with that library's column flags. The old jobs
+built one old Python binding per card family plus prerequisite bindings and an identical "input transport" core
+binding; one library holds every family and the adapter owns transport, so those jobs and the binding in the
+dedup key are gone (two cards with the same defines now share one library).
 """
 import argparse
-import hashlib
 import json
-import os
 from pathlib import Path
-import shutil
 import subprocess
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import threading
-from support import ROOT, card as load_card
+from support import ROOT, LIBRARY_MODE, LIBRARY_TARGET, card as load_card
+import capi_ab_arm
 
 
 def matrix():
     jobs={};variants=[]
-    def add(binding, mode, defines, consumer, source=None):
+    def add(mode, defines, consumer, source=None, name=None):
         defines=tuple(sorted(defines))
-        key=(binding,mode,defines,source)
+        key=(mode,defines,source)
         if key not in jobs:
-            jobs[key]=dict(id=f'job{len(jobs)+1:03d}',binding=binding,numeric_mode=mode,
-                defines=list(defines),source=source,consumers=[])
+            jobs[key]=dict(id=f'job{len(jobs)+1:03d}',library=capi_ab_arm.library_name(LIBRARY_TARGET,mode),
+                numeric_mode=mode,defines=list(defines),source=source,native_check=name,consumers=[])
         jobs[key]['consumers'].append(consumer)
         return jobs[key]['id']
     for n in range(1,21):
@@ -35,9 +40,7 @@ def matrix():
             consumer=f'{idea}/{variant}';binding=card.get('variant_bindings',{}).get(variant,card['binding'])
             candidate=card.get('variants',{}).get(variant,card['candidate_defines'])
             baseline=card.get('variant_baseline_defines',{}).get(variant,card['baseline_defines'])
-            arms={arm:add(binding,'fast',defines,consumer+'/'+arm) for arm,defines in [('A',baseline),('B',candidate)]}
-            prerequisites=[add(dep,'fast',[],consumer+'/prerequisite') for dep in card.get('variant_prerequisite_bindings',{}).get(variant,card.get('prerequisite_bindings',['core']))]
-            prerequisites.append(add('core','identical',[],consumer+'/input_transport_helpers'))
+            arms={arm:add(LIBRARY_MODE,defines,consumer+'/'+arm) for arm,defines in [('A',baseline),('B',candidate)]}
             checks=[]
             for check in card.get('variant_native_checks',{}).get(variant,card.get('native_checks',[])):
                 compile_arms=check.get('compile_arms',['A','B'])
@@ -45,9 +48,9 @@ def matrix():
                     raise ValueError('invalid native compile arms: '+consumer+'/'+check['name'])
                 for arm,defines in [('A',baseline),('B',candidate)]:
                     if arm in compile_arms:
-                        checks.append(add(check['name'],'fast',defines,consumer+'/native/'+arm,check['source']))
-            variants.append(dict(idea=idea,variant=variant,arms=arms,prerequisites=prerequisites,native_checks=checks))
-    return dict(schema=1,vendor='apple',target_column='apple',status='compiler_pending',qualification='none',
+                        checks.append(add(LIBRARY_MODE,defines,consumer+'/native/'+arm,check['source'],check['name']))
+            variants.append(dict(idea=idea,variant=variant,binding=binding,arms=arms,native_checks=checks))
+    return dict(schema=2,vendor='apple',target_column=LIBRARY_TARGET,status='compiler_pending',qualification='none',
         jobs=list(jobs.values()),variants=variants)
 
 
@@ -75,8 +78,7 @@ def main():
         return
     chip=subprocess.check_output(['sysctl','-n','machdep.cpu.brand_string'],text=True).strip()
     if 'Apple M3 Ultra' not in chip:raise RuntimeError('compile campaign requires existing M3 Ultra queue')
-    slot=Path.home()/'mojolearn-evidence/compile_slot.sh'
-    if not slot.is_file():raise RuntimeError('existing compiler semaphore missing')
+    if not capi_ab_arm.SLOT.is_file():raise RuntimeError('existing compiler semaphore missing')
     workers=args.worker_root or (args.output/'workers')
     workers.mkdir(parents=True,exist_ok=False)
     worker_count=min(args.jobs,len(selected))
@@ -91,42 +93,37 @@ def main():
         locations.append(worker)
     results=[]
     lock=threading.Lock()
-    def compile_job(worker,job):
+    def compile_job(worker,job,first):
         directory=args.output/job['id'];directory.mkdir()
-        binary=worker/'bindings/mojolearn'
-        if job['numeric_mode']=='identical':binary=binary/'identical'
-        binary=binary/('_mojolearn.so' if job['binding']=='core' else '_mojolearn_'+job['binding']+'.so')
-        flags=' '.join('-D '+token for token in job['defines'])
-        env=dict(os.environ,MOJOLEARN_NUMERIC_MODE=job['numeric_mode'],MOJOLEARN_VENDOR='apple',
-            MOJOLEARN_TARGET_COLUMN='apple',MOJOLEARN_COMPILE_JOBS='1',MOJOLEARN_SKIP_BUILD_GATE='1',
-            MOJOLEARN_MOJO_BUILD_FLAGS=flags,MOJOLEARN_BUILD_EXTRA_DEFINES='')
+        slot=worker/'tools/compile_slot.sh'
+        log=directory/'build.log'
         if job['source']:
             binary=directory/'native-check'
-            command=['pixi','run','mojo','build','-j','1','--target-cpu','apple-m1','--target-accelerator','metal:1','-D','MOJOLEARN_COLUMN_APPLE=1','-I','.','-I','bindings']
-            for token in job['defines']:command.extend(['-D',token])
-            command.extend([job['source'],'-o',str(binary)])
+            command=['pixi','run','mojo','build','-j','1',
+                     *capi_ab_arm.column_flags(job['defines'],target=LIBRARY_TARGET,mode=job['numeric_mode'],cwd=worker),
+                     '-I','.',job['source'],'-o',str(binary)]
+            with log.open('x') as stream:
+                rc=subprocess.run(['bash',str(slot)]+command,cwd=worker,env=capi_ab_arm.build_env(job['numeric_mode']),
+                                  stdout=stream,stderr=subprocess.STDOUT).returncode
+            artifact=binary if rc==0 and binary.is_file() else None
+            argv=command
         else:
-            script='bindings/build.sh' if job['binding']=='core' else 'bindings/build_'+job['binding']+'.sh'
-            command=['bash',script]
-            if job['binding']=='byte_lm':
-                env['MOJOLEARN_BYTE_LM_OUTDIR']=str(directory/'byte-lm-output')
-                binary=Path(env['MOJOLEARN_BYTE_LM_OUTDIR'])/'_mojolearn_byte_lm.so'
-        log=directory/'build.log'
-        with log.open('x') as stream:
-            rc=subprocess.run(['bash',str(slot)]+command,cwd=worker,env=env,stdout=stream,stderr=subprocess.STDOUT).returncode
-        artifact=None;digest=None
-        if rc==0 and binary.is_file():
-            artifact=directory/('native-check' if job['source'] else binary.name)
-            if binary.resolve()!=artifact.resolve():shutil.copy2(binary,artifact)
-            digest=hashlib.sha256(artifact.read_bytes()).hexdigest()
-        result=dict(**job,source_sha=source,vendor='apple',builder=chip,exit_code=rc,
+            # the worker's first library build writes its tree's generated sources; later ones reuse them
+            item=capi_ab_arm.build_arms({'lib':job['defines']},directory,log,target=LIBRARY_TARGET,mode=job['numeric_mode'],
+                                        cwd=worker,generate=first,slot=slot)['lib']
+            rc=item['exit_code'];artifact=Path(item['path']) if item['path'] else None;argv=item['argv']
+        digest=capi_ab_arm.sha256(artifact) if artifact else None
+        result=dict(**job,source_sha=source,vendor='apple',builder=chip,exit_code=rc,argv=argv,
             status='compile_pass' if rc==0 and artifact else 'compile_failed',log=str(log),
             artifact=str(artifact) if artifact else None,sha256=digest,device_quality='pending',performance='pending')
         return result
     def run_worker(number):
         worker=locations[number]
+        first=True
         for job in selected[number::worker_count]:
-            try:result=compile_job(worker,job)
+            try:
+                result=compile_job(worker,job,first)
+                if not job['source'] and result['status']=='compile_pass':first=False
             except Exception as error:
                 result=dict(**job,source_sha=source,vendor='apple',builder=chip,status='compile_failed',exit_code=None,
                     error=repr(error),device_quality='pending',performance='pending')

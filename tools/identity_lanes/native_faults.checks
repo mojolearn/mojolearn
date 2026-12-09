@@ -1398,6 +1398,7 @@ checks/native_tests/verify_lane_faults.mojo	core/sabotage/c_target_splits_train_
 # core/index_base.mojo `index_base_add` (moved unchanged from the C entry's `_add_base`) adds 0 to int64 / int32
 # positions; also caught by the C smoke part index_base (test_index_base_add)
 checks/native_tests/c_smoke_fixes_check.mojo	capi/sabotage/c_index_base_not_applied.patch
+# (f16d778ab1 had removed this arm as owed, docs/plans/FAULT_ARMS_OWED_2026-12-08.md; the row above is its runner)
 # ---- verify-forms: three of lane coverage's C-smoke-only arms, now with a Mojo driver (lane verify-forms,
 # 2026-12-08; checks/native_tests/c_smoke_fixes_check.mojo, `# native-check: cpu`)
 # coverage-c-set-params-held-strict: core/member_host_params.mojo:658 a held nested estimator the caller freed refused

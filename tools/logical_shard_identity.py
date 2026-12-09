@@ -339,14 +339,14 @@ FIXTURES = dict(classify=_fixture_classify, regress=_fixture_regress, blobs=_fix
 # Each recipe takes (ml, X, y, devices) and returns [(name, array), ...]: only public estimators, the public
 # parallel entries and their documented attributes. A fresh estimator per arm.
 def _svm(ml, X, y, devices):
-    from mojolearn import parallel_classical as pc
+    from mojolearn_capi import parallel_classical as pc
     est = pc.fit_svm(ml.SVC(kernel="rbf"), X, y, devices=devices)
     return [("dual_coef_", est.dual_coef_), ("intercept_", est.intercept_),
             ("decision", pc.predict_svm(est, X, devices=devices, method="decision_function"))]
 
 
 def _gp(ml, X, y, devices):
-    from mojolearn import parallel_classical as pc
+    from mojolearn_capi import parallel_classical as pc
     est = pc.fit_gaussian_process(ml.GaussianProcessRegressor(), X, y, devices=devices)
     return [("alpha_", est.alpha_), ("L_", est.L_), ("info_", [est.info_]),
             ("log_marginal_likelihood_value_", [est.log_marginal_likelihood_value_]),
@@ -354,13 +354,13 @@ def _gp(ml, X, y, devices):
 
 
 def _lasso(ml, X, y, devices):
-    from mojolearn import parallel_classical as pc
+    from mojolearn_capi import parallel_classical as pc
     est = pc.fit_coordinate_descent(ml.Lasso(alpha=0.01), X, y, devices=devices)
     return [("coef_", est.coef_), ("intercept_", est.intercept_)]
 
 
 def _tsvd(ml, X, y, devices):
-    from mojolearn import parallel_classical as pc
+    from mojolearn_capi import parallel_classical as pc
     # no y: TruncatedSVD is unsupervised (fit_gram_estimator takes y only for LinearRegression and Ridge)
     est = pc.fit_gram_estimator(ml.TruncatedSVD(n_components=3, algorithm="covariance_eigh"), X, devices=devices)
     return [("components_", est.components_), ("singular_values_", est.singular_values_),
@@ -368,13 +368,13 @@ def _tsvd(ml, X, y, devices):
 
 
 def _kmeans(ml, X, y, devices):
-    from mojolearn import parallel_classical as pc
+    from mojolearn_capi import parallel_classical as pc
     est = pc.fit_kmeans(ml.KMeans(n_clusters=4, random_state=0), X, devices=devices)
     return [("cluster_centers_", est.cluster_centers_), ("labels_", est.labels_)]
 
 
 def _dbscan(ml, X, y, devices):
-    from mojolearn import parallel_classical as pc
+    from mojolearn_capi import parallel_classical as pc
     # algorithm='brute': its eps-neighborhood queries go through dbscan/impl/multi_gpu.mojo; the default 'rbc'
     # bitmap passes on NVIDIA/AMD identical have no device plan (see THE LIST).
     est = pc.fit_dbscan(ml.DBSCAN(eps=0.5, min_samples=5, algorithm="brute"), X, devices=devices)
@@ -382,38 +382,38 @@ def _dbscan(ml, X, y, devices):
 
 
 def _gmm(ml, X, y, devices):
-    from mojolearn import parallel_classical as pc
+    from mojolearn_capi import parallel_classical as pc
     est = pc.fit_gaussian_mixture(ml.GaussianMixture(n_components=3, random_state=0), X, devices=devices)
     return [("means_", est.means_),
             ("predict_proba", pc.predict_gaussian_mixture(est, X, devices=devices, method="predict_proba"))]
 
 
 def _bootstrap(ml, X, y, devices):
-    from mojolearn import parallel_classical as pc
+    from mojolearn_capi import parallel_classical as pc
     res = pc.bootstrap(X, devices=devices, n_resamples=999, random_state=0)
     return [("distribution", res.distribution), ("point_estimate", [res.point_estimate])]
 
 
 def _cholesky(ml, X, y, devices):
-    from mojolearn import parallel_classical as pc
+    from mojolearn_capi import parallel_classical as pc
     est = pc.fit_cholesky(ml.Cholesky(), X, devices=devices)
     return [("L_", est.L_), ("solve", pc.solve_cholesky(est, y, devices=devices))]
 
 
 def _iforest(ml, X, y, devices):
-    from mojolearn import parallel_ensemble as pe
+    from mojolearn_capi import parallel_ensemble as pe
     est = pe.fit_isolation_forest(ml.IsolationForest(random_state=0), X, devices=devices)
     return [("score_samples", pe.score_isolation_forest(est, X, devices=devices, method="score_samples"))]
 
 
 def _gbdt(ml, X, y, devices):
-    from mojolearn import parallel_ensemble as pe
+    from mojolearn_capi import parallel_ensemble as pe
     est = pe.fit_boosting(ml.GradientBoostingRegressor(n_estimators=10), X, y, devices=devices)
     return [("predict", est.predict(X))]
 
 
 def _forest(ml, X, y, devices):
-    from mojolearn.parallel_ensemble import ParallelForestPredictor
+    from mojolearn_capi.parallel_ensemble import ParallelForestPredictor
     forest = ml.RandomForestClassifier(n_estimators=16, random_state=0,
                                        inference_engine="parallel_groves").fit(X, y)
     with ParallelForestPredictor(forest, devices=devices) as pool:
@@ -422,7 +422,7 @@ def _forest(ml, X, y, devices):
 
 def _logistic(ml, X, y, devices):
     import numpy as np  # test control only: the two label vectors are built in the harness
-    from mojolearn import parallel_classical as pc
+    from mojolearn_capi import parallel_classical as pc
     # the blobs fixture's 4 labels: a 3-class fit (C > 1) on min(label, 2) and a binary one (C == 1) on label > 1
     multi = pc.fit_logistic(ml.LogisticRegression(max_iter=50), X, np.minimum(y, 2), devices=devices)
     binary = pc.fit_logistic(ml.LogisticRegression(max_iter=50), X, (y > 1).astype(np.int32), devices=devices)
@@ -431,13 +431,13 @@ def _logistic(ml, X, y, devices):
 
 
 def _ridge(ml, X, y, devices):
-    from mojolearn import parallel_classical as pc
+    from mojolearn_capi import parallel_classical as pc
     est = pc.fit_gram_estimator(ml.Ridge(alpha=1.0), X, y, devices=devices)
     return [("coef_", est.coef_), ("intercept_", [est.intercept_])]
 
 
 def _ols(ml, X, y, devices):
-    from mojolearn import parallel_classical as pc
+    from mojolearn_capi import parallel_classical as pc
     est = pc.fit_gram_estimator(ml.LinearRegression(), X, y, devices=devices)
     return [("coef_", est.coef_), ("intercept_", [est.intercept_])]
 
@@ -457,7 +457,7 @@ def worker(name, device, out_path):
         if os.environ.get(LOGICAL_ENV) != "1":
             raise RuntimeError("%s is not set: the logical arms would be refused" % LOGICAL_ENV)
         import numpy as np
-        import mojolearn as ml
+        import mojolearn_capi as ml  # the shipped adapter over the C library (the old package is gone)
         doc.update(mojolearn_version=getattr(ml, "__version__", None), mojolearn_file=ml.__file__)
         X, y = FIXTURES[fixture](np, np.random.default_rng(seed), rows, features)
         for count in COUNTS:

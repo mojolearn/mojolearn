@@ -1,0 +1,1445 @@
+{
+  "source": "lane old-python-core r3 G (2026-12-08): the doc of an admit method's keyword the estimator schema leaves empty, moved from the old Python package's method docstrings (the sentence naming the keyword, else the docstring's first sentence), which tools/ops/gen_member_schema.py read until then. Key: \"<Estimator>.<method's Python name>\"; a schema doc on the keyword wins.",
+  "docs": {
+    "BatchSource.load_state_dict": {
+      "state": "Continue from a :meth:`state_dict` taken on the same sealed data with the same settings and fields."
+    },
+    "DistributedProgram.fit": {
+      "loss": "Train in one native call and return this call's epoch losses.",
+      "epochs": "Train in one native call and return this call's epoch losses.",
+      "batch_size": "Train in one native call and return this call's epoch losses.",
+      "shuffle": "Train in one native call and return this call's epoch losses.",
+      "huber_delta": "Train in one native call and return this call's epoch losses."
+    },
+    "DistributedProgram.save": {
+      "path": "Save graph, weights, optimizer, schedule and random counters."
+    },
+    "Embedding.forward": {
+      "device": "Look up rows: ``weight[ids]``."
+    },
+    "PartitionedProgram.fit": {
+      "loss": "Train in one native call and return this call's epoch losses.",
+      "epochs": "Train in one native call and return this call's epoch losses.",
+      "batch_size": "Train in one native call and return this call's epoch losses.",
+      "shuffle": "Train in one native call and return this call's epoch losses.",
+      "huber_delta": "Train in one native call and return this call's epoch losses."
+    },
+    "PartitionedProgram.save": {
+      "path": "Save graph, weights, optimizer, schedule and random counters."
+    },
+    "Program.decode": {
+      "n": "Generate ``n`` steps with this graph, on the device, in one call.",
+      "state": "Generate ``n`` steps with this graph, on the device, in one call.",
+      "unroll": "Generate ``n`` steps with this graph, on the device, in one call.",
+      "iteration": "Generate ``n`` steps with this graph, on the device, in one call."
+    },
+    "Program.distribute": {
+      "devices": "Copy this program into native workers with sharded optimizer state.",
+      "logical_shards": "Keep ``logical_shards`` unchanged when comparing physical topologies.",
+      "optimizer": "``optimizer`` is a session optimizer handle; its state is copied too.",
+      "parameters": "``parameters`` lists trainable handles, or is empty to train every floating-point parameter.",
+      "seed": "``seed`` controls native row permutations."
+    },
+    "Program.fit": {
+      "optimizer": "optimizer : int Handle returned by the owning session's ``optimizer`` method.",
+      "parameters": "Train this captured graph in one native call.",
+      "loss": "Train this captured graph in one native call.",
+      "epochs": "steps : int or None With ``source``, the most batches this call trains (it may stop within a pass); None trains ``epochs`` passes.",
+      "batch_size": "The batch size, order and shuffling are the source's: leave ``batch_size``, ``shuffle`` and ``seed`` above at their defaults (a value that differs from the source's is refused).",
+      "shuffle": "The batch size, order and shuffling are the source's: leave ``batch_size``, ``shuffle`` and ``seed`` above at their defaults (a value that differs from the source's is refused).",
+      "seed": "The batch size, order and shuffling are the source's: leave ``batch_size``, ``shuffle`` and ``seed`` above at their defaults (a value that differs from the source's is refused).",
+      "huber_delta": "Train this captured graph in one native call.",
+      "tol": "When not None, training stops once the epoch loss has not fallen below the best loss so far minus ``tol`` for ``n_iter_no_change`` epochs in a row.",
+      "n_iter_no_change": "When not None, training stops once the epoch loss has not fallen below the best loss so far minus ``tol`` for ``n_iter_no_change`` epochs in a row.",
+      "source": "Omit them when ``source`` is given.",
+      "steps": "Train this captured graph in one native call.",
+      "schedule": "Train this captured graph in one native call.",
+      "validation": "Returns ------- Program This model, with ``loss_curve_`` holding this call's epoch losses and ``n_iter_`` the epochs run (and ``validation_curve_`` with ``validation``).",
+      "validation_program": "Train this captured graph in one native call.",
+      "check_val_every_n_epoch": "Every ``check_val_every_n_epoch`` epochs the mean loss over them is recorded in ``validation_curve_``; with ``tol`` the stopping rule watches this loss instead of the training loss.",
+      "targets": "Train this captured graph in one native call."
+    },
+    "Program.fit_if": {
+      "condition": "Train the branch selected by a scalar predicate for each minibatch.",
+      "otherwise": "Train the branch selected by a scalar predicate for each minibatch.",
+      "optimizer": "Train the branch selected by a scalar predicate for each minibatch.",
+      "parameters": "Train the branch selected by a scalar predicate for each minibatch.",
+      "loss": "Train the branch selected by a scalar predicate for each minibatch.",
+      "epochs": "Train the branch selected by a scalar predicate for each minibatch.",
+      "batch_size": "Train the branch selected by a scalar predicate for each minibatch.",
+      "shuffle": "Train the branch selected by a scalar predicate for each minibatch.",
+      "seed": "Train the branch selected by a scalar predicate for each minibatch.",
+      "huber_delta": "Train the branch selected by a scalar predicate for each minibatch.",
+      "tol": "``tol`` and ``n_iter_no_change`` stop training early as in :meth:`fit`.",
+      "n_iter_no_change": "``tol`` and ``n_iter_no_change`` stop training early as in :meth:`fit`.",
+      "targets": "Train the branch selected by a scalar predicate for each minibatch."
+    },
+    "Program.inspect": {
+      "optimize": "Return the graph's operations, references, attributes and shapes."
+    },
+    "Program.partition": {
+      "devices": "Partition captured operations and model state across native workers.",
+      "stages": "``stages`` and ``tensor_shards`` fix the logical graph; ``microbatches`` fixes the pipeline and gradient order.",
+      "tensor_shards": "``stages`` and ``tensor_shards`` fix the logical graph; ``microbatches`` fixes the pipeline and gradient order.",
+      "microbatches": "``stages`` and ``tensor_shards`` fix the logical graph; ``microbatches`` fixes the pipeline and gradient order.",
+      "seed": "Partition captured operations and model state across native workers."
+    },
+    "Program.profile": {
+      "dynamic_shapes": "Run and return outputs with per-node timing and storage accounting.",
+      "optimize": "Run and return outputs with per-node timing and storage accounting."
+    },
+    "Program.run": {
+      "dynamic_shapes": "Run the program on new input arrays (see :meth:`Session.run`).",
+      "optimize": "Run the program on new input arrays (see :meth:`Session.run`)."
+    },
+    "Program.run_dynamic": {
+      "optimize": "Replay on compatible input ranks and dimensions, deriving every output shape.",
+      "profile": "Replay on compatible input ranks and dimensions, deriving every output shape."
+    },
+    "Program.run_if": {
+      "condition": "Evaluate a scalar condition graph and execute its selected branch.",
+      "otherwise": "Evaluate a scalar condition graph and execute its selected branch.",
+      "optimize": "Evaluate a scalar condition graph and execute its selected branch."
+    },
+    "Program.save_control": {
+      "path": "Save control components, shared parameters and optional optimizer state.",
+      "condition": "Save control components, shared parameters and optional optimizer state.",
+      "otherwise": "Save control components, shared parameters and optional optimizer state.",
+      "max_iterations": "Save control components, shared parameters and optional optimizer state.",
+      "optimizer": "Save control components, shared parameters and optional optimizer state.",
+      "seed": "Save control components, shared parameters and optional optimizer state."
+    },
+    "Program.save_training": {
+      "path": "Write everything training needs to continue to ``path``, in one file.",
+      "optimizer": "Write everything training needs to continue to ``path``, in one file.",
+      "source": "The file holds the graph, every parameter, the optimizer with its parameter groups, its schedule and every state (step counts and moments, which also key the dropout and scan masks of later steps), and, with ``source``, the source's position: the last batch that was trained, never a batch read ahead."
+    },
+    "Program.vjp_if": {
+      "condition": "Differentiate the selected branch against output seeds in one native call.",
+      "otherwise": "Differentiate the selected branch against output seeds in one native call.",
+      "parameters": "Differentiate the selected branch against output seeds in one native call."
+    },
+    "Program.vjp_while": {
+      "condition": "Differentiate the executed loop iterations against final output seeds.",
+      "max_iterations": "Differentiate the executed loop iterations against final output seeds.",
+      "parameters": "Differentiate the executed loop iterations against final output seeds."
+    },
+    "Program.while_loop": {
+      "condition": "Apply this state graph while the scalar condition holds, up to a limit.",
+      "max_iterations": "Apply this state graph while the scalar condition holds, up to a limit.",
+      "optimize": "Apply this state graph while the scalar condition holds, up to a limit.",
+      "check_every": "Apply this state graph while the scalar condition holds, up to a limit.",
+      "iteration": "Apply this state graph while the scalar condition holds, up to a limit."
+    },
+    "Session.abs": {
+      "x": "The absolute value."
+    },
+    "Session.accuracy": {
+      "y_true": "``y_true`` holds class codes ``(n, 1)``; ``prediction`` holds codes ``(n, 1)`` or scores ``(n, classes)`` (the first highest wins).",
+      "prediction": "``y_true`` holds class codes ``(n, 1)``; ``prediction`` holds codes ``(n, 1)`` or scores ``(n, classes)`` (the first highest wins)."
+    },
+    "Session.adaptive_avg_pool1d": {
+      "x": "The mean of ``output_size`` windows spread over the length of an ``(N, C, L)`` tensor, as ``torch.nn.functional.adaptive_avg_pool1d``.",
+      "output_size": "The mean of ``output_size`` windows spread over the length of an ``(N, C, L)`` tensor, as ``torch.nn.functional.adaptive_avg_pool1d``."
+    },
+    "Session.adaptive_avg_pool2d": {
+      "x": "The mean of ``output_size`` windows spread over the height and width of an ``(N, C, H, W)`` tensor, as ``torch.nn.functional.adaptive_avg_pool2d``.",
+      "output_size": "The mean of ``output_size`` windows spread over the height and width of an ``(N, C, H, W)`` tensor, as ``torch.nn.functional.adaptive_avg_pool2d``."
+    },
+    "Session.adaptive_avg_pool3d": {
+      "x": "The mean of ``output_size`` windows over the depth, height and width of an ``(N, C, D, H, W)`` tensor, as ``torch.nn.functional.adaptive_avg_pool3d``.",
+      "output_size": "The mean of ``output_size`` windows over the depth, height and width of an ``(N, C, D, H, W)`` tensor, as ``torch.nn.functional.adaptive_avg_pool3d``."
+    },
+    "Session.adaptive_max_pool1d": {
+      "x": "The largest value of ``output_size`` windows spread over the length of an ``(N, C, L)`` tensor, as ``torch.nn.functional.adaptive_max_pool1d``.",
+      "output_size": "The largest value of ``output_size`` windows spread over the length of an ``(N, C, L)`` tensor, as ``torch.nn.functional.adaptive_max_pool1d``.",
+      "return_indices": "``return_indices`` must be False."
+    },
+    "Session.adaptive_max_pool2d": {
+      "x": "The largest value of ``output_size`` windows spread over the height and width of an ``(N, C, H, W)`` tensor, as ``torch.nn.functional.adaptive_max_pool2d``.",
+      "output_size": "The largest value of ``output_size`` windows spread over the height and width of an ``(N, C, H, W)`` tensor, as ``torch.nn.functional.adaptive_max_pool2d``.",
+      "return_indices": "``return_indices`` must be False."
+    },
+    "Session.add": {
+      "a": "``a + b`` with NumPy broadcasting: shapes are aligned on the right and an axis of length 1 stretches.",
+      "b": "``a + b`` with NumPy broadcasting: shapes are aligned on the right and an axis of length 1 stretches."
+    },
+    "Session.afno2d": {
+      "x": "``x`` is ``(B, H, W, C)`` with ``C`` (the hidden size) divisible by ``num_blocks``.",
+      "w1": "FourCastNet's adaptive Fourier neural operator block (``AFNO2D.forward``), with gradients.",
+      "b1": "FourCastNet's adaptive Fourier neural operator block (``AFNO2D.forward``), with gradients.",
+      "w2": "FourCastNet's adaptive Fourier neural operator block (``AFNO2D.forward``), with gradients.",
+      "b2": "FourCastNet's adaptive Fourier neural operator block (``AFNO2D.forward``), with gradients.",
+      "num_blocks": "``x`` is ``(B, H, W, C)`` with ``C`` (the hidden size) divisible by ``num_blocks``.",
+      "sparsity_threshold": "Its ``rfft2`` modes (norm \"ortho\") pass through a block-diagonal complex two-layer MLP, ``relu(modes @ w1 + b1) @ w2 + b2``, at the kept modes (``hard_thresholding_fraction`` of ``H // 2 + 1``), then a soft shrink by ``sparsity_threshold``; the result is transformed back by ``irfft2`` and added to ``x``.",
+      "hard_thresholding_fraction": "Its ``rfft2`` modes (norm \"ortho\") pass through a block-diagonal complex two-layer MLP, ``relu(modes @ w1 + b1) @ w2 + b2``, at the kept modes (``hard_thresholding_fraction`` of ``H // 2 + 1``), then a soft shrink by ``sparsity_threshold``; the result is transformed back by ``irfft2`` and added to ``x``."
+    },
+    "Session.all": {
+      "x": "1.0 where every element over ``axis`` is nonzero, else 0.0, with the axes and shapes of :meth:`sum`.",
+      "axis": "1.0 where every element over ``axis`` is nonzero, else 0.0, with the axes and shapes of :meth:`sum`.",
+      "keepdims": "1.0 where every element over ``axis`` is nonzero, else 0.0, with the axes and shapes of :meth:`sum`."
+    },
+    "Session.any": {
+      "x": "1.0 where some element over ``axis`` is nonzero, else 0.0, with the axes and shapes of :meth:`sum`.",
+      "axis": "1.0 where some element over ``axis`` is nonzero, else 0.0, with the axes and shapes of :meth:`sum`.",
+      "keepdims": "1.0 where some element over ``axis`` is nonzero, else 0.0, with the axes and shapes of :meth:`sum`."
+    },
+    "Session.arange": {
+      "start": "``start, start + step, ...`` below ``stop`` as an ``(n, 1)`` column (the shape :meth:`tensor` gives a 1-D array), as ``numpy.arange``; ``arange(n)`` counts from 0.",
+      "stop": "``start, start + step, ...`` below ``stop`` as an ``(n, 1)`` column (the shape :meth:`tensor` gives a 1-D array), as ``numpy.arange``; ``arange(n)`` counts from 0.",
+      "step": "``start, start + step, ...`` below ``stop`` as an ``(n, 1)`` column (the shape :meth:`tensor` gives a 1-D array), as ``numpy.arange``; ``arange(n)`` counts from 0."
+    },
+    "Session.argmax": {
+      "x": "The position of the largest value along ``axis``.",
+      "axis": "The position of the largest value along ``axis``.",
+      "keepdims": "The position of the largest value along ``axis``.",
+      "int32": "The position of the largest value along ``axis``."
+    },
+    "Session.argmin": {
+      "x": "The position of the smallest value along ``axis``, with the options of :meth:`argmax`.",
+      "axis": "The position of the smallest value along ``axis``, with the options of :meth:`argmax`.",
+      "keepdims": "The position of the smallest value along ``axis``, with the options of :meth:`argmax`.",
+      "int32": "The position of the smallest value along ``axis``, with the options of :meth:`argmax`."
+    },
+    "Session.argsort": {
+      "x": "The positions that sort ``x`` along ``axis`` (the indices of :meth:`sort`), as an integer tensor.",
+      "axis": "The positions that sort ``x`` along ``axis`` (the indices of :meth:`sort`), as an integer tensor.",
+      "descending": "The positions that sort ``x`` along ``axis`` (the indices of :meth:`sort`), as an integer tensor."
+    },
+    "Session.attention": {
+      "q": "Computes ``softmax(scale * q @ k^T + mask) @ v`` with the argument meanings of PyTorch's ``torch.nn.functional.scaled_dot_product_attention``: ``q`` is ``(batch, heads, Lq, d)``, ``k`` is ``(batch, kv_heads, Lk, d)`` and ``v`` is ``(batch, kv_heads, Lk, dv)``; the result is ``(batch, heads, Lq, dv)``.",
+      "k": "Computes ``softmax(scale * q @ k^T + mask) @ v`` with the argument meanings of PyTorch's ``torch.nn.functional.scaled_dot_product_attention``: ``q`` is ``(batch, heads, Lq, d)``, ``k`` is ``(batch, kv_heads, Lk, d)`` and ``v`` is ``(batch, kv_heads, Lk, dv)``; the result is ``(batch, heads, Lq, dv)``.",
+      "v": "Computes ``softmax(scale * q @ k^T + mask) @ v`` with the argument meanings of PyTorch's ``torch.nn.functional.scaled_dot_product_attention``: ``q`` is ``(batch, heads, Lq, d)``, ``k`` is ``(batch, kv_heads, Lk, d)`` and ``v`` is ``(batch, kv_heads, Lk, dv)``; the result is ``(batch, heads, Lq, dv)``.",
+      "mask": "It cannot be combined with ``mask``; put the causal pattern into the mask instead.",
+      "causal": "A query whose every key is left out (by the mask or by ``causal``) gets an output row of zeros and passes zero gradient back; PyTorch returns NaN for such a row.",
+      "scale": "Scaled dot-product attention over your own queries, keys and values."
+    },
+    "Session.attention_block": {
+      "n_heads": "n_kv_heads : int or None, default None Number of key/value heads; None means ``n_heads``.",
+      "max_positions": "Put one transformer decoder block on the device; returns the block.",
+      "batch_size": "Put one transformer decoder block on the device; returns the block.",
+      "n_kv_heads": "Put one transformer decoder block on the device; returns the block.",
+      "window": "Put one transformer decoder block on the device; returns the block.",
+      "requires_grad": "Put one transformer decoder block on the device; returns the block.",
+      "rope_theta": "Put one transformer decoder block on the device; returns the block.",
+      "rope_scaling": "Put one transformer decoder block on the device; returns the block.",
+      "rope_dim": "Put one transformer decoder block on the device; returns the block.",
+      "qkv_bias": "Put one transformer decoder block on the device; returns the block.",
+      "o_bias": "Put one transformer decoder block on the device; returns the block.",
+      "norm": "Put one transformer decoder block on the device; returns the block.",
+      "norm_eps": "Put one transformer decoder block on the device; returns the block.",
+      "norm_bias": "Put one transformer decoder block on the device; returns the block.",
+      "mlp": "Put one transformer decoder block on the device; returns the block.",
+      "mlp_bias": "Put one transformer decoder block on the device; returns the block.",
+      "qk_norm": "Put one transformer decoder block on the device; returns the block.",
+      "attn_softcap": "Put one transformer decoder block on the device; returns the block."
+    },
+    "Session.attention_step": {
+      "x": "``x`` holds ``batch_size * tokens * d_model`` values, usually as a ``(batch_size, tokens, d_model)`` tensor; the result has ``x``'s shape.",
+      "block": "``block`` comes from :meth:`attention_block`."
+    },
+    "Session.avg_pool1d": {
+      "x": "The mean of each window of an ``(N, C, L)`` tensor, as ``torch.nn.functional.avg_pool1d``.",
+      "kernel_size": "Windows of ``kernel_size`` positions start ``stride`` positions apart (by default ``kernel_size``), with ``padding`` zeros at both ends (at most half of the window).",
+      "stride": "Windows of ``kernel_size`` positions start ``stride`` positions apart (by default ``kernel_size``), with ``padding`` zeros at both ends (at most half of the window).",
+      "padding": "Windows of ``kernel_size`` positions start ``stride`` positions apart (by default ``kernel_size``), with ``padding`` zeros at both ends (at most half of the window).",
+      "ceil_mode": "The mean of each window of an ``(N, C, L)`` tensor, as ``torch.nn.functional.avg_pool1d``.",
+      "count_include_pad": "Each window's sum is divided by its length clipped to the padded input, counting the padding when ``count_include_pad`` is True and only the input positions otherwise."
+    },
+    "Session.avg_pool2d": {
+      "x": "The mean of each window of an ``(N, C, H, W)`` tensor, as ``torch.nn.functional.avg_pool2d``.",
+      "kernel_size": "``kernel_size``, ``stride`` (by default ``kernel_size``) and ``padding`` are an integer for both axes or a ``(height, width)`` pair; the zero padding is at most half of the window.",
+      "stride": "``kernel_size``, ``stride`` (by default ``kernel_size``) and ``padding`` are an integer for both axes or a ``(height, width)`` pair; the zero padding is at most half of the window.",
+      "padding": "``kernel_size``, ``stride`` (by default ``kernel_size``) and ``padding`` are an integer for both axes or a ``(height, width)`` pair; the zero padding is at most half of the window.",
+      "ceil_mode": "The mean of each window of an ``(N, C, H, W)`` tensor, as ``torch.nn.functional.avg_pool2d``.",
+      "count_include_pad": "Each window's sum is divided by its size clipped to the padded input, counting the padding when ``count_include_pad`` is True and only the input positions otherwise; ``divisor_override``, when given, divides every window instead.",
+      "divisor_override": "Each window's sum is divided by its size clipped to the padded input, counting the padding when ``count_include_pad`` is True and only the input positions otherwise; ``divisor_override``, when given, divides every window instead."
+    },
+    "Session.avg_pool3d": {
+      "x": "The mean of each window of an ``(N, C, D, H, W)`` tensor, as ``torch.nn.functional.avg_pool3d``.",
+      "kernel_size": "``kernel_size``, ``stride`` (by default ``kernel_size``) and ``padding`` are an integer for all three axes or a ``(depth, height, width)`` triple; the zero padding is at most half of the window.",
+      "stride": "``kernel_size``, ``stride`` (by default ``kernel_size``) and ``padding`` are an integer for all three axes or a ``(depth, height, width)`` triple; the zero padding is at most half of the window.",
+      "padding": "``kernel_size``, ``stride`` (by default ``kernel_size``) and ``padding`` are an integer for all three axes or a ``(depth, height, width)`` triple; the zero padding is at most half of the window.",
+      "ceil_mode": "The mean of each window of an ``(N, C, D, H, W)`` tensor, as ``torch.nn.functional.avg_pool3d``.",
+      "count_include_pad": "Each window's sum is divided by its size clipped to the padded input, counting the padding when ``count_include_pad`` is True and only the input positions otherwise; ``divisor_override``, when given, divides every window instead.",
+      "divisor_override": "Each window's sum is divided by its size clipped to the padded input, counting the padding when ``count_include_pad`` is True and only the input positions otherwise; ``divisor_override``, when given, divides every window instead."
+    },
+    "Session.backward": {
+      "loss": "Differentiate the ``(1, 1)`` tensor ``loss`` with respect to every input made with ``requires_grad=True`` (recording sessions only).",
+      "accumulate": "Differentiate the ``(1, 1)`` tensor ``loss`` with respect to every input made with ``requires_grad=True`` (recording sessions only).",
+      "create_graph": "Differentiate the ``(1, 1)`` tensor ``loss`` with respect to every input made with ``requires_grad=True`` (recording sessions only)."
+    },
+    "Session.batch_norm": {
+      "input": "``input`` is ``(N, C)`` or ``(N, C, ...)``: each channel is normalized over the batch and every axis after it, then scaled by ``weight`` and shifted by ``bias`` (``C`` values each, both given or both None).",
+      "running_mean": "With ``training=True`` the batch's mean and (biased) variance normalize, and ``running_mean`` and ``running_var`` are updated in place as ``running = (1 - momentum) * running + momentum * statistic`` (the variance unbiased); they must then be state tensors made with :meth:`state`, or both None.",
+      "running_var": "With ``training=True`` the batch's mean and (biased) variance normalize, and ``running_mean`` and ``running_var`` are updated in place as ``running = (1 - momentum) * running + momentum * statistic`` (the variance unbiased); they must then be state tensors made with :meth:`state`, or both None.",
+      "weight": "``input`` is ``(N, C)`` or ``(N, C, ...)``: each channel is normalized over the batch and every axis after it, then scaled by ``weight`` and shifted by ``bias`` (``C`` values each, both given or both None).",
+      "bias": "``input`` is ``(N, C)`` or ``(N, C, ...)``: each channel is normalized over the batch and every axis after it, then scaled by ``weight`` and shifted by ``bias`` (``C`` values each, both given or both None).",
+      "training": "Batch normalization over the channel axis, as ``torch.nn.functional.batch_norm``.",
+      "momentum": "Batch normalization over the channel axis, as ``torch.nn.functional.batch_norm``.",
+      "eps": "Batch normalization over the channel axis, as ``torch.nn.functional.batch_norm``."
+    },
+    "Session.bce_with_logits": {
+      "logits": "Binary cross-entropy of ``sigmoid(logits)`` against targets in ``[0, 1]``, computed stably from the logits; ``weight`` as in :meth:`mse` (for example 0 on padded steps and 30 on positives).",
+      "target": "Binary cross-entropy of ``sigmoid(logits)`` against targets in ``[0, 1]``, computed stably from the logits; ``weight`` as in :meth:`mse` (for example 0 on padded steps and 30 on positives).",
+      "reduction": "Binary cross-entropy of ``sigmoid(logits)`` against targets in ``[0, 1]``, computed stably from the logits; ``weight`` as in :meth:`mse` (for example 0 on padded steps and 30 on positives).",
+      "weight": "Binary cross-entropy of ``sigmoid(logits)`` against targets in ``[0, 1]``, computed stably from the logits; ``weight`` as in :meth:`mse` (for example 0 on padded steps and 30 on positives)."
+    },
+    "Session.binary_cross_entropy_with_logits": {
+      "input": "Binary cross-entropy of ``sigmoid(input)`` against ``target`` in ``[0, 1]``, computed stably from the logits, as ``torch.nn.functional.binary_cross_entropy_with_logits``.",
+      "target": "Binary cross-entropy of ``sigmoid(input)`` against ``target`` in ``[0, 1]``, computed stably from the logits, as ``torch.nn.functional.binary_cross_entropy_with_logits``.",
+      "weight": "A per-element ``weight`` is taken by :meth:`bce_with_logits`.",
+      "reduction": "Binary cross-entropy of ``sigmoid(input)`` against ``target`` in ``[0, 1]``, computed stably from the logits, as ``torch.nn.functional.binary_cross_entropy_with_logits``.",
+      "pos_weight": "``pos_weight`` (a float, one weight for every output) multiplies the positive term: ``-(pos_weight * y * log(sigmoid(x)) + (1 - y) * log(1 - sigmoid(x)))``."
+    },
+    "Session.capture": {
+      "inputs": "Capture the operations that compute ``outputs`` from ``inputs`` as a :class:`Program` that runs again on new arrays in one call.",
+      "outputs": "Capture the operations that compute ``outputs`` from ``inputs`` as a :class:`Program` that runs again on new arrays in one call."
+    },
+    "Session.ceil": {
+      "x": "The smallest integer not below ``x``."
+    },
+    "Session.checkpoint": {
+      "segment": "Run a captured segment without keeping its intermediate values; the backward recomputes them.",
+      "inputs": "Run a captured segment without keeping its intermediate values; the backward recomputes them.",
+      "params": "Run a captured segment without keeping its intermediate values; the backward recomputes them.",
+      "counter": "Use a new ``counter`` for every training step; :meth:`Program.fit` advances it every minibatch by itself.",
+      "recompute": "Run a captured segment without keeping its intermediate values; the backward recomputes them."
+    },
+    "Session.clamp": {
+      "x": "``x`` limited by the tensors ``min`` and ``max`` (either may be None), as ``torch.clamp`` with tensor bounds; the bounds broadcast as in :meth:`add`.",
+      "min": "``x`` limited by the tensors ``min`` and ``max`` (either may be None), as ``torch.clamp`` with tensor bounds; the bounds broadcast as in :meth:`add`.",
+      "max": "``x`` limited by the tensors ``min`` and ``max`` (either may be None), as ``torch.clamp`` with tensor bounds; the bounds broadcast as in :meth:`add`."
+    },
+    "Session.clip": {
+      "x": "``x`` limited to ``[min, max]``; a bound left as None does not limit.",
+      "min": "``x`` limited to ``[min, max]``; a bound left as None does not limit.",
+      "max": "``x`` limited to ``[min, max]``; a bound left as None does not limit."
+    },
+    "Session.concat": {
+      "xs": "The tensors ``xs`` joined along ``axis``; every other axis must match.",
+      "axis": "The tensors ``xs`` joined along ``axis``; every other axis must match."
+    },
+    "Session.conv1d": {
+      "x": "A 1-D convolution (cross-correlation) of ``x``, as ``torch.nn.functional.conv1d``.",
+      "weight": "``x`` is ``(N, C, L)``, ``weight`` ``(out_channels, C // groups, k)`` and ``bias`` an optional tensor of ``out_channels`` values.",
+      "bias": "``x`` is ``(N, C, L)``, ``weight`` ``(out_channels, C // groups, k)`` and ``bias`` an optional tensor of ``out_channels`` values.",
+      "stride": "The input is padded with ``padding`` zeros at both ends, the kernel moves ``stride`` positions at a time and its taps are ``dilation`` positions apart; ``padding`` may also be ``'valid'`` or ``'same'`` (stride 1 and ``dilation * (k - 1)`` even).",
+      "padding": "The input is padded with ``padding`` zeros at both ends, the kernel moves ``stride`` positions at a time and its taps are ``dilation`` positions apart; ``padding`` may also be ``'valid'`` or ``'same'`` (stride 1 and ``dilation * (k - 1)`` even).",
+      "dilation": "The input is padded with ``padding`` zeros at both ends, the kernel moves ``stride`` positions at a time and its taps are ``dilation`` positions apart; ``padding`` may also be ``'valid'`` or ``'same'`` (stride 1 and ``dilation * (k - 1)`` even).",
+      "groups": "With ``groups`` greater than 1 each block of outputs sees only its block of input channels."
+    },
+    "Session.conv2d": {
+      "x": "A 2-D convolution (cross-correlation) of ``x``, as ``torch.nn.functional.conv2d``.",
+      "weight": "``x`` is ``(N, C, H, W)``, ``weight`` ``(out_channels, C // groups, kh, kw)`` and ``bias`` an optional tensor of ``out_channels`` values.",
+      "bias": "``x`` is ``(N, C, H, W)``, ``weight`` ``(out_channels, C // groups, kh, kw)`` and ``bias`` an optional tensor of ``out_channels`` values.",
+      "stride": "``stride``, ``padding`` and ``dilation`` are an integer or a pair ``(height, width)``: the input is padded with ``padding`` zeros at both ends of each axis, the kernel moves ``stride`` positions at a time and its taps are ``dilation`` positions apart.",
+      "padding": "``stride``, ``padding`` and ``dilation`` are an integer or a pair ``(height, width)``: the input is padded with ``padding`` zeros at both ends of each axis, the kernel moves ``stride`` positions at a time and its taps are ``dilation`` positions apart.",
+      "dilation": "``stride``, ``padding`` and ``dilation`` are an integer or a pair ``(height, width)``: the input is padded with ``padding`` zeros at both ends of each axis, the kernel moves ``stride`` positions at a time and its taps are ``dilation`` positions apart.",
+      "groups": "With ``groups`` greater than 1 the channels split into ``groups`` equal blocks and each block of outputs sees only its block of inputs; ``groups=C`` is a depthwise convolution."
+    },
+    "Session.conv3d": {
+      "x": "A 3-D convolution (cross-correlation) of ``x``, as ``torch.nn.functional.conv3d``.",
+      "weight": "``x`` is ``(N, C, D, H, W)``, ``weight`` ``(out_channels, C // groups, kd, kh, kw)`` and ``bias`` an optional tensor of ``out_channels`` values.",
+      "bias": "``x`` is ``(N, C, D, H, W)``, ``weight`` ``(out_channels, C // groups, kd, kh, kw)`` and ``bias`` an optional tensor of ``out_channels`` values.",
+      "stride": "``stride``, ``padding`` and ``dilation`` are an integer or a triple ``(depth, height, width)``; ``padding`` may also be ``'valid'`` or ``'same'`` (stride 1 and ``dilation * (k - 1)`` even on each axis).",
+      "padding": "``stride``, ``padding`` and ``dilation`` are an integer or a triple ``(depth, height, width)``; ``padding`` may also be ``'valid'`` or ``'same'`` (stride 1 and ``dilation * (k - 1)`` even on each axis).",
+      "dilation": "``stride``, ``padding`` and ``dilation`` are an integer or a triple ``(depth, height, width)``; ``padding`` may also be ``'valid'`` or ``'same'`` (stride 1 and ``dilation * (k - 1)`` even on each axis).",
+      "groups": "A 3-D convolution (cross-correlation) of ``x``, as ``torch.nn.functional.conv3d``."
+    },
+    "Session.conv_block": {
+      "x": "``x`` is ``(N, C, H, W)``, ``weight`` ``(out_channels, C, k, k)`` and ``bias`` holds ``out_channels`` values.",
+      "weight": "``x`` is ``(N, C, H, W)``, ``weight`` ``(out_channels, C, k, k)`` and ``bias`` holds ``out_channels`` values.",
+      "bias": "``x`` is ``(N, C, H, W)``, ``weight`` ``(out_channels, C, k, k)`` and ``bias`` holds ``out_channels`` values.",
+      "padding": "The convolution has stride 1 and zero ``padding`` on every side; ``pool_size=p`` adds a ``p`` by ``p`` max pool with stride ``p``, and None leaves the pool out.",
+      "pool_size": "A convolution block ``max_pool(relu(conv2d(x, weight) + bias))``."
+    },
+    "Session.conv_linear": {
+      "x": "``x`` holds ``rows * inputs`` values (a ``(N, C, H, W)`` block output is read as ``N`` rows), ``weight`` is ``(outputs, inputs)`` as in ``torch.nn.Linear`` and ``bias`` holds ``outputs`` values.",
+      "weight": "``x`` holds ``rows * inputs`` values (a ``(N, C, H, W)`` block output is read as ``N`` rows), ``weight`` is ``(outputs, inputs)`` as in ``torch.nn.Linear`` and ``bias`` holds ``outputs`` values.",
+      "bias": "``x`` holds ``rows * inputs`` values (a ``(N, C, H, W)`` block output is read as ``N`` rows), ``weight`` is ``(outputs, inputs)`` as in ``torch.nn.Linear`` and ``bias`` holds ``outputs`` values."
+    },
+    "Session.conv_transpose1d": {
+      "x": "A 1-D transposed convolution of ``x``, as ``torch.nn.functional.conv_transpose1d``.",
+      "weight": "``x`` is ``(N, C_in, L)``, ``weight`` ``(C_in, C_out // groups, k)`` and ``bias`` an optional tensor of ``C_out`` values.",
+      "bias": "``x`` is ``(N, C_in, L)``, ``weight`` ``(C_in, C_out // groups, k)`` and ``bias`` an optional tensor of ``C_out`` values.",
+      "stride": "``output_padding`` must be smaller than ``stride``.",
+      "padding": "A 1-D transposed convolution of ``x``, as ``torch.nn.functional.conv_transpose1d``.",
+      "output_padding": "``output_padding`` must be smaller than ``stride``.",
+      "groups": "A 1-D transposed convolution of ``x``, as ``torch.nn.functional.conv_transpose1d``.",
+      "dilation": "A 1-D transposed convolution of ``x``, as ``torch.nn.functional.conv_transpose1d``."
+    },
+    "Session.conv_transpose2d": {
+      "x": "A 2-D transposed convolution of ``x``, as ``torch.nn.functional.conv_transpose2d``.",
+      "weight": "``x`` is ``(N, C_in, H, W)``, ``weight`` ``(C_in, C_out // groups, kh, kw)`` and ``bias`` an optional tensor of ``C_out`` values.",
+      "bias": "``x`` is ``(N, C_in, H, W)``, ``weight`` ``(C_in, C_out // groups, kh, kw)`` and ``bias`` an optional tensor of ``C_out`` values.",
+      "stride": "``stride``, ``padding``, ``output_padding`` and ``dilation`` are an integer or a pair ``(height, width)``.",
+      "padding": "``stride``, ``padding``, ``output_padding`` and ``dilation`` are an integer or a pair ``(height, width)``.",
+      "output_padding": "``stride``, ``padding``, ``output_padding`` and ``dilation`` are an integer or a pair ``(height, width)``.",
+      "groups": "A 2-D transposed convolution of ``x``, as ``torch.nn.functional.conv_transpose2d``.",
+      "dilation": "``stride``, ``padding``, ``output_padding`` and ``dilation`` are an integer or a pair ``(height, width)``."
+    },
+    "Session.conv_transpose3d": {
+      "x": "A 3-D transposed convolution of ``x``, as ``torch.nn.functional.conv_transpose3d``.",
+      "weight": "``x`` is ``(N, C_in, D, H, W)``, ``weight`` ``(C_in, C_out // groups, kd, kh, kw)`` and ``bias`` an optional tensor of ``C_out`` values.",
+      "bias": "``x`` is ``(N, C_in, D, H, W)``, ``weight`` ``(C_in, C_out // groups, kd, kh, kw)`` and ``bias`` an optional tensor of ``C_out`` values.",
+      "stride": "``stride``, ``padding``, ``output_padding`` and ``dilation`` are an integer or a triple ``(depth, height, width)``.",
+      "padding": "``stride``, ``padding``, ``output_padding`` and ``dilation`` are an integer or a triple ``(depth, height, width)``.",
+      "output_padding": "``stride``, ``padding``, ``output_padding`` and ``dilation`` are an integer or a triple ``(depth, height, width)``.",
+      "groups": "A 3-D transposed convolution of ``x``, as ``torch.nn.functional.conv_transpose3d``.",
+      "dilation": "``stride``, ``padding``, ``output_padding`` and ``dilation`` are an integer or a triple ``(depth, height, width)``."
+    },
+    "Session.copy": {
+      "x": "A copy of ``x`` that carries no gradient."
+    },
+    "Session.cos": {
+      "x": "The cosine."
+    },
+    "Session.cross_entropy": {
+      "logits": "Softmax cross-entropy of ``(..., classes)`` logits against class codes (the class index as a float), one per position of the leading axes: ``(rows, 1)`` codes for ``(rows, classes)`` logits.",
+      "codes": "With ``probabilities=True``, ``codes`` is instead a target distribution with the logits' shape (soft labels: distillation, label smoothing, mixup), the class probabilities torch accepts: the loss of a position is ``-sum(target * log_softmax(logits))`` over the classes, averaged over the positions (or summed); ``weight`` works the same way.",
+      "reduction": "Softmax cross-entropy of ``(..., classes)`` logits against class codes (the class index as a float), one per position of the leading axes: ``(rows, 1)`` codes for ``(rows, classes)`` logits.",
+      "weight": "``weight`` (None or a tensor) holds one value per position (the codes' count); the mean is ``sum(weight * loss) / sum(weight)``, as ``torch.nn.CrossEntropyLoss`` normalizes a weighted mean, and the rest as in :meth:`mse`.",
+      "probabilities": "Softmax cross-entropy of ``(..., classes)`` logits against class codes (the class index as a float), one per position of the leading axes: ``(rows, 1)`` codes for ``(rows, classes)`` logits."
+    },
+    "Session.ctc_loss": {
+      "log_probs": "``log_probs`` is ``(T, N, C)`` log-probabilities over ``C`` classes (``blank`` one of them); ``targets`` is ``(N, S)``, each row's first ``target_lengths[n]`` entries its labels (never ``blank``); ``input_lengths`` and ``target_lengths`` hold ``N`` lengths.",
+      "targets": "``log_probs`` is ``(T, N, C)`` log-probabilities over ``C`` classes (``blank`` one of them); ``targets`` is ``(N, S)``, each row's first ``target_lengths[n]`` entries its labels (never ``blank``); ``input_lengths`` and ``target_lengths`` hold ``N`` lengths.",
+      "input_lengths": "``log_probs`` is ``(T, N, C)`` log-probabilities over ``C`` classes (``blank`` one of them); ``targets`` is ``(N, S)``, each row's first ``target_lengths[n]`` entries its labels (never ``blank``); ``input_lengths`` and ``target_lengths`` hold ``N`` lengths.",
+      "target_lengths": "``log_probs`` is ``(T, N, C)`` log-probabilities over ``C`` classes (``blank`` one of them); ``targets`` is ``(N, S)``, each row's first ``target_lengths[n]`` entries its labels (never ``blank``); ``input_lengths`` and ``target_lengths`` hold ``N`` lengths.",
+      "blank": "``log_probs`` is ``(T, N, C)`` log-probabilities over ``C`` classes (``blank`` one of them); ``targets`` is ``(N, S)``, each row's first ``target_lengths[n]`` entries its labels (never ``blank``); ``input_lengths`` and ``target_lengths`` hold ``N`` lengths.",
+      "reduction": "The connectionist temporal classification loss, as ``torch.nn.functional.ctc_loss``.",
+      "zero_infinity": "The connectionist temporal classification loss, as ``torch.nn.functional.ctc_loss``."
+    },
+    "Session.cummax": {
+      "x": "The running largest value along ``axis`` (the values of ``torch.cummax``).",
+      "axis": "The running largest value along ``axis`` (the values of ``torch.cummax``).",
+      "reverse": "The running largest value along ``axis`` (the values of ``torch.cummax``)."
+    },
+    "Session.cummin": {
+      "x": "The running smallest value along ``axis`` (the values of ``torch.cummin``).",
+      "axis": "The running smallest value along ``axis`` (the values of ``torch.cummin``).",
+      "reverse": "The running smallest value along ``axis`` (the values of ``torch.cummin``)."
+    },
+    "Session.cumprod": {
+      "x": "The running product of ``x`` along ``axis``, as ``torch.cumprod``; ``reverse=True`` runs from the last position to the first.",
+      "axis": "The running product of ``x`` along ``axis``, as ``torch.cumprod``; ``reverse=True`` runs from the last position to the first.",
+      "reverse": "The running product of ``x`` along ``axis``, as ``torch.cumprod``; ``reverse=True`` runs from the last position to the first."
+    },
+    "Session.cumsum": {
+      "x": "The running sum of ``x`` along ``axis``; the result has ``x``'s shape.",
+      "axis": "The running sum of ``x`` along ``axis``; the result has ``x``'s shape.",
+      "exclusive": "The running sum of ``x`` along ``axis``; the result has ``x``'s shape.",
+      "reverse": "The running sum of ``x`` along ``axis``; the result has ``x``'s shape."
+    },
+    "Session.custom": {
+      "op": "Call the operation :meth:`custom_op` returned on tensor handles.",
+      "inputs": "``inputs`` are in the order of the forward program's inputs, each of its captured rank."
+    },
+    "Session.custom_op": {
+      "forward": "``forward`` computes the operation's outputs from its inputs, and ``backward`` computes the gradient of each input from the saved tensors and the incoming gradient of each output: a vector-Jacobian product, like ``torch.autograd.Function``'s ``forward`` and ``backward``.",
+      "backward": "``forward`` computes the operation's outputs from its inputs, and ``backward`` computes the gradient of each input from the saved tensors and the incoming gradient of each output: a vector-Jacobian product, like ``torch.autograd.Function``'s ``forward`` and ``backward``.",
+      "saved": "Give a captured operation your own backward rule; returns its handle.",
+      "outputs": "Give a captured operation your own backward rule; returns its handle."
+    },
+    "Session.detach": {
+      "x": "``x`` as a constant: later operations pass no gradient back to it."
+    },
+    "Session.digamma": {
+      "x": "The gradient is the trigamma function of ``x`` times the upstream gradient."
+    },
+    "Session.div": {
+      "a": "``a / b`` elementwise with the broadcasting of :meth:`add`.",
+      "b": "``a / b`` elementwise with the broadcasting of :meth:`add`."
+    },
+    "Session.dmpnn": {
+      "atom_features": "Chemprop's directed message passing neural network (D-MPNN) over a batch of molecules.",
+      "bond_features": "Chemprop's directed message passing neural network (D-MPNN) over a batch of molecules.",
+      "src": "Chemprop's directed message passing neural network (D-MPNN) over a batch of molecules.",
+      "dst": "Chemprop's directed message passing neural network (D-MPNN) over a batch of molecules.",
+      "rev": "Chemprop's directed message passing neural network (D-MPNN) over a batch of molecules.",
+      "batch": "Chemprop's directed message passing neural network (D-MPNN) over a batch of molecules.",
+      "num_molecules": "Chemprop's directed message passing neural network (D-MPNN) over a batch of molecules.",
+      "W_i": "b_i, b_h : tensor, optional ``(1, hidden_size)`` biases of ``W_i`` and ``W_h`` (chemprop's ``bias=True``).",
+      "W_h": "b_i, b_h : tensor, optional ``(1, hidden_size)`` biases of ``W_i`` and ``W_h`` (chemprop's ``bias=True``).",
+      "W_o": "Chemprop's directed message passing neural network (D-MPNN) over a batch of molecules.",
+      "b_o": "Chemprop's directed message passing neural network (D-MPNN) over a batch of molecules.",
+      "b_i": "Chemprop's directed message passing neural network (D-MPNN) over a batch of molecules.",
+      "b_h": "Chemprop's directed message passing neural network (D-MPNN) over a batch of molecules.",
+      "depth": "Chemprop's directed message passing neural network (D-MPNN) over a batch of molecules.",
+      "activation": "ffn_activation : str, optional The head's activation; ``activation`` when None.",
+      "aggregation": "Chemprop's directed message passing neural network (D-MPNN) over a batch of molecules.",
+      "aggregation_norm": "aggregation : {'mean', 'sum', 'norm'}, default 'mean' How each molecule combines its atoms; 'norm' is the sum divided by ``aggregation_norm``.",
+      "atom_messages": "Chemprop's directed message passing neural network (D-MPNN) over a batch of molecules.",
+      "undirected": "Chemprop's directed message passing neural network (D-MPNN) over a batch of molecules.",
+      "dropout": "ffn_dropout : float, optional The head's dropout probability (chemprop's predictor ``dropout``); ``dropout`` when None.",
+      "training": "Chemprop's directed message passing neural network (D-MPNN) over a batch of molecules.",
+      "seed": "Chemprop's directed message passing neural network (D-MPNN) over a batch of molecules.",
+      "counter": "training : bool, default False seed, counter : int The dropout masks are a pure function of ``(seed, counter, position)``; use a new ``counter`` for each training step.",
+      "ffn": "chemprop's default head (``n_layers=1``) is two ``ffn`` pairs.",
+      "ffn_activation": "Chemprop's directed message passing neural network (D-MPNN) over a batch of molecules.",
+      "V_d": "Chemprop's directed message passing neural network (D-MPNN) over a batch of molecules.",
+      "W_d": "Chemprop's directed message passing neural network (D-MPNN) over a batch of molecules.",
+      "b_d": "Chemprop's directed message passing neural network (D-MPNN) over a batch of molecules.",
+      "X_d": "batch_norm : bool, default False ``True`` is refused: pass ``ffn=()`` and ``X_d=None``, apply :meth:`batch_norm` to the fingerprints, join ``X_d`` (chemprop normalises before joining the descriptors), then the head's :meth:`linear` layers.",
+      "batch_norm": "Chemprop's directed message passing neural network (D-MPNN) over a batch of molecules.",
+      "ffn_dropout": "Chemprop's directed message passing neural network (D-MPNN) over a batch of molecules."
+    },
+    "Session.dropout": {
+      "x": "Zero each element with probability ``p`` and scale the rest by ``1 / (1 - p)``.",
+      "p": "Zero each element with probability ``p`` and scale the rest by ``1 / (1 - p)``.",
+      "seed": "The mask depends only on ``seed``, ``counter`` and the element position: use a new ``counter`` for every step.",
+      "counter": "The mask depends only on ``seed``, ``counter`` and the element position: use a new ``counter`` for every step."
+    },
+    "Session.einsum": {
+      "equation": "``equation`` names each operand's axes with letters (``\"ij,jk->ik\"``); one ``...`` per term stands for the axes its letters leave, and without ``->`` the output takes every letter used once, in alphabetical order.",
+      "operands": "Einstein summation over ``operands``, as ``numpy.einsum`` and ``torch.einsum``."
+    },
+    "Session.elu": {
+      "x": "``x`` where ``x >= 0``, else ``alpha * (exp(x) - 1)``.",
+      "alpha": "``x`` where ``x >= 0``, else ``alpha * (exp(x) - 1)``."
+    },
+    "Session.embedding": {
+      "table": "Rows of ``table`` picked by integer ``ids``: ``table[ids]``.",
+      "padding_idx": "In a recording session the gradient of ``table`` sums, for each row, the gradients of every position that picked it, in ascending position order, and row ``padding_idx`` gets a zero gradient."
+    },
+    "Session.equal": {
+      "a": "1.0 where ``a == b``, else 0.0, with the broadcasting of :meth:`add`.",
+      "b": "1.0 where ``a == b``, else 0.0, with the broadcasting of :meth:`add`."
+    },
+    "Session.erf": {
+      "x": "The error function."
+    },
+    "Session.exp": {
+      "x": "The natural exponential."
+    },
+    "Session.expand": {
+      "x": "``x`` broadcast to ``shape`` as NumPy broadcasts it (the result's shape is the broadcast of the two).",
+      "shape": "``x`` broadcast to ``shape`` as NumPy broadcasts it (the result's shape is the broadcast of the two)."
+    },
+    "Session.eye": {
+      "n": "An ``(n, m)`` tensor with 1.0 on the main diagonal, as ``torch.eye``.",
+      "m": "An ``(n, m)`` tensor with 1.0 on the main diagonal, as ``torch.eye``."
+    },
+    "Session.fft": {
+      "input": "One-dimensional discrete Fourier transform, as ``torch.fft.fft``, with gradients.",
+      "n": "``n`` crops or zero-pads the axis; ``norm`` is ``\"backward\"`` (default), ``\"ortho\"`` or ``\"forward\"``.",
+      "dim": "Complex values are tensors whose last axis of 2 holds the real and imaginary parts; ``dim`` counts the other axes.",
+      "norm": "``n`` crops or zero-pads the axis; ``norm`` is ``\"backward\"`` (default), ``\"ortho\"`` or ``\"forward\"``."
+    },
+    "Session.fft2": {
+      "input": "Two-dimensional transform, as ``torch.fft.fft2``: `fftn` over the last two axes by default.",
+      "s": "Two-dimensional transform, as ``torch.fft.fft2``: `fftn` over the last two axes by default.",
+      "dim": "Two-dimensional transform, as ``torch.fft.fft2``: `fftn` over the last two axes by default.",
+      "norm": "Two-dimensional transform, as ``torch.fft.fft2``: `fftn` over the last two axes by default."
+    },
+    "Session.fftn": {
+      "input": "N-dimensional discrete Fourier transform, as ``torch.fft.fftn``, over at most three axes.",
+      "s": "``s`` gives the lengths along ``dim`` (``-1`` keeps one); with neither, every axis is transformed.",
+      "dim": "``s`` gives the lengths along ``dim`` (``-1`` keeps one); with neither, every axis is transformed.",
+      "norm": "N-dimensional discrete Fourier transform, as ``torch.fft.fftn``, over at most three axes."
+    },
+    "Session.flatten": {
+      "x": "``x`` with axes ``start`` to ``end`` (inclusive) merged into one; by default every axis after the first.",
+      "start": "``x`` with axes ``start`` to ``end`` (inclusive) merged into one; by default every axis after the first.",
+      "end": "``x`` with axes ``start`` to ``end`` (inclusive) merged into one; by default every axis after the first."
+    },
+    "Session.flip": {
+      "x": "``x`` reversed along ``dims``, as ``torch.flip``.",
+      "dims": "``x`` reversed along ``dims``, as ``torch.flip``."
+    },
+    "Session.floor": {
+      "x": "The largest integer not above ``x``."
+    },
+    "Session.free": {
+      "h": "Release tensor ``h``; its memory is reused after :meth:`reset`."
+    },
+    "Session.full": {
+      "shape": "A new tensor of ``shape`` (up to 8 dimensions) with every element ``value``.",
+      "value": "A new tensor of ``shape`` (up to 8 dimensions) with every element ``value``."
+    },
+    "Session.gamma_sample": {
+      "concentration": "``concentration`` and ``rate`` are positive tensors of one shape; the result has that shape and takes no gradient.",
+      "rate": "``concentration`` and ``rate`` are positive tensors of one shape; the result has that shape and takes no gradient.",
+      "seed": "Each value depends only on ``seed``, ``counter``, its position and its operands, so the same call gives the same values on every device.",
+      "counter": "Each value depends only on ``seed``, ``counter``, its position and its operands, so the same call gives the same values on every device."
+    },
+    "Session.gather": {
+      "x": "The values of ``x`` at the positions ``index`` names along ``axis``, as ``torch.gather``.",
+      "axis": "The values of ``x`` at the positions ``index`` names along ``axis``, as ``torch.gather``.",
+      "index": "The values of ``x`` at the positions ``index`` names along ``axis``, as ``torch.gather``."
+    },
+    "Session.gather_rows": {
+      "x": "The rows of ``x`` listed in ``indices[start:start + count]``.",
+      "indices": "``indices`` is a :meth:`permutation` of at most ``x``'s row count.",
+      "start": "The rows of ``x`` listed in ``indices[start:start + count]``.",
+      "count": "The rows of ``x`` listed in ``indices[start:start + count]``."
+    },
+    "Session.gelu": {
+      "x": "The Gaussian error linear unit ``x * Phi(x)``, with ``Phi`` the standard normal distribution function; ``approximate='tanh'`` uses the tanh approximation ``0.5 * x * (1 + tanh(sqrt(2 / pi) * (x + 0.044715 * x**3)))``.",
+      "approximate": "The Gaussian error linear unit ``x * Phi(x)``, with ``Phi`` the standard normal distribution function; ``approximate='tanh'`` uses the tanh approximation ``0.5 * x * (1 + tanh(sqrt(2 / pi) * (x + 0.044715 * x**3)))``."
+    },
+    "Session.grad": {
+      "h": "The gradient of tensor ``h`` from the last :meth:`backward`, as a float32 array of its shape."
+    },
+    "Session.grad_tensor": {
+      "h": "The gradient of tensor ``h`` from the last ``backward(..., create_graph=True)``, as a tensor handle."
+    },
+    "Session.gradient_report": {
+      "handles": "Explain gradient availability and report nonfinite or zero values for tensors.",
+      "values": "Explain gradient availability and report nonfinite or zero values for tensors."
+    },
+    "Session.greater": {
+      "a": "1.0 where ``a > b``, else 0.0.",
+      "b": "1.0 where ``a > b``, else 0.0."
+    },
+    "Session.greater_equal": {
+      "a": "1.0 where ``a >= b``, else 0.0.",
+      "b": "1.0 where ``a >= b``, else 0.0."
+    },
+    "Session.group_norm": {
+      "input": "``input`` is ``(N, C, ...)``; its ``C`` channels are split into ``num_groups`` groups (which must divide ``C``), and every group of every sample is normalized with its own mean and (biased) variance, then scaled by ``weight`` and shifted by ``bias`` (``C`` values each, both given or both None).",
+      "num_groups": "``input`` is ``(N, C, ...)``; its ``C`` channels are split into ``num_groups`` groups (which must divide ``C``), and every group of every sample is normalized with its own mean and (biased) variance, then scaled by ``weight`` and shifted by ``bias`` (``C`` values each, both given or both None).",
+      "weight": "``input`` is ``(N, C, ...)``; its ``C`` channels are split into ``num_groups`` groups (which must divide ``C``), and every group of every sample is normalized with its own mean and (biased) variance, then scaled by ``weight`` and shifted by ``bias`` (``C`` values each, both given or both None).",
+      "bias": "``input`` is ``(N, C, ...)``; its ``C`` channels are split into ``num_groups`` groups (which must divide ``C``), and every group of every sample is normalized with its own mean and (biased) variance, then scaled by ``weight`` and shifted by ``bias`` (``C`` values each, both given or both None).",
+      "eps": "Group normalization, as ``torch.nn.functional.group_norm``."
+    },
+    "Session.gru": {
+      "x": "One GRU layer over a whole sequence; returns every hidden state.",
+      "weight_ih": "As :meth:`lstm`, with PyTorch's GRU gate order (reset, update, new): ``weight_ih`` is ``(3 * hidden, inputs)``, ``weight_hh`` ``(3 * hidden, hidden)`` and each bias ``(1, 3 * hidden)``.",
+      "weight_hh": "As :meth:`lstm`, with PyTorch's GRU gate order (reset, update, new): ``weight_ih`` is ``(3 * hidden, inputs)``, ``weight_hh`` ``(3 * hidden, hidden)`` and each bias ``(1, 3 * hidden)``.",
+      "bias_ih": "One GRU layer over a whole sequence; returns every hidden state.",
+      "bias_hh": "One GRU layer over a whole sequence; returns every hidden state.",
+      "h_0": "One GRU layer over a whole sequence; returns every hidden state.",
+      "lengths": "One GRU layer over a whole sequence; returns every hidden state.",
+      "reverse": "One GRU layer over a whole sequence; returns every hidden state.",
+      "return_state": "One GRU layer over a whole sequence; returns every hidden state."
+    },
+    "Session.hard_sigmoid": {
+      "x": "``alpha * x + beta`` clipped to ``[0, 1]``.",
+      "alpha": "``alpha * x + beta`` clipped to ``[0, 1]``.",
+      "beta": "``alpha * x + beta`` clipped to ``[0, 1]``."
+    },
+    "Session.hard_swish": {
+      "x": "``x * hard_sigmoid(x, alpha=1/6, beta=0.5)``."
+    },
+    "Session.huber": {
+      "prediction": "The Huber loss with threshold ``delta``, averaged or summed; ``weight`` as in :meth:`mse`.",
+      "target": "The Huber loss with threshold ``delta``, averaged or summed; ``weight`` as in :meth:`mse`.",
+      "delta": "The Huber loss with threshold ``delta``, averaged or summed; ``weight`` as in :meth:`mse`.",
+      "reduction": "The Huber loss with threshold ``delta``, averaged or summed; ``weight`` as in :meth:`mse`.",
+      "weight": "The Huber loss with threshold ``delta``, averaged or summed; ``weight`` as in :meth:`mse`."
+    },
+    "Session.hvp": {
+      "loss": "The Hessian-vector products of a scalar ``loss`` along ``v``.",
+      "params": "Returns ------- list of int One handle per parameter, of its shape: the parameter's block of ``H v``, where ``H`` is the Hessian of ``loss`` with respect to all of ``params`` together.",
+      "v": "The Hessian-vector products of a scalar ``loss`` along ``v``."
+    },
+    "Session.ifft": {
+      "input": "Inverse of `fft`, as ``torch.fft.ifft``; takes the parameters of `fft`.",
+      "n": "Inverse of `fft`, as ``torch.fft.ifft``; takes the parameters of `fft`.",
+      "dim": "Inverse of `fft`, as ``torch.fft.ifft``; takes the parameters of `fft`.",
+      "norm": "Inverse of `fft`, as ``torch.fft.ifft``; takes the parameters of `fft`."
+    },
+    "Session.ifft2": {
+      "input": "Inverse of `fft2`, as ``torch.fft.ifft2``.",
+      "s": "Inverse of `fft2`, as ``torch.fft.ifft2``.",
+      "dim": "Inverse of `fft2`, as ``torch.fft.ifft2``.",
+      "norm": "Inverse of `fft2`, as ``torch.fft.ifft2``."
+    },
+    "Session.ifftn": {
+      "input": "Inverse of `fftn`, as ``torch.fft.ifftn``; takes the parameters of `fftn`.",
+      "s": "Inverse of `fftn`, as ``torch.fft.ifftn``; takes the parameters of `fftn`.",
+      "dim": "Inverse of `fftn`, as ``torch.fft.ifftn``; takes the parameters of `fftn`.",
+      "norm": "Inverse of `fftn`, as ``torch.fft.ifftn``; takes the parameters of `fftn`."
+    },
+    "Session.index": {
+      "x": "``x`` picked at several index tensors at once, as ``x[i, j]`` with integer arrays in NumPy or torch.",
+      "indices": "``indices`` lists tensors of integer positions (stored as float values, a negative one counting from the end of its axis), one for each of ``axes`` (ascending; by default the leading axes).",
+      "axes": "``indices`` lists tensors of integer positions (stored as float values, a negative one counting from the end of its axis), one for each of ``axes`` (ascending; by default the leading axes)."
+    },
+    "Session.index_select": {
+      "x": "The slices of ``x`` at ``index`` along ``dim``, as ``torch.index_select``.",
+      "dim": "The slices of ``x`` at ``index`` along ``dim``, as ``torch.index_select``.",
+      "index": "The slices of ``x`` at ``index`` along ``dim``, as ``torch.index_select``."
+    },
+    "Session.instance_norm": {
+      "input": "Every channel of every sample of ``input`` ``(N, C, ...)`` is normalized over the axes after the channel axis (at least two values), then scaled by ``weight`` and shifted by ``bias`` (``C`` values each, both given or both None).",
+      "running_mean": "Instance normalization, as ``torch.nn.functional.instance_norm``.",
+      "running_var": "Instance normalization, as ``torch.nn.functional.instance_norm``.",
+      "weight": "Every channel of every sample of ``input`` ``(N, C, ...)`` is normalized over the axes after the channel axis (at least two values), then scaled by ``weight`` and shifted by ``bias`` (``C`` values each, both given or both None).",
+      "bias": "Every channel of every sample of ``input`` ``(N, C, ...)`` is normalized over the axes after the channel axis (at least two values), then scaled by ``weight`` and shifted by ``bias`` (``C`` values each, both given or both None).",
+      "use_input_stats": "Instance normalization, as ``torch.nn.functional.instance_norm``.",
+      "momentum": "With running statistics and ``use_input_stats=True`` the statistics are updated in place with ``momentum`` (state tensors made with :meth:`state`); with ``use_input_stats=False`` the running statistics normalize.",
+      "eps": "Instance normalization, as ``torch.nn.functional.instance_norm``."
+    },
+    "Session.interpolate": {
+      "x": "``x`` resampled to a new length or height and width, as ``torch.nn.functional.interpolate``.",
+      "size": "Give exactly one of ``size`` (the output length, or height and width: one integer for every spatial axis or one per axis) and ``scale_factor`` (one number or one per axis; the output size is ``floor(input_size * scale_factor)``).",
+      "scale_factor": "Give exactly one of ``size`` (the output length, or height and width: one integer for every spatial axis or one per axis) and ``scale_factor`` (one number or one per axis; the output size is ``floor(input_size * scale_factor)``).",
+      "mode": "``mode`` is ``'nearest'``, ``'linear'`` (for ``(N, C, L)``) or ``'bilinear'`` (for ``(N, C, H, W)``).",
+      "align_corners": "``align_corners`` (``'linear'`` and ``'bilinear'`` only, ``False`` by default) maps the corner samples of input and output onto each other.",
+      "recompute_scale_factor": "``x`` resampled to a new length or height and width, as ``torch.nn.functional.interpolate``.",
+      "antialias": "``x`` resampled to a new length or height and width, as ``torch.nn.functional.interpolate``."
+    },
+    "Session.irfft": {
+      "input": "Inverse of `rfft`, as ``torch.fft.irfft``: a real tensor with ``n`` points along ``dim`` (by default ``2 * (m - 1)`` for ``m`` input terms).",
+      "n": "Inverse of `rfft`, as ``torch.fft.irfft``: a real tensor with ``n`` points along ``dim`` (by default ``2 * (m - 1)`` for ``m`` input terms).",
+      "dim": "Inverse of `rfft`, as ``torch.fft.irfft``: a real tensor with ``n`` points along ``dim`` (by default ``2 * (m - 1)`` for ``m`` input terms).",
+      "norm": "Inverse of `rfft`, as ``torch.fft.irfft``: a real tensor with ``n`` points along ``dim`` (by default ``2 * (m - 1)`` for ``m`` input terms)."
+    },
+    "Session.irfft2": {
+      "input": "Inverse of `rfft2`, as ``torch.fft.irfft2``.",
+      "s": "Inverse of `rfft2`, as ``torch.fft.irfft2``.",
+      "dim": "Inverse of `rfft2`, as ``torch.fft.irfft2``.",
+      "norm": "Inverse of `rfft2`, as ``torch.fft.irfft2``."
+    },
+    "Session.irfftn": {
+      "input": "Inverse of `rfftn`, as ``torch.fft.irfftn``.",
+      "s": "Inverse of `rfftn`, as ``torch.fft.irfftn``.",
+      "dim": "Inverse of `rfftn`, as ``torch.fft.irfftn``.",
+      "norm": "Inverse of `rfftn`, as ``torch.fft.irfftn``."
+    },
+    "Session.jvp": {
+      "output": "The Jacobian-vector product of ``output`` along the directions ``u``.",
+      "inputs": "The Jacobian-vector product of ``output`` along the directions ``u``.",
+      "u": "The Jacobian-vector product of ``output`` along the directions ``u``."
+    },
+    "Session.kl_div": {
+      "input": "``input`` holds log-probabilities and ``target`` probabilities of the same shape; each term is ``target * (log(target) - input)``, 0 where ``target`` is 0.",
+      "target": "``input`` holds log-probabilities and ``target`` probabilities of the same shape; each term is ``target * (log(target) - input)``, 0 where ``target`` is 0.",
+      "reduction": "The Kullback-Leibler divergence loss, as ``torch.nn.functional.kl_div``.",
+      "log_target": "The Kullback-Leibler divergence loss, as ``torch.nn.functional.kl_div``."
+    },
+    "Session.layer_norm": {
+      "x": "Normalize along the last axis to zero mean and unit variance, then scale by ``weight`` and shift by ``bias`` (both ``(1, features)``, the last axis's length).",
+      "weight": "Normalize along the last axis to zero mean and unit variance, then scale by ``weight`` and shift by ``bias`` (both ``(1, features)``, the last axis's length).",
+      "bias": "Normalize along the last axis to zero mean and unit variance, then scale by ``weight`` and shift by ``bias`` (both ``(1, features)``, the last axis's length).",
+      "eps": "Normalize along the last axis to zero mean and unit variance, then scale by ``weight`` and shift by ``bias`` (both ``(1, features)``, the last axis's length)."
+    },
+    "Session.leaky_relu": {
+      "x": "``x`` where ``x >= 0``, else ``alpha * x``.",
+      "alpha": "``x`` where ``x >= 0``, else ``alpha * x``."
+    },
+    "Session.learning_rate": {
+      "optimizer": "``optimizer``'s current learning rate, as a float."
+    },
+    "Session.learning_rates": {
+      "optimizer": "Every parameter group's current learning rate, as a list of floats (an optimizer made by :meth:`param_group_optimizer`)."
+    },
+    "Session.less": {
+      "a": "1.0 where ``a < b``, else 0.0.",
+      "b": "1.0 where ``a < b``, else 0.0."
+    },
+    "Session.less_equal": {
+      "a": "1.0 where ``a <= b``, else 0.0.",
+      "b": "1.0 where ``a <= b``, else 0.0."
+    },
+    "Session.lgamma": {
+      "x": "The gradient is :meth:`digamma` of ``x`` times the upstream gradient."
+    },
+    "Session.linear": {
+      "x": "The last axis of ``x`` is the feature axis: an ``(..., inputs)`` tensor gives ``(..., outputs)``.",
+      "weight": "``weight`` is ``(inputs, outputs)``, ``bias`` an optional ``(1, outputs)`` tensor, ``activation`` one of None, ``'relu'``, ``'sigmoid'``, ``'tanh'`` or ``'softmax'``.",
+      "bias": "``weight`` is ``(inputs, outputs)``, ``bias`` an optional ``(1, outputs)`` tensor, ``activation`` one of None, ``'relu'``, ``'sigmoid'``, ``'tanh'`` or ``'softmax'``.",
+      "activation": "``weight`` is ``(inputs, outputs)``, ``bias`` an optional ``(1, outputs)`` tensor, ``activation`` one of None, ``'relu'``, ``'sigmoid'``, ``'tanh'`` or ``'softmax'``."
+    },
+    "Session.lm_alive": {
+      "ids": "``ids`` is the result of :meth:`lm_pick`.",
+      "rows": "Whether the generation should continue, as a ``(1, 1)`` tensor."
+    },
+    "Session.lm_embedding": {
+      "table": "Rows of ``table`` picked by a tensor of token ids.",
+      "ids": "``ids`` is a tensor made with :meth:`ids`.",
+      "padding_idx": "Rows of ``table`` picked by a tensor of token ids."
+    },
+    "Session.lm_head_loss": {
+      "hidden": "``hidden`` holds ``rows * width`` values, ``weight`` is ``(vocabulary, width)`` and ``codes`` holds one class code per row; the result is a ``(1, 1)`` tensor.",
+      "weight": "``hidden`` holds ``rows * width`` values, ``weight`` is ``(vocabulary, width)`` and ``codes`` holds one class code per row; the result is a ``(1, 1)`` tensor.",
+      "codes": "``hidden`` holds ``rows * width`` values, ``weight`` is ``(vocabulary, width)`` and ``codes`` holds one class code per row; the result is a ``(1, 1)`` tensor."
+    },
+    "Session.lm_pick": {
+      "logits": "``logits`` is ``(batch_size, tokens, vocabulary)`` or ``(batch_size, vocabulary)``; the last position of each sequence is read.",
+      "rows": "``rows`` (from :meth:`lm_rows`) is updated in place.",
+      "pad_token_id": "A finished sequence gets ``pad_token_id``.",
+      "do_sample": "Choose the next token of every sequence; returns the ids.",
+      "temperature": "``do_sample=True`` samples after ``temperature``, ``top_k`` (0 keeps every token) and ``top_p``, as in :meth:`mojolearn.CausalLM.generate`; the draw depends only on ``seed``, the sequence and its position, so it is the same on every vendor.",
+      "top_k": "``do_sample=True`` samples after ``temperature``, ``top_k`` (0 keeps every token) and ``top_p``, as in :meth:`mojolearn.CausalLM.generate`; the draw depends only on ``seed``, the sequence and its position, so it is the same on every vendor.",
+      "top_p": "``do_sample=True`` samples after ``temperature``, ``top_k`` (0 keeps every token) and ``top_p``, as in :meth:`mojolearn.CausalLM.generate`; the draw depends only on ``seed``, the sequence and its position, so it is the same on every vendor.",
+      "seed": "``do_sample=True`` samples after ``temperature``, ``top_k`` (0 keeps every token) and ``top_p``, as in :meth:`mojolearn.CausalLM.generate`; the draw depends only on ``seed``, the sequence and its position, so it is the same on every vendor."
+    },
+    "Session.lm_rows": {
+      "batch_size": "It records, for each of ``batch_size`` sequences, whether it has finished and how many tokens it has produced.",
+      "eos_token_id": "``eos_token_id`` is an id, or a list of ids, that ends a sequence."
+    },
+    "Session.load_control": {
+      "path": "Load control components and shared parameters from one checkpoint."
+    },
+    "Session.load_distributed": {
+      "path": "Restore a complete distributed program onto the given devices.",
+      "devices": "Restore a complete distributed program onto the given devices."
+    },
+    "Session.load_optimizer_state": {
+      "optimizer": "Restore the state :meth:`optimizer_state` returned.",
+      "param": "``state`` holds the same keys, with each buffer a tensor handle of ``param``'s shape (for example ``s.tensor(saved_array)``).",
+      "state": "``state`` holds the same keys, with each buffer a tensor handle of ``param``'s shape (for example ``s.tensor(saved_array)``)."
+    },
+    "Session.load_optimizer_state_dict": {
+      "optimizer": "Restore what :meth:`optimizer_state_dict` returned, into an optimizer built with the same groups (the same number of groups and of parameters in each; state tensors as handles of this session).",
+      "state_dict": "Restore what :meth:`optimizer_state_dict` returned, into an optimizer built with the same groups (the same number of groups and of parameters in each; state tensors as handles of this session)."
+    },
+    "Session.load_partitioned": {
+      "path": "Restore a complete partitioned program onto physical devices.",
+      "devices": "Restore a complete partitioned program onto physical devices."
+    },
+    "Session.load_program": {
+      "path": "Load a :class:`Program` saved with :meth:`Program.save`."
+    },
+    "Session.load_state": {
+      "path": "Load a file written by :meth:`save_state`.",
+      "optimizer": "With ``optimizer``, the saved optimizer state is written into that optimizer, so its next :meth:`step` continues exactly; create it with the same settings as the one that was saved.",
+      "requires_grad": "The parameters become new tensors of this session (trainable when ``requires_grad`` and the session records)."
+    },
+    "Session.load_training": {
+      "path": "Resume training from a checkpoint written by :meth:`Program.save_training`.",
+      "source": "Resume training from a checkpoint written by :meth:`Program.save_training`."
+    },
+    "Session.log": {
+      "x": "The natural logarithm."
+    },
+    "Session.log_loss": {
+      "y_true": "The mean negative log-likelihood of the class codes ``(n, 1)`` under the probabilities ``(n, classes)`` (or ``(n, 1)``, the positive class), as a float.",
+      "probability": "The mean negative log-likelihood of the class codes ``(n, 1)`` under the probabilities ``(n, classes)`` (or ``(n, 1)``, the positive class), as a float."
+    },
+    "Session.log_softmax": {
+      "x": "The log-softmax along ``axis``; by default the last axis.",
+      "axis": "The log-softmax along ``axis``; by default the last axis."
+    },
+    "Session.logical_and": {
+      "a": "1.0 where both ``a`` and ``b`` are nonzero, else 0.0.",
+      "b": "1.0 where both ``a`` and ``b`` are nonzero, else 0.0."
+    },
+    "Session.logical_not": {
+      "x": "1.0 where ``x`` is zero, else 0.0."
+    },
+    "Session.logical_or": {
+      "a": "1.0 where ``a`` or ``b`` is nonzero, else 0.0.",
+      "b": "1.0 where ``a`` or ``b`` is nonzero, else 0.0."
+    },
+    "Session.logical_xor": {
+      "a": "1.0 where exactly one of ``a`` and ``b`` is nonzero, else 0.0.",
+      "b": "1.0 where exactly one of ``a`` and ``b`` is nonzero, else 0.0."
+    },
+    "Session.logsumexp": {
+      "x": "The result has ``x``'s shape without ``axis`` (``keepdims=True`` keeps it with length 1); a 1-D ``x`` gives one value of shape ``(1,)``.",
+      "axis": "``log(sum(exp(x)))`` along ``axis``, as ``torch.logsumexp``.",
+      "keepdims": "``log(sum(exp(x)))`` along ``axis``, as ``torch.logsumexp``."
+    },
+    "Session.lstm": {
+      "x": "``x`` is ``(steps, batch, inputs)``, time first, as ``torch.nn.LSTM`` takes it by default.",
+      "weight_ih": "The weights have PyTorch's shapes and gate order (input, forget, cell, output): ``weight_ih`` ``(4 * hidden, inputs)``, ``weight_hh`` ``(4 * hidden, hidden)``, ``bias_ih`` and ``bias_hh`` as ``(1, 4 * hidden)`` tensors.",
+      "weight_hh": "The weights have PyTorch's shapes and gate order (input, forget, cell, output): ``weight_ih`` ``(4 * hidden, inputs)``, ``weight_hh`` ``(4 * hidden, hidden)``, ``bias_ih`` and ``bias_hh`` as ``(1, 4 * hidden)`` tensors.",
+      "bias_ih": "The weights have PyTorch's shapes and gate order (input, forget, cell, output): ``weight_ih`` ``(4 * hidden, inputs)``, ``weight_hh`` ``(4 * hidden, hidden)``, ``bias_ih`` and ``bias_hh`` as ``(1, 4 * hidden)`` tensors.",
+      "bias_hh": "The weights have PyTorch's shapes and gate order (input, forget, cell, output): ``weight_ih`` ``(4 * hidden, inputs)``, ``weight_hh`` ``(4 * hidden, hidden)``, ``bias_ih`` and ``bias_hh`` as ``(1, 4 * hidden)`` tensors.",
+      "h_0": "One LSTM layer over a whole sequence; returns every hidden state.",
+      "c_0": "One LSTM layer over a whole sequence; returns every hidden state.",
+      "lengths": "reverse : bool, default False Run the sequence from its last step to its first (from each sequence's own last step with ``lengths``); the outputs stay in time order.",
+      "reverse": "return_state : bool, default False Also return the final states: ``(outputs, h_n, c_n)``, taken after the last step run (the first step when ``reverse``).",
+      "return_state": "One LSTM layer over a whole sequence; returns every hidden state.",
+      "weight_hr": "With ``weight_hr``, the initial hidden state has width ``proj_size`` and the initial cell state has width ``hidden_size``."
+    },
+    "Session.mae": {
+      "prediction": "The absolute error, averaged or summed; ``weight`` as in :meth:`mse`.",
+      "target": "The absolute error, averaged or summed; ``weight`` as in :meth:`mse`.",
+      "reduction": "The absolute error, averaged or summed; ``weight`` as in :meth:`mse`.",
+      "weight": "The absolute error, averaged or summed; ``weight`` as in :meth:`mse`."
+    },
+    "Session.mamba_block": {
+      "version": "Put one Mamba block on the device; returns the block.",
+      "batch_size": "Put one Mamba block on the device; returns the block.",
+      "dt_limit": "Put one Mamba block on the device; returns the block.",
+      "requires_grad": "Put one Mamba block on the device; returns the block."
+    },
+    "Session.mamba_step": {
+      "x": "``x`` holds ``batch_size * tokens * d_model`` values, usually as a ``(batch_size, tokens, d_model)`` tensor; the result has ``x``'s shape.",
+      "block": "``block`` comes from :meth:`mamba_block`."
+    },
+    "Session.masked_fill": {
+      "x": "``value`` where ``mask`` is nonzero, else ``x``, as ``torch.Tensor.masked_fill``; ``mask`` (a float tensor, such as a comparison's result) broadcasts against ``x``.",
+      "mask": "``value`` where ``mask`` is nonzero, else ``x``, as ``torch.Tensor.masked_fill``; ``mask`` (a float tensor, such as a comparison's result) broadcasts against ``x``.",
+      "value": "``value`` where ``mask`` is nonzero, else ``x``, as ``torch.Tensor.masked_fill``; ``mask`` (a float tensor, such as a comparison's result) broadcasts against ``x``."
+    },
+    "Session.matmul": {
+      "a": "The matrix product of the last two axes, ``a @ b``.",
+      "b": "The matrix product of the last two axes, ``a @ b``."
+    },
+    "Session.max": {
+      "x": "The largest value over ``axis``, with the axes and shapes of :meth:`sum`.",
+      "axis": "The largest value over ``axis``, with the axes and shapes of :meth:`sum`.",
+      "keepdims": "The largest value over ``axis``, with the axes and shapes of :meth:`sum`."
+    },
+    "Session.max_pool1d": {
+      "x": "The largest value of each window of an ``(N, C, L)`` tensor, as ``torch.nn.functional.max_pool1d``.",
+      "kernel_size": "Windows of ``kernel_size`` positions (taps ``dilation`` apart) start ``stride`` positions apart (by default ``kernel_size``).",
+      "stride": "Windows of ``kernel_size`` positions (taps ``dilation`` apart) start ``stride`` positions apart (by default ``kernel_size``).",
+      "padding": "``padding`` positions are added at both ends (at most half of the window) and are never chosen.",
+      "dilation": "Windows of ``kernel_size`` positions (taps ``dilation`` apart) start ``stride`` positions apart (by default ``kernel_size``).",
+      "ceil_mode": "The largest value of each window of an ``(N, C, L)`` tensor, as ``torch.nn.functional.max_pool1d``.",
+      "return_indices": "``return_indices`` must be False."
+    },
+    "Session.max_pool2d": {
+      "x": "The largest value of each window of an ``(N, C, H, W)`` tensor, as ``torch.nn.functional.max_pool2d``.",
+      "kernel_size": "``kernel_size``, ``stride`` (by default ``kernel_size``), ``padding`` and ``dilation`` are an integer for both axes or a ``(height, width)`` pair.",
+      "stride": "``kernel_size``, ``stride`` (by default ``kernel_size``), ``padding`` and ``dilation`` are an integer for both axes or a ``(height, width)`` pair.",
+      "padding": "``kernel_size``, ``stride`` (by default ``kernel_size``), ``padding`` and ``dilation`` are an integer for both axes or a ``(height, width)`` pair.",
+      "dilation": "``kernel_size``, ``stride`` (by default ``kernel_size``), ``padding`` and ``dilation`` are an integer for both axes or a ``(height, width)`` pair.",
+      "ceil_mode": "The largest value of each window of an ``(N, C, H, W)`` tensor, as ``torch.nn.functional.max_pool2d``.",
+      "return_indices": "``return_indices`` must be False."
+    },
+    "Session.max_pool3d": {
+      "x": "The largest value of each window of an ``(N, C, D, H, W)`` tensor, as ``torch.nn.functional.max_pool3d``.",
+      "kernel_size": "``kernel_size``, ``stride`` (by default ``kernel_size``), ``padding`` and ``dilation`` are an integer for all three axes or a ``(depth, height, width)`` triple.",
+      "stride": "``kernel_size``, ``stride`` (by default ``kernel_size``), ``padding`` and ``dilation`` are an integer for all three axes or a ``(depth, height, width)`` triple.",
+      "padding": "``kernel_size``, ``stride`` (by default ``kernel_size``), ``padding`` and ``dilation`` are an integer for all three axes or a ``(depth, height, width)`` triple.",
+      "dilation": "``kernel_size``, ``stride`` (by default ``kernel_size``), ``padding`` and ``dilation`` are an integer for all three axes or a ``(depth, height, width)`` triple.",
+      "ceil_mode": "The largest value of each window of an ``(N, C, D, H, W)`` tensor, as ``torch.nn.functional.max_pool3d``.",
+      "return_indices": "``return_indices`` must be False."
+    },
+    "Session.maximum": {
+      "a": "The larger of ``a`` and ``b`` elementwise, with the broadcasting of :meth:`add`.",
+      "b": "The larger of ``a`` and ``b`` elementwise, with the broadcasting of :meth:`add`."
+    },
+    "Session.mean": {
+      "x": "The mean over ``axis``, with the axes and shapes of :meth:`sum`.",
+      "axis": "The mean over ``axis``, with the axes and shapes of :meth:`sum`.",
+      "keepdims": "The mean over ``axis``, with the axes and shapes of :meth:`sum`."
+    },
+    "Session.mesh_block": {
+      "grid_nodes": "GraphCast's encoder-processor-decoder over a grid and a mesh.",
+      "mesh_nodes": "GraphCast's encoder-processor-decoder over a grid and a mesh.",
+      "grid2mesh": "Three edge sets connect the two node sets: ``grid2mesh`` (grid to mesh), ``mesh`` (mesh to mesh) and ``mesh2grid`` (mesh to grid), each a ``(features, src, dst)`` triple of an edge feature tensor and two ids tensors.",
+      "mesh": "Three edge sets connect the two node sets: ``grid2mesh`` (grid to mesh), ``mesh`` (mesh to mesh) and ``mesh2grid`` (mesh to grid), each a ``(features, src, dst)`` triple of an edge feature tensor and two ids tensors.",
+      "mesh2grid": "Three edge sets connect the two node sets: ``grid2mesh`` (grid to mesh), ``mesh`` (mesh to mesh) and ``mesh2grid`` (mesh to grid), each a ``(features, src, dst)`` triple of an edge feature tensor and two ids tensors.",
+      "weights": "GraphCast's encoder-processor-decoder over a grid and a mesh.",
+      "activation": "GraphCast's encoder-processor-decoder over a grid and a mesh.",
+      "eps": "GraphCast's encoder-processor-decoder over a grid and a mesh.",
+      "gnn_msg_steps": "GraphCast's encoder-processor-decoder over a grid and a mesh."
+    },
+    "Session.min": {
+      "x": "The smallest value over ``axis``, with the axes and shapes of :meth:`max`.",
+      "axis": "The smallest value over ``axis``, with the axes and shapes of :meth:`max`.",
+      "keepdims": "The smallest value over ``axis``, with the axes and shapes of :meth:`max`."
+    },
+    "Session.minimum": {
+      "a": "The smaller of ``a`` and ``b`` elementwise, with the broadcasting of :meth:`add`.",
+      "b": "The smaller of ``a`` and ``b`` elementwise, with the broadcasting of :meth:`add`."
+    },
+    "Session.mish": {
+      "input": "``x * tanh(softplus(x))`` elementwise, as ``torch.nn.functional.mish``."
+    },
+    "Session.mse": {
+      "prediction": "``weight`` (None or a tensor) weights each term: one value per element of ``prediction``, or one per row (``(rows, 1)``, the rows of the ``(rows, last axis)`` view).",
+      "target": "The squared error, averaged or summed: a ``(1, 1)`` tensor.",
+      "reduction": "The squared error, averaged or summed: a ``(1, 1)`` tensor.",
+      "weight": "``weight`` (None or a tensor) weights each term: one value per element of ``prediction``, or one per row (``(rows, 1)``, the rows of the ``(rows, last axis)`` view)."
+    },
+    "Session.mul": {
+      "a": "``a * b`` elementwise with the broadcasting of :meth:`add`.",
+      "b": "``a * b`` elementwise with the broadcasting of :meth:`add`."
+    },
+    "Session.multi_head_attention": {
+      "query": "``query`` is ``(batch, L, embed_dim)``.",
+      "key": "``key`` and ``value`` are the same tensor: ``query`` itself for self-attention, or another ``(batch, S, kdim)`` sequence for cross-attention.",
+      "value": "``key`` and ``value`` are the same tensor: ``query`` itself for self-attention, or another ``(batch, S, kdim)`` sequence for cross-attention.",
+      "num_heads": "``num_heads`` must divide ``embed_dim``; each head attends with ``softmax(q k^T / sqrt(head_dim))``.",
+      "in_proj_weight": "The weights use the ``(in, out)`` layout of :meth:`linear`, the transpose of PyTorch's: - self-attention: ``in_proj_weight`` ``(embed_dim, 3 * embed_dim)`` with the query, key and value columns in that order (PyTorch's ``in_proj_weight.T``), ``in_proj_bias`` ``3 * embed_dim`` values; - cross-attention: ``in_proj_weight`` a pair ``(query weight (embed_dim, embed_dim), key and value weight (kdim, 2 * embed_dim))`` and ``in_proj_bias`` a pair of ``embed_dim`` and ``2 * embed_dim`` values; - ``out_proj_weight`` ``(embed_dim, embed_dim)``, ``out_proj_bias`` ``embed_dim`` values.",
+      "in_proj_bias": "The weights use the ``(in, out)`` layout of :meth:`linear`, the transpose of PyTorch's: - self-attention: ``in_proj_weight`` ``(embed_dim, 3 * embed_dim)`` with the query, key and value columns in that order (PyTorch's ``in_proj_weight.T``), ``in_proj_bias`` ``3 * embed_dim`` values; - cross-attention: ``in_proj_weight`` a pair ``(query weight (embed_dim, embed_dim), key and value weight (kdim, 2 * embed_dim))`` and ``in_proj_bias`` a pair of ``embed_dim`` and ``2 * embed_dim`` values; - ``out_proj_weight`` ``(embed_dim, embed_dim)``, ``out_proj_bias`` ``embed_dim`` values.",
+      "out_proj_weight": "The weights use the ``(in, out)`` layout of :meth:`linear`, the transpose of PyTorch's: - self-attention: ``in_proj_weight`` ``(embed_dim, 3 * embed_dim)`` with the query, key and value columns in that order (PyTorch's ``in_proj_weight.T``), ``in_proj_bias`` ``3 * embed_dim`` values; - cross-attention: ``in_proj_weight`` a pair ``(query weight (embed_dim, embed_dim), key and value weight (kdim, 2 * embed_dim))`` and ``in_proj_bias`` a pair of ``embed_dim`` and ``2 * embed_dim`` values; - ``out_proj_weight`` ``(embed_dim, embed_dim)``, ``out_proj_bias`` ``embed_dim`` values.",
+      "out_proj_bias": "The weights use the ``(in, out)`` layout of :meth:`linear`, the transpose of PyTorch's: - self-attention: ``in_proj_weight`` ``(embed_dim, 3 * embed_dim)`` with the query, key and value columns in that order (PyTorch's ``in_proj_weight.T``), ``in_proj_bias`` ``3 * embed_dim`` values; - cross-attention: ``in_proj_weight`` a pair ``(query weight (embed_dim, embed_dim), key and value weight (kdim, 2 * embed_dim))`` and ``in_proj_bias`` a pair of ``embed_dim`` and ``2 * embed_dim`` values; - ``out_proj_weight`` ``(embed_dim, embed_dim)``, ``out_proj_bias`` ``embed_dim`` values.",
+      "key_lengths": "``key_lengths`` (one float per batch row) masks the keys at positions at or after the row's length, as a ``key_padding_mask`` that is True on the padded tail.",
+      "attn_mask": "An arbitrary ``attn_mask`` is refused: use :meth:`attention`.",
+      "is_causal": "Multi-head attention with input and output projections, as ``torch.nn.MultiheadAttention`` with ``batch_first=True``.",
+      "dropout_p": "Multi-head attention with input and output projections, as ``torch.nn.MultiheadAttention`` with ``batch_first=True``.",
+      "training": "Multi-head attention with input and output projections, as ``torch.nn.MultiheadAttention`` with ``batch_first=True``.",
+      "seed": "With ``training=True`` and ``dropout_p > 0`` the attention weights take dropout with the mask of ``seed`` and ``counter`` (use a new ``counter`` every step).",
+      "counter": "With ``training=True`` and ``dropout_p > 0`` the attention weights take dropout with the mask of ``seed`` and ``counter`` (use a new ``counter`` every step)."
+    },
+    "Session.nb_log_prob": {
+      "x": "The negative binomial log-likelihood of counts ``x``, elementwise.",
+      "mu": "The gradient reaches ``mu`` and ``theta``; ``x`` takes none.",
+      "theta": "Every argument has ``x``'s shape (broadcast a per-gene ``theta`` with :meth:`expand` first).",
+      "eps": "The negative binomial log-likelihood of counts ``x``, elementwise."
+    },
+    "Session.neg": {
+      "x": "``-x``."
+    },
+    "Session.nll_loss": {
+      "input": "``input`` is ``(N, C)`` log-probabilities (for example from :meth:`log_softmax`) and ``target`` ``N`` class ids made with :meth:`ids`, each in ``[0, C)``.",
+      "target": "``input`` is ``(N, C)`` log-probabilities (for example from :meth:`log_softmax`) and ``target`` ``N`` class ids made with :meth:`ids`, each in ``[0, C)``.",
+      "weight": "The negative log-likelihood loss, as ``torch.nn.functional.nll_loss``.",
+      "ignore_index": "Class weights and ``ignore_index`` are not supported.",
+      "reduction": "The negative log-likelihood loss, as ``torch.nn.functional.nll_loss``."
+    },
+    "Session.nn_conv": {
+      "x": "The edge-conditioned convolution, as ``torch_geometric.nn.NNConv`` (``ECConv``).",
+      "src": "The edge-conditioned convolution, as ``torch_geometric.nn.NNConv`` (``ECConv``).",
+      "dst": "The edge-conditioned convolution, as ``torch_geometric.nn.NNConv`` (``ECConv``).",
+      "weight": "The edge-conditioned convolution, as ``torch_geometric.nn.NNConv`` (``ECConv``).",
+      "aggr": "The edge-conditioned convolution, as ``torch_geometric.nn.NNConv`` (``ECConv``).",
+      "root_weight": "The edge-conditioned convolution, as ``torch_geometric.nn.NNConv`` (``ECConv``).",
+      "bias": "The edge-conditioned convolution, as ``torch_geometric.nn.NNConv`` (``ECConv``)."
+    },
+    "Session.non_max_suppression": {
+      "boxes": "``boxes`` is ``(num_batches, num_boxes, 4)``: ``[y1, x1, y2, x2]`` corners (either diagonal) with ``center_point_box=0``, or ``[x_center, y_center, width, height]`` with ``center_point_box=1``.",
+      "scores": "``scores`` is ``(num_batches, num_classes, num_boxes)``.",
+      "max_output_boxes_per_class": "For every batch and class the boxes are taken in descending score (among equal scores the lower box index first); a box is kept unless its intersection over union with a box kept before it is above ``iou_threshold``, until ``max_output_boxes_per_class`` are kept.",
+      "iou_threshold": "For every batch and class the boxes are taken in descending score (among equal scores the lower box index first); a box is kept unless its intersection over union with a box kept before it is above ``iou_threshold``, until ``max_output_boxes_per_class`` are kept.",
+      "score_threshold": "With ``score_threshold`` a box whose score is not above it is never kept.",
+      "center_point_box": "The boxes non-maximum suppression keeps, as ONNX ``NonMaxSuppression``, in a fixed-shape form: a pair ``(selected_indices, count)``."
+    },
+    "Session.not_equal": {
+      "a": "1.0 where ``a != b``, else 0.0.",
+      "b": "1.0 where ``a != b``, else 0.0."
+    },
+    "Session.numpy": {
+      "h": "Tensor ``h``'s values as a new float32 array of its shape."
+    },
+    "Session.one_hot": {
+      "codes": "A one-hot encoding of ``codes``, as ``torch.nn.functional.one_hot`` but in float values: shape ``codes.shape + (num_classes,)``.",
+      "num_classes": "A one-hot encoding of ``codes``, as ``torch.nn.functional.one_hot`` but in float values: shape ``codes.shape + (num_classes,)``."
+    },
+    "Session.optimizer": {
+      "kind": "Create an optimizer for :meth:`step`; returns its integer handle.",
+      "lr": "Create an optimizer for :meth:`step`; returns its integer handle.",
+      "momentum": "Create an optimizer for :meth:`step`; returns its integer handle.",
+      "nesterov": "Create an optimizer for :meth:`step`; returns its integer handle.",
+      "beta1": "Create an optimizer for :meth:`step`; returns its integer handle.",
+      "beta2": "Create an optimizer for :meth:`step`; returns its integer handle.",
+      "eps": "Create an optimizer for :meth:`step`; returns its integer handle.",
+      "weight_decay": "Create an optimizer for :meth:`step`; returns its integer handle.",
+      "schedule": "Create an optimizer for :meth:`step`; returns its integer handle.",
+      "step_size": "schedule : {'constant', 'step', 'exponential'}, default 'constant' Learning-rate schedule over epochs: ``'step'`` multiplies the rate by ``gamma`` every ``step_size`` epochs, ``'exponential'`` by ``gamma`` every epoch.",
+      "gamma": "schedule : {'constant', 'step', 'exponential'}, default 'constant' Learning-rate schedule over epochs: ``'step'`` multiplies the rate by ``gamma`` every ``step_size`` epochs, ``'exponential'`` by ``gamma`` every epoch.",
+      "alpha": "Create an optimizer for :meth:`step`; returns its integer handle.",
+      "centered": "Create an optimizer for :meth:`step`; returns its integer handle.",
+      "lr_decay": "Create an optimizer for :meth:`step`; returns its integer handle.",
+      "initial_accumulator_value": "Create an optimizer for :meth:`step`; returns its integer handle.",
+      "clip_grad_norm": "Create an optimizer for :meth:`step`; returns its integer handle.",
+      "clip_grad_value": "Create an optimizer for :meth:`step`; returns its integer handle."
+    },
+    "Session.optimizer_state": {
+      "optimizer": "The optimizer's state for one parameter, as a dict.",
+      "param": "``'step'`` is the number of updates applied to ``param``."
+    },
+    "Session.optimizer_state_dict": {
+      "optimizer": "The whole state of an optimizer with parameter groups, as a dict."
+    },
+    "Session.outer": {
+      "a": "The outer product, as ``torch.outer``: ``(n, m)`` with ``a[i] * b[j]``, ``a`` and ``b`` read flat.",
+      "b": "The outer product, as ``torch.outer``: ``(n, m)`` with ``a[i] * b[j]``, ``a`` and ``b`` read flat."
+    },
+    "Session.pad": {
+      "x": "``x`` padded with ``value``, or by reflection or replication.",
+      "pads": "``pads`` lists two counts per axis, as ONNX ``Pad`` does: every axis's count before its first element, then every axis's count after its last one.",
+      "value": "``x`` padded with ``value``, or by reflection or replication.",
+      "mode": "``mode`` is ``'constant'`` (the default, also when ``None``), ``'reflect'`` or ``'replicate'``, as in ``torch.nn.functional.pad``."
+    },
+    "Session.param_group_optimizer": {
+      "param_groups": "Create an optimizer with parameter groups for :meth:`step`; returns its integer handle.",
+      "kind": "Create an optimizer with parameter groups for :meth:`step`; returns its integer handle.",
+      "lr": "Create an optimizer with parameter groups for :meth:`step`; returns its integer handle.",
+      "momentum": "Create an optimizer with parameter groups for :meth:`step`; returns its integer handle.",
+      "nesterov": "Create an optimizer with parameter groups for :meth:`step`; returns its integer handle.",
+      "beta1": "Create an optimizer with parameter groups for :meth:`step`; returns its integer handle.",
+      "beta2": "Create an optimizer with parameter groups for :meth:`step`; returns its integer handle.",
+      "eps": "Create an optimizer with parameter groups for :meth:`step`; returns its integer handle.",
+      "weight_decay": "Create an optimizer with parameter groups for :meth:`step`; returns its integer handle.",
+      "schedule": "Create an optimizer with parameter groups for :meth:`step`; returns its integer handle.",
+      "step_size": "Create an optimizer with parameter groups for :meth:`step`; returns its integer handle.",
+      "gamma": "Create an optimizer with parameter groups for :meth:`step`; returns its integer handle.",
+      "alpha": "Create an optimizer with parameter groups for :meth:`step`; returns its integer handle.",
+      "centered": "Create an optimizer with parameter groups for :meth:`step`; returns its integer handle.",
+      "lr_decay": "Create an optimizer with parameter groups for :meth:`step`; returns its integer handle.",
+      "initial_accumulator_value": "Create an optimizer with parameter groups for :meth:`step`; returns its integer handle.",
+      "clip_grad_norm": "Create an optimizer with parameter groups for :meth:`step`; returns its integer handle.",
+      "clip_grad_value": "Create an optimizer with parameter groups for :meth:`step`; returns its integer handle."
+    },
+    "Session.permutation": {
+      "n": "A random order of the rows ``0 ..",
+      "seed": "n-1`` as an ``(n, 1)`` tensor, determined by ``seed`` and ``epoch``.",
+      "epoch": "n-1`` as an ``(n, 1)`` tensor, determined by ``seed`` and ``epoch``."
+    },
+    "Session.permute": {
+      "x": "``x`` with its axes reordered: output axis ``k`` is input axis ``axes[k]``.",
+      "axes": "``x`` with its axes reordered: output axis ``k`` is input axis ``axes[k]``."
+    },
+    "Session.pixel_shuffle": {
+      "x": "``x`` of shape ``(N, C * r * r, H, W)`` rearranged to ``(N, C, H * r, W * r)`` with ``r = upscale_factor``, as ``torch.nn.functional.pixel_shuffle``: ``out[n, c, h * r + i, w * r + j] = x[n, c * r * r + i * r + j, h, w]``.",
+      "upscale_factor": "``x`` of shape ``(N, C * r * r, H, W)`` rearranged to ``(N, C, H * r, W * r)`` with ``r = upscale_factor``, as ``torch.nn.functional.pixel_shuffle``: ``out[n, c, h * r + i, w * r + j] = x[n, c * r * r + i * r + j, h, w]``."
+    },
+    "Session.pixel_unshuffle": {
+      "x": "The inverse of :meth:`pixel_shuffle`: ``x`` of shape ``(N, C, H * r, W * r)`` rearranged to ``(N, C * r * r, H, W)`` with ``r = downscale_factor``, as ``torch.nn.functional.pixel_unshuffle``.",
+      "downscale_factor": "The inverse of :meth:`pixel_shuffle`: ``x`` of shape ``(N, C, H * r, W * r)`` rearranged to ``(N, C * r * r, H, W)`` with ``r = downscale_factor``, as ``torch.nn.functional.pixel_unshuffle``."
+    },
+    "Session.poisson_log_prob": {
+      "x": "The Poisson log-likelihood ``x log(rate) - rate - lgamma(x + 1)`` of counts ``x``, elementwise, as ``torch.distributions.Poisson(rate).log_prob(x)`` (``0 log 0 = 0``).",
+      "rate": "``rate`` has ``x``'s shape; the gradient reaches ``rate``."
+    },
+    "Session.poisson_sample": {
+      "rate": "``rate`` is a nonnegative tensor; the result has its shape and takes no gradient.",
+      "seed": "Each value depends only on ``seed``, ``counter``, its position and its rate.",
+      "counter": "Each value depends only on ``seed``, ``counter``, its position and its rate."
+    },
+    "Session.positional_encoding": {
+      "x": "``x`` plus the sinusoidal positional encoding of the original Transformer.",
+      "dropout_p": "``x`` plus the sinusoidal positional encoding of the original Transformer.",
+      "training": "``x`` plus the sinusoidal positional encoding of the original Transformer.",
+      "seed": "With ``training=True`` and ``dropout_p > 0`` dropout follows (the mask of ``seed`` and ``counter``).",
+      "counter": "With ``training=True`` and ``dropout_p > 0`` dropout follows (the mask of ``seed`` and ``counter``)."
+    },
+    "Session.pow": {
+      "x": "``x ** exponent`` elementwise, ``exponent`` a tensor that broadcasts with ``x`` as in :meth:`add`.",
+      "exponent": "``x ** exponent`` elementwise, ``exponent`` a tensor that broadcasts with ``x`` as in :meth:`add`."
+    },
+    "Session.pow_scalar": {
+      "x": "A negative ``x`` takes an integer exponent.",
+      "exponent": "``x ** exponent`` for a number ``exponent``."
+    },
+    "Session.prelu": {
+      "input": "``weight`` holds one slope shared by every element, or one slope per channel (axis 1 of ``input``).",
+      "weight": "``weight`` holds one slope shared by every element, or one slope per channel (axis 1 of ``input``)."
+    },
+    "Session.randn_like": {
+      "x": "A tensor of ``x``'s shape holding standard-normal values, as ``torch.randn_like``.",
+      "seed": "A tensor of ``x``'s shape holding standard-normal values, as ``torch.randn_like``.",
+      "counter": "Use a new ``counter`` for each training step; a captured :class:`Program` trained with :meth:`Program.fit` advances it each step, as it does a dropout's."
+    },
+    "Session.reciprocal": {
+      "x": "``1 / x``."
+    },
+    "Session.relu": {
+      "x": "``max(x, 0)``."
+    },
+    "Session.repeat": {
+      "x": "``torch.Tensor.repeat``: the same as :meth:`tile`.",
+      "sizes": "``torch.Tensor.repeat``: the same as :meth:`tile`."
+    },
+    "Session.repeat_interleave": {
+      "x": "Each element along ``dim`` repeated ``repeats`` times in place, as ``torch.repeat_interleave`` with one count.",
+      "repeats": "Each element along ``dim`` repeated ``repeats`` times in place, as ``torch.repeat_interleave`` with one count.",
+      "dim": "Each element along ``dim`` repeated ``repeats`` times in place, as ``torch.repeat_interleave`` with one count."
+    },
+    "Session.reshape": {
+      "x": "``x``'s elements, row-major, in a new ``shape`` with the same number of elements; one dimension may be -1 and is inferred.",
+      "shape": "``x``'s elements, row-major, in a new ``shape`` with the same number of elements; one dimension may be -1 and is inferred."
+    },
+    "Session.rfft": {
+      "input": "Discrete Fourier transform of a real tensor, as ``torch.fft.rfft``: the ``n // 2 + 1`` non-negative frequency terms along ``dim``, complex (a last axis of 2).",
+      "n": "Discrete Fourier transform of a real tensor, as ``torch.fft.rfft``: the ``n // 2 + 1`` non-negative frequency terms along ``dim``, complex (a last axis of 2).",
+      "dim": "Discrete Fourier transform of a real tensor, as ``torch.fft.rfft``: the ``n // 2 + 1`` non-negative frequency terms along ``dim``, complex (a last axis of 2).",
+      "norm": "Discrete Fourier transform of a real tensor, as ``torch.fft.rfft``: the ``n // 2 + 1`` non-negative frequency terms along ``dim``, complex (a last axis of 2)."
+    },
+    "Session.rfft2": {
+      "input": "Two-dimensional transform of a real tensor, as ``torch.fft.rfft2``.",
+      "s": "Two-dimensional transform of a real tensor, as ``torch.fft.rfft2``.",
+      "dim": "Two-dimensional transform of a real tensor, as ``torch.fft.rfft2``.",
+      "norm": "Two-dimensional transform of a real tensor, as ``torch.fft.rfft2``."
+    },
+    "Session.rfftn": {
+      "input": "N-dimensional transform of a real tensor, as ``torch.fft.rfftn``: the last of ``dim`` keeps ``s[-1] // 2 + 1`` terms.",
+      "s": "N-dimensional transform of a real tensor, as ``torch.fft.rfftn``: the last of ``dim`` keeps ``s[-1] // 2 + 1`` terms.",
+      "dim": "N-dimensional transform of a real tensor, as ``torch.fft.rfftn``: the last of ``dim`` keeps ``s[-1] // 2 + 1`` terms.",
+      "norm": "N-dimensional transform of a real tensor, as ``torch.fft.rfftn``: the last of ``dim`` keeps ``s[-1] // 2 + 1`` terms."
+    },
+    "Session.rms_norm": {
+      "x": "Normalize each last-axis row by its root mean square, then scale by weight.",
+      "weight": "Normalize each last-axis row by its root mean square, then scale by weight.",
+      "eps": "Normalize each last-axis row by its root mean square, then scale by weight."
+    },
+    "Session.rnn": {
+      "x": "One tanh RNN layer over a whole sequence; returns every hidden state.",
+      "weight_ih": "As :meth:`gru`, with ``weight_ih`` ``(hidden, inputs)``, ``weight_hh`` ``(hidden, hidden)`` and each bias ``(1, hidden)``.",
+      "weight_hh": "As :meth:`gru`, with ``weight_ih`` ``(hidden, inputs)``, ``weight_hh`` ``(hidden, hidden)`` and each bias ``(1, hidden)``.",
+      "bias_ih": "One tanh RNN layer over a whole sequence; returns every hidden state.",
+      "bias_hh": "One tanh RNN layer over a whole sequence; returns every hidden state.",
+      "h_0": "One tanh RNN layer over a whole sequence; returns every hidden state.",
+      "lengths": "One tanh RNN layer over a whole sequence; returns every hidden state.",
+      "reverse": "One tanh RNN layer over a whole sequence; returns every hidden state.",
+      "return_state": "One tanh RNN layer over a whole sequence; returns every hidden state."
+    },
+    "Session.roc_auc": {
+      "y_true": "The area under the ROC curve of binary labels ``(n, 1)`` (1 positive) against scores ``(n, 1)``, as a float.",
+      "scores": "The area under the ROC curve of binary labels ``(n, 1)`` (1 positive) against scores ``(n, 1)``, as a float."
+    },
+    "Session.roll": {
+      "x": "``x`` with each axis in ``dims`` shifted ``shifts`` places toward its end, wrapping around, as ``torch.roll``.",
+      "shifts": "``x`` with each axis in ``dims`` shifted ``shifts`` places toward its end, wrapping around, as ``torch.roll``.",
+      "dims": "``x`` with each axis in ``dims`` shifted ``shifts`` places toward its end, wrapping around, as ``torch.roll``."
+    },
+    "Session.rotary": {
+      "x": "Apply full-width rotary embeddings to sequence-by-concatenated-head features.",
+      "head_dim": "Apply full-width rotary embeddings to sequence-by-concatenated-head features.",
+      "offset": "Apply full-width rotary embeddings to sequence-by-concatenated-head features.",
+      "theta": "Apply full-width rotary embeddings to sequence-by-concatenated-head features."
+    },
+    "Session.round": {
+      "x": "``x`` rounded to the nearest integer, a half to the even one (as ``numpy.round``)."
+    },
+    "Session.rsqrt": {
+      "x": "``1 / sqrt(x)``."
+    },
+    "Session.run": {
+      "program": "Run ``program`` on new input arrays: one call that uploads them, runs every captured operation on the device and returns the outputs.",
+      "dynamic_shapes": "Run ``program`` on new input arrays: one call that uploads them, runs every captured operation on the device and returns the outputs.",
+      "optimize": "Run ``program`` on new input arrays: one call that uploads them, runs every captured operation on the device and returns the outputs."
+    },
+    "Session.save_state": {
+      "path": "Save parameters, optimizer state and training counters to ``path``.",
+      "params": "Save parameters, optimizer state and training counters to ``path``.",
+      "optimizer": "Save parameters, optimizer state and training counters to ``path``.",
+      "seed": "Together with :meth:`load_state` this resumes a custom training loop exactly: the parameters and the optimizer's buffers are saved word for word, and ``seed``, ``epoch`` and ``step`` are the counters your loop passes to :meth:`permutation` and :meth:`dropout`, so the resumed loop draws the same row orders and dropout masks it would have drawn without stopping.",
+      "epoch": "Together with :meth:`load_state` this resumes a custom training loop exactly: the parameters and the optimizer's buffers are saved word for word, and ``seed``, ``epoch`` and ``step`` are the counters your loop passes to :meth:`permutation` and :meth:`dropout`, so the resumed loop draws the same row orders and dropout masks it would have drawn without stopping.",
+      "step": "Together with :meth:`load_state` this resumes a custom training loop exactly: the parameters and the optimizer's buffers are saved word for word, and ``seed``, ``epoch`` and ``step`` are the counters your loop passes to :meth:`permutation` and :meth:`dropout`, so the resumed loop draws the same row orders and dropout masks it would have drawn without stopping."
+    },
+    "Session.scalar": {
+      "h": "The value of a ``(1, 1)`` tensor as a Python float, for branching in your code on a computed value."
+    },
+    "Session.scale": {
+      "x": "``factor * x``.",
+      "factor": "``factor * x``."
+    },
+    "Session.scan": {
+      "cell": "``cell`` is a :class:`Program` captured with ``inputs=[state_1, ..., state_k, x_t]`` and ``outputs=[next_state_1, ..., next_state_k, y_t]``: one step of any recurrence written with this session's operations (a custom RNN or LSTM cell, a state-space update, a filter).",
+      "xs": "``scan`` runs it once per step of ``xs``, on the device, in one call: step ``t`` reads ``xs[t]`` and the state the previous step returned, the state stays on the device between steps and nothing is read back.",
+      "init_state": "In a recording session (``Session(record=True)``) the scan is differentiable: :meth:`backward` reaches ``init_state``, ``xs`` and every tensor in ``params``, and :meth:`step` trains them.",
+      "params": "In a recording session (``Session(record=True)``) the scan is differentiable: :meth:`backward` reaches ``init_state``, ``xs`` and every tensor in ``params``, and :meth:`step` trains them.",
+      "reverse": "Apply a captured cell at every step of a sequence, carrying its state.",
+      "lengths": "Every cell output must be computed by the cell (not an input or a parameter returned unchanged), and ``lengths`` must not need a gradient.",
+      "counter": "Use a new ``counter`` for every training step, as with :meth:`dropout`; :meth:`Program.fit` advances it every minibatch by itself.",
+      "checkpoint_every": "checkpoint_every : int, optional In a recording session, keep the state only at every ``checkpoint_every``-th step and recompute the steps in between during :meth:`backward` (activation checkpointing, as :meth:`checkpoint` does for one segment)."
+    },
+    "Session.scatter": {
+      "x": "A copy of ``x`` with ``src``'s values written at ``index`` along ``dim``, as ``torch.Tensor.scatter``.",
+      "dim": "A copy of ``x`` with ``src``'s values written at ``index`` along ``dim``, as ``torch.Tensor.scatter``.",
+      "index": "A copy of ``x`` with ``src``'s values written at ``index`` along ``dim``, as ``torch.Tensor.scatter``.",
+      "src": "A copy of ``x`` with ``src``'s values written at ``index`` along ``dim``, as ``torch.Tensor.scatter``.",
+      "reduce": "A copy of ``x`` with ``src``'s values written at ``index`` along ``dim``, as ``torch.Tensor.scatter``."
+    },
+    "Session.scatter_add": {
+      "x": "``x`` with every value of ``src`` added at the position ``index`` names along ``dim``, as ``torch.Tensor.scatter_add``.",
+      "dim": "``x`` with every value of ``src`` added at the position ``index`` names along ``dim``, as ``torch.Tensor.scatter_add``.",
+      "index": "``x`` with every value of ``src`` added at the position ``index`` names along ``dim``, as ``torch.Tensor.scatter_add``.",
+      "src": "``x`` with every value of ``src`` added at the position ``index`` names along ``dim``, as ``torch.Tensor.scatter_add``."
+    },
+    "Session.scatter_nd": {
+      "data": "A copy of ``data`` with the slices ``indices`` names written from ``updates``, as ONNX ``ScatterND``.",
+      "indices": "A copy of ``data`` with the slices ``indices`` names written from ``updates``, as ONNX ``ScatterND``.",
+      "updates": "A copy of ``data`` with the slices ``indices`` names written from ``updates``, as ONNX ``ScatterND``.",
+      "reduction": "``reduction`` is ``'none'`` (the slice is replaced), ``'add'``, ``'mul'``, ``'min'`` or ``'max'`` (the slice is combined with the update)."
+    },
+    "Session.scatter_reduce": {
+      "x": "``torch.Tensor.scatter_reduce`` with ``include_self=True``: ``reduce`` is ``'sum'``, ``'prod'``, ``'mean'``, ``'amax'`` or ``'amin'``, folded from ``x``'s value in row-major order of ``index``.",
+      "dim": "``torch.Tensor.scatter_reduce`` with ``include_self=True``: ``reduce`` is ``'sum'``, ``'prod'``, ``'mean'``, ``'amax'`` or ``'amin'``, folded from ``x``'s value in row-major order of ``index``.",
+      "index": "``torch.Tensor.scatter_reduce`` with ``include_self=True``: ``reduce`` is ``'sum'``, ``'prod'``, ``'mean'``, ``'amax'`` or ``'amin'``, folded from ``x``'s value in row-major order of ``index``.",
+      "src": "``torch.Tensor.scatter_reduce`` with ``include_self=True``: ``reduce`` is ``'sum'``, ``'prod'``, ``'mean'``, ``'amax'`` or ``'amin'``, folded from ``x``'s value in row-major order of ``index``.",
+      "reduce": "``torch.Tensor.scatter_reduce`` with ``include_self=True``: ``reduce`` is ``'sum'``, ``'prod'``, ``'mean'``, ``'amax'`` or ``'amin'``, folded from ``x``'s value in row-major order of ``index``.",
+      "include_self": "``torch.Tensor.scatter_reduce`` with ``include_self=True``: ``reduce`` is ``'sum'``, ``'prod'``, ``'mean'``, ``'amax'`` or ``'amin'``, folded from ``x``'s value in row-major order of ``index``."
+    },
+    "Session.scheduler_step": {
+      "optimizer": "Advance ``optimizer``'s learning-rate schedule by one epoch."
+    },
+    "Session.segment_max": {
+      "data": "The largest value of each column within each segment of ``data``'s rows.",
+      "segment_ids": "The largest value of each column within each segment of ``data``'s rows.",
+      "num_segments": "The largest value of each column within each segment of ``data``'s rows."
+    },
+    "Session.segment_mean": {
+      "data": "The rows of ``data`` averaged by segment: :meth:`segment_sum` divided by the number of rows in each segment.",
+      "segment_ids": "The rows of ``data`` averaged by segment: :meth:`segment_sum` divided by the number of rows in each segment.",
+      "num_segments": "The rows of ``data`` averaged by segment: :meth:`segment_sum` divided by the number of rows in each segment."
+    },
+    "Session.segment_sum": {
+      "data": "The rows of ``data`` added up by segment: row ``s`` of the result is the sum of the rows ``r`` of ``data`` with ``segment_ids[r] == s``.",
+      "segment_ids": "``data`` is ``(n, ...)``; ``segment_ids`` is an integer tensor made with :meth:`ids` holding one id per row of ``data``, each in ``[0, num_segments)``, in any order (as ``tf.math.unsorted_segment_sum``); the result is ``(num_segments, ...)``.",
+      "num_segments": "The rows of ``data`` added up by segment: row ``s`` of the result is the sum of the rows ``r`` of ``data`` with ``segment_ids[r] == s``."
+    },
+    "Session.selective_scan": {
+      "u": "``u`` and ``delta`` are ``(..., length, dim)``, ``B`` and ``C`` ``(..., length, state)`` (state 4, 8 or 16), ``A_log`` ``(dim, state)`` and ``D`` ``dim`` values.",
+      "delta": "``u`` and ``delta`` are ``(..., length, dim)``, ``B`` and ``C`` ``(..., length, state)`` (state 4, 8 or 16), ``A_log`` ``(dim, state)`` and ``D`` ``dim`` values.",
+      "A_log": "``u`` and ``delta`` are ``(..., length, dim)``, ``B`` and ``C`` ``(..., length, state)`` (state 4, 8 or 16), ``A_log`` ``(dim, state)`` and ``D`` ``dim`` values.",
+      "B": "``u`` and ``delta`` are ``(..., length, dim)``, ``B`` and ``C`` ``(..., length, state)`` (state 4, 8 or 16), ``A_log`` ``(dim, state)`` and ``D`` ``dim`` values.",
+      "C": "``u`` and ``delta`` are ``(..., length, dim)``, ``B`` and ``C`` ``(..., length, state)`` (state 4, 8 or 16), ``A_log`` ``(dim, state)`` and ``D`` ``dim`` values.",
+      "D": "``u`` and ``delta`` are ``(..., length, dim)``, ``B`` and ``C`` ``(..., length, state)`` (state 4, 8 or 16), ``A_log`` ``(dim, state)`` and ``D`` ``dim`` values."
+    },
+    "Session.sequence_mask": {
+      "lengths": "``lengths`` is a floating-point tensor holding one length per sequence (any shape with ``batch`` values, as :meth:`scan` takes them); ``max_length`` is the number of positions.",
+      "max_length": "``lengths`` is a floating-point tensor holding one length per sequence (any shape with ``batch`` values, as :meth:`scan` takes them); ``max_length`` is the number of positions."
+    },
+    "Session.shape": {
+      "h": "The shape of tensor ``h`` as a tuple: ``(rows, cols)`` for a matrix, every dimension for a tensor of another rank."
+    },
+    "Session.sigmoid": {
+      "x": "``1 / (1 + exp(-x))``."
+    },
+    "Session.sign": {
+      "x": "-1, 0 or 1 by the sign of ``x``."
+    },
+    "Session.silu": {
+      "x": "``x * sigmoid(x)`` (also called swish)."
+    },
+    "Session.sin": {
+      "x": "The sine."
+    },
+    "Session.slice": {
+      "x": "The gradient flows back to the selected positions of ``x``.",
+      "axis": "``x[..., start:stop:step, ...]`` along ``axis``, with Python's slice rules: negative positions count from the end and both ends are clamped to the axis.",
+      "start": "``x[..., start:stop:step, ...]`` along ``axis``, with Python's slice rules: negative positions count from the end and both ends are clamped to the axis.",
+      "stop": "``x[..., start:stop:step, ...]`` along ``axis``, with Python's slice rules: negative positions count from the end and both ends are clamped to the axis.",
+      "step": "``step`` is at least 1 (reverse an axis with :meth:`flip`); the slice must not be empty."
+    },
+    "Session.small_mlp": {
+      "x": "``x`` is ``(rows, inputs)``, ``weight1`` ``(hidden, inputs)``, ``bias1`` holds ``hidden`` values, ``weight2`` is ``(outputs, hidden)`` and ``bias2`` holds ``outputs`` values; the result is ``(rows, outputs)``.",
+      "weight1": "``x`` is ``(rows, inputs)``, ``weight1`` ``(hidden, inputs)``, ``bias1`` holds ``hidden`` values, ``weight2`` is ``(outputs, hidden)`` and ``bias2`` holds ``outputs`` values; the result is ``(rows, outputs)``.",
+      "bias1": "``x`` is ``(rows, inputs)``, ``weight1`` ``(hidden, inputs)``, ``bias1`` holds ``hidden`` values, ``weight2`` is ``(outputs, hidden)`` and ``bias2`` holds ``outputs`` values; the result is ``(rows, outputs)``.",
+      "weight2": "``x`` is ``(rows, inputs)``, ``weight1`` ``(hidden, inputs)``, ``bias1`` holds ``hidden`` values, ``weight2`` is ``(outputs, hidden)`` and ``bias2`` holds ``outputs`` values; the result is ``(rows, outputs)``.",
+      "bias2": "``x`` is ``(rows, inputs)``, ``weight1`` ``(hidden, inputs)``, ``bias1`` holds ``hidden`` values, ``weight2`` is ``(outputs, hidden)`` and ``bias2`` holds ``outputs`` values; the result is ``(rows, outputs)``."
+    },
+    "Session.smooth_l1_loss": {
+      "input": "The smooth L1 loss, as ``torch.nn.functional.smooth_l1_loss``: ``0.5 d^2 / beta`` where ``|d| < beta``, else ``|d| - 0.5 beta`` (``d = input - target``), averaged (``\"mean\"``) or summed (``\"sum\"``).",
+      "target": "The smooth L1 loss, as ``torch.nn.functional.smooth_l1_loss``: ``0.5 d^2 / beta`` where ``|d| < beta``, else ``|d| - 0.5 beta`` (``d = input - target``), averaged (``\"mean\"``) or summed (``\"sum\"``).",
+      "reduction": "The smooth L1 loss, as ``torch.nn.functional.smooth_l1_loss``: ``0.5 d^2 / beta`` where ``|d| < beta``, else ``|d| - 0.5 beta`` (``d = input - target``), averaged (``\"mean\"``) or summed (``\"sum\"``).",
+      "beta": "The smooth L1 loss, as ``torch.nn.functional.smooth_l1_loss``: ``0.5 d^2 / beta`` where ``|d| < beta``, else ``|d| - 0.5 beta`` (``d = input - target``), averaged (``\"mean\"``) or summed (``\"sum\"``)."
+    },
+    "Session.softmax": {
+      "x": "The softmax along ``axis``; by default the last axis (each row of a matrix).",
+      "axis": "The softmax along ``axis``; by default the last axis (each row of a matrix)."
+    },
+    "Session.softplus": {
+      "x": "``log(1 + exp(x))``."
+    },
+    "Session.sort": {
+      "x": "``(values, indices)``: ``x`` sorted along ``axis``, as ``torch.sort(stable=True)``.",
+      "axis": "``(values, indices)``: ``x`` sorted along ``axis``, as ``torch.sort(stable=True)``.",
+      "descending": "``(values, indices)``: ``x`` sorted along ``axis``, as ``torch.sort(stable=True)``."
+    },
+    "Session.split": {
+      "x": "``x`` cut along ``axis`` into a list of tensors.",
+      "sizes_or_sections": "``sizes_or_sections`` is the number of equal pieces, or a list of piece lengths that sum to the axis length.",
+      "axis": "``x`` cut along ``axis`` into a list of tensors."
+    },
+    "Session.sqrt": {
+      "x": "The square root."
+    },
+    "Session.square": {
+      "x": "``x * x``."
+    },
+    "Session.squeeze": {
+      "x": "``x`` without its length-1 axes (all of them, or those listed in ``axis``).",
+      "axis": "``x`` without its length-1 axes (all of them, or those listed in ``axis``)."
+    },
+    "Session.ssd_scan": {
+      "x": "``x`` is ``(..., length, heads * 64 + 256)``, each row ``[values | B | C]`` (64 values per head, then 128 ``B`` and 128 ``C`` states shared by the heads); ``dt`` ``(..., length, heads)``, already positive (for example after :meth:`softplus`); ``A_log`` and ``D`` ``heads`` values each.",
+      "dt": "``x`` is ``(..., length, heads * 64 + 256)``, each row ``[values | B | C]`` (64 values per head, then 128 ``B`` and 128 ``C`` states shared by the heads); ``dt`` ``(..., length, heads)``, already positive (for example after :meth:`softplus`); ``A_log`` and ``D`` ``heads`` values each.",
+      "A_log": "``x`` is ``(..., length, heads * 64 + 256)``, each row ``[values | B | C]`` (64 values per head, then 128 ``B`` and 128 ``C`` states shared by the heads); ``dt`` ``(..., length, heads)``, already positive (for example after :meth:`softplus`); ``A_log`` and ``D`` ``heads`` values each.",
+      "D": "``x`` is ``(..., length, heads * 64 + 256)``, each row ``[values | B | C]`` (64 values per head, then 128 ``B`` and 128 ``C`` states shared by the heads); ``dt`` ``(..., length, heads)``, already positive (for example after :meth:`softplus`); ``A_log`` and ``D`` ``heads`` values each."
+    },
+    "Session.stack": {
+      "tensors": "The tensors (all of one shape) joined along a new axis ``axis``, as ``torch.stack``.",
+      "axis": "The tensors (all of one shape) joined along a new axis ``axis``, as ``torch.stack``."
+    },
+    "Session.state": {
+      "ids": "Copy an array to the device as carried state; returns its handle."
+    },
+    "Session.std": {
+      "x": "The standard deviation over ``axis``: the square root of :meth:`var`.",
+      "axis": "The standard deviation over ``axis``: the square root of :meth:`var`.",
+      "correction": "The standard deviation over ``axis``: the square root of :meth:`var`.",
+      "keepdims": "The standard deviation over ``axis``: the square root of :meth:`var`."
+    },
+    "Session.step": {
+      "optimizer": "Each is updated on the device by ``optimizer``; its optimizer state (momentum or moment estimates and the step count) stays on the device in the session, separately for every parameter.",
+      "params": "``params`` lists tensors made with ``requires_grad=True`` (or is one such handle)."
+    },
+    "Session.sub": {
+      "a": "``a - b`` with the broadcasting of :meth:`add`.",
+      "b": "``a - b`` with the broadcasting of :meth:`add`."
+    },
+    "Session.sum": {
+      "x": "The sum over ``axis``.",
+      "axis": "The sum over ``axis``.",
+      "keepdims": "The sum over ``axis``."
+    },
+    "Session.take": {
+      "x": "The slices of ``x`` at ``indices`` along ``axis``.",
+      "axis": "The slices of ``x`` at ``indices`` along ``axis``."
+    },
+    "Session.tanh": {
+      "x": "The hyperbolic tangent."
+    },
+    "Session.tensor": {
+      "requires_grad": "Copy an array to the device; returns its handle."
+    },
+    "Session.tile": {
+      "x": "``x`` repeated ``reps[k]`` times along each axis, as ``numpy.tile`` and ``torch.Tensor.repeat``.",
+      "reps": "``reps`` may list more axes than ``x`` has (``x`` gains leading axes); at most four axes."
+    },
+    "Session.topk": {
+      "x": "The ``k`` largest values of ``x`` along ``axis`` and their positions, as ``torch.topk``: a pair ``(values, indices)``.",
+      "k": "The ``k`` largest values of ``x`` along ``axis`` and their positions, as ``torch.topk``: a pair ``(values, indices)``.",
+      "axis": "The ``k`` largest values of ``x`` along ``axis`` and their positions, as ``torch.topk``: a pair ``(values, indices)``.",
+      "largest": "The ``k`` largest values of ``x`` along ``axis`` and their positions, as ``torch.topk``: a pair ``(values, indices)``.",
+      "sorted": "The ``k`` largest values of ``x`` along ``axis`` and their positions, as ``torch.topk``: a pair ``(values, indices)``."
+    },
+    "Session.transpose": {
+      "x": "``x`` with axes ``a`` and ``b`` swapped; the matrix transpose by default.",
+      "a": "``x`` with axes ``a`` and ``b`` swapped; the matrix transpose by default.",
+      "b": "``x`` with axes ``a`` and ``b`` swapped; the matrix transpose by default."
+    },
+    "Session.trapezoid_scan": {
+      "v": "``v`` is ``(..., length, heads * P)``, ``k`` and ``q`` ``(..., length, heads * N)``, ``dt``, ``A`` and ``trap`` ``(..., length, heads)``, ``D`` ``heads`` values.",
+      "k": "``v`` is ``(..., length, heads * P)``, ``k`` and ``q`` ``(..., length, heads * N)``, ``dt``, ``A`` and ``trap`` ``(..., length, heads)``, ``D`` ``heads`` values.",
+      "q": "``v`` is ``(..., length, heads * P)``, ``k`` and ``q`` ``(..., length, heads * N)``, ``dt``, ``A`` and ``trap`` ``(..., length, heads)``, ``D`` ``heads`` values.",
+      "dt": "``v`` is ``(..., length, heads * P)``, ``k`` and ``q`` ``(..., length, heads * N)``, ``dt``, ``A`` and ``trap`` ``(..., length, heads)``, ``D`` ``heads`` values.",
+      "A": "``v`` is ``(..., length, heads * P)``, ``k`` and ``q`` ``(..., length, heads * N)``, ``dt``, ``A`` and ``trap`` ``(..., length, heads)``, ``D`` ``heads`` values.",
+      "trap": "``v`` is ``(..., length, heads * P)``, ``k`` and ``q`` ``(..., length, heads * N)``, ``dt``, ``A`` and ``trap`` ``(..., length, heads)``, ``D`` ``heads`` values.",
+      "D": "``v`` is ``(..., length, heads * P)``, ``k`` and ``q`` ``(..., length, heads * N)``, ``dt``, ``A`` and ``trap`` ``(..., length, heads)``, ``D`` ``heads`` values.",
+      "heads": "``v`` is ``(..., length, heads * P)``, ``k`` and ``q`` ``(..., length, heads * N)``, ``dt``, ``A`` and ``trap`` ``(..., length, heads)``, ``D`` ``heads`` values."
+    },
+    "Session.tril": {
+      "x": "The lower triangle of the last two axes, as ``torch.tril``: the values with ``column - row <= diagonal`` kept, the others 0.0.",
+      "diagonal": "The lower triangle of the last two axes, as ``torch.tril``: the values with ``column - row <= diagonal`` kept, the others 0.0."
+    },
+    "Session.triu": {
+      "x": "The upper triangle of the last two axes, as ``torch.triu``: the values with ``column - row >= diagonal`` kept, the others 0.0.",
+      "diagonal": "The upper triangle of the last two axes, as ``torch.triu``: the values with ``column - row >= diagonal`` kept, the others 0.0."
+    },
+    "Session.unsqueeze": {
+      "x": "``x`` with a new length-1 axis at position ``axis``.",
+      "axis": "``x`` with a new length-1 axis at position ``axis``."
+    },
+    "Session.var": {
+      "x": "The gradient flows back to ``x``.",
+      "axis": "The variance over ``axis``, as ``torch.var``: ``sum((x - mean) ** 2) / (N - correction)``, with the axes and shapes of :meth:`sum`.",
+      "correction": "The variance over ``axis``, as ``torch.var``: ``sum((x - mean) ** 2) / (N - correction)``, with the axes and shapes of :meth:`sum`.",
+      "keepdims": "The variance over ``axis``, as ``torch.var``: ``sum((x - mean) ** 2) / (N - correction)``, with the axes and shapes of :meth:`sum`."
+    },
+    "Session.vjp": {
+      "output": "The vector-Jacobian products of ``output`` for the seed ``v``.",
+      "inputs": "The vector-Jacobian products of ``output`` for the seed ``v``.",
+      "v": "The vector-Jacobian products of ``output`` for the seed ``v``.",
+      "create_graph": "The vector-Jacobian products of ``output`` for the seed ``v``."
+    },
+    "Session.where": {
+      "condition": "``a`` where ``condition`` is nonzero, else ``b``; the three broadcast together as in NumPy.",
+      "a": "``a`` where ``condition`` is nonzero, else ``b``; the three broadcast together as in NumPy.",
+      "b": "``a`` where ``condition`` is nonzero, else ``b``; the three broadcast together as in NumPy."
+    },
+    "Session.zinb_log_prob": {
+      "x": "The zero-inflated negative binomial log-likelihood of counts ``x``, elementwise.",
+      "mu": "The gradient reaches ``mu``, ``theta`` and ``pi_logits``; ``x`` takes none.",
+      "theta": "The gradient reaches ``mu``, ``theta`` and ``pi_logits``; ``x`` takes none.",
+      "pi_logits": "The gradient reaches ``mu``, ``theta`` and ``pi_logits``; ``x`` takes none.",
+      "eps": "The zero-inflated negative binomial log-likelihood of counts ``x``, elementwise."
+    }
+  }
+}

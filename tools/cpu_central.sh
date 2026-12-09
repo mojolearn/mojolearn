@@ -15,7 +15,7 @@
 #                                              its last job; the Mac watcher deletes it when the pod stops answering.
 #                                              Installs pixi and seeds the tools tree (/root/mojolearn) at CPC_TOOLS_REF
 #                                              (default: this checkout's HEAD; it must be pushed).
-#   tools/cpu_central.sh check <sha> [parse|native|tools|all] [--filter GLOBS] [--cap MIN] [--timeout S]
+#   tools/cpu_central.sh check <sha> [native|tools|all] [--filter GLOBS] [--cap MIN] [--timeout S]
 #                                              seeds <sha> on the box (from GitHub; shipped from this checkout when
 #                                              GitHub refuses the box) and queues tools/ops/cpu_box_checks_job.sh under
 #                                              tools/box_persist_run.sh; prints the job id (cpc1-NNNN) and its R2 tag.
@@ -32,7 +32,8 @@
 #   tools/cpu_central.sh log <id> [N]          last N lines (default 40) of a job's log
 #   tools/cpu_central.sh summary <id>          the job's SUMMARY.md on the box (the same lines tools/box_persist.py fetch gets),
 #                                              then each part's verdict on its own line, so a compile result reads
-#                                              apart from red tool tests (compile = build-cpu and the parse groups):
+#                                              apart from red tool tests (compile = build-cpu; the parse groups of the
+#                                              old Python package's bindings went with them, old-python-core r3):
 #                                                COMPILE <id> <sha> <suite>: green (N) | red: ... | not in this suite
 #                                                NATIVE  <id> <sha> <suite>: ...
 #                                                TOOLS   <id> <sha> <suite>: ...
@@ -58,7 +59,7 @@
 # Parallel plan: one box of >= 32 vCPU at CPC_MIN_RAM_PER_VCPU=8 GB a vCPU (2026-11-20: on 32 vCPU / 64 GB the
 # memory-admitted parse groups, 5-15 GiB each, kept 3.5 of 32 cores busy). Check jobs at once (queue slots) = the box's
 # memory budget (85 percent) / CPC_GIB_PER_SLOT (64 GiB, one job's build plus a few parse groups), at least 1; CPC_SLOTS
-# pins it. Inside a job every parse group, the checks build, the check slices and the tool tests start as memory allows
+# pins it. Inside a job the checks build, the check slices and the tool tests start as memory allows
 # (measured peaks per group, $CPU_CHECKS_HOME/peaks.tsv on the box), each multi-threaded on every core; units of all
 # jobs share one ledger and wait for memory. Each job's log states busy cores of total every minute with the reason
 # when below 80 percent, and its SUMMARY.md the busy cores of total.
@@ -242,11 +243,11 @@ echo BOX nproc=\$(nproc) mem_gib=\$(awk '/MemTotal/ {print int(\$2/1048576)}' /p
     per=$(awk -v c="$COST_HR" -v n="$(printf '%s' "$boxline" | sed -n 's/.*nproc=\([0-9]*\).*/\1/p')" 'BEGIN{if (c+0 > 0 && n+0 > 0) printf "%.4f", c/n; else print "?"}')
     slots=$(BOX_TIMEOUT=60 box "cat $QD/slots" < /dev/null 2> /dev/null | tr -dc 0-9 || true)
     say "UP: $CPC_KEY pod $POD_ID: $GPU, \$$COST_HR/hr (\$$per per vCPU-hour); ${boxline#BOX }; ${slots:-?} check slots (85 percent of memory / $CPC_GIB_PER_SLOT GiB${CPC_SLOTS:+; pinned CPC_SLOTS=$CPC_SLOTS}); deletes itself $CPC_IDLE_MIN idle minutes after its last check"
-    say "check a commit: tools/cpu_central.sh check <sha> [parse|native|tools|all]; then tools/cpu_central.sh summary <id> (exit 0 = green)"
+    say "check a commit: tools/cpu_central.sh check <sha> [native|tools|all]; then tools/cpu_central.sh summary <id> (exit 0 = green)"
     ;;
 check)
-    sha_in=${1:?check <sha> [parse|native|tools|all] [--filter GLOBS] [--cap MIN] [--timeout S]}; shift
-    suite=all; case "${1:-}" in parse|native|tools|all) suite=$1; shift ;; esac
+    sha_in=${1:?check <sha> [native|tools|all] [--filter GLOBS] [--cap MIN] [--timeout S]}; shift
+    suite=all; case "${1:-}" in native|tools|all) suite=$1; shift ;; esac
     jenv=(); cap=$NVC_CAP_MIN
     while [ $# -gt 0 ]; do
         case "$1" in
@@ -258,7 +259,7 @@ check)
                 jenv+=(--env "$f"); shift 2 ;;
             --timeout) [[ "${2:-}" =~ ^[1-9][0-9]*$ ]] || die "--timeout S"; jenv+=(--env "NC_TIMEOUT=$2"); shift 2 ;;
             --cap) [[ "${2:-}" =~ ^[1-9][0-9]*$ ]] || die "--cap MIN"; cap=$2; shift 2 ;;
-            *) die "check <sha> [parse|native|tools|all] [--filter GLOBS] [--cap MIN] [--timeout S]: unexpected '$1'" ;;
+            *) die "check <sha> [native|tools|all] [--filter GLOBS] [--cap MIN] [--timeout S]: unexpected '$1'" ;;
         esac
     done
     sha=$(git -C "$ROOT" rev-parse --verify -q "$sha_in^{commit}") || die "no commit $sha_in in this checkout (fetch it first)"

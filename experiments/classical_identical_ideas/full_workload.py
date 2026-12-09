@@ -5,6 +5,14 @@ NOT COMPILED — NOT TESTED — IDENTITY NOT VERIFIED — QUALITY NOT VERIFIED �
 This file was written without executing it. Future execution requires an explicit
 resolved recipe and attested frozen artifacts. Missing facts refuse execution;
 the source catalog is not a full-dataset attestation or a quality receipt.
+
+Rewritten 2026-12-08 (lane old-python-core r3 E) over the core C library: an arm is ONE core library of the
+vendor's column in the identical mode, built with the arm's -D defines by tools/ops/capi_arms.sh (it calls
+tools/ops/capi_build.sh; tools/capi_ab_arm.py) into <output>/lib/<arm>/, and `run` loads it through the shipped
+adapter (`mojolearn_capi`) with that arm.env, checking the loaded library's column, directory and hash. The old
+text ran the recipe's bindings/build*.sh commands and put the built old package on sys.path; a recipe's
+`build_commands` are no longer read (one library holds every family). A recipe for NVIDIA names its `target`
+(sm_80 or sm_89).
 """
 from __future__ import annotations
 
@@ -14,7 +22,6 @@ import importlib.util
 import json
 import os
 from pathlib import Path
-import shlex
 import subprocess
 import sys
 import time
@@ -29,6 +36,18 @@ SOURCES = {
 }
 FORBIDDEN_KINDS = {"layer", "optim", "seqmodel", "cnnclf", "dart"}
 FORBIDDEN_XLANES = {"cnn", "trees"}
+TARGET_OF_VENDOR = {"host": "host", "apple": "metal", "amd": "gfx942"}  # nvidia: the recipe's target
+sys.path.insert(0, str(ROOT / "tools"))
+import capi_ab_arm  # noqa: E402  (an arm is one core library)
+
+
+def target_for(args, recipe):
+    if args.vendor == "nvidia":
+        target = recipe.get("target")
+        if target not in ("sm_80", "sm_89"):
+            raise ValueError("An NVIDIA recipe names its target column: sm_80 or sm_89")
+        return target
+    return TARGET_OF_VENDOR[args.vendor]
 
 
 def sha(path):
@@ -54,7 +73,7 @@ def recipe_for(args):
     if not path:
         raise ValueError("Full dataset recipe pending: supply --recipe; no reduced substitute")
     r = read(path)
-    for key in ("source_sha", "configuration", "workloads", "build_commands"):
+    for key in ("source_sha", "configuration", "workloads"):
         if not r.get(key):
             raise ValueError(f"Recipe fact pending: {key}")
     if r.get("mode") != "identical" or r.get("id") != args.id:
@@ -94,40 +113,23 @@ def build(args, recipe):
     with archive.open("wb") as f:
         subprocess.run(["git", "archive", source], cwd=ROOT, stdout=f, check=True)
     subprocess.run(["tar", "-xf", str(archive), "-C", str(checkout)], check=True)
-    env = os.environ.copy()
-    env.update(MOJOLEARN_NUMERIC_MODE="identical", MOJOLEARN_SKIP_BUILD_GATE="1",
-               MOJOLEARN_TARGET_COLUMN=args.vendor, MOJOLEARN_BUILD_EXTRA_DEFINES="")
-    env["MOJOLEARN_MOJO_BUILD_FLAGS"] = shlex.join(
-        [v for define in recipe["selected_defines"] for v in ("-D", define)])
-    records = []
-    for index, argv in enumerate(recipe["build_commands"]):
-        if not isinstance(argv, list) or not argv or any(not isinstance(a, str) for a in argv):
-            raise ValueError("build_commands must contain argv arrays")
-        # The recipe supplies the existing family builders, including host builders
-        # when appropriate. It may not select neural or tree source in this lane.
-        if argv[0] != "bash" or len(argv) != 2 or not argv[1].startswith("bindings/build"):
-            raise ValueError("Only a saved bindings/build*.sh command is accepted")
-        if any(word in argv[1] for word in ("gbdt", "forest", "trees", "cnn", "mamba", "neural", "byte_lm", "embedding")):
-            raise ValueError("Builder is outside this classical lane")
-        if not (checkout / argv[1]).is_file():
-            raise ValueError("Binding build recipe is unresolved")
-        log = out / f"build-{index:02d}.log"
-        with log.open("x") as f:
-            completed = subprocess.run(argv, cwd=checkout, env=env, stdout=f, stderr=subprocess.STDOUT)
-        records.append({"argv": argv, "returncode": completed.returncode, "log": str(log)})
-        if completed.returncode:
-            write_new(out / "build-failure.json", {"source_sha": source, "steps": records})
-            raise RuntimeError(f"Binding build failed; complete log: {log}")
-    package = checkout / "python"
-    extensions = {str(p.relative_to(package)): sha(p) for p in package.rglob("*.so")}
-    if not extensions:
-        raise ValueError("No binding artifacts produced; compilation is not established")
+    target = target_for(args, recipe)
+    # One arm, one library (capi_arms.sh's plan: one compile, serial inside, one compiler thread). The compile slot
+    # gates it on macOS (the laptop's one-compiler rule); a rented box runs it directly.
+    slot = checkout / "tools/compile_slot.sh" if sys.platform == "darwin" else None
+    log = out / "build.log"
+    item = capi_ab_arm.build_arms({args.arm: recipe["selected_defines"]}, out / "lib", log, target=target,
+                                  mode="identical", cwd=checkout, slot=slot)[args.arm]
+    if item["status"] != "built":
+        write_new(out / "build-failure.json", {"source_sha": source, "build": item})
+        raise RuntimeError(f"Core library build failed; complete logs: {log}, {item['build_log']}")
     write_new(out / "artifact.json", {
         "id": args.id, "configuration": args.configuration, "arm": args.arm,
-        "mode": "identical", "vendor": args.vendor, "source_sha": source,
+        "mode": "identical", "vendor": args.vendor, "target_column": target, "source_sha": source,
         "defines": recipe["selected_defines"], "recipe_sha256": recipe["recipe_sha256"],
-        "manifest_sha256": recipe["manifest_sha256"],
-        "package": str(package), "extensions": extensions, "steps": records,
+        "manifest_sha256": recipe["manifest_sha256"], "source_root": str(checkout),
+        "library_dir": str(Path(item["path"]).parent), "library": item["library"],
+        "library_sha256": item["sha256"], "build": item,
         "status": "BUILD PROCESS COMPLETED; NO IDENTITY, QUALITY OR PERFORMANCE CLAIM",
     })
 
@@ -268,13 +270,20 @@ def run(args, recipe):
                        "mode": "identical", "manifest_sha256": recipe["manifest_sha256"]}.items():
         if art.get(key) != value:
             raise ValueError("Artifact mismatch: " + key)
-    package = Path(art["package"])
-    source_root = package.parent
-    for name, digest in art["extensions"].items():
-        if sha(package/name) != digest:
-            raise ValueError("Frozen binary changed")
-    sys.path.insert(0, str(package))
-    os.environ["MOJOLEARN_NUMERIC_MODE"] = "identical"
+    library_dir = Path(art["library_dir"])
+    source_root = Path(art["source_root"])
+    if sha(capi_ab_arm.library_path(library_dir, art["library"])) != art["library_sha256"]:
+        raise ValueError("Frozen core library changed")
+    # The arm's library through the shipped adapter, set before any harness imports it (one worker per arm)
+    for key, value in capi_ab_arm.arm_env(library_dir, base={}).items():
+        if key != "PYTHONPATH":
+            os.environ[key] = value
+    for key in ("MOJOLEARN_NUMERIC_MODE", "MOJOLEARN_VENDOR", "MOJOLEARN_TARGET_COLUMN"):
+        os.environ.pop(key, None)
+    sys.path.insert(0, str(capi_ab_arm.ADAPTER))
+    loaded = capi_ab_arm.loaded_library(mode="identical")
+    if Path(loaded["path"]).parent != library_dir.resolve() or loaded["sha256"] != art["library_sha256"]:
+        raise ValueError("The adapter loaded another core library than the frozen arm's: " + loaded["path"])
     # No worker thread caps are introduced. Record the worker's actual environment
     # and effective library pools; never infer utilization from visible CPU count.
     from threadpoolctl import threadpool_info
@@ -311,8 +320,8 @@ def run(args, recipe):
                 if runner.info.get("vendor_used") != w["runtime_vendor"]:
                     raise ValueError("Observed runtime vendor differs from the resolved recipe")
                 module_path = runner.info.get("module_path")
-                if not module_path or not Path(module_path).resolve().is_relative_to(package.resolve()):
-                    raise ValueError("Runner imported a package outside the frozen artifact")
+                if not module_path or not Path(module_path).resolve().is_relative_to(capi_ab_arm.ADAPTER.resolve()):
+                    raise ValueError("Runner imported another package than the shipped adapter")
                 params_module = load_harness("classical", source_root)
                 params_object = getattr(runner, "record", getattr(runner, "params_obj", getattr(runner, "params", None)))
                 actual_params = params_module.params_record(params_object)
@@ -378,7 +387,7 @@ def run(args, recipe):
                         "repeated_inference": repeated_inference,
                         "repeat_fit_scope": "same worker and runner; saved factory determines estimator lifetime"})
     write_new(args.output/("full-workload-result.json" if timed else "full-workload-capture.json"), {
-        "id": args.id, "configuration": args.configuration, "arm": args.arm, "artifact": art,
+        "id": args.id, "configuration": args.configuration, "arm": args.arm, "artifact": art, "loaded_library": loaded,
         "recipe_sha256": recipe["recipe_sha256"], "resources": resource_policy, "workloads": results,
         "qualification": "PENDING separate correctness/identity/quality admission; no opponent ratio",
         "default_enabled": False,

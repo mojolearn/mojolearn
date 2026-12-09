@@ -1,21 +1,50 @@
 #!/usr/bin/env python3
-"""Run a real-caller fixture in isolated packages from frozen verified A/B arms.
+"""Run a real-caller fixture, one process per arm, from frozen verified A/B arms.
 
 No builds, installs in the source tree, opponent reraces, or implicit GPU route.
-Frozen Apple build manifests must attest both FAST arms and exact defines. Every
-capture includes the loaded binding hash; a copied receipt cannot admit a run.
+Frozen Apple build manifests must attest both FAST arms and exact defines. Each
+arm is ONE core library (build_pair.py); its caller runs through the shipped
+adapter (mojolearn_capi) with MOJOLEARN_LIB_DIR = the arm's directory and
+MOJOLEARN_LIB_NAME = its library (tools/capi_ab_arm.py). Every capture includes
+the loaded library's hash; a copied receipt cannot admit a run.
+
+Rewritten 2026-12-08 (lane old-python-core r3 E): the old text copied the old
+package into an isolated directory per arm with the arm's binding, its
+prerequisite bindings and an identical "input transport" binding. The adapter
+and one core library replace all of it.
 """
 import argparse
 import hashlib
 import json
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
-from support import ROOT, apple_fast, card as load_card, caller
-sys.path.insert(0, str(ROOT / 'tools'))
-from fast_quality_rule import RULE, judge
+from support import ROOT, LIBRARY_MODE, apple_fast, card as load_card, caller
+import capi_ab_arm
+
+# The FAST quality rule (AGENTS.md, Andrew 2026-10-04), formerly tools/fast_quality_rule.py (deleted 2026-11 by
+# tools-prune as unreachable; this harness is its caller). PASS = no material drop against FAST main (arm A) AND
+# at least as good as the best opponent (when the fixture carries one). Every metric is lower-is-better; the noise
+# band of r is r + max(rtol * |r|, atol). A strict `B <= A` test is reported as `strict_le_info` only.
+RULE = 'fast-quality-v1: B within noise of A (no material drop) and <= best opponent within noise; strict B<=A info only'
+
+
+def band(ref, rtol, atol):
+    ref = float(ref)
+    return ref + max(rtol * abs(ref), atol)
+
+
+def judge(av, bv, rtol, atol, opponent=None):
+    av, bv = float(av), float(bv)
+    allowed = band(av, rtol, atol)
+    ok = bv == bv and bv <= allowed  # NaN never passes
+    out = dict(A=av, B=bv, allowed=allowed, rtol=rtol, atol=atol, ok=bool(ok), strict_le_info=bool(bv <= av))
+    if opponent is not None:
+        opp_allowed = band(opponent, rtol, atol)
+        out.update(opponent=float(opponent), opponent_allowed=opp_allowed, opponent_ok=bool(bv <= opp_allowed))
+        out['ok'] = bool(ok and out['opponent_ok'])
+    return out
 
 
 def sha(path):
@@ -39,17 +68,19 @@ def main():
     if card['status'].startswith('blocked_'):
         raise RuntimeError(card['blocker'])
     manifest = json.loads((args.arms / 'manifest.json').read_text())
-    assert manifest['source_sha'] == source and manifest['numeric_mode'] == 'fast'
+    assert manifest['source_sha'] == source and manifest['numeric_mode'] == LIBRARY_MODE
     defines = card.get('variants', {}).get(args.variant)
     if defines is None:
         assert args.variant == 'default'
         defines = card['candidate_defines']
     assert [token for token in manifest['defines_A'].split() if token != '-D'] == card.get('variant_baseline_defines', {}).get(args.variant, card['baseline_defines'])
     assert [token for token in manifest['defines_B'].split() if token != '-D'] == defines
-    hashes = {arm: sha(args.arms / (arm + '.so')) for arm in ('A', 'B')}
+    library = manifest['library']
+    libraries = {arm: args.arms / manifest['libraries'][arm] for arm in ('A', 'B')}
+    assert all(path == capi_ab_arm.library_path(args.arms / arm, library) for arm, path in libraries.items())
+    hashes = {arm: sha(path) for arm, path in libraries.items()}
     assert hashes == manifest['hashes']
-    binding = manifest['binding']
-    assert binding == card.get('variant_bindings', {}).get(args.variant, card['binding'])
+    assert manifest['binding'] == card.get('variant_bindings', {}).get(args.variant, card['binding'])
     args.output.mkdir(parents=True, exist_ok=False)
     # Independent structural/gradient gates run before measured public calls.
     required=card.get('variant_native_checks',{}).get(args.variant,card.get('native_checks',[]))
@@ -57,35 +88,17 @@ def main():
     for check in required:
         receipt=manifest['native_checks'][check['name']]
         binary=args.arms/check['name']
-        assert receipt['source_sha']==source and receipt['numeric_mode']=='fast' and receipt['vendor']=='apple'
+        assert receipt['source_sha']==source and receipt['numeric_mode']==LIBRARY_MODE and receipt['vendor']=='apple'
         assert receipt['defines']==defines and receipt['sha256']==sha(binary)
         with (args.output/(check['name']+'.log')).open('x') as stream:
-            outcome=subprocess.run([str(binary.resolve())],cwd=ROOT,env=dict(os.environ,MOJOLEARN_NUMERIC_MODE='fast',MOJOLEARN_VENDOR='apple'),stdout=stream,stderr=subprocess.STDOUT)
+            outcome=subprocess.run([str(binary.resolve())],cwd=ROOT,stdout=stream,stderr=subprocess.STDOUT)
         if outcome.returncode:raise RuntimeError('independent prerequisite failed rc='+str(outcome.returncode)+'; '+str(args.output/(check['name']+'.log')))
     records = {}
+    # One process per arm, serial: only one arm uses the owned GPU at a time (a timing harness, serial by design).
     for arm in ('A', 'B'):
-        package = args.output / arm / 'package' / 'mojolearn'
-        shutil.copytree(ROOT / 'bindings/mojolearn', package, ignore=shutil.ignore_patterns('*.so', '__pycache__'))
-        # Only enumerated FAST prerequisites and the sole IDENTICAL core
-        # input-transport helper may enter this isolated package.
-        prerequisites = manifest['dependencies']
-        expected=card.get('variant_prerequisite_bindings',{}).get(args.variant,card.get('prerequisite_bindings',['core']))
-        names={'_mojolearn.so' if item=='core' else '_mojolearn_'+item+'.so' for item in expected}
-        assert set(prerequisites)==names|{'identical/_mojolearn.so'}
-        for name, receipt in prerequisites.items():
-            path = args.arms / 'dependencies' / name
-            assert receipt['source_sha'] == source and receipt['defines']==[]
-            assert receipt['vendor'] == 'apple' and receipt['target_column']=='apple' and receipt['sha256'] == sha(path)
-            if name=='identical/_mojolearn.so':
-                assert receipt['numeric_mode']=='identical' and receipt['role']=='input_transport_helpers'
-            else:
-                assert receipt['numeric_mode']=='fast' and name in names
-            destination=package/name
-            destination.parent.mkdir(parents=True,exist_ok=True)
-            shutil.copy2(path,destination)
-        shutil.copy2(args.arms / (arm + '.so'), package / ('_mojolearn.so' if binding == 'core' else '_mojolearn_' + binding + '.so'))
-        env = dict(os.environ, PYTHONPATH=str(package.parent), MOJOLEARN_NUMERIC_MODE='fast',
-                   MOJOLEARN_VENDOR='apple', OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1')
+        env = capi_ab_arm.arm_env(libraries[arm].parent, pythonpath=[ROOT / 'tools'])
+        assert env['MOJOLEARN_LIB_NAME'] == library
+        env.update(OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1')
         output = args.output / (arm + '.json')
         command = [sys.executable, str(caller(args.idea, card.get('variant_callers', {}).get(args.variant, 'caller.py'))),
                    '--arm', arm, '--variant', args.variant, '--output', str(output)]
@@ -96,7 +109,6 @@ def main():
         packet = json.loads(output.read_text())
         assert packet['source_sha'] == source and packet['arm'] == arm
         assert packet['binding']['sha256'] == hashes[arm]
-        packet['prerequisite_hashes'] = prerequisites
         records[arm] = packet
     A, B = records['A'], records['B']
     assert set(A['cases']) == set(B['cases']) and A['cases']

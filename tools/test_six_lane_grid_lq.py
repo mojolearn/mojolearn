@@ -104,12 +104,13 @@ class RenderTests(unittest.TestCase):
         k = [l for l in lines if '.P005.bb ' in l][0]
         self.assertEqual(k, 'lq add nv CMD main %s.P005.bb MOJOLEARN_GRID_TAG=%s.P005.bb MOJOLEARN_BUILD_DEFINES=MOJOLEARN_F=1 '
                             '.pixi/envs/default/bin/python tools/six_lane_grid_bb.py --tag %s.P005.bb --vendor nvidia '
-                            '--race classical:kmeans:taxi BUILDS=build,build_x_linear' % (rid, rid, rid))
-        self.assertIn('--race trees:rf:taxi BUILDS=', [l for l in lines if '.P007.bb ' in l][0])
+                            '--race classical:kmeans:taxi' % (rid, rid, rid))
+        # no BUILDS= (2026-12-08): the arm is the core C library built from MOJOLEARN_BUILD_DEFINES
+        self.assertTrue([l for l in lines if '.P007.bb ' in l][0].endswith('--race trees:rf:taxi'))
         p1 = [l for l in lines if '.P001 ' in l][0]
         self.assertIn('lq add nv RACE main lasso-cv@taxi,ridge-cv@istella,ridge-cv@taxi PAIRS', p1)
         self.assertIn('MOJOLEARN_BUILD_DEFINES=MOJOLEARN_A=1,MOJOLEARN_B=2', p1)
-        self.assertIn('BUILDS=build,build_x_linear', p1)
+        self.assertNotIn('BUILDS=', p1)
         p2 = [l for l in lines if '.P002 ' in l][0]
         self.assertIn('RACE main ridge-cv istella,taxi MOJOLEARN_GRID_TAG=', p2)
         self.assertTrue(p2.split()[7].startswith('MOJOLEARN_GRID_TAG=' + G.run_id_of(self.d)))
@@ -816,16 +817,15 @@ class NeuralWorkloadTests(unittest.TestCase):
         # the dataset is the board's (bench_board_neural DATA_OF), never one the plan or the runner invents
         self.assertIn('--race neural:mamba1-forward:gaussian', m1)
         self.assertIn('--pip sklearn=scikit-learn==1.7.2,torch=torch', m1)  # the Mamba conductor imports torch
-        self.assertIn('BUILDS=build,build_mamba', m1)
+        self.assertNotIn('BUILDS=', m1)  # the arm is the core C library (tools/ops/capi_arms.sh), 2026-12-08
         self.assertTrue(m1.endswith('PREBUILT=/root/grid-prebuilt'))
         mlp = [l for l in lines if ' gtestr1n.P011.bb ' in l][0]
         self.assertIn('--race neural:mlp-train-step:gaussian', mlp)
-        # the plan's bindings only: the extra linalg binding of the real mlp-train-step row left with SmallMLPTrainer
-        self.assertIn('BUILDS=build,build_training', mlp)
+        self.assertNotIn('BUILDS=', mlp)
         self.assertNotIn('--pip', mlp)
         b = [l for l in lines if '.C00' in l]
-        self.assertEqual(len(b), 6)  # two incumbent groups (binding sets mamba / training) x 3 repeats
-        self.assertTrue(any('build_training' in l and '--race neural:mlp-train-step:gaussian' in l for l in b))
+        self.assertEqual(len(b), 6)  # two incumbent groups (the plan's binding sets mamba / training) x 3 repeats
+        self.assertTrue(any('--race neural:mlp-train-step:gaussian' in l for l in b))
         self.assertTrue(all('MOJOLEARN_BUILD_DEFINES' not in l for l in b))
         self.assertTrue(all(l.split()[5].startswith('gtestr1n.') for l in lines))  # new tags: the fed ledger skips none
         self.assertTrue(G.workload_selected('neural:gemm', ['neural:gemm']))

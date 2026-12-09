@@ -1,0 +1,1272 @@
+{
+  "source": "lane old-python-core r3 G (2026-12-08): the public submodules each name is also importable from (besides the top level), moved from the old Python package's layout (bindings/mojolearn: __init__.py _LAZY_NAMES, the module files' __all__, _sklearn_modules.py LAYOUT), which tools/ops/gen_member_schema.py read until then. An estimator's own \"modules\" wins; a top-level function is laid out in each listed submodule that has no function of that dotted path.",
+  "modules": {
+    "ARDRegression": [
+      "linear_model"
+    ],
+    "AalenJohansenFitter": [
+      "survx"
+    ],
+    "AdaBoostClassifier": [
+      "ensemble"
+    ],
+    "AdaBoostRegressor": [
+      "ensemble"
+    ],
+    "Adam": [
+      "training"
+    ],
+    "AdamW": [
+      "training"
+    ],
+    "AdditiveChi2Sampler": [
+      "co_occurrence",
+      "connected_components",
+      "fingerprint_distances",
+      "fingerprint_kneighbors",
+      "fingerprint_radius_neighbors_graph",
+      "kernel_approximation",
+      "minmax_similarity",
+      "nhood_enrichment",
+      "ripley",
+      "shared_neighbors_graph",
+      "spatial_autocorr",
+      "spatial_neighbors",
+      "tanimoto_similarity"
+    ],
+    "AffinityPropagation": [
+      "cluster"
+    ],
+    "AgglomerativeClustering": [
+      "cluster"
+    ],
+    "BaggingClassifier": [
+      "ensemble"
+    ],
+    "BaggingRegressor": [
+      "ensemble"
+    ],
+    "BatchFeed": [
+      "cross_vendor"
+    ],
+    "BatchSource": [
+      "ops"
+    ],
+    "BayesianGaussianMixture": [
+      "mixture"
+    ],
+    "BayesianRidge": [
+      "linear_model"
+    ],
+    "BearingsOnly": [
+      "seqmc"
+    ],
+    "BernoulliNB": [
+      "naive_bayes"
+    ],
+    "Binarizer": [
+      "preprocessing"
+    ],
+    "BisectingKMeans": [
+      "cluster"
+    ],
+    "ByteLanguageModelConfig": [
+      "language_model"
+    ],
+    "CCA": [
+      "cross_decomposition"
+    ],
+    "CagraIndex": [
+      "knn_graph",
+      "neighbors_graph",
+      "refine"
+    ],
+    "CalibratedClassifierCV": [
+      "calibration"
+    ],
+    "CategoricalHMM": [
+      "seqmc"
+    ],
+    "CategoricalNB": [
+      "naive_bayes"
+    ],
+    "CausalLM": [
+      "models"
+    ],
+    "CausalLMState": [
+      "models"
+    ],
+    "CauseSpecificCoxFitter": [
+      "survx"
+    ],
+    "Checkpoint": [
+      "models"
+    ],
+    "Cholesky": [
+      "linalg"
+    ],
+    "ClassicalMDS": [
+      "manifold"
+    ],
+    "ClaytonCopula": [
+      "mcrisk"
+    ],
+    "ComplementNB": [
+      "naive_bayes"
+    ],
+    "ConformalizedQuantileRegressor": [
+      "conformal"
+    ],
+    "ConstantKernel": [
+      "gaussian_process"
+    ],
+    "ConstantLR": [
+      "training"
+    ],
+    "Coordinator": [
+      "cross_vendor"
+    ],
+    "CrossConformalRegressor": [
+      "conformal"
+    ],
+    "DBSCAN": [
+      "cluster",
+      "density"
+    ],
+    "DecisionTreeClassifier": [
+      "tree"
+    ],
+    "DecisionTreeRegressor": [
+      "tree"
+    ],
+    "DictionaryLearning": [
+      "decomposition"
+    ],
+    "DiffusionMap": [
+      "manifold"
+    ],
+    "ElasticNet": [
+      "linear_model"
+    ],
+    "ElasticNetCV": [
+      "linear_model"
+    ],
+    "EllipticEnvelope": [
+      "covariance"
+    ],
+    "Embedding": [
+      "embedding"
+    ],
+    "ExperimentalTwoLevelFeatureFreq": [
+      "ensemble"
+    ],
+    "ExponentialAFTFitter": [
+      "survx"
+    ],
+    "ExtendedKalmanFilter": [
+      "statespace"
+    ],
+    "ExtraTreesClassifier": [
+      "ensemble",
+      "extratrees"
+    ],
+    "ExtraTreesRegressor": [
+      "ensemble",
+      "extratrees"
+    ],
+    "FactorAnalysis": [
+      "decomposition"
+    ],
+    "FastICA": [
+      "decomposition"
+    ],
+    "FineGrayFitter": [
+      "survx"
+    ],
+    "FrankCopula": [
+      "mcrisk"
+    ],
+    "GEE": [
+      "mixedmodels"
+    ],
+    "GammaRegressor": [
+      "linear_model"
+    ],
+    "GaussianCopula": [
+      "mcrisk"
+    ],
+    "GaussianHMM": [
+      "seqmc"
+    ],
+    "GaussianMixture": [
+      "mixture"
+    ],
+    "GaussianNB": [
+      "naive_bayes"
+    ],
+    "GaussianProcessClassifier": [
+      "gaussian_process"
+    ],
+    "GaussianProcessRegressor": [
+      "gaussian_process"
+    ],
+    "GaussianRandomProjection": [
+      "random_projection"
+    ],
+    "GenerationStream": [
+      "models"
+    ],
+    "Generator": [
+      "training"
+    ],
+    "GradientBoosting": [
+      "ensemble"
+    ],
+    "GradientBoostingClassifier": [
+      "ensemble"
+    ],
+    "GradientBoostingRegressor": [
+      "ensemble"
+    ],
+    "GridSearchCV": [
+      "model_selection"
+    ],
+    "GroupKFold": [
+      "model_selection"
+    ],
+    "GroupShuffleSplit": [
+      "model_selection"
+    ],
+    "GumbelCopula": [
+      "mcrisk"
+    ],
+    "HDBSCAN": [
+      "cluster",
+      "hdbscan"
+    ],
+    "HFConfig": [
+      "models"
+    ],
+    "HMC": [
+      "bayes"
+    ],
+    "Halton": [
+      "randstreams"
+    ],
+    "HierarchicalNormalModel": [
+      "bayes"
+    ],
+    "HuberRegressor": [
+      "linear_model"
+    ],
+    "IVFPQIndex": [
+      "knn_graph",
+      "neighbors_graph",
+      "refine"
+    ],
+    "IVFRaBitQIndex": [
+      "knn_graph",
+      "neighbors_graph",
+      "refine"
+    ],
+    "IVFSQIndex": [
+      "knn_graph",
+      "neighbors_graph",
+      "refine"
+    ],
+    "IncrementalPCA": [
+      "decomposition"
+    ],
+    "InverseRealSHT": [
+      "fft"
+    ],
+    "InverseRealVectorSHT": [
+      "fft"
+    ],
+    "IsolationForest": [
+      "ensemble"
+    ],
+    "Isomap": [
+      "manifold"
+    ],
+    "IsotonicRegression": [
+      "isotonic"
+    ],
+    "IterativeImputer": [
+      "impute"
+    ],
+    "KBinsDiscretizer": [
+      "preprocessing"
+    ],
+    "KFold": [
+      "model_selection"
+    ],
+    "KMeans": [
+      "cluster"
+    ],
+    "KNNImputer": [
+      "co_occurrence",
+      "connected_components",
+      "fingerprint_distances",
+      "fingerprint_kneighbors",
+      "fingerprint_radius_neighbors_graph",
+      "impute",
+      "minmax_similarity",
+      "nhood_enrichment",
+      "ripley",
+      "shared_neighbors_graph",
+      "spatial_autocorr",
+      "spatial_neighbors",
+      "tanimoto_similarity"
+    ],
+    "KNeighborsClassifier": [
+      "neighbors"
+    ],
+    "KNeighborsRegressor": [
+      "neighbors"
+    ],
+    "KalmanFilter": [
+      "statespace"
+    ],
+    "KernelDensity": [
+      "density",
+      "neighbors"
+    ],
+    "KernelPCA": [
+      "co_occurrence",
+      "connected_components",
+      "decomposition",
+      "fingerprint_distances",
+      "fingerprint_kneighbors",
+      "fingerprint_radius_neighbors_graph",
+      "minmax_similarity",
+      "nhood_enrichment",
+      "ripley",
+      "shared_neighbors_graph",
+      "spatial_autocorr",
+      "spatial_neighbors",
+      "tanimoto_similarity"
+    ],
+    "KernelRidge": [
+      "kernel_methods",
+      "kernel_ridge"
+    ],
+    "LabelBinarizer": [
+      "preprocessing"
+    ],
+    "LabelEncoder": [
+      "preprocessing"
+    ],
+    "LabelPropagation": [
+      "co_occurrence",
+      "connected_components",
+      "fingerprint_distances",
+      "fingerprint_kneighbors",
+      "fingerprint_radius_neighbors_graph",
+      "minmax_similarity",
+      "nhood_enrichment",
+      "ripley",
+      "semi_supervised",
+      "shared_neighbors_graph",
+      "spatial_autocorr",
+      "spatial_neighbors",
+      "tanimoto_similarity"
+    ],
+    "LabelSpreading": [
+      "co_occurrence",
+      "connected_components",
+      "fingerprint_distances",
+      "fingerprint_kneighbors",
+      "fingerprint_radius_neighbors_graph",
+      "minmax_similarity",
+      "nhood_enrichment",
+      "ripley",
+      "semi_supervised",
+      "shared_neighbors_graph",
+      "spatial_autocorr",
+      "spatial_neighbors",
+      "tanimoto_similarity"
+    ],
+    "LanguageModelInference": [
+      "language_model"
+    ],
+    "Lars": [
+      "linear_model"
+    ],
+    "Lasso": [
+      "linear_model"
+    ],
+    "LassoCV": [
+      "linear_model"
+    ],
+    "LassoLars": [
+      "linear_model"
+    ],
+    "LatentDirichletAllocation": [
+      "decomposition"
+    ],
+    "LearningRateTable": [
+      "cross_vendor"
+    ],
+    "LeaveOneGroupOut": [
+      "model_selection"
+    ],
+    "LeaveOneOut": [
+      "model_selection"
+    ],
+    "LeavePGroupsOut": [
+      "model_selection"
+    ],
+    "LeavePOut": [
+      "model_selection"
+    ],
+    "Leiden": [
+      "co_occurrence",
+      "connected_components",
+      "fingerprint_distances",
+      "fingerprint_kneighbors",
+      "fingerprint_radius_neighbors_graph",
+      "minmax_similarity",
+      "nhood_enrichment",
+      "ripley",
+      "shared_neighbors_graph",
+      "spatial_autocorr",
+      "spatial_neighbors",
+      "tanimoto_similarity"
+    ],
+    "LinearDiscriminantAnalysis": [
+      "discriminant_analysis"
+    ],
+    "LinearGauss": [
+      "seqmc"
+    ],
+    "LinearRegression": [
+      "linear_model"
+    ],
+    "LinearRegressionModel": [
+      "bayes"
+    ],
+    "LinearSVC": [
+      "svm"
+    ],
+    "LinearSVR": [
+      "svm"
+    ],
+    "LocalOutlierFactor": [
+      "co_occurrence",
+      "connected_components",
+      "fingerprint_distances",
+      "fingerprint_kneighbors",
+      "fingerprint_radius_neighbors_graph",
+      "minmax_similarity",
+      "neighbors",
+      "nhood_enrichment",
+      "ripley",
+      "shared_neighbors_graph",
+      "spatial_autocorr",
+      "spatial_neighbors",
+      "tanimoto_similarity"
+    ],
+    "LocallyLinearEmbedding": [
+      "manifold"
+    ],
+    "LogLogisticAFTFitter": [
+      "survx"
+    ],
+    "LogNormalAFTFitter": [
+      "survx"
+    ],
+    "LogisticRegression": [
+      "linear_model"
+    ],
+    "LogisticRegressionCV": [
+      "linear_model"
+    ],
+    "LogisticRegressionModel": [
+      "bayes"
+    ],
+    "Louvain": [
+      "co_occurrence",
+      "connected_components",
+      "fingerprint_distances",
+      "fingerprint_kneighbors",
+      "fingerprint_radius_neighbors_graph",
+      "minmax_similarity",
+      "nhood_enrichment",
+      "ripley",
+      "shared_neighbors_graph",
+      "spatial_autocorr",
+      "spatial_neighbors",
+      "tanimoto_similarity"
+    ],
+    "MCMC": [
+      "bayes"
+    ],
+    "MDS": [
+      "manifold"
+    ],
+    "MLPClassifier": [
+      "neural_network"
+    ],
+    "MLPRegressor": [
+      "neural_network"
+    ],
+    "MVLinearGauss": [
+      "seqmc"
+    ],
+    "Mamba1Block": [
+      "mamba"
+    ],
+    "Mamba1DecodeSession": [
+      "mamba"
+    ],
+    "Mamba1State": [
+      "mamba"
+    ],
+    "Mamba2Block": [
+      "mamba"
+    ],
+    "Mamba2DecodeSession": [
+      "mamba"
+    ],
+    "Mamba2State": [
+      "mamba"
+    ],
+    "Mamba3Block": [
+      "mamba"
+    ],
+    "Mamba3DecodeSession": [
+      "mamba"
+    ],
+    "Mamba3State": [
+      "mamba"
+    ],
+    "Matern": [
+      "gaussian_process"
+    ],
+    "MaxAbsScaler": [
+      "preprocessing"
+    ],
+    "MeanShift": [
+      "cluster"
+    ],
+    "MinCovDet": [
+      "covariance"
+    ],
+    "MinMaxKernel": [
+      "gaussian_process"
+    ],
+    "MinMaxScaler": [
+      "preprocessing"
+    ],
+    "MiniBatchDictionaryLearning": [
+      "decomposition"
+    ],
+    "MiniBatchKMeans": [
+      "cluster"
+    ],
+    "MiniBatchSparsePCA": [
+      "decomposition"
+    ],
+    "MixedGLM": [
+      "mixedmodels"
+    ],
+    "MixedLM": [
+      "mixedmodels"
+    ],
+    "ModelPlan": [
+      "models"
+    ],
+    "MultiLabelBinarizer": [
+      "preprocessing"
+    ],
+    "MultiOutputClassifier": [
+      "multioutput"
+    ],
+    "MultiOutputRegressor": [
+      "multioutput"
+    ],
+    "MultinomialNB": [
+      "naive_bayes"
+    ],
+    "MultivariateNormalModel": [
+      "bayes"
+    ],
+    "NMF": [
+      "decomposition"
+    ],
+    "NUTS": [
+      "bayes"
+    ],
+    "NearestCentroid": [
+      "co_occurrence",
+      "connected_components",
+      "fingerprint_distances",
+      "fingerprint_kneighbors",
+      "fingerprint_radius_neighbors_graph",
+      "minmax_similarity",
+      "neighbors",
+      "nhood_enrichment",
+      "ripley",
+      "shared_neighbors_graph",
+      "spatial_autocorr",
+      "spatial_neighbors",
+      "tanimoto_similarity"
+    ],
+    "NearestNeighbors": [
+      "neighbors"
+    ],
+    "NonlinearMixedEffects": [
+      "pharmacometrics"
+    ],
+    "Normalizer": [
+      "preprocessing"
+    ],
+    "Nystroem": [
+      "kernel_approximation",
+      "kernel_methods"
+    ],
+    "OPTICS": [
+      "cluster"
+    ],
+    "OneClassSVM": [
+      "co_occurrence",
+      "connected_components",
+      "fingerprint_distances",
+      "fingerprint_kneighbors",
+      "fingerprint_radius_neighbors_graph",
+      "minmax_similarity",
+      "nhood_enrichment",
+      "ripley",
+      "shared_neighbors_graph",
+      "spatial_autocorr",
+      "spatial_neighbors",
+      "svm",
+      "tanimoto_similarity"
+    ],
+    "OneHotEncoder": [
+      "preprocessing"
+    ],
+    "OneVsRestClassifier": [
+      "multiclass"
+    ],
+    "OrderedRMSE": [
+      "ensemble"
+    ],
+    "OrdinalEncoder": [
+      "preprocessing"
+    ],
+    "OrdinaryKriging": [
+      "geostat"
+    ],
+    "OrdinaryKriging3D": [
+      "geostat"
+    ],
+    "PAGA": [
+      "co_occurrence",
+      "connected_components",
+      "fingerprint_distances",
+      "fingerprint_kneighbors",
+      "fingerprint_radius_neighbors_graph",
+      "minmax_similarity",
+      "nhood_enrichment",
+      "ripley",
+      "shared_neighbors_graph",
+      "spatial_autocorr",
+      "spatial_neighbors",
+      "tanimoto_similarity"
+    ],
+    "PCA": [
+      "decomposition"
+    ],
+    "PLSCanonical": [
+      "cross_decomposition"
+    ],
+    "PLSRegression": [
+      "cross_decomposition"
+    ],
+    "PageRank": [
+      "co_occurrence",
+      "connected_components",
+      "fingerprint_distances",
+      "fingerprint_kneighbors",
+      "fingerprint_radius_neighbors_graph",
+      "minmax_similarity",
+      "nhood_enrichment",
+      "ripley",
+      "shared_neighbors_graph",
+      "spatial_autocorr",
+      "spatial_neighbors",
+      "tanimoto_similarity"
+    ],
+    "ParallelByteLanguageModelTrainer": [
+      "parallel_training"
+    ],
+    "ParallelCausalLM": [
+      "models"
+    ],
+    "ParameterGrid": [
+      "model_selection"
+    ],
+    "ParameterSampler": [
+      "model_selection"
+    ],
+    "ParticleFilter": [
+      "seqmc"
+    ],
+    "PassiveAggressiveClassifier": [
+      "linear_model"
+    ],
+    "PassiveAggressiveRegressor": [
+      "linear_model"
+    ],
+    "Perceptron": [
+      "linear_model"
+    ],
+    "PhenoGraph": [
+      "co_occurrence",
+      "connected_components",
+      "fingerprint_distances",
+      "fingerprint_kneighbors",
+      "fingerprint_radius_neighbors_graph",
+      "minmax_similarity",
+      "nhood_enrichment",
+      "ripley",
+      "shared_neighbors_graph",
+      "spatial_autocorr",
+      "spatial_neighbors",
+      "tanimoto_similarity"
+    ],
+    "PoissonRegressor": [
+      "linear_model"
+    ],
+    "PolynomialCountSketch": [
+      "co_occurrence",
+      "connected_components",
+      "fingerprint_distances",
+      "fingerprint_kneighbors",
+      "fingerprint_radius_neighbors_graph",
+      "kernel_approximation",
+      "minmax_similarity",
+      "nhood_enrichment",
+      "ripley",
+      "shared_neighbors_graph",
+      "spatial_autocorr",
+      "spatial_neighbors",
+      "tanimoto_similarity"
+    ],
+    "PolynomialFeatures": [
+      "preprocessing"
+    ],
+    "PowerTransformer": [
+      "preprocessing"
+    ],
+    "PredefinedSplit": [
+      "model_selection"
+    ],
+    "Program": [
+      "ops"
+    ],
+    "QNRegressor": [
+      "linear_model"
+    ],
+    "QuadraticDiscriminantAnalysis": [
+      "discriminant_analysis"
+    ],
+    "QuantileRegressor": [
+      "linear_model"
+    ],
+    "QuantileTransformer": [
+      "preprocessing"
+    ],
+    "RBF": [
+      "gaussian_process"
+    ],
+    "RBFSampler": [
+      "kernel_approximation",
+      "kernel_methods"
+    ],
+    "RFE": [
+      "feature_selection"
+    ],
+    "RadiusNeighbors": [
+      "neighbors"
+    ],
+    "RadiusNeighborsClassifier": [
+      "neighbors"
+    ],
+    "RadiusNeighborsRegressor": [
+      "neighbors"
+    ],
+    "RandomForestClassifier": [
+      "ensemble",
+      "randomforest"
+    ],
+    "RandomForestRegressor": [
+      "ensemble",
+      "randomforest"
+    ],
+    "RandomStream": [
+      "randstreams"
+    ],
+    "RandomSurvivalForest": [
+      "survx"
+    ],
+    "RandomTreesEmbedding": [
+      "ensemble"
+    ],
+    "RandomWalkMetropolis": [
+      "bayes"
+    ],
+    "RandomizedSearchCV": [
+      "model_selection"
+    ],
+    "RealSHT": [
+      "fft"
+    ],
+    "RealVectorSHT": [
+      "fft"
+    ],
+    "RepeatedKFold": [
+      "model_selection"
+    ],
+    "RepeatedStratifiedKFold": [
+      "model_selection"
+    ],
+    "Ridge": [
+      "linear_model"
+    ],
+    "RidgeCV": [
+      "linear_model"
+    ],
+    "RidgeClassifier": [
+      "linear_model"
+    ],
+    "RobustScaler": [
+      "preprocessing"
+    ],
+    "SGD": [
+      "training"
+    ],
+    "SGDClassifier": [
+      "linear_model"
+    ],
+    "SGDOneClassSVM": [
+      "linear_model"
+    ],
+    "SGDRegressor": [
+      "linear_model"
+    ],
+    "SVC": [
+      "svm"
+    ],
+    "SVGP": [
+      "co_occurrence",
+      "connected_components",
+      "fingerprint_distances",
+      "fingerprint_kneighbors",
+      "fingerprint_radius_neighbors_graph",
+      "minmax_similarity",
+      "nhood_enrichment",
+      "ripley",
+      "shared_neighbors_graph",
+      "spatial_autocorr",
+      "spatial_neighbors",
+      "tanimoto_similarity"
+    ],
+    "SVR": [
+      "svm"
+    ],
+    "SafetensorsFile": [
+      "models"
+    ],
+    "SelectKBest": [
+      "feature_selection"
+    ],
+    "Session": [
+      "ops"
+    ],
+    "ShuffleSplit": [
+      "model_selection"
+    ],
+    "SimpleImputer": [
+      "impute"
+    ],
+    "SimpleKriging": [
+      "geostat"
+    ],
+    "SkewedChi2Sampler": [
+      "co_occurrence",
+      "connected_components",
+      "fingerprint_distances",
+      "fingerprint_kneighbors",
+      "fingerprint_radius_neighbors_graph",
+      "kernel_approximation",
+      "minmax_similarity",
+      "nhood_enrichment",
+      "ripley",
+      "shared_neighbors_graph",
+      "spatial_autocorr",
+      "spatial_neighbors",
+      "tanimoto_similarity"
+    ],
+    "SmallByteLanguageModelTrainer": [
+      "language_model"
+    ],
+    "Sobol": [
+      "randstreams"
+    ],
+    "SparseCoder": [
+      "decomposition"
+    ],
+    "SparsePCA": [
+      "decomposition"
+    ],
+    "SparseRandomProjection": [
+      "random_projection"
+    ],
+    "SpectralClustering": [
+      "cluster"
+    ],
+    "SpectralEmbedding": [
+      "manifold"
+    ],
+    "SplineTransformer": [
+      "preprocessing"
+    ],
+    "SplitConformalClassifier": [
+      "conformal"
+    ],
+    "SplitConformalRegressor": [
+      "conformal"
+    ],
+    "StackingClassifier": [
+      "ensemble"
+    ],
+    "StackingRegressor": [
+      "ensemble"
+    ],
+    "StandardScaler": [
+      "preprocessing"
+    ],
+    "StochVol": [
+      "seqmc"
+    ],
+    "StratifiedGroupKFold": [
+      "model_selection"
+    ],
+    "StratifiedKFold": [
+      "model_selection"
+    ],
+    "StratifiedShuffleSplit": [
+      "model_selection"
+    ],
+    "StudentTCopula": [
+      "mcrisk"
+    ],
+    "TSNE": [
+      "knn_graph",
+      "manifold",
+      "neighbors_graph",
+      "refine"
+    ],
+    "TanimotoKernel": [
+      "gaussian_process"
+    ],
+    "TargetEncoder": [
+      "preprocessing"
+    ],
+    "TimeSeriesSplit": [
+      "model_selection"
+    ],
+    "Tokenizer": [
+      "models"
+    ],
+    "TransformerBlock": [
+      "transformer"
+    ],
+    "TransformerDecodeSession": [
+      "transformer"
+    ],
+    "TransformerState": [
+      "transformer"
+    ],
+    "TruncatedSVD": [
+      "decomposition"
+    ],
+    "TweedieRegressor": [
+      "linear_model"
+    ],
+    "UMAP": [
+      "manifold",
+      "umap"
+    ],
+    "UniversalKriging": [
+      "geostat"
+    ],
+    "UnobservedComponents": [
+      "statespace"
+    ],
+    "UnscentedKalmanFilter": [
+      "statespace"
+    ],
+    "UserModel": [
+      "bayes"
+    ],
+    "UserObjective": [
+      "optimize"
+    ],
+    "UserStateSpace": [
+      "seqmc"
+    ],
+    "VarianceThreshold": [
+      "feature_selection"
+    ],
+    "VariogramModel": [
+      "geostat"
+    ],
+    "VotingClassifier": [
+      "ensemble"
+    ],
+    "VotingRegressor": [
+      "ensemble"
+    ],
+    "WarmupCosineLR": [
+      "training"
+    ],
+    "WarmupLinearLR": [
+      "training"
+    ],
+    "WeibullAFTFitter": [
+      "survx"
+    ],
+    "WhiteKernel": [
+      "gaussian_process"
+    ],
+    "Worker": [
+      "cross_vendor"
+    ],
+    "chi2": [
+      "feature_selection"
+    ],
+    "clip_grad_norm_": [
+      "training"
+    ],
+    "co_occurrence": [
+      "co_occurrence",
+      "connected_components",
+      "fingerprint_distances",
+      "fingerprint_kneighbors",
+      "fingerprint_radius_neighbors_graph",
+      "minmax_similarity",
+      "nhood_enrichment",
+      "ripley",
+      "shared_neighbors_graph",
+      "spatial_autocorr",
+      "spatial_neighbors",
+      "tanimoto_similarity"
+    ],
+    "connected_components": [
+      "co_occurrence",
+      "connected_components",
+      "fingerprint_distances",
+      "fingerprint_kneighbors",
+      "fingerprint_radius_neighbors_graph",
+      "minmax_similarity",
+      "nhood_enrichment",
+      "ripley",
+      "shared_neighbors_graph",
+      "spatial_autocorr",
+      "spatial_neighbors",
+      "tanimoto_similarity"
+    ],
+    "cross_entropy": [
+      "training"
+    ],
+    "cross_val_score": [
+      "model_selection"
+    ],
+    "f_classif": [
+      "feature_selection"
+    ],
+    "f_regression": [
+      "feature_selection"
+    ],
+    "fingerprint_distances": [
+      "co_occurrence",
+      "connected_components",
+      "fingerprint_distances",
+      "fingerprint_kneighbors",
+      "fingerprint_radius_neighbors_graph",
+      "minmax_similarity",
+      "nhood_enrichment",
+      "ripley",
+      "shared_neighbors_graph",
+      "spatial_autocorr",
+      "spatial_neighbors",
+      "tanimoto_similarity"
+    ],
+    "fingerprint_kneighbors": [
+      "co_occurrence",
+      "connected_components",
+      "fingerprint_distances",
+      "fingerprint_kneighbors",
+      "fingerprint_radius_neighbors_graph",
+      "minmax_similarity",
+      "nhood_enrichment",
+      "ripley",
+      "shared_neighbors_graph",
+      "spatial_autocorr",
+      "spatial_neighbors",
+      "tanimoto_similarity"
+    ],
+    "fingerprint_radius_neighbors_graph": [
+      "co_occurrence",
+      "connected_components",
+      "fingerprint_distances",
+      "fingerprint_kneighbors",
+      "fingerprint_radius_neighbors_graph",
+      "minmax_similarity",
+      "nhood_enrichment",
+      "ripley",
+      "shared_neighbors_graph",
+      "spatial_autocorr",
+      "spatial_neighbors",
+      "tanimoto_similarity"
+    ],
+    "import_model": [
+      "importers"
+    ],
+    "knn_graph": [
+      "knn_graph",
+      "neighbors_graph",
+      "refine"
+    ],
+    "make_scorer": [
+      "model_selection"
+    ],
+    "minmax_similarity": [
+      "co_occurrence",
+      "connected_components",
+      "fingerprint_distances",
+      "fingerprint_kneighbors",
+      "fingerprint_radius_neighbors_graph",
+      "minmax_similarity",
+      "nhood_enrichment",
+      "ripley",
+      "shared_neighbors_graph",
+      "spatial_autocorr",
+      "spatial_neighbors",
+      "tanimoto_similarity"
+    ],
+    "mutual_info_classif": [
+      "feature_selection"
+    ],
+    "mutual_info_regression": [
+      "feature_selection"
+    ],
+    "neighbors_graph": [
+      "knn_graph",
+      "neighbors_graph",
+      "refine"
+    ],
+    "nhood_enrichment": [
+      "co_occurrence",
+      "connected_components",
+      "fingerprint_distances",
+      "fingerprint_kneighbors",
+      "fingerprint_radius_neighbors_graph",
+      "minmax_similarity",
+      "nhood_enrichment",
+      "ripley",
+      "shared_neighbors_graph",
+      "spatial_autocorr",
+      "spatial_neighbors",
+      "tanimoto_similarity"
+    ],
+    "r_regression": [
+      "feature_selection"
+    ],
+    "refine": [
+      "knn_graph",
+      "neighbors_graph",
+      "refine"
+    ],
+    "ripley": [
+      "co_occurrence",
+      "connected_components",
+      "fingerprint_distances",
+      "fingerprint_kneighbors",
+      "fingerprint_radius_neighbors_graph",
+      "minmax_similarity",
+      "nhood_enrichment",
+      "ripley",
+      "shared_neighbors_graph",
+      "spatial_autocorr",
+      "spatial_neighbors",
+      "tanimoto_similarity"
+    ],
+    "shared_neighbors_graph": [
+      "co_occurrence",
+      "connected_components",
+      "fingerprint_distances",
+      "fingerprint_kneighbors",
+      "fingerprint_radius_neighbors_graph",
+      "minmax_similarity",
+      "nhood_enrichment",
+      "ripley",
+      "shared_neighbors_graph",
+      "spatial_autocorr",
+      "spatial_neighbors",
+      "tanimoto_similarity"
+    ],
+    "spatial_autocorr": [
+      "co_occurrence",
+      "connected_components",
+      "fingerprint_distances",
+      "fingerprint_kneighbors",
+      "fingerprint_radius_neighbors_graph",
+      "minmax_similarity",
+      "nhood_enrichment",
+      "ripley",
+      "shared_neighbors_graph",
+      "spatial_autocorr",
+      "spatial_neighbors",
+      "tanimoto_similarity"
+    ],
+    "spatial_neighbors": [
+      "co_occurrence",
+      "connected_components",
+      "fingerprint_distances",
+      "fingerprint_kneighbors",
+      "fingerprint_radius_neighbors_graph",
+      "minmax_similarity",
+      "nhood_enrichment",
+      "ripley",
+      "shared_neighbors_graph",
+      "spatial_autocorr",
+      "spatial_neighbors",
+      "tanimoto_similarity"
+    ],
+    "standard_bins": [
+      "geostat"
+    ],
+    "tanimoto_similarity": [
+      "co_occurrence",
+      "connected_components",
+      "fingerprint_distances",
+      "fingerprint_kneighbors",
+      "fingerprint_radius_neighbors_graph",
+      "minmax_similarity",
+      "nhood_enrichment",
+      "ripley",
+      "shared_neighbors_graph",
+      "spatial_autocorr",
+      "spatial_neighbors",
+      "tanimoto_similarity"
+    ],
+    "vario_estimate": [
+      "geostat"
+    ]
+  }
+}

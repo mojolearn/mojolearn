@@ -12,7 +12,8 @@ checks/native_tests/signal_cross_device_check.mojo (its requests are built here:
              terms exchanged: equal and opposite words); the auto-spectra are positive
   TFR        a pure 10 Hz cosine (sfreq 100, 200 samples), freqs [5, 10, 15], n_cycles 10: at the middle time the
              10 Hz power exceeds the 5 and 15 Hz powers (each band, 4 f / n_cycles wide, misses 10 Hz); 'avg_power'
-             of one epoch equals 'power' word for word (the same sum, divided by 1); 'itc' of one epoch is 1 (|z / |z||)
+             of one epoch equals 'power' word for word (the same sum, divided by 1); 'itc' of one epoch is M = 3 (each
+             taper's |z / |z|| is 1; MNE 1.13 sums the ITC over the tapers)
   jackknife  the variance is non-negative and the interval brackets the PSD (lower <= psd <= upper)
   covariances  one epoch of two orthogonal zero-mean channels: 'scm' = I, 'cov' = (4/3) I, 'corr' = I; 'lwf' and
              'oas' are (1 - lambda) S + lambda mu I with mu = 1 here (S = I): S itself, I
@@ -26,7 +27,7 @@ from signal.cross_entry import (
 from signal.host.cross_entry_host import cross_csd_host, cross_tfr_host, cross_jackknife_host
 from signal.host.csp_host import csp_covariances_host
 from signal.csp import COVS_SCM, COVS_COV, COVS_LWF, COVS_OAS, COVS_CORR
-from signal.mt_cross import TFR_POWER, TFR_AVG_POWER, TFR_ITC, TFR_COMPLEX, TFR_PHASE
+from signal.mt_cross import TFR_POWER, TFR_AVG_POWER, TFR_ITC, TFR_COMPLEX, TFR_PHASE, tfr_wavelets
 
 
 struct CrossReq(Movable):
@@ -205,7 +206,8 @@ def check_tfr_tone() raises:
     var itc = cross_req_tfr(TFR_ITC, 1)
     cross_tfr_host(cross_tfr_decode(itc.words()))
     for i in range(50, 150):  # away from the edges (|z| > 0)
-        require(abs(Float64(itc.out[200 + i]) - 1.0) <= 1e-5, "itc of one epoch != 1 at 10 Hz, time " + String(i))
+        require(abs(Float64(itc.out[200 + i]) - 3.0) <= 3e-5, "itc of one epoch != 3 (three tapers) at 10 Hz, time "
+                + String(i))
 
 
 def check_jackknife() raises:
@@ -256,21 +258,28 @@ def cross_req_tfr_full(output: Int, decim: Int, use_fft: Bool, var freqs: List[F
 
 
 def check_tfr_complex_and_decim() raises:
-    """AUDIT (audit-new-csp): output='power' is the mean over the 3 tapers of |complex|^2 (MNE `_time_frequency_loop`:
-    the same coefficients); 'phase' is atan2 of the complex pair; decim = 2 keeps times 0, 2, 4, ... and decim = -3
-    keeps 199, 196, ... of the decim = 1 words exactly (the same cells at those times)."""
+    """AUDIT (audit-new-csp): output='power' is the weighted sum over the 3 tapers of |complex|^2, weight
+    g_m = 2 lambda_m / sum lambda (MNE 1.13 `_time_frequency_loop`: the same coefficients; the weights read from the
+    wavelet plan, `tfr_wavelets`); 'phase' is atan2 of the complex pair; decim = 2 keeps times 0, 2, 4, ... and
+    decim = -3 keeps 199, 196, ... of the decim = 1 words exactly (the same cells at those times)."""
     var p = cross_req_tfr_full(TFR_POWER, 1, True, [5.0, 10.0, 15.0])
     cross_tfr_host(cross_tfr_decode(p.words()))
     var z = cross_req_tfr_full(TFR_COMPLEX, 1, True, [5.0, 10.0, 15.0])
     cross_tfr_host(cross_tfr_decode(z.words()))
+    var plan = tfr_wavelets(100.0, [5.0, 10.0, 15.0], [10.0], 4.0, True, 200, True)
+    require(plan.tapers == 3, "time_bandwidth 4: three tapers, got " + String(plan.tapers))
     for fo in range(3):
+        var gsum = 0.0
+        for m in range(3):
+            gsum += Float64(plan.offset[9 + m * 3 + fo])
+        require(abs(gsum - 2.0) <= 1e-6, "the power weights of f " + String(fo) + " sum to 2: " + String(gsum))
         for tt in range(40, 160, 7):  # interior times
             var s = 0.0
             for m in range(3):
                 var at = 2 * ((m * 3 + fo) * 200 + tt)
-                s += Float64(z.out[at]) ** 2 + Float64(z.out[at + 1]) ** 2
+                s += Float64(plan.offset[9 + m * 3 + fo]) * (Float64(z.out[at]) ** 2 + Float64(z.out[at + 1]) ** 2)
             var want = Float64(p.out[fo * 200 + tt])
-            require(abs(s / 3.0 - want) <= 1e-4 * (1.0 + want), "complex -> power at f " + String(fo) + " t "
+            require(abs(s - want) <= 1e-4 * (1.0 + want), "complex -> power at f " + String(fo) + " t "
                     + String(tt))
     var d2 = cross_req_tfr_full(TFR_POWER, 2, True, [5.0, 10.0, 15.0])
     cross_tfr_host(cross_tfr_decode(d2.words()))

@@ -119,13 +119,11 @@ def map_workload(wid, lanes):
 
 
 def binding_builds(bindings):
-    """_mojolearn -> build, _mojolearn_x -> build_x (device scripts only; BUILDS= for box_job.sh)."""
-    out = []
-    for b in bindings or []:
-        name = 'build' if b == '_mojolearn' else 'build_' + b[len('_mojolearn_'):] if b.startswith('_mojolearn_') else None
-        if name and (ROOT / 'bindings' / (name + '.sh')).exists() and name not in out:
-            out.append(name)
-    return out
+    """The BUILDS= list of a line: always empty now (lane old-python-core r3 S, 2026-12-08). The old binding
+    scripts (bindings/build_<x>.sh) it named went with the old package; an arm is the core C library built with the
+    line's MOJOLEARN_BUILD_DEFINES (tools/ops/capi_arms.sh, from tools/six_lane_grid_bb.py on a CMD line), whatever
+    members the plan's binding names reached."""
+    return []
 
 
 # Bindings a bench_board neural lane's public class loads beyond the ones its plan entry names (the plan's
@@ -226,7 +224,7 @@ def cmd_line(box, vendor, branch, tag, races, envs, builds, prebuilt=None, model
         toks += ['--pip', pip]
     if builds:
         toks.append('BUILDS=' + ','.join(builds))
-    if prebuilt:  # box_job.sh installs the store's prebuilt bindings instead of building (falls back on exit 2)
+    if prebuilt:  # box_job.sh installs the store's prebuilt arm (tools/six_lane_grid_install_prebuilt.sh; else built)
         toks.append(PREBUILT_TOKEN + prebuilt)
     bad = [x for x in toks if x != CMD_PY and not re.fullmatch(r'[A-Za-z0-9_.,=@:+/-]+', x)]
     if bad:
@@ -254,12 +252,11 @@ def spec_text(pairs):
 def lq_line(box, branch, pairs, envs, builds, prebuilt=None):
     lanes, dss = spec_text(pairs)
     toks = ['lq', 'add', box, 'RACE', branch, lanes, dss] + ['%s=%s' % kv for kv in envs]
-    # The base binding (_mojolearn, script `build`) is rebuilt on every line: the Python layer refuses a
-    # stale base .so ("the base binding has no all_finite_f32", first smoke 2026-10-07), and lq's build
-    # step only rebuilds what BUILDS= names.
-    builds = ['build'] + [b for b in (builds or []) if b != 'build']
-    toks.append('BUILDS=' + ','.join(builds))
-    if prebuilt:  # tools/six_lane_grid_prebuild.py store on the box; box_job.sh installs instead of building
+    # No BUILDS= (lane old-python-core r3 S, 2026-12-08): the arm is the core C library built with the line's
+    # MOJOLEARN_BUILD_DEFINES by tools/ops/capi_arms.sh; the old binding scripts BUILDS= named are gone.
+    if builds:
+        toks.append('BUILDS=' + ','.join(builds))
+    if prebuilt:  # a six_lane_ab.py compile store on the box; tools/six_lane_grid_install_prebuilt.sh installs the arm
         toks.append(PREBUILT_TOKEN + prebuilt)
     line = ' '.join(toks)
     bad = [t for t in toks if not re.fullmatch(r'[A-Za-z0-9_.,=@:+/-]+', t)]

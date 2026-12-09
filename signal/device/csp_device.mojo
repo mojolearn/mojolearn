@@ -33,7 +33,7 @@ from x_prep.common import FP
 from x_prep.prims import sub
 from signal.csp import (
     CspColumn, CspRequest, CspFitted, CspTransform, CspCodes, csp_fit_on, csp_transform_on, csp_covariances_on,
-    csp_row_mean, csp_corr_entry,
+    csp_row_mean, csp_pooled_mean, csp_corr_entry,
     csp_gram_cell, csp_fourth_cell, csp_shrink_info, csp_cv_best, csp_pham_pair, csp_pham_col, csp_pham_row,
     csp_pham_v, csp_pham_decr, csp_mutual_info, csp_power_cell, csp_project_cell, csp_col_mean_std, csp_feature,
     csp_range_cell, csp_fold_cell, csp_matmul_cell, csp_combine_cell, csp_copy_cell, csp_scale_cell,
@@ -650,16 +650,25 @@ struct CspDevice(CspColumn):
             self.ctx.synchronize()
             _ = part^
 
-    def center(mut self, n: Int, c: Int, t: Int) raises:
+    def center(mut self, n: Int, c: Int, t: Int, pooled: Bool) raises:
         # the column's uploaded X is centred in place (the caller's words are never written)
         var rows = n * c
         var means = self.ctx.enqueue_create_buffer[DType.float32](max(rows, 1))
+        var pooled_means = self.ctx.enqueue_create_buffer[DType.float32](max(c, 1))
         self.ctx.enqueue_function[csp_row_mean_kernel](self._xp(), means.unsafe_ptr(), Int32(rows), Int32(t),
                                                        grid_dim=_grid(rows), block_dim=_TPB)
-        self.ctx.enqueue_function[csp_center_kernel](self._xp(), means.unsafe_ptr(), Int32(rows * t), Int32(t),
-                                                     grid_dim=_grid(rows * t), block_dim=_TPB)
+        if pooled:
+            self.ctx.enqueue_function[csp_pooled_mean_kernel](means.unsafe_ptr(), pooled_means.unsafe_ptr(), Int32(n),
+                                                              Int32(c), grid_dim=_grid(c), block_dim=_TPB)
+            self.ctx.enqueue_function[csp_center_pooled_kernel](self._xp(), pooled_means.unsafe_ptr(), Int32(rows * t),
+                                                                Int32(t), Int32(c), grid_dim=_grid(rows * t),
+                                                                block_dim=_TPB)
+        else:
+            self.ctx.enqueue_function[csp_center_kernel](self._xp(), means.unsafe_ptr(), Int32(rows * t), Int32(t),
+                                                         grid_dim=_grid(rows * t), block_dim=_TPB)
         self.ctx.synchronize()
         _ = means^
+        _ = pooled_means^
 
     def corr(mut self, count: Int, d: Int, m: Int) raises:
         var cells = count * d * d
@@ -683,6 +692,18 @@ def csp_center_kernel(x: FP, means: FP, words: Int32, t: Int32):
     var w = _tid()
     if w < Int(words):
         x[w] = sub(x[w], means[w // Int(t)])
+
+
+def csp_pooled_mean_kernel(means: FP, pooled: FP, n: Int32, c: Int32):
+    var ch = _tid()
+    if ch < Int(c):
+        pooled[ch] = csp_pooled_mean(means, ch, Int(n), Int(c))
+
+
+def csp_center_pooled_kernel(x: FP, pooled: FP, words: Int32, t: Int32, c: Int32):
+    var w = _tid()
+    if w < Int(words):
+        x[w] = sub(x[w], pooled[(w // Int(t)) % Int(c)])
 
 
 def csp_corr_kernel(f: FP, stage: FP, cells: Int32, d: Int32, m: Int32):

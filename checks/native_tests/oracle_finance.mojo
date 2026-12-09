@@ -139,12 +139,18 @@ def _cvar(c: OracleCase) raises -> List[List[Float64]]:
     p[CW_T] = T
     p[CW_HAS_MU] = 1
     p[CW_HAS_TARGET] = c.word("HAS_TARGET", 0)
-    p[CW_MAX_ITER] = 200000
+    # native-fix2 (2026-12-08): the product's own solver settings (core/schema/functions/portfolio_cvar.json: eps_abs
+    # = eps_rel = 1e-4, max_iter 20000). The check asked float32 PDLP for 1e-6, at the floor of float32 iterates (the
+    # residuals of T scenario rows carry ~1e-7 relative rounding per word, times the problem's conditioning), and two
+    # programs (min_cvar_T100_n5, efficient_return_T250_n8) ran 200000 iterations without the test holding (status
+    # -2). The comparison is unchanged: the optimum to 1e-2 relative of HiGHS's, and the status SOLVED; a 1e-4
+    # relative KKT gap moves the optimum by ~1e-4 relative, 100 times inside it.
+    p[CW_MAX_ITER] = 20000
     var f = List[Float64](length=CF_LEN, fill=0.0)
     f[CF_BETA] = c.real("BETA", 0.95)
     f[CF_BUDGET] = 1.0
-    f[CF_EPS_ABS] = 1e-6
-    f[CF_EPS_REL] = 1e-6
+    f[CF_EPS_ABS] = 1e-4
+    f[CF_EPS_REL] = 1e-4
     var a: List[Int] = [Int(R.unsafe_ptr()), Int(mu.unsafe_ptr()), Int(lo.unsafe_ptr()), Int(hi.unsafe_ptr()),
                         Int(tgt.unsafe_ptr()), Int(none.unsafe_ptr()), Int(none.unsafe_ptr()), Int(w.unsafe_ptr()),
                         Int(info.unsafe_ptr())]

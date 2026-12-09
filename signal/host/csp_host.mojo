@@ -15,7 +15,7 @@ from cholesky.host.chol_oracle import chol_host_factor_lower, chol_host_trsm_low
 from x_decomp.eigh_ops_host import eigh_op_dense_host
 from signal.csp import (
     CspColumn, CspRequest, CspFitted, CspTransform, CspCodes, csp_fit_on, csp_transform_on, csp_covariances_on,
-    csp_row_mean, csp_corr_entry,
+    csp_row_mean, csp_pooled_mean, csp_corr_entry,
     csp_gram_cell, csp_fourth_cell, csp_shrink_info, csp_cv_best, csp_pham_pair, csp_pham_col, csp_pham_row,
     csp_pham_v, csp_pham_decr, csp_mutual_info, csp_power_cell, csp_project_cell, csp_col_mean_std, csp_feature,
     csp_range_cell, csp_fold_cell, csp_matmul_cell, csp_combine_cell, csp_copy_cell, csp_scale_cell,
@@ -440,7 +440,7 @@ struct CspHost(CspColumn):
         if count > 0:
             unsafe_memcpy(dest=FP(unsafe_from_address=dst_addr), src=self._f() + src, count=count)
 
-    def center(mut self, n: Int, c: Int, t: Int) raises:
+    def center(mut self, n: Int, c: Int, t: Int, pooled: Bool) raises:
         # the caller's X is read only: the centred copy is the column's own (once per call)
         var rows = n * c
         var means = List[Float32](length=max(rows, 1), fill=Float32(0))
@@ -452,17 +452,32 @@ struct CspHost(CspColumn):
                 mp[r] = csp_row_mean(x, r, t)
 
         host_parallelize(mean_task, _tasks(rows))
+        # pooled: each channel's mean over every epoch (`csp_pooled_mean` of the row means), read at w // t mod c
+        var pooled_means = List[Float32](length=max(c, 1), fill=Float32(0))
+        var pp = pooled_means.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        if pooled:
+
+            def pool_task(q: Int) {imm mp, imm pp, imm n, imm c}:
+                for ch in range(q * CSP_HOST_CHUNK, min((q + 1) * CSP_HOST_CHUNK, c)):  # the task's channels
+                    pp[ch] = csp_pooled_mean(mp, ch, n, c)
+
+            host_parallelize(pool_task, _tasks(c))
         self.centred = List[Float32](length=max(rows * t, 1), fill=Float32(0))
         var cp = self.centred.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var words = rows * t
 
-        def copy_task(q: Int) {imm x, imm mp, imm cp, imm t, imm words}:
+        def copy_task(q: Int) {imm x, imm mp, imm pp, imm cp, imm t, imm c, imm pooled, imm words}:
             for w in range(q * CSP_HOST_CHUNK, min((q + 1) * CSP_HOST_CHUNK, words)):  # the task's words
-                cp[w] = sub(x[w], mp[w // t])
+                var r = w // t
+                var m = mp[r]
+                if pooled:
+                    m = pp[r % c]
+                cp[w] = sub(x[w], m)
 
         host_parallelize(copy_task, _tasks(words))
         self.x = Int(self.centred.unsafe_ptr())
         _ = len(means)
+        _ = len(pooled_means)
 
     def corr(mut self, count: Int, d: Int, m: Int) raises:
         var f = self._f()

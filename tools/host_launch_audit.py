@@ -24,7 +24,7 @@ A LAUNCH is a statement with `enqueue_function` (every variant), `compile_functi
 off-host blocks; calls are resolved by name through the file's own defs and its `from m import` lines, to a
 fixpoint (`run_device` of every family is one; methods and unresolved names are not followed).
 A HOST ROOT is a function that names a host guard (it is written for both columns, so the host column compiles
-it) or any function of a host binding (`bindings/_mojolearn_*_host.mojo`). The audit fails on every launch and
+it) (the host bindings of the old Python package were roots too until they were deleted). The audit fails on every launch and
 every device-function call of a host root outside its off-host blocks, printing the call chain to the launch.
 Fix: put the launch (or the device call) in the `else` of `comptime if HOST_COLUMN`, or move the device body into
 its own function called only there. A proven false alarm gets one line in tools/host_launch_allow.txt:
@@ -50,7 +50,6 @@ _INLINE = "__HOST_GUARD__"
 _LAUNCH = re.compile(r"\b(?:enqueue_function\w*|compile_function\w*)\b|^\s*comptime\s+\w+\s*=\s*\w*_kernel\b")
 _CALL = re.compile(r"(?<![\w.])([A-Za-z_]\w*)\s*(?:\[[^\[\]]*\])?\s*\(")
 _HEADER = re.compile(r"^\s*(comptime\s+if|if|elif|else|for|while|with|try|except|finally)\b(.*?):\s*$")
-_HOST_BINDING = re.compile(r"^bindings/_mojolearn_\w*_host\.mojo$")
 _KEYWORDS = {"if", "elif", "while", "for", "return", "raise", "not", "and", "or", "in", "is", "def", "print", "with",
              "assert", "comptime", "var", "Int", "Float32", "Float64", "String", "List", "Bool", "UInt", "range",
              "len", "min", "max", "abs", "Error", "Span"}
@@ -145,8 +144,8 @@ def _prep(text):
 
 
 def parse_file(path, text, guards):
-    """{'imports': {name: module path}, 'defs': {name: {...}}} of one file. Each def: line, root (names a host guard
-    or sits in a host binding), launches [(line, statement)] and calls {callee: first line} not off the host column."""
+    """{'imports': {name: module path}, 'defs': {name: {...}}} of one file. Each def: line, root (names a host guard),
+    launches [(line, statement)] and calls {callee: first line} not off the host column."""
     text = _prep(text)
     lines = text.splitlines()
     imports = {}
@@ -158,7 +157,6 @@ def parse_file(path, text, guards):
         return {"imports": imports, "defs": {}}
     stmts = lu.statements(lines)
     funcs = lu.functions(lines)
-    host_file = bool(_HOST_BINDING.match(path))
     guard_rx = re.compile(r"(?<![\w.])(?:" + "|".join(map(re.escape, sorted(guards["pos"] | {_INLINE}))) + r")\b")
     defs = {}
     for fname, a, b in funcs:
@@ -166,7 +164,7 @@ def parse_file(path, text, guards):
         inner = [(x, y) for (_, x, y) in funcs if a < x < b]
         body = [(i, s) for (i, _, s) in stmts if a < i < b and not any(x <= i < y for x, y in inner)]
         stack, chains = [], {}  # stack: (indent, off_host); chains: indent -> (comptime, host_taken)
-        launches, calls, root = [], {}, host_file
+        launches, calls, root = [], {}, False
         for i, s in body:
             ind = len(lines[i]) - len(lines[i].lstrip())
             while stack and stack[-1][0] >= ind:

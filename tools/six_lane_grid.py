@@ -12,7 +12,7 @@ tsvd-full-v1, mlp-full-v1) and the neural board lanes.
 Outputs (experiments/six_lane_integration/grid/):
   grid-plan.json        algorithms, configs, deferred, excluded, A/A pairs, builds, verdict rule
   grid-matrix.json.gz   mojolearn.six-lane-matrix/1, accepted by six_lane_ab.py queue/materialize
-  grid-build-plan.json  mojolearn.six-lane-build-plan/1, accepted by six_lane_ab.py compile
+  grid-build-plan.json  mojolearn.six-lane-build-plan/2 (one core C library per pack x vendor), accepted by six_lane_ab.py compile
   GRID.md               per-family tables, totals, owed special A/Bs and the exact queue commands
 
 Planning only: this never imports an estimator, compiles, queues or measures.
@@ -262,8 +262,15 @@ def bindings_of(text, workload=False):
     return sorted({b for b in re.findall(r'_mojolearn\w*', text) if not b.endswith('_host')})
 
 
+#: THE ARM IS THE CORE C LIBRARY (lane old-python-core r3 S, 2026-12-08): every build job compiles this one root
+#: (tools/ops/capi_build.sh through tools/ops/capi_arms.sh; six_lane_ab.py compile). The binding names a control's
+#: `binding` text gives (_mojolearn_<x>) stay as reach metadata only: they decide nothing about a build.
+CORE_LIBRARY = 'mojolearn_core'
+CORE_ROOT = 'capi/mojolearn_core_capi.mojo'
+
+
 def binding_path(name):
-    return 'bindings/' + ('_mojolearn.mojo' if name == '_mojolearn' else name + '.mojo')
+    return CORE_ROOT
 
 
 def control_text(c):
@@ -997,13 +1004,9 @@ def plan_phase2(algo, controls, guards, cap, crosses, phase1, eligible, excluded
 
 
 def config_bindings(algo, cfg, controls):
-    wb = set(algo['workload_bindings'])
-    out = set(wb)
-    for key in cfg['controls']:
-        cb = set(bindings_of(controls[key]['binding']))
-        if not cb & wb:
-            out |= cb
-    return sorted(b for b in out if (ROOT / binding_path(b)).exists())
+    """The libraries a config builds: the one core C library (every member is in it), whatever bindings the
+    workload and the controls named."""
+    return [CORE_LIBRARY]
 
 
 # ---------------------------------------------------------------------- packing
@@ -1178,9 +1181,9 @@ def generate(controls_dir=CONTROLS_DIR, guards_path=GUARDS, cap=CAP, crosses='fu
                   execution='NOT EXECUTED', qualification=dict(status='GRID_PLANNED_NOT_MEASURED',
                                                                not_exhaustive_full_board=True,
                                                                source_inputs={k: v['sha256'] for k, v in files.items()}))
-    build_plan = dict(schema='mojolearn.six-lane-build-plan/1', jobs=sorted(jobs.values(), key=lambda j: (j['vendor'], j['binding'], j['key'])),
+    build_plan = dict(schema='mojolearn.six-lane-build-plan/2', jobs=sorted(jobs.values(), key=lambda j: (j['vendor'], j['binding'], j['key'])),
                       blocked=[], unsupported=[],
-                      policy='Grid builds: packed A define sets (disjoint algorithm reach, guard-checked union) plus one B (shipped default) build per binding x vendor. Compile success is not runtime reach; no import, smoke, quality, timing or identity execution.')
+                      policy='Grid builds: packed A define sets (disjoint algorithm reach, guard-checked union) plus one B (shipped default) build per vendor, each the core C library (tools/ops/capi_build.sh through tools/ops/capi_arms.sh). Compile success is not runtime reach; no import, smoke, quality, timing or identity execution.')
     owed = owed_special(controls, owed_misc)
     summary = dict(
         algorithms=len(model), mapped_algorithms=sum(1 for a in model.values() if a['workloads'] is not None),
@@ -1424,11 +1427,11 @@ def render_md(plan):
                                                     B, (o.get('shapes') or o.get('ab') or '') + ((' Reason: ' + o['reason']) if o.get('reason') else ''), o.get('status') or ''))
     L += ['', '## How to queue (not run by this lane)', '',
           'Files: `grid-matrix.json.gz` (configurations + cells, `mojolearn.six-lane-matrix/1`), `grid-build-plan.json`',
-          '(`mojolearn.six-lane-build-plan/1`), `grid-plan.json` (everything above, machine-readable).', '',
+          '(`mojolearn.six-lane-build-plan/2`), `grid-plan.json` (everything above, machine-readable).', '',
           '1. Freeze one commit; compile once per vendor on cheap build boxes (orchestrator only):', '', '```bash']
     for v, info in VENDORS.items():
         L.append('python3 tools/six_lane_ab.py compile --plan ' + gdir + '/grid-build-plan.json \\')
-        L.append('  %s --compiler <mojo> --output <evidence>/grid-build-%s --keep-going' % (info['compile_flags'], v))
+        L.append('  %s --output <evidence>/grid-build-%s --keep-going' % (info['compile_flags'], v))
     L += ['```', '', '2. Materialize recipes from the saved full-workload facts and deployed receipts (per vendor):', '', '```bash']
     for v, info in VENDORS.items():
         L.append('python3 tools/six_lane_materialize.py --matrix ' + gdir + '/grid-matrix.json.gz \\')

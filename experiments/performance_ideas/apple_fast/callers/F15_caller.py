@@ -2,7 +2,13 @@
 # F15: qualification pending. Build every independent variant; device quality,
 # complete-call speed, peak scratch and opponent admission remain separate gates.
 # New experiment mechanisms remain opt-in; existing promoted defaults are retained.
-"""Separate mini-batch label, stopping and retained scratch A/B fit fixtures."""
+"""Separate mini-batch label, stopping and retained scratch A/B fit fixtures.
+
+Through the shipped adapter (2026-12-08, lane old-python-core r3 E). Dropped: the `compiled_policy` column and its
+arm assertion, read from the old x_cluster door's x_cluster_mbk_policy() witness of the mini-batch switches
+(MOJOLEARN_X_CLUSTER_FAST_W2_MBK_*: removed, docs/TOMBSTONES.md); the witness existed only in the door. The arm's
+defines are attested by the build manifest instead.
+"""
 import sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'apple_fast'))
@@ -12,11 +18,7 @@ def exercise(args):
     import numpy as np
     if args.variant in ("dbscan-outputs","hdbscan-downloads","hdbscan-linkage","hdbscan-selection","hdbscan-core"):
         return graphs(args)
-    from mojolearn import MiniBatchKMeans
-    from mojolearn import _mojolearn_x_cluster as binding
-    policy=int(binding.x_cluster_mbk_policy())
-    bit={'center-accumulation':1,'scratch-reuse':2}.get(args.variant)
-    if bit:assert bool(policy&bit)==(args.arm=='B'),'wrong compiled mini-batch policy'
+    from mojolearn_capi import MiniBatchKMeans
     cases={}
     for rows,d,k in ((2017,11,5),(2053,13,7),(4093,19,11)):
         rng=np.random.default_rng(319);centers=rng.normal(0,4,size=(k,d))
@@ -33,14 +35,13 @@ def exercise(args):
         assert int(model.n_iter_)<=30
         cases[f'{rows}-{d}-{k}']=dict(contract=dict(rows=rows,d=d,k=k,seed=17,n_init=3,max_iter=30,batch=127),
             metrics=dict(inertia=dict(value=inertia,rtol=.001,atol=1e-4)),cold_fit_ms=cold,repeated_fit_ms=repeat,
-            iterations=int(model.n_iter_),centers=np.asarray(model.cluster_centers_).shape,compiled_policy=policy,retained_output_bytes=sum(value.nbytes for value in saved))
-    return dict(binding=binding_check(binding,'x_cluster'),cases=cases)
+            iterations=int(model.n_iter_),centers=np.asarray(model.cluster_centers_).shape,retained_output_bytes=sum(value.nbytes for value in saved))
+    return dict(binding=binding_check(),cases=cases)
 def graphs(args):
     import os
     import numpy as np
-    from mojolearn import DBSCAN,HDBSCAN
+    from mojolearn_capi import DBSCAN,HDBSCAN
     cases={};family='estimators' if args.variant=='dbscan-outputs' else 'hdbscan'
-    binding=__import__('mojolearn._mojolearn_'+family,fromlist=['_'])
     for rows,d,k in ((509,7,3),(997,13,4),(1031,67,5)):
         rng=np.random.default_rng(319);centers=rng.normal(0,6,size=(k,d))
         planted=np.arange(rows)%k;x=np.asarray(centers[planted]+rng.normal(0,.12,size=(rows,d)),'float32')
@@ -67,5 +68,5 @@ def graphs(args):
             metrics=dict(cluster_pair_error=dict(value=pair_error,rtol=0,atol=.001)),cold_fit_ms=cold,repeated_fit_ms=reuse,
             noise_fraction=float(np.mean(labels<0)),iterations=int(getattr(model,'n_boruvka_rounds_',0)),
             graph_phases='retained between GRAPH_PHASE_BEGIN/END in arm log; diagnostic rerun excluded from scored timings')
-    return dict(binding=binding_check(binding,family),cases=cases)
+    return dict(binding=binding_check(),cases=cases)
 if __name__=='__main__':capture_main(exercise)

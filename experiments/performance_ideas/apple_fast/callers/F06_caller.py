@@ -4,6 +4,12 @@
 
 NumPy generates fixtures and independent quality references only. Every
 measured fit, distance, prediction and score calls the actual product API.
+
+Through the shipped adapter (2026-12-08, lane old-python-core r3 E). Dropped, with their reach gates: the
+batch_launches / compact_submissions / reuse_preparations / reused_candidates columns, read from the old
+x_decomp door's mcd_fast_batch_count / mcd_experiment_count. Those counters left with the MCD arms they counted
+(MOJOLEARN_MCD_FAST_BOUND_BATCH, _ACTIVE_COMPACT, _COV_REUSE: removed, x_decomp/mcd_bmma.mojo TOMBSTONE); the core
+keeps no such count.
 """
 import sys
 from pathlib import Path
@@ -14,10 +20,8 @@ from support import capture_main,binding_check,consumed
 def exercise(args):
     import numpy as np
     import resource
-    from mojolearn import MinCovDet,EllipticEnvelope
-    from mojolearn import _mojolearn_x_decomp as binding
+    from mojolearn_capi import MinCovDet,EllipticEnvelope
     cases={}
-    reuse_total=0
     for n,d,contamination,singular in ((313,5,.1,False),(601,9,.2,False),(907,13,.1,False),(383,7,.15,True)):
         rng=np.random.default_rng(514)
         clean=rng.normal(size=(n,d)).astype('float32')
@@ -29,20 +33,10 @@ def exercise(args):
         query[:17]+=np.float32(8)
         for kind in ('mcd','elliptic'):
             model=MinCovDet(random_state=7,numeric_mode='fast') if kind=='mcd' else EllipticEnvelope(random_state=7,contamination=contamination,numeric_mode='fast')
-            before=int(binding.mcd_fast_batch_count())
-            stages=[int(binding.mcd_experiment_count(i)) for i in range(3)]
             def fit():
                 model.fit(data)
                 return np.asarray(model.location_),np.asarray(model.covariance_),np.asarray(model.support_)
             _,fit_ms=consumed(fit)
-            reached=int(binding.mcd_fast_batch_count())-before
-            hits=[int(binding.mcd_experiment_count(i))-stages[i] for i in range(3)]
-            reuse_total+=hits[2]
-            if args.arm=='B':
-                if args.variant=='default' and reached==0:raise AssertionError('bounded MCD batches never reached')
-                if args.variant in ('active_compact','active_cov') and hits[0]==0:raise AssertionError('compact MCD product entrance never reached')
-                if args.variant in ('cov_reuse','active_cov') and hits[1]==0:raise AssertionError('phase-local covariance reuse entrance never reached')
-            elif any(hits):raise AssertionError('default-off MCD experiment reached in baseline')
             loc=np.asarray(model.location_,float);cov=np.asarray(model.covariance_,float)
             oracle=np.cov(clean[int(n*contamination):].astype(float),rowvar=False)
             covariance_error=float(np.linalg.norm(cov-oracle)/np.linalg.norm(oracle))
@@ -73,9 +67,7 @@ def exercise(args):
                 score_classification='negative_infinity' if np.isneginf(likelihood) else 'finite'
                 consumer_ms['score']=score_ms
             cases[f'{kind}-{n}-{d}-singular{int(singular)}']=dict(contract=dict(n=n,d=d,contamination=contamination,seed=7,singular=singular,query_rows=97,score_classification=score_classification),
-                metrics=metrics,fit_ms=fit_ms,consumer_ms=consumer_ms,batch_launches=reached,
-                compact_submissions=hits[0],reuse_preparations=hits[1],reused_candidates=hits[2],
+                metrics=metrics,fit_ms=fit_ms,consumer_ms=consumer_ms,
                 support_count=int(np.asarray(model.support_).sum()),peak_process_rss=int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss))
-    if args.arm=='B' and args.variant in ('cov_reuse','active_cov') and reuse_total==0:raise AssertionError('no exact-support covariance reuse in actual fits')
-    return dict(binding=binding_check(binding,'x_decomp'),cases=cases)
+    return dict(binding=binding_check(),cases=cases)
 if __name__=='__main__':capture_main(exercise)

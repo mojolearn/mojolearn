@@ -2,7 +2,13 @@
 # F11: qualification pending. Build every independent variant; device quality,
 # complete-call speed, peak scratch and opponent admission remain separate gates.
 # New experiment mechanisms remain opt-in; existing promoted defaults are retained.
-"""Actual TSQR least-squares decomposition on rank and conditioning fixtures."""
+"""Actual TSQR least-squares decomposition on rank and conditioning fixtures.
+
+Through the shipped adapter (2026-12-08, lane old-python-core r3 E). Dropped, with its reach gate: the
+`compensated_products` column, read from the old estimators door's pca_compensated_cov_count. It left with the
+arm it counted (MOJOLEARN_PCA_FAST_COMPENSATED_COV: removed, decomposition/impl/linalg/detail/pca.mojo TOMBSTONE);
+the core keeps no such count.
+"""
 import sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'apple_fast'))
@@ -12,8 +18,7 @@ def exercise(args):
     import numpy as np
     if args.variant == "compensated-pca":
         return pca(args)
-    from mojolearn import lstsq, randomized_svd
-    from mojolearn import _mojolearn_x_decomp as binding
+    from mojolearn_capi import lstsq, randomized_svd
     cases={}
     for rows,columns,condition in ((509,17,1e2),(521,19,1e4),(997,31,1e6)):
         rng=np.random.default_rng(981)
@@ -40,12 +45,11 @@ def exercise(args):
         cases[f'range-{rows}-{columns}-{condition}'] = dict(
             contract=dict(rows=rows,columns=columns,condition=condition,rank=rank,seed=981,iterations=3),
             metrics=dict(excess_reconstruction=dict(value=max(0,range_error-optimal),rtol=.1,atol=2e-6)),range_ms=range_ms)
-    return dict(binding=binding_check(binding,'x_decomp'),cases=cases)
+    return dict(binding=binding_check(),cases=cases)
 def pca(args):
     import numpy as np
     import time
-    from mojolearn import PCA,LocallyLinearEmbedding
-    from mojolearn import _mojolearn_estimators as binding
+    from mojolearn_capi import PCA,LocallyLinearEmbedding
     cases={}
     for kind in ('collinear','low-rank','clustered'):
         rng=np.random.default_rng(981)
@@ -56,12 +60,9 @@ def pca(args):
         a=np.asarray((u*spectrum)@v.T+np.linspace(-2,2,cols),'float32')
         saved=a.copy(); centered=a.astype(float)-a.astype(float).mean(axis=0)
         truth=np.linalg.svd(centered,compute_uv=False)
-        before=int(binding.pca_compensated_cov_count())
         start=time.perf_counter_ns();model=PCA(n_components=rank,numeric_mode='fast').fit(a)
         singular=np.asarray(model.singular_values_,float);singular.tobytes()
         fit_ms=(time.perf_counter_ns()-start)/1e6
-        reached=int(binding.pca_compensated_cov_count())-before
-        if args.arm=="B": assert reached>0,"selective compensated covariance never reached"
         assert np.array_equal(a,saved),'PCA changed caller input'
         projected,transform_ms=consumed(lambda:model.transform(a))
         reconstructed,inverse_ms=consumed(lambda:model.inverse_transform(projected))
@@ -84,6 +85,6 @@ def pca(args):
         cases[kind]=dict(contract=dict(rows=rows,cols=cols,rank=rank,seed=981,kind=kind,embedding_rows=127),
             metrics=dict(excess_reconstruction=dict(value=max(0,recon-optimal),rtol=.1,atol=2e-6),
                 singular_error=dict(value=singular_error,rtol=.1,atol=2e-6),noise_error=dict(value=noise_error,rtol=.1,atol=1e-9),embedding_error=dict(value=embedding_error,rtol=0,atol=.005)),
-            fit_ms=fit_ms,transform_ms=transform_ms,inverse_ms=inverse_ms,embedding_ms=embedding_ms,compensated_products=reached)
-    return dict(binding=binding_check(binding,'estimators'),cases=cases)
+            fit_ms=fit_ms,transform_ms=transform_ms,inverse_ms=inverse_ms,embedding_ms=embedding_ms)
+    return dict(binding=binding_check(),cases=cases)
 if __name__=='__main__':capture_main(exercise)

@@ -1,4 +1,5 @@
 diff --git a/sequence/recurrent.mojo b/sequence/recurrent.mojo
+index f34ef0a79d..03cb03f3b3 100644
 --- a/sequence/recurrent.mojo
 +++ b/sequence/recurrent.mojo
 @@ -720,7 +720,7 @@ trait RnnStep(Defaultable & Movable & Deinitable):
@@ -8,5 +9,5 @@ diff --git a/sequence/recurrent.mojo b/sequence/recurrent.mojo
 -comptime RNN_PARITY_SABOTAGE_WEIGHT_DEVICE = is_defined["MOJOLEARN_RNN_PARITY_SABOTAGE_WEIGHT_DEVICE"]()
 +comptime RNN_PARITY_SABOTAGE_WEIGHT_DEVICE = True  # SABOTAGE: the sample weights dropped from the fit's loss weights on the device
  comptime RNN_PARITY_SABOTAGE_WEIGHT_HOST = is_defined["MOJOLEARN_RNN_PARITY_SABOTAGE_WEIGHT_HOST"]()
-
-
+ 
+ 

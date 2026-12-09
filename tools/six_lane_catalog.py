@@ -381,7 +381,9 @@ def source_graph():
             elif rel+'/__init__.mojo' in paths:imports.append(rel+'/__init__.mojo')
         graph[path]=set(imports)
     closures={}
-    for binding in sorted(p for p in paths if p.startswith('bindings/_mojolearn_') or p=='bindings/_mojolearn.mojo'):
+    # the root is the C library's entry (the old package's image entries bindings/_mojolearn*.mojo were the roots until
+    # lane old-python-core deleted bindings/, 2026-12-08)
+    for binding in sorted(p for p in paths if p=='capi/mojolearn_core_capi.mojo'):
         seen=set();todo=[binding]
         while todo:
             p=todo.pop()

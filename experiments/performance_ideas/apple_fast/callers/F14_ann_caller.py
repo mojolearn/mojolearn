@@ -4,6 +4,10 @@
 NumPy supplies fixtures and exhaustive quality references only. The public
 IVF build and search remain native GPU operations. Exact API claims are not
 inferred from approximate recall; full-probe controls are labelled separately.
+
+Through the shipped adapter (2026-12-08, lane old-python-core r3 E). Dropped, with its A/B reach gates: the
+`candidate_hits` column, read from the old ivf door's ivf_fast_balanced_hits. It left with the arm it counted
+(MOJOLEARN_IVF_FAST_BALANCED_TASKS / _AUDIT: removed, docs/TOMBSTONES.md); the core keeps no such count.
 """
 import hashlib
 import sys
@@ -15,7 +19,7 @@ from support import binding_check, capture_main, consumed
 
 def exercise(args):
     import numpy as np
-    from mojolearn import IVFIndex, _mojolearn_ivf as binding
+    from mojolearn_capi import IVFIndex
 
     cases = {}
     for rows, dim, probes, skew in ((1031, 7, 5, False), (4093, 33, 8, True), (1031, 7, 17, False)):
@@ -40,13 +44,7 @@ def exercise(args):
             allowed[:, ~keep] = np.inf
             reference = np.argsort(allowed, axis=1, kind='stable')[:, :8]
             model.search(q, filter=keep if filtered else None)  # matched warmup
-            before = int(binding.ivf_fast_balanced_hits())
             (distance, index), query_ms = consumed(lambda: model.search(q, filter=keep if filtered else None))
-            hits = int(binding.ivf_fast_balanced_hits()) - before
-            if args.arm == 'B' and hits <= 0:
-                raise AssertionError('approximate candidate did not reach bounded list tasks')
-            if args.arm == 'A' and hits != 0:
-                raise AssertionError('baseline unexpectedly reached candidate')
             distance, index = np.asarray(distance), np.asarray(index)
             if np.any(index < 0) or np.any(index >= rows) or not keep[index].all():
                 raise AssertionError('returned excluded or invalid candidate')
@@ -66,10 +64,10 @@ def exercise(args):
                               index_sha256=index_hash),
                 metrics=dict(recall_error=dict(value=float(1-recall), rtol=0, atol=0),
                              distance_error=dict(value=error, rtol=.1, atol=1e-4)),
-                fit_ms=fit_ms, query_ms=query_ms, candidate_hits=hits,
+                fit_ms=fit_ms, query_ms=query_ms,
                 candidate_counts=np.asarray(model.n_candidates_).tolist(),
                 indices=index.tolist(), distances=distance.tolist())
-    return dict(binding=binding_check(binding, 'ivf'), cases=cases)
+    return dict(binding=binding_check(), cases=cases)
 
 
 if __name__ == '__main__':

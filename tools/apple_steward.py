@@ -33,13 +33,15 @@ ON THE LAPTOP (a lane's agent):
       push, then fetched into the steward clone), then copies the request and
       the patch into its queue over ssh; do-amd too while it is up
   apple_steward.py submit --kind speed --lane linear --commit <sha> \\
-      --builds bindings/build_glm.sh --cmd 'pixi run -e default python bench/x.py' [--mode fast] \\
+      --builds host,gpu --cmd 'pixi run -e default python bench/x.py' [--mode fast] \\
       [--target m4pro|m4|m3ultra|m2pro|M4|M3|M2|<mac name>|apple|do-amd|both]
       a SPEED job for the least busy Mac of that model or generation (a Mac
       name pins one Mac, e.g. to time a before and an after on the same box;
       apple = m4pro) and/or the AMD steward do-amd (default both = m4pro +
-      do-amd while do-amd is up, else m4pro). The steward runs the builds, then the timing
-      command with nothing else on its GPU (a busy box requeues the job;
+      do-amd while do-amd is up, else m4pro). The steward builds the named C
+      libraries (tools/ops/capi_build.sh --target T --mode M; gpu = the box's
+      own column), then the timing command on the last one built
+      (MOJOLEARN_LIB_DIR / MOJOLEARN_LIB_NAME) with nothing else on its GPU (a busy box requeues the job;
       another job appearing during the timing fails it), and records stdout,
       stderr and every wall time in the verdict dir. On do-amd a speed job and
       the identity requests share the one queue, FIFO.
@@ -68,10 +70,8 @@ counts it as GATING for every request it received: a lane merges on one
 Apple PASS and do-amd PASS. The droplet fetches the submitted sha from GitHub
 (`git fetch --depth=1 origin <sha>`), so the commit must be pushed to origin
 (the lane's branch) before `submit`. Speed jobs go to it with --target do-amd
-or both (the AMD FAST and IDENTICAL speed phases); on the box a build that
-needs one explicit GPU arch (bindings/build_byte_lm.sh) gets
-MOJOLEARN_GPU_ARCHS from the device (bincache.device_arch: gfx942), and a
-*_host.sh build never gets one. On AMD the
+or both (the AMD FAST and IDENTICAL speed phases); on the box a `gpu` build is the
+device's own column (bincache.device_arch: gfx942). On AMD the
 check compares NUMBERS (CPU == AMD); never .so digests.
 
 ON EACH CLOUD MAC (a launchd daemon, tools/cloudmac.sh steward <mac> install):
@@ -462,8 +462,9 @@ def _submit(a, name, taken):
             sys.exit("a speed request needs --cmd '<timing command>'")
         builds = [x for x in (a.builds or "").split(",") if x]
         for b in builds:
-            if not (b.startswith("bindings/") and b.endswith(".sh")) or ".." in b:
-                sys.exit(f"--builds takes bindings/build_*.sh scripts, not {b!r}")
+            if b not in CAPI_BUILD_TARGETS:
+                sys.exit(f"--builds takes C library targets of tools/ops/capi_build.sh "
+                         f"({', '.join(CAPI_BUILD_TARGETS)}), not {b!r}")
         req.update(builds=builds, cmd=a.cmd, mode=a.mode or "")
         amd = _amd_live()
         target = a.target or ("both" if amd else "apple")
@@ -1086,24 +1087,36 @@ def _pixi():
     return shutil.which("pixi") or str(Path.home() / ".pixi" / "bin" / "pixi")
 
 
-#: Linux build scripts that refuse to build without ONE explicit GPU arch
-NEEDS_ARCH = ("bindings/build_byte_lm.sh",)
+#: --builds of a SPEED job (lane old-python-core r3, 2026-12-08: the old bindings/build_*.sh binding builds are
+#: gone with the old package): C library targets of tools/ops/capi_build.sh, built in the job's worktree in the
+#: request's mode. `gpu` is this box's own GPU column (metal on a Mac, the device's arch on do-amd: gfx942).
+CAPI_BUILD_TARGETS = ("gpu", "host", "metal", "sm_80", "sm_89", "gfx942")
+#: where a speed job's libraries are written, under the job's worktree (capi_build.sh --out-dir)
+CAPI_OUT = Path("build") / "steward-capi"
 
 
-def _build_env(script, env):
-    """A *_host.sh build never gets MOJOLEARN_GPU_ARCHS (a CPU build takes
-    none); on Linux a script in NEEDS_ARCH gets this box's own arch
-    (bincache.device_arch, gfx942 on do-amd) unless the job's env names one."""
-    env = dict(env)
-    if script.endswith("_host.sh"):
-        env.pop("MOJOLEARN_GPU_ARCHS", None)
-    elif script in NEEDS_ARCH and sys.platform != "darwin" and not env.get("MOJOLEARN_GPU_ARCHS"):
-        sys.path.insert(0, str(TOOLS))
-        import bincache
-        arch = bincache.device_arch()
-        if arch != "none":
-            env["MOJOLEARN_GPU_ARCHS"] = arch
-    return env
+def _capi_target(target):
+    """The capi_build.sh --target of one --builds entry: `gpu` resolved on this box."""
+    if target != "gpu":
+        return target
+    if sys.platform == "darwin":
+        return "metal"
+    sys.path.insert(0, str(TOOLS))
+    import bincache
+    return bincache.device_arch()
+
+
+def _capi_build_argv(target, mode):
+    """The build command of one C library (the host column is identical only, so it takes no --mode)."""
+    argv = [_pixi(), "run", "-e", "default", "bash", "tools/ops/capi_build.sh", "--target", target]
+    if target != "host":
+        argv += ["--mode", mode or "identical"]
+    return argv + ["--out-dir", str(CAPI_OUT)]
+
+
+def _capi_lib_name(target, mode):
+    """The library capi_build.sh writes for a target and mode (its `name`), as MOJOLEARN_LIB_NAME takes it."""
+    return "mojolearn_core" if target == "host" else f"mojolearn_core_{target}_{mode or 'identical'}"
 
 
 class Busy(Exception):
@@ -1119,27 +1132,41 @@ def speed(req, wt, out, log, verdict, finish):
     if busy:
         raise Busy(busy)
     env = dict(os.environ)
+    # the mode is the library's (capi_build.sh --mode), never a run-time switch: the old package's
+    # MOJOLEARN_NUMERIC_MODE is not passed on
     env.pop("MOJOLEARN_NUMERIC_MODE", None)
-    if req.get("mode"):
-        env["MOJOLEARN_NUMERIC_MODE"] = req["mode"]
+    mode = req.get("mode") or "identical"
     timing = {"builds": [], "quiet_before": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
     verdict["timing"] = timing
     t_all = time.time()
-    for script in req.get("builds", []):
+    lib_name = None
+    for entry in req.get("builds", []):
         t0 = time.time()
-        benv = _build_env(script, env)
+        target = _capi_target(entry)
+        if target not in CAPI_BUILD_TARGETS[1:]:
+            timing["builds_wall_s"] = round(time.time() - t_all, 3)
+            return finish("FAIL", f"build {entry}: this box has no C library target ({target!r})")
+        argv = _capi_build_argv(target, mode)
         with open(log, "a") as f:
-            f.write(f"\n$ MOJOLEARN_GPU_ARCHS={benv.get('MOJOLEARN_GPU_ARCHS', '')} pixi run -e default sh {script}\n")
+            f.write("\n$ " + " ".join(argv[1:]) + "\n")
             f.flush()
-            # in the pixi default environment
-            rc, killed = _run_job([_pixi(), "run", "-e", "default", "sh", script], 3 * 3600, cwd=wt, env=benv,
-                                  stdout=f, stderr=subprocess.STDOUT)
-        timing["builds"].append({"script": script, "rc": rc, "wall_s": round(time.time() - t0, 3),
-                                 **({"killed": killed} if killed else {})})
+            # in the pixi default environment; one library, one compile (capi_build.sh: the compiler parallelizes
+            # inside; serial by nature)
+            rc, killed = _run_job(argv, 3 * 3600, cwd=wt, env=env, stdout=f, stderr=subprocess.STDOUT)
+        timing["builds"].append({"target": target, "mode": mode if target != "host" else "identical", "rc": rc,
+                                 "wall_s": round(time.time() - t0, 3), **({"killed": killed} if killed else {})})
         if rc:
             timing["builds_wall_s"] = round(time.time() - t_all, 3)
-            return finish("FAIL", f"build {script} exited {rc}")
+            return finish("FAIL", f"build {target} exited {rc}")
+        # the timing command loads the last library built (a GPU column after the host one, as listed)
+        lib_name = _capi_lib_name(target, mode)
     timing["builds_wall_s"] = round(time.time() - t_all, 3)
+    if lib_name:
+        env["MOJOLEARN_LIB_DIR"] = str(Path(wt) / CAPI_OUT)
+        env["MOJOLEARN_LIB_NAME"] = lib_name
+        runtime = Path(wt) / ".pixi" / "envs" / "default" / "lib"
+        if runtime.is_dir() and not env.get("MOJOLEARN_RUNTIME_LIB_DIR"):
+            env["MOJOLEARN_RUNTIME_LIB_DIR"] = str(runtime)
     busy = _metal_busy()
     if busy:
         return finish("FAIL", f"another job started during the builds, the timing was not run: {busy[:3]}")
@@ -1315,9 +1342,12 @@ def main(argv=None):
     s.add_argument("--pass", dest="pass_no", type=int, choices=(1, 2), default=2,
                    help="identity: recorded on the request only (the old lane check's --pass; the core verify "
                         "has no passes)")
-    s.add_argument("--builds", help="speed: comma separated bindings/build_*.sh, run before the timing")
+    s.add_argument("--builds", help="speed: comma separated C library targets of tools/ops/capi_build.sh (gpu = this "
+                                    "box's GPU column, host, metal, sm_80, sm_89, gfx942), built before the timing; "
+                                    "the command loads the last one (MOJOLEARN_LIB_DIR / MOJOLEARN_LIB_NAME)")
     s.add_argument("--cmd", help="speed: the timing command, run in the worktree at the commit (sh -c)")
-    s.add_argument("--mode", choices=("identical", "fast"), help="speed: MOJOLEARN_NUMERIC_MODE for builds and cmd")
+    s.add_argument("--mode", choices=("identical", "fast"), help="speed: the mode of the GPU libraries built "
+                                                                  "(capi_build.sh --mode; default identical)")
     s.add_argument("--target",
                    help="speed, comma separated: a Mac name (pins that box), a model (m4pro, m4, m3ultra, m2pro) "
                         "or generation (M2, M3, M4) whose least busy Mac times it, apple (= m4pro), do-amd, or "

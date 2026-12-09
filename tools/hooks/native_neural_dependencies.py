@@ -41,9 +41,9 @@ GENERATION_ROOTS = (
 # implementation changes, --scope all reports this target. Its CPython GIL
 # lifecycle is allowed by the current owner rule. Keep the mapping
 # in sync with AdmittedNativeExecution.endpoint, not merely with filenames.
-INDIRECT_TARGETS = {
-    "core/native_execution.mojo": ("bindings/native_execution_pyapi_door.mojo",),
-}
+# (core/native_execution.mojo's one target, the old Python package's bindings/native_execution_pyapi_door.mojo, went
+# with that package, old-python-core r3; the C library reaches the core directly.)
+INDIRECT_TARGETS = {}
 EXTERNAL_PACKAGES = ("std", "max", "layout", "linalg")
 PYTHON_NAMES = re.compile(r"(?:Python\w*|PyObject\w*|Py[A-Z]\w*|_Py\w*|GILReleased|GILAcquired)\Z")
 CPYTHON_STRING = re.compile(r"[rubfRUBF]*([\"'])(?:_?Py[A-Z]\w*|_Py\w*)\1\Z")
