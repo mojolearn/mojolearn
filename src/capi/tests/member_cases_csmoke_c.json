@@ -1386,6 +1386,87 @@
         "expect": [{"of": "indices", "values": [0, 1]}, {"of": "distances", "values": [0.0, 1.0]}]}
      ]},
 
+    {"name": "p3xcl_partial",
+     "fixture": "capi/tests/smoke_p3xcl.h:148-182 p3xcl_partial (x_cluster/xcluster_member.mojo `_minibatch_partial_kept`; member_xcluster_public_door.mojo :781, :604-606, :746-748): MiniBatchKMeans(n_clusters=2, random_state=0, batch_size=6) twice, two partial_fit steps each on the conformance X: n_steps_ 2; cluster_centers_ 2 x 3 and the same bits in both; a step of 2 features after 3 refused. (counts_ / labels_ / fit_loop_ read by size and n_steps_ after a fit plus one, a relation, stay C.)",
+     "estimator": "MiniBatchKMeans",
+     "construct": [{"param": "n_clusters", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "batch_size", "kind": "int", "value": 6}],
+     "calls": [
+       {"make": {"estimator": "MiniBatchKMeans", "construct": [{"param": "n_clusters", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "batch_size", "kind": "int", "value": 6}]}, "as": "$twin"},
+       {"method": "partial_fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"method": "partial_fit", "on": "$twin", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"method": "partial_fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"method": "partial_fit", "on": "$twin", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"attribute": "n_steps_", "expect": [{"values": [2]}]},
+       {"attribute": "cluster_centers_", "as": "$centres", "expect": [{"shape": [2, 3]}]},
+       {"attribute": "cluster_centers_", "on": "$twin", "expect": [{"same_as": "$centres"}]},
+       {"method": "partial_fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 2, "data": [-0.25, 0.0, 0.0, 0.25, 0.25, -0.25, -0.25, 0.0, 0.0, 0.25, 0.25, -0.25, 9.75, 10.0, 10.0, 10.25, 10.25, 9.75, 9.75, 10.0, 10.0, 10.25, 10.25, 9.75]}],
+        "refusal": {"text": "X has 2 features, MiniBatchKMeans was fitted with 3"}}
+     ]},
+
+    {"name": "p3xcl_arrays_minibatch_init_width",
+     "fixture": "capi/tests/smoke_p3xcl.h:240-245 p3xcl_arrays: MiniBatchKMeans(n_clusters=2, init=[[0, 0], [10, 10]]) refused at fit on the conformance X (x_cluster/xcluster_member.mojo `_minibatch_fit`)",
+     "estimator": "MiniBatchKMeans",
+     "construct": [{"param": "n_clusters", "kind": "int", "value": 2}, {"param": "init", "kind": "array", "cols": 2, "value": [[0.0, 0.0], [10.0, 10.0]]}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"text": "The shape of the initial centers (2, 2) does not match the number of clusters 2 and features 3."}}
+     ]},
+
+    {"name": "p3xcl_arrays_meanshift_seeds_width",
+     "fixture": "capi/tests/smoke_p3xcl.h:262-264 p3xcl_arrays: MeanShift(bandwidth=2.0, seeds=[[0, 0], [10, 10]]) refused at fit (cluster/cluster_fit_door_run.mojo `meanshift_seed_features`)",
+     "estimator": "MeanShift",
+     "construct": [{"param": "bandwidth", "kind": "float", "value": 2.0}, {"param": "seeds", "kind": "array", "cols": 2, "value": [[0.0, 0.0], [10.0, 10.0]]}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"text": "seeds have 2 features, X has 3"}}
+     ]},
+
+    {"name": "p3xcl_arrays_meanshift_seeds_nan",
+     "fixture": "capi/tests/smoke_p3xcl.h:265-267 p3xcl_arrays: MeanShift(bandwidth=2.0, seeds=[[0, nan, 0]]) refused at fit",
+     "estimator": "MeanShift",
+     "construct": [{"param": "bandwidth", "kind": "float", "value": 2.0}, {"param": "seeds", "kind": "array", "cols": 3, "value": [[0.0, "nan", 0.0]]}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"text": "mojolearn: seeds contains NaN or infinity"}}
+     ]},
+
+    {"name": "p3xcl_arrays_bgmm_covariance_prior_inf",
+     "fixture": "capi/tests/smoke_p3xcl.h:328-332 p3xcl_arrays: BayesianGaussianMixture(n_components=2, covariance_prior=diag(1, inf, 1)) refused at fit (mixture/mixture_door_run.mojo:84-87)",
+     "estimator": "BayesianGaussianMixture",
+     "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "covariance_prior", "kind": "array", "cols": 3, "value": [[1.0, 0.0, 0.0], [0.0, "inf", 0.0], [0.0, 0.0, 1.0]]}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"text": "mojolearn: covariance_prior contains NaN or infinity"}}
+     ]},
+
+    {"name": "p3xcl_new_kinds_som_seed_and_random_state",
+     "fixture": "capi/tests/smoke_p3xcl.h:466-470 p3xcl_new_kinds: SelfOrganizingMap(xdim=2, ydim=2, seed=1, random_state=1) refused at fit (flowsom_native_door.mojo:122-128)",
+     "estimator": "SelfOrganizingMap",
+     "construct": [{"param": "xdim", "kind": "int", "value": 2}, {"param": "ydim", "kind": "int", "value": 2}, {"param": "seed", "kind": "int", "value": 1}, {"param": "random_state", "kind": "int", "value": 1}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"text": "ValueError: SelfOrganizingMap: give seed or random_state, not both (they are one parameter)"}}
+     ]},
+
+    {"name": "p3xcl_new_kinds_flowsom_n_clusters",
+     "fixture": "capi/tests/smoke_p3xcl.h:492-496 p3xcl_new_kinds: FlowSOM(n_clusters=5, xdim=2, ydim=2) refused at fit (flowsom_native_door.mojo:300-301)",
+     "estimator": "FlowSOM",
+     "construct": [{"param": "n_clusters", "kind": "int", "value": 5}, {"param": "xdim", "kind": "int", "value": 2}, {"param": "ydim", "kind": "int", "value": 2}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"text": "ValueError: FlowSOM: n_clusters must not exceed xdim * ydim (the codes are clustered)"}}
+     ]},
+
+    {"name": "p3xcl_new_kinds_harmony_reference_values",
+     "fixture": "capi/tests/smoke_p3xcl.h:350-359 p3xcl_new_kinds: Harmony(reference_values=5.0) fit on the conformance X with two covariates as a 12 x 2 float32 y (the codes and i % 2; classes 0) refused: 5.0 matches no batch label (harmony_native_door.mojo:124-129)",
+     "estimator": "Harmony",
+     "construct": [{"param": "reference_values", "kind": "float", "value": 5.0}],
+     "calls": [
+       {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                                  {"key": "y", "dtype": "F32", "rows": 12, "cols": 2, "data": [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1]}],
+        "refusal": {"text": "ValueError: Harmony: reference_values matches no batch label"}}
+     ]},
+
     {"name": "p3nngraph2_moe_case_to_device_cpu",
      "fixture": "capi/tests/smoke_p3nngraph2.h:301-310 ng2_moe_case: MoEBlock(3, 4, 4, 2) forward(conformance X), then to_device(X, session=Session(record=False)) is refused on the CPU library (contains); on a GPU column it answers a tensor (the device steps stay in C)",
      "estimator": "MoEBlock",
