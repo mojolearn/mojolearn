@@ -376,23 +376,22 @@ from core.arena_cache_run import (
 )
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+# lane split-seams-b: the kind words live in core/prep_kinds.mojo (moved unchanged; the front's admission names them
+# without compiling this member); imported back so every importer of this module names them as before
+from core.prep_kinds import (
+    PREP_KIND_ROBUST, PREP_KIND_MAXABS, PREP_KIND_BINARIZER, PREP_KIND_NORMALIZER, PREP_KIND_POLYNOMIAL,
+    PREP_KIND_QUANTILE, PREP_KIND_POWER, PREP_KIND_IMPUTER, PREP_KIND_KBINS, PREP_KIND_SPLINE, PREP_KIND_ORDINAL,
+    PREP_KIND_ONEHOT, PREP_KIND_TARGET, PREP_KIND_SC_POINTWISE, PREP_KIND_SC_ROWTOTAL, PREP_KIND_SC_SCALE,
+    PREP_KIND_SC_REGRESS, PREP_KIND_SC_HVG, PREP_KIND_LABEL, PREP_KIND_SCRUBLET,
+)
 
-comptime PREP_KIND_ROBUST = 0
-comptime PREP_KIND_MAXABS = 1
 comptime PREP_ROBUST_PARAM_COUNT = 9
 comptime PREP_MAXABS_PARAM_COUNT = 3
-comptime PREP_KIND_BINARIZER = 2
-comptime PREP_KIND_NORMALIZER = 3
 comptime PREP_STATELESS_PARAM_COUNT = 2
-comptime PREP_KIND_POLYNOMIAL = 4
-comptime PREP_KIND_QUANTILE = 5
-comptime PREP_KIND_POWER = 6
 comptime PREP_POLY_PARAM_COUNT = 5
 comptime PREP_QUANTILE_PARAM_COUNT = 8
 comptime PREP_POWER_PARAM_COUNT = 8
-comptime PREP_KIND_IMPUTER = 7
 comptime PREP_IMPUTER_PARAM_COUNT = 10
-comptime PREP_KIND_KBINS = 8
 #: KBinsDiscretizer's fixed words; `words[8]` per-column n_bins words follow.
 comptime PREP_KBINS_HEADER = 11
 #: KBinsDiscretizer's encode codes.
@@ -412,14 +411,14 @@ comptime PREP_KBINS_WIDTHS_GIVEN = 281474976710656
 # the kind's words (words[12] = words[13] = 0, no knot words) and then the caller's CURRENT 2 d knot limits, `_lo`
 # then `_hi` (the public door read them per transform for extrapolation='error'). Default off: the fitted knots'.
 comptime PREP_SPLINE_LIMITS_GIVEN = PREP_KBINS_WIDTHS_GIVEN
-comptime PREP_KIND_SPLINE = 9
+# PREP_KIND_SPLINE (9): core/prep_kinds.mojo
 #: SplineTransformer's fixed words; `words[12] * words[13]` given knot words follow.
 comptime PREP_SPLINE_HEADER = 14
-comptime PREP_KIND_ORDINAL = 10
+# PREP_KIND_ORDINAL (10): core/prep_kinds.mojo
 #: The encoders' fixed words; the given category lists and the given drop
 #: entries follow (the docstring's layout, `_enc_sections`).
 comptime PREP_ORDINAL_PARAM_COUNT = 15
-comptime PREP_KIND_ONEHOT = 11
+# PREP_KIND_ONEHOT (11): core/prep_kinds.mojo
 comptime PREP_ONEHOT_PARAM_COUNT = 12
 #: Where each encoder's shared words start (grouping, categories, drops).
 comptime PREP_ENC_TAIL_ORDINAL = 9
@@ -460,7 +459,7 @@ comptime PREP_ENC_CODES_GIVEN = 562949953421312
 # TargetEncoder (kind 12): the categories its PREP_TARGET_CATEGORIES FIT kept, the same blocks.
 comptime PREP_EXPORT_REFUSED = PREP_KBINS_WIDTHS_GIVEN
 #: TargetEncoder (lane pyout-w5-L6, wave 5b; the encode door's `_target_run` / `_target_transform`).
-comptime PREP_KIND_TARGET = 12
+# PREP_KIND_TARGET (12): core/prep_kinds.mojo
 #: TargetEncoder's fixed words; the given category lists follow (the encoders' shared words at t = 11).
 comptime PREP_TARGET_PARAM_COUNT = 17
 comptime PREP_ENC_TAIL_TARGET = 11
@@ -500,12 +499,12 @@ comptime PREP_TARGET_OUT_TABLE = 2251799813685248
 comptime PREP_TARGET_OUT_TABLE_WORDS = 4
 #: Log1pTransformer / ArcsinhTransformer (lane pyout-w5-L6, wave 5b; the count-data door's `_log_transform` /
 #: `_asinh_apply`, bindings/prep_scprep_native_door.mojo): one stage over the dense words or a CSR's stored values.
-comptime PREP_KIND_SC_POINTWISE = 13
+# PREP_KIND_SC_POINTWISE (13): core/prep_kinds.mojo
 comptime PREP_SC_POINTWISE_PARAM_COUNT = 5
 comptime PREP_SC_LOG1P = 0
 comptime PREP_SC_ASINH = 1
 #: TotalCountNormalizer (lane pyout-w5-L6, wave 5b; the count-data door's `_rowtotal_fit` / `_rowtotal_transform`).
-comptime PREP_KIND_SC_ROWTOTAL = 14
+# PREP_KIND_SC_ROWTOTAL (14): core/prep_kinds.mojo
 comptime PREP_SC_ROWTOTAL_PARAM_COUNT = 8
 #: Its columns word [5]: every column / a boolean mask's d EXCL words (`call.y`, float32) / k column indices.
 comptime PREP_SC_COLUMNS_ALL = -2
@@ -518,7 +517,7 @@ comptime _SC_ROWTOTAL_TAIL = PREP_SC_ROWTOTAL_PARAM_COUNT
 #: current five when it passes them (the door read zero_center / max_value per call). State: mean_ in CENTER, the
 #: deviations (scale_, std_) in SCALE, var_ in EXTRA (empty after an import that could not take it: never read by a
 #: transform), scalars [n_features_in_, n_samples_seen_].
-comptime PREP_KIND_SC_SCALE = 15
+# PREP_KIND_SC_SCALE (15): core/prep_kinds.mojo
 comptime PREP_SC_SCALE_PARAM_COUNT = 5
 #: RegressOut (lane pyout-w6-L6d; the count-data door's `_regress_fit` / `_regress_transform`). Words [16, the work
 #: region word]. THE COVARIATES are the kind's SECOND GATHERED INPUT (`_enc_run_gathered`): `call.y` their whole
@@ -528,7 +527,7 @@ comptime PREP_SC_SCALE_PARAM_COUNT = 5
 #: vector of X's row count (rows 0: the whole base, which then has X's row count). State: covariate_mean_ in CENTER,
 #: covariate_scale_ in SCALE, mean_ in EXTRA, the k x d coefficients (coef_ and `_coef`) in ANCHOR, scalars
 #: [n_features_in_, n_covariates_].
-comptime PREP_KIND_SC_REGRESS = 16
+# PREP_KIND_SC_REGRESS (16): core/prep_kinds.mojo
 comptime PREP_SC_REGRESS_PARAM_COUNT = 2
 #: HighlyVariableGenes (lane pyout-w6-L6d; the count-data door's `_hvg_fit` / `_hvg_transform`). Words [17, flavor
 #: (SP_SEURAT / SP_CELL_RANGER / SP_SEURAT_V3), n_top_genes (-1: the cutoffs), n_bins, span, min_mean, max_mean,
@@ -539,7 +538,7 @@ comptime PREP_SC_REGRESS_PARAM_COUNT = 2
 #: `_keep_idx` (max(k, 1) words) in INFREQUENT, `_keep_inv` (d words) in DROP_IDX; scalars [n_features_in_,
 #: n_highly_variable_]. A TRANSFORM of a CSR X runs in the caller's arena only (its result's size is the run's) and
 #: answers the result's indptr word in `call.value` (its indices follow at + n + 1, its data at + max(nnz, 1) more).
-comptime PREP_KIND_SC_HVG = 17
+# PREP_KIND_SC_HVG (17): core/prep_kinds.mojo
 comptime PREP_SC_HVG_PARAM_COUNT = 11
 # PREP_CSR_PINS (2^52, with MEMBER_X_CSR only; lane pyout-w6-L6d, default off; Prep uses 2^47..2^51): THE CSR
 #   BUFFERS' PINS. The count-data kinds' CSR request block (`_ScX`: [indptr, indices, data, nnz], owners 1..3) holds
@@ -5430,7 +5429,7 @@ def _transform_sc_hvg(slot: _Slot, call: _Call) raises:
 #              `StrTable` of the K str classes (each class one row), kept as the CLASS TABLE.
 # CLASS TABLE: EXTRA the classes' code points (UInt32 bits), SCALE their starts, ANCHOR their lengths (Int32 bits);
 # scalars [K, form]: form 0 int labels, 1 float labels, 2 str classes (a table), 3 other classes.
-comptime PREP_KIND_LABEL = 18
+# PREP_KIND_LABEL (18): core/prep_kinds.mojo
 comptime PREP_LABEL_PARAM_COUNT = 4  # [18, the work region word, the packed category route + 1 (0: none), the fallback]
 comptime PREP_LABEL_PRESENT = 8
 comptime PREP_LABEL_INTS = 16
@@ -6758,7 +6757,7 @@ def _label_c_inverse_codes(address: Int, dtype: Int, n: Int, K: Int, dst: Int) -
 #     CENTER doublet_scores_ (n), SCALE doublet_errors_ (n), EXTRA doublet_scores_sim_ (m), ANCHOR doublet_errors_sim_
 #     (m), ANCHOR_KIND z_scores_ (n), GROUPS doublet_parents_ (m x 2 int32 words), INFREQUENT predicted_doublets_ (n int32
 #     words, 0 / 1).
-comptime PREP_KIND_SCRUBLET = 19
+# PREP_KIND_SCRUBLET (19): core/prep_kinds.mojo
 comptime PREP_SCRUBLET_PARAM_COUNT = 11
 comptime _SCRUBLET_SCALARS = 8
 comptime _SCRUBLET_NO_MODES = "RuntimeError: mojolearn Scrublet: the automatic threshold found no two modes in the simulated doublets' score histogram; pass threshold= explicitly"

@@ -125,9 +125,9 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 
-comptime SELECT_KIND_VARIANCE = 0
+# lane split-seams-b: the kind words live in core/prep_kinds.mojo (moved unchanged), imported back
+from core.prep_kinds import SELECT_KIND_VARIANCE, SELECT_KIND_KBEST
 comptime SELECT_VARIANCE_PARAM_COUNT = 4
-comptime SELECT_KIND_KBEST = 1
 comptime SELECT_KBEST_PARAM_COUNT = 7
 # Lane L6g (pyout-w6-FW, the public score functions f_classif / chi2 / f_regression / r_regression on this kind, the
 # encode door's `prep_encode_scores_call`): SelectKBest's seven words, then [7] center and [8] force_finite (1.0
