@@ -22,6 +22,9 @@ from core.member_schema_types import SchemaValue
 from core.result_store import ResultArray
 from core.seam_ids_a import SEAM_SEQUENCE_STATE_DICT, SEAM_SEQUENCE_LOAD_STATE_DICT
 from sequence.sequence_state_dict import sequence_state_dict, sequence_load_state_dict
+from core.archive_unit_series import archive_unit_arima_answer
+from core.member_admit_nnmodels import member_admit_nnmodels_answer
+from core.sequence_steps_run import sequence_steps_run_answer
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
@@ -47,7 +50,11 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
                 split_int(pp, np, 1),
                 MutPointer[List[String], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 2))[],
                 MutPointer[List[SchemaValue], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 3))[])
-        else:
+        elif archive_unit_arima_answer(seam, aa, na, pp, np):  # split-seams-b: core/seam_archive.mojo
+            pass
+        elif member_admit_nnmodels_answer(seam, aa, na, pp, np):  # split-seams-b: core/seam_admit.mojo
+            pass
+        elif not sequence_steps_run_answer(seam, aa, na, pp, np):  # split-seams-b: core/seam_seq_steps.mojo
             raise split_not_here("nnmodels", "seam " + String(seam))
     elif operation == SPLIT_OP_REFUSAL:
         split_put_text(split_int(aa, na, 0), String(""))  # fam2g has no rule of its own in the resolver

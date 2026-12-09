@@ -21,6 +21,7 @@ from sequence.member_route_rows_nn2a import nn2a_route_serves, nn2a_route, nn2a_
 from x_cnn.member_route_rows_nncnn import nncnn_route, nncnn_route_refusal, nncnn_kind_served
 from x_cnn.member_route_rows_nngraph import nngraph_route_serves, nngraph_route, nngraph_route_refusal
 from sequence.sequential_member import sequential_model_bytes
+from core.archive_unit_nnlayer import archive_unit_nnlayer_answer
 
 comptime _KIND_NONE = -1
 
@@ -89,7 +90,7 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
             var route = MutPointer[DeviceRoute, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
             MutPointer[List[UInt8], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))[] = (
                 sequential_model_bytes(route[], split_int(pp, np, 1)))
-        else:
+        elif not archive_unit_nnlayer_answer(seam, aa, na, pp, np):  # split-seams-b: core/seam_archive.mojo
             raise split_not_here("nnlayer", "seam " + String(seam))
     elif operation == SPLIT_OP_REFUSAL:
         split_put_text(split_int(aa, na, 0), _refusal(split_int(pp, np, 0), split_int(pp, np, 1),

@@ -16,6 +16,9 @@ from core.split_unit import (
 from core.split_unit_map import SPLIT_UNIT_TREES
 from core.split_unit import SPLIT_OP_VERIFY
 from core.verify_table_trees import verify_trees_answer
+from core.archive_unit_trees import archive_unit_trees_answer
+from core.member_admit_trees import member_admit_trees_answer
+from ensemble.host_forest_admit import host_forest_admit_answer
 from core.split_unit_fn import split_put_function_route
 from ensemble.member_route_rows_forest import forest_route_serves, forest_route_row
 from xtrees.member_route_rows_fam2c import fam2c_route_serves, fam2c_route
@@ -39,11 +42,19 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     var seam = split_int(pp, np, 0)
     if seam == SEAM_SCHEMA_HOOK:
         split_hooks_answer(aa, na, pp, np)
-    elif seam == SEAM_DART_SCHEMA_FINISH:
+        return
+    if seam == SEAM_DART_SCHEMA_FINISH:
         var words = MutPointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
         dart_schema_finish_words(split_int(pp, np, 1), words[])
-    else:
-        raise split_not_here("trees", "seam " + String(seam))
+        return
+    # the front's archive, admission and host-forest calls (split-seams-b: core/seam_ids_b.mojo)
+    if archive_unit_trees_answer(seam, aa, na, pp, np):
+        return
+    if member_admit_trees_answer(seam, aa, na, pp, np):
+        return
+    if host_forest_admit_answer(seam, aa, na, pp, np):
+        return
+    raise split_not_here("trees", "seam " + String(seam))
 
 
 def _refusal(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) -> String:

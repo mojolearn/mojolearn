@@ -135,9 +135,8 @@ from core.member_host_surface import (
     member_host_x_flags, member_host_entry_refuse, member_host_admit_shape, member_host_admit_settings,
     member_host_admit_after_xy, member_host_x_deferred_kernel_svm, member_host_shape_from_fit,
 )
-from core.kernel_family_admit import (
-    kernel_family_fit_flags, kernel_svm_fingerprint, kernel_svm_fp_admit_fit, kernel_svm_fp_admit_shape,
-)
+from core.kernel_admit_words import kernel_family_fit_flags, kernel_svm_fingerprint
+from core.seam_admit import seam_ksvm_fp_admit_fit, seam_ksvm_fp_admit_shape  # split-seams-b: the kernel unit when split
 from core.member_families import MEMBER_FAMILY_LM_CAUSAL  # lane integ2 (lm1b W-NEW)
 from core.member_families import (
     MEMBER_FAMILY_SCALER, MEMBER_FAMILY_DECOMPOSITION, MEMBER_FAMILY_SPECTRAL, MEMBER_FAMILY_XNEIGHBORS,
@@ -1242,7 +1241,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     call.flags |= member_host_x_flags(plan.family, deferred)
     # X's shape (the family's own empty-X words), then the FIT_X stage, which knows X's rows and columns (C11)
     if fingerprint:
-        call.flags |= kernel_svm_fp_admit_fit(plan, settings, call.x, est)
+        call.flags |= seam_ksvm_fp_admit_fit(plan, settings, call.x, est)
     elif (mask & MEMBER_X_AS_GIVEN) == 0 and not (record.fit_no_x and not x_given):
         # a kind that reads X AS GIVEN admits X (and its absence) in its door's words (survival, Pelt's empty signal,
         # ProphetForecaster's t, the splitters), and an X-LESS fit (the schema's fit has no X input: forecasters, state
@@ -1813,7 +1812,7 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
             plan, operation, record.precomputed or not record.named()) or fingerprint
         call.flags |= member_host_x_flags(plan.family, deferred)
         if fingerprint:
-            kernel_svm_fp_admit_shape(call.x, est)
+            seam_ksvm_fp_admit_shape(call.x, est)
         elif (mask & MEMBER_X_AS_GIVEN) == 0:  # X AS GIVEN: the member admits it in its door's words (one AND)
             member_host_admit_shape(plan.family, record.kind, operation, call.x, est)
         # a forest / tree / extra-trees FAMILY QUERY (apply, staged_predict, predict_with_leaves: blocks 76-78) admits X
@@ -2708,7 +2707,7 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
     var deferred = member_host_x_deferred_kernel_svm(
         plan, MEMBER_OP_PREDICT, record.precomputed or not record.named()) or fingerprint
     if fingerprint:
-        kernel_svm_fp_admit_shape(call.x, est)
+        seam_ksvm_fp_admit_shape(call.x, est)
     elif (mask & MEMBER_X_AS_GIVEN) == 0:
         member_host_admit_shape(plan.family, record.kind, MEMBER_OP_PREDICT, call.x, est)
     member_host_admit(plan.family, record.kind, mask, MEMBER_OP_PREDICT, call.x, MemberMatrix(), MemberMatrix(), 0,

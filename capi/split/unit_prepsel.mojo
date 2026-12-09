@@ -13,10 +13,18 @@ from core.split_unit import (
 from core.split_unit_map import SPLIT_UNIT_PREPSEL
 from core.split_unit import SPLIT_OP_VERIFY
 from core.verify_table_prepsel import verify_prepsel_answer
+from core.split_unit import SPLIT_OP_SEAM
+from core.member_admit_prepsel import member_admit_prepsel_answer
 from x_prep.member_route_rows_fam2f import fam2f_route_serves, fam2f_route, fam2f_route_words
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    if operation == SPLIT_OP_SEAM:
+        # the front's admission calls (split-seams-b: core/seam_admit.mojo)
+        var seam = split_int(pp, np, 0)
+        if member_admit_prepsel_answer(seam, aa, na, pp, np):
+            return
+        raise split_not_here("prepsel", "seam " + String(seam))
     if operation == SPLIT_OP_VERIFY:
         verify_prepsel_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_prepsel.mojo)
         return
