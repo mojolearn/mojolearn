@@ -160,6 +160,8 @@ for name in "${names[@]}"; do
         pypi) count=$(grep -c '^  ' "$log") ;;
         pipes) count=$(grep -c '^PIPEFAIL ' "$log") ;;
         srconly) count=$(grep -c '^SRC_NOT_MOJO ' "$log") ;;
+        # a SKIP (no Python with the pinned unicodedata) is shown, never read as a pass
+        unicode) if grep '^SKIP ' "$log" > /dev/null; then extra=" SKIPPED(nothing-compared)"; fi ;;
     esac
     [ -z "$count" ] && count=-
     printf '%-9s rc=%s count=%s%s %s\n' "$name" "$rc" "$count" "$extra" "$log"
