@@ -146,7 +146,11 @@ from autograd.nn_losses3_ops import NN_LOSS_MARK, NN_LOSS_WORDS
 from autograd.model_blocks import block_param_names, is_block
 from autograd.model_blocks import LAYER_BATCH_NORM  # lane audit-wide: the layer a wide training forward writes
 from autograd.batch_source import batch_source_fit_words, BatchSourcePtr
-from autograd.session_member import session_batch_source_open, session_batch_source_moved
+# the BatchSource state through the nn stack's seam (sub-lane split-stack-nn: once per fit call; the single library
+# inlines the same session_member calls, a split build asks the stack unit)
+from autograd.seam_nnrt_source import (
+    seam_batch_source_open as session_batch_source_open, seam_batch_source_moved as session_batch_source_moved,
+)
 from autograd.sliding_window import (
     SWI_MARK, SWI_PRECISION_F32, SWI_PRECISION_F16, SWI_OPT_N, SWI_OPT_BATCH, SWI_OPT_RANK, SWI_OPT_SIZE,
     SWI_OPT_STEP, SWI_OPT_BLEND, SWI_OPT_DEN, SWI_OPT_PAD, SWI_OPT_CVAL, SWI_OPT_MIRROR, SWI_OPT_PRECISION,

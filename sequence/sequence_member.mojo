@@ -184,8 +184,11 @@ from autograd.batch_source import (
     BatchSourcePtr, BS_FIELD_STEPS, BS_FIELD_TARGETS, RNN_STREAM_BALANCED, batch_source_fit_words,
     batch_source_class_scan, batch_source_part_of, source_part_load, program_training_source_refuse,
 )
-from autograd.session_member import (
-    session_batch_source_spec, session_batch_source_open_at, session_batch_source_position_out,
+# the BatchSource state through the nn stack's seam (sub-lane split-stack-nn: once per streamed fit; the single library
+# inlines the same session_member calls, a split build asks the stack unit)
+from autograd.seam_nnrt_source import (
+    seam_batch_source_spec as session_batch_source_spec, seam_batch_source_open_at as session_batch_source_open_at,
+    seam_batch_source_position_out as session_batch_source_position_out,
 )
 from std.memory import bitcast
 from sequence.fit_loop_words import fit_loop_words, fit_loop_ms_words

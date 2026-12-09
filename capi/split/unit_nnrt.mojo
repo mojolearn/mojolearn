@@ -48,6 +48,15 @@ from core.cast_in import CastIn
 from autograd.seam_nnrt_ids import SEAM_NNRT_SCVI_FIT, SEAM_NNRT_SCVI_INFER
 from autograd.scvi_types import ScviConfig, ScviFitOptions, ScviInferOptions, ScviFitResult, ScviCounts
 from autograd.scvi_run import scvi_fit_run, scvi_infer_run
+from autograd.seam_nnrt_ids import (
+    SEAM_NNRT_SOURCE_OPEN, SEAM_NNRT_SOURCE_MOVED, SEAM_NNRT_SOURCE_SPEC, SEAM_NNRT_SOURCE_OPEN_AT,
+    SEAM_NNRT_SOURCE_POSITION_OUT,
+)
+from autograd.batch_source import BatchSourceSpec
+from autograd.session_member import (
+    session_batch_source_open, session_batch_source_moved, session_batch_source_spec, session_batch_source_open_at,
+    session_batch_source_position_out,
+)
 
 comptime _IntListP = MutPointer[List[Int], MutUntrackedOrigin]
 comptime _F64ListP = MutPointer[List[Float64], MutUntrackedOrigin]
@@ -151,6 +160,26 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
             _CastInP(unsafe_from_address=split_int(aa, na, 3))[],
             _CastInP(unsafe_from_address=split_int(aa, na, 4))[],
             split_int(pp, np, 1), split_int(pp, np, 2))
+    elif seam == SEAM_NNRT_SOURCE_OPEN:
+        # addresses: what (String), the caller's slot address, its kept source address; ints: handle
+        var held = session_batch_source_open(split_int(pp, np, 1),
+            MutPointer[String, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[])
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))[] = held[0]
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 2))[] = held[1]
+    elif seam == SEAM_NNRT_SOURCE_MOVED:
+        session_batch_source_moved(split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3))
+    elif seam == SEAM_NNRT_SOURCE_SPEC:
+        # addresses: what (String), the caller's BatchSourceSpec; ints: handle
+        MutPointer[BatchSourceSpec, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))[] = (
+            session_batch_source_spec(split_int(pp, np, 1),
+                MutPointer[String, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[]))
+    elif seam == SEAM_NNRT_SOURCE_OPEN_AT:
+        # addresses: what (String), the caller's source address; ints: handle, epoch, consumed
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))[] = session_batch_source_open_at(
+            split_int(pp, np, 1), MutPointer[String, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[],
+            split_int(pp, np, 2), split_int(pp, np, 3))
+    elif seam == SEAM_NNRT_SOURCE_POSITION_OUT:
+        session_batch_source_position_out(split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3))
     else:
         raise split_not_here("nnrt", "seam " + String(seam))
 
