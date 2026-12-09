@@ -70,6 +70,7 @@ from core.member_abi import (
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_BF16, MEMBER_U32, MEMBER_I8, MEMBER_C64,
     MEMBER_C128, MEMBER_DATETIME_NS,
 )
+from core.member_abi import MEMBER_BOOL32  # lane thin5-core (D2 e): named in the refusal words
 
 #: core/member_host_door.mojo MEMBER_LAYOUT_COLUMN_MAJOR (the C API's MOJOLEARN_LAYOUT_COLUMN_MAJOR); not imported: the
 #: door imports this module
@@ -285,6 +286,10 @@ def admission_dtype_name(code: Int, unit: Int = ADMIT_UNIT_NS, count: Int = 1) -
         return "complex128"
     if code == ADMIT_DTYPE_BOOL:
         return "bool"
+    if code == MEMBER_BOOL32:
+        # lane thin5-core (D2 e): R's 4-byte logical labels travel as a DENSE y (core/member_convert.mojo); a strided
+        # descriptor of them is refused by `admission_array` ("not an element type"), named in words
+        return "bool32 (4-byte logical)"
     if code == ADMIT_DTYPE_I16:
         return "int16"
     if code == ADMIT_DTYPE_U16:
