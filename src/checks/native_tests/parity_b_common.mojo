@@ -1,0 +1,412 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The shared steps of the parity_b_* native checks (lane checks-b, 2026-12-09): the behaviours of old Python tests
+with no successor (parity-audit-E chunks 5 to 8, verdict MISSING), driven through the core the way the C library
+drives a state made by name. No `main()` and no `test_*` here: a helper module, never a check file of its own.
+
+Every step is the C entry's core body (capi/mojolearn_core_capi.mojo), as checks/native_tests/c_smoke_fixes_check.mojo
+and conformal_member_check.mojo call them:
+
+  make       core/member_state_ops.mojo `member_state_new_named` (the estimator by its Python class name, its named
+             values checked at the construct stage, the library's column route)
+  fit        `member_state_fit` (the fit stages of a state made by name, the lifetime rule)
+  call       core/member_host_door.mojo `member_host_call_result` (a method found by NAME in the schema: its member
+             operation and query block; every output sized and kept by the core)
+  attribute  core/member_schema_run.mojo `schema_attribute_read` / `schema_attribute_copy` (copied as stored, widened
+             here to float64 for the comparison)
+  params     core/member_host_params.mojo `member_host_param_value` / `member_host_set_params`
+
+`Kw` holds named values (a constructor's, a fit's or a call's keywords). Refusal helpers answer the core's words
+("" when the step succeeded) so a check compares the class word and the text the core writes.
+
+Every helper names its input lists again after the call that read them through an address (AGENTS.md part 6: Mojo
+frees a local at its last named use). One step per call; serial by nature (a state is used from one thread).
+"""
+from checks.native_tests.testsuite_cases import require
+from core.member_abi import (
+    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_FAMILY_QUERY, MEMBER_OP_FIT,
+    MEMBER_OP_PARTIAL_FIT,
+)
+from core.member_schema import schema_find
+from core.member_schema_cache import schema_estimator_ref
+from core.member_schema_run import (
+    schema_attribute_find, schema_attribute_read, schema_attribute_copy, schema_method_find,
+)
+from core.member_schema_types import (
+    SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
+    SCHEMA_VALUE_ARRAY,
+)
+from core.member_state_ops import member_state_new_named, member_state_free, member_state_fit, member_state_hold_callers
+from core.member_state_table import member_state_find
+from core.member_host_door import member_host_call_result
+from core.member_host_params import member_host_set_params, member_host_param_value
+from core.result_store import ResultArray
+
+comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
+comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
+comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
+
+
+struct Kw(Movable):
+    """Named values in the order given (a constructor's, set_params', a fit's or a call's keywords)."""
+    var keys: List[String]
+    var values: List[SchemaValue]
+
+    def __init__(out self):
+        self.keys = List[String]()
+        self.values = List[SchemaValue]()
+
+    def put_int(mut self, key: String, v: Int):
+        self.keys.append(key)
+        self.values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(v), Int64(v), String("")))
+
+    def put_float(mut self, key: String, v: Float64):
+        self.keys.append(key)
+        self.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, v, String("")))
+
+    def put_bool(mut self, key: String, v: Bool):
+        self.keys.append(key)
+        self.values.append(SchemaValue(SCHEMA_VALUE_BOOL, Float64(1.0) if v else Float64(0.0), String("")))
+
+    def put_text(mut self, key: String, v: String):
+        self.keys.append(key)
+        self.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, v.copy()))
+
+    def put_none(mut self, key: String):
+        self.keys.append(key)
+        self.values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
+
+    def put_numbers(mut self, key: String, var v: List[Float64]):
+        self.keys.append(key)
+        self.values.append(SchemaValue(v^))
+
+    def put_array(mut self, key: String, var v: List[Float64], cols: Int):
+        """A float64 ARRAY value, row-major, `cols` columns (0: a vector)."""
+        self.keys.append(key)
+        self.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, v^, cols, List[String]()))
+
+
+def has_words(text: String, words: String) -> Bool:
+    return text.find(words) >= 0
+
+
+def pb_new(name: String, kw: Kw) raises -> Int:
+    """Schema estimator `name` made by name (the C library's mojolearn_estimator_new_named core step)."""
+    var index = schema_find(name)
+    require(index >= 0, "no estimator named " + name + " in the core schema")
+    return member_state_new_named(index, kw.keys, kw.values)
+
+
+def pb_new0(name: String) raises -> Int:
+    return pb_new(name, Kw())
+
+
+def pb_free(handle: Int):
+    """Free a state made here (a refusal is dropped: a check's cleanup never hides its own error)."""
+    try:
+        member_state_free(member_state_find(handle)[].family, handle)
+    except:
+        pass
+
+
+def pb_new_refusal(name: String, kw: Kw) raises -> String:
+    """The construction's refusal words, "" when it was made (the state then freed)."""
+    var handle = 0
+    try:
+        handle = pb_new(name, kw)
+    except error:
+        return String(error)
+    pb_free(handle)
+    return String("")
+
+
+def _fit_call(handle: Int, x: List[Float32], rows: Int, cols: Int, y: MemberMatrix, classes: Int,
+              weights: MemberMatrix, operation: Int, kw: Kw) raises:
+    var entry = member_state_find(handle)
+    var call = MemberCall(entry[].plan.route, entry[].state)
+    if rows > 0:
+        call.x = MemberMatrix(Int(x.unsafe_ptr()), rows, cols, MEMBER_F32)
+    else:
+        call.x = MemberMatrix()
+    call.y = y
+    call.weights = weights
+    call.classes = classes
+    call.flags = 0
+    call.fit_output = 0
+    member_state_fit(entry, call, operation, rows, cols, kw.keys, kw.values)
+    _ = len(x)  # read through the fit's view (AGENTS.md part 6)
+
+
+def pb_fit(handle: Int, x: List[Float32], rows: Int, cols: Int, y: List[Float32]) raises:
+    """Fit on X (rows x cols, float32) and, when `y` is not empty, float32 targets (one per row)."""
+    var ym = MemberMatrix(Int(y.unsafe_ptr()), rows, 1, MEMBER_F32) if len(y) > 0 else MemberMatrix()
+    _fit_call(handle, x, rows, cols, ym, 0, MemberMatrix(), MEMBER_OP_FIT, Kw())
+    _ = len(y)
+
+
+def pb_fit_y2(handle: Int, x: List[Float32], rows: Int, cols: Int, y: List[Float32], targets: Int) raises:
+    """Fit on X and a float32 y matrix of `targets` columns (row-major)."""
+    var ym = MemberMatrix(Int(y.unsafe_ptr()), rows, targets, MEMBER_F32)
+    _fit_call(handle, x, rows, cols, ym, 0, MemberMatrix(), MEMBER_OP_FIT, Kw())
+    _ = len(y)
+
+
+def pb_fit_codes(handle: Int, x: List[Float32], rows: Int, cols: Int, codes: List[Int32], classes: Int) raises:
+    """A classifier's fit on int32 class codes 0 .. classes - 1 (the C smoke's labelled form)."""
+    var ym = MemberMatrix(Int(codes.unsafe_ptr()), rows, 1, MEMBER_I32)
+    _fit_call(handle, x, rows, cols, ym, classes, MemberMatrix(), MEMBER_OP_FIT, Kw())
+    _ = len(codes)
+
+
+def pb_fit_codes_weighted(handle: Int, x: List[Float32], rows: Int, cols: Int, codes: List[Int32], classes: Int,
+                          w: List[Float32]) raises:
+    var ym = MemberMatrix(Int(codes.unsafe_ptr()), rows, 1, MEMBER_I32)
+    var wm = MemberMatrix(Int(w.unsafe_ptr()), rows, 1, MEMBER_F32)
+    _fit_call(handle, x, rows, cols, ym, classes, wm, MEMBER_OP_FIT, Kw())
+    _ = len(codes)
+    _ = len(w)
+
+
+def pb_fit_weighted(handle: Int, x: List[Float32], rows: Int, cols: Int, y: List[Float32], w: List[Float32]) raises:
+    var ym = MemberMatrix(Int(y.unsafe_ptr()), rows, 1, MEMBER_F32) if len(y) > 0 else MemberMatrix()
+    var wm = MemberMatrix(Int(w.unsafe_ptr()), rows, 1, MEMBER_F32)
+    _fit_call(handle, x, rows, cols, ym, 0, wm, MEMBER_OP_FIT, Kw())
+    _ = len(y)
+    _ = len(w)
+
+
+def pb_partial_fit_codes(handle: Int, x: List[Float32], rows: Int, cols: Int, codes: List[Int32], classes: Int,
+                         kw: Kw) raises:
+    """partial_fit on int32 codes; `kw` the method's keywords (classes=)."""
+    var ym = MemberMatrix(Int(codes.unsafe_ptr()), rows, 1, MEMBER_I32)
+    _fit_call(handle, x, rows, cols, ym, classes, MemberMatrix(), MEMBER_OP_PARTIAL_FIT, kw)
+    _ = len(codes)
+
+
+def pb_fit_refusal(handle: Int, x: List[Float32], rows: Int, cols: Int, y: List[Float32]) raises -> String:
+    """The fit's refusal words, "" when it fitted."""
+    try:
+        pb_fit(handle, x, rows, cols, y)
+    except error:
+        return String(error)
+    return String("")
+
+
+def pb_fit_codes_refusal(handle: Int, x: List[Float32], rows: Int, cols: Int, codes: List[Int32],
+                         classes: Int) raises -> String:
+    try:
+        pb_fit_codes(handle, x, rows, cols, codes, classes)
+    except error:
+        return String(error)
+    return String("")
+
+
+def _call(handle: Int, method: String, x: List[Float32], rows: Int, cols: Int, y: MemberMatrix,
+          kw: Kw) raises -> List[ResultArray]:
+    var entry = member_state_find(handle)
+    ref e = schema_estimator_ref(entry[].record.index)[]
+    var which = schema_method_find(e, method)
+    require(which >= 0, e.name + " has no method " + method + " in the core schema")
+    var op = e.methods[which].op
+    var query = e.methods[which].query
+    var call = MemberCall(entry[].plan.route, entry[].state)
+    if rows > 0:
+        call.x = MemberMatrix(Int(x.unsafe_ptr()), rows, cols, MEMBER_F32)
+    else:
+        call.x = MemberMatrix()
+    call.y = y
+    call.weights = MemberMatrix()
+    call.flags = 0
+    if query >= 0:
+        call.flags = MEMBER_FAMILY_QUERY
+        call.block = query
+    var kept = List[ResultArray]()
+    member_host_call_result(entry[].plan, entry[].record, op, call, kw.keys, kw.values, kept)
+    _ = len(x)
+    if len(kept) == 0:
+        # a scalar answer the member left in call.value (a SCORE kept no field): kept as one float64 field
+        var bytes = List[UInt8](length=8, fill=UInt8(0))
+        _F64P(unsafe_from_address=Int(bytes.unsafe_ptr()))[] = call.value
+        kept.append(ResultArray(String("value"), MEMBER_F64, 0, 1, 0, bytes^))
+    return kept^
+
+
+def pb_call(handle: Int, method: String, x: List[Float32], rows: Int, cols: Int) raises -> List[ResultArray]:
+    """Method `method` (its schema name: predict, transform, predict_proba, decision_function, ...) on X."""
+    return _call(handle, method, x, rows, cols, MemberMatrix(), Kw())
+
+
+def pb_call_kw(handle: Int, method: String, x: List[Float32], rows: Int, cols: Int,
+               kw: Kw) raises -> List[ResultArray]:
+    return _call(handle, method, x, rows, cols, MemberMatrix(), kw)
+
+
+def pb_call_refusal(handle: Int, method: String, x: List[Float32], rows: Int, cols: Int) raises -> String:
+    """The call's refusal words, "" when it answered."""
+    try:
+        _ = pb_call(handle, method, x, rows, cols)
+    except error:
+        return String(error)
+    return String("")
+
+
+def pb_score(handle: Int, x: List[Float32], rows: Int, cols: Int, y: List[Float32]) raises -> Float64:
+    """score(X, y) on float32 targets: the core's one value."""
+    var ym = MemberMatrix(Int(y.unsafe_ptr()), rows, 1, MEMBER_F32)
+    var out = _call(handle, String("score"), x, rows, cols, ym, Kw())
+    _ = len(y)
+    return f64s(out[0])[0]
+
+
+def pb_score_codes(handle: Int, x: List[Float32], rows: Int, cols: Int, codes: List[Int32]) raises -> Float64:
+    """score(X, y) on int32 class codes."""
+    var ym = MemberMatrix(Int(codes.unsafe_ptr()), rows, 1, MEMBER_I32)
+    var out = _call(handle, String("score"), x, rows, cols, ym, Kw())
+    _ = len(codes)
+    return f64s(out[0])[0]
+
+
+def pb_score_refusal(handle: Int, x: List[Float32], rows: Int, cols: Int, y: List[Float32],
+                     y_rows: Int) raises -> String:
+    """score's refusal words for float32 targets of `y_rows` rows, "" when it answered."""
+    var ym = MemberMatrix(Int(y.unsafe_ptr()), y_rows, 1, MEMBER_F32)
+    try:
+        _ = _call(handle, String("score"), x, rows, cols, ym, Kw())
+    except error:
+        _ = len(y)
+        return String(error)
+    _ = len(y)
+    return String("")
+
+
+def count_of(r: ResultArray) -> Int:
+    """The elements of a result field (rank 0: one; a zero-width matrix: none)."""
+    if r.zero_width:
+        return 0
+    if r.rank == 0:
+        return 1
+    return r.rows * max(r.cols, 1)
+
+
+def _widen(data: Int, dtype: Int, n: Int) -> List[Float64]:
+    var values = List[Float64](capacity=n)
+    var word = dtype & 255
+    for i in range(n):  # small-loop(a check's few output values)
+        if word == MEMBER_F32:
+            values.append(Float64(_F32P(unsafe_from_address=data)[i]))
+        elif word == MEMBER_F64:
+            values.append(_F64P(unsafe_from_address=data)[i])
+        elif word == MEMBER_I32:
+            values.append(Float64(Int(_I32P(unsafe_from_address=data)[i])))
+        elif word == MEMBER_I64:
+            values.append(Float64(Int(_I64P(unsafe_from_address=data)[i])))
+        else:
+            values.append(Float64(Int(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=data)[i])))
+    return values^
+
+
+def f64s(r: ResultArray) -> List[Float64]:
+    """A result field's values widened to float64 (float32 / float64 / int32 / int64 / uint8 words)."""
+    return _widen(Int(r.data.unsafe_ptr()), r.dtype, count_of(r))
+
+
+def pb_attr(handle: Int, name: String) raises -> List[Float64]:
+    """Fitted attribute `name`, its values widened to float64 (copied as stored first)."""
+    var entry = member_state_find(handle)
+    ref e = schema_estimator_ref(entry[].record.index)[]
+    var which = schema_attribute_find(e, name)
+    require(which >= 0, e.name + " has no attribute " + name + " in the core schema")
+    var attr = schema_attribute_read(entry[].plan, entry[].record, entry[].state, e, which)
+    if attr.held:
+        return [Float64(Int(attr.value))]
+    var nbytes = attr.bytes()
+    var element = attr.element_bytes()
+    if nbytes == 0 or element == 0:
+        return List[Float64]()
+    var buffer = List[UInt8](length=nbytes, fill=UInt8(0))
+    schema_attribute_copy(attr, Int(buffer.unsafe_ptr()), nbytes, -1)
+    var out = _widen(Int(buffer.unsafe_ptr()), attr.dtype, nbytes // element)
+    _ = len(buffer)
+    return out^
+
+
+def pb_attr_refusal(handle: Int, name: String) raises -> String:
+    try:
+        _ = pb_attr(handle, name)
+    except error:
+        return String(error)
+    return String("")
+
+
+def pb_param(handle: Int, key: String) raises -> SchemaValue:
+    """get_params()[key] of the state."""
+    var entry = member_state_find(handle)
+    return member_host_param_value(entry[].record, key)
+
+
+def pb_set_params(handle: Int, kw: Kw) raises:
+    """set_params(**kw) of the state (the C entry's core steps)."""
+    var entry = member_state_find(handle)
+    member_host_set_params(entry[].plan, entry[].state, entry[].record, kw.keys, kw.values)
+    member_state_hold_callers(entry)
+
+
+def pb_set_params_refusal(handle: Int, kw: Kw) raises -> String:
+    try:
+        pb_set_params(handle, kw)
+    except error:
+        return String(error)
+    return String("")
+
+
+def close_to(a: Float64, b: Float64, tol: Float64) -> Bool:
+    return abs(a - b) <= tol
+
+
+def all_close(got: List[Float64], want: List[Float64], tol: Float64) -> Bool:
+    if len(got) != len(want):
+        return False
+    for i in range(len(got)):  # small-loop(a check's few values)
+        if not (abs(got[i] - want[i]) <= tol):
+            return False
+    return True
+
+
+def same_values(a: List[Float64], b: List[Float64]) -> Bool:
+    """Equal element for element (the words compared through their float64 widening: exact for float32 / int32)."""
+    if len(a) != len(b):
+        return False
+    for i in range(len(a)):  # small-loop(a check's few values)
+        if a[i] != b[i]:
+            return False
+    return True
+
+
+def shown(values: List[Float64]) -> String:
+    var text = String("[")
+    for i in range(len(values)):  # small-loop(a message's few values)
+        if i > 0:
+            text += ", "
+        text += String(values[i])
+    return text + "]"
+
+
+struct Failures(Movable):
+    """The failures of a family's `run_checks`: each body runs; every failing one is named in the one raised error."""
+    var lines: List[String]
+    var ran: Int
+
+    def __init__(out self):
+        self.lines = List[String]()
+        self.ran = 0
+
+    def note(mut self, name: String, error: Error):
+        self.lines.append(name + ": " + String(error))
+
+    def raise_if_any(self, family: String) raises:
+        if len(self.lines) == 0:
+            return
+        var text = family + ": " + String(len(self.lines)) + " of " + String(self.ran) + " checks failed"
+        for i in range(len(self.lines)):  # small-loop(the failing checks)
+            text += "\n      " + self.lines[i]
+        raise Error(text)
