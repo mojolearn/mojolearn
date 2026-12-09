@@ -202,6 +202,11 @@ def test_tree_filled_digest_has_an_array_and_a_tree_overload():
     assert "digest_value(const Value &value, const Keywords &keywords = Keywords())" in text
     assert "value.dtype() != MOJOLEARN_DTYPE_I64) {" in text
     assert "        return digest_value(Value::array_item(value), keywords);" in text
+    # thin2-g1: the TREE overload is declared at namespace scope before the array overload (no block-scope declaration)
+    declared = "inline AnyArray digest_value(const Value &, const Keywords &);"
+    assert declared in text
+    assert text.index(declared) < text.index("digest_value(const Input &value")
+    assert "        AnyArray digest_value(const Value &" not in text
     assert "    const Value tree_ = Value::tree_of(value);" in text
     assert 'values.add("structure", tree_);' in text
 

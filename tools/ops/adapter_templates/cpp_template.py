@@ -1874,6 +1874,12 @@ def function_lines(f, scope_names, scope, mode=None):
             "%s (%s%s%s)" % (o["name"], o["kind"], ", when given" if o.get("conditional") else "",
                              ", nested: Outputs::nested" if o.get("nested") and kept_container(o) is None else "")
             for o in outputs if o["name"] not in sizes)
+    if mode == "array" and not dst_params:
+        # thin2-g1 (thin-g1 audit doubt): the TREE overload, which the array overload calls for a non-numeric array, is
+        # declared HERE at namespace scope (inline, no default arguments: its definition just below adds them), so the
+        # call needs no block-scope function declaration (an inline function cannot be declared at block scope)
+        out.append("inline %s %s(const Value &, %sconst Keywords &);" % (ret, name,
+                                                                         "const %s &, " % struct if struct else ""))
     out.append("/// %s" % comment(f["doc"]))
     out.append("/// Python: %s. Returns %s.%s" % (python_signature(f), returns, renamed_note(f["name"], name)))
     out.append("inline %s %s(%s) {" % (ret, name, ", ".join(params)))
@@ -1897,9 +1903,7 @@ def function_lines(f, scope_names, scope, mode=None):
         src = argname[filled[0]]
         out.append("    if (%s.dtype() != MOJOLEARN_DTYPE_F32 && %s.dtype() != MOJOLEARN_DTYPE_F64 && "
                    "%s.dtype() != MOJOLEARN_DTYPE_I32 && %s.dtype() != MOJOLEARN_DTYPE_I64) {" % ((src,) * 4))
-        # (the TREE overload is defined just below: declared here, at block scope, for this one call)
-        out.append("        %s %s(const Value &, %sconst Keywords &);" % (ret, name,
-                                                                       "const %s &, " % struct if struct else ""))
+        # (the TREE overload: declared above the array overload, defined just below it)
         out.append("        return %s(Value::array_item(%s)%s, keywords);" % (name, src, ", params" if struct else ""))
         out.append("    }")
     if mode == "tree":
