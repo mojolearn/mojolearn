@@ -59851,6 +59851,7 @@
           "positional": [
             "X"
           ],
+          "python_split_by": "classes_",
           "sparse": {
             "rule": "densify",
             "output": "dense"
@@ -61192,7 +61193,8 @@
           },
           "positional": [
             "X"
-          ]
+          ],
+          "python_split_by": "classes_"
         },
         {
           "name": "score",

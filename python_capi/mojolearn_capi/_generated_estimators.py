@@ -24482,7 +24482,7 @@ class KNeighborsClassifier(_Estimator):
         -------
         array of shape [n,c]
         """
-        return self._apply(_M_KNeighborsClassifier_predict_proba, X, None, None, None)
+        return _split_cols(self._apply(_M_KNeighborsClassifier_predict_proba, X, None, None, None), self.classes_)
 
     def score(self, X, y, sample_weight=None):
         """The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves
@@ -24987,7 +24987,7 @@ class RadiusNeighborsClassifier(_Estimator):
         -------
         array of shape [n,c]
         """
-        return self._apply(_M_RadiusNeighborsClassifier_predict_proba, X, None, None, None)
+        return _split_cols(self._apply(_M_RadiusNeighborsClassifier_predict_proba, X, None, None, None), self.classes_)
 
     def score(self, X, y, sample_weight=None):
         """The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves
