@@ -221,21 +221,15 @@ def schema_attribute_assign(plan: MemberPlan, record: MemberSchemaRecord, state:
     if kind != MEMBER_F32 and kind != MEMBER_F64 and kind != MEMBER_I32 and kind != MEMBER_I64:
         raise Error("TypeError: " + e.name + "." + a.name + " takes real numbers (float32, float64, int32, int64)")
     if kind != MEMBER_F32 or column_major:
-        # one conversion of the assigned values into float32 row-major (once per assignment)
+        # one conversion of the assigned values into float32 row-major (once per assignment), by the core's one
+        # converter (core/member_convert.mojo: row tasks over the host's cores; lane core-audit: was a serial loop of
+        # its own over every element). A column-major src is the row-major (cols x rows) matrix of stride `rows`,
+        # written COLUMN-major as (cols x rows): element (c, r) at c + r * cols, i.e. (r, c) row-major
         held = List[Float32](length=max(n, 1), fill=Float32(0))
-        for r in range(rows):  # small-loop(the assigned rows)
-            for c in range(cols):  # small-loop(one row's values)
-                var at = r + c * rows if column_major else r * cols + c
-                var v: Float32
-                if kind == MEMBER_F64:
-                    v = Float32(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=src)[at])
-                elif kind == MEMBER_I32:
-                    v = Float32(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=src)[at])
-                elif kind == MEMBER_I64:
-                    v = Float32(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=src)[at])
-                else:
-                    v = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=src)[at]
-                held[r * cols + c] = v
+        if column_major:
+            member_convert(src, kind, rows, Int(held.unsafe_ptr()), MEMBER_F32, cols, rows, True)
+        else:
+            member_convert(src, kind, cols, Int(held.unsafe_ptr()), MEMBER_F32, rows, cols, False)
         address = Int(held.unsafe_ptr())
     var call = MemberCall(plan.route, state)
     call.block = a.block
