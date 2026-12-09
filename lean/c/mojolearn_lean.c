@@ -121,7 +121,7 @@ _Static_assert(sizeof(mojolearn_strided) == MOJOLEARN_STRIDED_WORDS * 8, "mojole
     X(state_save) X(state_load) X(model_save) X(model_load_as) X(function_find) X(function_describe)               \
     X(function_output) X(function_outputs) X(function_call) X(result_get) X(result_shape) X(result_count)           \
     X(result_name) X(result_notice) X(result_free) X(result_form) X(verify_run) X(verify_coverage)                   \
-    X(estimator_attribute_shape_n) X(estimator_get_param_times) X(function_output_dtypes)
+    X(estimator_attribute_shape_n) X(estimator_get_param_times) X(function_output_dtypes) X(member_list_counts)
 
 #define ML_DECLARE(name) static __typeof__(&mojolearn_##name) ml_##name = NULL;
 ML_ENTRIES(ML_DECLARE)
@@ -2440,6 +2440,9 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
     lean_object *answer = NULL;
     int64_t result = 0;
     int entered = 0;
+    /* THE LIST FORM IN PLACE (lane thin3-g3): output j's NDArray (in the scratch: freed with it; each held once) */
+    int64_t nl = 0;
+    lean_object **lnds = NULL;
     if ((x.given = ml_opt_nd_x(xo, &x.a)) < 0 || (y.given = ml_opt_nd(yo, &y.a, "y")) < 0 ||
         (w.given = ml_opt_nd(wo, &w.a, "sample_weight")) < 0) {
         why = t_err;
@@ -2566,18 +2569,84 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
     }
     void *dsts[1] = {dst};
     const int64_t *dshapes[1] = {dshape};
-    rc = ml_member_call_named(e->family, e->state, s.op, x.ptr, x.rows, x.cols, x.dtype, y.ptr, y.rows, y.cols,
-                              y.dtype, w.ptr, w.rows, w.dtype, pk.n, pk.keys, pk.kinds, pk.numbers, pk.integers,
-                              pk.texts, pk.tuples, pk.handles, 0, NULL, NULL, NULL, NULL, NULL, nd ? 1 : 0,
-                              nd ? dsts : NULL, nd ? &drank : NULL, nd ? dshapes : NULL, nd ? &ddtype : NULL, flags,
-                              scalar ? &value : NULL, (scalar || to_result) ? &result : NULL);
+    void **ldsts = NULL;
+    int64_t *lranks = NULL, *ldtypes = NULL, *lshape_w = NULL;
+    const int64_t **lshapes = NULL;
+    if (!scalar && to_result && form[7] == MOJOLEARN_CALL_FORM_LIST) {
+        /* THE LIST FORM IN PLACE (lane thin3-g3; thin2-core item 3, capi/mojolearn_core.h): output j is written by the
+         * core straight into its own NDArray of rows x counts[j] (one copy of the answer; the RESULT form wrote it into
+         * the RESULT's fields and this file copied each again). Two sizing asks, once per call of such a fit; a count
+         * over the dst limit keeps the RESULT form. */
+        int64_t lflags = flags & ~MOJOLEARN_CALL_NOTICES, t = 0, t2 = 0;
+        rc = ml_member_list_counts(e->family, e->state, s.op, lflags, NULL, 0, &t);
+        if (rc != 0) {
+            why = ml_core_text("mojolearn_member_list_counts", rc);
+            goto done;
+        }
+        if (t > 0 && t <= 64) {
+            int64_t *counts = (int64_t *)ml_salloc(&sc, (size_t)t * sizeof(int64_t));
+            ldsts = (void **)ml_salloc(&sc, (size_t)t * sizeof(void *));
+            lranks = (int64_t *)ml_salloc(&sc, (size_t)t * sizeof(int64_t));
+            ldtypes = (int64_t *)ml_salloc(&sc, (size_t)t * sizeof(int64_t));
+            lshape_w = (int64_t *)ml_salloc(&sc, (size_t)t * 2 * sizeof(int64_t));
+            lshapes = (const int64_t **)ml_salloc(&sc, (size_t)t * sizeof(int64_t *));
+            lnds = (lean_object **)ml_salloc(&sc, (size_t)t * sizeof(lean_object *));
+            if (!counts || !ldsts || !lranks || !ldtypes || !lshape_w || !lshapes || !lnds) {
+                why = ml_fail("out of memory");
+                goto done;
+            }
+            rc = ml_member_list_counts(e->family, e->state, s.op, lflags, counts, t, &t2);
+            if (rc != 0) {
+                why = ml_core_text("mojolearn_member_list_counts", rc);
+                goto done;
+            }
+            if (t2 != t) {
+                why = ml_fail("%s: the core answered %lld outputs, then %lld", mname, (long long)t, (long long)t2);
+                goto done;
+            }
+            for (int64_t j = 0; j < t; j++) {  /* small-loop(the fit's outputs: one NDArray each) */
+                lshape_w[2 * j] = form[0];
+                lshape_w[2 * j + 1] = counts[j];
+                lshapes[j] = lshape_w + 2 * j;
+                lranks[j] = 2;
+                ldtypes[j] = form[2];
+                int64_t lbytes = 0;
+                lnds[j] = ml_nd_alloc(form[2], 2, lshape_w + 2 * j, &ldsts[j], &lbytes);
+                if (lnds[j] == NULL) {
+                    why = t_err;
+                    goto done;
+                }
+                nl = j + 1;
+            }
+        }
+    }
+    if (nl > 0) {
+        rc = ml_member_call_named(e->family, e->state, s.op, x.ptr, x.rows, x.cols, x.dtype, y.ptr, y.rows, y.cols,
+                                  y.dtype, w.ptr, w.rows, w.dtype, pk.n, pk.keys, pk.kinds, pk.numbers, pk.integers,
+                                  pk.texts, pk.tuples, pk.handles, 0, NULL, NULL, NULL, NULL, NULL, nl, ldsts, lranks,
+                                  lshapes, ldtypes, flags, NULL, NULL);
+    } else {
+        rc = ml_member_call_named(e->family, e->state, s.op, x.ptr, x.rows, x.cols, x.dtype, y.ptr, y.rows, y.cols,
+                                  y.dtype, w.ptr, w.rows, w.dtype, pk.n, pk.keys, pk.kinds, pk.numbers, pk.integers,
+                                  pk.texts, pk.tuples, pk.handles, 0, NULL, NULL, NULL, NULL, NULL, nd ? 1 : 0,
+                                  nd ? dsts : NULL, nd ? &drank : NULL, nd ? dshapes : NULL, nd ? &ddtype : NULL,
+                                  flags, scalar ? &value : NULL, (scalar || to_result) ? &result : NULL);
+    }
     if (rc != 0 && rc != MOJOLEARN_NOTICED) {
         if (nd) lean_dec(nd);
         why = ml_core_text("mojolearn_member_call_named", rc);
         goto done;
     }
     if (rc == MOJOLEARN_NOTICED) ml_state_notices(e);
-    if (nd) {
+    if (nl > 0) {
+        lean_object *list = ml_empty_array();
+        for (int64_t j = 0; j < nl; j++) {  /* small-loop(the fit's outputs) */
+            list = lean_array_push(list, ml_v_obj(V_ARRAY, lnds[j]));
+            lnds[j] = NULL;  /* (owned by the answer now) */
+        }
+        nl = 0;
+        answer = ml_v_obj(V_LIST, list);
+    } else if (nd) {
         answer = ml_v_obj(V_ARRAY, nd);
     } else if (result != 0) {
         answer = ml_result_read(result, 1);
@@ -2586,6 +2655,9 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
         answer = scalar ? ml_v_float(value) : ml_v_none();
     }
 done:
+    for (int64_t j = 0; lnds != NULL && j < nl; j++) {  /* (a list-form call that refused: its NDArrays, once each) */
+        if (lnds[j] != NULL) lean_dec(lnds[j]);
+    }
     if (result != 0) (void)ml_result_free(result);
     if (entered) ml_leave(e);
     ml_sfree(&sc);
