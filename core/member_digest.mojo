@@ -90,7 +90,9 @@ from core.ensemble_member import (
     META_ITERIMP,
 )
 from core.member_host_door import member_host_new_named
-from core.member_schema_types import SchemaValue
+from core.member_schema_types import (
+    SchemaValue, SCHEMA_ESTIMATOR, SCHEMA_PACK_WORD_BITS, SCHEMA_VALUE_ESTIMATOR_LIST,
+)
 from core.seam_language import seam_byte_lm_member_digest  # lane split-build round 2 (training/byte_lm_member.mojo)
 from core.native_archive_write import NativeArchiveMember, archive_owned, archive_uint
 from core.member_schema_state import MemberSchemaRecord
@@ -276,6 +278,32 @@ def _f64_member(name: String, words: List[Float64]) -> NativeArchiveMember:
     return archive_owned(name, String("<f8"), List[Int](length=1, fill=len(words)), 8, bytes^)
 
 
+def _handle_words(e: SchemaEstimator, record: MemberSchemaRecord, count: Int) -> List[Bool]:
+    """rt4r2-walk (2026-12-08): which of the `count` packed NEW words hold a C state handle (core/member_schema.mojo
+    `_nested_reading`: an estimator param packed SCHEMA_PACK_WORD_BITS holds the handle's bits at its index, a list of
+    three at index .. index + 2; a "state_words" param holds [given, member word low / high, handle low / high] from
+    its word). Before, those words were hashed, so the same model constructed twice had two digests. Once per
+    digest: one pass over the params (tens)."""
+    var flags = List[Bool](length=count, fill=False)
+    for i in range(len(e.params)):  # small-loop(the estimator's params, once per digest)
+        ref p = e.params[i]
+        if p.reads != SCHEMA_ESTIMATOR:
+            continue
+        if p.pack == SCHEMA_PACK_WORD_BITS and p.index >= 0:
+            var span = 1
+            for k in range(len(record.keys)):  # small-loop(the state's named values)
+                if record.keys[k] == p.name and record.values[k].kind == SCHEMA_VALUE_ESTIMATOR_LIST:
+                    span = 3  # ConformalizedQuantileRegressor's [lower, upper, median]
+            for j in range(span):  # small-loop(at most three words)
+                if p.index + j < count:
+                    flags[p.index + j] = True
+        if p.state_word >= 0:
+            for j in range(1, 5):  # small-loop(the nested state's four member / handle words)
+                if p.state_word + j < count:
+                    flags[p.state_word + j] = True
+    return flags^
+
+
 def _settings(e: SchemaEstimator, record: MemberSchemaRecord, mut members: List[NativeArchiveMember]) raises:
     """Rule 2 (module note): the state's settings as the SCHEMA packs them from its named values
     (core/member_schema.mojo `schema_words_staged_on`, the construction's own packing, run again here once per
@@ -287,10 +315,14 @@ def _settings(e: SchemaEstimator, record: MemberSchemaRecord, mut members: List[
     plan words (a plan-store handle and a worker bound: a new value per construction and per host). The schema's
     packing reads only the named values, the schema and the library's mode, so it is the same on every column."""
     var packed = schema_words_staged_on(e, record.keys, record.values)
+    var handle_word = _handle_words(e, record, len(packed.words))
     var words = List[Float64]()
     for k in range(len(packed.words)):  # small-loop(the NEW words of one state, once per digest)
         if k != e.mode_word:
-            words.append(packed.words[k])
+            # rt4r2-walk: a C state handle packed as a word (an estimator param's handle bits: the conformal
+            # estimator, an explainer's model, ConformalizedQuantileRegressor's three; a nested state's member and
+            # handle words) is a new number per construction and per process: hashed as 0, never as the handle
+            words.append(0.0 if handle_word[k] else packed.words[k])
     if len(words) > 0:
         members.append(_f64_member(String("~settings.words"), words))
     if len(packed.fit_words) > 0:
