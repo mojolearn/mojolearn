@@ -291,6 +291,15 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
             # TEXT classes (lane P3-W1B): the classes' UTF-8 values, each followed by a NUL, in class order (rows 1,
             # cols their byte count, as every TEXT attribute); item c by `schema_attribute_item`
             return _text_read(record.labels[0].text_bytes())
+        if len(record.labels) > 1:
+            # audit labels-2d D5: a MULTI-OUTPUT fit's whole classes_ is every output's classes in turn (the columns of
+            # its predict_proba, sum k_j), never output 0's alone; each output's by item (`schema_attribute_item`,
+            # classes_ presented as a list). One length test for every other read
+            var joined = List[UInt64]()
+            for j in range(len(record.labels)):  # small-loop(the outputs)
+                for c in range(len(record.labels[j].words)):  # small-loop(one output's classes)
+                    joined.append(record.labels[j].words[c])
+            return SchemaAttributeRead(joined^, record.labels[0].dtype)
         return SchemaAttributeRead(record.labels[0].words.copy(), record.labels[0].dtype)
     var lead = 0
     if a.source == SCHEMA_ATTR_BLOCK_LEAD:
