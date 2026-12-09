@@ -14,7 +14,7 @@ from core.msel_device_x import msel_fold_entry_context, msel_device_x_f32
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
-from core.linear_entry_table_ext import (
+from x_linear.linear_entry_table_ext import (
     XL_OP_FLAGS, XL_OP_FIT, XL_OP_FIT_FOLD, XL_OP_DECISION, XL_OP_DECISION_CODES,
     XL_OP_DECISION_ROWS, XL_OP_HUBER_OUT, XL_OP_CLASS_PREP, XL_OP_SPEARMAN,
     XL_OP_BEST_ALPHA, XL_OP_BAYES_STD, XL_HAS_FIT_FOLD, XL_HAS_SLOT_X, XL_FIT_HEADER, XL_FOLD_HEADER,

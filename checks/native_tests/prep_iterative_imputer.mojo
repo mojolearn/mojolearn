@@ -114,7 +114,7 @@ from core.naive_bayes_member import naive_bayes_member_v2
 from x_prep.transport_host import x_prep_transport_host_v1
 from x_prep.transport_abi import XP_OP_COUNT
 from glm.linear_member import linear_member_v2
-from core.xlinear_member import xlinear_member_v2
+from x_linear.xlinear_member import xlinear_member_v2
 from glm.host.linear_fit_native import linear_fit_host_v1
 from glm.host.linear_predict_native import linear_predict_host_v1
 from x_linear.ridge_descriptor_host import ridge_fit_host_v1

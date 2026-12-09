@@ -89,13 +89,13 @@ from glm.logistic_route import LogisticRoute, logistic_route_pack
 from glm.host.logistic_native_host import qn_host_native_v1, QnHostKernels
 from glm.logistic_native_device import qn_device_native_v1, QnDeviceKernels
 # XLinear (15 classes) and Sgd (6 classes): the x_linear operations entry
-from core.xlinear_member import xlinear_member_v2
-from core.sgd_member import sgd_member_v2
-from core.linear_entry_table_ext import XL_OPERATION_COUNT
+from x_linear.xlinear_member import xlinear_member_v2
+from x_linear.sgd_member import sgd_member_v2
+from x_linear.linear_entry_table_ext import XL_OPERATION_COUNT
 from x_linear.ops_entry_host import x_linear_ops_host_v1
 from x_linear.ops_entry_device import x_linear_ops_device_v1
 # Cd: ElasticNet, Lasso (the coordinate-descent solver entry)
-from core.cd_member import cd_member_v2
+from x_linear.cd_member import cd_member_v2
 from core.solver_entry_table import SV_OPERATION_COUNT
 from solver.ops_entry_host import solver_ops_host_v1
 from solver.ops_entry_device import solver_ops_device_v1

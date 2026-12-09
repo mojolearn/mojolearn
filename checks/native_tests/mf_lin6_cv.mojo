@@ -52,7 +52,7 @@ from core.member_abi import (
     MEMBER_BLOCK_SCALARS,
 )
 from core.member_families import MEMBER_FAMILY_XLINEAR
-from core.xlinear_member import xlinear_member_v2, XL_MEMBER_BLOCK_MSE_PATH
+from x_linear.xlinear_member import xlinear_member_v2, XL_MEMBER_BLOCK_MSE_PATH
 from x_linear.ops_entry_host import x_linear_ops_host_v1
 
 comptime CASES = 6

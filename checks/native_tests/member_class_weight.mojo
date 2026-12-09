@@ -64,7 +64,7 @@ from core.member_class_weight import (
     MEMBER_CW_INVALID, member_cw_invalid_words, member_cw_pending,
 )
 from core.member_families import MEMBER_FAMILY_LOGISTIC, MEMBER_FAMILY_LINEAR_SVM, MEMBER_FAMILY_XLINEAR
-from core.xlinear_member import xlinear_member_v2
+from x_linear.xlinear_member import xlinear_member_v2
 from glm.host.linear_svc_native_host import linear_svc_host_v1
 from glm.host.logistic_native_host import qn_host_native_v1
 from x_linear.ops_entry_host import x_linear_ops_host_v1

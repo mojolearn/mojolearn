@@ -44,7 +44,7 @@ from solver.ops_entry_device import SOLVER_DEVCTX_SLOT
 from solver.ops_entry_host import solver_ops_host_v1
 from core.solver_entry_table import SV_OP_CD_PREDICT
 from x_linear.ops_entry_host import x_linear_ops_host_v1
-from core.linear_entry_table_ext import XL_OP_DECISION
+from x_linear.linear_entry_table_ext import XL_OP_DECISION
 from x_linear.device import decision_device
 from x_linear.ops import FP
 from glm.estimator import qn_fit_host, qn_fit_ovr_host, qn_decision_function_device

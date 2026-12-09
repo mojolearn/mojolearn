@@ -28,9 +28,9 @@ from glm.logistic_member import logistic_member_v2
 from neighbors.neighbors_member import neighbors_member_v2
 from preprocessing.scaler_member import scaler_member_v2
 from xtrees.tree_member import tree_member_v2
-from core.xlinear_member import xlinear_member_v2
-from core.sgd_member import sgd_member_v2
-from core.cd_member import cd_member_v2
+from x_linear.xlinear_member import xlinear_member_v2
+from x_linear.sgd_member import sgd_member_v2
+from x_linear.cd_member import cd_member_v2
 from glm.linear_svm_member import linear_svm_member_v2
 from kernel_methods.kernel_ridge_member import kernel_ridge_member_v2
 from kernel_methods.kernel_approx_member import kernel_approx_member_v2

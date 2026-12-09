@@ -79,7 +79,7 @@ from core.member_families import MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_XLINEAR
 from glm.host.logistic_native_host import qn_host_native_v1
 from xtrees.glue_runs import publish_x_trees_glue
 from xtrees.trees_meta_vote_run import STACK_PROBA
-from core.xlinear_member import xlinear_member_v2, XL_MEMBER_BLOCK_MSE_PATH
+from x_linear.xlinear_member import xlinear_member_v2, XL_MEMBER_BLOCK_MSE_PATH
 from x_linear.ops_entry_host import x_linear_ops_host_v1
 
 comptime CASES = 17
