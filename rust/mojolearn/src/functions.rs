@@ -885,6 +885,71 @@ impl<'a> Recipe<'a> {
 
 static F_RECIPE: FunctionCell = FunctionCell::new(c"recipe");
 
+/// Check a saved model file on this machine: its bytes are hashed (SHA-256) and, given sha256 (the digest the file had when it was saved, for example the saver's model_sha256()), a file whose bytes differ is reported TAMPERED and nothing runs. Otherwise the file is loaded as its class, the rows of inputs (an .npy file, or an .npz file: its array X, else its first) are answered by method on this library and on the other column's library, and the two answers are compared bit for bit, as check() compares them. Returns the report as JSON text: the model (path, class, file SHA-256, model_sha256), the integrity, the check, the verdict (MATCH, MISMATCH, TAMPERED or NOT COMPARED), the lines the command prints and its exit code.
+///
+/// Its outputs: `value` (data). Optional arguments through [`VerifyCheckModel`].
+pub fn verify_check_model<'a>(path: &str) -> VerifyCheckModel<'a> {
+    let mut call = FunctionCall::new();
+    call.value(c"path", Value::Text(path.to_owned()));
+    VerifyCheckModel { call }
+}
+
+/// The call of [`verify_check_model`]: its optional arguments, then [`VerifyCheckModel::call`].
+#[must_use]
+pub struct VerifyCheckModel<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> VerifyCheckModel<'a> {
+    /// The rows to answer for: an .npy file, or an .npz file (its array X, else its first). Required unless the file is refused as TAMPERED first (default `None`).
+    pub fn inputs(mut self, inputs: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"inputs", match inputs { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// The method to check. Default: predict when the model has it, else transform (default `None`).
+    pub fn method(mut self, method: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"method", match method { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// The class the file must hold, for example RandomForestClassifier; a file of another class is refused. Default: the file's own class (default `None`).
+    pub fn estimator(mut self, estimator: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"estimator", match estimator { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// The other column's core library by path; None: the CPU column's libmojolearn_core in the directory MOJOLEARN_LIB_DIR names (default `None`).
+    pub fn library(mut self, library: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"library", match library { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// The SHA-256 the file's bytes must have (64 hex digits); a file whose bytes differ is reported TAMPERED (default `None`).
+    pub fn sha256(mut self, sha256: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"sha256", match sha256 { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_VERIFY_CHECK_MODEL)
+    }
+}
+
+static F_VERIFY_CHECK_MODEL: FunctionCell = FunctionCell::new(c"verify_check_model");
+
 /// LU factorization of a square matrix with partial pivoting (scipy.linalg.lu_factor): lu holds the unit lower-triangular L (diagonal not stored) and U, piv the 0-based row interchanges. A zero pivot is kept; its diagonal number is the field singular (Python warns). The RESULT is Python's pair: pass its handle to lu_solve as lu_and_piv (it keeps what Python's pair keeps for lu_solve's refinement or device solve).
 ///
 /// Its outputs: `lu` (data), `piv` (data), `singular` (data), `pair` (data), `a` (data). Optional arguments through [`LuFactor`].
@@ -13417,6 +13482,163 @@ pub mod adapters {
         }
 
         static F_WRITE_MASK: FunctionCell = FunctionCell::new(c"adapters.medimage.write_mask");
+
+    }
+
+    /// The public module `single_cell`.
+    pub mod single_cell {
+        #[allow(unused_imports)]
+        use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+        #[allow(unused_imports)]
+        use crate::runtime::{digest_parts, DigestParts, DigestValue};
+        #[allow(unused_imports)]
+        use crate::runtime::{record_part, OutputForm};
+
+        /// The plan of one call of a single-cell front-end function on a container (an AnnData or MuData object, a SingleCellExperiment), such as 'pp.pca' or 'tl.leiden', as JSON text: the public Mojolearn class or function to run and its method, its keywords, its positional inputs and the method's keywords (each a JSON value, an object the caller passed, or a read of the container: a matrix, an embedding, a graph, the codes of a categorical column, column positions found by name), and the slot and key where each result is written, all in the container's own slot and key names. The arguments use Scanpy's and Squidpy's names and defaults; every default, inherited neighbors parameter, input choice, refusal and output key is decided here.
+        ///
+        /// Its outputs: `value` (data). Optional arguments through [`SingleCellPlan`].
+        pub fn single_cell_plan<'a>(function: &str, arguments: &str, contents: &str, container: &str) -> SingleCellPlan<'a> {
+            let mut call = FunctionCall::new();
+            call.value(c"function", Value::Text(function.to_owned()));
+            call.value(c"arguments", Value::Text(arguments.to_owned()));
+            call.value(c"contents", Value::Text(contents.to_owned()));
+            call.value(c"container", Value::Text(container.to_owned()));
+            SingleCellPlan { call }
+        }
+
+        /// The call of [`single_cell_plan`]: its optional arguments, then [`SingleCellPlan::call`].
+        #[must_use]
+        pub struct SingleCellPlan<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> SingleCellPlan<'a> {
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_SINGLE_CELL_PLAN)
+            }
+        }
+
+        static F_SINGLE_CELL_PLAN: FunctionCell = FunctionCell::new(c"adapters.single_cell.single_cell_plan");
+
+        /// The positions of names in an index, as pandas' Index.get_indexer of a unique index: of each name given, else of the set entries of a 0 / 1 mask over the index, else every position. A name that is not in the index is refused with the words given.
+        ///
+        /// Its outputs: `positions` (data). Optional arguments through [`NamePositions`].
+        pub fn name_positions<'a>(index: &[f64]) -> NamePositions<'a> {
+            let mut call = FunctionCall::new();
+            call.value(c"index", Value::Numbers(index.to_vec()));
+            NamePositions { call }
+        }
+
+        /// The call of [`name_positions`]: its optional arguments, then [`NamePositions::call`].
+        #[must_use]
+        pub struct NamePositions<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> NamePositions<'a> {
+            /// The names to find (None: the mask's set entries, or every position) (default `None`).
+            pub fn names(mut self, names: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"names", names.into());
+                self
+            }
+
+            /// the array `mask` (U8).
+            pub fn mask(mut self, mask: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"mask", mask.into());
+                self
+            }
+
+            /// The words of the refusal of a name not in the index: {first} stands for the first such name, {unknown} for the first five (None: 'ValueError: names not in the index: {unknown}') (default `None`).
+            pub fn missing_text(mut self, missing_text: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"missing_text", match missing_text { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_NAME_POSITIONS)
+            }
+        }
+
+        static F_NAME_POSITIONS: FunctionCell = FunctionCell::new(c"adapters.single_cell.name_positions");
+
+        /// The names common to every list, as muon's pp.intersect_obs finds the cells present in every modality: the first list's names intersected with each next one's (pandas Index.intersection). Returns, for every name of every list in order, whether it is common; each list's first position; and whether each list's length differs from the number of common names.
+        ///
+        /// Its outputs: `keep` (data), `starts` (data), `subset` (data). Optional arguments through [`IntersectNames`].
+        pub fn intersect_names<'a>(names: &[f64], counts: impl Into<ArrayRef<'a>>) -> IntersectNames<'a> {
+            let mut call = FunctionCall::new();
+            call.value(c"names", Value::Numbers(names.to_vec()));
+            call.array(c"counts", counts.into());
+            IntersectNames { call }
+        }
+
+        /// The call of [`intersect_names`]: its optional arguments, then [`IntersectNames::call`].
+        #[must_use]
+        pub struct IntersectNames<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> IntersectNames<'a> {
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_INTERSECT_NAMES)
+            }
+        }
+
+        static F_INTERSECT_NAMES: FunctionCell = FunctionCell::new(c"adapters.single_cell.intersect_names");
+
+        /// A (rows, bins) table as the three columns of a long data frame, as Squidpy stores Ripley's statistics: the bins repeated for every row, the row index repeated for every bin, and the values in row order.
+        ///
+        /// Its outputs: `bins` (data), `rows` (data), `values` (data). Optional arguments through [`LongFrame`].
+        pub fn long_frame<'a>(values: impl Into<ArrayRef<'a>>, bins: impl Into<ArrayRef<'a>>) -> LongFrame<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"values", values.into());
+            call.array(c"bins", bins.into());
+            LongFrame { call }
+        }
+
+        /// The call of [`long_frame`]: its optional arguments, then [`LongFrame::call`].
+        #[must_use]
+        pub struct LongFrame<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> LongFrame<'a> {
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_LONG_FRAME)
+            }
+        }
+
+        static F_LONG_FRAME: FunctionCell = FunctionCell::new(c"adapters.single_cell.long_frame");
 
     }
 

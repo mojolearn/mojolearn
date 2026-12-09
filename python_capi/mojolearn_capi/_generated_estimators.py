@@ -71,6 +71,12 @@ from ._runtime import (_REQUIRED, _Attribute, _Compose, _Estimator, _Method, _No
 _INF = float("inf")
 _NAN = float("nan")
 
+GM_EARTH = 398600441800000.0  # the public constant (its default here)
+J2_EARTH = 0.00108262668  # the public constant (its default here)
+OMEGA_EARTH = 7.292115e-05  # the public constant (its default here)
+R_EARTH = 6378137.0  # the public constant (its default here)
+from ._generated_functions import f_classif  # noqa: E402,F401 (the public function, a default here)
+
 
 # ---- IVFPQIndex
 
@@ -137,6 +143,13 @@ class IVFPQIndex(_Estimator):
     _FIT = _M_IVFPQIndex_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-ivf-pq-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, n_lists, n_probes, pq_dim=4, pq_bits=8, n_neighbors=8, kmeans_n_iters=20, pq_kmeans_n_iters=20, random_state=0, *, device=None):
         self._construct((n_lists, n_probes, pq_dim, pq_bits, n_neighbors, kmeans_n_iters, pq_kmeans_n_iters, random_state, device), None, arrays=None, x=None, trees=None)
@@ -245,6 +258,13 @@ class IVFSQIndex(_Estimator):
     _FIT = _M_IVFSQIndex_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-ivf-sq-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, n_lists, n_probes, n_neighbors=8, kmeans_n_iters=20, random_state=0, max_train_points_per_cluster=None, *, device=None):
         self._construct((n_lists, n_probes, n_neighbors, kmeans_n_iters, random_state, max_train_points_per_cluster, device), None, arrays=None, x=None, trees=None)
@@ -351,6 +371,13 @@ class IVFRaBitQIndex(_Estimator):
     _FIT = _M_IVFRaBitQIndex_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-ivf-rabitq-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, n_lists, n_probes, n_neighbors=8, kmeans_n_iters=20, random_state=0, *, device=None):
         self._construct((n_lists, n_probes, n_neighbors, kmeans_n_iters, random_state, device), None, arrays=None, x=None, trees=None)
@@ -452,6 +479,13 @@ class CagraIndex(_Estimator):
     _FIT = _M_CagraIndex_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-cagra-2'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, graph_degree=32, intermediate_graph_degree=64, n_neighbors=8, itopk_size=64, search_width=1, max_iterations=0, n_seeds=0, random_state=None, *, device=None):
         self._construct((graph_degree, intermediate_graph_degree, n_neighbors, itopk_size, search_width, max_iterations, n_seeds, random_state, device), None, arrays=None, x=None, trees=None)
@@ -592,6 +626,7 @@ class MCMC(_Estimator):
     load = _Unavailable('the core writes no model file for MCMC')
     save_bytes = _Unavailable('the core writes no model file for MCMC')
     load_bytes = _Unavailable('the core writes no model file for MCMC')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, sampler, *, num_warmup, num_samples, num_chains=1, thinning=1, postprocess_fn=None, chain_method='parallel', progress_bar=True, jit_model_args=False, device=None):
         self._construct((sampler, num_warmup, num_samples, num_chains, thinning, postprocess_fn, chain_method, progress_bar, jit_model_args, device), None, arrays=None, x=None, trees=None)
@@ -708,6 +743,7 @@ class MultivariateNormalModel(_Estimator):
     load = _Unavailable('the core writes no model file for MultivariateNormalModel')
     save_bytes = _Unavailable('the core writes no model file for MultivariateNormalModel')
     load_bytes = _Unavailable('the core writes no model file for MultivariateNormalModel')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, loc, covariance_matrix):
         self._construct((loc, covariance_matrix), None, arrays=None, x=None, trees=None)
@@ -745,6 +781,7 @@ class LinearRegressionModel(_Estimator):
     load = _Unavailable('the core writes no model file for LinearRegressionModel')
     save_bytes = _Unavailable('the core writes no model file for LinearRegressionModel')
     load_bytes = _Unavailable('the core writes no model file for LinearRegressionModel')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, X, y, *, fit_intercept=True, prior_scale=10.0, intercept_scale=10.0, sigma_scale=10.0):
         self._construct((X, y, fit_intercept, prior_scale, intercept_scale, sigma_scale), None, arrays=None, x=None, trees=None)
@@ -780,6 +817,7 @@ class LogisticRegressionModel(_Estimator):
     load = _Unavailable('the core writes no model file for LogisticRegressionModel')
     save_bytes = _Unavailable('the core writes no model file for LogisticRegressionModel')
     load_bytes = _Unavailable('the core writes no model file for LogisticRegressionModel')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, X, y, *, fit_intercept=True, prior_scale=2.5, intercept_scale=10.0):
         self._construct((X, y, fit_intercept, prior_scale, intercept_scale), None, arrays=None, x=None, trees=None)
@@ -813,6 +851,7 @@ class HierarchicalNormalModel(_Estimator):
     load = _Unavailable('the core writes no model file for HierarchicalNormalModel')
     save_bytes = _Unavailable('the core writes no model file for HierarchicalNormalModel')
     load_bytes = _Unavailable('the core writes no model file for HierarchicalNormalModel')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, y, sigma, *, mu_scale=5.0, tau_scale=5.0):
         self._construct((y, sigma, mu_scale, tau_scale), None, arrays=None, x=None, trees=None)
@@ -844,6 +883,7 @@ class UserModel(_Estimator):
     load = _Unavailable('the core writes no model file for UserModel')
     save_bytes = _Unavailable('the core writes no model file for UserModel')
     load_bytes = _Unavailable('the core writes no model file for UserModel')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, program, *, param_names=None):
         self._construct((program, param_names), None, arrays=None, x=None, trees=None)
@@ -872,6 +912,7 @@ class RandomWalkMetropolis(_Estimator):
     load = _Unavailable('the core writes no model file for RandomWalkMetropolis')
     save_bytes = _Unavailable('the core writes no model file for RandomWalkMetropolis')
     load_bytes = _Unavailable('the core writes no model file for RandomWalkMetropolis')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, model, scale=1.0):
         self._construct((model, scale), None, arrays=None, x=None, trees=None)
@@ -912,6 +953,7 @@ class HMC(_Estimator):
     load = _Unavailable('the core writes no model file for HMC')
     save_bytes = _Unavailable('the core writes no model file for HMC')
     load_bytes = _Unavailable('the core writes no model file for HMC')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, model, step_size=1.0, adapt_step_size=True, adapt_mass_matrix=True, dense_mass=False, target_accept_prob=0.8, trajectory_length=6.283185307179586, num_steps=None):
         self._construct((model, step_size, adapt_step_size, adapt_mass_matrix, dense_mass, target_accept_prob, trajectory_length, num_steps), None, arrays=None, x=None, trees=None)
@@ -950,6 +992,7 @@ class NUTS(_Estimator):
     load = _Unavailable('the core writes no model file for NUTS')
     save_bytes = _Unavailable('the core writes no model file for NUTS')
     load_bytes = _Unavailable('the core writes no model file for NUTS')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, model, step_size=1.0, adapt_step_size=True, adapt_mass_matrix=True, dense_mass=False, target_accept_prob=0.8, max_tree_depth=10):
         self._construct((model, step_size, adapt_step_size, adapt_mass_matrix, dense_mass, target_accept_prob, max_tree_depth), None, arrays=None, x=None, trees=None)
@@ -1070,6 +1113,7 @@ class CoxTimeVaryingFitter(_Estimator):
     load = _Unavailable('the core writes no model file for CoxTimeVaryingFitter')
     save_bytes = _Unavailable('the core writes no model file for CoxTimeVaryingFitter')
     load_bytes = _Unavailable('the core writes no model file for CoxTimeVaryingFitter')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, alpha=0.05, penalizer=0.0, l1_ratio=0.0, strata=None, *, ties='efron', numeric_mode=None, device=None):
         self._construct((alpha, penalizer, l1_ratio, strata, ties, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -1288,6 +1332,7 @@ class ComBat(_Estimator):
     load = _Unavailable('the core writes no model file for ComBat')
     save_bytes = _Unavailable('the core writes no model file for ComBat')
     load_bytes = _Unavailable('the core writes no model file for ComBat')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, batch_col, categorical_cols=None, continuous_cols=None, eb=True, parametric=True, mean_only=False, ref_batch=None, *, numeric_mode=None, device=None):
         self._construct((batch_col, categorical_cols, continuous_cols, eb, parametric, mean_only, ref_batch, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -1417,8 +1462,9 @@ class LogisticRegressionPropensityModel(_Estimator):
     load = _Unavailable('the core writes no model file for LogisticRegressionPropensityModel')
     save_bytes = _Unavailable('the core writes no model file for LogisticRegressionPropensityModel')
     load_bytes = _Unavailable('the core writes no model file for LogisticRegressionPropensityModel')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
-    def __init__(self, C=1.0, penalty='l2', tol=0.0001, max_iter=1000, fit_intercept=True, clip_bounds=[0.001, 0.999], device=None):
+    def __init__(self, C=1.0, penalty='l2', tol=0.0001, max_iter=1000, fit_intercept=True, clip_bounds=(0.001, 0.999), device=None):
         self._construct((C, penalty, tol, max_iter, fit_intercept, clip_bounds, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y):
@@ -1552,8 +1598,9 @@ class IPWEstimator(_Estimator):
     load = _Unavailable('the core writes no model file for IPWEstimator')
     save_bytes = _Unavailable('the core writes no model file for IPWEstimator')
     load_bytes = _Unavailable('the core writes no model file for IPWEstimator')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
-    def __init__(self, estimand='ate', weighting='hajek', propensity_model=None, clip_bounds=[0.001, 0.999], trim=None, alpha=0.05, device=None):
+    def __init__(self, estimand='ate', weighting='hajek', propensity_model=None, clip_bounds=(0.001, 0.999), trim=None, alpha=0.05, device=None):
         self._construct((estimand, weighting, propensity_model, clip_bounds, trim, alpha, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, treatment, y, p=_D_M_IPWEstimator_fit[1]):
@@ -1719,6 +1766,7 @@ class DRLearner(_Estimator):
     load = _Unavailable('the core writes no model file for DRLearner')
     save_bytes = _Unavailable('the core writes no model file for DRLearner')
     load_bytes = _Unavailable('the core writes no model file for DRLearner')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, model_propensity='auto', model_regression='auto', model_final=None, featurizer=None, min_propensity=1e-06, categories='auto', cv=2, mc_iters=None, random_state=None, device=None):
         self._construct((model_propensity, model_regression, model_final, featurizer, min_propensity, categories, cv, mc_iters, random_state, device), None, arrays=None, x=None, trees=None)
@@ -1900,6 +1948,7 @@ class NearestNeighborMatch(_Estimator):
     load = _Unavailable('the core writes no model file for NearestNeighborMatch')
     save_bytes = _Unavailable('the core writes no model file for NearestNeighborMatch')
     load_bytes = _Unavailable('the core writes no model file for NearestNeighborMatch')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, caliper=0.2, replace=False, ratio=1, shuffle=True, random_state=None, n_jobs=-1, device=None):
         self._construct((caliper, replace, ratio, shuffle, random_state, n_jobs, device), None, arrays=None, x=None, trees=None)
@@ -2011,6 +2060,7 @@ class SLearner(_Estimator):
     load = _Unavailable('the core writes no model file for SLearner')
     save_bytes = _Unavailable('the core writes no model file for SLearner')
     load_bytes = _Unavailable('the core writes no model file for SLearner')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, overall_model=None, categories='auto', allow_missing=False, device=None):
         self._construct((overall_model, categories, allow_missing, device), None, arrays=None, x=None, trees=None)
@@ -2139,6 +2189,7 @@ class TLearner(_Estimator):
     load = _Unavailable('the core writes no model file for TLearner')
     save_bytes = _Unavailable('the core writes no model file for TLearner')
     load_bytes = _Unavailable('the core writes no model file for TLearner')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, models=None, categories='auto', allow_missing=False, device=None):
         self._construct((models, categories, allow_missing, device), None, arrays=None, x=None, trees=None)
@@ -2273,6 +2324,7 @@ class XLearner(_Estimator):
     load = _Unavailable('the core writes no model file for XLearner')
     save_bytes = _Unavailable('the core writes no model file for XLearner')
     load_bytes = _Unavailable('the core writes no model file for XLearner')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, models=None, cate_models=None, propensity_model=None, categories='auto', allow_missing=False, device=None):
         self._construct((models, cate_models, propensity_model, categories, allow_missing, device), None, arrays=None, x=None, trees=None)
@@ -2417,6 +2469,13 @@ class ElasticNet(_Estimator):
     _FIT = _M_ElasticNet_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-cd-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, alpha=1.0, *, l1_ratio=0.5, fit_intercept=True, max_iter=1000, tol=0.001, solver='auto', selection='cyclic', precompute=False, copy_X=True, warm_start=False, positive=False, random_state=None, numeric_mode=None):
         self._construct((alpha, l1_ratio, fit_intercept, max_iter, tol, solver, selection, precompute, copy_X, warm_start, positive, random_state, numeric_mode), None, arrays=None, x=None, trees=None)
@@ -2543,6 +2602,13 @@ class Lasso(_Estimator):
     _FIT = _M_Lasso_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-cd-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, alpha=1.0, *, fit_intercept=True, max_iter=1000, tol=0.001, solver='auto', selection='cyclic', precompute=False, copy_X=True, warm_start=False, positive=False, random_state=None, numeric_mode=None):
         self._construct((alpha, fit_intercept, max_iter, tol, solver, selection, precompute, copy_X, warm_start, positive, random_state, numeric_mode), None, arrays=None, x=None, trees=None)
@@ -2651,6 +2717,13 @@ class Cholesky(_Estimator):
     _FIT = _M_Cholesky_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-cholesky-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, jitter=None, *, numeric_mode=None, device=None):
         self._construct((jitter, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -2788,8 +2861,9 @@ class CNNClassifier(_Estimator):
     load = _Unavailable('the core writes no model file for CNNClassifier')
     save_bytes = _Unavailable('the core writes no model file for CNNClassifier')
     load_bytes = _Unavailable('the core writes no model file for CNNClassifier')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
-    def __init__(self, input_shape, conv_channels=[8], kernel_size=3, pool_size=2, learning_rate=0.01, momentum=0.9, weight_decay=0.0, batch_size=32, max_iter=10, shuffle=True, random_state=0, numeric_mode=None, optimizer='sgd', dampening=0.0, nesterov=False, betas=[0.9, 0.999], eps=1e-08, device=None):
+    def __init__(self, input_shape, conv_channels=(8,), kernel_size=3, pool_size=2, learning_rate=0.01, momentum=0.9, weight_decay=0.0, batch_size=32, max_iter=10, shuffle=True, random_state=0, numeric_mode=None, optimizer='sgd', dampening=0.0, nesterov=False, betas=(0.9, 0.999), eps=1e-08, device=None):
         self._construct((input_shape, conv_channels, kernel_size, pool_size, learning_rate, momentum, weight_decay, batch_size, max_iter, shuffle, random_state, numeric_mode, optimizer, dampening, nesterov, betas, eps, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y):
@@ -2909,6 +2983,13 @@ class SplitConformalRegressor(_Estimator):
     _FIT = _M_SplitConformalRegressor_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-meta-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, estimator=None, confidence_level=0.9, conformity_score='absolute', prefit=True, n_jobs=None, verbose=0, random_state=None, *, device=None):
         self._construct((estimator, confidence_level, conformity_score, prefit, n_jobs, verbose, random_state, device), None, arrays=None, x=None, trees=None)
@@ -3039,6 +3120,13 @@ class SplitConformalClassifier(_Estimator):
     _FIT = _M_SplitConformalClassifier_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-meta-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, estimator=None, confidence_level=0.9, conformity_score='lac', prefit=True, n_jobs=None, verbose=0, random_state=None, *, k_reg=None, lambda_reg=0.01, device=None):
         self._construct((estimator, confidence_level, conformity_score, prefit, n_jobs, verbose, random_state, k_reg, lambda_reg, device), None, arrays=None, x=None, trees=None)
@@ -3157,6 +3245,13 @@ class CrossConformalRegressor(_Estimator):
     _ATTRIBUTE_NAMES = ('conformity_scores_', 'folds_', 'estimator_', 'estimators_')
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-meta-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, estimator=None, confidence_level=0.9, conformity_score='absolute', method='plus', cv=5, n_jobs=None, verbose=0, random_state=None, *, device=None):
         self._construct((estimator, confidence_level, conformity_score, method, cv, n_jobs, verbose, random_state, device), None, arrays=None, x=None, trees=None)
@@ -3264,6 +3359,13 @@ class ConformalizedQuantileRegressor(_Estimator):
     _FIT = _M_ConformalizedQuantileRegressor_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-meta-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, estimator=None, confidence_level=0.9, prefit=False, *, device=None):
         self._construct((estimator, confidence_level, prefit, device), None, arrays=None, x=None, trees=None)
@@ -3369,6 +3471,7 @@ class GaussianCopula(_Estimator):
     load = _Unavailable('the core writes no model file for GaussianCopula')
     save_bytes = _Unavailable('the core writes no model file for GaussianCopula')
     load_bytes = _Unavailable('the core writes no model file for GaussianCopula')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, corr=None, k_dim=2, *, numeric_mode=None, device=None):
         self._construct((corr, k_dim, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -3489,6 +3592,7 @@ class StudentTCopula(_Estimator):
     load = _Unavailable('the core writes no model file for StudentTCopula')
     save_bytes = _Unavailable('the core writes no model file for StudentTCopula')
     load_bytes = _Unavailable('the core writes no model file for StudentTCopula')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, corr=None, df=None, k_dim=2, *, numeric_mode=None, device=None):
         self._construct((corr, df, k_dim, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -3611,6 +3715,7 @@ class ClaytonCopula(_Estimator):
     load = _Unavailable('the core writes no model file for ClaytonCopula')
     save_bytes = _Unavailable('the core writes no model file for ClaytonCopula')
     load_bytes = _Unavailable('the core writes no model file for ClaytonCopula')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, theta=None, k_dim=2, *, numeric_mode=None, device=None):
         self._construct((theta, k_dim, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -3748,6 +3853,7 @@ class GumbelCopula(_Estimator):
     load = _Unavailable('the core writes no model file for GumbelCopula')
     save_bytes = _Unavailable('the core writes no model file for GumbelCopula')
     load_bytes = _Unavailable('the core writes no model file for GumbelCopula')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, theta=None, k_dim=2, *, numeric_mode=None, device=None):
         self._construct((theta, k_dim, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -3885,6 +3991,7 @@ class FrankCopula(_Estimator):
     load = _Unavailable('the core writes no model file for FrankCopula')
     save_bytes = _Unavailable('the core writes no model file for FrankCopula')
     load_bytes = _Unavailable('the core writes no model file for FrankCopula')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, theta=None, k_dim=2, *, numeric_mode=None, device=None):
         self._construct((theta, k_dim, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -4027,6 +4134,7 @@ class EmpiricalCovariance(_Estimator):
     load = _Unavailable('the core writes no model file for EmpiricalCovariance')
     save_bytes = _Unavailable('the core writes no model file for EmpiricalCovariance')
     load_bytes = _Unavailable('the core writes no model file for EmpiricalCovariance')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, store_precision=True, assume_centered=False, numeric_mode=None, device=None):
         self._construct((store_precision, assume_centered, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -4175,6 +4283,7 @@ class ShrunkCovariance(_Estimator):
     load = _Unavailable('the core writes no model file for ShrunkCovariance')
     save_bytes = _Unavailable('the core writes no model file for ShrunkCovariance')
     load_bytes = _Unavailable('the core writes no model file for ShrunkCovariance')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, store_precision=True, assume_centered=False, shrinkage=0.1, numeric_mode=None, device=None):
         self._construct((store_precision, assume_centered, shrinkage, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -4326,6 +4435,7 @@ class LedoitWolf(_Estimator):
     load = _Unavailable('the core writes no model file for LedoitWolf')
     save_bytes = _Unavailable('the core writes no model file for LedoitWolf')
     load_bytes = _Unavailable('the core writes no model file for LedoitWolf')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, store_precision=True, assume_centered=False, block_size=1000, numeric_mode=None, device=None):
         self._construct((store_precision, assume_centered, block_size, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -4475,6 +4585,7 @@ class OAS(_Estimator):
     load = _Unavailable('the core writes no model file for OAS')
     save_bytes = _Unavailable('the core writes no model file for OAS')
     load_bytes = _Unavailable('the core writes no model file for OAS')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, store_precision=True, assume_centered=False, numeric_mode=None, device=None):
         self._construct((store_precision, assume_centered, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -4596,6 +4707,7 @@ class BatchFeed(_Estimator):
     load = _Unavailable('the core writes no model file for BatchFeed')
     save_bytes = _Unavailable('the core writes no model file for BatchFeed')
     load_bytes = _Unavailable('the core writes no model file for BatchFeed')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
     _CONSTRUCT_INPUT = 'batches'
 
     def __init__(self, batches, *, start_step=0):
@@ -4645,6 +4757,7 @@ class LearningRateTable(_Estimator):
     load = _Unavailable('the core writes no model file for LearningRateTable')
     save_bytes = _Unavailable('the core writes no model file for LearningRateTable')
     load_bytes = _Unavailable('the core writes no model file for LearningRateTable')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, rates, *, start_step=0):
         self._construct((rates, start_step), None, arrays=None, x=None, trees=None)
@@ -4714,6 +4827,7 @@ class Coordinator(_Estimator):
     load = _Unavailable('the core writes no model file for Coordinator')
     save_bytes = _Unavailable('the core writes no model file for Coordinator')
     load_bytes = _Unavailable('the core writes no model file for Coordinator')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, port, workers, logical_shards, steps, host='0.0.0.0', on_step=None, timeout=3600.0, accept_timeout=3600.0, max_gradient_bytes=(1 << 31), chained=False, log_path=None):
         self._construct((port, workers, logical_shards, steps, host, on_step, timeout, accept_timeout, max_gradient_bytes, chained, log_path), None, arrays=None, x=None, trees=None)
@@ -4871,6 +4985,7 @@ class ParallelByteLanguageModelTrainer(_Estimator):
     load = _Unavailable('the core writes no model file for ParallelByteLanguageModelTrainer')
     save_bytes = _Unavailable('the core writes no model file for ParallelByteLanguageModelTrainer')
     load_bytes = _Unavailable('the core writes no model file for ParallelByteLanguageModelTrainer')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, state, *, devices=(0,), logical_shards=1, pool_optimizer=None, schedule='replica'):
         self._construct((state, devices, logical_shards, pool_optimizer, schedule), None, arrays=None, x=None, trees=None)
@@ -5134,6 +5249,7 @@ class Worker(_Estimator):
     load = _Unavailable('the core writes no model file for Worker')
     save_bytes = _Unavailable('the core writes no model file for Worker')
     load_bytes = _Unavailable('the core writes no model file for Worker')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, state=None, *, shards, batches, address, name=None, device=0, trainer=None, connect_timeout=600.0, timeout=3600.0, chained=False, lr_for_step=None, on_commit=None, log_path=None, checkpoint_dir=None, checkpoint_steps=(), expected_commits=(), retain_gradients=False, hash_scheme='sha256.v1'):
         self._construct((state, shards, batches, address, name, device, trainer, connect_timeout, timeout, chained, lr_for_step, on_commit, log_path, checkpoint_dir, checkpoint_steps, expected_commits, retain_gradients, hash_scheme), None, arrays=None, x=None, trees=None)
@@ -5242,6 +5358,7 @@ class CSP(_Estimator):
     load = _Unavailable('the core writes no model file for CSP')
     save_bytes = _Unavailable('the core writes no model file for CSP')
     load_bytes = _Unavailable('the core writes no model file for CSP')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, n_components=4, reg=None, log=None, cov_est='concat', transform_into='average_power', norm_trace=False, cov_method_params=None, rank=None, component_order='mutual_info', numeric_mode=None, device=None):
         self._construct((n_components, reg, log, cov_est, transform_into, norm_trace, cov_method_params, rank, component_order, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -5377,6 +5494,7 @@ class SPoC(_Estimator):
     load = _Unavailable('the core writes no model file for SPoC')
     save_bytes = _Unavailable('the core writes no model file for SPoC')
     load_bytes = _Unavailable('the core writes no model file for SPoC')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, n_components=4, reg=None, log=None, transform_into='average_power', cov_method_params=None, rank=None, numeric_mode=None, device=None):
         self._construct((n_components, reg, log, transform_into, cov_method_params, rank, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -5504,6 +5622,7 @@ class Xdawn(_Estimator):
     load = _Unavailable('the core writes no model file for Xdawn')
     save_bytes = _Unavailable('the core writes no model file for Xdawn')
     load_bytes = _Unavailable('the core writes no model file for Xdawn')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, nfilter=4, classes=None, estimator='scm', baseline_cov=None, numeric_mode=None, device=None):
         self._construct((nfilter, classes, estimator, baseline_cov, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -5659,6 +5778,7 @@ class DARTRegressor(_Estimator):
     load = _Unavailable('the core writes no model file for DARTRegressor')
     save_bytes = _Unavailable('the core writes no model file for DARTRegressor')
     load_bytes = _Unavailable('the core writes no model file for DARTRegressor')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, n_estimators=100, learning_rate=0.1, num_leaves=31, max_depth=-1, min_child_samples=20, reg_lambda=0.0, max_bin=255, drop_rate=0.1, max_drop=50, skip_drop=0.5, xgboost_dart_mode=False, uniform_drop=False, drop_seed=4, random_state=None, reg_alpha=0.0, max_delta_step=0.0, colsample_bytree=1.0, subsample=1.0, subsample_freq=0, feature_fraction_seed=2, bagging_seed=3, numeric_mode=None, device=None):
         self._construct((n_estimators, learning_rate, num_leaves, max_depth, min_child_samples, reg_lambda, max_bin, drop_rate, max_drop, skip_drop, xgboost_dart_mode, uniform_drop, drop_seed, random_state, reg_alpha, max_delta_step, colsample_bytree, subsample, subsample_freq, feature_fraction_seed, bagging_seed, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -5831,6 +5951,7 @@ class DARTClassifier(_Estimator):
     load = _Unavailable('the core writes no model file for DARTClassifier')
     save_bytes = _Unavailable('the core writes no model file for DARTClassifier')
     load_bytes = _Unavailable('the core writes no model file for DARTClassifier')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, n_estimators=100, learning_rate=0.1, num_leaves=31, max_depth=-1, min_child_samples=20, reg_lambda=0.0, max_bin=255, drop_rate=0.1, max_drop=50, skip_drop=0.5, xgboost_dart_mode=False, uniform_drop=False, drop_seed=4, random_state=None, reg_alpha=0.0, max_delta_step=0.0, colsample_bytree=1.0, subsample=1.0, subsample_freq=0, feature_fraction_seed=2, bagging_seed=3, numeric_mode=None, device=None):
         self._construct((n_estimators, learning_rate, num_leaves, max_depth, min_child_samples, reg_lambda, max_bin, drop_rate, max_drop, skip_drop, xgboost_dart_mode, uniform_drop, drop_seed, random_state, reg_alpha, max_delta_step, colsample_bytree, subsample, subsample_freq, feature_fraction_seed, bagging_seed, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -6006,6 +6127,13 @@ class PCA(_Estimator):
     _FIT = _M_PCA_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-pca-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, n_components=None, *, copy=True, whiten=False, svd_solver='auto', tol=0.0, iterated_power='auto', n_oversamples=10, power_iteration_normalizer='auto', random_state=None, numeric_mode=None, device=None):
         self._construct((n_components, copy, whiten, svd_solver, tol, iterated_power, n_oversamples, power_iteration_normalizer, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -6163,6 +6291,13 @@ class TruncatedSVD(_Estimator):
     _FIT = _M_TruncatedSVD_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-tsvd-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, n_components=2, *, algorithm='covariance_eigh', n_iter=5, n_oversamples=10, power_iteration_normalizer='auto', random_state=None, tol=0.0, numeric_mode=None, device=None):
         self._construct((n_components, algorithm, n_iter, n_oversamples, power_iteration_normalizer, random_state, tol, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -6313,6 +6448,13 @@ class KernelDensity(_Estimator):
     _FIT = _M_KernelDensity_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-kde-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, *, bandwidth=1.0, algorithm='auto', kernel='gaussian', metric='euclidean', atol=0, rtol=0, breadth_first=True, leaf_size=40, metric_params=None, numeric_mode=None, device=None):
         self._construct((bandwidth, algorithm, kernel, metric, atol, rtol, breadth_first, leaf_size, metric_params, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -6447,6 +6589,13 @@ class DBSCAN(_Estimator):
     _FIT = _M_DBSCAN_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-dbscan-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, eps=0.5, min_samples=5, *, metric='euclidean', algorithm='rbc', max_mbytes_per_batch=None, max_iterations=None, prediction_data=False, numeric_mode=None, device=None):
         self._construct((eps, min_samples, metric, algorithm, max_mbytes_per_batch, max_iterations, prediction_data, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -6598,6 +6747,7 @@ class LinearDiscriminantAnalysis(_Estimator):
     load = _Unavailable('the core writes no model file for LinearDiscriminantAnalysis')
     save_bytes = _Unavailable('the core writes no model file for LinearDiscriminantAnalysis')
     load_bytes = _Unavailable('the core writes no model file for LinearDiscriminantAnalysis')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, solver='svd', shrinkage=None, priors=None, n_components=None, store_covariance=False, tol=0.0001, covariance_estimator=None, device=None):
         self._construct((solver, shrinkage, priors, n_components, store_covariance, tol, covariance_estimator, device), None, arrays=None, x=None, trees=None)
@@ -6841,6 +6991,7 @@ class QuadraticDiscriminantAnalysis(_Estimator):
     load = _Unavailable('the core writes no model file for QuadraticDiscriminantAnalysis')
     save_bytes = _Unavailable('the core writes no model file for QuadraticDiscriminantAnalysis')
     load_bytes = _Unavailable('the core writes no model file for QuadraticDiscriminantAnalysis')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, solver='svd', shrinkage=None, priors=None, reg_param=0.0, store_covariance=False, tol=0.0001, covariance_estimator=None, device=None):
         self._construct((solver, shrinkage, priors, reg_param, store_covariance, tol, covariance_estimator, device), None, arrays=None, x=None, trees=None)
@@ -7040,6 +7191,13 @@ class BaggingClassifier(_Estimator):
     _FIT = _M_BaggingClassifier_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-meta-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, estimator=None, n_estimators=10, *, max_samples=None, max_features=1.0, bootstrap=True, bootstrap_features=False, oob_score=False, warm_start=False, n_jobs=None, random_state=None, verbose=0, numeric_mode=None, device=None):
         self._construct((estimator, n_estimators, max_samples, max_features, bootstrap, bootstrap_features, oob_score, warm_start, n_jobs, random_state, verbose, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -7205,6 +7363,13 @@ class BaggingRegressor(_Estimator):
     _FIT = _M_BaggingRegressor_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-meta-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, estimator=None, n_estimators=10, *, max_samples=None, max_features=1.0, bootstrap=True, bootstrap_features=False, oob_score=False, warm_start=False, n_jobs=None, random_state=None, verbose=0, numeric_mode=None, device=None):
         self._construct((estimator, n_estimators, max_samples, max_features, bootstrap, bootstrap_features, oob_score, warm_start, n_jobs, random_state, verbose, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -7341,6 +7506,13 @@ class AdaBoostClassifier(_Estimator):
     _FIT = _M_AdaBoostClassifier_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-meta-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, estimator=None, *, n_estimators=50, learning_rate=1.0, algorithm='SAMME', random_state=None, numeric_mode=None, device=None):
         self._construct((estimator, n_estimators, learning_rate, algorithm, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -7488,6 +7660,13 @@ class AdaBoostRegressor(_Estimator):
     _FIT = _M_AdaBoostRegressor_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-meta-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, estimator=None, *, n_estimators=50, learning_rate=1.0, loss='linear', random_state=None, numeric_mode=None, device=None):
         self._construct((estimator, n_estimators, learning_rate, loss, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -7633,6 +7812,13 @@ class GridSearchCV(_Estimator):
     _FIT = _M_GridSearchCV_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-meta-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, estimator, param_grid, *, scoring=None, n_jobs=None, refit=True, cv=None, verbose=0, pre_dispatch='2*n_jobs', error_score=_NAN, return_train_score=False, device=None):
         self._construct((estimator, param_grid, scoring, n_jobs, refit, cv, verbose, pre_dispatch, error_score, return_train_score, device), None, arrays=None, x=None, trees=None)
@@ -7821,6 +8007,13 @@ class RandomizedSearchCV(_Estimator):
     _FIT = _M_RandomizedSearchCV_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-meta-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, estimator, param_distributions, *, n_iter=10, scoring=None, n_jobs=None, refit=True, cv=None, verbose=0, pre_dispatch='2*n_jobs', random_state=None, error_score=_NAN, return_train_score=False, device=None):
         self._construct((estimator, param_distributions, n_iter, scoring, n_jobs, refit, cv, verbose, pre_dispatch, random_state, error_score, return_train_score, device), None, arrays=None, x=None, trees=None)
@@ -7942,6 +8135,8 @@ _M_RFE_decision_function = _Method('RFE', 'decision_function', 2)
 _M_RFE_score = _Method('RFE', 'score', 0)
 _M_RFE_transform = _Method('RFE', 'transform', 2)
 _M_RFE_fit_transform = _Method('RFE', 'fit_transform', 2)
+_D_M_RFE_fit_transform = (False,)
+_K_M_RFE_fit_transform = ((b'feature_importances', ''),)
 _M_RFE_get_support = _Method('RFE', 'get_support', 0, outputs=('support',))
 _M_RFE_get_support_indices = _Method('RFE', 'get_support_indices', 0, outputs=('indices',))
 _M_RFE_get_feature_names_out = _Method('RFE', 'get_feature_names_out', 0, outputs=('names',))
@@ -7994,6 +8189,13 @@ class RFE(_Estimator):
     _FIT = _M_RFE_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-meta-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, estimator, *, n_features_to_select=None, step=1, verbose=0, importance_getter='auto', device=None):
         self._construct((estimator, n_features_to_select, step, verbose, importance_getter, device), None, arrays=None, x=None, trees=None)
@@ -8094,7 +8296,7 @@ class RFE(_Estimator):
         """
         return self._apply(_M_RFE_transform, X, None, None, None)
 
-    def fit_transform(self, X, y, sample_weight=None):
+    def fit_transform(self, X, y, sample_weight=None, *, feature_importances=_D_M_RFE_fit_transform[0], **fit_params):
         """Fit the estimator as `fit` does and return the transformed training rows from the same call.
 
         Parameters
@@ -8105,12 +8307,14 @@ class RFE(_Estimator):
             Targets, or class labels (numbers or str).
         sample_weight : array-like of shape (n_samples,), default=None
             Weight of each row; None weighs every row equally.
+        feature_importances : bool, default=False
+            A forest estimator's request to compute ``feature_importances_`` in the final fit.
 
         Returns
         -------
         array of shape [n,k]
         """
-        return self._fit(_M_RFE_fit_transform, X, y, sample_weight, None)
+        return self._fit(_M_RFE_fit_transform, X, y, sample_weight, _kw_given(_given(_D_M_RFE_fit_transform, (feature_importances,), _K_M_RFE_fit_transform), fit_params))
 
     def get_support(self, indices=False):
         """The fitted estimator's `get_support`: the core runs it and returns its output.
@@ -8248,6 +8452,7 @@ class IterativeImputer(_Estimator):
     load = _Unavailable('the core writes no model file for IterativeImputer')
     save_bytes = _Unavailable('the core writes no model file for IterativeImputer')
     load_bytes = _Unavailable('the core writes no model file for IterativeImputer')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, estimator=None, *, missing_values=(float('nan')), sample_posterior=False, max_iter=10, tol=0.001, n_nearest_features=None, initial_strategy='mean', fill_value=None, imputation_order='ascending', skip_complete=False, min_value=(-float('inf')), max_value=(float('inf')), verbose=0, random_state=None, add_indicator=False, keep_empty_features=False, device=None):
         self._construct((estimator, missing_values, sample_posterior, max_iter, tol, n_nearest_features, initial_strategy, fill_value, imputation_order, skip_complete, min_value, max_value, verbose, random_state, add_indicator, keep_empty_features, device), None, arrays=None, x=None, trees=None)
@@ -8390,6 +8595,13 @@ class VotingClassifier(_Estimator):
     _FIT = _M_VotingClassifier_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-meta-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, estimators, *, voting='hard', weights=None, n_jobs=None, flatten_transform=True, verbose=False, numeric_mode=None, device=None):
         self._construct((estimators, voting, weights, n_jobs, flatten_transform, verbose, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -8572,6 +8784,13 @@ class VotingRegressor(_Estimator):
     _FIT = _M_VotingRegressor_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-meta-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, estimators, *, weights=None, n_jobs=None, verbose=False, numeric_mode=None, device=None):
         self._construct((estimators, weights, n_jobs, verbose, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -8750,6 +8969,13 @@ class StackingClassifier(_Estimator):
     _FIT = _M_StackingClassifier_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-meta-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, estimators, final_estimator=None, *, cv=None, stack_method='auto', n_jobs=None, passthrough=False, verbose=0, numeric_mode=None, device=None):
         self._construct((estimators, final_estimator, cv, stack_method, n_jobs, passthrough, verbose, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -8940,6 +9166,13 @@ class StackingRegressor(_Estimator):
     _FIT = _M_StackingRegressor_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-meta-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, estimators, final_estimator=None, *, cv=None, n_jobs=None, passthrough=False, verbose=0, numeric_mode=None, device=None):
         self._construct((estimators, final_estimator, cv, n_jobs, passthrough, verbose, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -9098,6 +9331,13 @@ class OneVsRestClassifier(_Estimator):
     _FIT = _M_OneVsRestClassifier_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-meta-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, estimator, *, n_jobs=None, verbose=0, numeric_mode=None, device=None):
         self._construct((estimator, n_jobs, verbose, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -9226,6 +9466,13 @@ class CalibratedClassifierCV(_Estimator):
     _FIT = _M_CalibratedClassifierCV_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-meta-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, estimator=None, *, method='sigmoid', cv=None, n_jobs=None, ensemble=True, numeric_mode=None, device=None):
         self._construct((estimator, method, cv, n_jobs, ensemble, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -9342,6 +9589,13 @@ class MultiOutputRegressor(_Estimator):
     _FIT = _M_MultiOutputRegressor_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-meta-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, estimator, *, n_jobs=None, numeric_mode=None, device=None):
         self._construct((estimator, n_jobs, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -9449,6 +9703,13 @@ class MultiOutputClassifier(_Estimator):
     _FIT = _M_MultiOutputClassifier_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-meta-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, estimator, *, n_jobs=None, numeric_mode=None, device=None):
         self._construct((estimator, n_jobs, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -9591,6 +9852,13 @@ class TreeExplainer(_Estimator):
     _ATTRIBUTE_NAMES = ('expected_value', 'n_outputs_', 'n_features_in_')
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-meta-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, model, data=None, model_output='raw', feature_perturbation='tree_path_dependent', feature_names=None, approximate=False, link=None, linearize_link=None, *, numeric_mode=None, device=None):
         self._construct((model, data, model_output, feature_perturbation, feature_names, approximate, link, linearize_link, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -9679,6 +9947,13 @@ class KernelExplainer(_Estimator):
     _ATTRIBUTE_NAMES = ('expected_value', 'n_outputs_', 'n_features_in_')
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-meta-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, model, data, *, link='identity', random_state=None, numeric_mode=None, device=None):
         self._construct((model, data, link, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -9744,6 +10019,13 @@ class PermutationExplainer(_Estimator):
     _ATTRIBUTE_NAMES = ('expected_value', 'n_outputs_', 'n_features_in_')
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-meta-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, model, data, *, random_state=None, numeric_mode=None, device=None):
         self._construct((model, data, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -9822,6 +10104,7 @@ class ImportedTreeModel(_Estimator):
     load = _Unavailable('the core writes no model file for ImportedTreeModel')
     save_bytes = _Unavailable('the core writes no model file for ImportedTreeModel')
     load_bytes = _Unavailable('the core writes no model file for ImportedTreeModel')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, model_file=None, *, model_str=None, format='auto', numeric_mode=None, device=None):
         self._construct((model_file, model_str, format, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -9979,6 +10262,13 @@ class ExtraTreesClassifier(_Estimator):
     _FIT = _M_ExtraTreesClassifier_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-extratrees-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, n_estimators=100, *, criterion='gini', max_depth=None, min_samples_split=2, min_samples_leaf=1, min_weight_fraction_leaf=0.0, max_features='sqrt', max_leaf_nodes=None, min_impurity_decrease=0.0, bootstrap=False, oob_score=False, n_jobs=None, random_state=None, verbose=0, warm_start=False, class_weight=None, ccp_alpha=0.0, max_samples=None, monotonic_cst=None, device=None, inference_engine='auto', numeric_mode=None):
         self._construct((n_estimators, criterion, max_depth, min_samples_split, min_samples_leaf, min_weight_fraction_leaf, max_features, max_leaf_nodes, min_impurity_decrease, bootstrap, oob_score, n_jobs, random_state, verbose, warm_start, class_weight, ccp_alpha, max_samples, monotonic_cst, device, inference_engine, numeric_mode), None, arrays=None, x=None, trees=None)
@@ -10195,6 +10485,13 @@ class ExtraTreesRegressor(_Estimator):
     _FIT = _M_ExtraTreesRegressor_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-extratrees-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, n_estimators=100, *, criterion='squared_error', max_depth=None, min_samples_split=2, min_samples_leaf=1, min_weight_fraction_leaf=0.0, max_features=1.0, max_leaf_nodes=None, min_impurity_decrease=0.0, bootstrap=False, oob_score=False, n_jobs=None, random_state=None, verbose=0, warm_start=False, ccp_alpha=0.0, max_samples=None, monotonic_cst=None, device=None, inference_engine='auto', numeric_mode=None):
         self._construct((n_estimators, criterion, max_depth, min_samples_split, min_samples_leaf, min_weight_fraction_leaf, max_features, max_leaf_nodes, min_impurity_decrease, bootstrap, oob_score, n_jobs, random_state, verbose, warm_start, ccp_alpha, max_samples, monotonic_cst, device, inference_engine, numeric_mode), None, arrays=None, x=None, trees=None)
@@ -10364,17 +10661,17 @@ class RealSHT(_Estimator):
     load = _Unavailable('the core writes no model file for RealSHT')
     save_bytes = _Unavailable('the core writes no model file for RealSHT')
     load_bytes = _Unavailable('the core writes no model file for RealSHT')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, nlat, nlon, lmax=None, mmax=None, grid='equiangular', norm='ortho', csphase=True, *, device=None):
         self._construct((nlat, nlon, lmax, mmax, grid, norm, csphase, device), None, arrays=None, x=None, trees=None)
 
-    def __call__(self, X, *, pairs=_D_M_RealSHT___call__[0]):
+    def __call__(self, x, *, pairs=_D_M_RealSHT___call__[0]):
         """The fitted estimator's `__call__`: the core runs it and returns its output.
 
         Parameters
         ----------
-        X : array-like of shape (n_samples, n_features)
-            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        x : array-like
         pairs : bool, default=False
             Return the coefficients as float32 (re, im) pairs (a last axis of 2) instead of complex64.
 
@@ -10382,7 +10679,7 @@ class RealSHT(_Estimator):
         -------
         array of shape [n,c]
         """
-        return self._apply(_M_RealSHT___call__, X, None, None, _given(_D_M_RealSHT___call__, (pairs,), _K_M_RealSHT___call__))
+        return self._apply(_M_RealSHT___call__, x, None, None, _given(_D_M_RealSHT___call__, (pairs,), _K_M_RealSHT___call__))
 
     nlat = _LiveAttribute('nlat', _Attribute('nlat', 0, 3, 'Number of latitudes.'))
     nlon = _LiveAttribute('nlon', _Attribute('nlon', 0, 3, 'Number of longitudes.'))
@@ -10451,17 +10748,17 @@ class InverseRealSHT(_Estimator):
     load = _Unavailable('the core writes no model file for InverseRealSHT')
     save_bytes = _Unavailable('the core writes no model file for InverseRealSHT')
     load_bytes = _Unavailable('the core writes no model file for InverseRealSHT')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, nlat, nlon, lmax=None, mmax=None, grid='equiangular', norm='ortho', csphase=True, *, device=None):
         self._construct((nlat, nlon, lmax, mmax, grid, norm, csphase, device), None, arrays=None, x=None, trees=None)
 
-    def __call__(self, X, *, pairs=_D_M_InverseRealSHT___call__[0]):
+    def __call__(self, x, *, pairs=_D_M_InverseRealSHT___call__[0]):
         """The fitted estimator's `__call__`: the core runs it and returns its output.
 
         Parameters
         ----------
-        X : array-like of shape (n_samples, n_features)
-            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        x : array-like
         pairs : bool, default=False
             Take the coefficients as float32 (re, im) pairs (a last axis of 2) instead of complex64.
 
@@ -10469,7 +10766,7 @@ class InverseRealSHT(_Estimator):
         -------
         array of shape [n,c]
         """
-        return self._apply(_M_InverseRealSHT___call__, X, None, None, _given(_D_M_InverseRealSHT___call__, (pairs,), _K_M_InverseRealSHT___call__))
+        return self._apply(_M_InverseRealSHT___call__, x, None, None, _given(_D_M_InverseRealSHT___call__, (pairs,), _K_M_InverseRealSHT___call__))
 
     nlat = _LiveAttribute('nlat', _Attribute('nlat', 0, 3, 'Number of latitudes.'))
     nlon = _LiveAttribute('nlon', _Attribute('nlon', 0, 3, 'Number of longitudes.'))
@@ -10537,17 +10834,17 @@ class RealVectorSHT(_Estimator):
     load = _Unavailable('the core writes no model file for RealVectorSHT')
     save_bytes = _Unavailable('the core writes no model file for RealVectorSHT')
     load_bytes = _Unavailable('the core writes no model file for RealVectorSHT')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, nlat, nlon, lmax=None, mmax=None, grid='equiangular', norm='ortho', csphase=True, *, device=None):
         self._construct((nlat, nlon, lmax, mmax, grid, norm, csphase, device), None, arrays=None, x=None, trees=None)
 
-    def __call__(self, X, *, pairs=_D_M_RealVectorSHT___call__[0]):
+    def __call__(self, x, *, pairs=_D_M_RealVectorSHT___call__[0]):
         """The fitted estimator's `__call__`: the core runs it and returns its output.
 
         Parameters
         ----------
-        X : array-like of shape (n_samples, n_features)
-            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        x : array-like
         pairs : bool, default=False
             Return the coefficients as float32 (re, im) pairs (a last axis of 2) instead of complex64.
 
@@ -10555,7 +10852,7 @@ class RealVectorSHT(_Estimator):
         -------
         array of shape [n,c]
         """
-        return self._apply(_M_RealVectorSHT___call__, X, None, None, _given(_D_M_RealVectorSHT___call__, (pairs,), _K_M_RealVectorSHT___call__))
+        return self._apply(_M_RealVectorSHT___call__, x, None, None, _given(_D_M_RealVectorSHT___call__, (pairs,), _K_M_RealVectorSHT___call__))
 
     nlat = _LiveAttribute('nlat', _Attribute('nlat', 0, 3, 'Number of latitudes.'))
     nlon = _LiveAttribute('nlon', _Attribute('nlon', 0, 3, 'Number of longitudes.'))
@@ -10623,17 +10920,17 @@ class InverseRealVectorSHT(_Estimator):
     load = _Unavailable('the core writes no model file for InverseRealVectorSHT')
     save_bytes = _Unavailable('the core writes no model file for InverseRealVectorSHT')
     load_bytes = _Unavailable('the core writes no model file for InverseRealVectorSHT')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, nlat, nlon, lmax=None, mmax=None, grid='equiangular', norm='ortho', csphase=True, *, device=None):
         self._construct((nlat, nlon, lmax, mmax, grid, norm, csphase, device), None, arrays=None, x=None, trees=None)
 
-    def __call__(self, X, *, pairs=_D_M_InverseRealVectorSHT___call__[0]):
+    def __call__(self, x, *, pairs=_D_M_InverseRealVectorSHT___call__[0]):
         """The fitted estimator's `__call__`: the core runs it and returns its output.
 
         Parameters
         ----------
-        X : array-like of shape (n_samples, n_features)
-            Passed to the core as it is when it is a dense float32, float64, int32 or int64 array (C or Fortran order); anything else is converted once.
+        x : array-like
         pairs : bool, default=False
             Take the coefficients as float32 (re, im) pairs (a last axis of 2) instead of complex64.
 
@@ -10641,7 +10938,7 @@ class InverseRealVectorSHT(_Estimator):
         -------
         array of shape [n,c]
         """
-        return self._apply(_M_InverseRealVectorSHT___call__, X, None, None, _given(_D_M_InverseRealVectorSHT___call__, (pairs,), _K_M_InverseRealVectorSHT___call__))
+        return self._apply(_M_InverseRealVectorSHT___call__, x, None, None, _given(_D_M_InverseRealVectorSHT___call__, (pairs,), _K_M_InverseRealVectorSHT___call__))
 
     nlat = _LiveAttribute('nlat', _Attribute('nlat', 0, 3, 'Number of latitudes.'))
     nlon = _LiveAttribute('nlon', _Attribute('nlon', 0, 3, 'Number of longitudes.'))
@@ -10750,6 +11047,13 @@ class ARIMA(_Estimator):
     _FIT = _M_ARIMA_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-arima-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, order=(1, 0, 0), *, seasonal_order=(0, 0, 0, 0), trend=None, method='ml', maxiter=1000, verbose=False, output_type=None, numeric_mode=None, device=None):
         self._construct((order, seasonal_order, trend, method, maxiter, verbose, output_type, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -10887,6 +11191,7 @@ class AutoTheta(_Estimator):
     load = _Unavailable('the core writes no model file for AutoTheta')
     save_bytes = _Unavailable('the core writes no model file for AutoTheta')
     load_bytes = _Unavailable('the core writes no model file for AutoTheta')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, season_length=1, decomposition_type='multiplicative', model=None, initial_smoothed=None, alpha=None, theta=None, numeric_mode=None, device=None):
         self._construct((season_length, decomposition_type, model, initial_smoothed, alpha, theta, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -11013,6 +11318,7 @@ class Theta(_Estimator):
     load = _Unavailable('the core writes no model file for Theta')
     save_bytes = _Unavailable('the core writes no model file for Theta')
     load_bytes = _Unavailable('the core writes no model file for Theta')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, season_length=1, decomposition_type='multiplicative', model=None, initial_smoothed=None, alpha=None, theta=None, numeric_mode=None, device=None):
         self._construct((season_length, decomposition_type, model, initial_smoothed, alpha, theta, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -11139,6 +11445,7 @@ class OptimizedTheta(_Estimator):
     load = _Unavailable('the core writes no model file for OptimizedTheta')
     save_bytes = _Unavailable('the core writes no model file for OptimizedTheta')
     load_bytes = _Unavailable('the core writes no model file for OptimizedTheta')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, season_length=1, decomposition_type='multiplicative', model=None, initial_smoothed=None, alpha=None, theta=None, numeric_mode=None, device=None):
         self._construct((season_length, decomposition_type, model, initial_smoothed, alpha, theta, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -11265,6 +11572,7 @@ class DynamicTheta(_Estimator):
     load = _Unavailable('the core writes no model file for DynamicTheta')
     save_bytes = _Unavailable('the core writes no model file for DynamicTheta')
     load_bytes = _Unavailable('the core writes no model file for DynamicTheta')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, season_length=1, decomposition_type='multiplicative', model=None, initial_smoothed=None, alpha=None, theta=None, numeric_mode=None, device=None):
         self._construct((season_length, decomposition_type, model, initial_smoothed, alpha, theta, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -11391,6 +11699,7 @@ class DynamicOptimizedTheta(_Estimator):
     load = _Unavailable('the core writes no model file for DynamicOptimizedTheta')
     save_bytes = _Unavailable('the core writes no model file for DynamicOptimizedTheta')
     load_bytes = _Unavailable('the core writes no model file for DynamicOptimizedTheta')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, season_length=1, decomposition_type='multiplicative', model=None, initial_smoothed=None, alpha=None, theta=None, numeric_mode=None, device=None):
         self._construct((season_length, decomposition_type, model, initial_smoothed, alpha, theta, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -11518,6 +11827,7 @@ class ETS(_Estimator):
     load = _Unavailable('the core writes no model file for ETS')
     save_bytes = _Unavailable('the core writes no model file for ETS')
     load_bytes = _Unavailable('the core writes no model file for ETS')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, season_length=1, model='AAN', damped=True, alpha=None, beta=None, phi=None, gamma=None, numeric_mode=None, device=None):
         self._construct((season_length, model, damped, alpha, beta, phi, gamma, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -11641,6 +11951,7 @@ class DampedETS(_Estimator):
     load = _Unavailable('the core writes no model file for DampedETS')
     save_bytes = _Unavailable('the core writes no model file for DampedETS')
     load_bytes = _Unavailable('the core writes no model file for DampedETS')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, season_length=1, error='A', alpha=None, beta=None, phi=None, numeric_mode=None, device=None):
         self._construct((season_length, error, alpha, beta, phi, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -11749,6 +12060,7 @@ class CrostonClassic(_Estimator):
     load = _Unavailable('the core writes no model file for CrostonClassic')
     save_bytes = _Unavailable('the core writes no model file for CrostonClassic')
     load_bytes = _Unavailable('the core writes no model file for CrostonClassic')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, alias=None, numeric_mode=None):
         self._construct((alias, numeric_mode), None, arrays=None, x=None, trees=None)
@@ -11855,6 +12167,7 @@ class CrostonOptimized(_Estimator):
     load = _Unavailable('the core writes no model file for CrostonOptimized')
     save_bytes = _Unavailable('the core writes no model file for CrostonOptimized')
     load_bytes = _Unavailable('the core writes no model file for CrostonOptimized')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, alias=None, numeric_mode=None):
         self._construct((alias, numeric_mode), None, arrays=None, x=None, trees=None)
@@ -11961,6 +12274,7 @@ class CrostonSBA(_Estimator):
     load = _Unavailable('the core writes no model file for CrostonSBA')
     save_bytes = _Unavailable('the core writes no model file for CrostonSBA')
     load_bytes = _Unavailable('the core writes no model file for CrostonSBA')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, alias=None, numeric_mode=None):
         self._construct((alias, numeric_mode), None, arrays=None, x=None, trees=None)
@@ -12097,6 +12411,7 @@ class GARCH(_Estimator):
     load = _Unavailable('the core writes no model file for GARCH')
     save_bytes = _Unavailable('the core writes no model file for GARCH')
     load_bytes = _Unavailable('the core writes no model file for GARCH')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, p=1, o=0, q=1, mean='Constant', dist='normal', power=2.0, numeric_mode=None, device=None):
         self._construct((p, o, q, mean, dist, power, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -12234,6 +12549,7 @@ class VAR(_Estimator):
     load = _Unavailable('the core writes no model file for VAR')
     save_bytes = _Unavailable('the core writes no model file for VAR')
     load_bytes = _Unavailable('the core writes no model file for VAR')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, endog, exog=None, numeric_mode=None, device=None):
         self._construct((endog, exog, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -12357,6 +12673,7 @@ class STL(_Estimator):
     load = _Unavailable('the core writes no model file for STL')
     save_bytes = _Unavailable('the core writes no model file for STL')
     load_bytes = _Unavailable('the core writes no model file for STL')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, endog, period=None, seasonal=7, trend=None, low_pass=None, seasonal_deg=1, trend_deg=1, low_pass_deg=1, robust=False, seasonal_jump=1, trend_jump=1, low_pass_jump=1, numeric_mode=None, device=None):
         self._construct((endog, period, seasonal, trend, low_pass, seasonal_deg, trend_deg, low_pass_deg, robust, seasonal_jump, trend_jump, low_pass_jump, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -12462,6 +12779,13 @@ class ExponentialSmoothing(_Estimator):
     _FIT = _M_ExponentialSmoothing_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-holtwinters-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, endog, *, seasonal='additive', seasonal_periods=2, start_periods=2, ts_num=1, eps=0.00224, initialization_method='estimated', device=None):
         self._construct((endog, seasonal, seasonal_periods, start_periods, ts_num, eps, initialization_method, device), None, arrays=None, x=None, trees=None)
@@ -12635,6 +12959,7 @@ class AutoARIMA(_Estimator):
     load = _Unavailable('the core writes no model file for AutoARIMA')
     save_bytes = _Unavailable('the core writes no model file for AutoARIMA')
     load_bytes = _Unavailable('the core writes no model file for AutoARIMA')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, endog, device=None):
         self._construct((endog, device), None, arrays=None, x=None, trees=None)
@@ -12840,6 +13165,7 @@ class ProphetForecaster(_Estimator):
     load = _Unavailable('the core writes no model file for ProphetForecaster')
     save_bytes = _Unavailable('the core writes no model file for ProphetForecaster')
     load_bytes = _Unavailable('the core writes no model file for ProphetForecaster')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, growth='linear', changepoints=None, n_changepoints=25, changepoint_range=0.8, yearly_seasonality='auto', weekly_seasonality='auto', daily_seasonality='auto', seasonality_mode='additive', seasonality_prior_scale=10.0, holidays_prior_scale=10.0, changepoint_prior_scale=0.05, max_iter=2000, numeric_mode=None, device=None):
         self._construct((growth, changepoints, n_changepoints, changepoint_range, yearly_seasonality, weekly_seasonality, daily_seasonality, seasonality_mode, seasonality_prior_scale, holidays_prior_scale, changepoint_prior_scale, max_iter, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -13028,6 +13354,13 @@ class RandomForestClassifier(_Estimator):
     _FIT = _M_RandomForestClassifier_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-randomforest-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, n_estimators=100, *, criterion='gini', max_depth=None, min_samples_split=2, min_samples_leaf=1, min_weight_fraction_leaf=0.0, max_features='sqrt', max_leaf_nodes=None, min_impurity_decrease=0.0, bootstrap=True, oob_score=False, n_jobs=None, random_state=None, verbose=0, warm_start=False, class_weight=None, ccp_alpha=0.0, max_samples=None, monotonic_cst=None, max_leaves=-1, n_bins=128, n_streams=4, max_batch_size=4096, device=None, inference_engine='auto', numeric_mode=None):
         self._construct((n_estimators, criterion, max_depth, min_samples_split, min_samples_leaf, min_weight_fraction_leaf, max_features, max_leaf_nodes, min_impurity_decrease, bootstrap, oob_score, n_jobs, random_state, verbose, warm_start, class_weight, ccp_alpha, max_samples, monotonic_cst, max_leaves, n_bins, n_streams, max_batch_size, device, inference_engine, numeric_mode), None, arrays=None, x=None, trees=None)
@@ -13269,6 +13602,13 @@ class RandomForestRegressor(_Estimator):
     _FIT = _M_RandomForestRegressor_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-randomforest-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, n_estimators=100, *, criterion='squared_error', max_depth=None, min_samples_split=2, min_samples_leaf=1, min_weight_fraction_leaf=0.0, max_features=1.0, max_leaf_nodes=None, min_impurity_decrease=0.0, bootstrap=True, oob_score=False, n_jobs=None, random_state=None, verbose=0, warm_start=False, ccp_alpha=0.0, max_samples=None, monotonic_cst=None, max_leaves=-1, n_bins=128, n_streams=4, max_batch_size=4096, device=None, inference_engine='auto', numeric_mode=None):
         self._construct((n_estimators, criterion, max_depth, min_samples_split, min_samples_leaf, min_weight_fraction_leaf, max_features, max_leaf_nodes, min_impurity_decrease, bootstrap, oob_score, n_jobs, random_state, verbose, warm_start, ccp_alpha, max_samples, monotonic_cst, max_leaves, n_bins, n_streams, max_batch_size, device, inference_engine, numeric_mode), None, arrays=None, x=None, trees=None)
@@ -13556,6 +13896,13 @@ class GradientBoosting(_Estimator):
     _KWARGS = True
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-gbdt-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, loss='RMSE', n_estimators=None, max_depth=6, learning_rate=None, l2_leaf_reg=None, border_count=128, random_state=0, loss_alpha=None, loss_q=None, loss_delta=None, loss_variance_power=None, loss_border=None, leaf_estimation_method=None, leaf_estimation_iterations=None, bootstrap_type=None, bagging_temperature=1.0, subsample=None, cat_features=None, one_hot_features=None, od_type=None, od_pvalue=None, od_wait=None, use_best_model=None, best_model_min_trees=1, score_function=None, nan_mode='Min', random_strength=None, use_pointwise_searcher=False, boost_from_average=None, border_build_max_samples=200000, class_weights=None, permutation_count=None, ctr_estimation_permutation_id=None, grow_policy=None, max_leaves=None, min_data_in_leaf=1, min_split_gain=None, min_child_hessian=None, feature_fraction=1.0, feature_border_type='GreedyLogSum', boosting_type=None, fold_len_multiplier=2.0, fold_permutation_block=None, max_ctr_complexity=None, monotone_constraints=None, interaction_constraints=None, reg_alpha=None, max_delta_step=None, scale_pos_weight=None, monotone_constraints_method='basic', monotone_penalty=0.0, *, numeric_mode=None, device=None, **kwargs):
         self._construct((loss, n_estimators, max_depth, learning_rate, l2_leaf_reg, border_count, random_state, loss_alpha, loss_q, loss_delta, loss_variance_power, loss_border, leaf_estimation_method, leaf_estimation_iterations, bootstrap_type, bagging_temperature, subsample, cat_features, one_hot_features, od_type, od_pvalue, od_wait, use_best_model, best_model_min_trees, score_function, nan_mode, random_strength, use_pointwise_searcher, boost_from_average, border_build_max_samples, class_weights, permutation_count, ctr_estimation_permutation_id, grow_policy, max_leaves, min_data_in_leaf, min_split_gain, min_child_hessian, feature_fraction, feature_border_type, boosting_type, fold_len_multiplier, fold_permutation_block, max_ctr_complexity, monotone_constraints, interaction_constraints, reg_alpha, max_delta_step, scale_pos_weight, monotone_constraints_method, monotone_penalty, numeric_mode, device), kwargs, arrays=None, x=None, trees=None)
@@ -13815,6 +14162,13 @@ class GradientBoostingClassifier(_Estimator):
     _KWARGS = True
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-gbdt-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, *, n_estimators=None, max_depth=6, learning_rate=None, l2_leaf_reg=None, border_count=128, random_state=0, leaf_estimation_method=None, leaf_estimation_iterations=None, bootstrap_type=None, bagging_temperature=1.0, subsample=None, od_type=None, od_pvalue=None, od_wait=None, use_best_model=None, best_model_min_trees=1, score_function=None, nan_mode='Min', random_strength=None, use_pointwise_searcher=False, boost_from_average=None, border_build_max_samples=200000, class_weights=None, grow_policy=None, max_leaves=None, min_data_in_leaf=1, min_split_gain=None, min_child_hessian=None, feature_fraction=1.0, feature_border_type='GreedyLogSum', boosting_type=None, fold_len_multiplier=2.0, fold_permutation_block=None, monotone_constraints=None, interaction_constraints=None, reg_alpha=None, max_delta_step=None, scale_pos_weight=None, monotone_constraints_method='basic', monotone_penalty=0.0, numeric_mode=None, device=None, **kwargs):
         self._construct((n_estimators, max_depth, learning_rate, l2_leaf_reg, border_count, random_state, leaf_estimation_method, leaf_estimation_iterations, bootstrap_type, bagging_temperature, subsample, od_type, od_pvalue, od_wait, use_best_model, best_model_min_trees, score_function, nan_mode, random_strength, use_pointwise_searcher, boost_from_average, border_build_max_samples, class_weights, grow_policy, max_leaves, min_data_in_leaf, min_split_gain, min_child_hessian, feature_fraction, feature_border_type, boosting_type, fold_len_multiplier, fold_permutation_block, monotone_constraints, interaction_constraints, reg_alpha, max_delta_step, scale_pos_weight, monotone_constraints_method, monotone_penalty, numeric_mode, device), kwargs, arrays=None, x=None, trees=None)
@@ -14054,6 +14408,13 @@ class GradientBoostingRegressor(_Estimator):
     _KWARGS = True
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-gbdt-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, *, n_estimators=None, max_depth=6, learning_rate=None, l2_leaf_reg=None, border_count=128, random_state=0, leaf_estimation_method=None, leaf_estimation_iterations=None, bootstrap_type=None, bagging_temperature=1.0, subsample=None, od_type=None, od_pvalue=None, od_wait=None, use_best_model=None, best_model_min_trees=1, score_function=None, nan_mode='Min', random_strength=None, use_pointwise_searcher=False, boost_from_average=None, border_build_max_samples=200000, class_weights=None, grow_policy=None, max_leaves=None, min_data_in_leaf=1, min_split_gain=None, min_child_hessian=None, feature_fraction=1.0, feature_border_type='GreedyLogSum', boosting_type=None, fold_len_multiplier=2.0, fold_permutation_block=None, monotone_constraints=None, interaction_constraints=None, reg_alpha=None, max_delta_step=None, scale_pos_weight=None, monotone_constraints_method='basic', monotone_penalty=0.0, numeric_mode=None, device=None, **kwargs):
         self._construct((n_estimators, max_depth, learning_rate, l2_leaf_reg, border_count, random_state, leaf_estimation_method, leaf_estimation_iterations, bootstrap_type, bagging_temperature, subsample, od_type, od_pvalue, od_wait, use_best_model, best_model_min_trees, score_function, nan_mode, random_strength, use_pointwise_searcher, boost_from_average, border_build_max_samples, class_weights, grow_policy, max_leaves, min_data_in_leaf, min_split_gain, min_child_hessian, feature_fraction, feature_border_type, boosting_type, fold_len_multiplier, fold_permutation_block, monotone_constraints, interaction_constraints, reg_alpha, max_delta_step, scale_pos_weight, monotone_constraints_method, monotone_penalty, numeric_mode, device), kwargs, arrays=None, x=None, trees=None)
@@ -14193,6 +14554,13 @@ class OrderedRMSE(_Estimator):
     _FIT = _M_OrderedRMSE_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-gbdt-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, n_estimators=100, max_depth=6, learning_rate=0.03, l2_leaf_reg=3.0, border_count=128, *, numeric_mode=None, device=None):
         self._construct((n_estimators, max_depth, learning_rate, l2_leaf_reg, border_count, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -14363,6 +14731,13 @@ class ExperimentalTwoLevelFeatureFreq(_Estimator):
     _FIT = _M_ExperimentalTwoLevelFeatureFreq_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-gbdt-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, sources, learning_rate=0.03, l2_leaf_reg=3.0, random_state=0, *, numeric_mode=None, device=None):
         self._construct((sources, learning_rate, l2_leaf_reg, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -14533,6 +14908,7 @@ class HostGBDT(_Estimator):
     load = _Unavailable('the core writes no model file for HostGBDT')
     save_bytes = _Unavailable('the core writes no model file for HostGBDT')
     load_bytes = _Unavailable('the core writes no model file for HostGBDT')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, loss, text, n_features_in, approx_dim, n_classes=None, numeric_mode=None, bias=None, estimator='GradientBoosting', category_map=None):
         self._construct((loss, text, n_features_in, approx_dim, n_classes, numeric_mode, bias, estimator, category_map), None, arrays=None, x=None, trees=None)
@@ -14645,6 +15021,7 @@ class VariogramModel(_Estimator):
     load = _Unavailable('the core writes no model file for VariogramModel')
     save_bytes = _Unavailable('the core writes no model file for VariogramModel')
     load_bytes = _Unavailable('the core writes no model file for VariogramModel')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, model='spherical', psill=1.0, range=1.0, nugget=0.0, nu=1.5, weight=False, loss='soft_l1', *, device=None):
         self._construct((model, psill, range, nugget, nu, weight, loss, device), None, arrays=None, x=None, trees=None)
@@ -14795,6 +15172,7 @@ class SimpleKriging(_Estimator):
     load = _Unavailable('the core writes no model file for SimpleKriging')
     save_bytes = _Unavailable('the core writes no model file for SimpleKriging')
     load_bytes = _Unavailable('the core writes no model file for SimpleKriging')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, x, y, z, mean=0.0, variogram_model='spherical', variogram_parameters=None, variogram_function=None, nlags=6, weight=False, anisotropy_scaling=1.0, anisotropy_angle=0.0, verbose=False, enable_plotting=False, enable_statistics=False, coordinates_type='euclidean', exact_values=True, pseudo_inv=False, pseudo_inv_type='pinv', *, device=None):
         self._construct((x, y, z, mean, variogram_model, variogram_parameters, variogram_function, nlags, weight, anisotropy_scaling, anisotropy_angle, verbose, enable_plotting, enable_statistics, coordinates_type, exact_values, pseudo_inv, pseudo_inv_type, device), None, arrays=None, x=None, trees=None)
@@ -14944,6 +15322,7 @@ class OrdinaryKriging(_Estimator):
     load = _Unavailable('the core writes no model file for OrdinaryKriging')
     save_bytes = _Unavailable('the core writes no model file for OrdinaryKriging')
     load_bytes = _Unavailable('the core writes no model file for OrdinaryKriging')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, x, y, z, variogram_model='spherical', variogram_parameters=None, variogram_function=None, nlags=6, weight=False, anisotropy_scaling=1.0, anisotropy_angle=0.0, verbose=False, enable_plotting=False, enable_statistics=False, coordinates_type='euclidean', exact_values=True, pseudo_inv=False, pseudo_inv_type='pinv', *, device=None):
         self._construct((x, y, z, variogram_model, variogram_parameters, variogram_function, nlags, weight, anisotropy_scaling, anisotropy_angle, verbose, enable_plotting, enable_statistics, coordinates_type, exact_values, pseudo_inv, pseudo_inv_type, device), None, arrays=None, x=None, trees=None)
@@ -15104,6 +15483,7 @@ class UniversalKriging(_Estimator):
     load = _Unavailable('the core writes no model file for UniversalKriging')
     save_bytes = _Unavailable('the core writes no model file for UniversalKriging')
     load_bytes = _Unavailable('the core writes no model file for UniversalKriging')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, x, y, z, variogram_model='spherical', variogram_parameters=None, variogram_function=None, nlags=6, weight=False, anisotropy_scaling=1.0, anisotropy_angle=0.0, drift_terms=None, point_drift=None, external_drift=None, external_drift_x=None, external_drift_y=None, specified_drift=None, functional_drift=None, verbose=False, enable_plotting=False, exact_values=True, pseudo_inv=False, pseudo_inv_type='pinv', *, device=None):
         self._construct((x, y, z, variogram_model, variogram_parameters, variogram_function, nlags, weight, anisotropy_scaling, anisotropy_angle, drift_terms, point_drift, external_drift, external_drift_x, external_drift_y, specified_drift, functional_drift, verbose, enable_plotting, exact_values, pseudo_inv, pseudo_inv_type, device), None, arrays=None, x=None, trees=None)
@@ -15260,6 +15640,7 @@ class OrdinaryKriging3D(_Estimator):
     load = _Unavailable('the core writes no model file for OrdinaryKriging3D')
     save_bytes = _Unavailable('the core writes no model file for OrdinaryKriging3D')
     load_bytes = _Unavailable('the core writes no model file for OrdinaryKriging3D')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, x, y, z, val, variogram_model='spherical', variogram_parameters=None, variogram_function=None, nlags=6, weight=False, anisotropy_scaling_y=1.0, anisotropy_scaling_z=1.0, anisotropy_angle_x=0.0, anisotropy_angle_y=0.0, anisotropy_angle_z=0.0, verbose=False, enable_plotting=False, exact_values=True, pseudo_inv=False, pseudo_inv_type='pinv', *, device=None):
         self._construct((x, y, z, val, variogram_model, variogram_parameters, variogram_function, nlags, weight, anisotropy_scaling_y, anisotropy_scaling_z, anisotropy_angle_x, anisotropy_angle_y, anisotropy_angle_z, verbose, enable_plotting, exact_values, pseudo_inv, pseudo_inv_type, device), None, arrays=None, x=None, trees=None)
@@ -15415,6 +15796,13 @@ class GaussianProcessRegressor(_Estimator):
     _FIT = _M_GaussianProcessRegressor_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-gp-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, kernel=None, *, alpha=(2.0 ** -20), optimizer=None, n_restarts_optimizer=0, normalize_y=False, copy_X_train=True, n_targets=None, random_state=None, numeric_mode=None, device=None):
         self._construct((kernel, alpha, optimizer, n_restarts_optimizer, normalize_y, copy_X_train, n_targets, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -15644,6 +16032,13 @@ class GaussianProcessClassifier(_Estimator):
     _FIT = _M_GaussianProcessClassifier_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn.gpc.v1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, kernel=None, *, optimizer=None, n_restarts_optimizer=0, max_iter_predict=100, warm_start=False, copy_X_train=True, random_state=None, multi_class='one_vs_rest', n_jobs=None, numeric_mode=None, device=None):
         self._construct((kernel, optimizer, n_restarts_optimizer, max_iter_predict, warm_start, copy_X_train, random_state, multi_class, n_jobs, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -15795,9 +16190,18 @@ class ConstantKernel(_Estimator):
     load = _Unavailable('the core writes no model file for ConstantKernel')
     save_bytes = _Unavailable('the core writes no model file for ConstantKernel')
     load_bytes = _Unavailable('the core writes no model file for ConstantKernel')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
-    def __init__(self, constant_value=1.0, constant_value_bounds=[1e-05, 100000.0]):
+    def __init__(self, constant_value=1.0, constant_value_bounds=(1e-05, 100000.0)):
         self._construct((constant_value, constant_value_bounds), None, arrays=None, x=None, trees=None)
+
+    def __add__(self, other):
+        """self + other: Sum(self, other)."""
+        return Sum(self, other)
+
+    def __mul__(self, other):
+        """self * other: Product(self, other)."""
+        return Product(self, other)
 
     n_dims = _Attribute('n_dims', 0, 3, 'Number of free hyperparameters (the length of theta).')
     theta = _Attribute('theta', 1, -1, 'Natural log of the free hyperparameters.')
@@ -15838,9 +16242,18 @@ class WhiteKernel(_Estimator):
     load = _Unavailable('the core writes no model file for WhiteKernel')
     save_bytes = _Unavailable('the core writes no model file for WhiteKernel')
     load_bytes = _Unavailable('the core writes no model file for WhiteKernel')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
-    def __init__(self, noise_level=1.0, noise_level_bounds=[1e-05, 100000.0]):
+    def __init__(self, noise_level=1.0, noise_level_bounds=(1e-05, 100000.0)):
         self._construct((noise_level, noise_level_bounds), None, arrays=None, x=None, trees=None)
+
+    def __add__(self, other):
+        """self + other: Sum(self, other)."""
+        return Sum(self, other)
+
+    def __mul__(self, other):
+        """self * other: Product(self, other)."""
+        return Product(self, other)
 
     n_dims = _Attribute('n_dims', 0, 3, 'Number of free hyperparameters (the length of theta).')
     theta = _Attribute('theta', 1, -1, 'Natural log of the free hyperparameters.')
@@ -15880,9 +16293,18 @@ class RBF(_Estimator):
     load = _Unavailable('the core writes no model file for RBF')
     save_bytes = _Unavailable('the core writes no model file for RBF')
     load_bytes = _Unavailable('the core writes no model file for RBF')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
-    def __init__(self, length_scale=1.0, length_scale_bounds=[1e-05, 100000.0]):
+    def __init__(self, length_scale=1.0, length_scale_bounds=(1e-05, 100000.0)):
         self._construct((length_scale, length_scale_bounds), None, arrays=None, x=None, trees=None)
+
+    def __add__(self, other):
+        """self + other: Sum(self, other)."""
+        return Sum(self, other)
+
+    def __mul__(self, other):
+        """self * other: Product(self, other)."""
+        return Product(self, other)
 
     n_dims = _Attribute('n_dims', 0, 3, 'Number of free hyperparameters (the length of theta).')
     theta = _Attribute('theta', 1, -1, 'Natural log of the free hyperparameters.')
@@ -15924,9 +16346,18 @@ class Matern(_Estimator):
     load = _Unavailable('the core writes no model file for Matern')
     save_bytes = _Unavailable('the core writes no model file for Matern')
     load_bytes = _Unavailable('the core writes no model file for Matern')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
-    def __init__(self, length_scale=1.0, length_scale_bounds=[1e-05, 100000.0], nu=1.5):
+    def __init__(self, length_scale=1.0, length_scale_bounds=(1e-05, 100000.0), nu=1.5):
         self._construct((length_scale, length_scale_bounds, nu), None, arrays=None, x=None, trees=None)
+
+    def __add__(self, other):
+        """self + other: Sum(self, other)."""
+        return Sum(self, other)
+
+    def __mul__(self, other):
+        """self * other: Product(self, other)."""
+        return Product(self, other)
 
     n_dims = _Attribute('n_dims', 0, 3, 'Number of free hyperparameters (the length of theta).')
     theta = _Attribute('theta', 1, -1, 'Natural log of the free hyperparameters.')
@@ -15967,9 +16398,18 @@ class TanimotoKernel(_Estimator):
     load = _Unavailable('the core writes no model file for TanimotoKernel')
     save_bytes = _Unavailable('the core writes no model file for TanimotoKernel')
     load_bytes = _Unavailable('the core writes no model file for TanimotoKernel')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
-    def __init__(self, variance=1.0, variance_bounds=[1e-05, 100000.0]):
+    def __init__(self, variance=1.0, variance_bounds=(1e-05, 100000.0)):
         self._construct((variance, variance_bounds), None, arrays=None, x=None, trees=None)
+
+    def __add__(self, other):
+        """self + other: Sum(self, other)."""
+        return Sum(self, other)
+
+    def __mul__(self, other):
+        """self * other: Product(self, other)."""
+        return Product(self, other)
 
     n_dims = _Attribute('n_dims', 0, 3, 'Number of free hyperparameters (the length of theta).')
     theta = _Attribute('theta', 1, -1, 'Natural log of the free hyperparameters.')
@@ -16010,9 +16450,18 @@ class MinMaxKernel(_Estimator):
     load = _Unavailable('the core writes no model file for MinMaxKernel')
     save_bytes = _Unavailable('the core writes no model file for MinMaxKernel')
     load_bytes = _Unavailable('the core writes no model file for MinMaxKernel')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
-    def __init__(self, variance=1.0, variance_bounds=[1e-05, 100000.0]):
+    def __init__(self, variance=1.0, variance_bounds=(1e-05, 100000.0)):
         self._construct((variance, variance_bounds), None, arrays=None, x=None, trees=None)
+
+    def __add__(self, other):
+        """self + other: Sum(self, other)."""
+        return Sum(self, other)
+
+    def __mul__(self, other):
+        """self * other: Product(self, other)."""
+        return Product(self, other)
 
     n_dims = _Attribute('n_dims', 0, 3, 'Number of free hyperparameters (the length of theta).')
     theta = _Attribute('theta', 1, -1, 'Natural log of the free hyperparameters.')
@@ -16051,9 +16500,18 @@ class Sum(_Estimator):
     load = _Unavailable('the core writes no model file for Sum')
     save_bytes = _Unavailable('the core writes no model file for Sum')
     load_bytes = _Unavailable('the core writes no model file for Sum')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, k1, k2):
         self._construct((k1, k2), None, arrays=None, x=None, trees=None)
+
+    def __add__(self, other):
+        """self + other: Sum(self, other)."""
+        return Sum(self, other)
+
+    def __mul__(self, other):
+        """self * other: Product(self, other)."""
+        return Product(self, other)
 
     n_dims = _Attribute('n_dims', 0, 3, 'Number of free hyperparameters (the length of theta).')
     theta = _Attribute('theta', 1, -1, "Natural log of the free hyperparameters, k1's then k2's.")
@@ -16092,9 +16550,18 @@ class Product(_Estimator):
     load = _Unavailable('the core writes no model file for Product')
     save_bytes = _Unavailable('the core writes no model file for Product')
     load_bytes = _Unavailable('the core writes no model file for Product')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, k1, k2):
         self._construct((k1, k2), None, arrays=None, x=None, trees=None)
+
+    def __add__(self, other):
+        """self + other: Sum(self, other)."""
+        return Sum(self, other)
+
+    def __mul__(self, other):
+        """self * other: Product(self, other)."""
+        return Product(self, other)
 
     n_dims = _Attribute('n_dims', 0, 3, 'Number of free hyperparameters (the length of theta).')
     theta = _Attribute('theta', 1, -1, "Natural log of the free hyperparameters, k1's then k2's.")
@@ -16151,6 +16618,7 @@ class PageRank(_Estimator):
     load = _Unavailable('the core writes no model file for PageRank')
     save_bytes = _Unavailable('the core writes no model file for PageRank')
     load_bytes = _Unavailable('the core writes no model file for PageRank')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, alpha=0.85, *, personalization=None, max_iter=100, tol=1e-06, nstart=None, weight=True, dangling=None, numeric_mode=None, device=None):
         self._construct((alpha, personalization, max_iter, tol, nstart, weight, dangling, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -16228,6 +16696,7 @@ class Louvain(_Estimator):
     load = _Unavailable('the core writes no model file for Louvain')
     save_bytes = _Unavailable('the core writes no model file for Louvain')
     load_bytes = _Unavailable('the core writes no model file for Louvain')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, resolution=1.0, *, threshold=1e-07, max_level=None, seed=None, label_order='first', numeric_mode=None, device=None):
         self._construct((resolution, threshold, max_level, seed, label_order, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -16328,6 +16797,7 @@ class Leiden(_Estimator):
     load = _Unavailable('the core writes no model file for Leiden')
     save_bytes = _Unavailable('the core writes no model file for Leiden')
     load_bytes = _Unavailable('the core writes no model file for Leiden')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, resolution=1.0, *, objective_function='modularity', n_iterations=-1, random_state=0, label_order='first', directed=None, use_weights=True, numeric_mode=None, device=None):
         self._construct((resolution, objective_function, n_iterations, random_state, label_order, directed, use_weights, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -16413,6 +16883,7 @@ class PAGA(_Estimator):
     load = _Unavailable('the core writes no model file for PAGA')
     save_bytes = _Unavailable('the core writes no model file for PAGA')
     load_bytes = _Unavailable('the core writes no model file for PAGA')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, model='v1.2', *, numeric_mode=None, device=None):
         self._construct((model, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -16523,6 +16994,7 @@ class PhenoGraph(_Estimator):
     load = _Unavailable('the core writes no model file for PhenoGraph')
     save_bytes = _Unavailable('the core writes no model file for PhenoGraph')
     load_bytes = _Unavailable('the core writes no model file for PhenoGraph')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, clustering_algo='louvain', k=30, directed=False, prune=False, min_cluster_size=10, jaccard=True, primary_metric='euclidean', n_jobs=-1, q_tol=0.001, louvain_time_limit=2000, nn_method='kdtree', partition_type=None, resolution_parameter=1, n_iterations=-1, use_weights=True, seed=None, *, numeric_mode=None, device=None):
         self._construct((clustering_algo, k, directed, prune, min_cluster_size, jaccard, primary_metric, n_jobs, q_tol, louvain_time_limit, nn_method, partition_type, resolution_parameter, n_iterations, use_weights, seed, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -16656,6 +17128,13 @@ class HDBSCAN(_Estimator):
     _FIT = _M_HDBSCAN_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-hdbscan-2'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, min_cluster_size=5, min_samples=None, cluster_selection_epsilon=0.0, max_cluster_size=0, metric='euclidean', alpha=1.0, cluster_selection_method='eom', allow_single_cluster=False, prediction_data=False, *, numeric_mode=None, device=None):
         self._construct((min_cluster_size, min_samples, cluster_selection_epsilon, max_cluster_size, metric, alpha, cluster_selection_method, allow_single_cluster, prediction_data, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -16890,6 +17369,13 @@ class AgglomerativeClustering(_Estimator):
     _FIT = _M_AgglomerativeClustering_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-agglomerative-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, n_clusters=2, *, metric='euclidean', connectivity=None, linkage='ward', c=15, memory=None, compute_full_tree='auto', distance_threshold=None, compute_distances=False, prediction_data=False):
         self._construct((n_clusters, metric, connectivity, linkage, c, memory, compute_full_tree, distance_threshold, compute_distances, prediction_data), None, arrays=None, x=None, trees=None)
@@ -17029,6 +17515,13 @@ class IsolationForest(_Estimator):
     _FIT = _M_IsolationForest_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-iforest-2'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, *, n_estimators=100, max_samples='auto', max_depth=None, max_features=1.0, bootstrap=False, contamination='auto', random_state=None, warm_start=False, n_jobs=None, verbose=False, output_type=None, numeric_mode=None, device=None):
         self._construct((n_estimators, max_samples, max_depth, max_features, bootstrap, contamination, random_state, warm_start, n_jobs, verbose, output_type, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -17179,6 +17672,13 @@ class Nystroem(_Estimator):
     _FIT = _M_Nystroem_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-nystroem-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, kernel='rbf', gamma=None, degree=3, coef0=1.0, n_components=100, random_state=0, *, n_jobs=None, numeric_mode=None):
         self._construct((kernel, gamma, degree, coef0, n_components, random_state, n_jobs, numeric_mode), None, arrays=None, x=None, trees=None)
@@ -17301,6 +17801,13 @@ class RBFSampler(_Estimator):
     _FIT = _M_RBFSampler_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-rbf-sampler-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, gamma=1.0, n_components=100, random_state=0, *, numeric_mode=None):
         self._construct((gamma, n_components, random_state, numeric_mode), None, arrays=None, x=None, trees=None)
@@ -17425,6 +17932,13 @@ class KernelRidge(_Estimator):
     _FIT = _M_KernelRidge_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-kernel-ridge-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, alpha=1.0, kernel='linear', gamma=None, degree=3, coef0=1.0, *, numeric_mode=None):
         self._construct((alpha, kernel, gamma, degree, coef0, numeric_mode), None, arrays=None, x=None, trees=None)
@@ -17584,6 +18098,13 @@ class SVC(_Estimator):
     _FIT = _M_SVC_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-svc-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, *, C=1.0, kernel='rbf', degree=3, gamma='auto', coef0=0.0, tol=0.001, cache_size=1024.0, max_iter=-1, nochange_steps=1000, verbose=False, output_type=None, random_state=None, class_weight=None, decision_function_shape='ovr', probability=False, break_ties=False, numeric_mode=None):
         self._construct((C, kernel, degree, gamma, coef0, tol, cache_size, max_iter, nochange_steps, verbose, output_type, random_state, class_weight, decision_function_shape, probability, break_ties, numeric_mode), None, arrays=None, x=None, trees=None)
@@ -17771,6 +18292,13 @@ class SVR(_Estimator):
     _FIT = _M_SVR_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-svr-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, *, kernel='rbf', degree=3, gamma='auto', coef0=0.0, tol=0.001, C=1.0, epsilon=0.1, cache_size=1024.0, verbose=False, max_iter=-1, nochange_steps=1000, output_type=None, numeric_mode=None):
         self._construct((kernel, degree, gamma, coef0, tol, C, epsilon, cache_size, verbose, max_iter, nochange_steps, output_type, numeric_mode), None, arrays=None, x=None, trees=None)
@@ -17917,6 +18445,13 @@ class KMeans(_Estimator):
     _FIT = _M_KMeans_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-kmeans-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, n_clusters=8, init='k-means++', n_init=1, max_iter=300, tol=0.0001, random_state=0, init_centroids=None, metric='euclidean', oversampling_factor=2.0, *, verbose=0, copy_x=True, numeric_mode=None, device=None):
         self._construct((n_clusters, init, n_init, max_iter, tol, random_state, init_centroids, metric, oversampling_factor, verbose, copy_x, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -18092,6 +18627,13 @@ class LinearRegression(_Estimator):
     _FIT = _M_LinearRegression_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-linear-2'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, *, fit_intercept=True, numeric_mode=None, device=None):
         self._construct((fit_intercept, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -18204,6 +18746,13 @@ class Ridge(_Estimator):
     _FIT = _M_Ridge_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-linear-2'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, alpha=1.0, *, solver='auto', fit_intercept=True, normalize=False, numeric_mode=None, device=None):
         self._construct((alpha, solver, fit_intercept, normalize, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -18341,6 +18890,7 @@ class LinearSVC(_Estimator):
     load = _Unavailable('the core writes no model file for LinearSVC')
     save_bytes = _Unavailable('the core writes no model file for LinearSVC')
     load_bytes = _Unavailable('the core writes no model file for LinearSVC')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, penalty='l2', loss='squared_hinge', *, C=1.0, fit_intercept=True, penalized_intercept=False, class_weight=None, tol=0.0001, max_iter=1000, linesearch_max_iter=100, lbfgs_memory=5, multi_class='ovr', verbose=0, numeric_mode=None):
         self._construct((penalty, loss, C, fit_intercept, penalized_intercept, class_weight, tol, max_iter, linesearch_max_iter, lbfgs_memory, multi_class, verbose, numeric_mode), None, arrays=None, x=None, trees=None)
@@ -18488,6 +19038,7 @@ class LinearSVR(_Estimator):
     load = _Unavailable('the core writes no model file for LinearSVR')
     save_bytes = _Unavailable('the core writes no model file for LinearSVR')
     load_bytes = _Unavailable('the core writes no model file for LinearSVR')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, epsilon=0.0, penalty='l1', loss='epsilon_insensitive', C=1.0, fit_intercept=True, penalized_intercept=False, tol=0.0001, max_iter=1000, linesearch_max_iter=100, lbfgs_memory=5, verbose=0, numeric_mode=None):
         self._construct((epsilon, penalty, loss, C, fit_intercept, penalized_intercept, tol, max_iter, linesearch_max_iter, lbfgs_memory, verbose, numeric_mode), None, arrays=None, x=None, trees=None)
@@ -18614,6 +19165,7 @@ class ByteLanguageModelConfig(_Estimator):
     load = _Unavailable('the core writes no model file for ByteLanguageModelConfig')
     save_bytes = _Unavailable('the core writes no model file for ByteLanguageModelConfig')
     load_bytes = _Unavailable('the core writes no model file for ByteLanguageModelConfig')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, batch=2, length=32, d_model=32, n_heads=4, n_kv=2, head_dim=8, intermediate=64, n_layers=2, vocab_size=256, chunked_lm_head_v2=False):
         self._construct((batch, length, d_model, n_heads, n_kv, head_dim, intermediate, n_layers, vocab_size, chunked_lm_head_v2), None, arrays=None, x=None, trees=None)
@@ -18643,6 +19195,18 @@ class ByteLanguageModelConfig(_Estimator):
             Also readable by name (`result.names`).
         """
         return self._named(_M_ByteLanguageModelConfig_parameter_registry, None, None, None, None)
+
+    _VALUE_OF = 'ByteLanguageModelConfig'
+
+    def __eq__(self, other):
+        """Equal when other is the same record with the same parameters."""
+        if getattr(type(other), '_VALUE_OF', None) != self._VALUE_OF:
+            return NotImplemented
+        return self.get_params(deep=False) == other.get_params(deep=False)
+
+    def __hash__(self):
+        """The hash of the parameters (the record is immutable)."""
+        return hash((self._VALUE_OF,) + tuple(sorted(self.get_params(deep=False).items())))
 
     n_tensors = _Attribute('n_tensors', 0, 3, 'Number of parameter tensors: 2 + 9 * n_layers.')
     n_total = _Attribute('n_total', 0, 3, 'Total number of parameters.')
@@ -18753,8 +19317,9 @@ class SmallByteLanguageModelTrainer(_Estimator):
     load = _Unavailable('the core writes no model file for SmallByteLanguageModelTrainer')
     save_bytes = _Unavailable('the core writes no model file for SmallByteLanguageModelTrainer')
     load_bytes = _Unavailable('the core writes no model file for SmallByteLanguageModelTrainer')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
-    def __init__(self, parameters, *, data_schedule, lr=0.001, betas=[0.9, 0.999], eps=1e-08, weight_decay=0.01, shape=None, resident=None, step_result=None, device=None):
+    def __init__(self, parameters, *, data_schedule, lr=0.001, betas=(0.9, 0.999), eps=1e-08, weight_decay=0.01, shape=None, resident=None, step_result=None, device=None):
         parameters, _block_parameters = _delivered_block(parameters, 'parameters')
         self._construct((parameters, data_schedule, lr, betas, eps, weight_decay, shape, resident, step_result, device), None, arrays=(_block_parameters or []), x=None, trees=None)
 
@@ -19049,6 +19614,7 @@ class LanguageModelInference(_Estimator):
     load = _Unavailable('the core writes no model file for LanguageModelInference')
     save_bytes = _Unavailable('the core writes no model file for LanguageModelInference')
     load_bytes = _Unavailable('the core writes no model file for LanguageModelInference')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, parameters, *, shape=None, threaded=True, threads=None):
         parameters, _block_parameters = _delivered_block(parameters, 'parameters')
@@ -19286,6 +19852,7 @@ class CausalLM(_Estimator):
     load = _Unavailable('the core writes no model file for CausalLM')
     save_bytes = _Unavailable('the core writes no model file for CausalLM')
     load_bytes = _Unavailable('the core writes no model file for CausalLM')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
     _DELIVERED = frozenset(('weights',))
 
     def __init__(self, plan, weights, *, weight_format='float32', max_positions=None, device=None, numeric_profile=None):
@@ -19634,6 +20201,7 @@ class ParallelCausalLM(_Estimator):
     load = _Unavailable('the core writes no model file for ParallelCausalLM')
     save_bytes = _Unavailable('the core writes no model file for ParallelCausalLM')
     load_bytes = _Unavailable('the core writes no model file for ParallelCausalLM')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
     _DELIVERED = frozenset(('weights',))
 
     def __init__(self, plan, weights, *, layer_devices):
@@ -19913,6 +20481,7 @@ class CausalLMState(_Estimator):
     load = _Unavailable('the core writes no model file for CausalLMState')
     save_bytes = _Unavailable('the core writes no model file for CausalLMState')
     load_bytes = _Unavailable('the core writes no model file for CausalLMState')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
     _DELIVERED = frozenset(('layers',))
 
     def __init__(self, batch_size, max_tokens, layers, *, owner=None):
@@ -19963,6 +20532,7 @@ class GenerationStream(_Estimator):
     load = _Unavailable('the core writes no model file for GenerationStream')
     save_bytes = _Unavailable('the core writes no model file for GenerationStream')
     load_bytes = _Unavailable('the core writes no model file for GenerationStream')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self):
         self._construct((), None, arrays=None, x=None, trees=None)
@@ -20045,6 +20615,7 @@ class Checkpoint(_Estimator):
     load = _Unavailable('the core writes no model file for Checkpoint')
     save_bytes = _Unavailable('the core writes no model file for Checkpoint')
     load_bytes = _Unavailable('the core writes no model file for Checkpoint')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, files, weight_map, root):
         self._construct((files, weight_map, root), None, arrays=None, x=None, trees=None)
@@ -20153,6 +20724,7 @@ class SafetensorsFile(_Estimator):
     load = _Unavailable('the core writes no model file for SafetensorsFile')
     save_bytes = _Unavailable('the core writes no model file for SafetensorsFile')
     load_bytes = _Unavailable('the core writes no model file for SafetensorsFile')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, path):
         self._construct((path,), None, arrays=None, x=None, trees=None)
@@ -20297,6 +20869,7 @@ class Tokenizer(_Estimator):
     load = _Unavailable('the core writes no model file for Tokenizer')
     save_bytes = _Unavailable('the core writes no model file for Tokenizer')
     load_bytes = _Unavailable('the core writes no model file for Tokenizer')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, tokens, merges, *, pattern, added=None, normalizer=None, bos_ids=(), eos_ids=(), ignore_merges=False, source='<tokens>', device=None):
         self._construct((tokens, merges, pattern, added, normalizer, bos_ids, eos_ids, ignore_merges, source, device), None, arrays=None, x=None, trees=None)
@@ -20438,6 +21011,7 @@ class HFConfig(_Estimator):
     load = _Unavailable('the core writes no model file for HFConfig')
     save_bytes = _Unavailable('the core writes no model file for HFConfig')
     load_bytes = _Unavailable('the core writes no model file for HFConfig')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, data, path=None):
         self._construct((data, path), None, arrays=None, x=None, trees=None)
@@ -20601,6 +21175,7 @@ class ModelPlan(_Estimator):
     load = _Unavailable('the core writes no model file for ModelPlan')
     save_bytes = _Unavailable('the core writes no model file for ModelPlan')
     load_bytes = _Unavailable('the core writes no model file for ModelPlan')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, kind=None, n_layers=None, d_model=None, n_heads=None, n_kv_heads=None, head_dim=None, intermediate=None, vocab_size=None, tie_embeddings=None, norm_eps=None, max_position_embeddings=None, embed_name=None, norm_name=None, head_name=None, model_type=None, block_options=None, block_kwargs=None, layer_map=None, config=None, family=None):
         self._construct((kind, n_layers, d_model, n_heads, n_kv_heads, head_dim, intermediate, vocab_size, tie_embeddings, norm_eps, max_position_embeddings, embed_name, norm_name, head_name, model_type, block_options, block_kwargs, layer_map, config, family), None, arrays=None, x=None, trees=None)
@@ -20694,6 +21269,7 @@ class TensorInfo(_Estimator):
     load = _Unavailable('the core writes no model file for TensorInfo')
     save_bytes = _Unavailable('the core writes no model file for TensorInfo')
     load_bytes = _Unavailable('the core writes no model file for TensorInfo')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, name, dtype, shape, begin, end, file):
         self._construct((name, dtype, shape, begin, end, file), None, arrays=None, x=None, trees=None)
@@ -20770,6 +21346,7 @@ class BpeTokenizer(_Estimator):
     load = _Unavailable('the core writes no model file for BpeTokenizer')
     save_bytes = _Unavailable('the core writes no model file for BpeTokenizer')
     load_bytes = _Unavailable('the core writes no model file for BpeTokenizer')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, ranks_file=None, *, device=None):
         self._construct((ranks_file, device), None, arrays=None, x=None, trees=None)
@@ -20951,6 +21528,7 @@ class BpeVocabularyTrainer(_Estimator):
     load = _Unavailable('the core writes no model file for BpeVocabularyTrainer')
     save_bytes = _Unavailable('the core writes no model file for BpeVocabularyTrainer')
     load_bytes = _Unavailable('the core writes no model file for BpeVocabularyTrainer')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, vocab_size=32000, min_frequency=2, backend='auto', *, device=None):
         self._construct((vocab_size, min_frequency, backend, device), None, arrays=None, x=None, trees=None)
@@ -21027,6 +21605,7 @@ class TrainedBpeVocabulary(_Estimator):
     load = _Unavailable('the core writes no model file for TrainedBpeVocabulary')
     save_bytes = _Unavailable('the core writes no model file for TrainedBpeVocabulary')
     load_bytes = _Unavailable('the core writes no model file for TrainedBpeVocabulary')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, tokens, merges, stats):
         self._construct((tokens, merges, stats), None, arrays=None, x=None, trees=None)
@@ -21148,6 +21727,7 @@ class TokenizedCorpus(_Estimator):
     load = _Unavailable('the core writes no model file for TokenizedCorpus')
     save_bytes = _Unavailable('the core writes no model file for TokenizedCorpus')
     load_bytes = _Unavailable('the core writes no model file for TokenizedCorpus')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, tokens_dir, vocabulary_path):
         self._construct((tokens_dir, vocabulary_path), None, arrays=None, x=None, trees=None)
@@ -21249,6 +21829,7 @@ class TokenBatches(_Estimator):
     load = _Unavailable('the core writes no model file for TokenBatches')
     save_bytes = _Unavailable('the core writes no model file for TokenBatches')
     load_bytes = _Unavailable('the core writes no model file for TokenBatches')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, tokens_dir, batch, length):
         self._construct((tokens_dir, batch, length), None, arrays=None, x=None, trees=None)
@@ -21401,6 +21982,13 @@ class LogisticRegression(_Estimator):
     _FIT = _M_LogisticRegression_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-logistic-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, penalty='l2', *, tol=0.0001, C=1.0, fit_intercept=True, class_weight=None, max_iter=1000, linesearch_max_iter=50, l1_ratio=None, solver='qn', numeric_mode=None, device=None):
         self._construct((penalty, tol, C, fit_intercept, class_weight, max_iter, linesearch_max_iter, l1_ratio, solver, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -21580,6 +22168,7 @@ class QNRegressor(_Estimator):
     load = _Unavailable('the core writes no model file for QNRegressor')
     save_bytes = _Unavailable('the core writes no model file for QNRegressor')
     load_bytes = _Unavailable('the core writes no model file for QNRegressor')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, loss='squared_error', fit_intercept=True, l1_strength=0.0, l2_strength=0.0, max_iter=1000, tol=0.0001, delta=None, linesearch_max_iter=50, lbfgs_memory=5, warm_start=False, penalty_normalized=True, numeric_mode=None, device=None):
         self._construct((loss, fit_intercept, l1_strength, l2_strength, max_iter, tol, delta, linesearch_max_iter, lbfgs_memory, warm_start, penalty_normalized, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -21745,6 +22334,13 @@ class UMAP(_Estimator):
     _FIT = _M_UMAP_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-umap-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, n_neighbors=15, n_components=2, *, min_dist=0.1, spread=1.0, n_epochs=None, random_state=0, set_op_mix_ratio=1.0, local_connectivity=1.0, metric='euclidean', init='spectral', learning_rate=1.0, repulsion_strength=1.0, negative_sample_rate=5, a=None, b=None, metric_kwds=None, target_n_neighbors=-1, target_metric='categorical', target_weight=0.5, densmap=False, output_metric='euclidean', neighbors='exact', numeric_mode=None, device=None):
         self._construct((n_neighbors, n_components, min_dist, spread, n_epochs, random_state, set_op_mix_ratio, local_connectivity, metric, init, learning_rate, repulsion_strength, negative_sample_rate, a, b, metric_kwds, target_n_neighbors, target_metric, target_weight, densmap, output_metric, neighbors, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -21932,6 +22528,7 @@ class GEE(_Estimator):
     load = _Unavailable('the core writes no model file for GEE')
     save_bytes = _Unavailable('the core writes no model file for GEE')
     load_bytes = _Unavailable('the core writes no model file for GEE')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, endog, exog, groups, time=None, family=None, cov_struct=None, missing='none', offset=None, exposure=None, dep_data=None, constraint=None, update_dep=True, weights=None, *, device=None):
         self._construct((endog, exog, groups, time, family, cov_struct, missing, offset, exposure, dep_data, constraint, update_dep, weights, device), None, arrays=None, x=None, trees=None)
@@ -22147,6 +22744,7 @@ class MixedLM(_Estimator):
     load = _Unavailable('the core writes no model file for MixedLM')
     save_bytes = _Unavailable('the core writes no model file for MixedLM')
     load_bytes = _Unavailable('the core writes no model file for MixedLM')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, endog, exog, groups, exog_re=None, exog_vc=None, use_sqrt=True, missing='none', *, device=None):
         self._construct((endog, exog, groups, exog_re, exog_vc, use_sqrt, missing, device), None, arrays=None, x=None, trees=None)
@@ -22370,6 +22968,7 @@ class MixedGLM(_Estimator):
     load = _Unavailable('the core writes no model file for MixedGLM')
     save_bytes = _Unavailable('the core writes no model file for MixedGLM')
     load_bytes = _Unavailable('the core writes no model file for MixedGLM')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, endog, exog, groups, exog_re=None, family=None, missing='none', *, device=None):
         self._construct((endog, exog, groups, exog_re, family, missing, device), None, arrays=None, x=None, trees=None)
@@ -22494,6 +23093,7 @@ class Gaussian(_Estimator):
     load = _Unavailable('the core writes no model file for Gaussian')
     save_bytes = _Unavailable('the core writes no model file for Gaussian')
     load_bytes = _Unavailable('the core writes no model file for Gaussian')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, link=None):
         self._construct((link,), None, arrays=None, x=None, trees=None)
@@ -22521,6 +23121,7 @@ class Binomial(_Estimator):
     load = _Unavailable('the core writes no model file for Binomial')
     save_bytes = _Unavailable('the core writes no model file for Binomial')
     load_bytes = _Unavailable('the core writes no model file for Binomial')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, link=None):
         self._construct((link,), None, arrays=None, x=None, trees=None)
@@ -22548,6 +23149,7 @@ class Poisson(_Estimator):
     load = _Unavailable('the core writes no model file for Poisson')
     save_bytes = _Unavailable('the core writes no model file for Poisson')
     load_bytes = _Unavailable('the core writes no model file for Poisson')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, link=None):
         self._construct((link,), None, arrays=None, x=None, trees=None)
@@ -22570,6 +23172,7 @@ class Independence(_Estimator):
     load = _Unavailable('the core writes no model file for Independence')
     save_bytes = _Unavailable('the core writes no model file for Independence')
     load_bytes = _Unavailable('the core writes no model file for Independence')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self):
         self._construct((), None, arrays=None, x=None, trees=None)
@@ -22592,6 +23195,7 @@ class Exchangeable(_Estimator):
     load = _Unavailable('the core writes no model file for Exchangeable')
     save_bytes = _Unavailable('the core writes no model file for Exchangeable')
     load_bytes = _Unavailable('the core writes no model file for Exchangeable')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self):
         self._construct((), None, arrays=None, x=None, trees=None)
@@ -22618,6 +23222,7 @@ class Autoregressive(_Estimator):
     load = _Unavailable('the core writes no model file for Autoregressive')
     save_bytes = _Unavailable('the core writes no model file for Autoregressive')
     load_bytes = _Unavailable('the core writes no model file for Autoregressive')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, grid=True):
         self._construct((grid,), None, arrays=None, x=None, trees=None)
@@ -22706,6 +23311,13 @@ class GaussianMixture(_Estimator):
     _FIT = _M_GaussianMixture_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-gmm-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, n_components=1, covariance_type='full', tol=0.001, reg_covar=1e-06, max_iter=100, init_params='kmeans', random_state=0, n_init=1, warm_start=False, means_init=None, weights_init=None, precisions_init=None, *, numeric_mode=None, device=None):
         self._construct((n_components, covariance_type, tol, reg_covar, max_iter, init_params, random_state, n_init, warm_start, means_init, weights_init, precisions_init, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -22967,6 +23579,7 @@ class MLPRegressor(_Estimator):
     load = _Unavailable('the core writes no model file for MLPRegressor')
     save_bytes = _Unavailable('the core writes no model file for MLPRegressor')
     load_bytes = _Unavailable('the core writes no model file for MLPRegressor')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, hidden_layer_sizes=[100], activation='relu', *, solver='adam', alpha=0.0001, batch_size='auto', learning_rate='constant', learning_rate_init=0.001, power_t=0.5, max_iter=200, shuffle=True, random_state=None, tol=0.0001, verbose=False, warm_start=False, momentum=0.9, nesterovs_momentum=True, early_stopping=False, validation_fraction=0.1, beta_1=0.9, beta_2=0.999, epsilon=1e-08, n_iter_no_change=10, max_fun=15000, numeric_mode=None, device=None):
         self._construct((hidden_layer_sizes, activation, solver, alpha, batch_size, learning_rate, learning_rate_init, power_t, max_iter, shuffle, random_state, tol, verbose, warm_start, momentum, nesterovs_momentum, early_stopping, validation_fraction, beta_1, beta_2, epsilon, n_iter_no_change, max_fun, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -23165,6 +23778,7 @@ class MLPClassifier(_Estimator):
     load = _Unavailable('the core writes no model file for MLPClassifier')
     save_bytes = _Unavailable('the core writes no model file for MLPClassifier')
     load_bytes = _Unavailable('the core writes no model file for MLPClassifier')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, hidden_layer_sizes=[100], activation='relu', *, solver='adam', alpha=0.0001, batch_size='auto', learning_rate='constant', learning_rate_init=0.001, power_t=0.5, max_iter=200, shuffle=True, random_state=None, tol=0.0001, verbose=False, warm_start=False, momentum=0.9, nesterovs_momentum=True, early_stopping=False, validation_fraction=0.1, beta_1=0.9, beta_2=0.999, epsilon=1e-08, n_iter_no_change=10, max_fun=15000, numeric_mode=None, device=None):
         self._construct((hidden_layer_sizes, activation, solver, alpha, batch_size, learning_rate, learning_rate_init, power_t, max_iter, shuffle, random_state, tol, verbose, warm_start, momentum, nesterovs_momentum, early_stopping, validation_fraction, beta_1, beta_2, epsilon, n_iter_no_change, max_fun, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -23331,6 +23945,7 @@ class GaussianNB(_Estimator):
     load = _Unavailable('the core writes no model file for GaussianNB')
     save_bytes = _Unavailable('the core writes no model file for GaussianNB')
     load_bytes = _Unavailable('the core writes no model file for GaussianNB')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, priors=None, var_smoothing=1e-09, numeric_mode=None, device=None):
         self._construct((priors, var_smoothing, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -23520,6 +24135,7 @@ class MultinomialNB(_Estimator):
     load = _Unavailable('the core writes no model file for MultinomialNB')
     save_bytes = _Unavailable('the core writes no model file for MultinomialNB')
     load_bytes = _Unavailable('the core writes no model file for MultinomialNB')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, alpha=1.0, force_alpha=True, fit_prior=True, class_prior=None, device=None):
         self._construct((alpha, force_alpha, fit_prior, class_prior, device), None, arrays=None, x=None, trees=None)
@@ -23713,6 +24329,7 @@ class BernoulliNB(_Estimator):
     load = _Unavailable('the core writes no model file for BernoulliNB')
     save_bytes = _Unavailable('the core writes no model file for BernoulliNB')
     load_bytes = _Unavailable('the core writes no model file for BernoulliNB')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, alpha=1.0, force_alpha=True, binarize=0.0, fit_prior=True, class_prior=None, device=None):
         self._construct((alpha, force_alpha, binarize, fit_prior, class_prior, device), None, arrays=None, x=None, trees=None)
@@ -23904,6 +24521,7 @@ class ComplementNB(_Estimator):
     load = _Unavailable('the core writes no model file for ComplementNB')
     save_bytes = _Unavailable('the core writes no model file for ComplementNB')
     load_bytes = _Unavailable('the core writes no model file for ComplementNB')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, alpha=1.0, force_alpha=True, fit_prior=True, class_prior=None, norm=False, device=None):
         self._construct((alpha, force_alpha, fit_prior, class_prior, norm, device), None, arrays=None, x=None, trees=None)
@@ -24096,6 +24714,7 @@ class CategoricalNB(_Estimator):
     load = _Unavailable('the core writes no model file for CategoricalNB')
     save_bytes = _Unavailable('the core writes no model file for CategoricalNB')
     load_bytes = _Unavailable('the core writes no model file for CategoricalNB')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, alpha=1.0, force_alpha=True, fit_prior=True, class_prior=None, min_categories=None, device=None):
         self._construct((alpha, force_alpha, fit_prior, class_prior, min_categories, device), None, arrays=None, x=None, trees=None)
@@ -24288,6 +24907,13 @@ class NearestNeighbors(_Estimator):
     _FIT = _M_NearestNeighbors_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-knn-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, n_neighbors=5, query_tile=0, *, radius=1.0, metric='euclidean', algorithm='brute', p=2, leaf_size=30, n_jobs=None, device=None):
         self._construct((n_neighbors, query_tile, radius, metric, algorithm, p, leaf_size, n_jobs, device), None, arrays=None, x=None, trees=None)
@@ -24453,6 +25079,13 @@ class KNeighborsClassifier(_Estimator):
     _FIT = _M_KNeighborsClassifier_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-knn-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, n_neighbors=5, query_tile=0, *, weights='uniform', metric='euclidean', algorithm='brute', p=2, leaf_size=30, n_jobs=None, device=None):
         self._construct((n_neighbors, query_tile, weights, metric, algorithm, p, leaf_size, n_jobs, device), None, arrays=None, x=None, trees=None)
@@ -24667,6 +25300,13 @@ class KNeighborsRegressor(_Estimator):
     _FIT = _M_KNeighborsRegressor_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-knn-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, n_neighbors=5, query_tile=0, *, weights='uniform', metric='euclidean', algorithm='brute', p=2, leaf_size=30, n_jobs=None, device=None):
         self._construct((n_neighbors, query_tile, weights, metric, algorithm, p, leaf_size, n_jobs, device), None, arrays=None, x=None, trees=None)
@@ -24836,6 +25476,13 @@ class RadiusNeighbors(_Estimator):
     _FIT = _M_RadiusNeighbors_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-radius-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, radius=1.0, *, metric='euclidean', algorithm='auto', p=2, device=None):
         self._construct((radius, metric, algorithm, p, device), None, arrays=None, x=None, trees=None)
@@ -24963,6 +25610,7 @@ class RadiusNeighborsClassifier(_Estimator):
     load = _Unavailable('the core writes no model file for RadiusNeighborsClassifier')
     save_bytes = _Unavailable('the core writes no model file for RadiusNeighborsClassifier')
     load_bytes = _Unavailable('the core writes no model file for RadiusNeighborsClassifier')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, radius=1.0, *, weights='uniform', algorithm='auto', leaf_size=30, p=2, metric='minkowski', outlier_label=None, metric_params=None, n_jobs=None, device=None):
         self._construct((radius, weights, algorithm, leaf_size, p, metric, outlier_label, metric_params, n_jobs, device), None, arrays=None, x=None, trees=None)
@@ -25159,6 +25807,7 @@ class RadiusNeighborsRegressor(_Estimator):
     load = _Unavailable('the core writes no model file for RadiusNeighborsRegressor')
     save_bytes = _Unavailable('the core writes no model file for RadiusNeighborsRegressor')
     load_bytes = _Unavailable('the core writes no model file for RadiusNeighborsRegressor')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, radius=1.0, *, weights='uniform', algorithm='auto', leaf_size=30, p=2, metric='minkowski', metric_params=None, n_jobs=None, device=None):
         self._construct((radius, weights, algorithm, leaf_size, p, metric, metric_params, n_jobs, device), None, arrays=None, x=None, trees=None)
@@ -25327,6 +25976,13 @@ class IVFIndex(_Estimator):
     _FIT = _M_IVFIndex_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-ivf-flat-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, n_lists, n_probes, n_neighbors=8, kmeans_n_iters=20, metric='sqeuclidean', random_state=0, *, device=None):
         self._construct((n_lists, n_probes, n_neighbors, kmeans_n_iters, metric, random_state, device), None, arrays=None, x=None, trees=None)
@@ -25406,7 +26062,7 @@ _M_NonlinearMixedEffects_simulate = _Method('NonlinearMixedEffects', 'simulate',
 _D_M_NonlinearMixedEffects_simulate = (None, None, None, None, None, None, None, None, None, 0, None)
 _K_M_NonlinearMixedEffects_simulate = ((b'AMT', 'array|None'), (b'EVID', 'array|None'), (b'MDV', 'array|None'), (b'RATE', 'array|None'), (b'CMT', 'array|None'), (b'SS', 'array|None'), (b'II', 'array|None'), (b'ADDL', 'array|None'), (b'COV', 'array|None'), (b'seed', ''), (b'n_replicates', ''))
 _M_NonlinearMixedEffects_to_nmtran = _Method('NonlinearMixedEffects', 'to_nmtran', 0, outputs=('text',), texts={'text': 'utf8'})
-_C_NonlinearMixedEffects_from_nmtranD = (_REQUIRED, _UNSET, _UNSET, _UNSET, _UNSET, 50, _UNSET, _UNSET, 5, _UNSET, _UNSET, 0.0, 1.0, True, _UNSET, 0.97, _UNSET, [2, 2, 2], 0.4, 0.4, 0.5, 20, 0.0001, 200, _UNSET, 4, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET)
+_C_NonlinearMixedEffects_from_nmtranD = (_REQUIRED, _UNSET, _UNSET, _UNSET, _UNSET, 50, _UNSET, _UNSET, 5, _UNSET, _UNSET, 0.0, 1.0, True, _UNSET, 0.97, _UNSET, (2, 2, 2), 0.4, 0.4, 0.5, 20, 0.0001, 200, _UNSET, 4, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET)
 _C_NonlinearMixedEffects_from_nmtranS = ((b'control_stream', '', None), (b'device', '', None), (b'method', '', None), (b'max_iter', '', None), (b'tol', '', None), (b'max_inner_iter', '', None), (b'covariance', '', None), (b'covariance_matrix', '', None), (b'n_burn', '', None), (b'n_exploratory', '', None), (b'n_smoothing', '', None), (b'exploratory_alpha', '', None), (b'smoothing_alpha', '', None), (b'simulated_annealing', '', None), (b'n_annealing', '', None), (b'annealing_factor', '', None), (b'n_chains', '', None), (b'n_kernel_iter', 'tuple', None), (b'target_acceptance', '', None), (b'rw_step', '', None), (b'rw_init', '', None), (b'optimization_iter', '', None), (b'optimization_tol', '', None), (b'n_fim_iter', '', None), (b'n_is_samples', '', None), (b'is_df', '', None), (b'seed', '', None), (b'model', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'theta', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'omega', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'sigma', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'eta', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'eta_model', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'error', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'covariates', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'theta_bounds', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'theta_fixed', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'covariate_bounds', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'covariate_fixed', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'omega_fixed', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'sigma_fixed', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'parameterization', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'dose_parameters', 'None|array|list|float|int|str|bool|dict|tuple', None))
 
 
@@ -25632,8 +26288,9 @@ class NonlinearMixedEffects(_Estimator):
     load = _Unavailable('the core writes no model file for NonlinearMixedEffects')
     save_bytes = _Unavailable('the core writes no model file for NonlinearMixedEffects')
     load_bytes = _Unavailable('the core writes no model file for NonlinearMixedEffects')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
-    def __init__(self, model='one_compartment', *, method='focei', theta=None, omega=None, sigma=None, eta=None, eta_model='exponential', error='proportional', covariates=None, max_iter=200, tol=1e-06, max_inner_iter=50, covariance=True, covariance_matrix='sandwich', device=None, n_burn=5, n_exploratory=300, n_smoothing=100, exploratory_alpha=0.0, smoothing_alpha=1.0, simulated_annealing=True, n_annealing=None, annealing_factor=0.97, n_chains=1, n_kernel_iter=[2, 2, 2], target_acceptance=0.4, rw_step=0.4, rw_init=0.5, optimization_iter=20, optimization_tol=0.0001, n_fim_iter=200, n_is_samples=5000, is_df=4, seed=23456, theta_bounds=None, theta_fixed=None, covariate_bounds=None, covariate_fixed=None, omega_fixed=None, sigma_fixed=None, parameterization='clearance', dose_parameters=None):
+    def __init__(self, model='one_compartment', *, method='focei', theta=None, omega=None, sigma=None, eta=None, eta_model='exponential', error='proportional', covariates=None, max_iter=200, tol=1e-06, max_inner_iter=50, covariance=True, covariance_matrix='sandwich', device=None, n_burn=5, n_exploratory=300, n_smoothing=100, exploratory_alpha=0.0, smoothing_alpha=1.0, simulated_annealing=True, n_annealing=None, annealing_factor=0.97, n_chains=1, n_kernel_iter=(2, 2, 2), target_acceptance=0.4, rw_step=0.4, rw_init=0.5, optimization_iter=20, optimization_tol=0.0001, n_fim_iter=200, n_is_samples=5000, is_df=4, seed=23456, theta_bounds=None, theta_fixed=None, covariate_bounds=None, covariate_fixed=None, omega_fixed=None, sigma_fixed=None, parameterization='clearance', dose_parameters=None):
         self._construct((model, method, theta, omega, sigma, eta, eta_model, error, covariates, max_iter, tol, max_inner_iter, covariance, covariance_matrix, device, n_burn, n_exploratory, n_smoothing, exploratory_alpha, smoothing_alpha, simulated_annealing, n_annealing, annealing_factor, n_chains, n_kernel_iter, target_acceptance, rw_step, rw_init, optimization_iter, optimization_tol, n_fim_iter, n_is_samples, is_df, seed, theta_bounds, theta_fixed, covariate_bounds, covariate_fixed, omega_fixed, sigma_fixed, parameterization, dose_parameters), None, arrays=None, x=None, trees=None)
 
     @classmethod
@@ -25894,6 +26551,7 @@ class Mamba1Block(_Estimator):
     load = _Unavailable('the core writes no model file for Mamba1Block')
     save_bytes = _Unavailable('the core writes no model file for Mamba1Block')
     load_bytes = _Unavailable('the core writes no model file for Mamba1Block')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
     _DELIVERED = frozenset(('weights',))
 
     def __init__(self, weights, *, numeric_mode=None, device=None):
@@ -26117,6 +26775,7 @@ class Mamba2Block(_Estimator):
     load = _Unavailable('the core writes no model file for Mamba2Block')
     save_bytes = _Unavailable('the core writes no model file for Mamba2Block')
     load_bytes = _Unavailable('the core writes no model file for Mamba2Block')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
     _DELIVERED = frozenset(('weights',))
 
     def __init__(self, weights, *, dt_limit=((0.0, float('inf'))), numeric_mode=None, device=None):
@@ -26342,6 +27001,7 @@ class Mamba3Block(_Estimator):
     load = _Unavailable('the core writes no model file for Mamba3Block')
     save_bytes = _Unavailable('the core writes no model file for Mamba3Block')
     load_bytes = _Unavailable('the core writes no model file for Mamba3Block')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
     _DELIVERED = frozenset(('weights',))
 
     def __init__(self, weights, *, numeric_mode=None, device=None):
@@ -26619,6 +27279,7 @@ class TransformerBlock(_Estimator):
     load = _Unavailable('the core writes no model file for TransformerBlock')
     save_bytes = _Unavailable('the core writes no model file for TransformerBlock')
     load_bytes = _Unavailable('the core writes no model file for TransformerBlock')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
     _DELIVERED = frozenset(('weights',))
 
     def __init__(self, weights, *, n_heads, n_kv_heads=None, head_dim=None, window=0, rope_theta=10000.0, rope_scaling=None, rope_dim=None, max_positions=8192, qkv_bias=False, o_bias=False, norm='rmsnorm', norm_eps=1e-06, norm_bias=False, mlp='swiglu', mlp_bias=False, qk_norm=False, attn_softcap=None, numeric_profile=None, numeric_mode=None, device=None):
@@ -26813,6 +27474,7 @@ class Mamba1DecodeSession(_Estimator):
     load = _Unavailable('the core writes no model file for Mamba1DecodeSession')
     save_bytes = _Unavailable('the core writes no model file for Mamba1DecodeSession')
     load_bytes = _Unavailable('the core writes no model file for Mamba1DecodeSession')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, block, state):
         self._construct((block, state), None, arrays=None, x=None, trees=None)
@@ -26924,6 +27586,7 @@ class Mamba2DecodeSession(_Estimator):
     load = _Unavailable('the core writes no model file for Mamba2DecodeSession')
     save_bytes = _Unavailable('the core writes no model file for Mamba2DecodeSession')
     load_bytes = _Unavailable('the core writes no model file for Mamba2DecodeSession')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, block, state):
         self._construct((block, state), None, arrays=None, x=None, trees=None)
@@ -27035,6 +27698,7 @@ class Mamba3DecodeSession(_Estimator):
     load = _Unavailable('the core writes no model file for Mamba3DecodeSession')
     save_bytes = _Unavailable('the core writes no model file for Mamba3DecodeSession')
     load_bytes = _Unavailable('the core writes no model file for Mamba3DecodeSession')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, block, state):
         self._construct((block, state), None, arrays=None, x=None, trees=None)
@@ -27148,6 +27812,7 @@ class TransformerDecodeSession(_Estimator):
     load = _Unavailable('the core writes no model file for TransformerDecodeSession')
     save_bytes = _Unavailable('the core writes no model file for TransformerDecodeSession')
     load_bytes = _Unavailable('the core writes no model file for TransformerDecodeSession')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, block, state):
         self._construct((block, state), None, arrays=None, x=None, trees=None)
@@ -27296,6 +27961,7 @@ class Mamba1State(_Estimator):
     load = _Unavailable('the core writes no model file for Mamba1State')
     save_bytes = _Unavailable('the core writes no model file for Mamba1State')
     load_bytes = _Unavailable('the core writes no model file for Mamba1State')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, conv_window, h, *, profile_id=1, absolute_position=0, affine_boundary=None, affine_a=None, affine_b=None):
         self._construct((conv_window, h, profile_id, absolute_position, affine_boundary, affine_a, affine_b), None, arrays=None, x=None, trees=None)
@@ -27349,6 +28015,7 @@ class Mamba2State(_Estimator):
     load = _Unavailable('the core writes no model file for Mamba2State')
     save_bytes = _Unavailable('the core writes no model file for Mamba2State')
     load_bytes = _Unavailable('the core writes no model file for Mamba2State')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, conv_window, h, buffer_xbc, buffer_dtraw, buffered_tokens=0):
         self._construct((conv_window, h, buffer_xbc, buffer_dtraw, buffered_tokens), None, arrays=None, x=None, trees=None)
@@ -27432,6 +28099,7 @@ class Mamba3State(_Estimator):
     load = _Unavailable('the core writes no model file for Mamba3State')
     save_bytes = _Unavailable('the core writes no model file for Mamba3State')
     load_bytes = _Unavailable('the core writes no model file for Mamba3State')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, theta, h, buffer_qrot, buffer_krot, buffer_v, buffer_dt, buffer_sig, buffer_adt, pending_k, pending_v, buffered_tokens=0, pending=False):
         self._construct((theta, h, buffer_qrot, buffer_krot, buffer_v, buffer_dt, buffer_sig, buffer_adt, pending_k, pending_v, buffered_tokens, pending), None, arrays=None, x=None, trees=None)
@@ -27521,6 +28189,7 @@ class TransformerState(_Estimator):
     load = _Unavailable('the core writes no model file for TransformerState')
     save_bytes = _Unavailable('the core writes no model file for TransformerState')
     load_bytes = _Unavailable('the core writes no model file for TransformerState')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, batch_size, n_kv_heads, head_dim, max_tokens, k_cache, v_cache, cached_tokens=0, window=0):
         self._construct((batch_size, n_kv_heads, head_dim, max_tokens, k_cache, v_cache, cached_tokens, window), None, arrays=None, x=None, trees=None)
@@ -27683,6 +28352,7 @@ class Conv2d(_Estimator):
     load = _Unavailable('the core writes no model file for Conv2d')
     save_bytes = _Unavailable('the core writes no model file for Conv2d')
     load_bytes = _Unavailable('the core writes no model file for Conv2d')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, in_channels, out_channels, kernel_size, stride=1, padding=0, dilation=1, groups=1, bias=True, padding_mode='zeros', random_state=0, input_shape=None, numeric_mode=None, device=None):
         self._construct((in_channels, out_channels, kernel_size, stride, padding, dilation, groups, bias, padding_mode, random_state, input_shape, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -27909,6 +28579,7 @@ class Conv1d(_Estimator):
     load = _Unavailable('the core writes no model file for Conv1d')
     save_bytes = _Unavailable('the core writes no model file for Conv1d')
     load_bytes = _Unavailable('the core writes no model file for Conv1d')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, in_channels, out_channels, kernel_size, stride=1, padding=0, dilation=1, groups=1, bias=True, padding_mode='zeros', random_state=0, input_shape=None, numeric_mode=None, device=None):
         self._construct((in_channels, out_channels, kernel_size, stride, padding, dilation, groups, bias, padding_mode, random_state, input_shape, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -28085,6 +28756,7 @@ class MaxPool2d(_Estimator):
     load = _Unavailable('the core writes no model file for MaxPool2d')
     save_bytes = _Unavailable('the core writes no model file for MaxPool2d')
     load_bytes = _Unavailable('the core writes no model file for MaxPool2d')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, kernel_size, stride=None, padding=0, dilation=1, ceil_mode=False, count_include_pad=True, input_shape=None, numeric_mode=None, device=None):
         self._construct((kernel_size, stride, padding, dilation, ceil_mode, count_include_pad, input_shape, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -28213,6 +28885,7 @@ class AvgPool2d(_Estimator):
     load = _Unavailable('the core writes no model file for AvgPool2d')
     save_bytes = _Unavailable('the core writes no model file for AvgPool2d')
     load_bytes = _Unavailable('the core writes no model file for AvgPool2d')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, kernel_size, stride=None, padding=0, ceil_mode=False, count_include_pad=True, divisor_override=None, input_shape=None, numeric_mode=None, device=None):
         self._construct((kernel_size, stride, padding, ceil_mode, count_include_pad, divisor_override, input_shape, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -28333,6 +29006,7 @@ class MaxPool1d(_Estimator):
     load = _Unavailable('the core writes no model file for MaxPool1d')
     save_bytes = _Unavailable('the core writes no model file for MaxPool1d')
     load_bytes = _Unavailable('the core writes no model file for MaxPool1d')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, kernel_size, stride=None, padding=0, dilation=1, ceil_mode=False, input_shape=None, numeric_mode=None, device=None):
         self._construct((kernel_size, stride, padding, dilation, ceil_mode, input_shape, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -28459,6 +29133,7 @@ class AvgPool1d(_Estimator):
     load = _Unavailable('the core writes no model file for AvgPool1d')
     save_bytes = _Unavailable('the core writes no model file for AvgPool1d')
     load_bytes = _Unavailable('the core writes no model file for AvgPool1d')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, kernel_size, stride=None, padding=0, ceil_mode=False, count_include_pad=True, input_shape=None, numeric_mode=None, device=None):
         self._construct((kernel_size, stride, padding, ceil_mode, count_include_pad, input_shape, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -28607,6 +29282,7 @@ class BatchNorm2d(_Estimator):
     load = _Unavailable('the core writes no model file for BatchNorm2d')
     save_bytes = _Unavailable('the core writes no model file for BatchNorm2d')
     load_bytes = _Unavailable('the core writes no model file for BatchNorm2d')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, num_features, eps=1e-05, momentum=0.1, affine=True, track_running_stats=True, input_shape=None, numeric_mode=None, device=None):
         self._construct((num_features, eps, momentum, affine, track_running_stats, input_shape, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -28798,6 +29474,7 @@ class BatchNorm1d(_Estimator):
     load = _Unavailable('the core writes no model file for BatchNorm1d')
     save_bytes = _Unavailable('the core writes no model file for BatchNorm1d')
     load_bytes = _Unavailable('the core writes no model file for BatchNorm1d')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, num_features, eps=1e-05, momentum=0.1, affine=True, track_running_stats=True, input_shape=None, numeric_mode=None, device=None):
         self._construct((num_features, eps, momentum, affine, track_running_stats, input_shape, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -28957,6 +29634,7 @@ class Dropout2d(_Estimator):
     load = _Unavailable('the core writes no model file for Dropout2d')
     save_bytes = _Unavailable('the core writes no model file for Dropout2d')
     load_bytes = _Unavailable('the core writes no model file for Dropout2d')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, p=0.5, random_state=0, input_shape=None, numeric_mode=None, device=None):
         self._construct((p, random_state, input_shape, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -29072,6 +29750,7 @@ class AdaptiveAvgPool2d(_Estimator):
     load = _Unavailable('the core writes no model file for AdaptiveAvgPool2d')
     save_bytes = _Unavailable('the core writes no model file for AdaptiveAvgPool2d')
     load_bytes = _Unavailable('the core writes no model file for AdaptiveAvgPool2d')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, output_size=1, input_shape=None, numeric_mode=None, device=None):
         self._construct((output_size, input_shape, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -29173,6 +29852,7 @@ class AdaptiveMaxPool2d(_Estimator):
     load = _Unavailable('the core writes no model file for AdaptiveMaxPool2d')
     save_bytes = _Unavailable('the core writes no model file for AdaptiveMaxPool2d')
     load_bytes = _Unavailable('the core writes no model file for AdaptiveMaxPool2d')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, output_size=1, input_shape=None, numeric_mode=None, device=None):
         self._construct((output_size, input_shape, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -29350,6 +30030,7 @@ class BasicBlock(_Estimator):
     load = _Unavailable('the core writes no model file for BasicBlock')
     save_bytes = _Unavailable('the core writes no model file for BasicBlock')
     load_bytes = _Unavailable('the core writes no model file for BasicBlock')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, inplanes, planes, stride=1, downsample=None, random_state=0, input_shape=None, numeric_mode=None, device=None):
         self._construct((inplanes, planes, stride, downsample, random_state, input_shape, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -29519,6 +30200,7 @@ class Generator(_Estimator):
     load = _Unavailable('the core writes no model file for Generator')
     save_bytes = _Unavailable('the core writes no model file for Generator')
     load_bytes = _Unavailable('the core writes no model file for Generator')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, seed, numeric_mode=None, *, device=None):
         self._construct((seed, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -29831,6 +30513,7 @@ class GCNConv(_Estimator):
     load = _Unavailable('the core writes no model file for GCNConv')
     save_bytes = _Unavailable('the core writes no model file for GCNConv')
     load_bytes = _Unavailable('the core writes no model file for GCNConv')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, in_channels, out_channels, improved=False, add_self_loops=True, normalize=True, bias=True, random_state=0, numeric_mode=None, cached=False, device=None):
         self._construct((in_channels, out_channels, improved, add_self_loops, normalize, bias, random_state, numeric_mode, cached, device), None, arrays=None, x=None, trees=None)
@@ -30000,6 +30683,7 @@ class SAGEConv(_Estimator):
     load = _Unavailable('the core writes no model file for SAGEConv')
     save_bytes = _Unavailable('the core writes no model file for SAGEConv')
     load_bytes = _Unavailable('the core writes no model file for SAGEConv')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, in_channels, out_channels, aggr='mean', normalize=False, root_weight=True, bias=True, project=False, random_state=0, numeric_mode=None, cached=False, device=None):
         self._construct((in_channels, out_channels, aggr, normalize, root_weight, bias, project, random_state, numeric_mode, cached, device), None, arrays=None, x=None, trees=None)
@@ -30160,6 +30844,7 @@ class MoEBlock(_Estimator):
     load = _Unavailable('the core writes no model file for MoEBlock')
     save_bytes = _Unavailable('the core writes no model file for MoEBlock')
     load_bytes = _Unavailable('the core writes no model file for MoEBlock')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, hidden_size, intermediate_size, num_experts=8, top_k=2, norm_topk_prob=True, hidden_act='silu', random_state=0, numeric_mode=None, *, device=None):
         self._construct((hidden_size, intermediate_size, num_experts, top_k, norm_topk_prob, hidden_act, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -30308,6 +30993,13 @@ class Embedding(_Estimator):
     _ATTRIBUTE_NAMES = ('weight', 'num_embeddings', 'embedding_dim', 'padding_idx')
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-embedding-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, num_embeddings, embedding_dim, padding_idx=None, max_norm=None, norm_type=2.0, scale_grad_by_freq=False, sparse=False, weight=None, plan='auto', *, numeric_mode=None, device=None):
         self._construct((num_embeddings, embedding_dim, padding_idx, max_norm, norm_type, scale_grad_by_freq, sparse, weight, plan, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -30424,6 +31116,7 @@ class Conv3d(_Estimator):
     load = _Unavailable('the core writes no model file for Conv3d')
     save_bytes = _Unavailable('the core writes no model file for Conv3d')
     load_bytes = _Unavailable('the core writes no model file for Conv3d')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, in_channels, out_channels, kernel_size, stride=1, padding=0, dilation=1, groups=1, bias=True, padding_mode='zeros'):
         self._construct((in_channels, out_channels, kernel_size, stride, padding, dilation, groups, bias, padding_mode), None, arrays=None, x=None, trees=None)
@@ -30469,6 +31162,7 @@ class ConvTranspose2d(_Estimator):
     load = _Unavailable('the core writes no model file for ConvTranspose2d')
     save_bytes = _Unavailable('the core writes no model file for ConvTranspose2d')
     load_bytes = _Unavailable('the core writes no model file for ConvTranspose2d')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, in_channels, out_channels, kernel_size, stride=1, padding=0, output_padding=0, groups=1, bias=True, dilation=1, padding_mode='zeros'):
         self._construct((in_channels, out_channels, kernel_size, stride, padding, output_padding, groups, bias, dilation, padding_mode), None, arrays=None, x=None, trees=None)
@@ -30514,6 +31208,7 @@ class ConvTranspose3d(_Estimator):
     load = _Unavailable('the core writes no model file for ConvTranspose3d')
     save_bytes = _Unavailable('the core writes no model file for ConvTranspose3d')
     load_bytes = _Unavailable('the core writes no model file for ConvTranspose3d')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, in_channels, out_channels, kernel_size, stride=1, padding=0, output_padding=0, groups=1, bias=True, dilation=1, padding_mode='zeros'):
         self._construct((in_channels, out_channels, kernel_size, stride, padding, output_padding, groups, bias, dilation, padding_mode), None, arrays=None, x=None, trees=None)
@@ -30549,6 +31244,7 @@ class Upsample(_Estimator):
     load = _Unavailable('the core writes no model file for Upsample')
     save_bytes = _Unavailable('the core writes no model file for Upsample')
     load_bytes = _Unavailable('the core writes no model file for Upsample')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, size=None, scale_factor=None, mode='nearest', align_corners=None, recompute_scale_factor=None):
         self._construct((size, scale_factor, mode, align_corners, recompute_scale_factor), None, arrays=None, x=None, trees=None)
@@ -30584,6 +31280,7 @@ class AFNO2D(_Estimator):
     load = _Unavailable('the core writes no model file for AFNO2D')
     save_bytes = _Unavailable('the core writes no model file for AFNO2D')
     load_bytes = _Unavailable('the core writes no model file for AFNO2D')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, hidden_size, num_blocks=8, sparsity_threshold=0.01, hard_thresholding_fraction=1, hidden_size_factor=1):
         self._construct((hidden_size, num_blocks, sparsity_threshold, hard_thresholding_fraction, hidden_size_factor), None, arrays=None, x=None, trees=None)
@@ -30643,6 +31340,7 @@ class LayerNorm(_Estimator):
     load = _Unavailable('the core writes no model file for LayerNorm')
     save_bytes = _Unavailable('the core writes no model file for LayerNorm')
     load_bytes = _Unavailable('the core writes no model file for LayerNorm')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, normalized_shape, eps=1e-05, elementwise_affine=True, bias=True, numeric_mode=None, *, device=None):
         self._construct((normalized_shape, eps, elementwise_affine, bias, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -30869,6 +31567,7 @@ class SGD(_Estimator):
     load = _Unavailable('the core writes no model file for SGD')
     save_bytes = _Unavailable('the core writes no model file for SGD')
     load_bytes = _Unavailable('the core writes no model file for SGD')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
     _DELIVERED = frozenset(('params',))
 
     def __init__(self, params, lr=0.001, momentum=0.0, dampening=0.0, weight_decay=0.0, nesterov=False, lr_schedule=None, accumulation_steps=1, maximize=False, resident=None, *, numeric_mode=None, device=None):
@@ -31288,9 +31987,10 @@ class Adam(_Estimator):
     load = _Unavailable('the core writes no model file for Adam')
     save_bytes = _Unavailable('the core writes no model file for Adam')
     load_bytes = _Unavailable('the core writes no model file for Adam')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
     _DELIVERED = frozenset(('params',))
 
-    def __init__(self, params, lr=0.001, betas=[0.9, 0.999], eps=1e-08, weight_decay=0.0, lr_schedule=None, accumulation_steps=1, maximize=False, resident=None, *, numeric_mode=None, device=None):
+    def __init__(self, params, lr=0.001, betas=(0.9, 0.999), eps=1e-08, weight_decay=0.0, lr_schedule=None, accumulation_steps=1, maximize=False, resident=None, *, numeric_mode=None, device=None):
         _held, _held_arrays, _trees = _held_block(params, 'params', None)
         self._construct((params, lr, betas, eps, weight_decay, lr_schedule, accumulation_steps, maximize, resident, numeric_mode, device), None, arrays=(_held_arrays or []), x=None, trees=_trees)
         self.__dict__['_held'] = _held
@@ -31706,9 +32406,10 @@ class AdamW(_Estimator):
     load = _Unavailable('the core writes no model file for AdamW')
     save_bytes = _Unavailable('the core writes no model file for AdamW')
     load_bytes = _Unavailable('the core writes no model file for AdamW')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
     _DELIVERED = frozenset(('params',))
 
-    def __init__(self, params, lr=0.001, betas=[0.9, 0.999], eps=1e-08, weight_decay=0.01, lr_schedule=None, accumulation_steps=1, maximize=False, resident=None, *, numeric_mode=None, device=None):
+    def __init__(self, params, lr=0.001, betas=(0.9, 0.999), eps=1e-08, weight_decay=0.01, lr_schedule=None, accumulation_steps=1, maximize=False, resident=None, *, numeric_mode=None, device=None):
         _held, _held_arrays, _trees = _held_block(params, 'params', None)
         self._construct((params, lr, betas, eps, weight_decay, lr_schedule, accumulation_steps, maximize, resident, numeric_mode, device), None, arrays=(_held_arrays or []), x=None, trees=_trees)
         self.__dict__['_held'] = _held
@@ -32070,6 +32771,7 @@ class RMSprop(_Estimator):
     load = _Unavailable('the core writes no model file for RMSprop')
     save_bytes = _Unavailable('the core writes no model file for RMSprop')
     load_bytes = _Unavailable('the core writes no model file for RMSprop')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
     _DELIVERED = frozenset(('params',))
 
     def __init__(self, params, lr=0.01, alpha=0.99, eps=1e-08, weight_decay=0.0, momentum=0.0, centered=False, numeric_mode=None, *, device=None):
@@ -32317,6 +33019,7 @@ class Adagrad(_Estimator):
     load = _Unavailable('the core writes no model file for Adagrad')
     save_bytes = _Unavailable('the core writes no model file for Adagrad')
     load_bytes = _Unavailable('the core writes no model file for Adagrad')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
     _DELIVERED = frozenset(('params',))
 
     def __init__(self, params, lr=0.01, lr_decay=0.0, weight_decay=0.0, initial_accumulator_value=0.0, eps=1e-10, numeric_mode=None, *, device=None):
@@ -32559,9 +33262,10 @@ class Lion(_Estimator):
     load = _Unavailable('the core writes no model file for Lion')
     save_bytes = _Unavailable('the core writes no model file for Lion')
     load_bytes = _Unavailable('the core writes no model file for Lion')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
     _DELIVERED = frozenset(('params',))
 
-    def __init__(self, params, lr=0.0001, betas=[0.9, 0.99], weight_decay=0.0, numeric_mode=None, *, device=None):
+    def __init__(self, params, lr=0.0001, betas=(0.9, 0.99), weight_decay=0.0, numeric_mode=None, *, device=None):
         _held, _held_arrays, _trees = _held_block(params, 'params', None)
         self._construct((params, lr, betas, weight_decay, numeric_mode, device), None, arrays=(_held_arrays or []), x=None, trees=_trees)
         self.__dict__['_held'] = _held
@@ -32802,6 +33506,7 @@ class Adafactor(_Estimator):
     load = _Unavailable('the core writes no model file for Adafactor')
     save_bytes = _Unavailable('the core writes no model file for Adafactor')
     load_bytes = _Unavailable('the core writes no model file for Adafactor')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
     _DELIVERED = frozenset(('params',))
 
     def __init__(self, params, lr=0.01, beta2_decay=-0.8, eps=(None, 0.001), d=1.0, weight_decay=0.0, maximize=False, numeric_mode=None, *, device=None):
@@ -33035,9 +33740,10 @@ class LAMB(_Estimator):
     load = _Unavailable('the core writes no model file for LAMB')
     save_bytes = _Unavailable('the core writes no model file for LAMB')
     load_bytes = _Unavailable('the core writes no model file for LAMB')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
     _DELIVERED = frozenset(('params',))
 
-    def __init__(self, params, lr=0.001, bias_correction=True, betas=[0.9, 0.999], eps=1e-06, weight_decay=0.01, grad_averaging=True, max_grad_norm=1.0, trust_clip=False, always_adapt=False, numeric_mode=None, *, device=None):
+    def __init__(self, params, lr=0.001, bias_correction=True, betas=(0.9, 0.999), eps=1e-06, weight_decay=0.01, grad_averaging=True, max_grad_norm=1.0, trust_clip=False, always_adapt=False, numeric_mode=None, *, device=None):
         _held, _held_arrays, _trees = _held_block(params, 'params', None)
         self._construct((params, lr, bias_correction, betas, eps, weight_decay, grad_averaging, max_grad_norm, trust_clip, always_adapt, numeric_mode, device), None, arrays=(_held_arrays or []), x=None, trees=_trees)
         self.__dict__['_held'] = _held
@@ -33289,9 +33995,10 @@ class Adamax(_Estimator):
     load = _Unavailable('the core writes no model file for Adamax')
     save_bytes = _Unavailable('the core writes no model file for Adamax')
     load_bytes = _Unavailable('the core writes no model file for Adamax')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
     _DELIVERED = frozenset(('params',))
 
-    def __init__(self, params, lr=0.002, betas=[0.9, 0.999], eps=1e-08, weight_decay=0.0, numeric_mode=None, *, device=None):
+    def __init__(self, params, lr=0.002, betas=(0.9, 0.999), eps=1e-08, weight_decay=0.0, numeric_mode=None, *, device=None):
         _held, _held_arrays, _trees = _held_block(params, 'params', None)
         self._construct((params, lr, betas, eps, weight_decay, numeric_mode, device), None, arrays=(_held_arrays or []), x=None, trees=_trees)
         self.__dict__['_held'] = _held
@@ -33534,9 +34241,10 @@ class NAdam(_Estimator):
     load = _Unavailable('the core writes no model file for NAdam')
     save_bytes = _Unavailable('the core writes no model file for NAdam')
     load_bytes = _Unavailable('the core writes no model file for NAdam')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
     _DELIVERED = frozenset(('params',))
 
-    def __init__(self, params, lr=0.002, betas=[0.9, 0.999], eps=1e-08, weight_decay=0.0, momentum_decay=0.004, decoupled_weight_decay=False, numeric_mode=None, *, device=None):
+    def __init__(self, params, lr=0.002, betas=(0.9, 0.999), eps=1e-08, weight_decay=0.0, momentum_decay=0.004, decoupled_weight_decay=False, numeric_mode=None, *, device=None):
         _held, _held_arrays, _trees = _held_block(params, 'params', None)
         self._construct((params, lr, betas, eps, weight_decay, momentum_decay, decoupled_weight_decay, numeric_mode, device), None, arrays=(_held_arrays or []), x=None, trees=_trees)
         self.__dict__['_held'] = _held
@@ -33787,6 +34495,7 @@ class GradScaler(_Estimator):
     load = _Unavailable('the core writes no model file for GradScaler')
     save_bytes = _Unavailable('the core writes no model file for GradScaler')
     load_bytes = _Unavailable('the core writes no model file for GradScaler')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, device=None, init_scale=65536.0, growth_factor=2.0, backoff_factor=0.5, growth_interval=2000, enabled=True, numeric_mode=None):
         self._construct((device, init_scale, growth_factor, backoff_factor, growth_interval, enabled, numeric_mode), None, arrays=None, x=None, trees=None)
@@ -33985,6 +34694,7 @@ class ParamGroup(_Estimator):
     load = _Unavailable('the core writes no model file for ParamGroup')
     save_bytes = _Unavailable('the core writes no model file for ParamGroup')
     load_bytes = _Unavailable('the core writes no model file for ParamGroup')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, params=None, layers=None, lr=None, weight_decay=None, momentum=None, dampening=None, nesterov=None, betas=None, beta1=None, beta2=None, eps=None, alpha=None, centered=None, lr_decay=None, initial_accumulator_value=None):
         self._construct((params, layers, lr, weight_decay, momentum, dampening, nesterov, betas, beta1, beta2, eps, alpha, centered, lr_decay, initial_accumulator_value), None, arrays=None, x=None, trees=None)
@@ -34040,6 +34750,7 @@ class StepLR(_Estimator):
     load = _Unavailable('the core writes no model file for StepLR')
     save_bytes = _Unavailable('the core writes no model file for StepLR')
     load_bytes = _Unavailable('the core writes no model file for StepLR')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, base_lr, step_size, gamma=0.1, *, device=None):
         self._construct((base_lr, step_size, gamma, device), None, arrays=None, x=None, trees=None)
@@ -34151,6 +34862,7 @@ class ExponentialLR(_Estimator):
     load = _Unavailable('the core writes no model file for ExponentialLR')
     save_bytes = _Unavailable('the core writes no model file for ExponentialLR')
     load_bytes = _Unavailable('the core writes no model file for ExponentialLR')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, base_lr, gamma, *, device=None):
         self._construct((base_lr, gamma, device), None, arrays=None, x=None, trees=None)
@@ -34281,6 +34993,7 @@ class OneCycleLR(_Estimator):
     load = _Unavailable('the core writes no model file for OneCycleLR')
     save_bytes = _Unavailable('the core writes no model file for OneCycleLR')
     load_bytes = _Unavailable('the core writes no model file for OneCycleLR')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, max_lr, total_steps, pct_start=0.3, anneal_strategy='cos', div_factor=25.0, final_div_factor=10000.0, three_phase=False, *, device=None):
         self._construct((max_lr, total_steps, pct_start, anneal_strategy, div_factor, final_div_factor, three_phase, device), None, arrays=None, x=None, trees=None)
@@ -34406,6 +35119,7 @@ class ConstantLR(_Estimator):
     load = _Unavailable('the core writes no model file for ConstantLR')
     save_bytes = _Unavailable('the core writes no model file for ConstantLR')
     load_bytes = _Unavailable('the core writes no model file for ConstantLR')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, peak_lr, warmup_steps=0, total_steps=None, min_lr=0.0, *, device=None):
         self._construct((peak_lr, warmup_steps, total_steps, min_lr, device), None, arrays=None, x=None, trees=None)
@@ -34537,6 +35251,7 @@ class WarmupLinearLR(_Estimator):
     load = _Unavailable('the core writes no model file for WarmupLinearLR')
     save_bytes = _Unavailable('the core writes no model file for WarmupLinearLR')
     load_bytes = _Unavailable('the core writes no model file for WarmupLinearLR')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, peak_lr, warmup_steps=0, total_steps=None, min_lr=0.0, *, device=None):
         self._construct((peak_lr, warmup_steps, total_steps, min_lr, device), None, arrays=None, x=None, trees=None)
@@ -34667,6 +35382,7 @@ class WarmupCosineLR(_Estimator):
     load = _Unavailable('the core writes no model file for WarmupCosineLR')
     save_bytes = _Unavailable('the core writes no model file for WarmupCosineLR')
     load_bytes = _Unavailable('the core writes no model file for WarmupCosineLR')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, peak_lr, warmup_steps=0, total_steps=None, min_lr=0.0, *, device=None):
         self._construct((peak_lr, warmup_steps, total_steps, min_lr, device), None, arrays=None, x=None, trees=None)
@@ -34885,6 +35601,7 @@ class SCVI(_Estimator):
     load = _Unavailable('the core writes no model file for SCVI')
     save_bytes = _Unavailable('the core writes no model file for SCVI')
     load_bytes = _Unavailable('the core writes no model file for SCVI')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, n_hidden=128, n_latent=10, n_layers=1, dropout_rate=0.1, dispersion='gene', gene_likelihood='zinb', latent_distribution='normal', use_observed_lib_size=True, encode_covariates=False, deeply_inject_covariates=True, use_batch_norm='both', use_layer_norm='none', max_epochs=None, batch_size=128, train_size=None, validation_size=None, shuffle_set_split=True, early_stopping=False, early_stopping_patience=45, early_stopping_min_delta=0.0, check_val_every_n_epoch=None, lr=0.001, weight_decay=1e-06, eps=0.01, n_epochs_kl_warmup=400, n_steps_kl_warmup=None, max_kl_weight=1.0, min_kl_weight=0.0, warm_start=False, random_state=0, device=None):
         self._construct((n_hidden, n_latent, n_layers, dropout_rate, dispersion, gene_likelihood, latent_distribution, use_observed_lib_size, encode_covariates, deeply_inject_covariates, use_batch_norm, use_layer_norm, max_epochs, batch_size, train_size, validation_size, shuffle_set_split, early_stopping, early_stopping_patience, early_stopping_min_delta, check_val_every_n_epoch, lr, weight_decay, eps, n_epochs_kl_warmup, n_steps_kl_warmup, max_kl_weight, min_kl_weight, warm_start, random_state, device), None, arrays=None, x=None, trees=None)
@@ -35566,6 +36283,13 @@ class Sequential(_Estimator):
     _FIT = _M_Sequential_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'MLCKPT01'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, numeric_mode=None, *, input_shape=None, device=None):
         self._construct((numeric_mode, input_shape, device), None, arrays=None, x=None, trees=None)
@@ -39180,6 +39904,7 @@ class Session(_Estimator):
     load = _Unavailable('the core writes no model file for Session')
     save_bytes = _Unavailable('the core writes no model file for Session')
     load_bytes = _Unavailable('the core writes no model file for Session')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, record=False, numeric_mode=None, device=None):
         self._construct((record, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -43369,6 +44094,7 @@ class Program(_Estimator):
     load = _Unavailable('the core writes no model file for Program')
     save_bytes = _Unavailable('the core writes no model file for Program')
     load_bytes = _Unavailable('the core writes no model file for Program')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self):
         self._construct((), None, arrays=None, x=None, trees=None)
@@ -43847,6 +44573,7 @@ class ImportedProgram(_Estimator):
     load = _Unavailable('the core writes no model file for ImportedProgram')
     save_bytes = _Unavailable('the core writes no model file for ImportedProgram')
     load_bytes = _Unavailable('the core writes no model file for ImportedProgram')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self):
         self._construct((), None, arrays=None, x=None, trees=None)
@@ -44167,6 +44894,7 @@ class GraphIR(_Estimator):
     load = _Unavailable('the core writes no model file for GraphIR')
     save_bytes = _Unavailable('the core writes no model file for GraphIR')
     load_bytes = _Unavailable('the core writes no model file for GraphIR')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self):
         self._construct((), None, arrays=None, x=None, trees=None)
@@ -44277,6 +45005,7 @@ class DistributedProgram(_Estimator):
     load = _Unavailable('the core writes no model file for DistributedProgram')
     save_bytes = _Unavailable('the core writes no model file for DistributedProgram')
     load_bytes = _Unavailable('the core writes no model file for DistributedProgram')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self):
         self._construct((), None, arrays=None, x=None, trees=None)
@@ -44460,6 +45189,7 @@ class PartitionedProgram(_Estimator):
     load = _Unavailable('the core writes no model file for PartitionedProgram')
     save_bytes = _Unavailable('the core writes no model file for PartitionedProgram')
     load_bytes = _Unavailable('the core writes no model file for PartitionedProgram')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self):
         self._construct((), None, arrays=None, x=None, trees=None)
@@ -44603,6 +45333,7 @@ class BatchSource(_Estimator):
     load = _Unavailable('the core writes no model file for BatchSource')
     save_bytes = _Unavailable('the core writes no model file for BatchSource')
     load_bytes = _Unavailable('the core writes no model file for BatchSource')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, path, batch_size, *, inputs=('steps', 'lengths'), target=None, shuffle=True, seed=0, bucket_batches=1):
         self._construct((path, batch_size, inputs, target, shuffle, seed, bucket_batches), None, arrays=None, x=None, trees=None)
@@ -44662,6 +45393,7 @@ class UserObjective(_Estimator):
     load = _Unavailable('the core writes no model file for UserObjective')
     save_bytes = _Unavailable('the core writes no model file for UserObjective')
     load_bytes = _Unavailable('the core writes no model file for UserObjective')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, program):
         self._construct((program,), None, arrays=None, x=None, trees=None)
@@ -44713,6 +45445,7 @@ class ParallelForestPredictor(_Estimator):
     load = _Unavailable('the core writes no model file for ParallelForestPredictor')
     save_bytes = _Unavailable('the core writes no model file for ParallelForestPredictor')
     load_bytes = _Unavailable('the core writes no model file for ParallelForestPredictor')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, estimator, *, devices=(0, 1)):
         self._construct((estimator, devices), None, arrays=None, x=None, trees=None)
@@ -44792,6 +45525,7 @@ class ParallelQueries(_Estimator):
     load = _Unavailable('the core writes no model file for ParallelQueries')
     save_bytes = _Unavailable('the core writes no model file for ParallelQueries')
     load_bytes = _Unavailable('the core writes no model file for ParallelQueries')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, estimator, *, devices=(0,), rows_per_shard=128):
         self._construct((estimator, devices, rows_per_shard), None, arrays=None, x=None, trees=None)
@@ -44868,6 +45602,7 @@ class ReferenceShardedNeighbors(_Estimator):
     load = _Unavailable('the core writes no model file for ReferenceShardedNeighbors')
     save_bytes = _Unavailable('the core writes no model file for ReferenceShardedNeighbors')
     load_bytes = _Unavailable('the core writes no model file for ReferenceShardedNeighbors')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, estimator, *, devices=(0,), reference_rows_per_shard=None, query_rows_per_shard=128):
         self._construct((estimator, devices, reference_rows_per_shard, query_rows_per_shard), None, arrays=None, x=None, trees=None)
@@ -44960,6 +45695,7 @@ class DistributedIVFIndex(_Estimator):
     load = _Unavailable('the core writes no model file for DistributedIVFIndex')
     save_bytes = _Unavailable('the core writes no model file for DistributedIVFIndex')
     load_bytes = _Unavailable('the core writes no model file for DistributedIVFIndex')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self):
         self._construct((), None, arrays=None, x=None, trees=None)
@@ -45080,6 +45816,7 @@ class PLSRegression(_Estimator):
     load = _Unavailable('the core writes no model file for PLSRegression')
     save_bytes = _Unavailable('the core writes no model file for PLSRegression')
     load_bytes = _Unavailable('the core writes no model file for PLSRegression')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, n_components=2, *, scale=True, max_iter=500, tol=1e-06, copy=True, numeric_mode=None, device=None):
         self._construct((n_components, scale, max_iter, tol, copy, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -45309,6 +46046,7 @@ class PLSCanonical(_Estimator):
     load = _Unavailable('the core writes no model file for PLSCanonical')
     save_bytes = _Unavailable('the core writes no model file for PLSCanonical')
     load_bytes = _Unavailable('the core writes no model file for PLSCanonical')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, n_components=2, *, scale=True, algorithm='nipals', max_iter=500, tol=1e-06, copy=True, numeric_mode=None, device=None):
         self._construct((n_components, scale, algorithm, max_iter, tol, copy, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -45532,6 +46270,7 @@ class CCA(_Estimator):
     load = _Unavailable('the core writes no model file for CCA')
     save_bytes = _Unavailable('the core writes no model file for CCA')
     load_bytes = _Unavailable('the core writes no model file for CCA')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, n_components=2, *, scale=True, max_iter=500, tol=1e-06, copy=True, numeric_mode=None, device=None):
         self._construct((n_components, scale, max_iter, tol, copy, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -45731,8 +46470,9 @@ class RobustScaler(_Estimator):
     load = _Unavailable('the core writes no model file for RobustScaler')
     save_bytes = _Unavailable('the core writes no model file for RobustScaler')
     load_bytes = _Unavailable('the core writes no model file for RobustScaler')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
-    def __init__(self, *, with_centering=True, with_scaling=True, quantile_range=[25.0, 75.0], copy=True, unit_variance=False, numeric_mode=None, device=None):
+    def __init__(self, *, with_centering=True, with_scaling=True, quantile_range=(25.0, 75.0), copy=True, unit_variance=False, numeric_mode=None, device=None):
         self._construct((with_centering, with_scaling, quantile_range, copy, unit_variance, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
@@ -45853,6 +46593,7 @@ class MaxAbsScaler(_Estimator):
     load = _Unavailable('the core writes no model file for MaxAbsScaler')
     save_bytes = _Unavailable('the core writes no model file for MaxAbsScaler')
     load_bytes = _Unavailable('the core writes no model file for MaxAbsScaler')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, copy=True, numeric_mode=None, device=None):
         self._construct((copy, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -45970,6 +46711,7 @@ class Binarizer(_Estimator):
     load = _Unavailable('the core writes no model file for Binarizer')
     save_bytes = _Unavailable('the core writes no model file for Binarizer')
     load_bytes = _Unavailable('the core writes no model file for Binarizer')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, threshold=0.0, copy=True, device=None):
         self._construct((threshold, copy, device), None, arrays=None, x=None, trees=None)
@@ -46086,6 +46828,7 @@ class Normalizer(_Estimator):
     load = _Unavailable('the core writes no model file for Normalizer')
     save_bytes = _Unavailable('the core writes no model file for Normalizer')
     load_bytes = _Unavailable('the core writes no model file for Normalizer')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, norm='l2', *, copy=True, device=None):
         self._construct((norm, copy, device), None, arrays=None, x=None, trees=None)
@@ -46209,6 +46952,7 @@ class PolynomialFeatures(_Estimator):
     load = _Unavailable('the core writes no model file for PolynomialFeatures')
     save_bytes = _Unavailable('the core writes no model file for PolynomialFeatures')
     load_bytes = _Unavailable('the core writes no model file for PolynomialFeatures')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, degree=2, *, interaction_only=False, include_bias=True, order='C', device=None):
         self._construct((degree, interaction_only, include_bias, order, device), None, arrays=None, x=None, trees=None)
@@ -46341,6 +47085,7 @@ class QuantileTransformer(_Estimator):
     load = _Unavailable('the core writes no model file for QuantileTransformer')
     save_bytes = _Unavailable('the core writes no model file for QuantileTransformer')
     load_bytes = _Unavailable('the core writes no model file for QuantileTransformer')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, n_quantiles=1000, output_distribution='uniform', ignore_implicit_zeros=False, subsample=10000, random_state=None, copy=True, device=None):
         self._construct((n_quantiles, output_distribution, ignore_implicit_zeros, subsample, random_state, copy, device), None, arrays=None, x=None, trees=None)
@@ -46485,6 +47230,7 @@ class PowerTransformer(_Estimator):
     load = _Unavailable('the core writes no model file for PowerTransformer')
     save_bytes = _Unavailable('the core writes no model file for PowerTransformer')
     load_bytes = _Unavailable('the core writes no model file for PowerTransformer')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, method='yeo-johnson', *, standardize=True, copy=True, device=None):
         self._construct((method, standardize, copy, device), None, arrays=None, x=None, trees=None)
@@ -46635,6 +47381,7 @@ class SimpleImputer(_Estimator):
     load = _Unavailable('the core writes no model file for SimpleImputer')
     save_bytes = _Unavailable('the core writes no model file for SimpleImputer')
     load_bytes = _Unavailable('the core writes no model file for SimpleImputer')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, missing_values=(float('nan')), strategy='mean', fill_value=None, copy=True, add_indicator=False, keep_empty_features=False, device=None):
         self._construct((missing_values, strategy, fill_value, copy, add_indicator, keep_empty_features, device), None, arrays=None, x=None, trees=None)
@@ -46769,6 +47516,7 @@ class KBinsDiscretizer(_Estimator):
     load = _Unavailable('the core writes no model file for KBinsDiscretizer')
     save_bytes = _Unavailable('the core writes no model file for KBinsDiscretizer')
     load_bytes = _Unavailable('the core writes no model file for KBinsDiscretizer')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, n_bins=5, *, encode='onehot', strategy='quantile', quantile_method='averaged_inverted_cdf', dtype=None, subsample=200000, random_state=None, device=None):
         self._construct((n_bins, encode, strategy, quantile_method, dtype, subsample, random_state, device), None, arrays=None, x=None, trees=None)
@@ -46921,6 +47669,7 @@ class SplineTransformer(_Estimator):
     load = _Unavailable('the core writes no model file for SplineTransformer')
     save_bytes = _Unavailable('the core writes no model file for SplineTransformer')
     load_bytes = _Unavailable('the core writes no model file for SplineTransformer')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, n_knots=5, degree=3, *, knots='uniform', extrapolation='constant', include_bias=True, order='C', handle_missing='error', sparse_output=False, device=None):
         self._construct((n_knots, degree, knots, extrapolation, include_bias, order, handle_missing, sparse_output, device), None, arrays=None, x=None, trees=None)
@@ -47063,6 +47812,7 @@ class OrdinalEncoder(_Estimator):
     load = _Unavailable('the core writes no model file for OrdinalEncoder')
     save_bytes = _Unavailable('the core writes no model file for OrdinalEncoder')
     load_bytes = _Unavailable('the core writes no model file for OrdinalEncoder')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, categories='auto', dtype=None, handle_unknown='error', unknown_value=None, encoded_missing_value=(float('nan')), min_frequency=None, max_categories=None, device=None):
         self._construct((categories, dtype, handle_unknown, unknown_value, encoded_missing_value, min_frequency, max_categories, device), None, arrays=None, x=None, trees=None)
@@ -47220,6 +47970,7 @@ class OneHotEncoder(_Estimator):
     load = _Unavailable('the core writes no model file for OneHotEncoder')
     save_bytes = _Unavailable('the core writes no model file for OneHotEncoder')
     load_bytes = _Unavailable('the core writes no model file for OneHotEncoder')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, categories='auto', drop=None, sparse_output=True, dtype=None, handle_unknown='error', min_frequency=None, max_categories=None, feature_name_combiner='concat', device=None):
         self._construct((categories, drop, sparse_output, dtype, handle_unknown, min_frequency, max_categories, feature_name_combiner, device), None, arrays=None, x=None, trees=None)
@@ -47374,6 +48125,7 @@ class TargetEncoder(_Estimator):
     load = _Unavailable('the core writes no model file for TargetEncoder')
     save_bytes = _Unavailable('the core writes no model file for TargetEncoder')
     load_bytes = _Unavailable('the core writes no model file for TargetEncoder')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, categories='auto', target_type='auto', smooth='auto', cv=5, shuffle=True, random_state=None, device=None):
         self._construct((categories, target_type, smooth, cv, shuffle, random_state, device), None, arrays=None, x=None, trees=None)
@@ -47489,6 +48241,7 @@ class Log1pTransformer(_Estimator):
     load = _Unavailable('the core writes no model file for Log1pTransformer')
     save_bytes = _Unavailable('the core writes no model file for Log1pTransformer')
     load_bytes = _Unavailable('the core writes no model file for Log1pTransformer')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, base=None, device=None):
         self._construct((base, device), None, arrays=None, x=None, trees=None)
@@ -47600,6 +48353,7 @@ class ArcsinhTransformer(_Estimator):
     load = _Unavailable('the core writes no model file for ArcsinhTransformer')
     save_bytes = _Unavailable('the core writes no model file for ArcsinhTransformer')
     load_bytes = _Unavailable('the core writes no model file for ArcsinhTransformer')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, cofactor=5.0, *, device=None):
         self._construct((cofactor, device), None, arrays=None, x=None, trees=None)
@@ -47737,6 +48491,7 @@ class TotalCountNormalizer(_Estimator):
     load = _Unavailable('the core writes no model file for TotalCountNormalizer')
     save_bytes = _Unavailable('the core writes no model file for TotalCountNormalizer')
     load_bytes = _Unavailable('the core writes no model file for TotalCountNormalizer')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, target_sum=None, *, columns=None, exclude_highly_expressed=False, max_fraction=0.05, device=None):
         self._construct((target_sum, columns, exclude_highly_expressed, max_fraction, device), None, arrays=None, x=None, trees=None)
@@ -47861,6 +48616,7 @@ class ClippedStandardScaler(_Estimator):
     load = _Unavailable('the core writes no model file for ClippedStandardScaler')
     save_bytes = _Unavailable('the core writes no model file for ClippedStandardScaler')
     load_bytes = _Unavailable('the core writes no model file for ClippedStandardScaler')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, zero_center=True, max_value=None, device=None):
         self._construct((zero_center, max_value, device), None, arrays=None, x=None, trees=None)
@@ -47984,6 +48740,7 @@ class RegressOut(_Estimator):
     load = _Unavailable('the core writes no model file for RegressOut')
     save_bytes = _Unavailable('the core writes no model file for RegressOut')
     load_bytes = _Unavailable('the core writes no model file for RegressOut')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, device=None):
         self._construct((device,), None, arrays=None, x=None, trees=None)
@@ -48136,6 +48893,7 @@ class HighlyVariableGenes(_Estimator):
     load = _Unavailable('the core writes no model file for HighlyVariableGenes')
     save_bytes = _Unavailable('the core writes no model file for HighlyVariableGenes')
     load_bytes = _Unavailable('the core writes no model file for HighlyVariableGenes')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, flavor='seurat', n_top_genes=None, min_mean=0.0125, max_mean=3.0, min_disp=0.5, max_disp=(float('inf')), span=0.3, n_bins=20, device=None):
         self._construct((flavor, n_top_genes, min_mean, max_mean, min_disp, max_disp, span, n_bins, device), None, arrays=None, x=None, trees=None)
@@ -48252,6 +49010,7 @@ class LabelEncoder(_Estimator):
     load = _Unavailable('the core writes no model file for LabelEncoder')
     save_bytes = _Unavailable('the core writes no model file for LabelEncoder')
     load_bytes = _Unavailable('the core writes no model file for LabelEncoder')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, device=None):
         self._construct((device,), None, arrays=None, x=None, trees=None)
@@ -48365,6 +49124,7 @@ class LabelBinarizer(_Estimator):
     load = _Unavailable('the core writes no model file for LabelBinarizer')
     save_bytes = _Unavailable('the core writes no model file for LabelBinarizer')
     load_bytes = _Unavailable('the core writes no model file for LabelBinarizer')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, neg_label=0, pos_label=1, sparse_output=False, device=None):
         self._construct((neg_label, pos_label, sparse_output, device), None, arrays=None, x=None, trees=None)
@@ -48474,6 +49234,7 @@ class MultiLabelBinarizer(_Estimator):
     load = _Unavailable('the core writes no model file for MultiLabelBinarizer')
     save_bytes = _Unavailable('the core writes no model file for MultiLabelBinarizer')
     load_bytes = _Unavailable('the core writes no model file for MultiLabelBinarizer')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, classes=None, sparse_output=False, device=None):
         self._construct((classes, sparse_output, device), None, arrays=None, x=None, trees=None)
@@ -48622,6 +49383,7 @@ class Scrublet(_Estimator):
     load = _Unavailable('the core writes no model file for Scrublet')
     save_bytes = _Unavailable('the core writes no model file for Scrublet')
     load_bytes = _Unavailable('the core writes no model file for Scrublet')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, sim_doublet_ratio=2.0, n_neighbors=None, expected_doublet_rate=0.1, stdev_doublet_rate=0.02, n_prin_comps=30, gene_mask=None, log_transform=False, threshold=None, random_state=0, device=None):
         self._construct((sim_doublet_ratio, n_neighbors, expected_doublet_rate, stdev_doublet_rate, n_prin_comps, gene_mask, log_transform, threshold, random_state, device), None, arrays=None, x=None, trees=None)
@@ -48746,6 +49508,7 @@ class RandomStream(_Estimator):
     load = _Unavailable('the core writes no model file for RandomStream')
     save_bytes = _Unavailable('the core writes no model file for RandomStream')
     load_bytes = _Unavailable('the core writes no model file for RandomStream')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, seed=0, stream=0, *, device=None):
         self._construct((seed, stream, device), None, arrays=None, x=None, trees=None)
@@ -49008,6 +49771,7 @@ class Sobol(_Estimator):
     load = _Unavailable('the core writes no model file for Sobol')
     save_bytes = _Unavailable('the core writes no model file for Sobol')
     load_bytes = _Unavailable('the core writes no model file for Sobol')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, d, *, scramble=True, bits=None, optimization=None, seed=None, device=None):
         self._construct((d, scramble, bits, optimization, seed, device), None, arrays=None, x=None, trees=None)
@@ -49113,6 +49877,7 @@ class Halton(_Estimator):
     load = _Unavailable('the core writes no model file for Halton')
     save_bytes = _Unavailable('the core writes no model file for Halton')
     load_bytes = _Unavailable('the core writes no model file for Halton')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, d, *, scramble=True, optimization=None, seed=None, device=None):
         self._construct((d, scramble, optimization, seed, device), None, arrays=None, x=None, trees=None)
@@ -49220,6 +49985,13 @@ class StandardScaler(_Estimator):
     _FIT = _M_StandardScaler_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-scaler-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, *, copy=True, with_mean=True, with_std=True, numeric_mode=None, device=None):
         self._construct((copy, with_mean, with_std, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -49401,8 +50173,15 @@ class MinMaxScaler(_Estimator):
     _FIT = _M_MinMaxScaler_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-scaler-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
-    def __init__(self, feature_range=[0, 1], *, copy=True, clip=False, numeric_mode=None, device=None):
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
+
+    def __init__(self, feature_range=(0, 1), *, copy=True, clip=False, numeric_mode=None, device=None):
         self._construct((feature_range, copy, clip, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
@@ -49593,6 +50372,7 @@ class make_scorer(_Estimator):
     load = _Unavailable('the core writes no model file for make_scorer')
     save_bytes = _Unavailable('the core writes no model file for make_scorer')
     load_bytes = _Unavailable('the core writes no model file for make_scorer')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, score_func, *, response_method='predict', greater_is_better=True, average=None, multi_class=None, normalize=None, k=None, zero_division=None, beta=None, pos_label=None, numeric_mode=None, sample_weight=None, labels=None, multioutput=None, alpha=None, power=None, force_finite=None, scale_by_half=None, adjusted=None, weights=None, replace_undefined_by=None, **kwargs):
         self._construct((score_func, response_method, greater_is_better, average, multi_class, normalize, k, zero_division, beta, pos_label, numeric_mode, sample_weight, labels, multioutput, alpha, power, force_finite, scale_by_half, adjusted, weights, replace_undefined_by), kwargs, arrays=None, x=None, trees=None)
@@ -49643,6 +50423,7 @@ class VarianceThreshold(_Estimator):
     load = _Unavailable('the core writes no model file for VarianceThreshold')
     save_bytes = _Unavailable('the core writes no model file for VarianceThreshold')
     load_bytes = _Unavailable('the core writes no model file for VarianceThreshold')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, threshold=0.0, device=None):
         self._construct((threshold, device), None, arrays=None, x=None, trees=None)
@@ -49781,6 +50562,7 @@ class SelectKBest(_Estimator):
     load = _Unavailable('the core writes no model file for SelectKBest')
     save_bytes = _Unavailable('the core writes no model file for SelectKBest')
     load_bytes = _Unavailable('the core writes no model file for SelectKBest')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, score_func=(f_classif), *, k=10, device=None):
         self._construct((score_func, k, device), None, arrays=None, x=None, trees=None)
@@ -49954,6 +50736,7 @@ class CategoricalHMM(_Estimator):
     load = _Unavailable('the core writes no model file for CategoricalHMM')
     save_bytes = _Unavailable('the core writes no model file for CategoricalHMM')
     load_bytes = _Unavailable('the core writes no model file for CategoricalHMM')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, n_components=1, startprob_prior=1.0, transmat_prior=1.0, *, emissionprob_prior=1.0, n_features=None, algorithm='viterbi', random_state=None, n_iter=10, tol=0.01, verbose=False, params='ste', init_params='ste', implementation='log', device=None):
         self._construct((n_components, startprob_prior, transmat_prior, emissionprob_prior, n_features, algorithm, random_state, n_iter, tol, verbose, params, init_params, implementation, device), None, arrays=None, x=None, trees=None)
@@ -50145,8 +50928,8 @@ class GaussianHMM(_Estimator):
         Row i is the distribution of the next state after state i.
     means_ : array of shape [k,d]
         The mean of each state.
-    covars_ : array of shape [k,q]
-        The covariance matrices (diagonal), hmmlearn's (K, D, D) form flattened to K rows of D*D, row-major.
+    covars_ : array of shape [k,d,d]
+        The covariance matrix of each state (diagonal), hmmlearn's (n_components, n_features, n_features) form.
     n_features : scalar
         The number of features the model emits.
     monitor_history_ : array of shape [h]
@@ -50168,6 +50951,7 @@ class GaussianHMM(_Estimator):
     load = _Unavailable('the core writes no model file for GaussianHMM')
     save_bytes = _Unavailable('the core writes no model file for GaussianHMM')
     load_bytes = _Unavailable('the core writes no model file for GaussianHMM')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, n_components=1, covariance_type='diag', min_covar=0.001, startprob_prior=1.0, transmat_prior=1.0, means_prior=0, means_weight=0, covars_prior=0.01, covars_weight=1, algorithm='viterbi', random_state=None, n_iter=10, tol=0.01, verbose=False, params='stmc', init_params='stmc', implementation='log', device=None):
         self._construct((n_components, covariance_type, min_covar, startprob_prior, transmat_prior, means_prior, means_weight, covars_prior, covars_weight, algorithm, random_state, n_iter, tol, verbose, params, init_params, implementation, device), None, arrays=None, x=None, trees=None)
@@ -50277,7 +51061,7 @@ class GaussianHMM(_Estimator):
     startprob_ = _Attribute('startprob_', 1, -1, 'The start probabilities.')
     transmat_ = _Attribute('transmat_', 2, -1, 'Row i is the distribution of the next state after state i.')
     means_ = _Attribute('means_', 2, -1, 'The mean of each state.')
-    covars_ = _Attribute('covars_', 2, -1, "The covariance matrices (diagonal), hmmlearn's (K, D, D) form flattened to K rows of D*D, row-major.")
+    covars_ = _Attribute('covars_', 3, -1, "The covariance matrix of each state (diagonal), hmmlearn's (n_components, n_features, n_features) form.")
     n_features = _Attribute('n_features', 0, 3, 'The number of features the model emits.')
     monitor_history_ = _Attribute('monitor_history_', 1, -1, 'ConvergenceMonitor.history: the log-likelihoods of the last two iterations (two or fewer).')
     monitor_iter_ = _Attribute('monitor_iter_', 0, 3, 'ConvergenceMonitor.iter: iterations made.')
@@ -50322,22 +51106,23 @@ class ParticleFilter(_Estimator):
 
     Attributes
     ----------
-    logLt_ : array of shape [b]
-        Estimate of the log-likelihood of each filter's data (a float in Python for one filter).
-    logLts_ : array of shape [b,t]
-        The estimate after each step, one row per filter.
-    ESSs_ : array of shape [b,t]
-        Effective sample size of the weights each step's resampling decision used.
-    rs_flags_ : array of shape [b,t]
-        1 where the filter resampled.
+    logLt_ : array of shape [s]
+        Estimate of the log-likelihood of each filter's data (a float for one filter).
+    logLts_ : array of shape [s,t]
+        The estimate after each step, one row per filter ((T,) for one filter).
+    ESSs_ : array of shape [s,t]
+        Effective sample size of the weights each step's resampling decision used ((T,) for one filter).
+    rs_flags_ : array of shape [s,t]
+        1 where the filter resampled ((T,) for one filter).
     means_ : array of shape [r,x]
         Weighted mean of the state after each step, (n_filters * T) x dx.
     vars_ : array of shape [r,x]
         Weighted variance of the state after each step, (n_filters * T) x dx.
     X_ : array of shape [p,x]
         The final particles, (n_filters * N) x dx.
-    lw_ : array of shape [b,n]
-        Their log-weights, normalized so that their exponentials sum to one, one row per filter.
+    lw_ : array of shape [s,n]
+        Their log-weights, normalized so that their exponentials sum to one, one row per filter ((N,) for one
+        filter).
     """
 
     _NAME = 'ParticleFilter'
@@ -50348,6 +51133,7 @@ class ParticleFilter(_Estimator):
     load = _Unavailable('the core writes no model file for ParticleFilter')
     save_bytes = _Unavailable('the core writes no model file for ParticleFilter')
     load_bytes = _Unavailable('the core writes no model file for ParticleFilter')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, model=None, *, N=100, resampling='systematic', ESSrmin=0.5, auxiliary=False, store_history=False, verbose=False, qmc=False, collect=None, random_state=None, device=None):
         self._construct((model, N, resampling, ESSrmin, auxiliary, store_history, verbose, qmc, collect, random_state, device), None, arrays=None, x=None, trees=None)
@@ -50368,14 +51154,14 @@ class ParticleFilter(_Estimator):
         """
         return self._fit(_M_ParticleFilter_filter, data, None, None, None)
 
-    logLt_ = _Attribute('logLt_', 1, -1, "Estimate of the log-likelihood of each filter's data (a float in Python for one filter).")
-    logLts_ = _Attribute('logLts_', 2, -1, 'The estimate after each step, one row per filter.')
-    ESSs_ = _Attribute('ESSs_', 2, -1, "Effective sample size of the weights each step's resampling decision used.")
-    rs_flags_ = _Attribute('rs_flags_', 2, -1, '1 where the filter resampled.')
+    logLt_ = _Attribute('logLt_', 1, -1, "Estimate of the log-likelihood of each filter's data (a float for one filter).")
+    logLts_ = _Attribute('logLts_', 2, -1, 'The estimate after each step, one row per filter ((T,) for one filter).')
+    ESSs_ = _Attribute('ESSs_', 2, -1, "Effective sample size of the weights each step's resampling decision used ((T,) for one filter).")
+    rs_flags_ = _Attribute('rs_flags_', 2, -1, '1 where the filter resampled ((T,) for one filter).')
     means_ = _Attribute('means_', 2, -1, 'Weighted mean of the state after each step, (n_filters * T) x dx.')
     vars_ = _Attribute('vars_', 2, -1, 'Weighted variance of the state after each step, (n_filters * T) x dx.')
     X_ = _Attribute('X_', 2, -1, 'The final particles, (n_filters * N) x dx.')
-    lw_ = _Attribute('lw_', 2, -1, 'Their log-weights, normalized so that their exponentials sum to one, one row per filter.')
+    lw_ = _Attribute('lw_', 2, -1, 'Their log-weights, normalized so that their exponentials sum to one, one row per filter ((N,) for one filter).')
 
 
 # ---- LinearGauss
@@ -50405,6 +51191,7 @@ class LinearGauss(_Estimator):
     load = _Unavailable('the core writes no model file for LinearGauss')
     save_bytes = _Unavailable('the core writes no model file for LinearGauss')
     load_bytes = _Unavailable('the core writes no model file for LinearGauss')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, sigmaX=1.0, sigmaY=0.2, rho=0.9, sigma0=None):
         self._construct((sigmaX, sigmaY, rho, sigma0), None, arrays=None, x=None, trees=None)
@@ -50442,6 +51229,7 @@ class MVLinearGauss(_Estimator):
     load = _Unavailable('the core writes no model file for MVLinearGauss')
     save_bytes = _Unavailable('the core writes no model file for MVLinearGauss')
     load_bytes = _Unavailable('the core writes no model file for MVLinearGauss')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, F=None, G=None, covX=None, covY=None, mu0=None, cov0=None):
         self._construct((F, G, covX, covY, mu0, cov0), None, arrays=None, x=None, trees=None)
@@ -50472,6 +51260,7 @@ class StochVol(_Estimator):
     load = _Unavailable('the core writes no model file for StochVol')
     save_bytes = _Unavailable('the core writes no model file for StochVol')
     load_bytes = _Unavailable('the core writes no model file for StochVol')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, mu=-1.02, rho=0.9702, sigma=0.178):
         self._construct((mu, rho, sigma), None, arrays=None, x=None, trees=None)
@@ -50509,8 +51298,9 @@ class BearingsOnly(_Estimator):
     load = _Unavailable('the core writes no model file for BearingsOnly')
     save_bytes = _Unavailable('the core writes no model file for BearingsOnly')
     load_bytes = _Unavailable('the core writes no model file for BearingsOnly')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
-    def __init__(self, sigmaX=0.001, sigmaY=0.005, dt=1.0, x0=[0.0, 0.4, 0.0, -0.05], sigma0=[0.5, 0.3, 0.005, 0.01], sensor=[0.0, 0.0]):
+    def __init__(self, sigmaX=0.001, sigmaY=0.005, dt=1.0, x0=(0.0, 0.4, 0.0, -0.05), sigma0=(0.5, 0.3, 0.005, 0.01), sensor=(0.0, 0.0)):
         self._construct((sigmaX, sigmaY, dt, x0, sigma0, sensor), None, arrays=None, x=None, trees=None)
 
 
@@ -50544,6 +51334,7 @@ class UserStateSpace(_Estimator):
     load = _Unavailable('the core writes no model file for UserStateSpace')
     save_bytes = _Unavailable('the core writes no model file for UserStateSpace')
     load_bytes = _Unavailable('the core writes no model file for UserStateSpace')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, transition=None, observation=None, mu0=None, cov0=None):
         self._construct((transition, observation, mu0, cov0), None, arrays=None, x=None, trees=None)
@@ -50674,6 +51465,7 @@ class LSTMRegressor(_Estimator):
     load = _Unavailable('the core writes no model file for LSTMRegressor')
     save_bytes = _Unavailable('the core writes no model file for LSTMRegressor')
     load_bytes = _Unavailable('the core writes no model file for LSTMRegressor')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, hidden_size=16, num_layers=1, optimizer='adam', learning_rate=0.001, batch_size=32, max_epochs=10, shuffle=True, random_state=0, optimizer_options=None, nonlinearity='tanh', numeric_mode=None, predict_chunk=4096, lr_schedule=None, output='final', bidirectional=False, dropout=0.0, bias=True, clip_grad_norm=None, class_weight=None, early_stopping=False, validation_fraction=0.1, n_iter_no_change=10, tol=0.0001, warm_start=False, device=None):
         self._construct((hidden_size, num_layers, optimizer, learning_rate, batch_size, max_epochs, shuffle, random_state, optimizer_options, nonlinearity, numeric_mode, predict_chunk, lr_schedule, output, bidirectional, dropout, bias, clip_grad_norm, class_weight, early_stopping, validation_fraction, n_iter_no_change, tol, warm_start, device), None, arrays=None, x=None, trees=None)
@@ -50990,6 +51782,7 @@ class LSTMClassifier(_Estimator):
     load = _Unavailable('the core writes no model file for LSTMClassifier')
     save_bytes = _Unavailable('the core writes no model file for LSTMClassifier')
     load_bytes = _Unavailable('the core writes no model file for LSTMClassifier')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, hidden_size=16, num_layers=1, optimizer='adam', learning_rate=0.001, batch_size=32, max_epochs=10, shuffle=True, random_state=0, optimizer_options=None, nonlinearity='tanh', numeric_mode=None, predict_chunk=4096, lr_schedule=None, output='final', bidirectional=False, dropout=0.0, bias=True, clip_grad_norm=None, class_weight=None, early_stopping=False, validation_fraction=0.1, n_iter_no_change=10, tol=0.0001, warm_start=False, device=None):
         self._construct((hidden_size, num_layers, optimizer, learning_rate, batch_size, max_epochs, shuffle, random_state, optimizer_options, nonlinearity, numeric_mode, predict_chunk, lr_schedule, output, bidirectional, dropout, bias, clip_grad_norm, class_weight, early_stopping, validation_fraction, n_iter_no_change, tol, warm_start, device), None, arrays=None, x=None, trees=None)
@@ -51322,6 +52115,7 @@ class GRURegressor(_Estimator):
     load = _Unavailable('the core writes no model file for GRURegressor')
     save_bytes = _Unavailable('the core writes no model file for GRURegressor')
     load_bytes = _Unavailable('the core writes no model file for GRURegressor')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, hidden_size=16, num_layers=1, optimizer='adam', learning_rate=0.001, batch_size=32, max_epochs=10, shuffle=True, random_state=0, optimizer_options=None, nonlinearity='tanh', numeric_mode=None, predict_chunk=4096, lr_schedule=None, output='final', bidirectional=False, dropout=0.0, bias=True, clip_grad_norm=None, class_weight=None, early_stopping=False, validation_fraction=0.1, n_iter_no_change=10, tol=0.0001, warm_start=False, device=None):
         self._construct((hidden_size, num_layers, optimizer, learning_rate, batch_size, max_epochs, shuffle, random_state, optimizer_options, nonlinearity, numeric_mode, predict_chunk, lr_schedule, output, bidirectional, dropout, bias, clip_grad_norm, class_weight, early_stopping, validation_fraction, n_iter_no_change, tol, warm_start, device), None, arrays=None, x=None, trees=None)
@@ -51638,6 +52432,7 @@ class GRUClassifier(_Estimator):
     load = _Unavailable('the core writes no model file for GRUClassifier')
     save_bytes = _Unavailable('the core writes no model file for GRUClassifier')
     load_bytes = _Unavailable('the core writes no model file for GRUClassifier')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, hidden_size=16, num_layers=1, optimizer='adam', learning_rate=0.001, batch_size=32, max_epochs=10, shuffle=True, random_state=0, optimizer_options=None, nonlinearity='tanh', numeric_mode=None, predict_chunk=4096, lr_schedule=None, output='final', bidirectional=False, dropout=0.0, bias=True, clip_grad_norm=None, class_weight=None, early_stopping=False, validation_fraction=0.1, n_iter_no_change=10, tol=0.0001, warm_start=False, device=None):
         self._construct((hidden_size, num_layers, optimizer, learning_rate, batch_size, max_epochs, shuffle, random_state, optimizer_options, nonlinearity, numeric_mode, predict_chunk, lr_schedule, output, bidirectional, dropout, bias, clip_grad_norm, class_weight, early_stopping, validation_fraction, n_iter_no_change, tol, warm_start, device), None, arrays=None, x=None, trees=None)
@@ -51970,6 +52765,7 @@ class RNNRegressor(_Estimator):
     load = _Unavailable('the core writes no model file for RNNRegressor')
     save_bytes = _Unavailable('the core writes no model file for RNNRegressor')
     load_bytes = _Unavailable('the core writes no model file for RNNRegressor')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, hidden_size=16, num_layers=1, optimizer='adam', learning_rate=0.001, batch_size=32, max_epochs=10, shuffle=True, random_state=0, optimizer_options=None, nonlinearity='tanh', numeric_mode=None, predict_chunk=4096, lr_schedule=None, output='final', bidirectional=False, dropout=0.0, bias=True, clip_grad_norm=None, class_weight=None, early_stopping=False, validation_fraction=0.1, n_iter_no_change=10, tol=0.0001, warm_start=False, device=None):
         self._construct((hidden_size, num_layers, optimizer, learning_rate, batch_size, max_epochs, shuffle, random_state, optimizer_options, nonlinearity, numeric_mode, predict_chunk, lr_schedule, output, bidirectional, dropout, bias, clip_grad_norm, class_weight, early_stopping, validation_fraction, n_iter_no_change, tol, warm_start, device), None, arrays=None, x=None, trees=None)
@@ -52286,6 +53082,7 @@ class RNNClassifier(_Estimator):
     load = _Unavailable('the core writes no model file for RNNClassifier')
     save_bytes = _Unavailable('the core writes no model file for RNNClassifier')
     load_bytes = _Unavailable('the core writes no model file for RNNClassifier')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, hidden_size=16, num_layers=1, optimizer='adam', learning_rate=0.001, batch_size=32, max_epochs=10, shuffle=True, random_state=0, optimizer_options=None, nonlinearity='tanh', numeric_mode=None, predict_chunk=4096, lr_schedule=None, output='final', bidirectional=False, dropout=0.0, bias=True, clip_grad_norm=None, class_weight=None, early_stopping=False, validation_fraction=0.1, n_iter_no_change=10, tol=0.0001, warm_start=False, device=None):
         self._construct((hidden_size, num_layers, optimizer, learning_rate, batch_size, max_epochs, shuffle, random_state, optimizer_options, nonlinearity, numeric_mode, predict_chunk, lr_schedule, output, bidirectional, dropout, bias, clip_grad_norm, class_weight, early_stopping, validation_fraction, n_iter_no_change, tol, warm_start, device), None, arrays=None, x=None, trees=None)
@@ -52589,6 +53386,7 @@ class SGDClassifier(_Estimator):
     load = _Unavailable('the core writes no model file for SGDClassifier')
     save_bytes = _Unavailable('the core writes no model file for SGDClassifier')
     load_bytes = _Unavailable('the core writes no model file for SGDClassifier')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, loss='hinge', *, penalty='l2', alpha=0.0001, l1_ratio=0.15, fit_intercept=True, max_iter=1000, tol=0.001, shuffle=True, epsilon=0.1, random_state=None, learning_rate='optimal', eta0=0.01, power_t=0.5, early_stopping=False, n_iter_no_change=5, class_weight=None, average=False, warm_start=False, batch_size='auto', verbose=0, n_jobs=None, numeric_mode=None, device=None):
         self._construct((loss, penalty, alpha, l1_ratio, fit_intercept, max_iter, tol, shuffle, epsilon, random_state, learning_rate, eta0, power_t, early_stopping, n_iter_no_change, class_weight, average, warm_start, batch_size, verbose, n_jobs, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -52768,6 +53566,7 @@ class SGDRegressor(_Estimator):
     load = _Unavailable('the core writes no model file for SGDRegressor')
     save_bytes = _Unavailable('the core writes no model file for SGDRegressor')
     load_bytes = _Unavailable('the core writes no model file for SGDRegressor')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, loss='squared_error', *, penalty='l2', alpha=0.0001, l1_ratio=0.15, fit_intercept=True, max_iter=1000, tol=0.001, shuffle=True, epsilon=0.1, random_state=None, learning_rate='invscaling', eta0=0.01, power_t=0.25, early_stopping=False, n_iter_no_change=5, average=False, warm_start=False, batch_size='auto', verbose=0, numeric_mode=None, device=None):
         self._construct((loss, penalty, alpha, l1_ratio, fit_intercept, max_iter, tol, shuffle, epsilon, random_state, learning_rate, eta0, power_t, early_stopping, n_iter_no_change, average, warm_start, batch_size, verbose, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -52918,6 +53717,7 @@ class Perceptron(_Estimator):
     load = _Unavailable('the core writes no model file for Perceptron')
     save_bytes = _Unavailable('the core writes no model file for Perceptron')
     load_bytes = _Unavailable('the core writes no model file for Perceptron')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, penalty=None, alpha=0.0001, l1_ratio=0.15, fit_intercept=True, max_iter=1000, tol=0.001, shuffle=True, verbose=0, eta0=1.0, n_jobs=None, random_state=0, early_stopping=False, validation_fraction=0.1, n_iter_no_change=5, class_weight=None, warm_start=False, batch_size='auto', numeric_mode=None, device=None):
         self._construct((penalty, alpha, l1_ratio, fit_intercept, max_iter, tol, shuffle, verbose, eta0, n_jobs, random_state, early_stopping, validation_fraction, n_iter_no_change, class_weight, warm_start, batch_size, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -53081,6 +53881,7 @@ class PassiveAggressiveClassifier(_Estimator):
     load = _Unavailable('the core writes no model file for PassiveAggressiveClassifier')
     save_bytes = _Unavailable('the core writes no model file for PassiveAggressiveClassifier')
     load_bytes = _Unavailable('the core writes no model file for PassiveAggressiveClassifier')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, C=1.0, fit_intercept=True, max_iter=1000, tol=0.001, early_stopping=False, validation_fraction=0.1, n_iter_no_change=5, shuffle=True, verbose=0, loss='hinge', n_jobs=None, random_state=None, warm_start=False, class_weight=None, average=False, batch_size='auto', numeric_mode=None, device=None):
         self._construct((C, fit_intercept, max_iter, tol, early_stopping, validation_fraction, n_iter_no_change, shuffle, verbose, loss, n_jobs, random_state, warm_start, class_weight, average, batch_size, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -53237,6 +54038,7 @@ class PassiveAggressiveRegressor(_Estimator):
     load = _Unavailable('the core writes no model file for PassiveAggressiveRegressor')
     save_bytes = _Unavailable('the core writes no model file for PassiveAggressiveRegressor')
     load_bytes = _Unavailable('the core writes no model file for PassiveAggressiveRegressor')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, C=1.0, fit_intercept=True, max_iter=1000, tol=0.001, early_stopping=False, validation_fraction=0.1, n_iter_no_change=5, shuffle=True, verbose=0, loss='epsilon_insensitive', epsilon=0.1, random_state=None, warm_start=False, average=False, batch_size='auto', numeric_mode=None, device=None):
         self._construct((C, fit_intercept, max_iter, tol, early_stopping, validation_fraction, n_iter_no_change, shuffle, verbose, loss, epsilon, random_state, warm_start, average, batch_size, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -53371,6 +54173,7 @@ class SGDOneClassSVM(_Estimator):
     load = _Unavailable('the core writes no model file for SGDOneClassSVM')
     save_bytes = _Unavailable('the core writes no model file for SGDOneClassSVM')
     load_bytes = _Unavailable('the core writes no model file for SGDOneClassSVM')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, nu=0.5, fit_intercept=True, max_iter=1000, tol=0.001, shuffle=True, verbose=0, random_state=None, learning_rate='optimal', eta0=0.01, power_t=0.5, warm_start=False, average=False, batch_size=None, *, numeric_mode=None):
         self._construct((nu, fit_intercept, max_iter, tol, shuffle, verbose, random_state, learning_rate, eta0, power_t, warm_start, average, batch_size, numeric_mode), None, arrays=None, x=None, trees=None)
@@ -53492,6 +54295,7 @@ class Pelt(_Estimator):
     load = _Unavailable('the core writes no model file for Pelt')
     save_bytes = _Unavailable('the core writes no model file for Pelt')
     load_bytes = _Unavailable('the core writes no model file for Pelt')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, model='l2', custom_cost=None, min_size=2, jump=5, params=None, *, device=None):
         self._construct((model, custom_cost, min_size, jump, params, device), None, arrays=None, x=None, trees=None)
@@ -53595,6 +54399,7 @@ class WaveletPacket(_Estimator):
     load = _Unavailable('the core writes no model file for WaveletPacket')
     save_bytes = _Unavailable('the core writes no model file for WaveletPacket')
     load_bytes = _Unavailable('the core writes no model file for WaveletPacket')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
     _CONSTRUCT_INPUT = 'data'
 
     def __init__(self, data, wavelet, mode='symmetric', maxlevel=None, axis=-1, *, device=None):
@@ -53723,6 +54528,13 @@ class SpectralClustering(_Estimator):
     _FIT = _M_SpectralClustering_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-spectral-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, n_clusters=8, *, n_components=None, random_state=None, n_neighbors=10, n_init=10, eigen_tol=1e-05, affinity='nearest_neighbors', assign_labels='kmeans', eigen_solver=None, gamma=None, degree=None, coef0=None, kernel_params=None, n_jobs=None, verbose=False, prediction_data=False):
         self._construct((n_clusters, n_components, random_state, n_neighbors, n_init, eigen_tol, affinity, assign_labels, eigen_solver, gamma, degree, coef0, kernel_params, n_jobs, verbose, prediction_data), None, arrays=None, x=None, trees=None)
@@ -53842,6 +54654,7 @@ class SpectralEmbedding(_Estimator):
     load = _Unavailable('the core writes no model file for SpectralEmbedding')
     save_bytes = _Unavailable('the core writes no model file for SpectralEmbedding')
     load_bytes = _Unavailable('the core writes no model file for SpectralEmbedding')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, n_components=2, *, affinity='nearest_neighbors', random_state=None, n_neighbors=None, gamma=None, eigen_solver=None, eigen_tol=None, n_jobs=None, verbose=False):
         self._construct((n_components, affinity, random_state, n_neighbors, gamma, eigen_solver, eigen_tol, n_jobs, verbose), None, arrays=None, x=None, trees=None)
@@ -53925,6 +54738,7 @@ class DiffusionMap(_Estimator):
     load = _Unavailable('the core writes no model file for DiffusionMap')
     save_bytes = _Unavailable('the core writes no model file for DiffusionMap')
     load_bytes = _Unavailable('the core writes no model file for DiffusionMap')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, n_comps=15, *, random_state=0):
         self._construct((n_comps, random_state), None, arrays=None, x=None, trees=None)
@@ -54022,6 +54836,7 @@ class KFold(_Estimator):
     load = _Unavailable('the core writes no model file for KFold')
     save_bytes = _Unavailable('the core writes no model file for KFold')
     load_bytes = _Unavailable('the core writes no model file for KFold')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, n_splits=5, *, shuffle=False, random_state=None, device=None):
         self._construct((n_splits, shuffle, random_state, device), None, arrays=None, x=None, trees=None)
@@ -54100,6 +54915,7 @@ class StratifiedKFold(_Estimator):
     load = _Unavailable('the core writes no model file for StratifiedKFold')
     save_bytes = _Unavailable('the core writes no model file for StratifiedKFold')
     load_bytes = _Unavailable('the core writes no model file for StratifiedKFold')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, n_splits=5, *, shuffle=False, random_state=None, device=None):
         self._construct((n_splits, shuffle, random_state, device), None, arrays=None, x=None, trees=None)
@@ -54178,6 +54994,7 @@ class GroupKFold(_Estimator):
     load = _Unavailable('the core writes no model file for GroupKFold')
     save_bytes = _Unavailable('the core writes no model file for GroupKFold')
     load_bytes = _Unavailable('the core writes no model file for GroupKFold')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, n_splits=5, *, shuffle=False, random_state=None, device=None):
         self._construct((n_splits, shuffle, random_state, device), None, arrays=None, x=None, trees=None)
@@ -54256,6 +55073,7 @@ class StratifiedGroupKFold(_Estimator):
     load = _Unavailable('the core writes no model file for StratifiedGroupKFold')
     save_bytes = _Unavailable('the core writes no model file for StratifiedGroupKFold')
     load_bytes = _Unavailable('the core writes no model file for StratifiedGroupKFold')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, n_splits=5, *, shuffle=False, random_state=None, device=None):
         self._construct((n_splits, shuffle, random_state, device), None, arrays=None, x=None, trees=None)
@@ -54335,6 +55153,7 @@ class TimeSeriesSplit(_Estimator):
     load = _Unavailable('the core writes no model file for TimeSeriesSplit')
     save_bytes = _Unavailable('the core writes no model file for TimeSeriesSplit')
     load_bytes = _Unavailable('the core writes no model file for TimeSeriesSplit')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, n_splits=5, *, max_train_size=None, test_size=None, gap=0, device=None):
         self._construct((n_splits, max_train_size, test_size, gap, device), None, arrays=None, x=None, trees=None)
@@ -54406,6 +55225,7 @@ class LeaveOneOut(_Estimator):
     load = _Unavailable('the core writes no model file for LeaveOneOut')
     save_bytes = _Unavailable('the core writes no model file for LeaveOneOut')
     load_bytes = _Unavailable('the core writes no model file for LeaveOneOut')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, device=None):
         self._construct((device,), None, arrays=None, x=None, trees=None)
@@ -54479,6 +55299,7 @@ class LeavePOut(_Estimator):
     load = _Unavailable('the core writes no model file for LeavePOut')
     save_bytes = _Unavailable('the core writes no model file for LeavePOut')
     load_bytes = _Unavailable('the core writes no model file for LeavePOut')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, p, *, device=None):
         self._construct((p, device), None, arrays=None, x=None, trees=None)
@@ -54550,6 +55371,7 @@ class LeaveOneGroupOut(_Estimator):
     load = _Unavailable('the core writes no model file for LeaveOneGroupOut')
     save_bytes = _Unavailable('the core writes no model file for LeaveOneGroupOut')
     load_bytes = _Unavailable('the core writes no model file for LeaveOneGroupOut')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, device=None):
         self._construct((device,), None, arrays=None, x=None, trees=None)
@@ -54623,6 +55445,7 @@ class LeavePGroupsOut(_Estimator):
     load = _Unavailable('the core writes no model file for LeavePGroupsOut')
     save_bytes = _Unavailable('the core writes no model file for LeavePGroupsOut')
     load_bytes = _Unavailable('the core writes no model file for LeavePGroupsOut')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, n_groups, *, device=None):
         self._construct((n_groups, device), None, arrays=None, x=None, trees=None)
@@ -54697,6 +55520,7 @@ class PredefinedSplit(_Estimator):
     load = _Unavailable('the core writes no model file for PredefinedSplit')
     save_bytes = _Unavailable('the core writes no model file for PredefinedSplit')
     load_bytes = _Unavailable('the core writes no model file for PredefinedSplit')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, test_fold, *, device=None):
         self._construct((test_fold, device), None, arrays=None, x=None, trees=None)
@@ -54771,6 +55595,7 @@ class _IterableCV(_Estimator):
     load = _Unavailable('the core writes no model file for _IterableCV')
     save_bytes = _Unavailable('the core writes no model file for _IterableCV')
     load_bytes = _Unavailable('the core writes no model file for _IterableCV')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, cv, *, device=None):
         self._construct((cv, device), None, arrays=None, x=None, trees=None)
@@ -54853,6 +55678,7 @@ class ShuffleSplit(_Estimator):
     load = _Unavailable('the core writes no model file for ShuffleSplit')
     save_bytes = _Unavailable('the core writes no model file for ShuffleSplit')
     load_bytes = _Unavailable('the core writes no model file for ShuffleSplit')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, n_splits=10, *, test_size=None, train_size=None, random_state=None, device=None):
         self._construct((n_splits, test_size, train_size, random_state, device), None, arrays=None, x=None, trees=None)
@@ -54934,6 +55760,7 @@ class GroupShuffleSplit(_Estimator):
     load = _Unavailable('the core writes no model file for GroupShuffleSplit')
     save_bytes = _Unavailable('the core writes no model file for GroupShuffleSplit')
     load_bytes = _Unavailable('the core writes no model file for GroupShuffleSplit')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, n_splits=10, *, test_size=None, train_size=None, random_state=None, device=None):
         self._construct((n_splits, test_size, train_size, random_state, device), None, arrays=None, x=None, trees=None)
@@ -55015,6 +55842,7 @@ class StratifiedShuffleSplit(_Estimator):
     load = _Unavailable('the core writes no model file for StratifiedShuffleSplit')
     save_bytes = _Unavailable('the core writes no model file for StratifiedShuffleSplit')
     load_bytes = _Unavailable('the core writes no model file for StratifiedShuffleSplit')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, n_splits=10, *, test_size=None, train_size=None, random_state=None, device=None):
         self._construct((n_splits, test_size, train_size, random_state, device), None, arrays=None, x=None, trees=None)
@@ -55093,6 +55921,7 @@ class RepeatedKFold(_Estimator):
     load = _Unavailable('the core writes no model file for RepeatedKFold')
     save_bytes = _Unavailable('the core writes no model file for RepeatedKFold')
     load_bytes = _Unavailable('the core writes no model file for RepeatedKFold')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, n_splits=5, n_repeats=10, random_state=None, device=None):
         self._construct((n_splits, n_repeats, random_state, device), None, arrays=None, x=None, trees=None)
@@ -55171,6 +56000,7 @@ class RepeatedStratifiedKFold(_Estimator):
     load = _Unavailable('the core writes no model file for RepeatedStratifiedKFold')
     save_bytes = _Unavailable('the core writes no model file for RepeatedStratifiedKFold')
     load_bytes = _Unavailable('the core writes no model file for RepeatedStratifiedKFold')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, n_splits=5, n_repeats=10, random_state=None, device=None):
         self._construct((n_splits, n_repeats, random_state, device), None, arrays=None, x=None, trees=None)
@@ -55242,6 +56072,7 @@ class ParameterGrid(_Estimator):
     load = _Unavailable('the core writes no model file for ParameterGrid')
     save_bytes = _Unavailable('the core writes no model file for ParameterGrid')
     load_bytes = _Unavailable('the core writes no model file for ParameterGrid')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, param_grid):
         self._construct((param_grid,), None, arrays=None, x=None, trees=None)
@@ -55288,6 +56119,7 @@ class ParameterSampler(_Estimator):
     load = _Unavailable('the core writes no model file for ParameterSampler')
     save_bytes = _Unavailable('the core writes no model file for ParameterSampler')
     load_bytes = _Unavailable('the core writes no model file for ParameterSampler')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, param_distributions, n_iter, *, random_state=None):
         self._construct((param_distributions, n_iter, random_state), None, arrays=None, x=None, trees=None)
@@ -55328,6 +56160,7 @@ class PermutationMethod(_Estimator):
     load = _Unavailable('the core writes no model file for PermutationMethod')
     save_bytes = _Unavailable('the core writes no model file for PermutationMethod')
     load_bytes = _Unavailable('the core writes no model file for PermutationMethod')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, n_resamples=9999, batch=None, random_state=None, *, rng=None):
         self._construct((n_resamples, batch, random_state, rng), None, arrays=None, x=None, trees=None)
@@ -55360,6 +56193,7 @@ class MonteCarloMethod(_Estimator):
     load = _Unavailable('the core writes no model file for MonteCarloMethod')
     save_bytes = _Unavailable('the core writes no model file for MonteCarloMethod')
     load_bytes = _Unavailable('the core writes no model file for MonteCarloMethod')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, n_resamples=9999, batch=None, rvs=None, rng=None):
         self._construct((n_resamples, batch, rvs, rng), None, arrays=None, x=None, trees=None)
@@ -55419,8 +56253,9 @@ class KalmanFilter(_Estimator):
     load = _Unavailable('the core writes no model file for KalmanFilter')
     save_bytes = _Unavailable('the core writes no model file for KalmanFilter')
     load_bytes = _Unavailable('the core writes no model file for KalmanFilter')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
-    def __init__(self, transition_matrices=None, observation_matrices=None, transition_covariance=None, observation_covariance=None, transition_offsets=None, observation_offsets=None, initial_state_mean=None, initial_state_covariance=None, random_state=None, em_vars=(_PYKALMAN_EM_VARS), n_dim_state=None, n_dim_obs=None, *, device=None):
+    def __init__(self, transition_matrices=None, observation_matrices=None, transition_covariance=None, observation_covariance=None, transition_offsets=None, observation_offsets=None, initial_state_mean=None, initial_state_covariance=None, random_state=None, em_vars=['transition_covariance', 'observation_covariance', 'initial_state_mean', 'initial_state_covariance'], n_dim_state=None, n_dim_obs=None, *, device=None):
         self._construct((transition_matrices, observation_matrices, transition_covariance, observation_covariance, transition_offsets, observation_offsets, initial_state_mean, initial_state_covariance, random_state, em_vars, n_dim_state, n_dim_obs, device), None, arrays=None, x=None, trees=None)
 
     def filter(self, X):
@@ -55533,8 +56368,9 @@ class ExtendedKalmanFilter(_Estimator):
     load = _Unavailable('the core writes no model file for ExtendedKalmanFilter')
     save_bytes = _Unavailable('the core writes no model file for ExtendedKalmanFilter')
     load_bytes = _Unavailable('the core writes no model file for ExtendedKalmanFilter')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
-    def __init__(self, transition_model='constant_velocity', observation_model='position', dt=1.0, sensor_position=[0.0, 0.0], transition_covariance=None, observation_covariance=None, initial_state_mean=None, initial_state_covariance=None, square_root=False, *, device=None):
+    def __init__(self, transition_model='constant_velocity', observation_model='position', dt=1.0, sensor_position=(0.0, 0.0), transition_covariance=None, observation_covariance=None, initial_state_mean=None, initial_state_covariance=None, square_root=False, *, device=None):
         self._construct((transition_model, observation_model, dt, sensor_position, transition_covariance, observation_covariance, initial_state_mean, initial_state_covariance, square_root, device), None, arrays=None, x=None, trees=None)
 
     def filter(self, X):
@@ -55623,8 +56459,9 @@ class UnscentedKalmanFilter(_Estimator):
     load = _Unavailable('the core writes no model file for UnscentedKalmanFilter')
     save_bytes = _Unavailable('the core writes no model file for UnscentedKalmanFilter')
     load_bytes = _Unavailable('the core writes no model file for UnscentedKalmanFilter')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
-    def __init__(self, transition_model='constant_velocity', observation_model='position', dt=1.0, sensor_position=[0.0, 0.0], transition_covariance=None, observation_covariance=None, initial_state_mean=None, initial_state_covariance=None, square_root=False, alpha=1.0, beta=2.0, kappa=0.0, transition_functions=None, observation_functions=None, *, device=None):
+    def __init__(self, transition_model='constant_velocity', observation_model='position', dt=1.0, sensor_position=(0.0, 0.0), transition_covariance=None, observation_covariance=None, initial_state_mean=None, initial_state_covariance=None, square_root=False, alpha=1.0, beta=2.0, kappa=0.0, transition_functions=None, observation_functions=None, *, device=None):
         self._construct((transition_model, observation_model, dt, sensor_position, transition_covariance, observation_covariance, initial_state_mean, initial_state_covariance, square_root, alpha, beta, kappa, transition_functions, observation_functions, device), None, arrays=None, x=None, trees=None)
 
     def filter(self, X):
@@ -55755,6 +56592,7 @@ class UnobservedComponents(_Estimator):
     load = _Unavailable('the core writes no model file for UnobservedComponents')
     save_bytes = _Unavailable('the core writes no model file for UnobservedComponents')
     load_bytes = _Unavailable('the core writes no model file for UnobservedComponents')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, endog, level=False, trend=False, seasonal=None, freq_seasonal=None, cycle=False, autoregressive=None, exog=None, irregular=False, stochastic_level=False, stochastic_trend=False, stochastic_seasonal=True, stochastic_freq_seasonal=None, stochastic_cycle=False, damped_cycle=False, cycle_period_bounds=None, mle_regression=True, use_exact_diffuse=False, *, device=None):
         self._construct((endog, level, trend, seasonal, freq_seasonal, cycle, autoregressive, exog, irregular, stochastic_level, stochastic_trend, stochastic_seasonal, stochastic_freq_seasonal, stochastic_cycle, damped_cycle, cycle_period_bounds, mle_regression, use_exact_diffuse, device), None, arrays=None, x=None, trees=None)
@@ -55883,6 +56721,7 @@ class KaplanMeierFitter(_Estimator):
     load = _Unavailable('the core writes no model file for KaplanMeierFitter')
     save_bytes = _Unavailable('the core writes no model file for KaplanMeierFitter')
     load_bytes = _Unavailable('the core writes no model file for KaplanMeierFitter')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, alpha=0.05, label=None, *, ci_transform='log-log', device=None):
         self._construct((alpha, label, ci_transform, device), None, arrays=None, x=None, trees=None)
@@ -56178,6 +57017,7 @@ class CoxPHFitter(_Estimator):
     load = _Unavailable('the core writes no model file for CoxPHFitter')
     save_bytes = _Unavailable('the core writes no model file for CoxPHFitter')
     load_bytes = _Unavailable('the core writes no model file for CoxPHFitter')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, baseline_estimation_method='breslow', penalizer=0.0, strata=None, l1_ratio=0.0, n_baseline_knots=None, knots=None, breakpoints=None, *, alpha=0.05, ties='efron', device=None):
         self._construct((baseline_estimation_method, penalizer, strata, l1_ratio, n_baseline_knots, knots, breakpoints, alpha, ties, device), None, arrays=None, x=None, trees=None)
@@ -56450,6 +57290,7 @@ class AalenJohansenFitter(_Estimator):
     load = _Unavailable('the core writes no model file for AalenJohansenFitter')
     save_bytes = _Unavailable('the core writes no model file for AalenJohansenFitter')
     load_bytes = _Unavailable('the core writes no model file for AalenJohansenFitter')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, alpha=0.05, jitter_level=0.0001, seed=None, calculate_variance=True, *, device=None):
         self._construct((alpha, jitter_level, seed, calculate_variance, device), None, arrays=None, x=None, trees=None)
@@ -56615,6 +57456,7 @@ class FineGrayFitter(_Estimator):
     load = _Unavailable('the core writes no model file for FineGrayFitter')
     save_bytes = _Unavailable('the core writes no model file for FineGrayFitter')
     load_bytes = _Unavailable('the core writes no model file for FineGrayFitter')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, penalizer=0.0, l1_ratio=0.0, *, alpha=0.05, ties='breslow', device=None):
         self._construct((penalizer, l1_ratio, alpha, ties, device), None, arrays=None, x=None, trees=None)
@@ -56747,6 +57589,7 @@ class CauseSpecificCoxFitter(_Estimator):
     load = _Unavailable('the core writes no model file for CauseSpecificCoxFitter')
     save_bytes = _Unavailable('the core writes no model file for CauseSpecificCoxFitter')
     load_bytes = _Unavailable('the core writes no model file for CauseSpecificCoxFitter')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, penalizer=0.0, l1_ratio=0.0, *, alpha=0.05, ties='efron', device=None):
         self._construct((penalizer, l1_ratio, alpha, ties, device), None, arrays=None, x=None, trees=None)
@@ -56891,6 +57734,7 @@ class WeibullAFTFitter(_Estimator):
     load = _Unavailable('the core writes no model file for WeibullAFTFitter')
     save_bytes = _Unavailable('the core writes no model file for WeibullAFTFitter')
     load_bytes = _Unavailable('the core writes no model file for WeibullAFTFitter')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, alpha=0.05, penalizer=0.0, l1_ratio=0.0, fit_intercept=True, model_ancillary=False, *, device=None):
         self._construct((alpha, penalizer, l1_ratio, fit_intercept, model_ancillary, device), None, arrays=None, x=None, trees=None)
@@ -57107,6 +57951,7 @@ class ExponentialAFTFitter(_Estimator):
     load = _Unavailable('the core writes no model file for ExponentialAFTFitter')
     save_bytes = _Unavailable('the core writes no model file for ExponentialAFTFitter')
     load_bytes = _Unavailable('the core writes no model file for ExponentialAFTFitter')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, alpha=0.05, penalizer=0.0, l1_ratio=0.0, fit_intercept=True, model_ancillary=False, *, device=None):
         self._construct((alpha, penalizer, l1_ratio, fit_intercept, model_ancillary, device), None, arrays=None, x=None, trees=None)
@@ -57323,6 +58168,7 @@ class LogNormalAFTFitter(_Estimator):
     load = _Unavailable('the core writes no model file for LogNormalAFTFitter')
     save_bytes = _Unavailable('the core writes no model file for LogNormalAFTFitter')
     load_bytes = _Unavailable('the core writes no model file for LogNormalAFTFitter')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, alpha=0.05, penalizer=0.0, l1_ratio=0.0, fit_intercept=True, model_ancillary=False, *, device=None):
         self._construct((alpha, penalizer, l1_ratio, fit_intercept, model_ancillary, device), None, arrays=None, x=None, trees=None)
@@ -57539,6 +58385,7 @@ class LogLogisticAFTFitter(_Estimator):
     load = _Unavailable('the core writes no model file for LogLogisticAFTFitter')
     save_bytes = _Unavailable('the core writes no model file for LogLogisticAFTFitter')
     load_bytes = _Unavailable('the core writes no model file for LogLogisticAFTFitter')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, alpha=0.05, penalizer=0.0, l1_ratio=0.0, fit_intercept=True, model_ancillary=False, *, device=None):
         self._construct((alpha, penalizer, l1_ratio, fit_intercept, model_ancillary, device), None, arrays=None, x=None, trees=None)
@@ -57745,6 +58592,7 @@ class RandomSurvivalForest(_Estimator):
     load = _Unavailable('the core writes no model file for RandomSurvivalForest')
     save_bytes = _Unavailable('the core writes no model file for RandomSurvivalForest')
     load_bytes = _Unavailable('the core writes no model file for RandomSurvivalForest')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, n_estimators=100, *, max_depth=None, min_samples_split=6, min_samples_leaf=3, max_features='sqrt', bootstrap=True, max_samples=None, random_state=None, n_bins=128, max_leaf_nodes=None, min_impurity_decrease=0.0, device=None):
         self._construct((n_estimators, max_depth, min_samples_split, min_samples_leaf, max_features, bootstrap, max_samples, random_state, n_bins, max_leaf_nodes, min_impurity_decrease, device), None, arrays=None, x=None, trees=None)
@@ -57929,6 +58777,13 @@ class DecisionTreeClassifier(_Estimator):
     _FIT = _M_DecisionTreeClassifier_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-randomforest-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, *, criterion='gini', splitter='best', max_depth=None, min_samples_split=2, min_samples_leaf=1, min_weight_fraction_leaf=0.0, max_features=None, random_state=None, max_leaf_nodes=None, min_impurity_decrease=0.0, class_weight=None, ccp_alpha=0.0, monotonic_cst=None, n_bins=128, device=None, inference_engine='auto', numeric_mode=None):
         self._construct((criterion, splitter, max_depth, min_samples_split, min_samples_leaf, min_weight_fraction_leaf, max_features, random_state, max_leaf_nodes, min_impurity_decrease, class_weight, ccp_alpha, monotonic_cst, n_bins, device, inference_engine, numeric_mode), None, arrays=None, x=None, trees=None)
@@ -58175,6 +59030,13 @@ class DecisionTreeRegressor(_Estimator):
     _FIT = _M_DecisionTreeRegressor_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-randomforest-1'
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
+
+    def model_sha256(self):
+        """The SHA-256 hex digest of the fitted model: the digest of the bytes its model file holds
+        (save writes the same bytes), so it identifies the exact model used for a prediction."""
+        return str(self._read_attribute(b'model_sha256')[0])
+
 
     def __init__(self, *, criterion='squared_error', splitter='best', max_depth=None, min_samples_split=2, min_samples_leaf=1, min_weight_fraction_leaf=0.0, max_features=None, random_state=None, max_leaf_nodes=None, min_impurity_decrease=0.0, ccp_alpha=0.0, monotonic_cst=None, n_bins=None, device=None, inference_engine='auto', numeric_mode=None):
         self._construct((criterion, splitter, max_depth, min_samples_split, min_samples_leaf, min_weight_fraction_leaf, max_features, random_state, max_leaf_nodes, min_impurity_decrease, ccp_alpha, monotonic_cst, n_bins, device, inference_engine, numeric_mode), None, arrays=None, x=None, trees=None)
@@ -58395,6 +59257,7 @@ class RandomTreesEmbedding(_Estimator):
     load = _Unavailable('the core writes no model file for RandomTreesEmbedding')
     save_bytes = _Unavailable('the core writes no model file for RandomTreesEmbedding')
     load_bytes = _Unavailable('the core writes no model file for RandomTreesEmbedding')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, n_estimators=100, *, max_depth=5, min_samples_split=2, min_samples_leaf=1, min_weight_fraction_leaf=0.0, max_leaf_nodes=None, min_impurity_decrease=0.0, sparse_output=False, n_jobs=None, random_state=None, verbose=0, warm_start=False, numeric_mode=None, device=None):
         self._construct((n_estimators, max_depth, min_samples_split, min_samples_leaf, min_weight_fraction_leaf, max_leaf_nodes, min_impurity_decrease, sparse_output, n_jobs, random_state, verbose, warm_start, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -58553,6 +59416,7 @@ class HostForest(_Estimator):
     load = _Unavailable('the core writes no model file for HostForest')
     save_bytes = _Unavailable('the core writes no model file for HostForest')
     load_bytes = _Unavailable('the core writes no model file for HostForest')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, estimator, offsets, colid, quesval, left_child, leaves, n_features, n_trees, num_outputs, classes=None, device=None, inference_engine='sequential'):
         self._construct((estimator, offsets, colid, quesval, left_child, leaves, n_features, n_trees, num_outputs, classes, device, inference_engine), None, arrays=None, x=None, trees=None)
@@ -58671,6 +59535,7 @@ class TSNE(_Estimator):
     load = _Unavailable('the core writes no model file for TSNE')
     save_bytes = _Unavailable('the core writes no model file for TSNE')
     load_bytes = _Unavailable('the core writes no model file for TSNE')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, n_components=2, perplexity=30.0, early_exaggeration=12.0, learning_rate='auto', max_iter=1000, init='pca', random_state=0, post_exaggeration_learning_rate_factor=1.0, *, verbose=0, n_jobs=None, device=None, numeric_mode=None):
         self._construct((n_components, perplexity, early_exaggeration, learning_rate, max_iter, init, random_state, post_exaggeration_learning_rate_factor, verbose, n_jobs, device, numeric_mode), None, arrays=None, x=None, trees=None)
@@ -58799,6 +59664,7 @@ class MiniBatchKMeans(_Estimator):
     load = _Unavailable('the core writes no model file for MiniBatchKMeans')
     save_bytes = _Unavailable('the core writes no model file for MiniBatchKMeans')
     load_bytes = _Unavailable('the core writes no model file for MiniBatchKMeans')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, n_clusters=8, *, init='k-means++', max_iter=100, batch_size=1024, verbose=0, compute_labels=True, random_state=None, tol=0.0, max_no_improvement=10, init_size=None, n_init='auto', reassignment_ratio=0.01, numeric_mode=None, device=None):
         self._construct((n_clusters, init, max_iter, batch_size, verbose, compute_labels, random_state, tol, max_no_improvement, init_size, n_init, reassignment_ratio, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -59024,6 +59890,7 @@ class BisectingKMeans(_Estimator):
     load = _Unavailable('the core writes no model file for BisectingKMeans')
     save_bytes = _Unavailable('the core writes no model file for BisectingKMeans')
     load_bytes = _Unavailable('the core writes no model file for BisectingKMeans')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, n_clusters=8, *, init='random', n_init=1, random_state=None, max_iter=300, verbose=0, tol=0.0001, copy_x=True, algorithm='lloyd', bisecting_strategy='biggest_inertia', numeric_mode=None, device=None):
         self._construct((n_clusters, init, n_init, random_state, max_iter, verbose, tol, copy_x, algorithm, bisecting_strategy, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -59213,6 +60080,7 @@ class MeanShift(_Estimator):
     load = _Unavailable('the core writes no model file for MeanShift')
     save_bytes = _Unavailable('the core writes no model file for MeanShift')
     load_bytes = _Unavailable('the core writes no model file for MeanShift')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, bandwidth=None, seeds=None, bin_seeding=False, min_bin_freq=1, cluster_all=True, n_jobs=None, max_iter=300, numeric_mode=None, device=None):
         self._construct((bandwidth, seeds, bin_seeding, min_bin_freq, cluster_all, n_jobs, max_iter, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -59348,6 +60216,7 @@ class OPTICS(_Estimator):
     load = _Unavailable('the core writes no model file for OPTICS')
     save_bytes = _Unavailable('the core writes no model file for OPTICS')
     load_bytes = _Unavailable('the core writes no model file for OPTICS')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, min_samples=5, max_eps=_INF, metric='minkowski', p=2, metric_params=None, cluster_method='xi', eps=None, xi=0.05, predecessor_correction=True, min_cluster_size=None, algorithm='auto', leaf_size=30, memory=None, n_jobs=None, numeric_mode=None, device=None):
         self._construct((min_samples, max_eps, metric, p, metric_params, cluster_method, eps, xi, predecessor_correction, min_cluster_size, algorithm, leaf_size, memory, n_jobs, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -59460,6 +60329,7 @@ class AffinityPropagation(_Estimator):
     load = _Unavailable('the core writes no model file for AffinityPropagation')
     save_bytes = _Unavailable('the core writes no model file for AffinityPropagation')
     load_bytes = _Unavailable('the core writes no model file for AffinityPropagation')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, damping=0.5, max_iter=200, convergence_iter=15, copy=True, preference=None, affinity='euclidean', verbose=False, random_state=None, numeric_mode=None, device=None):
         self._construct((damping, max_iter, convergence_iter, copy, preference, affinity, verbose, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -59631,6 +60501,7 @@ class BayesianGaussianMixture(_Estimator):
     load = _Unavailable('the core writes no model file for BayesianGaussianMixture')
     save_bytes = _Unavailable('the core writes no model file for BayesianGaussianMixture')
     load_bytes = _Unavailable('the core writes no model file for BayesianGaussianMixture')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, n_components=1, covariance_type='full', tol=0.001, reg_covar=1e-06, max_iter=100, n_init=1, init_params='kmeans', weight_concentration_prior_type='dirichlet_process', weight_concentration_prior=None, mean_precision_prior=None, mean_prior=None, degrees_of_freedom_prior=None, covariance_prior=None, random_state=None, warm_start=False, verbose=0, verbose_interval=10, numeric_mode=None, device=None):
         self._construct((n_components, covariance_type, tol, reg_covar, max_iter, n_init, init_params, weight_concentration_prior_type, weight_concentration_prior, mean_precision_prior, mean_prior, degrees_of_freedom_prior, covariance_prior, random_state, warm_start, verbose, verbose_interval, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -59823,6 +60694,7 @@ class Harmony(_Estimator):
     load = _Unavailable('the core writes no model file for Harmony')
     save_bytes = _Unavailable('the core writes no model file for Harmony')
     load_bytes = _Unavailable('the core writes no model file for Harmony')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, n_clusters=None, *, theta=2.0, sigma=0.1, lamb=None, alpha=0.2, tau=0.0, block_size=0.05, max_iter_harmony=10, max_iter_kmeans=4, epsilon_cluster=0.001, epsilon_harmony=0.01, reference_values=None, random_state=0, numeric_mode=None, device=None):
         self._construct((n_clusters, theta, sigma, lamb, alpha, tau, block_size, max_iter_harmony, max_iter_kmeans, epsilon_cluster, epsilon_harmony, reference_values, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -59951,8 +60823,9 @@ class SelfOrganizingMap(_Estimator):
     load = _Unavailable('the core writes no model file for SelfOrganizingMap')
     save_bytes = _Unavailable('the core writes no model file for SelfOrganizingMap')
     load_bytes = _Unavailable('the core writes no model file for SelfOrganizingMap')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
-    def __init__(self, xdim=10, ydim=10, rlen=10, mst=1, alpha=[0.05, 0.01], *, radius=None, distf=2, neighborhood='bubble', training='batch', init=False, initf=None, map=True, codes=None, importance=None, seed=None, random_state=None, numeric_mode=None, device=None):
+    def __init__(self, xdim=10, ydim=10, rlen=10, mst=1, alpha=(0.05, 0.01), *, radius=None, distf=2, neighborhood='bubble', training='batch', init=False, initf=None, map=True, codes=None, importance=None, seed=None, random_state=None, numeric_mode=None, device=None):
         self._construct((xdim, ydim, rlen, mst, alpha, radius, distf, neighborhood, training, init, initf, map, codes, importance, seed, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
@@ -60115,8 +60988,9 @@ class FlowSOM(_Estimator):
     load = _Unavailable('the core writes no model file for FlowSOM')
     save_bytes = _Unavailable('the core writes no model file for FlowSOM')
     load_bytes = _Unavailable('the core writes no model file for FlowSOM')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
-    def __init__(self, n_clusters=10, *, xdim=10, ydim=10, rlen=10, mst=1, alpha=[0.05, 0.01], radius=None, distf=2, neighborhood='bubble', training='batch', init=False, initf=None, codes=None, importance=None, K=None, H=100, resample_proportion=0.9, linkage='average', seed=None, random_state=None, numeric_mode=None, device=None):
+    def __init__(self, n_clusters=10, *, xdim=10, ydim=10, rlen=10, mst=1, alpha=(0.05, 0.01), radius=None, distf=2, neighborhood='bubble', training='batch', init=False, initf=None, codes=None, importance=None, K=None, H=100, resample_proportion=0.9, linkage='average', seed=None, random_state=None, numeric_mode=None, device=None):
         self._construct((n_clusters, xdim, ydim, rlen, mst, alpha, radius, distf, neighborhood, training, init, initf, codes, importance, K, H, resample_proportion, linkage, seed, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
@@ -60251,6 +61125,7 @@ class IncrementalPCA(_Estimator):
     load = _Unavailable('the core writes no model file for IncrementalPCA')
     save_bytes = _Unavailable('the core writes no model file for IncrementalPCA')
     load_bytes = _Unavailable('the core writes no model file for IncrementalPCA')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, n_components=None, *, whiten=False, copy=True, batch_size=None, numeric_mode=None, device=None):
         self._construct((n_components, whiten, copy, batch_size, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -60442,6 +61317,7 @@ class NMF(_Estimator):
     load = _Unavailable('the core writes no model file for NMF')
     save_bytes = _Unavailable('the core writes no model file for NMF')
     load_bytes = _Unavailable('the core writes no model file for NMF')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, n_components='auto', *, init=None, solver='cd', beta_loss='frobenius', tol=0.0001, max_iter=200, random_state=None, alpha_W=0.0, alpha_H='same', l1_ratio=0.0, verbose=0, shuffle=False, numeric_mode=None, device=None):
         self._construct((n_components, init, solver, beta_loss, tol, max_iter, random_state, alpha_W, alpha_H, l1_ratio, verbose, shuffle, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -60593,6 +61469,7 @@ class GaussianRandomProjection(_Estimator):
     load = _Unavailable('the core writes no model file for GaussianRandomProjection')
     save_bytes = _Unavailable('the core writes no model file for GaussianRandomProjection')
     load_bytes = _Unavailable('the core writes no model file for GaussianRandomProjection')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, n_components='auto', *, eps=0.1, compute_inverse_components=False, random_state=None, numeric_mode=None, device=None):
         self._construct((n_components, eps, compute_inverse_components, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -60740,6 +61617,7 @@ class SparseRandomProjection(_Estimator):
     load = _Unavailable('the core writes no model file for SparseRandomProjection')
     save_bytes = _Unavailable('the core writes no model file for SparseRandomProjection')
     load_bytes = _Unavailable('the core writes no model file for SparseRandomProjection')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, n_components='auto', *, density='auto', eps=0.1, dense_output=False, compute_inverse_components=False, random_state=None, numeric_mode=None, device=None):
         self._construct((n_components, density, eps, dense_output, compute_inverse_components, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -60906,6 +61784,7 @@ class FastICA(_Estimator):
     load = _Unavailable('the core writes no model file for FastICA')
     save_bytes = _Unavailable('the core writes no model file for FastICA')
     load_bytes = _Unavailable('the core writes no model file for FastICA')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, n_components=None, *, algorithm='parallel', whiten='unit-variance', fun='logcosh', fun_args=None, max_iter=200, tol=0.0001, w_init=None, whiten_solver='svd', random_state=None, numeric_mode=None, device=None):
         self._construct((n_components, algorithm, whiten, fun, fun_args, max_iter, tol, w_init, whiten_solver, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -61075,6 +61954,7 @@ class FactorAnalysis(_Estimator):
     load = _Unavailable('the core writes no model file for FactorAnalysis')
     save_bytes = _Unavailable('the core writes no model file for FactorAnalysis')
     load_bytes = _Unavailable('the core writes no model file for FactorAnalysis')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, n_components=None, *, tol=0.01, copy=True, max_iter=1000, noise_variance_init=None, svd_method='randomized', iterated_power=3, rotation=None, random_state=0, numeric_mode=None, device=None):
         self._construct((n_components, tol, copy, max_iter, noise_variance_init, svd_method, iterated_power, rotation, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -61289,6 +62169,7 @@ class DictionaryLearning(_Estimator):
     load = _Unavailable('the core writes no model file for DictionaryLearning')
     save_bytes = _Unavailable('the core writes no model file for DictionaryLearning')
     load_bytes = _Unavailable('the core writes no model file for DictionaryLearning')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, n_components=None, *, alpha=1, max_iter=1000, tol=1e-08, fit_algorithm='lars', transform_algorithm='omp', transform_n_nonzero_coefs=None, transform_alpha=None, n_jobs=None, code_init=None, dict_init=None, callback=None, verbose=False, split_sign=False, random_state=None, positive_code=False, positive_dict=False, transform_max_iter=1000, numeric_mode=None, device=None):
         self._construct((n_components, alpha, max_iter, tol, fit_algorithm, transform_algorithm, transform_n_nonzero_coefs, transform_alpha, n_jobs, code_init, dict_init, callback, verbose, split_sign, random_state, positive_code, positive_dict, transform_max_iter, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -61463,6 +62344,7 @@ class MiniBatchDictionaryLearning(_Estimator):
     load = _Unavailable('the core writes no model file for MiniBatchDictionaryLearning')
     save_bytes = _Unavailable('the core writes no model file for MiniBatchDictionaryLearning')
     load_bytes = _Unavailable('the core writes no model file for MiniBatchDictionaryLearning')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, n_components=None, *, alpha=1, max_iter=1000, fit_algorithm='lars', n_jobs=None, batch_size=256, shuffle=True, dict_init=None, transform_algorithm='omp', transform_n_nonzero_coefs=None, transform_alpha=None, verbose=False, split_sign=False, random_state=None, positive_code=False, positive_dict=False, transform_max_iter=1000, callback=None, tol=0.001, max_no_improvement=10, numeric_mode=None, device=None):
         self._construct((n_components, alpha, max_iter, fit_algorithm, n_jobs, batch_size, shuffle, dict_init, transform_algorithm, transform_n_nonzero_coefs, transform_alpha, verbose, split_sign, random_state, positive_code, positive_dict, transform_max_iter, callback, tol, max_no_improvement, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -61611,6 +62493,7 @@ class SparseCoder(_Estimator):
     load = _Unavailable('the core writes no model file for SparseCoder')
     save_bytes = _Unavailable('the core writes no model file for SparseCoder')
     load_bytes = _Unavailable('the core writes no model file for SparseCoder')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, dictionary, *, transform_algorithm='omp', transform_n_nonzero_coefs=None, transform_alpha=None, split_sign=False, n_jobs=None, positive_code=False, transform_max_iter=1000, numeric_mode=None, device=None):
         self._construct((dictionary, transform_algorithm, transform_n_nonzero_coefs, transform_alpha, split_sign, n_jobs, positive_code, transform_max_iter, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -61770,6 +62653,7 @@ class SparsePCA(_Estimator):
     load = _Unavailable('the core writes no model file for SparsePCA')
     save_bytes = _Unavailable('the core writes no model file for SparsePCA')
     load_bytes = _Unavailable('the core writes no model file for SparsePCA')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, n_components=None, *, alpha=1, ridge_alpha=0.01, max_iter=1000, tol=1e-08, method='lars', n_jobs=None, U_init=None, V_init=None, verbose=False, random_state=None, numeric_mode=None, device=None):
         self._construct((n_components, alpha, ridge_alpha, max_iter, tol, method, n_jobs, U_init, V_init, verbose, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -61933,6 +62817,7 @@ class MiniBatchSparsePCA(_Estimator):
     load = _Unavailable('the core writes no model file for MiniBatchSparsePCA')
     save_bytes = _Unavailable('the core writes no model file for MiniBatchSparsePCA')
     load_bytes = _Unavailable('the core writes no model file for MiniBatchSparsePCA')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, n_components=None, *, alpha=1, ridge_alpha=0.01, max_iter=1000, callback=None, batch_size=3, verbose=False, shuffle=True, n_jobs=None, method='lars', random_state=None, tol=0.001, max_no_improvement=10, numeric_mode=None, device=None):
         self._construct((n_components, alpha, ridge_alpha, max_iter, callback, batch_size, verbose, shuffle, n_jobs, method, random_state, tol, max_no_improvement, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -62082,6 +62967,7 @@ class MinCovDet(_Estimator):
     load = _Unavailable('the core writes no model file for MinCovDet')
     save_bytes = _Unavailable('the core writes no model file for MinCovDet')
     load_bytes = _Unavailable('the core writes no model file for MinCovDet')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, store_precision=True, assume_centered=False, support_fraction=None, random_state=None, numeric_mode=None, device=None):
         self._construct((store_precision, assume_centered, support_fraction, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -62228,6 +63114,7 @@ class EllipticEnvelope(_Estimator):
     load = _Unavailable('the core writes no model file for EllipticEnvelope')
     save_bytes = _Unavailable('the core writes no model file for EllipticEnvelope')
     load_bytes = _Unavailable('the core writes no model file for EllipticEnvelope')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, store_precision=True, assume_centered=False, support_fraction=None, contamination=0.1, random_state=None, numeric_mode=None, device=None):
         self._construct((store_precision, assume_centered, support_fraction, contamination, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -62460,6 +63347,7 @@ class LatentDirichletAllocation(_Estimator):
     load = _Unavailable('the core writes no model file for LatentDirichletAllocation')
     save_bytes = _Unavailable('the core writes no model file for LatentDirichletAllocation')
     load_bytes = _Unavailable('the core writes no model file for LatentDirichletAllocation')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, n_components=10, *, doc_topic_prior=None, topic_word_prior=None, learning_method='batch', learning_decay=0.7, learning_offset=10.0, max_iter=10, batch_size=128, evaluate_every=-1, total_samples=1000000.0, perp_tol=0.1, mean_change_tol=0.001, max_doc_update_iter=100, n_jobs=None, verbose=0, random_state=None, numeric_mode=None, device=None):
         self._construct((n_components, doc_topic_prior, topic_word_prior, learning_method, learning_decay, learning_offset, max_iter, batch_size, evaluate_every, total_samples, perp_tol, mean_change_tol, max_doc_update_iter, n_jobs, verbose, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -62674,6 +63562,7 @@ class Isomap(_Estimator):
     load = _Unavailable('the core writes no model file for Isomap')
     save_bytes = _Unavailable('the core writes no model file for Isomap')
     load_bytes = _Unavailable('the core writes no model file for Isomap')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, n_neighbors=5, radius=None, n_components=2, eigen_solver='auto', tol=0, max_iter=None, path_method='auto', neighbors_algorithm='auto', n_jobs=None, metric='minkowski', p=2, metric_params=None, numeric_mode=None, device=None):
         self._construct((n_neighbors, radius, n_components, eigen_solver, tol, max_iter, path_method, neighbors_algorithm, n_jobs, metric, p, metric_params, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -62834,6 +63723,7 @@ class LocallyLinearEmbedding(_Estimator):
     load = _Unavailable('the core writes no model file for LocallyLinearEmbedding')
     save_bytes = _Unavailable('the core writes no model file for LocallyLinearEmbedding')
     load_bytes = _Unavailable('the core writes no model file for LocallyLinearEmbedding')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, n_neighbors=5, n_components=2, reg=0.001, eigen_solver='auto', tol=1e-06, max_iter=100, method='standard', hessian_tol=0.0001, modified_tol=1e-12, neighbors_algorithm='auto', random_state=None, n_jobs=None, numeric_mode=None, device=None):
         self._construct((n_neighbors, n_components, reg, eigen_solver, tol, max_iter, method, hessian_tol, modified_tol, neighbors_algorithm, random_state, n_jobs, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -62979,6 +63869,7 @@ class MDS(_Estimator):
     load = _Unavailable('the core writes no model file for MDS')
     save_bytes = _Unavailable('the core writes no model file for MDS')
     load_bytes = _Unavailable('the core writes no model file for MDS')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, n_components=2, *, metric_mds=True, n_init=1, init='random', max_iter=300, verbose=0, eps=1e-06, n_jobs=None, random_state=None, metric='euclidean', metric_params=None, normalized_stress='auto', numeric_mode=None, device=None):
         self._construct((n_components, metric_mds, n_init, init, max_iter, verbose, eps, n_jobs, random_state, metric, metric_params, normalized_stress, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -63076,6 +63967,7 @@ class ClassicalMDS(_Estimator):
     load = _Unavailable('the core writes no model file for ClassicalMDS')
     save_bytes = _Unavailable('the core writes no model file for ClassicalMDS')
     load_bytes = _Unavailable('the core writes no model file for ClassicalMDS')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, n_components=2, *, metric='euclidean', metric_params=None, numeric_mode=None, device=None):
         self._construct((n_components, metric, metric_params, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -63187,6 +64079,7 @@ class AlternatingLeastSquares(_Estimator):
     load = _Unavailable('the core writes no model file for AlternatingLeastSquares')
     save_bytes = _Unavailable('the core writes no model file for AlternatingLeastSquares')
     load_bytes = _Unavailable('the core writes no model file for AlternatingLeastSquares')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, factors=100, regularization=0.01, alpha=1.0, iterations=15, use_cg=False, calculate_training_loss=False, random_state=None, numeric_mode=None, cg_steps=3, device=None):
         self._construct((factors, regularization, alpha, iterations, use_cg, calculate_training_loss, random_state, numeric_mode, cg_steps, device), None, arrays=None, x=None, trees=None)
@@ -63313,6 +64206,7 @@ class PoissonRegressor(_Estimator):
     load = _Unavailable('the core writes no model file for PoissonRegressor')
     save_bytes = _Unavailable('the core writes no model file for PoissonRegressor')
     load_bytes = _Unavailable('the core writes no model file for PoissonRegressor')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, alpha=1.0, fit_intercept=True, solver='lbfgs', max_iter=100, tol=0.0001, warm_start=False, verbose=0, numeric_mode=None, device=None):
         self._construct((alpha, fit_intercept, solver, max_iter, tol, warm_start, verbose, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -63433,6 +64327,7 @@ class GammaRegressor(_Estimator):
     load = _Unavailable('the core writes no model file for GammaRegressor')
     save_bytes = _Unavailable('the core writes no model file for GammaRegressor')
     load_bytes = _Unavailable('the core writes no model file for GammaRegressor')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, alpha=1.0, fit_intercept=True, solver='lbfgs', max_iter=100, tol=0.0001, warm_start=False, verbose=0, numeric_mode=None, device=None):
         self._construct((alpha, fit_intercept, solver, max_iter, tol, warm_start, verbose, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -63557,6 +64452,7 @@ class TweedieRegressor(_Estimator):
     load = _Unavailable('the core writes no model file for TweedieRegressor')
     save_bytes = _Unavailable('the core writes no model file for TweedieRegressor')
     load_bytes = _Unavailable('the core writes no model file for TweedieRegressor')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, power=0.0, alpha=1.0, fit_intercept=True, link='auto', solver='lbfgs', max_iter=100, tol=0.0001, warm_start=False, verbose=0, numeric_mode=None, device=None):
         self._construct((power, alpha, fit_intercept, link, solver, max_iter, tol, warm_start, verbose, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -63678,6 +64574,7 @@ class HuberRegressor(_Estimator):
     load = _Unavailable('the core writes no model file for HuberRegressor')
     save_bytes = _Unavailable('the core writes no model file for HuberRegressor')
     load_bytes = _Unavailable('the core writes no model file for HuberRegressor')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, epsilon=1.35, max_iter=100, alpha=0.0001, warm_start=False, fit_intercept=True, tol=1e-05, numeric_mode=None, device=None):
         self._construct((epsilon, max_iter, alpha, warm_start, fit_intercept, tol, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -63825,6 +64722,7 @@ class BayesianRidge(_Estimator):
     load = _Unavailable('the core writes no model file for BayesianRidge')
     save_bytes = _Unavailable('the core writes no model file for BayesianRidge')
     load_bytes = _Unavailable('the core writes no model file for BayesianRidge')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, max_iter=300, tol=0.001, alpha_1=1e-06, alpha_2=1e-06, lambda_1=1e-06, lambda_2=1e-06, alpha_init=None, lambda_init=None, compute_score=False, fit_intercept=True, copy_X=True, verbose=False, numeric_mode=None, device=None):
         self._construct((max_iter, tol, alpha_1, alpha_2, lambda_1, lambda_2, alpha_init, lambda_init, compute_score, fit_intercept, copy_X, verbose, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -63985,6 +64883,7 @@ class ARDRegression(_Estimator):
     load = _Unavailable('the core writes no model file for ARDRegression')
     save_bytes = _Unavailable('the core writes no model file for ARDRegression')
     load_bytes = _Unavailable('the core writes no model file for ARDRegression')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, max_iter=300, tol=0.001, alpha_1=1e-06, alpha_2=1e-06, lambda_1=1e-06, lambda_2=1e-06, compute_score=False, threshold_lambda=10000.0, fit_intercept=True, copy_X=True, verbose=False, numeric_mode=None, device=None):
         self._construct((max_iter, tol, alpha_1, alpha_2, lambda_1, lambda_2, compute_score, threshold_lambda, fit_intercept, copy_X, verbose, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -64115,6 +65014,7 @@ class Lars(_Estimator):
     load = _Unavailable('the core writes no model file for Lars')
     save_bytes = _Unavailable('the core writes no model file for Lars')
     load_bytes = _Unavailable('the core writes no model file for Lars')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, fit_intercept=True, verbose=False, precompute='auto', n_nonzero_coefs=500, eps=2.220446049250313e-16, copy_X=True, fit_path=True, jitter=None, random_state=None, numeric_mode=None, device=None):
         self._construct((fit_intercept, verbose, precompute, n_nonzero_coefs, eps, copy_X, fit_path, jitter, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -64246,6 +65146,7 @@ class LassoLars(_Estimator):
     load = _Unavailable('the core writes no model file for LassoLars')
     save_bytes = _Unavailable('the core writes no model file for LassoLars')
     load_bytes = _Unavailable('the core writes no model file for LassoLars')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, alpha=1.0, *, fit_intercept=True, verbose=False, precompute='auto', max_iter=500, eps=2.220446049250313e-16, copy_X=True, fit_path=True, positive=False, jitter=None, random_state=None, numeric_mode=None, device=None):
         self._construct((alpha, fit_intercept, verbose, precompute, max_iter, eps, copy_X, fit_path, positive, jitter, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -64366,6 +65267,7 @@ class QuantileRegressor(_Estimator):
     load = _Unavailable('the core writes no model file for QuantileRegressor')
     save_bytes = _Unavailable('the core writes no model file for QuantileRegressor')
     load_bytes = _Unavailable('the core writes no model file for QuantileRegressor')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, quantile=0.5, alpha=1.0, fit_intercept=True, solver='highs', solver_options=None, max_iter=5000, tol=0.0001, numeric_mode=None, device=None):
         self._construct((quantile, alpha, fit_intercept, solver, solver_options, max_iter, tol, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -64492,6 +65394,7 @@ class RidgeClassifier(_Estimator):
     load = _Unavailable('the core writes no model file for RidgeClassifier')
     save_bytes = _Unavailable('the core writes no model file for RidgeClassifier')
     load_bytes = _Unavailable('the core writes no model file for RidgeClassifier')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, alpha=1.0, *, fit_intercept=True, copy_X=True, max_iter=None, tol=0.0001, class_weight=None, solver='auto', positive=False, random_state=None, numeric_mode=None, device=None):
         self._construct((alpha, fit_intercept, copy_X, max_iter, tol, class_weight, solver, positive, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -64631,8 +65534,9 @@ class RidgeCV(_Estimator):
     load = _Unavailable('the core writes no model file for RidgeCV')
     save_bytes = _Unavailable('the core writes no model file for RidgeCV')
     load_bytes = _Unavailable('the core writes no model file for RidgeCV')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
-    def __init__(self, alphas=[0.1, 1.0, 10.0], *, fit_intercept=True, scoring=None, cv=None, gcv_mode=None, store_cv_results=False, alpha_per_target=False, numeric_mode=None, device=None):
+    def __init__(self, alphas=(0.1, 1.0, 10.0), *, fit_intercept=True, scoring=None, cv=None, gcv_mode=None, store_cv_results=False, alpha_per_target=False, numeric_mode=None, device=None):
         self._construct((alphas, fit_intercept, scoring, cv, gcv_mode, store_cv_results, alpha_per_target, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
@@ -64774,6 +65678,7 @@ class LassoCV(_Estimator):
     load = _Unavailable('the core writes no model file for LassoCV')
     save_bytes = _Unavailable('the core writes no model file for LassoCV')
     load_bytes = _Unavailable('the core writes no model file for LassoCV')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, eps=0.001, n_alphas='deprecated', alphas=100, fit_intercept=True, precompute='auto', max_iter=1000, tol=0.0001, copy_X=True, cv=None, verbose=False, n_jobs=None, positive=False, random_state=None, selection='cyclic', numeric_mode=None, device=None):
         self._construct((eps, n_alphas, alphas, fit_intercept, precompute, max_iter, tol, copy_X, cv, verbose, n_jobs, positive, random_state, selection, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -64923,6 +65828,7 @@ class ElasticNetCV(_Estimator):
     load = _Unavailable('the core writes no model file for ElasticNetCV')
     save_bytes = _Unavailable('the core writes no model file for ElasticNetCV')
     load_bytes = _Unavailable('the core writes no model file for ElasticNetCV')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, l1_ratio=0.5, eps=0.001, n_alphas='deprecated', alphas=100, fit_intercept=True, precompute='auto', max_iter=1000, tol=0.0001, cv=None, copy_X=True, verbose=0, n_jobs=None, positive=False, random_state=None, selection='cyclic', numeric_mode=None, device=None):
         self._construct((l1_ratio, eps, n_alphas, alphas, fit_intercept, precompute, max_iter, tol, cv, copy_X, verbose, n_jobs, positive, random_state, selection, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -65077,6 +65983,7 @@ class LogisticRegressionCV(_Estimator):
     load = _Unavailable('the core writes no model file for LogisticRegressionCV')
     save_bytes = _Unavailable('the core writes no model file for LogisticRegressionCV')
     load_bytes = _Unavailable('the core writes no model file for LogisticRegressionCV')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, Cs=10, fit_intercept=True, cv=None, dual=False, penalty='l2', scoring=None, solver='lbfgs', tol=0.0001, max_iter=100, class_weight=None, n_jobs=None, verbose=0, refit=True, intercept_scaling=1.0, random_state=None, l1_ratios=None, numeric_mode=None, device=None):
         self._construct((Cs, fit_intercept, cv, dual, penalty, scoring, solver, tol, max_iter, class_weight, n_jobs, verbose, refit, intercept_scaling, random_state, l1_ratios, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -65230,6 +66137,7 @@ class IsotonicRegression(_Estimator):
     load = _Unavailable('the core writes no model file for IsotonicRegression')
     save_bytes = _Unavailable('the core writes no model file for IsotonicRegression')
     load_bytes = _Unavailable('the core writes no model file for IsotonicRegression')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, y_min=None, y_max=None, increasing=True, out_of_bounds='nan', numeric_mode=None):
         self._construct((y_min, y_max, increasing, out_of_bounds, numeric_mode), None, arrays=None, x=None, trees=None)
@@ -65393,6 +66301,7 @@ class NearestCentroid(_Estimator):
     load = _Unavailable('the core writes no model file for NearestCentroid')
     save_bytes = _Unavailable('the core writes no model file for NearestCentroid')
     load_bytes = _Unavailable('the core writes no model file for NearestCentroid')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, metric='euclidean', *, shrink_threshold=None, priors='uniform', device=None):
         self._construct((metric, shrink_threshold, priors, device), None, arrays=None, x=None, trees=None)
@@ -65566,6 +66475,7 @@ class LocalOutlierFactor(_Estimator):
     load = _Unavailable('the core writes no model file for LocalOutlierFactor')
     save_bytes = _Unavailable('the core writes no model file for LocalOutlierFactor')
     load_bytes = _Unavailable('the core writes no model file for LocalOutlierFactor')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, n_neighbors=20, *, algorithm='auto', leaf_size=30, metric='minkowski', p=2, metric_params=None, contamination='auto', novelty=False, n_jobs=None, device=None):
         self._construct((n_neighbors, algorithm, leaf_size, metric, p, metric_params, contamination, novelty, n_jobs, device), None, arrays=None, x=None, trees=None)
@@ -65729,6 +66639,7 @@ class OneClassSVM(_Estimator):
     load = _Unavailable('the core writes no model file for OneClassSVM')
     save_bytes = _Unavailable('the core writes no model file for OneClassSVM')
     load_bytes = _Unavailable('the core writes no model file for OneClassSVM')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, kernel='rbf', degree=3, gamma='scale', coef0=0.0, tol=0.001, nu=0.5, shrinking=True, cache_size=200, verbose=False, max_iter=-1, numeric_mode=None):
         self._construct((kernel, degree, gamma, coef0, tol, nu, shrinking, cache_size, verbose, max_iter, numeric_mode), None, arrays=None, x=None, trees=None)
@@ -65904,6 +66815,7 @@ class KernelPCA(_Estimator):
     load = _Unavailable('the core writes no model file for KernelPCA')
     save_bytes = _Unavailable('the core writes no model file for KernelPCA')
     load_bytes = _Unavailable('the core writes no model file for KernelPCA')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, n_components=None, *, kernel='linear', gamma=None, degree=3, coef0=1, kernel_params=None, alpha=1.0, fit_inverse_transform=False, eigen_solver='auto', tol=0, max_iter=None, iterated_power='auto', remove_zero_eig=False, random_state=None, copy_X=True, n_jobs=None, numeric_mode=None):
         self._construct((n_components, kernel, gamma, degree, coef0, kernel_params, alpha, fit_inverse_transform, eigen_solver, tol, max_iter, iterated_power, remove_zero_eig, random_state, copy_X, n_jobs, numeric_mode), None, arrays=None, x=None, trees=None)
@@ -66024,6 +66936,7 @@ class PolynomialCountSketch(_Estimator):
     load = _Unavailable('the core writes no model file for PolynomialCountSketch')
     save_bytes = _Unavailable('the core writes no model file for PolynomialCountSketch')
     load_bytes = _Unavailable('the core writes no model file for PolynomialCountSketch')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, gamma=1.0, degree=2, coef0=0, n_components=100, random_state=None):
         self._construct((gamma, degree, coef0, n_components, random_state), None, arrays=None, x=None, trees=None)
@@ -66138,6 +67051,7 @@ class AdditiveChi2Sampler(_Estimator):
     load = _Unavailable('the core writes no model file for AdditiveChi2Sampler')
     save_bytes = _Unavailable('the core writes no model file for AdditiveChi2Sampler')
     load_bytes = _Unavailable('the core writes no model file for AdditiveChi2Sampler')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, sample_steps=2, sample_interval=None, numeric_mode=None, device=None):
         self._construct((sample_steps, sample_interval, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -66255,6 +67169,7 @@ class SkewedChi2Sampler(_Estimator):
     load = _Unavailable('the core writes no model file for SkewedChi2Sampler')
     save_bytes = _Unavailable('the core writes no model file for SkewedChi2Sampler')
     load_bytes = _Unavailable('the core writes no model file for SkewedChi2Sampler')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, skewedness=1.0, n_components=100, random_state=None, numeric_mode=None, device=None):
         self._construct((skewedness, n_components, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -66387,6 +67302,7 @@ class LabelPropagation(_Estimator):
     load = _Unavailable('the core writes no model file for LabelPropagation')
     save_bytes = _Unavailable('the core writes no model file for LabelPropagation')
     load_bytes = _Unavailable('the core writes no model file for LabelPropagation')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, kernel='rbf', *, gamma=20, n_neighbors=7, max_iter=1000, tol=0.001, n_jobs=None, numeric_mode=None, device=None):
         self._construct((kernel, gamma, n_neighbors, max_iter, tol, n_jobs, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -66528,6 +67444,7 @@ class LabelSpreading(_Estimator):
     load = _Unavailable('the core writes no model file for LabelSpreading')
     save_bytes = _Unavailable('the core writes no model file for LabelSpreading')
     load_bytes = _Unavailable('the core writes no model file for LabelSpreading')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, kernel='rbf', *, gamma=20, n_neighbors=7, alpha=0.2, max_iter=30, tol=0.001, n_jobs=None, numeric_mode=None, device=None):
         self._construct((kernel, gamma, n_neighbors, alpha, max_iter, tol, n_jobs, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -66662,6 +67579,7 @@ class KNNImputer(_Estimator):
     load = _Unavailable('the core writes no model file for KNNImputer')
     save_bytes = _Unavailable('the core writes no model file for KNNImputer')
     load_bytes = _Unavailable('the core writes no model file for KNNImputer')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, *, missing_values=_NAN, n_neighbors=5, weights='uniform', metric='nan_euclidean', copy=True, add_indicator=False, keep_empty_features=False, device=None):
         self._construct((missing_values, n_neighbors, weights, metric, copy, add_indicator, keep_empty_features, device), None, arrays=None, x=None, trees=None)
@@ -66799,6 +67717,7 @@ class SVGP(_Estimator):
     load = _Unavailable('the core writes no model file for SVGP')
     save_bytes = _Unavailable('the core writes no model file for SVGP')
     load_bytes = _Unavailable('the core writes no model file for SVGP')
+    feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
     def __init__(self, n_inducing=32, *, inducing_points=None, kernel_variance=1.0, lengthscale=1.0, noise_variance=1.0, jitter=1e-06, numeric_mode=None, device=None):
         self._construct((n_inducing, inducing_points, kernel_variance, lengthscale, noise_variance, jitter, numeric_mode, device), None, arrays=None, x=None, trees=None)
@@ -66914,9 +67833,7 @@ MODULES = {
     'calibration': ('CalibratedClassifierCV',),
     'causal': ('DRLearner', 'IPWEstimator', 'LogisticRegressionPropensityModel', 'NearestNeighborMatch', 'SLearner', 'TLearner', 'XLearner'),
     'cluster': ('AffinityPropagation', 'AgglomerativeClustering', 'BisectingKMeans', 'DBSCAN', 'HDBSCAN', 'KMeans', 'MeanShift', 'MiniBatchKMeans', 'OPTICS', 'SpectralClustering', 'all_points_membership_vectors', 'approximate_predict', 'membership_vector'),
-    'co_occurrence': ('AdditiveChi2Sampler', 'KNNImputer', 'KernelPCA', 'LabelPropagation', 'LabelSpreading', 'Leiden', 'LocalOutlierFactor', 'Louvain', 'NearestCentroid', 'OneClassSVM', 'PAGA', 'PageRank', 'PhenoGraph', 'PolynomialCountSketch', 'SVGP', 'SkewedChi2Sampler'),
     'conformal': ('ConformalizedQuantileRegressor', 'CrossConformalRegressor', 'SplitConformalClassifier', 'SplitConformalRegressor'),
-    'connected_components': ('AdditiveChi2Sampler', 'KNNImputer', 'KernelPCA', 'LabelPropagation', 'LabelSpreading', 'Leiden', 'LocalOutlierFactor', 'Louvain', 'NearestCentroid', 'OneClassSVM', 'PAGA', 'PageRank', 'PhenoGraph', 'PolynomialCountSketch', 'SVGP', 'SkewedChi2Sampler'),
     'covariance': ('EllipticEnvelope', 'MinCovDet'),
     'cross_decomposition': ('CCA', 'PLSCanonical', 'PLSRegression'),
     'cross_vendor': ('BatchFeed', 'Coordinator', 'LearningRateTable', 'Worker'),
@@ -66928,9 +67845,6 @@ MODULES = {
     'extratrees': ('ExtraTreesClassifier', 'ExtraTreesRegressor'),
     'feature_selection': ('RFE', 'SelectKBest', 'VarianceThreshold'),
     'fft': ('InverseRealSHT', 'InverseRealVectorSHT', 'RealSHT', 'RealVectorSHT'),
-    'fingerprint_distances': ('AdditiveChi2Sampler', 'KNNImputer', 'KernelPCA', 'LabelPropagation', 'LabelSpreading', 'Leiden', 'LocalOutlierFactor', 'Louvain', 'NearestCentroid', 'OneClassSVM', 'PAGA', 'PageRank', 'PhenoGraph', 'PolynomialCountSketch', 'SVGP', 'SkewedChi2Sampler'),
-    'fingerprint_kneighbors': ('AdditiveChi2Sampler', 'KNNImputer', 'KernelPCA', 'LabelPropagation', 'LabelSpreading', 'Leiden', 'LocalOutlierFactor', 'Louvain', 'NearestCentroid', 'OneClassSVM', 'PAGA', 'PageRank', 'PhenoGraph', 'PolynomialCountSketch', 'SVGP', 'SkewedChi2Sampler'),
-    'fingerprint_radius_neighbors_graph': ('AdditiveChi2Sampler', 'KNNImputer', 'KernelPCA', 'LabelPropagation', 'LabelSpreading', 'Leiden', 'LocalOutlierFactor', 'Louvain', 'NearestCentroid', 'OneClassSVM', 'PAGA', 'PageRank', 'PhenoGraph', 'PolynomialCountSketch', 'SVGP', 'SkewedChi2Sampler'),
     'gaussian_process': ('ConstantKernel', 'GaussianProcessClassifier', 'GaussianProcessRegressor', 'Matern', 'MinMaxKernel', 'RBF', 'TanimotoKernel', 'WhiteKernel'),
     'geostat': ('OrdinaryKriging', 'OrdinaryKriging3D', 'SimpleKriging', 'UniversalKriging', 'VariogramModel'),
     'hdbscan': ('HDBSCAN', 'all_points_membership_vectors', 'approximate_predict', 'membership_vector'),
@@ -66939,7 +67853,6 @@ MODULES = {
     'kernel_approximation': ('AdditiveChi2Sampler', 'Nystroem', 'PolynomialCountSketch', 'RBFSampler', 'SkewedChi2Sampler'),
     'kernel_methods': ('KernelRidge', 'Nystroem', 'RBFSampler'),
     'kernel_ridge': ('KernelRidge',),
-    'knn_graph': ('CagraIndex', 'IVFPQIndex', 'IVFRaBitQIndex', 'IVFSQIndex', 'TSNE'),
     'language_model': ('ByteLanguageModelConfig', 'LanguageModelConfig', 'LanguageModelInference', 'LanguageModelTrainer', 'SmallByteLanguageModelTrainer'),
     'linalg': ('Cholesky',),
     'linear_model': ('ARDRegression', 'BayesianRidge', 'ElasticNet', 'ElasticNetCV', 'GammaRegressor', 'HuberRegressor', 'Lars', 'Lasso', 'LassoCV', 'LassoLars', 'LinearRegression', 'LogisticRegression', 'LogisticRegressionCV', 'PassiveAggressiveClassifier', 'PassiveAggressiveRegressor', 'Perceptron', 'PoissonRegressor', 'QNRegressor', 'QuantileRegressor', 'Ridge', 'RidgeCV', 'RidgeClassifier', 'SGDClassifier', 'SGDOneClassSVM', 'SGDRegressor', 'TweedieRegressor'),
@@ -66947,20 +67860,22 @@ MODULES = {
     'mamba': ('Mamba1Block', 'Mamba1DecodeSession', 'Mamba1State', 'Mamba2Block', 'Mamba2DecodeSession', 'Mamba2State', 'Mamba3Block', 'Mamba3DecodeSession', 'Mamba3State'),
     'manifold': ('ClassicalMDS', 'DiffusionMap', 'Isomap', 'LocallyLinearEmbedding', 'MDS', 'SpectralEmbedding', 'TSNE', 'UMAP'),
     'mcrisk': ('ClaytonCopula', 'FrankCopula', 'GaussianCopula', 'GumbelCopula', 'StudentTCopula'),
-    'minmax_similarity': ('AdditiveChi2Sampler', 'KNNImputer', 'KernelPCA', 'LabelPropagation', 'LabelSpreading', 'Leiden', 'LocalOutlierFactor', 'Louvain', 'NearestCentroid', 'OneClassSVM', 'PAGA', 'PageRank', 'PhenoGraph', 'PolynomialCountSketch', 'SVGP', 'SkewedChi2Sampler'),
     'mixedmodels': ('Autoregressive', 'Binomial', 'Exchangeable', 'GEE', 'GEEResults', 'Gaussian', 'Independence', 'MixedGLM', 'MixedGLMResults', 'MixedLM', 'MixedLMResults', 'Poisson'),
     'mixedmodels.cov_struct': ('Autoregressive', 'Exchangeable', 'Independence'),
     'mixedmodels.families': ('Binomial', 'Gaussian', 'Poisson'),
     'mixture': ('BayesianGaussianMixture', 'GaussianMixture'),
     'model_selection': ('GridSearchCV', 'GroupKFold', 'GroupShuffleSplit', 'KFold', 'LeaveOneGroupOut', 'LeaveOneOut', 'LeavePGroupsOut', 'LeavePOut', 'ParameterGrid', 'ParameterSampler', 'PredefinedSplit', 'RandomizedSearchCV', 'RepeatedKFold', 'RepeatedStratifiedKFold', 'ShuffleSplit', 'StratifiedGroupKFold', 'StratifiedKFold', 'StratifiedShuffleSplit', 'TimeSeriesSplit', 'make_scorer'),
     'models': ('CausalLM', 'CausalLMState', 'Checkpoint', 'GenerationStream', 'HFConfig', 'ModelPlan', 'ParallelCausalLM', 'SafetensorsFile', 'Tokenizer'),
+    'models.causal_lm': ('CausalLM', 'CausalLMState', 'GenerationStream'),
+    'models.config': ('HFConfig', 'ModelPlan'),
+    'models.parallel_causal_lm': ('ParallelCausalLM',),
+    'models.safetensors': ('Checkpoint', 'SafetensorsFile', 'TensorInfo'),
+    'models.tokenizer': ('Tokenizer',),
     'multiclass': ('OneVsRestClassifier',),
     'multioutput': ('MultiOutputClassifier', 'MultiOutputRegressor'),
     'naive_bayes': ('BernoulliNB', 'CategoricalNB', 'ComplementNB', 'GaussianNB', 'MultinomialNB'),
     'neighbors': ('KNeighborsClassifier', 'KNeighborsRegressor', 'KernelDensity', 'LocalOutlierFactor', 'NearestCentroid', 'NearestNeighbors', 'RadiusNeighbors', 'RadiusNeighborsClassifier', 'RadiusNeighborsRegressor'),
-    'neighbors_graph': ('CagraIndex', 'IVFPQIndex', 'IVFRaBitQIndex', 'IVFSQIndex', 'TSNE'),
     'neural_network': ('MLPClassifier', 'MLPRegressor'),
-    'nhood_enrichment': ('AdditiveChi2Sampler', 'KNNImputer', 'KernelPCA', 'LabelPropagation', 'LabelSpreading', 'Leiden', 'LocalOutlierFactor', 'Louvain', 'NearestCentroid', 'OneClassSVM', 'PAGA', 'PageRank', 'PhenoGraph', 'PolynomialCountSketch', 'SVGP', 'SkewedChi2Sampler'),
     'nn': ('GradScaler', 'ParamGroup'),
     'ops': ('BatchSource', 'Program', 'Session'),
     'optimize': ('UserObjective',),
@@ -66974,18 +67889,12 @@ MODULES = {
     'random_projection': ('GaussianRandomProjection', 'SparseRandomProjection'),
     'randomforest': ('RandomForestClassifier', 'RandomForestRegressor'),
     'randstreams': ('Halton', 'RandomStream', 'Sobol'),
-    'refine': ('CagraIndex', 'IVFPQIndex', 'IVFRaBitQIndex', 'IVFSQIndex', 'TSNE'),
-    'ripley': ('AdditiveChi2Sampler', 'KNNImputer', 'KernelPCA', 'LabelPropagation', 'LabelSpreading', 'Leiden', 'LocalOutlierFactor', 'Louvain', 'NearestCentroid', 'OneClassSVM', 'PAGA', 'PageRank', 'PhenoGraph', 'PolynomialCountSketch', 'SVGP', 'SkewedChi2Sampler'),
     'semi_supervised': ('LabelPropagation', 'LabelSpreading'),
     'seqmc': ('BearingsOnly', 'CategoricalHMM', 'ConvergenceMonitor', 'GaussianHMM', 'LinearGauss', 'MVLinearGauss', 'ParticleFilter', 'StochVol', 'UserStateSpace'),
-    'shared_neighbors_graph': ('AdditiveChi2Sampler', 'KNNImputer', 'KernelPCA', 'LabelPropagation', 'LabelSpreading', 'Leiden', 'LocalOutlierFactor', 'Louvain', 'NearestCentroid', 'OneClassSVM', 'PAGA', 'PageRank', 'PhenoGraph', 'PolynomialCountSketch', 'SVGP', 'SkewedChi2Sampler'),
     'signal': ('Pelt', 'WaveletPacket'),
-    'spatial_autocorr': ('AdditiveChi2Sampler', 'KNNImputer', 'KernelPCA', 'LabelPropagation', 'LabelSpreading', 'Leiden', 'LocalOutlierFactor', 'Louvain', 'NearestCentroid', 'OneClassSVM', 'PAGA', 'PageRank', 'PhenoGraph', 'PolynomialCountSketch', 'SVGP', 'SkewedChi2Sampler'),
-    'spatial_neighbors': ('AdditiveChi2Sampler', 'KNNImputer', 'KernelPCA', 'LabelPropagation', 'LabelSpreading', 'Leiden', 'LocalOutlierFactor', 'Louvain', 'NearestCentroid', 'OneClassSVM', 'PAGA', 'PageRank', 'PhenoGraph', 'PolynomialCountSketch', 'SVGP', 'SkewedChi2Sampler'),
     'statespace': ('ExtendedKalmanFilter', 'KalmanFilter', 'UnobservedComponents', 'UnobservedComponentsResults', 'UnscentedKalmanFilter'),
     'survx': ('AalenJohansenFitter', 'CauseSpecificCoxFitter', 'ExponentialAFTFitter', 'FineGrayFitter', 'LogLogisticAFTFitter', 'LogNormalAFTFitter', 'RandomSurvivalForest', 'WeibullAFTFitter'),
     'svm': ('LinearSVC', 'LinearSVR', 'OneClassSVM', 'SVC', 'SVR'),
-    'tanimoto_similarity': ('AdditiveChi2Sampler', 'KNNImputer', 'KernelPCA', 'LabelPropagation', 'LabelSpreading', 'Leiden', 'LocalOutlierFactor', 'Louvain', 'NearestCentroid', 'OneClassSVM', 'PAGA', 'PageRank', 'PhenoGraph', 'PolynomialCountSketch', 'SVGP', 'SkewedChi2Sampler'),
     'tokenizer': ('BpeTokenizer', 'BpeVocabularyTrainer', 'GPT2Tokenizer', 'TrainedBpeVocabulary'),
     'training': ('Adam', 'AdamW', 'ConstantLR', 'Generator', 'SGD', 'WarmupCosineLR', 'WarmupLinearLR'),
     'transformer': ('TransformerBlock', 'TransformerDecodeSession', 'TransformerState'),

@@ -737,7 +737,7 @@
 # LEFT: KNNImputer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "502775776291242484"
+.ml_schema_hash <- "11187059676762188"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, fold_pairs = 17L)
@@ -1104,7 +1104,7 @@
     model_file = TRUE),
   RFE = list(r_class = "mojolearn_rfe", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "ENSEMBLE",
     values = c(estimator = "estimator", n_features_to_select = "int|float|None", step = "int|float", verbose = "int", importance_getter = "str", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL, params = c(feature_importances = "bool")), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), decision_function = list(output = "rows", shape = "[n,k]"), score = list(output = "scalar", shape = NULL), transform = list(output = "rows", shape = "[n,k]"), fit_transform = list(output = "rows", shape = "[n,k]"), get_support = list(output = "result", shape = NULL, query = 0L, call = "result"), get_support_indices = list(output = "result", shape = NULL, query = 1L, call = "result"), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
+    methods = list(fit = list(output = "self", shape = NULL, params = c(feature_importances = "bool")), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), decision_function = list(output = "rows", shape = "[n,k]"), score = list(output = "scalar", shape = NULL), transform = list(output = "rows", shape = "[n,k]"), fit_transform = list(output = "rows", shape = "[n,k]", params = c(feature_importances = "bool")), get_support = list(output = "result", shape = NULL, query = 0L, call = "result"), get_support_indices = list(output = "result", shape = NULL, query = 1L, call = "result"), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
     attributes = c("n_features_in_", "n_features_", "support_", "ranking_", "estimator_", "numeric_mode_"),
     readings = c(estimator = "estimator"),
     model_file = TRUE),
@@ -12881,6 +12881,7 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "qini_auc_score" = list(arrays = c("y_true", "uplift", "treatment"), values = c(negative_effect = "bool", device = "str|None"), outputs = c(score = "scalar")),
   "check" = list(arrays = c("X", "fit"), values = c(estimator = "estimator|None", method = "str|None", fit_both = "bool", max_rows = "int|None", library = "str|None", result_class = "str|None"), outputs = c(value = "data"), lists = c("fit"), texts = list("value" = "json")),
   "recipe" = list(arrays = c("X", "y", "X_test"), values = c(model = "estimator", data = "dict|None", fit_params = "dict|None", method = "str|None", predict_on = "str|None", score = "bool", digest = "bool", parameters = "bool|list|None", path = "str|None"), outputs = c(value = "data"), texts = list("value" = "json")),
+  "verify_check_model" = list(arrays = c(), values = c(path = "str", inputs = "str|None", method = "str|None", estimator = "str|None", library = "str|None", sha256 = "str|None"), outputs = c(value = "data"), texts = list("value" = "json")),
   "chem.read_smiles" = list(arrays = c("smiles"), values = c(), outputs = c(n_molecules = "scalar", atom_ptr = "array", atomic_num = "data", formal_charge = "data", is_aromatic = "data", num_hs = "data", isotope = "data", bond_ptr = "array", bond_begin = "data", bond_end = "data", bond_type = "data")),
   "chem.morgan_fingerprint" = list(arrays = c("molecules", "atom_ptr", "atomic_num", "formal_charge", "is_aromatic", "num_hs", "isotope", "bond_ptr", "bond_begin", "bond_end", "bond_type"), values = c(radius = "int", fp_size = "int", count = "bool|int", include_chirality = "bool|int", include_redundant_environments = "bool|int", device = "str|None"), outputs = c(fingerprints = "array", counts = "array")),
   "chem.path_fingerprint" = list(arrays = c("molecules", "atom_ptr", "atomic_num", "formal_charge", "is_aromatic", "num_hs", "isotope", "bond_ptr", "bond_begin", "bond_end", "bond_type"), values = c(min_path = "int", max_path = "int", fp_size = "int", count = "bool|int", branched_paths = "bool|int", device = "str|None"), outputs = c(fingerprints = "array", counts = "array")),
@@ -13326,6 +13327,10 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "signal.lombscargle_false_alarm_probability" = list(arrays = c("power", "x", "dy"), values = c(fmax = "float", method = "str", normalization = "str", frequency_unit = "str"), outputs = c(false_alarm_probability = "array")),
   "signal.psd_array_multitaper" = list(arrays = c("x"), values = c(sfreq = "float", fmin = "float", fmax = "float", bandwidth = "float|None", adaptive = "bool", low_bias = "bool", normalization = "str", remove_dc = "bool", output = "str", n_jobs = "int|None", max_iter = "int", verbose = "bool|int|str|None"), outputs = c(psd = "array", spectra = "array", freqs = "array", weights = "array", warnings = "scalar")),
   "signal.multitaper_ftest" = list(arrays = c("x"), values = c(sfreq = "float", fmin = "float", fmax = "float", bandwidth = "float|None", low_bias = "bool", remove_dc = "bool"), outputs = c(f_statistic = "array", amplitude = "array", freqs = "array")),
+  "adapters.single_cell.single_cell_plan" = list(arrays = c(), values = c("function" = "str", arguments = "str", contents = "str", container = "str"), outputs = c(value = "data"), texts = list("value" = "json")),
+  "adapters.single_cell.name_positions" = list(arrays = c("mask"), values = c(index = "list", names = "list|None", missing_text = "str|None"), outputs = c(positions = "data")),
+  "adapters.single_cell.intersect_names" = list(arrays = c("counts"), values = c(names = "list"), outputs = c(keep = "data", starts = "data", subset = "data"), texts = list("keep" = "bool", "subset" = "bool")),
+  "adapters.single_cell.long_frame" = list(arrays = c("values", "bins"), values = c(), outputs = c(bins = "data", rows = "data", values = "data")),
   "mannwhitneyu" = list(arrays = c("x", "y"), values = c(use_continuity = "bool|int", alternative = "str", axis = "int|bool|None", method = "str|estimator", nan_policy = "str", keepdims = "bool|int", device = "str|None"), outputs = c(statistic = "data", pvalue = "data", zstatistic = "data")),
   "ranksums" = list(arrays = c("x", "y"), values = c(alternative = "str", axis = "int|bool|None", nan_policy = "str", keepdims = "bool|int", device = "str|None"), outputs = c(statistic = "data", pvalue = "data")),
   "wilcoxon" = list(arrays = c("x", "y"), values = c(zero_method = "str", correction = "bool|int", alternative = "str", method = "str|estimator", axis = "int|bool|None", nan_policy = "str", keepdims = "bool|int", device = "str|None"), outputs = c(statistic = "data", pvalue = "data", zstatistic = "data")),
@@ -13413,6 +13418,7 @@ portfolio <- new.env(parent = emptyenv())
 resample <- new.env(parent = emptyenv())
 models_safetensors <- new.env(parent = emptyenv())
 signal <- new.env(parent = emptyenv())
+adapters_single_cell <- new.env(parent = emptyenv())
 models_config <- new.env(parent = emptyenv())
 
 # Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -13618,6 +13624,9 @@ check <- function(estimator, X, ..., method = NULL, fit = NULL, fit_both = FALSE
 
 # Describe how a model is made, as a recipe that verify fits from scratch on every device and compares bit for bit: the estimator's class and parameters (random_state as the recipe's seed), the fit keywords, the data (a built-in generator, or X, y and X_test written beside path as an .npz named by its SHA-256) and what to compare (the fitted digest, the parameters, the predictions on stated rows, the score). Writes the recipe to path when given; returns it as JSON text.
 recipe <- function(model, X = NULL, y = NULL, ..., data = NULL, fit_params = NULL, X_test = NULL, method = "predict", predict_on = NULL, score = FALSE, digest = TRUE, parameters = FALSE, path = NULL) .ml_function_call("recipe", list(X = X, y = y, X_test = X_test), list(model = model, data = data, fit_params = fit_params, method = method, predict_on = predict_on, score = score, digest = digest, parameters = parameters, path = path)[c(!missing(model), !missing(data), !missing(fit_params), !missing(method), !missing(predict_on), !missing(score), !missing(digest), !missing(parameters), !missing(path))], list(...))
+
+# Check a saved model file on this machine: its bytes are hashed (SHA-256) and, given sha256 (the digest the file had when it was saved, for example the saver's model_sha256()), a file whose bytes differ is reported TAMPERED and nothing runs. Otherwise the file is loaded as its class, the rows of inputs (an .npy file, or an .npz file: its array X, else its first) are answered by method on this library and on the other column's library, and the two answers are compared bit for bit, as check() compares them. Returns the report as JSON text: the model (path, class, file SHA-256, model_sha256), the integrity, the check, the verdict (MATCH, MISMATCH, TAMPERED or NOT COMPARED), the lines the command prints and its exit code.
+verify_check_model <- function(path, ..., inputs = NULL, method = NULL, estimator = NULL, library = NULL, sha256 = NULL) .ml_function_call("verify_check_model", list(), list(path = path, inputs = inputs, method = method, estimator = estimator, library = library, sha256 = sha256)[c(!missing(path), !missing(inputs), !missing(method), !missing(estimator), !missing(library), !missing(sha256))], list(...))
 
 # Read SMILES strings into a batched molecular graph (the organic subset and bracket atoms; RDKit's bond type numbers).
 chem$read_smiles <- function(smiles, ...) .ml_function_call("chem.read_smiles", list(smiles = smiles), list(), list(...))
@@ -14958,6 +14967,18 @@ signal$psd_array_multitaper <- function(x, sfreq, fmin = 0.0, fmax = Inf, bandwi
 # Thomson's harmonic F-test for line components (sinusoids in coloured noise) from the multitaper spectra, with psd_array_multitaper's tapers and frequency range: at each frequency the F statistic (2 and 2K-2 degrees of freedom; large values mark a line) and the line's complex amplitude as (real, imaginary). Example: fstat, amp, freqs = multitaper_ftest(x, 1000.0, bandwidth=4.0).
 signal$multitaper_ftest <- function(x, sfreq, fmin = 0.0, fmax = Inf, bandwidth = NULL, low_bias = TRUE, remove_dc = TRUE, ...) .ml_function_call("signal.multitaper_ftest", list(x = x), list(sfreq = sfreq, fmin = fmin, fmax = fmax, bandwidth = bandwidth, low_bias = low_bias, remove_dc = remove_dc)[c(!missing(sfreq), !missing(fmin), !missing(fmax), !missing(bandwidth), !missing(low_bias), !missing(remove_dc))], list(...))
 
+# The plan of one call of a single-cell front-end function on a container (an AnnData or MuData object, a SingleCellExperiment), such as 'pp.pca' or 'tl.leiden', as JSON text: the public Mojolearn class or function to run and its method, its keywords, its positional inputs and the method's keywords (each a JSON value, an object the caller passed, or a read of the container: a matrix, an embedding, a graph, the codes of a categorical column, column positions found by name), and the slot and key where each result is written, all in the container's own slot and key names. The arguments use Scanpy's and Squidpy's names and defaults; every default, inherited neighbors parameter, input choice, refusal and output key is decided here.
+adapters_single_cell$single_cell_plan <- function(`function`, arguments, contents, ..., container) .ml_function_call("adapters.single_cell.single_cell_plan", list(), list(`function` = `function`, arguments = arguments, contents = contents, container = container)[c(!missing(`function`), !missing(arguments), !missing(contents), !missing(container))], list(...))
+
+# The positions of names in an index, as pandas' Index.get_indexer of a unique index: of each name given, else of the set entries of a 0 / 1 mask over the index, else every position. A name that is not in the index is refused with the words given.
+adapters_single_cell$name_positions <- function(index, ..., names = NULL, mask = NULL, missing_text = NULL) .ml_function_call("adapters.single_cell.name_positions", list(mask = mask), list(index = index, names = names, missing_text = missing_text)[c(!missing(index), !missing(names), !missing(missing_text))], list(...))
+
+# The names common to every list, as muon's pp.intersect_obs finds the cells present in every modality: the first list's names intersected with each next one's (pandas Index.intersection). Returns, for every name of every list in order, whether it is common; each list's first position; and whether each list's length differs from the number of common names.
+adapters_single_cell$intersect_names <- function(names, counts, ...) .ml_function_call("adapters.single_cell.intersect_names", list(counts = counts), list(names = names)[c(!missing(names))], list(...))
+
+# A (rows, bins) table as the three columns of a long data frame, as Squidpy stores Ripley's statistics: the bins repeated for every row, the row index repeated for every bin, and the values in row order.
+adapters_single_cell$long_frame <- function(values, bins, ...) .ml_function_call("adapters.single_cell.long_frame", list(values = values, bins = bins), list(), list(...))
+
 # Mann-Whitney U rank test of two independent samples (scipy.stats.mannwhitneyu); statistic float32, p-value float64.
 mannwhitneyu <- function(x, y, use_continuity = TRUE, alternative = "two-sided", axis = 0, method = "auto", ..., nan_policy = "propagate", keepdims = FALSE, device = NULL) .ml_function_call("mannwhitneyu", list(x = x, y = y), list(use_continuity = use_continuity, alternative = alternative, axis = axis, method = method, nan_policy = nan_policy, keepdims = keepdims, device = device)[c(!missing(use_continuity), !missing(alternative), !missing(axis), !missing(method), !missing(nan_policy), !missing(keepdims), !missing(device))], list(...))
 
@@ -15171,6 +15192,7 @@ lockEnvironment(portfolio, bindings = TRUE)
 lockEnvironment(resample, bindings = TRUE)
 lockEnvironment(models_safetensors, bindings = TRUE)
 lockEnvironment(signal, bindings = TRUE)
+lockEnvironment(adapters_single_cell, bindings = TRUE)
 lockEnvironment(models_config, bindings = TRUE)
 
 

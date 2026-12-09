@@ -210,7 +210,7 @@ use crate::runtime::{dict_of, output_reals, output_wholes, rows_of, tuple_of, tu
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 502775776291242484;
+pub const SCHEMA_HASH: i64 = 11187059676762188;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -16028,6 +16028,7 @@ impl RFE {
     }
 
     /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    /// [`Options::keyword`] passes a fit keyword of the estimator given as `estimator` (Python's **fit_params): the core forwards it and refuses an unknown name in that estimator's words.
     /// `fit_transform` of the Python class: `X`, `y`, `sample_weight` (optional) -> `F32[n,k]`.
     pub fn fit_transform<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_RFE__FIT_TRANSFORM.get()?, x.into(), Some(y.into()), None)
@@ -16035,7 +16036,10 @@ impl RFE {
 
     /// `fit_transform` of the Python class: `X`, `y`, `sample_weight` (optional) -> `F32[n,k]`.
     ///
-    /// With [`Options`]: the sample weights.
+    /// With [`Options`]: the sample weights, the method's keywords.
+    ///
+    /// Its keywords (through [`Options::keyword`]; the core checks them):
+    /// - `feature_importances` (bool, default `False`): A forest estimator's request to compute ``feature_importances_`` in the final fit.
     pub fn fit_transform_with<'a>(&mut self, x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> Result<Matrix<f32>> {
         self.inner.fit_rows(M_RFE__FIT_TRANSFORM.get()?, x.into(), Some(y.into()), Some(options))
     }
@@ -79088,9 +79092,9 @@ impl GaussianHMM {
         self.inner.attribute_matrix(c"means_")
     }
 
-    /// The covariance matrices (diagonal), hmmlearn's (K, D, D) form flattened to K rows of D*D, row-major (`[k,q]`, F64).
-    pub fn covars_(&self) -> Result<Matrix<f64>> {
-        self.inner.attribute_matrix(c"covars_")
+    /// The covariance matrix of each state (diagonal), hmmlearn's (n_components, n_features, n_features) form (`[k,d,d]`, F64).
+    pub fn covars_(&self) -> Result<NdArray> {
+        self.inner.attr_array(c"covars_")
     }
 
     /// The number of features the model emits (`scalar`, I64).
@@ -79315,22 +79319,22 @@ impl ParticleFilter {
         self.inner.fit_spec(M_PARTICLEFILTER__FILTER.get()?, x.into(), None, None)
     }
 
-    /// Estimate of the log-likelihood of each filter's data (a float in Python for one filter) (`[b]`, F64).
+    /// Estimate of the log-likelihood of each filter's data (a float for one filter) (`[s]`, F64).
     pub fn loglt_(&self) -> Result<Matrix<f64>> {
         self.inner.attribute_matrix(c"logLt_")
     }
 
-    /// The estimate after each step, one row per filter (`[b,t]`, F64).
+    /// The estimate after each step, one row per filter ((T,) for one filter) (`[s,t]`, F64).
     pub fn loglts_(&self) -> Result<Matrix<f64>> {
         self.inner.attribute_matrix(c"logLts_")
     }
 
-    /// Effective sample size of the weights each step's resampling decision used (`[b,t]`, F64).
+    /// Effective sample size of the weights each step's resampling decision used ((T,) for one filter) (`[s,t]`, F64).
     pub fn esss_(&self) -> Result<Matrix<f64>> {
         self.inner.attribute_matrix(c"ESSs_")
     }
 
-    /// 1 where the filter resampled (`[b,t]`, I64).
+    /// 1 where the filter resampled ((T,) for one filter) (`[s,t]`, I64).
     pub fn rs_flags_(&self) -> Result<Matrix<i64>> {
         self.inner.attribute_matrix(c"rs_flags_")
     }
@@ -79350,7 +79354,7 @@ impl ParticleFilter {
         self.inner.attribute_matrix(c"X_")
     }
 
-    /// Their log-weights, normalized so that their exponentials sum to one, one row per filter (`[b,n]`, F64).
+    /// Their log-weights, normalized so that their exponentials sum to one, one row per filter ((N,) for one filter) (`[s,n]`, F64).
     pub fn lw_(&self) -> Result<Matrix<f64>> {
         self.inner.attribute_matrix(c"lw_")
     }

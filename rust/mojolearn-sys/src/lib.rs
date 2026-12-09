@@ -994,7 +994,7 @@ pub const MOJOLEARN_VERIFY_OUTCOME_UNSTABLE: i64 = 5;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 435;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 502775776291242484;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 11187059676762188;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -1061,6 +1061,8 @@ pub const MOJOLEARN_NOTICE_CATEGORY_DEPRECATION: i64 = 5;
 pub const MOJOLEARN_NOTICE_CATEGORY_COMPLEX: i64 = 6;
 /// `#define MOJOLEARN_NOTICE_CATEGORY_NUMERIC_SPEED` of the header.
 pub const MOJOLEARN_NOTICE_CATEGORY_NUMERIC_SPEED: i64 = 7;
+/// `#define MOJOLEARN_NOTICE_CATEGORY_FIT_FAILED` of the header.
+pub const MOJOLEARN_NOTICE_CATEGORY_FIT_FAILED: i64 = 8;
 /// `#define MOJOLEARN_EST_IVFPQINDEX` of the header.
 pub const MOJOLEARN_EST_IVFPQINDEX: &CStr = c"IVFPQIndex";
 /// `#define MOJOLEARN_EST_IVFPQINDEX_FAMILY` of the header.
@@ -6967,8 +6969,8 @@ extern "C" {
     /// the length alone), *length its length in bytes without the NUL and *category its class
     /// (MOJOLEARN_NOTICE_CATEGORY_USER 1 UserWarning, _RUNTIME 2 RuntimeWarning, _UNDEFINED_METRIC 3
     /// UndefinedMetricWarning, ABI 15 _DATA_CONVERSION 4 DataConversionWarning, _DEPRECATION 5 DeprecationWarning,
-    /// _COMPLEX 6 numpy's ComplexWarning, _NUMERIC_SPEED 7 NumericProfileSpeedWarning: mojolearn_estimators.h). Every
-    /// pointer may be NULL.
+    /// _COMPLEX 6 numpy's ComplexWarning, _NUMERIC_SPEED 7 NumericProfileSpeedWarning, _FIT_FAILED 8 scikit-learn's
+    /// FitFailedWarning: mojolearn_estimators.h). Every pointer may be NULL.
     pub fn mojolearn_estimator_notice(family: i64, state: i64, index: i64, buf: *mut c_char, cap: i64, length: *mut i64, category: *mut i64, count: *mut i64) -> i64;
     /// The number of functions the library describes, and the public path of function `index` ("metrics.r2_score"; a
     /// top-level function its name) into buf (NUL-terminated, at most cap-1 bytes), *length its full length.

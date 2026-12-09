@@ -4,7 +4,7 @@
 # row-major, refusal texts; doubles as hexadecimal constants, read back to the same bits);
 # test-function-conformance.R replays them.
 function_conformance <- list(
-  schema_hash = "502775776291242484",
+  schema_hash = "11187059676762188",
   functions = list(
     list(path = "refine", skip = NULL, unknown_keyword = "TypeError: refine() got an unexpected keyword argument 'bogus'", refusal = list(param = "metric", value = "inner_product", text = "mojolearn refine: metric must be 'sqeuclidean' or 'euclidean' (inner product is not implemented), got 'inner_product'"),
          required_arrays = 3L, owes_case = FALSE, twice = TRUE,
@@ -660,6 +660,10 @@ function_conformance <- list(
            arrays = list(),
            expect = list(),
            refusal = "TypeError: recipe: model is a Mojolearn estimator (a state handle of this library)"))),
+    list(path = "verify_check_model", skip = NULL, unknown_keyword = "TypeError: verify_check_model() got an unexpected keyword argument 'bogus'", refusal = list(param = "path", value = NULL, text = "TypeError: verify_check_model: path is the path of a saved model (str)"),
+         required_arrays = 0L, owes_case = TRUE, twice = FALSE,
+         cases = list(
+)),
     list(path = "chem.read_smiles", skip = NULL, unknown_keyword = "TypeError: read_smiles() got an unexpected keyword argument 'bogus'", refusal = NULL,
          required_arrays = 1L, owes_case = FALSE, twice = TRUE,
          cases = list(
@@ -5480,6 +5484,22 @@ function_conformance <- list(
            arrays = list("x" = matrix(c(0, 0x1.0cccccccccccdp+0, 0x1.999999999999ap-4, -0x1.b333333333333p-1, 0x1.999999999999ap-3, 0x1.4000000000000p+0, 0x1.3333333333333p-2, -0x1.4cccccccccccdp-1, 0x1.999999999999ap-2, 0x1.7333333333333p+0, 0x1.0000000000000p-1, -0x1.ccccccccccccdp-2, 0x1.3333333333333p-1, 0x1.a666666666666p+0, 0x1.6666666666666p-1, -0x1.0000000000000p-2, 0x1.999999999999ap-1, 0x1.d99999999999ap+0, 0x1.ccccccccccccdp-1, -0x1.999999999999ap-5, 0x1.0000000000000p+0, 0x1.0666666666666p+1, 0x1.199999999999ap+0, 0x1.3333333333333p-3, 0x1.3333333333333p+0, 0x1.2000000000000p+1, 0x1.4cccccccccccdp+0, 0x1.6666666666666p-2, 0x1.6666666666666p+0, 0x1.399999999999ap+1, 0x1.8000000000000p+0, 0x1.199999999999ap-1), nrow = 1L, ncol = 32L, byrow = TRUE)),
            expect = list(),
            refusal = NULL))),
+    list(path = "adapters.single_cell.single_cell_plan", skip = NULL, unknown_keyword = "TypeError: single_cell_plan() got an unexpected keyword argument 'bogus'", refusal = list(param = "function", value = 3L, text = "TypeError: single_cell_plan: function must be a str, got 3"),
+         required_arrays = 0L, owes_case = TRUE, twice = TRUE,
+         cases = list(
+)),
+    list(path = "adapters.single_cell.name_positions", skip = NULL, unknown_keyword = "TypeError: name_positions() got an unexpected keyword argument 'bogus'", refusal = list(param = "index", value = 3L, text = "TypeError: name_positions: index must be a list of str, got 3"),
+         required_arrays = 0L, owes_case = TRUE, twice = TRUE,
+         cases = list(
+)),
+    list(path = "adapters.single_cell.intersect_names", skip = NULL, unknown_keyword = "TypeError: intersect_names() got an unexpected keyword argument 'bogus'", refusal = list(param = "names", value = 3L, text = "TypeError: intersect_names: names must be a list of str, got 3"),
+         required_arrays = 1L, owes_case = TRUE, twice = TRUE,
+         cases = list(
+)),
+    list(path = "adapters.single_cell.long_frame", skip = NULL, unknown_keyword = "TypeError: long_frame() got an unexpected keyword argument 'bogus'", refusal = NULL,
+         required_arrays = 2L, owes_case = TRUE, twice = TRUE,
+         cases = list(
+)),
     list(path = "mannwhitneyu", skip = NULL, unknown_keyword = "TypeError: mannwhitneyu() got an unexpected keyword argument 'bogus'", refusal = list(param = "alternative", value = "sideways", text = "ValueError: mannwhitneyu: `alternative` must be one of {'two-sided', 'less', 'greater'}."),
          required_arrays = 2L, owes_case = FALSE, twice = TRUE,
          cases = list(

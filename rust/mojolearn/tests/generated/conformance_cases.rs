@@ -132,7 +132,7 @@ pub struct FunctionCase {
     pub cases: &'static [FnCase],
 }
 
-pub const SCHEMA_HASH: i64 = 502775776291242484;
+pub const SCHEMA_HASH: i64 = 11187059676762188;
 
 pub static FIXTURES: &[Fixture] = &[
     Fixture {
@@ -4894,6 +4894,16 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         cases: &[
             FnCase { source: "core/schema/functions/check.json model kind text (a value that is not a state handle)", values: &[("model", CaseValue::Str("Ridge"))], arrays: &[], expect: &[], refusal: Some("TypeError: recipe: model is a Mojolearn estimator (a state handle of this library)") },
         ],
+    },
+    FunctionCase {
+        path: "verify_check_model",
+        skip: None,
+        unknown_keyword: "TypeError: verify_check_model() got an unexpected keyword argument 'bogus'",
+        required_arrays: 0,
+        owes_case: true,
+        refusal: Some(Refusal { param: "path", value: CaseValue::None, stage: "construct", text: "TypeError: verify_check_model: path is the path of a saved model (str)" }),
+        twice: false,
+        cases: &[],
     },
     FunctionCase {
         path: "chem.read_smiles",
@@ -10441,6 +10451,46 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         cases: &[
             FnCase { source: "lane VERIFY-COVER: the psd_array_multitaper case's signal", values: &[("sfreq", CaseValue::Float(100.0))], arrays: &[FnArray { key: "x", dtype: "F32", rows: 1, cols: 32, data: &[0.0, 1.05, 0.1, -0.85, 0.2, 1.25, 0.3, -0.65, 0.4, 1.45, 0.5, -0.45, 0.6, 1.65, 0.7, -0.25, 0.8, 1.85, 0.9, -0.05, 1.0, 2.05, 1.1, 0.15, 1.2, 2.25, 1.3, 0.35, 1.4, 2.45, 1.5, 0.55], texts: &[], shape: &[] }], expect: &[], refusal: None },
         ],
+    },
+    FunctionCase {
+        path: "adapters.single_cell.single_cell_plan",
+        skip: None,
+        unknown_keyword: "TypeError: single_cell_plan() got an unexpected keyword argument 'bogus'",
+        required_arrays: 0,
+        owes_case: true,
+        refusal: Some(Refusal { param: "function", value: CaseValue::Int(3), stage: "", text: "TypeError: single_cell_plan: function must be a str, got 3" }),
+        twice: true,
+        cases: &[],
+    },
+    FunctionCase {
+        path: "adapters.single_cell.name_positions",
+        skip: None,
+        unknown_keyword: "TypeError: name_positions() got an unexpected keyword argument 'bogus'",
+        required_arrays: 0,
+        owes_case: true,
+        refusal: Some(Refusal { param: "index", value: CaseValue::Int(3), stage: "", text: "TypeError: name_positions: index must be a list of str, got 3" }),
+        twice: true,
+        cases: &[],
+    },
+    FunctionCase {
+        path: "adapters.single_cell.intersect_names",
+        skip: None,
+        unknown_keyword: "TypeError: intersect_names() got an unexpected keyword argument 'bogus'",
+        required_arrays: 1,
+        owes_case: true,
+        refusal: Some(Refusal { param: "names", value: CaseValue::Int(3), stage: "", text: "TypeError: intersect_names: names must be a list of str, got 3" }),
+        twice: true,
+        cases: &[],
+    },
+    FunctionCase {
+        path: "adapters.single_cell.long_frame",
+        skip: None,
+        unknown_keyword: "TypeError: long_frame() got an unexpected keyword argument 'bogus'",
+        required_arrays: 2,
+        owes_case: true,
+        refusal: None,
+        twice: true,
+        cases: &[],
     },
     FunctionCase {
         path: "mannwhitneyu",
