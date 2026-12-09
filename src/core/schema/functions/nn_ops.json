@@ -22,7 +22,7 @@
         {"on": 0, "method": "capture", "values": [{"key": "inputs", "ref": "g_bx"}, {"key": "inputs", "ref": "g_gy"}, {"key": "outputs", "ref": "g_gx"}], "as": "g_b"}
       ], "values": [{"key": "forward", "ref": "g_f"}, {"key": "backward", "ref": "g_b"}, {"key": "saved", "kind": "int", "integer": 1}, {"key": "outputs", "kind": "int", "integer": 1}, {"key": "raise_exception", "kind": "bool", "integer": 0}], "arrays": [{"key": "inputs", "dtype": "F32", "rows": 2, "cols": 2, "shape": [2, 2], "data": [0.5, -0.25, 0.75, 1.0]}], "digest": "result"}},
       "arrays": [
-        {"name": "inputs", "role": "input", "dtypes": ["F32", "F64", "F16", "I32", "I64", "U8"], "shape": "[...]", "list": true, "any_rank": true, "pack": {"address": 0}, "doc": "One array per input of the forward program, of its captured rank (an integer array for an input made with Session.ids, which takes no gradient and is not checked)."}
+        {"name": "inputs", "role": "input", "dtypes": ["F32", "F64", "F16", "I32", "I64", "U8"], "shape": "[...]", "list": true, "python_list": true, "any_rank": true, "pack": {"address": 0}, "doc": "One array per input of the forward program, of its captured rank (an integer array for an input made with Session.ids, which takes no gradient and is not checked)."}
       ],
       "aux_counts": [{"address": 2, "count": {"int": 5}}],
       "params": [
