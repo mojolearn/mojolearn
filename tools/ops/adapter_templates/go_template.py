@@ -897,8 +897,16 @@ def method_go(t, m, var, call_options, record=None):
             labels += " Its dtype is the model's own (a *Matrix[float32], [float64] or [Float16])."
         per = "one row per row of X" if "x" in args else "one row per value of y"
         ylab = " y holds the labels to transform (numbers, or Labels)." if y is not None else ""
-        lines.append("// %s returns the Python method %s's output%s, %s.%s%s%s" % (
-            go, m["name"], on, per, ylab, labels, opts))
+        # lane adapter-split-key (plan.py SPLIT rule, one for every adapter; Go's return type is one Matrix): a split
+        # method keeps its one-Matrix form, which refuses a fit of several outputs naming <Method>Outputs (splitRefuse
+        # after the call: one sizing read), and gains <Method>Outputs, one Matrix per output
+        sb = plan.split_by_attribute(m)
+        if sb and not rt.startswith("*Matrix["):
+            raise ValueError("go_template: %s.%s is cut per output (split_by_attribute) but answers %s, not a Matrix"
+                             % (t, m["name"], rt))
+        split = go + "Outputs" if sb else None
+        lines.append("// %s returns the Python method %s's output%s, %s.%s%s%s%s" % (
+            go, m["name"], on, per, ylab, labels, opts, (" " + plan.split_doc(sb, split, "whole")) if sb else ""))
         lines.append("func (e *%s) %s(%sopts ...CallOption) (%s, error) {" % (t, go, formals, rt))
         if rt == "Array":
             lines.append("\treturn e.base().call(%s, %s, %s, opts)" % (var, x_arg, y_arg))
@@ -907,26 +915,29 @@ def method_go(t, m, var, call_options, record=None):
             lines.append("\tif err != nil {")
             lines.append("\t\treturn nil, err")
             lines.append("\t}")
+            if sb:
+                lines.append("\tif err := e.base().splitRefuse(%s, %s); err != nil {" % (
+                    go_str(sb), go_str(plan.split_refusal(t, m["name"], split))))
+                lines.append("\t\treturn nil, err")
+                lines.append("\t}")
             lines.append("\treturn out.(%s), nil" % rt)
         lines.append("}")
-        sb = m.get("split_by_attribute")
-        if sb and rt.startswith("*Matrix["):
-            # lane adapter-split-key (plan.split_by_attribute): Python's list of one (n, k_j) array per output, k_j
-            # read from the core (runtime.go splitCounts / splitColumns); the whole-matrix method above is unchanged
+        if sb:
+            # the per-output form (plan.py SPLIT rule): a Go Matrix is row-major with no stride, so each part is one
+            # copy of its columns (runtime.go splitColumns)
             lines.append("")
-            lines.append("// %sOutputs returns %s's output as one Matrix per output of the fit (Python's list of "
-                         "arrays; a one-output fit: one part, the whole output), the column counts read from the "
-                         "core (%s)." % (go, go, sb["attribute"]))
-            lines.append("func (e *%s) %sOutputs(%sopts ...CallOption) ([]%s, error) {" % (t, go, formals, rt))
-            lines.append("\twhole, err := e.%s(%sopts...)" % (go, "".join(a + ", " for a in args)))
+            lines.append("// %s returns the Python method %s's output%s as one Matrix per output of the fit. %s" % (
+                split, m["name"], on, plan.split_doc(sb, None, "parts")))
+            lines.append("func (e *%s) %s(%sopts ...CallOption) ([]%s, error) {" % (t, split, formals, rt))
+            lines.append("\tout, err := e.base().call(%s, %s, %s, opts)" % (var, x_arg, y_arg))
             lines.append("\tif err != nil {")
             lines.append("\t\treturn nil, err")
             lines.append("\t}")
-            lines.append("\tks, err := e.base().splitCounts(%s, %d)" % (go_str(sb["attribute"]), sb["word"]))
+            lines.append("\tks, err := e.base().splitCounts(%s)" % go_str(sb))
             lines.append("\tif err != nil {")
             lines.append("\t\treturn nil, err")
             lines.append("\t}")
-            lines.append("\treturn splitColumns(whole, ks)")
+            lines.append("\treturn splitColumns(out.(%s), ks, %s)" % (rt, go_str(sb)))
             lines.append("}")
     lines.append("")
     return lines
@@ -2212,6 +2223,10 @@ def split_cases_go(conformance, by_name):
                 "\t\tif err := m.Fit(x, y); err != nil {", "\t\t\tt.Fatalf(\"fit on %d outputs: %%v\", err)" % k, "\t\t}",
                 "\t\tparts, err := m.%s(x)" % fn,
                 "\t\tif err != nil {", "\t\t\tt.Fatalf(\"%s: %%v\", err)" % fn, "\t\t}",
+                # (the SPLIT rule: the one-Matrix form refuses a fit of several outputs, naming this method)
+                "\t\tif _, err := m.%s(x); err == nil {" % go_method_name(m),
+                "\t\t\tt.Errorf(\"%s answered a fit of %d outputs; want a refusal naming %s\")" % (go_method_name(m), k, fn),
+                "\t\t}",
                 "\t\tif len(parts) != len(counts) {",
                 "\t\t\tt.Fatalf(\"%d parts, want %d\", len(parts), len(counts))",
                 "\t\t}",
