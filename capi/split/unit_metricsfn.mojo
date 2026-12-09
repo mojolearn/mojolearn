@@ -14,6 +14,30 @@ from core.function_rows_f1 import fn_f1_route_serves, fn_f1_route
 from core.function_rows_f2a import fn_f2a_route_serves, fn_f2a_route
 from core.function_rows_f8 import fn_f8_route_serves, fn_f8_route
 from core.function_rows_misca import fn_misca_route_serves, fn_misca_route
+# the host door's composed score (core/seam_metrics.mojo, seams-a: SPLIT_OP_SEAM ids 33-36), answered directly
+from core.split_unit import SPLIT_OP_SEAM
+from core.seam_ids_a import SEAM_SCORE_ACCURACY, SEAM_SCORE_ACCURACY_WEIGHTED, SEAM_SCORE_R2, SEAM_SCORE_R2_WEIGHTED
+from core.member_score import (
+    member_score_accuracy, member_score_accuracy_weighted, member_score_r2, member_score_r2_weighted,
+)
+
+
+def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
+    """One score of the host door (once per score call; the metric's own loop runs inside it)."""
+    var seam = split_int(pp, np, 0)
+    var value = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
+    if seam == SEAM_SCORE_ACCURACY:
+        value[] = member_score_accuracy(split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3))
+    elif seam == SEAM_SCORE_ACCURACY_WEIGHTED:
+        value[] = member_score_accuracy_weighted(split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3),
+            split_int(pp, np, 4), split_int(pp, np, 5))
+    elif seam == SEAM_SCORE_R2:
+        value[] = member_score_r2(split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3))
+    elif seam == SEAM_SCORE_R2_WEIGHTED:
+        value[] = member_score_r2_weighted(split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3),
+            split_int(pp, np, 4), split_int(pp, np, 5))
+    else:
+        raise split_not_here("metricsfn", "seam " + String(seam))
 
 
 def _function_route(table_at: Int, route_at: Int) raises:
@@ -38,6 +62,8 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
     elif operation == SPLIT_OP_FN_ROUTE:
         _function_route(split_int(aa, na, 0), split_int(aa, na, 1))
         split_put_result(result, 1)
+    elif operation == SPLIT_OP_SEAM:
+        _seam(aa, na, pp, np)
     else:
         raise split_not_here("metricsfn", "operation " + String(operation) + " (it holds no member family)")
 

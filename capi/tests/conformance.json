@@ -14429,7 +14429,8 @@
             "intermediate": 16,
             "n_heads": 2,
             "n_kv_heads": 2,
-            "head_dim": 4
+            "head_dim": 4,
+            "gate_proj.weight": 1
           }
         }
       },
@@ -14498,7 +14499,8 @@
           "method": "decode",
           "input": "x",
           "keywords": []
-        }
+        },
+        "batch": false
       },
       "skip": "own_smoke"
     },
@@ -14566,7 +14568,8 @@
           "method": "decode",
           "input": "x",
           "keywords": []
-        }
+        },
+        "batch": false
       },
       "skip": "own_smoke"
     },
@@ -14634,7 +14637,8 @@
           "method": "decode",
           "input": "x",
           "keywords": []
-        }
+        },
+        "batch": false
       },
       "skip": "own_smoke"
     },
@@ -14686,7 +14690,8 @@
                 "intermediate": 16,
                 "n_heads": 2,
                 "n_kv_heads": 2,
-                "head_dim": 4
+                "head_dim": 4,
+                "gate_proj.weight": 1
               }
             }
           },
@@ -14710,7 +14715,8 @@
           "method": "decode",
           "input": "x",
           "keywords": []
-        }
+        },
+        "batch": false
       },
       "skip": "own_smoke"
     },
@@ -14750,6 +14756,15 @@
           "keywords": [],
           "then_digest": "state"
         },
+        "arrays": {
+          "method": "load_state_dict",
+          "fill": "nn3_ramp",
+          "words": {
+            "d_model": 8,
+            "d_inner": 16,
+            "dt_rank": 1
+          }
+        },
         "refs_call": {
           "state": {
             "call_make": {
@@ -14760,7 +14775,8 @@
               }
             }
           }
-        }
+        },
+        "batch": false
       },
       "skip": "own_smoke"
     },
@@ -14801,6 +14817,16 @@
           "keywords": [],
           "then_digest": "state"
         },
+        "arrays": {
+          "method": "load_state_dict",
+          "fill": "nn3_ramp",
+          "words": {
+            "d_model": 32,
+            "d_inner": 64,
+            "nheads": 1,
+            "conv_dim": 320
+          }
+        },
         "refs_call": {
           "state": {
             "call_make": {
@@ -14811,7 +14837,8 @@
               }
             }
           }
-        }
+        },
+        "batch": false
       },
       "skip": "own_smoke"
     },
@@ -14852,6 +14879,16 @@
           "keywords": [],
           "then_digest": "state"
         },
+        "arrays": {
+          "method": "load_state_dict",
+          "fill": "nn3_ramp",
+          "words": {
+            "d_model": 32,
+            "d_inner": 64,
+            "nheads": 1,
+            "d_in_proj": 419
+          }
+        },
         "refs_call": {
           "state": {
             "call_make": {
@@ -14862,7 +14899,8 @@
               }
             }
           }
-        }
+        },
+        "batch": false
       },
       "skip": "own_smoke"
     },
@@ -14876,7 +14914,13 @@
         "fit_form": "xy",
         "before_fit": false,
         "gpu_only": false,
-        "construct": [],
+        "construct": [
+          {
+            "param": "n_heads",
+            "kind": "int",
+            "value": 2
+          }
+        ],
         "refs": [],
         "makes": [
           {
@@ -14897,7 +14941,8 @@
                 "intermediate": 16,
                 "n_heads": 2,
                 "n_kv_heads": 2,
-                "head_dim": 4
+                "head_dim": 4,
+                "gate_proj.weight": 1
               }
             }
           }
@@ -14910,6 +14955,18 @@
           "keywords": [],
           "then_digest": "state"
         },
+        "arrays": {
+          "method": "load_state_dict",
+          "fill": "nn3_ramp",
+          "words": {
+            "d_model": 8,
+            "intermediate": 16,
+            "n_heads": 2,
+            "n_kv_heads": 2,
+            "head_dim": 4,
+            "gate_proj.weight": 1
+          }
+        },
         "refs_call": {
           "state": {
             "call_make": {
@@ -14921,7 +14978,8 @@
               }
             }
           }
-        }
+        },
+        "batch": false
       },
       "skip": "own_smoke"
     },
@@ -16530,7 +16588,7 @@
             ]
           },
           {
-            "method": "state_dict",
+            "method": "state_items",
             "digest": true
           }
         ]
@@ -17747,7 +17805,7 @@
           {
             "param": "record",
             "kind": "bool",
-            "value": true
+            "value": false
           }
         ],
         "refs": [],
@@ -17796,13 +17854,6 @@
                 ]
               }
             ],
-            "values": [
-              {
-                "key": "requires_grad",
-                "kind": "bool",
-                "integer": 1
-              }
-            ],
             "as": "$w"
           },
           {
@@ -17818,13 +17869,6 @@
                 "data": [
                   0.0
                 ]
-              }
-            ],
-            "values": [
-              {
-                "key": "requires_grad",
-                "kind": "bool",
-                "integer": 1
               }
             ],
             "as": "$b"
@@ -17983,7 +18027,7 @@
           {
             "param": "record",
             "kind": "bool",
-            "value": true
+            "value": false
           }
         ],
         "refs": [],
@@ -18032,13 +18076,6 @@
                 ]
               }
             ],
-            "values": [
-              {
-                "key": "requires_grad",
-                "kind": "bool",
-                "integer": 1
-              }
-            ],
             "as": "$w"
           },
           {
@@ -18054,13 +18091,6 @@
                 "data": [
                   0.0
                 ]
-              }
-            ],
-            "values": [
-              {
-                "key": "requires_grad",
-                "kind": "bool",
-                "integer": 1
               }
             ],
             "as": "$b"
@@ -24531,7 +24561,7 @@
           {
             "param": "record",
             "kind": "bool",
-            "value": true
+            "value": false
           }
         ],
         "refs": [],
@@ -24750,7 +24780,7 @@
           {
             "param": "record",
             "kind": "bool",
-            "value": true
+            "value": false
           }
         ],
         "refs": [],
@@ -25032,7 +25062,7 @@
           {
             "param": "record",
             "kind": "bool",
-            "value": true
+            "value": false
           }
         ],
         "refs": [],
@@ -25333,7 +25363,7 @@
           {
             "param": "record",
             "kind": "bool",
-            "value": true
+            "value": false
           }
         ],
         "refs": [],
@@ -25649,7 +25679,7 @@
           {
             "param": "record",
             "kind": "bool",
-            "value": true
+            "value": false
           }
         ],
         "refs": [],
@@ -25984,7 +26014,7 @@
           {
             "param": "record",
             "kind": "bool",
-            "value": true
+            "value": false
           }
         ],
         "refs": [],
@@ -26256,7 +26286,7 @@
           {
             "param": "record",
             "kind": "bool",
-            "value": true
+            "value": false
           }
         ],
         "refs": [],
@@ -26975,7 +27005,7 @@
           {
             "param": "record",
             "kind": "bool",
-            "value": true
+            "value": false
           }
         ],
         "refs": [],
@@ -27861,7 +27891,7 @@
           {
             "param": "record",
             "kind": "bool",
-            "value": true
+            "value": false
           }
         ],
         "refs": [],
@@ -28032,7 +28062,7 @@
           {
             "param": "record",
             "kind": "bool",
-            "value": true
+            "value": false
           }
         ],
         "refs": [],
@@ -28214,7 +28244,7 @@
           {
             "param": "record",
             "kind": "bool",
-            "value": true
+            "value": false
           }
         ],
         "refs": [],
@@ -28534,7 +28564,7 @@
           {
             "param": "record",
             "kind": "bool",
-            "value": true
+            "value": false
           }
         ],
         "refs": [],
@@ -28793,7 +28823,7 @@
           {
             "param": "record",
             "kind": "bool",
-            "value": true
+            "value": false
           }
         ],
         "refs": [],
@@ -29045,7 +29075,7 @@
           {
             "param": "record",
             "kind": "bool",
-            "value": true
+            "value": false
           }
         ],
         "refs": [],
@@ -29357,7 +29387,7 @@
           {
             "param": "record",
             "kind": "bool",
-            "value": true
+            "value": false
           }
         ],
         "refs": [],
@@ -29688,7 +29718,7 @@
           {
             "param": "record",
             "kind": "bool",
-            "value": true
+            "value": false
           }
         ],
         "refs": [],
@@ -30034,7 +30064,7 @@
           {
             "param": "record",
             "kind": "bool",
-            "value": true
+            "value": false
           }
         ],
         "refs": [],
@@ -30399,7 +30429,7 @@
           {
             "param": "record",
             "kind": "bool",
-            "value": true
+            "value": false
           }
         ],
         "refs": [],
@@ -32046,7 +32076,7 @@
           {
             "param": "record",
             "kind": "bool",
-            "value": true
+            "value": false
           }
         ],
         "refs": [],
@@ -32068,13 +32098,6 @@
                 "data": [
                   2.0
                 ]
-              }
-            ],
-            "values": [
-              {
-                "key": "requires_grad",
-                "kind": "bool",
-                "integer": 1
               }
             ],
             "as": "$w"
@@ -32238,7 +32261,7 @@
           {
             "param": "record",
             "kind": "bool",
-            "value": true
+            "value": false
           }
         ],
         "refs": [],
@@ -32260,13 +32283,6 @@
                 "data": [
                   2.0
                 ]
-              }
-            ],
-            "values": [
-              {
-                "key": "requires_grad",
-                "kind": "bool",
-                "integer": 1
               }
             ],
             "as": "$w"
@@ -32706,7 +32722,7 @@
           {
             "param": "record",
             "kind": "bool",
-            "value": true
+            "value": false
           }
         ],
         "refs": [],
@@ -32911,7 +32927,7 @@
           {
             "param": "record",
             "kind": "bool",
-            "value": true
+            "value": false
           }
         ],
         "refs": [],
@@ -33358,7 +33374,8 @@
                 "key": "x",
                 "dtype": "F32",
                 "shape": [
-                  2
+                  2,
+                  1
                 ],
                 "data": [
                   1.0,
@@ -33410,7 +33427,8 @@
                 "key": "shape",
                 "kind": "numbers",
                 "tuple": [
-                  2
+                  2,
+                  1
                 ]
               },
               {
@@ -38320,7 +38338,7 @@
           {
             "param": "record",
             "kind": "bool",
-            "value": true
+            "value": false
           }
         ],
         "refs": [],
@@ -38359,13 +38377,6 @@
                 "data": [
                   2.0
                 ]
-              }
-            ],
-            "values": [
-              {
-                "key": "requires_grad",
-                "kind": "bool",
-                "integer": 1
               }
             ],
             "as": "$w"
@@ -38548,7 +38559,7 @@
           {
             "param": "record",
             "kind": "bool",
-            "value": true
+            "value": false
           }
         ],
         "refs": [],
@@ -38587,13 +38598,6 @@
                 "data": [
                   2.0
                 ]
-              }
-            ],
-            "values": [
-              {
-                "key": "requires_grad",
-                "kind": "bool",
-                "integer": 1
               }
             ],
             "as": "$w"
@@ -39009,7 +39013,7 @@
         "fit_keywords": [],
         "call": {
           "method": "score",
-          "input": "x",
+          "input": "xy",
           "keywords": []
         }
       }
@@ -39456,6 +39460,9 @@
             ]
           },
           {
+            "method": "flatten"
+          },
+          {
             "method": "linear",
             "values": [
               {
@@ -39682,12 +39689,12 @@
         ],
         "makes": [
           {
-            "estimator": "NearestNeighbors",
+            "estimator": "RadiusNeighbors",
             "construct": [
               {
-                "param": "n_neighbors",
-                "kind": "int",
-                "value": 2
+                "param": "radius",
+                "kind": "float",
+                "value": 1.0
               }
             ],
             "refs": [],
@@ -64389,7 +64396,8 @@
             "intermediate": 16,
             "n_heads": 2,
             "n_kv_heads": 2,
-            "head_dim": 4
+            "head_dim": 4,
+            "gate_proj.weight": 1
           }
         }
       }
@@ -84104,7 +84112,8 @@
                 "intermediate": 16,
                 "n_heads": 2,
                 "n_kv_heads": 2,
-                "head_dim": 4
+                "head_dim": 4,
+                "gate_proj.weight": 1
               }
             }
           },
@@ -84230,7 +84239,8 @@
                 "intermediate": 16,
                 "n_heads": 2,
                 "n_kv_heads": 2,
-                "head_dim": 4
+                "head_dim": 4,
+                "gate_proj.weight": 1
               }
             }
           },
@@ -104615,7 +104625,7 @@
             ]
           },
           {
-            "method": "state_dict",
+            "method": "state_items",
             "digest": true
           }
         ]
@@ -106350,7 +106360,8 @@
             "intermediate": 16,
             "n_heads": 2,
             "n_kv_heads": 2,
-            "head_dim": 4
+            "head_dim": 4,
+            "gate_proj.weight": 1
           }
         }
       }
@@ -127434,7 +127445,7 @@
             ]
           },
           {
-            "method": "state_dict",
+            "method": "state_items",
             "digest": true
           }
         ]
@@ -127573,7 +127584,7 @@
             ]
           },
           {
-            "method": "state_dict",
+            "method": "state_items",
             "digest": true
           }
         ]
@@ -127661,7 +127672,7 @@
             ]
           },
           {
-            "method": "state_dict",
+            "method": "state_items",
             "digest": true
           }
         ]
@@ -146640,12 +146651,25 @@
           }
         ],
         "refs": [],
-        "makes": [],
+        "makes": [
+          {
+            "estimator": "Session",
+            "construct": [
+              {
+                "param": "record",
+                "kind": "bool",
+                "value": false
+              }
+            ],
+            "refs": []
+          }
+        ],
         "grid": [],
         "fit_keywords": [],
         "call": null,
         "calls": [
           {
+            "on": 0,
             "method": "full",
             "values": [
               {
@@ -146665,6 +146689,7 @@
             "as": "$h"
           },
           {
+            "on": 0,
             "method": "full",
             "values": [
               {
@@ -146684,6 +146709,7 @@
             "as": "$c"
           },
           {
+            "on": 0,
             "method": "full",
             "values": [
               {
@@ -146701,6 +146727,225 @@
               }
             ],
             "as": "$xt"
+          },
+          {
+            "on": 0,
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "fill": "ramp",
+                "shape": [
+                  3,
+                  5
+                ]
+              }
+            ],
+            "as": "$cw"
+          },
+          {
+            "on": 0,
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "fill": "ramp",
+                "shape": [
+                  5,
+                  5
+                ]
+              }
+            ],
+            "as": "$cu"
+          },
+          {
+            "on": 0,
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "fill": "ramp",
+                "shape": [
+                  1,
+                  5
+                ]
+              }
+            ],
+            "as": "$cb"
+          },
+          {
+            "on": 0,
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "fill": "ramp",
+                "shape": [
+                  5,
+                  2
+                ]
+              }
+            ],
+            "as": "$cv"
+          },
+          {
+            "on": 0,
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$xt"
+              },
+              {
+                "key": "b",
+                "ref": "$cw"
+              }
+            ],
+            "as": "$xw"
+          },
+          {
+            "on": 0,
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$h"
+              },
+              {
+                "key": "b",
+                "ref": "$cu"
+              }
+            ],
+            "as": "$hu"
+          },
+          {
+            "on": 0,
+            "method": "add",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$xw"
+              },
+              {
+                "key": "b",
+                "ref": "$hu"
+              }
+            ],
+            "as": "$s1"
+          },
+          {
+            "on": 0,
+            "method": "add",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$s1"
+              },
+              {
+                "key": "b",
+                "ref": "$cb"
+              }
+            ],
+            "as": "$s2"
+          },
+          {
+            "on": 0,
+            "method": "tanh",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$s2"
+              }
+            ],
+            "as": "$g"
+          },
+          {
+            "on": 0,
+            "method": "scale",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$c"
+              },
+              {
+                "key": "factor",
+                "kind": "float",
+                "number": 0.9
+              }
+            ],
+            "as": "$c9"
+          },
+          {
+            "on": 0,
+            "method": "add",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$c9"
+              },
+              {
+                "key": "b",
+                "ref": "$g"
+              }
+            ],
+            "as": "$c2"
+          },
+          {
+            "on": 0,
+            "method": "tanh",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$c2"
+              }
+            ],
+            "as": "$h2"
+          },
+          {
+            "on": 0,
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$h2"
+              },
+              {
+                "key": "b",
+                "ref": "$cv"
+              }
+            ],
+            "as": "$y"
+          },
+          {
+            "on": 0,
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$h"
+              },
+              {
+                "key": "inputs",
+                "ref": "$c"
+              },
+              {
+                "key": "inputs",
+                "ref": "$xt"
+              },
+              {
+                "key": "outputs",
+                "ref": "$h2"
+              },
+              {
+                "key": "outputs",
+                "ref": "$c2"
+              },
+              {
+                "key": "outputs",
+                "ref": "$y"
+              }
+            ],
+            "as": "$cell"
           },
           {
             "method": "tensor",
@@ -146785,155 +147030,6 @@
               }
             ],
             "as": "$vv"
-          },
-          {
-            "method": "matmul",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$xt"
-              },
-              {
-                "key": "b",
-                "ref": "$w"
-              }
-            ],
-            "as": "$xw"
-          },
-          {
-            "method": "matmul",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$h"
-              },
-              {
-                "key": "b",
-                "ref": "$u"
-              }
-            ],
-            "as": "$hu"
-          },
-          {
-            "method": "add",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$xw"
-              },
-              {
-                "key": "b",
-                "ref": "$hu"
-              }
-            ],
-            "as": "$s1"
-          },
-          {
-            "method": "add",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$s1"
-              },
-              {
-                "key": "b",
-                "ref": "$b"
-              }
-            ],
-            "as": "$s2"
-          },
-          {
-            "method": "tanh",
-            "values": [
-              {
-                "key": "x",
-                "ref": "$s2"
-              }
-            ],
-            "as": "$g"
-          },
-          {
-            "method": "scale",
-            "values": [
-              {
-                "key": "x",
-                "ref": "$c"
-              },
-              {
-                "key": "factor",
-                "kind": "float",
-                "number": 0.9
-              }
-            ],
-            "as": "$c9"
-          },
-          {
-            "method": "add",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$c9"
-              },
-              {
-                "key": "b",
-                "ref": "$g"
-              }
-            ],
-            "as": "$c2"
-          },
-          {
-            "method": "tanh",
-            "values": [
-              {
-                "key": "x",
-                "ref": "$c2"
-              }
-            ],
-            "as": "$h2"
-          },
-          {
-            "method": "matmul",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$h2"
-              },
-              {
-                "key": "b",
-                "ref": "$vv"
-              }
-            ],
-            "as": "$y"
-          },
-          {
-            "method": "capture",
-            "values": [
-              {
-                "key": "inputs",
-                "ref": "$h"
-              },
-              {
-                "key": "inputs",
-                "ref": "$c"
-              },
-              {
-                "key": "inputs",
-                "ref": "$xt"
-              },
-              {
-                "key": "outputs",
-                "ref": "$h2"
-              },
-              {
-                "key": "outputs",
-                "ref": "$c2"
-              },
-              {
-                "key": "outputs",
-                "ref": "$y"
-              }
-            ],
-            "as": "$cell"
           },
           {
             "method": "tensor",
@@ -153218,12 +153314,25 @@
           }
         ],
         "refs": [],
-        "makes": [],
+        "makes": [
+          {
+            "estimator": "Session",
+            "construct": [
+              {
+                "param": "record",
+                "kind": "bool",
+                "value": false
+              }
+            ],
+            "refs": []
+          }
+        ],
         "grid": [],
         "fit_keywords": [],
         "call": null,
         "calls": [
           {
+            "on": 0,
             "method": "full",
             "values": [
               {
@@ -153241,6 +153350,103 @@
               }
             ],
             "as": "$xin"
+          },
+          {
+            "on": 0,
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "fill": "ramp",
+                "shape": [
+                  4,
+                  6
+                ]
+              }
+            ],
+            "as": "$cw1"
+          },
+          {
+            "on": 0,
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "fill": "ramp",
+                "shape": [
+                  6,
+                  4
+                ]
+              }
+            ],
+            "as": "$cw2"
+          },
+          {
+            "on": 0,
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$xin"
+              },
+              {
+                "key": "b",
+                "ref": "$cw1"
+              }
+            ],
+            "as": "$m1"
+          },
+          {
+            "on": 0,
+            "method": "tanh",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$m1"
+              }
+            ],
+            "as": "$t1"
+          },
+          {
+            "on": 0,
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$t1"
+              },
+              {
+                "key": "b",
+                "ref": "$cw2"
+              }
+            ],
+            "as": "$m2"
+          },
+          {
+            "on": 0,
+            "method": "tanh",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$m2"
+              }
+            ],
+            "as": "$t2"
+          },
+          {
+            "on": 0,
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$xin"
+              },
+              {
+                "key": "outputs",
+                "ref": "$t2"
+              }
+            ],
+            "as": "$block"
           },
           {
             "method": "tensor",
@@ -153283,68 +153489,6 @@
               }
             ],
             "as": "$w2"
-          },
-          {
-            "method": "matmul",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$xin"
-              },
-              {
-                "key": "b",
-                "ref": "$w1"
-              }
-            ],
-            "as": "$m1"
-          },
-          {
-            "method": "tanh",
-            "values": [
-              {
-                "key": "x",
-                "ref": "$m1"
-              }
-            ],
-            "as": "$t1"
-          },
-          {
-            "method": "matmul",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$t1"
-              },
-              {
-                "key": "b",
-                "ref": "$w2"
-              }
-            ],
-            "as": "$m2"
-          },
-          {
-            "method": "tanh",
-            "values": [
-              {
-                "key": "x",
-                "ref": "$m2"
-              }
-            ],
-            "as": "$t2"
-          },
-          {
-            "method": "capture",
-            "values": [
-              {
-                "key": "inputs",
-                "ref": "$xin"
-              },
-              {
-                "key": "outputs",
-                "ref": "$t2"
-              }
-            ],
-            "as": "$block"
           },
           {
             "method": "tensor",
@@ -153451,12 +153595,25 @@
           }
         ],
         "refs": [],
-        "makes": [],
+        "makes": [
+          {
+            "estimator": "Session",
+            "construct": [
+              {
+                "param": "record",
+                "kind": "bool",
+                "value": false
+              }
+            ],
+            "refs": []
+          }
+        ],
         "grid": [],
         "fit_keywords": [],
         "call": null,
         "calls": [
           {
+            "on": 0,
             "method": "full",
             "values": [
               {
@@ -153474,6 +153631,103 @@
               }
             ],
             "as": "$xin"
+          },
+          {
+            "on": 0,
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "fill": "ramp",
+                "shape": [
+                  4,
+                  6
+                ]
+              }
+            ],
+            "as": "$cw1"
+          },
+          {
+            "on": 0,
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "fill": "ramp",
+                "shape": [
+                  6,
+                  4
+                ]
+              }
+            ],
+            "as": "$cw2"
+          },
+          {
+            "on": 0,
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$xin"
+              },
+              {
+                "key": "b",
+                "ref": "$cw1"
+              }
+            ],
+            "as": "$m1"
+          },
+          {
+            "on": 0,
+            "method": "tanh",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$m1"
+              }
+            ],
+            "as": "$t1"
+          },
+          {
+            "on": 0,
+            "method": "matmul",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$t1"
+              },
+              {
+                "key": "b",
+                "ref": "$cw2"
+              }
+            ],
+            "as": "$m2"
+          },
+          {
+            "on": 0,
+            "method": "tanh",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$m2"
+              }
+            ],
+            "as": "$t2"
+          },
+          {
+            "on": 0,
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$xin"
+              },
+              {
+                "key": "outputs",
+                "ref": "$t2"
+              }
+            ],
+            "as": "$block"
           },
           {
             "method": "tensor",
@@ -153516,68 +153770,6 @@
               }
             ],
             "as": "$w2"
-          },
-          {
-            "method": "matmul",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$xin"
-              },
-              {
-                "key": "b",
-                "ref": "$w1"
-              }
-            ],
-            "as": "$m1"
-          },
-          {
-            "method": "tanh",
-            "values": [
-              {
-                "key": "x",
-                "ref": "$m1"
-              }
-            ],
-            "as": "$t1"
-          },
-          {
-            "method": "matmul",
-            "values": [
-              {
-                "key": "a",
-                "ref": "$t1"
-              },
-              {
-                "key": "b",
-                "ref": "$w2"
-              }
-            ],
-            "as": "$m2"
-          },
-          {
-            "method": "tanh",
-            "values": [
-              {
-                "key": "x",
-                "ref": "$m2"
-              }
-            ],
-            "as": "$t2"
-          },
-          {
-            "method": "capture",
-            "values": [
-              {
-                "key": "inputs",
-                "ref": "$xin"
-              },
-              {
-                "key": "outputs",
-                "ref": "$t2"
-              }
-            ],
-            "as": "$block"
           },
           {
             "method": "tensor",
@@ -157021,12 +157213,25 @@
           }
         ],
         "refs": [],
-        "makes": [],
+        "makes": [
+          {
+            "estimator": "Session",
+            "construct": [
+              {
+                "param": "record",
+                "kind": "bool",
+                "value": false
+              }
+            ],
+            "refs": []
+          }
+        ],
         "grid": [],
         "fit_keywords": [],
         "call": null,
         "calls": [
           {
+            "on": 0,
             "method": "full",
             "values": [
               {
@@ -157046,6 +157251,7 @@
             "as": "$fx"
           },
           {
+            "on": 0,
             "method": "tanh",
             "values": [
               {
@@ -157056,6 +157262,7 @@
             "as": "$ft"
           },
           {
+            "on": 0,
             "method": "capture",
             "values": [
               {
@@ -157070,6 +157277,7 @@
             "as": "$fwd"
           },
           {
+            "on": 0,
             "method": "full",
             "values": [
               {
@@ -157089,6 +157297,7 @@
             "as": "$by"
           },
           {
+            "on": 0,
             "method": "full",
             "values": [
               {
@@ -157108,6 +157317,7 @@
             "as": "$bg"
           },
           {
+            "on": 0,
             "method": "full",
             "values": [
               {
@@ -157127,6 +157337,7 @@
             "as": "$one"
           },
           {
+            "on": 0,
             "method": "mul",
             "values": [
               {
@@ -157141,6 +157352,7 @@
             "as": "$yy"
           },
           {
+            "on": 0,
             "method": "sub",
             "values": [
               {
@@ -157155,6 +157367,7 @@
             "as": "$d"
           },
           {
+            "on": 0,
             "method": "mul",
             "values": [
               {
@@ -157169,6 +157382,7 @@
             "as": "$gd"
           },
           {
+            "on": 0,
             "method": "capture",
             "values": [
               {
@@ -196400,7 +196614,7 @@
           {
             "param": "record",
             "kind": "bool",
-            "value": true
+            "value": false
           }
         ],
         "refs": [],
@@ -196444,13 +196658,6 @@
                   0.25,
                   0.75
                 ]
-              }
-            ],
-            "values": [
-              {
-                "key": "requires_grad",
-                "kind": "bool",
-                "integer": 1
               }
             ],
             "as": "$w"
@@ -196637,7 +196844,7 @@
           {
             "param": "record",
             "kind": "bool",
-            "value": true
+            "value": false
           }
         ],
         "refs": [],
@@ -196681,13 +196888,6 @@
                   0.25,
                   0.75
                 ]
-              }
-            ],
-            "values": [
-              {
-                "key": "requires_grad",
-                "kind": "bool",
-                "integer": 1
               }
             ],
             "as": "$w"
@@ -198348,7 +198548,8 @@
             "intermediate": 16,
             "n_heads": 2,
             "n_kv_heads": 2,
-            "head_dim": 4
+            "head_dim": 4,
+            "gate_proj.weight": 1
           }
         },
         "calls": [
