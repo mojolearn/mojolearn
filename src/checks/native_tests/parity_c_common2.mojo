@@ -47,10 +47,20 @@ from core.function_call import FunctionView, FUNCTION_SIZE_WORDS, FUNCTION_OUTPU
 from core.native_archive_npy_header import npy_header_v1
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I64
 from autograd.batch_source import batch_source_seal
-from core.member_schema_types import SchemaValue, SCHEMA_VALUE_DICT
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_DICT, SCHEMA_VALUE_BYTES
 from core.native_json_value import (
-    JsonDoc, json_parse, json_member, json_kind, json_number_int, JSON_OBJECT, JSON_NUMBER,
+    JsonDoc, json_parse, json_member, json_kind, json_number_int, json_count, json_item, JSON_OBJECT, JSON_NUMBER,
+    JSON_ARRAY, JSON_TRUE,
 )
+from core.member_abi import MemberCall, MemberMatrix, MEMBER_I32, MEMBER_FAMILY_QUERY
+from core.member_schema_cache import schema_estimator_ref
+from core.member_schema_run import (
+    schema_method_find, schema_attribute_find, schema_attribute_read, schema_attribute_copy,
+)
+from core.member_state_ops import member_state_outputs
+from core.member_state_table import member_state_find
+from core.member_host_door import member_host_call_result, member_host_call
+from core.result_store import RESULT_DTYPE_TEXT
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
@@ -948,3 +958,252 @@ struct JsonText(Movable):
 
     def kind_of(self, name: String) -> Int:
         return json_kind(self.doc, json_member(self.doc, self.root, name))
+
+    def ints_of(self, name: String) raises -> List[Int]:
+        """An array member's integers."""
+        var node = json_member(self.doc, self.root, name)
+        require(node >= 0 and json_kind(self.doc, node) == JSON_ARRAY, "the JSON has no array " + name)
+        var out = List[Int]()
+        for i in range(json_count(self.doc, node)):  # small-loop(a short array)
+            out.append(json_number_int(self.doc, json_item(self.doc, node, i)))
+        return out^
+
+    def is_true(self, name: String) -> Bool:
+        return self.kind_of(name) == JSON_TRUE
+
+
+# ---------------------------------------------------------------------------------------------------------- calls with inputs
+
+
+def method_call(handle: Int, method: String, x: MemberMatrix, y: MemberMatrix, kw: Kw, mut block: Block,
+                want_state: Bool) raises -> List[ResultArray]:
+    """Method `method` with X / Y views of any dtype (a text's UTF-8 bytes, ids, ragged lengths), its keywords and
+    its array block; with `want_state` its STATE output minted (the first made handle as a rank-0 int64 field
+    "@state", the other made states freed), as parity_c_common.mojo `call_state` mints one."""
+    var entry = member_state_find(handle)
+    ref e = schema_estimator_ref(entry[].record.index)[]
+    var which = schema_method_find(e, method)
+    require(which >= 0, e.name + " has no method " + method + " in the core schema")
+    var call = MemberCall(entry[].plan.route, entry[].state)
+    call.x = x
+    call.y = y
+    call.weights = MemberMatrix()
+    call.flags = 0
+    if e.methods[which].query >= 0:
+        call.flags = MEMBER_FAMILY_QUERY
+        call.block = e.methods[which].query
+    if block.count() > 0:
+        block.seal(call)
+    var kept = List[ResultArray]()
+    if want_state:
+        member_host_call(entry[].plan, entry[].record, e.methods[which].op, call, kw.keys, kw.values, MemberMatrix(),
+                         kept)
+        var made = member_state_outputs(entry, handle, e.methods[which], call, kw.keys, kw.values, 0, 0, kept)
+        block.keep()
+        require(len(made) > 0, e.name + "." + method + " made no state")
+        for i in range(1, len(made)):  # small-loop(the states one call made: one)
+            pb_free(made[i])
+        var word = List[UInt8](length=8, fill=UInt8(0))
+        _I64P(unsafe_from_address=Int(word.unsafe_ptr()))[] = Int64(made[0])
+        kept.append(ResultArray(String("@state"), MEMBER_I64, 0, 1, 0, word^))
+        return kept^
+    member_host_call_result(entry[].plan, entry[].record, e.methods[which].op, call, kw.keys, kw.values, kept)
+    block.keep()
+    return kept^
+
+
+def state_of(fields: List[ResultArray]) raises -> Int:
+    var at = field_at(fields, String("@state"))
+    require(at >= 0, "the call made no state")
+    return Int(_I64P(unsafe_from_address=Int(fields[at].data.unsafe_ptr()))[])
+
+
+def view_of(data: List[UInt8], dtype: Int, rows: Int, cols: Int) -> MemberMatrix:
+    """A MemberMatrix over `data` (the caller keeps it alive past the call; rows 0: not given)."""
+    if rows == 0:
+        return MemberMatrix()
+    return MemberMatrix(Int(data.unsafe_ptr()), rows, cols, dtype)
+
+
+def utf8_bytes(text: String) -> List[UInt8]:
+    var b = List[UInt8](capacity=text.byte_length())
+    for c in text.as_bytes():  # small-loop(a short text's bytes)
+        b.append(c)
+    return b^
+
+
+def i64_bytes(values: List[Int]) -> List[UInt8]:
+    var b = List[UInt8](length=8 * max(len(values), 1), fill=UInt8(0))
+    var p = _I64P(unsafe_from_address=Int(b.unsafe_ptr()))
+    for i in range(len(values)):  # small-loop(a few ids)
+        p[i] = Int64(values[i])
+    return b^
+
+
+def i32_words(data: List[UInt8]) -> List[Int]:
+    var n = len(data) // 4
+    var out = List[Int](capacity=n)
+    var p = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(data.unsafe_ptr()))
+    for i in range(n):  # small-loop(a few ids)
+        out.append(Int(p[i]))
+    _ = len(data)
+    return out^
+
+
+def ids_block(values: List[Int], shape: List[Int]) -> Block:
+    """An int32 ids array (a prompt) as a block."""
+    var b = List[UInt8](length=4 * max(len(values), 1), fill=UInt8(0))
+    var p = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(b.unsafe_ptr()))
+    for i in range(len(values)):  # small-loop(a prompt's ids)
+        p[i] = Int32(values[i])
+    var block = Block()
+    block.raw(b, MEMBER_I32, shape)
+    return block^
+
+
+def text_of(r: ResultArray) -> String:
+    """A text field (TEXT, or UTF-8 bytes) as a String."""
+    if r.dtype == RESULT_DTYPE_TEXT:
+        var t = texts_of(r)
+        return t[0].copy() if len(t) > 0 else String("")
+    return String(StringSlice(unsafe_from_utf8=Span(r.data)))
+
+
+def text_field(fields: List[ResultArray], name: String) raises -> String:
+    var at = field_at(fields, name)
+    require(at >= 0, "no field " + name)
+    return text_of(fields[at])
+
+
+def attr_raw(handle: Int, name: String) raises -> List[UInt8]:
+    """An attribute's stored bytes (a text attribute's UTF-8)."""
+    var entry = member_state_find(handle)
+    ref e = schema_estimator_ref(entry[].record.index)[]
+    var which = schema_attribute_find(e, name)
+    require(which >= 0, e.name + " has no attribute " + name + " in the core schema")
+    var attr = schema_attribute_read(entry[].plan, entry[].record, entry[].state, e, which)
+    var nbytes = attr.bytes()
+    var buffer = List[UInt8](length=max(nbytes, 1), fill=UInt8(0))
+    if nbytes > 0:
+        schema_attribute_copy(attr, Int(buffer.unsafe_ptr()), nbytes, -1)
+    buffer.resize(nbytes, UInt8(0))
+    return buffer^
+
+
+def attr_text(handle: Int, name: String) raises -> String:
+    var b = attr_raw(handle, name)
+    return String(StringSlice(unsafe_from_utf8=Span(b)))
+
+
+def bytes_value(items: List[List[UInt8]]) -> SchemaValue:
+    """A BYTES value (a list of byte strings: a vocabulary's tokens, flattened merge pairs): each item's bytes as a
+    String (not necessarily UTF-8) and its exact length (transformer/causal_member.mojo reads `texts[k]` bytes up to
+    `exact[k]`)."""
+    var v = SchemaValue(SCHEMA_VALUE_BYTES, 0.0, String(""))
+    for i in range(len(items)):  # small-loop(a vocabulary's tokens: a few hundred)
+        v.texts.append(String(StringSlice(unsafe_from_utf8=Span(items[i]))))
+        v.exact.append(Int64(len(items[i])))
+    return v^
+
+
+def byte_tokens() -> List[List[UInt8]]:
+    """[bytes([i]) for i in range(256)]."""
+    var out = List[List[UInt8]](capacity=256)
+    for i in range(256):  # small-loop(256 single bytes)
+        out.append(List[UInt8](length=1, fill=UInt8(i)))
+    return out^
+
+
+# ---------------------------------------------------------------------------------------------------------- LM fixtures
+
+
+comptime LM_VOCAB = 260
+comptime LM_D = 8
+comptime LM_FF = 16
+comptime LM_CONFIG = ('{"model_type": "llama", "hidden_size": 8, "num_attention_heads": 2, "num_key_value_heads": 2, '
+                      '"intermediate_size": 16, "num_hidden_layers": 1, "vocab_size": 260, "rms_norm_eps": 1e-06, '
+                      '"max_position_embeddings": 64, "tie_word_embeddings": false}')
+
+
+def lm_write_model(directory: String, uniform: Bool) raises:
+    """The tiny llama checkpoint of capi/tests/smoke_p3lm3.h `p3lm3_write_model` (hidden 8, two heads, one layer,
+    vocabulary 260; a norm weight 1, every other weight ((k * 7 + t * 3) % 13 - 6) / 16, exact in float32), written
+    as config.json and model.safetensors into `directory`. `uniform`: every non-norm weight 0, so every logit is 0
+    and greedy picks id 0 (the old tests' `load_fixture(uniform=True)`: ties go to the lowest id)."""
+    var names: List[String] = [
+        "model.embed_tokens.weight", "model.norm.weight", "lm_head.weight",
+        "model.layers.0.input_layernorm.weight", "model.layers.0.post_attention_layernorm.weight",
+        "model.layers.0.self_attn.q_proj.weight", "model.layers.0.self_attn.k_proj.weight",
+        "model.layers.0.self_attn.v_proj.weight", "model.layers.0.self_attn.o_proj.weight",
+        "model.layers.0.mlp.gate_proj.weight", "model.layers.0.mlp.up_proj.weight",
+        "model.layers.0.mlp.down_proj.weight"]
+    var rows: List[Int] = [LM_VOCAB, 0, LM_VOCAB, 0, 0, LM_D, LM_D, LM_D, LM_D, LM_FF, LM_FF, LM_D]
+    var cols: List[Int] = [LM_D, LM_D, LM_D, LM_D, LM_D, LM_D, LM_D, LM_D, LM_D, LM_D, LM_D, LM_FF]
+    var header = String("{")
+    var at = 0
+    var data = List[UInt8]()
+    for t in range(12):  # small-loop(12 tensors)
+        var count = (rows[t] if rows[t] > 0 else 1) * cols[t]
+        if t > 0:
+            header += ","
+        header += "\"" + names[t] + "\":{\"dtype\":\"F32\",\"shape\":["
+        if rows[t] > 0:
+            header += String(rows[t]) + "," + String(cols[t])
+        else:
+            header += String(cols[t])
+        header += "],\"data_offsets\":[" + String(at) + "," + String(at + 4 * count) + "]}"
+        at += 4 * count
+        var values = List[Float32](capacity=count)
+        for k in range(count):  # small-loop(a tiny tensor's weights: at most 2080)
+            if rows[t] == 0:
+                values.append(Float32(1.0))
+            elif uniform:
+                values.append(Float32(0.0))
+            else:
+                values.append(Float32((k * 7 + t * 3) % 13 - 6) / Float32(16.0))
+        var b = bytes_of_f32(values)
+        for i in range(len(b)):  # small-loop(a tensor's bytes)
+            data.append(b[i])
+    header += "}"
+    var out = List[UInt8](capacity=8 + header.byte_length() + len(data))
+    var n = header.byte_length()
+    for i in range(8):  # small-loop(the 8-byte little-endian header length)
+        out.append(UInt8((n >> (8 * i)) & 255))
+    for c in header.as_bytes():  # small-loop(the header's bytes)
+        out.append(c)
+    for i in range(len(data)):  # small-loop(the weights' bytes)
+        out.append(data[i])
+    write_bytes(directory + "/model.safetensors", out)
+    write_text(directory + "/config.json", String(LM_CONFIG))
+
+
+def _spelling(b: Int) -> Int:
+    """GPT-2's byte-to-unicode spelling of byte b."""
+    if (b >= 33 and b <= 126) or (b >= 161 and b <= 172) or (b >= 174 and b <= 255):
+        return b
+    var n = 0
+    for c in range(b):  # small-loop(the bytes below b)
+        if not ((c >= 33 and c <= 126) or (c >= 161 and c <= 172) or (c >= 174 and c <= 255)):
+            n += 1
+    return 256 + n
+
+
+def lm_write_tokenizer_json(directory: String, merges_json: String, vocab_extra: String, added_json: String,
+                            normalizer_json: String) raises:
+    """A byte-level BPE tokenizer.json (capi/tests/smoke_p3lm3.h `p3lm3_write_tokenizer`): the 256 single bytes
+    (id = byte) spelled as GPT-2 spells them, then `vocab_extra` (', "he": 256' ...), the merges JSON list, the
+    added tokens JSON list and the normalizer JSON ('null' or '{"type": "NFC"}')."""
+    var json = String("{\"normalizer\": ") + normalizer_json + ", \"pre_tokenizer\": {\"type\": \"ByteLevel\", "
+    json += "\"use_regex\": true}, \"decoder\": {\"type\": \"ByteLevel\"}, \"post_processor\": null, "
+    json += "\"added_tokens\": " + added_json + ", \"model\": {\"type\": \"BPE\", \"merges\": " + merges_json
+    json += ", \"vocab\": {"
+    for b in range(256):  # small-loop(256 byte spellings)
+        if b > 0:
+            json += ", "
+        var s = chr(_spelling(b))
+        json += "\""
+        if s == "\"" or s == "\\":
+            json += "\\"
+        json += s + "\": " + String(b)
+    json += vocab_extra + "}}}"
+    write_text(directory + "/tokenizer.json", json)
