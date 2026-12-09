@@ -6452,7 +6452,7 @@ func LinalgFastMatmulFusedDeviceNone() Option {
 	return With("device", None())
 }
 
-var fnLinalgFastHasFused = &function{path: "linalg_fast.has_fused", forms: []outputForm{{name: "available", boolean: true}}}
+var fnLinalgFastHasFused = &function{path: "linalg_fast.has_fused"}
 
 // LinalgFastHasFused is linalg_fast.has_fused: Whether this library carries the fused-epilogue GEMM (matmul_fused).
 // It returns the function's outputs by name: available (scalar).
@@ -6460,7 +6460,7 @@ func LinalgFastHasFused(opts ...Option) (Outputs, error) {
 	return fnLinalgFastHasFused.call(nil, opts)
 }
 
-var fnLinalgFastHasBf16 = &function{path: "linalg_fast.has_bf16", forms: []outputForm{{name: "available", boolean: true}}}
+var fnLinalgFastHasBf16 = &function{path: "linalg_fast.has_bf16"}
 
 // LinalgFastHasBf16 is linalg_fast.has_bf16: Whether this library carries the Apple fast BF16 GEMM (linalg_fast.to_bf16, from_bf16, matmul_bf16).
 // It returns the function's outputs by name: available (scalar).
@@ -6901,7 +6901,7 @@ func LowbitFormatOf(weights []NamedArray, opts ...Option) (Outputs, error) {
 	return fnLowbitFormatOf.call(arrays_, opts)
 }
 
-var fnLowbitIsPacked = &function{path: "lowbit.is_packed", forms: []outputForm{{name: "packed", boolean: true}}}
+var fnLowbitIsPacked = &function{path: "lowbit.is_packed"}
 
 // LowbitIsPacked is lowbit.is_packed: Whether a value is a packed weight: in C, bfloat16 bits (a BF16Weight) or int8 codes (an Int8Weight's).
 // Its arrays: value (F32/F64/I32/I64/BF16/I8).

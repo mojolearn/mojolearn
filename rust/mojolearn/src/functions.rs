@@ -15434,7 +15434,7 @@ pub mod linalg_fast {
         }
     }
 
-    static F_HAS_FUSED: FunctionCell = FunctionCell::formed(c"linalg_fast.has_fused", &[], false, &[OutputForm { name: "available", boolean: true, ..OutputForm::BASE }]);
+    static F_HAS_FUSED: FunctionCell = FunctionCell::new(c"linalg_fast.has_fused");
 
     /// Whether this library carries the Apple fast BF16 GEMM (linalg_fast.to_bf16, from_bf16, matmul_bf16).
     ///
@@ -15463,7 +15463,7 @@ pub mod linalg_fast {
         }
     }
 
-    static F_HAS_BF16: FunctionCell = FunctionCell::formed(c"linalg_fast.has_bf16", &[], false, &[OutputForm { name: "available", boolean: true, ..OutputForm::BASE }]);
+    static F_HAS_BF16: FunctionCell = FunctionCell::new(c"linalg_fast.has_bf16");
 
     /// Float32 to bfloat16 bits (round to nearest even) on the Apple fast GPU kernel; no identity claim (fast).
     ///
@@ -16216,7 +16216,7 @@ pub mod lowbit {
         }
     }
 
-    static F_IS_PACKED: FunctionCell = FunctionCell::formed(c"lowbit.is_packed", &[], false, &[OutputForm { name: "packed", boolean: true, ..OutputForm::BASE }]);
+    static F_IS_PACKED: FunctionCell = FunctionCell::new(c"lowbit.is_packed");
 
     /// Pack one 2-D float32 tensor to fmt: 'float32' a copy, 'bfloat16' its bits (a BF16Weight), 'int8' codes and exponents (an Int8Weight).
     ///

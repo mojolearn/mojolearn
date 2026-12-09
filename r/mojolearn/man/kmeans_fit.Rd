@@ -2,7 +2,7 @@
 \name{kmeans_fit}
 \alias{kmeans_fit}
 \title{Fit KMeans at once}
-\description{Fit KMeans at once (as stats::kmeans): `model$cluster` holds the training rows' clusters, numbered from 1.}
+\description{Fit KMeans at once (as stats::kmeans): `model$cluster` holds the training rows' cluster labels, the core's ids from 0 (as in every language).}
 \usage{
 kmeans_fit(X, n_clusters = 8, init = "k-means++", n_init = 1, max_iter = 300, tol = 0.0001, random_state = 0, init_centroids = NULL, metric = "euclidean", oversampling_factor = 2.0, ..., verbose = 0, copy_x = TRUE, numeric_mode = NULL, device = NULL)
 }
