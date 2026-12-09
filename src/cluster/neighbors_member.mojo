@@ -2800,17 +2800,24 @@ def _member_radius_vote(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         member_unsupported(estimator, MEMBER_OP_PREDICT_PROBA)
     _whole(call, estimator)
     var x = call[].x
-    if not slot[].fp:  # fingerprint queries: admitted by the fingerprint search (`_fp_radius_csr`, lane parity-large-a)
-        _dense(x, MEMBER_F32, "X", estimator)
+    # lane doors-meta P5: X not given (predict(X=None) / predict_proba(X=None)) queries the training rows, each row
+    # left out of its own neighbours, as the deleted door did (e8b04101e1^ bindings/radius_estimators_door.mojo:
+    # 483-520 `_rn_classify`: `skip = source is None`, NB_RADIUS_SELF; scikit-learn's RadiusNeighborsMixin with
+    # X=None). The search reads the fitted rows (`_radius_csr`'s self_query) and the vote skips each row's own id
+    # (RnVoteRequest.skip_self, neighbors/radius_vote.mojo `_skipped`). One Bool test for every other predict
+    var self_query = not x.given()
+    if not self_query:
+        if not slot[].fp:  # fingerprint queries: admitted by the fingerprint search (`_fp_radius_csr`, lane parity-large-a)
+            _dense(x, MEMBER_F32, "X", estimator)
     neighbor_radius_admit(slot[].radius)
-    if not slot[].fp:
+    if not self_query and not slot[].fp:
         neighbor_features_admit(x.cols, slot[].features)
-    var nq = x.rows
+    var nq = slot[].rows if self_query else x.rows
     var outputs = slot[].outputs
     var starts = List[Int32](length=nq + 1, fill=Int32(0))
     var ids = List[Int64]()
     var dist = List[Float32]()
-    var nnz = _radius_csr(slot, call, estimator, slot[].radius, False, False, starts, ids, dist)
+    var nnz = _radius_csr(slot, call, estimator, slot[].radius, self_query, False, starts, ids, dist)
     var counts = List[Int32](length=max(nq, 1), fill=Int32(0))
     var weighted = slot[].weights == 1
     var entry = call[].route.entry.call
@@ -2819,7 +2826,7 @@ def _member_radius_vote(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
             raise Error("ValueError: the prediction buffer holds one value per row of X and output")
         var average = RnVoteRequest(Int(starts.unsafe_ptr()), Int(ids.unsafe_ptr()), Int(dist.unsafe_ptr()),
             slot[].targets_addr, call[].dst.data, 0, Int(counts.unsafe_ptr()), 0, 0, slot[].rows, nq, nnz, outputs,
-            False, weighted, False, False, List[Int](), List[Int]())
+            False, weighted, self_query, False, List[Int](), List[Int]())
         nb_radius_regress_call(entry, average)
         _ = len(starts) + len(ids) + len(dist)  # read by the entry through their addresses
         # lane AUDIT-P3-M-NBR: scikit-learn's UserWarning "One or more samples have no neighbors within specified
@@ -2862,7 +2869,7 @@ def _member_radius_vote(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         proba = Int(proba_held.unsafe_ptr())
     var vote = RnVoteRequest(Int(starts.unsafe_ptr()), Int(ids.unsafe_ptr()), Int(dist.unsafe_ptr()),
         slot[].targets_addr, labels, proba, Int(counts.unsafe_ptr()), Int(slot[].class_values.unsafe_ptr()),
-        Int(slot[].outlier_values.unsafe_ptr()), slot[].rows, nq, nnz, outputs, want_proba, weighted, False,
+        Int(slot[].outlier_values.unsafe_ptr()), slot[].rows, nq, nnz, outputs, want_proba, weighted, self_query,
         has_outlier, n_classes^, outlier_cols^)
     nb_radius_classify_call(entry, vote)
     _ = len(starts) + len(ids) + len(dist)  # read by the entry through their addresses
@@ -3725,6 +3732,11 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
     if slot[].unsupervised and operation == MEMBER_OP_OUTPUTS:
         member_unsupported(_name(slot), operation)
     if operation == MEMBER_OP_OUTPUTS:
+        if slot[].fitted and slot[].kind >= NB_KIND_RADIUS_CLASSIFIER and not slot[].door_route and call[].x.rows == 0:
+            # lane doors-meta P5: a radius estimator's predict / predict_proba with X not given answers the training
+            # rows (`_member_radius_vote`'s self query): its output rows are the fitted rows (`call.dst.rows`, the
+            # member's own rows, core/member_host_door.mojo `member_host_outputs`). Two compares otherwise
+            call[].dst.rows = slot[].rows
         if slot[].fitted and slot[].outputs > 1:
             # THE 2-D y (lane w3f3-k): rows x outputs, or every output's
             # class columns in turn.

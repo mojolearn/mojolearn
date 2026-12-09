@@ -7820,10 +7820,13 @@ def check_conformance_verify(estimators, functions=(), classes=None):
                     problem(w, "method %r is no served method of %s that is not a fit" % (c.get("method"), name))
                 else:
                     reads_x = any(isinstance(s, str) and s.startswith("X:") for s in m.get("inputs", []))
+                    # lane doors-meta P5: an OPTIONAL X ("X:F32[n,d]?", Python's X=None) may be left out ("none")
+                    optional_x = any(isinstance(s, str) and s.startswith("X:") and s.endswith("?")
+                                     for s in m.get("inputs", []))
                     word = c.get("input", "x" if reads_x else "none")
                     if word not in VERIFY_CALL_INPUTS:
                         problem(w, "input %r (%s)" % (word, " | ".join(VERIFY_CALL_INPUTS)))
-                    elif (word != "none") != reads_x:
+                    elif (word != "none") != reads_x and not (word == "none" and optional_x):
                         problem(w, "input %r, but %s.%s %s X" % (word, name, m["name"],
                                                                  "reads" if reads_x else "reads no"))
                     else:

@@ -8,6 +8,18 @@
   {"lane": "identity.doors.pls-one-feature-refused", "old_case": "e8b04101e1^ bindings/pls_boundary_pack.mojo:45 pls_fit_annotate", "profile": "identity",
    "note": "PLSRegression() (n_components 2) fitted on the one-feature fixture: the member's n_components bound refusal, annotated by the core's fit edge in the deleted door's words (core/fit_refusal_words.mojo fit_pls_refusal).",
    "estimator": "PLSRegression", "fixture": "one_feature",
-   "expect_refusal": "ValueError: PLSRegression cannot be fit on n_features=1: n_components == 2"}
+   "expect_refusal": "ValueError: PLSRegression cannot be fit on n_features=1: n_components == 2"},
+  {"lane": "identity.doors.radius-classifier-predict-self", "old_case": "e8b04101e1^ bindings/radius_estimators_door.mojo:483 _rn_classify (X None)", "profile": "identity",
+   "note": "RadiusNeighborsClassifier(radius=1e6) fitted on the shared fixture: predict(X=None) votes each training row over every other row (its own id left out); the class codes digested.",
+   "estimator": "RadiusNeighborsClassifier", "construct": {"radius": 1000000.0},
+   "call": {"method": "predict", "input": "none"}, "batch": false},
+  {"lane": "identity.doors.radius-classifier-proba-self", "old_case": "e8b04101e1^ bindings/radius_estimators_door.mojo:483 _rn_classify (X None, want_proba)", "profile": "identity",
+   "note": "RadiusNeighborsClassifier(radius=1e6) fitted on the shared fixture: predict_proba(X=None), each row left out of its own vote; the probabilities digested.",
+   "estimator": "RadiusNeighborsClassifier", "construct": {"radius": 1000000.0},
+   "call": {"method": "predict_proba", "input": "none"}, "batch": false},
+  {"lane": "identity.doors.radius-regressor-predict-self", "old_case": "e8b04101e1^ bindings/radius_estimators_door.mojo:600 _rn_regress (X None)", "profile": "identity",
+   "note": "RadiusNeighborsRegressor(radius=1e6) fitted on the shared fixture: predict(X=None), each row the mean of every other row's target; digested.",
+   "estimator": "RadiusNeighborsRegressor", "construct": {"radius": 1000000.0},
+   "call": {"method": "predict", "input": "none"}, "batch": false}
  ]
 }

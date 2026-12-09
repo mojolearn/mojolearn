@@ -206,6 +206,7 @@ from core.member_schema_types import (
     SCHEMA_INPUT_Y_OPTIONAL, SCHEMA_ESTIMATOR_FORECASTER, SCHEMA_ESTIMATOR_SPEC, SCHEMA_OP_NAMES, SCHEMA_ATTR_STATE,
     SCHEMA_DTYPE_TEXT, SchemaAttribute, SCHEMA_PACK_FIT_OPTION, SCHEMA_VALUE_DICT, SCHEMA_ESTIMATOR_SPLITTER,
     SCHEMA_INPUT_Y_RAW, SchemaMethod, SCHEMA_STAGE_UNFITTED_CALL, SCHEMA_SIZE_SQUARE, SCHEMA_SPARSE_OUTPUT_CSR,
+    SCHEMA_INPUT_X,  # lane doors-meta P5: a plain method's optional X (`_x_optional`)
 )
 from core.class_weight_plan import class_weight_dict_refused, class_weight_absent_words
 from core.member_schema_text import schema_float_repr
@@ -2996,6 +2997,19 @@ def member_host_outputs(plan: MemberPlan, record: MemberSchemaRecord, state: Int
     return answer^
 
 
+def _x_optional(record: MemberSchemaRecord, operation: Int) raises -> Bool:
+    """Lane doors-meta P5: the plain method of `operation` (no query) takes an OPTIONAL X ("X:F32[n,d]?": its inputs
+    hold SCHEMA_INPUT_X beside SCHEMA_INPUT_NO_X), so its X-less call is the same method without X, not a method of
+    keywords only. Once per sizing call of a state with an X-less method."""
+    if not record.named():
+        return False
+    ref e = schema_estimator_ref(record.index)[]
+    for i in range(len(e.methods)):  # small-loop(the estimator's methods, once per sizing call)
+        if e.methods[i].op == operation and e.methods[i].query < 0:
+            return (e.methods[i].inputs & SCHEMA_INPUT_X) != 0 and (e.methods[i].inputs & SCHEMA_INPUT_NO_X) != 0
+    return False
+
+
 def member_host_outputs_sized(plan: MemberPlan, record: MemberSchemaRecord, state: Int, operation: Int, query: Int,
                               rows: Int, features: Int, targets: Int) raises -> List[Int]:
     """[rows, columns, dtype] of the output of (`operation`, `query`: -1 none) for a coming call of `rows` X rows,
@@ -3011,6 +3025,18 @@ def member_host_outputs_sized(plan: MemberPlan, record: MemberSchemaRecord, stat
     # y) is sized by its member as a plain method (audit-p3-m-prep SN3); two compares for every other state
     var label_sized = query < 0 and (record.mask & MEMBER_LABEL_TRANSFORMER) != 0 and (
         operation == MEMBER_OP_TRANSFORM or operation == MEMBER_OP_INVERSE_TRANSFORM)
+    if (query < 0 and not label_sized and len(record.no_x_ops) > 0 and record.no_x(operation, query)
+            and _x_optional(record, operation)):
+        # lane doors-meta P5: a PLAIN method whose X is optional ("X:F32[n,d]?": the radius estimators' predict /
+        # predict_proba, X None the training rows) is sized as a plain method: its member's OUTPUTS answers the rows
+        # it writes when X is not given (`rows` 0: the fitted rows, `call.dst.rows`), else the call's rows. Only a
+        # state that has an X-less method pays the schema walk
+        var plain = member_host_outputs(plan, record, state, operation, features, targets, rows)
+        var own_rows = plain[2]
+        plain[2] = plain[1]
+        plain[1] = plain[0]
+        plain[0] = rows if (rows > 0 or own_rows <= 0) else own_rows
+        return plain^
     if query >= 0 or (not label_sized and len(record.no_x_ops) > 0 and record.no_x(operation, query)):
         if not record.named():
             raise Error("ValueError: mojolearn core C API: a query method is sized by the schema: make the state by "
