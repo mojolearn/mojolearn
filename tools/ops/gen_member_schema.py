@@ -7387,7 +7387,10 @@ def column_cases(e):
     if device is not None and not ("_alias" in e and device["name"] in e["_alias"]["fixed"]):
         out["device"] = {"param": device["name"], "stage": device["stage"],
                          "on_cpu": {"value": "gpu", "text": core_text(DEVICE_ROUTE, "DEVICE_GPU_ABSENT_TEXT")},
-                         "on_gpu": {"value": "cpu", "text": core_text(ROUTE_RULE, "MEMBER_ROUTE_CPU_ELSEWHERE_TEXT")}}
+                         # lane dev-cpu (2026-12-09): device='cpu' on a GPU library is SERVED (its C entries forward
+                         # to the CPU column's library beside it, core/column_forward.mojo): no refusal text; a runner
+                         # constructs with it and expects success when libmojolearn_core is installed beside
+                         "on_gpu": {"value": "cpu", "served": True, "text": ""}}
     mode = next((p for p in e["params"] if p["type"] == "mode"), None)
     if mode is not None and not ("_alias" in e and mode["name"] in e["_alias"]["fixed"]):
         out["mode"] = {"param": mode["name"], "stage": mode["stage"],

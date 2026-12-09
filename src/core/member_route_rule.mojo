@@ -12,9 +12,12 @@ directory, `-D MOJOLEARN_NUMERIC_IDENTICAL=1` for identical and none for fast, o
     libmojolearn_core_<target>_identical  a GPU column (metal, sm_80, sm_89, gfx942), identical
     libmojolearn_core_<target>_fast       the same GPU column, fast
 
-A library serves its own column only: the device of every call is the library's (a state is used with the library
-that made it). `device=None` (MEMBER_ROUTE_DEVICE_DEFAULT) is the library's column, as None is the installation's
-device in Python. The numeric mode is the library's: `-1` (None) is it, the library's own word is it, and `fast`
+A library's ROUTE serves its own column only: the device of every member call is the library's (a state is used with
+the library that made it). `device=None` (MEMBER_ROUTE_DEVICE_DEFAULT) is the library's column, as None is the
+installation's device in Python. `device='cpu'` asked of a GPU library is served all the same, as the old package
+served it: the GPU library's C entries forward the call to the CPU column's library beside it, and every later call of
+the state it made (core/column_forward.mojo); this rule answers MEMBER_ROUTE_CPU_FORWARD_TEXT, which those entries
+catch. The numeric mode is the library's: `-1` (None) is it, the library's own word is it, and `fast`
 asked of an IDENTICAL library is answered by its identical kernels, on EVERY platform (ONE RULE; lane
 AUDIT-CAPIDEV): `fast` is `identical` with named relaxations switched on, so the identical kernels are a valid
 answer, and the product gives exactly this answer where the loaded set has no fast binaries
@@ -53,8 +56,16 @@ comptime MEMBER_ROUTE_MODE_DEFAULT = -1
 
 # THE REFUSAL TEXTS (tools/ops/gen_member_schema.py reads these one-line constants for the conformance cases: one
 # source; keep each on one line).
-#: device='cpu' asked of a GPU library.
-comptime MEMBER_ROUTE_CPU_ELSEWHERE_TEXT: StaticString = "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+#: device='cpu' asked of a GPU library's ROUTE (lane dev-cpu, 2026-12-09: was MEMBER_ROUTE_CPU_ELSEWHERE_TEXT, a refusal
+#: telling the caller to load the CPU library itself). device='cpu' is SERVED: a GPU library's C entries forward such a
+#: call whole to the CPU column's library beside it (core/column_forward.mojo), and catch these words
+#: (MEMBER_ROUTE_CPU_FORWARD_MARK) on the paths that reach the route before they can know the device (a construction by
+#: name, a load of a saved model, a function call, a META's nested member). A caller sees them only on a path with no C
+#: entry in front of it (the Mojo API of a GPU build).
+comptime MEMBER_ROUTE_CPU_FORWARD_TEXT: StaticString = "ValueError: device='cpu' runs in the CPU column's library (libmojolearn_core): a GPU library's C entries forward it there, and this call reached the GPU column's route without that forwarding; call it through the C library, or leave device=None to run on this library's device"
+#: The part of MEMBER_ROUTE_CPU_FORWARD_TEXT the C root looks for in a refusal (it may arrive inside another refusal's
+#: words: a META's nested member, a load).
+comptime MEMBER_ROUTE_CPU_FORWARD_MARK: StaticString = "device='cpu' runs in the CPU column's library (libmojolearn_core): a GPU library's C entries forward it there"
 #: numeric_mode='identical' asked of a fast library.
 comptime MEMBER_ROUTE_IDENTICAL_ELSEWHERE_TEXT: StaticString = "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
 #: A GPU library built with no accelerator target.
@@ -79,7 +90,7 @@ def member_route_device_refusal(device: Int) -> String:
     if device == DEVICE_GPU:
         return String(DEVICE_GPU_ABSENT_TEXT)
     if device == DEVICE_CPU:
-        return String(MEMBER_ROUTE_CPU_ELSEWHERE_TEXT)
+        return String(MEMBER_ROUTE_CPU_FORWARD_TEXT)  # served: the C entry forwards it (the constant's note)
     return "ValueError: device must be 'gpu', 'cpu' or None, got device code " + String(device)
 
 
@@ -104,7 +115,9 @@ def member_route_vendor_refusal(vendor: Int) -> String:
 
 
 def member_route_devices_mask() -> Int:
-    """The devices this library serves, as bits 1 << DEVICE_* (one: its column)."""
+    """The devices this library's ROUTE serves, as bits 1 << DEVICE_* (one: its column). The C entry
+    mojolearn_member_capabilities adds DEVICE_CPU on a GPU library whose CPU column's library is beside it (the
+    forward, core/column_forward.mojo)."""
     comptime if not MEMBER_ROUTE_COLUMN_HOST and MEMBER_ROUTE_VENDOR == 0:
         return 0
     return 1 << MEMBER_ROUTE_DEVICE
