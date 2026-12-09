@@ -1813,7 +1813,7 @@ def load_references():
     return dict(merged.get("lanes") or {}), {}, bool(merged), merged
 
 
-def reference_files(lanes, units, references, docs, merged, stamp, latest):
+def reference_files(lanes, units, references, docs, merged, stamp, latest, only=None):
     """path -> text of every reference file: one per unit of the tables (the references of its lanes, its own
     `recorded` stamp; `stamp` (unit -> a new stamp) replaces it for the units a record wrote), and the merged view.
     A lane moved to another unit (tools/ops/capi_units.json changed) moves its reference with it; a reference of no
@@ -1829,6 +1829,13 @@ def reference_files(lanes, units, references, docs, merged, stamp, latest):
     for key, digest in references.items():
         u = unit_of.get(key) or held_by.get(key)
         placed[u if u in placed else fallback][key] = digest
+    if only is not None:
+        # audit verify-parts (2026-12-09): a RECORD rewrites the files of the units in `only` and no other; every other
+        # unit keeps its file's lanes exactly, and the merged view is built from the files as they will stand (was: from
+        # the record's whole placement, so a moved lane or a stale key could make the view disagree with the files)
+        for u in units:
+            if u not in only:
+                placed[u] = dict((docs.get(u) or {}).get("lanes") or {})
     files = {}
     for u in units:
         old = docs.get(u) or {}
@@ -1898,6 +1905,12 @@ def main():
             # ONE STAMP PER RECORD RUN (Andrew, 2026-12-07: the file says what its references were last recorded from),
             # written to the units this run's reports cover, and only those (lane verify-parts)
             unit_of = {l["key"]: units[l["table"]] for l in lanes}
+            # audit verify-parts: a report lane of no table of this tree is refused (its reference would land in a
+            # file this record does not write)
+            strays = sorted(k for k in reported if k not in unit_of)
+            if strays:
+                raise TableError("the report(s) hold %d lane(s) of no verify table of this tree (%s): record from a "
+                                 "report of this tree's library" % (len(strays), ", ".join(strays[:8])))
             touched = sorted({unit_of[k] for k in reported if k in unit_of})
             base = {
                 "date": datetime.date.today().isoformat(), "reports": [Path(r).name for r in args.record],
@@ -1912,7 +1925,8 @@ def main():
                 len(recorded_keys), len(touched), ", ".join(touched)))
             for item in left:
                 print("gen_verify_table: not recorded (stays OWED): %s" % item)
-        ref_files = reference_files(lanes, units, references, ref_docs, merged, stamp, latest)
+        ref_files = reference_files(lanes, units, references, ref_docs, merged, stamp, latest,
+                                    only=set(stamp) if args.record else None)
         if args.record:
             # a record rewrites the files of the units it covers and the merged view; every other unit's file is left
             # exactly as it is (a placement the plain run would make is the plain run's)
