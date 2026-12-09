@@ -866,7 +866,7 @@ def _lane_59() raises -> VerifyLane:
     lane.call_method = String("to_nmtran")
     lane.call_input = 0
     lane.file_names.append(String("nmtran-run.ctl"))
-    lane.file_texts.append(String("$PROBLEM nmtran\n$THETA (0, 2) (0, 20)\n$INPUT ID TIME AMT DV\n$DATA data.csv IGNORE=@\n$SUBROUTINES ADVAN1 TRANS2\n$PK\n  TVCL = THETA(1)\n  IF (TIME.GT.2) TVCL = THETA(1)*1.1\n  CL = TVCL*EXP(ETA(1))\n  V = THETA(2)*EXP(ETA(2))\n  S1 = V\n$ERROR\n  Y = F*(1+EPS(1)) + EPS(2)\n$OMEGA 0.09 0.04\n$SIGMA 0.01 0.1\n$ESTIMATION METHOD=1 INTERACTION MAXEVAL=2\n$COVARIANCE\n"))
+    lane.file_texts.append(String("$PROBLEM nmtran\n$THETA (0, 2) (0, 20) (0, 1.1)\n$INPUT ID TIME AMT DV\n$DATA data.csv IGNORE=@\n$SUBROUTINES ADVAN1 TRANS2\n$PK\n  TVCL = THETA(1)\n  IF (TIME.GT.2) TVCL = TVCL*THETA(3)\n  CL = TVCL*EXP(ETA(1))\n  V = THETA(2)*EXP(ETA(2))\n  S1 = V\n$ERROR\n  Y = F*(1+EPS(1)) + EPS(2)\n$OMEGA 0.09 0.04\n$SIGMA 0.01 0.1\n$ESTIMATION METHOD=1 INTERACTION MAXEVAL=2\n$COVARIANCE\n"))
     lane.file_binary.append(False)
     lane.file_tamper.append(24)
     return lane^
@@ -5766,7 +5766,7 @@ def _lane_383() raises -> VerifyLane:
     lane.function_path = String("pharmacometrics.read_nmtran")
     lane.tamper_value = String("control_stream")
     lane.keys.append(String("control_stream"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("$PROBLEM nmtran\n$THETA (0, 2) (0, 20)\n$INPUT ID TIME AMT DV\n$DATA data.csv IGNORE=@\n$SUBROUTINES ADVAN1 TRANS2\n$PK\n  TVCL = THETA(1)\n  IF (TIME.GT.2) TVCL = THETA(1)*1.1\n  CL = TVCL*EXP(ETA(1))\n  V = THETA(2)*EXP(ETA(2))\n  S1 = V\n$ERROR\n  Y = F*(1+EPS(1)) + EPS(2)\n$OMEGA 0.09 0.04\n$SIGMA 0.01 0.1\n$ESTIMATION METHOD=1 INTERACTION MAXEVAL=2\n$COVARIANCE\n")))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("$PROBLEM nmtran\n$THETA (0, 2) (0, 20) (0, 1.1)\n$INPUT ID TIME AMT DV\n$DATA data.csv IGNORE=@\n$SUBROUTINES ADVAN1 TRANS2\n$PK\n  TVCL = THETA(1)\n  IF (TIME.GT.2) TVCL = TVCL*THETA(3)\n  CL = TVCL*EXP(ETA(1))\n  V = THETA(2)*EXP(ETA(2))\n  S1 = V\n$ERROR\n  Y = F*(1+EPS(1)) + EPS(2)\n$OMEGA 0.09 0.04\n$SIGMA 0.01 0.1\n$ESTIMATION METHOD=1 INTERACTION MAXEVAL=2\n$COVARIANCE\n")))
     return lane^
 
 
