@@ -38,6 +38,8 @@ from core.member_schema_types import (
 from core.member_schema_types import SCHEMA_INPUT_EXOG  # lane runtime-decisions: member_call_exog
 from core.member_schema_types import SCHEMA_VALUE_NUMBERS, SchemaMethod  # audit runtime-decisions: member_call_columns
 from core.member_abi import MemberCall, MemberMatrix, MEMBER_F64, MEMBER_F32
+from core.member_abi import MEMBER_U8, MEMBER_I64  # lane thin3-core: THE RAGGED X's item dtypes
+from std.memory import unsafe_memcpy  # lane thin3-core: THE RAGGED X's join
 from core.member_lent import lent_len, lent_f64_ptr
 from core.member_present import MEMBER_Y_MATRIX  # audit runtime-decisions: a y given as columns is a matrix y
 from core.member_labels import MEMBER_CLASSES_GIVEN  # audit runtime-decisions: and routed as a whole y is
@@ -336,3 +338,95 @@ def _derived(mut keys: List[String], mut values: List[SchemaValue], name: String
                 + "give it")
     keys.append(name.copy())
     values.append(value^)
+
+
+# ---- THE RAGGED X (lane thin3-core, 2026-12-09; adapters-dedup-PLAN.md row 31, owed by thin2-core): a "ragged"
+# {"X": "y"} method (BpeTokenizer.encode_batch / train: documents, decode_batch / decode_bytes_batch: id lists) takes
+# its items as an ARRAY LIST, the array block's entries named "X" (or a NULL keys list: every entry an item), each
+# item one vector of its own length in the method's item dtype (SchemaMethod.ragged_x: U8 bytes or I64 ids), lent by
+# pointer as the caller holds it. The core joins them ONCE into X (1 x total) and makes y their lengths (int64, d x 1),
+# the form the member has always read, so no adapter loops over the items to flatten them (was python_capi `_ragged`,
+# Rust rs:6556, Go admit.go:61-91, Julia `_raggeds`, R glue.c: each joined the items and counted their lengths).
+# Offsets are one prefix sum over the item count; the bytes are copied across the host's cores by blocks of items, so
+# the joined X is the same for any worker count. A call without such a block pays one compare (`ragged_x == 0`).
+
+comptime _RAGGED_CHUNK = 256  # items per task of the join (a few KB to MB of text each block)
+
+
+def member_call_ragged(estimator: String, item_dtype: Int, n: Int, keys: Int, arrays: Int, ranks: Int, shapes: Int,
+                       dtypes: Int, mut call: MemberCall, mut held_x: List[UInt8], mut held_y: List[Int64]) raises -> Bool:
+    """THE RAGGED X (above): when `item_dtype` is a ragged method's (MEMBER_U8 / MEMBER_I64) and the call gives an
+    array block of `n` entries, every entry is one item of X: joined into `held_x` (call.x, 1 x total in the item
+    dtype) with `held_y` their lengths (call.y, d x 1 int64). Answers True when it took the block (the caller then
+    treats it as no other block), False when the method is not ragged or there is no block. Refused in words: X also
+    given whole, a y also given, an entry not named "X", an item of another dtype, of rank above 2 or a matrix of more
+    than one row, or described (strided / column-major: lend the items as plain vectors). The caller names `held_x` /
+    `held_y` again after the member call (AGENTS.md part 6: they back call.x / call.y)."""
+    if item_dtype == 0 or n <= 0:
+        return False
+    if call.x.given():
+        raise Error("TypeError: " + estimator + ": X is given both whole and as its items (an array list)")
+    if call.y.given():
+        raise Error("TypeError: " + estimator + ": the items' lengths are the core's (from the array list): give no y")
+    var item = 1 if item_dtype == MEMBER_U8 else 8
+    var key_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=keys)
+    var data_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=arrays)
+    var rank_words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=ranks)
+    var shape_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=shapes)
+    var dtype_words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dtypes)
+    held_y = List[Int64](length=n, fill=Int64(0))
+    var starts = List[Int](length=n + 1, fill=0)
+    var sources = List[Int](length=n, fill=0)
+    for i in range(n):  # native data loop (the items: one check and one prefix-sum step each, no data touched)
+        if keys != 0:
+            # the entry's name must be "X" (two bytes read, no text built)
+            var name = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=key_words[i])
+            if key_words[i] == 0 or name[0] != UInt8(88) or name[1] != 0:
+                raise Error("TypeError: " + estimator + ": the array list of X takes entries named X only (entry "
+                    + String(i) + ")")
+        var word = Int(dtype_words[i]) if dtypes != 0 else -1
+        var rank = Int(rank_words[i]) if ranks != 0 else 0
+        if (word & 255) != item_dtype or (word >> 8) != 0:
+            raise Error("TypeError: " + estimator + ": item " + String(i) + " of X is dtype word " + String(word)
+                + "; each item is one plain vector of " + (String("uint8 bytes") if item_dtype == MEMBER_U8 else String(
+                "int64 ids")))
+        var length = 0
+        if rank >= 1 and shapes != 0 and shape_words[i] != 0:
+            var shape = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=shape_words[i])
+            if rank == 1:
+                length = Int(shape[0])
+            elif rank == 2 and Int(shape[0]) == 1:
+                length = Int(shape[1])
+            else:
+                raise Error("ValueError: " + estimator + ": item " + String(i) + " of X has rank " + String(rank)
+                    + " (one vector per item)")
+        elif rank != 0 or data_words[i] != 0:
+            raise Error("ValueError: " + estimator + ": item " + String(i) + " of X has no shape")
+        if length < 0 or (length > 0 and data_words[i] == 0):
+            raise Error("ValueError: " + estimator + ": item " + String(i) + " of X has " + String(length)
+                + " elements and no data")
+        held_y[i] = Int64(length)
+        sources[i] = data_words[i]
+        starts[i + 1] = starts[i] + length
+    var total = starts[n]
+    held_x = List[UInt8](unsafe_uninit_length=max(total * item, 8))
+    var dst = Int(held_x.unsafe_ptr())
+    var at_starts = Int(starts.unsafe_ptr())
+    var at_sources = Int(sources.unsafe_ptr())
+    var units = (n + _RAGGED_CHUNK - 1) // _RAGGED_CHUNK
+
+    def task(unit: Int) {imm dst, imm at_starts, imm at_sources, imm item, imm n}:
+        var s = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at_starts)
+        var src = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at_sources)
+        for i in range(unit * _RAGGED_CHUNK, min(n, (unit + 1) * _RAGGED_CHUNK)):  # native data loop (this block's items)
+            var k = s[i + 1] - s[i]
+            if k > 0:
+                unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst + s[i] * item),
+                              src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src[i]), count=k * item)
+
+    host_parallelize(task, units, total * item)
+    _ = len(starts)  # read through their addresses by every task above
+    _ = len(sources)
+    call.x = MemberMatrix(dst, 1, total, item_dtype)
+    call.y = MemberMatrix(Int(held_y.unsafe_ptr()), n, 1, MEMBER_I64)
+    return True

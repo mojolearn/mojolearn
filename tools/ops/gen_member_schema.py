@@ -5372,6 +5372,11 @@ def method_pass3_lines(e, m, k, texts):
         out.append("    m%d.x_vector = 1" % k)
     elif m.get("x_vector_column"):
         out.append("    m%d.x_vector = 2" % k)
+    # lane thin3-core (row 31, THE RAGGED X): a "ragged" {"X": "y"} method of "x_dtype" U8 / I64 takes X as an ARRAY
+    # LIST (the array block's entries named "X", one per item, each its own length); the core joins them once into X
+    # (1 x total) and makes y their lengths (SchemaMethod.ragged_x: the item dtype's MEMBER_* code, 0 none)
+    if m.get("ragged") == {"X": "y"} and m.get("x_dtype") in ("U8", "I64"):
+        out.append("    m%d.ragged_x = %d" % (k, 4 if m["x_dtype"] == "U8" else 3))  # MEMBER_U8 4, MEMBER_I64 3
     # lane runtime-decisions (an output's "none_negative"): the integer fields the core answers as None when negative
     none_neg = sum(1 << j for j, o in enumerate(m.get("outputs") or []) if isinstance(o, dict)
                    and o.get("none_negative"))
