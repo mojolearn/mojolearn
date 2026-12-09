@@ -339,7 +339,14 @@ def tree_digest_structure(value: SchemaValue) raises -> String:
             _put_hex(out, value.texts[j].as_bytes())
             out.append(UInt8(59))
         elif kind == TREE_BYTES:
-            _put_text(out, "b" + value.texts[j] + ";")
+            if tree_word(value, j) > 0:
+                # lane thin3-core (thin3-g3 NEEDS FROM CORE 1): a BYTES leaf with its length holds the RAW bytes; the
+                # core writes their lower-case hex (no adapter writes hex text). The same text, so the same bits
+                out.append(UInt8(98))  # b
+                _put_hex(out, value.texts[j].as_bytes())
+                out.append(UInt8(59))
+            else:
+                _put_text(out, "b" + value.texts[j] + ";")  # the old form: the hex given
         elif kind == TREE_LIST or kind == TREE_TUPLE:
             _put_text(out, "l" + String(tree_count(value, j)) + ";")
         elif kind == TREE_DICT:

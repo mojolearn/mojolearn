@@ -2708,7 +2708,10 @@ def _tree_layout(value, key, arrays, digest):
             kind, exact = _W["TREE_ARRAY"], len(arrays)
             arrays.append(v)
         elif isinstance(v, (bytes, bytearray)):
-            kind, texts[j] = (_TREE_BYTES, bytes(v).hex().encode("ascii")) if digest else (_STR_KIND, bytes(v))
+            # (digest: the RAW bytes with their length, word 2 = count + 1; the core writes their hex: lane thin3-core)
+            kind, texts[j] = (_TREE_BYTES, bytes(v)) if digest else (_STR_KIND, bytes(v))
+            if digest:
+                exact = len(texts[j]) + 1
         elif isinstance(v, dict) and (not digest or type(v) is dict):
             kind, count = _W["TREE_DICT"], len(v)
             for k, x in v.items():

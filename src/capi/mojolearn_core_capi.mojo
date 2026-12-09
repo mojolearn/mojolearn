@@ -223,6 +223,7 @@ from capi.capi_abi import CAPI_VALUE_BOOLS  # lane wiring-rows (parity-main G06 
 # lane adapters-thin (rows 7, 8, 25, 26): explicit folds given as a TREE; R's / MATLAB's untyped doubles
 from capi.capi_abi import CAPI_VALUE_UNTYPED
 from core.member_param_tree import tree_fold_words
+from core.member_param_tree import TREE_BYTES  # lane thin3-core: a BYTES leaf with its length, hexed by the core
 from core.member_untyped import UNTYPED_MARK
 from core.array_contiguous import array_contiguous  # thin-core audit: a C-order copy of a described array
 from core.member_schema_types import SCHEMA_INTEGERS_BOOLS
@@ -2968,7 +2969,11 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             var t_offset = 0
             for k in range(t_n):  # small-loop(the nodes of one caller's nested value, once per call)
                 node_doubles.append(d_src[k])
-                var stated = Int(node_words[2 * k + 1]) if (Int(node_words[2 * k]) & 255) == SCHEMA_VALUE_TEXT else 0
+                var node_kind = Int(node_words[2 * k]) & 255
+                var stated = Int(node_words[2 * k + 1]) if (
+                    node_kind == SCHEMA_VALUE_TEXT or node_kind == TREE_BYTES) else 0
+                # (lane thin3-core, thin3-g3 NEEDS FROM CORE 1: a BYTES leaf with its length is read as a TEXT one, its
+                # RAW bytes kept with word 2; core/member_param_tree.mojo `tree_digest_structure` writes their hex)
                 if stated > 0:
                     # thin-core audit (capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH"): a TEXT node whose word 2
                     # is its byte length + 1: exactly that many bytes (a NUL among them kept), then the NUL that ends
