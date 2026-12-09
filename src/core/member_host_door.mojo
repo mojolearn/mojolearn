@@ -233,6 +233,11 @@ from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR
 # lane split-build round 2: through core/seam_nn_optim.mojo (the inlined direct call in the single library; the neural
 # unit's entry in a split build)
 from core.seam_nn_optim import seam_optim_device_set
+# lane doors-device (P1): the caller-held resident scope's offer, once per public member call (one atomic load outside
+# every scope); IsolationForest's multi-device plan through C (D9)
+from core.resident_scope import resident_offer
+from core.member_host_surface import member_host_iforest_devices
+from core.member_families import MEMBER_FAMILY_ISOLATION_FOREST
 
 
 #: Or-ed into a view's dtype word by an adapter (the C API's MOJOLEARN_LAYOUT_COLUMN_MAJOR mirrors it;
@@ -1536,6 +1541,19 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     var splits_held = PrepSplitsHeld()
     if plan.family == MEMBER_FAMILY_PREP and call.fit_output == MEMBER_OP_TRANSFORM and named >= 0:
         _ = seam_prep_target_splits(record, call, est, splits_held)
+    # lane doors-device (D9): IsolationForest's device plan of the process (MOJOLEARN_IFOREST_DEVICE_COUNT > 1, no plan
+    # bound by a cooperative caller) handed to the member as `call.devices`, as the old GPU door handed it
+    # (bindings/member_isolation_forest_boundary_door.mojo:303-310); the member keeps it for every run of the state.
+    # One family compare for every other fit; one plan read per IsolationForest fit on a GPU column
+    var if_devices = List[Int]()
+    if plan.family == MEMBER_FAMILY_ISOLATION_FOREST and call.device_count == 0:
+        if_devices = member_host_iforest_devices()
+        if len(if_devices) > 1:
+            call.devices = Int(if_devices.unsafe_ptr())
+            call.device_count = len(if_devices)
+    # lane doors-device (P1): the caller-held resident scope's offer of X / y / weights, after every cast (the member
+    # sees these very views); one atomic load outside every scope
+    resident_offer(call)
     try:
         _ = member_call(plan.member, operation, call)
         if member_host_sparse_retry(call, sp_held, plan.family):
@@ -1544,6 +1562,10 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         if deferred:
             member_host_entry_refuse(error, est, plan.family)  # the deferred test's refusal in the door's words
         raise error^
+    _ = len(if_devices)  # read by the member through `call.devices` during FIT (D9): alive past it
+    if len(if_devices) > 1:
+        call.devices = 0  # the list ends here: the call no longer names it (the member copied the ids at FIT)
+        call.device_count = 0
     _ = len(eval_codes)  # read by the member through `call.eval_y` during FIT: kept alive past it (W4)
     _ = len(cw_given)  # read by the member through `call.y_given` during FIT (parity-main G19): alive past it
     _ = len(fit_read.finals)  # read by the member through `call.values` during FIT (dist-train W-4): alive past it
@@ -1928,6 +1950,9 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
         second_convert = len(second_held) > 0
     if label_transform and operation == MEMBER_OP_TRANSFORM and not call.x.given() and given_labels.given():
         call.x = given_labels  # lent (a view, no copy) for LabelEncoder's unseen-label words; refusal path only
+    # lane doors-device (P1): the caller-held resident scope's offer, after every cast (one atomic load outside every
+    # scope)
+    resident_offer(call)
     try:
         _ = member_call(plan.member, operation, call)
         if member_host_sparse_retry(call, sp_held, plan.family):

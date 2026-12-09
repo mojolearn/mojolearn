@@ -223,28 +223,25 @@ def member_host_entry_refuse(error: Error, est: String, family: Int) raises:
         raise Error(_value_error_finite(est, "y"))
 
 
-def member_host_iforest_one_device() raises:
-    """THE C LIMITATION OF IsolationForest's DEVICE PLAN (lane afam2-c, 2026-12-06), at a fit on a GPU column: the
-    Python GPU door reads `device_plan_current("MOJOLEARN_IFOREST_DEVICE_COUNT")` and fits over every device it names
-    (bindings/member_isolation_forest_boundary_door.mojo:303-310, `plan.devices` -> `call.devices`); the C library
-    hands the member no device list (`member_route` leaves `plan.devices` empty: the route's one device). A caller
-    asks for more devices by setting MOJOLEARN_IFOREST_DEVICE_COUNT in the process environment (core/device_plan.mojo
-    `device_plan_setting`); that request is refused here in words rather than run silently on one device. The CPU
-    column reads no plan (the host image read none): compile-time nothing there. Cost: once per C fit on a GPU column,
-    the environment read once per process (`_env_once`) and a list of the plan's ranks."""
+def member_host_iforest_devices() raises -> List[Int]:
+    """IsolationForest's DEVICE PLAN of a C fit (lane doors-device, D9; was `member_host_iforest_one_device`, lane
+    afam2-c, which refused it): the Python GPU door read `device_plan_current("MOJOLEARN_IFOREST_DEVICE_COUNT")` and
+    fit over every device it named (bindings/member_isolation_forest_boundary_door.mojo:303-310, `plan.devices` ->
+    `call.devices`). This answers the same ids (rank order) when the process asks for more than one device and no
+    plan is bound on the thread, for the fit door to hand the member in `call.devices` (core/member_host_door.mojo
+    `_fit_steps`); the member keeps them for every run of the state and its image shards the whole trees over them
+    (isolation_forest/multi_gpu.mojo `fit_dispatch`, the route parallel_ensemble.fit_isolation_forest takes). Empty:
+    one device (no request, a request of one, or a plan BOUND by a cooperative caller, which hands its own list:
+    parallel/parallel_fn_entry.mojo `_coop_fit`). The CPU column reads no plan: compile-time empty there. Cost: once
+    per IsolationForest fit on a GPU column, the environment read once per process (`_env_once`) and the plan's ids."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        return
-    # lane P1b (W5; applied by lane wire-core): a plan BOUND on this thread is the C function's own
-    # (parallel_ensemble.fit_isolation_forest binds its devices with device_plan_enter and hands the member the same
-    # list in `call.devices`), so the fit runs over it; only the environment's request without a bound plan stays
-    # refused. One plan-size read per C fit on a GPU column (the bound-plan test this function made anyway)
+        return List[Int]()
     if device_plan_size() > 0:
-        return
+        return List[Int]()
     var plan = device_plan_current("MOJOLEARN_IFOREST_DEVICE_COUNT")
-    if plan.count > 1:
-        raise Error("NotImplementedError: mojolearn core C API: IsolationForest fits on one device through the C "
-            + "library; MOJOLEARN_IFOREST_DEVICE_COUNT=" + plan.setting + " asks for " + String(plan.count)
-            + " (the multi-device plan of the Python GPU door is not served through C yet)")
+    if plan.count <= 1:
+        return List[Int]()
+    return plan.devices.copy()
 
 
 def _forest_body(family: Int) -> Bool:
@@ -373,8 +370,8 @@ def member_host_admit(family: Int, kind: Int, kind_mask: Int, operation: Int, x:
         # here: trees_member_admit's IsolationForest part is X's host scan (lane afam2-c)
         if not (family == MEMBER_FAMILY_ISOLATION_FOREST and x_deferred):
             seam_admit_value(family, kind, kind_mask, operation, x, y, weights, classes, est, x_deferred)  # trees
-        if family == MEMBER_FAMILY_ISOLATION_FOREST and operation == MEMBER_OP_FIT:
-            member_host_iforest_one_device()
+        # lane doors-device (D9): the multi-device plan is served (core/member_host_door.mojo `_fit_steps` hands the
+        # member `member_host_iforest_devices`); nothing is refused here any more
         return
     if family == MEMBER_FAMILY_PLS or family == MEMBER_FAMILY_XDECOMP or family == MEMBER_FAMILY_TSNE:
         # PLS; XDecomp (its non-kit kinds' X, then the ignored y's checks); Tsne's ignored y (decomposition)

@@ -4741,24 +4741,38 @@ def _fit_search(slot: _SlotPtr, call: _CallPtr) raises:
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         _fit_search_body(slot, call)
         return
-    if not slot[].flag or call[].scope != MEMBER_SCOPE_NONE or call[].x.data == 0:
+    # lane doors-device (P1): a caller's scope serves the search when it carries X's token (the C library's
+    # caller-held scope, core/resident_scope.mojo `resident_offer`: X then stays resident across the caller's calls);
+    # a caller scope that does not carry X (X below its floor, or only y offered) gets the search's own scope for this
+    # fit, as a caller without one does, and has its words back after it. One compare more per search fit
+    if not slot[].flag or (call[].scope != MEMBER_SCOPE_NONE and call[].pin != 0) or call[].x.data == 0:
         _fit_search_body(slot, call)
         return
+    var caller_scope = call[].scope
+    var caller_y_pin = call[].y_pin
+    var caller_w_pin = call[].weights_pin
     var scope = arena_scope_new(_SEARCH_SCOPE_MIN_WORDS)
     call[].scope = scope
     call[].pin = _SEARCH_LENT_PIN
     call[].pin_kept = 0
+    if caller_scope != MEMBER_SCOPE_NONE:
+        call[].y_pin = 0  # the caller's tokens name the caller's scope, not this one
+        call[].weights_pin = 0
     try:
         _fit_search_body(slot, call)
     except error:
-        call[].scope = MEMBER_SCOPE_NONE
+        call[].scope = caller_scope
         call[].pin = 0
         call[].pin_kept = 0
+        call[].y_pin = caller_y_pin
+        call[].weights_pin = caller_w_pin
         _ = _search_scope_end(scope)
         raise error^
-    call[].scope = MEMBER_SCOPE_NONE
+    call[].scope = caller_scope
     call[].pin = 0
     call[].pin_kept = 0
+    call[].y_pin = caller_y_pin
+    call[].weights_pin = caller_w_pin
     var failure = _search_scope_end(scope)
     if failure.byte_length() > 0:
         raise Error(failure)
