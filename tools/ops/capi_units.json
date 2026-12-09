@@ -112,6 +112,18 @@
   {"unit": "formats", "root": "capi/split/unit_formats.mojo",
    "member_rows": [], "function_rows": ["core/function_rows_formats.mojo", "core/function_rows_medimage.mojo", "core/function_rows_h5ad.mojo"],
    "families": [], "kind_families": [], "words_families": [],
-   "note": "import formats, medimage and h5ad function tables (round 3: from tools)"}
+   "note": "import formats, medimage and h5ad function tables (round 3: from tools)"},
+  {"unit": "nnrt", "root": "capi/split/unit_nnrt.mojo", "member_rows": [], "function_rows": [],
+   "families": [], "kind_families": [], "words_families": [],
+   "note": "STACK UNIT (round 3, sub-lane split-stack-nn): the autograd / training runtime's coarse entries (a whole fit, step loop, program run) for the neural and language units"},
+  {"unit": "linalg", "root": "capi/split/unit_linalg.mojo", "member_rows": [], "function_rows": [],
+   "families": [], "kind_families": [], "words_families": [],
+   "note": "STACK UNIT (round 3, sub-lane split-stack-linalg): x_decomp's coarse entries (a whole fit / transform / solve)"},
+  {"unit": "prep", "root": "capi/split/unit_prep.mojo", "member_rows": [], "function_rows": [],
+   "families": [], "kind_families": [], "words_families": [],
+   "note": "STACK UNIT (round 3, sub-lane split-stack-prep): x_prep / metrics / x_metrics coarse entries"},
+  {"unit": "nbr", "root": "capi/split/unit_nbr.mojo", "member_rows": [], "function_rows": [],
+   "families": [], "kind_families": [], "words_families": [],
+   "note": "STACK UNIT (round 3, sub-lane split-stack-nbr): the neighbor search's coarse entries (an index build, a whole query)"}
  ]
 }
