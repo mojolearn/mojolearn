@@ -13,7 +13,7 @@
 # Builds from the LATEST origin/main of both repos, in this command's own build worktrees, so the state of
 # your checkouts never matters:
 #   1. fetch both repos; reset the build worktrees to origin/main; print both commits
-#   2. version: the latest mojolearn on PyPI (warns if bindings/mojolearn/_version.py at origin/main differs)
+#   2. version: the latest mojolearn on PyPI (warns if capi/VERSION at origin/main differs)
 #   3. docs: install that release (and docs-site/requirements.txt) into the docs venv, then
 #      docs-site/tools/build.sh -> <mojolearn worktree>/docs-site/_site
 #   4. site: mojolearn.org tools/build.sh -> measurements.json from the mojolearn origin/main boards,
@@ -97,14 +97,14 @@ fresh_worktree() {
 }
 
 echo "publish_sites: $( [ "$DRY" = 1 ] && echo DRY RUN, no deploy || echo build and deploy ); logs in $LOGS"
-step fetch-mojolearn fresh_worktree "$ML_REPO" "$ML_WT" docs-site bindings/mojolearn
+step fetch-mojolearn fresh_worktree "$ML_REPO" "$ML_WT" docs-site python_capi capi
 step fetch-org fresh_worktree "$ORG_REPO" "$ORG_WT"
 ML_SHA="$(git -C "$ML_WT" rev-parse HEAD)"
 ORG_SHA="$(git -C "$ORG_WT" rev-parse HEAD)"
 echo "   mojolearn     origin/main $ML_SHA"
 echo "   mojolearn.org origin/main $ORG_SHA"
 
-REPO_VERSION="$(git -C "$ML_WT" show "$ML_SHA:bindings/mojolearn/_version.py" | python3 -I -c 'import re,sys; m = re.search(r"^__version__ *= *[\x27\x22]([^\x27\x22]+)", sys.stdin.read(), re.M); print(m.group(1) if m else "")')"
+REPO_VERSION="$(git -C "$ML_WT" show "$ML_SHA:capi/VERSION" 2>/dev/null | tr -d '[:space:]')"
 if [ -n "$WHEEL_DIR" ]; then
   # The one version of the mojolearn / mojolearn-core wheels in the directory (file names keep a +local part).
   VERSIONS="$(find "$WHEEL_DIR" -maxdepth 1 -name '*.whl' -exec basename {} \; \
