@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: Apache-2.0
+"""tools/ops/check_versions.py: every place that states the package version against capi/VERSION, on a fixture tree
+shaped like the repository's files (lane leftovers-tools audit, 2026-12-09), and the repository itself."""
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "ops"))
+import check_versions as CV  # noqa: E402
+
+#: each place's text in the form its file has it, with {v} for the version
+FORMS = {
+    "capi/mojolearn_api.json": '{{\n  "schema": "x",\n  "package_version": "{v}",\n  "functions": []\n}}\n',
+    "core/member_schema_hash.mojo": 'comptime SCHEMA_HASH: StaticString = "ab"\ncomptime SCHEMA_PACKAGE_VERSION: '
+                                    'StaticString = "{v}"\n',
+    "python_capi/mojolearn_capi/_generated_constants.py": "# GENERATED\n__version__ = '{v}'\n",
+    "mojo_api/estimators_generated.mojo": 'comptime MOJO_API_PACKAGE_VERSION = "{v}"\n',
+    "rust/mojolearn/src/estimators.rs": 'pub const PACKAGE_VERSION: &str = "{v}";\n',
+    "go/mojolearn/estimators_generated.go": 'const PackageVersion = "{v}"\n',
+    "julia/Mojolearn.jl/src/constants_generated.jl": 'const _PACKAGE_VERSION = "{v}"\n',
+    "cpp/include/mojolearn/estimators.hpp": 'inline constexpr std::string_view package_version = "{v}";\n',
+    "r/mojolearn/R/estimators_generated.R": '.ml_package_version <- "{v}"\n',
+    "lean/Mojolearn/Generated/Constants.lean": 'def packageVersion : String := "{v}"\n',
+    "matlab/mojolearn/+mojolearn/+internal/ml_generated.m": "c.package_version = '{v}';\n",
+    "rust/Cargo.toml": '[workspace]\nmembers = ["a"]\n\n[workspace.package]\n# the version (no bracket here)\n'
+                       'version = "{v}"\nedition = "2021"\n',
+    "rust/mojolearn/Cargo.toml": '[package]\nversion.workspace = true\n\n[dependencies]\n'
+                                 'mojolearn-sys = {{ path = "../mojolearn-sys", version = "{v}" }}\n',
+    "julia/Mojolearn.jl/Project.toml": 'name = "Mojolearn"\nversion = "{v}"\n\n[compat]\njulia = "1.9"\n',
+    "r/mojolearn/DESCRIPTION": "Package: mojolearn\nVersion: {v}\nTitle: x\n",
+    "cpp/CMakeLists.txt": 'cmake_minimum_required(VERSION 3.20)\nproject(mojolearn_cpp\n        VERSION {v}\n'
+                          '        LANGUAGES CXX)\n',
+}
+
+
+def tree(root, version="0.9.2", **override):
+    (root / "capi").mkdir(parents=True, exist_ok=True)
+    (root / "capi" / "VERSION").write_text(version + "\n")
+    for path, form in FORMS.items():
+        f = root / path
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(form.format(v=override.get(path, version)))
+    return root
+
+
+def test_every_place_is_read_and_agreeing_passes(tmp_path):
+    assert {p for p, _, _ in CV.PLACES} == set(FORMS)
+    tree(tmp_path)
+    assert CV.problems(tmp_path) == []
+    assert CV.main(["--root", str(tmp_path)]) == 0
+
+
+def test_each_differing_place_is_named(tmp_path):
+    for path in FORMS:
+        root = tree(tmp_path / path.replace("/", "_"), **{path: "0.9.1"})
+        bad = CV.problems(root)
+        assert len(bad) == 1 and bad[0].startswith("VERSION %s says 0.9.1, capi/VERSION 0.9.2" % path), (path, bad)
+    root = tree(tmp_path / "missing")
+    (root / "r" / "mojolearn" / "DESCRIPTION").unlink()
+    assert CV.problems(root) == ["VERSION r/mojolearn/DESCRIPTION is missing (hand place)"]
+    assert CV.main(["--root", str(root)]) == 1
+
+
+def test_write_sets_the_hand_places_only(tmp_path):
+    hand = [p for p, _, kind in CV.PLACES if kind == "hand"]
+    root = tree(tmp_path, **{p: "0.9.1" for p in hand}, **{"go/mojolearn/estimators_generated.go": "0.9.1"})
+    assert sorted(CV.write(root)) == sorted(hand)
+    # the generated place is the generators' to fix: still named
+    assert [b.split()[1] for b in CV.problems(root)] == ["go/mojolearn/estimators_generated.go"]
+    assert (root / "cpp" / "CMakeLists.txt").read_text().startswith("cmake_minimum_required(VERSION 3.20)")
+
+
+def test_the_repository_agrees():
+    assert CV.problems(CV.ROOT) == []

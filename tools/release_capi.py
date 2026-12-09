@@ -22,7 +22,9 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     capi/mojolearn_api.json "package_version" and the
                     adapter's __version__ (python_capi/mojolearn_capi/_generated_constants.py) all say <version>;
                     otherwise the source is edited and the two generators are run (gen_member_schema.py, then
-                    gen_adapters.py for every language: every adapter carries the version)
+                    gen_adapters.py for every language: every adapter carries the version), then
+                    tools/ops/check_versions.py --write sets the Rust / Julia / R / C++ package manifests; every place
+                    that states the version is checked against capi/VERSION (check_versions.py)
   freeze-changelog  CHANGELOG.md has `## <version>` (the prose is the releaser's: a missing entry stops here)
   freeze-commit     the files above committed if they changed, pushed; HEAD frozen as the source commit (clean tree)
   build-linux       tools/cpu_central.sh build <commit> --version <version> on the CPU box (the orchestrator brings it up:
@@ -226,19 +228,25 @@ class Release:
     # ---- freeze
     def step_freeze_version(self):
         v = read_versions()
-        if v == {"source": self.version, "manifest": self.version, "adapter": self.version}:
+        logs = self.dir / "logs"
+        # every other place that states the version (each adapter's generated constants, the Rust / Julia / R / C++
+        # package manifests): tools/ops/check_versions.py (lane leftovers-tools audit, 2026-12-09)
+        if v == {"source": self.version, "manifest": self.version, "adapter": self.version} and \
+                run([PY, "tools/ops/check_versions.py"], logs / "check_versions.log", check=False) == 0:
             return "every version source says %s" % self.version
         if self.commit:
-            raise Failed("frozen at %s but the versions say %s (--refreeze after fixing)" % (self.commit[:12], v))
+            raise Failed("frozen at %s but the versions say %s (%s; --refreeze after fixing)" % (
+                self.commit[:12], v, logs / "check_versions.log"))
         vf = version_file()
         vf.write_text(self.version + "\n")
-        logs = self.dir / "logs"
         run([PY, "tools/ops/gen_member_schema.py"], logs / "gen_member_schema.log")
         run([PY, "tools/ops/gen_adapters.py", "--lang", "all"], logs / "gen_adapters.log")
+        run([PY, "tools/ops/check_versions.py", "--write"], logs / "check_versions.log")
         v = read_versions()
         if set(v.values()) != {self.version}:
             raise Failed("after the generators the versions say %s" % v)
-        return "version %s written (%s) and every adapter regenerated" % (self.version, vf.relative_to(ROOT))
+        return "version %s written (%s), every adapter regenerated, the package manifests set" % (
+            self.version, vf.relative_to(ROOT))
 
     def step_freeze_changelog(self):
         text = (ROOT / "CHANGELOG.md").read_text() if (ROOT / "CHANGELOG.md").is_file() else ""
