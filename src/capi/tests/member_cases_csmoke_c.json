@@ -584,6 +584,69 @@
         "refusal": {"contains": "TypeError: mojolearn: IterativeImputer requires a mojolearn estimator; got int"}}
      ]},
 
+    {"name": "p3seqss_nonlinear_case_ekf",
+     "fixture": "capi/tests/smoke_p3seqss.h:229-251 ssq_nonlinear_case: ExtendedKalmanFilter(observation_model='range_bearing', sensor_position=(-10.0, 0.0)) (statespace.py:307-309) filter of the docstring's three steps [[10, 0], [10.5, 0.05], [11.1, 0.1]]: means 3 x 4, covariances 3 x 16, all finite",
+     "estimator": "ExtendedKalmanFilter",
+     "construct": [{"param": "observation_model", "kind": "str", "value": "range_bearing"}, {"param": "sensor_position", "kind": "numbers", "value": [-10.0, 0.0]}],
+     "calls": [
+       {"method": "filter", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [10.0, 0.0, 10.5, 0.05, 11.1, 0.1]}],
+        "expect": [{"of": "filtered_state_means", "shape": [3, 4], "finite": true}, {"of": "filtered_state_covariances", "shape": [3, 16], "finite": true}]}
+     ]},
+
+    {"name": "p3seqss_nonlinear_case_ukf",
+     "fixture": "capi/tests/smoke_p3seqss.h:252-265 ssq_nonlinear_case: UnscentedKalmanFilter(transition_model='constant_turn', dt=0.5).loglikelihood([[0, 0], [0.5, 0.1], [1.0, 0.3]]) (statespace.py:417-419) is finite",
+     "estimator": "UnscentedKalmanFilter",
+     "construct": [{"param": "transition_model", "kind": "str", "value": "constant_turn"}, {"param": "dt", "kind": "float", "value": 0.5}],
+     "calls": [
+       {"method": "loglikelihood", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [0.0, 0.0, 0.5, 0.1, 1.0, 0.3]}],
+        "expect": [{"of": "loglikelihood", "finite": true}]}
+     ]},
+
+    {"name": "p3seqss_gaussian_hmm_case_refusals",
+     "fixture": "capi/tests/smoke_p3seqss.h:354-359, 397-406 ssq_gaussian_hmm_case: GaussianHMM(n_components=2, n_iter=20, init_params='mc').predict(SSQ_HMM_X) before fit refused (hmmlearn's check_is_fitted, seqmc_hmm_door.mojo:388); GaussianHMM(covariance_type='full') refused at fit (:196)",
+     "estimator": "GaussianHMM",
+     "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "n_iter", "kind": "int", "value": 20}, {"param": "init_params", "kind": "str", "value": "mc"}],
+     "calls": [
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 1, "data": [0.1, 0.3, 0.2, 0.15, 5.2, 4.9, 5.1, 5.0, 5.1, 4.95, 0.2, 0.1]}],
+        "refusal": {"contains": "NotFittedError: This GaussianHMM instance is not fitted yet"}},
+       {"make": {"estimator": "GaussianHMM", "construct": [{"param": "covariance_type", "kind": "str", "value": "full"}]}, "as": "$full"},
+       {"method": "fit", "on": "$full", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 1, "data": [0.1, 0.3, 0.2, 0.15, 5.2, 4.9, 5.1, 5.0, 5.1, 4.95, 0.2, 0.1]}],
+        "refusal": {"contains": "ValueError: GaussianHMM: covariance_type='full' is not available; use 'diag' or 'spherical'"}}
+     ]},
+
+    {"name": "p3seqss_categorical_hmm_case",
+     "fixture": "capi/tests/smoke_p3seqss.h:409-433 ssq_categorical_hmm_case: CategoricalHMM(n_components=2, n_iter=5, random_state=0) on the docstring's eight symbols (_seqmc_hmm.py:224-227): predict gives states in {0, 1}; predict_proba rows sum to 1 (1e-5); a negative symbol refused (seqmc_unpack.mojo:174)",
+     "estimator": "CategoricalHMM",
+     "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "n_iter", "kind": "int", "value": 5}, {"param": "random_state", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 1, 0, 2, 2, 1, 0]}]},
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 1, 0, 2, 2, 1, 0]}],
+        "expect": [{"in_set": [0, 1]}]},
+       {"method": "predict_proba", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 1, 0, 2, 2, 1, 0]}],
+        "expect": [{"rows_sum": 1, "tolerance": 1e-5}]},
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, -1, 0, 2, 2, 1, 0]}],
+        "refusal": {"contains": "ValueError: CategoricalHMM: symbols must be non-negative integers below 16777216"}}
+     ]},
+
+    {"name": "p3seqss_particle_case_without_model",
+     "fixture": "capi/tests/smoke_p3seqss.h:464-469 ssq_particle_case: ParticleFilter() filter of the docstring's five observations refused: no model (seqmc_pf_door.mojo:110)",
+     "estimator": "ParticleFilter",
+     "calls": [
+       {"method": "filter", "arrays": [{"key": "X", "dtype": "F32", "rows": 5, "cols": 1, "data": [0.1, -0.3, 0.2, 0.05, -0.1]}],
+        "refusal": {"contains": "TypeError: ParticleFilter: model must be one of mojolearn.seqmc.LinearGauss, MVLinearGauss, StochVol, BearingsOnly or UserStateSpace"}}
+     ]},
+
+    {"name": "p3seqss_hmm_lengths_case_empty",
+     "fixture": "capi/tests/smoke_p3seqss.h:577-587 ssq_hmm_lengths_case: GaussianHMM(n_components=2, n_iter=20) fit on SSQ_HMM_X; score(lengths=[]) refused in the door's words (seqmc_unpack.mojo:205: 0 rows do not sum to n). (lengths=(6, 6) = the sum of the halves' scores stays C: arithmetic between outputs.)",
+     "estimator": "GaussianHMM",
+     "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "n_iter", "kind": "int", "value": 20}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 1, "data": [0.1, 0.3, 0.2, 0.15, 5.2, 4.9, 5.1, 5.0, 5.1, 4.95, 0.2, 0.1]}]},
+       {"method": "score", "values": [{"key": "lengths", "kind": "numbers", "tuple": []}],
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 1, "data": [0.1, 0.3, 0.2, 0.15, 5.2, 4.9, 5.1, 5.0, 5.1, 4.95, 0.2, 0.1]}],
+        "refusal": {"contains": "ValueError: GaussianHMM: lengths array doesn't sum to 12 samples"}}
+     ]},
+
     {"name": "p3nngraph2_moe_case_to_device_cpu",
      "fixture": "capi/tests/smoke_p3nngraph2.h:301-310 ng2_moe_case: MoEBlock(3, 4, 4, 2) forward(conformance X), then to_device(X, session=Session(record=False)) is refused on the CPU library (contains); on a GPU column it answers a tensor (the device steps stay in C)",
      "estimator": "MoEBlock",

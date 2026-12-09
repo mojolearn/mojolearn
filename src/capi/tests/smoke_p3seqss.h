@@ -220,50 +220,8 @@ static void ssq_kalman_case(void) {
     OK(mojolearn_member_free(family, state));
 }
 
-static int ssq_finite(const double *v, int n) {
-    for (int i = 0; i < n; i++)
-        if (!(fabs(v[i]) <= 1.0e300)) return 0;
-    return 1;
-}
-
-static void ssq_nonlinear_case(void) {
-    /* ExtendedKalmanFilter(observation_model="range_bearing", sensor_position=(-10.0, 0.0)) (statespace.py:307) */
-    float x[6] = {10.0f, 0.0f, 10.5f, 0.05f, 11.1f, 0.1f};
-    const char *k[2] = {"observation_model", "sensor_position"};
-    int64_t kk[2] = {MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_NUMBERS}, ii[2] = {0, 2};
-    double nn[2] = {0.0, 0.0}, sensor[2] = {-10.0, 0.0};
-    const char *tt[2] = {"range_bearing", NULL};
-    const double *uu[2] = {NULL, sensor};
-    int64_t family = -1, state = 0, result = 0, rows = -1, cols = -1, dtype = -1;
-    OK(mojolearn_estimator_new_named("ExtendedKalmanFilter", 2, k, kk, nn, ii, tt, uu, &family, &state));
-    OK(ssq_result_call(family, state, 0, x, 3, 2, 0, &result));
-    double means[12], covs[48];
-    OK(mojolearn_result_get(result, "filtered_state_means", means, (int64_t)sizeof means, MOJOLEARN_DTYPE_F64, &rows,
-                            &cols, &dtype));
-    CHECK(rows == 3 && cols == 4, "ExtendedKalmanFilter means %lld x %lld, expected 3 x 4", (long long)rows,
-          (long long)cols);
-    OK(mojolearn_result_get(result, "filtered_state_covariances", covs, (int64_t)sizeof covs, MOJOLEARN_DTYPE_F64,
-                            &rows, &cols, &dtype));
-    CHECK(rows == 3 && cols == 16, "ExtendedKalmanFilter covariances %lld x %lld, expected 3 x 16", (long long)rows,
-          (long long)cols);
-    CHECK(ssq_finite(means, 12) && ssq_finite(covs, 48), "ExtendedKalmanFilter outputs are not finite");
-    OK(mojolearn_result_free(result));
-    OK(mojolearn_member_free(family, state));
-    /* UnscentedKalmanFilter(transition_model="constant_turn", dt=0.5).loglikelihood (statespace.py:417-419) */
-    float y[6] = {0.0f, 0.0f, 0.5f, 0.1f, 1.0f, 0.3f};
-    const char *uk[2] = {"transition_model", "dt"};
-    int64_t ukk[2] = {MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_FLOAT}, uii[2] = {0, 0};
-    double unn[2] = {0.0, 0.5};
-    const char *utt[2] = {"constant_turn", NULL};
-    OK(mojolearn_estimator_new_named("UnscentedKalmanFilter", 2, uk, ukk, unn, uii, utt, NULL, &family, &state));
-    OK(ssq_result_call(family, state, 2, y, 3, 2, 0, &result));
-    double ll[1] = {0.0};
-    OK(mojolearn_result_get(result, "loglikelihood", ll, (int64_t)sizeof ll, MOJOLEARN_DTYPE_F64, &rows, &cols,
-                            &dtype));
-    CHECK(ssq_finite(ll, 1), "UnscentedKalmanFilter loglikelihood %g", ll[0]);
-    OK(mojolearn_result_free(result));
-    OK(mojolearn_member_free(family, state));
-}
+/* (ssq_nonlinear_case: EKF range_bearing means / covariances shapes and finite, UKF constant_turn loglikelihood finite:
+   member cases csmoke_c.p3seqss_nonlinear_case_ekf / _ukf; lane csmoke2-c) */
 
 static const double SSQ_ENDOG[16] = {1.0, 2.5, 2.0, 3.5, 3.0, 4.5, 4.0, 5.5, 5.0, 6.5, 6.0, 7.5, 7.0, 8.5, 8.0, 9.5};
 
@@ -351,12 +309,8 @@ static void ssq_gaussian_hmm_case(void) {
     OK(mojolearn_estimator_new_named("GaussianHMM", 3, k, kk, nn, ii, tt, NULL, &family, &state));
     CHECK(family == MOJOLEARN_FAMILY_SEQMC, "GaussianHMM family %lld", (long long)family);
     int64_t states[12];
-    /* hmmlearn's check_is_fitted before any argument (bindings/seqmc_hmm_door.mojo:388) */
-    REFUSED(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, SSQ_HMM_X, 12, 1, MOJOLEARN_DTYPE_F32, NULL, 0,
-                                  0, 0, NULL, 0, MOJOLEARN_DTYPE_F32, states, 12, 1, MOJOLEARN_DTYPE_I64, 0, NULL),
-            "GaussianHMM.predict before fit");
-    CHECK(strstr(last_error(), "NotFittedError: This GaussianHMM instance is not fitted yet") != NULL,
-          "not fitted words: %s", last_error());
+    /* (predict before fit refused, hmmlearn's check_is_fitted, and covariance_type='full' refused at fit: member case
+       csmoke_c.p3seqss_gaussian_hmm_case_refusals) */
     /* startprob_ / transmat_ set after the not-fitted check (a state with startprob_ answers, as the door's
      * check_is_fitted reads it) and before the fit; no MOJOLEARN_IMPORT_DONE: means_ and covars_ come from the fit */
     OK(mojolearn_member_import(family, state, MOJOLEARN_BLOCK_FAMILY, 0, sticky_start, 1, 2, MOJOLEARN_DTYPE_F64, 0));
@@ -394,43 +348,10 @@ static void ssq_gaussian_hmm_case(void) {
                              NULL, 0, MOJOLEARN_DTYPE_F32, NULL, 0, 0, MOJOLEARN_DTYPE_F64, 0, &score));
     CHECK(fabs(score) <= 1.0e300, "GaussianHMM.score %g", score);
     OK(mojolearn_member_free(family, state));
-    /* covariance_type='full': refused at fit in the door's words (bindings/seqmc_hmm_door.mojo:196) */
-    const char *ck[1] = {"covariance_type"};
-    int64_t ckk[1] = {MOJOLEARN_VALUE_TEXT}, cii[1] = {0};
-    double cnn[1] = {0.0};
-    const char *ctt[1] = {"full"};
-    OK(mojolearn_estimator_new_named("GaussianHMM", 1, ck, ckk, cnn, cii, ctt, NULL, &family, &state));
-    REFUSED(ssq_fit_x(family, state, SSQ_HMM_X, 12, 1), "covariance_type='full'");
-    CHECK(strstr(last_error(), "ValueError: GaussianHMM: covariance_type='full' is not available; use 'diag' or "
-                 "'spherical'") != NULL, "covariance_type words: %s", last_error());
-    OK(mojolearn_member_free(family, state));
 }
 
-static void ssq_categorical_hmm_case(void) {
-    const char *k[3] = {"n_components", "n_iter", "random_state"};
-    int64_t kk[3] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT}, ii[3] = {2, 5, 0};
-    double nn[3] = {2.0, 5.0, 0.0};
-    float x[8] = {0.0f, 1.0f, 1.0f, 0.0f, 2.0f, 2.0f, 1.0f, 0.0f};
-    int64_t family = -1, state = 0;
-    OK(mojolearn_estimator_new_named("CategoricalHMM", 3, k, kk, nn, ii, NULL, NULL, &family, &state));
-    OK(ssq_fit_x(family, state, x, 8, 1));
-    int64_t states[8];
-    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, x, 8, 1, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0,
-                             MOJOLEARN_DTYPE_F32, states, 8, 1, MOJOLEARN_DTYPE_I64, 0, NULL));
-    for (int i = 0; i < 8; i++) CHECK(states[i] == 0 || states[i] == 1, "CategoricalHMM state %lld", (long long)states[i]);
-    float proba[16];
-    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT_PROBA, x, 8, 1, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0,
-                             NULL, 0, MOJOLEARN_DTYPE_F32, proba, 8, 2, MOJOLEARN_DTYPE_F32, 0, NULL));
-    for (int i = 0; i < 8; i++)
-        CHECK(fabsf(proba[2 * i] + proba[2 * i + 1] - 1.0f) < 1.0e-5f, "CategoricalHMM.predict_proba row %d", i);
-    float bad[8] = {0.0f, 1.0f, -1.0f, 0.0f, 2.0f, 2.0f, 1.0f, 0.0f};
-    REFUSED(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, bad, 8, 1, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0,
-                                  NULL, 0, MOJOLEARN_DTYPE_F32, states, 8, 1, MOJOLEARN_DTYPE_I64, 0, NULL),
-            "a negative symbol");
-    CHECK(strstr(last_error(), "ValueError: CategoricalHMM: symbols must be non-negative integers below 16777216")
-          != NULL, "negative symbol words: %s", last_error());
-    OK(mojolearn_member_free(family, state));
-}
+/* (ssq_categorical_hmm_case: predict in {0, 1}, predict_proba rows sum to one, a negative symbol refused: member case
+   csmoke_c.p3seqss_categorical_hmm_case) */
 
 static int64_t ssq_filter_new(int64_t model, int64_t *family, int64_t *state) {
     const char *k[3] = {"model", "N", "random_state"};
@@ -461,12 +382,7 @@ static void ssq_particle_case(void) {
     OK(mojolearn_member_free(f2, s2));
     OK(mojolearn_member_free(family, state));
     OK(mojolearn_member_free(mf, model));
-    /* a filter without a model: the door's words at filter (bindings/seqmc_pf_door.mojo:110) */
-    OK(mojolearn_estimator_new_named("ParticleFilter", 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state));
-    REFUSED(ssq_fit_x(family, state, y, 5, 1), "a ParticleFilter without a model");
-    CHECK(strstr(last_error(), "TypeError: ParticleFilter: model must be one of mojolearn.seqmc.LinearGauss, "
-                 "MVLinearGauss, StochVol, BearingsOnly or UserStateSpace") != NULL, "model words: %s", last_error());
-    OK(mojolearn_member_free(family, state));
+    /* (a filter without a model refused: member case csmoke_c.p3seqss_particle_case_without_model) */
 }
 
 /* ---- audit-p3-n-seqss: derived cases (the expectations are hand-derived from the model's definition, shown beside
@@ -581,10 +497,7 @@ static void ssq_hmm_lengths_case(void) {
     int64_t family = -1, state = 0;
     OK(mojolearn_estimator_new_named("GaussianHMM", 2, k, kk, nn, ii, NULL, NULL, &family, &state));
     OK(ssq_fit_x(family, state, SSQ_HMM_X, 12, 1));
-    double score = 0.0;
-    REFUSED(ssq_hmm_score_lengths(family, state, SSQ_HMM_X, 12, NULL, 0, &score), "GaussianHMM.score lengths=[]");
-    CHECK(strstr(last_error(), "ValueError: GaussianHMM: lengths array doesn't sum to 12 samples") != NULL,
-          "lengths=[] words: %s", last_error());
+    /* (lengths=[] refused: member case csmoke_c.p3seqss_hmm_lengths_case_empty) */
     double halves[2] = {6.0, 6.0}, whole = 0.0, first = 0.0, second = 0.0;
     OK(ssq_hmm_score_lengths(family, state, SSQ_HMM_X, 12, halves, 2, &whole));
     OK(mojolearn_member_call(family, state, MOJOLEARN_OP_SCORE, SSQ_HMM_X, 6, 1, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0,
@@ -719,10 +632,8 @@ static void ssq_per_filter_case(void) {
 
 static void smoke_p3seqss(void) {
     ssq_kalman_case();
-    ssq_nonlinear_case();
     ssq_structural_case();
     ssq_gaussian_hmm_case();
-    ssq_categorical_hmm_case();
     ssq_particle_case();
     ssq_hmm_oracle_case();
     ssq_hmm_lengths_case();
