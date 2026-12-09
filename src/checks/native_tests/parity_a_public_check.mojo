@@ -26,6 +26,7 @@ from checks.native_tests.parity_a_nn_check_suite import run_checks as nn_checks
 from checks.native_tests.parity_a_tail4_check_suite import run_checks as tail4_checks
 from checks.native_tests.parity_a_bayes_check_suite import run_checks as bayes_checks
 from checks.native_tests.parity_a_mamba_blocks_check_suite import run_checks as mamba_blocks_checks
+from checks.native_tests.parity_a_arima_check_suite import run_checks as arima_checks
 
 
 def test_device_boundary() raises:
@@ -110,6 +111,10 @@ def test_mcmc_samplers_and_user_models() raises:
 
 def test_mamba_blocks() raises:
     mamba_blocks_checks()
+
+
+def test_arima() raises:
+    arima_checks()
 
 
 def main() raises:

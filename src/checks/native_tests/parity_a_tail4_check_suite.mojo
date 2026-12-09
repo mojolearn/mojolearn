@@ -1304,7 +1304,7 @@ def _cnn_repeat() raises:
         var again = _cnn_fit(100, adam)
         require(len(first) == len(again), "CNNClassifier: the repeat has other arrays")
         for k in range(len(first)):  # small-loop(the arrays)
-            require(same_f64(first[k], again[k]), "CNNClassifier (" + ("adam" if adam else "sgd")
+            require(same_f64(first[k], again[k]), "CNNClassifier (optimizer " + String(which)
                     + "): array " + String(k) + " differs after a small fit")
 
 
