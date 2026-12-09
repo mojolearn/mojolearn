@@ -659,7 +659,7 @@ def _fixture_fit_source(entry: MemberStatePtr, lane: VerifyLane, mut fx: VerifyF
 
 
 def _call_digest(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut fx: VerifyFixture,
-                 tamper: Bool, handle: Int) raises -> String:
+                 tamper: Bool, handle: Int, held: List[Int]) raises -> String:
     """The lane's ONE method call (lane VERIFY-COVER) on its state, run as the C library's mojolearn_member_call_named
     runs a call with no output buffers and a RESULT asked (core/member_host_door.mojo `member_host_call_result`: every
     output sized and kept by the core; the method's query as the call's query field), on what the lane's call reads of
@@ -694,12 +694,22 @@ def _call_digest(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut fx: Ve
         call.flags = MEMBER_FAMILY_QUERY
         call.block = e.methods[m].query
     var kept = List[ResultArray]()
+    # lane rt4-neural: the call's references to earlier makes (an nn3 "refs_call": forward's state), as the C library
+    # decodes a MOJOLEARN_VALUE_ESTIMATOR keyword; `_estimator_state` left them out of the construction. A lane without
+    # them reads its own lists (two empty-list copies per lane run)
+    var call_keys = lane.call_keys.copy()
+    var call_values = lane.call_values.copy()
+    if _has_call_refs(lane):
+        for r in range(len(lane.refs)):  # small-loop(the lane's references: a few)
+            if _call_ref(lane, lane.refs[r].param):
+                call_keys.append(lane.refs[r].param.copy())
+                call_values.append(_ref_value(lane.refs[r], held))
     if e.methods[m].has_state_output():
         # a call whose output is a NEW STATE (lane LM1 G8: BpeVocabularyTrainer.train): the state minted by the C
         # library's own body (core/member_state_ops.mojo `member_state_outputs`), its digest the lane's, the state freed
-        member_host_call(entry[].plan, entry[].record, op, call, lane.call_keys, lane.call_values, MemberMatrix(),
+        member_host_call(entry[].plan, entry[].record, op, call, call_keys, call_values, MemberMatrix(),
                          kept)
-        var made = member_state_outputs(entry, handle, e.methods[m], call, lane.call_keys, lane.call_values, 0, 0,
+        var made = member_state_outputs(entry, handle, e.methods[m], call, call_keys, call_values, 0, 0,
                                         kept)
         _ = len(fx.x)
         _ = len(fx.y)
@@ -716,11 +726,20 @@ def _call_digest(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut fx: Ve
             raise error^
         _free_held(made)
         return digest^
-    member_host_call_result(entry[].plan, entry[].record, op, call, lane.call_keys, lane.call_values, kept)
+    member_host_call_result(entry[].plan, entry[].record, op, call, call_keys, call_values, kept)
     _ = len(fx.x)  # the call's views read the fixture's lists: alive past the call (AGENTS.md part 6)
     _ = len(fx.y)
     _ = len(fx.bytes)
     _ = len(fx.lengths)
+    if lane.digest_make >= 0:
+        # lane rt4-neural: an nn3 "then_digest" (Mamba1State's lane: forward updates the state it is given): the
+        # digest is that make's member digest after the call, as `_function_digest_with` answers it for a function
+        # lane (it was read for function lanes only: an estimator lane digested the call's outputs)
+        if lane.digest_make >= len(held):
+            raise Error("RuntimeError: " + _WORDS + lane.name + " digests make " + String(lane.digest_make) + " of "
+                + String(len(held)))
+        var made = member_state_find(held[lane.digest_make])
+        return member_digest_hex(made[].plan, made[].record, made[].state)
     if lane.batch:
         _batch_check(entry, index, m, op, lane, fx, kept)  # lane verify-in-core: the old `batch` part
     return result_digest_hex(e.name + "." + lane.call_method, kept)
@@ -824,7 +843,7 @@ def _fixture_fit_digest(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut
         return _calls_digest(entry, lane, handle, held, tamper and not tampered)
     if not calls:
         return member_digest_hex(entry[].plan, entry[].record, entry[].state)
-    return _call_digest(entry, index, lane, fx, tamper and not tampered, handle)
+    return _call_digest(entry, index, lane, fx, tamper and not tampered, handle, held)
 
 
 def _set_params(entry: MemberStatePtr, lane: VerifyLane) raises:
@@ -1819,6 +1838,42 @@ def _fill(handle: Int, method_name: String, rule: Int, keys: List[String], value
     _free_held(done.made)  # a fill answers `self`: any state it made is not the lane's
 
 
+def _call_ref(lane: VerifyLane, param: String) -> Bool:
+    """lane rt4-neural: whether a lane reference names a param of the lane's CALL method that its estimator's
+    construction does not take (an nn3 "refs_call", tools/ops/gen_verify_table.py `verify_lane_lines`: lowered into
+    `lane.refs` beside the construction's own). Once per reference of a lane with a call."""
+    if lane.call_method.byte_length() == 0:
+        return False
+    try:
+        var index = _class_index(_lane_index(lane))
+        if index < 0:
+            return False
+        ref e = schema_estimator_ref(index)[]
+        for p in range(len(e.params)):  # small-loop(the estimator's construct params)
+            if e.params[p].name == param:
+                return False
+        var m = schema_method_find(e, lane.call_method)
+        if m < 0:
+            return False
+        for p in range(len(e.methods[m].params)):  # small-loop(the call method's params)
+            if e.methods[m].params[p].name == param:
+                return True
+    except:
+        return False
+    return False
+
+
+def _has_call_refs(lane: VerifyLane) -> Bool:
+    """lane rt4-neural: whether any reference of the lane is its call's (`_call_ref`). No scan for a lane without
+    references or without a call."""
+    if len(lane.refs) == 0 or lane.call_method.byte_length() == 0:
+        return False
+    for r in range(len(lane.refs)):  # small-loop(the lane's references: a few)
+        if _call_ref(lane, lane.refs[r].param):
+            return True
+    return False
+
+
 def _estimator_state(lane: VerifyLane, mut held: List[Int], tamper: Bool = False) raises -> Int:
     """The lane's estimator made by name with its construct values and minted into the state table (`_made`): its
     handle. Lane VERIFY-COVER: the lane's earlier states first (`lane.makes`, in order, each with its references to
@@ -1826,7 +1881,17 @@ def _estimator_state(lane: VerifyLane, mut held: List[Int], tamper: Bool = False
     construction with its references, then its grid entries (mojolearn_estimator_grid's body, `member_host_grid`)."""
     _makes(lane, held, False, List[VerifyArray]())
     var handle = 0
-    if lane.shards:
+    if not lane.shards and _has_call_refs(lane):
+        # lane rt4-neural (smoke 3347bc5613: "Mamba1Block.__init__() got an unexpected keyword argument 'state'"): a
+        # reference the lane's CALL takes (an nn3 "refs_call": forward's state) is the call's keyword (`_call_digest`),
+        # never a construction value. One scan for a lane with references; none for every other lane
+        var own = List[VerifyRef]()
+        for r in range(len(lane.refs)):  # small-loop(the lane's references: a few)
+            if not _call_ref(lane, lane.refs[r].param):
+                own.append(lane.refs[r].copy())
+        handle = _made_with(lane.estimator if lane.estimator.byte_length() > 0 else lane.name, lane.keys, lane.values,
+                            own, held)
+    elif lane.shards:
         # lane nn1b: a BatchSource lane: the light shard fixture written (a tamper run: one record one step longer),
         # its directory the construction's `path`
         var keys = lane.keys.copy()
