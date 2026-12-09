@@ -98,6 +98,10 @@ def test_tree_shap_values_add_up_to_the_prediction() raises:
             require(abs(total - Float64(pred[i])) < 1e-3, "row " + String(i) + ": values + expected_value = "
                     + String(total) + ", the prediction is " + String(pred[i]))
         _ = len(x)
+        # lane smoke-rest: `phi` reads out's words and `pred` kept's: both named again past the loop (AGENTS.md
+        # part 6: Mojo frees a local at its last named use, which was before the loop)
+        _ = len(out)
+        _ = len(kept)
     finally:
         if explainer != 0:
             member_state_free(member_state_find(explainer)[].family, explainer)
