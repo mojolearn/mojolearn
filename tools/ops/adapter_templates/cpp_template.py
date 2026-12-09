@@ -130,6 +130,8 @@ RUNTIME_NAMES = {
     "Item", "SparseResult",
     # lane adapters-thin (THE CORE FORMS): the one nested reader's value; an answer read a window at a time
     "NestedValue", "Windows",
+    # lane thin3-g1: one (train, test) split of a Windows walk
+    "Split",
     # lane forms-c: THE TABLE X (mojolearn.hpp)
     "Table", "TableColumn"}
 # The runtime Model's public and protected members: a generated method or accessor of the same name would hide them
