@@ -1032,6 +1032,20 @@ def slot_keywords(e, m):
     return out
 
 
+def iterated_of(e, m):
+    """(window method's Julia name, total method's Julia name, chunk) of a method answered lazily (manifest "iterated":
+    LeavePOut.split over split_window), or None (no "iterated", or its window / total method not offered in Julia: the
+    method keeps its whole answer)."""
+    it = m.get("iterated")
+    if not isinstance(it, dict) or not it.get("window"):
+        return None
+    by_name = {x["name"]: x for x in e["offered_methods"]}
+    window, total = by_name.get(it["window"]), by_name.get(it.get("total"))
+    if window is None or total is None:
+        return None
+    return method_name(window), method_name(total), int(it["chunk"])
+
+
 def method_def(e, m, defs=None):
     """The slot (the method's core words, read once when the package loads) and the method itself: a generic method,
     or, for a method the manifest marks "protocol", Base's protocol function of the estimator's type. `defs` (a list:
@@ -1090,9 +1104,19 @@ def method_def(e, m, defs=None):
         else:
             lines.append("%s(%s, st = nothing) = %s(model, %s, st)" % (base, model, body, slot))
         return lines
-    # (thin-g2 audit, OWED: no lazy form for a manifest "iterated" method: the core answers a window's splits flat, so a
-    # flattened sequence of windows was not (train, test) pairs; src/runtime.jl `_windows` is undone and the method keeps
-    # its whole answer until the core answers a window's splits as pairs)
+    it = iterated_of(e, m)
+    if it is not None:
+        # thin3-g2 (manifest "iterated": {"window", "total", "chunk"}: LeavePOut.split over split_window, as
+        # python_template.py's generator; put back after thin2-core: the window method answers (train, test) pairs):
+        # the public method is Julia's LAZY sequence of the window method's pairs, `chunk` splits per core call, the
+        # count read once (src/runtime.jl `_windows`); the whole answer is never asked
+        window, total, chunk = it
+        lines.append('"""\n    %s(model, X; kwargs...)\n\nLazily: an iterator of (train, test), %d splits read from '
+                     'the core at a time (`%s`); its length is the count (`%s`).\n"""' % (
+                         method_name(m), chunk, window, total))
+        lines.append("%s%s(%s, X = nothing; kwargs...) = _windows(model, X, kwargs, %s, %s, %d)" % (
+            "Base." if m.get("julia_base") else "", method_name(m), model, total, window, chunk))
+        return lines
     if m["rich"]:
         # lane wire-gen (ABI 13): every argument as Julia gives it (Python's positions in order: src/runtime.jl
         # `_call_rich`), the keywords by name

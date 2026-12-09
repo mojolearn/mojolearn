@@ -2249,10 +2249,36 @@ end
 # it is.
 _with_positional(kwargs, given::NamedTuple) = (; kwargs..., (k => v for (k, v) in pairs(given) if !(v isa _Unset))...)
 
-# (thin-g2 audit, OWED: the lazy split over split_window, `_windows`, is undone: the core answers a window's splits
-# FLAT (train, train_ends, test, test_ends), so flattening the windows yielded those four vectors of each window, not
-# (train, test) pairs. A split keeps its whole answer, as at ff270fa293, until the core answers a window's splits as
-# (train, test) pairs.)
+# thin3-g2 (manifest "iterated": LeavePOut.split over split_window; put back after thin2-core, whose split_window
+# answers each window's splits as (train, test) pairs): the answer as Julia's LAZY sequence, `_Windows`: the count once
+# (`total(model, X; kwargs...)`), then one `window(model, X; start, count)` call per `chunk` splits, as they are
+# iterated. Each item is the core's (train, test) Tuple as `_result_value` reads it (positions from 1: the state's
+# index base, as every position output of Julia's); nothing is cut or shifted here. Its length is the count.
+struct _Windows
+    model::Any
+    X::Any
+    window::Any
+    chunk::Int
+    n::Int
+end
+Base.IteratorSize(::Type{_Windows}) = Base.HasLength()
+Base.length(w::_Windows) = w.n
+function Base.iterate(w::_Windows, state = (0, Any[], 1))
+    start, items, k = state
+    if k > length(items)
+        start >= w.n && return nothing
+        # (driver loop: one core call per window of `chunk` splits)
+        items = w.window(w.model, w.X; start = start, count = w.chunk)
+        (items === nothing || isempty(items)) && return nothing
+        start, k = start + w.chunk, 1
+    end
+    return (items[k], (start, items, k + 1))
+end
+
+function _windows(model, X, kwargs, total, window, chunk::Int)
+    count = total(model, X; kwargs...)
+    return _Windows(model, X, window, chunk, Int(count isa AbstractArray ? first(count) : count))
+end
 
 # get_feature_names_out's input_features: a list of texts (one String or Symbol given alone is a list of one)
 function _names_keywords(kwargs)
