@@ -4146,8 +4146,10 @@ def _scalar_dict(result):
 
 
 def _shaped(result, values, shape, xshape=None, key=None):
-    """The `values` field reshaped by the `shape` field's extents (numpy's draw shape); an empty shape is the Python
-    scalar (RandomStream.random() with size None). Layout only. Lane leftovers-b (parity-main G15 W4): `xshape`, the
+    """The `values` field reshaped by the `shape` field's extents; an empty shape is the Python scalar. (Lane
+    runtime-decisions: RandomStream's draws no longer come here: the core lays them out, an output's "shape_block",
+    core/member_result.mojo `member_result_shaped_by`; what is left is Generator.dropout's (y, key) pair, whose x of
+    any rank the adapter still flattens: x_lead_rows.) Layout only. Lane leftovers-b (parity-main G15 W4): `xshape`, the
     caller's X shape when the adapter laid X out as rows (x_lead_rows), is the answer's shape; `key`, output names
     whose one-element fields make Python's key dict, answers the (y, key) pair (Generator.dropout, origin/main
     `_dropout_new_key`: ints stay ints, floats floats)."""

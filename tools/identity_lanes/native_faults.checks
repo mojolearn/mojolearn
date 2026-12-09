@@ -1451,3 +1451,7 @@ checks/native_tests/trees_multi_output.mojo	ensemble/sabotage/trees_multi_output
 # every staged_predict (trees, forests, extra trees) keeps the rows x (t * o) matrix rank. Caught by
 # test_staged_answer_is_rank3 and test_single_tree_stage_count_is_one. C smoke: none
 checks/native_tests/runtime_decisions_check.mojo	core/sabotage/runtime_decisions_stages.patch
+# faults-runtime-decisions-shape-block: core/member_result.mojo:347 member_result_shaped_by lays an (r, c) field out
+# with r = c (both columns); every RandomStream draw of a 2-D size. Caught by test_shape_block_lays_out_the_field.
+# C smoke: none
+checks/native_tests/runtime_decisions_check.mojo	core/sabotage/runtime_decisions_shape_block.patch

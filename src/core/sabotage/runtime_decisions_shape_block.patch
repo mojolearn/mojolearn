@@ -1,0 +1,12 @@
+diff --git a/core/member_result.mojo b/core/member_result.mojo
+--- a/core/member_result.mojo
++++ b/core/member_result.mojo
+@@ -344,7 +344,7 @@
+         field.cols = 0
+     elif n == 2:
+         field.rank = 2
+-        field.rows = dims[0]
++        field.rows = dims[1]  # SABOTAGE faults-runtime-decisions-shape-block (lane runtime-decisions, 2026-12-09): a (r, c) draw laid out as (c, ...) (both columns)
+         field.cols = dims[1]
+     else:
+         var rest = 1

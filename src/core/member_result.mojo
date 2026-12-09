@@ -299,3 +299,58 @@ def member_result_array(var name: String, view: MemberMatrix, rank: Int) raises 
     if shape == 0:
         return ResultArray(name^, view.dtype, 0, 1, 0, data^)
     return ResultArray(name^, view.dtype, 1, rows * cols, 0, data^)
+
+
+def member_result_shaped_by(mut field: ResultArray, extents: MemberMatrix) raises:
+    """`field` laid out at the rank and extents an integer export block holds (lane runtime-decisions; was python_capi
+    `_shaped`, the "shaped" answer form every other adapter lacked: RandomStream's draws in NumPy's size shape). An
+    EMPTY block is rank 0 (one value: Python's scalar for size=None); n extents rank n (at most 8). The bytes are not
+    moved (row-major either way); extents that do not cover the field's elements are refused in words. Once per such
+    RESULT call, over a handful of extents."""
+    if extents.home != MEMBER_HOME_HOST:
+        raise Error("RuntimeError: mojolearn core: the extents of " + field.name + " were exported as device words")
+    var code = extents.dtype & 255
+    var rows = extents.rows if extents.rows > 0 and extents.data != 0 else 0
+    var cols = extents.cols if extents.cols > 0 else 1
+    if rows > 0 and code != MEMBER_I64 and code != MEMBER_I32:
+        raise Error("RuntimeError: mojolearn core: the extents of " + field.name + " are not an integer block")
+    var dims = List[Int]()
+    var total = 1
+    var element = extents.element_bytes()
+    var first = extents.data + extents.offset * extents.stride * element
+    for r in range(rows):  # small-loop(the extents' rows: one, or one per axis)
+        for c in range(cols):  # small-loop(the extents of one row: at most 8)
+            var at = first + (r * extents.stride + c) * element
+            var e = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[0]) if code == MEMBER_I64 else Int(
+                MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[0])
+            if e < 0:
+                raise Error("RuntimeError: mojolearn core: " + field.name + " has a negative extent " + String(e))
+            dims.append(e)
+            total *= e
+    var n = len(dims)
+    if n > 8:
+        raise Error("RuntimeError: mojolearn core: " + field.name + " has " + String(n) + " extents (at most 8)")
+    if total != field.count():
+        raise Error("RuntimeError: mojolearn core: the extents of " + field.name + " cover " + String(total)
+            + " values, the field holds " + String(field.count()))
+    field.shape = List[Int]()
+    if n == 0:
+        field.rank = 0
+        field.rows = 1
+        field.cols = 0
+    elif n == 1:
+        field.rank = 1
+        field.rows = dims[0]
+        field.cols = 0
+    elif n == 2:
+        field.rank = 2
+        field.rows = dims[0]
+        field.cols = dims[1]
+    else:
+        var rest = 1
+        for a in range(1, n):  # small-loop(the extents after the first: at most 7)
+            rest *= dims[a]
+        field.rank = n
+        field.rows = dims[0]
+        field.cols = rest
+        field.shape = dims^

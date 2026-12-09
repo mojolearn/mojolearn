@@ -1276,6 +1276,11 @@ struct SchemaMethod(Copyable, Movable):
     # `stages_param` (its index in e.params; -1 none). GEN writes them only for a method with "stages"
     var stages_count: Int
     var stages_param: Int
+    # lane runtime-decisions (an output's "shape_block"; was python_capi `_shaped`): RESULT output `shape_output` is laid
+    # out at the extents the member's export block `shape_block` holds (core/member_result.mojo
+    # `member_result_shaped_by`; -1 none: one compare per RESULT call)
+    var shape_output: Int
+    var shape_block: Int
     # ---- lane core-params W1 (applied by lane wire5-core, interface version 14; WIRE_MOVE_CONTRACT.md A4): the call
     # forms the core decides (core/member_call_forms.mojo). Every list empty for a method without the schema key: a call
     # of it pays one length test.
@@ -1359,6 +1364,8 @@ struct SchemaMethod(Copyable, Movable):
         self.shape_form = SCHEMA_SHAPE_FORM_UNSET
         self.stages_count = 0
         self.stages_param = -1
+        self.shape_output = -1
+        self.shape_block = -1
         self.flag_names = List[String]()
         self.flag_methods = List[Int]()
         self.flag_exclusive = String("")

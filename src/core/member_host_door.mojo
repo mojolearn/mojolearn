@@ -112,6 +112,7 @@ from core.member_abi import MEMBER_U32  # lane wiring-core (G09 W2): a data outp
 from core.member_families import MEMBER_FAMILY_XLINEAR
 from core.member_schema_types import SCHEMA_UNION, SCHEMA_PACK_WORD
 from core.member_result import member_result_array, member_result_labels, member_result_text_labels
+from core.member_result import member_result_shaped_by  # lane runtime-decisions (an output's "shape_block")
 from core.member_present import member_present_text_coded  # lane core-labels-out (NOT_IN_CORE rows 5-6)
 from core.member_schema_types import SCHEMA_ROLE_CLASS_CODES, SCHEMA_SPARSE_OUTPUT_SAME, SCHEMA_OUT_STATE
 from core.result_store import ResultArray
@@ -2313,6 +2314,15 @@ def _result_exports(plan: MemberPlan, labels: List[MemberLabels], state: Int, me
             _ = len(narrow)  # the narrowed words live until the field copied them
             continue
         result.append(member_result_array(name^, export.dst, rank))
+        if k == method.shape_output and method.shape_block >= 0:
+            # lane runtime-decisions (an output's "shape_block"; was python_capi `_shaped`): the field just copied laid
+            # out at the extents the member's block holds (RandomStream's draws in NumPy's size shape, rank 0 for one
+            # value), for every adapter. One compare per field for every other RESULT
+            var extents = MemberCall(plan.route, state)
+            extents.block = method.shape_block
+            _ = member_call(plan.member, MEMBER_OP_EXPORT, extents)
+            if extents.block >= 0:
+                member_result_shaped_by(result[len(result) - 1], extents.dst)
 
 
 def _unsized(estimator: String, method: String) -> String:

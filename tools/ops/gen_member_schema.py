@@ -257,6 +257,10 @@ METHOD_OUTPUT_KEYS = {"name", "kind", "dtype", "shape", "role", "block", "doc",
                       # lane wire-gen2 (nn3b WIRING (2)): a data field left out of the RESULT when its export block is
                       # empty (state_dict's optional tensors; session_info's counters: Python's None)
                       "absent_when_empty",
+                      # lane runtime-decisions (was python_capi `_shaped`, python_answer "shaped"): the export block
+                      # whose integers are this data field's extents (empty: rank 0); the core lays the field out
+                      # (SchemaMethod.shape_output / shape_block), every adapter reads it at that rank
+                      "shape_block",
                       # lane wire-gen2 (nn-cnn W3, nn2a2 one spelling): an admit data output whose RESULT fields the
                       # member NAMES (a state_dict: one field per tensor, '<layer>.weight'); the adapters read every
                       # field the RESULT gives
@@ -3239,6 +3243,9 @@ def check_method_outputs(e, m, w, params):
                 problem(wo, "%s is an admit method's output key (C55, C59) or a state output's" % key)
         if "absent_when_empty" in o and (o["absent_when_empty"] is not True or kind != "data" or "block" not in o):
             problem(wo, "absent_when_empty takes true, on a data output read from its export block (nn3b)")
+        if "shape_block" in o and (not isinstance(o["shape_block"], str) or kind != "data" or "block" not in o):
+            problem(wo, "shape_block names an export block (\"FAMILY+1\"), on a data output read from its export "
+                        "block (lane runtime-decisions)")
         shape = o.get("shape")
         if kind == "scalar" and shape is not None:
             problem(wo, "a scalar output has no shape")
@@ -5175,6 +5182,14 @@ def method_pass3_lines(e, m, k, texts):
         out.append("    m%d.out_dtypes.append(%d)" % (k, dtype))
         out.append("    m%d.out_ranks.append(%d)" % (k, rank))
         out.append("    m%d.out_blocks.append(%d)" % (k, block))
+    # lane runtime-decisions (an output's "shape_block"; was python_capi `_shaped`): the one output the core lays out
+    # at the extents of that export block (SchemaMethod.shape_output / shape_block)
+    shaped = [(j, o) for j, o in enumerate(m.get("outputs") or []) if isinstance(o, dict) and o.get("shape_block")]
+    if len(shaped) > 1:
+        raise SchemaError("%s.%s: one output per method takes shape_block" % (e["name"], m["name"]))
+    for j, o in shaped:
+        out.append("    m%d.shape_output = %d" % (k, j))
+        out.append("    m%d.shape_block = %d" % (k, _block_number(o["shape_block"], _ABI)))
     # lane wire-gen2 (nn3b WIRING (2)): the data fields the reader leaves out of the RESULT when their export block is
     # empty, as a bit mask over the outputs (SchemaMethod.out_absent_when_empty, 0 none: WIRE_WAVE1_CONTRACT.md B5)
     absent = sum(1 << j for j, o in enumerate(m.get("outputs") or []) if isinstance(o, dict)

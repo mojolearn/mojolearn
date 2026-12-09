@@ -7,7 +7,10 @@ adapter, checked on the host column through the core bodies the C library calls:
   the staged answer (schema "staged_by"; was `_rank3`): a fitted RandomForestRegressor(n_estimators=3)'s
   staged_predict is presented at rank 3 (rows, 3, outputs) by mojolearn_member_output_form's body
   (core/member_present_entry.mojo `member_present_output`), a DecisionTreeRegressor's at (rows, 1, outputs), and a
-  plain predict keeps its vector or matrix rank.
+  plain predict keeps its vector or matrix rank;
+  the shaped draw (an output's "shape_block"; was `_shaped`): a field is laid out at the extents an integer block holds
+  (rank 2, rank 3, rank 0 for none) and extents that do not cover its values are refused
+  (core/member_result.mojo `member_result_shaped_by`).
 
 Fault arm (tools/identity_lanes/native_faults.checks): runtime-decisions-stages (`_stages_of` answers no stage count:
 the staged answer falls back to the matrix rank, test_staged_answer_is_rank3 fails).
@@ -15,7 +18,9 @@ Cost: two eight-row fits. Serial: each test makes and frees states in the one pr
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
-from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32, MEMBER_OP_PREDICT
+from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32, MEMBER_I64, MEMBER_OP_PREDICT
+from core.member_result import member_result_shaped_by
+from core.result_store import ResultArray
 from core.member_schema import schema_find
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT
 from core.member_state_ops import member_state_new_named, member_state_free, member_state_fit
@@ -75,6 +80,42 @@ def test_single_tree_stage_count_is_one() raises:
         require(form[6] == form[1], "one stage holds every column")
     finally:
         member_state_free(member_state_find(tree)[].family, tree)
+
+
+def _field_of(count: Int) -> ResultArray:
+    """A float32 vector field of `count` values (as an export block's copy makes it)."""
+    var data = List[UInt8](length=4 * count, fill=UInt8(0))
+    return ResultArray(String("values"), MEMBER_F32, 1, count, 0, data^)
+
+
+def test_shape_block_lays_out_the_field() raises:
+    # (2, 3): rank 2; (2, 1, 3): rank 3 with every extent kept; no extents: rank 0 (Python's scalar for size=None)
+    var two: List[Int64] = [2, 3]
+    var field = _field_of(6)
+    member_result_shaped_by(field, MemberMatrix(Int(two.unsafe_ptr()), 1, 2, MEMBER_I64))
+    require(field.rank == 2 and field.rows == 2 and field.cols == 3, "(2, 3) laid out as rank " + String(field.rank)
+            + " " + String(field.rows) + " x " + String(field.cols))
+    var three: List[Int64] = [2, 1, 3]
+    var cube = _field_of(6)
+    member_result_shaped_by(cube, MemberMatrix(Int(three.unsafe_ptr()), 1, 3, MEMBER_I64))
+    require(cube.rank == 3 and cube.extent(0) == 2 and cube.extent(1) == 1 and cube.extent(2) == 3,
+            "(2, 1, 3) laid out as rank " + String(cube.rank))
+    var none = List[Int64]()
+    var one = _field_of(1)
+    member_result_shaped_by(one, MemberMatrix(Int(none.unsafe_ptr()), 0, 0, MEMBER_I64))
+    require(one.rank == 0, "no extents laid out as rank " + String(one.rank) + ", not 0")
+    var short: List[Int64] = [4]
+    var wrong = _field_of(6)
+    var refused = False
+    try:
+        member_result_shaped_by(wrong, MemberMatrix(Int(short.unsafe_ptr()), 1, 1, MEMBER_I64))
+    except:
+        refused = True
+    require(refused, "extents of 4 values were taken for a field of 6")
+    _ = len(two)
+    _ = len(three)
+    _ = len(none)
+    _ = len(short)
 
 
 def main() raises:
