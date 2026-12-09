@@ -583,11 +583,11 @@ PYTHON_ONLY_KEYS = {
     "python_class": "the estimator object Python answers for a JSON answer (others construct it from the fields)",
     # function output keys
     "python_in": "the output's place in Python's nested dict",
-    "python_fields": "Python's dict of a fixed-length output's named values",
+    # (lane thin6-core, item 1: "python_fields" moved to CORE_READ_KEYS: the core answers the mapping by name)
     "python_namedtuple": "Python's named tuple of a fixed-length output's values (scipy's ConfidenceInterval)",
     "none_when_result": "Python's None for a result word value (others read the word)",
     "result_word": "the output whose word Python's None reads",
-    "python_nested": "Python's nested dict of a RESULT's dotted fields",
+    # (lane thin6-core, item 1: "python_nested" moved to CORE_READ_KEYS: the core answers the tuple of tuples)
     # function array keys
     "flatten": "NumPy's any-rank array taken as one vector (the old package's ravel)",
     "as_bytes": "Python's buffer protocol (any exporter's raw bytes)",
@@ -655,6 +655,9 @@ CORE_READ_KEYS = {
     "split_fields": "capi mojolearn_estimator_result: a RESULT attribute's values cut by its lengths into the list",
     "python_ragged_output": "core/member_host_door.mojo: a method's values cut by its per-row counts into the list of "
                             "tuples (SchemaMethod.cut_values / cut_counts)",
+    # lane thin6-core (item 1): a function output's forms the core answers nested (manifest "core_nested")
+    "python_fields": "core/function_call.mojo `_contain_outputs`: a fixed-length output as a mapping by these names",
+    "python_nested": "core/function_call.mojo `_contain_outputs`: a split output's parts as a tuple of tuples",
 }
 
 
