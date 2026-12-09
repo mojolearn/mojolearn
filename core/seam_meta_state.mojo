@@ -16,7 +16,7 @@ from core.member_families import MEMBER_FAMILY_PARALLEL, MEMBER_FAMILY_CONFORMAL
 from core.member_late_entry import member_late_publish
 from parallel.parallel_member import parallel_member_attach, parallel_member_v1
 from parallel.parallel_drive import par_twin_release_handle
-from core.conformal_member import conformal_member_v1
+from conformal.conformal_member import conformal_member_v1
 
 
 @always_inline
