@@ -5,12 +5,13 @@
 
 A compile is STALLED when, for `stall` seconds, its CPU time has not moved by more than STALL_CPU_STEP and its
 log has not grown. The 0.8.19 svm hang was exactly this: 30 s of CPU, then the main thread parked in codegen
-for the rest of the leg's bound. Two callers share it:
-
-- tools/cross_compile_check.py run_one (the per-binding check; its compiler runs in its own process group);
-- bindings/linux/binding_timeout.sh with_binding_timeout (every release build leg, on GitHub and on a box),
-  through `compile_watch.py watch` below. That watchdog keeps the build in the caller's process group (the job
-  guards measure RSS over it), so the CPU is summed over the build's process tree using Linux /proc or the macOS process table.
+for the rest of the leg's bound. Its two callers, tools/cross_compile_check.py run_one (the per-binding check) and
+bindings/linux/binding_timeout.sh with_binding_timeout (every old release build leg, through `compile_watch.py
+watch` below), went with the old package's binding builds (old-python-core r3, 2026-12-08); today
+tools/release_github_build.py reads first_error_lines, and no build script runs `watch` (old-python-core r4 C1:
+reported, for the C library build to wire it or for `watch` to go). The watchdog keeps the build in the caller's
+process group (the job guards measure RSS over it), so the CPU is summed over the build's process tree using Linux
+/proc or the macOS process table.
 
     python3 tools/compile_watch.py watch --pid PID --log LOG --stall 240 --marker LOG.stalled
 
@@ -264,7 +265,7 @@ def watch(pid, log, stall, marker, poll=5.0, clock=time.monotonic, sleep=time.sl
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    w = sub.add_parser("watch", help="mark one compile STALLED (bindings/linux/binding_timeout.sh)")
+    w = sub.add_parser("watch", help="mark one compile STALLED (the watchdog over one build's process tree)")
     w.add_argument("--pid", type=int, required=True)
     w.add_argument("--log", required=True)
     w.add_argument("--stall", type=float, required=True, help="seconds of flat CPU and no output")

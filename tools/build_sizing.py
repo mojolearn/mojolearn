@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """How many build units a build box compiles at once, and the RSS cap: THE ONE
-HELPER for the unit count (bindings/compile_jobs.sh gives the compiler threads
-per unit, always 1 unless MOJOLEARN_COMPILE_JOBS says otherwise).
+HELPER for the unit count (compile_threads below gives the compiler threads
+per unit, always 1 unless MOJOLEARN_COMPILE_JOBS says otherwise; tools/ops/capi_build.sh
+compiles with -j ${MOJOLEARN_COMPILE_JOBS:-1}; the old per-binding helper
+bindings/compile_jobs.sh went with the old package, 2026-12-08).
 
 ONE COMPILER THREAD PER UNIT, UNITS SIDE BY SIDE (AGENTS.md "Compiles", Andrew
 2026-12-06). A build of the core C library at the compiler's default thread
@@ -98,7 +100,7 @@ MARGIN_GIB = 2
 # (nvidia_serial_guard.py / amd_serial_guard.py); keep that plus the margin free.
 GUARD_FLOOR_GIB = 2
 RESERVE_GIB = MARGIN_GIB + GUARD_FLOOR_GIB
-# One build unit = ONE compiler thread (bindings/compile_jobs.sh, Andrew 2026-12-06; it was two until then).
+# One build unit = ONE compiler thread (AGENTS.md "Compiles", Andrew 2026-12-06; it was two until then).
 WORKERS_PER_JOB = 1
 # Sanity ceiling only (the shell scripts and the guards accept up to it).
 MAX_JOBS = 128
@@ -205,8 +207,8 @@ def box_resources(meminfo='/proc/meminfo', cgroup_root='/sys/fs/cgroup'):
 
 
 def compile_threads(env=None):
-    """Compiler threads per unit: 1, or MOJOLEARN_COMPILE_JOBS when set -- the same rule as
-    bindings/compile_jobs.sh (mojolearn_compile_jobs_check), which every unit's compile line reads: a value above
+    """Compiler threads per unit: 1, or MOJOLEARN_COMPILE_JOBS when set (the rule the old per-binding helper
+    bindings/compile_jobs.sh applied on every unit's compile line until it went with the old package): a value above
     one is refused unless MOJOLEARN_REPRODUCE_COMPILER_DEFECT=1 (more than one thread is known to miscompile), so a
     leg sizes nothing for a build its units would refuse."""
     env = os.environ if env is None else env
@@ -217,7 +219,7 @@ def compile_threads(env=None):
         raise ValueError("MOJOLEARN_COMPILE_JOBS='%s' is not a positive integer" % text)
     if text != '1' and env.get('MOJOLEARN_REPRODUCE_COMPILER_DEFECT', '') != '1':
         raise ValueError("MOJOLEARN_COMPILE_JOBS=%s refused: more than one compiler thread is known to build wrong "
-                         "constants (bindings/compile_jobs.sh); unset it, or set "
+                         "constants (~/mojolearn-evidence/CAPI_LIBRARY_WRONG_CONSTANTS_2026-12-06.md); unset it, or set "
                          "MOJOLEARN_REPRODUCE_COMPILER_DEFECT=1 to reproduce the defect or test a fixed compiler"
                          % text)
     return int(text)

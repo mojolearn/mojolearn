@@ -1,5 +1,6 @@
-"""Print the public Python surface of a bindings/mojolearn tree as sorted lines, for diffing two trees:
-`python3 tools/public_api_surface.py <tree>/bindings/mojolearn > surface.txt`.
+"""Print the public Python surface of a Python package tree as sorted lines, for diffing two trees:
+`python3 tools/public_api_surface.py <tree>/python_capi/mojolearn_capi > surface.txt` (or an installed
+`mojolearn` package directory). (The old package's tree bindings/mojolearn went with it, 2026-12-08.)
 Lines: `module:<public module>`, `export:<module>.<name>` (from __all__ or public top-level names), and
 `method:<Class>.<name>` for every public class anywhere in the package (tests excluded), with attributes
 inherited from package classes resolved by class name. Static (ast only): nothing is imported or run.
