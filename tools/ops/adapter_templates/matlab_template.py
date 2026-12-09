@@ -741,12 +741,8 @@ def container_spec(cf):
         m_str(cf["container"]), m_cellstr(cf["item_types"]), "true" if cf["rows"] else "false")
 
 
-def method_container(m):
-    """The container of a method's ONE output (Session.shape, learning_rates), or None: `apply` puts it there."""
-    outs = m["outputs"]
-    if len(outs) == 1:
-        return output_container(outs[0])
-    return None
+# (thin6-g2: `method_container`, a method's one output container for Model.apply's wrap, is deleted: the core answers
+# it nested, plan.method_plan / member_result_container, read by Model.m's one nested reader)
 
 
 def method_types(m):
@@ -764,19 +760,17 @@ def method_info(m):
     positional = m["positional_all"]
     # (lane adapters2, ABI 14 row 4: no `y_cols`: y goes as MATLAB holds it and the core routes it by the schema)
     ro_attrs = m["result_object_attributes"]  # (the manifest's false: none)
-    # lane forms-b (plan.container_of): the one output's container (Model.apply), only where the plan gives one
-    cf = method_container(m)
-    container = (", 'container', %s" % container_spec(cf)) if cf else ""
+    extra = ""
     # (lane runtime-decisions: "exog_series_from" and Model.exog_rows are gone: the core lays exog out from any rank)
     if m.get("x_table"):
         # lane forms-c (plan `x_table`, TABLE_FORM): the method's X may be a MATLAB table (Model.method_args /
         # call_rich lay it out with table_in; the gateway passes THE TABLE X); written only then
-        container += ", 'x_table', true"
+        extra += ", 'x_table', true"
     if any(i["name"] == "X" for i in m.get("inputs") or []) and any(m.get(k) for k in plan.X_FORM_KEYS):
         # lane thin5-g2 (thin4-core D1 a, plan.X_FORM_KEYS): the method states an x form (x_vector_row / _column,
         # x_lead_rows, x_any_rank): an X the gateway describes (a shaped [n] vector, an array of rank 3 .. 8) is sized
         # by mojolearn_member_output_form_x (mojolearn_mex.c `ml_form_x`), the answer in X's terms; written only then
-        container += ", 'xform', true"
+        extra += ", 'xform', true"
     # (lane adapters-thin K2: no 'split_by': THE LIST FORM is the core's (Model.apply_plain reads the list nested); K6:
     # no 'nested': a nested_result RESULT arrives with dotted names. "iterated" (LeavePOut.split over split_window): the
     # class's method answers a mojolearn.Windows (class_file, thin3-g2); the method's spec here is its whole answer,
@@ -791,7 +785,7 @@ def method_info(m):
                 "true" if m["sparse_output"] in ("same", "csr") else "false",
                 # lane wire-gen2 (lack-a2 W10): the rich form of a fit given keyword arrays, and their names
                 rich_info(m, True) if m["keyword_arrays"] else "[]",
-                m_cellstr([a["name"] for a in m["keyword_arrays"]]), container))
+                m_cellstr([a["name"] for a in m["keyword_arrays"]]), extra))
 
 
 def rich_info(m, array_kw=False):

@@ -254,11 +254,9 @@ classdef Model < handle
             mi = mojolearn.Model.method_schema(s, method);
             core = mojolearn.Model.core_method(obj.Estimator, method);
             [varargout{1:max(nargout, 1)}] = obj.apply_plain(method, core, mi, varargin);
-            if isfield(mi, 'container') && ~isempty(mi.container) && ~isempty(varargout)
-                % lane forms-b: a method's one output in its container (Session.shape a cell row of numbers,
-                % learning_rates a cell row; K3 (c): an output's container stays the adapter's this wave); layout only
-                varargout{1} = mojolearn.Model.contain(varargout{1}, mi.container);
-            end
+            % (thin6-g2: a method's one output container (Session.shape, learning_rates) arrives NESTED from the core,
+            % member_result_container, and is read by the one nested reader, result_value -> read_result; the
+            % `mi.container` wrap by `contain` is deleted)
             % (lane adapters-thin K2: `split_outputs`, the counts read after the call and the column cut, deleted: THE
             % LIST FORM is the core's, read nested by call_method / call_named / fit_method)
         end
@@ -955,8 +953,8 @@ classdef Model < handle
         end
 
         function v = contain(v, spec, keys)
-            % An OUTPUT's container (a method's or a function's: lane adapters-thin K3 (c), not this wave; an
-            % attribute's is the core's nested RESULT, K4): a tuple / list a cell row of the read's items, each in its
+            % A FUNCTION output's container (lane adapters-thin K3 (c); an attribute's and, thin5-core D3, a method
+            % output's are the core's nested RESULT): a tuple / list a cell row of the read's items, each in its
             % stated type (spec.types cycled: 'int' / 'float' a double (an int64 read stays int64, exact), 'bool' a
             % logical, 'str' a char row; none: as read); with spec.rows one cell row per row in a column cell; 'dict'
             % a containers.Map from `keys` (a keyed STATE attribute's keys: plan `keyed_states`) to the read's items.
