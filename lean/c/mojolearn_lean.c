@@ -2831,6 +2831,13 @@ LEAN_EXPORT lean_obj_res ml_lean_call_rich(b_lean_obj_arg est, uint32_t slot, b_
                     why = t_err;
                     goto done;
                 }
+                if (when && !ml_result_has(result, name) && !ml_nest_has(&nest, name)) {
+                    /* (thin-g3 audit: a conditional output the call did not give, in a nested RESULT: left out as
+                     * before, not answered as none) */
+                    lean_dec(v);
+                    v = NULL;
+                    break;
+                }
                 if (kind == RK_TENSORS) {
                     /* the ids, as the session's tensors */
                     lean_object *list = ml_empty_array();
