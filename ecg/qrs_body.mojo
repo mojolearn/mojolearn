@@ -36,7 +36,8 @@ THE DECISIONS (`pt_line_body`), the paper's section "Decision rules", both signa
                (I1, F1) is halved for the decision
   search-back  when no QRS came for RR MISSED LIMIT = 166 % of RR AVERAGE2, the largest integrator sample of the
                gap (200 ms after the last beat to 200 ms before the candidate) is a QRS when it passes I2 and its
-               band-passed peak passes F2; SPKI = 0.25 PEAKI + 0.75 SPKI (and SPKF)
+               band-passed peak passes F2 and it is not a T wave (the rule below); SPKI = 0.25 PEAKI + 0.75 SPKI (and
+               SPKF)
   T wave       a QRS candidate less than 360 ms after the previous QRS whose maximal slope (largest |d| in its 150 ms
                window) is under half the previous QRS's maximal slope is a T wave (a noise peak)
   the beat     the sample of largest |f| in the 150 ms window centred on the integrator's peak (the band-passed R
@@ -285,13 +286,22 @@ def pt_line_body(line: Int, n: Int, fs: Float32, f: SigPtr, d: SigPtr, w: SigPtr
                             pks_temp = v
                             locs_temp = q
                     var back = _peak_abs(f, line, locs_temp - half, locs_temp + half, n)
+                    var back_slope = _peak_abs(d, line, locs_temp - half, locs_temp + half, n)[1]
                     var thr_i2 = sig_mul(Float32(0.5), thr_i1)
                     var thr_f2 = sig_mul(Float32(0.5), thr_f1)
-                    if pks_temp > thr_i2 and back[1] > thr_f2 and back[0] > last_b and n_beats < cap:
+                    # native-fix3 (2026-12-09; oracle_biomed mitdb_119, positive predictivity 32 / 34): the paper's
+                    # T-wave identification holds for the search-back's QRS too (a waveform less than 360 ms after
+                    # the previous QRS whose maximal slope is under half that QRS's is a T wave). It was applied to
+                    # the candidates only, so the largest integrator sample of a long gap after a beat (its T wave,
+                    # which the same waveform as a candidate is refused for) could become a beat: on an irregular
+                    # rhythm the candidate's halved thresholds are exactly I2 / F2, so only the T-wave rule told them
+                    # apart. Same words otherwise (one more |d| scan per search-back, which read it already)
+                    var t_wave = back[0] - last_b < tw and back_slope < sig_mul(Float32(0.5), last_slope)
+                    if pks_temp > thr_i2 and back[1] > thr_f2 and back[0] > last_b and not t_wave and n_beats < cap:
                         var rr = back[0] - last_b
                         beats[row + n_beats] = Int32(back[0])
                         n_beats += 1
-                        last_slope = _peak_abs(d, line, locs_temp - half, locs_temp + half, n)[1]
+                        last_slope = back_slope
                         if (n_reg == 0 or _regular(rr, avg2)) and n_reg < cap:
                             reg[row + n_reg] = Int32(rr)
                             n_reg += 1
