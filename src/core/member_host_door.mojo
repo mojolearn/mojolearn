@@ -125,6 +125,7 @@ from core.member_abi import MEMBER_COLS_ZERO_WIDTH  # parity-api: an (n, 0) outp
 # lane adapters-thin (row 1, THE LIST FORM): the counts attribute read by the core (was every adapter's read after the call)
 from core.member_abi import MEMBER_OP_PREDICT_PROBA
 from core.member_schema_run import schema_attribute_read, schema_attribute_copy
+from core.member_untyped import untyped_resolve_given  # thin-core audit: the record keeps resolved values
 from core.member_abi import (
     MemberCall, MemberMatrix, MemberPlan, member_call,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_OP_OUTPUTS,
@@ -4110,6 +4111,9 @@ def _made_record(index: Int, e: SchemaEstimator, keys: List[String], values: Lis
                 record.values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
             else:
                 record.values.append(values[k].copy())
+    # thin-core audit (MOJOLEARN_VALUE_UNTYPED): R's / MATLAB's marked doubles kept RESOLVED, so the save, get_params,
+    # clone and set_params read the parameter's INT / FLOAT (one compare per value)
+    untyped_resolve_given(e, record.keys, record.values)
     record.words = words.copy()
     record.fit_words = packed.fit_words.copy()
     record.fit_flags = packed.fit_flags

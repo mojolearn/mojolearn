@@ -16,7 +16,7 @@ from kind_texts (INT / FLOAT taken: their text is ""). Inside a TREE each adapte
 
 Cost: one compare per given value (`untyped_marked`); the rule only for a marked value, once per construction or call.
 """
-from core.member_schema_types import SchemaValue, SchemaParam, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT
+from core.member_schema_types import SchemaValue, SchemaParam, SchemaEstimator, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT
 
 #: the `integer` word of a FLOAT decoded from MOJOLEARN_VALUE_UNTYPED ("uTypedNo" read as bytes; no FLOAT carries it)
 comptime UNTYPED_MARK = Int64(0x7554797065644E6F)
@@ -50,3 +50,17 @@ def untyped_resolve(p: SchemaParam, value: SchemaValue) -> SchemaValue:
     var out = value.copy()
     out.integer = Int64(0)
     return out^
+
+
+def untyped_resolve_given(e: SchemaEstimator, keys: List[String], mut values: List[SchemaValue]):
+    """Every marked value of a state's named values resolved by its parameter, IN PLACE, where the record keeps them
+    (thin-core audit: core/member_host_door.mojo `_made_record`, so every later reader of the record's values, the model
+    save, get_params, clone and set_params' rebuild, sees the resolved INT / FLOAT, never the mark; was resolved only
+    in `_finals` and get_param). One compare per value; a name scan only for a marked one; once per construction."""
+    for k in range(len(values)):  # small-loop(the state's named values, once per construction)
+        if not untyped_marked(values[k]):
+            continue
+        for j in range(len(e.params)):  # small-loop(the estimator's parameters, for a marked value only)
+            if k < len(keys) and e.params[j].name == keys[k]:
+                values[k] = untyped_resolve(e.params[j], values[k])
+                break

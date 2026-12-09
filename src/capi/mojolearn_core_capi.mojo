@@ -218,7 +218,7 @@ from capi.capi_abi import CAPI_VALUE_BOOLS  # lane wiring-rows (parity-main G06 
 # lane adapters-thin (rows 7, 8, 25, 26): explicit folds given as a TREE; R's / MATLAB's untyped doubles
 from capi.capi_abi import CAPI_VALUE_UNTYPED
 from core.member_param_tree import tree_fold_words
-from core.member_untyped import UNTYPED_MARK, untyped_marked, untyped_resolve
+from core.member_untyped import UNTYPED_MARK
 from core.member_schema_types import SCHEMA_INTEGERS_BOOLS
 from core.member_schema_types import SCHEMA_ARRAY_FROM_F32, SCHEMA_ARRAY_FROM_F16  # lane leftovers-b
 from core.member_abi import MEMBER_X_AS_GIVEN, MEMBER_Y_AS_GIVEN, MEMBER_DATETIME_NS, MEMBER_I32, MEMBER_U8
@@ -2664,13 +2664,15 @@ def _strided_value(desc: Int, kind: Int, name: String) raises -> SchemaValue:
 
 def _c_named(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int, tuples: Int, handles: Int,
              takes_handles: Bool, order: List[String], what: String, lends: Bool = False,
-             f32_lends: Bool = False, folds_raw: Bool = False) -> _Named:
+             f32_lends: Bool = False, folds_raw: Bool = False, function: Int = -1) -> _Named:
     """`_c_named_into`, with the `_IterableCV` states its FOLD_PAIRS values made: on a refusal (any value after the
     folds, not only the folds' own) they are freed here, once; otherwise they ride in `made` to the call's owner, which
-    gives them to what keeps them (lane wiring-core, parity-wiring's W6 defect: a refusal after the folds leaked them)."""
+    gives them to what keeps them (lane wiring-core, parity-wiring's W6 defect: a refusal after the folds leaked them).
+    `function` (thin-core audit): the function id of a function call's values (-1 any other call): a TREE given to its
+    "tree_structure" param is kept a TREE (never read as explicit folds)."""
     var made_states = List[Int]()
     var decoded = _c_named_into(n, keys, kinds, numbers, integers, texts, tuples, handles, takes_handles, order, what,
-                                lends, f32_lends, folds_raw, made_states)
+                                lends, f32_lends, folds_raw, function, made_states)
     if decoded.refusal.byte_length() > 0:
         for k in range(len(made_states)):  # small-loop(the states this decoding made: none or one)
             _free_made(made_states[k])
@@ -2731,7 +2733,7 @@ def _made_answered(mut made: List[Int], values: Int, n_values: Int):
 
 def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int, tuples: Int, handles: Int,
                   takes_handles: Bool, order: List[String], what: String, lends: Bool, f32_lends: Bool,
-                  folds_raw: Bool, mut made_states: List[Int]) -> _Named:
+                  folds_raw: Bool, function: Int, mut made_states: List[Int]) -> _Named:
     """The caller's n named values from the C arrays (mojolearn_estimator_new_named's parameters, a fit's keywords:
     ABI 6; a call's keywords and a function's values: ABI 9), each copied once: (kinds[i], numbers[i], integers[i],
     texts[i], tuples[i], handles[i]). Arguments the library refuses come back as `refusal` (the caller returns them as
@@ -2877,6 +2879,18 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             # lane adapters-thin (rows 7, 8): EXPLICIT FOLDS GIVEN AS A TREE (a LIST / TUPLE of (train, test) sides of
             # INT nodes) are read here as FOLD_PAIRS are (was every adapter's folds detection and folds words):
             # core/member_param_tree.mojo `tree_fold_words`; any other TREE pays the root's kind compare and stays a TREE
+            if function >= 0:
+                # thin-core audit: a function's "tree_structure" param (digest's value) keeps its TREE whatever it holds
+                # (a list of (train, test)-shaped lists is data there, never folds: the old encoders wrote its text).
+                # One plan read only for a TREE given to a function
+                var kept_tree = False
+                try:
+                    kept_tree = _function_keeps_tree(function, named[i])
+                except error:
+                    return _Named.refused_whole(String(error))
+                if kept_tree:
+                    values.append(tree^)
+                    continue
             var tree_folds = List[Float64]()
             try:
                 tree_folds = tree_fold_words(tree, base1)
@@ -4214,14 +4228,8 @@ def _param_value(state: Int, key: Int, what: String) raises -> SchemaValue:
     var entry = _entry_here(state, what)
     var wanted = _c_text(key)
     var value = member_host_param_value(entry[].record, wanted)
-    if untyped_marked(value) and entry[].record.named():
-        # lane adapters-thin (MOJOLEARN_VALUE_UNTYPED): the kept untyped double answered as the reader read it (an INT
-        # where the param's rule made it one); one compare for every other value
-        ref ue = schema_estimator_ref(entry[].record.index)[]
-        for j in range(len(ue.params)):  # small-loop(the estimator's params, once per such read)
-            if ue.params[j].name == wanted:
-                value = untyped_resolve(ue.params[j], value)
-                break
+    # (thin-core audit: the untyped double's resolve here is deleted; the record keeps it resolved, nested states'
+    # too: core/member_host_door.mojo `_made_record` -> core/member_untyped.mojo `untyped_resolve_given`)
     if entry[].index_base != 0 and entry[].record.named():
         # lane wiring-core (no adapter shifts an index): a positions param answered in the state's index base (a
         # 1-based language's get_params); one compare for a 0-based state
@@ -4520,6 +4528,19 @@ def _c_views(n: Int, keys: Int, data: Int, ranks: Int, shapes: Int, dtypes: Int,
     return given^
 
 
+def _function_keeps_tree(function: Int, key: String) raises -> Bool:
+    """Whether `key` names a "tree_structure" param of `function` (thin-core audit: digest's value stays a TREE, never
+    read as explicit folds). Read only for a TREE value given to a function; one Bool for a function with no TREE
+    params."""
+    var plan = function_plan_at(function)
+    if not plan[].params.tree_params:
+        return False
+    for j in range(len(plan[].params.params)):  # small-loop(the function's parameters, for a TREE value only)
+        if plan[].params.params[j].name == key:
+            return plan[].params.params[j].tree_structure
+    return False
+
+
 def _function_order(function: Int, keys: Int, n: Int) raises -> List[String]:
     """The function's parameter names in the schema's order when the caller passes POSITIONAL values (`keys` NULL,
     n > 0; docs/plans/C_LIBRARY_NN_SURFACE.md 6.2 D1); empty otherwise (nothing read)."""
@@ -4689,7 +4710,7 @@ def mojolearn_function_outputs(function: Int, n: Int, keys: Int, kinds: Int, num
     try:
         var order = _function_order(function, keys, n)
         var named = _c_named(n, keys, kinds, numbers, integers, texts, tuples, handles, True, order,
-                             "mojolearn_function_outputs")
+                             "mojolearn_function_outputs", function=function)
         if named.refusal.byte_length() > 0:
             return _named_refusal(named)
         _ = _take_index_base(named)  # lane wiring-core: the reserved base value is no value of the function's
@@ -4733,7 +4754,7 @@ def mojolearn_function_call(function: Int, n: Int, keys: Int, kinds: Int, number
     try:
         var order = _function_order(function, keys, n)
         var named = _c_named(n, keys, kinds, numbers, integers, texts, tuples, handles, True, order,
-                             "mojolearn_function_call")
+                             "mojolearn_function_call", function=function)
         if named.refusal.byte_length() > 0:
             return _named_refusal(named)
         var handle = 0

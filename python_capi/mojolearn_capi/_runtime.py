@@ -2741,6 +2741,10 @@ def _digest_tree(value):
             kind, numbers[j] = _VALUE["float"], float(v)
         elif isinstance(v, str):
             kind, texts[j] = _STR_KIND, v.encode("utf-8", "surrogatepass")
+            if b"\0" in texts[j]:
+                # thin-core audit (capi/mojolearn_core.h beside MOJOLEARN_TREE_BYTES): a TREE text is NUL-ended, so a
+                # text holding NUL goes as its hex with word 2 = 1 (the old encoder's "s<hex>;": the same digest)
+                texts[j], exact = texts[j].hex().encode("ascii"), 1
         elif isinstance(v, (bytes, bytearray)):
             kind, texts[j] = _TREE_BYTES, bytes(v).hex().encode("ascii")
         elif isinstance(v, (list, tuple)):

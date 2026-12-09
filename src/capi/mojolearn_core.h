@@ -1063,8 +1063,11 @@ typedef struct mojolearn_device_array {
  * value node; EVERY field: the core keeps those whose key is a text not starting with '_'); MOJOLEARN_TREE_OTHER 27: any
  * other value, its text the type's name (refused in Python's words where it is reached). An ARRAY node of the digest
  * is item k of its "items" array list (word 2 = k; a bool array lent with MOJOLEARN_DTYPE_BOOL). The core writes the
- * structure text from the tree (core/runtime_digest_value.mojo), so a digest is the same bits as before. A node of
- * these kinds given to any other reader (a param_grid, a json_text param) is refused in its words. */
+ * structure text from the tree (core/member_param_tree.mojo `tree_digest_structure`), so a digest is the same bits as
+ * before. A node of these kinds given to any other reader (a param_grid, a json_text param) is refused in its words.
+ * A TEXT node of the digest's tree whose text holds a NUL byte (a TREE text is NUL-ended) is sent as the lower-case hex
+ * of its UTF-8 bytes with word 2 = 1 (every other TEXT node's word 2 is 0), so its digest is the old encoders' bits
+ * (thin-core audit). */
 #define MOJOLEARN_TREE_BYTES 24
 #define MOJOLEARN_TREE_BIGINT 25
 #define MOJOLEARN_TREE_RECORD 26
@@ -1119,7 +1122,7 @@ typedef struct mojolearn_device_array {
 /* ABI 15 (lane adapters-thin, rows 25, 26): or-ed into the kind of a FLOAT value given BY NAME at the top level (not a
  * TREE node, not a NUMBERS item): the double came from a language whose numbers are untyped (R, MATLAB: 8 is a
  * double), so the core decides int or float by the parameter's value type, the rule those adapters applied, verbatim:
- * a WHOLE finite double (|v| < 2^53) given to a parameter whose value type takes an int is an INT when the type takes
+ * a WHOLE finite double (|v| < 9.2e18, inside int64) given to a parameter whose value type takes an int is an INT when the type takes
  * no float or |v| > 1, else it stays a FLOAT (max_features = 1 is the fraction 1.0, max_features = 3 the count 3).
  * Typed languages never set it. */
 #define MOJOLEARN_VALUE_UNTYPED 1024
