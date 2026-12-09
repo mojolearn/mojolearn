@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 15,
-  "schema_hash": 474201945836138707,
+  "schema_hash": 283084593961887770,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -248652,6 +248652,39 @@
       "module": "",
       "path": "mode_policy_mask",
       "doc": "The numeric relaxations this core library was compiled with, as JSON text (an integer): bit i is set when row i of the mode policy table is relaxed (0 fold order, 1 contraction, 2 subnormal flush, 3 vendor math, 4 matrix units, 5 waits, 6 tile shape). 0 for every identical library.",
+      "devices": [
+        "cpu",
+        "gpu"
+      ],
+      "modes": [
+        "identical",
+        "fast"
+      ],
+      "c_pending": null,
+      "signature": [],
+      "params": [],
+      "arrays": [],
+      "outputs": [
+        {
+          "name": "value",
+          "kind": "data",
+          "dtype": "U8",
+          "shape": "[m]",
+          "rank": 1,
+          "conditional": false,
+          "text": "json"
+        }
+      ],
+      "takes_estimator": false,
+      "result_object": false,
+      "entry_result": false,
+      "fixture": null
+    },
+    {
+      "name": "cite",
+      "module": "",
+      "path": "cite",
+      "doc": "How to cite Mojolearn, as text: the paper's BibTeX entry, then a software BibTeX entry carrying the version of the installed library and where to find that release's Version DOI (as JSON text: a JSON string).",
       "devices": [
         "cpu",
         "gpu"

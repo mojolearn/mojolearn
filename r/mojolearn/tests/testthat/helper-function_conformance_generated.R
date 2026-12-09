@@ -4,7 +4,7 @@
 # row-major, refusal texts; doubles as hexadecimal constants, read back to the same bits);
 # test-function-conformance.R replays them.
 function_conformance <- list(
-  schema_hash = "474201945836138707",
+  schema_hash = "283084593961887770",
   functions = list(
     list(path = "refine", skip = NULL, unknown_keyword = "TypeError: refine() got an unexpected keyword argument 'bogus'", refusal = list(param = "metric", value = "inner_product", text = "mojolearn refine: metric must be 'sqeuclidean' or 'euclidean' (inner product is not implemented), got 'inner_product'"),
          required_arrays = 3L, owes_case = FALSE, twice = TRUE,
@@ -4940,6 +4940,10 @@ function_conformance <- list(
          cases = list(
 )),
     list(path = "mode_policy_mask", skip = NULL, unknown_keyword = "TypeError: mode_policy_mask() got an unexpected keyword argument 'bogus'", refusal = NULL,
+         required_arrays = 0L, owes_case = TRUE, twice = TRUE,
+         cases = list(
+)),
+    list(path = "cite", skip = NULL, unknown_keyword = "TypeError: cite() got an unexpected keyword argument 'bogus'", refusal = NULL,
          required_arrays = 0L, owes_case = TRUE, twice = TRUE,
          cases = list(
 )),

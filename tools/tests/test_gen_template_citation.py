@@ -43,6 +43,7 @@ def test_one_edit_changes_every_copy(tmp_path):
     src.write_text(json.dumps(c))
     files = ct.render(repo=repo)
     assert set(files) == {"r/mojolearn/inst/CITATION", "julia/Mojolearn.jl/CITATION.bib", "CITATION.cff",
+                          "core/citation_words.mojo",
                           *ct.MARKED_MD}
     for rel, text in files.items():
         assert "10.5281/zenodo.1" in text and "A New Title" in text, rel
@@ -77,3 +78,17 @@ def test_missing_field_refused(tmp_path):
 
 def test_bibtex_keeps_capitals():
     assert ct.bibtex_title("Across GPUs and CPUs on NVIDIA") == "Across {GPUs} and {CPUs} on {NVIDIA}"
+
+
+def test_the_core_words_carry_both_entries_and_the_version_mark():
+    """core/citation_words.mojo (what `cite` and mojolearn_core_citation answer): the paper's entry, a software entry
+    whose version is the mark the core fills, the concept DOI's address, and one Mojo string constant per word."""
+    c = ct.load()
+    text = ct.cite_text(c)
+    assert "@misc{" in text and "@software{mojolearn_software," in text
+    assert text.count(ct.VERSION_MARK) == 3  # the note's two mentions and the version field
+    assert ct.doi_url(c["software_doi"]) in text and c["doi"] in text
+    words = ct.core_words(c)
+    assert 'comptime CITATION_VERSION_MARK = "%s"' % ct.VERSION_MARK in words
+    line = [x for x in words.splitlines() if x.startswith("comptime CITATION_TEXT = ")][0]
+    assert line.endswith('"') and "\\n" in line and "\n" not in line.replace("\\n", "")

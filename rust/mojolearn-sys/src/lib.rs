@@ -983,7 +983,7 @@ pub const MOJOLEARN_VERIFY_OUTCOME_UNSTABLE: i64 = 5;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 435;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 474201945836138707;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 283084593961887770;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -6488,6 +6488,11 @@ extern "C" {
     /// the version file of the Python package read by the generator), UTF-8 into buf with a NUL (a short buffer refused,
     /// nothing written), *length its bytes (written first: buf NULL asks the length).
     pub fn mojolearn_core_version(buf: *mut c_char, cap: i64, length: *mut i64) -> i64;
+    /// The citation text of this library (2026-12-08; added under ABI 15, which is not yet released; no signature changes):
+    /// the paper's BibTeX entry, then a software entry carrying this library's version and where that release's Version
+    /// DOI is found. UTF-8 into buf with a NUL (a short buffer refused, nothing written), *length its bytes (written
+    /// first: buf NULL asks the length). Every adapter's `cite` prints this text and adds nothing.
+    pub fn mojolearn_core_citation(buf: *mut c_char, cap: i64, length: *mut i64) -> i64;
     /// The calling thread's last refusal text (UTF-8). Returns its full length in bytes (no terminator),
     /// 0 when this thread has none. Copies at most cap-1 bytes into buf and terminates it with NUL when
     /// buf != NULL and cap > 0 (call with buf NULL to size a buffer).

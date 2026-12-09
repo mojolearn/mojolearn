@@ -3,7 +3,7 @@
 # The language-neutral conformance cases as Julia data; test/runtests.jl replays them (a case's fixture:
 # FIXTURES[case.fixture]; its construct values: case.construct).
 
-const CONFORMANCE_SCHEMA_HASH = 474201945836138707
+const CONFORMANCE_SCHEMA_HASH = 283084593961887770
 
 const FIXTURES = Dict{String,Any}(
   "shared" => (rows = 12, cols = 3, x = Float64[-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], y = Float64[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0], y_codes = Int32[0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1], classes = 2),
@@ -4065,6 +4065,8 @@ const FUNCTION_CASES = Any[
   (path = "check_verdict", skip = nothing, owes_case = true, twice = true, unknown_keyword = "TypeError: check_verdict() got an unexpected keyword argument 'bogus'", refusal = nothing,
    cases = Any[]),
   (path = "mode_policy_mask", skip = nothing, owes_case = true, twice = true, unknown_keyword = "TypeError: mode_policy_mask() got an unexpected keyword argument 'bogus'", refusal = nothing,
+   cases = Any[]),
+  (path = "cite", skip = nothing, owes_case = true, twice = true, unknown_keyword = "TypeError: cite() got an unexpected keyword argument 'bogus'", refusal = nothing,
    cases = Any[]),
   (path = "models.safetensors.widen_f16", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: widen_f16() got an unexpected keyword argument 'bogus'", refusal = (param = "device", value = "tpu", stage = "", text = "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"),
    cases = Any[

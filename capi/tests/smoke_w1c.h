@@ -40,6 +40,24 @@ static void smoke_w1c(void) {
         CHECK(tiny[0] == 'u', "a refused version buffer was written");
     }
 
+    /* citation (2026-12-08): the core's text names the paper's entry, a software entry and THIS library's version */
+    int64_t cite_length = -1;
+    OK(mojolearn_core_citation(NULL, 0, &cite_length));
+    CHECK(cite_length > 0 && cite_length < 8192, "mojolearn_core_citation: length %lld", (long long)cite_length);
+    char citation[8192] = "unset";
+    if (cite_length > 0 && cite_length < (int64_t)sizeof citation) {
+        OK(mojolearn_core_citation(citation, cite_length + 1, NULL));
+        CHECK((int64_t)strlen(citation) == cite_length, "mojolearn_core_citation: the text is not %lld bytes",
+              (long long)cite_length);
+        CHECK(strstr(citation, "@misc{") != NULL, "mojolearn_core_citation: no paper entry");
+        CHECK(strstr(citation, "@software{") != NULL, "mojolearn_core_citation: no software entry");
+        CHECK(strstr(citation, "https://doi.org/") != NULL, "mojolearn_core_citation: no DOI address");
+        CHECK(strstr(citation, version) != NULL, "mojolearn_core_citation: the version '%s' is not in the text", version);
+        CHECK(strstr(citation, "@VERSION@") == NULL, "mojolearn_core_citation: a version mark was left unfilled");
+        REFUSED(mojolearn_core_citation(tiny, 1, NULL), "a citation buffer of one byte");
+        CHECK(tiny[0] == 'u', "a refused citation buffer was written");
+    }
+
     /* used */
     OK(mojolearn_estimator_new_named(MOJOLEARN_EST_STANDARDSCALER, 0, NULL, NULL, NULL, NULL, NULL, NULL, &family,
                                      &state));

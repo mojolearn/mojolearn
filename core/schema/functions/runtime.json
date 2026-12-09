@@ -202,6 +202,19 @@
       "arrays": [], "params": [],
       "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "4096", "count": "result", "doc": "The JSON text of the mask (a JSON integer)."}],
       "note": "Lane old-python-tools G1 (2026-12-08): the old binding's export mojolearn_mode_policy_mask (bindings/_mojolearn.mojo mojolearn_mode_policy_mask_binding), served by the core: checks/mode_policy.mojo MODE_POLICY_MASK of this library's build (a comptime value). Read by tools/mode_policy_bounds.py wheel_policy_mask for a fast column."
+    },
+    {
+      "name": "cite", "python": "mojolearn.cite",
+      "doc": "How to cite Mojolearn, as text: the paper's BibTeX entry, then a software BibTeX entry carrying the version of the installed library and where to find that release's Version DOI (as JSON text: a JSON string).",
+      "signature": [],
+      "devices": ["cpu", "gpu"],
+      "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.runtime.v1", "operation": 18, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 8, "floats": 0},
+      "dims": {"m": null},
+      "arrays": [],
+      "params": [],
+      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "8192", "count": "result", "doc": "The JSON text of the citation (a JSON string)."}],
+      "note": "Andrew, 2026-12-08: the text is built in the core (core/citation_text.mojo, from capi/citation.json through the generated core/citation_words.mojo); the C entry mojolearn_core_citation answers the same text; every adapter prints it."
     }
   ]
 }

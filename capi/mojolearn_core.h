@@ -159,6 +159,7 @@
  *   mojolearn_member_new                params NULL only with n_params 0; state may NOT be NULL
  *   mojolearn_member_capabilities       mask, devices, modes: each may be NULL, not all three
  *   mojolearn_core_version              buf may be NULL (asks the length); length may be NULL
+ *   mojolearn_core_citation             buf may be NULL (asks the length); length may be NULL
  *   mojolearn_member_digest             buf may be NULL (asks the length); length may be NULL
  *   mojolearn_member_training_digest    buf may be NULL (asks the length); length may be NULL
  *   mojolearn_member_used               device, vendor, mode: each may be NULL, not all three
@@ -1195,6 +1196,12 @@ int64_t mojolearn_core_schema_hash(void);
  * the version file of the Python package read by the generator), UTF-8 into buf with a NUL (a short buffer refused,
  * nothing written), *length its bytes (written first: buf NULL asks the length). */
 int64_t mojolearn_core_version(char *buf, int64_t cap, int64_t *length);
+
+/* The citation text of this library (2026-12-08; added under ABI 15, which is not yet released; no signature changes):
+ * the paper's BibTeX entry, then a software entry carrying this library's version and where that release's Version
+ * DOI is found. UTF-8 into buf with a NUL (a short buffer refused, nothing written), *length its bytes (written
+ * first: buf NULL asks the length). Every adapter's `cite` prints this text and adds nothing. */
+int64_t mojolearn_core_citation(char *buf, int64_t cap, int64_t *length);
 
 /* The calling thread's last refusal text (UTF-8). Returns its full length in bytes (no terminator),
  * 0 when this thread has none. Copies at most cap-1 bytes into buf and terminates it with NUL when

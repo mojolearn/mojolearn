@@ -108,7 +108,7 @@ SOURCES = {
 #: pass 3 wave 1 (W1C-GEN; ~/mojolearn-evidence/briefs-20261206/wiring-contracts.md): the C entries the generated
 #: adapters and their runtimes call beyond ABI 9's. The header must declare each and the library export each (the
 #: both-ways rule below catches a stray one; this catches one NOT YET ADDED, which an adapter would fail to load).
-REQUIRED_ENTRIES = ("mojolearn_core_version", "mojolearn_member_training_digest", "mojolearn_member_used",
+REQUIRED_ENTRIES = ("mojolearn_core_version", "mojolearn_core_citation", "mojolearn_member_training_digest", "mojolearn_member_used",
                     "mojolearn_model_save", "mojolearn_model_load", "mojolearn_model_format",
                     "mojolearn_estimator_clone", "mojolearn_estimator_attribute_shape", "mojolearn_estimator_result",
                     "mojolearn_estimator_get_param_items",

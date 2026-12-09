@@ -1,6 +1,6 @@
 {
   "generated": "tools/ops/gen_function_schema.py from core/schema/functions/*.json and capi/tests/function_conformance_<lane>.json; do not edit",
-  "schema_hash": 474201945836138707,
+  "schema_hash": 283084593961887770,
   "case_elements_max": 4096,
   "functions": [
     {
@@ -48346,6 +48346,18 @@
       "owes_case": true,
       "refusal": null,
       "unknown_keyword": "TypeError: mode_policy_mask() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "value"
+      ],
+      "twice": true
+    },
+    {
+      "function": "cite",
+      "source": null,
+      "cases": [],
+      "owes_case": true,
+      "refusal": null,
+      "unknown_keyword": "TypeError: cite() got an unexpected keyword argument 'bogus'",
       "data_outputs": [
         "value"
       ],

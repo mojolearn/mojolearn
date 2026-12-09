@@ -132,7 +132,7 @@ pub struct FunctionCase {
     pub cases: &'static [FnCase],
 }
 
-pub const SCHEMA_HASH: i64 = 474201945836138707;
+pub const SCHEMA_HASH: i64 = 283084593961887770;
 
 pub static FIXTURES: &[Fixture] = &[
     Fixture {
@@ -9811,6 +9811,16 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         path: "mode_policy_mask",
         skip: None,
         unknown_keyword: "TypeError: mode_policy_mask() got an unexpected keyword argument 'bogus'",
+        required_arrays: 0,
+        owes_case: true,
+        refusal: None,
+        twice: true,
+        cases: &[],
+    },
+    FunctionCase {
+        path: "cite",
+        skip: None,
+        unknown_keyword: "TypeError: cite() got an unexpected keyword argument 'bogus'",
         required_arrays: 0,
         owes_case: true,
         refusal: None,

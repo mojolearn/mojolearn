@@ -177,3 +177,15 @@ oracle-venv-np1, which now holds wfdb 6.1.0 beside NumPy 1.23).
 - Decisions for Andrew added by the lanes: whether every release build adds the Mamba poison library build (a
   second full compile); a rule for GPU-only verify lanes (they never get a CPU reference, so they hold that column);
   SequenceDeviceTensor is the Session tensor in the C library (no separate class): confirm.
+
+## Addendum 3: `cite` (Andrew, 2026-12-08 late)
+
+The citation text is built in the core (core/citation_text.mojo; words generated from capi/citation.json into
+core/citation_words.mojo by `gen_adapters.py --lang citation`): the paper's BibTeX entry, then a software entry with
+the library's own version and where to find that release's Version DOI. Two ways out of the core: the C entry
+`mojolearn_core_citation(buf, cap, &length)` (added under the unreleased ABI 15; C smoke part w1c tests it) and the
+runtime function `cite` (op 18 of mojolearn.runtime.v1), which the generator gives every adapter (`mojolearn.cite()`
+in Python, and the nine other languages). Python's command line: `python -m mojolearn --cite`, a `--help` line for
+it, and a footer after a green `verify` ("To cite this run: ..."); README has the one-liner under the citation block.
+NOT COMPILED: first compiled by the next box build (compile risk: `String.replace` in citation_text.mojo, modelled on
+core/function_call.mojo `_fill`).

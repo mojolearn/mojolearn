@@ -149,6 +149,7 @@ from core.member_schema_run import (
     schema_method_find, schema_attribute_find, schema_attribute_read, schema_attribute_copy, schema_attribute_items,
     schema_attribute_item, schema_attribute_shape,
 )
+from core.citation_text import citation_text  # mojolearn_core_citation
 from core.member_schema_table import (
     SCHEMA_ESTIMATOR_COUNT, SCHEMA_HASH, SCHEMA_PACKAGE_VERSION, schema_estimator, schema_estimator_name,
 )
@@ -428,6 +429,22 @@ def mojolearn_core_version(buf: Int, cap: Int, length: Int) abi("C") -> Int:
         _put(length, version.byte_length())  # first: a refused buffer still answers the length
     try:
         _copy_name(version, buf, cap, "the version")
+        return CAPI_OK
+    except error:
+        return _arguments_as_raised(String(error))
+
+
+@export
+def mojolearn_core_citation(buf: Int, cap: Int, length: Int) abi("C") -> Int:
+    """The citation text of this library (core/citation_text.mojo: the paper's BibTeX entry, then a software entry
+    with this library's version and where its Version DOI is found), with the conventions of mojolearn_core_version:
+    NUL-ended into buf (a short buffer refused, nothing written), *length its bytes; buf NULL asks the length. An
+    adapter's `cite` prints it and adds nothing. Once per ask."""
+    var text = citation_text()
+    if length != 0:
+        _put(length, text.byte_length())  # first: a refused buffer still answers the length
+    try:
+        _copy_name(text, buf, cap, "the citation")
         return CAPI_OK
     except error:
         return _arguments_as_raised(String(error))

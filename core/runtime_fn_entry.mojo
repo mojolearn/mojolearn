@@ -49,6 +49,7 @@ from core.native_descriptor_call import native_descriptor_report
 from core.native_string import unsafe_string_from_utf8_cstr
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, member_dtype_bytes
 from core.launch_log import activity_begin, activity_end
+from core.citation_text import citation_text
 from core.activity_record import ActivityRecord, ACTIVITY_KIND_LAUNCH
 from core.sha256 import sha256_hex, sha256_hex_addr
 from core.member_schema_text import schema_float_repr, schema_repr_text
@@ -96,7 +97,10 @@ comptime RUNTIME_OP_SET_NUMERIC_MODE = 16
 #: MODE_POLICY_MASK of the build, bit i = row i relaxed, 0 in every identical build (its comptime assert). Read by
 #: tools/mode_policy_bounds.py `wheel_policy_mask` for a fast column. A comptime value: no lookup per call.
 comptime RUNTIME_OP_MODE_POLICY_MASK = 17
-comptime RUNTIME_OPERATION_COUNT = 18
+#: cite (Andrew, 2026-12-08): the citation text of this library as a JSON string (core/citation_text.mojo: the paper's
+#: BibTeX entry, then a software entry with this library's version and where its Version DOI is found); no arguments
+comptime RUNTIME_OP_CITE = 18
+comptime RUNTIME_OPERATION_COUNT = 19
 #: check_verdict's two ARRAY LISTs (core/function_call.mojo's table: unnamed, any_rank items of 4 words: address, cols,
 #: dtype, shape block) at addresses 4 (the gpu side's outputs) and 5 (the cpu side's). Lane GENFIX3: every op's request
 #: has the 6 addresses (RUNTIME_ADDRESSES; the other ops leave 4 and 5 zero), one layout for the table's rows
@@ -111,7 +115,7 @@ comptime RUNTIME_INTS = 8
 comptime RUNTIME_FLOATS = 0
 
 #: The operation list a later tool reads to generate adapters (code, public name, the float word's parameter).
-comptime RUNTIME_OPERATIONS_TEXT = "0 numeric_mode -; 1 vendor -; 2 gpu_arch -; 3 gpu_arch_how -; 4 runtime_report -; 5 numeric_profile -; 6 set_numeric_profile -; 7 numeric_profiles -; 8 numeric_profile_measured -; 9 digest -; 10 host_model -; 11 host_predict -; 12 host_predict_proba -; 13 activity_begin -; 14 activity_end -; 15 check_verdict -; 16 set_numeric_mode -; 17 mode_policy_mask -"
+comptime RUNTIME_OPERATIONS_TEXT = "0 numeric_mode -; 1 vendor -; 2 gpu_arch -; 3 gpu_arch_how -; 4 runtime_report -; 5 numeric_profile -; 6 set_numeric_profile -; 7 numeric_profiles -; 8 numeric_profile_measured -; 9 digest -; 10 host_model -; 11 host_predict -; 12 host_predict_proba -; 13 activity_begin -; 14 activity_end -; 15 check_verdict -; 16 set_numeric_mode -; 17 mode_policy_mask -; 18 cite -"
 
 #: Python's gpu_arch_how of a CPU-only install (bindings/backend_public_native_door.mojo `_gpu_arch`): the CPU column's
 #: library is that install's case.
@@ -317,6 +321,8 @@ def runtime_answer(operation: Int, a: _IntP, q: _IntP) raises -> String:
         return runtime_set_numeric_mode(a[1] != 0, _text_at(a[1], q[1]) if a[1] else String(""))
     if operation == RUNTIME_OP_MODE_POLICY_MASK:
         return String(mode_policy_mask())
+    if operation == RUNTIME_OP_CITE:
+        return np_json_text(citation_text())
     raise Error("RuntimeError: unknown runtime operation " + String(operation))
 
 

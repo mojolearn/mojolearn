@@ -105,10 +105,18 @@ def _coverage():
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     prog = 'python -m mojolearn'
+    usage = ('usage: %s verify | ' % prog + ' | '.join(COMMANDS) + ' | cross-vendor coordinator | --cite\n'
+             '  --cite   Print BibTeX citation for mojolearn and the installed version.')
     if not argv:
-        print('usage: %s verify | ' % prog + ' | '.join(COMMANDS) + ' | cross-vendor coordinator',
-              file=sys.stderr)
+        print(usage, file=sys.stderr)
         return 2
+    if argv[0] in ('--help', '-h'):
+        print(usage)
+        return 0
+    if argv[0] == '--cite':
+        # the text is the core's (core/citation_text.mojo, the runtime function `cite`); printed as it is
+        print(_F.cite(), end='')
+        return 0
     if argv[0] == 'cross-vendor':
         return _cross_vendor(argv[1:])
     command = ' '.join(argv[:2]) if argv[0] == 'conformance' else argv[0]
@@ -144,7 +152,10 @@ def main(argv=None):
         print(json.dumps(answer, indent=2, sort_keys=True, default=str))
         return 0
     print('\n'.join(str(x) for x in lines))
-    return int(answer.get('exit', 0) or 0)
+    code = int(answer.get('exit', 0) or 0)
+    if command == 'verify' and path == 'verify_lanes' and code == 0:
+        print('To cite this run: %s --cite' % prog)
+    return code
 
 
 if __name__ == '__main__':

@@ -303,3 +303,5 @@ license; see [NOTICE](NOTICE).
 To cite Mojolearn, cite the paper: Andrew Hendel, *Bitwise-Identical Machine Learning Across GPUs and CPUs*, 2026, [doi:10.5281/zenodo.23829034](https://doi.org/10.5281/zenodo.23829034) ([PDF](https://mojolearn.org/paper.pdf), [CITATION.cff](CITATION.cff)).
 To refer to the software, use the concept DOI [doi:10.5281/zenodo.22068632](https://doi.org/10.5281/zenodo.22068632), which resolves to the newest release.
 <!-- end generated citation -->
+
+Using a specific release? Run `python -m mojolearn --cite` to generate BibTeX with your exact installed version.

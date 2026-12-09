@@ -17452,6 +17452,14 @@ func ModePolicyMask(opts ...Option) (Outputs, error) {
 	return fnModePolicyMask.call(nil, opts)
 }
 
+var fnCite = &function{path: "cite"}
+
+// Cite is cite: How to cite Mojolearn, as text: the paper's BibTeX entry, then a software BibTeX entry carrying the version of the installed library and where to find that release's Version DOI (as JSON text: a JSON string).
+// It returns the function's outputs by name: value (data).
+func Cite(opts ...Option) (Outputs, error) {
+	return fnCite.call(nil, opts)
+}
+
 var fnModelsSafetensorsWidenF16 = &function{path: "models.safetensors.widen_f16"}
 
 // ModelsSafetensorsWidenF16 is models.safetensors.widen_f16: Widen float16 values (or their uint16 bit patterns) of any rank to float32, exactly.

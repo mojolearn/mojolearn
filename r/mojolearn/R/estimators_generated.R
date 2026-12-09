@@ -737,7 +737,7 @@
 # LEFT: KNNImputer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "474201945836138707"
+.ml_schema_hash <- "283084593961887770"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, fold_pairs = 17L)
@@ -13271,6 +13271,7 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "activity_end" = list(arrays = c(), values = c(), outputs = c(value = "data"), texts = list("value" = "json")),
   "check_verdict" = list(arrays = c("gpu", "cpu"), values = c(), outputs = c(value = "data"), lists = c("gpu", "cpu"), texts = list("value" = "json")),
   "mode_policy_mask" = list(arrays = c(), values = c(), outputs = c(value = "data"), texts = list("value" = "json")),
+  "cite" = list(arrays = c(), values = c(), outputs = c(value = "data"), texts = list("value" = "json")),
   "models.safetensors.widen_f16" = list(arrays = c("bits"), values = c(device = "str|None"), outputs = c(values = "array")),
   "woe_binning" = list(arrays = c("X", "y", "special_codes"), values = c(dtype = "str|None|list", prebinning_method = "str", max_n_prebins = "int", min_prebin_size = "int|float", min_n_bins = "int|None", max_n_bins = "int|None", min_bin_size = "int|float|None", max_bin_size = "int|float|None", min_bin_n_nonevent = "int|None", max_bin_n_nonevent = "int|None", min_bin_n_event = "int|None", max_bin_n_event = "int|None", monotonic_trend = "str|None", min_event_rate_diff = "int|float", cat_cutoff = "int|float|None", divergence = "str", solver = "str", max_pvalue = "int|float|None", gamma = "int|float", user_splits = "list|array|None", cat_unknown = "int|float|str|None", class_weight = "str|dict|None", outlier_detector = "str|None", split_digits = "int|None", outlier_params = "dict|None", user_splits_fixed = "list|array|None", max_pvalue_policy = "str", mip_solver = "str", time_limit = "int|float", verbose = "bool", device = "str|None"), outputs = c(n_features = "data", max_n_bins = "data", dtype = "data", n_bins = "data", n_prebins = "data", n_valid = "data", splits = "data", n_splits = "data", categories = "data", category_bins = "data", n_categories = "data", status = "data", monotonic_trend = "data", count = "data", event = "data", non_event = "data", event_rate = "data", woe = "data", iv = "data", js = "data", total_iv = "data", total_js = "data", "_binning" = "data"), result_class = list(r_class = "mojolearn_woe_binning_result", parts = list()), splits = list(list(out = "splits", by = "n_splits", minus = 0, ends = FALSE), list(out = "categories", by = "n_categories", minus = 0, ends = FALSE), list(out = "category_bins", by = "n_categories", minus = 0, ends = FALSE))),
   "woe_transform" = list(arrays = c("X", "binning"), values = c(metric = "str", metric_special = "int|float|str", metric_missing = "int|float|str", show_digits = "int", check_input = "bool", device = "str|None"), outputs = c(transformed = "data", indices = "data")),
@@ -14800,6 +14801,9 @@ check_verdict <- function(gpu = NULL, cpu = NULL, ...) .ml_function_call("check_
 
 # The numeric relaxations this core library was compiled with, as JSON text (an integer): bit i is set when row i of the mode policy table is relaxed (0 fold order, 1 contraction, 2 subnormal flush, 3 vendor math, 4 matrix units, 5 waits, 6 tile shape). 0 for every identical library.
 mode_policy_mask <- function(...) .ml_function_call("mode_policy_mask", list(), list(), list(...))
+
+# How to cite Mojolearn, as text: the paper's BibTeX entry, then a software BibTeX entry carrying the version of the installed library and where to find that release's Version DOI (as JSON text: a JSON string).
+cite <- function(...) .ml_function_call("cite", list(), list(), list(...))
 
 # Widen float16 values (or their uint16 bit patterns) of any rank to float32, exactly.
 models_safetensors$widen_f16 <- function(bits, ..., device = NULL) .ml_function_call("models.safetensors.widen_f16", list(bits = bits), list(device = device)[c(!missing(device))], list(...))
