@@ -129,9 +129,10 @@ def parseFloat (s : String) : Float :=
   else if s == "-inf" then -(1.0 / 0.0)
   else
     let neg := s.startsWith "-"
-    let t := if neg then s.drop 1 else s
+    -- (thin2-g3: Lean v4.29.1's String.drop answers a String.Slice: `.copy` makes the String these calls take)
+    let t := if neg then (s.drop 1).copy else s
     let (mant, ex) : String × Int := match t.splitOn "e" with
-      | [m, e] => (m, (if e.startsWith "+" then e.drop 1 else e).toInt?.getD 0)
+      | [m, e] => (m, (if e.startsWith "+" then (e.drop 1).copy else e).toInt?.getD 0)
       | _ => (t, 0)
     let (ip, fp) : String × String := match mant.splitOn "." with
       | [a, b] => (a, b)
@@ -145,7 +146,7 @@ def parseFloat (s : String) : Float :=
 /-- The value starting at token `i`, and the token after it. -/
 partial def parseAt (ts : Array String) (i : Nat) : Except String (J × Nat) := do
   let some t := ts[i]? | throw s!"the record ends at token {i}"
-  let body := t.drop 1
+  let body := (t.drop 1).copy
   match t.front with
   | 'n' => return (.null, i + 1)
   | 't' => return (.bool true, i + 1)
@@ -171,7 +172,7 @@ partial def parseAt (ts : Array String) (i : Nat) : Except String (J × Nat) := 
       let some k := ts[j]? | throw s!"an object ends at token {j}"
       unless k.startsWith "k" do throw s!"an object entry without its key: {k}"
       let (v, j') ← parseAt ts (j + 1)
-      kv := kv.push (unescape (k.drop 1), v)
+      kv := kv.push (unescape ((k.drop 1).copy), v)
       j := j'
     return (.obj kv, j)
   | _ => throw s!"an unknown token {t}"
@@ -212,7 +213,7 @@ def readCases (path : System.FilePath) : IO CaseFile := do
 /-! ---- the case values as Lean values (the stated kind first: plan.stated_value's reading) -/
 
 def numberWord (s : String) : Option Float :=
-  match s.trim.toLower with
+  match s.trimAscii.copy.toLower with
   | "nan" => some (0.0 / 0.0)
   | "inf" | "infinity" => some (1.0 / 0.0)
   | "-inf" | "-infinity" => some (-(1.0 / 0.0))
@@ -224,7 +225,7 @@ def caseValue (kind : String) (v : J) : Option Value :=
   | "None", _ | "none", _ => some .none
   | "int", .int i => some (.int (Int64.ofInt i))
   | "int", .num f => if f == f.floor then some (.int f.toInt64) else Option.none
-  | "int", .str s => (s.trim.toInt?).map fun i => Value.int (Int64.ofInt i)
+  | "int", .str s => (s.trimAscii.copy.toInt?).map fun i => Value.int (Int64.ofInt i)
   | "float", .str s => (numberWord s).map Value.float
   | "float", x => x.float?.map Value.float
   | "bool", .bool b => some (.bool b)

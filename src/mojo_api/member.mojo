@@ -2186,7 +2186,10 @@ struct TreeValue(Movable):
         self._node(SCHEMA_VALUE_FLOAT, 0, 0, value, String(""))
 
     def text_value(mut self, value: String):
-        self._node(SCHEMA_VALUE_TEXT, 0, 0, 0.0, value.copy())
+        """A text leaf (a NUL byte inside it is part of the text). Its word is its UTF-8 byte length + 1, as the C
+        contract's "A TEXT LEAF WITH ITS LENGTH" (lane thin2-g3): the core reads this value in-process as whole Strings,
+        so the word only keeps the layout the same as every adapter's."""
+        self._node(SCHEMA_VALUE_TEXT, 0, Int64(value.byte_length() + 1), 0.0, value.copy())
 
     def bytes(mut self, value: List[UInt8]):
         """A byte string, its text the lower-case hex of the bytes (MOJOLEARN_TREE_BYTES)."""

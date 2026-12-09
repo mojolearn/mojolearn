@@ -655,6 +655,19 @@ def keyed_states_read(a, expr):
         lean_strings(a.get("item_types") or []), lean_string(a["keyed_states"]), expr)
 
 
+def python_container_read(a, expr):
+    """thin2-g3 (the public Lean API as at ff270fa293, kept until Andrew decides otherwise): an attribute whose container
+    only Python presents (plan `python_container`: labels_dict, ragged, records, named; a rows_tuple keeps the read) as
+    the flat Value.list of its items in their stated types (Runtime.contain, as ff270fa293 wrote it), or None. Six
+    reads today: LogisticRegressionCV.scores_, MCMC.last_state, {Byte,}LanguageModelConfig.parameter_shapes,
+    ParallelQueries / ReferenceShardedNeighbors.last_shards_."""
+    pc = a.get("python_container")
+    if not pc or pc["container"] == "rows_tuple":
+        return None
+    return "Runtime.contain %s %s %s (%s)" % (lean_string(pc["container"]), lean_strings(pc["item_types"]),
+                                             "true" if a.get("container_rows") else "false", expr)
+
+
 def method_doc(e, m):
     pname = m["public"]
     # (lane adapters-thin: a list-form method carries the SPLIT rule's words, plan.split_doc; the core answers the list)
@@ -1056,9 +1069,12 @@ def estimator_text(e, first_slot):
         # (lane adapters-thin, K4: a container attribute (plan "nested") is read as any attribute: the core presents it
         # as MOJOLEARN_PRESENT_RESULT and the C file's one nested reader answers it)
         read = "Runtime.attr m.model %s %d" % (lean_string(a["name"]), 1 if a.get("result") else 0)
+        kept = None if a.get("keyed_states") else python_container_read(a, "← %s" % read)
         if a.get("keyed_states"):
             out += ["def %s (m : %s) : IO Value := do" % (a["lean_name"], name),
                     "  return %s" % keyed_states_read(a, "← %s" % read)]
+        elif kept is not None:
+            out += ["def %s (m : %s) : IO Value := do" % (a["lean_name"], name), "  return %s" % kept]
         else:
             out.append("def %s (m : %s) : IO Value := %s" % (a["lean_name"], name, read))
         out.append("")
