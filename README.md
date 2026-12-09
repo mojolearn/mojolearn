@@ -1,7 +1,9 @@
 # Mojolearn
 
 [![PyPI](https://img.shields.io/pypi/v/mojolearn.svg)](https://pypi.org/project/mojolearn/)
+<!-- generated DOI badge (tools/ops/gen_adapters.py --lang citation, from capi/citation.json; do not edit) -->
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23829034.svg)](https://doi.org/10.5281/zenodo.23829034)
+<!-- end generated DOI badge -->
 
 **Bitwise-Identical Machine Learning Across GPU and CPU Vendors.**
 
