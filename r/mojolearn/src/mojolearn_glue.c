@@ -1773,9 +1773,10 @@ static SEXP ml_result_states(int64_t result, const char *name, int64_t n) {
 
 /* Field `name` of RESULT `result` as R holds it, copied once by the core in R's dtype and layout: a TEXT field (names)
  * a character vector; a BYTE field a logical; an int32 field an integer vector / matrix; every other (float32 / float64
- * values, int64 indices and counts: exact below 2^53) a double vector / matrix; rank 0 one number; rank above 2 the
- * row-major flat doubles with the attribute "ml_row_major_dims" (R/model.R `.ml_function_output` makes the R array).
- * A refusal frees the result first (ml_raise_core_freeing). Returned unprotected. */
+ * values, int64 indices and counts: exact below 2^53) a double vector / matrix; rank 0 one number; rank above 2 an R
+ * array the core writes column-major (thin4-g2; a complex one the row-major pairs with "ml_row_major_dims", R/model.R
+ * `.ml_function_output` makes the R array). A refusal frees the result first (ml_raise_core_freeing). Returned
+ * unprotected. */
 static SEXP ml_result_field_as(int64_t result, const char *name, int ints);
 static SEXP ml_result_field(int64_t result, const char *name) { return ml_result_field_as(result, name, 0); }
 
@@ -1836,14 +1837,17 @@ static SEXP ml_result_field_as(int64_t result, const char *name, int ints) {
             UNPROTECT(1); /* dims: held by obj */
         }
     } else if (rank > 2) {
+        /* thin4-g2 (thin2-core row 37, thin3-core): a field of rank above 2 written by the core in COLUMN-MAJOR order
+         * (float64) straight into the R array, its dim set here. (Deleted: the row-major read with
+         * "ml_row_major_dims" and R/model.R's aperm of it, for a real field; a complex one keeps that form.) */
         obj = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)(rows * width)));
         if (rows * width > 0) {
-            rc = mojolearn_result_get(result, name, REAL(obj), rows * width * 8, MOJOLEARN_DTYPE_F64, &rows, &cols,
-                                      &dtype);
+            rc = mojolearn_result_get(result, name, REAL(obj), rows * width * 8,
+                                      MOJOLEARN_DTYPE_F64 | MOJOLEARN_LAYOUT_COLUMN_MAJOR, &rows, &cols, &dtype);
         }
         SEXP dims = PROTECT(Rf_allocVector(INTSXP, (R_xlen_t)rank));
         for (int64_t a = 0; a < rank; a++) INTEGER(dims)[a] = (int)shape[a];
-        Rf_setAttrib(obj, Rf_install("ml_row_major_dims"), dims);
+        Rf_setAttrib(obj, R_DimSymbol, dims);
         UNPROTECT(1); /* dims: held by obj */
     } else {
         void *dst = NULL;
