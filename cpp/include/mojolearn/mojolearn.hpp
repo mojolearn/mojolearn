@@ -3969,6 +3969,51 @@ protected:
         return out;
     }
 
+    /// A RAGGED X (thin4-g1, after thin3-core row 31: the manifest's "ragged", a tokenizer's encode_batch / decode_batch
+    /// / train): the caller's items (byte strings for a U8 X, token-id sequences for an I64 X), each one entry of the
+    /// call's ARRAY LIST named "X" (a rank-1 view of the caller's bytes: no copy, no join), no X and no y; the core joins
+    /// them across its workers and answers a RESULT. (Deleted: the caller's join into one 1 x total X and its lengths
+    /// y.) The items are borrowed for the call.
+    /// `Items`: std::vector<std::string> (byte strings, MOJOLEARN_DTYPE_U8) or std::vector<std::vector<std::int64_t>>
+    /// (token ids, MOJOLEARN_DTYPE_I64), as the generated method takes them.
+    template <class Items>
+    Outputs call_ragged(const detail::Method &m, const Items &items, const Keywords &keywords,
+                        std::initializer_list<detail::Named> extra = {}) {
+        using Item = typename Items::value_type::value_type;
+        static_assert(sizeof(Item) == 1 || std::is_same<Item, std::int64_t>::value,
+                      "a ragged X's items are byte strings or int64 ids");
+        require();
+        const std::size_t n = items.size();
+        std::vector<const char *> keys(n, "X");
+        std::vector<const void *> data(n);
+        constexpr std::int64_t item_dtype = sizeof(Item) == 1 ? MOJOLEARN_DTYPE_U8 : MOJOLEARN_DTYPE_I64;
+        std::vector<std::int64_t> lengths(n), ranks(n, 1), dtypes(n, item_dtype);
+        std::vector<const std::int64_t *> shapes(n);
+        for (std::size_t k = 0; k < n; ++k) {  // driver-loop: over the call's items (one descriptor each, no copy)
+            data[k] = items[k].data();
+            lengths[k] = static_cast<std::int64_t>(items[k].size());
+            shapes[k] = &lengths[k];
+        }
+        Outputs out;
+        {
+            const std::unique_lock<std::mutex> lock = serial();
+            const detail::Pack kw = detail::pack(keywords, extra);
+            double value = std::numeric_limits<double>::quiet_NaN();
+            detail::ResultGuard kept;
+            detail::check(mojolearn_member_call_named(
+                              family_, state_, m.op, nullptr, 0, 0, MOJOLEARN_DTYPE_F32, nullptr, 0, 0,
+                              MOJOLEARN_DTYPE_F32, nullptr, 0, MOJOLEARN_DTYPE_F32, kw.size(), kw.keys(), kw.kinds(),
+                              kw.numbers(), kw.integers(), kw.texts(), kw.tuples(), kw.handles(),
+                              static_cast<std::int64_t>(n), n ? keys.data() : nullptr, n ? data.data() : nullptr,
+                              n ? ranks.data() : nullptr, n ? shapes.data() : nullptr, n ? dtypes.data() : nullptr, 0,
+                              nullptr, nullptr, nullptr, nullptr, detail::query_flags(m), &value, &kept.handle),
+                          "call");
+            out = detail::read_result(kept.handle);
+        }
+        detail::report(out.warnings());
+        return out;
+    }
+
     /// A method of TWO array outputs (kneighbors' distances and indices, a GP's mean and var, PLS's x_scores and
     /// y_scores): the first sized by the core for the call (mojolearn_member_outputs), the second of the first's shape
     /// (`second_as_first`) or of its rows alone (a vector); both written by ONE mojolearn_member_call_named into new

@@ -145,6 +145,8 @@ MODEL_MEMBERS = {
     # lane adapters-thin (THE CORE FORMS): the container attribute's nested read, a keyed state attribute, the list form
     "nested_attribute", "keyed_states", "call_list",
     "read_param_times",
+    # thin4-g1: the ragged X's call and the list form's in-place call
+    "call_ragged", "list_into",
     # lane A3-CPP (ABI 10): the runtime's new members, and each class's python_class
     "save_bytes", "set_params", "get_param", "shaped_attribute", "estimators_attribute", "call_result", "call_pair",
     "adopt", "python_class",
@@ -1025,6 +1027,34 @@ def _method_lines(e, cls, m, form, names):
         out.append("    %s &%s(%s) {" % (cls, name, params))
         out.append("        fit_with(%s, %s, %s, %s, keywords, MOJOLEARN_OP_PARTIAL_FIT%s);" % (lit, X, yy, w, extra))
         out.append("        return *this;")
+        out.append("    }")
+    elif form == "result" and m.get("ragged"):
+        # thin4-g1 (after thin3-core row 31, plan "ragged"): a RAGGED X taken as the caller's items (byte strings for a
+        # U8 X, token-id sequences for an I64 X), each one entry of the call's array list named "X" (call_ragged: no
+        # join, no lengths y here; was: X the items joined 1 x total and y their lengths, laid out by the caller)
+        xname = dict(m.get("input_names_items") or []).get("X", "items")
+        taken = {"keywords"} | set(INPUT_ORDER) | SCOPE_RESERVED | {"out"}
+        arg = free_argument(cpp_name(xname, "argument"), taken)
+        taken.add(arg)
+        item = "std::string" if str(m.get("x_dtype") or "").upper() == "U8" else "std::vector<std::int64_t>"
+        sig, named = ["const std::vector<%s> &%s" % (item, arg)], []
+        for kw in m["python_positional"]:
+            if kw in INPUT_ORDER:
+                continue
+            karg = free_argument(cpp_name(kw, "argument"), taken)
+            taken.add(karg)
+            sig.append("const Value &%s = Value()" % karg)
+            named.append((kw, karg))
+        sig.append("const Keywords &keywords = Keywords()")
+        out.append("    /// %s(%s): %s, every output by name (Outputs: %s). %s: one %s per item (each lent for the "
+                   "call; the core joins them)." % (
+                       shown_name, ", ".join([xname] + [k for k, _ in named]), "answers",
+                       ", ".join("%s %s" % (o["name"], o.get("dtype")) for o in (m.get("outputs") or [])) or
+                       "the RESULT's fields", arg, "byte string" if item == "std::string" else "id sequence"))
+        out += keyword_doc(m)
+        out.append("    Outputs %s(%s) {" % (name, ", ".join(sig)))
+        out.append("        return call_ragged(%s, %s, keywords%s);" % (
+            lit, arg, (", {%s}" % ", ".join("{%s, &%s}" % (cstr(k), a) for k, a in named)) if named else ""))
         out.append("    }")
     elif form == "result" and m.get("pairs") and m.get("protocol") != "getitem":
         # thin4-g1 (THE PAIRS FORM, every splitter's split and split_window: manifest "pairs"): the core answers the
