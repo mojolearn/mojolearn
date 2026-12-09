@@ -294,9 +294,26 @@ def archive_load_kde(members: List[NativeArchiveDecoded]) raises -> ArchiveLoad:
 # k x d*d, + 3 precision Cholesky factors k x d*d, + 4 log-determinants 1 x k, SCALARS float64 [n_iter, converged,
 # lower_bound].
 
+def _gmm_option_route(record: MemberSchemaRecord) raises -> Bool:
+    """Whether a schema-form GaussianMixture's NEW words take the option route, by the member's own rule
+    (mixture/mixture_member.mojo `_schema_settings`: covariance_type != 'full' (word 6), init_params 'k-means++' /
+    'random_from_data' (word 5: 2 / 3), n_init != 1 (word 7), warm_start (word 8), or a start given (words 9, 12,
+    15)). A state of fewer words (the door form) never does. Once per save."""
+    if len(record.words) < 16:
+        return False
+    var init = archive_word_int(record, 5)
+    return (archive_word_int(record, 6) != 0 or init == 2 or init == 3 or archive_word_int(record, 7) != 1
+            or archive_word(record, 8) != 0.0 or archive_word(record, 9) != 0.0 or archive_word(record, 12) != 0.0
+            or archive_word(record, 15) != 0.0)
+
+
 def archive_save_gmm(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[NativeArchiveMember]:
     archive_fitted(plan, state, String("RuntimeError: this estimator is not fitted yet"))
-    if plan.family != MEMBER_FAMILY_MIXTURE:
+    if plan.family != MEMBER_FAMILY_MIXTURE or _gmm_option_route(record):
+        # lane fix-classical (smoke 2afcec3334: x-cluster-gmm-options "model field covariances of 18 values is a 1 x 2
+        # block", .inits a round trip that changed the model): a schema-form state whose settings take THE OPTION
+        # ROUTE (mixture/mixture_member.mojo `_schema_settings`: its blocks are the x_cluster kind-5 state's, in the
+        # covariance type's shape) was written in the default fit's format, which it is not
         raise Error("NotImplementedError: mojolearn GaussianMixture: save() carries the default fit's model format "
             + "only; a fit with the options routed to x_cluster is not saved (x_cluster/NOT_IMPLEMENTED.tsv)")
     var est = record.name.copy()
