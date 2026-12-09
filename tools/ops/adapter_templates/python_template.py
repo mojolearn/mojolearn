@@ -1240,6 +1240,54 @@ def column_doc(e, p):
     return ""
 
 
+class _DocTable:
+    """DOCS WRITTEN ONCE (lane thin6-core, item 4; Andrew's decided item 7: Python's public form unchanged). While
+    `_generated_estimators.py` is rendered, every class and method docstring is a tuple of row numbers into ONE table of
+    its distinct lines (`_DOC_LINES`, emitted once near the top of the file): a parameter's doc lines (X, y,
+    sample_weight, device, numeric_mode, ... repeated in every class and method) are written once. The runtime composes
+    each text at import (`_runtime._doc`: the rows joined by newlines, then the closing quotes' indentation), so a
+    class's and a method's `__doc__` hold the same characters the literal held (on Python 3.12 and before; 3.13 strips
+    a literal's indentation at compile time) and `help()` / `inspect.getdoc` text is byte-identical on every Python."""
+
+    def __init__(self):
+        self.lines = []
+        self.at = {}
+        self.methods = None  # [(def name, rows, indent)] of the class being rendered (`class_lines`)
+
+    def ref(self, lines):
+        rows = []
+        for x in lines:
+            k = self.at.get(x)
+            if k is None:
+                k = self.at[x] = len(self.lines)
+                self.lines.append(x)
+            rows.append(k)
+        return "(%s%s)" % (", ".join(str(k) for k in rows), "," if len(rows) == 1 else "")
+
+    def table_lines(self):
+        return (["#: lane thin6-core (item 4): every distinct docstring line once; each class's and method's doc is a "
+                 "tuple of rows (`_doc`)", "_DOC_LINES = ("] + ["    %r," % x for x in self.lines]
+                + [")", "_doc = _doc_reader(_DOC_LINES)", ""])
+
+
+#: the doc table of the file being rendered (None: docstrings are literals, as in every other file)
+_DOCS = None
+
+
+def doc_head(lines, indent, public=None):
+    """A docstring's lines (`lines[0]` its first line, the rest as the source would hold them): the literal (no table
+    active, or a doc not registered here), else [] with the method's rows registered for `class_lines` (`public`
+    given) or the class body's `__doc__` line."""
+    pad = " " * indent
+    if _DOCS is None or (public is not None and _DOCS.methods is None):
+        return [pad + '"""' + doc_text(lines[0].strip())] + [doc_text(x) for x in lines[1:]] + [pad + '"""']
+    rows = _DOCS.ref([lines[0].strip()] + list(lines[1:]))
+    if public is None:
+        return [pad + "__doc__ = _doc(%s, %d)" % (rows, indent)]
+    _DOCS.methods.append((public, rows, indent))
+    return []
+
+
 def estimator_doc(e):
     lines = wrap(e["doc"], "    ") or ["    The %s estimator." % e["name"]]
     if e["params"]:
@@ -1262,7 +1310,7 @@ def estimator_doc(e):
                     "array of shape %s" % a["shape"] if a.get("shape") not in (None, "scalar") else "scalar")
             lines.append("    %s : %s" % (a.get("py_name", a["name"]), kind))
             lines += wrap(attribute_doc(a), "        ")
-    return ['    """' + doc_text(lines[0].strip())] + [doc_text(x) for x in lines[1:]] + ['    """']
+    return doc_head(lines, 4)  # (lane thin6-core, item 4: the rows of the doc table while it is active)
 
 
 def slot_name(e, m):
@@ -1623,7 +1671,7 @@ def method_lines(e, m):
         doc += ["        array of shape %s" % m["output"]["shape"]]
     if m.get("output_key"):
         doc += ["            Returned as a dict with the one key %r." % m["output_key"]]
-    head = ['        """' + doc_text(doc[0].strip())] + [doc_text(x) for x in doc[1:]] + ['        """']
+    head = doc_head(doc, 8, public)  # (lane thin6-core, item 4: registered rows while the doc table is active)
     return ["    def %s(%s):" % (public, ", ".join(args))] + head + pre + ["        return %s" % call]
 
 
@@ -1894,7 +1942,7 @@ def block_method_lines(e, m):
         for p in m.get("params", []):
             doc.append("        %s : %s%s" % (p["name"], value_doc(p), param_default_doc(p)))
             doc += wrap(p.get("doc", ""), "            ")
-    head = ['        """' + doc_text(doc[0].strip())] + [doc_text(x) for x in doc[1:]] + ['        """']
+    head = doc_head(doc, 8, public)  # (lane thin6-core, item 4: registered rows while the doc table is active)
     pa = m.get("python_answer") if isinstance(m.get("python_answer"), dict) else None
     if pa and pa.get("form") in ("dict_of", "list", "namespace"):  # (lane thin4-core D1 c: "scalar" deleted)
         # lane wiring-core (parity-main G02 W7, G08 W4): an admit method's answer in Python's form (its RESULT's fields
@@ -2056,6 +2104,22 @@ def attribute_entry(a):
 
 
 def class_lines(e):
+    """The class's lines; while the doc table is active (lane thin6-core, item 4) its methods' docs are rows set by one
+    `_set_docs` statement after the class body (`_class_body` renders the body)."""
+    if _DOCS is None:
+        return _class_body(e)
+    _DOCS.methods = []
+    try:
+        out = _class_body(e)
+        if _DOCS.methods:
+            out.append("_set_docs(%s, (%s,), _doc)" % (e["name"], ", ".join(
+                "(%r, %s, %d)" % (public, rows, indent) for public, rows, indent in _DOCS.methods)))
+        return out
+    finally:
+        _DOCS.methods = None
+
+
+def _class_body(e):
     name = e["name"]
     params = e["params"]
     out = ["class %s(_Estimator):" % name] + estimator_doc(e)
@@ -2500,7 +2564,7 @@ def named_ctor_lines(c, cls_name, indent, classmethod_=False):
     return lines
 
 
-def estimators_py(plans):
+def _estimators_lines(plans):
     plans = _plans_of(plans)
     estimators, left = python_offered(plans)
     out = ["# SPDX-License-Identifier: Apache-2.0", HEAD,
@@ -2532,8 +2596,10 @@ def estimators_py(plans):
             # (2026-12-09): run_torch is rendered through `_torch_run` (lane forms-c, c773c96e58), which also removed
             # the runtime's `_torch_inputs`: importing that name failed `import mojolearn` and left `_torch_run`
             # unimported (a NameError at run_torch)
-            "                       _torch_run, _torch_answer)", "",
-            "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
+            "                       _torch_run, _torch_answer)",
+            # lane thin6-core (item 4): the docstrings composed from the one doc table
+            "from ._runtime import _doc_reader, _set_docs  # noqa: F401", "",
+            "_INF = float(\"inf\")", "_NAN = float(\"nan\")", "", _DOC_TABLE_MARK]
     out += default_name_lines(plans, False)
     slots = []
     functions_of = {}  # estimator -> its methods' module-level forms ("python_function")
@@ -2631,7 +2697,24 @@ def estimators_py(plans):
     deprecated = {e["name"]: e["deprecated_text"] for e in estimators if e.get("public_alias_of")
                   and e.get("deprecated_text")}
     out += ["#: deprecated public aliases and their warning's words", "DEPRECATED = %s" % py_value(deprecated)]
-    return "\n".join(out) + "\n"
+    return out
+
+
+#: the place of the doc table in `_estimators_lines`' output (replaced by `_DocTable.table_lines`)
+_DOC_TABLE_MARK = "#: <the doc table>"
+
+
+def estimators_py(plans):
+    """_generated_estimators.py, its docstrings as rows of ONE doc table (lane thin6-core, item 4: `_DocTable`)."""
+    global _DOCS
+    _DOCS = _DocTable()
+    try:
+        out = _estimators_lines(plans)
+        at = out.index(_DOC_TABLE_MARK)
+        out[at:at + 1] = _DOCS.table_lines()
+        return "\n".join(out) + "\n"
+    finally:
+        _DOCS = None
 
 
 # ---- the functions (_generated_functions.py)

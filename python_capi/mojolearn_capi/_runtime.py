@@ -4015,6 +4015,32 @@ def _tree_lists(v):
     return v
 
 
+def _doc_reader(table):
+    """DOCS WRITTEN ONCE (lane thin6-core, item 4; tools/ops/adapter_templates/python_template.py `_DocTable`): the
+    composer of the generated file's docstrings from its one table of distinct lines: rows joined by newlines, then
+    the closing quotes' indentation, the characters the docstring literal held (Python 3.12 and before; help() and
+    inspect.getdoc give the same text on every Python). Called once per class and method at import."""
+    def doc(rows, indent):
+        return "\n".join([table[i] for i in rows]) + "\n" + " " * indent
+    return doc
+
+
+def _set_docs(cls, docs, doc):
+    """The docstrings of `cls`'s methods, `docs` ((def name, rows, indent), ...) composed by `doc` (`_doc_reader`),
+    set once at import on each function (a property's, staticmethod's or classmethod's function and wrapper alike)."""
+    for name, rows, indent in docs:  # driver-loop: over the class's methods, once at import
+        obj = cls.__dict__.get(name)
+        if obj is None:
+            continue
+        text = doc(rows, indent)
+        inner = getattr(obj, "__func__", None) or getattr(obj, "fget", None)
+        for target in ((inner, obj) if inner is not None else (obj,)):
+            try:
+                target.__doc__ = text
+            except (AttributeError, TypeError):
+                pass
+
+
 def _keyed_states(value, keys, item_types=()):
     """GLUE (plan.keyed_states: SurvivalX's fitters_ by causes_): Python's dict of two core reads, the states keyed by
     the values of another read, each key in its stated Python type (`item_types` cycled: int(cause)). None stays None.
