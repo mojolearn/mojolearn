@@ -76,6 +76,8 @@ from core.entry_table import EntryRef, entry_ref_call, entry_ref_unresolved
 from core.device_plan import DevicePlanHold, device_plan_hold, device_plan_retarget, device_plan_release
 from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_DTYPE_MASK, member_dtype_bytes
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
+from core.member_route_rule import MEMBER_ROUTE_CPU_FORWARD_TEXT  # lane dev-cpu-audit: the shared device words
+from core.device_route import DEVICE_GPU_ABSENT_TEXT
 from core.member_used import member_used_mode_name, member_used_vendor_name
 from core.member_schema_text import schema_float_repr
 from core.native_json_value import (
@@ -857,14 +859,17 @@ def causal_core_build(p: CausalPlanView, var tensors: Dict[String, CausalTensor]
         dev = String("cpu") if MEMBER_ROUTE_COLUMN_HOST else String("gpu")
     if dev != "cpu" and dev != "gpu":
         raise Error("ValueError: device must be 'gpu', 'cpu' or None, got '" + device + "'")
+    # lane dev-cpu-audit (2026-12-09, brief item C): the shared words. 'gpu' on the CPU column: core/device_route.mojo
+    # DEVICE_GPU_ABSENT_TEXT (a GPU installation never reaches the CPU library with 'gpu': its GPU library runs it).
+    # 'cpu' on a GPU column: the device='cpu' words, which carry MEMBER_ROUTE_CPU_FORWARD_MARK, so the C root forwards
+    # the call to the CPU column's library (the construction already refuses there: transformer/causal_member.mojo;
+    # this covers a load whose saved device is 'cpu'). Were two refusals in words of their own.
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         if dev == "gpu":
-            raise Error("ValueError: mojolearn core C API: device='gpu' is served by a GPU library; this library is "
-                        + "the CPU column")
+            raise Error(String(DEVICE_GPU_ABSENT_TEXT))
     else:
         if dev == "cpu":
-            raise Error("ValueError: mojolearn core C API: device='cpu' is served by the CPU library; this library is "
-                        + "a GPU column")
+            raise Error(String(MEMBER_ROUTE_CPU_FORWARD_TEXT))
     var m = CausalCoreModel()
     m.kind_name = p.text("kind")
     if m.kind_name == "transformer":

@@ -31,6 +31,8 @@ the text is not ASCII, one host or device call; per decode one pass. Serial by n
 from std.memory import alloc
 from std.os.path import isdir, isfile
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.member_route_rule import MEMBER_ROUTE_CPU_FORWARD_TEXT  # lane dev-cpu-audit: the shared device words
+from core.device_route import DEVICE_GPU_ABSENT_TEXT
 from core.native_json_value import (
     JsonDoc, JSON_NULL, JSON_FALSE, JSON_TRUE, JSON_NUMBER, JSON_STRING, JSON_ARRAY, JSON_OBJECT,
     json_parse, json_member, json_count, json_item, json_number_int,
@@ -136,14 +138,16 @@ def hf_tok_device(device: String) raises:
     it (one library per column)."""
     if device != "" and device != "cpu" and device != "gpu":
         raise Error("ValueError: device must be 'gpu', 'cpu' or None, got '" + device + "'")
+    # lane dev-cpu-audit (2026-12-09, brief item C): the shared words, so device='cpu' on a GPU library is SERVED (the
+    # words carry MEMBER_ROUTE_CPU_FORWARD_MARK: the C root forwards a construction, load or function call that
+    # refuses in them to the CPU column's library beside it) and 'gpu' on the CPU column is the absent-GPU refusal.
+    # Were refusals in words of their own that no C entry forwarded.
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         if device == "gpu":
-            raise Error("ValueError: mojolearn core C API: device='gpu' is served by a GPU library; this library is the "
-                        + "CPU column")
+            raise Error(String(DEVICE_GPU_ABSENT_TEXT))
     else:
         if device == "cpu":
-            raise Error("ValueError: mojolearn core C API: device='cpu' is served by the CPU library; this library is "
-                        + "a GPU column")
+            raise Error(String(MEMBER_ROUTE_CPU_FORWARD_TEXT))
 
 
 def _pattern_code(name: String) raises -> Int:
