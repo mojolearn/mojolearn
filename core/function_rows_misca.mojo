@@ -10,7 +10,7 @@ from core.function_call import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from core.host_fn_entry import host_fn_entry_v1, HOST_FN_ABI, HOST_FN_OPERATION_COUNT
-from core.msel_cv_entry import msel_cv_entry_v1, MSEL_CV_ABI, MSEL_CV_OPERATION_COUNT
+from model_selection.msel_cv_entry import msel_cv_entry_v1, MSEL_CV_ABI, MSEL_CV_OPERATION_COUNT
 
 #: the tables this file routes, for the refusal's words (one line)
 comptime FN_MISCA_ROUTE_TABLES = "mojolearn.host.functions.v1, mojolearn.msel.cv.v1"

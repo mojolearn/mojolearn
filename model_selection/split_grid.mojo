@@ -24,7 +24,7 @@ Kept apart from core/split_member.mojo so the host door (compiled into the C lib
 this. No Python object; no state. Serial by nature: metadata over a handful of entries; the expansion is one pass
 over the candidates (the door's odometer), each row written once.
 """
-from core.msel_parameter_grid_run import ParameterGridShape, parameter_grid_advance
+from model_selection.msel_parameter_grid_run import ParameterGridShape, parameter_grid_advance
 from core.member_schema_text import schema_repr_text
 
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]

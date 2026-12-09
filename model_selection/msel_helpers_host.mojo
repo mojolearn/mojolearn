@@ -17,7 +17,7 @@ The dispatch is a fixed comparison chain on the operation code, no data
 work; each run's own parallelism is its core function's.
 """
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from core.msel_entry_table import (
+from model_selection.msel_entry_table import (
     MselEntryKey, msel_table_publish, msel_check_spans, msel_word, msel_entry_vendor,
     MSEL_HELPERS_ABI, MH_OP_COUNT,
     MH_ARANGE_I64, MH_COUNT_MASK_U8, MH_SELECT_MASK_U8_I64, MH_MASK_FROM_INDICES_U8, MH_LEAVE_RANGE_I64,
@@ -35,8 +35,8 @@ from core.hotpath_impl import (
 from core.hotpath_impl_rows import bincount_i64, first_seen_rank_i32, group_class_counts_i32, strat_fold_assign_i32
 from core.labels_native_api import LabelsGatherRequest
 from core.labels_native_host import LabelsHostKernels
-from core.msel_convert import MSEL_F32, MSEL_F64, MSEL_I64, msel_is_int, msel_valid_code
-from core.msel_host import (
+from model_selection.msel_convert import MSEL_F32, MSEL_F64, MSEL_I64, msel_is_int, msel_valid_code
+from model_selection.msel_host import (
     MselHostStore, host_group_fold_perm_i32, host_proba_column, host_split_table_i32,
     host_take_rows,
 )

@@ -10,7 +10,7 @@ exports release it around the same bodies.
 """
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.device_zero import enqueue_fill
-from core.msel_device_x import msel_fold_entry_context, msel_device_x_f32
+from model_selection.msel_device_x import msel_fold_entry_context, msel_device_x_f32
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot

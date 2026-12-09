@@ -13,7 +13,7 @@ publication refuses there with the table's error, and `msel_helper` is one
 indirect call through the ref (lane entry-table-zero-alloc, 2026-11-11). A run's refusal text is the
 text its former Python export raised. These calls do not touch the GIL.
 """
-from core.msel_entry_table import (
+from model_selection.msel_entry_table import (
     MselEntryKey, msel_table_entry, MSEL_HELPERS_ABI, MH_OP_COUNT,
     MH_ARANGE_I64, MH_COUNT_MASK_U8, MH_SELECT_MASK_U8_I64, MH_MASK_FROM_INDICES_U8, MH_LEAVE_RANGE_I64,
     MH_FOLD_IDS, MH_SELECT_FOLD_I64, MH_SELECT_FOLDS_I64, MH_GATHER_I32,

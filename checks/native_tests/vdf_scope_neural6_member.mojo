@@ -60,8 +60,8 @@ from decomposition.tsvd_native_device import tsvd_device_native_v1, TSVDDeviceKe
 from decomposition.tsvd_native_host import tsvd_host_native_v1, TSVDHostKernels
 from x_decomp.tsvd_native_fold import tsvd_fold_native_v1
 from x_decomp.tsvd_native_decomp import tsvd_decomp_native_v1
-from core.msel_fold_transport import msel_fold_store_v1
-from core.msel_device_x import msel_fold_store
+from model_selection.msel_fold_transport import msel_fold_store_v1
+from model_selection.msel_device_x import msel_fold_store
 from x_decomp.device import DevExec
 from x_decomp.host import HostExec
 from x_decomp.pca_randomized import NoRDev

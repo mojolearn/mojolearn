@@ -8,7 +8,7 @@ from glm.logistic_native_api import (
 )
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.msel_device_x import msel_fold_entry_context
+from model_selection.msel_device_x import msel_fold_entry_context
 from core.shared_slot import SharedSlot
 from glm.qn_fold import qn_fit_fold, qn_infer_fold
 

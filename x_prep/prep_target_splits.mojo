@@ -26,7 +26,7 @@ one list of 4 x n_splits words. Nothing per row here.
 from core.member_abi import MemberCall, MemberMatrix, MEMBER_I32, MEMBER_I64, MEMBER_F32, MEMBER_SPLITS_GIVEN
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR
-from core.msel_split_spec_run import (
+from model_selection.msel_split_spec_run import (
     MselSplitSpec, MselSides, MselGroupCodes, MSEL_SPEC_NONE, msel_spec_sides, msel_spec_sides_targets,
 )
 from core.split_member import split_spec_of_handle

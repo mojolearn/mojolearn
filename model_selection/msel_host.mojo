@@ -11,7 +11,7 @@ from std.memory import unsafe_memcpy
 
 from core.shared_slot import shared_slot_lock, shared_slot_unlock
 
-from core.msel_convert import (
+from model_selection.msel_convert import (
     MSEL_ID_SLOT_BITS,
     MSEL_ID_SLOT_MASK,
     msel_load_f32,

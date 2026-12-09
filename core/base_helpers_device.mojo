@@ -24,7 +24,7 @@ from core.base_entry_table import (
     BH_ALL_FINITE_F32, BH_GATHER_I32,
 )
 from core.labels_native_device import LabelsDeviceKernels
-from core.msel_helpers_device import msel_gather_device_run
+from model_selection.msel_helpers_device import msel_gather_device_run
 from core.base_helpers_host import base_helpers_host_dispatch, base_stat_store, gather_rows_bytes_check
 from core.rows_bytes_device import device_gather_rows_bytes
 from core.hotpath_device import (

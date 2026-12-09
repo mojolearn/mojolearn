@@ -4,9 +4,9 @@
 forest's device offset rebase (called by the GPU base image's parallel table),
 the fold doors' typed address checks, and the KMeans and PCA fold fits the
 doors call with the GIL released. Typed Mojo only: no Python import."""
-from core.msel_device import device_rebase_offsets_i32
+from model_selection.msel_device import device_rebase_offsets_i32
 from core.neural_context import process_ctx
-from core.msel_device_x import msel_fold_entry_context, MSEL_CONTEXT_SLOT
+from model_selection.msel_device_x import msel_fold_entry_context, MSEL_CONTEXT_SLOT
 from decomposition.pca_fold import pca_fit_fold, PCAFoldFit
 
 comptime _MSEL_SLOT = MSEL_CONTEXT_SLOT

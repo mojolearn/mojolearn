@@ -21,7 +21,7 @@ from parallel.parallel_entry_table import (
 from parallel.shard_merge_device import device_shard_topk_merge_f32
 from core.shared_slot import SharedSlot
 from core.hotpath_device_run import ordered_fold_f32_device_run
-from core.msel_device_run import msel_rebase_offsets_i32_device_run
+from model_selection.msel_device_run import msel_rebase_offsets_i32_device_run
 
 #: The GPU base binding's ONE process-lifetime DeviceContext
 #: (core/neural_context.mojo, lane/devctx-lifetime): a context per call

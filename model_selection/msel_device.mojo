@@ -34,7 +34,7 @@ from core.device_zero import enqueue_fill, enqueue_fill_n
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.shared_slot import shared_slot_lock, shared_slot_unlock, SharedSlot
-from core.msel_convert import (
+from model_selection.msel_convert import (
     MSEL_ID_SLOT_BITS,
     MSEL_ID_SLOT_MASK,
     msel_itemsize,

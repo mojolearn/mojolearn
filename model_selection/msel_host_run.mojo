@@ -3,8 +3,8 @@
 """RUN half of `bindings/msel_host.mojo` (wave 8 run split): the parallel
 forest's host offset rebase, called by the core host image's parallel table.
 Typed Mojo only: no Python import."""
-from core.msel_host_impl import msel_rebase_check_parts
-from core.msel_host import host_rebase_offsets_i32
+from model_selection.msel_host_impl import msel_rebase_check_parts
+from model_selection.msel_host import host_rebase_offsets_i32
 
 
 def msel_rebase_offsets_i32_host_run(ra: Int, nr: Int, la: Int, p: Int, no: Int, d: Int) raises:

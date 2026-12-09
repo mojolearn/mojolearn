@@ -107,12 +107,12 @@ blocks); inside a wave every unit is independent and runs on the workers.
 """
 from core.native_unit_os_threads_run import native_unit_cores
 from core.arena_prog_run import MetricRoute, metric_inputs_run
-from core.msel_search_stats_run import msel_row_means, msel_row_stds, msel_rank_scores, msel_rank_best
+from model_selection.msel_search_stats_run import msel_row_means, msel_row_stds, msel_rank_scores, msel_rank_best
 from core.entry_table import EntryRef, entry_ref_unresolved
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from std.sys.compile import is_defined
 from core.host_parallel import host_parallelize
-from core.msel_scorer_run import (
+from model_selection.msel_scorer_run import (
     MselScorer, MselScorerOptions, msel_scorer_row, msel_scorer_value, msel_scorer_pos_words, msel_scorer_regression, msel_scorer_binary_column,
     msel_scorer_float_labels, msel_scorer_float_proba,
     msel_scorer_positive, msel_scorer_ap, msel_scorer_cluster, msel_scorer_cluster_entry,
@@ -141,10 +141,10 @@ from core.member_set_run import (
 from xtrees.glue_calls import xt_device_folds, xt_gather_f32
 from std.memory import unsafe_memcpy
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from core.msel_split_run import MselCounterRng, msel_split_signed32
+from model_selection.msel_split_run import MselCounterRng, msel_split_signed32
 from core.arena_cache_run import arena_scope_release
-from core.msel_split_plan_run import MselSplitRoute, MselSeed, MselProg, msel_prog_run
-from core.msel_split_spec_run import (
+from model_selection.msel_split_plan_run import MselSplitRoute, MselSeed, MselProg, msel_prog_run
+from model_selection.msel_split_spec_run import (
     MselSplitSpec, MselGroupCodes, MselSides, msel_spec_sides, msel_spec_sides_targets, msel_sides_i32,
     msel_group_codes_run, msel_spec_grouped,
 )

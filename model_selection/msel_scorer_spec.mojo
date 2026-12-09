@@ -35,7 +35,7 @@ from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
 )
 from core.member_schema_text import schema_repr_text
-from core.msel_scorer_run import MselScorerOptions, msel_scorer_code, msel_scorer_row, msel_scorer_metric_name
+from model_selection.msel_scorer_run import MselScorerOptions, msel_scorer_code, msel_scorer_row, msel_scorer_metric_name
 
 #: The SPLIT family kind of the make_scorer SPEC estimator (core/schema/scorer.json "fixed" word 0; the SPLIT member
 #: keeps its record as it keeps PermutationMethod's, core/split_member.mojo: SHARED NEED N-SPLIT-1 of p3-f8-RESULT.md).

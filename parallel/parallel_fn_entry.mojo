@@ -97,7 +97,7 @@ from core.member_host_door import member_host_clone
 from core.member_host_surface import member_host_shape
 from core.member_schema_types import SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT
 from core.member_fit_arrays import member_fit_arrays, FitArraysHeld
-from core.msel_cv_entry import (
+from model_selection.msel_cv_entry import (
     _Request, _carrier, _free as _cv_free, _explicit_folds, _carrier_fit, _scores, MSEL_CV_ADDRESSES, MSEL_CV_INTS,
 )
 from gaussian_process.gp_member import GP_FIT_CLASS_RANGE, GP_CLASS_RANGE_SPAN
@@ -112,9 +112,9 @@ from parallel.parallel_forecast_native_run import (
     forecast_exog_admit, forecast_span_admit, forecast_positive_admit, forecast_out_of_sample_admit,
     forecast_index_admit,
 )
-from core.msel_fn_entry import _descriptor_folds
-from core.msel_split_spec_run import MselSides
-from core.msel_search_run import msel_all_fits_failed_words, msel_some_fits_failed_words, msel_score_failed_words
+from model_selection.msel_fn_entry import _descriptor_folds
+from model_selection.msel_split_spec_run import MselSides
+from model_selection.msel_search_run import msel_all_fits_failed_words, msel_some_fits_failed_words, msel_score_failed_words
 
 comptime PAR_FN_ABI = "mojolearn.parallel.functions.v1"
 comptime PAR_FN_FIT_BOOSTING = 0

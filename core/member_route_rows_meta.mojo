@@ -77,10 +77,10 @@ from x_prep.transport_abi import XP_OP_COUNT
 from x_prep.transport_host import x_prep_transport_host_v1
 from x_prep.transport_device import x_prep_transport_device_v1
 # the model-selection helpers (the splitters' route)
-from core.msel_split_plan_run import MselSplitRoute
-from core.msel_entry_table import MH_OP_COUNT
-from core.msel_helpers_host import msel_helpers_host_v1
-from core.msel_helpers_device import msel_helpers_device_v1
+from model_selection.msel_split_plan_run import MselSplitRoute
+from model_selection.msel_entry_table import MH_OP_COUNT
+from model_selection.msel_helpers_host import msel_helpers_host_v1
+from model_selection.msel_helpers_device import msel_helpers_device_v1
 
 #: The families these rows route, for the resolver's MEMBER_ROUTE_FAMILIES words.
 comptime META_ROUTE_FAMILIES = "Ensemble (39)"

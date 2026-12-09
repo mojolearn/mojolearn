@@ -31,7 +31,7 @@ from checks.kernel_matrix import TARGET_COLUMN, COLUMN_CPU
 from decomposition.tsvd_native_device import tsvd_device_native_v1
 from x_decomp.device import DevExec
 from x_decomp.pca_randomized_dev import DevRDev
-from core.msel_device_x import msel_fold_store, msel_device_x_context
+from model_selection.msel_device_x import msel_fold_store, msel_device_x_context
 from x_decomp.tsvd_native_api import TSVD_FOLD, TSVD_CAPABILITIES, TSVD_CAP_FOLD, TSVD_CAP_RESIDENT
 from x_decomp.tsvd_native_fold import tsvd_fold_native_v1
 

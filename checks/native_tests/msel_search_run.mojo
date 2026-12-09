@@ -150,7 +150,7 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.arena_prog_run import MetricRoute
-from core.msel_search_stats_run import msel_row_means, msel_row_stds, msel_rank_scores, msel_rank_best
+from model_selection.msel_search_stats_run import msel_row_means, msel_row_stds, msel_rank_scores, msel_rank_best
 from core.device_route import DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_unresolved
 from glm.logistic_member import logistic_member_v2
@@ -162,15 +162,15 @@ from core.member_abi import (
     MEMBER_OP_PREDICT_PROBA, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE,
     member_call_from_spans, MEMBER_OP_DECISION, MEMBER_OP_EXPORT, MEMBER_BLOCK_BY_INDEX,
 )
-from core.msel_search_run import (
+from model_selection.msel_search_run import (
     MselSearchPlan, msel_search_run, msel_search_rows, SEARCH_SCORE_MEMBER, SEARCH_SCORE_ACCURACY,
     SEARCH_ROWS_GATHERED, SEARCH_ROWS_INDEXED, SEARCH_ROWS_RESIDENT,
     _held_codes_col, _map_multi_codes, _place_multi_proba,
 )
-from core.msel_split_spec_run import msel_target_codes_run, MSEL_GIVEN_F64, MSEL_GIVEN_I32, MSEL_GIVEN_I64
+from model_selection.msel_split_spec_run import msel_target_codes_run, MSEL_GIVEN_F64, MSEL_GIVEN_I32, MSEL_GIVEN_I64
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.msel_scorer_run import (
+from model_selection.msel_scorer_run import (
     msel_scorer_code, msel_scorer_row, msel_scorer_value, SCORER_POSITIVE_ABSENT,
     msel_scorer_pos_words, MselScorer, MselScorerOptions, msel_scorer_group_words, msel_scorer_group_read,
     SCORER_GROUP_WORDS,

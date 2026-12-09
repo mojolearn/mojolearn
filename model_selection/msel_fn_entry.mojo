@@ -87,24 +87,24 @@ from core.member_route_rows_meta import meta_route_entries
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.sha256 import Sha256, sha256_hex_text
-from core.msel_fold_digest import msel_fold_digest_hex
-from core.msel_split_plan_run import (
+from model_selection.msel_fold_digest import msel_fold_digest_hex
+from model_selection.msel_split_plan_run import (
     MselSeed, MselSplitRoute, MselCodes, MselSizeWord, msel_plan_default_folds, msel_shuffle_sizes_run,
     MSEL_SIZE_NONE, MSEL_SIZE_INT, MSEL_SIZE_REAL,
 )
-from core.msel_split_spec_run import (
+from model_selection.msel_split_spec_run import (
     MselSplitSpec, MselGroupCodes, MselTargetCodes, MselSides, msel_spec_sides, msel_target_codes_run,
     msel_spec_stratified, msel_spec_grouped, MSEL_SPEC_SHUFFLE, MSEL_SPEC_STRATIFIED_SHUFFLE, MSEL_GIVEN_F64,
     MSEL_GIVEN_I32, MSEL_GIVEN_I64,
 )
 # ONE BODY (audit p3-f8): the SPLIT member's and the spec RUN's own helpers, not copies of them (the lane had copied
 # `_entropy_seed`, `_sabotage`, `_size_word`, the group encoder and the plan fill `_take` into this file)
-from core.msel_split_spec_run import _take
+from model_selection.msel_split_spec_run import _take
 from core.seed_none import SEED_NONE_SPLITTER
 from core.split_member import (
     split_spec_of_handle, split_is_splitter, SPLIT_W_KIND, _entropy_seed, _sabotage, _size_word, _value_codes,
 )
-from core.msel_scorer_spec import (
+from model_selection.msel_scorer_spec import (
     msel_scorer_spec_of_handle, msel_named_scorer, msel_scorer_spec_values, msel_scorer_names,
 )
 

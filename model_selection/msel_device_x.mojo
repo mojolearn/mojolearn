@@ -38,7 +38,7 @@ from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.msel_device import MselStore, MSEL_STORE_LAYOUT, MSEL_TPB, MSEL_MAX_BLOCKS
+from model_selection.msel_device import MselStore, MSEL_STORE_LAYOUT, MSEL_TPB, MSEL_MAX_BLOCKS
 from core.ctx_key import ctx_cache_key
 from core.neural_context import process_ctx
 from core.shared_slot import SharedSlot

@@ -80,7 +80,7 @@ from metrics.mcls_ranking_run import roc_auc_run, ROC_BINARY, ROC_OVR, ROC_OVR_W
 from metrics.metrics_exp_curve_run import average_precision_run, top_k_run
 from metrics.metrics_exp_rank_run import brier_run, BRIER_MARK_ZERO, BRIER_MARK_ONE
 from metrics.metrics_exp_common_run import cluster_mi_run
-from core.msel_scorer_run import msel_scorer_row, msel_scorer_code, msel_scorer_value
+from model_selection.msel_scorer_run import msel_scorer_row, msel_scorer_code, msel_scorer_value
 from core.member_notices import (
     MEMBER_NOTICE_WORDS, MEMBER_NOTICE_METRIC_PRF, MEMBER_NOTICE_METRIC_BALANCED, MEMBER_NOTICE_METRIC_FEW,
     MEMBER_NOTICE_METRIC_TOP_K,
@@ -89,7 +89,7 @@ from x_metrics.descriptor_host import metrics_program_host_v1
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.entry_table import EntryRef
 from metrics.metrics_cluster_table import cluster_ops_publish, cluster_ops_entry
-from core.msel_scorer_run import MselScorerOptions, SCORER_POSITIVE_ABSENT, SCORER_POSITIVE_KIND
+from model_selection.msel_scorer_run import MselScorerOptions, SCORER_POSITIVE_ABSENT, SCORER_POSITIVE_KIND
 from metrics.host.cluster_entry_host import METRICS_CLUSTER_HOST_API, metrics_cluster_host_v1
 
 comptime CASES = 11

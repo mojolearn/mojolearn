@@ -54,7 +54,7 @@ from std.memory import unsafe_memcpy
 from std.builtin.sort import sort
 from core.entry_table import EntryRef, entry_ref_unresolved
 from core.native_descriptor_abi import NativeDescriptorCall
-from core.msel_helpers_calls import (
+from model_selection.msel_helpers_calls import (
     msel_arange_i64, msel_count_mask_u8, msel_select_mask_u8_i64, msel_mask_from_indices_u8, msel_leave_range_i64,
     msel_fold_ids, msel_select_fold_i64, msel_select_folds_i64, msel_gather_i32, msel_split_table_i32,
     msel_group_fold_perm_i32, msel_store_put, msel_store_free, msel_first_seen_res, msel_strat_fold_assign_res,
@@ -69,7 +69,7 @@ from x_metrics.descriptor_schema import MP_MODE, MP_VENDOR
 from x_prep.transport_abi import XP_DEV_PUT, XP_DEV_FREE
 from core.prep_entry_table import xp_transport_call
 from core.store_entry_table import xp_store_ref
-from core.msel_split_run import (
+from model_selection.msel_split_run import (
     MSEL_SPLIT_GOLDEN, MSEL_SPLIT_NONE, MselCounterRng, MselFoldRows, msel_fold_rows_fits, msel_split_mix64,
     msel_split_signed32, msel_shuffled_fold_rows_plan, msel_stratified_fold_rows_plan,
 )

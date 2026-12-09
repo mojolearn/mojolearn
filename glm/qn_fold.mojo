@@ -18,7 +18,7 @@ kernels on the same words as the host-address path: no bit changes.
 """
 from max.gpu.host import DeviceContext
 from core.device_zero import enqueue_fill
-from core.msel_device_x import msel_device_x_f32
+from model_selection.msel_device_x import msel_device_x_f32
 from glm.qn_resident import qn_check_loss_args, qn_fit_resident
 from glm.qn_infer import qn_scores_resident, qn_codes_resident
 from glm.estimators_impl import qn_link_from_device

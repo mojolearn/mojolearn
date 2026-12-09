@@ -19,7 +19,7 @@ same runs.
 from max.gpu.host import DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from checks.vendor import COMPILED_VENDOR
-from core.msel_entry_table import (
+from model_selection.msel_entry_table import (
     MselEntryKey, msel_table_publish, msel_check_spans, msel_word, msel_entry_vendor,
     MSEL_HELPERS_ABI, MH_OP_COUNT,
     MH_ARANGE_I64, MH_COUNT_MASK_U8, MH_SELECT_MASK_U8_I64, MH_MASK_FROM_INDICES_U8, MH_LEAVE_RANGE_I64,
@@ -30,7 +30,7 @@ from core.msel_entry_table import (
     MH_FIRST_SEEN_RES, MH_STRAT_FOLD_ASSIGN_RES, MH_SELECT_FOLDS_RES, MH_FOLD_IDS_RES,
     MH_GROUP_CLASS_COUNTS_RES,
 )
-from core.msel_helpers_host import (
+from model_selection.msel_helpers_host import (
     select_folds_i64_host_run, msel_proba_column_check, msel_split_table_check,
     msel_group_fold_perm_check, msel_gather_host_run,
 )
@@ -51,11 +51,11 @@ from core.hotpath_impl_rows import (
 from core.label_device_steps import LABELS_DEVICE_BASE, LABELS_DEVICE_ELEM, LABELS_DEVICE_CONTEXT
 from core.labels_native_api import LabelsGatherRequest
 from core.labels_native_device import LabelsDeviceKernels
-from core.msel_device import (
+from model_selection.msel_device import (
     device_group_fold_perm_i32, device_proba_column, device_split_table_i32,
     device_take_rows,
 )
-from core.msel_device_x import msel_store, MSEL_CONTEXT_SLOT
+from model_selection.msel_device_x import msel_store, MSEL_CONTEXT_SLOT
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.neural_context import process_ctx

@@ -107,18 +107,18 @@ from core.fn_entry_kit import (
     fn_text, fn_numbers, fn_word_int, fn_given, field_bytes, field_vector, field_matrix, field_f64, field_i64, field_text,
 )
 from core.member_schema_text import schema_float_fixed
-from core.msel_search_run import (
+from model_selection.msel_search_run import (
     MSEL_TARGETS_COUNT, MSEL_TARGETS_N, MSEL_TARGETS_SEED, MSEL_TARGETS_ROUTE, MSEL_TARGETS_MEANS,
     MSEL_TARGETS_GROUPS, MSEL_TARGETS_GROUP_KEY, MSEL_TARGETS_GROUP_ORDER, MSEL_TARGETS_GROUP_OFFSETS,
     MSEL_TARGETS_GROUP_INVERSE, MSEL_TARGETS_SPEC, MSEL_TARGETS_SEEDS, MSEL_TARGETS_WORDS,
 )
-from core.msel_search_stats_run import (
+from model_selection.msel_search_stats_run import (
     msel_train_sizes_run, msel_pvalue, msel_row_means, MSEL_TRAIN_SIZES_FRACTIONS, MSEL_TRAIN_SIZES_ABSOLUTE,
 )
-from core.msel_split_run import MselCounterRng
-from core.msel_split_plan_run import MselSplitRoute, msel_draw_rows, msel_mix_seed
+from model_selection.msel_split_run import MselCounterRng
+from model_selection.msel_split_plan_run import MselSplitRoute, msel_draw_rows, msel_mix_seed
 from core.arena_prog_run import MetricArenaOwner
-from core.msel_split_spec_run import (
+from model_selection.msel_split_spec_run import (
     MselSplitSpec, MselSides, MselGroupCodes, MselTargetCodes, msel_spec_sides, msel_spec_stratified,
     msel_spec_grouped, MSEL_SPEC_NONE, MSEL_SPEC_KFOLD, MSEL_SPEC_STRATIFIED_KFOLD, MSEL_SPEC_GROUP_KFOLD,
     MSEL_SPEC_STRATIFIED_GROUP_KFOLD, MSEL_SPEC_TIME_SERIES, MSEL_SPEC_LOO, MSEL_SPEC_LPO, MSEL_SPEC_LOGO,
@@ -126,11 +126,11 @@ from core.msel_split_spec_run import (
     MSEL_SPEC_REPEATED_KFOLD, MSEL_SPEC_REPEATED_STRATIFIED_KFOLD,
 )
 from core.split_member import split_spec_of_handle
-from core.msel_group_order import MselGroupOrder, msel_group_order
-from core.msel_cv_units import msel_requested_sizes, msel_size_major
+from model_selection.msel_group_order import MselGroupOrder, msel_group_order
+from model_selection.msel_cv_units import msel_requested_sizes, msel_size_major
 # ONE BODY (as msel_fn_entry.mojo takes the split member's): the default folds, the label and group encoders of the
 # model-selection function entry, called, never copied
-from core.msel_fn_entry import (
+from model_selection.msel_fn_entry import (
     msel_fn_default_folds, msel_fn_codes, msel_fn_group_codes, msel_fn_all_whole, msel_fn_mint_named, MSEL_FN_HANDLE_FLOOR,
 )
 

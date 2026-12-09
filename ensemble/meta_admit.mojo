@@ -87,7 +87,7 @@ from core.member_labels import MemberLabels, member_labels_encode
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_text import schema_float_repr
 from core.member_schema_types import SCHEMA_VALUE_NONE
-from core.msel_split_spec_run import MselSplitSpec, MSEL_SPEC_NONE, msel_spec_grouped
+from model_selection.msel_split_spec_run import MselSplitSpec, MSEL_SPEC_NONE, msel_spec_grouped
 from core.member_families import (
     MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES,
 )

@@ -34,7 +34,7 @@ from core.host_predict_threads import host_predict_task_count_work, host_predict
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.entry_table import EntryRef, entry_ref_unresolved
 from core.label_encode import host_unique_inverse, LABEL_KIND_F64
-from core.msel_split_plan_run import (
+from model_selection.msel_split_plan_run import (
     MselSeed, MselSplitRoute, MselSplitPlan, MselCodes, MselSizeWord, msel_size_none, msel_split_route_none,
     msel_split_fill, msel_code_counts, MSEL_LABELS_SORTED, msel_plan_kfold, msel_plan_stratified,
     msel_plan_group_kfold, msel_plan_strat_group, msel_plan_time_series, msel_plan_shuffle,

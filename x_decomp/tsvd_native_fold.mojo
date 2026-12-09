@@ -3,7 +3,7 @@
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from checks.vendor import COMPILED_VENDOR
 from core.shared_slot import SharedSlot
-from core.msel_device_x import msel_fold_entry_context
+from model_selection.msel_device_x import msel_fold_entry_context
 from x_decomp.pca_native_api import pca_vendor_code
 from x_decomp.pca_native_fold import _fold_pointer
 from decomposition.pca_fold import tsvd_fit_fold, tsvd_transform_fold, tsvd_transform_fold_resident, inverse_transform_fold

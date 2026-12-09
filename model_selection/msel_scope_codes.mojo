@@ -36,7 +36,7 @@ from core.arena_cache_run import (
 )
 from core.arena_state import ARENA_CACHES, arena_handle
 from core.entry_table import EntryRef
-from core.msel_entry_table import MH_STORE_PUT, MH_STORE_FREE
+from model_selection.msel_entry_table import MH_STORE_PUT, MH_STORE_FREE
 
 #: The scope cache of model selection's label codes on the program image's
 #: x_prep store (StratifiedKFold's program route).

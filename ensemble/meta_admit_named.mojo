@@ -40,7 +40,7 @@ from core.meta_admit_search import (
 from ensemble.meta_admit_result import meta_nested_result
 from core.result_store import ResultArray
 from ensemble.ensemble_member import META_SEARCH_CLASSIFIER, META_SEARCH_REGRESSOR
-from core.meta_admit_select import meta_admit_select_serves, meta_admit_select
+from model_selection.meta_admit_select import meta_admit_select_serves, meta_admit_select
 from core.member_abi import MemberMatrix
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_schema_cache import schema_estimator_ref

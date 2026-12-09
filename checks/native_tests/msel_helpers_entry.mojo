@@ -23,13 +23,13 @@ from core.entry_table import entry_ref_same
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
-from core.msel_convert import MSEL_F32
-from core.msel_entry_table import (
+from model_selection.msel_convert import MSEL_F32
+from model_selection.msel_entry_table import (
     MselEntryKey, msel_table_entry, MSEL_HELPERS_ABI, MH_OP_COUNT, MH_ARANGE_I64, MH_RETIRED_5, MH_RETIRED_10,
     MH_RETIRED_11, MH_RETIRED_12, MH_RETIRED_13, MH_RETIRED_14, MH_RETIRED_16, MH_RETIRED_20,
 )
-from core.msel_helpers_host import publish_msel_helpers_host
-from core.msel_helpers_calls import (
+from model_selection.msel_helpers_host import publish_msel_helpers_host
+from model_selection.msel_helpers_calls import (
     msel_helpers_ref, msel_helper, msel_arange_i64, msel_count_mask_u8, msel_select_mask_u8_i64, msel_mask_from_indices_u8,
     msel_leave_range_i64, msel_fold_ids, msel_select_fold_i64, msel_select_folds_i64,
     msel_gather_i32, msel_store_free, msel_proba_column, msel_split_table_i32,

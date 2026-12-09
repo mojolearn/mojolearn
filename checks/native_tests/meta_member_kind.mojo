@@ -87,11 +87,11 @@ from ensemble.ensemble_member import (
     META_ADA_CLASSIFIER, META_ADA_REGRESSOR, META_BLOCK_ADA, META_SEARCH_CLASSIFIER, META_MULTI_CLASSIFIER,
     META_BLOCK_SEARCH, META_SEARCH_WORDS, META_SEARCH_HEAD,
 )
-from core.msel_scorer_run import MselScorerOptions, msel_scorer_group_words, SCORER_GROUP_WORDS
+from model_selection.msel_scorer_run import MselScorerOptions, msel_scorer_group_words, SCORER_GROUP_WORDS
 from core.arena_prog_run import MetricRoute
 from core.entry_table import entry_ref_unresolved
 from core.member_abi import MEMBER_OP_SCORE
-from core.msel_search_run import MselSearchPlan, msel_search_run
+from model_selection.msel_search_run import MselSearchPlan, msel_search_run
 from core.entry_table import entry_ref_gil_free
 from core.forest_calls import xf_ref, xf_caps
 from ensemble.forest_entry_table import ForestEntryKey, FOREST_TABLE_RF
