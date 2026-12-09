@@ -134,11 +134,13 @@ def test_digest_tree_writes_the_structure_text() raises:
 
 
 def test_digest_tree_text_with_nul() raises:
-    # thin-core audit: ['a\x00b'] (a TREE text is NUL-ended, so the adapter sends its hex with word 2 = 1): the old
-    # encoders' text "l1;s610062;", and a plain text beside it hex-encoded by the core
+    # thin-core audit: ['a\x00b', 'ab'] (a TEXT leaf sent with its length keeps its NUL; capi reads it whole): every
+    # byte hex-encoded, the old encoders' text
+    var raw: List[UInt8] = [97, 0, 98]
+    var with_nul = String(StringSlice(unsafe_from_utf8=Span(raw)))
     var t = _Tree()
     t.node(TREE_LIST, 2, 0, 0.0, String(""))
-    t.node(SCHEMA_VALUE_TEXT, 0, 1, 0.0, String("610062"))
+    t.node(SCHEMA_VALUE_TEXT, 0, 4, 0.0, with_nul)
     t.node(SCHEMA_VALUE_TEXT, 0, 0, 0.0, String("ab"))
     var text = tree_digest_structure(t.value())
     var want = String("l2;s610062;s6162;")

@@ -1060,9 +1060,10 @@ typedef struct mojolearn_device_array {
  * is item k of its "items" array list (word 2 = k; a bool array lent with MOJOLEARN_DTYPE_BOOL). The core writes the
  * structure text from the tree (core/member_param_tree.mojo `tree_digest_structure`), so a digest is the same bits as
  * before. A node of these kinds given to any other reader (a param_grid, a json_text param) is refused in its words.
- * A TEXT node of the digest's tree whose text holds a NUL byte (a TREE text is NUL-ended) is sent as the lower-case hex
- * of its UTF-8 bytes with word 2 = 1 (every other TEXT node's word 2 is 0), so its digest is the old encoders' bits
- * (thin-core audit). */
+ * A TEXT LEAF WITH ITS LENGTH (thin-core audit): a TEXT node's word 2 may be its UTF-8 byte length + 1; the core then
+ * reads exactly that many bytes from the texts buffer (a NUL byte among them is part of the text) and skips the NUL
+ * that still follows them. Word 2 = 0 is the NUL-ended form, as before. Every adapter sends the length for the TEXT
+ * leaves of digest's tree, so a text holding NUL digests as the old encoders' "s<hex of every byte>;". */
 #define MOJOLEARN_TREE_BYTES 24
 #define MOJOLEARN_TREE_BIGINT 25
 #define MOJOLEARN_TREE_RECORD 26

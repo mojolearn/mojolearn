@@ -2211,6 +2211,17 @@ def _nested_reading(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, fina
                     if p.pack != SCHEMA_PACK_NONE:
                         _put(e, p, sink, p.codes[k], _int64_of(p.codes[k]))
                     return False
+        # thin-core audit (Lean's runtime refused it; now the core, for every language): EMPTY explicit folds (a TREE
+        # whose root is a LIST / TUPLE of no pair, or an empty NUMBERS list) refused in words, never read as no folds.
+        # (16 SCHEMA_VALUE_TREE, 20 / 21 TREE_LIST / _TUPLE: core/member_param_tree.mojo's words, written as numbers
+        # here so this module takes no new import)
+        var empty_folds = value.kind == SCHEMA_VALUE_NUMBERS and len(value.numbers) == 0
+        if value.kind == 16 and len(value.exact) >= 2:
+            var root = Int(value.exact[0])
+            empty_folds = ((root & 255) == 20 or (root & 255) == 21) and (root >> 8) == 0
+        if empty_folds:
+            return _refuse(validate, String("ValueError: ") + p.name + ": explicit folds must hold at least one "
+                + "(train, test) pair, got an empty list")
         # the estimator's own words (its door's: bindings/member_ensemble_boundary_door.mojo `_split_cv` raises the
         # `words` its caller gives) through `enum_text`; else scikit-learn's check_cv words (model_selection/_split.py)
         return _refuse(validate, schema_format_at(_kind_words(p, "ValueError: Expected cv as an integer, cross-"

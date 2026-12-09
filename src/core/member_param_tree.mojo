@@ -335,13 +335,8 @@ def tree_digest_structure(value: SchemaValue) raises -> String:
                 out.append(digits[Int((bits >> UInt64(4 * s)) & UInt64(15))])
         elif kind == SCHEMA_VALUE_TEXT:
             out.append(UInt8(115))  # s
-            if tree_word(value, j) == 1:
-                # thin-core audit (capi/mojolearn_core.h beside MOJOLEARN_TREE_BYTES): a text holding NUL travels as the
-                # lower-case hex of its UTF-8 (a TREE text is NUL-ended) with word 2 = 1: written as it is, the old
-                # encoders' "s<hex>;", so a digest of such a text keeps its bits
-                _put_text(out, value.texts[j])
-            else:
-                _put_hex(out, value.texts[j].as_bytes())
+            # (thin-core audit: every byte, a NUL included: a text with its stated length keeps them, the old bits)
+            _put_hex(out, value.texts[j].as_bytes())
             out.append(UInt8(59))
         elif kind == TREE_BYTES:
             _put_text(out, "b" + value.texts[j] + ";")

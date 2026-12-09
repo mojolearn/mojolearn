@@ -12,7 +12,7 @@
  *
  * DIGEST AS ONE TREE (thin-core audit): digest() of a value given as ONE TREE answers the same text as the same value
  * given as the old encoders' structure text: a folds-shaped list (kept a TREE for digest, never read as explicit
- * folds) and a text holding NUL (sent as its hex, word 2 = 1) beside a bool and a float.
+ * folds) and a text holding NUL (sent with its length, word 2 = bytes + 1) beside a bool and a float.
  */
 #ifndef MOJOLEARN_SMOKE_ADAPTERS_THIN_H
 #define MOJOLEARN_SMOKE_ADAPTERS_THIN_H
@@ -87,11 +87,11 @@ static void smoke_adapters_thin_digest(void) {
     const double fold_doubles[6] = {0, 0, 0, 0, 0, 1};
     static const char six_empty[6] = {0, 0, 0, 0, 0, 0};
     at_digest_same("[[[0], [1]]]", "l1;l2;l1;i0;l1;i1;", 6, fold_words, fold_doubles, six_empty);
-    /* ['a\0b', True, 0.5]: a text holding NUL (its hex, word 2 = 1), a bool, a float */
-    const int64_t mixed_words[8] = {MOJOLEARN_TREE_LIST | (3 << 8), 0, MOJOLEARN_VALUE_TEXT, 1, MOJOLEARN_VALUE_BOOL, 0,
+    /* ['a\0b', True, 0.5]: a text holding NUL (sent with its length: word 2 = 3 bytes + 1), a bool, a float */
+    const int64_t mixed_words[8] = {MOJOLEARN_TREE_LIST | (3 << 8), 0, MOJOLEARN_VALUE_TEXT, 4, MOJOLEARN_VALUE_BOOL, 0,
                                     MOJOLEARN_VALUE_FLOAT, 0};
     const double mixed_doubles[4] = {0, 0, 1, 0.5};
-    static const char mixed_texts[] = "\0" "610062\0" "\0" "";
+    static const char mixed_texts[] = "\0" "a\0b\0" "\0" "";
     at_digest_same("['a\\0b', True, 0.5]", "l3;s610062;Tf3fe0000000000000", 4, mixed_words, mixed_doubles,
                    mixed_texts);
 }

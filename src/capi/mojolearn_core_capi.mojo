@@ -2872,6 +2872,19 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             var t_offset = 0
             for k in range(t_n):  # small-loop(the nodes of one caller's nested value, once per call)
                 node_doubles.append(d_src[k])
+                var stated = Int(node_words[2 * k + 1]) if (Int(node_words[2 * k]) & 255) == SCHEMA_VALUE_TEXT else 0
+                if stated > 0:
+                    # thin-core audit (capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH"): a TEXT node whose word 2
+                    # is its byte length + 1: exactly that many bytes (a NUL among them kept), then the NUL that ends
+                    # it in the buffer. One compare for every other node
+                    var raw = List[UInt8](capacity=stated)
+                    var t_src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=t_texts + t_offset)
+                    for b in range(stated - 1):  # small-loop(the bytes of one text node)
+                        raw.append(t_src[b])
+                    node_texts.append(String(StringSlice(unsafe_from_utf8=Span(raw))))
+                    _ = len(raw)
+                    t_offset += stated
+                    continue
                 var item = _c_text(t_texts + t_offset)
                 t_offset += item.byte_length() + 1
                 node_texts.append(item^)
