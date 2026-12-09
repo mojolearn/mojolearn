@@ -23,7 +23,8 @@ python3 tools/ops/gen_adapters.py --lang rust   # writes the four generated file
 export MOJOLEARN_LIB_DIR=<dir of libmojolearn_core>            # the R package's variables (r/mojolearn/configure)
 export MOJOLEARN_RUNTIME_LIB_DIR=<repo>/.pixi/envs/default/lib
 export MOJOLEARN_LIB_NAME=mojolearn_core                       # optional; a GPU column: mojolearn_core_<target>_<mode>
-cd rust && cargo build && cargo test && cargo clippy --all-targets -- -D warnings && cargo test --features ndarray
+cd rust && cargo build && cargo test --features conformance \
+  && cargo clippy --all-targets --features conformance -- -D warnings && cargo test --features ndarray
 ```
 
 Every cargo command (clippy, check and doc included) runs `mojolearn-sys/build.rs`, which needs the two directories.
@@ -34,7 +35,8 @@ an exported variable overrides its default.
 Written for Rust 1.77 or later (`c"..."` literals), edition 2021. Dependencies: none beyond `std` and
 `mojolearn-sys`; `ndarray` only behind the `ndarray` feature (off by default). Tests need no dependency: the
 conformance runner parses the one shared case file itself (`src/capi/tests/conformance.cases`; `$MOJOLEARN_CASES`
-names another copy).
+names another copy) and needs the test-only `conformance` feature (`cargo test --features conformance`), which compiles
+its table of the generated types (`estimators::registry`, doc-hidden) into the crate.
 
 ## Rules the runtime keeps
 

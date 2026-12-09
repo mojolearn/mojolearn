@@ -252,7 +252,8 @@ def test_layer3_no_case_data_only_the_hidden_registry():
     # template writes no case file, only `estimators::registry` (hidden: no documented API added)
     text = text_of(estimator([fit()]))
     assert not hasattr(rs, "cases_text") and not hasattr(rs, "CASES_OUT")
-    assert "#[doc(hidden)]\npub mod registry {" in text
+    # lane thin3-g1: compiled only with the test-only `conformance` feature (no user build carries it)
+    assert '#[cfg(feature = "conformance")]\n#[doc(hidden)]\npub mod registry {' in text
     assert '    pub static FITS: &[&str] = &["Toy"];' in text
     assert "    pub static BEFORE_FIT: &[(&str, &str)] = &[];" in text
     assert "    pub static SPLITS: &[SplitCall] = &[" in text

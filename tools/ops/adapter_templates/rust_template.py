@@ -17,7 +17,8 @@ P3-W1B) and the C header capi/mojolearn_core.h with the capi/mojolearn_estimator
                                          runtime's `ConstValue` table
 (lane thin2-g1, Layer 3: no case data is generated; tests/conformance.rs reads src/capi/tests/conformance.cases, and
 estimators.rs ends with the runner's `#[doc(hidden)] pub mod registry`: the types with a fit, a type's before_fit
-method, the list-form calls by name.)
+method, the list-form calls by name; lane thin3-g1: compiled only with the crate's `conformance` feature, which the
+conformance test target requires.)
 
 The runtime (rust/mojolearn/src/runtime.rs) is hand-written and generic; this template knows Rust's IDIOM only.
 
@@ -2053,9 +2054,13 @@ def registry_rs(emitted):
                     "        let refused = m.%s(x).is_err();" % one,
                     "        Ok((parts.iter().map(|p| (p.rows(), p.cols())).collect(), refused))",
                     "    }"]
+    # (lane thin3-g1: behind the crate's `conformance` feature, which only the conformance test target requires, so a
+    # user's build neither compiles the module nor sees it in the crate's surface)
     return ["",
             "/// THE CONFORMANCE RUNNER'S REGISTRY (test support, not part of the documented API): what the generated types",
             "/// are, which the one case file (src/capi/tests/conformance.cases) does not hold. Data and generic dispatch only.",
+            "/// Compiled only with the `conformance` feature (tests/conformance.rs requires it).",
+            "#[cfg(feature = \"conformance\")]",
             "#[doc(hidden)]",
             "pub mod registry {",
             "    use crate::runtime::{MatrixView, Result, Value};",
