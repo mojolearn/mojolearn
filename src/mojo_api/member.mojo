@@ -2231,6 +2231,60 @@ struct TreeValue(Movable):
         return v^
 
 
+def count_value(answer: NamedOutputs, name: String) raises -> Int:
+    """The count a count method answers (thin-g3; LeavePOut.get_n_splits): its int64 field `name`'s one value, else the
+    call's number."""
+    if answer.index(name) >= 0:
+        var v = answer.ints(name)
+        if len(v) != 1:
+            raise mojo_api_error("field '" + name + "' holds " + String(len(v)) + " values, not one count")
+        return v[0]
+    return Int(answer.value)
+
+
+struct Windows(Movable):
+    """A METHOD'S ANSWER READ A WINDOW AT A TIME (thin-g3; the manifest's "iterated": LeavePOut.split over split_window,
+    as Python's generator, C++'s and Rust's `Windows` and Julia's lazy sequence): `next` asks the core for the next
+    `chunk` splits through the window method (Member.call_named with its `start` / `count` keywords) and answers the
+    window as the core gives it (its splits' `train` / `test` rows and where each split ends in them). The count is the
+    core's, read once when the walk is made. X is read through its view at every `next`: the caller keeps it alive while
+    walking. Only the window starts are counted here; the splits are the core's.
+
+        var w = model.split(x, rows, cols)
+        while w.has_next():
+            var window = w.next(model.member, f32_matrix(x, rows, cols, "X"))
+    """
+
+    var total: Int
+    var chunk: Int
+    var start: Int
+    var operation: Int
+    var query: Int
+
+    def __init__(out self, total: Int, chunk: Int, operation: Int, query: Int):
+        self.total = total
+        self.chunk = chunk if chunk > 0 else 1
+        self.start = 0
+        self.operation = operation
+        self.query = query
+
+    def has_next(self) -> Bool:
+        """True while a split is left to read."""
+        return self.start < self.total
+
+    def next(mut self, mut member: Member, x: MemberMatrix) raises -> NamedOutputs:
+        """The next window: ONE call of the window method (`start`, `count` = chunk; the core cuts at the last split)."""
+        if self.start >= self.total:
+            raise mojo_api_error("no window past the last of " + String(self.total) + " splits")
+        var keys: List[String] = ["start", "count"]
+        var values = List[SchemaValue]()
+        values.append(named_int(self.start))
+        values.append(named_int(self.chunk))
+        self.start += self.chunk
+        return member.call_named(self.operation, self.query, x, MemberMatrix(), MemberMatrix(), keys, values,
+                                 MemberMatrix(), MemberMatrix())
+
+
 struct FoldPairs(Movable):
     """EXPLICIT CROSS-VALIDATION FOLDS, a `cv` given as (train, test) row-index pairs counted from 0, as the core's
     `_IterableCV` splitter made BY NAME, owned by this value. Lane adapters-thin (rows 7, 8): the folds are laid out as

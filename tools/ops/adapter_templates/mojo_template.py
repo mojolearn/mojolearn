@@ -1493,7 +1493,39 @@ def mojo_offered(plans):
                 # run-time shape beside its flat words (Member.attribute_shape): attribute_text
                 attrs.append(a)
         e["offered_attributes"] = attrs
+    # thin-g3 (the manifest's "iterated": LeavePOut.split over split_window): a method whose answer Python yields a window
+    # at a time is offered as a `Windows` walk (member.mojo) when its window method is served here (Member.call_named,
+    # X only); its count read once from the total method; it is no longer LEFT
+    for e in estimators:
+        served = {m["name"]: m for m in e.get("named_methods", [])}
+        for m in e.get("methods") or []:
+            it = m.get("iterated")
+            if not isinstance(it, dict) or not it.get("window") or not it.get("total") or m["name"] in served:
+                continue
+            window = served.get(it["window"])
+            total = next((x for x in e.get("methods") or [] if x["name"] == it["total"]), None)
+            if window is None or total is None or not any(i["name"] == "X" for i in window["inputs"]):
+                continue
+            e.setdefault("iterated_methods", []).append((m, window, total, int(it.get("chunk") or 1)))
+            left = [x for x in left if not (x[0] == e["name"] and x[1] == m["name"])]
     return estimators, left
+
+
+def iterated_method_text(m, window, total, chunk):
+    """The lazy form of a method Python yields a window at a time (thin-g3; `mojo_offered`): the count once (the total
+    method through Member.call_named, X only), then a `Windows` whose every `next` is ONE call of the window method.
+    Nothing computed here; the splits are the core's."""
+    count = ((total.get("outputs") or [{}])[0]).get("name") or total["name"]
+    return ["    def %s(mut self, x: List[Float32], rows: Int, cols: Int) raises -> Windows:" % method_ident(m),
+            '        """Python\'s `%s`, lazily: a `Windows` of at most %d splits read from the core at a time (`%s`), the '
+            'count read once (`%s`). Walk it with `while w.has_next(): var window = w.next(model.member, '
+            'f32_matrix(x, rows, cols, "X"))`, `x` kept alive while walking."""' % (
+                m["name"], chunk, window["name"], total["name"]),
+            "        var answer = self.member.call_named(%s, %d, f32_matrix(x, rows, cols, \"X\"), MemberMatrix(), "
+            "MemberMatrix(), List[String](), List[SchemaValue](), MemberMatrix(), MemberMatrix())" % (
+                op_word(total), total["query"] if total.get("query") is not None else -1),
+            "        return Windows(count_value(answer, String(%s)), %d, %s, %d)" % (
+                json.dumps(count), chunk, op_word(window), window["query"] if window.get("query") is not None else -1)]
 
 
 def op_names(estimators):
@@ -1771,6 +1803,11 @@ def render(manifest, conformance, function_conformance=None):
         for m in e.get("named_methods", []):
             out.append("")
             out += core_name_docs(named_method_text(m), m["public"], mojo_name(m["public"], "method"))
+        for m, window, total, chunk in e.get("iterated_methods", []):
+            # thin-g3 (manifest "iterated"): the lazy form, a Windows walk over the window method
+            out.append("")
+            out += core_name_docs(iterated_method_text(m, window, total, chunk), m["public"],
+                                  mojo_name(m["public"], "method"))
         for m in e.get("admit_methods", []):
             out.append("")
             out += core_name_docs(admit_method_text(m), m["public"], mojo_name(m["public"], "method"))
@@ -1897,6 +1934,8 @@ def render(manifest, conformance, function_conformance=None):
              "    lend_f32,",
              # lane forms-c: THE TABLE X (the table overloads of a text_x estimator's x_table methods)
              "    Table,",
+             # thin-g3: a method answered a window at a time (manifest "iterated": LeavePOut.split)
+             "    Windows, count_value,",
              ")",
              "from std.memory import ArcPointer",
              "",

@@ -234,6 +234,19 @@ def test_list_form_companion_reads_with_list_f32():
         assert "answer.list_f32(" in text
 
 
+def test_iterated_split_is_a_windows_walk():
+    # thin-g3 (manifest "iterated": LeavePOut.split over split_window): the count once through the total method, then
+    # a Windows whose every next() is one call of the window method (its op and query)
+    split = {"name": "split", "public": "split", "op": "TRANSFORM", "query": None}
+    window = {"name": "split_window", "public": "split_window", "op": "TRANSFORM", "query": 1}
+    total = {"name": "get_n_splits", "public": "get_n_splits", "op": "SCORE", "query": None,
+             "outputs": [{"name": "n_splits"}]}
+    text = "\n".join(mojo_template.iterated_method_text(split, window, total, 4096))
+    assert "def split(mut self, x: List[Float32], rows: Int, cols: Int) raises -> Windows:" in text
+    assert 'var answer = self.member.call_named(MEMBER_OP_SCORE, -1, f32_matrix(x, rows, cols, "X"),' in text
+    assert 'return Windows(count_value(answer, String("n_splits")), 4096, MEMBER_OP_TRANSFORM, 1)' in text
+
+
 def test_nn_block_state_lends_float32_and_named_value_is_a_value():
     # lane forms-b (PW-4): an NN_BLOCK construction's arrays move into pins the Member keeps; (named_value) a Value
     params = [{"name": "h", "value": "array", "default": None, "required": True, "keyword_only": True, "doc": "H."},
