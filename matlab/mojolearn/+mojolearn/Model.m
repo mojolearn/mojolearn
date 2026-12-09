@@ -1489,7 +1489,7 @@ classdef Model < handle
             end
             values = cellfun(@(v) mojolearn.Model.adopt_field(v), values, 'UniformOutput', false);
             out = cell(1, n);
-            if numel(mi.outputs) > 1 && n > 1
+            if numel(mi.outputs) > 1
                 order = [mi.outputs, setdiff(names, mi.outputs, 'stable')];
                 for k = 1:n
                     if k <= numel(order)
@@ -1498,6 +1498,13 @@ classdef Model < handle
                             out{k} = values{j};
                         end
                     end
+                end
+                % (thin-g2 audit: one output asked of a method of several is its FIRST output, as at ff270fa293; only
+                % a nested result (dotted names: a nested_result method, which mi.nested marked before) is its struct)
+                nested = any(cellfun(@(s) any(s == '.'), names)) || ...
+                         (isstruct(meta) && isfield(meta, 'ml_form') && meta.ml_form(2) ~= 0);
+                if nested && n == 1
+                    out{1} = mojolearn.Model.read_result(names, values, meta);
                 end
                 return;
             end
