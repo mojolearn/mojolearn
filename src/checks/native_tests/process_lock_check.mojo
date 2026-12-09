@@ -14,8 +14,8 @@ from std.atomic import Atomic, Ordering
 from checks.native_tests.testsuite_cases import check_cases, require
 from core.member_abi import MEMBER_GIL_FREE
 from core.process_lock import (
-    PROCESS_LOCK_GIL_FREE, ProcessLockHold, process_lock_at, process_lock_for, process_lock_if, process_lock_take,
-    process_lock_state, process_lock_give, process_lock_owned, process_lock_depth,
+    PROCESS_LOCK_GIL_FREE, ProcessLockHold, ProcessLockScope, process_lock_at, process_lock_for, process_lock_if,
+    process_lock_take, process_lock_state, process_lock_give, process_lock_owned, process_lock_depth,
 )
 
 comptime _ROUNDS = 2000
@@ -160,8 +160,39 @@ def test_hold_released_on_raise() raises:
     _ = words
 
 
+def _scoped(at: Int, early: Bool, fail: Bool) raises -> Int:
+    """An entry body in the C root's form: the rest of the body inside `with ProcessLockScope(...)`, a return in the
+    middle of it, a raise from it, or the end of it. Answers 1 when the lock was held inside."""
+    with ProcessLockScope(at, 0):
+        var held = 1 if process_lock_owned(at) else 0
+        if early:
+            return held
+        if fail:
+            raise Error("refused in words")
+        return held + 10
+
+
+def test_scope_every_exit() raises:
+    """`ProcessLockScope` (the form the C root's state entries use): the lock is held inside the block and given back
+    on an early return, on a raise and at the end; a GIL_FREE scope takes nothing."""
+    var at = process_lock_at()
+    require(_scoped(at, True, False) == 1, "held inside the scope (early return)")
+    require(not process_lock_owned(at), "given back on the early return")
+    require(_scoped(at, False, False) == 11, "held inside the scope (end of block)")
+    require(not process_lock_owned(at), "given back at the end of the block")
+    var raised = False
+    try:
+        _ = _scoped(at, False, True)
+    except:
+        raised = True
+    require(raised and not process_lock_owned(at) and process_lock_depth(at) == 0, "given back on a raise")
+    with ProcessLockScope(at, MEMBER_GIL_FREE):
+        require(not process_lock_owned(at), "a GIL_FREE kind's scope takes nothing")
+
+
 def main() raises:
     var suite = TestSuite()
+    suite.test[test_scope_every_exit]()
     suite.test[test_threads_serialized]()
     suite.test[test_reentrant_levels]()
     suite.test[test_nothing_taken]()

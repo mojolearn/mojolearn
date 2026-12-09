@@ -300,3 +300,52 @@ struct ProcessLockHold(Movable):
     @always_inline
     def __del__(deinit self):
         process_lock_give(self.token)
+
+
+struct ProcessLockScope(Movable):
+    """The process lock held for a `with` block: `with ProcessLockScope(entry[].process_lock, entry[].record.mask):`
+    around the rest of an entry's body. Every exit of the block gives it back (a `return` inside it, the end of the
+    block, a raise), so an entry with several returns needs no `give()` before each one (a `ProcessLockHold` that is
+    not named again on a path is given back at that path's branch point, before the work on it: Mojo's ASAP
+    destruction). The form of the old package's `DeviceWorkReleased` (both `__exit__` forms and a `__del__` for a path
+    that left without `__exit__`)."""
+
+    var at: Int
+    var mask: Int
+    #: what the take answered (0: nothing taken, or not entered yet / already left)
+    var token: Int
+
+    @always_inline
+    def __init__(out self, at: Int):
+        """A scope that takes the lock at `at` (0: nothing): a load, the verify, a META construction."""
+        self.at = at
+        self.mask = 0
+        self.token = 0
+
+    @always_inline
+    def __init__(out self, at: Int, mask: Int):
+        """A scope for a call that names a state whose live capability mask is `mask` (nothing for a GIL_FREE kind)."""
+        self.at = at
+        self.mask = mask
+        self.token = 0
+
+    @always_inline
+    def __enter__(mut self):
+        self.token = process_lock_state(self.at, self.mask)
+
+    @always_inline
+    def _leave(mut self):
+        process_lock_give(self.token)
+        self.token = 0
+
+    @always_inline
+    def __exit__(mut self):
+        self._leave()
+
+    def __exit__(mut self, error: Error) raises -> Bool:
+        self._leave()
+        return False
+
+    @always_inline
+    def __del__(deinit self):
+        process_lock_give(self.token)
