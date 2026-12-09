@@ -46,6 +46,9 @@ comptime RESULT_FORM_FIELDS = 1
 comptime RESULT_FORM_STATE = 2
 comptime RESULT_FORM_STATES = 3
 comptime RESULT_FORM_NAMED_STATES = 4
+#: lane adapters-thin (capi MOJOLEARN_RESULT_FORM_CSR): a "csr" container attribute's RESULT (data, indices, indptr,
+#: shape: core/member_container_result.mojo); core/result_store.mojo RESULT_ANSWER_CSR is the same word
+comptime RESULT_FORM_CSR = 5
 
 
 def _text_field(var name: String, value: String) -> ResultArray:

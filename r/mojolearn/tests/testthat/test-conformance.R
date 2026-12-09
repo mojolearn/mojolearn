@@ -1,7 +1,18 @@
 # SPDX-License-Identifier: Apache-2.0
-# Replays the language-neutral conformance cases (capi/tests/conformance.json, as R data in
-# helper-conformance_generated.R): every estimator constructs with its defaults, and one invalid value per estimator
-# is refused with the core's exact text at the stage Python refuses it (construct: the constructor; else: fit).
+# Replays the language-neutral conformance cases (src/capi/tests/conformance.cases, the one case file every language
+# reads, MOJOLEARN_CASES to name another; read by helper-conformance_cases.R): every estimator constructs with its
+# defaults, and one invalid value per estimator is refused with the core's exact text at the stage Python refuses it
+# (construct: the constructor; else: fit).
+
+test_that("the case file is read whole: every record, the counts as its header states", {
+  expect_false(is.null(mlc_file), info = sprintf("no case file at '%s' (set MOJOLEARN_CASES)", mlc_path))
+  for (k in c("F", "E", "S", "V", "X")) {
+    cat(sprintf("cases %s %d\n", k, length(mlc_file$records[[k]])))
+    expect_identical(length(mlc_file$records[[k]]), mlc_file$counts[[k]])
+  }
+  cat(sprintf("skipped %d\n", mlc_skipped))
+  expect_identical(length(conformance_cases$cases) + length(conformance_cases$skipped), length(mlc_file$records$E))
+})
 
 test_that("the conformance cases are of the package's schema", {
   expect_identical(conformance_cases$schema_hash, mojolearn:::.ml_schema_hash)

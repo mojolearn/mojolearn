@@ -178,39 +178,11 @@ def test_function_slot_lists_positions_out():
     assert "LEFT: a C-only part of arrays" in text and "LEFT: BF16" not in text
 
 
-def test_function_cases_new_forms_never_raise():
-    cases = [{"source": "rank3", "values": [{"key": "names", "kind": "texts", "texts": ["a", "b"]},
-                                            {"key": "idx", "kind": "integers", "integers": [1, 2]}],
-              "arrays": [{"key": "x", "dtype": "F64", "rows": 2, "cols": 4, "shape": [2, 2, 2],
-                          "data": [1, 2, 3, 4, 5, 6, 7, 8]},
-                         {"key": "z", "dtype": "C64", "rows": 2, "cols": 0, "data": [1, 0, 2, 1]},
-                         {"key": "z", "dtype": "C64", "rows": 1, "cols": 0, "data": [3, 0]},
-                         {"key": "t", "dtype": "TEXT", "rows": 2, "cols": 0, "data": ["a", "b"]}],
-              "expect": [{"name": "y.a", "values": [], "tolerance": 0, "text": "abc", "dtype": "C64"}]},
-             {"source": "bf16", "arrays": [{"key": "x", "dtype": "BF16", "rows": 1, "cols": 0, "data": [1]}]}]
-    doc = {"functions": [{"function": "f.g", "unknown_keyword": "u", "cases": cases}]}
-    text, left = jt.function_cases_jl(doc)
-    assert 'Symbol("names") => String["a", "b"]' in text and 'Symbol("idx") => Int64[1, 2]' in text
-    assert "PermutedDimsArray(reshape(Float64[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0], 2, 2, 2), (3, 2, 1,))" in text
-    assert ('Symbol("z") => Any[ComplexF32[complex(1.0, 0.0), complex(2.0, 1.0)], ComplexF32[complex(3.0, 0.0)]]'
-            in text)
-    assert 'Symbol("t") => String["a", "b"]' in text
-    assert 'text = "abc", dtype = "C64"' in text
-    assert any("bf16" in line and "BF16" in line for line in left)
-
-
-def test_member_conformance_new_fields_and_fixtures():
-    conf = {"schema_hash": 7,
-            "fixture": {"rows": 1, "cols": 1, "x": [0.0], "y": [0.0], "y_codes": [0]},
-            "fixtures": {"shared": {"rows": 1, "cols": 1, "x": [0.0], "y": [0.0], "y_codes": [0]},
-                         "series_times": {"rows": 2, "cols": 1, "x": [0.0, 1.0], "times": [1, 2]}},
-            "estimators": [{"name": "Est", "fixture": "shared", "construct": [], "unknown_keyword": "u",
-                            "labels": False, "targets": 0, "fit_form": 4, "before_fit": "PARTIAL_FIT",
-                            "fit_keywords": [{"param": "n_iter", "kind": "int", "value": 2}]}]}
-    text = render(manifest([estimator()]), conformance=conf)[PKG + "test/conformance_generated.jl"]
-    assert 'fit_keywords = Pair{Symbol,Any}[Symbol("n_iter") => 2], before_fit = "PARTIAL_FIT"' in text
-    assert "fit_form = 4," in text
-    assert "times = [1, 2]" in text
+def test_no_generated_conformance_file():
+    # lane adapters-thin (Layer 3): test/runtests.jl reads src/capi/tests/conformance.cases; no case file is generated
+    files = render(manifest([estimator()]))
+    assert not any(name.endswith("conformance_generated.jl") for name in files)
+    assert not hasattr(jt, "conformance_jl") and not hasattr(jt, "function_cases_jl")
 
 
 def test_x_table_slot_and_doc():

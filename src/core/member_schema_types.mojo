@@ -802,6 +802,14 @@ struct SchemaParam(Copyable, Movable):
     # made its JSON text by the core (core/member_param_tree.mojo `member_param_json_texts`), estimator and function
     # params alike; GEN writes `pJ.json_text = True`
     var json_text: Bool
+    # lane adapters-thin (row 6): "tree_structure": true: a TREE value given to this ignored text param is made the
+    # structure text of the value by the core (core/member_param_tree.mojo `tree_digest_structure`: digest(value));
+    # GEN writes `pJ.tree_structure = True`
+    var tree_structure: Bool
+    # lane adapters-thin (rows 25, 26; capi MOJOLEARN_VALUE_UNTYPED): the int / float words of the stated value type for an
+    # untyped double (1 an int and no float, 2 both, 0 no int); -1 (the default): derived from kind_texts (INT / FLOAT
+    # taken); GEN writes `pJ.untyped_rule = <n>` only where the stated type says otherwise
+    var untyped_rule: Int
     # "python_dict_lift": the class a dict given here is lifted to (torch's param groups -> "ParamGroup"; core
     # member_host_lift_groups), "" none; GEN writes `pJ.dict_lift = String("<Class>")`
     var dict_lift: String
@@ -969,6 +977,8 @@ struct SchemaParam(Copyable, Movable):
         self.est_kinds = List[String]()
         self.keep_value = True
         self.json_text = False
+        self.tree_structure = False
+        self.untyped_rule = -1
         self.dict_lift = String("")
         self.positions = False
 
@@ -1297,6 +1307,14 @@ struct SchemaMethod(Copyable, Movable):
     var list_output: Int
     var list_sizes_block: Int
     var list_by_rows: Bool
+    # lane adapters-thin (row 1; capi MOJOLEARN_CALL_FORM_LIST): the method's "split_by_attribute", the index in the
+    # estimator's attributes of the fitted per-output counts (a multi-output classifier's n_classes_per_output_); -1
+    # none. Not None: the fit has several outputs and the method answers ONE ARRAY PER OUTPUT (the list form), cut by
+    # the core; GEN writes `mK.list_attribute = <index>`
+    var list_attribute: Int
+    # nested_result (lane adapters-thin, row 10): the separator of the method's RESULT field names ("__" for bayes'
+    # summary) the core answers as dotted names ("a.b"), so every adapter reads them nested; "" none
+    var nested_separator: String
     # ---- lane core-params W1 (applied by lane wire5-core, interface version 14; WIRE_MOVE_CONTRACT.md A4): the call
     # forms the core decides (core/member_call_forms.mojo). Every list empty for a method without the schema key: a call
     # of it pays one length test.
@@ -1387,6 +1405,8 @@ struct SchemaMethod(Copyable, Movable):
         self.list_output = -1
         self.list_sizes_block = -1
         self.list_by_rows = False
+        self.list_attribute = -1
+        self.nested_separator = String("")
         self.flag_names = List[String]()
         self.flag_methods = List[Int]()
         self.flag_exclusive = String("")
@@ -1551,6 +1571,17 @@ struct SchemaAttribute(Copyable, Movable):
     # effective_metric_ 'L2' for metric='L2', origin/main bindings/radius_estimators_door.mojo `_effective_metric`);
     # "" none. GEN: "spelling_of"
     var spelling_of: String
+    # lane adapters-thin (rows 3-5; capi MOJOLEARN_PRESENT_RESULT, core/member_container_result.mojo): THE CONTAINER the
+    # core answers the read in (SCHEMA_CONTAINER_*; 0 none: a plain read), each item's type (SCHEMA_ITEM_*, cycled;
+    # empty: as read), one container per row (`container_rows`, its width `container_width`, 0: the read's columns or
+    # pairs), and a CSR record's shape sources (`csr_rows_at` / `csr_cols_at`: an attribute's index, -1 the row count
+    # indptr gives). GEN: "container", "item_types", "container_rows", "width", "csr_shape"
+    var container: Int
+    var item_types: List[Int]
+    var container_rows: Bool
+    var container_width: Int
+    var csr_rows_at: Int
+    var csr_cols_at: Int
 
     def __init__(out self, var name: String, source: Int, block: Int, index: Int, rank: Int, dtype: Int):
         self.name = name^
@@ -1559,6 +1590,12 @@ struct SchemaAttribute(Copyable, Movable):
         self.index = index
         self.rank = rank
         self.dtype = dtype
+        self.container = 0
+        self.item_types = List[Int]()
+        self.container_rows = False
+        self.container_width = 0
+        self.csr_rows_at = -1
+        self.csr_cols_at = -1
         self.as_dtype = -1
         self.negate = False
         self.arg0 = 0
@@ -1600,6 +1637,16 @@ comptime SCHEMA_PRESENT_RANK_BY_Y = 2         # "rank_by_y": [t,...] loses its t
 comptime SCHEMA_PRESENT_NONE_UNLESS_WORD = 4  # "none_unless_word": an unmet when_word reads as None
 comptime SCHEMA_PRESENT_NONE_WHEN_EMPTY = 8   # "none_when_empty": an empty read is None
 comptime SCHEMA_PRESENT_RANK_BY_Y_LAST = 16   # "rank_by_y_last": [n,t] loses its t axis (the LAST) when y was a vector
+#: SchemaAttribute.container (lane adapters-thin; tools/ops/gen_member_schema.py CONTAINER_CODES)
+comptime SCHEMA_CONTAINER_NONE = 0
+comptime SCHEMA_CONTAINER_TUPLE = 1
+comptime SCHEMA_CONTAINER_LIST = 2
+comptime SCHEMA_CONTAINER_CSR = 3
+#: SchemaAttribute.item_types (the manifest's item type names)
+comptime SCHEMA_ITEM_INT = 0
+comptime SCHEMA_ITEM_FLOAT = 1
+comptime SCHEMA_ITEM_BOOL = 2
+comptime SCHEMA_ITEM_STR = 3
 #: SchemaAttribute.rank3_kind
 comptime SCHEMA_RANK3_FEATURES = 0            # cols / n_features_in_ (as before)
 comptime SCHEMA_RANK3_LEAD_WORD = 1           # (words[rank3_at], rows / it, cols)

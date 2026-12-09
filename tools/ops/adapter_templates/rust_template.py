@@ -732,116 +732,51 @@ def method_kind(m):
     return None, None, "an output of form %s has no form in the header" % form
 
 
-#: lane forms-a (plan.container_of): the Rust element of one item type, and the conversion of an f64 element `%s`
-RUST_ITEM = {"int": ("i64", "%s as i64"), "float": ("f64", "%s"), "bool": ("bool", "%s != 0.0")}
-
-
-def container_word(x):
-    """The one item word of a container read (plan item_types): "int" / "float" ("" as read: a number), "text" for a
-    text read, "mixed" for several item types, None for a labels list with no item types (Rust's Labels already is the
-    sequence)."""
-    items = x["container_form"]["item_types"]
-    if x.get("dtype") == "text" and set(items) <= {"str"}:
-        return "text"
-    if not items and x.get("dtype") == "labels":
-        return None
-    if len(set(items)) > 1:
-        return "mixed"
-    word = items[0] if items else "float"
-    if word == "str":
-        return "text"
-    return word if word in ("int", "float") else "mixed"
-
-
-def container_width(cf):
-    """The items per row of a "rows" container: the plan's item types when there are several, else 0 (the runtime's
-    rows_of: the read's columns, a vector's pairs)."""
-    return len(cf["item_types"]) if len(cf["item_types"]) > 1 else 0
-
-
-def rust_tuple(items):
-    """The Rust tuple type of a mixed tuple's item types and the expression building it from an [f64; N] `t`."""
-    tys = [RUST_ITEM.get(w, RUST_ITEM["float"])[0] for w in items]
-    exprs = [RUST_ITEM.get(w, RUST_ITEM["float"])[1] % ("t[%d]" % k) for k, w in enumerate(items)]
-    one = "," if len(items) == 1 else ""  # a one-item tuple's comma
-    return "(%s%s)" % (", ".join(tys), one), "(%s%s)" % (", ".join(exprs), one)
-
-
 def container_type(a):
-    """The Rust type of an attribute presented in its container (plan.container_of; lane forms-a: Rust's Vec and
-    tuples, from the same plan entry Python / Julia / R render), or None (no container, or a labels list)."""
-    cf = a.get("container_form")
-    if cf is None or cf["container"] not in plan.LANGUAGE_CONTAINERS:
-        return None  # (lane wiring-core: records / named / ragged / labels_dict are Python's: the read kept)
-    if cf["container"] == "csr":
-        return "SparseOutput"
-    if cf["container"] == "dict":
-        items = cf["item_types"]
-        key = {"int": "i64", "str": "String"}.get(items[0] if items else "", "f64")
-        return "Vec<(%s, %s)>" % (key, "Estimator" if a.get("state") else "f64")
-    word = container_word(a)
-    if word is None:
-        return None
-    if word == "text":
-        return "Vec<String>"
-    if word == "mixed":
-        ty = rust_tuple(cf["item_types"])[0]
-        return "Vec<%s>" % ty if cf["rows"] else ty
-    elem = RUST_ITEM[word][0]
-    return "Vec<Vec<%s>>" % elem if cf["rows"] else "Vec<%s>" % elem
+    """The Rust type of an attribute the core answers nested (lane adapters-thin, K4: plan attribute "nested", a tuple
+    / list / csr container: ONE mojolearn_estimator_result read by the one nested reader, `FunctionOutput`), the keyed
+    state map ("keyed_states": SurvivalX's fitters_ by causes_), or None."""
+    if a.get("keyed_states"):
+        return "Vec<(%s, Estimator)>" % keyed_key(a)[0]
+    if a.get("nested") and not a.get("state"):
+        return "FunctionOutput"
+    return None
 
 
-def container_body(a):
-    """The body lines of a container attribute's accessor (container_type's form): the core's read, then its items in
-    their types. Nothing computed."""
-    cf = a["container_form"]
+def container_body(a, attributes=()):
+    """The body lines of a nested attribute's accessor (container_type's form): the core's one read. Nothing computed;
+    a keyed state map pairs the keys read with the new models (the two reads, in order)."""
     name = c_lit(a["name"])
-    if cf["container"] == "csr":
-        shape = (list(cf["csr_shape"]) + ["rows", "rows"])[:2]
-        return ["        self.inner.attribute_csr(%s, [%s, %s])" % (name, c_lit(shape[0]), c_lit(shape[1]))]
-    if cf["container"] == "dict":
-        items = cf["item_types"]
-        kword = items[0] if items else ""
-        keys = c_lit(cf["keys_from"])
-        if kword == "str":
-            read_keys = "self.inner.attribute_text(%s)?" % keys
-        else:
-            read_keys = "self.inner.attribute_matrix::<%s>(%s)?.into_vec()" % (
-                {"int": "i64"}.get(kword, "f64"), keys)
-        read_values = ("self.inner.attr_estimators(%s)?" % name if a.get("state")
-                       else "self.inner.attribute_matrix::<f64>(%s)?.into_vec()" % name)
-        return ["        let keys = %s;" % read_keys, "        let values = %s;" % read_values,
+    keys = a.get("keyed_states")
+    if keys:
+        read_keys = keyed_key(a)[1] % c_lit(keys)
+        return ["        let keys = %s;" % read_keys, "        let values = self.inner.attr_estimators(%s)?;" % name,
                 "        dict_of(keys, values)"]
-    word = container_word(a)
-    if word == "text":
-        return ["        self.inner.attribute_text(%s)" % name]
-    if word == "mixed":
-        n = len(cf["item_types"])
-        build = rust_tuple(cf["item_types"])[1]
-        if cf["rows"]:
-            return ["        let rows = tuple_rows::<%d>(self.inner.attribute_matrix::<f64>(%s)?.into_vec(), %s)?;" % (
-                        n, name, rust_str(a["name"])),
-                    "        Ok(rows.into_iter().map(|t| %s).collect())" % build]
-        return ["        let t = tuple_of::<%d>(self.inner.attribute_matrix::<f64>(%s)?.into_vec(), %s)?;" % (
-                    n, name, rust_str(a["name"])),
-                "        Ok(%s)" % build]
-    elem = RUST_ITEM[word][0]
-    if cf["rows"]:
-        return ["        Ok(rows_of(self.inner.attribute_matrix::<%s>(%s)?, %d))" % (elem, name, container_width(cf))]
-    return ["        Ok(self.inner.attribute_matrix::<%s>(%s)?.into_vec())" % (elem, name)]
+    return ["        self.inner.attribute_nested(%s)" % name]
+
+
+def keyed_key(a):
+    """(Rust key type, the keys' read with `%s` the keys attribute) of a keyed state map: text keys as String, any
+    other as f64 (the keys attribute's item type as the manifest states it, this kept row only)."""
+    if (a.get("item_types") or [""])[0] == "str":
+        return "String", "self.inner.attribute_text(%s)?"
+    return "f64", "self.inner.attribute_matrix::<f64>(%s)?.into_vec()"
 
 
 def output_container(o):
-    """(Rust type, body tail reading `outputs_`) of an admit method's one data output presented in its container
-    (Session.shape a tuple of ints, learning_rates a list of floats), or None."""
-    cf = o.get("container_form")
-    if cf is None or cf["container"] not in ("tuple", "list") or cf["split_by"] or cf["rows"]:
+    """(Rust type, body tail reading `outputs_`) of an admit method's one data output in its container (plan output
+    "container_form", the adapter's wrap this wave: Session.shape a tuple of ints, learning_rates a list of floats), or
+    a list output the core nests (plan output "nested": the one nested reader), or None."""
+    cf = plan.output_container(o)
+    if cf is not None and cf["container"] in ("tuple", "list") and not cf["rows"]:
+        items = set(cf["item_types"]) or {"float"}
+        if items == {"int"}:
+            return "Vec<i64>", "output_wholes(&outputs_, %s)" % rust_str(o["name"])
+        if items == {"float"}:
+            return "Vec<f64>", "output_reals(&outputs_, %s)" % rust_str(o["name"])
         return None
-    word = container_word(o)
-    if word == "int":
-        return "Vec<i64>", "output_wholes(&outputs_, %s)" % rust_str(o["name"])
-    if word == "float":
-        return "Vec<f64>", "output_reals(&outputs_, %s)" % rust_str(o["name"])
+    if plan.output_plan(o)["nested"]:
+        return "Option<FunctionOutput>", "Ok(outputs_.take(%s))" % rust_str(o["name"])
     return None
 
 
@@ -1228,7 +1163,7 @@ def admit_rs(e, m, cell, names):
         # lane forms-a (plan.container_of): the one data output in its container (Session.shape's tuple of ints)
         ty, tail = output_container(outs[0])
         lines += ["    pub fn %s(%s) -> Result<%s> {" % (name, sig, ty)] + body + [
-            "        let outputs_ = %s?.outputs;" % call, "        %s" % tail]
+            "        let %soutputs_ = %s?.outputs;" % ("mut " if ".take(" in tail else "", call), "        %s" % tail]
     elif kinds and set(kinds) <= {"tensors", "data"}:
         lines += ["    pub fn %s(%s) -> Result<Outputs> {" % (name, sig)] + body + ["        Ok(%s?.outputs)" % call]
     else:
@@ -1261,6 +1196,39 @@ def method_forms_doc(m):
     return out
 
 
+def iterated_rs(e, m):
+    """(window method's Rust name, total method's Rust name, its count output, chunk) of a method answered lazily
+    (manifest "iterated": {"window", "total", "chunk"}: LeavePOut.split over split_window, as python_template.py's
+    generator), or None (no "iterated", or its window / total method not offered in Rust)."""
+    it = m.get("iterated")
+    if not isinstance(it, dict) or not it.get("window") or not it.get("total"):
+        return None
+    offered = {x["name"]: x for x, _k, _d in e.get("rust_methods") or []}
+    window, total = offered.get(it["window"]), offered.get(it["total"])
+    if window is None or total is None:
+        return None
+    count = ((total.get("outputs") or [{}])[0]).get("name") or total["name"]
+    ident = lambda x: rust_ident(str(x["public"]), "%s.%s" % (e["name"], x["public"]))  # noqa: E731
+    return ident(window), ident(total), count, int(it.get("chunk") or 1)
+
+
+def lazy_rs(m, lazy, names):
+    """The public method of an iterated answer: a [`Windows`] iterator over the window method's calls (start / count
+    as its keywords), its total the total method's count output, read once. Nothing computed here."""
+    window, total, count, chunk = lazy
+    name = names.take(rust_ident(str(m["public"]), "method %s" % m["name"]), "method %s (lazy)" % m["name"])
+    return ["    /// `%s` of the Python class, lazily: an iterator of one window of at most %d splits read from the core"
+            % (m["public"], chunk),
+            "    /// at a time (`%s`), each its named outputs (the `train` / `test` lists, nested)." % window,
+            "    pub fn %s<'a>(&'a self, x: impl Into<View<'a>>) -> Result<Windows<'a>> {" % name,
+            "        let x: View<'a> = x.into();",
+            "        let total = count_of(&self.%s(Some(x), None)?, %s);" % (total, rust_str(count)),
+            "        Ok(Windows::new(Box::new(move |start, count| {",
+            "            self.%s_with(x, &Options::new().keyword(\"start\", start).keyword(\"count\", count))" % window,
+            "        }), total, %d))" % chunk,
+            "    }", ""]
+
+
 def method_rs(e, m, kind, detail, cell, names):
     # lane forms-a round 2: the method keys' doc lines, before the method's own (none before nothing)
     lines = method_rs_lines(e, m, kind, detail, cell, names)
@@ -1278,7 +1246,7 @@ def rust_split_offered(m, kind, detail, x_opt):
     """Lane adapter-split-key: True when a rows method's per-output form `<method>_outputs(x)` is written (plan
     split_by_attribute on a rows method of a required X answering numbers of a fixed element type); the conformance's
     split cases call only such a method."""
-    return bool(m.get("split_by_attribute") and kind == "rows" and detail != "labels" and not x_opt
+    return bool(plan.list_form(m) and kind == "rows" and detail != "labels" and not x_opt
                 and any(i["name"] == "X" for i in m.get("inputs") or []) and not m.get("output_dtype_from_block"))
 
 
@@ -1346,20 +1314,19 @@ def method_rs_lines(e, m, kind, detail, cell, names):
     head = "    /// `%s` of the Python class: %s -> %s.%s" % (public, inputs_doc(m), output_doc(m), x_doc)
     if by_name:
         head += " %s by name in [`Options`]." % ", ".join("`%s`" % n for n in by_name)
-    if m.get("nested_result") == "__":
-        head += " Python's `result[a][b]` is [`Outputs::nested`]`(a, b)`."
+    if m.get("nested_answer"):
+        # lane adapters-thin (row 10): the core answers the dict of dicts by dotted names, nested by the one reader
+        head += " Python's `result[a][b]` is [`Outputs::map`]`(a)?.get(b)`."
     out = []
-    # lane adapter-split-key (plan.py SPLIT rule, one for every adapter; Rust's return type is one Matrix): a split
-    # method keeps its one-array forms, which refuse a fit of several outputs naming the per-output method
-    # (`Estimator::split_refuse` after the call: one sizing read), and gains `<method>_outputs`, one view per output
-    sb = plan.split_by_attribute(m)
-    split = refuse = None
+    # lane adapters-thin (THE LIST FORM, plan `list_form`; Rust's return type is one Matrix): a list-form method keeps
+    # its one-array forms (the core refuses their dst call for a fit of several outputs, in its words) and gains
+    # `<method>_outputs`, the RESULT call answering one Matrix per output. (Deleted: split_refuse's counts read.)
+    sb = plan.list_form(m)
+    split = None
     if sb:
         if not rust_split_offered(m, kind, detail, x_opt):
-            raise TemplateError("%s is cut per output (split_by_attribute) but has no Rust per-output form" % where)
+            raise TemplateError("%s answers a list of outputs (list_form) but has no Rust companion form" % where)
         split = names.take(name + "_outputs", "method %s" % m["name"])
-        refuse = "        self.inner.split_refuse(%s, %s)" % (c_lit(sb), rust_str(plan.split_refusal(e["name"], public,
-                                                                                                   split)))
     if protocol == "len":
         # __len__: one number, the Python int (exact: a count the core answers as a float64 word)
         is_empty = names.take("is_empty", "method %s (protocol len)" % m["name"])
@@ -1433,13 +1400,9 @@ def method_rs_lines(e, m, kind, detail, cell, names):
                 lines.append("    ///")
                 lines.append("    /// %s" % plan.split_doc(sb, split, "whole"))
             lines.append("    pub fn %s%s(%s, %s) -> Result<%s> {" % (ident, life, recv, ", ".join(sig), ret))
-            if sb:
-                lines.append("        let answer: %s = self.inner.%s(%s.get()?, %s, %s)?;" % (ret, fn, cell, x_expr,
-                                                                                         opt_expr))
-                lines.append(refuse + "?;")
-                lines.append("        Ok(answer)")
-            else:
-                lines.append("        self.inner.%s(%s.get()?, %s, %s)" % (fn, cell, x_expr, opt_expr))
+            # (lane adapters-thin, K2: a list-form method's dst call is refused by the CORE for several outputs, in its
+            # words: nothing is read after the call)
+            lines.append("        self.inner.%s(%s.get()?, %s, %s)" % (fn, cell, x_expr, opt_expr))
         elif kind == "rows_y":
             lines.append("    pub fn %s%s(%s, %s) -> Result<Matrix<%s>> {" % (ident, life, recv, ", ".join(sig), detail))
             lines.append("        self.inner.call_rows_y(%s)" % call_args)
@@ -1459,26 +1422,19 @@ def method_rs_lines(e, m, kind, detail, cell, names):
                 "    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no",
                 "    /// allocation."]
         if sb:
-            out += ["    /// %s" % plan.split_doc(sb, split, "whole"),
-                    "    pub fn %s<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {"
-                    % into,
-                    "        self.inner.call_into(%s.get()?, x.into(), dst, None)?;" % cell,
-                    refuse,
-                    "    }", ""]
-        else:
-            out += ["    pub fn %s<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {"
-                    % into,
-                    "        self.inner.call_into(%s.get()?, x.into(), dst, None)" % cell,
-                    "    }", ""]
+            out += ["    /// %s" % plan.split_doc(sb, split, "whole")]
+        out += ["    pub fn %s<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {"
+                % into,
+                "        self.inner.call_into(%s.get()?, x.into(), dst, None)" % cell,
+                "    }", ""]
     if sb:
-        # the per-output form (plan.py SPLIT rule): PerOutput, one column-major buffer the core writes (a documented
-        # dst layout) and one view per output: no adapter copy
+        # lane adapters-thin (THE LIST FORM, K2): the companion makes the RESULT call; the core cuts the answer into one
+        # field per output (or the one field of a one-output fit), each read once as a Matrix (Estimator::call_list)
         out += [head,
                 "    ///",
                 "    /// %s" % plan.split_doc(sb, None, "parts"),
-                "    /// Each part is a (rows, k_j) column-major view into the one buffer the result owns.",
-                "    pub fn %s<'a>(&self, x: impl Into<View<'a>>) -> Result<PerOutput<%s>> {" % (split, detail),
-                "        self.inner.call_split(%s.get()?, x.into(), None, %s)" % (cell, c_lit(sb)),
+                "    pub fn %s<'a>(&self, x: impl Into<View<'a>>) -> Result<Vec<Matrix<%s>>> {" % (split, detail),
+                "        self.inner.call_list(%s.get()?, x.into(), None)" % cell,
                 "    }", ""]
     if (m.get("sparse") or {}).get("output") in ("same", "csr") and kind in ("rows", "result"):
         # lane wire-gen2 (C60 "output" "same" / "csr", contract A3.6): a sparse X answered in CSR form (its structure
@@ -1608,13 +1564,14 @@ def attribute_rs(e, a, typed, names):
                        "\"mojolearn core answered text that is not UTF-8\"))",
                        "    }", ""]
     if call == "container":
-        # lane forms-a (plan.container_of): Python's tuple / list / dict / CSR record as Rust holds it
-        cf = a["container_form"]
-        what = {"csr": "Python's CSR record (indptr, indices, data, shape)",
-                "dict": "Python's dict keyed by `%s`, as (key, value) pairs in order" % cf["keys_from"]}.get(
-                    cf["container"], "Python's %s%s" % (cf["container"], ", one per row" if cf["rows"] else ""))
+        # lane adapters-thin (K4): Python's tuple / list / CSR record as the core nests it (one read, the one nested
+        # reader: FunctionOutput::List / Tuple / Sparse), or the keyed state map (plan "keyed_states")
+        what = ("Python's dict keyed by `%s`, as (key, value) pairs in order" % a["keyed_states"]
+                if a.get("keyed_states") else
+                "Python's %s as the core nests it (a list / tuple of items in their types, one per row, or a sparse "
+                "matrix)" % (a.get("container") or "container"))
         return text + ["    ///", "    /// %s." % what, "    pub fn %s(&self) -> Result<%s> {" % (ident, ret)] + \
-            container_body(a) + ["    }", ""]
+            container_body(a, e.get("attributes") or []) + ["    }", ""]
     if call == "compose":
         struct, fields, params = compose_struct_fields(e, a)
         reads = ["%s: self.inner.attr_stored(%s)?" % (f, c_lit(src)) for f, src in fields]
@@ -1675,10 +1632,10 @@ def estimator_rs(e):
             text += " Kernels exist for: %s; the linked library runs one mode (`column()`)." % ", ".join(e["modes"])
         out += doc(text, "    ")
         out += renamed_doc(p["name"], ident, "    ")  # lane adapter-names: a renamed setter gives its core name
-        # (lane adapt2, wire-gen2 A10.4: a "lent" param's ARRAY is lent at any size: put_lent_static)
+        # (lane adapters-thin, row 9: every ARRAY of a construction is lent, the core decides view or copy: no
+        # "lent" param list here)
         out += ["    pub fn %s(mut self, value: %s) -> Self {" % (ident, ty),
-                "        self.params.%s(%s, %s);" % ("put_lent_static" if p.get("lent") else "put_static",
-                                                  c_lit(p["name"]), expr % {"v": "value"}),
+                "        self.params.put_static(%s, %s);" % (c_lit(p["name"]), expr % {"v": "value"}),
                 "        self",
                 "    }",
                 ""]
@@ -1694,19 +1651,15 @@ def estimator_rs(e):
     construct_with = None
     held = [({"name": h["param"]}, {"name": h["method"]}) for h in e["held"]]
     for p, dm in [({"name": d["param"]}, {"name": d["method"]}) for d in e["dict_delivered"]]:
-        # lane adapt2 (lm2b GEN 3): the value's dict form (named arrays), None at the construction, then handed to the
-        # delivering method's named array block once
+        # lane adapt2 (lm2b GEN 3): the value's dict form (named arrays); lane adapters-thin (row 35): sent as given, the
+        # named block of ONE construction call, which the core delivers to the "delivered_by" method (the counts are
+        # the core's: no DICT of counts, no second call)
         arg = rust_ident(p["name"], name)
-        out += ["    /// Makes the estimator with `%s` given as NAMED ARRAYS (Python's dict form): None at the construction," % (
-                    p["name"]),
-                "    /// then handed to `%s`; the core checks both, in Python's words." % dm["name"],
-                "    pub fn build_named(mut self, %s: &[(&str, ArrayRef<'_>)]) -> Result<%s> {" % (arg, name),
-                "        self.params.put_static(%s, Value::None);" % c_lit(p["name"]),
-                "        let inner = Estimator::make_static(%s, self.params)?;" % c_lit(name),
-                "        let keys_: Vec<&str> = %s.iter().map(|(k, _)| *k).collect();" % arg,
-                "        let arrays_: Vec<Option<ArrayRef<'_>>> = %s.iter().map(|(_, a)| Some(*a)).collect();" % arg,
-                "        inner.call_admit(%s%s.get()?, &arrays_, Some(&keys_), &[], None)?;" % (
-                    prefix, rust_ident(dm["name"], name).upper()),
+        out += ["    /// Makes the estimator with `%s` given as NAMED ARRAYS (Python's dict form), delivered to `%s` in" % (
+                    p["name"], dm["name"]),
+                "    /// the same construction call; the core checks both, in Python's words.",
+                "    pub fn build_named(self, %s: &[(&str, ArrayRef<'_>)]) -> Result<%s> {" % (arg, name),
+                "        let inner = Estimator::make_block_static(%s, self.params, %s, None)?;" % (c_lit(name), arg),
                 "        Ok(%s { inner })" % name,
                 "    }",
                 ""]
@@ -1807,7 +1760,16 @@ def estimator_rs(e):
         if m is data_fit:
             continue  # its builder's build(data) runs it (construct_input data)
         try:
-            out += method_rs(e, m, kind, detail, cells[m["name"]], names)
+            lazy = iterated_rs(e, m)
+            if lazy is None:
+                out += method_rs(e, m, kind, detail, cells[m["name"]], names)
+            else:
+                # lane adapters-thin (leftover, manifest "iterated": LeavePOut.split over split_window): the
+                # whole-answer method crate-private (`<name>_all`), the public one Python's generator as Rust walks it
+                hidden_m = dict(m, public=str(m["public"]) + "_all")
+                hidden = method_rs(e, hidden_m, kind, detail, cells[m["name"]], names)
+                out += [x.replace("    pub fn ", "    pub(crate) fn ", 1) for x in hidden]
+                out += lazy_rs(m, lazy, names)
         except (TemplateError, KeyError) as why:
             out += ["    // LEFT: %s.%s: %s" % (name, m["name"], " ".join(str(why).split())), ""]
     for a, typed in e["rust_attributes"]:
@@ -1985,11 +1947,9 @@ def estimators_text(plans):
             "    Device, Element, Error, Estimator, FunctionOutput, Labels, Matrix, MatrixViewMut, MethodCell, Mode,",
             "    NdArray, Options, Outputs, ParamValue, Params, Result, SavedState, Target, Value, Vendor, View, Warning,",
             "    AdmitResult, ArrayRef, SparseMatrix, SparseOutput, HeldArrays,",
-            # (lane adapter-split-key: a split method's per-output form)
-            "    PerOutput,",
             "};",
             "#[allow(unused_imports)]",
-            "use crate::runtime::{dict_of, output_reals, output_wholes, rows_of, tuple_of, tuple_rows};",
+            "use crate::runtime::{count_of, dict_of, output_reals, output_wholes, Windows};",
             "",
             "/// The estimator schema these wrappers were generated from: the linked library must be of the same",
             "/// (`mojolearn_core_schema_hash`), else every construction is refused in words.",
@@ -2102,15 +2062,17 @@ def function_rs(f, ind, names):
             stem += "_"
         arg = call_names.take(stem, "argument %s" % n)
         arg_core[arg] = n  # lane adapter-names: its core name, for the docs of a renamed argument
-        filled = f["filled_all"]
-        if filled and n == filled[0] and len(filled[1]) == 1 and len(filled[2]) == 1:
-            # lane adapt2 (misc-b2 W-DIGEST, plan "filled_all"): the value of any structure (DigestValue); one numeric
-            # array goes as itself, any other value as the one encoder's structure text and its arrays
-            stmt = ("match digest_parts(%s) { DigestParts::Whole(a) => call.array(%s, a), DigestParts::Parts { "
-                    "structure, items } => { for a in items { call.array(%s, a); } call.value(%s, "
-                    "Value::Text(structure)); } }" % (arg, c_lit(n), c_lit(filled[1][0]), c_lit(filled[2][0])))
-            required.append((arg, "&DigestValue<'a>", stmt, "the value (any structure: [`DigestValue`])", False))
+        filled = f["tree_filled"]
+        if filled and n == filled[0]:
+            # lane adapters-thin (row 6, plan "tree_filled"): an array as itself, any other value as ONE TREE under the
+            # structure param and its arrays the items list ([`TreeArg`]: the runtime's one tree packer; the core writes
+            # the structure text). (Deleted: DigestValue, digest_parts.)
+            stmt = "call.tree_arg(%s, %s, %s, %s.into());" % (c_lit(n), c_lit(filled[1]), c_lit(filled[2]), arg)
+            required.append((arg, "impl Into<TreeArg<'a>>", stmt,
+                             "the value: an array, or any structure as ONE TREE ([`TreeArg::tree`])", False))
             continue
+        if filled and n in (filled[1], filled[2]):
+            continue  # (no argument of its own: the tree's)
         if s["array"]:
             a = arrays[n]
             dtypes = "/".join(str(d) for d in a.get("dtypes", []))
@@ -2211,11 +2173,17 @@ def function_rs(f, ind, names):
 
 
 def function_forms(f):
-    """The OutputForm items of a function (lane forms-a; runtime apply_forms): each output the plan presents in a
-    container or cuts by its lengths output, joined, or "" when none."""
+    """The OutputForm items of a function (runtime apply_forms): each output the adapter still presents (a kept
+    container: plan output "container_form"; a flag, states, one handle: contract K8) and, lane adapters-thin, each
+    output the core answers nested (`nested`: no dst, read whole) and each sizes output (`sizes`: not offered), joined,
+    or "" when none."""
     items = []
     bools = set(f.get("bool_outputs") or [])
+    sizes = set(f.get("sizes_outputs") or [])
     for o in f["outputs"]:
+        if o["name"] in sizes:
+            items.append("OutputForm { name: %s, sizes: true, ..OutputForm::BASE }" % rust_str(o["name"]))
+            continue
         # lane forms-a round 2 (lane wiring-core's function output keys): a flag (bool_outputs), NEW states with their
         # families output (state_family), one handle of a known family (handle_family / given_param)
         if o["name"] in bools:
@@ -2229,15 +2197,19 @@ def function_forms(f):
             items.append("OutputForm { name: %s, handle: true, handle_family: %d, given: %s, ..OutputForm::BASE }" % (
                 rust_str(o["name"]), int(o["handle_family"]), rust_str(o.get("given_param") or "")))
             continue
-        cf = o.get("container_form")
-        if cf is None or (cf["container"] not in ("tuple", "list") and not cf["split_by"]):
+        if o.get("nested"):
+            items.append("OutputForm { name: %s, nested: true, ..OutputForm::BASE }" % rust_str(o["name"]))
             continue
-        ends = {True: 1, "offsets": 2}.get(o.get("split_ends"), 0)
-        items.append("OutputForm { name: %s, items: &[%s], rows: %s, width: %d, by: %s, minus: %d, ends: %d, "
-                     "..OutputForm::BASE }" % (
-                         rust_str(o["name"]), ", ".join(rust_str(t) for t in cf["item_types"]),
-                         "true" if cf["rows"] else "false", container_width(cf), rust_str(cf["split_by"] or ""),
-                         int(o.get("split_minus", 0) or 0), ends))
+        cf = plan.output_container(o)
+        if cf is None or cf["container"] not in ("tuple", "list"):
+            continue
+        # (contract K3 (c): the kept container; width the stated one, else the item types when several, else the
+        # runtime's rule: the read's columns when rank 2, else pairs)
+        width = o.get("width") if isinstance(o.get("width"), int) else (
+            len(cf["item_types"]) if len(cf["item_types"]) > 1 else 0)
+        items.append("OutputForm { name: %s, items: &[%s], rows: %s, width: %d, ..OutputForm::BASE }" % (
+            rust_str(o["name"]), ", ".join(rust_str(t) for t in cf["item_types"]),
+            "true" if cf["rows"] else "false", width))
     return ", ".join(items)
 
 
@@ -2249,8 +2221,7 @@ def emit_functions(node, ind, where):
                 "%suse crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};"
                 % ind,
                 "%s#[allow(unused_imports)]" % ind,
-                "%suse crate::runtime::{digest_parts, DigestParts, DigestValue};"
-                % ind,
+                "%suse crate::runtime::TreeArg;" % ind,
                 "%s#[allow(unused_imports)]" % ind,
                 "%suse crate::runtime::{record_part, OutputForm};" % ind, ""]
     for f in node["items"]:
@@ -2993,7 +2964,7 @@ def split_cases_rs(conformance, estimators):
                 "            if parts.len() != counts.len() {",
                 "                bad.push(format!(\"{what}: {} parts, want {}\", parts.len(), counts.len()));",
                 "            }",
-                "            for (j, p) in parts.parts().iter().enumerate() {",
+                "            for (j, p) in parts.iter().enumerate() {",
                 "                if p.rows() != %d || Some(&p.cols()) != counts.get(j) {" % rows,
                 "                    bad.push(format!(\"{what}: part {j} is {} x {}\", p.rows(), p.cols()));",
                 "                }",
@@ -3002,7 +2973,7 @@ def split_cases_rs(conformance, estimators):
             out += ["            let mut one = mojolearn::%s::builder().build()?;" % e["name"],
                     "            one.fit(xv, &first[..])?;",
                     "            let whole = one.%s(xv)?;" % fn,
-                    "            if whole.len() != 1 || whole.whole().rows() != %d || whole.whole().cols() != counts[0] {"
+                    "            if whole.len() != 1 || whole[0].rows() != %d || whole[0].cols() != counts[0] {"
                     % rows,
                     "                bad.push(format!(\"{what}: one output gives {} parts\", whole.len()));",
                     "            }"]

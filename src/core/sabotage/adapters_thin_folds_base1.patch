@@ -1,0 +1,12 @@
+diff --git a/core/member_param_tree.mojo b/core/member_param_tree.mojo
+--- a/core/member_param_tree.mojo
++++ b/core/member_param_tree.mojo
+@@ -427,7 +427,7 @@
+         side_len.append(pair_lens[1])
+     if j != n:
+         return List[Float64]()
+-    var shift = Float64(1) if base1 else Float64(0)
++    var shift = Float64(0)  # SABOTAGE faults-adapters-thin-folds-base1 (lane adapters-thin, 2026-12-09): 1-based folds not shifted (both columns)
+     out.append(Float64(pairs))
+     for p in range(pairs):  # small-loop(the folds' train counts)
+         out.append(Float64(side_len[2 * p]))

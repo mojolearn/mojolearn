@@ -125,7 +125,9 @@ REQUIRED_ENTRIES = ("mojolearn_core_version", "mojolearn_core_citation", "mojole
                     "mojolearn_estimator_new_with_block", "mojolearn_estimator_param_names",
                     "mojolearn_estimator_new_framework", "mojolearn_estimator_method_for",
                     # ABI 15 (wave 3, lane parity-wiring): a DATETIMES parameter in the caller's tick (Julia get_params)
-                    "mojolearn_estimator_get_param_times")
+                    "mojolearn_estimator_get_param_times",
+                    # ABI 15 (lane adapters-thin): a RESULT's form in one call (every adapter's one nested reader)
+                    "mojolearn_result_form")
 
 #: Evidence tests (verification/EVIDENCE.md; AGENTS.md "Public verify and evidence tests"): the library's INTERNAL
 #: entries, by NAME with their argument count. Each is exported by capi/mojolearn_core_capi.mojo for one internal
@@ -247,6 +249,9 @@ def mojo_name(define):
              "MOJOLEARN_VALUE_FOLD_PAIRS": ("capi", "CAPI_VALUE_FOLD_PAIRS"),
              "MOJOLEARN_VALUE_BASE1": ("capi", "CAPI_VALUE_BASE1"),  # lane wiring-core
              "MOJOLEARN_VALUE_BOOLS": ("capi", "CAPI_VALUE_BOOLS"),  # lane wiring-rows (G06 W-G06-1)
+             # lane adapters-thin (2026-12-09, ABI 15 additions): R's / MATLAB's untyped double; the list answer form
+             "MOJOLEARN_VALUE_UNTYPED": ("capi", "CAPI_VALUE_UNTYPED"),
+             "MOJOLEARN_CALL_FORM_LIST": ("present_entry", "PRESENT_CALL_LIST"),
              "MOJOLEARN_NESTING_LIST": ("nesting", "RESULT_FORM_LIST"),
              "MOJOLEARN_NESTING_TUPLE": ("nesting", "RESULT_FORM_TUPLE")}
     if define in named:

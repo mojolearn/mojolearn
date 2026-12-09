@@ -146,7 +146,15 @@ from core.process_setup import process_setup  # the once-per-process setup (P6, 
 # lane forms-b (ABI 15): the NN blocks' in-place float32 state lent from a buffer this adapter pins (`lend_f32`), a
 # DATETIMES parameter in the caller's tick (`get_param_times`: the C API's mojolearn_estimator_get_param_times body)
 from std.memory import ArcPointer
-from core.member_lent import lent_view_f32, LENT_MIN_ELEMENTS
+from core.member_lent import lent_view_f32
+# lane adapters-thin (K4, K5, K7): the core's container RESULT, the TREE value kinds and the folds reading of a TREE (the
+# functions the C entries call: capi mojolearn_estimator_result, `_c_named_into`)
+from core.member_container_result import member_container_result
+from core.member_host_door import member_host_list_refuse
+from core.member_param_tree import (
+    SCHEMA_VALUE_TREE, TREE_LIST, TREE_TUPLE, TREE_DICT, TREE_ARRAY, TREE_BYTES, TREE_BIGINT, TREE_RECORD, TREE_OTHER,
+    tree_fold_words,
+)
 from core.member_schema_types import SCHEMA_VALUE_DATETIMES
 from core.member_schema_types import SCHEMA_INTEGERS_BOOLS  # lane wiring-rows: a boolean mask's INTEGERS value
 from core.admission_array import (
@@ -735,6 +743,41 @@ struct Notices(Movable):
         return len(self.texts)
 
 
+def result_nested_count(fields: List[ResultArray], path: String) raises -> Int:
+    """THE NESTING OF A DOTTED RESULT (core/result_store.mojo; lane adapters-thin, K1, the one grammar every adapter
+    reads): the item count of `path` when the RESULT's "@nesting" lists it (a LIST / TUPLE: its items "<path>.0" ..;
+    "" the root), else -1. A scan of the few names, once per read."""
+    var at = -1
+    var counts_at = -1
+    for k in range(len(fields)):  # small-loop(the result's fields)
+        if fields[k].name == "@nesting":
+            at = k
+        elif fields[k].name == "@nesting_counts":
+            counts_at = k
+    if at < 0 or counts_at < 0:
+        return -1
+    var paths = text_values(fields[at].data)
+    var counts = List[Int64](length=fields[counts_at].count(), fill=0)
+    if len(counts) > 0:
+        result_copy(fields[counts_at], Int(counts.unsafe_ptr()), len(counts) * 8, MEMBER_I64)
+    for k in range(min(len(paths), len(counts))):  # small-loop(the nested paths)
+        if paths[k] == path:
+            return Int(counts[k])
+    return -1
+
+
+def result_field_f64(fields: List[ResultArray], name: String) raises -> List[Float64]:
+    """Field `name`'s elements as float64 row-major (one copy by the core: result_copy), empty when the RESULT has no
+    such field (a nested item with no field)."""
+    for k in range(len(fields)):  # small-loop(the result's fields)
+        if fields[k].name == name:
+            var out = List[Float64](length=fields[k].count(), fill=0.0)
+            if len(out) > 0:
+                result_copy(fields[k], Int(out.unsafe_ptr()), len(out) * 8, MEMBER_F64)
+            return out^
+    return List[Float64]()
+
+
 struct NamedOutputs(Movable):
     """What one `Member.call_named` answers: the call's value (a score-like method's number) and the fields of the
     RESULT a method keeps (its data-sized or text outputs: get_feature_names_out's names, a splitter's train / test,
@@ -807,6 +850,62 @@ struct NamedOutputs(Movable):
             return String("")
         return values[0].copy()
 
+    # ---- lane adapters-thin (K1, K2, K4): the core's NESTED RESULT read by name (a typed wrapper's fixed types)
+
+    def count(self, path: String) raises -> Int:
+        """The item count of `path` ("" the root) when the core lists it as a LIST / TUPLE in "@nesting" (a container
+        attribute's items, a list answer's outputs), else -1 (core/result_store.mojo THE NESTING OF A DOTTED RESULT)."""
+        return result_nested_count(self.fields, path)
+
+    def int_at(self, name: String) raises -> Int:
+        """A rank-0 field (an item the core wrote in its stated type "int") as an Int, exact (int64)."""
+        var v = self.ints(name)
+        if len(v) != 1:
+            raise mojo_api_error("field '" + name + "' holds " + String(len(v)) + " values, not one")
+        return v[0]
+
+    def f64_at(self, name: String) raises -> Float64:
+        """A rank-0 field (an item of type "float") as a Float64."""
+        var v = self.f64(name)
+        if len(v) != 1:
+            raise mojo_api_error("field '" + name + "' holds " + String(len(v)) + " values, not one")
+        return v[0]
+
+    def bool_at(self, name: String) raises -> Bool:
+        """A rank-0 field (an item of type "bool") as a Bool."""
+        return self.f64_at(name) != 0.0
+
+    def list_f64(self, name: String) raises -> List[List[Float64]]:
+        """THE LIST FORM (K2: a fit of several outputs answers one array per output, the fields "<name>.0" .. listed in
+        "@nesting"; a fit of one output the one field `name`): one float64 row-major List per output. No cut here."""
+        var n = self.count(name)
+        var out = List[List[Float64]](capacity=n if n > 0 else 1)
+        if n < 0:
+            out.append(self.f64(name))
+            return out^
+        for j in range(n):  # driver-loop: over the fit's outputs (one copy each)
+            out.append(self.f64(name + "." + String(j)))
+        return out^
+
+    def list_f32(self, name: String) raises -> List[List[Float32]]:
+        """`list_f64` as float32 (each output copied once by the core in float32)."""
+        var n = self.count(name)
+        var names = List[String]()
+        if n < 0:
+            names.append(name)
+        for j in range(n):  # driver-loop: over the fit's outputs
+            names.append(name + "." + String(j))
+        var out = List[List[Float32]](capacity=len(names))
+        for q in range(len(names)):  # driver-loop: over the fit's outputs (one copy each)
+            var k = self.index(names[q])
+            if k < 0:
+                raise mojo_api_error("no field named '" + names[q] + "' in this call's result")
+            var part = List[Float32](length=self.fields[k].count(), fill=0.0)
+            if len(part) > 0:
+                result_copy(self.fields[k], Int(part.unsafe_ptr()), len(part) * 4, MEMBER_F32)
+            out.append(part^)
+        return out^
+
 
 struct CSRAnswer(Movable):
     """Lane adapt2 (C60 "output" "same" / "csr", contract A3.6): a method's answer for a SparseInput X, in CSR form, over
@@ -832,6 +931,15 @@ struct CSRAnswer(Movable):
 
     def shape(self) raises -> List[Float64]:
         return self.fields.f64("shape")
+
+
+@always_inline
+def put(mut keys: List[String], mut values: List[SchemaValue], key: StringLiteral, var value: SchemaValue):
+    """One named value of a construction (lane adapters-thin Layer 2: the generated constructors make one call per
+    parameter, `put(keys, values, "n_clusters", named_int(n_clusters))`; the same key and value as the two appends it
+    replaces, so the same work)."""
+    keys.append(String(key))
+    values.append(value^)
 
 
 def named_opt_int(value: Optional[Int]) -> SchemaValue:
@@ -919,39 +1027,16 @@ def lend_f32(mut pins: List[ArcPointer[List[Float32]]], var values: List[Float32
     LENT FLOAT32 VALUE of a construction. The caller's List moves into a pin (`pins`, an ArcPointer the Member keeps for
     the state's life and shares with its clones: the header's LENT rule), and the core gets a VIEW of its elements
     (core/member_lent.mojo `lent_view_f32`): no copy, the state writes them in place; read them back through the state's
-    attributes. A value under LENT_MIN_ELEMENTS is a setting, copied once as an ARRAY (the C entry's rule) and not
-    pinned. Moving a List moves its pointer, never its elements, so the view stays valid when the pin moves."""
+    attributes. Lane adapters-thin (row 9): EVERY such value is lent, whatever its size (the core alone decides view or
+    copy: capi/mojolearn_core.h "THE CORE ALONE DECIDES VIEW OR COPY"; the size test against LENT_MIN_ELEMENTS is
+    gone). Moving a List moves its pointer, never its elements, so the view stays valid when the pin moves."""
     if cols < 0 or (cols > 0 and len(values) % cols != 0):
         raise mojo_api_error("a float32 value of " + String(len(values)) + " elements in " + String(cols) + " columns")
-    if len(values) < LENT_MIN_ELEMENTS:
-        var wide = List[Float64](capacity=len(values))
-        for k in range(len(values)):  # small-loop(a setting-sized value's elements, once per construction)
-            wide.append(Float64(values[k]))
-        return SchemaValue(SCHEMA_VALUE_ARRAY, wide^, cols, List[String]())
     var held = ArcPointer[List[Float32]](values^)
     var address = Int(held[].unsafe_ptr())
     var count = len(held[])
     pins.append(held^)  # (the address and count read first: the pin moves into the list)
     return lent_view_f32(address, count, cols)
-
-
-struct CSRRecord(Movable):
-    """Lane forms-b (plan.container_of "csr": a graph attribute Python answers as a scipy CSR matrix): the record's
-    `indptr`, `indices` and `data` (float64, as the core lists them) and its shape `rows` x `cols`."""
-
-    var indptr: List[Float64]
-    var indices: List[Float64]
-    var data: List[Float64]
-    var rows: Int
-    var cols: Int
-
-    def __init__(out self, var indptr: List[Float64], var indices: List[Float64], var data: List[Float64], rows: Int,
-                 cols: Int):
-        self.indptr = indptr^
-        self.indices = indices^
-        self.data = data^
-        self.rows = rows
-        self.cols = cols
 
 
 struct Member(Movable):
@@ -1312,6 +1397,9 @@ struct Member(Movable):
         var call = MemberCall(self.plan.route, self.state)
         call.x = x
         call.dst = dst
+        # lane adapters-thin (K2): a dst call of a list-form fit of several outputs refused in the core's words, as the
+        # C entry does (one compare for every other operation)
+        member_host_list_refuse(self.plan, self.record, self.state, operation, -1)
         var tables = List[UInt64]()
         table_x_in(call, self.plan.family, tables)  # lane forms-c
         member_host_apply(self.plan, self.record, operation, call)
@@ -1327,6 +1415,7 @@ struct Member(Movable):
         if query >= 0:
             call.flags = MEMBER_FAMILY_QUERY
             call.block = query
+        member_host_list_refuse(self.plan, self.record, self.state, operation, query)  # (lane adapters-thin, K2)
         var tables = List[UInt64]()
         table_x_in(call, self.plan.family, tables)  # lane forms-c
         member_host_apply(self.plan, self.record, operation, call)
@@ -1845,29 +1934,26 @@ struct Member(Movable):
             out.append(values[k])
         return out^
 
-    def split_counts(self, name: String) raises -> List[Int]:
-        """Lane adapter-split-key (the manifest's "split_by_attribute"; tools/ops/adapter_templates/plan.py SPLIT rule,
-        one for every adapter): the per-output column counts of a split method, the values of the fitted integer
-        attribute `name` read from the core once (its read, then one copy of its t values); an empty list when the core
-        answers it as Python's None (a fit on one output)."""
-        ref e = self._schema(name)[]
-        var attr = schema_attribute_read(self.plan, self.record, self.state, e, schema_attribute_find(e, name))
-        var counts = List[Int]()
-        if attr.none:
-            return counts^
-        var words = List[Int64](length=attr.rows * attr.cols, fill=0)
-        if len(words) > 0:
-            schema_attribute_copy(attr, Int(words.unsafe_ptr()), len(words) * 8, MEMBER_I64)
-        for k in range(len(words)):  # small-loop(the fit's outputs, once per call)
-            counts.append(Int(words[k]))
-        return counts^
+    # (Deleted, lane adapters-thin K2: split_counts / split_refuse, the read of a list-form method's counts attribute
+    # and the refusal of its one-array answer. The core refuses a dst call of a several-output fit in its words
+    # (core/member_host_door.mojo `member_host_list_refuse`) and cuts the RESULT call's answer (`list_outputs`).)
 
-    def split_refuse(self, name: String, text: String) raises:
-        """The SPLIT rule's typed form: a split method's one-array answer was just computed; a fit of several outputs
-        (attribute `name` not None) is refused with `text` (plan.py SPLIT_REFUSAL_TEXT, naming the per-output method).
-        One read per call; a one-output fit pays nothing else."""
-        if len(self.split_counts(name)) > 0:
-            raise Error(text)
+    def list_outputs(mut self, operation: Int, x: MemberMatrix) raises -> NamedOutputs:
+        """THE LIST FORM (lane adapters-thin, K2; capi MOJOLEARN_CALL_FORM_LIST): the RESULT call of a list-form method
+        (forest / tree / k-NN classifiers' and MultiOutputClassifier's predict_proba), whose answer the core cuts per
+        output ("<output>.<j>" fields, a LIST in "@nesting"; a one-output fit the one field "<output>"). Read it with
+        `NamedOutputs.list_f32` / `list_f64` by the output's name."""
+        return self.call_result(operation, -1, x, MemberMatrix(), MemberMatrix(), List[String](),
+                                List[SchemaValue]())
+
+    def attribute_result(self, name: String) raises -> NamedOutputs:
+        """A CONTAINER ATTRIBUTE (lane adapters-thin, K4; capi MOJOLEARN_PRESENT_RESULT, mojolearn_estimator_result): the
+        nested RESULT the core writes (core/member_container_result.mojo `member_container_result`: a tuple / list as
+        the fields "0" .. "n-1" in their stated types, rows as "<i>.<j>", a csr as data / indices / indptr / shape),
+        read by name (`count`, `int_at`, `f64_at`, `bool_at`, `text`). Once per read."""
+        ref e = self._schema(name)[]
+        var fields = member_container_result(self.plan, self.record, self.state, e, schema_attribute_find(e, name))
+        return NamedOutputs(0.0, fields^)
 
     def attribute_optional(self, name: String) raises -> List[Optional[Int]]:
         """ABI 14 (NOT_IN_CORE rows 8, 9; lane adapters2): an int attribute whose items may be Python's None, in the
@@ -1915,17 +2001,8 @@ struct Member(Movable):
         """A TEXT attribute's values (a tuple / list of texts: ci_labels_), split at their NULs."""
         return text_values(self.attribute(name))
 
-    def attribute_csr(self, name: String, shape: List[String]) raises -> CSRRecord:
-        """A CSR record attribute (the core's list indptr, indices, data) with its shape from `shape`: two sources, an
-        attribute's name or "rows" (the row count indptr gives). Layout only."""
-        var indptr = self.attribute_item_f64(name, 0)
-        var indices = self.attribute_item_f64(name, 1)
-        var data = self.attribute_item_f64(name, 2)
-        var dims = List[Int](length=2, fill=len(indptr) - 1 if len(indptr) > 0 else 0)
-        for k in range(min(len(shape), 2)):  # driver-loop: over the record's two extents
-            if shape[k] != "rows":
-                dims[k] = self.attribute_int(shape[k])
-        return CSRRecord(indptr^, indices^, data^, dims[0], dims[1])
+    # (Deleted, lane adapters-thin K4: attribute_csr, the CSR record built from the three items and the named shape. A
+    # "csr" attribute is the core's RESULT_FORM_CSR: `CSRAnswer(member.attribute_result(name))`.)
 
     def get_param_times(self, key: String, unit: Int, unit_count: Int, flags: Int) raises -> List[Int64]:
         """ABI 15 (the C API's mojolearn_estimator_get_param_times, the same conversion): a DATETIMES get_params()[key]
@@ -2067,34 +2144,117 @@ struct Member(Movable):
         return at
 
 
+struct TreeValue(Movable):
+    """ONE NESTED VALUE as the core's TREE (capi MOJOLEARN_VALUE_TREE; lane adapters-thin, K5 / K7: the Mojo adapter's
+    one tree packer). Mojo holds no dynamic value, so the caller writes the value's nodes in pre-order (a list's,
+    tuple's, dict's or record's count, then its items; a dict's key before its value): the layout core/member_param_tree
+    .mojo reads (per node: two words, kind | count << 8 and an INT's exact value or an ARRAY's item index; a number; a
+    text). The leaves of any value (TREE_BYTES its hex, TREE_BIGINT its digits, TREE_RECORD its class, TREE_OTHER its
+    type's name) let digest() take any value; the arrays inside it go as the call's "items" list (`items`). Nothing is
+    computed here: the core writes the digest's structure text and reads explicit folds from it."""
+
+    var words: List[Int64]
+    var numbers: List[Float64]
+    var texts: List[String]
+
+    def __init__(out self):
+        self.words = List[Int64]()
+        self.numbers = List[Float64]()
+        self.texts = List[String]()
+
+    def _node(mut self, kind: Int, count: Int, word: Int64, number: Float64, var text: String):
+        self.words.append(Int64(kind | (count << 8)))
+        self.words.append(word)
+        self.numbers.append(number)
+        self.texts.append(text^)
+
+    def none(mut self):
+        self._node(SCHEMA_VALUE_NONE, 0, 0, 0.0, String(""))
+
+    def boolean(mut self, value: Bool):
+        self._node(SCHEMA_VALUE_BOOL, 0, Int64(1) if value else Int64(0), Float64(1.0 if value else 0.0), String(""))
+
+    def integer(mut self, value: Int):
+        self._node(SCHEMA_VALUE_INT, 0, Int64(value), Float64(value), String(""))
+
+    def big_integer(mut self, digits: String):
+        """An int outside int64, as its decimal text (an optional '-', no leading zeros)."""
+        self._node(TREE_BIGINT, 0, 0, 0.0, digits.copy())
+
+    def real(mut self, value: Float64):
+        self._node(SCHEMA_VALUE_FLOAT, 0, 0, value, String(""))
+
+    def text_value(mut self, value: String):
+        self._node(SCHEMA_VALUE_TEXT, 0, 0, 0.0, value.copy())
+
+    def bytes(mut self, value: List[UInt8]):
+        """A byte string, its text the lower-case hex of the bytes (MOJOLEARN_TREE_BYTES)."""
+        var hex = String("")
+        for k in range(len(value)):  # small-loop(one leaf's bytes, written once as hex)
+            var hi = Int(value[k] >> 4)
+            var lo = Int(value[k] & 15)
+            hex += chr(48 + hi if hi < 10 else 87 + hi)
+            hex += chr(48 + lo if lo < 10 else 87 + lo)
+        self._node(TREE_BYTES, 0, 0, 0.0, hex^)
+
+    def list(mut self, count: Int):
+        """A list of `count` items: write the items next."""
+        self._node(TREE_LIST, count, 0, 0.0, String(""))
+
+    def tuple(mut self, count: Int):
+        """A tuple of `count` items: write the items next."""
+        self._node(TREE_TUPLE, count, 0, 0.0, String(""))
+
+    def dict(mut self, count: Int):
+        """A dict of `count` entries: write each key, then its value, next."""
+        self._node(TREE_DICT, count, 0, 0.0, String(""))
+
+    def record(mut self, class_name: String, count: Int):
+        """An object (a class instance) of `count` fields: write each field's name (a text), then its value, next."""
+        self._node(TREE_RECORD, count, 0, 0.0, class_name.copy())
+
+    def other(mut self, type_name: String):
+        """Any other value, by its type's name (refused by the core in Python's words where it is reached)."""
+        self._node(TREE_OTHER, 0, 0, 0.0, type_name.copy())
+
+    def array(mut self, index: Int):
+        """An array inside the value: item `index` of the call's "items" array list."""
+        self._node(TREE_ARRAY, 0, Int64(index), 0.0, String(""))
+
+    def value(self) -> SchemaValue:
+        """The TREE as a named value (one copy of the node words)."""
+        var v = SchemaValue(SCHEMA_VALUE_TREE, 0.0, String(""))
+        v.exact = self.words.copy()
+        v.numbers = self.numbers.copy()
+        v.texts = self.texts.copy()
+        return v^
+
+
 struct FoldPairs(Movable):
-    """Lane forms-b (ABI 15, capi/mojolearn_core.h MOJOLEARN_VALUE_FOLD_PAIRS): EXPLICIT CROSS-VALIDATION FOLDS, a
-    `cv` given as (train, test) row-index pairs counted from 0, as the core's `_IterableCV` splitter made BY NAME from
-    THE FOLDS WORDS [P, n_train..., n_test..., every train row, every test row] (the layout the C library decodes,
-    laid out once here), owned by this value. Pass `value()` as the `cv` of a function call, or `Value(folds.value())`
-    to a constructor's `cv`; keep this value alive past the call (the core reads the splitter during it; a
-    construction clones it at once)."""
+    """EXPLICIT CROSS-VALIDATION FOLDS, a `cv` given as (train, test) row-index pairs counted from 0, as the core's
+    `_IterableCV` splitter made BY NAME, owned by this value. Lane adapters-thin (rows 7, 8): the folds are laid out as
+    any nested value (`TreeValue`: a list of (train, test) tuples, each side a list of ints) and the core reads the
+    folds from it (core/member_param_tree.mojo `tree_fold_words`, the C entry's reading; a pair of other than two sides
+    refused in scikit-learn's words): no folds words here. Pass `value()` as the `cv` of a function call, or
+    `Value(folds.value())` to a constructor's `cv`; keep this value alive past the call."""
 
     var member: Member
 
     def __init__(out self, trains: List[List[Int]], tests: List[List[Int]]) raises:
-        if len(trains) == 0 or len(trains) != len(tests):
-            raise Error("ValueError: each explicit fold must contain exactly train and test indices")
-        var count = 1 + 2 * len(trains)
+        var tree = TreeValue()
+        tree.list(len(trains))
         for k in range(len(trains)):  # driver-loop: over the folds (a handful)
-            count += len(trains[k]) + len(tests[k])
-        var words = List[Float64](capacity=count)
-        words.append(Float64(len(trains)))
-        for k in range(len(trains)):  # driver-loop: over the folds
-            words.append(Float64(len(trains[k])))
-        for k in range(len(tests)):  # driver-loop: over the folds
-            words.append(Float64(len(tests[k])))
-        for k in range(len(trains)):  # driver-loop: over the folds (each side's rows copied once)
-            for j in range(len(trains[k])):
-                words.append(Float64(trains[k][j]))
-        for k in range(len(tests)):  # driver-loop: over the folds
-            for j in range(len(tests[k])):
-                words.append(Float64(tests[k][j]))
+            tree.tuple(2 if k < len(tests) else 1)
+            tree.list(len(trains[k]))
+            for j in range(len(trains[k])):  # small-loop(one side's row indices, one node each)
+                tree.integer(trains[k][j])
+            if k < len(tests):
+                tree.list(len(tests[k]))
+                for j in range(len(tests[k])):  # small-loop(one side's row indices)
+                    tree.integer(tests[k][j])
+        var words = tree_fold_words(tree.value(), False)
+        if len(words) == 0:
+            raise Error("ValueError: each explicit fold must contain exactly train and test indices")
         var keys: List[String] = ["cv"]
         var values = List[SchemaValue]()
         values.append(named_numbers(words))
@@ -2115,42 +2275,8 @@ def apply_float32(mut member: Member, operation: Int, x: List[Float32], rows: In
     return out^
 
 
-def split_columns_float32(whole: List[Float32], rows: Int, counts: List[Int], name: String) raises -> List[List[Float32]]:
-    """Lane adapter-split-key (tools/ops/adapter_templates/plan.py SPLIT rule): a split method's row-major
-    rows x (k_1 + ... + k_t) answer as one row-major rows x k_j List per output, k_j the core's counts
-    (`Member.split_counts` of attribute `name`); no counts (a one-output fit) give one part, the whole answer. Counts that
-    do not cover the answer's columns are refused in words. Offsets only; a flat List has no column view, so each part
-    is one copy of its columns (the answer is copied once in all)."""
-    return _split_columns[DType.float32](whole, rows, counts, name)
-
-
-def split_columns_float64(whole: List[Float64], rows: Int, counts: List[Int], name: String) raises -> List[List[Float64]]:
-    """`split_columns_float32` of a float64 answer."""
-    return _split_columns[DType.float64](whole, rows, counts, name)
-
-
-def _split_columns[D: DType](whole: List[Scalar[D]], rows: Int, counts: List[Int], name: String) raises -> List[List[Scalar[D]]]:
-    var parts = List[List[Scalar[D]]]()
-    if len(counts) == 0:
-        parts.append(whole.copy())
-        return parts^
-    var total = 0
-    for j in range(len(counts)):  # small-loop(the fit's outputs)
-        total += counts[j]
-    var cols = len(whole) // rows if rows > 0 else total
-    if total != cols or (rows > 0 and cols * rows != len(whole)):
-        raise Error("RuntimeError: mojolearn: the per-output counts of " + name + " cover " + String(total)
-            + " of the answer's " + String(cols) + " columns")
-    var at = 0
-    for j in range(len(counts)):  # driver-loop: over the fit's outputs
-        var k = counts[j]
-        var part = List[Scalar[D]](capacity=rows * k)
-        for i in range(rows):  # small-loop(the rows of one output's columns, one copy)
-            for c in range(k):  # small-loop(one row's columns of this output)
-                part.append(whole[i * total + at + c])
-        parts.append(part^)
-        at += k
-    return parts^
+# (Deleted, lane adapters-thin K2: split_columns_float32 / _float64 / _split_columns, the per-output cut of a list-form
+# answer. The core cuts it: `Member.list_outputs` and `NamedOutputs.list_f32` / `list_f64`.)
 
 
 def apply_float64(mut member: Member, operation: Int, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:

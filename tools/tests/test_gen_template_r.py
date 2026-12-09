@@ -133,7 +133,8 @@ def test_result_object_nested_and_call_protocol():
     files = render(manifest([estimator(methods=[stl_fit, nested, call])]))
     text = files["r/mojolearn/R/estimators_generated.R"]
     assert 'result_object = c("observed", "trend"), result_class = "DecomposeResult"' in text
-    assert "nested = TRUE" in text
+    # (lane adapters-thin K6: no "nested" mark: the core answers a nested_result RESULT with dotted names)
+    assert "nested = TRUE" not in text
     assert '`$.mojolearn_est` <- function(x, name) .ml_dollar(x, name, "__call__")' in text
     assert 'S3method("$", mojolearn_est)' in files["r/mojolearn/NAMESPACE"]
 
@@ -168,48 +169,12 @@ def test_function_lists_positions_out_and_part_of():
     assert "signal$stack <- function(arrays, ..., axis = 0)" in text
 
 
-def test_function_cases_new_forms_never_raise():
-    f = {"path": "f.g", "module": "f", "name": "g", "doc": "G.", "signature": [], "arrays": [], "params": [],
-         "outputs": [{"name": "y", "kind": "array"}]}
-    cases = [{"source": "rank3", "values": [{"key": "names", "kind": "texts", "texts": ["a", "b"]},
-                                            {"key": "idx", "kind": "integers", "integers": [1, 2]}],
-              "arrays": [{"key": "x", "dtype": "F64", "rows": 2, "cols": 4, "shape": [2, 2, 2],
-                          "data": [1, 2, 3, 4, 5, 6, 7, 8]},
-                         {"key": "z", "dtype": "C64", "rows": 2, "cols": 0, "data": [1, 0, 2, 1]},
-                         {"key": "x", "dtype": "U8", "rows": 2, "cols": 0, "data": [1, 2]}],
-              "expect": [{"name": "y.a", "values": [], "tolerance": 0, "text": "abc", "dtype": "C64"}]},
-             {"source": "bf16", "arrays": [{"key": "x", "dtype": "BF16", "rows": 1, "cols": 0, "data": [1]}]},
-             {"source": "bad", "values": [{"key": "k", "kind": "texts", "texts": "notalist"}]}]
-    doc = {"schema_hash": 7, "functions": [{"function": "f.g", "unknown_keyword": "u", "cases": cases}]}
-    text = render(manifest([estimator()], functions=[f]), function_conformance=doc)[
-        "r/mojolearn/tests/testthat/helper-function_conformance_generated.R"]
-    assert "aperm(array(c(" in text and "dim = c(2L, 2L, 2L)), c(3L, 2L, 1L))" in text
-    assert 'complex(real = c(0x1.0000000000000p+0, 0x1.0000000000000p+1), imaginary = c(0, 0x1.0000000000000p+0))' \
-        in text
-    assert 'mojolearn_dtype = "C64"' in text and "as.raw(c(1L, 2L))" in text
-    assert '"names" = c("a", "b")' in text and '"idx" = c(1L, 2L)' in text
-    assert 'text = "abc", dtype = "C64"' in text
-    assert "R cannot pass the array x of dtype BF16" in text
-    assert 'skip = "R cannot pass the value k' in text
-
-
-def test_member_conformance_new_fields_and_fixtures():
-    conf = {"schema_hash": 7,
-            "fixture": {"rows": 1, "cols": 1, "x": [0.0], "y": [0.0], "y_codes": [0]},
-            "fixtures": {"shared": {"rows": 1, "cols": 1, "x": [0.0], "y": [0.0], "y_codes": [0]},
-                         "series_times": {"rows": 2, "cols": 1, "x": [0.0, 1.0], "times": [1, 2]},
-                         "records": {"data": [[1, 2]]}},
-            "estimators": [{"name": "Est", "fixture": "shared", "construct": [], "unknown_keyword": "u",
-                            "labels": False, "targets": 0, "fit_form": 3, "before_fit": "PARTIAL_FIT",
-                            "fit_keywords": [{"param": "n_iter", "kind": "int", "value": 2}]},
-                           {"name": "Bad", "fixture": "shared", "construct": [], "unknown_keyword": "u",
-                            "fit_keywords": [{"param": "k", "kind": "array", "value": [[[1]]]}]}]}
-    man = manifest([estimator(), estimator(name="Bad")])
-    text = render(man, conformance=conf)["r/mojolearn/tests/testthat/helper-conformance_generated.R"]
-    assert "fit_keywords = list(n_iter = 2L), before_fit = \"PARTIAL_FIT\"" in text
-    assert "fit_form = 3," in text
-    assert "times = c(1L, 2L)" in text and "records = list(rows = 0L" in text
-    assert '"Bad" = "R cannot pass the fit keyword k' in text
+def test_no_generated_conformance_helpers():
+    # lane adapters-thin (Layer 3): tests/testthat/helper-conformance_cases.R reads src/capi/tests/conformance.cases;
+    # no case helper is generated
+    files = render(manifest([estimator()]))
+    assert not any("conformance_generated" in name for name in files)
+    assert not hasattr(r_template, "conformance_r") and not hasattr(r_template, "function_conformance_r")
 
 
 def test_never_raises_on_sparse_manifest():

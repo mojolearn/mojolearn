@@ -67,6 +67,9 @@ C_OUT = SRC / "capi" / "mojolearn_functions.h"
 CONFORMANCE_OUT = SRC / "capi" / "tests" / "function_conformance.json"
 CASES_DIR = SRC / "capi" / "tests"
 CASES_OUT = SRC / "capi" / "tests" / "function_conformance.h"
+# lane adapters-thin (Layer 3): the one line-format case file, and the member cases it is written from
+LINE_CASES_OUT = SRC / "capi" / "tests" / "conformance.cases"
+MEMBER_CONFORMANCE = SRC / "capi" / "tests" / "conformance.json"
 
 # ---- RULE ZERO: the allow-lists (spec 4.3 with F0's call layout)
 
@@ -397,6 +400,18 @@ CASE_C_TYPES = {"F32": ("float", "%rf"), "F64": ("double", "%r"), "I32": ("int32
                 "BOOL": ("uint8_t", "%d")}
 #: the MOJOLEARN_DTYPE_ code of a case dtype (the generated header writes the name; capi/mojolearn_core.h defines it)
 CASE_DTYPE_PARTS = {"C64": 2, "C128": 2}
+
+
+def cases_from_texts(member_json_text, function_json_text):
+    """tools/ops/conformance_cases.py `cases_from_texts` (lane adapters-thin, Layer 3), loaded beside this file."""
+    found = sys.modules.get("conformance_cases")
+    if found is None:
+        spec = importlib.util.spec_from_file_location("conformance_cases",
+                                                      Path(__file__).resolve().parent / "conformance_cases.py")
+        found = importlib.util.module_from_spec(spec)
+        sys.modules["conformance_cases"] = found
+        spec.loader.exec_module(found)
+    return found.cases_from_texts(member_json_text, function_json_text)
 
 
 def member_schema():
@@ -2364,6 +2379,17 @@ def layout_lines(gen, i, f, abi, texts):
             out.append("    %s.dtype_follows = %d" % (v, [a["name"] for a in f["arrays"]].index(
                 o["dtype_follows"]["array"])))
             out.append("    %s.dtype_word = %d" % (v, o["dtype_follows"]["int"]))
+        # lane adapters-thin (rows 2, 20; THE CORE FORMS): an entry's "list" output ("<out>_<i>" fields) answered as
+        # "<out>.<i>" with "<out>" a LIST, and an output cut by its sizes output (FunctionOutputSpec.list_items /
+        # split_by / split_form / split_minus: core/function_call.mojo `_nest_outputs`)
+        if o.get("list") and o.get("entry"):
+            out.append("    %s.list_items = True" % v)
+        if isinstance(o.get("split_by"), str) and o["split_by"] in names:
+            out.append("    %s.split_by = %d" % (v, names.index(o["split_by"])))
+            ends = o.get("split_ends")
+            out.append("    %s.split_form = %d" % (v, 2 if ends == "offsets" else (1 if ends else 0)))
+            if o.get("split_minus"):
+                out.append("    %s.split_minus = %d" % (v, int(o["split_minus"])))
         for j, n in enumerate(o.get("notices", [])):
             # audit-p3-f1b ONE LIST row 2 (W2-CORE's FunctionOutputSpec notice_bits / notice_categories / notice_texts)
             out.append("    %s.notice_bits.append(%d)" % (v, n["bit"]))
@@ -2388,6 +2414,9 @@ def layout_lines(gen, i, f, abi, texts):
         if o.get("hidden"):
             out.append("    %s.hidden = True" % v)
         out.append("    lay.outputs.append(%s^)" % v)
+    if any((o.get("list") and o.get("entry")) or isinstance(o.get("split_by"), str)
+           or ("per_item" in o and not per_item_of_output(f, o)) for o in f["outputs"]):
+        out.append("    lay.nested_outputs = True")  # lane adapters-thin: `_nest_outputs` runs for this function only
     if f.get("result_object"):
         out.append("    lay.result_object = True")
     out += ["    lay.devices = %d" % gen.mask_of(f["devices"], gen.DEVICE_BITS),
@@ -2644,6 +2673,7 @@ def load_cases(gen, functions):
     """Every case of capi/tests/function_conformance_<lane>.json (F0 SHARED NEEDS "R2"), rule zero applied: [(file,
     case)] in file order. A case names a function of the schema; its arrays and values are the call's."""
     paths = {f["_path"] for f in functions}
+    by_path = {f["_path"]: f for f in functions}  # lane adapters-thin: `nested_expect` reads the function's outputs
     out = []
     # (lane wire-gen, p1a W4: capi/tests/function_gpu_cases_<lane>.json, the same case form, every case "column":
     # "gpu": a GPU library replays it, a CPU library skips it, counted)
@@ -2666,8 +2696,52 @@ def load_cases(gen, functions):
                 # lane wire6: the case's own GPU word kept (was overwritten with "gpu", losing gpu_identical)
                 c = dict(c, column=c.get("column", "gpu"))
             if check_case(gen, c, w, paths):
-                out.append((path.name, c))
+                out.append((path.name, nested_expect(by_path.get(c.get("function")), c)))
     return out
+
+
+def nested_expect(f, c):
+    """lane adapters-thin (rows 2, 20; core/function_call.mojo `_nest_outputs`): a case's expectations named as the core
+    now answers its RESULT: an output cut by "split_by" expected as its parts "<out>.<j>" (the stated flat values cut by
+    the sizes expectation, lengths / ends / offsets, less split_minus) with the sizes output's expectation dropped; an
+    unnamed ARRAY LIST's per-item "<list>_<out>_<i>" and an entry list's "<out>_<i>" expected as "<out>.<i>". The lane
+    files keep Python's flat words (their source); this is the layout the runners read. Layout only."""
+    if f is None or not c.get("expect"):
+        return c
+    outs = {o["name"]: o for o in f.get("outputs") or [] if isinstance(o, dict)}
+    lists = {a["name"] for a in f.get("arrays") or [] if isinstance(a, dict) and a.get("list") and not a.get("named")}
+    per_item = {o["name"]: o["per_item"] for o in outs.values() if o.get("per_item") in lists}
+    entry_lists = {n for n, o in outs.items() if o.get("list") and o.get("entry")}
+    by_name = {x.get("name"): x for x in c["expect"] if isinstance(x, dict)}
+    dropped, expect = set(), []
+    for x in c["expect"]:
+        name = x.get("name", "") if isinstance(x, dict) else ""
+        o = outs.get(name)
+        sizes = by_name.get(o.get("split_by")) if o is not None and isinstance(o.get("split_by"), str) else None
+        if sizes is not None and "values" in x:
+            marks = [int(v) for v in sizes.get("values") or []]
+            ends = o.get("split_ends")
+            if ends == "offsets":
+                marks = marks[1:]
+            at, part = 0, 0
+            for m in marks:
+                n = (m - at) if ends else (m - int(o.get("split_minus") or 0))
+                expect.append(dict(x, name="%s.%d" % (name, part), values=list(x["values"][at:at + n])))
+                at += n
+                part += 1
+            dropped.add(o["split_by"])
+            continue
+        renamed = name
+        for out_name, lst in per_item.items():
+            prefix = "%s_%s_" % (lst, out_name)
+            if name.startswith(prefix) and name[len(prefix):].isdigit():
+                renamed = "%s.%s" % (out_name, name[len(prefix):])
+        for out_name in entry_lists:
+            prefix = out_name + "_"
+            if name.startswith(prefix) and name[len(prefix):].isdigit():
+                renamed = "%s.%s" % (out_name, name[len(prefix):])
+        expect.append(dict(x, name=renamed) if renamed != name else x)
+    return dict(c, expect=[x for x in expect if not (isinstance(x, dict) and x.get("name") in dropped)])
 
 
 def load_estimator_cases(gen, functions, estimators=None):
@@ -3278,9 +3352,14 @@ def outputs_of(gen, functions, abi, digest, estimators=None):
     if gen._PROBLEMS:
         raise gen.SchemaError("%d rule-zero problems:\n" % len(gen._PROBLEMS) + "\n".join(
             "RULE ZERO " + x for x in gen._PROBLEMS))
-    return {MOJO_OUT: mojo_text(gen, functions, abi, digest), C_OUT: c_text(gen, functions, digest),
-            CONFORMANCE_OUT: conformance_text(gen, functions, digest, cases, estimator_cases),
-            CASES_OUT: cases_c_text(gen, cases, digest, estimator_cases)}
+    function_doc = conformance_text(gen, functions, digest, cases, estimator_cases)
+    out = {MOJO_OUT: mojo_text(gen, functions, abi, digest), C_OUT: c_text(gen, functions, digest),
+           CONFORMANCE_OUT: function_doc, CASES_OUT: cases_c_text(gen, cases, digest, estimator_cases)}
+    if MEMBER_CONFORMANCE.exists():
+        # lane adapters-thin (Layer 3): THE ONE CASE FILE every language's runner reads (tools/ops/conformance_cases.py),
+        # from gen_member_schema.py's conformance.json (run it first) and this generator's function cases
+        out[LINE_CASES_OUT] = cases_from_texts(MEMBER_CONFORMANCE.read_text(encoding="utf-8"), function_doc)
+    return out
 
 
 def main():

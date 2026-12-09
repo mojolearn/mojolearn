@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
-# Pkg.test() of the Julia adapter: replays the language-neutral conformance cases (capi/tests/conformance.json, as
-# Julia data in conformance_generated.jl, written by tools/ops/gen_adapters.py --lang julia), then the runtime's own
+# Pkg.test() of the Julia adapter: replays the language-neutral conformance cases (src/capi/tests/conformance.cases, the
+# one case file every language reads, MOJOLEARN_CASES to name another), then the runtime's own
 # cases (handle release, error text, the copy rule, attributes, parameters, save / restore, nested estimators).
 # Needs the core library: MOJOLEARN_LIB_DIR and MOJOLEARN_RUNTIME_LIB_DIR (see the README).
 #
@@ -14,7 +14,285 @@ using Test
 using Mojolearn
 using Mojolearn: Estimator, MojolearnError
 
-include("conformance_generated.jl")
+# ---- THE ONE CONFORMANCE CASE FILE (lane adapters-thin, Layer 3; tools/ops/conformance_cases.py writes it): every
+# record of src/capi/tests/conformance.cases (or the file MOJOLEARN_CASES names: the sabotage copy) read by the small
+# parser below and laid out as the Julia values the replay takes (FIXTURES, CASES, SKIPPED, NESTED_PARAMS, SPLIT_CASES,
+# FUNCTION_CASES). The skips are this runner's (the rules julia_template.py applied before: SKIP_RULES); the counts are
+# printed and checked against the file's header. (Deleted: test/conformance_generated.jl and its template emitters.)
+
+# The value of one record: its pre-order tokens (n, t, f, i<int>, d<float>, s<text>, a<n>, o<n> then k<key> / value)
+function _case_unescape(s::AbstractString)
+    occursin('\\', s) || return String(s)
+    io, i, b = IOBuffer(), 1, codeunits(s)
+    while i <= length(b)  # driver-loop: over one token's bytes
+        if b[i] == UInt8('\\') && i < length(b)
+            c = Char(b[i + 1])
+            if c == 'x'
+                write(io, parse(UInt8, String(b[i+2:i+3]); base = 16)); i += 4; continue
+            end
+            write(io, c == 't' ? '\t' : c == 'n' ? '\n' : c == 'r' ? '\r' : c); i += 2
+        else
+            write(io, b[i]); i += 1
+        end
+    end
+    return String(take!(io))
+end
+
+function _case_value(toks::Vector{SubString{String}}, at::Ref{Int})
+    t = toks[at[]]; at[] += 1
+    c, rest = t[1], SubString(t, 2)
+    c == 'n' && return nothing
+    c == 't' && return true
+    c == 'f' && return false
+    c == 'i' && return something(tryparse(Int64, rest), parse(BigInt, rest))
+    c == 'd' && return parse(Float64, rest)
+    c == 's' && return _case_unescape(rest)
+    if c == 'a'
+        return Any[_case_value(toks, at) for _ in 1:parse(Int, rest)]
+    elseif c == 'o'
+        d = Dict{String,Any}()
+        for _ in 1:parse(Int, rest)
+            k = toks[at[]]; at[] += 1
+            d[_case_unescape(SubString(k, 2))] = _case_value(toks, at)
+        end
+        return d
+    end
+    error("conformance.cases: the token $(repr(t)) is no value")
+end
+
+function _read_cases(path::AbstractString)
+    records = Dict{String,Vector{Any}}(k => Any[] for k in ("F", "E", "S", "V", "X"))
+    counts, hash = Dict{String,Int}(), Int64(0)
+    for line in eachline(path)  # driver-loop: over the file's records
+        isempty(line) && continue
+        if startswith(line, '#')
+            w = split(line)
+            length(w) >= 4 && w[2] == "count" && (counts[String(w[3])] = parse(Int, w[4]))
+            length(w) >= 3 && w[2] == "schema_hash" && (hash = parse(Int64, w[3]))
+            continue
+        end
+        toks = split(line, '\t')
+        push!(records[String(toks[1])], _case_value(toks, Ref(2)))
+    end
+    return records, counts, hash
+end
+
+const CASES_PATH = get(ENV, "MOJOLEARN_CASES",
+                       normpath(joinpath(@__DIR__, "..", "..", "..", "src", "capi", "tests", "conformance.cases")))
+const _RECORDS, _COUNTS, CONFORMANCE_SCHEMA_HASH = _read_cases(CASES_PATH)
+
+# THIS RUNNER'S SKIP RULES (each was a rule of julia_template.py's conformance emitters): the skip kinds of
+# gen_member_schema.py whose estimator has no case (WHOLE_SKIPS: c_pending / unrouted the core refuses by name, spec,
+# nested, own_smoke); an estimator Julia does not offer (julia_offered: no generated constructor); a value Julia cannot
+# pass as its kind (plan.stated_value through case_value: "LEFT"); a case array of a dtype with no Julia type (BF16)
+const WHOLE_SKIPS = ("c_pending", "unrouted", "spec", "nested", "own_smoke")
+const SKIPPED_COUNT = Ref(0)
+_served(name) = !occursin('.', name) && hasmethod(Estimator{Symbol(name)}, Tuple{})
+
+# a stated value as the Julia value of its kind (plan.stated_value: a text "3" of kind int is 3), or throws
+const _NUMBER_WORDS = Dict("inf" => Inf, "+inf" => Inf, "-inf" => -Inf, "nan" => NaN)
+function case_value(kind, value)
+    kind in ("None", "none") && return nothing
+    if kind == "int"
+        value isa Integer && !(value isa Bool) && return Int64(value)
+        value isa AbstractFloat && isfinite(value) && value == round(value) && return Int64(value)
+        value isa AbstractString && return parse(Int64, strip(value))
+    elseif kind == "float"
+        value isa Real && !(value isa Bool) && return Float64(value)
+        value isa AbstractString && return get(_NUMBER_WORDS, lowercase(strip(value)), nothing) !== nothing ?
+                                           _NUMBER_WORDS[lowercase(strip(value))] : parse(Float64, strip(value))
+    elseif kind == "bool"
+        value isa Bool && return value
+        value isa Real && value in (0, 1) && return value == 1
+        value isa AbstractString && lowercase(strip(value)) in ("true", "1", "yes", "false", "0", "no") &&
+            return lowercase(strip(value)) in ("true", "1", "yes")
+    elseif kind == "str"
+        value isa AbstractString && return String(value)
+    elseif kind == "numbers"
+        value isa AbstractVector && return Tuple(Float64(x) for x in value)
+    elseif kind == "texts"
+        value isa AbstractVector && return String[x for x in value]
+    elseif kind == "integers"
+        value isa AbstractVector && return Int64[x for x in value]
+    elseif kind == "array" && value isa AbstractVector
+        if !isempty(value) && value[1] isa AbstractVector
+            rows, width = length(value), length(value[1])
+            return permutedims(reshape(Float64[x for row in value for x in row], width, rows))
+        end
+        return Float64[x for x in value]
+    end
+    error("the stated value $(repr(value)) is no $kind")
+end
+named_values(list) = Pair{Symbol,Any}[Symbol(c["param"]) => case_value(c["kind"], get(c, "value", nothing))
+                                      for c in (list === nothing ? Any[] : list)]
+
+# a fixture as the NamedTuple the replay reads (rows, cols, row-major x, y, y_codes; any other field as read)
+function _fixture(fx)
+    base = (rows = Int(get(fx, "rows", 0)), cols = Int(get(fx, "cols", 0)), x = Float64[v for v in get(fx, "x", Any[])],
+            y = Float64[v for v in get(fx, "y", Any[])], y_codes = Int32[v for v in get(fx, "y_codes", Any[])])
+    extra = [Symbol(k) => (v isa AbstractVector && all(e -> e isa Real, v) ? [e for e in v] : v)
+             for (k, v) in fx if !(k in ("rows", "cols", "x", "y", "y_codes"))]
+    return merge(base, (; extra...))
+end
+
+const FIXTURES = Dict{String,Any}(k => _fixture(v) for (k, v) in only(_RECORDS["F"]))
+const SKIPPED = Pair{String,String}[]
+const CASES = Any[]
+for e in _RECORDS["E"]  # driver-loop: over the estimator records (once, at load)
+    name = e["name"]
+    skip_kind = get(e, "skip", nothing)
+    if skip_kind !== nothing && skip_kind in WHOLE_SKIPS
+        push!(SKIPPED, name => skip_kind); continue
+    end
+    if !_served(name)
+        push!(SKIPPED, name => "not offered in Julia (see estimators_generated.jl)"); continue
+    end
+    construct, keywords = try
+        named_values(get(e, "construct", Any[])), named_values(get(e, "fit_keywords", nothing))
+    catch why
+        push!(SKIPPED, name => "LEFT: a construct or fit keyword value Julia cannot pass: $(sprint(showerror, why))")
+        continue
+    end
+    r = get(e, "refusal", nothing)
+    value = nothing
+    if r !== nothing
+        try
+            value = case_value(r["kind"], get(r, "value", nothing))
+        catch
+            r = nothing  # (a refusal value Julia cannot pass: the case replays without it, as the template's LEFT)
+        end
+    end
+    dev, md = get(e, "device", nothing), get(e, "mode", nothing)
+    push!(CASES, (estimator = name, fixture = get(e, "fixture", "shared"),
+                  param = r === nothing ? nothing : r["param"], value = value,
+                  stage = r === nothing ? nothing : get(r, "stage", ""), text = r === nothing ? nothing : get(r, "text", ""),
+                  construct = construct, fit_keywords = keywords, before_fit = get(e, "before_fit", nothing),
+                  unknown_keyword = get(e, "unknown_keyword", ""), labels = get(e, "labels", false) === true,
+                  targets = Int(get(e, "targets", 0)), digest = get(e, "digest", false) === true,
+                  fit_form = get(e, "fit_form", "xy"), gpu_only = get(e, "gpu_only", false) === true,
+                  device = dev === nothing ? nothing : (param = dev["param"], stage = dev["stage"],
+                                                        on_cpu = dev["on_cpu"]["text"], on_gpu = dev["on_gpu"]["text"]),
+                  mode = md === nothing ? nothing : (param = md["param"], stage = md["stage"],
+                                                     on_fast = md["on_fast"]["text"])))
+end
+SKIPPED_COUNT[] += length(SKIPPED)
+
+# the estimators with a nested-estimator parameter (pass 3, spec 3.3): the runtime's handle path is replayed on them
+const NESTED_PARAMS = Tuple{String,String}[(c.estimator, p) for c in CASES
+                                           for (p, r) in Mojolearn._readings(Estimator{Symbol(c.estimator)})
+                                           if r in ("estimator", "estimator_list")]
+
+# capi/tests/conformance.json "split_outputs" (THE LIST FORM's cases): x and y row-major as stated
+const SPLIT_CASES = Any[]
+for c in _RECORDS["S"]
+    nested = get(c, "nested", nothing)
+    if !_served(c["estimator"]) || (nested !== nothing && !_served(nested["estimator"]))
+        SKIPPED_COUNT[] += 1; continue
+    end
+    push!(SPLIT_CASES, (estimator = c["estimator"], method = c["method"], rows = Int(c["rows"]), cols = Int(c["cols"]),
+                        outputs = Int(c["outputs"]), counts = Int64[k for k in c["counts"]],
+                        nested = nested === nothing ? nothing : (nested["param"], nested["estimator"]),
+                        whole = get(c, "whole", true) === true, x = Float64[v for v in c["x"]],
+                        y = Float64[v for v in c["y"]]))
+end
+
+# a function case's array (row-major data, rank by "shape") as the Julia array the runtime passes
+const CASE_ARRAY_TYPES = Dict("F32" => Float32, "F64" => Float64, "I32" => Int32, "I64" => Int64, "U8" => UInt8,
+                              "U32" => UInt32, "I8" => Int8)
+function case_array(a)
+    dtype, d = a["dtype"], get(a, "data", Any[])
+    if dtype == "TEXT"
+        return String[x for x in d]
+    elseif dtype in ("C64", "C128")
+        T = dtype == "C64" ? ComplexF32 : ComplexF64
+        data = T[complex(case_value("float", d[i]), case_value("float", d[i+1])) for i in 1:2:length(d)]
+    else
+        T = get(CASE_ARRAY_TYPES, dtype, nothing)
+        T === nothing && error("a case array of dtype $dtype has no Julia form")
+        data = T[T <: Integer ? T(x) : T(case_value("float", x)) for x in d]
+    end
+    shape = get(a, "shape", nothing)
+    if shape isa AbstractVector && !(length(shape) in (1, 2))
+        isempty(shape) && return fill(data[1])
+        return PermutedDimsArray(reshape(data, reverse(Int.(shape))...), Tuple(length(shape):-1:1))
+    end
+    rows, cols = shape isa AbstractVector && length(shape) == 2 ? (shape[1], shape[2]) :
+                 (get(a, "rows", 0), get(a, "cols", 0))
+    return cols == 0 ? data : permutedims(reshape(data, Int(cols), Int(rows)))
+end
+function case_arrays(arrays)
+    order, items = String[], Dict{String,Vector{Any}}()
+    for a in arrays
+        haskey(items, a["key"]) || (push!(order, a["key"]); items[a["key"]] = Any[])
+        push!(items[a["key"]], case_array(a))
+    end
+    return Pair{Symbol,Any}[Symbol(k) => (length(items[k]) == 1 ? items[k][1] : items[k]) for k in order]
+end
+function case_named(v)
+    kind = v["kind"]
+    kind == "numbers" && return Symbol(v["key"]) => Tuple(Float64(x) for x in get(v, "tuple", Any[]))
+    field = Dict("int" => "integer", "float" => "number", "bool" => "integer", "str" => "text", "texts" => "texts",
+                 "integers" => "integers")
+    haskey(field, kind) || kind == "None" || error("a case value of kind $kind has no Julia form")
+    raw = kind == "None" ? nothing : get(v, field[kind], nothing)
+    raw === nothing && kind in ("int", "bool") && (raw = get(v, "number", 0))
+    raw === nothing && kind in ("float", "str") && (raw = kind == "float" ? 0.0 : "")
+    return Symbol(v["key"]) => case_value(kind, raw)
+end
+function function_case(c, positions)
+    expect = Any[]
+    for x in get(c, "expect", Any[])
+        # an output of positions is expected 1-based (plan.expected_values: Julia sends base 1, the core adds it)
+        vals = Float64[case_value("float", v) + (x["name"] in positions ? 1 : 0) for v in get(x, "values", Any[])]
+        nt = (name = x["name"], values = vals, tolerance = Float64(get(x, "tolerance", 0)))
+        get(x, "text", nothing) isa AbstractString && (nt = merge(nt, (text = x["text"],)))
+        get(x, "dtype", nothing) isa AbstractString && (nt = merge(nt, (dtype = x["dtype"],)))
+        get(x, "shape", nothing) isa AbstractVector && (nt = merge(nt, (shape = Int64[n for n in x["shape"]],)))
+        push!(expect, nt)
+    end
+    return (source = get(c, "source", ""), values = Pair{Symbol,Any}[case_named(v) for v in get(c, "values", Any[])],
+            arrays = case_arrays(get(c, "arrays", Any[])), expect = expect,
+            refusal = get(c, "refusal", nothing) isa AbstractString ? c["refusal"] : nothing)
+end
+const FUNCTION_CASES = Any[]
+for f in _RECORDS["X"]
+    path = f["function"]
+    fskip = get(f, "skip", nothing)
+    slot_i = findfirst(s -> s.path == path, Mojolearn._FUNCTIONS)
+    positions = slot_i === nothing ? String[] : Mojolearn._FUNCTIONS[slot_i].positions
+    cases, refusal = Any[], nothing
+    if fskip === nothing
+        for c in get(f, "cases", Any[])
+            try
+                push!(cases, function_case(c, positions))
+            catch why
+                SKIPPED_COUNT[] += 1  # (a case Julia cannot express: the template's LEFT line)
+                @info "function case left" path get(c, "source", "") why = sprint(showerror, why)
+            end
+        end
+        r = get(f, "refusal", nothing)
+        if r !== nothing
+            try
+                refusal = (param = r["param"], value = case_value(r["kind"], get(r, "value", nothing)),
+                           stage = get(r, "stage", ""), text = r["text"])
+            catch
+                SKIPPED_COUNT[] += 1
+            end
+        end
+    end
+    push!(FUNCTION_CASES, (path = path, skip = fskip, owes_case = get(f, "owes_case", false) === true,
+                           twice = get(f, "twice", true) !== false, unknown_keyword = get(f, "unknown_keyword", nothing),
+                           refusal = refusal, cases = cases))
+end
+
+@testset "the case file: every record read, the counts as its header states" begin
+    for k in ("F", "E", "S", "V", "X")
+        println("cases $k $(length(_RECORDS[k]))")
+        @test length(_RECORDS[k]) == get(_COUNTS, k, -1)
+    end
+    println("skipped $(SKIPPED_COUNT[])")
+    @test length(CASES) + length(SKIPPED) == length(_RECORDS["E"])
+end
 
 const COLUMN = mojolearn_column()
 
@@ -832,17 +1110,19 @@ same_bits(a::Float64, b::Float64) = reinterpret(UInt64, a) == reinterpret(UInt64
     v = Mojolearn._Named()
     Mojolearn._pack!(v, "a", [1.0, 2.0], "")
     Mojolearn._pack!(v, "b", [1.0, 2.0], "")
-    lent = Mojolearn._lend!(v, ("a",))
-    @test haskey(lent, "a") && !haskey(lent, "b")
-    _, structure, items = Mojolearn._digest_parts(Any[nothing, true, 3, "ab", UInt8[0x00, 0x01], 1.0,
-                                                       Dict("k" => Int32[1, 2])])
-    @test structure == "l7;NTi3;s6162;b0001;f3ff0000000000000d1;s6b;a0;" && length(items) == 1
-    @test Mojolearn._digest_parts(Float64[1, 2])[1] !== nothing
-    # ABI 14 (core-admission row 10): an object is the record node with every field; a Bool array an `a` item
-    _, s2, items2 = Mojolearn._digest_parts(DigestRecord("C", ["n" => 1]))
-    @test s2 == "r43;1;s6e;i1;" && isempty(items2)
-    _, s3, items3 = Mojolearn._digest_parts(Any[Bool[1, 0]])
-    @test s3 == "l1;a0;" && items3[1] isa Vector{Bool}
+    # (lane adapters-thin K7 row 9: every construction ARRAY is lent, whatever its size; the core decides)
+    lent = Mojolearn._lend!(v)
+    @test haskey(lent, "a") && haskey(lent, "b")
+    # lane adapters-thin K5: digest(value) is ONE TREE with the leaf kinds, its arrays the items list
+    t, items = Mojolearn._Named(), Any[]
+    Mojolearn._pack_tree!(t, "value", Any[nothing, true, 3, "ab", UInt8[0x00, 0x01], 1.0, Dict("k" => Int32[1, 2]),
+                                       DigestRecord("C", ["n" => 1]), Bool[1, 0]]; arrays = items, leaves = true)
+    kinds = [w & 255 for w in t.handles[end][1:2:end]]
+    @test kinds == [Mojolearn._TREE_LIST, Mojolearn._VALUE.None, Mojolearn._VALUE.bool, Mojolearn._VALUE.int,
+                    Mojolearn._VALUE.str, Mojolearn._TREE_BYTES, Mojolearn._VALUE.float, Mojolearn._TREE_DICT,
+                    Mojolearn._VALUE.str, Mojolearn._TREE_ARRAY, Mojolearn._TREE_RECORD, Mojolearn._VALUE.str,
+                    Mojolearn._VALUE.int, Mojolearn._TREE_ARRAY]
+    @test length(items) == 2 && items[2] isa Vector{Bool}
     p = Float32[0.5, -1.0, 0.25]
     g = Float32[0.25, 0.5, -0.5]
     opt = SGD([p]; lr = 0.5)
@@ -934,16 +1214,17 @@ end
     end  # cd
 end
 
-@testset "explicit folds: (train, test) pairs travel as THE FOLDS WORDS, rows as given, marked BASE1" begin
+@testset "explicit folds: (train, test) pairs travel as ONE TREE, rows as given, marked BASE1" begin
+    # lane adapters-thin K7 rows 7, 8: the core recognises explicit folds in a TREE (no folds detection or words here)
     v = Mojolearn._Named()
     folds = [([1, 2, 3], [4]), ([2, 3, 4], [1])]
-    @test Mojolearn._is_fold_pairs(folds)
-    @test !Mojolearn._is_fold_pairs([[1, 2], [3, 4]])          # a list of index lists is not a list of folds
-    @test !Mojolearn._is_fold_pairs([(1.0, 2.0)])
     Mojolearn._pack!(v, "cv", folds, "")
-    @test v.kinds[end] == Mojolearn._VALUE_FOLD_PAIRS | Mojolearn._VALUE_BASE1
-    @test v.tuples[end] == Int64[2, 3, 3, 1, 1, 1, 2, 3, 2, 3, 4, 4, 1]   # (no shift here: the core's)
-    @test v.integers[end] == 13
+    @test v.kinds[end] == Mojolearn._VALUE_TREE | Mojolearn._VALUE_BASE1
+    words = v.handles[end]
+    # LIST of 2, a TUPLE of 2, a LIST of 3 INT nodes, a LIST of 1, ...: rows as given (no shift here: the core's)
+    @test words[1] == Mojolearn._TREE_LIST | (2 << 8) && words[3] == Mojolearn._TREE_TUPLE | (2 << 8)
+    @test words[5] == Mojolearn._TREE_LIST | (3 << 8) && words[8] == 1 && words[12] == 3
+    @test v.integers[end] == 15
 end
 
 @testset "a described float32 array of a construction is lent and pinned with its descriptor" begin
@@ -1048,7 +1329,7 @@ end
 # lane adapter-split-key: a fit on rows x outputs labels answers a split method (split_by_attribute) as one (n, k_j)
 # view per output, k_j the core's counts; one output answers the whole (n, k) matrix
 @testset "split outputs: one (n, k_j) array per output (split_by_attribute)" begin
-    for case in (isdefined(@__MODULE__, :SPLIT_CASES) ? SPLIT_CASES : Any[])
+    for case in SPLIT_CASES
         X = permutedims(reshape(case.x, case.cols, case.rows))
         Y = permutedims(reshape(case.y, case.outputs, case.rows))
         method = getfield(Mojolearn, Symbol(case.method))

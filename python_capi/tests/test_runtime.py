@@ -752,18 +752,22 @@ def test_lent_buffers_outlive_a_nested_estimators_set_params():
 
 
 def test_the_digest_encoder_writes_the_cores_structure_text():
-    text, items, whole = rt._digest_parts([None, True, 3, "ab", b"\x00\x01", 1.0, {"k": np.asarray([1, 2], np.int32)}])
-    assert whole is None and text == "l7;NTi3;s6162;b0001;f3ff0000000000000d1;s6b;a0;" and len(items) == 1
-    assert rt._digest_parts(np.asarray([1.0, 2.0]))[2] is not None
-    # ABI 14 (core-admission W-ADM4): an object is the record node with EVERY field; a bool array is `a<k>;` as it is
+    # lane adapters-thin (row 6): the value is ONE TREE (the core writes the structure text from it); its nodes' kinds
+    # in pre-order, the bytes as hex text, an array an item by index
+    tree, items, whole = rt._digest_tree([None, True, 3, "ab", b"\x00\x01", 1.0, {"k": np.asarray([1, 2], np.int32)}])
+    kinds = [w & 255 for w in tree.words[0::2]]
+    assert whole is None and len(items) == 1 and tree.texts[5] == b"0001"
+    assert kinds == [20, 4, 2, 0, 3, rt._TREE_BYTES, 1, 22, 3, 23]
+    assert rt._digest_tree(np.asarray([1.0, 2.0]))[2] is not None
+    # ABI 14 (core-admission W-ADM4): an object is the record node with EVERY field; a bool array is an item as it is
 
     class Box:
         def __init__(self):
             self.mask = np.asarray([True, False])
             self._private = 1
 
-    text, items, _whole = rt._digest_parts(Box())
-    assert text == "r426f78;2;s6d61736b;a0;s5f70726976617465;i1;" and items[0].dtype == np.bool_
+    tree, items, _whole = rt._digest_tree(Box())
+    assert tree.words[0] == rt._TREE_RECORD | (2 << 8) and tree.texts[0] == b"Box" and items[0].dtype == np.bool_
 
 
 def test_a_flat_dict_nests_and_flattens_back():

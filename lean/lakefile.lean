@@ -3,7 +3,8 @@ SPDX-License-Identifier: Apache-2.0
 
 The Lake package of the Lean 4 adapter of Mojolearn (lane lean4, 2026-12-07; lean/README.md).
 
-    python3 tools/ops/gen_adapters.py --lang lean     writes Mojolearn/Generated/ and Tests/ConformanceGenerated.lean
+    python3 tools/ops/gen_adapters.py --lang lean     writes Mojolearn/Generated/ (the tests read the one case file,
+                                                      ../src/capi/tests/conformance.cases)
     lake build                                        the library and the C shim (c/mojolearn_lean.c)
     MOJOLEARN_LIB_DIR=... lake test                   the tests (Tests/Main.lean); `lake test -- --shard i/n`
 

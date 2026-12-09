@@ -138,8 +138,8 @@ octave --no-gui --eval "addpath('matlab/mojolearn/tests'); exit(run_tests())"
 matlab -batch "addpath('matlab/mojolearn/tests'); exit(run_tests())"
 ```
 
-`run_tests` runs the runtime tests and replays the generated conformance cases of every estimator and function
-(`tests/conformance_generated.m`, `tests/function_conformance_generated.m`), and prints
+`run_tests` runs the runtime tests and replays the conformance cases of every estimator and function from the one case
+file every language reads (`src/capi/tests/conformance.cases`; `MOJOLEARN_CASES` names another), and prints
 `MATLAB tests: passed N failed M skipped K`. The cases are independent: `run_tests('--shard', 'i/n')` runs shard `i` of
 `n`, so the cases split across processes. The cross-language identity runner is `tests/xlang_identity/matlab/run_cases.m`
 (`tools/ops/xlang_identity.py run --langs matlab`).

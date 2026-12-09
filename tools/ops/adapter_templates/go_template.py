@@ -105,7 +105,7 @@ RUNTIME_NAMES = {
     "replayFunctionCase", "textLabels", "expectOwnRefusal", "fitted3",
     # ABI 11 (lane W2-GEN T-GM)
     "runtimeABI", "valueOptions", "lendable", "lentValue", "lend", "unpinAll", "estimatorClass", "wrapClass",
-    "typed", "callTuple", "callKeep", "resultReserved", "resultNames", "appendList", "appendNamed", "rankAsGiven",
+    "typed", "callTuple", "callKeep", "resultNames", "appendList", "appendNamed", "rankAsGiven",
     "outputNames", "outputAs", "estimatorWrapper",
     # audit-w2-gen (runtime.go, conformance_test.go)
     "Callable", "categoryName", "resultNotices", "withNotices", "pinLent", "inheritNested", "emptyGiven", "yViewOf",
@@ -116,14 +116,16 @@ RUNTIME_NAMES = {
     # lane wire-gen2 (runtime.go: fit keyword arrays, the sparse answer)
     "KeywordArrays", "fitArrays", "sparseCall", "float64sOf", "int64sOf",
     # lane adapt2 (runtime.go / runtime_admit.go: the second wave's forms)
-    "LentValue", "TupleTexts", "Decimal", "DigestEntry", "DigestDict", "DigestRecord", "heldArrays",
-    "deliverNamed", "dictAttribute", "OptionalItems", "digestParts", "ValueList", "ValueDict", "GridParam",
+    "TupleTexts", "Decimal", "heldArrays",
+    "deliverNamed", "dictAttribute", "OptionalItems", "ValueList", "ValueDict", "GridParam",
     "DeviceWord", "LoadOn", "newModelBlock", "CheckResultObject", "BoolVector",
     # lane forms-a (runtime_forms.go: containers, folds, lent float32, the ABI 15 reads, the record sent as its parts)
     "FoldPair", "FoldPairs", "Float32Value", "Record", "RecordOf", "convertAll", "elementsOf", "vectorOf", "textsOf",
-    "itemOf", "tupleOf", "rowWidth", "rowsOf", "tupleRowsOf", "attributeItems", "attributeTexts", "attributeTuple",
-    "attributeRows", "attributeTupleRows", "dictOf", "listItemsOf", "csrAttribute", "outputForm", "cutMatrix",
-    "splitBy", "containerOf", "applyForms", "valueF32Kind", "timesUnitNS", "wholeOf", "partOf",
+    "itemOf", "tupleOf", "rowWidth", "rowsOf", "tupleRowsOf", "attributeItems", "attributeTexts",
+    "dictOf", "outputForm", "containerOf", "applyForms", "valueF32Kind", "timesUnitNS", "wholeOf", "partOf",
+    # lane adapters-thin (THE CORE FORMS: the one nested reader, the list form, digest's tree)
+    "attributeNested", "callList", "digestTree", "treeLeaf", "resultNesting", "readNesting", "nestOutputs",
+    "listedOutput", "xStrided", "inResult", "Windows", "newWindows", "countOf",
 }
 # The methods every estimator type has from the embedded *Model (and Clone, which each type declares), and the
 # embedded field itself: a generated method or accessor of the same name would hide or clash with it.
@@ -473,8 +475,8 @@ def attribute_reason(a):
         # lm1 G5: the byte strings are split by the member's lengths block, which no attribute names in the manifest
         return ("a list of byte strings split by a lengths block the manifest names no reader of: read the bytes "
                 "with Attribute")
-    if a.get("container_form") and container_parts(a) is not None:
-        return None  # lane forms-a: presented in its container (accessor_parts)
+    if container_parts(a) is not None:
+        return None  # lane adapters-thin: read nested (or the keyed state map) (accessor_parts)
     if a.get("state") or a.get("none") or a["compose_given"] or a.get("dtype_from_block"):
         # ABI 10 decision (d): new models the caller owns (Model.TypedEstimators over mojolearn_estimator_result);
         # ABI 11: Python's None (nil, no read), Python's composed object (a struct of reads), the read's own dtype
@@ -650,10 +652,11 @@ def option_funcs(names, prefix, owner, params, kind, ctor, text_lists=False):
                 out.append("")
             continue
         if p.get("lent") and kind == "Option":
-            # lane adapt2 (wire-gen2 A10.4, "keep": false): its ARRAY is lent at any size
+            # (lane adapters-thin, row 9: every ARRAY of a construction is lent, the core decides view or copy: no
+            # LentValue here; the "lent" param keeps its Value option)
             out.append("// %s sets %s (%s: give a Value; an array is lent to the model, never copied): %s" % (
                 name, p["name"], p["value"], param_doc(p)))
-            out.append("func %s(v Value) %s { return %s(%s, LentValue(v)) }" % (name, kind, ctor, key))
+            out.append("func %s(v Value) %s { return %s(%s, v) }" % (name, kind, ctor, key))
             out.append("")
             continue
         one = single_type(p)
@@ -881,9 +884,9 @@ def method_go(t, m, var, call_options, record=None):
         verb = ("fits the model%s and returns" % on) if m["op"] == "FIT" else ("returns the Python method %s%s:" % (
             m["public"], on))
         nested = ""
-        if m.get("nested_result"):
-            # ABI 11 (R2-J): Python's result[a][b] is the field "a__b" (Outputs.Sub(a, b))
-            nested = " Python's result[a][b] is Sub(a, b)."
+        if m.get("nested_answer"):
+            # lane adapters-thin (row 10): the core answers the dict of dicts by dotted names, nested by the one reader
+            nested = " Python's result[a][b] is Get(a).Map.Get(b)."
         lists = ""
         if any(x.get("list") or x.get("per_item") for x in m.get("outputs") or []):
             lists = " A list output's items are Items(name)."
@@ -935,12 +938,12 @@ def method_go(t, m, var, call_options, record=None):
             labels += " Its dtype is the model's own (a *Matrix[float32], [float64] or [Float16])."
         per = "one row per row of X" if "x" in args else "one row per value of y"
         ylab = " y holds the labels to transform (numbers, or Labels)." if y is not None else ""
-        # lane adapter-split-key (plan.py SPLIT rule, one for every adapter; Go's return type is one Matrix): a split
-        # method keeps its one-Matrix form, which refuses a fit of several outputs naming <Method>Outputs (splitRefuse
-        # after the call: one sizing read), and gains <Method>Outputs, one Matrix per output
-        sb = plan.split_by_attribute(m)
+        # lane adapters-thin (THE LIST FORM, plan `list_form`; Go's return type is one Matrix): a list-form method keeps
+        # its one-Matrix form (the core refuses its dst call for a fit of several outputs, in its words) and gains
+        # <Method>Outputs, the RESULT call answering one Matrix per output (callList). Nothing is read after the call.
+        sb = plan.list_form(m)
         if sb and not rt.startswith("*Matrix["):
-            raise ValueError("go_template: %s.%s is cut per output (split_by_attribute) but answers %s, not a Matrix"
+            raise ValueError("go_template: %s.%s answers a list of outputs (list_form) but answers %s, not a Matrix"
                              % (t, m["name"], rt))
         split = go + "Outputs" if sb else None
         lines.append("// %s returns the Python method %s's output%s, %s.%s%s%s%s" % (
@@ -953,29 +956,15 @@ def method_go(t, m, var, call_options, record=None):
             lines.append("\tif err != nil {")
             lines.append("\t\treturn nil, err")
             lines.append("\t}")
-            if sb:
-                lines.append("\tif err := e.base().splitRefuse(%s, %s); err != nil {" % (
-                    go_str(sb), go_str(plan.split_refusal(t, m["name"], split))))
-                lines.append("\t\treturn nil, err")
-                lines.append("\t}")
             lines.append("\treturn out.(%s), nil" % rt)
         lines.append("}")
         if sb:
-            # the per-output form (plan.py SPLIT rule): a Go Matrix is row-major with no stride, so each part is one
-            # copy of its columns (runtime.go splitColumns)
+            # the companion: ONE RESULT call, the core's cut read as one Matrix per output (runtime.go callList)
             lines.append("")
             lines.append("// %s returns the Python method %s's output%s as one Matrix per output of the fit. %s" % (
                 split, m["name"], on, plan.split_doc(sb, None, "parts")))
             lines.append("func (e *%s) %s(%sopts ...CallOption) ([]%s, error) {" % (t, split, formals, rt))
-            lines.append("\tout, err := e.base().call(%s, %s, %s, opts)" % (var, x_arg, y_arg))
-            lines.append("\tif err != nil {")
-            lines.append("\t\treturn nil, err")
-            lines.append("\t}")
-            lines.append("\tks, err := e.base().splitCounts(%s)" % go_str(sb))
-            lines.append("\tif err != nil {")
-            lines.append("\t\treturn nil, err")
-            lines.append("\t}")
-            lines.append("\treturn splitColumns(out.(%s), ks, %s)" % (rt, go_str(sb)))
+            lines.append("\treturn callList[%s](e.base(), %s, %s, opts)" % (rt[len("*Matrix["):-1], var, x_arg))
             lines.append("}")
     lines.append("")
     return lines
@@ -1131,10 +1120,10 @@ GO_ITEM = {"int": "int64", "float": "float64", "": "float64"}
 
 
 def container_word(x):
-    """The one item word of a container read (plan item_types): "int" / "float" / "str" / "" (as read), "text" for a
-    text read, "mixed" for several item types, None for a labels read with no item types (Go's Array of labels is
-    already the sequence)."""
-    items = x["container_form"]["item_types"]
+    """The one item word of an OUTPUT's kept container read (plan output "container_form" item_types): "int" / "float"
+    / "str" / "" (as read), "text" for a text read, "mixed" for several item types, None for a labels read with no item
+    types (Go's Array of labels is already the sequence)."""
+    items = plan.output_container(x)["item_types"]
     if x.get("dtype") in ("text",) and set(items) <= {"str"}:
         return "text"
     if not items and x.get("dtype") == "labels":
@@ -1158,44 +1147,27 @@ def go_strings(items):
 
 
 def container_parts(a):
-    """(Go type, expression, doc tail) of an attribute presented in its container (plan.container_of; lane forms-a:
-    Go's slices and small structs, read from the same plan entry Python / Julia / R render), or None (no container, or
-    a labels list Go's Array already is). A "dict" is DICT_BODY: accessor_go writes its body (two reads)."""
-    cf = a.get("container_form")
-    if cf is None or cf["container"] not in plan.LANGUAGE_CONTAINERS:
-        return None  # (lane wiring-core: records / named / ragged / labels_dict are Python's: the read kept)
+    """(Go type, expression, doc tail) of an attribute the CORE answers nested (lane adapters-thin, K4: plan attribute
+    "nested", a tuple / list / csr container: ONE mojolearn_estimator_result read by the one nested reader,
+    attributeNested: an Output whose Items are the items in their stated types, or whose Sparse is the CSR matrix), the
+    keyed state map (plan "keyed_states": DICT_BODY, two reads), or None. (Deleted: attributeTuple / attributeRows /
+    attributeTupleRows / csrAttribute: the core writes each item's type, the rows' width and the CSR's shape.)"""
     key = go_str(a["name"])
-    if cf["container"] == "csr":
-        shape = (list(cf["csr_shape"]) + ["rows", "rows"])[:2]
-        return ("*CSR", "csrAttribute(e.base(), %s, [2]string{%s, %s})" % (key, go_str(shape[0]), go_str(shape[1])),
-                " Python's CSR record (indptr, indices, data; its shape from %s), as a *CSR." % " x ".join(shape))
-    if cf["container"] == "dict":
-        return dict_type(a), DICT_BODY, " Python's dict keyed by %s." % cf["keys_from"]
-    word = container_word(a)
-    if word is None:
-        return None
-    what = "One %s per row" % cf["container"] if cf["rows"] else "Python's %s" % cf["container"]
-    if word == "text":
-        return "[]string", "attributeTexts(e.base(), %s)" % key, " %s of texts." % what
-    width = container_width(cf)
-    if word == "mixed":
-        if cf["rows"]:
-            return ("[][]any", "attributeTupleRows(e.base(), %s, %s, %d)" % (key, go_strings(cf["item_types"]), width),
-                    " %s, its items %s (int64 / float64)." % (what, " / ".join(cf["item_types"])))
-        return ("[]any", "attributeTuple(e.base(), %s, %s)" % (key, go_strings(cf["item_types"])),
-                " %s, its items %s (int64 / float64)." % (what, " / ".join(cf["item_types"])))
-    elem = GO_ITEM[word]
-    if cf["rows"]:
-        return ("[][]%s" % elem, "attributeRows[%s](e.base(), %s, %d)" % (elem, key, width),
-                " %s of %s." % (what, elem))
-    return "[]%s" % elem, "attributeItems[%s](e.base(), %s)" % (elem, key), " %s of %s." % (what, elem)
+    if a.get("keyed_states"):
+        return dict_type(a), DICT_BODY, " Python's dict keyed by %s." % a["keyed_states"]
+    if a.get("nested") and not a.get("state"):
+        return ("Output", "attributeNested(e.base(), %s)" % key,
+                " Python's %s as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) "
+                "or Sparse (a CSR matrix); Absent for None." % (a.get("container") or "container"))
+    return None
 
 
 def output_container(o):
-    """(Go type, the conversion of `%s`, an output's Array) of a method output presented in its container
-    (plan.container_of: Session.shape a tuple of ints, learning_rates a list of floats), or None."""
-    cf = o.get("container_form")
-    if cf is None or cf["container"] not in ("tuple", "list") or cf["split_by"]:
+    """(Go type, the conversion of `%s`, an output's Array) of a method output presented in its container (plan output
+    "container_form", the adapter's wrap this wave: Session.shape a tuple of ints, learning_rates a list of floats), or
+    None."""
+    cf = plan.output_container(o)
+    if cf is None or cf["container"] not in ("tuple", "list"):
         return None
     word = container_word(o)
     if word is None:
@@ -1219,6 +1191,7 @@ def function_forms(f):
     a container or cuts by its lengths output, or "" when none."""
     items = []
     bools = set(f.get("bool_outputs") or [])
+    sizes = set(f.get("sizes_outputs") or [])
     for o in f["outputs"]:
         # lane forms-a round 2 (lane wiring-core's function output keys): a flag read as Go's bool (plan
         # `bool_outputs`); NEW state handles with their families output (state_family); one handle of a known family
@@ -1233,16 +1206,17 @@ def function_forms(f):
             items.append("{name: %s, handle: true, handleFamily: %d, given: %s}" % (
                 go_str(o["name"]), int(o["handle_family"]), go_str(o.get("given_param") or "")))
             continue
-        cf = o.get("container_form")
-        if cf is None:
+        # lane adapters-thin (K3 (a), (b)): a split or list output the core nests (no dst, read whole); the sizes
+        # output it is cut by (no dst; the core leaves it: not offered)
+        if o["name"] in sizes:
+            items.append("{name: %s, sizes: true}" % go_str(o["name"]))
             continue
-        if cf["split_by"]:
-            # (split_ends: the lengths output holds each item's END; "offsets": a leading 0, then each END)
-            ends = {True: 1, "offsets": 2}.get(o.get("split_ends"), 0)
-            items.append("{name: %s, by: %s, minus: %d%s}" % (
-                go_str(o["name"]), go_str(cf["split_by"]), int(o.get("split_minus", 0) or 0),
-                ", ends: %d" % ends if ends else ""))
-        elif cf["container"] in ("tuple", "list"):
+        if o.get("nested"):
+            items.append("{name: %s, nested: true}" % go_str(o["name"]))
+            continue
+        cf = plan.output_container(o)
+        if cf is not None and cf["container"] in ("tuple", "list"):
+            # (contract K3 (c): the kept container, the adapter's wrap this wave)
             items.append("{name: %s, container: %s, items: %s, rows: %s, width: %d}" % (
                 go_str(o["name"]), go_str(cf["container"]), go_strings(cf["item_types"]),
                 "true" if cf["rows"] else "false", container_width(cf)))
@@ -1254,20 +1228,19 @@ DICT_BODY = "<dict>"
 
 
 def dict_type(a):
-    """The Go map of a "dict" container: keys of the plan's item type (int64 / string / float64), values the fitted
-    models of a state read (Estimator) or float64."""
-    items = a["container_form"]["item_types"]
+    """The Go map of a keyed state attribute (plan "keyed_states"): keys of the stated item type (int64 / string /
+    float64; this kept row only), values the fitted models (Estimator)."""
+    items = list(a.get("item_types") or [])
     key = {"int": "int64", "str": "string"}.get(items[0] if items else "", "float64")
     return "map[%s]%s" % (key, "Estimator" if a.get("state") else "float64")
 
 
 def dict_body(a):
-    """The body of a "dict" container's accessor: the keys read (keys_from, in the plan's key type), the values read,
+    """The body of a keyed state attribute's accessor: the keys read (keys_from, in the key type), the values read,
     paired by dictOf (Python's dict(zip(keys, values)))."""
-    cf = a["container_form"]
-    items = cf["item_types"]
+    items = list(a.get("item_types") or [])
     kword = items[0] if items else ""
-    keys = go_str(cf["keys_from"])
+    keys = go_str(a["keyed_states"])
     if kword == "str":
         read_keys = "attributeTexts(e.base(), %s)" % keys
     else:
@@ -1482,15 +1455,15 @@ def estimator_go(names, e):
     out.append("")
     for d in e["dict_delivered"]:
         p, dm = {"name": d["param"]}, {"name": d["method"]}
-        # lane adapt2 (lm2b GEN 3): the value's dict form (named arrays). adapters3 (wire6 W6-4): ONE call: the DICT
-        # naming each array's element count at New (namedCounts, leftovers3 W-LO13) and the arrays as the
-        # construction's block, which mojolearn_estimator_new_with_block delivers to the "delivered_by" method itself
-        # (deleted: deliverNamed, the second call)
+        # lane adapt2 (lm2b GEN 3): the value's dict form (named arrays). adapters3 (wire6 W6-4): ONE call: the arrays
+        # as the construction's block, which mojolearn_estimator_new_with_block delivers to the "delivered_by" method
+        # itself; lane adapters-thin (row 35): sent as given, the named block alone (the counts are the core's;
+        # deleted: namedCounts' DICT)
         nn = names.take("New" + t + "Named" + pascal(p["name"]), "estimator %s (its %s given as named arrays)" % (
             t, p["name"]))
         names.current = "type:%s.%s" % (t, nn)  # one wrapper, one argument scope
         others = [x for x in required if x["name"] != p["name"]]
-        nformals, nsends = ["named map[string]Array"], ["With(%s, namedCounts(named))" % go_str(p["name"])]
+        nformals, nsends = ["named map[string]Array"], []
         for x in others:
             formal, send = positional(x, made[x["name"]], names, {"opts", "named"})
             nformals.append(formal)
@@ -1566,9 +1539,36 @@ def estimator_go(names, e):
             ro = m["result_object"]
             fields = [(pascal(x), ("attr", x)) for x in ro.get("attributes", [])]
             record = record_struct(names, out, t, ro.get("class") or "Result", fields, attrs, offered_attrs)
+        it = m.get("iterated")
+        lazy = (it if isinstance(it, dict) and it.get("window") and it.get("total")
+                and {it["window"], it["total"]} <= {x["name"] for x in e["offered_methods"]} else None)
         if m["call_form"] == "admit":
             names.current = "type:%s.%s" % (t, go_method_name(m))  # one wrapper, one argument scope
             out += admit_method_go(names, t, m, var, call_made, list(call_made.values()))
+        elif lazy is not None:
+            # lane adapters-thin (leftover, manifest "iterated": LeavePOut.split over split_window): the whole-answer
+            # method unexported (<name>All), the exported one Python's generator as Go walks it (*Windows: Next())
+            go = go_method_name(m)
+            hidden = method_go(t, m, var, list(call_made.values()) + input_made, record)
+            private = go[0].lower() + go[1:] + "All"
+            out += [x.replace(" %s(" % go, " %s(" % private, 1).replace("// %s " % go, "// %s " % private, 1)
+                    for x in hidden]
+            window_var = lc + pascal(lazy["window"]) + "Method"
+            total_var = lc + pascal(lazy["total"]) + "Method"
+            total_m = next(x for x in e["offered_methods"] if x["name"] == lazy["total"])
+            count = ((total_m.get("outputs") or [{}])[0]).get("name") or total_m["name"]
+            out += ["// %s returns the Python method %s lazily: a *Windows whose Next answers one window of at most %d "
+                    "splits read from the core at a time (%s), its train / test lists nested." % (
+                        go, m["name"], int(lazy.get("chunk") or 1), lazy["window"]),
+                    "func (e *%s) %s(x Array, opts ...CallOption) (*Windows, error) {" % (t, go),
+                    "\tn, err := e.base().callResult(%s, x, nil, opts)" % total_var,
+                    "\tif err != nil {", "\t\treturn nil, err", "\t}",
+                    "\treturn newWindows(func(start, count int64) (Outputs, error) {",
+                    "\t\tw := append(append([]CallOption{}, opts...), Keyword(\"start\", Int(start)), "
+                    "Keyword(\"count\", Int(count)))",
+                    "\t\treturn e.base().callResult(%s, x, nil, w)" % window_var,
+                    "\t}, countOf(n, %s), %d), nil" % (go_str(count), int(lazy.get("chunk") or 1)),
+                    "}", ""]
         else:
             out += method_go(t, m, var, list(call_made.values()) + input_made, record)
         out += call_lines + input_lines
@@ -1778,7 +1778,7 @@ def function_go(names, f):
     if len(set(args)) != len(args):
         raise ValueError("go_template: function %s has two arrays of one Go name (%s): add a naming rule" % (
             f["path"], ", ".join(args)))
-    filled = f["filled_all"]
+    filled = f["tree_filled"]
     if filled:
         return filled_function_go(names, f, go, var, filled)
     options, made = option_funcs(names, go, "function %s" % f["path"], f["params"], "Option", "With")
@@ -1792,8 +1792,8 @@ def function_go(names, f):
                                                                 for o, i in f["follows"])
     forms = function_forms(f)
     if forms:
-        # lane forms-a (plan.container_of): outputs in a container (Output.Container) or cut by their lengths
-        # (Output.Parts), presented once per call (runtime_forms.go applyForms)
+        # kept containers (Output.Container), nested and sizes outputs (the core's: no dst; Items / Map), flags, handles,
+        # states, presented once per call (runtime_forms.go applyForms)
         by_key += ", forms: " + forms
     out = ["var %s = &function{path: %s%s%s}" % (var, go_str(f["path"]), ", lists: true" if lists else "", by_key), "",
            "// %s is %s: %s" % (go, f["path"], sentence(f["doc"]))]
@@ -1822,30 +1822,31 @@ def function_go(names, f):
 
 
 def filled_function_go(names, f, go, var, filled):
-    """lane adapt2 (misc-b2 W-DIGEST, offer.filled_from): a function whose C-only arrays / params the adapter fills
-    from ONE public argument of any Go value (digest(value)): runtime_admit.go digestParts, the one encoder; a numeric
-    Array goes as the argument itself, any other value as its structure text and the arrays inside it."""
-    src, farrays, fparams = filled
-    if len(farrays) != 1 or len(fparams) != 1:
-        raise ValueError("go_template: function %s fills %s / %s from %s: one array list and one text expected" % (
-            f["path"], farrays, fparams, src))
-    rest = [p for p in f["params"] if p["name"] not in fparams]
+    """lane adapters-thin (row 6, plan "tree_filled": digest(value)): a function whose one public argument is any Go
+    value: a numeric Array goes as the argument itself, any other value as ONE TREE of it under the structure param
+    and the arrays inside it as the items list (runtime_admit.go digestTree: the runtime's one tree packer; the core
+    writes the structure text). (Deleted: digestParts, the structure encoder.)"""
+    src, structure, items = filled
+    rest = [p for p in f["params"] if p["name"] != structure]
     options, made = option_funcs(names, go, "function %s" % f["path"], rest, "Option", "With")
     arg = go_arg(src, names, {"opts"})
     out = ["var %s = &function{path: %s}" % (var, go_str(f["path"])), "",
            "// %s is %s: %s" % (go, f["path"], sentence(f["doc"])),
-           "// %s is any Go value: nil, a bool, an int, a *big.Int, a float, a string, []byte, an Array, []any, a "
-           "map[string]any, a DigestDict or a DigestRecord, nested; the arrays inside are passed by view." % arg,
+           "// %s is any Go value: nil, a bool, an int, a *big.Int, a float, a string, []byte, []bool, an Array, "
+           "[]any, a map[string]any, a Value tree (ValueList / ValueDict) or a struct (a record), nested; the arrays "
+           "inside are passed by view." % arg,
            "// It returns the function's outputs by name: %s." % ", ".join(
                "%s (%s)" % (o["name"], o["kind"]) for o in f["outputs"]),
            "func %s(%s any, opts ...Option) (Outputs, error) {" % (go, arg),
-           "\twhole_, structure_, items_ := digestParts(%s)" % arg,
+           "\twhole_, tree_, items_, err_ := digestTree(%s)" % arg,
+           "\tif err_ != nil {",
+           "\t\treturn nil, err_",
+           "\t}",
            "\tif whole_ != nil {",
            "\t\treturn %s.call([]fnArray{{%s, whole_, rankAsGiven}}, opts)" % (var, go_str(src)),
            "\t}",
-           "\tarrays_ := appendList(nil, %s, items_, rankAsGiven)" % go_str(farrays[0]),
-           "\treturn %s.call(arrays_, append([]Option{With(%s, Str(structure_))}, opts...))" % (
-               var, go_str(fparams[0])),
+           "\tarrays_ := appendList(nil, %s, items_, rankAsGiven)" % go_str(items),
+           "\treturn %s.call(arrays_, append([]Option{With(%s, tree_)}, opts...))" % (var, go_str(structure)),
            "}", ""]
     return out + options, var
 
@@ -1866,7 +1867,8 @@ def functions_go(plans, names):
                 continue
             out += ["// %s is Python's %s: the outputs of %s by name%s." % (
                 classes[rc["name"]], rc["name"], f["path"],
-                "; its parts (%s) are Sub(part, field)" % ", ".join(p.get("attribute", "") for p in rc.get("parts") or [])
+                "; its parts (%s) are Get(part).Map.Get(field)" % ", ".join(p.get("attribute", "")
+                                                                           for p in rc.get("parts") or [])
                 if rc.get("parts") else ""), "type %s = Outputs" % classes[rc["name"]], ""]
     for f in functions:
         # lane FIX-TEMPLATES: a function Go cannot name or map is LEFT with its reason (its conformance entry is then a

@@ -1493,6 +1493,23 @@ checks/native_tests/runtime_decisions_check.mojo	core/sabotage/runtime_decisions
 # given ID, TIME, every structured-y survival fit, every RegressOut on AnnData covariates. Caught by
 # test_columns_are_stacked_by_the_core. C smoke: none
 checks/native_tests/runtime_decisions_check.mojo	core/sabotage/runtime_decisions_columns.patch
+# ---- adapters-thin (lane adapters-thin, 2026-12-09): what the nine language adapters each decided by hand, now decided
+# once by the core (checks/native_tests/adapters_dedup_check.mojo)
+# faults-adapters-thin-public: core/result_store.mojo FunctionResult.reindex lists the notice fields as public (both
+# columns); every RESULT with a warning. Caught by test_result_form_hides_reserved_fields. C smoke: smoke_adapters_thin.h
+checks/native_tests/adapters_dedup_check.mojo	core/sabotage/adapters_thin_public.patch
+# faults-adapters-thin-digest-tree: core/member_param_tree.mojo tree_digest_structure writes a bool as its opposite (both
+# columns); every digest(value) of a value holding a bool. Caught by test_digest_tree_writes_the_structure_text
+checks/native_tests/adapters_dedup_check.mojo	core/sabotage/adapters_thin_digest_tree.patch
+# faults-adapters-thin-folds-base1: core/member_param_tree.mojo tree_fold_words does not shift 1-based rows (both
+# columns); every Julia / R cv given as explicit folds. Caught by test_folds_as_a_tree
+checks/native_tests/adapters_dedup_check.mojo	core/sabotage/adapters_thin_folds_base1.patch
+# faults-adapters-thin-untyped: core/member_untyped.mojo untyped_resolve makes 1.0 an int for an int|float param (both
+# columns); R / MATLAB max_features = 1. Caught by test_untyped_whole_float_resolves_by_param
+checks/native_tests/adapters_dedup_check.mojo	core/sabotage/adapters_thin_untyped.patch
+# faults-adapters-thin-rows-width: core/member_container_result.mojo container_row_width reads a matrix in pairs (both
+# columns); GaussianProcessRegressor optimizer_runs_. Caught by test_container_rows_width_and_items
+checks/native_tests/adapters_dedup_check.mojo	core/sabotage/adapters_thin_rows_width.patch
 # ---- trees-multi2 (lane trees-multi2, 2026-12-09): the multi-output regressor, out-of-bag and class-weight arms the host checks reach, and the device argmax the device check reaches
 # trees-multi-reg-sum-drop-last: MultiOutputRegressionObjective.GainPerSplit / host_multi_output_reg_gain fold every target but the last; the two-target stump of checks/native_tests/trees_multi_output_reg.mojo then splits feature 1 (target 0's choice), not feature 0
 # C smoke: none (the verify lane identity.trees-multi.dtr-stump catches it on every column)

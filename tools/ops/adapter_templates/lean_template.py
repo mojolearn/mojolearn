@@ -12,7 +12,8 @@ Writes, from capi/mojolearn_api.json and capi/tests/conformance.json (this templ
     lean/Mojolearn/Generated/Functions/PartNN.lean   the public functions, in their modules' namespaces
     lean/Mojolearn/Generated/Constructors.lean       the named constructors (C56), in their classes' namespaces
     lean/Mojolearn/Generated/Verify.lean             `verify` and `verifyCoverage` (the core verify's tables)
-    lean/Tests/ConformanceGenerated.lean             the conformance cases as Lean data (lean/Tests/Main.lean replays)
+    (lane adapters-thin Layer 3: no generated conformance file; lean/Tests/Main.lean reads
+    src/capi/tests/conformance.cases, the one case file of every language)
 
 The runtime is hand-written and generic: lean/Mojolearn/Runtime.lean and lean/c/mojolearn_lean.c. Nothing here knows a
 default, a check or a storage place: a parameter left `.unset` is not sent (the core's default); every refusal is the
@@ -44,7 +45,11 @@ plan.build_plans; this template reads no manifest entry itself), including
     arrays where an array is declared "held";
   - the one-call construction's forms: a construction's named arrays ("construct_with"), its kept arrays
     ("held_arrays": an optimizer's params, param groups lifted by the core), a dict-delivered param, a fit-on-
-    construction input (`BatchFeed.new batches`), a param grid / JSON-text param as one nested value, "lent" params;
+    construction input (`BatchFeed.new batches`), a param grid / JSON-text param as one nested value (every array
+    value lent: the core decides view or copy);
+  - THE CORE FORMS (lane adapters-thin, plan.py): the list form of a method, a container attribute, a function output
+    the core cuts or lists and digest(value) as one TREE are answered / sent through the runtime's one nested RESULT
+    reader and one tree packer; this template emits no cut, no container and no structure encoder;
   - named constructors (C56: `BpeTokenizer.fromRanksFile`, in Generated/Constructors.lean);
   - Python's protocol methods: `size` (__len__), `items` (__iter__), `get` (__getitem__), `contains`, `call`, and a
     `ForIn IO` instance over `get` where the manifest marks both __len__ and __getitem__;
@@ -637,43 +642,23 @@ def lean_strings(items):
     return "#[%s]" % ", ".join(lean_string(x) for x in items)
 
 
-def method_container(m):
-    """Lane forms-b (plan.container_of): the container of a method's ONE output (Session.shape a tuple of ints,
-    learning_rates a list), or None."""
-    outs = m["outputs"]
-    if len(outs) == 1 and outs[0]["container_form"] and not outs[0]["container_form"]["split_by"]:
-        return outs[0]["container_form"]
-    return None
+# (Deleted, lane adapters-thin, THE CORE FORMS: `method_container`, `contained` and `attribute_container`, the
+# Runtime.contain / csrRecord / natOf wrapping of a read. The core answers a container attribute as a nested RESULT
+# (MOJOLEARN_PRESENT_RESULT), which Runtime.attr reads with the C file's one nested reader; a method's output is the
+# core's answer as it is. The one map still built from two reads is a keyed STATE attribute: `keyed_states_read`.)
 
 
-def contained(cf, expr):
-    """`expr` (a Value) in the container `cf` (Runtime.contain: a tuple / list of typed items, rows one per row)."""
-    return "Runtime.contain %s %s %s (%s)" % (lean_string(cf["container"]), lean_strings(cf["item_types"]),
-                                             "true" if cf["rows"] else "false", expr)
-
-
-def attribute_container(cf, expr):
-    """An attribute read `expr` in its container: a dict keyed by another attribute's values (Runtime.containDict, the
-    keys read beside it), a CSR record (Runtime.csrRecord, its shape from the named attributes, "rows" the count indptr
-    gives), else a tuple / list (`contained`)."""
-    if cf["container"] == "dict" and cf["keys_from"]:
-        return "Runtime.containDict %s (← Runtime.attr m.model %s 0) (%s)" % (
-            lean_strings(cf["item_types"]), lean_string(cf["keys_from"]), expr)
-    if cf["container"] == "csr":
-        dims = []
-        for s in (list(cf["csr_shape"]) + ["rows", "rows"])[:2]:
-            dims.append("Option.none" if s == "rows" else
-                        "(Runtime.natOf (← Runtime.attr m.model %s 0))" % lean_string(s))
-        return "Runtime.csrRecord %s %s (%s)" % (dims[0], dims[1], expr)
-    if cf["container"] == "rows_tuple":
-        return expr  # (lane wiring-rows: Python's tuple of row arrays; Lean keeps the read, its shape the core's)
-    return contained(cf, expr)
+def keyed_states_read(a, expr):
+    """A STATE attribute keyed by another attribute's values (plan `keyed_states`: SurvivalX's fitters_ by causes_):
+    Runtime.containDict over the two reads, the keys in their stated type (as before)."""
+    return "Runtime.containDict %s (← Runtime.attr m.model %s 0) (%s)" % (
+        lean_strings(a.get("item_types") or []), lean_string(a["keyed_states"]), expr)
 
 
 def method_doc(e, m):
     pname = m["public"]
-    # (lane adapter-split-key: a split method carries the SPLIT rule's words, plan.split_doc)
-    split = (" " + plan.split_doc(plan.split_by_attribute(m))) if plan.split_by_attribute(m) else ""
+    # (lane adapters-thin: a list-form method carries the SPLIT rule's words, plan.split_doc; the core answers the list)
+    split = (" " + plan.split_doc(m["list_form"])) if m.get("list_form") else ""
     # (lane adapter-names: a renamed method's doc gives its core name)
     note = "" if m.get("protocol") or not m.get("lean_name") else renamed_note(
         pname, m["lean_name"], shown="%s.%s" % (e["name"], m["name"]))
@@ -768,20 +753,8 @@ def method_text(e, m, slot):
         return [method_doc(e, m),
                 "def %s %s : IO Unit := do" % (m["lean_name"], " ".join(args))] + pre + [
                 "  let _ ← %s" % call]
-    cf = method_container(m)
-    if cf:
-        # lane forms-b (plan.container_of): the one output in its container (Runtime.contain)
-        return [method_doc(e, m),
-                "def %s %s : IO Value := do" % (m["lean_name"], " ".join(args))] + pre + [
-                "  return %s" % contained(cf, "← %s" % call)]
-    sb = plan.split_by_attribute(m)
-    if sb:
-        # lane adapter-split-key (plan.py SPLIT rule, one for every adapter): one array for one output, else Python's
-        # list of one (n, k_j) array per output, k_j the values of the named attribute read from the core
-        # (Runtime.split)
-        return [method_doc(e, m),
-                "def %s %s : IO Value := do" % (m["lean_name"], " ".join(args))] + pre + [
-                "  Runtime.split m.model (← %s) %s" % (call, lean_string(sb))]
+    # (lane adapters-thin: a list-form method (plan `list_form`) is the plain call: the core answers one array for one
+    # output, else THE LIST FORM, which Runtime.call answers as a Value.list; a method output is the core's answer)
     if pre:
         return [method_doc(e, m),
                 "def %s %s : IO Value := do" % (m["lean_name"], " ".join(args))] + pre + ["  %s" % call]
@@ -912,10 +885,6 @@ def rich_method_text(e, m, slot):
         return [doc("Python's `len(%s)`: the number of items." % e["name"]),
                 "def size %s : IO Nat := do" % " ".join(args)] + body + [
                 "  return (← (← %s).toFloat).toUInt64.toNat" % call]
-    cf = method_container(m)
-    if cf:
-        # lane forms-b (plan.container_of): the one output in its container (Runtime.contain)
-        call = "return %s" % contained(cf, "← %s" % call)
     return [method_doc(e, m),
             "def %s %s : IO Value := do" % (m["lean_name"], " ".join(args))] + body + ["  %s" % call]
 
@@ -924,7 +893,7 @@ def construction_lines(e, struct, fn, entry, ret, what, fn_doc=None):
     """A construction's `Params` structure (`struct`), its `toArgs`, and its constructor `fn` returning `ret`: ONE
     Runtime.constructWith of `entry` with the construction's forms laid out (the manifest says which): a
     "construct_with" param's named arrays and a dict-delivered param's arrays in the block, the kept arrays ("held"),
-    a fit-on-construction input, a param grid / JSON-text param as one nested value, the "lent" params. A class of none
+    a fit-on-construction input, a param grid / JSON-text param as one nested value. A class of none
     of them is made with Runtime.construct (the same entry)."""
     params = e["params"]
     named_p = named_arrays_param(e)
@@ -978,18 +947,17 @@ def construction_lines(e, struct, fn, entry, ret, what, fn_doc=None):
         extra.append("(%s, d%d_)" % (lean_string(p["name"]), k))
         blocks.append("b%d_" % k)
     args = "(p.toArgs ++ #[%s])" % ", ".join(extra) if extra else "p.toArgs"
-    lent = e["lent_params"]
+    # (lane adapters-thin, row 9: every construction array is lent by the C file; the "lent" params list is gone)
     out.append("def %s %s(p : %s := {}) (kwargs : Kwargs := #[]) : IO %s := do" % (fn, head, struct, ret))
     out += lets
-    if not blocks and held_p is None and not lent:
+    if not blocks and held_p is None:
         out.append("  return ⟨← Runtime.construct %s (Runtime.given %s kwargs) %s⟩" % (lean_string(entry), args,
                                                                                     data_arg))
     else:
         held_v = "(Runtime.argValue p.%s)" % ident(camel(held_p["name"])) if held_p is not None else ".none"
-        out.append("  return ⟨← Runtime.constructWith %s (Runtime.given %s kwargs) %s (%s) %s %s %d #[%s]⟩" % (
+        out.append("  return ⟨← Runtime.constructWith %s (Runtime.given %s kwargs) %s (%s) %s %s %d⟩" % (
             lean_string(entry), args, data_arg, " ++ ".join(blocks) if blocks else "#[]", held_v,
-            lean_string(held_p["name"] if held_p is not None else ""), 1 if lift else 0,
-            ", ".join(lean_string(n) for n in lent)))
+            lean_string(held_p["name"] if held_p is not None else ""), 1 if lift else 0))
     out.append("")
     return out
 
@@ -1041,12 +1009,12 @@ def estimator_text(e, first_slot):
         out.append(doc("%s (Python's `%s`%s.)%s" % (
             a.get("doc") or "", a["name"], ", shape %s" % shape if shape else "",
             renamed_note(a["name"], a["lean_name"]))))
+        # (lane adapters-thin, K4: a container attribute (plan "nested") is read as any attribute: the core presents it
+        # as MOJOLEARN_PRESENT_RESULT and the C file's one nested reader answers it)
         read = "Runtime.attr m.model %s %d" % (lean_string(a["name"]), 1 if a.get("result") else 0)
-        cf = a["container_form"]
-        if cf:
-            # lane forms-b (plan.container_of): the read in its container (Runtime.contain / containDict / csrRecord)
+        if a.get("keyed_states"):
             out += ["def %s (m : %s) : IO Value := do" % (a["lean_name"], name),
-                    "  return %s" % attribute_container(cf, "← %s" % read)]
+                    "  return %s" % keyed_states_read(a, "← %s" % read)]
         else:
             out.append("def %s (m : %s) : IO Value := %s" % (a["lean_name"], name, read))
         out.append("")
@@ -1154,11 +1122,11 @@ def lean_functions(plans, namespaces, estimators):
         try:
             if f["c_pending"]:
                 raise Refused("C path: %s" % f["c_pending"])
-            # (the source argument and what it fills, from every array and value: the plan's filled_all)
-            filled = f["filled_all"]
-            if filled and (len(filled[1]) != 1 or len(filled[2]) != 1):
-                raise Refused("it fills %s / %s from %s: one array list and one text expected" % (
-                    filled[1], filled[2], filled[0]))
+            # (lane adapters-thin, K5: the one argument sent as ONE TREE, plan `tree_filled`: (source, structure
+            # param, items array list))
+            filled = f["tree_filled"]
+            if filled and not filled[2]:
+                raise Refused("its TREE argument %s has no items array list" % filled[0])
             module = f["module"] or ""
             ns = namespaces.get(module, "") if module else ""
             if isinstance(ns, Refused):
@@ -1279,7 +1247,7 @@ def function_text(f, slot):
     lists += ["Runtime.parts %s" % e for k, n, e in arrays if k == "parts"]
     arr = " ++ ".join([singles] + lists) if lists else singles
     kw = "(Runtime.given #[%s] kwargs)" % ", ".join(values) if values else "kwargs"
-    outs = [o["name"] for o in f.get("outputs") or []]
+    outs = [o["name"] for o in f.get("outputs") or [] if o["name"] not in (f.get("sizes_outputs") or [])]
     text = f.get("doc") or f["path"]
     if shown:
         text += " Arrays: %s." % ", ".join(shown)
@@ -1287,9 +1255,10 @@ def function_text(f, slot):
         f["path"], " (several: `Value.fields` by name: %s)" % ", ".join(outs) if len(outs) > 1 else "",
         renamed_note(f["name"], f["lean_name"], shown=f["path"]))   # (lane adapter-names: a renamed function)
     if f.get("lean_filled"):
-        src, farrays, fparams = f["lean_filled"]
+        # lane adapters-thin (K5): the value as ONE TREE under the structure param, its arrays the items list
+        src, structure, items = f["lean_filled"]
         call = "Runtime.functionFilled %d %s %s %s %s %s %s" % (
-            slot, lean_string(f["path"]), lean_string(src), lean_string(farrays[0]), lean_string(fparams[0]),
+            slot, lean_string(f["path"]), lean_string(src), lean_string(items), lean_string(structure),
             source, kw)
     elif f["by_key_outputs"] or f["follows"]:
         # adapters4: an output of one RESULT field per key (genfix4 G4-1, a Value.fields by key) or one allocated in its
@@ -1306,10 +1275,10 @@ def function_text(f, slot):
     if f["bool_outputs"]:
         # lane forms-b round 2 (plan "bool_outputs"): scalar I64 flags as Lean's Bool
         call = "(Runtime.boolsOf %s <$> %s)" % (lean_strings(f["bool_outputs"]), call)
-    shaped = outputs_shaping(f)
-    if shaped:
-        # lane forms-b (plan.container_of): outputs in their containers, or cut by their lengths outputs
-        call = "(%s <$> %s)" % (shaped, call)
+    if f.get("sizes_outputs"):
+        # lane adapters-thin (K3): the core cuts an output by its sizes output and answers it nested (the C file's one
+        # reader); the sizes outputs are not offered
+        call = "(Runtime.withoutOutputs %s <$> %s)" % (lean_strings(f["sizes_outputs"]), call)
     forms = text_forms_literal(f)
     if forms:
         return [doc(text),
@@ -1320,27 +1289,9 @@ def function_text(f, slot):
             "  %s" % call, ""]
 
 
-def outputs_shaping(f):
-    """Lane forms-b (plan.container_of on a function's outputs): `Runtime.shapeOutputs splits containers`, a pure
-    function of the call's answer, or None when no output has a container: each (output, lengths output, minus) cut, each
-    other (output, container, item types, rows) contained."""
-    splits, conts = [], []
-    for o in f.get("outputs") or []:
-        cf = o.get("container_form")
-        if not cf:
-            continue
-        if cf["split_by"]:
-            # (round 2, "split_ends": the marks are lengths 0, each item's end 1, CSR offsets 2: Runtime.lengthsOf)
-            marks = {True: 1, "offsets": 2}.get(o.get("split_ends"), 0)
-            splits.append("(%s, %s, %d, %d)" % (lean_string(o["name"]), lean_string(cf["split_by"]),
-                                                int(o.get("split_minus") or 0), marks))
-        else:
-            conts.append("(%s, %s, %s, %s)" % (lean_string(o["name"]), lean_string(cf["container"]),
-                                               lean_strings(cf["item_types"]), "true" if cf["rows"] else "false"))
-    if not splits and not conts:
-        return None
-    return "Runtime.shapeOutputs (#[%s] : Array (String × String × Int × Nat)) (#[%s] : Array (String × String × " \
-           "Array String × Bool))" % (", ".join(splits), ", ".join(conts))
+# (Deleted, lane adapters-thin K3: `outputs_shaping`, the Runtime.shapeOutputs cut / container table of a function's
+# outputs. The core cuts a "split_by" output and lists a list / per-item output in "@nesting"; the C file reads it
+# nested by the output's name.)
 
 
 def outputs_states(f, kw):
@@ -1523,189 +1474,10 @@ def verify_text(plans):
     return "\n".join(out)
 
 
-# ---- the conformance cases (lean/Tests/ConformanceGenerated.lean)
-
-
-WHOLE_SKIPS = ("c_pending", "unrouted", "spec", "nested", "own_smoke")
-
-
-def case_value(kind, value):
-    """A conformance value as a `Value` literal (plan.stated_value reads it as its kind first)."""
-    v, why = plan.stated_value(kind, value)
-    if why:
-        raise Refused(why)
-    if kind in ("None", "none"):
-        return "Value.none"
-    if kind == "int":
-        return "Value.int %s" % lean_int(int(v))
-    if kind == "float":
-        return "Value.float %s" % lean_float(v)
-    if kind == "bool":
-        return "Value.bool %s" % ("true" if v else "false")
-    if kind == "str":
-        return "Value.text %s" % lean_string(v)
-    if kind == "numbers":
-        return "Value.numbers ⟨#[%s]⟩" % ", ".join(lean_float(x) for x in v)
-    if kind == "texts":
-        return "Value.texts #[%s]" % ", ".join(lean_string(x) for x in v)
-    if kind == "integers":
-        return "Value.integers #[%s]" % ", ".join(lean_int(int(x)) for x in v)
-    if v and isinstance(v[0], list):
-        rows, width = len(v), len(v[0])
-        if not all(isinstance(r, list) and len(r) == width and all(_number(x) for x in r) for r in v):
-            raise Refused("an array value that is no matrix of numbers")
-        return "Value.array (NDArray.ofFloatArray ⟨#[%s]⟩ #[%d, %d])" % (
-            ", ".join(lean_float(x) for r in v for x in r), rows, width)
-    if not all(_number(x) for x in v):
-        raise Refused("an array value that is no vector of numbers")
-    return "Value.array (NDArray.vector #[%s])" % ", ".join(lean_float(x) for x in v)
-
-
-def kwargs_literal(entries):
-    return "#[%s]" % ", ".join("(%s, %s)" % (lean_string(c["param"]), case_value(c["kind"], c.get("value")))
-                               for c in entries)
-
-
-#: THE TEST STRUCTURES' FIELDS (lane adapter-names): (core name, Lean type) in order; each field's Lean name is the
-#: name rule's (`case_field`: lowerCamelCase, «» for a keyword), never fixed text, so a field cannot be a keyword
-#: written bare (SplitCase's attribute, a keyword, is the field counts_attribute: lean/Tests/Main.lean reads
-#: `countsAttribute`)
-CASE_STRUCTS = {
-    "Fixture": [("rows", "Nat"), ("cols", "Nat"), ("x", "Array Float"), ("y", "Array Float"),
-                ("y_codes", "Array Int64")],
-    "Case": [("estimator", "String"), ("fixture", "String"), ("construct", "Kwargs"), ("fit_keywords", "Kwargs"),
-             ("refusal", "Option (String × Value × String × String)"), ("unknown_keyword", "String"),
-             ("labels", "Bool"), ("digest", "Bool"), ("fit_form", "String"), ("before_fit", "Bool"),
-             ("gpu_only", "Bool")],
-    "SplitCase": [("estimator", "String"), ("method", "String"), ("rows", "Nat"), ("cols", "Nat"), ("outputs", "Nat"),
-                  ("counts", "Array Nat"), ("counts_attribute", "String"),
-                  # lane fault-arms (2026-12-09): a META's nested base (its param and class, "" none) and whether a
-                  # one-output fit is compared (split_cases "nested" / "whole")
-                  ("nested_param", "String"), ("nested", "String"), ("whole", "Bool"), ("x", "Array Float"),
-                  ("y", "Array Float")],
-}
-
-
-def case_field(core):
-    """A test structure's field name (the name rule, names.ident kind "case_field")."""
-    return ident(camel(core), "case_field")
-
-
-#: every test structure field's Lean name by its core name (one name per core name in every structure)
-CASE_FIELD = {core: case_field(core) for fields in CASE_STRUCTS.values() for core, _ in fields}
-
-
-def case_fields(struct):
-    """The structure's field lines."""
-    return ["  %s : %s" % (CASE_FIELD[core], typ) for core, typ in CASE_STRUCTS[struct]]
-
-
-def case_record(struct, values, breaks=()):
-    """`{ field := value, ... }` of `struct`, values in field order, a line break before each index of `breaks`."""
-    items = ["%s := %s" % (CASE_FIELD[core], v) for (core, _), v in zip(CASE_STRUCTS[struct], values)]
-    text = "  { "
-    for k, item in enumerate(items):
-        if k:
-            text += ",\n    " if k in breaks else ", "
-        text += item
-    return text + " }"
-
-
-def conformance_text(conformance, plans):
-    plans = _plans_of(plans)
-    estimators, _ = lean_offered(plans)
-    served = {e["name"] for e in estimators if not e.get("named_ctor")}
-    reasons = {e["name"]: lean_estimator_reason(e) for e in plans["estimators"]}
-    for e in estimators:
-        if e.get("named_ctor"):
-            reasons[e["name"]] = "a named constructor (a static constructor of %s): no case of its own" % e["named_ctor"][0]
-    fixtures = conformance.get("fixtures") or {"shared": conformance.get("fixture") or {}}
-    out = ["-- SPDX-License-Identifier: Apache-2.0",
-           "-- GENERATED by tools/ops/gen_adapters.py --lang lean from capi/tests/conformance.json; do not edit.",
-           "-- The language-neutral conformance cases as Lean data; lean/Tests/Main.lean replays them.",
-           "import Mojolearn", "", "namespace Mojolearn.Tests", "",
-           "/-- A case's fixture: rows x cols of X (row-major), y, and y as class codes. -/",
-           "structure Fixture where"] + case_fields("Fixture") + [
-           "  deriving Inhabited", "",
-           "/-- One estimator's case (capi/tests/conformance.json). -/",
-           "structure Case where"] + case_fields("Case") + [
-           "  deriving Inhabited", "",
-           "def conformanceSchemaHash : UInt64 := %d" % (int(conformance.get("schema_hash", 0)) % 2 ** 64), ""]
-    F = CASE_FIELD
-    fx_lines = []
-    for k, fx in fixtures.items():
-        try:
-            fx_lines.append("  (%%s, { %s := %%d, %s := %%d, %s := #[%%s], %s := #[%%s], %s := #[%%s] })" % (
-                F["rows"], F["cols"], F["x"], F["y"], F["y_codes"]) % (
-                lean_string(k), int(fx.get("rows", 0)), int(fx.get("cols", 0)),
-                ", ".join(lean_float(v) for v in fx.get("x") or [] if _number(v)),
-                ", ".join(lean_float(v) for v in fx.get("y") or [] if _number(v)),
-                ", ".join(lean_int(int(v)) for v in fx.get("y_codes") or [] if _number(v))))
-        except (Refused, TypeError, ValueError):
-            continue
-    out += ["def fixtures : Array (String × Fixture) := #[", ",\n".join(fx_lines), "]", ""]
-    skipped, cases = [], []
-    for e in conformance.get("estimators", []):
-        name = e.get("name", "")
-        if e.get("skip") in WHOLE_SKIPS:
-            skipped.append((name, e["skip"]))
-            continue
-        if name not in served:
-            skipped.append((name, reasons.get(name) or "not offered in Lean (Generated.lean lists why)"))
-            continue
-        try:
-            construct = kwargs_literal(e.get("construct") or [])
-            keywords = kwargs_literal(e.get("fit_keywords") or [])
-            r = e.get("refusal")
-            refusal = "Option.none"
-            if r:
-                try:
-                    refusal = "Option.some (%s, %s, %s, %s)" % (
-                        lean_string(r["param"]), case_value(r["kind"], r.get("value")), lean_string(r.get("stage", "")),
-                        lean_string(r.get("text", "")))
-                except (Refused, KeyError, TypeError, ValueError):
-                    refusal = "Option.none"
-            fit_form = e.get("fit_form", "xy")
-            cases.append(case_record("Case", [
-                lean_string(name), lean_string(e.get("fixture", "shared")), construct, keywords, refusal,
-                lean_string(e.get("unknown_keyword", "")), "true" if e.get("labels") else "false",
-                "true" if e.get("digest") else "false",
-                lean_string(fit_form if isinstance(fit_form, str) else str(fit_form)),
-                "true" if e.get("before_fit") else "false", "true" if e.get("gpu_only") else "false"], (5, 10)))
-        except (Refused, KeyError, TypeError, ValueError) as why:
-            skipped.append((name, "LEFT: a construct value or fit keyword Lean cannot pass: %s" % why))
-    out += ["/-- Estimator => why it has no case here. -/",
-            "def skipped : Array (String × String) := #[",
-            ",\n".join("  (%s, %s)" % (lean_string(n), lean_string(" ".join(str(w).split()))) for n, w in skipped), "]",
-            "", "/-- Every estimator the generator wrote: each has a case or a reason (the replay cannot pass by doing "
-            "nothing). -/",
-            "def offered : Array String := #[%s]" % ", ".join(lean_string(n) for n in sorted(served)), "",
-            "def cases : Array Case := #[", ",\n".join(cases), "]", ""]
-    # lane adapter-split-key: capi/tests/conformance.json "split_outputs" (split_by_attribute), replayed by
-    # lean/Tests/Main.lean through the dynamic call (`Estimator.call`), whose answer the generated method cuts the same
-    # way (Runtime.split by the case's attribute): x and y row-major as stated
-    splits = []
-    for s in conformance.get("split_outputs") or []:
-        if s["estimator"] not in served:
-            continue
-        nested = s.get("nested")
-        if nested is not None and nested["estimator"] not in served:
-            continue
-        splits.append(case_record("SplitCase", [
-            lean_string(s["estimator"]), lean_string(s["method"]), "%d" % s["rows"], "%d" % s["cols"],
-            "%d" % s["outputs"], "#[%s]" % ", ".join(str(int(k)) for k in s["counts"]), lean_string(s["attribute"]),
-            lean_string(nested["param"] if nested is not None else ""),
-            lean_string(nested["estimator"] if nested is not None else ""),
-            "true" if s.get("whole", True) else "false",
-            "#[%s]" % ", ".join(lean_float(v) for v in s["x"]), "#[%s]" % ", ".join(lean_float(v) for v in s["y"])],
-            (6, 7, 10, 11)))
-    out += ["/-- A split method's case: the per-output cut (split_by_attribute) of `method` after a fit on `outputs` label",
-            "columns; `%s` the attribute whose values cut it (Runtime.split, as the generated method). -/"
-            % CASE_FIELD["counts_attribute"],
-            "structure SplitCase where"] + case_fields("SplitCase") + [
-            "  deriving Inhabited", "",
-            "def splitCases : Array SplitCase := #[", ",\n".join(splits), "]", "", "end Mojolearn.Tests", ""]
-    return "\n".join(out)
+# (Deleted, lane adapters-thin Layer 3: the conformance emitters, WHOLE_SKIPS, case_value, kwargs_literal,
+# CASE_STRUCTS, case_field, CASE_FIELD, case_fields, case_record and conformance_text, which wrote
+# lean/Tests/ConformanceGenerated.lean. lean/Tests/Main.lean reads THE ONE CASE FILE, src/capi/tests/conformance.cases
+# (tools/ops/conformance_cases.py), with its own skip table.)
 
 
 # ---- render
@@ -1792,9 +1564,7 @@ def identifiers(plans):
         for struct, cols in (("VerifyRow", verify["report"] or []), ("CoverageRow", verify["coverage"] or [])):
             for core, _ in cols:
                 yield "structure:Mojolearn.%s" % struct, "field", core, ident(camel(core), "field")
-    for struct, fields in CASE_STRUCTS.items():
-        for core, _ in fields:
-            yield "structure:Mojolearn.Tests.%s" % struct, "case_field", core, CASE_FIELD[core]
+    # (lane adapters-thin Layer 3: the test structures are lean/Tests/Main.lean's own, no generated case fields)
 
 
 def render(manifest, conformance, function_conformance=None):
@@ -1823,5 +1593,6 @@ def render(manifest, conformance, function_conformance=None):
     agg += ["import Mojolearn.Generated.%s" % m for m in list(eparts) + list(fparts)]
     agg += ["import Mojolearn.Generated.Constructors", "import Mojolearn.Generated.Verify", ""]
     files[PKG + "/Mojolearn/Generated.lean"] = "\n".join(agg)
-    files[PKG + "/Tests/ConformanceGenerated.lean"] = conformance_text(conformance, plans)
+    # (lane adapters-thin Layer 3: no Tests/ConformanceGenerated.lean: lean/Tests/Main.lean reads
+    # src/capi/tests/conformance.cases)
     return files

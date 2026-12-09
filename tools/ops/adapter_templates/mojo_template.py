@@ -18,7 +18,8 @@ Lane A2-R (ABI 9 amended): a method whose y may be labels also takes TEXT labels
 Member.fit_text / score_text; the core encodes them) and a predict of class codes gets `<name>_text` (the class index
 mapped through classes_); every output is sized by the core (Member.outputs: a query by its schema rule, a fit output
 asked of the unfitted state), so no width is guessed and no fit output is left out for its shape; the function
-conformance cases are replayed from Mojo (mojo_api/function_conformance_generated.mojo over mojo_api/functions.mojo).
+conformance cases are replayed from Mojo at run time from the one case file (src/capi/tests/conformance.cases, read by
+src/mojo_api/tests/conformance_runner.mojo over mojo_api/functions.mojo; lane adapters-thin Layer 3).
 
 Lane SCHEMA-GEN (spec 3.2 step 5): only the estimators and methods tools/ops/adapter_templates/plan.py offers, less
 what Mojo has no form for (`mojo_reason`, `method_left`), each left-out item listed in the generated file's header;
@@ -32,17 +33,14 @@ and tuple-text values are the plan's; what stays here is Mojo's idiom (its types
 """
 import json
 import re
-from pathlib import Path
 
 from adapter_templates import names
 from adapter_templates import plan
 
 LANG = "mojo"
-# repository-relative (gen_adapters.py writes REPO / key): the Mojo adapter tree is under src/ since 2026-12-09
+# repository-relative (gen_adapters.py writes the repository / key): the Mojo adapter tree is under src/ since 2026-12-09
 OUT = "src/mojo_api/estimators_generated.mojo"
-#: the repository (tools/ops/adapter_templates/ is three levels below it): a case's input file is read from it once, at
-#: generation (parity-api)
-REPO = Path(__file__).resolve().parents[3]
+# (lane adapters-thin Layer 3: REPO is gone with case_path_value; the runner reads a case's file at run time)
 
 # manifest value type -> (Mojo type, named-value helper of mojo_api/member.mojo)
 VALUE_TYPES = {
@@ -234,14 +232,12 @@ def init_text(e):
                     args.append("*")
                     star = True
                 args += ["var %s: List[Float32]" % p["name"], "%s_cols: Int" % p["name"]]
-                body += ["        keys.append(String(%s))" % key,
-                         "        values.append(lend_f32(pins, %s^, %s_cols))" % (p["name"], p["name"])]
+                body += ["        put(keys, values, %s, lend_f32(pins, %s^, %s_cols))" % (key, p["name"], p["name"])]
                 continue
             args += ["var %s: Optional[List[Float32]] = None" % p["name"], "%s_cols: Int = 0" % p["name"]]
             unset.append((p["name"], p["default"], False))
             body += ["        if %s:" % p["name"],
-                     "            keys.append(String(%s))" % key,
-                     "            values.append(lend_f32(pins, %s.take(), %s_cols))" % (p["name"], p["name"])]
+                     "            put(keys, values, %s, lend_f32(pins, %s.take(), %s_cols))" % (key, p["name"], p["name"])]
             continue
         if mojo_type in (ARRAY, LIST):
             # required (C7): no default, always given; else Optional, None: not given (the core's default)
@@ -252,27 +248,24 @@ def init_text(e):
                 args.append("%s: List[Float64]" % p["name"])
                 if mojo_type == ARRAY:
                     args.append("%s_cols: Int" % p["name"])
-                body.append("        keys.append(String(%s))" % key)
-                body.append("        values.append(%s(%s%s))" % (helper, p["name"],
-                                                                 (", %s_cols" % p["name"]) if mojo_type == ARRAY else ""))
+                body.append("        put(keys, values, %s, %s(%s%s))" % (
+                    key, helper, p["name"], (", %s_cols" % p["name"]) if mojo_type == ARRAY else ""))
                 continue
             args.append("%s: Optional[List[Float64]] = None" % p["name"])
             if mojo_type == ARRAY:
                 args.append("%s_cols: Int = 0" % p["name"])
             unset.append((p["name"], p["default"], False))
             body.append("        if %s:" % p["name"])
-            body.append("            keys.append(String(%s))" % key)
-            body.append("            values.append(%s(%s.value()%s))" % (
-                helper, p["name"], (", %s_cols" % p["name"]) if mojo_type == ARRAY else ""))
+            body.append("            put(keys, values, %s, %s(%s.value()%s))" % (
+                key, helper, p["name"], (", %s_cols" % p["name"]) if mojo_type == ARRAY else ""))
             continue
         if mojo_type == DICT:
             args.append("%s_keys: Optional[List[String]] = None" % p["name"])
             args.append("%s_values: Optional[List[Float64]] = None" % p["name"])
             unset.append((p["name"], p["default"], False))
             body.append("        if %s_keys and %s_values:" % (p["name"], p["name"]))
-            body.append("            keys.append(String(%s))" % key)
-            body.append("            values.append(named_dict(%s_keys.value(), %s_values.value()))" % (
-                p["name"], p["name"]))
+            body.append("            put(keys, values, %s, named_dict(%s_keys.value(), %s_values.value()))" % (
+                key, p["name"], p["name"]))
             continue
         if mojo_type != MULTI and not mojo_type.startswith(TUPLE_PREFIX) and not literal_fits(p, mojo_type):
             mojo_type = MULTI   # a default the one Mojo type cannot hold (a spelling, a list): not given = default
@@ -280,18 +273,17 @@ def init_text(e):
             args.append("%s: Optional[%s] = None" % (p["name"], mojo_type))
             unset.append((p["name"], p["default"], mojo_type == MULTI))
             body.append("        if %s:" % p["name"])
-            body.append("            keys.append(String(%s))" % key)
             if mojo_type == MULTI:
-                body.append("            values.append(%s.value().named())" % p["name"])
+                body.append("            put(keys, values, %s, %s.value().named())" % (key, p["name"]))
             else:
                 count = int(mojo_type[len(TUPLE_PREFIX):].count("Float64"))
                 body.append("            var numbers: List[Float64] = [%s]" % ", ".join(
                     "%s.value()[%d]" % (p["name"], k) for k in range(count)))
-                body.append("            values.append(named_numbers(numbers))")
+                body.append("            put(keys, values, %s, named_numbers(numbers))" % key)
             continue
         args.append("%s: %s = %s" % (p["name"], mojo_type, mojo_literal(p["default"], mojo_type)))
-        body.append("        keys.append(String(%s))" % key)
-        body.append("        values.append(%s(%s))" % (helper, p["name"]))
+        # lane adapters-thin Layer 2: one helper call per parameter (mojo_api/member.mojo `put`), the same public API
+        body.append("        put(keys, values, %s, %s(%s))" % (key, helper, p["name"]))
     body.append("        self.member = Member(String(%s), keys^, values^)" % json.dumps(e["name"]))
     if lends_f32(e):
         # lane forms-b: the pins live with the Member (and its clones): the state reads the lent float32 views
@@ -587,26 +579,25 @@ def _method_blocks(m, fit_params):
                        '        """`%s` of a fit on TEXT labels: the core writes each row\'s class index, mapped through '
                        'classes_ (read once after the fit)."""' % m["name"],
                        '        return self.member.predict_text(MEMBER_OP_%s, f32_matrix(x, rows, cols, "X"))' % m["op"]])
-    if plan.split_by_attribute(m):
-        # lane adapter-split-key (plan.py SPLIT rule): the per-output form, one row-major List per output (a flat List
-        # has no column view: one copy of each output's columns), k_j from Member.split_counts; it calls the core
-        # itself (the one-array method refuses a fit of several outputs: _method_variant)
-        sb = plan.split_by_attribute(m)
+    if m.get("list_form"):
+        # lane adapters-thin (K2, THE LIST FORM): the companion always makes the RESULT call, which the core answers
+        # cut per output ("<output>.<j>", or the one field for a one-output fit); nothing read or cut here
+        sb = m["list_form"]
         elem = ELEMENTS[m["output_dtype"]][0]
+        out_name = m["outputs"][0]["name"] if m["outputs"] else m["name"]
         blocks.append(["    def %s_outputs(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[List[%s]]:"
                        % (m["name"], elem),
                        '        """`%s` per output: %s"""' % (m["name"], plan.split_doc(sb, None, "parts")),
-                       "        var whole = apply_%s(self.member, MEMBER_OP_%s, x, rows, cols)" % (elem.lower(), m["op"]),
-                       "        var name = String(%s)" % json.dumps(sb),
-                       "        return split_columns_%s(whole, rows, self.member.split_counts(name), name)" % elem.lower()])
+                       '        var answer = self.member.list_outputs(MEMBER_OP_%s, f32_matrix(x, rows, cols, "X"))'
+                       % m["op"],
+                       "        return answer.list_%s(String(%s))" % (elem.lower(), json.dumps(out_name))])
     return blocks
 
 
 def mojo_split_offered(m):
-    """Lane adapter-split-key: True when a rows method's per-output form `<method>_outputs(x, rows, cols)` is written
-    (plan split_by_attribute on a plain X-only rows method answering float32 or float64); the conformance's split cases
-    call only such a method."""
-    return bool(m.get("split_by_attribute") and m["output_form"] == "rows" and m.get("query") is None
+    """True when a rows method's per-output form `<method>_outputs(x, rows, cols)` is written (plan `list_form` on a
+    plain X-only rows method answering float32 or float64); the conformance's split cases call only such a method."""
+    return bool(m.get("list_form") and m["output_form"] == "rows" and m.get("query") is None
                 and m["output_dtype"] in ("F32", "F64") and not m["output_dtype_from_block"]
                 and [i["name"] for i in m["inputs"]] == ["X"] and m["op"] not in ("FIT", "PARTIAL_FIT"))
 
@@ -695,21 +686,15 @@ def _method_variant(m, weighted, labels, fit_params):
     if m["output_dtype"] == "I32":
         return ["    def %s(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:" % m["name"], doc,
                 "        return apply_int32(self.member, %s, x, rows, cols)" % op]
-    if plan.split_by_attribute(m):
-        # lane adapter-split-key (plan.py SPLIT rule, one for every adapter; Mojo's return type is one List): a split
-        # method keeps its one-array form, which refuses a fit of several outputs naming `<method>_outputs`
-        # (Member.split_refuse after the call: one read), and gains `<method>_outputs` (_method_blocks)
+    if m.get("list_form"):
+        # lane adapters-thin (K2): the one-array form unchanged; the core refuses its dst call for a fit of several
+        # outputs, in its words (no counts read here), and `<method>_outputs` answers the list (_method_blocks)
         if not mojo_split_offered(m):
-            raise ValueError("mojo_template: %s is cut per output (split_by_attribute) but has no Mojo per-output form"
-                             % m["name"])
-        sb = plan.split_by_attribute(m)
+            raise ValueError("mojo_template: %s has a list form but no Mojo per-output form" % m["name"])
         split = m["name"] + "_outputs"
         return ["    def %s(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[%s]:" % (m["name"], elem),
-                doc[:-3] + " " + plan.split_doc(sb, split, "whole") + '"""',
-                "        var answer = apply_%s(self.member, %s, x, rows, cols)" % (elem.lower(), op),
-                "        self.member.split_refuse(String(%s), String(%s))" % (
-                    json.dumps(sb), json.dumps(plan.split_refusal(m["estimator_name"], m["name"], split))),
-                "        return answer^"]
+                doc[:-3] + " " + plan.split_doc(m["list_form"], split, "whole") + '"""',
+                "        return apply_%s(self.member, %s, x, rows, cols)" % (elem.lower(), op)]
     return ["    def %s(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[%s]:" % (m["name"], elem), doc,
             "        return apply_%s(self.member, %s, x, rows, cols)" % (elem.lower(), op)]
 
@@ -900,9 +885,9 @@ def attribute_text(a):
         return ["    def %s(self) -> Optional[List[Float64]]:" % a["name"],
                 '        """%s: always Python\'s None."""' % (a.get("doc") or a["name"]).rstrip("."),
                 "        return None"]
-    cf = a.get("container_form")
-    if cf:
-        contained = container_attribute_text(a, cf, doc)
+    if a.get("nested") or a.get("keyed_states"):
+        # lane adapters-thin (K4): a container attribute is the core's nested RESULT, read by name in Mojo's types
+        contained = container_attribute_text(a, doc)
         if contained is not None:
             return contained
     if a.get("ragged_lengths"):
@@ -946,8 +931,10 @@ def attribute_text(a):
     return _attribute_plain(a)
 
 
-#: lane forms-b: a container item's Python type as the Mojo type and the conversion of a float64 read `%s`
-MOJO_ITEMS = {"int": ("Int", "Int(%s)"), "float": ("Float64", "%s"), "bool": ("Bool", "%s != 0.0")}
+#: a container item's Python type as the Mojo type and the NamedOutputs read of its rank-0 field (lane adapters-thin:
+#: the core writes each item in its stated type, so the read is the item itself; no cast here)
+MOJO_ITEMS = {"int": ("Int", "int_at"), "float": ("Float64", "f64_at"), "bool": ("Bool", "bool_at"),
+              "str": ("String", "text")}
 
 
 def _static_length(shape, at):
@@ -958,77 +945,73 @@ def _static_length(shape, at):
     return None
 
 
-def container_attribute_text(a, cf, doc):
-    """Lane forms-b (plan.container_of): an attribute in Mojo's container, or None (the attribute's own form serves it):
-    a tuple of a fixed length with mixed item types a Mojo Tuple (one per row: a List of them), a tuple / list of one
-    item type a List of it (Int read exactly as int64, Bool, Float64, String; one per row: a List of Lists), a dict a
-    keys accessor `<name>_keys` beside the attribute's own (Python's dict is the pairs of the two in order), a CSR record
-    a CSRRecord. Each element converted once to its stated type; nothing computed."""
+def container_attribute_text(a, doc):
+    """Lane adapters-thin (K4, plan attribute "nested" / "keyed_states"): a container attribute read from the core's
+    NESTED RESULT (Member.attribute_result: tuple / list items "0" .. "n-1" in their stated types, rows "<i>.<j>", a
+    csr's data / indices / indptr / shape), each item by name in Mojo's fixed types (a mixed tuple of a fixed length a
+    Tuple, one item type a List of it; one per row a List of them; a csr a CSRAnswer); or None (the attribute's own
+    form serves it). A STATE attribute keyed by another (keyed_states) keeps its own accessors and a `<name>_keys`
+    accessor (Python's dict is the pairs of the two in order). Nothing cast, paired or squared here."""
     name, key = a["name"], json.dumps(a["name"])
-    types = list(cf["item_types"])
-    if cf["container"] == "rows_tuple":
-        return None  # (lane wiring-rows: Python's tuple of row arrays; Mojo keeps the attribute's own shaped read)
-    if cf["container"] == "csr":
-        shape = ", ".join(json.dumps(s) for s in cf["csr_shape"])
-        return ["    def %s(self) raises -> CSRRecord:" % name,
-                '        """%s: Python\'s CSR matrix (indptr, indices, data and its shape)."""' % doc,
-                "        var shape: List[String] = [%s]" % shape,
-                "        return self.member.attribute_csr(String(%s), shape)" % key]
-    if cf["container"] == "dict":
-        if not cf["keys_from"]:
-            return None
+    types = list(a.get("item_types") or [])
+    if a.get("keyed_states"):
         kt = types[0] if types else "float"
         kret, kcall = {"int": ("List[Int]", "attribute_ints"), "str": ("List[String]", "attribute_texts")}.get(
             kt, ("List[Float64]", "attribute_as_f64"))
-        own = attribute_text(dict(a, container_form=None))
+        own = attribute_text(dict(a, keyed_states=None, nested=False))
         return own + ["", "    def %s_keys(self) raises -> %s:" % (name, kret),
                       '        """The keys of Python\'s dict %s: the values of %s, in the order of %s\'s items."""' % (
-                          name, cf["keys_from"], name),
-                      "        return self.member.%s(String(%s))" % (kcall, json.dumps(cf["keys_from"]))]
+                          name, a["keyed_states"], name),
+                      "        return self.member.%s(String(%s))" % (kcall, json.dumps(a["keyed_states"]))]
+    container, rows = a.get("container"), bool(a.get("container_rows"))
+    if container == "csr":
+        return ["    def %s(self) raises -> CSRAnswer:" % name,
+                '        """%s: Python\'s CSR matrix (data, indices, indptr and its shape, as the core writes them)."""'
+                % doc,
+                "        return CSRAnswer(self.member.attribute_result(String(%s)))" % key]
     if a.get("list") or a.get("state") or a.get("text"):
         return None  # (a list of arrays, models or a text: the attribute's own accessors are the sequence)
-    if a.get("dtype") in ("text", "TEXT"):
-        return ["    def %s(self) raises -> List[String]:" % name,
-                '        """%s (Python\'s %s of texts)."""' % (doc, cf["container"]),
-                "        return self.member.attribute_texts(String(%s))" % key]
-    width = _static_length(a.get("shape"), 1 if cf["rows"] else 0)
+    if a.get("dtype") in ("text", "TEXT") and not types:
+        types = ["str"]
+    width = a.get("width") or _static_length(a.get("shape"), 1 if rows else 0)
     mixed = len(set(types)) > 1 and all(t in MOJO_ITEMS for t in types)
+    read = "        var r = self.member.attribute_result(String(%s))" % key
     if mixed and width and width >= 2:
         items = [types[k % len(types)] for k in range(width)]
         tup = "Tuple[%s]" % ", ".join(MOJO_ITEMS[t][0] for t in items)
-        if not cf["rows"]:
+        if not rows:
             return ["    def %s(self) raises -> %s:" % (name, tup),
-                    '        """%s (Python\'s tuple, its items in their types)."""' % doc,
-                    "        var v = self.member.attribute_as_f64(String(%s))" % key,
-                    "        if len(v) != %d:" % width,
-                    '            raise Error("ValueError: mojolearn Mojo API: %s holds " + String(len(v)) + " values, '
-                    'not %d")' % (name, width),
-                    "        return (%s)" % ", ".join(MOJO_ITEMS[t][1] % ("v[%d]" % k) for k, t in enumerate(items))]
+                    '        """%s (Python\'s tuple, its items in their types)."""' % doc, read,
+                    "        return (%s)" % ", ".join('r.%s("%d")' % (MOJO_ITEMS[t][1], k) for k, t in enumerate(items))]
         return ["    def %s(self) raises -> List[%s]:" % (name, tup),
-                '        """%s (Python\'s list of tuples, one per row, their items in their types)."""' % doc,
-                "        var v = self.member.attribute_as_f64(String(%s))" % key,
-                "        var out = List[%s](capacity=len(v) // %d)" % (tup, width),
-                "        for r in range(len(v) // %d):  # driver-loop: over the records (one per row)" % width,
+                '        """%s (Python\'s list of tuples, one per row, their items in their types)."""' % doc, read,
+                "        var n = max(r.count(\"\"), 0)",
+                "        var out = List[%s](capacity=n)" % tup,
+                "        for i in range(n):  # driver-loop: over the records (one per row)",
+                "            var p = String(i) + \".\"",
                 "            out.append((%s))" % ", ".join(
-                    MOJO_ITEMS[t][1] % ("v[%d * r + %d]" % (width, k)) for k, t in enumerate(items)),
+                    'r.%s(p + "%d")' % (MOJO_ITEMS[t][1], k) for k, t in enumerate(items)),
                 "        return out^"]
-    one = types[0] if len(set(types)) == 1 else "float"
-    elem, call = {"int": ("Int", "attribute_ints"), "bool": ("Bool", "attribute_bools")}.get(
-        one, ("Float64", "attribute_as_f64"))
-    if not cf["rows"]:
+    one = types[0] if len(set(types)) == 1 and types[0] in MOJO_ITEMS else "float"
+    elem, at = MOJO_ITEMS[one]
+    if not rows:
         return ["    def %s(self) raises -> List[%s]:" % (name, elem),
-                '        """%s (Python\'s %s of %s)."""' % (doc, cf["container"], one),
-                "        return self.member.%s(String(%s))" % (call, key)]
+                '        """%s (Python\'s %s of %s)."""' % (doc, container, one), read,
+                "        var n = max(r.count(\"\"), 0)",
+                "        var out = List[%s](capacity=n)" % elem,
+                "        for k in range(n):  # small-loop(the container's items)",
+                "            out.append(r.%s(String(k)))" % at,
+                "        return out^"]
     return ["    def %s(self) raises -> List[List[%s]]:" % (name, elem),
-            '        """%s (Python\'s list of %ss, one per row)."""' % (doc, cf["container"]),
-            "        var v = self.member.%s(String(%s))" % (call, key),
-            "        var shape = self.member.attribute_shape(String(%s))" % key,
-            "        var width = shape[2] if shape[0] >= 2 else 2",
-            "        var out = List[List[%s]](capacity=len(v) // width if width > 0 else 0)" % elem,
-            "        for r in range(len(v) // width if width > 0 else 0):  # driver-loop: over the records (one per row)",
-            "            var row = List[%s](capacity=width)" % elem,
-            "            for k in range(width):  # small-loop(one record's items)",
-            "                row.append(v[width * r + k])",
+            '        """%s (Python\'s list of %ss, one per row)."""' % (doc, container), read,
+            "        var n = max(r.count(\"\"), 0)",
+            "        var out = List[List[%s]](capacity=n)" % elem,
+            "        for i in range(n):  # driver-loop: over the records (one per row)",
+            "            var p = String(i)",
+            "            var w = max(r.count(p), 0)",
+            "            var row = List[%s](capacity=w)" % elem,
+            "            for k in range(w):  # small-loop(one record's items)",
+            "                row.append(r.%s(p + \".\" + String(k)))" % at,
             "            out.append(row^)",
             "        return out^"]
 
@@ -1153,20 +1136,22 @@ def named_method_text(m):
                 '        """`%s` (the Python method %s): the output feature names (the RESULT\'s TEXT field '
                 '"names")."""' % (name, m["name"])] + body + ["        return %s.texts(String(\"names\"))" % call]
     outs = m.get("outputs") or []
-    cf = outs[0].get("container_form") if len(outs) == 1 else None
-    if cf and not cf["split_by"] and not cf["rows"] and m["output_form"] in ("result", "rows"):
-        # lane forms-b (plan.container_of): the one output as Mojo's List (Session.shape: Python's tuple of ints, read
-        # exactly as int64; learning_rates: a list of floats)
+    container = outs[0].get("container") if len(outs) == 1 else None
+    if (container in plan.CORE_CONTAINERS and container != "csr" and not outs[0].get("container_rows")
+            and not outs[0].get("split_by") and m["output_form"] in ("result", "rows")):
+        # the one output as Mojo's List (Session.shape: Python's tuple of ints, read exactly as int64; learning_rates:
+        # a list of floats): the RESULT's field read in its type (a typed read of the core's answer, no container code)
         if m["output_form"] == "rows":
             call = "self.member.call_result(%s, %d, %s, MemberMatrix(), MemberMatrix(), keys, values)" % (
                 op_word(m), m["query"] if m.get("query") is not None else -1, x_view)
-        ints = bool(cf["item_types"]) and set(cf["item_types"]) == {"int"}
+        ints = bool(outs[0].get("item_types")) and set(outs[0]["item_types"]) == {"int"}
         return ["    def %s(mut self%s) raises -> List[%s]:" % (name, "".join(", " + a for a in args),
                                                              "Int" if ints else "Float64"),
                 '        """`%s` (the Python method %s): Python\'s %s %s."""' % (
-                    name, m["name"], cf["container"], outs[0]["name"])] + body + [
+                    name, m["name"], container, outs[0]["name"])] + body + [
             "        return %s.%s(String(%s))" % (call, "ints" if ints else "f64", json.dumps(outs[0]["name"]))]
-    nested = (" Python's result[a][b] is the field a__b." if m.get("nested_result") else "")
+    # (lane adapters-thin, K6: a nested_result method's RESULT arrives with dotted names, "a.b")
+    nested = (" Python's result[a][b] is the field a.b." if m.get("nested_result") else "")
     doc = '        """`%s` (the Python method %s) through the core\'s call_named: %s.%s"""' % (
         name, m["name"], "its RESULT's fields by name" if m["output_form"] == "result" else "its number", nested)
     if m["output_form"] == "rows":
@@ -1506,29 +1491,22 @@ def constant_renamed(c):
 
 
 def function_forms_lines(f):
-    """Lane forms-b: a function's container outputs and record parts in Mojo's words. An output Python cuts into a list
-    of arrays by its lengths output: comptime FN_<PATH>_<OUTPUT>_SPLIT_BY / _SPLIT_MINUS for FunctionOutputs.split; an
-    output of Python's ints: read with FunctionOutputs.ints; a whole argument Python also takes as a record: its C-only
-    parts by name (each an array key of the call)."""
+    """A function's nested outputs, int outputs and record parts in Mojo's words (doc lines only; lane adapters-thin
+    K3: no FN_<PATH>_<OUTPUT>_SPLIT_* constants, the core cuts). An output the core answers as a list (a "split_by" cut,
+    a list / per_item output): FunctionOutputs.list; an output of Python's ints: FunctionOutputs.ints; a sizes output
+    the core cuts by: not offered; a whole argument Python also takes as a record: its C-only parts by name."""
     lines = []
     base = fn_constant(f["path"])[len("FN_"):]   # (lane adapter-names: the path's plain form, fn_constant)
     for o in f.get("outputs") or []:
-        cf = o.get("container_form")
-        if not cf:
-            continue
-        upper = names.plain(LANG, o["name"]).upper()  # (lane adapter-names: an identifier part)
-        if cf["split_by"]:
-            lines += ["#: %s's %s is Python's list of arrays: FunctionOutputs.split(%s, FN_%s_%s_SPLIT_BY, "
-                      "FN_%s_%s_SPLIT_MINUS, FN_%s_%s_SPLIT_ENDS)." % (
-                          f["path"], o["name"], json.dumps(o["name"]), base, upper, base, upper, base, upper),
-                      "comptime FN_%s_%s_SPLIT_BY = %s" % (base, upper, json.dumps(cf["split_by"])),
-                      "comptime FN_%s_%s_SPLIT_MINUS = %d" % (base, upper, int(o.get("split_minus") or 0)),
-                      # (round 2, wiring-core's "split_ends": 0 lengths, 1 each item's end, 2 CSR offsets)
-                      "comptime FN_%s_%s_SPLIT_ENDS = %d" % (base, upper,
-                                                             {True: 1, "offsets": 2}.get(o.get("split_ends"), 0))]
-        elif cf["item_types"] and set(cf["item_types"]) == {"int"}:
+        if o.get("nested") and (o.get("split_by") or o.get("item_list")):
+            lines.append("#: %s's %s is Python's list of arrays: FunctionOutputs.list(%s)." % (
+                f["path"], o["name"], json.dumps(o["name"])))
+        elif o.get("container") in ("tuple", "list") and set(o.get("item_types") or []) == {"int"}:
             lines.append("#: %s's %s is Python's %s of ints: FunctionOutputs.ints(%s)." % (
-                f["path"], o["name"], cf["container"], json.dumps(o["name"])))
+                f["path"], o["name"], o["container"], json.dumps(o["name"])))
+    for s in f.get("sizes_outputs") or []:
+        lines.append("#: %s's %s is the core's sizes of a cut output: not offered (the core leaves it out)." % (
+            f["path"], s))
     lines += function_state_lines(f, base)
     wholes = {}
     for a in f.get("arrays") or []:
@@ -1608,15 +1586,11 @@ def functions_text(plans):
     return "\n".join(out) + "\n"
 
 
-# ---- THE FUNCTION CONFORMANCE REPLAY (lane A2-R): mojo_api/function_conformance_generated.mojo from
-# capi/tests/function_conformance.json (its cases INLINE, lane P3-W1B), called by mojo_api/tests/mojo_api_smoke.mojo
-# through the runtime's function call (mojo_api/functions.mojo). One Mojo function per public function (its cases in
-# straight-line code: the values, the arrays as typed list literals, the expectations), so no case data is parsed at
-# run time.
-
-FUNCTION_CASES_OUT = "src/mojo_api/function_conformance_generated.mojo"
-MOJO_ARRAY = {"F32": ("Float32", "f32", "DType.float32"), "F64": ("Float64", "f64", "DType.float64"),
-              "I32": ("Int32", "i32", None), "I64": ("Int64", "i64", None)}
+# (Deleted, lane adapters-thin Layer 3: THE FUNCTION CONFORMANCE REPLAY's emitters, FUNCTION_CASES_OUT, MOJO_ARRAY,
+# mojo_number, CASE_FILE_TOPS / CASE_DIR_TOPS, case_path_value, mojo_value, mojo_call_lines, left_print, case_lines and
+# function_cases_text, which wrote src/mojo_api/function_conformance_generated.mojo; and split_cases_text, which wrote
+# estimators_generated.mojo's run_split_conformance. src/mojo_api/tests/conformance_runner.mojo reads THE ONE CASE
+# FILE, src/capi/tests/conformance.cases, at run time.)
 
 
 def mojo_string(text):
@@ -1638,378 +1612,9 @@ def mojo_string(text):
     return '"%s"' % "".join(out)
 
 
-def mojo_number(x, dtype_word):
-    """A JSON number (or "inf" / "-inf" / "nan") as a Mojo literal of a float list (`dtype_word` DType.float32 /
-    float64: repr() is the shortest text that reads back to the same double; the compiler rounds it once)."""
-    if isinstance(x, str) or x != x or x in (float("inf"), float("-inf")):
-        word = x if isinstance(x, str) else ("nan" if x != x else ("inf" if x > 0 else "-inf"))
-        return {"inf": "inf[%s]()", "-inf": "-inf[%s]()", "nan": "nan[%s]()"}[word] % dtype_word
-    return repr(float(x))
-
-
-#: parity-api (2026-12-09): a case's TEXT that names a repository path. The conformance runners stand at the repository
-#: root, but the Mojo adapter is packaged (packaging/native/stage.py) and its replay must run without a checkout: a
-#: repository FILE is carried as its bytes and written into the scratch directory (core/verify_scratch.mojo, the core
-#: verify's own) at replay time; an OUTPUT directory under build/ (a cache_dir) becomes a directory of the scratch
-#: directory. Was: named_text(String("src/checks/oracle_fixtures/tokenizer_lm1/corpus.txt")), lm_corpus.prepare.
-CASE_FILE_TOPS = ("src/",)
-CASE_DIR_TOPS = ("build/",)
-
-
-def case_path_value(text):
-    """The named value of a case text naming a repository file or output directory, else None."""
-    if text.startswith(CASE_FILE_TOPS):
-        path = REPO / text
-        if not path.is_file():
-            raise ValueError("the case names the repository file %s, which does not exist" % text)
-        return "named_text(_case_file(String(%s), String(\"%s\")))" % (
-            mojo_string(text.replace("/", "_")), path.read_bytes().hex())
-    if text.startswith(CASE_DIR_TOPS):
-        return "named_text(_case_dir(String(%s)))" % mojo_string(text.replace("/", "_"))
-    return None
-
-
-def mojo_value(v):
-    """A case's named value as the named-value helper of mojo_api/member.mojo the core reads as the same kind."""
-    kind = v.get("kind")
-    # lane FIX-TEMPLATES: each kind's own field read AS that kind (offer.py `stated_value`); a value that does not read
-    # as its kind (or a kind with no named-value helper: was read as numbers) raises ValueError, which
-    # function_cases_text turns into a LEFT line
-    if kind in ("texts", "integers"):
-        # W2-GEN: MOJOLEARN_VALUE_TEXTS 12 / _INTEGERS 11 (mojo_api/member.mojo named_texts / named_integers)
-        items, why = plan.stated_value(kind, v.get(kind))
-        if why:
-            raise ValueError("the value %s: %s" % (v.get("key"), why))
-        if kind == "texts":
-            if not items:
-                return "named_texts(List[String]())"
-            return "named_texts(_texts([%s]))" % ", ".join("String(%s)" % mojo_string(x) for x in items)
-        if not items:
-            return "named_integers(List[Int64](), 0)"
-        return "named_integers(_integers([%s]), 0)" % ", ".join("Int64(%d)" % x for x in items)
-    if kind not in ("int", "float", "bool", "str", "None", "numbers"):
-        raise ValueError("a case value of kind %r has no named-value helper in mojo_api/member.mojo" % (kind,))
-    if kind == "float" and isinstance(v.get("number"), str):
-        return "named_float(%s)" % mojo_number(v["number"], "DType.float64")  # "inf" / "-inf" / "nan"
-    if kind in ("int", "float", "bool", "str"):
-        field = {"int": "integer", "float": "number", "bool": "integer", "str": "text"}[kind]
-        raw = v.get(field)
-        if raw is None and kind in ("int", "bool"):
-            raw = v.get("number", 0)
-        if raw is None:
-            raw = 0.0 if kind == "float" else ""
-        raw, why = plan.stated_value(kind, raw)
-        if why:
-            raise ValueError("the value %s: %s" % (v.get("key"), why))
-        if kind == "int":
-            return "named_int(%d)" % raw
-        if kind == "float":
-            return "named_float(%s)" % mojo_number(raw, "DType.float64")
-        if kind == "bool":
-            return "named_bool(%s)" % ("True" if raw else "False")
-        moved = case_path_value(raw)
-        if moved:
-            return moved
-        return "named_text(String(%s))" % mojo_string(raw)
-    if kind == "None":
-        return "named_none()"
-    items = ", ".join(mojo_number(x, "DType.float64") for x in v.get("tuple", []))
-    return "named_numbers(List[Float64](%s))" % items if not v.get("tuple") else \
-        "named_numbers(_numbers([%s]))" % items
-
-
-def mojo_call_lines(tag, values, arrays):
-    """The lines that build one call's keys / values / array keys / arrays (`keys_<tag>` ...)."""
-    lines = ["    var keys_%s = List[String]()" % tag, "    var values_%s = List[SchemaValue]()" % tag,
-             "    var akeys_%s = List[String]()" % tag, "    var arrays_%s = List[FunctionArray]()" % tag]
-    for v in values:
-        lines.append("    keys_%s.append(String(%s))" % (tag, mojo_string(v["key"])))
-        lines.append("    values_%s.append(%s)" % (tag, mojo_value(v)))
-    for j, a in enumerate(arrays):
-        name = "a_%s_%d" % (tag, j)
-        shape = a.get("shape")
-        if shape is not None and len(shape) > 2:
-            # W2: FunctionArray holds rows x cols only (mojo_api/functions.mojo): no rank above 2 (W2-CAPI's file)
-            raise ValueError("array %s of shape %s: FunctionArray has no rank above 2" % (a["key"], shape))
-        if a.get("dtype") in ("TEXT", "text"):
-            # W2: a TEXT array (labels; rows values), FunctionArray.text packs them once
-            if a["data"]:
-                lines.append("    var %s: List[String] = [%s]" % (name, ", ".join(
-                    "String(%s)" % mojo_string(x) for x in a["data"])))
-            else:
-                lines.append("    var %s = List[String]()" % name)
-            lines.append("    akeys_%s.append(String(%s))" % (tag, mojo_string(a["key"])))
-            lines.append("    arrays_%s.append(FunctionArray.text(%s))" % (tag, name))
-            continue
-        if a.get("dtype") not in MOJO_ARRAY:
-            raise ValueError("array %s of dtype %s: FunctionArray has no such element type (W2-CAPI's "
-                             "mojo_api/functions.mojo)" % (a["key"], a.get("dtype")))
-        elem, maker, dword = MOJO_ARRAY[a["dtype"]]
-        if a["data"]:
-            data = ", ".join(mojo_number(x, dword) if dword else str(int(x)) for x in a["data"])
-            lines.append("    var %s: List[%s] = [%s]" % (name, elem, data))
-        else:
-            lines.append("    var %s = List[%s]()" % (name, elem))
-        lines.append("    akeys_%s.append(String(%s))" % (tag, mojo_string(a["key"])))
-        # the list is MOVED into the array (mojo_api/functions.mojo FunctionArray: no copy of the elements)
-        lines.append("    arrays_%s.append(FunctionArray.%s(%s^, %d, %d))" % (tag, maker, name, a["rows"],
-                                                                          a.get("cols", 0)))
-    return lines
-
-
-def left_print(text):
-    """A LEFT line of the generated replay: printed when it runs (lane FIX-TEMPLATES)."""
-    return '    print(String(%s))' % mojo_string("function conformance: LEFT: " + " ".join(str(text).split()))
-
-
-def case_lines(path, k, c, fc):
-    """The lines that replay inline case k of a function (its call, then its refusal or its expectations and the
-    second call); raises ValueError / KeyError for a case Mojo cannot pass (the caller LEFTs it)."""
-    tag = "c%d" % k
-    what = mojo_string("%s case %d (%s)" % (path, k, c.get("source") or ""))
-    out = mojo_call_lines(tag, c.get("values", []), c.get("arrays", []))
-    if c.get("refusal"):
-        out.append("    _refused(fid, keys_%s, values_%s, akeys_%s, arrays_%s, String(%s), String(%s))" % (
-            tag, tag, tag, tag, mojo_string(c["refusal"]), what))
-        return out
-    for x in c.get("expect", []):
-        # W2: an expectation of a dtype FunctionOutputs holds as float64 only, or of a rank above 2, is LEFT (raised)
-        if x.get("dtype") not in (None, "F32", "F64", "I32", "I64", "U8", "U32", "I8", "TEXT"):
-            raise ValueError("expectation %s of dtype %s: FunctionOutputs holds float64 values" % (
-                x["name"], x["dtype"]))
-        if x.get("shape") is not None and len(x["shape"]) > 2:
-            raise ValueError("expectation %s of shape %s: FunctionOutputs holds rows x cols" % (x["name"], x["shape"]))
-    out.append("    var out_%s = function_call(fid, keys_%s, values_%s, akeys_%s, arrays_%s)" % (
-        tag, tag, tag, tag, tag))
-    for j, x in enumerate(c.get("expect", [])):
-        want = "want_%s_%d" % (tag, j)
-        if x.get("text") is not None or x.get("dtype") == "TEXT":
-            # W2: an exact TEXT expectation (FunctionOutputs.text: its values split at their NULs)
-            text = x.get("text")
-            if isinstance(text, str):
-                # the field's exact bytes: its values, each ended by a NUL (one value when it holds none)
-                texts = text.split("\x00")
-                if len(texts) > 1 and texts[-1] == "":
-                    texts = texts[:-1]
-            elif isinstance(text, list):
-                texts = text
-            else:
-                texts = x.get("values", [])
-            if texts:
-                out.append("    var %s: List[String] = [%s]" % (want, ", ".join(
-                    "String(%s)" % mojo_string(str(t)) for t in texts)))
-            else:
-                out.append("    var %s = List[String]()" % want)
-            out.append("    _expect_text(out_%s, String(%s), %s, String(%s))" % (
-                tag, mojo_string(x["name"]), want, what))
-            continue
-        if x.get("shape") is not None and len(x["shape"]) in (1, 2):
-            # W2: the expectation's extents against the output's rows x cols (cols 0: a vector)
-            shape = [int(s) for s in x["shape"]]
-            rows, cols = (shape[0], shape[1]) if len(shape) == 2 else (shape[0], 0)
-            out.append("    _expect_shape(out_%s, String(%s), %d, %d, String(%s))" % (
-                tag, mojo_string(x["name"]), rows, cols, what))
-        if x["values"]:
-            out.append("    var %s: List[Float64] = [%s]" % (want, ", ".join(
-                mojo_number(v, "DType.float64") for v in x["values"])))
-        else:
-            out.append("    var %s = List[Float64]()" % want)
-        out.append("    _expect(out_%s, String(%s), %s, %s, String(%s))" % (
-            tag, mojo_string(x["name"]), want, mojo_number(x.get("tolerance", 0), "DType.float64"), what))
-    if fc.get("twice", True):
-        out.append("    _twice(out_%s, function_call(fid, keys_%s, values_%s, akeys_%s, arrays_%s), "
-                   "String(%s))" % (tag, tag, tag, tag, tag, what))
-    return out
-
-
-def function_cases_text(function_conformance, plans):
-    """mojo_api/function_conformance_generated.mojo: `run_function_conformance()` replays every function's unknown
-    keyword, stated refusal and inline cases (each refused with its exact text, or each expected output within its
-    tolerance, 0 the same bits, and the same call twice the same bits), and prints each skip with its reason."""
-    schema_hash = plans["words"]["schema_hash"]
-    doc = function_conformance or {"schema_hash": schema_hash, "functions": []}
-    paths = {f["path"] for f in plans["functions"] if not f.get("c_pending")}
-    by_path = {f["path"]: f for f in plans["functions"]}
-    out = ["# SPDX-License-Identifier: Apache-2.0",
-           "# GENERATED by tools/ops/gen_adapters.py --lang mojo from capi/tests/function_conformance.json; do not edit.",
-           '"""THE PUBLIC FUNCTIONS\' CONFORMANCE CASES, REPLAYED FROM MOJO (lane A2-R): one function per public function',
-           "of capi/tests/function_conformance.json, its inline cases as straight-line calls through mojo_api/functions.mojo;",
-           "`run_function_conformance()` (mojo_api/tests/mojo_api_smoke.mojo calls it) raises at the first difference.",
-           '"""',
-           "from std.math import inf, nan",
-           "from core.member_schema_types import SchemaValue",
-           "from mojo_api.member import (",
-           "    named_int, named_float, named_bool, named_text, named_none, named_numbers, named_texts, named_integers,",
-           ")",
-           "from mojo_api.functions import FunctionArray, FunctionOutputs, function_id, function_call",
-           "from core.verify_scratch import verify_scratch_dir, verify_scratch_write",
-           "from core.verify_types import verify_hex_bytes",
-           "",
-           "#: The schema the cases were generated from (the manifest's; mojolearn_core_schema_hash of the core).",
-           "comptime FUNCTION_CONFORMANCE_SCHEMA_HASH = %d" % int(doc.get("schema_hash", schema_hash)),
-           "",
-           "",
-           "def _numbers(values: List[Float64]) -> List[Float64]:",
-           "    return values.copy()",
-           "",
-           "",
-           "def _texts(values: List[String]) -> List[String]:",
-           "    return values.copy()",
-           "",
-           "",
-           "def _integers(values: List[Int64]) -> List[Int64]:",
-           "    return values.copy()",
-           "",
-           "",
-           "def _case_file(name: String, bytes_hex: String) raises -> String:",
-           '    """A case\'s input file (its bytes as hex, read from the repository at generation) written into the scratch',
-           "    directory (core/verify_scratch.mojo); its path. The replay needs no checkout (parity-api).",
-           '    """',
-           "    return verify_scratch_write(name, verify_hex_bytes(bytes_hex))",
-           "",
-           "",
-           "def _case_dir(name: String) raises -> String:",
-           '    """A case\'s output directory (a cache_dir) as a directory of the scratch directory; its path."""',
-           "    return verify_scratch_dir() + \"/\" + name",
-           "",
-           "",
-           "def _expect_text(outs: FunctionOutputs, name: String, want: List[String], what: String) raises:",
-           '    """A TEXT output, value for value (W2: the exact text)."""',
-           "    var got = outs.text(name)",
-           "    if len(got) != len(want):",
-           '        raise Error("function conformance: " + what + " " + name + ": " + String(len(got)) + " texts, expected "',
-           "            + String(len(want)))",
-           "    for i in range(len(want)):  # small-loop(one expectation's texts, a test)",
-           "        if got[i] != want[i]:",
-           '            raise Error("function conformance: " + what + " " + name + "[" + String(i) + "] = " + got[i]',
-           '                + ", expected " + want[i])',
-           "",
-           "",
-           "def _expect_shape(outs: FunctionOutputs, name: String, rows: Int, cols: Int, what: String) raises:",
-           '    """An output\'s rows x cols (cols 0: a vector; W2: the expectation\'s "shape")."""',
-           "    var k = outs.index(name)",
-           "    if k < 0 or not outs.present[k]:",
-           '        raise Error("function conformance: " + what + ": no output " + name)',
-           "    if outs.rows[k] != rows or outs.cols[k] != cols:",
-           '        raise Error("function conformance: " + what + " " + name + " is " + String(outs.rows[k]) + " x "',
-           '            + String(outs.cols[k]) + ", expected " + String(rows) + " x " + String(cols))',
-           "",
-           "",
-           "def _same(a: Float64, b: Float64) -> Bool:",
-           '    """The same value (NaN equals NaN: the bits of a NaN the core writes are its own)."""',
-           "    return a == b or (a != a and b != b)",
-           "",
-           "",
-           "def _refused(fid: Int, keys: List[String], values: List[SchemaValue], akeys: List[String],",
-           "             arrays: List[FunctionArray], text: String, what: String) raises:",
-           "    var got = String(\"\")",
-           "    try:",
-           "        _ = function_call(fid, keys, values, akeys, arrays)",
-           "    except error:",
-           "        got = String(error)",
-           "    if got.byte_length() == 0:",
-           '        raise Error("function conformance: " + what + " was not refused (expected: " + text + ")")',
-           "    if got != text:",
-           '        raise Error("function conformance: " + what + " refused with \\"" + got + "\\", expected \\"" + text + "\\"")',
-           "",
-           "",
-           "def _expect(outs: FunctionOutputs, name: String, want: List[Float64], tolerance: Float64, what: String) raises:",
-           "    var got = outs.get(name)",
-           "    if len(got) != len(want):",
-           '        raise Error("function conformance: " + what + " " + name + ": " + String(len(got)) + " elements, expected "',
-           "            + String(len(want)))",
-           "    for i in range(len(want)):  # small-loop(one expectation's elements, a test)",
-           "        var good: Bool",
-           "        if tolerance == 0.0 or want[i] != want[i]:",
-           "            good = _same(got[i], want[i])  # a NaN expectation is met by a NaN at any tolerance",
-           "        elif want[i] == inf[DType.float64]() or want[i] == -inf[DType.float64]():",
-           "            good = got[i] == want[i]",
-           "        else:",
-           "            good = abs(got[i] - want[i]) <= tolerance",
-           "        if not good:",
-           '            raise Error("function conformance: " + what + " " + name + "[" + String(i) + "] = " + String(got[i])',
-           '                + ", expected " + String(want[i]) + " (tolerance " + String(tolerance) + ")")',
-           "",
-           "",
-           "def _twice(a: FunctionOutputs, b: FunctionOutputs, what: String) raises:",
-           '    """The same call twice: the same outputs, bit for bit."""',
-           "    for k in range(len(a.names)):  # small-loop(the outputs, a test)",
-           "        if a.present[k] != b.present[k] or len(a.values[k]) != len(b.values[k]):",
-           '            raise Error("function conformance: " + what + ": two calls differ in " + a.names[k])',
-           "        for i in range(len(a.values[k])):  # small-loop(one output's elements, a test)",
-           "            if not _same(a.values[k][i], b.values[k][i]):",
-           '                raise Error("function conformance: " + what + ": two calls differ in " + a.names[k] + "["',
-           '                    + String(i) + "]")']
-    runs = []
-    for n, fc in enumerate(doc.get("functions", [])):
-        path = fc["function"]
-        fn = "_function_%d" % n
-        runs.append(fn)
-        out += ["", "", "def %s() raises -> Int:" % fn, '    """%s"""' % path.replace('"', "'")]
-        if fc.get("skip") or path not in paths:
-            reason = fc.get("skip") or "not served by the C library (capi/mojolearn_api.json)"
-            out += ['    print("function conformance: skip %s: " + String(%s))' % (path, mojo_string(reason)),
-                    "    return 0"]
-            continue
-        f = by_path[path]
-        required = sum(1 for a in f["arrays"] if not a.get("optional"))
-        out.append("    var fid = function_id(String(%s))" % mojo_string(path))
-        out.append("    var replayed = 0")
-        # lane FIX-TEMPLATES: every case's lines are made first; a case (or the stated refusal) Mojo cannot pass is
-        # LEFT (a printed line with its reason), the others replay; never a raise
-        cases, made, left_lines = fc.get("cases", []), {}, []
-        for k, c in enumerate(cases):
-            try:
-                made[k] = case_lines(path, k, c, fc)
-            except (ValueError, TypeError, KeyError) as why:
-                left_lines.append(left_print("%s: case %d (%s): %s" % (path, k, c.get("source") or "", why)))
-        good = [c for k, c in enumerate(cases) if k in made and not c.get("refusal")]
-        base = good[0] if good else {"values": [], "arrays": []}
-        out += left_lines
-        if required > 0 and not good:
-            out.append('    print("function conformance: %s takes %d arrays and has no succeeding case: the unknown '
-                       'keyword and the stated refusal are not replayed")' % (path, required))
-        else:
-            out += mojo_call_lines("kw", base["values"], base["arrays"])
-            out.append('    keys_kw.append(String("bogus"))')
-            out.append("    values_kw.append(named_bool(True))")
-            out.append("    _refused(fid, keys_kw, values_kw, akeys_kw, arrays_kw, String(%s), String(%s))" % (
-                mojo_string(fc.get("unknown_keyword", "")), mojo_string(path + " unknown keyword")))
-            r = fc.get("refusal")
-            if r:
-                # the stated value read as its kind (offer.py `stated_case_value`: kind int, value "3", the int 3)
-                stated, why = plan.stated_case_value(r["param"], r["kind"], r.get("value"))
-                lines = None
-                if stated is not None:
-                    given = [v for v in base["values"] if v["key"] != r["param"]]
-                    given.append(stated)
-                    try:
-                        lines = mojo_call_lines("st", given, base["arrays"])
-                    except (ValueError, TypeError, KeyError) as error:
-                        why = str(error)
-                if lines is None:
-                    out.append(left_print("%s: its stated refusal: %s" % (path, why)))
-                else:
-                    out += lines
-                    out.append("    _refused(fid, keys_st, values_st, akeys_st, arrays_st, String(%s), String(%s))" % (
-                        mojo_string(r["text"]), mojo_string(path + " stated refusal")))
-        for k in sorted(made):
-            out += made[k]
-            out.append("    replayed += 1")
-        if fc.get("owes_case"):
-            out.append('    print("function conformance: %s owes a case (no inline case in the schema)")' % path)
-        out.append("    return replayed")
-    out += ["", "", "def run_function_conformance() raises -> Int:",
-            '    """Every function\'s cases (module note); the number of cases replayed."""',
-            "    var replayed = 0"]
-    out += ["    replayed += %s()" % fn for fn in runs]
-    out.append("    return replayed")
-    return "\n".join(out) + "\n"
-
-
 def render(manifest, conformance, function_conformance=None):
-    # `function_conformance` (lane P3-W1B): capi/tests/function_conformance.json, handed over by gen_adapters.py;
-    # lane A2-R: its cases replayed from Mojo (mojo_api/function_conformance_generated.mojo, `function_cases_text`)
+    # `function_conformance` (lane P3-W1B): capi/tests/function_conformance.json, handed over by gen_adapters.py (read
+    # by the plans only; lane adapters-thin: its cases are replayed from the one case file, conformance_runner.mojo)
     # the manifest is read once (plan.build_plans); everything below renders plans
     plans = plan.build_plans(manifest, conformance, function_conformance)
     conformance, function_conformance = plans["conformance"], plans["function_conformance"]
@@ -2214,17 +1819,15 @@ def render(manifest, conformance, function_conformance=None):
              "    Member, Value, f32_matrix, i32_matrix, labels_matrix, weights_matrix, out_matrix, apply_float32,",
              "    text_values,",
              "    apply_int32, apply_float64, query_float32, query_float64, query_int32,",
-             "    named_bool, named_int, named_float, named_text, named_opt_int, named_opt_float, named_opt_text,",
+             "    named_bool, named_int, named_float, named_text, named_opt_int, named_opt_float, named_opt_text, put,",
              "    named_numbers, named_array, named_dict, named_integers, named_texts, NamedOutputs,",
              "    named_tensors, named_bytes,",
              # lane adapt2: None at a construction, a list of tuples' texts, a sparse X and its CSR answer
              "    named_none, named_tuple_texts, SparseInput, CSRAnswer,",
-             # lane forms-b: the NN blocks' lent float32 state (pinned by the Member) and a CSR record attribute
-             "    lend_f32, CSRRecord,",
+             # lane forms-b: the NN blocks' lent float32 state (pinned by the Member)
+             "    lend_f32,",
              # lane forms-c: THE TABLE X (the table overloads of a text_x estimator's x_table methods)
              "    Table,",
-             # lane adapter-split-key: a split method's per-output form
-             "    split_columns_float32, split_columns_float64,",
              ")",
              "from std.memory import ArcPointer",
              "",
@@ -2235,97 +1838,13 @@ def render(manifest, conformance, function_conformance=None):
                  "comptime MOJO_API_PACKAGE_VERSION = %s" % json.dumps(plans["words"]["package_version"])]
     for cls in records:
         head += records[cls][1]
-    out += split_cases_text(conformance, estimators)
-    files = {OUT: "\n".join(head + out) + "\n", FUNCTIONS_OUT: functions_text(plans),
-             FUNCTION_CASES_OUT: function_cases_text(function_conformance, plans)}
+    # (lane adapters-thin Layer 3: no run_split_conformance and no function_conformance_generated.mojo: the cases are
+    # replayed by src/mojo_api/tests/conformance_runner.mojo from src/capi/tests/conformance.cases)
+    files = {OUT: "\n".join(head + out) + "\n", FUNCTIONS_OUT: functions_text(plans)}
     verify = verify_text(plans["verify"])
     if verify:
         files[VERIFY_OUT] = verify  # ABI 12 (lane CORE-VERIFY)
     return files
-
-
-def split_cases_text(conformance, estimators):
-    """Lane adapter-split-key: capi/tests/conformance.json "split_outputs" (split_by_attribute) as one generated
-    function, `run_split_conformance() raises -> Int`: each case fits its struct on the rows x outputs y (the Member's
-    fit with the y matrix as given: the generated fit takes one label column) and calls the method's per-output form
-    (`<method>_outputs`), raising on a wrong part count or shape; a one-output fit must give one part, the whole. Its
-    answer is the cases replayed; mojo_api/tests/mojo_api_smoke.mojo calls it."""
-    by_name = {e["name"]: e for e in estimators}
-    out = ["", "", "def run_split_conformance() raises -> Int:",
-           '    """The per-output cut of a split method (split_by_attribute, lane adapter-split-key), replayed through the',
-           '    generated structs: the cases replayed (a wrong part raises in words)."""',
-           "    var replayed = 0"]
-    for c in conformance.get("split_outputs") or []:
-        e = by_name.get(c["estimator"])
-        m = None
-        if e is not None:
-            m = next((x for x in e.get("offered_methods", e.get("methods", []))
-                      if x["name"] == c["method"] and mojo_split_offered(x)), None)
-        if m is None:
-            out.append("    # LEFT: %s.%s: no Mojo per-output form" % (c["estimator"], c["method"]))
-            continue
-        nested = c.get("nested")
-        if nested is not None and by_name.get(nested["estimator"]) is None:
-            out.append("    # LEFT: %s.%s: its nested base %s has no Mojo struct" % (
-                c["estimator"], c["method"], nested["estimator"]))
-            continue
-        rows, cols, t = int(c["rows"]), int(c["cols"]), int(c["outputs"])
-        what = json.dumps("%s.%s" % (c["estimator"], c["method"]))
-        first = [c["y"][i * t] for i in range(rows)]
-        out += ["    if True:",
-                "        var x: List[Float32] = [%s]" % ", ".join(repr(float(v)) for v in c["x"]),
-                "        var y: List[Float64] = [%s]" % ", ".join(repr(float(v)) for v in c["y"]),
-                "        var first: List[Float64] = [%s]" % ", ".join(repr(float(v)) for v in first),
-                "        var counts: List[Int] = [%s]" % ", ".join(str(int(k)) for k in c["counts"])]
-        if nested is not None:
-            # lane fault-arms (2026-12-09): a META's case made from a nested base handle (split_cases "nested"): the
-            # base struct made with its defaults, handed as an ESTIMATOR value (Member.estimator_value: its state-table
-            # entry minted once, as the C library resolves a caller's handle) under the nested param, the META made by
-            # name through the generated `wrapped=` constructor; the base is named again after the last call so it
-            # lives as long as the META that names it
-            out += ["        var base = %s()" % mojo_name(nested["estimator"], "estimator"),
-                    "        var nested_keys = List[String]()",
-                    "        nested_keys.append(String(%s))" % json.dumps(nested["param"]),
-                    "        var nested_values = List[SchemaValue]()",
-                    "        nested_values.append(base.member.estimator_value())",
-                    "        var m = %s(wrapped=Member(String(%s), nested_keys^, nested_values^))" % (
-                        mojo_name(e["name"], "estimator"), json.dumps(e["name"]))]
-        else:
-            out += ["        var m = %s()" % mojo_name(e["name"], "estimator")]
-        out += [
-                "        m.member.fit(f32_matrix(x, %d, %d, \"X\"), MemberMatrix(Int(y.unsafe_ptr()), %d, %d, MEMBER_F64),"
-                % (rows, cols, rows, t),
-                "                     MemberMatrix(), MEMBER_CLASSES_GIVEN)",
-                "        _ = len(y)  # (y is read through its address above: kept alive past the fit)",
-                "        var parts = m.%s_outputs(x, %d, %d)" % (method_ident(m), rows, cols),
-                # (the SPLIT rule: the one-array form refuses a fit of several outputs, naming this method)
-                "        var refused = False",
-                "        try:",
-                "            _ = m.%s(x, %d, %d)" % (method_ident(m), rows, cols),
-                "        except:",
-                "            refused = True",
-                "        if not refused:",
-                "            raise Error(String(%s) + \": the one-array form answered a fit of several outputs\")" % what,
-                "        if len(parts) != len(counts):",
-                "            raise Error(String(%s) + \": \" + String(len(parts)) + \" parts, want \" + String(len(counts)))"
-                % what,
-                "        for j in range(len(parts)):  # small-loop(the fit's outputs)",
-                "            if len(parts[j]) != %d * counts[j]:" % rows,
-                "                raise Error(String(%s) + \": part \" + String(j) + \" holds \" + String(len(parts[j]))"
-                " + \" values\")" % what]
-        if c.get("whole", True):
-            # (split_cases "whole" false: a META fits only a rows x outputs label matrix, so no one-output fit)
-            out += ["        var one = %s()" % mojo_name(e["name"], "estimator"),
-                    "        one.fit(x, first, %d, %d)" % (rows, cols),
-                    "        var whole = one.%s_outputs(x, %d, %d)" % (method_ident(m), rows, cols),
-                    "        if len(whole) != 1 or len(whole[0]) != %d * counts[0]:" % rows,
-                    "            raise Error(String(%s) + \": one output gives \" + String(len(whole)) + \" parts\")"
-                    % what]
-        if nested is not None:
-            out += ["        _ = base.member.state  # the nested base lives as long as the META that names it"]
-        out += ["        replayed += 1"]
-    out += ["    return replayed"]
-    return out
 
 
 #: ABI 12 (lane CORE-VERIFY): the Mojo adapter's verify (core-side: it calls the core verify directly, as the C library's

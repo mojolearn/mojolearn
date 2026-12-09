@@ -67,6 +67,7 @@ comptime PRESENT_NONE = 5        # Python's None (no copy)
 comptime PRESENT_STATE = 6       # one new state (mojolearn_estimator_result)
 comptime PRESENT_STATES = 7      # a list of e0 new states (mojolearn_estimator_result)
 comptime PRESENT_OPTIONAL = 8    # a list of e0 integers, an item MOJOLEARN_DTYPE_NONE read as None (by item)
+comptime PRESENT_RESULT = 9      # lane adapters-thin: a container (tuple / list / csr): mojolearn_estimator_result
 
 #: capi MOJOLEARN_DTYPE_NONE: Python's None as an attribute value
 comptime _DTYPE_NONE = 14

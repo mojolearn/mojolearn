@@ -10,26 +10,25 @@ import (
 	"unsafe"
 )
 
-// THE FOLDS WORDS (MOJOLEARN_VALUE_FOLD_PAIRS 17): [P, train counts, test counts, train rows, test rows] at tuples[i],
-// integers[i] their count.
-func TestFoldPairsAreTheHeadersFoldsWords(t *testing.T) {
+// EXPLICIT FOLDS as ONE TREE (lane adapters-thin, rows 7, 8): a LIST of pairs, each a LIST of two LISTS of INT nodes.
+func TestFoldPairsAreOneTree(t *testing.T) {
 	v := FoldPairs(FoldPair{Train: []int64{0, 1}, Test: []int64{2}}, FoldPair{Train: []int64{2}, Test: []int64{0, 1}})
 	p, err := pack([]string{"cv"}, []Value{v})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer p.free()
-	want := []int64{2, 2, 1, 1, 2, 0, 1, 2, 2, 0, 1}
-	if int64(p.kinds[0]) != 17 || int64(p.integers[0]) != int64(len(want)) || p.tuples[0] == nil {
-		t.Fatalf("kind %d count %d; want 17 and %d words", p.kinds[0], p.integers[0], len(want))
+	if int64(p.kinds[0]) != 16 || int64(p.integers[0]) != 13 || p.handles[0] == nil {
+		t.Fatalf("kind %d count %d; want a TREE of 13 nodes", p.kinds[0], p.integers[0])
 	}
-	if got := unsafe.Slice((*int64)(unsafe.Pointer(p.tuples[0])), len(want)); !reflect.DeepEqual(got, want) {
-		t.Errorf("folds words %v; want %v", got, want)
+	got := unsafe.Slice((*int64)(unsafe.Pointer(p.handles[0])), 8)
+	if want := []int64{20 | 2<<8, 0, 20 | 2<<8, 0, 20 | 2<<8, 0, 0, 0}; !reflect.DeepEqual(got, want) {
+		t.Errorf("folds tree words %v; want %v", got, want)
 	}
 }
 
 // A float32 array is DESCRIBED (ARRAY | STRIDED, one mojolearn_strided over the caller's slice) and, on a
-// construction, LENT with the model's own pin from 64 elements (the NN blocks' in-place state).
+// construction, LENT with the model's own pin at every size (lane adapters-thin, row 9: the core decides view or copy).
 func TestAFloat32ValueIsDescribedAndLent(t *testing.T) {
 	state := &Matrix[float32]{Rows: 8, Cols: 8, Data: make([]float32, 64)}
 	small := &Matrix[float32]{Rows: 2, Cols: 1, Data: []float32{1, 2}}
@@ -52,8 +51,8 @@ func TestAFloat32ValueIsDescribedAndLent(t *testing.T) {
 		t.Errorf("descriptor %+v; want the caller's float32 rows, 8 x 8, byte strides 32 and 4", *d)
 	}
 	lent := lend(p, keys, values)
-	if int64(p.kinds[0]) != 6|64|256 || int64(p.kinds[1]) != 6|64 || len(lent) != 1 || lent["conv_state"] == nil {
-		t.Errorf("kinds %v, lent %v; want the 64-element state lent, the 2-element one not", p.kinds, lent)
+	if int64(p.kinds[0]) != 6|64|256 || int64(p.kinds[1]) != 6|64|256 || len(lent) != 2 || lent["conv_state"] == nil {
+		t.Errorf("kinds %v, lent %v; want both lent", p.kinds, lent)
 	}
 	held := pinLent(nil, lent, "clone:")
 	unpinAll(held)
@@ -93,26 +92,24 @@ func TestTheContainers(t *testing.T) {
 	}
 }
 
-// A flat output cut by its lengths output (views, the lengths output then gone; CSI's edges one fewer than bins), and
-// a container output presented once per call.
+// lane adapters-thin (K3): a sizes output leaves the outputs, a nested one stays whole; a kept container output is
+// presented once per call.
 func TestAFunctionsOutputForms(t *testing.T) {
 	out := Outputs{
-		{Name: "edges", Array: &Matrix[float32]{Rows: 3, Cols: 1, Data: []float32{0.5, 1, 2}}},
+		{Name: "edges", Items: []Output{{Name: "0"}, {Name: "1"}}},
 		{Name: "n_bins", Array: &Matrix[int64]{Rows: 2, Cols: 1, Data: []int64{2, 3}}},
 		{Name: "band", Array: &Matrix[float64]{Rows: 2, Cols: 1, Data: []float64{0.1, 0.9}}},
 	}
-	got, err := applyForms(out, []outputForm{{name: "edges", by: "n_bins", minus: 1},
+	got, err := applyForms(out, []outputForm{{name: "edges", nested: true}, {name: "n_bins", sizes: true},
 		{name: "band", container: "tuple", items: []string{"float"}}}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := got.Get("n_bins"); ok {
-		t.Errorf("the lengths output stayed among the outputs")
+		t.Errorf("the sizes output stayed among the outputs")
 	}
-	edges, _ := got.Get("edges")
-	if len(edges.Parts) != 2 || edges.Parts[0].(*Matrix[float32]).Data[0] != 0.5 ||
-		len(edges.Parts[1].(*Matrix[float32]).Data) != 2 {
-		t.Errorf("edges parts %v; want [0.5] and [1 2]", edges.Parts)
+	if edges, _ := got.Get("edges"); len(edges.Items) != 2 {
+		t.Errorf("edges items %v; want its two parts as read", edges.Items)
 	}
 	band, _ := got.Get("band")
 	if !reflect.DeepEqual(band.Container, []float64{0.1, 0.9}) {
@@ -120,30 +117,16 @@ func TestAFunctionsOutputForms(t *testing.T) {
 	}
 }
 
-// round 2 (lane wiring-core's output keys): a split by each item's END and by CSR offsets, a flag as a bool, a handle
-// of 0 as no model.
+// round 2 (lane wiring-core's output keys): a flag as a bool, a handle of 0 as no model.
 func TestTheRoundTwoOutputForms(t *testing.T) {
-	flat := func() *Matrix[int64] { return &Matrix[int64]{Rows: 5, Cols: 1, Data: []int64{7, 8, 9, 10, 11}} }
 	out := Outputs{
-		{Name: "train", Array: flat()},
-		{Name: "train_ends", Array: &Matrix[int64]{Rows: 2, Cols: 1, Data: []int64{2, 5}}},
-		{Name: "members", Array: flat()},
-		{Name: "offsets", Array: &Matrix[int64]{Rows: 3, Cols: 1, Data: []int64{0, 1, 5}}},
 		{Name: "converged", Scalar: 1},
 		{Name: "splitter", Scalar: 0},
 	}
-	got, err := applyForms(out, []outputForm{{name: "train", by: "train_ends", ends: 1},
-		{name: "members", by: "offsets", ends: 2}, {name: "converged", boolean: true},
+	got, err := applyForms(out, []outputForm{{name: "converged", boolean: true},
 		{name: "splitter", handle: true, handleFamily: 3, given: "cv"}}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
-	}
-	train, _ := got.Get("train")
-	members, _ := got.Get("members")
-	if len(train.Parts) != 2 || len(train.Parts[0].(*Matrix[int64]).Data) != 2 ||
-		len(train.Parts[1].(*Matrix[int64]).Data) != 3 || len(members.Parts) != 2 ||
-		len(members.Parts[0].(*Matrix[int64]).Data) != 1 || len(members.Parts[1].(*Matrix[int64]).Data) != 4 {
-		t.Errorf("split by ends %v, by offsets %v; want 2+3 and 1+4", train.Parts, members.Parts)
 	}
 	if c, _ := got.Get("converged"); c.Container != true {
 		t.Errorf("a flag output = %#v; want true", c.Container)

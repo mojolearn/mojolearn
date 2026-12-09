@@ -616,6 +616,9 @@ PARAM_KEYS = {
     # (manifest only; nn1 W7); a BYTES value (lm1: byte strings with NUL, SchemaParam.takes_bytes); a function's text
     # param an adapter json-encodes from a dict / list / bool (misc-b W4; manifest only)
     "path", "keyword_only", "bytes", "json_text",
+    # lane adapters-thin (row 6): an "ignored" text param that takes ONE TREE of any value and is lent the value's
+    # structure text the core writes from it (digest's `structure`: SchemaParam.tree_structure)
+    "tree_structure",
     # parity-classic W8 (lane parity; a function's param, manifest only): the item of a Python tuple argument
     # (optimize.minimize's args: {"param": "args", "item": 2}), as an array's python_tuple
     "python_tuple",
@@ -2054,6 +2057,9 @@ def check_wave1_param(e, p, t, where, ctx):
             t == "ignored" or (t == "hook" and "str" in str(p.get("value", "")).split("|")))):
         problem(where, "json_text takes true, on an ignored param or a hook param taking str (the adapter json-encodes "
                        "the value once)")
+    # lane adapters-thin (row 6): a TREE of any value made its structure text by the core (digest's `structure`)
+    if "tree_structure" in p and (p["tree_structure"] is not True or t != "ignored"):
+        problem(where, "tree_structure takes true, on an ignored param (a TREE value made its structure text by the core)")
     # lane wire-gen2 (lack-a2 W10): a fit keyword sent in the array block (A3.1b); tuple_items with it only
     if "array_block" in p and (p["array_block"] is not True or p.get("stage") != "fit" or not ctx["method"]):
         problem(where, "array_block takes true, on a fit-stage method keyword (its value travels in the array block)")
@@ -4611,6 +4617,14 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
     # (SchemaParam.json_text) and lifts a list of dicts into states of a class (SchemaParam.dict_lift)
     if p.get("json_text"):
         lines.append("    %s.json_text = True" % v)
+    if p.get("tree_structure"):
+        lines.append("    %s.tree_structure = True" % v)  # lane adapters-thin (row 6): digest's TREE, made its text
+    # lane adapters-thin (rows 25, 26): MOJOLEARN_VALUE_UNTYPED's rule reads the value type's int / float words (1 an int
+    # and no float, 2 both, 0 no int). The core derives them from kind_texts (INT / FLOAT taken: "" text); written
+    # here only where the stated value type says otherwise, so R's and MATLAB's rule is the manifest's, verbatim
+    want = untyped_rule_of(p)
+    if want != untyped_rule_implied(p):
+        lines.append("    %s.untyped_rule = %d" % (v, want))
     if p.get("positions"):
         lines.append("    %s.positions = True" % v)  # lane wiring-core: get_param answers it in the state's base
     if p.get("python_dict_lift"):
@@ -5229,10 +5243,45 @@ def estimator_lines(i, e, texts, hooks, finishes):
         elif "middle_pow2_of" in r3:
             body.append("    a%d.rank3_kind = %d" % (k, RANK3_KINDS["middle_pow2_of"]))
             body.append("    a%d.rank3_at = %d" % (k, [x["name"] for x in e["attributes"]].index(r3["middle_pow2_of"])))
+        body += container_lines(e, a, k)  # lane adapters-thin (rows 3-5): the core's container of the read
         body.append("    e.attributes.append(a%d^)" % k)
     emit_cond_table(out, e)
     out += body
     out.append("    return e^")
+    return out
+
+
+#: lane adapters-thin (rows 3-5): the containers the CORE writes nested (core/member_schema_types.mojo
+#: SCHEMA_CONTAINER_*; tools/ops/adapter_templates/plan.py CORE_CONTAINERS), and the item type codes (SCHEMA_ITEM_*)
+CONTAINER_CODES = {"tuple": 1, "list": 2, "csr": 3}
+ITEM_TYPE_CODES = {"int": 0, "float": 1, "bool": 2, "str": 3}
+
+
+def container_lines(e, a, k):
+    """An attribute's container fields (lane adapters-thin; core/member_container_result.mojo): the container code, the
+    item types, the rows form and its width, a CSR's shape sources. A state attribute keeps its RESULT of states (its
+    "dict" keyed by another attribute is the adapter's map); a Python-only container is the Python template's."""
+    code = CONTAINER_CODES.get(a.get("container"))
+    if code is None or a.get("state"):
+        return []
+    out = ["    a%d.container = %d" % (k, code)]
+    for t in a.get("item_types") or []:
+        if t not in ITEM_TYPE_CODES:
+            raise SchemaError("%s.%s: item_types names %r (one of %s)" % (e["name"], a["name"], t,
+                                                                          ", ".join(sorted(ITEM_TYPE_CODES))))
+        out.append("    a%d.item_types.append(%d)" % (k, ITEM_TYPE_CODES[t]))
+    if a.get("container_rows"):
+        out.append("    a%d.container_rows = True" % k)
+    if isinstance(a.get("width"), int) and a["width"] > 0:
+        out.append("    a%d.container_width = %d" % (k, a["width"]))
+    names = [x["name"] for x in e["attributes"]]
+    shape = a.get("csr_shape") or []
+    for field, src in zip(("csr_rows_at", "csr_cols_at"), shape):
+        if src != "rows":
+            if src not in names:
+                raise SchemaError("%s.%s: csr_shape names %r, no attribute of the estimator" % (e["name"], a["name"],
+                                                                                              src))
+            out.append("    a%d.%s = %d" % (k, field, names.index(src)))
     return out
 
 
@@ -5278,6 +5327,14 @@ def method_pass3_lines(e, m, k, texts):
         out.append("    m%d.list_sizes_block = %d" % (k, _block_number(o["list_by"]["sizes_block"], _ABI)))
         if o["list_by"]["axis"] == "rows":
             out.append("    m%d.list_by_rows = True" % k)
+    # lane adapters-thin (row 1, MOJOLEARN_CALL_FORM_LIST): the counts attribute a several-output fit is cut by (the core
+    # answers the list form; no adapter reads it), and (row 10) a nested_result method's name separator
+    if isinstance(m.get("split_by_attribute"), str):
+        names = [a.get("name") for a in e.get("attributes") or [] if isinstance(a, dict)]
+        if m["split_by_attribute"] in names:
+            out.append("    m%d.list_attribute = %d" % (k, names.index(m["split_by_attribute"])))
+    if isinstance(m.get("nested_result"), str) and m["nested_result"]:
+        out.append("    m%d.nested_separator = String(%s)" % (k, json.dumps(m["nested_result"])))
     # lane runtime-decisions (an output's "none_negative"): the integer fields the core answers as None when negative
     none_neg = sum(1 << j for j, o in enumerate(m.get("outputs") or []) if isinstance(o, dict)
                    and o.get("none_negative"))
@@ -5367,10 +5424,35 @@ def method_pass3_lines(e, m, k, texts):
     return out
 
 
+def untyped_rule_of(p):
+    """lane adapters-thin (MOJOLEARN_VALUE_UNTYPED): the int / float words of a param's stated value type, as R and
+    MATLAB read them (model.R `.ml_values`, mojolearn_mex.c `ml_value_of_given`): 1 an int and no float, 2 both, 0 no
+    int."""
+    parts = set(str(p.get("value", "")).split("|"))
+    if "int" not in parts:
+        return 0
+    return 2 if "float" in parts else 1
+
+
+def untyped_rule_implied(p):
+    """The rule the core derives without a written word: INT / FLOAT taken (their kind_texts "", entries 0 and 1)."""
+    try:
+        kt = kind_texts(p)  # the texts the table is written with (a type's derived texts included)
+    except KeyError:
+        return 0
+    if not isinstance(kt, list) or len(kt) < 2:
+        return 0
+    ints, floats = kt[0] == "", kt[1] == ""
+    if not ints:
+        return 0
+    return 2 if floats else 1
+
+
 def tree_params_of(params):
     """lane wire5-gen (WIRE_MOVE_CONTRACT.md A4 SchemaEstimator.tree_params): whether any of these params is one the
     core reads through the TREE pass (a "json_text" value, a "python_dict_lift" list of dicts, a param_grid)."""
-    return any(isinstance(p, dict) and (p.get("json_text") or p.get("python_dict_lift") or p.get("type") == "param_grid")
+    return any(isinstance(p, dict) and (p.get("json_text") or p.get("python_dict_lift") or p.get("type") == "param_grid"
+                                        or p.get("tree_structure"))  # lane adapters-thin: digest's TREE too
                for p in params)
 
 
@@ -5916,6 +5998,8 @@ def manifest_param(p, keyword_only):
         entry["bytes"] = True
     if p.get("json_text"):
         entry["json_text"] = True
+    if p.get("tree_structure"):
+        entry["tree_structure"] = True  # lane adapters-thin (row 6): the adapter sends ONE TREE (plan.tree_filled)
     # lane wire-gen2 (lack-a2 W10): the adapters route this keyword's value into the array block (a tuple's items, or
     # a list of tuples' items, under the repeated key), never as a keyword value
     if p.get("array_block"):
@@ -6550,7 +6634,8 @@ def manifest_estimators(estimators):
            # the elements are lent for the state's life (the adapter keeps them alive). ABI 14 (core-admission
            # W-ADM3, lane wire5-gen): "strided", the value's tuples[i] is a mojolearn_strided descriptor
            # "base1" (lane wiring-core): or-ed into a FOLD_PAIRS kind, its rows count from 1 (the core takes 1 off)
-           "value_flags": {"lent": 256, "strided": 64, "base1": 512, "bools": 128},  # "bools" (lane wiring-rows): a boolean mask
+           "value_flags": {"lent": 256, "strided": 64, "base1": 512, "bools": 128,  # "bools" (lane wiring-rows): a boolean mask
+                           "untyped": 1024},  # lane adapters-thin: R's / MATLAB's untyped double (MOJOLEARN_VALUE_UNTYPED)
            # C_LIBRARY_PASS3_SPEC.md 3.3: an ESTIMATOR_LIST's handle words for 'drop' and 'passthrough'
            "estimator_list_words": {"drop": -1, "passthrough": -2},
            "stages": dict(STAGE_CODES),

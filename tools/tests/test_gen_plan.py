@@ -103,7 +103,7 @@ def test_function_and_constant_plans():
     assert [a["name"] for a in f["public_arrays"]] == ["y", "w"] and f["public_params"] == []
     assert [a["rank_code"] for a in f["arrays"]] == [plan.RANK_1_OR_2, 1, plan.RANK_ANY]
     assert f["positional"] == ["y", "w"] and f["signature_positional"] == ["y", "w"]
-    assert f["filled_all"] is None
+    assert f["tree_filled"] is None and f["sizes_outputs"] == []
     c = plans["constants"][0]
     assert c["full"] == "astro.G" and c["value"] == 6.67e-11
     assert plans["words"]["estimator_list_words"] == plan.DEFAULT_LIST_WORDS
@@ -222,17 +222,35 @@ def test_python_only_keys_are_marked():
         assert reason and key in python, key
 
 
-def test_split_by_attribute_is_every_language():
-    """lane adapter-split-key (audit): the per-output cut is one rule (plan.py SPLIT) read by every template, never a
-    Python-only key; the plan carries the attribute's name, and the refusal names the per-output method."""
+def test_list_form_is_the_core_s():
+    """lane adapters-thin (THE CORE FORMS): the per-output cut is the core's (MOJOLEARN_CALL_FORM_LIST); no template
+    reads the counts attribute, the plan carries its name for the docstring and the typed companion only, and the cut's
+    words are gone from plan.py (the core refuses)."""
     folder = ROOT / "tools" / "ops" / "adapter_templates"
     for lang in LANGUAGES + ("python",):
-        assert "plan.split_by_attribute(" in (folder / ("%s_template.py" % lang)).read_text(encoding="utf-8"), lang
-    assert "split_by_attribute" not in plan.PYTHON_ONLY_KEYS and "python_split_by" not in plan.PYTHON_ONLY_KEYS
-    assert plan.split_by_attribute({"split_by_attribute": "n_classes_per_output_"}) == "n_classes_per_output_"
-    assert plan.split_by_attribute({}) is None
-    text = plan.split_refusal("KNeighborsClassifier", "predict_proba", "predict_proba_outputs")
-    assert text.startswith("ValueError: KNeighborsClassifier.predict_proba:") and text.endswith("predict_proba_outputs")
+        text = (folder / ("%s_template.py" % lang)).read_text(encoding="utf-8")
+        assert "plan.split_by_attribute(" not in text and "SPLIT_REFUSAL_TEXT" not in text, lang
+    assert plan.list_form({"split_by_attribute": "n_classes_per_output_"}) == "n_classes_per_output_"
+    assert plan.list_form({}) is None
+    assert not hasattr(plan, "split_refusal") and not hasattr(plan, "SPLIT_COVER_TEXT")
+    assert plan.CALL_FORM_LIST == 2 and "split_by_attribute" in plan.CORE_READ_KEYS
+    # (the other core forms of the same lane: a container attribute is nested by the core, a state one keyed by
+    # another attribute stays a map; a split / list function output is nested and its sizes output is not offered;
+    # digest's one argument travels as a TREE; no plan names the lent params any more)
+    assert plan.core_nested({"container": "tuple", "item_types": ["int"]})
+    assert not plan.core_nested({"container": "dict", "state": True, "keys_from": "causes_"})
+    assert plan.keyed_states({"container": "dict", "state": True, "keys_from": "causes_"}) == "causes_"
+    assert plan.python_container({"container": "records", "item_keys": ["a"]})["item_keys"] == ["a"]
+    assert plan.python_container({"container": "tuple"}) is None
+    out = plan.output_plan({"name": "train", "kind": "data", "split_by": "train_ends"})
+    assert out["nested"] and out["split_by"] == "train_ends"
+    f = {"name": "digest", "params": [{"name": "structure", "tree_structure": True, "adapter_filled": "value"}],
+         "arrays": [{"name": "items", "list": True, "adapter_filled": "value"}],
+         "outputs": [{"name": "train", "kind": "data", "split_by": "train_ends"}]}
+    assert plan.tree_filled(f) == ("value", "structure", "items")
+    assert plan.function_plan(f)["sizes_outputs"] == ["train_ends"]
+    assert not hasattr(plan, "lent_params") and not hasattr(plan, "filled_from") and plan.VALUE_LENT == 256
+    assert plan.UNTYPED_LANGUAGES == ("r", "matlab") and plan.VALUE_UNTYPED == 1024
 
 
 def test_table_form():

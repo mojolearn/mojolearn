@@ -16,7 +16,6 @@ sys.path.insert(0, str(ROOT / "tools" / "ops"))
 from adapter_templates import mojo_template  # noqa: E402
 
 OUT = mojo_template.OUT
-CASES = mojo_template.FUNCTION_CASES_OUT
 
 
 def x_input(**kw):
@@ -195,19 +194,22 @@ def test_container_forms_and_rank4_shape():
               "container": "csr", "csr_shape": ["rows", "n_features_in_"]},
              {"name": "weight_", "dtype": "F32", "rank": 4, "shape": "[o,i,h,w]", "doc": "W."}]
     text = render(manifest([estimator(attributes=attrs)]))[OUT]
+    # lane adapters-thin (K4): the core's nested RESULT read by name in Mojo's fixed types (no cast, pair or square)
     assert "def fit_loop_(self) raises -> Tuple[Int, Float64]:" in text
-    assert "        return (Int(v[0]), v[1])" in text
+    assert 'var r = self.member.attribute_result(String("fit_loop_"))' in text
+    assert '        return (r.int_at("0"), r.f64_at("1"))' in text
     assert "def runs_(self) raises -> List[Tuple[Int, Int, Int, Float64]]:" in text
-    assert "out.append((Int(v[4 * r + 0]), Int(v[4 * r + 1]), Int(v[4 * r + 2]), v[4 * r + 3]))" in text
+    assert 'out.append((r.int_at(p + "0"), r.int_at(p + "1"), r.int_at(p + "2"), r.f64_at(p + "3")))' in text
     assert "def kernel_size(self) raises -> List[Int]:" in text
-    assert 'return self.member.attribute_ints(String("kernel_size"))' in text
+    assert "out.append(r.int_at(String(k)))" in text
     assert "def fitters_(self, item: Int) raises -> Member:" in text
     assert "def fitters__keys(self) raises -> List[Int]:" in text
     assert 'return self.member.attribute_ints(String("causes_"))' in text
-    assert "def graph_(self) raises -> CSRRecord:" in text
-    assert 'var shape: List[String] = ["rows", "n_features_in_"]' in text
+    assert "def graph_(self) raises -> CSRAnswer:" in text
+    assert 'return CSRAnswer(self.member.attribute_result(String("graph_")))' in text
     assert "def weight__shape(self) raises -> List[Int]:" in text
-    assert "lend_f32, CSRRecord," in text and "from std.memory import ArcPointer" in text
+    assert "CSRRecord" not in text and "attribute_csr" not in text and "split_columns" not in text
+    assert "lend_f32," in text and "from std.memory import ArcPointer" in text
 
 
 def test_nn_block_state_lends_float32_and_named_value_is_a_value():
@@ -216,9 +218,9 @@ def test_nn_block_state_lends_float32_and_named_value_is_a_value():
               {"name": "affine_a", "value": "array|None", "default": None, "keyword_only": True, "doc": "A."}]
     text = render(manifest([estimator(name="S", family="NN_BLOCK", params=params)]))[OUT]
     assert "var h: List[Float32], h_cols: Int" in text
-    assert "values.append(lend_f32(pins, h^, h_cols))" in text
+    assert 'put(keys, values, "h", lend_f32(pins, h^, h_cols))' in text
     assert "var affine_a: Optional[List[Float32]] = None, affine_a_cols: Int = 0" in text
-    assert "values.append(lend_f32(pins, affine_a.take(), affine_a_cols))" in text
+    assert 'put(keys, values, "affine_a", lend_f32(pins, affine_a.take(), affine_a_cols))' in text
     assert "var pins = List[ArcPointer[List[Float32]]]()" in text and "self.member.pins = pins^" in text
     nv = [{"name": "classes", "value": "array|None", "default": None, "keyword_only": True, "doc": "C.",
            "named_value": True}]
@@ -235,8 +237,9 @@ def test_function_split_and_parts_lines():
                      {"name": "n_bins", "kind": "array"},
                      {"name": "shape", "kind": "array", "container": "tuple", "item_types": ["int"]}]}
     text = render(manifest(functions=[f]))[mojo_template.FUNCTIONS_OUT]
-    assert 'comptime FN_PREP_BIN_EDGES_EDGES_SPLIT_BY = "n_bins"' in text
-    assert "comptime FN_PREP_BIN_EDGES_EDGES_SPLIT_MINUS = -1" in text
+    # lane adapters-thin (K3): the core cuts edges by n_bins; no FN_*_SPLIT_* constants, n_bins not offered
+    assert 'FunctionOutputs.list("edges")' in text and "_SPLIT_" not in text
+    assert "prep.bin_edges's n_bins is the core's sizes of a cut output: not offered" in text
     assert 'FunctionOutputs.ints("shape")' in text
     assert "prep.bin_edges's molecules may be given as its record's parts, each an array by its name: atom_ptr." in text
 
@@ -259,8 +262,9 @@ def test_round2_function_output_keys():
     assert 'comptime FN_MODEL_SELECTION_CROSS_VALIDATE_ESTIMATOR_STATE_FAMILY = "estimator_family"' in text
     assert "comptime FN_MODEL_SELECTION_CROSS_VALIDATE_SPLITTER_HANDLE_FAMILY = 37" in text
     assert 'comptime FN_MODEL_SELECTION_CROSS_VALIDATE_SPLITTER_GIVEN_PARAM = "cv"' in text
-    assert "comptime FN_MODEL_SELECTION_CROSS_VALIDATE_TRAIN_SPLIT_ENDS = 1" in text
-    assert "comptime FN_MODEL_SELECTION_CROSS_VALIDATE_MEMBERS_SPLIT_ENDS = 2" in text
+    # lane adapters-thin (K3): train / members cut by the core, read with FunctionOutputs.list; no SPLIT constants
+    assert 'FunctionOutputs.list("train")' in text and 'FunctionOutputs.list("members")' in text
+    assert "_SPLIT_ENDS" not in text
 
 
 def test_round2_method_keys():
@@ -276,20 +280,14 @@ def test_round2_method_keys():
     assert "exog:" not in mojo_template.mojo_forms_doc({})
 
 
-def test_function_cases_texts_text_arrays_and_a_left_rank():
+def test_no_generated_case_files():
+    # lane adapters-thin Layer 3: the function and split cases are replayed at run time from the one case file
+    # (src/mojo_api/tests/conformance_runner.mojo); the template writes no case code
     f = {"name": "f", "module": "m", "path": "m.f", "doc": "F.", "c_pending": None,
          "arrays": [{"name": "a", "rank": 1, "dtypes": ["TEXT"]}], "outputs": [], "params": []}
-    fc = {"functions": [{"function": "m.f", "unknown_keyword": "TypeError: bogus", "cases": [
-        {"source": "c", "values": [{"key": "t", "kind": "texts", "texts": ["a", "b"]}],
-         "arrays": [{"key": "a", "dtype": "TEXT", "rows": 2, "cols": 4, "data": ["x", "y"]}],
-         "expect": [{"name": "out", "text": "x\x00"}]},
-        {"source": "r", "arrays": [{"key": "a", "dtype": "F64", "rows": 2, "cols": 4, "shape": [2, 2, 2],
-                                    "data": [0.0] * 8}], "expect": []}]}]}
-    text = render(manifest(functions=[f]), fc)[CASES]
-    assert 'named_texts(_texts([String("a"), String("b")]))' in text
-    assert "arrays_c0.append(FunctionArray.text(a_c0_0))" in text
-    assert '_expect_text(out_c0, String("out"), want_c0_0, String(' in text
-    assert "FunctionArray has no rank above 2" in text
+    files = render(manifest(functions=[f]), {"functions": [{"function": "m.f", "cases": []}]})
+    assert "src/mojo_api/function_conformance_generated.mojo" not in files
+    assert "run_split_conformance" not in files[OUT]
 
 
 # ---- lane adapter-names: every emitted name through mojo_name (names.ident), checked by check_adapter_names
@@ -319,7 +317,8 @@ def test_reserved_method_keyword_parameter_and_attribute_are_renamed():
     # the fit keyword `out` (AGENTS.md part 6) is out_value; the core's key stays "out"
     assert "out_value: Optional[Int] = None" in text and 'fit_keys.append(String("out"))' in text
     # the constructor parameter `read` is read_value; the key stays "read"
-    assert "read_value: Int = 2" in text and 'keys.append(String("read"))' in text
+    # (lane adapters-thin Layer 2: one helper call per parameter)
+    assert "read_value: Int = 2" in text and 'put(keys, values, "read", named_int(read_value))' in text
     # the attribute `case` is case_value; the core's attribute key stays "case"
     assert "    def case_value(self)" in text and "    def case(" not in text
     assert 'String("case")' in text

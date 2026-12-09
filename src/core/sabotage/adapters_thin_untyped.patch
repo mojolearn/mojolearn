@@ -1,0 +1,12 @@
+diff --git a/core/member_untyped.mojo b/core/member_untyped.mojo
+--- a/core/member_untyped.mojo
++++ b/core/member_untyped.mojo
+@@ -45,7 +45,7 @@
+     var x = value.number
+     var rule = untyped_rule(p)
+     var whole = x == x and x - x == 0.0 and x > -9.2e18 and x < 9.2e18 and Float64(Int(x)) == x
+-    if rule != 0 and whole and (rule == 1 or x > 1.0 or x < -1.0):
++    if rule != 0 and whole and (rule == 1 or x >= 1.0 or x <= -1.0):  # SABOTAGE faults-adapters-thin-untyped (lane adapters-thin, 2026-12-09): 1.0 is the int 1 for an int|float param (both columns)
+         return SchemaValue(SCHEMA_VALUE_INT, x, Int64(Int(x)), value.text.copy())
+     var out = value.copy()
+     out.integer = Int64(0)

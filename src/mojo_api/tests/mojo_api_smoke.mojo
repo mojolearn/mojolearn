@@ -21,7 +21,8 @@ from mojo_api.member import (
     Member, apply_int32, apply_float32, f32_matrix, out_matrix, named_int, named_text, named_integers, named_texts,
     named_tuple_texts,
 )
-from mojo_api.functions import DigestText, FunctionOutputs
+from mojo_api.functions import DigestOf, FunctionOutputs
+from core.member_param_tree import tree_digest_structure  # lane adapters-thin: the core's structure text of a TREE
 # lane forms-b: explicit folds, the named-value list, the pinned float32 state value
 from mojo_api.member import FoldPairs, Value, lend_f32
 # lane forms-c: THE TABLE X and the notice categories
@@ -34,9 +35,10 @@ from mojo_api.estimators_generated import (
     StandardScaler, MinMaxScaler, KMeans, LinearRegression, Ridge, RandomForestClassifier, MOJO_API_SCHEMA_HASH,
     LinearDiscriminantAnalysis, SGD, ConstantLR,
 )
-# lane adapter-split-key: the per-output cut of a split method (split_by_attribute), replayed through the structs
-from mojo_api.estimators_generated import run_split_conformance
-from mojo_api.function_conformance_generated import run_function_conformance, FUNCTION_CONFORMANCE_SCHEMA_HASH
+# lane adapters-thin Layer 3: THE ONE CASE FILE (src/capi/tests/conformance.cases), its function and split cases
+# replayed by mojo_api/tests/conformance_runner.mojo (the generated function_conformance_generated.mojo and
+# run_split_conformance are gone)
+from mojo_api.tests.conformance_runner import run_conformance_cases
 from core.member_schema_table import SCHEMA_HASH
 from core.member_route_rule import MEMBER_ROUTE_MODE
 
@@ -339,11 +341,11 @@ def sizing_case() raises:
 
 
 def function_case() raises:
-    """The public functions' conformance cases (capi/tests/function_conformance.json, inline), replayed through the
-    Mojo function call (mojo_api/functions.mojo)."""
-    _require(FUNCTION_CONFORMANCE_SCHEMA_HASH == SCHEMA_HASH, "function cases of another schema")
-    var replayed = run_function_conformance()
-    print("mojo_api_smoke: function conformance cases replayed: " + String(replayed))
+    """The one case file's function cases (kind X) and split cases (kind S), replayed through the Mojo function call
+    (mojo_api/functions.mojo) and Member's list form (mojo_api/tests/conformance_runner.mojo); the file's function
+    schema must be the core's."""
+    var replayed = run_conformance_cases(SCHEMA_HASH)
+    print("mojo_api_smoke: conformance cases replayed: " + String(replayed))
 
 
 def unrouted_case() raises:
@@ -529,12 +531,14 @@ def second_wave_case() raises:
     tuples.append(t2^)
     var tt = named_tuple_texts(tuples)
     _require(len(tt.texts) == 2 and tt.texts[0] == "w" + chr(31) + "1", "tuple texts: one text per tuple")
-    var d = DigestText()
-    d.list(3)
-    d.none()
-    d.integer(3)
-    d.text_value("ab")
-    _require(d.text == "l3;Ni3;s6162;", "digest structure text: " + d.text)
+    # lane adapters-thin (K5): digest(value) is ONE TREE; the core writes the structure text from it
+    var d = DigestOf()
+    d.tree.list(3)
+    d.tree.none()
+    d.tree.integer(3)
+    d.tree.text_value("ab")
+    var structure = tree_digest_structure(d.tree.value())
+    _require(structure == "l3;Ni3;s6162;", "digest structure text: " + structure)
     var p: List[Float32] = [0.5, -1.0, 0.25]
     var g: List[Float32] = [0.25, 0.5, -0.5]
     var held = List[MemberMatrix]()
@@ -580,23 +584,31 @@ def forms_b_case() raises:
     var got = mlb.get_param(String("classes"))
     _require(len(got.texts) == 3 and got.texts[0] == "c", "named-value classes read back as given")
     var pins = List[ArcPointer[List[Float32]]]()
+    # (lane adapters-thin, row 9: every value is lent, whatever its size; the core decides view or copy)
     var small: List[Float32] = [1.0, 2.0]
-    var copied = lend_f32(pins, small^, 0)
-    _require(len(pins) == 0 and copied.lent_data == 0 and len(copied.numbers) == 2, "a setting-sized value is copied")
+    var lent_small = lend_f32(pins, small^, 0)
+    _require(len(pins) == 1 and lent_small.lent_data == Int(pins[0][].unsafe_ptr()), "a small value is pinned and lent")
     var big = List[Float32](length=64, fill=0.5)
     var lent = lend_f32(pins, big^, 8)
-    _require(len(pins) == 1 and lent.lent_data == Int(pins[0][].unsafe_ptr()), "a state-sized value is pinned and lent")
+    _require(len(pins) == 2 and lent.lent_data == Int(pins[1][].unsafe_ptr()), "a state-sized value is pinned and lent")
+    # (lane adapters-thin, K3: a nested output's items as the core answers them; no cut here)
     var out = FunctionOutputs()
     out.names.append(String("edges"))
     out.names.append(String("n_bins"))
-    var edges: List[Float64] = [1.0, 2.0, 3.0, 4.0, 5.0]
+    var parts = List[List[Float64]]()
+    var p0: List[Float64] = [1.0, 2.0]
+    var p1: List[Float64] = [3.0, 4.0, 5.0]
+    parts.append(p0^)
+    parts.append(p1^)
+    out.lists.append(parts^)
+    out.lists.append(List[List[Float64]]())
+    out.values.append(List[Float64]())
     var n_bins: List[Float64] = [3.0, 2.0]
-    out.values.append(edges^)
     out.values.append(n_bins^)
     out.present.append(True)
     out.present.append(True)
-    var cut = out.split(String("edges"), String("n_bins"), 1)
-    _require(len(cut) == 2 and len(cut[0]) == 2 and cut[1][0] == 3.0, "an output cut by its lengths")
+    var cut = out.list(String("edges"))
+    _require(len(cut) == 2 and len(cut[0]) == 2 and cut[1][0] == 3.0, "a nested output's items")
     var ints = out.ints(String("n_bins"))
     _require(len(ints) == 2 and ints[0] == 3, "an output's ints")
 
@@ -690,5 +702,4 @@ def main() raises:
     # the core's size rule for a query of another op's shape (a2-r RESULT, SHARED NEEDS 1) is on lane/pass3 (lane
     # AUDIT-W1B: core/schema "size_as": predict_log_proba as predict_proba): this case is expected to pass
     sizing_case()
-    print("mojo_api_smoke: split cases replayed: " + String(run_split_conformance()))
     print("mojo_api_smoke: PASS")

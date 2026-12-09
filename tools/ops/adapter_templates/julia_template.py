@@ -11,7 +11,7 @@ file):
                                                      offered estimator (`KMeans(; n_clusters = 3)`), its methods, the
                                                      little data the runtime reads (value forms, attribute ranks)
     julia/Mojolearn.jl/src/functions_generated.jl    the public functions, in their modules' submodules
-    julia/Mojolearn.jl/test/conformance_generated.jl the conformance cases as Julia data (test/runtests.jl replays)
+    (lane adapters-thin Layer 3: no conformance file: test/runtests.jl reads src/capi/tests/conformance.cases)
 
 The runtime is hand-written and generic: julia/Mojolearn.jl/src/runtime.jl (library loading, values, arrays, errors,
 lifetime). Nothing here knows a default, a check or a storage place: every default stays the core's (a keyword not
@@ -868,9 +868,7 @@ def constructor(e):
             out[out.index(plain_line)] = (
                 "(::Type{%s})(; %s) = (d_ = _delivered(%s, \"parameters\"); _construct(%s, %s, kwargs; block = d_[2]))"
                 % (T, sig, k, T, given_of(e["params"], {d["param"]: "d_[1]"})))
-    lent = e["lent_params"]
-    if lent:
-        out.append("_lent_params(::Type{%s}) = (%s,)" % (T, ", ".join(jl_string(n) for n in lent)))
+    # (lane adapters-thin K7 row 9: `_lent_params` deleted: every construction ARRAY is offered LENT, the core decides)
     answers = []
     for a in e["offered_attributes"]:
         form = a["answer"]
@@ -880,12 +878,16 @@ def constructor(e):
             answers.append("%s => (:param,)" % jl_string(a["name"]))
         elif form == "dict_keys":
             answers.append("%s => (:dict_keys, %s)" % (jl_string(a["name"]), jl_strings(a["dict_keys"])))
-        elif a.get("container_form") and a["container_form"]["container"] in plan.LANGUAGE_CONTAINERS:
-            # lane parity-wiring (plan.container_of): a Tuple / Vector / Dict of the read (runtime `_contain`)
-            cf = a["container_form"]
-            answers.append("%s => (:container, %s, String[%s], %s, %s)" % (
-                jl_string(a["name"]), jl_string(cf["container"]), ", ".join(jl_string(t) for t in cf["item_types"]),
-                "true" if cf["rows"] else "false", jl_string(cf["keys_from"]) if cf["keys_from"] else "nothing"))
+        elif a["nested"] and a.get("container_rows"):
+            # lane adapters-thin (K4; open decision 5, the rows of a flat read in Julia and R): a "container_rows"
+            # attribute keeps today's answer, a flat read one container per row (runtime `_rows_container`); every
+            # other container attribute is the core's nested RESULT (MOJOLEARN_PRESENT_RESULT): no entry here
+            answers.append("%s => (:rows, %s, String[%s])" % (
+                jl_string(a["name"]), jl_string(a.get("container")),
+                ", ".join(jl_string(t) for t in a.get("item_types") or [])))
+        elif a["keyed_states"]:
+            # plan `keyed_states`: a STATE attribute keyed by another (SurvivalX fitters_ by causes_): a Dict of the two
+            answers.append("%s => (:keyed, %s)" % (jl_string(a["name"]), jl_string(a["keyed_states"])))
         # (a "none_sentinel" attribute is the core's PRESENT_OPTIONAL / PRESENT_NONE form: no answer here, ABI 14)
     offered = {m["name"] for m in e["offered_methods"]}
     for attr, method in e["json_answers"]:
@@ -979,8 +981,7 @@ def slot_keywords(e, m):
         out.append("position_params = %s" % jl_strings(pp))
     if m["result_object_attributes"]:
         out.append("result_object = %s" % jl_strings(m["result_object_attributes"]))
-    if m["nested_result"] == "__":
-        out.append("nested = true")
+    # (lane adapters-thin K6: no "nested" keyword: a nested_result RESULT arrives with dotted names, read nested)
     x = next((i for i in m["inputs"] if i["name"] == "X"), None)
     if x is not None and x["dtype"] in ("given", "C64"):
         out.append("x_dtype = :%s" % x["dtype"])
@@ -991,6 +992,20 @@ def slot_keywords(e, m):
     # (ABI 14, lane adapters2: a y goes as the caller holds it and the core routes it by the method's schema: the
     # "y_rows" form of a method without X is gone)
     return out
+
+
+def iterated_of(e, m):
+    """(window method's Julia name, total method's Julia name, chunk) of a method answered lazily (manifest "iterated":
+    LeavePOut.split over split_window), or None (no "iterated", or its window / total method not offered in Julia: the
+    method keeps its whole answer)."""
+    it = m.get("iterated")
+    if not isinstance(it, dict) or not it.get("window"):
+        return None
+    by_name = {x["name"]: x for x in e["offered_methods"]}
+    window, total = by_name.get(it["window"]), by_name.get(it.get("total"))
+    if window is None or total is None:
+        return None
+    return method_name(window), method_name(total), int(it["chunk"])
 
 
 def method_def(e, m):
@@ -1048,6 +1063,18 @@ def method_def(e, m):
         else:
             lines.append("%s(%s, st = nothing) = %s(model, %s, st)" % (base, model, body, slot))
         return lines
+    it = iterated_of(e, m)
+    if it is not None:
+        # lane adapters-thin (leftover; manifest "iterated": {"window", "total", "chunk"}: LeavePOut.split over
+        # split_window, as python_template.py's generator): the public method is Julia's LAZY sequence of the window
+        # method's answers, `chunk` splits per core call, the count read once (src/runtime.jl `_windows`); the whole
+        # answer is never asked
+        window, total, chunk = it
+        lines.append('"""\n    %s(model, X; kwargs...)\n\nLazily: an iterator of (train, test), %d splits read from '
+                     'the core at a time (`%s`); the count once (`%s`).\n"""' % (method_name(m), chunk, window, total))
+        lines.append("%s%s(%s, X = nothing; kwargs...) = _windows(model, X, kwargs, %s, %s, %d)" % (
+            "Base." if m.get("julia_base") else "", method_name(m), model, total, window, chunk))
+        return lines
     if m["rich"]:
         # lane wire-gen (ABI 13): every argument as Julia gives it (Python's positions in order: src/runtime.jl
         # `_call_rich`), the keywords by name
@@ -1075,13 +1102,12 @@ def method_def(e, m):
     # feature 6: a method returning Python's result object (STL fit's DecomposeResult): the NamedTuple of its fields
     if m["result_object_attributes"]:
         call = "_result_object(model, %s, %s)" % (slot, call)
-    sb = plan.split_by_attribute(m)
-    if sb:
-        # lane adapter-split-key (plan.py SPLIT rule, one for every adapter): one array for one output, else one
-        # (n, k_j) view per output, k_j the values of the named attribute (src/runtime.jl `_split_outputs`); the
-        # docstring says so in the rule's words
-        call = "_split_outputs(model, %s, %s)" % (jl_string(sb), call)
-        lines.append('"""\n    %s(%s)\n\n%s\n"""' % (method_name(m), ", ".join(args), doc_line(plan.split_doc(sb))))
+    lf = plan.list_form(m)
+    if lf:
+        # lane adapters-thin (K2, plan THE LIST FORM): the core answers a fit of several outputs as a list of arrays
+        # (MOJOLEARN_CALL_FORM_LIST; src/runtime.jl `_apply` reads it nested), one output as the array; the docstring
+        # says so in the rule's words. (Deleted: the `_split_outputs` wrap, the counts read after the call and the cut.)
+        lines.append('"""\n    %s(%s)\n\n%s\n"""' % (method_name(m), ", ".join(args), doc_line(plan.split_doc(lf))))
     lines.append("%s%s(%s; %s) = %s" % ("Base." if m.get("julia_base") else "", method_name(m), ", ".join(args),
                                          ", ".join(kws), call))
     return lines
@@ -1233,20 +1259,14 @@ def function_slot(f):
     if f["by_key_outputs"]:
         # adapters4 (genfix4 G4-1): an output that is one RESULT field per key (read_h5ad's elements): a Dict
         kws.append("by_key = %s" % jl_strings(f["by_key_outputs"]))
-    splits = [(o["name"], o["container_form"]["split_by"], int(o.get("split_minus", 0) or 0))
-              for o in f["outputs"] if o.get("container_form") and o["container_form"]["split_by"]]
-    if splits:
-        # lane parity-wiring (plan.container_of "split_by"): an output cut into a Vector of per-item arrays by its
-        # lengths output, which then leaves the result (runtime `_split_outputs`)
-        kws.append("splits = Tuple{String,String,Int}[%s]" % ", ".join(
-            "(%s, %s, %d)" % (jl_string(a), jl_string(b), m) for a, b, m in splits))
-        ends = [o["name"] for o in f["outputs"] if o.get("split_ends")]
-        if ends:
-            # lane wiring-core: the split_by output holds each item's END (cross_validate's indices, default_folds)
-            kws.append("split_ends = %s" % jl_strings(ends))
-        offsets = [o["name"] for o in f["outputs"] if o.get("split_ends") == "offsets"]
-        if offsets:
-            kws.append("split_offsets = %s" % jl_strings(offsets))
+    nested = [o["name"] for o in f["outputs"] if o["nested"]]
+    if nested:
+        # lane adapters-thin (K3, plan output "nested"): the outputs the core answers nested in the RESULT (a cut, a
+        # list's items), read by name with the one nested reader (runtime `_result_by_name`); nothing is cut here
+        kws.append("nested = %s" % jl_strings(nested))
+    if f["sizes_outputs"]:
+        # the outputs the core cuts by and leaves out of the RESULT (plan "sizes_outputs"): never offered
+        kws.append("sizes = %s" % jl_strings(f["sizes_outputs"]))
     if f["bool_outputs"]:
         # lane wiring-core (parity-main G14 W3): a scalar I64 flag answered as a Bool (has_fused, is_packed)
         kws.append("bools = %s" % jl_strings(f["bool_outputs"]))
@@ -1278,37 +1298,39 @@ def named_tuple(names):
     return "(%s%s)" % (", ".join("%s = %s" % (keyword(n), keyword(n)) for n in names), "," if len(names) == 1 else "")
 
 
-def filled_function_text(f, slot, filled):
-    """lane adapt2 (misc-b2 W-DIGEST, plan "filled_all"): a function whose C-only arrays / params the adapter fills from
-    ONE public argument of any Julia value (src/runtime.jl `_digest_parts`, the one encoder): a numeric array goes as
-    the argument itself, any other value as its structure text and the arrays inside it."""
-    src, farrays, fparams = filled
-    if len(farrays) != 1 or len(fparams) != 1:
-        raise Refused("function %s fills %s / %s from %s: one array list and one text expected" % (
-            f["path"], farrays, fparams, src))
+def tree_function_text(f, slot, filled):
+    """lane adapters-thin (K5, plan "tree_filled": digest(value)): ONE public argument of any Julia value: a numeric
+    array goes as the source array itself, any other value as ONE TREE under the structure param (the runtime's tree
+    packer with the four leaf kinds), its arrays the items list (src/runtime.jl `_digest_call`); the core writes the
+    structure text. (Deleted: `filled_function_text` over `_digest_parts`, the structure encoder.)"""
+    src, structure, items = filled
+    if not src or not items:
+        raise Refused("function %s: a tree_structure param %s without its source / items (%s / %s)" % (
+            f["path"], structure, src, items))
     s = keyword(src)
     doc = ["    %s(%s; kwargs...)" % (f["julia_name"], s), "", function_doc(f), "",
            "- `%s`: any value: `nothing`, a Bool, an Integer, a float, a String, bytes (a Vector{UInt8}), a Tuple or "
-           "Vector, a Dict or NamedTuple, a `Mojolearn.DigestRecord`, numeric arrays inside (passed as they are)." % src,
+           "Vector, a Dict or NamedTuple, a `Mojolearn.DigestRecord` or any struct, numeric arrays inside (passed as "
+           "they are)." % src,
            "", "Returns its output, or a NamedTuple of its outputs by name (%s)." % ", ".join(
-               o["name"] for o in f["outputs"])]
-    whole = "Mojolearn._function_call(Mojolearn.%s, (%s = whole_,), NamedTuple(), kwargs)" % (slot, keyword(src))
-    parts = "Mojolearn._function_call(Mojolearn.%s, (%s = items_,), (%s = structure_,), kwargs)" % (
-        slot, keyword(farrays[0]), keyword(fparams[0]))
+               shown_outputs(f))]
+    call = "Mojolearn._digest_call(Mojolearn.%s, %s, %s, %s, %s, kwargs)" % (
+        slot, s, jl_string(src), jl_string(structure), jl_string(items))
     return ['"""\n%s\n"""' % doc_text("\n".join(doc)),
-            "function %s(%s; kwargs...)" % (f["julia_name"], s),
-            "    whole_, structure_, items_ = Mojolearn._digest_parts(%s)" % s,
-            "    whole_ === nothing || return %s" % function_finish(f, whole),
-            "    return %s" % function_finish(f, parts),
-            "end", ""]
+            "%s(%s; kwargs...) = %s" % (f["julia_name"], s, function_finish(f, call)), ""]
+
+
+def shown_outputs(f):
+    """The outputs a call answers (the core's sizes outputs are never offered: plan "sizes_outputs")."""
+    return [o["name"] for o in f["outputs"] if o["name"] not in f["sizes_outputs"]]
 
 
 def function_text(f):
     positional, keywords = function_signature(f)
     slot = slot_of("_F_", f["path"])
-    filled = f["filled_all"]
+    filled = f["tree_filled"]
     if filled:
-        return filled_function_text(f, slot, filled)
+        return tree_function_text(f, slot, filled)
     # the docstring's signature names the keywords (their defaults are listed below; `_UNSET` is internal)
     shown = [k.split(" = ")[0] for k in keywords]
     doc = ["    %s(%s; %s)" % (f["julia_name"], ", ".join(positional), ", ".join(shown)), "", function_doc(f), ""]
@@ -1317,8 +1339,7 @@ def function_text(f):
                                            "/".join(a.get("dtypes", [])), ", optional" if a.get("optional") else ""))
     for p in f["params"]:
         doc.append("- `%s` (%s): %s" % (p["name"], default_doc(p), doc_line(p["doc"])))
-    doc += ["", "Returns its output, or a NamedTuple of its outputs by name (%s)." % ", ".join(
-        o["name"] for o in f["outputs"])]
+    doc += ["", "Returns its output, or a NamedTuple of its outputs by name (%s)." % ", ".join(shown_outputs(f))]
     call = "Mojolearn._function_call(Mojolearn.%s, %s, %s, kwargs)" % (
         slot, named_tuple([a["name"] for a in signature_arrays(f)]),
         named_tuple(f["signature_params"]))
@@ -1426,366 +1447,10 @@ def verify_jl(verify):
             "export mojolearn_verify_coverage", ""]
 
 
-# ---- the conformance cases (test/conformance_generated.jl)
-
-#: the skip kinds whose estimator the C library refuses by name; with "spec" (no fit) the kinds with no case at all
-REFUSED_BY_NAME = ("c_pending", "unrouted")
-WHOLE_SKIPS = REFUSED_BY_NAME + ("spec", "nested", "own_smoke")  # lanes E1a / W1C-GEN (gen_member_schema.py)
-
-
-def case_value(kind, value, cols=None):
-    """A conformance value as a Julia literal: a Python tuple of numbers a Tuple of Float64 (the runtime sends a
-    Tuple as a tuple), an array a Matrix (rows given) or a Vector of Float64, None `nothing` (the runtime sends
-    `nothing` as None). Lane FIX-TEMPLATES: the value is read as its kind first (offer.py `stated_value`: a function
-    schema states kind int, value "3", the Int64 3 the refused call passes; kind bool, value "False", false); a value
-    of no Julia form raises Refused, which every caller turns into a skip or a LEFT line."""
-    value, why = plan.stated_value(kind, value)
-    if why:
-        raise Refused(why)
-    if kind in ("None", "none"):
-        return "nothing"
-    if kind == "int":
-        return jl_value(int(value))
-    if kind == "float":
-        return jl_float(value)
-    if kind == "bool":
-        return "true" if value else "false"
-    if kind == "str":
-        return jl_string(value)
-    if kind == "numbers":
-        return "(%s%s)" % (", ".join(jl_float(x) for x in value), "," if len(value) == 1 else "")
-    if kind == "texts":
-        # lane W2-GEN: a list of texts, a Vector{String} (the runtime sends TEXTS)
-        return "String[%s]" % ", ".join(jl_string(x) for x in value)
-    if kind == "integers":
-        # lane W2-GEN: exact int64 elements, a Vector{Int64} (the runtime sends INTEGERS)
-        return "Int64[%s]" % ", ".join(jl_value(int(x)) for x in value)
-    if value and isinstance(value[0], list):  # kind array: a Matrix (rows given), else a Vector
-        rows, width = len(value), len(value[0])
-        if not all(isinstance(row, list) and len(row) == width and
-                   all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in row) for row in value):
-            raise Refused("an array value that is no matrix of numbers (rank above 2, ragged rows)")
-        flat = ", ".join(jl_float(x) for row in value for x in row)
-        return "permutedims(reshape(Float64[%s], %d, %d))" % (flat, width, rows)
-    if not all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in value):
-        raise Refused("an array value that is no vector of numbers")
-    return "Float64[%s]" % ", ".join(jl_float(x) for x in value)
-
-
-def fixture_jl(fx):
-    """A fixture as a NamedTuple: rows, cols, x, y, y_codes as before; any other field of a newer fixture (lane W2-GEN:
-    "two_features", "records", "series_times") by `jl_value`, or LEFT out with a comment-free `nothing` when it has no
-    Julia literal (a template never raises on a fixture)."""
-    text = "(rows = %d, cols = %d, x = Float64[%s], y = Float64[%s], y_codes = Int32[%s]" % (
-        int(fx.get("rows", 0)), int(fx.get("cols", 0)), ", ".join(jl_float(v) for v in fx.get("x") or []),
-        ", ".join(jl_float(v) for v in fx.get("y") or []), ", ".join(str(int(v)) for v in fx.get("y_codes") or []))
-    for k, v in fx.items():
-        if k in ("rows", "cols", "x", "y", "y_codes") or not k.isidentifier():
-            continue
-        try:
-            shown = jl_value(v)
-        except Refused:
-            shown = "nothing"
-        text += ", %s = %s" % (keyword(k), shown)  # (a reserved word: var"k", the name rule)
-    return text + ")"
-
-
-def construct_jl(construct):
-    return "Pair{Symbol,Any}[%s]" % ", ".join(
-        "Symbol(%s) => %s" % (jl_string(c["param"]), case_value(c["kind"], c["value"])) for c in construct)
-
-
-def column_case(e):
-    dev = e.get("device")
-    device = ("(param = %s, stage = %s, on_cpu = %s, on_gpu = %s)" % (
-        jl_string(dev["param"]), jl_string(dev["stage"]), jl_string(dev["on_cpu"]["text"]),
-        jl_string(dev["on_gpu"]["text"])) if dev else "nothing")
-    md = e.get("mode")
-    mode = ("(param = %s, stage = %s, on_fast = %s)" % (jl_string(md["param"]), jl_string(md["stage"]),
-                                                       jl_string(md["on_fast"]["text"])) if md else "nothing")
-    return device, mode
-
-
-#: an inline case array's dtype -> its Julia eltype (capi/tests/function_conformance.json, gen_function_schema.py
-#: CASE_C_TYPES)
-CASE_ARRAY_TYPES = {"F32": "Float32", "F64": "Float64", "I32": "Int32", "I64": "Int64",
-                    # lane W2-GEN (feature 10)
-                    "U8": "UInt8", "U32": "UInt32", "I8": "Int8"}
-
-
-def case_number(x, integer):
-    """One element of an inline case (a number, or "inf" / "-inf" / "nan") as a Julia literal."""
-    if integer:
-        return str(int(x))
-    return jl_float(float(x))
-
-
-def function_case_value(v):
-    """An inline case's named value {key, kind, number | integer | text | tuple} as `:key => literal` (the runtime
-    sends a Julia value as the kind it is: an Int64 as int, a Float64 as float, a Bool, a String, `nothing` as None, a
-    Tuple of numbers as numbers)."""
-    kind = v.get("kind")
-    # lane FIX-TEMPLATES: each kind's own field read AS that kind (offer.py `stated_value`, through case_value); a
-    # value that does not read as its kind raises Refused (the case is LEFT), never another error
-    try:
-        if kind == "numbers":
-            t = v.get("tuple") or []
-            literal = "(%s%s)" % (", ".join(jl_float(float(x)) for x in t), "," if len(t) == 1 else "")
-        elif kind == "float" and isinstance(v.get("number"), str):
-            literal = jl_float(float(v["number"]))  # "inf" / "-inf" / "nan"
-        elif kind in ("int", "float", "bool", "str", "None", "texts", "integers"):
-            field = {"int": "integer", "float": "number", "bool": "integer", "str": "text", "texts": "texts",
-                     "integers": "integers"}.get(kind)
-            raw = v.get(field) if field else None
-            if raw is None and kind in ("int", "bool"):
-                raw = v.get("number", 0)
-            if raw is None and kind in ("float", "str"):
-                raw = 0.0 if kind == "float" else ""
-            literal = case_value(kind, raw)
-        else:
-            raise Refused("a case value of kind %s has no Julia form" % kind)
-    except (ValueError, TypeError) as why:
-        raise Refused("the value %s: %s" % (v.get("key"), why))
-    return "Symbol(%s) => %s" % (jl_string(v["key"]), literal)
-
-
-def function_case_array_literal(a):
-    """An inline case's array {key, dtype, rows, cols (0: a vector), data row-major, shape (lane W2-GEN: its rank and
-    extents)} as a Julia literal: a Vector, a Matrix of rows x cols built from the row-major data, or an array of rank 0
-    or above 2 viewed in its extents from the row-major data (a PermutedDimsArray, as the runtime passes it). Lane
-    W2-GEN (feature 10): TEXT a Vector{String}; C64 / C128 the (re, im) parts as ComplexF32 / ComplexF64; U8 / U32 / I8
-    their integer types. BF16 has no Julia type in Base: refused."""
-    dtype = a.get("dtype")
-    data_in = a.get("data") or []
-    if dtype == "TEXT":
-        if a.get("cols", 0) or not all(isinstance(x, str) for x in data_in):
-            raise Refused("a TEXT case array is a vector of texts")
-        return "String[%s]" % ", ".join(jl_string(x) for x in data_in)
-    if dtype in ("C64", "C128"):
-        if len(data_in) % 2:
-            raise Refused("a complex case array gives (re, im) pairs")
-        T = "ComplexF32" if dtype == "C64" else "ComplexF64"
-        data = "%s[%s]" % (T, ", ".join("complex(%s, %s)" % (jl_float(float(data_in[i])), jl_float(float(data_in[i + 1])))
-                                        for i in range(0, len(data_in), 2)))
-    else:
-        T = CASE_ARRAY_TYPES.get(dtype)
-        if T is None:
-            raise Refused("a case array of dtype %s has no Julia form" % dtype)
-        data = "%s[%s]" % (T, ", ".join(case_number(x, T.startswith("Int") or T.startswith("UInt"))
-                                         for x in data_in))
-    shape = a.get("shape")
-    if isinstance(shape, list) and len(shape) not in (1, 2):
-        if not all(isinstance(n, int) and n >= 0 for n in shape):
-            raise Refused("the shape %r is no list of extents" % (shape,))
-        if not shape:
-            return "fill(%s[1])" % data  # rank 0: a 0-dimensional array
-        rev = ", ".join(str(n) for n in reversed(shape))
-        perm = ", ".join(str(len(shape) - i) for i in range(len(shape)))
-        return "PermutedDimsArray(reshape(%s, %s), (%s,))" % (data, rev, perm)
-    if isinstance(shape, list) and len(shape) == 2:
-        rows, cols = shape
-    else:
-        rows, cols = a.get("rows", 0), a.get("cols", 0)
-    return data if not cols else "permutedims(reshape(%s, %d, %d))" % (data, cols, rows)
-
-
-def function_case_array(a):
-    return "Symbol(%s) => %s" % (jl_string(a["key"]), function_case_array_literal(a))
-
-
-def function_case_arrays(arrays):
-    """The case's arrays as `:key => literal` pairs; a key given several times (an ARRAY LIST's items, lane W2-GEN
-    feature 9) is ONE pair of a Vector of its arrays, in order (the runtime passes the key once per item)."""
-    order, items = [], {}
-    for a in arrays:
-        if a["key"] not in items:
-            order.append(a["key"])
-            items[a["key"]] = []
-        items[a["key"]].append(function_case_array_literal(a))
-    return ", ".join("Symbol(%s) => %s" % (jl_string(k), items[k][0] if len(items[k]) == 1 else
-                                           "Any[%s]" % ", ".join(items[k])) for k in order)
-
-
-def function_case_jl(c, positions=frozenset()):
-    # lane W2-GEN (feature 15): an exact TEXT expectation ("text"), the expected dtype name ("dtype": C64 values are
-    # (re, im) parts) and the expected shape ride beside the values. Lane wiring-rows (verify-forms hand-over): an
-    # output the manifest marks positions is expected 1-based (Julia sends base 1; the core adds it)
-    expect = ", ".join("(name = %s, values = Float64[%s], tolerance = %s%s%s%s)" % (
-        jl_string(x["name"]), ", ".join(case_number(v, False) for v in plan.expected_values(
-            x.get("values") or [], x["name"], positions, 1)),
-        jl_float(float(x.get("tolerance", 0))),
-        ", text = %s" % jl_string(x["text"]) if isinstance(x.get("text"), str) else "",
-        ", dtype = %s" % jl_string(x["dtype"]) if isinstance(x.get("dtype"), str) else "",
-        ", shape = Int64[%s]" % ", ".join(str(int(n)) for n in x["shape"]) if isinstance(x.get("shape"), list) else "")
-        for x in c.get("expect", []))
-    return ("(source = %s, values = Pair{Symbol,Any}[%s], arrays = Pair{Symbol,Any}[%s],\n"
-            "      expect = Any[%s], refusal = %s)" % (
-                jl_string(c.get("source") or ""), ", ".join(function_case_value(v) for v in c.get("values", [])),
-                function_case_arrays(c.get("arrays", [])), expect,
-                jl_string(c["refusal"]) if c.get("refusal") else "nothing"))
-
-
-def function_cases_jl(function_conformance, positions_of=None):
-    """The functions' conformance (capi/tests/function_conformance.json, handed over by gen_adapters.py) as Julia data:
-    each function's cases INLINE (values, arrays as data, expectations, refusal), the schema's refusal and the
-    unknown keyword; test/runtests.jl replays every case. A case this template cannot express is listed with its
-    reason in `skip` (rule zero), never dropped; a case or stated refusal it cannot pass is a LEFT line (returned
-    with the text: (text, left lines))."""
-    entries = (function_conformance or {}).get("functions", [])
-    rows, left = [], []
-    for f in entries:
-        r = f.get("refusal")
-        skip = f.get("skip")
-        cases = []
-        refusal = "nothing"
-        if not skip:
-            # lane FIX-TEMPLATES: one case (or the stated refusal) Julia cannot pass is LEFT with its reason (a comment
-            # line above FUNCTION_CASES); the function's other cases still replay
-            for n, c in enumerate(f.get("cases", [])):
-                try:
-                    cases.append(function_case_jl(c, (positions_of or {}).get(f["function"], frozenset())))
-                except (Refused, ValueError, TypeError, KeyError) as why:
-                    left.append("# LEFT: %s: case %d (%s): %s" % (f["function"], n, c.get("source") or "",
-                                                                 " ".join(str(why).split())))
-            if r:
-                try:
-                    refusal = "(param = %s, value = %s, stage = %s, text = %s)" % (
-                        jl_string(r["param"]), case_value(r["kind"], r.get("value")), jl_string(r.get("stage", "")),
-                        jl_string(r["text"]))
-                except (Refused, ValueError, TypeError, KeyError) as why:
-                    left.append("# LEFT: %s: its stated refusal: %s" % (f["function"], " ".join(str(why).split())))
-        # lane AUDIT-ADAPTERS2: `twice` false (a process-state function: set_numeric_profile answers the default it
-        # replaces) and test/runtests.jl calls its case once
-        rows.append("  (path = %s, skip = %s, owes_case = %s, twice = %s, unknown_keyword = %s, refusal = %s,\n"
-                    "   cases = Any[%s])" % (
-                        jl_string(f["function"]), jl_string(skip) if skip else "nothing",
-                        "true" if f.get("owes_case") else "false", "true" if f.get("twice", True) else "false",
-                        jl_string(f["unknown_keyword"]) if f.get("unknown_keyword") else "nothing", refusal,
-                        "".join("\n    %s," % c for c in cases)))
-    return ("Any[\n%s\n]" % ",\n".join(rows) if rows else "Any[]"), left
-
-
-def split_method_name(e, core):
-    """The Julia generic test/runtests.jl looks up (`getfield(Mojolearn, Symbol(case.method))`) for a split case's
-    method: the offered method's name by the name rule (method_name), the core's name when it is not offered."""
-    m = next((m for m in e["offered_methods"] if m["name"] == core and not m.get("protocol")), None)
-    return method_name(m) if m is not None else core
-
-
-def conformance_jl(conformance, plans, function_conformance=None):
-    estimators, _ = julia_offered(plans)
-    # (a named constructor, lane wire-gen C56, has no type of its own: its class's cases cover it)
-    served = {e["name"]: e for e in estimators if not e.get("named_ctor")}
-    reasons = {e["name"]: e["reason"] for e in plans["estimators"]}
-    fixtures = conformance.get("fixtures", {"shared": conformance.get("fixture", {})})
-    skipped = []
-    for e in conformance["estimators"]:
-        if e.get("skip") in WHOLE_SKIPS:
-            skipped.append((e["name"], e["skip"]))
-        elif e["name"] not in served:
-            skipped.append((e["name"], reasons.get(e["name"]) or "not offered in Julia (see estimators_generated.jl)"))
-        else:
-            # lane FIX-TEMPLATES: a construct value Julia cannot pass as its kind skips the case with its reason (lane
-            # W2-GEN: the case's fit_keywords too)
-            try:
-                construct_jl(e.get("construct", []))
-            except (Refused, KeyError, ValueError, TypeError) as why:
-                skipped.append((e["name"], "LEFT: a construct value Julia cannot pass: %s" % why))
-                continue
-            try:
-                construct_jl(e.get("fit_keywords") or [])
-            except (Refused, KeyError, ValueError, TypeError) as why:
-                skipped.append((e["name"], "LEFT: a fit keyword Julia cannot pass: %s" % why))
-    left = {name for name, _ in skipped}
-    out = ["# SPDX-License-Identifier: Apache-2.0",
-           "# GENERATED by tools/ops/gen_adapters.py --lang julia from capi/tests/conformance.json; do not edit.",
-           "# The language-neutral conformance cases as Julia data; test/runtests.jl replays them (a case's fixture:",
-           "# FIXTURES[case.fixture]; its construct values: case.construct).", "",
-           "const CONFORMANCE_SCHEMA_HASH = %d" % conformance["schema_hash"], "",
-           "const FIXTURES = Dict{String,Any}("]
-    out.append(",\n".join("  %s => %s" % (jl_string(k), fixture_jl(v)) for k, v in fixtures.items()))
-    out += [")", "", "# estimator => why it has no case here (c_pending / unrouted: the core refuses it by name)",
-            "const SKIPPED = Pair{String,String}["]
-    out.append(",\n".join("  %s => %s" % (jl_string(n), jl_string(w)) for n, w in skipped))
-    out += ["]", ""]
-    cases_at = len(out)
-    out += ["const CASES = Any["]
-    cases, cases_left = [], []
-    for e in conformance["estimators"]:
-        if e["name"] in left:
-            continue
-        r = e.get("refusal")
-        if r:
-            # lane FIX-TEMPLATES: a refusal value Julia cannot pass as its kind: the case replays without it (param
-            # nothing, as a "no_refusal" one), its reason a LEFT comment line
-            try:
-                case_value(r["kind"], r.get("value"))
-            except Refused as why:
-                cases_left.append("# LEFT: %s: its refusal case: %s" % (e["name"], " ".join(str(why).split())))
-                r = None
-        device, mode = column_case(e)
-        fit_form = e.get("fit_form", "xy")
-        before = e.get("before_fit")
-        cases.append(
-            "  (estimator = %s, fixture = %s, param = %s, value = %s, stage = %s,\n   text = %s,\n"
-            "   construct = %s,\n   fit_keywords = %s, before_fit = %s,\n"
-            "   unknown_keyword = %s, labels = %s, targets = %d, digest = %s,\n"
-            "   fit_form = %s, gpu_only = %s,\n"
-            "   device = %s,\n   mode = %s)" % (
-                jl_string(e["name"]), jl_string(e.get("fixture", "shared")),
-                jl_string(r["param"]) if r else "nothing",
-                case_value(r["kind"], r.get("value")) if r else "nothing",
-                jl_string(r.get("stage", "")) if r else "nothing", jl_string(r.get("text", "")) if r else "nothing",
-                construct_jl(e.get("construct", [])),
-                # lane W2-GEN (feature 15): the keywords passed on EVERY fit of the case, and the call run first
-                # ("PARTIAL_FIT": an X-less keyword-free partial fit)
-                construct_jl(e.get("fit_keywords") or []), jl_string(before) if before else "nothing",
-                jl_string(e.get("unknown_keyword", "")),
-                "true" if e.get("labels") else "false", int(e.get("targets", 0)),
-                "true" if e.get("digest") else "false",
-                # lane W1C-GEN's fit form ("xy", "y_only", "label_counts"; W2-GEN: or its number, 3 y_column,
-                # 4 y_pairs) and column rule (gpu_only: the fit is refused on a CPU library), gen_member_schema.py
-                jl_string(fit_form) if isinstance(fit_form, str) else str(int(fit_form)),
-                "true" if e.get("gpu_only") else "false",
-                device, mode))
-    out[cases_at:cases_at] = cases_left
-    out.append(",\n".join(cases))
-    out += ["]", ""]
-    # the estimators with a nested-estimator parameter (pass 3, spec 3.3): the runtime's handle path is replayed on them
-    nested = [(e["name"], p["name"]) for e in estimators if not e.get("named_ctor") for p in e["params"]
-              if p.get("reading") in ("estimator", "estimator_list")]
-    out.append("const NESTED_PARAMS = Tuple{String,String}[%s]" % ", ".join(
-        "(%s, %s)" % (jl_string(a), jl_string(b)) for a, b in nested))
-    # lane adapter-split-key: capi/tests/conformance.json "split_outputs" (split_by_attribute), replayed by
-    # test/runtests.jl "split outputs": x and y row-major as stated
-    splits = []
-    for c in conformance.get("split_outputs") or []:
-        if c["estimator"] not in served:
-            out.append("# LEFT: %s: split case: not offered in Julia" % c["estimator"])
-            continue
-        # lane fault-arms (2026-12-09): a META's nested base (param, class) or nothing, and whether a one-output fit
-        # is compared (split_cases "nested" / "whole")
-        nested = c.get("nested")
-        if nested is not None and nested["estimator"] not in served:
-            out.append("# LEFT: %s: split case: its nested base %s is not offered in Julia" % (
-                c["estimator"], nested["estimator"]))
-            continue
-        splits.append("  (estimator = %s, method = %s, rows = %d, cols = %d, outputs = %d, counts = Int64[%s],\n"
-                      "   nested = %s, whole = %s,\n"
-                      "   x = Float64[%s],\n   y = Float64[%s])" % (
-                          jl_string(c["estimator"]), jl_string(split_method_name(served[c["estimator"]], c["method"])),
-                          c["rows"], c["cols"], c["outputs"],
-                          ", ".join(str(int(k)) for k in c["counts"]),
-                          "(%s, %s)" % (jl_string(nested["param"]), jl_string(nested["estimator"]))
-                          if nested is not None else "nothing",
-                          "true" if c.get("whole", True) else "false", ", ".join(jl_float(v) for v in c["x"]),
-                          ", ".join(jl_float(v) for v in c["y"])))
-    out.append("const SPLIT_CASES = Any[%s]" % (("\n" + ",\n".join(splits) + "\n") if splits else ""))
-    function_cases, function_left = function_cases_jl(function_conformance, plan.position_outputs_by_function(plans))
-    out += ["", "# the functions' conformance, cases inline (capi/tests/function_conformance.json)"]
-    out += function_left
-    out += ["const FUNCTION_CASES = %s" % function_cases]
-    return "\n".join(out) + "\n"
+# ---- the conformance cases: lane adapters-thin (Layer 3) deleted test/conformance_generated.jl and its emitters
+# (case_value, fixture_jl, construct_jl, column_case, CASE_ARRAY_TYPES, case_number, function_case_*,
+# function_cases_jl, split_method_name, conformance_jl): test/runtests.jl reads src/capi/tests/conformance.cases
+# itself (tools/ops/conformance_cases.py), its skip rules in its own table.
 
 
 def identifiers(plans):
@@ -1836,12 +1501,7 @@ def identifiers(plans):
     for module, jname in module_names(plans).items():
         if isinstance(jname, str):
             yield ("package", "module", module, jname)
-    conformance = plans.get("conformance") or {}
-    fixtures = conformance.get("fixtures", {"shared": conformance.get("fixture", {})})
-    for fname, fx in fixtures.items():
-        for k in fx:
-            if k not in ("rows", "cols", "x", "y", "y_codes") and k.isidentifier():
-                yield ("struct:fixture:%s" % fname, "key", k, keyword(k))
+    # (lane adapters-thin Layer 3: no generated conformance file, so no fixture NamedTuple keys are written here)
 
 
 def render(manifest, conformance, function_conformance=None):
@@ -1851,6 +1511,4 @@ def render(manifest, conformance, function_conformance=None):
     plans = plan.build_plans(manifest, conformance, function_conformance)
     return {PKG + "/src/constants_generated.jl": constants_jl(plans),
             PKG + "/src/estimators_generated.jl": estimators_jl(plans),
-            PKG + "/src/functions_generated.jl": functions_jl(plans),
-            PKG + "/test/conformance_generated.jl": conformance_jl(plans["conformance"], plans,
-                                                                   plans["function_conformance"])}
+            PKG + "/src/functions_generated.jl": functions_jl(plans)}

@@ -281,7 +281,8 @@ def test_function_lists_dtypes_list_outputs_sparse_and_out():
     compile(text, "_generated_functions.py", "exec")
     assert "dtypes={'xs': ('F64', 'C64'), 'named': ('U8',)}" in text
     assert "lists={'xs': 'list', 'named': 'named'}" in text
-    assert "list_outputs={'ys': 'ys_', 'per': 'xs_per_'}" in text
+    # (lane adapters-thin: the core answers list and per-item outputs as "<output>.<i>" fields)
+    assert "list_outputs={'ys': 'ys.', 'per': 'per.'}" in text
     assert "sparse_outputs=('s',)" in text
     assert "(('ys', out),)" in text  # out= is the caller's dst, never a named value
 

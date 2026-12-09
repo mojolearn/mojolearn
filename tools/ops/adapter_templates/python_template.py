@@ -1502,12 +1502,8 @@ def method_lines(e, m):
     if len(m.get("outputs", [])) == 1 and outs_c:
         cf = outs_c[0]["container_form"]
         call = "_contain(%s, %r, %r, %r)" % (call, cf["container"], tuple(cf["item_types"]), cf["rows"])
-    sb = plan.split_by_attribute(m)
-    if sb:
-        # lane adapter-split-key (was wiring-core's Python-only python_split_by): the (n, sum k_j) answer as one array
-        # (one output) or a list of (n, k_j) views (several), k_j the values of the named attribute the core answers
-        # (plan.py SPLIT rule, one for every adapter); the key goes to ctypes as bytes
-        call = "self._split_outputs(%s, %r)" % (call, sb.encode("utf-8"))
+    # (lane adapters-thin, row 1: THE LIST FORM is the core's: a fit of several outputs answers MOJOLEARN_CALL_FORM_LIST
+    # and `_apply` reads the list from the RESULT; `self._split_outputs` is deleted)
     if vector_row:
         call = "_scalar_if(%s, _vec)" % call  # (lane wiring-core, G10 W3: a vector in, a Python float out)
     elif vector_column:
@@ -1571,8 +1567,8 @@ def method_lines(e, m):
         pre.append("        %s" % call)
         call = "self"
     lead = METHOD_DOCS.get(public, GENERIC_DOC % public)
-    if plan.split_by_attribute(m):
-        lead += " " + plan.split_doc(plan.split_by_attribute(m))  # (lane adapter-split-key: the SPLIT rule's words)
+    if plan.list_form(m):
+        lead += " " + plan.split_doc(plan.list_form(m))  # (the list form's words, the same in every language)
     doc = wrap(lead, "        ")
     doc += ["", "        Parameters", "        ----------"]
     for n in order + late_inputs:
@@ -2063,10 +2059,7 @@ def class_lines(e):
     if e.get("sklearn_tags_when"):
         # lane old-python-core r2 F3: the tags that depend on a parameter's value (runtime __sklearn_tags__)
         out.append("    _SKLEARN_TAGS_WHEN = %s" % py_value(tuple(dict(c) for c in e["sklearn_tags_when"])))
-    lent =[p["name"] for p in params if p.get("lent")]
-    if lent:
-        # lane wire-gen2 (contract A10.4): "keep": false params, always passed MOJOLEARN_VALUE_LENT
-        out.append("    _LENT_PARAMS = frozenset(%r)" % (lent,))
+    # (lane adapters-thin: `_LENT_PARAMS` deleted; every construction ARRAY is LENT and the core decides view or copy)
     json_params = [p["name"] for p in params if p.get("json_text")]
     if json_params:
         # parity-par W-PAR2 (lane parity): the parameters the core reads as JSON text, encoded once per construction
@@ -2079,9 +2072,7 @@ def class_lines(e):
     grids =[p["name"] for p in params if p.get("reading") == "param_grid"]
     if grids:
         out.append("    _GRID_PARAMS = frozenset((%s,))" % ", ".join(repr(g) for g in grids))
-    folds = [p["name"] for p in params if p.get("reading") == "folds"]
-    if folds:
-        out.append("    _FOLD_PARAMS = frozenset((%s,))" % ", ".join(repr(g) for g in folds))
+    # (lane adapters-thin: `_FOLD_PARAMS` deleted; explicit folds travel as the value, one TREE the core reads)
     if e.get("role") in ESTIMATOR_TYPES:
         out.append("    _estimator_type = %r" % ESTIMATOR_TYPES[e["role"]])
     attrs = e["offered_attributes"]
@@ -2377,16 +2368,21 @@ def class_lines(e):
                 # lane adapter-names: the property under its Python name (attribute_identifier); the read keeps the
                 # core name
                 out[-1] = "    %s = %s" % (a["py_name"], out[-1].split(" = ", 1)[1])
-            cf = a.get("container_form")
-            if cf:
-                # lane parity-wiring (plan.container_of): the read presented as Python's tuple / list / dict of
-                # scalars in the stated types (fit_loop_ (int, float), loss_curve_ list, a layer's kernel_size tuple,
-                # fitters_ by causes_); one conversion per attribute read, cached with it
+            # lane adapters-thin (rows 3-5, THE CORE FORMS): a tuple / list / csr container is the CORE's (the read is a
+            # nested RESULT: MOJOLEARN_PRESENT_RESULT, `_read_attribute` -> `_read_result`); only Python's own
+            # presentations (plan.python_container: records, named, ragged, labels_dict, rows_tuple) and a state
+            # attribute keyed by another (plan.keyed_states: fitters_ by causes_) are wrapped here
+            pc = a.get("python_container")
+            keyed = a.get("keyed_states")
+            if pc or keyed:
                 head, expr = out[-1].split(" = ", 1)
-                out[-1] = "%s = _Contained(%r, %s, %r, %r, %r, %r%s)" % (
-                    head, a["name"], expr, cf["container"], tuple(cf["item_types"]), cf["rows"], cf["keys_from"],
-                    (", csr_shape=%r" % (tuple(cf["csr_shape"]),) if cf["csr_shape"] else "")
-                    + (", item_keys=%r" % (tuple(cf["item_keys"]),) if cf.get("item_keys") else ""))
+                if pc:
+                    out[-1] = "%s = _Contained(%r, %s, %r, %r, False, %r%s)" % (
+                        head, a["name"], expr, pc["container"], tuple(pc["item_types"]), pc["keys_from"],
+                        (", item_keys=%r" % (tuple(pc["item_keys"]),) if pc.get("item_keys") else ""))
+                else:
+                    out[-1] = "%s = _Contained(%r, %s, 'dict', %r, False, %r)" % (
+                        head, a["name"], expr, tuple(a.get("item_types") or ()), keyed)
             if isinstance(a.get("split_fields"), list):
                 # lane wiring-core (parity-main G16 W5): a RESULT's flat field cut by its lengths field into a list
                 head, expr = out[-1].split(" = ", 1)
@@ -2842,10 +2838,15 @@ def function_lines(f, def_name=None):
     for o in f["outputs"]:
         if o["fields_by_key"]:
             continue  # adapters4 (genfix4 G4-1): one field per key, never a "<prefix><i>" list (`by_key` below)
-        if o.get("per_item"):
-            list_outputs[o["name"]] = "%s_%s_" % (o["per_item"], o["name"])
-        elif o.get("list"):
-            list_outputs[o["name"]] = "%s_" % o["name"]
+        if o.get("nested"):
+            # lane adapters-thin (rows 2, 20; plan output "nested"): a per-item, list or split_by output arrives as the
+            # core's "<output>.<i>" fields (a named list's "<output>.<item name>"), read by its "<output>." prefix
+            list_outputs[o["name"]] = "%s." % o["name"]
+    # lane adapters-thin: the outputs the core cuts another by and leaves out of the RESULT (plan "sizes_outputs")
+    if f["sizes_outputs"]:
+        extra_sizes = tuple(f["sizes_outputs"])
+    else:
+        extra_sizes = ()
     sparse_outputs = tuple(o["name"] for o in f["outputs"] if o.get("sparse"))
     extra = []
     if dtypes:
@@ -2854,6 +2855,8 @@ def function_lines(f, def_name=None):
         extra.append("lists=%s" % py_value(lists))
     if list_outputs:
         extra.append("list_outputs=%s" % py_value(list_outputs))
+    if extra_sizes:
+        extra.append("sizes_outputs=%s" % py_value(extra_sizes))
     if sparse_outputs:
         extra.append("sparse_outputs=%s" % py_value(sparse_outputs))
     if star_list(f):
@@ -2887,10 +2890,11 @@ def function_lines(f, def_name=None):
         # adapters4 (genfix4 G4-1): an output that is one RESULT field per key (read_h5ad's elements), a dict
         extra.append("by_key=%s" % py_value(tuple(f["by_key_outputs"])))
     containers = {o["name"]: (o["container_form"]["container"], tuple(o["container_form"]["item_types"]),
-                              o["container_form"]["rows"], o["container_form"]["split_by"], o.get("split_minus", 0))
+                              o["container_form"]["rows"])
                   for o in f["outputs"] if o.get("container_form")}
     if containers:
-        # lane parity-wiring (plan.container_of): an output as a tuple / list, or cut by its lengths output
+        # lane parity-wiring (plan.output_container): an output presented as a tuple / list of scalars (the cut by a
+        # lengths output is the core's since lane adapters-thin: `list_outputs`)
         extra.append("containers=%s" % py_value(containers))
     if f.get("python_result") in ("dict", "namespace"):
         # lane parity-wiring: the RESULT as Python's dict / SimpleNamespace of its fields
@@ -2945,18 +2949,16 @@ def function_lines(f, def_name=None):
     else:
         returned = "a tuple of its outputs (%s); an output given only for some arguments is left out otherwise" % names
     doc += ["", "    Returns", "    -------", "    %s" % returned]
-    # lane integ2 (misc-b2 W-DIGEST): C-only arrays / params the adapter fills from one public argument (digest's
-    # value: a numeric array goes as it is, any other value as the structure text and its arrays): one encoder,
-    # _runtime._digest_parts, at the call
-    filled_arrays = [a["name"] for a in f["arrays"] if a.get("adapter_filled")]
-    filled_params = [p["name"] for p in f["params"] if p.get("adapter_filled")]
+    # lane adapters-thin (row 6; plan.tree_filled): digest's one argument: a numeric array goes as it is, any other value
+    # as ONE TREE of it (the core writes its structure text) and the arrays inside it as the items list
     pre = list(kw_pre)
-    if filled_arrays or filled_params:
-        source = (next(a for a in f["arrays"] if a.get("adapter_filled")) if filled_arrays
-                  else next(p for p in f["params"] if p.get("adapter_filled")))["adapter_filled"]
-        pre.append("    _filled_text, _filled_items, %s = _digest_parts(%s)" % (source, source))
-        arrays = list(arrays) + [(n, "_filled_items") for n in filled_arrays]
-        values = list(values) + [(n, "_filled_text", "None") for n in filled_params]
+    tf = f.get("tree_filled")
+    if tf:
+        source, structure, items = tf
+        pre.append("    _filled_tree, _filled_items, %s = _digest_tree(%s)" % (source, source))
+        if items:
+            arrays = list(arrays) + [(items, "_filled_items")]
+        values = list(values) + [(structure, "_filled_tree", "None")]
     item_texts = {p["name"]: p["item_text"] for p in f["params"] if p.get("item_text")}
     if item_texts:
         # lane wiring-core (parity-main G10 W6): a tuple / list value whose item is a bool or no number is refused in
@@ -3039,7 +3041,7 @@ def functions_py(plans):
     out += ['"""The public functions of mojolearn (generated from the Mojolearn core\'s function schema)."""', "",
             "from ._runtime import _REQUIRED, _Function, _function_call, _record_class, _item, _item_or  # noqa: F401",
             "from ._runtime import _pair_item  # noqa: F401",
-            "from ._runtime import _digest_parts  # noqa: F401",
+            "from ._runtime import _digest_tree  # noqa: F401",
             # lane parity-wiring (python_kwargs_to): a nested estimator made from Python's **kwds by its class name
             "from ._runtime import _class_for  # noqa: F401",
             # lane leftovers-b (python_class): a JSON answer as the named estimator class
