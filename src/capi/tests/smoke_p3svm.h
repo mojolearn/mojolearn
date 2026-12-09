@@ -158,24 +158,8 @@ static void svm_log_proba_case(void) {
         CHECK(lp[i] <= 0.0 && fabs(exp(lp[i]) - p[i]) <= 1e-12 * (1.0 + p[i]),
               "SVC predict_log_proba [%d] %.17g, log of predict_proba %.17g", i, lp[i], p[i]);
     OK(mojolearn_member_free(family, state));
-    /* probability=False: the words a Python caller meets first, @available_if(_check_proba) on the PARAMETER, before
-     * the fitted test and X (bindings/mojolearn/_svm_impl.py:338-342, :647, :675; bindings/mojolearn/_mode.py:349:
-     * "This 'SVC' has no attribute '<method>'"); core/schema/kernel_svm.json available_when (lane audit-p3-m-svm: the
-     * C path gave the door's inner words, bindings/kernel_svm_member_public_door.mojo:995-998, after X's admission).
-     * Unfitted and with an X of the wrong width it is the same refusal: nothing of the call is read first. */
-    svm_new(svc, "linear", 10.0, NULL, 0, &family, &state);
-    REFUSED(svm_call(family, state, op, x, SVM_R, SVM_C - 1, MOJOLEARN_DTYPE_F32, lp, SVM_K, MOJOLEARN_DTYPE_F64,
-                     query + 1), "unfitted SVC(probability=False).predict_log_proba");
-    EXPECT_TEXT("AttributeError: This 'SVC' has no attribute 'predict_log_proba'");
-    OK(svm_fit(family, state, x, SVM_R, SVM_C, MOJOLEARN_DTYPE_F32, MOJOLEARN_CONFORMANCE_Y_CODES, MOJOLEARN_DTYPE_I32,
-               SVM_K));
-    REFUSED(svm_call(family, state, op, x, SVM_R, SVM_C, MOJOLEARN_DTYPE_F32, lp, SVM_K, MOJOLEARN_DTYPE_F64,
-                     query + 1), "SVC(probability=False).predict_log_proba");
-    EXPECT_TEXT("AttributeError: This 'SVC' has no attribute 'predict_log_proba'");
-    REFUSED(svm_call(family, state, MOJOLEARN_OP_PREDICT_PROBA, x, SVM_R, SVM_C, MOJOLEARN_DTYPE_F32, p, SVM_K,
-                     MOJOLEARN_DTYPE_F64, 0), "SVC(probability=False).predict_proba");
-    EXPECT_TEXT("AttributeError: This 'SVC' has no attribute 'predict_proba'");
-    OK(mojolearn_member_free(family, state));
+    /* (probability=False: available_if's words, unfitted with a wrong width and fitted: member case
+       csmoke_c.p3svm_log_proba_case_without_probability) */
 }
 
 /* ---- the C SAVE walk of a fingerprint state (lane audit-p3-m-svm)
@@ -229,7 +213,7 @@ static void svm_tanimoto_case(void) {
     const char *svc = MOJOLEARN_EST_SVC;
     int64_t family = -1, state = 0, pf = -1, ps = 0, rows = 0, cols = 0, t = -1;
     float gram[SVM_N * SVM_N], cross[SVM_Q * SVM_N];
-    double d_fp[SVM_Q], d_pre[SVM_Q], support[SVM_N], vectors[SVM_N * SVM_B], nfeat[1], score = -1;
+    double d_fp[SVM_Q], d_pre[SVM_Q], support[SVM_N], vectors[SVM_N * SVM_B], score = -1;
     int32_t c_fp[SVM_N], c_pre[SVM_N];
     char digest[65] = {0}, again[65] = {0};
     for (int i = 0; i < SVM_N; i++)
@@ -287,14 +271,7 @@ static void svm_tanimoto_case(void) {
                   "SVC(kernel='tanimoto') support_vectors_[%lld][%d] %g, X[%d][%d] %d", (long long)s, j,
                   vectors[s * SVM_B + j], at, j, SVM_FP[at * SVM_B + j]);
     }
-    OK(mojolearn_estimator_attribute(svc, state, "n_features_in_", nfeat, (int64_t)sizeof nfeat, MOJOLEARN_DTYPE_F64,
-                                     &rows, &cols, &t));
-    CHECK(rows * cols == 1 && nfeat[0] == SVM_B, "SVC(kernel='tanimoto') n_features_in_ %g, the %d packed bytes",
-          nfeat[0], SVM_B);
-    /* a query of another width: the door's words (neighbors/fp_words.mojo:54-60) */
-    REFUSED(svm_call(family, state, MOJOLEARN_OP_PREDICT, SVM_FPQ, 4, 3, MOJOLEARN_DTYPE_U8, c_fp, 1,
-                     MOJOLEARN_DTYPE_I32, 0), "SVC(kernel='tanimoto') predict on 3-byte rows");
-    EXPECT_TEXT("ValueError: SVC: X has 3 packed bytes per row, but the model was fitted on 4 packed bytes per row");
+    /* (n_features_in_ 4 and a 3-byte query refused: member case csmoke_c.p3svm_tanimoto_case_width) */
     (void)digest_or_refused(svc, family, state, digest);
     svm_fp_save_walk(svc, family, state, 2);
     OK(mojolearn_member_free(family, state));
@@ -368,7 +345,7 @@ static void svm_minmax_case(void) {
     const char *svr = MOJOLEARN_EST_SVR;
     int64_t family = -1, state = 0, pf = -1, ps = 0;
     float gram[SVM_N * SVM_N], cross[SVM_Q * SVM_N];
-    float p_fp[SVM_Q], p_pre[SVM_Q], bad[SVM_N * SVM_M];
+    float p_fp[SVM_Q], p_pre[SVM_Q];
     for (int i = 0; i < SVM_N; i++)
         for (int j = 0; j < SVM_N; j++)
             gram[i * SVM_N + j] = svm_minmax(SVM_COUNTS + i * SVM_M, SVM_COUNTS + j * SVM_M, SVM_M);
@@ -389,25 +366,8 @@ static void svm_minmax_case(void) {
               "SVR(kernel='minmax') predict row %d %.9g, precomputed on its Gram matrix %.9g", i, p_fp[i], p_pre[i]);
     OK(mojolearn_member_free(family, state));
     OK(mojolearn_member_free(pf, ps));
-    /* a negative count: the door's words (neighbors/fp_run.mojo:57, the fit's fp_admit_run) */
-    memcpy(bad, SVM_COUNTS, sizeof bad);
-    bad[7] = -1.0f;
-    svm_new(svr, "minmax", 10.0, NULL, 0, &family, &state);
-    REFUSED(svm_fit(family, state, bad, SVM_N, SVM_M, MOJOLEARN_DTYPE_F32, SVM_COUNTS_Y, MOJOLEARN_DTYPE_F32, 0),
-            "SVR(kernel='minmax') fit on a negative count");
-    EXPECT_TEXT("ValueError: SVR: X must hold finite non-negative counts for the MinMax index");
-    /* the counts are admitted BEFORE y (lane audit-p3-m-svm; Python: bindings/kernel_svm_member_public_door.mojo
-     * :812-822, then y's rows at :838-847): a negative count with a y of another length is refused for the counts */
-    REFUSED(svm_fit_y(family, state, bad, SVM_N, SVM_M, MOJOLEARN_DTYPE_F32, SVM_COUNTS_Y, SVM_N - 1,
-                      MOJOLEARN_DTYPE_F32, 0), "SVR(kernel='minmax') fit on a negative count and a short y");
-    EXPECT_TEXT("ValueError: SVR: X must hold finite non-negative counts for the MinMax index");
-    /* a NaN count: the MinMax words, never the float32 feature scan's (the counts are fingerprint rows) */
-    memcpy(bad, SVM_COUNTS, sizeof bad);
-    bad[3] = NAN;
-    REFUSED(svm_fit(family, state, bad, SVM_N, SVM_M, MOJOLEARN_DTYPE_F32, SVM_COUNTS_Y, MOJOLEARN_DTYPE_F32, 0),
-            "SVR(kernel='minmax') fit on a NaN count");
-    EXPECT_TEXT("ValueError: SVR: X must hold finite non-negative counts for the MinMax index");
-    OK(mojolearn_member_free(family, state));
+    /* (a negative count, the counts admitted before a short y, a NaN count: member case
+       csmoke_c.p3svm_minmax_case_counts) */
 }
 
 static void smoke_p3svm(void) {

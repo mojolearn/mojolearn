@@ -1140,6 +1140,49 @@
        {"attribute": "variance_", "refusal": {"text": "AttributeError: 'AalenJohansenFitter' object has no attribute 'variance_'"}}
      ]},
 
+    {"name": "p3svm_log_proba_case_without_probability",
+     "fixture": "capi/tests/smoke_p3svm.h:161-178 svm_log_proba_case: SVC(kernel='linear', C=10) (probability=False): predict_log_proba unfitted with an X of the wrong width (the conformance X's first 24 values as 12 x 2) refused in available_if's words before anything is read (_svm_impl.py:338-342, _mode.py:349); after fit on the conformance fixture (12 x 3, codes 0 x 6, 1 x 6, classes 2) predict_log_proba and predict_proba refused in the same words",
+     "estimator": "SVC",
+     "construct": [{"param": "kernel", "kind": "str", "value": "linear"}, {"param": "C", "kind": "float", "value": 10.0}],
+     "calls": [
+       {"method": "predict_log_proba", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 2, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75]}],
+        "refusal": {"text": "AttributeError: This 'SVC' has no attribute 'predict_log_proba'"}},
+       {"method": "fit", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                                  {"key": "y", "dtype": "I32", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
+       {"method": "predict_log_proba", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"text": "AttributeError: This 'SVC' has no attribute 'predict_log_proba'"}},
+       {"method": "predict_proba", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"text": "AttributeError: This 'SVC' has no attribute 'predict_proba'"}}
+     ]},
+
+    {"name": "p3svm_tanimoto_case_width",
+     "fixture": "capi/tests/smoke_p3svm.h:228-297 svm_tanimoto_case: SVC(kernel='tanimoto', C=10) fit on SVM_FP (12 packed 4-byte fingerprints, uint8; codes 0 x 6, 1 x 6, classes 2): n_features_in_ is the 4 packed bytes; a query of 3-byte rows (SVM_FPQ's 12 bytes as 4 x 3) refused (neighbors/fp_words.mojo:54-60). (The comparisons with kernel='precomputed' on the Gram matrix the C computes, support_vectors_ at support_, the score, digests and the SAVE walk stay C.)",
+     "estimator": "SVC",
+     "construct": [{"param": "kernel", "kind": "str", "value": "tanimoto"}, {"param": "C", "kind": "float", "value": 10.0}],
+     "calls": [
+       {"method": "fit", "classes": 2, "arrays": [{"key": "X", "dtype": "U8", "rows": 12, "cols": 4, "data": [15, 1, 0, 0, 7, 3, 0, 0, 31, 0, 0, 0, 14, 17, 0, 0, 60, 2, 0, 0, 11, 5, 0, 0, 0, 0, 240, 16, 0, 0, 112, 48, 0, 0, 248, 0, 0, 0, 224, 17, 0, 0, 195, 32, 0, 0, 176, 80]},
+                                                  {"key": "y", "dtype": "I32", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
+       {"attribute": "n_features_in_", "expect": [{"values": [4]}]},
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "U8", "rows": 4, "cols": 3, "data": [15, 3, 0, 0, 0, 0, 240, 48, 15, 0, 240, 0]}],
+        "refusal": {"text": "ValueError: SVC: X has 3 packed bytes per row, but the model was fitted on 4 packed bytes per row"}}
+     ]},
+
+    {"name": "p3svm_minmax_case_counts",
+     "fixture": "capi/tests/smoke_p3svm.h:392-410 svm_minmax_case: SVR(kernel='minmax', C=10) fit on SVM_COUNTS (12 x 5) with count [1][2] = -1 refused (neighbors/fp_run.mojo:57); with that count and a y of 11 rows refused for the counts first (kernel_svm_member_public_door.mojo:812-847); with count [0][3] = NaN refused in the MinMax words",
+     "estimator": "SVR",
+     "construct": [{"param": "kernel", "kind": "str", "value": "minmax"}, {"param": "C", "kind": "float", "value": 10.0}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 5, "data": [3, 1, 0, 0, 2, 4, 2, -1, 1, 1, 2, 2, 1, 0, 3, 5, 1, 0, 0, 2, 3, 3, 1, 1, 1, 4, 0, 0, 2, 2, 0, 0, 4, 3, 1, 1, 0, 5, 2, 2, 0, 1, 3, 4, 1, 0, 0, 4, 5, 3, 1, 1, 2, 3, 2, 0, 2, 5, 3, 0]},
+                                    {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [1.0, 1.5, 1.25, 1.75, 1.5, 1.0, 3.0, 3.5, 3.25, 3.75, 3.0, 3.5]}],
+        "refusal": {"text": "ValueError: SVR: X must hold finite non-negative counts for the MinMax index"}},
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 5, "data": [3, 1, 0, 0, 2, 4, 2, -1, 1, 1, 2, 2, 1, 0, 3, 5, 1, 0, 0, 2, 3, 3, 1, 1, 1, 4, 0, 0, 2, 2, 0, 0, 4, 3, 1, 1, 0, 5, 2, 2, 0, 1, 3, 4, 1, 0, 0, 4, 5, 3, 1, 1, 2, 3, 2, 0, 2, 5, 3, 0]},
+                                    {"key": "y", "dtype": "F32", "rows": 11, "cols": 0, "data": [1.0, 1.5, 1.25, 1.75, 1.5, 1.0, 3.0, 3.5, 3.25, 3.75, 3.0]}],
+        "refusal": {"text": "ValueError: SVR: X must hold finite non-negative counts for the MinMax index"}},
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 5, "data": [3, 1, 0, "nan", 2, 4, 2, 0, 1, 1, 2, 2, 1, 0, 3, 5, 1, 0, 0, 2, 3, 3, 1, 1, 1, 4, 0, 0, 2, 2, 0, 0, 4, 3, 1, 1, 0, 5, 2, 2, 0, 1, 3, 4, 1, 0, 0, 4, 5, 3, 1, 1, 2, 3, 2, 0, 2, 5, 3, 0]},
+                                    {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [1.0, 1.5, 1.25, 1.75, 1.5, 1.0, 3.0, 3.5, 3.25, 3.75, 3.0, 3.5]}],
+        "refusal": {"text": "ValueError: SVR: X must hold finite non-negative counts for the MinMax index"}}
+     ]},
+
     {"name": "p3nngraph2_moe_case_to_device_cpu",
      "fixture": "capi/tests/smoke_p3nngraph2.h:301-310 ng2_moe_case: MoEBlock(3, 4, 4, 2) forward(conformance X), then to_device(X, session=Session(record=False)) is refused on the CPU library (contains); on a GPU column it answers a tensor (the device steps stay in C)",
      "estimator": "MoEBlock",
