@@ -116,11 +116,6 @@ static int fx_finite(const float *v, int n) {
 
 static int fx_close(double a, double b, double tol) { return fabs(a - b) <= tol * (1.0 + fabs(a)); }
 
-static void fx_expect_prefix(const char *prefix) {
-    CHECK(strncmp(last_error(), prefix, strlen(prefix)) == 0, "refusal text\n  got:  %s\n  want: %s...", last_error(),
-          prefix);
-}
-
 /* ------------------------------------------------------------------ Croston */
 
 static void fx_croston_series(float *y) {
@@ -571,16 +566,8 @@ static void fx_var_case(void) {
     REFUSED(fx_fit(family, state, NULL, 0, 0, 1, ick, texts1, tn, NULL, aic), "VAR.fit(ic='aic')");
     EXPECT_TEXT("NotImplementedError: VAR.fit: information-criterion order selection is not implemented");
     OK(mojolearn_member_free(family, state));
-    /* a rank-deficient design: the second variable twice the first */
-    static double twice[FX_V * 2];
-    for (int i = 0; i < FX_V; i++) {
-        twice[i * 2] = endog[i * 2];
-        twice[i * 2 + 1] = 2.0 * endog[i * 2];
-    }
-    OK(fx_new_endog("VAR", twice, FX_V, 2, 0, NULL, NULL, NULL, NULL, NULL, &family, &state));
-    REFUSED(fx_fit(family, state, NULL, 0, 0, 0, NULL, NULL, NULL, NULL, NULL), "VAR.fit of a rank-deficient design");
-    fx_expect_prefix("LinAlgError: VAR.fit: the lagged design is rank deficient (Cholesky pivot of column ");
-    OK(mojolearn_member_free(family, state));
+    /* (a rank-deficient design, refused by its prefix: the member case var_rank_deficient of
+       capi/tests/member_cases_proof.json, every language's runner; lane cases-m) */
     const char *ek[1] = {"exog"};
     const int64_t eints[1] = {MOJOLEARN_VALUE_INT};
     double en[1] = {1};
