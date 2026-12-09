@@ -1041,7 +1041,9 @@ fi
   echo "local_deadman_keyed_by=tag $TAG + name $NAME (+ id once known)"
 } > "$OUT/deadman.txt"
 log "local dead-man ARMED before the create: pid $DEADMAN_PID, fires at $(utc_of "$DEADLINE_EPOCH")"
-if ps -axo command= 2>/dev/null | grep -q -F -f "$TOKPAT"; then
+# capture then test, never `ps | grep -q` under pipefail: grep's early exit SIGPIPEs ps (a long process list) and a
+# visible token reads as not visible (tools/ops/check_pipefail_pipes.py)
+if _ps_list=$(ps -axo command= 2>/dev/null) && grep -q -F -f "$TOKPAT" <<< "$_ps_list"; then
   KEY_RED=1; log "!! THE TOKEN IS VISIBLE IN THIS MACHINE'S PROCESS LIST. Rotate it after this leg."
   echo "local_key_in_ps=VISIBLE" >> "$OUT/leg.txt"
 else
