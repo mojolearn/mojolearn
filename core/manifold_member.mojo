@@ -153,7 +153,7 @@ from core.member_abi import (
     MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES, MEMBER_F64, MEMBER_HOME_HOST,
 )
 from core.entry_table import EntryRef, entry_ref_unresolved, entry_ref_mode, entry_ref_vendor
-from core.metrics_store_ref import metrics_store_find, METRICS_STORE_PREFIX
+from metrics.metrics_store_ref import metrics_store_find, METRICS_STORE_PREFIX
 from core.member_scope_rows import MemberScopeRows, member_scope_rows_in, member_scope_rows_done_in
 from core.admitted_rows_gather import admitted_gather_rows_f32, ARG_OUT_OF_RANGE
 from core.fold_x_word import fold_x_word

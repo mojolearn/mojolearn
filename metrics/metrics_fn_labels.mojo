@@ -34,7 +34,7 @@ from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, ME
 from core.member_labels import MemberLabels, member_labels_encode, MEMBER_LABELS_TEXT
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from core.metrics_reg_run import reg_check_weights
+from metrics.metrics_reg_run import reg_check_weights
 from core.native_string import unsafe_string_from_utf8_cstr
 from core.admitted_ids import admitted_narrow_i32
 

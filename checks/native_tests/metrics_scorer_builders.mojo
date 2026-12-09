@@ -68,18 +68,18 @@ from std.memory import bitcast
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from core.arena_prog_run import MetricRoute
-from core.metrics_reg_run import (
+from metrics.metrics_reg_run import (
     reg_metric_run, REG_R2, REG_MSE, REG_MAE, REG_RMSE, REG_MSLE, REG_RMSLE, REG_MAPE, REG_MEDAE,
     REG_EXPLAINED_VARIANCE, REG_MAX_ERROR, REG_POISSON, REG_GAMMA, REG_D2_ABSOLUTE,
 )
-from core.mcls_classify_run import (
+from metrics.mcls_classify_run import (
     label_metric_run, log_loss_run, LBL_JACCARD, LBL_BALANCED, LBL_PRECISION, LBL_RECALL, LBL_F1, LBL_MCC,
     LBL_MICRO, LBL_MACRO, LBL_WEIGHTED,
 )
-from core.mcls_ranking_run import roc_auc_run, ROC_BINARY, ROC_OVR, ROC_OVR_WEIGHTED, ROC_OVO, ROC_OVO_WEIGHTED
-from core.metrics_exp_curve_run import average_precision_run, top_k_run
-from core.metrics_exp_rank_run import brier_run, BRIER_MARK_ZERO, BRIER_MARK_ONE
-from core.metrics_exp_common_run import cluster_mi_run
+from metrics.mcls_ranking_run import roc_auc_run, ROC_BINARY, ROC_OVR, ROC_OVR_WEIGHTED, ROC_OVO, ROC_OVO_WEIGHTED
+from metrics.metrics_exp_curve_run import average_precision_run, top_k_run
+from metrics.metrics_exp_rank_run import brier_run, BRIER_MARK_ZERO, BRIER_MARK_ONE
+from metrics.metrics_exp_common_run import cluster_mi_run
 from core.msel_scorer_run import msel_scorer_row, msel_scorer_code, msel_scorer_value
 from core.member_notices import (
     MEMBER_NOTICE_WORDS, MEMBER_NOTICE_METRIC_PRF, MEMBER_NOTICE_METRIC_BALANCED, MEMBER_NOTICE_METRIC_FEW,
@@ -88,7 +88,7 @@ from core.member_notices import (
 from x_metrics.descriptor_host import metrics_program_host_v1
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.entry_table import EntryRef
-from core.metrics_cluster_table import cluster_ops_publish, cluster_ops_entry
+from metrics.metrics_cluster_table import cluster_ops_publish, cluster_ops_entry
 from core.msel_scorer_run import MselScorerOptions, SCORER_POSITIVE_ABSENT, SCORER_POSITIVE_KIND
 from metrics.host.cluster_entry_host import METRICS_CLUSTER_HOST_API, metrics_cluster_host_v1
 

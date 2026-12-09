@@ -29,26 +29,26 @@ from std.memory import bitcast, unsafe_memcpy
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_labels import MEMBER_LABELS_TEXT
 from core.host_finite_scan import host_all_finite_f32
-from core.metrics_program_plan import MetricProgramPlan
+from metrics.metrics_program_plan import MetricProgramPlan
 from core.arena_prog_run import metric_inputs_run
-from core.mcls_common_run import MC_NONE
-from core.mcls_ranking_run import (
+from metrics.mcls_common_run import MC_NONE
+from metrics.mcls_ranking_run import (
     mc_roc_binary_stages, mc_roc_ovr_stages, mc_fold_auc_value, roc_ovr_micro_run_slot, roc_ovo_run_slot,
     RocOvo, ROC_OVO_ROWS, ROC_OVO_LABEL, _CO_PR, _CO_EMPTY, _CO_ZERO_CLASS,
 )
-from core.metrics_cluster_table import cluster_roc_auc_run, cluster_pr_curve_run
-from core.metrics_exp_curve_run import (
+from metrics.metrics_cluster_table import cluster_roc_auc_run, cluster_pr_curve_run
+from metrics.metrics_exp_curve_run import (
     curve_request_run, top_k_threshold, top_k_reads_scores, CV_AP_BINARY, CV_AP_MICRO, CV_AP_OVR, CV_TOP_K,
     CV_RESULT_ZERO_DIVISION,
 )
-from core.metrics_exp_rank_run import rank_request_run, RK_BRIER, RK_D2_LOG, RK_D2_BRIER, RK_HINGE
-from core.metrics_reg_run import reg_check_weights
-from core.metrics_fn_labels import (
+from metrics.metrics_exp_rank_run import rank_request_run, RK_BRIER, RK_D2_LOG, RK_D2_BRIER, RK_HINGE
+from metrics.metrics_reg_run import reg_check_weights
+from metrics.metrics_fn_labels import (
     FnClasses, FnLab, fn_lab, fn_refuse_multilabel, fn_label_cols, fn_refuse_rank2, fn_selected, fn_index_in,
     fn_mapped, fn_pos_label, fn_binary_set, fn_flag_table, fn_list_text, fn_sorted, fn_is_sorted, fn_missing,
     FN_INT32_MAX,
 )
-from core.metrics_fn_request import (
+from metrics.metrics_fn_request import (
     FnWords, FnFloats, fn_route, fn_companion, fn_scalar, fn_column, fn_shape_text,
     FA_TRUE, FA_PRED, FA_WEIGHTS, FA_OUT0, FA_LABELS, FA_POS_TEXT, FA_CLUSTER,
     FI_N, FI_TRUE_DTYPE, FI_PRED_DTYPE, FI_POS, FI_FORM, FI_COLS, FI_AVERAGE, FI_CHOICE, FI_POS_LENGTH,
@@ -57,8 +57,8 @@ from core.metrics_fn_request import (
     FN_AVG_NONE, FN_AVG_MICRO, FN_AVG_MACRO, FN_AVG_WEIGHTED, FN_AVG_SAMPLES,
     FN_ROC_AUC, FN_PR_CURVE, FN_AVERAGE_PRECISION, FN_TOP_K, FN_BRIER, FN_D2_BRIER, FN_D2_LOG_LOSS, FN_HINGE,
 )
-from core.metrics_fn_out import FnOut, FN_NOTICE_USER, FN_NOTICE_UNDEFINED_METRIC
-from core.metrics_fn_text import fn_py_repr
+from metrics.metrics_fn_out import FnOut, FN_NOTICE_USER, FN_NOTICE_UNDEFINED_METRIC
+from metrics.metrics_fn_text import fn_py_repr
 
 comptime _NAN = bitcast[DType.float64](UInt64(0x7FF8000000000000))
 comptime _ROC_ONE_CLASS = "Only one class is present in y_true. ROC AUC score is not defined in that case."

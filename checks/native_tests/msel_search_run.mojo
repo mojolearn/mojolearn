@@ -175,7 +175,7 @@ from core.msel_scorer_run import (
     msel_scorer_pos_words, MselScorer, MselScorerOptions, msel_scorer_group_words, msel_scorer_group_read,
     SCORER_GROUP_WORDS,
 )
-from core.mcls_classify_run import label_binary_run, LBL_PRECISION, LBL_RECALL, LBL_F1
+from metrics.mcls_classify_run import label_binary_run, LBL_PRECISION, LBL_RECALL, LBL_F1
 from core.trees_entry_table import TreesEntryKey
 from glm.host.logistic_native_host import qn_host_native_v1
 from x_metrics.descriptor_host import metrics_program_host_v1
@@ -186,7 +186,7 @@ from core.device_route import DeviceRoute
 from core.kmeans_member import kmeans_member_v2
 from core.kmeans_native_host import kmeans_host_native_v1
 from core.kmeans_native_api import KMEANS_CAP_HOST
-from core.metrics_cluster_table import cluster_ops_publish, cluster_ops_entry
+from metrics.metrics_cluster_table import cluster_ops_publish, cluster_ops_entry
 from metrics.host.cluster_entry_host import METRICS_CLUSTER_HOST_API, metrics_cluster_host_v1
 
 comptime N = 60

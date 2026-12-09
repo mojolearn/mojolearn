@@ -68,7 +68,7 @@ from core.arena_prog_run import MetricRoute
 from x_metrics.descriptor_host import metrics_program_host_v1
 from x_metrics.descriptor_device import metrics_program_device_v1
 # the cluster label-pair entry
-from core.metrics_cluster_table import CLUSTER_OPERATION_COUNT
+from metrics.metrics_cluster_table import CLUSTER_OPERATION_COUNT
 from metrics.host.cluster_entry_host import metrics_cluster_host_v1
 from metrics.cluster_entry_device import metrics_cluster_device_v1
 # the x_prep transport (the RFE rounds' programs)

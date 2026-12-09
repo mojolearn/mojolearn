@@ -79,7 +79,7 @@ from core.native_descriptor_abi import NativeDescriptorCall
 from x_metrics.descriptor_schema import MP_OPERATION_COUNT
 from x_metrics.descriptor_host import metrics_program_host_v1
 from x_metrics.descriptor_device import metrics_program_device_v1
-from core.metrics_entry_table import MR_OP_COUNT
+from metrics.metrics_entry_table import MR_OP_COUNT
 from metrics.host.r2_entry_host import metrics_r2_host_v1
 from metrics.r2_entry_device import metrics_r2_device_v1
 # Logistic: LogisticRegression, QNRegressor

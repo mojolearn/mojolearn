@@ -38,17 +38,17 @@ from core.native_descriptor_call import native_descriptor_report
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_labels import MEMBER_LABELS_TEXT
 from core.arena_prog_run import MetricRoute, metric_inputs_run
-from core.metrics_program_plan import MetricProgramPlan
-from core.mcls_classify_run import mc_log_loss_stages, mc_proba_code
-from core.metrics_exp_curve_run import curve_sized_run, CV_ROC, CV_DET, CV_RESULT_ZERO_CLASS
-from core.metrics_exp_curve_run import CV_REPORT, CV_REPORT_ONE_CLASS, CV_REPORT_ZERO_DIVISION, CV_REPORT_NO_POSITIVE
-from core.metrics_reg_run import reg_check_weights
-from core.metrics_fn_labels import (
+from metrics.metrics_program_plan import MetricProgramPlan
+from metrics.mcls_classify_run import mc_log_loss_stages, mc_proba_code
+from metrics.metrics_exp_curve_run import curve_sized_run, CV_ROC, CV_DET, CV_RESULT_ZERO_CLASS
+from metrics.metrics_exp_curve_run import CV_REPORT, CV_REPORT_ONE_CLASS, CV_REPORT_ZERO_DIVISION, CV_REPORT_NO_POSITIVE
+from metrics.metrics_reg_run import reg_check_weights
+from metrics.metrics_fn_labels import (
     FnClasses, FnLab, fn_lab, fn_refuse_multilabel, fn_label_cols, fn_refuse_rank2, fn_selected, fn_index_in,
     fn_mapped, fn_pos_label, fn_binary_set, fn_flag_table, fn_list_text, fn_sorted, fn_missing, FN_NONE,
     FN_INT32_MAX,
 )
-from core.metrics_fn_request import (
+from metrics.metrics_fn_request import (
     METRICS_FN_ADDRESSES, METRICS_FN_INTS, METRICS_FN_FLOATS, FnWords, FnFloats, fn_route,
     FA_TRUE, FA_PRED, FA_WEIGHTS, FA_OUT0, FA_OUT1, FA_OUT2, FA_COUNTS, FA_PROGRAM, FA_LABELS, FA_OUT3, FA_POS_TEXT,
     FI_N, FI_TRUE_DTYPE, FI_PRED_DTYPE, FI_POS, FI_FORM, FI_COLS, FI_CAP0, FI_CAP1, FI_CAP2, FI_LABELS_DTYPE,
@@ -56,12 +56,12 @@ from core.metrics_fn_request import (
     FN_ACCURACY, FN_F1, FN_ROC_AUC, FN_PR_CURVE, FN_BALANCED_ACCURACY, FN_ZERO_ONE, FN_AVERAGE_PRECISION, FN_HINGE,
     FN_R2, FN_RMSE, FN_REG_REPORT, FN_RANKING_REPORT,
 )
-from core.metrics_fn_out import FnOut, FN_NOTICE_UNDEFINED_METRIC, FN_NOTICE_USER
+from metrics.metrics_fn_out import FnOut, FN_NOTICE_UNDEFINED_METRIC, FN_NOTICE_USER
 from core.fn_entry_kit import fn_given  # lane AUDIT-W2-CORE: pos_label's none flag
-from core.metrics_fn_cls import metrics_fn_cls
-from core.metrics_fn_cluster import metrics_fn_cluster
-from core.metrics_fn_scores import metrics_fn_scores
-from core.metrics_fn_regression import metrics_fn_regression, metrics_fn_regression_report
+from metrics.metrics_fn_cls import metrics_fn_cls
+from metrics.metrics_fn_cluster import metrics_fn_cluster
+from metrics.metrics_fn_scores import metrics_fn_scores
+from metrics.metrics_fn_regression import metrics_fn_regression, metrics_fn_regression_report
 
 comptime METRICS_FN_ABI = "mojolearn.metrics.functions.v1"
 comptime METRICS_FN_LOG_LOSS = 0

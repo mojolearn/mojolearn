@@ -20,7 +20,7 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from core.arena_prog_run import (
     METRIC_TEMP_BITS, METRIC_SOURCE_INPUTS, metric_input_temp, metric_source_word, metric_input_source,
 )
-from core.metric_store_refusal import metric_store_refusal
+from metrics.metric_store_refusal import metric_store_refusal
 
 comptime CASES = 3
 

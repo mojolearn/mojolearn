@@ -10,8 +10,8 @@ row it returns)."""
 from core.function_call import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
-from core.metrics_fn_entry import metrics_fn_entry_v1, METRICS_FN_ABI, METRICS_FN_OPERATION_COUNT
-from core.metrics_fn_request import (
+from metrics.metrics_fn_entry import metrics_fn_entry_v1, METRICS_FN_ABI, METRICS_FN_OPERATION_COUNT
+from metrics.metrics_fn_request import (
     METRICS_FN_FLAG_RANGES, METRICS_FN_FLAG_OUTPUT_RANGES, METRICS_FN_FLAG_STORE, FA_PROGRAM, FA_CLUSTER, FA_R2,
     FI_FLAGS,
 )

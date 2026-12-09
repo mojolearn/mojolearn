@@ -24,22 +24,22 @@ allocations; nothing per row in this file (every row pass is `fn_mapped`'s paral
 from std.memory import bitcast, unsafe_memcpy
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_labels import MEMBER_LABELS_TEXT
-from core.metrics_program_plan import MetricProgramPlan
+from metrics.metrics_program_plan import MetricProgramPlan
 from core.arena_prog_run import MetricRoute, metric_inputs_run
 from core.entry_table import EntryRef
-from core.metrics_reg_run import reg_check_weights
-from core.mcls_classify_run import (
+from metrics.metrics_reg_run import reg_check_weights
+from metrics.mcls_classify_run import (
     cls_request_run, CLS_PRFS, CLS_JACCARD, CLS_BALANCED, CLS_MCC, CLS_MLCM, CLS_COUNT, CLS_KAPPA, CLS_CLR,
     CLS_REPORT, CLS_HEAD_WORDS, mc_sums_stages, mc_count_tail, mc_confusion_weighted_stages,
 )
-from core.metrics_cluster_table import cluster_confusion_run, cluster_prf_run
-from core.metrics_entry_table import metrics_accuracy_run
-from core.metrics_fn_labels import (
+from metrics.metrics_cluster_table import cluster_confusion_run, cluster_prf_run
+from metrics.metrics_entry_table import metrics_accuracy_run
+from metrics.metrics_fn_labels import (
     FnClasses, FnLab, FnPair, fn_lab, fn_pair, fn_pair_of, fn_selected, fn_order, fn_index_in, fn_mapped,
     fn_pair_codes, fn_pos_label, fn_list_text, fn_given_labels, fn_text_values, fn_refuse_multilabel, fn_label_cols,
     fn_refuse_rank2, fn_i32_labels, FN_INT32_MAX, FN_FLOAT_LABELS,
 )
-from core.metrics_fn_request import (
+from metrics.metrics_fn_request import (
     FnWords, FnFloats, fn_route, fn_companion, fn_scalar, fn_zero_division, fn_zd_warns,
     FA_TRUE, FA_PRED, FA_WEIGHTS, FA_OUT0, FA_LABELS, FA_CLUSTER, FA_POS_TEXT, FA_NAMES, FA_R2, FA_WARN_FOR, FI_CAP1,
     FI_N, FI_TRUE_DTYPE, FI_PRED_DTYPE, FI_POS, FI_FORM, FI_AVERAGE, FI_CHOICE, FI_POS_LENGTH, FI_LABELS_DTYPE,
@@ -51,8 +51,8 @@ from core.metrics_fn_request import (
     FN_ACCURACY, FN_CONFUSION, FN_PRECISION, FN_RECALL, FN_F1, FN_BALANCED_ACCURACY, FN_LIKELIHOOD_RATIOS,
     FN_REPORT, FN_KAPPA, FN_FBETA, FN_HAMMING, FN_JACCARD, FN_MATTHEWS, FN_MLCM, FN_PRFS, FN_ZERO_ONE,
 )
-from core.metrics_fn_out import FnOut, FN_NOTICE_USER, FN_NOTICE_UNDEFINED_METRIC
-from core.metrics_fn_text import fn_py_repr, fn_py_fixed, fn_py_len, fn_rjust
+from metrics.metrics_fn_out import FnOut, FN_NOTICE_USER, FN_NOTICE_UNDEFINED_METRIC
+from metrics.metrics_fn_text import fn_py_repr, fn_py_fixed, fn_py_len, fn_rjust
 
 comptime _NAN = bitcast[DType.float64](UInt64(0x7FF8000000000000))
 #: The exp doors' zero_division words (`mx_zero_division_value`, metrics_exp_common_unpack.mojo:564-575) and the

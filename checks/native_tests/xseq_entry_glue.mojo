@@ -29,7 +29,7 @@ from core.xseq_entry_table import (
     XS_PROPHET_FEATURES, XS_PROPHET_CHANGEPOINTS, XS_PROPHET_FIT, XS_PROPHET_PREDICT, XS_PROPHET_PREDICT_DAYS,
     XS_VAR_FIT, XS_VAR_FORECAST, XS_STL,
 )
-from core.metrics_entry_table import MetricsEntryKey, metrics_r2_entry, MR_R2, MR_R2_WEIGHTED, MR_OP_COUNT
+from metrics.metrics_entry_table import MetricsEntryKey, metrics_r2_entry, MR_R2, MR_R2_WEIGHTED, MR_OP_COUNT
 from sequence.exec import HostExec
 from sequence.xseq_glue import xseq_glue_run
 from sequence.xseq_glue_host import publish_x_sequence_host

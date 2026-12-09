@@ -4,7 +4,7 @@
 # metric-programs-2 (2026-11-12): split from metrics_exp_common.mojo.
 from std.memory import bitcast
 from std.math import sqrt
-from core.metrics_program_plan import MetricProgramPlan
+from metrics.metrics_program_plan import MetricProgramPlan
 from core.arena_prog_run import MetricRoute, MetricArenaOwner, metric_inputs_run, metric_slots_run_words
 from std.memory import unsafe_memcpy
 

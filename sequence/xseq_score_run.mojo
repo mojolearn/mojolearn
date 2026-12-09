@@ -12,7 +12,7 @@ entry call. The boundary admits the arrays, releases the GIL around
 Float64 it returns.
 """
 from core.native_descriptor_call import native_descriptor_call
-from core.metrics_entry_table import MetricsEntryKey, metrics_r2_entry
+from metrics.metrics_entry_table import MetricsEntryKey, metrics_r2_entry
 from core.xseq_marshal import xseq_min_max_f32
 from core.host_finite_scan import host_all_finite_f32
 from sequence.xseq_steps import XseqRunF32P, xseq_run_shape_text  # lane split-build round 2: moved there unchanged

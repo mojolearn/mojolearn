@@ -35,7 +35,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.cast_in import CAST_KIND_SIGNED
 from core.labels_score_encode import score_encode_signed
-from core.metrics_exp_impl import mexp_gather_i32
+from metrics.metrics_exp_impl import mexp_gather_i32
 from core.host_finite_scan import host_all_finite_f32
 from metrics.metric_labels_device import (
     metric_encode_resident,

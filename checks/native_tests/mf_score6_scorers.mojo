@@ -46,8 +46,8 @@ from std.memory import bitcast
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from core.arena_prog_run import MetricRoute
-from core.mcls_classify_run import label_metric_options_run, LBL_PRECISION, LBL_F1, LBL_JACCARD, LBL_NONE
-from core.metrics_exp_curve_run import average_precision_run
+from metrics.mcls_classify_run import label_metric_options_run, LBL_PRECISION, LBL_F1, LBL_JACCARD, LBL_NONE
+from metrics.metrics_exp_curve_run import average_precision_run
 from core.msel_scorer_run import (
     msel_scorer_row, msel_scorer_code, msel_scorer_value, MselScorer, MselScorerOptions, msel_scorer_group_words,
     msel_scorer_group_read, _ndarray_words, SCORER_NUMBER_WORDS, SCORER_FLOAT_POS_WORDS, SCORER_WEIGHTS_OK,

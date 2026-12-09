@@ -143,7 +143,7 @@ image's own parallel kernels.
 """
 from std.sys.info import size_of
 from std.memory import unsafe_memcpy
-from core.metrics_entry_table import MR_R2, MR_R2_WEIGHTED
+from metrics.metrics_entry_table import MR_R2, MR_R2_WEIGHTED
 from core.native_descriptor_call import native_descriptor_call
 from core.seq_member_rows import SeqRows, seq_rows_route, seq_rows_open, seq_rows_close, seq_rows_count, seq_rows_target
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE

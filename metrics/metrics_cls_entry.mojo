@@ -91,7 +91,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.admitted_ids import admitted_codes_in_range
 from core.admitted_values import admitted_weights_word, admitted_weights_refuse
 from core.arena_prog_run import MetricRoute, metric_slots_run_words
-from core.mcls_classify_run import (
+from metrics.mcls_classify_run import (
     cls_request_run, CLS_PROGRAMS, CLS_HEAD_WORDS, CLS_CLR, CLS_KAPPA,
 )
 from core.labels_accuracy_plan import LabelAccuracyPlan, label_accuracy_plan

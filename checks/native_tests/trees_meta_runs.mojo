@@ -32,7 +32,7 @@ from xtrees.trees_meta_vote_run import (
     ADA_CODES,
 )
 from core.arena_prog_run import MetricRoute
-from core.mcls_ranking_run import roc_ovr_micro_run
+from metrics.mcls_ranking_run import roc_ovr_micro_run
 from x_metrics.descriptor_host import metrics_program_host_v1
 
 comptime CASES = 9

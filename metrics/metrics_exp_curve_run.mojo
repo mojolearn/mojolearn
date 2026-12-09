@@ -8,10 +8,10 @@
 # door passes `prog.plan`. Same scratch, allocations, outputs and stage words
 # in the same order: the bits do not move.
 from std.memory import bitcast
-from core.metrics_program_plan import MetricProgramPlan
+from metrics.metrics_program_plan import MetricProgramPlan
 from core.family_cast_impl import family_min_f32, family_max_f32
 from core.host_finite_scan import host_all_finite_f32
-from core.metrics_exp_common_run import MX_NONE
+from metrics.metrics_exp_common_run import MX_NONE
 from core.arena_prog_run import (
     MetricArenaOwner, MetricRoute, metric_inputs_run, metric_slots_run, metric_slots_run_words,
 )

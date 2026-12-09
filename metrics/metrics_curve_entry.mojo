@@ -74,7 +74,7 @@ from core.admitted_ids import admitted_codes_in_range
 from core.admitted_values import admitted_values_finite, admitted_weights_word, admitted_weights_refuse
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.arena_prog_run import MetricRoute
-from core.metrics_exp_curve_run import (
+from metrics.metrics_exp_curve_run import (
     curve_request_run, curve_sized_run, top_k_threshold, top_k_reads_scores, CV_PROGRAMS, CV_AUC, CV_AP_BINARY,
     CV_AP_OVR, CV_TOP_K, CV_ROC, CV_DET, CV_REPORT, CV_RESULT_NOT_MONOTONIC,
 )

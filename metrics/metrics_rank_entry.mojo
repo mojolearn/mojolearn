@@ -57,11 +57,11 @@ from core.admitted_ids import admitted_codes_in_range
 from core.admitted_values import admitted_values_finite, admitted_weights_word, admitted_weights_refuse
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.arena_prog_run import MetricRoute
-from core.metrics_exp_rank_run import (
+from metrics.metrics_exp_rank_run import (
     rank_request_run, RK_PROGRAMS, RK_BRIER, RK_D2_LOG, RK_D2_BRIER, RK_HINGE, RK_DCG, RK_NDCG, RK_COVERAGE,
     RK_LRAP,
 )
-from core.metrics_reg_run import reg_check_weights
+from metrics.metrics_reg_run import reg_check_weights
 
 comptime METRICS_RANK_ABI = "mojolearn.metrics.ranking.v1"
 comptime METRICS_RANK_OPERATION_COUNT = RK_PROGRAMS

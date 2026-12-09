@@ -52,7 +52,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.admitted_ids import admitted_codes_in_range
 from core.admitted_values import admitted_values_finite
 from core.arena_prog_run import MetricRoute
-from core.metrics_exp_common_run import (
+from metrics.metrics_exp_common_run import (
     cluster_request_run, CLU_PROGRAMS, CLU_PAIR, CLU_NMI, CLU_AMI, CLU_CH, CLU_DB, CLU_MAX_CELLS,
 )
 

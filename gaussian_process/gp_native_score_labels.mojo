@@ -4,7 +4,7 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.labels_score_encode import score_encode_signed
 from core.labels_score_keys import ScoreLabelKey, ScoreKeyIndex, score_integer_keys, score_key_join, score_key_codes
-from core.metrics_exp_impl import mexp_gather_i32
+from metrics.metrics_exp_impl import mexp_gather_i32
 
 
 @fieldwise_init

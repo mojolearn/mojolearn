@@ -33,15 +33,15 @@ from std.memory import bitcast
 from core.member_abi import MEMBER_F32, MEMBER_F64
 from core.host_finite_scan import host_all_finite_f32
 from core.entry_table import EntryRef, entry_ref_call
-from core.metrics_entry_table import MR_R2, MR_R2_WEIGHTED, MR_MSE, MR_MAE, MR_RMSE
-from core.metrics_reg_entry import (
+from metrics.metrics_entry_table import MR_R2, MR_R2_WEIGHTED, MR_MSE, MR_MAE, MR_RMSE
+from metrics.metrics_reg_entry import (
     metrics_reg_entry_v1, METRICS_REG_ADDRESSES, METRICS_REG_INTS, METRICS_REG_FLOATS, METRICS_REG_FLAG_FORCE_FINITE,
 )
-from core.metrics_reg_run import (
+from metrics.metrics_reg_run import (
     reg_check_weights, reg_check_custom, REG_R2, REG_MSE, REG_MAE, REG_RMSE, REG_MO_UNIFORM, REG_MO_RAW,
     REG_MO_CUSTOM, REG_REPORT,
 )
-from core.metrics_fn_request import (
+from metrics.metrics_fn_request import (
     FnWords, FnFloats, fn_companion,
     FA_TRUE, FA_PRED, FA_WEIGHTS, FA_PROGRAM, FA_R2, FA_MULTI,
     FI_N, FI_TRUE_DTYPE, FI_PRED_DTYPE, FI_FORM, FI_FLAGS, FI_AVERAGE, FI_PRED_ROWS, FI_TRUE_COLS, FI_PRED_COLS,
@@ -49,7 +49,7 @@ from core.metrics_fn_request import (
     FF_ZD,
     FN_R2, FN_MSE, FN_MAE, FN_RMSE,
 )
-from core.metrics_fn_out import FnOut, FN_NOTICE_UNDEFINED_METRIC
+from metrics.metrics_fn_out import FnOut, FN_NOTICE_UNDEFINED_METRIC
 
 comptime _NAN = bitcast[DType.float64](UInt64(0x7FF8000000000000))
 comptime _NOT_FINITE = " contains NaN or infinity; refused here (metrics/README.md HAND-OFF ask 3) rather than letting it reach a kernel whose answer for it is a washed sentinel"

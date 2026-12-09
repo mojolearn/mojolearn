@@ -178,7 +178,7 @@ from core.trees_gbdt_metadata import gbdt_tree_metadata
 from core.member_families import MEMBER_FAMILY_GBDT
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_call
-from core.metrics_entry_table import MR_R2
+from metrics.metrics_entry_table import MR_R2
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from std.atomic import Atomic, Ordering
 

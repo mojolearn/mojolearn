@@ -16,7 +16,7 @@ from core.member_route_rule import member_route_column_name
 from core.function_call import FunctionRoute
 # the metrics tables (the template rows, core/function_route.mojo's own before lane split-build moved them to a rows
 # file of their own, unchanged) and the x_metrics program entry of each column
-from core.function_rows_metrics import fn_metrics_route_serves, fn_metrics_route, FN_METRICS_ROUTE_TABLES
+from metrics.function_rows_metrics import fn_metrics_route_serves, fn_metrics_route, FN_METRICS_ROUTE_TABLES
 # ---- the rows files' imports (W1 / W2 add one line per core/function_rows_<lane>.mojo)
 # lane FORMATS (wired by P3-W1-AUDIT, p3-formats-RESULT.md SHARED NEED 3): `supported_formats`' table
 from core.function_rows_formats import fn_formats_route_serves, fn_formats_route, FN_FORMATS_ROUTE_TABLES
@@ -27,7 +27,7 @@ from core.function_rows_p3gbdt import fn_p3gbdt_route_serves, fn_p3gbdt_route, F
 # ---- the second batch (wired by W2-CAPI, 2026-12-06: each lane's audited WIRING LINES; every rows file keeps its device
 #      tables behind `comptime if MEMBER_ROUTE_COLUMN_HOST`, so a CPU library elaborates none of them)
 # lane F1 / F1b: the metrics function table (46 ops; its own cluster / R2 companions)
-from core.function_rows_f1 import fn_f1_route_serves, fn_f1_route, FN_F1_ROUTE_TABLES
+from metrics.function_rows_f1 import fn_f1_route_serves, fn_f1_route, FN_F1_ROUTE_TABLES
 # lane F2a: stats, preprocessing functions
 from core.function_rows_f2a import fn_f2a_route_serves, fn_f2a_route, FN_F2A_ROUTE_TABLES
 # lane F2b: survival functions, scorecard

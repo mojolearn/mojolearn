@@ -9,10 +9,10 @@
 # `_row_mean_stage` and `_put_proba`'s stages build on the typed plan; a
 # weighted fold declares the weights as the plan's next input and the door
 # pins them in that order. Same layout, same records: the bits do not move.
-from core.metrics_program_plan import MetricProgramPlan
+from metrics.metrics_program_plan import MetricProgramPlan
 from core.arena_prog_run import MetricArenaOwner, MetricRoute, metric_inputs_run, metric_slots_run_words
 from std.memory import bitcast
-from core.metrics_exp_common_run import MX_NONE
+from metrics.metrics_exp_common_run import MX_NONE
 
 # row_metric kinds (`_ROW`)
 comptime _ROW_BRIER = 1

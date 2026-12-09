@@ -17,23 +17,23 @@ from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.entry_table import EntryRef
 from core.family_cast_impl import family_min_f32
 from core.labels_score_encode import score_encode_signed
-from core.mcls_impl import mcls_min_i32, mcls_max_i32
+from metrics.mcls_impl import mcls_min_i32, mcls_max_i32
 from checks.numerics import portable_exp64, portable_log64
-from core.metrics_cluster_table import (
+from metrics.metrics_cluster_table import (
     CLUSTER_OP_RAND, CLUSTER_OP_ADJUSTED_RAND, CLUSTER_OP_MUTUAL_INFO, CLUSTER_OP_HOMOGENEITY,
     CLUSTER_OP_COMPLETENESS, CLUSTER_OP_V_MEASURE, CLUSTER_OP_FOWLKES_MALLOWS, CLUSTER_OP_ENTROPY,
     CLUSTER_OP_KL_DIVERGENCE, CLUSTER_OP_SILHOUETTE, CLUSTER_OP_TRUSTWORTHINESS,
     cluster_pair_run, cluster_hcv_run, cluster_scalar_run, cluster_silhouette_run, cluster_trustworthiness_run,
 )
-from core.metrics_exp_common_run import (
+from metrics.metrics_exp_common_run import (
     cluster_request_run, contingency_dtype_code, CLU_CONTINGENCY, CLU_PAIR, CLU_NMI, CLU_AMI, CLU_CH, CLU_DB,
     CLU_MAX_CELLS,
 )
-from core.metrics_exp_impl import mexp_cast_i64
-from core.metrics_fn_labels import (
+from metrics.metrics_exp_impl import mexp_cast_i64
+from metrics.metrics_fn_labels import (
     FnClasses, FnLab, fn_lab, fn_i32_labels, fn_refuse_multilabel, fn_label_cols, fn_refuse_rank2,
 )
-from core.metrics_fn_request import (
+from metrics.metrics_fn_request import (
     FnWords, FnFloats, fn_route, fn_companion, fn_scalar,
     FA_TRUE, FA_PRED, FA_OUT0, FA_OUT1, FA_OUT2, FA_POS_TEXT,
     FI_N, FI_TRUE_DTYPE, FI_PRED_DTYPE, FI_FORM, FI_COLS, FI_CHOICE, FI_POS_LENGTH, FI_K, FI_BATCH, FI_D,
@@ -43,7 +43,7 @@ from core.metrics_fn_request import (
     FN_MUTUAL_INFO, FN_RAND, FN_SILHOUETTE_SAMPLES, FN_SILHOUETTE_SCORE, FN_TRUSTWORTHINESS, FN_V_MEASURE,
     FN_AMI, FN_CALINSKI, FN_CONTINGENCY, FN_DAVIES, FN_NMI, FN_PAIR_CONFUSION,
 )
-from core.metrics_fn_out import FnOut
+from metrics.metrics_fn_out import FnOut
 
 
 def _table(a: FnWords) raises -> EntryRef:
