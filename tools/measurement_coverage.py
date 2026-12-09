@@ -218,6 +218,10 @@ API_NOT_MEASURED = (
     ("mojolearn.verify*", "the verify command's own entries (a testing tool, never product work to time)"),
     ("mojolearn.conformance_*", "the cross-language conformance tooling; no compute"),
     ("mojolearn.check_verdict", "a verdict getter of the check tooling; no compute"),
+    ("mojolearn.resident_*", "the caller-held device scope's open / close / stats: handles, no compute of their own; "
+                             "its effect shows in the estimators' rows run inside a scope"),
+    ("mojolearn.array_reduce", "a host reduction of an Array (min / max / sum / argmax); the board never times a "
+                               "CPU route (AGENTS.md)"),
     ("mojolearn.adapters.single_cell.*", "the single-cell front-ends' plan and name lookups (which step, which slots, "
                                          "name positions): call planning, no numeric work to race"),
     # lane verify-in-core round 3
