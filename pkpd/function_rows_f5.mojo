@@ -37,7 +37,7 @@ from optimize.host.native import optimize_native_v1 as optimize_table_host_v1
 from optimize.native import optimize_native_v1 as optimize_table_device_v1
 # pharmacometrics (core/pmx_fn_entry.mojo; TWO companions: the pkpd tables pkpd/pkpd_host.mojo and
 # pkpd/pkpd_device.mojo, and the pmx tables pmx/native_host.mojo and pmx/native_device.mojo)
-from core.pmx_fn_entry import pmx_fn_entry_v1, PMX_FN_ABI, PMX_FN_OPERATION_COUNT
+from pmx.pmx_fn_entry import pmx_fn_entry_v1, PMX_FN_ABI, PMX_FN_OPERATION_COUNT
 from pkpd.pkpd_host import pkpd_host_v1
 from pkpd.pkpd_device import pkpd_device_v1
 from pmx.native_host import pmx_host_native_v1
