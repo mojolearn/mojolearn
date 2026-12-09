@@ -58,6 +58,11 @@ from model_selection.msel_scorer_run import (
     MselScorer, msel_scorer_code, msel_scorer_row, msel_scorer_value, msel_scorer_weighted, msel_scorer_cluster,
     msel_scorer_positive, msel_scorer_ap, msel_scorer_float_proba, SCORER_POSITIVE_ABSENT,
 )
+# lane doors-meta P2: a make_scorer's pos_label / response / average=None in a direct scorer call
+from model_selection.msel_scorer_run import msel_scorer_regression
+from core.member_schema_types import SCHEMA_VALUE_TEXT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_NONE
+from core.member_schema_text import schema_repr_text, schema_float_repr
+from core.member_abi import MEMBER_OP_TRANSFORM
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -156,6 +161,10 @@ def msel_scorer_call_run(scorer: Int, name: String, estimator: Int, x: Int, n: I
     caller's, borrowed until return. Once per call."""
     var spec = _scorer_spec(scorer, name)
     var resolved = msel_scorer_spec_resolve(spec)
+    if resolved.refusal.byte_length() > 0:
+        # lane doors-meta D9: a keyword the door refused per score: this call is the score (scikit-learn's scorer
+        # raises it from its call)
+        raise Error(resolved.refusal)
     var entry = member_state_find(estimator)
     if entry[].record.index < 0:
         raise Error("TypeError: scorer_call(): estimator is a Mojolearn estimator made by name (a state handle of this "
@@ -179,16 +188,58 @@ def msel_scorer_call_run(scorer: Int, name: String, estimator: Int, x: Int, n: I
         label_words.append(resolved.param_text.copy())
     var positive = -1
     var float_proba = msel_scorer_float_proba(probe)
-    if (float_proba and msel_scorer_ap(probe)) or (not float_proba and msel_scorer_positive(probe)):
-        # the search's `_float_one` (core/meta_admit_search.mojo): pos_label 1 as `param`, its word '1', the side
-        # finding its code among the labels (SCORER_POSITIVE_ABSENT)
-        opts.param = 1.0
+    if (float_proba and msel_scorer_ap(probe)) or (not float_proba and msel_scorer_positive(probe)) or (
+            resolved.pos_given):
+        # the search's `_float_positive` (core/meta_admit_search.mojo): pos_label 1 (lane doors-meta P2: or the
+        # make_scorer's number) as `param`, its str() one more word, the side finding its code among the labels
+        # (SCORER_POSITIVE_ABSENT); a str pos_label names no number of this call's float y
         opts.param_word = len(label_words)
-        label_words.append(String("1"))
         positive = SCORER_POSITIVE_ABSENT
+        if not resolved.pos_given:
+            opts.param = 1.0
+            label_words.append(String("1"))
+        elif resolved.pos.kind == SCHEMA_VALUE_TEXT:
+            raise Error("NotImplementedError: mojolearn: scorer_call scores numeric targets; pos_label="
+                + schema_repr_text(resolved.pos.text) + " names a str label (score the search, which reads the fit's "
+                + "labels, or give the label's number)")
+        else:
+            opts.pos_given = True
+            opts.param = resolved.pos.number if resolved.pos.kind == SCHEMA_VALUE_FLOAT else Float64(
+                resolved.pos.integer)
+            opts.pos_float = resolved.pos.kind == SCHEMA_VALUE_NONE
+            label_words.append(String("None") if resolved.pos.kind == SCHEMA_VALUE_NONE else (
+                String(resolved.pos.integer) if resolved.pos.kind != SCHEMA_VALUE_FLOAT
+                else schema_float_repr(resolved.pos.number)))
+    if resolved.avg_none or opts.mo == 1:
+        opts.none_word = len(label_words)  # lane doors-meta P2: str(scorer) names a per-label answer's refusal
+        label_words.append(resolved.shown.copy())
     var row = msel_scorer_row(code, opts, 0)
     # the response method, refused in scikit-learn's words when the class has none
     var method_name = _method_name(row.op)
+    if resolved.resp_mode != 0:
+        # lane doors-meta P2: the make_scorer's own response (the first of its names the class has, scikit-learn's
+        # `_check_response_method`); a regression row reads it (`opts.resp`), any other row is the search's to serve
+        var found = String("")
+        for i in range(len(resolved.responses)):  # small-loop(the scorer's response names)
+            if found.byte_length() == 0 and schema_method_find(e, resolved.responses[i]) >= 0:
+                found = resolved.responses[i].copy()
+        if found.byte_length() == 0:
+            var names = String("")
+            for i in range(len(resolved.responses)):  # small-loop(the scorer's response names)
+                names += ("" if i == 0 else ", ") + resolved.responses[i]
+            raise Error("AttributeError: " + e.name + " has none of the following attributes: " + names + ".")
+        if found != method_name:
+            if not (row.op == MEMBER_OP_PREDICT and msel_scorer_regression(row)):
+                raise Error("NotImplementedError: mojolearn: make_scorer(" + spec.metric + ") with response_method "
+                    + "resolving to " + found + " on " + e.name + " is served by a search (the fit's labels), not by "
+                    + "scorer_call; pass the metric's own response_method ('" + method_name + "')")
+            var resp_op = MEMBER_OP_PREDICT_PROBA if (found == "predict_proba" or found == "predict_log_proba") else (
+                MEMBER_OP_DECISION if found == "decision_function" else MEMBER_OP_TRANSFORM)
+            opts.resp = resp_op
+            opts.log = found == "predict_log_proba"
+            row = msel_scorer_row(code, opts, 0)
+            row.op = resp_op
+            method_name = found.copy()
     var m = schema_method_find(e, method_name)
     if m < 0:
         raise Error("AttributeError: " + e.name + " has none of the following attributes: " + method_name + ".")

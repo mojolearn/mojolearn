@@ -143,6 +143,9 @@ from metrics.metrics_exp_rank_run import BRIER_MARK_ZERO, BRIER_MARK_ONE, BRIER_
 # a make_scorer specification as `scoring` (lane F8, core/msel_scorer_spec.mojo; audit-p3-f8 MERGE NOTE, applied by
 # audit-p3-e0b: DEPENDS on lane/audit-p3-f8 being merged, which adds that file)
 from model_selection.msel_scorer_spec import msel_scorer_spec_of_handle, msel_scorer_spec_resolve
+from model_selection.msel_scorer_spec import MselScorerResolved  # lane doors-meta P2 / D9 (`_add_spec`)
+from model_selection.msel_scorer_run import msel_scorer_brier, msel_scorer_d2_proba  # lane doors-meta P2 (pos_label)
+from core.member_abi import MEMBER_OP_TRANSFORM, MEMBER_CAN_TRANSFORM  # lane doors-meta P2 (a 'transform' response)
 from model_selection.msel_scorer_spec import msel_named_scorer, msel_scorer_spec_values  # lane lack-a3 (scorer_)
 from model_selection.msel_search_run import (
     SEARCH_REFUSED_SHIFT, msel_all_fits_failed_words, msel_score_failed_words, msel_some_fits_failed_words,
@@ -339,6 +342,17 @@ struct _Settings(Movable):
     var names: List[String]      # the scorer names, one of each, in the caller's order (empty: scoring None)
     var spec_opts: List[MselScorerOptions]   # a make_scorer spec's options, by name index (lane F8)
     var spec_decision: List[Int]             # its dual row's response: -1 the class's, 0 proba, 1 decision
+    # lane doors-meta P2 / D9: the rest of each spec's resolution, by name index (core/msel_scorer_spec.mojo
+    # MselScorerResolved): its per-score refusal and stand-in flag, its response names and mode, its given pos_label,
+    # average=None and its str() (a named scorer: empty / defaults)
+    var spec_refusal: List[String]
+    var spec_stand: List[Bool]
+    var spec_responses: List[List[String]]
+    var spec_resp_mode: List[Int]
+    var spec_pos_given: List[Bool]
+    var spec_pos: List[SchemaValue]
+    var spec_avg_none: List[Bool]
+    var spec_shown: List[String]
     # parity-main G17: a DICT of make_scorer specifications (scikit-learn's scoring={name: scorer}): each entry's
     # key, by name index (the result suffix and the refit name); empty: the names are the keys
     var keys: List[String]
@@ -365,6 +379,14 @@ struct _Settings(Movable):
         self.names = List[String]()
         self.spec_opts = List[MselScorerOptions]()
         self.spec_decision = List[Int]()
+        self.spec_refusal = List[String]()
+        self.spec_stand = List[Bool]()
+        self.spec_responses = List[List[String]]()
+        self.spec_resp_mode = List[Int]()
+        self.spec_pos_given = List[Bool]()
+        self.spec_pos = List[SchemaValue]()
+        self.spec_avg_none = List[Bool]()
+        self.spec_shown = List[String]()
         self.keys = List[String]()
         self.many = False
         self.refit_false = False
@@ -395,10 +417,7 @@ def _scorer_names(e: SchemaEstimator, scoring: SchemaValue, mut settings: _Setti
         return
     if scoring.kind == SCHEMA_VALUE_ESTIMATOR:
         # a make_scorer specification (lane F8, core/msel_scorer_spec.mojo): its row and options, once per fit
-        var resolved = msel_scorer_spec_resolve(msel_scorer_spec_of_handle(Int(scoring.handles[0])))
-        settings.names.append(resolved.name.copy())
-        settings.spec_opts.append(resolved.opts)
-        settings.spec_decision.append(resolved.decision)
+        _add_spec(settings, msel_scorer_spec_resolve(msel_scorer_spec_of_handle(Int(scoring.handles[0]))))
         return
     if scoring.kind == SCHEMA_VALUE_ESTIMATOR_LIST:
         # parity-main G17: A DICT OF make_scorer SPECIFICATIONS (origin/main python/mojolearn/model_selection.py:1785
@@ -408,10 +427,7 @@ def _scorer_names(e: SchemaEstimator, scoring: SchemaValue, mut settings: _Setti
             raise Error(msel_empty_scoring_words(True, String("{}")))
         settings.many = True
         for k in range(len(scoring.handles)):  # small-loop(the dict's scorers, once per fit)
-            var resolved = msel_scorer_spec_resolve(msel_scorer_spec_of_handle(Int(scoring.handles[k])))
-            settings.names.append(resolved.name.copy())
-            settings.spec_opts.append(resolved.opts)
-            settings.spec_decision.append(resolved.decision)
+            _add_spec(settings, msel_scorer_spec_resolve(msel_scorer_spec_of_handle(Int(scoring.handles[k]))))
             if k < len(scoring.keys):
                 settings.keys.append(scoring.keys[k].copy())
             else:
@@ -430,16 +446,14 @@ def _scorer_names(e: SchemaEstimator, scoring: SchemaValue, mut settings: _Setti
             var item_at = key_at + 1
             settings.keys.append(scoring.texts[key_at].copy() if key_at < len(scoring.texts) else String(k))
             if (Int(scoring.exact[2 * item_at]) & 255) == SCHEMA_VALUE_ESTIMATOR:
-                var resolved = msel_scorer_spec_resolve(msel_scorer_spec_of_handle(Int(scoring.exact[2 * item_at + 1])))
-                settings.names.append(resolved.name.copy())
-                settings.spec_opts.append(resolved.opts)
-                settings.spec_decision.append(resolved.decision)
+                _add_spec(settings, msel_scorer_spec_resolve(msel_scorer_spec_of_handle(
+                    Int(scoring.exact[2 * item_at + 1]))))
             else:
                 var name = scoring.texts[item_at].copy() if item_at < len(scoring.texts) else String("")
                 _scorer_known(name)
-                settings.names.append(name^)
-                settings.spec_opts.append(MselScorerOptions())
-                settings.spec_decision.append(-1)
+                var named = MselScorerResolved()
+                named.name = name^
+                _add_spec(settings, named^)
         return
     if scoring.kind != SCHEMA_VALUE_TEXT:
         raise Error("TypeError: mojolearn core C API: " + e.name + "'s scoring is a scorer name, several names "
@@ -462,6 +476,23 @@ def _scorer_names(e: SchemaEstimator, scoring: SchemaValue, mut settings: _Setti
     if len(settings.names) == 0:
         # AN EMPTY MULTI-METRIC SCORING (`_admit_search` :4140-4145): scikit-learn's words, with the list's repr
         raise Error(msel_empty_scoring_words(False, String("[]")))
+
+
+def _add_spec(mut settings: _Settings, var resolved: MselScorerResolved):
+    """One scorer of `scoring` by its resolution (core/msel_scorer_spec.mojo MselScorerResolved): its row name and
+    every word of its resolution, by name index (lane doors-meta P2 / D9: the refusal, stand-in, responses, pos_label,
+    average=None and str() beside the options and dual response). Once per scorer per fit."""
+    settings.names.append(resolved.name.copy())
+    settings.spec_opts.append(resolved.opts)
+    settings.spec_decision.append(resolved.decision)
+    settings.spec_refusal.append(resolved.refusal.copy())
+    settings.spec_stand.append(resolved.stand_in)
+    settings.spec_responses.append(resolved.responses.copy())
+    settings.spec_resp_mode.append(resolved.resp_mode)
+    settings.spec_pos_given.append(resolved.pos_given)
+    settings.spec_pos.append(resolved.pos.copy())
+    settings.spec_avg_none.append(resolved.avg_none)
+    settings.spec_shown.append(resolved.shown.copy())
 
 
 def _scorer_known(name: String) raises:
@@ -1045,13 +1076,27 @@ def _scorers(e: SchemaEstimator, ne: SchemaEstimator, settings: _Settings, class
         # the scorer's response methods (`_response_method`: the dual rows read decision_function, else
         # predict_proba) and whether the CLASS has one (`_response_refusal`)
         var dual = forced < 0 and (code != msel_scorer_code(name, not has_decision))
+        # lane doors-meta P2 / D9: a spec's response other than its row's (resolved here against the class, the
+        # door's `msel_scorer_response`: the first of its names the class has) and a spec refused per score through a
+        # stand-in row (its response asked first, as the door's `_response_refusal` did, :4412-4420)
+        var spec_at = j < len(settings.spec_resp_mode)
+        var mode = settings.spec_resp_mode[j] if spec_at else 0
+        var stand_in = settings.spec_stand[j] if spec_at else False
+        var method = String("")
         var lacked = String("")
-        if dual:
+        if mode != 0 or stand_in:
+            method = _first_method(ne, settings.spec_responses[j])
+            if method.byte_length() == 0:
+                lacked = _lacked_words(ne, settings.spec_responses[j])
+        elif dual:
             if not _has_op(ne, MEMBER_OP_DECISION) and not _has_op(ne, MEMBER_OP_PREDICT_PROBA):
                 lacked = ("AttributeError: " + ne.name + " has none of the following attributes: decision_function, "
                     + "predict_proba.")
         elif not _has_op(ne, row.op):
             lacked = "AttributeError: " + ne.name + " has none of the following attributes: " + _op_name(row.op) + "."
+        if lacked.byte_length() == 0 and stand_in:
+            out.all_missing = False
+            lacked = settings.spec_refusal[j].copy()  # D9: the keyword's refusal, per score (door :4417-4420)
         if lacked.byte_length() > 0:
             # THE STAND-IN ROW (:4427-4451): accuracy (r2 for a regressor) over predict, its refusal word per side
             var stand = SCORER_ACCURACY if classifier else msel_scorer_code(String("r2"), False)
@@ -1064,6 +1109,51 @@ def _scorers(e: SchemaEstimator, ne: SchemaEstimator, settings: _Settings, class
             continue
         out.all_missing = False
         var opts = settings.spec_opts[j] if j < len(settings.spec_opts) else MselScorerOptions()
+        var label_values = False  # lane doors-meta P2: hinge over predicted labels reads their values
+        if mode != 0:
+            # lane doors-meta P2 (door :4463-4524): the resolved response against the row's own
+            var wanted = _op_name(row.op)
+            if method != wanted:
+                var op = _method_op(method)
+                if row.op == MEMBER_OP_PREDICT and msel_scorer_regression(row):
+                    # a regression row over the make_scorer's own response (`resp_any`): that answer's columns
+                    # (predict_log_proba: the probabilities logged, `opts.log`; transform: the member's block)
+                    opts.resp = op
+                    opts.log = method == "predict_log_proba"
+                    row.op = op
+                else:
+                    var label_metric = row.op == MEMBER_OP_PREDICT and not msel_scorer_cluster(row)
+                    var hinge_metric = row.op == MEMBER_OP_DECISION
+                    if not classifier or multi_y or not (label_metric or hinge_metric) or (
+                            label_metric and method == "predict"):
+                        raise Error("NotImplementedError: mojolearn: make_scorer(" + String(row.name) + ") with a "
+                            + "response_method tuple that resolves to " + method + " on " + ne.name + " is not "
+                            + "served natively by a search; pass the metric's own response_method ('" + wanted + "')")
+                    opts.wrong = True  # the metric over that answer (`_wrong_response_value`)
+                    opts.resp = op
+                    opts.log = method == "predict_log_proba"
+                    row.op = op
+                    label_values = hinge_metric and method == "predict"
+        if label_values:
+            # lane w3f3-b (door :4494-4501): hinge_loss over predicted labels scores their values
+            opts.lv_from = len(out.sels)
+            opts.lv_n = labels.count
+            for i in range(labels.count):  # small-loop(the fit labels' values, once per fit)
+                out.sels.append(bitcast[DType.int32](labels.values[i]))
+                out.sels.append(Int32(labels.value_kinds[i]))
+        if spec_at:
+            # lane doors-meta D9: a keyword refused per score (door :4572-4574), then average=None / raw_values'
+            # scorer words (door :4538-4543, :4557-4564): the multi-metric key, else str(scorer)
+            if settings.spec_refusal[j].byte_length() > 0 and opts.refuse_word < 0:
+                opts.refuse_word = n_labels + len(out.extra)
+                out.extra.append(settings.spec_refusal[j].copy())
+            if settings.spec_avg_none[j] or (opts.mo == 1 and opts.none_word < 0):
+                opts.none_word = n_labels + len(out.extra)
+                if settings.many:
+                    out.extra.append(settings.keys[j].copy() if j < len(settings.keys) else name.copy())
+                else:
+                    out.extra.append(settings.spec_shown[j].copy())
+        var pos_given = settings.spec_pos_given[j] if spec_at else False
         var positive = -1
         if not classifier and msel_scorer_cluster(row):
             pass  # a clusterer scored by a clustering scorer (:4639-4640)
@@ -1086,11 +1176,37 @@ def _scorers(e: SchemaEstimator, ne: SchemaEstimator, settings: _Settings, class
             out.cluster_entry = True
         var positive_kind = msel_scorer_positive_kind(row)
         var float_proba = not classifier and msel_scorer_float_proba(row)
+        var no_pos = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
         if float_proba:
-            if msel_scorer_ap(row):
-                positive = _float_one(opts, n_labels, out.extra)
+            if msel_scorer_ap(row) or ((msel_scorer_brier(row) or msel_scorer_d2_proba(row)) and pos_given):
+                positive = _float_positive(opts, n_labels, out.extra, pos_given,
+                                           settings.spec_pos[j] if pos_given else no_pos)
         elif not classifier and msel_scorer_positive(row):
-            positive = _float_one(opts, n_labels, out.extra)
+            positive = _float_positive(opts, n_labels, out.extra, pos_given,
+                                       settings.spec_pos[j] if pos_given else no_pos)
+        elif positive_kind == SCORER_POSITIVE_LABEL_ONE and pos_given:
+            # A MAKE_SCORER's pos_label on a binary label row or average_precision (lane doors-meta P2; door
+            # :4709-4758): its class code, a float one refused per side by the binary rows (`pos_float`), one that is
+            # no label absent (or of the other kind) with its words
+            ref pos = settings.spec_pos[j]
+            var ap = msel_scorer_ap(row)
+            if ap and labels.count > 2 and not _pos_is_one(pos):
+                opts.wmode = 1  # more than two classes refuse a pos_label other than 1, per side (door :4715-4722)
+            opts.pos_given = True
+            positive = _pos_code(labels, pos)
+            var pos_kind = _pos_kind(pos)
+            opts.pos_float = pos_kind == 0 and not ap
+            if labels.kind == 0 and positive < 0:
+                positive = SCORER_POSITIVE_MIXED
+            elif positive >= 0:
+                if pos.kind == SCHEMA_VALUE_FLOAT:
+                    opts.pos_word = n_labels + len(out.extra)
+                    out.extra.append(_pos_str(pos))
+            else:
+                var same_kind = pos_kind == 0 or pos_kind == labels.kind
+                positive = SCORER_POSITIVE_ABSENT if (same_kind or ap) else SCORER_POSITIVE_KIND
+                opts.pos_word = n_labels + len(out.extra)
+                out.extra.append(_pos_text(pos))
         elif positive_kind == SCORER_POSITIVE_LABEL_ONE:
             # the binary label rows' and average_precision's pos_label=1 (:4700-4772)
             positive = labels.one
@@ -1100,6 +1216,20 @@ def _scorers(e: SchemaEstimator, ne: SchemaEstimator, settings: _Settings, class
                 positive = SCORER_POSITIVE_ABSENT if labels.kind == 1 else SCORER_POSITIVE_KIND
         elif positive_kind == SCORER_POSITIVE_MARKS:
             positive = labels.marks  # 'neg_brier_score' / the D^2 probability scores (:4773-4777)
+            if pos_given:
+                # a given pos_label (lane doors-meta P2; door :4779-4809): its class code; none of a binary member's
+                # labels: scikit-learn's refusal per side with its words; more than two labels: the marks stay
+                ref pos = settings.spec_pos[j]
+                var pcode = _pos_code(labels, pos)
+                if labels.kind == 0 and pcode < 0:
+                    positive = SCORER_POSITIVE_MIXED
+                elif pcode >= 0 or labels.count <= 2:
+                    positive = pcode if pcode >= 0 else SCORER_POSITIVE_ABSENT
+                    opts.pos_given = True
+                    opts.pos_float = pos.kind == SCHEMA_VALUE_FLOAT
+                    if pcode < 0:
+                        opts.pos_word = n_labels + len(out.extra)
+                        out.extra.append(_pos_str(pos))
         out.codes.append(code)
         out.positives.append(positive)
         out.options.append(opts)
@@ -1107,18 +1237,124 @@ def _scorers(e: SchemaEstimator, ne: SchemaEstimator, settings: _Settings, class
             out.needs |= MEMBER_CAN_PREDICT_PROBA
         elif row.op == MEMBER_OP_DECISION:
             out.needs |= MEMBER_CAN_DECISION
+        elif row.op == MEMBER_OP_TRANSFORM:
+            out.needs |= MEMBER_CAN_TRANSFORM  # lane doors-meta P2: a regression row over transform's block
     if out.all_missing:
         out.needs &= ~MEMBER_CAN_PREDICT  # every scorer lacks its response (:4878-4881): the units are only fitted
     return out^
 
 
-def _float_one(mut opts: MselScorerOptions, n_labels: Int, mut extra: List[String]) -> Int:
-    """`_float_positive` (:5770-5793) for pos_label 1 (a named scorer gives none): its value 1.0 as `param`, its
-    word '1' one more label word, the side finding its code among the float targets (SCORER_POSITIVE_ABSENT)."""
-    opts.param = 1.0
+def _float_positive(mut opts: MselScorerOptions, n_labels: Int, mut extra: List[String], given: Bool,
+                    pos: SchemaValue) -> Int:
+    """`_float_positive` (:5770-5793): a binary label row's (or average_precision's) pos_label on a non-classifier,
+    1 or the make_scorer's (lane doors-meta P2: `given`, `pos`), read ONCE: its value as `param`, its str() one more
+    label word; a string answers SCORER_POSITIVE_KIND, None `pos_float`; else the side finds its code among the float
+    targets (SCORER_POSITIVE_ABSENT)."""
+    opts.pos_given = given
     opts.param_word = n_labels + len(extra)
-    extra.append(String("1"))
+    if not given:
+        opts.param = 1.0
+        extra.append(String("1"))
+        return SCORER_POSITIVE_ABSENT
+    extra.append(_pos_str(pos))
+    var kind = _pos_kind(pos)
+    if kind == 2:
+        return SCORER_POSITIVE_KIND
+    if kind == 1:
+        opts.param = Float64(pos.integer)
+    elif pos.kind == SCHEMA_VALUE_FLOAT:
+        opts.param = pos.number
+    else:
+        opts.pos_float = True
+        opts.pos_given = True
     return SCORER_POSITIVE_ABSENT
+
+
+def _pos_kind(pos: SchemaValue) -> Int:
+    """A pos_label's kind as the metric doors read it (door `_value_kind` :5700): 1 integral (an int or a bool), 2 a
+    string, 0 any other (a real, None)."""
+    if pos.kind == SCHEMA_VALUE_INT or pos.kind == SCHEMA_VALUE_BOOL:
+        return 1
+    if pos.kind == SCHEMA_VALUE_TEXT:
+        return 2
+    return 0
+
+
+def _pos_is_one(pos: SchemaValue) -> Bool:
+    """`pos_label == 1` by value (1, 1.0, True)."""
+    if pos.kind == SCHEMA_VALUE_INT or pos.kind == SCHEMA_VALUE_BOOL:
+        return pos.integer == 1
+    return pos.kind == SCHEMA_VALUE_FLOAT and pos.number == 1.0
+
+
+def _pos_str(pos: SchemaValue) -> String:
+    """str(pos_label) (the door's f-strings)."""
+    if pos.kind == SCHEMA_VALUE_NONE:
+        return String("None")
+    if pos.kind == SCHEMA_VALUE_BOOL:
+        return String("True") if pos.integer != 0 else String("False")
+    if pos.kind == SCHEMA_VALUE_INT:
+        return String(pos.integer)
+    if pos.kind == SCHEMA_VALUE_FLOAT:
+        return schema_float_repr(pos.number)
+    return pos.text.copy()
+
+
+def _pos_text(pos: SchemaValue) -> String:
+    """A pos_label's label word as the refusals print it (door `_pos_text` :5758-5768): an integer's repr (a bool as
+    its int), a string's repr, anything else as str() prints it."""
+    if pos.kind == SCHEMA_VALUE_INT or pos.kind == SCHEMA_VALUE_BOOL:
+        return String(pos.integer)
+    if pos.kind == SCHEMA_VALUE_TEXT:
+        return schema_repr_text(pos.text)
+    return _pos_str(pos)
+
+
+def _pos_code(labels: _Labels, pos: SchemaValue) -> Int:
+    """The class code of the label equal to `pos` among the fit's labels (door `_label_code` :6166, Python's ==),
+    -1 none: an int / bool against integral labels by their words, a number against real labels by value, a str
+    against str labels by its repr."""
+    for i in range(labels.count):  # small-loop(the fit's labels, once per admission)
+        if pos.kind == SCHEMA_VALUE_TEXT:
+            if labels.kind == 2 and labels.words[i] == schema_repr_text(pos.text):
+                return i
+        elif pos.kind == SCHEMA_VALUE_INT or pos.kind == SCHEMA_VALUE_BOOL:
+            if labels.kind != 2 and Float64(labels.values[i]) == Float64(pos.integer):
+                return i
+        elif pos.kind == SCHEMA_VALUE_FLOAT:
+            if labels.kind != 2 and Float64(labels.values[i]) == pos.number:
+                return i
+    return -1
+
+
+def _method_op(method: String) -> Int:
+    """The member operation of a response method name (-1: none the scorers read)."""
+    if method == "predict":
+        return MEMBER_OP_PREDICT
+    if method == "predict_proba" or method == "predict_log_proba":
+        return MEMBER_OP_PREDICT_PROBA
+    if method == "decision_function":
+        return MEMBER_OP_DECISION
+    if method == "transform":
+        return MEMBER_OP_TRANSFORM
+    return -1
+
+
+def _first_method(ne: SchemaEstimator, names: List[String]) -> String:
+    """scikit-learn's `_check_response_method`: the first of `names` the class has ("" none)."""
+    for i in range(len(names)):  # small-loop(the scorer's response names)
+        var op = _method_op(names[i])
+        if op >= 0 and _has_op(ne, op):
+            return names[i].copy()
+    return String("")
+
+
+def _lacked_words(ne: SchemaEstimator, names: List[String]) -> String:
+    """`_check_response_method`'s AttributeError when the class has none of `names`."""
+    var text = "AttributeError: " + ne.name + " has none of the following attributes: "
+    for i in range(len(names)):  # small-loop(the scorer's response names)
+        text += ("" if i == 0 else ", ") + names[i]
+    return text + "."
 
 
 def _no_score_refusal(ne: SchemaEstimator) raises:
