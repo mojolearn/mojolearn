@@ -415,29 +415,31 @@ def _keep_into(found: Int, count: Int, in_all: Int, keep: Int):
     host_parallelize(task, units)
 
 
-def _cell(address: Int, dtype: Int, i: Int) -> Float64:
+@always_inline
+def _copy_cell(dst: Int, src: Int, dtype: Int, at: Int, frm: Int):
+    """dst[at] = src[frm], both in `dtype` (the input's own: no conversion)."""
     if dtype == NAMES_F64:
-        return _F64P(unsafe_from_address=address)[i]
-    return Float64(_F32P(unsafe_from_address=address)[i])
+        _F64P(unsafe_from_address=dst)[at] = _F64P(unsafe_from_address=src)[frm]
+    else:
+        _F32P(unsafe_from_address=dst)[at] = _F32P(unsafe_from_address=src)[frm]
 
 
 def long_frame_into(values: Int, values_dtype: Int, rows: Int, cols: Int, bins: Int, bins_dtype: Int,
                     bins_out: Int, rows_out: Int, values_out: Int):
-    """The long frame of a (rows, cols) table (module note), cell i = r * cols + c: bins_out[i] = bins[c] (float64),
-    rows_out[i] = r (int64), values_out[i] = values[r, c] (float64). Every cell is its own unit, split across the
-    host's workers."""
+    """The long frame of a (rows, cols) table (module note), cell i = r * cols + c: bins_out[i] = bins[c] (in the
+    bins' own dtype, np.tile's), rows_out[i] = r (int64), values_out[i] = values[r, c] (in the values' own dtype,
+    reshape(-1)'s). Every cell is its own unit, split across the host's workers.
+    (Audit 2026-12-09: the outputs keep the inputs' dtypes, as the old `_ripley_frames` did; the lane's first form
+    widened both to float64.)"""
     var cells = rows * cols
     var units = _tasks(cells, cells)
     var chunk = host_predict_chunk(max(1, cells), units)
-    var bo = _F64P(unsafe_from_address=bins_out)
     var ro = _I64P(unsafe_from_address=rows_out)
-    var vo = _F64P(unsafe_from_address=values_out)
 
-    def task(unit: Int) {imm chunk, imm cells, imm cols, imm bo, imm ro, imm vo, imm values, imm values_dtype, imm bins, imm bins_dtype}:
+    def task(unit: Int) {imm chunk, imm cells, imm cols, imm ro, imm values, imm values_dtype, imm bins, imm bins_dtype, imm bins_out, imm values_out}:
         for i in range(unit * chunk, min((unit + 1) * chunk, cells)):
-            var c = i % cols
-            bo[i] = _cell(bins, bins_dtype, c)
+            _copy_cell(bins_out, bins, bins_dtype, i, i % cols)
             ro[i] = Int64(i // cols)
-            vo[i] = _cell(values, values_dtype, i)
+            _copy_cell(values_out, values, values_dtype, i, i)
 
     host_parallelize(task, units)

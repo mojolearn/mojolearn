@@ -1,27 +1,24 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
-"""Native checks of lane extras-into-core (formats/single_cell_names.mojo, formats/anndata_plan.mojo): the AnnData /
-MuData front-ends' decisions now in core. Every expectation follows from the inputs written here (light fixtures: a
-handful of names, a 3 x 4 table, one plan per input form checked member by member), not from a run of the old Python:
+"""Native checks of lane extras-into-core (formats/single_cell_names.mojo): the AnnData / MuData front-ends' name and
+layout work now in core. Every expectation is written out by hand from the inputs here (light fixtures: a handful of
+names, a 3 x 4 table), as pandas' get_indexer / Index.intersection / isin and NumPy's tile / repeat / reshape give them,
+not taken from a run of the old Python or of the code under test:
 
   name_positions   names found in order; a mask's set entries; every position; the refusal naming the first unknown
                    name and the first five ({first}, {unknown}); a TEXTS whose separators disagree with its count
   intersect_names  three lists with a duplicate: the common names (pandas' unique intersection), each name's keep
                    flag, the starts and the subset flags; an empty list keeps nothing
-  long_frame       every cell of a 3 x 4 table (bins tiled, the row index repeated, the values in C order), float32 in
-  anndata_plan     pp.pca's keywords and outputs (the uns 'pca' root reset once); tl.leiden's objective refusals in
-                   Scanpy's order; the codes refusals (no column, not categorical); tl.paga's groups default written
-                   back; tl.umap's inherited neighbors parameters and graph keyword; MuData's joint refusals
+  long_frame       every cell of a 3 x 4 table (bins tiled, the row index repeated, the values in C order), each
+                   output in its input's dtype (float32 values with float64 bins, and the other pairing)
 
-The core verify's lanes for the same functions are core/schema/verify_lanes.d/G16.json."""
+The planner's checks are checks/native_tests/single_cell_plan_check.mojo (split, audit 2026-12-09, so the two files run
+as two processes side by side). The core verify's lanes for the same functions are
+core/schema/verify_lanes.d/G16.json."""
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from core.labels_score_keys import ScoreLabelKey
-from core.native_json_value import (
-    JsonDoc, json_parse, json_member, json_count, json_item, json_string_is, json_truthy, json_number_int,
-)
 from formats.single_cell_names import names_keys, name_positions, intersect_names, long_frame_into, NAMES_F32, NAMES_F64
-from formats.anndata_plan import anndata_plan
 
 
 def _texts(items: List[String]) -> List[UInt8]:
@@ -136,105 +133,37 @@ def test_intersect_names() raises:
 
 
 def test_long_frame() raises:
+    # float32 values and float64 bins: each output keeps its input's dtype (the old np.tile / np.repeat / reshape)
     var values: List[Float32] = [0.5, 1.5, 2.5, 3.5, 0.25, 0.75, 1.25, 1.75, 4.0, 3.0, 2.0, 1.0]
     var bins: List[Float64] = [0.0, 10.0, 20.0, 30.0]
     var bo = List[Float64](length=12, fill=-1.0)
     var ro = List[Int64](length=12, fill=-1)
-    var vo = List[Float64](length=12, fill=-1.0)
+    var vo = List[Float32](length=12, fill=-1.0)
     long_frame_into(Int(values.unsafe_ptr()), NAMES_F32, 3, 4, Int(bins.unsafe_ptr()), NAMES_F64,
                     Int(bo.unsafe_ptr()), Int(ro.unsafe_ptr()), Int(vo.unsafe_ptr()))
+    # the expected columns written out by hand (np.tile(bins, 3), np.repeat([0, 1, 2], 4), values.reshape(-1))
+    var want_bins: List[Float64] = [0.0, 10.0, 20.0, 30.0, 0.0, 10.0, 20.0, 30.0, 0.0, 10.0, 20.0, 30.0]
+    var want_rows: List[Int64] = [0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2]
+    var want_values: List[Float32] = [0.5, 1.5, 2.5, 3.5, 0.25, 0.75, 1.25, 1.75, 4.0, 3.0, 2.0, 1.0]
     for i in range(12):  # small-loop(twelve cells)
-        require(bo[i] == bins[i % 4], "the bins tiled, cell " + String(i))
-        require(ro[i] == Int64(i // 4), "the row index repeated, cell " + String(i))
-        require(vo[i] == Float64(values[i]), "the values in C order, cell " + String(i))
+        require(bo[i] == want_bins[i], "the bins tiled, cell " + String(i))
+        require(ro[i] == want_rows[i], "the row index repeated, cell " + String(i))
+        require(vo[i] == want_values[i], "the values in C order, cell " + String(i))
+    # float64 values and float32 bins: the other pairing
+    var values64: List[Float64] = [1.0, 2.0, 3.0, 4.0]
+    var bins32: List[Float32] = [5.0, 6.0]
+    var bo32 = List[Float32](length=4, fill=-1.0)
+    var ro2 = List[Int64](length=4, fill=-1)
+    var vo64 = List[Float64](length=4, fill=-1.0)
+    long_frame_into(Int(values64.unsafe_ptr()), NAMES_F64, 2, 2, Int(bins32.unsafe_ptr()), NAMES_F32,
+                    Int(bo32.unsafe_ptr()), Int(ro2.unsafe_ptr()), Int(vo64.unsafe_ptr()))
+    require(bo32[0] == 5.0 and bo32[1] == 6.0 and bo32[2] == 5.0 and bo32[3] == 6.0, "float32 bins tiled")
+    require(ro2[0] == 0 and ro2[1] == 0 and ro2[2] == 1 and ro2[3] == 1, "two rows repeated")
+    require(vo64[0] == 1.0 and vo64[3] == 4.0, "float64 values in C order")
     _ = values^
     _ = bins^
-
-
-def _plan(function: String, arguments: String, container: String, joint: Bool, mut doc: JsonDoc) raises -> Int:
-    var bytes = anndata_plan(function, arguments, container, joint)
-    return json_parse(doc, bytes)
-
-
-def _refusal(function: String, arguments: String, container: String, joint: Bool) -> String:
-    try:
-        _ = anndata_plan(function, arguments, container, joint)
-    except error:
-        return String(error)
-    return String("")
-
-
-comptime _EMPTY = "{\"obsm\": [], \"obsp\": {}, \"obs\": {}, \"var\": [], \"layers\": [], \"uns\": {}}"
-
-
-def test_plan_pca() raises:
-    var doc = JsonDoc()
-    var plan = _plan(String("pp.pca"), String("{\"n_comps\": 30}"), String(_EMPTY), False, doc)
-    require(json_string_is(doc, json_member(doc, plan, "api"), "PCA"), "pp.pca runs PCA")
-    require(json_string_is(doc, json_member(doc, plan, "method"), "fit_transform"), "its fit_transform")
-    var keywords = json_member(doc, plan, "keywords")
-    require(json_number_int(doc, json_member(doc, keywords, "n_components")) == 30, "n_comps to n_components")
-    require(json_string_is(doc, json_member(doc, keywords, "svd_solver"), "auto"), "Scanpy's default svd_solver")
-    var inputs = json_member(doc, plan, "inputs")
-    require(json_count(doc, inputs) == 1, "one input")
-    require(json_string_is(doc, json_member(doc, json_item(doc, inputs, 0), "@read"), "matrix"), "X read")
-    var outputs = json_member(doc, plan, "outputs")
-    require(json_count(doc, outputs) == 5, "five outputs")
-    var first = json_item(doc, outputs, 0)
-    require(json_string_is(doc, json_member(doc, first, "slot"), "obsm")
-            and json_string_is(doc, json_member(doc, first, "key"), "X_pca"), "obsm['X_pca']")
-    var variance = json_item(doc, outputs, 2)
-    require(json_truthy(doc, json_member(doc, variance, "reset")), "uns 'pca' reset at its first write")
-    require(not json_truthy(doc, json_member(doc, json_item(doc, outputs, 3), "reset")), "and only there")
-    var params = json_member(doc, json_item(doc, outputs, 4), "pack")
-    require(json_string_is(doc, json_member(doc, params, "kind"), "json"), "pca params answered as JSON")
-
-
-def test_plan_leiden_refusals() raises:
-    var words = _refusal(String("tl.leiden"), String("{\"flavor\": \"bad\"}"), String(_EMPTY), False)
-    require(words == "ValueError: flavor must be None, 'leidenalg' or 'igraph', got 'bad'", "flavor refused: " + words)
-    words = _refusal(String("tl.leiden"), String("{\"flavor\": \"igraph\", \"directed\": true}"), String(_EMPTY), False)
-    require(words.find("directed graph") >= 0, "igraph with directed refused: " + words)
-    words = _refusal(String("tl.leiden"), String("{}"), String(_EMPTY), False)
-    require(words.find("has no 'connectivities' graph") >= 0, "no neighbors graph refused: " + words)
-
-
-def test_plan_codes_refusals() raises:
-    var words = _refusal(String("tl.rank_genes_groups"), String("{\"groupby\": \"cell_type\"}"), String(_EMPTY), False)
-    require(words == "ValueError: adata.obs has no column 'cell_type'", "a missing obs column refused: " + words)
-    var container = String("{\"obsm\": [], \"obsp\": {}, \"obs\": {\"cell_type\": false}, \"var\": [], \"layers\": [], \"uns\": {}}")
-    words = _refusal(String("tl.rank_genes_groups"), String("{\"groupby\": \"cell_type\"}"), container, False)
-    require(words.find("must be categorical") >= 0, "a column that is not categorical refused: " + words)
-
-
-def test_plan_paga_and_umap() raises:
-    var doc = JsonDoc()
-    var box = String("{\"obsm\": [\"X_pca\"], \"obsp\": {\"connectivities\": true, \"distances\": true}, \"obs\": "
-        + "{\"leiden\": true}, \"var\": [], \"layers\": [], \"uns\": {\"neighbors\": {\"params\": {\"n_neighbors\": 12, "
-        + "\"metric\": \"cosine\"}}}}")
-    var paga = _plan(String("tl.paga"), String("{}"), box, False, doc)
-    require(json_string_is(doc, json_member(doc, json_member(doc, paga, "arguments"), "groups"), "leiden"),
-            "groups None takes 'leiden' when obs holds it")
-    var umap = _plan(String("tl.umap"), String("{\"init_pos\": \"pca\"}"), box, False, doc)
-    var keywords = json_member(doc, umap, "keywords")
-    require(json_number_int(doc, json_member(doc, keywords, "n_neighbors")) == 12, "n_neighbors inherited")
-    require(json_string_is(doc, json_member(doc, keywords, "metric"), "cosine"), "metric inherited")
-    var extra = json_member(doc, umap, "extra")
-    require(json_string_is(doc, json_member(doc, json_member(doc, extra, "graph"), "key"), "connectivities"),
-            "the stored graph laid out")
-    var rows = json_item(doc, json_member(doc, umap, "inputs"), 0)
-    require(json_string_is(doc, json_member(doc, rows, "key"), "X_pca"), "init_pos 'pca' reads X_pca")
-
-
-def test_plan_mudata_joint() raises:
-    var box = String("{\"obsm\": [], \"obsp\": {}, \"obs\": {}, \"var\": [], \"layers\": [], \"uns\": {}, "
-        + "\"modalities\": [\"rna\", \"atac\"]}")
-    var words = _refusal(String("pp.pca"), String("{}"), box, True)
-    require(words == "ValueError: pp.pca reads a modality's matrix: name the modality with mod= (one of ['rna', 'atac'])",
-            "a matrix row refused on the joint slots: " + words)
-    words = _refusal(String("tl.leiden"), String("{}"), box, True)
-    require(words.find("pp.neighbors(mdata, use_rep=...) or pass adjacency=") >= 0
-            and words.find("muon's multiplex tl.leiden") >= 0, "no joint graph refused: " + words)
+    _ = values64^
+    _ = bins32^
 
 
 def main() raises:

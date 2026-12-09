@@ -22,7 +22,8 @@ TABLE mojolearn.single_cell.functions.v1 (single_cell_fn_entry_v1)
     extents, 16 its dtype (MEMBER code), 17 the bins' rank, 18 .. 25 their extents, 26 their dtype
   THE RESULT WORD: the RESULT this entry mints (core/fn_entry_kit.mojo FnResult): name_positions' `positions`
   (int64); intersect_names' `keep` (uint8, one per name), `starts` (int64, one per list and the total), `subset`
-  (uint8, one per list); long_frame's `bins` (float64), `rows` (int64), `values` (float64), each rows * cols.
+  (uint8, one per list); long_frame's `bins` (the bins' dtype), `rows` (int64), `values` (the values' dtype), each
+  rows * cols.
 
 Host code on every column and mode (names and a small table: no kernel, no device state); the same entry is the
 device row's. CARE: once per call; the texts are read in place (no copy but the planner's three JSON texts); every
@@ -201,7 +202,8 @@ def _long_frame(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     var cols = values.dims[1]
     var shape: List[Int] = [rows * cols]
     var out_names: List[String] = [String("bins"), String("rows"), String("values")]
-    var out_dtypes: List[Int] = [FN_F64, FN_I64, FN_F64]
+    # the bins and the values keep their own dtypes (np.tile / reshape(-1) of the old `_ripley_frames`)
+    var out_dtypes: List[Int] = [bins.dtype, FN_I64, values.dtype]
     var r = FnResult(out_names^, out_dtypes^)
     var bins_out = r.alloc(0, shape)
     var rows_out = r.alloc(1, shape)
