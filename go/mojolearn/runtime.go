@@ -3286,9 +3286,9 @@ func (m *Model) attribute(name string) (Array, error) {
 // "THE LIST FORM IN PLACE"): the call's form asked once (rows, dtype) and the fit's per-output columns
 // (mojolearn_member_list_counts); t 0 (a fit on one output): the plain call into one *Matrix[T], a list of one (the core
 // converts to T); else ONE mojolearn_member_call_named with one dst per output, part j rows x counts[j] in the method's
-// output dtype, written by the core straight from its answer (one copy, no RESULT, nothing copied here). T must then be
-// that dtype's element type (the generated one); another T is refused in words. (Deleted: the RESULT call and its
-// per-field copy; before them splitCounts / splitRefuse / splitColumns.)
+// output dtype, written by the core straight from its answer (one copy, no RESULT, nothing copied here), when T is that
+// dtype's element type (the generated one); another T is converted by the core's RESULT read (listConverted; thin4-g1
+// D1(b), as before thin3-g1). (Deleted: splitCounts / splitRefuse / splitColumns.)
 func callList[T Number](m *Model, md *methodInfo, x Array, opts []CallOption) ([]*Matrix[T], error) {
 	if m == nil {
 		return nil, nilModel()
