@@ -37,6 +37,7 @@ from core.member_abi import (
     MEMBER_FIT_OPTIONS, MEMBER_SEEDS_LENT, MEMBER_CW_GIVEN, MEMBER_LENT_EVAL_X, MEMBER_LENT_Y,
 )
 from core.member_plan_cw import member_plan_cw_spec, member_plan_cw_codes, member_plan_cw_option_table
+from core.member_plan_cw import member_plan_cw_held  # nested-meta AUDIT C
 from core.member_plan_own import member_plan_own_words, member_plan_own_read
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_DICT
 from ensemble.ensemble_member import (
@@ -123,6 +124,25 @@ def test_cw_codes() raises:
     except error:
         said = String(error)
     require(said == "ValueError: The classes, [0, 1], are not in class_weight", "a str key names no code")
+
+
+def test_cw_held() raises:
+    # nested-meta AUDIT C: a stack fold that lacks code 1 of three is re-coded onto its held codes [0, 2]; re-coded
+    # class 1 weighs as code 2. Fail-proof: read the dict over the re-coded 0 .. h-1 (`member_plan_cw_codes(spec, 2)`).
+    var spec = member_plan_cw_spec(_dict([0.0, 1.0, 2.0, 2.0, 5.0, 7.0], List[String]()))
+    var held: List[Int32] = [0, 2]
+    var all_one = True
+    var w = member_plan_cw_held(spec, held, all_one)
+    require(len(w) == 2 and w[0] == 2.0 and w[1] == 7.0, "re-coded class c' weighs as its held code")
+    require(not all_one, "not all one")
+    var partial = member_plan_cw_spec(_dict([1.0, 3.0], List[String]()))
+    var said = String("")
+    try:
+        _ = member_plan_cw_held(partial, held, all_one)
+    except error:
+        said = String(error)
+    require(said == "ValueError: The classes, [0, 2], are not in class_weight",
+            "the absent-key rule over the held codes, listed as the codes")
 
 
 def test_cw_option_table() raises:
