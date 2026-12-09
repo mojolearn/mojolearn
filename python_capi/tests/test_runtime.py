@@ -424,17 +424,6 @@ def test_abi_version_is_read_first_and_a_missing_entry_is_named():
     assert "reports C API version 10" in text and "mojolearn_core_schema_hash" in text
 
 
-def test_one_process_wide_lock_for_kinds_without_gil_free():
-    a = kmeans()
-    b = need("StandardScaler")()
-    for m in (a, b):
-        if m._mask & rt.GIL_FREE:
-            assert m._lock is not rt._PROCESS_LOCK
-        else:
-            assert m._lock is rt._PROCESS_LOCK  # one lock whatever the family (was one per family)
-    assert rt._FUNCTION_LOCK is rt._PROCESS_LOCK
-
-
 def test_core_version_numeric_mode_and_vendor_used():
     assert ml.core_version() == ml.__version__
     m = kmeans()  # needs no fit
