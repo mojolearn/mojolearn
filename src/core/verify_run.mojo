@@ -1673,6 +1673,10 @@ def _json_dict_values(lane: VerifyLane, c: Int, fields: List[ResultArray], outs:
             elif json_kind(doc, node) == JSON_NUMBER:
                 dv.keys.append(name)
                 dv.numbers.append(atof(doc.text[node]))
+        # audit fault-arms: an object with no number member would pass an empty DICT (verify must be able to fail)
+        if len(dv.keys) == 0:
+            raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c) + " builds its JSON dict value"
+                + " from field " + vc.json_dict_fields[d] + ", which holds no number member")
         if used != wanted:
             raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c) + " remaps a member the JSON object"
                 + " in field " + vc.json_dict_fields[d] + " does not hold")
@@ -2956,6 +2960,8 @@ def _params_digest(lane: VerifyLane, entry: MemberStatePtr, digest: String) rais
             text += ";" + String(v.exact[j])
         for j in range(len(v.keys)):  # small-loop(the value's keys: a few)
             text += "|" + v.keys[j]
+        for j in range(len(v.texts)):  # small-loop(the value's texts: a few; audit fault-arms: a list of str)
+            text += "#" + v.texts[j]
     return sha256_hex_text(text)
 
 

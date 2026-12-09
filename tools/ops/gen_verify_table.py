@@ -1015,12 +1015,14 @@ def calls_lines(calls, fixture, where, makes_count, target="lane.calls", prefix=
                 out.append("    %s.json_dict_keys.append(String(%s))" % (var, mojo_string(v["key"])))
                 out.append("    %s.json_dict_calls.append(%d)" % (var, named[src]))
                 out.append("    %s.json_dict_fields.append(String(%s))" % (var, mojo_string(v["field"])))
-                for member, target in sorted((v.get("remap") or {}).items()):
-                    if target.lstrip("$") not in named:
-                        raise TableError("%s: remap %s -> %r names no earlier call's \"as\"" % (w, member, target))
+                # audit fault-arms: `source`, never `target` (this function's parameter, which line
+                # `%s.append(%s^)` below writes: a lane's later calls were appended to "$v2")
+                for member, source in sorted((v.get("remap") or {}).items()):
+                    if source.lstrip("$") not in named:
+                        raise TableError("%s: remap %s -> %r names no earlier call's \"as\"" % (w, member, source))
                     out.append("    %s.json_remap_of.append(%d)" % (var, json_dicts))
                     out.append("    %s.json_remap_names.append(String(%s))" % (var, mojo_string(member)))
-                    out.append("    %s.json_remap_calls.append(%d)" % (var, named[target.lstrip("$")]))
+                    out.append("    %s.json_remap_calls.append(%d)" % (var, named[source.lstrip("$")]))
                 json_dicts += 1
             elif "ref" in v:
                 out += ref_to_lines(var, v["key"], v["ref"], named, makes_count, w)
