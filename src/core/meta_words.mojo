@@ -88,6 +88,11 @@ struct MetaNested(Copyable, Movable):
     # get_params after the caller frees the handle (capi/mojolearn_core.h THREADS: a META clones its nested estimators
     # when it is made); its fit stages are not checked (the refusal comes first, as the Python door's)
     var settings_only: Bool
+    # lane nested-meta (P3 a3): the nested estimator's LENT ARRAY words (its record's aux, D11), its own float32 copy
+    # made once per construction (core/meta_admit.mojo `meta_nested_lend`; `plan.lent_rows / _cols / _slot` say their
+    # shape and slot); `meta_admit_plan` moves them into the META's plan store entry, which lends them by address to
+    # every nested fit and frees them with the META. Empty for every nested estimator without (no allocation).
+    var aux: List[Float32]
 
     def __init__(out self, var plan: MemberPlan, mask: Int):
         self.plan = plan^
@@ -99,6 +104,7 @@ struct MetaNested(Copyable, Movable):
         self.values = List[SchemaValue]()
         self.owned = List[Int]()
         self.settings_only = False
+        self.aux = List[Float32]()
 
     def classifier(self) -> Bool:
         """The nested estimator's CLASS is a classifier (`type_classifier`: the door's `plan["classifier"]`)."""

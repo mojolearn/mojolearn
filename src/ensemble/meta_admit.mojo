@@ -110,6 +110,9 @@ from core.member_state_table import MemberStatePtr, member_state_find, MEMBER_ST
 from core.native_resolve import native_resolve_word
 from core.native_unit_os_threads_run import native_unit_cores
 from ensemble.ensemble_member import meta_plan_mint_with, meta_plan_clone, meta_plan_adopt, meta_plan_release
+from ensemble.ensemble_member import meta_plan_lend  # lane nested-meta P3 a3: the nested lent array words
+from core.member_abi import MEMBER_LENT_NONE, MEMBER_LENT_EVAL_X, MEMBER_LENT_Y  # lane nested-meta P3 a3
+from core.member_schema_types import SCHEMA_ESTIMATOR_REGRESSOR  # lane nested-meta: `meta_nested_lend`'s slot rule
 # lane split-seams-a: the META words and types live in core/meta_words.mojo (moved unchanged; the shared code names
 # them there without this file's members)
 from core.meta_words import (
@@ -296,12 +299,8 @@ def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0) raise
         # a nested META's own option words: its member FIT does not read MEMBER_FIT_OPTIONS (a leaf's are carried
         # below, `meta_nested_carry`: audit doors-meta G)
         raise Error(String(META_NESTED_OPTIONS) + entry[].record.name)
-    if len(entry[].record.aux) > 0:
-        # spec 9.4 E0 item (lane RECONCILE): a state with LENT ARRAYS (aux_lent, D11: its own float32 copy lent at
-        # every fit) would be cloned from `record.words` alone, and the META's member set fits its nested members
-        # with NEW words only, so its fits would read no aux words: silently different. Refused until the member set
-        # lends them (c_pending)
-        raise Error(String(META_NESTED_AUX) + entry[].record.name)
+    # a state with LENT ARRAYS (aux_lent, D11; spec 9.4 E0 item): lent to every nested fit (lane nested-meta P3 a3, was
+    # refused as META_NESTED_AUX): its words copied once below (`meta_nested_lend`)
     if family == MEMBER_FAMILY_ENSEMBLE and entry[].record.kind == META_ITERIMP:
         # audit p3-e1d SHARED NEED 4: a C IterativeImputer state runs its owner entry (core/meta_iterimp_owner.mojo),
         # not ensemble_member_v2, so the library check below would call it "made by another core library"
@@ -360,8 +359,35 @@ def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0) raise
     nested.name = entry[].record.name.copy()
     nested.keys = entry[].record.keys.copy()
     nested.values = entry[].record.values.copy()
+    if len(entry[].record.aux_parts) > 0:
+        # its lent array words (lane nested-meta P3 a3): the record's own float32 copy copied once for the META (the
+        # caller may free its handle at once), lent to every nested fit as its standalone fit lends them (`_aux_lend`;
+        # an EMPTY array given is lent too, as 0 rows: the test is the parts)
+        meta_nested_lend(nested, entry[].record.aux.copy(), entry[].record.aux_parts, entry[].record.role,
+                         entry[].record.aux_eval_x)
     _own_meta_clone(nested)
     return nested^
+
+
+def meta_nested_lend(mut nested: MetaNested, var aux: List[Float32], parts: List[Int], role: Int, eval_x: Bool):
+    """THE NESTED LENT ARRAYS (lane nested-meta P3 a3): `aux` (a nested estimator's float32 aux words, `parts` per
+    array [aux index, first word, rows, cols] as core/member_host_door.mojo `_aux_copy` writes them) kept on the clone,
+    with the view's shape and slot on its plan by `_aux_view`'s rule (ONE array in its own shape, several end to end
+    as 1 x total; `call.eval_x` for a regressor or classifier or an eval_x aux slot, else `call.y`). The words move
+    into the META's plan store entry at `meta_admit_plan`; the plan then names them by address. Once per nested
+    estimator with lent arrays per construction."""
+    var rows = 1
+    var cols = len(aux)
+    if len(parts) == 4:
+        rows = parts[2]
+        cols = parts[3]
+    nested.plan.lent_rows = rows
+    nested.plan.lent_cols = cols
+    if role == SCHEMA_ESTIMATOR_REGRESSOR or role == SCHEMA_ESTIMATOR_CLASSIFIER or eval_x:
+        nested.plan.lent_slot = MEMBER_LENT_EVAL_X
+    else:
+        nested.plan.lent_slot = MEMBER_LENT_Y
+    nested.aux = aux^
 
 
 def meta_nested_release(mut nested: MetaNested):
@@ -430,15 +456,30 @@ def meta_admit_plan(kind: Int, flag: Float64, folds: Int, cap: Int, serving: Boo
     var plans = List[MemberPlan](capacity=len(nested))
     var masks = List[Int](capacity=len(nested))
     var owned = List[Int]()
+    var lent = List[List[Float32]]()  # lane nested-meta P3 a3: the nested lent array words, the entry's from the mint
     for u in range(len(nested)):  # small-loop(the nested estimators, once per construction)
         plans.append(nested[u].plan.copy())
         masks.append(nested[u].mask)
         for j in range(len(nested[u].owned)):  # small-loop(the clones of one nested META)
             owned.append(nested[u].owned[j])
+        if nested[u].plan.lent_slot != MEMBER_LENT_NONE:
+            # its words copied once into the entry's list (the clone keeps its own until it is dropped); the entry's
+            # plan names them by index, re-pointed by `meta_plan_lend` once they live in the entry
+            if len(nested[u].aux) != nested[u].plan.lent_rows * nested[u].plan.lent_cols:
+                # a plan copied without its clone's words (never a view past them)
+                for v in range(len(nested)):  # small-loop(the nested estimators: the failed admission's cleanup)
+                    meta_nested_release(nested[v])
+                raise Error("RuntimeError: mojolearn core: the nested " + nested[u].name + "'s lent array words were "
+                    + "not carried with its plan (" + String(len(nested[u].aux)) + " words for "
+                    + String(nested[u].plan.lent_rows) + " x " + String(nested[u].plan.lent_cols) + ")")
+            lent.append(nested[u].aux.copy())
+            plans[u].lent_index = len(lent)
     var handle = 0
     try:
         handle = meta_plan_mint_with(plans^, weights^, stack_kinds^, masks^, words^, fold_train^, fold_test^)
         meta_plan_adopt(handle, owned)
+        if len(lent) > 0:
+            meta_plan_lend(handle, lent^)
     except error:
         if handle != 0:
             meta_plan_release(handle)

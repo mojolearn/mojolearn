@@ -97,6 +97,7 @@ from core.member_schema_types import (
     SCHEMA_ESTIMATOR_REGRESSOR, SCHEMA_ESTIMATOR_OUTLIER_DETECTOR, SCHEMA_HANDLE_DROP,
 )
 from core.member_schema_cache import schema_estimator_ref
+from core.member_host_door import member_host_aux_admit  # lane nested-meta P3 a3: a candidate's lent array words
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_text import (
     schema_repr_text, schema_float_repr, schema_float_fixed, schema_text_repr, schema_parse_float,
@@ -118,7 +119,7 @@ from core.member_notice_text import (
 from ensemble.meta_admit import (
     MetaNested, meta_nested_of_handle, meta_nested_of_plan, meta_nested_release, meta_nested_serves,
     meta_admit_cap, meta_admit_plan, meta_admit_handle, meta_admit_release, META_NESTED_OPTIONS, META_NESTED_AUX,
-    meta_nested_options_refused, meta_nested_carry,
+    meta_nested_options_refused, meta_nested_carry, meta_nested_lend,
     # the fit-time admission's shared parts (lane p3-e0b: one body with the other kinds')
     MetaAdmitFit, meta_admit_encode, meta_admit_folds, meta_admit_groups,
 )
@@ -1427,8 +1428,12 @@ def _candidate_nested(ne: SchemaEstimator, index: Int, keys: List[String], value
     them), its family union and kind-exact mask (core/meta_admit.mojo `meta_nested_of_plan`). Its fit options and
     flags are carried on its plan, and call-stage options and lent arrays refused, as for a nested handle."""
     var packed = schema_words_staged_on(ne, keys, values)
-    if len(packed.aux) > 0:
-        raise Error(String(META_NESTED_AUX) + ne.name)
+    # its lent array words (lane nested-meta P3 a3, was refused META_NESTED_AUX): the candidate's own float32 copy (a
+    # grid value of an array parameter included), as a state by name makes it (core/member_host_door.mojo
+    # `member_host_aux_admit`); the search's plan store entry owns it for this fit and lends it to every fold fit
+    var aux = List[Float32]()
+    var aux_parts = List[Int]()
+    member_host_aux_admit(ne, packed, aux, aux_parts)
     var plan = member_route(ne.family, ne.kind, packed.device, MEMBER_ROUTE_MODE_DEFAULT, -1)
     member_route_words(ne.family, ne.kind, plan, packed.words)
     var words = List[Float64]()
@@ -1445,6 +1450,8 @@ def _candidate_nested(ne: SchemaEstimator, index: Int, keys: List[String], value
     nested.name = ne.name.copy()
     nested.keys = keys.copy()
     nested.values = values.copy()
+    if len(aux_parts) > 0:
+        meta_nested_lend(nested, aux^, aux_parts, ne.role, ne.aux_eval_x)  # lane nested-meta P3 a3
     return nested^
 
 

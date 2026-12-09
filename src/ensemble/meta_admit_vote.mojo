@@ -77,6 +77,7 @@ from core.member_route_resolve import member_route, member_route_words
 from core.member_schema import schema_given, SchemaGiven, schema_words_staged_on, SchemaPacked, schema_cond_holds
 from core.member_schema import schema_find, schema_type_name
 from core.member_schema_cache import schema_estimator_ref
+from core.member_host_door import member_host_aux_admit  # lane nested-meta P3 a3: a default's lent array words
 from core.member_schema_types import (
     SchemaEstimator, SchemaParam, SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL,
     SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR,
@@ -86,7 +87,7 @@ from ensemble.meta_admit import (
     MetaNested, meta_nested_of_handle, meta_nested_of_plan, meta_nested_release, meta_nested_serves, meta_admit_cap,
     meta_nested_keep_settings,
     meta_admit_plan, meta_admit_handle, meta_admit_release, META_NESTED_OPTIONS, META_NESTED_AUX, meta_nested_carry,
-    meta_nested_options_refused,
+    meta_nested_options_refused, meta_nested_lend,
     # the fit-time admission's shared parts (lane p3-e0b)
     MetaAdmitFit, meta_admit_encode, meta_admit_encode_outputs, meta_admit_folds,
 )
@@ -475,8 +476,11 @@ def _default_nested(p: SchemaParam) raises -> MetaNested:
             + " is not in the schema table")
     ref d = schema_estimator_ref(index)[]  # read in place (lane LOOP-SPINE)
     var packed = schema_words_staged_on(d, p.est_default_keys, p.est_default_values)
-    if len(packed.aux) > 0:
-        raise Error(String(META_NESTED_AUX) + d.name)
+    # its lent array words (lane nested-meta P3 a3, was refused META_NESTED_AUX): the float32 copy a state by name
+    # makes (core/member_host_door.mojo `member_host_aux_admit`: one body with `_new_made`), lent to every nested fit
+    var aux = List[Float32]()
+    var aux_parts = List[Int]()
+    member_host_aux_admit(d, packed, aux, aux_parts)
     var plan = member_route(d.family, d.kind, MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, -1)
     member_route_words(d.family, d.kind, plan, packed.words)
     var words = List[Float64]()
@@ -494,6 +498,8 @@ def _default_nested(p: SchemaParam) raises -> MetaNested:
     nested.name = d.name.copy()
     nested.keys = p.est_default_keys.copy()
     nested.values = p.est_default_values.copy()
+    if len(aux_parts) > 0:
+        meta_nested_lend(nested, aux^, aux_parts, d.role, d.aux_eval_x)  # lane nested-meta P3 a3
     return nested^
 
 

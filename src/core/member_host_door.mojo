@@ -2805,6 +2805,19 @@ def member_host_folds(mut record: MemberSchemaRecord, fold: Int, train: Int, n_t
     record.fold_test_ends.append(len(record.fold_test))
 
 
+def member_host_aux_admit(e: SchemaEstimator, packed: SchemaPacked, mut aux: List[Float32],
+                          mut parts: List[Int]) raises:
+    """THE AUX COPY of a construction that is not minted here (lane nested-meta P3 a3: a META's schema-default nested
+    estimator, a search's candidate): the same refusal for an estimator whose member does not read the C lending and
+    the same float32 copy as `_new_made` makes for a state by name (one body: `_aux_copy`). Once per such clone."""
+    if len(packed.aux) == 0:
+        return
+    if not e.aux_lent:
+        raise Error("NotImplementedError: mojolearn core C API: " + e.name + " takes an array parameter the member "
+            + "reads as an auxiliary buffer, which the C path does not lend yet")
+    _aux_copy(packed, aux, parts)
+
+
 def _aux_copy(packed: SchemaPacked, mut aux: List[Float32], mut parts: List[Int]) raises:
     """THE AUX COPY (C_LIBRARY_PASS3_SPEC.md 2.5; lane R1 READER-3): every array parameter the schema packs as an
     auxiliary buffer (`"pack": {"aux": k}`), rounded to float32 (the member's dtype, as the Python door hands it),

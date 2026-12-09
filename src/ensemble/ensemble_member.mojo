@@ -675,11 +675,18 @@ struct MetaPlanSlot(Copyable, Movable, Defaultable):
     # `meta_nested_of_state`), so the caller may free its nested handle at once. Empty for every entry the Python
     # admission mints (its nested entries are released by their own capsules, kept in the owner's pins).
     var owned: List[Int]
+    # Lane nested-meta (P3 a3): THE NESTED LENT ARRAYS, the float32 words of each nested estimator's lent arrays (its
+    # aux, D11) this entry OWNS (`meta_plan_lend`): a nested plan with `lent_index` i names buffer i - 1 by address
+    # (`MemberPlan.lent`), so every state NEW makes from this entry, every unit and fold copy of its plans, lends
+    # them without a copy; freed with the entry (after the META's FREE); a deep copy re-points its plans at its own
+    # copies (`_plan_clone_one`). Empty for every entry without.
+    var lent: List[List[Float32]]
 
     def __init__(out self):
         self.generation = 0
         self.live = False
         self.owned = List[Int]()
+        self.lent = List[List[Float32]]()
         self.plans = List[MemberPlan]()
         self.weights = List[Float64]()
         self.stack_kinds = List[Int]()
@@ -833,7 +840,33 @@ def _plan_clone_one(handle: Int) raises -> Int:
     finally:
         shared_slot_unlock(lock)
     entry.owned = List[Int]()
+    _plan_lent_point(entry)  # lane nested-meta: the copy's plans name the copy's lent words, never the source's
     return _plan_mint_slot(entry^)
+
+
+def _plan_lent_point(mut entry: MetaPlanSlot):
+    """Each nested plan of `entry` with lent words (`lent_index` i) names the address of `entry.lent[i - 1]`: the
+    words this entry owns. A List's words stay where they are when the entry moves into its slot, so the address
+    holds for the entry's life. Once per mint or copy of an entry with lent words; one compare per plan otherwise."""
+    for u in range(len(entry.plans)):  # small-loop(the entry's nested plans)
+        var i = entry.plans[u].lent_index
+        if i > 0 and i <= len(entry.lent):
+            entry.plans[u].lent = Int(entry.lent[i - 1].unsafe_ptr())
+
+
+def meta_plan_lend(handle: Int, var lent: List[List[Float32]]) raises:
+    """THE NESTED LENT ARRAYS (lane nested-meta P3 a3; core/meta_admit.mojo `meta_admit_plan`): entry `handle` owns
+    `lent` (each nested estimator's lent array words, in its plans' `lent_index` order) and its plans name them
+    (`_plan_lent_point`). Freed with the entry. Once per admission with lent words."""
+    var store = _PLANS.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))
+        entry[].lent = lent^
+        _plan_lent_point(entry[])
+    finally:
+        shared_slot_unlock(lock)
 
 
 def _plan_nested_meta(handle: Int) raises -> List[Int]:

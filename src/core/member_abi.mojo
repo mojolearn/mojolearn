@@ -1290,7 +1290,8 @@ def member_fit_lent(plan: MemberPlan, mut call: MemberCall):
     core/member_host_door.mojo `_aux_view`) and its class-weight table (`MemberPlan.cw_given`, MEMBER_CW_GIVEN in
     `call.y_given`: `_class_weight_given`). Views by address: the words live in the META's plan store entry (lent)
     and in the plan (cw_given), both alive past the fit (THE LIFETIME RULE). Two compares for every plan without."""
-    if plan.lent_slot != MEMBER_LENT_NONE:
+    # a plan whose words no entry holds (address 0 for a nonempty view) lends nothing rather than a null view
+    if plan.lent_slot != MEMBER_LENT_NONE and (plan.lent != 0 or plan.lent_rows * plan.lent_cols == 0):
         var view = MemberMatrix(plan.lent, plan.lent_rows, plan.lent_cols, MEMBER_F32)
         call.flags |= MEMBER_SEEDS_LENT
         if plan.lent_slot == MEMBER_LENT_EVAL_X:
