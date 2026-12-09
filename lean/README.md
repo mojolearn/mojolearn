@@ -10,7 +10,7 @@ answers, refusals and model files as Python, R, Julia or C.
 ## Install
 
 You need Lean 4 (Lake) **v4.29.1** (pinned in `lean-toolchain`; it is the version this package is built and tested
-with), a C compiler, and a built Mojolearn C library (`libmojolearn_core`, see `capi/README.md`). The package uses
+with), a C compiler, and a built Mojolearn C library (`libmojolearn_core`, see `src/capi/README.md`). The package uses
 `Int64` and `FloatArray` as plain machine values across the foreign-function boundary, `@[extern]` functions with
 borrowed (`@&`) arguments, and Lake's custom `target` with `moreLinkObjs` (the replacement of the deprecated
 `extern_lib`); we believe it builds from v4.25 on, but only v4.29.1 is tested.

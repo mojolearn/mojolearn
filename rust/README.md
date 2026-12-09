@@ -1,6 +1,6 @@
 # The Rust adapter
 
-Mojolearn is in beta. Two crates over the C library `libmojolearn_core` (`capi/mojolearn_core.h`). The
+Mojolearn is in beta. Two crates over the C library `libmojolearn_core` (`src/capi/mojolearn_core.h`). The
 adapter computes nothing: every default, check, refusal text, algorithm and route is the core's.
 
 | crate | what | written how |
@@ -8,8 +8,8 @@ adapter computes nothing: every default, check, refusal text, algorithm and rout
 | `mojolearn-sys` | `src/lib.rs`: every function of the header as an `extern "C"` declaration, every `#define` of `mojolearn_core.h` and `mojolearn_estimators.h` as a constant, the header comments as docs | GENERATED from the header (no bindgen, nothing at build time) |
 | | `build.rs`: finds the library and emits the link lines | hand-written |
 | `mojolearn` | `src/runtime.rs`: values, views, handles with `Drop`, errors, the threads rule, functions | hand-written (the only `unsafe` besides the sys crate, each block with a `SAFETY` comment citing the header) |
-| | `src/estimators.rs`, `src/functions.rs`, `src/constants.rs` | GENERATED from `capi/mojolearn_api.json` |
-| | `tests/generated/conformance_cases.rs` | GENERATED from `capi/tests/conformance.json` and `function_conformance.json` |
+| | `src/estimators.rs`, `src/functions.rs`, `src/constants.rs` | GENERATED from `src/capi/mojolearn_api.json` |
+| | `tests/generated/conformance_cases.rs` | GENERATED from `src/capi/tests/conformance.json` and `function_conformance.json` |
 | | `tests/conformance.rs`, `tests/runtime.rs`, `tests/abi10.rs`, `tests/text_buffer.rs` | hand-written |
 
 The template is `tools/ops/adapter_templates/rust_template.py`; its docstring states the naming rule.
@@ -19,7 +19,7 @@ few declarations, constants and cases) to compare with the first generator run; 
 ## Generate, build, test
 
 ```sh
-python3 tools/ops/gen_member_schema.py          # the manifest and headers, when core/schema changed
+python3 tools/ops/gen_member_schema.py          # the manifest and headers, when src/core/schema changed
 python3 tools/ops/gen_adapters.py --lang rust   # writes the five generated files above
 export MOJOLEARN_LIB_DIR=<dir of libmojolearn_core>            # the R package's variables (r/mojolearn/configure)
 export MOJOLEARN_RUNTIME_LIB_DIR=<repo>/.pixi/envs/default/lib

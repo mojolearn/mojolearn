@@ -31,7 +31,7 @@ int main() {
 Point CMake at the core's C API and library (the same variables the R package uses), then add the directory:
 
 ```sh
-export MOJOLEARN_CAPI_DIR=<repo>/capi
+export MOJOLEARN_CAPI_DIR=<repo>/src/capi
 export MOJOLEARN_LIB_DIR=<repo>/build/capi
 export MOJOLEARN_RUNTIME_LIB_DIR=<repo>/.pixi/envs/default/lib   # libKGENCompilerRTShared, libAsyncRTMojoBindings
 cores=$(getconf _NPROCESSORS_ONLN)   # macOS and Linux alike

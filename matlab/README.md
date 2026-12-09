@@ -1,7 +1,7 @@
 # Mojolearn for MATLAB and GNU Octave
 
 Mojolearn's estimators and functions from MATLAB (and GNU Octave), over the Mojolearn core's C library
-(`libmojolearn_core`). The MATLAB classes are generated from the core's manifest (`capi/mojolearn_api.json`), so
+(`libmojolearn_core`). The MATLAB classes are generated from the core's manifest (`src/capi/mojolearn_api.json`), so
 every estimator and every public function the library serves is reachable, with the core's defaults, checks and error
 texts. Nothing is computed in MATLAB: the core fits, predicts and transforms, on the CPU or on the GPU column it was
 built for. Mojolearn is beta.
@@ -12,7 +12,7 @@ You need the core library of the column you want (built with `tools/ops/capi_bui
 libraries, and a C compiler that MATLAB's `mex` (or Octave's `mkoctfile`) can use. Linux and macOS.
 
 ```sh
-export MOJOLEARN_CAPI_DIR=$PWD/capi                          # mojolearn_core.h
+export MOJOLEARN_CAPI_DIR=$PWD/src/capi                          # mojolearn_core.h
 export MOJOLEARN_LIB_DIR=$PWD/build/capi                     # libmojolearn_core.so / .dylib
 export MOJOLEARN_RUNTIME_LIB_DIR=$PWD/.pixi/envs/default/lib # libKGENCompilerRTShared, libAsyncRTMojoBindings
 ```
@@ -28,7 +28,7 @@ build_mojolearn          % mex (MATLAB) or mkoctfile --mex (Octave)
 `matlab/mojolearn/private/mojolearn_mex.c`, and records the two library directories in it (the environment variables
 above, set when MATLAB starts, win over them). The MEX and the generated data the classes read
 (`+mojolearn/+internal/ml_generated.m`, `ml_schema_<Estimator>.m`) live in the subpackage `mojolearn.internal`, which
-MATLAB and Octave both resolve from the package's classes; it is not a public interface. Without the variables it uses the repository's `capi/`, `build/capi/`
+MATLAB and Octave both resolve from the package's classes; it is not a public interface. Without the variables it uses the repository's `src/capi/`, `build/capi/`
 and `.pixi/envs/default/lib/`. The MEX opens the core library itself when the first model is made, checks its C API
 version and its schema against the header and against the generated classes, and refuses a mismatch in words.
 

@@ -33,7 +33,7 @@ mojolearn_go_env() {
     fi
     _ml_name="${_ml_name:-mojolearn_core}"
     if [ -z "${MOJOLEARN_CAPI_DIR:-}" ] || [ ! -f "$MOJOLEARN_CAPI_DIR/mojolearn_core.h" ]; then
-        echo "mojolearn: set MOJOLEARN_CAPI_DIR to the directory of mojolearn_core.h (the repository's capi/)" >&2
+        echo "mojolearn: set MOJOLEARN_CAPI_DIR to the directory of mojolearn_core.h (the repository's src/capi/)" >&2
         return 1
     fi
     if [ -z "${MOJOLEARN_LIB_DIR:-}" ] || { [ ! -f "$MOJOLEARN_LIB_DIR/lib$_ml_name.so" ] &&

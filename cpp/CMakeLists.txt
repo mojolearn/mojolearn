@@ -6,7 +6,7 @@
 #
 # The core's C API is found as r/mojolearn/configure finds it, through four variables (the environment, or -D cache
 # variables of the same names):
-#   MOJOLEARN_CAPI_DIR         the directory holding mojolearn_core.h (the repository's capi/)
+#   MOJOLEARN_CAPI_DIR         the directory holding mojolearn_core.h (the repository's src/capi/)
 #   MOJOLEARN_LIB_DIR          the directory holding libmojolearn_core.so (Linux) or .dylib (macOS)
 #   MOJOLEARN_RUNTIME_LIB_DIR  the directory holding the Mojo runtime libraries libmojolearn_core links by @rpath
 #                              (libKGENCompilerRTShared, libAsyncRTMojoBindings): <repo>/.pixi/envs/default/lib

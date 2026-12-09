@@ -26,7 +26,7 @@ Suggests: testthat (>= 3.1.7), bit64, tibble, dplyr, generics, parsnip (>= 1.0.0
     Matrix
 Config/testthat/edition: 3
 SystemRequirements: libmojolearn_core and its header mojolearn_core.h (built
-    from the mojolearn repository's capi/ directory); set MOJOLEARN_CAPI_DIR,
+    from the mojolearn repository's src/capi/ directory); set MOJOLEARN_CAPI_DIR,
     MOJOLEARN_LIB_DIR and MOJOLEARN_RUNTIME_LIB_DIR before R CMD INSTALL
     (see r/README.md).
 Encoding: UTF-8

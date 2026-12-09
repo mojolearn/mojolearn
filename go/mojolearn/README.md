@@ -32,7 +32,7 @@ environment variables inside `#cgo` lines, so the core library's directories rea
 through the standard `CGO_CFLAGS` and `CGO_LDFLAGS`, built from the same three variables the R package reads:
 
 ```
-export MOJOLEARN_CAPI_DIR="$REPO/capi"                            # mojolearn_core.h
+export MOJOLEARN_CAPI_DIR="$REPO/src/capi"                            # mojolearn_core.h
 export MOJOLEARN_LIB_DIR="$REPO/build/capi"                       # libmojolearn_core.so / .dylib
 export MOJOLEARN_RUNTIME_LIB_DIR="$REPO/.pixi/envs/default/lib"   # libKGENCompilerRTShared, libAsyncRTMojoBindings
 . go/mojolearn/mojolearn_env.sh                                   # checks the three, then exports:
