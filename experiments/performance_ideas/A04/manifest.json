@@ -18,7 +18,7 @@
   "build_argv": [
     "{python}",
     "{repo}/bench/gemm/native_build.py",
-    "{repo}/gemm/experiments/subwave_membership.mojo",
+    "{repo}/src/gemm/experiments/subwave_membership.mojo",
     "--mojo",
     "{mojo}",
     "--vendor",
@@ -50,7 +50,7 @@
   "baseline_build_argv": [
     "{python}",
     "{repo}/bench/gemm/native_build.py",
-    "{repo}/gemm/experiments/subwave_membership.mojo",
+    "{repo}/src/gemm/experiments/subwave_membership.mojo",
     "--mojo",
     "{mojo}",
     "--vendor",

@@ -38,6 +38,8 @@ run_all() {
     worst=0
     for gen in gen_unicode_categories.py gen_unicode_nfc.py gen_unicode_printable.py; do
         rc=0
+        # $args is word-split on purpose (POSIX sh has no arrays; the generators take only flags: --check, --print-sha)
+        # shellcheck disable=SC2086
         "$@" "tools/tokenizer/$gen" $args || rc=$?
         if [ "$rc" -ne 0 ]; then
             [ "$check" = 1 ] || exit "$rc"

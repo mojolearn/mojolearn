@@ -91,7 +91,10 @@ def normalize(lane, source, e, path, *, original=None, workloads=None, bindings=
                          source_gaps=seq(v.get('source_gaps'))+seq(v.get('blocker')),
                          parameters=v.get('parameters',e.get('required_compile_parameters',{})),
                          workloads=workloads if workloads is not None else v.get('required_workload_keys',e.get('workloads',[]))))
-    paths=unique(p.split(':')[0] for p in paths+calls if apple_fast_cards.exists(p.split(':')[0], ROOT))
+    # a card names a Mojo source import-root-relative (gemm/...): it lives under src/ since 2026-12-09 (audit of lane
+    # src-no-python; the same rule as tools/performance_ideas.py `inside`)
+    paths=unique(p.split(':')[0] for p in paths+calls
+                 if apple_fast_cards.exists(p.split(':')[0], ROOT) or (ROOT/'src'/p.split(':')[0]).is_file())
     status=e.get('source_integration',e.get('source_status',e.get('implementation_status',e.get('status','idea'))))
     scope=e.get('implemented_scope',e.get('caller_integration',e.get('source_integration','retained source paths; callable scope must be checked per arm')))
     partial=bool(gaps) or 'partial' in status.lower()
