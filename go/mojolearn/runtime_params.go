@@ -38,7 +38,7 @@ func (o Opt[T]) IsNone() bool { return o.state == 2 }
 // given is the field as the generic reader sees it: the value boxed once, and its state.
 func (o Opt[T]) given() (any, uint8) { return o.v, o.state }
 
-// optional is any Opt[T] (the generated paramFields lists a struct's fields as these, in the table's order).
+// optional is any Opt[T] (the generated paramTable lists a struct's fields as these, in the table's order).
 type optional interface{ given() (any, uint8) }
 
 // Grid is one entry of a search's grid parameter (param_grid, param_distributions): the candidates of parameter Key in
@@ -76,17 +76,74 @@ type paramSpec struct {
 	kind paramKind
 }
 
-// paramStruct is a generated <Name>Params: its fields in its table's order, and that table (a package variable).
+// paramStruct is a generated <Name>Params: its table (a package variable, built once) and its fields in the table's
+// order (thin5-g1: one generated method, was two).
 type paramStruct interface {
-	paramFields() []optional
-	paramSpecs() []paramSpec
+	paramTable() ([]paramSpec, []optional)
+}
+
+// ---- the generated estimator's common bodies (lane thin5-g1, D3) ------------------------------------------------
+//
+// Every generated estimator is `type <Name> struct{ *Model }` with the same constructor, restore, load, clone,
+// SetParams and typed-method bodies; those bodies are written ONCE here, generic over the wrapper type, and each
+// generated method stays a named, typed method of its own (the same public method set) whose body is one call.
+
+// wrapper is a generated estimator type: a struct of one embedded *Model (go_template.estimator_go).
+type wrapper interface{ ~struct{ *Model } }
+
+// baseOf is a generated estimator's Model (its base method), nil for a nil estimator.
+func baseOf[E wrapper](e *E) *Model {
+	if e == nil {
+		return nil
+	}
+	return struct{ *Model }(*e).Model
+}
+
+// wrapped is m, made by a constructor, a restore, a load or a clone, as the generated type E, or the error.
+func wrapped[E wrapper](m *Model, err error) (*E, error) {
+	if err != nil {
+		return nil, err
+	}
+	return &E{m}, nil
+}
+
+// newFrom is a generated New<Name>: the options of `first` (its required arguments, in their order), then every field
+// of p given (paramOptions), then `more` (a **kwargs class's opts), sent in ONE construction (newModel).
+func newFrom[E wrapper](class string, p paramStruct, first, more []Option) (*E, error) {
+	o, err := paramOptions(p)
+	if err != nil {
+		return nil, err
+	}
+	if len(first) > 0 {
+		o = append(first, o...)
+	}
+	return wrapped[E](newModel(class, append(o, more...)))
+}
+
+// setParamStruct is a generated SetParams: the fields of p given replace the model's own (Model.SetParams).
+func (m *Model) setParamStruct(p paramStruct) error {
+	o, err := paramOptions(p)
+	if err != nil {
+		return err
+	}
+	return m.SetParams(o...)
+}
+
+// answerAs is a generated method's answer as its typed result R (the type the method's output form states), or the
+// error.
+func answerAs[R any](out Array, err error) (R, error) {
+	if err != nil {
+		var zero R
+		return zero, err
+	}
+	return out.(R), nil
 }
 
 // paramOptions is THE ONE READER of a <Name>Params: every field given, as the option the core takes (its name, its
 // value of the stated kind; None for NoneOf), in the struct's order. A field not given is not sent. Nothing is checked
 // here but the generated table against the struct (a mismatch is a generator defect, refused in words).
 func paramOptions(p paramStruct) ([]Option, error) {
-	fields, specs := p.paramFields(), p.paramSpecs()
+	specs, fields := p.paramTable()
 	if len(fields) != len(specs) {
 		return nil, newError("RuntimeError", "mojolearn: a parameter struct and its generated table disagree")
 	}

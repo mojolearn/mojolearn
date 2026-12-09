@@ -131,6 +131,8 @@ RUNTIME_NAMES = {
     "paramInt", "paramFloat", "paramBool", "paramStr", "paramNumbers", "paramMatrix", "paramEstimator",
     "paramEstimatorList", "paramValue", "paramTensor", "paramTensors", "paramBytes", "paramTupleTexts",
     "paramDecimal", "paramGrid", "presentedForm", "callNamedDsts", "listShapes",
+    # thin5-g1 (runtime_params.go: the generated estimator's common bodies)
+    "wrapper", "baseOf", "wrapped", "newFrom", "answerAs",
 }
 # The methods every estimator type has from the embedded *Model (and Clone, which each type declares), and the
 # embedded field itself: a generated method or accessor of the same name would hide or clash with it.
@@ -796,8 +798,8 @@ def params_struct(names, struct, owner, params):
             fields.append("p." + field)
     out += ["}", "",
             "var %s = []paramSpec{%s}" % (table, ", ".join(specs)), "",
-            "func (p %s) paramSpecs() []paramSpec { return %s }" % (struct, table), "",
-            "func (p %s) paramFields() []optional { return []optional{%s} }" % (struct, ", ".join(fields)), ""]
+            "func (p %s) paramTable() ([]paramSpec, []optional) { return %s, []optional{%s} }" % (
+                struct, table, ", ".join(fields)), ""]
     return out
 
 
@@ -1031,11 +1033,8 @@ def method_go(t, m, var, call_options, record=None):
         lines.append("// %s fits the model%s and returns the output of %s for its rows, in the same call (the "
                      "Python method %s).%s%s%s" % (go, on, m["fit_output"].lower(), m["name"], y_doc, weights, opts))
         lines.append("func (e *%s) %s(%sopts ...CallOption) (%s, error) {" % (t, go, formals, rt))
-        lines.append("\tout, err := e.base().fit(%s, %s, %s, opts)" % (var, x_arg, y_arg))
-        lines.append("\tif err != nil {")
-        lines.append("\t\treturn nil, err")
-        lines.append("\t}")
-        lines.append("\treturn out.(%s), nil" % rt)
+        # thin5-g1 (D3): the typed answer through the runtime's answerAs (was out, err / if / assertion, five lines)
+        lines.append("\treturn answerAs[%s](e.base().fit(%s, %s, %s, opts))" % (rt, var, x_arg, y_arg))
         lines.append("}")
     elif o["form"] == "scalar":
         lines.append("// %s returns the Python method %s%s.%s%s%s" % (go, m["name"], on, y_doc, weights, opts))
@@ -1073,11 +1072,7 @@ def method_go(t, m, var, call_options, record=None):
         if rt == "Array":
             lines.append("\treturn e.base().call(%s, %s, %s, opts)" % (var, x_arg, y_arg))
         else:
-            lines.append("\tout, err := e.base().call(%s, %s, %s, opts)" % (var, x_arg, y_arg))
-            lines.append("\tif err != nil {")
-            lines.append("\t\treturn nil, err")
-            lines.append("\t}")
-            lines.append("\treturn out.(%s), nil" % rt)
+            lines.append("\treturn answerAs[%s](e.base().call(%s, %s, %s, opts))" % (rt, var, x_arg, y_arg))
         lines.append("}")
         if sb:
             # the companion: one dst per output, the core's cut written straight into each Matrix (runtime.go callList)
@@ -1491,7 +1486,9 @@ def estimator_go(names, e):
            "column of the core library it is linked with (see Column)." % (
                new, t, ", ".join(e.get("devices", [])), ", ".join(e.get("modes", []))),
            "type %s struct{ *Model }" % t, "",
-           "func (e *%s) base() *Model {" % t, "\tif e == nil {", "\t\treturn nil", "\t}", "\treturn e.Model", "}", ""]
+           # thin5-g1 (D3): the common bodies are runtime_params.go's, generic over the wrapper (baseOf, wrapped,
+           # newFrom, setParamStruct, answerAs); every method stays named and typed here, its body one call
+           "func (e *%s) base() *Model { return baseOf(e) }" % t, ""]
     # a required param_grid (ParameterGrid, ParameterSampler) is given entry by entry in its Grid field, never as one
     # positional value; the core refuses it when none is given
     required = [p for p in e["params"] if p.get("required")
@@ -1550,40 +1547,50 @@ def estimator_go(names, e):
                    "constructor does, and at Fit the others, with the Python class's words (an *Error).%s" % (
                        new, t, kwargs))
     tail = ["params %s" % struct] + (["opts ...Option"] if e.get("kwargs") else [])
-    out.append("func %s(%s) (*%s, error) {" % (new, ", ".join(formals + tail), t))
+    signature = "func %s(%s) (*%s, error) {" % (new, ", ".join(formals + tail), t)
+    simple = construct_fit is None and construct_with is None and not held
+    if simple:
+        # thin5-g1 (D3): the plain construction is the runtime's newFrom (paramOptions, then newModel), one call:
+        # the required arguments' options first, the struct's fields, then a **kwargs class's opts
+        out.append("%s return newFrom[%s](%s, params, %s, %s) }" % (
+            signature, t, go_str(e["name"]), ("[]Option{%s}" % ", ".join(sends)) if sends else "nil",
+            "opts" if e.get("kwargs") else "nil"))
+        out.append("")
+    else:
+        out.append(signature)
     # the locals end in "_" (the argument rule, go_arg): a required parameter m or err is an argument of its own name.
     # ABI 14 (lane adapters2; core-state row 28): ONE C call makes the state, hands its array block to the methods the
     # schema delivers it to and runs the constructing fit (newModelBlock: mojolearn_estimator_new_with_block). (Deleted:
     # the constructing fit, construct_with's array call and bindHeld's bind call, each a second C call.)
     # thin4-g1: the struct's fields given, read once by paramOptions, after the required arguments
-    out += ["\to_, err_ := paramOptions(params)", "\tif err_ != nil {", "\t\treturn nil, err_", "\t}"]
+    if not simple:
+        out += ["\to_, err_ := paramOptions(params)", "\tif err_ != nil {", "\t\treturn nil, err_", "\t}"]
     opts_expr = "append([]Option{%s}, o_...)" % ", ".join(sends) if sends else "o_"
     if e.get("kwargs"):
         opts_expr = "append(%s, opts...)" % opts_expr
-    block_keys, block_arrays, x_expr = "nil", "nil", "nil"
-    if construct_fit is not None and construct_fit.get("arrays"):
-        block_keys = "[]string{%s}" % go_str(construct_fit["arrays"][0]["name"])
-        block_arrays = "[]Array{data}"
-    elif construct_fit is not None:
-        x_expr = "data"
-    if construct_with is not None:
-        out.append("\tarrs_, keys_ := namedArrays(%s)" % construct_with[1])
-        block_keys, block_arrays = "keys_", "arrs_"
-    for arg, _var in held:
-        block_keys, block_arrays = "nil", arg
-    if block_arrays == "nil" and x_expr == "nil":
-        out.append("\tm_, err_ := newModel(%s, %s)" % (go_str(e["name"]), opts_expr))
-    else:
+    if not simple:
+        # (a construction with an array block, a constructing fit or held arrays: newModelBlock, written out)
+        block_keys, block_arrays, x_expr = "nil", "nil", "nil"
+        if construct_fit is not None and construct_fit.get("arrays"):
+            block_keys = "[]string{%s}" % go_str(construct_fit["arrays"][0]["name"])
+            block_arrays = "[]Array{data}"
+        elif construct_fit is not None:
+            x_expr = "data"
+        if construct_with is not None:
+            out.append("\tarrs_, keys_ := namedArrays(%s)" % construct_with[1])
+            block_keys, block_arrays = "keys_", "arrs_"
+        for arg, _var in held:
+            block_keys, block_arrays = "nil", arg
         out.append("\tm_, err_ := newModelBlock(%s, %s, %s, %s, %s)" % (go_str(e["name"]), opts_expr, block_keys,
                                                                         block_arrays, x_expr))
-    out.append("\tif err_ != nil {")
-    out.append("\t\treturn nil, err_")
-    out.append("\t}")
-    for arg, _var in held:
-        out.append("\tm_.held = %s" % arg)
-    out.append("\treturn &%s{m_}, nil" % t)
-    out.append("}")
-    out.append("")
+        out.append("\tif err_ != nil {")
+        out.append("\t\treturn nil, err_")
+        out.append("\t}")
+        for arg, _var in held:
+            out.append("\tm_.held = %s" % arg)
+        out.append("\treturn &%s{m_}, nil" % t)
+        out.append("}")
+        out.append("")
     for d in e["dict_delivered"]:
         p, dm = {"name": d["param"]}, {"name": d["method"]}
         # lane adapt2 (lm2b GEN 3): the value's dict form (named arrays). adapters3 (wire6 W6-4): ONE call: the arrays
@@ -1624,9 +1631,8 @@ def estimator_go(names, e):
     out.append("// %s makes a %s again from what Save kept (a SavedState): made from the same options, every fitted "
                "block imported, its class labels given back. It then predicts, scores and digests as the saved one "
                "did." % (restore, t))
-    out += ["func %s(s *SavedState) (*%s, error) {" % (restore, t),
-            "\tm, err := restoreModel(%s, s)" % go_str(e["name"]),
-            "\tif err != nil {", "\t\treturn nil, err", "\t}", "\treturn &%s{m}, nil" % t, "}", ""]
+    out += ["func %s(s *SavedState) (*%s, error) { return wrapped[%s](restoreModel(%s, s)) }" % (
+        restore, t, t, go_str(e["name"])), ""]
     # ABI 10: the model file (mojolearn_model_load: the Python package's save format) and scikit-learn's clone; ABI 11:
     # only for a class the model file serves (manifest "model_file", true when the key is absent: an older manifest)
     if e["model_file"] is not False:
@@ -1636,31 +1642,25 @@ def estimator_go(names, e):
         out.append("// %s makes a fitted %s from a model file's bytes (MarshalBinary, or the Python package's save): "
                    "the core reads and checks the file, its hyperparameters included; a file of another class is "
                    "refused in words.%s" % (load, t, fmt_tag))
-        out += ["func %s(data []byte) (*%s, error) {" % (load, t),
-                "\tm, err := loadModel(%s, data)" % go_str(e["name"]),
-                "\tif err != nil {", "\t\treturn nil, err", "\t}", "\treturn &%s{m}, nil" % t, "}", ""]
+        out += ["func %s(data []byte) (*%s, error) { return wrapped[%s](loadModel(%s, data)) }" % (
+            load, t, t, go_str(e["name"])), ""]
         out.append("// %s is %s of the model file at path (WriteFile)." % (load_file, load))
-        out += ["func %s(path string) (*%s, error) {" % (load_file, t),
-                "\tm, err := loadModelFile(%s, path)" % go_str(e["name"]),
-                "\tif err != nil {", "\t\treturn nil, err", "\t}", "\treturn &%s{m}, nil" % t, "}", ""]
+        out += ["func %s(path string) (*%s, error) { return wrapped[%s](loadModelFile(%s, path)) }" % (
+            load_file, t, t, go_str(e["name"])), ""]
     else:
         out.append("// (No Load%s: the model file does not serve %s; its MarshalBinary and WriteFile are refused in "
                    "the core's words.)" % (t, t))
         out.append("")
     out.append("// Clone returns scikit-learn's clone of the model: a new unfitted %s of the same parameters, which "
                "the caller owns." % t)
-    out += ["func (e *%s) Clone() (*%s, error) {" % (t, t),
-            "\tm, err := e.base().clone()",
-            "\tif err != nil {", "\t\treturn nil, err", "\t}", "\treturn &%s{m}, nil" % t, "}", ""]
+    out += ["func (e *%s) Clone() (*%s, error) { return wrapped[%s](e.base().clone()) }" % (t, t, t), ""]
     # thin4-g1: scikit-learn's set_params from the struct (the fields given replace the model's own; the core makes the
     # state again and keeps a fit). Model.SetParams(With(name, v)) stays for a required parameter or an alias.
     if not any(go_method_name(m) == "SetParams" for m in e["offered_methods"]):
         out += ["// SetParams is scikit-learn's set_params: the fields of p given replace the model's own (a fitted "
                 "model keeps its fit; the core refuses in words what it cannot carry). A required parameter or an "
                 "alias is given with e.Model.SetParams(With(name, v)).",
-                "func (e *%s) SetParams(p %s) error {" % (t, struct),
-                "\to, err := paramOptions(p)", "\tif err != nil {", "\t\treturn err", "\t}",
-                "\treturn e.base().SetParams(o...)", "}", ""]
+                "func (e *%s) SetParams(p %s) error { return e.base().setParamStruct(p) }" % (t, struct), ""]
     out += options
     attrs = {a["name"]: a for a in e["attributes"]}
     offered_attrs = {a["name"] for a in e["go_attributes"] if not a["compose_given"]}

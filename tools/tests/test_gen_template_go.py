@@ -122,9 +122,15 @@ def test_the_constructor_takes_one_typed_parameter_struct():
     assert "\t// Alpha is alpha: Strength." in text and "\n\tAlpha Opt[float64]\n" in text
     assert "\tSeed Opt[int]" in text
     assert 'var tParamsSpecs = []paramSpec{{"alpha", paramFloat}, {"seed", paramInt}}' in text
-    assert "func (p TParams) paramFields() []optional {\n\treturn []optional{p.Alpha, p.Seed}\n}" in text
-    assert "func NewT(params TParams) (*T, error)" in text and "o_, err_ := paramOptions(params)" in text
-    assert "func (e *T) SetParams(p TParams) error" in text
+    assert ("func (p TParams) paramTable() ([]paramSpec, []optional) {\n"
+            "\treturn tParamsSpecs, []optional{p.Alpha, p.Seed}\n}") in text
+    # thin5-g1 (D3): the common bodies are the runtime's generic ones, one call each; the methods keep their names
+    assert 'func NewT(params TParams) (*T, error) {\n\treturn newFrom[T]("T", params, nil, nil)\n}' in text
+    assert "func (e *T) SetParams(p TParams) error {\n\treturn e.base().setParamStruct(p)\n}" in text
+    assert "func (e *T) base() *Model {\n\treturn baseOf(e)\n}" in text
+    assert 'func RestoreT(s *SavedState) (*T, error) {\n\treturn wrapped[T](restoreModel("T", s))\n}' in text
+    assert "func (e *T) Clone() (*T, error) {\n\treturn wrapped[T](e.base().clone())\n}" in text
+    assert "o_, err_ := paramOptions(params)" not in text and "paramFields" not in text
     assert "func TAlpha(" not in text and "func TSeedNone(" not in text
 
 
