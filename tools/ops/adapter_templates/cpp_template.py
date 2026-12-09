@@ -130,6 +130,8 @@ RUNTIME_NAMES = {
     "Item", "SparseResult",
     # lane adapters-thin (THE CORE FORMS): the one nested reader's value; an answer read a window at a time
     "NestedValue", "Windows",
+    # lane thin3-g1: one (train, test) split of a Windows walk
+    "Split",
     # lane forms-c: THE TABLE X (mojolearn.hpp)
     "Table", "TableColumn"}
 # The runtime Model's public and protected members: a generated method or accessor of the same name would hide them
@@ -1095,8 +1097,9 @@ def _method_lines(e, cls, m, form, names):
         lead = first + ", " if first else ""
         # lane adapters-thin (THE LIST FORM, plan `list_form`; C++'s return type is one Matrix): a list-form method keeps
         # its one-array forms, whose dst call the CORE refuses for a fit of several outputs (in its words, naming the
-        # list), and gains `<method>_outputs`, the RESULT call answering one Matrix per output (call_list). Nothing is
-        # read after the call. (Deleted: split_refuse's counts read, call_split's column cut.)
+        # list), and gains `<method>_outputs`, answering one Matrix per output (call_list; lane thin3-g1: the core writes
+        # each output into its own Matrix, one dst per output, mojolearn_member_list_counts giving the columns: no RESULT
+        # and no copy here). (Deleted: split_refuse's counts read, call_split's column cut.)
         sb = plan.list_form(m)
         split = cpp_name(shown_name + "_outputs", "method") if sb else None
         if sb and not cpp_split_offered(m):
@@ -1203,32 +1206,34 @@ def keyed_state_cpp(a, attributes):
 
 def function_forms_cpp(f):
     """The detail::OutputForm items of a function (FunctionTable): each output the adapter still presents (a kept
-    container, a flag, states with their families, one handle: contract K3 (c) and K8) and, lane adapters-thin, each
-    output the core answers nested (`nested`: no dst, Outputs::nested) and each sizes output the core cuts by and
-    leaves (`sizes`: no dst, not offered), or [] when none. Fields: name, items, rows, width, boolean, family, handle,
-    handle_family, given, nested, sizes."""
+    container, a flag, NEW states, one handle: contract K3 (c) and K8) and, lane adapters-thin, each output the core
+    answers nested (`nested`: no dst, Outputs::nested) and each sizes output the core cuts by and leaves (`sizes`: no
+    dst, not offered), or [] when none. Fields: name, items, rows, width, boolean, state_rows, handle, handle_family,
+    given, nested, sizes. (lane thin3-g1, rows 16-17: a "state_family" output is answered by the core as int64 rows
+    (family, handle), `state_rows`; its families output is the plan's sizes output: it leaves, never read.)"""
     items = []
     bools = set(f.get("bool_outputs") or [])
     sizes = set(f.get("sizes_outputs") or [])
+    state_rows = set(f.get("state_rows_outputs") or [])
 
-    def form(name, kept=("", False, 0), boolean=False, family="", handle=False, handle_family=0, given="",
+    def form(name, kept=("", False, 0), boolean=False, rows_of_states=False, handle=False, handle_family=0, given="",
              nested=False, is_sizes=False):
         return "{%s, %s, %s, %d, %s, %s, %s, %d, %s, %s, %s}" % (
             cstr(name), cstr(kept[0]), "true" if kept[1] else "false", kept[2], "true" if boolean else "false",
-            cstr(family), "true" if handle else "false", handle_family, cstr(given), "true" if nested else "false",
-            "true" if is_sizes else "false")
+            "true" if rows_of_states else "false", "true" if handle else "false", handle_family, cstr(given),
+            "true" if nested else "false", "true" if is_sizes else "false")
 
     for o in f["outputs"]:
-        # lane forms-a round 2 (lane wiring-core's function output keys): a flag (bool_outputs), NEW states with their
-        # families output (state_family), one handle of a known family (handle_family / given_param)
+        # lane forms-a round 2 (lane wiring-core's function output keys): a flag (bool_outputs), NEW states as the
+        # core's (family, handle) rows (state_rows_outputs), one handle of a known family (handle_family / given_param)
         if o["name"] in sizes:
             items.append(form(o["name"], is_sizes=True))
             continue
         if o["name"] in bools:
             items.append(form(o["name"], boolean=True))
             continue
-        if o.get("state_family"):
-            items.append(form(o["name"], family=o["state_family"]))
+        if o["name"] in state_rows:
+            items.append(form(o["name"], rows_of_states=True))
             continue
         if "handle_family" in o:
             items.append(form(o["name"], handle=True, handle_family=int(o["handle_family"]),
@@ -1466,8 +1471,9 @@ def lazy_lines(cls, m, lazy, names):
     name = method_name(m)
     claim("class %s" % cls, names, name, "method %s (lazy)" % m["name"])
     count = ((total.get("outputs") or [{}])[0]).get("name") or total["name"]
-    return ["    /// %s(X): Python's %s, lazily: one window of at most %d splits read from the core at a time (%s); "
-            "walk it with next(Outputs &). It views X and this model: keep both alive while you walk it."
+    return ["    /// %s(X): Python's %s, lazily: one window of at most %d splits read from the core at a time (%s), "
+            "each item one (train, test) split; walk it with next(std::vector<Split> &). It views X and this model: "
+            "keep both alive while you walk it."
             % (m["public"], m["public"], chunk, window["name"]),
             "    Windows %s(const Input &X, const Keywords &keywords = Keywords()) {" % name,
             "        const std::int64_t total_ = detail::count_of(%s(X), %s);" % (method_name(total), cstr(count)),
@@ -1864,6 +1870,11 @@ def function_lines(f, scope_names, scope, mode=None):
     elif one is not None and one["kind"] in ("array", "data") and str(one.get("dtype")).upper() == "TEXT":
         ret, tail = "std::vector<std::string>", "    return answer.texts(%s);" % cstr(one["name"])
         returns = "the texts %s" % one["name"]
+    elif one is not None and one["kind"] in ("array", "data") and one.get("text") in ("utf8", "json", "json_tuple"):
+        # lane thin3-g1 (row 32): a U8 output of UTF-8 / JSON text, which the core answers as ONE TEXT value (its
+        # trailing NULs dropped): that text (a JSON document's text: parsing it is the caller's)
+        ret, tail = "std::string", "    return answer.take_text(0);"
+        returns = "the %s text %s" % ("JSON" if one.get("text") != "utf8" else "UTF-8", one["name"])
     elif one is not None and one["kind"] in ("array", "data") and not one.get("list") and not one.get("sparse"):
         ret, tail = "AnyArray", "    return answer.take(0);"
         returns = "the array %s (%s %s)%s" % (one["name"], one.get("dtype"), one.get("shape"), written)
@@ -1889,14 +1900,15 @@ def function_lines(f, scope_names, scope, mode=None):
     # adapters4 (genfix4 G4-1): an output of one RESULT field per key (Outputs::fields)
     by_key = (", {%s}" % ", ".join(cstr(n) for n in f["by_key_outputs"])) if f["by_key_outputs"] else ""
     if f["follows"]:
-        # adapters4 (wire6 W6-6): an output allocated in its input's dtype when that is float64 (matmul's product)
-        by_key = "%s, {%s}" % (by_key or ", {}", ", ".join("{%s, %s}" % (cstr(o), cstr(i)) for o, i in f["follows"]))
+        # adapters4 (wire6 W6-6; lane thin3-g1, row 18): an output whose dtype follows an input array's (matmul's
+        # product): the core says which (mojolearn_function_output_dtypes), so only that the function has one is written
+        by_key = "%s, true" % (by_key or ", {}")
     forms = function_forms_cpp(f)
     if forms:
         # lane forms-a (plan.container_of): outputs in a container (Entry::items / rows) or cut by their lengths
         # (Entry::parts), presented once per call (FunctionTable::apply_forms)
         if not f["follows"]:
-            by_key = "%s, {}" % (by_key or ", {}")
+            by_key = "%s, false" % (by_key or ", {}")
         by_key += ", {%s}" % ", ".join(forms)
     out.append("    static const detail::FunctionTable table(%s%s);  // found once per process" % (cstr(f["path"]),
                                                                                                 by_key))
@@ -2380,15 +2392,17 @@ def registry_hpp(plans, left_classes=(), left_functions=()):
                     "const mojolearn::Input &y, bool &refused) {",
                     "                  %s m(mojolearn::detail::made_by_name(%s, params));" % (cls, cstr(e["name"])),
                     "                  m.fit(X, y);",
-                    # (as double whatever the method's default element type: the runner reads only the shapes)
-                    "                  std::vector<mojolearn::Matrix<double>> parts = m.%s_outputs<double>(X);" % fn,
+                    # (lane thin3-g1: in the method's own element type, the generated default, since the parts are
+                    # the core's bytes; the runner reads only each part's shape)
+                    "                  std::vector<Shape> shapes;",
+                    "                  for (const auto &p : m.%s_outputs(X)) shapes.emplace_back(p.rows(), p.cols());" % fn,
                     "                  refused = false;",
                     "                  try {",
                     "                      (void)m.%s(X);" % fn,
                     "                  } catch (const mojolearn::Error &) {",
                     "                      refused = true;",
                     "                  }",
-                    "                  return parts;",
+                    "                  return shapes;",
                     "              }}"]))
     functions = [f["path"] for f in plans["functions"] if not function_reason(f) and f["path"] not in left_functions]
     lines = ["// SPDX-License-Identifier: Apache-2.0",
@@ -2397,7 +2411,8 @@ def registry_hpp(plans, left_classes=(), left_functions=()):
              "// never do): what the generated classes and functions are, which the one case file",
              "// (src/capi/tests/conformance.cases, read by the runner) does not hold. Data and generic dispatch only.",
              "#ifndef MOJOLEARN_CPP_REGISTRY_GENERATED_HPP", "#define MOJOLEARN_CPP_REGISTRY_GENERATED_HPP", "",
-             "#include <array>", "#include <vector>", "", '#include "mojolearn/estimators.hpp"', "",
+             "#include <array>", "#include <cstdint>", "#include <utility>", "#include <vector>", "",
+             '#include "mojolearn/estimators.hpp"', "",
              "namespace registry {", "",
              "/// The classes estimators.hpp offers with a fit, by Python name.",
              "inline constexpr std::array<const char *, %d> fits = {{" % len(fits)]
@@ -2414,11 +2429,12 @@ def registry_hpp(plans, left_classes=(), left_functions=()):
     lines.append(",\n".join("    %s" % cstr(p) for p in functions))
     lines += ["}};", "",
               "/// A list-form method's per-output call (the generated `<method>_outputs`), by (class, method): the class made",
-              "/// from `params`, fitted on (X, y); `refused` says whether the one-array form refused the same model.",
+              "/// from `params`, fitted on (X, y), each part's (rows, cols); `refused` says whether the one-array form",
+              "/// refused the same model.",
+              "using Shape = std::pair<std::int64_t, std::int64_t>;",
               "struct SplitCall {", "    const char *estimator;", "    const char *method;",
-              "    std::vector<mojolearn::Matrix<double>> (*call)(const mojolearn::Keywords &params, "
-              "const mojolearn::Input &X,", "                                                   "
-              "const mojolearn::Input &y, bool &refused);", "};", "",
+              "    std::vector<Shape> (*call)(const mojolearn::Keywords &params, const mojolearn::Input &X,",
+              "                               const mojolearn::Input &y, bool &refused);", "};", "",
               "inline const std::array<SplitCall, %d> splits = {{" % len(splits)]
     lines.append(",\n".join(splits))
     lines += ["}};", "", "} // namespace registry", "", "#endif // MOJOLEARN_CPP_REGISTRY_GENERATED_HPP"]

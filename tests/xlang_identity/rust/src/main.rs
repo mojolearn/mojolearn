@@ -10,6 +10,7 @@
 //! The cases are src/cases_generated.rs (tools/ops/gen_xlang_identity.py). Serial by nature: eight small fits sharing
 //! one library.
 mod cases_generated;
+mod digests;
 
 use std::collections::HashMap;
 use std::error::Error;
@@ -147,6 +148,28 @@ fn main() {
     let mut failures = 0;
     for (id, run) in cases_generated::CASES {
         let status = match run(&inputs, &args[2]) {
+            Ok(()) => String::from("ok"),
+            Err(e) => {
+                failures += 1;
+                e.to_string()
+            }
+        };
+        if let Err(e) = std::fs::write(format!("{}/{}.status", args[2], id), &status) {
+            eprintln!("xlang_rust: {e}");
+            exit(2);
+        }
+        println!("xlang_rust: {id} {}", if status == "ok" { "ok" } else { "FAILED" });
+    }
+    // lane thin3-g1: the digest(value) cases (cases.json "digests")
+    let digests = match digests::cases(&args[1]) {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("{e}");
+            exit(2);
+        }
+    };
+    for (id, value) in &digests {
+        let status = match digests::run(id, value, &args[2]) {
             Ok(()) => String::from("ok"),
             Err(e) => {
                 failures += 1;

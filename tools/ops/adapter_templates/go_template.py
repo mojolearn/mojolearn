@@ -928,7 +928,8 @@ def method_go(t, m, var, call_options, record=None):
         ylab = " y holds the labels to transform (numbers, or Labels)." if y is not None else ""
         # lane adapters-thin (THE LIST FORM, plan `list_form`; Go's return type is one Matrix): a list-form method keeps
         # its one-Matrix form (the core refuses its dst call for a fit of several outputs, in its words) and gains
-        # <Method>Outputs, the RESULT call answering one Matrix per output (callList). Nothing is read after the call.
+        # <Method>Outputs, answering one Matrix per output (callList; lane thin3-g1: one dst per output, written by the
+        # core, mojolearn_member_list_counts giving the columns: no RESULT, no copy in the runtime).
         sb = plan.list_form(m)
         if sb and not rt.startswith("*Matrix["):
             raise ValueError("go_template: %s.%s answers a list of outputs (list_form) but answers %s, not a Matrix"
@@ -947,7 +948,7 @@ def method_go(t, m, var, call_options, record=None):
             lines.append("\treturn out.(%s), nil" % rt)
         lines.append("}")
         if sb:
-            # the companion: ONE RESULT call, the core's cut read as one Matrix per output (runtime.go callList)
+            # the companion: one dst per output, the core's cut written straight into each Matrix (runtime.go callList)
             lines.append("")
             lines.append("// %s returns the Python method %s's output%s as one Matrix per output of the fit. %s" % (
                 split, m["name"], on, plan.split_doc(sb, None, "parts")))
@@ -1180,15 +1181,17 @@ def function_forms(f):
     items = []
     bools = set(f.get("bool_outputs") or [])
     sizes = set(f.get("sizes_outputs") or [])
+    state_rows = set(f.get("state_rows_outputs") or [])
     for o in f["outputs"]:
         # lane forms-a round 2 (lane wiring-core's function output keys): a flag read as Go's bool (plan
-        # `bool_outputs`); NEW state handles with their families output (state_family); one handle of a known family
-        # (handle_family), the caller's own model when it is the one given as given_param
+        # `bool_outputs`); NEW states as the core's (family, handle) rows (state_rows_outputs; lane thin3-g1: their
+        # families output is a sizes output); one handle of a known family (handle_family), the caller's own model
+        # when it is the one given as given_param
         if o["name"] in bools:
             items.append("{name: %s, boolean: true}" % go_str(o["name"]))
             continue
-        if o.get("state_family"):
-            items.append("{name: %s, family: %s}" % (go_str(o["name"]), go_str(o["state_family"])))
+        if o["name"] in state_rows:
+            items.append("{name: %s, stateRows: true}" % go_str(o["name"]))
             continue
         if "handle_family" in o:
             items.append("{name: %s, handle: true, handleFamily: %d, given: %s}" % (
@@ -1546,7 +1549,7 @@ def estimator_go(names, e):
             total_m = next(x for x in e["offered_methods"] if x["name"] == lazy["total"])
             count = ((total_m.get("outputs") or [{}])[0]).get("name") or total_m["name"]
             out += ["// %s returns the Python method %s lazily: a *Windows whose Next answers one window of at most %d "
-                    "splits read from the core at a time (%s), its train / test lists nested." % (
+                    "splits read from the core at a time (%s), each item one (train, test) split." % (
                         go, m["name"], int(lazy.get("chunk") or 1), lazy["window"]),
                     "func (e *%s) %s(x Array, opts ...CallOption) (*Windows, error) {" % (t, go),
                     "\tn, err := e.base().callResult(%s, x, nil, opts)" % total_var,
@@ -1775,9 +1778,9 @@ def function_go(names, f):
     lists = bool(f["item_list_outputs"])
     by_key = ", byKey: []string{%s}" % ", ".join(go_str(n) for n in f["by_key_outputs"]) if f["by_key_outputs"] else ""
     if f["follows"]:
-        # adapters4 (wire6 W6-6): an output allocated in its input's dtype when that is float64 (matmul's product)
-        by_key += ", follows: map[string]string{%s}" % ", ".join("%s: %s" % (go_str(o), go_str(i))
-                                                                for o, i in f["follows"])
+        # adapters4 (wire6 W6-6): an output whose dtype follows an input array's (matmul's product); lane thin3-g1
+        # (row 18): the core says which (mojolearn_function_output_dtypes), so only that the function has one
+        by_key += ", follows: true"
     forms = function_forms(f)
     if forms:
         # kept containers (Output.Container), nested and sizes outputs (the core's: no dst; Items / Map), flags, handles,

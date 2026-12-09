@@ -21,6 +21,14 @@ ndarray = { version = ">=0.15, <0.17", optional = true, default-features = false
 [features]
 default = []
 ndarray = ["dep:ndarray"]
+# test support only: `estimators::registry`, the conformance runner's table of the generated types (doc-hidden); off by
+# default so a user's build neither compiles it nor sees it. `cargo test --features conformance` runs the runner.
+conformance = []
 
 # no dev-dependency: tests/conformance.rs parses the one shared case file (src/capi/tests/conformance.cases) itself
 [dev-dependencies]
+
+[[test]]
+name = "conformance"
+path = "tests/conformance.rs"
+required-features = ["conformance"]

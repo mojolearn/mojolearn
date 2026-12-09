@@ -1729,6 +1729,9 @@ pub enum Value {
     /// A list of values (ABI 14, MOJOLEARN_VALUE_TREE: Python's list; a param_grid's list of dicts, a candidate list):
     /// sent as ONE nested value the core reads (a grid's checks, a JSON-text parameter's text).
     List(Vec<Value>),
+    /// A tuple of values of any kind (MOJOLEARN_TREE_TUPLE: Python's tuple, a digest's tuple; lane thin3-g1:
+    /// [`Value::Numbers`] is a tuple of numbers only): sent as ONE nested value.
+    Tuple(Vec<Value>),
     /// A dict of text keys and values of any kind (ABI 14, MOJOLEARN_VALUE_TREE: one dict of a param_grid, a settings
     /// dict), in this order: sent as ONE nested value.
     Map(Vec<(String, Value)>),
@@ -1862,6 +1865,7 @@ fn tree_node<'v>(v: &'v Value, words: &mut Vec<i64>, nums: &mut Vec<f64>, texts:
         }
         Value::Numbers(items) => (sys::MOJOLEARN_TREE_TUPLE, items.len(), 0, 0.0, ""),
         Value::List(items) => (sys::MOJOLEARN_TREE_LIST, items.len(), 0, 0.0, ""),
+        Value::Tuple(items) => (sys::MOJOLEARN_TREE_TUPLE, items.len(), 0, 0.0, ""),
         Value::Map(entries) => (sys::MOJOLEARN_TREE_DICT, entries.len(), 0, 0.0, ""),
         other => {
             return Err(Error::adapter("TypeError", format!("{other:?} is not a value the core takes inside a nested value")));
@@ -1881,7 +1885,7 @@ fn tree_node<'v>(v: &'v Value, words: &mut Vec<i64>, nums: &mut Vec<f64>, texts:
                 tree_node(&Value::Float(*x), words, nums, texts, &mut Vec::new())?;
             }
         }
-        Value::List(items) => {
+        Value::List(items) | Value::Tuple(items) => {
             for x in items {
                 tree_node(x, words, nums, texts, nested)?;
             }
@@ -2463,8 +2467,8 @@ impl<'v> Packed<'v> {
                 self.owned_i64.push(lengths);
                 self.row(VALUE_BYTES, 0.0, items.len() as i64, b, ptr::null(), l);
             }
-            Value::List(_) | Value::Map(_) | Value::ByteString(_) | Value::BigInt(_) | Value::Record(..) | Value::Other(_)
-            | Value::ArrayItem(_) | Value::Tree(_) => {
+            Value::List(_) | Value::Tuple(_) | Value::Map(_) | Value::ByteString(_) | Value::BigInt(_) | Value::Record(..)
+            | Value::Other(_) | Value::ArrayItem(_) | Value::Tree(_) => {
                 // ABI 14 (lane adapters2; core-params W9): ONE TREE value: integers[i] the node count, handles[i] the
                 // node words, tuples[i] the node numbers, texts[i] the node texts back to back
                 let (mut words, mut nums, mut texts) = (Vec::new(), Vec::new(), Vec::new());
@@ -3827,42 +3831,102 @@ impl Estimator {
         self.call_raw(&info, &x, &YArg::none(), &out, options, ptr::null_mut())
     }
 
-    /// THE LIST FORM's typed companion (lane adapters-thin, K2: capi/mojolearn_core.h MOJOLEARN_CALL_FORM_LIST; the
-    /// generated `<method>_outputs`): ONE RESULT call (mojolearn_member_call_named, n_dst 0), whose answer the core cut:
-    /// one Matrix of T per output (the public fields "<output>.0" .. "<output>.<t-1>"), or the one field of a one-output
-    /// fit (a list of one). Each field copied once, converted to T by the core. Nothing is read after the call.
+    /// THE LIST FORM's typed companion (the generated `<method>_outputs`; lane thin3-g1: capi/mojolearn_core.h "THE LIST
+    /// FORM IN PLACE"): the fit's per-output columns asked (mojolearn_member_list_counts); t 0 (a fit on one output):
+    /// the plain call, a list of one (converted to T by the core, as [`Estimator::call_rows`]); else the call's form
+    /// asked once (rows, dtype) and ONE mojolearn_member_call_named with one dst per output, Matrix j rows x counts[j]
+    /// in the method's output dtype, written by the core straight from its answer (one copy, no RESULT, nothing copied
+    /// here). T must then be that dtype's element type (the generated default); another T is refused in words.
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers a list-form method
     pub(crate) fn call_list<T: Element>(&self, info: MethodInfo, x: View<'_>, options: Option<&Options<'_>>) -> Result<Vec<Matrix<T>>> {
-        let mut value = f64::NAN;
-        let result = self.named_handle(info.op, info.flags(), &x, &YArg::none(), options, &mut value)?;
-        if result.0 == 0 {
-            return Ok(Vec::new());
+        const CAP: usize = 64; // the header's limit of dsts per call
+        let (family, state, op, flags) = (self.family, self.state, info.op, info.flags());
+        let mut counts = [0i64; CAP];
+        let mut t = 0i64;
+        let rc = self.locked(&[], || {
+            // SAFETY: a live handle; counts CAP writable words (cap CAP), t a live local.
+            unsafe { sys::mojolearn_member_list_counts(family, state, op, flags, counts.as_mut_ptr(), CAP as i64, &mut t) }
+        });
+        check("member_list_counts", rc)?;
+        if t == 0 {
+            return Ok(vec![self.call_rows::<T>(info, x, options)?]);
         }
-        let mut form = [0i64; 4];
-        // SAFETY: a live result handle; form is 4 writable words ("form[4]"). A result read takes no lock.
-        let rc = ffi(None, || unsafe { sys::mojolearn_result_form(result.0, form.as_mut_ptr()) });
-        check("result_form", rc)?;
-        let mut parts = Vec::with_capacity(whole(form[1], "a list's output count")?);
-        for name in result_names(result.0, form[1])? {
-            let (mut rows, mut cols, mut dtype) = (0i64, 0i64, 0i64);
-            // SAFETY: dst NULL sizes the field; rows, cols and dtype live locals.
-            let rc = ffi(None, || unsafe {
-                sys::mojolearn_result_get(result.0, name.as_ptr(), ptr::null_mut(), 0, -1, &mut rows, &mut cols, &mut dtype)
-            });
-            check("result_get", rc)?;
-            let (r, c) = (whole(rows, "an output's rows")?, whole(cols, "an output's columns")?.max(1));
-            let mut data = zeroed::<T>(product(r, c)?, "an output of the list")?;
-            if !data.is_empty() {
-                let bytes = byte_word(data.len(), std::mem::size_of::<T>(), "an output's bytes")?;
-                let dst = data.as_mut_ptr().cast::<c_void>();
-                // SAFETY: dst is `bytes` writable bytes of r x c elements of T; the core converts to T::DTYPE once.
-                let rc = ffi(None, || unsafe {
-                    sys::mojolearn_result_get(result.0, name.as_ptr(), dst, bytes, T::DTYPE, &mut rows, &mut cols, &mut dtype)
-                });
-                check("result_get", rc)?;
+        let t = whole(t, "a list's output count")?;
+        if t > CAP {
+            return Err(Error::adapter("ValueError", format!("{}: this fit has {t} outputs; one call writes at most {CAP}", self.name())));
+        }
+        let f = self.output_form(op, flags, &x, 0, -1)?;
+        if f.dtype != T::DTYPE {
+            return Err(Error::adapter(
+                "TypeError",
+                format!("{}: this output has dtype {}: ask its parts in that element type (the generated default)", self.name(), f.dtype),
+            ));
+        }
+        let mut parts = Vec::with_capacity(t);
+        for &k in &counts[..t] {
+            // driver-loop: over the fit's outputs (t dsts)
+            let cols = whole(k, "an output's columns")?;
+            parts.push(Matrix { data: zeroed::<T>(product(f.rows, cols)?, "an output of the list")?, rows: f.rows, cols });
+        }
+        let dsts: Vec<*mut c_void> = parts.iter_mut().map(|p| p.data.as_mut_ptr().cast::<c_void>()).collect();
+        let extents: Vec<[i64; 2]> = counts[..t].iter().map(|&k| [f.rows as i64, k]).collect();
+        let shapes: Vec<*const i64> = extents.iter().map(|e| e.as_ptr()).collect();
+        let ranks = vec![2i64; t];
+        let dtypes = vec![f.dtype; t];
+        let (w, w_len, w_dtype) = weights_of(options);
+        let xp = x.pass();
+        let packed = match options {
+            Some(o) => Packed::params(&o.keywords)?,
+            None => Packed::empty(),
+        };
+        let mut result = 0i64;
+        let rc = self.locked(&packed.nested, || {
+            // SAFETY: as call_raw's member_call_named; n_dst t buffers: dsts[j] is parts[j]'s rows x counts[j] elements
+            // of dtype f.dtype (T's), described by ranks, shapes (each pointing at its two extents in `extents`, alive
+            // past the call) and dtypes, all t long; value NULL (a rows output); result a live local.
+            unsafe {
+                sys::mojolearn_member_call_named(
+                    family,
+                    state,
+                    op,
+                    xp.data(),
+                    x.rows,
+                    x.cols,
+                    xp.dtype(),
+                    ptr::null(),
+                    0,
+                    0,
+                    sys::MOJOLEARN_DTYPE_F32,
+                    w,
+                    w_len,
+                    w_dtype,
+                    packed.n(),
+                    packed.keys(),
+                    packed.kinds(),
+                    packed.numbers(),
+                    packed.integers(),
+                    packed.texts(),
+                    packed.tuples(),
+                    packed.handles(),
+                    0,
+                    ptr::null(),
+                    ptr::null(),
+                    ptr::null(),
+                    ptr::null(),
+                    ptr::null(),
+                    t as i64,
+                    dsts.as_ptr(),
+                    ranks.as_ptr(),
+                    shapes.as_ptr(),
+                    dtypes.as_ptr(),
+                    flags,
+                    ptr::null_mut(),
+                    &mut result,
+                )
             }
-            parts.push(Matrix { data, rows: r, cols: c });
-        }
+        });
+        let _result = ResultHandle(result); // this form keeps none; freed if one came back
+        check("member_call_named", rc)?;
         Ok(parts)
     }
 
@@ -5743,9 +5807,9 @@ pub(crate) struct FunctionCell {
     /// adapters4 (genfix4 G4-1): the outputs that are one RESULT field per key (generated from the manifest's
     /// "fields_by_key"; empty for most functions)
     by_key: &'static [&'static CStr],
-    /// adapters4 (wire6 W6-6): (output, input) of an output allocated in its input's dtype when that is float64
-    /// (matmul's product; generated from the manifest's "dtype_follows")
-    follows: &'static [(&'static CStr, &'static CStr)],
+    /// the function has an output whose dtype follows an input array's (matmul's product; generated from the
+    /// manifest's "dtype_follows"; lane thin3-g1, row 18: the core says which, mojolearn_function_output_dtypes)
+    follows: bool,
     /// lane forms-a (plan.container_of): the outputs presented in a container or cut by their lengths (generated)
     forms: &'static [OutputForm],
     meta: OnceLock<Result<FunctionMeta>>,
@@ -5754,22 +5818,20 @@ pub(crate) struct FunctionCell {
 impl FunctionCell {
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a method or attribute
     pub(crate) const fn new(path: &'static CStr) -> Self {
-        FunctionCell { path, by_key: &[], follows: &[], forms: &[], meta: OnceLock::new() }
+        FunctionCell { path, by_key: &[], follows: false, forms: &[], meta: OnceLock::new() }
     }
 
-    /// A function with outputs of one RESULT field per key (adapters4, genfix4 G4-1: read_h5ad's elements) or outputs
-    /// that follow an input's float64 dtype (wire6 W6-6: matmul's product).
+    /// A function with outputs of one RESULT field per key (adapters4, genfix4 G4-1: read_h5ad's elements) or an
+    /// output whose dtype follows an input array's (wire6 W6-6: matmul's product; the core says which).
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest has such an output
-    pub(crate) const fn shaped(path: &'static CStr, by_key: &'static [&'static CStr],
-                               follows: &'static [(&'static CStr, &'static CStr)]) -> Self {
+    pub(crate) const fn shaped(path: &'static CStr, by_key: &'static [&'static CStr], follows: bool) -> Self {
         FunctionCell { path, by_key, follows, forms: &[], meta: OnceLock::new() }
     }
 
     /// lane forms-a: a function with outputs in a container or cut by their lengths (plan.container_of), and the
     /// shaped forms above.
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest has such an output
-    pub(crate) const fn formed(path: &'static CStr, by_key: &'static [&'static CStr],
-                               follows: &'static [(&'static CStr, &'static CStr)],
+    pub(crate) const fn formed(path: &'static CStr, by_key: &'static [&'static CStr], follows: bool,
                                forms: &'static [OutputForm]) -> Self {
         FunctionCell { path, by_key, follows, forms, meta: OnceLock::new() }
     }
@@ -6299,18 +6361,18 @@ impl<'a> FunctionCall<'a> {
             }
         });
         check("function_outputs", rc)?;
-        if !cell.follows.is_empty() {
-            // adapters4 (wire6 W6-6): matmul's product in a's dtype when a is float64 (the core refuses a float32
-            // product of float64 inputs): a scan of the call's few arrays per followed output
-            for ((name, _), slot) in meta.outputs.iter().zip(out_dtypes.iter_mut()) {
-                if let Some((_, input)) = cell.follows.iter().find(|(o, _)| *o == name.as_c_str()) {
-                    let f64_input = self.arrays.iter().zip(&dtypes)
-                        .any(|((k, _), &d)| k.as_ref() == *input && d & 255 == sys::MOJOLEARN_DTYPE_F64);
-                    if f64_input && *slot >= 0 {
-                        *slot = sys::MOJOLEARN_DTYPE_F64;
-                    }
+        if cell.follows {
+            // (row 18, lane thin3-g1: the core sets the dtype of an output that follows an input array, matmul's
+            // product of a float64 `a`; deleted: this runtime's scan and float64 rule)
+            let n_dst = word(n_out, "the output count")?;
+            let dtypes_w = out_dtypes.as_mut_ptr();
+            let rc = ffi(lock, || {
+                // SAFETY: n_arrays keys and dtype words (the call's own); out_dtypes n_out writable words.
+                unsafe {
+                    sys::mojolearn_function_output_dtypes(id, n_arrays, or_null(&keys), or_null(&dtypes), n_dst, dtypes_w)
                 }
-            }
+            });
+            check("function_output_dtypes", rc)?;
         }
         // one buffer per array output whose extents the inputs give; a data-sized one is kept in the RESULT. Each
         // output's (kind, rank, extents, dtype) is read by iteration (no index can fall outside the four arrays, which
@@ -6496,7 +6558,8 @@ pub fn call_function(path: &str, arrays: &[(&str, ArrayRef<'_>)], values: &[(&st
             m
         }
     };
-    let cell = FunctionCell { path: c"", by_key: &[], follows: &[], meta: OnceLock::new() };
+    // (lane thin3-g1: `forms` was missing here, a compile error since lane forms-a added the field)
+    let cell = FunctionCell { path: c"", by_key: &[], follows: false, forms: &[], meta: OnceLock::new() };
     let _ = cell.meta.set(Ok(meta));
     let mut call = FunctionCall::new();
     for (k, a) in arrays {
@@ -6798,9 +6861,10 @@ pub(crate) fn output_wholes(outputs: &Outputs, name: &str) -> Result<Vec<i64>> {
 }
 
 /// AN ANSWER READ A WINDOW AT A TIME (lane adapters-thin, leftover; the manifest's "iterated": LeavePOut.split over
-/// split_window): Python's generator as Rust walks it, an iterator whose each item is one window call's outputs (the
-/// `train` / `test` lists, nested) of at most `chunk` splits; the total is the core's (one count call, made when it is
-/// made). Nothing is computed here.
+/// split_window): Python's generator as Rust walks it, an iterator whose each item is one window call's splits (at most
+/// `chunk`), each one (train, test) pair of int64 index arrays as the core answers them (lane thin3-g1: the window
+/// RESULT's pairs, moved out, no copy); the total is the core's (one count call, made when it is made). Nothing is
+/// computed here.
 pub struct Windows<'s> {
     window: Box<dyn FnMut(i64, i64) -> Result<Outputs> + 's>,
     total: i64,
@@ -6820,16 +6884,37 @@ impl<'s> Windows<'s> {
 }
 
 impl Iterator for Windows<'_> {
-    type Item = Result<Outputs>;
+    type Item = Result<Vec<(NdArray, NdArray)>>;
 
-    fn next(&mut self) -> Option<Result<Outputs>> {
+    fn next(&mut self) -> Option<Self::Item> {
         if self.start >= self.total {
             return None;
         }
         let out = (self.window)(self.start, self.chunk);
         self.start += self.chunk;
-        Some(out)
+        Some(out.and_then(window_pairs))
     }
+}
+
+/// A window RESULT's splits as (train, test) pairs: the core's root "" LIST of TUPLEs of two arrays, moved out.
+fn window_pairs(mut out: Outputs) -> Result<Vec<(NdArray, NdArray)>> {
+    let bad = || Error::adapter("RuntimeError", "mojolearn core answered a window that is not a list of (train, test) pairs");
+    let Some(FunctionOutput::List(splits)) = out.take("") else {
+        return Err(bad());
+    };
+    splits
+        .into_iter()
+        .map(|split| match split {
+            FunctionOutput::Tuple(pair) => {
+                let mut pair = pair.into_iter();
+                match (pair.next(), pair.next(), pair.next()) {
+                    (Some(FunctionOutput::Array(train)), Some(FunctionOutput::Array(test)), None) => Ok((train, test)),
+                    _ => Err(bad()),
+                }
+            }
+            _ => Err(bad()),
+        })
+        .collect()
 }
 
 impl fmt::Debug for Windows<'_> {
@@ -6859,8 +6944,9 @@ pub(crate) fn dict_of<K, V>(keys: Vec<K>, values: Vec<V>) -> Result<Vec<(K, V)>>
 }
 
 /// One function output's form the adapter still applies this wave (generated): a container of its items (contract K3
-/// (c): causal's band, fold_sizes' rows), a flag read as a bool (bool_outputs), the output of each state handle's
-/// family (state_family), one handle of family `handle_family` (`handle`), the caller's own object when it is the one
+/// (c): causal's band, fold_sizes' rows), a flag read as a bool (bool_outputs), NEW states the core answers as int64
+/// rows (family, handle) (`state_rows`: state_family; lane thin3-g1, rows 16-17: its families output is a `sizes` one),
+/// one handle of family `handle_family` (`handle`), the caller's own object when it is the one
 /// given as `given`; lane adapters-thin (K3 (a), (b)): `nested` an output the core answers nested in the RESULT (no
 /// dst, read whole), `sizes` the output another is cut by (no dst; the core leaves it: not offered).
 #[derive(Debug)]
@@ -6870,7 +6956,7 @@ pub(crate) struct OutputForm {
     pub(crate) rows: bool,
     pub(crate) width: usize,
     pub(crate) boolean: bool,
-    pub(crate) family: &'static str,
+    pub(crate) state_rows: bool,
     pub(crate) handle: bool,
     pub(crate) handle_family: i64,
     pub(crate) given: &'static str,
@@ -6882,7 +6968,7 @@ impl OutputForm {
     /// A form with no key set (the generated forms name the keys they set, `..OutputForm::BASE`).
     #[allow(dead_code)] // a target of the GENERATED wrappers
     pub(crate) const BASE: OutputForm = OutputForm { name: "", items: &[], rows: false, width: 0, boolean: false,
-                                                    family: "", handle: false, handle_family: 0, given: "",
+                                                    state_rows: false, handle: false, handle_family: 0, given: "",
                                                     nested: false, sizes: false };
 }
 
@@ -6930,20 +7016,17 @@ fn apply_forms(items: &mut Vec<(String, FunctionOutput)>, forms: &[OutputForm], 
             };
             continue;
         }
-        if !f.family.is_empty() {
-            gone.push(f.family);
-            let fams = items.iter().find(|(n, _)| n == f.family).and_then(|(_, o)| match o {
-                FunctionOutput::Array(a) => a.data.wholes(),
-                _ => None,
-            });
-            let hs = match &items[k].1 {
-                FunctionOutput::Array(a) => a.data.wholes(),
+        if f.state_rows {
+            // (lane thin3-g1, rows 16-17: the core's int64 rows (family, handle), n x 2; deleted: the families
+            // output's lookup and its 0 fallback)
+            let rows = match &items[k].1 {
+                FunctionOutput::Array(a) if a.dtype() == sys::MOJOLEARN_DTYPE_I64 => a.data.wholes(),
                 _ => None,
             };
-            if let (Some(hs), Some(fs)) = (hs, fams) {
-                let pairs = hs.iter().zip(fs.iter().chain(std::iter::repeat(&0))).map(|(&h, &fa)| (fa, h)).collect();
-                items[k].1 = FunctionOutput::States(StateHandles::new(pairs));
-            }
+            let Some(rows) = rows.filter(|r| r.len() % 2 == 0) else {
+                return Err(Error::adapter("RuntimeError", format!("the states of {} are not the core's (family, handle) rows", f.name)));
+            };
+            items[k].1 = FunctionOutput::States(StateHandles::new(rows.chunks_exact(2).map(|p| (p[0], p[1])).collect()));
             continue;
         }
         let FunctionOutput::Array(a) = &items[k].1 else { continue };

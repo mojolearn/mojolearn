@@ -244,7 +244,9 @@ def test_round2_state_family_and_handle_family():
                {"name": "estimator_family", "kind": "data", "dtype": "I64"},
                {"name": "cv", "kind": "scalar", "dtype": "I64", "handle_family": 7, "given_param": "cv"}]
     text = render(manifest(functions=[function(outputs=outputs)]))[FUNCTIONS]
-    assert '{name: "estimator", family: "estimator_family"}' in text
+    # lane thin3-g1 (rows 16-17): the core answers the states as (family, handle) rows; the families output leaves
+    assert '{name: "estimator", stateRows: true}' in text
+    assert '{name: "estimator_family", sizes: true}' in text
     assert '{name: "cv", handle: true, handleFamily: 7, given: "cv"}' in text
 
 

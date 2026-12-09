@@ -17,7 +17,8 @@ P3-W1B) and the C header capi/mojolearn_core.h with the capi/mojolearn_estimator
                                          runtime's `ConstValue` table
 (lane thin2-g1, Layer 3: no case data is generated; tests/conformance.rs reads src/capi/tests/conformance.cases, and
 estimators.rs ends with the runner's `#[doc(hidden)] pub mod registry`: the types with a fit, a type's before_fit
-method, the list-form calls by name.)
+method, the list-form calls by name; lane thin3-g1: compiled only with the crate's `conformance` feature, which the
+conformance test target requires.)
 
 The runtime (rust/mojolearn/src/runtime.rs) is hand-written and generic; this template knows Rust's IDIOM only.
 
@@ -1214,7 +1215,7 @@ def lazy_rs(m, lazy, names):
     name = names.take(rust_ident(str(m["public"]), "method %s" % m["name"]), "method %s (lazy)" % m["name"])
     return ["    /// `%s` of the Python class, lazily: an iterator of one window of at most %d splits read from the core"
             % (m["public"], chunk),
-            "    /// at a time (`%s`), each its named outputs (the `train` / `test` lists, nested)." % window,
+            "    /// at a time (`%s`), each item one (train, test) split." % window,
             "    pub fn %s<'a>(&'a self, x: impl Into<View<'a>>) -> Result<Windows<'a>> {" % name,
             "        let x: View<'a> = x.into();",
             "        let total = count_of(&self.%s(Some(x), None)?, %s);" % (total, rust_str(count)),
@@ -2053,9 +2054,13 @@ def registry_rs(emitted):
                     "        let refused = m.%s(x).is_err();" % one,
                     "        Ok((parts.iter().map(|p| (p.rows(), p.cols())).collect(), refused))",
                     "    }"]
+    # (lane thin3-g1: behind the crate's `conformance` feature, which only the conformance test target requires, so a
+    # user's build neither compiles the module nor sees it in the crate's surface)
     return ["",
             "/// THE CONFORMANCE RUNNER'S REGISTRY (test support, not part of the documented API): what the generated types",
             "/// are, which the one case file (src/capi/tests/conformance.cases) does not hold. Data and generic dispatch only.",
+            "/// Compiled only with the `conformance` feature (tests/conformance.rs requires it).",
+            "#[cfg(feature = \"conformance\")]",
             "#[doc(hidden)]",
             "pub mod registry {",
             "    use crate::runtime::{MatrixView, Result, Value};",
@@ -2236,13 +2241,14 @@ def function_rs(f, ind, names):
             # adapters4: an output of one RESULT field per key (genfix4 G4-1, FunctionOutput::Fields) or one allocated
             # in its input's float64 dtype (wire6 W6-6, matmul's product); lane forms-a: outputs in a container or cut
             # by their lengths (plan.container_of: FunctionOutput::Items / Rows / Parts)
-            ("%sstatic %s: FunctionCell = FunctionCell::formed(%s, &[%s], &[%s], &[%s]);" % (
+            # (lane thin3-g1, row 18: only whether an output follows an input's dtype; the core says which)
+            ("%sstatic %s: FunctionCell = FunctionCell::formed(%s, &[%s], %s, &[%s]);" % (
                 pad, cell, c_lit(f["path"]), ", ".join(c_lit(n) for n in f["by_key_outputs"]),
-                ", ".join("(%s, %s)" % (c_lit(o), c_lit(i)) for o, i in f["follows"]), function_forms(f))
+                "true" if f["follows"] else "false", function_forms(f))
              if function_forms(f) else
-             "%sstatic %s: FunctionCell = FunctionCell::shaped(%s, &[%s], &[%s]);" % (
+             "%sstatic %s: FunctionCell = FunctionCell::shaped(%s, &[%s], %s);" % (
                 pad, cell, c_lit(f["path"]), ", ".join(c_lit(n) for n in f["by_key_outputs"]),
-                ", ".join("(%s, %s)" % (c_lit(o), c_lit(i)) for o, i in f["follows"]))
+                "true" if f["follows"] else "false")
              if f["by_key_outputs"] or f["follows"] else
              "%sstatic %s: FunctionCell = FunctionCell::new(%s);" % (pad, cell, c_lit(f["path"]))), ""]
     return out
@@ -2256,18 +2262,19 @@ def function_forms(f):
     items = []
     bools = set(f.get("bool_outputs") or [])
     sizes = set(f.get("sizes_outputs") or [])
+    state_rows = set(f.get("state_rows_outputs") or [])
     for o in f["outputs"]:
         if o["name"] in sizes:
             items.append("OutputForm { name: %s, sizes: true, ..OutputForm::BASE }" % rust_str(o["name"]))
             continue
-        # lane forms-a round 2 (lane wiring-core's function output keys): a flag (bool_outputs), NEW states with their
-        # families output (state_family), one handle of a known family (handle_family / given_param)
+        # lane forms-a round 2 (lane wiring-core's function output keys): a flag (bool_outputs), NEW states as the
+        # core's (family, handle) rows (state_rows_outputs, lane thin3-g1: its families output is a sizes output), one
+        # handle of a known family (handle_family / given_param)
         if o["name"] in bools:
             items.append("OutputForm { name: %s, boolean: true, ..OutputForm::BASE }" % rust_str(o["name"]))
             continue
-        if o.get("state_family"):
-            items.append("OutputForm { name: %s, family: %s, ..OutputForm::BASE }" % (
-                rust_str(o["name"]), rust_str(o["state_family"])))
+        if o["name"] in state_rows:
+            items.append("OutputForm { name: %s, state_rows: true, ..OutputForm::BASE }" % rust_str(o["name"]))
             continue
         if "handle_family" in o:
             items.append("OutputForm { name: %s, handle: true, handle_family: %d, given: %s, ..OutputForm::BASE }" % (

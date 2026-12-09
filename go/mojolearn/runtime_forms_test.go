@@ -136,6 +136,24 @@ func TestTheRoundTwoOutputForms(t *testing.T) {
 	}
 }
 
+// lane thin3-g1 (rows 16-17): a state_family output is the core's int64 rows (family, handle); a 0 handle (a failed
+// fit) is no model; a read that is no such rows is refused in words.
+func TestStateRowsAreTheCoresPairs(t *testing.T) {
+	out := Outputs{{Name: "estimator", Array: &Matrix[int64]{Rows: 2, Cols: 2, Data: []int64{5, 0, 7, 0}}}}
+	got, err := applyForms(out, []outputForm{{name: "estimator", stateRows: true}}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, _ := got.Get("estimator")
+	if models, ok := e.Container.([]Estimator); !ok || len(models) != 2 || models[0] != nil || models[1] != nil {
+		t.Errorf("two failed fits = %#v; want two nil models", e.Container)
+	}
+	odd := Outputs{{Name: "estimator", Array: &Matrix[int64]{Rows: 3, Cols: 1, Data: []int64{5, 0, 7}}}}
+	if _, err := applyForms(odd, []outputForm{{name: "estimator", stateRows: true}}, nil, nil); err == nil {
+		t.Errorf("an odd count of words was taken as (family, handle) rows")
+	}
+}
+
 // THE RECORD SENT AS ITS PARTS: an Array is the whole; a Record (or a function's Outputs) gives its parts and no whole;
 // any other value is refused in words.
 func TestTheRecordSentAsItsParts(t *testing.T) {
