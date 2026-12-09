@@ -2876,9 +2876,11 @@ static mxArray *ml_attribute_value(const char *est, int64_t state, const char *a
  * container (thin-g2 audit; Model.m `typed_item` at ff270fa293: an "int" item of an integer read kept the read's
  * integer class, of any other read it was a double; an untyped item was as read). thin2-core: the core writes an int
  * item of an int32 / uint8 read in that class and of an int64 read as int64 (the int32 branch here is deleted, thin3-g2),
- * but an int item of a FLOAT (or bool) read as int64, where MATLAB gave a double: that int64 cell becomes a double here
- * until the core states the item's class (AFTER thin3-core: then this function goes). Once per container read, over its
- * few items. */
+ * but an int item of a FLOAT (or bool) read as int64 (Python's int), where MATLAB gave a double: that int64 cell becomes
+ * a double here. thin4-g2: KEPT after thin3-core's "@read_dtype": the stated class is the read's (F64 / F32 / BOOL here),
+ * the item still int64, so MATLAB's double is still this one conversion; the read's class is form[5] of the
+ * attribute_form call cmd_attribute already makes (the same code "@read_dtype" states), so "@read_dtype" is not read a
+ * second time. Once per container read, over its few items. */
 static void ml_items_as_read(mxArray *formed, int64_t attr_dtype) {
     int64_t d = attr_dtype & 255;
     if (d == MOJOLEARN_DTYPE_I64 || d == MOJOLEARN_DTYPE_I32 || d == MOJOLEARN_DTYPE_U8 || formed == NULL ||
