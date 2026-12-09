@@ -904,22 +904,55 @@ def _kfold_sides(n: Int, k: Int) -> MselSides:
     """Lane doors-meta P4: an integer cv's splits as scikit-learn's unshuffled KFold makes them (the deleted door's
     `_xl_default_folds`, e8b04101e1^ bindings/x_linear_cv_unpack.mojo:122, the splitters' `msel_plan_kfold` without
     shuffle): fold f's test rows are the contiguous block of n // k rows (one more for the first n % k folds), its
-    train rows every other row, in row order. Index bookkeeping only (n x k int64 words, once per such fit); serial by
-    nature (each fold's block starts where the previous one ended), a handful of folds."""
+    train rows every other row, in row order. Index bookkeeping only (n x k int64 words, once per such fit): the fold
+    starts are a prefix over the k sizes (serial by nature, a handful of folds); the row numbers are written by
+    (fold, row block) tasks across every core (audit doors-meta: was one serial n x k loop of appends). The callers
+    check 2 <= k <= n first, so every side holds at least one row."""
     var sides = MselSides()
+    var bounds = List[Int](capacity=k + 1)
     var start = 0
-    for f in range(k):  # driver-loop: over the folds (a handful)
+    for f in range(k):  # driver-loop: over the folds (their sizes and starts)
         var size = n // k + (1 if f < n % k else 0)
-        var train = List[Int64](capacity=max(n - size, 1))
-        var test = List[Int64](capacity=max(size, 1))
-        for i in range(n):  # small-loop(one fold's row numbers, once per fit)
-            if i >= start and i < start + size:
-                test.append(Int64(i))
-            else:
-                train.append(Int64(i))
-        sides.train.append(train^)
-        sides.test.append(test^)
+        bounds.append(start)
+        sides.train.append(List[Int64](length=max(n - size, 1), fill=Int64(0)))
+        sides.test.append(List[Int64](length=max(size, 1), fill=Int64(0)))
         start += size
+    bounds.append(n)
+    var train_at = List[Int](capacity=k)
+    var test_at = List[Int](capacity=k)
+    for f in range(k):  # driver-loop: over the folds (their two addresses)
+        train_at.append(Int(sides.train[f].unsafe_ptr()))
+        test_at.append(Int(sides.test[f].unsafe_ptr()))
+    var blocks = host_predict_task_count_work(n, n)
+    var chunk = host_predict_chunk(n, blocks)
+    var bounds_p = Int(bounds.unsafe_ptr())
+    var train_p = Int(train_at.unsafe_ptr())
+    var test_p = Int(test_at.unsafe_ptr())
+
+    def _rows(t: Int) {imm bounds_p, imm train_p, imm test_p, imm blocks, imm chunk, imm n}:
+        var f = t // blocks
+        var lo = (t % blocks) * chunk
+        var hi = min(lo + chunk, n)
+        var b = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=bounds_p)
+        var s = b[f]
+        var e = b[f + 1]
+        var tr = MutPointer[Int64, MutUntrackedOrigin](
+            unsafe_from_address=MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=train_p)[f])
+        var te = MutPointer[Int64, MutUntrackedOrigin](
+            unsafe_from_address=MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=test_p)[f])
+        for i in range(lo, hi):  # this task's row block of fold f
+            if i < s:
+                tr[i] = Int64(i)
+            elif i < e:
+                te[i - s] = Int64(i)
+            else:
+                tr[i - (e - s)] = Int64(i)
+
+    if n > 0 and k > 0:
+        host_parallelize(_rows, k * blocks)
+    _ = len(bounds)  # read by the tasks through their addresses
+    _ = len(train_at)
+    _ = len(test_at)
     return sides^
 
 
