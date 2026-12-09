@@ -162,7 +162,8 @@ def scan_one(root, rel, adapter_imports=False):
                 if tree_mods:
                     what = ("imports the Mojo adapter tree (%s): mojo_api/ is imported by nothing outside it"
                             % ", ".join(tree_mods))
-            if what is None and not rel.startswith(CAPI_PREFIX):
+            # (lane mojo-over-c: the Mojo API is an adapter over the C interface and calls the C root's entries in process)
+            if what is None and not rel.startswith(CAPI_PREFIX) and not rel.startswith(MOJO_API_PREFIX):
                 m = FROM_STMT_RE.match(line)
                 capi_mods = [m.group(1)] if m else []
                 if not m:
