@@ -1150,7 +1150,7 @@ def transmat_ (m : GaussianHMM) : IO Value := Runtime.attr m.model "transmat_" 0
 /-- The mean of each state. (Python's `means_`, shape [k,d].) -/
 def means_ (m : GaussianHMM) : IO Value := Runtime.attr m.model "means_" 0
 
-/-- The covariance matrices (diagonal), hmmlearn's (K, D, D) form flattened to K rows of D*D, row-major. (Python's `covars_`, shape [k,q].) -/
+/-- The covariance matrix of each state (diagonal), hmmlearn's (n_components, n_features, n_features) form. (Python's `covars_`, shape [k,d,d].) -/
 def covars_ (m : GaussianHMM) : IO Value := Runtime.attr m.model "covars_" 0
 
 /-- The number of features the model emits. (Python's `n_features`, shape scalar.) -/
@@ -1249,16 +1249,16 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO ParticleFilter := do
 def filter (m : ParticleFilter) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
   let _ ← Runtime.call m.model 1553 "filter" (Option.some X) Option.none Option.none kwargs
 
-/-- Estimate of the log-likelihood of each filter's data (a float in Python for one filter). (Python's `logLt_`, shape [b].) -/
+/-- Estimate of the log-likelihood of each filter's data (a float for one filter). (Python's `logLt_`, shape [s].) -/
 def logLt_ (m : ParticleFilter) : IO Value := Runtime.attr m.model "logLt_" 0
 
-/-- The estimate after each step, one row per filter. (Python's `logLts_`, shape [b,t].) -/
+/-- The estimate after each step, one row per filter ((T,) for one filter). (Python's `logLts_`, shape [s,t].) -/
 def logLts_ (m : ParticleFilter) : IO Value := Runtime.attr m.model "logLts_" 0
 
-/-- Effective sample size of the weights each step's resampling decision used. (Python's `ESSs_`, shape [b,t].) -/
+/-- Effective sample size of the weights each step's resampling decision used ((T,) for one filter). (Python's `ESSs_`, shape [s,t].) -/
 def ESSs_ (m : ParticleFilter) : IO Value := Runtime.attr m.model "ESSs_" 0
 
-/-- 1 where the filter resampled. (Python's `rs_flags_`, shape [b,t].) -/
+/-- 1 where the filter resampled ((T,) for one filter). (Python's `rs_flags_`, shape [s,t].) -/
 def rsFlags_ (m : ParticleFilter) : IO Value := Runtime.attr m.model "rs_flags_" 0
 
 /-- Weighted mean of the state after each step, (n_filters * T) x dx. (Python's `means_`, shape [r,x].) -/
@@ -1270,7 +1270,7 @@ def vars_ (m : ParticleFilter) : IO Value := Runtime.attr m.model "vars_" 0
 /-- The final particles, (n_filters * N) x dx. (Python's `X_`, shape [p,x].) -/
 def X_ (m : ParticleFilter) : IO Value := Runtime.attr m.model "X_" 0
 
-/-- Their log-weights, normalized so that their exponentials sum to one, one row per filter. (Python's `lw_`, shape [b,n].) -/
+/-- Their log-weights, normalized so that their exponentials sum to one, one row per filter ((N,) for one filter). (Python's `lw_`, shape [s,n].) -/
 def lw_ (m : ParticleFilter) : IO Value := Runtime.attr m.model "lw_" 0
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/

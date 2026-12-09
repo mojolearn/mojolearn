@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 435
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 123440929818904556LL
+#define MOJOLEARN_SCHEMA_HASH 11187059676762188LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -47,6 +47,7 @@
 #define MOJOLEARN_NOTICE_CATEGORY_DEPRECATION 5
 #define MOJOLEARN_NOTICE_CATEGORY_COMPLEX 6
 #define MOJOLEARN_NOTICE_CATEGORY_NUMERIC_SPEED 7
+#define MOJOLEARN_NOTICE_CATEGORY_FIT_FAILED 8
 
 #define MOJOLEARN_EST_IVFPQINDEX "IVFPQIndex"
 #define MOJOLEARN_EST_IVFPQINDEX_FAMILY MOJOLEARN_FAMILY_NEIGHBORS
@@ -1835,7 +1836,7 @@
  *   decision_function  MOJOLEARN_OP_DECISION (X:F32[n,d]) -> F32[n,k]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n]) -> F64
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,k]
- *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> F32[n,k]
+ *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], y:F32[n], sample_weight:F32[n]?, *, feature_importances=false) -> F32[n,k]
  *   get_support        MOJOLEARN_OP_PREDICT query 0 () -> (support U8)
  *   get_support_indices MOJOLEARN_OP_PREDICT query 1 () -> (indices I64)
  *   get_feature_names_out names of support_ axis 0 (*, input_features=null) -> RESULT text "names"
@@ -9781,7 +9782,7 @@
  *   startprob_             MOJOLEARN_BLOCK_FAMILY [k] F64
  *   transmat_              MOJOLEARN_BLOCK_FAMILY+1 [k,k] F64
  *   means_                 MOJOLEARN_BLOCK_FAMILY+2 [k,d] F64
- *   covars_                MOJOLEARN_BLOCK_FAMILY+3 [k,q] F64
+ *   covars_                MOJOLEARN_BLOCK_FAMILY+3 [k,d,d] F64
  *   n_features             MOJOLEARN_BLOCK_SCALARS scalar F64
  *   monitor_history_       MOJOLEARN_BLOCK_FAMILY+4 [h] F64
  *   monitor_iter_          MOJOLEARN_BLOCK_SCALARS scalar F64
@@ -9810,14 +9811,14 @@
  * ParticleFilter methods:
  *   filter             MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
  * ParticleFilter attributes:
- *   logLt_                 MOJOLEARN_BLOCK_FAMILY [b] F64
- *   logLts_                MOJOLEARN_BLOCK_FAMILY+1 [b,t] F64
- *   ESSs_                  MOJOLEARN_BLOCK_FAMILY+2 [b,t] F64
- *   rs_flags_              MOJOLEARN_BLOCK_FAMILY+3 [b,t] I64
+ *   logLt_                 MOJOLEARN_BLOCK_FAMILY [s] F64
+ *   logLts_                MOJOLEARN_BLOCK_FAMILY+1 [s,t] F64
+ *   ESSs_                  MOJOLEARN_BLOCK_FAMILY+2 [s,t] F64
+ *   rs_flags_              MOJOLEARN_BLOCK_FAMILY+3 [s,t] I64
  *   means_                 MOJOLEARN_BLOCK_FAMILY+4 [r,x] F64
  *   vars_                  MOJOLEARN_BLOCK_FAMILY+5 [r,x] F64
  *   X_                     MOJOLEARN_BLOCK_FAMILY+6 [p,x] F64
- *   lw_                    MOJOLEARN_BLOCK_FAMILY+7 [b,n] F64
+ *   lw_                    MOJOLEARN_BLOCK_FAMILY+7 [s,n] F64
  */
 
 #define MOJOLEARN_EST_LINEARGAUSS "LinearGauss"

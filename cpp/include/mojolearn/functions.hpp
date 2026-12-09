@@ -31,7 +31,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(502775776291242484LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(11187059676762188LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -2607,6 +2607,47 @@ inline AnyArray recipe(const Input &X = Input(), const Input &y = Input(), const
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+
+
+/// The parameters of verify_check_model (Python's names); a field left unset is not sent: the core's default applies.
+struct verify_check_model_params {
+    /// str, required: The model file an estimator's save wrote.
+    std::optional<Value> path;
+    /// str or None, default None: The rows to answer for: an .npy file, or an .npz file (its array X, else its first). Required unless the file is refused as TAMPERED first.
+    std::optional<Value> inputs;
+    /// str or None, default None: The method to check. Default: predict when the model has it, else transform.
+    std::optional<Value> method;
+    /// str or None, default None: The class the file must hold, for example RandomForestClassifier; a file of another class is refused. Default: the file's own class.
+    std::optional<Value> estimator;
+    /// str or None, default None: The other column's core library by path; None: the CPU column's libmojolearn_core in the directory MOJOLEARN_LIB_DIR names.
+    std::optional<Value> library;
+    /// str or None, default None: The SHA-256 the file's bytes must have (64 hex digits); a file whose bytes differ is reported TAMPERED.
+    std::optional<Value> sha256;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(6);
+        if (path) pack_values.add("path", *path);
+        if (inputs) pack_values.add("inputs", *inputs);
+        if (method) pack_values.add("method", *method);
+        if (estimator) pack_values.add("estimator", *estimator);
+        if (library) pack_values.add("library", *library);
+        if (sha256) pack_values.add("sha256", *sha256);
+        return pack_values;
+    }
+};
+
+/// Check a saved model file on this machine: its bytes are hashed (SHA-256) and, given sha256 (the digest the file had when it was saved, for example the saver's model_sha256()), a file whose bytes differ is reported TAMPERED and nothing runs. Otherwise the file is loaded as its class, the rows of inputs (an .npy file, or an .npz file: its array X, else its first) are answered by method on this library and on the other column's library, and the two answers are compared bit for bit, as check() compares them. Returns the report as JSON text: the model (path, class, file SHA-256, model_sha256), the integrity, the check, the verdict (MATCH, MISMATCH, TAMPERED or NOT COMPARED), the lines the command prints and its exit code.
+/// Python: verify_check_model(path, *, inputs=None, method=None, estimator=None, library=None, sha256=None). Returns the array value (U8 [m]).
+inline AnyArray verify_check_model(const verify_check_model_params &params = verify_check_model_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("verify_check_model");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
     return answer.take(0);
 }
 
@@ -19289,6 +19330,133 @@ inline Outputs multitaper_ftest(const Input &x, const multitaper_ftest_params &p
 }
 
 } // namespace signal
+
+namespace adapters {
+namespace single_cell {
+
+/// The parameters of single_cell_plan (Python's names); a field left unset is not sent: the core's default applies.
+struct single_cell_plan_params {
+    /// str, required: The front-end function, by its namespace and name: 'pp.normalize_total', 'tl.umap', 'gr.spatial_neighbors'.
+    std::optional<Value> function;
+    /// str, required: The call's arguments by their Scanpy names (an argument left out takes the function's default). A value that is not a JSON value is given as {"@object": i, "sparse": whether it is a sparse matrix} and comes back in the plan as given.
+    std::optional<Value> arguments;
+    /// str, required: What the container holds, keyed by its own slot names (single_cell_containers.json): its embeddings slot (obsm / reducedDims: the keys), graphs slot (obsp / colPairs: {key: whether the graph is sparse}), cell columns (obs / colData: {column: whether it is categorical}), feature columns (var / rowData: the names), matrices (layers / assays: the keys), metadata (uns / metadata: {key: the entry's scalar members and those of its dict members, or true}), and modalities (a MuData object's modality names).
+    std::optional<Value> contents;
+    /// str, required: The container's word: 'anndata' (an AnnData object), 'mudata' (a MuData object's own joint slots) or 'sce' (a SingleCellExperiment); it selects the container's slot names, key names and refusal words, never the plan's logic. Another word is refused.
+    std::optional<Value> container;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(4);
+        if (function) pack_values.add("function", *function);
+        if (arguments) pack_values.add("arguments", *arguments);
+        if (contents) pack_values.add("contents", *contents);
+        if (container) pack_values.add("container", *container);
+        return pack_values;
+    }
+};
+
+/// The plan of one call of a single-cell front-end function on a container (an AnnData or MuData object, a SingleCellExperiment), such as 'pp.pca' or 'tl.leiden', as JSON text: the public Mojolearn class or function to run and its method, its keywords, its positional inputs and the method's keywords (each a JSON value, an object the caller passed, or a read of the container: a matrix, an embedding, a graph, the codes of a categorical column, column positions found by name), and the slot and key where each result is written, all in the container's own slot and key names. The arguments use Scanpy's and Squidpy's names and defaults; every default, inherited neighbors parameter, input choice, refusal and output key is decided here.
+/// Python: single_cell_plan(function, arguments, contents, *, container). Returns the array value (U8 [m]).
+inline AnyArray single_cell_plan(const single_cell_plan_params &params = single_cell_plan_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("adapters.single_cell.single_cell_plan");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.take(0);
+}
+
+} // namespace single_cell
+} // namespace adapters
+
+namespace adapters {
+namespace single_cell {
+
+/// The parameters of name_positions (Python's names); a field left unset is not sent: the core's default applies.
+struct name_positions_params {
+    /// list of numbers, required: The index's names, in order (var_names, or a categorical column's categories).
+    std::optional<Value> index;
+    /// list of numbers or None, default None: The names to find (None: the mask's set entries, or every position).
+    std::optional<Value> names;
+    /// str or None, default None: The words of the refusal of a name not in the index: {first} stands for the first such name, {unknown} for the first five (None: 'ValueError: names not in the index: {unknown}').
+    std::optional<Value> missing_text;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(3);
+        if (index) pack_values.add("index", *index);
+        if (names) pack_values.add("names", *names);
+        if (missing_text) pack_values.add("missing_text", *missing_text);
+        return pack_values;
+    }
+};
+
+/// The positions of names in an index, as pandas' Index.get_indexer of a unique index: of each name given, else of the set entries of a 0 / 1 mask over the index, else every position. A name that is not in the index is refused with the words given.
+/// Python: name_positions(index, *, names=None, mask=None, missing_text=None). Returns the array positions (I64 [...]).
+inline AnyArray name_positions(const Input &mask = Input(), const name_positions_params &params = name_positions_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("adapters.single_cell.name_positions");  // found once per process
+    static const char *const names[] = {"mask"};
+    const Input arrays[] = {mask};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace single_cell
+} // namespace adapters
+
+namespace adapters {
+namespace single_cell {
+
+/// The parameters of intersect_names (Python's names); a field left unset is not sent: the core's default applies.
+struct intersect_names_params {
+    /// list of numbers, required: Every list's names, one list after another (each modality's obs_names).
+    std::optional<Value> names;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(1);
+        if (names) pack_values.add("names", *names);
+        return pack_values;
+    }
+};
+
+/// The names common to every list, as muon's pp.intersect_obs finds the cells present in every modality: the first list's names intersected with each next one's (pandas Index.intersection). Returns, for every name of every list in order, whether it is common; each list's first position; and whether each list's length differs from the number of common names.
+/// Python: intersect_names(names, counts). Returns the outputs by name: keep (data), starts (data), subset (data).
+inline Outputs intersect_names(const Input &counts, const intersect_names_params &params = intersect_names_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("adapters.single_cell.intersect_names");  // found once per process
+    static const char *const names[] = {"counts"};
+    const Input arrays[] = {counts};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace single_cell
+} // namespace adapters
+
+namespace adapters {
+namespace single_cell {
+
+/// A (rows, bins) table as the three columns of a long data frame, as Squidpy stores Ripley's statistics: the bins repeated for every row, the row index repeated for every bin, and the values in row order.
+/// Python: long_frame(values, bins). Returns the outputs by name: bins (data), rows (data), values (data).
+inline Outputs long_frame(const Input &values_, const Input &bins, const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("adapters.single_cell.long_frame");  // found once per process
+    static const char *const names[] = {"values", "bins"};
+    const Input arrays[] = {values_, bins};
+    detail::Pack values;
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
+}
+
+} // namespace single_cell
+} // namespace adapters
 
 
 /// The parameters of mannwhitneyu (Python's names); a field left unset is not sent: the core's default applies.

@@ -16249,14 +16249,14 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 `Base.filter!`
 
 # Fitted attributes (`model.name`, or `attribute(model, :name)`)
-- `logLt_` ([b]): Estimate of the log-likelihood of each filter's data (a float in Python for one filter).
-- `logLts_` ([b,t]): The estimate after each step, one row per filter.
-- `ESSs_` ([b,t]): Effective sample size of the weights each step's resampling decision used.
-- `rs_flags_` ([b,t]): 1 where the filter resampled.
+- `logLt_` ([s]): Estimate of the log-likelihood of each filter's data (a float for one filter).
+- `logLts_` ([s,t]): The estimate after each step, one row per filter ((T,) for one filter).
+- `ESSs_` ([s,t]): Effective sample size of the weights each step's resampling decision used ((T,) for one filter).
+- `rs_flags_` ([s,t]): 1 where the filter resampled ((T,) for one filter).
 - `means_` ([r,x]): Weighted mean of the state after each step, (n_filters * T) x dx.
 - `vars_` ([r,x]): Weighted variance of the state after each step, (n_filters * T) x dx.
 - `X_` ([p,x]): The final particles, (n_filters * N) x dx.
-- `lw_` ([b,n]): Their log-weights, normalized so that their exponentials sum to one, one row per filter.
+- `lw_` ([s,n]): Their log-weights, normalized so that their exponentials sum to one, one row per filter ((N,) for one filter).
 """
 const ParticleFilter = Estimator{:ParticleFilter}
 (::Type{Estimator{:ParticleFilter}})(; model = _UNSET, N = _UNSET, resampling = _UNSET, ESSrmin = _UNSET, auxiliary = _UNSET, store_history = _UNSET, verbose = _UNSET, qmc = _UNSET, collect = _UNSET, random_state = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:ParticleFilter}, (model = model, N = N, resampling = resampling, ESSrmin = ESSrmin, auxiliary = auxiliary, store_history = store_history, verbose = verbose, qmc = qmc, collect = collect, random_state = random_state, device = device), kwargs)

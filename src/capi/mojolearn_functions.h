@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 556
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 123440929818904556LL
+#define MOJOLEARN_FUNCTION_COUNT 557
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 11187059676762188LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -997,6 +997,18 @@
  *   value  digest               truthy                 construct default true
  *   value  parameters           ignored                construct default false
  *   value  path                 ignored                construct default null
+ *   output value                data   U8 [m]
+ */
+
+#define MOJOLEARN_FN_VERIFY_CHECK_MODEL "verify_check_model"
+/* verify_check_model: Check a saved model file on this machine: its bytes are hashed (SHA-256) and, given sha256 (the digest the file had when it was saved, for example the saver's model_sha256()), a file whose bytes differ is reported TAMPERED and nothing runs. Otherwise the file is loaded as its class, the rows of inputs (an .npy file, or an .npz file: its array X, else its first) are answered by method on this library and on the other column's library, and the two answers are compared bit for bit, as check() compares them. Returns the report as JSON text: the model (path, class, file SHA-256, model_sha256), the integrity, the check, the verdict (MATCH, MISMATCH, TAMPERED or NOT COMPARED), the lines the command prints and its exit code.
+ *   devices cpu, gpu, modes identical, fast
+ *   value  path                 ignored                construct default null
+ *   value  inputs               ignored                construct default null
+ *   value  method               ignored                construct default null
+ *   value  estimator            ignored                construct default null
+ *   value  library              ignored                construct default null
+ *   value  sha256               ignored                construct default null
  *   output value                data   U8 [m]
  */
 

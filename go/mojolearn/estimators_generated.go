@@ -532,7 +532,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 502775776291242484
+const schemaHash int64 = 11187059676762188
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -11242,13 +11242,18 @@ func (e *RFE) Transform(x Array, opts ...CallOption) (*Matrix[float32], error) {
 
 var rFEFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 
-// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// FitTransform fits the model on X and y and returns the output of transform for its rows, in the same call (the Python method fit_transform). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: RFEFitTransformFeatureImportances. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call. Keyword(name, v) passes a fit keyword of the estimator given as estimator (Python's **fit_params): the core forwards it and refuses an unknown name in that estimator's words.
 func (e *RFE) FitTransform(x, y Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().fit(rFEFitTransformMethod, x, y, opts)
 	if err != nil {
 		return nil, err
 	}
 	return out.(*Matrix[float32]), nil
+}
+
+// RFEFitTransformFeatureImportances sets feature_importances: A forest estimator's request to compute `feature_importances_` in the final fit. Default: False.
+func RFEFitTransformFeatureImportances(v bool) CallOption {
+	return Keyword("feature_importances", Bool(v))
 }
 
 var rFEGetSupportMethod = &methodInfo{name: "get_support", op: opPredict, fitOutput: 0, query: 0, takesY: false, noX: true, result: true}
@@ -66290,9 +66295,9 @@ func (e *GaussianHMM) Means() (*Matrix[float64], error) {
 	return attributeAs[float64](e.base(), "means_")
 }
 
-// Covars returns the fitted attribute covars_: The covariance matrices (diagonal), hmmlearn's (K, D, D) form flattened to K rows of D*D, row-major.
-func (e *GaussianHMM) Covars() (*Matrix[float64], error) {
-	return attributeAs[float64](e.base(), "covars_")
+// Covars returns the fitted attribute covars_: The covariance matrix of each state (diagonal), hmmlearn's (n_components, n_features, n_features) form.
+func (e *GaussianHMM) Covars() (*Tensor[float64], error) {
+	return attributeTensor[float64](e.base(), "covars_")
 }
 
 // NFeatures returns the fitted attribute n_features: The number of features the model emits.
@@ -66461,22 +66466,22 @@ func (e *ParticleFilter) Filter(x Array, opts ...CallOption) error {
 	return err
 }
 
-// LogLt returns the fitted attribute logLt_: Estimate of the log-likelihood of each filter's data (a float in Python for one filter).
+// LogLt returns the fitted attribute logLt_: Estimate of the log-likelihood of each filter's data (a float for one filter).
 func (e *ParticleFilter) LogLt() ([]float64, error) {
 	return attributeVector[float64](e.base(), "logLt_")
 }
 
-// LogLts returns the fitted attribute logLts_: The estimate after each step, one row per filter.
+// LogLts returns the fitted attribute logLts_: The estimate after each step, one row per filter ((T,) for one filter).
 func (e *ParticleFilter) LogLts() (*Matrix[float64], error) {
 	return attributeAs[float64](e.base(), "logLts_")
 }
 
-// ESSs returns the fitted attribute ESSs_: Effective sample size of the weights each step's resampling decision used.
+// ESSs returns the fitted attribute ESSs_: Effective sample size of the weights each step's resampling decision used ((T,) for one filter).
 func (e *ParticleFilter) ESSs() (*Matrix[float64], error) {
 	return attributeAs[float64](e.base(), "ESSs_")
 }
 
-// RsFlags returns the fitted attribute rs_flags_: 1 where the filter resampled.
+// RsFlags returns the fitted attribute rs_flags_: 1 where the filter resampled ((T,) for one filter).
 func (e *ParticleFilter) RsFlags() (*Matrix[int64], error) {
 	return attributeAs[int64](e.base(), "rs_flags_")
 }
@@ -66496,7 +66501,7 @@ func (e *ParticleFilter) X() (*Matrix[float64], error) {
 	return attributeAs[float64](e.base(), "X_")
 }
 
-// Lw returns the fitted attribute lw_: Their log-weights, normalized so that their exponentials sum to one, one row per filter.
+// Lw returns the fitted attribute lw_: Their log-weights, normalized so that their exponentials sum to one, one row per filter ((N,) for one filter).
 func (e *ParticleFilter) Lw() (*Matrix[float64], error) {
 	return attributeAs[float64](e.base(), "lw_")
 }

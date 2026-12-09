@@ -2620,9 +2620,9 @@ def score (m : RFE) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Va
 def transform (m : RFE) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 222 "transform" (Option.some X) Option.none Option.none kwargs
 
-/-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
-def fitTransform (m : RFE) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 223 "fit_transform" (Option.some X) (Option.some y) sampleWeight kwargs
+/-- Fit the model as `fit` does and return the transformed training rows from the same call. Other `kwargs` are the fit keywords of the estimator given as `estimator`. -/
+def fitTransform (m : RFE) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (featureImportances : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 223 "fit_transform" (Option.some X) (Option.some y) sampleWeight (Runtime.given #[("feature_importances", featureImportances)] kwargs)
 
 /-- Python's `RFE.get_support`: the core runs it and returns its output. -/
 def getSupport (m : RFE) (kwargs : Kwargs := #[]) : IO Value :=

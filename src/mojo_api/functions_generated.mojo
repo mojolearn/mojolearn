@@ -166,6 +166,8 @@ comptime FN_QINI_AUC_SCORE = "qini_auc_score"
 comptime FN_CHECK = "check"
 #: Describe how a model is made, as a recipe that verify fits from scratch on every device and compares bit for bit: the estimator's class and parameters (random_state as the recipe's seed), the fit keywords, the data (a built-in generator, or X, y and X_test written beside path as an .npz named by its SHA-256) and what to compare (the fitted digest, the parameters, the predictions on stated rows, the score). Writes the recipe to path when given; returns it as JSON text.
 comptime FN_RECIPE = "recipe"
+#: Check a saved model file on this machine: its bytes are hashed (SHA-256) and, given sha256 (the digest the file had when it was saved, for example the saver's model_sha256()), a file whose bytes differ is reported TAMPERED and nothing runs. Otherwise the file is loaded as its class, the rows of inputs (an .npy file, or an .npz file: its array X, else its first) are answered by method on this library and on the other column's library, and the two answers are compared bit for bit, as check() compares them. Returns the report as JSON text: the model (path, class, file SHA-256, model_sha256), the integrity, the check, the verdict (MATCH, MISMATCH, TAMPERED or NOT COMPARED), the lines the command prints and its exit code.
+comptime FN_VERIFY_CHECK_MODEL = "verify_check_model"
 #: Read SMILES strings into a batched molecular graph (the organic subset and bracket atoms; RDKit's bond type numbers).
 comptime FN_CHEM_READ_SMILES = "chem.read_smiles"
 #: Morgan (ECFP-style circular) fingerprints: packed bits, or the counts per bit with count=True.
@@ -1115,6 +1117,14 @@ comptime FN_SIGNAL_LOMBSCARGLE_FALSE_ALARM_PROBABILITY = "signal.lombscargle_fal
 comptime FN_SIGNAL_PSD_ARRAY_MULTITAPER = "signal.psd_array_multitaper"
 #: Thomson's harmonic F-test for line components (sinusoids in coloured noise) from the multitaper spectra, with psd_array_multitaper's tapers and frequency range: at each frequency the F statistic (2 and 2K-2 degrees of freedom; large values mark a line) and the line's complex amplitude as (real, imaginary). Example: fstat, amp, freqs = multitaper_ftest(x, 1000.0, bandwidth=4.0).
 comptime FN_SIGNAL_MULTITAPER_FTEST = "signal.multitaper_ftest"
+#: The plan of one call of a single-cell front-end function on a container (an AnnData or MuData object, a SingleCellExperiment), such as 'pp.pca' or 'tl.leiden', as JSON text: the public Mojolearn class or function to run and its method, its keywords, its positional inputs and the method's keywords (each a JSON value, an object the caller passed, or a read of the container: a matrix, an embedding, a graph, the codes of a categorical column, column positions found by name), and the slot and key where each result is written, all in the container's own slot and key names. The arguments use Scanpy's and Squidpy's names and defaults; every default, inherited neighbors parameter, input choice, refusal and output key is decided here.
+comptime FN_ADAPTERS_SINGLE_CELL_SINGLE_CELL_PLAN = "adapters.single_cell.single_cell_plan"
+#: The positions of names in an index, as pandas' Index.get_indexer of a unique index: of each name given, else of the set entries of a 0 / 1 mask over the index, else every position. A name that is not in the index is refused with the words given.
+comptime FN_ADAPTERS_SINGLE_CELL_NAME_POSITIONS = "adapters.single_cell.name_positions"
+#: The names common to every list, as muon's pp.intersect_obs finds the cells present in every modality: the first list's names intersected with each next one's (pandas Index.intersection). Returns, for every name of every list in order, whether it is common; each list's first position; and whether each list's length differs from the number of common names.
+comptime FN_ADAPTERS_SINGLE_CELL_INTERSECT_NAMES = "adapters.single_cell.intersect_names"
+#: A (rows, bins) table as the three columns of a long data frame, as Squidpy stores Ripley's statistics: the bins repeated for every row, the row index repeated for every bin, and the values in row order.
+comptime FN_ADAPTERS_SINGLE_CELL_LONG_FRAME = "adapters.single_cell.long_frame"
 #: Mann-Whitney U rank test of two independent samples (scipy.stats.mannwhitneyu); statistic float32, p-value float64.
 comptime FN_MANNWHITNEYU = "mannwhitneyu"
 #: Wilcoxon rank-sum statistic of two samples (scipy.stats.ranksums); statistic float32, p-value float64.

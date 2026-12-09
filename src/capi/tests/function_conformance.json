@@ -1,6 +1,6 @@
 {
   "generated": "tools/ops/gen_function_schema.py from core/schema/functions/*.json and capi/tests/function_conformance_<lane>.json; do not edit",
-  "schema_hash": 123440929818904556,
+  "schema_hash": 11187059676762188,
   "case_elements_max": 4096,
   "functions": [
     {
@@ -7330,6 +7330,25 @@
         "text": "TypeError: recipe: model is a Mojolearn estimator (a state handle of this library)"
       },
       "unknown_keyword": "TypeError: recipe() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "value"
+      ],
+      "twice": false
+    },
+    {
+      "function": "verify_check_model",
+      "verify_none": "It reads a saved model file and an inputs file and compares two libraries, which a function conformance case cannot state; the native check checks/native_tests/verify_check_model_check.mojo drives its integrity step on an intact and a tampered file.",
+      "source": null,
+      "cases": [],
+      "owes_case": true,
+      "refusal": {
+        "param": "path",
+        "kind": "None",
+        "value": null,
+        "stage": "construct",
+        "text": "TypeError: verify_check_model: path is the path of a saved model (str)"
+      },
+      "unknown_keyword": "TypeError: verify_check_model() got an unexpected keyword argument 'bogus'",
       "data_outputs": [
         "value"
       ],

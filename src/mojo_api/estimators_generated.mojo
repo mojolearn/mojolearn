@@ -924,7 +924,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 502775776291242484
+comptime MOJO_API_SCHEMA_HASH = 11187059676762188
 
 #: The Mojolearn version these structs were generated with (the manifest's package_version).
 comptime MOJO_API_PACKAGE_VERSION = "0.9.1"
@@ -8402,14 +8402,14 @@ struct RFE(Movable):
         return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
 
     def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
-        """`fit_transform`: X, y -> F32[n,k]."""
+        """`fit_transform`: X, y -> F32[n,k]. fit_params_keys / fit_params_values: the fit keywords of the estimator given as estimator."""
         var size = self.member.fit_outputs(MEMBER_OP_TRANSFORM, rows, cols, 1)
         var out = List[Float32](unsafe_uninit_length=size[0] * size[1])
         self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F32))
         return out^
 
     def fit_transform(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> List[Float32]:
-        """`fit_transform`: X, y, sample_weight -> F32[n,k]."""
+        """`fit_transform`: X, y, sample_weight -> F32[n,k]. fit_params_keys / fit_params_values: the fit keywords of the estimator given as estimator."""
         var size = self.member.fit_outputs(MEMBER_OP_TRANSFORM, rows, cols, 1)
         var out = List[Float32](unsafe_uninit_length=size[0] * size[1])
         self.member.fit_output(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, MEMBER_OP_TRANSFORM, out_matrix(out, size[0], size[1], MEMBER_F32))
@@ -46749,7 +46749,7 @@ struct GaussianHMM(Movable):
         return self.member.attribute_f64(String("means_"))
 
     def covars_(self) raises -> List[Float64]:
-        """The covariance matrices (diagonal), hmmlearn's (K, D, D) form flattened to K rows of D*D, row-major (shape [k,q], F64)."""
+        """The covariance matrix of each state (diagonal), hmmlearn's (n_components, n_features, n_features) form (shape [k,d,d], F64)."""
         return self.member.attribute_f64(String("covars_"))
 
     def n_features(self) raises -> Int:
@@ -46843,19 +46843,19 @@ struct ParticleFilter(Movable):
         self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
 
     def logLt_(self) raises -> List[Float64]:
-        """Estimate of the log-likelihood of each filter's data (a float in Python for one filter) (shape [b], F64)."""
+        """Estimate of the log-likelihood of each filter's data (a float for one filter) (shape [s], F64)."""
         return self.member.attribute_f64(String("logLt_"))
 
     def logLts_(self) raises -> List[Float64]:
-        """The estimate after each step, one row per filter (shape [b,t], F64)."""
+        """The estimate after each step, one row per filter ((T,) for one filter) (shape [s,t], F64)."""
         return self.member.attribute_f64(String("logLts_"))
 
     def ESSs_(self) raises -> List[Float64]:
-        """Effective sample size of the weights each step's resampling decision used (shape [b,t], F64)."""
+        """Effective sample size of the weights each step's resampling decision used ((T,) for one filter) (shape [s,t], F64)."""
         return self.member.attribute_f64(String("ESSs_"))
 
     def rs_flags_(self) raises -> List[Float64]:
-        """1 where the filter resampled (shape [b,t], I64)."""
+        """1 where the filter resampled ((T,) for one filter) (shape [s,t], I64)."""
         return self.member.attribute_as_f64(String("rs_flags_"))
 
     def means_(self) raises -> List[Float64]:
@@ -46871,7 +46871,7 @@ struct ParticleFilter(Movable):
         return self.member.attribute_f64(String("X_"))
 
     def lw_(self) raises -> List[Float64]:
-        """Their log-weights, normalized so that their exponentials sum to one, one row per filter (shape [b,n], F64)."""
+        """Their log-weights, normalized so that their exponentials sum to one, one row per filter ((N,) for one filter) (shape [s,n], F64)."""
         return self.member.attribute_f64(String("lw_"))
 
     def clone(self) raises -> Self:

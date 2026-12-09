@@ -2508,6 +2508,70 @@ func RecipePathNone() Option {
 	return With("path", None())
 }
 
+var fnVerifyCheckModel = &function{path: "verify_check_model"}
+
+// VerifyCheckModel is verify_check_model: Check a saved model file on this machine: its bytes are hashed (SHA-256) and, given sha256 (the digest the file had when it was saved, for example the saver's model_sha256()), a file whose bytes differ is reported TAMPERED and nothing runs. Otherwise the file is loaded as its class, the rows of inputs (an .npy file, or an .npz file: its array X, else its first) are answered by method on this library and on the other column's library, and the two answers are compared bit for bit, as check() compares them. Returns the report as JSON text: the model (path, class, file SHA-256, model_sha256), the integrity, the check, the verdict (MATCH, MISMATCH, TAMPERED or NOT COMPARED), the lines the command prints and its exit code.
+// Its options: VerifyCheckModelPath, VerifyCheckModelInputs, VerifyCheckModelMethod, VerifyCheckModelEstimator, VerifyCheckModelLibrary, VerifyCheckModelSha256.
+// It returns the function's outputs by name: value (data).
+func VerifyCheckModel(opts ...Option) (Outputs, error) {
+	return fnVerifyCheckModel.call(nil, opts)
+}
+
+// VerifyCheckModelPath sets path: The model file an estimator's save wrote. Required.
+func VerifyCheckModelPath(v string) Option {
+	return With("path", Str(v))
+}
+
+// VerifyCheckModelInputs sets inputs: The rows to answer for: an .npy file, or an .npz file (its array X, else its first). Required unless the file is refused as TAMPERED first. Default: None.
+func VerifyCheckModelInputs(v string) Option {
+	return With("inputs", Str(v))
+}
+
+// VerifyCheckModelInputsNone sets inputs to None.
+func VerifyCheckModelInputsNone() Option {
+	return With("inputs", None())
+}
+
+// VerifyCheckModelMethod sets method: The method to check. Default: predict when the model has it, else transform. Default: None.
+func VerifyCheckModelMethod(v string) Option {
+	return With("method", Str(v))
+}
+
+// VerifyCheckModelMethodNone sets method to None.
+func VerifyCheckModelMethodNone() Option {
+	return With("method", None())
+}
+
+// VerifyCheckModelEstimator sets estimator: The class the file must hold, for example RandomForestClassifier; a file of another class is refused. Default: the file's own class. Default: None.
+func VerifyCheckModelEstimator(v string) Option {
+	return With("estimator", Str(v))
+}
+
+// VerifyCheckModelEstimatorNone sets estimator to None.
+func VerifyCheckModelEstimatorNone() Option {
+	return With("estimator", None())
+}
+
+// VerifyCheckModelLibrary sets library: The other column's core library by path; None: the CPU column's libmojolearn_core in the directory MOJOLEARN_LIB_DIR names. Default: None.
+func VerifyCheckModelLibrary(v string) Option {
+	return With("library", Str(v))
+}
+
+// VerifyCheckModelLibraryNone sets library to None.
+func VerifyCheckModelLibraryNone() Option {
+	return With("library", None())
+}
+
+// VerifyCheckModelSha256 sets sha256: The SHA-256 the file's bytes must have (64 hex digits); a file whose bytes differ is reported TAMPERED. Default: None.
+func VerifyCheckModelSha256(v string) Option {
+	return With("sha256", Str(v))
+}
+
+// VerifyCheckModelSha256None sets sha256 to None.
+func VerifyCheckModelSha256None() Option {
+	return With("sha256", None())
+}
+
 var fnChemReadSmiles = &function{path: "chem.read_smiles"}
 
 // ChemReadSmiles is chem.read_smiles: Read SMILES strings into a batched molecular graph (the organic subset and bracket atoms; RDKit's bond type numbers).
@@ -19924,6 +19988,94 @@ func SignalMultitaperFtestLowBias(v bool) Option {
 // SignalMultitaperFtestRemoveDc sets remove_dc: Subtract each signal's mean first. Default: True.
 func SignalMultitaperFtestRemoveDc(v bool) Option {
 	return With("remove_dc", Bool(v))
+}
+
+var fnAdaptersSingleCellSingleCellPlan = &function{path: "adapters.single_cell.single_cell_plan"}
+
+// AdaptersSingleCellSingleCellPlan is adapters.single_cell.single_cell_plan: The plan of one call of a single-cell front-end function on a container (an AnnData or MuData object, a SingleCellExperiment), such as 'pp.pca' or 'tl.leiden', as JSON text: the public Mojolearn class or function to run and its method, its keywords, its positional inputs and the method's keywords (each a JSON value, an object the caller passed, or a read of the container: a matrix, an embedding, a graph, the codes of a categorical column, column positions found by name), and the slot and key where each result is written, all in the container's own slot and key names. The arguments use Scanpy's and Squidpy's names and defaults; every default, inherited neighbors parameter, input choice, refusal and output key is decided here.
+// Its options: AdaptersSingleCellSingleCellPlanFunction, AdaptersSingleCellSingleCellPlanArguments, AdaptersSingleCellSingleCellPlanContents, AdaptersSingleCellSingleCellPlanContainer.
+// It returns the function's outputs by name: value (data).
+func AdaptersSingleCellSingleCellPlan(opts ...Option) (Outputs, error) {
+	return fnAdaptersSingleCellSingleCellPlan.call(nil, opts)
+}
+
+// AdaptersSingleCellSingleCellPlanFunction sets function: The front-end function, by its namespace and name: 'pp.normalize_total', 'tl.umap', 'gr.spatial_neighbors'. Required.
+func AdaptersSingleCellSingleCellPlanFunction(v string) Option {
+	return With("function", Str(v))
+}
+
+// AdaptersSingleCellSingleCellPlanArguments sets arguments: The call's arguments by their Scanpy names (an argument left out takes the function's default). A value that is not a JSON value is given as {"@object": i, "sparse": whether it is a sparse matrix} and comes back in the plan as given. Required.
+func AdaptersSingleCellSingleCellPlanArguments(v string) Option {
+	return With("arguments", Str(v))
+}
+
+// AdaptersSingleCellSingleCellPlanContents sets contents: What the container holds, keyed by its own slot names (single_cell_containers.json): its embeddings slot (obsm / reducedDims: the keys), graphs slot (obsp / colPairs: {key: whether the graph is sparse}), cell columns (obs / colData: {column: whether it is categorical}), feature columns (var / rowData: the names), matrices (layers / assays: the keys), metadata (uns / metadata: {key: the entry's scalar members and those of its dict members, or true}), and modalities (a MuData object's modality names). Required.
+func AdaptersSingleCellSingleCellPlanContents(v string) Option {
+	return With("contents", Str(v))
+}
+
+// AdaptersSingleCellSingleCellPlanContainer sets container: The container's word: 'anndata' (an AnnData object), 'mudata' (a MuData object's own joint slots) or 'sce' (a SingleCellExperiment); it selects the container's slot names, key names and refusal words, never the plan's logic. Another word is refused. Required.
+func AdaptersSingleCellSingleCellPlanContainer(v string) Option {
+	return With("container", Str(v))
+}
+
+var fnAdaptersSingleCellNamePositions = &function{path: "adapters.single_cell.name_positions"}
+
+// AdaptersSingleCellNamePositions is adapters.single_cell.name_positions: The positions of names in an index, as pandas' Index.get_indexer of a unique index: of each name given, else of the set entries of a 0 / 1 mask over the index, else every position. A name that is not in the index is refused with the words given.
+// Its arrays: mask (U8, nil: not given).
+// Its options: AdaptersSingleCellNamePositionsIndex, AdaptersSingleCellNamePositionsNames, AdaptersSingleCellNamePositionsMissingText.
+// It returns the function's outputs by name: positions (data).
+func AdaptersSingleCellNamePositions(mask Array, opts ...Option) (Outputs, error) {
+	return fnAdaptersSingleCellNamePositions.call([]fnArray{{"mask", mask, rankAsGiven}}, opts)
+}
+
+// AdaptersSingleCellNamePositionsIndex sets index: The index's names, in order (var_names, or a categorical column's categories). Required.
+func AdaptersSingleCellNamePositionsIndex(v ...float64) Option {
+	return With("index", Numbers(v...))
+}
+
+// AdaptersSingleCellNamePositionsNames sets names: The names to find (None: the mask's set entries, or every position). Default: None.
+func AdaptersSingleCellNamePositionsNames(v ...float64) Option {
+	return With("names", Numbers(v...))
+}
+
+// AdaptersSingleCellNamePositionsNamesNone sets names to None.
+func AdaptersSingleCellNamePositionsNamesNone() Option {
+	return With("names", None())
+}
+
+// AdaptersSingleCellNamePositionsMissingText sets missing_text: The words of the refusal of a name not in the index: {first} stands for the first such name, {unknown} for the first five (None: 'ValueError: names not in the index: {unknown}'). Default: None.
+func AdaptersSingleCellNamePositionsMissingText(v string) Option {
+	return With("missing_text", Str(v))
+}
+
+// AdaptersSingleCellNamePositionsMissingTextNone sets missing_text to None.
+func AdaptersSingleCellNamePositionsMissingTextNone() Option {
+	return With("missing_text", None())
+}
+
+var fnAdaptersSingleCellIntersectNames = &function{path: "adapters.single_cell.intersect_names"}
+
+// AdaptersSingleCellIntersectNames is adapters.single_cell.intersect_names: The names common to every list, as muon's pp.intersect_obs finds the cells present in every modality: the first list's names intersected with each next one's (pandas Index.intersection). Returns, for every name of every list in order, whether it is common; each list's first position; and whether each list's length differs from the number of common names.
+// Its arrays: counts (I64).
+// Its options: AdaptersSingleCellIntersectNamesNames.
+// It returns the function's outputs by name: keep (data), starts (data), subset (data).
+func AdaptersSingleCellIntersectNames(counts Array, opts ...Option) (Outputs, error) {
+	return fnAdaptersSingleCellIntersectNames.call([]fnArray{{"counts", counts, rankAsGiven}}, opts)
+}
+
+// AdaptersSingleCellIntersectNamesNames sets names: Every list's names, one list after another (each modality's obs_names). Required.
+func AdaptersSingleCellIntersectNamesNames(v ...float64) Option {
+	return With("names", Numbers(v...))
+}
+
+var fnAdaptersSingleCellLongFrame = &function{path: "adapters.single_cell.long_frame"}
+
+// AdaptersSingleCellLongFrame is adapters.single_cell.long_frame: A (rows, bins) table as the three columns of a long data frame, as Squidpy stores Ripley's statistics: the bins repeated for every row, the row index repeated for every bin, and the values in row order.
+// Its arrays: values (F32/F64); bins (F32/F64).
+// It returns the function's outputs by name: bins (data), rows (data), values (data).
+func AdaptersSingleCellLongFrame(values Array, bins Array, opts ...Option) (Outputs, error) {
+	return fnAdaptersSingleCellLongFrame.call([]fnArray{{"values", values, rankAsGiven}, {"bins", bins, rankAsGiven}}, opts)
 }
 
 var fnMannwhitneyu = &function{path: "mannwhitneyu"}

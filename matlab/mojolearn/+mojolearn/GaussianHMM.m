@@ -33,7 +33,7 @@ classdef GaussianHMM < mojolearn.Model
         startprob_  % The start probabilities.
         transmat_  % Row i is the distribution of the next state after state i.
         means_  % The mean of each state.
-        covars_  % The covariance matrices (diagonal), hmmlearn's (K, D, D) form flattened to K rows of D*D, row-major.
+        covars_  % The covariance matrix of each state (diagonal), hmmlearn's (n_components, n_features, n_features) form.
         n_features  % The number of features the model emits.
         monitor_history_  % ConvergenceMonitor.history: the log-likelihoods of the last two iterations (two or fewer).
         monitor_iter_  % ConvergenceMonitor.iter: iterations made.

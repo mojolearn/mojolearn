@@ -23,7 +23,7 @@ from core.split_verify import verify_ask_at
 from core.split_verify import verify_serve, verify_serve_refused
 
 #: the lanes of this table (the front's index numbers them 0 .. count - 1 here)
-comptime VERIFY_FORMATS_LANE_COUNT = 1
+comptime VERIFY_FORMATS_LANE_COUNT = 11
 
 
 def _f64(values: List[Float64]) -> List[Float64]:
@@ -89,17 +89,169 @@ def _lane_0() raises -> VerifyLane:
     return lane^
 
 
+def _lane_1() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.extras-single-cell-plan.pca"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("adapters.single_cell.single_cell_plan")
+    lane.tamper_value = String("arguments")
+    lane.keys.append(String("function"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("pp.pca")))
+    lane.keys.append(String("arguments"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{\"n_comps\": 30, \"svd_solver\": \"arpack\", \"random_state\": 0, \"layer\": null, \"key_added\": null, \"copy\": false}")))
+    lane.keys.append(String("contents"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{\"obsm\": [], \"obsp\": {}, \"obs\": {}, \"var\": [], \"layers\": [], \"uns\": {}}")))
+    lane.keys.append(String("container"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("anndata")))
+    return lane^
+
+
+def _lane_2() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.extras-single-cell-plan.umap-inherit"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("adapters.single_cell.single_cell_plan")
+    lane.tamper_value = String("contents")
+    lane.keys.append(String("function"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("tl.umap")))
+    lane.keys.append(String("arguments"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{\"min_dist\": 0.5, \"init_pos\": \"pca\", \"random_state\": 0, \"copy\": false}")))
+    lane.keys.append(String("contents"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{\"obsm\": [\"X_pca\"], \"obsp\": {\"connectivities\": true, \"distances\": true}, \"obs\": {}, \"var\": [], \"layers\": [], \"uns\": {\"neighbors\": {\"connectivities_key\": \"connectivities\", \"distances_key\": \"distances\", \"params\": {\"n_neighbors\": 15, \"method\": \"exact\", \"random_state\": 0, \"metric\": \"euclidean\"}}}}")))
+    lane.keys.append(String("container"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("anndata")))
+    return lane^
+
+
+def _lane_3() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.extras-single-cell-plan.spatial-neighbors"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("adapters.single_cell.single_cell_plan")
+    lane.tamper_value = String("arguments")
+    lane.keys.append(String("function"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("gr.spatial_neighbors")))
+    lane.keys.append(String("arguments"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{\"n_neighs\": 6, \"n_rings\": 2, \"key_added\": \"spatial\", \"copy\": false}")))
+    lane.keys.append(String("contents"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{\"obsm\": [\"spatial\"], \"obsp\": {}, \"obs\": {}, \"var\": [], \"layers\": [], \"uns\": {\"spatial\": true}}")))
+    lane.keys.append(String("container"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("anndata")))
+    return lane^
+
+
+def _lane_4() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.extras-single-cell-plan.rank-genes"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("adapters.single_cell.single_cell_plan")
+    lane.tamper_value = String("arguments")
+    lane.keys.append(String("function"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("tl.rank_genes_groups")))
+    lane.keys.append(String("arguments"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{\"groups\": [\"0\", \"2\"], \"groupby\": \"leiden\", \"reference\": \"1\", \"n_genes\": 20, \"copy\": false}")))
+    lane.keys.append(String("contents"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{\"obsm\": [], \"obsp\": {}, \"obs\": {\"leiden\": true}, \"var\": [], \"layers\": [], \"uns\": {}}")))
+    lane.keys.append(String("container"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("anndata")))
+    return lane^
+
+
+def _lane_5() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.extras-single-cell-plan.mudata-joint"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("adapters.single_cell.single_cell_plan")
+    lane.tamper_value = String("arguments")
+    lane.keys.append(String("function"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("tl.umap")))
+    lane.keys.append(String("arguments"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{\"n_components\": 3, \"random_state\": 0, \"copy\": false}")))
+    lane.keys.append(String("contents"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{\"obsm\": [\"X_wnn\"], \"obsp\": {}, \"obs\": {}, \"var\": [], \"layers\": [], \"uns\": {\"neighbors\": {\"params\": {\"use_rep\": \"X_wnn\"}}}, \"modalities\": [\"rna\", \"prot\"]}")))
+    lane.keys.append(String("container"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("mudata")))
+    return lane^
+
+
+def _lane_6() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.extras-single-cell-plan.sce-umap"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("adapters.single_cell.single_cell_plan")
+    lane.tamper_value = String("contents")
+    lane.keys.append(String("function"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("tl.umap")))
+    lane.keys.append(String("arguments"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{\"min_dist\": 0.5, \"init_pos\": \"pca\", \"random_state\": 0, \"copy\": false}")))
+    lane.keys.append(String("contents"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{\"reducedDims\": [\"PCA\"], \"colPairs\": {\"connectivities\": true, \"distances\": true}, \"colData\": {}, \"rowData\": [], \"assays\": [\"counts\", \"logcounts\"], \"metadata\": {\"neighbors\": {\"connectivities_key\": \"connectivities\", \"distances_key\": \"distances\", \"params\": {\"n_neighbors\": 15, \"method\": \"exact\", \"random_state\": 0, \"metric\": \"euclidean\"}}}}")))
+    lane.keys.append(String("container"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("sce")))
+    return lane^
+
+
+def _lane_7() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.extras-single-cell-plan.sce-pca"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("adapters.single_cell.single_cell_plan")
+    lane.tamper_value = String("arguments")
+    lane.keys.append(String("function"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("pp.pca")))
+    lane.keys.append(String("arguments"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{\"n_comps\": 20, \"random_state\": 0, \"layer\": null, \"key_added\": null, \"copy\": false}")))
+    lane.keys.append(String("contents"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("{\"reducedDims\": [], \"colPairs\": {}, \"colData\": {}, \"rowData\": [], \"assays\": [\"counts\", \"logcounts\"], \"metadata\": {}}")))
+    lane.keys.append(String("container"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("sce")))
+    return lane^
+
+
+def _lane_8() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.extras-name-positions.mask"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("adapters.single_cell.name_positions")
+    lane.keys.append(String("index"))
+    lane.values.append(_texts_value(_texts([String("g1"), String("g2"), String("g3"), String("g4"), String("g5")])))
+    lane.arrays.append(VerifyArray(String("mask"), 4, _shape([Int64(5)]), verify_hex_bytes(String("0001000101"))))
+    return lane^
+
+
+def _lane_9() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.extras-intersect-names.three"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("adapters.single_cell.intersect_names")
+    lane.tamper_value = String("names")
+    lane.keys.append(String("names"))
+    lane.values.append(_texts_value(_texts([String("a1"), String("c2"), String("c3"), String("a1"), String("c3"), String("a1"), String("c9"), String("a1"), String("c3"), String("c2")])))
+    lane.arrays.append(VerifyArray(String("counts"), 3, _shape([Int64(3)]), verify_hex_bytes(String("040000000000000003000000000000000300000000000000"))))
+    return lane^
+
+
+def _lane_10() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.extras-long-frame.ripley"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("adapters.single_cell.long_frame")
+    lane.arrays.append(VerifyArray(String("values"), 1, _shape([Int64(3), Int64(4)]), verify_hex_bytes(String("000000000000e03f000000000000f83f00000000000004400000000000000c40000000000000d03f000000000000e83f000000000000f43f000000000000fc3f000000000000104000000000000008400000000000000040000000000000f03f"))))
+    lane.arrays.append(VerifyArray(String("bins"), 1, _shape([Int64(4)]), verify_hex_bytes(String("0000000000000000000000000000244000000000000034400000000000003e40"))))
+    return lane^
+
+
 def _lanes_0(at: Int) raises -> VerifyLane:
     if at == 0:
         return _lane_0()
+    if at == 1:
+        return _lane_1()
+    if at == 2:
+        return _lane_2()
+    if at == 3:
+        return _lane_3()
+    if at == 4:
+        return _lane_4()
+    if at == 5:
+        return _lane_5()
+    if at == 6:
+        return _lane_6()
+    if at == 7:
+        return _lane_7()
+    if at == 8:
+        return _lane_8()
+    if at == 9:
+        return _lane_9()
+    if at == 10:
+        return _lane_10()
     raise Error("RuntimeError: mojolearn core verify: no lane " + String(at) + " in the formats table")
 
 
 def verify_formats_lane(at: Int) raises -> VerifyLane:
     """Lane `at` of this table with its inputs (its reference is the front's), built fresh (its own lists)."""
-    if at >= 0 and at < 1:
+    if at >= 0 and at < 11:
         return _lanes_0(at)
-    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 1 lanes of the formats table")
+    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 11 lanes of the formats table")
 
 
 def verify_formats_answer(aa: Int, na: Int) raises:

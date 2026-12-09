@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 15,
-  "schema_hash": 123440929818904556,
+  "schema_hash": 11187059676762188,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -370,11 +370,7 @@
           "as": "I64"
         }
       ],
-      "modules": [
-        "knn_graph",
-        "neighbors_graph",
-        "refine"
-      ],
+      "modules": [],
       "model_file": true,
       "model_format": "mojolearn-ivf-pq-1"
     },
@@ -624,11 +620,7 @@
           "as": "I64"
         }
       ],
-      "modules": [
-        "knn_graph",
-        "neighbors_graph",
-        "refine"
-      ],
+      "modules": [],
       "model_file": true,
       "model_format": "mojolearn-ivf-sq-1"
     },
@@ -878,11 +870,7 @@
           "as": "I64"
         }
       ],
-      "modules": [
-        "knn_graph",
-        "neighbors_graph",
-        "refine"
-      ],
+      "modules": [],
       "model_file": true,
       "model_format": "mojolearn-ivf-rabitq-1"
     },
@@ -1110,11 +1098,7 @@
           "as": "I64"
         }
       ],
-      "modules": [
-        "knn_graph",
-        "neighbors_graph",
-        "refine"
-      ],
+      "modules": [],
       "model_file": true,
       "model_format": "mojolearn-cagra-2"
     },
@@ -3790,7 +3774,8 @@
           ],
           "keyword_only": false,
           "stage": "fit",
-          "doc": "Predicted probabilities are clipped to [lower, upper], 0 < lower <= upper < 1."
+          "doc": "Predicted probabilities are clipped to [lower, upper], 0 < lower <= upper < 1.",
+          "default_python": "(0.001, 0.999)"
         },
         {
           "name": "device",
@@ -4009,7 +3994,8 @@
           ],
           "keyword_only": false,
           "stage": "fit",
-          "doc": "Bounds the propensity scores are clipped to."
+          "doc": "Bounds the propensity scores are clipped to.",
+          "default_python": "(0.001, 0.999)"
         },
         {
           "name": "trim",
@@ -6833,7 +6819,8 @@
           ],
           "keyword_only": false,
           "stage": "construct",
-          "doc": "Output channels of each convolution block."
+          "doc": "Output channels of each convolution block.",
+          "default_python": "(8,)"
         },
         {
           "name": "kernel_size",
@@ -6958,7 +6945,8 @@
           "keyword_only": false,
           "stage": "construct",
           "doc": "``torch.optim.Adam``'s betas, for ``optimizer='adam'`` or ``'adamw'``.",
-          "length": 2
+          "length": 2,
+          "default_python": "(0.9, 0.999)"
         },
         {
           "name": "eps",
@@ -19290,6 +19278,17 @@
             "X",
             "y",
             "sample_weight"
+          ],
+          "fit_keywords_of": "estimator",
+          "params": [
+            {
+              "name": "feature_importances",
+              "value": "bool",
+              "default": false,
+              "keyword_only": true,
+              "stage": "fit_xy",
+              "doc": "A forest estimator's request to compute ``feature_importances_`` in the final fit."
+            }
           ]
         },
         {
@@ -24374,6 +24373,9 @@
           "positional": [
             "X"
           ],
+          "input_names": {
+            "X": "x"
+          },
           "params": [
             {
               "name": "pairs",
@@ -24571,6 +24573,9 @@
           "positional": [
             "X"
           ],
+          "input_names": {
+            "X": "x"
+          },
           "params": [
             {
               "name": "pairs",
@@ -24768,6 +24773,9 @@
           "positional": [
             "X"
           ],
+          "input_names": {
+            "X": "x"
+          },
           "params": [
             {
               "name": "pairs",
@@ -24965,6 +24973,9 @@
           "positional": [
             "X"
           ],
+          "input_names": {
+            "X": "x"
+          },
           "params": [
             {
               "name": "pairs",
@@ -37276,7 +37287,8 @@
           ],
           "keyword_only": false,
           "stage": "construct",
-          "doc": "Bounds for the optimizer, or \"fixed\" to keep the value fixed; both bounds finite and positive with low <= high."
+          "doc": "Bounds for the optimizer, or \"fixed\" to keep the value fixed; both bounds finite and positive with low <= high.",
+          "default_python": "(1e-05, 100000.0)"
         }
       ],
       "methods": [],
@@ -37307,6 +37319,10 @@
       "modules": [
         "gaussian_process"
       ],
+      "python_operators": {
+        "__add__": "Sum",
+        "__mul__": "Product"
+      },
       "model_file": false,
       "model_format": null
     },
@@ -37344,7 +37360,8 @@
           ],
           "keyword_only": false,
           "stage": "construct",
-          "doc": "Bounds for the optimizer, or \"fixed\" to keep the value fixed; both bounds finite and positive with low <= high."
+          "doc": "Bounds for the optimizer, or \"fixed\" to keep the value fixed; both bounds finite and positive with low <= high.",
+          "default_python": "(1e-05, 100000.0)"
         }
       ],
       "methods": [],
@@ -37375,6 +37392,10 @@
       "modules": [
         "gaussian_process"
       ],
+      "python_operators": {
+        "__add__": "Sum",
+        "__mul__": "Product"
+      },
       "model_file": false,
       "model_format": null
     },
@@ -37412,7 +37433,8 @@
           ],
           "keyword_only": false,
           "stage": "construct",
-          "doc": "One pair for every length scale, one pair per length scale (rows x 2), or \"fixed\"."
+          "doc": "One pair for every length scale, one pair per length scale (rows x 2), or \"fixed\".",
+          "default_python": "(1e-05, 100000.0)"
         }
       ],
       "methods": [],
@@ -37443,6 +37465,10 @@
       "modules": [
         "gaussian_process"
       ],
+      "python_operators": {
+        "__add__": "Sum",
+        "__mul__": "Product"
+      },
       "model_file": false,
       "model_format": null
     },
@@ -37480,7 +37506,8 @@
           ],
           "keyword_only": false,
           "stage": "construct",
-          "doc": "One pair for every length scale, one pair per length scale (rows x 2), or \"fixed\"."
+          "doc": "One pair for every length scale, one pair per length scale (rows x 2), or \"fixed\".",
+          "default_python": "(1e-05, 100000.0)"
         },
         {
           "name": "nu",
@@ -37519,6 +37546,10 @@
       "modules": [
         "gaussian_process"
       ],
+      "python_operators": {
+        "__add__": "Sum",
+        "__mul__": "Product"
+      },
       "model_file": false,
       "model_format": null
     },
@@ -37556,7 +37587,8 @@
           ],
           "keyword_only": false,
           "stage": "construct",
-          "doc": "Bounds for the optimizer, or \"fixed\" to keep the value fixed; both bounds finite and positive with low <= high."
+          "doc": "Bounds for the optimizer, or \"fixed\" to keep the value fixed; both bounds finite and positive with low <= high.",
+          "default_python": "(1e-05, 100000.0)"
         }
       ],
       "methods": [],
@@ -37587,6 +37619,10 @@
       "modules": [
         "gaussian_process"
       ],
+      "python_operators": {
+        "__add__": "Sum",
+        "__mul__": "Product"
+      },
       "model_file": false,
       "model_format": null
     },
@@ -37624,7 +37660,8 @@
           ],
           "keyword_only": false,
           "stage": "construct",
-          "doc": "Bounds for the optimizer, or \"fixed\" to keep the value fixed; both bounds finite and positive with low <= high."
+          "doc": "Bounds for the optimizer, or \"fixed\" to keep the value fixed; both bounds finite and positive with low <= high.",
+          "default_python": "(1e-05, 100000.0)"
         }
       ],
       "methods": [],
@@ -37655,6 +37692,10 @@
       "modules": [
         "gaussian_process"
       ],
+      "python_operators": {
+        "__add__": "Sum",
+        "__mul__": "Product"
+      },
       "model_file": false,
       "model_format": null
     },
@@ -37730,6 +37771,10 @@
         }
       ],
       "modules": [],
+      "python_operators": {
+        "__add__": "Sum",
+        "__mul__": "Product"
+      },
       "model_file": false,
       "model_format": null
     },
@@ -37805,6 +37850,10 @@
         }
       ],
       "modules": [],
+      "python_operators": {
+        "__add__": "Sum",
+        "__mul__": "Product"
+      },
       "model_file": false,
       "model_format": null
     },
@@ -37966,20 +38015,7 @@
         }
       ],
       "fixture": "square",
-      "modules": [
-        "co_occurrence",
-        "connected_components",
-        "fingerprint_distances",
-        "fingerprint_kneighbors",
-        "fingerprint_radius_neighbors_graph",
-        "minmax_similarity",
-        "nhood_enrichment",
-        "ripley",
-        "shared_neighbors_graph",
-        "spatial_autocorr",
-        "spatial_neighbors",
-        "tanimoto_similarity"
-      ],
+      "modules": [],
       "model_file": false,
       "model_format": null
     },
@@ -38184,20 +38220,7 @@
         }
       ],
       "fixture": "square",
-      "modules": [
-        "co_occurrence",
-        "connected_components",
-        "fingerprint_distances",
-        "fingerprint_kneighbors",
-        "fingerprint_radius_neighbors_graph",
-        "minmax_similarity",
-        "nhood_enrichment",
-        "ripley",
-        "shared_neighbors_graph",
-        "spatial_autocorr",
-        "spatial_neighbors",
-        "tanimoto_similarity"
-      ],
+      "modules": [],
       "model_file": false,
       "model_format": null
     },
@@ -38432,20 +38455,7 @@
         }
       ],
       "fixture": "square",
-      "modules": [
-        "co_occurrence",
-        "connected_components",
-        "fingerprint_distances",
-        "fingerprint_kneighbors",
-        "fingerprint_radius_neighbors_graph",
-        "minmax_similarity",
-        "nhood_enrichment",
-        "ripley",
-        "shared_neighbors_graph",
-        "spatial_autocorr",
-        "spatial_neighbors",
-        "tanimoto_similarity"
-      ],
+      "modules": [],
       "model_file": false,
       "model_format": null
     },
@@ -38587,20 +38597,7 @@
         }
       ],
       "fixture": "square",
-      "modules": [
-        "co_occurrence",
-        "connected_components",
-        "fingerprint_distances",
-        "fingerprint_kneighbors",
-        "fingerprint_radius_neighbors_graph",
-        "minmax_similarity",
-        "nhood_enrichment",
-        "ripley",
-        "shared_neighbors_graph",
-        "spatial_autocorr",
-        "spatial_neighbors",
-        "tanimoto_similarity"
-      ],
+      "modules": [],
       "model_file": false,
       "model_format": null
     },
@@ -38921,20 +38918,7 @@
           ]
         }
       ],
-      "modules": [
-        "co_occurrence",
-        "connected_components",
-        "fingerprint_distances",
-        "fingerprint_kneighbors",
-        "fingerprint_radius_neighbors_graph",
-        "minmax_similarity",
-        "nhood_enrichment",
-        "ripley",
-        "shared_neighbors_graph",
-        "spatial_autocorr",
-        "spatial_neighbors",
-        "tanimoto_similarity"
-      ],
+      "modules": [],
       "model_file": false,
       "model_format": null
     },
@@ -43356,6 +43340,7 @@
       "modules": [
         "language_model"
       ],
+      "python_value_object": "ByteLanguageModelConfig",
       "model_file": false,
       "model_format": null
     },
@@ -43666,6 +43651,7 @@
       "modules": [
         "language_model"
       ],
+      "python_value_object": "ByteLanguageModelConfig",
       "model_file": false,
       "model_format": null
     },
@@ -43727,7 +43713,8 @@
           "keyword_only": true,
           "stage": "construct",
           "doc": "AdamW moment decay rates, each in [0, 1) in float32.",
-          "length": 2
+          "length": 2,
+          "default_python": "(0.9, 0.999)"
         },
         {
           "name": "eps",
@@ -44619,7 +44606,8 @@
           "keyword_only": true,
           "stage": "construct",
           "doc": "AdamW moment decay rates, each in [0, 1) in float32.",
-          "length": 2
+          "length": 2,
+          "default_python": "(0.9, 0.999)"
         },
         {
           "name": "eps",
@@ -47345,7 +47333,8 @@
         }
       ],
       "modules": [
-        "models"
+        "models",
+        "models.causal_lm"
       ],
       "model_file": false,
       "model_format": null,
@@ -48700,7 +48689,8 @@
         }
       ],
       "modules": [
-        "models"
+        "models",
+        "models.parallel_causal_lm"
       ],
       "model_file": false,
       "model_format": null,
@@ -48917,7 +48907,8 @@
         }
       ],
       "modules": [
-        "models"
+        "models",
+        "models.causal_lm"
       ],
       "model_file": false,
       "model_format": null,
@@ -49038,7 +49029,8 @@
       ],
       "attributes": [],
       "modules": [
-        "models"
+        "models",
+        "models.causal_lm"
       ],
       "model_file": false,
       "model_format": null
@@ -49288,7 +49280,8 @@
         }
       ],
       "modules": [
-        "models"
+        "models",
+        "models.safetensors"
       ],
       "model_file": false,
       "model_format": null
@@ -49555,7 +49548,8 @@
         }
       ],
       "modules": [
-        "models"
+        "models",
+        "models.safetensors"
       ],
       "model_file": false,
       "model_format": null
@@ -50075,7 +50069,8 @@
         }
       ],
       "modules": [
-        "models"
+        "models",
+        "models.tokenizer"
       ],
       "model_file": false,
       "model_format": null
@@ -50375,7 +50370,8 @@
         }
       ],
       "modules": [
-        "models"
+        "models",
+        "models.config"
       ],
       "model_file": false,
       "model_format": null
@@ -50816,7 +50812,8 @@
         }
       ],
       "modules": [
-        "models"
+        "models",
+        "models.config"
       ],
       "model_file": false,
       "model_format": null,
@@ -50955,7 +50952,9 @@
           "doc": "The element count (the product of the dimensions)."
         }
       ],
-      "modules": [],
+      "modules": [
+        "models.safetensors"
+      ],
       "model_file": false,
       "model_format": null
     },
@@ -62558,7 +62557,8 @@
           ],
           "keyword_only": true,
           "stage": "fit",
-          "doc": "SAEM: draws from the prior, component and block random-walk passes per iteration."
+          "doc": "SAEM: draws from the prior, component and block random-walk passes per iteration.",
+          "default_python": "(2, 2, 2)"
         },
         {
           "name": "target_acceptance",
@@ -63661,7 +63661,8 @@
           "keyword_only": true,
           "stage": "fit",
           "doc": "As for the constructor.",
-          "kwarg": true
+          "kwarg": true,
+          "default_python": "(2, 2, 2)"
         },
         {
           "name": "target_acceptance",
@@ -81609,7 +81610,8 @@
           "keyword_only": false,
           "stage": "construct",
           "doc": "Decay rates of the moments, each in [0, 1).",
-          "length": 2
+          "length": 2,
+          "default_python": "(0.9, 0.999)"
         },
         {
           "name": "eps",
@@ -83027,7 +83029,8 @@
           "keyword_only": false,
           "stage": "construct",
           "doc": "Decay rates of the moments, each in [0, 1).",
-          "length": 2
+          "length": 2,
+          "default_python": "(0.9, 0.999)"
         },
         {
           "name": "eps",
@@ -85874,7 +85877,8 @@
           "keyword_only": false,
           "stage": "construct",
           "doc": "Interpolation factor and momentum decay.",
-          "length": 2
+          "length": 2,
+          "default_python": "(0.9, 0.99)"
         },
         {
           "name": "weight_decay",
@@ -87231,7 +87235,8 @@
           "keyword_only": false,
           "stage": "construct",
           "doc": "Moment decays, each in [0, 1).",
-          "length": 2
+          "length": 2,
+          "default_python": "(0.9, 0.999)"
         },
         {
           "name": "eps",
@@ -88004,7 +88009,8 @@
           "keyword_only": false,
           "stage": "construct",
           "doc": "Each in [0, 1).",
-          "length": 2
+          "length": 2,
+          "default_python": "(0.9, 0.999)"
         },
         {
           "name": "eps",
@@ -88700,7 +88706,8 @@
           "keyword_only": false,
           "stage": "construct",
           "doc": "Moment decays.",
-          "length": 2
+          "length": 2,
+          "default_python": "(0.9, 0.999)"
         },
         {
           "name": "eps",
@@ -125820,7 +125827,8 @@
           "keyword_only": true,
           "stage": "fit_xy",
           "doc": "``(q_min, q_max)`` percentiles, with ``0 <= q_min <= q_max <= 100``; otherwise fit raises ``ValueError``.",
-          "length": 2
+          "length": 2,
+          "default_python": "(25.0, 75.0)"
         },
         {
           "name": "copy",
@@ -132954,7 +132962,8 @@
           "keyword_only": false,
           "stage": "fit",
           "doc": "Target range `(min, max)`; both finite in float32, with `min < max` after rounding.",
-          "length": 2
+          "length": 2,
+          "default_python": "(0, 1)"
         },
         {
           "name": "copy",
@@ -133589,7 +133598,8 @@
           "keyword_only": false,
           "stage": "fit",
           "doc": "Target range `(min, max)`; both finite in float32, with `min < max` after rounding.",
-          "length": 2
+          "length": 2,
+          "default_python": "(0, 1)"
         },
         {
           "name": "copy",
@@ -135626,10 +135636,10 @@
         },
         {
           "name": "covars_",
-          "shape": "[k,q]",
-          "rank": 2,
+          "shape": "[k,d,d]",
+          "rank": 3,
           "dtype": "F64",
-          "doc": "The covariance matrices (diagonal), hmmlearn's (K, D, D) form flattened to K rows of D*D, row-major."
+          "doc": "The covariance matrix of each state (diagonal), hmmlearn's (n_components, n_features, n_features) form."
         },
         {
           "name": "n_features",
@@ -135841,31 +135851,31 @@
       "attributes": [
         {
           "name": "logLt_",
-          "shape": "[b]",
+          "shape": "[s]",
           "rank": 1,
           "dtype": "F64",
-          "doc": "Estimate of the log-likelihood of each filter's data (a float in Python for one filter)."
+          "doc": "Estimate of the log-likelihood of each filter's data (a float for one filter)."
         },
         {
           "name": "logLts_",
-          "shape": "[b,t]",
+          "shape": "[s,t]",
           "rank": 2,
           "dtype": "F64",
-          "doc": "The estimate after each step, one row per filter."
+          "doc": "The estimate after each step, one row per filter ((T,) for one filter)."
         },
         {
           "name": "ESSs_",
-          "shape": "[b,t]",
+          "shape": "[s,t]",
           "rank": 2,
           "dtype": "F64",
-          "doc": "Effective sample size of the weights each step's resampling decision used."
+          "doc": "Effective sample size of the weights each step's resampling decision used ((T,) for one filter)."
         },
         {
           "name": "rs_flags_",
-          "shape": "[b,t]",
+          "shape": "[s,t]",
           "rank": 2,
           "dtype": "I64",
-          "doc": "1 where the filter resampled."
+          "doc": "1 where the filter resampled ((T,) for one filter)."
         },
         {
           "name": "means_",
@@ -135890,10 +135900,10 @@
         },
         {
           "name": "lw_",
-          "shape": "[b,n]",
+          "shape": "[s,n]",
           "rank": 2,
           "dtype": "F64",
-          "doc": "Their log-weights, normalized so that their exponentials sum to one, one row per filter."
+          "doc": "Their log-weights, normalized so that their exponentials sum to one, one row per filter ((N,) for one filter)."
         }
       ],
       "modules": [
@@ -136137,7 +136147,8 @@
           "keyword_only": false,
           "stage": "construct",
           "doc": "Mean of the initial state (x, y, vx, vy).",
-          "length": 4
+          "length": 4,
+          "default_python": "(0.0, 0.4, 0.0, -0.05)"
         },
         {
           "name": "sigma0",
@@ -136150,7 +136161,8 @@
           ],
           "keyword_only": false,
           "stage": "construct",
-          "doc": "Standard deviations of the initial state (independent coordinates): one number or four."
+          "doc": "Standard deviations of the initial state (independent coordinates): one number or four.",
+          "default_python": "(0.5, 0.3, 0.005, 0.01)"
         },
         {
           "name": "sensor",
@@ -136162,7 +136174,8 @@
           "keyword_only": false,
           "stage": "construct",
           "doc": "Position of the sensor.",
-          "length": 2
+          "length": 2,
+          "default_python": "(0.0, 0.0)"
         }
       ],
       "methods": [],
@@ -148954,7 +148967,7 @@
           "keyword_only": false,
           "stage": "construct",
           "doc": "Kept for pykalman compatibility; expectation-maximization fitting is not available.",
-          "default_python": "_PYKALMAN_EM_VARS"
+          "default_python": "['transition_covariance', 'observation_covariance', 'initial_state_mean', 'initial_state_covariance']"
         },
         {
           "name": "n_dim_state",
@@ -149234,7 +149247,8 @@
           "keyword_only": false,
           "stage": "call",
           "doc": "Where the range and bearing are measured from; None is (0, 0).",
-          "length": 2
+          "length": 2,
+          "default_python": "(0.0, 0.0)"
         },
         {
           "name": "transition_covariance",
@@ -149432,7 +149446,8 @@
           "keyword_only": false,
           "stage": "call",
           "doc": "Where the range and bearing are measured from; None is (0, 0).",
-          "length": 2
+          "length": 2,
+          "default_python": "(0.0, 0.0)"
         },
         {
           "name": "transition_covariance",
@@ -156870,10 +156885,7 @@
         }
       ],
       "modules": [
-        "knn_graph",
-        "manifold",
-        "neighbors_graph",
-        "refine"
+        "manifold"
       ],
       "model_file": false,
       "model_format": null
@@ -159350,7 +159362,8 @@
           "keyword_only": false,
           "stage": "fit_xy",
           "doc": "Start and end learning rate of online training.",
-          "length": 2
+          "length": 2,
+          "default_python": "(0.05, 0.01)"
         },
         {
           "name": "radius",
@@ -159679,7 +159692,8 @@
           "keyword_only": true,
           "stage": "fit_xy",
           "doc": "Start and end learning rate of online training.",
-          "length": 2
+          "length": 2,
+          "default_python": "(0.05, 0.01)"
         },
         {
           "name": "radius",
@@ -169331,7 +169345,8 @@
           ],
           "keyword_only": false,
           "stage": "fit",
-          "doc": "The candidate penalty strengths, each > 0."
+          "doc": "The candidate penalty strengths, each > 0.",
+          "default_python": "(0.1, 1.0, 10.0)"
         },
         {
           "name": "fit_intercept",
@@ -171275,19 +171290,7 @@
         }
       ],
       "modules": [
-        "co_occurrence",
-        "connected_components",
-        "fingerprint_distances",
-        "fingerprint_kneighbors",
-        "fingerprint_radius_neighbors_graph",
-        "minmax_similarity",
-        "neighbors",
-        "nhood_enrichment",
-        "ripley",
-        "shared_neighbors_graph",
-        "spatial_autocorr",
-        "spatial_neighbors",
-        "tanimoto_similarity"
+        "neighbors"
       ],
       "model_file": false,
       "model_format": null
@@ -171608,19 +171611,7 @@
         }
       ],
       "modules": [
-        "co_occurrence",
-        "connected_components",
-        "fingerprint_distances",
-        "fingerprint_kneighbors",
-        "fingerprint_radius_neighbors_graph",
-        "minmax_similarity",
-        "neighbors",
-        "nhood_enrichment",
-        "ripley",
-        "shared_neighbors_graph",
-        "spatial_autocorr",
-        "spatial_neighbors",
-        "tanimoto_similarity"
+        "neighbors"
       ],
       "model_file": false,
       "model_format": null
@@ -171979,19 +171970,7 @@
         "input_tags.sparse": true
       },
       "modules": [
-        "co_occurrence",
-        "connected_components",
-        "fingerprint_distances",
-        "fingerprint_kneighbors",
-        "fingerprint_radius_neighbors_graph",
-        "minmax_similarity",
-        "nhood_enrichment",
-        "ripley",
-        "shared_neighbors_graph",
-        "spatial_autocorr",
-        "spatial_neighbors",
-        "svm",
-        "tanimoto_similarity"
+        "svm"
       ],
       "model_file": false,
       "model_format": null
@@ -172342,19 +172321,7 @@
         "input_tags.sparse": true
       },
       "modules": [
-        "co_occurrence",
-        "connected_components",
-        "decomposition",
-        "fingerprint_distances",
-        "fingerprint_kneighbors",
-        "fingerprint_radius_neighbors_graph",
-        "minmax_similarity",
-        "nhood_enrichment",
-        "ripley",
-        "shared_neighbors_graph",
-        "spatial_autocorr",
-        "spatial_neighbors",
-        "tanimoto_similarity"
+        "decomposition"
       ],
       "model_file": false,
       "model_format": null
@@ -172566,19 +172533,7 @@
         }
       ],
       "modules": [
-        "co_occurrence",
-        "connected_components",
-        "fingerprint_distances",
-        "fingerprint_kneighbors",
-        "fingerprint_radius_neighbors_graph",
-        "kernel_approximation",
-        "minmax_similarity",
-        "nhood_enrichment",
-        "ripley",
-        "shared_neighbors_graph",
-        "spatial_autocorr",
-        "spatial_neighbors",
-        "tanimoto_similarity"
+        "kernel_approximation"
       ],
       "model_file": false,
       "model_format": null
@@ -172781,19 +172736,7 @@
         "requires_fit": false
       },
       "modules": [
-        "co_occurrence",
-        "connected_components",
-        "fingerprint_distances",
-        "fingerprint_kneighbors",
-        "fingerprint_radius_neighbors_graph",
-        "kernel_approximation",
-        "minmax_similarity",
-        "nhood_enrichment",
-        "ripley",
-        "shared_neighbors_graph",
-        "spatial_autocorr",
-        "spatial_neighbors",
-        "tanimoto_similarity"
+        "kernel_approximation"
       ],
       "model_file": false,
       "model_format": null
@@ -173013,19 +172956,7 @@
         }
       ],
       "modules": [
-        "co_occurrence",
-        "connected_components",
-        "fingerprint_distances",
-        "fingerprint_kneighbors",
-        "fingerprint_radius_neighbors_graph",
-        "kernel_approximation",
-        "minmax_similarity",
-        "nhood_enrichment",
-        "ripley",
-        "shared_neighbors_graph",
-        "spatial_autocorr",
-        "spatial_neighbors",
-        "tanimoto_similarity"
+        "kernel_approximation"
       ],
       "model_file": false,
       "model_format": null
@@ -173324,19 +173255,7 @@
         }
       ],
       "modules": [
-        "co_occurrence",
-        "connected_components",
-        "fingerprint_distances",
-        "fingerprint_kneighbors",
-        "fingerprint_radius_neighbors_graph",
-        "minmax_similarity",
-        "nhood_enrichment",
-        "ripley",
-        "semi_supervised",
-        "shared_neighbors_graph",
-        "spatial_autocorr",
-        "spatial_neighbors",
-        "tanimoto_similarity"
+        "semi_supervised"
       ],
       "model_file": false,
       "model_format": null
@@ -173643,19 +173562,7 @@
         }
       ],
       "modules": [
-        "co_occurrence",
-        "connected_components",
-        "fingerprint_distances",
-        "fingerprint_kneighbors",
-        "fingerprint_radius_neighbors_graph",
-        "minmax_similarity",
-        "nhood_enrichment",
-        "ripley",
-        "semi_supervised",
-        "shared_neighbors_graph",
-        "spatial_autocorr",
-        "spatial_neighbors",
-        "tanimoto_similarity"
+        "semi_supervised"
       ],
       "model_file": false,
       "model_format": null
@@ -173913,19 +173820,7 @@
         "input_tags.allow_nan": true
       },
       "modules": [
-        "co_occurrence",
-        "connected_components",
-        "fingerprint_distances",
-        "fingerprint_kneighbors",
-        "fingerprint_radius_neighbors_graph",
-        "impute",
-        "minmax_similarity",
-        "nhood_enrichment",
-        "ripley",
-        "shared_neighbors_graph",
-        "spatial_autocorr",
-        "spatial_neighbors",
-        "tanimoto_similarity"
+        "impute"
       ],
       "model_file": false,
       "model_format": null
@@ -174262,20 +174157,7 @@
           "doc": "Number of features seen at `fit`."
         }
       ],
-      "modules": [
-        "co_occurrence",
-        "connected_components",
-        "fingerprint_distances",
-        "fingerprint_kneighbors",
-        "fingerprint_radius_neighbors_graph",
-        "minmax_similarity",
-        "nhood_enrichment",
-        "ripley",
-        "shared_neighbors_graph",
-        "spatial_autocorr",
-        "spatial_neighbors",
-        "tanimoto_similarity"
-      ],
+      "modules": [],
       "model_file": false,
       "model_format": null
     }
@@ -174457,12 +174339,7 @@
       "takes_estimator": false,
       "result_object": false,
       "entry_result": false,
-      "fixture": null,
-      "also_modules": [
-        "knn_graph",
-        "neighbors_graph",
-        "refine"
-      ]
+      "fixture": null
     },
     {
       "name": "knn_graph",
@@ -174653,12 +174530,7 @@
       "takes_estimator": false,
       "result_object": false,
       "entry_result": false,
-      "fixture": null,
-      "also_modules": [
-        "knn_graph",
-        "neighbors_graph",
-        "refine"
-      ]
+      "fixture": null
     },
     {
       "name": "neighbors_graph",
@@ -174861,12 +174733,7 @@
       "takes_estimator": false,
       "result_object": false,
       "entry_result": true,
-      "fixture": null,
-      "also_modules": [
-        "knn_graph",
-        "neighbors_graph",
-        "refine"
-      ]
+      "fixture": null
     },
     {
       "name": "quaternion_multiply",
@@ -184400,7 +184267,8 @@
           "keyword_only": false,
           "stage": "fit_data",
           "doc": "Bounds of the default model's scores, 0 < lower <= upper < 1.",
-          "length": 2
+          "length": 2,
+          "default_python": "(0.001, 0.999)"
         },
         {
           "name": "device",
@@ -185739,7 +185607,8 @@
           "keyword_only": false,
           "stage": "fit_data",
           "doc": "Bounds of the default model's scores, 0 < lower <= upper < 1.",
-          "length": 2
+          "length": 2,
+          "default_python": "(0.001, 0.999)"
         },
         {
           "name": "device",
@@ -187391,6 +187260,122 @@
         }
       ],
       "takes_estimator": true,
+      "result_object": false,
+      "entry_result": false,
+      "fixture": null
+    },
+    {
+      "name": "verify_check_model",
+      "module": "",
+      "path": "verify_check_model",
+      "doc": "Check a saved model file on this machine: its bytes are hashed (SHA-256) and, given sha256 (the digest the file had when it was saved, for example the saver's model_sha256()), a file whose bytes differ is reported TAMPERED and nothing runs. Otherwise the file is loaded as its class, the rows of inputs (an .npy file, or an .npz file: its array X, else its first) are answered by method on this library and on the other column's library, and the two answers are compared bit for bit, as check() compares them. Returns the report as JSON text: the model (path, class, file SHA-256, model_sha256), the integrity, the check, the verdict (MATCH, MISMATCH, TAMPERED or NOT COMPARED), the lines the command prints and its exit code.",
+      "devices": [
+        "cpu",
+        "gpu"
+      ],
+      "modes": [
+        "identical",
+        "fast"
+      ],
+      "c_pending": null,
+      "signature": [
+        {
+          "name": "path",
+          "array": false,
+          "keyword_only": false
+        },
+        {
+          "name": "inputs",
+          "array": false,
+          "keyword_only": true
+        },
+        {
+          "name": "method",
+          "array": false,
+          "keyword_only": true
+        },
+        {
+          "name": "estimator",
+          "array": false,
+          "keyword_only": true
+        },
+        {
+          "name": "library",
+          "array": false,
+          "keyword_only": true
+        },
+        {
+          "name": "sha256",
+          "array": false,
+          "keyword_only": true
+        }
+      ],
+      "params": [
+        {
+          "name": "path",
+          "value": "str",
+          "default": null,
+          "keyword_only": false,
+          "stage": "construct",
+          "doc": "The model file an estimator's save wrote.",
+          "required": true,
+          "path": "read"
+        },
+        {
+          "name": "inputs",
+          "value": "str|None",
+          "default": null,
+          "keyword_only": true,
+          "stage": "construct",
+          "doc": "The rows to answer for: an .npy file, or an .npz file (its array X, else its first). Required unless the file is refused as TAMPERED first.",
+          "path": "read"
+        },
+        {
+          "name": "method",
+          "value": "str|None",
+          "default": null,
+          "keyword_only": true,
+          "stage": "construct",
+          "doc": "The method to check. Default: predict when the model has it, else transform."
+        },
+        {
+          "name": "estimator",
+          "value": "str|None",
+          "default": null,
+          "keyword_only": true,
+          "stage": "construct",
+          "doc": "The class the file must hold, for example RandomForestClassifier; a file of another class is refused. Default: the file's own class."
+        },
+        {
+          "name": "library",
+          "value": "str|None",
+          "default": null,
+          "keyword_only": true,
+          "stage": "construct",
+          "doc": "The other column's core library by path; None: the CPU column's libmojolearn_core in the directory MOJOLEARN_LIB_DIR names."
+        },
+        {
+          "name": "sha256",
+          "value": "str|None",
+          "default": null,
+          "keyword_only": true,
+          "stage": "construct",
+          "doc": "The SHA-256 the file's bytes must have (64 hex digits); a file whose bytes differ is reported TAMPERED."
+        }
+      ],
+      "arrays": [],
+      "outputs": [
+        {
+          "name": "value",
+          "kind": "data",
+          "dtype": "U8",
+          "shape": "[m]",
+          "rank": 1,
+          "conditional": false,
+          "text": "json"
+        }
+      ],
+      "takes_estimator": false,
       "result_object": false,
       "entry_result": false,
       "fixture": null
@@ -190680,7 +190665,8 @@
           "list": true,
           "named": false,
           "same_rows": true,
-          "min_items": 0
+          "min_items": 0,
+          "python_list": true
         },
         {
           "name": "prefix",
@@ -195405,21 +195391,7 @@
       "takes_estimator": false,
       "result_object": false,
       "entry_result": false,
-      "fixture": null,
-      "also_modules": [
-        "co_occurrence",
-        "connected_components",
-        "fingerprint_distances",
-        "fingerprint_kneighbors",
-        "fingerprint_radius_neighbors_graph",
-        "minmax_similarity",
-        "nhood_enrichment",
-        "ripley",
-        "shared_neighbors_graph",
-        "spatial_autocorr",
-        "spatial_neighbors",
-        "tanimoto_similarity"
-      ]
+      "fixture": null
     },
     {
       "name": "shared_neighbors_graph",
@@ -195528,21 +195500,7 @@
       "takes_estimator": false,
       "result_object": false,
       "entry_result": true,
-      "fixture": null,
-      "also_modules": [
-        "co_occurrence",
-        "connected_components",
-        "fingerprint_distances",
-        "fingerprint_kneighbors",
-        "fingerprint_radius_neighbors_graph",
-        "minmax_similarity",
-        "nhood_enrichment",
-        "ripley",
-        "shared_neighbors_graph",
-        "spatial_autocorr",
-        "spatial_neighbors",
-        "tanimoto_similarity"
-      ]
+      "fixture": null
     },
     {
       "name": "tanimoto_similarity",
@@ -195660,21 +195618,7 @@
       "takes_estimator": false,
       "result_object": false,
       "entry_result": true,
-      "fixture": null,
-      "also_modules": [
-        "co_occurrence",
-        "connected_components",
-        "fingerprint_distances",
-        "fingerprint_kneighbors",
-        "fingerprint_radius_neighbors_graph",
-        "minmax_similarity",
-        "nhood_enrichment",
-        "ripley",
-        "shared_neighbors_graph",
-        "spatial_autocorr",
-        "spatial_neighbors",
-        "tanimoto_similarity"
-      ]
+      "fixture": null
     },
     {
       "name": "minmax_similarity",
@@ -195792,21 +195736,7 @@
       "takes_estimator": false,
       "result_object": false,
       "entry_result": true,
-      "fixture": null,
-      "also_modules": [
-        "co_occurrence",
-        "connected_components",
-        "fingerprint_distances",
-        "fingerprint_kneighbors",
-        "fingerprint_radius_neighbors_graph",
-        "minmax_similarity",
-        "nhood_enrichment",
-        "ripley",
-        "shared_neighbors_graph",
-        "spatial_autocorr",
-        "spatial_neighbors",
-        "tanimoto_similarity"
-      ]
+      "fixture": null
     },
     {
       "name": "fingerprint_distances",
@@ -195942,21 +195872,7 @@
       "takes_estimator": false,
       "result_object": false,
       "entry_result": true,
-      "fixture": null,
-      "also_modules": [
-        "co_occurrence",
-        "connected_components",
-        "fingerprint_distances",
-        "fingerprint_kneighbors",
-        "fingerprint_radius_neighbors_graph",
-        "minmax_similarity",
-        "nhood_enrichment",
-        "ripley",
-        "shared_neighbors_graph",
-        "spatial_autocorr",
-        "spatial_neighbors",
-        "tanimoto_similarity"
-      ]
+      "fixture": null
     },
     {
       "name": "fingerprint_kneighbors",
@@ -196126,21 +196042,7 @@
       "takes_estimator": false,
       "result_object": false,
       "entry_result": false,
-      "fixture": null,
-      "also_modules": [
-        "co_occurrence",
-        "connected_components",
-        "fingerprint_distances",
-        "fingerprint_kneighbors",
-        "fingerprint_radius_neighbors_graph",
-        "minmax_similarity",
-        "nhood_enrichment",
-        "ripley",
-        "shared_neighbors_graph",
-        "spatial_autocorr",
-        "spatial_neighbors",
-        "tanimoto_similarity"
-      ]
+      "fixture": null
     },
     {
       "name": "fingerprint_radius_neighbors_graph",
@@ -196290,21 +196192,7 @@
       "takes_estimator": false,
       "result_object": false,
       "entry_result": true,
-      "fixture": null,
-      "also_modules": [
-        "co_occurrence",
-        "connected_components",
-        "fingerprint_distances",
-        "fingerprint_kneighbors",
-        "fingerprint_radius_neighbors_graph",
-        "minmax_similarity",
-        "nhood_enrichment",
-        "ripley",
-        "shared_neighbors_graph",
-        "spatial_autocorr",
-        "spatial_neighbors",
-        "tanimoto_similarity"
-      ]
+      "fixture": null
     },
     {
       "name": "spatial_neighbors",
@@ -196521,21 +196409,7 @@
       "takes_estimator": false,
       "result_object": false,
       "entry_result": true,
-      "fixture": null,
-      "also_modules": [
-        "co_occurrence",
-        "connected_components",
-        "fingerprint_distances",
-        "fingerprint_kneighbors",
-        "fingerprint_radius_neighbors_graph",
-        "minmax_similarity",
-        "nhood_enrichment",
-        "ripley",
-        "shared_neighbors_graph",
-        "spatial_autocorr",
-        "spatial_neighbors",
-        "tanimoto_similarity"
-      ]
+      "fixture": null
     },
     {
       "name": "spatial_autocorr",
@@ -196976,21 +196850,7 @@
       "takes_estimator": false,
       "result_object": false,
       "entry_result": true,
-      "fixture": null,
-      "also_modules": [
-        "co_occurrence",
-        "connected_components",
-        "fingerprint_distances",
-        "fingerprint_kneighbors",
-        "fingerprint_radius_neighbors_graph",
-        "minmax_similarity",
-        "nhood_enrichment",
-        "ripley",
-        "shared_neighbors_graph",
-        "spatial_autocorr",
-        "spatial_neighbors",
-        "tanimoto_similarity"
-      ]
+      "fixture": null
     },
     {
       "name": "ripley",
@@ -197366,21 +197226,7 @@
       "takes_estimator": false,
       "result_object": false,
       "entry_result": true,
-      "fixture": null,
-      "also_modules": [
-        "co_occurrence",
-        "connected_components",
-        "fingerprint_distances",
-        "fingerprint_kneighbors",
-        "fingerprint_radius_neighbors_graph",
-        "minmax_similarity",
-        "nhood_enrichment",
-        "ripley",
-        "shared_neighbors_graph",
-        "spatial_autocorr",
-        "spatial_neighbors",
-        "tanimoto_similarity"
-      ]
+      "fixture": null
     },
     {
       "name": "nhood_enrichment",
@@ -197658,21 +197504,7 @@
       "takes_estimator": false,
       "result_object": false,
       "entry_result": true,
-      "fixture": null,
-      "also_modules": [
-        "co_occurrence",
-        "connected_components",
-        "fingerprint_distances",
-        "fingerprint_kneighbors",
-        "fingerprint_radius_neighbors_graph",
-        "minmax_similarity",
-        "nhood_enrichment",
-        "ripley",
-        "shared_neighbors_graph",
-        "spatial_autocorr",
-        "spatial_neighbors",
-        "tanimoto_similarity"
-      ]
+      "fixture": null
     },
     {
       "name": "co_occurrence",
@@ -197863,21 +197695,7 @@
       "takes_estimator": false,
       "result_object": false,
       "entry_result": true,
-      "fixture": null,
-      "also_modules": [
-        "co_occurrence",
-        "connected_components",
-        "fingerprint_distances",
-        "fingerprint_kneighbors",
-        "fingerprint_radius_neighbors_graph",
-        "minmax_similarity",
-        "nhood_enrichment",
-        "ripley",
-        "shared_neighbors_graph",
-        "spatial_autocorr",
-        "spatial_neighbors",
-        "tanimoto_similarity"
-      ]
+      "fixture": null
     },
     {
       "name": "read_h5ad",
@@ -202536,7 +202354,7 @@
           "keyword_only": true,
           "stage": "construct",
           "doc": "Maximum document length: a document ends at the last newline at or before it.",
-          "default_python": "_DEFAULT_DOCUMENT_BYTES"
+          "default_python": "1 << 20"
         },
         {
           "name": "batch_documents",
@@ -202774,7 +202592,10 @@
       "result_object": false,
       "entry_result": false,
       "fixture": null,
-      "python_class": "ModelPlan"
+      "python_class": "ModelPlan",
+      "also_modules": [
+        "models.config"
+      ]
     },
     {
       "name": "catalog",
@@ -230028,7 +229849,8 @@
           "default": [],
           "keyword_only": true,
           "stage": "construct",
-          "doc": "As in Session.custom_op: the forward outputs kept for the backward."
+          "doc": "As in Session.custom_op: the forward outputs kept for the backward.",
+          "default_python": "()"
         },
         {
           "name": "outputs",
@@ -230136,7 +229958,8 @@
           "list": true,
           "named": false,
           "same_rows": true,
-          "min_items": 1
+          "min_items": 1,
+          "python_list": true
         }
       ],
       "outputs": [
@@ -235444,7 +235267,8 @@
           "list": true,
           "named": false,
           "same_rows": false,
-          "min_items": 1
+          "min_items": 1,
+          "python_list": true
         }
       ],
       "outputs": [
@@ -239561,8 +239385,7 @@
           "default": 6.283185307179586,
           "keyword_only": true,
           "stage": "construct",
-          "doc": "The box's side: one number, or one per axis (each > 0).",
-          "default_python": "_TWO_PI"
+          "doc": "The box's side: one number, or one per axis (each > 0)."
         },
         {
           "name": "device",
@@ -239679,8 +239502,7 @@
           "default": 6.283185307179586,
           "keyword_only": true,
           "stage": "construct",
-          "doc": "The box's side: one number, or one per axis (each > 0).",
-          "default_python": "_TWO_PI"
+          "doc": "The box's side: one number, or one per axis (each > 0)."
         },
         {
           "name": "device",
@@ -239811,8 +239633,7 @@
           "default": 6.283185307179586,
           "keyword_only": true,
           "stage": "construct",
-          "doc": "The period, > 0.",
-          "default_python": "_TWO_PI"
+          "doc": "The period, > 0."
         },
         {
           "name": "device",
@@ -248885,7 +248706,8 @@
           "list": true,
           "named": false,
           "same_rows": true,
-          "min_items": 0
+          "min_items": 0,
+          "python_list": true
         }
       ],
       "outputs": [
@@ -264329,7 +264151,10 @@
           "profile constants checked"
         ]
       },
-      "doc": "model_type -> (tokenizer family, one-line note) of the supported Hugging Face model families."
+      "doc": "model_type -> (tokenizer family, one-line note) of the supported Hugging Face model families.",
+      "also_modules": [
+        "models.config"
+      ]
     },
     {
       "module": "models",
@@ -264347,7 +264172,10 @@
         ]
       },
       "doc": "Pre-tokenization pattern name -> the regex spellings that name it (the first is canonical).",
-      "form": "tuple"
+      "form": "tuple",
+      "also_modules": [
+        "models.tokenizer"
+      ]
     },
     {
       "module": "models.config",

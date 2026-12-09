@@ -215,7 +215,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 502775776291242484LL;
+inline constexpr std::int64_t schema_hash = 11187059676762188LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -6697,7 +6697,9 @@ public:
     }
 
     /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
+    /// `keywords` may hold fit keywords of the estimator given as estimator (Python's **fit_params): the core forwards them and refuses an unknown name in that estimator's words.
     /// fit_transform(X, y, sample_weight): fits the model in place and returns the training rows' transform (F32 [n,k], sized by the core before the fit; T: the element type wanted).
+    /// Keywords (by name): feature_importances (bool, default False): A forest estimator's request to compute ``feature_importances_`` in the final fit..
     template <class T = float>
     Matrix<T> fit_transform(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) {
         return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, y, sample_weight, keywords);
@@ -35466,9 +35468,9 @@ public:
     template <class T = double>
     Matrix<T> means_() { return attribute<T>("means_"); }
 
-    /// covars_: The covariance matrices (diagonal), hmmlearn's (K, D, D) form flattened to K rows of D*D, row-major.
-    template <class T = double>
-    Matrix<T> covars_() { return attribute<T>("covars_"); }
+    /// covars_: The covariance matrix of each state (diagonal), hmmlearn's (n_components, n_features, n_features) form.
+    /// In its run-time shape ([k,d,d] by the model's settings), as float64.
+    AnyArray covars_() { return shaped_attribute("covars_"); }
 
     /// n_features: The number of features the model emits.
     std::int64_t n_features() { return integer_attribute("n_features"); }
@@ -35568,19 +35570,19 @@ public:
         return *this;
     }
 
-    /// logLt_: Estimate of the log-likelihood of each filter's data (a float in Python for one filter).
+    /// logLt_: Estimate of the log-likelihood of each filter's data (a float for one filter).
     template <class T = double>
     Matrix<T> logLt_() { return attribute<T>("logLt_"); }
 
-    /// logLts_: The estimate after each step, one row per filter.
+    /// logLts_: The estimate after each step, one row per filter ((T,) for one filter).
     template <class T = double>
     Matrix<T> logLts_() { return attribute<T>("logLts_"); }
 
-    /// ESSs_: Effective sample size of the weights each step's resampling decision used.
+    /// ESSs_: Effective sample size of the weights each step's resampling decision used ((T,) for one filter).
     template <class T = double>
     Matrix<T> ESSs_() { return attribute<T>("ESSs_"); }
 
-    /// rs_flags_: 1 where the filter resampled.
+    /// rs_flags_: 1 where the filter resampled ((T,) for one filter).
     template <class T = std::int64_t>
     Matrix<T> rs_flags_() { return attribute<T>("rs_flags_"); }
 
@@ -35596,7 +35598,7 @@ public:
     template <class T = double>
     Matrix<T> X_() { return attribute<T>("X_"); }
 
-    /// lw_: Their log-weights, normalized so that their exponentials sum to one, one row per filter.
+    /// lw_: Their log-weights, normalized so that their exponentials sum to one, one row per filter ((N,) for one filter).
     template <class T = double>
     Matrix<T> lw_() { return attribute<T>("lw_"); }
 };

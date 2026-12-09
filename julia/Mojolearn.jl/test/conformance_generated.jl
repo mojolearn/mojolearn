@@ -3,7 +3,7 @@
 # The language-neutral conformance cases as Julia data; test/runtests.jl replays them (a case's fixture:
 # FIXTURES[case.fixture]; its construct values: case.construct).
 
-const CONFORMANCE_SCHEMA_HASH = 502775776291242484
+const CONFORMANCE_SCHEMA_HASH = 11187059676762188
 
 const FIXTURES = Dict{String,Any}(
   "shared" => (rows = 12, cols = 3, x = Float64[-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0], y = Float64[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0], y_codes = Int32[0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1], classes = 2),
@@ -2100,6 +2100,8 @@ const FUNCTION_CASES = Any[
    cases = Any[
     (source = "core/schema/functions/check.json model kind text (a value that is not a state handle)", values = Pair{Symbol,Any}[Symbol("model") => "Ridge"], arrays = Pair{Symbol,Any}[],
       expect = Any[], refusal = "TypeError: recipe: model is a Mojolearn estimator (a state handle of this library)"),]),
+  (path = "verify_check_model", skip = nothing, owes_case = true, twice = false, unknown_keyword = "TypeError: verify_check_model() got an unexpected keyword argument 'bogus'", refusal = (param = "path", value = nothing, stage = "construct", text = "TypeError: verify_check_model: path is the path of a saved model (str)"),
+   cases = Any[]),
   (path = "chem.read_smiles", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: read_smiles() got an unexpected keyword argument 'bogus'", refusal = nothing,
    cases = Any[]),
   (path = "chem.morgan_fingerprint", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: morgan_fingerprint() got an unexpected keyword argument 'bogus'", refusal = (param = "radius", value = true, stage = "", text = "TypeError: morgan_fingerprint: radius must be an integer, got a bool"),
@@ -4342,6 +4344,14 @@ const FUNCTION_CASES = Any[
    cases = Any[
     (source = "lane VERIFY-COVER: the psd_array_multitaper case's signal", values = Pair{Symbol,Any}[Symbol("sfreq") => 100.0], arrays = Pair{Symbol,Any}[Symbol("x") => permutedims(reshape(Float32[0.0, 1.05, 0.1, -0.85, 0.2, 1.25, 0.3, -0.65, 0.4, 1.45, 0.5, -0.45, 0.6, 1.65, 0.7, -0.25, 0.8, 1.85, 0.9, -0.05, 1.0, 2.05, 1.1, 0.15, 1.2, 2.25, 1.3, 0.35, 1.4, 2.45, 1.5, 0.55], 32, 1))],
       expect = Any[], refusal = nothing),]),
+  (path = "adapters.single_cell.single_cell_plan", skip = nothing, owes_case = true, twice = true, unknown_keyword = "TypeError: single_cell_plan() got an unexpected keyword argument 'bogus'", refusal = (param = "function", value = 3, stage = "", text = "TypeError: single_cell_plan: function must be a str, got 3"),
+   cases = Any[]),
+  (path = "adapters.single_cell.name_positions", skip = nothing, owes_case = true, twice = true, unknown_keyword = "TypeError: name_positions() got an unexpected keyword argument 'bogus'", refusal = (param = "index", value = 3, stage = "", text = "TypeError: name_positions: index must be a list of str, got 3"),
+   cases = Any[]),
+  (path = "adapters.single_cell.intersect_names", skip = nothing, owes_case = true, twice = true, unknown_keyword = "TypeError: intersect_names() got an unexpected keyword argument 'bogus'", refusal = (param = "names", value = 3, stage = "", text = "TypeError: intersect_names: names must be a list of str, got 3"),
+   cases = Any[]),
+  (path = "adapters.single_cell.long_frame", skip = nothing, owes_case = true, twice = true, unknown_keyword = "TypeError: long_frame() got an unexpected keyword argument 'bogus'", refusal = nothing,
+   cases = Any[]),
   (path = "mannwhitneyu", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: mannwhitneyu() got an unexpected keyword argument 'bogus'", refusal = (param = "alternative", value = "sideways", stage = "", text = "ValueError: mannwhitneyu: `alternative` must be one of {'two-sided', 'less', 'greater'}."),
    cases = Any[
     (source = "SciPy's mannwhitneyu docstring example (males / females): U1 = 17.0, p = 0.1111111111111111 exact (two-sided; method 'auto' takes the exact test: sizes 5 and 4, no ties); bindings/mojolearn/_stats.py:330-332 (statistic 17.0)", values = Pair{Symbol,Any}[], arrays = Pair{Symbol,Any}[Symbol("x") => Float64[19.0, 22.0, 16.0, 29.0, 24.0], Symbol("y") => Float64[20.0, 11.0, 17.0, 12.0]],

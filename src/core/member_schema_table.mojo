@@ -48,7 +48,7 @@ from core.member_schema_hooks import schema_hooks_dispatch
 
 comptime SCHEMA_ESTIMATOR_COUNT = 435
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 123440929818904556
+comptime SCHEMA_HASH = 11187059676762188
 # The package version (capi/VERSION.txt; lane P3-F9).
 comptime SCHEMA_PACKAGE_VERSION: StaticString = "0.9.1"
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
@@ -3787,6 +3787,13 @@ comptime SCHEMA_TEXT_RFE_FIT_FEATURE_IMPORTANCES_KIND4: StaticString = "feature_
 comptime SCHEMA_TEXT_RFE_FIT_FEATURE_IMPORTANCES_KIND5: StaticString = "feature_importances must be a boolean fit-output request"
 comptime SCHEMA_TEXT_RFE_FIT_FEATURE_IMPORTANCES_KIND6: StaticString = "TypeError: {estimator}: feature_importances takes bool, not an array"
 comptime SCHEMA_TEXT_RFE_FIT_FEATURE_IMPORTANCES_KIND7: StaticString = "TypeError: {estimator}: feature_importances takes bool, not a dict"
+comptime SCHEMA_TEXT_RFE_FIT_TRANSFORM_FEATURE_IMPORTANCES_KIND0: StaticString = "feature_importances must be a boolean fit-output request"
+comptime SCHEMA_TEXT_RFE_FIT_TRANSFORM_FEATURE_IMPORTANCES_KIND1: StaticString = "feature_importances must be a boolean fit-output request"
+comptime SCHEMA_TEXT_RFE_FIT_TRANSFORM_FEATURE_IMPORTANCES_KIND3: StaticString = "feature_importances must be a boolean fit-output request"
+comptime SCHEMA_TEXT_RFE_FIT_TRANSFORM_FEATURE_IMPORTANCES_KIND4: StaticString = "feature_importances must be a boolean fit-output request"
+comptime SCHEMA_TEXT_RFE_FIT_TRANSFORM_FEATURE_IMPORTANCES_KIND5: StaticString = "feature_importances must be a boolean fit-output request"
+comptime SCHEMA_TEXT_RFE_FIT_TRANSFORM_FEATURE_IMPORTANCES_KIND6: StaticString = "TypeError: {estimator}: feature_importances takes bool, not an array"
+comptime SCHEMA_TEXT_RFE_FIT_TRANSFORM_FEATURE_IMPORTANCES_KIND7: StaticString = "TypeError: {estimator}: feature_importances takes bool, not a dict"
 comptime SCHEMA_TEXT_RFE_GET_FEATURE_NAMES_OUT_INPUT_FEATURES_KIND6: StaticString = "TypeError: {estimator}: input_features takes list or None, not an array"
 comptime SCHEMA_TEXT_RFE_GET_FEATURE_NAMES_OUT_INPUT_FEATURES_KIND7: StaticString = "TypeError: {estimator}: input_features takes list or None, not a dict"
 comptime SCHEMA_TEXT_RFE_ATTR_ESTIMATOR__PENDING: StaticString = "NotImplementedError: mojolearn core C API: estimator_ is a RESULT: read it with mojolearn_estimator_result(state, 'estimator_')"
@@ -46651,7 +46658,24 @@ def _estimator_62() -> SchemaEstimator:
     m5.sparse_rule = 0
     e.methods.append(m5^)
     var m6 = SchemaMethod("fit_transform", 3, 9, 32779, 1, 0, 0)
+    m6.options = 1
+    # fit_transform.feature_importances
+    var m6_p0 = SchemaParam("feature_importances", SCHEMA_TRUTHY)
+    m6_p0.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
+    m6_p0.kind_texts[0] = String(SCHEMA_TEXT_RFE_FIT_TRANSFORM_FEATURE_IMPORTANCES_KIND0)
+    m6_p0.kind_texts[1] = String(SCHEMA_TEXT_RFE_FIT_TRANSFORM_FEATURE_IMPORTANCES_KIND1)
+    m6_p0.kind_texts[3] = String(SCHEMA_TEXT_RFE_FIT_TRANSFORM_FEATURE_IMPORTANCES_KIND3)
+    m6_p0.kind_texts[4] = String(SCHEMA_TEXT_RFE_FIT_TRANSFORM_FEATURE_IMPORTANCES_KIND4)
+    m6_p0.kind_texts[5] = String(SCHEMA_TEXT_RFE_FIT_TRANSFORM_FEATURE_IMPORTANCES_KIND5)
+    m6_p0.kind_texts[6] = String(SCHEMA_TEXT_RFE_FIT_TRANSFORM_FEATURE_IMPORTANCES_KIND6)
+    m6_p0.kind_texts[7] = String(SCHEMA_TEXT_RFE_FIT_TRANSFORM_FEATURE_IMPORTANCES_KIND7)
+    m6_p0.pack = SCHEMA_PACK_WORD
+    m6_p0.index = 0
+    m6_p0.stage = SCHEMA_STAGE_FIT_XY
+    m6_p0.value_stage = SCHEMA_STAGE_FIT_XY
+    m6.params.append(m6_p0^)
     m6.shape_form = 2
+    m6.fit_keywords_of = 0
     m6.sparse_rule = 0
     e.methods.append(m6^)
     var m7 = SchemaMethod("get_support", 4, 0, 256, 3, 4, 0)
@@ -52398,6 +52422,7 @@ def _estimator_88() -> SchemaEstimator:
     var a1 = SchemaAttribute("info_", 0, 65, 0, 2, 0)
     e.attributes.append(a1^)
     var a2 = SchemaAttribute("seasonal_states_", 0, 66, 0, 2, 0)
+    a2.present_bits = 2
     e.attributes.append(a2^)
     return e^
 
@@ -52620,6 +52645,7 @@ def _estimator_89() -> SchemaEstimator:
     var a1 = SchemaAttribute("info_", 0, 65, 0, 2, 0)
     e.attributes.append(a1^)
     var a2 = SchemaAttribute("seasonal_states_", 0, 66, 0, 2, 0)
+    a2.present_bits = 2
     e.attributes.append(a2^)
     return e^
 
@@ -64573,6 +64599,7 @@ def _estimator_133() -> SchemaEstimator:
     m2.sparse_rule = 3
     e.methods.append(m2^)
     var a0 = SchemaAttribute("dual_coef_", 0, 65, 0, 2, 0)
+    a0.present_bits = 16
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("X_fit_", 0, 64, 0, 2, 0)
     e.attributes.append(a1^)
@@ -130461,7 +130488,7 @@ def _estimator_317() -> SchemaEstimator:
     e.attributes.append(a1^)
     var a2 = SchemaAttribute("means_", 0, 66, 0, 2, 1)
     e.attributes.append(a2^)
-    var a3 = SchemaAttribute("covars_", 0, 67, 0, 2, 1)
+    var a3 = SchemaAttribute("covars_", 0, 67, 0, 3, 1)
     e.attributes.append(a3^)
     var a4 = SchemaAttribute("n_features", 2, 4, 1, 0, 1)
     a4.as_dtype = 3
@@ -130635,12 +130662,16 @@ def _estimator_318() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var a0 = SchemaAttribute("logLt_", 0, 64, 0, 1, 1)
+    a0.present_bits = 1
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("logLts_", 0, 65, 0, 2, 1)
+    a1.present_bits = 2
     e.attributes.append(a1^)
     var a2 = SchemaAttribute("ESSs_", 0, 66, 0, 2, 1)
+    a2.present_bits = 2
     e.attributes.append(a2^)
     var a3 = SchemaAttribute("rs_flags_", 0, 67, 0, 2, 3)
+    a3.present_bits = 2
     e.attributes.append(a3^)
     var a4 = SchemaAttribute("means_", 0, 68, 0, 2, 1)
     e.attributes.append(a4^)
@@ -130649,6 +130680,7 @@ def _estimator_318() -> SchemaEstimator:
     var a6 = SchemaAttribute("X_", 0, 70, 0, 2, 1)
     e.attributes.append(a6^)
     var a7 = SchemaAttribute("lw_", 0, 71, 0, 2, 1)
+    a7.present_bits = 2
     e.attributes.append(a7^)
     return e^
 
