@@ -2092,6 +2092,23 @@ impl<T: Into<Value>> From<Option<T>> for Value {
 /// A key: a generated parameter name (static) or one a caller gave.
 pub(crate) type Key = Cow<'static, CStr>;
 
+/// THE BUILDER SETTERS (adapters-dedup-PLAN.md Layer 2, lane thin-g1): the generated builders' setters as ONE table, a
+/// row per parameter (its doc comments, `ident(Type) c"name" => |value| <its Value>;`), each expanded to
+/// `pub fn ident(mut self, value: Type) -> Self` putting the value under the parameter's name: the same public API
+/// and rustdoc the template wrote out whole before. Used inside a builder's `impl` (whose struct holds `params`).
+macro_rules! setters {
+    ($($(#[$attr:meta])* $ident:ident($ty:ty) $key:literal => |$v:ident| $conv:expr;)*) => {
+        $(
+            $(#[$attr])*
+            pub fn $ident(mut self, $v: $ty) -> Self {
+                self.params.put_static($key, $conv);
+                self
+            }
+        )*
+    };
+}
+pub(crate) use setters;
+
 /// Named values: what a builder sets (only the parameters given are sent; the core applies the rest's defaults).
 ///
 /// Each value is SHARED (an `Arc`), never copied by a clone: ABI 11 (decision (q)) lends a constructor's and

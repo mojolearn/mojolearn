@@ -235,6 +235,18 @@ def test_named_value_is_any_value():
     assert rs.value_type(rs.plan.param_plan(p)) == ("impl Into<Value>", "%(v)s.into()")
 
 
+def test_builder_setters_are_one_macro_table():
+    # lane thin-g1 (Layer 2): one `setters!` row per parameter, its doc kept; no setter written out whole
+    params = [{"name": "alpha", "value": "float", "default": 1.0, "doc": "Strength."},
+              {"name": "n_iter", "value": "int", "default": 5, "doc": "Rounds."}]
+    text = text_of(estimator([fit()], params=params))
+    assert "    crate::runtime::setters! {" in text
+    assert '        alpha(f64) c"alpha" => |value| ' in text
+    assert '        n_iter(i64) c"n_iter" => |value| ' in text
+    assert "        /// Strength. Python default: " in text
+    assert "pub fn alpha(mut self" not in text
+
+
 def test_conformance_never_raises_on_new_case_keys():
     conf = {"schema_hash": 7, "fixtures": {"shared": {"rows": 2, "cols": 1, "x": [0.0, 1.0], "y": [0.0, 1.0]},
                                            "records": {"x": "not numbers"}},
