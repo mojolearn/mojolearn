@@ -637,7 +637,9 @@ def attribute_container(cf, expr):
 
 def method_doc(e, m):
     pname = m["public"]
-    return doc(METHOD_DOCS.get(pname, GENERIC_DOC % (e["name"], pname)) + method_forms_doc(m) + table_doc(e, m))
+    # (lane adapter-split-key: a split method carries the SPLIT rule's words, plan.split_doc)
+    split = (" " + plan.split_doc(plan.split_by_attribute(m))) if plan.split_by_attribute(m) else ""
+    return doc(METHOD_DOCS.get(pname, GENERIC_DOC % (e["name"], pname)) + method_forms_doc(m) + table_doc(e, m) + split)
 
 
 def table_doc(e, m):
@@ -735,13 +737,14 @@ def method_text(e, m, slot):
         return [method_doc(e, m),
                 "def %s %s : IO Value := do" % (m["lean_name"], " ".join(args))] + pre + [
                 "  return %s" % contained(cf, "← %s" % call)]
-    sb = m.get("split_by_attribute")
+    sb = plan.split_by_attribute(m)
     if sb:
-        # lane adapter-split-key (plan.split_by_attribute): Python's list of one (n, k_j) array per output, k_j read
-        # from the core (Runtime.split; a one-output fit's answer whole)
+        # lane adapter-split-key (plan.py SPLIT rule, one for every adapter): one array for one output, else Python's
+        # list of one (n, k_j) array per output, k_j the values of the named attribute read from the core
+        # (Runtime.split)
         return [method_doc(e, m),
                 "def %s %s : IO Value := do" % (m["lean_name"], " ".join(args))] + pre + [
-                "  Runtime.split m.model (← %s) %s %d" % (call, lean_string(sb["attribute"]), sb["word"])]
+                "  Runtime.split m.model (← %s) %s" % (call, lean_string(sb))]
     if pre:
         return [method_doc(e, m),
                 "def %s %s : IO Value := do" % (m["lean_name"], " ".join(args))] + pre + ["  %s" % call]
@@ -1608,36 +1611,24 @@ def conformance_text(conformance, plans):
             "def cases : Array Case := #[", ",\n".join(cases), "]", ""]
     # lane adapter-split-key: capi/tests/conformance.json "split_outputs" (split_by_attribute), replayed by
     # lean/Tests/Main.lean through the dynamic call (`Estimator.call`), whose answer the generated method cuts the same
-    # way (Runtime.split): x and y row-major as stated
+    # way (Runtime.split by the case's attribute): x and y row-major as stated
     splits = []
     for s in conformance.get("split_outputs") or []:
         if s["estimator"] not in served:
             continue
         splits.append("  { estimator := %s, method := %s, rows := %d, cols := %d, outputs := %d, counts := #[%s],\n"
-                      "    attribute := %s, word := %d,\n    x := #[%s],\n    y := #[%s] }" % (
+                      "    attribute := %s,\n    x := #[%s],\n    y := #[%s] }" % (
                           lean_string(s["estimator"]), lean_string(s["method"]), s["rows"], s["cols"], s["outputs"],
-                          ", ".join(str(int(k)) for k in s["counts"]), lean_string(split_attribute(plans, s)[0]),
-                          split_attribute(plans, s)[1], ", ".join(lean_float(v) for v in s["x"]),
-                          ", ".join(lean_float(v) for v in s["y"])))
+                          ", ".join(str(int(k)) for k in s["counts"]), lean_string(s["attribute"]),
+                          ", ".join(lean_float(v) for v in s["x"]), ", ".join(lean_float(v) for v in s["y"])))
     out += ["/-- A split method's case: the per-output cut (split_by_attribute) of `method` after a fit on `outputs` label",
-            "columns; `attribute` / `word` the cut the generated method applies (Runtime.split). -/",
+            "columns; `attribute` the attribute whose values cut it (Runtime.split, as the generated method). -/",
             "structure SplitCase where",
             "  estimator : String", "  method : String", "  rows : Nat", "  cols : Nat", "  outputs : Nat",
-            "  counts : Array Nat", "  attribute : String", "  word : UInt8", "  x : Array Float", "  y : Array Float",
+            "  counts : Array Nat", "  attribute : String", "  x : Array Float", "  y : Array Float",
             "  deriving Inhabited", "",
             "def splitCases : Array SplitCase := #[", ",\n".join(splits), "]", "", "end Mojolearn.Tests", ""]
     return "\n".join(out)
-
-
-def split_attribute(plans, case):
-    """(attribute, word) of a split case's method (plan.split_by_attribute), from the estimator's plan."""
-    for e in plans["estimators"]:
-        if e["name"] == case["estimator"]:
-            for m in e.get("methods") or []:
-                sb = m.get("split_by_attribute")
-                if m["name"] == case["method"] and sb:
-                    return sb["attribute"], sb["word"]
-    raise Refused("lean_template: split case %s.%s names no split method" % (case["estimator"], case["method"]))
 
 
 # ---- render

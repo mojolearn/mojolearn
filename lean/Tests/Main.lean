@@ -319,21 +319,25 @@ def testSplit (s : SplitCase) : IO Unit := do
   let Y := NDArray.ofFloatArray ⟨s.y⟩ #[s.rows, s.outputs]
   let m ← Estimator.make s.estimator
   m.fit X (some Y)
-  match ← Runtime.split m (← m.call s.method (some X)) s.attribute s.word with
-  | .list parts =>
-    check (parts.size == s.outputs) s!"{s.estimator}.{s.method}: {parts.size} parts, want {s.outputs}"
-    for j in [0:parts.size] do
-      match parts[j]! with
-      | .array p =>
-        check (p.shape == #[s.rows, s.counts[j]!]) s!"{s.estimator}.{s.method}: part {j} is {p.shape}"
-      | _ => throw (IO.userError s!"{s.estimator}.{s.method}: part {j} is not an array")
-  | _ => throw (IO.userError s!"{s.estimator}.{s.method}: the answer of {s.outputs} outputs is not a list")
+  let answer ← m.call s.method (some X)
+  let cut ← Runtime.split m answer s.attribute
+  let parts ← match cut with
+    | .list ps => pure ps
+    | _ => throw (IO.userError s!"{s.estimator}.{s.method}: the answer of {s.outputs} outputs is not a list")
+  check (parts.size == s.outputs) s!"{s.estimator}.{s.method}: {parts.size} parts, want {s.outputs}"
+  for j in [0:parts.size] do
+    let shape : Array Nat := match parts[j]! with
+      | .array p => p.shape
+      | _ => #[]
+    check (shape == #[s.rows, s.counts[j]!]) s!"{s.estimator}.{s.method}: part {j} is {shape}"
   let first := NDArray.ofFloatArray ⟨(Array.range s.rows).map fun i => s.y[i * s.outputs]!⟩ #[s.rows]
   let one ← Estimator.make s.estimator
   one.fit X (some first)
-  match ← Runtime.split one (← one.call s.method (some X)) s.attribute s.word with
-  | .array p => check (p.shape == #[s.rows, s.counts[0]!]) s!"{s.estimator}.{s.method} of one output is {p.shape}"
-  | _ => throw (IO.userError s!"{s.estimator}.{s.method} of one output is not one array")
+  let whole ← Runtime.split one (← one.call s.method (some X)) s.attribute
+  let shape : Array Nat := match whole with
+    | .array p => p.shape
+    | _ => #[]
+  check (shape == #[s.rows, s.counts[0]!]) s!"{s.estimator}.{s.method} of one output is {shape}, not one array"
 
 end Mojolearn.Tests
 
