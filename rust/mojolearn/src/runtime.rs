@@ -645,7 +645,7 @@ pub struct View<'a> {
     rows: i64,
     cols: i64,
     dtype: i64,
-    /// 0 for a matrix; t for X of rank 3 (n x t x f passed as n rows of t * f columns, MOJOLEARN_X_STEPS(t))
+    /// 0 for a matrix; t for X of rank 3 (n x t x f, passed as its rank-3 descriptor: View::pass)
     steps: i64,
     /// a dense array of rank 2 (a MatrixView not made by `vector`): as a fit's y it carries
     /// MOJOLEARN_LAYOUT_Y_MATRIX (YArg::fit_dtype)
@@ -665,15 +665,15 @@ impl<'a> View<'a> {
     }
 
     /// X of rank 3 (a recurrent model's batch: `rows` sequences x `steps` steps x `features` features), row-major,
-    /// borrowed: the header's form, rows x (steps * features) with MOJOLEARN_X_STEPS(steps) in the call's flags. No
-    /// copy.
+    /// borrowed: passed as ONE rank-3 strided descriptor (View::pass), the sizing ask included. No copy.
     pub fn sequences<T: Element>(data: &'a [T], rows: usize, steps: usize, features: usize) -> Result<View<'a>> {
         let cols = product(steps, features)?;
         shape_check(data.len(), rows, cols, "View::sequences")?;
         let t = word(steps, "the steps of a sequence batch")?;
-        if t <= 0 || t >= (1i64 << 32) {
-            // the step field is bits 16-47 of the flags word (header "the caller's FIELDS of `flags`")
-            return Err(Error::adapter("ValueError", format!("View::sequences: {steps} steps do not fit the step field")));
+        if t <= 0 {
+            // (steps marks the rank-3 form; 0 steps has no per-step width to describe. thin5-g1: the old upper bound,
+            // the flags word's step field, went with the step word)
+            return Err(Error::adapter("ValueError", format!("View::sequences: {steps} steps: a batch has at least one")));
         }
         let mut v: View<'a> = MatrixView::new(data, rows, cols)?.into();
         v.steps = t;
@@ -701,15 +701,6 @@ impl<'a> View<'a> {
             return (element & 255) | sys::MOJOLEARN_LAYOUT_STRIDED;
         }
         self.element()
-    }
-
-    /// The SIZING ask's step word (mojolearn_member_output_form has no X): MOJOLEARN_X_STEPS(t) for a sequence batch.
-    fn sizing_steps(&self) -> i64 {
-        if self.steps > 0 {
-            sys::MOJOLEARN_X_STEPS(self.steps)
-        } else {
-            0
-        }
     }
 
     /// X AS THE CALL PASSES IT (lane adapters-thin, row 22): a sequence batch (rank 3, n x t x f row-major) is ONE
@@ -3785,17 +3776,28 @@ impl Estimator {
     /// rank and whether the core answers it in a RESULT field (TEXT labels). A form the core cannot give is refused in
     /// its words. Nothing is guessed here. (Deleted: the two-call protocol's member_outputs ask.)
     fn output_form(&self, op: i64, flags: i64, x: &View<'_>, targets: i64, y_word: i64) -> Result<OutForm> {
-        let mut form = [0i64; 8];
+        // lane thin5-g1 (after thin4-core D1 a): an X that travels as a strided descriptor (a sequence batch, View::pass;
+        // a StridedView of any rank) is asked through mojolearn_member_output_form_x with the descriptor the call
+        // passes, so the core reads its steps, width and the method's X form itself; any other X by its rows and
+        // columns. (Deleted: View::sizing_steps, the MOJOLEARN_X_STEPS(t) word of the sizing ask.)
+        let mut form = [0i64; sys::MOJOLEARN_X_FORM_WORDS as usize];
         let (family, state) = (self.family, self.state);
-        // (the sizing ask has no X descriptor: a sequence batch's steps travel in its flags, MOJOLEARN_X_STEPS(t); the
-        // calls pass the rank-3 descriptor instead: lane adapters-thin, row 22, contract correction)
-        let flags = flags | x.sizing_steps();
-        let rc = self.locked(&[], || {
-            // SAFETY: a live handle; form 8 writable words (the header's form[8]).
-            unsafe {
-                sys::mojolearn_member_output_form(family, state, op, flags, x.rows, x.cols, targets, y_word, form.as_mut_ptr())
-            }
-        });
+        let xp = x.pass();
+        let (xd, xt) = (xp.data(), xp.dtype());
+        let rc = if xt & sys::MOJOLEARN_LAYOUT_STRIDED != 0 && !xd.is_null() {
+            self.locked(&[], || {
+                // SAFETY: a live handle; xd the address of a live mojolearn_strided (xp's own descriptor, or the one
+                // a StridedView borrows), alive past the call; form MOJOLEARN_X_FORM_WORDS writable words.
+                unsafe { sys::mojolearn_member_output_form_x(family, state, op, flags, xd, xt, targets, y_word, form.as_mut_ptr()) }
+            })
+        } else {
+            self.locked(&[], || {
+                // SAFETY: a live handle; form at least 8 writable words (the header's form[8]).
+                unsafe {
+                    sys::mojolearn_member_output_form(family, state, op, flags, x.rows, x.cols, targets, y_word, form.as_mut_ptr())
+                }
+            })
+        };
         check("member_output_form", rc)?;
         Ok(OutForm {
             rows: whole(form[0], "an output's rows")?,
