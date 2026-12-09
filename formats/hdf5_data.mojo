@@ -40,12 +40,12 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.native_archive_write import ArchiveLibraries, archive_zlib
 from core.fn_entry_kit import FN_F32, FN_F64, FN_I32, FN_I64, FN_U8, FN_U32
-from core.hdf5_file import (
+from formats.hdf5_file import (
     H5File, H5Type, H5_UNDEF, H5U8P, h5_pad8, H5T_FIXED, H5T_FLOAT, H5T_STRING, H5T_COMPOUND, H5T_ENUM, H5T_VLEN,
     h5_class_name,
 )
-from core.hdf5_heap import h5_gcol_index
-from core.hdf5_read import (
+from formats.hdf5_heap import h5_gcol_index
+from formats.hdf5_read import (
     H5Object, H5Attr, H5Space, H5S_NULL, H5D_COMPACT, H5D_CONTIGUOUS, H5D_CHUNKED, H5I_BTREE1, H5I_SINGLE,
     H5I_IMPLICIT, H5I_FIXED_ARRAY, H5I_EXT_ARRAY, H5I_BTREE2, h5_filter_name, h5_int_at,
 )

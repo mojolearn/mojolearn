@@ -36,11 +36,11 @@ straight into its RESULT field: numbers converted in parallel, strings placed in
 inflated in parallel. Nothing is kept between calls. State: none."""
 from core.fn_entry_kit import FnResult, FN_F32, FN_F64, FN_I32, FN_I64, FN_U8, FN_U32, FN_TEXT, field_text
 from core.result_store import ResultArray
-from core.hdf5_file import H5File, H5_UNDEF, h5_open, H5T_COMPOUND, H5T_STRING, H5T_VLEN
-from core.hdf5_read import (
+from formats.hdf5_file import H5File, H5_UNDEF, h5_open, H5T_COMPOUND, H5T_STRING, H5T_VLEN
+from formats.hdf5_read import (
     H5Object, H5Attr, H5Link, h5_object, h5_root, h5_path, h5_links, h5_attributes, h5_find_attr,
 )
-from core.hdf5_data import (
+from formats.hdf5_data import (
     H5Data, h5_read_data, h5_attr_data, h5_numbers_into, h5_text_bytes, h5_texts, h5_f64_values, h5_natural,
     h5_is_text,
 )

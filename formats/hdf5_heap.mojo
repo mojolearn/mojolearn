@@ -31,7 +31,7 @@ must lie inside its direct block.
 CARE: once per group or attribute listing: one header parse and one walk over the tree's nodes; a heap object is read
 in place. The global heap's collections are indexed once per dataset that uses them, in parallel by the caller."""
 from std.collections import Dict
-from core.hdf5_file import H5File, H5_UNDEF, h5_pad8, h5_log2, h5_enc_size
+from formats.hdf5_file import H5File, H5_UNDEF, h5_pad8, h5_log2, h5_enc_size
 
 
 # ---- local heap

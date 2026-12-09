@@ -19,7 +19,7 @@ from core.function_call import FunctionRoute
 from metrics.function_rows_metrics import fn_metrics_route_serves, fn_metrics_route, FN_METRICS_ROUTE_TABLES
 # ---- the rows files' imports (W1 / W2 add one line per core/function_rows_<lane>.mojo)
 # lane FORMATS (wired by P3-W1-AUDIT, p3-formats-RESULT.md SHARED NEED 3): `supported_formats`' table
-from core.function_rows_formats import fn_formats_route_serves, fn_formats_route, FN_FORMATS_ROUTE_TABLES
+from formats.function_rows_formats import fn_formats_route_serves, fn_formats_route, FN_FORMATS_ROUTE_TABLES
 # lane F9 (wired by W1C-CAPI, p3-f9-RESULT.md WIRING LINES): the runtime and tsa stationarity tables
 from core.function_rows_f9 import fn_f9_route_serves, fn_f9_route, FN_F9_ROUTE_TABLES
 # lane M-GBDT (wired by W1C-CAPI, audit-p3-m-gbdt-RESULT.md WIRING LINES): catboost_auto_learning_rate's table
@@ -82,7 +82,7 @@ from core.function_rows_recipe import fn_recipe_route_serves, fn_recipe_route, F
 # line compiles once that lane is merged into the same integration branch)
 from core.function_rows_medimage import fn_medimage_route_serves, fn_medimage_route, FN_MEDIMAGE_ROUTE_TABLES
 # lane hdf5 (W1, wired by genfix4): the .h5ad reader (core/function_rows_h5ad.mojo)
-from core.function_rows_h5ad import fn_h5ad_route_serves, fn_h5ad_route, FN_H5AD_ROUTE_TABLES
+from formats.function_rows_h5ad import fn_h5ad_route_serves, fn_h5ad_route, FN_H5AD_ROUTE_TABLES
 # lane wire6 (core-verify-commands W-VC1): the verify subcommands' table, its entry LATE-BOUND (the row imports no entry:
 # core/function_rows_verify_commands.mojo module note)
 from core.function_rows_verify_commands import (

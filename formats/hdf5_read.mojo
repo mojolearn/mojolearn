@@ -30,11 +30,11 @@ CARE: each object header is parsed once per object the caller asks for; a group'
 loop here (the dataset's elements are core/hdf5_data.mojo's). State: the datatype arena of the H5File."""
 from std.builtin.sort import sort
 from std.collections import Dict
-from core.hdf5_file import (
+from formats.hdf5_file import (
     H5File, H5Type, H5_UNDEF, h5_pad8, h5_log2, h5_enc_size, h5_class_name, H5T_FIXED, H5T_FLOAT, H5T_STRING,
     H5T_COMPOUND, H5T_ENUM, H5T_VLEN,
 )
-from core.hdf5_heap import h5_local_heap_data, H5FHeap, h5_btree2_records
+from formats.hdf5_heap import h5_local_heap_data, H5FHeap, h5_btree2_records
 
 comptime _STRP = MutPointer[String, MutUntrackedOrigin]
 

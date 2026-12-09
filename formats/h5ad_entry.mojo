@@ -19,7 +19,7 @@ File work only: the same entry on every column and mode."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.fn_entry_kit import fn_text, fn_given, FnIntPtr
-from core.h5ad_read import h5ad_read
+from formats.h5ad_read import h5ad_read
 
 comptime H5AD_FN_ABI = "mojolearn.h5ad.functions.v1"
 comptime H5AD_FN_OPERATION_COUNT = 1
