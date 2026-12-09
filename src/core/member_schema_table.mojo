@@ -48,7 +48,7 @@ from core.member_schema_hooks import schema_hooks_dispatch
 
 comptime SCHEMA_ESTIMATOR_COUNT = 435
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 963373227596323588
+comptime SCHEMA_HASH = 1089375411091415482
 # The package version (capi/VERSION.txt; lane P3-F9).
 comptime SCHEMA_PACKAGE_VERSION: StaticString = "0.9.1"
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
@@ -33695,6 +33695,7 @@ def _estimator_4() -> SchemaEstimator:
     m0_p1.kind_texts[4] = String(SCHEMA_TEXT_MCMC_FIT_EXTRA_FIELDS_KIND4)
     m0_p1.pack = SCHEMA_PACK_WORD
     m0_p1.index = 2
+    m0_p1.numbers_tuple = True
     m0_p1.stage = SCHEMA_STAGE_FIT
     m0_p1.value_stage = SCHEMA_STAGE_FIT
     m0_p1.hook = 11
@@ -35817,6 +35818,7 @@ def _estimator_15() -> SchemaEstimator:
     var p6_default: List[Float64] = [0.001, 0.999]
     p6.default_value = SchemaValue(p6_default^)
     p6.untyped_rule = 0
+    p6.numbers_tuple = True
     p6.stage = SCHEMA_STAGE_FIT
     p6.value_stage = SCHEMA_STAGE_FIT
     p6.hook = 15
@@ -35919,6 +35921,7 @@ def _estimator_16() -> SchemaEstimator:
     var p4_default: List[Float64] = [0.001, 0.999]
     p4.default_value = SchemaValue(p4_default^)
     p4.untyped_rule = 0
+    p4.numbers_tuple = True
     p4.stage = SCHEMA_STAGE_FIT
     p4.value_stage = SCHEMA_STAGE_FIT
     p4.hook = 15
@@ -37788,6 +37791,7 @@ def _estimator_25() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_CNNCLASSIFIER_INPUT_SHAPE_KIND7)
     p1.pack = SCHEMA_PACK_WORDS
     p1.index = 1
+    p1.numbers_tuple = True
     p1.length = 3
     p1.length_text = String(SCHEMA_TEXT_CNNCLASSIFIER_INPUT_SHAPE_LENGTH)
     p1.required = True
@@ -37813,6 +37817,7 @@ def _estimator_25() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_CNNCLASSIFIER_CONV_CHANNELS_KIND7)
     p2.pack = SCHEMA_PACK_COUNT_TAIL
     p2.index = 23
+    p2.numbers_tuple = True
     p2.length = -1
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -38026,6 +38031,7 @@ def _estimator_25() -> SchemaEstimator:
     p15.kind_texts[7] = String(SCHEMA_TEXT_CNNCLASSIFIER_BETAS_KIND7)
     p15.pack = SCHEMA_PACK_WORDS
     p15.index = 13
+    p15.numbers_tuple = True
     p15.length = 2
     p15.length_text = String(SCHEMA_TEXT_CNNCLASSIFIER_BETAS_LENGTH)
     p15.stage = SCHEMA_STAGE_CONSTRUCT
@@ -38064,13 +38070,16 @@ def _estimator_25() -> SchemaEstimator:
     p17.text_read = 1
     e.params.append(p17^)
     var m0 = SchemaMethod("fit", 3, 0, 49175, 0, -1, 0)
+    m0.x_vector = 5
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 16385, 1, 2, 1)
+    m1.x_vector = 5
     m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict_proba", 5, 0, 16385, 1, 0, 0)
+    m2.x_vector = 5
     m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
@@ -38098,6 +38107,7 @@ def _estimator_25() -> SchemaEstimator:
     a5.list_count = 0
     a5.list_count_at = 3
     a5.list_step = 1
+    a5.item_shapes_at = 4
     e.attributes.append(a5^)
     var a6 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
     e.attributes.append(a6^)
@@ -39221,6 +39231,7 @@ def _estimator_30() -> SchemaEstimator:
     m0_p1.kind_texts[7] = String(SCHEMA_TEXT_GAUSSIANCOPULA_RVS_ARGS_KIND7)
     m0_p1.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p1.index = 3
+    m0_p1.numbers_tuple = True
     m0_p1.length = -1
     m0_p1.stage = SCHEMA_STAGE_CALL
     m0_p1.value_stage = SCHEMA_STAGE_CALL
@@ -39267,6 +39278,7 @@ def _estimator_30() -> SchemaEstimator:
     m1_p0.kind_texts[7] = String(SCHEMA_TEXT_GAUSSIANCOPULA_LOGPDF_ARGS_KIND7)
     m1_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m1_p0.index = 0
+    m1_p0.numbers_tuple = True
     m1_p0.length = -1
     m1_p0.stage = SCHEMA_STAGE_CALL
     m1_p0.value_stage = SCHEMA_STAGE_CALL
@@ -39288,6 +39300,7 @@ def _estimator_30() -> SchemaEstimator:
     m2_p0.kind_texts[7] = String(SCHEMA_TEXT_GAUSSIANCOPULA_PDF_ARGS_KIND7)
     m2_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m2_p0.index = 0
+    m2_p0.numbers_tuple = True
     m2_p0.length = -1
     m2_p0.stage = SCHEMA_STAGE_CALL
     m2_p0.value_stage = SCHEMA_STAGE_CALL
@@ -39448,6 +39461,7 @@ def _estimator_31() -> SchemaEstimator:
     m0_p1.kind_texts[7] = String(SCHEMA_TEXT_STUDENTTCOPULA_RVS_ARGS_KIND7)
     m0_p1.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p1.index = 3
+    m0_p1.numbers_tuple = True
     m0_p1.length = -1
     m0_p1.stage = SCHEMA_STAGE_CALL
     m0_p1.value_stage = SCHEMA_STAGE_CALL
@@ -39494,6 +39508,7 @@ def _estimator_31() -> SchemaEstimator:
     m1_p0.kind_texts[7] = String(SCHEMA_TEXT_STUDENTTCOPULA_LOGPDF_ARGS_KIND7)
     m1_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m1_p0.index = 0
+    m1_p0.numbers_tuple = True
     m1_p0.length = -1
     m1_p0.stage = SCHEMA_STAGE_CALL
     m1_p0.value_stage = SCHEMA_STAGE_CALL
@@ -39515,6 +39530,7 @@ def _estimator_31() -> SchemaEstimator:
     m2_p0.kind_texts[7] = String(SCHEMA_TEXT_STUDENTTCOPULA_PDF_ARGS_KIND7)
     m2_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m2_p0.index = 0
+    m2_p0.numbers_tuple = True
     m2_p0.length = -1
     m2_p0.stage = SCHEMA_STAGE_CALL
     m2_p0.value_stage = SCHEMA_STAGE_CALL
@@ -39635,6 +39651,7 @@ def _estimator_32() -> SchemaEstimator:
     m0_p1.kind_texts[7] = String(SCHEMA_TEXT_CLAYTONCOPULA_RVS_ARGS_KIND7)
     m0_p1.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p1.index = 3
+    m0_p1.numbers_tuple = True
     m0_p1.length = -1
     m0_p1.stage = SCHEMA_STAGE_CALL
     m0_p1.value_stage = SCHEMA_STAGE_CALL
@@ -39681,6 +39698,7 @@ def _estimator_32() -> SchemaEstimator:
     m1_p0.kind_texts[7] = String(SCHEMA_TEXT_CLAYTONCOPULA_LOGPDF_ARGS_KIND7)
     m1_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m1_p0.index = 0
+    m1_p0.numbers_tuple = True
     m1_p0.length = -1
     m1_p0.stage = SCHEMA_STAGE_CALL
     m1_p0.value_stage = SCHEMA_STAGE_CALL
@@ -39702,6 +39720,7 @@ def _estimator_32() -> SchemaEstimator:
     m2_p0.kind_texts[7] = String(SCHEMA_TEXT_CLAYTONCOPULA_PDF_ARGS_KIND7)
     m2_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m2_p0.index = 0
+    m2_p0.numbers_tuple = True
     m2_p0.length = -1
     m2_p0.stage = SCHEMA_STAGE_CALL
     m2_p0.value_stage = SCHEMA_STAGE_CALL
@@ -39723,6 +39742,7 @@ def _estimator_32() -> SchemaEstimator:
     m3_p0.kind_texts[7] = String(SCHEMA_TEXT_CLAYTONCOPULA_CDF_ARGS_KIND7)
     m3_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m3_p0.index = 0
+    m3_p0.numbers_tuple = True
     m3_p0.length = -1
     m3_p0.stage = SCHEMA_STAGE_CALL
     m3_p0.value_stage = SCHEMA_STAGE_CALL
@@ -39845,6 +39865,7 @@ def _estimator_33() -> SchemaEstimator:
     m0_p1.kind_texts[7] = String(SCHEMA_TEXT_GUMBELCOPULA_RVS_ARGS_KIND7)
     m0_p1.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p1.index = 3
+    m0_p1.numbers_tuple = True
     m0_p1.length = -1
     m0_p1.stage = SCHEMA_STAGE_CALL
     m0_p1.value_stage = SCHEMA_STAGE_CALL
@@ -39891,6 +39912,7 @@ def _estimator_33() -> SchemaEstimator:
     m1_p0.kind_texts[7] = String(SCHEMA_TEXT_GUMBELCOPULA_LOGPDF_ARGS_KIND7)
     m1_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m1_p0.index = 0
+    m1_p0.numbers_tuple = True
     m1_p0.length = -1
     m1_p0.stage = SCHEMA_STAGE_CALL
     m1_p0.value_stage = SCHEMA_STAGE_CALL
@@ -39912,6 +39934,7 @@ def _estimator_33() -> SchemaEstimator:
     m2_p0.kind_texts[7] = String(SCHEMA_TEXT_GUMBELCOPULA_PDF_ARGS_KIND7)
     m2_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m2_p0.index = 0
+    m2_p0.numbers_tuple = True
     m2_p0.length = -1
     m2_p0.stage = SCHEMA_STAGE_CALL
     m2_p0.value_stage = SCHEMA_STAGE_CALL
@@ -39933,6 +39956,7 @@ def _estimator_33() -> SchemaEstimator:
     m3_p0.kind_texts[7] = String(SCHEMA_TEXT_GUMBELCOPULA_CDF_ARGS_KIND7)
     m3_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m3_p0.index = 0
+    m3_p0.numbers_tuple = True
     m3_p0.length = -1
     m3_p0.stage = SCHEMA_STAGE_CALL
     m3_p0.value_stage = SCHEMA_STAGE_CALL
@@ -40055,6 +40079,7 @@ def _estimator_34() -> SchemaEstimator:
     m0_p1.kind_texts[7] = String(SCHEMA_TEXT_FRANKCOPULA_RVS_ARGS_KIND7)
     m0_p1.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p1.index = 3
+    m0_p1.numbers_tuple = True
     m0_p1.length = -1
     m0_p1.stage = SCHEMA_STAGE_CALL
     m0_p1.value_stage = SCHEMA_STAGE_CALL
@@ -40101,6 +40126,7 @@ def _estimator_34() -> SchemaEstimator:
     m1_p0.kind_texts[7] = String(SCHEMA_TEXT_FRANKCOPULA_LOGPDF_ARGS_KIND7)
     m1_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m1_p0.index = 0
+    m1_p0.numbers_tuple = True
     m1_p0.length = -1
     m1_p0.stage = SCHEMA_STAGE_CALL
     m1_p0.value_stage = SCHEMA_STAGE_CALL
@@ -40122,6 +40148,7 @@ def _estimator_34() -> SchemaEstimator:
     m2_p0.kind_texts[7] = String(SCHEMA_TEXT_FRANKCOPULA_PDF_ARGS_KIND7)
     m2_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m2_p0.index = 0
+    m2_p0.numbers_tuple = True
     m2_p0.length = -1
     m2_p0.stage = SCHEMA_STAGE_CALL
     m2_p0.value_stage = SCHEMA_STAGE_CALL
@@ -40143,6 +40170,7 @@ def _estimator_34() -> SchemaEstimator:
     m3_p0.kind_texts[7] = String(SCHEMA_TEXT_FRANKCOPULA_CDF_ARGS_KIND7)
     m3_p0.pack = SCHEMA_PACK_COUNT_TAIL
     m3_p0.index = 0
+    m3_p0.numbers_tuple = True
     m3_p0.length = -1
     m3_p0.stage = SCHEMA_STAGE_CALL
     m3_p0.value_stage = SCHEMA_STAGE_CALL
@@ -42115,6 +42143,7 @@ def _estimator_44() -> SchemaEstimator:
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 28
     p3.json_text = True
+    p3.numbers_tuple = True
     p3.required = True
     p3.stage = SCHEMA_STAGE_CONSTRUCT
     p3.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -49251,6 +49280,7 @@ def _estimator_75() -> SchemaEstimator:
     m0_p2.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p2.index = 4
     m0_p2.none_flag_word = 6
+    m0_p2.numbers_tuple = True
     m0_p2.length = 2
     m0_p2.length_text = String(SCHEMA_TEXT_IMPORTEDTREEMODEL_PREDICT_ITERATION_RANGE_LENGTH)
     m0_p2.stage = SCHEMA_STAGE_CALL
@@ -51204,6 +51234,7 @@ def _estimator_82() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_ARIMA_ORDER_KIND7)
     p1.pack = SCHEMA_PACK_WORDS
     p1.index = 1
+    p1.numbers_tuple = True
     p1.length = 3
     p1.length_text = String(SCHEMA_TEXT_ARIMA_ORDER_LENGTH)
     p1.stage = SCHEMA_STAGE_CONSTRUCT
@@ -51228,6 +51259,7 @@ def _estimator_82() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_ARIMA_SEASONAL_ORDER_KIND7)
     p2.pack = SCHEMA_PACK_WORDS
     p2.index = 4
+    p2.numbers_tuple = True
     p2.length = 4
     p2.length_text = String(SCHEMA_TEXT_ARIMA_SEASONAL_ORDER_LENGTH)
     p2.stage = SCHEMA_STAGE_CONSTRUCT
@@ -57863,6 +57895,7 @@ def _estimator_101() -> SchemaEstimator:
     m0_p0.kind_texts[6] = String(SCHEMA_TEXT_GRADIENTBOOSTING_FIT_EVAL_SET_KIND6)
     m0_p0.kind_texts[7] = String(SCHEMA_TEXT_GRADIENTBOOSTING_FIT_EVAL_SET_KIND7)
     m0_p0.untyped_rule = 0
+    m0_p0.numbers_tuple = True
     m0_p0.stage = SCHEMA_STAGE_FIT
     m0_p0.value_stage = SCHEMA_STAGE_FIT
     m0.params.append(m0_p0^)
@@ -58692,6 +58725,7 @@ def _estimator_102() -> SchemaEstimator:
     m0_p0.kind_texts[6] = String(SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FIT_EVAL_SET_KIND6)
     m0_p0.kind_texts[7] = String(SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FIT_EVAL_SET_KIND7)
     m0_p0.untyped_rule = 0
+    m0_p0.numbers_tuple = True
     m0_p0.stage = SCHEMA_STAGE_FIT
     m0_p0.value_stage = SCHEMA_STAGE_FIT
     m0.params.append(m0_p0^)
@@ -59449,6 +59483,7 @@ def _estimator_103() -> SchemaEstimator:
     m0_p0.kind_texts[6] = String(SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FIT_EVAL_SET_KIND6)
     m0_p0.kind_texts[7] = String(SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FIT_EVAL_SET_KIND7)
     m0_p0.untyped_rule = 0
+    m0_p0.numbers_tuple = True
     m0_p0.stage = SCHEMA_STAGE_FIT
     m0_p0.value_stage = SCHEMA_STAGE_FIT
     m0.params.append(m0_p0^)
@@ -62733,6 +62768,7 @@ def _estimator_115() -> SchemaEstimator:
     p1.kind_texts[4] = String(SCHEMA_TEXT_CONSTANTKERNEL_CONSTANT_VALUE_BOUNDS_KIND4)
     p1.kind_texts[7] = String(SCHEMA_TEXT_CONSTANTKERNEL_CONSTANT_VALUE_BOUNDS_KIND7)
     p1.untyped_rule = 0
+    p1.numbers_tuple = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     p1.hook = 20
@@ -62780,6 +62816,7 @@ def _estimator_116() -> SchemaEstimator:
     p1.kind_texts[4] = String(SCHEMA_TEXT_WHITEKERNEL_NOISE_LEVEL_BOUNDS_KIND4)
     p1.kind_texts[7] = String(SCHEMA_TEXT_WHITEKERNEL_NOISE_LEVEL_BOUNDS_KIND7)
     p1.untyped_rule = 0
+    p1.numbers_tuple = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     p1.hook = 20
@@ -62829,6 +62866,7 @@ def _estimator_117() -> SchemaEstimator:
     p1.kind_texts[4] = String(SCHEMA_TEXT_RBF_LENGTH_SCALE_BOUNDS_KIND4)
     p1.kind_texts[7] = String(SCHEMA_TEXT_RBF_LENGTH_SCALE_BOUNDS_KIND7)
     p1.untyped_rule = 0
+    p1.numbers_tuple = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     p1.hook = 20
@@ -62893,6 +62931,7 @@ def _estimator_118() -> SchemaEstimator:
     p2.kind_texts[4] = String(SCHEMA_TEXT_MATERN_LENGTH_SCALE_BOUNDS_KIND4)
     p2.kind_texts[7] = String(SCHEMA_TEXT_MATERN_LENGTH_SCALE_BOUNDS_KIND7)
     p2.untyped_rule = 0
+    p2.numbers_tuple = True
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
     p2.hook = 20
@@ -62940,6 +62979,7 @@ def _estimator_119() -> SchemaEstimator:
     p1.kind_texts[4] = String(SCHEMA_TEXT_TANIMOTOKERNEL_VARIANCE_BOUNDS_KIND4)
     p1.kind_texts[7] = String(SCHEMA_TEXT_TANIMOTOKERNEL_VARIANCE_BOUNDS_KIND7)
     p1.untyped_rule = 0
+    p1.numbers_tuple = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     p1.hook = 20
@@ -62987,6 +63027,7 @@ def _estimator_120() -> SchemaEstimator:
     p1.kind_texts[4] = String(SCHEMA_TEXT_MINMAXKERNEL_VARIANCE_BOUNDS_KIND4)
     p1.kind_texts[7] = String(SCHEMA_TEXT_MINMAXKERNEL_VARIANCE_BOUNDS_KIND7)
     p1.untyped_rule = 0
+    p1.numbers_tuple = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     p1.hook = 20
@@ -68258,6 +68299,7 @@ def _estimator_143() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_SMALLBYTELANGUAGEMODELTRAINER_BETAS_KIND7)
     p3.pack = SCHEMA_PACK_WORDS
     p3.index = 2
+    p3.numbers_tuple = True
     p3.length = 2
     p3.length_text = String(SCHEMA_TEXT_SMALLBYTELANGUAGEMODELTRAINER_BETAS_LENGTH)
     p3.stage = SCHEMA_STAGE_CONSTRUCT
@@ -68818,6 +68860,7 @@ def _estimator_144() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_LANGUAGEMODELTRAINER_BETAS_KIND7)
     p3.pack = SCHEMA_PACK_WORDS
     p3.index = 2
+    p3.numbers_tuple = True
     p3.length = 2
     p3.length_text = String(SCHEMA_TEXT_LANGUAGEMODELTRAINER_BETAS_LENGTH)
     p3.stage = SCHEMA_STAGE_CONSTRUCT
@@ -70799,14 +70842,15 @@ def _estimator_150() -> SchemaEstimator:
     m15_p0.stage = SCHEMA_STAGE_CALL
     m15_p0.value_stage = SCHEMA_STAGE_CALL
     m15.params.append(m15_p0^)
-    m15.out_names.append("none")
-    m15.out_dtypes.append(-1)
-    m15.out_ranks.append(0)
+    m15.out_names.append("value")
+    m15.out_dtypes.append(4)
+    m15.out_ranks.append(1)
     m15.out_blocks.append(-1)
+    m15.out_text_string = 1
     m15.out_roles.append(0)
     m15.admit = True
     m15.arrays.append(SchemaArray("ids", 0, 12, 2, 2, False, False))
-    m15.out_kinds.append(8)
+    m15.out_kinds.append(4)
     m15.out_state_index.append(-1)
     m15.out_state_family.append(-1)
     m15.out_holds.append(0)
@@ -71894,14 +71938,15 @@ def _estimator_152() -> SchemaEstimator:
     m15_p0.stage = SCHEMA_STAGE_CALL
     m15_p0.value_stage = SCHEMA_STAGE_CALL
     m15.params.append(m15_p0^)
-    m15.out_names.append("none")
-    m15.out_dtypes.append(-1)
-    m15.out_ranks.append(0)
+    m15.out_names.append("value")
+    m15.out_dtypes.append(4)
+    m15.out_ranks.append(1)
     m15.out_blocks.append(-1)
+    m15.out_text_string = 1
     m15.out_roles.append(0)
     m15.admit = True
     m15.arrays.append(SchemaArray("ids", 0, 12, 2, 2, False, False))
-    m15.out_kinds.append(8)
+    m15.out_kinds.append(4)
     m15.out_state_index.append(-1)
     m15.out_state_family.append(-1)
     m15.out_holds.append(0)
@@ -72684,6 +72729,7 @@ def _estimator_159() -> SchemaEstimator:
     var p5 = SchemaParam("bos_ids", SCHEMA_IGNORED)
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p5.untyped_rule = 0
+    p5.numbers_tuple = True
     p5.stage = SCHEMA_STAGE_CONSTRUCT
     p5.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p5^)
@@ -72691,6 +72737,7 @@ def _estimator_159() -> SchemaEstimator:
     var p6 = SchemaParam("eos_ids", SCHEMA_IGNORED)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p6.untyped_rule = 0
+    p6.numbers_tuple = True
     p6.stage = SCHEMA_STAGE_CONSTRUCT
     p6.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p6^)
@@ -73471,6 +73518,7 @@ def _estimator_164() -> SchemaEstimator:
     p2.kind_texts[3] = String(SCHEMA_TEXT_TENSORINFO_SHAPE_KIND3)
     p2.kind_texts[4] = String(SCHEMA_TEXT_TENSORINFO_SHAPE_KIND4)
     p2.kind_texts[7] = String(SCHEMA_TEXT_TENSORINFO_SHAPE_KIND7)
+    p2.numbers_tuple = True
     p2.required = True
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -81595,6 +81643,9 @@ def _estimator_198() -> SchemaEstimator:
     a5.spelling_of = "metric"
     e.attributes.append(a5^)
     var a6 = SchemaAttribute("effective_metric_params_", 0, 84, 0, 1, 1)
+    a6.container = 8
+    a6.item_keys.append(String("p"))
+    a6.item_types_of.append(String("p"))
     e.attributes.append(a6^)
     var a7 = SchemaAttribute("outputs_2d_", 2, 86, 0, 0, 1)
     a7.as_dtype = -2
@@ -82002,6 +82053,9 @@ def _estimator_199() -> SchemaEstimator:
     a4.spelling_of = "metric"
     e.attributes.append(a4^)
     var a5 = SchemaAttribute("effective_metric_params_", 0, 84, 0, 1, 1)
+    a5.container = 8
+    a5.item_keys.append(String("p"))
+    a5.item_types_of.append(String("p"))
     e.attributes.append(a5^)
     var a6 = SchemaAttribute("outputs_2d_", 2, 86, 0, 0, 1)
     a6.as_dtype = -2
@@ -82395,6 +82449,7 @@ def _estimator_201() -> SchemaEstimator:
     var p24_default: List[Float64] = [2.0, 2.0, 2.0]
     p24.default_value = SchemaValue(p24_default^)
     p24.untyped_rule = 0
+    p24.numbers_tuple = True
     p24.stage = SCHEMA_STAGE_FIT
     p24.value_stage = SCHEMA_STAGE_FIT
     p24.hook = 38
@@ -83244,6 +83299,7 @@ def _estimator_202() -> SchemaEstimator:
     var p17_default: List[Float64] = [2.0, 2.0, 2.0]
     p17.default_value = SchemaValue(p17_default^)
     p17.untyped_rule = 0
+    p17.numbers_tuple = True
     p17.stage = SCHEMA_STAGE_FIT
     p17.value_stage = SCHEMA_STAGE_FIT
     p17.hook = 38
@@ -83866,6 +83922,7 @@ def _estimator_204() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_WORDS
     p1.index = 1
     p1.none_flag_word = 3
+    p1.numbers_tuple = True
     p1.length = 2
     p1.length_text = String(SCHEMA_TEXT_MAMBA2BLOCK_DT_LIMIT_LENGTH)
     p1.stage = SCHEMA_STAGE_CONSTRUCT
@@ -86472,6 +86529,7 @@ def _estimator_215() -> SchemaEstimator:
     var p11 = SchemaParam("input_shape", SCHEMA_IGNORED)
     p11.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p11.untyped_rule = 0
+    p11.numbers_tuple = True
     p11.stage = SCHEMA_STAGE_CONSTRUCT
     p11.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p11^)
@@ -86929,6 +86987,7 @@ def _estimator_216() -> SchemaEstimator:
     var p11 = SchemaParam("input_shape", SCHEMA_IGNORED)
     p11.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p11.untyped_rule = 0
+    p11.numbers_tuple = True
     p11.stage = SCHEMA_STAGE_CONSTRUCT
     p11.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p11^)
@@ -87359,6 +87418,7 @@ def _estimator_217() -> SchemaEstimator:
     var p7 = SchemaParam("input_shape", SCHEMA_IGNORED)
     p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p7.untyped_rule = 0
+    p7.numbers_tuple = True
     p7.stage = SCHEMA_STAGE_CONSTRUCT
     p7.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p7^)
@@ -87654,6 +87714,7 @@ def _estimator_218() -> SchemaEstimator:
     var p7 = SchemaParam("input_shape", SCHEMA_IGNORED)
     p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p7.untyped_rule = 0
+    p7.numbers_tuple = True
     p7.stage = SCHEMA_STAGE_CONSTRUCT
     p7.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p7^)
@@ -87922,6 +87983,7 @@ def _estimator_219() -> SchemaEstimator:
     var p6 = SchemaParam("input_shape", SCHEMA_IGNORED)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p6.untyped_rule = 0
+    p6.numbers_tuple = True
     p6.stage = SCHEMA_STAGE_CONSTRUCT
     p6.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p6^)
@@ -88210,6 +88272,7 @@ def _estimator_220() -> SchemaEstimator:
     var p6 = SchemaParam("input_shape", SCHEMA_IGNORED)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p6.untyped_rule = 0
+    p6.numbers_tuple = True
     p6.stage = SCHEMA_STAGE_CONSTRUCT
     p6.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p6^)
@@ -88478,6 +88541,7 @@ def _estimator_221() -> SchemaEstimator:
     var p6 = SchemaParam("input_shape", SCHEMA_IGNORED)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p6.untyped_rule = 0
+    p6.numbers_tuple = True
     p6.stage = SCHEMA_STAGE_CONSTRUCT
     p6.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p6^)
@@ -88852,6 +88916,7 @@ def _estimator_222() -> SchemaEstimator:
     var p6 = SchemaParam("input_shape", SCHEMA_IGNORED)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p6.untyped_rule = 0
+    p6.numbers_tuple = True
     p6.stage = SCHEMA_STAGE_CONSTRUCT
     p6.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p6^)
@@ -89204,6 +89269,7 @@ def _estimator_223() -> SchemaEstimator:
     var p3 = SchemaParam("input_shape", SCHEMA_IGNORED)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p3.untyped_rule = 0
+    p3.numbers_tuple = True
     p3.stage = SCHEMA_STAGE_CONSTRUCT
     p3.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p3^)
@@ -89475,6 +89541,7 @@ def _estimator_224() -> SchemaEstimator:
     var p2 = SchemaParam("input_shape", SCHEMA_IGNORED)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p2.untyped_rule = 0
+    p2.numbers_tuple = True
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p2^)
@@ -89696,6 +89763,7 @@ def _estimator_225() -> SchemaEstimator:
     var p2 = SchemaParam("input_shape", SCHEMA_IGNORED)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p2.untyped_rule = 0
+    p2.numbers_tuple = True
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p2^)
@@ -89965,6 +90033,7 @@ def _estimator_226() -> SchemaEstimator:
     var p6 = SchemaParam("input_shape", SCHEMA_IGNORED)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p6.untyped_rule = 0
+    p6.numbers_tuple = True
     p6.stage = SCHEMA_STAGE_CONSTRUCT
     p6.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p6^)
@@ -94190,6 +94259,7 @@ def _estimator_240() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_ADAM_BETAS_KIND7)
     p2.pack = SCHEMA_PACK_WORDS
     p2.index = 2
+    p2.numbers_tuple = True
     p2.length = 2
     p2.length_text = String(SCHEMA_TEXT_ADAM_BETAS_LENGTH)
     p2.stage = SCHEMA_STAGE_CONSTRUCT
@@ -95052,6 +95122,7 @@ def _estimator_241() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_ADAMW_BETAS_KIND7)
     p2.pack = SCHEMA_PACK_WORDS
     p2.index = 2
+    p2.numbers_tuple = True
     p2.length = 2
     p2.length_text = String(SCHEMA_TEXT_ADAMW_BETAS_LENGTH)
     p2.stage = SCHEMA_STAGE_CONSTRUCT
@@ -96868,6 +96939,7 @@ def _estimator_244() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_LION_BETAS_KIND7)
     p2.pack = SCHEMA_PACK_WORDS
     p2.index = 2
+    p2.numbers_tuple = True
     p2.length = 2
     p2.length_text = String(SCHEMA_TEXT_LION_BETAS_LENGTH)
     p2.stage = SCHEMA_STAGE_CONSTRUCT
@@ -97326,6 +97398,7 @@ def _estimator_245() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_ADAFACTOR_EPS_KIND7)
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 3
+    p3.numbers_tuple = True
     p3.stage = SCHEMA_STAGE_CONSTRUCT
     p3.value_stage = SCHEMA_STAGE_CONSTRUCT
     p3.hook = 65
@@ -97757,6 +97830,7 @@ def _estimator_246() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_LAMB_BETAS_KIND7)
     p3.pack = SCHEMA_PACK_WORDS
     p3.index = 3
+    p3.numbers_tuple = True
     p3.length = 2
     p3.length_text = String(SCHEMA_TEXT_LAMB_BETAS_LENGTH)
     p3.stage = SCHEMA_STAGE_CONSTRUCT
@@ -98295,6 +98369,7 @@ def _estimator_247() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_ADAMAX_BETAS_KIND7)
     p2.pack = SCHEMA_PACK_WORDS
     p2.index = 2
+    p2.numbers_tuple = True
     p2.length = 2
     p2.length_text = String(SCHEMA_TEXT_ADAMAX_BETAS_LENGTH)
     p2.stage = SCHEMA_STAGE_CONSTRUCT
@@ -98753,6 +98828,7 @@ def _estimator_248() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_NADAM_BETAS_KIND7)
     p2.pack = SCHEMA_PACK_WORDS
     p2.index = 2
+    p2.numbers_tuple = True
     p2.length = 2
     p2.length_text = String(SCHEMA_TEXT_NADAM_BETAS_LENGTH)
     p2.stage = SCHEMA_STAGE_CONSTRUCT
@@ -99824,6 +99900,7 @@ def _estimator_250() -> SchemaEstimator:
     p7.kind_texts[6] = String(SCHEMA_TEXT_PARAMGROUP_BETAS_KIND6)
     p7.kind_texts[7] = String(SCHEMA_TEXT_PARAMGROUP_BETAS_KIND7)
     p7.untyped_rule = 0
+    p7.numbers_tuple = True
     p7.stage = SCHEMA_STAGE_CONSTRUCT
     p7.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p7^)
@@ -102470,6 +102547,7 @@ def _estimator_262() -> SchemaEstimator:
     # input_shape
     var p1 = SchemaParam("input_shape", SCHEMA_HOOK)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p1.numbers_tuple = True
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     p1.hook = 6
@@ -106711,6 +106789,7 @@ def _estimator_266() -> SchemaEstimator:
     p3.kind_texts[4] = String(SCHEMA_TEXT_LANGUAGEMODEL_BETAS_KIND4)
     p3.kind_texts[6] = String(SCHEMA_TEXT_LANGUAGEMODEL_BETAS_KIND6)
     p3.kind_texts[7] = String(SCHEMA_TEXT_LANGUAGEMODEL_BETAS_KIND7)
+    p3.numbers_tuple = True
     p3.length = 2
     p3.length_text = String(SCHEMA_TEXT_LANGUAGEMODEL_BETAS_LENGTH)
     p3.stage = SCHEMA_STAGE_CONSTRUCT
@@ -110551,6 +110630,7 @@ def _estimator_267() -> SchemaEstimator:
     m90_p2.kind_texts[6] = String(SCHEMA_TEXT_SESSION_MAMBA_BLOCK_DT_LIMIT_KIND6)
     m90_p2.kind_texts[7] = String(SCHEMA_TEXT_SESSION_MAMBA_BLOCK_DT_LIMIT_KIND7)
     m90_p2.untyped_rule = 0
+    m90_p2.numbers_tuple = True
     m90_p2.stage = SCHEMA_STAGE_CALL
     m90_p2.value_stage = SCHEMA_STAGE_CALL
     m90.params.append(m90_p2^)
@@ -121907,6 +121987,7 @@ def _estimator_268() -> SchemaEstimator:
     m9_p12.kind_texts[6] = String(SCHEMA_TEXT_PROGRAM_FIT_SCHEDULE_KIND6)
     m9_p12.kind_texts[7] = String(SCHEMA_TEXT_PROGRAM_FIT_SCHEDULE_KIND7)
     m9_p12.untyped_rule = 0
+    m9_p12.numbers_tuple = True
     m9_p12.stage = SCHEMA_STAGE_CALL
     m9_p12.value_stage = SCHEMA_STAGE_CALL
     m9.params.append(m9_p12^)
@@ -123481,6 +123562,7 @@ def _estimator_269() -> SchemaEstimator:
     m13_p12.kind_texts[6] = String(SCHEMA_TEXT_IMPORTEDPROGRAM_FIT_SCHEDULE_KIND6)
     m13_p12.kind_texts[7] = String(SCHEMA_TEXT_IMPORTEDPROGRAM_FIT_SCHEDULE_KIND7)
     m13_p12.untyped_rule = 0
+    m13_p12.numbers_tuple = True
     m13_p12.stage = SCHEMA_STAGE_CALL
     m13_p12.value_stage = SCHEMA_STAGE_CALL
     m13.params.append(m13_p12^)
@@ -125226,6 +125308,7 @@ def _estimator_273() -> SchemaEstimator:
     p2.kind_texts[6] = String(SCHEMA_TEXT_BATCHSOURCE_INPUTS_KIND6)
     p2.kind_texts[7] = String(SCHEMA_TEXT_BATCHSOURCE_INPUTS_KIND7)
     p2.untyped_rule = 0
+    p2.numbers_tuple = True
     p2.stage = SCHEMA_STAGE_CONSTRUCT
     p2.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p2^)
@@ -126637,6 +126720,7 @@ def _estimator_283() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_ROBUSTSCALER_QUANTILE_RANGE_KIND7)
     p2.pack = SCHEMA_PACK_WORDS
     p2.index = 3
+    p2.numbers_tuple = True
     p2.length = 2
     p2.length_text = String(SCHEMA_TEXT_ROBUSTSCALER_QUANTILE_RANGE_LENGTH)
     p2.stage = SCHEMA_STAGE_FIT_XY
@@ -131348,6 +131432,7 @@ def _estimator_310() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_MINMAXSCALER_FEATURE_RANGE_KIND7)
     p3.pack = SCHEMA_PACK_WORDS
     p3.index = 3
+    p3.numbers_tuple = True
     p3.length = 2
     p3.length_text = String(SCHEMA_TEXT_MINMAXSCALER_FEATURE_RANGE_LENGTH)
     p3.finite32_text = String(SCHEMA_TEXT_MINMAXSCALER_FEATURE_RANGE_FINITE32)
@@ -131682,6 +131767,7 @@ def _estimator_312() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_HOSTMINMAXSCALER_FEATURE_RANGE_KIND7)
     p3.pack = SCHEMA_PACK_WORDS
     p3.index = 3
+    p3.numbers_tuple = True
     p3.length = 2
     p3.length_text = String(SCHEMA_TEXT_HOSTMINMAXSCALER_FEATURE_RANGE_LENGTH)
     p3.finite32_text = String(SCHEMA_TEXT_HOSTMINMAXSCALER_FEATURE_RANGE_FINITE32)
@@ -133862,6 +133948,7 @@ def _estimator_322() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_BEARINGSONLY_X0_KIND7)
     p3.pack = SCHEMA_PACK_WORDS
     p3.index = 4
+    p3.numbers_tuple = True
     p3.length = 4
     p3.length_text = String(SCHEMA_TEXT_BEARINGSONLY_X0_LENGTH)
     p3.stage = SCHEMA_STAGE_CONSTRUCT
@@ -133894,6 +133981,7 @@ def _estimator_322() -> SchemaEstimator:
     p5.kind_texts[7] = String(SCHEMA_TEXT_BEARINGSONLY_SENSOR_KIND7)
     p5.pack = SCHEMA_PACK_WORDS
     p5.index = 8
+    p5.numbers_tuple = True
     p5.length = 2
     p5.length_text = String(SCHEMA_TEXT_BEARINGSONLY_SENSOR_LENGTH)
     p5.stage = SCHEMA_STAGE_CONSTRUCT
@@ -146218,6 +146306,7 @@ def _estimator_362() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_EXTENDEDKALMANFILTER_SENSOR_POSITION_KIND7)
     p3.pack = SCHEMA_PACK_WORDS
     p3.index = 4
+    p3.numbers_tuple = True
     p3.length = 2
     p3.length_text = String(SCHEMA_TEXT_EXTENDEDKALMANFILTER_SENSOR_POSITION_LENGTH)
     p3.stage = SCHEMA_STAGE_CALL
@@ -146432,6 +146521,7 @@ def _estimator_363() -> SchemaEstimator:
     p5.kind_texts[7] = String(SCHEMA_TEXT_UNSCENTEDKALMANFILTER_SENSOR_POSITION_KIND7)
     p5.pack = SCHEMA_PACK_WORDS
     p5.index = 4
+    p5.numbers_tuple = True
     p5.length = 2
     p5.length_text = String(SCHEMA_TEXT_UNSCENTEDKALMANFILTER_SENSOR_POSITION_LENGTH)
     p5.stage = SCHEMA_STAGE_CALL
@@ -147276,6 +147366,7 @@ def _estimator_364() -> SchemaEstimator:
     var p15 = SchemaParam("cycle_period_bounds", SCHEMA_UNION)
     p15.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p15.untyped_rule = 0
+    p15.numbers_tuple = True
     p15.stage = SCHEMA_STAGE_FIT
     p15.value_stage = SCHEMA_STAGE_FIT
     var p15_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -147744,6 +147835,7 @@ def _estimator_365() -> SchemaEstimator:
     m0_p5.kind_texts[7] = String(SCHEMA_TEXT_KAPLANMEIERFITTER_FIT_CI_LABELS_KIND7)
     m0_p5.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p5.index = 12
+    m0_p5.numbers_tuple = True
     m0_p5.stage = SCHEMA_STAGE_FIT
     m0_p5.value_stage = SCHEMA_STAGE_FIT
     var m0_p5_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -147921,6 +148013,7 @@ def _estimator_365() -> SchemaEstimator:
     m1_p5.kind_texts[7] = String(SCHEMA_TEXT_KAPLANMEIERFITTER_FIT_RIGHT_CENSORING_CI_LABELS_KIND7)
     m1_p5.pack = SCHEMA_PACK_COUNT_TAIL
     m1_p5.index = 12
+    m1_p5.numbers_tuple = True
     m1_p5.stage = SCHEMA_STAGE_FIT
     m1_p5.value_stage = SCHEMA_STAGE_FIT
     var m1_p5_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -149194,6 +149287,7 @@ def _estimator_367() -> SchemaEstimator:
     m0_p6.kind_texts[7] = String(SCHEMA_TEXT_AALENJOHANSENFITTER_FIT_CI_LABELS_KIND7)
     m0_p6.pack = SCHEMA_PACK_COUNT_TAIL
     m0_p6.index = 14
+    m0_p6.numbers_tuple = True
     m0_p6.stage = SCHEMA_STAGE_FIT
     m0_p6.value_stage = SCHEMA_STAGE_FIT
     var m0_p6_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -155667,6 +155761,7 @@ def _estimator_388() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_SELFORGANIZINGMAP_ALPHA_KIND7)
     p4.pack = SCHEMA_PACK_WORDS
     p4.index = 5
+    p4.numbers_tuple = True
     p4.length = 2
     p4.length_text = String(SCHEMA_TEXT_SELFORGANIZINGMAP_ALPHA_LENGTH)
     p4.stage = SCHEMA_STAGE_FIT_XY
@@ -155687,6 +155782,7 @@ def _estimator_388() -> SchemaEstimator:
     p5.kind_texts[7] = String(SCHEMA_TEXT_SELFORGANIZINGMAP_RADIUS_KIND7)
     p5.pack = SCHEMA_PACK_WORDS
     p5.index = 7
+    p5.numbers_tuple = True
     p5.length = 2
     p5.length_text = String(SCHEMA_TEXT_SELFORGANIZINGMAP_RADIUS_LENGTH)
     p5.none_number = -1.0
@@ -156069,6 +156165,7 @@ def _estimator_389() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FLOWSOM_ALPHA_KIND7)
     p4.pack = SCHEMA_PACK_WORDS
     p4.index = 5
+    p4.numbers_tuple = True
     p4.length = 2
     p4.length_text = String(SCHEMA_TEXT_FLOWSOM_ALPHA_LENGTH)
     p4.stage = SCHEMA_STAGE_FIT_XY
@@ -156089,6 +156186,7 @@ def _estimator_389() -> SchemaEstimator:
     p5.kind_texts[7] = String(SCHEMA_TEXT_FLOWSOM_RADIUS_KIND7)
     p5.pack = SCHEMA_PACK_WORDS
     p5.index = 7
+    p5.numbers_tuple = True
     p5.length = 2
     p5.length_text = String(SCHEMA_TEXT_FLOWSOM_RADIUS_LENGTH)
     p5.none_number = -1.0
@@ -156596,6 +156694,7 @@ def _estimator_390() -> SchemaEstimator:
     m5.names_attribute = 0
     e.methods.append(m5^)
     var a0 = SchemaAttribute("components_", 0, 64, 0, 2, 0)
+    a0.assignable = True
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("singular_values_", 0, 65, 0, 1, 0)
     e.attributes.append(a1^)
@@ -165609,6 +165708,7 @@ def _estimator_427() -> SchemaEstimator:
     var a0 = SchemaAttribute("eigenvalues_", 0, 65, 0, 1, 0)
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("eigenvectors_", 0, 66, 0, 2, 0)
+    a1.assignable = True
     e.attributes.append(a1^)
     var a2 = SchemaAttribute("X_fit_", 0, 64, 0, 2, 0)
     e.attributes.append(a2^)

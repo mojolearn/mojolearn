@@ -215,7 +215,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 963373227596323588LL;
+inline constexpr std::int64_t schema_hash = 1089375411091415482LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -11694,8 +11694,8 @@ public:
     /// effective_metric_: The metric the search uses.
     std::string effective_metric_() { return text_attribute("effective_metric_"); }
     /// effective_metric_params_: The metric's extra parameters.
-    /// Python's dict over the keys p of the float64 values read (none read: empty).
-    std::vector<std::pair<std::string, double>> effective_metric_params_() { return dict_attribute("effective_metric_params_", {"p"}); }
+    /// Python's mapping as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue effective_metric_params_() { return nested_attribute("effective_metric_params_"); }
     /// outputs_2d_: Whether `y` was 2-D at `fit`.
     bool outputs_2d_() { return flag_attribute("outputs_2d_"); }
     /// n_classes_per_output_: The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`).
@@ -11767,8 +11767,8 @@ public:
     /// effective_metric_: The metric the search uses.
     std::string effective_metric_() { return text_attribute("effective_metric_"); }
     /// effective_metric_params_: The metric's extra parameters.
-    /// Python's dict over the keys p of the float64 values read (none read: empty).
-    std::vector<std::pair<std::string, double>> effective_metric_params_() { return dict_attribute("effective_metric_params_", {"p"}); }
+    /// Python's mapping as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue effective_metric_params_() { return nested_attribute("effective_metric_params_"); }
     /// outputs_2d_: Whether `y` was 2-D at `fit`.
     bool outputs_2d_() { return flag_attribute("outputs_2d_"); }
 };

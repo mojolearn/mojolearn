@@ -53,7 +53,7 @@ from core.function_call import (
 
 comptime FUNCTION_SCHEMA_COUNT = 562
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`: the manifest covers the functions).
-comptime FUNCTION_SCHEMA_HASH = 963373227596323588
+comptime FUNCTION_SCHEMA_HASH = 1089375411091415482
 # The table index of each function (by its public path).
 comptime FUNCTION_INDEX_REFINE = 0
 comptime FUNCTION_INDEX_KNN_GRAPH = 1
@@ -24815,6 +24815,7 @@ def _params_48() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNCAUSALCOMPUTEPROPENSITYSCORE_CLIP_BOUNDS_KIND7)
     p2.pack = SCHEMA_PACK_AUX
     p2.index = 6
+    p2.numbers_tuple = True
     p2.length = 2
     p2.length_text = String(SCHEMA_TEXT_FNCAUSALCOMPUTEPROPENSITYSCORE_CLIP_BOUNDS_LENGTH)
     p2.positional = True
@@ -24975,6 +24976,7 @@ def _params_49() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNCAUSALTRIMPROPENSITY_BOUNDS_KIND7)
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 6
+    p1.numbers_tuple = True
     p1.stage = SCHEMA_STAGE_FIT_DATA
     p1.value_stage = SCHEMA_STAGE_FIT_DATA
     p1.read_when = 0
@@ -25707,6 +25709,7 @@ def _params_57() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNCOMPUTEPROPENSITYSCORE_CLIP_BOUNDS_KIND7)
     p2.pack = SCHEMA_PACK_AUX
     p2.index = 6
+    p2.numbers_tuple = True
     p2.length = 2
     p2.length_text = String(SCHEMA_TEXT_FNCOMPUTEPROPENSITYSCORE_CLIP_BOUNDS_LENGTH)
     p2.positional = True
@@ -25867,6 +25870,7 @@ def _params_58() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNTRIMPROPENSITY_BOUNDS_KIND7)
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 6
+    p1.numbers_tuple = True
     p1.stage = SCHEMA_STAGE_FIT_DATA
     p1.value_stage = SCHEMA_STAGE_FIT_DATA
     p1.read_when = 0
@@ -31477,6 +31481,7 @@ def _params_109() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNFFTFFTN_AXES_KIND7)
     p3.pack = SCHEMA_PACK_AUX
     p3.index = 4
+    p3.numbers_tuple = True
     p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT_DATA
     p3.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -31502,6 +31507,7 @@ def _params_109() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNFFTFFTN_S_KIND7)
     p4.pack = SCHEMA_PACK_AUX
     p4.index = 3
+    p4.numbers_tuple = True
     p4.positional = True
     p4.stage = SCHEMA_STAGE_FIT_DATA
     p4.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -31627,6 +31633,7 @@ def _params_110() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNFFTIFFTN_AXES_KIND7)
     p3.pack = SCHEMA_PACK_AUX
     p3.index = 4
+    p3.numbers_tuple = True
     p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT_DATA
     p3.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -31652,6 +31659,7 @@ def _params_110() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNFFTIFFTN_S_KIND7)
     p4.pack = SCHEMA_PACK_AUX
     p4.index = 3
+    p4.numbers_tuple = True
     p4.positional = True
     p4.stage = SCHEMA_STAGE_FIT_DATA
     p4.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -31777,6 +31785,7 @@ def _params_111() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNFFTRFFTN_AXES_KIND7)
     p3.pack = SCHEMA_PACK_AUX
     p3.index = 4
+    p3.numbers_tuple = True
     p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT_DATA
     p3.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -31802,6 +31811,7 @@ def _params_111() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNFFTRFFTN_S_KIND7)
     p4.pack = SCHEMA_PACK_AUX
     p4.index = 3
+    p4.numbers_tuple = True
     p4.positional = True
     p4.stage = SCHEMA_STAGE_FIT_DATA
     p4.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -31927,6 +31937,7 @@ def _params_112() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNFFTIRFFTN_AXES_KIND7)
     p3.pack = SCHEMA_PACK_AUX
     p3.index = 4
+    p3.numbers_tuple = True
     p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT_DATA
     p3.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -31952,6 +31963,7 @@ def _params_112() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNFFTIRFFTN_S_KIND7)
     p4.pack = SCHEMA_PACK_AUX
     p4.index = 3
+    p4.numbers_tuple = True
     p4.positional = True
     p4.stage = SCHEMA_STAGE_FIT_DATA
     p4.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -32078,6 +32090,7 @@ def _params_113() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNFFTFFT2_AXES_KIND7)
     p3.pack = SCHEMA_PACK_AUX
     p3.index = 4
+    p3.numbers_tuple = True
     p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT_DATA
     p3.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -32103,6 +32116,7 @@ def _params_113() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNFFTFFT2_S_KIND7)
     p4.pack = SCHEMA_PACK_AUX
     p4.index = 3
+    p4.numbers_tuple = True
     p4.positional = True
     p4.stage = SCHEMA_STAGE_FIT_DATA
     p4.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -32229,6 +32243,7 @@ def _params_114() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNFFTIFFT2_AXES_KIND7)
     p3.pack = SCHEMA_PACK_AUX
     p3.index = 4
+    p3.numbers_tuple = True
     p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT_DATA
     p3.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -32254,6 +32269,7 @@ def _params_114() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNFFTIFFT2_S_KIND7)
     p4.pack = SCHEMA_PACK_AUX
     p4.index = 3
+    p4.numbers_tuple = True
     p4.positional = True
     p4.stage = SCHEMA_STAGE_FIT_DATA
     p4.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -32380,6 +32396,7 @@ def _params_115() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNFFTRFFT2_AXES_KIND7)
     p3.pack = SCHEMA_PACK_AUX
     p3.index = 4
+    p3.numbers_tuple = True
     p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT_DATA
     p3.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -32405,6 +32422,7 @@ def _params_115() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNFFTRFFT2_S_KIND7)
     p4.pack = SCHEMA_PACK_AUX
     p4.index = 3
+    p4.numbers_tuple = True
     p4.positional = True
     p4.stage = SCHEMA_STAGE_FIT_DATA
     p4.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -32531,6 +32549,7 @@ def _params_116() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNFFTIRFFT2_AXES_KIND7)
     p3.pack = SCHEMA_PACK_AUX
     p3.index = 4
+    p3.numbers_tuple = True
     p3.positional = True
     p3.stage = SCHEMA_STAGE_FIT_DATA
     p3.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -32556,6 +32575,7 @@ def _params_116() -> SchemaEstimator:
     p4.kind_texts[7] = String(SCHEMA_TEXT_FNFFTIRFFT2_S_KIND7)
     p4.pack = SCHEMA_PACK_AUX
     p4.index = 3
+    p4.numbers_tuple = True
     p4.positional = True
     p4.stage = SCHEMA_STAGE_FIT_DATA
     p4.value_stage = SCHEMA_STAGE_FIT_DATA
@@ -33271,6 +33291,7 @@ def _params_122() -> SchemaEstimator:
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNSTANDARDBINS_FIELD_SHAPE_KIND7)
     p3.untyped_rule = 0
+    p3.numbers_tuple = True
     p3.positional = True
     p3.stage = SCHEMA_STAGE_CONSTRUCT
     p3.value_stage = SCHEMA_STAGE_CONSTRUCT
@@ -69240,6 +69261,7 @@ def _params_431() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNPORTFOLIOMINCVAR_WEIGHT_BOUNDS_KIND7)
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 2
+    p1.numbers_tuple = True
     p1.length = -1
     p1.stage = SCHEMA_STAGE_FIT
     p1.value_stage = SCHEMA_STAGE_FIT
@@ -69472,6 +69494,7 @@ def _params_432() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNPORTFOLIOCVAREFFICIENTRETURN_WEIGHT_BOUNDS_KIND7)
     p2.pack = SCHEMA_PACK_AUX
     p2.index = 2
+    p2.numbers_tuple = True
     p2.length = -1
     p2.stage = SCHEMA_STAGE_FIT
     p2.value_stage = SCHEMA_STAGE_FIT
@@ -69703,6 +69726,7 @@ def _params_433() -> SchemaEstimator:
     p2.kind_texts[7] = String(SCHEMA_TEXT_FNPORTFOLIOCVAREFFICIENTRISK_WEIGHT_BOUNDS_KIND7)
     p2.pack = SCHEMA_PACK_AUX
     p2.index = 2
+    p2.numbers_tuple = True
     p2.length = -1
     p2.stage = SCHEMA_STAGE_FIT
     p2.value_stage = SCHEMA_STAGE_FIT
@@ -69916,6 +69940,7 @@ def _params_434() -> SchemaEstimator:
     p1.kind_texts[7] = String(SCHEMA_TEXT_FNPORTFOLIOCVAREFFICIENTFRONTIER_WEIGHT_BOUNDS_KIND7)
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 2
+    p1.numbers_tuple = True
     p1.length = -1
     p1.stage = SCHEMA_STAGE_FIT
     p1.value_stage = SCHEMA_STAGE_FIT

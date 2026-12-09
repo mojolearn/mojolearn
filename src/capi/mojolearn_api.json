@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 15,
-  "schema_hash": 963373227596323588,
+  "schema_hash": 1089375411091415482,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -7109,8 +7109,7 @@
           "dtype": "F32",
           "doc": "Every trained array, in layer order: [w0, b0, w1, b1, ...], each as its row-major values.",
           "list": true,
-          "python_method": true,
-          "item_shapes_from": "weight_shapes_"
+          "python_method": true
         },
         {
           "name": "n_features_in_",
@@ -47170,11 +47169,16 @@
           ],
           "outputs": [
             {
-              "name": "none",
-              "kind": "none",
-              "dtype": null,
+              "name": "value",
+              "kind": "data",
+              "dtype": "U8",
               "shape": null,
-              "role": "values"
+              "role": "values",
+              "rank": [
+                1,
+                1
+              ],
+              "text": "json"
             }
           ],
           "arrays": [
@@ -48526,11 +48530,16 @@
           ],
           "outputs": [
             {
-              "name": "none",
-              "kind": "none",
-              "dtype": null,
+              "name": "value",
+              "kind": "data",
+              "dtype": "U8",
               "shape": null,
-              "role": "values"
+              "role": "values",
+              "rank": [
+                1,
+                1
+              ],
+              "text": "json"
             }
           ],
           "arrays": [
@@ -61570,12 +61579,10 @@
           "rank": 1,
           "dtype": "F64",
           "doc": "The metric's extra parameters.",
-          "dict_keys": [
+          "container": "mapping",
+          "item_keys": [
             "p"
-          ],
-          "dict_types_of": {
-            "p": "p"
-          }
+          ]
         },
         {
           "name": "outputs_2d_",
@@ -62040,12 +62047,10 @@
           "rank": 1,
           "dtype": "F64",
           "doc": "The metric's extra parameters.",
-          "dict_keys": [
+          "container": "mapping",
+          "item_keys": [
             "p"
-          ],
-          "dict_types_of": {
-            "p": "p"
-          }
+          ]
         },
         {
           "name": "outputs_2d_",

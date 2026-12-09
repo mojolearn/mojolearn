@@ -161,9 +161,11 @@
 # LEFT: LanguageModelTrainer.state_dict: a JSON output is returned as its JSON String (the package depends on no JSON reader)
 # LEFT: LanguageModelTrainer.attention_stage_report: a JSON output is returned as its JSON String (the package depends on no JSON reader)
 # LEFT: LanguageModelTrainer.run_metadata: a JSON output is returned as its JSON String (the package depends on no JSON reader)
+# LEFT: CausalLM.check: a JSON output is returned as its JSON String (the package depends on no JSON reader)
 # LEFT: CausalLM.plan: a JSON attribute is read as its JSON String (no JSON reader)
 # LEFT: CausalLM.unused_names: a JSON attribute is read as its JSON String (no JSON reader)
 # LEFT: CausalLM.config: a JSON attribute is read as its JSON String (no JSON reader)
+# LEFT: ParallelCausalLM.check: a JSON output is returned as its JSON String (the package depends on no JSON reader)
 # LEFT: ParallelCausalLM.plan: a JSON attribute is read as its JSON String (no JSON reader)
 # LEFT: ParallelCausalLM.unused_names: a JSON attribute is read as its JSON String (no JSON reader)
 # LEFT: ParallelCausalLM.config: a JSON attribute is read as its JSON String (no JSON reader)
@@ -7699,7 +7701,7 @@ const _M_CausalLM_named_parameters = _Method("CausalLM", "named_parameters", :no
 named_parameters(model::CausalLM, args...; kwargs...) = _call_rich(model, _M_CausalLM_named_parameters, args, kwargs)
 const _M_CausalLM_load_state_dict = _Method("CausalLM", "load_state_dict", :none, _NO_TYPES; rich = _Rich(String[], Tuple{String,Vector{String},Bool,Bool}[], true, Tuple{String,Symbol,String,Bool}[("none", :none, "", false)], :core, false, Dict{String,String}()))
 load_state_dict(model::CausalLM, args...; kwargs...) = _call_rich(model, _M_CausalLM_load_state_dict, args, kwargs)
-const _M_CausalLM_check = _Method("CausalLM", "check", :none, _NO_TYPES; rich = _Rich(String["ids", "method"], Tuple{String,Vector{String},Bool,Bool}[("ids", String["I32", "I64"], false, false)], false, Tuple{String,Symbol,String,Bool}[("none", :none, "", false)], :core, false, Dict{String,String}()))
+const _M_CausalLM_check = _Method("CausalLM", "check", :none, _NO_TYPES; rich = _Rich(String["ids", "method"], Tuple{String,Vector{String},Bool,Bool}[("ids", String["I32", "I64"], false, false)], false, Tuple{String,Symbol,String,Bool}[("value", :data, "", false)], :core, false, Dict{String,String}()))
 check(model::CausalLM, args...; kwargs...) = _call_rich(model, _M_CausalLM_check, args, kwargs)
 const _M_CausalLM_blocks = _Method("CausalLM", "blocks", :none, _NO_TYPES; rich = _Rich(String["index"], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,Bool}[("block", :state, "", false)], :core, false, Dict{String,String}()))
 blocks(model::CausalLM, args...; kwargs...) = _call_rich(model, _M_CausalLM_blocks, args, kwargs)
@@ -7786,7 +7788,7 @@ const _M_ParallelCausalLM_named_parameters = _Method("ParallelCausalLM", "named_
 named_parameters(model::ParallelCausalLM, args...; kwargs...) = _call_rich(model, _M_ParallelCausalLM_named_parameters, args, kwargs)
 const _M_ParallelCausalLM_load_state_dict = _Method("ParallelCausalLM", "load_state_dict", :none, _NO_TYPES; rich = _Rich(String[], Tuple{String,Vector{String},Bool,Bool}[], true, Tuple{String,Symbol,String,Bool}[("none", :none, "", false)], :core, false, Dict{String,String}()))
 load_state_dict(model::ParallelCausalLM, args...; kwargs...) = _call_rich(model, _M_ParallelCausalLM_load_state_dict, args, kwargs)
-const _M_ParallelCausalLM_check = _Method("ParallelCausalLM", "check", :none, _NO_TYPES; rich = _Rich(String["ids", "method"], Tuple{String,Vector{String},Bool,Bool}[("ids", String["I32", "I64"], false, false)], false, Tuple{String,Symbol,String,Bool}[("none", :none, "", false)], :core, false, Dict{String,String}()))
+const _M_ParallelCausalLM_check = _Method("ParallelCausalLM", "check", :none, _NO_TYPES; rich = _Rich(String["ids", "method"], Tuple{String,Vector{String},Bool,Bool}[("ids", String["I32", "I64"], false, false)], false, Tuple{String,Symbol,String,Bool}[("value", :data, "", false)], :core, false, Dict{String,String}()))
 check(model::ParallelCausalLM, args...; kwargs...) = _call_rich(model, _M_ParallelCausalLM_check, args, kwargs)
 const _M_ParallelCausalLM_blocks = _Method("ParallelCausalLM", "blocks", :none, _NO_TYPES; rich = _Rich(String["index"], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,Bool}[("block", :state, "", false)], :core, false, Dict{String,String}()))
 blocks(model::ParallelCausalLM, args...; kwargs...) = _call_rich(model, _M_ParallelCausalLM_blocks, args, kwargs)
@@ -8213,7 +8215,6 @@ const _M_RadiusNeighbors_radius_neighbors = _Method("RadiusNeighbors", "radius_n
 radius_neighbors(model::RadiusNeighbors, X = nothing, radius = _UNSET, return_distance = _UNSET, sort_results = _UNSET; kwargs...) = _apply(model, _M_RadiusNeighbors_radius_neighbors, X, nothing, nothing, _with_positional(kwargs, (radius = radius, return_distance = return_distance, sort_results = sort_results,)))
 
 const _T_RadiusNeighborsClassifier = Dict{String,String}("outlier_label" => "int|str|array|None", "metric_params" => "dict|None")
-_answers(::Type{Estimator{:RadiusNeighborsClassifier}}) = Dict{String,Tuple}("effective_metric_params_" => (:dict_keys, String["p"]))
 _param_types(::Type{Estimator{:RadiusNeighborsClassifier}}) = _T_RadiusNeighborsClassifier
 const _M_RadiusNeighborsClassifier_fit = _Method("RadiusNeighborsClassifier", "fit", :none, _NO_TYPES; x_table = true)
 const _M_RadiusNeighborsClassifier_predict = _Method("RadiusNeighborsClassifier", "predict", :one, _NO_TYPES; x_table = true)
@@ -8231,7 +8232,6 @@ const _M_RadiusNeighborsClassifier_radius_neighbors_graph = _Method("RadiusNeigh
 radius_neighbors_graph(model::RadiusNeighborsClassifier, X = nothing, radius = _UNSET, mode = _UNSET, sort_results = _UNSET; kwargs...) = _apply(model, _M_RadiusNeighborsClassifier_radius_neighbors_graph, X, nothing, nothing, _with_positional(kwargs, (radius = radius, mode = mode, sort_results = sort_results,)))
 
 const _T_RadiusNeighborsRegressor = Dict{String,String}("metric_params" => "dict|None")
-_answers(::Type{Estimator{:RadiusNeighborsRegressor}}) = Dict{String,Tuple}("effective_metric_params_" => (:dict_keys, String["p"]))
 _param_types(::Type{Estimator{:RadiusNeighborsRegressor}}) = _T_RadiusNeighborsRegressor
 const _M_RadiusNeighborsRegressor_fit = _Method("RadiusNeighborsRegressor", "fit", :none, _NO_TYPES; x_table = true)
 const _M_RadiusNeighborsRegressor_predict = _Method("RadiusNeighborsRegressor", "predict", :t, _NO_TYPES; x_table = true)

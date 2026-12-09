@@ -1079,7 +1079,7 @@ pub const MOJOLEARN_VERIFY_OUTCOME_UNSTABLE: i64 = 5;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 435;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 963373227596323588;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 1089375411091415482;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -7210,4 +7210,23 @@ extern "C" {
     /// lane, a conformance fixture or succeeding case, a defined digest, a recorded reference) and "why" (TEXT: why it has no
     /// lane; "" when it has one). result may NOT be NULL.
     pub fn mojolearn_verify_coverage(result: *mut i64) -> i64;
+    /// ASSIGN A FITTED ATTRIBUTE: `rows` x `cols` dense values of `dtype` (MOJOLEARN_DTYPE_F32 / _F64 / _I32 / _I64, row-major,
+    /// or-ed with MOJOLEARN_LAYOUT_COLUMN_MAJOR for column-major) at `src`, or `src` a mojolearn_strided descriptor with
+    /// MOJOLEARN_LAYOUT_STRIDED in `dtype` (rows, cols then read from it); the attribute's current shape, into the fitted
+    /// `state` (IncrementalPCA.components_, KernelPCA.eigenvectors_: the next call uses them). Only an attribute the
+    /// manifest marks "assignable"; any other is refused in AttributeError's words, a shape in ValueError's, a dtype in
+    /// TypeError's. The values are converted once and copied (src is not kept). estimator, attribute and src may NOT be
+    /// NULL.
+    pub fn mojolearn_estimator_set_attribute(estimator: *const c_char, state: i64, attribute: *const c_char, src: *const c_void, rows: i64, cols: i64, dtype: i64) -> i64;
+    /// mojolearn_estimator_attribute_item with the item's PRESENTED SHAPE, decided by the core for every language: *rank -1
+    /// None (*dtype MOJOLEARN_DTYPE_NONE, nothing copied), 0 one integer, else its extents in extents[0 .. 7] (the rest 0):
+    /// the shape the manifest's "item_shapes_from" list holds for this item (a CNN's weights), else [cols] for a single-row
+    /// item and [rows, cols] otherwise (a TEXT item's NUL-ended values as stored). The elements are copied row-major. Every
+    /// other argument as mojolearn_estimator_attribute_item; rank and extents (8 int64) may NOT be NULL.
+    pub fn mojolearn_estimator_attribute_item_shaped(estimator: *const c_char, state: i64, attribute: *const c_char, item: i64, dst: *mut c_void, dst_bytes: i64, dst_dtype: i64, rows: *mut i64, cols: *mut i64, dtype: *mut i64, rank: *mut i64, extents: *mut i64) -> i64;
+    /// THE SHAPE OF get_params()[key], decided by the core for every language: *rank 0 a scalar / text / estimator, 1 a
+    /// numbers / integers / texts value or a vector array (extents[0] its count), 2 a matrix array (extents[0..1] rows, cols;
+    /// its elements row-major as mojolearn_estimator_get_param_items gives them); *container 1 a tuple, 2 a list for a
+    /// sequence value (the parameter's stated type), 0 otherwise. extents holds 2 int64; no pointer may be NULL.
+    pub fn mojolearn_estimator_get_param_shape(state: i64, key: *const c_char, rank: *mut i64, extents: *mut i64, container: *mut i64) -> i64;
 }

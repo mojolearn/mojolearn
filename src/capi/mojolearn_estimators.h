@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 435
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 963373227596323588LL
+#define MOJOLEARN_SCHEMA_HASH 1089375411091415482LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -4528,7 +4528,7 @@
  *   load_state_dict    MOJOLEARN_OP_PREDICT query 12 admit () -> (none none)
  *   vendor_used        MOJOLEARN_OP_PREDICT query 13 admit () -> (value U8)
  *   numeric_mode_used  MOJOLEARN_OP_PREDICT query 14 admit () -> (value U8)
- *   check              MOJOLEARN_OP_PREDICT query 15 admit (ids[], *, method=null) -> (none none)
+ *   check              MOJOLEARN_OP_PREDICT query 15 admit (ids[], *, method=null) -> (value U8)
  *   blocks             MOJOLEARN_OP_PREDICT query 16 admit (, *, index=null) -> (block state)
  * CausalLM attributes:
  *   kind                   MOJOLEARN_BLOCK_FAMILY+0 scalar text
@@ -4592,7 +4592,7 @@
  *   load_state_dict    MOJOLEARN_OP_PREDICT query 12 admit () -> (none none)
  *   vendor_used        MOJOLEARN_OP_PREDICT query 13 admit () -> (value U8)
  *   numeric_mode_used  MOJOLEARN_OP_PREDICT query 14 admit () -> (value U8)
- *   check              MOJOLEARN_OP_PREDICT query 15 admit (ids[], *, method=null) -> (none none)
+ *   check              MOJOLEARN_OP_PREDICT query 15 admit (ids[], *, method=null) -> (value U8)
  *   blocks             MOJOLEARN_OP_PREDICT query 16 admit (, *, index=null) -> (block state)
  * ParallelCausalLM attributes:
  *   kind                   MOJOLEARN_BLOCK_FAMILY+0 scalar text

@@ -925,7 +925,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 963373227596323588
+comptime MOJO_API_SCHEMA_HASH = 1089375411091415482
 
 #: The Mojolearn version these structs were generated with (the manifest's package_version).
 comptime MOJO_API_PACKAGE_VERSION = "0.9.1"
@@ -23407,9 +23407,13 @@ struct RadiusNeighborsClassifier(Movable):
         return self.member.attribute_text(String("effective_metric_"))
 
     def effective_metric_params_(self) raises -> List[Float64]:
-        """The metric's extra parameters: Python's dict over the keys p, its values in that order."""
-        var keys: List[String] = ["p"]
-        return self.member.attribute_dict(String("effective_metric_params_"), keys)
+        """The metric's extra parameters (Python's mapping of float)."""
+        var r = self.member.attribute_result(String("effective_metric_params_"))
+        var n = max(r.count(""), 0)
+        var out = List[Float64](capacity=n)
+        for k in range(n):  # small-loop(the container's items)
+            out.append(r.f64_at(String(k)))
+        return out^
 
     def outputs_2d_(self) raises -> Float64:
         """Whether `y` was 2-D at `fit` (a scalar, BOOL, as float64)."""
@@ -23548,9 +23552,13 @@ struct RadiusNeighborsRegressor(Movable):
         return self.member.attribute_text(String("effective_metric_"))
 
     def effective_metric_params_(self) raises -> List[Float64]:
-        """The metric's extra parameters: Python's dict over the keys p, its values in that order."""
-        var keys: List[String] = ["p"]
-        return self.member.attribute_dict(String("effective_metric_params_"), keys)
+        """The metric's extra parameters (Python's mapping of float)."""
+        var r = self.member.attribute_result(String("effective_metric_params_"))
+        var n = max(r.count(""), 0)
+        var out = List[Float64](capacity=n)
+        for k in range(n):  # small-loop(the container's items)
+            out.append(r.f64_at(String(k)))
+        return out^
 
     def outputs_2d_(self) raises -> Float64:
         """Whether `y` was 2-D at `fit` (a scalar, BOOL, as float64)."""

@@ -209,7 +209,7 @@ use crate::runtime::{count_of, dict_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 963373227596323588;
+pub const SCHEMA_HASH: i64 = 1089375411091415482;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -10403,7 +10403,7 @@ impl RadiusNeighborsClassifier {
         #[doc = " The fitted targets, one row per output (class codes for a classifier) (`[o,n]`, F32)."] ro _y() -> Option<FunctionOutput> = attr_stored(c"_y");
         #[doc = " Number of features seen at `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " The metric the search uses (`scalar`, text)."] ro effective_metric_() -> Vec<String> = attribute_text(c"effective_metric_");
-        #[doc = " The metric's extra parameters (`[k]`, F64).\n\n Python's dict over the manifest's keys of the float64 values read (none: empty)."] ro effective_metric_params_() -> Vec<(String, f64)> = attribute_dict(c"effective_metric_params_", &["p"]);
+        #[doc = " The metric's extra parameters (`[k]`, F64).\n\n Python's mapping as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro effective_metric_params_() -> FunctionOutput = attribute_nested(c"effective_metric_params_");
         #[doc = " Whether `y` was 2-D at `fit` (`scalar`, BOOL)."] ro outputs_2d_() -> bool = attribute_bool(c"outputs_2d_");
         #[doc = " The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`) (`[o]`, I64)."] ro n_classes_per_output_() -> Matrix<i64> = attribute_matrix(c"n_classes_per_output_");
         #[doc = " The label given to a query with no neighbor, per output (None when no outlier rule is set) (`[o]`, labels)."] ro outlier_label_() -> Labels = attribute_labels(c"outlier_label_");
@@ -10459,7 +10459,7 @@ impl RadiusNeighborsRegressor {
         #[doc = " The fitted targets, one row per output (class codes for a classifier) (`[o,n]`, F32)."] ro _y() -> Option<FunctionOutput> = attr_stored(c"_y");
         #[doc = " Number of features seen at `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " The metric the search uses (`scalar`, text)."] ro effective_metric_() -> Vec<String> = attribute_text(c"effective_metric_");
-        #[doc = " The metric's extra parameters (`[k]`, F64).\n\n Python's dict over the manifest's keys of the float64 values read (none: empty)."] ro effective_metric_params_() -> Vec<(String, f64)> = attribute_dict(c"effective_metric_params_", &["p"]);
+        #[doc = " The metric's extra parameters (`[k]`, F64).\n\n Python's mapping as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro effective_metric_params_() -> FunctionOutput = attribute_nested(c"effective_metric_params_");
         #[doc = " Whether `y` was 2-D at `fit` (`scalar`, BOOL)."] ro outputs_2d_() -> bool = attribute_bool(c"outputs_2d_");
     }
 

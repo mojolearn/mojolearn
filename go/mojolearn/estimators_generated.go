@@ -532,7 +532,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 963373227596323588
+const schemaHash int64 = 1089375411091415482
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -21863,9 +21863,9 @@ func (e *RadiusNeighborsClassifier) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-// EffectiveMetricParams returns the fitted attribute effective_metric_params_: The metric's extra parameters. Python's dict over the manifest's keys.
-func (e *RadiusNeighborsClassifier) EffectiveMetricParams() (map[string]float64, error) {
-	return dictAttribute(e.base(), "effective_metric_params_", []string{"p"})
+// EffectiveMetricParams returns the fitted attribute effective_metric_params_: The metric's extra parameters. Python's mapping as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *RadiusNeighborsClassifier) EffectiveMetricParams() (Output, error) {
+	return attributeNested(e.base(), "effective_metric_params_")
 }
 
 // NClassesPerOutput returns the fitted attribute n_classes_per_output_: The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`).
@@ -21994,9 +21994,9 @@ func (e *RadiusNeighborsRegressor) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-// EffectiveMetricParams returns the fitted attribute effective_metric_params_: The metric's extra parameters. Python's dict over the manifest's keys.
-func (e *RadiusNeighborsRegressor) EffectiveMetricParams() (map[string]float64, error) {
-	return dictAttribute(e.base(), "effective_metric_params_", []string{"p"})
+// EffectiveMetricParams returns the fitted attribute effective_metric_params_: The metric's extra parameters. Python's mapping as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *RadiusNeighborsRegressor) EffectiveMetricParams() (Output, error) {
+	return attributeNested(e.base(), "effective_metric_params_")
 }
 
 var radiusNeighborsRegressorInfo = &estimatorInfo{name: "RadiusNeighborsRegressor", fit: radiusNeighborsRegressorFitMethod, methods: []*methodInfo{radiusNeighborsRegressorFitMethod, radiusNeighborsRegressorPredictMethod, radiusNeighborsRegressorScoreMethod, radiusNeighborsRegressorRadiusNeighborsMethod, radiusNeighborsRegressorRadiusNeighborsGraphMethod}, attributes: []string{"n_samples_fit_", "_fit_X", "_y", "n_features_in_", "effective_metric_", "effective_metric_params_", "outputs_2d_"}}

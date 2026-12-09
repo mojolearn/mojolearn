@@ -56,7 +56,7 @@ from ._runtime import (_REQUIRED, _Attribute, _Compose, _Estimator, _Method, _No
                        _ResultAttribute, _StateAttribute, _Unavailable, _columns, _given,
                        _SelfAttribute, _MethodAttribute, _TextAttribute, _RaggedAttribute, _exception,
                        _x_items, _ragged_items, _ragged_labels, _record_class,
-                       _DictAttribute, _PropertySetter,
+                       _PropertySetter,
                        _ParamAttribute, _held_block, _delivered_block, _flatten_dict, _is_tensor_id,
                        _rebuild_from_state, _with_arrays, _list_of_items, _LiveAttribute,
                        _state_dict_out, _state_dict_in, _tuple_items, _dict_given, _dict_entry,
@@ -11704,7 +11704,7 @@ class CNNClassifier(_Estimator):
     losses_ = _Attribute('losses_', 1, -1, 'The loss of every minibatch of the last fit.')
     fit_loop_ = _Attribute('fit_loop_', 1, -1, 'The number of epochs the last fit ran and the time in milliseconds its epoch loop took, from the start of the first epoch to the end of the last.')
     weight_shapes_ = _Attribute('weight_shapes_', -1, -1, 'The shape of every trained array of weights(), in the same order.')
-    weights = _MethodAttribute('weights', -1, -1, 'Every trained array, in layer order: [w0, b0, w1, b1, ...], each as its row-major values.', shapes_from='weight_shapes_')
+    weights = _MethodAttribute('weights', -1, -1, 'Every trained array, in layer order: [w0, b0, w1, b1, ...], each as its row-major values.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of input features (C * H * W).')
 _set_docs(CNNClassifier, (('fit', (48, 49, 1, 50, 51, 52, 53, 468, 469, 1, 56, 57, 58, 59), 8), ('predict', (470, 471, 1, 50, 51, 52, 53, 1, 56, 57, 668), 8), ('predict_proba', (751, 1, 50, 51, 52, 53, 1, 56, 57, 752), 8),), _doc)
 
@@ -20160,7 +20160,7 @@ class RadiusNeighborsClassifier(_Estimator):
     _y = _Attribute('_y', 2, -1, 'The fitted targets, one row per output (class codes for a classifier).')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen at `fit`.')
     effective_metric_ = _Attribute('effective_metric_', 0, -1, 'The metric the search uses.')
-    effective_metric_params_ = _DictAttribute('effective_metric_params_', ('p',), "The metric's extra parameters.", {'p': 'p'})
+    effective_metric_params_ = _Attribute('effective_metric_params_', 1, -1, "The metric's extra parameters.")
     outputs_2d_ = _Attribute('outputs_2d_', 0, -1, 'Whether `y` was 2-D at `fit`.')
     n_classes_per_output_ = _Attribute('n_classes_per_output_', 1, -1, 'The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`).')
     outlier_label_ = _Attribute('outlier_label_', 1, -1, 'The label given to a query with no neighbor, per output (None when no outlier rule is set).')
@@ -20219,7 +20219,7 @@ class RadiusNeighborsRegressor(_Estimator):
     _y = _Attribute('_y', 2, -1, 'The fitted targets, one row per output (class codes for a classifier).')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen at `fit`.')
     effective_metric_ = _Attribute('effective_metric_', 0, -1, 'The metric the search uses.')
-    effective_metric_params_ = _DictAttribute('effective_metric_params_', ('p',), "The metric's extra parameters.", {'p': 'p'})
+    effective_metric_params_ = _Attribute('effective_metric_params_', 1, -1, "The metric's extra parameters.")
     outputs_2d_ = _Attribute('outputs_2d_', 0, -1, 'Whether `y` was 2-D at `fit`.')
 _set_docs(RadiusNeighborsRegressor, (('fit', (48, 49, 1, 50, 51, 52, 53, 468, 469, 1, 56, 57, 58, 59), 8), ('predict', (470, 471, 1, 50, 51, 52, 53, 1, 56, 57, 1270), 8), ('score', (669, 670, 1, 50, 51, 52, 53, 468, 469, 565, 566, 1, 56, 57, 671), 8), ('radius_neighbors', (4405, 1, 50, 51, 52, 53, 4406, 4414, 4403, 4408, 4409, 4410, 1, 56, 57, 4411, 4412), 8), ('radius_neighbors_graph', (4413, 1, 50, 51, 52, 53, 4406, 4414, 4415, 4416, 4409, 4417, 1, 56, 57, 4418, 4412), 8),), _doc)
 
