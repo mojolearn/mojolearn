@@ -33,11 +33,16 @@ from core.member_schema_run import (
 )
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
-    SCHEMA_VALUE_ARRAY,
+    SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_ESTIMATOR_LIST,
 )
 from core.member_state_ops import member_state_new_named, member_state_free, member_state_fit, member_state_hold_callers
+from core.member_state_ops import member_state_mint_made, member_state_clone
 from core.member_state_table import member_state_find
-from core.member_host_door import member_host_call_result
+from core.member_host_door import member_host_call_result, member_host_nested
+from core.member_host_params import member_host_estimator_value
+from core.archive_member_entry import archive_model_save, archive_model_load
+from core.device_route import DEVICE_INSTALL
+from core.member_used import member_used
 from core.member_host_params import member_host_set_params, member_host_param_value
 from core.result_store import ResultArray
 
@@ -96,6 +101,25 @@ struct Kw(Copyable, Movable):
         """A float64 ARRAY value, row-major, `cols` columns (0: a vector)."""
         self.keys.append(key)
         self.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, v^, cols, List[String]()))
+
+    def put_estimator(mut self, key: String, handle: Int) raises:
+        """An ESTIMATOR value: a nested estimator made here, by its state handle (resolved as the C library resolves
+        a caller's handle: core/member_host_params.mojo `member_host_estimator_value`)."""
+        self.keys.append(key)
+        self.values.append(member_host_estimator_value(handle))
+
+    def put_estimators(mut self, key: String, names: List[String], handles: List[Int]) raises:
+        """An ESTIMATOR_LIST value (VotingRegressor's / StackingRegressor's estimators=[(name, est), ...]): `names`
+        the n names (empty: an unnamed list), `handles` the n state handles, each resolved as the C library does."""
+        var words = List[Int64](capacity=len(handles))
+        for i in range(len(handles)):  # small-loop(a few members)
+            words.append(Int64(handles[i]))
+        var v = SchemaValue(SCHEMA_VALUE_ESTIMATOR_LIST, words^, names.copy())
+        for i in range(len(handles)):  # small-loop(a few members)
+            var entry = member_state_find(handles[i])
+            v.nested.append(member_host_nested(entry[].plan, entry[].state, entry[].record, handles[i]))
+        self.keys.append(key)
+        self.values.append(v^)
 
 
 def fl(*values: Float64) -> List[Float64]:
@@ -398,6 +422,83 @@ def pb_score_refusal(handle: Int, x: List[Float32], rows: Int, cols: Int, y: Lis
         return String(error)
     _ = len(y)
     return String("")
+
+
+def pb_call_rows0_refusal(handle: Int, method: String, cols: Int) raises -> String:
+    """`method` on a SUPPLIED empty X of shape (0, cols) (the C library's `_x_view`: a non-NULL X of 0 rows keeps its
+    width): the refusal words, "" when it answered."""
+    var entry = member_state_find(handle)
+    ref e = schema_estimator_ref(entry[].record.index)[]
+    var which = schema_method_find(e, method)
+    require(which >= 0, e.name + " has no method " + method + " in the core schema")
+    var op = e.methods[which].op
+    var query = e.methods[which].query
+    var cell = List[Float32](length=max(cols, 1), fill=Float32(0.0))  # a non-NULL address; no row is read
+    var call = MemberCall(entry[].plan.route, entry[].state)
+    call.x = MemberMatrix(Int(cell.unsafe_ptr()), 0, cols, MEMBER_F32)
+    call.y = MemberMatrix()
+    call.weights = MemberMatrix()
+    call.flags = 0
+    if query >= 0:
+        call.flags = MEMBER_FAMILY_QUERY
+        call.block = query
+    var kept = List[ResultArray]()
+    var said = String("")
+    try:
+        member_host_call_result(entry[].plan, entry[].record, op, call, List[String](), List[SchemaValue](), kept)
+    except error:
+        said = String(error)
+    _ = len(cell)  # read through the call's view (AGENTS.md part 6)
+    return said^
+
+
+def pb_call_y(handle: Int, method: String, x: List[Float32], rows: Int, cols: Int, y: List[Float32],
+              kw: Kw) raises -> List[ResultArray]:
+    """`method` on X with a float32 y column of len(y) rows (a call whose schema inputs take y)."""
+    var ym = MemberMatrix(Int(y.unsafe_ptr()), len(y), 1, MEMBER_F32)
+    var out = _call(handle, method, x, rows, cols, ym, kw)
+    _ = len(y)
+    return out^
+
+
+def pb_save(handle: Int) raises -> List[UInt8]:
+    """The model file's bytes of a fitted state made by name (core/archive_member_entry.mojo `archive_model_save`, the
+    C API's mojolearn_model_save)."""
+    var entry = member_state_find(handle)
+    return archive_model_save(entry[].plan, entry[].record, entry[].state)
+
+
+def pb_load(bytes: List[UInt8]) raises -> Int:
+    """A fitted state from a model file's bytes on the library's column (`archive_model_load` with the install's
+    device, then minted: the C API's mojolearn_model_load). Freed by `pb_free`."""
+    var made = archive_model_load(Int(bytes.unsafe_ptr()) if len(bytes) > 0 else 0, len(bytes), DEVICE_INSTALL)
+    _ = len(bytes)  # read by the load above (AGENTS.md part 6)
+    return member_state_mint_made(made^)
+
+
+def pb_load_refusal(bytes: List[UInt8]) raises -> String:
+    var handle = 0
+    try:
+        handle = pb_load(bytes)
+    except error:
+        return String(error)
+    pb_free(handle)
+    return String("")
+
+
+def pb_clone(handle: Int) raises -> Int:
+    """scikit-learn's clone (a new unfitted state with the same parameters: `member_state_clone`)."""
+    var entry = member_state_find(handle)
+    var family = entry[].family
+    return member_state_clone(entry, family)
+
+
+def pb_used(handle: Int) raises -> List[Int]:
+    """[device, vendor, mode] the state runs on (core/member_used.mojo: device 1 cpu / 0 gpu; vendor 0 cpu / 1 metal
+    / 2 cuda / 3 hip; mode 1 identical / 0 fast)."""
+    var words = member_used(member_state_find(handle)[].plan.route)
+    var out: List[Int] = [words.device, words.vendor, words.mode]
+    return out^
 
 
 def count_of(r: ResultArray) -> Int:
