@@ -1053,12 +1053,24 @@ def _helper_pass(items):
     return [(path, helpers_of(text)) for path, text in items]
 
 
+#: the Mojo import root (2026-12-09): a file under src/ is named import-root-relative (`core/x.mojo`), as the allow lists
+#: and the messages name it and as its imports resolve; a file outside it keeps its repository path
+SRC_PREFIX = "src/"
+
+
+def import_rel(path):
+    """PATH (repository-relative) as these audits name it: import-root-relative under src/, else unchanged."""
+    return path[len(SRC_PREFIX):] if path.startswith(SRC_PREFIX) else path
+
+
 def read_files(root=ROOT, commit=None):
-    """[(path, text)] of every tracked .mojo file in ROOT's work tree, or of COMMIT's blobs."""
+    """[(path, text)] of every tracked .mojo file in ROOT's work tree, or of COMMIT's blobs; each path as import_rel
+    names it."""
     if commit is None:
         names = subprocess.run(["git", "ls-files", "-z", "--", "*.mojo"], cwd=str(root), capture_output=True,
                                check=True).stdout.decode().split("\0")
-        return [(n, (Path(root) / n).read_text(errors="replace")) for n in names if n and (Path(root) / n).is_file()]
+        return [(import_rel(n), (Path(root) / n).read_text(errors="replace")) for n in names
+                if n and (Path(root) / n).is_file()]
     listing = subprocess.run(["git", "ls-tree", "-r", "-z", commit], cwd=str(root), capture_output=True,
                              check=True).stdout.decode().split("\0")
     rows = [r.split("\t", 1) for r in listing if r.endswith(".mojo") and " blob " in r]
@@ -1069,7 +1081,7 @@ def read_files(root=ROOT, commit=None):
     for _, path in shas:
         header_end = data.index(b"\n", pos)
         size = int(data[pos:header_end].split()[2])
-        out.append((path, data[header_end + 1:header_end + 1 + size].decode(errors="replace")))
+        out.append((import_rel(path), data[header_end + 1:header_end + 1 + size].decode(errors="replace")))
         pos = header_end + 1 + size + 1
     return out
 

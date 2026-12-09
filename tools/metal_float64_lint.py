@@ -57,6 +57,16 @@ _NOT_FOLLOWED = frozenset(("__init__", "__del__", "__copyinit__", "__moveinit__"
                            "load", "store", "len", "min", "max", "abs", "range", "print", "write_to", "copy"))
 
 
+#: the Mojo import root (2026-12-09): a file under src/ is named import-root-relative (`core/x.mojo`), as the allow list
+#: and the messages name it and as imports resolve; a file outside it keeps its repository path
+SRC_PREFIX = "src/"
+
+
+def import_rel(path):
+    """PATH (repository-relative) as this tool names it: import-root-relative under src/, else unchanged."""
+    return path[len(SRC_PREFIX):] if path.startswith(SRC_PREFIX) else path
+
+
 def in_scope(path):
     return path.endswith(".mojo") and not path.startswith(_SKIP_PREFIX)
 
@@ -311,7 +321,7 @@ def judge(found, allow):
 def load(root, commit):
     if commit:
         names = [n for n in subprocess.check_output(["git", "ls-tree", "-r", "--name-only", commit], cwd=root,
-                                                    text=True).split("\n") if in_scope(n)]
+                                                    text=True).split("\n") if in_scope(import_rel(n))]
         batch = subprocess.run(["git", "cat-file", "--batch"], cwd=root, check=True, capture_output=True,
                                input="".join(f"{commit}:{n}\n" for n in names).encode()).stdout
         texts, pos = [], 0
@@ -321,11 +331,11 @@ def load(root, commit):
             texts.append(batch[header_end + 1:header_end + 1 + size].decode("utf8", "replace"))
             pos = header_end + 1 + size + 1
         allow = subprocess.run(["git", "show", f"{commit}:{ALLOW}"], cwd=root, capture_output=True).stdout.decode()
-        return list(zip(names, texts)), allow
+        return list(zip(map(import_rel, names), texts)), allow
     names = [n for n in subprocess.check_output(["git", "ls-files", "*.mojo"], cwd=root, text=True).split("\n")
-             if in_scope(n)]
+             if in_scope(import_rel(n))]
     allow_path = Path(root) / ALLOW
-    return ([(n, (Path(root) / n).read_text(errors="replace")) for n in names],
+    return ([(import_rel(n), (Path(root) / n).read_text(errors="replace")) for n in names],
             allow_path.read_text() if allow_path.exists() else "")
 
 

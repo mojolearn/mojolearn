@@ -11,7 +11,8 @@ import api_coverage_audit as A  # noqa: E402
 
 
 def write(root, rel, text):
-    path = root / rel
+    # a source path is import-root-relative and lives under src/ (2026-12-09); tools/ paths stay at the root
+    path = root / rel if rel.startswith("tools/") else root / "src" / rel
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
 
@@ -146,18 +147,18 @@ def test_stale_and_unregistered_declared_rows(tmp_path):
 
 def test_unguarded_rows_take_a_declared_guard_or_reason(tmp_path):
     t = tree(tmp_path, with_bad=False)
-    manifest = json.loads((t / A.MANIFEST).read_text())
+    manifest = json.loads((t / "src" / A.MANIFEST).read_text())
     for name, fam in (("Baz", "GAMMA"), ("Qux", "DELTA")):
         manifest["estimators"].append({"name": name, "family": fam, "devices": ["cpu", "gpu"], "routed": True,
                                        "c_pending": None, "methods": [{"name": "fit", "op": "FIT"}]})
     write(t, A.MANIFEST, json.dumps(manifest))
-    text = (t / A.VERIFY_TABLE).read_text()
+    text = (t / "src" / A.VERIFY_TABLE).read_text()
     text = text.replace('m.good_fn"\ncomptime VERIFY_COVERAGE_FLAGS', 'm.good_fn\\nBaz\\nQux"\ncomptime VERIFY_COVERAGE_FLAGS')
     text = text.replace('11111"\ncomptime VERIFY_COVERAGE_WHY', '111110000000000"\ncomptime VERIFY_COVERAGE_WHY')
     text = text.replace('\\n-"\n', '\\n-\\nA spec with nothing to digest.\\nA spec with nothing to digest."\n', 1)
     write(t, A.VERIFY_TABLE, text)
-    write(t, A.FAMILIES, (t / A.FAMILIES).read_text() + "comptime MEMBER_FAMILY_GAMMA = 2\ncomptime MEMBER_FAMILY_DELTA = 3\n")
-    write(t, A.MEMBER_RESOLVER, (t / A.MEMBER_RESOLVER).read_text() + "from core.member_route_rows_z import z_route_serves\n")
+    write(t, A.FAMILIES, (t / "src" / A.FAMILIES).read_text() + "comptime MEMBER_FAMILY_GAMMA = 2\ncomptime MEMBER_FAMILY_DELTA = 3\n")
+    write(t, A.MEMBER_RESOLVER, (t / "src" / A.MEMBER_RESOLVER).read_text() + "from core.member_route_rows_z import z_route_serves\n")
     write(t, "core/member_route_rows_z.mojo", "\n".join([
         "from core.member_families import MEMBER_FAMILY_GAMMA, MEMBER_FAMILY_DELTA", "", "",
         "def z_route_serves(family: Int) -> Bool:",
