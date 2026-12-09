@@ -1547,7 +1547,7 @@ def estimator_go(names, e):
             total_m = next(x for x in e["offered_methods"] if x["name"] == lazy["total"])
             count = ((total_m.get("outputs") or [{}])[0]).get("name") or total_m["name"]
             out += ["// %s returns the Python method %s lazily: a *Windows whose Next answers one window of at most %d "
-                    "splits read from the core at a time (%s), its train / test lists nested." % (
+                    "splits read from the core at a time (%s), each item one (train, test) split." % (
                         go, m["name"], int(lazy.get("chunk") or 1), lazy["window"]),
                     "func (e *%s) %s(x Array, opts ...CallOption) (*Windows, error) {" % (t, go),
                     "\tn, err := e.base().callResult(%s, x, nil, opts)" % total_var,

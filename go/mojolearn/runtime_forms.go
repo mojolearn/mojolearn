@@ -183,9 +183,10 @@ func tupleRowsOf(a Array, items []string, width int) ([][]any, error) {
 }
 
 // Windows is AN ANSWER READ A WINDOW AT A TIME (lane adapters-thin, leftover; the manifest's "iterated":
-// LeavePOut.Split over SplitWindow): Python's generator as Go walks it. Next answers one window call's outputs (the
-// train / test lists, nested) of at most chunk splits, and false past the last split. The total is the core's (one
-// count call, made when it is made). Nothing is computed here.
+// LeavePOut.Split over SplitWindow): Python's generator as Go walks it. Next answers one window call's splits (at most
+// chunk), each one (train, test) pair of int64 index arrays as the core answers them (lane thin3-g1: the window
+// RESULT's pairs, no copy), and false past the last split. The total is the core's (one count call, made when it is
+// made). Nothing is computed here.
 type Windows struct {
 	window func(start, count int64) (Outputs, error)
 	total  int64
@@ -200,14 +201,33 @@ func newWindows(window func(start, count int64) (Outputs, error), total, chunk i
 	return &Windows{window: window, total: total, chunk: chunk}
 }
 
-// Next answers the next window's outputs; ok false past the last split.
-func (w *Windows) Next() (out Outputs, ok bool, err error) {
+// Next answers the next window's splits, each [2]Array{train, test}; ok false past the last split.
+func (w *Windows) Next() (splits [][2]Array, ok bool, err error) {
 	if w.start >= w.total {
 		return nil, false, nil
 	}
-	out, err = w.window(w.start, w.chunk)
+	out, err := w.window(w.start, w.chunk)
 	w.start += w.chunk
-	return out, err == nil, err
+	if err != nil {
+		return nil, false, err
+	}
+	// the core's root "" LIST of TUPLEs of two arrays (the nested reader's one Output named "")
+	bad := func() error {
+		return newError("RuntimeError", "mojolearn: the core answered a window that is not a list of (train, test) pairs")
+	}
+	root, found := out.Get("") // (the root comes first; a warnings entry, also named "", after it)
+	if !found {
+		return nil, false, bad()
+	}
+	splits = make([][2]Array, len(root.Items))
+	// driver-loop: over the window's splits
+	for j, s := range root.Items {
+		if len(s.Items) != 2 || s.Items[0].Array == nil || s.Items[1].Array == nil {
+			return nil, false, bad()
+		}
+		splits[j] = [2]Array{s.Items[0].Array, s.Items[1].Array}
+	}
+	return splits, true, nil
 }
 
 // Total is the number of splits in all (the core's count).
