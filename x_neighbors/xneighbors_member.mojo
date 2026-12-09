@@ -311,7 +311,7 @@ from x_decomp.kpca_run import (
     kpca_query_fused,
 )
 from x_decomp.kpca_member_words import (
-    KPCA_MEMBER_KIND, KPCA_BLOCK_ROWS, KPCA_BLOCK_VALUES, KPCA_BLOCK_VECTORS, KPCA_BLOCK_COLUMNS, KPCA_BLOCK_TOTAL,
+    KPCA_BLOCK_ROWS, KPCA_BLOCK_VALUES, KPCA_BLOCK_VECTORS, KPCA_BLOCK_COLUMNS, KPCA_BLOCK_TOTAL,
     KPCA_BLOCK_GAMMA, KPCA_QUERY_CURRENT, KPCA_FIT_ALPHAS, KPCA_QUERY_WORDS,
 )
 from x_neighbors.pcs_native_api import PCSFitPlan, PCSNativeDriver, pcs_options, pcs_feature_width
@@ -354,9 +354,6 @@ from neighbors.graph_fit_run import PhenographRequest, phenograph_run
 from neighbors.neighbors_graph_run import xn_rows_match_check, xn_svgp_definite_check, xn_f32_word
 from neighbors.neighbors_graph_run import xn_svgp_gamma, xn_svgp_zero_denominator
 from neighbors.knn_imputer_run import ImpFitRequest, ImpTransformRequest, imp_fit_run, imp_transform_run, imp_result_columns
-
-comptime _CHUNK = 256
-comptime _INDEX_SPAN = 16777216
 # the kind words (and LabelPropagation / LabelSpreading's LP_MARKER_WORD) moved unchanged to
 # x_neighbors/xneighbors_kinds.mojo (lane untangle-series-stats, 2026-12-09: a layering leaf the meta vote admission
 # reads); imported back here, so every importer of them from this module keeps them
@@ -367,6 +364,9 @@ from x_neighbors.xneighbors_kinds import (
     XNEIGHBORS_KIND_LOUVAIN, XNEIGHBORS_KIND_LEIDEN, XNEIGHBORS_KIND_PAGA, XNEIGHBORS_KIND_PHENOGRAPH,
     XNEIGHBORS_KIND_COUNT, LP_MARKER_WORD,
 )
+
+comptime _CHUNK = 256
+comptime _INDEX_SPAN = 16777216
 comptime _PH_WORDS = 16
 #: PhenoGraph's blocks: the labels (1 x max(n, 1) int32), the published graph's indptr (1 x n + 1), indices and data
 #: (1 x nnz), the scalars [communities, quality, iterations].
