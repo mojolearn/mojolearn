@@ -61,3 +61,10 @@ def prep_entry_address(entry: NativeDescriptorCall) -> Int:
     var address = UnsafePointer(to=held).bitcast[Int]()[]
     _ = held
     return address
+
+
+#: the two operation words of the metrics-regression entry the split form of the R^2 seams calls
+#: (capi/split/front/x_prep/seam_prep.mojo: a split form imports only core/ and capi/, layering rule d). They restate
+#: metrics/metrics_entry_table.mojo MR_R2 / MR_R2_WEIGHTED; capi/split/unit_prep.mojo asserts the two agree.
+comptime PREP_METRICS_OP_R2 = 0
+comptime PREP_METRICS_OP_R2_WEIGHTED = 1

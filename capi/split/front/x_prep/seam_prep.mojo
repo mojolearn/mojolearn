@@ -15,7 +15,7 @@ from std.atomic import Atomic, Ordering
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from core.shared_slot import SharedSlot
-from metrics.metrics_entry_table import MR_R2, MR_R2_WEIGHTED  # words leaf (tools/ops/layering.json)
+from core.seam_ids_prep import PREP_METRICS_OP_R2, PREP_METRICS_OP_R2_WEIGHTED  # = MR_R2 / MR_R2_WEIGHTED (asserted in unit_prep)
 from core.split_unit import split_unit_seam, SPLIT_SECTIONS, SPLIT_SECTION
 from core.split_unit_map import SPLIT_UNIT_PREP
 from core.seam_ids_prep import (
@@ -168,7 +168,7 @@ def seam_metrics_r2_value(y_addr: Int, yh_addr: Int, n: Int) raises -> Float32:
     var value = Float64(0.0)
     var addresses: List[Int] = [y_addr, yh_addr, Int(UnsafePointer(to=value))]
     var ints: List[Int] = [n]
-    _ = native_descriptor_call(_prep_entry(PREP_ENTRY_METRICS_R2_HOST), MR_R2, addresses, ints, List[Float64]())
+    _ = native_descriptor_call(_prep_entry(PREP_ENTRY_METRICS_R2_HOST), PREP_METRICS_OP_R2, addresses, ints, List[Float64]())
     var answer = value
     return Float32(answer)
 
@@ -178,7 +178,7 @@ def seam_metrics_r2_weighted_value(y_addr: Int, yh_addr: Int, w_addr: Int, n: In
     var value = Float64(0.0)
     var addresses: List[Int] = [y_addr, yh_addr, w_addr, Int(UnsafePointer(to=value))]
     var ints: List[Int] = [n]
-    _ = native_descriptor_call(_prep_entry(PREP_ENTRY_METRICS_R2_HOST), MR_R2_WEIGHTED, addresses, ints,
+    _ = native_descriptor_call(_prep_entry(PREP_ENTRY_METRICS_R2_HOST), PREP_METRICS_OP_R2_WEIGHTED, addresses, ints,
                                List[Float64]())
     var answer = value
     return Float32(answer)
