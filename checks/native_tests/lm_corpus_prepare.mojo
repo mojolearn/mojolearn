@@ -25,7 +25,7 @@ the Python boundary test (test_lm_corpus_native_boundary.py).
 """
 from std.os import getenv
 from std.time import perf_counter_ns
-from core.lm_corpus_files_run import (
+from tokenizer.lm_corpus_files_run import (
     corpus_run_atomic_abort, corpus_run_join, corpus_run_mkdirs, corpus_run_normalize, corpus_run_parent,
     corpus_run_read, corpus_run_write_bytes,
 )

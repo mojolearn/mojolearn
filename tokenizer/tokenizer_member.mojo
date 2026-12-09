@@ -104,7 +104,7 @@ from core.native_json_value import (
     JSON_ARRAY, JSON_NUMBER, JSON_OBJECT, JsonDoc, json_count, json_escape_into, json_item, json_kind, json_member,
     json_number_equals, json_number_int, json_parse, json_string, json_string_is, json_write,
 )
-from core.lm_corpus_files_run import (
+from tokenizer.lm_corpus_files_run import (
     corpus_run_join, corpus_run_file_size, corpus_run_normalize, corpus_run_read, corpus_run_write_bytes,
 )
 from core.lm_corpus_prepare_run import (

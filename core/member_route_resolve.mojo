@@ -144,7 +144,7 @@ from mamba.member_route_rows_nn3 import nn3_route_serves, nn3_route
 # lane NN2b: NnSchedule (67), NnGenerator (68)
 from training.member_route_rows_nn2b import nn2b_route_serves, nn2b_route, nn2b_route_refusal
 # lane LM1: LmTokenizer (70)
-from core.member_route_rows_lm1 import lm1_route_serves, lm1_route, lm1_route_refusal
+from tokenizer.member_route_rows_lm1 import lm1_route_serves, lm1_route, lm1_route_refusal
 # lane LM2: LmByte (71)
 from training.member_route_rows_lm2 import lm2_route_serves, lm2_route, lm2_route_refusal
 # lane LM3: LmCausal (72)
