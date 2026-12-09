@@ -267,17 +267,22 @@ classdef Model < handle
         end
 
         function v = split_outputs(obj, mi, v)
-            % A split method's (n, sum k_j) answer as a 1 x t cell of one (n, k_j) matrix per output, k_j read from the
-            % core ('split_counts': the item sizes of a list attribute, or an integer attribute's values; [] for a
-            % one-output fit, which keeps the answer whole). Only the offsets are computed here; MATLAB has no column
-            % view, so each part is one copy of its columns.
+            % A split method's (n, sum k_j) answer (tools/ops/adapter_templates/plan.py SPLIT rule, one for every
+            % adapter): one matrix for one output, else a 1 x t cell of one (n, k_j) matrix per output, k_j the values
+            % of the fitted integer attribute mi.split_by the core answers (read once per call; [] when it is Python's
+            % None, a k-NN classifier fitted on one output: the answer whole). Counts that do not cover the answer's
+            % columns are refused in words. Only the offsets are computed here; MATLAB has no column view, so each
+            % part is one copy of its columns.
             if ~ismatrix(v) || iscell(v)
                 return;
             end
-            ks = double(mojolearn.internal.mojolearn_mex('split_counts', obj.live(), obj.Estimator, mi.split_by, ...
-                                                         mi.split_counts));
+            ks = double(obj.attribute(mi.split_by));
             if isempty(ks)
                 return;
+            end
+            if sum(ks) ~= size(v, 2)
+                error('mojolearn:RuntimeError', 'mojolearn: the per-output counts of %s cover %d of the answer''s %d columns', ...
+                      mi.split_by, sum(ks), size(v, 2));
             end
             parts = cell(1, numel(ks));
             at = 0;

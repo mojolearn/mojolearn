@@ -579,6 +579,10 @@ def estimator_file(e):
     methods = e["matlab_methods"]
     if methods:
         lines.append("%   Methods: " + ", ".join(mname for mname, _ in methods))
+    for mname, mp in methods:
+        if plan.split_by_attribute(mp):
+            # lane adapter-split-key: the SPLIT rule's words (plan.split_doc), the same in every language
+            lines.append("%%   %s: %s" % (mname, doc_line(plan.split_doc(plan.split_by_attribute(mp)))))
     if e["matlab_attributes"]:
         lines.append("%   Fitted attributes (properties): " + ", ".join(a["name"] for a in e["matlab_attributes"]))
     lines += ["%", "%" + HEAD[1:], ""]
@@ -689,11 +693,12 @@ def method_info(m):
         # lane forms-c (plan `x_table`, TABLE_FORM): the method's X may be a MATLAB table (Model.method_args /
         # call_rich lay it out with table_in; the gateway passes THE TABLE X); written only then
         container += ", 'x_table', true"
-    sb = m.get("split_by_attribute")
+    sb = plan.split_by_attribute(m)
     if sb:
-        # lane adapter-split-key (plan.split_by_attribute): the answer as a cell of one matrix per output, the counts
-        # read from the core (Model.split_outputs); written only then
-        container += ", 'split_by', %s, 'split_counts', %d" % (m_str(sb["attribute"]), sb["word"])
+        # lane adapter-split-key (plan.py SPLIT rule, one for every adapter): one matrix for one output, else a cell of
+        # one matrix per output, the counts the named attribute's values read from the core (Model.split_outputs);
+        # written only then
+        container += ", 'split_by', %s" % m_str(sb)
     return ("struct('call', %s, 'outputs', {%s}, 'param_names', {%s}, 'param_types', {%s}, 'positional', {%s}, "
             "'result_object', {%s}, 'nested', %s, 'rich', {%s}, 'sparse_out', %s, 'rich_kw', {%s}, "
             "'array_kw', {%s}%s)" % (
