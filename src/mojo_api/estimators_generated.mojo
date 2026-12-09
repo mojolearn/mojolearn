@@ -1036,11 +1036,8 @@ struct IVFPQIndex(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted IVFPQIndex from a model file's bytes (format mojolearn-ivf-pq-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "IVFPQIndex":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a IVFPQIndex")
-        return Self(wrapped=member^)
+        """A fitted IVFPQIndex from a model file's bytes (format mojolearn-ivf-pq-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("IVFPQIndex")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted IVFPQIndex of the same parameters."""
@@ -1155,11 +1152,8 @@ struct IVFSQIndex(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted IVFSQIndex from a model file's bytes (format mojolearn-ivf-sq-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "IVFSQIndex":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a IVFSQIndex")
-        return Self(wrapped=member^)
+        """A fitted IVFSQIndex from a model file's bytes (format mojolearn-ivf-sq-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("IVFSQIndex")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted IVFSQIndex of the same parameters."""
@@ -1277,11 +1271,8 @@ struct IVFRaBitQIndex(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted IVFRaBitQIndex from a model file's bytes (format mojolearn-ivf-rabitq-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "IVFRaBitQIndex":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a IVFRaBitQIndex")
-        return Self(wrapped=member^)
+        """A fitted IVFRaBitQIndex from a model file's bytes (format mojolearn-ivf-rabitq-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("IVFRaBitQIndex")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted IVFRaBitQIndex of the same parameters."""
@@ -1376,11 +1367,8 @@ struct CagraIndex(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted CagraIndex from a model file's bytes (format mojolearn-cagra-2) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "CagraIndex":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a CagraIndex")
-        return Self(wrapped=member^)
+        """A fitted CagraIndex from a model file's bytes (format mojolearn-cagra-2) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("CagraIndex")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted CagraIndex of the same parameters."""
@@ -3204,11 +3192,8 @@ struct ElasticNet(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted ElasticNet from a model file's bytes (format mojolearn-cd-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "ElasticNet":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a ElasticNet")
-        return Self(wrapped=member^)
+        """A fitted ElasticNet from a model file's bytes (format mojolearn-cd-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("ElasticNet")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted ElasticNet of the same parameters."""
@@ -3316,11 +3301,8 @@ struct Lasso(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted Lasso from a model file's bytes (format mojolearn-cd-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "Lasso":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a Lasso")
-        return Self(wrapped=member^)
+        """A fitted Lasso from a model file's bytes (format mojolearn-cd-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("Lasso")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted Lasso of the same parameters."""
@@ -3417,11 +3399,8 @@ struct Cholesky(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted Cholesky from a model file's bytes (format mojolearn-cholesky-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "Cholesky":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a Cholesky")
-        return Self(wrapped=member^)
+        """A fitted Cholesky from a model file's bytes (format mojolearn-cholesky-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("Cholesky")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted Cholesky of the same parameters."""
@@ -3695,11 +3674,8 @@ struct SplitConformalRegressor(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted SplitConformalRegressor from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "SplitConformalRegressor":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a SplitConformalRegressor")
-        return Self(wrapped=member^)
+        """A fitted SplitConformalRegressor from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("SplitConformalRegressor")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted SplitConformalRegressor of the same parameters."""
@@ -3835,11 +3811,8 @@ struct SplitConformalClassifier(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted SplitConformalClassifier from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "SplitConformalClassifier":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a SplitConformalClassifier")
-        return Self(wrapped=member^)
+        """A fitted SplitConformalClassifier from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("SplitConformalClassifier")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted SplitConformalClassifier of the same parameters."""
@@ -3954,11 +3927,8 @@ struct CrossConformalRegressor(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted CrossConformalRegressor from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "CrossConformalRegressor":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a CrossConformalRegressor")
-        return Self(wrapped=member^)
+        """A fitted CrossConformalRegressor from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("CrossConformalRegressor")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted CrossConformalRegressor of the same parameters."""
@@ -4081,11 +4051,8 @@ struct ConformalizedQuantileRegressor(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted ConformalizedQuantileRegressor from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "ConformalizedQuantileRegressor":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a ConformalizedQuantileRegressor")
-        return Self(wrapped=member^)
+        """A fitted ConformalizedQuantileRegressor from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("ConformalizedQuantileRegressor")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted ConformalizedQuantileRegressor of the same parameters."""
@@ -6270,11 +6237,8 @@ struct PCA(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted PCA from a model file's bytes (format mojolearn-pca-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "PCA":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a PCA")
-        return Self(wrapped=member^)
+        """A fitted PCA from a model file's bytes (format mojolearn-pca-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("PCA")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted PCA of the same parameters."""
@@ -6396,11 +6360,8 @@ struct TruncatedSVD(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted TruncatedSVD from a model file's bytes (format mojolearn-tsvd-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "TruncatedSVD":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a TruncatedSVD")
-        return Self(wrapped=member^)
+        """A fitted TruncatedSVD from a model file's bytes (format mojolearn-tsvd-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("TruncatedSVD")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted TruncatedSVD of the same parameters."""
@@ -6512,11 +6473,8 @@ struct KernelDensity(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted KernelDensity from a model file's bytes (format mojolearn-kde-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "KernelDensity":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a KernelDensity")
-        return Self(wrapped=member^)
+        """A fitted KernelDensity from a model file's bytes (format mojolearn-kde-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("KernelDensity")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted KernelDensity of the same parameters."""
@@ -6631,11 +6589,8 @@ struct DBSCAN(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted DBSCAN from a model file's bytes (format mojolearn-dbscan-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "DBSCAN":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a DBSCAN")
-        return Self(wrapped=member^)
+        """A fitted DBSCAN from a model file's bytes (format mojolearn-dbscan-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("DBSCAN")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted DBSCAN of the same parameters."""
@@ -7173,11 +7128,8 @@ struct BaggingClassifier(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted BaggingClassifier from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "BaggingClassifier":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a BaggingClassifier")
-        return Self(wrapped=member^)
+        """A fitted BaggingClassifier from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("BaggingClassifier")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted BaggingClassifier of the same parameters."""
@@ -7306,11 +7258,8 @@ struct BaggingRegressor(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted BaggingRegressor from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "BaggingRegressor":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a BaggingRegressor")
-        return Self(wrapped=member^)
+        """A fitted BaggingRegressor from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("BaggingRegressor")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted BaggingRegressor of the same parameters."""
@@ -7475,11 +7424,8 @@ struct AdaBoostClassifier(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted AdaBoostClassifier from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "AdaBoostClassifier":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a AdaBoostClassifier")
-        return Self(wrapped=member^)
+        """A fitted AdaBoostClassifier from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("AdaBoostClassifier")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted AdaBoostClassifier of the same parameters."""
@@ -7592,11 +7538,8 @@ struct AdaBoostRegressor(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted AdaBoostRegressor from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "AdaBoostRegressor":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a AdaBoostRegressor")
-        return Self(wrapped=member^)
+        """A fitted AdaBoostRegressor from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("AdaBoostRegressor")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted AdaBoostRegressor of the same parameters."""
@@ -7723,11 +7666,8 @@ struct GridSearchCV(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted GridSearchCV from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "GridSearchCV":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a GridSearchCV")
-        return Self(wrapped=member^)
+        """A fitted GridSearchCV from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("GridSearchCV")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted GridSearchCV of the same parameters."""
@@ -7860,11 +7800,8 @@ struct RandomizedSearchCV(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted RandomizedSearchCV from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "RandomizedSearchCV":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a RandomizedSearchCV")
-        return Self(wrapped=member^)
+        """A fitted RandomizedSearchCV from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("RandomizedSearchCV")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted RandomizedSearchCV of the same parameters."""
@@ -8036,11 +7973,8 @@ struct RFE(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted RFE from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "RFE":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a RFE")
-        return Self(wrapped=member^)
+        """A fitted RFE from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("RFE")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted RFE of the same parameters."""
@@ -8344,11 +8278,8 @@ struct VotingClassifier(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted VotingClassifier from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "VotingClassifier":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a VotingClassifier")
-        return Self(wrapped=member^)
+        """A fitted VotingClassifier from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("VotingClassifier")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted VotingClassifier of the same parameters."""
@@ -8469,11 +8400,8 @@ struct VotingRegressor(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted VotingRegressor from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "VotingRegressor":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a VotingRegressor")
-        return Self(wrapped=member^)
+        """A fitted VotingRegressor from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("VotingRegressor")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted VotingRegressor of the same parameters."""
@@ -8641,11 +8569,8 @@ struct StackingClassifier(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted StackingClassifier from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "StackingClassifier":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a StackingClassifier")
-        return Self(wrapped=member^)
+        """A fitted StackingClassifier from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("StackingClassifier")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted StackingClassifier of the same parameters."""
@@ -8766,11 +8691,8 @@ struct StackingRegressor(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted StackingRegressor from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "StackingRegressor":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a StackingRegressor")
-        return Self(wrapped=member^)
+        """A fitted StackingRegressor from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("StackingRegressor")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted StackingRegressor of the same parameters."""
@@ -8890,11 +8812,8 @@ struct OneVsRestClassifier(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted OneVsRestClassifier from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "OneVsRestClassifier":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a OneVsRestClassifier")
-        return Self(wrapped=member^)
+        """A fitted OneVsRestClassifier from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("OneVsRestClassifier")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted OneVsRestClassifier of the same parameters."""
@@ -9024,11 +8943,8 @@ struct CalibratedClassifierCV(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted CalibratedClassifierCV from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "CalibratedClassifierCV":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a CalibratedClassifierCV")
-        return Self(wrapped=member^)
+        """A fitted CalibratedClassifierCV from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("CalibratedClassifierCV")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted CalibratedClassifierCV of the same parameters."""
@@ -9115,11 +9031,8 @@ struct MultiOutputRegressor(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted MultiOutputRegressor from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "MultiOutputRegressor":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a MultiOutputRegressor")
-        return Self(wrapped=member^)
+        """A fitted MultiOutputRegressor from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("MultiOutputRegressor")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted MultiOutputRegressor of the same parameters."""
@@ -9242,11 +9155,8 @@ struct MultiOutputClassifier(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted MultiOutputClassifier from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "MultiOutputClassifier":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a MultiOutputClassifier")
-        return Self(wrapped=member^)
+        """A fitted MultiOutputClassifier from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("MultiOutputClassifier")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted MultiOutputClassifier of the same parameters."""
@@ -9375,11 +9285,8 @@ struct TreeExplainer(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted TreeExplainer from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "TreeExplainer":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a TreeExplainer")
-        return Self(wrapped=member^)
+        """A fitted TreeExplainer from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("TreeExplainer")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted TreeExplainer of the same parameters."""
@@ -9469,11 +9376,8 @@ struct KernelExplainer(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted KernelExplainer from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "KernelExplainer":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a KernelExplainer")
-        return Self(wrapped=member^)
+        """A fitted KernelExplainer from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("KernelExplainer")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted KernelExplainer of the same parameters."""
@@ -9559,11 +9463,8 @@ struct PermutationExplainer(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted PermutationExplainer from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "PermutationExplainer":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a PermutationExplainer")
-        return Self(wrapped=member^)
+        """A fitted PermutationExplainer from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("PermutationExplainer")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted PermutationExplainer of the same parameters."""
@@ -9854,11 +9755,8 @@ struct ExtraTreesClassifier(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted ExtraTreesClassifier from a model file's bytes (format mojolearn-extratrees-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "ExtraTreesClassifier":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a ExtraTreesClassifier")
-        return Self(wrapped=member^)
+        """A fitted ExtraTreesClassifier from a model file's bytes (format mojolearn-extratrees-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("ExtraTreesClassifier")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted ExtraTreesClassifier of the same parameters."""
@@ -10006,11 +9904,8 @@ struct ExtraTreesRegressor(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted ExtraTreesRegressor from a model file's bytes (format mojolearn-extratrees-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "ExtraTreesRegressor":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a ExtraTreesRegressor")
-        return Self(wrapped=member^)
+        """A fitted ExtraTreesRegressor from a model file's bytes (format mojolearn-extratrees-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("ExtraTreesRegressor")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted ExtraTreesRegressor of the same parameters."""
@@ -10518,11 +10413,8 @@ struct ARIMA(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted ARIMA from a model file's bytes (format mojolearn-arima-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "ARIMA":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a ARIMA")
-        return Self(wrapped=member^)
+        """A fitted ARIMA from a model file's bytes (format mojolearn-arima-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("ARIMA")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted ARIMA of the same parameters."""
@@ -11694,11 +11586,8 @@ struct ExponentialSmoothing(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted ExponentialSmoothing from a model file's bytes (format mojolearn-holtwinters-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "ExponentialSmoothing":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a ExponentialSmoothing")
-        return Self(wrapped=member^)
+        """A fitted ExponentialSmoothing from a model file's bytes (format mojolearn-holtwinters-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("ExponentialSmoothing")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted ExponentialSmoothing of the same parameters."""
@@ -12038,11 +11927,8 @@ struct RandomForestClassifier(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted RandomForestClassifier from a model file's bytes (format mojolearn-randomforest-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "RandomForestClassifier":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a RandomForestClassifier")
-        return Self(wrapped=member^)
+        """A fitted RandomForestClassifier from a model file's bytes (format mojolearn-randomforest-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("RandomForestClassifier")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted RandomForestClassifier of the same parameters."""
@@ -12214,11 +12100,8 @@ struct RandomForestRegressor(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted RandomForestRegressor from a model file's bytes (format mojolearn-randomforest-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "RandomForestRegressor":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a RandomForestRegressor")
-        return Self(wrapped=member^)
+        """A fitted RandomForestRegressor from a model file's bytes (format mojolearn-randomforest-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("RandomForestRegressor")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted RandomForestRegressor of the same parameters."""
@@ -12504,11 +12387,8 @@ struct GradientBoosting(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted GradientBoosting from a model file's bytes (format mojolearn-gbdt-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "GradientBoosting":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a GradientBoosting")
-        return Self(wrapped=member^)
+        """A fitted GradientBoosting from a model file's bytes (format mojolearn-gbdt-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("GradientBoosting")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted GradientBoosting of the same parameters."""
@@ -12865,11 +12745,8 @@ struct GradientBoostingClassifier(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted GradientBoostingClassifier from a model file's bytes (format mojolearn-gbdt-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "GradientBoostingClassifier":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a GradientBoostingClassifier")
-        return Self(wrapped=member^)
+        """A fitted GradientBoostingClassifier from a model file's bytes (format mojolearn-gbdt-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("GradientBoostingClassifier")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted GradientBoostingClassifier of the same parameters."""
@@ -13080,11 +12957,8 @@ struct GradientBoostingRegressor(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted GradientBoostingRegressor from a model file's bytes (format mojolearn-gbdt-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "GradientBoostingRegressor":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a GradientBoostingRegressor")
-        return Self(wrapped=member^)
+        """A fitted GradientBoostingRegressor from a model file's bytes (format mojolearn-gbdt-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("GradientBoostingRegressor")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted GradientBoostingRegressor of the same parameters."""
@@ -13257,11 +13131,8 @@ struct OrderedRMSE(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted OrderedRMSE from a model file's bytes (format mojolearn-gbdt-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "OrderedRMSE":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a OrderedRMSE")
-        return Self(wrapped=member^)
+        """A fitted OrderedRMSE from a model file's bytes (format mojolearn-gbdt-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("OrderedRMSE")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted OrderedRMSE of the same parameters."""
@@ -13414,11 +13285,8 @@ struct ExperimentalTwoLevelFeatureFreq(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted ExperimentalTwoLevelFeatureFreq from a model file's bytes (format mojolearn-gbdt-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "ExperimentalTwoLevelFeatureFreq":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a ExperimentalTwoLevelFeatureFreq")
-        return Self(wrapped=member^)
+        """A fitted ExperimentalTwoLevelFeatureFreq from a model file's bytes (format mojolearn-gbdt-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("ExperimentalTwoLevelFeatureFreq")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted ExperimentalTwoLevelFeatureFreq of the same parameters."""
@@ -14310,11 +14178,8 @@ struct GaussianProcessRegressor(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted GaussianProcessRegressor from a model file's bytes (format mojolearn-gp-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "GaussianProcessRegressor":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a GaussianProcessRegressor")
-        return Self(wrapped=member^)
+        """A fitted GaussianProcessRegressor from a model file's bytes (format mojolearn-gp-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("GaussianProcessRegressor")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted GaussianProcessRegressor of the same parameters."""
@@ -14498,11 +14363,8 @@ struct GaussianProcessClassifier(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted GaussianProcessClassifier from a model file's bytes (format mojolearn.gpc.v1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "GaussianProcessClassifier":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a GaussianProcessClassifier")
-        return Self(wrapped=member^)
+        """A fitted GaussianProcessClassifier from a model file's bytes (format mojolearn.gpc.v1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("GaussianProcessClassifier")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted GaussianProcessClassifier of the same parameters."""
@@ -15577,11 +15439,8 @@ struct HDBSCAN(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted HDBSCAN from a model file's bytes (format mojolearn-hdbscan-2) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "HDBSCAN":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a HDBSCAN")
-        return Self(wrapped=member^)
+        """A fitted HDBSCAN from a model file's bytes (format mojolearn-hdbscan-2) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("HDBSCAN")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted HDBSCAN of the same parameters."""
@@ -15699,11 +15558,8 @@ struct AgglomerativeClustering(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted AgglomerativeClustering from a model file's bytes (format mojolearn-agglomerative-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "AgglomerativeClustering":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a AgglomerativeClustering")
-        return Self(wrapped=member^)
+        """A fitted AgglomerativeClustering from a model file's bytes (format mojolearn-agglomerative-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("AgglomerativeClustering")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted AgglomerativeClustering of the same parameters."""
@@ -15833,11 +15689,8 @@ struct IsolationForest(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted IsolationForest from a model file's bytes (format mojolearn-iforest-2) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "IsolationForest":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a IsolationForest")
-        return Self(wrapped=member^)
+        """A fitted IsolationForest from a model file's bytes (format mojolearn-iforest-2) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("IsolationForest")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted IsolationForest of the same parameters."""
@@ -15954,11 +15807,8 @@ struct Nystroem(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted Nystroem from a model file's bytes (format mojolearn-nystroem-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "Nystroem":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a Nystroem")
-        return Self(wrapped=member^)
+        """A fitted Nystroem from a model file's bytes (format mojolearn-nystroem-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("Nystroem")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted Nystroem of the same parameters."""
@@ -16064,11 +15914,8 @@ struct RBFSampler(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted RBFSampler from a model file's bytes (format mojolearn-rbf-sampler-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "RBFSampler":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a RBFSampler")
-        return Self(wrapped=member^)
+        """A fitted RBFSampler from a model file's bytes (format mojolearn-rbf-sampler-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("RBFSampler")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted RBFSampler of the same parameters."""
@@ -16171,11 +16018,8 @@ struct KernelRidge(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted KernelRidge from a model file's bytes (format mojolearn-kernel-ridge-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "KernelRidge":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a KernelRidge")
-        return Self(wrapped=member^)
+        """A fitted KernelRidge from a model file's bytes (format mojolearn-kernel-ridge-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("KernelRidge")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted KernelRidge of the same parameters."""
@@ -16356,11 +16200,8 @@ struct SVC(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted SVC from a model file's bytes (format mojolearn-svc-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "SVC":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a SVC")
-        return Self(wrapped=member^)
+        """A fitted SVC from a model file's bytes (format mojolearn-svc-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("SVC")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted SVC of the same parameters."""
@@ -16485,11 +16326,8 @@ struct SVR(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted SVR from a model file's bytes (format mojolearn-svr-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "SVR":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a SVR")
-        return Self(wrapped=member^)
+        """A fitted SVR from a model file's bytes (format mojolearn-svr-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("SVR")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted SVR of the same parameters."""
@@ -16653,11 +16491,8 @@ struct KMeans(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted KMeans from a model file's bytes (format mojolearn-kmeans-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "KMeans":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a KMeans")
-        return Self(wrapped=member^)
+        """A fitted KMeans from a model file's bytes (format mojolearn-kmeans-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("KMeans")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted KMeans of the same parameters."""
@@ -16748,11 +16583,8 @@ struct LinearRegression(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted LinearRegression from a model file's bytes (format mojolearn-linear-2) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "LinearRegression":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a LinearRegression")
-        return Self(wrapped=member^)
+        """A fitted LinearRegression from a model file's bytes (format mojolearn-linear-2) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("LinearRegression")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted LinearRegression of the same parameters."""
@@ -16850,11 +16682,8 @@ struct Ridge(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted Ridge from a model file's bytes (format mojolearn-linear-2) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "Ridge":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a Ridge")
-        return Self(wrapped=member^)
+        """A fitted Ridge from a model file's bytes (format mojolearn-linear-2) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("Ridge")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted Ridge of the same parameters."""
@@ -20299,11 +20128,8 @@ struct LogisticRegression(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted LogisticRegression from a model file's bytes (format mojolearn-logistic-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "LogisticRegression":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a LogisticRegression")
-        return Self(wrapped=member^)
+        """A fitted LogisticRegression from a model file's bytes (format mojolearn-logistic-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("LogisticRegression")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted LogisticRegression of the same parameters."""
@@ -20553,11 +20379,8 @@ struct UMAP(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted UMAP from a model file's bytes (format mojolearn-umap-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "UMAP":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a UMAP")
-        return Self(wrapped=member^)
+        """A fitted UMAP from a model file's bytes (format mojolearn-umap-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("UMAP")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted UMAP of the same parameters."""
@@ -21524,11 +21347,8 @@ struct GaussianMixture(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted GaussianMixture from a model file's bytes (format mojolearn-gmm-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "GaussianMixture":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a GaussianMixture")
-        return Self(wrapped=member^)
+        """A fitted GaussianMixture from a model file's bytes (format mojolearn-gmm-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("GaussianMixture")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted GaussianMixture of the same parameters."""
@@ -22972,11 +22792,8 @@ struct NearestNeighbors(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted NearestNeighbors from a model file's bytes (format mojolearn-knn-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "NearestNeighbors":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a NearestNeighbors")
-        return Self(wrapped=member^)
+        """A fitted NearestNeighbors from a model file's bytes (format mojolearn-knn-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("NearestNeighbors")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted NearestNeighbors of the same parameters."""
@@ -23171,11 +22988,8 @@ struct KNeighborsClassifier(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted KNeighborsClassifier from a model file's bytes (format mojolearn-knn-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "KNeighborsClassifier":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a KNeighborsClassifier")
-        return Self(wrapped=member^)
+        """A fitted KNeighborsClassifier from a model file's bytes (format mojolearn-knn-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("KNeighborsClassifier")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted KNeighborsClassifier of the same parameters."""
@@ -23326,11 +23140,8 @@ struct KNeighborsRegressor(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted KNeighborsRegressor from a model file's bytes (format mojolearn-knn-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "KNeighborsRegressor":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a KNeighborsRegressor")
-        return Self(wrapped=member^)
+        """A fitted KNeighborsRegressor from a model file's bytes (format mojolearn-knn-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("KNeighborsRegressor")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted KNeighborsRegressor of the same parameters."""
@@ -23422,11 +23233,8 @@ struct RadiusNeighbors(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted RadiusNeighbors from a model file's bytes (format mojolearn-radius-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "RadiusNeighbors":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a RadiusNeighbors")
-        return Self(wrapped=member^)
+        """A fitted RadiusNeighbors from a model file's bytes (format mojolearn-radius-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("RadiusNeighbors")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted RadiusNeighbors of the same parameters."""
@@ -23866,11 +23674,8 @@ struct IVFIndex(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted IVFIndex from a model file's bytes (format mojolearn-ivf-flat-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "IVFIndex":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a IVFIndex")
-        return Self(wrapped=member^)
+        """A fitted IVFIndex from a model file's bytes (format mojolearn-ivf-flat-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("IVFIndex")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted IVFIndex of the same parameters."""
@@ -28655,11 +28460,8 @@ struct Embedding(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted Embedding from a model file's bytes (format mojolearn-embedding-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "Embedding":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a Embedding")
-        return Self(wrapped=member^)
+        """A fitted Embedding from a model file's bytes (format mojolearn-embedding-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("Embedding")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted Embedding of the same parameters."""
@@ -34005,11 +33807,8 @@ struct Sequential(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted Sequential from a model file's bytes (format MLCKPT01) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "Sequential":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a Sequential")
-        return Self(wrapped=member^)
+        """A fitted Sequential from a model file's bytes (format MLCKPT01) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("Sequential")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted Sequential of the same parameters."""
@@ -44073,11 +43872,8 @@ struct StandardScaler(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted StandardScaler from a model file's bytes (format mojolearn-scaler-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "StandardScaler":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a StandardScaler")
-        return Self(wrapped=member^)
+        """A fitted StandardScaler from a model file's bytes (format mojolearn-scaler-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("StandardScaler")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted StandardScaler of the same parameters."""
@@ -44217,11 +44013,8 @@ struct MinMaxScaler(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted MinMaxScaler from a model file's bytes (format mojolearn-scaler-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "MinMaxScaler":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a MinMaxScaler")
-        return Self(wrapped=member^)
+        """A fitted MinMaxScaler from a model file's bytes (format mojolearn-scaler-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("MinMaxScaler")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted MinMaxScaler of the same parameters."""
@@ -46966,11 +46759,8 @@ struct SpectralClustering(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted SpectralClustering from a model file's bytes (format mojolearn-spectral-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "SpectralClustering":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a SpectralClustering")
-        return Self(wrapped=member^)
+        """A fitted SpectralClustering from a model file's bytes (format mojolearn-spectral-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("SpectralClustering")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted SpectralClustering of the same parameters."""
@@ -50489,11 +50279,8 @@ struct DecisionTreeClassifier(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted DecisionTreeClassifier from a model file's bytes (format mojolearn-randomforest-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "DecisionTreeClassifier":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a DecisionTreeClassifier")
-        return Self(wrapped=member^)
+        """A fitted DecisionTreeClassifier from a model file's bytes (format mojolearn-randomforest-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("DecisionTreeClassifier")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted DecisionTreeClassifier of the same parameters."""
@@ -50660,11 +50447,8 @@ struct DecisionTreeRegressor(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted DecisionTreeRegressor from a model file's bytes (format mojolearn-randomforest-1) (`save`, or the Python package's save); a file of another class is refused in words."""
-        var member = Member.load(bytes)
-        if member.estimator() != "DecisionTreeRegressor":
-            raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a DecisionTreeRegressor")
-        return Self(wrapped=member^)
+        """A fitted DecisionTreeRegressor from a model file's bytes (format mojolearn-randomforest-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("DecisionTreeRegressor")))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted DecisionTreeRegressor of the same parameters."""
