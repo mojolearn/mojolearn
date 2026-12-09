@@ -1,5 +1,5 @@
---- a/core/rank_logreg_rows.mojo	2026-11-29 12:00:00
-+++ b/core/rank_logreg_rows.mojo	2026-11-29 12:00:00
+--- a/x_prep/rank_logreg_rows.mojo	2026-11-29 12:00:00
++++ b/x_prep/rank_logreg_rows.mojo	2026-11-29 12:00:00
 @@ -110,6 +110,7 @@
          sort(part, less)
          for c in range(width):  # the row's first `width` genes

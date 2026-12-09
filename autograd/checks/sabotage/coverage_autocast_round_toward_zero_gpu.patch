@@ -10,7 +10,7 @@ diff --git a/autograd/model_ops.mojo b/autograd/model_ops.mojo
  comptime OP_AGM_INIT_UNIFORM = 1040
  comptime OP_AGM_ROW_ARGMAX = 1041
 @@ -118,7 +119,9 @@
-     Integer statements only (autograd/half_round.mojo half_round_bits): the words go through as bit patterns, never
+     Integer statements only (core/half_round.mojo half_round_bits): the words go through as bit patterns, never
      through `ld` / `st` (whose flush to zero is never needed: every half is a normal float32 or a zero), so the
      host and every GPU write the same words. Thread t = element t; p1 may be p0 (in place)."""
      var w = bitcast[DType.uint32](a.p0.unsafe_load(t))

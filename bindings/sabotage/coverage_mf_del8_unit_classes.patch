@@ -1,7 +1,7 @@
-diff --git a/core/member_unit_classes.mojo b/core/member_unit_classes.mojo
+diff --git a/ensemble/member_unit_classes.mojo b/ensemble/member_unit_classes.mojo
 index 8e4d559a4f..0dd45ca891 100644
---- a/core/member_unit_classes.mojo
-+++ b/core/member_unit_classes.mojo
+--- a/ensemble/member_unit_classes.mojo
++++ b/ensemble/member_unit_classes.mojo
 @@ -97,7 +97,7 @@ def member_unit_recode_rows(codes: Int, dst: Int, table: Int, k: Int, begin: Int
      var lookup = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=table)
      for i in range(begin, end):  # small-loop(one task's rows)
