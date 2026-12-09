@@ -100,6 +100,12 @@ def kernel_svm_admit_fit(kind: Int, x: MemberMatrix, y: MemberMatrix, classes: I
             raise Error("ValueError: y holds a class code outside 0 .. " + String(classes - 1)
                 + " (the C API takes the labels encoded as codes; " + est + ")")
     else:
+        if y.given() and y.cols > 1:
+            # audit deleted-doors-audit: the deleted door's refusal first (old bindings/kernel_svm_member_public_door
+            # .mojo:841-842 `_as_targets`); the member answered "X and y have different numbers of rows" (a wrong
+            # reason). An (n, 1) y is one column here (the C view keeps no rank); one compare per fit
+            raise Error("ValueError: mojolearn SVR: y must be 1-D, got 2-D shape (" + String(y.rows) + ", "
+                + String(y.cols) + ")")
         if not _finite_f32(y):
             raise Error("Input y contains NaN or infinity (SVR).")
         if y.given() and y.rows != n:
