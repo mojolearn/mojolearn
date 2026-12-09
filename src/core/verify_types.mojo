@@ -238,6 +238,12 @@ struct VerifyCall(Copyable, Movable):
     # through this FIT method of its class on the lane's fixture (`_fixture_fit` with that method's inputs: an MCMC's
     # run reads none, a ParticleFilter's filter one feature), as a lane's make with "fit" is. Written from "fit".
     var make_fit: String
+    # audit deleted-doors-audit (2026-12-09): THE CALLER'S NAMES. True: this call's array keys travel as the C caller's
+    # NUL-ended names (MemberCall.array_keys) to a method whose arrays the caller names ("named": true, arrays_named:
+    # ImportedProgram.run's inputs by name), as mojolearn_member_call_named passes them through; False (every other
+    # call): an arrays_named method's block is given in the declared order with no keys, as before. Written by the
+    # generator from a call's "named_arrays": true.
+    var named_arrays: Bool
 
     def __init__(out self, var method: String):
         self.method = method^
@@ -259,6 +265,7 @@ struct VerifyCall(Copyable, Movable):
         self.function = String("")  # lane verify-in-core round 3: "" a method call (every call before)
         self.make = String("")
         self.make_fit = String("")
+        self.named_arrays = False
 
 
 struct VerifyLane(Movable):

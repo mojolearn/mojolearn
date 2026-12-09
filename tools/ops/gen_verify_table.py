@@ -973,6 +973,10 @@ def calls_lines(calls, fixture, where, makes_count, target="lane.calls", prefix=
             out.append("    %s.keep_result = True" % var)
         if call.get("inout"):
             out.append("    %s.keep_inout = True" % var)
+        if call.get("named_arrays"):
+            # audit deleted-doors-audit (2026-12-09): the call's array keys travel as the caller's names to a method
+            # whose arrays the caller names (core VerifyCall.named_arrays; ImportedProgram.run by name)
+            out.append("    %s.named_arrays = True" % var)
         on = call.get("on", -1)
         if isinstance(on, str):
             # lane integ2 (nn1b W2): "$name", the state an earlier call (its "as") made (core VerifyCall.on_call)
