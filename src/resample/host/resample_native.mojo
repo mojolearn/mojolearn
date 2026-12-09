@@ -50,7 +50,7 @@ from resample.mojolearn_resample_host_run import (
 )
 
 comptime RESAMPLE_NATIVE_ABI_NAME = "mojolearn.resample.v1"
-comptime RESAMPLE_NATIVE_OPERATION_COUNT = 9
+comptime RESAMPLE_NATIVE_OPERATION_COUNT = 10  # op 9: the resident store slot (lane doors-device)
 
 
 def _resample_bootstrap(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:

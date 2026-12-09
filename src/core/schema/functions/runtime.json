@@ -259,7 +259,7 @@
       "note": "Lane doors-device (P1): the old block's resident.stats() ({prefix: (uploads, hits)}), core/arena_cache_run.mojo arena_scope_stats."
     },
     {
-      "name": "array_reduce", "python": "bindings/array_native_door.mojo _reduce / _sum",
+      "name": "array_reduce", "python": "bindings/mojolearn/_array.py",
       "doc": "A reduction of an array of any rank over its elements in storage order, as JSON text: 'min' and 'max' as Python's min and max (the first of equal values; a NaN is skipped unless it is the first element), 'argmax' the index of that maximum, 'sum' the exact integer sum of an integer array or the float64 sum of a float array (fixed blocks of 65536 elements, each summed in order, then the blocks in order). min, max and argmax of an empty array are refused; its sum is 0 or 0.0.",
       "signature": ["a", "what"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.runtime.v1", "operation": 22, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 19, "floats": 0},
