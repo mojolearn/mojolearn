@@ -31,7 +31,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(793820894157888962LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(610697590571866312LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -17221,6 +17221,34 @@ inline std::string array_reduce(const Input &a, const array_reduce_params &param
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 1, values);
     return answer.take_text(0);
+}
+
+
+
+/// The parameters of array_astype (Python's names); a field left unset is not sent: the core's default applies.
+struct array_astype_params {
+    /// str, required: The target element type: a typestr ('<f4', '<f8', '<f2', '<i4', '<i8', '|i1', '<i2', '<u4', '<u8', '|u1') or numpy's name of one.
+    std::optional<Value> dtype;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(1);
+        if (dtype) pack_values.add("dtype", *dtype);
+        return pack_values;
+    }
+};
+
+/// The elements of a flat array converted to another dtype, in storage order, as the raw bytes of the new elements: float to float rounds to nearest even through float64 (float32 overflows to infinity; float16 refuses a finite value past its range), an integer to float is correctly rounded through float64, float to integer truncates toward zero, and a NaN, an infinity or a value outside the target's range is refused, never wrapped.
+/// Python: array_astype(a, dtype). Returns the array value (U8 [m]).
+inline AnyArray array_astype(const Input &a, const array_astype_params &params = array_astype_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("array_astype");  // found once per process
+    static const char *const names[] = {"a"};
+    const Input arrays[] = {a};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
 }
 
 

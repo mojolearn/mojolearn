@@ -1014,6 +1014,8 @@ comptime FN_RESIDENT_CLOSE = "resident_close"
 comptime FN_RESIDENT_STATS = "resident_stats"
 #: A reduction of an array of any rank over its elements in storage order, as JSON text: 'min' and 'max' as Python's min and max (the first of equal values; a NaN is skipped unless it is the first element), 'argmax' the index of that maximum, 'sum' the exact integer sum of an integer array or the float64 sum of a float array (fixed blocks of 65536 elements, each summed in order, then the blocks in order). min, max and argmax of an empty array are refused; its sum is 0 or 0.0.
 comptime FN_ARRAY_REDUCE = "array_reduce"
+#: The elements of a flat array converted to another dtype, in storage order, as the raw bytes of the new elements: float to float rounds to nearest even through float64 (float32 overflows to infinity; float16 refuses a finite value past its range), an integer to float is correctly rounded through float64, float to integer truncates toward zero, and a NaN, an infinity or a value outside the target's range is refused, never wrapped.
+comptime FN_ARRAY_ASTYPE = "array_astype"
 #: Widen float16 values (or their uint16 bit patterns) of any rank to float32, exactly.
 comptime FN_MODELS_SAFETENSORS_WIDEN_F16 = "models.safetensors.widen_f16"
 #: Optimal weight-of-evidence binning of every feature against a binary target (optbinning's OptimalBinning per column).

@@ -30132,10 +30132,10 @@ _K_M_Generator_kaiming_normal = ((b'shape', 'int|tuple'), (b'fan_in', ''), (b'ga
 _M_Generator_xavier_normal = _Method('Generator', 'xavier_normal', 0, outputs=('values', 'shape'))
 _D_M_Generator_xavier_normal = (_REQUIRED, _REQUIRED, _REQUIRED, 1.0)
 _K_M_Generator_xavier_normal = ((b'shape', 'int|tuple'), (b'fan_in', ''), (b'fan_out', ''), (b'gain', ''))
-_M_Generator_dropout = _Method('Generator', 'dropout', 0, outputs=('values', 'shape', 'seed', 'stream', 'offset', 'p', 'scale'), xform=True)
+_M_Generator_dropout = _Method('Generator', 'dropout', 0, outputs=('values', 'seed', 'stream', 'offset', 'p', 'scale'), xform=True)
 _D_M_Generator_dropout = (_REQUIRED, 0, None)
 _K_M_Generator_dropout = ((b'p', ''), (b'offset', ''), (b'stream', ''))
-_M_Generator_dropout_backward = _Method('Generator', 'dropout_backward', 0, outputs=('values', 'shape'), xform=True)
+_M_Generator_dropout_backward = _Method('Generator', 'dropout_backward', 0, outputs=('values',), xform=True)
 _D_M_Generator_dropout_backward = (_REQUIRED,)
 _K_M_Generator_dropout_backward = ((b'key', 'dict'),)
 _M_Generator_dropout_tensor = _Method('Generator', 'dropout_tensor', 0, outputs=('y', 'seed', 'stream', 'offset', 'p', 'scale'), admit=True, out_specs=(('y', 'tensor', None, None, False, False, None, False), ('seed', 'int', None, None, False, False, None, False), ('stream', 'int', None, None, False, False, None, False), ('offset', 'int', None, None, False, False, None, False), ('p', 'data', None, None, False, False, None, False), ('scale', 'data', None, None, False, False, None, False)))
@@ -30319,7 +30319,7 @@ class Generator(_Estimator):
 
         Returns
         -------
-        tuple (values, shape, seed, stream, offset, p, scale)
+        tuple (values, seed, stream, offset, p, scale)
             Also readable by name (`result.values`).
         """
         return self._named(_M_Generator_dropout, x, None, None, _given(_D_M_Generator_dropout, (p, offset, stream), _K_M_Generator_dropout))
@@ -30335,8 +30335,7 @@ class Generator(_Estimator):
 
         Returns
         -------
-        tuple (values, shape)
-            Also readable by name (`result.values`).
+        values
         """
         return self._named(_M_Generator_dropout_backward, dy, None, None, _given(_D_M_Generator_dropout_backward, (key,), _K_M_Generator_dropout_backward))
 
@@ -35050,7 +35049,7 @@ _K_M_ConstantLR_lr_values = ((b'n', ''),)
 _M_ConstantLR_bits_at = _Method('ConstantLR', 'bits_at', 0, outputs=('bits',))
 _D_M_ConstantLR_bits_at = (_REQUIRED,)
 _K_M_ConstantLR_bits_at = ((b't', ''),)
-_M_ConstantLR_config = _Method('ConstantLR', 'config', 0, outputs=('peak_lr', 'warmup_steps', 'total_steps', 'min_lr'))
+_M_ConstantLR_config = _Method('ConstantLR', 'config', 0, outputs=('kind', 'peak_lr', 'warmup_steps', 'total_steps', 'min_lr', 'device'))
 _C_ConstantLR_from_configD = (_REQUIRED,)
 _C_ConstantLR_from_configS = ((b'cfg', 'dict', None),)
 
@@ -35159,8 +35158,8 @@ class ConstantLR(_Estimator):
 
         Returns
         -------
-        tuple (peak_lr, warmup_steps, total_steps, min_lr)
-            Also readable by name (`result.peak_lr`).
+        tuple (kind, peak_lr, warmup_steps, total_steps, min_lr, device)
+            Also readable by name (`result.kind`).
         """
         return _answer_form(self._named(_M_ConstantLR_config, None, None, None, None), 'dict_of')
 
@@ -35182,7 +35181,7 @@ _K_M_WarmupLinearLR_lr_values = ((b'n', ''),)
 _M_WarmupLinearLR_bits_at = _Method('WarmupLinearLR', 'bits_at', 0, outputs=('bits',))
 _D_M_WarmupLinearLR_bits_at = (_REQUIRED,)
 _K_M_WarmupLinearLR_bits_at = ((b't', ''),)
-_M_WarmupLinearLR_config = _Method('WarmupLinearLR', 'config', 0, outputs=('peak_lr', 'warmup_steps', 'total_steps', 'min_lr'))
+_M_WarmupLinearLR_config = _Method('WarmupLinearLR', 'config', 0, outputs=('kind', 'peak_lr', 'warmup_steps', 'total_steps', 'min_lr', 'device'))
 _C_WarmupLinearLR_from_configD = (_REQUIRED,)
 _C_WarmupLinearLR_from_configS = ((b'cfg', 'dict', None),)
 
@@ -35290,8 +35289,8 @@ class WarmupLinearLR(_Estimator):
 
         Returns
         -------
-        tuple (peak_lr, warmup_steps, total_steps, min_lr)
-            Also readable by name (`result.peak_lr`).
+        tuple (kind, peak_lr, warmup_steps, total_steps, min_lr, device)
+            Also readable by name (`result.kind`).
         """
         return _answer_form(self._named(_M_WarmupLinearLR_config, None, None, None, None), 'dict_of')
 
@@ -35313,7 +35312,7 @@ _K_M_WarmupCosineLR_lr_values = ((b'n', ''),)
 _M_WarmupCosineLR_bits_at = _Method('WarmupCosineLR', 'bits_at', 0, outputs=('bits',))
 _D_M_WarmupCosineLR_bits_at = (_REQUIRED,)
 _K_M_WarmupCosineLR_bits_at = ((b't', ''),)
-_M_WarmupCosineLR_config = _Method('WarmupCosineLR', 'config', 0, outputs=('peak_lr', 'warmup_steps', 'total_steps', 'min_lr'))
+_M_WarmupCosineLR_config = _Method('WarmupCosineLR', 'config', 0, outputs=('kind', 'peak_lr', 'warmup_steps', 'total_steps', 'min_lr', 'device'))
 _C_WarmupCosineLR_from_configD = (_REQUIRED,)
 _C_WarmupCosineLR_from_configS = ((b'cfg', 'dict', None),)
 
@@ -35421,8 +35420,8 @@ class WarmupCosineLR(_Estimator):
 
         Returns
         -------
-        tuple (peak_lr, warmup_steps, total_steps, min_lr)
-            Also readable by name (`result.peak_lr`).
+        tuple (kind, peak_lr, warmup_steps, total_steps, min_lr, device)
+            Also readable by name (`result.kind`).
         """
         return _answer_form(self._named(_M_WarmupCosineLR_config, None, None, None, None), 'dict_of')
 
@@ -49678,7 +49677,7 @@ class RandomStream(_Estimator):
         tuple (seed, stream, counter)
             Also readable by name (`result.seed`).
         """
-        return self._named(_M_RandomStream_state_dict, None, None, None, None)
+        return _answer_form(self._named(_M_RandomStream_state_dict, None, None, None, None), 'dict_of')
 
     def load_state_dict(self, state):
         """The fitted estimator's `load_state_dict`: the core runs it and returns its output.

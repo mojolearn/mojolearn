@@ -8529,15 +8529,15 @@ _answers(::Type{Estimator{:OneCycleLR}}) = Dict{String,Tuple}("device" => (:para
 
 _model_file(::Type{Estimator{:ConstantLR}}) = false
 _answers(::Type{Estimator{:ConstantLR}}) = Dict{String,Tuple}("kind" => (:class_value, "constant"), "device" => (:param,))
-const _M_ConstantLR_config = _Method("ConstantLR", "config", :none, _NO_TYPES; call = :result, outputs = String["peak_lr", "warmup_steps", "total_steps", "min_lr"])
+const _M_ConstantLR_config = _Method("ConstantLR", "config", :none, _NO_TYPES; call = :result, outputs = String["kind", "peak_lr", "warmup_steps", "total_steps", "min_lr", "device"])
 
 _model_file(::Type{Estimator{:WarmupLinearLR}}) = false
 _answers(::Type{Estimator{:WarmupLinearLR}}) = Dict{String,Tuple}("kind" => (:class_value, "linear"), "device" => (:param,))
-const _M_WarmupLinearLR_config = _Method("WarmupLinearLR", "config", :none, _NO_TYPES; call = :result, outputs = String["peak_lr", "warmup_steps", "total_steps", "min_lr"])
+const _M_WarmupLinearLR_config = _Method("WarmupLinearLR", "config", :none, _NO_TYPES; call = :result, outputs = String["kind", "peak_lr", "warmup_steps", "total_steps", "min_lr", "device"])
 
 _model_file(::Type{Estimator{:WarmupCosineLR}}) = false
 _answers(::Type{Estimator{:WarmupCosineLR}}) = Dict{String,Tuple}("kind" => (:class_value, "cosine"), "device" => (:param,))
-const _M_WarmupCosineLR_config = _Method("WarmupCosineLR", "config", :none, _NO_TYPES; call = :result, outputs = String["peak_lr", "warmup_steps", "total_steps", "min_lr"])
+const _M_WarmupCosineLR_config = _Method("WarmupCosineLR", "config", :none, _NO_TYPES; call = :result, outputs = String["kind", "peak_lr", "warmup_steps", "total_steps", "min_lr", "device"])
 
 """
     from_config(::Type{<:AbstractEstimator}; kwargs...)

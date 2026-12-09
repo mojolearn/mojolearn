@@ -17579,6 +17579,21 @@ func ArrayReduceWhat(v string) Option {
 	return With("what", Str(v))
 }
 
+var fnArrayAstype = &function{path: "array_astype"}
+
+// ArrayAstype is array_astype: The elements of a flat array converted to another dtype, in storage order, as the raw bytes of the new elements: float to float rounds to nearest even through float64 (float32 overflows to infinity; float16 refuses a finite value past its range), an integer to float is correctly rounded through float64, float to integer truncates toward zero, and a NaN, an infinity or a value outside the target's range is refused, never wrapped.
+// Its arrays: a (F32/F64/F16/I8/I32/I64/U8/U32/BF16/BOOL).
+// Its options: ArrayAstypeDtype.
+// It returns the function's outputs by name: value (data).
+func ArrayAstype(a Array, opts ...Option) (Outputs, error) {
+	return fnArrayAstype.call([]fnArray{{"a", a, 1}}, opts)
+}
+
+// ArrayAstypeDtype sets dtype: The target element type: a typestr ('<f4', '<f8', '<f2', '<i4', '<i8', '|i1', '<i2', '<u4', '<u8', '|u1') or numpy's name of one. One of '<f4', '<f8', '<i4', '<i8', '|u1', '<f2', '<u4', '|i1', '<i2', '<u8', 'float32', 'float64', 'int32', 'int64', 'uint8', 'float16', 'uint32', 'int8', 'int16', 'uint64'. Required.
+func ArrayAstypeDtype(v string) Option {
+	return With("dtype", Str(v))
+}
+
 var fnModelsSafetensorsWidenF16 = &function{path: "models.safetensors.widen_f16"}
 
 // ModelsSafetensorsWidenF16 is models.safetensors.widen_f16: Widen float16 values (or their uint16 bit patterns) of any rank to float32, exactly.
@@ -21995,6 +22010,7 @@ var functionsByPath = map[string]*function{
 	"resident_close": fnResidentClose,
 	"resident_stats": fnResidentStats,
 	"array_reduce": fnArrayReduce,
+	"array_astype": fnArrayAstype,
 	"models.safetensors.widen_f16": fnModelsSafetensorsWidenF16,
 	"woe_binning": fnWoeBinning,
 	"woe_transform": fnWoeTransform,

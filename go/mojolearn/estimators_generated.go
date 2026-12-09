@@ -532,7 +532,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 793820894157888962
+const schemaHash int64 = 610697590571866312
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -39512,7 +39512,7 @@ func GeneratorXavierNormalGain(v float64) CallOption {
 
 var generatorDropoutMethod = &methodInfo{name: "dropout", op: opTransform, fitOutput: 0, query: 6, takesY: false, noX: false, result: true}
 
-// Dropout returns the Python method dropout on X: its outputs by name (values, shape, seed, stream, offset, p, scale), each read once from the core's RESULT. Its keyword options: GeneratorDropoutP, GeneratorDropoutOffset, GeneratorDropoutStream. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// Dropout returns the Python method dropout on X: its outputs by name (values, seed, stream, offset, p, scale), each read once from the core's RESULT. Its keyword options: GeneratorDropoutP, GeneratorDropoutOffset, GeneratorDropoutStream. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Generator) Dropout(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(generatorDropoutMethod, x, nil, opts)
 }
@@ -39539,7 +39539,7 @@ func GeneratorDropoutStreamNone() CallOption {
 
 var generatorDropoutBackwardMethod = &methodInfo{name: "dropout_backward", op: opTransform, fitOutput: 0, query: 7, takesY: false, noX: false, result: true}
 
-// DropoutBackward returns the Python method dropout_backward on X: its outputs by name (values, shape), each read once from the core's RESULT. Its keyword options: GeneratorDropoutBackwardKey. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// DropoutBackward returns the Python method dropout_backward on X: its outputs by name (values), each read once from the core's RESULT. Its keyword options: GeneratorDropoutBackwardKey. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Generator) DropoutBackward(x Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(generatorDropoutBackwardMethod, x, nil, opts)
 }
@@ -46189,7 +46189,7 @@ func ConstantLRBitsAtT(v int64) CallOption {
 
 var constantLRConfigMethod = &methodInfo{name: "config", op: opTransform, fitOutput: 0, query: 4, takesY: false, noX: true, result: true}
 
-// Config returns the Python method config: its outputs by name (peak_lr, warmup_steps, total_steps, min_lr), each read once from the core's RESULT.
+// Config returns the Python method config: its outputs by name (kind, peak_lr, warmup_steps, total_steps, min_lr, device), each read once from the core's RESULT.
 func (e *ConstantLR) Config(opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(constantLRConfigMethod, nil, nil, opts)
 }
@@ -46343,7 +46343,7 @@ func WarmupLinearLRBitsAtT(v int64) CallOption {
 
 var warmupLinearLRConfigMethod = &methodInfo{name: "config", op: opTransform, fitOutput: 0, query: 4, takesY: false, noX: true, result: true}
 
-// Config returns the Python method config: its outputs by name (peak_lr, warmup_steps, total_steps, min_lr), each read once from the core's RESULT.
+// Config returns the Python method config: its outputs by name (kind, peak_lr, warmup_steps, total_steps, min_lr, device), each read once from the core's RESULT.
 func (e *WarmupLinearLR) Config(opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(warmupLinearLRConfigMethod, nil, nil, opts)
 }
@@ -46497,7 +46497,7 @@ func WarmupCosineLRBitsAtT(v int64) CallOption {
 
 var warmupCosineLRConfigMethod = &methodInfo{name: "config", op: opTransform, fitOutput: 0, query: 4, takesY: false, noX: true, result: true}
 
-// Config returns the Python method config: its outputs by name (peak_lr, warmup_steps, total_steps, min_lr), each read once from the core's RESULT.
+// Config returns the Python method config: its outputs by name (kind, peak_lr, warmup_steps, total_steps, min_lr, device), each read once from the core's RESULT.
 func (e *WarmupCosineLR) Config(opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(warmupCosineLRConfigMethod, nil, nil, opts)
 }

@@ -51,9 +51,9 @@ from core.function_call import (
     FUNCTION_RANK_LEAD,
 )
 
-comptime FUNCTION_SCHEMA_COUNT = 561
+comptime FUNCTION_SCHEMA_COUNT = 562
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`: the manifest covers the functions).
-comptime FUNCTION_SCHEMA_HASH = 793820894157888962
+comptime FUNCTION_SCHEMA_HASH = 610697590571866312
 # The table index of each function (by its public path).
 comptime FUNCTION_INDEX_REFINE = 0
 comptime FUNCTION_INDEX_KNN_GRAPH = 1
@@ -524,98 +524,99 @@ comptime FUNCTION_INDEX_RESIDENT_OPEN = 465
 comptime FUNCTION_INDEX_RESIDENT_CLOSE = 466
 comptime FUNCTION_INDEX_RESIDENT_STATS = 467
 comptime FUNCTION_INDEX_ARRAY_REDUCE = 468
-comptime FUNCTION_INDEX_MODELS_SAFETENSORS_WIDEN_F16 = 469
-comptime FUNCTION_INDEX_WOE_BINNING = 470
-comptime FUNCTION_INDEX_WOE_TRANSFORM = 471
-comptime FUNCTION_INDEX_SELECT_FEATURES_BY_IV = 472
-comptime FUNCTION_INDEX_SCORECARD_POINTS = 473
-comptime FUNCTION_INDEX_SCORECARD_SCORE = 474
-comptime FUNCTION_INDEX_POPULATION_STABILITY_INDEX = 475
-comptime FUNCTION_INDEX_CHARACTERISTIC_STABILITY_INDEX = 476
-comptime FUNCTION_INDEX_KS_2SAMP = 477
-comptime FUNCTION_INDEX_SCORECARD_KS = 478
-comptime FUNCTION_INDEX_LOGISTIC_INFERENCE = 479
-comptime FUNCTION_INDEX_LOGISTIC_CONF_INT = 480
-comptime FUNCTION_INDEX_SIGNAL_LFILTER = 481
-comptime FUNCTION_INDEX_SIGNAL_SOSFILT = 482
-comptime FUNCTION_INDEX_SIGNAL_FILTFILT = 483
-comptime FUNCTION_INDEX_SIGNAL_SOSFILTFILT = 484
-comptime FUNCTION_INDEX_SIGNAL_UPFIRDN = 485
-comptime FUNCTION_INDEX_SIGNAL_RESAMPLE_POLY = 486
-comptime FUNCTION_INDEX_SIGNAL_GET_WINDOW = 487
-comptime FUNCTION_INDEX_SIGNAL_FIRWIN = 488
-comptime FUNCTION_INDEX_SIGNAL_BUTTER = 489
-comptime FUNCTION_INDEX_SIGNAL_CHEBY1 = 490
-comptime FUNCTION_INDEX_SIGNAL_CHEBY2 = 491
-comptime FUNCTION_INDEX_SIGNAL_LFILTER_ZI = 492
-comptime FUNCTION_INDEX_SIGNAL_SOSFILT_ZI = 493
-comptime FUNCTION_INDEX_SIGNAL_WELCH = 494
-comptime FUNCTION_INDEX_SIGNAL_PERIODOGRAM = 495
-comptime FUNCTION_INDEX_SIGNAL_STFT = 496
-comptime FUNCTION_INDEX_SIGNAL_ISTFT = 497
-comptime FUNCTION_INDEX_SIGNAL_SPECTROGRAM = 498
-comptime FUNCTION_INDEX_SIGNAL_CSD = 499
-comptime FUNCTION_INDEX_SIGNAL_DWT = 500
-comptime FUNCTION_INDEX_SIGNAL_IDWT = 501
-comptime FUNCTION_INDEX_SIGNAL_WAVEDEC = 502
-comptime FUNCTION_INDEX_SIGNAL_WAVEREC = 503
-comptime FUNCTION_INDEX_SIGNAL_CWT = 504
-comptime FUNCTION_INDEX_SIGNAL_CUSUM = 505
-comptime FUNCTION_INDEX_SIGNAL_ONLINE_CHANGEPOINT_DETECTION = 506
-comptime FUNCTION_INDEX_SIGNAL_CSD_ARRAY_MULTITAPER = 507
-comptime FUNCTION_INDEX_SIGNAL_COHERENCE_MULTITAPER = 508
-comptime FUNCTION_INDEX_SIGNAL_TFR_ARRAY_MULTITAPER = 509
-comptime FUNCTION_INDEX_SIGNAL_MULTITAPER_JACKKNIFE = 510
-comptime FUNCTION_INDEX_SIGNAL_COVARIANCES = 511
-comptime FUNCTION_INDEX_SIGNAL_DPSS = 512
-comptime FUNCTION_INDEX_SIGNAL_LOMBSCARGLE = 513
-comptime FUNCTION_INDEX_SIGNAL_LOMBSCARGLE_MODEL = 514
-comptime FUNCTION_INDEX_SIGNAL_LOMBSCARGLE_FALSE_ALARM_PROBABILITY = 515
-comptime FUNCTION_INDEX_SIGNAL_PSD_ARRAY_MULTITAPER = 516
-comptime FUNCTION_INDEX_SIGNAL_MULTITAPER_FTEST = 517
-comptime FUNCTION_INDEX_ADAPTERS_SINGLE_CELL_SINGLE_CELL_PLAN = 518
-comptime FUNCTION_INDEX_ADAPTERS_SINGLE_CELL_NAME_POSITIONS = 519
-comptime FUNCTION_INDEX_ADAPTERS_SINGLE_CELL_INTERSECT_NAMES = 520
-comptime FUNCTION_INDEX_ADAPTERS_SINGLE_CELL_LONG_FRAME = 521
-comptime FUNCTION_INDEX_MANNWHITNEYU = 522
-comptime FUNCTION_INDEX_RANKSUMS = 523
-comptime FUNCTION_INDEX_WILCOXON = 524
-comptime FUNCTION_INDEX_TTEST_IND = 525
-comptime FUNCTION_INDEX_TTEST_REL = 526
-comptime FUNCTION_INDEX_TTEST_1SAMP = 527
-comptime FUNCTION_INDEX_FALSE_DISCOVERY_CONTROL = 528
-comptime FUNCTION_INDEX_MULTIPLETESTS = 529
-comptime FUNCTION_INDEX_TTEST_CONFIDENCE_INTERVAL = 530
-comptime FUNCTION_INDEX_LOGRANK_TEST = 531
-comptime FUNCTION_INDEX_MULTIVARIATE_LOGRANK_TEST = 532
-comptime FUNCTION_INDEX_CONCORDANCE_INDEX = 533
-comptime FUNCTION_INDEX_CONCORDANCE_INDEX_CENSORED = 534
-comptime FUNCTION_INDEX_CONCORDANCE_INDEX_IPCW = 535
-comptime FUNCTION_INDEX_CUMULATIVE_DYNAMIC_AUC = 536
-comptime FUNCTION_INDEX_BRIER_SCORE = 537
-comptime FUNCTION_INDEX_INTEGRATED_BRIER_SCORE = 538
-comptime FUNCTION_INDEX_KPSS_TEST = 539
-comptime FUNCTION_INDEX_SELECT_D = 540
-comptime FUNCTION_INDEX_VERIFY_LANES = 541
-comptime FUNCTION_INDEX_VERIFY_TAMPER_TEST = 542
-comptime FUNCTION_INDEX_VERIFY_CROSS_CHECK = 543
-comptime FUNCTION_INDEX_VERIFY_COMPARE = 544
-comptime FUNCTION_INDEX_VERIFY_COMMITMENT = 545
-comptime FUNCTION_INDEX_VERIFY_CHALLENGE = 546
-comptime FUNCTION_INDEX_VERIFY_REPORT = 547
-comptime FUNCTION_INDEX_VERIFY_ENV = 548
-comptime FUNCTION_INDEX_VERIFY_CHECK_FIXTURE = 549
-comptime FUNCTION_INDEX_VERIFY_INSTALL_REFERENCE = 550
-comptime FUNCTION_INDEX_VERIFY_IDENTITY = 551
-comptime FUNCTION_INDEX_VERIFY_GENERATION = 552
-comptime FUNCTION_INDEX_VERIFY_CAUSAL_LM = 553
-comptime FUNCTION_INDEX_VERIFY_GRAPH = 554
-comptime FUNCTION_INDEX_VERIFY_DISTRIBUTED_PROGRAM = 555
-comptime FUNCTION_INDEX_VERIFY_PARTITIONED_PROGRAM = 556
-comptime FUNCTION_INDEX_CONFORMANCE_EXPORT = 557
-comptime FUNCTION_INDEX_CONFORMANCE_VALIDATE = 558
-comptime FUNCTION_INDEX_CONFORMANCE_DIFF = 559
-comptime FUNCTION_INDEX_VERIFY_SHOW_PATHS = 560
+comptime FUNCTION_INDEX_ARRAY_ASTYPE = 469
+comptime FUNCTION_INDEX_MODELS_SAFETENSORS_WIDEN_F16 = 470
+comptime FUNCTION_INDEX_WOE_BINNING = 471
+comptime FUNCTION_INDEX_WOE_TRANSFORM = 472
+comptime FUNCTION_INDEX_SELECT_FEATURES_BY_IV = 473
+comptime FUNCTION_INDEX_SCORECARD_POINTS = 474
+comptime FUNCTION_INDEX_SCORECARD_SCORE = 475
+comptime FUNCTION_INDEX_POPULATION_STABILITY_INDEX = 476
+comptime FUNCTION_INDEX_CHARACTERISTIC_STABILITY_INDEX = 477
+comptime FUNCTION_INDEX_KS_2SAMP = 478
+comptime FUNCTION_INDEX_SCORECARD_KS = 479
+comptime FUNCTION_INDEX_LOGISTIC_INFERENCE = 480
+comptime FUNCTION_INDEX_LOGISTIC_CONF_INT = 481
+comptime FUNCTION_INDEX_SIGNAL_LFILTER = 482
+comptime FUNCTION_INDEX_SIGNAL_SOSFILT = 483
+comptime FUNCTION_INDEX_SIGNAL_FILTFILT = 484
+comptime FUNCTION_INDEX_SIGNAL_SOSFILTFILT = 485
+comptime FUNCTION_INDEX_SIGNAL_UPFIRDN = 486
+comptime FUNCTION_INDEX_SIGNAL_RESAMPLE_POLY = 487
+comptime FUNCTION_INDEX_SIGNAL_GET_WINDOW = 488
+comptime FUNCTION_INDEX_SIGNAL_FIRWIN = 489
+comptime FUNCTION_INDEX_SIGNAL_BUTTER = 490
+comptime FUNCTION_INDEX_SIGNAL_CHEBY1 = 491
+comptime FUNCTION_INDEX_SIGNAL_CHEBY2 = 492
+comptime FUNCTION_INDEX_SIGNAL_LFILTER_ZI = 493
+comptime FUNCTION_INDEX_SIGNAL_SOSFILT_ZI = 494
+comptime FUNCTION_INDEX_SIGNAL_WELCH = 495
+comptime FUNCTION_INDEX_SIGNAL_PERIODOGRAM = 496
+comptime FUNCTION_INDEX_SIGNAL_STFT = 497
+comptime FUNCTION_INDEX_SIGNAL_ISTFT = 498
+comptime FUNCTION_INDEX_SIGNAL_SPECTROGRAM = 499
+comptime FUNCTION_INDEX_SIGNAL_CSD = 500
+comptime FUNCTION_INDEX_SIGNAL_DWT = 501
+comptime FUNCTION_INDEX_SIGNAL_IDWT = 502
+comptime FUNCTION_INDEX_SIGNAL_WAVEDEC = 503
+comptime FUNCTION_INDEX_SIGNAL_WAVEREC = 504
+comptime FUNCTION_INDEX_SIGNAL_CWT = 505
+comptime FUNCTION_INDEX_SIGNAL_CUSUM = 506
+comptime FUNCTION_INDEX_SIGNAL_ONLINE_CHANGEPOINT_DETECTION = 507
+comptime FUNCTION_INDEX_SIGNAL_CSD_ARRAY_MULTITAPER = 508
+comptime FUNCTION_INDEX_SIGNAL_COHERENCE_MULTITAPER = 509
+comptime FUNCTION_INDEX_SIGNAL_TFR_ARRAY_MULTITAPER = 510
+comptime FUNCTION_INDEX_SIGNAL_MULTITAPER_JACKKNIFE = 511
+comptime FUNCTION_INDEX_SIGNAL_COVARIANCES = 512
+comptime FUNCTION_INDEX_SIGNAL_DPSS = 513
+comptime FUNCTION_INDEX_SIGNAL_LOMBSCARGLE = 514
+comptime FUNCTION_INDEX_SIGNAL_LOMBSCARGLE_MODEL = 515
+comptime FUNCTION_INDEX_SIGNAL_LOMBSCARGLE_FALSE_ALARM_PROBABILITY = 516
+comptime FUNCTION_INDEX_SIGNAL_PSD_ARRAY_MULTITAPER = 517
+comptime FUNCTION_INDEX_SIGNAL_MULTITAPER_FTEST = 518
+comptime FUNCTION_INDEX_ADAPTERS_SINGLE_CELL_SINGLE_CELL_PLAN = 519
+comptime FUNCTION_INDEX_ADAPTERS_SINGLE_CELL_NAME_POSITIONS = 520
+comptime FUNCTION_INDEX_ADAPTERS_SINGLE_CELL_INTERSECT_NAMES = 521
+comptime FUNCTION_INDEX_ADAPTERS_SINGLE_CELL_LONG_FRAME = 522
+comptime FUNCTION_INDEX_MANNWHITNEYU = 523
+comptime FUNCTION_INDEX_RANKSUMS = 524
+comptime FUNCTION_INDEX_WILCOXON = 525
+comptime FUNCTION_INDEX_TTEST_IND = 526
+comptime FUNCTION_INDEX_TTEST_REL = 527
+comptime FUNCTION_INDEX_TTEST_1SAMP = 528
+comptime FUNCTION_INDEX_FALSE_DISCOVERY_CONTROL = 529
+comptime FUNCTION_INDEX_MULTIPLETESTS = 530
+comptime FUNCTION_INDEX_TTEST_CONFIDENCE_INTERVAL = 531
+comptime FUNCTION_INDEX_LOGRANK_TEST = 532
+comptime FUNCTION_INDEX_MULTIVARIATE_LOGRANK_TEST = 533
+comptime FUNCTION_INDEX_CONCORDANCE_INDEX = 534
+comptime FUNCTION_INDEX_CONCORDANCE_INDEX_CENSORED = 535
+comptime FUNCTION_INDEX_CONCORDANCE_INDEX_IPCW = 536
+comptime FUNCTION_INDEX_CUMULATIVE_DYNAMIC_AUC = 537
+comptime FUNCTION_INDEX_BRIER_SCORE = 538
+comptime FUNCTION_INDEX_INTEGRATED_BRIER_SCORE = 539
+comptime FUNCTION_INDEX_KPSS_TEST = 540
+comptime FUNCTION_INDEX_SELECT_D = 541
+comptime FUNCTION_INDEX_VERIFY_LANES = 542
+comptime FUNCTION_INDEX_VERIFY_TAMPER_TEST = 543
+comptime FUNCTION_INDEX_VERIFY_CROSS_CHECK = 544
+comptime FUNCTION_INDEX_VERIFY_COMPARE = 545
+comptime FUNCTION_INDEX_VERIFY_COMMITMENT = 546
+comptime FUNCTION_INDEX_VERIFY_CHALLENGE = 547
+comptime FUNCTION_INDEX_VERIFY_REPORT = 548
+comptime FUNCTION_INDEX_VERIFY_ENV = 549
+comptime FUNCTION_INDEX_VERIFY_CHECK_FIXTURE = 550
+comptime FUNCTION_INDEX_VERIFY_INSTALL_REFERENCE = 551
+comptime FUNCTION_INDEX_VERIFY_IDENTITY = 552
+comptime FUNCTION_INDEX_VERIFY_GENERATION = 553
+comptime FUNCTION_INDEX_VERIFY_CAUSAL_LM = 554
+comptime FUNCTION_INDEX_VERIFY_GRAPH = 555
+comptime FUNCTION_INDEX_VERIFY_DISTRIBUTED_PROGRAM = 556
+comptime FUNCTION_INDEX_VERIFY_PARTITIONED_PROGRAM = 557
+comptime FUNCTION_INDEX_CONFORMANCE_EXPORT = 558
+comptime FUNCTION_INDEX_CONFORMANCE_VALIDATE = 559
+comptime FUNCTION_INDEX_CONFORMANCE_DIFF = 560
+comptime FUNCTION_INDEX_VERIFY_SHOW_PATHS = 561
 # Every refusal text, once.
 comptime SCHEMA_TEXT_FNREFINE_K_KIND1: StaticString = "TypeError: mojolearn refine: k must be an int, got {type}"
 comptime SCHEMA_TEXT_FNREFINE_K_KIND2: StaticString = "TypeError: mojolearn refine: k must be an int, got {type}"
@@ -12762,6 +12763,15 @@ comptime SCHEMA_TEXT_FNARRAYREDUCE_WHAT_KIND6: StaticString = "TypeError: {estim
 comptime SCHEMA_TEXT_FNARRAYREDUCE_WHAT_KIND7: StaticString = "TypeError: {estimator}: what takes str, not a dict"
 comptime SCHEMA_TEXT_FNARRAYREDUCE_WHAT_ENUM: StaticString = "ValueError: array_reduce(): what must be one of ('min', 'max', 'sum', 'argmax'), got {repr}"
 comptime SCHEMA_TEXT_FN_ARRAY_REDUCE_A_DTYPE_TEXT: StaticString = "TypeError: array_reduce(): an array of dtype {dtype_name} is not reduced here (float32, float64, float16, int8, int32, int64, uint8, uint32 and bfloat16 bits as uint16 are)"
+comptime SCHEMA_TEXT_FNARRAYASTYPE_DTYPE_KIND0: StaticString = "TypeError: array_astype(): dtype is a str (a typestr such as '<f4', or numpy's name such as 'float32')"
+comptime SCHEMA_TEXT_FNARRAYASTYPE_DTYPE_KIND1: StaticString = "TypeError: array_astype(): dtype is a str (a typestr such as '<f4', or numpy's name such as 'float32')"
+comptime SCHEMA_TEXT_FNARRAYASTYPE_DTYPE_KIND2: StaticString = "TypeError: array_astype(): dtype is a str (a typestr such as '<f4', or numpy's name such as 'float32')"
+comptime SCHEMA_TEXT_FNARRAYASTYPE_DTYPE_KIND4: StaticString = "TypeError: array_astype(): dtype is a str (a typestr such as '<f4', or numpy's name such as 'float32')"
+comptime SCHEMA_TEXT_FNARRAYASTYPE_DTYPE_KIND5: StaticString = "TypeError: {estimator}: dtype takes str, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_FNARRAYASTYPE_DTYPE_KIND6: StaticString = "TypeError: {estimator}: dtype takes str, not an array"
+comptime SCHEMA_TEXT_FNARRAYASTYPE_DTYPE_KIND7: StaticString = "TypeError: {estimator}: dtype takes str, not a dict"
+comptime SCHEMA_TEXT_FNARRAYASTYPE_DTYPE_ENUM: StaticString = "TypeError: Array.astype: unsupported dtype {repr} (one of '<f4', '<f8', '<f2', '<i4', '<i8', '|i1', '<i2', '<u4', '<u8', '|u1')"
+comptime SCHEMA_TEXT_FN_ARRAY_ASTYPE_A_DTYPE_TEXT: StaticString = "TypeError: array_astype(): an array of dtype {dtype_name} is not converted here (float32, float64, float16, int8, int32, int64, uint8, uint32, bool and bfloat16 bits as uint16 are)"
 comptime SCHEMA_TEXT_FNMODELSSAFETENSORSWIDENF16_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_FNMODELSSAFETENSORSWIDENF16_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_FNMODELSSAFETENSORSWIDENF16_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
@@ -16520,188 +16530,190 @@ def function_schema_path(index: Int) -> String:
     if index == 468:
         return String("array_reduce")
     if index == 469:
-        return String("models.safetensors.widen_f16")
+        return String("array_astype")
     if index == 470:
-        return String("woe_binning")
+        return String("models.safetensors.widen_f16")
     if index == 471:
-        return String("woe_transform")
+        return String("woe_binning")
     if index == 472:
-        return String("select_features_by_iv")
+        return String("woe_transform")
     if index == 473:
-        return String("scorecard_points")
+        return String("select_features_by_iv")
     if index == 474:
-        return String("scorecard_score")
+        return String("scorecard_points")
     if index == 475:
-        return String("population_stability_index")
+        return String("scorecard_score")
     if index == 476:
-        return String("characteristic_stability_index")
+        return String("population_stability_index")
     if index == 477:
-        return String("ks_2samp")
+        return String("characteristic_stability_index")
     if index == 478:
-        return String("scorecard_ks")
+        return String("ks_2samp")
     if index == 479:
-        return String("logistic_inference")
+        return String("scorecard_ks")
     if index == 480:
-        return String("logistic_conf_int")
+        return String("logistic_inference")
     if index == 481:
-        return String("signal.lfilter")
+        return String("logistic_conf_int")
     if index == 482:
-        return String("signal.sosfilt")
+        return String("signal.lfilter")
     if index == 483:
-        return String("signal.filtfilt")
+        return String("signal.sosfilt")
     if index == 484:
-        return String("signal.sosfiltfilt")
+        return String("signal.filtfilt")
     if index == 485:
-        return String("signal.upfirdn")
+        return String("signal.sosfiltfilt")
     if index == 486:
-        return String("signal.resample_poly")
+        return String("signal.upfirdn")
     if index == 487:
-        return String("signal.get_window")
+        return String("signal.resample_poly")
     if index == 488:
-        return String("signal.firwin")
+        return String("signal.get_window")
     if index == 489:
-        return String("signal.butter")
+        return String("signal.firwin")
     if index == 490:
-        return String("signal.cheby1")
+        return String("signal.butter")
     if index == 491:
-        return String("signal.cheby2")
+        return String("signal.cheby1")
     if index == 492:
-        return String("signal.lfilter_zi")
+        return String("signal.cheby2")
     if index == 493:
-        return String("signal.sosfilt_zi")
+        return String("signal.lfilter_zi")
     if index == 494:
-        return String("signal.welch")
+        return String("signal.sosfilt_zi")
     if index == 495:
-        return String("signal.periodogram")
+        return String("signal.welch")
     if index == 496:
-        return String("signal.stft")
+        return String("signal.periodogram")
     if index == 497:
-        return String("signal.istft")
+        return String("signal.stft")
     if index == 498:
-        return String("signal.spectrogram")
+        return String("signal.istft")
     if index == 499:
-        return String("signal.csd")
+        return String("signal.spectrogram")
     if index == 500:
-        return String("signal.dwt")
+        return String("signal.csd")
     if index == 501:
-        return String("signal.idwt")
+        return String("signal.dwt")
     if index == 502:
-        return String("signal.wavedec")
+        return String("signal.idwt")
     if index == 503:
-        return String("signal.waverec")
+        return String("signal.wavedec")
     if index == 504:
-        return String("signal.cwt")
+        return String("signal.waverec")
     if index == 505:
-        return String("signal.cusum")
+        return String("signal.cwt")
     if index == 506:
-        return String("signal.online_changepoint_detection")
+        return String("signal.cusum")
     if index == 507:
-        return String("signal.csd_array_multitaper")
+        return String("signal.online_changepoint_detection")
     if index == 508:
-        return String("signal.coherence_multitaper")
+        return String("signal.csd_array_multitaper")
     if index == 509:
-        return String("signal.tfr_array_multitaper")
+        return String("signal.coherence_multitaper")
     if index == 510:
-        return String("signal.multitaper_jackknife")
+        return String("signal.tfr_array_multitaper")
     if index == 511:
-        return String("signal.covariances")
+        return String("signal.multitaper_jackknife")
     if index == 512:
-        return String("signal.dpss")
+        return String("signal.covariances")
     if index == 513:
-        return String("signal.lombscargle")
+        return String("signal.dpss")
     if index == 514:
-        return String("signal.lombscargle_model")
+        return String("signal.lombscargle")
     if index == 515:
-        return String("signal.lombscargle_false_alarm_probability")
+        return String("signal.lombscargle_model")
     if index == 516:
-        return String("signal.psd_array_multitaper")
+        return String("signal.lombscargle_false_alarm_probability")
     if index == 517:
-        return String("signal.multitaper_ftest")
+        return String("signal.psd_array_multitaper")
     if index == 518:
-        return String("adapters.single_cell.single_cell_plan")
+        return String("signal.multitaper_ftest")
     if index == 519:
-        return String("adapters.single_cell.name_positions")
+        return String("adapters.single_cell.single_cell_plan")
     if index == 520:
-        return String("adapters.single_cell.intersect_names")
+        return String("adapters.single_cell.name_positions")
     if index == 521:
-        return String("adapters.single_cell.long_frame")
+        return String("adapters.single_cell.intersect_names")
     if index == 522:
-        return String("mannwhitneyu")
+        return String("adapters.single_cell.long_frame")
     if index == 523:
-        return String("ranksums")
+        return String("mannwhitneyu")
     if index == 524:
-        return String("wilcoxon")
+        return String("ranksums")
     if index == 525:
-        return String("ttest_ind")
+        return String("wilcoxon")
     if index == 526:
-        return String("ttest_rel")
+        return String("ttest_ind")
     if index == 527:
-        return String("ttest_1samp")
+        return String("ttest_rel")
     if index == 528:
-        return String("false_discovery_control")
+        return String("ttest_1samp")
     if index == 529:
-        return String("multipletests")
+        return String("false_discovery_control")
     if index == 530:
-        return String("ttest_confidence_interval")
+        return String("multipletests")
     if index == 531:
-        return String("logrank_test")
+        return String("ttest_confidence_interval")
     if index == 532:
-        return String("multivariate_logrank_test")
+        return String("logrank_test")
     if index == 533:
-        return String("concordance_index")
+        return String("multivariate_logrank_test")
     if index == 534:
-        return String("concordance_index_censored")
+        return String("concordance_index")
     if index == 535:
-        return String("concordance_index_ipcw")
+        return String("concordance_index_censored")
     if index == 536:
-        return String("cumulative_dynamic_auc")
+        return String("concordance_index_ipcw")
     if index == 537:
-        return String("brier_score")
+        return String("cumulative_dynamic_auc")
     if index == 538:
-        return String("integrated_brier_score")
+        return String("brier_score")
     if index == 539:
-        return String("kpss_test")
+        return String("integrated_brier_score")
     if index == 540:
-        return String("select_d")
+        return String("kpss_test")
     if index == 541:
-        return String("verify_lanes")
+        return String("select_d")
     if index == 542:
-        return String("verify_tamper_test")
+        return String("verify_lanes")
     if index == 543:
-        return String("verify_cross_check")
+        return String("verify_tamper_test")
     if index == 544:
-        return String("verify_compare")
+        return String("verify_cross_check")
     if index == 545:
-        return String("verify_commitment")
+        return String("verify_compare")
     if index == 546:
-        return String("verify_challenge")
+        return String("verify_commitment")
     if index == 547:
-        return String("verify_report")
+        return String("verify_challenge")
     if index == 548:
-        return String("verify_env")
+        return String("verify_report")
     if index == 549:
-        return String("verify_check_fixture")
+        return String("verify_env")
     if index == 550:
-        return String("verify_install_reference")
+        return String("verify_check_fixture")
     if index == 551:
-        return String("verify_identity")
+        return String("verify_install_reference")
     if index == 552:
-        return String("verify_generation")
+        return String("verify_identity")
     if index == 553:
-        return String("verify_causal_lm")
+        return String("verify_generation")
     if index == 554:
-        return String("verify_graph")
+        return String("verify_causal_lm")
     if index == 555:
-        return String("verify_distributed_program")
+        return String("verify_graph")
     if index == 556:
-        return String("verify_partitioned_program")
+        return String("verify_distributed_program")
     if index == 557:
-        return String("conformance_export")
+        return String("verify_partitioned_program")
     if index == 558:
-        return String("conformance_validate")
+        return String("conformance_export")
     if index == 559:
-        return String("conformance_diff")
+        return String("conformance_validate")
     if index == 560:
+        return String("conformance_diff")
+    if index == 561:
         return String("verify_show_paths")
     return String("")
 
@@ -17830,6 +17842,8 @@ def function_schema_params(index: Int) raises -> SchemaEstimator:
         return _params_559()
     if index == 560:
         return _params_560()
+    if index == 561:
+        return _params_561()
     raise Error("mojolearn core: no function " + String(index) + " in the function schema table")
 
 
@@ -18957,6 +18971,8 @@ def function_schema_layout(index: Int) raises -> FunctionLayout:
         return _layout_559()
     if index == 560:
         return _layout_560()
+    if index == 561:
+        return _layout_561()
     raise Error("mojolearn core: no function " + String(index) + " in the function schema table")
 
 
@@ -72769,6 +72785,101 @@ def _layout_468() -> FunctionLayout:
 
 
 def _params_469() -> SchemaEstimator:
+    """array_astype: its params (core/schema/functions/runtime.json)."""
+    var e = SchemaEstimator("array_astype", -1, 0, 19)
+    e.function = String("")
+    e.devices = 3
+    e.modes = 3
+    e.tree_params = False
+    # dtype
+    var p0 = SchemaParam("dtype", SCHEMA_ENUM)
+    p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p0.kind_texts[0] = String(SCHEMA_TEXT_FNARRAYASTYPE_DTYPE_KIND0)
+    p0.kind_texts[1] = String(SCHEMA_TEXT_FNARRAYASTYPE_DTYPE_KIND1)
+    p0.kind_texts[2] = String(SCHEMA_TEXT_FNARRAYASTYPE_DTYPE_KIND2)
+    p0.kind_texts[4] = String(SCHEMA_TEXT_FNARRAYASTYPE_DTYPE_KIND4)
+    p0.kind_texts[5] = String(SCHEMA_TEXT_FNARRAYASTYPE_DTYPE_KIND5)
+    p0.kind_texts[6] = String(SCHEMA_TEXT_FNARRAYASTYPE_DTYPE_KIND6)
+    p0.kind_texts[7] = String(SCHEMA_TEXT_FNARRAYASTYPE_DTYPE_KIND7)
+    p0.pack = SCHEMA_PACK_WORD_BITS
+    p0.index = 8
+    p0.required = True
+    p0.positional = True
+    p0.spellings.append("<f4")
+    p0.codes.append(0.0)
+    p0.spellings.append("<f8")
+    p0.codes.append(1.0)
+    p0.spellings.append("<i4")
+    p0.codes.append(2.0)
+    p0.spellings.append("<i8")
+    p0.codes.append(3.0)
+    p0.spellings.append("|u1")
+    p0.codes.append(4.0)
+    p0.spellings.append("<f2")
+    p0.codes.append(6.0)
+    p0.spellings.append("<u4")
+    p0.codes.append(9.0)
+    p0.spellings.append("|i1")
+    p0.codes.append(10.0)
+    p0.spellings.append("<i2")
+    p0.codes.append(17.0)
+    p0.spellings.append("<u8")
+    p0.codes.append(19.0)
+    p0.spellings.append("float32")
+    p0.codes.append(0.0)
+    p0.spellings.append("float64")
+    p0.codes.append(1.0)
+    p0.spellings.append("int32")
+    p0.codes.append(2.0)
+    p0.spellings.append("int64")
+    p0.codes.append(3.0)
+    p0.spellings.append("uint8")
+    p0.codes.append(4.0)
+    p0.spellings.append("float16")
+    p0.codes.append(6.0)
+    p0.spellings.append("uint32")
+    p0.codes.append(9.0)
+    p0.spellings.append("int8")
+    p0.codes.append(10.0)
+    p0.spellings.append("int16")
+    p0.codes.append(17.0)
+    p0.spellings.append("uint64")
+    p0.codes.append(19.0)
+    p0.enum_text = String(SCHEMA_TEXT_FNARRAYASTYPE_DTYPE_ENUM)
+    p0.stage = SCHEMA_STAGE_CONSTRUCT
+    p0.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p0^)
+    return e^
+
+
+def _layout_469() -> FunctionLayout:
+    """array_astype: its call layout (core/schema/functions/runtime.json)."""
+    var lay = FunctionLayout(String("array_astype"), String("array_astype"), String("mojolearn.runtime.v1"), 23, 0, 6, 19, 0)
+    lay.dims.append(String("n"))
+    lay.dim_slots.append(-1)
+    lay.dims.append(String("m"))
+    lay.dim_slots.append(-1)
+    var a0 = FunctionArraySpec(String("a"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_BF16 | FUNCTION_DTYPE_BOOL, -1, 1, 3)
+    a0.role = String("data")
+    a0.dim0 = 0
+    a0.dtype_slot = 9
+    a0.dtype_text = String(SCHEMA_TEXT_FN_ARRAY_ASTYPE_A_DTYPE_TEXT)
+    a0.rank_slot = 10
+    a0.extents_slot = 11
+    lay.arrays.append(a0^)
+    var o0 = FunctionOutputSpec(String("value"), 2, 4, 1, 0)
+    o0.capacity_slot = 0
+    o0.dim0 = 1
+    o0.bound_dim = 0
+    o0.bound_mul = 8
+    o0.count_output = -1
+    lay.outputs.append(o0^)
+    lay.devices = 3
+    lay.modes = 3
+    return lay^
+
+
+def _params_470() -> SchemaEstimator:
     """models.safetensors.widen_f16: its params (core/schema/functions/safetensors.json)."""
     var e = SchemaEstimator("widen_f16", -1, 0, 79)
     e.function = String("")
@@ -72791,7 +72902,7 @@ def _params_469() -> SchemaEstimator:
     return e^
 
 
-def _layout_469() -> FunctionLayout:
+def _layout_470() -> FunctionLayout:
     """models.safetensors.widen_f16: its call layout (core/schema/functions/safetensors.json)."""
     var lay = FunctionLayout(String("widen_f16"), String("models.safetensors.widen_f16"), String("mojolearn.linalg.functions.v1"), 31, 0, 24, 71, 8)
     lay.dims.append(String("n"))
@@ -72812,7 +72923,7 @@ def _layout_469() -> FunctionLayout:
     return lay^
 
 
-def _params_470() -> SchemaEstimator:
+def _params_471() -> SchemaEstimator:
     """woe_binning: its params (core/schema/functions/scorecard.json)."""
     var e = SchemaEstimator("woe_binning", -1, 0, 36)
     e.function = String("")
@@ -73297,7 +73408,7 @@ def _params_470() -> SchemaEstimator:
     return e^
 
 
-def _layout_470() -> FunctionLayout:
+def _layout_471() -> FunctionLayout:
     """woe_binning: its call layout (core/schema/functions/scorecard.json)."""
     var lay = FunctionLayout(String("woe_binning"), String("woe_binning"), String("mojolearn.preprocessing.scorecard.functions.v1"), 0, 0, 28, 28, 8)
     lay.dims.append(String("n"))
@@ -73415,7 +73526,7 @@ def _layout_470() -> FunctionLayout:
     return lay^
 
 
-def _params_471() -> SchemaEstimator:
+def _params_472() -> SchemaEstimator:
     """woe_transform: its params (core/schema/functions/scorecard.json)."""
     var e = SchemaEstimator("woe_transform", -1, 0, 36)
     e.function = String("")
@@ -73531,7 +73642,7 @@ def _params_471() -> SchemaEstimator:
     return e^
 
 
-def _layout_471() -> FunctionLayout:
+def _layout_472() -> FunctionLayout:
     """woe_transform: its call layout (core/schema/functions/scorecard.json)."""
     var lay = FunctionLayout(String("woe_transform"), String("woe_transform"), String("mojolearn.preprocessing.scorecard.functions.v1"), 1, 0, 28, 28, 8)
     lay.dims.append(String("n"))
@@ -73568,7 +73679,7 @@ def _layout_471() -> FunctionLayout:
     return lay^
 
 
-def _params_472() -> SchemaEstimator:
+def _params_473() -> SchemaEstimator:
     """select_features_by_iv: its params (core/schema/functions/scorecard.json)."""
     var e = SchemaEstimator("select_features_by_iv", -1, 0, 36)
     e.function = String("")
@@ -73636,7 +73747,7 @@ def _params_472() -> SchemaEstimator:
     return e^
 
 
-def _layout_472() -> FunctionLayout:
+def _layout_473() -> FunctionLayout:
     """select_features_by_iv: its call layout (core/schema/functions/scorecard.json)."""
     var lay = FunctionLayout(String("select_features_by_iv"), String("select_features_by_iv"), String("mojolearn.preprocessing.scorecard.functions.v1"), 2, 0, 28, 28, 8)
     lay.dims.append(String("w"))
@@ -73665,7 +73776,7 @@ def _layout_472() -> FunctionLayout:
     return lay^
 
 
-def _params_473() -> SchemaEstimator:
+def _params_474() -> SchemaEstimator:
     """scorecard_points: its params (core/schema/functions/scorecard.json)."""
     var e = SchemaEstimator("scorecard_points", -1, 0, 36)
     e.function = String("")
@@ -73775,7 +73886,7 @@ def _params_473() -> SchemaEstimator:
     return e^
 
 
-def _layout_473() -> FunctionLayout:
+def _layout_474() -> FunctionLayout:
     """scorecard_points: its call layout (core/schema/functions/scorecard.json)."""
     var lay = FunctionLayout(String("scorecard_points"), String("scorecard_points"), String("mojolearn.preprocessing.scorecard.functions.v1"), 3, 0, 28, 28, 8)
     lay.dims.append(String("w"))
@@ -73840,7 +73951,7 @@ def _layout_473() -> FunctionLayout:
     return lay^
 
 
-def _params_474() -> SchemaEstimator:
+def _params_475() -> SchemaEstimator:
     """scorecard_score: its params (core/schema/functions/scorecard.json)."""
     var e = SchemaEstimator("scorecard_score", -1, 0, 36)
     e.function = String("")
@@ -73863,7 +73974,7 @@ def _params_474() -> SchemaEstimator:
     return e^
 
 
-def _layout_474() -> FunctionLayout:
+def _layout_475() -> FunctionLayout:
     """scorecard_score: its call layout (core/schema/functions/scorecard.json)."""
     var lay = FunctionLayout(String("scorecard_score"), String("scorecard_score"), String("mojolearn.preprocessing.scorecard.functions.v1"), 4, 0, 28, 28, 8)
     lay.dims.append(String("n"))
@@ -73906,7 +74017,7 @@ def _layout_474() -> FunctionLayout:
     return lay^
 
 
-def _params_475() -> SchemaEstimator:
+def _params_476() -> SchemaEstimator:
     """population_stability_index: its params (core/schema/functions/scorecard.json)."""
     var e = SchemaEstimator("population_stability_index", -1, 0, 36)
     e.function = String("")
@@ -73984,7 +74095,7 @@ def _params_475() -> SchemaEstimator:
     return e^
 
 
-def _layout_475() -> FunctionLayout:
+def _layout_476() -> FunctionLayout:
     """population_stability_index: its call layout (core/schema/functions/scorecard.json)."""
     var lay = FunctionLayout(String("population_stability_index"), String("population_stability_index"), String("mojolearn.preprocessing.scorecard.functions.v1"), 5, 0, 28, 28, 8)
     lay.dims.append(String("ne"))
@@ -74041,7 +74152,7 @@ def _layout_475() -> FunctionLayout:
     return lay^
 
 
-def _params_476() -> SchemaEstimator:
+def _params_477() -> SchemaEstimator:
     """characteristic_stability_index: its params (core/schema/functions/scorecard.json)."""
     var e = SchemaEstimator("characteristic_stability_index", -1, 0, 36)
     e.function = String("")
@@ -74119,7 +74230,7 @@ def _params_476() -> SchemaEstimator:
     return e^
 
 
-def _layout_476() -> FunctionLayout:
+def _layout_477() -> FunctionLayout:
     """characteristic_stability_index: its call layout (core/schema/functions/scorecard.json)."""
     var lay = FunctionLayout(String("characteristic_stability_index"), String("characteristic_stability_index"), String("mojolearn.preprocessing.scorecard.functions.v1"), 6, 0, 28, 28, 8)
     lay.dims.append(String("ne"))
@@ -74183,7 +74294,7 @@ def _layout_476() -> FunctionLayout:
     return lay^
 
 
-def _params_477() -> SchemaEstimator:
+def _params_478() -> SchemaEstimator:
     """ks_2samp: its params (core/schema/functions/scorecard.json)."""
     var e = SchemaEstimator("ks_2samp", -1, 0, 36)
     e.function = String("")
@@ -74292,7 +74403,7 @@ def _params_477() -> SchemaEstimator:
     return e^
 
 
-def _layout_477() -> FunctionLayout:
+def _layout_478() -> FunctionLayout:
     """ks_2samp: its call layout (core/schema/functions/scorecard.json)."""
     var lay = FunctionLayout(String("ks_2samp"), String("ks_2samp"), String("mojolearn.preprocessing.scorecard.functions.v1"), 7, 0, 28, 28, 8)
     lay.dims.append(String("n1"))
@@ -74339,7 +74450,7 @@ def _layout_477() -> FunctionLayout:
     return lay^
 
 
-def _params_478() -> SchemaEstimator:
+def _params_479() -> SchemaEstimator:
     """scorecard_ks: its params (core/schema/functions/scorecard.json)."""
     var e = SchemaEstimator("scorecard_ks", -1, 0, 36)
     e.function = String("")
@@ -74362,7 +74473,7 @@ def _params_478() -> SchemaEstimator:
     return e^
 
 
-def _layout_478() -> FunctionLayout:
+def _layout_479() -> FunctionLayout:
     """scorecard_ks: its call layout (core/schema/functions/scorecard.json)."""
     var lay = FunctionLayout(String("scorecard_ks"), String("scorecard_ks"), String("mojolearn.preprocessing.scorecard.functions.v1"), 8, 0, 28, 28, 8)
     lay.dims.append(String("ny"))
@@ -74403,7 +74514,7 @@ def _layout_478() -> FunctionLayout:
     return lay^
 
 
-def _params_479() -> SchemaEstimator:
+def _params_480() -> SchemaEstimator:
     """logistic_inference: its params (core/schema/functions/scorecard.json)."""
     var e = SchemaEstimator("logistic_inference", -1, 0, 36)
     e.function = String("")
@@ -74486,7 +74597,7 @@ def _params_479() -> SchemaEstimator:
     return e^
 
 
-def _layout_479() -> FunctionLayout:
+def _layout_480() -> FunctionLayout:
     """logistic_inference: its call layout (core/schema/functions/scorecard.json)."""
     var lay = FunctionLayout(String("logistic_inference"), String("logistic_inference"), String("mojolearn.preprocessing.scorecard.functions.v1"), 9, 0, 28, 28, 8)
     lay.dims.append(String("n"))
@@ -74580,7 +74691,7 @@ def _layout_479() -> FunctionLayout:
     return lay^
 
 
-def _params_480() -> SchemaEstimator:
+def _params_481() -> SchemaEstimator:
     """logistic_conf_int: its params (core/schema/functions/scorecard.json)."""
     var e = SchemaEstimator("logistic_conf_int", -1, 0, 36)
     e.function = String("")
@@ -74627,7 +74738,7 @@ def _params_480() -> SchemaEstimator:
     return e^
 
 
-def _layout_480() -> FunctionLayout:
+def _layout_481() -> FunctionLayout:
     """logistic_conf_int: its call layout (core/schema/functions/scorecard.json)."""
     var lay = FunctionLayout(String("logistic_conf_int"), String("logistic_conf_int"), String("mojolearn.preprocessing.scorecard.functions.v1"), 10, 0, 28, 28, 8)
     lay.dims.append(String("k"))
@@ -74655,7 +74766,7 @@ def _layout_480() -> FunctionLayout:
     return lay^
 
 
-def _params_481() -> SchemaEstimator:
+def _params_482() -> SchemaEstimator:
     """signal.lfilter: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("lfilter", -1, 0, 94)
     e.function = String("")
@@ -74694,7 +74805,7 @@ def _params_481() -> SchemaEstimator:
     return e^
 
 
-def _layout_481() -> FunctionLayout:
+def _layout_482() -> FunctionLayout:
     """signal.lfilter: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("lfilter"), String("signal.lfilter"), String("mojolearn.signal.functions.v1"), 0, 0, 12, 80, 14)
     var a0 = FunctionArraySpec(String("b"), FUNCTION_DTYPE_F64, 1, FUNCTION_RANK_ANY, 4)
@@ -74730,7 +74841,7 @@ def _layout_481() -> FunctionLayout:
     return lay^
 
 
-def _params_482() -> SchemaEstimator:
+def _params_483() -> SchemaEstimator:
     """signal.sosfilt: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("sosfilt", -1, 0, 94)
     e.function = String("")
@@ -74769,7 +74880,7 @@ def _params_482() -> SchemaEstimator:
     return e^
 
 
-def _layout_482() -> FunctionLayout:
+def _layout_483() -> FunctionLayout:
     """signal.sosfilt: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("sosfilt"), String("signal.sosfilt"), String("mojolearn.signal.functions.v1"), 1, 0, 12, 80, 14)
     var a0 = FunctionArraySpec(String("sos"), FUNCTION_DTYPE_F64, 1, FUNCTION_RANK_ANY, 4)
@@ -74800,7 +74911,7 @@ def _layout_482() -> FunctionLayout:
     return lay^
 
 
-def _params_483() -> SchemaEstimator:
+def _params_484() -> SchemaEstimator:
     """signal.filtfilt: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("filtfilt", -1, 0, 94)
     e.function = String("")
@@ -74920,7 +75031,7 @@ def _params_483() -> SchemaEstimator:
     return e^
 
 
-def _layout_483() -> FunctionLayout:
+def _layout_484() -> FunctionLayout:
     """signal.filtfilt: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("filtfilt"), String("signal.filtfilt"), String("mojolearn.signal.functions.v1"), 2, 0, 12, 80, 14)
     var a0 = FunctionArraySpec(String("b"), FUNCTION_DTYPE_F64, 1, FUNCTION_RANK_ANY, 4)
@@ -74947,7 +75058,7 @@ def _layout_483() -> FunctionLayout:
     return lay^
 
 
-def _params_484() -> SchemaEstimator:
+def _params_485() -> SchemaEstimator:
     """signal.sosfiltfilt: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("sosfiltfilt", -1, 0, 94)
     e.function = String("")
@@ -75034,7 +75145,7 @@ def _params_484() -> SchemaEstimator:
     return e^
 
 
-def _layout_484() -> FunctionLayout:
+def _layout_485() -> FunctionLayout:
     """signal.sosfiltfilt: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("sosfiltfilt"), String("signal.sosfiltfilt"), String("mojolearn.signal.functions.v1"), 3, 0, 12, 80, 14)
     var a0 = FunctionArraySpec(String("sos"), FUNCTION_DTYPE_F64, 1, FUNCTION_RANK_ANY, 4)
@@ -75056,7 +75167,7 @@ def _layout_484() -> FunctionLayout:
     return lay^
 
 
-def _params_485() -> SchemaEstimator:
+def _params_486() -> SchemaEstimator:
     """signal.upfirdn: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("upfirdn", -1, 0, 94)
     e.function = String("")
@@ -75168,7 +75279,7 @@ def _params_485() -> SchemaEstimator:
     return e^
 
 
-def _layout_485() -> FunctionLayout:
+def _layout_486() -> FunctionLayout:
     """signal.upfirdn: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("upfirdn"), String("signal.upfirdn"), String("mojolearn.signal.functions.v1"), 4, 0, 12, 80, 14)
     var a0 = FunctionArraySpec(String("h"), FUNCTION_DTYPE_F64, 1, FUNCTION_RANK_ANY, 4)
@@ -75190,7 +75301,7 @@ def _layout_485() -> FunctionLayout:
     return lay^
 
 
-def _params_486() -> SchemaEstimator:
+def _params_487() -> SchemaEstimator:
     """signal.resample_poly: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("resample_poly", -1, 0, 94)
     e.function = String("")
@@ -75346,7 +75457,7 @@ def _params_486() -> SchemaEstimator:
     return e^
 
 
-def _layout_486() -> FunctionLayout:
+def _layout_487() -> FunctionLayout:
     """signal.resample_poly: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("resample_poly"), String("signal.resample_poly"), String("mojolearn.signal.functions.v1"), 5, 0, 12, 80, 14)
     var a0 = FunctionArraySpec(String("x"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
@@ -75366,7 +75477,7 @@ def _layout_486() -> FunctionLayout:
     return lay^
 
 
-def _params_487() -> SchemaEstimator:
+def _params_488() -> SchemaEstimator:
     """signal.get_window: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("get_window", -1, 0, 94)
     e.function = String("")
@@ -75462,7 +75573,7 @@ def _params_487() -> SchemaEstimator:
     return e^
 
 
-def _layout_487() -> FunctionLayout:
+def _layout_488() -> FunctionLayout:
     """signal.get_window: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("get_window"), String("signal.get_window"), String("mojolearn.signal.functions.v1"), 6, 0, 12, 80, 14)
     var o0 = FunctionOutputSpec(String("out"), 2, 1, FUNCTION_RANK_ANY, -1)
@@ -75477,7 +75588,7 @@ def _layout_487() -> FunctionLayout:
     return lay^
 
 
-def _params_488() -> SchemaEstimator:
+def _params_489() -> SchemaEstimator:
     """signal.firwin: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("firwin", -1, 0, 94)
     e.function = String("")
@@ -75673,7 +75784,7 @@ def _params_488() -> SchemaEstimator:
     return e^
 
 
-def _layout_488() -> FunctionLayout:
+def _layout_489() -> FunctionLayout:
     """signal.firwin: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("firwin"), String("signal.firwin"), String("mojolearn.signal.functions.v1"), 7, 0, 12, 80, 14)
     var o0 = FunctionOutputSpec(String("out"), 2, 1, FUNCTION_RANK_ANY, -1)
@@ -75690,7 +75801,7 @@ def _layout_488() -> FunctionLayout:
     return lay^
 
 
-def _params_489() -> SchemaEstimator:
+def _params_490() -> SchemaEstimator:
     """signal.butter: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("butter", -1, 0, 94)
     e.function = String("")
@@ -75854,7 +75965,7 @@ def _params_489() -> SchemaEstimator:
     return e^
 
 
-def _layout_489() -> FunctionLayout:
+def _layout_490() -> FunctionLayout:
     """signal.butter: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("butter"), String("signal.butter"), String("mojolearn.signal.functions.v1"), 8, 0, 12, 80, 14)
     var o0 = FunctionOutputSpec(String("b"), 2, 1, FUNCTION_RANK_ANY, -1)
@@ -75883,7 +75994,7 @@ def _layout_489() -> FunctionLayout:
     return lay^
 
 
-def _params_490() -> SchemaEstimator:
+def _params_491() -> SchemaEstimator:
     """signal.cheby1: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("cheby1", -1, 0, 94)
     e.function = String("")
@@ -76062,7 +76173,7 @@ def _params_490() -> SchemaEstimator:
     return e^
 
 
-def _layout_490() -> FunctionLayout:
+def _layout_491() -> FunctionLayout:
     """signal.cheby1: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("cheby1"), String("signal.cheby1"), String("mojolearn.signal.functions.v1"), 9, 0, 12, 80, 14)
     var o0 = FunctionOutputSpec(String("b"), 2, 1, FUNCTION_RANK_ANY, -1)
@@ -76091,7 +76202,7 @@ def _layout_490() -> FunctionLayout:
     return lay^
 
 
-def _params_491() -> SchemaEstimator:
+def _params_492() -> SchemaEstimator:
     """signal.cheby2: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("cheby2", -1, 0, 94)
     e.function = String("")
@@ -76270,7 +76381,7 @@ def _params_491() -> SchemaEstimator:
     return e^
 
 
-def _layout_491() -> FunctionLayout:
+def _layout_492() -> FunctionLayout:
     """signal.cheby2: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("cheby2"), String("signal.cheby2"), String("mojolearn.signal.functions.v1"), 10, 0, 12, 80, 14)
     var o0 = FunctionOutputSpec(String("b"), 2, 1, FUNCTION_RANK_ANY, -1)
@@ -76299,7 +76410,7 @@ def _layout_491() -> FunctionLayout:
     return lay^
 
 
-def _params_492() -> SchemaEstimator:
+def _params_493() -> SchemaEstimator:
     """signal.lfilter_zi: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("lfilter_zi", -1, 0, 94)
     e.function = String("")
@@ -76322,7 +76433,7 @@ def _params_492() -> SchemaEstimator:
     return e^
 
 
-def _layout_492() -> FunctionLayout:
+def _layout_493() -> FunctionLayout:
     """signal.lfilter_zi: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("lfilter_zi"), String("signal.lfilter_zi"), String("mojolearn.signal.functions.v1"), 11, 0, 12, 80, 14)
     var a0 = FunctionArraySpec(String("b"), FUNCTION_DTYPE_F64, 1, FUNCTION_RANK_ANY, 4)
@@ -76344,7 +76455,7 @@ def _layout_492() -> FunctionLayout:
     return lay^
 
 
-def _params_493() -> SchemaEstimator:
+def _params_494() -> SchemaEstimator:
     """signal.sosfilt_zi: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("sosfilt_zi", -1, 0, 94)
     e.function = String("")
@@ -76367,7 +76478,7 @@ def _params_493() -> SchemaEstimator:
     return e^
 
 
-def _layout_493() -> FunctionLayout:
+def _layout_494() -> FunctionLayout:
     """signal.sosfilt_zi: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("sosfilt_zi"), String("signal.sosfilt_zi"), String("mojolearn.signal.functions.v1"), 12, 0, 12, 80, 14)
     var a0 = FunctionArraySpec(String("sos"), FUNCTION_DTYPE_F64, 1, FUNCTION_RANK_ANY, 4)
@@ -76384,7 +76495,7 @@ def _layout_493() -> FunctionLayout:
     return lay^
 
 
-def _params_494() -> SchemaEstimator:
+def _params_495() -> SchemaEstimator:
     """signal.welch: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("welch", -1, 0, 94)
     e.function = String("")
@@ -76627,7 +76738,7 @@ def _params_494() -> SchemaEstimator:
     return e^
 
 
-def _layout_494() -> FunctionLayout:
+def _layout_495() -> FunctionLayout:
     """signal.welch: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("welch"), String("signal.welch"), String("mojolearn.signal.functions.v1"), 13, 0, 12, 80, 14)
     var a0 = FunctionArraySpec(String("x"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
@@ -76650,7 +76761,7 @@ def _layout_494() -> FunctionLayout:
     return lay^
 
 
-def _params_495() -> SchemaEstimator:
+def _params_496() -> SchemaEstimator:
     """signal.periodogram: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("periodogram", -1, 0, 94)
     e.function = String("")
@@ -76830,7 +76941,7 @@ def _params_495() -> SchemaEstimator:
     return e^
 
 
-def _layout_495() -> FunctionLayout:
+def _layout_496() -> FunctionLayout:
     """signal.periodogram: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("periodogram"), String("signal.periodogram"), String("mojolearn.signal.functions.v1"), 14, 0, 12, 80, 14)
     var a0 = FunctionArraySpec(String("x"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
@@ -76853,7 +76964,7 @@ def _layout_495() -> FunctionLayout:
     return lay^
 
 
-def _params_496() -> SchemaEstimator:
+def _params_497() -> SchemaEstimator:
     """signal.stft: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("stft", -1, 0, 94)
     e.function = String("")
@@ -77117,7 +77228,7 @@ def _params_496() -> SchemaEstimator:
     return e^
 
 
-def _layout_496() -> FunctionLayout:
+def _layout_497() -> FunctionLayout:
     """signal.stft: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("stft"), String("signal.stft"), String("mojolearn.signal.functions.v1"), 15, 0, 12, 80, 14)
     var a0 = FunctionArraySpec(String("x"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
@@ -77143,7 +77254,7 @@ def _layout_496() -> FunctionLayout:
     return lay^
 
 
-def _params_497() -> SchemaEstimator:
+def _params_498() -> SchemaEstimator:
     """signal.istft: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("istft", -1, 0, 94)
     e.function = String("")
@@ -77364,7 +77475,7 @@ def _params_497() -> SchemaEstimator:
     return e^
 
 
-def _layout_497() -> FunctionLayout:
+def _layout_498() -> FunctionLayout:
     """signal.istft: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("istft"), String("signal.istft"), String("mojolearn.signal.functions.v1"), 16, 0, 12, 80, 14)
     var a0 = FunctionArraySpec(String("Zxx"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_C64, 11, FUNCTION_RANK_ANY, 0)
@@ -77390,7 +77501,7 @@ def _layout_497() -> FunctionLayout:
     return lay^
 
 
-def _params_498() -> SchemaEstimator:
+def _params_499() -> SchemaEstimator:
     """signal.spectrogram: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("spectrogram", -1, 0, 94)
     e.function = String("")
@@ -77640,7 +77751,7 @@ def _params_498() -> SchemaEstimator:
     return e^
 
 
-def _layout_498() -> FunctionLayout:
+def _layout_499() -> FunctionLayout:
     """signal.spectrogram: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("spectrogram"), String("signal.spectrogram"), String("mojolearn.signal.functions.v1"), 17, 0, 12, 80, 14)
     var a0 = FunctionArraySpec(String("x"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
@@ -77666,7 +77777,7 @@ def _layout_498() -> FunctionLayout:
     return lay^
 
 
-def _params_499() -> SchemaEstimator:
+def _params_500() -> SchemaEstimator:
     """signal.csd: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("csd", -1, 0, 94)
     e.function = String("")
@@ -77909,7 +78020,7 @@ def _params_499() -> SchemaEstimator:
     return e^
 
 
-def _layout_499() -> FunctionLayout:
+def _layout_500() -> FunctionLayout:
     """signal.csd: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("csd"), String("signal.csd"), String("mojolearn.signal.functions.v1"), 18, 0, 12, 80, 14)
     var a0 = FunctionArraySpec(String("x"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
@@ -77937,7 +78048,7 @@ def _layout_499() -> FunctionLayout:
     return lay^
 
 
-def _params_500() -> SchemaEstimator:
+def _params_501() -> SchemaEstimator:
     """signal.dwt: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("dwt", -1, 0, 94)
     e.function = String("")
@@ -78039,7 +78150,7 @@ def _params_500() -> SchemaEstimator:
     return e^
 
 
-def _layout_500() -> FunctionLayout:
+def _layout_501() -> FunctionLayout:
     """signal.dwt: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("dwt"), String("signal.dwt"), String("mojolearn.signal.functions.v1"), 19, 0, 12, 80, 14)
     var a0 = FunctionArraySpec(String("data"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
@@ -78060,7 +78171,7 @@ def _layout_500() -> FunctionLayout:
     return lay^
 
 
-def _params_501() -> SchemaEstimator:
+def _params_502() -> SchemaEstimator:
     """signal.idwt: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("idwt", -1, 0, 94)
     e.function = String("")
@@ -78162,7 +78273,7 @@ def _params_501() -> SchemaEstimator:
     return e^
 
 
-def _layout_501() -> FunctionLayout:
+def _layout_502() -> FunctionLayout:
     """signal.idwt: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("idwt"), String("signal.idwt"), String("mojolearn.signal.functions.v1"), 20, 0, 12, 80, 14)
     var a0 = FunctionArraySpec(String("cA"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
@@ -78187,7 +78298,7 @@ def _layout_501() -> FunctionLayout:
     return lay^
 
 
-def _params_502() -> SchemaEstimator:
+def _params_503() -> SchemaEstimator:
     """signal.wavedec: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("wavedec", -1, 0, 94)
     e.function = String("")
@@ -78310,7 +78421,7 @@ def _params_502() -> SchemaEstimator:
     return e^
 
 
-def _layout_502() -> FunctionLayout:
+def _layout_503() -> FunctionLayout:
     """signal.wavedec: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("wavedec"), String("signal.wavedec"), String("mojolearn.signal.functions.v1"), 21, 0, 12, 80, 14)
     var a0 = FunctionArraySpec(String("data"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
@@ -78330,7 +78441,7 @@ def _layout_502() -> FunctionLayout:
     return lay^
 
 
-def _params_503() -> SchemaEstimator:
+def _params_504() -> SchemaEstimator:
     """signal.waverec: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("waverec", -1, 0, 94)
     e.function = String("")
@@ -78432,7 +78543,7 @@ def _params_503() -> SchemaEstimator:
     return e^
 
 
-def _layout_503() -> FunctionLayout:
+def _layout_504() -> FunctionLayout:
     """signal.waverec: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("waverec"), String("signal.waverec"), String("mojolearn.signal.functions.v1"), 22, 0, 12, 80, 14)
     var a0 = FunctionArraySpec(String("coeffs"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64, -1, FUNCTION_RANK_ANY, 0)
@@ -78451,7 +78562,7 @@ def _layout_503() -> FunctionLayout:
     return lay^
 
 
-def _params_504() -> SchemaEstimator:
+def _params_505() -> SchemaEstimator:
     """signal.cwt: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("cwt", -1, 0, 94)
     e.function = String("")
@@ -78570,7 +78681,7 @@ def _params_504() -> SchemaEstimator:
     return e^
 
 
-def _layout_504() -> FunctionLayout:
+def _layout_505() -> FunctionLayout:
     """signal.cwt: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("cwt"), String("signal.cwt"), String("mojolearn.signal.functions.v1"), 23, 0, 12, 80, 14)
     var a0 = FunctionArraySpec(String("data"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
@@ -78593,7 +78704,7 @@ def _layout_504() -> FunctionLayout:
     return lay^
 
 
-def _params_505() -> SchemaEstimator:
+def _params_506() -> SchemaEstimator:
     """signal.cusum: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("cusum", -1, 0, 94)
     e.function = String("")
@@ -78660,7 +78771,7 @@ def _params_505() -> SchemaEstimator:
     return e^
 
 
-def _layout_505() -> FunctionLayout:
+def _layout_506() -> FunctionLayout:
     """signal.cusum: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("cusum"), String("signal.cusum"), String("mojolearn.signal.functions.v1"), 24, 0, 12, 80, 14)
     var a0 = FunctionArraySpec(String("x"), FUNCTION_DTYPE_F32, 0, FUNCTION_RANK_ANY, 0)
@@ -78680,7 +78791,7 @@ def _layout_505() -> FunctionLayout:
     return lay^
 
 
-def _params_506() -> SchemaEstimator:
+def _params_507() -> SchemaEstimator:
     """signal.online_changepoint_detection: its params (core/schema/functions/signal.json)."""
     var e = SchemaEstimator("online_changepoint_detection", -1, 0, 94)
     e.function = String("")
@@ -78773,7 +78884,7 @@ def _params_506() -> SchemaEstimator:
     return e^
 
 
-def _layout_506() -> FunctionLayout:
+def _layout_507() -> FunctionLayout:
     """signal.online_changepoint_detection: its call layout (core/schema/functions/signal.json)."""
     var lay = FunctionLayout(String("online_changepoint_detection"), String("signal.online_changepoint_detection"), String("mojolearn.signal.functions.v1"), 25, 0, 12, 80, 14)
     var a0 = FunctionArraySpec(String("data"), FUNCTION_DTYPE_F64, 1, FUNCTION_RANK_ANY, 0)
@@ -78793,7 +78904,7 @@ def _layout_506() -> FunctionLayout:
     return lay^
 
 
-def _params_507() -> SchemaEstimator:
+def _params_508() -> SchemaEstimator:
     """signal.csd_array_multitaper: its params (core/schema/functions/signal_cross.json)."""
     var e = SchemaEstimator("csd_array_multitaper", -1, 0, 19)
     e.function = String("")
@@ -79024,7 +79135,7 @@ def _params_507() -> SchemaEstimator:
     return e^
 
 
-def _layout_507() -> FunctionLayout:
+def _layout_508() -> FunctionLayout:
     """signal.csd_array_multitaper: its call layout (core/schema/functions/signal_cross.json)."""
     var lay = FunctionLayout(String("csd_array_multitaper"), String("signal.csd_array_multitaper"), String("mojolearn.signal.cross.v1"), 0, 0, 8, 12, 7)
     lay.dims.append(String("e"))
@@ -79086,7 +79197,7 @@ def _layout_507() -> FunctionLayout:
     return lay^
 
 
-def _params_508() -> SchemaEstimator:
+def _params_509() -> SchemaEstimator:
     """signal.coherence_multitaper: its params (core/schema/functions/signal_cross.json)."""
     var e = SchemaEstimator("coherence_multitaper", -1, 0, 19)
     e.function = String("")
@@ -79235,7 +79346,7 @@ def _params_508() -> SchemaEstimator:
     return e^
 
 
-def _layout_508() -> FunctionLayout:
+def _layout_509() -> FunctionLayout:
     """signal.coherence_multitaper: its call layout (core/schema/functions/signal_cross.json)."""
     var lay = FunctionLayout(String("coherence_multitaper"), String("signal.coherence_multitaper"), String("mojolearn.signal.cross.v1"), 1, 0, 8, 12, 7)
     lay.dims.append(String("e"))
@@ -79287,7 +79398,7 @@ def _layout_508() -> FunctionLayout:
     return lay^
 
 
-def _params_509() -> SchemaEstimator:
+def _params_510() -> SchemaEstimator:
     """signal.tfr_array_multitaper: its params (core/schema/functions/signal_cross.json)."""
     var e = SchemaEstimator("tfr_array_multitaper", -1, 0, 19)
     e.function = String("")
@@ -79452,7 +79563,7 @@ def _params_509() -> SchemaEstimator:
     return e^
 
 
-def _layout_509() -> FunctionLayout:
+def _layout_510() -> FunctionLayout:
     """signal.tfr_array_multitaper: its call layout (core/schema/functions/signal_cross.json)."""
     var lay = FunctionLayout(String("tfr_array_multitaper"), String("signal.tfr_array_multitaper"), String("mojolearn.signal.cross.v1"), 2, 0, 8, 12, 7)
     lay.dims.append(String("e"))
@@ -79544,7 +79655,7 @@ def _layout_509() -> FunctionLayout:
     return lay^
 
 
-def _params_510() -> SchemaEstimator:
+def _params_511() -> SchemaEstimator:
     """signal.multitaper_jackknife: its params (core/schema/functions/signal_cross.json)."""
     var e = SchemaEstimator("multitaper_jackknife", -1, 0, 19)
     e.function = String("")
@@ -79685,7 +79796,7 @@ def _params_510() -> SchemaEstimator:
     return e^
 
 
-def _layout_510() -> FunctionLayout:
+def _layout_511() -> FunctionLayout:
     """signal.multitaper_jackknife: its call layout (core/schema/functions/signal_cross.json)."""
     var lay = FunctionLayout(String("multitaper_jackknife"), String("signal.multitaper_jackknife"), String("mojolearn.signal.cross.v1"), 3, 0, 8, 12, 7)
     lay.dims.append(String("s"))
@@ -79733,7 +79844,7 @@ def _layout_510() -> FunctionLayout:
     return lay^
 
 
-def _params_511() -> SchemaEstimator:
+def _params_512() -> SchemaEstimator:
     """signal.covariances: its params (core/schema/functions/signal_cross.json)."""
     var e = SchemaEstimator("covariances", -1, 0, 19)
     e.function = String("")
@@ -79780,7 +79891,7 @@ def _params_511() -> SchemaEstimator:
     return e^
 
 
-def _layout_511() -> FunctionLayout:
+def _layout_512() -> FunctionLayout:
     """signal.covariances: its call layout (core/schema/functions/signal_cross.json)."""
     var lay = FunctionLayout(String("covariances"), String("signal.covariances"), String("mojolearn.signal.cross.v1"), 4, 0, 8, 12, 7)
     lay.dims.append(String("e"))
@@ -79809,7 +79920,7 @@ def _layout_511() -> FunctionLayout:
     return lay^
 
 
-def _params_512() -> SchemaEstimator:
+def _params_513() -> SchemaEstimator:
     """signal.dpss: its params (core/schema/functions/signal_spectral.json)."""
     var e = SchemaEstimator("dpss", -1, 0, 16)
     e.function = String("")
@@ -79917,7 +80028,7 @@ def _params_512() -> SchemaEstimator:
     return e^
 
 
-def _layout_512() -> FunctionLayout:
+def _layout_513() -> FunctionLayout:
     """signal.dpss: its call layout (core/schema/functions/signal_spectral.json)."""
     var lay = FunctionLayout(String("dpss"), String("signal.dpss"), String("mojolearn.signal.spectral.v1"), 0, 0, 6, 12, 4)
     lay.dims.append(String("m"))
@@ -79953,7 +80064,7 @@ def _layout_512() -> FunctionLayout:
     return lay^
 
 
-def _params_513() -> SchemaEstimator:
+def _params_514() -> SchemaEstimator:
     """signal.lombscargle: its params (core/schema/functions/signal_spectral.json)."""
     var e = SchemaEstimator("lombscargle", -1, 0, 16)
     e.function = String("")
@@ -80033,7 +80144,7 @@ def _params_513() -> SchemaEstimator:
     return e^
 
 
-def _layout_513() -> FunctionLayout:
+def _layout_514() -> FunctionLayout:
     """signal.lombscargle: its call layout (core/schema/functions/signal_spectral.json)."""
     var lay = FunctionLayout(String("lombscargle"), String("signal.lombscargle"), String("mojolearn.signal.spectral.v1"), 3, 0, 6, 12, 4)
     lay.dims.append(String("n"))
@@ -80087,7 +80198,7 @@ def _layout_513() -> FunctionLayout:
     return lay^
 
 
-def _params_514() -> SchemaEstimator:
+def _params_515() -> SchemaEstimator:
     """signal.lombscargle_model: its params (core/schema/functions/signal_spectral.json)."""
     var e = SchemaEstimator("lombscargle_model", -1, 0, 16)
     e.function = String("")
@@ -80161,7 +80272,7 @@ def _params_514() -> SchemaEstimator:
     return e^
 
 
-def _layout_514() -> FunctionLayout:
+def _layout_515() -> FunctionLayout:
     """signal.lombscargle_model: its call layout (core/schema/functions/signal_spectral.json)."""
     var lay = FunctionLayout(String("lombscargle_model"), String("signal.lombscargle_model"), String("mojolearn.signal.spectral.v1"), 4, 0, 6, 12, 4)
     lay.dims.append(String("n"))
@@ -80199,7 +80310,7 @@ def _layout_514() -> FunctionLayout:
     return lay^
 
 
-def _params_515() -> SchemaEstimator:
+def _params_516() -> SchemaEstimator:
     """signal.lombscargle_false_alarm_probability: its params (core/schema/functions/signal_spectral.json)."""
     var e = SchemaEstimator("lombscargle_false_alarm_probability", -1, 0, 16)
     e.function = String("")
@@ -80299,7 +80410,7 @@ def _params_515() -> SchemaEstimator:
     return e^
 
 
-def _layout_515() -> FunctionLayout:
+def _layout_516() -> FunctionLayout:
     """signal.lombscargle_false_alarm_probability: its call layout (core/schema/functions/signal_spectral.json)."""
     var lay = FunctionLayout(String("lombscargle_false_alarm_probability"), String("signal.lombscargle_false_alarm_probability"), String("mojolearn.signal.spectral.v1"), 5, 0, 6, 12, 4)
     lay.dims.append(String("n"))
@@ -80329,7 +80440,7 @@ def _layout_515() -> FunctionLayout:
     return lay^
 
 
-def _params_516() -> SchemaEstimator:
+def _params_517() -> SchemaEstimator:
     """signal.psd_array_multitaper: its params (core/schema/functions/signal_spectral.json)."""
     var e = SchemaEstimator("psd_array_multitaper", -1, 0, 16)
     e.function = String("")
@@ -80518,7 +80629,7 @@ def _params_516() -> SchemaEstimator:
     return e^
 
 
-def _layout_516() -> FunctionLayout:
+def _layout_517() -> FunctionLayout:
     """signal.psd_array_multitaper: its call layout (core/schema/functions/signal_spectral.json)."""
     var lay = FunctionLayout(String("psd_array_multitaper"), String("signal.psd_array_multitaper"), String("mojolearn.signal.spectral.v1"), 1, 0, 6, 12, 4)
     lay.dims.append(String("s"))
@@ -80575,7 +80686,7 @@ def _layout_516() -> FunctionLayout:
     return lay^
 
 
-def _params_517() -> SchemaEstimator:
+def _params_518() -> SchemaEstimator:
     """signal.multitaper_ftest: its params (core/schema/functions/signal_spectral.json)."""
     var e = SchemaEstimator("multitaper_ftest", -1, 0, 16)
     e.function = String("")
@@ -80681,7 +80792,7 @@ def _params_517() -> SchemaEstimator:
     return e^
 
 
-def _layout_517() -> FunctionLayout:
+def _layout_518() -> FunctionLayout:
     """signal.multitaper_ftest: its call layout (core/schema/functions/signal_spectral.json)."""
     var lay = FunctionLayout(String("multitaper_ftest"), String("signal.multitaper_ftest"), String("mojolearn.signal.spectral.v1"), 2, 0, 6, 12, 4)
     lay.dims.append(String("s"))
@@ -80721,7 +80832,7 @@ def _layout_517() -> FunctionLayout:
     return lay^
 
 
-def _params_518() -> SchemaEstimator:
+def _params_519() -> SchemaEstimator:
     """adapters.single_cell.single_cell_plan: its params (core/schema/functions/single_cell.json)."""
     var e = SchemaEstimator("single_cell_plan", -1, 0, 5)
     e.function = String("")
@@ -80791,7 +80902,7 @@ def _params_518() -> SchemaEstimator:
     return e^
 
 
-def _layout_518() -> FunctionLayout:
+def _layout_519() -> FunctionLayout:
     """adapters.single_cell.single_cell_plan: its call layout (core/schema/functions/single_cell.json)."""
     var lay = FunctionLayout(String("single_cell_plan"), String("adapters.single_cell.single_cell_plan"), String("mojolearn.single_cell.plan.v1"), 0, 0, 5, 5, 0)
     lay.dims.append(String("m"))
@@ -80813,7 +80924,7 @@ def _layout_518() -> FunctionLayout:
     return lay^
 
 
-def _params_519() -> SchemaEstimator:
+def _params_520() -> SchemaEstimator:
     """adapters.single_cell.name_positions: its params (core/schema/functions/single_cell.json)."""
     var e = SchemaEstimator("name_positions", -1, 0, 27)
     e.function = String("")
@@ -80862,7 +80973,7 @@ def _params_519() -> SchemaEstimator:
     return e^
 
 
-def _layout_519() -> FunctionLayout:
+def _layout_520() -> FunctionLayout:
     """adapters.single_cell.name_positions: its call layout (core/schema/functions/single_cell.json)."""
     var lay = FunctionLayout(String("name_positions"), String("adapters.single_cell.name_positions"), String("mojolearn.single_cell.functions.v1"), 0, 0, 5, 27, 0)
     var a0 = FunctionArraySpec(String("mask"), FUNCTION_DTYPE_U8, -1, FUNCTION_RANK_ANY, 3)
@@ -80889,7 +81000,7 @@ def _layout_519() -> FunctionLayout:
     return lay^
 
 
-def _params_520() -> SchemaEstimator:
+def _params_521() -> SchemaEstimator:
     """adapters.single_cell.intersect_names: its params (core/schema/functions/single_cell.json)."""
     var e = SchemaEstimator("intersect_names", -1, 0, 27)
     e.function = String("")
@@ -80913,7 +81024,7 @@ def _params_520() -> SchemaEstimator:
     return e^
 
 
-def _layout_520() -> FunctionLayout:
+def _layout_521() -> FunctionLayout:
     """adapters.single_cell.intersect_names: its call layout (core/schema/functions/single_cell.json)."""
     var lay = FunctionLayout(String("intersect_names"), String("adapters.single_cell.intersect_names"), String("mojolearn.single_cell.functions.v1"), 1, 0, 5, 27, 0)
     var a0 = FunctionArraySpec(String("counts"), FUNCTION_DTYPE_I64, -1, FUNCTION_RANK_ANY, 3)
@@ -80944,7 +81055,7 @@ def _layout_520() -> FunctionLayout:
     return lay^
 
 
-def _params_521() -> SchemaEstimator:
+def _params_522() -> SchemaEstimator:
     """adapters.single_cell.long_frame: its params (core/schema/functions/single_cell.json)."""
     var e = SchemaEstimator("long_frame", -1, 0, 27)
     e.function = String("")
@@ -80954,7 +81065,7 @@ def _params_521() -> SchemaEstimator:
     return e^
 
 
-def _layout_521() -> FunctionLayout:
+def _layout_522() -> FunctionLayout:
     """adapters.single_cell.long_frame: its call layout (core/schema/functions/single_cell.json)."""
     var lay = FunctionLayout(String("long_frame"), String("adapters.single_cell.long_frame"), String("mojolearn.single_cell.functions.v1"), 2, 0, 5, 27, 0)
     var a0 = FunctionArraySpec(String("values"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_F64, -1, FUNCTION_RANK_ANY, 3)
@@ -80986,7 +81097,7 @@ def _layout_521() -> FunctionLayout:
     return lay^
 
 
-def _params_522() -> SchemaEstimator:
+def _params_523() -> SchemaEstimator:
     """mannwhitneyu: its params (core/schema/functions/stats.json)."""
     var e = SchemaEstimator("mannwhitneyu", -1, 0, 15)
     e.function = String("")
@@ -81149,7 +81260,7 @@ def _params_522() -> SchemaEstimator:
     return e^
 
 
-def _layout_522() -> FunctionLayout:
+def _layout_523() -> FunctionLayout:
     """mannwhitneyu: its call layout (core/schema/functions/stats.json)."""
     var lay = FunctionLayout(String("mannwhitneyu"), String("mannwhitneyu"), String("mojolearn.stats.functions.v1"), 0, 0, 8, 14, 1)
     lay.dims.append(String("a"))
@@ -81188,7 +81299,7 @@ def _layout_522() -> FunctionLayout:
     return lay^
 
 
-def _params_523() -> SchemaEstimator:
+def _params_524() -> SchemaEstimator:
     """ranksums: its params (core/schema/functions/stats.json)."""
     var e = SchemaEstimator("ranksums", -1, 0, 15)
     e.function = String("")
@@ -81301,7 +81412,7 @@ def _params_523() -> SchemaEstimator:
     return e^
 
 
-def _layout_523() -> FunctionLayout:
+def _layout_524() -> FunctionLayout:
     """ranksums: its call layout (core/schema/functions/stats.json)."""
     var lay = FunctionLayout(String("ranksums"), String("ranksums"), String("mojolearn.stats.functions.v1"), 1, 0, 8, 14, 1)
     lay.dims.append(String("a"))
@@ -81337,7 +81448,7 @@ def _layout_523() -> FunctionLayout:
     return lay^
 
 
-def _params_524() -> SchemaEstimator:
+def _params_525() -> SchemaEstimator:
     """wilcoxon: its params (core/schema/functions/stats.json)."""
     var e = SchemaEstimator("wilcoxon", -1, 0, 15)
     e.function = String("")
@@ -81523,7 +81634,7 @@ def _params_524() -> SchemaEstimator:
     return e^
 
 
-def _layout_524() -> FunctionLayout:
+def _layout_525() -> FunctionLayout:
     """wilcoxon: its call layout (core/schema/functions/stats.json)."""
     var lay = FunctionLayout(String("wilcoxon"), String("wilcoxon"), String("mojolearn.stats.functions.v1"), 2, 0, 8, 14, 1)
     lay.dims.append(String("a"))
@@ -81563,7 +81674,7 @@ def _layout_524() -> FunctionLayout:
     return lay^
 
 
-def _params_525() -> SchemaEstimator:
+def _params_526() -> SchemaEstimator:
     """ttest_ind: its params (core/schema/functions/stats.json)."""
     var e = SchemaEstimator("ttest_ind", -1, 0, 15)
     e.function = String("")
@@ -81736,7 +81847,7 @@ def _params_525() -> SchemaEstimator:
     return e^
 
 
-def _layout_525() -> FunctionLayout:
+def _layout_526() -> FunctionLayout:
     """ttest_ind: its call layout (core/schema/functions/stats.json)."""
     var lay = FunctionLayout(String("ttest_ind"), String("ttest_ind"), String("mojolearn.stats.functions.v1"), 3, 0, 8, 14, 1)
     lay.dims.append(String("a"))
@@ -81781,7 +81892,7 @@ def _layout_525() -> FunctionLayout:
     return lay^
 
 
-def _params_526() -> SchemaEstimator:
+def _params_527() -> SchemaEstimator:
     """ttest_rel: its params (core/schema/functions/stats.json)."""
     var e = SchemaEstimator("ttest_rel", -1, 0, 15)
     e.function = String("")
@@ -81896,7 +82007,7 @@ def _params_526() -> SchemaEstimator:
     return e^
 
 
-def _layout_526() -> FunctionLayout:
+def _layout_527() -> FunctionLayout:
     """ttest_rel: its call layout (core/schema/functions/stats.json)."""
     var lay = FunctionLayout(String("ttest_rel"), String("ttest_rel"), String("mojolearn.stats.functions.v1"), 4, 0, 8, 14, 1)
     lay.dims.append(String("a"))
@@ -81941,7 +82052,7 @@ def _layout_526() -> FunctionLayout:
     return lay^
 
 
-def _params_527() -> SchemaEstimator:
+def _params_528() -> SchemaEstimator:
     """ttest_1samp: its params (core/schema/functions/stats.json)."""
     var e = SchemaEstimator("ttest_1samp", -1, 0, 15)
     e.function = String("")
@@ -82056,7 +82167,7 @@ def _params_527() -> SchemaEstimator:
     return e^
 
 
-def _layout_527() -> FunctionLayout:
+def _layout_528() -> FunctionLayout:
     """ttest_1samp: its call layout (core/schema/functions/stats.json)."""
     var lay = FunctionLayout(String("ttest_1samp"), String("ttest_1samp"), String("mojolearn.stats.functions.v1"), 5, 0, 8, 14, 1)
     lay.dims.append(String("a"))
@@ -82101,7 +82212,7 @@ def _layout_527() -> FunctionLayout:
     return lay^
 
 
-def _params_528() -> SchemaEstimator:
+def _params_529() -> SchemaEstimator:
     """false_discovery_control: its params (core/schema/functions/stats.json)."""
     var e = SchemaEstimator("false_discovery_control", -1, 0, 15)
     e.function = String("")
@@ -82166,7 +82277,7 @@ def _params_528() -> SchemaEstimator:
     return e^
 
 
-def _layout_528() -> FunctionLayout:
+def _layout_529() -> FunctionLayout:
     """false_discovery_control: its call layout (core/schema/functions/stats.json)."""
     var lay = FunctionLayout(String("false_discovery_control"), String("false_discovery_control"), String("mojolearn.stats.functions.v1"), 6, 0, 8, 14, 1)
     lay.dims.append(String("a"))
@@ -82188,7 +82299,7 @@ def _layout_528() -> FunctionLayout:
     return lay^
 
 
-def _params_529() -> SchemaEstimator:
+def _params_530() -> SchemaEstimator:
     """multipletests: its params (core/schema/functions/stats.json)."""
     var e = SchemaEstimator("multipletests", -1, 0, 15)
     e.function = String("")
@@ -82369,7 +82480,7 @@ def _params_529() -> SchemaEstimator:
     return e^
 
 
-def _layout_529() -> FunctionLayout:
+def _layout_530() -> FunctionLayout:
     """multipletests: its call layout (core/schema/functions/stats.json)."""
     var lay = FunctionLayout(String("multipletests"), String("multipletests"), String("mojolearn.stats.functions.v1"), 7, 0, 8, 14, 1)
     lay.dims.append(String("n"))
@@ -82396,7 +82507,7 @@ def _layout_529() -> FunctionLayout:
     return lay^
 
 
-def _params_530() -> SchemaEstimator:
+def _params_531() -> SchemaEstimator:
     """ttest_confidence_interval: its params (core/schema/functions/stats.json)."""
     var e = SchemaEstimator("ttest_confidence_interval", -1, 0, 29)
     e.function = String("")
@@ -82452,7 +82563,7 @@ def _params_530() -> SchemaEstimator:
     return e^
 
 
-def _layout_530() -> FunctionLayout:
+def _layout_531() -> FunctionLayout:
     """ttest_confidence_interval: its call layout (core/schema/functions/stats.json)."""
     var lay = FunctionLayout(String("ttest_confidence_interval"), String("ttest_confidence_interval"), String("mojolearn.stats.t_ci.v1"), 0, 0, 3, 28, 1)
     var a0 = FunctionArraySpec(String("df"), FUNCTION_DTYPE_F64, 1, FUNCTION_RANK_ANY, 0)
@@ -82483,7 +82594,7 @@ def _layout_530() -> FunctionLayout:
     return lay^
 
 
-def _params_531() -> SchemaEstimator:
+def _params_532() -> SchemaEstimator:
     """logrank_test: its params (core/schema/functions/survival.json)."""
     var e = SchemaEstimator("logrank_test", -1, 0, 20)
     e.function = String("")
@@ -82577,7 +82688,7 @@ def _params_531() -> SchemaEstimator:
     return e^
 
 
-def _layout_531() -> FunctionLayout:
+def _layout_532() -> FunctionLayout:
     """logrank_test: its call layout (core/schema/functions/survival.json)."""
     var lay = FunctionLayout(String("logrank_test"), String("logrank_test"), String("mojolearn.survival.functions.v1"), 0, 0, 14, 17, 3)
     lay.dims.append(String("na"))
@@ -82686,7 +82797,7 @@ def _layout_531() -> FunctionLayout:
     return lay^
 
 
-def _params_532() -> SchemaEstimator:
+def _params_533() -> SchemaEstimator:
     """multivariate_logrank_test: its params (core/schema/functions/survival.json)."""
     var e = SchemaEstimator("multivariate_logrank_test", -1, 0, 20)
     e.function = String("")
@@ -82780,7 +82891,7 @@ def _params_532() -> SchemaEstimator:
     return e^
 
 
-def _layout_532() -> FunctionLayout:
+def _layout_533() -> FunctionLayout:
     """multivariate_logrank_test: its call layout (core/schema/functions/survival.json)."""
     var lay = FunctionLayout(String("multivariate_logrank_test"), String("multivariate_logrank_test"), String("mojolearn.survival.functions.v1"), 1, 0, 14, 17, 3)
     lay.dims.append(String("n"))
@@ -82863,7 +82974,7 @@ def _layout_532() -> FunctionLayout:
     return lay^
 
 
-def _params_533() -> SchemaEstimator:
+def _params_534() -> SchemaEstimator:
     """concordance_index: its params (core/schema/functions/survival.json)."""
     var e = SchemaEstimator("concordance_index", -1, 0, 20)
     e.function = String("")
@@ -82886,7 +82997,7 @@ def _params_533() -> SchemaEstimator:
     return e^
 
 
-def _layout_533() -> FunctionLayout:
+def _layout_534() -> FunctionLayout:
     """concordance_index: its call layout (core/schema/functions/survival.json)."""
     var lay = FunctionLayout(String("concordance_index"), String("concordance_index"), String("mojolearn.survival.functions.v1"), 2, 0, 14, 17, 3)
     lay.dims.append(String("n"))
@@ -82933,7 +83044,7 @@ def _layout_533() -> FunctionLayout:
     return lay^
 
 
-def _params_534() -> SchemaEstimator:
+def _params_535() -> SchemaEstimator:
     """concordance_index_censored: its params (core/schema/functions/survival.json)."""
     var e = SchemaEstimator("concordance_index_censored", -1, 0, 20)
     e.function = String("")
@@ -82971,7 +83082,7 @@ def _params_534() -> SchemaEstimator:
     return e^
 
 
-def _layout_534() -> FunctionLayout:
+def _layout_535() -> FunctionLayout:
     """concordance_index_censored: its call layout (core/schema/functions/survival.json)."""
     var lay = FunctionLayout(String("concordance_index_censored"), String("concordance_index_censored"), String("mojolearn.survival.functions.v1"), 3, 0, 14, 17, 3)
     lay.dims.append(String("n"))
@@ -83030,7 +83141,7 @@ def _layout_534() -> FunctionLayout:
     return lay^
 
 
-def _params_535() -> SchemaEstimator:
+def _params_536() -> SchemaEstimator:
     """concordance_index_ipcw: its params (core/schema/functions/survival.json)."""
     var e = SchemaEstimator("concordance_index_ipcw", -1, 0, 20)
     e.function = String("")
@@ -83084,7 +83195,7 @@ def _params_535() -> SchemaEstimator:
     return e^
 
 
-def _layout_535() -> FunctionLayout:
+def _layout_536() -> FunctionLayout:
     """concordance_index_ipcw: its call layout (core/schema/functions/survival.json)."""
     var lay = FunctionLayout(String("concordance_index_ipcw"), String("concordance_index_ipcw"), String("mojolearn.survival.functions.v1"), 4, 0, 14, 17, 3)
     lay.dims.append(String("m"))
@@ -83140,7 +83251,7 @@ def _layout_535() -> FunctionLayout:
     return lay^
 
 
-def _params_536() -> SchemaEstimator:
+def _params_537() -> SchemaEstimator:
     """cumulative_dynamic_auc: its params (core/schema/functions/survival.json)."""
     var e = SchemaEstimator("cumulative_dynamic_auc", -1, 0, 20)
     e.function = String("")
@@ -83178,7 +83289,7 @@ def _params_536() -> SchemaEstimator:
     return e^
 
 
-def _layout_536() -> FunctionLayout:
+def _layout_537() -> FunctionLayout:
     """cumulative_dynamic_auc: its call layout (core/schema/functions/survival.json)."""
     var lay = FunctionLayout(String("cumulative_dynamic_auc"), String("cumulative_dynamic_auc"), String("mojolearn.survival.functions.v1"), 5, 0, 14, 17, 3)
     lay.dims.append(String("m"))
@@ -83236,7 +83347,7 @@ def _layout_536() -> FunctionLayout:
     return lay^
 
 
-def _params_537() -> SchemaEstimator:
+def _params_538() -> SchemaEstimator:
     """brier_score: its params (core/schema/functions/survival.json)."""
     var e = SchemaEstimator("brier_score", -1, 0, 20)
     e.function = String("")
@@ -83259,7 +83370,7 @@ def _params_537() -> SchemaEstimator:
     return e^
 
 
-def _layout_537() -> FunctionLayout:
+def _layout_538() -> FunctionLayout:
     """brier_score: its call layout (core/schema/functions/survival.json)."""
     var lay = FunctionLayout(String("brier_score"), String("brier_score"), String("mojolearn.survival.functions.v1"), 6, 0, 14, 17, 3)
     lay.dims.append(String("m"))
@@ -83317,7 +83428,7 @@ def _layout_537() -> FunctionLayout:
     return lay^
 
 
-def _params_538() -> SchemaEstimator:
+def _params_539() -> SchemaEstimator:
     """integrated_brier_score: its params (core/schema/functions/survival.json)."""
     var e = SchemaEstimator("integrated_brier_score", -1, 0, 20)
     e.function = String("")
@@ -83340,7 +83451,7 @@ def _params_538() -> SchemaEstimator:
     return e^
 
 
-def _layout_538() -> FunctionLayout:
+def _layout_539() -> FunctionLayout:
     """integrated_brier_score: its call layout (core/schema/functions/survival.json)."""
     var lay = FunctionLayout(String("integrated_brier_score"), String("integrated_brier_score"), String("mojolearn.survival.functions.v1"), 7, 0, 14, 17, 3)
     lay.dims.append(String("m"))
@@ -83395,7 +83506,7 @@ def _layout_538() -> FunctionLayout:
     return lay^
 
 
-def _params_539() -> SchemaEstimator:
+def _params_540() -> SchemaEstimator:
     """kpss_test: its params (core/schema/functions/tsa.json)."""
     var e = SchemaEstimator("kpss_test", -1, 0, 8)
     e.function = String("")
@@ -83498,7 +83609,7 @@ def _params_539() -> SchemaEstimator:
     return e^
 
 
-def _layout_539() -> FunctionLayout:
+def _layout_540() -> FunctionLayout:
     """kpss_test: its call layout (core/schema/functions/tsa.json)."""
     var lay = FunctionLayout(String("kpss_test"), String("kpss_test"), String("mojolearn.tsa.stationarity.v1"), 0, 0, 5, 7, 1)
     lay.dims.append(String("n"))
@@ -83526,7 +83637,7 @@ def _layout_539() -> FunctionLayout:
     return lay^
 
 
-def _params_540() -> SchemaEstimator:
+def _params_541() -> SchemaEstimator:
     """select_d: its params (core/schema/functions/tsa.json)."""
     var e = SchemaEstimator("select_d", -1, 0, 8)
     e.function = String("")
@@ -83616,7 +83727,7 @@ def _params_540() -> SchemaEstimator:
     return e^
 
 
-def _layout_540() -> FunctionLayout:
+def _layout_541() -> FunctionLayout:
     """select_d: its call layout (core/schema/functions/tsa.json)."""
     var lay = FunctionLayout(String("select_d"), String("select_d"), String("mojolearn.tsa.stationarity.v1"), 1, 0, 5, 7, 1)
     lay.dims.append(String("n"))
@@ -83638,7 +83749,7 @@ def _layout_540() -> FunctionLayout:
     return lay^
 
 
-def _params_541() -> SchemaEstimator:
+def _params_542() -> SchemaEstimator:
     """verify_lanes: its params (core/schema/functions/verify_commands.json)."""
     var e = SchemaEstimator("verify_lanes", -1, 0, 13)
     e.function = String("")
@@ -83760,7 +83871,7 @@ def _params_541() -> SchemaEstimator:
     return e^
 
 
-def _layout_541() -> FunctionLayout:
+def _layout_542() -> FunctionLayout:
     """verify_lanes: its call layout (core/schema/functions/verify_commands.json)."""
     var lay = FunctionLayout(String("verify_lanes"), String("verify_lanes"), String("mojolearn.verify_commands.v1"), 0, 0, 7, 13, 0)
     lay.dims.append(String("m"))
@@ -83783,7 +83894,7 @@ def _layout_541() -> FunctionLayout:
     return lay^
 
 
-def _params_542() -> SchemaEstimator:
+def _params_543() -> SchemaEstimator:
     """verify_tamper_test: its params (core/schema/functions/verify_commands.json)."""
     var e = SchemaEstimator("verify_tamper_test", -1, 0, 13)
     e.function = String("")
@@ -83817,7 +83928,7 @@ def _params_542() -> SchemaEstimator:
     return e^
 
 
-def _layout_542() -> FunctionLayout:
+def _layout_543() -> FunctionLayout:
     """verify_tamper_test: its call layout (core/schema/functions/verify_commands.json)."""
     var lay = FunctionLayout(String("verify_tamper_test"), String("verify_tamper_test"), String("mojolearn.verify_commands.v1"), 1, 0, 7, 13, 0)
     lay.dims.append(String("m"))
@@ -83837,7 +83948,7 @@ def _layout_542() -> FunctionLayout:
     return lay^
 
 
-def _params_543() -> SchemaEstimator:
+def _params_544() -> SchemaEstimator:
     """verify_cross_check: its params (core/schema/functions/verify_commands.json)."""
     var e = SchemaEstimator("verify_cross_check", -1, 0, 13)
     e.function = String("")
@@ -83897,7 +84008,7 @@ def _params_543() -> SchemaEstimator:
     return e^
 
 
-def _layout_543() -> FunctionLayout:
+def _layout_544() -> FunctionLayout:
     """verify_cross_check: its call layout (core/schema/functions/verify_commands.json)."""
     var lay = FunctionLayout(String("verify_cross_check"), String("verify_cross_check"), String("mojolearn.verify_commands.v1"), 2, 0, 7, 13, 0)
     lay.dims.append(String("m"))
@@ -83919,7 +84030,7 @@ def _layout_543() -> FunctionLayout:
     return lay^
 
 
-def _params_544() -> SchemaEstimator:
+def _params_545() -> SchemaEstimator:
     """verify_compare: its params (core/schema/functions/verify_commands.json)."""
     var e = SchemaEstimator("verify_compare", -1, 0, 13)
     e.function = String("")
@@ -84021,7 +84132,7 @@ def _params_544() -> SchemaEstimator:
     return e^
 
 
-def _layout_544() -> FunctionLayout:
+def _layout_545() -> FunctionLayout:
     """verify_compare: its call layout (core/schema/functions/verify_commands.json)."""
     var lay = FunctionLayout(String("verify_compare"), String("verify_compare"), String("mojolearn.verify_commands.v1"), 3, 0, 7, 13, 0)
     lay.dims.append(String("m"))
@@ -84046,7 +84157,7 @@ def _layout_544() -> FunctionLayout:
     return lay^
 
 
-def _params_545() -> SchemaEstimator:
+def _params_546() -> SchemaEstimator:
     """verify_commitment: its params (core/schema/functions/verify_commands.json)."""
     var e = SchemaEstimator("verify_commitment", -1, 0, 13)
     e.function = String("")
@@ -84072,7 +84183,7 @@ def _params_545() -> SchemaEstimator:
     return e^
 
 
-def _layout_545() -> FunctionLayout:
+def _layout_546() -> FunctionLayout:
     """verify_commitment: its call layout (core/schema/functions/verify_commands.json)."""
     var lay = FunctionLayout(String("verify_commitment"), String("verify_commitment"), String("mojolearn.verify_commands.v1"), 4, 0, 7, 13, 0)
     lay.dims.append(String("m"))
@@ -84092,7 +84203,7 @@ def _layout_545() -> FunctionLayout:
     return lay^
 
 
-def _params_546() -> SchemaEstimator:
+def _params_547() -> SchemaEstimator:
     """verify_challenge: its params (core/schema/functions/verify_commands.json)."""
     var e = SchemaEstimator("verify_challenge", -1, 0, 13)
     e.function = String("")
@@ -84148,7 +84259,7 @@ def _params_546() -> SchemaEstimator:
     return e^
 
 
-def _layout_546() -> FunctionLayout:
+def _layout_547() -> FunctionLayout:
     """verify_challenge: its call layout (core/schema/functions/verify_commands.json)."""
     var lay = FunctionLayout(String("verify_challenge"), String("verify_challenge"), String("mojolearn.verify_commands.v1"), 5, 0, 7, 13, 0)
     lay.dims.append(String("m"))
@@ -84170,7 +84281,7 @@ def _layout_546() -> FunctionLayout:
     return lay^
 
 
-def _params_547() -> SchemaEstimator:
+def _params_548() -> SchemaEstimator:
     """verify_report: its params (core/schema/functions/verify_commands.json)."""
     var e = SchemaEstimator("verify_report", -1, 0, 13)
     e.function = String("")
@@ -84192,7 +84303,7 @@ def _params_547() -> SchemaEstimator:
     return e^
 
 
-def _layout_547() -> FunctionLayout:
+def _layout_548() -> FunctionLayout:
     """verify_report: its call layout (core/schema/functions/verify_commands.json)."""
     var lay = FunctionLayout(String("verify_report"), String("verify_report"), String("mojolearn.verify_commands.v1"), 6, 0, 7, 13, 0)
     lay.dims.append(String("m"))
@@ -84211,7 +84322,7 @@ def _layout_547() -> FunctionLayout:
     return lay^
 
 
-def _params_548() -> SchemaEstimator:
+def _params_549() -> SchemaEstimator:
     """verify_env: its params (core/schema/functions/verify_commands.json)."""
     var e = SchemaEstimator("verify_env", -1, 0, 13)
     e.function = String("")
@@ -84233,7 +84344,7 @@ def _params_548() -> SchemaEstimator:
     return e^
 
 
-def _layout_548() -> FunctionLayout:
+def _layout_549() -> FunctionLayout:
     """verify_env: its call layout (core/schema/functions/verify_commands.json)."""
     var lay = FunctionLayout(String("verify_env"), String("verify_env"), String("mojolearn.verify_commands.v1"), 7, 0, 7, 13, 0)
     lay.dims.append(String("m"))
@@ -84252,7 +84363,7 @@ def _layout_548() -> FunctionLayout:
     return lay^
 
 
-def _params_549() -> SchemaEstimator:
+def _params_550() -> SchemaEstimator:
     """verify_check_fixture: its params (core/schema/functions/verify_commands.json)."""
     var e = SchemaEstimator("verify_check_fixture", -1, 0, 13)
     e.function = String("")
@@ -84287,7 +84398,7 @@ def _params_549() -> SchemaEstimator:
     return e^
 
 
-def _layout_549() -> FunctionLayout:
+def _layout_550() -> FunctionLayout:
     """verify_check_fixture: its call layout (core/schema/functions/verify_commands.json)."""
     var lay = FunctionLayout(String("verify_check_fixture"), String("verify_check_fixture"), String("mojolearn.verify_commands.v1"), 8, 0, 7, 13, 0)
     lay.dims.append(String("m"))
@@ -84307,7 +84418,7 @@ def _layout_549() -> FunctionLayout:
     return lay^
 
 
-def _params_550() -> SchemaEstimator:
+def _params_551() -> SchemaEstimator:
     """verify_install_reference: its params (core/schema/functions/verify_commands.json)."""
     var e = SchemaEstimator("verify_install_reference", -1, 0, 13)
     e.function = String("")
@@ -84365,7 +84476,7 @@ def _params_550() -> SchemaEstimator:
     return e^
 
 
-def _layout_550() -> FunctionLayout:
+def _layout_551() -> FunctionLayout:
     """verify_install_reference: its call layout (core/schema/functions/verify_commands.json)."""
     var lay = FunctionLayout(String("verify_install_reference"), String("verify_install_reference"), String("mojolearn.verify_commands.v1"), 9, 0, 7, 13, 0)
     lay.dims.append(String("m"))
@@ -84387,7 +84498,7 @@ def _layout_550() -> FunctionLayout:
     return lay^
 
 
-def _params_551() -> SchemaEstimator:
+def _params_552() -> SchemaEstimator:
     """verify_identity: its params (core/schema/functions/verify_commands.json)."""
     var e = SchemaEstimator("verify_identity", -1, 0, 13)
     e.function = String("")
@@ -84461,7 +84572,7 @@ def _params_551() -> SchemaEstimator:
     return e^
 
 
-def _layout_551() -> FunctionLayout:
+def _layout_552() -> FunctionLayout:
     """verify_identity: its call layout (core/schema/functions/verify_commands.json)."""
     var lay = FunctionLayout(String("verify_identity"), String("verify_identity"), String("mojolearn.verify_commands.v1"), 10, 0, 7, 13, 0)
     lay.dims.append(String("m"))
@@ -84482,7 +84593,7 @@ def _layout_551() -> FunctionLayout:
     return lay^
 
 
-def _params_552() -> SchemaEstimator:
+def _params_553() -> SchemaEstimator:
     """verify_generation: its params (core/schema/functions/verify_commands.json)."""
     var e = SchemaEstimator("verify_generation", -1, 0, 13)
     e.function = String("")
@@ -84532,7 +84643,7 @@ def _params_552() -> SchemaEstimator:
     return e^
 
 
-def _layout_552() -> FunctionLayout:
+def _layout_553() -> FunctionLayout:
     """verify_generation: its call layout (core/schema/functions/verify_commands.json)."""
     var lay = FunctionLayout(String("verify_generation"), String("verify_generation"), String("mojolearn.verify_commands.v1"), 11, 0, 7, 13, 0)
     lay.dims.append(String("m"))
@@ -84554,7 +84665,7 @@ def _layout_552() -> FunctionLayout:
     return lay^
 
 
-def _params_553() -> SchemaEstimator:
+def _params_554() -> SchemaEstimator:
     """verify_causal_lm: its params (core/schema/functions/verify_commands.json)."""
     var e = SchemaEstimator("verify_causal_lm", -1, 0, 13)
     e.function = String("")
@@ -84627,7 +84738,7 @@ def _params_553() -> SchemaEstimator:
     return e^
 
 
-def _layout_553() -> FunctionLayout:
+def _layout_554() -> FunctionLayout:
     """verify_causal_lm: its call layout (core/schema/functions/verify_commands.json)."""
     var lay = FunctionLayout(String("verify_causal_lm"), String("verify_causal_lm"), String("mojolearn.verify_commands.v1"), 12, 0, 7, 13, 0)
     lay.dims.append(String("m"))
@@ -84651,7 +84762,7 @@ def _layout_553() -> FunctionLayout:
     return lay^
 
 
-def _params_554() -> SchemaEstimator:
+def _params_555() -> SchemaEstimator:
     """verify_graph: its params (core/schema/functions/verify_commands.json)."""
     var e = SchemaEstimator("verify_graph", -1, 0, 13)
     e.function = String("")
@@ -84711,7 +84822,7 @@ def _params_554() -> SchemaEstimator:
     return e^
 
 
-def _layout_554() -> FunctionLayout:
+def _layout_555() -> FunctionLayout:
     """verify_graph: its call layout (core/schema/functions/verify_commands.json)."""
     var lay = FunctionLayout(String("verify_graph"), String("verify_graph"), String("mojolearn.verify_commands.v1"), 13, 0, 7, 13, 0)
     lay.dims.append(String("m"))
@@ -84733,7 +84844,7 @@ def _layout_554() -> FunctionLayout:
     return lay^
 
 
-def _params_555() -> SchemaEstimator:
+def _params_556() -> SchemaEstimator:
     """verify_distributed_program: its params (core/schema/functions/verify_commands.json)."""
     var e = SchemaEstimator("verify_distributed_program", -1, 0, 13)
     e.function = String("")
@@ -84769,7 +84880,7 @@ def _params_555() -> SchemaEstimator:
     return e^
 
 
-def _layout_555() -> FunctionLayout:
+def _layout_556() -> FunctionLayout:
     """verify_distributed_program: its call layout (core/schema/functions/verify_commands.json)."""
     var lay = FunctionLayout(String("verify_distributed_program"), String("verify_distributed_program"), String("mojolearn.verify_commands.v1"), 14, 0, 7, 13, 0)
     lay.dims.append(String("m"))
@@ -84790,7 +84901,7 @@ def _layout_555() -> FunctionLayout:
     return lay^
 
 
-def _params_556() -> SchemaEstimator:
+def _params_557() -> SchemaEstimator:
     """verify_partitioned_program: its params (core/schema/functions/verify_commands.json)."""
     var e = SchemaEstimator("verify_partitioned_program", -1, 0, 13)
     e.function = String("")
@@ -84826,7 +84937,7 @@ def _params_556() -> SchemaEstimator:
     return e^
 
 
-def _layout_556() -> FunctionLayout:
+def _layout_557() -> FunctionLayout:
     """verify_partitioned_program: its call layout (core/schema/functions/verify_commands.json)."""
     var lay = FunctionLayout(String("verify_partitioned_program"), String("verify_partitioned_program"), String("mojolearn.verify_commands.v1"), 15, 0, 7, 13, 0)
     lay.dims.append(String("m"))
@@ -84847,7 +84958,7 @@ def _layout_556() -> FunctionLayout:
     return lay^
 
 
-def _params_557() -> SchemaEstimator:
+def _params_558() -> SchemaEstimator:
     """conformance_export: its params (core/schema/functions/verify_commands.json)."""
     var e = SchemaEstimator("conformance_export", -1, 0, 13)
     e.function = String("")
@@ -84898,7 +85009,7 @@ def _params_557() -> SchemaEstimator:
     return e^
 
 
-def _layout_557() -> FunctionLayout:
+def _layout_558() -> FunctionLayout:
     """conformance_export: its call layout (core/schema/functions/verify_commands.json)."""
     var lay = FunctionLayout(String("conformance_export"), String("conformance_export"), String("mojolearn.verify_commands.v1"), 16, 0, 7, 13, 0)
     lay.dims.append(String("m"))
@@ -84919,7 +85030,7 @@ def _layout_557() -> FunctionLayout:
     return lay^
 
 
-def _params_558() -> SchemaEstimator:
+def _params_559() -> SchemaEstimator:
     """conformance_validate: its params (core/schema/functions/verify_commands.json)."""
     var e = SchemaEstimator("conformance_validate", -1, 0, 13)
     e.function = String("")
@@ -84958,7 +85069,7 @@ def _params_558() -> SchemaEstimator:
     return e^
 
 
-def _layout_558() -> FunctionLayout:
+def _layout_559() -> FunctionLayout:
     """conformance_validate: its call layout (core/schema/functions/verify_commands.json)."""
     var lay = FunctionLayout(String("conformance_validate"), String("conformance_validate"), String("mojolearn.verify_commands.v1"), 17, 0, 7, 13, 0)
     lay.dims.append(String("m"))
@@ -84979,7 +85090,7 @@ def _layout_558() -> FunctionLayout:
     return lay^
 
 
-def _params_559() -> SchemaEstimator:
+def _params_560() -> SchemaEstimator:
     """conformance_diff: its params (core/schema/functions/verify_commands.json)."""
     var e = SchemaEstimator("conformance_diff", -1, 0, 13)
     e.function = String("")
@@ -85042,7 +85153,7 @@ def _params_559() -> SchemaEstimator:
     return e^
 
 
-def _layout_559() -> FunctionLayout:
+def _layout_560() -> FunctionLayout:
     """conformance_diff: its call layout (core/schema/functions/verify_commands.json)."""
     var lay = FunctionLayout(String("conformance_diff"), String("conformance_diff"), String("mojolearn.verify_commands.v1"), 18, 0, 7, 13, 0)
     lay.dims.append(String("m"))
@@ -85063,7 +85174,7 @@ def _layout_559() -> FunctionLayout:
     return lay^
 
 
-def _params_560() -> SchemaEstimator:
+def _params_561() -> SchemaEstimator:
     """verify_show_paths: its params (core/schema/functions/verify_commands.json)."""
     var e = SchemaEstimator("verify_show_paths", -1, 0, 13)
     e.function = String("")
@@ -85124,7 +85235,7 @@ def _params_560() -> SchemaEstimator:
     return e^
 
 
-def _layout_560() -> FunctionLayout:
+def _layout_561() -> FunctionLayout:
     """verify_show_paths: its call layout (core/schema/functions/verify_commands.json)."""
     var lay = FunctionLayout(String("verify_show_paths"), String("verify_show_paths"), String("mojolearn.verify_commands.v1"), 19, 0, 7, 13, 0)
     lay.dims.append(String("m"))

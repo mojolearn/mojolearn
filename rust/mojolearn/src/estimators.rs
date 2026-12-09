@@ -209,7 +209,7 @@ use crate::runtime::{count_of, dict_of, output_reals, output_wholes, split_pairs
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 793820894157888962;
+pub const SCHEMA_HASH: i64 = 610697590571866312;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -33999,12 +33999,12 @@ impl Generator {
         self.inner.call_result(M_GENERATOR__XAVIER_NORMAL.get()?, View::none(), None, Some(options))
     }
 
-    /// `dropout` of the Python class: `X` -> its named outputs ([`Outputs`]: `values`, `shape`, `seed`, `stream`, `offset`, `p`, `scale`). `p`, `offset`, `stream` by name in [`Options`].
+    /// `dropout` of the Python class: `X` -> its named outputs ([`Outputs`]: `values`, `seed`, `stream`, `offset`, `p`, `scale`). `p`, `offset`, `stream` by name in [`Options`].
     pub fn dropout<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_GENERATOR__DROPOUT.get()?, x.into(), None, None)
     }
 
-    /// `dropout` of the Python class: `X` -> its named outputs ([`Outputs`]: `values`, `shape`, `seed`, `stream`, `offset`, `p`, `scale`). `p`, `offset`, `stream` by name in [`Options`].
+    /// `dropout` of the Python class: `X` -> its named outputs ([`Outputs`]: `values`, `seed`, `stream`, `offset`, `p`, `scale`). `p`, `offset`, `stream` by name in [`Options`].
     ///
     /// With [`Options`]: the method's keywords, `p` by name, `offset` by name, `stream` by name.
     ///
@@ -34016,12 +34016,12 @@ impl Generator {
         self.inner.call_result(M_GENERATOR__DROPOUT.get()?, x.into(), None, Some(options))
     }
 
-    /// `dropout_backward` of the Python class: `X` -> its named outputs ([`Outputs`]: `values`, `shape`). `key` by name in [`Options`].
+    /// `dropout_backward` of the Python class: `X` -> its named outputs ([`Outputs`]: `values`). `key` by name in [`Options`].
     pub fn dropout_backward<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
         self.inner.call_result(M_GENERATOR__DROPOUT_BACKWARD.get()?, x.into(), None, None)
     }
 
-    /// `dropout_backward` of the Python class: `X` -> its named outputs ([`Outputs`]: `values`, `shape`). `key` by name in [`Options`].
+    /// `dropout_backward` of the Python class: `X` -> its named outputs ([`Outputs`]: `values`). `key` by name in [`Options`].
     ///
     /// With [`Options`]: the method's keywords, `key` by name.
     ///
@@ -39359,7 +39359,7 @@ impl ConstantLR {
         self.inner.call_result(M_CONSTANTLR__BITS_AT.get()?, View::none(), None, Some(options))
     }
 
-    /// `config` of the Python class: no input -> its named outputs ([`Outputs`]: `peak_lr`, `warmup_steps`, `total_steps`, `min_lr`).
+    /// `config` of the Python class: no input -> its named outputs ([`Outputs`]: `kind`, `peak_lr`, `warmup_steps`, `total_steps`, `min_lr`, `device`).
     pub fn config(&self) -> Result<Outputs> {
         self.inner.call_result(M_CONSTANTLR__CONFIG.get()?, View::none(), None, None)
     }
@@ -39520,7 +39520,7 @@ impl WarmupLinearLR {
         self.inner.call_result(M_WARMUPLINEARLR__BITS_AT.get()?, View::none(), None, Some(options))
     }
 
-    /// `config` of the Python class: no input -> its named outputs ([`Outputs`]: `peak_lr`, `warmup_steps`, `total_steps`, `min_lr`).
+    /// `config` of the Python class: no input -> its named outputs ([`Outputs`]: `kind`, `peak_lr`, `warmup_steps`, `total_steps`, `min_lr`, `device`).
     pub fn config(&self) -> Result<Outputs> {
         self.inner.call_result(M_WARMUPLINEARLR__CONFIG.get()?, View::none(), None, None)
     }
@@ -39681,7 +39681,7 @@ impl WarmupCosineLR {
         self.inner.call_result(M_WARMUPCOSINELR__BITS_AT.get()?, View::none(), None, Some(options))
     }
 
-    /// `config` of the Python class: no input -> its named outputs ([`Outputs`]: `peak_lr`, `warmup_steps`, `total_steps`, `min_lr`).
+    /// `config` of the Python class: no input -> its named outputs ([`Outputs`]: `kind`, `peak_lr`, `warmup_steps`, `total_steps`, `min_lr`, `device`).
     pub fn config(&self) -> Result<Outputs> {
         self.inner.call_result(M_WARMUPCOSINELR__CONFIG.get()?, View::none(), None, None)
     }

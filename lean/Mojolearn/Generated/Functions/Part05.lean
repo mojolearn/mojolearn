@@ -330,13 +330,17 @@ def residentStats (scope : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
 def arrayReduce (a : NDArray) (what : Arg) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 468 "array_reduce" (#[("a", (Option.some a))]) (Runtime.given #[("what", what)] kwargs)
 
+/-- The elements of a flat array converted to another dtype, in storage order, as the raw bytes of the new elements: float to float rounds to nearest even through float64 (float32 overflows to infinity; float16 refuses a finite value past its range), an integer to float is correctly rounded through float64, float to integer truncates toward zero, and a NaN, an infinity or a value outside the target's range is refused, never wrapped. Arrays: `a` (F32/F64/F16/I8/I32/I64/U8/U32/BF16/BOOL). Python's `array_astype`; returns its output. -/
+def arrayAstype (a : NDArray) (dtype : Arg) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 469 "array_astype" (#[("a", (Option.some a))]) (Runtime.given #[("dtype", dtype)] kwargs)
+
 end Mojolearn
 
 namespace Mojolearn.Models.Safetensors
 
 /-- Widen float16 values (or their uint16 bit patterns) of any rank to float32, exactly. Arrays: `bits` (F16/U16). Python's `models.safetensors.widen_f16`; returns its output. -/
 def widenF16 (bits : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 469 "models.safetensors.widen_f16" (#[("bits", (Option.some bits))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 470 "models.safetensors.widen_f16" (#[("bits", (Option.some bits))]) (Runtime.given #[("device", device)] kwargs)
 
 end Mojolearn.Models.Safetensors
 
@@ -344,42 +348,38 @@ namespace Mojolearn
 
 /-- Optimal weight-of-evidence binning of every feature against a binary target (optbinning's OptimalBinning per column). Arrays: `X` (F32), `y` (labels), `specialCodes` (F32, optional). Python's `woe_binning`; returns its output (several: `Value.fields` by name: n_features, max_n_bins, dtype, n_bins, n_prebins, n_valid, splits, categories, category_bins, status, monotonic_trend, count, event, non_event, event_rate, woe, iv, js, total_iv, total_js, _binning). -/
 def woeBinning (X : NDArray) (y : NDArray) (dtype : Arg := .unset) (prebinningMethod : Arg := .unset) (maxNPrebins : Arg := .unset) (minPrebinSize : Arg := .unset) (minNBins : Arg := .unset) (maxNBins : Arg := .unset) (minBinSize : Arg := .unset) (maxBinSize : Arg := .unset) (minBinNNonevent : Arg := .unset) (maxBinNNonevent : Arg := .unset) (minBinNEvent : Arg := .unset) (maxBinNEvent : Arg := .unset) (monotonicTrend : Arg := .unset) (minEventRateDiff : Arg := .unset) (specialCodes : Option NDArray := Option.none) (catCutoff : Arg := .unset) (divergence : Arg := .unset) (solver : Arg := .unset) (maxPvalue : Arg := .unset) (gamma : Arg := .unset) (userSplits : Arg := .unset) (catUnknown : Arg := .unset) (classWeight : Arg := .unset) (outlierDetector : Arg := .unset) (splitDigits : Arg := .unset) (outlierParams : Arg := .unset) (userSplitsFixed : Arg := .unset) (maxPvaluePolicy : Arg := .unset) (mipSolver : Arg := .unset) (timeLimit : Arg := .unset) (verbose : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  (Runtime.withoutOutputs #["n_categories", "n_splits"] <$> Runtime.function 470 "woe_binning" (#[("X", (Option.some X)), ("y", (Option.some y)), ("special_codes", specialCodes)]) (Runtime.given #[("dtype", dtype), ("prebinning_method", prebinningMethod), ("max_n_prebins", maxNPrebins), ("min_prebin_size", minPrebinSize), ("min_n_bins", minNBins), ("max_n_bins", maxNBins), ("min_bin_size", minBinSize), ("max_bin_size", maxBinSize), ("min_bin_n_nonevent", minBinNNonevent), ("max_bin_n_nonevent", maxBinNNonevent), ("min_bin_n_event", minBinNEvent), ("max_bin_n_event", maxBinNEvent), ("monotonic_trend", monotonicTrend), ("min_event_rate_diff", minEventRateDiff), ("cat_cutoff", catCutoff), ("divergence", divergence), ("solver", solver), ("max_pvalue", maxPvalue), ("gamma", gamma), ("user_splits", userSplits), ("cat_unknown", catUnknown), ("class_weight", classWeight), ("outlier_detector", outlierDetector), ("split_digits", splitDigits), ("outlier_params", outlierParams), ("user_splits_fixed", userSplitsFixed), ("max_pvalue_policy", maxPvaluePolicy), ("mip_solver", mipSolver), ("time_limit", timeLimit), ("verbose", verbose), ("device", device)] kwargs))
+  (Runtime.withoutOutputs #["n_categories", "n_splits"] <$> Runtime.function 471 "woe_binning" (#[("X", (Option.some X)), ("y", (Option.some y)), ("special_codes", specialCodes)]) (Runtime.given #[("dtype", dtype), ("prebinning_method", prebinningMethod), ("max_n_prebins", maxNPrebins), ("min_prebin_size", minPrebinSize), ("min_n_bins", minNBins), ("max_n_bins", maxNBins), ("min_bin_size", minBinSize), ("max_bin_size", maxBinSize), ("min_bin_n_nonevent", minBinNNonevent), ("max_bin_n_nonevent", maxBinNNonevent), ("min_bin_n_event", minBinNEvent), ("max_bin_n_event", maxBinNEvent), ("monotonic_trend", monotonicTrend), ("min_event_rate_diff", minEventRateDiff), ("cat_cutoff", catCutoff), ("divergence", divergence), ("solver", solver), ("max_pvalue", maxPvalue), ("gamma", gamma), ("user_splits", userSplits), ("cat_unknown", catUnknown), ("class_weight", classWeight), ("outlier_detector", outlierDetector), ("split_digits", splitDigits), ("outlier_params", outlierParams), ("user_splits_fixed", userSplitsFixed), ("max_pvalue_policy", maxPvaluePolicy), ("mip_solver", mipSolver), ("time_limit", timeLimit), ("verbose", verbose), ("device", device)] kwargs))
 
 /-- Transform values to the WoE, event rate or bin index of their bin (optbinning's OptimalBinning.transform). Arrays: `X` (F32), `binning` (F64). Python's `woe_transform`; returns its output (several: `Value.fields` by name: transformed, indices). -/
 def woeTransform (X : NDArray) (binning : NDArray) (metric : Arg := .unset) (metricSpecial : Arg := .unset) (metricMissing : Arg := .unset) (showDigits : Arg := .unset) (checkInput : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 471 "woe_transform" (#[("X", (Option.some X)), ("binning", (Option.some binning))]) (Runtime.given #[("metric", metric), ("metric_special", metricSpecial), ("metric_missing", metricMissing), ("show_digits", showDigits), ("check_input", checkInput), ("device", device)] kwargs)
+  Runtime.function 472 "woe_transform" (#[("X", (Option.some X)), ("binning", (Option.some binning))]) (Runtime.given #[("metric", metric), ("metric_special", metricSpecial), ("metric_missing", metricMissing), ("show_digits", showDigits), ("check_input", checkInput), ("device", device)] kwargs)
 
 /-- The features whose information value is within bounds, highest first (optbinning's BinningProcess selection on iv). Arrays: `binning` (F64). Python's `select_features_by_iv`; returns its output. -/
 def selectFeaturesByIv (binning : NDArray) (minIv : Arg := .unset) (maxIv : Arg := .unset) (top : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 472 "select_features_by_iv" (#[("binning", (Option.some binning))]) (Runtime.given #[("min_iv", minIv), ("max_iv", maxIv), ("top", top), ("device", device)] kwargs)
+  Runtime.function 473 "select_features_by_iv" (#[("binning", (Option.some binning))]) (Runtime.given #[("min_iv", minIv), ("max_iv", maxIv), ("top", top), ("device", device)] kwargs)
 
 /-- The scorecard points of every bin, from a logistic regression fitted on the WoE values (optbinning's Scorecard). Arrays: `binning` (F64), `coef` (F32). Python's `scorecard_points`; returns its output (several: `Value.fields` by name: points, factor, offset, min_log_odds, max_log_odds, intercept_points, scaling_method, _points). -/
 def scorecardPoints (binning : NDArray) (coef : NDArray) (intercept : Arg) (scalingMethod : Arg := .unset) (scalingMethodParams : Arg := .unset) (interceptBased : Arg := .unset) (reverseScorecard : Arg := .unset) (rounding : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 473 "scorecard_points" (#[("binning", (Option.some binning)), ("coef", (Option.some coef))]) (Runtime.given #[("intercept", intercept), ("scaling_method", scalingMethod), ("scaling_method_params", scalingMethodParams), ("intercept_based", interceptBased), ("reverse_scorecard", reverseScorecard), ("rounding", rounding), ("device", device)] kwargs)
+  Runtime.function 474 "scorecard_points" (#[("binning", (Option.some binning)), ("coef", (Option.some coef))]) (Runtime.given #[("intercept", intercept), ("scaling_method", scalingMethod), ("scaling_method_params", scalingMethodParams), ("intercept_based", interceptBased), ("reverse_scorecard", reverseScorecard), ("rounding", rounding), ("device", device)] kwargs)
 
 /-- The score of every row: the sum of its bins' points (plus the intercept's points when intercept_based). Arrays: `X` (F32), `binning` (F64), `points` (F64). Python's `scorecard_score`; returns its output. -/
 def scorecardScore (X : NDArray) (binning : NDArray) (points : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 474 "scorecard_score" (#[("X", (Option.some X)), ("binning", (Option.some binning)), ("points", (Option.some points))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 475 "scorecard_score" (#[("X", (Option.some X)), ("binning", (Option.some binning)), ("points", (Option.some points))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- Population stability index (PSI) of one variable, the bins taken from the expected sample. Arrays: `expected` (F32), `actual` (F32). Python's `population_stability_index`; returns its output (several: `Value.fields` by name: psi, edges, expected_count, actual_count, expected_pct, actual_pct, contribution). -/
 def populationStabilityIndex (expected : NDArray) (actual : NDArray) (bins : Arg := .unset) (strategy : Arg := .unset) (eps : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 475 "population_stability_index" (#[("expected", (Option.some expected)), ("actual", (Option.some actual))]) (Runtime.given #[("bins", bins), ("strategy", strategy), ("eps", eps), ("device", device)] kwargs)
+  Runtime.function 476 "population_stability_index" (#[("expected", (Option.some expected)), ("actual", (Option.some actual))]) (Runtime.given #[("bins", bins), ("strategy", strategy), ("eps", eps), ("device", device)] kwargs)
 
 /-- Characteristic stability index (CSI) of every column: the PSI of each feature. Arrays: `expected` (F32), `actual` (F32). Python's `characteristic_stability_index`; returns its output (several: `Value.fields` by name: csi, edges, expected_count, actual_count, expected_pct, actual_pct, contribution). -/
 def characteristicStabilityIndex (expected : NDArray) (actual : NDArray) (bins : Arg := .unset) (strategy : Arg := .unset) (eps : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  (Runtime.withoutOutputs #["n_bins"] <$> Runtime.function 476 "characteristic_stability_index" (#[("expected", (Option.some expected)), ("actual", (Option.some actual))]) (Runtime.given #[("bins", bins), ("strategy", strategy), ("eps", eps), ("device", device)] kwargs))
+  (Runtime.withoutOutputs #["n_bins"] <$> Runtime.function 477 "characteristic_stability_index" (#[("expected", (Option.some expected)), ("actual", (Option.some actual))]) (Runtime.given #[("bins", bins), ("strategy", strategy), ("eps", eps), ("device", device)] kwargs))
 
 /-- Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples. Arrays: `data1` (F32), `data2` (F32). Python's `ks_2samp`; returns its output (several: `Value.fields` by name: statistic, pvalue, statistic_location, statistic_sign). -/
 def ks2samp (data1 : NDArray) (data2 : NDArray) (alternative : Arg := .unset) (method : Arg := .unset) (axis : Arg := .unset) (nanPolicy : Arg := .unset) (keepdims : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 477 "ks_2samp" (#[("data1", (Option.some data1)), ("data2", (Option.some data2))]) (Runtime.given #[("alternative", alternative), ("method", method), ("axis", axis), ("nan_policy", nanPolicy), ("keepdims", keepdims), ("device", device)] kwargs)
+  Runtime.function 478 "ks_2samp" (#[("data1", (Option.some data1)), ("data2", (Option.some data2))]) (Runtime.given #[("alternative", alternative), ("method", method), ("axis", axis), ("nan_policy", nanPolicy), ("keepdims", keepdims), ("device", device)] kwargs)
 
 /-- The Kolmogorov-Smirnov statistic of a score between the events (the larger label) and the non-events. Arrays: `yTrue` (labels), `yScore` (F32). Python's `scorecard_ks`; returns its output (several: `Value.fields` by name: statistic, pvalue, threshold, n_event, n_non_event). -/
 def scorecardKs (yTrue : NDArray) (yScore : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 478 "scorecard_ks" (#[("y_true", (Option.some yTrue)), ("y_score", (Option.some yScore))]) (Runtime.given #[("device", device)] kwargs)
-
-/-- Statsmodels-style inference for a fitted binary LogisticRegression (nothing is refitted). Arrays: `X` (F32), `y` (labels). Python's `logistic_inference`; returns its output (several: `Value.fields` by name: params, bse, tvalues, pvalues, _conf_int, _cov_params, _alpha, exog_names, llf, llnull, llr, llr_pvalue, prsquared, aic, bic, df_model, df_resid, nobs, k_constant, cov_type, penalized). -/
-def logisticInference (estimator : Arg) (X : NDArray) (y : NDArray) (covType : Arg := .unset) (alpha : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 479 "logistic_inference" (#[("X", (Option.some X)), ("y", (Option.some y))]) (Runtime.given #[("estimator", estimator), ("cov_type", covType), ("alpha", alpha), ("device", device)] kwargs)
+  Runtime.function 479 "scorecard_ks" (#[("y_true", (Option.some yTrue)), ("y_score", (Option.some yScore))]) (Runtime.given #[("device", device)] kwargs)
 
 end Mojolearn

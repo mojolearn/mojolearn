@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 435
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 793820894157888962LL
+#define MOJOLEARN_SCHEMA_HASH 610697590571866312LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -6855,8 +6855,8 @@
  *   xavier_uniform     MOJOLEARN_OP_TRANSFORM query 3 (, *, shape=null, *, fan_in=null, *, fan_out=null, *, gain=1.0) -> (values F32, shape I64)
  *   kaiming_normal     MOJOLEARN_OP_TRANSFORM query 4 (, *, shape=null, *, fan_in=null, *, gain=null) -> (values F32, shape I64)
  *   xavier_normal      MOJOLEARN_OP_TRANSFORM query 5 (, *, shape=null, *, fan_in=null, *, fan_out=null, *, gain=1.0) -> (values F32, shape I64)
- *   dropout            MOJOLEARN_OP_TRANSFORM query 6 (X:F32[n,d], *, p=null, *, offset=0, *, stream=null) -> (values F32, shape I64, seed I64, stream I64, offset I64, p F64, scale F64)
- *   dropout_backward   MOJOLEARN_OP_TRANSFORM query 7 (X:F32[n,d], *, key=null) -> (values F32, shape I64)
+ *   dropout            MOJOLEARN_OP_TRANSFORM query 6 (X:F32[n,d], *, p=null, *, offset=0, *, stream=null) -> (values F32, seed I64, stream I64, offset I64, p F64, scale F64)
+ *   dropout_backward   MOJOLEARN_OP_TRANSFORM query 7 (X:F32[n,d], *, key=null) -> (values F32)
  *   dropout_tensor     MOJOLEARN_OP_PREDICT query 11 admit (, *, x=null, *, p=null, *, offset=0, *, stream=null, *, session=null) -> (y tensor, seed int, stream int, offset int, p F32, scale F32)
  *   dropout_backward_tensor MOJOLEARN_OP_PREDICT query 12 admit (, *, dy=null, *, seed=null, *, stream=null, *, offset=0, *, p=null, *, scale=null, *, session=null) -> (dx tensor)
  *   state_dict         MOJOLEARN_OP_TRANSFORM query 8 () -> (seed I64, counter I64)
@@ -7780,7 +7780,7 @@
  *   lr_at              MOJOLEARN_OP_TRANSFORM query 0 (, *, t=null) -> (lr F64)
  *   lr_values          MOJOLEARN_OP_TRANSFORM query 1 (, *, n=null) -> (values F32)
  *   bits_at            MOJOLEARN_OP_TRANSFORM query 2 (, *, t=null) -> (bits I64)
- *   config             MOJOLEARN_OP_TRANSFORM query 4 () -> (peak_lr F64, warmup_steps I64, total_steps I64, min_lr F64)
+ *   config             MOJOLEARN_OP_TRANSFORM query 4 () -> (kind TEXT, peak_lr F64, warmup_steps I64, total_steps I64, min_lr F64, device TEXT)
  * ConstantLR attributes:
  *   peak_lr                MOJOLEARN_BLOCK_SCALARS scalar F64
  *   warmup_steps           MOJOLEARN_BLOCK_SCALARS scalar F64
@@ -7806,7 +7806,7 @@
  *   lr_at              MOJOLEARN_OP_TRANSFORM query 0 (, *, t=null) -> (lr F64)
  *   lr_values          MOJOLEARN_OP_TRANSFORM query 1 (, *, n=null) -> (values F32)
  *   bits_at            MOJOLEARN_OP_TRANSFORM query 2 (, *, t=null) -> (bits I64)
- *   config             MOJOLEARN_OP_TRANSFORM query 4 () -> (peak_lr F64, warmup_steps I64, total_steps I64, min_lr F64)
+ *   config             MOJOLEARN_OP_TRANSFORM query 4 () -> (kind TEXT, peak_lr F64, warmup_steps I64, total_steps I64, min_lr F64, device TEXT)
  * WarmupLinearLR attributes:
  *   peak_lr                MOJOLEARN_BLOCK_SCALARS scalar F64
  *   warmup_steps           MOJOLEARN_BLOCK_SCALARS scalar F64
@@ -7832,7 +7832,7 @@
  *   lr_at              MOJOLEARN_OP_TRANSFORM query 0 (, *, t=null) -> (lr F64)
  *   lr_values          MOJOLEARN_OP_TRANSFORM query 1 (, *, n=null) -> (values F32)
  *   bits_at            MOJOLEARN_OP_TRANSFORM query 2 (, *, t=null) -> (bits I64)
- *   config             MOJOLEARN_OP_TRANSFORM query 4 () -> (peak_lr F64, warmup_steps I64, total_steps I64, min_lr F64)
+ *   config             MOJOLEARN_OP_TRANSFORM query 4 () -> (kind TEXT, peak_lr F64, warmup_steps I64, total_steps I64, min_lr F64, device TEXT)
  * WarmupCosineLR attributes:
  *   peak_lr                MOJOLEARN_BLOCK_SCALARS scalar F64
  *   warmup_steps           MOJOLEARN_BLOCK_SCALARS scalar F64

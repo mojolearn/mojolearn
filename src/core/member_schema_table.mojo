@@ -48,7 +48,7 @@ from core.member_schema_hooks import schema_hooks_dispatch
 
 comptime SCHEMA_ESTIMATOR_COUNT = 435
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 793820894157888962
+comptime SCHEMA_HASH = 610697590571866312
 # The package version (capi/VERSION.txt; lane P3-F9).
 comptime SCHEMA_PACKAGE_VERSION: StaticString = "0.9.1"
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
@@ -34238,6 +34238,10 @@ def _estimator_4() -> SchemaEstimator:
     a0.list_dtypes.append(0)
     a0.list_dtypes.append(0)
     a0.list_dtypes.append(0)
+    a0.container = 5
+    a0.item_keys.append(String("z"))
+    a0.item_keys.append(String("step_size"))
+    a0.item_keys.append(String("inverse_mass_matrix"))
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("draws_x_", 0, 64, 0, 1, 0)
     a1.dtype_from_block = True
@@ -48510,6 +48514,8 @@ def _estimator_71() -> SchemaEstimator:
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("classes_", 13, 0, 0, 1, 1)
     a1.text = String(SCHEMA_TEXT_MULTIOUTPUTCLASSIFIER_ATTR_CLASSES__PENDING)
+    a1.split_values = "classes_"
+    a1.split_lengths = "class_counts"
     e.attributes.append(a1^)
     var a2 = SchemaAttribute("estimators_", 13, 0, 0, 1, 3)
     a2.text = String(SCHEMA_TEXT_MULTIOUTPUTCLASSIFIER_ATTR_ESTIMATORS__PENDING)
@@ -60135,14 +60141,17 @@ def _estimator_108() -> SchemaEstimator:
     p7.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p7^)
     var m0 = SchemaMethod("fit", 3, 0, 32779, 0, -1, 0)
+    m0.x_vector = 4
     m0.sparse_rule = 0
     m0.missing_y = String(SCHEMA_TEXT_VARIOGRAMMODEL_FIT_MISSING_Y)
     e.methods.append(m0^)
     var m1 = SchemaMethod("variogram", 4, 0, 1, 1, 0, 0)
+    m1.x_vector = 4
     m1.shape_form = 2
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("covariance", 9, 0, 1, 1, 0, 0)
+    m2.x_vector = 4
     m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
@@ -67760,6 +67769,9 @@ def _estimator_141() -> SchemaEstimator:
     var a5 = SchemaAttribute("offsets", 0, 93, 0, 1, 3)
     e.attributes.append(a5^)
     var a6 = SchemaAttribute("parameter_shapes", 0, 89, 0, 1, 3)
+    a6.container = 6
+    a6.item_types.append(0)
+    a6.keys_from_at = 7
     e.attributes.append(a6^)
     var a7 = SchemaAttribute("_parameter_shape_ends", 0, 90, 0, 1, 3)
     e.attributes.append(a7^)
@@ -68097,6 +68109,9 @@ def _estimator_142() -> SchemaEstimator:
     var a5 = SchemaAttribute("offsets", 0, 93, 0, 1, 3)
     e.attributes.append(a5^)
     var a6 = SchemaAttribute("parameter_shapes", 0, 89, 0, 1, 3)
+    a6.container = 6
+    a6.item_types.append(0)
+    a6.keys_from_at = 7
     e.attributes.append(a6^)
     var a7 = SchemaAttribute("_parameter_shape_ends", 0, 90, 0, 1, 3)
     e.attributes.append(a7^)
@@ -90743,31 +90758,35 @@ def _estimator_227() -> SchemaEstimator:
     m6.out_dtypes.append(0)
     m6.out_ranks.append(1)
     m6.out_blocks.append(64)
-    m6.out_names.append("shape")
-    m6.out_dtypes.append(3)
-    m6.out_ranks.append(1)
-    m6.out_blocks.append(65)
     m6.out_names.append("seed")
     m6.out_dtypes.append(3)
-    m6.out_ranks.append(1)
+    m6.out_ranks.append(0)
     m6.out_blocks.append(66)
     m6.out_names.append("stream")
     m6.out_dtypes.append(3)
-    m6.out_ranks.append(1)
+    m6.out_ranks.append(0)
     m6.out_blocks.append(67)
     m6.out_names.append("offset")
     m6.out_dtypes.append(3)
-    m6.out_ranks.append(1)
+    m6.out_ranks.append(0)
     m6.out_blocks.append(68)
     m6.out_names.append("p")
     m6.out_dtypes.append(1)
-    m6.out_ranks.append(1)
+    m6.out_ranks.append(0)
     m6.out_blocks.append(69)
     m6.out_names.append("scale")
     m6.out_dtypes.append(1)
-    m6.out_ranks.append(1)
+    m6.out_ranks.append(0)
     m6.out_blocks.append(70)
-    m6.out_roles.append(0)
+    m6.shape_output = 0
+    m6.shape_block = 65
+    m6.pair_first = String("values")
+    m6.pair_dict.append(String("seed"))
+    m6.pair_dict.append(String("stream"))
+    m6.pair_dict.append(String("p"))
+    m6.pair_dict.append(String("scale"))
+    m6.pair_dict.append(String("offset"))
+    m6.x_vector = 3
     m6.out_roles.append(0)
     m6.out_roles.append(0)
     m6.out_roles.append(0)
@@ -90800,11 +90819,9 @@ def _estimator_227() -> SchemaEstimator:
     m7.out_dtypes.append(0)
     m7.out_ranks.append(1)
     m7.out_blocks.append(64)
-    m7.out_names.append("shape")
-    m7.out_dtypes.append(3)
-    m7.out_ranks.append(1)
-    m7.out_blocks.append(65)
-    m7.out_roles.append(0)
+    m7.shape_output = 0
+    m7.shape_block = 65
+    m7.x_vector = 3
     m7.out_roles.append(0)
     m7.sparse_rule = 0
     m7.size_rule = -1
@@ -93013,18 +93030,21 @@ def _estimator_238() -> SchemaEstimator:
     e.params.append(p5^)
     var m0 = SchemaMethod("forward", 9, 0, 1, 1, 0, 0)
     m0.query = 0
+    m0.x_vector = 3
     m0.shape_form = 2
     m0.sparse_rule = 0
     m0.size_rule = -1
     e.methods.append(m0^)
     var m1 = SchemaMethod("call", 9, 0, 1, 1, 0, 0)
     m1.query = 0
+    m1.x_vector = 3
     m1.shape_form = 2
     m1.sparse_rule = 0
     m1.size_rule = -1
     e.methods.append(m1^)
     var m2 = SchemaMethod("backward", 9, 0, 1, 1, 0, 0)
     m2.query = 1
+    m2.x_vector = 3
     m2.shape_form = 2
     m2.sparse_rule = 0
     m2.size_rule = -1
@@ -100551,8 +100571,12 @@ def _estimator_254() -> SchemaEstimator:
     m2.out_roles.append(0)
     m2.size_rule = -1
     e.methods.append(m2^)
-    var m3 = SchemaMethod("config", 9, 0, 256, 3, 1, 0)
+    var m3 = SchemaMethod("config", 9, 0, 256, 3, 5, 0)
     m3.query = 4
+    m3.out_names.append("kind")
+    m3.out_dtypes.append(5)
+    m3.out_ranks.append(1)
+    m3.out_blocks.append(-1)
     m3.out_names.append("peak_lr")
     m3.out_dtypes.append(1)
     m3.out_ranks.append(0)
@@ -100569,7 +100593,19 @@ def _estimator_254() -> SchemaEstimator:
     m3.out_dtypes.append(1)
     m3.out_ranks.append(0)
     m3.out_blocks.append(71)
-    m3.out_none_negative = 4
+    m3.out_names.append("device")
+    m3.out_dtypes.append(5)
+    m3.out_ranks.append(1)
+    m3.out_blocks.append(-1)
+    m3.out_given_at.append(0)
+    m3.out_given_param.append(String(""))
+    m3.out_given_text.append(String("constant"))
+    m3.out_given_at.append(5)
+    m3.out_given_param.append(String("device"))
+    m3.out_given_text.append(String(""))
+    m3.out_none_negative = 8
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
     m3.out_roles.append(0)
     m3.out_roles.append(0)
     m3.out_roles.append(0)
@@ -100753,8 +100789,12 @@ def _estimator_255() -> SchemaEstimator:
     m2.out_roles.append(0)
     m2.size_rule = -1
     e.methods.append(m2^)
-    var m3 = SchemaMethod("config", 9, 0, 256, 3, 1, 0)
+    var m3 = SchemaMethod("config", 9, 0, 256, 3, 5, 0)
     m3.query = 4
+    m3.out_names.append("kind")
+    m3.out_dtypes.append(5)
+    m3.out_ranks.append(1)
+    m3.out_blocks.append(-1)
     m3.out_names.append("peak_lr")
     m3.out_dtypes.append(1)
     m3.out_ranks.append(0)
@@ -100771,7 +100811,19 @@ def _estimator_255() -> SchemaEstimator:
     m3.out_dtypes.append(1)
     m3.out_ranks.append(0)
     m3.out_blocks.append(71)
-    m3.out_none_negative = 4
+    m3.out_names.append("device")
+    m3.out_dtypes.append(5)
+    m3.out_ranks.append(1)
+    m3.out_blocks.append(-1)
+    m3.out_given_at.append(0)
+    m3.out_given_param.append(String(""))
+    m3.out_given_text.append(String("linear"))
+    m3.out_given_at.append(5)
+    m3.out_given_param.append(String("device"))
+    m3.out_given_text.append(String(""))
+    m3.out_none_negative = 8
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
     m3.out_roles.append(0)
     m3.out_roles.append(0)
     m3.out_roles.append(0)
@@ -100955,8 +101007,12 @@ def _estimator_256() -> SchemaEstimator:
     m2.out_roles.append(0)
     m2.size_rule = -1
     e.methods.append(m2^)
-    var m3 = SchemaMethod("config", 9, 0, 256, 3, 1, 0)
+    var m3 = SchemaMethod("config", 9, 0, 256, 3, 5, 0)
     m3.query = 4
+    m3.out_names.append("kind")
+    m3.out_dtypes.append(5)
+    m3.out_ranks.append(1)
+    m3.out_blocks.append(-1)
     m3.out_names.append("peak_lr")
     m3.out_dtypes.append(1)
     m3.out_ranks.append(0)
@@ -100973,7 +101029,19 @@ def _estimator_256() -> SchemaEstimator:
     m3.out_dtypes.append(1)
     m3.out_ranks.append(0)
     m3.out_blocks.append(71)
-    m3.out_none_negative = 4
+    m3.out_names.append("device")
+    m3.out_dtypes.append(5)
+    m3.out_ranks.append(1)
+    m3.out_blocks.append(-1)
+    m3.out_given_at.append(0)
+    m3.out_given_param.append(String(""))
+    m3.out_given_text.append(String("cosine"))
+    m3.out_given_at.append(5)
+    m3.out_given_param.append(String("device"))
+    m3.out_given_text.append(String(""))
+    m3.out_none_negative = 8
+    m3.out_roles.append(0)
+    m3.out_roles.append(0)
     m3.out_roles.append(0)
     m3.out_roles.append(0)
     m3.out_roles.append(0)
@@ -125461,6 +125529,10 @@ def _estimator_276() -> SchemaEstimator:
     m0.size_rule = -1
     e.methods.append(m0^)
     var a0 = SchemaAttribute("last_shards_", 0, 67, 0, 2, 3)
+    a0.container = 4
+    a0.item_keys.append(String("start"))
+    a0.item_keys.append(String("end"))
+    a0.item_keys.append(String("device"))
     e.attributes.append(a0^)
     return e^
 
@@ -125606,6 +125678,13 @@ def _estimator_277() -> SchemaEstimator:
     m2.sparse_rule = 0
     e.methods.append(m2^)
     var a0 = SchemaAttribute("last_shards_", 0, 67, 0, 2, 3)
+    a0.container = 4
+    a0.item_keys.append(String("query_start"))
+    a0.item_keys.append(String("query_end"))
+    a0.item_keys.append(String("reference_start"))
+    a0.item_keys.append(String("reference_end"))
+    a0.item_keys.append(String("reference_bytes"))
+    a0.item_keys.append(String("device"))
     e.attributes.append(a0^)
     return e^
 
@@ -129716,6 +129795,8 @@ def _estimator_304() -> SchemaEstimator:
     m3.out_dtypes.append(3)
     m3.out_ranks.append(1)
     m3.out_blocks.append(85)
+    m3.cut_values = String("labels")
+    m3.cut_counts = String("counts")
     m3.out_roles.append(1)
     m3.out_roles.append(0)
     m3.sparse_rule = 0
@@ -130534,15 +130615,15 @@ def _estimator_306() -> SchemaEstimator:
     m10.query = 10
     m10.out_names.append("seed")
     m10.out_dtypes.append(3)
-    m10.out_ranks.append(1)
+    m10.out_ranks.append(0)
     m10.out_blocks.append(67)
     m10.out_names.append("stream")
     m10.out_dtypes.append(3)
-    m10.out_ranks.append(1)
+    m10.out_ranks.append(0)
     m10.out_blocks.append(68)
     m10.out_names.append("counter")
     m10.out_dtypes.append(3)
-    m10.out_ranks.append(1)
+    m10.out_ranks.append(0)
     m10.out_blocks.append(69)
     m10.out_roles.append(0)
     m10.out_roles.append(0)
@@ -155047,6 +155128,7 @@ def _estimator_386() -> SchemaEstimator:
     a10.rank_at = 4
     a10.rank_by.append(1)
     a10.rank_by.append(2)
+    a10.container = 7
     e.attributes.append(a10^)
     var a11 = SchemaAttribute("degrees_of_freedom_", 0, 126, 0, 1, 0)
     a11.rank_at = 2

@@ -23,7 +23,7 @@ from core.split_verify import verify_ask_at
 from core.split_verify import verify_serve, verify_serve_refused
 
 #: the lanes of this table (the front's index numbers them 0 .. count - 1 here)
-comptime VERIFY_SERIES_LANE_COUNT = 369
+comptime VERIFY_SERIES_LANE_COUNT = 372
 
 
 def _f64(values: List[Float64]) -> List[Float64]:
@@ -4591,6 +4591,34 @@ def _lane_368() raises -> VerifyLane:
     return lane^
 
 
+def _lane_369() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.array-astype.f64-to-i32"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("array_astype")
+    lane.keys.append(String("dtype"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("<i4")))
+    lane.arrays.append(VerifyArray(String("a"), 1, _shape([Int64(6)]), verify_hex_bytes(String("333333333333074033333333333307c0000000000000e03f000000000000e0bf0000008081842e410000000000001cc0"))))
+    return lane^
+
+
+def _lane_370() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.array-astype.i64-to-f32"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("array_astype")
+    lane.keys.append(String("dtype"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("float32")))
+    lane.arrays.append(VerifyArray(String("a"), 3, _shape([Int64(4)]), verify_hex_bytes(String("0100000100000000fdfffffeffffffff03000000000000000000000000000000"))))
+    return lane^
+
+
+def _lane_371() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.array-astype.range-refused"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("array_astype")
+    lane.expect_refusal = String("is out of range for uint8")
+    lane.keys.append(String("dtype"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("|u1")))
+    lane.arrays.append(VerifyArray(String("a"), 2, _shape([Int64(3)]), verify_hex_bytes(String("010000002c01000002000000"))))
+    return lane^
+
+
 def _lanes_0(at: Int) raises -> VerifyLane:
     if at == 0:
         return _lane_0()
@@ -5350,6 +5378,12 @@ def _lanes_5(at: Int) raises -> VerifyLane:
         return _lane_367()
     if at == 368:
         return _lane_368()
+    if at == 369:
+        return _lane_369()
+    if at == 370:
+        return _lane_370()
+    if at == 371:
+        return _lane_371()
     raise Error("RuntimeError: mojolearn core verify: no lane " + String(at) + " in the series table")
 
 
@@ -5365,9 +5399,9 @@ def verify_series_lane(at: Int) raises -> VerifyLane:
         return _lanes_3(at)
     if at >= 0 and at < 320:
         return _lanes_4(at)
-    if at >= 0 and at < 369:
+    if at >= 0 and at < 372:
         return _lanes_5(at)
-    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 369 lanes of the series table")
+    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 372 lanes of the series table")
 
 
 def verify_series_answer(aa: Int, na: Int) raises:

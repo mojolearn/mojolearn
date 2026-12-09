@@ -2175,7 +2175,7 @@ inline constexpr std::array<MethodRow, 1909> methods = {{
 }};
 
 /// The public paths functions.hpp offers (a case of another function is not replayed: its reason printed).
-inline constexpr std::array<const char *, 546> functions = {{
+inline constexpr std::array<const char *, 547> functions = {{
     "refine",
     "knn_graph",
     "neighbors_graph",
@@ -2630,6 +2630,7 @@ inline constexpr std::array<const char *, 546> functions = {{
     "resident_close",
     "resident_stats",
     "array_reduce",
+    "array_astype",
     "models.safetensors.widen_f16",
     "woe_binning",
     "woe_transform",

@@ -4528,6 +4528,37 @@ impl<'a> ArrayReduce<'a> {
 
 static F_ARRAY_REDUCE: FunctionCell = FunctionCell::new(c"array_reduce");
 
+/// The elements of a flat array converted to another dtype, in storage order, as the raw bytes of the new elements: float to float rounds to nearest even through float64 (float32 overflows to infinity; float16 refuses a finite value past its range), an integer to float is correctly rounded through float64, float to integer truncates toward zero, and a NaN, an infinity or a value outside the target's range is refused, never wrapped.
+///
+/// Its outputs: `value` (data). Optional arguments through [`ArrayAstype`].
+pub fn array_astype<'a>(a: impl Into<ArrayRef<'a>>, dtype: &str) -> ArrayAstype<'a> {
+    let mut call = FunctionCall::new();
+    call.array(c"a", a.into());
+    call.value(c"dtype", Value::Text(dtype.to_owned()));
+    ArrayAstype { call }
+}
+
+/// The call of [`array_astype`]: its optional arguments, then [`ArrayAstype::call`].
+#[must_use]
+pub struct ArrayAstype<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> ArrayAstype<'a> {
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_ARRAY_ASTYPE)
+    }
+}
+
+static F_ARRAY_ASTYPE: FunctionCell = FunctionCell::new(c"array_astype");
+
 /// Optimal weight-of-evidence binning of every feature against a binary target (optbinning's OptimalBinning per column).
 ///
 /// Its outputs: `n_features` (data), `max_n_bins` (data), `dtype` (data), `n_bins` (data), `n_prebins` (data), `n_valid` (data), `splits` (data), `n_splits` (data), `categories` (data), `category_bins` (data), `n_categories` (data), `status` (data), `monotonic_trend` (data), `count` (data), `event` (data), `non_event` (data), `event_rate` (data), `woe` (data), `iv` (data), `js` (data), `total_iv` (data), `total_js` (data), `_binning` (data). Optional arguments through [`WoeBinning`].

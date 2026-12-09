@@ -215,7 +215,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 793820894157888962LL;
+inline constexpr std::int64_t schema_hash = 610697590571866312LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -23870,13 +23870,13 @@ public:
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 5, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords, {{"shape", &shape}, {"fan_in", &fan_in}, {"fan_out", &fan_out}, {"gain", &gain}});
     }
 
-    /// dropout(X, p, offset, stream, p, offset, stream): answers, every output by name, in the outputs' order (Outputs: values F32, shape I64, seed I64, stream I64, offset I64, p F64, scale F64).
+    /// dropout(X, p, offset, stream, p, offset, stream): answers, every output by name, in the outputs' order (Outputs: values F32, seed I64, stream I64, offset I64, p F64, scale F64).
     /// Keywords (by name): p (float, required): Drop probability in [0, 1).; offset (int, default 0): Element index of x[0] within the stream.; stream (int or None, default None): Stream id; None takes the next one..
     Outputs dropout(const Input &X, const Value &p = Value(), const Value &offset = Value(), const Value &stream = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 6, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords, {{"p", &p}, {"offset", &offset}, {"stream", &stream}});
     }
 
-    /// dropout_backward(X, key, key): answers, every output by name, in the outputs' order (Outputs: values F32, shape I64).
+    /// dropout_backward(X, key, key): answers, every output by name, in the outputs' order (Outputs: values F32).
     /// Keywords (by name): key (dict, required): The key dropout returned: {'seed', 'stream', 'p', 'scale', 'offset'}..
     Outputs dropout_backward(const Input &X, const Value &key = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 7, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords, {{"key", &key}});
@@ -27647,7 +27647,7 @@ public:
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords, {{"t", &t}});
     }
 
-    /// config(): answers, every output by name, in the outputs' order (Outputs: peak_lr F64, warmup_steps I64, total_steps I64, min_lr F64).
+    /// config(): answers, every output by name, in the outputs' order (Outputs: kind TEXT, peak_lr F64, warmup_steps I64, total_steps I64, min_lr F64, device TEXT).
     Outputs config(const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 4, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
     }
@@ -27743,7 +27743,7 @@ public:
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords, {{"t", &t}});
     }
 
-    /// config(): answers, every output by name, in the outputs' order (Outputs: peak_lr F64, warmup_steps I64, total_steps I64, min_lr F64).
+    /// config(): answers, every output by name, in the outputs' order (Outputs: kind TEXT, peak_lr F64, warmup_steps I64, total_steps I64, min_lr F64, device TEXT).
     Outputs config(const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 4, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
     }
@@ -27839,7 +27839,7 @@ public:
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords, {{"t", &t}});
     }
 
-    /// config(): answers, every output by name, in the outputs' order (Outputs: peak_lr F64, warmup_steps I64, total_steps I64, min_lr F64).
+    /// config(): answers, every output by name, in the outputs' order (Outputs: kind TEXT, peak_lr F64, warmup_steps I64, total_steps I64, min_lr F64, device TEXT).
     Outputs config(const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 4, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords);
     }

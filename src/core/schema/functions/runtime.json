@@ -275,7 +275,7 @@
       "note": "Lane doors-device (2026-12-09; P11 of deleted-doors-audit-RESULT.md): the reductions the Python adapter's Array computed in Python (python_capi/mojolearn_capi/_runtime.py Array.min / max / sum / argmax), moved into the core: core/array_reduce.mojo, the elements split in fixed chunks across the host's cores. The array is host memory on every column, so every column reduces it on the host with the same order. BITS CHANGE against the adapter's left-to-right float sum for an array of more than 65536 elements (the chunked order); min / max / argmax and integer sums are unchanged."
     },
     {
-      "name": "array_astype", "python": "python_capi/mojolearn_capi/_runtime.py",
+      "name": "array_astype", "python": "bindings/mojolearn/_array.py",
       "doc": "The elements of a flat array converted to another dtype, in storage order, as the raw bytes of the new elements: float to float rounds to nearest even through float64 (float32 overflows to infinity; float16 refuses a finite value past its range), an integer to float is correctly rounded through float64, float to integer truncates toward zero, and a NaN, an infinity or a value outside the target's range is refused, never wrapped.",
       "signature": ["a", "dtype"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.runtime.v1", "operation": 23, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 19, "floats": 0},
