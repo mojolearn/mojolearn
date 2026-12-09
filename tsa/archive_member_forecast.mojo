@@ -29,7 +29,9 @@ from core.native_archive_writer import (
     native_archive_arima_members, native_archive_holtwinters_members, archive_f64_words, archive_f32_words,
     archive_i32_words,
 )
-from core.native_archive_write import NativeArchiveMember, archive_string, archive_uint
+from core.native_archive_write import NativeArchiveMember, archive_string, archive_uint, archive_owned
+from core.native_archive_writer import archive_add_named  # lane fix-trees-meta (the holtwinters file's endog)
+from core.member_lent import lent_owned
 from core.member_abi import (
     MemberPlan, MemberMatrix, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_F32, MEMBER_F64, MEMBER_I32,
     MEMBER_SERIES_MAJOR,
@@ -276,7 +278,23 @@ def archive_save_holtwinters(plan: MemberPlan, record: MemberSchemaRecord,
     admitted.append(archive_string(String("seasonal"), archive_param_text(record, String("seasonal"), seasonal_codes)))
     admitted.append(archive_view_member(String("sse"), archive_block(plan, state, _HW_SSE, est), [batch]))
     var meta: List[Int] = [n, batch, period, archive_word_int(record, 3)]
-    return native_archive_holtwinters_members(admitted^, est, archive_is_fast(plan), archive_word(record, 5), meta)
+    var file = native_archive_holtwinters_members(admitted^, est, archive_is_fast(plan), archive_word(record, 5), meta)
+    # lane fix-trees-meta (smoke 2afcec3334: ExponentialSmoothing and the holtwinters / generic-params-series lanes
+    # refused "the model file's save and load answer digest X, the fitted state Y"): the file held no endog, so the
+    # loaded state was made with an empty one and its settings (endog packs the aux words the digest hashes) differed.
+    # The required endog is saved as `endog` <f8 (its shape: (n,) or (rows, cols)) and the load makes the state with
+    # it (a refit of the loaded state then works, as the fitted one's). Once per save; the endog words copied once
+    var endog = lent_owned(archive_named_value(record, String("endog")))
+    if endog.kind == SCHEMA_VALUE_ARRAY and len(endog.numbers) > 0:
+        var count = len(endog.numbers)
+        var shape = List[Int](length=1, fill=count)
+        if endog.cols > 0 and count % endog.cols == 0:
+            shape = [count // endog.cols, endog.cols]
+        var bytes = List[UInt8](capacity=8 * count)
+        for i in range(count):  # data movement: the endog words into the file, once per save
+            archive_uint(bytes, bitcast[DType.uint64](endog.numbers[i]), 8)
+        archive_add_named(file, archive_owned(String("endog"), String("<f8"), shape^, 8, bytes^))
+    return file^
 
 
 def archive_load_holtwinters(members: List[NativeArchiveDecoded], saved: String) raises -> ArchiveLoad:
@@ -301,8 +319,23 @@ def archive_load_holtwinters(members: List[NativeArchiveDecoded], saved: String)
     var batch = w[1]
     var period = w[2]
     var cl = w[5]
-    load.put(String("endog"), SchemaValue(SCHEMA_VALUE_ARRAY, List[Float64](), 0, List[String]()))
-    load.none_after.append(String("endog"))  # leftovers3: get_params' endog is None, as Python's loaded model
+    var at_endog = -1
+    for m in range(len(members)):  # small-loop(the file's members, once per load)
+        if members[m].name == "endog":
+            at_endog = m
+    if at_endog >= 0:
+        # lane fix-trees-meta: the saved endog (`archive_save_holtwinters`), its words and shape as the fit had them
+        ref saved_endog = members[at_endog]
+        var count = saved_endog.layout.count
+        var words = List[Float64](capacity=count)
+        for i in range(count):  # data movement: the endog words out of the file, once per load
+            words.append(archive_f64(saved_endog, i))
+        var cols = saved_endog.layout.shape[1] if len(saved_endog.layout.shape) == 2 else 0
+        load.put(String("endog"), SchemaValue(SCHEMA_VALUE_ARRAY, words^, cols, List[String]()))
+    else:
+        # a file without endog (an older save): made with an empty one, named None after (leftovers3)
+        load.put(String("endog"), SchemaValue(SCHEMA_VALUE_ARRAY, List[Float64](), 0, List[String]()))
+        load.none_after.append(String("endog"))  # leftovers3: get_params' endog is None, as Python's loaded model
     load.put(String("seasonal"), archive_value_text(archive_saved_text(members, String("seasonal"))))
     load.put(String("seasonal_periods"), archive_value_int(period))
     load.put(String("start_periods"), archive_value_int(w[3]))
