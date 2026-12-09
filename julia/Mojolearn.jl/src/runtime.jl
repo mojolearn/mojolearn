@@ -997,6 +997,47 @@ end
 
 # ---- construction
 
+# THE ESTIMATOR TABLE (adapters-dedup PLAN Layer 2, lane thin-g2): src/estimators_generated.jl writes every estimator
+# whose constructor is the plain one as ONE ROW of `_ESTIMATOR_ROWS`, and this defines, at load (precompile), exactly
+# what the per-estimator lines defined before: `const <Julia name> = Estimator{:<Class>}` with its docstring, the keyword
+# constructor (a required keyword has no default, every other one `_UNSET`; `kwargs...` passed on for the core to refuse
+# in Python's words), `_param_names`, `_attribute_names`, `_methods`, the export, and each PLAIN method (a `_apply` /
+# `_fit!` of the data arguments: X required, optional or none, y = nothing, sample_weight = nothing, then the keywords).
+# A row is (type, Julia name, docstring, ((keyword, param name, required), ...), attribute names, method names,
+# ((function, slot, X form 0 none / 1 X / 2 X = nothing, y, sample_weight, fit, send y, Base), ...)). Every other
+# constructor and method form stays written out in the generated file. Serial by nature: one pass over the rows at load,
+# each a few definitions (no data).
+function _define_estimators(rows)
+    for (T, J, doc, params, attrs, mnames, defs) in rows  # driver-loop: over the estimators (once, at load)
+        kws = Any[req ? k : Expr(:kw, k, :_UNSET) for (k, _, req) in params]
+        push!(kws, Expr(:..., :kwargs))
+        given = isempty(params) ? :(NamedTuple()) : Expr(:tuple, (Expr(:(=), k, k) for (k, _, _) in params)...)
+        names = Tuple(String(n) for (_, n, _) in params)
+        Core.eval(@__MODULE__, :(const $J = $T))
+        Core.eval(@__MODULE__, Expr(:(=), Expr(:call, Expr(:(::), Expr(:curly, :Type, T)), Expr(:parameters, kws...)),
+                                    :(_construct($T, $given, kwargs))))
+        Core.eval(@__MODULE__, :(_param_names(::Type{$T}) = $names))
+        Core.eval(@__MODULE__, :(_attribute_names(::Type{$T}) = $(QuoteNode(attrs))))
+        Core.eval(@__MODULE__, :(_methods(::Type{$T}) = $(Tuple(String(m) for m in mnames))))
+        Core.eval(@__MODULE__, :(@doc $doc $J))
+        Core.eval(@__MODULE__, Expr(:export, J))
+        for (f, slot, x, y, w, fit, send_y, base) in defs  # driver-loop: over the estimator's plain methods
+            args = Any[Expr(:(::), :model, J)]
+            x == 1 && push!(args, :X)
+            x == 2 && push!(args, Expr(:kw, :X, :nothing))
+            y && push!(args, Expr(:kw, :y, :nothing))
+            mkws = Any[]
+            w && push!(mkws, Expr(:kw, :sample_weight, :nothing))
+            push!(mkws, Expr(:..., :kwargs))
+            call = Expr(:call, fit ? :_fit! : :_apply, :model, slot, x > 0 ? :X : :nothing, send_y ? :y : :nothing,
+                        w ? :sample_weight : :nothing, :kwargs)
+            fname = base ? Expr(:., :Base, QuoteNode(f)) : f
+            Core.eval(@__MODULE__, Expr(:(=), Expr(:call, fname, Expr(:parameters, mkws...), args...), call))
+        end
+    end
+    return nothing
+end
+
 # A new state of estimator N from the given values (keywords not given are not sent: the core's defaults hold;
 # `nothing` is None; `extra`: names the constructor has no keyword for, passed on so the core refuses them in
 # Python's words), in ONE C call (ABI 14, lane adapters2; core-state row 28: mojolearn_estimator_new_with_block): the

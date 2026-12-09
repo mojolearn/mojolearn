@@ -735,6 +735,12 @@ def table_doc(e):
 
 
 def estimator_doc(e):
+    return '"""\n%s\n"""' % doc_text(estimator_doc_body(e))
+
+
+def estimator_doc_body(e):
+    """The estimator's docstring text (estimator_doc writes it as a \"\"\" docstring; a row of the estimator table as
+    the same text in a string literal, whose value is this text and a newline, as the \"\"\" form's is)."""
     jname = e["julia_name"]
     shown = []
     for p in e["params"]:
@@ -761,7 +767,7 @@ def estimator_doc(e):
         lines += ["", "# Fitted attributes (`model.name`, or `attribute(model, :name)`)"]
         for a in e["offered_attributes"]:
             lines.append("- `%s` (%s): %s" % (a["name"], a["shape"], doc_line(a["doc"])))
-    return '"""\n%s\n"""' % doc_text("\n".join(lines))
+    return "\n".join(lines)
 
 
 def given_of(params, replace=None):
@@ -773,7 +779,24 @@ def given_of(params, replace=None):
                                  for p in params), "," if len(params) == 1 else "")
 
 
-def constructor(e):
+def jl_symbol(name):
+    """A Julia Symbol literal of a name, or of an identifier as names.ident wrote it (var"end" is the Symbol end)."""
+    if name.startswith('var"') and name.endswith('"'):
+        name = json.loads(name[3:])
+    return "Symbol(%s)" % jl_string(name)
+
+
+def jl_tuple(items):
+    """A Julia tuple literal of these literals (one item with its trailing comma)."""
+    items = list(items)
+    return "(%s%s)" % (", ".join(items), "," if len(items) == 1 else "")
+
+
+def constructor(e, rows=None):
+    """The lines of one estimator. `rows` (estimators_jl: lane thin-g2, adapters-dedup PLAN Layer 2): a list that takes
+    the estimator's ROW of the estimator table (src/runtime.jl `_define_estimators`) when its constructor is the plain
+    one: its const and docstring, constructor, `_param_names`, `_attribute_names`, `_methods`, export and plain methods
+    are then the row's, and the lines keep everything else; None: every line written out."""
     jname = e["julia_name"]
     T = "Estimator{:%s}" % e["name"]
     kws = [keyword(p["name"]) if p.get("required") else "%s = _UNSET" % keyword(p["name"]) for p in e["params"]]
@@ -922,9 +945,24 @@ def constructor(e):
     methods = e["offered_methods"]
     out.append("_methods(::Type{%s}) = (%s%s)" % (T, ", ".join(jl_string(m["name"]) for m in methods),
                                                  "," if len(methods) == 1 else ""))
+    # the plain constructor (no data, held, delivered, construct_with or construct_input form): the table's row
+    plain = rows is not None and plain_line in out and not e.get("construct_input")
+    defs = [] if plain else None
     for m in methods:
-        out += method_def(e, m)
+        out += method_def(e, m, defs)
     out.append("export %s" % jname)
+    if plain:
+        done = {estimator_doc(e), "const %s = %s" % (jname, T), plain_line, "export %s" % jname,
+                next(x for x in out if x.startswith("_param_names(::Type{%s})" % T)),
+                next(x for x in out if x.startswith("_attribute_names(::Type{%s})" % T)),
+                next(x for x in out if x.startswith("_methods(::Type{%s})" % T))}
+        out = [x for x in out if x not in done]
+        rows.append("    (%s, %s, %s, %s, %s, %s, %s)," % (
+            T, jl_symbol(jname), jl_string(estimator_doc_body(e) + "\n"),
+            jl_tuple("(%s, %s, %s)" % (jl_symbol(keyword(p["name"])), jl_string(p["name"]),
+                                       "true" if p.get("required") else "false") for p in e["params"]),
+            jl_tuple(jl_symbol(a["name"]) for a in attrs), jl_tuple(jl_string(m["name"]) for m in methods),
+            jl_tuple(defs)))
     return out
 
 
@@ -1008,9 +1046,12 @@ def iterated_of(e, m):
     return method_name(window), method_name(total), int(it["chunk"])
 
 
-def method_def(e, m):
+def method_def(e, m, defs=None):
     """The slot (the method's core words, read once when the package loads) and the method itself: a generic method,
-    or, for a method the manifest marks "protocol", Base's protocol function of the estimator's type."""
+    or, for a method the manifest marks "protocol", Base's protocol function of the estimator's type. `defs` (a list:
+    the estimator is a row of the estimator table, `constructor`): a PLAIN method (a `_apply` / `_fit!` of its data
+    arguments, no Python positional keyword, result object or list-form docstring) goes there as its table entry
+    (src/runtime.jl `_define_estimators`) instead of its line."""
     slot = slot_name(e, m)
     # (an admit method of no output may give none: lane wire-gen)
     shape = ":" + ((m["output_columns"] if m["output_form"] == "rows" else "none") or "none")
@@ -1103,6 +1144,15 @@ def method_def(e, m):
     if m["result_object_attributes"]:
         call = "_result_object(model, %s, %s)" % (slot, call)
     lf = plan.list_form(m)
+    if defs is not None and not extra and not m["result_object_attributes"] and not lf:
+        # (lane thin-g2, Layer 2: the plain method as its entry of the estimator table: (function, slot, X form 0 none /
+        # 1 X / 2 X = nothing, y = nothing, sample_weight = nothing, `_fit!`, y sent, Base's function); the same
+        # definition `_define_estimators` makes from it)
+        defs.append("(%s, %s, %d, %s, %s, %s, %s, %s)" % (
+            jl_symbol(method_name(m)), jl_symbol(slot), (2 if ca["x_optional"] else 1) if ca["x"] else 0,
+            *("true" if v else "false" for v in (ca["y"], ca["weight"], ca["fit"], ca["send_y"],
+                                                  m.get("julia_base")))))
+        return lines
     if lf:
         # lane adapters-thin (K2, plan THE LIST FORM): the core answers a fit of several outputs as a list of arrays
         # (MOJOLEARN_CALL_FORM_LIST; src/runtime.jl `_apply` reads it nested), one output as the array; the docstring
@@ -1160,21 +1210,34 @@ def estimators_jl(plans):
     out += ["", "# ---- the estimators", ""]
     slots = []
     ctor_generics = []
+    rows = []
+    body = []
     for e in estimators:
         if e.get("named_ctor"):
             cls, ctor = e["named_ctor"]
             if ctor not in ctor_generics and ctor not in generics:
                 ctor_generics.append(ctor)
-                out += ['"""', "    %s(::Type{<:AbstractEstimator}; kwargs...)" % ctor, "",
-                        "A named constructor of a Mojolearn class (Python's classmethod `<Class>.%s`)." % e.get(
-                            "named_core", ctor), '"""',
-                        "function %s end" % ctor, "export %s" % ctor, ""]
-            out += named_constructor(e)
-            out.append("")
+                body += ['"""', "    %s(::Type{<:AbstractEstimator}; kwargs...)" % ctor, "",
+                         "A named constructor of a Mojolearn class (Python's classmethod `<Class>.%s`)." % e.get(
+                             "named_core", ctor), '"""',
+                         "function %s end" % ctor, "export %s" % ctor, ""]
+            body += named_constructor(e)
+            body.append("")
             continue
-        out += constructor(e)
-        out.append("")
+        lines = constructor(e, rows)
+        if lines:
+            body += lines + [""]
         slots += [slot_name(e, m) for m in e["offered_methods"]]
+    if rows:
+        # lane thin-g2 (adapters-dedup PLAN Layer 2): every estimator of the plain constructor as ONE ROW, defined by
+        # one loop at load (src/runtime.jl `_define_estimators`: the same const, docstring, constructor and keywords,
+        # traits, export and plain methods its lines defined); before every other estimator line, which may name the
+        # type the row defines
+        out += ["# the estimator table: (type, Julia name, docstring, ((keyword, param name, required), ...), attribute",
+                "# names, method names, ((function, slot, X form, y, sample_weight, fit, y sent, Base), ...))",
+                "# (a Vector{Any}: no tuple type of every row for the compiler to infer)",
+                "const _ESTIMATOR_ROWS = Any["] + rows + ["]", "_define_estimators(_ESTIMATOR_ROWS)", ""]
+    out += body
     out.append("# every slot, read once by __init__ (src/Mojolearn.jl)")
     out.append("const _METHODS = _Method[%s]" % ", ".join(slots))
     # (lane W2-GEN: no estimator-name list: the class of a model the core hands back is the core's answer,
