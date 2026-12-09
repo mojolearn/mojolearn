@@ -2458,22 +2458,27 @@ def _gather_view(view: MemberMatrix, index: MemberMatrix, mut store: List[Int64]
 
 
 def _add(slot: _SlotPtr, mut run: MemberSetRun, u: Int, classes: Int, target: Int, weights: Int, draw: Int,
-         count: Int):
+         count: Int) raises:
     _add_drawn(slot, run, u, classes, target, weights, draw, count, 0, 0)
 
 
 def _add_drawn(slot: _SlotPtr, mut run: MemberSetRun, u: Int, classes: Int, target: Int, weights: Int, draw: Int,
-               count: Int, column_draw: Int, column_count: Int):
+               count: Int, column_draw: Int, column_count: Int) raises:
+    # raises since lane nested-meta: a nested class_weight dict's absent-key refusal (`_nested_cw_table`); every
+    # caller is a raising FIT
     """Nested member `u` into `run`, reading its row draw and its feature
     subset (counts 0: every row / column)."""
     # The slot's own plan carries the class count too: the RUNs' member calls
     # read it in place (`_member_of`).
     slot[].plans[u].classes = classes
+    var form = slot[].plans[u].cw_form
+    if (form == MEMBER_CW_FORM_OPTION or form == MEMBER_CW_FORM_GIVEN) and not _cw_built(slot[].plans[u], classes):
+        # a nested class_weight DICT (lane nested-meta P3 b): its table over the codes this member is fitted on (a
+        # vote's, a stack's codes 0 .. k-1, a OneVsRest unit's 0 / 1), built ONCE into the slot's plan (a stack's
+        # folds and later fits over the same classes copy it: the weights come from the construction's dict); one
+        # compare for every plan without
+        _nested_cw_table(slot[].plans[u], classes)
     var plan = slot[].plans[u].copy()
-    if plan.cw_form == MEMBER_CW_FORM_OPTION or plan.cw_form == MEMBER_CW_FORM_GIVEN:
-        # a nested class_weight DICT (lane nested-meta P3 b): its table over the codes this unit is fitted on (a
-        # vote's, a stack's codes 0 .. k-1, a OneVsRest unit's 0 / 1), in this unit's copy; one compare otherwise
-        _nested_cw_table(plan, classes)
     var mask = slot[].masks[u]
     run.add(plan^, target, weights, draw, count, column_draw, column_count,
             UInt8(1) if (mask & MEMBER_CAN_TEST_ROWS) != 0 else UInt8(0),
@@ -2483,6 +2488,15 @@ def _add_drawn(slot: _SlotPtr, mut run: MemberSetRun, u: Int, classes: Int, targ
     # rows with the member's draw, as it selects y's).
     if slot[].fit_given != 0 and target != 0 and target == slot[].fit_y and (mask & MEMBER_READS_Y_GIVEN) != 0:
         run.given_target(slot[].fit_given, slot[].fit_given_dtype)
+
+
+def _cw_built(plan: MemberPlan, classes: Int) -> Bool:
+    """The plan's dict table is already over `classes` codes (`_nested_cw_table` wrote it: the option table's count
+    word, or the MEMBER_CW_GIVEN table's length). Two compares."""
+    if plan.cw_form == MEMBER_CW_FORM_GIVEN:
+        return len(plan.cw_given) == classes
+    var at = plan.cw_word + 1
+    return at >= 1 and len(plan.fit_options) > at and plan.fit_options[at] == Float64(classes)
 
 
 def _nested_cw_table(mut plan: MemberPlan, classes: Int) raises:
