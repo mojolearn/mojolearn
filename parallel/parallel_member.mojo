@@ -81,7 +81,7 @@ from core.member_schema_types import (
     SCHEMA_VALUE_ESTIMATOR, SCHEMA_ESTIMATOR_CLASSIFIER, SCHEMA_ESTIMATOR_REGRESSOR,
 )
 from core.member_schema_cache import schema_estimator_ref, schema_find_cached
-from core.member_state_table import MemberStatePtr, member_state_hold, member_state_unhold, member_state_find
+from core.member_state_table import MemberStatePtr, member_state_hold, member_state_unhold, member_state_find_held
 from core.member_labels import member_labels_decode_rows, member_labels_decode_columns
 from core.member_convert import member_convert
 from parallel.parallel_plan_run import plan_indices_admit
@@ -236,11 +236,14 @@ struct ParallelHolder(Movable):
     # PAR_BLOCK_INDEX_SHA (lane rt4r2-rest): the source index's SHA-256, 64 hex digits NUL-ended in U8 words; empty
     # until its first ask (audit2-trees: `_ivf_index_sha`, no longer hashed by every from_index); freed with the holder
     var index_sha: List[UInt64]
-    # the source index that hash is taken from (audit2-trees): its C handle (generation-checked: a freed handle is
-    # never found again) and its fit epoch at from_index, so the first ask hashes the content the parts were built
-    # from, never a refitted index. Not held: the holder keeps no index content (0: none)
+    # the source index that hash is taken from (audit2-trees): its C handle and its fit epoch at from_index, so the
+    # first ask hashes the content the parts were built from. `sha_held`: from_index HOLDS the source state (core
+    # member_state_hold, the nested-state hold: a reference, no copy) until the hash is stored or this holder is freed,
+    # so a caller's free of the source is deferred and the first ask still reads it. `sha_epoch` -2: the source was
+    # refitted before the first ask (refused in words; the hold let go)
     var sha_source: Int
     var sha_epoch: Int
+    var sha_held: Bool
 
     def __init__(out self, kind: Int, width: Int, ref_width: Int, var devices: List[Int]):
         self.kind = kind
@@ -273,6 +276,7 @@ struct ParallelHolder(Movable):
         self.index_sha = List[UInt64]()
         self.sha_source = 0
         self.sha_epoch = -1
+        self.sha_held = False
 
 
 comptime _HolderPtr = MutPointer[ParallelHolder, MutUntrackedOrigin]
@@ -384,8 +388,12 @@ def parallel_member_attach(state: Int, mut record: MemberSchemaRecord, keys: Lis
         plan_indices_admit(holder[].devices)
         par_route_admit(holder[].devices, "DistributedIVFIndex", False)
         _ivf_shard(holder, entry)
+        _ivf_sha_let_go(holder)  # an earlier attach's hold, if any (once)
+        holder[].index_sha = List[UInt64]()
         holder[].sha_source = handle  # audit2-trees: `_index_sha256` is hashed on its first ask (`_ivf_index_sha`)
         holder[].sha_epoch = entry[].record.fit_epoch
+        member_state_hold(handle)  # the source stays readable until the hash is stored (`_ivf_sha_let_go`) or FREE
+        holder[].sha_held = True
         record.fitted_shape = entry[].record.fitted_shape.copy()
         record.fitted = True
         return
@@ -457,6 +465,7 @@ def _free(state: Int):
     if holder[].source != 0:
         member_state_unhold(holder[].source)
         holder[].source = 0
+    _ivf_sha_let_go(holder)  # audit2-trees: a source still held for an un-asked `_index_sha256`
     holder.unsafe_deinit_pointee()
     holder.free()
 
@@ -1140,24 +1149,26 @@ def _ivf_index_sha(holder: _HolderPtr) raises:
     one SHA-256 over the source index's arrays the searches answer from, in a fixed order (centers, offsets, indices,
     norms, list data), each its element bytes; the global-id map is a function of offsets and indices, so it adds
     nothing. The holder keeps no index content, so the core's digest (core/member_digest.mojo) hashes this.
-    The arrays are the source index's own, read again through its handle: refused in words when that index was freed
-    or refitted since from_index (its content is then not the content the parts were built from; a refitted source is
-    exactly what the digest exists to tell apart). Serial by nature: one SHA-256 stream. Once per holder; never per
-    search."""
+    The arrays are the source index's own, read through the state from_index HOLDS (`sha_held`: the core's nested-state
+    hold, a reference and no copy; a caller's free of the source is deferred until the hold goes), so a source the
+    caller freed is still read here. MEMORY: the hold keeps the source's fitted arrays alive until this first ask or
+    this holder's free, the same memory the caller's own handle held; it is let go as soon as the hash is stored.
+    A REFIT of the source before the first ask (its fit epoch moved) is refused in words: a refit replaces the state's
+    fitted arrays and frees the old ones (cluster/ann_member_form.mojo: `f = fitted^`), and the hold is on the state,
+    not on those arrays, so the content the parts were built from is gone. Serial by nature: one SHA-256 stream. Once
+    per holder; never per search."""
     if len(holder[].index_sha) > 0:
         return
-    var live = True
-    try:
-        _ = member_state_find(holder[].sha_source)
-    except:
-        live = False
-    if not live:
-        raise Error("ValueError: mojolearn core: DistributedIVFIndex._index_sha256 hashes the source index, which was "
-            + "freed before its first read; read it (or digest_) while the source IVFIndex is live")
-    var entry = member_state_find(holder[].sha_source)
+    var refit_words = String("ValueError: mojolearn core: DistributedIVFIndex._index_sha256: the source IVFIndex was "
+        + "refitted after from_index and before this first read, so it no longer holds the content the parts answer "
+        + "from; call from_index again")
+    if holder[].sha_epoch == -2 or not holder[].sha_held:
+        raise Error(refit_words)
+    var entry = member_state_find_held(holder[].sha_source)
     if entry[].record.fit_epoch != holder[].sha_epoch:
-        raise Error("ValueError: mojolearn core: DistributedIVFIndex._index_sha256: the source IVFIndex was refitted "
-            + "after from_index, so it no longer holds the content the parts answer from; call from_index again")
+        holder[].sha_epoch = -2
+        _ivf_sha_let_go(holder)
+        raise Error(refit_words)
     var hashed: List[MemberMatrix] = [
         _export_named(entry, _IVF_BLOCK_CENTERS), _export_named(entry, _IVF_BLOCK_OFFSETS),
         _export_named(entry, _IVF_BLOCK_INDICES), _export_named(entry, _IVF_BLOCK_NORMS),
@@ -1174,6 +1185,15 @@ def _ivf_index_sha(holder: _HolderPtr) raises:
     unsafe_memcpy(dest=sha_into, src=sha_src, count=nhex)
     _ = digest.byte_length()  # keep the digest alive past the read through `sha_src`
     holder[].index_sha = words^
+    _ivf_sha_let_go(holder)  # the hash is stored: the source is no longer needed
+
+
+def _ivf_sha_let_go(holder: _HolderPtr):
+    """Release from_index's hold on the source index (once: after the hash is stored, on a refit refusal, or at FREE).
+    The last holder of a source the caller already freed frees it now (core member_state_unhold). Never raises."""
+    if holder[].sha_held:
+        holder[].sha_held = False
+        member_state_unhold(holder[].sha_source)
 
 
 def _ivf_release(holder: _HolderPtr):
@@ -1398,7 +1418,7 @@ def _export(holder: _HolderPtr, call: _CallPtr) raises:
     if block == PAR_BLOCK_INDEX_SHA:
         # lane rt4r2-rest: the source index's SHA-256, hashed on the first ask and kept (`_ivf_index_sha`, audit2-trees;
         # a view of the holder's words, no copy)
-        if holder[].kind != PAR_KIND_IVF or holder[].sha_source == 0:
+        if holder[].kind != PAR_KIND_IVF or holder[].sha_epoch == -1:
             raise Error("ValueError: mojolearn core: " + _kind_name(holder[].kind) + " has no block " + String(block))
         _ivf_index_sha(holder)
         call[].dst = MemberMatrix(Int(holder[].index_sha.unsafe_ptr()), 1, 65, MEMBER_U8)
