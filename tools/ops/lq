@@ -47,7 +47,7 @@ add)
   case $kind in RACE|CMD|ID) ;; *) die "kind must be RACE, CMD or ID";; esac
   if [ $kind = ID ] && [ -z "${LQ_FORCE_ID:-}" ]; then  # identity only when GPU kernel code changed (LQ_FORCE_ID=1: always, e.g. on main)
     git -C $REPO fetch -q origin "+refs/heads/$br:refs/remotes/origin/$br" main 2>/dev/null
-    if [ -z "$(git -C $REPO diff --name-only origin/main...origin/$br -- '*.mojo' 'capi/*')" ]; then
+    if [ -z "$(git -C $REPO diff --name-only origin/main...origin/$br -- '*.mojo' 'src/capi/*')" ]; then
       echo "lq: $br changes no .mojo or capi file, so the kernels are main's: no identity check needed"; exit 0
     fi
   fi
