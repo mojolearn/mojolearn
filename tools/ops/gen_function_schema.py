@@ -307,6 +307,9 @@ OUTPUT_KEYS = {"name", "kind", "dtype", "shape", "pack", "result", "capacity", "
                # output answers (check_cv's splitter, get_scorer's specification): the adapter answers its object (0:
                # None); with given_param, the caller's own object when the handle is the one it gave
                "handle_of"} | STATE_OUTPUT_KEYS
+#: lane thin2-core (row 32; core/function_call.mojo FUNCTION_TEXT_*): a U8 output's "text" form the core answers itself:
+#: one TEXT value (its trailing NULs dropped) or the bytes as BOOL; "uint8" stays the bytes
+TEXT_FORM_CODES = {"utf8": 1, "json": 1, "json_tuple": 1, "bool": 2}
 #: the notice categories (capi mojolearn_estimator_notice / mojolearn_result_notice: 1 UserWarning, 2 RuntimeWarning,
 #: 3 UndefinedMetricWarning)
 NOTICE_CATEGORIES = {"user": 1, "runtime": 2, "undefined_metric": 3}
@@ -2383,6 +2386,12 @@ def layout_lines(gen, i, f, abi, texts):
         # split_by / split_form / split_minus: core/function_call.mojo `_nest_outputs`)
         if o.get("list") and o.get("entry"):
             out.append("    %s.list_items = True" % v)
+        # lane thin2-core (THE RESULT CONTAINERS, rows 16-17, 32; core/function_call.mojo `_nest_outputs`): an output of
+        # state handles answered as (family, handle) rows, its families output left out; a U8 output's text form
+        if isinstance(o.get("state_family"), str) and o["state_family"] in names:
+            out.append("    %s.families_of = %d" % (v, names.index(o["state_family"])))
+        if o.get("dtype") == "U8" and o.get("text") in TEXT_FORM_CODES:
+            out.append("    %s.text_form = %d" % (v, TEXT_FORM_CODES[o["text"]]))
         if isinstance(o.get("split_by"), str) and o["split_by"] in names:
             out.append("    %s.split_by = %d" % (v, names.index(o["split_by"])))
             ends = o.get("split_ends")
@@ -2414,7 +2423,9 @@ def layout_lines(gen, i, f, abi, texts):
             out.append("    %s.hidden = True" % v)
         out.append("    lay.outputs.append(%s^)" % v)
     if any((o.get("list") and o.get("entry")) or isinstance(o.get("split_by"), str)
-           or ("per_item" in o and not per_item_of_output(f, o)) for o in f["outputs"]):
+           or ("per_item" in o and not per_item_of_output(f, o))
+           or isinstance(o.get("state_family"), str)  # lane thin2-core: rows 16-17, 32 run in `_nest_outputs` too
+           or (o.get("dtype") == "U8" and o.get("text") in TEXT_FORM_CODES) for o in f["outputs"]):
         out.append("    lay.nested_outputs = True")  # lane adapters-thin: `_nest_outputs` runs for this function only
     if f.get("result_object"):
         out.append("    lay.result_object = True")

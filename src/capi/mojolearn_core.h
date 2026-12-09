@@ -222,6 +222,7 @@
  *   mojolearn_function_output           name_buf (asks the length) and every out may be NULL
  *   mojolearn_function_outputs          dst_ranks, dst_shapes, dst_dtypes may NOT be NULL; array_keys by n_arrays; the
  *                                       named values as new_with_handles (keys NULL = positional)
+ *   mojolearn_function_output_dtypes    array_keys, array_dtypes by n_arrays; dst_dtypes by n_dst
  *   mojolearn_function_call             arrays[i] NULL = an absent optional array; array_keys, arrays by n_arrays;
  *                                       dsts by n_dst (dsts[k] NULL: kept in the RESULT); values by n_values; result
  *                                       may be NULL (nothing kept)
@@ -2014,6 +2015,13 @@ int64_t mojolearn_function_outputs(int64_t function, int64_t n, const char *cons
                                    const double *const *tuples, const int64_t *const *handles, int64_t n_arrays,
                                    const char *const *array_keys, const int64_t *ranks, const int64_t *const *shapes,
                                    int64_t *dst_ranks, int64_t *dst_shapes, int64_t *dst_dtypes);
+/* THE DTYPE AN OUTPUT FOLLOWS (lane thin2-core): mojolearn_function_outputs sizes from the shapes alone; then this
+ * call, given the arrays' keys and their dtype words (as mojolearn_function_call takes them), sets dst_dtypes[k] of
+ * each visible output k < n_dst whose dtype follows an input array (linalg.matmul's product of a float64 `a`) to
+ * MOJOLEARN_DTYPE_F64 when that array is float64, and leaves every other entry as it is. A function with no such
+ * output returns at once. */
+int64_t mojolearn_function_output_dtypes(int64_t function, int64_t n_arrays, const char *const *array_keys,
+                                         const int64_t *array_dtypes, int64_t n_dst, int64_t *dst_dtypes);
 
 /* ONE CALL. dsts[k] is visible output k's buffer (dst_ranks[k], dst_shapes[k], dst_dtypes[k] as an array's; the
  * function's own dtype or any other, converted once), NULL to keep that output in the RESULT. `values` receives the

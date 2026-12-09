@@ -4746,6 +4746,42 @@ def mojolearn_function_output(function: Int, index: Int, name_buf: Int, cap: Int
 
 
 @export
+def mojolearn_function_output_dtypes(function: Int, n_arrays: Int, array_keys: Int, array_dtypes: Int, n_dst: Int,
+                                     dst_dtypes: Int) abi("C") -> Int:
+    """THE DTYPE AN OUTPUT FOLLOWS (lane thin2-core, row 18; was every adapter's "follows" rule: C++ hpp:4884, Rust
+    FunctionCall::run, Go rt.go:4199, Julia, R, MATLAB, Lean, Python `_function_call`): after mojolearn_function_outputs
+    (which sizes from the shapes alone), each visible output k < n_dst whose dtype follows an input array (the schema's
+    "dtype_follows": linalg.matmul's product) gets MOJOLEARN_DTYPE_F64 in dst_dtypes[k] when that array is given in
+    float64 (array_dtypes[i], the call's dtype words, its layout bits ignored); every other entry is left as it is. So
+    the caller allocates the dst the call will write. One pass over the function's outputs, once per sizing."""
+    if n_arrays < 0 or n_dst < 0 or (n_arrays > 0 and (array_keys == 0 or array_dtypes == 0)) or (
+            n_dst > 0 and dst_dtypes == 0):
+        return _arguments("mojolearn_function_output_dtypes: array_keys and array_dtypes must hold n_arrays, "
+            + "dst_dtypes n_dst entries")
+    try:
+        var plan = function_plan_at(function)
+        if not plan[].dtype_follows:
+            return CAPI_OK  # no output follows an input: one Bool test
+        ref specs = plan[].layout.outputs
+        var keys = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=array_keys)
+        var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=array_dtypes)
+        var out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst_dtypes)
+        var visible = 0
+        for k in range(len(specs)):  # small-loop(the function's outputs)
+            if specs[k].hidden:
+                continue
+            if specs[k].dtype_follows >= 0 and visible < n_dst:
+                var followed = plan[].layout.arrays[specs[k].dtype_follows].name.copy()
+                for i in range(n_arrays):  # small-loop(the call's arrays)
+                    if _c_text(keys[i]) == followed and (Int(words[i]) & 255) == MEMBER_F64:
+                        out[visible] = Int64(MEMBER_F64)
+            visible += 1
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+@export
 def mojolearn_function_outputs(function: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int,
                                tuples: Int, handles: Int, n_arrays: Int, array_keys: Int, ranks: Int, shapes: Int,
                                dst_ranks: Int, dst_shapes: Int, dst_dtypes: Int) abi("C") -> Int:

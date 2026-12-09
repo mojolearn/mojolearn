@@ -19,6 +19,7 @@ from core.member_abi import MEMBER_I64, MemberMatrix
 from core.result_store import ResultArray, FunctionResult, RESULT_ANSWER_FIELDS, RESULT_FORM_LIST, RESULT_FORM_TUPLE
 from core.result_store import result_copy, RESULT_LAYOUT_COLUMN_MAJOR
 from core.member_result import member_result_pairs, member_result_list_into
+from core.member_result import member_result_text_value, member_result_state_rows
 
 
 def _ints(name: String, values: List[Int]) -> ResultArray:
@@ -167,6 +168,26 @@ def test_rank3_field_reads_column_major() raises:
     require(Int(out[0]) == 0 and Int(out[1]) == 6 and Int(out[2]) == 2 and Int(out[6]) == 1 and Int(out[11]) == 11,
             "a rank-3 field was not written in column-major order")
     _ = len(out)
+
+
+def test_text_output_is_one_text_value() raises:
+    # row 32: a U8 "json" output padded with NULs answered as ONE TEXT value, NUL-ended once
+    var bytes: List[UInt8] = [123, 125, 0, 0, 0]  # "{}" and its padding
+    var field = ResultArray(String("config"), 4, 1, 5, 0, bytes^)  # MEMBER_U8 4
+    var text = member_result_text_value(field)
+    require(text.dtype == 5 and text.rank == 0 and len(text.data) == 3 and text.data[0] == 123 and text.data[2] == 0,
+            "a padded U8 text was not answered as the one TEXT value \"{}\"")
+
+
+def test_state_handles_answered_as_family_handle_rows() raises:
+    # rows 16-17: cross_validate's estimators (handles 11, 0, 13) with their families (57, 57, 57)
+    var handles: List[Int] = [11, 0, 13]
+    var families: List[Int] = [57, 57, 57]
+    var rows = member_result_state_rows(_ints(String("estimator"), handles), _ints(String("estimator_family"), families))
+    var words = _values(rows)
+    var want: List[Int] = [57, 11, 57, 0, 57, 13]
+    require(rows.rank == 2 and rows.rows == 3 and rows.cols == 2 and _same(words, want) and rows.name == "estimator",
+            "the handles were not answered as (family, handle) rows")
 
 
 def main() raises:

@@ -1319,6 +1319,11 @@ struct SchemaMethod(Copyable, Movable):
     # "iterated" window method: LeavePOut.split_window): its outputs are [first, first_ends, second, second_ends] and
     # its RESULT answers the LIST of (first, second) pairs; GEN writes `mK.fold_pairs = True`. False: one Bool test
     var fold_pairs: Bool
+    # lane thin2-core (row 32; core/member_result.mojo `member_result_text_value`): bit k set: RESULT output k, U8 bytes
+    # the schema marks "text" "utf8" / "json" (`out_text_string`: answered as ONE TEXT value, its trailing NULs dropped)
+    # or "bool" (`out_text_bool`: the same bytes as MOJOLEARN_DTYPE_BOOL). 0 none: one compare per RESULT call
+    var out_text_string: Int
+    var out_text_bool: Int
     # ---- lane core-params W1 (applied by lane wire5-core, interface version 14; WIRE_MOVE_CONTRACT.md A4): the call
     # forms the core decides (core/member_call_forms.mojo). Every list empty for a method without the schema key: a call
     # of it pays one length test.
@@ -1412,6 +1417,8 @@ struct SchemaMethod(Copyable, Movable):
         self.list_attribute = -1
         self.nested_separator = String("")
         self.fold_pairs = False
+        self.out_text_string = 0
+        self.out_text_bool = 0
         self.flag_names = List[String]()
         self.flag_methods = List[Int]()
         self.flag_exclusive = String("")

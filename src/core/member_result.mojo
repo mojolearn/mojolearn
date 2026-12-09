@@ -552,6 +552,51 @@ def member_result_list_into(whole: ResultArray, sizes: List[Int], dsts: List[Mem
     _ = len(whole.data)
 
 
+# ---- THE RESULT CONTAINERS (lane thin2-core, 2026-12-09; adapters-thin-TABLE.md rows 16-17, 32): two output forms
+# every adapter decoded by hand, answered by the core in the RESULT itself.
+
+
+def member_result_text_value(field: ResultArray) raises -> ResultArray:
+    """Row 32 (a U8 output the schema marks "text" "utf8" / "json": a model's config, a report): its bytes as ONE TEXT
+    value (rank 0, NUL-ended, the RESULT's TEXT form), its trailing NULs dropped (an entry pads a JSON text with NULs;
+    the old adapters cut them: python_capi `_decode_text`, Go admit.go:270, Julia, R glue.c:1645, MATLAB, Lean). A JSON
+    text stays text: parsing it into the language's value is that language's reading. Once per such output."""
+    var n = field.count()
+    var at = Int(field.data.unsafe_ptr())
+    var bytes = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=at)
+    var end = n
+    while end > 0 and bytes[end - 1] == 0:  # native data loop (the padding NULs at the end, a few)
+        end -= 1
+    var text = List[UInt8](capacity=end + 1)
+    for i in range(end):  # native data loop (the text's bytes, once per output)
+        text.append(bytes[i])
+    text.append(UInt8(0))
+    _ = len(field.data)  # read through `bytes` above
+    return ResultArray(field.name.copy(), SCHEMA_DTYPE_TEXT, 0, 1, 0, text^)
+
+
+def member_result_state_rows(handles: ResultArray, families: ResultArray) raises -> ResultArray:
+    """Rows 16-17 (a function output of state handles with its "state_family" output: cross_validate's estimator under
+    return_estimator): the handles answered as int64 rows (family, handle), n x 2, named as the handles' output, the
+    form of every state output (FUNCTION_OUTPUT_STATE's [family, handle]); the families output then leaves the RESULT.
+    A handle 0 keeps its row (the language's None). So no adapter pairs two outputs or invents a missing family (C++
+    answered -1, Rust / Lean / Mojo 0). Counts that differ are refused. Once per such output."""
+    var n = handles.count()
+    if families.count() != n or handles.dtype != MEMBER_I64 or families.dtype != MEMBER_I64:
+        raise Error("RuntimeError: mojolearn core: the state handles " + handles.name + " (" + String(n)
+            + ") and their families " + families.name + " (" + String(families.count()) + ") are not int64 of one count")
+    var data = List[UInt8](length=max(n * 16, 8), fill=UInt8(0))
+    var out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(data.unsafe_ptr()))
+    var h = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(handles.data.unsafe_ptr()))
+    var f = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(families.data.unsafe_ptr()))
+    for i in range(n):  # small-loop(the call's states: one per fold)
+        out[2 * i] = f[i]
+        out[2 * i + 1] = h[i]
+    _ = len(handles.data)  # read through `h` / `f` above
+    _ = len(families.data)
+    return ResultArray(handles.name.copy(), MEMBER_I64, 2, n, 2, data^)
+
+
 # ---- THE PAIRS FORM (lane thin2-core, 2026-12-09; a window method's "pairs": LeavePOut.split_window, the window of an
 # "iterated" split; was every adapter's cut by the ends: python_capi `_folds_of`, the C++ / Rust / Go `Windows`, the
 # R / Julia / MATLAB iterators undone because they yielded the four flat vectors)

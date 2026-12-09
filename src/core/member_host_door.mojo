@@ -118,6 +118,8 @@ from core.member_result import member_result_negative  # lane runtime-decisions 
 from core.member_result import member_result_list_by, member_result_list_sizes  # audit runtime-decisions ("list_by")
 from core.member_result import member_result_pairs  # lane thin2-core: THE PAIRS FORM (a window method's "pairs")
 from core.member_result import member_result_list_into  # lane thin2-core: the list form into the caller's dsts
+from core.member_result import member_result_text_value  # lane thin2-core (row 32): a U8 output's text form
+from core.member_abi import MEMBER_BOOL  # lane thin2-core (row 32): a "bool" U8 output's dtype
 from core.result_store import ResultNesting  # audit runtime-decisions: the list form's "@nesting" fields
 from core.member_present import member_present_text_coded  # lane core-labels-out (NOT_IN_CORE rows 5-6)
 from core.member_present import member_present_keeps_label_dtype  # lane doors-data D1
@@ -2555,6 +2557,29 @@ def member_host_admit_call(plan: MemberPlan, record: MemberSchemaRecord, operati
         # lane nn3b W2 (lane wire-core2): a field the member appended EMPTY for an absent_when_empty output is left
         # out (Python's state_dict omits the absent tensors). One compare for every other admit method
         _drop_absent(e.methods[m], result)
+    _method_text_forms(e.methods[m], result)  # lane thin2-core (row 32): one compare for a method without one
+
+
+def _method_text_forms(method: SchemaMethod, mut result: List[ResultArray]) raises:
+    """Row 32 (lane thin2-core; was every adapter's decoding of a U8 output's bytes: python_capi `_decode_text`, Go
+    admit.go:270-285, Julia jl:2611, R model.R:599 / glue.c:1645, MATLAB Model.m:1562, Lean Runtime.lean:568): each
+    RESULT output the schema marks "text" answered in its form, ONE TEXT value ("utf8" / "json") or BOOL ("bool")
+    (SchemaMethod.out_text_string / out_text_bool). One compare for a method without a text output; a scan of the
+    RESULT's fields per such output, once per call."""
+    if method.out_text_string == 0 and method.out_text_bool == 0:
+        return
+    for k in range(len(method.out_names)):  # small-loop(the method's outputs: a handful)
+        var string = ((method.out_text_string >> k) & 1) != 0
+        var boolean = ((method.out_text_bool >> k) & 1) != 0
+        if not string and not boolean:
+            continue
+        for f in range(len(result)):  # small-loop(the fields of one result)
+            if result[f].name == method.out_names[k] and result[f].dtype == MEMBER_U8:
+                if boolean:
+                    result[f].dtype = MEMBER_BOOL  # the same bytes, 0 false
+                else:
+                    var text = member_result_text_value(result[f])
+                    result[f] = text^
 
 
 def _result_exports(plan: MemberPlan, labels: List[MemberLabels], state: Int, method: SchemaMethod,
@@ -2660,6 +2685,7 @@ def _result_exports(plan: MemberPlan, labels: List[MemberLabels], state: Int, me
         # RESULT call of such a method; one length test for every other
         for f in range(len(result)):  # small-loop(the fields of one result)
             result[f].name = result[f].name.replace(method.nested_separator, ".")
+    _method_text_forms(method, result)  # lane thin2-core (row 32): one compare for a method without a text output
     if method.fold_pairs and len(method.out_names) >= 3:
         # lane thin2-core (THE PAIRS FORM, core/member_result.mojo): an "iterated" window method's splits answered as
         # the list of (train, test) pairs, cut by the core (was every adapter's cut by train_ends / test_ends). Once
