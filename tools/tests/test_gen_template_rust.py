@@ -164,7 +164,7 @@ def test_function_forms_and_the_record_sent_as_its_parts():
     assert 'if let Some(a) = record_part(molecules_record, "atom_ptr") { call.array(c"atom_ptr", a); }' in text
     # lane adapters-thin (K3): the split output is the core's (nested), its sizes output the core's (not offered); the
     # band tuple stays the adapter's wrap this wave (plan output "container_form")
-    assert ('FunctionCell::formed(c"chem.fp", &[], &[], &[OutputForm { name: "edges", nested: true, '
+    assert ('FunctionCell::formed(c"chem.fp", &[], false, &[OutputForm { name: "edges", nested: true, '
             '..OutputForm::BASE }, OutputForm { name: "n_bins", sizes: true, ..OutputForm::BASE }, OutputForm { '
             'name: "band", items: &["float"], rows: false, width: 0, ..OutputForm::BASE }]);') in text
 
@@ -186,7 +186,9 @@ def test_round2_state_family_and_handle_family():
         {"name": "estimator", "kind": "data", "dtype": "I64", "state_family": "fam"},
         {"name": "fam", "kind": "data", "dtype": "I64"},
         {"name": "cv", "kind": "scalar", "dtype": "I64", "handle_family": 7, "given_param": "cv"}])]))
-    assert 'OutputForm { name: "estimator", family: "fam", ..OutputForm::BASE }' in text
+    # lane thin3-g1 (rows 16-17): the core answers the states as (family, handle) rows; the families output leaves
+    assert 'OutputForm { name: "estimator", state_rows: true, ..OutputForm::BASE }' in text
+    assert 'OutputForm { name: "fam", sizes: true, ..OutputForm::BASE }' in text
     assert 'OutputForm { name: "cv", handle: true, handle_family: 7, given: "cv", ..OutputForm::BASE }' in text
 
 

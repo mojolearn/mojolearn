@@ -2241,13 +2241,14 @@ def function_rs(f, ind, names):
             # adapters4: an output of one RESULT field per key (genfix4 G4-1, FunctionOutput::Fields) or one allocated
             # in its input's float64 dtype (wire6 W6-6, matmul's product); lane forms-a: outputs in a container or cut
             # by their lengths (plan.container_of: FunctionOutput::Items / Rows / Parts)
-            ("%sstatic %s: FunctionCell = FunctionCell::formed(%s, &[%s], &[%s], &[%s]);" % (
+            # (lane thin3-g1, row 18: only whether an output follows an input's dtype; the core says which)
+            ("%sstatic %s: FunctionCell = FunctionCell::formed(%s, &[%s], %s, &[%s]);" % (
                 pad, cell, c_lit(f["path"]), ", ".join(c_lit(n) for n in f["by_key_outputs"]),
-                ", ".join("(%s, %s)" % (c_lit(o), c_lit(i)) for o, i in f["follows"]), function_forms(f))
+                "true" if f["follows"] else "false", function_forms(f))
              if function_forms(f) else
-             "%sstatic %s: FunctionCell = FunctionCell::shaped(%s, &[%s], &[%s]);" % (
+             "%sstatic %s: FunctionCell = FunctionCell::shaped(%s, &[%s], %s);" % (
                 pad, cell, c_lit(f["path"]), ", ".join(c_lit(n) for n in f["by_key_outputs"]),
-                ", ".join("(%s, %s)" % (c_lit(o), c_lit(i)) for o, i in f["follows"]))
+                "true" if f["follows"] else "false")
              if f["by_key_outputs"] or f["follows"] else
              "%sstatic %s: FunctionCell = FunctionCell::new(%s);" % (pad, cell, c_lit(f["path"]))), ""]
     return out
@@ -2261,18 +2262,19 @@ def function_forms(f):
     items = []
     bools = set(f.get("bool_outputs") or [])
     sizes = set(f.get("sizes_outputs") or [])
+    state_rows = set(f.get("state_rows_outputs") or [])
     for o in f["outputs"]:
         if o["name"] in sizes:
             items.append("OutputForm { name: %s, sizes: true, ..OutputForm::BASE }" % rust_str(o["name"]))
             continue
-        # lane forms-a round 2 (lane wiring-core's function output keys): a flag (bool_outputs), NEW states with their
-        # families output (state_family), one handle of a known family (handle_family / given_param)
+        # lane forms-a round 2 (lane wiring-core's function output keys): a flag (bool_outputs), NEW states as the
+        # core's (family, handle) rows (state_rows_outputs, lane thin3-g1: its families output is a sizes output), one
+        # handle of a known family (handle_family / given_param)
         if o["name"] in bools:
             items.append("OutputForm { name: %s, boolean: true, ..OutputForm::BASE }" % rust_str(o["name"]))
             continue
-        if o.get("state_family"):
-            items.append("OutputForm { name: %s, family: %s, ..OutputForm::BASE }" % (
-                rust_str(o["name"]), rust_str(o["state_family"])))
+        if o["name"] in state_rows:
+            items.append("OutputForm { name: %s, state_rows: true, ..OutputForm::BASE }" % rust_str(o["name"]))
             continue
         if "handle_family" in o:
             items.append("OutputForm { name: %s, handle: true, handle_family: %d, given: %s, ..OutputForm::BASE }" % (
