@@ -1736,7 +1736,7 @@ pub enum Value {
     /// dict), in this order: sent as ONE nested value.
     Map(Vec<(String, Value)>),
     /// lane adapters-thin (row 6, capi/mojolearn_core.h MOJOLEARN_TREE_BYTES): bytes inside a nested value (Python's
-    /// bytes: digest(value)), sent as a TREE node whose text is their lower-case hex.
+    /// bytes: digest(value)), sent as a TREE node whose text is the raw bytes (the core writes their hex).
     ByteString(Vec<u8>),
     /// An int of any size inside a nested value, as its decimal text (MOJOLEARN_TREE_BIGINT).
     BigInt(String),
@@ -1838,46 +1838,45 @@ fn tree_node<'v>(v: &'v Value, words: &mut Vec<i64>, nums: &mut Vec<f64>, texts:
         return tree_node(inner, words, nums, texts, nested);
     }
     // this node's own words, number and text first (pre-order), then its children
-    // (lane adapters-thin, row 6: a BYTES leaf's text is its lower-case hex, made here once)
-    let hex: String;
-    let (kind, count, exact, number, text): (i64, usize, i64, f64, &str) = match v {
-        Value::None => (sys::MOJOLEARN_VALUE_NONE, 0, 0, 0.0, ""),
-        Value::ByteString(b) => {
-            hex = b.iter().map(|x| format!("{x:02x}")).collect();
-            (sys::MOJOLEARN_TREE_BYTES, 0, 0, 0.0, hex.as_str())
-        }
-        Value::BigInt(d) => (sys::MOJOLEARN_TREE_BIGINT, 0, 0, 0.0, d.as_str()),
-        Value::Other(t) => (sys::MOJOLEARN_TREE_OTHER, 0, 0, 0.0, t.as_str()),
-        Value::Record(class, fields) => (sys::MOJOLEARN_TREE_RECORD, fields.len(), 0, 0.0, class.as_str()),
+    const NO_TEXT: &[u8] = b"";
+    let (kind, count, exact, number, text): (i64, usize, i64, f64, &[u8]) = match v {
+        Value::None => (sys::MOJOLEARN_VALUE_NONE, 0, 0, 0.0, NO_TEXT),
+        // thin3-core / thin4-g1: a BYTES leaf goes RAW with word 2 = its count + 1 (the core writes the hex; this
+        // runtime's hex writer deleted); a Vec's length is at most isize::MAX: `as i64` is exact
+        Value::ByteString(b) => (sys::MOJOLEARN_TREE_BYTES, 0, b.len() as i64 + 1, 0.0, b.as_slice()),
+        Value::BigInt(d) => (sys::MOJOLEARN_TREE_BIGINT, 0, 0, 0.0, d.as_bytes()),
+        Value::Other(t) => (sys::MOJOLEARN_TREE_OTHER, 0, 0, 0.0, t.as_bytes()),
+        Value::Record(class, fields) => (sys::MOJOLEARN_TREE_RECORD, fields.len(), 0, 0.0, class.as_bytes()),
         // a slice index is at most isize::MAX: `as i64` is exact
-        Value::ArrayItem(k) => (sys::MOJOLEARN_TREE_ARRAY, 0, *k as i64, 0.0, ""),
-        Value::Int(i) => (sys::MOJOLEARN_VALUE_INT, 0, *i, *i as f64, ""),
-        Value::Float(f) => (sys::MOJOLEARN_VALUE_FLOAT, 0, 0, *f, ""),
-        Value::Bool(b) => (sys::MOJOLEARN_VALUE_BOOL, 0, 0, f64::from(u8::from(*b)), ""),
+        Value::ArrayItem(k) => (sys::MOJOLEARN_TREE_ARRAY, 0, *k as i64, 0.0, NO_TEXT),
+        Value::Int(i) => (sys::MOJOLEARN_VALUE_INT, 0, *i, *i as f64, NO_TEXT),
+        Value::Float(f) => (sys::MOJOLEARN_VALUE_FLOAT, 0, 0, *f, NO_TEXT),
+        Value::Bool(b) => (sys::MOJOLEARN_VALUE_BOOL, 0, 0, f64::from(u8::from(*b)), NO_TEXT),
         // thin2-g1 (capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH"): word 2 = its UTF-8 byte length + 1, so the
         // core reads it whole (a NUL byte inside kept); a String's length is at most isize::MAX: `as i64` is exact
-        Value::Text(s) => (sys::MOJOLEARN_VALUE_TEXT, 0, s.len() as i64 + 1, 0.0, s.as_str()),
+        Value::Text(s) => (sys::MOJOLEARN_VALUE_TEXT, 0, s.len() as i64 + 1, 0.0, s.as_bytes()),
         Value::Estimator(n) => {
             if let Nested::State(s) = n {
                 nested.push(&s.lock);
             }
-            (sys::MOJOLEARN_VALUE_ESTIMATOR, 0, n.word(), 0.0, "")
+            (sys::MOJOLEARN_VALUE_ESTIMATOR, 0, n.word(), 0.0, NO_TEXT)
         }
-        Value::Numbers(items) => (sys::MOJOLEARN_TREE_TUPLE, items.len(), 0, 0.0, ""),
-        Value::List(items) => (sys::MOJOLEARN_TREE_LIST, items.len(), 0, 0.0, ""),
-        Value::Tuple(items) => (sys::MOJOLEARN_TREE_TUPLE, items.len(), 0, 0.0, ""),
-        Value::Map(entries) => (sys::MOJOLEARN_TREE_DICT, entries.len(), 0, 0.0, ""),
+        Value::Numbers(items) => (sys::MOJOLEARN_TREE_TUPLE, items.len(), 0, 0.0, NO_TEXT),
+        Value::List(items) => (sys::MOJOLEARN_TREE_LIST, items.len(), 0, 0.0, NO_TEXT),
+        Value::Tuple(items) => (sys::MOJOLEARN_TREE_TUPLE, items.len(), 0, 0.0, NO_TEXT),
+        Value::Map(entries) => (sys::MOJOLEARN_TREE_DICT, entries.len(), 0, 0.0, NO_TEXT),
         other => {
             return Err(Error::adapter("TypeError", format!("{other:?} is not a value the core takes inside a nested value")));
         }
     };
-    // a TEXT leaf travels with its length (above); every other node's text is NUL-ended, so a NUL there is refused
-    if kind != sys::MOJOLEARN_VALUE_TEXT && text.as_bytes().contains(&0) {
+    // a TEXT or BYTES leaf travels with its length (above); every other node's text is NUL-ended, so a NUL there is
+    // refused
+    if kind != sys::MOJOLEARN_VALUE_TEXT && kind != sys::MOJOLEARN_TREE_BYTES && text.contains(&0) {
         return Err(nul_error("a text inside a nested value"));
     }
     words.extend_from_slice(&[kind | ((count as i64) << 8), exact]);
     nums.push(number);
-    texts.extend_from_slice(text.as_bytes());
+    texts.extend_from_slice(text);
     texts.push(0);
     match v {
         Value::Numbers(items) => {
@@ -7130,18 +7129,19 @@ mod forms_tests {
 
     #[test]
     fn digest_leaves_are_tree_nodes() {
-        // lane adapters-thin (row 6): bytes as hex, a record's entries, an array node's word its item index
+        // lane adapters-thin (row 6): a record's entries, an array node's word its item index; thin4-g1: bytes RAW, word 2
+        // their count + 1 (the core writes the hex)
         let v = Value::List(vec![Value::ByteString(vec![0, 1]), Value::Record("R".into(), vec![("a".into(), Value::Int(1))]),
                                  Value::ArrayItem(1)]);
         let p = Packed::values(std::slice::from_ref(&v)).unwrap();
         // SAFETY: handles[0] / texts[0] point at the pack's node words and texts
         let words = unsafe { std::slice::from_raw_parts(p.handles[0], 12) };
-        assert_eq!(words[2], sys::MOJOLEARN_TREE_BYTES);
+        assert_eq!((words[2], words[3]), (sys::MOJOLEARN_TREE_BYTES, 3));
         assert_eq!(words[4], sys::MOJOLEARN_TREE_RECORD | (1 << 8));
         // thin2-g1: a TEXT leaf (the key "a") carries its byte length + 1 in word 2
         assert_eq!((words[6], words[7]), (sys::MOJOLEARN_VALUE_TEXT, 2));
         assert_eq!((words[10], words[11]), (sys::MOJOLEARN_TREE_ARRAY, 1));
-        assert_eq!(&p.owned_bytes[0][..6], b"\x000001\x00");
+        assert_eq!(&p.owned_bytes[0][..4], b"\x00\x00\x01\x00");
     }
 
     #[test]
