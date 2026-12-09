@@ -4,10 +4,11 @@ split by rows file; core/split_unit.mojo): the model_verify (custom_evidence) fu
 core/function_route_rows.mojo's statements for it. Exports `mjunit_evidence_v1` only."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.split_unit import (
-    SPLIT_OP_HELLO, SPLIT_OP_FN_ROUTE, split_int, split_unit_hello, split_put_function_route, split_put_result,
+    SPLIT_OP_HELLO, SPLIT_OP_FN_ROUTE, split_int, split_unit_hello, split_put_result,
     split_unit_fail, split_table_at, split_not_here,
 )
 from core.split_unit_map import SPLIT_UNIT_EVIDENCE
+from core.split_unit_fn import split_put_function_route
 from core.function_rows_custom_evidence import fn_custom_evidence_route_serves, fn_custom_evidence_route
 
 

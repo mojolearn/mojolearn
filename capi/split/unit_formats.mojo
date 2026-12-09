@@ -4,10 +4,11 @@ rows file; core/split_unit.mojo): the import formats, medimage and h5ad function
 core/function_route_rows.mojo's statements for them. Exports `mjunit_formats_v1` only."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.split_unit import (
-    SPLIT_OP_HELLO, SPLIT_OP_FN_ROUTE, split_int, split_unit_hello, split_put_function_route, split_put_result,
+    SPLIT_OP_HELLO, SPLIT_OP_FN_ROUTE, split_int, split_unit_hello, split_put_result,
     split_unit_fail, split_table_at, split_not_here,
 )
 from core.split_unit_map import SPLIT_UNIT_FORMATS
+from core.split_unit_fn import split_put_function_route
 from core.function_rows_formats import fn_formats_route_serves, fn_formats_route
 from core.function_rows_medimage import fn_medimage_route_serves, fn_medimage_route
 from core.function_rows_h5ad import fn_h5ad_route_serves, fn_h5ad_route
