@@ -285,6 +285,7 @@ from core.member_abi import MEMBER_X_FROM_SPARSE  # lane parity-large-c (G15): A
 from core.sparse_result import sparse_csr_result  # lane parity-large-c (G15)
 from core.member_abi import MEMBER_SEEDS_LENT
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
+from core.member_abi import MEMBER_FAMILY_QUERY  # lane fix-classical: the SVGP queries' sizing ask
 from core.device_route import DEVICE_GPU
 # lane vdf-scope-cluster3: THE FOLD X WORD (core/fold_x_device.mojo), the member side (lane vdf-scope-linear).
 from core.member_fold_x import (
@@ -4323,6 +4324,20 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
         _outputs(asked, call[].classes, call)
         return 0
     var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+    if (operation == MEMBER_OP_OUTPUTS and slot[].kind == XNEIGHBORS_KIND_SVGP
+            and (call[].flags & MEMBER_FAMILY_QUERY) != 0
+            and (call[].block == SV_QUERY_LATENT or call[].block == SV_QUERY_NOISY)):
+        # lane fix-classical (smoke 2afcec3334: "SVGP.predict_y's output is not sized by the core"): predict_f /
+        # predict_y asked as themselves by the core's sizing (core/member_host_door.mojo `member_host_call_result`):
+        # the mean, one float32 column per X row (`_sv_predict`; the variance, its rank-1 second output, alike).
+        # One kind compare for every other OUTPUTS ask
+        if not slot[].fitted:
+            raise Error("NotFittedError: mojolearn: call fit before predict")
+        call[].dst.rows = call[].x.rows
+        call[].out_cols = 1
+        call[].out_dtype = MEMBER_F32
+        call[].classes = 0
+        return 0
     if operation == MEMBER_OP_OUTPUTS:
         call[].out_dtype = _out_dtype(slot[].kind, call[].flags)
         if slot[].kind == XNEIGHBORS_KIND_KERNEL_PCA:
