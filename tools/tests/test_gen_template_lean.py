@@ -293,24 +293,27 @@ def test_container_forms():
     assert "(moleculesParts : Array (String × NDArray) := #[])" in text
     assert "++ Runtime.parts moleculesParts" in text
     assert "atom_ptr, atomic_num" in text
-    assert '(Runtime.withoutOutputs #["n_bins"] <$> Runtime.function 0 "prep.bin_edges"' in text
+    # (lane thin5-g3: the core leaves the sizes output out of the RESULT; no filter here)
+    assert 'Runtime.function 0 "prep.bin_edges"' in text and "Runtime.withoutOutputs" not in text
     assert "Runtime.shapeOutputs" not in text
 
 
-def test_python_only_containers_keep_the_ff270fa293_list():
-    # thin2-g3: a container only Python presents (labels_dict, ragged, records, named) answers the flat typed list it
-    # answered at ff270fa293 (Runtime.contain); a rows_tuple keeps the read
+def test_core_containers_are_read_as_any_attribute():
+    # thin5-g3: the core writes the records / named / ragged / rows_tuple containers nested for every language, so each
+    # is the plain read (the C file's one nested reader answers it); labels_dict (Python's dict over the labels) answers
+    # the core's plain read too. Runtime.contain (thin2-g3's flat list) is gone.
     attrs = [{"name": "scores_", "shape": "[f,m]", "doc": "S.", "container": "labels_dict", "keys_from": "classes_"},
              {"name": "parameter_shapes", "shape": "[s]", "doc": "P.", "container": "ragged", "item_types": ["int"],
               "keys_from": "_parameter_shape_ends"},
              {"name": "last_shards_", "shape": "[m,3]", "doc": "L.", "container": "records",
               "item_keys": ["start", "end", "device"]},
+             {"name": "last_state", "shape": "[c,d]", "doc": "N.", "container": "named",
+              "item_keys": ["z", "step_size"]},
              {"name": "pairs_", "shape": "[r,2]", "doc": "R.", "container": "rows_tuple"}]
     text, _ = offered_text(estimator([fit(), method("predict")], attrs))
-    assert 'Runtime.contain "labels_dict" #[] false (← Runtime.attr m.model "scores_" 0)' in text
-    assert 'Runtime.contain "ragged" #["int"] false (← Runtime.attr m.model "parameter_shapes" 0)' in text
-    assert 'Runtime.contain "records" #[] false (← Runtime.attr m.model "last_shards_" 0)' in text
-    assert '(m : Toy) : IO Value := Runtime.attr m.model "pairs_" 0' in text
+    for name in ("scores_", "parameter_shapes", "last_shards_", "last_state", "pairs_"):
+        assert '(m : Toy) : IO Value := Runtime.attr m.model "%s" 0' % name in text
+    assert "Runtime.contain " not in text
 
 
 def test_round2_function_output_keys():

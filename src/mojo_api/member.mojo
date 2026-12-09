@@ -31,7 +31,7 @@ admission, refusal texts and fixes every other adapter gets:
               labels (`fit_text`, `score_text`) packed once into one buffer of NUL-ended UTF-8 values (`text_labels`);
               `predict_text` answers the labels the core writes into a RESULT field (member_present_output's call form).
   ABI 10      (lane A3-R) the C API's new entries on the same core functions: `Member.load` / `format` (model files,
-              core/archive_member_entry.mojo), `clone` (`member_host_clone`), `fit_outputs` (a fit output sized from
+              core/archive_member_entry.mojo), `clone` (`member_state_clone`), `fit_outputs` (a fit output sized from
               THIS input, the C API's MOJOLEARN_SIZE_FIT_OUTPUT), `attribute_shape` / `attribute_items` /
               `attribute_item_f64` (setting-shaped and list attributes), `attribute_state` (a handle-valued attribute as a
               new Member), `get_param`, `call_named` (keywords, two outputs, a RESULT: `NamedOutputs`, methods without
@@ -56,8 +56,9 @@ no lock and starts no thread (the state table's mint and free take its own lock 
 
 Ownership: `Member` is Movable and not Copyable, so exactly one value owns a state; its `__del__` frees its table
 handle once (`member_state_free`: a state another state holds is freed by its last holder; a refusal there is
-dropped: a destructor cannot raise). Buffers lent to the state (`lend_f32`) are pinned by this value and its clones:
-a state another state still holds after this value goes reads them only while the caller keeps them alive. A view a fit or a call reads is the
+dropped: a destructor cannot raise). Buffers lent to the state (`lend_f32`) are pinned by this value and its clones,
+for the STATE's life: a state another state still holds after this value goes keeps them parked until its last
+holder's free has run (`_ParkedPins`, lane thin5-g3). A view a fit or a call reads is the
 caller's for that call only (the lifetime rule copies what a fitted state would read later). A view `export`
 returns is the state's own words: valid until the next operation on this member or its end.
 
@@ -71,27 +72,30 @@ from core.native_string import unsafe_string_from_utf8_cstr
 from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT
 from core.member_abi import (
     MemberCall, MemberMatrix, member_call,
-    MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
+    MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
     MEMBER_FAMILY_QUERY, MEMBER_OP_PARTIAL_FIT, MEMBER_OP_FIT,
 )
 from std.collections import Optional
-from core.member_route_resolve import member_route, member_route_new_kind
+from core.member_route_resolve import member_route
 from core.member_host_door import (
     member_host_apply, member_host_outputs_sized,
-    member_host_record, MemberNamed, member_host_clone, member_host_fit_outputs_sized, member_host_call,
+    MemberNamed, member_host_fit_outputs_sized, member_host_call,
     member_host_attribute_state, member_host_call_result,
     member_host_adopt, member_host_named_refusal,
 )
 # ABI 11 (decision (r), lane W2-CORE's core/member_host_params.mojo: the C API's and this API's one body)
 from core.member_host_params import member_host_param_value, member_host_set_params
-from core.member_host_params import member_host_apply_pending
 from core.member_host_params import member_host_estimator_value
 # lane thin4-g3 (D2; thin3-core FOR THE LANGUAGE LANES "MOJO API"): a Member is a STATE-TABLE state and calls the C
-# root's own bodies: the construction by name, the mint, the fit / partial fit, the RESULT fit, the free
-from core.member_state_table import MemberStatePtr, member_state_mint, member_state_find
+# root's own bodies: the construction by name, the raw construction and the clone (lane thin5-g3), the mint, the fit /
+# partial fit, the RESULT fit, the free. (Deleted, lane thin5-g3: the imports of MEMBER_OP_NEW / _FREE,
+# member_route_new_kind, member_host_record, member_host_clone, member_state_mint and member_host_apply_pending, used
+# only by the local copies of member_state_new / _clone / the RESULT fit's pending step.)
+from core.member_state_table import MemberStatePtr, member_state_find, member_state_find_held
+from core.shared_slot import SharedSlot
 from core.member_state_ops import (
     member_state_new_named, member_state_mint_made, member_state_fit, member_state_fit_result, member_state_free,
-    member_state_hold_callers,
+    member_state_hold_callers, member_state_new, member_state_clone,
 )
 from core.member_meta_archive import meta_state_bytes, meta_state_load
 from core.archive_member_common import ARCHIVE_DEVICE_DEFAULT
@@ -1008,6 +1012,51 @@ def lend_f32(mut pins: List[ArcPointer[List[Float32]]], var values: List[Float32
     return lent_view_f32(address, count, cols)
 
 
+struct _ParkedPins(Defaultable, Movable):
+    """THE LENT BUFFERS OF A STATE WHOSE FREE THE CORE DEFERRED (lane thin5-g3, D2 (d)). A state another state holds
+    (a decode session's block, a conformal class's caller estimator, a C53 "keep" param's state) outlives its `Member`:
+    `member_state_free` only marks it free-pending and the LAST HOLDER's free frees it (core/member_state_table.mojo
+    `member_state_defer_free`, `_let_go`). Until then the state still reads the buffers lent to it (the header's LENT
+    rule: "until the state is freed"), so its `Member`'s pins are parked here under its handle and dropped once the
+    table no longer holds the handle live or free-pending (`member_state_find_held` refuses it)."""
+
+    var handles: List[Int]
+    var pins: List[List[ArcPointer[List[Float32]]]]
+
+    def __init__(out self):
+        self.handles = List[Int]()
+        self.pins = List[List[ArcPointer[List[Float32]]]]()
+
+
+comptime _PARKED = SharedSlot[_ParkedPins, "MojolearnMojoApiParkedPinsV1", 1]
+
+
+def _parked_sweep(var handle: Int, var pins: List[ArcPointer[List[Float32]]]):
+    """Park `pins` under `handle` (none when `pins` is empty) and drop the parked pins of every handle whose deferred
+    free has run since. Once per `Member` destruction: one slot fetch and one length test when nothing is parked; a
+    parked handle pays one `member_state_find_held` (the table's lock when the state is not live). Never raises (a
+    destructor's helper): a failure keeps the pins parked, never drops them early."""
+    try:
+        var parked = _PARKED.get_or_create_ptr()
+        if len(pins) > 0:
+            parked[].handles.append(handle)
+            parked[].pins.append(pins^)
+        var k = 0
+        while k < len(parked[].handles):  # small-loop(the parked states: those still held by another state, a few)
+            var gone = False
+            try:
+                _ = member_state_find_held(parked[].handles[k])
+            except:
+                gone = True  # released by its last holder's free: its lent buffers are free to go
+            if gone:
+                _ = parked[].handles.pop(k)
+                _ = parked[].pins.pop(k)  # the ArcPointers dropped here (a clone sharing them keeps its own)
+            else:
+                k += 1
+    except:
+        pass
+
+
 struct Member(Movable):
     """One member state of a routed family, owned by this value (module note), with its record
     (core/member_schema_state.mojo: its capability mask and class name, and for a state made BY NAME its schema
@@ -1065,31 +1114,14 @@ struct Member(Movable):
         """MEMBER_OP_NEW of `family` on this binary's column with the NEW words `params` (the family's documented
         order; core/member_host_surface.mojo `member_host_defaults` gives the library's defaults)."""
         process_setup()  # the core's once-per-process setup (see the named constructor)
-        # the route of the kind NEW word 0 names (a kind-dependent family), resolved once and kept in the entry's plan
-        member_state_publish_late(family)  # lane wire-gen2 (A10.3): the late-bound entries first
+        # lane thin5-g3 (D2 (e)): THE C ROOT'S RAW CONSTRUCTION, its one body (core/member_state_ops.mojo
+        # `member_state_new`, which mojolearn_member_new calls): the late-bound entries published, the route of the
+        # kind NEW word 0 names resolved once and kept in the entry's plan, MEMBER_OP_NEW, the record read once, the
+        # mint (a refused mint frees the NEW state first). (Deleted: this file's copy of those steps.)
         var address = Int(params.unsafe_ptr()) if len(params) > 0 else 0
-        var plan = member_route(family, member_route_new_kind(family, address, len(params)),
-                                MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, -1)
-        var new = MemberCall(plan.route)
-        new.params = Int(params.unsafe_ptr()) if len(params) > 0 else 0
-        new.param_count = len(params)
-        _ = member_call(plan.member, MEMBER_OP_NEW, new)
-        var state = new.state
-        var handle = 0
-        try:
-            # its record (mask and class name, once) and the one mint, as the C API's mojolearn_member_new (lane
-            # thin4-g3 D2: a table state; NEEDS FROM CORE: that body lifted into core so this calls it)
-            var record = member_host_record(plan, state)
-            handle = member_state_mint(plan.copy(), state, record^)
-        except error:
-            var free = MemberCall(plan.route, state)
-            try:
-                _ = member_call(plan.member, MEMBER_OP_FREE, free)
-            except:
-                pass  # the NEW state's mask (or the full table) refused; its free is best effort, the refusal raised
-            raise error^
-        self.handle = handle
-        self.entry = member_state_find(handle)
+        self.handle = member_state_new(family, address, len(params), MEMBER_ROUTE_DEVICE_DEFAULT)
+        _ = len(params)  # read through `address` by the NEW call above (AGENTS.md part 6)
+        self.entry = member_state_find(self.handle)
         self.held = List[MemberMatrix]()
         self.pins = List[ArcPointer[List[Float32]]]()
 
@@ -1100,6 +1132,14 @@ struct Member(Movable):
         process_setup()  # the core's once-per-process setup (see the named constructor)
         self.handle = member_state_mint_made(made^)
         self.entry = member_state_find(self.handle)
+        self.held = List[MemberMatrix]()
+        self.pins = List[ArcPointer[List[Float32]]]()
+
+    def __init__(out self, *, minted: Int) raises:
+        """A table state the core already minted (`member_state_clone`'s handle), owned by this value from here
+        (freed once by `__del__`). Its entry resolved once."""
+        self.handle = minted
+        self.entry = member_state_find(minted)
         self.held = List[MemberMatrix]()
         self.pins = List[ArcPointer[List[Float32]]]()
 
@@ -1124,10 +1164,13 @@ struct Member(Movable):
 
     def clone(self) raises -> Member:
         """ABI 10 (decision (e); the C API's mojolearn_estimator_clone): scikit-learn's clone, a NEW UNFITTED Member
-        with this state's parameters (core/member_host_door.mojo `member_host_clone`)."""
-        if not self.entry[].record.named():
-            raise mojo_api_error("clone reads the schema: this state was not made by name")
-        var made = Member(member_host_clone(self.entry[].record))
+        with this state's parameters. Lane thin5-g3 (D2 (e)): the C root's one body (core/member_state_ops.mojo
+        `member_state_clone`): a causal / parallel / conformal / explainer class made by name again (holding the
+        caller's estimators as the original does), every other state, META ones included, through the settings
+        hand-over; a state not made by name refused in the core's words. (Deleted: the local named check and the
+        `member_host_clone` copy, which refused a META and missed the four by-name classes.)"""
+        var family = self.entry[].plan.family
+        var made = Member(minted=member_state_clone(self.entry, family))
         # lane forms-b (the LENT rule): a clone borrows the same lent memory, so it shares this state's pins
         made.pins = self.pins.copy()
         return made^
@@ -1137,13 +1180,20 @@ struct Member(Movable):
         # (core/member_state_ops.mojo `member_state_free`): a state another state holds waits for its last holder, a
         # waiting replacement goes with it, the member FREE, a META's plan store entry, the states it held and kept,
         # the record, a parallel driver's device copies. (Deleted: this file's copy: the pending drop, the
-        # registration's release, the FREE and the META release.) `pins` (the lent buffers) go after this body, after
-        # the FREE.
+        # registration's release, the FREE and the META release.) Lane thin5-g3 (D2 (d)): `pins` (the lent buffers)
+        # go with the STATE, not with this value: a state another state holds (its free deferred) parks them until its
+        # last holder's free has run (`_ParkedPins`); every other state's pins go after this body, after the FREE.
+        var parked = List[ArcPointer[List[Float32]]]()
         if self.handle != 0:
+            # (read before the free, as member_state_free reads it: a holder means the free is deferred)
+            var held = self.entry[].holders > 0
             try:
                 member_state_free(self.entry[].family, self.handle)
             except:
                 pass  # a destructor cannot raise; the table's generation check refuses any later use
+            if held:
+                swap(parked, self.pins)
+        _parked_sweep(self.handle, parked^)
 
     def estimator_value(self) raises -> SchemaValue:
         """This state as an ESTIMATOR value (adapters5, core-asks CA-3: GradScaler.step's `optimizer`), resolved as the
@@ -1153,16 +1203,8 @@ struct Member(Movable):
         deleted, with `_refresh_registration`.)"""
         return member_host_estimator_value(self.handle)
 
-    def _take_pending(self) raises:
-        """A set_params waiting for the next fit takes the state's place before a RESULT fit, as `member_state_fit`'s
-        first step does for every other fit (core/member_host_params.mojo `member_host_apply_pending`, the entry's
-        plan, state word and record swapped in place; then a conformal class's / explainer's caller estimators held,
-        `member_state_hold_callers`). One compare when none waits. (NEEDS FROM CORE: `member_state_fit_result` taking
-        this step itself; the C root's RESULT fit does not take it.)"""
-        if self.entry[].record.pending == 0:
-            return
-        member_host_apply_pending(self.entry[].plan, self.entry[].state, self.entry[].record, False)
-        member_state_hold_callers(self.entry)
+    # (Deleted, lane thin5-g3, D2 (e): `_take_pending`, the waiting replacement taken before a RESULT fit:
+    # core/member_state_ops.mojo `member_state_fit_result` takes it itself now, as `member_state_fit` does.)
 
     def family(self) -> Int:
         return self.entry[].plan.family
@@ -1933,13 +1975,8 @@ struct Member(Movable):
             out.append(Int(words[k]))
         return out^
 
-    def attribute_bools(self, name: String) raises -> List[Bool]:
-        """Attribute `name`'s elements as Python's bools (a tuple / list of bools)."""
-        var values = self.attribute_as_f64(name)
-        var out = List[Bool](capacity=len(values))
-        for k in range(len(values)):  # small-loop(the attribute's elements, once per read)
-            out.append(values[k] != 0.0)
-        return out^
+    # (Deleted, lane thin5-g3: attribute_bools, read only by the ff270fa293 container accessors the template no longer
+    # writes; a container's bool items are the core's nested RESULT, `NamedOutputs.bool_at`.)
 
     def attribute_texts(self, name: String) raises -> List[String]:
         """A TEXT attribute's values (a tuple / list of texts: ci_labels_), split at their NULs."""
@@ -2010,15 +2047,11 @@ struct Member(Movable):
         call.x = x
         call.y = y
         call.weights = weights
-        call.fit_output = fit_output  # (read by the y routing below; `member_state_fit_result` sets it again)
-        # (adapters3, the pending set_params hook, as `_fit`: a replacement waiting for the next fit takes the state's
-        # place first; one compare when none waits)
-        self._take_pending()
-        call.state = self.entry[].state
-        call.route = self.entry[].plan.route
         if y.supplied():
             call.classes = MEMBER_CLASSES_GIVEN  # (adapters3, row 4: y as given, routed by the core)
-            self._route_y(call, MEMBER_OP_FIT)
+        # (lane thin5-g3, D2 (e): the waiting set_params replacement and y's routing are `member_state_fit_result`'s own
+        # first steps now (thin4-core 34b73869ac), as the C root's RESULT fit takes them. Deleted here: the local
+        # `_take_pending` call, the call's state / route re-read after it, and `_route_y`.)
         var tables = List[UInt64]()
         table_x_in(call, self.entry[].plan.family, tables)  # lane forms-c
         var fields = List[ResultArray]()

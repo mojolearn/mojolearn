@@ -579,9 +579,8 @@ tuple, a list, rows of a flat read, a CSR matrix and a function output cut by it
 file's one reader (c/mojolearn_lean.c `ml_result_read`) answers as `Value.tuple` / `.list` / `.fields` / a CSR
 `NDArray`; nothing here pairs, zips or squares. (Deleted: natOf, csrRecord, slice, lengthsOf, shapeOutputs.) What
 stays is the one map an adapter still builds from two reads: a STATE attribute keyed by another (plan `keyed_states`:
-SurvivalX's fitters_ by causes_, `containDict`), and, restored by lane thin2-g3, `contain` for the six attributes whose
-container only Python presents (plan `python_container`: labels_dict, ragged, records, named), which answered a flat
-`Value.list` of typed items at ff270fa293 and keep doing so until Andrew decides otherwise. -/
+SurvivalX's fitters_ by causes_, `containDict`). (Deleted, lane thin5-g3: `contain` and `typedItems`, the flat list of
+the records / named / ragged containers: the core writes them nested for every language, read by the same reader.) -/
 
 /-- The items of a read in Python's row-major order: an array's elements (an integer dtype as `.int`, a bool as
 `.bool`, text as `.text`, any other dtype as `.float`), a list's or tuple's items, a number alone as one item. -/
@@ -611,30 +610,6 @@ def typedItem (t : String) (v : Value) : Value :=
   | "bool", .float f => .bool (f != 0.0)
   | _, other => other
 
-/-- The items in their stated types, the types cycled (none: as read). -/
-def typedItems (types : Array String) (xs : Array Value) : Array Value :=
-  if types.isEmpty then xs
-  else (Array.range xs.size).map fun k => typedItem types[k % types.size]! xs[k]!
-
-/-- A read as a tuple / list of its items (`container` "tuple", else a list), each in its stated type; with `rows` one
-container per row (a flat read of pairs: one per pair). Python's None stays `.none`. Restored by lane thin2-g3 as it
-was at ff270fa293, for the attributes whose container only Python presents (the template's `python_container_read`):
-their public Lean answer stays the flat list it was. Once per read of such an attribute. -/
-def contain (container : String) (types : Array String) (rows : Bool) (v : Value) : Value :=
-  let make := fun (xs : Array Value) =>
-    let ys := typedItems types xs
-    if container == "tuple" then Value.tuple ys else Value.list ys
-  match v with
-  | .none => .none
-  | .array a =>
-    if rows then
-      let width := if a.shape.size ≥ 2 then a.shape[1]! else 2
-      let all := items v
-      let n := if width == 0 then 0 else all.size / width
-      .list ((Array.range n).map fun r => make (all.extract (r * width) (r * width + width)))
-    else make (items v)
-  | other => make (items other)
-
 /-- A STATE read (a list of models) as a map keyed by `keys` (another read's values, typed by the first stated type):
 Python's dict built from the two reads, in their order (plan `keyed_states`). -/
 def containDict (types : Array String) (keys v : Value) : Value :=
@@ -647,12 +622,8 @@ def containDict (types : Array String) (keys v : Value) : Value :=
     let vs := items v
     .map ((Array.range (min ks.size vs.size)).map fun j => (ks[j]!, vs[j]!))
 
-/-- A function's answer without its `sizes` outputs (plan `sizes_outputs`: the outputs the core cuts another output by,
-which it leaves out of the RESULT; never offered). -/
-def withoutOutputs (sizes : Array String) (v : Value) : Value :=
-  match v with
-  | .fields fs => .fields (fs.filter fun (k, _) => !sizes.contains k)
-  | other => other
+-- (Deleted, lane thin5-g3: withoutOutputs, a function's answer filtered of its `sizes` outputs: the core leaves them
+-- out of the RESULT itself, core/function_call.mojo `_nest_outputs`.)
 
 /-- A method's answer read from the core a WINDOW at a time (thin-g3; the manifest's "iterated": LeavePOut.split over
 split_window, as Python's generator, C++'s and Rust's `Windows`, Julia's lazy sequence): `for (train, test) in ← m.split
@@ -902,11 +873,15 @@ macro doc:docComment "mojolearn_model " E:ident : command =>
 
 open Lean in
 /-- `mojolearn_new E "Name"` (lane thin4-g3, docs-once; inside `namespace E`, a class made from its parameters alone):
-`new`, ONE construction by name of "Name" from `Params` and `kwargs`. -/
+`new`, ONE construction by name of "Name" from `Params` and `kwargs`. Its doc names the class (lane thin5-g3): a plain
+doc comment node is the `/--` atom and the atom of the body with its closing `-/` (Init/Meta/Defs.lean
+`TSyntax.getDocString`, Lean/Parser/Term.lean `docComment`), built here from "Name". -/
 macro "mojolearn_new " E:ident name:str : command => do
   let params := mkIdent `Params
+  let doc : TSyntax `Lean.Parser.Command.docComment := ⟨(mkNode `Lean.Parser.Command.docComment
+    #[mkAtom "/--", mkAtom s!" A new `{name.getString}` from its parameters (and `kwargs`, by Python name). -/"]).raw⟩
   `(
-  /-- A new model of this class from its parameters (and `kwargs`, by Python name). -/
+  $doc:docComment
   def $(mkIdent `new) (p : $params := {}) (kwargs : Kwargs := #[]) : IO $E := do
     return ⟨← Runtime.construct $name (Runtime.given p.toArgs kwargs) Option.none⟩)
 
