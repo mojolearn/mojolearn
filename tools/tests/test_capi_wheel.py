@@ -86,3 +86,16 @@ def test_the_writer_is_deterministic(tmp_path):
     a = wheel(tmp_path / "a", "mojolearn", {}, [])
     b = wheel(tmp_path / "b", "mojolearn", {}, [])
     assert a.read_bytes() == b.read_bytes()
+
+
+def test_the_set_audit_reads_the_owned_host_math_of_every_shipped_library():
+    # tools/ops/host_math.py audit_shipped over the packed bytes (audit of lane host-math): every (library, symbol)
+    # pair named, a runtime library's libm dependency refused, a renamed import needing the shipped helper
+    from test_host_math import elf  # the byte-written ELF images of tools/tests/test_host_math.py
+    libs = {"libmojolearn_core.so": elf(["sin", "memcpy"], ["mojolearn_fit"], ["libc.so.6"]),
+            "libKGENCompilerRTShared.so": elf(["mojolearn_log10", "memcpy"], [], ["libm.so.6", "libc.so.6"])}
+    problems = W.audit_set([{"platform": "linux", "libs": libs, "columns": None, "units": None, "role": "core"}])
+    host = [p for p in problems if p.startswith("wheel audit: host math: ")]
+    assert "wheel audit: host math: libmojolearn_core.so: sin" in host
+    assert "wheel audit: host math: libKGENCompilerRTShared.so: depends on libm.so.6" in host
+    assert any("no wheel ships libMojolearnMath" in p for p in host)
