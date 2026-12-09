@@ -166,6 +166,7 @@
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."},
         {"name": "X_offset_", "block": "FAMILY+9", "shape": "[d]", "dtype": "F32", "doc": "The training features' means the fit centred X with."},
         {"name": "sigma_", "block": "FAMILY+11", "shape": "[d,d]", "dtype": "F32", "note": "lane lack-b2: core/xlinear_member.mojo XL_MEMBER_BLOCK_BAYES_SIGMA, formed from the factor block on its first read by the old property's RUN (x_linear/door_run.mojo `xl_bayes_sigma_run`, parallel over the cells)", "doc": "Posterior covariance of the weights."},
+        {"name": "posterior_factor_", "block": "FAMILY+10", "shape": "[e,d]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): core/xlinear_member.mojo XL_MEMBER_BLOCK_FACTOR ((d + 1) x d: V, then the clamped eigenvalues), which predict(return_std=True) reads (core/xlinear_member.mojo :1439-1444); hashed by digest_", "doc": "The posterior's eigen-factor: the eigenvectors of X^T X (one per column), then their eigenvalues as the last row."},
         {"name": "X_scale_", "block": "FAMILY+12", "shape": "[d]", "dtype": "F32", "note": "lane lack-b2: core/xlinear_member.mojo XL_MEMBER_BLOCK_X_SCALE (d ones, as the old PACK wrote them; formed once per state on its first read)", "doc": "Feature scales (ones)."}
       ]
     },

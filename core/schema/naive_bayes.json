@@ -63,6 +63,7 @@
         {"name": "class_prior_", "block": "FAMILY+4", "row": 0, "shape": "[k]", "dtype": "F32", "doc": "Probability of each class."},
         {"name": "theta_", "block": "FAMILY", "shape": "[k,d]", "dtype": "F32", "doc": "Mean of each feature per class."},
         {"name": "var_", "block": "FAMILY+1", "shape": "[k,d]", "dtype": "F32", "doc": "Smoothed variance of each feature per class."},
+        {"name": "_const", "block": "FAMILY+2", "row": 0, "shape": "[k]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): core/naive_bayes_member.mojo NB_BLOCK_CONST, the per-class log constants predict reads (:1387), made by fit arithmetic; hashed by digest_", "doc": "The per-class log normalising constant of the joint likelihood."},
         {"name": "epsilon_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "Value added to the variances."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane M-NB SHARED NEED 3 (applied by W1C-GEN): the state's route mode as text (SCHEMA_ATTR_MODE_TEXT)"}
@@ -216,6 +217,8 @@
         {"name": "class_log_prior_", "block": "FAMILY+7", "row": 0, "shape": "[k]", "dtype": "F32", "doc": "Log prior of each class."},
         {"name": "feature_count_", "block": "FAMILY+8", "shape": "[k,d]", "dtype": "F32", "doc": "Number of rows per class in which each feature is 1."},
         {"name": "feature_log_prob_", "block": "FAMILY+6", "shape": "[k,d]", "dtype": "F32", "doc": "Smoothed log probability that each feature is 1 given the class."},
+        {"name": "_w", "block": "FAMILY+9", "shape": "[k,d]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): core/naive_bayes_member.mojo NB_BLOCK_W, the folded weights predict reads (:1399), made by fit arithmetic; hashed by digest_", "doc": "The per-class linear weights of the joint log likelihood."},
+        {"name": "_bias", "block": "FAMILY+10", "row": 0, "shape": "[k]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): NB_BLOCK_BIAS, the folded biases predict reads (:1400)", "doc": "The per-class bias of the joint log likelihood."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane M-NB SHARED NEED 3 (applied by W1C-GEN): the state's route mode as text (SCHEMA_ATTR_MODE_TEXT)"}
       ]
