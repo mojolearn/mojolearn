@@ -300,7 +300,10 @@ def stage(m, dest):
             candidate = dotted_file(dotted)
             if (REPO / candidate).is_file() and candidate not in entries:
                 entries.append(candidate)
-    paths = native_stage.sources(REPO, entries, adapter_tops=set(native_stage.ADAPTER_TOPS) - {"capi"})
+    # the unit roots' imports reach core/split_unit.mojo, which imports the generated map (2026-12-09: the first
+    # split build after round 3 stopped here, "unresolved import in core/split_unit.mojo: core.split_unit_map")
+    paths = native_stage.sources(REPO, entries, adapter_tops=set(native_stage.ADAPTER_TOPS) - {"capi"},
+                                 generated=(SPLIT_MAP[:-5].replace("/", "."), "core.split_hooks_"))
     for p in paths:
         rel = p.relative_to(REPO)
         (dest / rel).parent.mkdir(parents=True, exist_ok=True)

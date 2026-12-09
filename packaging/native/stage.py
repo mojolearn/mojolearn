@@ -20,8 +20,13 @@ from bincache import EXTERNAL_TOP, parse_imports, resolve  # noqa: E402
 ADAPTER_TOPS = ("capi",)
 
 
-def sources(root, entries, adapter_tops=None):
-    """Resolve every local import, including parent initializers and conditional imports."""
+def sources(root, entries, adapter_tops=None, generated=()):
+    """Resolve every local import, including parent initializers and conditional imports.
+
+    `generated`: dotted module prefixes the caller writes into its stage itself, after this walk (the split build's
+    core/split_unit_map and core/split_hooks_<unit>: never committed). An import of one is not followed and is not
+    an unresolved import; every other missing module is still refused."""
+    generated = tuple(generated)
     # `adapter_tops`: the top-level trees this closure may not reach (default ADAPTER_TOPS). The C API library's own
     # build passes the set without "capi": capi/ is the root being built there, and may import core but no adapter.
     if adapter_tops is None:
@@ -35,6 +40,8 @@ def sources(root, entries, adapter_tops=None):
             continue
         seen.add(path)
         for module, names in parse_imports(path.read_text()):
+            if generated and module.startswith(generated):
+                continue
             if module == "python" or module.startswith(("python.", "std.python")):
                 raise ValueError(f"Python runtime dependency in {path.relative_to(root)}: {module}")
             if module == "std" and "python" in names:
