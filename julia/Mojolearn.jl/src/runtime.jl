@@ -1740,7 +1740,8 @@ mutable struct _Method
     query::Int64
     refused::Union{Nothing,String}  # the core's words when it did not describe the method
     # lane W2-GEN (generated from the manifest, offer.call_form): :result (every output kept in a RESULT, n_dst 0),
-    # :names (op NAMES: the RESULT's TEXT field "names"), :core (the form the core's method answer gives)
+    # :names (op NAMES: the RESULT's TEXT field "names"), :core (the form the core's method answer gives), :self (the
+    # model from an operation that is not a fit, thin6-g2b)
     call::Symbol
     outputs::Vector{String}         # the outputs in Python's tuple order (a RESULT's fields reordered so)
     position_params::Vector{String} # the keywords that are positions (thin6-g2: `positions`, the outputs `_from0`
@@ -2283,6 +2284,12 @@ function _apply(m::Estimator, s::_Method, X, y, w, kwargs)
     # a y the C method does not read (KMeans.score(X, y=None): Python ignores it) is not sent
     ya = y === nothing || !_has(s.inputs, _INPUT.y) ? _NO_ARR : _y_arg(y)
     wa = w === nothing ? _NO_ARR : _weights_arg(w)
+    if s.call === :self
+        # thin6-g2b (julia_template.py `self_call`): the model from an operation that is not a fit (Sequential.add and
+        # its layer verbs, a module's load_state_dict): the call (a RESULT the core keeps read and freed), then the model
+        _call!(m, h, s.op, flags, xa, ya, wa, kw, nothing, 0, 0, nothing, true)
+        return m
+    end
     if s.sparse_out && xa.dtype == _LAYOUT_SPARSE
         # lane wire-gen2 (C60 "output" "same" / "csr"): the answer kept in a RESULT, returned in X's sparse form
         return _sparse_answer(X, _call!(m, h, s.op, flags, xa, ya, wa, kw, nothing, 0, 0, nothing, true))
