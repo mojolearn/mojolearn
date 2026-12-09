@@ -2375,6 +2375,36 @@
        {"method": "score", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0, 1, 2, 10, 11, 12]}, {"key": "y", "dtype": "I32", "rows": 6, "cols": 0, "data": [1, 0, 0, 1, 1, 1]},
                                       {"key": "sample_weight", "dtype": "F32", "rows": 6, "cols": 0, "data": [3, 1, 1, 1, 1, 1]}],
         "expect": [{"values": [0.625], "tolerance": 1e-12}]}
+     ]},
+    {"name": "lack_b2_lackb2_poly", "fixture": "capi/tests/smoke_lack_b2.h:50-75 lackb2_poly: PolynomialFeatures() (degree 2, include_bias) on 3 x 2: names 1, x0, x1, x0^2, x0 x1, x1^2 (scikit-learn's term order) and powers_ the 6 x 2 int64 exponents [[0,0],[1,0],[0,1],[2,0],[1,1],[0,2]]",
+     "estimator": "PolynomialFeatures",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [1, 2, 3, 4, 5, 6]}]},
+       {"method": "get_feature_names_out", "expect": [{"of": "names", "text": "1", "contains": "1\nx0\nx1\nx0^2\nx0 x1\nx1^2\n", "shape": [6]}]},
+       {"attribute": "powers_", "expect": [{"shape": [6, 2], "values": [0, 0, 1, 0, 0, 1, 2, 0, 1, 1, 0, 2]}]}
+     ]},
+    {"name": "lack_b2_lackb2_support", "fixture": "capi/tests/smoke_lack_b2.h:77-113 lackb2_support: VarianceThreshold() on 4 x 3 whose middle column is constant: get_support() the mask 1, 0, 1; get_support(indices=True) the int64 indices 0, 2; get_feature_names_out x0, x2 (SelectorMixin)",
+     "estimator": "VarianceThreshold",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 3, "data": [1, 5, 0, 2, 5, 1, 3, 5, 0, 4, 5, 1]}]},
+       {"method": "get_support", "expect": [{"of": "support", "values": [1, 0, 1]}]},
+       {"method": "get_support", "values": [{"key": "indices", "kind": "bool", "integer": 1}], "expect": [{"of": "support", "values": [0, 2], "dtype": "I64"}]},
+       {"method": "get_feature_names_out", "expect": [{"of": "names", "text": "x0", "contains": "x0\nx2\n", "shape": [2]}]}
+     ]},
+    {"name": "lack_b2_lackb2_bayes", "fixture": "capi/tests/smoke_lack_b2.h:115-140 lackb2_bayes: BayesianRidge() on 6 x 2 (y as given, MOJOLEARN_CLASSES_GIVEN): X_scale_ two ones (the old PACK's ones); predict_std's std output nonnegative. (sigma_ 2 x 2 symmetric with a positive diagonal: element relations, waiting in C)",
+     "estimator": "BayesianRidge",
+     "calls": [
+       {"method": "fit", "classes": -2, "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [0, 1, 1, 0, 2, 1, 1, 2, 3, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 6, "cols": 0, "data": [1, 1, 3, 3, 4, 5]}]},
+       {"attribute": "X_scale_", "expect": [{"values": [1, 1]}]},
+       {"method": "predict_std", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [0, 1, 1, 0, 2, 1, 1, 2, 3, 1, 2, 3]}],
+        "expect": [{"of": "y_std", "range": [0, "inf"]}]}
+     ]},
+    {"name": "lack_b2_lackb2_mlb", "fixture": "capi/tests/smoke_lack_b2.h:142-172 lackb2_mlb: MultiLabelBinarizer fitted on the ragged labels {1, 2}, {3}, {} (X the counts 2, 1, 0; y 1, 2, 3 as labels): inverse_transform of [[1,0,1],[0,1,0]] answers the labels 1, 3 | 2 (the core decodes the class-coded field) with counts 2, 1",
+     "estimator": "MultiLabelBinarizer",
+     "calls": [
+       {"method": "fit", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [2, 1, 0]}, {"key": "y", "dtype": "F32", "rows": 3, "cols": 1, "data": [1, 2, 3]}]},
+       {"method": "inverse_transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 3, "data": [1, 0, 1, 0, 1, 0]}],
+        "expect": [{"of": "labels", "values": [1, 3, 2]}, {"of": "counts", "values": [2, 1]}]}
      ]}
   ]
 }
