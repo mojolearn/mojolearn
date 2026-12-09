@@ -21,7 +21,9 @@ from core.neural_context import process_ctx
 from core.transfer import transfer_upload_ptr
 from core.device_sort64 import device_sort_ids64
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from glm.qn_infer import qn_scores_resident
+# lane untangle3 (O9): the linear family's decision through its seam (once per nuisance model; the single library
+# inlines the same call), so a split build launches it in the linear unit
+from glm.seam_qn_scores import seam_qn_scores_resident as qn_scores_resident
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_TWO, dsub, dmul, ddiv, dlt, dgt, deq, dneg, dfrom_int, dfrom_f32,
 )

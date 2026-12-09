@@ -28,8 +28,9 @@ comptime SEAM_RSF_ENTRIES = 3
 # once per fit (O10) / once per fitted nuisance model (O9) with the caller's DeviceContext and device buffers BY ADDRESS
 # (the one process context of the caller's named slot, core/neural_context.mojo `process_ctx`; no context is created or
 # copied): the callee's kernels stay compiled in, and are launched by, the unit that holds them.
-#: O9, glm/qn_infer.mojo `qn_scores_resident` (the linear unit): RESERVED, not written (the returned weight buffer is an
-#: owned DeviceBuffer moved across images: see untangle2-meta-AUDIT.md section I).
+#: O9, glm/qn_infer.mojo `qn_scores_resident` (the linear unit; glm/seam_qn_scores.mojo, written by lane untangle3): the
+#: weight buffer is created in the CALLER's image (the split form) and the unit fills it (`qn_scores_into`): addresses
+#: [ctx, x, coef words, scores, w]; ints after the id [n_rows, n_features, fit_intercept (1/0), n_targets]; no answer.
 comptime SEAM_QN_SCORES_RESIDENT = 544
 #: O10, cluster/estimator.mojo `kmeans_fit_rows_resident` (the cluster unit; cluster/seam_kmeans_resident.mojo):
 #: addresses [ctx, x, centroids, labels, tol (Float64), seed (UInt64), oversampling (Float64)]; ints after the id

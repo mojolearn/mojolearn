@@ -14,7 +14,9 @@ No module state (the binding's DeviceContext slot is causal/device.mojo's).
 """
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
-from glm.qn_infer import qn_scores_resident
+# lane untangle3 (O9): the linear family's decision through its seam (once per nuisance model; the single library
+# inlines the same call), so a split build launches it in the linear unit
+from glm.seam_qn_scores import seam_qn_scores_resident as qn_scores_resident
 from core.d64_words import D64_ZERO, dsub, ddiv, dfrom_int, dfrom_f32
 from causal.bodies import (
     WP64, WPF, WPI, clip_word, proba_word, dr_pseudo_row, dr_estimates, dr_spread_row, dr_errors, DRS_PHI, DRS_N1,

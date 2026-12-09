@@ -52,7 +52,8 @@
    "pkpd/seam_pkpd.mojo": "capi/split/front/pkpd/seam_pkpd.mojo",
    "x_prep/seam_cls_run.mojo": "capi/split/front/x_prep/seam_cls_run.mojo",
    "cluster/seam_kmeans_ivf.mojo": "capi/split/front/cluster/seam_kmeans_ivf.mojo",
-   "xtrees/seam_ada_fit.mojo": "capi/split/front/xtrees/seam_ada_fit.mojo"
+   "xtrees/seam_ada_fit.mojo": "capi/split/front/xtrees/seam_ada_fit.mojo",
+   "glm/seam_qn_scores.mojo": "capi/split/front/glm/seam_qn_scores.mojo"
   },
   "function_rows": ["core/function_rows_verify_commands.mojo"]
  },

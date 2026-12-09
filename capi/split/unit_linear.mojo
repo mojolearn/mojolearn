@@ -22,6 +22,12 @@ from glm.member_admit_linear import member_admit_linear_answer
 from glm.front_seam_answer import front_seam_linear_answer  # lane untangle-front: the schema finishes (ids 432-435)
 from glm.member_route_rows_own import own_route_serves, own_route_row
 from glm.member_route_rows_fam2a import fam2a_route_serves, fam2a_route
+# lane untangle3 (O9 of untangle2-meta, id 544): the causal family's device nuisances' decision, asked once per fitted
+# nuisance model (glm/seam_qn_scores.mojo), filled here into the weight buffer the caller made (GPU builds only)
+from max.gpu.host import DeviceBuffer, DeviceContext
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.seam_ids_meta import SEAM_QN_SCORES_RESIDENT
+from glm.qn_infer import qn_scores_into
 
 
 def _route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) raises -> MemberPlan:
@@ -46,6 +52,22 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
             return
         if front_seam_linear_answer(seam, aa, na, pp, np):  # lane untangle-front: core/seam_schema_finish.mojo
             return
+        # lane untangle3 (O9, id 544; core/seam_ids_meta.mojo's layout): after the per-call seams above. THE COLUMN
+        # GUARD (capi/split/unit_cluster.mojo's 545): the decision launches device kernels, so it is referenced only in
+        # a GPU build, as its callers (causal/device.mojo, causal/device_dr.mojo) are reached only there
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            if seam == SEAM_QN_SCORES_RESIDENT:
+                var ctx = MutPointer[DeviceContext, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
+                var x = MutPointer[DeviceBuffer[DType.float32], MutUntrackedOrigin](
+                    unsafe_from_address=split_int(aa, na, 1))
+                var coef = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 2))
+                var scores = MutPointer[DeviceBuffer[DType.float32], MutUntrackedOrigin](
+                    unsafe_from_address=split_int(aa, na, 3))
+                var w = MutPointer[DeviceBuffer[DType.float32], MutUntrackedOrigin](
+                    unsafe_from_address=split_int(aa, na, 4))
+                qn_scores_into(ctx[], x[], coef, scores[], split_int(pp, np, 1), split_int(pp, np, 2),
+                               split_int(pp, np, 3) != 0, split_int(pp, np, 4), w[])
+                return
         raise split_not_here("linear", "seam " + String(seam))
     if operation == SPLIT_OP_VERIFY:
         verify_linear_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_linear.mojo)
