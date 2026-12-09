@@ -322,6 +322,18 @@ def _admit_calibrated(e: SchemaEstimator, given: SchemaGiven, packed: SchemaPack
         var refusal = _unserved(e, made[0], String("the base must be a classifier with a native fit, or an estimator whose ")
             + "fit reads no target")
         return _refused(META_CALIBRATED, cap, refusal^, made, nested)
+    # THE SCORES' METHOD in the deleted door's words (old bindings/trees_public_meta_door.mojo:4637-4655
+    # `meta_cal_scores_refuse`, lane deleted-doors-audit; the member's fit raised its internal status token
+    # META_CAL_NO_SCORES untranslated): raised by the FIT before it reads anything (`_refused`), naming the base
+    if not decision and not _class_has(made[0], "predict_proba"):
+        var none_words = ("AttributeError: " + made[0].name
+            + " has none of the following attributes: decision_function, predict_proba.")
+        return _refused(META_CALIBRATED, cap, none_words^, made, nested)
+    if not made[0].has(MEMBER_CAN_DECISION if decision else MEMBER_CAN_PREDICT_PROBA):
+        var gap_words = ("NotImplementedError: CalibratedClassifierCV: " + made[0].name + "'s native member has no "
+            + ("decision_function" if decision else "predict_proba")
+            + " call, which the calibration scores read. Use a base whose member serves it.")
+        return _refused(META_CALIBRATED, cap, gap_words^, made, nested)
     # META_CAL_SIGMOID, META_CAL_ENSEMBLE, META_CAL_DECISION, META_CAL_INT_CV
     var words: List[Float64] = [1.0 if sigmoid else 0.0, 1.0 if whole else 0.0, 1.0 if decision else 0.0,
                                 1.0 if int_cv else 0.0]
