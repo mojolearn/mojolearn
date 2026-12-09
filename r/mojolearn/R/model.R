@@ -415,7 +415,7 @@ centers <- function(model, ...) UseMethod("centers")
 # every value is kept in the `leaves` branch, in its order: thin-g2 audit.)
 # A TEXT node's word 2 (its UTF-8 byte length + 1, capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH") is written by
 # the glue from the bytes it packs (src/mojolearn_glue.c, the TREE branch), so it is 0 here; an R string holds no NUL.
-.ml_tree <-function(key, x, types = NULL, leaves = FALSE) {
+.ml_tree <- function(key, x, types = NULL, leaves = FALSE) {
   words <- double(0)
   numbers <- double(0)
   texts <- character(0)
@@ -433,8 +433,9 @@ centers <- function(model, ...) UseMethod("centers")
     if (leaves) {
       # digest(value) (thin-g2 audit): the old encoder's reading (`.ml_digest_parts` at ff270fa293), branch for branch
       # in its order, so every value keeps the digest it had: a length-one logical (NA as FALSE, as isTRUE read it),
-      # integer or double (NA kept: the double's bits; a Date a double) and a length-one string ("NA" for NA, as
-      # charToRaw read it) are scalars; then raw, numeric / logical arrays, result objects, a list with names a dict
+      # integer or double (NA kept: the double's bits; a Date a double) and a length-one string are scalars (thin3-g2:
+      # a character NA, a name NA included, is refused in words; it was packed as the text "NA", which a real "NA"
+      # also digests as); then raw, numeric / logical arrays, result objects, a list with names a dict
       # (an empty name a key too; a model is its fields), any other list or a character vector a list, anything else
       # (a factor, a Date vector) OTHER. The node words below are the TREE's; the core writes the structure text.
       one <- length(x) == 1L && is.null(dim(x))
@@ -452,8 +453,9 @@ centers <- function(model, ...) UseMethod("centers")
         kind <- vk[["float"]]
         numbers[j] <<- as.vector(unclass(x))
       } else if (is.character(x) && length(x) == 1L) {
+        if (is.na(x)) stop(sprintf("%s holds a character NA: give a text (NULL for None)", key), call. = FALSE)
         kind <- vk[["str"]]
-        texts[j] <<- if (is.na(x)) "NA" else enc2utf8(as.vector(x))
+        texts[j] <<- enc2utf8(as.vector(x))
       } else if (is.raw(x)) {
         kind <- 24  # MOJOLEARN_TREE_BYTES
         texts[j] <<- paste(format(as.hexmode(as.integer(x)), width = 2), collapse = "")
@@ -925,6 +927,8 @@ tuple_texts <- function(tuples) {
 # other method keeps `.ml_apply`'s X, y and keywords.
 .ml_apply_any <- function(model, method, ...) {
   meth <- .ml_spec(model$estimator)$methods[[method]]
+  # (thin3-g2: a method answered lazily, the manifest's "iterated": `.ml_windows`)
+  if (!is.null(meth$iterated)) return(.ml_windows(model, meth$iterated, ...))
   if (!is.null(meth$rich)) return(.ml_call_rich(model, method, list(...)))
   .ml_apply_xy(model, method, ...)
 }
@@ -1391,10 +1395,30 @@ is_live <- function(model) {
   .ml_output(model, method, m[[6L]], out, X)
 }
 
-# (thin-g2 audit, OWED: the lazy split over split_window, `.ml_windows`, is undone: the core answers a window's splits
-# FLAT (train, train_ends, test, test_ends), so the iterator yielded those four vectors of each window, not (train,
-# test) pairs, and a split asked by name answered an iterator where it answered the flat list. R's split keeps its
-# whole answer, as at ff270fa293, until the core answers a window's splits as (train, test) pairs.)
+# thin3-g2 (manifest "iterated": LeavePOut.split over split_window; put back after thin2-core, whose split_window
+# answers each window's splits as (train, test) pairs): R's lazy form of the METHOD (the generic, `.ml_apply_any`), an
+# iterator FUNCTION: each call answers the next pair, list(train, test) as `.ml_result_read` reads the core's pair
+# (positions from 1: the state's index base, as every R position output), and NULL past the end; the count read once
+# (`total`), the window method called once per `chunk` pairs as they are asked (nothing cut or shifted here). The
+# method asked by name (`.ml_apply(model, "split", ...)`) keeps its whole answer.
+.ml_windows <- function(model, it, X = NULL, y = NULL, ...) {
+  keywords <- list(...)
+  total <- .ml_apply(model, it$total, X, y, keywords = keywords)
+  n <- as.integer(if (length(total) > 0L) total[[1L]] else 0L)
+  start <- 0L
+  buffer <- list()
+  function() {
+    if (length(buffer) == 0L) {
+      if (start >= n) return(NULL)
+      buffer <<- as.list(.ml_apply(model, it$window, X, keywords = list(start = start, count = it$chunk)))
+      start <<- start + it$chunk
+      if (length(buffer) == 0L) return(NULL)
+    }
+    item <- buffer[[1L]]
+    buffer <<- buffer[-1L]
+    item
+  }
+}
 
 # lane wire-gen2 (C60 "output" "same" / "csr", contract A3.6): a method whose result keeps a sparse X's form, called with
 # the sparse X and its answer kept in a RESULT. The fields: `data` (in X's stored order when the core keeps X's
@@ -1603,12 +1627,7 @@ attribute <- function(model, name) {
     if (answer$form == "param") return(.ml_param_value(.Call(C_ml_get_param, .ml_used_state(model), name), name,
                                                         model$params))
     if (answer$form == "json_of") return(.ml_call_rich(model, answer$method, list()))
-    if (answer$form == "rows") {
-      # lane adapters-thin (K4; open decision 5): a "container_rows" attribute read FLAT (the glue's
-      # ml_attribute_flat), one R list per row of a matrix, else one list of the read, items in their stated types
-      values <- .ml_function_output(.ml_classed(.Call(C_ml_attribute_flat, .state(model), name)))
-      return(.ml_rows_container(values, answer$item_types))
-    }
+    # (thin3-g2: no "rows" form: a "container_rows" attribute is the core's nested RESULT, below)
     if (answer$form == "keyed") {
       # plan `keyed_states`: a STATE attribute keyed by another (SurvivalX fitters_ by causes_): the models read, named
       # by the keys read (R's named list from the two reads)
@@ -1642,21 +1661,9 @@ attribute <- function(model, name) {
   if (name %in% info$positions) .ml_positions(value) else value
 }
 
-# A "container_rows" attribute's flat read as R's lists (open decision 5, the rows of a flat read in Julia and R: kept
-# as today): one list per row of a matrix, else one list of the read, each item in its stated type (cycled). (lane
-# adapters-thin K4: `.ml_contain` for every other container deleted: the core writes the items, rows and CSR.)
-.ml_rows_container <- function(values, item_types) {
-  if (is.null(values)) return(NULL)
-  conv <- list(int = as.integer, float = as.double, bool = as.logical, str = as.character)
-  types <- unlist(item_types)
-  one <- function(seq) {
-    seq <- as.vector(seq)
-    if (length(types) == 0L) return(as.list(seq))
-    lapply(seq_along(seq), function(k) conv[[types[(k - 1L) %% length(types) + 1L]]](seq[[k]]))
-  }
-  if (is.matrix(values)) return(lapply(seq_len(nrow(values)), function(i) one(values[i, ])))
-  one(values)
-}
+# (thin3-g2: `.ml_rows_container`, a "container_rows" attribute's flat read made R lists, is deleted: the core's
+# container_rows RESULT, read by `.ml_result_read`, is the same R value: one unnamed list per row of its items in their
+# stated types, an int item an R integer by the glue's ints flag, as `as.integer` made it. Last at 5b26618883.)
 
 # A "compose" attribute: its fields (Python name -> attribute) read from the fitted state and its params (Python name ->
 # parameter) read from the core, one named list in that order.
@@ -2066,8 +2073,9 @@ print.mojolearn_model <- function(x, ...) {
   if (length(info$lists) > 0L && length(arrays) > 0L) arrays <- .ml_array_lists(arrays, info$lists, info$named)
   # names() of an empty list is NULL; the glue takes a character vector for every count, zero included
   array_keys <- if (length(arrays) == 0L) character(0) else names(arrays)
-  # lane wire-gen (G2): the outputs a template decodes from bytes ("utf8" / "json" / "uint8") come back raw
-  raw <- names(info$texts)[vapply(info$texts, function(t) t %in% c("utf8", "json", "uint8"), logical(1))]
+  # lane wire-gen (G2): an output of bytes ("uint8") comes back raw. (thin3-g2, thin2-core row 32: a "utf8" / "json"
+  # output is the core's one TEXT value, a character string, and a "bool" one BOOL, a logical: read as fields)
+  raw <- names(info$texts)[vapply(info$texts, function(t) identical(t, "uint8"), logical(1))]
   out <- .ml_classed(.Call(C_ml_function_call, id, v$keys, v$kinds, v$numbers, v$integers, v$bits, v$texts, v$tuples,
                            v$handles, array_keys, lapply(arrays, .ml_function_array),
                            if (is.null(raw)) character(0) else as.character(raw),
@@ -2117,8 +2125,8 @@ print.mojolearn_model <- function(x, ...) {
 
 # lane wiring-core (manifest-only forms, layout only): a scalar I64 flag as TRUE / FALSE ("bools"); a handle the call
 # answers ("handles": check_cv's cv, get_scorer's scorer) as the caller's own model when it is the one given, NULL for
-# 0, else a NEW model of the class the core names (the caller owns it); an output of state handles with its families
-# output ("families", K8: kept), the families output then left out.
+# 0, else a NEW model of the class the core names (the caller owns it); an output of state handles the core answers as
+# (family, handle) rows ("state_rows"), a list of models.
 .ml_function_forms <- function(out, info, given) {
   for (k in intersect(names(out), info$bools)) {
     if (!is.null(out[[k]])) out[[k]] <- as.vector(out[[k]])[[1L]] != 0
@@ -2139,22 +2147,18 @@ print.mojolearn_model <- function(x, ...) {
       out[[k]] <- .ml_new_state_model(s, NULL)
     }
   }
-  cut <- character(0)
-  for (k in intersect(names(out), names(info$families))) {
-    # an output of NEW state handles the caller owns, with its families output (cross_validate's estimator): each a
-    # model of the class the core names (adopted: freed by its finalizer; 0 a failed fit, NULL); the families leave
-    hs <- out[[k]]
-    fs <- out[[info$families[[k]]]]
-    cut <- c(cut, info$families[[k]])
-    if (is.null(hs) || is.null(fs)) next
-    hs <- as.vector(hs)
-    fs <- as.vector(fs)
-    out[[k]] <- lapply(seq_along(hs), function(i) {
-      if (hs[[i]] == 0) NULL else .ml_new_state_model(.Call(C_ml_adopt_state, fs[[i]], hs[[i]], ""), NULL)
+  for (k in intersect(names(out), info$state_rows)) {
+    # an output of NEW state handles the caller owns (cross_validate's estimator), answered by the core as rows
+    # (family, handle) (thin2-core rows 16-17): each a model of the class the core names (adopted: freed by its
+    # finalizer; handle 0, a failed fit: NULL). (thin3-g2: the families output and its pairing are gone)
+    rows <- out[[k]]
+    if (is.null(rows)) next
+    if (!is.matrix(rows)) rows <- matrix(as.vector(rows), ncol = 2L, byrow = TRUE)  # (one row read as a vector)
+    out[[k]] <- lapply(seq_len(nrow(rows)), function(i) {
+      if (rows[i, 2L] == 0) NULL else .ml_new_state_model(.Call(C_ml_adopt_state, rows[i, 1L], rows[i, 2L], ""), NULL)
     })
   }
   # (lane adapters-thin K3: the "splits" cut by lengths / ends / offsets is gone: the core cuts, `.ml_function_outputs`)
-  if (length(cut) > 0L) out <- out[setdiff(names(out), cut)]
   out
 }
 

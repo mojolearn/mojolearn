@@ -406,9 +406,10 @@ def rich_literal(m, keyword_arrays=False):
     arr = ["(%s, %s, %s, %s)" % (jl_string(a["name"]), jl_strings(dtypes),
                                  "true" if a["optional"] else "false", "true" if a["variadic"] else "false")
            for a, dtypes in block]
-    outs = ["(%s, :%s, %s, %s, %s)" % (jl_string(o["name"]), o["kind_word"],
-                                       jl_string(o["kind_name"] or o["estimator"] or ""),
-                                       jl_string(o["text"] or ""), "true" if o["when"] else "false")
+    # (thin3-g2, thin2-core row 32: no text form per output: the core answers a "utf8" / "json" output as one TEXT
+    # value and a "bool" one as BOOL in the RESULT)
+    outs = ["(%s, :%s, %s, %s)" % (jl_string(o["name"]), o["kind_word"],
+                                   jl_string(o["kind_name"] or o["estimator"] or ""), "true" if o["when"] else "false")
             for o in listed]
     # (adapters4, difference 3 closed: every alias of an input, plan "input_aliases", as MATLAB's runtime takes them;
     # before, Julia took an input's alias only when it had one)
@@ -423,7 +424,7 @@ def rich_literal(m, keyword_arrays=False):
                                                           for k, v in held_by))
     if unused:
         tail.append(jl_strings(unused))
-    return "_Rich(%s, Tuple{String,Vector{String},Bool,Bool}[%s], %s, Tuple{String,Symbol,String,String,Bool}[%s], :%s, " \
+    return "_Rich(%s, Tuple{String,Vector{String},Bool,Bool}[%s], %s, Tuple{String,Symbol,String,Bool}[%s], :%s, " \
            "%s, Dict{String,String}(%s)%s)" % (
                jl_strings(order), ", ".join(arr), "true" if m["arrays_named"] else "false", ", ".join(outs),
                m["x_dtype"] or "core", "true" if m["ragged"] else "false",
@@ -1032,6 +1033,20 @@ def slot_keywords(e, m):
     return out
 
 
+def iterated_of(e, m):
+    """(window method's Julia name, total method's Julia name, chunk) of a method answered lazily (manifest "iterated":
+    LeavePOut.split over split_window), or None (no "iterated", or its window / total method not offered in Julia: the
+    method keeps its whole answer)."""
+    it = m.get("iterated")
+    if not isinstance(it, dict) or not it.get("window"):
+        return None
+    by_name = {x["name"]: x for x in e["offered_methods"]}
+    window, total = by_name.get(it["window"]), by_name.get(it.get("total"))
+    if window is None or total is None:
+        return None
+    return method_name(window), method_name(total), int(it["chunk"])
+
+
 def method_def(e, m, defs=None):
     """The slot (the method's core words, read once when the package loads) and the method itself: a generic method,
     or, for a method the manifest marks "protocol", Base's protocol function of the estimator's type. `defs` (a list:
@@ -1090,9 +1105,19 @@ def method_def(e, m, defs=None):
         else:
             lines.append("%s(%s, st = nothing) = %s(model, %s, st)" % (base, model, body, slot))
         return lines
-    # (thin-g2 audit, OWED: no lazy form for a manifest "iterated" method: the core answers a window's splits flat, so a
-    # flattened sequence of windows was not (train, test) pairs; src/runtime.jl `_windows` is undone and the method keeps
-    # its whole answer until the core answers a window's splits as pairs)
+    it = iterated_of(e, m)
+    if it is not None:
+        # thin3-g2 (manifest "iterated": {"window", "total", "chunk"}: LeavePOut.split over split_window, as
+        # python_template.py's generator; put back after thin2-core: the window method answers (train, test) pairs):
+        # the public method is Julia's LAZY sequence of the window method's pairs, `chunk` splits per core call, the
+        # count read once (src/runtime.jl `_windows`); the whole answer is never asked
+        window, total, chunk = it
+        lines.append('"""\n    %s(model, X; kwargs...)\n\nLazily: an iterator of (train, test), %d splits read from '
+                     'the core at a time (`%s`); its length is the count (`%s`).\n"""' % (
+                         method_name(m), chunk, window, total))
+        lines.append("%s%s(%s, X = nothing; kwargs...) = _windows(model, X, kwargs, %s, %s, %d)" % (
+            "Base." if m.get("julia_base") else "", method_name(m), model, total, window, chunk))
+        return lines
     if m["rich"]:
         # lane wire-gen (ABI 13): every argument as Julia gives it (Python's positions in order: src/runtime.jl
         # `_call_rich`), the keywords by name
@@ -1249,20 +1274,19 @@ def function_signature(f):
 
 
 def function_finish(f, call):
-    """lane wire-gen (G2): the call wrapped in src/runtime.jl `_function_finish` when the function has text outputs, a
-    "state" output or a result class with parts; else the call itself."""
-    texts = f["text_outputs"]
+    """lane wire-gen (G2): the call wrapped in src/runtime.jl `_function_finish` when the function has a "state" output
+    or a result class with parts; else the call itself. (thin3-g2, thin2-core row 32: text outputs are the core's
+    TEXT / BOOL answers, kept in the RESULT by the slot's `texts`: nothing decoded here.)"""
     states = f["state_outputs"]
     parts = []
     for attribute, fields in f["result_class_parts"]:
         parts.append("%s => Pair{String,String}[%s]" % (jl_string(attribute), ", ".join(
             "%s => %s" % (jl_string(k), jl_string(v)) for k, v in fields)))
-    if not texts and not states and not parts:
+    if not states and not parts:
         return call
-    return "Mojolearn._function_finish(%s; texts = Dict{String,String}(%s), states = Dict{String,String}(%s), " \
+    return "Mojolearn._function_finish(%s; states = Dict{String,String}(%s), " \
            "parts = Pair{String,Vector{Pair{String,String}}}[%s])" % (
-               call, ", ".join("%s => %s" % (jl_string(n), jl_string(t)) for n, t in texts),
-               ", ".join("%s => %s" % (jl_string(n), jl_string(c)) for n, c in states), ", ".join(parts))
+               call, ", ".join("%s => %s" % (jl_string(n), jl_string(c)) for n, c in states), ", ".join(parts))
 
 
 def signature_arrays(f):
@@ -1291,11 +1315,8 @@ def function_slot(f):
     if dst:
         kws.append("dst_of = Dict{String,String}(%s)" % ", ".join("%s => %s" % (jl_string(k), jl_string(v))
                                                                    for k, v in dst))
-    follows = f["follows"]
-    if follows:
-        # adapters3 (wire6 W6-6): an output allocated in its input's dtype when that is float64 (matmul's product)
-        kws.append("follows = Dict{String,String}(%s)" % ", ".join("%s => %s" % (jl_string(k), jl_string(v))
-                                                                    for k, v in follows))
+    # (thin3-g2, thin2-core row 18: no `follows`: the core sets an output's followed dtype,
+    # mojolearn_function_output_dtypes in src/runtime.jl `_function_call`)
     if f["by_key_outputs"]:
         # adapters4 (genfix4 G4-1): an output that is one RESULT field per key (read_h5ad's elements): a Dict
         kws.append("by_key = %s" % jl_strings(f["by_key_outputs"]))
@@ -1310,11 +1331,14 @@ def function_slot(f):
     if f["bool_outputs"]:
         # lane wiring-core (parity-main G14 W3): a scalar I64 flag answered as a Bool (has_fused, is_packed)
         kws.append("bools = %s" % jl_strings(f["bool_outputs"]))
-    families = [o for o in f["outputs"] if o.get("state_family")]
-    if families:
-        # lane wiring-core (G09 W4): an output of state handles with its families output, as models
-        kws.append("families = Dict{String,String}(%s)" % ", ".join(
-            "%s => %s" % (jl_string(o["name"]), jl_string(o["state_family"])) for o in families))
+    if f["text_outputs"]:
+        # thin3-g2 (thin2-core row 32): the text outputs kept in the RESULT (no dst): the core answers each as one TEXT
+        # value ("utf8" / "json" / "json_tuple") or as BOOL ("bool")
+        kws.append("texts = %s" % jl_strings([n for n, _ in f["text_outputs"]]))
+    if f["state_rows_outputs"]:
+        # thin3-g2 (thin2-core rows 16-17, plan `state_rows_outputs`): an output of NEW state handles the core answers
+        # as (family, handle) rows, as models (its families output is no longer in the RESULT)
+        kws.append("state_rows = %s" % jl_strings(f["state_rows_outputs"]))
     handles = [o for o in f["outputs"] if "handle_family" in o]
     if handles:
         # lane wiring-core (G18 W4): the state handle an output answers, as a model (the caller's own when given)

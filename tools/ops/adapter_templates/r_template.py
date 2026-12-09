@@ -473,9 +473,14 @@ def method_data(m):
             json.dumps(m["result_object_class"] if m["result_object_has_class"] else ""))
     # (lane adapters-thin K2: no `split_by`: THE LIST FORM is the core's, MOJOLEARN_CALL_FORM_LIST read nested by
     # R/model.R `.ml_apply`; `.ml_split_outputs` deleted)
-    # (thin-g2 audit, OWED: no "iterated" data: the lazy split over split_window is undone in R/model.R until the core
-    # answers a window's splits as (train, test) pairs; split keeps its whole answer)
-    pos =[q["name"] for q in m.get("params") or [] if q.get("positions")]
+    it = m.get("iterated")
+    if isinstance(it, dict) and it.get("window"):
+        # thin3-g2 (manifest "iterated": LeavePOut.split over split_window; put back after thin2-core, whose window
+        # method answers (train, test) pairs): the generic answers R's lazy form (R/model.R `.ml_windows`: an iterator
+        # function, one window call per `chunk` splits); asked by name the method keeps its whole answer
+        text += ", iterated = list(window = %s, total = %s, chunk = %dL)" % (
+            json.dumps(it["window"]), json.dumps(it["total"]), int(it["chunk"]))
+    pos = [q["name"] for q in m.get("params") or [] if q.get("positions")]
     if pos:
         text += ", position_params = c(%s)" % ", ".join(json.dumps(n) for n in pos)
     rich = rich_data(m)
@@ -899,12 +904,10 @@ def attribute_forms(e):
         elif form == "dict_keys":
             answers.append("%s = list(form = \"dict_keys\", keys = c(%s))" % (
                 json.dumps(a["name"]), ", ".join(json.dumps(k) for k in a["dict_keys"])))
-        elif a["nested"] and a.get("container_rows"):
-            # lane adapters-thin (K4; open decision 5, the rows of a flat read in Julia and R): a "container_rows"
-            # attribute keeps today's answer, a flat read one R list per row (model.R `.ml_rows_container`); every other
-            # container attribute is the core's nested RESULT (MOJOLEARN_PRESENT_RESULT): no entry here
-            answers.append("%s = list(form = \"rows\", item_types = list(%s))" % (
-                json.dumps(a["name"]), ", ".join(json.dumps(t) for t in a.get("item_types") or [])))
+        # (thin3-g2: no "rows" entry: a "container_rows" attribute is the core's nested RESULT too, one R list per row,
+        # the same R value the flat read made for every such attribute (each a rank-2 read: GP's optimizer_runs_); the
+        # flat read, model.R `.ml_rows_container` and the glue's ml_attribute_flat are deleted. Open decision 5 (a
+        # rank-1 read's rows) concerns no attribute of the schema today)
         elif a["keyed_states"]:
             # plan `keyed_states`: a STATE attribute keyed by another (SurvivalX fitters_ by causes_): a named list
             answers.append("%s = list(form = \"keyed\", keys_from = %s)" % (json.dumps(a["name"]),
@@ -1165,10 +1168,10 @@ def function_forms_r(f):
                                           (", given = %s" % json.dumps(o["given_param"])) if o.get("given_param")
                                           else "")
             for o in handles)
-    families = [o for o in f["outputs"] if o.get("state_family")]
-    if families:
-        out += ", families = list(%s)" % ", ".join(
-            "%s = %s" % (json.dumps(o["name"]), json.dumps(o["state_family"])) for o in families)
+    if f["state_rows_outputs"]:
+        # thin3-g2 (thin2-core rows 16-17, plan `state_rows_outputs`): an output of NEW state handles the core answers
+        # as (family, handle) rows (its families output is no longer in the RESULT)
+        out += ", state_rows = c(%s)" % ", ".join(json.dumps(n) for n in f["state_rows_outputs"])
     # lane adapters-thin (K3, plan output "nested" / "sizes_outputs"): the outputs the core answers nested in the
     # RESULT (a cut, a list's items: R/model.R `.ml_result_read` by name) and the sizes outputs the core cuts by and
     # leaves out (never offered). (Deleted: `splits`, the cut by lengths / ends / offsets, `.ml_array_lists` naming.)

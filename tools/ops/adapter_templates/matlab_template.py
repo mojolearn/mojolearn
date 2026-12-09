@@ -668,6 +668,21 @@ def estimator_file(e):
                       "            obj.apply('%s', '%s', key, '%s', value);" % (m["name"], ps[0], ps[1]),
                       "        end"]
             continue
+        it = iterated_of(methods, m)
+        if it is not None:
+            # thin3-g2 (manifest "iterated": {"window", "total", "chunk"}: LeavePOut.split over split_window, as
+            # python_template.py's generator and Julia's / R's lazy split): the method answers a mojolearn.Windows
+            # (hasNext / next: one window call per `chunk` splits, each the core's {train, test}; the count once). The
+            # whole answer stays reachable by name, m.apply('<name>', ...)
+            window, total, chunk = it
+            lines += ["        function w = %s(obj, varargin)" % mname,
+                      "            %%%s  %s Lazily: a mojolearn.Windows of {train, test} (w.hasNext(), w.next()), "
+                      "%d splits read at a time (%s); w.Count from %s; m.apply('%s', ...) answers them all.%s" % (
+                          mname.upper(), method_doc(m), chunk, window, total, m["name"],
+                          core_note(method_source(m), mname, m["name"])),
+                      "            w = mojolearn.Windows(obj, '%s', '%s', %d, varargin);" % (window, total, chunk),
+                      "        end"]
+            continue
         lines += ["        function varargout = %s(obj, varargin)" % mname,
                   "            %%%s  %s%s" % (mname.upper(), method_doc(m), core_note(method_source(m), mname,
                                                                                     m["name"])),
@@ -675,6 +690,19 @@ def estimator_file(e):
                   "        end"]
     lines += ["    end", "end"]
     return "\n".join(lines) + "\n"
+
+
+def iterated_of(methods, m):
+    """(window method's Python name, total method's Python name, chunk) of a method answered lazily (manifest
+    "iterated": LeavePOut.split over split_window), or None (no "iterated", or its window / total method not offered in
+    MATLAB: the method keeps its whole answer). `methods` the class's [(MATLAB name, method)]."""
+    it = m.get("iterated")
+    if not isinstance(it, dict) or not it.get("window"):
+        return None
+    offered = {x["name"] for _, x in methods}
+    if it["window"] not in offered or it.get("total") not in offered:
+        return None
+    return it["window"], it["total"], int(it["chunk"])
 
 
 def call_form(m):
@@ -746,8 +774,8 @@ def method_info(m):
         container += ", 'x_table', true"
     # (lane adapters-thin K2: no 'split_by': THE LIST FORM is the core's (Model.apply_plain reads the list nested); K6:
     # no 'nested': a nested_result RESULT arrives with dotted names. "iterated" (LeavePOut.split over split_window): the
-    # method keeps its whole answer (thin-g2 audit, OWED: the core answers a window's splits flat, train / train_ends /
-    # test / test_ends, so no lazy sequence of (train, test) pairs can be made without cutting here; as in Julia and R)
+    # class's method answers a mojolearn.Windows (class_file, thin3-g2); the method's spec here is its whole answer,
+    # which m.apply keeps)
     return ("struct('call', %s, 'outputs', {%s}, 'param_names', {%s}, 'param_types', {%s}, 'positional', {%s}, "
             "'result_object', {%s}, 'rich', {%s}, 'sparse_out', %s, 'rich_kw', {%s}, "
             "'array_kw', {%s}%s)" % (
@@ -931,10 +959,8 @@ def function_spec(f):
     params = f["public_params"]
     # adapters4 (genfix4 G4-1): an output of one RESULT field per key (a containers.Map: Model.call_function_all)
     by_key = (", 'by_key', {%s}" % m_cellstr(f["by_key_outputs"])) if f["by_key_outputs"] else ""
-    if f["follows"]:
-        # adapters4 (wire6 W6-6): {output; input} pairs, the output allocated as double when its input is double
-        by_key += ", 'follows', {{%s}}" % "; ".join(
-            ", ".join(m_str(x) for x in row) for row in ([o for o, _ in f["follows"]], [i for _, i in f["follows"]]))
+    # (thin3-g2, thin2-core row 18: no 'follows': the core sets an output's followed dtype,
+    # mojolearn_function_output_dtypes in the gateway's function call)
     contained = [o for o in f["outputs"] if output_container(o)]
     if contained:
         # lane forms-b: the outputs Model.function_containers puts into a cell row (K3 (c): a function output's
@@ -950,12 +976,10 @@ def function_spec(f):
     if f["bool_outputs"]:
         # lane forms-b round 2 (plan "bool_outputs"): scalar I64 flags answered as MATLAB's logical
         by_key += ", 'bool_outputs', {%s}" % m_cellstr(f["bool_outputs"])
-    states = [o for o in f["outputs"] if o.get("state_family")]
-    if states:
-        # lane forms-b round 2 ("state_family"): an output of NEW state handles with its families output, answered as
-        # models that own them (the families output then leaves the answer)
-        by_key += ", 'state_names', {%s}, 'state_families', {%s}" % (
-            m_cellstr([o["name"] for o in states]), m_cellstr([o["state_family"] for o in states]))
+    if f["state_rows_outputs"]:
+        # thin3-g2 (thin2-core rows 16-17, plan `state_rows_outputs`): an output of NEW state handles the core answers
+        # as (family, handle) rows, answered as models that own them (its families output is no longer in the RESULT)
+        by_key += ", 'state_rows', {%s}" % m_cellstr(f["state_rows_outputs"])
     handles = [o for o in f["outputs"] if "handle_family" in o]
     if handles:
         # lane forms-b round 2 ("handle_family" + "given_param"): a scalar I64 output that is a state handle, answered

@@ -119,4 +119,73 @@ for (c in xl_cases) {
   writeBin(charToRaw(status), file.path(out_dir, paste0(c$id, ".status")))
   cat("xlang_r:", c$id, if (identical(status, "ok")) "ok" else "FAILED", "\n")
 }
+
+# thin3-g2 (thin2-core item 6, cases.json "digests"): a digest(value) case's value as R holds it, from its tagged
+# literal (cases_generated.R `xl_digests`: each node list(tag = ..., ...)): a dict a NAMED list in the given order (an
+# empty one `named list()`, still a dict for the packer), a list or a tuple an unnamed list (R has one list; the core
+# hashes a list and a tuple alike), a text a character string from its UTF-8 bytes, an int an integer, a float a
+# double, a bool a logical, a none NULL. AN R CHARACTER CANNOT HOLD A NUL BYTE: a text holding one is SKIPPED with its
+# member (the dict entry or the list item), the line "xlang_r: <id> SKIPPED-MEMBER <path>" printed and the path written
+# to <out_dir>/<id>.skipped, one per line (tools/ops/xlang_identity.py accounts for it); the rest is digested.
+xl_skip <- structure(list(), class = "xl_skip")
+xl_value <- function(t, path, skipped) {
+  sub_path <- function(k) if (nzchar(path)) paste0(path, ".", k) else as.character(k)
+  switch(t$tag,
+    dict = , list = , tuple = {
+      out <- list()
+      keys <- character(0)
+      for (i in seq_along(t$items)) {
+        e <- t$items[[i]]
+        key <- if (identical(t$tag, "dict")) e[[1L]] else as.character(i - 1L)
+        v <- xl_value(if (identical(t$tag, "dict")) e[[2L]] else e, sub_path(key), skipped)
+        if (inherits(v, "xl_skip")) next
+        out[length(out) + 1L] <- list(v)  # (list(v): a NULL item stays an item)
+        keys <- c(keys, key)
+      }
+      if (identical(t$tag, "dict")) names(out) <- keys
+      out
+    },
+    text = {
+      if (any(t$bytes == as.raw(0L))) {
+        assign("paths", c(get("paths", envir = skipped), path), envir = skipped)
+        return(xl_skip)
+      }
+      s <- rawToChar(t$bytes)
+      Encoding(s) <- "UTF-8"
+      s
+    },
+    int = as.integer(t$value),
+    float = as.double(t$value),
+    bool = as.logical(t$value),
+    none = NULL,
+    stop("xlang_r: a digest value node of tag ", t$tag))
+}
+
+# digest(value) through the generated R function (one TREE sent; the core writes the structure text and hashes it): its
+# answer is the 64 lower-case hex digits (jsonlite parses the JSON text; without it the quotes are taken off here),
+# written as their ASCII bytes to <out_dir>/<id>.digest.bin.
+xl_digest <- function(d) {
+  skipped <- new.env()
+  assign("paths", character(0), envir = skipped)
+  value <- xl_value(d$value, "", skipped)
+  if (inherits(value, "xl_skip")) stop("xlang_r: ", d$id, ": the whole value is a text holding NUL")
+  paths <- get("paths", envir = skipped)
+  for (p in paths) cat("xlang_r:", d$id, "SKIPPED-MEMBER", p, "\n")
+  if (length(paths) > 0L) writeLines(paths, file.path(out_dir, paste0(d$id, ".skipped")))
+  text <- mojolearn::digest(value)
+  h <- if (is.character(text) && length(text) == 1L) gsub('^"|"$', "", text) else ""
+  if (!grepl("^[0-9a-f]{64}$", h)) stop("xlang_r: ", d$id, ": digest answered ", deparse(text), ", not 64 hex digits")
+  writeBin(charToRaw(h), file.path(out_dir, paste0(d$id, ".digest.bin")))
+  invisible(NULL)
+}
+
+for (d in if (exists("xl_digests")) xl_digests else list()) {
+  status <- tryCatch({
+    xl_digest(d)
+    "ok"
+  }, error = function(e) conditionMessage(e))
+  if (!identical(status, "ok")) failures <- failures + 1L
+  writeBin(charToRaw(status), file.path(out_dir, paste0(d$id, ".status")))
+  cat("xlang_r:", d$id, if (identical(status, "ok")) "ok" else "FAILED", "\n")
+}
 quit(status = if (failures > 0L) 1L else 0L)

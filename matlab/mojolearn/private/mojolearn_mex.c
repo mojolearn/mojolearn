@@ -124,7 +124,8 @@
     X(estimator_class) X(estimator_model_format) X(estimator_set_params) X(estimator_get_param)                         \
     X(estimator_get_param_items) X(estimator_notice) X(function_find) X(function_describe) X(function_output)          \
     X(device_word)                                                                                                      \
-    X(function_outputs) X(function_call) X(result_get) X(result_shape) X(result_count) X(result_name)                  \
+    X(function_outputs) X(function_output_dtypes) X(function_call) X(result_get) X(result_shape) X(result_count)       \
+    X(result_name)                                                                                                      \
     X(result_notice) X(result_free) X(result_form) X(verify_run) X(verify_coverage)                                \
     X(estimator_attribute_shape_n) X(estimator_get_param_times) X(estimator_index_base)
 
@@ -451,9 +452,12 @@ static char *ml_utf8(const mxArray *a, const char *what, size_t *len) {
     size_t n = mxGetNumberOfElements(a);
     if (n > 0 && mxGetM(a) != 1) ml_fail("%s is one row of text", what);
 #ifdef ML_OCTAVE
-    char *s = mxArrayToString(a);
-    if (s == NULL) ml_fail("%s could not be read as text", what);
-    *len = strlen(s);
+    /* thin3-g2: the n bytes as held (Octave's mxChar is char), so a char(0) inside is kept and *len is every byte
+     * (mxArrayToString's strlen cut the text at its first NUL) */
+    char *s = (char *)mxMalloc(n + 1);
+    if (n) memcpy(s, mxGetChars(a), n);
+    s[n] = '\0';
+    *len = n;
     return s;
 #else
     const mxChar *c = mxGetChars(a);
@@ -1408,6 +1412,7 @@ static void ml_tree_node(ml_tree *t, const mxArray *x, const char *key) {  /* dr
         size_t len = 0;
         char *s = ml_utf8(x, key, &len);
         ml_tree_leaf_text(t, j, s, len);
+        mxFree(s);  /* (thin3-g2: copied into the tree's texts) */
         return;
     }
     if (mxIsStruct(x) && mxGetNumberOfElements(x) == 1 && mxGetField(x, 0, "ml_estimator") != NULL) {
@@ -1634,6 +1639,7 @@ static void ml_value_of_given(const mxArray *v, const char *key, const char *typ
                     ml_fail("%s holds a text with a NUL character, which the core cannot read as one value", key);
                 }
                 ml_tree_text(&packed, s, len);
+                mxFree(s);  /* (thin3-g2: copied into the packed texts) */
             }
             out->kinds[i] = MOJOLEARN_VALUE_TREE;
             out->integers[i] = (int64_t)n;
@@ -1976,6 +1982,8 @@ static mxArray *ml_result_field(int64_t result, const char *name) {
         return out;
     }
     if (dtype == MOJOLEARN_DTYPE_U8 || dtype == MOJOLEARN_DTYPE_BOOL) {  /* (BOOL: lane doors-data D1, bool labels) */
+        /* (thin3-g2: kept as stored and reordered here: the core's column-major read of a rank > 2 field takes the four
+         * core reals only, result_store `_result_copy_column_major_nd`, not U8 / BOOL) */
         unsigned char *bytes = (unsigned char *)mxMalloc(count > 0 ? (size_t)count : 1);
         if (count > 0) rc = ml_result_get(result, name, bytes, count, -1, &rows, &cols, &dtype);
         if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
@@ -1989,7 +1997,11 @@ static mxArray *ml_result_field(int64_t result, const char *name) {
     int64_t want = (dtype == MOJOLEARN_DTYPE_F16 || dtype == MOJOLEARN_DTYPE_BF16) ? MOJOLEARN_DTYPE_F32 : dtype;
     mxArray *out = ml_numeric(nd, dims, ml_class(want), mxREAL);
     if (count > 0) {
-        if (ml_direct(want) && rank <= 2) {
+        if (ml_direct(want) && (rank <= 2 || (shape[0] > 1 && count / shape[0] > 1))) {
+            /* thin3-g2 (thin2-core row 37): a rank > 2 field written by the core in COLUMN-MAJOR order straight into
+             * the MATLAB array (it was read row-major and reordered here). The core takes that path only when the
+             * first extent and the rest are both above 1 (result_store.mojo `column_major`: rows > 1 and cols > 1), so a
+             * (1, a, b) field is still reordered below: NEEDS FROM CORE (thin3-g2 RESULT) */
             rc = ml_result_get(result, name, mxGetData(out), count * (int64_t)ml_elem(want),
                                want | MOJOLEARN_LAYOUT_COLUMN_MAJOR, &rows, &cols, &dtype);
         } else {
@@ -2862,28 +2874,28 @@ static mxArray *ml_attribute_value(const char *est, int64_t state, const char *a
 
 /* A container attribute's items (ml_formed's "values") in the class the read gave them before the core wrote the
  * container (thin-g2 audit; Model.m `typed_item` at ff270fa293: an "int" item of an integer read kept the read's
- * integer class, of any other read it was a double; an untyped item was as read): the core writes every int item as an
- * int64 field, so an int64 cell becomes a double for an attribute stored as a float (or bool) and an int32 for one
- * stored as int32. Once per container read, over its few items. */
+ * integer class, of any other read it was a double; an untyped item was as read). thin2-core: the core writes an int
+ * item of an int32 / uint8 read in that class and of an int64 read as int64 (the int32 branch here is deleted, thin3-g2),
+ * but an int item of a FLOAT (or bool) read as int64, where MATLAB gave a double: that int64 cell becomes a double here
+ * until the core states the item's class (AFTER thin3-core: then this function goes). Once per container read, over its
+ * few items. */
 static void ml_items_as_read(mxArray *formed, int64_t attr_dtype) {
     int64_t d = attr_dtype & 255;
-    if (d == MOJOLEARN_DTYPE_I64 || formed == NULL || !mxIsStruct(formed)) return;
+    if (d == MOJOLEARN_DTYPE_I64 || d == MOJOLEARN_DTYPE_I32 || d == MOJOLEARN_DTYPE_U8 || formed == NULL ||
+        !mxIsStruct(formed)) {
+        return;
+    }
     mxArray *values = mxGetField(formed, 0, "values");
     if (values == NULL || !mxIsCell(values)) return;
-    mxClassID to = d == MOJOLEARN_DTYPE_I32 ? mxINT32_CLASS : mxDOUBLE_CLASS;
     size_t n = mxGetNumberOfElements(values);
     for (size_t k = 0; k < n; k++) {  /* the container's items (a handful) */
         mxArray *v = mxGetCell(values, (mwIndex)k);
         if (v == NULL || mxGetClassID(v) != mxINT64_CLASS || mxIsComplex(v)) continue;
         size_t m = mxGetNumberOfElements(v);
-        mxArray *w = mxCreateNumericArray(mxGetNumberOfDimensions(v), mxGetDimensions(v), to, mxREAL);
+        mxArray *w = mxCreateNumericArray(mxGetNumberOfDimensions(v), mxGetDimensions(v), mxDOUBLE_CLASS, mxREAL);
         const int64_t *src = (const int64_t *)mxGetData(v);
         for (size_t i = 0; i < m; i++) {
-            if (to == mxINT32_CLASS) {
-                ((int32_t *)mxGetData(w))[i] = (int32_t)src[i];
-            } else {
-                mxGetPr(w)[i] = (double)src[i];
-            }
+            mxGetPr(w)[i] = (double)src[i];
         }
         mxDestroyArray(v);
         mxSetCell(values, (mwIndex)k, w);
@@ -3551,9 +3563,7 @@ static void cmd_function_call(ML_ARGS) {
     const mxArray *akeys_in = prhs[5], *arrays = prhs[6], *ranks_in = prhs[7];
     /* adapters4 (genfix4 G4-1): an optional 9th argument, the outputs of one RESULT field per key (a cellstr) */
     const mxArray *by_key = nrhs > 8 && mxIsCell(prhs[8]) ? prhs[8] : NULL;
-    /* adapters4 (wire6 W6-6): an optional 10th argument, {output; input} pairs (a 2 x n cell) of an output allocated in
-     * its input's dtype when that is float64 (matmul's product) */
-    const mxArray *follows = nrhs > 9 && mxIsCell(prhs[9]) && mxGetM(prhs[9]) == 2 ? prhs[9] : NULL;
+    /* (thin3-g2: the 10th argument, the followed outputs, is gone: mojolearn_function_output_dtypes below) */
     size_t na = mxIsCell(arrays) ? mxGetNumberOfElements(arrays) : 0;
     if ((na > 0 && (!mxIsCell(akeys_in) || mxGetNumberOfElements(akeys_in) != na)) ||
         (na > 0 && mxGetNumberOfElements(ranks_in) != na)) {
@@ -3598,6 +3608,10 @@ static void cmd_function_call(ML_ARGS) {
     ML_CHECK("function_outputs", ml_function_outputs(id, v.n, v.keys, v.kinds, v.numbers, v.integers, v.texts, v.tuples,
                                                      v.handles, (int64_t)na, akeys, aranks, ashapes, sranks, sshapes,
                                                      sdtypes));
+    /* thin3-g2 (thin2-core row 18): an output whose dtype follows an input array (matmul's product of a float64 `a`)
+     * is set by the core from the arrays' dtype words; one call, at once for a function without one. (Deleted: the
+     * 10th argument's {output; input} pairs and their scan here.) */
+    ML_CHECK("function_output_dtypes", ml_function_output_dtypes(id, (int64_t)na, akeys, adtypes, n_out, sdtypes));
     mxArray *names = mxCreateCellMatrix(1, (mwSize)n_out);
     mxArray *outs = mxCreateCellMatrix(1, (mwSize)n_out);
     void **dsts = (void **)mxMalloc(sizeof(void *) * no);
@@ -3614,14 +3628,6 @@ static void cmd_function_call(ML_ARGS) {
         if (okind[k] != MOJOLEARN_OUTPUT_KIND_ARRAY || sdtypes[k] < 0 || sranks[k] > 2 || sranks[k] < 0 ||
             (sranks[k] > 0 && s[0] < 0) || (sranks[k] > 1 && s[1] < 0) || !ml_direct(sdtypes[k])) {
             continue;  /* kept in the RESULT, read out after the call */
-        }
-        for (size_t j = 0; follows != NULL && j < mxGetN(follows); j++) {
-            /* adapters4 (wire6 W6-6): the product in a's dtype when a is float64 (a scan of the call's few arrays) */
-            if (strcmp(ml_text(mxGetCell(follows, (mwIndex)(2 * j)), "a followed output"), oname[k]) != 0) continue;
-            const char *input = ml_text(mxGetCell(follows, (mwIndex)(2 * j + 1)), "a followed input");
-            for (size_t i = 0; i < na; i++) {
-                if (!strcmp(akeys[i], input) && (adtypes[i] & 255) == MOJOLEARN_DTYPE_F64) sdtypes[k] = MOJOLEARN_DTYPE_F64;
-            }
         }
         mwSize dims[2];
         (void)ml_dims_of(sranks[k], s, dims);

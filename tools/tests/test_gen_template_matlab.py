@@ -267,7 +267,7 @@ def test_round2_function_output_keys():
     out = render(manifest([estimator()], functions=[f]))
     text = out[PKG + "+model_selection/cross_validate.m"] + out[PKG + "+internal/ml_function_spec.m"]
     assert "'bool_outputs', {{'packed'}}" in text
-    assert "'state_names', {{'estimator'}}, 'state_families', {{'estimator_family'}}" in text
+    assert "'state_rows', {{'estimator'}}" in text and "'state_families'" not in text
     assert "'handle_names', {{'splitter'}}, 'handle_families', [37], 'handle_given', {{'cv'}}" in text
     # lane adapters-thin (K3): the cut outputs are read nested (the core cuts; no split marks here)
     assert "'nested_names', {{'indices_train', 'members'}}" in text and "'split_ends'" not in text
