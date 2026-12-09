@@ -356,6 +356,7 @@
         {"name": "labels_", "block": "FAMILY+1", "shape": "[n]", "dtype": "I32", "doc": "Cluster of each training row."},
         {"name": "inertia_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "Sum of squared distances of the training rows to their cluster center."},
         {"name": "tree_nodes_", "block": "FAMILY+3", "shape": "[m,3]", "dtype": "I32", "note": "lane M-XCL (pass 3): the member's tree block, nodes x 3 int32 (x_cluster/xcluster_member.mojo `_export`), the door's view (bindings/member_xcluster_public_door.mojo:284-287)", "doc": "The bisecting tree, root first, one (left, right, label) row per node: an inner node holds its two children's row indices; a leaf has left == -1 and holds its cluster label."},
+        {"name": "tree_centers_", "block": "FAMILY+2", "shape": "[m,d]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): x_cluster/xcluster_member.mojo _BLOCK_TREE_CENTERS, the node centers predict descends the tree by (:1805); hashed by digest_", "doc": "The center of every node of the bisecting tree, in tree_nodes_ order."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in `fit`."}
       ]
     },
@@ -1034,6 +1035,7 @@
         {"name": "weights_", "block": "FAMILY+8", "shape": "[k]", "dtype": "F32", "doc": "Weight of each component."},
         {"name": "means_", "block": "FAMILY+9", "shape": "[k,d]", "dtype": "F32", "doc": "Mean of each component."},
         {"name": "mean_precision_", "block": "FAMILY+14", "shape": "[k]", "dtype": "F32", "note": "lane M-XCL (pass 3): entry block f[6] (x_cluster/xcluster_member.mojo kind 5, FAMILY + 8 + 6), the door's view (bindings/member_xcluster_public_door.mojo:1293)", "doc": "Precision of each component's mean."},
+        {"name": "log_constants_", "block": "FAMILY+16", "shape": "[k]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): entry block f[8] (FAMILY + 8 + 8), the per-component log constants the queries read (x_cluster/xcluster_member.mojo :1389-1391, :1612), made by fit arithmetic; hashed by digest_", "doc": "Each component's log-probability constant."},
         {"name": "mean_prior_", "block": "FAMILY+17", "shape": "[d]", "dtype": "F32", "note": "lane M-XCL (pass 3): entry block f[9] (FAMILY + 8 + 9), the door's view (bindings/member_xcluster_public_door.mojo:1302)", "doc": "Prior on the means (the mean of X when None was given)."},
         {"name": "weight_concentration_prior_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "note": "lane M-XCL (pass 3): SCALARS [lower_bound, n_iter, converged, weight_concentration_prior, mean_precision_prior, degrees_of_freedom_prior] (bindings/member_xcluster_public_door.mojo:1319-1321)", "doc": "Dirichlet concentration of each component's weight used by the fit."},
         {"name": "mean_precision_prior_", "block": "SCALARS", "at": 4, "shape": "scalar", "dtype": "F64", "doc": "Precision prior on the means used by the fit."},

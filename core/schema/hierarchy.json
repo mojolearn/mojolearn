@@ -185,6 +185,7 @@
       "attributes": [
         {"name": "labels_", "block": "FAMILY", "shape": "[n]", "dtype": "I32", "doc": "Cluster of each training row."},
         {"name": "children_", "block": "FAMILY+1", "shape": "[m,2]", "dtype": "I32", "positions": true, "doc": "The merges, one per row."},
+        {"name": "_fit_X", "block": "FAMILY+2", "shape": "[n,d]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): hierarchy/hierarchy_member.mojo _BLOCK_REFS, the reference rows predict compares against (:713); empty when the fit keeps none; hashed by digest_", "doc": "The reference rows predict compares against (empty when none are kept)."},
         {"name": "distances_", "block": "FAMILY+3", "shape": "[m]", "dtype": "F32", "doc": "Merge distances (with `distance_threshold` or `compute_distances`)."},
         {"name": "n_clusters_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of clusters found."},
         {"name": "n_boruvka_rounds_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of Boruvka rounds of the minimum spanning tree."},
