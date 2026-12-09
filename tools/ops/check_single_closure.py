@@ -24,7 +24,8 @@ ROOT_MODULE = "capi/mojolearn_core_capi.mojo"
 #: written into the stage by the build itself (never committed)
 BUILD_GENERATED = ("core.unicode_printable_generated", "core.archive_unicode_names_generated",
                    "tokenizer.impl.unicode_table_generated", "tokenizer.impl.unicode_nfc_generated",
-                   "randstreams.numpy_ziggurat_tables", "transformer.model_catalog_data")
+                   "randstreams.numpy_ziggurat_tables", "transformer.model_catalog_data",
+                   "formats.framework_tables_data")
 
 
 def main():
