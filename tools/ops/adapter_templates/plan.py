@@ -499,6 +499,11 @@ def attribute_answer(a):
 #:     is ONE strided descriptor of rank 3 (no adapter computes MOJOLEARN_X_STEPS); a grid, a dict of arrays and a
 #:     named estimator list are sent as the caller gave them (the core decides the single-dict grid, the counts of a
 #:     delivered dict and the all-or-none names, in its words).
+#:   POSITIONS AND LABELS (Andrew, 2026-12-09, decided items 3, 4; lane thin6-core; core/index_base.mojo): a method
+#:     whose output role is "cluster_labels" answers the core's cluster ids, 0-based, in every language: the role is
+#:     a description only (its docstring words, C++'s method literal), never a reason to add a base. A position (the
+#:     schema's "positions") is written in the state's index base by the C library; "no position" is -1 in every
+#:     language and base. No template or runtime adds 1 to a label or maps -1 to NA / nothing / 0 / NaN.
 #: What stays in an adapter is GLUE: loading, error mapping, descriptors, packing scalars and trees, lifetime, locks,
 #: notices reading, its language's types.
 CORE_CONTAINERS = ("tuple", "list", "csr",
