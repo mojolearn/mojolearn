@@ -4,7 +4,7 @@
 # core/linear_ols_run.mojo and core/linear_tsqr_run.mojo call on the host: the image words and the address
 # operations on HostExec (`xd_address_op[HostExec]`, the executor x_decomp/descriptor_host.mojo uses). Exported
 # by bindings/_mojolearn_x_linear_host.mojo as `x_linear_tsqr_native_api_v1` and published as LINEAR_TABLE_TSQR.
-# Same functions as the decomposition host table, so the same bits; see x_linear/tsqr_descriptor_device.mojo
+# Same functions as the decomposition host table, so the same bits; see x_decomp/tsqr_descriptor_device.mojo (both moved from x_linear/ by split-stack-linalg, 2026-12-08: the linalg stack's tables)
 # for why it moved.
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
