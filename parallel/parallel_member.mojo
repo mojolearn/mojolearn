@@ -81,7 +81,7 @@ from core.member_schema_types import (
     SCHEMA_VALUE_ESTIMATOR, SCHEMA_ESTIMATOR_CLASSIFIER, SCHEMA_ESTIMATOR_REGRESSOR,
 )
 from core.member_schema_cache import schema_estimator_ref, schema_find_cached
-from core.member_state_table import MemberStatePtr, member_state_hold, member_state_unhold
+from core.member_state_table import MemberStatePtr, member_state_hold, member_state_unhold, member_state_find
 from core.member_labels import member_labels_decode_rows, member_labels_decode_columns
 from core.member_convert import member_convert
 from parallel.parallel_plan_run import plan_indices_admit
@@ -138,7 +138,7 @@ comptime PAR_BLOCK_DEVICES = MEMBER_BLOCK_FAMILY + 8
 #: so the core's digest (core/member_digest.mojo) hashes the trees the holder predicts with. One export per read.
 comptime PAR_BLOCK_FOREST = MEMBER_BLOCK_FAMILY + 9
 #: lane rt4r2-rest (2026-12-08): DistributedIVFIndex's `_index_sha256`, the SHA-256 of the source index's five arrays
-#: (computed once by from_index: `_ivf_shard`), MEMBER_U8 1 x 65 (64 hex digits, NUL-ended), by name only, so the
+#: (computed on the first ask and kept: `_ivf_index_sha`, audit2-trees), MEMBER_U8 1 x 65 (64 hex digits, NUL-ended), by name only, so the
 #: core's digest (core/member_digest.mojo) hashes the index content the searches answer from. Refused for other kinds.
 #: FAMILY + 14: PAR_BLOCK_FOREST .. PAR_BLOCK_FOREST + 4 hold FAMILY + 9 .. + 13.
 comptime PAR_BLOCK_INDEX_SHA = MEMBER_BLOCK_FAMILY + 14
@@ -233,9 +233,14 @@ struct ParallelHolder(Movable):
     var k: Int
     var n_probes: Int
     var ivf_words: List[Float64]  # PAR_BLOCK_IVF_WORDS: [n_features, n_neighbors, metric], set by from_index
-    # PAR_BLOCK_INDEX_SHA (lane rt4r2-rest): the source index's SHA-256, 64 hex digits NUL-ended in U8 words, set once
-    # by from_index (empty otherwise); freed with the holder
+    # PAR_BLOCK_INDEX_SHA (lane rt4r2-rest): the source index's SHA-256, 64 hex digits NUL-ended in U8 words; empty
+    # until its first ask (audit2-trees: `_ivf_index_sha`, no longer hashed by every from_index); freed with the holder
     var index_sha: List[UInt64]
+    # the source index that hash is taken from (audit2-trees): its C handle (generation-checked: a freed handle is
+    # never found again) and its fit epoch at from_index, so the first ask hashes the content the parts were built
+    # from, never a refitted index. Not held: the holder keeps no index content (0: none)
+    var sha_source: Int
+    var sha_epoch: Int
 
     def __init__(out self, kind: Int, width: Int, ref_width: Int, var devices: List[Int]):
         self.kind = kind
@@ -266,6 +271,8 @@ struct ParallelHolder(Movable):
         self.n_probes = 0
         self.ivf_words = List[Float64]()
         self.index_sha = List[UInt64]()
+        self.sha_source = 0
+        self.sha_epoch = -1
 
 
 comptime _HolderPtr = MutPointer[ParallelHolder, MutUntrackedOrigin]
@@ -377,6 +384,8 @@ def parallel_member_attach(state: Int, mut record: MemberSchemaRecord, keys: Lis
         plan_indices_admit(holder[].devices)
         par_route_admit(holder[].devices, "DistributedIVFIndex", False)
         _ivf_shard(holder, entry)
+        holder[].sha_source = handle  # audit2-trees: `_index_sha256` is hashed on its first ask (`_ivf_index_sha`)
+        holder[].sha_epoch = entry[].record.fit_epoch
         record.fitted_shape = entry[].record.fitted_shape.copy()
         record.fitted = True
         return
@@ -1066,22 +1075,8 @@ def _ivf_shard(holder: _HolderPtr, entry: MemberStatePtr) raises:
     # once per construction: the three search words origin/main's holder mirrored on the instance
     var words: List[Float64] = [Float64(dim), Float64(holder[].k), Float64(metric)]
     holder[].ivf_words = words^
-    # lane rt4r2-rest (2026-12-08): `_index_sha256` (PAR_BLOCK_INDEX_SHA), once per construction while the five
-    # exported views are in hand (modelled on core/forest_member_run.mojo FM_BLOCK_MODEL_SHA): one SHA-256 over the
-    # arrays the searches answer from, in a fixed order (centers, offsets, indices, norms, list data), each its element
-    # bytes; the global-id map is a function of offsets and indices, so it adds nothing. The holder keeps no index
-    # content, so the core's digest (core/member_digest.mojo) hashes this. Never per search.
-    var hashed: List[MemberMatrix] = [centers, offsets, indices, norms, data]
-    var hash = Sha256()
-    for a in range(len(hashed)):  # driver-loop: over the five index arrays
-        hash.update(hashed[a].data, hashed[a].rows * hashed[a].cols * member_dtype_bytes(hashed[a].dtype))
-    var digest = hash.hexdigest()
-    var nhex = digest.byte_length()
-    holder[].index_sha = List[UInt64](length=nhex // 8 + 1, fill=0)
-    var sha_into = _U8P(unsafe_from_address=Int(holder[].index_sha.unsafe_ptr()))
-    var sha_src = _U8P(unsafe_from_address=Int(digest.unsafe_ptr()))
-    unsafe_memcpy(dest=sha_into, src=sha_src, count=nhex)
-    _ = digest.byte_length()  # keep the digest alive past the read through `sha_src`
+    # `_index_sha256` is no longer hashed here (audit2-trees, 2026-12-09): every from_index paid a serial SHA-256 over
+    # the whole index for a value only a digest / attribute read asks for; `_ivf_index_sha` hashes on the first ask
     holder[].ivf_plan = entry[].plan.copy()
     var parts = ivf_parts_count(len(holder[].devices), n)
     var l1 = n_lists + 1
@@ -1137,6 +1132,48 @@ def _ivf_shard(holder: _HolderPtr, entry: MemberStatePtr) raises:
     except error:
         _ivf_release(holder)
         raise error^
+
+
+def _ivf_index_sha(holder: _HolderPtr) raises:
+    """`_index_sha256` (PAR_BLOCK_INDEX_SHA, lane rt4r2-rest; modelled on core/forest_member_run.mojo
+    FM_BLOCK_MODEL_SHA), computed on its FIRST ask and kept (audit2-trees, 2026-12-09: from_index no longer pays it):
+    one SHA-256 over the source index's arrays the searches answer from, in a fixed order (centers, offsets, indices,
+    norms, list data), each its element bytes; the global-id map is a function of offsets and indices, so it adds
+    nothing. The holder keeps no index content, so the core's digest (core/member_digest.mojo) hashes this.
+    The arrays are the source index's own, read again through its handle: refused in words when that index was freed
+    or refitted since from_index (its content is then not the content the parts were built from; a refitted source is
+    exactly what the digest exists to tell apart). Serial by nature: one SHA-256 stream. Once per holder; never per
+    search."""
+    if len(holder[].index_sha) > 0:
+        return
+    var live = True
+    try:
+        _ = member_state_find(holder[].sha_source)
+    except:
+        live = False
+    if not live:
+        raise Error("ValueError: mojolearn core: DistributedIVFIndex._index_sha256 hashes the source index, which was "
+            + "freed before its first read; read it (or digest_) while the source IVFIndex is live")
+    var entry = member_state_find(holder[].sha_source)
+    if entry[].record.fit_epoch != holder[].sha_epoch:
+        raise Error("ValueError: mojolearn core: DistributedIVFIndex._index_sha256: the source IVFIndex was refitted "
+            + "after from_index, so it no longer holds the content the parts answer from; call from_index again")
+    var hashed: List[MemberMatrix] = [
+        _export_named(entry, _IVF_BLOCK_CENTERS), _export_named(entry, _IVF_BLOCK_OFFSETS),
+        _export_named(entry, _IVF_BLOCK_INDICES), _export_named(entry, _IVF_BLOCK_NORMS),
+        _export_named(entry, _IVF_BLOCK_LIST_DATA),
+    ]
+    var hash = Sha256()
+    for a in range(len(hashed)):  # driver-loop: over the five index arrays (one SHA-256 stream, in order)
+        hash.update(hashed[a].data, hashed[a].rows * hashed[a].cols * member_dtype_bytes(hashed[a].dtype))
+    var digest = hash.hexdigest()
+    var nhex = digest.byte_length()
+    var words = List[UInt64](length=nhex // 8 + 1, fill=0)
+    var sha_into = _U8P(unsafe_from_address=Int(words.unsafe_ptr()))
+    var sha_src = _U8P(unsafe_from_address=Int(digest.unsafe_ptr()))
+    unsafe_memcpy(dest=sha_into, src=sha_src, count=nhex)
+    _ = digest.byte_length()  # keep the digest alive past the read through `sha_src`
+    holder[].index_sha = words^
 
 
 def _ivf_release(holder: _HolderPtr):
@@ -1359,9 +1396,11 @@ def _export(holder: _HolderPtr, call: _CallPtr) raises:
         call[].dst = ask.dst
         return
     if block == PAR_BLOCK_INDEX_SHA:
-        # lane rt4r2-rest: the source index's SHA-256 kept by from_index (a view of the holder's words, no copy)
-        if holder[].kind != PAR_KIND_IVF or len(holder[].index_sha) == 0:
+        # lane rt4r2-rest: the source index's SHA-256, hashed on the first ask and kept (`_ivf_index_sha`, audit2-trees;
+        # a view of the holder's words, no copy)
+        if holder[].kind != PAR_KIND_IVF or holder[].sha_source == 0:
             raise Error("ValueError: mojolearn core: " + _kind_name(holder[].kind) + " has no block " + String(block))
+        _ivf_index_sha(holder)
         call[].dst = MemberMatrix(Int(holder[].index_sha.unsafe_ptr()), 1, 65, MEMBER_U8)
         return
     raise Error("ValueError: mojolearn core: " + _kind_name(holder[].kind) + " has no block " + String(block))
