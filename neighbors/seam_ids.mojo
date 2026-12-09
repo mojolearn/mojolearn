@@ -33,6 +33,8 @@ comptime SEAM_NBR_KNN_SELF_SEARCH_SLOT = 312
 comptime SEAM_NBR_KNN_SELF_SEARCH_RESIDENT = 313
 comptime SEAM_NBR_KNN_SEARCH_DEVICE_RESIDENT = 314
 comptime SEAM_NBR_KNN_SELF_SEARCH_DEVICE_INDICES = 315
+#: the trustworthiness metric's embedded k-NN (neighbors/trust_knn_run.mojo): one whole search per metric call
+comptime SEAM_NBR_TRUST_EMBEDDED_KNN = 316
 
 # ---- x_ann/seam_graph.mojo: one whole approximate k-NN graph build per call
 comptime SEAM_NBR_IVF_GRAPH_ENQUEUE = 320

@@ -26,6 +26,25 @@ from neighbors.ops_entry_host import NEIGHBORS_OPS_HOST_API, neighbors_ops_host_
 from neighbors.ops_entry_device import NEIGHBORS_OPS_DEVICE_API, neighbors_ops_device_v1
 from ivf.ops_entry_host_build import ivf_ops_host_v1
 from ivf.ops_entry_device import ivf_ops_device_v1
+from max.gpu.host import DeviceBuffer, DeviceContext
+from core.identity_trace import IdentityTrace
+from neighbors.seam_ids import (
+    SEAM_NBR_KNN_SEARCH, SEAM_NBR_KNN_SEARCH_SLOT_QUERIES, SEAM_NBR_KNN_SELF_SEARCH_SLOT,
+    SEAM_NBR_KNN_SELF_SEARCH_RESIDENT, SEAM_NBR_KNN_SEARCH_DEVICE_RESIDENT, SEAM_NBR_KNN_SELF_SEARCH_DEVICE_INDICES,
+    SEAM_NBR_TRUST_EMBEDDED_KNN,
+)
+from neighbors.estimator import (
+    knn_search, knn_search_slot_queries, knn_self_search_slot, knn_self_search_resident, knn_search_device_resident,
+    knn_self_search_device_indices,
+)
+from neighbors.trust_knn_run import trust_embedded_knn
+
+comptime _Ctx = MutPointer[DeviceContext, MutUntrackedOrigin]
+comptime _F32Buf = MutPointer[DeviceBuffer[DType.float32], MutUntrackedOrigin]
+comptime _U32Buf = MutPointer[DeviceBuffer[DType.uint32], MutUntrackedOrigin]
+comptime _Trace = MutPointer[IdentityTrace, MutUntrackedOrigin]
+comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+comptime _U32P = MutPointer[UInt32, MutUntrackedOrigin]
 
 
 def _code_of(entry: NativeDescriptorCall) -> Int:
@@ -64,12 +83,86 @@ def _publisher(device: Int) raises -> Int:
     return Int(api[].entries.unsafe_ptr())
 
 
+def _knn_seam(seam: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    """The whole k-NN searches (neighbors/seam_knn.mojo; the layout is its split form's note): the direct call on the
+    caller's context and buffers, read and written in place."""
+    var ctx = _Ctx(unsafe_from_address=split_int(aa, na, 0))
+    if seam == SEAM_NBR_KNN_SEARCH:
+        split_put_result(result, knn_search(
+            ctx[], _F32P(unsafe_from_address=split_int(pp, np, 1)), split_int(pp, np, 2),
+            _F32P(unsafe_from_address=split_int(pp, np, 3)), split_int(pp, np, 4), split_int(pp, np, 5),
+            split_int(pp, np, 6), _F32P(unsafe_from_address=split_int(pp, np, 7)),
+            _U32P(unsafe_from_address=split_int(pp, np, 8)), split_int(pp, np, 9) != 0))
+    elif seam == SEAM_NBR_KNN_SEARCH_SLOT_QUERIES:
+        var index = _F32Buf(unsafe_from_address=split_int(aa, na, 1))
+        var queries = _F32Buf(unsafe_from_address=split_int(aa, na, 2))
+        var arg = _F32P(unsafe_from_address=split_int(aa, na, 3))[]
+        var dist = _F32P(unsafe_from_address=split_int(pp, np, 5))
+        var idx = _U32P(unsafe_from_address=split_int(pp, np, 6))
+        if split_int(pp, np, 7) != 0:
+            split_put_result(result, knn_search_slot_queries(
+                ctx[], index[], split_int(pp, np, 1), queries[], split_int(pp, np, 2), split_int(pp, np, 3),
+                split_int(pp, np, 4), dist, idx, metric=split_int(pp, np, 8), metric_arg=arg))
+        else:
+            split_put_result(result, knn_search_slot_queries(
+                ctx[], index[], split_int(pp, np, 1), queries[], split_int(pp, np, 2), split_int(pp, np, 3),
+                split_int(pp, np, 4), dist, idx))
+    elif seam == SEAM_NBR_KNN_SELF_SEARCH_SLOT:
+        var data = _F32Buf(unsafe_from_address=split_int(aa, na, 1))
+        var arg = _F32P(unsafe_from_address=split_int(aa, na, 2))[]
+        var dist = _F32P(unsafe_from_address=split_int(pp, np, 4))
+        var idx = _U32P(unsafe_from_address=split_int(pp, np, 5))
+        if split_int(pp, np, 6) != 0:
+            split_put_result(result, knn_self_search_slot(
+                ctx[], data[], split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3), dist, idx,
+                metric=split_int(pp, np, 7), metric_arg=arg))
+        else:
+            split_put_result(result, knn_self_search_slot(
+                ctx[], data[], split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3), dist, idx))
+    elif seam == SEAM_NBR_KNN_SELF_SEARCH_RESIDENT:
+        var trace = _Trace(unsafe_from_address=split_int(aa, na, 1))
+        var data = _F32Buf(unsafe_from_address=split_int(aa, na, 2))
+        var out_dist = _F32Buf(unsafe_from_address=split_int(aa, na, 3))
+        var out_idx = _U32Buf(unsafe_from_address=split_int(aa, na, 4))
+        split_put_result(result, knn_self_search_resident(
+            ctx[], trace[], data[], split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3), out_dist[],
+            out_idx[], split_int(pp, np, 4) != 0))
+    elif seam == SEAM_NBR_KNN_SEARCH_DEVICE_RESIDENT:
+        var trace = _Trace(unsafe_from_address=split_int(aa, na, 1))
+        var index = _F32Buf(unsafe_from_address=split_int(aa, na, 2))
+        var queries = _F32Buf(unsafe_from_address=split_int(aa, na, 3))
+        var out_dist = _F32Buf(unsafe_from_address=split_int(aa, na, 4))
+        var out_idx = _U32Buf(unsafe_from_address=split_int(aa, na, 5))
+        split_put_result(result, knn_search_device_resident(
+            ctx[], trace[], index[], split_int(pp, np, 1), queries[], split_int(pp, np, 2), split_int(pp, np, 3),
+            split_int(pp, np, 4), out_dist[], out_idx[], split_int(pp, np, 5) != 0))
+    elif seam == SEAM_NBR_KNN_SELF_SEARCH_DEVICE_INDICES:
+        var found = MutPointer[List[DeviceBuffer[DType.uint32]], MutUntrackedOrigin](
+            unsafe_from_address=split_int(aa, na, 1))
+        found[].append(knn_self_search_device_indices(
+            ctx[], _F32P(unsafe_from_address=split_int(pp, np, 1)), split_int(pp, np, 2), split_int(pp, np, 3),
+            split_int(pp, np, 4)))
+    elif seam == SEAM_NBR_TRUST_EMBEDDED_KNN:
+        var trace = _Trace(unsafe_from_address=split_int(aa, na, 1))
+        var retained = MutPointer[List[DeviceBuffer[DType.uint32]], MutUntrackedOrigin](
+            unsafe_from_address=split_int(aa, na, 2))
+        trust_embedded_knn(
+            ctx[], trace[], retained[], split_int(pp, np, 1) != 0, split_int(pp, np, 2),
+            _F32P(unsafe_from_address=split_int(pp, np, 3)), split_int(pp, np, 4), split_int(pp, np, 5),
+            split_int(pp, np, 6), _F32P(unsafe_from_address=split_int(pp, np, 7)),
+            _U32P(unsafe_from_address=split_int(pp, np, 8)))
+    else:
+        raise split_not_here("nbr", "seam " + String(seam))
+
+
 def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
     var seam = split_int(pp, np, 0)
     if seam == SEAM_NBR_ENTRY:
         split_put_result(result, _entry_code(split_int(pp, np, 1)))
     elif seam == SEAM_NBR_OPS_PUBLISHER:
         split_put_result(result, _publisher(split_int(pp, np, 1)))
+    elif seam >= SEAM_NBR_KNN_SEARCH and seam <= SEAM_NBR_TRUST_EMBEDDED_KNN:
+        _knn_seam(seam, aa, na, pp, np, result)
     else:
         raise split_not_here("nbr", "seam " + String(seam))
 

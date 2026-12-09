@@ -82,11 +82,9 @@ from metrics.checks.pinned_sum import (
     linear_block_id,
     physical_block_count,
 )
-from neighbors.estimator import (
-    knn_search_traced, _knn_search_traced_retaining, _knn_search_plan, _knn_search_on_device_index, DEFAULT_QUERY_TILE,
-)
-from neighbors.impl.multi_gpu import neighbors_device_plan
-from neighbors.impl.detail.knn_brute_force import KNN_METHOD_AUTO, METRIC_FROM_IS_SQRT
+# the embedded k-NN, one whole search per metric call, through the nbr stack's entry (sub-lane split-stack-nbr,
+# 2026-12-08: its statements moved unchanged to neighbors/trust_knn_run.mojo `trust_embedded_knn`)
+from neighbors.seam_knn import seam_trust_embedded_knn
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 
 #: lane fam2-prep-metrics (2026-10-04), IDENTICAL, ON by default: the embedded
@@ -216,27 +214,9 @@ def trustworthiness_rank_sum(
     return r^
 
 
-def _trust_embedded_knn_host(
-    ctx: DeviceContext,
-    mut trace: IdentityTrace,
-    mut retained: List[DeviceBuffer[DType.uint32]],
-    emb_ptr: MutPointer[Float32, MutUntrackedOrigin],
-    n: Int,
-    d: Int,
-    k1: Int,
-    dist_ptr: MutPointer[Float32, MutUntrackedOrigin],
-    idx_ptr: MutPointer[UInt32, MutUntrackedOrigin],
-) raises:
-    """The embedded k-NN over a HOST X_embedded (the search uploads it): the
-    retaining form under IDN_TRUST_DEV (its sorted device indices appended to
-    `retained`), else `knn_search_traced`. Moved unchanged out of
-    `trustworthiness_rank_sum_dx` (lane vdf-xm-wire)."""
-    comptime if IDN_TRUST_DEV:
-        _ = _knn_search_traced_retaining(
-            ctx, trace, retained, True, emb_ptr, n, emb_ptr, n, d, k1, dist_ptr, idx_ptr, True,
-        )
-    else:
-        _ = knn_search_traced(ctx, trace, emb_ptr, n, emb_ptr, n, d, k1, dist_ptr, idx_ptr, True)
+# `_trust_embedded_knn_host` (the host X_embedded's search) and the device-resident branch moved unchanged to
+# neighbors/trust_knn_run.mojo `trust_embedded_knn` (sub-lane split-stack-nbr, 2026-12-08): the whole search on the
+# neighbor stack's side; IDN_TRUST_DEV reaches it as its `retain` argument.
 
 
 def trustworthiness_rank_sum_dx(
@@ -317,24 +297,10 @@ def trustworthiness_rank_sum_dx(
             copy_f32(x_embedded_host.unsafe_ptr(), h_emb.unsafe_ptr(), n * d)
         emb_ptr = h_emb.unsafe_ptr()
     var retained = List[DeviceBuffer[DType.uint32]]()
-    if emb_dev_addr != 0:
-        # a device-resident X_embedded: no host word, no upload (module note above)
-        var dplan = neighbors_device_plan()
-        var plan = _knn_search_plan(
-            dplan, emb_ptr, n, emb_ptr, n, d, k1, True, DEFAULT_QUERY_TILE, KNN_METHOD_AUTO,
-            METRIC_FROM_IS_SQRT, Float32(2.0), queries_on_device=True,
-        )
-        var index = DeviceBuffer[DType.float32](
-            ctx, MutPointer[Float32, MutAnyOrigin](unsafe_from_address=emb_dev_addr), n * d, owning=False
-        )
-        _ = _knn_search_on_device_index(
-            ctx, trace, retained, True, index, n, emb_ptr, n, d, k1, h_dist.unsafe_ptr(), h_idx.unsafe_ptr(),
-            True, plan[2], KNN_METHOD_AUTO, plan[0], Float32(2.0), plan[1], plan[3], dplan,
-            self_queries=True,
-        )
-        _ = index^  # not owning: the slot stays with its store
-    else:
-        _trust_embedded_knn_host(ctx, trace, retained, emb_ptr, n, d, k1, h_dist.unsafe_ptr(), h_idx.unsafe_ptr())
+    # a device-resident X_embedded (emb_dev_addr not 0: no host word, no upload; module note above), else the host
+    # X_embedded's search (the retaining form under IDN_TRUST_DEV): one whole search, neighbors/trust_knn_run.mojo
+    seam_trust_embedded_knn(ctx, trace, retained, IDN_TRUST_DEV, emb_dev_addr, emb_ptr, n, d, k1,
+                            h_dist.unsafe_ptr(), h_idx.unsafe_ptr())
     var out_idx = List[UInt32]()
     var build_idx = True
     comptime if IDN_TRUST_DEV:
