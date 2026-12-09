@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 15,
-  "schema_hash": 51096743576693855,
+  "schema_hash": 1088137385742304702,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -23365,11 +23365,11 @@
         },
         {
           "name": "class_weight",
-          "value": "str|dict|None",
+          "value": "str|dict|list|None",
           "default": null,
           "keyword_only": true,
           "stage": "fit_data",
-          "doc": "Per-class weights, multiplied into sample_weight.",
+          "doc": "Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together).",
           "choices": [
             "balanced"
           ]
@@ -23980,7 +23980,7 @@
             {
               "name": "y",
               "dtype": "F32",
-              "shape": "[n]",
+              "shape": "[n,t]",
               "optional": false,
               "class_codes": false,
               "labels": false
@@ -24023,7 +24023,7 @@
           "output": {
             "form": "rows",
             "dtype": "F32",
-            "shape": "[n]",
+            "shape": "[n,t]",
             "role": "values"
           },
           "positional": [
@@ -24046,7 +24046,7 @@
             {
               "name": "y",
               "dtype": "F32",
-              "shape": "[n]",
+              "shape": "[n,t]",
               "optional": false,
               "class_codes": false,
               "labels": false
@@ -30148,11 +30148,11 @@
         },
         {
           "name": "class_weight",
-          "value": "str|dict|None",
+          "value": "str|dict|list|None",
           "default": null,
           "keyword_only": true,
           "stage": "construct",
-          "doc": "Per-class weights.",
+          "doc": "Per-class weights; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together).",
           "choices": [
             "balanced"
           ]
@@ -30601,7 +30601,7 @@
           "shape": "[n,c]",
           "rank": 2,
           "dtype": "F64",
-          "doc": "Out-of-bag class probabilities, `(n_samples, n_classes)` float64; present when `oob_score=True`."
+          "doc": "Out-of-bag class probabilities, `(n_samples, n_classes)` float64 (for a fit on a 2-D `y` of binary outputs, `(n_samples, 2 * n_outputs)`: scikit-learn's `(n_samples, 2, n_outputs)` array in C order); present when `oob_score=True`."
         }
       ],
       "modules": [
@@ -30870,7 +30870,7 @@
             {
               "name": "y",
               "dtype": "F32",
-              "shape": "[n]",
+              "shape": "[n,t]",
               "optional": false,
               "class_codes": false,
               "labels": false
@@ -30923,7 +30923,7 @@
           "output": {
             "form": "rows",
             "dtype": "F32",
-            "shape": "[n]",
+            "shape": "[n,t]",
             "role": "values"
           },
           "positional": [
@@ -30946,7 +30946,7 @@
             {
               "name": "y",
               "dtype": "F32",
-              "shape": "[n]",
+              "shape": "[n,t]",
               "optional": false,
               "class_codes": false,
               "labels": false
@@ -31154,10 +31154,10 @@
         },
         {
           "name": "oob_prediction_",
-          "shape": "[n]",
-          "rank": 1,
+          "shape": "[n,t]",
+          "rank": 2,
           "dtype": "F64",
-          "doc": "Out-of-bag predictions, float64; present when `oob_score=True`."
+          "doc": "Out-of-bag predictions, float64, one column per target of a 2-D `y`; present when `oob_score=True`."
         }
       ],
       "modules": [
@@ -155088,11 +155088,11 @@
         },
         {
           "name": "class_weight",
-          "value": "str|dict|None",
+          "value": "str|dict|list|None",
           "default": null,
           "keyword_only": true,
           "stage": "fit_xy",
-          "doc": "Per-class weights, multiplied into sample_weight.",
+          "doc": "Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together).",
           "choices": [
             "balanced"
           ]
@@ -155727,7 +155727,7 @@
             {
               "name": "y",
               "dtype": "F32",
-              "shape": "[n]",
+              "shape": "[n,t]",
               "optional": false,
               "class_codes": false,
               "labels": false
@@ -155770,7 +155770,7 @@
           "output": {
             "form": "rows",
             "dtype": "F32",
-            "shape": "[n]",
+            "shape": "[n,t]",
             "role": "values"
           },
           "positional": [
@@ -155793,7 +155793,7 @@
             {
               "name": "y",
               "dtype": "F32",
-              "shape": "[n]",
+              "shape": "[n,t]",
               "optional": false,
               "class_codes": false,
               "labels": false

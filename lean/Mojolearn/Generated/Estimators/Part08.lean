@@ -2804,7 +2804,7 @@ structure Params where
   maxLeafNodes : Arg := .unset
   /-- A node is split only if the split decreases impurity by at least this much. Default: `0.0`. -/
   minImpurityDecrease : Arg := .unset
-  /-- Per-class weights, multiplied into sample_weight. One of: "balanced". Default: `none`. -/
+  /-- Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). One of: "balanced". Default: `none`. -/
   classWeight : Arg := .unset
   /-- Only 0.0 is accepted; cost-complexity pruning is not implemented. Default: `0.0`. -/
   ccpAlpha : Arg := .unset

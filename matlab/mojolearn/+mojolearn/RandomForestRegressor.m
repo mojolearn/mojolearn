@@ -47,7 +47,7 @@ classdef RandomForestRegressor < mojolearn.Model
         n_features_in_  % Number of features seen in `fit`.
         feature_importances_  % Impurity importances, float32; present when `fit` was called with `feature_importances=True`.
         oob_score_  % Out-of-bag score; present when `oob_score=True`.
-        oob_prediction_  % Out-of-bag predictions, float64; present when `oob_score=True`.
+        oob_prediction_  % Out-of-bag predictions, float64, one column per target of a 2-D `y`; present when `oob_score=True`.
     end
 
     methods

@@ -215,7 +215,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 51096743576693855LL;
+inline constexpr std::int64_t schema_hash = 1088137385742304702LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -8024,7 +8024,7 @@ public:
         std::optional<Value> verbose;
         /// bool, default False: Only False is accepted; there is no incremental fit.
         std::optional<Value> warm_start;
-        /// str or dict or None, default None: Per-class weights, multiplied into sample_weight.
+        /// str or dict or list of numbers or None, default None: Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together).
         std::optional<Value> class_weight;
         /// float, default 0.0: Only 0.0 is accepted; cost-complexity pruning is not implemented.
         std::optional<Value> ccp_alpha;
@@ -8281,7 +8281,7 @@ public:
     }
 
     /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
-    /// predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    /// predict(X): F32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
         return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
@@ -10172,7 +10172,7 @@ public:
         std::optional<Value> verbose;
         /// bool, default False: Only False is accepted; there is no incremental fit.
         std::optional<Value> warm_start;
-        /// str or dict or None, default None: Per-class weights.
+        /// str or dict or list of numbers or None, default None: Per-class weights; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together).
         std::optional<Value> class_weight;
         /// float, default 0.0: Only 0.0 is accepted; cost-complexity pruning is not implemented.
         std::optional<Value> ccp_alpha;
@@ -10364,7 +10364,7 @@ public:
     /// oob_score_: Out-of-bag score; present when `oob_score=True`.
     double oob_score_() { return scalar_attribute("oob_score_"); }
 
-    /// oob_decision_function_: Out-of-bag class probabilities, `(n_samples, n_classes)` float64; present when `oob_score=True`.
+    /// oob_decision_function_: Out-of-bag class probabilities, `(n_samples, n_classes)` float64 (for a fit on a 2-D `y` of binary outputs, `(n_samples, 2 * n_outputs)`: scikit-learn's `(n_samples, 2, n_outputs)` array in C order); present when `oob_score=True`.
     template <class T = double>
     Matrix<T> oob_decision_function_() { return attribute<T>("oob_decision_function_"); }
 };
@@ -10481,7 +10481,7 @@ public:
     }
 
     /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
-    /// predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    /// predict(X): F32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
         return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
@@ -10559,7 +10559,7 @@ public:
     /// oob_score_: Out-of-bag score; present when `oob_score=True`.
     double oob_score_() { return scalar_attribute("oob_score_"); }
 
-    /// oob_prediction_: Out-of-bag predictions, float64; present when `oob_score=True`.
+    /// oob_prediction_: Out-of-bag predictions, float64, one column per target of a 2-D `y`; present when `oob_score=True`.
     template <class T = double>
     Matrix<T> oob_prediction_() { return attribute<T>("oob_prediction_"); }
 };
@@ -41356,7 +41356,7 @@ public:
         std::optional<Value> max_leaf_nodes;
         /// float, default 0.0: A node is split only if the split decreases impurity by at least this much.
         std::optional<Value> min_impurity_decrease;
-        /// str or dict or None, default None: Per-class weights, multiplied into sample_weight.
+        /// str or dict or list of numbers or None, default None: Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together).
         std::optional<Value> class_weight;
         /// float, default 0.0: Only 0.0 is accepted; cost-complexity pruning is not implemented.
         std::optional<Value> ccp_alpha;
@@ -41629,7 +41629,7 @@ public:
     }
 
     /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
-    /// predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    /// predict(X): F32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
         return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);

@@ -15,7 +15,7 @@
 
 namespace conformance {
 
-inline constexpr std::int64_t schema_hash = 51096743576693855LL;
+inline constexpr std::int64_t schema_hash = 1088137385742304702LL;
 
 struct Fixture {
     const char *name;
@@ -335,7 +335,7 @@ inline std::vector<Case> cases() {
                        mojolearn::Keywords{}});
     out.push_back(Case{"ExtraTreesRegressor", &fixtures[0], mojolearn::Keywords{{"n_estimators", mojolearn::Value(std::int64_t(4LL))}},
                        true, "device", mojolearn::Value(true), "construct", "ValueError: device must be 'gpu', 'cpu' or None, got True",
-                       "TypeError: ExtraTreesRegressor.fit() got an unexpected keyword argument 'bogus'", false, 0LL, true, FitY::targets,
+                       "TypeError: ExtraTreesRegressor.fit() got an unexpected keyword argument 'bogus'", false, 2LL, true, FitY::targets,
                        Served::served, Served::absent,
                        true, ColumnCase{"device", "construct", "gpu", "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"}, ColumnCase{"device", "construct", "cpu", "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"},
                        true, ColumnCase{"numeric_mode", "fit_xy", "identical", "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"}, FitForm::xy, false, false,
@@ -454,7 +454,7 @@ inline std::vector<Case> cases() {
                        mojolearn::Keywords{}});
     out.push_back(Case{"RandomForestRegressor", &fixtures[0], mojolearn::Keywords{{"n_estimators", mojolearn::Value(std::int64_t(4LL))}},
                        true, "device", mojolearn::Value(true), "construct", "ValueError: device must be 'gpu', 'cpu' or None, got True",
-                       "TypeError: RandomForestRegressor.fit() got an unexpected keyword argument 'bogus'", false, 0LL, true, FitY::targets,
+                       "TypeError: RandomForestRegressor.fit() got an unexpected keyword argument 'bogus'", false, 2LL, true, FitY::targets,
                        Served::served, Served::absent,
                        true, ColumnCase{"device", "construct", "gpu", "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"}, ColumnCase{"device", "construct", "cpu", "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"},
                        true, ColumnCase{"numeric_mode", "fit_xy", "identical", "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"}, FitForm::xy, false, false,
@@ -1231,7 +1231,7 @@ inline std::vector<Case> cases() {
                        mojolearn::Keywords{}});
     out.push_back(Case{"DecisionTreeRegressor", &fixtures[0], mojolearn::Keywords{},
                        true, "device", mojolearn::Value(true), "construct", "ValueError: device must be 'gpu', 'cpu' or None, got True",
-                       "TypeError: DecisionTreeRegressor.fit() got an unexpected keyword argument 'bogus'", false, 0LL, true, FitY::targets,
+                       "TypeError: DecisionTreeRegressor.fit() got an unexpected keyword argument 'bogus'", false, 2LL, true, FitY::targets,
                        Served::served, Served::absent,
                        true, ColumnCase{"device", "construct", "gpu", "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"}, ColumnCase{"device", "construct", "cpu", "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"},
                        true, ColumnCase{"numeric_mode", "fit_xy", "identical", "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"}, FitForm::xy, false, false,

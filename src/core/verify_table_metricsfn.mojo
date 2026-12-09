@@ -81,6 +81,19 @@ def _dict_value(keys: List[String], numbers: List[Float64], texts: List[String])
     return d^
 
 
+def _tree_value(exact: List[Int64], numbers: List[Float64], texts: List[String]) -> SchemaValue:
+    """A TREE value as the C library decodes MOJOLEARN_VALUE_TREE (core/member_param_tree.mojo): its n nodes
+    pre-order, `exact` 2n words (kind | children << 8, then an INT's value), `numbers` and `texts` n each."""
+    var t = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    t.kind = 16
+    t.exact = exact.copy()
+    t.numbers = numbers.copy()
+    t.texts = texts.copy()
+    t.integer = Int64(len(numbers))
+    t.number = Float64(len(numbers))
+    return t^
+
+
 def _lane_0() raises -> VerifyLane:
     var lane = VerifyLane(String("host_predict"), VERIFY_KIND_FUNCTION, String(""), False)
     var make_0 = VerifyMake(String("RandomForestRegressor"))

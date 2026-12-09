@@ -16,7 +16,7 @@ classdef DecisionTreeClassifier < mojolearn.Model
 %     random_state: Seed for the random draws; None means seed 0 (int|None, default null).
 %     max_leaf_nodes: Grow best-first to at most this many leaves; supported only with splitter='random' (int|None, default null).
 %     min_impurity_decrease: A node is split only if the split decreases impurity by at least this much (float, default 0.0).
-%     class_weight: Per-class weights, multiplied into sample_weight (str|dict|None, default null).
+%     class_weight: Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together) (str|dict|list|None, default null).
 %     ccp_alpha: Only 0.0 is accepted; cost-complexity pruning is not implemented (float, default 0.0).
 %     monotonic_cst: Only None is accepted (None, default null).
 %     n_bins: Number of quantile bins per feature used for the split search (int, default 128).

@@ -21,7 +21,7 @@ classdef RandomForestClassifier < mojolearn.Model
 %     random_state: Seed; None means 0 (int|None, default null).
 %     verbose: Only 0 is accepted (int, default 0).
 %     warm_start: Only False is accepted; there is no incremental fit (bool, default false).
-%     class_weight: Per-class weights (str|dict|None, default null).
+%     class_weight: Per-class weights; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together) (str|dict|list|None, default null).
 %     ccp_alpha: Only 0.0 is accepted; cost-complexity pruning is not implemented (float, default 0.0).
 %     max_samples: Fraction of rows drawn per tree, in (0, 1] (float|None, default null).
 %     monotonic_cst: Only None is accepted (None, default null).
@@ -51,7 +51,7 @@ classdef RandomForestClassifier < mojolearn.Model
         classes_  % Class labels in sorted order (numbers by value, strings by code point).
         n_classes_per_output_  % The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`).
         oob_score_  % Out-of-bag score; present when `oob_score=True`.
-        oob_decision_function_  % Out-of-bag class probabilities, `(n_samples, n_classes)` float64; present when `oob_score=True`.
+        oob_decision_function_  % Out-of-bag class probabilities, `(n_samples, n_classes)` float64 (for a fit on a 2-D `y` of binary outputs, `(n_samples, 2 * n_outputs)`: scikit-learn's `(n_samples, 2, n_outputs)` array in C order); present when `oob_score=True`.
     end
 
     methods

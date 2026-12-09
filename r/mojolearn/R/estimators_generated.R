@@ -741,7 +741,7 @@
 # LEFT: KNNImputer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "51096743576693855"
+.ml_schema_hash <- "1088137385742304702"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, fold_pairs = 17L)
@@ -1191,7 +1191,7 @@
     attributes = c("n_features_in_", "n_outputs_", "n_trees_", "n_iterations_", "n_classes_", "objective_", "format_", "feature_names", "classes_"),
     model_file = FALSE),
   ExtraTreesClassifier = list(r_class = "mojolearn_extra_trees_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "EXTRA_TREES",
-    values = c(n_estimators = "int", criterion = "str", max_depth = "int|None", min_samples_split = "int", min_samples_leaf = "int", min_weight_fraction_leaf = "float", max_features = "str|int|float|None", max_leaf_nodes = "int|None", min_impurity_decrease = "float", bootstrap = "bool", oob_score = "bool", n_jobs = "None", random_state = "int|None", verbose = "int", warm_start = "bool", class_weight = "str|dict|None", ccp_alpha = "float", max_samples = "int|float|None", monotonic_cst = "None", device = "str|None", inference_engine = "str", numeric_mode = "str|None"),
+    values = c(n_estimators = "int", criterion = "str", max_depth = "int|None", min_samples_split = "int", min_samples_leaf = "int", min_weight_fraction_leaf = "float", max_features = "str|int|float|None", max_leaf_nodes = "int|None", min_impurity_decrease = "float", bootstrap = "bool", oob_score = "bool", n_jobs = "None", random_state = "int|None", verbose = "int", warm_start = "bool", class_weight = "str|dict|list|None", ccp_alpha = "float", max_samples = "int|float|None", monotonic_cst = "None", device = "str|None", inference_engine = "str", numeric_mode = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL), apply = list(output = "rows", shape = "[n,t]", query = 76L), staged_predict = list(output = "rows", shape = "[n,t*o]", query = 77L), predict_with_leaves = list(output = "rows", shape = "[n,o]", query = 78L, call = "result", outputs = c("prediction", "leaves"))),
     attributes = c("_offsets", "_colid", "_quesval", "_left_child", "_leaves", "n_features_in_", "fit_loop_", "inference_engine_", "n_classes_", "classes_"),
     positions = c("apply", "leaves"),
@@ -1199,7 +1199,7 @@
     answers = list("fit_loop_" = list(form = "container", container = "tuple", item_types = list("int", "float"), rows = FALSE), "classes_" = list(form = "container", container = "list", item_types = list(), rows = FALSE))),
   ExtraTreesRegressor = list(r_class = "mojolearn_extra_trees_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "EXTRA_TREES",
     values = c(n_estimators = "int", criterion = "str", max_depth = "int|None", min_samples_split = "int", min_samples_leaf = "int", min_weight_fraction_leaf = "float", max_features = "str|int|float|None", max_leaf_nodes = "int|None", min_impurity_decrease = "float", bootstrap = "bool", oob_score = "bool", n_jobs = "None", random_state = "int|None", verbose = "int", warm_start = "bool", ccp_alpha = "float", max_samples = "int|float|None", monotonic_cst = "None", device = "str|None", inference_engine = "str", numeric_mode = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL), apply = list(output = "rows", shape = "[n,t]", query = 76L), staged_predict = list(output = "rows", shape = "[n,t*o]", query = 77L), predict_with_leaves = list(output = "rows", shape = "[n,o]", query = 78L, call = "result", outputs = c("prediction", "leaves"))),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n,t]"), score = list(output = "scalar", shape = NULL), apply = list(output = "rows", shape = "[n,t]", query = 76L), staged_predict = list(output = "rows", shape = "[n,t*o]", query = 77L), predict_with_leaves = list(output = "rows", shape = "[n,o]", query = 78L, call = "result", outputs = c("prediction", "leaves"))),
     attributes = c("_offsets", "_colid", "_quesval", "_left_child", "_leaves", "n_features_in_", "fit_loop_", "inference_engine_"),
     positions = c("apply", "leaves"),
     model_file = TRUE,
@@ -1305,7 +1305,7 @@
     attributes = c("d_", "order_", "ic_", "models_state_", "models"),
     model_file = FALSE),
   RandomForestClassifier = list(r_class = "mojolearn_random_forest_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "FOREST",
-    values = c(n_estimators = "int", criterion = "str", max_depth = "int|None", min_samples_split = "int", min_samples_leaf = "int", min_weight_fraction_leaf = "float", max_features = "str|int|float|None", max_leaf_nodes = "None", min_impurity_decrease = "float", bootstrap = "bool", oob_score = "bool", n_jobs = "None", random_state = "int|None", verbose = "int", warm_start = "bool", class_weight = "str|dict|None", ccp_alpha = "float", max_samples = "float|None", monotonic_cst = "None", max_leaves = "int", n_bins = "int", n_streams = "int", max_batch_size = "int", device = "str|None", inference_engine = "str", numeric_mode = "str|None"),
+    values = c(n_estimators = "int", criterion = "str", max_depth = "int|None", min_samples_split = "int", min_samples_leaf = "int", min_weight_fraction_leaf = "float", max_features = "str|int|float|None", max_leaf_nodes = "None", min_impurity_decrease = "float", bootstrap = "bool", oob_score = "bool", n_jobs = "None", random_state = "int|None", verbose = "int", warm_start = "bool", class_weight = "str|dict|list|None", ccp_alpha = "float", max_samples = "float|None", monotonic_cst = "None", max_leaves = "int", n_bins = "int", n_streams = "int", max_batch_size = "int", device = "str|None", inference_engine = "str", numeric_mode = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL, params = c(feature_importances = "bool")), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]", split_by = "n_classes_per_output_"), score = list(output = "scalar", shape = NULL), apply = list(output = "rows", shape = "[n,t]", query = 76L), staged_predict = list(output = "rows", shape = "[n,t*o]", query = 77L), predict_with_leaves = list(output = "rows", shape = "[n,o]", query = 78L, call = "result", outputs = c("prediction", "leaves"))),
     attributes = c("_offsets", "_colid", "_quesval", "_left_child", "_leaves", "fit_loop_", "inference_engine_", "n_features_in_", "feature_importances_", "n_classes_", "classes_", "n_classes_per_output_", "oob_score_", "oob_decision_function_"),
     positions = c("apply", "leaves"),
@@ -1313,7 +1313,7 @@
     answers = list("fit_loop_" = list(form = "container", container = "tuple", item_types = list("int", "float"), rows = FALSE))),
   RandomForestRegressor = list(r_class = "mojolearn_random_forest_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "FOREST",
     values = c(n_estimators = "int", criterion = "str", max_depth = "int|None", min_samples_split = "int", min_samples_leaf = "int", min_weight_fraction_leaf = "float", max_features = "str|int|float|None", max_leaf_nodes = "None", min_impurity_decrease = "float", bootstrap = "bool", oob_score = "bool", n_jobs = "None", random_state = "int|None", verbose = "int", warm_start = "bool", ccp_alpha = "float", max_samples = "float|None", monotonic_cst = "None", max_leaves = "int", n_bins = "int", n_streams = "int", max_batch_size = "int", device = "str|None", inference_engine = "str", numeric_mode = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL, params = c(feature_importances = "bool")), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL), apply = list(output = "rows", shape = "[n,t]", query = 76L), staged_predict = list(output = "rows", shape = "[n,t*o]", query = 77L), predict_with_leaves = list(output = "rows", shape = "[n,o]", query = 78L, call = "result", outputs = c("prediction", "leaves"))),
+    methods = list(fit = list(output = "self", shape = NULL, params = c(feature_importances = "bool")), predict = list(output = "rows", shape = "[n,t]"), score = list(output = "scalar", shape = NULL), apply = list(output = "rows", shape = "[n,t]", query = 76L), staged_predict = list(output = "rows", shape = "[n,t*o]", query = 77L), predict_with_leaves = list(output = "rows", shape = "[n,o]", query = 78L, call = "result", outputs = c("prediction", "leaves"))),
     attributes = c("_offsets", "_colid", "_quesval", "_left_child", "_leaves", "fit_loop_", "inference_engine_", "n_features_in_", "feature_importances_", "oob_score_", "oob_prediction_"),
     positions = c("apply", "leaves"),
     model_file = TRUE,
@@ -2846,7 +2846,7 @@
     attributes = c("unique_times_", "_offsets", "_colid", "_quesval", "_left", "_curves", "n_features_in_"),
     model_file = FALSE),
   DecisionTreeClassifier = list(r_class = "mojolearn_decision_tree_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "TREE",
-    values = c(criterion = "str", splitter = "str", max_depth = "int|None", min_samples_split = "int", min_samples_leaf = "int", min_weight_fraction_leaf = "float", max_features = "str|int|float|None", random_state = "int|None", max_leaf_nodes = "int|None", min_impurity_decrease = "float", class_weight = "str|dict|None", ccp_alpha = "float", monotonic_cst = "None", n_bins = "int", device = "str|None", inference_engine = "str", numeric_mode = "str|None"),
+    values = c(criterion = "str", splitter = "str", max_depth = "int|None", min_samples_split = "int", min_samples_leaf = "int", min_weight_fraction_leaf = "float", max_features = "str|int|float|None", random_state = "int|None", max_leaf_nodes = "int|None", min_impurity_decrease = "float", class_weight = "str|dict|list|None", ccp_alpha = "float", monotonic_cst = "None", n_bins = "int", device = "str|None", inference_engine = "str", numeric_mode = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]", split_by = "n_classes_per_output_"), score = list(output = "scalar", shape = NULL), apply = list(output = "rows", shape = "[n,t]", query = 76L), staged_predict = list(output = "rows", shape = "[n,t*o]", query = 77L), predict_with_leaves = list(output = "rows", shape = "[n,o]", query = 78L, call = "result", outputs = c("prediction", "leaves")), get_depth = list(output = "scalar", shape = NULL, query = 79L), get_n_leaves = list(output = "scalar", shape = NULL, query = 80L)),
     attributes = c("_offsets", "_colid", "_quesval", "_left_child", "_leaves", "n_features_in_", "n_classes_", "classes_", "n_classes_per_output_", "fit_loop_", "inference_engine_", "feature_importances_", "oob_score_", "oob_decision_function_"),
     positions = c("apply", "leaves"),
@@ -2854,7 +2854,7 @@
     answers = list("fit_loop_" = list(form = "container", container = "tuple", item_types = list("int", "float"), rows = FALSE))),
   DecisionTreeRegressor = list(r_class = "mojolearn_decision_tree_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "TREE",
     values = c(criterion = "str", splitter = "str", max_depth = "int|None", min_samples_split = "int", min_samples_leaf = "int", min_weight_fraction_leaf = "float", max_features = "str|int|float|None", random_state = "int|None", max_leaf_nodes = "int|None", min_impurity_decrease = "float", ccp_alpha = "float", monotonic_cst = "None", n_bins = "int|None", device = "str|None", inference_engine = "str", numeric_mode = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL), apply = list(output = "rows", shape = "[n,t]", query = 76L), staged_predict = list(output = "rows", shape = "[n,t*o]", query = 77L), predict_with_leaves = list(output = "rows", shape = "[n,o]", query = 78L, call = "result", outputs = c("prediction", "leaves")), get_depth = list(output = "scalar", shape = NULL, query = 79L), get_n_leaves = list(output = "scalar", shape = NULL, query = 80L)),
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n,t]"), score = list(output = "scalar", shape = NULL), apply = list(output = "rows", shape = "[n,t]", query = 76L), staged_predict = list(output = "rows", shape = "[n,t*o]", query = 77L), predict_with_leaves = list(output = "rows", shape = "[n,o]", query = 78L, call = "result", outputs = c("prediction", "leaves")), get_depth = list(output = "scalar", shape = NULL, query = 79L), get_n_leaves = list(output = "scalar", shape = NULL, query = 80L)),
     attributes = c("_offsets", "_colid", "_quesval", "_left_child", "_leaves", "n_features_in_", "fit_loop_", "inference_engine_", "feature_importances_", "oob_score_", "oob_prediction_"),
     positions = c("apply", "leaves"),
     model_file = TRUE,
@@ -4376,7 +4376,7 @@ imported_tree_model <- function(model_file = NULL, ..., model_str = NULL, format
 #' @param random_state Seed; None means seed 0. (default NULL)
 #' @param verbose Only 0 is accepted. (default 0)
 #' @param warm_start Only False is accepted; there is no incremental fit. (default FALSE)
-#' @param class_weight Per-class weights, multiplied into sample_weight. (default NULL)
+#' @param class_weight Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). (default NULL)
 #' @param ccp_alpha Only 0.0 is accepted; cost-complexity pruning is not implemented. (default 0.0)
 #' @param max_samples Rows drawn per tree when bootstrap=True: None means all rows, an int is a count, a float f means max(int(f * n_samples), 1). (default NULL)
 #' @param monotonic_cst Only None is accepted. (default NULL)
@@ -4720,7 +4720,7 @@ auto_arima <- function(endog, device = NULL) {
 #' @param random_state Seed; None means 0. (default NULL)
 #' @param verbose Only 0 is accepted. (default 0)
 #' @param warm_start Only False is accepted; there is no incremental fit. (default FALSE)
-#' @param class_weight Per-class weights. (default NULL)
+#' @param class_weight Per-class weights; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). (default NULL)
 #' @param ccp_alpha Only 0.0 is accepted; cost-complexity pruning is not implemented. (default 0.0)
 #' @param max_samples Fraction of rows drawn per tree, in (0, 1]. (default NULL)
 #' @param monotonic_cst Only None is accepted. (default NULL)
@@ -9046,7 +9046,7 @@ random_survival_forest <- function(n_estimators = 100, ..., max_depth = NULL, mi
 #' @param random_state Seed for the random draws; None means seed 0. (default NULL)
 #' @param max_leaf_nodes Grow best-first to at most this many leaves; supported only with splitter='random'. (default NULL)
 #' @param min_impurity_decrease A node is split only if the split decreases impurity by at least this much. (default 0.0)
-#' @param class_weight Per-class weights, multiplied into sample_weight. (default NULL)
+#' @param class_weight Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). (default NULL)
 #' @param ccp_alpha Only 0.0 is accepted; cost-complexity pruning is not implemented. (default 0.0)
 #' @param monotonic_cst Only None is accepted. (default NULL)
 #' @param n_bins Number of quantile bins per feature used for the split search. (default 128)

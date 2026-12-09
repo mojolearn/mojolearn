@@ -48,7 +48,7 @@ from core.member_schema_hooks import schema_hooks_dispatch
 
 comptime SCHEMA_ESTIMATOR_COUNT = 435
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 51096743576693855
+comptime SCHEMA_HASH = 1088137385742304702
 # The package version (capi/VERSION.txt; lane P3-F9).
 comptime SCHEMA_PACKAGE_VERSION: StaticString = "0.9.1"
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
@@ -4502,8 +4502,7 @@ comptime SCHEMA_TEXT_EXTRATREESCLASSIFIER_CRITERION_ENUM: StaticString = "NotImp
 comptime SCHEMA_TEXT_EXTRATREESCLASSIFIER_CLASS_WEIGHT_KIND0: StaticString = "TypeError: class_weight requires an exact native dictionary"
 comptime SCHEMA_TEXT_EXTRATREESCLASSIFIER_CLASS_WEIGHT_KIND1: StaticString = "TypeError: class_weight requires an exact native dictionary"
 comptime SCHEMA_TEXT_EXTRATREESCLASSIFIER_CLASS_WEIGHT_KIND2: StaticString = "TypeError: class_weight requires an exact native dictionary"
-comptime SCHEMA_TEXT_EXTRATREESCLASSIFIER_CLASS_WEIGHT_KIND5: StaticString = "TypeError: {estimator}: class_weight takes str or dict or None, not a tuple of numbers; got {repr}"
-comptime SCHEMA_TEXT_EXTRATREESCLASSIFIER_CLASS_WEIGHT_KIND6: StaticString = "TypeError: {estimator}: class_weight takes str or dict or None, not an array"
+comptime SCHEMA_TEXT_EXTRATREESCLASSIFIER_CLASS_WEIGHT_KIND6: StaticString = "TypeError: {estimator}: class_weight takes str or dict or list or None, not an array"
 comptime SCHEMA_TEXT_EXTRATREESCLASSIFIER_CLASS_WEIGHT_ENUM: StaticString = "class_weight must be None, a dict, or 'balanced'; balanced_subsample is unsupported"
 comptime SCHEMA_TEXT_EXTRATREESCLASSIFIER_MAX_FEATURES_KIND5: StaticString = "TypeError: {estimator}: max_features takes str or int or float or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_EXTRATREESCLASSIFIER_MAX_FEATURES_KIND6: StaticString = "TypeError: {estimator}: max_features takes str or int or float or None, not an array"
@@ -6259,8 +6258,7 @@ comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CCP_ALPHA_REFUSE: StaticString = "No
 comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CLASS_WEIGHT_KIND0: StaticString = "class_weight must be None, a dict, or 'balanced'; balanced_subsample is unsupported"
 comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CLASS_WEIGHT_KIND1: StaticString = "class_weight must be None, a dict, or 'balanced'; balanced_subsample is unsupported"
 comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CLASS_WEIGHT_KIND2: StaticString = "class_weight must be None, a dict, or 'balanced'; balanced_subsample is unsupported"
-comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CLASS_WEIGHT_KIND5: StaticString = "TypeError: {estimator}: class_weight takes str or dict or None, not a tuple of numbers; got {repr}"
-comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CLASS_WEIGHT_KIND6: StaticString = "TypeError: {estimator}: class_weight takes str or dict or None, not an array"
+comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CLASS_WEIGHT_KIND6: StaticString = "TypeError: {estimator}: class_weight takes str or dict or list or None, not an array"
 comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CLASS_WEIGHT_ENUM: StaticString = "class_weight must be None, a dict, or 'balanced'; balanced_subsample is unsupported"
 comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MONOTONIC_CST_KIND5: StaticString = "TypeError: {estimator}: monotonic_cst takes None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_MONOTONIC_CST_KIND6: StaticString = "TypeError: {estimator}: monotonic_cst takes None, not an array"
@@ -27278,8 +27276,7 @@ comptime SCHEMA_TEXT_DECISIONTREECLASSIFIER_CCP_ALPHA_REFUSE: StaticString = "No
 comptime SCHEMA_TEXT_DECISIONTREECLASSIFIER_CLASS_WEIGHT_KIND0: StaticString = "class_weight must be None, a dict, or 'balanced'; balanced_subsample is unsupported"
 comptime SCHEMA_TEXT_DECISIONTREECLASSIFIER_CLASS_WEIGHT_KIND1: StaticString = "class_weight must be None, a dict, or 'balanced'; balanced_subsample is unsupported"
 comptime SCHEMA_TEXT_DECISIONTREECLASSIFIER_CLASS_WEIGHT_KIND2: StaticString = "class_weight must be None, a dict, or 'balanced'; balanced_subsample is unsupported"
-comptime SCHEMA_TEXT_DECISIONTREECLASSIFIER_CLASS_WEIGHT_KIND5: StaticString = "TypeError: {estimator}: class_weight takes str or dict or None, not a tuple of numbers; got {repr}"
-comptime SCHEMA_TEXT_DECISIONTREECLASSIFIER_CLASS_WEIGHT_KIND6: StaticString = "TypeError: {estimator}: class_weight takes str or dict or None, not an array"
+comptime SCHEMA_TEXT_DECISIONTREECLASSIFIER_CLASS_WEIGHT_KIND6: StaticString = "TypeError: {estimator}: class_weight takes str or dict or list or None, not an array"
 comptime SCHEMA_TEXT_DECISIONTREECLASSIFIER_CLASS_WEIGHT_ENUM: StaticString = "class_weight must be None, a dict, or 'balanced'; balanced_subsample is unsupported"
 comptime SCHEMA_TEXT_DECISIONTREECLASSIFIER_MONOTONIC_CST_KIND5: StaticString = "TypeError: {estimator}: monotonic_cst takes None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_DECISIONTREECLASSIFIER_MONOTONIC_CST_KIND6: StaticString = "TypeError: {estimator}: monotonic_cst takes None, not an array"
@@ -49039,6 +49036,7 @@ def _estimator_76() -> SchemaEstimator:
     e.fixed_slot_index.append(20)
     e.fixed_slot_value.append(1)
     e.fit_options = 2
+    e.y_outputs = True
     e.drops_values = False
     e.tree_params = False
     # device
@@ -49145,7 +49143,6 @@ def _estimator_76() -> SchemaEstimator:
     p6.kind_texts[0] = String(SCHEMA_TEXT_EXTRATREESCLASSIFIER_CLASS_WEIGHT_KIND0)
     p6.kind_texts[1] = String(SCHEMA_TEXT_EXTRATREESCLASSIFIER_CLASS_WEIGHT_KIND1)
     p6.kind_texts[2] = String(SCHEMA_TEXT_EXTRATREESCLASSIFIER_CLASS_WEIGHT_KIND2)
-    p6.kind_texts[5] = String(SCHEMA_TEXT_EXTRATREESCLASSIFIER_CLASS_WEIGHT_KIND5)
     p6.kind_texts[6] = String(SCHEMA_TEXT_EXTRATREESCLASSIFIER_CLASS_WEIGHT_KIND6)
     p6.pack = SCHEMA_PACK_FIT_OPTION
     p6.index = 1
@@ -49825,14 +49822,14 @@ def _estimator_77() -> SchemaEstimator:
     p20.value_stage = SCHEMA_STAGE_FIT_DATA
     p20.text_read = 1
     e.params.append(p20^)
-    var m0 = SchemaMethod("fit", 3, 0, 32779, 0, -1, 0)
+    var m0 = SchemaMethod("fit", 3, 0, 11, 0, -1, 0)
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
-    m1.shape_form = 1
+    m1.shape_form = 3
     m1.sparse_rule = 0
     e.methods.append(m1^)
-    var m2 = SchemaMethod("score", 7, 0, 32779, 2, 1, 0)
+    var m2 = SchemaMethod("score", 7, 0, 11, 2, 1, 0)
     m2.score = SCHEMA_SCORE_R2_WEIGHTED
     m2.sparse_rule = 0
     e.methods.append(m2^)
@@ -55448,7 +55445,6 @@ def _estimator_99() -> SchemaEstimator:
     p9.kind_texts[0] = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CLASS_WEIGHT_KIND0)
     p9.kind_texts[1] = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CLASS_WEIGHT_KIND1)
     p9.kind_texts[2] = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CLASS_WEIGHT_KIND2)
-    p9.kind_texts[5] = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CLASS_WEIGHT_KIND5)
     p9.kind_texts[6] = String(SCHEMA_TEXT_RANDOMFORESTCLASSIFIER_CLASS_WEIGHT_KIND6)
     p9.pack = SCHEMA_PACK_FIT_OPTION
     p9.index = 1
@@ -56220,7 +56216,7 @@ def _estimator_100() -> SchemaEstimator:
     p24.value_stage = SCHEMA_STAGE_FIT_XY
     p24.text_read = 1
     e.params.append(p24^)
-    var m0 = SchemaMethod("fit", 3, 0, 32779, 0, -1, 0)
+    var m0 = SchemaMethod("fit", 3, 0, 11, 0, -1, 0)
     m0.options = 1
     # fit.feature_importances
     var m0_p0 = SchemaParam("feature_importances", SCHEMA_TRUTHY)
@@ -56240,10 +56236,10 @@ def _estimator_100() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
-    m1.shape_form = 1
+    m1.shape_form = 3
     m1.sparse_rule = 0
     e.methods.append(m1^)
-    var m2 = SchemaMethod("score", 7, 0, 32779, 2, 1, 0)
+    var m2 = SchemaMethod("score", 7, 0, 11, 2, 1, 0)
     m2.score = SCHEMA_SCORE_R2_WEIGHTED
     m2.sparse_rule = 0
     e.methods.append(m2^)
@@ -56304,7 +56300,7 @@ def _estimator_100() -> SchemaEstimator:
     e.attributes.append(a8^)
     var a9 = SchemaAttribute("oob_score_", 2, 70, 0, 0, 1)
     e.attributes.append(a9^)
-    var a10 = SchemaAttribute("oob_prediction_", 0, 69, 0, 1, 1)
+    var a10 = SchemaAttribute("oob_prediction_", 0, 69, 0, 2, 1)
     e.attributes.append(a10^)
     return e^
 
@@ -148807,7 +148803,6 @@ def _estimator_375() -> SchemaEstimator:
     p8.kind_texts[0] = String(SCHEMA_TEXT_DECISIONTREECLASSIFIER_CLASS_WEIGHT_KIND0)
     p8.kind_texts[1] = String(SCHEMA_TEXT_DECISIONTREECLASSIFIER_CLASS_WEIGHT_KIND1)
     p8.kind_texts[2] = String(SCHEMA_TEXT_DECISIONTREECLASSIFIER_CLASS_WEIGHT_KIND2)
-    p8.kind_texts[5] = String(SCHEMA_TEXT_DECISIONTREECLASSIFIER_CLASS_WEIGHT_KIND5)
     p8.kind_texts[6] = String(SCHEMA_TEXT_DECISIONTREECLASSIFIER_CLASS_WEIGHT_KIND6)
     p8.pack = SCHEMA_PACK_FIT_OPTION
     p8.index = 1
@@ -149395,14 +149390,14 @@ def _estimator_376() -> SchemaEstimator:
     p15.value_stage = SCHEMA_STAGE_FIT_XY
     p15.text_read = 1
     e.params.append(p15^)
-    var m0 = SchemaMethod("fit", 3, 0, 32779, 0, -1, 0)
+    var m0 = SchemaMethod("fit", 3, 0, 11, 0, -1, 0)
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
-    m1.shape_form = 1
+    m1.shape_form = 3
     m1.sparse_rule = 0
     e.methods.append(m1^)
-    var m2 = SchemaMethod("score", 7, 0, 32779, 2, 1, 0)
+    var m2 = SchemaMethod("score", 7, 0, 11, 2, 1, 0)
     m2.score = SCHEMA_SCORE_R2_WEIGHTED
     m2.sparse_rule = 0
     e.methods.append(m2^)

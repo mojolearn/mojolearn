@@ -22,7 +22,7 @@ random_forest_classifier(n_estimators = 100, ..., criterion = "gini", max_depth 
 \item{random_state}{Seed; None means 0 (default NULL).}
 \item{verbose}{Only 0 is accepted (default 0).}
 \item{warm_start}{Only False is accepted; there is no incremental fit (default FALSE).}
-\item{class_weight}{Per-class weights (default NULL).}
+\item{class_weight}{Per-class weights; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together) (default NULL).}
 \item{ccp_alpha}{Only 0.0 is accepted; cost-complexity pruning is not implemented (default 0.0).}
 \item{max_samples}{Fraction of rows drawn per tree, in (0, 1] (default NULL).}
 \item{monotonic_cst}{Only None is accepted (default NULL).}

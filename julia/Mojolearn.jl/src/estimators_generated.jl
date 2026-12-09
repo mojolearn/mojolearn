@@ -6483,7 +6483,7 @@ const _M_ImportedTreeModel_predict = _Method("ImportedTreeModel", "predict", :k,
 predict(model::ImportedTreeModel, X; kwargs...) = _apply(model, _M_ImportedTreeModel_predict, X, nothing, nothing, kwargs)
 export ImportedTreeModel
 
-const _T_ExtraTreesClassifier = Dict{String,String}("class_weight" => "str|dict|None")
+const _T_ExtraTreesClassifier = Dict{String,String}("class_weight" => "str|dict|list|None")
 """
     ExtraTreesClassifier(; n_estimators, criterion, max_depth, min_samples_split, min_samples_leaf, min_weight_fraction_leaf, max_features, max_leaf_nodes, min_impurity_decrease, bootstrap, oob_score, n_jobs, random_state, verbose, warm_start, class_weight, ccp_alpha, max_samples, monotonic_cst, device, inference_engine, numeric_mode)
 
@@ -6509,7 +6509,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `random_state` (default `nothing`): Seed; None means seed 0.
 - `verbose` (default `0`): Only 0 is accepted.
 - `warm_start` (default `false`): Only False is accepted; there is no incremental fit.
-- `class_weight` (default `nothing`): Per-class weights, multiplied into sample_weight. One of: "balanced".
+- `class_weight` (default `nothing`): Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). One of: "balanced".
 - `ccp_alpha` (default `0.0`): Only 0.0 is accepted; cost-complexity pruning is not implemented.
 - `max_samples` (default `nothing`): Rows drawn per tree when bootstrap=True: None means all rows, an int is a count, a float f means max(int(f * n_samples), 1).
 - `monotonic_cst` (default `nothing`): Only None is accepted.
@@ -6608,7 +6608,7 @@ _attribute_names(::Type{Estimator{:ExtraTreesRegressor}}) = (Symbol("_offsets"),
 _methods(::Type{Estimator{:ExtraTreesRegressor}}) = ("fit", "predict", "score", "apply", "staged_predict", "predict_with_leaves")
 const _M_ExtraTreesRegressor_fit = _Method("ExtraTreesRegressor", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::ExtraTreesRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_ExtraTreesRegressor_fit, X, y, sample_weight, kwargs)
-const _M_ExtraTreesRegressor_predict = _Method("ExtraTreesRegressor", "predict", :one, _NO_TYPES; x_table = true)
+const _M_ExtraTreesRegressor_predict = _Method("ExtraTreesRegressor", "predict", :t, _NO_TYPES; x_table = true)
 predict(model::ExtraTreesRegressor, X; kwargs...) = _apply(model, _M_ExtraTreesRegressor_predict, X, nothing, nothing, kwargs)
 const _M_ExtraTreesRegressor_score = _Method("ExtraTreesRegressor", "score", :none, _NO_TYPES; x_table = true)
 score(model::ExtraTreesRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_ExtraTreesRegressor_score, X, y, sample_weight, kwargs)
@@ -6872,7 +6872,7 @@ const _M_ExponentialSmoothing_fit = _Method("ExponentialSmoothing", "fit", :none
 fit!(model::ExponentialSmoothing; kwargs...) = _fit!(model, _M_ExponentialSmoothing_fit, nothing, nothing, nothing, kwargs)
 export ExponentialSmoothing
 
-const _T_RandomForestClassifier = Dict{String,String}("class_weight" => "str|dict|None")
+const _T_RandomForestClassifier = Dict{String,String}("class_weight" => "str|dict|list|None")
 """
     RandomForestClassifier(; n_estimators, criterion, max_depth, min_samples_split, min_samples_leaf, min_weight_fraction_leaf, max_features, max_leaf_nodes, min_impurity_decrease, bootstrap, oob_score, n_jobs, random_state, verbose, warm_start, class_weight, ccp_alpha, max_samples, monotonic_cst, max_leaves, n_bins, n_streams, max_batch_size, device, inference_engine, numeric_mode)
 
@@ -6898,7 +6898,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `random_state` (default `nothing`): Seed; None means 0.
 - `verbose` (default `0`): Only 0 is accepted.
 - `warm_start` (default `false`): Only False is accepted; there is no incremental fit.
-- `class_weight` (default `nothing`): Per-class weights. One of: "balanced".
+- `class_weight` (default `nothing`): Per-class weights; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). One of: "balanced".
 - `ccp_alpha` (default `0.0`): Only 0.0 is accepted; cost-complexity pruning is not implemented.
 - `max_samples` (default `nothing`): Fraction of rows drawn per tree, in (0, 1].
 - `monotonic_cst` (default `nothing`): Only None is accepted.
@@ -6927,7 +6927,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `classes_` ([c]): Class labels in sorted order (numbers by value, strings by code point).
 - `n_classes_per_output_` ([o]): The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`).
 - `oob_score_` (scalar): Out-of-bag score; present when `oob_score=True`.
-- `oob_decision_function_` ([n,c]): Out-of-bag class probabilities, `(n_samples, n_classes)` float64; present when `oob_score=True`.
+- `oob_decision_function_` ([n,c]): Out-of-bag class probabilities, `(n_samples, n_classes)` float64 (for a fit on a 2-D `y` of binary outputs, `(n_samples, 2 * n_outputs)`: scikit-learn's `(n_samples, 2, n_outputs)` array in C order); present when `oob_score=True`.
 """
 const RandomForestClassifier = Estimator{:RandomForestClassifier}
 (::Type{Estimator{:RandomForestClassifier}})(; n_estimators = _UNSET, criterion = _UNSET, max_depth = _UNSET, min_samples_split = _UNSET, min_samples_leaf = _UNSET, min_weight_fraction_leaf = _UNSET, max_features = _UNSET, max_leaf_nodes = _UNSET, min_impurity_decrease = _UNSET, bootstrap = _UNSET, oob_score = _UNSET, n_jobs = _UNSET, random_state = _UNSET, verbose = _UNSET, warm_start = _UNSET, class_weight = _UNSET, ccp_alpha = _UNSET, max_samples = _UNSET, monotonic_cst = _UNSET, max_leaves = _UNSET, n_bins = _UNSET, n_streams = _UNSET, max_batch_size = _UNSET, device = _UNSET, inference_engine = _UNSET, numeric_mode = _UNSET, kwargs...) = _construct(Estimator{:RandomForestClassifier}, (n_estimators = n_estimators, criterion = criterion, max_depth = max_depth, min_samples_split = min_samples_split, min_samples_leaf = min_samples_leaf, min_weight_fraction_leaf = min_weight_fraction_leaf, max_features = max_features, max_leaf_nodes = max_leaf_nodes, min_impurity_decrease = min_impurity_decrease, bootstrap = bootstrap, oob_score = oob_score, n_jobs = n_jobs, random_state = random_state, verbose = verbose, warm_start = warm_start, class_weight = class_weight, ccp_alpha = ccp_alpha, max_samples = max_samples, monotonic_cst = monotonic_cst, max_leaves = max_leaves, n_bins = n_bins, n_streams = n_streams, max_batch_size = max_batch_size, device = device, inference_engine = inference_engine, numeric_mode = numeric_mode), kwargs)
@@ -7007,7 +7007,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `n_features_in_` (scalar): Number of features seen in `fit`.
 - `feature_importances_` ([d]): Impurity importances, float32; present when `fit` was called with `feature_importances=True`.
 - `oob_score_` (scalar): Out-of-bag score; present when `oob_score=True`.
-- `oob_prediction_` ([n]): Out-of-bag predictions, float64; present when `oob_score=True`.
+- `oob_prediction_` ([n,t]): Out-of-bag predictions, float64, one column per target of a 2-D `y`; present when `oob_score=True`.
 """
 const RandomForestRegressor = Estimator{:RandomForestRegressor}
 (::Type{Estimator{:RandomForestRegressor}})(; n_estimators = _UNSET, criterion = _UNSET, max_depth = _UNSET, min_samples_split = _UNSET, min_samples_leaf = _UNSET, min_weight_fraction_leaf = _UNSET, max_features = _UNSET, max_leaf_nodes = _UNSET, min_impurity_decrease = _UNSET, bootstrap = _UNSET, oob_score = _UNSET, n_jobs = _UNSET, random_state = _UNSET, verbose = _UNSET, warm_start = _UNSET, ccp_alpha = _UNSET, max_samples = _UNSET, monotonic_cst = _UNSET, max_leaves = _UNSET, n_bins = _UNSET, n_streams = _UNSET, max_batch_size = _UNSET, device = _UNSET, inference_engine = _UNSET, numeric_mode = _UNSET, kwargs...) = _construct(Estimator{:RandomForestRegressor}, (n_estimators = n_estimators, criterion = criterion, max_depth = max_depth, min_samples_split = min_samples_split, min_samples_leaf = min_samples_leaf, min_weight_fraction_leaf = min_weight_fraction_leaf, max_features = max_features, max_leaf_nodes = max_leaf_nodes, min_impurity_decrease = min_impurity_decrease, bootstrap = bootstrap, oob_score = oob_score, n_jobs = n_jobs, random_state = random_state, verbose = verbose, warm_start = warm_start, ccp_alpha = ccp_alpha, max_samples = max_samples, monotonic_cst = monotonic_cst, max_leaves = max_leaves, n_bins = n_bins, n_streams = n_streams, max_batch_size = max_batch_size, device = device, inference_engine = inference_engine, numeric_mode = numeric_mode), kwargs)
@@ -7017,7 +7017,7 @@ _attribute_names(::Type{Estimator{:RandomForestRegressor}}) = (Symbol("_offsets"
 _methods(::Type{Estimator{:RandomForestRegressor}}) = ("fit", "predict", "score", "apply", "staged_predict", "predict_with_leaves")
 const _M_RandomForestRegressor_fit = _Method("RandomForestRegressor", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::RandomForestRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_RandomForestRegressor_fit, X, y, sample_weight, kwargs)
-const _M_RandomForestRegressor_predict = _Method("RandomForestRegressor", "predict", :one, _NO_TYPES; x_table = true)
+const _M_RandomForestRegressor_predict = _Method("RandomForestRegressor", "predict", :t, _NO_TYPES; x_table = true)
 predict(model::RandomForestRegressor, X; kwargs...) = _apply(model, _M_RandomForestRegressor_predict, X, nothing, nothing, kwargs)
 const _M_RandomForestRegressor_score = _Method("RandomForestRegressor", "score", :none, _NO_TYPES; x_table = true)
 score(model::RandomForestRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_RandomForestRegressor_score, X, y, sample_weight, kwargs)
@@ -18050,7 +18050,7 @@ const _M_RandomSurvivalForest_predict = _Method("RandomSurvivalForest", "predict
 predict(model::RandomSurvivalForest, X; kwargs...) = _apply(model, _M_RandomSurvivalForest_predict, X, nothing, nothing, kwargs)
 export RandomSurvivalForest
 
-const _T_DecisionTreeClassifier = Dict{String,String}("class_weight" => "str|dict|None")
+const _T_DecisionTreeClassifier = Dict{String,String}("class_weight" => "str|dict|list|None")
 """
     DecisionTreeClassifier(; criterion, splitter, max_depth, min_samples_split, min_samples_leaf, min_weight_fraction_leaf, max_features, random_state, max_leaf_nodes, min_impurity_decrease, class_weight, ccp_alpha, monotonic_cst, n_bins, device, inference_engine, numeric_mode)
 
@@ -18071,7 +18071,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `random_state` (default `nothing`): Seed for the random draws; None means seed 0.
 - `max_leaf_nodes` (default `nothing`): Grow best-first to at most this many leaves; supported only with splitter='random'.
 - `min_impurity_decrease` (default `0.0`): A node is split only if the split decreases impurity by at least this much.
-- `class_weight` (default `nothing`): Per-class weights, multiplied into sample_weight. One of: "balanced".
+- `class_weight` (default `nothing`): Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). One of: "balanced".
 - `ccp_alpha` (default `0.0`): Only 0.0 is accepted; cost-complexity pruning is not implemented.
 - `monotonic_cst` (default `nothing`): Only None is accepted.
 - `n_bins` (default `128`): Number of quantile bins per feature used for the split search.
@@ -18177,7 +18177,7 @@ _attribute_names(::Type{Estimator{:DecisionTreeRegressor}}) = (Symbol("_offsets"
 _methods(::Type{Estimator{:DecisionTreeRegressor}}) = ("fit", "predict", "score", "apply", "staged_predict", "predict_with_leaves")
 const _M_DecisionTreeRegressor_fit = _Method("DecisionTreeRegressor", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::DecisionTreeRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_DecisionTreeRegressor_fit, X, y, sample_weight, kwargs)
-const _M_DecisionTreeRegressor_predict = _Method("DecisionTreeRegressor", "predict", :one, _NO_TYPES; x_table = true)
+const _M_DecisionTreeRegressor_predict = _Method("DecisionTreeRegressor", "predict", :t, _NO_TYPES; x_table = true)
 predict(model::DecisionTreeRegressor, X; kwargs...) = _apply(model, _M_DecisionTreeRegressor_predict, X, nothing, nothing, kwargs)
 const _M_DecisionTreeRegressor_score = _Method("DecisionTreeRegressor", "score", :none, _NO_TYPES; x_table = true)
 score(model::DecisionTreeRegressor, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_DecisionTreeRegressor_score, X, y, sample_weight, kwargs)

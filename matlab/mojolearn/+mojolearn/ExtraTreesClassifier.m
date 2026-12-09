@@ -21,7 +21,7 @@ classdef ExtraTreesClassifier < mojolearn.Model
 %     random_state: Seed; None means seed 0 (int|None, default null).
 %     verbose: Only 0 is accepted (int, default 0).
 %     warm_start: Only False is accepted; there is no incremental fit (bool, default false).
-%     class_weight: Per-class weights, multiplied into sample_weight (str|dict|None, default null).
+%     class_weight: Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together) (str|dict|list|None, default null).
 %     ccp_alpha: Only 0.0 is accepted; cost-complexity pruning is not implemented (float, default 0.0).
 %     max_samples: Rows drawn per tree when bootstrap=True: None means all rows, an int is a count, a float f means max(int(f * n_samples), 1) (int|float|None, default null).
 %     monotonic_cst: Only None is accepted (None, default null).

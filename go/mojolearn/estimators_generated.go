@@ -532,7 +532,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 51096743576693855
+const schemaHash int64 = 1088137385742304702
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -13783,7 +13783,7 @@ func ExtraTreesClassifierWarmStart(v bool) Option {
 	return With("warm_start", Bool(v))
 }
 
-// ExtraTreesClassifierClassWeight sets class_weight (str|dict|None: give a Value, such as Int, Float, Str, Dict or None): Per-class weights, multiplied into sample_weight. One of 'balanced'. Default: None.
+// ExtraTreesClassifierClassWeight sets class_weight (str|dict|list|None: give a Value, such as Int, Float, Str, Dict or None): Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). One of 'balanced'. Default: None.
 func ExtraTreesClassifierClassWeight(v Value) Option {
 	return With("class_weight", v)
 }
@@ -18070,7 +18070,7 @@ func RandomForestClassifierWarmStart(v bool) Option {
 	return With("warm_start", Bool(v))
 }
 
-// RandomForestClassifierClassWeight sets class_weight (str|dict|None: give a Value, such as Int, Float, Str, Dict or None): Per-class weights. One of 'balanced'. Default: None.
+// RandomForestClassifierClassWeight sets class_weight (str|dict|list|None: give a Value, such as Int, Float, Str, Dict or None): Per-class weights; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). One of 'balanced'. Default: None.
 func RandomForestClassifierClassWeight(v Value) Option {
 	return With("class_weight", v)
 }
@@ -18293,7 +18293,7 @@ func (e *RandomForestClassifier) OobScore() (float64, error) {
 	return attributeScalar[float64](e.base(), "oob_score_")
 }
 
-// OobDecisionFunction returns the fitted attribute oob_decision_function_: Out-of-bag class probabilities, `(n_samples, n_classes)` float64; present when `oob_score=True`.
+// OobDecisionFunction returns the fitted attribute oob_decision_function_: Out-of-bag class probabilities, `(n_samples, n_classes)` float64 (for a fit on a 2-D `y` of binary outputs, `(n_samples, 2 * n_outputs)`: scikit-learn's `(n_samples, 2, n_outputs)` array in C order); present when `oob_score=True`.
 func (e *RandomForestClassifier) OobDecisionFunction() (*Matrix[float64], error) {
 	return attributeAs[float64](e.base(), "oob_decision_function_")
 }
@@ -18622,9 +18622,9 @@ func (e *RandomForestRegressor) OobScore() (float64, error) {
 	return attributeScalar[float64](e.base(), "oob_score_")
 }
 
-// OobPrediction returns the fitted attribute oob_prediction_: Out-of-bag predictions, float64; present when `oob_score=True`.
-func (e *RandomForestRegressor) OobPrediction() ([]float64, error) {
-	return attributeVector[float64](e.base(), "oob_prediction_")
+// OobPrediction returns the fitted attribute oob_prediction_: Out-of-bag predictions, float64, one column per target of a 2-D `y`; present when `oob_score=True`.
+func (e *RandomForestRegressor) OobPrediction() (*Matrix[float64], error) {
+	return attributeAs[float64](e.base(), "oob_prediction_")
 }
 
 var randomForestRegressorInfo = &estimatorInfo{name: "RandomForestRegressor", fit: randomForestRegressorFitMethod, methods: []*methodInfo{randomForestRegressorFitMethod, randomForestRegressorPredictMethod, randomForestRegressorScoreMethod, randomForestRegressorApplyMethod, randomForestRegressorStagedPredictMethod, randomForestRegressorPredictWithLeavesMethod}, attributes: []string{"_offsets", "_colid", "_quesval", "_left_child", "_leaves", "fit_loop_", "inference_engine_", "n_features_in_", "feature_importances_", "oob_score_", "oob_prediction_"}}
@@ -77138,7 +77138,7 @@ func DecisionTreeClassifierMinImpurityDecrease(v float64) Option {
 	return With("min_impurity_decrease", Float(v))
 }
 
-// DecisionTreeClassifierClassWeight sets class_weight (str|dict|None: give a Value, such as Int, Float, Str, Dict or None): Per-class weights, multiplied into sample_weight. One of 'balanced'. Default: None.
+// DecisionTreeClassifierClassWeight sets class_weight (str|dict|list|None: give a Value, such as Int, Float, Str, Dict or None): Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). One of 'balanced'. Default: None.
 func DecisionTreeClassifierClassWeight(v Value) Option {
 	return With("class_weight", v)
 }

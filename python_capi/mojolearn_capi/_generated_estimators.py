@@ -10212,8 +10212,9 @@ class ExtraTreesClassifier(_Estimator):
         Only 0 is accepted.
     warm_start : bool, default=False
         Only False is accepted; there is no incremental fit.
-    class_weight : str or dict or None, default=None
-        Per-class weights, multiplied into sample_weight. One of: "balanced".
+    class_weight : str or dict or list or None, default=None
+        Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced'
+        (each output's weights multiplied together). One of: "balanced".
     ccp_alpha : float, default=0.0
         Only 0.0 is accepted; cost-complexity pruning is not implemented.
     max_samples : int or float or None, default=None
@@ -10256,7 +10257,7 @@ class ExtraTreesClassifier(_Estimator):
 
     _NAME = 'ExtraTreesClassifier'
     _PARAMS = ('n_estimators', 'criterion', 'max_depth', 'min_samples_split', 'min_samples_leaf', 'min_weight_fraction_leaf', 'max_features', 'max_leaf_nodes', 'min_impurity_decrease', 'bootstrap', 'oob_score', 'n_jobs', 'random_state', 'verbose', 'warm_start', 'class_weight', 'ccp_alpha', 'max_samples', 'monotonic_cst', 'device', 'inference_engine', 'numeric_mode')
-    _VALUE_TYPES = {'class_weight': 'str|dict|None'}
+    _VALUE_TYPES = {'class_weight': 'str|dict|list|None'}
     _estimator_type = 'classifier'
     _ATTRIBUTE_NAMES = ('_offsets', '_colid', '_quesval', '_left_child', '_leaves', 'n_features_in_', 'fit_loop_', 'inference_engine_', 'n_classes_', 'classes_')
     _FIT = _M_ExtraTreesClassifier_fit
@@ -10399,7 +10400,7 @@ class ExtraTreesClassifier(_Estimator):
 # ---- ExtraTreesRegressor
 
 _M_ExtraTreesRegressor_fit = _Method('ExtraTreesRegressor', 'fit', 0)
-_M_ExtraTreesRegressor_predict = _Method('ExtraTreesRegressor', 'predict', 1)
+_M_ExtraTreesRegressor_predict = _Method('ExtraTreesRegressor', 'predict', 3)
 _M_ExtraTreesRegressor_score = _Method('ExtraTreesRegressor', 'score', 0)
 _M_ExtraTreesRegressor_apply = _Method('ExtraTreesRegressor', 'apply', 3)
 _M_ExtraTreesRegressor_staged_predict = _Method('ExtraTreesRegressor', 'staged_predict', 2)
@@ -10527,7 +10528,7 @@ class ExtraTreesRegressor(_Estimator):
 
         Returns
         -------
-        array of shape [n]
+        array of shape [n,t]
         """
         return self._apply(_M_ExtraTreesRegressor_predict, X, None, None, None)
 
@@ -13289,8 +13290,9 @@ class RandomForestClassifier(_Estimator):
         Only 0 is accepted.
     warm_start : bool, default=False
         Only False is accepted; there is no incremental fit.
-    class_weight : str or dict or None, default=None
-        Per-class weights. One of: "balanced".
+    class_weight : str or dict or list or None, default=None
+        Per-class weights; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights
+        multiplied together). One of: "balanced".
     ccp_alpha : float, default=0.0
         Only 0.0 is accepted; cost-complexity pruning is not implemented.
     max_samples : float or None, default=None
@@ -13343,12 +13345,14 @@ class RandomForestClassifier(_Estimator):
     oob_score_ : scalar
         Out-of-bag score; present when `oob_score=True`.
     oob_decision_function_ : array of shape [n,c]
-        Out-of-bag class probabilities, `(n_samples, n_classes)` float64; present when `oob_score=True`.
+        Out-of-bag class probabilities, `(n_samples, n_classes)` float64 (for a fit on a 2-D `y` of binary outputs,
+        `(n_samples, 2 * n_outputs)`: scikit-learn's `(n_samples, 2, n_outputs)` array in C order); present when
+        `oob_score=True`.
     """
 
     _NAME = 'RandomForestClassifier'
     _PARAMS = ('n_estimators', 'criterion', 'max_depth', 'min_samples_split', 'min_samples_leaf', 'min_weight_fraction_leaf', 'max_features', 'max_leaf_nodes', 'min_impurity_decrease', 'bootstrap', 'oob_score', 'n_jobs', 'random_state', 'verbose', 'warm_start', 'class_weight', 'ccp_alpha', 'max_samples', 'monotonic_cst', 'max_leaves', 'n_bins', 'n_streams', 'max_batch_size', 'device', 'inference_engine', 'numeric_mode')
-    _VALUE_TYPES = {'class_weight': 'str|dict|None'}
+    _VALUE_TYPES = {'class_weight': 'str|dict|list|None'}
     _estimator_type = 'classifier'
     _ATTRIBUTE_NAMES = ('_offsets', '_colid', '_quesval', '_left_child', '_leaves', 'fit_loop_', 'inference_engine_', 'n_features_in_', 'feature_importances_', 'n_classes_', 'classes_', 'n_classes_per_output_', 'oob_score_', 'oob_decision_function_')
     _FIT = _M_RandomForestClassifier_fit
@@ -13493,7 +13497,7 @@ class RandomForestClassifier(_Estimator):
     classes_ = _Attribute('classes_', 1, -1, 'Class labels in sorted order (numbers by value, strings by code point).')
     n_classes_per_output_ = _Attribute('n_classes_per_output_', 1, -1, 'The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`).')
     oob_score_ = _Attribute('oob_score_', 0, -1, 'Out-of-bag score; present when `oob_score=True`.')
-    oob_decision_function_ = _Attribute('oob_decision_function_', 2, -1, 'Out-of-bag class probabilities, `(n_samples, n_classes)` float64; present when `oob_score=True`.')
+    oob_decision_function_ = _Attribute('oob_decision_function_', 2, -1, "Out-of-bag class probabilities, `(n_samples, n_classes)` float64 (for a fit on a 2-D `y` of binary outputs, `(n_samples, 2 * n_outputs)`: scikit-learn's `(n_samples, 2, n_outputs)` array in C order); present when `oob_score=True`.")
 
 
 # ---- RandomForestRegressor
@@ -13501,7 +13505,7 @@ class RandomForestClassifier(_Estimator):
 _M_RandomForestRegressor_fit = _Method('RandomForestRegressor', 'fit', 0)
 _D_M_RandomForestRegressor_fit = (False,)
 _K_M_RandomForestRegressor_fit = ((b'feature_importances', ''),)
-_M_RandomForestRegressor_predict = _Method('RandomForestRegressor', 'predict', 1)
+_M_RandomForestRegressor_predict = _Method('RandomForestRegressor', 'predict', 3)
 _M_RandomForestRegressor_score = _Method('RandomForestRegressor', 'score', 0)
 _M_RandomForestRegressor_apply = _Method('RandomForestRegressor', 'apply', 3)
 _M_RandomForestRegressor_staged_predict = _Method('RandomForestRegressor', 'staged_predict', 2)
@@ -13591,8 +13595,8 @@ class RandomForestRegressor(_Estimator):
         Impurity importances, float32; present when `fit` was called with `feature_importances=True`.
     oob_score_ : scalar
         Out-of-bag score; present when `oob_score=True`.
-    oob_prediction_ : array of shape [n]
-        Out-of-bag predictions, float64; present when `oob_score=True`.
+    oob_prediction_ : array of shape [n,t]
+        Out-of-bag predictions, float64, one column per target of a 2-D `y`; present when `oob_score=True`.
     """
 
     _NAME = 'RandomForestRegressor'
@@ -13646,7 +13650,7 @@ class RandomForestRegressor(_Estimator):
 
         Returns
         -------
-        array of shape [n]
+        array of shape [n,t]
         """
         return self._apply(_M_RandomForestRegressor_predict, X, None, None, None)
 
@@ -13722,7 +13726,7 @@ class RandomForestRegressor(_Estimator):
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
     feature_importances_ = _Attribute('feature_importances_', 1, -1, 'Impurity importances, float32; present when `fit` was called with `feature_importances=True`.')
     oob_score_ = _Attribute('oob_score_', 0, -1, 'Out-of-bag score; present when `oob_score=True`.')
-    oob_prediction_ = _Attribute('oob_prediction_', 1, -1, 'Out-of-bag predictions, float64; present when `oob_score=True`.')
+    oob_prediction_ = _Attribute('oob_prediction_', 2, -1, 'Out-of-bag predictions, float64, one column per target of a 2-D `y`; present when `oob_score=True`.')
 
 
 # ---- GradientBoosting
@@ -58780,8 +58784,9 @@ class DecisionTreeClassifier(_Estimator):
         Grow best-first to at most this many leaves; supported only with splitter='random'.
     min_impurity_decrease : float, default=0.0
         A node is split only if the split decreases impurity by at least this much.
-    class_weight : str or dict or None, default=None
-        Per-class weights, multiplied into sample_weight. One of: "balanced".
+    class_weight : str or dict or list or None, default=None
+        Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced'
+        (each output's weights multiplied together). One of: "balanced".
     ccp_alpha : float, default=0.0
         Only 0.0 is accepted; cost-complexity pruning is not implemented.
     monotonic_cst : None, default=None
@@ -58831,7 +58836,7 @@ class DecisionTreeClassifier(_Estimator):
 
     _NAME = 'DecisionTreeClassifier'
     _PARAMS = ('criterion', 'splitter', 'max_depth', 'min_samples_split', 'min_samples_leaf', 'min_weight_fraction_leaf', 'max_features', 'random_state', 'max_leaf_nodes', 'min_impurity_decrease', 'class_weight', 'ccp_alpha', 'monotonic_cst', 'n_bins', 'device', 'inference_engine', 'numeric_mode')
-    _VALUE_TYPES = {'class_weight': 'str|dict|None'}
+    _VALUE_TYPES = {'class_weight': 'str|dict|list|None'}
     _estimator_type = 'classifier'
     _ATTRIBUTE_NAMES = ('_offsets', '_colid', '_quesval', '_left_child', '_leaves', 'n_features_in_', 'n_classes_', 'classes_', 'n_classes_per_output_', 'fit_loop_', 'inference_engine_', 'feature_importances_', 'oob_score_', 'oob_decision_function_')
     _FIT = _M_DecisionTreeClassifier_fit
@@ -59004,7 +59009,7 @@ class DecisionTreeClassifier(_Estimator):
 # ---- DecisionTreeRegressor
 
 _M_DecisionTreeRegressor_fit = _Method('DecisionTreeRegressor', 'fit', 0)
-_M_DecisionTreeRegressor_predict = _Method('DecisionTreeRegressor', 'predict', 1)
+_M_DecisionTreeRegressor_predict = _Method('DecisionTreeRegressor', 'predict', 3)
 _M_DecisionTreeRegressor_score = _Method('DecisionTreeRegressor', 'score', 0)
 _M_DecisionTreeRegressor_apply = _Method('DecisionTreeRegressor', 'apply', 3)
 _M_DecisionTreeRegressor_staged_predict = _Method('DecisionTreeRegressor', 'staged_predict', 2)
@@ -59132,7 +59137,7 @@ class DecisionTreeRegressor(_Estimator):
 
         Returns
         -------
-        array of shape [n]
+        array of shape [n,t]
         """
         return self._apply(_M_DecisionTreeRegressor_predict, X, None, None, None)
 

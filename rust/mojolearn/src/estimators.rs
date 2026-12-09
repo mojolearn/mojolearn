@@ -210,7 +210,7 @@ use crate::runtime::{dict_of, output_reals, output_wholes, rows_of, tuple_of, tu
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 51096743576693855;
+pub const SCHEMA_HASH: i64 = 1088137385742304702;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -19620,7 +19620,7 @@ impl ExtraTreesClassifierBuilder {
         self
     }
 
-    /// Per-class weights, multiplied into sample_weight. Python default: `None`.
+    /// Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). Python default: `None`.
     pub fn class_weight(mut self, value: impl Into<Value>) -> Self {
         self.params.put_static(c"class_weight", value.into());
         self
@@ -20103,12 +20103,12 @@ impl ExtraTreesRegressor {
     }
 
     /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
-    /// `predict` of the Python class: `X` -> `F32[n]`.
+    /// `predict` of the Python class: `X` -> `F32[n,t]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_EXTRATREESREGRESSOR__PREDICT.get()?, x.into(), None)
     }
 
-    /// `predict` of the Python class: `X` -> `F32[n]`.
+    /// `predict` of the Python class: `X` -> `F32[n,t]`.
     ///
     /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
     /// allocation.
@@ -25301,7 +25301,7 @@ impl RandomForestClassifierBuilder {
         self
     }
 
-    /// Per-class weights. Python default: `None`.
+    /// Per-class weights; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). Python default: `None`.
     pub fn class_weight(mut self, value: impl Into<Value>) -> Self {
         self.params.put_static(c"class_weight", value.into());
         self
@@ -25555,7 +25555,7 @@ impl RandomForestClassifier {
         self.inner.attribute_f64(c"oob_score_")
     }
 
-    /// Out-of-bag class probabilities, `(n_samples, n_classes)` float64; present when `oob_score=True` (`[n,c]`, F64).
+    /// Out-of-bag class probabilities, `(n_samples, n_classes)` float64 (for a fit on a 2-D `y` of binary outputs, `(n_samples, 2 * n_outputs)`: scikit-learn's `(n_samples, 2, n_outputs)` array in C order); present when `oob_score=True` (`[n,c]`, F64).
     pub fn oob_decision_function_(&self) -> Result<Matrix<f64>> {
         self.inner.attribute_matrix(c"oob_decision_function_")
     }
@@ -25866,12 +25866,12 @@ impl RandomForestRegressor {
     }
 
     /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
-    /// `predict` of the Python class: `X` -> `F32[n]`.
+    /// `predict` of the Python class: `X` -> `F32[n,t]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_RANDOMFORESTREGRESSOR__PREDICT.get()?, x.into(), None)
     }
 
-    /// `predict` of the Python class: `X` -> `F32[n]`.
+    /// `predict` of the Python class: `X` -> `F32[n,t]`.
     ///
     /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
     /// allocation.
@@ -25979,7 +25979,7 @@ impl RandomForestRegressor {
         self.inner.attribute_f64(c"oob_score_")
     }
 
-    /// Out-of-bag predictions, float64; present when `oob_score=True` (`[n]`, F64).
+    /// Out-of-bag predictions, float64, one column per target of a 2-D `y`; present when `oob_score=True` (`[n,t]`, F64).
     pub fn oob_prediction_(&self) -> Result<Matrix<f64>> {
         self.inner.attribute_matrix(c"oob_prediction_")
     }
@@ -93839,7 +93839,7 @@ impl DecisionTreeClassifierBuilder {
         self
     }
 
-    /// Per-class weights, multiplied into sample_weight. Python default: `None`.
+    /// Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). Python default: `None`.
     pub fn class_weight(mut self, value: impl Into<Value>) -> Self {
         self.params.put_static(c"class_weight", value.into());
         self
@@ -94346,12 +94346,12 @@ impl DecisionTreeRegressor {
     }
 
     /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
-    /// `predict` of the Python class: `X` -> `F32[n]`.
+    /// `predict` of the Python class: `X` -> `F32[n,t]`.
     pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
         self.inner.call_rows(M_DECISIONTREEREGRESSOR__PREDICT.get()?, x.into(), None)
     }
 
-    /// `predict` of the Python class: `X` -> `F32[n]`.
+    /// `predict` of the Python class: `X` -> `F32[n,t]`.
     ///
     /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
     /// allocation.

@@ -1827,7 +1827,7 @@ structure Params where
   verbose : Arg := .unset
   /-- Only False is accepted; there is no incremental fit. Default: `false`. -/
   warmStart : Arg := .unset
-  /-- Per-class weights. One of: "balanced". Default: `none`. -/
+  /-- Per-class weights; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). One of: "balanced". Default: `none`. -/
   classWeight : Arg := .unset
   /-- Only 0.0 is accepted; cost-complexity pruning is not implemented. Default: `0.0`. -/
   ccpAlpha : Arg := .unset
@@ -1926,7 +1926,7 @@ def nClassesPerOutput_ (m : RandomForestClassifier) : IO Value := Runtime.attr m
 /-- Out-of-bag score; present when `oob_score=True`. (Python's `oob_score_`, shape scalar.) -/
 def oobScore_ (m : RandomForestClassifier) : IO Value := Runtime.attr m.model "oob_score_" 0
 
-/-- Out-of-bag class probabilities, `(n_samples, n_classes)` float64; present when `oob_score=True`. (Python's `oob_decision_function_`, shape [n,c].) -/
+/-- Out-of-bag class probabilities, `(n_samples, n_classes)` float64 (for a fit on a 2-D `y` of binary outputs, `(n_samples, 2 * n_outputs)`: scikit-learn's `(n_samples, 2, n_outputs)` array in C order); present when `oob_score=True`. (Python's `oob_decision_function_`, shape [n,c].) -/
 def oobDecisionFunction_ (m : RandomForestClassifier) : IO Value := Runtime.attr m.model "oob_decision_function_" 0
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
@@ -2095,7 +2095,7 @@ def featureImportances_ (m : RandomForestRegressor) : IO Value := Runtime.attr m
 /-- Out-of-bag score; present when `oob_score=True`. (Python's `oob_score_`, shape scalar.) -/
 def oobScore_ (m : RandomForestRegressor) : IO Value := Runtime.attr m.model "oob_score_" 0
 
-/-- Out-of-bag predictions, float64; present when `oob_score=True`. (Python's `oob_prediction_`, shape [n].) -/
+/-- Out-of-bag predictions, float64, one column per target of a 2-D `y`; present when `oob_score=True`. (Python's `oob_prediction_`, shape [n,t].) -/
 def oobPrediction_ (m : RandomForestRegressor) : IO Value := Runtime.attr m.model "oob_prediction_" 0
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/

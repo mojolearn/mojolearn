@@ -5,7 +5,7 @@
 # NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/plan.py; the manifest lists them):
 #   NonlinearMixedEffects: R cannot pass the conformance construct value sigma: R cannot pass a tuple of one number (`.ml_values` reads it as one number)
 conformance_cases <- list(
-  schema_hash = "51096743576693855",
+  schema_hash = "1088137385742304702",
   fixture = list(rows = 12L, cols = 3L,
     x = c(-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0),
     y = c(0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0),
@@ -390,7 +390,7 @@ conformance_cases <- list(
          text = "ValueError: device must be 'gpu', 'cpu' or None, got True",
          construct = list(n_estimators = 4L),
          fit_keywords = list(), before_fit = NULL,
-         unknown_keyword = "TypeError: ExtraTreesRegressor.fit() got an unexpected keyword argument 'bogus'", labels = FALSE, targets = 0L,
+         unknown_keyword = "TypeError: ExtraTreesRegressor.fit() got an unexpected keyword argument 'bogus'", labels = FALSE, targets = 2L,
          digest = TRUE,
          fit_form = "xy", gpu_only = FALSE,
          device = list(param = "device", stage = "construct", on_cpu = "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", on_gpu = "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"),
@@ -552,7 +552,7 @@ conformance_cases <- list(
          text = "ValueError: device must be 'gpu', 'cpu' or None, got True",
          construct = list(n_estimators = 4L),
          fit_keywords = list(), before_fit = NULL,
-         unknown_keyword = "TypeError: RandomForestRegressor.fit() got an unexpected keyword argument 'bogus'", labels = FALSE, targets = 0L,
+         unknown_keyword = "TypeError: RandomForestRegressor.fit() got an unexpected keyword argument 'bogus'", labels = FALSE, targets = 2L,
          digest = TRUE,
          fit_form = "xy", gpu_only = FALSE,
          device = list(param = "device", stage = "construct", on_cpu = "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", on_gpu = "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"),
@@ -1578,7 +1578,7 @@ conformance_cases <- list(
          text = "ValueError: device must be 'gpu', 'cpu' or None, got True",
          construct = list(),
          fit_keywords = list(), before_fit = NULL,
-         unknown_keyword = "TypeError: DecisionTreeRegressor.fit() got an unexpected keyword argument 'bogus'", labels = FALSE, targets = 0L,
+         unknown_keyword = "TypeError: DecisionTreeRegressor.fit() got an unexpected keyword argument 'bogus'", labels = FALSE, targets = 2L,
          digest = TRUE,
          fit_form = "xy", gpu_only = FALSE,
          device = list(param = "device", stage = "construct", on_cpu = "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", on_gpu = "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"),

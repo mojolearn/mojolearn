@@ -132,7 +132,7 @@ pub struct FunctionCase {
     pub cases: &'static [FnCase],
 }
 
-pub const SCHEMA_HASH: i64 = 51096743576693855;
+pub const SCHEMA_HASH: i64 = 1088137385742304702;
 
 pub static FIXTURES: &[Fixture] = &[
     Fixture {
@@ -799,7 +799,7 @@ pub static CASES: &[Case] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Bool(true), stage: "construct", text: "ValueError: device must be 'gpu', 'cpu' or None, got True" }),
         unknown_keyword: "TypeError: ExtraTreesRegressor.fit() got an unexpected keyword argument 'bogus'",
         labels: false,
-        targets: 0,
+        targets: 2,
         digest: true,
         device: Some(DeviceCase { param: "device", stage: "construct", on_cpu: "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", on_gpu: "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device" }),
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit_xy", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
@@ -1087,7 +1087,7 @@ pub static CASES: &[Case] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Bool(true), stage: "construct", text: "ValueError: device must be 'gpu', 'cpu' or None, got True" }),
         unknown_keyword: "TypeError: RandomForestRegressor.fit() got an unexpected keyword argument 'bogus'",
         labels: false,
-        targets: 0,
+        targets: 2,
         digest: true,
         device: Some(DeviceCase { param: "device", stage: "construct", on_cpu: "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", on_gpu: "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device" }),
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit_xy", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
@@ -2927,7 +2927,7 @@ pub static CASES: &[Case] = &[
         refusal: Some(Refusal { param: "device", value: CaseValue::Bool(true), stage: "construct", text: "ValueError: device must be 'gpu', 'cpu' or None, got True" }),
         unknown_keyword: "TypeError: DecisionTreeRegressor.fit() got an unexpected keyword argument 'bogus'",
         labels: false,
-        targets: 0,
+        targets: 2,
         digest: true,
         device: Some(DeviceCase { param: "device", stage: "construct", on_cpu: "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", on_gpu: "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device" }),
         mode: Some(ModeCase { param: "numeric_mode", stage: "fit_xy", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),

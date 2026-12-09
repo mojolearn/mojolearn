@@ -17,7 +17,7 @@ def _ints(values):
     return _np.asarray(values, dtype=_np.int64) if _np is not None else tuple(values)
 
 
-CONFORMANCE_SCHEMA_HASH = 51096743576693855
+CONFORMANCE_SCHEMA_HASH = 1088137385742304702
 
 # fixture name -> rows, cols, x (row-major), y (targets), y_codes (class numbers), and any other column
 FIXTURES = {
@@ -556,7 +556,7 @@ CASES = [
      'text': "ValueError: device must be 'gpu', 'cpu' or None, got True",
      'construct': [('n_estimators', 4)],
      'fit_keywords': [], 'before_fit': None,
-     'unknown_keyword': "TypeError: ExtraTreesRegressor.fit() got an unexpected keyword argument 'bogus'", 'labels': False, 'targets': 0, 'digest': True,
+     'unknown_keyword': "TypeError: ExtraTreesRegressor.fit() got an unexpected keyword argument 'bogus'", 'labels': False, 'targets': 2, 'digest': True,
      'device': {'param': 'device', 'stage': 'construct', 'on_cpu': "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", 'on_gpu': "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"},
      'mode': {'param': 'numeric_mode', 'stage': 'fit_xy', 'on_fast': "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"},
      'fit_form': 'xy', 'gpu_only': False, 'x_columns': 0},
@@ -691,7 +691,7 @@ CASES = [
      'text': "ValueError: device must be 'gpu', 'cpu' or None, got True",
      'construct': [('n_estimators', 4)],
      'fit_keywords': [], 'before_fit': None,
-     'unknown_keyword': "TypeError: RandomForestRegressor.fit() got an unexpected keyword argument 'bogus'", 'labels': False, 'targets': 0, 'digest': True,
+     'unknown_keyword': "TypeError: RandomForestRegressor.fit() got an unexpected keyword argument 'bogus'", 'labels': False, 'targets': 2, 'digest': True,
      'device': {'param': 'device', 'stage': 'construct', 'on_cpu': "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", 'on_gpu': "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"},
      'mode': {'param': 'numeric_mode', 'stage': 'fit_xy', 'on_fast': "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"},
      'fit_form': 'xy', 'gpu_only': False, 'x_columns': 0},
@@ -1681,7 +1681,7 @@ CASES = [
      'text': "ValueError: device must be 'gpu', 'cpu' or None, got True",
      'construct': [],
      'fit_keywords': [], 'before_fit': None,
-     'unknown_keyword': "TypeError: DecisionTreeRegressor.fit() got an unexpected keyword argument 'bogus'", 'labels': False, 'targets': 0, 'digest': True,
+     'unknown_keyword': "TypeError: DecisionTreeRegressor.fit() got an unexpected keyword argument 'bogus'", 'labels': False, 'targets': 2, 'digest': True,
      'device': {'param': 'device', 'stage': 'construct', 'on_cpu': "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device", 'on_gpu': "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"},
      'mode': {'param': 'numeric_mode', 'stage': 'fit_xy', 'on_fast': "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"},
      'fit_form': 'xy', 'gpu_only': False, 'x_columns': 0},
