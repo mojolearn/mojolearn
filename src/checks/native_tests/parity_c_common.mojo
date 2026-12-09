@@ -46,9 +46,9 @@ from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_VALUE_INT,
     SCHEMA_VALUE_TEXT,
 )
-from core.member_state_ops import member_state_fit
+from core.member_state_ops import member_state_fit, member_state_outputs
 from core.member_state_table import member_state_find
-from core.member_host_door import member_host_call_result
+from core.member_host_door import member_host_call_result, member_host_call
 from core.result_store import ResultArray
 from core.member_digest import member_digest_hex
 from core.member_used import MemberUsed, member_used
@@ -227,6 +227,17 @@ struct Block(Movable):
         self._shape(shape)
         self.dtypes.append(Int64(MEMBER_F32))
 
+    def f64(mut self, values: List[Float32], shape: List[Int]):
+        """The same values as a float64 array (an admission that must refuse or convert a float64 input)."""
+        var b = List[UInt8](length=8 * max(len(values), 1), fill=UInt8(0))
+        var p = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(b.unsafe_ptr()))
+        for i in range(len(values)):  # small-loop(a check's fixture values)
+            p[i] = Float64(values[i])
+        self.bytes.append(b^)
+        self.present.append(True)
+        self._shape(shape)
+        self.dtypes.append(Int64(MEMBER_F64))
+
     def i64(mut self, values: List[Int], shape: List[Int]):
         """An int64 array (class indices, lengths, ids), row-major, of `shape`."""
         var b = List[UInt8](length=8 * max(len(values), 1), fill=UInt8(0))
@@ -340,6 +351,31 @@ def pc_call_raw(handle: Int, method: String, x_addr: Int, x_dtype: Int, rows: In
     member_host_call_result(entry[].plan, entry[].record, e.methods[which].op, call, kw.keys, kw.values, kept)
     block.keep()
     return kept^
+
+
+def call_state(handle: Int, method: String, kw: Kw) raises -> Int:
+    """A method whose output is a NEW STATE (allocate_state, decode_session): its C handle, minted by the one mint
+    (core/member_state_ops.mojo `member_state_outputs`, as core/verify_run.mojo runs it). The caller frees it."""
+    var entry = member_state_find(handle)
+    ref e = schema_estimator_ref(entry[].record.index)[]
+    var which = schema_method_find(e, method)
+    require(which >= 0, e.name + " has no method " + method + " in the core schema")
+    var call = MemberCall(entry[].plan.route, entry[].state)
+    call.x = MemberMatrix()
+    call.y = MemberMatrix()
+    call.weights = MemberMatrix()
+    call.flags = 0
+    if e.methods[which].query >= 0:
+        call.flags = MEMBER_FAMILY_QUERY
+        call.block = e.methods[which].query
+    var kept = List[ResultArray]()
+    member_host_call(entry[].plan, entry[].record, e.methods[which].op, call, kw.keys, kw.values, MemberMatrix(),
+                     kept)
+    var made = member_state_outputs(entry, handle, e.methods[which], call, kw.keys, kw.values, 0, 0, kept)
+    require(len(made) > 0, e.name + "." + method + " made no state")
+    for i in range(1, len(made)):  # small-loop(the states one call made: one)
+        pb_free(made[i])
+    return made[0]
 
 
 def used_of(handle: Int) raises -> MemberUsed:
