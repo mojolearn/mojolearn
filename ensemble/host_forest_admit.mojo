@@ -34,6 +34,7 @@ from core.archive_member_common import (
     ArchiveLoad, ArchiveBlock, archive_block_f64, archive_block_f32, archive_load_state, archive_value_text,
     archive_value_int, archive_value_float, archive_value_none, archive_members_of, archive_saved_text,
     archive_c_refusal, archive_block_of, ARCHIVE_DEVICE_GPU, ARCHIVE_DEVICE_CPU, ARCHIVE_DEVICE_DEFAULT,
+    archive_load_class_codes,
 )
 from xtrees.archive_member_trees import archive_load_forest
 from core.native_archive_read import NativeArchiveDecoded
@@ -254,6 +255,10 @@ def host_forest_from_file(e: SchemaEstimator, keys: List[String], values: List[S
     except error:
         raise Error(archive_c_refusal(String(error), members, List[List[String]]()))
     var load = archive_load_forest(members, tag)
+    # lane audit-roundtrip: a forest file of a fit on class codes (marked `class_codes`) keeps the loaded state on codes,
+    # as core/archive_member_entry.mojo `_made_of` does (this loader bypasses it): its class table was read as labels.
+    # One scan of the member names per load
+    archive_load_class_codes(load, members, saved)
     load.done_flags = FM_FLAG_HOST_SAVED  # parity-main G14: HostForest's refusal words (forest member note)
     var made = archive_load_state(load^, ARCHIVE_DEVICE_CPU)
     _ = members  # the import blocks borrow the decoded members' words: kept alive past the load

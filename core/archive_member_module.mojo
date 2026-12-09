@@ -166,16 +166,34 @@ def _plain(text: String) -> Bool:
 
 
 def archive_params_text(record: MemberSchemaRecord, strict: Bool) raises -> String:
+    """The record's construct values as the file's params text (`archive_params_text_except`, nothing else left
+    out). Once per save."""
+    return archive_params_text_except(record, strict, String(""))
+
+
+def archive_params_text_except(record: MemberSchemaRecord, strict: Bool, carried: String) raises -> String:
     """The record's construct values as the file's params text (module note). Shared (lane fix-trees-meta, smoke
     2afcec3334: the trees' files held no settings, so a loaded forest or GBDT answered another member digest): the
     tree formats write the same text as their `params` member (xtrees/archive_member_trees.mojo,
     gbdt/archive_member_gbdt.mojo). `strict`: a value of a kind the text does not carry is refused in words (the
     module file); False leaves it out (the tree formats, whose files held no settings before: a save never refused
-    for one). A DICT (GBDT's class_weights) is carried as `d`. Once per save."""
-    var text = String(_HEADER) + "\n"
+    for one). A DICT (GBDT's class_weights) is carried as `d`. `carried` ("" none): the one parameter the format
+    carries in a member of its own and its load always puts from there (a forest's inference_engine from its tag, a
+    GBDT's loss from its `loss` member), left out of the text: (lane roundtrip-trees, smoke 17b5d89640: 225 tree lanes
+    refused "the model file saved again from its loaded state differs / holds N bytes") written here as well, it came
+    back from the load FIRST (another key order: the second save's text listed it first) or, when the fit was made
+    without it, came back at all (one line more); so a loaded state saved again wrote another params text. One
+    compare per value, once per save.
+
+    ORDER (lane audit-roundtrip): the lines are written in NAME order (String byte order), never in the record's
+    order, which is the history of the construction and set_params calls: two states of the same settings given in
+    another order wrote other bytes, and a load (which puts the format's own values first, then the text's) could
+    reorder them. One insertion of each line into a name-ordered index, once per save (a few tens of names)."""
+    var names = List[String]()
+    var lines = List[String]()
     for k in range(len(record.keys)):  # small-loop(the state's named values, once per save)
         var name = record.keys[k].copy()
-        if name == "device" or name == "numeric_mode" or _named_arrays_param(record.index, name):
+        if name == "device" or name == "numeric_mode" or name == carried or _named_arrays_param(record.index, name):
             continue
         var v = lent_owned(record.values[k])  # a LENT array read into an owned value (the save writes its words)
         var line = name + "\t"
@@ -220,7 +238,19 @@ def archive_params_text(record: MemberSchemaRecord, strict: Bool) raises -> Stri
                 continue  # a tree format's file: a value of another kind is left out (docstring)
             raise Error("ValueError: mojolearn " + record.name + ".save: parameter " + name + " holds a value the "
                 + "module file does not carry")
-        text += line + "\n"
+        names.append(name^)
+        lines.append(line^)
+    var order = List[Int]()
+    for i in range(len(names)):  # small-loop(the written values, once per save)
+        var at = len(order)
+        order.append(i)
+        while at > 0 and names[i] < names[order[at - 1]]:  # small-loop(one insertion)
+            order[at] = order[at - 1]
+            at -= 1
+        order[at] = i
+    var text = String(_HEADER) + "\n"
+    for j in range(len(order)):  # small-loop(the written values, in name order)
+        text += lines[order[j]] + "\n"
     return text^
 
 
@@ -252,7 +282,8 @@ def _bad_params(line: String) -> Error:
 def archive_put_params(mut load: ArchiveLoad, text: String) raises:
     """The params text's values put back as the construction's named values (module note). Shared with the tree
     formats (`archive_params_text`): a name the format's own load already put (a forest's inference_engine from its
-    tag, a GBDT's loss from its `loss` member) keeps that value and is not put twice. Once per load."""
+    tag, a GBDT's loss from its `loss` member; a save of this layout leaves it out of the text,
+    `archive_params_text_except`) keeps that value and is not put twice. Once per load."""
     var lines = text.split("\n")
     for i in range(len(lines)):  # small-loop(the saved parameters, once per load)
         var line = String(lines[i])

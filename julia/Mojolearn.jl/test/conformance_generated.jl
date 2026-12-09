@@ -3656,8 +3656,8 @@ const FUNCTION_CASES = Any[
    cases = Any[]),
   (path = "parallel_ensemble.fit_boosting", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: fit_boosting() got an unexpected keyword argument 'bogus'", refusal = (param = "estimator", value = "bogus", stage = "construct", text = "TypeError: requires mojolearn.GradientBoosting"),
    cases = Any[
-    (source = "bindings/parallel_public_native_door.mojo:448-450 (the plan's class: an object of no plan class)", values = Pair{Symbol,Any}[Symbol("estimator") => 5], arrays = Pair{Symbol,Any}[Symbol("X") => permutedims(reshape(Float32[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0], 2, 4)), Symbol("y") => Float32[0.0, 1.0, 0.0, 1.0]],
-      expect = Any[], refusal = "TypeError: requires mojolearn.GradientBoosting"),]),
+    (source = "core/function_route.mojo _column_refusal (its schema's devices are gpu only: the trees audit, core/schema/functions/parallel_ensemble.json; as parallel_classical.fit_logistic)", values = Pair{Symbol,Any}[Symbol("estimator") => 5], arrays = Pair{Symbol,Any}[Symbol("X") => permutedims(reshape(Float32[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0], 2, 4)), Symbol("y") => Float32[0.0, 1.0, 0.0, 1.0]],
+      expect = Any[], refusal = "NotImplementedError: mojolearn core: parallel_ensemble.fit_boosting has no kernel on this library's column (cpu identical); it runs on a GPU column: load libmojolearn_core_<target>_identical (or _fast) beside this library"),]),
   (path = "parallel_ensemble.fit_forest", skip = nothing, owes_case = false, twice = true, unknown_keyword = "TypeError: fit_forest() got an unexpected keyword argument 'bogus'", refusal = (param = "estimator", value = "bogus", stage = "construct", text = "TypeError: fit_forest requires a mojolearn RandomForest or ExtraTrees estimator"),
    cases = Any[
     (source = "bindings/parallel_shard_native_door.mojo:700-701 (not a forest class)", values = Pair{Symbol,Any}[Symbol("estimator") => 5], arrays = Pair{Symbol,Any}[Symbol("X") => permutedims(reshape(Float32[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0], 2, 4)), Symbol("y") => Float32[0.0, 1.0, 0.0, 1.0]],

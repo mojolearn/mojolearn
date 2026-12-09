@@ -39071,7 +39071,7 @@
       "source": null,
       "cases": [
         {
-          "source": "bindings/parallel_public_native_door.mojo:448-450 (the plan's class: an object of no plan class)",
+          "source": "core/function_route.mojo _column_refusal (its schema's devices are gpu only: the trees audit, core/schema/functions/parallel_ensemble.json; as parallel_classical.fit_logistic)",
           "values": [
             {
               "key": "estimator",
@@ -39110,7 +39110,7 @@
             }
           ],
           "expect": [],
-          "refusal": "TypeError: requires mojolearn.GradientBoosting"
+          "refusal": "NotImplementedError: mojolearn core: parallel_ensemble.fit_boosting has no kernel on this library's column (cpu identical); it runs on a GPU column: load libmojolearn_core_<target>_identical (or _fast) beside this library"
         }
       ],
       "estimator_cases": [

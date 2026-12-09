@@ -73,6 +73,12 @@ def _fingerprint_refuse(record: MemberSchemaRecord) raises:
             + "'jaccard', 'minmax'); keep the fingerprints and call fit again")
 
 
+#: the k-NN member's `n_classes_per_output_` block (cluster/neighbors_member.mojo NEIGHBORS_BLOCK_CLASSES_PER_OUTPUT:
+#: int64 1 x outputs, each output's declared class count; written here as the number, as this file names the other
+#: blocks, so the archive file does not import the member)
+comptime _KNN_CLASSES_PER_OUTPUT = MEMBER_BLOCK_FAMILY + 24
+
+
 def _saved_labels(record: MemberSchemaRecord, j: Int) raises -> List[Int]:
     """Output `j`'s class labels as the file's integers (the record's numeric labels; empty: a fit on codes), refused
     in the save's words for str or real labels. Once per output per save."""
@@ -115,6 +121,25 @@ def archive_save_knn(plan: MemberPlan, record: MemberSchemaRecord, state: Int, k
         var counts = List[Int]()
         var classes = List[Int]()
         var per_output = len(record.labels) == outputs and outputs > 1
+        # lane audit-roundtrip: a fit on CODES (no labels; the file is marked `class_codes` by
+        # core/archive_member_common.mojo `archive_mark_class_codes`) writes each output's DECLARED codes 0 .. k-1, the
+        # class count the fit was given (the state's fitted shape for one output, its n_classes_per_output_ block for
+        # several), not only the codes present: a fit whose codes 0 and 2 appear and 1 does not saved [0, 2], which the
+        # marked load refused (and an unmarked one read code 2 as code 1). The reader accepts such a table for a marked
+        # file only (neighbors/native_archive_knn.mojo); the loaded state keeps k classes and predict_proba's k columns
+        # (a zero column for the absent code), as the fitted one. A labelled fit's table is unchanged. Bits change: the
+        # k-NN file of a codes fit with an absent code. Once per save: one export for several outputs
+        var codes_fit = len(record.labels) == 0
+        var declared = List[Int](length=outputs, fill=0)
+        if codes_fit:
+            if outputs > 1:
+                var per = archive_block(plan, state, _KNN_CLASSES_PER_OUTPUT, est)
+                if per.dtype == MEMBER_I64 and per.rows * per.cols >= outputs:
+                    var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=per.data)
+                    for o in range(outputs):  # small-loop(the outputs' declared class counts)
+                        declared[o] = Int(words[o])
+            elif len(record.fitted_shape) == 3:
+                declared[0] = record.fitted_shape[2]
         for o in range(outputs):  # driver-loop: over the classifier's outputs
             var labels = _saved_labels(record, o if per_output else 0)
             var top = 0
@@ -126,6 +151,13 @@ def archive_save_knn(plan: MemberPlan, record: MemberSchemaRecord, state: Int, k
                 present[code] = True
                 flat.append(labels[code] if len(labels) > code else code)
             var count = 0
+            if codes_fit:
+                # every declared code (at least every code present), in order
+                for c in range(max(declared[o], top + 1)):  # small-loop(the output's declared class codes)
+                    classes.append(c)
+                    count += 1
+                counts.append(count)
+                continue
             for c in range(top + 1):  # small-loop(the output's class codes, in order)
                 if present[c]:
                     classes.append(labels[c] if len(labels) > c else c)

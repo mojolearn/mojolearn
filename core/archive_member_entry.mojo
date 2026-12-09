@@ -80,6 +80,9 @@ from core.archive_member_module import (
 )
 from core.archive_member_common import ArchiveBlock
 from core.member_abi import MEMBER_U8
+# lane roundtrip-rest: the class-codes mark of a classifier's model file (lane audit-roundtrip: the two hooks are
+# core/archive_member_common.mojo's, shared with HostForest.from_file)
+from core.archive_member_common import archive_mark_class_codes, archive_load_class_codes
 # lane NN2a2 (2026-12-07): Sequential's model file is the MLCKPT01 checkpoint (autograd/model_checkpoint.mojo), not a
 # ZIP: saved and loaded through its member (sequence/sequential_member.mojo), told apart by its magic
 from core.sequential_blocks import SEQ_BLOCK_CHECKPOINT
@@ -265,6 +268,7 @@ def archive_model_save(plan: MemberPlan, record: MemberSchemaRecord, state: Int)
     if plan.family == MEMBER_FAMILY_NN_SCVI:
         return seam_scvi_file_bytes(state)  # lane nn-scvi W6: one compare for every other family
     var members = _save_members(plan, record, state)
+    archive_mark_class_codes(record, members)  # lane roundtrip-rest: one length test for a fit on labels
     var bytes = archive_zip_bytes(members)
     _ = members  # the members' borrowed words (the state's exported blocks) are read by the framing above
     return bytes^
@@ -328,7 +332,9 @@ def _made_of(members: List[NativeArchiveDecoded], tag: String, saved: String, de
     load body and the one tail. One compare for every other file."""
     if tag == ARCHIVE_MODULE_FORMAT and archive_module_delivers(members):
         return archive_load_module_deliver(members, saved, device)
-    return archive_load_state(_load_of(members, tag, saved), device)
+    var load = _load_of(members, tag, saved)
+    archive_load_class_codes(load, members, saved)  # lane roundtrip-rest: one name scan for every other file
+    return archive_load_state(load^, device)
 
 
 def archive_model_load(bytes: Int, length: Int, device: Int) raises -> MemberNamed:

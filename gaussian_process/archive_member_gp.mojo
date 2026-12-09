@@ -229,6 +229,11 @@ def archive_load_gpr(members: List[NativeArchiveDecoded], saved: String) raises 
     load.block(archive_block_f32(_B_KPARAMS, params, 1, nodes))
     load.block(archive_block_f32(_B_KSCALES, scales, 1, stored))  # last: MEMBER_IMPORT_DONE
     load.not_held(String("y_train_"))
+    # lane roundtrip-rest (smoke 17b5d89640, "(differs: nb_)"): the file holds no Cholesky panel width (its `ints` are
+    # n_features_in_, info_, normalize_y_, n_ls), and the Python package's loaded regressor set no nb_
+    # (bindings/host_archive_native_door.mojo `host_archive_gpr` at 216b2387dc): refused in Python's words, never the
+    # import's placeholder 0 in SCALARS[4]
+    load.not_held(String("nb_"))
     # lane fix-classical (smoke 2afcec3334: "no fitted-shape reading for the Gp member family", 3 verify lanes): the
     # loaded state's n_features_in_ (the Gp family keeps the shape its fit saw, core/member_host_surface.mojo
     # `member_host_shape`; an import had none): d features, one target column, as the fit kept them

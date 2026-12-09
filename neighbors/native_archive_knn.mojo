@@ -12,6 +12,7 @@ from core.native_archive_reader import (
 )
 from core.host_finite_scan import host_finite_status
 from core.host_archive_impl import host_archive_unique_i32
+from core.native_archive_fields import native_archive_field_index  # lane audit-roundtrip: the class-codes mark
 from neighbors.neighbors_knn_run import knn_metric_code, knn_rbc_metric_code
 
 
@@ -84,11 +85,26 @@ def native_archive_knn_plan(members: List[NativeArchiveDecoded], numpy: Bool, pr
     var col_step = 4 * outputs if y_layout.fortran else 4
     var labels = List[Int]()
     var off = 0
+    # lane audit-roundtrip: a file marked `class_codes` (a fit on class codes, core/archive_member_common.mojo
+    # `archive_mark_class_codes`) lists each output's DECLARED codes 0 .. count-1, of which the targets may use a
+    # subset (a code the fit was given and no row has): its table must be exactly 0 .. count-1 and every target a code
+    # below count. An unmarked file keeps the rule below (the table is the targets' distinct labels). One name scan
+    var coded = native_archive_field_index(members, "class_codes") >= 0
     for output in range(outputs):  # driver-loop: saved classifier output columns
         var count = archive_i64(members[counts], output)
         if count < 0 or count > available - off:
             raise Error("neighbor class_counts does not match saved classes")
         var unique = host_archive_unique_i32(y_layout.payload.address + output * row_step, col_step, n)
+        if coded:
+            if len(unique) > 0 and (Int(unique[0]) < 0 or Int(unique[len(unique) - 1]) >= count):
+                raise Error("saved neighbor targets are not class codes below the saved class count")
+            for i in range(count):  # driver-loop: the declared class codes
+                if archive_i64(members[saved_classes], off + i) != i:
+                    raise Error("saved neighbor classes of a class-codes file are not the codes 0 .. count-1")
+                labels.append(i)
+            plan.ints.append(count)
+            off += count
+            continue
         if len(unique) != count:
             raise Error("saved neighbor classes do not match distinct labels")
         for i in range(count):  # driver-loop: sorted distinct class label metadata
