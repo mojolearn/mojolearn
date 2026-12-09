@@ -803,7 +803,7 @@ end
 # block (nothing: an array inside is refused, the call has none). The core reads every node (JSON text, grid checks,
 # group lifting). Layout only: one walk of the value.
 # ABI 15 (lane adapters-thin, K5 row 6): `leaves` (digest(value) only: `_digest_call`) takes ANY Julia value with the four
-# leaf kinds: bytes (a Vector{UInt8}: MOJOLEARN_TREE_BYTES, its lower-case hex), an integer beyond Int64
+# leaf kinds: bytes (a Vector{UInt8}: MOJOLEARN_TREE_BYTES, the raw bytes; the core writes the hex), an integer beyond Int64
 # (MOJOLEARN_TREE_BIGINT, its decimal digits), an object (a DigestRecord or any Julia struct: MOJOLEARN_TREE_RECORD, its
 # class name, then EVERY field as a key node and its value node; the core keeps the fields it counts) and any other value
 # (MOJOLEARN_TREE_OTHER, its type's name); each numeric array (a Bool array too) is an ARRAY node, item k of `arrays`.
@@ -814,7 +814,7 @@ function _pack_tree!(v::_Named, key::String, value; arrays = nothing, offset::In
         j = length(numbers)
         push!(words, 0, 0)
         push!(numbers, 0.0)
-        kind, count, exact, text = Int64(0), 0, Int64(0), ""
+        kind, count, exact, text, raw = Int64(0), 0, Int64(0), "", nothing
         if x === nothing
             kind = _VALUE.None
         elseif x isa Bool
@@ -841,7 +841,9 @@ function _pack_tree!(v::_Named, key::String, value; arrays = nothing, offset::In
                 node(e)
             end
         elseif leaves && x isa AbstractVector{UInt8}
-            kind, text = _TREE_BYTES, bytes2hex(x)
+            # thin4-g2 (thin3-core, "MOJOLEARN_TREE_BYTES ... word 2 = its byte count + 1"): the bytes RAW, the core
+            # writes their hex (the same digest). (Deleted: bytes2hex here.)
+            kind, raw = _TREE_BYTES, x
         elseif !leaves && x isa Pair
             # (a fold given as train => test: a TUPLE of its two sides; digest reads a Pair as the struct it is)
             kind, count = _TREE_TUPLE, 2
@@ -874,11 +876,14 @@ function _pack_tree!(v::_Named, key::String, value; arrays = nothing, offset::In
             # thin2-g2 (capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH"): a TEXT node's word 2 is its UTF-8 byte
             # length + 1, so a text holding NUL reaches the core whole (the old encoder's "s<hex>;": the same digest)
             exact = Int64(ncodeunits(text) + 1)
+        elseif raw !== nothing
+            exact = Int64(length(raw) + 1)   # (a NUL among the bytes is kept: the core reads exactly that many)
         else
-            # (a BYTES / BIGINT / RECORD / OTHER text: hex, digits or a type's name, NUL-ended)
+            # (a BIGINT / RECORD / OTHER text: digits or a type's name, NUL-ended)
             occursin('\0', text) && throw(ArgumentError("$key holds a text with a NUL character"))
         end
-        append!(texts, codeunits(text)); push!(texts, 0x00)
+        raw === nothing ? append!(texts, codeunits(text)) : append!(texts, raw)
+        push!(texts, 0x00)
         words[2j + 1] = kind | (Int64(count) << 8)
         words[2j + 2] = exact
     end
