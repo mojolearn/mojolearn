@@ -170,6 +170,51 @@ def test_scalar_flag_is_bool() raises:
     require(sizes[1] == MEMBER_BOOL, "has_fused's flag is sized as dtype " + String(sizes[1]) + ", not BOOL")
 
 
+def test_empty_and_one_containers() raises:
+    """Lane core-audit: a container of NO items and of ONE item keep their form (an empty tuple / list, a 1-tuple),
+    never the bare item: band of 0 and 1 values, fold_sizes of no fold and one fold, butina of no cluster and one."""
+    for n in range(2):  # small-loop(an empty band and a band of one)
+        var fields = List[ResultArray]()
+        var band = List[Float64]()
+        if n == 1:
+            band.append(0.25)
+        fields.append(_f_field(String("band"), MEMBER_F64, band))
+        _run(String("causal.trim_propensity"), fields)
+        var leaf = _nested(fields, String("band"))
+        require(leaf[0] == RESULT_FORM_TUPLE and leaf[1] == n, "a band of " + String(n) + " is not a TUPLE of it")
+    var no_folds = List[ResultArray]()
+    var nothing = List[Int64]()
+    no_folds.append(_i64_field(String("fold_sizes"), nothing))
+    _run(String("model_selection.split_descriptor"), no_folds)
+    var none_root = _nested(no_folds, String("fold_sizes"))
+    require(none_root[0] == RESULT_FORM_LIST and none_root[1] == 0, "no fold is not an empty LIST")
+    var one_fold = List[ResultArray]()
+    var pair: List[Int64] = [4, 2]
+    one_fold.append(_i64_field(String("fold_sizes"), pair))
+    _run(String("model_selection.split_descriptor"), one_fold)
+    var one_root = _nested(one_fold, String("fold_sizes"))
+    var one_row = _nested(one_fold, String("fold_sizes.0"))
+    require(one_root[0] == RESULT_FORM_LIST and one_root[1] == 1 and one_row[0] == RESULT_FORM_LIST and one_row[1] == 2,
+            "one fold is not a LIST of one LIST row of 2")
+    var no_cluster = List[ResultArray]()
+    var start: List[Int64] = [0]
+    no_cluster.append(_i64_field(String("members"), nothing))
+    no_cluster.append(_i64_field(String("offsets"), start))
+    _run(String("chem.butina_clustering"), no_cluster)
+    var nc_root = _nested(no_cluster, String("members"))
+    require(nc_root[0] == RESULT_FORM_TUPLE and nc_root[1] == 0, "no cluster is not an empty TUPLE")
+    var one_cluster = List[ResultArray]()
+    var members: List[Int64] = [2, 0]
+    var ends: List[Int64] = [0, 2]
+    one_cluster.append(_i64_field(String("members"), members))
+    one_cluster.append(_i64_field(String("offsets"), ends))
+    _run(String("chem.butina_clustering"), one_cluster)
+    var oc_root = _nested(one_cluster, String("members"))
+    var oc_part = _nested(one_cluster, String("members.0"))
+    require(oc_root[0] == RESULT_FORM_TUPLE and oc_root[1] == 1 and oc_part[0] == RESULT_FORM_TUPLE
+            and oc_part[1] == 2, "one cluster is not a TUPLE of one TUPLE of 2")
+
+
 def test_index_base_none_stays() raises:
     require(index_base_position(Int64(0), 1) == 1 and index_base_position(Int64(INDEX_NONE), 1) == -1,
             "the position rule at base 1")
