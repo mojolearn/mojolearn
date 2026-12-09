@@ -2336,14 +2336,7 @@ def _pack(named, key, x, vtype):
     it matters (array / tuple / list / dict), else ""."""
     if isinstance(x, _Tree):
         # lane adapters-thin (row 6): a TREE already laid out (digest's value, `_digest_tree`), sent as it is
-        n = len(x.numbers)
-        w = (c_int64 * (2 * n))(*x.words)
-        dd = (c_double * n)(*x.numbers)
-        buf = b"".join(t + b"\0" for t in x.texts)
-        named.keep.append((w, dd, buf))
-        named.push(key, _TREE_KIND, integer=n, text=buf, tuple_addr=ctypes.addressof(dd),
-                   handles_addr=ctypes.addressof(w))
-        return named
+        return _push_tree(named, key, x.words, x.numbers, x.texts)
     if isinstance(x, (bytes, bytearray)) and "bytes" in str(vtype).split("|"):
         # lane integ2 (lm2b GEN 4): one byte string a parameter takes as bytes (from_checkpoint_bytes' encoded): ONE
         # BYTES value of one item, its bytes as they are
@@ -2642,57 +2635,13 @@ def _pack_tree(named, key, value, arrays=None):
     NUL-ended text (a TEXT's). A dict's children are its entries, each a key node then its value node. `arrays` (a list)
     receives the arrays the value holds, in order, for the call's array block; None: an array inside is refused (the
     call has no block). The core reads every node: JSON text, grid checks and group lifting are the core's. Layout
-    only: one walk of the value."""
-    words, numbers, texts, held = [], [], [], []
+    only: one walk of the value (`_tree_layout`, the one value-tree packer digest(value) uses too)."""
+    return _push_tree(named, key, *_tree_layout(value, key, arrays, False))
 
-    def node(v):  # driver-loop: over the value's nodes (its structure, never its array elements)
-        j = len(numbers)
-        words.extend((0, 0))
-        numbers.append(0.0)
-        texts.append(b"")
-        kind, count, exact = None, 0, 0
-        if v is None:
-            kind = _VALUE["None"]
-        elif _is_bool(v):
-            kind, numbers[j] = _VALUE["bool"], (1.0 if v else 0.0)
-        elif _is_int(v):
-            i = int(v)
-            if _INT64_MIN <= i <= _INT64_MAX:
-                kind, exact, numbers[j] = _VALUE["int"], i, float(i)
-            else:
-                kind, texts[j] = _STR_KIND, str(i).encode("ascii")  # (W-LO3: a seed beyond int64 as its digits)
-        elif _is_real(v):
-            kind, numbers[j] = _VALUE["float"], float(v)
-        elif isinstance(v, str):
-            if "\0" in v:
-                raise ValueError("%s holds a text with a NUL character" % key.decode())
-            kind, texts[j] = _STR_KIND, v.encode("utf-8")
-        elif isinstance(v, _Estimator):
-            held.append((v, _lent_now(v)))
-            kind, exact = _VALUE["estimator"], v._live()
-        elif isinstance(v, dict):
-            kind, count = _W["TREE_DICT"], len(v)
-            for k, x in v.items():
-                node(k)
-                node(x)
-        elif isinstance(v, (list, tuple)):
-            kind, count = (_W["TREE_TUPLE"] if isinstance(v, tuple) else _W["TREE_LIST"]), len(v)
-            for x in v:
-                node(x)
-        elif hasattr(v, "__array_interface__") or _has_buffer(v):
-            if arrays is None:
-                raise TypeError("%s: an array inside a nested value is not taken by this call" % key.decode())
-            kind, exact = _W["TREE_ARRAY"], len(arrays)
-            arrays.append(v)
-        elif isinstance(v, (bytes, bytearray)):
-            kind, texts[j] = _STR_KIND, bytes(v)
-        else:
-            raise TypeError("%s: a %s is not a value the core takes inside a nested value" % (key.decode(),
-                                                                                           type(v).__name__))
-        words[2 * j] = kind | (count << 8)
-        words[2 * j + 1] = exact
 
-    node(value)
+def _push_tree(named, key, words, numbers, texts, held=()):
+    """A laid-out TREE (`_tree_layout`) as the named value `key`: its words, doubles and NUL-ended texts kept alive in
+    `named` (with `held`, the estimators and lent buffers it names)."""
     n = len(numbers)
     w = (c_int64 * (2 * n))(*words)
     dd = (c_double * n)(*numbers)
@@ -2701,6 +2650,86 @@ def _pack_tree(named, key, value, arrays=None):
     named.push(key, _TREE_KIND, integer=n, text=buf, tuple_addr=ctypes.addressof(dd),
                handles_addr=ctypes.addressof(w))
     return named
+
+
+def _tree_layout(value, key, arrays, digest):
+    """THE ONE VALUE-TREE PACKER (lane thin3-core, B of the third adapter pass: was two walkers, `_pack_tree`'s and
+    `_digest_tree`'s): `value` laid out pre-order as (words, numbers, texts, held), per node two int64 words (its kind |
+    (its child count << 8); an INT's exact value, an ESTIMATOR's handle, an ARRAY's position in `arrays`, a TEXT's byte
+    length + 1), one double (a FLOAT's / BOOL's value) and one text (a TEXT's bytes). A dict's children are its
+    entries, each a key node then its value node; a list is TREE_LIST, a tuple TREE_TUPLE (the digest reads both as a
+    list). `digest` False: a call's value (numbers of numpy too, an estimator its handle, an array an item of `arrays`
+    (None: refused), bytes a TEXT of their bytes; a NUL in a text, any other value refused here in words). `digest`
+    True: digest(value)'s leaves by Python's types only (capi/mojolearn_core.h MOJOLEARN_TREE_BYTES .. _OTHER: an int
+    beyond int64 BIGINT, bytes BYTES (their hex), a numpy array or scalar an item of `arrays`, a dict subclass or an
+    object with fields a RECORD of every field, any other value OTHER); the core writes the structure text
+    (core/member_param_tree.mojo `tree_digest_structure`). Layout only: one walk of the value's structure."""
+    words, numbers, texts, held = [], [], [], []
+    np_items = (_np.ndarray, _np.generic) if (digest and _np is not None) else ()
+
+    def node(v):  # driver-loop: over the value's nodes (its structure, never its array elements)
+        j = len(numbers)
+        words.extend((0, 0))
+        numbers.append(0.0)
+        texts.append(b"")
+        kind, count, exact = _VALUE["None"], 0, 0
+        if v is None:
+            pass
+        elif isinstance(v, bool) if digest else _is_bool(v):  # (bool before int)
+            kind, numbers[j] = _VALUE["bool"], (1.0 if v else 0.0)
+        elif isinstance(v, int) if digest else _is_int(v):
+            i = int(v)
+            if _INT64_MIN <= i <= _INT64_MAX:
+                kind, exact, numbers[j] = _VALUE["int"], i, float(i)
+            else:
+                # beyond int64: digest's BIGINT; a call's text of its digits (W-LO3: a seed)
+                kind, texts[j] = (_TREE_BIGINT if digest else _STR_KIND), str(i).encode("ascii")
+        elif isinstance(v, float) if digest else _is_real(v):
+            kind, numbers[j] = _VALUE["float"], float(v)
+        elif isinstance(v, str):
+            if not digest and "\0" in v:
+                raise ValueError("%s holds a text with a NUL character" % key.decode())
+            kind, texts[j] = _STR_KIND, v.encode("utf-8", "surrogatepass" if digest else "strict")
+            # (capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH": word 2 the byte length + 1, so a digest's text
+            # holding NUL reaches the core whole; a call's text has no NUL: word 2 stays 0, as it was)
+            exact = len(texts[j]) + 1 if digest else 0
+        elif not digest and isinstance(v, _Estimator):
+            held.append((v, _lent_now(v)))
+            kind, exact = _VALUE["estimator"], v._live()
+        elif isinstance(v, (list, tuple)):
+            kind, count = (_W["TREE_TUPLE"] if isinstance(v, tuple) else _W["TREE_LIST"]), len(v)
+            for x in v:
+                node(x)
+        elif (isinstance(v, np_items) if digest else (hasattr(v, "__array_interface__") or _has_buffer(v))):
+            # (a call's bytes have the buffer protocol: an item here, as before; digest's bytes are no numpy item)
+            if arrays is None:
+                raise TypeError("%s: an array inside a nested value is not taken by this call" % key.decode())
+            # every array leaf is an item, passed as it is (a bool array with MOJOLEARN_DTYPE_BOOL; any layout described)
+            kind, exact = _W["TREE_ARRAY"], len(arrays)
+            arrays.append(v)
+        elif isinstance(v, (bytes, bytearray)):
+            kind, texts[j] = (_TREE_BYTES, bytes(v).hex().encode("ascii")) if digest else (_STR_KIND, bytes(v))
+        elif isinstance(v, dict) and (not digest or type(v) is dict):
+            kind, count = _W["TREE_DICT"], len(v)
+            for k, x in v.items():
+                node(k)
+                node(x)
+        elif digest and (isinstance(v, dict) or hasattr(v, "__dict__")):
+            fields = list(v.items() if isinstance(v, dict) else vars(v).items())
+            kind, count, texts[j] = _TREE_RECORD, len(fields), type(v).__name__.encode("utf-8")
+            for k, x in fields:
+                node(k)
+                node(x)
+        elif digest:
+            kind, texts[j] = _TREE_OTHER, type(v).__name__.encode("utf-8")
+        else:
+            raise TypeError("%s: a %s is not a value the core takes inside a nested value" % (key.decode(),
+                                                                                           type(v).__name__))
+        words[2 * j] = kind | (count << 8)
+        words[2 * j + 1] = exact
+
+    node(value)
+    return words, numbers, texts, held
 
 
 def _is_bytes_list(x):
@@ -2727,63 +2756,12 @@ def _digest_tree(value):
     bool (before int), an int (MOJOLEARN_TREE_BIGINT beyond int64), a float, a str (its UTF-8, surrogates passed), bytes
     (MOJOLEARN_TREE_BYTES: their hex), a list / tuple, an array or numpy scalar (an item), a dict (a plain dict a DICT;
     a dict subclass or an object with fields a MOJOLEARN_TREE_RECORD of EVERY field: the core keeps the public ones),
-    any other value MOJOLEARN_TREE_OTHER (its type's name; the core refuses it in Python's words). Layout only."""
-    np_ = _np
-    arrays = (np_.ndarray, np_.generic) if np_ is not None else ()
-    if np_ is not None and isinstance(value, np_.ndarray) and value.dtype.name in _DIGEST_ARRAY_DTYPES:
+    any other value MOJOLEARN_TREE_OTHER (its type's name; the core refuses it in Python's words). Layout only: the one
+    value-tree packer `_tree_layout` (lane thin3-core: this walker's own copy deleted)."""
+    if _np is not None and isinstance(value, _np.ndarray) and value.dtype.name in _DIGEST_ARRAY_DTYPES:
         return None, None, value
-    items, words, numbers, texts = [], [], [], []
-
-    def node(v):  # driver-loop: over the value's nodes (its structure, never an array's elements)
-        j = len(numbers)
-        words.extend((0, 0))
-        numbers.append(0.0)
-        texts.append(b"")
-        kind, count, exact = _VALUE["None"], 0, 0
-        if v is None:
-            pass
-        elif isinstance(v, bool):  # (bool before int; a numpy scalar that is no bool / int / float subclass is an item)
-            kind, numbers[j] = _VALUE["bool"], (1.0 if v else 0.0)
-        elif isinstance(v, int):
-            i = int(v)
-            if _INT64_MIN <= i <= _INT64_MAX:
-                kind, exact, numbers[j] = _VALUE["int"], i, float(i)
-            else:
-                kind, texts[j] = _TREE_BIGINT, str(i).encode("ascii")
-        elif isinstance(v, float):
-            kind, numbers[j] = _VALUE["float"], float(v)
-        elif isinstance(v, str):
-            kind, texts[j] = _STR_KIND, v.encode("utf-8", "surrogatepass")
-            # thin-core audit (capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH"): word 2 is the byte length + 1, so a
-            # text holding NUL reaches the core whole (the old encoder's "s<hex>;": the same digest)
-            exact = len(texts[j]) + 1
-        elif isinstance(v, (bytes, bytearray)):
-            kind, texts[j] = _TREE_BYTES, bytes(v).hex().encode("ascii")
-        elif isinstance(v, (list, tuple)):
-            kind, count = _W["TREE_LIST"], len(v)
-            for x in v:
-                node(x)
-        elif arrays and isinstance(v, arrays):
-            # every array leaf is an item, passed as it is (a bool array with MOJOLEARN_DTYPE_BOOL; any layout described)
-            kind, exact = _W["TREE_ARRAY"], len(items)
-            items.append(v)
-        elif isinstance(v, dict) and type(v) is dict:
-            kind, count = _W["TREE_DICT"], len(v)
-            for k, x in v.items():
-                node(k)
-                node(x)
-        elif isinstance(v, dict) or hasattr(v, "__dict__"):
-            fields = list(v.items() if isinstance(v, dict) else vars(v).items())
-            kind, count, texts[j] = _TREE_RECORD, len(fields), type(v).__name__.encode("utf-8")
-            for k, x in fields:
-                node(k)
-                node(x)
-        else:
-            kind, texts[j] = _TREE_OTHER, type(v).__name__.encode("utf-8")
-        words[2 * j] = kind | (count << 8)
-        words[2 * j + 1] = exact
-
-    node(value)
+    items = []
+    words, numbers, texts, _held = _tree_layout(value, b"value", items, True)
     return _Tree(words, numbers, texts), items, None
 
 
