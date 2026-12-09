@@ -1353,7 +1353,9 @@ int64_t mojolearn_member_outputs(int64_t family, int64_t state, int64_t op, int6
  * y) for a fit-output ask. form[8]: rows, cols, dtype (a class-coded output of a fit on numeric labels: the fit's y
  * dtype; on TEXT labels: MOJOLEARN_DTYPE_TEXT), rank (1 .. 3), extent0, extent1, extent2, call form
  * (MOJOLEARN_CALL_FORM_DST: a dst of rows x cols laid out at that rank; MOJOLEARN_CALL_FORM_RESULT: no dst,
- * mojolearn_member_call_named with n_dst 0, the output in the RESULT field named as the method's output). */
+ * mojolearn_member_call_named with n_dst 0, the output in the RESULT field named as the method's output). A ZERO-WIDTH
+ * output (MOJOLEARN_COLS_ZERO_WIDTH above; ABI 15, lane parity-api) is form rows, cols 0, its dtype, rank 2, extents
+ * (rows, 0), MOJOLEARN_CALL_FORM_RESULT: cols 0 with the RESULT form and rank 2 is never a vector. */
 #define MOJOLEARN_CALL_FORM_DST 0
 #define MOJOLEARN_CALL_FORM_RESULT 1
 int64_t mojolearn_member_output_form(int64_t family, int64_t state, int64_t op, int64_t flags, int64_t rows,

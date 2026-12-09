@@ -564,6 +564,10 @@ def _check_on(a: _IntP, q: _IntP, handle: Int) raises -> String:
             refused = _other_error(library)
         else:
             var o_dtype = shape[2] if shape[2] >= 0 else MEMBER_F32
+            # parity-api audit: the other library's MOJOLEARN_COLS_ZERO_WIDTH (-2) is rows x 0, as this side's (above):
+            # no negative size, nothing written (was: a dst of -2 columns, refused, so the check reported the other side
+            # refused an (n, 0) transform this side answered)
+            shape[1] = max(shape[1], 0)
             there = List[UInt8](length=max(shape[0] * shape[1] * member_dtype_bytes(o_dtype), 8), fill=0)
             activity_begin()
             var u0 = perf_counter_ns()
