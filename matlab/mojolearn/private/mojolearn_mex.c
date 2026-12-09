@@ -2975,9 +2975,9 @@ static void cmd_call_rich(ML_ARGS) {
         char **all = (char **)mxMalloc(sizeof(char *) * (count > 0 ? (size_t)count : 1));
         int64_t kept = 0;
         for (int64_t k = 0; k < count; k++) {
-            char *name = ml_result_name_at(result, k);
-            if (!strcmp(name, "notices") || !strcmp(name, "notice_categories")) continue;
-            all[kept++] = name;
+            /* (ABI 15, lane adapters-thin K1: the core's public names leave out the notices' fields; thin6-g2b: the
+             * "notices" / "notice_categories" name filter here is deleted, as ml_result_public filters none) */
+            all[kept++] = ml_result_name_at(result, k);
         }
         plhs[2] = mxCreateCellMatrix(1, (mwSize)kept);
         plhs[3] = mxCreateCellMatrix(1, (mwSize)kept);
@@ -3304,8 +3304,8 @@ static void cmd_attribute_raw(ML_ARGS) {
     plhs[0] = ml_raw_item(est, state, attribute, -1);
 }
 
-/* 'attribute_states', handle, name -> [handles (int64 column), families, classes (cell), notice_texts,
- * notice_categories]: a HANDLE-VALUED attribute (best_estimator_, estimators_, kernel_) as NEW states the caller owns
+/* 'attribute_states', handle, name[, estimator] -> [handles (int64 column), families, classes (cell), notice_texts,
+ * notice_categories, listed (the core's STATES form: a list; thin6-g2b)]: a HANDLE-VALUED attribute (best_estimator_, estimators_, kernel_) as NEW states the caller owns
  * (Model.m adopts each at once), or a meta-estimator's RESULT attribute (cv_results_, best_params_: then a struct
  * {ml_fields: names, values}) with the warnings its RESULT carries (Model.m raises them). */
 static void cmd_attribute_states(ML_ARGS) {
@@ -3336,6 +3336,16 @@ static void cmd_attribute_states(ML_ARGS) {
             if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
         }
         for (int64_t i = 0; i < n; i++) ml_hold_state(families[i], handles[i]);
+        int listed = 0;
+        if (nlhs > 5) {
+            /* thin6-g2b: one state or a list of them is the core's PRESENTED form (STATE / STATES,
+             * mojolearn_estimator_attribute_form), as R reads it (glue ml_attribute_states); the generated "lists" of
+             * the MATLAB schema data is no longer read. prhs[3]: the estimator's class */
+            int64_t form[6] = {0, 0, 0, 0, 0, 0};
+            const char *est = nrhs > 3 ? ml_text(prhs[3], "estimator") : "";
+            ML_CHECK("attribute_form", ml_estimator_attribute_form(est, state, attribute, form));
+            listed = form[0] == MOJOLEARN_PRESENT_STATES;
+        }
         mxArray *nt = NULL, *nc = NULL;
         ml_result_notices(result, &nt, &nc);
         ml_result_release(result);
@@ -3355,8 +3365,10 @@ static void cmd_attribute_states(ML_ARGS) {
             }
             mxSetCell(plhs[2], (mwIndex)i, ml_cstr(cls));
         }
+        if (nlhs > 5) plhs[5] = mxCreateLogicalScalar(listed);
         return;
     }
+    if (nlhs > 5) plhs[5] = mxCreateLogicalScalar(0);
     if (rc != 0 && rc != 1) ml_raise_core_freeing("result_get", rc, result);
     /* a RESULT attribute (every field by name) */
     mxArray *names = NULL, *values = NULL, *nt = NULL, *nc = NULL;

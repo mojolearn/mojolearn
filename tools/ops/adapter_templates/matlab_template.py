@@ -833,7 +833,8 @@ def schema_file(e, fname=None):
              "s.param_types = %s;" % m_cellstr([value_type(p) for p in params]),
              "s.readings = %s;" % m_cellstr([p["reading"] or "" for p in params]),
              "s.attributes = %s;" % m_cellstr([a["name"] for a in attrs]),
-             "s.lists = %s;" % m_cellstr([a["name"] for a in attrs if a["list"]]),
+             # (thin6-g2b: no "s.lists": one state or a list of them is the core's presented form, read by the gateway's
+             # 'attribute_states' from mojolearn_estimator_attribute_form)
              "s.states = %s;" % m_cellstr([a["name"] for a in attrs if a["state"] or a["result"]]),
              "s.as_names = %s;" % m_cellstr([n for n, _ in as_pairs]),
              "s.as_dtypes = %s;" % ("[%s]" % ", ".join("%d" % d for _, d in as_pairs) if as_pairs else "zeros(1, 0)"),

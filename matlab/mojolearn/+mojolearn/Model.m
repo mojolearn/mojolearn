@@ -762,7 +762,6 @@ classdef Model < handle
             s.param_types = {};
             s.readings = {};
             s.attributes = {};
-            s.lists = {};
             s.states = {};
             s.as_names = {};
             s.as_dtypes = [];
@@ -1699,7 +1698,7 @@ classdef Model < handle
             end
             h = obj.live();
             if any(strcmp(s.states, name))
-                v = obj.attribute_models(name, any(strcmp(s.lists, name)));
+                v = obj.attribute_models(name);
                 return;
             end
             want = -1;
@@ -2142,10 +2141,13 @@ classdef Model < handle
         % labels themselves in every form, a fit on logical labels answering MATLAB's logical (the gateway's logical y
         % goes as MOJOLEARN_DTYPE_BOOL and a BOOL answer is written into a logical array). Last at f1322d801b.)
 
-        function v = attribute_models(obj, name, is_list)
-            % A HANDLE-VALUED attribute (best_estimator_, estimators_, kernel_) as models that own their states, or
-            % a meta-estimator's RESULT attribute (cv_results_, best_params_) as its fields.
-            [hs, fams, classes, nt, nc] = mojolearn.internal.mojolearn_mex('attribute_states', obj.live(), name);
+        function v = attribute_models(obj, name)
+            % A HANDLE-VALUED attribute (best_estimator_, estimators_, kernel_) as models that own their states (one
+            % model, or a column cell of them where the core presents a list: `listed`, thin6-g2b; the generated
+            % "lists" is no longer read), or a meta-estimator's RESULT attribute (cv_results_, best_params_) as its
+            % fields.
+            [hs, fams, classes, nt, nc, listed] = mojolearn.internal.mojolearn_mex('attribute_states', obj.live(), ...
+                                                                                   name, obj.Estimator);
             if isstruct(hs)
                 names = hs.ml_fields;
                 values = cellfun(@(v) mojolearn.Model.adopt_field(v), hs.values, 'UniformOutput', false);
@@ -2164,7 +2166,7 @@ classdef Model < handle
                 for k = 1:n
                     models{k} = mojolearn.Model.adopt(hs(k), fams(k), classes{k}, true);
                 end
-                if n == 1 && ~is_list
+                if n == 1 && ~listed
                     v = models{1};
                 else
                     v = models;
