@@ -5,7 +5,7 @@ family's coarse use of its tables, in this lane's range 410-419 (the front's adm
 are core/seam_ids_b.mojo's). A leaf: no imports, so the single form (decomposition/seam_pca_ops.mojo), its split form
 (capi/split/front/decomposition/seam_pca_ops.mojo) and the unit root read the same words.
 
-THE RULE: the PCA owned-fit table Scrublet's route publishes (x_prep/member_route_rows_fam2f.mojo) is handed out once
+THE RULE: the PCA owned-fit table Scrublet's route publishes (metricsfn/member_route_rows_fam2f.mojo) is handed out once
 per Scrublet construction (at most one publication per column in the process's life); nothing here is called per
 row, per element or per iteration.
 """

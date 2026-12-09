@@ -6477,7 +6477,12 @@ pub struct mojolearn_device_array {
 const _: () = assert!(core::mem::size_of::<mojolearn_device_array>() == MOJOLEARN_DEVICE_ARRAY_WORDS as usize * 8);
 
 extern "C" {
-    /// MOJOLEARN_CORE_ABI_VERSION of the loaded library: compare it with the header's before any call.
+    /// MOJOLEARN_CORE_ABI_VERSION of the loaded library: compare it with the header's before any call. This first call is
+    /// also where the core does its once-per-process check before any device context (core/process_setup.mojo): on the AMD
+    /// GPU library, MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE must be set BEFORE the library is opened (the selector,
+    /// adapters/select/mojolearn_select.c, sets it to 1 GiB for the adapters that open the core at run time, unless the
+    /// caller set it); when it is still unset here the core sets it and says so on stderr. Calling it again costs one
+    /// process-wide slot lookup. An adapter calls it at load, before anything else.
     pub fn mojolearn_core_abi_version() -> i64;
     /// The hash of the estimator schema the library was built from (tools/ops/gen_member_schema.py writes it from the
     /// canonical JSON of the files of core/schema/; MOJOLEARN_SCHEMA_HASH in mojolearn_estimators.h and "schema_hash" in

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
-"""ANN search door RUN (`x_ann/neighbors_ann_query_run.mojo`) without a GPU.
+"""ANN search door RUN (`cluster/neighbors_ann_query_run.mojo`) without a GPU.
 
 Each fixture is one typed check, the seed fold, the filter preparation, the
 search plan of one kind or the export address order: accepted and refused
@@ -9,7 +9,7 @@ across the host's cores.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
-from x_ann.neighbors_ann_query_run import (
+from cluster.neighbors_ann_query_run import (
     ANN_SEARCH_PQ, ANN_SEARCH_SQ, ANN_SEARCH_RABITQ, ANN_SEARCH_CAGRA, AnnSearchRequest, ann_search_owner,
     ann_search_entry, ann_check_search_dims, ann_check_query_features, cagra_check_search, ivf_check_search,
     pq_check_search, pq_check_code_dims, cagra_seed_word, ann_check_stored_shape, ann_check_stored_strides,

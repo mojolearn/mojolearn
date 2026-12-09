@@ -130,10 +130,12 @@ from std.memory import unsafe_memcpy
 from x_prep.prep_classify_prog_run import (
     ClsProgram, ClsRunPlan, ClsBorrowed, ClsLabels, CLS_NONE, CLS_W_PREDICT, CLS_W_PROBA, CLS_W_LOG,
     CLS_PRIOR_GIVEN, CLS_PRIOR_FIT, CLS_PRIOR_UNIFORM,
-    cls_gnb_fit_program, cls_gnb_partial_program, cls_dnb_counts, cls_dnb_partial_program, cls_dnb_params, cls_score_program, cls_borrowed_run,
+    cls_gnb_fit_program, cls_gnb_partial_program, cls_dnb_counts, cls_dnb_partial_program, cls_dnb_params, cls_score_program,
     cls_cat_count_program, cls_cat_categories, cls_cat_bounds, cls_cat_table_program,
     ClsCounts, ClsScore, ClsBorrowedDone, CLS_OP_ADD_ARRAYS, cls_buffer, cls_prior_stages, cls_tail_stages,
 )
+# the program run: the prep stack's (seam 502, once per program run; lane untangle2-map)
+from x_prep.cls_run_seam import cls_borrowed_run
 from x_prep.fastnb_csr import NB_TEXT_CSR, IDN_NB_CSR, nb_csr_fit, nb_csr_fit_int, nb_csr_jll, nb_csr_jll_chk
 from x_prep.blocked import IDN_NB_ONEPASS, IDN_CLASS_ONEPASS, IDN_NB_CSR_DENSE
 from x_prep.proba64 import PROBA64

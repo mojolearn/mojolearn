@@ -262,7 +262,7 @@ def _load_knn_outputs(var load: ArchiveLoad, plan: NativeArchivePlan, y: NativeA
 
 # ---------------------------------------------------------------- RadiusNeighbors and IVFIndex (lane lack-b2)
 # `mojolearn-radius-1` (RadiusNeighbors, the member's kind 3: block FAMILY the fitted points float32 n x features) and
-# `mojolearn-ivf-flat-1` (IVFIndex's member form, x_ann/ann_member_form.mojo: SCALARS [n_rows_, n_lists_, pq_dim_,
+# `mojolearn-ivf-flat-1` (IVFIndex's member form, cluster/ann_member_form.mojo: SCALARS [n_rows_, n_lists_, pq_dim_,
 # pq_bits_, pq_len_, seed_, graph_degree_, metric_code_], FAMILY + ANN_BLOCK_CENTERS 0 / OFFSETS 1 / INDICES 2 / NORMS 8
 # / LIST_DATA 13, its SAVE walk), through the ONE writer (core/native_archive_writer.mojo native_archive_radius_members,
 # native_archive_ivf_members) and the ONE reader (core/native_archive_reader.mojo native_archive_radius_plan / _index,
@@ -395,7 +395,7 @@ def archive_put_f64(mut bytes: List[UInt8], index: Int, value: Float64):
 # ---------------------------------------------------------------- the four ANN index kinds (lane lack-b2)
 # IVFPQIndex `mojolearn-ivf-pq-1`, CagraIndex `mojolearn-cagra-2`, IVFSQIndex `mojolearn-ivf-sq-1`, IVFRaBitQIndex
 # `mojolearn-ivf-rabitq-1`: each class's save tables (bindings/mojolearn/_ann_*.py `_SAVE_FORMAT`, `_SAVE_PARAMS`,
-# `_SAVE_FITTED`, `_SAVE_ARRAYS`) as data here, over the member form's blocks (x_ann/ann_member_form.mojo ANN_BLOCK_*,
+# `_SAVE_FITTED`, `_SAVE_ARRAYS`) as data here, over the member form's blocks (cluster/ann_member_form.mojo ANN_BLOCK_*,
 # its SAVE walk and `ann_member_import`), the ONE writer (`native_archive_ann_members`: the arrays named without their
 # trailing underscore, in name order) and the ONE reader (`native_archive_ann_plan`: params, then the fitted sizes,
 # then the arrays in table order).
@@ -517,7 +517,7 @@ def archive_save_ann(plan: MemberPlan, record: MemberSchemaRecord, state: Int) r
         # "exactly as fit left them" and its load keeps the file's shape): lane audit-lack, settling lane lack-b2's
         # doubt. Before, a view of more than one row was written 2-D and any other 1-D, so codebooks_ (pq_dim, 2**pq_bits,
         # pq_len_) went 2-D and a one-list centers_ (1, d) went 1-D. The member form holds the 2-D arrays as rows x
-        # cols, the vectors as 1 x n and codebooks_ as (pq_dim * 2**pq_bits) x pq_len_ (x_ann/ann_member_form.mojo)
+        # cols, the vectors as 1 x n and codebooks_ as (pq_dim * 2**pq_bits) x pq_len_ (cluster/ann_member_form.mojo)
         var shape = List[Int]()
         var block = table.blocks[i]
         if block == _ANN_BLOCK_CODEBOOKS:

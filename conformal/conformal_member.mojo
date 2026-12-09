@@ -70,8 +70,12 @@ from core.member_schema_text import schema_float_repr
 from core.member_host_door import MemberNamed, member_host_fit, member_host_call_result
 from core.member_host_params import member_host_named_state
 from core.member_state_table import member_state_find, member_state_mint, member_state_release
-from ensemble.meta_admit import meta_admit_release
-from ensemble.meta_admit_named import meta_admit_renews, meta_admit_renew
+# lane untangle2-meta (2026-12-09): a nested META plan's release and fit-time admission through core/seam_meta.mojo
+# (the single library: the same inlined direct calls; a split build: the unit that holds the META family, once per
+# nested state's free / failed construction and once per fit of a nested META that renews), never Ensemble's code
+from core.seam_meta import seam_meta_admit_release as meta_admit_release
+from core.seam_meta import seam_meta_admit_renew as meta_admit_renew
+from core.meta_words import meta_admit_renews  # lane untangle2-meta: its definition (meta_admit_named re-exported it)
 from core.result_store import ResultArray
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk

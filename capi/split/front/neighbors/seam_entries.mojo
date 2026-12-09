@@ -14,6 +14,7 @@ from core.seam_ids_nbr import (
     SEAM_NBR_ENTRY, SEAM_NBR_OPS_PUBLISHER,
     NBR_TABLE_XN_HOST, NBR_TABLE_XN_DEVICE, NBR_TABLE_ANN_HOST, NBR_TABLE_ANN_DEVICE,
     NBR_TABLE_NB_HOST, NBR_TABLE_NB_DEVICE, NBR_TABLE_IVF_HOST, NBR_TABLE_IVF_DEVICE, NBR_TABLE_COUNT,
+    NBR_TABLE_OC_RESIDENT_DEVICE,
 )
 
 
@@ -84,6 +85,11 @@ def nbr_ivf_host_entry() raises -> NativeDescriptorCall:
 
 def nbr_ivf_device_entry() raises -> NativeDescriptorCall:
     return _nbr_entry(NBR_TABLE_IVF_DEVICE)
+
+
+def nbr_oc_resident_device_entry() raises -> NativeDescriptorCall:
+    # lane untangle2-map: the OneClassSVM resident solve's entry, asked once per process like the tables above
+    return _nbr_entry(NBR_TABLE_OC_RESIDENT_DEVICE)
 
 
 def nbr_neighbors_host_publisher() raises -> Int:

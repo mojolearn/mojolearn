@@ -906,7 +906,7 @@ def _save_named(mut w: _Writer, record: MemberSchemaRecord, plan: MemberPlan, st
             and len(plan.class_counts) == 0):
         # lane labels-2d, audit labels-2d D3: a k-NN classifier fitted on labels by name (RadiusNeighborsClassifier,
         # which has no model file of its own, so its hand-over is this archive): the member's completing import reads
-        # the class count (`call.classes`, one output: x_neighbors/neighbors_member.mojo `_import` refuses 0) or each
+        # the class count (`call.classes`, one output: cluster/neighbors_member.mojo `_import` refuses 0) or each
         # output's (`call.class_counts`), which a state made by name does not carry in its plan (no fit sets
         # plan.classes); the head takes them from the record's tables, as the k-NN file does. Before this a fitted
         # one-output RadiusNeighborsClassifier's hand-over wrote 0 and did not load. One family compare for every

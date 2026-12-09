@@ -87,8 +87,11 @@ SELECT_LIB = "libmojolearn_select"
 COLUMNS_FILE = "columns.json"
 
 # the platform tags. Linux: the glibc of the build box's image (runpod/base ubuntu 22.04: glibc 2.35, the tag the old
-# split wheels measured with auditwheel); macOS: the minimum capi_build.sh links for (-platform_version macos 11.0).
-PLATFORM_TAG = {"linux": "manylinux_2_35_x86_64", "macos": "macosx_11_0_arm64"}
+# split wheels measured with auditwheel); macOS: DERIVED at pack time from the shipped libraries (tools/ops/macos_floor.py:
+# the highest Mach-O minos, embedded metallib platform version and the Mojo runtime's 15.0; the old
+# bindings/macos/compatibility.py rule, restored by the audit of lane lost-mechanisms, P3); the value below is only the
+# runtime floor's form, the least a macOS wheel can say.
+PLATFORM_TAG = {"linux": "manylinux_2_35_x86_64", "macos": "macosx_15_0_arm64"}
 EXT = {"linux": ".so", "macos": ".dylib"}
 
 # the core libraries (capi_build.sh names): the CPU column, and one per GPU target and mode
@@ -578,6 +581,18 @@ def pack(args):
             text = metadata(project, version, role, meta, requires, extras if role in ("full", "core") else {})
             return write_wheel(out, project, version, tag, files, text, script if role in ("full", "core") else "")
 
+        if platform == "macos":
+            # the macOS floor of these wheels, from every staged library's own metadata (one tag for the release's macOS
+            # wheels: they install together)
+            sys.path.insert(0, str(ROOT / "tools" / "ops"))
+            import macos_floor  # noqa: E402
+            staged = sorted(p for p in stage.iterdir() if p.suffix == EXT[platform])
+            report = macos_floor.inspect(staged, getattr(args, "macos_floor", None))
+            tag = report["tag"]
+            (out / "macos_floor.json").write_text(json.dumps(report, indent=1, sort_keys=True) + "\n")
+            print("capi_wheel: macOS floor %s (required %s): %s" % (report["selected_floor"], report["required_floor"],
+                                                                   tag))
+
         with concurrent.futures.ThreadPoolExecutor(max_workers=workers(len(per_project))) as pool:
             wheels = list(pool.map(one, sorted(per_project.items())))
     finally:
@@ -611,7 +626,14 @@ def audit_one(path, version):
     dist, wver, plat = m.group("dist"), m.group("version"), m.group("plat")
     project = dist.replace("_", "-")
     platform = "macos" if plat.startswith("macosx") else "linux" if "linux" in plat else None
-    if platform is None or PLATFORM_TAG[platform] != plat:
+    if platform == "macos":
+        # derived at pack time (tools/ops/macos_floor.py): any macosx_<major>_<minor>_arm64 at or above the runtime floor
+        sys.path.insert(0, str(ROOT / "tools" / "ops"))
+        import macos_floor  # noqa: E402
+        why = macos_floor.tag_problem(plat)
+        if why:
+            problems.append("%s: platform tag %s" % (path.name, why))
+    elif platform is None or PLATFORM_TAG[platform] != plat:
         problems.append("%s: platform tag %s is not one this release writes (%s)" % (path.name, plat,
                                                                                     ", ".join(PLATFORM_TAG.values())))
         platform = platform or "linux"
@@ -707,6 +729,37 @@ def audit_one(path, version):
                       "sha256": sha256_file(path)}
 
 
+#: target and mode of a shipped core library or split unit ("" target for the CPU column)
+_TARGET_MODE = re.compile(r"_(metal|sm_[0-9]+|gfx[0-9]+)_(identical|fast)\.(?:so|dylib)$")
+
+
+def device_code_problems(shipped):
+    """THE WHEEL-LEVEL RE-AUDIT OF IDENTICAL DEVICE CODE (audit of lane lost-mechanisms, item P7; the old wheel audit,
+    bindings/portable_math/wheel.py, ran ptx_contract.audit_tree and cubin_contract.audit_tree on the packed bytes):
+    a library built outside tools/ops/capi_build.sh / capi_split.py, or changed after them, is refused here. Every
+    `identical` NVIDIA library and unit: no float op without a rounding modifier and no approximate instruction in its
+    PTX (tools/ops/ptx_contract.py); the native ones (sm_89): nothing left for the driver to JIT
+    (tools/ops/cubin_contract.py; a unit with no device code passes). Byte reads only, no tool. The AMD and Metal
+    audits need a disassembler and run where the libraries are built."""
+    sys.path.insert(0, str(ROOT / "tools" / "ops"))
+    import cubin_contract  # noqa: E402
+    import ptx_contract  # noqa: E402
+    problems = []
+    for name, data in sorted(shipped.items()):
+        if not (LIB_RE.match(name) or UNIT_RE.match(name)):
+            continue
+        m = _TARGET_MODE.search(name)
+        if not m or not ptx_contract.pinned(m.group(1), m.group(2)):
+            continue
+        report = ptx_contract.audit_bytes(data)
+        problems += ["wheel audit: " + e for e in ptx_contract.errors_of(name, report)]
+        if cubin_contract.pinned(m.group(1), m.group(2)):
+            row = cubin_contract.audit_bytes(data, m.group(1))
+            if not (UNIT_RE.match(name) and row["ptx_modules"] == 0 and row["fatbins"] == 0):
+                problems += ["wheel audit: %s: %s" % (name, e) for e in row["errors"]]
+    return problems
+
+
 def audit_set(infos):
     """Across the wheels of one platform: every core library's bundle dependencies are shipped, no libpython, no
     absolute search path, and columns.json names exactly the core libraries shipped, with their bytes."""
@@ -752,6 +805,7 @@ def audit_set(infos):
             for p in paths:
                 if p.startswith("/"):
                     problems.append("%s searches the absolute path %s" % (name, p))
+        problems += device_code_problems(shipped)
         cores = {n for n in shipped if LIB_RE.match(n)}
         docs = [i["columns"] for i in group if i["columns"]]
         if len(docs) != 1:

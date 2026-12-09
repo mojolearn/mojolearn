@@ -302,10 +302,11 @@ class AdaptersStep(unittest.TestCase):
         self.assertIn("rocm", amd[1])
         self.assertEqual(amd[2:], ["--extra-index-url", smoke.PYPI_SIMPLE])
 
-    def test_no_extra_of_the_old_package_is_listed(self):
-        # lane verify-in-core round 3: the shipped package declares no adapter extra, so none is listed (the old
-        # package's torch / anndata / medimage extras went with it); the MAX converter still runs where MAX is installed
-        self.assertEqual(smoke.ADAPTER_EXTRAS, {})
+    def test_the_framework_extras_are_listed_and_medimage_is_not(self):
+        # lane lost-mechanisms (2026-12-09): the shipped package declares the torch and anndata extras again; medimage
+        # is the core's own readers now (no extra); the MAX converter still runs where MAX is installed
+        self.assertEqual(sorted(smoke.ADAPTER_EXTRAS), ["anndata", "torch"])
+        self.assertEqual(smoke.ADAPTER_EXTRAS["anndata"]["imports"], ("anndata", "mudata"))
         self.assertIn("needs MAX", smoke.IMPORT_ENVIRONMENT["mojolearn.adapters.max"][0])
 
     def test_sides(self):

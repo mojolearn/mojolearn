@@ -101,7 +101,7 @@ from model_selection.meta_admit_search import meta_search_fitted_words
 from ensemble.ensemble_member import (
     META_SEARCH_HEAD, meta_state_search_targets, meta_state_search_tool, meta_state_kept_units, meta_state_base_plan,
 )
-from ensemble.member_route_rows_meta import meta_route_entries
+from model_selection.msel_route_entries import meta_route_entries  # lane untangle2-meta: not the Ensemble rows
 from core.result_store import ResultArray, result_mint, result_notices_append
 from core.fn_entry_kit import (
     fn_text, fn_numbers, fn_word_int, fn_given, field_bytes, field_vector, field_matrix, field_f64, field_i64, field_text,

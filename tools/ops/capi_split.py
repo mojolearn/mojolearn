@@ -7,7 +7,9 @@ laptop (the Apple library) and side by side on a box's cores. Runtime: core/spli
 tools/ops/capi_units.json. The single-unit build (tools/ops/capi_build.sh without --split) is untouched.
 
     capi_split.py check                      the map against the rows: every routed family, every rows file of the
-                                             resolver and of the function dispatch, every table in exactly one unit
+                                             resolver and of the function dispatch, every table in exactly one unit;
+                                             and the seam table (tools/ops/check_split_seams.py): every (seam id,
+                                             unit) cell the front can address is answered
     capi_split.py plan [--json PATH]         stage, then each unit's closure (modules, lines), its estimated peak
                                              (modules x mib_per_module, or a measured peak from --peaks), the modules
                                              it shares with the front and with other units, and the front's family
@@ -58,6 +60,12 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "tools" / "ops"))
 sys.path.insert(0, str(REPO / "packaging" / "native"))
 import capi_fanout_check as fanout  # noqa: E402  (the import-graph walk and the host's cores and memory: reused)
+import ptx_contract  # noqa: E402  (identical NVIDIA PTX: the .rn pin and its audit, per library)
+import hip_contract  # noqa: E402  (identical AMD machine code: the approximate-instruction audit, per library)
+import isa_baseline_linux  # noqa: E402  (Linux x86-64 host code at x86-64-v3, per library)
+import isa_baseline_macos  # noqa: E402  (Apple silicon host code at the M1 baseline, per library)
+import air_contract  # noqa: E402  (identical Metal AIR: fast math off, no approximate intrinsic, per library)
+import cubin_contract  # noqa: E402  (identical native NVIDIA: the pinned-ptxas fatbin over the PTX, per library)
 
 UNITS_JSON = REPO / "tools" / "ops" / "capi_units.json"
 ROOT_MODULE = "capi/mojolearn_core_capi.mojo"
@@ -440,6 +448,36 @@ def print_plan(rows, seams, budget):
 # ---------------------------------------------------------------- build
 
 
+# the device code's own markers (audit of lane lost-mechanisms; capi_build.sh reads the same): the PTX `.target sm_NN`
+# line and the AMD code object's `amdgcn-amd-amdhsa--gfxNNN` triple. A bare `sm_` / `gfx` word is not device code: the
+# core's refusal texts name sm_80, sm_89 and gfx942 in every library.
+_ARCH = re.compile(rb"\.target[ \t]+(sm_[0-9]+[a-z]*)|amdgcn-amd-amdhsa-[a-z]*-(gfx[0-9a-f]+)")
+#: path -> the architectures read back from it (library_target_problems), for the build's whole-split check
+ARCHS_READ = {}
+
+
+def library_target_problems(path, target):
+    """Why one built library does not fit its target, or [] (tools/ops/capi_build.sh runs the same two gates on the
+    single library; lane lost-mechanisms restored them from the old build_sets.sh): a GPU library must carry device
+    code for its own target (read back from its bytes), and Linux x86-64 host code must stay at x86-64-v3
+    (tools/ops/isa_baseline_linux.py; objdump required)."""
+    out = []
+    if target.startswith(("sm_", "gfx")):
+        # a split unit may hold no kernel at all (a host-only family table): it is refused only when it carries device
+        # code for ANOTHER architecture; `build` then refuses a split build in which no library carries the target
+        archs = sorted({(a or b).decode() for a, b in _ARCH.findall(Path(path).read_bytes())})
+        ARCHS_READ[str(path)] = archs
+        if archs and archs != [target]:  # one architecture per library, the target (the old build_sets.sh)
+            out.append("%s: device code for %s, not for %s" % (Path(path).name, ",".join(archs), target))
+    if sys.platform.startswith("linux") and os.uname().machine == "x86_64":
+        # objdump is required (`build` refuses before compiling without it): a skipped baseline is not a pass
+        out += isa_baseline_linux.library_problems(path)
+    if sys.platform == "darwin" and isa_baseline_macos.scan(str(path)) != 0:
+        out.append("%s: above the Apple M1 baseline or not disassembled (tools/ops/isa_baseline_macos.py, printed "
+                   "above)" % Path(path).name)
+    return out
+
+
 def target_flags(target, mode):
     """The column's flags: capi_build.sh --print-flags, the one source of a column's flags."""
     return subprocess.run(["bash", str(REPO / "tools" / "ops" / "capi_build.sh"), "--target", target, "--mode", mode,
@@ -523,6 +561,33 @@ def build(m, args):
               "-> %s" % (args.target, args.mode, len(roots), workers, cores, budget,
                          "measured" if peaks else "estimated", out_dir), flush=True)
         results = {}
+        hip_objdump = None
+        if hip_contract.pinned(args.target, args.mode):
+            hip_objdump = hip_contract.find_disassembler()
+            if not hip_objdump:
+                print("capi_split: REFUSING: no llvm-objdump with the amdgcn target for the AMD identical audit "
+                      "(set MOJOLEARN_LLVM_OBJDUMP)")
+                return 2
+        air_dis = None
+        if air_contract.pinned(args.target, args.mode):
+            air_dis = air_contract.find_llvm_dis()
+            if not air_dis:
+                print("capi_split: REFUSING: no llvm-dis for the Metal identical AIR audit (set MOJOLEARN_LLVM_DIS)")
+                return 2
+        if sys.platform.startswith("linux") and os.uname().machine == "x86_64" and not shutil.which("objdump"):
+            # the x86-64-v3 baseline of every library needs it: refused before the compile, never skipped (audit of lane
+            # lost-mechanisms; the box bootstrap installs binutils)
+            print("capi_split: REFUSING: no objdump on this box for the x86-64-v3 CPU baseline (install binutils)")
+            return 2
+        cuda_tools = None
+        if cubin_contract.pinned(args.target, args.mode):
+            # STAGE "NATIVE CUBIN" (audit of lane lost-mechanisms, item P1): the pinned ptxas + fatbinary 12.5.82,
+            # fetched and checked once for the whole build (tools/ops/cubin_contract.py `tools`)
+            try:
+                cuda_tools = cubin_contract.fetch_tools(cubin_contract.default_tools_dir())
+            except (RuntimeError, OSError, subprocess.SubprocessError) as exc:
+                print("capi_split: REFUSING: the pinned CUDA tools are not available: %s" % exc)
+                return 2
         lock = threading.Condition()
         running = {"n": 0, "gib": 0.0}
 
@@ -543,6 +608,79 @@ def build(m, args):
                     running["gib"] -= need[name]
                     lock.notify_all()
             rc, secs, peak = results[name][1:]
+            if rc == 0 and ptx_contract.pinned(args.target, args.mode):
+                # STAGE "PTX .rn PIN" (switch MOJOLEARN_PTX_RN_PIN, default on; off: the audit alone, which fails a
+                # contractable op): identical NVIDIA PTX made contraction-proof and audited HERE, in this library's
+                # worker and before units.json hashes it (tools/ops/ptx_contract.py; the old build_sets.sh pass). A unit
+                # with no PTX at all passes here; the whole-build read-back below asks that some library has device code
+                row, errors = ptx_contract.pin_file(out, " ".join(flags), require_ptx=False)
+                with open(out_dir / "logs" / (name + ".ptx.json"), "w") as rec:
+                    rec.write(json.dumps(row) + "\n")
+                for e in errors:
+                    print("capi_split: REFUSING: " + e, flush=True)
+                if errors:
+                    rc = 5
+                    results[name] = (out, rc, secs, peak)
+            if rc == 0:
+                # the architecture read-back and the x86-64-v3 host baseline of this library (capi_build.sh's gates, the
+                # old build_sets.sh ones; lane lost-mechanisms), in its worker
+                errors = library_target_problems(out, args.target)
+                for e in errors:
+                    print("capi_split: REFUSING: " + e, flush=True)
+                if errors:
+                    rc = 5
+                    results[name] = (out, rc, secs, peak)
+            if rc == 0 and cuda_tools:
+                # STAGE "NATIVE CUBIN" (the old build_sets.sh:865-911 pass), AFTER the read-back (it reads the PTX's
+                # .target, which this replaces): every module compiled by the pinned ptxas --fmad=false into a fatbin
+                # written over its PTX, then audited (nothing left for the driver to JIT; a unit with no device code
+                # passes)
+                try:
+                    rows = cubin_contract.patch_files([str(out)], cuda_tools[0], cuda_tools[1], None, args.target,
+                                                      shutil.which("objdump"), out_dir / "cubin-failures")
+                    report = cubin_contract.audit_file(out, args.target, allow_empty=True)
+                    errors = ["%s: %s" % (out.name, e) for e in report["errors"]]
+                    errors += ["%s: module unplaced and not JIT-invariant" % out.name
+                               for r in rows for u in r["unplaced"] if not u["jit_invariant"]]
+                except (RuntimeError, ValueError, AssertionError, OSError) as exc:
+                    rows, report, errors = [], {}, ["%s: %s" % (out.name, exc)]
+                with open(out_dir / "logs" / (name + ".cubin.json"), "w") as rec:
+                    rec.write(json.dumps({"patch": rows, "audit": report}) + "\n")
+                for e in errors:
+                    print("capi_split: REFUSING: " + e, flush=True)
+                if errors:
+                    rc = 5
+                    results[name] = (out, rc, secs, peak)
+            if rc == 0 and args.target == "metal" and air_contract.modules(Path(out).read_bytes()):
+                ARCHS_READ[str(out)] = ["metal"]  # this library embeds Metal code (the old check_gpu_embedded.py)
+            if rc == 0 and air_dis:
+                # identical Metal AIR: fast math off, no approximate intrinsic (tools/ops/air_contract.py), in this
+                # library's worker; a unit with no kernel embeds no AIR and is not refused here (the build's
+                # whole-split check below asks that some library does)
+                if str(out) in ARCHS_READ:
+                    report = air_contract.audit_file(out, air_dis, None, " ".join(flags))
+                    with open(out_dir / "logs" / (name + ".air.json"), "w") as rec:
+                        rec.write(json.dumps(report) + "\n")
+                    errors = air_contract.errors_of(report)
+                    for e in errors:
+                        print("capi_split: REFUSING: " + e, flush=True)
+                    if errors:
+                        rc = 5
+                        results[name] = (out, rc, secs, peak)
+            if rc == 0 and hip_objdump:
+                # identical AMD machine code: no approximate instruction (tools/ops/hip_contract.py; the old
+                # build_sets.sh audit), in this library's worker; its code objects in turn
+                report = hip_contract.audit_file(out, hip_objdump, args.target, None, " ".join(flags))
+                if report["code_objects"] == 0 and report["errors"] == ["no AMDGPU code object embedded"]:
+                    report["errors"] = []  # a unit with no kernel (the whole-build read-back asks that some has one)
+                with open(out_dir / "logs" / (name + ".hip.json"), "w") as rec:
+                    rec.write(json.dumps(report) + "\n")
+                errors = hip_contract.errors_of(report)
+                for e in errors:
+                    print("capi_split: REFUSING: " + e, flush=True)
+                if errors:
+                    rc = 5
+                    results[name] = (out, rc, secs, peak)
             print("capi_split: %-14s rc=%d %5ds peak=%s GiB (est %.1f)" % (name, rc, secs,
                   "%.1f" % peak if peak >= 0 else "?", need[name]), flush=True)
 
@@ -563,6 +701,15 @@ def build(m, args):
             if rc != 0:
                 print("capi_split: %s did not compile: %s" % (name, out_dir / "logs" / (name + ".log")))
                 status = 1
+    # (a build of chosen units, --units, may hold only kernel-free units: the whole-build checks are for a whole build)
+    if args.target == "metal" and not args.units and not ARCHS_READ:
+        print("capi_split: REFUSING: no library of this metal build embeds AIR (no Metal kernel compiled)")
+        status = 1
+    if args.target.startswith(("sm_", "gfx")) and not args.units and not any(
+            args.target in a for a in ARCHS_READ.values()):
+        # the architecture read-back of the whole split build (lane lost-mechanisms): some library carries the kernels
+        print("capi_split: REFUSING: no library of this %s build carries device code for %s" % (args.target, args.target))
+        status = 1
     front = results.get("front")
     if front and front[1] == 0:
         syms = exported(front[0])
@@ -754,6 +901,12 @@ def main(argv=None):
         return 0
     if args.cmd == "check":
         problems = check(m)
+        # lane split-wiring (2026-12-09): and every (seam id, unit) cell the front can address is answered
+        # (tools/ops/check_split_seams.py; its own command prints the table). Not in `build`: a build's refusal stays
+        # the map's; the seam table is checked with the map here and by its own command at the merge
+        import check_split_seams  # noqa: E402  (tools/ops, on the path above)
+        seam_problems, _cells = check_split_seams.check(REPO)
+        problems += ["seam table: " + p for p in seam_problems]
         print("capi_split: the unit map holds" if not problems else "capi_split: " + "\n  ".join([""] + problems))
         return 1 if problems else 0
     if args.cmd == "plan":

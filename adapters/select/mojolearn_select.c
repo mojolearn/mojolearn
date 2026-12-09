@@ -9,7 +9,8 @@
  *
  *   1. AN EXPLICIT CHOICE WINS: the name the caller passes (the adapter's argument, else MOJOLEARN_LIB_NAME), e.g.
  *      mojolearn_core_sm_89_fast. It must be a library of columns.json; otherwise an error naming the installed ones.
- *   2. ELSE THE INSTALLED `identical` GPU LIBRARY WHOSE DEVICE IS PRESENT, in this order:
+ *   2. ELSE THE INSTALLED GPU LIBRARY OF THE ASKED MODE WHOSE DEVICE IS PRESENT (the mode: MOJOLEARN_NUMERIC_MODE,
+ *      identical when unset; MOJOLEARN_VENDOR=cuda|hip|metal limits it to that vendor, =cpu skips it), in this order:
  *        cuda   the library built for the device's compute capability (sm_<major><minor>), else the PTX library
  *               (sm_80) when the device's capability is 8.0 or newer
  *        hip    the library built for the device's architecture (gfx<...> of the kernel driver's topology)
@@ -174,7 +175,7 @@ static void sel_list(const sel_column *cols, int n, char *dst, size_t cap) {
     if (!n) snprintf(dst, cap, "none");
 }
 
-int64_t mojolearn_select_library(const char *libdir, const char *explicit_name, char *out, int64_t cap) {
+static int64_t sel_choose(const char *libdir, const char *explicit_name, char *out, int64_t cap) {
     sel_column cols[SEL_MAX];
     char err[1024], have[2048];
     size_t c = (size_t)cap;
@@ -192,15 +193,38 @@ int64_t mojolearn_select_library(const char *libdir, const char *explicit_name, 
                  "%s; installed: %s", explicit_name, libdir, have);
         return 1;
     }
-    /* 2. the installed identical GPU library whose device is present */
+    /* THE PROCESS WORDS (lane lost-mechanisms, 2026-12-09: the old package's MOJOLEARN_NUMERIC_MODE and
+     * MOJOLEARN_VENDOR, read by its _backend at import, went with it; README, the verify smoke's units and its CPU
+     * side still set them). MOJOLEARN_NUMERIC_MODE=identical|fast picks the mode of the GPU library rule 2 takes
+     * (the CPU library is identical only, so `fast` with no fast GPU library of a present device is an error, as the
+     * old CPU-only install refused it); MOJOLEARN_VENDOR=cpu|cuda|hip|metal limits rule 2 to that vendor (cpu: no
+     * GPU library). Unset: identical, every vendor, as before. */
+    const char *want_mode = getenv("MOJOLEARN_NUMERIC_MODE");
+    const char *want_vendor = getenv("MOJOLEARN_VENDOR");
+    if (!want_mode || !want_mode[0]) want_mode = "identical";
+    if (strcmp(want_mode, "identical") && strcmp(want_mode, "fast")) {
+        snprintf(out, c, "mojolearn: MOJOLEARN_NUMERIC_MODE is 'identical' or 'fast', not '%s'", want_mode);
+        return 1;
+    }
+    if (want_vendor && !want_vendor[0]) want_vendor = NULL;
+    if (want_vendor && strcmp(want_vendor, "cpu") && strcmp(want_vendor, "cuda") && strcmp(want_vendor, "hip")
+        && strcmp(want_vendor, "metal")) {
+        snprintf(out, c, "mojolearn: MOJOLEARN_VENDOR is cpu, cuda, hip or metal, not '%s'", want_vendor);
+        return 1;
+    }
+#define SEL_VENDOR_OK(v) (!want_vendor || !strcmp(want_vendor, (v)))
+    /* 2. the installed GPU library of the asked mode (identical by default) whose device is present */
     char cuda_seen[160], hip_seen[160], metal_seen[64], arch[32];
     int cc = 0, any_cuda = 0, any_hip = 0, any_metal = 0, any_gpu = 0;
     for (int i = 0; i < n; i++) {
-        if (strcmp(cols[i].mode, "identical") != 0) continue;
+        if (strcmp(cols[i].mode, want_mode) != 0) continue;
         any_cuda |= strcmp(cols[i].vendor, "cuda") == 0;
         any_hip |= strcmp(cols[i].vendor, "hip") == 0;
         any_metal |= strcmp(cols[i].vendor, "metal") == 0;
     }
+    any_cuda = any_cuda && SEL_VENDOR_OK("cuda");
+    any_hip = any_hip && SEL_VENDOR_OK("hip");
+    any_metal = any_metal && SEL_VENDOR_OK("metal");
     any_gpu = any_cuda || any_hip || any_metal;
     snprintf(cuda_seen, sizeof cuda_seen, "cuda: not probed (no NVIDIA library installed)");
     snprintf(hip_seen, sizeof hip_seen, "hip: not probed (no AMD library installed)");
@@ -209,24 +233,31 @@ int64_t mojolearn_select_library(const char *libdir, const char *explicit_name, 
         char native[32];
         snprintf(native, sizeof native, "sm_%d", cc);
         for (int i = 0; i < n; i++)
-            if (!strcmp(cols[i].mode, "identical") && !strcmp(cols[i].target, native)) {
+            if (!strcmp(cols[i].mode, want_mode) && !strcmp(cols[i].target, native)) {
                 snprintf(out, c, "%s", cols[i].library); return 0; }
         if (cc >= 80)
             for (int i = 0; i < n; i++)
-                if (!strcmp(cols[i].mode, "identical") && !strcmp(cols[i].target, "sm_80")) {
+                if (!strcmp(cols[i].mode, want_mode) && !strcmp(cols[i].target, "sm_80")) {
                     snprintf(out, c, "%s", cols[i].library); return 0; }
     }
     if (any_hip) {
         sel_hip_arch(arch, sizeof arch, hip_seen, sizeof hip_seen);
         for (int i = 0; arch[0] && i < n; i++)
-            if (!strcmp(cols[i].mode, "identical") && !strcmp(cols[i].target, arch)) {
+            if (!strcmp(cols[i].mode, want_mode) && !strcmp(cols[i].target, arch)) {
                 snprintf(out, c, "%s", cols[i].library); return 0; }
     }
     if (any_metal && sel_metal(metal_seen, sizeof metal_seen))
         for (int i = 0; i < n; i++)
-            if (!strcmp(cols[i].mode, "identical") && !strcmp(cols[i].vendor, "metal")) {
+            if (!strcmp(cols[i].mode, want_mode) && !strcmp(cols[i].vendor, "metal")) {
                 snprintf(out, c, "%s", cols[i].library); return 0; }
-    /* 3. the CPU library */
+    /* 3. the CPU library (identical only: a `fast` request no GPU library answered is refused by name) */
+    if (!strcmp(want_mode, "fast")) {
+        snprintf(out, c, "mojolearn: MOJOLEARN_NUMERIC_MODE=fast, but no installed `fast` GPU library%s%s has its "
+                 "device here (the CPU library is identical only); probed: %s; %s; %s; installed: %s",
+                 want_vendor ? " of MOJOLEARN_VENDOR=" : "", want_vendor ? want_vendor : "", cuda_seen, hip_seen,
+                 metal_seen, have);
+        return 1;
+    }
     for (int i = 0; i < n; i++)
         if (!strcmp(cols[i].vendor, "cpu")) { snprintf(out, c, "%s", cols[i].library); return 0; }
     /* 4. nothing this machine can run */
@@ -237,6 +268,31 @@ int64_t mojolearn_select_library(const char *libdir, const char *explicit_name, 
              metal_seen);
     (void)have;
     return 1;
+}
+
+/* THE PROCESS SETUP BEFORE THE CORE IS OPENED (audit of lane lost-mechanisms, 2026-12-09). The old Python package set
+ * MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE=1 GiB (os.environ.setdefault, Linux with /dev/kfd) first in select(),
+ * BEFORE any compiled module or Mojo runtime library was loaded (e8b04101e1^:bindings/mojolearn/_backend.py:2196,
+ * 2319): MAX's default reserves 90 % of free VRAM per process (a fresh process 5.9 s instead of 0.78 s; a second
+ * process on the GPU segfaulted in libamdhip64). Every adapter that opens the core at run time asks this file which
+ * library to open before it opens the runtime and the core (Python, Julia, MATLAB, Lean), so this is the one place
+ * that keeps the old order: when the answer is an AMD library and the caller has not set the variable, set it here.
+ * The core's handshake (core/process_setup.mojo) only checks it afterwards and says so when it was missing. */
+static void sel_process_setup(const char *libdir, const char *name) {
+    sel_column cols[SEL_MAX];
+    char err[256];
+    int n = sel_read(libdir, cols, err, sizeof err);
+    for (int i = 0; i < n; i++)
+        if (!strcmp(cols[i].library, name) && !strcmp(cols[i].vendor, "hip")) {
+            setenv("MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE", "1073741824", 0); /* 1 << 30; the caller's wins */
+            return;
+        }
+}
+
+int64_t mojolearn_select_library(const char *libdir, const char *explicit_name, char *out, int64_t cap) {
+    int64_t rc = sel_choose(libdir, explicit_name, out, cap);
+    if (rc == 0) sel_process_setup(libdir, out);
+    return rc;
 }
 
 #ifdef MOJOLEARN_SELECT_MAIN

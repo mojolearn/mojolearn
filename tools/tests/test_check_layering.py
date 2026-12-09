@@ -158,6 +158,30 @@ def test_a_unit_root_importing_another_family_fails(tmp_path):
     assert lines(tmp_path) == ["LAYERING b capi/split/unit_alpha.mojo -> fb/model.mojo"]
 
 
+def test_a_stack_of_several_dirs_is_one_group(tmp_path):
+    # "dirs" puts stk2/ in the stk stack: stk/ and stk2/ import each other freely, a family importing a non-leaf of
+    # stk2/ is (b) against the stack, a leaf row of stk2/ is a leaf of stk, and stk2/ is no longer unmapped
+    clean_tree(tmp_path)
+    mod(tmp_path, "stk/inner.mojo", "stk.leaf", "stk2.deep")
+    mod(tmp_path, "stk2/deep.mojo", "stk.leaf")
+    mod(tmp_path, "stk2/words.mojo", "core.words")
+    mod(tmp_path, "fa/model.mojo", "stk.leaf", "stk2.deep", "stk2.words")
+    found = lines(tmp_path)
+    assert any(x.startswith("LAYERING map stk2/ -> (no family, stack, floor or base directory") for x in found), found
+    data = json.loads((tmp_path / "tools/ops/layering.json").read_text())
+    data["stacks"][0]["dirs"] = ["stk", "stk2"]
+    data["stacks"][0]["leaves"].append({"module": "stk2/words.mojo", "reason": "words"})
+    (tmp_path / "tools/ops/layering.json").write_text(json.dumps(data))
+    assert lines(tmp_path) == ["LAYERING b fa/model.mojo -> stk2/deep.mojo"]
+    layering = lay.load(tmp_path)
+    assert layering.place("stk2/deep.mojo") == ("group", frozenset(["stk"]))
+    assert layering.is_leaf("stk2/words.mojo")
+    # a directory claimed by a stack's dirs and by a family is a map problem
+    data["families"][1]["dirs"] = ["fb", "stk2"]
+    (tmp_path / "tools/ops/layering.json").write_text(json.dumps(data))
+    assert "LAYERING map stk2/ -> (in stk and fb)" in lines(tmp_path)
+
+
 def test_leaf_importing_its_own_stack_non_leaf_fails(tmp_path):
     clean_tree(tmp_path)
     mod(tmp_path, "stk/leaf.mojo", "core.words", "stk.inner")

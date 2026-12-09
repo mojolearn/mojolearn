@@ -2,10 +2,10 @@ diff --git a/x_neighbors/kfeat_dev.mojo b/x_neighbors/kfeat_dev.mojo
 index 7c9c47783d..ad211e6074 100644
 --- a/x_neighbors/kfeat_dev.mojo
 +++ b/x_neighbors/kfeat_dev.mojo
-@@ -97,6 +97,15 @@ struct _KfeatStage(Defaultable, Movable):
+@@ -85,6 +85,15 @@ struct _KfeatStage(Defaultable, Movable):
  comptime KFEAT_STAGE = SharedSlot[_KfeatStage, "MojolearnXNeighborsKfeatStageFastV1"]
- 
- 
+
+
 +@always_inline
 +def _sab_ulp32(v: Float32) -> Float32:
 +    """SABOTAGE (coverage): one ulp up; a zero or subnormal becomes the smallest normal (same sign)."""
@@ -15,10 +15,10 @@ index 7c9c47783d..ad211e6074 100644
 +    return bitcast[DType.float32](u + UInt32(1))
 +
 +
- def kfeat_flags() -> Int:
-     """bit 1 ACHI2_DEVSCAN, bit 2 SCHI2_MOJO_MT, bit 4 SCHI2_LAZYW (0 on
-     every other build)."""
-@@ -443,6 +452,10 @@ def kfeat_schi2_fit_idn(seed_word: Int, d: Int, nc: Int, w_out: Int, off_out: In
+ # lane apple-fast-w3-kfeat: ACHI2_DEVSCAN's size gate. The device scan only
+ # from XN_ACHI2_DEVSCAN_MIN entries; below it the binding answers -2 and
+ # AdditiveChi2Sampler.fit keeps main's host `X.min()` (same refusals).
+@@ -418,6 +427,10 @@ def kfeat_schi2_fit_idn(seed_word: Int, d: Int, nc: Int, w_out: Int, off_out: In
      ctx.enqueue_copy(dst_ptr=wp, src_buf=dw)
      ctx.enqueue_copy(dst_ptr=op, src_buf=doff)
      ctx.synchronize()
@@ -29,7 +29,7 @@ index 7c9c47783d..ad211e6074 100644
      _ = dz^
      _ = dw^
      _ = doff^
-@@ -469,5 +482,7 @@ def kfeat_pcs_draw_idn(seed_word: Int, nc: Int, total: Int, idx_out: Int, sgn_ou
+@@ -444,5 +457,7 @@ def kfeat_pcs_draw_idn(seed_word: Int, nc: Int, total: Int, idx_out: Int, sgn_ou
      ctx.enqueue_copy(dst_ptr=ip, src_buf=didx)
      ctx.enqueue_copy(dst_ptr=sp, src_buf=dsgn)
      ctx.synchronize()

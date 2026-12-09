@@ -30,8 +30,9 @@ from gemm.afn_apple_fast import AFN_GEMM_BF16_MMA, AFN_GEMM_EPILOGUE
 # the column's linalg table and x_decomp table: the linalg stack's coarse entries (x_decomp/seam_linalg.mojo, sub-lane
 # split-stack-linalg: once per function plan; a split build asks the linalg unit)
 from x_decomp.seam_linalg import seam_linalg_native, seam_xd_table
-from pkpd.pkpd_host import pkpd_host_v1
-from pkpd.pkpd_device import pkpd_device_v1
+# the column's pkpd table: the stats unit's (pkpd/seam_pkpd.mojo, lane untangle2-map: once per function plan; inlined in
+# the single library, a split build asks the stats unit)
+from pkpd.seam_pkpd import seam_pkpd_entry
 
 #: the tables this file routes, for the refusal's words (one line)
 comptime FN_F3A_ROUTE_TABLES = "mojolearn.linalg.functions.v1, mojolearn.linalg_fast.functions.v1"
@@ -55,9 +56,9 @@ def fn_f3a_route(table: String) raises -> FunctionRoute:
         route.companion(LINALG_FN_LIN, seam_linalg_native())
         route.companion(LINALG_FN_XD, seam_xd_table())
         comptime if MEMBER_ROUTE_COLUMN_HOST:
-            route.companion(LINALG_FN_PKPD, pkpd_host_v1)
+            route.companion(LINALG_FN_PKPD, seam_pkpd_entry())
         else:
-            route.companion(LINALG_FN_PKPD, pkpd_device_v1)
+            route.companion(LINALG_FN_PKPD, seam_pkpd_entry())
             route.or_word(LINALG_FN_CAPS, _GPU_CAPS)
         return route^
     if table == LINALG_FAST_FN_ABI:

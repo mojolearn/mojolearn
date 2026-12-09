@@ -66,8 +66,12 @@ from core.classical_fast_nvamd import CF_IVF_IDN_DEVICE_SCALE, CF_IVF_FAST_DEVIC
 from core.hostptr import copy_f32, f32_ptr, read_f32
 from max.gpu.host import DeviceBuffer, DeviceContext
 
-from cluster.impl.detail.kmeans import kmeans_fit_main_traced
-from cluster.impl.kmeans import predict
+# the cluster family's k-means steps (the traced fit, one assignment pass, the device scale) through its typed leaf
+# (audit of lane untangle2-map, 2026-12-09, seams 503-505: inlined in the single library, the cluster unit's in a split
+# build), each once per build or extend, under the names this module called them by
+from cluster.kmeans_ivf_seam import (
+    ivf_kmeans_fit_traced as kmeans_fit_main_traced, ivf_kmeans_predict as predict, ivf_plan_sum_scale as plan_sum_scale,
+)
 from cluster.impl.kmeans_params import (
     INIT_ARRAY,
     INIT_KMEANS_PLUS_PLUS,
@@ -102,7 +106,6 @@ from checks.fixed_point import choose_scale
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
 from std.sys.compile import is_defined
 from checks.numerics import NUMERIC_IDENTICAL as _IVF_NUMERIC_IDENTICAL
-from cluster.estimator import plan_sum_scale
 from ivf.impl.neighbors.ivf_flat.ivf_finite_device import (
     IVF_IDN_DEVICE_FINITE,
     ivf_device_first_over_bound,
@@ -833,7 +836,7 @@ def _ivf_flat_build_impl[resident: Bool](
             st.host("strided_init")
 
     if n_train < n_rows:
-        _ = kmeans_fit_main_traced(
+        kmeans_fit_main_traced(  # the fit's result was never read here (`_ =` before the seam)
             ctx,
             dxt,
             weights,
@@ -848,7 +851,7 @@ def _ivf_flat_build_impl[resident: Bool](
             String("ivf.quantizer."),
         )
     else:
-        _ = kmeans_fit_main_traced(
+        kmeans_fit_main_traced(
             ctx,
             dx,
             weights,

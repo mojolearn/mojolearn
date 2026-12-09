@@ -141,6 +141,7 @@ from core.member_present import member_present_attribute, PRESENT_NONE, member_p
 # the presented form of an output (its call form: TEXT labels answered in a RESULT field), the one-call construction
 from core.member_present_entry import member_present_output, PRESENT_CALL_RESULT
 from core.member_construct_steps import member_construct_steps
+from core.process_setup import process_setup  # the once-per-process setup (P6, audit of lane lost-mechanisms)
 # lane forms-b (ABI 15): the NN blocks' in-place float32 state lent from a buffer this adapter pins (`lend_f32`), a
 # DATETIMES parameter in the caller's tick (`get_param_times`: the C API's mojolearn_estimator_get_param_times body)
 from std.memory import ArcPointer
@@ -977,6 +978,9 @@ struct Member(Movable):
     def __init__(out self, estimator: String, var keys: List[String], var values: List[SchemaValue]) raises:
         """A state of the schema estimator `estimator` (its Python class name) from named values: the construct
         stage refuses here (an unknown or repeated name, the constructor's checks), the later stages at `fit`."""
+        # the Mojo adapter has no C handshake: the core's once-per-process setup runs at its first construction, call
+        # or verify (core/process_setup.mojo; one slot lookup after the first)
+        process_setup()
         var index = schema_find(estimator)
         if index < 0:
             raise mojo_api_error("no estimator named '" + estimator + "' in the core schema")
@@ -1010,6 +1014,7 @@ struct Member(Movable):
     def __init__(out self, family: Int, params: List[Float64]) raises:
         """MEMBER_OP_NEW of `family` on this binary's column with the NEW words `params` (the family's documented
         order; core/member_host_surface.mojo `member_host_defaults` gives the library's defaults)."""
+        process_setup()  # the core's once-per-process setup (see the named constructor)
         # the route of the kind NEW word 0 names (a kind-dependent family), resolved once and kept in `self.plan`
         member_state_publish_late(family)  # lane wire-gen2 (A10.3): the late-bound entries first
         var address = Int(params.unsafe_ptr()) if len(params) > 0 else 0
@@ -1040,6 +1045,7 @@ struct Member(Movable):
     def __init__(out self, var made: MemberNamed):
         """A state the core made and handed over (a clone, a loaded model file, a handle-valued attribute's
         estimator): this value owns it from here (freed once by `__del__`)."""
+        process_setup()  # the core's once-per-process setup (see the named constructor)
         self.plan = made.plan.copy()
         self.state = made.state
         self.record = MemberSchemaRecord()
@@ -1053,6 +1059,7 @@ struct Member(Movable):
         """ABI 10 (lane S1; the C API's mojolearn_model_load): a FITTED Member from a model file's bytes (the file the
         Python package's save writes, or `save` here), on this binary's column (core/archive_member_entry.mojo
         `archive_model_load`: the reader's refusals in its words). Its class is `estimator()`."""
+        process_setup()  # before the load opens a device (the core's once-per-process setup; see the named constructor)
         var made = archive_model_load(Int(bytes.unsafe_ptr()) if len(bytes) > 0 else 0, len(bytes), DEVICE_INSTALL)
         _ = len(bytes)  # read by the load above: alive past it (AGENTS.md part 6)
         # (adapters3, rows 5, 7: a loaded fit on TEXT labels predicts its labels themselves through `predict_text`; no

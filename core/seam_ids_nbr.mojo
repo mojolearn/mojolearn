@@ -24,7 +24,11 @@ comptime NBR_TABLE_NB_HOST = 4
 comptime NBR_TABLE_NB_DEVICE = 5
 comptime NBR_TABLE_IVF_HOST = 6
 comptime NBR_TABLE_IVF_DEVICE = 7
-comptime NBR_TABLE_COUNT = 8
+#: OneClassSVM's resident solve on a FAST device column (svm/ocsvm_resident_api.mojo `OcResidentAPI[OcDeviceResident]`,
+#: x_neighbors/ocsvm_resident_native_device.mojo): the XNeighbors OCSVM route's `second`, asked once per such route
+#: (lane untangle2-map, 2026-12-09: the cluster unit's rows no longer link the nbr stack's SMO kernels)
+comptime NBR_TABLE_OC_RESIDENT_DEVICE = 8
+comptime NBR_TABLE_COUNT = 9
 
 # ---- neighbors/seam_knn.mojo: one whole exact k-NN search (every query row) per call
 comptime SEAM_NBR_KNN_SEARCH = 310
@@ -39,3 +43,11 @@ comptime SEAM_NBR_TRUST_EMBEDDED_KNN = 316
 # ---- x_ann/seam_graph.mojo: one whole approximate k-NN graph build per call
 comptime SEAM_NBR_IVF_GRAPH_ENQUEUE = 320
 comptime SEAM_NBR_IVF_GRAPH_HOST = 321
+
+# ---- lane untangle2-map (its id range 500-539; 2026-12-09)
+#: neighbors/seam_knn.mojo `seam_host_knn_search`: the host column's whole exact k-NN search (neighbors/knn_host_predict.mojo
+#: `host_knn_search`: every query row, the selection and the sort inside it), once per search of a family's host oracle
+#: (hdbscan core distances / approximate predict, spectral affinity / predict, UMAP fit / transform, trustworthiness).
+#: Layout: addresses [index List[Float32], queries List[Float32], out_dist List[Float32], out_idx List[UInt32],
+#: metric_arg Float32] | ints [n_index, n_queries, d, k, metric, return_sqrt]. Every column (a host search).
+comptime SEAM_NBR_HOST_KNN_SEARCH = 500

@@ -200,7 +200,7 @@
   "x-neighbors-nearest-centroid/base": {
    "error_match": "ValueError: All features have zero variance\\. Division by zero\\.",
    "patch_sha256": "fe2e7c6471794003de754ff45d59869b482c88a926a6aa128e29ff968d2d5e5e",
-   "product_check": "x_neighbors/xneighbors_member.mojo:846 nc_check_variance(outcome.constant) -> neighbors/neighbors_local_run.mojo:131, NearestCentroid.fit's public zero-variance refusal.",
+   "product_check": "cluster/xneighbors_member.mojo:846 nc_check_variance(outcome.constant) -> neighbors/neighbors_local_run.mojo:131, NearestCentroid.fit's public zero-variance refusal.",
    "why_fault_reaches_check": "The lane's exact_rows fit (tools/identity_lanes/neighbors.py:52) has zero within-class std, so nc_fit_run (neighbors/nearest_centroid_run.mojo:95-97) runs plan.constant -> neighbors/nearest_centroid_plan.mojo:236 p2m_const_cols -> x_neighbors/host_ops.mojo op_p2m_const_cols, whose flag the patch inverts; constant() then reports every column constant for rows that vary, and the fit raises. The flag is a Boolean whose only reader is this refusal, so no digest can carry it."
   }
  },

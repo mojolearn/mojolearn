@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE LINEAR FAMILY UNIT of the split C library (lane split-build round 3, 2026-12-08: the classical unit split by rows
 file after the box measured it over 14 GiB before code generation; core/split_unit.mojo; the form of
-capi/split/unit_neural.mojo): Scaler, KMeans, Linear (core/member_route_rows_own.mojo) and Logistic, XLinear, Sgd, Cd,
-LinearSvm (fam2a), with core/member_route_resolve.mojo's statements for them. Exports `mjunit_linear_v1` only."""
+capi/split/unit_neural.mojo): Scaler, Linear (core/member_route_rows_own.mojo) and Logistic, XLinear, Sgd, Cd,
+LinearSvm (fam2a), with core/member_route_resolve.mojo's statements for them (KMeans' row and its model-file branches
+are unit cluster's since lane untangle2-map, O4: cluster/member_route_rows_kmeans.mojo, cluster/archive_unit_cluster.mojo).
+Exports `mjunit_linear_v1` only."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.member_abi import MemberPlan
 from core.member_families import member_family_name
@@ -63,9 +65,18 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         raise split_not_here("linear", "operation " + String(operation))
 
 
+# the experiment-define refusals of this unit's families (lane lost-mechanisms, 2026-12-09; the front root asserts all)
+from core.six_lane_experiment_guards import SIX_LANE_CONFIGURATION_OK
+from core.experiment_guards_linear import LINEAR_GUARDS_OK
+from core.experiment_guards_cluster import CLUSTER_GUARDS_OK
+
+
 @export
 def mjunit_linear_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,
                      context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    comptime assert SIX_LANE_CONFIGURATION_OK, "invalid integrated experiment configuration (shared guards)"
+    comptime assert LINEAR_GUARDS_OK, "invalid integrated experiment configuration (linear guards)"
+    comptime assert CLUSTER_GUARDS_OK, "invalid integrated experiment configuration (cluster guards)"
     try:
         _answer(operation, aa, na, pp, np, result)
         return 0

@@ -199,7 +199,7 @@ def scaler_ref(key: PrepEntryKey) raises -> EntryRef:
 
 #: Lane vdf-scope-neural2 (2026-11-24): entry 1 of a GPU preprocessing
 #: image's scaler table is its member device store
-#: (preprocessing/prep_member_store.mojo `prep_member_store_v1`), a transport
+#: (x_prep/prep_member_store.mojo `prep_member_store_v1`), a transport
 #: entry with the x_prep numbering. A host image publishes the scaler entry
 #: only: `prep_store_ref` refuses there.
 comptime PREP_ENTRY_STORE = 1

@@ -22,6 +22,8 @@ from neighbors.ops_entry_host import NEIGHBORS_OPS_HOST_API, neighbors_ops_host_
 from neighbors.ops_entry_device import NEIGHBORS_OPS_DEVICE_API, neighbors_ops_device_v1
 from ivf.ops_entry_host_build import ivf_ops_host_v1
 from ivf.ops_entry_device import ivf_ops_device_v1
+from svm.ocsvm_resident_api import OcResidentAPI
+from x_neighbors.ocsvm_resident_native_device import OcDeviceResident
 
 
 @always_inline
@@ -70,6 +72,14 @@ def nbr_ivf_host_entry() raises -> NativeDescriptorCall:
 def nbr_ivf_device_entry() raises -> NativeDescriptorCall:
     """ivf/ops_entry_device.mojo `ivf_ops_device_v1`."""
     return ivf_ops_device_v1
+
+
+@always_inline
+def nbr_oc_resident_device_entry() raises -> NativeDescriptorCall:
+    """svm/ocsvm_resident_api.mojo `OcResidentAPI[OcDeviceResident].entry` (x_neighbors/ocsvm_resident_native_device.mojo:
+    OneClassSVM's resident solve; a GPU column's XNeighbors OCSVM route names it only where OCSVM_CLS2_RES and the
+    library's mode is `fast`: cluster/member_route_rows_fam2d.mojo `_device_slots`, once per route)."""
+    return OcResidentAPI[OcDeviceResident].entry
 
 
 @always_inline

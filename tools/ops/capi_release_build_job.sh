@@ -64,6 +64,16 @@ START=$(date +%s)
 GIB=1048576
 say "sha $SHA targets $TARGETS modes $MODES on $(hostname): $CORES cores, $(( TOTAL_KB / GIB )) GiB, budget $(( BUDGET_KB / GIB )) GiB (85%)"
 [ -x /usr/bin/time ] || apt-get install -y -q time > "$RES/logs/apt-time.log" 2>&1 || say "/usr/bin/time unavailable: peaks not measured"
+# THE BUILD GATES' TOOLS (audit of lane lost-mechanisms, 2026-12-09): tools/ops/capi_build.sh and capi_split.py refuse
+# to build without them: objdump (binutils: the x86-64-v3 host baseline of every library, and the cubin pass's lea
+# cross-check) and an llvm-objdump that knows amdgcn (Ubuntu's llvm package: the AMD identical audit,
+# tools/ops/hip_contract.py find-disassembler). The pinned CUDA 12.5.82 ptxas + fatbinary of the native sm_89 pass are
+# fetched by tools/ops/cubin_contract.py itself (sha256-checked, kept in ~/.cache/mojolearn).
+if ! command -v objdump > /dev/null 2>&1 || ! python3 "$TOOLS/tools/ops/hip_contract.py" find-disassembler > /dev/null 2>&1; then
+    { DEBIAN_FRONTEND=noninteractive apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq binutils llvm; } \
+        > "$RES/logs/apt-build-gates.log" 2>&1 || say "apt-get install binutils llvm failed (read logs/apt-build-gates.log)"
+fi
+command -v objdump > /dev/null 2>&1 || { say "REFUSING: no objdump (binutils) for the build gates"; exit 2; }
 
 WT=$BASE/wt/$TAG
 ( flock 9; git -C "$SRC" worktree prune; git -C "$SRC" worktree add -q --detach --force "$WT" "$SHA" ) 9> "$BASE/src.lock" \

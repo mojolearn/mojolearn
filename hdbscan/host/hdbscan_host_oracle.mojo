@@ -60,7 +60,10 @@ distance, and with it the whole graph, differs.
 from std.sys.compile import is_defined
 from core.host_parallel import host_parallelize
 
-from neighbors.knn_host_predict import KNN_HOST_METRIC_FROM_IS_SQRT, host_knn_search
+from neighbors.knn_host_words import KNN_HOST_METRIC_FROM_IS_SQRT
+# the nbr stack's whole host k-NN search (lane untangle2-map, seam 500: inlined in the single library, the nbr unit's
+# in a split build), once per search
+from neighbors.seam_knn import seam_host_knn_search
 from core.host_predict_threads import (
     HostF32Ptr,
     host_list_ptr,
@@ -254,7 +257,7 @@ def hdbh_approximate_predict_ptr(
     var k = prediction_neighborhood(min_samples, m)
     var dist = List[Float32](length=nq * k, fill=Float32(0.0))
     var idx = List[UInt32](length=nq * k, fill=UInt32(0))
-    host_knn_search(x, m, queries, nq, n, k, KNN_HOST_METRIC_FROM_IS_SQRT, True, dist, idx)
+    seam_host_knn_search(x, m, queries, nq, n, k, KNN_HOST_METRIC_FROM_IS_SQRT, True, dist, idx)
     var out_labels = List[Int32](capacity=nq)
     var out_probs = List[Float32](capacity=nq)
     var out_inds = List[Int32](capacity=nq)
@@ -530,7 +533,7 @@ def hdbh_core_distances(
     then `core_distances_kernel`'s slot `k - 1`."""
     var dist = List[Float32](length=m * k, fill=Float32(0.0))
     var idx = List[UInt32](length=m * k, fill=UInt32(0))
-    host_knn_search(x, m, x, m, n, k, KNN_HOST_METRIC_FROM_IS_SQRT, True, dist, idx)
+    seam_host_knn_search(x, m, x, m, n, k, KNN_HOST_METRIC_FROM_IS_SQRT, True, dist, idx)
     var slot = k - 1
     comptime if HDBH_HOST_SABOTAGE:
         # THE SABOTAGE ARM: one neighbor early. Wrong on purpose.

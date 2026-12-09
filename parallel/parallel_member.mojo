@@ -155,7 +155,7 @@ comptime _NB_QUERY_IVF_SEARCH = 5
 #: the k-NN member's fitted blocks (core/neighbors_member.mojo "Fitted-state blocks"): the points, the targets
 comptime _NB_BLOCK_POINTS = MEMBER_BLOCK_FAMILY
 comptime _NB_BLOCK_TARGETS = MEMBER_BLOCK_FAMILY + 1
-#: the IVFIndex member form's fitted blocks (x_ann/ann_member_form.mojo ANN_BLOCK_*: FAMILY + offset)
+#: the IVFIndex member form's fitted blocks (cluster/ann_member_form.mojo ANN_BLOCK_*: FAMILY + offset)
 comptime _IVF_BLOCK_CENTERS = MEMBER_BLOCK_FAMILY
 comptime _IVF_BLOCK_OFFSETS = MEMBER_BLOCK_FAMILY + 1
 comptime _IVF_BLOCK_INDICES = MEMBER_BLOCK_FAMILY + 2

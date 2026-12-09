@@ -16,6 +16,8 @@ from cluster.archive_member_cluster import (
     archive_save_agglomerative, archive_load_agglomerative, archive_save_spectral, archive_load_spectral,
 )
 from cluster.archive_member_cluster import archive_save_hdbscan, archive_load_hdbscan  # lane lack-a3
+# KMeans' model file (moved unchanged from glm/archive_unit_linear.mojo with its row, lane untangle2-map O4)
+from cluster.archive_member_cluster import archive_save_kmeans, archive_load_kmeans
 from neighbors.archive_member_neighbors import (
     archive_save_knn, archive_load_knn, archive_save_radius, archive_load_radius, archive_save_ivf, archive_load_ivf,
     archive_save_ann, archive_load_ann, archive_ann_table,
@@ -25,6 +27,8 @@ from neighbors.archive_member_neighbors import (
 def archive_save_unit_cluster(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[NativeArchiveMember]:
     """`_save_members` for this unit's classes."""
     var name = record.name.copy()
+    if name == "KMeans":
+        return archive_save_kmeans(plan, record, state)
     if name == "DBSCAN":
         return archive_save_dbscan(plan, record, state)
     if name == "KernelDensity":
@@ -55,6 +59,10 @@ def archive_save_unit_cluster(plan: MemberPlan, record: MemberSchemaRecord, stat
 def archive_load_unit_cluster(members: List[NativeArchiveDecoded], tag: String, saved: String,
                               index: Int) raises -> ArchiveLoad:
     """`_load_of` for this unit's formats (`index`: schema_find of the saved class)."""
+    if tag == "mojolearn-kmeans-1":
+        if saved != "KMeans":
+            raise _not_held(saved, tag)
+        return archive_load_kmeans(members, index)
     if tag == "mojolearn-dbscan-1":
         if saved != "DBSCAN":
             raise _not_held(saved, tag)

@@ -13,7 +13,7 @@ x_decomp/s_linalg_fast.mojo:s_flags_run	a compile-time route-flag word, no data 
 x_decomp/api.mojo:idn_flags_run	a compile-time route-flag word, no data value
 x_decomp/api.mojo:_fp	an address-to-pointer helper, no value
 x_decomp/api.mojo:_ip	an address-to-pointer helper, no value
-x_neighbors/kfeat_dev.mojo:kfeat_flags	the FAST + Apple route flag word (0 in identical)
+x_neighbors/kfeat_words.mojo:kfeat_flags	the FAST + Apple route flag word (0 in identical)
 x_neighbors/kfeat_dev.mojo:kfeat_first_negative	reached only in the fast tier
 x_neighbors/kfeat_dev.mojo:kfeat_schi2_fit	reached only in the fast tier
 x_neighbors/kfeat_dev.mojo:kfeat_schi2_weights	reached only in the fast tier
@@ -23,6 +23,7 @@ x_neighbors/iter_host.mojo:*	a route selector constant (0 on the host column), n
 x_neighbors/kapprox_dev.mojo:*	the FAST + Apple route selector (0 in identical), no value output
 x_neighbors/kapprox_host.mojo:*	a route selector constant, no value output
 x_neighbors/nan_cells_device.mojo:*	a route/capability flag, no value output
+x_neighbors/nan_cells_words.mojo:*	a route/capability flag, no value output
 x_cnn/host/binding_entries_impl.mojo:pool_counts	returns element counts (sizes), no value output
 gbdt/host/gbdt_host_entries_impl.mojo:gbdt_host_binary_margins_check	a finiteness refusal with no value output
 hdbscan/impl/hdbscan_door_impl.mojo:HDB_DEVCTX_SLOT	a DeviceContext slot name (a handle)

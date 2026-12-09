@@ -4,7 +4,8 @@
 
     VENV/bin/python tools/check_medimage_adapter.py --out DIR
 
-Run with the interpreter of the venv that holds the installed wheel and the `mojolearn[medimage]` extra, from outside
+Run with the interpreter of the venv that holds the installed wheel and this check's oracles nibabel and pydicom
+(test packages: the core reads and writes NIfTI and DICOM itself, so the wheel has no medimage extra), from outside
 any checkout (tools/adapter_wheel_smoke.py phase `medimage` does both). It imports `mojolearn.adapters.medimage` from
 the installed package and runs the documented session end to end on tiny files nibabel and pydicom write here:
 

@@ -22,6 +22,7 @@ from neighbors.estimator import (
     knn_self_search_device_indices,
 )
 from neighbors.trust_knn_run import trust_embedded_knn
+from neighbors.knn_host_predict import host_knn_search
 
 
 @always_inline
@@ -171,3 +172,17 @@ def seam_trust_embedded_knn(
 ) raises:
     """neighbors/trust_knn_run.mojo `trust_embedded_knn` (the trustworthiness metric's embedded k-NN)."""
     trust_embedded_knn(ctx, trace, retained, retain, emb_dev_addr, emb_ptr, n, d, k1, dist_ptr, idx_ptr)
+
+
+@always_inline
+def seam_host_knn_search(
+    index: List[Float32], n_index: Int,
+    queries: List[Float32], n_queries: Int, d: Int, k: Int,
+    metric: Int, return_sqrt: Bool,
+    mut out_dist: List[Float32], mut out_idx: List[UInt32],
+    metric_arg: Float32 = Float32(2.0),
+) raises:
+    """neighbors/knn_host_predict.mojo `host_knn_search`: the host column's whole exact k-NN search (every query row;
+    lane untangle2-map, seam 500). Once per search of a family's host oracle; the Lists are the caller's, read and
+    written in place."""
+    host_knn_search(index, n_index, queries, n_queries, d, k, metric, return_sqrt, out_dist, out_idx, metric_arg)

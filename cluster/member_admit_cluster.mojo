@@ -16,7 +16,7 @@ from core.member_admit_words import member_value_error_finite, XNEIGHBORS_HOST_K
 from hdbscan.hdbscan_admit import hdbscan_fit_rows, hdbscan_fit_finite, hdbscan_fit_y
 from spectral.spectral_admit import spectral_check_matrix_square
 from x_cluster.xcluster_admit import xcluster_check_finite
-from x_neighbors.xneighbors_admit import ocsvm_check_precomputed, ocsvm_check_weights
+from cluster.xneighbors_admit import ocsvm_check_precomputed, ocsvm_check_weights
 from neighbors.neighbors_knn_run import knn_check_y_rows, knn_labels_finite
 from core.seam_words import seam_word
 from core.seam_ids_b import SEAM_ADMIT_VALUE, SEAM_ADMIT_SETTINGS, SEAM_ADMIT_AFTER_XY, SEAM_ADMIT_WEIGHTS

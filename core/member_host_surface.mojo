@@ -296,7 +296,7 @@ def member_host_admit_shape(family: Int, kind: Int, operation: Int, x: MemberMat
         var c = x.cols if x.cols > 0 else 0
         admitted_empty_refuse("X", "(" + String(r) + ", " + String(c) + ")", r != 0)
     # the families' own rules (lane split-seams-b: moved unchanged to core/member_admit_<unit>.mojo, asked through
-    # core/seam_admit.mojo): a Graph made by name (stats: x_neighbors/graph_member.mojo, the door's graph admission
+    # core/seam_admit.mojo): a Graph made by name (stats: cluster/graph_member.mojo, the door's graph admission
     # before FIT_X, audit-p3-n-graph SHARED NEED 2); NaiveBayes / Discriminant `xprep_classify_admit_x` (kernel); the
     # XDecomp kit kinds (decomposition; another XDecomp kind answers False: the generic test below); the scalers
     # (linear), Prep / Select (prepsel) the shape part of prep_host_admit_x; Mlp / Sequence / Cnn

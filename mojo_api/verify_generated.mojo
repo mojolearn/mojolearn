@@ -7,6 +7,7 @@ call of this adapter, the caller serializes it (it makes, fits and frees states 
 Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang mojo.
 """
 from core.core_verify import verify_run_report, verify_coverage_report
+from core.process_setup import process_setup
 from core.result_store import result_at, result_field, result_release
 from mojo_api.member import text_values
 
@@ -58,6 +59,7 @@ struct VerifyRow(Copyable, Movable):
 
 def verify(tamper: Bool = False) raises -> List[VerifyRow]:
     """Verify this library's bits: every estimator and function lane of the core's verify runs on its small fixture, and the core compares its digest with the one reference recorded for the lane (the same on every device in identical mode). With `tamper`, each lane's first input word is changed by one unit in its last place first. Only "matched" is a pass: an "owed" lane has no recorded reference yet, so it is not verified."""
+    process_setup()  # the core's once-per-process setup (no C handshake in the Mojo adapter)
     var handle = verify_run_report(-1, VERIFY_TAMPER if tamper else 0)
     var outcomes: List[String] = [String("matched"), String("differs"), String("owed"), String("refused"), String("not_on_column"), String("unstable")]
     var kinds: List[String] = [String("estimator"), String("function")]

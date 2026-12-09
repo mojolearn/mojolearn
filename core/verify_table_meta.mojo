@@ -23,7 +23,7 @@ from core.split_verify import verify_ask_at
 from core.split_verify import verify_serve, verify_serve_refused
 
 #: the lanes of this table (the front's index numbers them 0 .. count - 1 here)
-comptime VERIFY_META_LANE_COUNT = 168
+comptime VERIFY_META_LANE_COUNT = 216
 
 
 def _f64(values: List[Float64]) -> List[Float64]:
@@ -2969,6 +2969,97 @@ def _lane_121() raises -> VerifyLane:
 
 
 def _lane_122() raises -> VerifyLane:
+    var lane = VerifyLane(String("conformal.split_conformal_interval"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.keys.append(String("confidence_level"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
+    lane.arrays.append(VerifyArray(String("y_pred"), 1, _shape([Int64(1)]), verify_hex_bytes(String("0000000000002440"))))
+    lane.arrays.append(VerifyArray(String("y_conformalize"), 1, _shape([Int64(4)]), verify_hex_bytes(String("000000000000f03f000000000000004000000000000008400000000000001040"))))
+    lane.arrays.append(VerifyArray(String("y_pred_conformalize"), 1, _shape([Int64(4)]), verify_hex_bytes(String("000000000000f83f000000000000004000000000000000400000000000001440"))))
+    return lane^
+
+
+def _lane_123() raises -> VerifyLane:
+    var lane = VerifyLane(String("conformal.split_conformal_set"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.keys.append(String("confidence_level"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
+    lane.arrays.append(VerifyArray(String("y_pred_proba"), 1, _shape([Int64(1), Int64(2)]), verify_hex_bytes(String("cdcccccccccce43f666666666666d63f"))))
+    lane.arrays.append(VerifyArray(String("y_conformalize"), 3, _shape([Int64(3)]), verify_hex_bytes(String("000000000000000001000000000000000100000000000000"))))
+    lane.arrays.append(VerifyArray(String("y_pred_proba_conformalize"), 1, _shape([Int64(3), Int64(2)]), verify_hex_bytes(String("666666666666e63f333333333333d33f9a9999999999d93f333333333333e33f9a9999999999e93f9a9999999999c93f"))))
+    return lane^
+
+
+def _lane_124() raises -> VerifyLane:
+    var lane = VerifyLane(String("conformal.regression_coverage_score"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.arrays.append(VerifyArray(String("y_true"), 1, _shape([Int64(2)]), verify_hex_bytes(String("000000000000f03f0000000000001440"))))
+    lane.arrays.append(VerifyArray(String("y_intervals"), 1, _shape([Int64(2), Int64(2)]), verify_hex_bytes(String("0000000000000000000000000000004000000000000000000000000000000040"))))
+    return lane^
+
+
+def _lane_125() raises -> VerifyLane:
+    var lane = VerifyLane(String("conformal.regression_mean_width_score"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.arrays.append(VerifyArray(String("y_intervals"), 1, _shape([Int64(2), Int64(2)]), verify_hex_bytes(String("00000000000000000000000000000040000000000000f03f0000000000000040"))))
+    return lane^
+
+
+def _lane_126() raises -> VerifyLane:
+    var lane = VerifyLane(String("conformal.classification_coverage_score"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.arrays.append(VerifyArray(String("y_true"), 3, _shape([Int64(2)]), verify_hex_bytes(String("00000000000000000100000000000000"))))
+    lane.arrays.append(VerifyArray(String("y_pred_set"), 4, _shape([Int64(2), Int64(2)]), verify_hex_bytes(String("01000100"))))
+    return lane^
+
+
+def _lane_127() raises -> VerifyLane:
+    var lane = VerifyLane(String("conformal.classification_mean_width_score"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.arrays.append(VerifyArray(String("y_pred_set"), 4, _shape([Int64(2), Int64(2)]), verify_hex_bytes(String("01010100"))))
+    return lane^
+
+
+def _lane_128() raises -> VerifyLane:
+    var lane = VerifyLane(String("conformal.conformal_folds"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.keys.append(String("n_samples"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
+    lane.keys.append(String("n_splits"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(-1), String("")))
+    return lane^
+
+
+def _lane_129() raises -> VerifyLane:
+    var lane = VerifyLane(String("conformal.cross_conformal_interval"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.keys.append(String("confidence_level"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
+    lane.arrays.append(VerifyArray(String("y_true"), 1, _shape([Int64(4)]), verify_hex_bytes(String("000000000000f03f000000000000004000000000000008400000000000001040"))))
+    lane.arrays.append(VerifyArray(String("y_pred_oof"), 1, _shape([Int64(4)]), verify_hex_bytes(String("000000000000f83f000000000000004000000000000000400000000000001440"))))
+    lane.arrays.append(VerifyArray(String("folds"), 3, _shape([Int64(4)]), verify_hex_bytes(String("0000000000000000000000000000000001000000000000000100000000000000"))))
+    lane.arrays.append(VerifyArray(String("y_pred_folds"), 1, _shape([Int64(2), Int64(1)]), verify_hex_bytes(String("00000000000024400000000000002840"))))
+    return lane^
+
+
+def _lane_130() raises -> VerifyLane:
+    var lane = VerifyLane(String("conformal.conformalized_quantile_interval"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.keys.append(String("confidence_level"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
+    lane.keys.append(String("symmetric_correction"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    lane.arrays.append(VerifyArray(String("y_pred_low"), 1, _shape([Int64(1)]), verify_hex_bytes(String("0000000000000000"))))
+    lane.arrays.append(VerifyArray(String("y_pred_high"), 1, _shape([Int64(1)]), verify_hex_bytes(String("0000000000000040"))))
+    lane.arrays.append(VerifyArray(String("y_conformalize"), 1, _shape([Int64(4)]), verify_hex_bytes(String("000000000000f03f0000000000000840000000000000f0bf000000000000f03f"))))
+    lane.arrays.append(VerifyArray(String("y_pred_low_conformalize"), 1, _shape([Int64(4)]), verify_hex_bytes(String("0000000000000000000000000000000000000000000000000000000000000000"))))
+    lane.arrays.append(VerifyArray(String("y_pred_high_conformalize"), 1, _shape([Int64(4)]), verify_hex_bytes(String("0000000000000040000000000000004000000000000000400000000000000040"))))
+    return lane^
+
+
+def _lane_131() raises -> VerifyLane:
+    var lane = VerifyLane(String("conformal.adaptive_conformal_interval"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.keys.append(String("confidence_level"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
+    lane.keys.append(String("gamma"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.1, String("")))
+    lane.arrays.append(VerifyArray(String("y_true"), 1, _shape([Int64(4)]), verify_hex_bytes(String("000000000000f03f0000000000000040000000000000e03f0000000000000840"))))
+    lane.arrays.append(VerifyArray(String("y_pred"), 1, _shape([Int64(4)]), verify_hex_bytes(String("0000000000000000000000000000000000000000000000000000000000000000"))))
+    return lane^
+
+
+def _lane_132() raises -> VerifyLane:
     var lane = VerifyLane(String("cross_vendor.ordered_fold"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.arrays.append(VerifyArray(String("gradients"), 0, _shape([Int64(3)]), verify_hex_bytes(String("0000803f00000040000080be"))))
     lane.arrays.append(VerifyArray(String("gradients"), 0, _shape([Int64(3)]), verify_hex_bytes(String("0000003f0000803e0000803e"))))
@@ -2976,14 +3067,14 @@ def _lane_122() raises -> VerifyLane:
     return lane^
 
 
-def _lane_123() raises -> VerifyLane:
+def _lane_133() raises -> VerifyLane:
     var lane = VerifyLane(String("cross_vendor.fold_pair"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.arrays.append(VerifyArray(String("total"), 0, _shape([Int64(2)]), verify_hex_bytes(String("0000803f000000c0"))))
     lane.arrays.append(VerifyArray(String("shard"), 0, _shape([Int64(2)]), verify_hex_bytes(String("0000003f00000040"))))
     return lane^
 
 
-def _lane_124() raises -> VerifyLane:
+def _lane_134() raises -> VerifyLane:
     var lane = VerifyLane(String("cross_vendor.state_hash"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.arrays.append(VerifyArray(String("state.parameters"), 4, _shape([Int64(8)]), verify_hex_bytes(String("6162636462636465"))))
     lane.arrays.append(VerifyArray(String("state.m"), 4, _shape([Int64(8)]), verify_hex_bytes(String("6364656664656667"))))
@@ -2992,7 +3083,7 @@ def _lane_124() raises -> VerifyLane:
     return lane^
 
 
-def _lane_125() raises -> VerifyLane:
+def _lane_135() raises -> VerifyLane:
     var lane = VerifyLane(String("parallel_classical.fit_logistic"), VERIFY_KIND_FUNCTION, String(""), True)
     var make_0 = VerifyMake(String("LogisticRegression"))
     lane.makes.append(make_0^)
@@ -3003,7 +3094,7 @@ def _lane_125() raises -> VerifyLane:
     return lane^
 
 
-def _lane_126() raises -> VerifyLane:
+def _lane_136() raises -> VerifyLane:
     var lane = VerifyLane(String("parallel_classical.fit_exponential_smoothing"), VERIFY_KIND_FUNCTION, String(""), False)
     var make_0 = VerifyMake(String("ExponentialSmoothing"))
     make_0.keys.append(String("endog"))
@@ -3014,7 +3105,7 @@ def _lane_126() raises -> VerifyLane:
     return lane^
 
 
-def _lane_127() raises -> VerifyLane:
+def _lane_137() raises -> VerifyLane:
     var lane = VerifyLane(String("parallel_classical.fit_gram_estimator"), VERIFY_KIND_FUNCTION, String(""), True)
     var make_0 = VerifyMake(String("Ridge"))
     make_0.keys.append(String("alpha"))
@@ -3027,7 +3118,7 @@ def _lane_127() raises -> VerifyLane:
     return lane^
 
 
-def _lane_128() raises -> VerifyLane:
+def _lane_138() raises -> VerifyLane:
     var lane = VerifyLane(String("parallel_classical.fit_arima"), VERIFY_KIND_FUNCTION, String(""), False)
     var make_0 = VerifyMake(String("ARIMA"))
     make_0.keys.append(String("order"))
@@ -3041,7 +3132,7 @@ def _lane_128() raises -> VerifyLane:
     return lane^
 
 
-def _lane_129() raises -> VerifyLane:
+def _lane_139() raises -> VerifyLane:
     var lane = VerifyLane(String("parallel_classical.fit_kmeans"), VERIFY_KIND_FUNCTION, String(""), True)
     var make_0 = VerifyMake(String("KMeans"))
     make_0.keys.append(String("n_clusters"))
@@ -3055,7 +3146,7 @@ def _lane_129() raises -> VerifyLane:
     return lane^
 
 
-def _lane_130() raises -> VerifyLane:
+def _lane_140() raises -> VerifyLane:
     var lane = VerifyLane(String("parallel_classical.fit_coordinate_descent"), VERIFY_KIND_FUNCTION, String(""), True)
     var make_0 = VerifyMake(String("Lasso"))
     make_0.keys.append(String("alpha"))
@@ -3068,7 +3159,7 @@ def _lane_130() raises -> VerifyLane:
     return lane^
 
 
-def _lane_131() raises -> VerifyLane:
+def _lane_141() raises -> VerifyLane:
     var lane = VerifyLane(String("parallel_classical.fit_svm"), VERIFY_KIND_FUNCTION, String(""), True)
     var make_0 = VerifyMake(String("SVC"))
     lane.makes.append(make_0^)
@@ -3079,7 +3170,7 @@ def _lane_131() raises -> VerifyLane:
     return lane^
 
 
-def _lane_132() raises -> VerifyLane:
+def _lane_142() raises -> VerifyLane:
     var lane = VerifyLane(String("parallel_classical.predict_svm"), VERIFY_KIND_FUNCTION, String(""), True)
     var make_0 = VerifyMake(String("SVC"))
     make_0.fit = True
@@ -3095,7 +3186,7 @@ def _lane_132() raises -> VerifyLane:
     return lane^
 
 
-def _lane_133() raises -> VerifyLane:
+def _lane_143() raises -> VerifyLane:
     var lane = VerifyLane(String("parallel_classical.fit_gaussian_process"), VERIFY_KIND_FUNCTION, String(""), True)
     var make_0 = VerifyMake(String("GaussianProcessRegressor"))
     lane.makes.append(make_0^)
@@ -3106,7 +3197,7 @@ def _lane_133() raises -> VerifyLane:
     return lane^
 
 
-def _lane_134() raises -> VerifyLane:
+def _lane_144() raises -> VerifyLane:
     var lane = VerifyLane(String("parallel_classical.predict_gaussian_process"), VERIFY_KIND_FUNCTION, String(""), True)
     var make_0 = VerifyMake(String("GaussianProcessRegressor"))
     make_0.fit = True
@@ -3122,7 +3213,7 @@ def _lane_134() raises -> VerifyLane:
     return lane^
 
 
-def _lane_135() raises -> VerifyLane:
+def _lane_145() raises -> VerifyLane:
     var lane = VerifyLane(String("parallel_classical.fit_dbscan"), VERIFY_KIND_FUNCTION, String(""), True)
     var make_0 = VerifyMake(String("DBSCAN"))
     make_0.keys.append(String("eps"))
@@ -3136,7 +3227,7 @@ def _lane_135() raises -> VerifyLane:
     return lane^
 
 
-def _lane_136() raises -> VerifyLane:
+def _lane_146() raises -> VerifyLane:
     var lane = VerifyLane(String("parallel_classical.fit_gaussian_mixture"), VERIFY_KIND_FUNCTION, String(""), True)
     var make_0 = VerifyMake(String("GaussianMixture"))
     make_0.keys.append(String("n_components"))
@@ -3150,7 +3241,7 @@ def _lane_136() raises -> VerifyLane:
     return lane^
 
 
-def _lane_137() raises -> VerifyLane:
+def _lane_147() raises -> VerifyLane:
     var lane = VerifyLane(String("parallel_classical.predict_gaussian_mixture"), VERIFY_KIND_FUNCTION, String(""), True)
     var make_0 = VerifyMake(String("GaussianMixture"))
     make_0.keys.append(String("n_components"))
@@ -3169,7 +3260,7 @@ def _lane_137() raises -> VerifyLane:
     return lane^
 
 
-def _lane_138() raises -> VerifyLane:
+def _lane_148() raises -> VerifyLane:
     var lane = VerifyLane(String("parallel_classical.bootstrap"), VERIFY_KIND_FUNCTION, String(""), True)
     lane.keys.append(String("devices"))
     lane.values.append(_integers_value(_i64([Int64(0)])))
@@ -3179,7 +3270,7 @@ def _lane_138() raises -> VerifyLane:
     return lane^
 
 
-def _lane_139() raises -> VerifyLane:
+def _lane_149() raises -> VerifyLane:
     var lane = VerifyLane(String("parallel_classical.permutation_test"), VERIFY_KIND_FUNCTION, String(""), True)
     lane.keys.append(String("devices"))
     lane.values.append(_integers_value(_i64([Int64(0)])))
@@ -3190,7 +3281,7 @@ def _lane_139() raises -> VerifyLane:
     return lane^
 
 
-def _lane_140() raises -> VerifyLane:
+def _lane_150() raises -> VerifyLane:
     var lane = VerifyLane(String("parallel_classical.monte_carlo_integrate"), VERIFY_KIND_FUNCTION, String(""), True)
     lane.keys.append(String("integrand"))
     lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("product")))
@@ -3205,7 +3296,7 @@ def _lane_140() raises -> VerifyLane:
     return lane^
 
 
-def _lane_141() raises -> VerifyLane:
+def _lane_151() raises -> VerifyLane:
     var lane = VerifyLane(String("parallel_classical.fit_hdbscan"), VERIFY_KIND_FUNCTION, String(""), True)
     var make_0 = VerifyMake(String("HDBSCAN"))
     make_0.keys.append(String("min_cluster_size"))
@@ -3217,7 +3308,7 @@ def _lane_141() raises -> VerifyLane:
     return lane^
 
 
-def _lane_142() raises -> VerifyLane:
+def _lane_152() raises -> VerifyLane:
     var lane = VerifyLane(String("parallel_classical.fit_cholesky"), VERIFY_KIND_FUNCTION, String(""), True)
     var make_0 = VerifyMake(String("Cholesky"))
     lane.makes.append(make_0^)
@@ -3227,7 +3318,7 @@ def _lane_142() raises -> VerifyLane:
     return lane^
 
 
-def _lane_143() raises -> VerifyLane:
+def _lane_153() raises -> VerifyLane:
     var lane = VerifyLane(String("parallel_classical.solve_cholesky"), VERIFY_KIND_FUNCTION, String(""), True)
     var make_0 = VerifyMake(String("Cholesky"))
     make_0.fit = True
@@ -3240,7 +3331,7 @@ def _lane_143() raises -> VerifyLane:
     return lane^
 
 
-def _lane_144() raises -> VerifyLane:
+def _lane_154() raises -> VerifyLane:
     var lane = VerifyLane(String("parallel_classical.fit_kernel_method"), VERIFY_KIND_FUNCTION, String(""), True)
     var make_0 = VerifyMake(String("KernelRidge"))
     make_0.keys.append(String("alpha"))
@@ -3253,7 +3344,7 @@ def _lane_144() raises -> VerifyLane:
     return lane^
 
 
-def _lane_145() raises -> VerifyLane:
+def _lane_155() raises -> VerifyLane:
     var lane = VerifyLane(String("parallel_classical.apply_kernel_method"), VERIFY_KIND_FUNCTION, String(""), True)
     var make_0 = VerifyMake(String("Nystroem"))
     make_0.keys.append(String("n_components"))
@@ -3270,7 +3361,7 @@ def _lane_145() raises -> VerifyLane:
     return lane^
 
 
-def _lane_146() raises -> VerifyLane:
+def _lane_156() raises -> VerifyLane:
     var lane = VerifyLane(String("parallel_classical.transform_rbf_sampler"), VERIFY_KIND_FUNCTION, String(""), False)
     var make_0 = VerifyMake(String("RBFSampler"))
     make_0.keys.append(String("n_components"))
@@ -3289,7 +3380,7 @@ def _lane_146() raises -> VerifyLane:
     return lane^
 
 
-def _lane_147() raises -> VerifyLane:
+def _lane_157() raises -> VerifyLane:
     var lane = VerifyLane(String("parallel_ensemble.fit_boosting"), VERIFY_KIND_FUNCTION, String(""), True)
     var make_0 = VerifyMake(String("GradientBoosting"))
     make_0.keys.append(String("n_estimators"))
@@ -3305,7 +3396,7 @@ def _lane_147() raises -> VerifyLane:
     return lane^
 
 
-def _lane_148() raises -> VerifyLane:
+def _lane_158() raises -> VerifyLane:
     var lane = VerifyLane(String("parallel_ensemble.fit_forest"), VERIFY_KIND_FUNCTION, String(""), False)
     var make_0 = VerifyMake(String("RandomForestRegressor"))
     make_0.keys.append(String("n_estimators"))
@@ -3324,7 +3415,7 @@ def _lane_148() raises -> VerifyLane:
     return lane^
 
 
-def _lane_149() raises -> VerifyLane:
+def _lane_159() raises -> VerifyLane:
     var lane = VerifyLane(String("parallel_ensemble.fit_isolation_forest"), VERIFY_KIND_FUNCTION, String(""), True)
     var make_0 = VerifyMake(String("IsolationForest"))
     make_0.keys.append(String("n_estimators"))
@@ -3340,7 +3431,7 @@ def _lane_149() raises -> VerifyLane:
     return lane^
 
 
-def _lane_150() raises -> VerifyLane:
+def _lane_160() raises -> VerifyLane:
     var lane = VerifyLane(String("parallel_ensemble.score_isolation_forest"), VERIFY_KIND_FUNCTION, String(""), True)
     var make_0 = VerifyMake(String("IsolationForest"))
     make_0.keys.append(String("n_estimators"))
@@ -3359,7 +3450,7 @@ def _lane_150() raises -> VerifyLane:
     return lane^
 
 
-def _lane_151() raises -> VerifyLane:
+def _lane_161() raises -> VerifyLane:
     var lane = VerifyLane(String("parallel_ensemble.fit_ordered_rmse"), VERIFY_KIND_FUNCTION, String(""), True)
     var make_0 = VerifyMake(String("OrderedRMSE"))
     make_0.keys.append(String("n_estimators"))
@@ -3375,7 +3466,7 @@ def _lane_151() raises -> VerifyLane:
     return lane^
 
 
-def _lane_152() raises -> VerifyLane:
+def _lane_162() raises -> VerifyLane:
     var lane = VerifyLane(String("parallel_ensemble.fit_feature_freq"), VERIFY_KIND_FUNCTION, String(""), True)
     var make_0 = VerifyMake(String("ExperimentalTwoLevelFeatureFreq"))
     lane.makes.append(make_0^)
@@ -3388,7 +3479,7 @@ def _lane_152() raises -> VerifyLane:
     return lane^
 
 
-def _lane_153() raises -> VerifyLane:
+def _lane_163() raises -> VerifyLane:
     var lane = VerifyLane(String("parallel_forecasting.predict_arima"), VERIFY_KIND_FUNCTION, String(""), False)
     var make_0 = VerifyMake(String("ARIMA"))
     make_0.keys.append(String("order"))
@@ -3408,7 +3499,7 @@ def _lane_153() raises -> VerifyLane:
     return lane^
 
 
-def _lane_154() raises -> VerifyLane:
+def _lane_164() raises -> VerifyLane:
     var lane = VerifyLane(String("parallel_forecasting.forecast_arima"), VERIFY_KIND_FUNCTION, String(""), False)
     var make_0 = VerifyMake(String("ARIMA"))
     make_0.keys.append(String("order"))
@@ -3426,7 +3517,7 @@ def _lane_154() raises -> VerifyLane:
     return lane^
 
 
-def _lane_155() raises -> VerifyLane:
+def _lane_165() raises -> VerifyLane:
     var lane = VerifyLane(String("parallel_forecasting.predict_exponential_smoothing"), VERIFY_KIND_FUNCTION, String(""), False)
     var make_0 = VerifyMake(String("ExponentialSmoothing"))
     make_0.keys.append(String("endog"))
@@ -3449,7 +3540,7 @@ def _lane_155() raises -> VerifyLane:
     return lane^
 
 
-def _lane_156() raises -> VerifyLane:
+def _lane_166() raises -> VerifyLane:
     var lane = VerifyLane(String("parallel_forecasting.forecast_exponential_smoothing"), VERIFY_KIND_FUNCTION, String(""), False)
     var make_0 = VerifyMake(String("ExponentialSmoothing"))
     make_0.keys.append(String("endog"))
@@ -3470,7 +3561,7 @@ def _lane_156() raises -> VerifyLane:
     return lane^
 
 
-def _lane_157() raises -> VerifyLane:
+def _lane_167() raises -> VerifyLane:
     var lane = VerifyLane(String("parallel_gaussian_process.fit_gaussian_process_classifier"), VERIFY_KIND_FUNCTION, String(""), False)
     var make_0 = VerifyMake(String("GaussianProcessClassifier"))
     lane.makes.append(make_0^)
@@ -3483,7 +3574,7 @@ def _lane_157() raises -> VerifyLane:
     return lane^
 
 
-def _lane_158() raises -> VerifyLane:
+def _lane_168() raises -> VerifyLane:
     var lane = VerifyLane(String("parallel_gaussian_process.predict_gaussian_process_classifier"), VERIFY_KIND_FUNCTION, String(""), False)
     var make_0 = VerifyMake(String("GaussianProcessClassifier"))
     make_0.fit = True
@@ -3499,7 +3590,7 @@ def _lane_158() raises -> VerifyLane:
     return lane^
 
 
-def _lane_159() raises -> VerifyLane:
+def _lane_169() raises -> VerifyLane:
     var lane = VerifyLane(String("parallel_graph.fit_graph"), VERIFY_KIND_FUNCTION, String(""), True)
     var make_0 = VerifyMake(String("AgglomerativeClustering"))
     make_0.keys.append(String("n_clusters"))
@@ -3513,7 +3604,7 @@ def _lane_159() raises -> VerifyLane:
     return lane^
 
 
-def _lane_160() raises -> VerifyLane:
+def _lane_170() raises -> VerifyLane:
     var lane = VerifyLane(String("parallel_graph.transform_umap"), VERIFY_KIND_FUNCTION, String(""), True)
     var make_0 = VerifyMake(String("UMAP"))
     make_0.keys.append(String("n_neighbors"))
@@ -3532,7 +3623,7 @@ def _lane_160() raises -> VerifyLane:
     return lane^
 
 
-def _lane_161() raises -> VerifyLane:
+def _lane_171() raises -> VerifyLane:
     var lane = VerifyLane(String("parallel_model_selection.cross_val_score"), VERIFY_KIND_FUNCTION, String(""), False)
     var make_0 = VerifyMake(String("Ridge"))
     make_0.keys.append(String("alpha"))
@@ -3550,7 +3641,7 @@ def _lane_161() raises -> VerifyLane:
     return lane^
 
 
-def _lane_162() raises -> VerifyLane:
+def _lane_172() raises -> VerifyLane:
     var lane = VerifyLane(String("parallel_preprocessing.fit_scaler"), VERIFY_KIND_FUNCTION, String(""), False)
     var make_0 = VerifyMake(String("StandardScaler"))
     lane.makes.append(make_0^)
@@ -3564,7 +3655,7 @@ def _lane_162() raises -> VerifyLane:
     return lane^
 
 
-def _lane_163() raises -> VerifyLane:
+def _lane_173() raises -> VerifyLane:
     var lane = VerifyLane(String("parallel_preprocessing.transform_scaler"), VERIFY_KIND_FUNCTION, String(""), False)
     var make_0 = VerifyMake(String("MinMaxScaler"))
     make_0.fit = True
@@ -3579,7 +3670,7 @@ def _lane_163() raises -> VerifyLane:
     return lane^
 
 
-def _lane_164() raises -> VerifyLane:
+def _lane_174() raises -> VerifyLane:
     var lane = VerifyLane(String("parallel_training.ordered_sum_gradients"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.keys.append(String("shard_tensors"))
     lane.values.append(_integers_value(_i64([Int64(2), Int64(2), Int64(2)])))
@@ -3592,7 +3683,173 @@ def _lane_164() raises -> VerifyLane:
     return lane^
 
 
-def _lane_165() raises -> VerifyLane:
+def _lane_175() raises -> VerifyLane:
+    var lane = VerifyLane(String("resample.bootstrap"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.keys.append(String("n_resamples"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(9), String("")))
+    lane.arrays.append(VerifyArray(String("data"), 1, _shape([Int64(4)]), verify_hex_bytes(String("000000000000f03f000000000000004000000000000008400000000000001040"))))
+    return lane^
+
+
+def _lane_176() raises -> VerifyLane:
+    var lane = VerifyLane(String("resample.permutation_test"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.keys.append(String("n_resamples"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(9), String("")))
+    lane.arrays.append(VerifyArray(String("x"), 1, _shape([Int64(3)]), verify_hex_bytes(String("000000000000f03f00000000000000400000000000000840"))))
+    lane.arrays.append(VerifyArray(String("y"), 1, _shape([Int64(3)]), verify_hex_bytes(String("000000000000104000000000000014400000000000001840"))))
+    return lane^
+
+
+def _lane_177() raises -> VerifyLane:
+    var lane = VerifyLane(String("resample.monte_carlo_integrate"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.keys.append(String("integrand"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("product")))
+    lane.keys.append(String("lower"))
+    lane.values.append(SchemaValue(_f64([0.0, 0.0])))
+    lane.keys.append(String("upper"))
+    lane.values.append(SchemaValue(_f64([1.0, 2.0])))
+    lane.keys.append(String("n_samples"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1000), String("")))
+    return lane^
+
+
+def _lane_178() raises -> VerifyLane:
+    var lane = VerifyLane(String("resample.resample_indices"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.keys.append(String("n"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(10), String("")))
+    lane.keys.append(String("random_state"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
+    return lane^
+
+
+def _lane_179() raises -> VerifyLane:
+    var lane = VerifyLane(String("resample.resample"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.keys.append(String("replace"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    lane.arrays.append(VerifyArray(String("arrays"), 2, _shape([Int64(1)]), verify_hex_bytes(String("07000000"))))
+    lane.arrays.append(VerifyArray(String("arrays"), 1, _shape([Int64(1)]), verify_hex_bytes(String("0000000000000440"))))
+    return lane^
+
+
+def _lane_180() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.bootstrap.std_basic"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("resample.bootstrap")
+    lane.keys.append(String("statistic"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("std")))
+    lane.keys.append(String("method"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("basic")))
+    lane.keys.append(String("n_resamples"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(16), String("")))
+    lane.keys.append(String("random_state"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    lane.arrays.append(VerifyArray(String("data"), 1, _shape([Int64(8)]), verify_hex_bytes(String("0000000000000440000000000000f03f0000000000000a40000000000000e03f00000000000010400000000000000040000000000000fc3f0000000000000c40"))))
+    return lane^
+
+
+def _lane_181() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.bootstrap.quantile_less"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("resample.bootstrap")
+    lane.keys.append(String("statistic"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("quantile")))
+    lane.keys.append(String("q_or_prop"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.25, String("")))
+    lane.keys.append(String("alternative"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("less")))
+    lane.keys.append(String("n_resamples"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(16), String("")))
+    lane.keys.append(String("random_state"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    lane.arrays.append(VerifyArray(String("data"), 1, _shape([Int64(8)]), verify_hex_bytes(String("0000000000000440000000000000f03f0000000000000a40000000000000e03f00000000000010400000000000000040000000000000fc3f0000000000000c40"))))
+    return lane^
+
+
+def _lane_182() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.bootstrap.trimmed_greater"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("resample.bootstrap")
+    lane.keys.append(String("statistic"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("trimmed_mean")))
+    lane.keys.append(String("q_or_prop"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.1, String("")))
+    lane.keys.append(String("alternative"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("greater")))
+    lane.keys.append(String("n_resamples"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(16), String("")))
+    lane.keys.append(String("random_state"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    lane.arrays.append(VerifyArray(String("data"), 1, _shape([Int64(8)]), verify_hex_bytes(String("0000000000000440000000000000f03f0000000000000a40000000000000e03f00000000000010400000000000000040000000000000fc3f0000000000000c40"))))
+    return lane^
+
+
+def _lane_183() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.bootstrap.pearson"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("resample.bootstrap")
+    lane.keys.append(String("statistic"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("pearson")))
+    lane.keys.append(String("n_resamples"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(16), String("")))
+    lane.keys.append(String("random_state"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    lane.arrays.append(VerifyArray(String("data"), 1, _shape([Int64(8), Int64(2)]), verify_hex_bytes(String("0000000000000440000000000000f03f000000000000f03f000000000000e03f0000000000000a400000000000000040000000000000e03f000000000000d03f000000000000104000000000000008400000000000000040000000000000f43f000000000000fc3f000000000000f83f0000000000000c400000000000000640"))))
+    return lane^
+
+
+def _lane_184() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.bootstrap.diff_means_basic"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("resample.bootstrap")
+    lane.keys.append(String("statistic"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("diff_means")))
+    lane.keys.append(String("method"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("basic")))
+    lane.keys.append(String("n_resamples"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(16), String("")))
+    lane.keys.append(String("random_state"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    lane.arrays.append(VerifyArray(String("data"), 1, _shape([Int64(8), Int64(2)]), verify_hex_bytes(String("0000000000000440000000000000f03f000000000000f03f000000000000e03f0000000000000a400000000000000040000000000000e03f000000000000d03f000000000000104000000000000008400000000000000040000000000000f43f000000000000fc3f000000000000f83f0000000000000c400000000000000640"))))
+    return lane^
+
+
+def _lane_185() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.bootstrap.r_first"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("resample.bootstrap")
+    lane.keys.append(String("n_resamples"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
+    lane.keys.append(String("r_first"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
+    lane.keys.append(String("random_state"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    lane.arrays.append(VerifyArray(String("data"), 1, _shape([Int64(8)]), verify_hex_bytes(String("0000000000000440000000000000f03f0000000000000a40000000000000e03f00000000000010400000000000000040000000000000fc3f0000000000000c40"))))
+    return lane^
+
+
+def _lane_186() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.permutation-test.less"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("resample.permutation_test")
+    lane.keys.append(String("alternative"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("less")))
+    lane.keys.append(String("n_resamples"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(16), String("")))
+    lane.keys.append(String("random_state"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    lane.arrays.append(VerifyArray(String("x"), 1, _shape([Int64(6)]), verify_hex_bytes(String("000000000000f83f0000000000000040000000000000e03f00000000000008400000000000000440000000000000f03f"))))
+    lane.arrays.append(VerifyArray(String("y"), 1, _shape([Int64(6)]), verify_hex_bytes(String("0000000000000c40000000000000064000000000000010400000000000000a4000000000000014400000000000001240"))))
+    return lane^
+
+
+def _lane_187() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.permutation-test.greater"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("resample.permutation_test")
+    lane.keys.append(String("alternative"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("greater")))
+    lane.keys.append(String("n_resamples"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(16), String("")))
+    lane.keys.append(String("random_state"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    lane.arrays.append(VerifyArray(String("x"), 1, _shape([Int64(6)]), verify_hex_bytes(String("000000000000f83f0000000000000040000000000000e03f00000000000008400000000000000440000000000000f03f"))))
+    lane.arrays.append(VerifyArray(String("y"), 1, _shape([Int64(6)]), verify_hex_bytes(String("0000000000000c40000000000000064000000000000010400000000000000a4000000000000014400000000000001240"))))
+    return lane^
+
+
+def _lane_188() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.ordered-gradient-sum"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("parallel_training.ordered_sum_gradients")
     lane.keys.append(String("shard_tensors"))
@@ -3608,7 +3865,378 @@ def _lane_165() raises -> VerifyLane:
     return lane^
 
 
-def _lane_166() raises -> VerifyLane:
+def _lane_189() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.fn-resample-bootstrap"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("resample.bootstrap")
+    lane.keys.append(String("statistic"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("std")))
+    lane.keys.append(String("method"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("BCa")))
+    lane.keys.append(String("n_resamples"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(32), String("")))
+    lane.keys.append(String("random_state"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
+    lane.arrays.append(VerifyArray(String("data"), 1, _shape([Int64(16)]), verify_hex_bytes(String("000000000000d03f000000000000e0bf000000000000f03f000000000000e83f000000000000f43f000000000000d0bf000000000000e03f000000000000f83f0000000000000000000000000000ec3f000000000000f0bf000000000000d83f000000000000fc3f000000000000c0bf000000000000e43f000000000000f23f"))))
+    return lane^
+
+
+def _lane_190() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.fn-resample-permutation-test"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("resample.permutation_test")
+    lane.keys.append(String("statistic"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("mean")))
+    lane.keys.append(String("permutation_type"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("samples")))
+    lane.keys.append(String("n_resamples"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(32), String("")))
+    lane.keys.append(String("random_state"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(6), String("")))
+    lane.arrays.append(VerifyArray(String("x"), 1, _shape([Int64(12)]), verify_hex_bytes(String("000000000000e03f000000000000d0bf000000000000f03f000000000000c03f000000000000e8bf000000000000d83f000000000000d03f000000000000f43f000000000000e0bf000000000000e43f0000000000000000000000000000ec3f"))))
+    return lane^
+
+
+def _lane_191() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.fn-resample-monte-carlo"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("resample.monte_carlo_integrate")
+    lane.keys.append(String("integrand"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("sum")))
+    lane.keys.append(String("lower"))
+    lane.values.append(SchemaValue(_f64([-1.5, -0.5])))
+    lane.keys.append(String("upper"))
+    lane.values.append(SchemaValue(_f64([1.0, 2.0])))
+    lane.keys.append(String("n_samples"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1024), String("")))
+    lane.keys.append(String("random_state"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
+    return lane^
+
+
+def _lane_192() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.fn-resample-resample"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("resample.resample")
+    lane.keys.append(String("n_samples"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(6), String("")))
+    lane.keys.append(String("random_state"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
+    lane.arrays.append(VerifyArray(String("arrays"), 1, _shape([Int64(8)]), verify_hex_bytes(String("000000000000e03f000000000000d0bf000000000000f03f000000000000c03f000000000000e8bf000000000000d83f000000000000d03f000000000000f43f"))))
+    lane.arrays.append(VerifyArray(String("arrays"), 0, _shape([Int64(8), Int64(2)]), verify_hex_bytes(String("0000803f0000004000004040000080400000a0400000c0400000e040000000410000104100002041000030410000404100005041000060410000704100008041"))))
+    return lane^
+
+
+def _lane_193() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.fn-resample-indices"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("resample.resample_indices")
+    lane.keys.append(String("n"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(16), String("")))
+    lane.keys.append(String("n_samples"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(12), String("")))
+    lane.keys.append(String("replace"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    lane.keys.append(String("random_state"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
+    return lane^
+
+
+def _lane_194() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.resample-bca"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("resample.bootstrap")
+    lane.keys.append(String("statistic"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("std")))
+    lane.keys.append(String("method"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("BCa")))
+    lane.keys.append(String("alternative"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("greater")))
+    lane.keys.append(String("confidence_level"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.9, String("")))
+    lane.keys.append(String("n_resamples"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(64), String("")))
+    lane.keys.append(String("random_state"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
+    lane.arrays.append(VerifyArray(String("data"), 1, _shape([Int64(16)]), verify_hex_bytes(String("000000000000f03f0000000000000440000000000000e03f000000000000084000000000000000400000000000001240000000000000f83f0000000000000c400000000000000240000000000000e83f00000000000014400000000000000640000000000000f43f0000000000000a400000000000001040000000000000d03f"))))
+    return lane^
+
+
+def _lane_195() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.resample-unpaired"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("resample.bootstrap")
+    lane.keys.append(String("statistic"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("diff_means")))
+    lane.keys.append(String("paired"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    lane.keys.append(String("method"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("basic")))
+    lane.keys.append(String("alternative"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("less")))
+    lane.keys.append(String("n_resamples"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(64), String("")))
+    lane.keys.append(String("random_state"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(9), String("")))
+    lane.arrays.append(VerifyArray(String("data"), 1, _shape([Int64(10)]), verify_hex_bytes(String("000000000000f03f0000000000000440000000000000e03f000000000000084000000000000000400000000000001240000000000000f83f0000000000000c400000000000000240000000000000e83f"))))
+    lane.arrays.append(VerifyArray(String("data"), 1, _shape([Int64(7)]), verify_hex_bytes(String("00000000000000400000000000000c40000000000000f43f0000000000001040000000000000064000000000000008400000000000001640"))))
+    return lane^
+
+
+def _lane_196() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.resample-perm-samples"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("resample.permutation_test")
+    lane.keys.append(String("statistic"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("diff_means")))
+    lane.keys.append(String("permutation_type"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("samples")))
+    lane.keys.append(String("alternative"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("greater")))
+    lane.keys.append(String("n_resamples"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(64), String("")))
+    lane.keys.append(String("random_state"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(6), String("")))
+    lane.arrays.append(VerifyArray(String("x"), 1, _shape([Int64(8)]), verify_hex_bytes(String("000000000000f03f0000000000000440000000000000e03f000000000000084000000000000000400000000000001240000000000000f83f0000000000000c40"))))
+    lane.arrays.append(VerifyArray(String("y"), 1, _shape([Int64(8)]), verify_hex_bytes(String("00000000000000400000000000000c40000000000000f43f0000000000001040000000000000064000000000000008400000000000001640000000000000e03f"))))
+    return lane^
+
+
+def _lane_197() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.resample-utils"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("resample.resample")
+    lane.keys.append(String("replace"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    lane.keys.append(String("n_samples"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
+    lane.keys.append(String("random_state"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
+    lane.arrays.append(VerifyArray(String("arrays"), 1, _shape([Int64(8)]), verify_hex_bytes(String("000000000000f03f0000000000000440000000000000e03f000000000000084000000000000000400000000000001240000000000000f83f0000000000000c40"))))
+    return lane^
+
+
+def _lane_198() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.fn-conformal-split-regression.normalized"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("conformal.split_conformal_interval")
+    lane.keys.append(String("confidence_level"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.8, String("")))
+    lane.keys.append(String("conformity_score"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("residual_normalized")))
+    lane.arrays.append(VerifyArray(String("y_pred"), 1, _shape([Int64(4)]), verify_hex_bytes(String("00000000000000406666666666660a406666666666661040cdccccccccccec3f"))))
+    lane.arrays.append(VerifyArray(String("y_conformalize"), 1, _shape([Int64(8)]), verify_hex_bytes(String("333333333333f33f3333333333330b409a9999999999014066666666666614409a99999999991140666666666666e63f33333333333307406666666666660e40"))))
+    lane.arrays.append(VerifyArray(String("y_pred_conformalize"), 1, _shape([Int64(8)]), verify_hex_bytes(String("000000000000f03f3333333333330f40000000000000004066666666666612400000000000001240cdccccccccccf43f9a99999999990540cdcccccccccc0840"))))
+    lane.arrays.append(VerifyArray(String("sigma"), 1, _shape([Int64(4)]), verify_hex_bytes(String("000000000000f03f666666666666e63f333333333333f33fcdccccccccccec3f"))))
+    lane.arrays.append(VerifyArray(String("sigma_conformalize"), 1, _shape([Int64(8)]), verify_hex_bytes(String("9a9999999999e93f333333333333f33f333333333333e33f666666666666f63fcdccccccccccec3f666666666666e63f9a9999999999f13fcdccccccccccf43f"))))
+    return lane^
+
+
+def _lane_199() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.fn-conformal-split-regression.infinite"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("conformal.split_conformal_interval")
+    lane.keys.append(String("confidence_level"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.999, String("")))
+    lane.keys.append(String("allow_infinite_bounds"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    lane.arrays.append(VerifyArray(String("y_pred"), 1, _shape([Int64(4)]), verify_hex_bytes(String("00000000000000406666666666660a406666666666661040cdccccccccccec3f"))))
+    lane.arrays.append(VerifyArray(String("y_conformalize"), 1, _shape([Int64(8)]), verify_hex_bytes(String("333333333333f33f3333333333330b409a9999999999014066666666666614409a99999999991140666666666666e63f33333333333307406666666666660e40"))))
+    lane.arrays.append(VerifyArray(String("y_pred_conformalize"), 1, _shape([Int64(8)]), verify_hex_bytes(String("000000000000f03f3333333333330f40000000000000004066666666666612400000000000001240cdccccccccccf43f9a99999999990540cdcccccccccc0840"))))
+    return lane^
+
+
+def _lane_200() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.fn-conformal-split-regression.clipped"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("conformal.split_conformal_interval")
+    lane.keys.append(String("confidence_level"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.999, String("")))
+    lane.arrays.append(VerifyArray(String("y_pred"), 1, _shape([Int64(4)]), verify_hex_bytes(String("00000000000000406666666666660a406666666666661040cdccccccccccec3f"))))
+    lane.arrays.append(VerifyArray(String("y_conformalize"), 1, _shape([Int64(8)]), verify_hex_bytes(String("333333333333f33f3333333333330b409a9999999999014066666666666614409a99999999991140666666666666e63f33333333333307406666666666660e40"))))
+    lane.arrays.append(VerifyArray(String("y_pred_conformalize"), 1, _shape([Int64(8)]), verify_hex_bytes(String("000000000000f03f3333333333330f40000000000000004066666666666612400000000000001240cdccccccccccf43f9a99999999990540cdcccccccccc0840"))))
+    return lane^
+
+
+def _lane_201() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.fn-conformal-split-classification.aps"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("conformal.split_conformal_set")
+    lane.keys.append(String("confidence_level"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.8, String("")))
+    lane.keys.append(String("conformity_score"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("aps")))
+    lane.arrays.append(VerifyArray(String("y_pred_proba"), 1, _shape([Int64(3), Int64(4)]), verify_hex_bytes(String("333333333333d33f333333333333d33f9a9999999999c93f9a9999999999c93f9a9999999999b93f9a9999999999b93f666666666666e63f9a9999999999b93fcdccccccccccdc3f9a9999999999a93f000000000000d03f000000000000d03f"))))
+    lane.arrays.append(VerifyArray(String("y_conformalize"), 3, _shape([Int64(8)]), verify_hex_bytes(String("03000000000000000000000000000000020000000000000001000000000000000000000000000000020000000000000001000000000000000300000000000000"))))
+    lane.arrays.append(VerifyArray(String("y_pred_proba_conformalize"), 1, _shape([Int64(8), Int64(4)]), verify_hex_bytes(String("9a9999999999b93f9a9999999999c93f333333333333d33f9a9999999999d93f000000000000e03f9a9999999999c93f9a9999999999c93f9a9999999999b93f000000000000d03f000000000000d03f333333333333d33f9a9999999999c93f9a9999999999a93f333333333333e33f333333333333c33f9a9999999999c93f9a9999999999d93f9a9999999999b93f9a9999999999b93f9a9999999999d93f9a9999999999c93f9a9999999999c93f000000000000e03f9a9999999999b93f666666666666e63f9a9999999999b93f9a9999999999b93f9a9999999999b93f333333333333c33f666666666666d63f000000000000d03f000000000000d03f"))))
+    return lane^
+
+
+def _lane_202() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.fn-conformal-split-classification.aps-no-last"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("conformal.split_conformal_set")
+    lane.keys.append(String("confidence_level"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.8, String("")))
+    lane.keys.append(String("conformity_score"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("aps")))
+    lane.keys.append(String("include_last_label"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    lane.arrays.append(VerifyArray(String("y_pred_proba"), 1, _shape([Int64(3), Int64(4)]), verify_hex_bytes(String("333333333333d33f333333333333d33f9a9999999999c93f9a9999999999c93f9a9999999999b93f9a9999999999b93f666666666666e63f9a9999999999b93fcdccccccccccdc3f9a9999999999a93f000000000000d03f000000000000d03f"))))
+    lane.arrays.append(VerifyArray(String("y_conformalize"), 3, _shape([Int64(8)]), verify_hex_bytes(String("03000000000000000000000000000000020000000000000001000000000000000000000000000000020000000000000001000000000000000300000000000000"))))
+    lane.arrays.append(VerifyArray(String("y_pred_proba_conformalize"), 1, _shape([Int64(8), Int64(4)]), verify_hex_bytes(String("9a9999999999b93f9a9999999999c93f333333333333d33f9a9999999999d93f000000000000e03f9a9999999999c93f9a9999999999c93f9a9999999999b93f000000000000d03f000000000000d03f333333333333d33f9a9999999999c93f9a9999999999a93f333333333333e33f333333333333c33f9a9999999999c93f9a9999999999d93f9a9999999999b93f9a9999999999b93f9a9999999999d93f9a9999999999c93f9a9999999999c93f000000000000e03f9a9999999999b93f666666666666e63f9a9999999999b93f9a9999999999b93f9a9999999999b93f333333333333c33f666666666666d63f000000000000d03f000000000000d03f"))))
+    return lane^
+
+
+def _lane_203() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.fn-conformal-split-classification.aps-randomized"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("conformal.split_conformal_set")
+    lane.keys.append(String("confidence_level"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.8, String("")))
+    lane.keys.append(String("conformity_score"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("aps")))
+    lane.keys.append(String("include_last_label"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("randomized")))
+    lane.keys.append(String("random_state"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(11), String("")))
+    lane.arrays.append(VerifyArray(String("y_pred_proba"), 1, _shape([Int64(3), Int64(4)]), verify_hex_bytes(String("333333333333d33f333333333333d33f9a9999999999c93f9a9999999999c93f9a9999999999b93f9a9999999999b93f666666666666e63f9a9999999999b93fcdccccccccccdc3f9a9999999999a93f000000000000d03f000000000000d03f"))))
+    lane.arrays.append(VerifyArray(String("y_conformalize"), 3, _shape([Int64(8)]), verify_hex_bytes(String("03000000000000000000000000000000020000000000000001000000000000000000000000000000020000000000000001000000000000000300000000000000"))))
+    lane.arrays.append(VerifyArray(String("y_pred_proba_conformalize"), 1, _shape([Int64(8), Int64(4)]), verify_hex_bytes(String("9a9999999999b93f9a9999999999c93f333333333333d33f9a9999999999d93f000000000000e03f9a9999999999c93f9a9999999999c93f9a9999999999b93f000000000000d03f000000000000d03f333333333333d33f9a9999999999c93f9a9999999999a93f333333333333e33f333333333333c33f9a9999999999c93f9a9999999999d93f9a9999999999b93f9a9999999999b93f9a9999999999d93f9a9999999999c93f9a9999999999c93f000000000000e03f9a9999999999b93f666666666666e63f9a9999999999b93f9a9999999999b93f9a9999999999b93f333333333333c33f666666666666d63f000000000000d03f000000000000d03f"))))
+    return lane^
+
+
+def _lane_204() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.fn-conformal-split-classification.raps-given-k"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("conformal.split_conformal_set")
+    lane.keys.append(String("confidence_level"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.8, String("")))
+    lane.keys.append(String("conformity_score"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("raps")))
+    lane.keys.append(String("k_reg"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
+    lane.keys.append(String("lambda_reg"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.05, String("")))
+    lane.arrays.append(VerifyArray(String("y_pred_proba"), 1, _shape([Int64(3), Int64(4)]), verify_hex_bytes(String("333333333333d33f333333333333d33f9a9999999999c93f9a9999999999c93f9a9999999999b93f9a9999999999b93f666666666666e63f9a9999999999b93fcdccccccccccdc3f9a9999999999a93f000000000000d03f000000000000d03f"))))
+    lane.arrays.append(VerifyArray(String("y_conformalize"), 3, _shape([Int64(8)]), verify_hex_bytes(String("03000000000000000000000000000000020000000000000001000000000000000000000000000000020000000000000001000000000000000300000000000000"))))
+    lane.arrays.append(VerifyArray(String("y_pred_proba_conformalize"), 1, _shape([Int64(8), Int64(4)]), verify_hex_bytes(String("9a9999999999b93f9a9999999999c93f333333333333d33f9a9999999999d93f000000000000e03f9a9999999999c93f9a9999999999c93f9a9999999999b93f000000000000d03f000000000000d03f333333333333d33f9a9999999999c93f9a9999999999a93f333333333333e33f333333333333c33f9a9999999999c93f9a9999999999d93f9a9999999999b93f9a9999999999b93f9a9999999999d93f9a9999999999c93f9a9999999999c93f000000000000e03f9a9999999999b93f666666666666e63f9a9999999999b93f9a9999999999b93f9a9999999999b93f333333333333c33f666666666666d63f000000000000d03f000000000000d03f"))))
+    return lane^
+
+
+def _lane_205() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.fn-conformal-split-classification.raps-estimated-k"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("conformal.split_conformal_set")
+    lane.keys.append(String("confidence_level"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.8, String("")))
+    lane.keys.append(String("conformity_score"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("raps")))
+    lane.keys.append(String("lambda_reg"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.05, String("")))
+    lane.arrays.append(VerifyArray(String("y_pred_proba"), 1, _shape([Int64(3), Int64(4)]), verify_hex_bytes(String("333333333333d33f333333333333d33f9a9999999999c93f9a9999999999c93f9a9999999999b93f9a9999999999b93f666666666666e63f9a9999999999b93fcdccccccccccdc3f9a9999999999a93f000000000000d03f000000000000d03f"))))
+    lane.arrays.append(VerifyArray(String("y_conformalize"), 3, _shape([Int64(8)]), verify_hex_bytes(String("03000000000000000000000000000000020000000000000001000000000000000000000000000000020000000000000001000000000000000300000000000000"))))
+    lane.arrays.append(VerifyArray(String("y_pred_proba_conformalize"), 1, _shape([Int64(8), Int64(4)]), verify_hex_bytes(String("9a9999999999b93f9a9999999999c93f333333333333d33f9a9999999999d93f000000000000e03f9a9999999999c93f9a9999999999c93f9a9999999999b93f000000000000d03f000000000000d03f333333333333d33f9a9999999999c93f9a9999999999a93f333333333333e33f333333333333c33f9a9999999999c93f9a9999999999d93f9a9999999999b93f9a9999999999b93f9a9999999999d93f9a9999999999c93f9a9999999999c93f000000000000e03f9a9999999999b93f666666666666e63f9a9999999999b93f9a9999999999b93f9a9999999999b93f333333333333c33f666666666666d63f000000000000d03f000000000000d03f"))))
+    return lane^
+
+
+def _lane_206() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.fn-conformal-cross.minmax"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("conformal.cross_conformal_interval")
+    lane.keys.append(String("confidence_level"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.8, String("")))
+    lane.keys.append(String("method"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("minmax")))
+    lane.arrays.append(VerifyArray(String("y_true"), 1, _shape([Int64(8)]), verify_hex_bytes(String("333333333333f33f3333333333330b409a9999999999014066666666666614409a99999999991140666666666666e63f33333333333307406666666666660e40"))))
+    lane.arrays.append(VerifyArray(String("y_pred_oof"), 1, _shape([Int64(8)]), verify_hex_bytes(String("000000000000f03f3333333333330f40000000000000004066666666666612400000000000001240cdccccccccccf43f9a99999999990540cdcccccccccc0840"))))
+    lane.arrays.append(VerifyArray(String("folds"), 3, _shape([Int64(8)]), verify_hex_bytes(String("00000000000000000100000000000000010000000000000000000000000000000000000000000000010000000000000000000000000000000100000000000000"))))
+    lane.arrays.append(VerifyArray(String("y_pred_folds"), 1, _shape([Int64(2), Int64(3)]), verify_hex_bytes(String("cdcccccccccc00409a999999999909409a9999999999e93f666666666666fe3f0000000000000c409a9999999999f13f"))))
+    return lane^
+
+
+def _lane_207() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.fn-conformal-cross.base"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("conformal.cross_conformal_interval")
+    lane.keys.append(String("confidence_level"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.8, String("")))
+    lane.keys.append(String("method"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("base")))
+    lane.arrays.append(VerifyArray(String("y_true"), 1, _shape([Int64(8)]), verify_hex_bytes(String("333333333333f33f3333333333330b409a9999999999014066666666666614409a99999999991140666666666666e63f33333333333307406666666666660e40"))))
+    lane.arrays.append(VerifyArray(String("y_pred_oof"), 1, _shape([Int64(8)]), verify_hex_bytes(String("000000000000f03f3333333333330f40000000000000004066666666666612400000000000001240cdccccccccccf43f9a99999999990540cdcccccccccc0840"))))
+    lane.arrays.append(VerifyArray(String("folds"), 3, _shape([Int64(8)]), verify_hex_bytes(String("00000000000000000100000000000000010000000000000000000000000000000000000000000000010000000000000000000000000000000100000000000000"))))
+    lane.arrays.append(VerifyArray(String("y_pred_folds"), 1, _shape([Int64(2), Int64(3)]), verify_hex_bytes(String("cdcccccccccc00409a999999999909409a9999999999e93f666666666666fe3f0000000000000c409a9999999999f13f"))))
+    lane.arrays.append(VerifyArray(String("y_pred"), 1, _shape([Int64(3)]), verify_hex_bytes(String("00000000000000406666666666660a40cdccccccccccec3f"))))
+    return lane^
+
+
+def _lane_208() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.fn-conformal-cross.infinite"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("conformal.cross_conformal_interval")
+    lane.keys.append(String("confidence_level"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.999, String("")))
+    lane.keys.append(String("allow_infinite_bounds"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    lane.arrays.append(VerifyArray(String("y_true"), 1, _shape([Int64(8)]), verify_hex_bytes(String("333333333333f33f3333333333330b409a9999999999014066666666666614409a99999999991140666666666666e63f33333333333307406666666666660e40"))))
+    lane.arrays.append(VerifyArray(String("y_pred_oof"), 1, _shape([Int64(8)]), verify_hex_bytes(String("000000000000f03f3333333333330f40000000000000004066666666666612400000000000001240cdccccccccccf43f9a99999999990540cdcccccccccc0840"))))
+    lane.arrays.append(VerifyArray(String("folds"), 3, _shape([Int64(8)]), verify_hex_bytes(String("00000000000000000100000000000000010000000000000000000000000000000000000000000000010000000000000000000000000000000100000000000000"))))
+    lane.arrays.append(VerifyArray(String("y_pred_folds"), 1, _shape([Int64(2), Int64(3)]), verify_hex_bytes(String("cdcccccccccc00409a999999999909409a9999999999e93f666666666666fe3f0000000000000c409a9999999999f13f"))))
+    return lane^
+
+
+def _lane_209() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.fn-conformal-cqr.tails"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("conformal.conformalized_quantile_interval")
+    lane.keys.append(String("confidence_level"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.8, String("")))
+    lane.keys.append(String("symmetric_correction"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    lane.arrays.append(VerifyArray(String("y_pred_low"), 1, _shape([Int64(3)]), verify_hex_bytes(String("666666666666f63f9a999999999905409a99999999990940"))))
+    lane.arrays.append(VerifyArray(String("y_pred_high"), 1, _shape([Int64(3)]), verify_hex_bytes(String("cdcccccccccc04403333333333330f403333333333331340"))))
+    lane.arrays.append(VerifyArray(String("y_conformalize"), 1, _shape([Int64(8)]), verify_hex_bytes(String("333333333333f33f3333333333330b409a9999999999014066666666666614409a99999999991140666666666666e63f33333333333307406666666666660e40"))))
+    lane.arrays.append(VerifyArray(String("y_pred_low_conformalize"), 1, _shape([Int64(8)]), verify_hex_bytes(String("000000000000e03f9a999999999909409a9999999999f93f6666666666660e403333333333330f40cdccccccccccec3f00000000000000406666666666660240"))))
+    lane.arrays.append(VerifyArray(String("y_pred_high_conformalize"), 1, _shape([Int64(8)]), verify_hex_bytes(String("000000000000f83f666666666666124033333333333303409a999999999915406666666666661440333333333333fb3f3333333333330b403333333333330f40"))))
+    return lane^
+
+
+def _lane_210() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.fn-conformal-cqr.infinite"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("conformal.conformalized_quantile_interval")
+    lane.keys.append(String("confidence_level"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.999, String("")))
+    lane.keys.append(String("allow_infinite_bounds"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    lane.arrays.append(VerifyArray(String("y_pred_low"), 1, _shape([Int64(3)]), verify_hex_bytes(String("666666666666f63f9a999999999905409a99999999990940"))))
+    lane.arrays.append(VerifyArray(String("y_pred_high"), 1, _shape([Int64(3)]), verify_hex_bytes(String("cdcccccccccc04403333333333330f403333333333331340"))))
+    lane.arrays.append(VerifyArray(String("y_conformalize"), 1, _shape([Int64(8)]), verify_hex_bytes(String("333333333333f33f3333333333330b409a9999999999014066666666666614409a99999999991140666666666666e63f33333333333307406666666666660e40"))))
+    lane.arrays.append(VerifyArray(String("y_pred_low_conformalize"), 1, _shape([Int64(8)]), verify_hex_bytes(String("000000000000e03f9a999999999909409a9999999999f93f6666666666660e403333333333330f40cdccccccccccec3f00000000000000406666666666660240"))))
+    lane.arrays.append(VerifyArray(String("y_pred_high_conformalize"), 1, _shape([Int64(8)]), verify_hex_bytes(String("000000000000f83f666666666666124033333333333303409a999999999915406666666666661440333333333333fb3f3333333333330b403333333333330f40"))))
+    return lane^
+
+
+def _lane_211() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.fn-conformal-aci.window"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("conformal.adaptive_conformal_interval")
+    lane.keys.append(String("confidence_level"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.9, String("")))
+    lane.keys.append(String("gamma"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.02, String("")))
+    lane.keys.append(String("window"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
+    lane.arrays.append(VerifyArray(String("y_true"), 1, _shape([Int64(12)]), verify_hex_bytes(String("333333333333f33f3333333333330b409a9999999999014066666666666614409a99999999991140666666666666e63f0000000000000c4066666666666606400000000000001840333333333333f33f9a999999999913409a9999999999c93f"))))
+    lane.arrays.append(VerifyArray(String("y_pred"), 1, _shape([Int64(12)]), verify_hex_bytes(String("000000000000f03f3333333333330f40000000000000004066666666666612400000000000001240cdccccccccccf43f9a99999999990540cdcccccccccc08409a99999999991340333333333333034066666666666610409a9999999999f93f"))))
+    return lane^
+
+
+def _lane_212() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.fn-conformal-aci.fixed"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("conformal.adaptive_conformal_interval")
+    lane.keys.append(String("confidence_level"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.9, String("")))
+    lane.keys.append(String("gamma"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
+    lane.arrays.append(VerifyArray(String("y_true"), 1, _shape([Int64(12)]), verify_hex_bytes(String("333333333333f33f3333333333330b409a9999999999014066666666666614409a99999999991140666666666666e63f0000000000000c4066666666666606400000000000001840333333333333f33f9a999999999913409a9999999999c93f"))))
+    lane.arrays.append(VerifyArray(String("y_pred"), 1, _shape([Int64(12)]), verify_hex_bytes(String("000000000000f03f3333333333330f40000000000000004066666666666612400000000000001240cdccccccccccf43f9a99999999990540cdcccccccccc08409a99999999991340333333333333034066666666666610409a9999999999f93f"))))
+    return lane^
+
+
+def _lane_213() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.fn-conformal-aci.wild"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("conformal.adaptive_conformal_interval")
+    lane.keys.append(String("confidence_level"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.8, String("")))
+    lane.keys.append(String("gamma"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.9, String("")))
+    lane.keys.append(String("window"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    lane.arrays.append(VerifyArray(String("y_true"), 1, _shape([Int64(12)]), verify_hex_bytes(String("333333333333f33f3333333333330b409a9999999999014066666666666614409a99999999991140666666666666e63f0000000000000c4066666666666606400000000000001840333333333333f33f9a999999999913409a9999999999c93f"))))
+    lane.arrays.append(VerifyArray(String("y_pred"), 1, _shape([Int64(12)]), verify_hex_bytes(String("000000000000f03f3333333333330f40000000000000004066666666666612400000000000001240cdccccccccccf43f9a99999999990540cdcccccccccc08409a99999999991340333333333333034066666666666610409a9999999999f93f"))))
+    return lane^
+
+
+def _lane_214() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.psd-gram-pca"), VERIFY_KIND_FUNCTION, String(""), True)
     lane.function_path = String("parallel_classical.fit_gram_estimator")
     var make_0 = VerifyMake(String("PCA"))
@@ -3621,7 +4249,7 @@ def _lane_166() raises -> VerifyLane:
     return lane^
 
 
-def _lane_167() raises -> VerifyLane:
+def _lane_215() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.psd-boosting-reg"), VERIFY_KIND_FUNCTION, String(""), True)
     lane.function_path = String("parallel_ensemble.fit_boosting")
     var make_0 = VerifyMake(String("GradientBoostingRegressor"))
@@ -3980,6 +4608,106 @@ def _lanes_2(at: Int) raises -> VerifyLane:
         return _lane_166()
     if at == 167:
         return _lane_167()
+    if at == 168:
+        return _lane_168()
+    if at == 169:
+        return _lane_169()
+    if at == 170:
+        return _lane_170()
+    if at == 171:
+        return _lane_171()
+    if at == 172:
+        return _lane_172()
+    if at == 173:
+        return _lane_173()
+    if at == 174:
+        return _lane_174()
+    if at == 175:
+        return _lane_175()
+    if at == 176:
+        return _lane_176()
+    if at == 177:
+        return _lane_177()
+    if at == 178:
+        return _lane_178()
+    if at == 179:
+        return _lane_179()
+    if at == 180:
+        return _lane_180()
+    if at == 181:
+        return _lane_181()
+    if at == 182:
+        return _lane_182()
+    if at == 183:
+        return _lane_183()
+    if at == 184:
+        return _lane_184()
+    if at == 185:
+        return _lane_185()
+    if at == 186:
+        return _lane_186()
+    if at == 187:
+        return _lane_187()
+    if at == 188:
+        return _lane_188()
+    if at == 189:
+        return _lane_189()
+    if at == 190:
+        return _lane_190()
+    if at == 191:
+        return _lane_191()
+    raise Error("RuntimeError: mojolearn core verify: no lane " + String(at) + " in the meta table")
+
+
+def _lanes_3(at: Int) raises -> VerifyLane:
+    if at == 192:
+        return _lane_192()
+    if at == 193:
+        return _lane_193()
+    if at == 194:
+        return _lane_194()
+    if at == 195:
+        return _lane_195()
+    if at == 196:
+        return _lane_196()
+    if at == 197:
+        return _lane_197()
+    if at == 198:
+        return _lane_198()
+    if at == 199:
+        return _lane_199()
+    if at == 200:
+        return _lane_200()
+    if at == 201:
+        return _lane_201()
+    if at == 202:
+        return _lane_202()
+    if at == 203:
+        return _lane_203()
+    if at == 204:
+        return _lane_204()
+    if at == 205:
+        return _lane_205()
+    if at == 206:
+        return _lane_206()
+    if at == 207:
+        return _lane_207()
+    if at == 208:
+        return _lane_208()
+    if at == 209:
+        return _lane_209()
+    if at == 210:
+        return _lane_210()
+    if at == 211:
+        return _lane_211()
+    if at == 212:
+        return _lane_212()
+    if at == 213:
+        return _lane_213()
+    if at == 214:
+        return _lane_214()
+    if at == 215:
+        return _lane_215()
     raise Error("RuntimeError: mojolearn core verify: no lane " + String(at) + " in the meta table")
 
 
@@ -3989,9 +4717,11 @@ def verify_meta_lane(at: Int) raises -> VerifyLane:
         return _lanes_0(at)
     if at >= 0 and at < 128:
         return _lanes_1(at)
-    if at >= 0 and at < 168:
+    if at >= 0 and at < 192:
         return _lanes_2(at)
-    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 168 lanes of the meta table")
+    if at >= 0 and at < 216:
+        return _lanes_3(at)
+    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 216 lanes of the meta table")
 
 
 def verify_meta_answer(aa: Int, na: Int) raises:

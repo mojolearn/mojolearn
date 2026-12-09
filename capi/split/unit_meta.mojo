@@ -26,6 +26,9 @@ from training.member_route_rows_p1c import p1c_route_serves, p1c_route, p1c_rout
 from parallel.function_rows_p1a import fn_p1a_route_serves, fn_p1a_route
 from parallel.function_rows_p1b import fn_p1b_route_serves, fn_p1b_route
 from training.function_rows_p1c import fn_p1c_route_serves, fn_p1c_route
+# lane untangle2-meta (O6): the conformal and resample function tables (F6a without its causal table, now the stats
+# unit's causal/function_rows_f6c.mojo)
+from conformal.function_rows_f6a import fn_f6a_route_serves, fn_f6a_route
 # the late-bound members (core/member_late_entry.mojo)
 from parallel.parallel_member import parallel_member_v1
 from conformal.conformal_member import conformal_member_v1
@@ -177,6 +180,8 @@ def _function_route(table_at: Int, route_at: Int) raises:
         split_put_function_route(route_at, fn_p1b_route(table[]))
     elif fn_p1c_route_serves(table[]):
         split_put_function_route(route_at, fn_p1c_route(table[]))
+    elif fn_f6a_route_serves(table[]):
+        split_put_function_route(route_at, fn_f6a_route(table[]))
     else:
         raise split_not_here("meta", "the function entry table '" + table[] + "'")
 
@@ -208,9 +213,16 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         raise split_not_here("meta", "operation " + String(operation))
 
 
+# the experiment-define refusals of this unit's families (lane lost-mechanisms, 2026-12-09; the front root asserts all)
+from core.six_lane_experiment_guards import SIX_LANE_CONFIGURATION_OK
+from core.experiment_guards_linear import LINEAR_GUARDS_OK
+
+
 @export
 def mjunit_meta_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,
                    context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    comptime assert SIX_LANE_CONFIGURATION_OK, "invalid integrated experiment configuration (shared guards)"
+    comptime assert LINEAR_GUARDS_OK, "invalid integrated experiment configuration (linear guards)"
     try:
         _answer(operation, aa, na, pp, np, result)
         return 0

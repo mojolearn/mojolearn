@@ -24,6 +24,10 @@ from gaussian_process.gp_native_provider import gp_native_v1
 from gaussian_process.gp_native_device import GPDeviceKernels
 from naive_bayes.naive_bayes_member import naive_bayes_member_publish
 from naive_bayes.discriminant_member import discriminant_member_publish
+# lane split-wiring (2026-12-09): the front's admission seams for NaiveBayes / Discriminant (core/seam_admit.mojo, ids
+# 62, 63, 66) and the model file seams for Gp (core/seam_archive.mojo, ids 60, 61): this unit holds those families
+from naive_bayes.member_admit_prob import member_admit_prob_answer
+from gaussian_process.archive_unit_prob import archive_unit_prob_answer
 
 
 def _code_of(entry: NativeDescriptorCall) -> Int:
@@ -34,10 +38,15 @@ def _code_of(entry: NativeDescriptorCall) -> Int:
     return code
 
 
-def _seam(pp: Int, np: Int, result: Int) raises:
+def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
     """Once per Cholesky route or route-word fill of the decomposition unit, once per x_prep transport publication
-    (never per call of a member)."""
+    (never per call of a member); once per public call of a NaiveBayes / Discriminant state (admission) and once per
+    Gp save or load (model files)."""
     var seam = split_int(pp, np, 0)
+    if member_admit_prob_answer(seam, aa, na, pp, np):
+        return
+    if archive_unit_prob_answer(seam, aa, na, pp, np):
+        return
     if seam == SEAM_PROB_GP_DEVICE_TABLE:
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             raise split_not_here("prob", "the GP device table on the CPU column")
@@ -77,14 +86,23 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
     elif operation == SPLIT_OP_WORDS:
         pass
     elif operation == SPLIT_OP_SEAM:
-        _seam(pp, np, result)
+        _seam(aa, na, pp, np, result)
     else:
         raise split_not_here("prob", "operation " + String(operation))
+
+
+# the experiment-define refusals of this unit's families (lane lost-mechanisms, 2026-12-09; the front root asserts all)
+from core.six_lane_experiment_guards import SIX_LANE_CONFIGURATION_OK
+from core.experiment_guards_kernel import KERNEL_GUARDS_OK
+from core.experiment_guards_linear import LINEAR_GUARDS_OK
 
 
 @export
 def mjunit_prob_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,
                    context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    comptime assert SIX_LANE_CONFIGURATION_OK, "invalid integrated experiment configuration (shared guards)"
+    comptime assert KERNEL_GUARDS_OK, "invalid integrated experiment configuration (kernel guards)"
+    comptime assert LINEAR_GUARDS_OK, "invalid integrated experiment configuration (linear guards)"
     try:
         _answer(operation, aa, na, pp, np, result)
         return 0

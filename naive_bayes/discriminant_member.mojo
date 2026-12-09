@@ -87,8 +87,10 @@ from x_prep.prep_classify_prog_run import (
     ClsProgram, ClsBorrowed, ClsDaMode, CLS_NONE, CLS_W_PREDICT, CLS_W_PROBA, CLS_W_LOG, CLS_KIND_LDA, CLS_KIND_QDA,
     CLS_LDA_SVD, CLS_LDA_LSQR, CLS_LDA_EIGEN,
     cls_lda_svd_program, cls_lda_cov_program, cls_lda_transform_program, cls_lda_pair_program, cls_qda_fit_program,
-    cls_score_program, cls_borrowed_run,
+    cls_score_program,
 )
+# the program run: the prep stack's (seam 502, once per program run; lane untangle2-map)
+from x_prep.cls_run_seam import cls_borrowed_run
 from naive_bayes.naive_bayes_member import (
     NB_ROUTE_RANGES, NB_ROUTE_DEV_STORE, NB_ROUTE_PROBA64,
     _Rows, _rows, _x_source, _plain, _copy_out, _fit_views, _fit_shape, _run_plan, _route_gathers,

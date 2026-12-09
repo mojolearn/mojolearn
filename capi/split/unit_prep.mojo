@@ -42,9 +42,12 @@ from metrics.host.r2_entry_host import metrics_r2_host_v1, _r2_value, _r2_weight
 from metrics.r2_entry_device import metrics_r2_device_v1
 from metrics.host.cluster_entry_host import metrics_cluster_host_v1
 from metrics.cluster_entry_device import metrics_cluster_device_v1
-from preprocessing.scaler_native_host import ScalerHostKernels
-from preprocessing.scaler_native_device import ScalerDeviceKernels
-from preprocessing.prep_member_store import prep_member_store_v1
+from x_prep.scaler_native_host import ScalerHostKernels
+from x_prep.scaler_native_device import ScalerDeviceKernels
+from x_prep.prep_member_store import prep_member_store_v1
+from core.seam_ids_map import SEAM_PREP_CLS_RUN
+from x_prep.prep_classify_prog_run import ClsRunPlan, ClsProgram, ClsBorrowed, ClsBorrowedDone
+from x_prep.prep_classify_run import cls_borrowed_run_body
 
 
 def _host_entry(which: Int) raises -> NativeDescriptorCall:
@@ -115,6 +118,16 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
             split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3), split_int(pp, np, 4))
     elif seam == SEAM_PREP_SCRUBLET_PUBLISH:
         scrublet_ops_publish_column()
+    elif seam == SEAM_PREP_CLS_RUN:
+        # lane untangle2-map (502): one whole classifier program run, x_prep/seam_cls_run.mojo's single form's statements
+        # (audit untangle2-map G: each pointer held in a `var` before its pointee is passed, `kept` as the `mut` word)
+        var plan_at = MutPointer[ClsRunPlan, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
+        var program_at = MutPointer[ClsProgram, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))
+        var sources_at = MutPointer[List[ClsBorrowed], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 2))
+        var kept_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 3))
+        var done_at = MutPointer[Optional[ClsBorrowedDone], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 4))
+        done_at[] = Optional[ClsBorrowedDone](cls_borrowed_run_body(plan_at[], program_at[], sources_at[],
+                                                                    split_int(pp, np, 1), kept_at[]))
     else:
         raise split_not_here("prep", "seam " + String(seam))
 
@@ -132,9 +145,16 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         raise split_not_here("prep", "operation " + String(operation) + " (a stack unit routes no family)")
 
 
+# the experiment-define refusals of this unit's families (lane lost-mechanisms, 2026-12-09; the front root asserts all)
+from core.six_lane_experiment_guards import SIX_LANE_CONFIGURATION_OK
+from core.experiment_guards_base import BASE_GUARDS_OK
+
+
 @export
 def mjunit_prep_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,
                    context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    comptime assert SIX_LANE_CONFIGURATION_OK, "invalid integrated experiment configuration (shared guards)"
+    comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"
     try:
         _answer(operation, aa, na, pp, np, result)
         return 0

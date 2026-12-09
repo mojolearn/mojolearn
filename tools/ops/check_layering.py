@@ -6,7 +6,8 @@ What it checks. The import graph of the C library (tools/ops/capi_fanout_check.p
 same walk the fan-out check and tools/ops/capi_split.py use), from the C root, every unit root, every split form under
 capi/split/front/ and every rows file of tools/ops/capi_units.json. Each module is placed by tools/ops/layering.json:
 the SHARED FLOOR (core/, capi/ and the base dirs), a FAMILY (a group of top-level directories whose units the data
-names), a STACK (a top-level directory several families use), a front split form, or an exempt single form. A module
+names), a STACK (top-level directories several families use: the row's "dir" names the group, its optional "dirs"
+lists every directory of it), a front split form, or an exempt single form. A module
 of a family that still sits in core/ belongs to its family: the data's family_in_core rows, plus every rows file and
 hook module capi_units.json gives a unit (derived). Every direct import edge is judged; each violation is one line
 `LAYERING <rule> <importer> -> <imported>`:
@@ -71,6 +72,16 @@ def module_path(name):
     return "core/" + name + ".mojo"
 
 
+def stack_dirs(row):
+    """The top-level directories of a stack row: its "dirs" when given (the named "dir" first, then the rest, each
+    once), else its one "dir"."""
+    out = [row["dir"]]
+    for d in row.get("dirs", []):
+        if d not in out:
+            out.append(d)
+    return out
+
+
 def read_classes(path):
     """The FAMILY and STACK rows of a classification TSV (module, class, target path, reason; split-coremove's
     ~/mojolearn-evidence/split-build/core_classes.tsv): [{"module", "dir", "reason"}]. The class is `FAMILY <dir>`
@@ -108,7 +119,10 @@ class Layering:
         stack_units = {}
         for row in data.get("stacks", []):
             d = row["dir"]
-            self._claim(d, d, "stack")
+            # a stack is one group named by its "dir"; "dirs" (lane untangle2-map, 2026-12-09) lists every top-level
+            # directory of that group (the named one included), each claimed once
+            for sd in stack_dirs(row):
+                self._claim(sd, d, "stack")
             if row.get("unit"):
                 stack_units.setdefault(row["unit"], []).append(d)
             if row.get("all_leaves"):
@@ -378,7 +392,8 @@ def write_classes(root, tsv, data_path=None):
     floor = set(data.get("floor_dirs", ["core", "capi"]))
     group_of = {}
     for row in data.get("stacks", []):
-        group_of[row["dir"]] = row["dir"]
+        for d in stack_dirs(row):
+            group_of[d] = row["dir"]
     for row in data.get("families", []):
         group_of[row["family"]] = row["family"]
         for d in row.get("dirs", []):

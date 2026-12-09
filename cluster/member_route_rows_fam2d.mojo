@@ -94,16 +94,17 @@ from core.member_route_rule import (
 )
 from core.member_route_rows import member_route_row_device
 # Neighbors (11)
-from x_neighbors.neighbors_member import neighbors_member_v2
+from cluster.neighbors_member import neighbors_member_v2
 from neighbors.neighbors_entry_table import NB_OPERATION_COUNT
 # the neighbors and x_neighbors entries, handed out by the nbr stack (inlined in the single library; the nbr unit's in a
 # split build)
 from neighbors.seam_entries import (
     nbr_neighbors_host_entry, nbr_neighbors_device_entry, nbr_xn_host_entry, nbr_xn_device_entry,
+    nbr_oc_resident_device_entry,
 )
-from x_neighbors.member_route_rows_p3nbr import p3nbr_host_slots, p3nbr_device_slots
+from cluster.member_route_rows_p3nbr import p3nbr_host_slots, p3nbr_device_slots
 # XNeighbors (12): the host and the device files each define `xn_native_v1`
-from x_neighbors.xneighbors_member import (
+from cluster.xneighbors_member import (
     xneighbors_member_v2, XNEIGHBORS_KIND_NEAREST_CENTROID, XNEIGHBORS_KIND_OCSVM, XNEIGHBORS_KIND_PCS,
     XNEIGHBORS_KIND_ACHI2, XNEIGHBORS_KIND_SCHI2, XNEIGHBORS_KIND_IMPUTER, XNEIGHBORS_KIND_SVGP,
     XNEIGHBORS_KIND_KERNEL_PCA, XNEIGHBORS_KIND_LABEL_PROPAGATION, XNEIGHBORS_KIND_LABEL_SPREADING,
@@ -115,13 +116,14 @@ from x_decomp.kpca_native_api import KPCA_NATIVE_COUNT
 from x_decomp.seam_linalg import seam_kpca_eigen, seam_xd_table
 from x_neighbors.kapprox_dev import XN_KPCA_RESIDENT
 from x_neighbors.descriptor_schema import XN_OPERATION_COUNT
-from x_neighbors.kfeat_dev import kfeat_flags, XN_KFEAT_ANY
-from x_neighbors.nan_cells_device import nc_fit_lean
+from x_neighbors.kfeat_words import kfeat_flags, XN_KFEAT_ANY
+from x_neighbors.nan_cells_words import nc_fit_lean
 from neighbors.neighbors_native_driver import XnDriver
 from svm.svc_ocsvm_native_run import OC_SOLVE_GRAM, OC_SOLVE_RESIDENT, OC_SOLVE_DESCRIPTOR
-from svm.ocsvm_resident_api import OcResidentAPI, OCSVM_RESIDENT_COUNT
-from x_neighbors.ocsvm_resident_native_device import OcDeviceResident
-from x_neighbors.ocsvm_dev import OCSVM_CLS2_RES
+from svm.ocsvm_resident_api import OCSVM_RESIDENT_COUNT
+# OneClassSVM's resident solve: its entry handed out by the nbr stack (neighbors/seam_entries.mojo, once per route), its
+# switch word from the leaf x_neighbors/ocsvm_words.mojo (lane untangle2-map)
+from x_neighbors.ocsvm_words import OCSVM_CLS2_RES
 # XCluster (25)
 from x_cluster.xcluster_member import xcluster_member_v2
 from cluster.kmeans_variants_api import KMeansVariantsDriver, VARIANTS_CAPABILITIES, KMEANS_VARIANTS_COUNT
@@ -381,7 +383,7 @@ def _device_slots(mut route: DeviceRoute, family: Int, kind: Int) raises:
                 # OneClassSVM's resident solve on a FAST device image (the module's `ocsvm_resident_native_api_v1`,
                 # bindings/_mojolearn_x_neighbors.mojo:1043-1050, exported as `x_neighbors_ocsvm_resident` under
                 # OCSVM_CLS2_RES: bindings/member_xneighbors_boundary_door.mojo:305-318)
-                route.second = EntryRef(OcResidentAPI[OcDeviceResident].entry,
+                route.second = EntryRef(nbr_oc_resident_device_entry(),
                     entry_ref_word(m, v, OCSVM_RESIDENT_COUNT))
                 route.has_second = True
     elif family == MEMBER_FAMILY_XCLUSTER:
@@ -527,7 +529,7 @@ def fam2d_route_words(family: Int, kind: Int, plan: MemberPlan, mut words: List[
                     words[9] = Float64(OC_SOLVE_RESIDENT) if plan.route.has_second else Float64(OC_SOLVE_GRAM)
                     words[10] = 1.0
                     words[11] = 1.0
-        # PolynomialCountSketch reads no image word: its NEW words are the schema's six (x_neighbors/xneighbors_member.mojo
+        # PolynomialCountSketch reads no image word: its NEW words are the schema's six (cluster/xneighbors_member.mojo
         # `_new`, count 6; audit fix-classical: the reserved seventh word grown here made every construction by name
         # fail the member's count once the member took the schema's layout)
         elif kind == XNEIGHBORS_KIND_ACHI2 or kind == XNEIGHBORS_KIND_SCHI2:

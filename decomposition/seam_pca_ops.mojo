@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE PCA OWNED-FIT TABLE, HANDED OUT (lane untangle-classical, 2026-12-09). Scrublet's route
-(x_prep/member_route_rows_fam2f.mojo `fam2f_scrublet_tables`) publishes the PCA ops table under its key the first time
+(metricsfn/member_route_rows_fam2f.mojo `fam2f_scrublet_tables`) publishes the PCA ops table under its key the first time
 a Scrublet is built on a column, exactly as it publishes the neighbors table through neighbors/seam_entries.mojo.
 
 In the single library each function here is the table's entry or its publisher word itself, inlined (@always_inline:

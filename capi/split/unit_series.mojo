@@ -24,6 +24,7 @@ from tsa.function_rows_f9 import fn_f9_route_serves, fn_f9_route
 from signal.function_rows_new_signal import fn_new_signal_route_serves, fn_new_signal_route
 from signal.function_rows_new_csp import fn_new_csp_route_serves, fn_new_csp_route
 from signal.function_rows_f4 import fn_f4_route_serves, fn_f4_route
+from x_fft.function_rows_fft import fn_fft_route_serves, fn_fft_route  # lane untangle2-map: the FFT table, from f3b
 # the front's calls into this unit (lane split-seams-b: core/seam_ids_b.mojo), answered with the direct calls the
 # single library's seam modules make
 from tsa.archive_unit_series import archive_unit_series_answer
@@ -65,6 +66,8 @@ def _function_route(table_at: Int, route_at: Int) raises:
         split_put_function_route(route_at, fn_new_signal_route(table[]))
     elif fn_new_csp_route_serves(table[]):
         split_put_function_route(route_at, fn_new_csp_route(table[]))
+    elif fn_fft_route_serves(table[]):
+        split_put_function_route(route_at, fn_fft_route(table[]))
     else:
         raise split_not_here("series", "the function entry table '" + table[] + "'")
 
@@ -97,9 +100,18 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         raise split_not_here("series", "operation " + String(operation))
 
 
+# the experiment-define refusals of this unit's families (lane lost-mechanisms, 2026-12-09; the front root asserts all)
+from core.six_lane_experiment_guards import SIX_LANE_CONFIGURATION_OK
+from core.experiment_guards_series import SERIES_GUARDS_OK
+from core.experiment_guards_base import BASE_GUARDS_OK  # signal, fft, image, neuralops tables
+
+
 @export
 def mjunit_series_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,
                      context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    comptime assert SIX_LANE_CONFIGURATION_OK, "invalid integrated experiment configuration (shared guards)"
+    comptime assert SERIES_GUARDS_OK, "invalid integrated experiment configuration (series guards)"
+    comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"
     try:
         _answer(operation, aa, na, pp, np, result)
         return 0

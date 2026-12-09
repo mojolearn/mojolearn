@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE STATISTICS FAMILY UNIT of the split C library (lane split-build, 2026-12-08; core/split_unit.mojo): the route
 rows of Survival and Survx (surv), MixedModels and Bayes (p3mixbayes), Nlme (p3nlme), Geostat (p3geo), Copula and
-RandStream (p3rand), Biomed, Covariance (new_finance), Causal and Graph, and the function tables of f2b, f5, f6a, f6b,
-p3nlme, new_finance and biomed, with every member and kernel they import. Built as its own
+RandStream (p3rand), Biomed, Covariance (new_finance) and Causal, and the function tables of f2b, f5, f6c (F6a's causal table), f6b,
+p3nlme, new_finance and biomed, with every member and kernel they import. (Lane untangle2-meta, 2026-12-09, O5: Graph,
+whose code is x_neighbors/ of the cluster family, moved to the cluster unit with its rows and its admission answer.) Built as its own
 `mojo build --emit shared-lib -j 1` (libmojolearn_unit_stats<suffix>) by `tools/ops/capi_build.sh --split`; it exports
 ONE symbol, `mjunit_stats_v1`, and no mojolearn_* symbol.
 
@@ -28,20 +29,20 @@ from mixedmodels.member_route_rows_p3mixbayes import p3mixbayes_route_serves, p3
 from nlme.member_route_rows_p3nlme import p3nlme_route_serves, p3nlme_route
 from geostat.member_route_rows_p3geo import p3geo_route_serves, p3geo_route
 from randstreams.member_route_rows_p3rand import p3rand_route_serves, p3rand_route, p3rand_route_refusal
-from x_neighbors.member_route_rows_graph import graph_route_serves, graph_route_refusal, graph_route
 from biomed.member_route_rows_biomed import biomed_route_serves, biomed_route, biomed_route_refusal
 from covariance.member_route_rows_new_finance import finance_route_serves, finance_route
 from causal.member_route_rows_causal import causal_route_serves, causal_route, causal_route_refusal
 from survival.function_rows_f2b import fn_f2b_route_serves, fn_f2b_route
 from pkpd.function_rows_f5 import fn_f5_route_serves, fn_f5_route
-from conformal.function_rows_f6a import fn_f6a_route_serves, fn_f6a_route
+from causal.function_rows_f6c import fn_f6c_route_serves, fn_f6c_route  # lane untangle2-meta O6: F6a's causal table
 from bayes.function_rows_f6b import fn_f6b_route_serves, fn_f6b_route
 from nlme.function_rows_p3nlme import fn_p3nlme_route_serves, fn_p3nlme_route
 from portfolio.function_rows_new_finance import fn_new_finance_route_serves, fn_new_finance_route
 from biomed.function_rows_biomed import fn_biomed_route_serves, fn_biomed_route
-# the front's calls into this unit (lane split-seams-b: core/seam_ids_b.mojo), answered by the family modules
-from x_neighbors.member_admit_stats import member_admit_stats_answer
+# the front's calls into this unit (lane split-seams-b: core/seam_ids_b.mojo), answered by the family modules (Graph's
+# admission answer, cluster/member_admit_stats.mojo, is the cluster unit's since lane untangle2-meta)
 from nlme.state_ops_nlme import state_ops_nlme_answer
+from pkpd.seam_pkpd_answer import pkpd_seam_answer  # lane untangle2-map: the pkpd table for the linalg row (501)
 from core.split_unit import SPLIT_OP_VERIFY
 from core.verify_table_stats import verify_stats_answer
 
@@ -64,8 +65,6 @@ def _refusal(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) -> Str
         return surv_route_refusal(family, device, mode, vendor)
     if p3rand_route_serves(family):
         return p3rand_route_refusal(family, device, mode, vendor)
-    if graph_route_serves(family):
-        return graph_route_refusal(family, device, mode, vendor)
     if biomed_route_serves(family):
         return biomed_route_refusal(family, device, mode, vendor)
     if causal_route_serves(family):
@@ -85,8 +84,6 @@ def _route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) raises -
         return _with_kind(p3geo_route(family, device, mode, vendor), kind)
     if p3rand_route_serves(family):
         return _with_kind(p3rand_route(family, device, mode, vendor), kind)
-    if graph_route_serves(family):
-        return _with_kind(graph_route(family, device, mode, vendor), kind)
     if biomed_route_serves(family):
         return _with_kind(biomed_route(family, device, mode, vendor), kind)
     if finance_route_serves(family):
@@ -104,8 +101,8 @@ def _function_route(table_at: Int, route_at: Int) raises:
         split_put_function_route(route_at, fn_f2b_route(table[]))
     elif fn_f5_route_serves(table[]):
         split_put_function_route(route_at, fn_f5_route(table[]))
-    elif fn_f6a_route_serves(table[]):
-        split_put_function_route(route_at, fn_f6a_route(table[]))
+    elif fn_f6c_route_serves(table[]):
+        split_put_function_route(route_at, fn_f6c_route(table[]))
     elif fn_f6b_route_serves(table[]):
         split_put_function_route(route_at, fn_f6b_route(table[]))
     elif fn_p3nlme_route_serves(table[]):
@@ -126,9 +123,9 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     if seam == SEAM_SCHEMA_HOOK:
         split_hooks_answer(aa, na, pp, np)  # this unit's param hooks (generated: core/split_hooks_stats.mojo)
         return
-    if member_admit_stats_answer(seam, aa, na, pp, np):
-        return
     if state_ops_nlme_answer(seam, aa, na, pp, np):
+        return
+    if pkpd_seam_answer(seam, aa, na, pp, np):  # lane untangle2-map: pkpd/seam_pkpd.mojo (501), once per function plan
         return
     raise Error("RuntimeError: mojolearn core: the stats unit has no seam " + String(seam))
 
@@ -158,10 +155,17 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         raise Error("RuntimeError: mojolearn core: the stats unit has no operation " + String(operation))
 
 
+# the experiment-define refusals of this unit's families (lane lost-mechanisms, 2026-12-09; the front root asserts all)
+from core.six_lane_experiment_guards import SIX_LANE_CONFIGURATION_OK
+from core.experiment_guards_base import BASE_GUARDS_OK
+
+
 @export
 def mjunit_stats_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int, context: Int,
                     sink: NativeDescriptorError) abi("C") -> Int:
     """The stats unit's entry (core/split_unit.mojo SPLIT_OP_*): 0, or 1 with the refusal in the caller's sink."""
+    comptime assert SIX_LANE_CONFIGURATION_OK, "invalid integrated experiment configuration (shared guards)"
+    comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"
     try:
         _answer(operation, aa, na, pp, np, result)
         return 0

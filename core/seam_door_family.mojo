@@ -21,7 +21,7 @@ from core.member_labels import MemberLabels
 from core.member_schema_state import MemberSchemaRecord
 from core.result_store import ResultArray
 from core.seam_front_words import PrepSplitsHeld
-from neighbors.member_outlier_label import outlier_label_block
+from cluster.member_outlier_label import outlier_label_block
 from x_prep.prep_target_splits import prep_target_splits, prep_target_cv_capture
 from autograd.sequential_layers_result import sequential_layers_result
 
@@ -29,7 +29,7 @@ from autograd.sequential_layers_result import sequential_layers_result
 @always_inline
 def seam_outlier_label_block(record: MemberSchemaRecord, classes: List[MemberLabels], codes_count: Int,
                              outputs: Int) raises -> List[Int32]:
-    """neighbors/member_outlier_label.mojo `outlier_label_block`."""
+    """cluster/member_outlier_label.mojo `outlier_label_block`."""
     return outlier_label_block(record, classes, codes_count, outputs)
 
 

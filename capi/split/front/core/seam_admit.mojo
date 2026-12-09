@@ -16,6 +16,13 @@ from core.member_families import (
 from core.shared_slot import SharedSlot
 from core.split_unit import split_unit_seam, SPLIT_SECTIONS, SPLIT_SECTION
 from core.split_unit_map import split_unit_of_family
+# lane split-wiring (2026-12-09): the single form's family map, so a unit is asked exactly when the single form calls
+# family code (core/seam_family_map.mojo note); a family the map names no module for is answered here as the single
+# form answers it (no call)
+from core.seam_family_map import (
+    seam_admit_module, ADMIT_AT_LINEAR, ADMIT_AT_KERNEL, ADMIT_AT_PREPSEL, ADMIT_AT_PROB, ADMIT_AT_DECOMPOSITION,
+    ADMIT_AT_NNMODELS, ADMIT_AT_STATS, ADMIT_AT_CLUSTER, ADMIT_AT_TREES,
+)
 from core.seam_ids_b import (
     SEAM_ADMIT_SHAPE, SEAM_ADMIT_VALUE, SEAM_ADMIT_SETTINGS, SEAM_ADMIT_AFTER_XY, SEAM_ADMIT_WEIGHTS,
     SEAM_X_DEFERRED, SEAM_HOST_SHAPE, SEAM_KSVM_FP_SHAPE, SEAM_KSVM_FP_FIT,
@@ -69,6 +76,10 @@ def _xd_slot(family: Int, operation: Int) -> Int:
 
 
 def seam_admit_shape(family: Int, kind: Int, operation: Int, x: MemberMatrix, est: String) raises -> Bool:
+    var at = seam_admit_module(family)
+    if not (at == ADMIT_AT_LINEAR or at == ADMIT_AT_PREPSEL or at == ADMIT_AT_PROB or at == ADMIT_AT_DECOMPOSITION
+            or at == ADMIT_AT_NNMODELS or at == ADMIT_AT_STATS):
+        return False  # the single form calls no family code for it
     var unit = split_unit_of_family(family)
     if unit < 0:
         return False
@@ -83,6 +94,10 @@ def seam_admit_shape(family: Int, kind: Int, operation: Int, x: MemberMatrix, es
 
 def seam_admit_value(family: Int, kind: Int, kind_mask: Int, operation: Int, x: MemberMatrix, y: MemberMatrix,
                      weights: MemberMatrix, classes: Int, est: String, x_deferred: Bool) raises:
+    var at = seam_admit_module(family)
+    if not (at == ADMIT_AT_LINEAR or at == ADMIT_AT_PREPSEL or at == ADMIT_AT_KERNEL or at == ADMIT_AT_PROB
+            or at == ADMIT_AT_TREES or at == ADMIT_AT_CLUSTER or at == ADMIT_AT_DECOMPOSITION):
+        return  # the single form calls no family code for it
     var unit = split_unit_of_family(family)
     if unit < 0:
         return
@@ -98,6 +113,9 @@ def seam_admit_value(family: Int, kind: Int, kind_mask: Int, operation: Int, x: 
 
 def seam_admit_settings(family: Int, kind: Int, operation: Int, x: MemberMatrix, est: String,
                         settings: List[Float64], precomputed: Bool, mode: Int, fitted_n: Int) raises:
+    var at = seam_admit_module(family)
+    if not (at == ADMIT_AT_CLUSTER or at == ADMIT_AT_DECOMPOSITION):
+        return  # the single form calls no family code for it
     var unit = split_unit_of_family(family)
     if unit < 0:
         return
@@ -111,6 +129,9 @@ def seam_admit_settings(family: Int, kind: Int, operation: Int, x: MemberMatrix,
 
 def seam_admit_after_xy(family: Int, kind: Int, kind_mask: Int, operation: Int, x: MemberMatrix, y: MemberMatrix,
                         est: String, settings: List[Float64]) raises:
+    var at = seam_admit_module(family)
+    if not (at == ADMIT_AT_PREPSEL or at == ADMIT_AT_TREES or at == ADMIT_AT_CLUSTER or at == ADMIT_AT_DECOMPOSITION):
+        return  # the single form calls no family code for it
     var unit = split_unit_of_family(family)
     if unit < 0:
         return
@@ -125,6 +146,10 @@ def seam_admit_after_xy(family: Int, kind: Int, kind_mask: Int, operation: Int, 
 
 
 def seam_admit_weights(family: Int, kind: Int, weights: MemberMatrix, rows: Int) raises:
+    var at = seam_admit_module(family)
+    if not (at == ADMIT_AT_LINEAR or at == ADMIT_AT_KERNEL or at == ADMIT_AT_PROB or at == ADMIT_AT_TREES
+            or at == ADMIT_AT_CLUSTER):
+        return  # the single form calls no family code for it
     var unit = split_unit_of_family(family)
     if unit < 0:
         return
@@ -158,6 +183,8 @@ def seam_ksvm_fp_admit_fit(plan: MemberPlan, settings: List[Float64], x: MemberM
 def seam_x_deferred(plan: MemberPlan, operation: Int) raises -> Bool:
     """The trees unit's answer, kept per (entry, family, operation) in `SplitXDeferred`: one acquire load per public
     call after the first ask (it was one unit call and two request lists per public call)."""
+    if seam_admit_module(plan.family) != ADMIT_AT_TREES:
+        return False  # the single form calls no family code for it
     var unit = split_unit_of_family(plan.family)
     if unit < 0:
         return False
@@ -183,8 +210,11 @@ def seam_x_deferred(plan: MemberPlan, operation: Int) raises -> Bool:
 
 
 def seam_host_shape(plan: MemberPlan, state: Int, kind: Int) raises -> List[Int]:
-    var unit = split_unit_of_family(plan.family)
+    var at = seam_admit_module(plan.family)
     var shape = List[Int]()
+    if not (at == ADMIT_AT_DECOMPOSITION or at == ADMIT_AT_NNMODELS):
+        return shape^  # the single form calls no family code for it
+    var unit = split_unit_of_family(plan.family)
     if unit < 0:
         return shape^
     var addresses: List[Int] = [Int(UnsafePointer(to=plan)), Int(UnsafePointer(to=shape))]

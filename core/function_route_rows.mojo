@@ -16,7 +16,7 @@ from core.member_route_rule import member_route_column_name
 from core.function_call import FunctionRoute
 # the metrics tables (the template rows, core/function_route.mojo's own before lane split-build moved them to a rows
 # file of their own, unchanged) and the x_metrics program entry of each column
-from metrics.function_rows_metrics import fn_metrics_route_serves, fn_metrics_route, FN_METRICS_ROUTE_TABLES
+from metricsfn.function_rows_metrics import fn_metrics_route_serves, fn_metrics_route, FN_METRICS_ROUTE_TABLES
 # ---- the rows files' imports (W1 / W2 add one line per core/function_rows_<lane>.mojo)
 # lane FORMATS (wired by P3-W1-AUDIT, p3-formats-RESULT.md SHARED NEED 3): `supported_formats`' table
 from formats.function_rows_formats import fn_formats_route_serves, fn_formats_route, FN_FORMATS_ROUTE_TABLES
@@ -27,21 +27,29 @@ from gbdt.function_rows_p3gbdt import fn_p3gbdt_route_serves, fn_p3gbdt_route, F
 # ---- the second batch (wired by W2-CAPI, 2026-12-06: each lane's audited WIRING LINES; every rows file keeps its device
 #      tables behind `comptime if MEMBER_ROUTE_COLUMN_HOST`, so a CPU library elaborates none of them)
 # lane F1 / F1b: the metrics function table (46 ops; its own cluster / R2 companions)
-from metrics.function_rows_f1 import fn_f1_route_serves, fn_f1_route, FN_F1_ROUTE_TABLES
+from metricsfn.function_rows_f1 import fn_f1_route_serves, fn_f1_route, FN_F1_ROUTE_TABLES
 # lane F2a: stats, preprocessing functions
-from x_prep.function_rows_f2a import fn_f2a_route_serves, fn_f2a_route, FN_F2A_ROUTE_TABLES
+from metricsfn.function_rows_f2a import fn_f2a_route_serves, fn_f2a_route, FN_F2A_ROUTE_TABLES
 # lane F2b: survival functions, scorecard
 from survival.function_rows_f2b import fn_f2b_route_serves, fn_f2b_route, FN_F2B_ROUTE_TABLES
 # lane F3a: linalg, linalg_fast
 from decomposition.function_rows_f3a import fn_f3a_route_serves, fn_f3a_route, FN_F3A_ROUTE_TABLES
 # lane F3b: fft, decomposition functions
 from decomposition.function_rows_f3b import fn_f3b_route_serves, fn_f3b_route, FN_F3B_ROUTE_TABLES
+# the FFT table (moved out of f3b unchanged by lane untangle2-map: the series unit serves it)
+from x_fft.function_rows_fft import fn_fft_route_serves, fn_fft_route, FN_FFT_ROUTE_TABLES
 # lane F4: image, medimg, signal, neuralops
 from signal.function_rows_f4 import fn_f4_route_serves, fn_f4_route, FN_F4_ROUTE_TABLES
 # lane F5: astro, pde, portfolio, pharmadev, mcrisk, optimize, pharmacometrics
 from pkpd.function_rows_f5 import fn_f5_route_serves, fn_f5_route, FN_F5_ROUTE_TABLES
 # lane F6a: conformal, causal, resample
-from conformal.function_rows_f6a import fn_f6a_route_serves, fn_f6a_route, FN_F6A_ROUTE_TABLES
+from conformal.function_rows_f6a import fn_f6a_route_serves, fn_f6a_route
+# lane untangle2-meta (O6): the causal table of F6a, its own rows file (the stats unit's)
+from causal.function_rows_f6c import fn_f6c_route_serves, fn_f6c_route, FN_F6C_ROUTE_TABLES
+# audit untangle2-meta (2026-12-09): the no-route refusal keeps its old text exactly (conformal, causal, resample), so it
+# names F6a's two tables by the ABI words fn_f6a_route_serves compares (the same strings FN_F6A_ROUTE_TABLES lists)
+from conformal.fn_entry import CONF_FN_ABI
+from resample.fn_entry import RS_FN_ABI
 # lane F6b: bayes, chem, geostat functions
 from bayes.function_rows_f6b import fn_f6b_route_serves, fn_f6b_route, FN_F6B_ROUTE_TABLES
 # lane F7: graph, manifold functions
@@ -116,6 +124,8 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_f2b_route(table)
     if fn_f3a_route_serves(table):
         return fn_f3a_route(table)
+    if fn_fft_route_serves(table):
+        return fn_fft_route(table)
     if fn_f3b_route_serves(table):
         return fn_f3b_route(table)
     if fn_f4_route_serves(table):
@@ -124,6 +134,8 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_f5_route(table)
     if fn_f6a_route_serves(table):
         return fn_f6a_route(table)
+    if fn_f6c_route_serves(table):
+        return fn_f6c_route(table)
     if fn_f6b_route_serves(table):
         return fn_f6b_route(table)
     if fn_f7_route_serves(table):
@@ -176,8 +188,8 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         + "' has no route in this library (" + member_route_column_name() + "); routed: " + FUNCTION_ROUTE_OWN_TABLES
         + ", " + FN_FORMATS_ROUTE_TABLES + ", " + FN_F9_ROUTE_TABLES + ", " + FN_P3GBDT_ROUTE_TABLES + ", "
         + FN_F1_ROUTE_TABLES + ", " + FN_F2A_ROUTE_TABLES + ", " + FN_F2B_ROUTE_TABLES + ", " + FN_F3A_ROUTE_TABLES
-        + ", " + FN_F3B_ROUTE_TABLES + ", " + FN_F4_ROUTE_TABLES + ", " + FN_F5_ROUTE_TABLES + ", "
-        + FN_F6A_ROUTE_TABLES + ", " + FN_F6B_ROUTE_TABLES + ", " + FN_F7_ROUTE_TABLES + ", " + FN_F8_ROUTE_TABLES
+        + ", " + FN_FFT_ROUTE_TABLES + ", " + FN_F3B_ROUTE_TABLES + ", " + FN_F4_ROUTE_TABLES + ", " + FN_F5_ROUTE_TABLES + ", "
+        + CONF_FN_ABI + ", " + FN_F6C_ROUTE_TABLES + ", " + RS_FN_ABI + ", " + FN_F6B_ROUTE_TABLES + ", " + FN_F7_ROUTE_TABLES + ", " + FN_F8_ROUTE_TABLES
         + ", " + FN_P3NLME_ROUTE_TABLES + ", " + FN_NEW_SIGNAL_ROUTE_TABLES + ", " + FN_NEW_CSP_ROUTE_TABLES + ", "
         + FN_NEW_FINANCE_ROUTE_TABLES + ", " + FN_BIOMED_ROUTE_TABLES + ", " + FN_NN1_ROUTE_TABLES + ", "
         + FN_NN2B_ROUTE_TABLES + ", " + FN_LM1_ROUTE_TABLES + ", " + FN_LM3_ROUTE_TABLES + ", " + FN_LM2B_ROUTE_TABLES + ", " + FN_CUSTOM_EVIDENCE_ROUTE_TABLES

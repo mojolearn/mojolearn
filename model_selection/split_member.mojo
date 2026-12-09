@@ -90,10 +90,8 @@ from core.member_abi import (
     member_call_from_spans, member_unsupported, MEMBER_X_AS_GIVEN, MEMBER_Y_AS_GIVEN,
 )
 from core.member_families import MEMBER_FAMILY_SPLIT
-from core.entry_table import EntryRef
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.native_resolve import native_resolve_word
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -105,8 +103,8 @@ from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
     SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT,
 )
-from core.member_state_table import MemberStatePtr, member_state_find
-from ensemble.member_route_rows_meta import meta_route_entries
+from core.member_state_table import MemberStatePtr, member_state_find, MEMBER_STATE_LIBRARY
+from model_selection.msel_route_entries import meta_route_entries  # lane untangle2-meta: not the Ensemble rows
 from core.arena_prog_run import MetricArenaOwner
 from model_selection.msel_split_run import MselCounterRng
 from model_selection.split_grid import (
@@ -453,8 +451,15 @@ def split_spec_of_handle(handle: Int) raises -> MselSplitSpec:
     if entry[].family != MEMBER_FAMILY_SPLIT:
         raise Error("TypeError: mojolearn core C API: cv names a " + entry[].record.name
                     + " state; a cv state is one of the splitters (KFold, StratifiedKFold, ...)")
-    var mine = EntryRef(split_member_v2, 0)
-    if native_resolve_word(entry[].plan.member.entry.call) != native_resolve_word(mine.call):
+    # THE LIBRARY OF THE STATE (audit of lane split-wiring, 2026-12-09): the library word the state was minted with
+    # (core/member_state_table.mojo MEMBER_STATE_LIBRARY: the column and mode, a compile-time word that is the same in
+    # the single library's one image and in the front and every unit of a split library; two libraries loaded in one
+    # process differ in it), as capi/mojolearn_core_capi.mojo `_entry_here` and core/member_param_tree.mojo compare.
+    # It was this image's `split_member_v2` address: in a split library the metricsfn unit compiles its own copy, so
+    # every cv handle read there was "made by another core library" (smoke 757f2efd87 permutation_test_score). Every
+    # SPLIT state is minted on split_member_v2 (model_selection/member_route_rows_split.mojo), so in the single library
+    # the two compares refuse the same handles. One integer compare, once per read of a cv handle.
+    if entry[].library != MEMBER_STATE_LIBRARY:
         raise Error("ValueError: mojolearn core C API: the cv " + entry[].record.name + " was made by another core "
                     + "library; a meta-estimator takes a splitter made by its own library")
     ref words = entry[].record.words

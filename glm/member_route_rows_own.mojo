@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-"""THE RESOLVER'S OWN CLASSICAL ROUTE ROWS (Scaler, KMeans, Linear): moved unchanged from
+"""THE RESOLVER'S OWN CLASSICAL ROUTE ROWS (Scaler, Linear; KMeans' row moved unchanged to
+cluster/member_route_rows_kmeans.mojo by lane untangle2-map, 2026-12-09, O4): moved unchanged from
 core/member_route_resolve.mojo `_own_route` by lane split-build, 2026-12-08, into a rows file of their own, so the
 classical unit of the split C library (core/split_unit.mojo) can hold them (Forest's row, the fourth, is
 core/member_route_rows_forest.mojo, in the trees unit); the resolver keeps their refusal and calls `own_route_row`
@@ -26,11 +27,7 @@ from x_prep.seam_prep import (
     seam_metrics_program_device,
 )
 from core.transport_abi import XP_OP_COUNT
-# KMeans
-from cluster.kmeans_member import kmeans_member_v2
-from cluster.kmeans_native_api import KMeansNativeDriver, KMEANS_CAPABILITIES, KMEANS_NATIVE_COUNT
-from cluster.kmeans_native_host import kmeans_host_native_v1
-from cluster.kmeans_native_device import kmeans_device_native_v1
+# KMeans: its row moved unchanged to cluster/member_route_rows_kmeans.mojo (lane untangle2-map, O4: unit cluster serves it)
 # LinearRegression / Ridge
 from glm.linear_member import linear_member_v2
 from glm.host.linear_fit_native import linear_fit_host_v1
@@ -45,16 +42,17 @@ from x_decomp.seam_linalg import seam_linear_tsqr
 # LinearRegression / Ridge score (fifth: the x_metrics R^2 program, lane M-NB SHARED NEED 2)
 from core.xmetrics_descriptor_schema import MP_OPERATION_COUNT
 #: The families of this rows file (the resolver's refusal words list them in MEMBER_ROUTE_FAMILIES).
-comptime OWN_ROUTE_FAMILIES = "Scaler (34), KMeans (24), Linear (0)"
+comptime OWN_ROUTE_FAMILIES = "Scaler (34), Linear (0)"
 
 
 def own_route_serves(family: Int) -> Bool:
-    """The three families with their row in this file (Forest's is core/member_route_rows_forest.mojo)."""
-    return family == MEMBER_FAMILY_SCALER or family == MEMBER_FAMILY_KMEANS or family == MEMBER_FAMILY_LINEAR
+    """The two families with their row in this file (Forest's is core/member_route_rows_forest.mojo, KMeans'
+    cluster/member_route_rows_kmeans.mojo)."""
+    return family == MEMBER_FAMILY_SCALER or family == MEMBER_FAMILY_LINEAR
 
 
 def own_route_row(family: Int, device: Int, mode: Int, vendor: Int) raises -> MemberPlan:
-    """The plan of one of this file's three families (the request already admitted by the resolver's refusal rule:
+    """The plan of one of this file's two families (the request already admitted by the resolver's refusal rule:
     core/member_route_resolve.mojo `_own_route`). Once per state, at its construction."""
     comptime m = MEMBER_ROUTE_MODE
     comptime v = MEMBER_ROUTE_VENDOR
@@ -67,9 +65,6 @@ def own_route_row(family: Int, device: Int, mode: Int, vendor: Int) raises -> Me
             route = scaler_route_row(m, v,
                 EntryRef(seam_scaler_native_host(), entry_ref_word(m, v, SCALER_OP_COUNT)),
                 transport, seam_scaler_host_direct() == 1, transport, False)
-        elif family == MEMBER_FAMILY_KMEANS:
-            var entry = EntryRef(kmeans_host_native_v1, entry_ref_word(m, v, KMEANS_NATIVE_COUNT))
-            route = kmeans_route_row(m, v, entry, KMeansNativeDriver(entry.call).metadata(KMEANS_CAPABILITIES))
         elif family == MEMBER_FAMILY_LINEAR:
             route.device = MEMBER_ROUTE_DEVICE
             linear_route_slots(route, m, v, linear_fit_host_v1, linear_predict_host_v1, m, v)
@@ -86,9 +81,6 @@ def own_route_row(family: Int, device: Int, mode: Int, vendor: Int) raises -> Me
                 EntryRef(seam_xp_transport_device(), entry_ref_word(m, v, XP_OP_COUNT)),
                 seam_scaler_device_direct() == 1,
                 EntryRef(seam_prep_member_store(), entry_ref_word(m, v, XP_OP_COUNT)), True)
-        elif family == MEMBER_FAMILY_KMEANS:
-            var entry = EntryRef(kmeans_device_native_v1, entry_ref_word(m, v, KMEANS_NATIVE_COUNT))
-            route = kmeans_route_row(m, v, entry, KMeansNativeDriver(entry.call).metadata(KMEANS_CAPABILITIES))
         elif family == MEMBER_FAMILY_LINEAR:
             route.device = MEMBER_ROUTE_DEVICE
             linear_route_slots(route, m, v, linear_fit_device_v1, linear_predict_device_v1, m, v)
@@ -99,8 +91,6 @@ def own_route_row(family: Int, device: Int, mode: Int, vendor: Int) raises -> Me
             route.has_fifth = True
     if family == MEMBER_FAMILY_SCALER:
         plan.member = MemberRef(EntryRef(scaler_member_v2, 0), 0)
-    elif family == MEMBER_FAMILY_KMEANS:
-        plan.member = MemberRef(EntryRef(kmeans_member_v2, 0), 0)
     else:
         plan.member = MemberRef(EntryRef(linear_member_v2, 0), 0)
     plan.route = route

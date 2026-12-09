@@ -179,7 +179,7 @@ def minmax_fit_on(
 ) raises -> Int:
     """`minmax_fit_direct`'s body on X already on this context (`dx`, n*d
     words: the caller's upload, or a fold the preprocessing member store took
-    on the device, preprocessing/prep_member_store.mojo, lane
+    on the device, x_prep/prep_member_store.mojo, lane
     vdf-scope-neural2). 1 written, 0 X nonfinite (nothing written)."""
     if device_first_nonfinite(ctx,dx,n*d) >= 0:
         return 0

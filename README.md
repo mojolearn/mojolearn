@@ -210,8 +210,9 @@ Optional extras install the libraries of optional front-ends; none changes a num
 ```sh
 pip install "mojolearn[torch]"      # PyTorch and ONNX export, for run_torch
 pip install "mojolearn[anndata]"    # anndata and mudata, for the AnnData and MuData front-ends
-pip install "mojolearn[medimage]"   # nibabel and pydicom, for NIfTI and DICOM files
 ```
+
+NIfTI and DICOM files are read and written by the core itself and need no extra.
 
 The NVIDIA wheel includes native `sm_89` kernels for Ada GPUs and `sm_80` PTX
 for NVIDIA GPUs with compute capability 8.0 or later, including A100 and H100.

@@ -470,7 +470,7 @@
    "estimator": "Nystroem", "construct": {"kernel": "cosine", "n_components": 8, "random_state": 2}, "fixture": "shared",
    "call": {"method": "transform", "input": "x"}},
 
-  {"lane": "identity.x-neighbors-gp-cov", "old_case": "tools/identity_lanes/neighbors.py:x-neighbors-gp-cov", "profile": "identity",
+  {"lane": "identity.x-neighbors-gp-cov", "batch": false,"old_case": "tools/identity_lanes/neighbors.py:x-neighbors-gp-cov", "profile": "identity",
    "note": "GaussianProcessRegressor(kernel=ConstantKernel(1.0) * RBF(1.0) + WhiteKernel(0.1)): predict(return_cov=True) (predict_cov: the mean and the full posterior covariance) of the fixture rows.",
    "estimator": "GaussianProcessRegressor", "fixture": "shared",
    "make": [{"estimator": "ConstantKernel", "construct": {"constant_value": 1.0}},
@@ -479,7 +479,7 @@
             {"estimator": "WhiteKernel", "construct": {"noise_level": 0.1}},
             {"estimator": "Sum", "construct": {}, "refs": {"k1": 2, "k2": 3}}],
    "refs": {"kernel": 4}, "call": {"method": "predict_cov", "input": "x"}},
-  {"lane": "identity.x-neighbors-gp-cov.fixed", "old_case": "tools/identity_lanes/neighbors.py:x-neighbors-gp-cov", "profile": "identity",
+  {"lane": "identity.x-neighbors-gp-cov.fixed", "batch": false,"old_case": "tools/identity_lanes/neighbors.py:x-neighbors-gp-cov", "profile": "identity",
    "note": "GaussianProcessRegressor(kernel=ConstantKernel(4.0) * RBF(0.5) + WhiteKernel(0.05), optimizer=None) on the positive_y fixture (a shifted target): predict_cov.",
    "estimator": "GaussianProcessRegressor", "construct": {"optimizer": null}, "fixture": "positive_y",
    "make": [{"estimator": "ConstantKernel", "construct": {"constant_value": 4.0}},
