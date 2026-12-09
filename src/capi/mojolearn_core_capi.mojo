@@ -2990,6 +2990,18 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                     if len(names) != count:
                         return _Named.refused(what + ": " + named[i] + " is a list of " + String(count)
                             + " (name, estimator) pairs with " + String(len(names)) + " names")
+                    # lane adapters-thin (row 36; was every adapter's all-or-none check): a list naming some items
+                    # ("" for an unnamed one) but not all is refused here, in one place. One pass over the names
+                    var unnamed = 0
+                    for k in range(len(names)):  # small-loop(the names of one list value)
+                        if names[k].byte_length() == 0:
+                            unnamed += 1
+                    if unnamed > 0 and unnamed < len(names):
+                        return _Named.refused_whole("TypeError: " + named[i] + ": a list of estimators names every item "
+                            + "(name, estimator) or none (" + String(len(names) - unnamed) + " of "
+                            + String(len(names)) + " are named)")
+                    if unnamed == len(names):
+                        names = List[String]()  # every item unnamed: a plain list
             var nested = List[SchemaNested](capacity=len(held))
             for k in range(len(held)):  # small-loop(the handles of one value: resolved once each)
                 if held[k] == Int64(SCHEMA_HANDLE_DROP) or held[k] == Int64(SCHEMA_HANDLE_PASSTHROUGH):
