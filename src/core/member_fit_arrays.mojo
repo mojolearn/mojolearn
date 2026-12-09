@@ -32,8 +32,11 @@ over TEXT ids (a hash of each spelling). A fit given none never calls this.
 from std.collections import Dict
 from std.math import isfinite
 from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.member_abi import MEMBER_OP_FIT  # lane capi-root2: the fit that forwards its keywords (RFE)
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SCHEMA_DTYPE_TEXT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_INT
+from core.member_schema_types import SchemaValue, SCHEMA_ESTIMATOR_CLASSIFIER  # lane capi-root2 (RFE's estimator)
+from core.member_schema_cache import schema_estimator_ref  # lane capi-root2 (RFE's estimator's class)
 from core.member_schema_text import schema_repr_text, schema_float_repr
 from core.member_host_door import member_host_cast
 from core.archive_member_common import archive_enum_table
@@ -90,18 +93,20 @@ def _tables_refused(record: MemberSchemaRecord, keys: List[String], views: List[
             raise Error(table_block_refusal(keys[i], record.name + ".fit"))
 
 
-def _loss_of(record: MemberSchemaRecord) raises -> String:
-    """The state's `loss` as text (its spelling for an int code; the schema default 'RMSE' when not given)."""
-    for k in range(len(record.keys)):  # small-loop(the named values of one state, once per fit given arrays)
-        if record.keys[k] != "loss":
+def _loss_of(index: Int, keys: List[String], values: List[SchemaValue]) raises -> String:
+    """The `loss` of the estimator made by name as schema estimator `index` with named values `keys` / `values` (the
+    state's own, or a META's nested estimator's as its record keeps them) as text (its spelling for an int code; the
+    schema default 'RMSE' when not given)."""
+    for k in range(len(keys)):  # small-loop(the named values of one state, once per fit given arrays)
+        if keys[k] != "loss":
             continue
-        ref v = record.values[k]
+        ref v = values[k]
         if v.kind == SCHEMA_VALUE_TEXT:
             return v.text.copy()
         if v.kind == SCHEMA_VALUE_INT:
             var names = List[String]()
             var codes = List[Int]()
-            archive_enum_table(record.index, String("loss"), names, codes)
+            archive_enum_table(index, String("loss"), names, codes)
             for c in range(len(names)):  # small-loop(the loss name table)
                 if codes[c] == Int(v.integer):
                     return names[c].copy()
@@ -169,7 +174,7 @@ def _ids(view: MemberMatrix, mut held: List[Int64]) raises -> MemberMatrix:
     return MemberMatrix(Int(held.unsafe_ptr()), len(held), 1, MEMBER_I64)
 
 
-def _adapter_eval_set(record: MemberSchemaRecord, keys: List[String], views: List[MemberMatrix],
+def _adapter_eval_set(cls: String, y_labels: Bool, keys: List[String], views: List[MemberMatrix],
                       mut call: MemberCall, mut held: FitArraysHeld) raises:
     """GradientBoostingClassifier / GradientBoostingRegressor.fit(X, y, sample_weight=None, eval_set=None) (lane
     parity-classic; bindings/trees_public_gbdt_fit_door.mojo `adapter_classifier_fit` / `adapter_regressor_fit` and
@@ -183,14 +188,14 @@ def _adapter_eval_set(record: MemberSchemaRecord, keys: List[String], views: Lis
     var items = List[Int]()
     for i in range(len(keys)):  # small-loop(the keyword arrays of one fit)
         if keys[i] != "eval_set":
-            raise Error("TypeError: " + record.name + ".fit() got an unexpected keyword argument '" + keys[i] + "'")
+            raise Error("TypeError: " + cls + ".fit() got an unexpected keyword argument '" + keys[i] + "'")
         items.append(i)
     if len(items) != 2:
         raise Error("eval_set must be (X_eval, y_eval) or a one-pair list")
     var y = views[items[1]]
     if y.given() and y.cols <= 0:
         y.cols = 1
-    if record.y_labels:
+    if y_labels:
         # the RAW eval labels, as given: the fit's own label step maps them onto THIS fit's classes right after its one
         # encode of y (core/member_host_door.mojo `_eval_label_codes`, lane parity-classic2 W4: the training labels
         # are encoded once per fit, never a second time here)
@@ -215,9 +220,42 @@ def member_fit_arrays(record: MemberSchemaRecord, keys: List[String], views: Lis
     if len(keys) == 0:
         return
     _tables_refused(record, keys, views)
-    var cls = record.name.copy()
+    var nested = _forwarded_to(record)
+    if nested >= 0:
+        # lane capi-root2 (checks-a gap 3): RFE.fit(**fit_params) hands its estimator's fit-keyword ARRAYS to the
+        # estimator, as the old package did (bindings/member_rfe_boundary_door.mojo `rfe_fit_keywords`; its test
+        # test_rfe_gbdt_fit_params.py): checked and laid out by THE NESTED ESTIMATOR'S rules and words (its class, its
+        # loss, a classifier's raw labels), put into this META call's views; the META's fit lends them to every
+        # round's fit and the final fit, the held-out X restricted to the round's columns
+        # (x_prep/prep_select_run.mojo `rfe_member_fit` -> core/member_set_run.mojo `member_fit_extras_apply`)
+        var ni = record.nested_index[nested]
+        ref ne = schema_estimator_ref(ni)[]
+        _fit_arrays_of(ne.name, ne.role == SCHEMA_ESTIMATOR_CLASSIFIER, ni, record.nested_keys[nested],
+                       record.nested_values[nested], keys, views, call, held)
+        return
+    _fit_arrays_of(record.name, record.y_labels, record.index, record.keys, record.values, keys, views, call, held)
+
+
+def _forwarded_to(record: MemberSchemaRecord) raises -> Int:
+    """The position (in the META record's `nested_index`) of the estimator a fit forwards its keywords to (the fit
+    method's `fit_keywords_of`: RFE's `estimator`, its one nested estimator), -1 for every other state. A few
+    compares once per fit given arrays."""
+    if record.index < 0 or len(record.nested_index) != 1:
+        return -1
+    ref e = schema_estimator_ref(record.index)[]
+    for i in range(len(e.methods)):  # small-loop(the estimator's methods, once per fit given arrays)
+        if e.methods[i].op == MEMBER_OP_FIT and e.methods[i].fit_keywords_of >= 0:
+            return 0
+    return -1
+
+
+def _fit_arrays_of(cls: String, y_labels: Bool, index: Int, rkeys: List[String], rvalues: List[SchemaValue],
+                   keys: List[String], views: List[MemberMatrix], mut call: MemberCall,
+                   mut held: FitArraysHeld) raises:
+    """The fit's keyword arrays checked by the rules of class `cls` (its named values `rkeys` / `rvalues`, schema
+    estimator `index`; `y_labels` its y is labels) and put into `call` (module note). Once per fit given arrays."""
     if cls == "GradientBoostingClassifier" or cls == "GradientBoostingRegressor":
-        _adapter_eval_set(record, keys, views, call, held)
+        _adapter_eval_set(cls, y_labels, keys, views, call, held)
         return
     if cls != "GradientBoosting":
         raise Error("TypeError: " + cls + ".fit() got an unexpected keyword argument '" + keys[0] + "'")
@@ -243,7 +281,7 @@ def member_fit_arrays(record: MemberSchemaRecord, keys: List[String], views: Lis
             raise Error("TypeError: GradientBoosting.fit() got an unexpected keyword argument '" + key + "'")
     if len(eval_items) == 0:
         return
-    var grouped = _grouped(_loss_of(record))
+    var grouped = _grouped(_loss_of(index, rkeys, rvalues))
     if grouped and len(eval_items) != 3:
         raise Error("mojolearn: grouped validation needs eval_set=(X_eval, y_eval, eval_group_id)")
     if not grouped and len(eval_items) != 2:

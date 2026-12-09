@@ -345,11 +345,22 @@ def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0) raise
     var foreign = False
     if family == MEMBER_FAMILY_ENSEMBLE:
         foreign = entry[].library != MEMBER_STATE_LIBRARY
+    elif entry[].library != MEMBER_STATE_LIBRARY:
+        # lane capi-root2 (item 3; dev-cpu-audit A5 remainder): a LEAF made by another Mojolearn library in this process
+        # (device='cpu': the CPU column's library; numeric_mode='identical' in a fast library: that column's identical
+        # one), reached only from a construction whose nested estimators are of both libraries (capi `_nested_of`'s
+        # foreign_ok; any other resolve answers no estimator for it). The old package ran each estimator of a
+        # Pipeline / search / ensemble on its own device: the clone keeps THAT library's member entry and route (its
+        # compiled member, loaded for the life of the process: core/column_forward.mojo never closes a library), so
+        # every nested call runs that library's code on that library's state words; the meta-estimator's own work
+        # stays here. One compare per nested estimator per construction
+        plan.member = entry[].plan.member
+        plan.route = entry[].plan.route
     else:
         foreign = native_resolve_word(plan.member.entry.call) != native_resolve_word(entry[].plan.member.entry.call)
     if foreign:
         raise Error("ValueError: mojolearn core C API: the nested " + entry[].record.name + " was made by another "
-            + "core library; a meta-estimator takes nested estimators made by its own library ("
+            + "core library; a meta-estimator takes nested meta-estimators made by its own library ("
             + member_route_column_name() + ")")
     plan.kind = entry[].plan.kind
     if family == MEMBER_FAMILY_ENSEMBLE:

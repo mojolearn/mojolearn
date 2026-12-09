@@ -1581,7 +1581,10 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
                 classes.append(MemberLabels(MEMBER_I64, columns^))
             else:
                 classes.append(member_labels_encode(call.y, est, codes, any_numbers))
-            if call.eval_y.given() and plan.family == MEMBER_FAMILY_GBDT:
+            if call.eval_y.given() and (plan.family == MEMBER_FAMILY_GBDT or plan.family == MEMBER_FAMILY_ENSEMBLE):
+                # (lane capi-root2, checks-a gap 3: an RFE over a GradientBoostingClassifier is handed the booster's
+                # raw eval labels too, core/member_fit_arrays.mojo `_forwarded_to`; coded here against RFE's classes,
+                # the classes every round's and the final fit's codes are. Only a META given eval_set sets eval_y)
                 # W4 (lane parity-classic2): GradientBoostingClassifier.fit(eval_set=...) handed its RAW eval labels
                 # (core/member_fit_arrays.mojo `_adapter_eval_set`); they are coded against the classes this one encode
                 # just made (it was a second encode of y there). One Bool test for every other labelled fit

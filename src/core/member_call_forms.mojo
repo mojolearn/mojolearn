@@ -39,6 +39,7 @@ from core.member_schema_types import SCHEMA_INPUT_EXOG  # lane runtime-decisions
 from core.member_schema_types import SCHEMA_VALUE_NUMBERS, SchemaMethod  # audit runtime-decisions: member_call_columns
 from core.member_abi import MemberCall, MemberMatrix, MEMBER_F64, MEMBER_F32
 from core.member_abi import MEMBER_U8, MEMBER_I64  # lane thin3-core: THE RAGGED X's item dtypes
+from core.member_abi import MEMBER_I32  # lane capi-root2: an id list given as int32 (R's integer), widened once
 from std.memory import unsafe_memcpy  # lane thin3-core: THE RAGGED X's join
 from core.member_lent import lent_len, lent_f64_ptr
 from core.member_present import MEMBER_Y_MATRIX  # audit runtime-decisions: a y given as columns is a matrix y
@@ -389,6 +390,12 @@ def member_call_ragged(estimator: String, item_dtype: Int, n: Int, keys: Int, ar
     held_y = List[Int64](length=n, fill=Int64(0))
     var starts = List[Int](length=n + 1, fill=0)
     var sources = List[Int](length=n, fill=0)
+    # lane capi-root2 (thin7-core FOR, g2 #1 / g2b R5): an id list's items given as float64 (R / MATLAB / Julia numbers)
+    # or int32 (R's integer) are cast ONCE to int64 in the join, a non-whole or non-finite float64 and INT32_MIN (R's
+    # integer NA) refused in words naming the item and element (was each such adapter's own "i64" conversion). `cast`
+    # each item's source dtype (MEMBER_I64: copied as before); one compare per item for an int64 list
+    var cast = List[Int](length=n, fill=item_dtype)
+    var any_cast = False
     for i in range(n):  # native data loop (the items: one check and one prefix-sum step each, no data touched)
         if keys != 0:
             # the entry's name must be "X" (two bytes read, no text built)
@@ -398,6 +405,11 @@ def member_call_ragged(estimator: String, item_dtype: Int, n: Int, keys: Int, ar
                     + String(i) + ")")
         var word = Int(dtype_words[i]) if dtypes != 0 else -1
         var rank = Int(rank_words[i]) if ranks != 0 else 0
+        if (item_dtype == MEMBER_I64 and (word >> 8) == 0
+                and ((word & 255) == MEMBER_F64 or (word & 255) == MEMBER_I32)):
+            cast[i] = word & 255
+            any_cast = True
+            word = item_dtype
         if (word & 255) != item_dtype or (word >> 8) != 0:
             raise Error("TypeError: " + estimator + ": item " + String(i) + " of X is dtype word " + String(word)
                 + "; each item is one plain vector of " + (String("uint8 bytes") if item_dtype == MEMBER_U8 else String(
@@ -426,19 +438,63 @@ def member_call_ragged(estimator: String, item_dtype: Int, n: Int, keys: Int, ar
     var at_starts = Int(starts.unsafe_ptr())
     var at_sources = Int(sources.unsafe_ptr())
     var units = (n + _RAGGED_CHUNK - 1) // _RAGGED_CHUNK
+    var at_cast = Int(cast.unsafe_ptr())
+    # each task's first refused element of a cast item: (item, element), -1 none (lane capi-root2)
+    var bad = List[Int](length=2 * units, fill=-1)
+    var at_bad = Int(bad.unsafe_ptr())
 
-    def task(unit: Int) {imm dst, imm at_starts, imm at_sources, imm item, imm n}:
+    def task(unit: Int) {imm dst, imm at_starts, imm at_sources, imm item, imm n, imm at_cast, imm at_bad}:
         var s = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at_starts)
         var src = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at_sources)
+        var how = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at_cast)
+        var refused = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at_bad)
         for i in range(unit * _RAGGED_CHUNK, min(n, (unit + 1) * _RAGGED_CHUNK)):  # native data loop (this block's items)
             var k = s[i + 1] - s[i]
-            if k > 0:
+            if k <= 0:
+                continue
+            if how[i] == MEMBER_F64:
+                # a float64 id list: each element whole and finite, written as int64 (lane capi-root2)
+                var from_f64 = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=src[i])
+                var to_i64 = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst + s[i] * item)
+                for e in range(k):  # native data loop (one item's ids, cast once)
+                    var v = from_f64[e]
+                    if not (v > -9.2e18 and v < 9.2e18) or Float64(Int64(v)) != v:  # (NaN fails the range)
+                        if refused[2 * unit] < 0:
+                            refused[2 * unit] = i
+                            refused[2 * unit + 1] = e
+                        to_i64[e] = 0
+                    else:
+                        to_i64[e] = Int64(v)
+            elif how[i] == MEMBER_I32:
+                # an int32 id list (R's integer): widened, INT32_MIN (R's NA) refused (lane capi-root2)
+                var from_i32 = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=src[i])
+                var to_i64 = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst + s[i] * item)
+                for e in range(k):  # native data loop (one item's ids, widened once)
+                    var w = from_i32[e]
+                    if w == Int32.MIN:
+                        if refused[2 * unit] < 0:
+                            refused[2 * unit] = i
+                            refused[2 * unit + 1] = e
+                    to_i64[e] = Int64(w)
+            else:
                 unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst + s[i] * item),
                               src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src[i]), count=k * item)
 
     host_parallelize(task, units, total * item)
     _ = len(starts)  # read through their addresses by every task above
     _ = len(sources)
+    _ = len(cast)
+    if any_cast:
+        for u in range(units):  # small-loop(the join's blocks: the first refused element, in item order)
+            if bad[2 * u] >= 0:
+                var i = bad[2 * u]
+                var e = bad[2 * u + 1]
+                var what = String("not a whole number")
+                if cast[i] == MEMBER_I32:
+                    what = String("NA (a missing integer)")
+                raise Error("ValueError: " + estimator + ": item " + String(i) + " of X, element " + String(e)
+                    + ", is " + what + "; ids are whole numbers")
+    _ = len(bad)
     call.x = MemberMatrix(dst, 1, total, item_dtype)
     call.y = MemberMatrix(Int(held_y.unsafe_ptr()), n, 1, MEMBER_I64)
     return True
