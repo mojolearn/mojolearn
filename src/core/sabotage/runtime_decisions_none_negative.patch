@@ -1,0 +1,12 @@
+diff --git a/core/member_result.mojo b/core/member_result.mojo
+--- a/core/member_result.mojo
++++ b/core/member_result.mojo
+@@ -310,7 +310,7 @@
+     var at = view.data + view.offset * view.stride * view.element_bytes()
+     var code = view.dtype & 255
+     if code == MEMBER_I64:
+-        return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[0] < 0
++        return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[0] <= 0  # SABOTAGE faults-runtime-decisions-none-negative (lane runtime-decisions, 2026-12-09): 0 answered as None (both columns)
+     if code == MEMBER_I32:
+         return MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[0] < 0
+     return False

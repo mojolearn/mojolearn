@@ -109,10 +109,12 @@ Serial by nature: one member operation per call; the member's RUN, the admission
 from core.member_abi import MEMBER_SEEDS_LENT
 from core.member_abi import MEMBER_CW_GIVEN  # parity-main G19: an XLinear classifier's dict class_weight table
 from core.member_abi import MEMBER_U32  # lane wiring-core (G09 W2): a data output stated uint32
+from core.member_abi import MEMBER_NONE  # lane runtime-decisions: an output's "none_negative" field
 from core.member_families import MEMBER_FAMILY_XLINEAR
 from core.member_schema_types import SCHEMA_UNION, SCHEMA_PACK_WORD
 from core.member_result import member_result_array, member_result_labels, member_result_text_labels
 from core.member_result import member_result_shaped_by  # lane runtime-decisions (an output's "shape_block")
+from core.member_result import member_result_negative  # lane runtime-decisions (an output's "none_negative")
 from core.member_present import member_present_text_coded  # lane core-labels-out (NOT_IN_CORE rows 5-6)
 from core.member_schema_types import SCHEMA_ROLE_CLASS_CODES, SCHEMA_SPARSE_OUTPUT_SAME, SCHEMA_OUT_STATE
 from core.result_store import ResultArray
@@ -2312,6 +2314,11 @@ def _result_exports(plan: MemberPlan, labels: List[MemberLabels], state: Int, me
             var view = MemberMatrix(Int(narrow.unsafe_ptr()), export.dst.rows, export.dst.cols, MEMBER_U32)
             result.append(member_result_array(name^, view, rank))
             _ = len(narrow)  # the narrowed words live until the field copied them
+            continue
+        if ((method.out_none_negative >> k) & 1) != 0 and member_result_negative(export.dst):
+            # lane runtime-decisions (an output's "none_negative"; was python_capi `_ordered_answer`): the member's
+            # negative word for "none" (a schedule's total_steps -1) answered as Python's None for every adapter
+            result.append(ResultArray(name^, MEMBER_NONE, 0, 0, 0, List[UInt8]()))
             continue
         result.append(member_result_array(name^, export.dst, rank))
         if k == method.shape_output and method.shape_block >= 0:

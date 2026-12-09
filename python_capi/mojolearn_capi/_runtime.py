@@ -4207,22 +4207,14 @@ def _wp_node(path, data):
     return node
 
 
-def _ordered_answer(value, order, extra, none_negative):
+def _ordered_answer(value, order, extra):
     """Lane wiring-rows (parity-main G08 W4: the schedules' config()): the dict Python answered, its keys in `order`:
-    each the call's output of that name (a one-element answer as its Python scalar) or the object's value in `extra`
-    (the class's kind, the construction's device); an output in `none_negative` is None when negative (total_steps -1:
-    the core's word for None). Layout only: one pass over the few keys."""
+    each the call's field of that name as the core answered it, or the object's own value in `extra` (the class's
+    kind, the construction's device). Lane runtime-decisions: the scalar reading and the negative-is-None mapping are
+    the core's (an output's "rank": 0 and "none_negative"). Layout only: one pass over the few keys."""
     fields = value if isinstance(value, dict) else (
         value._asdict() if hasattr(value, "_asdict") else vars(value))
-    out = {}
-    for key in order:  # the config's keys (six), never data
-        v = extra[key] if key in extra else fields[key]
-        if hasattr(v, "reshape") and getattr(v, "size", 0) == 1:
-            v = v.reshape(-1)[0].item()
-        if key in none_negative and v is not None and v < 0:
-            v = None
-        out[key] = v
-    return out
+    return {key: (extra[key] if key in extra else fields[key]) for key in order}  # the config's keys (six), never data
 
 
 def _split_by(flat, lengths, minus=0, ends=False):

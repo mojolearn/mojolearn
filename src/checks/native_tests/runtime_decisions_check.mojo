@@ -22,7 +22,7 @@ Cost: two eight-row fits. Serial: each test makes and frees states in the one pr
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32, MEMBER_I64, MEMBER_OP_PREDICT, MEMBER_OP_FIT
-from core.member_result import member_result_shaped_by
+from core.member_result import member_result_shaped_by, member_result_negative
 from core.result_store import ResultArray
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_types import SCHEMA_VALUE_ARRAY
@@ -167,6 +167,17 @@ def test_exog_by_name_is_the_regressors() raises:
     var none_held = List[Float32]()
     member_call_exog(e, MEMBER_OP_PREDICT, 99, False, plain, other, other_values, none_held)
     require(len(other) == 1 and plain.x.rows == 0, "a method without the exog input took the keyword")
+
+
+def test_negative_word_is_none() raises:
+    # a schedule's total_steps -1 is Python's None (an output's "none_negative"); 0 and 8 are numbers
+    var words: List[Int64] = [-1, 0, 8]
+    require(member_result_negative(MemberMatrix(Int(words.unsafe_ptr()), 1, 1, MEMBER_I64)), "-1 was not None")
+    require(not member_result_negative(MemberMatrix(Int(words.unsafe_ptr()) + 8, 1, 1, MEMBER_I64)), "0 was None")
+    require(not member_result_negative(MemberMatrix(Int(words.unsafe_ptr()) + 16, 1, 1, MEMBER_I64)), "8 was None")
+    require(not member_result_negative(MemberMatrix(Int(words.unsafe_ptr()), 1, 3, MEMBER_I64)),
+            "a block of three values was read as one word")
+    _ = len(words)
 
 
 def main() raises:

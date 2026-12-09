@@ -301,6 +301,21 @@ def member_result_array(var name: String, view: MemberMatrix, rank: Int) raises 
     return ResultArray(name^, view.dtype, 1, rows * cols, 0, data^)
 
 
+def member_result_negative(view: MemberMatrix) -> Bool:
+    """Whether a HOST export block of one integer element (int64 or int32) holds a negative value: the member's word for
+    Python's None of a "none_negative" output (lane runtime-decisions; was python_capi `_ordered_answer`: a schedule's
+    total_steps -1). False for any other block. One compare per such output."""
+    if view.home != MEMBER_HOME_HOST or view.data == 0 or view.rows * (view.cols if view.cols > 0 else 1) != 1:
+        return False
+    var at = view.data + view.offset * view.stride * view.element_bytes()
+    var code = view.dtype & 255
+    if code == MEMBER_I64:
+        return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[0] < 0
+    if code == MEMBER_I32:
+        return MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[0] < 0
+    return False
+
+
 def member_result_shaped_by(mut field: ResultArray, extents: MemberMatrix) raises:
     """`field` laid out at the rank and extents an integer export block holds (lane runtime-decisions; was python_capi
     `_shaped`, the "shaped" answer form every other adapter lacked: RandomStream's draws in NumPy's size shape). An

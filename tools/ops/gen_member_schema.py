@@ -261,6 +261,10 @@ METHOD_OUTPUT_KEYS = {"name", "kind", "dtype", "shape", "role", "block", "doc",
                       # whose integers are this data field's extents (empty: rank 0); the core lays the field out
                       # (SchemaMethod.shape_output / shape_block), every adapter reads it at that rank
                       "shape_block",
+                      # lane runtime-decisions (was python_answer "none_negative", python_capi `_ordered_answer`): an
+                      # integer data field the core answers as Python's None when its one element is negative
+                      # (SchemaMethod.out_none_negative)
+                      "none_negative",
                       # lane wire-gen2 (nn-cnn W3, nn2a2 one spelling): an admit data output whose RESULT fields the
                       # member NAMES (a state_dict: one field per tensor, '<layer>.weight'); the adapters read every
                       # field the RESULT gives
@@ -3042,8 +3046,8 @@ def check_wave1_method(e, m, w):
                 or ("order" in pa and (pa.get("form") != "dict_of" or not isinstance(pa["order"], list) or not set(
                     pa["order"]) <= {o.get("name") for o in m.get("outputs", []) if isinstance(o, dict)} | {
                     a.get("name") for a in e.get("attributes", []) + e.get("params", []) if isinstance(a, dict)}))
-                or ("none_negative" in pa and (not isinstance(pa["none_negative"], list) or not set(
-                    pa["none_negative"]) <= {o.get("name") for o in m.get("outputs", []) if isinstance(o, dict)}))
+                # (lane runtime-decisions: python_answer's "none_negative" is gone: the output's own "none_negative",
+                # answered as None by the core)
                 # lane leftovers-b (parity-main G15 W4): "key" on a shaped answer: Python's (y, key) pair, key the dict
                 # of these one-element outputs in this order (Generator.dropout's {'seed', 'stream', 'p', 'scale',
                 # 'offset'}, origin/main bindings/generator_draw_native_door.mojo `_dropout_new_key`)
@@ -3051,7 +3055,7 @@ def check_wave1_method(e, m, w):
                                      or not set(pa["key"]) <= {o.get("name") for o in m.get("outputs", [])
                                                                if isinstance(o, dict)}))
                 or not set(pa) <= {"form", "values", "shape", "lengths", "params_as", "when_param", "keyed", "order",
-                                   "none_negative", "key", "index", "start", "count", "depth"}):
+                                   "key", "index", "start", "count", "depth"}):
             problem(w, "python_answer is {\"form\": self | none | scalar_dict | dict_of | list | namespace | scalar}, "
                        "{\"form\": \"shaped\", \"values\": <output>, \"shape\": <output>}, {\"form\": "
                        "\"tuple_of_tuples\", \"values\": <output>, \"lengths\": <output>} or {\"form\": \"steps\", "
@@ -3233,6 +3237,10 @@ def check_method_outputs(e, m, w, params):
                 problem(wo, "%s is an admit method's output key (C55, C59) or a state output's" % key)
         if "absent_when_empty" in o and (o["absent_when_empty"] is not True or kind != "data" or "block" not in o):
             problem(wo, "absent_when_empty takes true, on a data output read from its export block (nn3b)")
+        if "none_negative" in o and (o["none_negative"] is not True or kind != "data" or "block" not in o
+                                     or o.get("dtype") not in ("I64", "I32")):
+            problem(wo, "none_negative takes true, on an I64 / I32 data output read from its export block (lane "
+                        "runtime-decisions)")
         if "shape_block" in o and (not isinstance(o["shape_block"], str) or kind != "data" or "block" not in o):
             problem(wo, "shape_block names an export block (\"FAMILY+1\"), on a data output read from its export "
                         "block (lane runtime-decisions)")
@@ -3247,9 +3255,13 @@ def check_method_outputs(e, m, w, params):
         if shape == "member" and kind != "data":
             # audit-p3-n-mixbayes R2-I: a RESULT field whose rank the member decides (MCMC group_by_chain, summary)
             problem(wo, "shape \"member\" is a data output's (the member's rank, out_ranks -2)")
-        if "rank" in o and (o["rank"] != "call" or kind != "data" or "block" not in o):
-            # audit-p3-n-geo S-B: one word with "shape": "member" (out_ranks -2: the member's export decides the rank)
-            problem(wo, "\"rank\": \"call\" is a RESULT data output's (the member's export says the rank)")
+        if "rank" in o and (o["rank"] not in ("call", 0) or isinstance(o["rank"], bool) or kind != "data"
+                            or "block" not in o):
+            # audit-p3-n-geo S-B: one word with "shape": "member" (out_ranks -2: the member's export decides the rank);
+            # lane runtime-decisions: "rank": 0, a one-element field answered as a scalar (was python_capi
+            # `_ordered_answer` / `_answer_form` "scalar" taking element 0 of a one-element array)
+            problem(wo, "\"rank\" is \"call\" (the member's export says the rank) or 0 (one element, a scalar), on a "
+                        "RESULT data output")
         if "positions" in o and o["positions"] is not True:
             problem(wo, "positions takes true (0-based positions: decision (m))")
         shape = None if shape == "member" else shape
@@ -3404,6 +3416,8 @@ def output_words(m, abi):
         if o.get("rank") == "call" or shape == "member":
             # W2-GEN (audit-p3-n-geo S-B, audit-p3-n-mixbayes R2-I; ONE word): -2, the member's export decides the rank
             rank = -2
+        elif o.get("rank") == 0 and not isinstance(o.get("rank"), bool):
+            rank = 0  # lane runtime-decisions: a one-element field answered as a scalar (member_result_array rank 0)
         else:
             rank = 0 if kind == "scalar" else (len(shape.strip("[]").split(",")) if shape else 1)
         block = _block_number(o["block"], abi) if "block" in o else -1
@@ -5180,6 +5194,11 @@ def method_pass3_lines(e, m, k, texts):
     for j, o in shaped:
         out.append("    m%d.shape_output = %d" % (k, j))
         out.append("    m%d.shape_block = %d" % (k, _block_number(o["shape_block"], _ABI)))
+    # lane runtime-decisions (an output's "none_negative"): the integer fields the core answers as None when negative
+    none_neg = sum(1 << j for j, o in enumerate(m.get("outputs") or []) if isinstance(o, dict)
+                   and o.get("none_negative"))
+    if none_neg:
+        out.append("    m%d.out_none_negative = %d" % (k, none_neg))
     # lane wire-gen2 (nn3b WIRING (2)): the data fields the reader leaves out of the RESULT when their export block is
     # empty, as a bit mask over the outputs (SchemaMethod.out_absent_when_empty, 0 none: WIRE_WAVE1_CONTRACT.md B5)
     absent = sum(1 << j for j, o in enumerate(m.get("outputs") or []) if isinstance(o, dict)

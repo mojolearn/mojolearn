@@ -1488,6 +1488,15 @@ def method_lines(e, m):
         # lane wiring-rows (parity-main G12 W8): WaveletPacket's node object(s) from the RESULT's path field(s) and
         # the values output (origin/main's `_Node`: path, node_name, level, data); layout only
         call = "_answer_form(%s, %r, %r)" % (call, pa["form"], pa["values"])
+    elif pa and pa.get("form") == "dict_of" and isinstance(pa.get("order"), list):
+        # lane runtime-decisions (the schedules' config(); the "order" branch below was the admit path's only, so a
+        # RESULT method's config() lost kind and device): the RESULT's fields as the core answers them (one-element
+        # fields at rank 0, a negative "none_negative" field as None) in Python's key order, a key that is no output of
+        # the call the object's own attribute (the class value kind, the construction's device); layout only
+        outs = {o.get("name") for o in m.get("outputs", [])}
+        extra = [k for k in pa["order"] if k not in outs]
+        call = "_ordered_answer(%s, %r, {%s})" % (
+            call, tuple(pa["order"]), ", ".join("%r: self.%s" % (k, k) for k in extra))
     elif pa and pa.get("form") in ("dict_of", "list", "namespace", "scalar"):
         # lane wiring-core: the RESULT's fields as a dict / namespace, an array as a list, a one-element answer's element
         call = "_answer_form(%s, %r)" % (call, pa["form"])
@@ -1852,14 +1861,13 @@ def block_method_lines(e, m):
             # init_params, which set_state reads back); the adapter's own record, nothing computed
             call = "dict(%s, **{%r: self.get_params(deep=False)})" % (call, pa["params_as"])
         if isinstance(pa.get("order"), list):
-            # lane wiring-rows (parity-main G08 W4: the schedules' config()): the dict's keys in Python's order, a key
-            # that is no output of the call read from the object (kind: the class value attribute; device: the
-            # construction's), an output named in "none_negative" None when negative (total_steps -1); layout only
+            # lane wiring-rows (parity-main G08 W4): the dict's keys in Python's order, a key that is no output of the
+            # call read from the object (kind: the class value attribute; device: the construction's). Lane
+            # runtime-decisions: None for a negative word is the core's (an output's "none_negative"); layout only
             outs = {o.get("name") for o in m.get("outputs", [])}
             extra = [k for k in pa["order"] if k not in outs]
-            call = "_ordered_answer(%s, %r, {%s}, %r)" % (
-                call, tuple(pa["order"]), ", ".join("%r: self.%s" % (k, k) for k in extra),
-                tuple(pa.get("none_negative") or ()))
+            call = "_ordered_answer(%s, %r, {%s})" % (
+                call, tuple(pa["order"]), ", ".join("%r: self.%s" % (k, k) for k in extra))
     if pa and pa.get("form") == "torch":
         # lane old-python-core r2 F4 (old bindings/mojolearn/importers/_program.py:62, ImportedProgram.run_torch):
         # PyTorch tensors in (the variadic array list; a host tensor is lent through its detached view), the outputs as
