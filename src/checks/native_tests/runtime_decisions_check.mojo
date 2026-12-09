@@ -28,7 +28,8 @@ from core.result_store import ResultArray
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_types import SCHEMA_VALUE_ARRAY
 from core.member_call_forms import member_call_exog, member_call_columns
-from core.member_abi import MEMBER_F64
+from core.member_abi import MEMBER_F64, MEMBER_NONE
+from metrics.metrics_fn_out import FnOut
 from tsa.forecast_member import forecast_exog_rows
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.member_schema import schema_find
@@ -230,6 +231,17 @@ def test_columns_are_stacked_by_the_core() raises:
     except:
         unequal = True
     require(unequal, "columns of 3 and 2 values were stacked")
+
+
+def test_absent_answer_is_none() raises:
+    # audit runtime-decisions (was python_capi `_undefined_as`): an undefined cohen_kappa_score with no number to
+    # replace it is the explicit absent field (MOJOLEARN_DTYPE_NONE, nothing stored), never a NaN for an adapter to test
+    var res = FnOut()
+    res.absent(String("score"))
+    res.f64(String("other"), 0.5)
+    require(len(res.fields) == 2 and res.fields[0].dtype == MEMBER_NONE and res.fields[0].count() == 0,
+            "the absent answer is not a NONE field of no values")
+    require(res.fields[1].dtype == MEMBER_F64 and res.fields[1].count() == 1, "a number beside it was disturbed")
 
 
 def test_negative_word_is_none() raises:

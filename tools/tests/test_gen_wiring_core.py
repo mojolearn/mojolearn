@@ -85,7 +85,9 @@ def test_g01_w4_undefined_returns_and_g10_w6_item_text():
                          param("window", None, value="tuple|None", item_text="TypeError: bounds")],
                  outputs=[{"name": "score", "kind": "data"}], undefined_returns="replace_undefined_by")
     text = functions_text(f)
-    assert "_number_or(" in text and "_undefined_as(" in text
+    # audit runtime-decisions: the argument stands in for the core's absent answer (was `_undefined_as`, a NaN test)
+    assert "_number_or(" in text and "return replace_undefined_by if _r is None else _r" in text
+    assert "_undefined_as(" not in text
     assert "_numbers_items(" in text and "'TypeError: bounds'" in text
 
 

@@ -2857,7 +2857,11 @@ def function_lines(f, def_name=None):
     # param (parallel_classical.fit_* return the fitted estimator, the same object; the core fitted its state in place)
     call_form = ("    _function_call(%s, (%s%s), (%s%s)%s)\n    return " + f["returns_param"]
                  if f.get("returns_param") else
-                 ("    return _undefined_as(_function_call(%s, (%s%s), (%s%s)%s), " + ur + ")") if ur else
+                 # audit runtime-decisions ("undefined_returns"): the core answers an undefined result with no number
+                 # to replace it as the explicit absent value (MOJOLEARN_DTYPE_NONE: None here), and the argument the
+                 # schema names stands in for it (the caller's own object). Was `_undefined_as`, a NaN test
+                 ("    _r = _function_call(%s, (%s%s), (%s%s)%s)\n    return " + ur + " if _r is None else _r")
+                 if ur else
                  "    return _unchain(_function_call(%s, (%s%s), (%s%s)%s), _dshape)" if dd else
                  # lane leftovers-b (parity-main G03 W8, "python_class"): the JSON answer as that estimator, made by
                  # name from its fields (models.plan_for answers a ModelPlan); layout only
@@ -2918,7 +2922,7 @@ def functions_py(plans):
             # lane old-python-core r2 F2 (python_shards): a list of shards of arrays as the flat ARRAY LIST
             "from ._runtime import _shards_flat  # noqa: F401",
             # lane wiring-core: a number param's undefined answer; an argument laid out by the manifest's forms
-            "from ._runtime import _number_or, _undefined_as, _arg_form, _numbers_items  # noqa: F401",
+            "from ._runtime import _number_or, _arg_form, _numbers_items  # noqa: F401",
             "from ._runtime import _per_key, _chains, _unchain  # noqa: F401", "",
             # the names NUMBERS writes for a non-finite default (astro.propagate_orbits has an infinite one)
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]

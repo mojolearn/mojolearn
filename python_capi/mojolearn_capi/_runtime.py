@@ -3171,19 +3171,9 @@ def _numbers_items(v, text):
     return v
 
 
-def _undefined_as(result, given):
-    """Lane wiring-core (parity-main G01 W4): the caller's own `given` object (a str, None, a bool, any object that is
-    no number) when the core answered the undefined NaN (origin/main returned the argument itself); else the result.
-    A comparison of the answer with itself, nothing computed."""
-    if _number_or(given, _UNSET) is not _UNSET:
-        return result
-    v = result.reshape(-1)[0] if hasattr(result, "reshape") and getattr(result, "size", 0) == 1 else result
-    try:
-        if v != v:
-            return given
-    except (TypeError, ValueError):
-        pass
-    return result
+# (Deleted, audit runtime-decisions: `_undefined_as`, the NaN test that returned the caller's object for an undefined
+# result. The core answers it as the explicit absent value (metrics FnOut.absent, MOJOLEARN_DTYPE_NONE) and the
+# generated wrapper returns the argument the schema's "undefined_returns" names.)
 
 
 def _arg_form(v, form, text=None):
