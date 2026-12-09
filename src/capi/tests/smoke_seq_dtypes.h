@@ -256,24 +256,8 @@ static void sdt_fit_case(void) {
 }
 
 static void sdt_refusals_case(void) {
-    int64_t f = -1, s = 0;
-    OK(mojolearn_estimator_new_named("Sequential", 0, NULL, NULL, NULL, NULL, NULL, NULL, &f, &s));
-    REFUSED(sdt_to(f, s, "bfloat16"), "to(dtype='bfloat16')");
-    EXPECT_TEXT("ValueError: Sequential.to: dtype must be 'float32', 'float64' or 'float16' (or torch.float32, "
-                "torch.float64, torch.float16), got 'bfloat16'");
-    /* lane seq-dtypes2: silu has a float16 form now (the fit answers); rms_norm is still refused by name */
-    OK(sdt_linear(f, s, 4));
-    OK(sdt_method(f, s, SDT_Q_SILU, 0, NULL, NULL, NULL, NULL, NULL));
-    OK(sdt_linear(f, s, 1));
-    /* rt4 round 2: Adam at its default eps 1e-8 (0 in float16) is refused at a float16 fit (below); this fit takes an
-       eps a float16 word holds */
-    OK(sdt_compile_eps(f, s, "mse", "adam", 1e-4));
-    if (sdt_to(f, s, "float16") == 0) {
-        OK(sdt_fit(f, s, MOJOLEARN_CONFORMANCE_Y, MOJOLEARN_DTYPE_F32));
-    } else {
-        CHECK(0, "to(dtype='float16'): %s", last_error());
-    }
-    mojolearn_member_free(f, s);
+    /* (to(dtype='bfloat16') refused, the silu float16 fit, and the rms_norm refusal: member cases
+       csmoke_c.seq_dtypes_refusals_case_*; here the eps refusal, whose words are checked as three phrases) */
     /* rt4 round 2 (smoke 3347bc5613: NaN loss at the defaults): a float16 model whose Adam eps rounds to 0 in float16
        (torch.optim.Adam's default 1e-8) is refused at fit in words naming the alternatives, never trained to NaN */
     {
@@ -295,25 +279,6 @@ static void sdt_refusals_case(void) {
         }
         mojolearn_member_free(fe, se);
     }
-    int64_t g = -1, u = 0;
-    OK(mojolearn_estimator_new_named("Sequential", 0, NULL, NULL, NULL, NULL, NULL, NULL, &g, &u));
-    OK(sdt_linear(g, u, 4));
-    OK(sdt_method(g, u, SDT_Q_RMS_NORM, 0, NULL, NULL, NULL, NULL, NULL));
-    OK(sdt_linear(g, u, 1));
-    OK(sdt_compile(g, u, "mse", "adam"));
-    if (sdt_to(g, u, "float16") == 0) {
-        REFUSED(sdt_fit(g, u, MOJOLEARN_CONFORMANCE_Y, MOJOLEARN_DTYPE_F32), "a float16 model with an rms_norm layer");
-        EXPECT_TEXT("ValueError: Sequential(dtype='float16'): layer 1 (rms_norm) has no float16 form; a float16 model "
-                    "is made of linear, relu, sigmoid, tanh, softmax, log_softmax, layer_norm, batch_norm, dropout, "
-                    "residual, branch, concat, multiply, flatten, reshape, identity, gelu, silu, softplus, leaky_relu, "
-                    "elu, embedding (the first layer), conv1d, conv2d, conv_transpose1d, conv_transpose2d, max_pool1d, "
-                    "max_pool2d, avg_pool1d, avg_pool2d, adaptive_avg_pool1d, adaptive_avg_pool2d, rnn / lstm / gru "
-                    "and multihead_attention (the transformer encoder layer's parts) layers (call "
-                    ".to(dtype='float32') to run this model in float32)");
-    } else {
-        CHECK(0, "to(dtype='float16'): %s", last_error());
-    }
-    mojolearn_member_free(g, u);
 }
 
 static void smoke_seq_dtypes(void) {

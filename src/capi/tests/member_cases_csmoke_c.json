@@ -1577,6 +1577,39 @@
        {"attribute": "Cs_", "refusal": {"text": "AttributeError: 'LogisticRegressionCV' object has no attribute 'Cs_'"}}
      ]},
 
+    {"name": "seq_dtypes_refusals_case_bfloat16_and_silu",
+     "fixture": "capi/tests/smoke_seq_dtypes.h:258-276 sdt_refusals_case: Sequential().to(dtype='bfloat16') refused; linear(4), silu (a float16 form since lane seq-dtypes2), linear(1), compile(loss='mse', optimizer='adam', lr=0.01, eps=1e-4), to(dtype='float16') and fit(conformance X, y 0 .. 11, epochs=3, batch_size=6, seed=0) run",
+     "estimator": "Sequential",
+     "calls": [
+       {"method": "to", "values": [{"key": "dtype", "kind": "str", "text": "bfloat16"}],
+        "refusal": {"text": "ValueError: Sequential.to: dtype must be 'float32', 'float64' or 'float16' (or torch.float32, torch.float64, torch.float16), got 'bfloat16'"}},
+       {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 4}]},
+       {"method": "silu"},
+       {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 1}]},
+       {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"},
+                                        {"key": "lr", "kind": "float", "number": 0.01}, {"key": "eps", "kind": "float", "number": 1e-4}]},
+       {"method": "to", "values": [{"key": "dtype", "kind": "str", "text": "float16"}]},
+       {"method": "fit", "values": [{"key": "epochs", "kind": "int", "integer": 3}, {"key": "batch_size", "kind": "int", "integer": 6}, {"key": "seed", "kind": "int", "integer": 0}],
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                   {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}]}
+     ]},
+
+    {"name": "seq_dtypes_refusals_case_rms_norm",
+     "fixture": "capi/tests/smoke_seq_dtypes.h:298-317 sdt_refusals_case: Sequential() linear(4), rms_norm, linear(1), compile(loss='mse', optimizer='adam', lr=0.01), to(dtype='float16'); the fit refused by name (rms_norm has no float16 form)",
+     "estimator": "Sequential",
+     "calls": [
+       {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 4}]},
+       {"method": "rms_norm"},
+       {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 1}]},
+       {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"},
+                                        {"key": "lr", "kind": "float", "number": 0.01}]},
+       {"method": "to", "values": [{"key": "dtype", "kind": "str", "text": "float16"}]},
+       {"method": "fit", "values": [{"key": "epochs", "kind": "int", "integer": 3}, {"key": "batch_size", "kind": "int", "integer": 6}, {"key": "seed", "kind": "int", "integer": 0}],
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                   {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}],
+        "refusal": {"text": "ValueError: Sequential(dtype='float16'): layer 1 (rms_norm) has no float16 form; a float16 model is made of linear, relu, sigmoid, tanh, softmax, log_softmax, layer_norm, batch_norm, dropout, residual, branch, concat, multiply, flatten, reshape, identity, gelu, silu, softplus, leaky_relu, elu, embedding (the first layer), conv1d, conv2d, conv_transpose1d, conv_transpose2d, max_pool1d, max_pool2d, avg_pool1d, avg_pool2d, adaptive_avg_pool1d, adaptive_avg_pool2d, rnn / lstm / gru and multihead_attention (the transformer encoder layer's parts) layers (call .to(dtype='float32') to run this model in float32)"}}
+     ]},
+
     {"name": "p3nngraph2_moe_case_to_device_cpu",
      "fixture": "capi/tests/smoke_p3nngraph2.h:301-310 ng2_moe_case: MoEBlock(3, 4, 4, 2) forward(conformance X), then to_device(X, session=Session(record=False)) is refused on the CPU library (contains); on a GPU column it answers a tensor (the device steps stay in C)",
      "estimator": "MoEBlock",
