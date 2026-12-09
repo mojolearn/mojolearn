@@ -642,7 +642,8 @@ def _pack(mut doc: JsonDoc, value: Int, args: Int) raises -> Int:
     if kind == "const":
         return _json_pack(doc, what)
     if kind == "args1":
-        var one = _arg(doc, args, json_string(doc, what))
+        var named = json_string(doc, what)  # held in a local: `doc` is lent mutably to `_arg` below
+        var one = _arg(doc, args, named)
         return _json_pack(doc, one)
     if kind == "key":
         var text = _key(doc, json_item(doc, what, 0), json_item(doc, what, 1), args)
