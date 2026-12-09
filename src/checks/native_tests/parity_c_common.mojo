@@ -156,6 +156,12 @@ struct Block(Movable):
     var dtypes: List[Int64]
     var ptrs: List[Int]
     var shapes: List[Int]
+    # the arrays' names (a method whose arrays are named by the caller: load_state_dict's mapping), each a
+    # NUL-terminated UTF-8 string as the C caller's `const char *const *` (sequence/sequential_member_args.mojo
+    # `seq_array_key`); `named` False: no names passed (array_keys 0)
+    var keys: List[List[UInt8]]
+    var key_ptrs: List[Int]
+    var named: Bool
 
     def __init__(out self):
         self.bytes = List[List[UInt8]]()
@@ -165,9 +171,31 @@ struct Block(Movable):
         self.dtypes = List[Int64]()
         self.ptrs = List[Int]()
         self.shapes = List[Int]()
+        self.keys = List[List[UInt8]]()
+        self.key_ptrs = List[Int]()
+        self.named = False
 
     def count(self) -> Int:
         return len(self.present)
+
+    def name_last(mut self, name: String):
+        """Names the array appended last (every earlier unnamed array keeps an empty name)."""
+        while len(self.keys) < len(self.present):  # small-loop(the block's arrays)
+            self.keys.append(List[UInt8](length=1, fill=UInt8(0)))
+        var b = List[UInt8](capacity=name.byte_length() + 1)
+        var s = name.as_bytes()
+        for i in range(len(s)):  # small-loop(the bytes of one tensor name)
+            b.append(s[i])
+        b.append(UInt8(0))
+        self.keys[len(self.present) - 1] = b^
+        self.named = True
+
+    def raw(mut self, data: List[UInt8], dtype: Int, shape: List[Int]):
+        """An array given as its bytes and MEMBER dtype word (a state_dict field handed back)."""
+        self.bytes.append(data.copy())
+        self.present.append(True)
+        self._shape(shape)
+        self.dtypes.append(Int64(dtype))
 
     def _shape(mut self, shape: List[Int]):
         var d = List[Int64](capacity=len(shape))
@@ -219,9 +247,18 @@ struct Block(Movable):
         call.array_shapes = Int(self.shapes.unsafe_ptr())
         call.array_dtypes = Int(self.dtypes.unsafe_ptr())
         call.array_keys = 0
+        if self.named:
+            while len(self.keys) < len(self.present):  # small-loop(the block's arrays)
+                self.keys.append(List[UInt8](length=1, fill=UInt8(0)))
+            self.key_ptrs = List[Int](capacity=len(self.keys))
+            for i in range(len(self.keys)):  # small-loop(the block's arrays)
+                self.key_ptrs.append(Int(self.keys[i].unsafe_ptr()))
+            call.array_keys = Int(self.key_ptrs.unsafe_ptr())
 
     def keep(self):
         """Named after the call: every list the call read through an address stays alive past it (part 6)."""
+        _ = len(self.keys)
+        _ = len(self.key_ptrs)
         _ = len(self.bytes)
         _ = len(self.ranks)
         _ = len(self.dims)
@@ -566,6 +603,33 @@ def names_are(got: Layers, want: List[String], what: String) raises:
         require(False, what + ": layers " + text + "]")
 
 
+def same_layers(a: Layers, b: Layers) -> Bool:
+    """`a.layers == b.layers` of the old tests: the names, the arguments and the floats, record for record."""
+    if len(a.names) != len(b.names):
+        return False
+    for i in range(len(a.names)):  # small-loop(a model's layers)
+        if a.names[i] != b.names[i] or a.floats[i] != b.floats[i] or not same_ints(a.args[i], b.args[i]):
+            return False
+    return True
+
+
+def same_model_layers(a: Int, b: Int) raises -> Bool:
+    return same_layers(layers_of(a), layers_of(b))
+
+
+def spec_new(name: String, kw: Kw) raises -> Int:
+    """A layer specification (Conv3d, ConvTranspose2d, ConvTranspose3d, Upsample, AFNO2D: core/schema/nn_layers.json)
+    made by name."""
+    return pb_new(name, kw)
+
+
+def add_spec_refusal(handle: Int, spec: Int) raises -> String:
+    """Sequential.add(<layer object>): the specification's handle as add's `kind`."""
+    var kw = Kw()
+    put_handle(kw, "kind", spec)
+    return call0_refusal(handle, String("add"), kw)
+
+
 def state_dict(handle: Int) raises -> List[ResultArray]:
     """state_dict(): one field per tensor ('<layer>.weight' / '.bias' ...), the reserved form fields left in."""
     return call0(handle, String("state_dict"), Kw())
@@ -580,6 +644,24 @@ def state_shape(handle: Int, name: String) raises -> List[Int]:
     var at = field_at(fields, name)
     require(at >= 0, "state_dict has no " + name)
     return shape_of(fields[at])
+
+
+def load_state_refusal(handle: Int, fields: List[ResultArray]) raises -> String:
+    """load_state_dict(state) with `state` a state_dict's fields handed back as the mapping (each field a named array
+    of its own dtype and shape; the reserved "@..." fields left out): the refusal words, "" when it loaded."""
+    var block = Block()
+    for i in range(len(fields)):  # small-loop(a model's tensors)
+        if fields[i].name.startswith("@"):
+            continue
+        block.raw(fields[i].data, fields[i].dtype, shape_of(fields[i]))
+        block.name_last(fields[i].name)
+    var none = List[Float32]()
+    return pc_call_refusal(handle, String("load_state_dict"), none, 0, 0, 0, Kw(), block)
+
+
+def load_state(handle: Int, fields: List[ResultArray]) raises:
+    var said = load_state_refusal(handle, fields)
+    require(said.byte_length() == 0, "load_state_dict refused: " + said)
 
 
 def params_of(handle: Int) raises -> List[Float64]:
