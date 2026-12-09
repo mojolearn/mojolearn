@@ -6,8 +6,8 @@ Ported (audit parity-tests E, chunk 4) from the old package's
 bindings/mojolearn/tests/test_native_caller_frame.py
 `test_host_feature_warning_preserves_attribution_without_frame_callbacks` (last at e8b04101e1^): a model fitted with
 feature names and called with an X that has none warns "X does not have valid feature names, but <Class> was fitted
-with feature names". Its Python half (the warning's class and the user's line it is attributed to) is
-python_capi/tests/test_parity_nativeowners.py `test_feature_name_warning_is_attributed_to_the_callers_line`.
+with feature names". Its Python half (the warning's class and the user's line it is attributed to) is the Python
+adapter's and has no check here (no new Python tests, 2026-12-09).
 
 Cases (independent, across the host cores):
   0 fitted with names, called without: the "was fitted with feature names" words, for Lasso, ElasticNet and KMeans

@@ -2,8 +2,8 @@
 # native-check: cpu
 """Parity of the old Python recurrent / scan / scatter tests (audit parity-tests E, chunk 5, 2026-12-09), host
 column. What the old package's bindings/mojolearn/tests (last at e8b04101e1^) checked in the core's behaviour and no
-current native check did; the Python-side parts (signatures, exception classes, returned objects, files) are
-python_capi/tests/test_parity_nn_seq.py.
+current native check did; the Python-side parts (signatures, exception classes, returned objects, files) are the
+Python adapter's and are not carried (no new Python tests, 2026-12-09).
 
 Old tests carried here:
   test_nn_recurrent_boundary.py

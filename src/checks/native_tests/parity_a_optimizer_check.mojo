@@ -6,7 +6,7 @@ current native check did. The other refusals of that test (a step before backwar
 trainable or is listed twice, another optimizer's id, zero_grad outside a recording session) are
 checks/native_tests/ops_optimizer.mojo `_refusals`; Lion, Adamax and NAdam being accepted is
 checks/native_tests/core_ops_session_blocks.mojo; an unknown kind is ops_optimizer_requests.mojo
-`run_request_metadata`. The Python exception classes are python_capi/tests/test_parity_optimizer.py.
+`run_request_metadata`. The Python exception classes are the Python adapter's (not carried: no new Python tests).
 
 Cases (each independent, its own OpsSession on its own HostExec, so they run across the host cores):
   0  s.optimizer("sgd", nesterov=True) (momentum 0) is refused: Nesterov needs SGD with momentum > 0;
