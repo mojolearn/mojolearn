@@ -102,10 +102,11 @@ LEAN_INPUTS = {"X", "y", "sample_weight"} | plan.KEYWORD_INPUTS
 #: the operations a call passes a y to (capi/mojolearn_core.h: SCORE's y; TRANSFORM's y, a label transformer's)
 Y_CALL_OPS = ("SCORE", "TRANSFORM")
 #: a rich output's kind word (lean/c/mojolearn_lean.c RK_*, Runtime.callRich): + 16 when the output may be absent,
-#: + TEXT_FORMS of a text output
+#: + TEXT_FORMS of a text output (utf8 / json: a TEXT output of several values joined into one String, until the core
+#: answers it as one value; a U8 text and a "bool" output are the core's forms: thin2-core row 32, lane thin3-g3)
 RICH_KIND_CODES = {"data": 0, "array": 0, "tensor": 1, "tensors": 2, "state": 3, "int": 4, "scalar": 5, "self": 6,
                    "none": 7}
-TEXT_FORMS = {"utf8": 32, "json": 32, "bool": 64}
+TEXT_FORMS = {"utf8": 32, "json": 32}
 #: X's form in a rich call (Runtime.callRich xForm): as any method's, bytes as given, token ids as given; ragged: + 2
 X_FORMS = {None: 0, "core": 0, "U8": 1, "I64": 2}
 #: Python's protocol methods in Lean (the manifest's "protocol"): the method's Lean name
@@ -993,8 +994,8 @@ def iterated_of(e, m):
 def iterated_text(e, m, lazy, slots):
     """The public method of an iterated answer (thin-g3): the method's own arguments, the total method's count read
     once with them (Python's `self.<total>(*args, **kwargs)`), and a `Runtime.Windows` whose window is ONE call of the
-    window method (its X, `start` and `count`; slot resolved once like every generated slot). `for w in ← m.split X do`
-    walks it. None when the method's call is not the plain form (it keeps its whole answer)."""
+    window method (its X, `start` and `count`; slot resolved once like every generated slot). `for (train, test) in ←
+    m.split X do` walks it, one (train, test) split of the core's at a time (lane thin3-g3). None when the method's call is not the plain form (it keeps its whole answer)."""
     window, total, chunk = lazy
     counted = method_text(e, dict(m, name=total["name"]), slots[total["name"]])
     if len(counted) != 3 or not counted[1].endswith(" : IO Value :="):
@@ -1002,8 +1003,8 @@ def iterated_text(e, m, lazy, slots):
     head = counted[1][:-len(" : IO Value :=")]
     names = {i["name"]: i for i in m["inputs"]}
     x_arg = "Option.none" if "X" not in names else "X" if names["X"].get("optional") else "(Option.some X)"
-    lines = [doc("Python's `%s.%s`, lazily: `for w in ← m.%s X do`, each `w` one window of at most %d splits read "
-                 "from the core (`%s`), the count read once (`%s`)." % (
+    lines = [doc("Python's `%s.%s`, lazily: `for (train, test) in ← m.%s X do`, each one (train, test) split, read "
+                 "from the core %d at a time (`%s`), the count read once (`%s`)." % (
                      e["name"], m["name"], m["lean_name"], chunk, window["name"], total["name"])),
              "%s : IO Runtime.Windows := do" % head,
              "  let total_ ← Runtime.countOf (← %s)" % counted[2].strip(),
@@ -1224,16 +1225,8 @@ def lean_functions(plans, namespaces, estimators):
     return out, left
 
 
-def text_forms_literal(f):
-    """The function's text outputs as (name, form word) (Runtime.textForms: 32 utf8 / json, 64 bool), or None."""
-    # (lane forms-b round 2: the plan's `text_outputs`, which leave out a scalar I64 flag's "bool" (`bool_outputs`,
-    # Runtime.boolsOf) and read json_tuple as json; a test's raw function without the key reads its outputs)
-    pairs = f["text_outputs"] if "text_outputs" in f else [
-        (o["name"], o["text"]) for o in f.get("outputs") or [] if o.get("text")]
-    forms = [(n, TEXT_FORMS[t]) for n, t in pairs if t in TEXT_FORMS]
-    if not forms:
-        return None
-    return "#[%s]" % ", ".join("(%s, %d)" % (lean_string(n), w) for n, w in forms)
+# (Deleted, lane thin3-g3: text_forms_literal, a function's text outputs as Runtime.textForms words; the core answers
+# them in their form.)
 
 
 def function_text(f, slot):
@@ -1297,11 +1290,11 @@ def function_text(f, slot):
             slot, lean_string(f["path"]), lean_string(src), lean_string(items), lean_string(structure),
             source, kw)
     elif f["by_key_outputs"] or f["follows"]:
-        # adapters4: an output of one RESULT field per key (genfix4 G4-1, a Value.fields by key) or one allocated in its
-        # input's float64 dtype (wire6 W6-6, matmul's product)
-        call = "Runtime.functionShaped %d %s (%s) %s %s #[%s]" % (
+        # adapters4: an output of one RESULT field per key (genfix4 G4-1, a Value.fields by key) or one whose dtype
+        # follows an input (matmul's product: lane thin3-g3, the core sets it, mojolearn_function_output_dtypes; 1 asks)
+        call = "Runtime.functionShaped %d %s (%s) %s %s %d" % (
             slot, lean_string(f["path"]), arr, kw, lean_string((f["by_key_outputs"] or [""])[0]),
-            ", ".join("(%s, %s)" % (lean_string(o), lean_string(i)) for o, i in f["follows"]))
+            1 if f["follows"] else 0)
     else:
         call = "Runtime.function %d %s (%s) %s" % (slot, lean_string(f["path"]), arr, kw)
     states = outputs_states(f, kw)
@@ -1315,11 +1308,8 @@ def function_text(f, slot):
         # lane adapters-thin (K3): the core cuts an output by its sizes output and answers it nested (the C file's one
         # reader); the sizes outputs are not offered
         call = "(Runtime.withoutOutputs %s <$> %s)" % (lean_strings(f["sizes_outputs"]), call)
-    forms = text_forms_literal(f)
-    if forms:
-        return [doc(text),
-                "def %s %s : IO Value := do" % (f["lean_name"], " ".join(args)),
-                "  return Runtime.textForms %s (← %s)" % (forms, call), ""]
+    # (Deleted, lane thin3-g3: the Runtime.textForms wrap of a utf8 / json / bool U8 output; the core answers it as ONE
+    # TEXT value or BOOL, thin2-core row 32)
     return [doc(text),
             "def %s %s : IO Value :=" % (f["lean_name"], " ".join(args)),
             "  %s" % call, ""]
@@ -1334,13 +1324,16 @@ def outputs_states(f, kw):
     """Lane forms-b round 2 (wiring-core's "state_family" and "handle_family" + "given_param"): `Runtime.functionStates
     states handles <kw>` (an IO function of the call's answer; `kw` the call's named values, where a given param is
     found), or None when no output answers a state."""
-    states = ["(%s, %s)" % (lean_string(o["name"]), lean_string(o["state_family"]))
-              for o in f.get("outputs") or [] if o.get("state_family")]
+    # (lane thin3-g3, thin2-core rows 16-17: the core answers a state output as (family, handle) rows, plan
+    # `state_rows_outputs`; no families output is named)
+    rows = f["state_rows_outputs"] if "state_rows_outputs" in f else [
+        o["name"] for o in f.get("outputs") or [] if isinstance(o.get("state_family"), str)]
+    states = [lean_string(n) for n in rows]
     handles = ["(%s, %d, %s)" % (lean_string(o["name"]), int(o["handle_family"]), lean_string(o.get("given_param") or ""))
                for o in f.get("outputs") or [] if "handle_family" in o]
     if not states and not handles:
         return None
-    return "Runtime.functionStates (#[%s] : Array (String × String)) (#[%s] : Array (String × Int64 × String)) %s" % (
+    return "Runtime.functionStates (#[%s] : Array String) (#[%s] : Array (String × Int64 × String)) %s" % (
         ", ".join(states), ", ".join(handles), kw)
 
 

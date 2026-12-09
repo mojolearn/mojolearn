@@ -3,6 +3,7 @@
 row-major words exactly as the core answered them (refused when their type is not the case's dtype), write a case's
 status. Imported by run_cases.mojo and cases_generated.mojo (built with -I . -I tests/xlang_identity/mojo). A test tool, not product code: small loops over a few thousand values."""
 from std.memory import bitcast
+from mojo_api.functions import DigestOf, digest
 
 
 def read_bytes(path: String) raises -> List[UInt8]:
@@ -96,6 +97,32 @@ def put(outdir: String, cid: String, name: String, values: List[Int64], dtype: S
     for i in range(len(values)):  # small-loop(output values)
         _append64(b, bitcast[DType.uint64](values[i]))
     _write(outdir + "/" + cid + "." + name + ".bin", b)
+
+
+def write_text(outdir: String, name: String, text: String) raises:
+    """lane thin3-g3: a text answer (a digest's 64 hex digits) as its UTF-8 bytes, to <outdir>/<name>."""
+    var bytes = List[UInt8](capacity=text.byte_length())
+    var view = text.as_bytes()
+    for k in range(len(view)):  # small-loop(the text's bytes)
+        bytes.append(view[k])
+    _write(outdir + "/" + name, bytes)
+
+
+def put_digest(outdir: String, cid: String, var value: DigestOf) raises:
+    """lane thin3-g3 (cases.json "digests"): the core's digest of the value `value` holds (mojo_api/functions.mojo
+    `digest`: ONE TREE sent, the core writes the structure text), its 64 lower-case hex digits written as their ASCII
+    bytes to <outdir>/<cid>.digest.bin. The output is JSON text, a JSON string of the digits: read as JSON here (its
+    two quotes; hex digits hold no escape), as Python's json.loads."""
+    var answer = digest(value^)
+    var texts = answer.text(String("value"))
+    if len(texts) != 1 or texts[0].byte_length() != 66:
+        raise Error("xlang mojo: " + cid + ": digest answered " + String(len(texts)) + " texts, not a JSON string "
+            + "of 64 hex digits")
+    var raw = texts[0].as_bytes()
+    if raw[0] != UInt8(34) or raw[65] != UInt8(34):
+        raise Error("xlang mojo: " + cid + ": digest answered " + texts[0] + ", not a JSON string")
+    var digits = String(StringSlice(unsafe_from_utf8=raw[1:65]))
+    write_text(outdir, cid + ".digest.bin", digits)
 
 
 def write_status(outdir: String, cid: String, text: String) raises:

@@ -491,11 +491,11 @@ opaque function (slot : UInt32) (path : @& String) (arrays : @& Array (String ×
 
 /-- A function whose output `byKey` is ONE RESULT FIELD PER KEY (adapters4, genfix4 G4-1: read_h5ad's `elements`):
 that output is a `Value.fields` of every RESULT field no other output names, each by its key in its own dtype ("": none);
-`follows` the (output, input) pairs of an output allocated in its input's dtype when that is float64 (wire6 W6-6:
-linalg.matmul's product). -/
+`follows` 1 when an output's dtype follows an input array (linalg.matmul's product in a float64 `a`): the core sets that
+dtype (mojolearn_function_output_dtypes; lane thin3-g3, was the (output, input) pairs this file's C side scanned). -/
 @[extern "ml_lean_function_shaped"]
 opaque functionShaped (slot : UInt32) (path : @& String) (arrays : @& Array (String × Option NDArray))
-    (values : @& Kwargs) (byKey : @& String) (follows : @& Array (String × String)) : IO Value
+    (values : @& Kwargs) (byKey : @& String) (follows : UInt8) : IO Value
 
 /-- A function whose one argument travels as ONE TREE (the digest of any value; plan `tree_filled`): a numeric array
 goes whole as `source`; any other value as one nested value under `paramKey` (the core writes its structure) and the
@@ -552,31 +552,10 @@ def argValue : Arg → Value
   | .given v => v
   | .unset => .none
 
-/-- The length of `b`'s first `n` bytes without their trailing NUL bytes. -/
-def nulEnd (b : ByteArray) : Nat → Nat
-  | 0 => 0
-  | n + 1 => if b[n]! == 0 then nulEnd b n else n + 1
-
-/-- An output the core answers as bytes, in its text form: 32 (utf8 / json) a String without its trailing NULs, 64
-(bool) the same bytes as a bool array. A change of type, never of a value. -/
-def textForm (form : Nat) (v : Value) : Value :=
-  match v with
-  | .array a =>
-    if a.dtype == .u8 || a.dtype == .i8 then
-      if form == 64 then .array ⟨a.buffer, a.shape, .bool⟩
-      else let b := a.bytes; .text (String.fromUTF8! (b.extract 0 (nulEnd b b.size)))
-    else v
-  | other => other
-
-/-- The text forms of a function's outputs, by output name (one output: the answer itself). -/
-def textForms (forms : Array (String × Nat)) (v : Value) : Value :=
-  match v with
-  | .fields fs => .fields (fs.map fun (k, x) => match forms.find? (·.1 == k) with
-    | some (_, w) => (k, textForm w x)
-    | Option.none => (k, x))
-  | other => match forms[0]? with
-    | some (_, w) => textForm w other
-    | Option.none => other
+-- (Deleted, lane thin3-g3: nulEnd, textForm and textForms, a function output's U8 bytes as a String without its
+-- trailing NULs (utf8 / json) or as a bool array (bool). The core answers such an output as ONE TEXT value or as
+-- MOJOLEARN_DTYPE_BOOL (thin2-core row 32: core/function_call.mojo `_nest_outputs`), which the C file reads as
+-- `Value.text` / a bool NDArray.)
 
 @[extern "ml_lean_verify"]
 opaque verify (coverage : UInt8) (flags : UInt32) : IO Value
@@ -676,9 +655,10 @@ def withoutOutputs (sizes : Array String) (v : Value) : Value :=
   | other => other
 
 /-- A method's answer read from the core a WINDOW at a time (thin-g3; the manifest's "iterated": LeavePOut.split over
-split_window, as Python's generator, C++'s and Rust's `Windows`, Julia's lazy sequence): `for w in ← m.split X do ...`
-asks the core for the splits `chunk` at a time, `w` each window's answer as the core gives it (its splits' train / test
-rows and where each split ends in them). Only the window starts are counted here; the splits are the core's. -/
+split_window, as Python's generator, C++'s and Rust's `Windows`, Julia's lazy sequence): `for (train, test) in ← m.split
+X do ...` asks the core for the splits `chunk` at a time and yields each split as the core answers it, a (train, test)
+pair of row-index arrays (lane thin3-g3: the core answers a window as a list of (train, test) tuples, thin2-core item 2;
+no window is cut here). Only the window starts are counted here; the splits are the core's. -/
 structure Windows where
   /-- The window method: the answer of at most `size` splits from position `start`. -/
   window : (start size : Nat) → IO Value
@@ -687,14 +667,20 @@ structure Windows where
   /-- The most splits one window holds. -/
   chunk : Nat
 
-instance : ForIn IO Windows Value where
+instance : ForIn IO Windows (Value × Value) where
   forIn w b f := do
     let step := max w.chunk 1
     let mut acc := b
     for k in [0:(w.total + step - 1) / step] do  -- driver-loop: over the windows (one core call each)
-      match ← f (← w.window (k * step) step) acc with
-      | .done a => return a
-      | .yield a => acc := a
+      let window ← w.window (k * step) step
+      for pair in window.items?.getD #[] do  -- driver-loop: over one window's splits (the core's pairs, no copy)
+        match pair with
+        | .tuple #[train, test] =>
+          match ← f (train, test) acc with
+          | .done a => return a
+          | .yield a => acc := a
+        | other =>
+          throw (IO.userError s!"mojolearn (Lean adapter): a window split is not a (train, test) pair: {other.render}")
     return acc
 
 /-- The count a count method answers (an int, a whole float, or an array of one element), as a `Nat`. -/
@@ -731,38 +717,41 @@ opaque adopt (family handle : Int64) : IO Value
 @[extern "ml_lean_state_handle"]
 opaque stateHandle (e : @& Estimator) : Int64
 
-/-- lane forms-b round 2 (wiring-core's function output keys): each `(output, families output)` of NEW state handles
-as a list of models that own them (0: `.none`), the families output then left out; each `(output, family, given param)`
-scalar handle as a model, the caller's own `Estimator` when it is the handle given as that param (never adopted twice),
-0 as `.none`. Ownership and layout only. -/
-def functionStates (states : Array (String × String)) (handles : Array (String × Int64 × String)) (given : Kwargs)
+/-- lane forms-b round 2 (wiring-core's function output keys): each output in `states` (plan `state_rows_outputs`), NEW
+states the core answers as int64 rows (family, handle) (lane thin3-g3, thin2-core rows 16-17: the core pairs them and
+leaves the families output out), as a list of models that own them (handle 0: `.none`); each `(output, family, given
+param)` scalar handle as a model, the caller's own `Estimator` when it is the handle given as that param (never adopted
+twice), 0 as `.none`. Ownership only. -/
+def functionStates (states : Array String) (handles : Array (String × Int64 × String)) (given : Kwargs)
     (v : Value) : IO Value := do
   match v with
   | .fields fs =>
     let mut out : Array (String × Value) := #[]
-    let cut := states.map (·.2)
     for (k, x) in fs do
-      if cut.contains k then continue
-      match states.find? (·.1 == k), handles.find? (·.1 == k) with
-      | some (_, famName), _ =>
-        let fams : Array Value := match fs.find? (·.1 == famName) with
-          | some (_, f) => items f
-          | Option.none => #[]
-        let hs := items x
-        let mut models : Array Value := #[]
-        for j in [0:hs.size] do
-          let h := match hs[j]! with | .int i => i | _ => 0
-          let fam := match fams[j]? with | some (.int i) => i | _ => 0
-          models := models.push (← adopt fam h)
-        out := out.push (k, .list models)
-      | Option.none, some (_, fam, gp) => out := out.push (k, ← answeredHandle fam gp given x)
-      | Option.none, Option.none => out := out.push (k, x)
+      if states.contains k then
+        out := out.push (k, ← stateRows x)
+      else
+        match handles.find? (·.1 == k) with
+        | some (_, fam, gp) => out := out.push (k, ← answeredHandle fam gp given x)
+        | Option.none => out := out.push (k, x)
     return .fields out
   | other =>
-    match handles[0]? with
-    | some (_, fam, gp) => answeredHandle fam gp given other
-    | Option.none => return other
+    if states.size > 0 then stateRows other
+    else match handles[0]? with
+      | some (_, fam, gp) => answeredHandle fam gp given other
+      | Option.none => return other
 where
+  stateRows (x : Value) : IO Value := do
+    match x with
+    | .none => return .none
+    | _ =>
+      let words := items x
+      let mut models : Array Value := #[]
+      for j in [0:words.size / 2] do  -- driver-loop: over the answered states (one adoption each)
+        let fam := match words[2 * j]! with | .int i => i | _ => 0
+        let h := match words[2 * j + 1]! with | .int i => i | _ => 0
+        models := models.push (← adopt fam h)
+      return .list models
   answeredHandle (fam : Int64) (gp : String) (given : Kwargs) (x : Value) : IO Value := do
     let h := match x with
       | .int i => i

@@ -580,18 +580,15 @@ def _method_blocks(m, fit_params):
                        'classes_ (read once after the fit)."""' % m["name"],
                        '        return self.member.predict_text(MEMBER_OP_%s, f32_matrix(x, rows, cols, "X"))' % m["op"]])
     if m.get("list_form"):
-        # lane adapters-thin (K2, THE LIST FORM): the companion always makes the RESULT call, which the core answers
-        # cut per output ("<output>.<j>", or the one field for a one-output fit); nothing read or cut here
+        # lane adapters-thin (K2, THE LIST FORM); lane thin3-g3 (thin2-core item 3): the companion asks the core's
+        # per-output counts and the core writes output j straight into List j (member.mojo list_float32 / _float64:
+        # one copy of the answer, no RESULT); a one-output fit answers its one array; nothing read or cut here
         sb = m["list_form"]
         elem = ELEMENTS[m["output_dtype"]][0]
-        out_name = m["outputs"][0]["name"] if m["outputs"] else m["name"]
         blocks.append(["    def %s_outputs(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[List[%s]]:"
                        % (m["name"], elem),
                        '        """`%s` per output: %s"""' % (m["name"], plan.split_doc(sb, None, "parts")),
-                       '        var answer = self.member.list_outputs(MEMBER_OP_%s, f32_matrix(x, rows, cols, "X"))'
-                       % m["op"],
-                       # (thin-g3 audit: NamedOutputs' readers are list_f32 / list_f64, not list_float32 / _float64)
-                       "        return answer.list_f%s(String(%s))" % (elem[-2:], json.dumps(out_name))])
+                       "        return list_float%s(self.member, MEMBER_OP_%s, x, rows, cols)" % (elem[-2:], m["op"])])
     return blocks
 
 
@@ -1518,8 +1515,9 @@ def iterated_method_text(m, window, total, chunk):
     count = ((total.get("outputs") or [{}])[0]).get("name") or total["name"]
     return ["    def %s(mut self, x: List[Float32], rows: Int, cols: Int) raises -> Windows:" % method_ident(m),
             '        """Python\'s `%s`, lazily: a `Windows` of at most %d splits read from the core at a time (`%s`), the '
-            'count read once (`%s`). Walk it with `while w.has_next(): var window = w.next(model.member, '
-            'f32_matrix(x, rows, cols, "X"))`, `x` kept alive while walking."""' % (
+            'count read once (`%s`). Walk it with `while w.has_next(): var splits = w.next(model.member, '
+            'f32_matrix(x, rows, cols, "X"))`, each a (train, test) `Split` of the core\'s, `x` kept alive while '
+            'walking."""' % (
                 m["name"], chunk, window["name"], total["name"]),
             "        var answer = self.member.call_named(%s, %d, f32_matrix(x, rows, cols, \"X\"), MemberMatrix(), "
             "MemberMatrix(), List[String](), List[SchemaValue](), MemberMatrix(), MemberMatrix())" % (
@@ -1621,8 +1619,8 @@ def function_forms_lines(f):
 
 def function_state_lines(f, base):
     """Lane forms-b round 2 (wiring-core's function output keys) in Mojo's words: a scalar flag (plan "bool_outputs")
-    read with FunctionOutputs.flag; an output of NEW state handles with its families output ("state_family") taken item
-    by item (FunctionOutputs.take_state, FN_<PATH>_<OUTPUT>_STATE_FAMILY); a scalar state handle ("handle_family")
+    read with FunctionOutputs.flag; an output of NEW states ("state_family"), the core's (family, handle) rows, taken
+    item by item (FunctionOutputs.take_state / state_count); a scalar state handle ("handle_family")
     taken with its family (FunctionOutputs.take_handle, FN_<PATH>_<OUTPUT>_HANDLE_FAMILY) unless it is the handle of the
     estimator given as FN_<PATH>_<OUTPUT>_GIVEN_PARAM (FunctionOutputs.handle compares)."""
     lines = []
@@ -1631,9 +1629,10 @@ def function_state_lines(f, base):
     for o in f.get("outputs") or []:
         upper = names.plain(LANG, o["name"]).upper()  # (lane adapter-names: an identifier part)
         if o.get("state_family"):
-            lines += ["#: %s's %s holds new states (Python's fitted estimators): FunctionOutputs.take_state(%s, "
-                      "FN_%s_%s_STATE_FAMILY, item)." % (f["path"], o["name"], json.dumps(o["name"]), base, upper),
-                      "comptime FN_%s_%s_STATE_FAMILY = %s" % (base, upper, json.dumps(o["state_family"]))]
+            # (lane thin3-g3, thin2-core rows 16-17: the core answers (family, handle) rows; no families constant)
+            lines += ["#: %s's %s holds new states (Python's fitted estimators): FunctionOutputs.take_state(%s, item), "
+                      "item below FunctionOutputs.state_count(%s)." % (
+                          f["path"], o["name"], json.dumps(o["name"]), json.dumps(o["name"]))]
         if "handle_family" in o:
             lines += ["#: %s's %s is a state handle: FunctionOutputs.take_handle(%s, FN_%s_%s_HANDLE_FAMILY), unless "
                       "FunctionOutputs.handle(%s) is the estimator you gave as FN_%s_%s_GIVEN_PARAM." % (
@@ -1925,6 +1924,8 @@ def render(manifest, conformance, function_conformance=None):
              "    Member, Value, f32_matrix, i32_matrix, labels_matrix, weights_matrix, out_matrix, apply_float32,",
              "    text_values,",
              "    apply_int32, apply_float64, query_float32, query_float64, query_int32,",
+             # lane thin3-g3: THE LIST FORM IN PLACE (a <method>_outputs companion)
+             "    list_float32, list_float64,",
              "    named_bool, named_int, named_float, named_text, named_opt_int, named_opt_float, named_opt_text, put,",
              "    named_numbers, named_array, named_dict, named_integers, named_texts, NamedOutputs,",
              "    named_tensors, named_bytes,",

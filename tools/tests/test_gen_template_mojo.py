@@ -222,16 +222,16 @@ def test_container_forms_and_rank4_shape():
     assert 'return self.member.attribute_ints(String("parameter_shapes"))' in text
 
 
-def test_list_form_companion_reads_with_list_f32():
-    # thin-g3 audit: the list form's `<method>_outputs` reads the core's cut answer with NamedOutputs.list_f32 / _f64
-    # (mojo_api/member.mojo), the names those readers have
+def test_list_form_companion_writes_in_place():
+    # lane thin3-g3 (thin2-core item 3): the list form's `<method>_outputs` has the core write each output straight
+    # into its List (mojo_api/member.mojo list_float32 / list_float64); no RESULT read
     fit = method()
     proba = method("predict_proba", op="PREDICT_PROBA", form="rows", split_by_attribute="n_classes_per_output_",
                    output={"form": "rows", "dtype": "F32", "shape": "[n,k]", "role": "values"})
     text = render(manifest([estimator(methods=[fit, proba], role="classifier")]))[OUT]
-    assert "answer.list_float" not in text
+    assert "list_outputs(" not in text and "answer.list_f" not in text
     if "def predict_proba_outputs(" in text:
-        assert "answer.list_f32(" in text
+        assert "return list_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)" in text
 
 
 def test_iterated_split_is_a_windows_walk():
@@ -245,6 +245,8 @@ def test_iterated_split_is_a_windows_walk():
     assert "def split(mut self, x: List[Float32], rows: Int, cols: Int) raises -> Windows:" in text
     assert 'var answer = self.member.call_named(MEMBER_OP_SCORE, -1, f32_matrix(x, rows, cols, "X"),' in text
     assert 'return Windows(count_value(answer, String("n_splits")), 4096, MEMBER_OP_TRANSFORM, 1)' in text
+    # (lane thin3-g3: each next() answers the core's (train, test) pairs)
+    assert "each a (train, test) `Split` of the core's" in text
 
 
 def test_nn_block_state_lends_float32_and_named_value_is_a_value():
@@ -295,7 +297,9 @@ def test_round2_function_output_keys():
                      {"name": "offsets", "kind": "array"}]}
     text = render(manifest(functions=[f]))[mojo_template.FUNCTIONS_OUT]
     assert 'FunctionOutputs.flag("packed")' in text
-    assert 'comptime FN_MODEL_SELECTION_CROSS_VALIDATE_ESTIMATOR_STATE_FAMILY = "estimator_family"' in text
+    # (lane thin3-g3: the core answers the states as (family, handle) rows; no families constant)
+    assert 'FunctionOutputs.take_state("estimator", item)' in text
+    assert "_STATE_FAMILY" not in text
     assert "comptime FN_MODEL_SELECTION_CROSS_VALIDATE_SPLITTER_HANDLE_FAMILY = 37" in text
     assert 'comptime FN_MODEL_SELECTION_CROSS_VALIDATE_SPLITTER_GIVEN_PARAM = "cv"' in text
     # lane adapters-thin (K3): train / members cut by the core, read with FunctionOutputs.list; no SPLIT constants

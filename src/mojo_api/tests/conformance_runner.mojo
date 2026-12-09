@@ -24,7 +24,7 @@ from core.member_labels import MEMBER_CLASSES_GIVEN
 from core.result_store import RESULT_DTYPE_TEXT
 from core.verify_scratch import verify_scratch_dir, verify_scratch_write
 from mojo_api.member import (
-    Member, NamedOutputs, f32_matrix, labels_matrix, apply_float64, text_values, named_int, named_float, named_bool,
+    Member, f32_matrix, labels_matrix, apply_float64, list_float32, list_float64, named_int, named_float, named_bool,
     named_text, named_none, named_numbers, named_texts, named_integers,
 )
 from mojo_api.functions import FunctionArray, FunctionOutputs, function_id, function_call
@@ -595,19 +595,20 @@ def replay_function(r: CaseRecord, root: String) raises -> Int:
 # ---- the split cases (kind S): THE LIST FORM through Member by name
 
 
-def _list_name(answer: NamedOutputs, method: String) raises -> String:
-    """The answer's output name: the LIST path the core lists in "@nesting", else its one public field, else the
-    method's name."""
-    var at = answer.index("@nesting")
-    if at >= 0:
-        var paths = text_values(answer.fields[at].data)
-        if len(paths) > 0:
-            return paths[0].copy()
-    for k in range(len(answer.fields)):  # small-loop(the answer's fields)
-        if not answer.fields[k].name.startswith("@") and answer.fields[k].name != "notices" \
-                and answer.fields[k].name != "notice_categories":
-            return answer.fields[k].name.copy()
-    return method.copy()
+def _list_sizes(mut m: Member, x: List[Float32], rows: Int, cols: Int) raises -> List[Int]:
+    """THE LIST FORM IN PLACE (lane thin3-g3: mojo_api/member.mojo `list_float32` / `list_float64`, the output's dtype as
+    the core sizes it): each output's element count. (Deleted: `_list_name`, the RESULT form's output name.)"""
+    var sized = m.outputs(MEMBER_OP_PREDICT_PROBA, -1, rows, cols, 1)
+    var out = List[Int]()
+    if sized[2] == MEMBER_F64:
+        var parts = list_float64(m, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+        for j in range(len(parts)):  # small-loop(the fit's outputs)
+            out.append(len(parts[j]))
+    else:
+        var parts32 = list_float32(m, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+        for j in range(len(parts32)):  # small-loop(the fit's outputs)
+            out.append(len(parts32[j]))
+    return out^
 
 
 def replay_split(r: CaseRecord) raises -> Int:
@@ -642,8 +643,7 @@ def replay_split(r: CaseRecord) raises -> Int:
     m.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(Int(y.unsafe_ptr()), rows, t, MEMBER_F64), MemberMatrix(),
           MEMBER_CLASSES_GIVEN)
     _ = len(y)  # (read through its address above)
-    var answer = m.list_outputs(MEMBER_OP_PREDICT_PROBA, f32_matrix(x, rows, cols, "X"))
-    var parts = answer.list_f64(_list_name(answer, method))
+    var parts = _list_sizes(m, x, rows, cols)
     var refused = False
     try:
         _ = apply_float64(m, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
@@ -654,18 +654,17 @@ def replay_split(r: CaseRecord) raises -> Int:
     if len(parts) != r.size(counts):
         raise Error(what + ": " + String(len(parts)) + " parts, want " + String(r.size(counts)))
     for j in range(len(parts)):  # small-loop(the fit's outputs)
-        if len(parts[j]) != rows * Int(r.number(r.at(counts, j))):
-            raise Error(what + ": part " + String(j) + " holds " + String(len(parts[j])) + " values")
+        if parts[j] != rows * Int(r.number(r.at(counts, j))):
+            raise Error(what + ": part " + String(j) + " holds " + String(parts[j]) + " values")
     if r.flag(r.get(0, "whole"), True):
         var first = List[Float64](capacity=rows)
         for i in range(rows):  # small-loop(the first output's labels)
             first.append(y[i * t])
         var one = Member(est, List[String](), List[SchemaValue]())
         one.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(first, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
-        var whole_answer = one.list_outputs(MEMBER_OP_PREDICT_PROBA, f32_matrix(x, rows, cols, "X"))
         _ = len(first)  # (thin-g3 audit: read through labels_matrix's view during the fit: named again, AGENTS.md part 6)
-        var whole = whole_answer.list_f64(_list_name(whole_answer, method))
-        if len(whole) != 1 or len(whole[0]) != rows * Int(r.number(r.at(counts, 0))):
+        var whole = _list_sizes(one, x, rows, cols)
+        if len(whole) != 1 or whole[0] != rows * Int(r.number(r.at(counts, 0))):
             raise Error(what + ": one output gives " + String(len(whole)) + " parts")
     _ = len(x)  # (thin-g3 audit: read through the f32_matrix views during the calls above: named again)
     _ = base.state  # the nested base lives as long as the META that names it

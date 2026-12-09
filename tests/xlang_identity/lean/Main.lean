@@ -7,7 +7,9 @@ verification/records/cross_language_identity/README.md). It reads tests/xlang_id
 (`Mojolearn.Estimator.make`: the same C calls the generated constructors make, without a type chosen at compile time),
 fits it, and writes each output exactly as the core answered it (the case's dtype must be the answer's: nothing is
 converted) to <out_dir>/<case>.<output>.bin, row-major, in the host's byte order (little-endian on every host the
-core is built for, as the cases are); <out_dir>/<case>.status is "ok" or the error's text.
+core is built for, as the cases are); <out_dir>/<case>.status is "ok" or the error's text. Each "digests" case (lane
+thin3-g3) builds its value from the tagged literal (`taggedValue`) and writes the core's digest of it to
+<out_dir>/<case>.digest.bin (64 ASCII hex bytes).
 
     lake build && .lake/build/bin/xlang_lean <cases_dir> <out_dir>     (MOJOLEARN_LIB_DIR / _LIB_NAME set)
 
@@ -91,20 +93,67 @@ def runCase (c spec : Json) (dir out : System.FilePath) : IO Unit := do
       | _, _ => throw (IO.userError s!"xlang_lean: {id}.{name} has neither a method nor an attribute")
     IO.FS.writeBinFile (out / s!"{id}.{name}.bin") (← outputBytes id name dtype value)
 
+/-- A digests case's tagged node (cases.json "digests_about") as the Lean value (lane thin3-g3; test code, not the
+library): {"int": n} `.int`, {"float": x} `.float`, {"bool": b} `.bool`, {"text": s} `.text` (a NUL kept),
+{"none": null} `.none`, {"list": [...]} `.list`, {"tuple": [...]} `.tuple`, {"dict": [[key, value], ...]} `.map` of
+`.text` keys in the given order. Layout only. -/
+partial def taggedValue (j : Json) : Except String Value := do
+  if let .ok x := j.getObjVal? "int" then return .int (Int64.ofInt (← x.getInt?))
+  if let .ok x := j.getObjVal? "float" then return .float (← x.getNum?).toFloat
+  if let .ok x := j.getObjVal? "bool" then return .bool (← x.getBool?)
+  if let .ok x := j.getObjVal? "text" then return .text (← x.getStr?)
+  if let .ok _ := j.getObjVal? "none" then return .none
+  if let .ok x := j.getObjVal? "list" then return .list (← (← x.getArr?).mapM taggedValue)
+  if let .ok x := j.getObjVal? "tuple" then return .tuple (← (← x.getArr?).mapM taggedValue)
+  if let .ok x := j.getObjVal? "dict" then
+    let entries ← (← x.getArr?).mapM fun e => do
+      let kv ← e.getArr?
+      unless kv.size == 2 do throw s!"xlang_lean: a dict entry is not [key, value]: {e.compress}"
+      let k ← kv[0]!.getStr?
+      let v ← taggedValue kv[1]!
+      return (Value.text k, v)
+    return .map entries
+  throw s!"xlang_lean: an untagged digest node: {j.compress}"
+
+/-- One digests case (lane thin3-g3): the value built from its tagged literal, the core's digest of it (the generated
+`Mojolearn.digest`: ONE TREE sent, the core writes the structure text), its 64 hex digits written as their ASCII bytes
+to <out>/<id>.digest.bin. -/
+def runDigest (c : Json) (out : System.FilePath) : IO Unit := do
+  let id ← IO.ofExcept (c.getObjValAs? String "id")
+  let v ← IO.ofExcept (taggedValue (← IO.ofExcept (c.getObjVal? "value")))
+  match ← Mojolearn.digest v with
+  | .text j =>
+    -- (the output is JSON text, a JSON string of the 64 digits: read as JSON here, as Python's json.loads)
+    let s ← IO.ofExcept (Json.parse j >>= (·.getStr?))
+    unless s.utf8ByteSize == 64 do throw (IO.userError s!"xlang_lean: {id}: digest answered {s}, not 64 hex digits")
+    IO.FS.writeBinFile (out / s!"{id}.digest.bin") s.toUTF8
+  | other => throw (IO.userError s!"xlang_lean: {id}: digest answered {other.render}, not a text")
+
+/-- One case's run, its status file and its line (`run` the case's body). -/
+def recordCase (id : String) (out : System.FilePath) (run : IO Unit) : IO Bool := do
+  let mut status := "ok"
+  try
+    run
+  catch e =>
+    status := toString e
+  IO.FS.writeFile (out / s!"{id}.status") status
+  IO.println s!"xlang_lean: {id} {if status == "ok" then "ok" else "FAILED"}"
+  return status == "ok"
+
 def main (args : List String) : IO UInt32 := do
   let [dir, out] := args | do
     IO.eprintln "usage: xlang_lean <cases_dir> <out_dir>"
     return 2
   let spec ← IO.ofExcept (Json.parse (← IO.FS.readFile (System.FilePath.mk dir / "cases.json")))
+  let outDir := System.FilePath.mk out
   let mut failures := 0
   for c in ← IO.ofExcept (spec.getObjValAs? (Array Json) "cases") do
     let id := (c.getObjValAs? String "id").toOption.getD "?"
-    let mut status := "ok"
-    try
-      runCase c spec (System.FilePath.mk dir) (System.FilePath.mk out)
-    catch e =>
-      status := toString e
-    if status != "ok" then failures := failures + 1
-    IO.FS.writeFile (System.FilePath.mk out / s!"{id}.status") status
-    IO.println s!"xlang_lean: {id} {if status == "ok" then "ok" else "FAILED"}"
+    let ok ← recordCase id outDir (runCase c spec (System.FilePath.mk dir) outDir)
+    if !ok then failures := failures + 1
+  -- lane thin3-g3 (thin2-core item 6): the digest(value) cases
+  for c in (spec.getObjValAs? (Array Json) "digests").toOption.getD #[] do
+    let id := (c.getObjValAs? String "id").toOption.getD "?"
+    let ok ← recordCase id outDir (runDigest c outDir)
+    if !ok then failures := failures + 1
   return if failures > 0 then 1 else 0
