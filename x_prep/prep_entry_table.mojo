@@ -25,7 +25,7 @@ numerical work to split.
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_word, entry_table_publish, entry_table_read
 from core.native_descriptor_abi import NativeDescriptorCall
 from x_prep.transport_abi import XP_TRANSPORT_ABI, XP_OP_COUNT
-from core.scaler_native_api import SCALER_NATIVE_ABI, SCALER_OP_COUNT
+from preprocessing.scaler_native_api import SCALER_NATIVE_ABI, SCALER_OP_COUNT
 
 comptime PREP_TABLE_X_PREP = 0
 comptime PREP_TABLE_SCALER = 1

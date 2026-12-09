@@ -38,11 +38,11 @@ Every unit is independent and the case table runs across host cores.
 from std.math import isnan
 from std.memory import bitcast
 from core.member_abi import MEMBER_OP_INVERSE_TRANSFORM
-from core.scaler_core import (
+from preprocessing.scaler_core import (
     ScalerTableCalls, ScalerStandardFit, scaler_standard_fit_core, scaler_minmax_partial_fit_run,
     SCALER_SEEN_INT, SCALER_SEEN_FLOAT, SCALER_SEEN_INT_ROW, SCALER_SEEN_FLOAT_ROW,
 )
-from core.scaler_lifecycle_run import (
+from preprocessing.scaler_lifecycle_run import (
     ScalerSeenView, ScalerStandardMerged, scaler_standard_partial_fit_run,
     SCALER_SEEN_SOURCE_SCALAR, SCALER_SEEN_SOURCE_I64, SCALER_SEEN_SOURCE_F32,
 )

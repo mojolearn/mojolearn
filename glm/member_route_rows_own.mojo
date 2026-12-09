@@ -17,8 +17,8 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_DEVICE
 from core.member_route_rows import scaler_route_row, kmeans_route_row, member_route_row_device
 from glm.linear_route import linear_route_slots, linear_route_weighted_slot, linear_route_tsqr_slot
 # StandardScaler / MinMaxScaler
-from core.scaler_member import scaler_member_v2
-from core.scaler_native_api import scaler_native_v1, SCALER_OP_COUNT
+from preprocessing.scaler_member import scaler_member_v2
+from preprocessing.scaler_native_api import scaler_native_v1, SCALER_OP_COUNT
 from preprocessing.scaler_native_host import ScalerHostKernels
 from preprocessing.scaler_native_device import ScalerDeviceKernels
 from preprocessing.prep_member_store import prep_member_store_v1

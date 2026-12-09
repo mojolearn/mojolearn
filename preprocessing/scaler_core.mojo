@@ -23,13 +23,13 @@ splits independent column blocks across devices.
 """
 from std.memory import unsafe_memcpy, bitcast
 from core.entry_table import EntryRef, entry_ref_call
-from core.scaler_native_api import (
+from preprocessing.scaler_native_api import (
     ScalerFitRequest, ScalerTransformRequest, MinMaxFitRequest, MinMaxTransformRequest,
     SCALER_OP_FIT, SCALER_OP_TRANSFORM, SCALER_OP_MINMAX_FIT, SCALER_OP_MINMAX_TRANSFORM,
     SCALER_OP_STANDARD_FIT_TRANSFORM, SCALER_OP_MINMAX_FIT_TRANSFORM,
 )
 from x_prep.preprocessing_program import prep_program_stage as _stage
-from core.scaler_fit_impl import (
+from preprocessing.scaler_fit_impl import (
     scaler_all_finite, scaler_check_stats, scaler_check_missing, scaler_refuse_infinite_columns,
     scaler_feature_indices, scaler_fill,
 )

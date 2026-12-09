@@ -142,7 +142,7 @@ from core.member_families import MEMBER_FAMILY_GP
 from core.member_notices import member_notice_add, MEMBER_NOTICE_GP_RIDGE, MEMBER_NOTICE_WORDS
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.scaler_native_api import ScalerDriver, PrepProgramDriver, SCALER_OP_DIRECT
+from preprocessing.scaler_native_api import ScalerDriver, PrepProgramDriver, SCALER_OP_DIRECT
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 
 comptime _CHUNK = 256

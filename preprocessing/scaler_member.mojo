@@ -78,7 +78,7 @@ bookkeeping; the kernels are the family's.
 """
 from std.sys.info import size_of
 from std.memory import unsafe_memcpy, bitcast
-from core.scaler_core import (
+from preprocessing.scaler_core import (
     ScalerTableCalls, ScalerStandardFit, ScalerTransformSpec, scaler_standard_fit_core, scaler_minmax_fit_core,
     scaler_minmax_keep_extrema, scaler_transform_rows, scaler_transform_core, SCALER_SEEN_INT,
     SCALER_SEEN_FLOAT, SCALER_SEEN_INT_ROW, SCALER_SEEN_FLOAT_ROW,
@@ -103,13 +103,13 @@ from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from std.atomic import Atomic, Ordering
 from core.entry_table import entry_ref_call
-from core.scaler_core import scaler_transform_rows_valid
-from core.scaler_fit_impl import scaler_check_stats, scaler_counts
-from core.scaler_lifecycle_run import (
+from preprocessing.scaler_core import scaler_transform_rows_valid
+from preprocessing.scaler_fit_impl import scaler_check_stats, scaler_counts
+from preprocessing.scaler_lifecycle_run import (
     ScalerSeenView, scaler_standard_partial_fit_run, SCALER_SEEN_SOURCE_SCALAR, SCALER_SEEN_SOURCE_I64,
     SCALER_SEEN_SOURCE_F32,
 )
-from core.scaler_native_api import SCALER_OP_FIT_SLOT, SCALER_OP_TRANSFORM_SLOT
+from preprocessing.scaler_native_api import SCALER_OP_FIT_SLOT, SCALER_OP_TRANSFORM_SLOT
 from core.seq_member_rows import (
     SeqRows, SEQ_ROUTE_STORE, seq_rows_route, member_rows_open, seq_rows_close, seq_rows_count, seq_rows_host,
     seq_rows_target,
