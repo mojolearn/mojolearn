@@ -122,6 +122,9 @@ from core.member_present import member_present_keeps_label_dtype  # lane doors-d
 from core.member_schema_types import SCHEMA_ROLE_CLASS_CODES, SCHEMA_SPARSE_OUTPUT_SAME, SCHEMA_OUT_STATE
 from core.result_store import ResultArray, result_zero_width
 from core.member_abi import MEMBER_COLS_ZERO_WIDTH  # parity-api: an (n, 0) output
+# lane adapters-thin (row 1, THE LIST FORM): the counts attribute read by the core (was every adapter's read after the call)
+from core.member_abi import MEMBER_OP_PREDICT_PROBA
+from core.member_schema_run import schema_attribute_read, schema_attribute_copy
 from core.member_abi import (
     MemberCall, MemberMatrix, MemberPlan, member_call,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_OP_OUTPUTS,
@@ -2573,6 +2576,67 @@ def _result_exports(plan: MemberPlan, labels: List[MemberLabels], state: Int, me
                 var declared = nesting.fields()
                 for d in range(len(declared)):  # small-loop(the three nesting fields)
                     result.append(declared[d].copy())
+    if method.nested_separator.byte_length() > 0:
+        # lane adapters-thin (row 10): a "nested_result" method's names ("<site>__<column>": MCMC.summary) answered as
+        # DOTTED names, the RESULT's one nesting grammar (core/result_store.mojo: every prefix a mapping), so every
+        # adapter reads the dict of dicts with its one nested reader (was each adapter's split at "__"). Once per
+        # RESULT call of such a method; one length test for every other
+        for f in range(len(result)):  # small-loop(the fields of one result)
+            result[f].name = result[f].name.replace(method.nested_separator, ".")
+
+
+def member_host_list_attribute(record: MemberSchemaRecord, operation: Int, query: Int) -> Int:
+    """THE LIST FORM's counts attribute of (`operation`, `query`) (lane adapters-thin, row 1: the method's
+    "split_by_attribute", resolved once into the record's presented-form word, bits 48 .. 59), -1 none. Only a
+    PREDICT_PROBA can carry one today (the multi-output classifiers), so every other call pays one compare."""
+    if operation != MEMBER_OP_PREDICT_PROBA:
+        return -1
+    var word = record.present_word(operation, query)
+    if word < 0:
+        return -1
+    return ((word >> 48) & 4095) - 1
+
+
+def member_host_list_sizes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, attribute: Int) raises -> List[Int]:
+    """The per-output counts the fitted attribute `attribute` holds (n_classes_per_output_), EMPTY when it is Python's
+    None (a fit of one output: the answer is one array). One attribute read (a view of the state's words) and one copy
+    of its t integers, once per such call (lane adapters-thin; was every adapter's read after the call)."""
+    var out = List[Int]()
+    if not record.named():
+        return out^
+    ref e = schema_estimator_ref(record.index)[]
+    var attr = schema_attribute_read(plan, record, state, e, attribute)
+    if attr.none:
+        return out^
+    var n = attr.rows * max(attr.cols, 1)
+    if n <= 0:
+        return out^
+    var words = List[Int64](length=n, fill=Int64(0))
+    schema_attribute_copy(attr, Int(words.unsafe_ptr()), n * 8, MEMBER_I64)
+    for i in range(n):  # small-loop(the fit's outputs: one count each)
+        if words[i] < 0:
+            raise Error("RuntimeError: mojolearn core: a per-output count of " + e.attributes[attribute].name
+                + " is negative")
+        out.append(Int(words[i]))
+    return out^
+
+
+def member_host_list_refuse(plan: MemberPlan, record: MemberSchemaRecord, state: Int, operation: Int,
+                            query: Int) raises:
+    """A DST call of a list-form method on a fit of SEVERAL outputs (lane adapters-thin, row 1; was every typed
+    adapter's refusal, plan.py SPLIT_REFUSAL_TEXT): refused in the core's words; the list form is a RESULT call
+    (mojolearn_member_output_form answers MOJOLEARN_CALL_FORM_LIST). One compare for every other operation; one
+    attribute read for such a method."""
+    var attribute = member_host_list_attribute(record, operation, query)
+    if attribute < 0:
+        return
+    if len(member_host_list_sizes(plan, record, state, attribute)) == 0:
+        return
+    ref e = schema_estimator_ref(record.index)[]
+    var m = _call_method(e, operation, query)
+    var name = e.methods[m].name.copy() if m >= 0 else String("predict_proba")
+    raise Error("ValueError: " + e.name + "." + name + ": this fit has several outputs, so the answer is one array per "
+        + "output: ask its form (MOJOLEARN_CALL_FORM_LIST) and read the list from the RESULT")
 
 
 def _unsized(estimator: String, method: String) -> String:
@@ -2776,6 +2840,7 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     member_host_call(plan, record, operation, call, keys, values, second, unused)
     var name0 = method.out_names[0].copy() if len(method.out_names) > 0 else method.name.copy()
     var rank0 = method.out_ranks[0] if len(method.out_ranks) > 0 else (1 if cols == 1 else 2)
+    var first_at = len(kept)  # lane adapters-thin: output 0's field, cut below for a list-form fit
     if text_coded and _outlier_decoded(plan, record, operation):
         # lane doors-meta D4: TEXT labels with a given outlier_label that is no class (core/outlier_label_decode.mojo)
         kept.append(member_result_text_labels(name0^, outlier_decode_labels(record), Int(first.unsafe_ptr()),
@@ -2794,6 +2859,19 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
             kept.append(ResultArray(name1^, second_dtype, 1, rows, 0, second_bytes^))
         else:
             kept.append(ResultArray(name1^, second_dtype, 2, rows, second_cols, second_bytes^))
+    if method.list_attribute >= 0:
+        # lane adapters-thin (row 1, MOJOLEARN_CALL_FORM_LIST): a fit of SEVERAL outputs answers one array per output,
+        # cut here by columns by the fitted counts (core/member_result.mojo THE LIST-OF-ARRAYS RESULT FORM: fields
+        # "<output>.<j>", "@nesting" a LIST of t; counts that do not cover the answer refused in words); a fit of one
+        # output (counts None) keeps the one field. Was every adapter's read of the counts and its cut. One compare
+        # for every other method; one attribute read and one copy of the answer's columns for this one
+        var sizes = member_host_list_sizes(plan, record, call.state, method.list_attribute)
+        if len(sizes) > 0:
+            var nesting = ResultNesting()
+            member_result_list_by(kept, first_at, sizes, True, nesting)
+            var declared = nesting.fields()
+            for d in range(len(declared)):  # small-loop(the three nesting fields)
+                kept.append(declared[d].copy())
 
 
 def member_host_feature_names(plan: MemberPlan, record: MemberSchemaRecord, state: Int, keys: List[String],
@@ -4046,7 +4124,8 @@ def _made_record(index: Int, e: SchemaEstimator, keys: List[String], values: Lis
             # for every other state
             record.forms_ops.append(method.op)
             record.forms_queries.append(q)
-        if (method.role == SCHEMA_ROLE_CLASS_CODES or method.shape_form != 0) and record.present_word(method.op, q) < 0:
+        if (method.role == SCHEMA_ROLE_CLASS_CODES or method.shape_form != 0 or method.list_attribute >= 0) and (
+                record.present_word(method.op, q) < 0):
             # lane audit-move-a (audit-move-c item 5): the presented form of this method's output (role class codes,
             # shape form; the first method of each (op, query), as the sizing call's scan picked it), resolved once
             # here so core/member_present_entry.mojo reads one word per sizing call (SCHEMA_SHAPE_FORM_UNSET is 0)
@@ -4054,8 +4133,10 @@ def _made_record(index: Int, e: SchemaEstimator, keys: List[String], values: Lis
             record.present_queries.append(q)
             # lane runtime-decisions: a STAGES form carries its stage source in the same word (bits 16 .. 31 the fixed
             # count, bits 32 .. 47 the construction param's index + 1), so the sizing call reads no schema
+            # lane adapters-thin (row 1): bits 48 .. 59 the LIST FORM's counts attribute index + 1 (0 none), so the sizing
+            # call and the dst call find it in the same word (`member_host_list_attribute`)
             record.present_words.append((method.role + 1) | (method.shape_form << 8) | (method.stages_count << 16)
-                                        | ((method.stages_param + 1) << 32))
+                                        | ((method.stages_param + 1) << 32) | ((method.list_attribute + 1) << 48))
     if len(record.admit_ops) > 0 and len(record.admit_ops) == len(e.methods):
         # every method is an admit method (the neural session's 270): one compare per call, not a list scan
         record.admit_all = True

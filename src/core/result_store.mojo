@@ -336,6 +336,15 @@ struct FunctionResult(Movable):
         self.public = List[Int]()
         self.form = -1
         self.nested = False
+        self.reindex()
+
+    def reindex(mut self):
+        """The public fields, the form and the nested mark made from the fields (module note on `public`): at mint, and
+        again by a caller that adds fields to a minted result (core/function_call.mojo: an entry-minted RESULT that the
+        call's own fields join). One pass over the few names."""
+        self.public = List[Int]()
+        self.form = -1
+        self.nested = False
         for i in range(len(self.arrays)):  # small-loop(the fields of one result, once at mint)
             ref name = self.arrays[i].name
             if name.startswith("@"):

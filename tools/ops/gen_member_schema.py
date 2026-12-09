@@ -5243,10 +5243,45 @@ def estimator_lines(i, e, texts, hooks, finishes):
         elif "middle_pow2_of" in r3:
             body.append("    a%d.rank3_kind = %d" % (k, RANK3_KINDS["middle_pow2_of"]))
             body.append("    a%d.rank3_at = %d" % (k, [x["name"] for x in e["attributes"]].index(r3["middle_pow2_of"])))
+        body += container_lines(e, a, k)  # lane adapters-thin (rows 3-5): the core's container of the read
         body.append("    e.attributes.append(a%d^)" % k)
     emit_cond_table(out, e)
     out += body
     out.append("    return e^")
+    return out
+
+
+#: lane adapters-thin (rows 3-5): the containers the CORE writes nested (core/member_schema_types.mojo
+#: SCHEMA_CONTAINER_*; tools/ops/adapter_templates/plan.py CORE_CONTAINERS), and the item type codes (SCHEMA_ITEM_*)
+CONTAINER_CODES = {"tuple": 1, "list": 2, "csr": 3}
+ITEM_TYPE_CODES = {"int": 0, "float": 1, "bool": 2, "str": 3}
+
+
+def container_lines(e, a, k):
+    """An attribute's container fields (lane adapters-thin; core/member_container_result.mojo): the container code, the
+    item types, the rows form and its width, a CSR's shape sources. A state attribute keeps its RESULT of states (its
+    "dict" keyed by another attribute is the adapter's map); a Python-only container is the Python template's."""
+    code = CONTAINER_CODES.get(a.get("container"))
+    if code is None or a.get("state"):
+        return []
+    out = ["    a%d.container = %d" % (k, code)]
+    for t in a.get("item_types") or []:
+        if t not in ITEM_TYPE_CODES:
+            raise SchemaError("%s.%s: item_types names %r (one of %s)" % (e["name"], a["name"], t,
+                                                                          ", ".join(sorted(ITEM_TYPE_CODES))))
+        out.append("    a%d.item_types.append(%d)" % (k, ITEM_TYPE_CODES[t]))
+    if a.get("container_rows"):
+        out.append("    a%d.container_rows = True" % k)
+    if isinstance(a.get("width"), int) and a["width"] > 0:
+        out.append("    a%d.container_width = %d" % (k, a["width"]))
+    names = [x["name"] for x in e["attributes"]]
+    shape = a.get("csr_shape") or []
+    for field, src in zip(("csr_rows_at", "csr_cols_at"), shape):
+        if src != "rows":
+            if src not in names:
+                raise SchemaError("%s.%s: csr_shape names %r, no attribute of the estimator" % (e["name"], a["name"],
+                                                                                              src))
+            out.append("    a%d.%s = %d" % (k, field, names.index(src)))
     return out
 
 
@@ -5292,6 +5327,14 @@ def method_pass3_lines(e, m, k, texts):
         out.append("    m%d.list_sizes_block = %d" % (k, _block_number(o["list_by"]["sizes_block"], _ABI)))
         if o["list_by"]["axis"] == "rows":
             out.append("    m%d.list_by_rows = True" % k)
+    # lane adapters-thin (row 1, MOJOLEARN_CALL_FORM_LIST): the counts attribute a several-output fit is cut by (the core
+    # answers the list form; no adapter reads it), and (row 10) a nested_result method's name separator
+    if isinstance(m.get("split_by_attribute"), str):
+        names = [a.get("name") for a in e.get("attributes") or [] if isinstance(a, dict)]
+        if m["split_by_attribute"] in names:
+            out.append("    m%d.list_attribute = %d" % (k, names.index(m["split_by_attribute"])))
+    if isinstance(m.get("nested_result"), str) and m["nested_result"]:
+        out.append("    m%d.nested_separator = String(%s)" % (k, json.dumps(m["nested_result"])))
     # lane runtime-decisions (an output's "none_negative"): the integer fields the core answers as None when negative
     none_neg = sum(1 << j for j, o in enumerate(m.get("outputs") or []) if isinstance(o, dict)
                    and o.get("none_negative"))

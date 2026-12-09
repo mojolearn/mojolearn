@@ -20,6 +20,7 @@ COST: once per sizing call, where every adapter made the same decisions after it
 """
 from core.member_abi import MemberPlan, MEMBER_OP_FIT, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_I32, MEMBER_COLS_ZERO_WIDTH
 from core.member_host_door import member_host_outputs_sized, member_host_fit_outputs_sized
+from core.member_host_door import member_host_list_sizes  # lane adapters-thin (row 1, THE LIST FORM)
 from core.member_present import (
     member_present_rank_words, member_present_text_coded, member_present_label_dtype, MEMBER_Y_MATRIX,
 )
@@ -138,6 +139,12 @@ def member_present_output_into(plan: MemberPlan, record: MemberSchemaRecord, sta
     else:
         member_present_rank_words(shape_form, sized[0], sized[1], steps, y_matrix, rank, e0, e1, e2)
     var form = PRESENT_CALL_RESULT if dtype == SCHEMA_DTYPE_TEXT else PRESENT_CALL_DST
+    if not fit_ask and word >= 0 and ((word >> 48) & 4095) > 0:
+        # lane adapters-thin (row 1): THE LIST FORM: a fit of several outputs (the counts attribute the word names is not
+        # None) answers one array per output through a RESULT call (core/member_host_door.mojo `member_host_call_result`
+        # cuts it); one bit test for every other output
+        if len(member_host_list_sizes(plan, record, state, ((word >> 48) & 4095) - 1)) > 0:
+            form = PRESENT_CALL_LIST
     var out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
     out[0] = Int64(sized[0])
     out[1] = Int64(sized[1])

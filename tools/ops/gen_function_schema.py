@@ -2364,6 +2364,17 @@ def layout_lines(gen, i, f, abi, texts):
             out.append("    %s.dtype_follows = %d" % (v, [a["name"] for a in f["arrays"]].index(
                 o["dtype_follows"]["array"])))
             out.append("    %s.dtype_word = %d" % (v, o["dtype_follows"]["int"]))
+        # lane adapters-thin (rows 2, 20; THE CORE FORMS): an entry's "list" output ("<out>_<i>" fields) answered as
+        # "<out>.<i>" with "<out>" a LIST, and an output cut by its sizes output (FunctionOutputSpec.list_items /
+        # split_by / split_form / split_minus: core/function_call.mojo `_nest_outputs`)
+        if o.get("list") and o.get("entry"):
+            out.append("    %s.list_items = True" % v)
+        if isinstance(o.get("split_by"), str) and o["split_by"] in names:
+            out.append("    %s.split_by = %d" % (v, names.index(o["split_by"])))
+            ends = o.get("split_ends")
+            out.append("    %s.split_form = %d" % (v, 2 if ends == "offsets" else (1 if ends else 0)))
+            if o.get("split_minus"):
+                out.append("    %s.split_minus = %d" % (v, int(o["split_minus"])))
         for j, n in enumerate(o.get("notices", [])):
             # audit-p3-f1b ONE LIST row 2 (W2-CORE's FunctionOutputSpec notice_bits / notice_categories / notice_texts)
             out.append("    %s.notice_bits.append(%d)" % (v, n["bit"]))
@@ -2388,6 +2399,9 @@ def layout_lines(gen, i, f, abi, texts):
         if o.get("hidden"):
             out.append("    %s.hidden = True" % v)
         out.append("    lay.outputs.append(%s^)" % v)
+    if any((o.get("list") and o.get("entry")) or isinstance(o.get("split_by"), str)
+           or ("per_item" in o and not per_item_of_output(f, o)) for o in f["outputs"]):
+        out.append("    lay.nested_outputs = True")  # lane adapters-thin: `_nest_outputs` runs for this function only
     if f.get("result_object"):
         out.append("    lay.result_object = True")
     out += ["    lay.devices = %d" % gen.mask_of(f["devices"], gen.DEVICE_BITS),

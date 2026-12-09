@@ -121,6 +121,9 @@ from core.admission_array import admission_array, ADMIT_LAYOUT_STRIDED, ADMIT_RA
 # lane old-python-core r2 F8: a table (MOJOLEARN_X_TABLE) is a member's X only; a function's array is refused in words
 from core.admission_table import table_block_refusal, TABLE_X
 from core.member_param_tree import member_param_json_texts, tree_digest_structure, SCHEMA_VALUE_TREE
+# lane adapters-thin (rows 2, 20): the nested function outputs (`_nest_outputs`)
+from core.result_store import ResultNesting
+from core.member_result import member_result_list_by
 
 #: the dtypes a strided function array keeps as they are (every standard code, float16 and bfloat16): the admission
 #: changes the layout and the element types only a descriptor carries; the function's own dtype rules then apply
@@ -435,6 +438,15 @@ struct FunctionOutputSpec(Copyable, Movable):
     # lane wiring-core (no adapter shifts an index): the output holds 0-based positions; the C library adds the call's
     # index base (the reserved "__index_base__" value of a 1-based language) where it writes it
     var positions: Bool
+    # lane adapters-thin (rows 2, 20; capi/mojolearn_core.h "Lane adapters-thin"): THE NESTED FUNCTION OUTPUTS
+    # (`_nest_outputs`): `list_items` an entry's list output whose "<name>_<i>" fields are answered "<name>.<i>" with
+    # "<name>" a LIST in "@nesting"; `split_by` the index of the output whose sizes cut this flat output into
+    # "<name>.<j>" (-1 none; the sizes output then leaves the RESULT), `split_form` 0 lengths, 1 ends, 2 CSR offsets (a
+    # leading 0, then each end), `split_minus` subtracted from each length (CSI's edges: bins - 1)
+    var list_items: Bool
+    var split_by: Int
+    var split_form: Int
+    var split_minus: Int
 
     def __init__(out self, var name: String, kind: Int, dtype: Int, rank: Int, slot: Int):
         self.name = name^
@@ -477,6 +489,10 @@ struct FunctionOutputSpec(Copyable, Movable):
         self.dtype_follows = -1
         self.dtype_word = -1
         self.positions = False
+        self.list_items = False
+        self.split_by = -1
+        self.split_form = 0
+        self.split_minus = 0
         if self.is_state:
             self.kind = FUNCTION_OUTPUT_DATA
             self.by_entry = True
@@ -530,6 +546,9 @@ struct FunctionLayout(Movable):
     var dim_slots: List[Int]
     var arrays: List[FunctionArraySpec]
     var outputs: List[FunctionOutputSpec]
+    # lane adapters-thin: some output is answered nested (a list output, a per_item list, a "split_by" cut): the call
+    # runs `_nest_outputs` on its RESULT; False (GEN writes `lay.nested_outputs = True` otherwise): one Bool test
+    var nested_outputs: Bool
     var result_object: Bool
     var devices: Int
     var modes: Int
@@ -579,6 +598,7 @@ struct FunctionLayout(Movable):
         self.dim_slots = List[Int]()
         self.arrays = List[FunctionArraySpec]()
         self.outputs = List[FunctionOutputSpec]()
+        self.nested_outputs = False
         self.result_object = False
         self.devices = 0
         self.modes = 0
@@ -2600,11 +2620,112 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
             # a copy of every kept output array per call)
             minted[].arrays.extend(kept^)
             result_notices_append(minted[].arrays, notice_texts, notice_categories)
+            if lay.nested_outputs:
+                _nest_outputs(plan, items, minted[].arrays)  # lane adapters-thin (rows 2, 20)
+            minted[].reindex()  # lane adapters-thin: the public fields and the form of the joined RESULT
             return word
+    if lay.nested_outputs:
+        _nest_outputs(plan, items, kept)  # lane adapters-thin (rows 2, 20): one Bool test for every other function
     result_notices_append(kept, notice_texts, notice_categories)
     if len(kept) == 0:
         return 0
     return result_mint(plan.id, kept^)
+
+
+def _field_at(fields: List[ResultArray], name: String) -> Int:
+    """The index of the field `name`, -1 none. A scan of the RESULT's few fields."""
+    for i in range(len(fields)):  # small-loop(the fields of one result)
+        if fields[i].name == name:
+            return i
+    return -1
+
+
+def _ints_of(field: ResultArray) raises -> List[Int]:
+    """A sizes field's elements as ints (int64, int32 or float64 as the entry wrote them). Once per cut."""
+    var out = List[Int]()
+    var n = field.count()
+    var at = Int(field.data.unsafe_ptr())
+    for i in range(n):  # small-loop(the cut's items: one size each)
+        if field.dtype == MEMBER_I64:
+            out.append(Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[i]))
+        elif field.dtype == MEMBER_I32:
+            out.append(Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[i]))
+        elif field.dtype == MEMBER_F64:
+            out.append(Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[i]))
+        elif field.dtype == MEMBER_F32:
+            out.append(Int(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=at)[i]))
+        else:
+            raise Error("RuntimeError: mojolearn core: the sizes field " + field.name + " is not numeric")
+    return out^
+
+
+def _nest_outputs(plan: FunctionPlan, items: List[List[Int]], mut fields: List[ResultArray]) raises:
+    """THE NESTED FUNCTION OUTPUTS (lane adapters-thin, rows 2, 20; capi/mojolearn_core.h "Lane adapters-thin"): the
+    RESULT's list outputs answered in the one nesting grammar every adapter reads (core/result_store.mojo THE NESTING OF
+    A DOTTED RESULT), so no adapter cuts or parses names:
+      - an entry's list output ("<name>_<i>" fields: pywt's coeffs, a reduce's totals) renamed "<name>.<i>";
+      - an unnamed ARRAY LIST's per-item output (`_per_item_fields` names its items "<name>.<i>");
+      - a flat output with "split_by" cut by its sizes output into "<name>.<j>" (by rows, each part its own field: one
+        copy of the flat bytes; lengths, ends or CSR offsets; each length less `split_minus`), the sizes output then
+        left out of the RESULT (was every adapter's `split_by` / `_split_by`);
+    each "<name>" listed as a LIST of its item count in "@nesting". Once per call of a function with such an output
+    (`lay.nested_outputs`); nothing for any other."""
+    ref lay = plan.layout
+    var nesting = ResultNesting()
+    var drop = List[String]()
+    for i in range(len(lay.outputs)):  # small-loop(the function's outputs)
+        ref o = lay.outputs[i]
+        if o.list_items:
+            var prefix = o.name + "_"
+            var count = 0
+            for f in range(len(fields)):  # small-loop(the fields of one result)
+                var n = fields[f].name.copy()
+                if n.startswith(prefix) and n.byte_length() > prefix.byte_length():
+                    var tail = String(n[byte=prefix.byte_length():])
+                    var digits = True
+                    var tb = tail.as_bytes()
+                    for b in range(len(tb)):  # small-loop(the digits of one item index)
+                        if tb[b] < 48 or tb[b] > 57:
+                            digits = False
+                    if digits:
+                        fields[f].name = o.name + "." + tail
+                        count += 1
+            if count > 0:
+                nesting.as_list(o.name, count)
+        elif o.per_item >= 0 and o.per_item < len(lay.arrays) and not lay.arrays[o.per_item].named:
+            var listed = len(items[o.per_item]) if o.per_item < len(items) else 0
+            if listed > 0 and _field_at(fields, o.name + ".0") >= 0:
+                nesting.as_list(o.name, listed)
+        if o.split_by >= 0 and o.split_by < len(lay.outputs):
+            var at = _field_at(fields, o.name)
+            var sized = _field_at(fields, lay.outputs[o.split_by].name)
+            if at < 0 or sized < 0:
+                continue  # written into a caller's dst (not kept): nothing to cut
+            var marks = _ints_of(fields[sized])
+            var sizes = List[Int]()
+            var start = 0
+            var first = 1 if o.split_form == 2 else 0  # CSR offsets: a leading 0, then each item's end
+            for k in range(first, len(marks)):  # small-loop(the cut's items)
+                if o.split_form >= 1:
+                    sizes.append(marks[k] - start)
+                    start = marks[k]
+                else:
+                    sizes.append(marks[k] - o.split_minus)
+            member_result_list_by(fields, at, sizes, False, nesting)
+            var sizes_name = lay.outputs[o.split_by].name.copy()
+            var known = False
+            for d in range(len(drop)):  # small-loop(the sizes outputs already marked)
+                if drop[d] == sizes_name:
+                    known = True
+            if not known:
+                drop.append(sizes_name^)
+    for d in range(len(drop)):  # small-loop(the sizes outputs the cuts used)
+        var gone = _field_at(fields, drop[d])
+        if gone >= 0:
+            _ = fields.pop(gone)
+    var declared = nesting.fields()
+    for d in range(len(declared)):  # small-loop(the three nesting fields)
+        fields.append(declared[d].copy())
 
 
 def _per_item_fields(plan: FunctionPlan, which: Int, item_views: List[Int], array_keys: List[String],
@@ -2629,7 +2750,9 @@ def _per_item_fields(plan: FunctionPlan, which: Int, item_views: List[Int], arra
     for j in range(len(item_views)):  # small-loop(the list's items, once per call)
         var v = arrays[item_views[j]]
         var dtype = o.dtype if o.dtype >= 0 else held.item_dtype[o.per_item][j]
-        var name = spec.name + "_" + o.name + "_" + String(j)
+        # lane adapters-thin (row 20): "<output>.<i>", the RESULT's nesting grammar (`_nest_outputs` lists "<output>" as a
+        # LIST); was "<list>_<output>_<i>", which every adapter parsed
+        var name = o.name + "." + String(j)
         if spec.named and array_keys[item_views[j]] != spec.name:
             name = o.name + "." + String(array_keys[item_views[j]][byte=spec.name.byte_length() + 1:])
         var moved = List[UInt8]()

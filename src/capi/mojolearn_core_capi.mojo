@@ -126,6 +126,7 @@ from core.member_host_params import (
     member_host_lend_specs, member_host_class,
 )
 from core.member_host_door import member_host_call_result, member_host_cast, MEMBER_LAYOUT_COLUMN_MAJOR
+from core.member_host_door import member_host_list_refuse  # lane adapters-thin (row 1, THE LIST FORM)
 from core.member_host_door import MEMBER_LAYOUT_DEVICE  # lane forms-c: a caller's device array (a Program's run)
 from core.member_host_door import member_host_fit_sparse_result  # lane sparse2 W1 (lane integ2)
 from core.archive_member_entry import archive_class_format
@@ -259,6 +260,8 @@ from core.model_sha256 import model_sha256_read, MODEL_SHA256_ATTRIBUTE  # audit
 # lane core-labels-out (rows 4-9, 24): the presented forms
 from core.member_present import MEMBER_Y_MATRIX, member_present_attribute, PRESENT_TEXTS
 from core.member_present import member_present_take_y_matrix  # lane old-python-core r3 MY
+from core.member_present import PRESENT_NONE, PRESENT_RESULT  # lane adapters-thin (rows 3-5)
+from core.member_container_result import member_container_result  # lane adapters-thin (rows 3-5)
 from core.member_present import member_present_keeps_label_dtype  # lane doors-data D1
 from core.member_present_entry import member_present_output, member_present_output_into, PRESENT_CALL_RESULT
 from core.member_result import member_result_form, member_result_text_labels
@@ -935,6 +938,9 @@ def mojolearn_member_call(family: Int, state: Int, op: Int, x: Int, rows: Int, c
         if query > 0:
             call.flags = MEMBER_FAMILY_QUERY
             call.block = query - 1
+        # lane adapters-thin (row 1): a dst call of a list-form fit (several outputs) refused in the core's words (one
+        # compare for every other operation)
+        member_host_list_refuse(plan, entry[].record, entry[].state, op, query - 1 if query > 0 else -1)
         member_host_apply(plan, entry[].record, op, call, x_inout)  # the record read in place: no other lookup
         _ = len(strided.x)  # read through call's views during the call
         _ = len(strided.y)
@@ -1899,6 +1905,9 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             if query > 0:
                 call.flags = MEMBER_FAMILY_QUERY
                 call.block = query - 1
+            if n_dst > 0:
+                # lane adapters-thin (row 1): a dst call of a list-form fit refused in the core's words
+                member_host_list_refuse(plan, entry[].record, entry[].state, op, query - 1 if query > 0 else -1)
             member_host_call(plan, entry[].record, op, call, named.keys, named.values, second, kept, x_inout)
         _ = len(block.ptrs)  # the block's own words (a cast, a reordered list) are read through call's words
         _ = len(block.held)
@@ -3634,6 +3643,10 @@ def mojolearn_estimator_attribute_form(estimator: Int, state: Int, attribute: In
             if which < 0:
                 raise Error("AttributeError: '" + e.name + "' object has no attribute '" + wanted + "'")
             answer = member_present_attribute(entry[].plan, entry[].record, entry[].state, e, which)
+            if e.attributes[which].container != 0 and answer[0] != PRESENT_NONE:
+                # lane adapters-thin (rows 3-5): a container attribute is read with mojolearn_estimator_result (the
+                # core's nested RESULT); its None stays PRESENT_NONE. One compare for every other attribute
+                answer[0] = PRESENT_RESULT
         var out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=form)
         for k in range(6):  # small-loop(the six form words)
             out[k] = Int64(answer[k])
@@ -3792,6 +3805,14 @@ def mojolearn_estimator_result(state: Int, name: Int, result: Int) abi("C") -> I
             raise Error("ValueError: mojolearn core C API: mojolearn_estimator_result reads the schema: the state was "
                 + "made by mojolearn_member_new, not by name")
         ref e = schema_estimator_ref(entry[].record.index)[]
+        var contained = schema_attribute_find(e, _c_text(name))
+        if contained >= 0 and e.attributes[contained].container != 0:
+            # lane adapters-thin (rows 3-5, MOJOLEARN_PRESENT_RESULT): a CONTAINER attribute (tuple / list / csr) as the
+            # nested RESULT the core writes (core/member_container_result.mojo), any family (a meta-estimator's too);
+            # one attribute find per RESULT read of an attribute (not a loop path)
+            var c_arrays = member_container_result(entry[].plan, entry[].record, entry[].state, e, contained)
+            _put(result, result_mint(-1, c_arrays^))
+            return CAPI_OK
         if e.family == MEMBER_FAMILY_ENSEMBLE:
             # ABI 11 (audit-p3-e0b SHARED NEED B): a meta-estimator's RESULT attributes (a search's PACK attributes,
             # every kind's handle-valued ones) are the core's (core/meta_admit_named.mojo `meta_admit_result`: each
