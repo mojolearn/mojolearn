@@ -344,8 +344,9 @@ func loadConformanceCases() error {
 			continue
 		}
 		toks := strings.Split(text, "\t")
-		// (thin4-g1 audit: a record of a kind outside the file's five is a malformed file, never kept unread)
-		if len(toks[0]) != 1 || !strings.Contains("FESVX", toks[0]) {
+		// (thin4-g1 audit: a record of a kind outside the file's six is a malformed file, never kept unread; lane
+		// mrun-g1: M, the member cases, replayed by member_cases_test.go)
+		if len(toks[0]) != 1 || !strings.Contains("FESVXM", toks[0]) {
 			return fmt.Errorf("%s:%d: a record of kind %q", path, line, toks[0])
 		}
 		at := 1
@@ -361,7 +362,7 @@ func loadConformanceCases() error {
 	if err := sc.Err(); err != nil {
 		return err
 	}
-	for _, kind := range []byte("FESVX") {
+	for _, kind := range []byte("FESVXM") {
 		if len(records[kind]) != header[kind] {
 			return fmt.Errorf("%s: %d %c records, the header counts %d", path, len(records[kind]), kind, header[kind])
 		}
@@ -373,15 +374,16 @@ func loadConformanceCases() error {
 	loadMemberCases(records['E'])
 	loadFunctionCases(records['X'])
 	splitCases = records['S']
+	memberCaseRecords = records['M']
 	skipped := len(conformanceSkipped) + len(records['V'])
 	for _, fc := range functionCases {
 		if fc.skip != "" {
 			skipped++
 		}
 	}
-	fmt.Printf("cases F %d\ncases E %d\ncases S %d\ncases V 0\ncases X %d\nskipped %d (V %d: the core verify replays "+
-		"them)\n", len(conformanceFixtures), len(conformanceCases), len(splitCases),
-		len(functionCases)-countSkippedFunctions(), skipped, len(records['V']))
+	fmt.Printf("cases F %d\ncases E %d\ncases S %d\ncases V 0\ncases X %d\ncases M %d\nskipped %d (V %d: the core "+
+		"verify replays them)\n", len(conformanceFixtures), len(conformanceCases), len(splitCases),
+		len(functionCases)-countSkippedFunctions(), len(memberCaseRecords), skipped, len(records['V']))
 	return nil
 }
 
