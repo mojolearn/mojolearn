@@ -23,6 +23,8 @@ THE ALLOW LIST (tools/identity_math_lint_allow.txt): one line per (file, enclosi
 on every backend for the values it sees, or feeds only an integer/layout decision), SAFE-NOT-SHIPPED (in no
 product binding). Unlisted sites fail; allow lines that match nothing are printed as STALE (and fail, so the list
 never outlives the code). sqrt is in NAMES: it is correctly rounded on the host and Apple but not on NVIDIA/AMD.
+sincos, fmod and remainder (audit of lane host-math, 2026-12-09): host calls that lower to the machine's libm, which
+the OWNED HOST MATH audit (tools/ops/host_math.py) refuses in a built library; the lint catches them before a build.
 
 THE MODE POLICY TABLE (checks/mode_policy.mojo, 2026-11-19). The seams of checks/numerics.mojo keep the stdlib under
 the table's math row: `comptime if not ROW_VENDOR_MATH:` is the exact arm, the code after it the vendor's. The row is
@@ -46,7 +48,7 @@ ROOT = Path(__file__).resolve().parent.parent
 ALLOW = "tools/identity_math_lint_allow.txt"
 NAMES = ("sqrt", "rsqrt", "cbrt", "exp", "exp2", "expm1", "log", "log2", "log10", "log1p", "pow", "tanh", "sinh",
          "cosh", "atanh", "asinh", "acosh", "sin", "cos", "tan", "asin", "acos", "atan", "atan2", "erf", "erfc",
-         "erfinv", "lgamma", "tgamma", "hypot")
+         "erfinv", "lgamma", "tgamma", "hypot", "sincos", "fmod", "remainder")
 CLASSES = ("SAFE-FAST", "SAFE-ROW", "SAFE-EXACT", "SAFE-NOT-SHIPPED")
 POLICY_MODULE = "checks/mode_policy.mojo"
 #: Row names of the mode policy table, by bit of MODE_POLICY_MASK (checks/mode_policy.mojo).
