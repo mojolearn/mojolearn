@@ -173,6 +173,36 @@ def test_pharmadev_exports_its_four_functions():
     assert set(ml.pharmadev.__all__) == {"nca", "bioequivalence", "drm", "pbpk_simulate"}
 
 
+# ---- a schedule's Python call forms and attribute edits (checks-a 224, 225)
+
+
+def test_a_schedules_keyword_and_arity_forms_are_pythons():
+    schedule = ml.WarmupCosineLR(3e-4, warmup_steps=50, total_steps=900, min_lr=3e-5)
+    assert float(schedule.lr_at(t=5)) == float(schedule.lr_at(5))
+    assert int(schedule.bits_at(t=700)) == int(schedule.bits_at(700))
+    with pytest.raises(TypeError, match="unexpected keyword argument 'step'"):
+        schedule.lr_at(step=5)
+    with pytest.raises(TypeError, match="multiple values for argument 't'"):
+        schedule.lr_at(5, t=5)
+    with pytest.raises(TypeError, match="missing 1 required positional argument: 't'"):
+        schedule.bits_at()
+    with pytest.raises(TypeError, match="takes 2 positional arguments but 3 were given"):
+        schedule.lr_at(1, 2)
+
+
+def test_an_edited_schedule_setting_is_used_by_the_next_call():
+    schedule = ml.ConstantLR(1e-3, warmup_steps=10)
+    before = float(schedule.lr_at(300))
+    schedule.peak_lr = 2e-3
+    after = float(schedule.lr_at(300))
+    assert after != before
+    assert after == float(ml.ConstantLR(2e-3, warmup_steps=10).lr_at(300))
+    step = ml.StepLR(0.1, 70, 0.5)
+    _ = step.lr_at(100)
+    step.gamma = 0.25
+    assert float(step.lr_at(100)) == float(ml.StepLR(0.1, 70, 0.25).lr_at(100))
+
+
 # ---- get_params and attribute defaults as the reference libraries document them (checks-a 7, 185, 187, 193)
 
 
