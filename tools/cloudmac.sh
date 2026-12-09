@@ -102,10 +102,15 @@ steward)
                 until cm "$n" "test -f $SQ/drained" 2>/dev/null; do sleep 20; done
             else
                 echo "$n: the steward predates the drain file: booting it out the first moment nothing runs"
-                until cm "$n" "setopt nullglob 2>/dev/null || true; set -- $SQ/working/[0-9]*.json; [ \$# -gt 0 ] || {
+                # capture, show, then test (not `| tee /dev/stderr | grep -qx STOPPED`): under pipefail grep -q's early
+                # exit can SIGPIPE tee and read a STOPPED as not stopped (tools/ops/check_pipefail_pipes.py). The
+                # condition is unchanged otherwise: the ssh must succeed and print a STOPPED line.
+                until { _stop_out=$(cm "$n" "setopt nullglob 2>/dev/null || true; set -- $SQ/working/[0-9]*.json; [ \$# -gt 0 ] || {
                         sudo launchctl bootout system/mojolearn.steward 2>/dev/null
                         for f in $SQ/working/[0-9]*.json; do [ -f \"\$f\" ] || continue; b=\$(basename \"\$f\"); mv \"\$f\" $SQ/queue/\${b%%.*}.json; echo \"requeued \$b\"; done
-                        echo STOPPED; }" 2>/dev/null | tee /dev/stderr | grep -qx STOPPED; do sleep 5; done
+                        echo STOPPED; }" 2>/dev/null); _stop_rc=$?
+                        [ -z "$_stop_out" ] || printf '%s\n' "$_stop_out" >&2
+                        [ "$_stop_rc" = 0 ] && grep -qx STOPPED <<< "$_stop_out"; }; do sleep 5; done
             fi
         fi
         git -C "$ROOT" fetch -q origin main
