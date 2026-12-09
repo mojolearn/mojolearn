@@ -16,7 +16,8 @@ from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMB
 from core.array_reduce import array_astype_into, ARRAY_REDUCE_CHUNK
 from core.member_result import member_result_pair_dict, member_result_reshape
 from core.result_store import ResultArray
-from core.member_abi import MemberMatrix, MEMBER_BOOL
+from core.member_abi import MemberMatrix, MEMBER_BOOL, MEMBER_BOOL32, member_dtype_bytes, member_keeps_label_dtype
+from core.member_convert import member_convert
 from core.member_host_door import member_host_cast
 
 
@@ -143,6 +144,27 @@ def test_bool_targets_cast_to_float32() raises:
     require(cast.dtype == MEMBER_F32 and cast.rows == 4, "a BOOL y was not cast to float32 rows")
     var p = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=cast.data)
     require(p[0] == Float32(1.0) and p[1] == Float32(0.0) and p[3] == Float32(1.0), "the BOOL targets are not 1 / 0")
+    _ = len(held)
+
+
+def test_bool32_labels_widen_and_answer() raises:
+    # R's logical (D2): 4-byte words read as int64 0 / 1, written back as 4-byte 0 / 1; 4 bytes a value
+    require(member_dtype_bytes(MEMBER_BOOL32) == 4 and member_keeps_label_dtype(MEMBER_BOOL32),
+            "MOJOLEARN_DTYPE_BOOL32 is not a 4-byte kept label dtype")
+    var y: List[Int32] = [1, 0, 1]
+    var wide = List[Int64](length=3, fill=Int64(-1))
+    member_convert(Int(y.unsafe_ptr()), MEMBER_BOOL32, 1, Int(wide.unsafe_ptr()), MEMBER_I64, 3, 1, False)
+    require(Int(wide[0]) == 1 and Int(wide[1]) == 0 and Int(wide[2]) == 1, "BOOL32 labels did not widen to 1, 0, 1")
+    var back = List[Int32](length=3, fill=Int32(7))
+    member_convert(Int(wide.unsafe_ptr()), MEMBER_I64, 1, Int(back.unsafe_ptr()), MEMBER_BOOL32, 3, 1, False)
+    require(Int(back[1]) == 0 and Int(back[2]) == 1, "int64 labels were not written as BOOL32 words")
+    _ = len(y)
+    var targets: List[Int32] = [0, 1]
+    var held = List[Float32]()
+    var cast = member_host_cast(MemberMatrix(Int(targets.unsafe_ptr()), 2, 1, MEMBER_BOOL32), True, held)
+    _ = len(targets)
+    require(cast.dtype == MEMBER_F32 and MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=cast.data)[1]
+            == Float32(1.0), "BOOL32 targets were not cast to float32")
     _ = len(held)
 
 

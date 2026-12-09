@@ -626,6 +626,11 @@ typedef struct mojolearn_sparse {
 #define MOJOLEARN_DTYPE_U64 19
 #define MOJOLEARN_DTYPE_DATETIME 20       /* int64 ticks of `unit` x `count` (numpy NPY_DATETIMEUNIT numbers); NaT INT64_MIN */
 #define MOJOLEARN_DTYPE_DATETIME_F64 21   /* float64 ticks of `unit` x `count` (W .. ns; R POSIXct: s); NaN is NaT */
+/* ABI 15 (lane thin4-core, D2; unreleased, so the same bump): a 4-byte LOGICAL, 0 false and 1 true (R's logical
+ * storage). Taken as a dense y: a classifier's labels (any word other than 0 / 1, R's NA INT32_MIN included, refused in
+ * words), a regressor's targets (cast to float32); after a fit on such labels classes_ and predict answer in this
+ * dtype (allocate 4 bytes a value). Core mirror: core/member_abi.mojo MEMBER_BOOL32. */
+#define MOJOLEARN_DTYPE_BOOL32 22
 /* MOJOLEARN_DTYPE_DATETIME_F64: converted once to int64 nanoseconds where the argument takes DATETIME_NS: the whole
  * ticks and the fraction apart (the whole part exact), the fraction rounded to the nearest nanosecond, a half up; a
  * value outside int64 nanoseconds, or a unit of Y, M or finer than ns, refused in words. */

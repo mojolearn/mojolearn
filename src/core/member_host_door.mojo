@@ -151,6 +151,7 @@ from std.memory import unsafe_memcpy  # lane doors-data P9: copy=False's write-b
 from core.admitted_input import admitted_cast_f32, admitted_f64_overflow_refuse
 from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_FLOAT
 from core.cast_in import CAST_KIND_BOOL  # lane thin4-core: a regressor's BOOL targets
+from core.member_abi import MEMBER_BOOL32  # lane thin4-core (D2): R's 4-byte logical
 from core.member_convert import member_convert
 from core.member_host_surface import (
     member_host_admit, member_host_admit_weights, member_host_estimator, member_host_shape, member_host_x_deferred,
@@ -348,6 +349,10 @@ def member_host_cast(view: MemberMatrix, ints: Bool, mut held: List[Float32]) ra
         # are widened by the label encoder before, `_widen_labels`). One compare more, only for a dtype passed through
         item = 1
         kind = CAST_KIND_BOOL
+    elif ints and dtype == MEMBER_BOOL32:
+        # lane thin4-core (D2): R's 4-byte logical targets (0 / 1 int32 words) cast to float32 as int32 is
+        item = 4
+        kind = CAST_KIND_SIGNED
     var same = view  # every other field (stride, offset, home, steps) kept
     if item == 0:
         if column_major:

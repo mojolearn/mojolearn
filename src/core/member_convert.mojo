@@ -21,6 +21,7 @@ from core.member_abi import (
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_U32, MEMBER_I8, MEMBER_BF16, MEMBER_F16,
     MEMBER_BOOL, MEMBER_I16, MEMBER_U16, MEMBER_U64,
 )
+from core.member_abi import MEMBER_BOOL32  # lane thin4-core (D2): R's 4-byte logical
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 
@@ -212,6 +213,9 @@ def _to_label[S: DType](src: Int, src_stride: Int, dst: Int, dst_dtype: Int, row
         _convert[S, DType.uint64](src, src_stride, dst, rows, cols, column_major)
     elif dst_dtype == MEMBER_F16:
         _convert[S, DType.float16](src, src_stride, dst, rows, cols, column_major)
+    elif dst_dtype == MEMBER_BOOL32:
+        # lane thin4-core (D2): R's logical labels, 0 / 1 as int32 words (the label table's 0 / 1 values)
+        _convert[S, DType.int32](src, src_stride, dst, rows, cols, column_major)
     else:
         raise Error("TypeError: mojolearn core: an output is written as float32, float64, int32, int64, bool, int8, "
             + "int16, uint8, uint16, uint32, uint64 or float16, not dtype " + String(dst_dtype))
@@ -256,6 +260,8 @@ def member_convert(src: Int, src_dtype: Int, src_stride: Int, dst: Int, dst_dtyp
         _to[DType.uint64](src, src_stride, dst, dst_dtype, rows, cols, column_major)
     elif src_dtype == MEMBER_F16:
         _to[DType.float16](src, src_stride, dst, dst_dtype, rows, cols, column_major)
+    elif src_dtype == MEMBER_BOOL32:
+        _to[DType.int32](src, src_stride, dst, dst_dtype, rows, cols, column_major)  # lane thin4-core: R's logical
     else:
         raise Error("TypeError: mojolearn core: the core converts float32, float64, int32, int64, uint8, uint32, "
             + "int8, uint16 (bfloat16 bits), bool, int16, uint16, uint64 and float16 words, not dtype "
