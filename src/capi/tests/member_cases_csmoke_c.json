@@ -647,6 +647,116 @@
         "refusal": {"contains": "ValueError: GaussianHMM: lengths array doesn't sum to 12 samples"}}
      ]},
 
+    {"name": "p3sigspec_diffmap",
+     "fixture": "capi/tests/smoke_p3sigspec.h:314-402 p3ss_diffmap: DiffusionMap(n_comps=3, random_state=7) on the path graph of 8 nodes (weights 1.0 / 0.5 alternating): pseudotime before fit refused (cfb_spectral_door.mojo:648-649); fit_transform = embedding_ word for word, embedding_ 8 x 3 float32 and finite; eigenvalues_ 3 values, decreasing (_spectral_impl.py:793-794); a second fit the same embedding_; n_features_in_ 8; pseudotime(root=0, n_dcs=3) in [0, 1]; root=8, n_dcs=4 and n_branchings=1 refused (:642-666); a negative entry and an 8 x 7 X refused at fit (:541-545). (The first eigenvalue 1 within 1e-4 and the pseudotime's root 0 / maximum 1 stay C: one element of an output.)",
+     "estimator": "DiffusionMap",
+     "construct": [{"param": "n_comps", "kind": "int", "value": 3}, {"param": "random_state", "kind": "int", "value": 7}],
+     "calls": [
+       {"method": "pseudotime", "values": [{"key": "root", "kind": "int", "integer": 0}],
+        "refusal": {"text": "NotFittedError: This DiffusionMap instance is not fitted yet. Call 'fit' with appropriate arguments before using pseudotime."}},
+       {"method": "fit_transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 8, "data": [
+          0, 1, 0, 0, 0, 0, 0, 0,   1, 0, 0.5, 0, 0, 0, 0, 0,   0, 0.5, 0, 1, 0, 0, 0, 0,   0, 0, 1, 0, 0.5, 0, 0, 0,
+          0, 0, 0, 0.5, 0, 1, 0, 0,   0, 0, 0, 0, 1, 0, 0.5, 0,   0, 0, 0, 0, 0, 0.5, 0, 1,   0, 0, 0, 0, 0, 0, 1, 0]}], "as": "$first"},
+       {"attribute": "embedding_", "as": "$embedding", "expect": [{"same_as": "$first", "shape": [8, 3], "dtype": "F32", "finite": true}]},
+       {"attribute": "eigenvalues_", "expect": [{"shape": [3], "monotone": "down"}]},
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 8, "data": [
+          0, 1, 0, 0, 0, 0, 0, 0,   1, 0, 0.5, 0, 0, 0, 0, 0,   0, 0.5, 0, 1, 0, 0, 0, 0,   0, 0, 1, 0, 0.5, 0, 0, 0,
+          0, 0, 0, 0.5, 0, 1, 0, 0,   0, 0, 0, 0, 1, 0, 0.5, 0,   0, 0, 0, 0, 0, 0.5, 0, 1,   0, 0, 0, 0, 0, 0, 1, 0]}]},
+       {"attribute": "embedding_", "expect": [{"same_as": "$first"}]},
+       {"attribute": "n_features_in_", "expect": [{"values": [8]}]},
+       {"method": "pseudotime", "values": [{"key": "root", "kind": "int", "integer": 0}, {"key": "n_dcs", "kind": "int", "integer": 3}],
+        "expect": [{"range": [0, 1]}]},
+       {"method": "pseudotime", "values": [{"key": "root", "kind": "int", "integer": 8}],
+        "refusal": {"text": "ValueError: diffusion_pseudotime: root=8 is not a cell of the map (it has 8)"}},
+       {"method": "pseudotime", "values": [{"key": "root", "kind": "int", "integer": 0}, {"key": "n_dcs", "kind": "int", "integer": 4}],
+        "refusal": {"text": "ValueError: diffusion_pseudotime: n_dcs=4 must be in [1, 3], the map's components; compute the map with more components first"}},
+       {"method": "pseudotime", "values": [{"key": "root", "kind": "int", "integer": 0}, {"key": "n_branchings", "kind": "int", "integer": 1}],
+        "refusal": {"text": "NotImplementedError: diffusion_pseudotime: n_branchings=1 (branch detection, Scanpy's tl.dpt n_branchings > 0) is not implemented; pass 0"}},
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 8, "data": [
+          0, -1, 0, 0, 0, 0, 0, 0,   -1, 0, 0.5, 0, 0, 0, 0, 0,   0, 0.5, 0, 1, 0, 0, 0, 0,   0, 0, 1, 0, 0.5, 0, 0, 0,
+          0, 0, 0, 0.5, 0, 1, 0, 0,   0, 0, 0, 0, 1, 0, 0.5, 0,   0, 0, 0, 0, 0, 0.5, 0, 1,   0, 0, 0, 0, 0, 0, 1, 0]}],
+        "refusal": {"text": "ValueError: mojolearn DiffusionMap: the connectivity matrix has a negative entry"}},
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 7, "data": [
+          0, 1, 0, 0, 0, 0, 0, 0,   1, 0, 0.5, 0, 0, 0, 0, 0,   0, 0.5, 0, 1, 0, 0, 0, 0,   0, 0, 1, 0, 0.5, 0, 0, 0,
+          0, 0, 0, 0.5, 0, 1, 0, 0,   0, 0, 0, 0, 1, 0, 0.5, 0,   0, 0, 0, 0, 0, 0.5, 0, 1]}],
+        "refusal": {"text": "mojolearn DiffusionMap: with affinity='precomputed', X must be a square affinity matrix or a SciPy sparse matrix, got shape (8, 7)"}}
+     ]},
+
+    {"name": "p3sigspec_diffmap_n_comps_8",
+     "fixture": "capi/tests/smoke_p3sigspec.h:403-410 p3ss_diffmap: DiffusionMap(n_comps=8, random_state=0) on the 8-node path graph refused at fit (cfb_spectral_door.mojo:543-545)",
+     "estimator": "DiffusionMap",
+     "construct": [{"param": "n_comps", "kind": "int", "value": 8}, {"param": "random_state", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 8, "data": [
+          0, 1, 0, 0, 0, 0, 0, 0,   1, 0, 0.5, 0, 0, 0, 0, 0,   0, 0.5, 0, 1, 0, 0, 0, 0,   0, 0, 1, 0, 0.5, 0, 0, 0,
+          0, 0, 0, 0.5, 0, 1, 0, 0,   0, 0, 0, 0, 1, 0, 0.5, 0,   0, 0, 0, 0, 0, 0.5, 0, 1,   0, 0, 0, 0, 0, 0, 1, 0]}],
+        "refusal": {"text": "ValueError: mojolearn DiffusionMap: n_comps=8 must be below the number of nodes (8)"}}
+     ]},
+
+    {"name": "p3sigspec_diffmap_closed_form_1",
+     "fixture": "capi/tests/smoke_p3sigspec.h:411-436 p3ss_diffmap CLOSED FORM: the path 0 - 1 - 2 with unit weights; Scanpy's symmetric operator is (1 / sqrt 2) A(P3), eigenvalues exactly 1, 0, -1; DiffusionMap(n_comps=1, random_state=0): eigenvalues_ [1] within 1e-4 (Lanczos on the full space)",
+     "estimator": "DiffusionMap",
+     "construct": [{"param": "n_comps", "kind": "int", "value": 1}, {"param": "random_state", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 3, "data": [0, 1, 0, 1, 0, 1, 0, 1, 0]}]},
+       {"attribute": "eigenvalues_", "expect": [{"values": [1.0], "tolerance": 1e-4}]}
+     ]},
+
+    {"name": "p3sigspec_diffmap_closed_form_2",
+     "fixture": "capi/tests/smoke_p3sigspec.h:411-436 p3ss_diffmap CLOSED FORM: as above with DiffusionMap(n_comps=2, random_state=0) (k = n - 1: the direct dense eigensolve): eigenvalues_ [1, 0] within 1e-4",
+     "estimator": "DiffusionMap",
+     "construct": [{"param": "n_comps", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 3, "data": [0, 1, 0, 1, 0, 1, 0, 1, 0]}]},
+       {"attribute": "eigenvalues_", "expect": [{"values": [1.0, 0.0], "tolerance": 1e-4}]}
+     ]},
+
+    {"name": "p3sigspec_pelt_model_rbf",
+     "fixture": "capi/tests/smoke_p3sigspec.h:471-482 p3ss_pelt: Pelt(model='RBF') fit on [0 x 6, 3 x 6] refused (signal_door.mojo:2010)",
+     "estimator": "Pelt",
+     "construct": [{"param": "model", "kind": "str", "value": "RBF"}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 1, "data": [0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 3]}],
+        "refusal": {"text": "ValueError: mojolearn.signal.Pelt: model='rbf' is not available; use model='l2'"}}
+     ]},
+
+    {"name": "p3sigspec_pelt_refusals",
+     "fixture": "capi/tests/smoke_p3sigspec.h:483-500 p3ss_pelt: Pelt().predict(pen=1.0) before fit refused (signal_door.mojo:2030); fit_predict without pen refused in Python's binding words (_signal_api.py:1043); after fit on [0 x 6, 3 x 6], predict(pen=-1.0) refused (:2036)",
+     "estimator": "Pelt",
+     "calls": [
+       {"method": "predict", "values": [{"key": "pen", "kind": "float", "number": 1.0}],
+        "refusal": {"text": "ValueError: Pelt.predict: call fit(signal) first"}},
+       {"method": "fit_predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 1, "data": [0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 3]}],
+        "refusal": {"text": "TypeError: Pelt.fit_predict() missing 1 required positional argument: 'pen'"}},
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 1, "data": [0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 3]}]},
+       {"method": "predict", "values": [{"key": "pen", "kind": "float", "number": -1.0}],
+        "refusal": {"text": "ValueError: mojolearn.signal.Pelt.predict: pen must be a non-negative number"}}
+     ]},
+
+    {"name": "p3sigspec_wavelet_packet_db20",
+     "fixture": "capi/tests/smoke_p3sigspec.h:634-642 p3ss_wavelet_packet: WaveletPacket(wavelet='db20') refused at construction (signal_door.mojo:1454-1458)",
+     "estimator": "WaveletPacket",
+     "construct": [{"param": "wavelet", "kind": "str", "value": "db20"}],
+     "refusal": {"text": "ValueError: mojolearn.signal.WaveletPacket: the wavelet 'db20' is not available (its filter is not derived here); the discrete wavelets are haar, db1 .. db8, sym2 and sym3"}},
+
+    {"name": "p3sigspec_wavelet_packet_foo",
+     "fixture": "capi/tests/smoke_p3sigspec.h:643-646 p3ss_wavelet_packet: WaveletPacket(wavelet='foo') refused at construction in PyWavelets' words",
+     "estimator": "WaveletPacket",
+     "construct": [{"param": "wavelet", "kind": "str", "value": "foo"}],
+     "refusal": {"text": "ValueError: Unknown wavelet name 'foo', check wavelist() for the list of available builtin wavelets."}},
+
+    {"name": "p3sigspec_sht_mmax",
+     "fixture": "capi/tests/smoke_p3sigspec.h:747-753 p3ss_sht: RealSHT(nlat=6, nlon=12, mmax=8) refused at construction (x_fft/fft_door_plan.mojo:315-333)",
+     "estimator": "RealSHT",
+     "construct": [{"param": "nlat", "kind": "int", "value": 6}, {"param": "nlon", "kind": "int", "value": 12}, {"param": "mmax", "kind": "int", "value": 8}],
+     "refusal": {"text": "ValueError: mojolearn.fft: mmax must be between 1 and nlon // 2 + 1 = 7, got 8"}},
+
+    {"name": "p3sigspec_sht_nlat_0",
+     "fixture": "capi/tests/smoke_p3sigspec.h:754-756 p3ss_sht: RealSHT(nlat=0, nlon=12) refused at construction",
+     "estimator": "RealSHT",
+     "construct": [{"param": "nlat", "kind": "int", "value": 0}, {"param": "nlon", "kind": "int", "value": 12}],
+     "refusal": {"text": "ValueError: mojolearn.fft: nlat and nlon must be positive, got 0 and 12"}},
+
     {"name": "p3nngraph2_moe_case_to_device_cpu",
      "fixture": "capi/tests/smoke_p3nngraph2.h:301-310 ng2_moe_case: MoEBlock(3, 4, 4, 2) forward(conformance X), then to_device(X, session=Session(record=False)) is refused on the CPU library (contains); on a GPU column it answers a tensor (the device steps stay in C)",
      "estimator": "MoEBlock",
