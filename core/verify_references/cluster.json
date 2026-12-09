@@ -18,6 +18,7 @@
     "estimator:IVFPQIndex": "2bdb0a43d9bf66cea7a690e5745685d889af7ee7770e197b4d4e8862f8f73dc1",
     "estimator:IVFRaBitQIndex": "f48400b999328ca40b3df3453a6d4f99616f72bfb8deceb3b17b39ede09baaec",
     "estimator:IVFSQIndex": "e22ee6f099a36d28045d71099843aea4579e891f9af28c405e0bd14ee8093e6d",
+    "estimator:KMeans": "33bc6a32f63a9cdf1f099d3310c7a6a73d7cbac744918cbca71a87fc6680ecaa",
     "estimator:KNNImputer": "fc4dbdc9afb3c1880de644569a159ccc17904972c8f0d92b148fdaf41e176166",
     "estimator:KNeighborsClassifier": "f2c6d6bf0049ae7e0a79529cbbd0dd27ea5f3bc2152660085f60f7aaebd3bec1",
     "estimator:KNeighborsRegressor": "b0a956c1aa9dd00ea5912db0b1b099e880f67b62a2eb372149aa82b00a77c18c",

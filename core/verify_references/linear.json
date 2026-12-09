@@ -12,7 +12,6 @@
     "estimator:HostStandardScaler": "f4f786be8ceb6ddc2e269ef1de0ddbde6ff804b02131c8a351264d68aeaebd49",
     "estimator:HuberRegressor": "687d9a53d50aac2f0df362d1690bef3c760c1ffbc030cc65335f6eba0043969b",
     "estimator:IsotonicRegression": "61b15616e0ce292a50237d6ba12e833904105982b30607e98c7bcdff91ca8fe1",
-    "estimator:KMeans": "33bc6a32f63a9cdf1f099d3310c7a6a73d7cbac744918cbca71a87fc6680ecaa",
     "estimator:Lars": "d69c80f68351df6c338a27abeebd80d659e65a83512fdf02735aa1d054b283cf",
     "estimator:Lasso": "0868d1ff24cd3d92735cda399cbfe577abe330267dc1fe0fc936ea3679526ae2",
     "estimator:LassoCV": "db168c9ad2f4dacf483696d576d781e646a7b7eb4c75841b80f8fc436fb37baa",
