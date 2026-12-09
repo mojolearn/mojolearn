@@ -1895,3 +1895,23 @@ def test_repository_schema_loads():
     estimators, digest = gen.load()
     assert estimators and isinstance(digest, int)
     assert not gen.made_by_problems(estimators)
+
+
+def test_the_committed_manifest_carries_the_repository_model_formats():
+    """(audit of lane leftovers-tools, 2026-12-09) test_w2_model_formats_and_core_first reads its own fixture tree;
+    this one reads the repository's: every class the save / load bodies serve (core/archive_member_entry.mojo, the
+    family units' */archive_unit_*.mojo, the meta archive) has model_file true and that tag in the committed
+    capi/mojolearn_api.json, and no class the bodies do not serve claims one unless its schema names its file. A body
+    moved or a tag changed without regenerating the manifest fails here, as gen_member_schema.py --check does."""
+    formats = gen.model_formats()
+    assert formats, "no save body found in the repository"
+    manifest = json.loads((ROOT / "capi" / "mojolearn_api.json").read_text())
+    entries = {e["name"]: e for e in manifest["estimators"]}
+    for name, (served, tag) in sorted(formats.items()):
+        if name in entries and served:
+            assert entries[name]["model_file"] is True and entries[name]["model_format"] == tag, name
+    estimators, _ = gen.load()
+    named = {e["name"] for e in estimators if isinstance(e.get("model_file"), str)}
+    for name, e in entries.items():
+        if e.get("model_file") and not formats.get(name, (False,))[0]:
+            assert name in named, name
