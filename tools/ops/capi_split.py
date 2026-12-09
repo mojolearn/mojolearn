@@ -344,9 +344,18 @@ def lines_of(paths):
     return total
 
 
+def newest_peaks():
+    """The newest peaks.tsv a split build wrote in this checkout (build/capi*/peaks.tsv, build/capi_split/*/peaks.tsv),
+    or "" (round 3: a measured peak decides; the module estimate is rough)."""
+    found = [p for pattern in ("build/capi*/peaks.tsv", "build/capi_split/*/peaks.tsv") for p in REPO.glob(pattern)]
+    return str(max(found, key=lambda p: p.stat().st_mtime)) if found else ""
+
+
 def read_peaks(path):
-    """unit -> measured peak GiB from a peaks.tsv a build wrote."""
+    """unit -> measured peak GiB from a peaks.tsv a build wrote (default: `newest_peaks`). A unit whose compile
+    failed keeps its peak as a LOWER BOUND (the row's rc is not 0)."""
     out = {}
+    path = path or newest_peaks()
     if path and Path(path).is_file():
         for line in Path(path).read_text().splitlines()[1:]:
             cols = line.split("\t")
@@ -375,7 +384,10 @@ def plan(m, tree, roots, peaks):
             shared_dirs[top] = shared_dirs.get(top, 0) + 1
         rows.append({
             "unit": name, "modules": len(mods), "lines": lines_of([tree / p for p in mods]),
-            "est_gib": round(est, 1), "measured_gib": peaks.get(name), "over_budget": est > float(m["budget_gib"]),
+            # a MEASURED peak decides; without one the module estimate is rough (memory follows what a root
+            # instantiates, not what it imports: round 3 measured 2-13 MiB a staged module)
+            "est_gib": round(est, 1), "measured_gib": peaks.get(name),
+            "over_budget": (peaks[name] if name in peaks else est) > float(m["budget_gib"]),
             "shared_with_front": len(mods & front) if name != "front" else None,
             "shared_with_units": len(mods & others), "own": len(own),
             "shared_dirs": sorted(shared_dirs.items(), key=lambda kv: -kv[1])[:10],
@@ -396,7 +408,10 @@ def print_plan(rows, seams, budget):
             r["unit"], r["modules"], r["lines"], r["est_gib"],
             "-" if r["measured_gib"] is None else "%.1f" % r["measured_gib"],
             "-" if r["shared_with_front"] is None else r["shared_with_front"], r["shared_with_units"], r["own"],
-            "  OVER %d GiB" % budget if r["over_budget"] else ""))
+            ("  OVER %d GiB" % budget if r["measured_gib"] is not None else "  OVER %d GiB? (rough estimate)" % budget)
+            if r["over_budget"] else ""))
+    print("est_GiB is ROUGH (modules x mib_per_module, tools/ops/capi_units.json mib_per_module_basis); meas_GiB is a "
+          "build's peaks.tsv (a failed compile's peak is a lower bound)")
     print("front: family code still reached (top directories outside core/ and capi/, modules): "
           + ", ".join("%s %d" % kv for kv in seams[:25]))
 

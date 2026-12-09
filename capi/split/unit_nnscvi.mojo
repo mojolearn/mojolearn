@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE SCVI UNIT of the split C library (lane split-build round 3, 2026-12-08: from the neural unit, split by rows file;
+core/split_unit.mojo): NnScvi (late-bound: its member entry published at HELLO) and the front's SCVI seams
+(core/seam_neural.mojo: settings, device word, model file save and load), with core/member_route_resolve.mojo's
+statements for it. Exports `mjunit_nnscvi_v1` only."""
+from core.native_descriptor_abi import NativeDescriptorError
+from core.archive_member_common import ArchiveLoad
+from core.member_schema_types import SchemaValue
+from core.member_families import MEMBER_FAMILY_NN_SCVI, member_family_name
+from core.member_late_entry import member_late_publish
+from core.split_unit import (
+    SPLIT_OP_HELLO, SPLIT_OP_REFUSAL, SPLIT_OP_ROUTE, SPLIT_OP_NEW_KIND, SPLIT_OP_WORDS, SPLIT_OP_SEAM,
+    SEAM_SCVI_SETTINGS, SEAM_SCVI_DEVICE_SET, SEAM_SCVI_FILE_BYTES, SEAM_SCVI_ARCHIVE_LOAD,
+    split_int, split_unit_hello, split_put_text, split_put_plan, split_put_result, split_unit_fail, split_with_kind,
+    split_not_here,
+)
+from core.split_unit_map import SPLIT_UNIT_NNSCVI
+from core.member_route_rows_nnscvi import nnscvi_route_serves, nnscvi_route, nnscvi_route_refusal
+from autograd.scvi_member import scvi_member_v2, scvi_member_settings, scvi_member_device_set, scvi_member_file_bytes
+from autograd.scvi_archive import scvi_archive_load
+
+
+def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
+    var seam = split_int(pp, np, 0)
+    if seam == SEAM_SCVI_SETTINGS:
+        var keys = MutPointer[List[String], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
+        var values = MutPointer[List[SchemaValue], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))
+        scvi_member_settings(split_int(pp, np, 1), keys[], values[])
+    elif seam == SEAM_SCVI_DEVICE_SET:
+        var device = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
+        scvi_member_device_set(split_int(pp, np, 1), device[])
+    elif seam == SEAM_SCVI_FILE_BYTES:
+        MutPointer[List[UInt8], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = (
+            scvi_member_file_bytes(split_int(pp, np, 1)))
+    elif seam == SEAM_SCVI_ARCHIVE_LOAD:
+        MutPointer[ArchiveLoad, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = scvi_archive_load(
+            split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3))
+    else:
+        raise split_not_here("nnscvi", "seam " + String(seam))
+
+
+def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    if operation == SPLIT_OP_HELLO:
+        split_unit_hello(SPLIT_UNIT_NNSCVI, aa, na)
+        member_late_publish(MEMBER_FAMILY_NN_SCVI, scvi_member_v2)
+    elif operation == SPLIT_OP_SEAM:
+        _seam(aa, na, pp, np)
+    elif operation == SPLIT_OP_NEW_KIND:
+        split_put_result(result, -1)
+    elif operation == SPLIT_OP_WORDS:
+        pass
+    else:
+        var family = split_int(pp, np, 0)
+        if not nnscvi_route_serves(family):
+            raise split_not_here("nnscvi", "the " + member_family_name(family) + " member family")
+        if operation == SPLIT_OP_REFUSAL:
+            split_put_text(split_int(aa, na, 0), nnscvi_route_refusal(family, split_int(pp, np, 2),
+                split_int(pp, np, 3), split_int(pp, np, 4)))
+        elif operation == SPLIT_OP_ROUTE:
+            split_put_plan(split_int(aa, na, 0), split_with_kind(nnscvi_route(family, split_int(pp, np, 2),
+                split_int(pp, np, 3), split_int(pp, np, 4)), split_int(pp, np, 1)))
+        else:
+            raise split_not_here("nnscvi", "operation " + String(operation))
+
+
+@export
+def mjunit_nnscvi_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,
+                     context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    try:
+        _answer(operation, aa, na, pp, np, result)
+        return 0
+    except problem:
+        return split_unit_fail(problem, context, sink)

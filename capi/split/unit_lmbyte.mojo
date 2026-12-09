@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE BYTE-LM UNIT of the split C library (lane split-build round 3, 2026-12-08: the language unit, measured 14.5 GiB,
+split by rows file; core/split_unit.mojo): LmByte (lm2), the byte_lm function table, the byte-LM schema hooks, and the
+front's byte-LM seams (core/seam_language.mojo: save, load, digest). core/member_route_resolve.mojo's and
+core/function_route_rows.mojo's statements for them. Exports `mjunit_lmbyte_v1` only."""
+from core.native_descriptor_abi import NativeDescriptorError
+from core.device_route import DeviceRoute
+from core.member_families import member_family_name
+from core.split_unit import (
+    SPLIT_OP_HELLO, SPLIT_OP_REFUSAL, SPLIT_OP_ROUTE, SPLIT_OP_NEW_KIND, SPLIT_OP_WORDS, SPLIT_OP_FN_ROUTE, SPLIT_OP_SEAM,
+    SEAM_SCHEMA_HOOK, SEAM_BYTE_LM_MODEL_SAVE, SEAM_BYTE_LM_FROM_CHECKPOINT, SEAM_BYTE_LM_DIGEST,
+    split_int, split_unit_hello, split_put_text, split_put_plan, split_put_function_route, split_put_result,
+    split_unit_fail, split_with_kind, split_table_at, split_not_here,
+)
+from core.split_unit_map import SPLIT_UNIT_LMBYTE
+from core.split_hooks_lmbyte import split_hooks_answer  # generated into the split stage by tools/ops/capi_split.py
+from core.member_route_rows_lm2 import lm2_route_serves, lm2_route, lm2_route_refusal
+from core.function_rows_lm2b import fn_lm2b_route_serves, fn_lm2b_route
+from training.byte_lm_member import byte_lm_model_save, byte_lm_trainer_from_checkpoint_bytes, byte_lm_member_digest
+
+
+def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    var seam = split_int(pp, np, 0)
+    if seam == SEAM_SCHEMA_HOOK:
+        split_hooks_answer(aa, na, pp, np)
+    elif seam == SEAM_BYTE_LM_MODEL_SAVE:
+        MutPointer[List[UInt8], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = (
+            byte_lm_model_save(split_int(pp, np, 1)))
+    elif seam == SEAM_BYTE_LM_FROM_CHECKPOINT:
+        var route = MutPointer[DeviceRoute, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
+        split_put_result(result, byte_lm_trainer_from_checkpoint_bytes(split_int(pp, np, 1), split_int(pp, np, 2),
+            split_int(pp, np, 3), route[]))
+    elif seam == SEAM_BYTE_LM_DIGEST:
+        MutPointer[String, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = (
+            byte_lm_member_digest(split_int(pp, np, 1), split_int(pp, np, 2) != 0))
+    else:
+        raise split_not_here("lmbyte", "seam " + String(seam))
+
+
+def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    if operation == SPLIT_OP_HELLO:
+        split_unit_hello(SPLIT_UNIT_LMBYTE, aa, na)
+    elif operation == SPLIT_OP_FN_ROUTE:
+        var table = split_table_at(split_int(aa, na, 0))
+        if not fn_lm2b_route_serves(table[]):
+            raise split_not_here("lmbyte", "the function entry table '" + table[] + "'")
+        split_put_function_route(split_int(aa, na, 1), fn_lm2b_route(table[]))
+        split_put_result(result, 1)
+    elif operation == SPLIT_OP_SEAM:
+        _seam(aa, na, pp, np, result)
+    elif operation == SPLIT_OP_NEW_KIND:
+        split_put_result(result, -1)
+    elif operation == SPLIT_OP_WORDS:
+        pass
+    else:
+        var family = split_int(pp, np, 0)
+        if not lm2_route_serves(family):
+            raise split_not_here("lmbyte", "the " + member_family_name(family) + " member family")
+        if operation == SPLIT_OP_REFUSAL:
+            split_put_text(split_int(aa, na, 0), lm2_route_refusal(family, split_int(pp, np, 2), split_int(pp, np, 3),
+                split_int(pp, np, 4)))
+        elif operation == SPLIT_OP_ROUTE:
+            split_put_plan(split_int(aa, na, 0), split_with_kind(lm2_route(family, split_int(pp, np, 2),
+                split_int(pp, np, 3), split_int(pp, np, 4)), split_int(pp, np, 1)))
+        else:
+            raise split_not_here("lmbyte", "operation " + String(operation))
+
+
+@export
+def mjunit_lmbyte_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,
+                     context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    try:
+        _answer(operation, aa, na, pp, np, result)
+        return 0
+    except problem:
+        return split_unit_fail(problem, context, sink)

@@ -11,7 +11,7 @@ from core.split_unit import (
     split_unit_seam, SEAM_SCVI_SETTINGS, SEAM_SCVI_DEVICE_SET, SEAM_SCVI_FILE_BYTES, SEAM_SCVI_ARCHIVE_LOAD,
     SEAM_SEQUENTIAL_MODEL_BYTES,
 )
-from core.split_unit_map import SPLIT_UNIT_NEURAL
+from core.split_unit_map import SPLIT_UNIT_NNSCVI, SPLIT_UNIT_NNLAYER
 
 
 def seam_scvi_publish_late() raises:
@@ -22,7 +22,7 @@ def seam_scvi_publish_late() raises:
 def seam_scvi_settings(state: Int, mut keys: List[String], mut values: List[SchemaValue]) raises:
     var addresses: List[Int] = [Int(UnsafePointer(to=keys)), Int(UnsafePointer(to=values))]
     var ints: List[Int] = [state]
-    _ = split_unit_seam(SPLIT_UNIT_NEURAL, SEAM_SCVI_SETTINGS, addresses, ints^)
+    _ = split_unit_seam(SPLIT_UNIT_NNSCVI, SEAM_SCVI_SETTINGS, addresses, ints^)
     _ = keys
     _ = values
 
@@ -30,7 +30,7 @@ def seam_scvi_settings(state: Int, mut keys: List[String], mut values: List[Sche
 def seam_scvi_device_set(state: Int, device: String) raises:
     var addresses: List[Int] = [Int(UnsafePointer(to=device))]
     var ints: List[Int] = [state]
-    _ = split_unit_seam(SPLIT_UNIT_NEURAL, SEAM_SCVI_DEVICE_SET, addresses, ints^)
+    _ = split_unit_seam(SPLIT_UNIT_NNSCVI, SEAM_SCVI_DEVICE_SET, addresses, ints^)
     _ = device
 
 
@@ -38,7 +38,7 @@ def seam_scvi_file_bytes(state: Int) raises -> List[UInt8]:
     var out = List[UInt8]()
     var addresses: List[Int] = [Int(UnsafePointer(to=out))]
     var ints: List[Int] = [state]
-    _ = split_unit_seam(SPLIT_UNIT_NEURAL, SEAM_SCVI_FILE_BYTES, addresses, ints^)
+    _ = split_unit_seam(SPLIT_UNIT_NNSCVI, SEAM_SCVI_FILE_BYTES, addresses, ints^)
     return out^
 
 
@@ -46,7 +46,7 @@ def seam_scvi_archive_load(bytes: Int, length: Int, family_block: Int) raises ->
     var load = ArchiveLoad(String(""))
     var addresses: List[Int] = [Int(UnsafePointer(to=load))]
     var ints: List[Int] = [bytes, length, family_block]
-    _ = split_unit_seam(SPLIT_UNIT_NEURAL, SEAM_SCVI_ARCHIVE_LOAD, addresses, ints^)
+    _ = split_unit_seam(SPLIT_UNIT_NNSCVI, SEAM_SCVI_ARCHIVE_LOAD, addresses, ints^)
     return load^
 
 
@@ -54,6 +54,6 @@ def seam_sequential_model_bytes(route: DeviceRoute, state: Int) raises -> List[U
     var out = List[UInt8]()
     var addresses: List[Int] = [Int(UnsafePointer(to=route)), Int(UnsafePointer(to=out))]
     var ints: List[Int] = [state]
-    _ = split_unit_seam(SPLIT_UNIT_NEURAL, SEAM_SEQUENTIAL_MODEL_BYTES, addresses, ints^)
+    _ = split_unit_seam(SPLIT_UNIT_NNLAYER, SEAM_SEQUENTIAL_MODEL_BYTES, addresses, ints^)  # Sequential: the layers unit
     _ = route
     return out^

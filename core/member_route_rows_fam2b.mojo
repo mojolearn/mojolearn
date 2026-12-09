@@ -95,28 +95,12 @@ from kernel_methods.kernel_approx_member import kernel_approx_member_v2
 from kernel_methods.descriptor_schema import KERNEL_METHOD_OPERATIONS
 from kernel_methods.descriptor_host import km_host_v1
 from kernel_methods.native_descriptor_dispatch import km_native_v1
-# NaiveBayes, Discriminant
-from core.naive_bayes_member import naive_bayes_member_v2, naive_bayes_route_image_flags
-from core.discriminant_member import discriminant_member_v2
-from x_prep.transport_host import x_prep_transport_host_v1
-from x_prep.transport_device import x_prep_transport_device_v1
-from x_prep.transport_abi import XP_OP_COUNT
-# Gp (GaussianProcessRegressor, GaussianProcessClassifier)
-from gaussian_process.gp_member import gp_member_v2
-from gaussian_process.gp_native_provider import gp_native_v1
-from gaussian_process.gp_native_host import GPHostKernels
-from gaussian_process.gp_native_device import GPDeviceKernels
-from core.gp_native_api import GPDriver, GP_CAPABILITIES, GP_NATIVE_COUNT
-from core.scaler_native_api import scaler_native_v1, prep_program_v1
-from preprocessing.scaler_native_host import ScalerHostKernels
-from preprocessing.scaler_native_device import ScalerDeviceKernels
-from x_prep.prep_program_native_host import PrepProgramHostKernels
-from x_prep.prep_program_native_device import PrepProgramDeviceKernels
+# NaiveBayes, Discriminant, Gp: their rows moved unchanged to core/member_route_rows_fam2bp.mojo (lane split-build
+# round 3: the split library's kernel unit measured 12.0 GiB with all six families)
 
 #: The families this file routes, for the resolver's refusal words (core/member_route_resolve.mojo
 #: MEMBER_ROUTE_FAMILIES gains them when the orchestrator wires `fam2b_route`).
-comptime FAM2B_ROUTE_FAMILIES = (
-    "KernelSvm (6), KernelRidge (7), KernelApprox (8), NaiveBayes (9), Discriminant (10), Gp (23)")
+comptime FAM2B_ROUTE_FAMILIES = "KernelSvm (6), KernelRidge (7), KernelApprox (8)"
 #: kernel_methods/native_descriptor_dispatch.mojo and descriptor_host.mojo operation 14: the provider's capability
 #: word (KRR_IDN_PTR_IN | NYS_IDN_FIT_PTR_IN << 1 | KM_FAST_PTR_IN << 2 | KM_FAST_RBF_RESIDENT << 3; the host 0),
 #: the word the door reads with `kernel_method_metadata(native, 14)`.
@@ -126,8 +110,7 @@ comptime _KM_OP_CAPABILITIES = 14
 def fam2b_route_serves(family: Int) -> Bool:
     """Whether `fam2b_route` routes `family` (on either column)."""
     return (family == MEMBER_FAMILY_KERNEL_SVM or family == MEMBER_FAMILY_KERNEL_RIDGE
-            or family == MEMBER_FAMILY_KERNEL_APPROX or family == MEMBER_FAMILY_NAIVE_BAYES
-            or family == MEMBER_FAMILY_DISCRIMINANT or family == MEMBER_FAMILY_GP)
+            or family == MEMBER_FAMILY_KERNEL_APPROX)
 
 
 def _fam2b_refusal(family: Int, device: Int, mode: Int, vendor: Int) -> String:
@@ -180,19 +163,9 @@ def fam2b_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> Memb
             route.has_third = True
             route.fourth = EntryRef(xn_native_host_v1, entry_ref_word(m, v, XN_OPERATION_COUNT))
             route.has_fourth = True
-        elif family == MEMBER_FAMILY_KERNEL_RIDGE or family == MEMBER_FAMILY_KERNEL_APPROX:
+        else:
             route.entry = EntryRef(km_host_v1, entry_ref_word(m, v, KERNEL_METHOD_OPERATIONS))
             route.flags = _metadata(route.entry.call, _KM_OP_CAPABILITIES)
-        elif family == MEMBER_FAMILY_NAIVE_BAYES or family == MEMBER_FAMILY_DISCRIMINANT:
-            route.entry = EntryRef(x_prep_transport_host_v1, entry_ref_word(m, v, XP_OP_COUNT))
-            route.flags = naive_bayes_route_image_flags[False]()
-        else:
-            route.entry = EntryRef(gp_native_v1[GPHostKernels], entry_ref_word(m, v, GP_NATIVE_COUNT))
-            route.flags = GPDriver(route.entry.call).metadata(GP_CAPABILITIES)
-            route.second = EntryRef(scaler_native_v1[ScalerHostKernels], 0)
-            route.third = EntryRef(prep_program_v1[PrepProgramHostKernels], 0)
-            route.has_second = True
-            route.has_third = True
     else:
         if family == MEMBER_FAMILY_KERNEL_SVM:
             route.entry = EntryRef(svc_binary_v1, entry_ref_word(m, v, SVC_TABLE_COUNT))
@@ -202,30 +175,14 @@ def fam2b_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> Memb
             route.has_third = True
             route.fourth = EntryRef(xn_native_device_v1, entry_ref_word(m, v, XN_OPERATION_COUNT))
             route.has_fourth = True
-        elif family == MEMBER_FAMILY_KERNEL_RIDGE or family == MEMBER_FAMILY_KERNEL_APPROX:
+        else:
             route.entry = EntryRef(km_native_v1, entry_ref_word(m, v, KERNEL_METHOD_OPERATIONS))
             route.flags = _metadata(route.entry.call, _KM_OP_CAPABILITIES)
-        elif family == MEMBER_FAMILY_NAIVE_BAYES or family == MEMBER_FAMILY_DISCRIMINANT:
-            route.entry = EntryRef(x_prep_transport_device_v1, entry_ref_word(m, v, XP_OP_COUNT))
-            route.flags = naive_bayes_route_image_flags[True]()
-        else:
-            route.entry = EntryRef(gp_native_v1[GPDeviceKernels], entry_ref_word(m, v, GP_NATIVE_COUNT))
-            route.flags = GPDriver(route.entry.call).metadata(GP_CAPABILITIES)
-            route.second = EntryRef(scaler_native_v1[ScalerDeviceKernels], 0)
-            route.third = EntryRef(prep_program_v1[PrepProgramDeviceKernels], 0)
-            route.has_second = True
-            route.has_third = True
     if family == MEMBER_FAMILY_KERNEL_SVM:
         plan.member = MemberRef(EntryRef(kernel_svm_member_v2, 0), 0)
     elif family == MEMBER_FAMILY_KERNEL_RIDGE:
         plan.member = MemberRef(EntryRef(kernel_ridge_member_v2, 0), 0)
-    elif family == MEMBER_FAMILY_KERNEL_APPROX:
-        plan.member = MemberRef(EntryRef(kernel_approx_member_v2, 0), 0)
-    elif family == MEMBER_FAMILY_NAIVE_BAYES:
-        plan.member = MemberRef(EntryRef(naive_bayes_member_v2, 0), 0)
-    elif family == MEMBER_FAMILY_DISCRIMINANT:
-        plan.member = MemberRef(EntryRef(discriminant_member_v2, 0), 0)
     else:
-        plan.member = MemberRef(EntryRef(gp_member_v2, 0), 0)
+        plan.member = MemberRef(EntryRef(kernel_approx_member_v2, 0), 0)
     plan.route = route
     return plan^
