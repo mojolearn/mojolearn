@@ -6895,14 +6895,15 @@ pub(crate) fn output_wholes(outputs: &Outputs, name: &str) -> Result<Vec<i64>> {
 /// RESULT's pairs, moved out, no copy); the total is the core's (one count call, made when it is made). Nothing is
 /// computed here.
 pub struct Windows<'s> {
-    window: Box<dyn FnMut(i64, i64) -> Result<Outputs> + 's>,
+    window: Box<dyn FnMut(i64, i64) -> Result<Vec<(NdArray, NdArray)>> + 's>,
     total: i64,
     chunk: i64,
     start: i64,
 }
 
 impl<'s> Windows<'s> {
-    pub(crate) fn new(window: Box<dyn FnMut(i64, i64) -> Result<Outputs> + 's>, total: i64, chunk: i64) -> Windows<'s> {
+    /// thin4-g1: `window` answers a window's (train, test) splits (the generated window method, [`split_pairs`]).
+    pub(crate) fn new(window: Box<dyn FnMut(i64, i64) -> Result<Vec<(NdArray, NdArray)>> + 's>, total: i64, chunk: i64) -> Windows<'s> {
         Windows { window, total, chunk: chunk.max(1), start: 0 }
     }
 
@@ -6921,13 +6922,15 @@ impl Iterator for Windows<'_> {
         }
         let out = (self.window)(self.start, self.chunk);
         self.start += self.chunk;
-        Some(out.and_then(window_pairs))
+        Some(out)
     }
 }
 
-/// A window RESULT's splits as (train, test) pairs: the core's root "" LIST of TUPLEs of two arrays, moved out.
-fn window_pairs(mut out: Outputs) -> Result<Vec<(NdArray, NdArray)>> {
-    let bad = || Error::adapter("RuntimeError", "mojolearn core answered a window that is not a list of (train, test) pairs");
+/// A splitter's answer as its (train, test) pairs (thin4-g1: every splitter's split and split_window, manifest
+/// "pairs"): the core's root "" LIST of TUPLEs of two arrays, moved out (no copy, nothing cut here; deleted: the four
+/// flat outputs train / train_ends / test / test_ends).
+pub(crate) fn split_pairs(mut out: Outputs) -> Result<Vec<(NdArray, NdArray)>> {
+    let bad = || Error::adapter("RuntimeError", "mojolearn core answered a split that is not a list of (train, test) pairs");
     let Some(FunctionOutput::List(splits)) = out.take("") else {
         return Err(bad());
     };

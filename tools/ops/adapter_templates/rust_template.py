@@ -952,6 +952,9 @@ def output_doc(m):
         return "the estimator, fitted in place"
     if o["form"] == "scalar":
         return "one number"
+    if o["form"] == "result" and m.get("pairs"):
+        # thin4-g1 (THE PAIRS FORM): a splitter's split / split_window answers its (train, test) splits
+        return "its (train, test) splits, each a pair of int64 row-index arrays, in Python's order"
     if o["form"] == "result":
         return "its named outputs ([`Outputs`]: %s)" % (", ".join(
             "`%s`" % x["name"] for x in m.get("outputs", [])) or "the fields the core keeps")
@@ -1402,6 +1405,13 @@ def method_rs_lines(e, m, kind, detail, cell, names):
         elif kind == "rows_y":
             lines.append("    pub fn %s%s(%s, %s) -> Result<Matrix<%s>> {" % (ident, life, recv, ", ".join(sig), detail))
             lines.append("        self.inner.call_rows_y(%s)" % call_args)
+        elif kind == "result" and m.get("pairs"):
+            # thin4-g1 (THE PAIRS FORM, manifest "pairs": every splitter's split and split_window): the core answers
+            # the list of (train, test) pairs, moved out by `split_pairs` (nothing cut here; was: Outputs of train /
+            # train_ends / test / test_ends)
+            lines.append("    pub fn %s%s(%s, %s) -> Result<Vec<(NdArray, NdArray)>> {" % (ident, life, recv,
+                                                                                         ", ".join(sig)))
+            lines.append("        split_pairs(self.inner.call_result(%s)?)" % call_args)
         elif kind == "result":
             lines.append("    pub fn %s%s(%s, %s) -> Result<Outputs> {" % (ident, life, recv, ", ".join(sig)))
             lines.append("        self.inner.call_result(%s)" % call_args)
@@ -1947,7 +1957,7 @@ def estimators_text(plans):
             "    AdmitResult, ArrayRef, SparseMatrix, SparseOutput, HeldArrays,",
             "};",
             "#[allow(unused_imports)]",
-            "use crate::runtime::{count_of, dict_of, output_reals, output_wholes, Windows};",
+            "use crate::runtime::{count_of, dict_of, output_reals, output_wholes, split_pairs, Windows};",
             "",
             "/// The estimator schema these wrappers were generated from: the linked library must be of the same",
             "/// (`mojolearn_core_schema_hash`), else every construction is refused in words.",
