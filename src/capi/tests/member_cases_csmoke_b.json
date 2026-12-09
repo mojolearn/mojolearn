@@ -770,6 +770,59 @@
      "fixture": "capi/tests/smoke_p3gbdt.h:543-546 smoke_p3gbdt: GradientBoosting(n_estimators=50, iterations=60) refused as one setting given twice",
      "estimator": "GradientBoosting",
      "construct": [{"param": "n_estimators", "kind": "int", "value": 50}, {"param": "iterations", "kind": "int", "value": 60}],
-     "refusal": {"text": "ValueError: n_estimators was given twice with different values, as n_estimators and iterations; give one of them"}}
+     "refusal": {"text": "ValueError: n_estimators was given twice with different values, as n_estimators and iterations; give one of them"}},
+
+    {"name": "p3geo_variogram_case_unfitted_refusals",
+     "fixture": "capi/tests/smoke_p3geo.h:150-175 p3geo_variogram_case: VariogramModel(model='spherical', psill=1.5, range=2.0, nugget=0.1), unfitted: variogram of a negative distance refused (geostat/door_run.mojo:325); variogram_model_parameters_ is no attribute before a fit (Python's AttributeError)",
+     "estimator": "VariogramModel",
+     "construct": [{"param": "model", "kind": "str", "value": "spherical"}, {"param": "psill", "kind": "float", "value": 1.5},
+                   {"param": "range", "kind": "float", "value": 2.0}, {"param": "nugget", "kind": "float", "value": 0.1}],
+     "calls": [
+       {"method": "variogram", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [-1.0]}],
+        "refusal": {"text": "ValueError: VariogramModel: distances must be non-negative"}},
+       {"attribute": "variogram_model_parameters_",
+        "refusal": {"text": "AttributeError: 'VariogramModel' object has no attribute 'variogram_model_parameters_'"}}
+     ]},
+
+    {"name": "p3geo_variogram_case_unknown_model_fit",
+     "fixture": "capi/tests/smoke_p3geo.h:182-203 p3geo_variogram_case: VariogramModel(model='bogus') constructs (the schema checks model at fit), and its fit on lags (1, 2, 3, 4) / semivariances (0.5, 0.8, 0.9, 0.95) is refused; the words after the class name are checked",
+     "estimator": "VariogramModel",
+     "construct": [{"param": "model", "kind": "str", "value": "bogus"}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [1.0, 2.0, 3.0, 4.0]},
+                                    {"key": "y", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.5, 0.8, 0.9, 0.95]}],
+        "refusal": {"contains": "unknown variogram_model 'bogus'; use 'spherical', 'exponential', 'gaussian', 'matern' or 'nugget'"}}
+     ]},
+
+    {"name": "p3geo_variogram_fit_case_attributes",
+     "fixture": "capi/tests/smoke_p3geo.h:208-253 p3geo_variogram_fit_case: VariogramModel(model='exponential') fitted on the class docstring's example (lags (1, 2, 3, 4), semivariances (0.5, 0.8, 0.9, 0.95)): range_ > 0 (the closed range from the smallest positive double), psill_ >= 0, nugget_ >= 0, n_iter_ >= 0, converged_ a byte 0 / 1; two equal fits give one digest (identical libraries; a fast one refuses the digest)",
+     "estimator": "VariogramModel",
+     "construct": [{"param": "model", "kind": "str", "value": "exponential"}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [1.0, 2.0, 3.0, 4.0]},
+                                    {"key": "y", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.5, 0.8, 0.9, 0.95]}]},
+       {"attribute": "range_", "expect": [{"range": [5e-324, "inf"]}]},
+       {"attribute": "psill_", "expect": [{"range": [0, "inf"]}]},
+       {"attribute": "nugget_", "expect": [{"range": [0, "inf"]}]},
+       {"attribute": "n_iter_", "expect": [{"range": [0, "inf"]}]},
+       {"attribute": "converged_", "expect": [{"in_set": [0, 1]}]},
+       {"digest": true, "as": "$d1", "refusal": {"contains": "digest_ exists in identical mode only", "column": "fast"}},
+       {"make": {"estimator": "VariogramModel", "construct": [{"param": "model", "kind": "str", "value": "exponential"}]}, "as": "$second"},
+       {"method": "fit", "on": "$second", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [1.0, 2.0, 3.0, 4.0]},
+                                                      {"key": "y", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.5, 0.8, 0.9, 0.95]}]},
+       {"digest": true, "on": "$second", "refusal": {"contains": "digest_ exists in identical mode only", "column": "fast"},
+        "expect": [{"of": "digest", "same_as": "$d1.digest"}]}
+     ]},
+
+    {"name": "p3geo_variogram_fit_case_weights_and_weight",
+     "fixture": "capi/tests/smoke_p3geo.h:254-264 p3geo_variogram_fit_case: VariogramModel(weight=True) fitted with sample weights (1, 1, 1, 1) is refused (geostat/door_run.mojo:305)",
+     "estimator": "VariogramModel",
+     "construct": [{"param": "weight", "kind": "bool", "value": true}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [1.0, 2.0, 3.0, 4.0]},
+                                    {"key": "y", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.5, 0.8, 0.9, 0.95]},
+                                    {"key": "sample_weight", "dtype": "F32", "rows": 4, "cols": 0, "data": [1.0, 1.0, 1.0, 1.0]}],
+        "refusal": {"text": "ValueError: VariogramModel.fit: give weights or weight=True, not both"}}
+     ]}
   ]
 }
