@@ -3347,6 +3347,21 @@ def _rebuild_from_state(cls, params, state):
     return obj
 
 
+def _fs_path(x, what):
+    """A path argument as its text WITHOUT invoking a caller's __fspath__ hook (lane thin6-core, item 3; AGENTS.md
+    "No calls back into Python", the old door's admission): a str as it is, bytes decoded by the file system's
+    encoding, a pathlib path by the standard library's own method; any other os.PathLike refused in words naming the
+    native form. One type test per path argument."""
+    if isinstance(x, str):
+        return x
+    if isinstance(x, bytes):
+        return os.fsdecode(x)
+    if isinstance(x, _PurePath) and type(x).__fspath__ is _PurePath.__fspath__:
+        return os.fspath(x)
+    raise TypeError("%s: an object of type %s is not read through its __fspath__ hook; pass the path as str "
+                    "(os.fspath(obj)) or a pathlib.Path" % (what, type(x).__name__))
+
+
 def _pack_value(named, key, x, vtype, reading=None):
     """`_pack` with the readings of the wave-1 surface (the manifest's param "reading" / "path"): a tensor list as
     TENSORS, a path-like object as its text (os.fspath, C58), a list of byte strings as BYTES; anything else `_pack`."""
@@ -3365,13 +3380,8 @@ def _pack_value(named, key, x, vtype, reading=None):
         # joined by "\x1f" (ints in decimal); the core splits them (load_weights' names)
         x = ["\x1f".join(str(int(f)) if isinstance(f, int) and not isinstance(f, bool) else str(f) for f in t)
              if isinstance(t, (list, tuple)) else t for t in x]
-    if isinstance(x, _PurePath) and type(x).__fspath__ is _PurePath.__fspath__:
-        # lane thin6-core (item 3; the old door's admission: a path-like object's __fspath__ is never invoked unless it
-        # is the standard library's own): a pathlib path as its text
-        x = os.fspath(x)
-    elif hasattr(type(x), "__fspath__") and not isinstance(x, (str, bytes)):
-        raise TypeError("%s: an os.PathLike object of type %s is not read through its __fspath__ hook; pass its path "
-                        "as str (os.fspath(obj)) or a pathlib.Path" % (key.decode("utf-8", "replace"), type(x).__name__))
+    if hasattr(type(x), "__fspath__") and not isinstance(x, (str, bytes)):
+        x = _fs_path(x, key.decode("utf-8", "replace"))
     elif reading == "path" and isinstance(x, bytes):
         x = os.fsdecode(x)
     if _is_bytes_list(x):
@@ -6215,7 +6225,7 @@ class _Estimator:
             Destination file.
         """
         data = self.save_bytes()
-        with open(os.fspath(path), "wb") as f:
+        with open(_fs_path(path, "path"), "wb") as f:  # (lane thin6-core, item 3: no caller hook invoked)
             f.write(data)
 
     @classmethod
@@ -6234,7 +6244,7 @@ class _Estimator:
         estimator
             The restored, fitted estimator.
         """
-        with open(os.fspath(path), "rb") as f:
+        with open(_fs_path(path, "path"), "rb") as f:  # (lane thin6-core, item 3: no caller hook invoked)
             data = f.read()
         return cls.load_bytes(data, device=device)
 
@@ -6365,7 +6375,7 @@ def load_model(source, *, device=None):
     if isinstance(source, (bytes, bytearray, memoryview)):
         data = source
     else:
-        with open(os.fspath(source), "rb") as f:
+        with open(_fs_path(source, "source"), "rb") as f:  # (lane thin6-core, item 3: no caller hook invoked)
             data = f.read()
     return _Estimator.load_bytes(data, device=device)
 
@@ -6455,7 +6465,10 @@ class _Function:
                  # lane wiring-core: the outputs' Python forms (`forms`) and the function's (`fn_forms`)
                  "forms", "fn_forms",
                  # lane adapters-thin: the outputs the core cuts another by and leaves out of the RESULT
-                 "sizes_outputs")
+                 "sizes_outputs",
+                 # lane thin6-core (item 7, the read found it missing: `self.plain` below raised AttributeError at the
+                 # first `_Function`): whether each output is a plain dst-written array, decided once in `resolve`
+                 "plain")
 
     def __init__(self, path, types, result_object=False, json_outputs=(), dtypes=None, lists=None,
                  list_outputs=None, sparse_outputs=(), star=None, result_class=None, texts=None, json_text=(),
