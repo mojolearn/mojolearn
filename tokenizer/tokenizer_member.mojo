@@ -1840,6 +1840,15 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].json = slot[].manifest.copy()
         slot[].json.append(UInt8(0))
         call[].dst = _text_view(slot[].json)
+    elif block == TOK_B_SHA and kind == TOK_KIND_CORPUS:
+        # rt4r2-rest (2026-12-08): TokenizedCorpus `_content_sha256`, the token file's SHA-256 its manifest pins (no
+        # read of tokens.i32: every answer that reads the file, batches(), refuses a file whose bytes differ from this
+        # digest, `tok_batches_slot` / tokens_manifest_payload, so the pinned digest decides the content answered from)
+        var pinned = tokens_manifest_sha(_manifest(slot, "corpus"))
+        if pinned.byte_length() == 0:
+            raise Error("AttributeError: this TokenizedCorpus manifest pins no token digest")
+        _text_bytes(slot[].text_a, pinned, True)
+        call[].dst = _text_view(slot[].text_a)
     elif block == TOK_B_SHA:
         _text_bytes(slot[].text_a, slot[].sha, True)
         call[].dst = _text_view(slot[].text_a)
