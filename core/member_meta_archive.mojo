@@ -104,6 +104,7 @@ from core.member_abi import (
 )
 from core.member_families import (
     MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_EXPLAIN,
+    MEMBER_FAMILY_NEIGHBORS,
 )
 from core.member_held_block import MEMBER_BLOCK_HELD
 from core.member_host_door import MemberNamed, member_host_nested, member_host_named_refusal
@@ -900,14 +901,21 @@ def _save_named(mut w: _Writer, record: MemberSchemaRecord, plan: MemberPlan, st
         for q in range(len(labels.words)):  # small-loop(the classes of one output)
             w.bits(labels.words[q])
         w.raw(Int(labels.text.unsafe_ptr()), len(labels.text))
-    if len(record.labels) > 1 and plan.family != MEMBER_FAMILY_ENSEMBLE and len(plan.class_counts) == 0:
-        # lane labels-2d: a MULTI-OUTPUT labelled fit made by name (RadiusNeighborsClassifier, which has no model file
-        # of its own): its member's completing import reads each output's class count (`call.class_counts`), which
-        # such a state's plan does not carry; the head takes them from the record's tables. One length test for every
+    if (plan.family == MEMBER_FAMILY_NEIGHBORS and len(record.labels) > 0 and plan.classes == 0
+            and len(plan.class_counts) == 0):
+        # lane labels-2d, audit labels-2d D3: a k-NN classifier fitted on labels by name (RadiusNeighborsClassifier,
+        # which has no model file of its own, so its hand-over is this archive): the member's completing import reads
+        # the class count (`call.classes`, one output: x_neighbors/neighbors_member.mojo `_import` refuses 0) or each
+        # output's (`call.class_counts`), which a state made by name does not carry in its plan (no fit sets
+        # plan.classes); the head takes them from the record's tables, as the k-NN file does. Before this a fitted
+        # one-output RadiusNeighborsClassifier's hand-over wrote 0 and did not load. One family compare for every
         # other save
         var held = plan.copy()
-        for j in range(len(record.labels)):  # small-loop(the outputs)
-            held.class_counts.append(record.labels[j].count())
+        if len(record.labels) == 1:
+            held.classes = record.labels[0].count()
+        else:
+            for j in range(len(record.labels)):  # small-loop(the outputs)
+                held.class_counts.append(record.labels[j].count())
         _save_member(w, held, state, depth + 1)
         return
     _save_member(w, plan, state, depth + 1)
