@@ -215,7 +215,7 @@ mlc_build_cases <- function(file) {
       targets = as.integer(if (is.null(e$targets)) 0L else e$targets), digest = isTRUE(e$digest),
       fit_form = if (is.null(e$fit_form)) "xy" else e$fit_form, gpu_only = isTRUE(e$gpu_only),
       device = if (is.null(dev)) NULL else list(param = dev$param, stage = dev$stage, on_cpu = dev$on_cpu$text,
-                                                on_gpu = dev$on_gpu$text),
+                                                on_gpu = dev$on_gpu$text, on_gpu_served = isTRUE(dev$on_gpu$served)),
       mode = if (is.null(md)) NULL else list(param = md$param, stage = md$stage, on_fast = md$on_fast$text))
   }
   splits <- list()
