@@ -11,7 +11,7 @@ door right after this call, before the status report, so a warning that
 raises still raises before any result is published. One scalar per call:
 nothing to split across cores."""
 from core.native_scalar_decode import NativeRealBits
-from core.native_depth_state import NativeDepthFormat, native_depth_float_cast, native_depth_add_one
+from isolation_forest.native_depth_state import NativeDepthFormat, native_depth_float_cast, native_depth_add_one
 from core.sequence_array_cast import SEQ_CAST_OVERFLOW, SEQ_CAST_INVALID
 
 
