@@ -4494,6 +4494,36 @@ func (f *function) resolve() error {
 	return f.err
 }
 
+// requiredArrays is how many of the function's arrays the core describes as required (mojolearn_function_array's
+// optional word 0), read from the core when asked: the conformance runner's generic refusal call passes a case's
+// arrays to a function that requires some (lane thin-g1, Layer 3: the count is the core's, not generated).
+func (f *function) requiredArrays() (int, error) {
+	if err := f.resolve(); err != nil {
+		return 0, err
+	}
+	var nParams, nArrays, nOut, devices, modes, flags C.int64_t
+	if err := ccall("function_describe", func() C.int64_t {
+		return C.mojolearn_function_describe(f.id, &nParams, &nArrays, &nOut, &devices, &modes, &flags)
+	}); err != nil {
+		return 0, err
+	}
+	name := (*C.char)(C.malloc(1024))
+	defer C.free(unsafe.Pointer(name))
+	n := 0
+	for k := C.int64_t(0); k < nArrays; k++ { // driver-loop: over the function's few arrays (once per test)
+		var dtypes, rank, optional C.int64_t
+		if err := ccall("function_array", func() C.int64_t {
+			return C.mojolearn_function_array(f.id, k, name, 1024, &dtypes, &rank, &optional)
+		}); err != nil {
+			return 0, err
+		}
+		if optional == 0 {
+			n++
+		}
+	}
+	return n, nil
+}
+
 // call is ONE CALL of the function: the arrays as the caller holds them (none copied; the core converts a dtype
 // or layout it does not take as given, once), the named values, every output whose size is known before the
 // call allocated here and written by the core, a data-sized one copied once out of the core's RESULT.

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
-// Replays the language-neutral conformance cases (capi/tests/conformance.json and
-// capi/tests/function_conformance.json, as Go data in conformance_generated_test.go), as the R package's
+// Replays the language-neutral conformance cases (THE ONE CASE FILE, src/capi/tests/conformance.cases, read once by
+// conformance_cases_test.go's TestMain; lane thin-g1, Layer 3), as the R package's
 // tests/testthat/test-conformance.R replays them: every estimator constructs with its defaults; one invalid value
 // per estimator is refused with the core's exact text at the stage Python refuses it; an unknown fit keyword is
 // refused in Python's words; numeric labels are the core's, and text labels (one packed TEXT y: classes_ in Python's
@@ -798,6 +798,14 @@ func TestFunctionConformance(t *testing.T) {
 			// the generic refusals are met after the arrays' keys: a function that requires arrays is called with
 			// its first case's arrays (inline, lane P3-W1B)
 			var arrays []fnArray
+			if fc.requiredArrays < 0 {
+				// (lane thin-g1, Layer 3: the count is the core's, read once here)
+				n, err := fc.fn.requiredArrays()
+				if err != nil {
+					t.Fatalf("%s: its arrays: %v", fc.path, err)
+				}
+				fc.requiredArrays = n
+			}
 			if fc.requiredArrays > 0 {
 				if len(fc.cases) == 0 {
 					t.Skipf("%s takes %d arrays and has no inline case to take them from (owes_case)", fc.path,
