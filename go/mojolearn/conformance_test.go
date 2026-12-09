@@ -47,6 +47,10 @@ type conformanceDevice struct {
 	stage string
 	onCPU string
 	onGPU string
+	// cpuServed / gpuServed: the case file's "served" (dev-cpu, wave 6 decision 8): the other column's device is SERVED
+	// on this column's library (device='cpu' on a GPU library is forwarded to the CPU library beside it), not refused
+	cpuServed bool
+	gpuServed bool
 }
 
 type conformanceMode struct {
@@ -694,11 +698,20 @@ func TestConformanceColumnDigestDeviceMode(t *testing.T) {
 			if c.device != nil {
 				t.Run("device", func(t *testing.T) {
 					mustModel(t, c.estimator, withParam(c.construct, c.device.param, Str(col.Device)))
-					other, text := "gpu", c.device.onCPU
+					other, text, served := "gpu", c.device.onCPU, c.device.cpuServed
 					if col.Device == "gpu" {
-						other, text = "cpu", c.device.onGPU
+						other, text, served = "cpu", c.device.onGPU, c.device.gpuServed
 					}
 					bad := withParam(c.construct, c.device.param, Str(other))
+					if served {
+						// wave 6 decision 8 (dev-cpu): the other column's device is SERVED here (device='cpu' on a GPU
+						// library is forwarded to the CPU library beside it): made and fitted, no refusal
+						m := mustModel(t, c.estimator, bad)
+						if err := caseFit(m, info, c, x, y); err != nil {
+							t.Fatalf("device=%q on a %s library is served, but the fit refused: %v", other, col.Device, err)
+						}
+						return
+					}
 					// the other column's device is refused at its stage OR already at construction: the stage is
 					// Python's, and a library of the other column refuses the device when the state is made
 					// (QuadraticDiscriminantAnalysis' device='gpu' on a CPU library). The reference replays take

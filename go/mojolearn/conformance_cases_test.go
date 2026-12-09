@@ -562,7 +562,9 @@ func loadMemberCases(es []caseNode) {
 		}
 		if dev := e.field("device"); dev.truthy() {
 			c.device = &conformanceDevice{param: dev.field("param").text(), stage: dev.field("stage").text(),
-				onCPU: dev.field("on_cpu").field("text").text(), onGPU: dev.field("on_gpu").field("text").text()}
+				onCPU: dev.field("on_cpu").field("text").text(), onGPU: dev.field("on_gpu").field("text").text(),
+				cpuServed: dev.field("on_cpu").field("served").truthy(),
+				gpuServed: dev.field("on_gpu").field("served").truthy()}
 		}
 		if md := e.field("mode"); md.truthy() {
 			c.mode = &conformanceMode{param: md.field("param").text(), stage: md.field("stage").text(),

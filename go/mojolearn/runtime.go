@@ -624,14 +624,42 @@ func elemSize(dt int64) int64 {
 // Error is a refusal: the core's full text (the same words the Python package raises) and its Kind, the Python
 // class word that starts the text ("ValueError", "TypeError", "AttributeError", ...; "" when the text starts with
 // none). This package's own refusals (a closed model, a Matrix whose Data does not match its shape) use the same
-// form.
+// form. Fields are the named values a refusal carries besides its message (core/refusal_fields.mojo: its trailing
+// lines "\n@<name>: <value>", taken off Text): an import refusal's "source", the path it was given (Python's
+// UnsupportedModel.source); nil when it has none.
 type Error struct {
-	Kind string
-	Text string
+	Kind   string
+	Text   string
+	Fields map[string]string
 }
 
-// Error returns the full text.
+// Error returns the full text (without its field lines).
 func (e *Error) Error() string { return e.Text }
+
+// Field is the value of the refusal's field name ("source"), "" when it has none.
+func (e *Error) Field(name string) string { return e.Fields[name] }
+
+// splitFields is text without its trailing field lines, and those fields (nil when none): a field line begins with
+// "@" right after a newline and is one "name: value" line. Read on the refusal path only.
+func splitFields(text string) (string, map[string]string) {
+	var fields map[string]string
+	for { // small-loop(a refusal's few field lines)
+		at := strings.LastIndex(text, "\n@")
+		if at < 0 {
+			break
+		}
+		name, value, ok := strings.Cut(text[at+2:], ": ")
+		if !ok || strings.Contains(name, "\n") || strings.Contains(value, "\n") {
+			break
+		}
+		if fields == nil {
+			fields = map[string]string{}
+		}
+		fields[name] = value
+		text = text[:at]
+	}
+	return text, fields
+}
 
 func newError(kind, text string) *Error {
 	return &Error{Kind: kind, Text: kind + ": " + text}
@@ -664,8 +692,8 @@ func lastError(what string, rc int64) *Error {
 	}
 	buf := make([]byte, n+1)
 	C.mojolearn_core_last_error((*C.char)(unsafe.Pointer(&buf[0])), C.int64_t(len(buf)))
-	text := string(buf[:n])
-	return &Error{Kind: kindOf(text), Text: text}
+	text, fields := splitFields(string(buf[:n]))
+	return &Error{Kind: kindOf(text), Text: text, Fields: fields}
 }
 
 // ccall runs one C call that may refuse and, when it does, reads its text, both on one OS thread.
@@ -800,32 +828,14 @@ func checkLibrary() error {
 	return libErr
 }
 
-// adapterLock is THE ONE PROCESS-WIDE ADAPTER LOCK of the header ("THREADS", capi/mojolearn_core.h, ABI 10,
-// decision (b)). Its rules, entry by entry: schema reads, the library's version, hash and column, the error text and
-// RESULT reads take no lock. A construction (new, a load, a clone) and a free take none, except that a load or a
-// clone of a kind without MOJOLEARN_GIL_FREE takes this one (they run the member's NEW and, for a load, its IMPORT).
-// One state is used from one thread at a time: Model.mu, held for every call that names the model's state. A state
-// whose kind has no MOJOLEARN_GIL_FREE in its capability mask is called under adapterLock, whatever its family: the
-// core's registries and arena state such a kind touches are process-wide, so a lock per family did not protect them.
-// It is resolved once per model (Model.lock: nil for a GIL_FREE kind, whose models run at the same time). A function
-// is called under adapterLock too unless mojolearn_function_describe answers MOJOLEARN_GIL_FREE in its flags (read
-// once, when the function is first resolved).
-//
-// No lock here covers a device: the core serializes the device work of every operation on a GPU itself
-// (core/device_work_lock.mojo), and the header says that lock does not make a kind without GIL_FREE safe to call
-// concurrently. What the header leaves to the caller and this package does not take: a nested estimator given to a
-// construction is read during that call (Nested's doc), and a Model is not closed while another goroutine still calls
-// it (Close waits for Model.mu; the finalizer runs only on an unreachable Model).
-var adapterLock sync.Mutex
-
-// lockFor is the lock a state of a kind with this capability mask is called under: none for a GIL_FREE kind, else
-// adapterLock (and adapterLock when the mask was not read).
-func lockFor(mask C.int64_t, known bool) *sync.Mutex {
-	if known && mask&C.MOJOLEARN_GIL_FREE != 0 {
-		return nil
-	}
-	return &adapterLock
-}
+// THE LOCKS (capi/mojolearn_core.h "THREADS"). The ONE PROCESS-WIDE LOCK is the core's (wave 6 decision 5,
+// core/process_lock.mojo): the core takes it itself for every call naming a state of a kind without
+// MOJOLEARN_GIL_FREE, every function call, every load and the verify; this package takes none and decides nothing
+// about it. (Deleted, lane g1-size2: adapterLock, lockFor, Model.lock, function.gilFree and their sites.) What stays
+// here is the caller's side: one state is used from one thread at a time (Model.mu, held for every call that names
+// the model's state); a nested estimator given to a construction is read during that call (Nested's doc), and a
+// Model is not closed while another goroutine still calls it (Close waits for Model.mu; the finalizer runs only on an
+// unreachable Model).
 
 // LibraryColumn is the column of the loaded core library: where every model of this package runs.
 type LibraryColumn struct {
@@ -1718,12 +1728,39 @@ func (p *packed) handlesPtr() **C.int64_t {
 
 // ---- the model ------------------------------------------------------------------------------------------------
 
-// estimatorInfo and methodInfo are the generated data the runtime reads (estimators_generated.go).
+// estimatorInfo and methodInfo are the generated data the runtime reads (estimators_generated.go). params: the class's
+// parameter table (SetParams, newFrom); wrap: a model as the generated type (wrapAs[<Name>]; estimatorWrapper,
+// Clone). (lane g1-size2)
 type estimatorInfo struct {
 	name       string
+	params     ParamTable
+	wrap       func(*Model) Estimator
 	fit        *methodInfo
 	methods    []*methodInfo
 	attributes []string
+}
+
+var (
+	infoByClassOnce sync.Once
+	infoByClass     map[string]*estimatorInfo
+)
+
+// estimatorWrapper is m as the generated type of class (its Python name), m keeping the class's info; nil for a class
+// this package has no type for. The classes are indexed once, from estimatorInfos (was a generated switch of one case
+// per class, lane g1-size2).
+func estimatorWrapper(class string, m *Model) Estimator {
+	infoByClassOnce.Do(func() {
+		infoByClass = make(map[string]*estimatorInfo, len(estimatorInfos))
+		for _, info := range estimatorInfos { // driver-loop: over the generated classes, once per process
+			infoByClass[info.name] = info
+		}
+	})
+	info := infoByClass[class]
+	if info == nil || info.wrap == nil {
+		return nil
+	}
+	m.info = info
+	return info.wrap(m)
 }
 
 func (e *estimatorInfo) method(name string) *methodInfo {
@@ -1813,7 +1850,6 @@ type Model struct {
 	cname    *C.char
 	family   int64
 	state    atomic.Int64
-	lock     *sync.Mutex // adapterLock; nil for a kind with MOJOLEARN_GIL_FREE (lockFor)
 	notices  bool
 	warnings []Warning
 	// noticed: the last fit call answered MOJOLEARN_NOTICED (doNoticed; read and cleared by readWarnings)
@@ -1833,6 +1869,10 @@ type Model struct {
 	// held: lane adapt2 (nn2b2 W1, runtime_admit.go bindHeld): the arrays the construction keeps (an optimizer's
 	// params, the caller's own slices, written in place by the core), passed as every "held" array of a later call
 	held []Array
+
+	// info: the generated class this model was wrapped as (its parameter table for SetParams, its type for Clone); set
+	// once, when the model is wrapped (wrapped, estimatorWrapper), nil for a model used by name only
+	info *estimatorInfo
 }
 
 func (m *Model) base() *Model { return m }
@@ -1873,23 +1913,14 @@ func (m *Model) handle() (int64, error) {
 	return h, nil
 }
 
-// do runs one C call that names this model's state (the caller holds m.mu): under adapterLock when its kind has no
-// MOJOLEARN_GIL_FREE.
+// do runs one C call that names this model's state (the caller holds m.mu; the core takes the process-wide lock).
 func (m *Model) do(what string, f func() C.int64_t) error {
-	if m.lock != nil {
-		m.lock.Lock()
-		defer m.lock.Unlock()
-	}
 	return ccall(what, f)
 }
 
 // doNoticed is do for a call made with MOJOLEARN_CALL_NOTICES: its MOJOLEARN_NOTICED answer is success with warnings
 // to read (m.noticed set; readWarnings reads them), any other non-zero answer a refusal.
 func (m *Model) doNoticed(what string, f func() C.int64_t) error {
-	if m.lock != nil {
-		m.lock.Lock()
-		defer m.lock.Unlock()
-	}
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	rc := f()
@@ -1934,7 +1965,7 @@ func newModelBlock(name string, opts []Option, akeys []string, arrays []Array, x
 	lent := lend(p, keys, values)
 	cname := C.CString(name)
 	var family, state C.int64_t
-	// a construction takes no lock (adapterLock's rules)
+	// a construction takes no lock here (the core's process lock covers a meta-estimator's)
 	if len(arrays) == 0 && x == nil {
 		err = ccall("estimator_new", func() C.int64_t {
 			return C.mojolearn_estimator_new_with_handles(cname, p.n(), p.keysPtr(), p.kindsPtr(), p.numbersPtr(),
@@ -2028,14 +2059,13 @@ func newWithBlock(cname *C.char, p *packed, akeys []string, arrays []Array, x Ar
 
 // wrapState is the Model of a state the core just made (by name, a load, a clone, a handle-valued attribute): its
 // kind's capability mask (MOJOLEARN_GIL_FREE, MOJOLEARN_CAN_NOTICES) read ONCE, here, of a state no other goroutine
-// holds yet (unread: the model takes adapterLock and asks for warnings after each fit), and its finalizer. cname is
-// the estimator's name as a C string, owned by the model from here (nil: a state whose class the core does not name).
+// holds yet (unread: the model asks for warnings after each fit), and its finalizer. cname is the estimator's name as
+// a C string, owned by the model from here (nil: a state whose class the core does not name).
 func wrapState(name string, cname *C.char, family, state int64) *Model {
 	var mask C.int64_t
 	known := C.mojolearn_member_capabilities(C.int64_t(family), C.int64_t(state), &mask, nil, nil) == 0
 	m := &Model{name: name, cname: cname, family: family, notices: true}
 	m.state.Store(state)
-	m.lock = lockFor(mask, known)
 	if known {
 		m.notices = mask&C.MOJOLEARN_CAN_NOTICES != 0
 		// ABI 15: the mask carries MOJOLEARN_CALL_NOTICES while the new state holds a construction's warnings (a
@@ -3874,8 +3904,8 @@ func wrapClass(family, state C.int64_t) (*Model, error) {
 	return wrapState(class, C.CString(class), int64(family), int64(state)), nil
 }
 
-// typed is m as the generated type of its class (*KMeans, ...; estimatorWrapper, estimators_generated.go), or m
-// itself for a class this package has no type for: type-switch on it.
+// typed is m as the generated type of its class (*KMeans, ...; estimatorWrapper), or m itself for a class this
+// package has no type for: type-switch on it.
 func typed(m *Model) Estimator {
 	if w := estimatorWrapper(m.name, m); w != nil {
 		return w
@@ -3916,13 +3946,10 @@ func loadModelOn(estimator string, data []byte, device C.int64_t) (*Model, error
 	// refuses a file of another class in its words; "" any class
 	cname := C.CString(estimator)
 	defer C.free(unsafe.Pointer(cname))
-	// a load is a construction that runs the member's NEW and IMPORT: under adapterLock (its kind is known only
-	// after it, so the lock is taken for every load)
-	adapterLock.Lock()
+	// a load runs the member's NEW and IMPORT: the core takes the process-wide lock for it
 	err := ccall("model_load", func() C.int64_t {
 		return C.mojolearn_model_load_as(ptr, C.int64_t(len(data)), device, cname, &family, &state)
 	})
-	adapterLock.Unlock()
 	if err != nil {
 		return nil, err
 	}
@@ -3965,7 +3992,7 @@ func (m *Model) clone() (*Model, error) {
 	}
 	state := C.int64_t(m.state.Load())
 	var family, made C.int64_t
-	// a clone runs the member's NEW: under adapterLock for a kind without GIL_FREE (the source's kind, known)
+	// a clone names the source's state: the core takes the process-wide lock for a kind without GIL_FREE
 	err := m.do("estimator_clone", func() C.int64_t { return C.mojolearn_estimator_clone(state, &family, &made) })
 	if err != nil {
 		return nil, err
@@ -4161,7 +4188,9 @@ func (m *Model) WithEstimatorName(name string) *Model {
 // SetParams is scikit-learn's set_params (mojolearn_estimator_set_params): the options given replace or join the
 // model's own and the core makes the state again from them, its construct-stage checks included. A fitted model
 // KEEPS ITS FIT (ABI 10: the core carries its fitted blocks, labels and shape into the new state; where the member
-// refuses that, the call is refused in words and the model is left as it was).
+// refuses that, the call is refused in words and the model is left as it was). A parameter is given with Set(name, v),
+// made the core's value by the row of the class's <Name>Params table (lane g1-size2: one SetParams for every generated
+// type, through the model's class; was one generated per type).
 func (m *Model) SetParams(opts ...Option) error {
 	if m == nil {
 		return nilModel()
@@ -4170,6 +4199,13 @@ func (m *Model) SetParams(opts ...Option) error {
 	defer m.mu.Unlock()
 	if err := m.live(); err != nil {
 		return err
+	}
+	if m.info != nil {
+		// the Set values by the class's table (once per call; a model of no generated class: by their Go types below)
+		var err error
+		if opts, err = paramOptions(m.info.params, opts); err != nil {
+			return err
+		}
 	}
 	// ABI 14 (lane adapters2; core-params rows 16, 18): a grid is ONE nested value here too; `a__b` keys and named
 	// members are the core's to route
@@ -4483,11 +4519,10 @@ func restoreModel(estimator string, s *SavedState) (*Model, error) {
 	cname := C.CString(estimator)
 	defer C.free(unsafe.Pointer(cname))
 	var family, state C.int64_t
-	adapterLock.Lock()
+	// (the core takes the process-wide lock for a state load)
 	err := ccall("state_load", func() C.int64_t {
 		return C.mojolearn_state_load(ptr, C.int64_t(len(s.Blob)), C.MOJOLEARN_DEVICE_DEFAULT, cname, &family, &state)
 	})
-	adapterLock.Unlock()
 	if err != nil {
 		return nil, err
 	}
@@ -4640,7 +4675,6 @@ type function struct {
 	once    sync.Once
 	err     error
 	id      C.int64_t
-	gilFree bool
 	names   []string
 	cnames  []*C.char
 	kinds   []C.int64_t
@@ -4713,8 +4747,7 @@ func (f *function) resolve() error {
 		if f.err != nil {
 			return
 		}
-		// its thread word, read once: without MOJOLEARN_GIL_FREE its calls run under adapterLock
-		f.gilFree = flags&C.MOJOLEARN_GIL_FREE != 0
+		// (its thread word is the core's: function_run takes the process-wide lock unless it answers GIL_FREE)
 		for k := C.int64_t(0); k < nOut; k++ {
 			var kind, dtype, rank C.int64_t
 			// the output's name by the text buffer protocol (a name longer than 64 bytes: one more call)
@@ -4852,10 +4885,6 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 			&ashapes[0]
 	}
 	nArrays := C.int64_t(len(akeys))
-	if !f.gilFree {
-		adapterLock.Lock()
-		defer adapterLock.Unlock()
-	}
 	err = ccall("function_outputs", func() C.int64_t {
 		return C.mojolearn_function_outputs(f.id, p.n(), p.keysPtr(), p.kindsPtr(), p.numbersPtr(), p.integersPtr(),
 			p.textsPtr(), p.tuplesPtr(), p.handlesPtr(), nArrays, akeysPtr, aranksPtr, ashapesPtr, &sranks[0],
@@ -5130,8 +5159,8 @@ func resultField(result C.int64_t, name string, cname *C.char) (Array, error) {
 }
 
 // verifyColumns (ABI 12, lane CORE-VERIFY) runs THE CORE VERIFY: mojolearn_verify_run over every lane
-// (MOJOLEARN_VERIFY_ALL, flags) or, with coverage, mojolearn_verify_coverage, under adapterLock (the verify makes, fits
-// and frees states of kinds without MOJOLEARN_GIL_FREE and calls functions: the header's THREADS); the RESULT's fields
+// (MOJOLEARN_VERIFY_ALL, flags) or, with coverage, mojolearn_verify_coverage (the core holds its process-wide lock for
+// the whole run: it makes, fits and frees states of kinds without MOJOLEARN_GIL_FREE and calls functions); the RESULT's fields
 // (the manifest's names, passed by the generated Verify) are read once each by name, the RESULT freed. The core
 // compares and hashes; this reads.
 func verifyColumns(coverage bool, flags int64, fields []string) (map[string]Array, error) {
@@ -5140,7 +5169,6 @@ func verifyColumns(coverage bool, flags int64, fields []string) (map[string]Arra
 	}
 	var result C.int64_t
 	var err error
-	adapterLock.Lock()
 	if coverage {
 		err = ccall("verify_coverage", func() C.int64_t { return C.mojolearn_verify_coverage(&result) })
 	} else {
@@ -5148,7 +5176,6 @@ func verifyColumns(coverage bool, flags int64, fields []string) (map[string]Arra
 			return C.mojolearn_verify_run(C.int64_t(-1), C.int64_t(flags), &result)
 		})
 	}
-	adapterLock.Unlock()
 	if err != nil {
 		return nil, err
 	}

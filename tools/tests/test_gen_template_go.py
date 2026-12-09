@@ -77,7 +77,9 @@ def test_names_is_op_names_and_no_core_read():
     text = render(manifest([estimator(methods=[method(), names])]))[ESTIMATORS]
     assert "op: opNames" in text
     assert "opByCore" not in text
-    assert "e.base().names(tGetFeatureNamesOutMethod, opts)" in text
+    # lane g1-size2: get_feature_names_out is the runtime's namer mixin, bound to the method's data
+    assert "\tnamer\n" in text and "namer{m, tGetFeatureNamesOutMethod}" in text
+    assert "func (e *T) GetFeatureNamesOut(" not in text
     # (thin6-g1, fixed at the merge: keywords go by the table form Arg(name, v); no option function per keyword)
     assert "Texts(v...)" not in text
 
@@ -93,7 +95,9 @@ def test_load_only_where_the_model_file_serves_the_class():
 
 def test_every_class_has_its_wrapper_and_the_package_version():
     text = render(manifest([estimator("A"), estimator("B")], package_version="1.2.3"))[ESTIMATORS]
-    assert 'case "A":\n\t\treturn &A{m}' in text and 'case "B":\n\t\treturn &B{m}' in text
+    # lane g1-size2: each class's info carries its wrap (runtime.go estimatorWrapper indexes them; no generated switch)
+    assert "wrap: wrapAs[A]" in text and "wrap: wrapAs[B]" in text and "func estimatorWrapper" not in text
+    assert "var estimatorInfos = []*estimatorInfo{\n\taInfo,\n\tbInfo,\n}" in text
     assert 'const PackageVersion = "1.2.3"' in text
 
 
@@ -123,12 +127,17 @@ def test_the_constructor_reads_one_parameter_table():
     assert ('var TParams = ParamTable{\n\t{"alpha", ParamFloat, "1.0", "Strength."},\n'
             '\t{"seed", ParamInt, "None", "Seed."},\n}') in text
     assert "type TParams struct" not in text and "Opt[" not in text and "paramSpec" not in text
-    # thin5-g1 (D3): the common bodies are the runtime's generic ones, one call each; the methods keep their names
-    assert 'func NewT(params ...Option) (*T, error) {\n\treturn newFrom[T]("T", TParams, nil, params)\n}' in text
-    assert "func (e *T) SetParams(params ...Option) error {\n\treturn e.base().setParamTable(TParams, params)\n}" in text
-    assert "func (e *T) base() *Model {\n\treturn baseOf(e)\n}" in text
-    assert 'func RestoreT(s *SavedState) (*T, error) {\n\treturn wrapped[T](restoreModel("T", s))\n}' in text
-    assert "func (e *T) Clone() (*T, error) {\n\treturn wrapped[T](e.base().clone())\n}" in text
+    # thin5-g1 (D3): the common bodies are the runtime's generic ones, one call each, on one line where gofmt keeps it
+    assert "func NewT(params ...Option) (*T, error) { return newFrom[T](tInfo, nil, params) }" in text
+    assert "func RestoreT(s *SavedState) (*T, error) { return restoreAs[T](tInfo, s) }" in text
+    assert "func LoadT(data []byte) (*T, error) { return loadAs[T](tInfo, data) }" in text
+    # lane g1-size2 (THE MIXINS): the struct embeds *Model, cloner (Clone) and the fit's mixin; bind fills it; no
+    # base, Clone or SetParams of the type's own (the embedded Model's SetParams reads info.params)
+    assert "type T struct {\n\t*Model\n\tcloner[T]\n\tfitX\n}" in text
+    assert "func (e *T) bind(m *Model) {\n\t*e = T{m, cloner[T]{m}, fitX{m, tFitMethod}}\n}" in text
+    assert "params: TParams, wrap: wrapAs[T], fit: tFitMethod" in text
+    for gone in ("func (e *T) SetParams(", "func (e *T) base()", "func (e *T) Clone()", "func (e *T) Fit("):
+        assert gone not in text, gone
     assert "o_, err_ := paramOptions(" not in text and "paramFields" not in text
     assert "func TAlpha(" not in text and "func TSeedNone(" not in text
 
@@ -151,7 +160,7 @@ def test_compose_attribute_and_none_attribute():
     assert "type Monitor struct {\n\tIter int64\n\tTol  any\n}" in text
     assert 'r.Tol, err = e.base().Param("tol")' in text
     assert "func (e *T) GoneUnderscore" not in text
-    assert "func (e *T) Gone() (Array, error) {\n\treturn nil, nil\n}" in text
+    assert "func (e *T) Gone() (Array, error) { return nil, nil }" in text
 
 
 def test_state_attribute_gives_typed_estimators():
@@ -197,7 +206,7 @@ def test_dst_of_is_the_callers_array():
     f = function(params=[{"name": "out", "value": "array|None", "default": None, "keyword_only": True,
                           "stage": "call", "doc": "Out.", "dst_of": "out"}])
     text = render(manifest(functions=[f]))[FUNCTIONS]
-    assert 'func MFOut(a Array) Option {\n\treturn Dst("out", a)\n}' in text
+    assert 'func MFOut(a Array) Option { return Dst("out", a) }' in text
 
 
 def test_array_lists_and_any_rank():
@@ -240,9 +249,10 @@ def test_containers_are_gos_slices_maps_and_csr():
               "rank": 1, "shape": "[k]", "doc": "Graph."}]
     text = render(manifest([estimator(attributes=attrs)]))[ESTIMATORS]
     # lane adapters-thin (K4, plan attribute "nested"): every container the core writes is ONE nested read
-    for go, name in (("FitLoop", "fit_loop_"), ("LossCurve", "loss_curve_"), ("Runs", "runs_"),
-                     ("CiLabels", "ci_labels_"), ("Graph", "graph_")):
-        assert ('func (e *T) %s() (Output, error) {\n\treturn attributeNested(e.base(), "%s")\n}' % (go, name)) in text
+    for go, name in (("LossCurve", "loss_curve_"), ("Runs", "runs_"), ("CiLabels", "ci_labels_"), ("Graph", "graph_")):
+        assert ('func (e *T) %s() (Output, error) { return attributeNested(e.base(), "%s") }' % (go, name)) in text
+    # lane g1-size2: fit_loop_ is the runtime's fitLoopAttr mixin
+    assert "\tfitLoopAttr\n" in text and "fitLoopAttr{m}" in text and "func (e *T) FitLoop(" not in text
     assert "attributeTuple" not in text and "csrAttribute" not in text
     # the one container the adapter still builds: a state attribute keyed by another (plan "keyed_states")
     assert "func (e *T) Fitters() (map[int64]Estimator, error) {" in text
@@ -320,7 +330,7 @@ def test_core_containers_are_read_nested():
         attrs = [{"name": "last_state", "container": container, "item_keys": ["a", "b"], "dtype": "F64", "rank": 1,
                   "shape": "[2]", "doc": "S."}]
         text = render(manifest([estimator(attributes=attrs)]))[ESTIMATORS]
-        assert 'func (e *T) LastState() (Output, error) {\n\treturn attributeNested(e.base(), "last_state")\n}' in text, \
+        assert 'func (e *T) LastState() (Output, error) { return attributeNested(e.base(), "last_state") }' in text, \
             container
         assert 'attributeVector[float64](e.base(), "last_state")' not in text, container
 
@@ -374,9 +384,9 @@ def test_a_dotted_function_gives_a_legal_exported_name():
 
 def test_a_non_identifier_estimator_name_is_renamed_and_documented():
     text = render(manifest([estimator("make_thing")]))[ESTIMATORS]
-    assert "type MakeThing struct{ *Model }" in text
+    assert "type MakeThing struct {\n\t*Model\n\tcloner[MakeThing]\n" in text
     assert "// Its core name is `make_thing`." in text
-    assert 'case "make_thing":\n\t\treturn &MakeThing{m}' in text
+    assert 'name: "make_thing", params: MakeThingParams, wrap: wrapAs[MakeThing]' in text
     assert "func NewMakeThing(" in text
 
 

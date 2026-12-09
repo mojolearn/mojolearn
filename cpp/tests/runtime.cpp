@@ -8,7 +8,7 @@
 // generated classes' calls.
 //
 // PARALLEL PLAN: one process of a few small fits (well under a second); ctest runs it beside the conformance shards.
-// The threads case runs two fits at once to show the process-wide lock (ABI 10) serializes them; it is not a parallel speed-up.
+// The threads case runs two fits at once to show the core's process-wide lock serializes them; it is not a parallel speed-up.
 #include <cmath>
 #include <cstdint>
 #include <cstdio>  // std::remove(path) (audit-a3-cpp: libc++ does not promise it through another header)
@@ -159,6 +159,14 @@ void errors() {
     CHECK(Error("ValueError: x must be positive").kind() == "ValueError");
     CHECK(Error("mojolearn core: no class word").kind().empty());
     CHECK(Error("no separator").kind().empty());
+    // a refusal's FIELDS (core/refusal_fields.mojo; gaps-core FOR 3: UnsupportedModel's source): the trailing
+    // "\n@name: value" lines leave what() and are fields; a message's own continuation lines stay
+    {
+        const Error e("UnsupportedModel: cannot import\n  op Foo\n@source: /tmp/m.onnx\n@kind: onnx");
+        CHECK(std::string(e.what()) == "UnsupportedModel: cannot import\n  op Foo");
+        CHECK(e.field("source") == "/tmp/m.onnx" && e.fields().size() == 2 && e.fields()[0].first == "source");
+        CHECK(e.kind() == "UnsupportedModel" && Error("ValueError: bad").fields().empty());
+    }
     // the core's text, whole, as Python raises it (r/mojolearn/tests/testthat/test-conformance.R asserts the same)
     const std::string text = "TypeError: StandardScaler.__init__() got an unexpected keyword argument 'with_maen'";
     try {
@@ -962,8 +970,9 @@ void fourth_wave_forms() {
 }
 
 void threads() {
-    // two models of one family on two threads at once: the runtime's process-wide lock (a kind without
-    // MOJOLEARN_GIL_FREE) or the core's tracing (a kind with it) keeps them apart; each gives the serial answer
+    // two models of one family on two threads at once: the core's process-wide lock (a kind without
+    // MOJOLEARN_GIL_FREE, core/process_lock.mojo) or the core's tracing (a kind with it) keeps them apart; each gives
+    // the serial answer
     const Input x(kX.data(), kRows, kCols);
     mojolearn::KMeans::Params p;
     p.n_clusters = 2;

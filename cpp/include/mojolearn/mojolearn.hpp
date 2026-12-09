@@ -68,15 +68,10 @@
 //     parameter values (Value::datetimes, Value::callable).
 //
 // THREADS: capi/mojolearn_core.h "THREADS", entry by entry, and no more.
-//   - This runtime takes ONE PROCESS-WIDE LOCK (ABI 10, decision (b): the core's registries a kind without
-//     MOJOLEARN_GIL_FREE touches are process-wide, not per family) for every call that names the state of such a kind
-//     (fit, the methods, outputs, attributes, digests, notices, grid, params, clone, model files, save, restore), and
-//     for every function call that does not answer MOJOLEARN_GIL_FREE: such calls run one at a time per process, as the
-//     header asks of the adapter. Whether a kind is traced is asked ONCE, at construction (mojolearn_member_capabilities
-//     of the new state); a traced kind takes no lock at all. The core's own per-device lock (core/device_work_lock.mojo)
-//     covers the device's context, queues and caches only, so it does not replace this one, and this one adds nothing
-//     to a traced kind. A model load and a clone run the member's NEW (and IMPORT) of a kind the adapter cannot know
-//     before the call: they take the lock.
+//   - The ONE PROCESS-WIDE LOCK is the core's (wave 6 decision 5, core/process_lock.mojo): the core takes it itself
+//     for every call that names the state of a kind without MOJOLEARN_GIL_FREE, every function call, every load and the
+//     verify. This runtime takes none and decides nothing about it. (Deleted, lane g1-size2: detail::process_lock,
+//     serial_lock, Model::serial / traced / gil_free_, FunctionTable::gil_free_ and every lock site.)
 //   - Construction, free (the destructor, reset()) and the schema reads take no lock (the core's state table locks).
 //   - LEFT TO THE PROGRAM, as the header leaves it to the caller (its "a mutex per state handle in the adapter" is the
 //     program's own guard, as std::vector leaves its own): ONE MODEL IS USED FROM ONE THREAD AT A TIME (every method that
@@ -117,7 +112,6 @@
 #include <limits>
 #include <map>
 #include <memory>
-#include <mutex>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -170,13 +164,49 @@ inline constexpr Special passthrough_step{MOJOLEARN_HANDLE_PASSTHROUGH};
 /// arguments; 0: this adapter refused before any call).
 class Error : public std::runtime_error {
 public:
-    explicit Error(const std::string &text, std::int64_t code = 0)
-        : std::runtime_error(text), kind_(kind_of(text)), code_(code) {}
+    /// A refusal from its text. Its FIELDS (core/refusal_fields.mojo: trailing lines "\n@<name>: <value>", the named
+    /// values a refusal carries besides its message; an import refusal's "source", the path it was given, as Python's
+    /// UnsupportedModel.source) are taken off the text: what() is the message, field(name) each value.
+    explicit Error(const std::string &text, std::int64_t code = 0) : Error(split_fields(text), code) {}
 
     const std::string &kind() const noexcept { return kind_; }
     std::int64_t code() const noexcept { return code_; }
+    /// The value of the refusal's field `name` ("source"), "" when it has none.
+    std::string field(const std::string &name) const {
+        for (const auto &f : fields_) {  // small-loop(a refusal's few fields)
+            if (f.first == name) return f.second;
+        }
+        return std::string();
+    }
+    /// Every field of the refusal (name, value), in the core's order.
+    const std::vector<std::pair<std::string, std::string>> &fields() const noexcept { return fields_; }
 
 private:
+    struct Split {
+        std::string text;
+        std::vector<std::pair<std::string, std::string>> fields;
+    };
+
+    Error(Split s, std::int64_t code)
+        : std::runtime_error(s.text), kind_(kind_of(s.text)), code_(code), fields_(std::move(s.fields)) {}
+
+    // The text without its trailing field lines, and those fields in their order (on the refusal path only).
+    static Split split_fields(const std::string &full) {
+        Split s{full, {}};
+        for (;;) {  // small-loop(a refusal's few field lines)
+            const std::size_t at = s.text.rfind("\n@");
+            if (at == std::string::npos) break;
+            const std::size_t colon = s.text.find(": ", at + 2);
+            if (colon == std::string::npos) break;
+            std::string name = s.text.substr(at + 2, colon - at - 2);
+            std::string value = s.text.substr(colon + 2);
+            if (name.find('\n') != std::string::npos || value.find('\n') != std::string::npos) break;
+            s.fields.insert(s.fields.begin(), std::make_pair(std::move(name), std::move(value)));
+            s.text.erase(at);
+        }
+        return s;
+    }
+
     // The text before the first ": " when it is one identifier (the Python class word), else "".
     static std::string kind_of(const std::string &text) {
         const std::size_t end = text.find(": ");
@@ -192,6 +222,7 @@ private:
 
     std::string kind_;
     std::int64_t code_;
+    std::vector<std::pair<std::string, std::string>> fields_;
 };
 
 template <class T>
@@ -403,22 +434,6 @@ struct Extent {
     std::int64_t dtype = -1;  // adapters4 (genfix4 G4-4): the presented dtype (the model's own for a float64 model)
 };
 
-// ---- locks (capi/mojolearn_core.h "THREADS") ----------------------------------------------------------------------
-
-/// THE ONE PROCESS-WIDE LOCK (capi/mojolearn_core.h "THREADS", ABI 10 decision (b)): held for each call that names a
-/// state of a kind without MOJOLEARN_GIL_FREE, whatever its family, and for each call of a function whose describe
-/// answered no MOJOLEARN_GIL_FREE. (ABI 9's one lock per family is gone: the core's registries such kinds touch are
-/// process-wide.) A function-local static: one per program, made on first use (thread-safe).
-inline std::mutex &process_lock() {
-    static std::mutex lock;
-    return lock;
-}
-
-/// The lock for one call over a kind or function: none when it is traced (MOJOLEARN_GIL_FREE), else the process lock.
-inline std::unique_lock<std::mutex> serial_lock(bool gil_free) {
-    return gil_free ? std::unique_lock<std::mutex>() : std::unique_lock<std::mutex>(process_lock());
-}
-
 class Pack;
 
 /// One column of the core verify's report or coverage listing (ABI 12, lane CORE-VERIFY): a TEXT field's values or an
@@ -429,21 +444,18 @@ struct VerifyColumn {
 };
 
 /// THE CORE VERIFY (ABI 12, lane CORE-VERIFY): mojolearn_verify_run over every lane (MOJOLEARN_VERIFY_ALL, `flags`) or,
-/// with `coverage`, mojolearn_verify_coverage, under the process lock (the verify makes, fits and frees states of kinds
-/// without MOJOLEARN_GIL_FREE and calls functions: "THREADS"); the RESULT's `fields` (the manifest's names, passed by the
+/// with `coverage`, mojolearn_verify_coverage (the core holds its process-wide lock for the whole run); the RESULT's
+/// `fields` (the manifest's names, passed by the
 /// generated mojolearn::verify) read once each by name, the RESULT freed on every path. The core compares and hashes;
 /// this reads.
 inline std::vector<VerifyColumn> verify_columns(bool coverage, std::int64_t flags,
                                                 const std::vector<const char *> &fields) {
     check_library();
     std::int64_t result = 0;
-    {
-        std::lock_guard<std::mutex> hold(process_lock());
-        if (coverage) {
-            check(mojolearn_verify_coverage(&result), "verify_coverage");
-        } else {
-            check(mojolearn_verify_run(MOJOLEARN_VERIFY_ALL, flags, &result), "verify_run");
-        }
+    if (coverage) {
+        check(mojolearn_verify_coverage(&result), "verify_coverage");
+    } else {
+        check(mojolearn_verify_run(MOJOLEARN_VERIFY_ALL, flags, &result), "verify_run");
     }
     struct Freed {
         std::int64_t handle;
@@ -3157,7 +3169,6 @@ public:
     /// carried by the core), or the core refuses in words and the model is left as it was. The handle stays the same.
     void set_params(const Keywords &params) {
         require();
-        const std::unique_lock<std::mutex> lock = serial();
         const detail::Pack p = detail::pack(params, {}, true);
         detail::check(mojolearn_estimator_set_params(state_, p.size(), p.keys(), p.kinds(), p.numbers(), p.integers(),
                                                      p.texts(), p.tuples(), p.handles()),
@@ -3174,8 +3185,8 @@ public:
                         lent_.end());
         }
         lent_.insert(lent_.end(), p.lent().begin(), p.lent().end());
-        // the state was made again: its kind (and so whether it is traced) may be another one; asked again, once
-        gil_free_ = traced();
+        // the state was made again: its construction warnings read once (the core takes the process lock itself)
+        construction_notices();
     }
 
     /// scikit-learn's get_params()[key] (mojolearn_estimator_get_param, then _get_param_items for a value with elements):
@@ -3183,7 +3194,6 @@ public:
     /// dict's, INTEGERS' or TEXTS' elements read too; a nested estimator answers its handle as given, not owned here).
     Value get_param(const char *key) {
         require();
-        const std::unique_lock<std::mutex> lock = serial();
         Value v;
         std::int64_t kind = MOJOLEARN_VALUE_NONE, integer = 0, length = 0, handle = 0;
         double number = 0.0;
@@ -3251,7 +3261,6 @@ public:
         require();
         detail::Adopted adopted;
         {
-            const std::unique_lock<std::mutex> lock = serial();
             std::int64_t family = -1, handle = 0;
             detail::check(mojolearn_estimator_clone(state_, &family, &handle), "estimator_clone");
             adopted = detail::Adopted(std::string(), family, handle);  // owned now: a refusal below frees it
@@ -3268,7 +3277,6 @@ public:
     /// The core's two calls (size, which keeps the built file on the state; copy) are one operation here.
     std::vector<unsigned char> save_bytes() {
         require();
-        const std::unique_lock<std::mutex> lock = serial();
         std::int64_t length = 0;
         detail::check(mojolearn_model_save(family_, state_, nullptr, 0, &length), "model_save");
         std::vector<unsigned char> bytes(static_cast<std::size_t>(length < 0 ? 0 : length));
@@ -3293,7 +3301,6 @@ public:
     /// covariance_type) or one of rank 4 (Conv2d weight_).
     std::vector<std::int64_t> attribute_shape(const char *name) {
         require();
-        const std::unique_lock<std::mutex> lock = serial();
         return shape_of(name);
     }
 
@@ -3301,7 +3308,6 @@ public:
     /// by the core: covariances_, precisions_cholesky_, a rank-3 coefficient path.
     AnyArray shaped_attribute(const char *name) {
         require();
-        const std::unique_lock<std::mutex> lock = serial();
         std::int64_t rows = 0, cols = 0, dtype = 0;
         detail::check(mojolearn_estimator_attribute(estimator_, state_, name, nullptr, 0, -1, &rows, &cols, &dtype),
                       "attribute");
@@ -3331,7 +3337,6 @@ public:
     /// cols (a vector cols 0), or its texts for a TEXT attribute; a None attribute (MOJOLEARN_DTYPE_NONE) is not present.
     Outputs::Entry stored_attribute(const char *name) {
         require();
-        const std::unique_lock<std::mutex> lock = serial();
         Outputs::Entry e;
         e.name = name;
         e.kind = MOJOLEARN_OUTPUT_KIND_ARRAY;
@@ -3360,7 +3365,6 @@ public:
     /// whose TEXT field "names" is read once, the RESULT freed.
     std::vector<std::string> call_names(const Value &input_features, const Keywords &keywords = Keywords()) {
         require();
-        const std::unique_lock<std::mutex> lock = serial();
         const detail::Pack kw = detail::pack(keywords, {{"input_features", &input_features}});
         double value = std::numeric_limits<double>::quiet_NaN();
         detail::ResultGuard kept;
@@ -3383,7 +3387,6 @@ public:
     /// order. (ABI 14, lane adapters2: no copy is kept on the model; predict_text answers the core's labels.)
     std::vector<std::string> classes_text() {
         require();
-        const std::unique_lock<std::mutex> lock = serial();
         std::int64_t form[6] = {0, 0, 0, 0, 0, 0};
         if (mojolearn_estimator_attribute_form(estimator_, state_, "classes_", form) != 0 ||
             form[0] != MOJOLEARN_PRESENT_TEXTS) {
@@ -3398,7 +3401,6 @@ public:
     Matrix<T> attribute(const char *name) {
         static_assert(detail::is_element_v<T> && !std::is_const_v<T>, "an attribute is read as float, double, int32 or int64");
         require();
-        const std::unique_lock<std::mutex> lock = serial();
         std::int64_t rows = 0, cols = 0, dtype = 0;
         detail::check(mojolearn_estimator_attribute(estimator_, state_, name, nullptr, 0, -1, &rows, &cols, &dtype),
                       "attribute");
@@ -3422,7 +3424,6 @@ public:
     /// stored (the core converts no byte attribute to another dtype: core/member_convert.mojo `member_convert`).
     Matrix<std::uint8_t> bytes_attribute(const char *name) {
         require();
-        const std::unique_lock<std::mutex> lock = serial();
         std::int64_t rows = 0, cols = 0, dtype = 0;
         detail::check(mojolearn_estimator_attribute(estimator_, state_, name, nullptr, 0, -1, &rows, &cols, &dtype),
                       "attribute");
@@ -3442,7 +3443,6 @@ public:
     /// A text attribute: its UTF-8 values (each NUL-ended in the core's answer).
     std::vector<std::string> texts_attribute(const char *name) {
         require();
-        const std::unique_lock<std::mutex> lock = serial();
         return split_texts(read_raw(name));
     }
 
@@ -3458,7 +3458,6 @@ public:
     /// A list attribute (MLPClassifier's coefs_): one float64 Matrix per item.
     std::vector<Matrix<double>> list_attribute(const char *name) {
         require();
-        const std::unique_lock<std::mutex> lock = serial();
         std::int64_t items = 0;
         detail::check(mojolearn_estimator_attribute_items(estimator_, state_, name, &items), "attribute_items");
         if (items < 0) throw Error("TypeError: mojolearn: " + std::string(name) + " is not a list attribute");
@@ -3487,7 +3486,6 @@ public:
     /// core's); Python's None is NestedValue's none. The RESULT is freed after the read.
     NestedValue nested_attribute(const char *name) {
         require();
-        const std::unique_lock<std::mutex> lock = serial();
         detail::ResultGuard kept;
         detail::check(mojolearn_estimator_result(state_, name, &kept.handle), "estimator_result");
         return detail::read_nested(kept.handle);
@@ -3503,7 +3501,6 @@ public:
     /// one lock; fitted or not). The core refuses what it cannot save, in its words.
     SavedModel save() {
         require();
-        const std::unique_lock<std::mutex> lock = serial();
         SavedModel saved;
         saved.estimator = estimator_;
         std::int64_t length = 0;
@@ -3584,12 +3581,12 @@ protected:
                       "estimator_new");
         lent_ = values.lent();
         try {
-            gil_free_ = traced();
+            construction_notices();
         } catch (...) {
             reset();
             throw;
         }
-        report_warnings();  // a construction's warnings (traced read them; none: nothing), no lock held
+        report_warnings();  // a construction's warnings (construction_notices read them; none: nothing)
     }
 
     void create(const char *estimator, const detail::Pack &values) {
@@ -3599,19 +3596,18 @@ protected:
                                                            values.numbers(), values.integers(), values.texts(),
                                                            values.tuples(), values.handles(), &family_, &state_),
                       "estimator_new");
-        // Is this kind traced (MOJOLEARN_GIL_FREE)? Asked ONCE here, so a call of a traced kind takes no lock and one of
-        // any other kind takes the process lock (capi/mojolearn_core.h "THREADS"). A refusal frees the new state first
-        // (a throw from here leaves no Model to destroy), after its text was read.
+        // Its construction warnings, read once (construction_notices). A refusal frees the new state first (a throw from
+        // here leaves no Model to destroy), after its text was read.
         // ABI 11 (decision (q)): the ARRAY / INTEGERS values a lending pack (the generated Params' pack(), Estimator's
         // construction) passed with MOJOLEARN_VALUE_LENT are held from here, shared, for the state's life
         lent_ = values.lent();
         try {
-            gil_free_ = traced();
+            construction_notices();
         } catch (...) {
             reset();
             throw;
         }
-        report_warnings();  // a construction's warnings (traced read them; none: nothing), no lock held
+        report_warnings();  // a construction's warnings (construction_notices read them; none: nothing)
     }
 
     /// A model of a state the core minted for the caller (a clone, a model file's load, a handle-valued attribute's
@@ -3636,9 +3632,9 @@ protected:
         state_ = std::exchange(adopted.state, 0);
         lent_ = std::move(adopted.lent);
         try {
-            gil_free_ = traced();
+            construction_notices();
             // ABI 15: a model file's load keeps the load's warnings (a .npy header's DeprecationWarning): read once
-            // after the load (one call when there are none), unless traced read them already
+            // after the load (one call when there are none), unless construction_notices read them already
             if (adopted.loaded && warnings_.empty()) read_notices();
         } catch (...) {
             reset();
@@ -3660,7 +3656,6 @@ protected:
                   std::int64_t flags = 0, std::initializer_list<detail::Named> extra = {}) {
         require();
         {
-            const std::unique_lock<std::mutex> lock = serial();
             fit_raw(m, X, y, w, given_word(y), keywords, flags, nullptr, extra);
         }
         report_warnings();
@@ -3676,7 +3671,6 @@ protected:
         require();
         Matrix<T> result;
         {
-            const std::unique_lock<std::mutex> lock = serial();
             const detail::Extent size =
                 output_extent(m.fit_output, MOJOLEARN_SIZE_FIT_OUTPUT, X, y, y.present() ? y.cols() : 0);
             result = Matrix<T>(size.rows, size.cols);
@@ -3695,7 +3689,6 @@ protected:
     Matrix<T> call_rows(const detail::Method &m, const Input &X, const Keywords &keywords, const Input &y = Input(),
                         std::initializer_list<detail::Named> extra = {}) {
         require();
-        const std::unique_lock<std::mutex> lock = serial();
         const detail::Extent size = output_extent(m.op, detail::query_flags(m), X, y, 0);
         Matrix<T> result(size.rows, size.cols);
         invoke(m, X, y, Input(), result.data(), size.rows, size.cols, detail::dtype_word<T>(), keywords, nullptr,
@@ -3718,7 +3711,6 @@ protected:
         std::vector<Matrix<T>> parts;
         std::vector<Warning> notices;
         {
-            const std::unique_lock<std::mutex> lock = serial();
             const std::int64_t flags = detail::query_flags(m);
             const detail::Extent size = output_extent(m.op, flags, X, Input(), 0);
             constexpr std::int64_t cap = 64;  // the header's limit of dsts per call
@@ -3813,7 +3805,6 @@ protected:
     AnyArray call_rows_any(const detail::Method &m, const Input &X, const Keywords &keywords, const Input &y = Input(),
                            std::initializer_list<detail::Named> extra = {}) {
         require();
-        const std::unique_lock<std::mutex> lock = serial();
         const detail::Extent size = output_extent(m.op, detail::query_flags(m), X, y, 0);
         if (detail::element_size(size.dtype) == 0) {
             // adapters5 audit: a dtype this header has no element for is refused in words (before, a zero-byte buffer
@@ -3832,7 +3823,6 @@ protected:
     void call_into(const detail::Method &m, const Input &X, const Output &dst, const Keywords &keywords,
                    const Input &y = Input(), std::initializer_list<detail::Named> extra = {}) {
         require();
-        const std::unique_lock<std::mutex> lock = serial();
         const detail::Extent size = output_extent(m.op, detail::query_flags(m), X, y, 0);
         if (dst.rows() != size.rows || dst.cols() != size.cols) {
             throw Error("ValueError: mojolearn: the output view is " + std::to_string(dst.rows()) + " x " +
@@ -3927,7 +3917,6 @@ protected:
         }
         AdmitResult out;
         {
-            const std::unique_lock<std::mutex> lock = serial();
             const detail::Pack kw = detail::pack(keywords, extra);
             detail::ResultGuard kept;
             detail::check(mojolearn_member_call_named(
@@ -3966,7 +3955,6 @@ protected:
         require();
         Outputs out;
         {
-            const std::unique_lock<std::mutex> lock = serial();
             out = named_result(m, X, y, w, keywords, extra);
         }
         if (m.op == MOJOLEARN_OP_FIT) report_warnings();
@@ -4001,7 +3989,6 @@ protected:
         }
         Outputs out;
         {
-            const std::unique_lock<std::mutex> lock = serial();
             const detail::Pack kw = detail::pack(keywords, extra);
             double value = std::numeric_limits<double>::quiet_NaN();
             detail::ResultGuard kept;
@@ -4028,7 +4015,6 @@ protected:
                       std::int64_t second_dtype, bool second_as_first,
                       std::initializer_list<detail::Named> extra = {}) {
         require();
-        const std::unique_lock<std::mutex> lock = serial();
         const detail::Extent size = output_extent(m.op, detail::query_flags(m), X, y, y.present() ? y.cols() : 0);
         Outputs out;
         out.entries_.resize(2);
@@ -4066,7 +4052,6 @@ protected:
     double call_scalar(const detail::Method &m, const Input &X, const Input &y, const Input &w,
                        const Keywords &keywords, std::initializer_list<detail::Named> extra = {}) {
         require();
-        const std::unique_lock<std::mutex> lock = serial();
         double value = 0.0;
         invoke(m, X, y, w, nullptr, 0, 0, 0, keywords, &value, extra);
         return value;
@@ -4081,7 +4066,6 @@ protected:
         require();
         Outputs out;
         {
-            const std::unique_lock<std::mutex> lock = serial();
             std::int64_t form[8] = {0, 0, 0, 0, 0, 0, 0, 0};
             ask_form(m.op, detail::query_flags(m), X, X.rows(), 0, -1, form);
             if (form[7] != MOJOLEARN_CALL_FORM_RESULT) {
@@ -4101,7 +4085,6 @@ private:
         family_ = other.family_;
         state_ = other.state_;
         estimator_ = other.estimator_;
-        gil_free_ = other.gil_free_;
         warnings_ = std::move(other.warnings_);
         lent_ = std::move(other.lent_);
         other.lent_.clear();
@@ -4109,15 +4092,8 @@ private:
         other.held_.clear();
         other.family_ = -1;
         other.state_ = 0;
-        other.gil_free_ = false;
         other.warnings_.clear();
     }
-
-    /// The process-wide lock for one operation of a kind without MOJOLEARN_GIL_FREE (capi/mojolearn_core.h "THREADS",
-    /// ABI 10); no lock for a traced kind (decided once, at construction). Taken once per public operation, after
-    /// require(); the helpers below it (fit_raw, output_extent, invoke, read_raw, read_notices, read_result) run under it
-    /// and take none.
-    std::unique_lock<std::mutex> serial() const { return detail::serial_lock(gil_free_); }
 
     void require() const {
         if (state_ == 0) {
@@ -4179,28 +4155,25 @@ private:
         return rc == MOJOLEARN_NOTICED && (flags & MOJOLEARN_CALL_NOTICES) != 0 ? 0 : rc;
     }
 
-    /// Is this state's kind traced (MOJOLEARN_GIL_FREE)? One mojolearn_member_capabilities; a refusal thrown. ABI 15:
-    /// while the new state holds a construction's warnings (a CausalLM's NumericProfileSpeedWarning) the mask carries
-    /// MOJOLEARN_CALL_NOTICES (never a capability): they are read once, here, into warnings() (the caller reports them
-    /// once no lock is held).
-    bool traced() {
+    /// A new state's construction warnings: one mojolearn_member_capabilities; a refusal thrown. ABI 15: while the new
+    /// state holds a construction's warnings (a CausalLM's NumericProfileSpeedWarning) the mask carries
+    /// MOJOLEARN_CALL_NOTICES (never a capability): they are read once, here, into warnings(). (lane g1-size2: it no
+    /// longer answers MOJOLEARN_GIL_FREE: the process-wide lock is the core's, core/process_lock.mojo.)
+    void construction_notices() {
         std::int64_t mask = 0;
         detail::check(mojolearn_member_capabilities(family_, state_, &mask, nullptr, nullptr), "member_capabilities");
         if ((mask & MOJOLEARN_CALL_NOTICES) != 0) read_notices();
-        return (mask & MOJOLEARN_GIL_FREE) != 0;
     }
 
     /// mojolearn_member_used under the lock (needs no fit).
     void used(std::int64_t *device, std::int64_t *vendor, std::int64_t *mode) {
         require();
-        const std::unique_lock<std::mutex> lock = serial();
         detail::check(mojolearn_member_used(family_, state_, device, vendor, mode), "member_used");
     }
 
     /// A digest entry (the fitted digest, or the training one): 64 hex digits and a NUL into a buffer of 80.
     std::string read_digest(bool training) {
         require();
-        const std::unique_lock<std::mutex> lock = serial();
         char text[80];
         std::int64_t length = 0;
         const std::int64_t cap = static_cast<std::int64_t>(sizeof text);
@@ -4540,7 +4513,6 @@ private:
     std::int64_t family_ = -1;
     std::int64_t state_ = 0;
     const char *estimator_ = "";
-    bool gil_free_ = false;           // the kind is traced (MOJOLEARN_GIL_FREE): no process lock; asked at construction
     std::vector<Warning> warnings_;
     detail::Lent lent_;  // ABI 11: the buffers lent to this state (shared, no copy), released after its free
 
@@ -4592,7 +4564,6 @@ protected:
     /// (Deleted: the sentinel comparison this runtime made.)
     std::optional<std::vector<std::optional<std::int64_t>>> optional_attribute(const char *name) {
         require();
-        const std::unique_lock<std::mutex> lock = serial();
         std::int64_t form[6] = {0, 0, 0, 0, 0, 0};
         detail::check(mojolearn_estimator_attribute_form(estimator_, state_, name, form), "estimator_attribute_form");
         if (form[0] == MOJOLEARN_PRESENT_NONE) return std::nullopt;
@@ -4715,7 +4686,6 @@ inline std::vector<Estimator> Model::estimators_attribute(const char *name) {
     require();
     std::vector<detail::Adopted> states;
     {
-        const std::unique_lock<std::mutex> lock = serial();
         detail::ResultGuard kept;
         detail::check(mojolearn_estimator_result(state_, name, &kept.handle), "estimator_result");
         // fields `name` (one NEW state handle, or one per item) and "family", int64, the same rank
@@ -4818,8 +4788,7 @@ std::string load_class(std::string given) {
 inline Adopted load_state(const void *bytes, std::int64_t length, const std::string &expected) {
     check_library();
     Adopted loaded;
-    const std::unique_lock<std::mutex> lock = serial_lock(false);
-    std::int64_t family = -1, state = 0;
+    std::int64_t family = -1, state = 0;  // (the core takes the process-wide lock for a load)
     check(mojolearn_model_load_as(bytes, length, MOJOLEARN_DEVICE_DEFAULT, expected.c_str(), &family, &state),
           "model_load");
     loaded = Adopted(std::string(), family, state, true);  // owned now
@@ -4829,11 +4798,10 @@ inline Adopted load_state(const void *bytes, std::int64_t length, const std::str
 }
 
 /// One mojolearn_state_load (ABI 14, core-state row 15: the state blob, the class expected; another class or another
-/// library build refused in the core's words), under the process lock as a model load.
+/// library build refused in the core's words; the core takes the process-wide lock for it, as for a model load).
 inline Adopted load_blob(const void *bytes, std::int64_t length, const std::string &expected) {
     check_library();
     Adopted loaded;
-    const std::unique_lock<std::mutex> lock = serial_lock(false);
     std::int64_t family = -1, state = 0;
     check(mojolearn_state_load(bytes, length, MOJOLEARN_DEVICE_DEFAULT, expected.c_str(), &family, &state),
           "state_load");
@@ -4935,7 +4903,7 @@ public:
         std::int64_t n_params = 0, n_arrays = 0, n_outputs = 0, devices = 0, modes = 0, flags = 0;
         check(mojolearn_function_describe(id_, &n_params, &n_arrays, &n_outputs, &devices, &modes, &flags),
               "function_describe");
-        gil_free_ = (flags & MOJOLEARN_GIL_FREE) != 0;
+        (void)flags;  // (its MOJOLEARN_GIL_FREE word is the core's: function_run takes the process lock itself)
         names_.resize(static_cast<std::size_t>(n_outputs));
         kinds_.resize(static_cast<std::size_t>(n_outputs));
         for (std::int64_t k = 0; k < n_outputs; ++k) {
@@ -4962,9 +4930,8 @@ public:
 
     /// ONE CALL: the present arrays by name (an absent optional one is left out), the named values; the outputs sized
     /// first (mojolearn_function_outputs), every array output of known size written by the core into its AnyArray, a
-    /// data-sized one read from the RESULT by name and the RESULT freed. A function not traced (describe's flags
-    /// without MOJOLEARN_GIL_FREE: every one today) runs one call at a time per process (capi/mojolearn_core.h
-    /// "THREADS"): the lock is held over the sizing, the call and the RESULT reads.
+    /// data-sized one read from the RESULT by name and the RESULT freed. (The core takes the process-wide lock for the
+    /// call itself, core/process_lock.mojo: nothing is held here.)
     /// `given` (ABI 11, a function parameter of the manifest's "dst_of": Python's out=): an output written into the
     /// caller's Output instead of a new array (its element count must be the core's answer for the call; its dtype is
     /// passed as the dst dtype, which the core converts to or refuses in words); that output is then present with no
@@ -4973,16 +4940,12 @@ public:
     /// any axis, the counted one may be past the first) is kept in the RESULT, never given a dst; every field the RESULT
     /// keeps is read once (detail::read_result): a visible output by its name (a nested one with its `tree`), the rest
     /// after the visible ones. The RESULT's warnings (mojolearn_result_notice) are on the Outputs
-    /// and given to the warning handler once, after the lock is released.
+    /// and given to the warning handler once, after the call.
     Outputs call(const char *const *names, const Input *arrays, std::size_t n_arrays, const Pack &values,
                  std::initializer_list<std::pair<const char *, const Output *>> given = {}) const {
-        Outputs result;
-        {
-            const std::unique_lock<std::mutex> lock = serial_lock(gil_free_);
-            result = call_locked(names, arrays, n_arrays, values, given);
-            // (contract K8 rows 16, 17, 32), once per call; under the lock: a state handle's class is a state read
-            if (!forms_.empty()) apply_forms(result, values);
-        }
+        Outputs result = call_locked(names, arrays, n_arrays, values, given);
+        // (contract K8 rows 16, 17, 32), once per call
+        if (!forms_.empty()) apply_forms(result, values);
         report(result.warnings_);
         return result;
     }
@@ -5189,7 +5152,6 @@ private:
 
 private:
     std::int64_t id_ = -1;
-    bool gil_free_ = false;  // describe's flags carry MOJOLEARN_GIL_FREE: calls may run on several threads at once
     std::vector<std::string> names_;
     std::vector<std::int64_t> kinds_;
     std::vector<std::string> by_key_;  // the fields-by-key outputs (adapters4, genfix4 G4-1)

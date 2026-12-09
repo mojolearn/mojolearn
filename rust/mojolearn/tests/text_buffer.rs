@@ -4,8 +4,8 @@
 //! (text_cap <= *text_length) is refused and nothing is written into it: call again with *text_length + 1 bytes";
 //! capi/tests/smoke_p3w1b.h: criterion "gini", length 4).
 //!
-//! Its own test binary, so its own process: these calls take no process lock (the crate's locks are private), and no
-//! other thread of this process calls the library while they run (header "THREADS").
+//! Its own test binary, so its own process: no other thread of this process calls the library while they run (header
+//! "THREADS"; the process-wide lock is the core's own).
 
 use std::ptr;
 
