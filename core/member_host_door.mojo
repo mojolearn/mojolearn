@@ -185,6 +185,7 @@ from core.member_labels import (
     MemberLabels, MEMBER_CLASSES_LABELS, member_labels_encode, member_labels_decode_rows, member_labels_codes,
     member_labels_encode_unlabeled, MEMBER_LABELS_TEXT, member_labels_text_restore, MEMBER_LABELS_CLASSES,
     MEMBER_LABELS_ANY_NUMBER, MEMBER_LABELS_ANY_FINITE, member_labels_decode_columns, member_labels_codes_columns,
+    member_labels_encode_columns, member_labels_subset_misses, member_labels_indicator_outputs,
 )
 from core.member_schema import (
     schema_check_on, schema_check_at, schema_words_staged_on, schema_names_check, schema_method_estimator,
@@ -1181,6 +1182,9 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     var w_held = List[Float32]()
     var codes = List[Int32]()
     var classes = List[MemberLabels]()
+    # a MULTI-OUTPUT labelled fit's class count per output (lane labels-2d; `call.class_counts`, read by the member
+    # during FIT); empty (no heap) for every other fit
+    var class_counts = List[Int]()
     # a GradientBoostingClassifier's eval_set labels as float32 codes of THIS fit's classes (`_eval_label_codes`, lane
     # parity-classic2 W4), read by the member through `call.eval_y` during FIT; empty for every other fit
     var eval_codes = List[Float32]()
@@ -1195,6 +1199,11 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     var nb_partial = labels and partial and plan.family == MEMBER_FAMILY_NAIVE_BAYES
     var early = takes_classes and not nb_partial
     var partial_count = 0
+    if partial and labels and call.y.cols > 1 and call.y.rows != 1:
+        # lane labels-2d: a partial_fit step takes one label column, refused in scikit-learn's words (`column_or_1d`)
+        # before any batch is coded; one Bool test for every fit, one compare for a labelled partial step
+        raise Error("ValueError: y should be a 1d array, got an array of shape (" + String(call.y.rows) + ", "
+            + String(call.y.cols) + ") instead.")
     if early:
         try:
             partial_count = member_partial_labels(record.labels, True, classes_given, call.y, record.name, codes,
@@ -1300,6 +1309,12 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             # a recurrent classifier's partial_fit (no classes=; lane M-MLPSEQ): the first call's own labels fix the
             # table, kept after the member's fit (below); a later call codes y against the record's table in place
             partial_count = member_partial_labels(record.labels, False, classes_given, call.y, est, codes, classes)
+        elif call.y.cols > 1 and named >= 0 and e.y_outputs:
+            # lane labels-2d: a MULTI-OUTPUT classifier's rows x outputs labels (the schema's "y_outputs": the k-NN
+            # classifiers), each output's column encoded once, the outputs across the host's cores
+            # (`member_labels_encode_columns`); its classes kept per output, its codes rows x outputs with each output's
+            # class count (below). One compare (`call.y.cols > 1`) for every other labelled fit
+            member_labels_encode_columns(call.y, est, codes, classes, class_counts)
         elif named >= 0 and e.unlabeled:
             # C43 (spec 2.1, lane R1 READER-3): a label -1 is an unlabeled row, no class (LabelPropagation /
             # LabelSpreading); only such an estimator pays the one extra pass over the codes. UMAP's categorical
@@ -1351,6 +1366,11 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
                 _sequence_yval_codes(seq_block, record.labels[0], est)
         if indicator:
             call.y = member_host_cast(call.y, True, y_held)  # the indicator as float32 rows x K, one cast per fit
+        elif len(class_counts) > 0:
+            # lane labels-2d: the codes rows x outputs and each output's class count (core/member_abi.mojo layout 4,
+            # THE 2-D y); `class_counts` is named again after the member's FIT
+            call.y = MemberMatrix(Int(codes.unsafe_ptr()), call.y.rows, len(class_counts), MEMBER_I32)
+            call.class_counts = Int(class_counts.unsafe_ptr())
         else:
             call.y = MemberMatrix(Int(codes.unsafe_ptr()), len(codes), 1, MEMBER_I32)
         call.classes = partial_count if partial else classes[0].count()
@@ -1579,6 +1599,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     _ = len(yg_held)
     _ = len(w_held)
     _ = len(codes)
+    _ = len(class_counts)  # a multi-output fit's class counts, read through call.class_counts by the FIT (labels-2d)
     _ = len(splits_held.rows)  # TargetEncoder's given splits, read through call.column_index by the FIT
     _ = len(options)
     _ = len(seq_block.ptrs)  # a recurrent fit's cast array block (lane wire-core3): read through call.arrays
@@ -2779,8 +2800,16 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
         predict.flags |= MEMBER_FIT_OPTIONS
         predict.params = Int(record.call_words.unsafe_ptr())
         predict.param_count = len(record.call_words)
+    # lane labels-2d: a MULTI-OUTPUT labelled fit (the k-NN classifiers' rows x outputs y) scores as scikit-learn's
+    # accuracy scores a 2-D y: a multilabel indicator only, by SUBSET accuracy (a row right when every output is); one
+    # length test for every other score
+    var outs = len(record.labels) if labelled else 1
     if record.score == SCHEMA_SCORE_ACCURACY or record.score == SCHEMA_SCORE_MEMBER_OR_ACCURACY:
-        if labelled:
+        if outs > 1:
+            member_labels_indicator_outputs(record.labels)  # "multiclass-multioutput is not supported" otherwise
+            member_labels_codes_columns(record.labels, call.y, est, codes)  # rows x outputs, each by its own classes
+            per = outs
+        elif labelled:
             member_labels_codes(record.labels[0], call.y, est, codes)
         else:
             var y = call.y
@@ -2804,6 +2833,13 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
             if deferred:
                 member_host_entry_refuse(error, est, plan.family)  # the deferred test's refusal in the door's words
             raise error^
+        if outs > 1:
+            # lane labels-2d: the subset accuracy's rows, one miss word per row (0 right, 1 not) against a truth of
+            # zeros, which the one accuracy below reads (plain or weighted, one row a cell); a multi-output score only
+            var missed = member_labels_subset_misses(Int(codes.unsafe_ptr()), Int(predicted.unsafe_ptr()), rows, outs)
+            codes = List[Int32](length=max(rows, 1), fill=Int32(0))
+            predicted = missed^
+            per = 1
         if per > 1 and len(seq_lengths) > 0:
             # W-SEQ-SCORE: each step weighed by its validity times the sample weight (n or n T words), as the door's
             # `xseq_rnn_sequence_score` over `xseq_run_step_weights`; the padded steps count nothing

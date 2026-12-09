@@ -50,7 +50,7 @@ Cost: the encode is one pass of the encoder per FIT (the Python door's own cost 
 of a classifier reads the classes through its record (no lock, no scan, no copy). Serial by nature except the
 decode, which is split over row tasks.
 """
-from std.memory import unsafe_memcpy
+from std.memory import unsafe_memcpy, bitcast
 from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.labels_native_api import LabelsPrepareRequest
 from core.labels_native_host import LabelsHostKernels
@@ -868,3 +868,55 @@ def member_labels_codes_columns(labels: List[MemberLabels], y: MemberMatrix, est
     codes = List[Int32](length=max(rows * outputs, 1), fill=Int32(0))
     member_convert(Int(table.unsafe_ptr()), MEMBER_I32, rows, Int(codes.unsafe_ptr()), MEMBER_I32, outputs, rows, True)
     _ = len(table)
+
+
+def member_labels_indicator_outputs(labels: List[MemberLabels]) raises:
+    """A multi-output classifier's SCORE (lane labels-2d): scikit-learn's accuracy takes a 2-D y only as a multilabel
+    indicator (every output's labels 0 / 1) and refuses any other, "multiclass-multioutput", in its words
+    (`_check_targets`). Decided here by the fit's classes of each output (numeric, each 0 or 1). Once per score: a
+    pass over the outputs' few classes."""
+    for j in range(len(labels)):  # small-loop(the outputs)
+        ref one = labels[j]
+        if one.is_text():
+            raise Error("ValueError: multiclass-multioutput is not supported")
+        for c in range(one.count()):  # small-loop(one output's classes)
+            var binary: Bool
+            if one.dtype == MEMBER_I64:
+                var w = bitcast[DType.int64](one.words[c])
+                binary = w == 0 or w == 1
+            else:
+                var f = bitcast[DType.float64](one.words[c])
+                binary = f == 0.0 or f == 1.0
+            if not binary:
+                raise Error("ValueError: multiclass-multioutput is not supported")
+
+
+def member_labels_subset_misses(codes: Int, predicted: Int, rows: Int, outputs: Int) -> List[Int32]:
+    """A multi-output SCORE's rows (lane labels-2d): scikit-learn's accuracy of a multilabel indicator is the SUBSET
+    accuracy, a row right only when every output is. `codes` (the y codes) and `predicted` are rows x outputs int32
+    row-major; the answer is one word per row, 0 when the row is right and 1 when it is not, which the one accuracy
+    (plain or weighted) then reads against a truth of zeros. Once per score; the rows split over the host's cores
+    (each row its own word: no fold, so the split moves no bit)."""
+    var missed = List[Int32](unsafe_uninit_length=max(rows, 1))  # every row's word is written below
+    var dst = Int(missed.unsafe_ptr())
+    var tasks = host_predict_task_count_work(rows, rows * outputs)
+    var chunk = host_predict_chunk(rows, tasks)
+
+    def _rows(t: Int) {imm codes, imm predicted, imm dst, imm rows, imm outputs, imm chunk}:
+        var truth = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes)
+        var guess = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=predicted)
+        var written = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dst)
+        var lo = t * chunk
+        var hi = min(lo + chunk, rows)
+        for r in range(lo, hi):  # native output marshaling: this task's rows
+            var miss = Int32(0)
+            for j in range(outputs):  # native output marshaling: one row's outputs
+                if truth[r * outputs + j] != guess[r * outputs + j]:
+                    miss = Int32(1)
+            written[r] = miss
+
+    if tasks <= 1:
+        _rows(0)
+    else:
+        host_parallelize(_rows, tasks)
+    return missed^
