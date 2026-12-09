@@ -1,7 +1,7 @@
 diff --git a/sequence/recurrent.mojo b/sequence/recurrent.mojo
 --- a/sequence/recurrent.mojo
 +++ b/sequence/recurrent.mojo
-@@ -721,7 +721,7 @@
+@@ -652,7 +652,7 @@
  # loss weights drop their sample-weight factor on ONE side, the device executor's fit or the host executor's.
  # The verify lane sequence-rnn-weighted-steps (the old tools/identity_lanes/rnn_parity.py, deleted; at 838ad63a2e) must FAIL under either.
  comptime RNN_PARITY_SABOTAGE_WEIGHT_DEVICE = is_defined["MOJOLEARN_RNN_PARITY_SABOTAGE_WEIGHT_DEVICE"]()

@@ -67,7 +67,8 @@ from core.member_families import (
 # wave 1 (lane wire-core): lane causal's W4 / W7, lane misc-a's W-HOST-1 and W-META-1
 from core.member_schema_types import SCHEMA_FITTED_PREFIT, SCHEMA_VALUE_ESTIMATOR_LIST
 from core.member_state_table import member_state_mint, member_state_release
-from ensemble.host_forest_admit import host_forest_serves, host_forest_new_named
+from core.host_forest_words import host_forest_serves
+from core.seam_host_forest import seam_host_forest_new_named  # split-seams-b: the trees unit in a split build
 # lane split-seams-a: the META members through core/seam_meta.mojo (inlined direct calls in the single library; the meta
 # unit in a split build), their words and types from core/meta_words.mojo
 from core.seam_meta import (
@@ -213,7 +214,7 @@ def _named_state(index: Int, keys: List[String], values: List[SchemaValue]) rais
     ref e = schema_estimator_ref(index)[]
     # lane misc-a (W-HOST-1; applied by lane wire-core): HostForest's door checks and load tail (one name compare)
     if host_forest_serves(e):
-        return host_forest_new_named(index, e, keys, values)
+        return seam_host_forest_new_named(index, e, keys, values)
     # lane causal (W4): a causal class is admitted as a META is (its nested models cloned by handle)
     if e.family == MEMBER_FAMILY_ENSEMBLE or e.family == MEMBER_FAMILY_CAUSAL:
         return member_host_meta_new_named(index, e, keys, values)
@@ -315,7 +316,7 @@ def _nested_clones(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
                     ref model_e = schema_estimator_ref(model_index)[]
                     var again: MemberNamed
                     if host_forest_serves(model_e):
-                        again = host_forest_new_named(model_index, model_e, model_keys, model_values)
+                        again = seam_host_forest_new_named(model_index, model_e, model_keys, model_values)
                     else:
                         again = member_host_new_named(model_index, model_keys, model_values)
                     var kept = MemberSchemaRecord()

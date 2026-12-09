@@ -47,7 +47,7 @@ from x_linear.sgd_schema import sgd_schema_finish
 from xtrees.tree_schema import tree_schema_finish
 from core.trees_dart_words import dart_schema_finish
 from x_linear.xlinear_schema import xlinear_schema_finish
-from training.byte_lm_schema import byte_lm_config_finish
+from core.seam_lm_finish import seam_byte_lm_config_finish
 from core.member_schema_hooks import schema_hooks_dispatch
 
 comptime SCHEMA_ESTIMATOR_COUNT = 435
@@ -32712,7 +32712,7 @@ def schema_finish(code: Int, kind: Int, mut words: List[Float64]) raises:
         xlinear_schema_finish(kind, words)
         return
     if code == 9:
-        byte_lm_config_finish(kind, words)
+        seam_byte_lm_config_finish(kind, words)
         return
     raise Error("mojolearn core: no schema finish " + String(code))
 

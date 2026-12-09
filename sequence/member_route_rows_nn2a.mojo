@@ -35,8 +35,9 @@ from core.member_route_rule import (
 from core.member_route_rows import member_route_row_device
 from sequence.sequential_member import sequential_member_v2
 from sequence.nn_layer_member import nn_layer_member_v2
-from sequence.model_host_dispatch import model_native_v1 as nn2a_model_host_v1
-from sequence.model_device_dispatch import model_native_v1 as nn2a_model_device_v1
+# the column's model table through the nn stack's seam (sub-lane split-stack-nn: once per route; the same pointer in
+# the single library)
+from autograd.seam_nnrt_entries import nnrt_entry_seq_model
 
 #: The families these rows route, for the resolver's words.
 comptime NN2A_ROUTE_FAMILIES = "NnSequential (63), NnLayer (64)"
@@ -91,10 +92,7 @@ def nn2a_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> Membe
     var route = DeviceRoute(member_route_row_device(v))
     route.mode = m
     route.vendor = v
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
-        route.entry = EntryRef(nn2a_model_host_v1, 0)
-    else:
-        route.entry = EntryRef(nn2a_model_device_v1, 0)
+    route.entry = EntryRef(nnrt_entry_seq_model(), 0)  # the column's table (chosen inside the getter)
     plan.route = route
     if family == MEMBER_FAMILY_NN_SEQUENTIAL:
         plan.member = MemberRef(EntryRef(sequential_member_v2, 0), 0)

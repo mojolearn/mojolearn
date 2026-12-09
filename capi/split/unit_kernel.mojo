@@ -14,6 +14,9 @@ from core.split_unit import (
 from core.split_unit_map import SPLIT_UNIT_KERNEL
 from core.split_unit import SPLIT_OP_VERIFY
 from core.verify_table_kernel import verify_kernel_answer
+from core.split_unit import SPLIT_OP_SEAM
+from core.archive_unit_kernel import archive_unit_kernel_answer
+from core.member_admit_kernel import member_admit_kernel_answer
 from kernel_methods.member_route_rows_fam2b import fam2b_route_serves, fam2b_route
 
 
@@ -24,6 +27,14 @@ def _route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) raises -
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    if operation == SPLIT_OP_SEAM:
+        # the front's archive and admission calls (split-seams-b: core/seam_archive.mojo, core/seam_admit.mojo)
+        var seam = split_int(pp, np, 0)
+        if archive_unit_kernel_answer(seam, aa, na, pp, np):
+            return
+        if member_admit_kernel_answer(seam, aa, na, pp, np):
+            return
+        raise split_not_here("kernel", "seam " + String(seam))
     if operation == SPLIT_OP_VERIFY:
         verify_kernel_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_kernel.mojo)
         return

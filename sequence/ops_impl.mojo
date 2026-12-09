@@ -69,38 +69,9 @@ comptime AF_NOFILL = _PY_APPLE_FAST
 comptime LN_NOFILL = _PY_APPLE_FAST
 
 
-def fptr(addr: Int, what: String) raises -> FP:
-    if addr == 0:
-        raise Error("sequence: null float32 buffer for " + what)
-    return FP(unsafe_from_address=addr)
-
-
-def iptr(addr: Int, what: String) raises -> MutPointer[Int32, MutUntrackedOrigin]:
-    if addr == 0:
-        raise Error("sequence: null int32 buffer for " + what)
-    return MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=addr)
-
-
-def ival(p: List[Int], i: Int) raises -> Int:
-    if i < 0 or i >= len(p):
-        raise Error("sequence: missing integer parameter " + String(i))
-    return p[i]
-
-
-def fval(p: List[Float64], i: Int) raises -> Float32:
-    if i < 0 or i >= len(p):
-        raise Error("sequence: missing float parameter " + String(i))
-    return Float32(p[i])
-
-
-def net_of(ip: List[Int]) raises -> Net:
-    """ip[0:5] = cell, D, H, L, O."""
-    var net = Net(ival(ip, 0), ival(ip, 1), ival(ip, 2), ival(ip, 3), ival(ip, 4))
-    if net.cell < 0 or net.cell > 3:
-        raise Error("sequence: cell must be 0 (rnn tanh), 1 (rnn relu), 2 (lstm) or 3 (gru)")
-    if net.D < 1 or net.H < 1 or net.L < 1 or net.O < 1:
-        raise Error("sequence: input size, hidden size, layers and outputs must be >= 1")
-    return net
+# fptr, iptr, ival, fval, net_of and rnn_lengths_of: moved unchanged to the leaf sequence/ops_args.mojo (sub-lane
+# split-stack-nn: the estimators' admission reads its words without compiling these kernels)
+from sequence.ops_args import fptr, iptr, ival, fval, net_of, rnn_lengths_of
 
 
 def opt_of(ip: List[Int], at: Int, fp: List[Float64], fat: Int) raises -> OptConfig:
@@ -109,16 +80,6 @@ def opt_of(ip: List[Int], at: Int, fp: List[Float64], fat: Int) raises -> OptCon
         raise Error("sequence: unknown optimizer kind " + String(kind))
     return OptConfig(kind, ival(ip, at + 1), fval(fp, fat), fval(fp, fat + 1), fval(fp, fat + 2),
                      fval(fp, fat + 3), fval(fp, fat + 4))
-
-
-def rnn_lengths_of(addr: Int, N: Int, T: Int, operation: String) raises -> Optional[FP]:
-    """The sequence lengths word (lane seq-blocks-2): 0 for none, else the
-    address of N float32 row lengths, each a whole number in [1, T]."""
-    if addr == 0:
-        return None
-    var lens = fptr(addr, "lengths")
-    check_recurrent_lengths(lens, N, T, operation)
-    return lens
 
 
 def rnn_fit_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Float64],

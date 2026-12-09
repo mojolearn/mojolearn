@@ -29,7 +29,10 @@ from core.member_route_rule import (
     member_route_vendor_refusal,
 )
 from core.member_route_rows import member_route_row_device
-from autograd.session_member import session_member_v2, SESSION_FAMILY
+# NnSession's member entry is the program runtime's own face: the nn stack's, through its seam (sub-lane
+# split-stack-nn: autograd/seam_nnrt_entries.mojo, once per route; the same pointer in the single library)
+from autograd.session_words import SESSION_FAMILY
+from autograd.seam_nnrt_entries import nnrt_entry_session_member
 
 #: The families this file routes, for the refusal's words.
 comptime NN1_ROUTE_FAMILIES = "NnSession (62)"
@@ -61,6 +64,6 @@ def nn1_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> Member
     var route = DeviceRoute(member_route_row_device(v))
     route.mode = m
     route.vendor = v
-    plan.member = MemberRef(EntryRef(session_member_v2, 0), 0)
+    plan.member = MemberRef(EntryRef(nnrt_entry_session_member(), 0), 0)
     plan.route = route
     return plan^

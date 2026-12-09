@@ -20,6 +20,8 @@ from core.split_hooks_lmbyte import split_hooks_answer  # generated into the spl
 from training.member_route_rows_lm2 import lm2_route_serves, lm2_route, lm2_route_refusal
 from training.function_rows_lm2b import fn_lm2b_route_serves, fn_lm2b_route
 from training.byte_lm_member import byte_lm_model_save, byte_lm_trainer_from_checkpoint_bytes, byte_lm_member_digest
+from core.split_unit import SEAM_BYTE_LM_CONFIG_FINISH
+from training.byte_lm_schema import byte_lm_config_finish
 
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
@@ -36,6 +38,10 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
     elif seam == SEAM_BYTE_LM_DIGEST:
         MutPointer[String, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = (
             byte_lm_member_digest(split_int(pp, np, 1), split_int(pp, np, 2) != 0))
+    elif seam == SEAM_BYTE_LM_CONFIG_FINISH:
+        # the schema table's finish for ByteLanguageModelConfig (core/seam_language.mojo): once per construction
+        var words = MutPointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
+        byte_lm_config_finish(split_int(pp, np, 1), words[])
     else:
         raise split_not_here("lmbyte", "seam " + String(seam))
 

@@ -20,7 +20,13 @@ from core.split_hooks_nnlayer import split_hooks_answer  # generated into the sp
 from sequence.member_route_rows_nn2a import nn2a_route_serves, nn2a_route, nn2a_route_refusal, nn2a_layer_kind_served
 from x_cnn.member_route_rows_nncnn import nncnn_route, nncnn_route_refusal, nncnn_kind_served
 from x_cnn.member_route_rows_nngraph import nngraph_route_serves, nngraph_route, nngraph_route_refusal
-from sequence.sequential_member import sequential_model_bytes
+from sequence.sequential_member import (
+    sequential_model_bytes, sequential_recipe_into, sequential_recipe_load, sequential_file_report,
+)
+from core.native_json_value import JsonDoc
+from autograd.model_verify_report import VerifyGiven
+from autograd.seam_nnrt_ids import SEAM_NN_SEQ_RECIPE_INTO, SEAM_NN_SEQ_RECIPE_LOAD, SEAM_NN_SEQ_FILE_REPORT
+from core.archive_unit_nnlayer import archive_unit_nnlayer_answer
 
 comptime _KIND_NONE = -1
 
@@ -89,7 +95,25 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
             var route = MutPointer[DeviceRoute, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
             MutPointer[List[UInt8], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))[] = (
                 sequential_model_bytes(route[], split_int(pp, np, 1)))
-        else:
+        elif seam == SEAM_NN_SEQ_RECIPE_INTO:  # split-stack-nn W12: the recipe tools' and verify_model's Sequential
+            sequential_recipe_into(split_int(pp, np, 1),
+                MutPointer[JsonDoc, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[], split_int(pp, np, 2))
+        elif seam == SEAM_NN_SEQ_RECIPE_LOAD:
+            sequential_recipe_load(split_int(pp, np, 1),
+                MutPointer[JsonDoc, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[], split_int(pp, np, 2))
+        elif seam == SEAM_NN_SEQ_FILE_REPORT:
+            # addresses: route, path, sha256, execution device, VerifyGiven, the caller's String; ints: nbytes, seed,
+            # rows, id range, graph nodes, graph edges (sequence/seam_nn_sequential.mojo split form)
+            MutPointer[String, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 5))[] = sequential_file_report(
+                MutPointer[DeviceRoute, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[],
+                MutPointer[String, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))[],
+                MutPointer[String, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 2))[],
+                split_int(pp, np, 1),
+                MutPointer[String, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 3))[],
+                split_int(pp, np, 2), split_int(pp, np, 3), split_int(pp, np, 4), split_int(pp, np, 5),
+                split_int(pp, np, 6),
+                MutPointer[VerifyGiven, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 4))[])
+        elif not archive_unit_nnlayer_answer(seam, aa, na, pp, np):  # split-seams-b: core/seam_archive.mojo
             raise split_not_here("nnlayer", "seam " + String(seam))
     elif operation == SPLIT_OP_REFUSAL:
         split_put_text(split_int(aa, na, 0), _refusal(split_int(pp, np, 0), split_int(pp, np, 1),

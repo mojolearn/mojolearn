@@ -17,6 +17,8 @@ from core.split_unit import (
 from core.split_unit_map import SPLIT_UNIT_NNSCVI
 from core.split_unit import SPLIT_OP_VERIFY
 from core.verify_table_nnscvi import verify_nnscvi_answer
+from core.split_unit import SEAM_SCHEMA_HOOK
+from core.split_hooks_nnscvi import split_hooks_answer  # generated into the split stage by tools/ops/capi_split.py
 from autograd.member_route_rows_nnscvi import nnscvi_route_serves, nnscvi_route, nnscvi_route_refusal
 from autograd.scvi_member import scvi_member_v2, scvi_member_settings, scvi_member_device_set, scvi_member_file_bytes
 from autograd.scvi_archive import scvi_archive_load
@@ -24,7 +26,9 @@ from autograd.scvi_archive import scvi_archive_load
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     var seam = split_int(pp, np, 0)
-    if seam == SEAM_SCVI_SETTINGS:
+    if seam == SEAM_SCHEMA_HOOK:
+        split_hooks_answer(aa, na, pp, np)  # this unit's param hooks (generated: core/split_hooks_nnscvi.mojo)
+    elif seam == SEAM_SCVI_SETTINGS:
         var keys = MutPointer[List[String], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
         var values = MutPointer[List[SchemaValue], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))
         scvi_member_settings(split_int(pp, np, 1), keys[], values[])

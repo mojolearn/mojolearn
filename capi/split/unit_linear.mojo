@@ -14,6 +14,9 @@ from core.split_unit import (
 from core.split_unit_map import SPLIT_UNIT_LINEAR
 from core.split_unit import SPLIT_OP_VERIFY
 from core.verify_table_linear import verify_linear_answer
+from core.split_unit import SPLIT_OP_SEAM
+from core.archive_unit_linear import archive_unit_linear_answer
+from core.member_admit_linear import member_admit_linear_answer
 from glm.member_route_rows_own import own_route_serves, own_route_row
 from glm.member_route_rows_fam2a import fam2a_route_serves, fam2a_route
 
@@ -31,6 +34,14 @@ def _route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) raises -
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    if operation == SPLIT_OP_SEAM:
+        # the front's archive and admission calls (split-seams-b: core/seam_archive.mojo, core/seam_admit.mojo)
+        var seam = split_int(pp, np, 0)
+        if archive_unit_linear_answer(seam, aa, na, pp, np):
+            return
+        if member_admit_linear_answer(seam, aa, na, pp, np):
+            return
+        raise split_not_here("linear", "seam " + String(seam))
     if operation == SPLIT_OP_VERIFY:
         verify_linear_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_linear.mojo)
         return

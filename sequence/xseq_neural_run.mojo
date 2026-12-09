@@ -23,10 +23,10 @@ from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_leased_call
 from std.sys.compile import is_defined
 from sequence.lengths import recurrent_length_valid
-from sequence.ops_impl import net_of, rnn_lengths_of
+from sequence.ops_args import net_of, rnn_lengths_of  # the leaf (split-stack-nn)
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from sequence.neural_model_dispatch import (
+from sequence.neural_model_ops import (  # the leaf (split-stack-nn)
     RNN_FIT, RNN_PREDICT, MLP_FIT, MLP_PREDICT, MODEL_ARGMAX, MODEL_MIN, MODEL_THRESHOLD, MODEL_UNIFORM,
 )
 

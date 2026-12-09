@@ -71,8 +71,9 @@ from tsa.forecast_member import forecast_member_v2
 from sequence.forecast_seq_member import forecast_seq_member_v2
 # the x_sequence model entries (MLP_FIT / MLP_PREDICT, RNN_FIT / RNN_PREDICT, CNN_FIT / CNN_PREDICT / CNN_OPEN and
 # the output helpers): one name in each dispatch module, so imported under two names
-from sequence.model_host_dispatch import model_native_v1 as xseq_model_host_v1
-from sequence.model_device_dispatch import model_native_v1 as xseq_model_device_v1
+# (the column's model table through the nn stack's seam, sub-lane split-stack-nn: once per route; the same pointer in
+# the single library)
+from autograd.seam_nnrt_entries import nnrt_entry_seq_model, nnrt_entry_xseq_glue
 # the R^2 entries of the metrics images
 # the R^2 entries (x_prep/seam_prep.mojo: inlined in the single library, the prep unit's in a split build)
 from x_prep.seam_prep import seam_metrics_r2_host, seam_metrics_r2_device
@@ -81,8 +82,6 @@ from arima.arima_ops_host import arima_ops_host_v1
 from arima.arima_ops_device import arima_ops_device_v1
 from arima.arima_entry_table import ARIMA_OP_FLAGS, ARIMA_OPERATION_COUNT
 # the x_sequence glue entries (the theta models and ETS)
-from sequence.xseq_glue_host import x_sequence_glue_host_v1
-from sequence.xseq_glue_device import x_sequence_glue_device_v1
 from sequence.xseq_entry_table import XS_OP_COUNT
 
 #: The families this file routes (on either column), for the refusal's words.
@@ -173,27 +172,29 @@ def fam2g_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> Memb
     var route = DeviceRoute(member_route_row_device(v))
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         if family == MEMBER_FAMILY_MLP or family == MEMBER_FAMILY_SEQUENCE:
-            route = xseq_neural_route_row(m, v, EntryRef(xseq_model_host_v1, 0), EntryRef(xseq_model_host_v1, 0),
+            var model = nnrt_entry_seq_model()
+            route = xseq_neural_route_row(m, v, EntryRef(model, 0), EntryRef(model, 0),
                 EntryRef(seam_metrics_r2_host(), 0))
         elif family == MEMBER_FAMILY_CNN:
-            route = cnn_route_row(m, v, EntryRef(xseq_model_host_v1, 0))
+            route = cnn_route_row(m, v, EntryRef(nnrt_entry_seq_model(), 0))
         elif family == MEMBER_FAMILY_FORECAST:
             var entry = EntryRef(arima_ops_host_v1, entry_ref_word(m, v, ARIMA_OPERATION_COUNT))
             route = forecast_route_row(m, v, entry, _arima_flags(entry))
         else:
-            route = forecast_seq_route_row(m, v, EntryRef(x_sequence_glue_host_v1, entry_ref_word(m, v, XS_OP_COUNT)))
+            route = forecast_seq_route_row(m, v, EntryRef(nnrt_entry_xseq_glue(), entry_ref_word(m, v, XS_OP_COUNT)))
     else:
         if family == MEMBER_FAMILY_MLP or family == MEMBER_FAMILY_SEQUENCE:
-            route = xseq_neural_route_row(m, v, EntryRef(xseq_model_device_v1, 0), EntryRef(xseq_model_device_v1, 0),
+            var model = nnrt_entry_seq_model()
+            route = xseq_neural_route_row(m, v, EntryRef(model, 0), EntryRef(model, 0),
                 EntryRef(seam_metrics_r2_device(), 0))
         elif family == MEMBER_FAMILY_CNN:
-            route = cnn_route_row(m, v, EntryRef(xseq_model_device_v1, 0))
+            route = cnn_route_row(m, v, EntryRef(nnrt_entry_seq_model(), 0))
         elif family == MEMBER_FAMILY_FORECAST:
             var entry = EntryRef(arima_ops_device_v1, entry_ref_word(m, v, ARIMA_OPERATION_COUNT))
             route = forecast_route_row(m, v, entry, _arima_flags(entry))
         else:
             route = forecast_seq_route_row(m, v,
-                EntryRef(x_sequence_glue_device_v1, entry_ref_word(m, v, XS_OP_COUNT)))
+                EntryRef(nnrt_entry_xseq_glue(), entry_ref_word(m, v, XS_OP_COUNT)))
     if family == MEMBER_FAMILY_MLP:
         plan.member = MemberRef(EntryRef(mlp_member_v2, 0), 0)
     elif family == MEMBER_FAMILY_SEQUENCE:

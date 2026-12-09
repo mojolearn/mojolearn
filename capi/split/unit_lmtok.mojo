@@ -13,6 +13,8 @@ from core.split_unit import (
 from core.split_unit_map import SPLIT_UNIT_LMTOK
 from core.split_unit import SPLIT_OP_VERIFY
 from core.verify_table_lmtok import verify_lmtok_answer
+from core.split_unit import SEAM_SCHEMA_HOOK
+from core.split_hooks_lmtok import split_hooks_answer  # generated into the split stage by tools/ops/capi_split.py
 from core.split_unit_fn import split_put_function_route
 from tokenizer.member_route_rows_lm1 import lm1_route_serves, lm1_route, lm1_route_refusal
 from tokenizer.function_rows_lm1 import fn_lm1_route_serves, fn_lm1_route
@@ -32,6 +34,9 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         split_put_function_route(split_int(aa, na, 1), fn_lm1_route(table[]))
         split_put_result(result, 1)
     elif operation == SPLIT_OP_SEAM:
+        if split_int(pp, np, 0) == SEAM_SCHEMA_HOOK:
+            split_hooks_answer(aa, na, pp, np)  # this unit's param hooks (generated: core/split_hooks_lmtok.mojo)
+            return
         if split_int(pp, np, 0) != SEAM_TOK_STATE_MINT:
             raise split_not_here("lmtok", "seam " + String(split_int(pp, np, 0)))
         split_put_result(result, tok_state_mint(split_int(pp, np, 1), split_int(pp, np, 2)))
