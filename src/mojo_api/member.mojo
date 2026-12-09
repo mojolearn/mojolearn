@@ -113,6 +113,7 @@ from core.admission_array import ADMIT_STRIDED_WORDS
 from core.member_abi import MEMBER_CAN_NOTICES
 from core.member_abi import MEMBER_COLS_ZERO_WIDTH  # parity-api: an (n, 0) output
 from core.member_notice_text import member_notices_render_named  # lane doors-meta D4: a notice naming a state value
+from core.member_notice_text import member_notice_category_name  # lane thin3-g3: the one category table
 from core.member_digest import member_digest_hex, member_training_digest_hex
 # ABI 10 (lane W1C-CAPI): what a state runs on (lane F9), the model file's bytes (lane S1)
 from core.member_used import member_used
@@ -711,24 +712,12 @@ def table_x_in(mut call: MemberCall, family: Int, mut held: List[UInt64]) raises
 def notice_category_name(category: Int) -> String:
     """The Python warning class of a notice category (MOJOLEARN_NOTICE_CATEGORY_*): 1 UserWarning, 2 RuntimeWarning, 3
     UndefinedMetricWarning, 4 DataConversionWarning, 5 DeprecationWarning, 6 ComplexWarning, 7
-    NumericProfileSpeedWarning, 8 FitFailedWarning; any other "Warning"."""
-    if category == 1:
-        return String("UserWarning")
-    if category == 2:
-        return String("RuntimeWarning")
-    if category == 3:
-        return String("UndefinedMetricWarning")
-    if category == 4:
-        return String("DataConversionWarning")
-    if category == 5:
-        return String("DeprecationWarning")
-    if category == 6:
-        return String("ComplexWarning")
-    if category == 7:
-        return String("NumericProfileSpeedWarning")
-    if category == 8:
-        return String("FitFailedWarning")
-    return String("Warning")
+    NumericProfileSpeedWarning, 8 FitFailedWarning; any other "Warning". (Lane thin3-g3: the core's one table,
+    core/member_notice_text.mojo `member_notice_category_name`; was a copy of it here.)"""
+    var name = member_notice_category_name(category)
+    if name.byte_length() == 0:
+        return String("Warning")
+    return name^
 
 
 struct Notices(Movable):
