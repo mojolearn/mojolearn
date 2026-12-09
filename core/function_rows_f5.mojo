@@ -10,7 +10,7 @@ from core.function_call import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 # astro (core/astro_fn_entry.mojo; the family tables astro/host/native.mojo and astro/native.mojo)
-from core.astro_fn_entry import astro_fn_entry_v1, ASTRO_FN_ABI, ASTRO_FN_OPERATION_COUNT
+from astro.astro_fn_entry import astro_fn_entry_v1, ASTRO_FN_ABI, ASTRO_FN_OPERATION_COUNT
 from astro.host.native import astro_native_v1 as astro_table_host_v1
 from astro.native import astro_native_v1 as astro_table_device_v1
 # pde (core/pde_fn_entry.mojo; the family tables pde/host/native_entry.mojo and pde/native_entry.mojo)
