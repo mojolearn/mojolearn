@@ -34,7 +34,7 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from core.arena_prog_run import MetricArenaOwner, MetricRoute, metric_inputs_run, metric_slots_run
 from metrics.mcls_classify_run import mc_confusion_weighted_stages
-from metrics.metrics_program_plan import MetricProgramPlan
+from core.metrics_program_plan import MetricProgramPlan
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from metrics.metrics_cluster_table import cluster_union_codes

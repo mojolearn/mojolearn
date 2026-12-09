@@ -7,7 +7,7 @@ binding exports no such entry (its callers test the entry's presence first)."""
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
-from x_prep.prep_entry_table import PrepEntryKey, prep_table_publish, PREP_TABLE_X_PREP
+from core.prep_entry_table import PrepEntryKey, prep_table_publish, PREP_TABLE_X_PREP
 from core.shared_slot import SharedSlot
 # the two member publications, made by the prob unit in a split build (naive_bayes/seam_nb_publish.mojo; once per
 # transport publication)

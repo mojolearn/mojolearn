@@ -45,7 +45,7 @@ from core.device_scan import device_classify_nonfinite, device_first_nonfinite
 from core.fold_x_device import fold_x_fill
 from core.admitted_refusals import admitted_finite_wording
 from core.device_zero import enqueue_fill
-from core.device_query_x import QueryFold, query_context, resident_query_x, resident_query_x_done
+from model_selection.device_query_x import QueryFold, query_context, resident_query_x, resident_query_x_done
 from core.identity_trace import IdentityTrace
 from gaussian_process.checks.gp_sabotage import GP_SAB_NONE
 from gaussian_process.checks.kernels import (

@@ -34,6 +34,7 @@ from core.split_hooks_trees import split_hooks_answer
 # core/seam_dart.mojo (ids core/seam_ids_a.mojo), answered with the direct call it makes in the single library
 from core.seam_ids_a import SEAM_DART_SCHEMA_FINISH
 from gbdt.trees_dart_new_words import dart_schema_finish_words
+from xtrees.front_seam_answer import front_seam_trees_answer  # lane untangle-front: DecisionTree's schema finish
 
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
@@ -53,6 +54,8 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     if member_admit_trees_answer(seam, aa, na, pp, np):
         return
     if host_forest_admit_answer(seam, aa, na, pp, np):
+        return
+    if front_seam_trees_answer(seam, aa, na, pp, np):  # lane untangle-front: core/seam_schema_finish.mojo (436)
         return
     raise split_not_here("trees", "seam " + String(seam))
 

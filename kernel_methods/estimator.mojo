@@ -78,7 +78,7 @@ from cholesky.checks.potrf import (
 from cholesky.checks.trsm import CHOL_SOLVE_TPB
 from core.device_plan import device_plan_current
 from core.identity_trace import IdentityTrace
-from core.device_query_x import DeviceQueryX, QueryFold, query_context
+from model_selection.device_query_x import DeviceQueryX, QueryFold, query_context
 from x_decomp.jacobi_eigh_device import (
     JACOBI_SWEEPS,
     JACOBI_TOL,

@@ -9,7 +9,7 @@ from cluster.kmeans_native_api import (
 from core.hostptr import f32_ptr, u32_ptr
 from core.fit_loop_clock import FitLoop
 from core.host_finite_scan import host_all_finite_f32
-from core.core_host_impl import kmeans_fit_host, kmeans_predict_host, kmeans_transform_host, kmeans_score_host
+from cluster.kmeans_host_impl import kmeans_fit_host, kmeans_predict_host, kmeans_transform_host, kmeans_score_host
 
 
 struct KMeansHostKernels(KMeansNativeKernels):

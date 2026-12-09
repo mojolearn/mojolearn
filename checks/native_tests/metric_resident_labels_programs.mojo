@@ -48,7 +48,7 @@ from metrics.mcls_ranking_run import (
     McAuc, RocMicro, RocOvo, mc_fold_auc_value, mc_roc_binary_stages, roc_ovr_micro_run, roc_ovr_micro_run_slot,
     roc_ovo_run, roc_ovo_run_slot,
 )
-from metrics.metrics_program_plan import MetricProgramPlan
+from core.metrics_program_plan import MetricProgramPlan
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from core.cast_in import CAST_KIND_SIGNED

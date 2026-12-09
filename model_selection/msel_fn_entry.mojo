@@ -114,7 +114,7 @@ from model_selection.split_member import (
 from model_selection.msel_scorer_spec import (
     msel_scorer_spec_of_handle, msel_named_scorer, msel_scorer_spec_values, msel_scorer_names,
 )
-from core.msel_scorer_call import msel_scorer_call_run  # lane verify-in-core U3: operation 6
+from model_selection.msel_scorer_call import msel_scorer_call_run  # lane verify-in-core U3: operation 6 (untangle-front: moved out of core/ unchanged)
 
 comptime MSEL_FN_ABI = "mojolearn.msel.functions.v1"
 comptime MSEL_FN_DEFAULT_FOLDS = 0

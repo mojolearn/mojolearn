@@ -21,7 +21,7 @@ from std.memory import unsafe_memcpy
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from gaussian_process.gp_native_storage import gp_native_ints, gp_native_f64
 from checks.vendor import COMPILED_VENDOR
-from core.device_query_x import QueryFold
+from model_selection.device_query_x import QueryFold
 from gaussian_process.gp_binding_entries import (
     _f32_ptr, _f64_ptr, _i32_ptr, _rebuild_kernel_spec,
     _gpr_fit_run, _gpr_predict_run, _gpr_predict_cov_run, _gpr_sample_y_run,

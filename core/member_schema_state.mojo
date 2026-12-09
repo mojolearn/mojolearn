@@ -65,7 +65,7 @@ function writes another's record. Serial by nature (one state per call).
 from std.memory import ArcPointer
 from core.member_labels import MemberLabels
 from core.member_schema_types import SchemaValue
-from model_selection.msel_split_spec_run import MselSplitSpec
+from core.msel_split_words import MselSplitSpec  # lane untangle-front: the spec's words moved to core/ unchanged
 
 #: decision (p), where a refit of the class forgets its previous fit in the old package (lane AUDIT-W2-CORE; evidence
 #: in audit-w2-core-RESULT.md): never (scikit-learn: attributes set at the end of fit), at the fit's start (before its

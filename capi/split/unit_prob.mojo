@@ -15,6 +15,8 @@ from core.split_unit_map import SPLIT_UNIT_PROB
 from core.split_unit import SPLIT_OP_VERIFY, SPLIT_OP_SEAM
 from core.verify_table_prob import verify_prob_answer
 from gaussian_process.member_route_rows_fam2bp import fam2bp_route_serves, fam2bp_route
+# lane untangle-front: the front's schema-finish seams of the GP family (core/seam_schema_finish.mojo, ids 430-431)
+from gaussian_process.front_seam_answer import front_seam_prob_answer
 # other families' coarse uses of this unit's tables (lane untangle-classical: gaussian_process/seam_prob.mojo, ids
 # core/seam_ids_prob.mojo), answered with the value the single form returns
 from core.seam_ids_prob import SEAM_PROB_GP_DEVICE_TABLE, SEAM_PROB_NB_PUBLISH, SEAM_PROB_DA_PUBLISH
@@ -53,6 +55,10 @@ def _seam(pp: Int, np: Int, result: Int) raises:
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    # the front's GP finishes (once per construction); any other seam falls through to this unit's own seam answer
+    # when it has one (lane untangle-classical adds `_seam` below), else to the unknown-operation refusal
+    if operation == SPLIT_OP_SEAM and front_seam_prob_answer(split_int(pp, np, 0), aa, na, pp, np):
+        return
     if operation == SPLIT_OP_VERIFY:
         verify_prob_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_prob.mojo)
         return

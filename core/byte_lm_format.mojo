@@ -2,7 +2,12 @@
 """The byte-LM JSON checkpoint's format test, in a module with no model code (moved unchanged from
 training/byte_lm_member.mojo by lane split-build round 2, 2026-12-08): the front's model-format question
 (core/archive_member_entry.mojo) asks it for every model file, so a split front answers it without opening the
-language unit. training/byte_lm_member.mojo and training/byte_lm_checkpoint_codec.mojo import it from here."""
+language unit. training/byte_lm_member.mojo and training/byte_lm_checkpoint_codec.mojo import it from here.
+
+In core/ since lane untangle-front (2026-12-09; git mv from training/, unchanged): the front's split form
+(capi/split/front/core/seam_language.mojo) imports it, and a split form imports no family module (layering rule d).
+Words only (a constant and a byte test), so the front answers the format question for every model file without
+loading the lmbyte unit; a seam would load that unit once per model file read, a leaf is not allowed to a split form."""
 
 #: The checkpoint's schema name (training/byte_lm_checkpoint_codec.mojo BYTE_JSON_SCHEMA is this value).
 comptime BYTE_LM_JSON_SCHEMA = "mojolearn.small-byte-lm-json-checkpoint.v1"

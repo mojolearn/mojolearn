@@ -1,8 +1,7 @@
-diff --git a/core/core_host_impl.mojo b/core/core_host_impl.mojo
-index 93f5aebbaf..434f6c1916 100644
---- a/core/core_host_impl.mojo
-+++ b/core/core_host_impl.mojo
-@@ -84,7 +84,7 @@ def nonzero_f64_fill(
+diff --git a/spectral/nonzero_host.mojo b/spectral/nonzero_host.mojo
+--- a/spectral/nonzero_host.mojo
++++ b/spectral/nonzero_host.mojo
+@@ -35,7 +35,7 @@ def nonzero_f64_fill(
                      break
                  rp.unsafe_store(k, Int32(r))
                  cp.unsafe_store(k, Int32(c))

@@ -7,7 +7,7 @@ prepared-row cache. The direct switch, missing-value programs and separate
 fit/transform kernels are unchanged. Callers own the input/output spans.
 """
 from std.memory import unsafe_memcpy, bitcast
-from preprocessing.scaler_native_api import ScalerDriver, PrepProgramDriver, ScalerFitRequest, ScalerTransformRequest, PrepProgramRequest
+from core.scaler_native_api import ScalerDriver, PrepProgramDriver, ScalerFitRequest, ScalerTransformRequest, PrepProgramRequest
 from x_prep.preprocessing_program import prep_program_stage as _stage
 from preprocessing.scaler_fit_impl import scaler_all_finite, scaler_check_stats, scaler_check_missing, scaler_feature_indices, scaler_refuse_infinite_columns
 

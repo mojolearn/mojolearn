@@ -24,7 +24,7 @@ allocations; nothing per row in this file (every row pass is `fn_mapped`'s paral
 from std.memory import bitcast, unsafe_memcpy
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_labels import MEMBER_LABELS_TEXT
-from metrics.metrics_program_plan import MetricProgramPlan
+from core.metrics_program_plan import MetricProgramPlan
 from core.arena_prog_run import MetricRoute, metric_inputs_run
 from core.entry_table import EntryRef
 from metrics.metrics_reg_run import reg_check_weights

@@ -18,7 +18,7 @@ from core.member_route_rows import scaler_route_row, kmeans_route_row, member_ro
 from glm.linear_route import linear_route_slots, linear_route_weighted_slot, linear_route_tsqr_slot
 # StandardScaler / MinMaxScaler
 from preprocessing.scaler_member import scaler_member_v2
-from preprocessing.scaler_native_api import SCALER_OP_COUNT
+from core.scaler_native_api import SCALER_OP_COUNT
 # the prep stack's entries (x_prep/seam_prep.mojo: inlined in the single library, the prep unit's in a split build)
 from x_prep.seam_prep import (
     seam_scaler_native_host, seam_scaler_native_device, seam_scaler_host_direct, seam_scaler_device_direct,

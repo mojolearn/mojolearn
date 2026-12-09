@@ -19,6 +19,7 @@ from cluster.member_route_rows_fam2d import (
 from core.split_unit import SPLIT_OP_SEAM
 from cluster.archive_unit_cluster import archive_unit_cluster_answer
 from cluster.member_admit_cluster import member_admit_cluster_answer
+from x_neighbors.front_seam_answer import front_seam_cluster_answer  # lane untangle-front: the outlier-label block
 from core.split_unit import SPLIT_OP_VERIFY
 from core.verify_table_cluster import verify_cluster_answer
 from core.split_unit import SEAM_SCHEMA_HOOK
@@ -35,6 +36,8 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     if archive_unit_cluster_answer(seam, aa, na, pp, np):
         return
     if member_admit_cluster_answer(seam, aa, na, pp, np):
+        return
+    if front_seam_cluster_answer(seam, aa, na, pp, np):  # lane untangle-front: core/seam_door_family.mojo (440)
         return
     raise split_not_here("cluster", "seam " + String(seam))
 

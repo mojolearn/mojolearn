@@ -38,7 +38,7 @@ from core.native_descriptor_call import native_descriptor_report
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_labels import MEMBER_LABELS_TEXT
 from core.arena_prog_run import MetricRoute, metric_inputs_run
-from metrics.metrics_program_plan import MetricProgramPlan
+from core.metrics_program_plan import MetricProgramPlan
 from metrics.mcls_classify_run import mc_log_loss_stages, mc_proba_code
 from metrics.metrics_exp_curve_run import curve_sized_run, CV_ROC, CV_DET, CV_RESULT_ZERO_CLASS
 from metrics.metrics_exp_curve_run import CV_REPORT, CV_REPORT_ONE_CLASS, CV_REPORT_ZERO_DIVISION, CV_REPORT_NO_POSITIVE

@@ -42,7 +42,7 @@ from core.fitted_resident_store import (
 from gaussian_process.checks.kernels import GPKernelSpec, gp_kernel_diag, gp_validate_kernel
 from gaussian_process.estimator import _family_ctx
 # TOMBSTONE: _gpc_upload_checked on the resident GPR query (the synchronising first-non-finite scan, DEVIATION 1768 text) removed 2026-11-09 by lane a7a-device-x-svm-gp-krr: the query's finite word rides back with the result (core/device_query_x.mojo). Never reached main: recoverable at 5b5490960d.
-from core.device_query_x import QueryFold, query_context, resident_query_x, resident_query_x_done
+from model_selection.device_query_x import QueryFold, query_context, resident_query_x, resident_query_x_done
 from gaussian_process.gpr_resident import gpr_predict_dev
 from gaussian_process.gp_resident_store import gp_resident_store
 from checks.numerics import GLOBAL_NUMERIC_MODE

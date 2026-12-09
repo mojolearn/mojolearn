@@ -7,7 +7,7 @@ entries over the existing owners (`svc_fit_host_borrowed`,
 same checks, same owner calls, same info and status words."""
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.hostptr import f32_ptr, f64_ptr, i32_ptr, read_f32
-from core.device_query_x import QueryFold
+from model_selection.device_query_x import QueryFold
 from core.shared_slot import SharedSlot
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report

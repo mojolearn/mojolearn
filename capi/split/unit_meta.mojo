@@ -33,6 +33,7 @@ from conformal.conformal_member import conformal_member_v1
 # direct calls that module makes in the single library (lane split-seams-a)
 from core.split_unit import SPLIT_OP_SEAM, SEAM_SCHEMA_HOOK
 from model_selection.split_member import split_member_answer
+from conformal.front_seam_answer import front_seam_meta_answer  # lane untangle-front: a conformal held model's read
 # this unit's schema hooks (generated into the split stage by tools/ops/capi_split.py from the map's hook_modules)
 from core.split_hooks_meta import split_hooks_answer
 from core.seam_ids_a import (
@@ -134,6 +135,8 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
         var wait = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))
         _IntAt(unsafe_from_address=split_int(aa, na, 2))[] = cross_socket_open(host[], split_int(pp, np, 1), wait[],
             split_int(pp, np, 2) != 0)
+    elif front_seam_meta_answer(seam, aa, na, pp, np):  # lane untangle-front: core/seam_capi_results.mojo (444)
+        pass
     elif not split_member_answer(seam, aa, na, pp, np):  # split-seams-b: core/seam_split.mojo
         raise split_not_here("meta", "seam " + String(seam))
 

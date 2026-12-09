@@ -109,12 +109,15 @@ from preprocessing.scaler_lifecycle_run import (
     ScalerSeenView, scaler_standard_partial_fit_run, SCALER_SEEN_SOURCE_SCALAR, SCALER_SEEN_SOURCE_I64,
     SCALER_SEEN_SOURCE_F32,
 )
-from preprocessing.scaler_native_api import SCALER_OP_FIT_SLOT, SCALER_OP_TRANSFORM_SLOT
+from core.scaler_native_api import SCALER_OP_FIT_SLOT, SCALER_OP_TRANSFORM_SLOT
 from core.seq_member_rows import (
     SeqRows, SEQ_ROUTE_STORE, seq_rows_route, member_rows_open, seq_rows_close, seq_rows_count, seq_rows_host,
     seq_rows_target,
 )
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
+# SCALER_ROUTE_DIRECT and SCALER_ROUTE_STORE (the route's two flag bits) moved unchanged to core/scaler_route_words.mojo
+# (lane untangle-front, 2026-12-09: core/member_route_rows.mojo writes them, and shared code never imports family code)
+from core.scaler_route_words import SCALER_ROUTE_DIRECT, SCALER_ROUTE_STORE
 
 comptime SCALER_KIND_STANDARD = 0
 comptime SCALER_KIND_MINMAX = 1
@@ -139,10 +142,6 @@ comptime SCALER_BLOCK_RANGE = MEMBER_BLOCK_FAMILY + 5
 # Made at the read (two words), never at fit: a fit pays nothing
 comptime SCALER_BLOCK_SEEN_ANSWER = MEMBER_BLOCK_FAMILY + 6
 comptime SCALER_BLOCK_SEEN_SHAPE = MEMBER_BLOCK_FAMILY + 7
-comptime SCALER_ROUTE_DIRECT = 1
-#: `route.flags` bit (lane vdf-scope-neural2): `route.fifth` is the GPU
-#: image's preprocessing member store (the bit core/seq_member_rows.mojo reads).
-comptime SCALER_ROUTE_STORE = SEQ_ROUTE_STORE
 #: The scope cache's family prefix of the preprocessing members.
 comptime SCALER_STORE_PREFIX = "preprocessing"
 

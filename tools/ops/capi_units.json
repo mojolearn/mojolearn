@@ -42,7 +42,10 @@
    "x_decomp/seam_linalg.mojo": "capi/split/front/x_decomp/seam_linalg.mojo",
    "gaussian_process/seam_prob.mojo": "capi/split/front/gaussian_process/seam_prob.mojo",
    "naive_bayes/seam_nb_publish.mojo": "capi/split/front/naive_bayes/seam_nb_publish.mojo",
-   "decomposition/seam_pca_ops.mojo": "capi/split/front/decomposition/seam_pca_ops.mojo"
+   "decomposition/seam_pca_ops.mojo": "capi/split/front/decomposition/seam_pca_ops.mojo",
+   "core/seam_schema_finish.mojo": "capi/split/front/core/seam_schema_finish.mojo",
+   "core/seam_door_family.mojo": "capi/split/front/core/seam_door_family.mojo",
+   "core/seam_capi_results.mojo": "capi/split/front/core/seam_capi_results.mojo"
   },
   "function_rows": ["core/function_rows_verify_commands.mojo"]
  },
