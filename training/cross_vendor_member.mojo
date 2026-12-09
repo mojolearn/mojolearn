@@ -1202,15 +1202,9 @@ def _worker_new(var slot: CrossSlot, w: _Words) raises -> CrossSlot:
     return slot^
 
 
-def cross_vendor_text(vendor: Int) -> String:
-    """The installed vendor's word a worker declares in its hello (the door's `_installed_vendor()`)."""
-    if vendor == 1:
-        return String("metal")
-    if vendor == 2:
-        return String("cuda")
-    if vendor == 3:
-        return String("hip")
-    return String("cpu")
+# lane untangle-nn (2026-12-09): `cross_vendor_text` moved UNCHANGED to training/cross_vendor_words.mojo (the program
+# states and NnOptim read it without this member); imported back here
+from training.cross_vendor_words import cross_vendor_text
 
 
 def _worker_run(slot: CrossSlotPtr, call: _CallPtr) raises:
