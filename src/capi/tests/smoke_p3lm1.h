@@ -198,53 +198,16 @@ static void lm1_tokenizer(void) {
     CHECK(text[0] == '/' && len > 9 && !strcmp(text + len - 9, "ranks.tsv"),
           "vocabulary_source is the absolute rank file path: %s", text);
 
-    /* encode: the ids the BPE rule gives (module note) */
+    /* lane csmoke2-b: encode / encode(allow_endoftext=True) / decode / decode_bytes / the error policies / an id
+       outside n_vocab / decode_batch, BpeTokenizer() and a missing rank file are the member cases
+       csmoke_b.p3lm1_tokenizer_*; what stays: the special token read as text holds no 262 (FORM NEEDED NOT-IN),
+       encode_batch is the concatenation of encode per document (FORM NEEDED CONCAT) and from_ranks_file (FORM NEEDED
+       CTOR) */
     int64_t ids[LM1_CAP];
-    int64_t n = lm1_encode(family, state, LM1_TEXT, 0, ids, LM1_CAP);
-    CHECK(lm1_same_ids(ids, n, LM1_IDS, 12), "encode(%s): %lld ids, not the expected 12", LM1_TEXT, (long long)n);
-    /* allow_endoftext: the special token is one id only when allowed */
-    int64_t eot[2] = {257, 262};
-    n = lm1_encode(family, state, "the<|endoftext|>", 1, ids, LM1_CAP);
-    CHECK(lm1_same_ids(ids, n, eot, 2), "encode('the<|endoftext|>', allow_endoftext=True): %lld ids", (long long)n);
-    n = lm1_encode(family, state, "the<|endoftext|>", 0, ids, LM1_CAP);
+    int64_t n = lm1_encode(family, state, "the<|endoftext|>", 0, ids, LM1_CAP);
     int has_eot = 0;
     for (int64_t i = 0; i < n; i++) has_eot |= ids[i] == 262;
     CHECK(n > 2 && !has_eot, "encode('the<|endoftext|>') reads the special token as text (%lld ids)", (long long)n);
-
-    /* decode(encode(x)) == x; decode_bytes the same bytes */
-    char back[LM1_CAP];
-    int64_t m = lm1_decode(family, state, LM1_IDS, 12, NULL, back, LM1_CAP);
-    CHECK(m == (int64_t)strlen(LM1_TEXT) && !strcmp(back, LM1_TEXT), "decode(encode(x)): '%s'", back);
-    {
-        int64_t result = 0;
-        OK(lm1_call(family, state, 3, LM1_IDS, 12, MOJOLEARN_DTYPE_I64, NULL, 0, 0, NULL, NULL, NULL, NULL, NULL,
-                    &result));
-        m = result ? lm1_bytes(result, "bytes", back, LM1_CAP) : -1;
-        CHECK(m == (int64_t)strlen(LM1_TEXT) && !strcmp(back, LM1_TEXT), "decode_bytes: '%s'", back);
-        if (result) mojolearn_result_free(result);
-    }
-    /* <|endoftext|> decodes to its text */
-    int64_t only_eot[1] = {262};
-    m = lm1_decode(family, state, only_eot, 1, NULL, back, LM1_CAP);
-    CHECK(m == 13 && !strcmp(back, "<|endoftext|>"), "decode([262]): '%s'", back);
-
-    /* the error policies (tokenizer/tokenizer_text.mojo, CPython's rule): b'\xff' is an invalid start byte */
-    int64_t ff[1] = {255};
-    m = lm1_decode(family, state, ff, 1, "replace", back, LM1_CAP);
-    CHECK(m == 3 && (unsigned char)back[0] == 0xEF && (unsigned char)back[1] == 0xBF && (unsigned char)back[2] == 0xBD,
-          "decode([255], 'replace') is U+FFFD (%lld bytes)", (long long)m);
-    m = lm1_decode(family, state, ff, 1, "ignore", back, LM1_CAP);
-    CHECK(m == 0, "decode([255], 'ignore') is empty (%lld bytes)", (long long)m);
-    m = lm1_decode(family, state, ff, 1, "backslashreplace", back, LM1_CAP);
-    CHECK(m == 4 && !strcmp(back, "\\xff"), "decode([255], 'backslashreplace'): '%s'", back);
-    REFUSED(lm1_decode(family, state, ff, 1, "strict", back, LM1_CAP) >= 0 ? 0 : 1, "decode([255], 'strict')");
-    EXPECT_TEXT("UnicodeDecodeError: 'utf-8' codec can't decode byte 0xff in position 0: invalid start byte");
-    REFUSED(lm1_decode(family, state, ff, 1, "bogus", back, LM1_CAP) >= 0 ? 0 : 1, "decode(errors='bogus')");
-    EXPECT_TEXT("ValueError: tokenizer decode requires a builtin UTF-8 error policy");
-    /* an id outside [0, n_vocab) (bpe_check_ids) */
-    int64_t bad[2] = {257, 263};
-    REFUSED(lm1_decode(family, state, bad, 2, NULL, back, LM1_CAP) >= 0 ? 0 : 1, "decode([257, 263])");
-    EXPECT_TEXT("ValueError: id 263 at position 1 is outside [0, 263)");
 
     /* encode_batch: each document alone (encode_batch(docs)[k] == encode(docs[k])) */
     {
@@ -265,37 +228,8 @@ static void lm1_tokenizer(void) {
               (long long)n_counts);
         if (result) mojolearn_result_free(result);
     }
-    /* decode_batch: each sequence's text, its byte count */
-    {
-        int64_t seqs[2] = {257, 258};
-        int64_t lengths[2] = {1, 1};
-        int64_t result = 0;
-        OK(lm1_call(family, state, 6, seqs, 2, MOJOLEARN_DTYPE_I64, lengths, 2, 0, NULL, NULL, NULL, NULL, NULL,
-                    &result));
-        int64_t lens[2] = {0, 0};
-        int64_t n_lens = result ? lm1_ints(result, "lengths", lens, 2) : -1;
-        m = result ? lm1_bytes(result, "text", back, LM1_CAP) : -1;
-        CHECK(n_lens == 2 && lens[0] == 3 && lens[1] == 4 && m == 7 && !strcmp(back, "the the"),
-              "decode_batch([[257], [258]]): '%s'", back);
-        if (result) mojolearn_result_free(result);
-    }
     OK(mojolearn_member_free(family, state));
 
-    /* the constructor's refusals (`_bpe_init` :854-860) */
-    int64_t none_state = 0;
-    REFUSED(lm1_new("BpeTokenizer", 0, NULL, NULL, NULL, NULL, NULL, &family, &none_state), "BpeTokenizer()");
-    EXPECT_TEXT("ValueError: BpeTokenizer needs a vocabulary; mojolearn ships none. Use from_ranks_file, from_files or "
-                "from_token_bytes");
-    {
-        const char *keys[1] = {"ranks_file"};
-        int64_t kinds[1] = {MOJOLEARN_VALUE_TEXT};
-        double numbers[1] = {0.0};
-        int64_t integers[1] = {0};
-        const char *texts[1] = {"/no/such/dir/ranks.tsv"};
-        REFUSED(lm1_new("BpeTokenizer", 1, keys, kinds, numbers, integers, texts, &family, &none_state),
-                "BpeTokenizer('/no/such/dir/ranks.tsv')");
-        EXPECT_TEXT("FileNotFoundError: BpeTokenizer rank file does not exist: /no/such/dir/ranks.tsv");
-    }
     /* from_ranks_file: the same table */
     {
         const char *keys[1] = {"path"};
@@ -316,25 +250,8 @@ static void lm1_tokenizer(void) {
 /* ---- BpeVocabularyTrainer -> TrainedBpeVocabulary -> BpeTokenizer */
 static void lm1_trainer(void) {
     int64_t family = -1, trainer = 0;
-    {
-        const char *keys[1] = {"vocab_size"};
-        int64_t kinds[1] = {MOJOLEARN_VALUE_INT};
-        double numbers[1] = {100.0};
-        int64_t integers[1] = {100};
-        REFUSED(lm1_new("BpeVocabularyTrainer", 1, keys, kinds, numbers, integers, NULL, &family, &trainer),
-                "BpeVocabularyTrainer(vocab_size=100)");
-        EXPECT_TEXT("ValueError: vocab_size is below the 256 single-byte tokens");
-    }
-    {
-        const char *keys[1] = {"backend"};
-        int64_t kinds[1] = {MOJOLEARN_VALUE_TEXT};
-        double numbers[1] = {0.0};
-        int64_t integers[1] = {0};
-        const char *texts[1] = {"python"};
-        REFUSED(lm1_new("BpeVocabularyTrainer", 1, keys, kinds, numbers, integers, texts, &family, &trainer),
-                "BpeVocabularyTrainer(backend='python')");
-        EXPECT_TEXT("ValueError: backend must be auto or mojo; Python training is a verification oracle only");
-    }
+    /* lane csmoke2-b: vocab_size=100, backend='python' and train([]) are the member cases csmoke_b.p3lm1_trainer_*;
+       the trained vocabulary is a STATE OUTPUT (FORM NEEDED STATE-OUT) */
     const char *keys[2] = {"vocab_size", "min_frequency"};
     int64_t kinds[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
     double numbers[2] = {260.0, 1.0};
@@ -344,10 +261,6 @@ static void lm1_trainer(void) {
     const char *docs = "the cat sat on the matthe dog sat on the log";
     int64_t lengths[2] = {22, 22};
     int64_t result = 0;
-    /* no document: `_trainer_train` :1191-1192 */
-    int64_t none_lengths[1] = {0};
-    REFUSED(lm1_call(family, trainer, 0, docs, 0, MOJOLEARN_DTYPE_U8, none_lengths, 0, 0, NULL, NULL, NULL, NULL, NULL,
-                     &result), "train([])");
     OK(lm1_call(family, trainer, 0, docs, (int64_t)strlen(docs), MOJOLEARN_DTYPE_U8, lengths, 2, 0, NULL, NULL, NULL,
                 NULL, NULL, &result));
     int64_t vfam = -1;
