@@ -19,12 +19,17 @@ from core.member_route_rows_fam2d import (
 from core.split_unit import SPLIT_OP_SEAM
 from core.archive_unit_cluster import archive_unit_cluster_answer
 from core.member_admit_cluster import member_admit_cluster_answer
+from core.split_unit import SEAM_SCHEMA_HOOK
+from core.split_hooks_cluster import split_hooks_answer  # generated into the split stage by tools/ops/capi_split.py
 
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     """One front call (core/split_unit.mojo SPLIT_OP_SEAM): the seam id, then its words and addresses; each family
     module answers its own seams (`*_answer`: True when the seam is its)."""
     var seam = split_int(pp, np, 0)
+    if seam == SEAM_SCHEMA_HOOK:
+        split_hooks_answer(aa, na, pp, np)  # this unit's param hooks (generated: core/split_hooks_cluster.mojo)
+        return
     if archive_unit_cluster_answer(seam, aa, na, pp, np):
         return
     if member_admit_cluster_answer(seam, aa, na, pp, np):
