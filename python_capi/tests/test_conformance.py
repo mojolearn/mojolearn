@@ -439,7 +439,19 @@ def test_an_estimator_the_c_path_does_not_serve_is_refused_by_name(name, why):
     if why not in ("c_pending", "unrouted"):
         pytest.skip("not offered in Python: %s" % why)
     with pytest.raises(Exception):
-        rt._construct_by_name(name)
+        _construct_by_name(name)
+
+
+def _construct_by_name(name):
+    """A state of estimator `name` made by name with no Python class (the core refuses a name the C path does not serve
+    in its words). Test tooling (lane thin3-core: moved here from the runtime, where nothing else called it)."""
+    family, state = rt.c_int64(-1), rt.c_int64(0)
+    rc = rt._new_with_handles(name.encode("utf-8"), 0, None, None, None, None, None, None, None,
+                              rt.byref(family), rt.byref(state))
+    if rc:
+        rt._raise("estimator_new", rc)
+    rt._member_free(family.value, state.value)
+    return state.value
 
 
 UNREPLAYED = getattr(C, "UNREPLAYED", [])

@@ -5038,10 +5038,6 @@ class _Estimator:
             return
         object.__setattr__(self, name, value)
 
-    @classmethod
-    def _get_param_names(cls):
-        return sorted(cls._SIGNATURE if cls._SIGNATURE is not None else cls._PARAMS)
-
     def get_params(self, deep=True):
         """The estimator's parameters, by name: the values it was made with (scikit-learn's get_params). With
         deep=True a nested estimator's parameters are included as `name__key`, and the named members of a list
@@ -6608,20 +6604,7 @@ def _warning_class(category):
     return UserWarning
 
 
-def _construct_by_name(name, **params):
-    """A state of estimator `name` made by name with no Python class (the core refuses a name the C path does not
-    serve in its words): for the conformance replay of c_pending and unrouted estimators."""
-    named = _Named()
-    for k, v in params.items():
-        _pack(named, k.encode("utf-8"), v, "")
-    family, state = c_int64(-1), c_int64(0)
-    n, keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
-    rc = _new_with_handles(name.encode("utf-8"), n, keys, kinds, numbers, integers, texts, tuples, handles,
-                           byref(family), byref(state))
-    if rc:
-        _raise("estimator_new", rc)
-    _member_free(family.value, state.value)
-    return state.value
+# (Deleted, lane thin3-core: `_construct_by_name`, used by nothing but a test, which now holds it.)
 
 
 def estimator_names():
