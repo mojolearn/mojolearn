@@ -95,7 +95,7 @@ from ensemble.ensemble_member import (
     META_MULTI_HOST_DECODE,
     meta_plan_split, meta_state_folds, meta_state_split, meta_state_base_word,
 )
-from core.xneighbors_member import XNEIGHBORS_KIND_LABEL_PROPAGATION, XNEIGHBORS_KIND_LABEL_SPREADING, LP_MARKER_WORD
+from x_neighbors.xneighbors_member import XNEIGHBORS_KIND_LABEL_PROPAGATION, XNEIGHBORS_KIND_LABEL_SPREADING, LP_MARKER_WORD
 from core.member_abi import MemberMatrix, MEMBER_F64, MEMBER_I64
 from core.member_labels import MemberLabels, MEMBER_CLASSES_LABELS
 from core.member_state_table import MemberStatePtr, member_state_find

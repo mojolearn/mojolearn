@@ -100,7 +100,7 @@ from neighbors.ops_entry_host import neighbors_ops_host_v1
 from neighbors.ops_entry_device import neighbors_ops_device_v1
 from core.member_route_rows_p3nbr import p3nbr_host_slots, p3nbr_device_slots
 # XNeighbors (12): the host and the device files each define `xn_native_v1`
-from core.xneighbors_member import (
+from x_neighbors.xneighbors_member import (
     xneighbors_member_v2, XNEIGHBORS_KIND_NEAREST_CENTROID, XNEIGHBORS_KIND_OCSVM, XNEIGHBORS_KIND_PCS,
     XNEIGHBORS_KIND_ACHI2, XNEIGHBORS_KIND_SCHI2, XNEIGHBORS_KIND_IMPUTER, XNEIGHBORS_KIND_SVGP,
     XNEIGHBORS_KIND_KERNEL_PCA, XNEIGHBORS_KIND_LABEL_PROPAGATION, XNEIGHBORS_KIND_LABEL_SPREADING,

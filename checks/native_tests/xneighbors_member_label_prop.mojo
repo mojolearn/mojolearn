@@ -36,7 +36,7 @@ from core.member_abi import (
     MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE,
     member_call,
 )
-from core.xneighbors_member import (
+from x_neighbors.xneighbors_member import (
     xneighbors_member_v2, XNEIGHBORS_KIND_LABEL_PROPAGATION, XNEIGHBORS_KIND_LABEL_SPREADING,
     LP_BLOCK_ROWS, LP_BLOCK_DISTRIBUTIONS, LP_BLOCK_TRANSDUCTION, LP_BLOCK_SCALARS,
 )

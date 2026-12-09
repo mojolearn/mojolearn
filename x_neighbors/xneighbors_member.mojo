@@ -298,14 +298,14 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.admitted_refusals import admitted_finite_refuse
 from core.fit_loop_clock import FitLoop
-from core.nearest_centroid_plan import NcFitPlan
+from neighbors.nearest_centroid_plan import NcFitPlan
 from neighbors.lof_run import (
     LofFitRequest, LofFitOutcome, LofQueryRequest, lof_fit_run, lof_fit_labels_run, lof_query_run,
 )
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
-from core.ocsvm_resident_api import OcResidentDriver
-from core.ocsvm_plan import oc_take_rows_into
-from core.kpca_native_api import KPCAEigenRequest, KPCANativeDriver
+from svm.ocsvm_resident_api import OcResidentDriver
+from svm.ocsvm_plan import oc_take_rows_into
+from x_decomp.kpca_native_api import KPCAEigenRequest, KPCANativeDriver
 from x_decomp.kpca_run import (
     _f32_scalar, kpca_gamma, kpca_check_precomputed_fit, kpca_check_precomputed_query, kpca_check_query_features,
     kpca_query_fused,
@@ -314,7 +314,7 @@ from x_decomp.kpca_member_words import (
     KPCA_MEMBER_KIND, KPCA_BLOCK_ROWS, KPCA_BLOCK_VALUES, KPCA_BLOCK_VECTORS, KPCA_BLOCK_COLUMNS, KPCA_BLOCK_TOTAL,
     KPCA_BLOCK_GAMMA, KPCA_QUERY_CURRENT, KPCA_FIT_ALPHAS, KPCA_QUERY_WORDS,
 )
-from core.pcs_native_api import PCSFitPlan, PCSNativeDriver, pcs_options, pcs_feature_width
+from x_neighbors.pcs_native_api import PCSFitPlan, PCSNativeDriver, pcs_options, pcs_feature_width
 from neighbors.chi2_run import (
     Achi2FitRequest, Achi2Request, achi2_fit_run, achi2_interval_check, achi2_transform_run, achi2_csr_run,
     Schi2FitRequest, Schi2Request, schi2_fit_run, schi2_check_run, schi2_transform_run,
@@ -330,7 +330,7 @@ from svm.svc_ocsvm_native_run import (
     OC_QUERY_GRAM_PRECOMPUTED,
     OcFitRequest, OcQueryRequest, oc_fit_run, oc_query_run, oc_decision_run, oc_labels_run,
 )
-from core.neighbors_native_driver import XnDriver
+from neighbors.neighbors_native_driver import XnDriver
 from neighbors.nearest_centroid_run import (
     NC_PRIORS_EMPIRICAL, NC_PRIORS_UNIFORM, NC_PRIORS_GIVEN,
     NcFitRequest, NcFitOutcome, NcQueryRequest,
