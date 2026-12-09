@@ -17208,7 +17208,12 @@ struct ByteLanguageModelConfig(Movable):
 
     def parameter_shapes(self) raises -> List[Int]:
         """The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple of int tuples, one per tensor) (Python's ragged of int)."""
-        return self.member.attribute_ints(String("parameter_shapes"))
+        var r = self.member.attribute_result(String("parameter_shapes"))
+        var n = max(r.count(""), 0)
+        var out = List[Int](capacity=n)
+        for k in range(n):  # small-loop(the container's items)
+            out.append(r.int_at(String(k)))
+        return out^
 
     def _parameter_shape_ends(self) raises -> List[Float64]:
         """Where each tensor's dimensions end in parameter_shapes (shape [p], I64)."""
@@ -17306,7 +17311,12 @@ struct LanguageModelConfig(Movable):
 
     def parameter_shapes(self) raises -> List[Int]:
         """The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple of int tuples, one per tensor) (Python's ragged of int)."""
-        return self.member.attribute_ints(String("parameter_shapes"))
+        var r = self.member.attribute_result(String("parameter_shapes"))
+        var n = max(r.count(""), 0)
+        var out = List[Int](capacity=n)
+        for k in range(n):  # small-loop(the container's items)
+            out.append(r.int_at(String(k)))
+        return out^
 
     def _parameter_shape_ends(self) raises -> List[Float64]:
         """Where each tensor's dimensions end in parameter_shapes (shape [p], I64)."""
@@ -40612,7 +40622,12 @@ struct ParallelQueries(Movable):
 
     def last_shards_(self) raises -> List[Float64]:
         """One row per block of the last query: its first row, its end row and its device (Python: a list of dicts) (Python's records of float)."""
-        return self.member.attribute_as_f64(String("last_shards_"))
+        var r = self.member.attribute_result(String("last_shards_"))
+        var n = max(r.count(""), 0)
+        var out = List[Float64](capacity=n)
+        for k in range(n):  # small-loop(the container's items)
+            out.append(r.f64_at(String(k)))
+        return out^
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted ParallelQueries of the same parameters."""
@@ -40688,7 +40703,12 @@ struct ReferenceShardedNeighbors(Movable):
 
     def last_shards_(self) raises -> List[Float64]:
         """One row per (query block, reference block) of the last call: query start, query end, reference start, reference end, reference bytes, device (Python's records of float)."""
-        return self.member.attribute_as_f64(String("last_shards_"))
+        var r = self.member.attribute_result(String("last_shards_"))
+        var n = max(r.count(""), 0)
+        var out = List[Float64](capacity=n)
+        for k in range(n):  # small-loop(the container's items)
+            out.append(r.f64_at(String(k)))
+        return out^
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted ReferenceShardedNeighbors of the same parameters."""
@@ -51724,13 +51744,14 @@ struct BayesianGaussianMixture(Movable):
         """[rank, extents...] of precisions_cholesky_ as this fit's settings shape it."""
         return self.member.attribute_shape(String("precisions_cholesky_"))
 
-    def weight_concentration_(self) raises -> List[Float32]:
-        """The Dirichlet parameters of the weights: two rows (the Beta parameters) for 'dirichlet_process', one for 'dirichlet_distribution' (shape [2,k], F32)."""
-        return self.member.attribute_f32(String("weight_concentration_"))
-
-    def weight_concentration__shape(self) raises -> List[Int]:
-        """[rank, extents...] of weight_concentration_ as this fit's settings shape it."""
-        return self.member.attribute_shape(String("weight_concentration_"))
+    def weight_concentration_(self) raises -> List[Float64]:
+        """The Dirichlet parameters of the weights: two rows (the Beta parameters) for 'dirichlet_process', one for 'dirichlet_distribution' (Python's rows_tuple of float)."""
+        var r = self.member.attribute_result(String("weight_concentration_"))
+        var n = max(r.count(""), 0)
+        var out = List[Float64](capacity=n)
+        for k in range(n):  # small-loop(the container's items)
+            out.append(r.f64_at(String(k)))
+        return out^
 
     def degrees_of_freedom_(self) raises -> List[Float32]:
         """Wishart degrees of freedom of each component (one value for 'tied') (shape [k], F32)."""

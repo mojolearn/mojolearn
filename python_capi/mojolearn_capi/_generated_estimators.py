@@ -61,10 +61,9 @@ from ._runtime import (_REQUIRED, _Attribute, _Compose, _Estimator, _Method, _No
                        _rebuild_from_state, _with_arrays, _list_of_items, _LiveAttribute,
                        _state_dict_out, _state_dict_in, _tuple_items, _dict_given, _dict_entry,
                        _is_mapping, _is_bytes_like, _dict_of_block, _dict_of_value, _UNSET,
-                       _held_of, _Contained, _contain, _scalar_dict, _shaped,
-                       _answer_form, _ordered_answer, _kw_given, _is_vector, _row_of,
-                       _scalar_if, _rank_of, _column_of, _in_rank, _shape_of, _flat_column, _in_shape,
-                       _structured_y, _SplitFields, _lead_rows, _keyed,
+                       _held_of, _Contained, _contain,
+                       _answer_form, _kw_given,
+                       _structured_y, _keyed,
                        _steps_answer,
                        _torch_run, _torch_answer)
 
@@ -698,7 +697,7 @@ class MCMC(_Estimator):
         """
         return self._named(_M_MCMC_summary, None, None, None, _given(_D_M_MCMC_summary, (var_names,), _K_M_MCMC_summary))
 
-    last_state = _Contained('last_state', _Attribute('last_state', -1, -1, "After run: the chains' last unconstrained positions (num_chains, n_params), the tuned step sizes (num_chains,) and the tuned mass diagonals (num_chains, n_params)."), 'named', (), False, None, item_keys=('z', 'step_size', 'inverse_mass_matrix'))
+    last_state = _Attribute('last_state', -1, -1, "After run: the chains' last unconstrained positions (num_chains, n_params), the tuned step sizes (num_chains,) and the tuned mass diagonals (num_chains, n_params).")
     draws_x_ = _Attribute('draws_x_', 1, -1, "The kept draws of site 'x', chain-major, flat.")
     draws_coef_ = _Attribute('draws_coef_', 1, -1, "The kept draws of site 'coef', chain-major, flat.")
     draws_intercept_ = _Attribute('draws_intercept_', 1, -1, "The kept draws of site 'intercept', chain-major, flat.")
@@ -2676,7 +2675,7 @@ class Lasso(_Estimator):
 # ---- Cholesky
 
 _M_Cholesky_fit = _Method('Cholesky', 'fit', 0)
-_M_Cholesky_solve = _Method('Cholesky', 'solve', 2)
+_M_Cholesky_solve = _Method('Cholesky', 'solve', 2, xform=True)
 _M_Cholesky_profile_jitter = _Method('Cholesky', 'profile_jitter', 0, read_all=True)
 
 
@@ -2756,8 +2755,7 @@ class Cholesky(_Estimator):
         -------
         array of shape [n,r]
         """
-        _xrank = _rank_of(B)
-        return _in_rank(self._apply(_M_Cholesky_solve, _column_of(B), None, None, None), _xrank)
+        return self._apply(_M_Cholesky_solve, B, None, None, None)
 
     def profile_jitter(self):
         """The fitted estimator's `profile_jitter`: the core runs it and returns its output.
@@ -3429,10 +3427,10 @@ class ConformalizedQuantileRegressor(_Estimator):
 _M_GaussianCopula_rvs = _Method('GaussianCopula', 'rvs', 0, outputs=('samples',))
 _D_M_GaussianCopula_rvs = (1, [], None)
 _K_M_GaussianCopula_rvs = ((b'nobs', ''), (b'args', 'tuple|None'), (b'random_state', ''))
-_M_GaussianCopula_logpdf = _Method('GaussianCopula', 'logpdf', 1)
+_M_GaussianCopula_logpdf = _Method('GaussianCopula', 'logpdf', 1, xform=True)
 _D_M_GaussianCopula_logpdf = ([],)
 _K_M_GaussianCopula_logpdf = ((b'args', 'tuple|None'),)
-_M_GaussianCopula_pdf = _Method('GaussianCopula', 'pdf', 1)
+_M_GaussianCopula_pdf = _Method('GaussianCopula', 'pdf', 1, xform=True)
 _D_M_GaussianCopula_pdf = ([],)
 _K_M_GaussianCopula_pdf = ((b'args', 'tuple|None'),)
 _M_GaussianCopula_fit_corr_param = _Method('GaussianCopula', 'fit_corr_param', 0, outputs=('param',))
@@ -3509,8 +3507,7 @@ class GaussianCopula(_Estimator):
         -------
         array of shape [n]
         """
-        _vec = _is_vector(u)
-        return _scalar_if(self._apply(_M_GaussianCopula_logpdf, _row_of(u), None, None, _given(_D_M_GaussianCopula_logpdf, (args,), _K_M_GaussianCopula_logpdf)), _vec)
+        return self._apply(_M_GaussianCopula_logpdf, u, None, None, _given(_D_M_GaussianCopula_logpdf, (args,), _K_M_GaussianCopula_logpdf))
 
     def pdf(self, u, args=_D_M_GaussianCopula_pdf[0]):
         """The fitted estimator's `pdf`: the core runs it and returns its output.
@@ -3525,8 +3522,7 @@ class GaussianCopula(_Estimator):
         -------
         array of shape [n]
         """
-        _vec = _is_vector(u)
-        return _scalar_if(self._apply(_M_GaussianCopula_pdf, _row_of(u), None, None, _given(_D_M_GaussianCopula_pdf, (args,), _K_M_GaussianCopula_pdf)), _vec)
+        return self._apply(_M_GaussianCopula_pdf, u, None, None, _given(_D_M_GaussianCopula_pdf, (args,), _K_M_GaussianCopula_pdf))
 
     def fit_corr_param(self, data):
         """The fitted estimator's `fit_corr_param`: the core runs it and returns its output.
@@ -3550,10 +3546,10 @@ class GaussianCopula(_Estimator):
 _M_StudentTCopula_rvs = _Method('StudentTCopula', 'rvs', 0, outputs=('samples',))
 _D_M_StudentTCopula_rvs = (1, [], None)
 _K_M_StudentTCopula_rvs = ((b'nobs', ''), (b'args', 'tuple|None'), (b'random_state', ''))
-_M_StudentTCopula_logpdf = _Method('StudentTCopula', 'logpdf', 1)
+_M_StudentTCopula_logpdf = _Method('StudentTCopula', 'logpdf', 1, xform=True)
 _D_M_StudentTCopula_logpdf = ([],)
 _K_M_StudentTCopula_logpdf = ((b'args', 'tuple|None'),)
-_M_StudentTCopula_pdf = _Method('StudentTCopula', 'pdf', 1)
+_M_StudentTCopula_pdf = _Method('StudentTCopula', 'pdf', 1, xform=True)
 _D_M_StudentTCopula_pdf = ([],)
 _K_M_StudentTCopula_pdf = ((b'args', 'tuple|None'),)
 _M_StudentTCopula_fit_corr_param = _Method('StudentTCopula', 'fit_corr_param', 0, outputs=('param',))
@@ -3630,8 +3626,7 @@ class StudentTCopula(_Estimator):
         -------
         array of shape [n]
         """
-        _vec = _is_vector(u)
-        return _scalar_if(self._apply(_M_StudentTCopula_logpdf, _row_of(u), None, None, _given(_D_M_StudentTCopula_logpdf, (args,), _K_M_StudentTCopula_logpdf)), _vec)
+        return self._apply(_M_StudentTCopula_logpdf, u, None, None, _given(_D_M_StudentTCopula_logpdf, (args,), _K_M_StudentTCopula_logpdf))
 
     def pdf(self, u, args=_D_M_StudentTCopula_pdf[0]):
         """The fitted estimator's `pdf`: the core runs it and returns its output.
@@ -3646,8 +3641,7 @@ class StudentTCopula(_Estimator):
         -------
         array of shape [n]
         """
-        _vec = _is_vector(u)
-        return _scalar_if(self._apply(_M_StudentTCopula_pdf, _row_of(u), None, None, _given(_D_M_StudentTCopula_pdf, (args,), _K_M_StudentTCopula_pdf)), _vec)
+        return self._apply(_M_StudentTCopula_pdf, u, None, None, _given(_D_M_StudentTCopula_pdf, (args,), _K_M_StudentTCopula_pdf))
 
     def fit_corr_param(self, data):
         """The fitted estimator's `fit_corr_param`: the core runs it and returns its output.
@@ -3670,13 +3664,13 @@ class StudentTCopula(_Estimator):
 _M_ClaytonCopula_rvs = _Method('ClaytonCopula', 'rvs', 0, outputs=('samples',))
 _D_M_ClaytonCopula_rvs = (1, [], None)
 _K_M_ClaytonCopula_rvs = ((b'nobs', ''), (b'args', 'tuple|None'), (b'random_state', ''))
-_M_ClaytonCopula_logpdf = _Method('ClaytonCopula', 'logpdf', 1)
+_M_ClaytonCopula_logpdf = _Method('ClaytonCopula', 'logpdf', 1, xform=True)
 _D_M_ClaytonCopula_logpdf = ([],)
 _K_M_ClaytonCopula_logpdf = ((b'args', 'tuple|None'),)
-_M_ClaytonCopula_pdf = _Method('ClaytonCopula', 'pdf', 1)
+_M_ClaytonCopula_pdf = _Method('ClaytonCopula', 'pdf', 1, xform=True)
 _D_M_ClaytonCopula_pdf = ([],)
 _K_M_ClaytonCopula_pdf = ((b'args', 'tuple|None'),)
-_M_ClaytonCopula_cdf = _Method('ClaytonCopula', 'cdf', 1)
+_M_ClaytonCopula_cdf = _Method('ClaytonCopula', 'cdf', 1, xform=True)
 _D_M_ClaytonCopula_cdf = ([],)
 _K_M_ClaytonCopula_cdf = ((b'args', 'tuple|None'),)
 _M_ClaytonCopula_fit_corr_param = _Method('ClaytonCopula', 'fit_corr_param', 0, outputs=('param',))
@@ -3752,8 +3746,7 @@ class ClaytonCopula(_Estimator):
         -------
         array of shape [n]
         """
-        _vec = _is_vector(u)
-        return _scalar_if(self._apply(_M_ClaytonCopula_logpdf, _row_of(u), None, None, _given(_D_M_ClaytonCopula_logpdf, (args,), _K_M_ClaytonCopula_logpdf)), _vec)
+        return self._apply(_M_ClaytonCopula_logpdf, u, None, None, _given(_D_M_ClaytonCopula_logpdf, (args,), _K_M_ClaytonCopula_logpdf))
 
     def pdf(self, u, args=_D_M_ClaytonCopula_pdf[0]):
         """The fitted estimator's `pdf`: the core runs it and returns its output.
@@ -3768,8 +3761,7 @@ class ClaytonCopula(_Estimator):
         -------
         array of shape [n]
         """
-        _vec = _is_vector(u)
-        return _scalar_if(self._apply(_M_ClaytonCopula_pdf, _row_of(u), None, None, _given(_D_M_ClaytonCopula_pdf, (args,), _K_M_ClaytonCopula_pdf)), _vec)
+        return self._apply(_M_ClaytonCopula_pdf, u, None, None, _given(_D_M_ClaytonCopula_pdf, (args,), _K_M_ClaytonCopula_pdf))
 
     def cdf(self, u, args=_D_M_ClaytonCopula_cdf[0]):
         """The fitted estimator's `cdf`: the core runs it and returns its output.
@@ -3784,8 +3776,7 @@ class ClaytonCopula(_Estimator):
         -------
         array of shape [n]
         """
-        _vec = _is_vector(u)
-        return _scalar_if(self._apply(_M_ClaytonCopula_cdf, _row_of(u), None, None, _given(_D_M_ClaytonCopula_cdf, (args,), _K_M_ClaytonCopula_cdf)), _vec)
+        return self._apply(_M_ClaytonCopula_cdf, u, None, None, _given(_D_M_ClaytonCopula_cdf, (args,), _K_M_ClaytonCopula_cdf))
 
     def fit_corr_param(self, data):
         """The fitted estimator's `fit_corr_param`: the core runs it and returns its output.
@@ -3809,13 +3800,13 @@ class ClaytonCopula(_Estimator):
 _M_GumbelCopula_rvs = _Method('GumbelCopula', 'rvs', 0, outputs=('samples',))
 _D_M_GumbelCopula_rvs = (1, [], None)
 _K_M_GumbelCopula_rvs = ((b'nobs', ''), (b'args', 'tuple|None'), (b'random_state', ''))
-_M_GumbelCopula_logpdf = _Method('GumbelCopula', 'logpdf', 1)
+_M_GumbelCopula_logpdf = _Method('GumbelCopula', 'logpdf', 1, xform=True)
 _D_M_GumbelCopula_logpdf = ([],)
 _K_M_GumbelCopula_logpdf = ((b'args', 'tuple|None'),)
-_M_GumbelCopula_pdf = _Method('GumbelCopula', 'pdf', 1)
+_M_GumbelCopula_pdf = _Method('GumbelCopula', 'pdf', 1, xform=True)
 _D_M_GumbelCopula_pdf = ([],)
 _K_M_GumbelCopula_pdf = ((b'args', 'tuple|None'),)
-_M_GumbelCopula_cdf = _Method('GumbelCopula', 'cdf', 1)
+_M_GumbelCopula_cdf = _Method('GumbelCopula', 'cdf', 1, xform=True)
 _D_M_GumbelCopula_cdf = ([],)
 _K_M_GumbelCopula_cdf = ((b'args', 'tuple|None'),)
 _M_GumbelCopula_fit_corr_param = _Method('GumbelCopula', 'fit_corr_param', 0, outputs=('param',))
@@ -3890,8 +3881,7 @@ class GumbelCopula(_Estimator):
         -------
         array of shape [n]
         """
-        _vec = _is_vector(u)
-        return _scalar_if(self._apply(_M_GumbelCopula_logpdf, _row_of(u), None, None, _given(_D_M_GumbelCopula_logpdf, (args,), _K_M_GumbelCopula_logpdf)), _vec)
+        return self._apply(_M_GumbelCopula_logpdf, u, None, None, _given(_D_M_GumbelCopula_logpdf, (args,), _K_M_GumbelCopula_logpdf))
 
     def pdf(self, u, args=_D_M_GumbelCopula_pdf[0]):
         """The fitted estimator's `pdf`: the core runs it and returns its output.
@@ -3906,8 +3896,7 @@ class GumbelCopula(_Estimator):
         -------
         array of shape [n]
         """
-        _vec = _is_vector(u)
-        return _scalar_if(self._apply(_M_GumbelCopula_pdf, _row_of(u), None, None, _given(_D_M_GumbelCopula_pdf, (args,), _K_M_GumbelCopula_pdf)), _vec)
+        return self._apply(_M_GumbelCopula_pdf, u, None, None, _given(_D_M_GumbelCopula_pdf, (args,), _K_M_GumbelCopula_pdf))
 
     def cdf(self, u, args=_D_M_GumbelCopula_cdf[0]):
         """The fitted estimator's `cdf`: the core runs it and returns its output.
@@ -3922,8 +3911,7 @@ class GumbelCopula(_Estimator):
         -------
         array of shape [n]
         """
-        _vec = _is_vector(u)
-        return _scalar_if(self._apply(_M_GumbelCopula_cdf, _row_of(u), None, None, _given(_D_M_GumbelCopula_cdf, (args,), _K_M_GumbelCopula_cdf)), _vec)
+        return self._apply(_M_GumbelCopula_cdf, u, None, None, _given(_D_M_GumbelCopula_cdf, (args,), _K_M_GumbelCopula_cdf))
 
     def fit_corr_param(self, data):
         """The fitted estimator's `fit_corr_param`: the core runs it and returns its output.
@@ -3947,13 +3935,13 @@ class GumbelCopula(_Estimator):
 _M_FrankCopula_rvs = _Method('FrankCopula', 'rvs', 0, outputs=('samples',))
 _D_M_FrankCopula_rvs = (1, [], None)
 _K_M_FrankCopula_rvs = ((b'nobs', ''), (b'args', 'tuple|None'), (b'random_state', ''))
-_M_FrankCopula_logpdf = _Method('FrankCopula', 'logpdf', 1)
+_M_FrankCopula_logpdf = _Method('FrankCopula', 'logpdf', 1, xform=True)
 _D_M_FrankCopula_logpdf = ([],)
 _K_M_FrankCopula_logpdf = ((b'args', 'tuple|None'),)
-_M_FrankCopula_pdf = _Method('FrankCopula', 'pdf', 1)
+_M_FrankCopula_pdf = _Method('FrankCopula', 'pdf', 1, xform=True)
 _D_M_FrankCopula_pdf = ([],)
 _K_M_FrankCopula_pdf = ((b'args', 'tuple|None'),)
-_M_FrankCopula_cdf = _Method('FrankCopula', 'cdf', 1)
+_M_FrankCopula_cdf = _Method('FrankCopula', 'cdf', 1, xform=True)
 _D_M_FrankCopula_cdf = ([],)
 _K_M_FrankCopula_cdf = ((b'args', 'tuple|None'),)
 _M_FrankCopula_fit_corr_param = _Method('FrankCopula', 'fit_corr_param', 0, outputs=('param',))
@@ -4028,8 +4016,7 @@ class FrankCopula(_Estimator):
         -------
         array of shape [n]
         """
-        _vec = _is_vector(u)
-        return _scalar_if(self._apply(_M_FrankCopula_logpdf, _row_of(u), None, None, _given(_D_M_FrankCopula_logpdf, (args,), _K_M_FrankCopula_logpdf)), _vec)
+        return self._apply(_M_FrankCopula_logpdf, u, None, None, _given(_D_M_FrankCopula_logpdf, (args,), _K_M_FrankCopula_logpdf))
 
     def pdf(self, u, args=_D_M_FrankCopula_pdf[0]):
         """The fitted estimator's `pdf`: the core runs it and returns its output.
@@ -4044,8 +4031,7 @@ class FrankCopula(_Estimator):
         -------
         array of shape [n]
         """
-        _vec = _is_vector(u)
-        return _scalar_if(self._apply(_M_FrankCopula_pdf, _row_of(u), None, None, _given(_D_M_FrankCopula_pdf, (args,), _K_M_FrankCopula_pdf)), _vec)
+        return self._apply(_M_FrankCopula_pdf, u, None, None, _given(_D_M_FrankCopula_pdf, (args,), _K_M_FrankCopula_pdf))
 
     def cdf(self, u, args=_D_M_FrankCopula_cdf[0]):
         """The fitted estimator's `cdf`: the core runs it and returns its output.
@@ -4060,8 +4046,7 @@ class FrankCopula(_Estimator):
         -------
         array of shape [n]
         """
-        _vec = _is_vector(u)
-        return _scalar_if(self._apply(_M_FrankCopula_cdf, _row_of(u), None, None, _given(_D_M_FrankCopula_cdf, (args,), _K_M_FrankCopula_cdf)), _vec)
+        return self._apply(_M_FrankCopula_cdf, u, None, None, _given(_D_M_FrankCopula_cdf, (args,), _K_M_FrankCopula_cdf))
 
     def fit_corr_param(self, data):
         """The fitted estimator's `fit_corr_param`: the core runs it and returns its output.
@@ -9785,7 +9770,7 @@ class MultiOutputClassifier(_Estimator):
         return self._apply(_M_MultiOutputClassifier_score, X, y, sample_weight, None)
 
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in fit.')
-    classes_ = _SplitFields(_ResultAttribute('classes_', 'The sorted class labels of each output column.'), 'classes_', 'class_counts')
+    classes_ = _ResultAttribute('classes_', 'The sorted class labels of each output column.')
     estimators_ = _ResultAttribute('estimators_', 'One fitted clone per column of y.')
     n_classes_per_output_ = _Attribute('n_classes_per_output_', 1, -1, 'The number of classes of each output column.')
 
@@ -14968,9 +14953,9 @@ class HostGBDT(_Estimator):
 
 # ---- VariogramModel
 
-_M_VariogramModel_fit = _Method('VariogramModel', 'fit', 0)
-_M_VariogramModel_variogram = _Method('VariogramModel', 'variogram', 2)
-_M_VariogramModel_covariance = _Method('VariogramModel', 'covariance', 2)
+_M_VariogramModel_fit = _Method('VariogramModel', 'fit', 0, xform=True)
+_M_VariogramModel_variogram = _Method('VariogramModel', 'variogram', 2, xform=True)
+_M_VariogramModel_covariance = _Method('VariogramModel', 'covariance', 2, xform=True)
 
 
 class VariogramModel(_Estimator):
@@ -15045,8 +15030,7 @@ class VariogramModel(_Estimator):
         self
             The fitted estimator.
         """
-        _xshape = _shape_of(lags)
-        return _in_shape(self._fit(_M_VariogramModel_fit, _flat_column(lags), semivariance, weights, None), _xshape)
+        return self._fit(_M_VariogramModel_fit, lags, semivariance, weights, None)
 
     def variogram(self, h):
         """The fitted estimator's `variogram`: the core runs it and returns its output.
@@ -15059,8 +15043,7 @@ class VariogramModel(_Estimator):
         -------
         array of shape [n,d]
         """
-        _xshape = _shape_of(h)
-        return _in_shape(self._apply(_M_VariogramModel_variogram, _flat_column(h), None, None, None), _xshape)
+        return self._apply(_M_VariogramModel_variogram, h, None, None, None)
 
     def covariance(self, h):
         """The fitted estimator's `covariance`: the core runs it and returns its output.
@@ -15073,8 +15056,7 @@ class VariogramModel(_Estimator):
         -------
         array of shape [n,d]
         """
-        _xshape = _shape_of(h)
-        return _in_shape(self._apply(_M_VariogramModel_covariance, _flat_column(h), None, None, None), _xshape)
+        return self._apply(_M_VariogramModel_covariance, h, None, None, None)
 
     psill_ = _Attribute('psill_', 0, -1, 'The fitted partial sill.')
     range_ = _Attribute('range_', 0, -1, 'The fitted range.')
@@ -19218,7 +19200,7 @@ class ByteLanguageModelConfig(_Estimator):
     profile = _Attribute('profile', 0, -1, 'The name of the training profile this shape selects.')
     parameter_names = _Attribute('parameter_names', 1, -1, 'The name of every parameter tensor, in packing order.')
     offsets = _Attribute('offsets', 1, -1, 'Start offset of every parameter tensor in the flat parameter vector, plus the total (n_tensors + 1 values).')
-    parameter_shapes = _Contained('parameter_shapes', _Attribute('parameter_shapes', 1, -1, "The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple of int tuples, one per tensor)."), 'ragged', ('int',), False, '_parameter_shape_ends')
+    parameter_shapes = _Attribute('parameter_shapes', 1, -1, "The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple of int tuples, one per tensor).")
     _parameter_shape_ends = _Attribute('_parameter_shape_ends', 1, -1, "Where each tensor's dimensions end in parameter_shapes.")
 
 
@@ -30150,10 +30132,10 @@ _K_M_Generator_kaiming_normal = ((b'shape', 'int|tuple'), (b'fan_in', ''), (b'ga
 _M_Generator_xavier_normal = _Method('Generator', 'xavier_normal', 0, outputs=('values', 'shape'))
 _D_M_Generator_xavier_normal = (_REQUIRED, _REQUIRED, _REQUIRED, 1.0)
 _K_M_Generator_xavier_normal = ((b'shape', 'int|tuple'), (b'fan_in', ''), (b'fan_out', ''), (b'gain', ''))
-_M_Generator_dropout = _Method('Generator', 'dropout', 0, outputs=('values', 'shape', 'seed', 'stream', 'offset', 'p', 'scale'))
+_M_Generator_dropout = _Method('Generator', 'dropout', 0, outputs=('values', 'shape', 'seed', 'stream', 'offset', 'p', 'scale'), xform=True)
 _D_M_Generator_dropout = (_REQUIRED, 0, None)
 _K_M_Generator_dropout = ((b'p', ''), (b'offset', ''), (b'stream', ''))
-_M_Generator_dropout_backward = _Method('Generator', 'dropout_backward', 0, outputs=('values', 'shape'))
+_M_Generator_dropout_backward = _Method('Generator', 'dropout_backward', 0, outputs=('values', 'shape'), xform=True)
 _D_M_Generator_dropout_backward = (_REQUIRED,)
 _K_M_Generator_dropout_backward = ((b'key', 'dict'),)
 _M_Generator_dropout_tensor = _Method('Generator', 'dropout_tensor', 0, outputs=('y', 'seed', 'stream', 'offset', 'p', 'scale'), admit=True, out_specs=(('y', 'tensor', None, None, False, False, None, False), ('seed', 'int', None, None, False, False, None, False), ('stream', 'int', None, None, False, False, None, False), ('offset', 'int', None, None, False, False, None, False), ('p', 'data', None, None, False, False, None, False), ('scale', 'data', None, None, False, False, None, False)))
@@ -30340,8 +30322,7 @@ class Generator(_Estimator):
         tuple (values, shape, seed, stream, offset, p, scale)
             Also readable by name (`result.values`).
         """
-        _xshape = _shape_of(x)
-        return _shaped(_in_shape(self._named(_M_Generator_dropout, _lead_rows(x), None, None, _given(_D_M_Generator_dropout, (p, offset, stream), _K_M_Generator_dropout)), _xshape), 'values', 'shape', _xshape, ('seed', 'stream', 'p', 'scale', 'offset'))
+        return self._named(_M_Generator_dropout, x, None, None, _given(_D_M_Generator_dropout, (p, offset, stream), _K_M_Generator_dropout))
 
     def dropout_backward(self, dy, key):
         """The fitted estimator's `dropout_backward`: the core runs it and returns its output.
@@ -30357,8 +30338,7 @@ class Generator(_Estimator):
         tuple (values, shape)
             Also readable by name (`result.values`).
         """
-        _xshape = _shape_of(dy)
-        return _shaped(_in_shape(self._named(_M_Generator_dropout_backward, _lead_rows(dy), None, None, _given(_D_M_Generator_dropout_backward, (key,), _K_M_Generator_dropout_backward)), _xshape), 'values', 'shape', _xshape)
+        return self._named(_M_Generator_dropout_backward, dy, None, None, _given(_D_M_Generator_dropout_backward, (key,), _K_M_Generator_dropout_backward))
 
     def dropout_tensor(self, x, p, offset=_D_M_Generator_dropout_tensor[2], stream=_D_M_Generator_dropout_tensor[3], *, session=_D_M_Generator_dropout_tensor[4]):
         """The fitted estimator's `dropout_tensor`: the core runs it and returns its output.
@@ -31287,9 +31267,9 @@ class AFNO2D(_Estimator):
 
 # ---- LayerNorm
 
-_M_LayerNorm_forward = _Method('LayerNorm', 'forward', 2)
-_M_LayerNorm_call = _Method('LayerNorm', 'call', 2, protocol='call')
-_M_LayerNorm_backward = _Method('LayerNorm', 'backward', 2)
+_M_LayerNorm_forward = _Method('LayerNorm', 'forward', 2, xform=True)
+_M_LayerNorm_call = _Method('LayerNorm', 'call', 2, protocol='call', xform=True)
+_M_LayerNorm_backward = _Method('LayerNorm', 'backward', 2, xform=True)
 _M_LayerNorm_to_device = _Method('LayerNorm', 'to_device', 0, outputs=('tensor',), admit=True, out_specs=(('tensor', 'tensor', None, None, False, False, None, False),), arrays=(('a', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'I8', 'U32'), False, False),))
 _D_M_LayerNorm_to_device = (None,)
 _K_M_LayerNorm_to_device = ((b'session', ''),)
@@ -31355,8 +31335,7 @@ class LayerNorm(_Estimator):
         -------
         array of shape [n,d]
         """
-        _xshape = _shape_of(x)
-        return _in_shape(self._apply(_M_LayerNorm_forward, _lead_rows(x), None, None, None), _xshape)
+        return self._apply(_M_LayerNorm_forward, x, None, None, None)
 
     def __call__(self, x):
         """The fitted estimator's `__call__`: the core runs it and returns its output.
@@ -31369,8 +31348,7 @@ class LayerNorm(_Estimator):
         -------
         array of shape [n,d]
         """
-        _xshape = _shape_of(x)
-        return _in_shape(self._apply(_M_LayerNorm_call, _lead_rows(x), None, None, None), _xshape)
+        return self._apply(_M_LayerNorm_call, x, None, None, None)
 
     def backward(self, dy):
         """The fitted estimator's `backward`: the core runs it and returns its output.
@@ -31383,8 +31361,7 @@ class LayerNorm(_Estimator):
         -------
         array of shape [n,d]
         """
-        _xshape = _shape_of(dy)
-        return _in_shape(self._apply(_M_LayerNorm_backward, _lead_rows(dy), None, None, None), _xshape)
+        return self._apply(_M_LayerNorm_backward, dy, None, None, None)
 
     def to_device(self, a, *, session=_D_M_LayerNorm_to_device[0]):
         """The fitted estimator's `to_device`: the core runs it and returns its output.
@@ -35185,7 +35162,7 @@ class ConstantLR(_Estimator):
         tuple (peak_lr, warmup_steps, total_steps, min_lr)
             Also readable by name (`result.peak_lr`).
         """
-        return _ordered_answer(self._named(_M_ConstantLR_config, None, None, None, None), ('kind', 'peak_lr', 'warmup_steps', 'total_steps', 'min_lr', 'device'), {'kind': self.kind, 'device': self.device})
+        return _answer_form(self._named(_M_ConstantLR_config, None, None, None, None), 'dict_of')
 
     peak_lr = _LiveAttribute('peak_lr', _Attribute('peak_lr', 0, -1, 'As stored (float32-rounded).'))
     warmup_steps = _LiveAttribute('warmup_steps', _Attribute('warmup_steps', 0, 3, 'Warmup steps.'))
@@ -35316,7 +35293,7 @@ class WarmupLinearLR(_Estimator):
         tuple (peak_lr, warmup_steps, total_steps, min_lr)
             Also readable by name (`result.peak_lr`).
         """
-        return _ordered_answer(self._named(_M_WarmupLinearLR_config, None, None, None, None), ('kind', 'peak_lr', 'warmup_steps', 'total_steps', 'min_lr', 'device'), {'kind': self.kind, 'device': self.device})
+        return _answer_form(self._named(_M_WarmupLinearLR_config, None, None, None, None), 'dict_of')
 
     peak_lr = _LiveAttribute('peak_lr', _Attribute('peak_lr', 0, -1, 'As stored (float32-rounded).'))
     warmup_steps = _LiveAttribute('warmup_steps', _Attribute('warmup_steps', 0, 3, 'Warmup steps.'))
@@ -35447,7 +35424,7 @@ class WarmupCosineLR(_Estimator):
         tuple (peak_lr, warmup_steps, total_steps, min_lr)
             Also readable by name (`result.peak_lr`).
         """
-        return _ordered_answer(self._named(_M_WarmupCosineLR_config, None, None, None, None), ('kind', 'peak_lr', 'warmup_steps', 'total_steps', 'min_lr', 'device'), {'kind': self.kind, 'device': self.device})
+        return _answer_form(self._named(_M_WarmupCosineLR_config, None, None, None, None), 'dict_of')
 
     peak_lr = _LiveAttribute('peak_lr', _Attribute('peak_lr', 0, -1, 'As stored (float32-rounded).'))
     warmup_steps = _LiveAttribute('warmup_steps', _Attribute('warmup_steps', 0, 3, 'Warmup steps.'))
@@ -45569,7 +45546,7 @@ class ParallelQueries(_Estimator):
         """
         return self._named(_M_ParallelQueries_query, X, None, None, _given(_D_M_ParallelQueries_query, (method, n_neighbors, return_distance, radius, sort_results), _K_M_ParallelQueries_query))
 
-    last_shards_ = _Contained('last_shards_', _Attribute('last_shards_', 2, -1, 'One row per block of the last query: its first row, its end row and its device (Python: a list of dicts).'), 'records', (), False, None, item_keys=('start', 'end', 'device'))
+    last_shards_ = _Attribute('last_shards_', 2, -1, 'One row per block of the last query: its first row, its end row and its device (Python: a list of dicts).')
 
 
 # ---- ReferenceShardedNeighbors
@@ -45668,7 +45645,7 @@ class ReferenceShardedNeighbors(_Estimator):
         """
         return self._apply(_M_ReferenceShardedNeighbors_predict_proba, X, None, None, None)
 
-    last_shards_ = _Contained('last_shards_', _Attribute('last_shards_', 2, -1, 'One row per (query block, reference block) of the last call: query start, query end, reference start, reference end, reference bytes, device.'), 'records', (), False, None, item_keys=('query_start', 'query_end', 'reference_start', 'reference_end', 'reference_bytes', 'device'))
+    last_shards_ = _Attribute('last_shards_', 2, -1, 'One row per (query block, reference block) of the last call: query start, query end, reference start, reference end, reference bytes, device.')
 
 
 # ---- DistributedIVFIndex
@@ -49211,7 +49188,7 @@ class LabelBinarizer(_Estimator):
 _M_MultiLabelBinarizer_fit = _Method('MultiLabelBinarizer', 'fit', 0)
 _M_MultiLabelBinarizer_transform = _Method('MultiLabelBinarizer', 'transform', 2)
 _M_MultiLabelBinarizer_fit_transform = _Method('MultiLabelBinarizer', 'fit_transform', 2)
-_M_MultiLabelBinarizer_inverse_transform = _Method('MultiLabelBinarizer', 'inverse_transform', 0, outputs=('labels', 'counts'))
+_M_MultiLabelBinarizer_inverse_transform = _Method('MultiLabelBinarizer', 'inverse_transform', 0, outputs=('labels', 'counts'), flat=True)
 
 
 class MultiLabelBinarizer(_Estimator):
@@ -49311,7 +49288,7 @@ class MultiLabelBinarizer(_Estimator):
         tuple (labels, counts)
             Also readable by name (`result.labels`).
         """
-        return self._ragged_out(self._named(_M_MultiLabelBinarizer_inverse_transform, yt, None, None, None), 'labels', 'counts')
+        return self._named(_M_MultiLabelBinarizer_inverse_transform, yt, None, None, None)
 
     numeric_mode_ = _Attribute('numeric_mode_', 0, -1, 'The numeric mode used by the fit.')
     classes_ = _Attribute('classes_', 1, -1, 'Class labels: the sorted union of the labels seen in fit.')
@@ -49701,7 +49678,7 @@ class RandomStream(_Estimator):
         tuple (seed, stream, counter)
             Also readable by name (`result.seed`).
         """
-        return _scalar_dict(self._named(_M_RandomStream_state_dict, None, None, None, None))
+        return self._named(_M_RandomStream_state_dict, None, None, None, None)
 
     def load_state_dict(self, state):
         """The fitted estimator's `load_state_dict`: the core runs it and returns its output.
@@ -56702,17 +56679,17 @@ _K_M_KaplanMeierFitter_fit = ((b'event_observed', 'array|None'), (b'timeline', '
 _M_KaplanMeierFitter_fit_right_censoring = _Method('KaplanMeierFitter', 'fit_right_censoring', 0)
 _D_M_KaplanMeierFitter_fit_right_censoring = (None, None, None, None, None, None, None)
 _K_M_KaplanMeierFitter_fit_right_censoring = ((b'event_observed', 'array|None'), (b'timeline', 'array|None'), (b'entry', 'array|None'), (b'label', ''), (b'alpha', ''), (b'ci_labels', 'tuple|None'), (b'weights', 'array|None'))
-_M_KaplanMeierFitter_predict = _Method('KaplanMeierFitter', 'predict', 0, outputs=('survival',))
+_M_KaplanMeierFitter_predict = _Method('KaplanMeierFitter', 'predict', 0, outputs=('survival',), xform=True)
 _D_M_KaplanMeierFitter_predict = (False,)
 _K_M_KaplanMeierFitter_predict = ((b'interpolate', ''),)
-_M_KaplanMeierFitter_survival_function_at_times = _Method('KaplanMeierFitter', 'survival_function_at_times', 0, outputs=('survival',))
+_M_KaplanMeierFitter_survival_function_at_times = _Method('KaplanMeierFitter', 'survival_function_at_times', 0, outputs=('survival',), xform=True)
 _D_M_KaplanMeierFitter_survival_function_at_times = (None, False)
 _K_M_KaplanMeierFitter_survival_function_at_times = ((b'label', ''), (b'interpolate', ''))
-_M_KaplanMeierFitter_cumulative_density_at_times = _Method('KaplanMeierFitter', 'cumulative_density_at_times', 0, outputs=('cumulative_density',))
+_M_KaplanMeierFitter_cumulative_density_at_times = _Method('KaplanMeierFitter', 'cumulative_density_at_times', 0, outputs=('cumulative_density',), xform=True)
 _D_M_KaplanMeierFitter_cumulative_density_at_times = (None, False)
 _K_M_KaplanMeierFitter_cumulative_density_at_times = ((b'label', ''), (b'interpolate', ''))
-_M_KaplanMeierFitter_percentile = _Method('KaplanMeierFitter', 'percentile', 0, outputs=('time',))
-_M_KaplanMeierFitter_at_risk_counts = _Method('KaplanMeierFitter', 'at_risk_counts', 0, outputs=('counts',))
+_M_KaplanMeierFitter_percentile = _Method('KaplanMeierFitter', 'percentile', 0, outputs=('time',), xform=True)
+_M_KaplanMeierFitter_at_risk_counts = _Method('KaplanMeierFitter', 'at_risk_counts', 0, outputs=('counts',), xform=True)
 
 
 class KaplanMeierFitter(_Estimator):
@@ -56857,8 +56834,7 @@ class KaplanMeierFitter(_Estimator):
         -------
         survival
         """
-        _xrank = _rank_of(times)
-        return _in_rank(self._named(_M_KaplanMeierFitter_predict, _column_of(times), None, None, _given(_D_M_KaplanMeierFitter_predict, (interpolate,), _K_M_KaplanMeierFitter_predict)), _xrank)
+        return self._named(_M_KaplanMeierFitter_predict, times, None, None, _given(_D_M_KaplanMeierFitter_predict, (interpolate,), _K_M_KaplanMeierFitter_predict))
 
     def survival_function_at_times(self, times, label=_D_M_KaplanMeierFitter_survival_function_at_times[0], *, interpolate=_D_M_KaplanMeierFitter_survival_function_at_times[1]):
         """The fitted estimator's `survival_function_at_times`: the core runs it and returns its output.
@@ -56875,8 +56851,7 @@ class KaplanMeierFitter(_Estimator):
         -------
         survival
         """
-        _xrank = _rank_of(times)
-        return _in_rank(self._named(_M_KaplanMeierFitter_survival_function_at_times, _column_of(times), None, None, _given(_D_M_KaplanMeierFitter_survival_function_at_times, (label, interpolate), _K_M_KaplanMeierFitter_survival_function_at_times)), _xrank)
+        return self._named(_M_KaplanMeierFitter_survival_function_at_times, times, None, None, _given(_D_M_KaplanMeierFitter_survival_function_at_times, (label, interpolate), _K_M_KaplanMeierFitter_survival_function_at_times))
 
     def cumulative_density_at_times(self, times, label=_D_M_KaplanMeierFitter_cumulative_density_at_times[0], *, interpolate=_D_M_KaplanMeierFitter_cumulative_density_at_times[1]):
         """The fitted estimator's `cumulative_density_at_times`: the core runs it and returns its output.
@@ -56893,8 +56868,7 @@ class KaplanMeierFitter(_Estimator):
         -------
         cumulative_density
         """
-        _xrank = _rank_of(times)
-        return _in_rank(self._named(_M_KaplanMeierFitter_cumulative_density_at_times, _column_of(times), None, None, _given(_D_M_KaplanMeierFitter_cumulative_density_at_times, (label, interpolate), _K_M_KaplanMeierFitter_cumulative_density_at_times)), _xrank)
+        return self._named(_M_KaplanMeierFitter_cumulative_density_at_times, times, None, None, _given(_D_M_KaplanMeierFitter_cumulative_density_at_times, (label, interpolate), _K_M_KaplanMeierFitter_cumulative_density_at_times))
 
     def percentile(self, p):
         """The fitted estimator's `percentile`: the core runs it and returns its output.
@@ -56907,8 +56881,7 @@ class KaplanMeierFitter(_Estimator):
         -------
         time
         """
-        _xrank = _rank_of(p)
-        return _in_rank(self._named(_M_KaplanMeierFitter_percentile, _column_of(p), None, None, None), _xrank)
+        return self._named(_M_KaplanMeierFitter_percentile, p, None, None, None)
 
     def at_risk_counts(self, times):
         """The fitted estimator's `at_risk_counts`: the core runs it and returns its output.
@@ -56921,8 +56894,7 @@ class KaplanMeierFitter(_Estimator):
         -------
         counts
         """
-        _xrank = _rank_of(times)
-        return _in_rank(self._named(_M_KaplanMeierFitter_at_risk_counts, _column_of(times), None, None, None), _xrank)
+        return self._named(_M_KaplanMeierFitter_at_risk_counts, times, None, None, None)
 
     timeline_ = _Attribute('timeline_', 1, -1, 'Times at which the estimate is given.')
     timeline = _Attribute('timeline', 1, -1, "lifelines' name for timeline_.")
@@ -60669,7 +60641,7 @@ class BayesianGaussianMixture(_Estimator):
     degrees_of_freedom_prior_ = _Attribute('degrees_of_freedom_prior_', 0, -1, 'Prior on the Wishart degrees of freedom used by the fit.')
     covariances_ = _Attribute('covariances_', -2, -1, 'Covariance of each component, in the shape of `covariance_type`.')
     precisions_cholesky_ = _Attribute('precisions_cholesky_', -2, -1, 'Cholesky factors of the precisions, in the shape of `covariance_type`.')
-    weight_concentration_ = _Contained('weight_concentration_', _Attribute('weight_concentration_', -2, -1, "The Dirichlet parameters of the weights: two rows (the Beta parameters) for 'dirichlet_process', one for 'dirichlet_distribution'."), 'rows_tuple', (), False, None)
+    weight_concentration_ = _Attribute('weight_concentration_', -2, -1, "The Dirichlet parameters of the weights: two rows (the Beta parameters) for 'dirichlet_process', one for 'dirichlet_distribution'.")
     degrees_of_freedom_ = _Attribute('degrees_of_freedom_', -2, -1, "Wishart degrees of freedom of each component (one value for 'tied').")
     covariance_prior_ = _Attribute('covariance_prior_', -2, -1, 'Prior on the covariances, in the shape of `covariance_type`.')
     lower_bound_ = _Attribute('lower_bound_', 0, -1, "Lower bound of the best fit's evidence.")

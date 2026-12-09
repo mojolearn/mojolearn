@@ -9,11 +9,7 @@ namespace Mojolearn
 /-- Polynomial kernel approximation by Tensor Sketch.
 
 Make it with `PolynomialCountSketch.new`. Methods: `fit`, `fitTransform`, `transform`, `getFeatureNamesOut`. Fitted attributes: `indexHash_`, `bitHash_`, `nFeaturesIn_`. -/
-structure PolynomialCountSketch where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe PolynomialCountSketch Estimator := ⟨PolynomialCountSketch.model⟩
+mojolearn_model PolynomialCountSketch
 
 namespace PolynomialCountSketch
 
@@ -34,9 +30,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("gamma", p.gamma), ("degree", p.degree), ("coef0", p.coef0), ("n_components", p.nComponents), ("random_state", p.randomState)]
 
-/-- A new `PolynomialCountSketch` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO PolynomialCountSketch := do
-  return ⟨← Runtime.construct "PolynomialCountSketch" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new PolynomialCountSketch "PolynomialCountSketch"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : PolynomialCountSketch) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -70,11 +64,7 @@ end PolynomialCountSketch
 /-- Approximate feature map for the additive chi2 kernel.
 
 Make it with `AdditiveChi2Sampler.new`. Methods: `fit`, `fitTransform`, `transform`, `getFeatureNamesOut`. Fitted attributes: `nFeaturesIn_`. -/
-structure AdditiveChi2Sampler where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe AdditiveChi2Sampler Estimator := ⟨AdditiveChi2Sampler.model⟩
+mojolearn_model AdditiveChi2Sampler
 
 namespace AdditiveChi2Sampler
 
@@ -93,9 +83,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("sample_steps", p.sampleSteps), ("sample_interval", p.sampleInterval), ("numeric_mode", p.numericMode), ("device", p.device)]
 
-/-- A new `AdditiveChi2Sampler` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO AdditiveChi2Sampler := do
-  return ⟨← Runtime.construct "AdditiveChi2Sampler" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new AdditiveChi2Sampler "AdditiveChi2Sampler"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : AdditiveChi2Sampler) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -123,11 +111,7 @@ end AdditiveChi2Sampler
 /-- Approximate feature map for the skewed chi-squared kernel.
 
 Make it with `SkewedChi2Sampler.new`. Methods: `fit`, `fitTransform`, `transform`, `getFeatureNamesOut`. Fitted attributes: `randomWeights_`, `randomOffset_`, `nFeaturesIn_`. -/
-structure SkewedChi2Sampler where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe SkewedChi2Sampler Estimator := ⟨SkewedChi2Sampler.model⟩
+mojolearn_model SkewedChi2Sampler
 
 namespace SkewedChi2Sampler
 
@@ -148,9 +132,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("skewedness", p.skewedness), ("n_components", p.nComponents), ("random_state", p.randomState), ("numeric_mode", p.numericMode), ("device", p.device)]
 
-/-- A new `SkewedChi2Sampler` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO SkewedChi2Sampler := do
-  return ⟨← Runtime.construct "SkewedChi2Sampler" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new SkewedChi2Sampler "SkewedChi2Sampler"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : SkewedChi2Sampler) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -184,11 +166,7 @@ end SkewedChi2Sampler
 /-- Semi-supervised label propagation over a similarity graph.
 
 Make it with `LabelPropagation.new`. Methods: `fit`, `predict`, `predictProba`, `score`. Fitted attributes: `classes_`, `X_`, `labelDistributions_`, `transduction_`, `nIter_`, `fitLoop_`, `nFeaturesIn_`. -/
-structure LabelPropagation where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe LabelPropagation Estimator := ⟨LabelPropagation.model⟩
+mojolearn_model LabelPropagation
 
 namespace LabelPropagation
 
@@ -215,9 +193,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("kernel", p.kernel), ("gamma", p.gamma), ("n_neighbors", p.nNeighbors), ("max_iter", p.maxIter), ("tol", p.tol), ("n_jobs", p.nJobs), ("numeric_mode", p.numericMode), ("device", p.device)]
 
-/-- A new `LabelPropagation` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO LabelPropagation := do
-  return ⟨← Runtime.construct "LabelPropagation" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new LabelPropagation "LabelPropagation"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : LabelPropagation) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -263,11 +239,7 @@ end LabelPropagation
 /-- Semi-supervised label spreading over a normalized similarity graph.
 
 Make it with `LabelSpreading.new`. Methods: `fit`, `predict`, `predictProba`, `score`. Fitted attributes: `classes_`, `X_`, `labelDistributions_`, `transduction_`, `nIter_`, `fitLoop_`, `nFeaturesIn_`. -/
-structure LabelSpreading where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe LabelSpreading Estimator := ⟨LabelSpreading.model⟩
+mojolearn_model LabelSpreading
 
 namespace LabelSpreading
 
@@ -296,9 +268,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("kernel", p.kernel), ("gamma", p.gamma), ("n_neighbors", p.nNeighbors), ("alpha", p.alpha), ("max_iter", p.maxIter), ("tol", p.tol), ("n_jobs", p.nJobs), ("numeric_mode", p.numericMode), ("device", p.device)]
 
-/-- A new `LabelSpreading` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO LabelSpreading := do
-  return ⟨← Runtime.construct "LabelSpreading" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new LabelSpreading "LabelSpreading"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : LabelSpreading) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -344,11 +314,7 @@ end LabelSpreading
 /-- Imputation of missing values from the nearest neighbors.
 
 Make it with `KNNImputer.new`. Methods: `fit`, `fitTransform`, `transform`, `getFeatureNamesOut`. Fitted attributes: `nFeaturesIn_`, `_fitX`, `_validMask`, `_missingFeatures`. -/
-structure KNNImputer where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe KNNImputer Estimator := ⟨KNNImputer.model⟩
+mojolearn_model KNNImputer
 
 namespace KNNImputer
 
@@ -375,9 +341,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("missing_values", p.missingValues), ("n_neighbors", p.nNeighbors), ("weights", p.weights), ("metric", p.metric), ("copy", p.copy), ("add_indicator", p.addIndicator), ("keep_empty_features", p.keepEmptyFeatures), ("device", p.device)]
 
-/-- A new `KNNImputer` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO KNNImputer := do
-  return ⟨← Runtime.construct "KNNImputer" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new KNNImputer "KNNImputer"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : KNNImputer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -414,11 +378,7 @@ end KNNImputer
 /-- Sparse variational Gaussian process regression with inducing points.
 
 Make it with `SVGP.new`. Methods: `fit`, `predict`, `predictF`, `predictY`, `score`. Fitted attributes: `Z_`, `qMu_`, `qSqrt_`, `alpha_`, `C_`, `elbo_`, `precision_`, `nFeaturesIn_`. -/
-structure SVGP where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe SVGP Estimator := ⟨SVGP.model⟩
+mojolearn_model SVGP
 
 namespace SVGP
 
@@ -445,9 +405,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("n_inducing", p.nInducing), ("inducing_points", p.inducingPoints), ("kernel_variance", p.kernelVariance), ("lengthscale", p.lengthscale), ("noise_variance", p.noiseVariance), ("jitter", p.jitter), ("numeric_mode", p.numericMode), ("device", p.device)]
 
-/-- A new `SVGP` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO SVGP := do
-  return ⟨← Runtime.construct "SVGP" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new SVGP "SVGP"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : SVGP) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do

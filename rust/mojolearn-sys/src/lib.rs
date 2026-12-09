@@ -185,6 +185,11 @@ pub const MOJOLEARN_DTYPE_U64: i64 = 19;
 pub const MOJOLEARN_DTYPE_DATETIME: i64 = 20;
 /// int64 ticks of `unit` x `count` (numpy NPY_DATETIMEUNIT numbers); NaT INT64_MIN
 pub const MOJOLEARN_DTYPE_DATETIME_F64: i64 = 21;
+/// ABI 15 (lane thin4-core, D2; unreleased, so the same bump): a 4-byte LOGICAL, 0 false and 1 true (R's logical
+/// storage). Taken as a dense y: a classifier's labels (any word other than 0 / 1, R's NA INT32_MIN included, refused in
+/// words), a regressor's targets (cast to float32); after a fit on such labels classes_ and predict answer in this
+/// dtype (allocate 4 bytes a value). Core mirror: core/member_abi.mojo MEMBER_BOOL32.
+pub const MOJOLEARN_DTYPE_BOOL32: i64 = 22;
 /// or-ed into a mojolearn_sparse's flags (lane core-admission, row 34): make the matrix dense for a method that takes
 /// dense X only; the descriptor's last word is then the largest element count made dense (0: 5e7).
 pub const MOJOLEARN_SPARSE_DENSIFY: i64 = 4;
@@ -942,6 +947,19 @@ pub const MOJOLEARN_CALL_FORM_LIST: i64 = 2;
 /// the core reads the method's form of it (one row (1, rows) or one column (rows, 1)) and refuses it for a method that
 /// states none, so an adapter sends a vector as it holds it with no sizing word of its own.
 pub const MOJOLEARN_FEATURES_VECTOR: i64 = -1;
+/// ABI 15 (lane thin4-core, D1 a; unreleased, so added in the same bump): THE FORM GIVEN X'S DESCRIPTOR. `x` is the
+/// mojolearn_strided descriptor (MOJOLEARN_LAYOUT_STRIDED in x_dtype) of the X the coming call passes, of ANY rank 0 ..
+/// 8, as the caller holds it. The core sizes the output as that call takes X: a method stating "x_vector_row" takes a
+/// vector as one row, "x_vector_column" a vector (or a number) as one column, "x_lead_rows" an X (..., d) as its
+/// (prod(leading), d) rows, "x_any_rank" X's values as one column; a rank-3 X of a steps method its (n, t * f) with its t.
+/// form[MOJOLEARN_OUTPUT_FORM_X_WORDS]: words 0 .. 7 as mojolearn_member_output_form (rows x cols the member writes, the
+/// dtype, the call form), word 8 the ANSWER'S RANK in X's terms (0 .. 8) and words 9 .. 16 its extents: a single value
+/// of a vector X is rank 0 (a scalar), a column method's vector X answers rank 1, an x_lead_rows / x_any_rank answer of
+/// X's size takes X's shape; otherwise word 3 and its extents. Allocate the dst at words 8 .. 16 (the same C-order bytes
+/// as rows x cols) and call with the same X: no adapter reshapes X or an answer. A method stating no form refuses an X
+/// of rank other than 2 (3 for a steps method) in words. mojolearn_member_output_form is unchanged: a caller that sends
+/// no descriptor pays nothing new.
+pub const MOJOLEARN_OUTPUT_FORM_X_WORDS: i64 = 17;
 /// ABI 14 (lane core-labels-out, rows 8, 9): THE PRESENTED FORM of a fitted attribute: form[6] = kind
 /// (MOJOLEARN_PRESENT_*), rank, extent0, extent1, extent2, dtype (classes_ of a fit on numeric labels: the fit's y
 /// dtype; read it with that dst_dtype). OPTIONAL items: mojolearn_estimator_attribute_items answers the count,
@@ -6682,6 +6700,8 @@ extern "C" {
     pub fn mojolearn_member_outputs(family: i64, state: i64, op: i64, flags: i64, rows: i64, features: i64, targets: i64, out_rows: *mut i64, out_cols: *mut i64, out_dtype: *mut i64) -> i64;
     /// `mojolearn_member_output_form` of the header.
     pub fn mojolearn_member_output_form(family: i64, state: i64, op: i64, flags: i64, rows: i64, features: i64, targets: i64, y_dtype: i64, form: *mut i64) -> i64;
+    /// `mojolearn_member_output_form_x` of the header.
+    pub fn mojolearn_member_output_form_x(family: i64, state: i64, op: i64, flags: i64, x: *const c_void, x_dtype: i64, targets: i64, y_dtype: i64, form: *mut i64) -> i64;
     /// `mojolearn_member_list_counts` of the header.
     pub fn mojolearn_member_list_counts(family: i64, state: i64, op: i64, flags: i64, counts: *mut i64, cap: i64, t: *mut i64) -> i64;
     /// A fitted block (MOJOLEARN_BLOCK_*, e.g. KMeans centers MOJOLEARN_BLOCK_FAMILY, linear coefficients

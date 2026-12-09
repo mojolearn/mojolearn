@@ -9,11 +9,7 @@ namespace Mojolearn
 /-- 2-D convolution layer, as PyTorch's nn.Conv2d.
 
 Make it with `Conv2d.new`. Methods: `forward`, `backward`, `transform`, `fit`, `setWeights`, `stateDict`, `parameters`, `namedParameters`, `loadStateDict`, `pinWeights`, `unpinWeights`. Fitted attributes: `weight_`, `bias_`, `gradWeight_`, `gradBias_`, `inChannels`, `outChannels`, `groups`, `kernelSize`, `stride`, `dilation`, `padding`, `bias`, `nFeaturesIn_`. -/
-structure Conv2d where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe Conv2d Estimator := ⟨Conv2d.model⟩
+mojolearn_model Conv2d
 
 namespace Conv2d
 
@@ -50,9 +46,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("in_channels", p.inChannels), ("out_channels", p.outChannels), ("kernel_size", p.kernelSize), ("stride", p.stride), ("padding", p.padding), ("dilation", p.dilation), ("groups", p.groups), ("bias", p.bias), ("padding_mode", p.paddingMode), ("random_state", p.randomState), ("input_shape", p.inputShape), ("numeric_mode", p.numericMode), ("device", p.device)]
 
-/-- A new `Conv2d` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Conv2d := do
-  return ⟨← Runtime.construct "Conv2d" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new Conv2d "Conv2d"
 
 /-- Python's `Conv2d.forward`: the core runs it and returns its output. -/
 def forward (m : Conv2d) (x : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
@@ -144,11 +138,7 @@ end Conv2d
 /-- 1-D convolution layer, as PyTorch's nn.Conv1d.
 
 Make it with `Conv1d.new`. Methods: `forward`, `backward`, `transform`, `fit`, `setWeights`, `stateDict`, `parameters`, `namedParameters`, `loadStateDict`, `pinWeights`, `unpinWeights`. Fitted attributes: `weight_`, `weight1d_`, `bias_`, `gradWeight_`, `gradBias_`, `inChannels`, `outChannels`, `groups`, `kernelSize`, `stride`, `dilation`, `padding`, `bias`, `nFeaturesIn_`. -/
-structure Conv1d where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe Conv1d Estimator := ⟨Conv1d.model⟩
+mojolearn_model Conv1d
 
 namespace Conv1d
 
@@ -185,9 +175,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("in_channels", p.inChannels), ("out_channels", p.outChannels), ("kernel_size", p.kernelSize), ("stride", p.stride), ("padding", p.padding), ("dilation", p.dilation), ("groups", p.groups), ("bias", p.bias), ("padding_mode", p.paddingMode), ("random_state", p.randomState), ("input_shape", p.inputShape), ("numeric_mode", p.numericMode), ("device", p.device)]
 
-/-- A new `Conv1d` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Conv1d := do
-  return ⟨← Runtime.construct "Conv1d" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new Conv1d "Conv1d"
 
 /-- Python's `Conv1d.forward`: the core runs it and returns its output. -/
 def forward (m : Conv1d) (x : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
@@ -282,11 +270,7 @@ end Conv1d
 /-- 2-D max pooling layer, as PyTorch's nn.MaxPool2d.
 
 Make it with `MaxPool2d.new`. Methods: `forward`, `backward`, `transform`, `fit`, `setIndices`. Fitted attributes: `indices_`, `kernelSize`, `stride`, `padding`, `dilation`. -/
-structure MaxPool2d where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe MaxPool2d Estimator := ⟨MaxPool2d.model⟩
+mojolearn_model MaxPool2d
 
 namespace MaxPool2d
 
@@ -315,9 +299,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("kernel_size", p.kernelSize), ("stride", p.stride), ("padding", p.padding), ("dilation", p.dilation), ("ceil_mode", p.ceilMode), ("count_include_pad", p.countIncludePad), ("input_shape", p.inputShape), ("numeric_mode", p.numericMode), ("device", p.device)]
 
-/-- A new `MaxPool2d` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO MaxPool2d := do
-  return ⟨← Runtime.construct "MaxPool2d" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new MaxPool2d "MaxPool2d"
 
 /-- Python's `MaxPool2d.forward`: the core runs it and returns its output. -/
 def forward (m : MaxPool2d) (x : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
@@ -361,11 +343,7 @@ end MaxPool2d
 /-- 2-D average pooling layer, as PyTorch's nn.AvgPool2d.
 
 Make it with `AvgPool2d.new`. Methods: `forward`, `backward`, `transform`, `fit`. Fitted attributes: `kernelSize`, `stride`, `padding`, `dilation`. -/
-structure AvgPool2d where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe AvgPool2d Estimator := ⟨AvgPool2d.model⟩
+mojolearn_model AvgPool2d
 
 namespace AvgPool2d
 
@@ -394,9 +372,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("kernel_size", p.kernelSize), ("stride", p.stride), ("padding", p.padding), ("ceil_mode", p.ceilMode), ("count_include_pad", p.countIncludePad), ("divisor_override", p.divisorOverride), ("input_shape", p.inputShape), ("numeric_mode", p.numericMode), ("device", p.device)]
 
-/-- A new `AvgPool2d` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO AvgPool2d := do
-  return ⟨← Runtime.construct "AvgPool2d" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new AvgPool2d "AvgPool2d"
 
 /-- Python's `AvgPool2d.forward`: the core runs it and returns its output. -/
 def forward (m : AvgPool2d) (x : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
@@ -433,11 +409,7 @@ end AvgPool2d
 /-- 1-D max pooling layer, as PyTorch's nn.MaxPool1d.
 
 Make it with `MaxPool1d.new`. Methods: `forward`, `backward`, `transform`, `fit`, `setIndices`. Fitted attributes: `indices_`, `kernelSize`, `stride`, `padding`, `dilation`. -/
-structure MaxPool1d where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe MaxPool1d Estimator := ⟨MaxPool1d.model⟩
+mojolearn_model MaxPool1d
 
 namespace MaxPool1d
 
@@ -464,9 +436,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("kernel_size", p.kernelSize), ("stride", p.stride), ("padding", p.padding), ("dilation", p.dilation), ("ceil_mode", p.ceilMode), ("input_shape", p.inputShape), ("numeric_mode", p.numericMode), ("device", p.device)]
 
-/-- A new `MaxPool1d` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO MaxPool1d := do
-  return ⟨← Runtime.construct "MaxPool1d" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new MaxPool1d "MaxPool1d"
 
 /-- Python's `MaxPool1d.forward`: the core runs it and returns its output. -/
 def forward (m : MaxPool1d) (x : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
@@ -510,11 +480,7 @@ end MaxPool1d
 /-- 1-D average pooling layer, as PyTorch's nn.AvgPool1d.
 
 Make it with `AvgPool1d.new`. Methods: `forward`, `backward`, `transform`, `fit`. Fitted attributes: `kernelSize`, `stride`, `padding`, `dilation`. -/
-structure AvgPool1d where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe AvgPool1d Estimator := ⟨AvgPool1d.model⟩
+mojolearn_model AvgPool1d
 
 namespace AvgPool1d
 
@@ -541,9 +507,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("kernel_size", p.kernelSize), ("stride", p.stride), ("padding", p.padding), ("ceil_mode", p.ceilMode), ("count_include_pad", p.countIncludePad), ("input_shape", p.inputShape), ("numeric_mode", p.numericMode), ("device", p.device)]
 
-/-- A new `AvgPool1d` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO AvgPool1d := do
-  return ⟨← Runtime.construct "AvgPool1d" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new AvgPool1d "AvgPool1d"
 
 /-- Python's `AvgPool1d.forward`: the core runs it and returns its output. -/
 def forward (m : AvgPool1d) (x : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
@@ -580,11 +544,7 @@ end AvgPool1d
 /-- Batch normalization layer, as PyTorch's nn.BatchNorm2d.
 
 Make it with `BatchNorm2d.new`. Methods: `train`, `eval`, `forward`, `backward`, `transform`, `fit`, `stateDict`, `parameters`, `namedParameters`, `loadStateDict`. Fitted attributes: `weight_`, `bias_`, `runningMean_`, `runningVar_`, `gradWeight_`, `gradBias_`, `numFeatures`, `numBatchesTracked_`, `training`. -/
-structure BatchNorm2d where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe BatchNorm2d Estimator := ⟨BatchNorm2d.model⟩
+mojolearn_model BatchNorm2d
 
 namespace BatchNorm2d
 
@@ -611,9 +571,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("num_features", p.numFeatures), ("eps", p.eps), ("momentum", p.momentum), ("affine", p.affine), ("track_running_stats", p.trackRunningStats), ("input_shape", p.inputShape), ("numeric_mode", p.numericMode), ("device", p.device)]
 
-/-- A new `BatchNorm2d` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO BatchNorm2d := do
-  return ⟨← Runtime.construct "BatchNorm2d" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new BatchNorm2d "BatchNorm2d"
 
 /-- Python's `BatchNorm2d.train`: the core runs it and returns its output. -/
 def train (m : BatchNorm2d) (mode : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
@@ -689,11 +647,7 @@ end BatchNorm2d
 /-- Batch normalization layer, as PyTorch's nn.BatchNorm1d.
 
 Make it with `BatchNorm1d.new`. Methods: `train`, `eval`, `forward`, `backward`, `transform`, `fit`, `stateDict`, `parameters`, `namedParameters`, `loadStateDict`. Fitted attributes: `weight_`, `bias_`, `runningMean_`, `runningVar_`, `gradWeight_`, `gradBias_`, `numFeatures`, `numBatchesTracked_`, `training`. -/
-structure BatchNorm1d where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe BatchNorm1d Estimator := ⟨BatchNorm1d.model⟩
+mojolearn_model BatchNorm1d
 
 namespace BatchNorm1d
 
@@ -720,9 +674,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("num_features", p.numFeatures), ("eps", p.eps), ("momentum", p.momentum), ("affine", p.affine), ("track_running_stats", p.trackRunningStats), ("input_shape", p.inputShape), ("numeric_mode", p.numericMode), ("device", p.device)]
 
-/-- A new `BatchNorm1d` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO BatchNorm1d := do
-  return ⟨← Runtime.construct "BatchNorm1d" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new BatchNorm1d "BatchNorm1d"
 
 /-- Python's `BatchNorm1d.train`: the core runs it and returns its output. -/
 def train (m : BatchNorm1d) (mode : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
@@ -798,11 +750,7 @@ end BatchNorm1d
 /-- Channel dropout layer, as PyTorch's nn.Dropout2d.
 
 Make it with `Dropout2d.new`. Methods: `train`, `eval`, `forward`, `backward`, `transform`, `fit`. Fitted attributes: `mask_`, `p`, `calls_`, `training`. -/
-structure Dropout2d where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe Dropout2d Estimator := ⟨Dropout2d.model⟩
+mojolearn_model Dropout2d
 
 namespace Dropout2d
 
@@ -823,9 +771,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("p", p.p), ("random_state", p.randomState), ("input_shape", p.inputShape), ("numeric_mode", p.numericMode), ("device", p.device)]
 
-/-- A new `Dropout2d` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Dropout2d := do
-  return ⟨← Runtime.construct "Dropout2d" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new Dropout2d "Dropout2d"
 
 /-- Python's `Dropout2d.train`: the core runs it and returns its output. -/
 def train (m : Dropout2d) (mode : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
@@ -870,11 +816,7 @@ end Dropout2d
 /-- Adaptive average pooling layer, as PyTorch's nn.AdaptiveAvgPool2d.
 
 Make it with `AdaptiveAvgPool2d.new`. Methods: `forward`, `backward`, `transform`, `fit`. Fitted attributes: `indices_`. -/
-structure AdaptiveAvgPool2d where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe AdaptiveAvgPool2d Estimator := ⟨AdaptiveAvgPool2d.model⟩
+mojolearn_model AdaptiveAvgPool2d
 
 namespace AdaptiveAvgPool2d
 
@@ -893,9 +835,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("output_size", p.outputSize), ("input_shape", p.inputShape), ("numeric_mode", p.numericMode), ("device", p.device)]
 
-/-- A new `AdaptiveAvgPool2d` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO AdaptiveAvgPool2d := do
-  return ⟨← Runtime.construct "AdaptiveAvgPool2d" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new AdaptiveAvgPool2d "AdaptiveAvgPool2d"
 
 /-- Python's `AdaptiveAvgPool2d.forward`: the core runs it and returns its output. -/
 def forward (m : AdaptiveAvgPool2d) (x : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
@@ -923,11 +863,7 @@ end AdaptiveAvgPool2d
 /-- Adaptive max pooling layer, as PyTorch's nn.AdaptiveMaxPool2d.
 
 Make it with `AdaptiveMaxPool2d.new`. Methods: `forward`, `backward`, `transform`, `fit`, `setIndices`. Fitted attributes: `indices_`. -/
-structure AdaptiveMaxPool2d where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe AdaptiveMaxPool2d Estimator := ⟨AdaptiveMaxPool2d.model⟩
+mojolearn_model AdaptiveMaxPool2d
 
 namespace AdaptiveMaxPool2d
 
@@ -946,9 +882,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("output_size", p.outputSize), ("input_shape", p.inputShape), ("numeric_mode", p.numericMode), ("device", p.device)]
 
-/-- A new `AdaptiveMaxPool2d` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO AdaptiveMaxPool2d := do
-  return ⟨← Runtime.construct "AdaptiveMaxPool2d" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new AdaptiveMaxPool2d "AdaptiveMaxPool2d"
 
 /-- Python's `AdaptiveMaxPool2d.forward`: the core runs it and returns its output. -/
 def forward (m : AdaptiveMaxPool2d) (x : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
@@ -980,11 +914,7 @@ end AdaptiveMaxPool2d
 /-- ResNet basic block, as torchvision's models.resnet.BasicBlock.
 
 Make it with `BasicBlock.new`. Methods: `train`, `eval`, `forward`, `backward`, `parameters`, `namedParameters`, `stateDict`, `loadStateDict`, `transform`, `fit`. Fitted attributes: `inplanes`, `planes`, `training`, `conv1Weight_`, `bn1Weight_`, `bn1Bias_`, `bn1RunningMean_`, `bn1RunningVar_`, `conv2Weight_`, `bn2Weight_`, `bn2Bias_`, `bn2RunningMean_`, `bn2RunningVar_`, `downsample0Weight_`, `downsample1Weight_`, `downsample1Bias_`, `downsample1RunningMean_`, `downsample1RunningVar_`. -/
-structure BasicBlock where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe BasicBlock Estimator := ⟨BasicBlock.model⟩
+mojolearn_model BasicBlock
 
 namespace BasicBlock
 
@@ -1011,9 +941,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("inplanes", p.inplanes), ("planes", p.planes), ("stride", p.stride), ("downsample", p.downsample), ("random_state", p.randomState), ("input_shape", p.inputShape), ("numeric_mode", p.numericMode), ("device", p.device)]
 
-/-- A new `BasicBlock` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO BasicBlock := do
-  return ⟨← Runtime.construct "BasicBlock" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new BasicBlock "BasicBlock"
 
 /-- Python's `BasicBlock.train`: the core runs it and returns its output. -/
 def train (m : BasicBlock) (mode : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
@@ -1116,11 +1044,7 @@ end BasicBlock
 /-- Seeded random stream for neural-network initialization and dropout: every value is a function of (seed, stream id, element index) only, so the same call at the same counter gives the same bits on every device.
 
 Make it with `Generator.new`. Methods: `uniform`, `normal`, `kaimingUniform`, `xavierUniform`, `kaimingNormal`, `xavierNormal`, `dropout`, `dropoutBackward`, `dropoutTensor`, `dropoutBackwardTensor`, `stateDict`, `loadStateDict`, `nextStream`. Fitted attributes: `counter_`, `seed_`. -/
-structure Generator where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe Generator Estimator := ⟨Generator.model⟩
+mojolearn_model Generator
 
 namespace Generator
 
@@ -1137,9 +1061,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("seed", p.seed), ("numeric_mode", p.numericMode), ("device", p.device)]
 
-/-- A new `Generator` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Generator := do
-  return ⟨← Runtime.construct "Generator" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new Generator "Generator"
 
 /-- Python's `Generator.uniform`: the core runs it and returns its output. -/
 def uniform (m : Generator) (shape : Arg := .unset) (low : Arg := .unset) (high : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
@@ -1206,11 +1128,7 @@ end Generator
 /-- Graph convolution layer, as PyTorch Geometric's GCNConv: out = D^-1/2 (A + I) D^-1/2 X W^T + b.
 
 Make it with `GCNConv.new`. Methods: `forward`, `backward`, `stateDict`, `parameters`, `namedParameters`, `loadStateDict`, `setCached`. Fitted attributes: `weight_`, `bias_`, `gradWeight_`, `gradBias_`, `inChannels`, `outChannels`, `cached`. -/
-structure GCNConv where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe GCNConv Estimator := ⟨GCNConv.model⟩
+mojolearn_model GCNConv
 
 namespace GCNConv
 
@@ -1241,9 +1159,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("in_channels", p.inChannels), ("out_channels", p.outChannels), ("improved", p.improved), ("add_self_loops", p.addSelfLoops), ("normalize", p.normalize), ("bias", p.bias), ("random_state", p.randomState), ("numeric_mode", p.numericMode), ("cached", p.cached), ("device", p.device)]
 
-/-- A new `GCNConv` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO GCNConv := do
-  return ⟨← Runtime.construct "GCNConv" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new GCNConv "GCNConv"
 
 /-- Python's `GCNConv.forward`: the core runs it and returns its output. -/
 def forward (m : GCNConv) (x : NDArray) (edgeIndex : NDArray) (edgeWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value := do
@@ -1301,11 +1217,7 @@ end GCNConv
 /-- GraphSAGE layer, as PyTorch Geometric's SAGEConv: out = lin_l(aggr_j x_j) + lin_r(x_i).
 
 Make it with `SAGEConv.new`. Methods: `forward`, `backward`, `stateDict`, `parameters`, `namedParameters`, `loadStateDict`, `setCached`. Fitted attributes: `linLWeight_`, `linLBias_`, `linLGradWeight_`, `linLGradBias_`, `weightR_`, `gradWeightR_`, `linWeight_`, `linBias_`, `linGradWeight_`, `linGradBias_`, `inChannels`, `outChannels`, `cached`. -/
-structure SAGEConv where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe SAGEConv Estimator := ⟨SAGEConv.model⟩
+mojolearn_model SAGEConv
 
 namespace SAGEConv
 
@@ -1338,9 +1250,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("in_channels", p.inChannels), ("out_channels", p.outChannels), ("aggr", p.aggr), ("normalize", p.normalize), ("root_weight", p.rootWeight), ("bias", p.bias), ("project", p.project), ("random_state", p.randomState), ("numeric_mode", p.numericMode), ("cached", p.cached), ("device", p.device)]
 
-/-- A new `SAGEConv` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO SAGEConv := do
-  return ⟨← Runtime.construct "SAGEConv" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new SAGEConv "SAGEConv"
 
 /-- Python's `SAGEConv.forward`: the core runs it and returns its output. -/
 def forward (m : SAGEConv) (x : NDArray) (edgeIndex : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
@@ -1416,11 +1326,7 @@ end SAGEConv
 /-- Sparse mixture-of-experts feed-forward block, as Mixtral's MixtralSparseMoeBlock.
 
 Make it with `MoEBlock.new`. Methods: `forward`, `backward`, `loadStateDict`, `setWeights`, `toDevice`. Fitted attributes: `router`, `gateUpProj`, `downProj`, `routerLogits_`, `selectedExperts_`, `routingWeights_`, `routerGrad_`, `gateUpProjGrad_`, `downProjGrad_`, `D`, `F`, `E`, `k`. -/
-structure MoEBlock where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe MoEBlock Estimator := ⟨MoEBlock.model⟩
+mojolearn_model MoEBlock
 
 namespace MoEBlock
 
@@ -1449,9 +1355,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("hidden_size", p.hiddenSize), ("intermediate_size", p.intermediateSize), ("num_experts", p.numExperts), ("top_k", p.topK), ("norm_topk_prob", p.normTopkProb), ("hidden_act", p.hiddenAct), ("random_state", p.randomState), ("numeric_mode", p.numericMode), ("device", p.device)]
 
-/-- A new `MoEBlock` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO MoEBlock := do
-  return ⟨← Runtime.construct "MoEBlock" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new MoEBlock "MoEBlock"
 
 /-- Python's `MoEBlock.forward`: the core runs it and returns its output. -/
 def forward (m : MoEBlock) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
@@ -1519,11 +1423,7 @@ end MoEBlock
 /-- Embedding table with a reproducible gather and dense gradient, as torch.nn.Embedding.
 
 Make it with `Embedding.new`. Methods: `forward`, `backward`, `setWeights`, `toDevice`. Fitted attributes: `weight`, `numEmbeddings`, `embeddingDim`, `paddingIdx`. -/
-structure Embedding where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe Embedding Estimator := ⟨Embedding.model⟩
+mojolearn_model Embedding
 
 namespace Embedding
 
@@ -1556,9 +1456,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("num_embeddings", p.numEmbeddings), ("embedding_dim", p.embeddingDim), ("padding_idx", p.paddingIdx), ("max_norm", p.maxNorm), ("norm_type", p.normType), ("scale_grad_by_freq", p.scaleGradByFreq), ("sparse", p.sparse), ("weight", p.weight), ("plan", p.plan), ("numeric_mode", p.numericMode), ("device", p.device)]
 
-/-- A new `Embedding` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Embedding := do
-  return ⟨← Runtime.construct "Embedding" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new Embedding "Embedding"
 
 /-- Python's `Embedding.forward`: the core runs it and returns its output. -/
 def forward (m : Embedding) (ids : NDArray) (device : Arg := .unset) (session : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
@@ -1597,11 +1495,7 @@ end Embedding
 /-- A 3-D convolution layer for Sequential.add, as PyTorch's nn.Conv3d.
 
 Make it with `Conv3d.new`. -/
-structure Conv3d where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe Conv3d Estimator := ⟨Conv3d.model⟩
+mojolearn_model Conv3d
 
 namespace Conv3d
 
@@ -1630,9 +1524,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("in_channels", p.inChannels), ("out_channels", p.outChannels), ("kernel_size", p.kernelSize), ("stride", p.stride), ("padding", p.padding), ("dilation", p.dilation), ("groups", p.groups), ("bias", p.bias), ("padding_mode", p.paddingMode)]
 
-/-- A new `Conv3d` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Conv3d := do
-  return ⟨← Runtime.construct "Conv3d" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new Conv3d "Conv3d"
 
 mojolearn_common Conv3d "Conv3d"
 
@@ -1641,11 +1533,7 @@ end Conv3d
 /-- A transposed 2-D convolution layer for Sequential.add, as PyTorch's nn.ConvTranspose2d.
 
 Make it with `ConvTranspose2d.new`. -/
-structure ConvTranspose2d where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe ConvTranspose2d Estimator := ⟨ConvTranspose2d.model⟩
+mojolearn_model ConvTranspose2d
 
 namespace ConvTranspose2d
 
@@ -1676,9 +1564,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("in_channels", p.inChannels), ("out_channels", p.outChannels), ("kernel_size", p.kernelSize), ("stride", p.stride), ("padding", p.padding), ("output_padding", p.outputPadding), ("groups", p.groups), ("bias", p.bias), ("dilation", p.dilation), ("padding_mode", p.paddingMode)]
 
-/-- A new `ConvTranspose2d` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO ConvTranspose2d := do
-  return ⟨← Runtime.construct "ConvTranspose2d" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new ConvTranspose2d "ConvTranspose2d"
 
 mojolearn_common ConvTranspose2d "ConvTranspose2d"
 
@@ -1687,11 +1573,7 @@ end ConvTranspose2d
 /-- A transposed 3-D convolution layer for Sequential.add, as PyTorch's nn.ConvTranspose3d.
 
 Make it with `ConvTranspose3d.new`. -/
-structure ConvTranspose3d where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe ConvTranspose3d Estimator := ⟨ConvTranspose3d.model⟩
+mojolearn_model ConvTranspose3d
 
 namespace ConvTranspose3d
 
@@ -1722,9 +1604,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("in_channels", p.inChannels), ("out_channels", p.outChannels), ("kernel_size", p.kernelSize), ("stride", p.stride), ("padding", p.padding), ("output_padding", p.outputPadding), ("groups", p.groups), ("bias", p.bias), ("dilation", p.dilation), ("padding_mode", p.paddingMode)]
 
-/-- A new `ConvTranspose3d` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO ConvTranspose3d := do
-  return ⟨← Runtime.construct "ConvTranspose3d" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new ConvTranspose3d "ConvTranspose3d"
 
 mojolearn_common ConvTranspose3d "ConvTranspose3d"
 
@@ -1733,11 +1613,7 @@ end ConvTranspose3d
 /-- An upsampling layer for Sequential.add, as PyTorch's nn.Upsample.
 
 Make it with `Upsample.new`. -/
-structure Upsample where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe Upsample Estimator := ⟨Upsample.model⟩
+mojolearn_model Upsample
 
 namespace Upsample
 
@@ -1758,9 +1634,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("size", p.size), ("scale_factor", p.scaleFactor), ("mode", p.mode), ("align_corners", p.alignCorners), ("recompute_scale_factor", p.recomputeScaleFactor)]
 
-/-- A new `Upsample` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Upsample := do
-  return ⟨← Runtime.construct "Upsample" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new Upsample "Upsample"
 
 mojolearn_common Upsample "Upsample"
 
@@ -1769,11 +1643,7 @@ end Upsample
 /-- FourCastNet's adaptive Fourier neural operator block for Sequential.add.
 
 Make it with `AFNO2D.new`. -/
-structure AFNO2D where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe AFNO2D Estimator := ⟨AFNO2D.model⟩
+mojolearn_model AFNO2D
 
 namespace AFNO2D
 
@@ -1794,9 +1664,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("hidden_size", p.hiddenSize), ("num_blocks", p.numBlocks), ("sparsity_threshold", p.sparsityThreshold), ("hard_thresholding_fraction", p.hardThresholdingFraction), ("hidden_size_factor", p.hiddenSizeFactor)]
 
-/-- A new `AFNO2D` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO AFNO2D := do
-  return ⟨← Runtime.construct "AFNO2D" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new AFNO2D "AFNO2D"
 
 mojolearn_common AFNO2D "AFNO2D"
 
@@ -1805,11 +1673,7 @@ end AFNO2D
 /-- Layer normalization layer, as torch.nn.LayerNorm.
 
 Make it with `LayerNorm.new`. Methods: `forward`, `call`, `backward`, `toDevice`. Fitted attributes: `weight`, `bias`, `weightGrad`, `biasGrad`, `eps`. -/
-structure LayerNorm where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe LayerNorm Estimator := ⟨LayerNorm.model⟩
+mojolearn_model LayerNorm
 
 namespace LayerNorm
 
@@ -1832,9 +1696,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("normalized_shape", p.normalizedShape), ("eps", p.eps), ("elementwise_affine", p.elementwiseAffine), ("bias", p.bias), ("numeric_mode", p.numericMode), ("device", p.device)]
 
-/-- A new `LayerNorm` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO LayerNorm := do
-  return ⟨← Runtime.construct "LayerNorm" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new LayerNorm "LayerNorm"
 
 /-- Python's `LayerNorm.forward`: the core runs it and returns its output. -/
 def forward (m : LayerNorm) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
@@ -1874,11 +1736,7 @@ end LayerNorm
 /-- Stochastic gradient descent, as torch.optim.SGD, over float32 arrays updated in place; momentum, dampening, Nesterov momentum and coupled weight decay.
 
 Make it with `SGD.new`. Methods: `step`, `stepAccumulated`, `zeroGrad`, `stateDict`, `loadStateDict`, `paramsResidentAvailable`, `paramsToDevice`, `paramsToHost`, `gradsToDevice`, `gradsToHost`, `stepDevice`, `setLr`, `setLrSchedule`, `setT`, `setExpAvg`, `setExpAvgSq`, `paramDevice`, `stepAllReduce`, `join`, `leave`. Fitted attributes: `t`, `lr`, `lr_`, `totalNorm_`, `clipCoef_`, `packed_`, `stepState_`, `resident_`, `nTotal`, `expAvg`, `expAvgSq`, `bufInitialized`, `lrSchedule`, `momentum`, `dampening`, `weightDecay`, `nesterov`, `maximize`, `accumulationSteps`, `numericMode`, `device`. -/
-structure SGD where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe SGD Estimator := ⟨SGD.model⟩
+mojolearn_model SGD
 
 namespace SGD
 
@@ -2074,11 +1932,7 @@ end SGD
 /-- Adam, as torch.optim.Adam, over float32 arrays updated in place; coupled weight decay; bias corrections in float32.
 
 Make it with `Adam.new`. Methods: `step`, `stepAccumulated`, `zeroGrad`, `stateDict`, `loadStateDict`, `paramsResidentAvailable`, `paramsToDevice`, `paramsToHost`, `gradsToDevice`, `gradsToHost`, `stepDevice`, `setLr`, `setLrSchedule`, `setT`, `setExpAvg`, `setExpAvgSq`, `paramDevice`, `stepAllReduce`, `join`, `leave`. Fitted attributes: `t`, `lr`, `lr_`, `totalNorm_`, `clipCoef_`, `packed_`, `stepState_`, `resident_`, `nTotal`, `expAvg`, `expAvgSq`, `bufInitialized`, `lrSchedule`, `betas`, `eps`, `weightDecay`, `maximize`, `accumulationSteps`, `numericMode`, `device`. -/
-structure Adam where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe Adam Estimator := ⟨Adam.model⟩
+mojolearn_model Adam
 
 namespace Adam
 
@@ -2269,11 +2123,7 @@ end Adam
 /-- AdamW, as torch.optim.AdamW: Adam with decoupled weight decay (default 0.01, torch's).
 
 Make it with `AdamW.new`. Methods: `step`, `stepAccumulated`, `zeroGrad`, `stateDict`, `loadStateDict`, `paramsResidentAvailable`, `paramsToDevice`, `paramsToHost`, `gradsToDevice`, `gradsToHost`, `stepDevice`, `setLr`, `setLrSchedule`, `setT`, `setExpAvg`, `setExpAvgSq`, `paramDevice`, `stepAllReduce`, `join`, `leave`. Fitted attributes: `t`, `lr`, `lr_`, `totalNorm_`, `clipCoef_`, `packed_`, `stepState_`, `resident_`, `nTotal`, `expAvg`, `expAvgSq`, `bufInitialized`, `lrSchedule`, `betas`, `eps`, `weightDecay`, `maximize`, `accumulationSteps`, `numericMode`, `device`. -/
-structure AdamW where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe AdamW Estimator := ⟨AdamW.model⟩
+mojolearn_model AdamW
 
 namespace AdamW
 
@@ -2464,11 +2314,7 @@ end AdamW
 /-- RMSprop, as torch.optim.RMSprop, over float32 arrays updated in place.
 
 Make it with `RMSprop.new`. Methods: `step`, `stateDict`, `loadStateDict`, `setLr`, `setLrSchedule`, `setT`, `setState`, `stepAllReduce`, `join`, `leave`. Fitted attributes: `t`, `lr`, `stepState_`, `resident_`, `squareAvg`, `state`, `lrSchedule`, `nTotal`. -/
-structure RMSprop where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe RMSprop Estimator := ⟨RMSprop.model⟩
+mojolearn_model RMSprop
 
 namespace RMSprop
 
@@ -2575,11 +2421,7 @@ end RMSprop
 /-- Adagrad, as torch.optim.Adagrad, over float32 arrays updated in place.
 
 Make it with `Adagrad.new`. Methods: `step`, `stateDict`, `loadStateDict`, `setLr`, `setLrSchedule`, `setT`, `setState`, `stepAllReduce`, `join`, `leave`. Fitted attributes: `t`, `lr`, `stepState_`, `resident_`, `sum`, `state`, `lrSchedule`. -/
-structure Adagrad where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe Adagrad Estimator := ⟨Adagrad.model⟩
+mojolearn_model Adagrad
 
 namespace Adagrad
 
@@ -2681,11 +2523,7 @@ end Adagrad
 /-- Lion (Chen et al., 2023), the lion-pytorch update, over float32 arrays updated in place.
 
 Make it with `Lion.new`. Methods: `step`, `stateDict`, `loadStateDict`, `setLr`, `setLrSchedule`, `setT`, `setState`, `stepAllReduce`, `join`, `leave`. Fitted attributes: `t`, `lr`, `stepState_`, `resident_`, `expAvg`, `state`, `lrSchedule`. -/
-structure Lion where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe Lion Estimator := ⟨Lion.model⟩
+mojolearn_model Lion
 
 namespace Lion
 
@@ -2783,11 +2621,7 @@ end Lion
 /-- Adafactor, as torch.optim.Adafactor: a relative step, a factored second moment for matrices, the update clipped by its RMS over d.
 
 Make it with `Adafactor.new`. Methods: `step`, `setLr`, `setLrSchedule`, `setT`, `stateDict`, `stepAllReduce`, `join`, `leave`. Fitted attributes: `t`, `lr`, `stepState_`, `resident_`, `state`, `lrSchedule`. -/
-structure Adafactor where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe Adafactor Estimator := ⟨Adafactor.model⟩
+mojolearn_model Adafactor
 
 namespace Adafactor
 
@@ -2880,11 +2714,7 @@ end Adafactor
 /-- LAMB (You et al. 2019), as timm's Lamb, over float32 arrays updated in place.
 
 Make it with `LAMB.new`. Methods: `step`, `stateDict`, `loadStateDict`, `setLr`, `setLrSchedule`, `setT`, `setFlags`, `setState`, `stepAllReduce`, `join`, `leave`. Fitted attributes: `t`, `lr`, `stepState_`, `resident_`, `flags`, `state`, `lrSchedule`. -/
-structure LAMB where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe LAMB Estimator := ⟨LAMB.model⟩
+mojolearn_model LAMB
 
 namespace LAMB
 
@@ -2998,11 +2828,7 @@ end LAMB
 /-- Adamax, as torch.optim.Adamax, over float32 arrays updated in place.
 
 Make it with `Adamax.new`. Methods: `step`, `stateDict`, `loadStateDict`, `setLr`, `setLrSchedule`, `setT`, `setState`, `stepAllReduce`, `join`, `leave`. Fitted attributes: `t`, `lr`, `stepState_`, `resident_`, `state`, `lrSchedule`. -/
-structure Adamax where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe Adamax Estimator := ⟨Adamax.model⟩
+mojolearn_model Adamax
 
 namespace Adamax
 
@@ -3099,11 +2925,7 @@ end Adamax
 /-- NAdam, as torch.optim.NAdam, over float32 arrays updated in place.
 
 Make it with `NAdam.new`. Methods: `step`, `stateDict`, `loadStateDict`, `setLr`, `setLrSchedule`, `setT`, `setState`, `stepAllReduce`, `join`, `leave`. Fitted attributes: `t`, `lr`, `stepState_`, `resident_`, `state`, `lrSchedule`. -/
-structure NAdam where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe NAdam Estimator := ⟨NAdam.model⟩
+mojolearn_model NAdam
 
 namespace NAdam
 
@@ -3204,11 +3026,7 @@ end NAdam
 /-- Loss scaling for mixed-precision training, as torch.amp.GradScaler: scale the loss before the backward, unscale the gradients, skip an optimizer step whose gradients hold inf or NaN, and grow or back off the scale.
 
 Make it with `GradScaler.new`. Methods: `scale`, `unscale_`, `step`, `update`, `getScale`, `getGrowthFactor`, `getBackoffFactor`, `getGrowthInterval`, `isEnabled`, `setGrowthFactor`, `setBackoffFactor`, `setGrowthInterval`, `stateDict`, `loadStateDict`. Fitted attributes: `_scale`, `_growthFactor`, `_backoffFactor`, `_growthInterval`, `_growthTracker`, `_enabled`. -/
-structure GradScaler where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe GradScaler Estimator := ⟨GradScaler.model⟩
+mojolearn_model GradScaler
 
 namespace GradScaler
 
@@ -3233,9 +3051,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("device", p.device), ("init_scale", p.initScale), ("growth_factor", p.growthFactor), ("backoff_factor", p.backoffFactor), ("growth_interval", p.growthInterval), ("enabled", p.enabled), ("numeric_mode", p.numericMode)]
 
-/-- A new `GradScaler` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO GradScaler := do
-  return ⟨← Runtime.construct "GradScaler" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new GradScaler "GradScaler"
 
 /-- Python's `GradScaler.scale`: the core runs it and returns its output. -/
 def scale (m : GradScaler) (outputs : Array NDArray := #[]) (kwargs : Kwargs := #[]) : IO Value := do
@@ -3319,11 +3135,7 @@ end GradScaler
 /-- One parameter group's settings, as a torch.optim param_groups dict: which parameters ('params': arrays for an optimizer, tensor ids for a Session, names for Sequential; or 'layers' for Sequential) and the options it overrides.
 
 Make it with `ParamGroup.new`. -/
-structure ParamGroup where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe ParamGroup Estimator := ⟨ParamGroup.model⟩
+mojolearn_model ParamGroup
 
 namespace ParamGroup
 
@@ -3364,9 +3176,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("params", p.params), ("layers", p.layers), ("lr", p.lr), ("weight_decay", p.weightDecay), ("momentum", p.momentum), ("dampening", p.dampening), ("nesterov", p.nesterov), ("betas", p.betas), ("beta1", p.beta1), ("beta2", p.beta2), ("eps", p.eps), ("alpha", p.alpha), ("centered", p.centered), ("lr_decay", p.lrDecay), ("initial_accumulator_value", p.initialAccumulatorValue)]
 
-/-- A new `ParamGroup` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO ParamGroup := do
-  return ⟨← Runtime.construct "ParamGroup" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new ParamGroup "ParamGroup"
 
 mojolearn_common ParamGroup "ParamGroup"
 
@@ -3375,11 +3185,7 @@ end ParamGroup
 /-- The learning rate base_lr * gamma ** ((t - 1) // step_size) of one-based step t, as torch.optim.lr_scheduler.StepLR, as the float32 nearest the exact value.
 
 Make it with `StepLR.new`. Methods: `lrAt`, `lrValues`, `bitsAt`, `lrs`. Fitted attributes: `baseLr`, `stepSize`, `gamma`, `device`. -/
-structure StepLR where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe StepLR Estimator := ⟨StepLR.model⟩
+mojolearn_model StepLR
 
 namespace StepLR
 
@@ -3398,9 +3204,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("base_lr", p.baseLr), ("step_size", p.stepSize), ("gamma", p.gamma), ("device", p.device)]
 
-/-- A new `StepLR` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO StepLR := do
-  return ⟨← Runtime.construct "StepLR" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new StepLR "StepLR"
 
 /-- Python's `StepLR.lr_at`: the core runs it and returns its output. -/
 def lrAt (m : StepLR) (t : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
@@ -3437,11 +3241,7 @@ end StepLR
 /-- The learning rate base_lr * gamma ** (t - 1) of one-based step t, as torch.optim.lr_scheduler.ExponentialLR, as the float32 nearest the exact value.
 
 Make it with `ExponentialLR.new`. Methods: `lrAt`, `lrValues`, `bitsAt`, `lrs`. Fitted attributes: `baseLr`, `gamma`, `device`. -/
-structure ExponentialLR where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe ExponentialLR Estimator := ⟨ExponentialLR.model⟩
+mojolearn_model ExponentialLR
 
 namespace ExponentialLR
 
@@ -3458,9 +3258,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("base_lr", p.baseLr), ("gamma", p.gamma), ("device", p.device)]
 
-/-- A new `ExponentialLR` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO ExponentialLR := do
-  return ⟨← Runtime.construct "ExponentialLR" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new ExponentialLR "ExponentialLR"
 
 /-- Python's `ExponentialLR.lr_at`: the core runs it and returns its output. -/
 def lrAt (m : ExponentialLR) (t : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
@@ -3494,11 +3292,7 @@ end ExponentialLR
 /-- The one-cycle learning rate of one-based step t, as torch.optim.lr_scheduler.OneCycleLR, as the float32 nearest the exact value; a step past total_steps + 1 is refused.
 
 Make it with `OneCycleLR.new`. Methods: `lrAt`, `lrValues`, `bitsAt`, `lrs`. Fitted attributes: `maxLr`, `totalSteps`, `pctStart`, `annealStrategy`, `divFactor`, `finalDivFactor`, `threePhase`, `device`. -/
-structure OneCycleLR where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe OneCycleLR Estimator := ⟨OneCycleLR.model⟩
+mojolearn_model OneCycleLR
 
 namespace OneCycleLR
 
@@ -3525,9 +3319,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("max_lr", p.maxLr), ("total_steps", p.totalSteps), ("pct_start", p.pctStart), ("anneal_strategy", p.annealStrategy), ("div_factor", p.divFactor), ("final_div_factor", p.finalDivFactor), ("three_phase", p.threePhase), ("device", p.device)]
 
-/-- A new `OneCycleLR` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO OneCycleLR := do
-  return ⟨← Runtime.construct "OneCycleLR" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new OneCycleLR "OneCycleLR"
 
 /-- Python's `OneCycleLR.lr_at`: the core runs it and returns its output. -/
 def lrAt (m : OneCycleLR) (t : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
@@ -3576,11 +3368,7 @@ end OneCycleLR
 /-- peak_lr after a linear warmup from 0 over warmup_steps one-based steps, as the float32 nearest the exact value (total_steps and min_lr are accepted and not used).
 
 Make it with `ConstantLR.new`. Methods: `lrAt`, `lrValues`, `bitsAt`, `config`. Fitted attributes: `peakLr`, `warmupSteps`, `totalSteps`, `minLr`, `kind`, `device`. -/
-structure ConstantLR where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe ConstantLR Estimator := ⟨ConstantLR.model⟩
+mojolearn_model ConstantLR
 
 namespace ConstantLR
 
@@ -3601,9 +3389,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("peak_lr", p.peakLr), ("warmup_steps", p.warmupSteps), ("total_steps", p.totalSteps), ("min_lr", p.minLr), ("device", p.device)]
 
-/-- A new `ConstantLR` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO ConstantLR := do
-  return ⟨← Runtime.construct "ConstantLR" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new ConstantLR "ConstantLR"
 
 /-- Python's `ConstantLR.lr_at`: the core runs it and returns its output. -/
 def lrAt (m : ConstantLR) (t : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
@@ -3646,11 +3432,7 @@ end ConstantLR
 /-- A linear warmup to peak_lr over warmup_steps, then a linear decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t.
 
 Make it with `WarmupLinearLR.new`. Methods: `lrAt`, `lrValues`, `bitsAt`, `config`. Fitted attributes: `peakLr`, `warmupSteps`, `totalSteps`, `minLr`, `kind`, `device`. -/
-structure WarmupLinearLR where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe WarmupLinearLR Estimator := ⟨WarmupLinearLR.model⟩
+mojolearn_model WarmupLinearLR
 
 namespace WarmupLinearLR
 
@@ -3671,9 +3453,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("peak_lr", p.peakLr), ("warmup_steps", p.warmupSteps), ("total_steps", p.totalSteps), ("min_lr", p.minLr), ("device", p.device)]
 
-/-- A new `WarmupLinearLR` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO WarmupLinearLR := do
-  return ⟨← Runtime.construct "WarmupLinearLR" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new WarmupLinearLR "WarmupLinearLR"
 
 /-- Python's `WarmupLinearLR.lr_at`: the core runs it and returns its output. -/
 def lrAt (m : WarmupLinearLR) (t : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=

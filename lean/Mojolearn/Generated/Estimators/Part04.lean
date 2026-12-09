@@ -9,11 +9,7 @@ namespace Mojolearn
 /-- Logistic regression classifier, solved by a quasi-Newton method.
 
 Make it with `LogisticRegression.new`. Methods: `fit`, `decisionFunction`, `predict`, `predictProba`, `predictLogProba`, `score`. Fitted attributes: `coef_`, `intercept_`, `nIter_`, `objective_`, `retcode_`, `classes_`, `nFeaturesIn_`, `inputCopied_`. -/
-structure LogisticRegression where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe LogisticRegression Estimator := ⟨LogisticRegression.model⟩
+mojolearn_model LogisticRegression
 
 namespace LogisticRegression
 
@@ -46,9 +42,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("penalty", p.penalty), ("tol", p.tol), ("C", p.C), ("fit_intercept", p.fitIntercept), ("class_weight", p.classWeight), ("max_iter", p.maxIter), ("linesearch_max_iter", p.linesearchMaxIter), ("l1_ratio", p.l1Ratio), ("solver", p.solver), ("numeric_mode", p.numericMode), ("device", p.device)]
 
-/-- A new `LogisticRegression` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO LogisticRegression := do
-  return ⟨← Runtime.construct "LogisticRegression" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new LogisticRegression "LogisticRegression"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : LogisticRegression) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -107,11 +101,7 @@ end LogisticRegression
 /-- Linear regression on the squared or absolute loss, solved by a quasi-Newton method.
 
 Make it with `QNRegressor.new`. Methods: `fit`, `predict`, `score`. Fitted attributes: `coef_`, `intercept_`, `nIter_`, `objective_`, `retcode_`, `nFeaturesIn_`, `inputCopied_`. -/
-structure QNRegressor where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe QNRegressor Estimator := ⟨QNRegressor.model⟩
+mojolearn_model QNRegressor
 
 namespace QNRegressor
 
@@ -148,9 +138,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("loss", p.loss), ("fit_intercept", p.fitIntercept), ("l1_strength", p.l1Strength), ("l2_strength", p.l2Strength), ("max_iter", p.maxIter), ("tol", p.tol), ("delta", p.delta), ("linesearch_max_iter", p.linesearchMaxIter), ("lbfgs_memory", p.lbfgsMemory), ("warm_start", p.warmStart), ("penalty_normalized", p.penaltyNormalized), ("numeric_mode", p.numericMode), ("device", p.device)]
 
-/-- A new `QNRegressor` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO QNRegressor := do
-  return ⟨← Runtime.construct "QNRegressor" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new QNRegressor "QNRegressor"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : QNRegressor) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -192,11 +180,7 @@ end QNRegressor
 /-- Uniform Manifold Approximation and Projection (UMAP) embedding.
 
 Make it with `UMAP.new`. Methods: `fit`, `fitTransform`, `transform`, `getFeatureNamesOut`. Fitted attributes: `embedding_`, `_rawData`, `a_`, `b_`, `_nNeighbors`, `nFeaturesIn_`, `inputCopied_`, `graph_`. -/
-structure UMAP where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe UMAP Estimator := ⟨UMAP.model⟩
+mojolearn_model UMAP
 
 namespace UMAP
 
@@ -255,9 +239,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("n_neighbors", p.nNeighbors), ("n_components", p.nComponents), ("min_dist", p.minDist), ("spread", p.spread), ("n_epochs", p.nEpochs), ("random_state", p.randomState), ("set_op_mix_ratio", p.setOpMixRatio), ("local_connectivity", p.localConnectivity), ("metric", p.metric), ("init", p.init), ("learning_rate", p.learningRate), ("repulsion_strength", p.repulsionStrength), ("negative_sample_rate", p.negativeSampleRate), ("a", p.a), ("b", p.b), ("metric_kwds", p.metricKwds), ("target_n_neighbors", p.targetNNeighbors), ("target_metric", p.targetMetric), ("target_weight", p.targetWeight), ("densmap", p.densmap), ("output_metric", p.outputMetric), ("neighbors", p.neighbors), ("numeric_mode", p.numericMode), ("device", p.device)]
 
-/-- A new `UMAP` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO UMAP := do
-  return ⟨← Runtime.construct "UMAP" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new UMAP "UMAP"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : UMAP) (X : Option NDArray := Option.none) (y : Option NDArray := Option.none) (graph : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value := do
@@ -308,11 +290,7 @@ end UMAP
 /-- Generalized estimating equations for clustered and repeated-measures data (statsmodels' GEE with design matrices).
 
 Make it with `GEE.new`. Methods: `fit`, `confInt`, `covParams`, `predict`. Fitted attributes: `params`, `bse`, `tvalues`, `pvalues`, `covParamsDefault`, `covRobust`, `covNaive`, `covType`, `scale`, `depParams`, `fittedvalues`, `resid`, `converged`, `nIter`, `scoreNorm`, `nobs`, `nGroups`, `groups_`, `familyCode_`. -/
-structure GEE where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe GEE Estimator := ⟨GEE.model⟩
+mojolearn_model GEE
 
 namespace GEE
 
@@ -351,9 +329,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("endog", p.endog), ("exog", p.exog), ("groups", p.groups), ("time", p.time), ("family", p.family), ("cov_struct", p.covStruct), ("missing", p.missing), ("offset", p.offset), ("exposure", p.exposure), ("dep_data", p.depData), ("constraint", p.constraint), ("update_dep", p.updateDep), ("weights", p.weights), ("device", p.device)]
 
-/-- A new `GEE` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO GEE := do
-  return ⟨← Runtime.construct "GEE" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new GEE "GEE"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : GEE) (maxiter : Arg := .unset) (ctol : Arg := .unset) (startParams : Arg := .unset) (paramsNiter : Arg := .unset) (firstDepUpdate : Arg := .unset) (covType : Arg := .unset) (ddofScale : Arg := .unset) (scalingFactor : Arg := .unset) (scale : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -435,11 +411,7 @@ end GEE
 /-- Linear mixed model for grouped data: random intercepts and slopes per group (statsmodels' MixedLM with design matrices).
 
 Make it with `MixedLM.new`. Methods: `fit`, `confInt`, `covParams`, `predict`. Fitted attributes: `feParams`, `params`, `bseFe`, `bse`, `tvalues`, `pvalues`, `covParamsDefault`, `covRe`, `scale`, `randomEffects`, `groups_`, `fittedvalues`, `resid`, `llf`, `aic`, `bic`, `method`, `reml`, `converged`, `nIter`, `nEval`, `theta_`, `kFe`, `kRe`, `nobs`, `nGroups`, `familyCode_`. -/
-structure MixedLM where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe MixedLM Estimator := ⟨MixedLM.model⟩
+mojolearn_model MixedLM
 
 namespace MixedLM
 
@@ -466,9 +438,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("endog", p.endog), ("exog", p.exog), ("groups", p.groups), ("exog_re", p.exogRe), ("exog_vc", p.exogVc), ("use_sqrt", p.useSqrt), ("missing", p.missing), ("device", p.device)]
 
-/-- A new `MixedLM` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO MixedLM := do
-  return ⟨← Runtime.construct "MixedLM" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new MixedLM "MixedLM"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : MixedLM) (startParams : Arg := .unset) (reml : Arg := .unset) (niterSa : Arg := .unset) (doCg : Arg := .unset) (fePen : Arg := .unset) (covPen : Arg := .unset) (free : Arg := .unset) (fullOutput : Arg := .unset) (method : Arg := .unset) (maxiter : Arg := .unset) (xatol : Arg := .unset) (fatol : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -574,11 +544,7 @@ end MixedLM
 /-- Generalized linear mixed model for binary and count data, fitted by the Laplace approximation.
 
 Make it with `MixedGLM.new`. Methods: `fit`, `confInt`, `covParams`, `predict`. Fitted attributes: `feParams`, `params`, `bseFe`, `bse`, `tvalues`, `pvalues`, `covParamsDefault`, `covRe`, `randomEffects`, `groups_`, `fittedvalues`, `resid`, `llf`, `aic`, `bic`, `deviance`, `approximation`, `converged`, `nIter`, `nEval`, `theta_`, `kFe`, `kRe`, `nobs`, `nGroups`, `familyCode_`. -/
-structure MixedGLM where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe MixedGLM Estimator := ⟨MixedGLM.model⟩
+mojolearn_model MixedGLM
 
 namespace MixedGLM
 
@@ -603,9 +569,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("endog", p.endog), ("exog", p.exog), ("groups", p.groups), ("exog_re", p.exogRe), ("family", p.family), ("missing", p.missing), ("device", p.device)]
 
-/-- A new `MixedGLM` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO MixedGLM := do
-  return ⟨← Runtime.construct "MixedGLM" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new MixedGLM "MixedGLM"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : MixedGLM) (method : Arg := .unset) (maxiter : Arg := .unset) (xatol : Arg := .unset) (fatol : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -708,11 +672,7 @@ end MixedGLM
 /-- The Gaussian family with the identity link (a specification: pass it as GEE's family).
 
 Make it with `Gaussian.new`. -/
-structure Gaussian where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe Gaussian Estimator := ⟨Gaussian.model⟩
+mojolearn_model Gaussian
 
 namespace Gaussian
 
@@ -725,9 +685,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("link", p.link)]
 
-/-- A new `Gaussian` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Gaussian := do
-  return ⟨← Runtime.construct "Gaussian" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new Gaussian "Gaussian"
 
 mojolearn_common Gaussian "Gaussian"
 
@@ -736,11 +694,7 @@ end Gaussian
 /-- The binomial family with the logit link (a specification).
 
 Make it with `Binomial.new`. -/
-structure Binomial where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe Binomial Estimator := ⟨Binomial.model⟩
+mojolearn_model Binomial
 
 namespace Binomial
 
@@ -753,9 +707,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("link", p.link)]
 
-/-- A new `Binomial` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Binomial := do
-  return ⟨← Runtime.construct "Binomial" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new Binomial "Binomial"
 
 mojolearn_common Binomial "Binomial"
 
@@ -764,11 +716,7 @@ end Binomial
 /-- The Poisson family with the log link (a specification).
 
 Make it with `Poisson.new`. -/
-structure Poisson where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe Poisson Estimator := ⟨Poisson.model⟩
+mojolearn_model Poisson
 
 namespace Poisson
 
@@ -781,9 +729,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("link", p.link)]
 
-/-- A new `Poisson` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Poisson := do
-  return ⟨← Runtime.construct "Poisson" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new Poisson "Poisson"
 
 mojolearn_common Poisson "Poisson"
 
@@ -792,11 +738,7 @@ end Poisson
 /-- Independence working correlation: the observations of a group are treated as uncorrelated (a specification: pass it as GEE's cov_struct).
 
 Make it with `Independence.new`. -/
-structure Independence where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe Independence Estimator := ⟨Independence.model⟩
+mojolearn_model Independence
 
 namespace Independence
 
@@ -807,9 +749,7 @@ structure Params
 def Params.toArgs (_ : Params) : Array (String × Arg) :=
   #[]
 
-/-- A new `Independence` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Independence := do
-  return ⟨← Runtime.construct "Independence" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new Independence "Independence"
 
 mojolearn_common Independence "Independence"
 
@@ -818,11 +758,7 @@ end Independence
 /-- Exchangeable working correlation: every pair of observations in a group has the same correlation (a specification).
 
 Make it with `Exchangeable.new`. -/
-structure Exchangeable where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe Exchangeable Estimator := ⟨Exchangeable.model⟩
+mojolearn_model Exchangeable
 
 namespace Exchangeable
 
@@ -833,9 +769,7 @@ structure Params
 def Params.toArgs (_ : Params) : Array (String × Arg) :=
   #[]
 
-/-- A new `Exchangeable` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Exchangeable := do
-  return ⟨← Runtime.construct "Exchangeable" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new Exchangeable "Exchangeable"
 
 mojolearn_common Exchangeable "Exchangeable"
 
@@ -844,11 +778,7 @@ end Exchangeable
 /-- First-order autoregressive working correlation (a specification).
 
 Make it with `Autoregressive.new`. -/
-structure Autoregressive where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe Autoregressive Estimator := ⟨Autoregressive.model⟩
+mojolearn_model Autoregressive
 
 namespace Autoregressive
 
@@ -861,9 +791,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("grid", p.grid)]
 
-/-- A new `Autoregressive` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Autoregressive := do
-  return ⟨← Runtime.construct "Autoregressive" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new Autoregressive "Autoregressive"
 
 mojolearn_common Autoregressive "Autoregressive"
 
@@ -872,11 +800,7 @@ end Autoregressive
 /-- Gaussian mixture model fitted by expectation-maximization.
 
 Make it with `GaussianMixture.new`. Methods: `fit`, `fitPredict`, `predict`, `predictProba`, `scoreSamples`, `score`, `bic`, `aic`, `sample`. Fitted attributes: `weights_`, `means_`, `covariances_`, `precisionsCholesky_`, `logDetChol_`, `logConstants_`, `nIter_`, `converged_`, `lowerBound_`, `nFeaturesIn_`. -/
-structure GaussianMixture where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe GaussianMixture Estimator := ⟨GaussianMixture.model⟩
+mojolearn_model GaussianMixture
 
 namespace GaussianMixture
 
@@ -915,9 +839,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("n_components", p.nComponents), ("covariance_type", p.covarianceType), ("tol", p.tol), ("reg_covar", p.regCovar), ("max_iter", p.maxIter), ("init_params", p.initParams), ("random_state", p.randomState), ("n_init", p.nInit), ("warm_start", p.warmStart), ("means_init", p.meansInit), ("weights_init", p.weightsInit), ("precisions_init", p.precisionsInit), ("numeric_mode", p.numericMode), ("device", p.device)]
 
-/-- A new `GaussianMixture` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO GaussianMixture := do
-  return ⟨← Runtime.construct "GaussianMixture" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new GaussianMixture "GaussianMixture"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : GaussianMixture) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -994,11 +916,7 @@ end GaussianMixture
 /-- Multi-layer perceptron regressor, as scikit-learn's `MLPRegressor`.
 
 Make it with `MLPRegressor.new`. Methods: `fit`, `partialFit`, `predict`, `score`. Fitted attributes: `nIter_`, `loss_`, `bestLoss_`, `t_`, `lossCurve_`, `coefs_`, `intercepts_`, `nLayers_`, `outActivation_`, `fitLoop_`, `nOutputs_`, `nFeaturesIn_`. -/
-structure MLPRegressor where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe MLPRegressor Estimator := ⟨MLPRegressor.model⟩
+mojolearn_model MLPRegressor
 
 namespace MLPRegressor
 
@@ -1059,9 +977,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("hidden_layer_sizes", p.hiddenLayerSizes), ("activation", p.activation), ("solver", p.solver), ("alpha", p.alpha), ("batch_size", p.batchSize), ("learning_rate", p.learningRate), ("learning_rate_init", p.learningRateInit), ("power_t", p.powerT), ("max_iter", p.maxIter), ("shuffle", p.shuffle), ("random_state", p.randomState), ("tol", p.tol), ("verbose", p.verbose), ("warm_start", p.warmStart), ("momentum", p.momentum), ("nesterovs_momentum", p.nesterovsMomentum), ("early_stopping", p.earlyStopping), ("validation_fraction", p.validationFraction), ("beta_1", p.beta1), ("beta_2", p.beta2), ("epsilon", p.epsilon), ("n_iter_no_change", p.nIterNoChange), ("max_fun", p.maxFun), ("numeric_mode", p.numericMode), ("device", p.device)]
 
-/-- A new `MLPRegressor` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO MLPRegressor := do
-  return ⟨← Runtime.construct "MLPRegressor" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new MLPRegressor "MLPRegressor"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : MLPRegressor) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -1122,11 +1038,7 @@ end MLPRegressor
 /-- Multi-layer perceptron classifier, as scikit-learn's `MLPClassifier`.
 
 Make it with `MLPClassifier.new`. Methods: `fit`, `partialFit`, `predict`, `predictProba`, `score`. Fitted attributes: `classes_`, `nIter_`, `loss_`, `bestLoss_`, `t_`, `lossCurve_`, `coefs_`, `intercepts_`, `nLayers_`, `outActivation_`, `fitLoop_`, `nOutputs_`, `nFeaturesIn_`. -/
-structure MLPClassifier where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe MLPClassifier Estimator := ⟨MLPClassifier.model⟩
+mojolearn_model MLPClassifier
 
 namespace MLPClassifier
 
@@ -1187,9 +1099,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("hidden_layer_sizes", p.hiddenLayerSizes), ("activation", p.activation), ("solver", p.solver), ("alpha", p.alpha), ("batch_size", p.batchSize), ("learning_rate", p.learningRate), ("learning_rate_init", p.learningRateInit), ("power_t", p.powerT), ("max_iter", p.maxIter), ("shuffle", p.shuffle), ("random_state", p.randomState), ("tol", p.tol), ("verbose", p.verbose), ("warm_start", p.warmStart), ("momentum", p.momentum), ("nesterovs_momentum", p.nesterovsMomentum), ("early_stopping", p.earlyStopping), ("validation_fraction", p.validationFraction), ("beta_1", p.beta1), ("beta_2", p.beta2), ("epsilon", p.epsilon), ("n_iter_no_change", p.nIterNoChange), ("max_fun", p.maxFun), ("numeric_mode", p.numericMode), ("device", p.device)]
 
-/-- A new `MLPClassifier` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO MLPClassifier := do
-  return ⟨← Runtime.construct "MLPClassifier" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new MLPClassifier "MLPClassifier"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : MLPClassifier) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -1257,11 +1167,7 @@ end MLPClassifier
 /-- Gaussian naive Bayes classifier.
 
 Make it with `GaussianNB.new`. Methods: `fit`, `partialFit`, `predict`, `predictProba`, `predictLogProba`, `predictJointLogProba`, `score`. Fitted attributes: `classes_`, `classCount_`, `classPrior_`, `theta_`, `var_`, `_const`, `epsilon_`, `nFeaturesIn_`, `numericMode_`. -/
-structure GaussianNB where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe GaussianNB Estimator := ⟨GaussianNB.model⟩
+mojolearn_model GaussianNB
 
 namespace GaussianNB
 
@@ -1280,9 +1186,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("priors", p.priors), ("var_smoothing", p.varSmoothing), ("numeric_mode", p.numericMode), ("device", p.device)]
 
-/-- A new `GaussianNB` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO GaussianNB := do
-  return ⟨← Runtime.construct "GaussianNB" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new GaussianNB "GaussianNB"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : GaussianNB) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -1346,11 +1250,7 @@ end GaussianNB
 /-- Naive Bayes classifier for multinomial (count) features.
 
 Make it with `MultinomialNB.new`. Methods: `fit`, `partialFit`, `predict`, `predictProba`, `predictLogProba`, `predictJointLogProba`, `score`. Fitted attributes: `classes_`, `classCount_`, `classLogPrior_`, `featureCount_`, `featureLogProb_`, `nFeaturesIn_`, `numericMode_`. -/
-structure MultinomialNB where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe MultinomialNB Estimator := ⟨MultinomialNB.model⟩
+mojolearn_model MultinomialNB
 
 namespace MultinomialNB
 
@@ -1371,9 +1271,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("alpha", p.alpha), ("force_alpha", p.forceAlpha), ("fit_prior", p.fitPrior), ("class_prior", p.classPrior), ("device", p.device)]
 
-/-- A new `MultinomialNB` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO MultinomialNB := do
-  return ⟨← Runtime.construct "MultinomialNB" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new MultinomialNB "MultinomialNB"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : MultinomialNB) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -1431,11 +1329,7 @@ end MultinomialNB
 /-- Naive Bayes classifier for binary features.
 
 Make it with `BernoulliNB.new`. Methods: `fit`, `partialFit`, `predict`, `predictProba`, `predictLogProba`, `predictJointLogProba`, `score`. Fitted attributes: `classes_`, `classCount_`, `classLogPrior_`, `featureCount_`, `featureLogProb_`, `_w`, `_bias`, `nFeaturesIn_`, `numericMode_`. -/
-structure BernoulliNB where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe BernoulliNB Estimator := ⟨BernoulliNB.model⟩
+mojolearn_model BernoulliNB
 
 namespace BernoulliNB
 
@@ -1458,9 +1352,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("alpha", p.alpha), ("force_alpha", p.forceAlpha), ("binarize", p.binarize), ("fit_prior", p.fitPrior), ("class_prior", p.classPrior), ("device", p.device)]
 
-/-- A new `BernoulliNB` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO BernoulliNB := do
-  return ⟨← Runtime.construct "BernoulliNB" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new BernoulliNB "BernoulliNB"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : BernoulliNB) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -1524,11 +1416,7 @@ end BernoulliNB
 /-- Complement naive Bayes classifier, suited to imbalanced text data.
 
 Make it with `ComplementNB.new`. Methods: `fit`, `partialFit`, `predict`, `predictProba`, `predictLogProba`, `predictJointLogProba`, `score`. Fitted attributes: `classes_`, `classCount_`, `classLogPrior_`, `featureCount_`, `featureLogProb_`, `nFeaturesIn_`, `numericMode_`. -/
-structure ComplementNB where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe ComplementNB Estimator := ⟨ComplementNB.model⟩
+mojolearn_model ComplementNB
 
 namespace ComplementNB
 
@@ -1551,9 +1439,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("alpha", p.alpha), ("force_alpha", p.forceAlpha), ("fit_prior", p.fitPrior), ("class_prior", p.classPrior), ("norm", p.norm), ("device", p.device)]
 
-/-- A new `ComplementNB` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO ComplementNB := do
-  return ⟨← Runtime.construct "ComplementNB" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new ComplementNB "ComplementNB"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : ComplementNB) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -1611,11 +1497,7 @@ end ComplementNB
 /-- Naive Bayes classifier for categorical features.
 
 Make it with `CategoricalNB.new`. Methods: `fit`, `partialFit`, `predict`, `predictProba`, `predictLogProba`, `predictJointLogProba`, `score`. Fitted attributes: `classes_`, `classCount_`, `classLogPrior_`, `categoryCount_`, `featureLogProb_`, `nCategories_`, `nFeaturesIn_`, `numericMode_`. -/
-structure CategoricalNB where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe CategoricalNB Estimator := ⟨CategoricalNB.model⟩
+mojolearn_model CategoricalNB
 
 namespace CategoricalNB
 
@@ -1638,9 +1520,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("alpha", p.alpha), ("force_alpha", p.forceAlpha), ("fit_prior", p.fitPrior), ("class_prior", p.classPrior), ("min_categories", p.minCategories), ("device", p.device)]
 
-/-- A new `CategoricalNB` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO CategoricalNB := do
-  return ⟨← Runtime.construct "CategoricalNB" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new CategoricalNB "CategoricalNB"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : CategoricalNB) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -1701,11 +1581,7 @@ end CategoricalNB
 /-- Exact k-nearest-neighbor search.
 
 Make it with `NearestNeighbors.new`. Methods: `fit`, `kneighbors`, `radiusNeighbors`, `radiusNeighborsGraph`. Fitted attributes: `nSamplesFit_`, `_fitX`, `nFeaturesIn_`, `usedQueryTile_`, `nCandidateDistances_`. -/
-structure NearestNeighbors where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe NearestNeighbors Estimator := ⟨NearestNeighbors.model⟩
+mojolearn_model NearestNeighbors
 
 namespace NearestNeighbors
 
@@ -1734,9 +1610,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("n_neighbors", p.nNeighbors), ("query_tile", p.queryTile), ("radius", p.radius), ("metric", p.metric), ("algorithm", p.algorithm), ("p", p.p), ("leaf_size", p.leafSize), ("n_jobs", p.nJobs), ("device", p.device)]
 
-/-- A new `NearestNeighbors` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO NearestNeighbors := do
-  return ⟨← Runtime.construct "NearestNeighbors" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new NearestNeighbors "NearestNeighbors"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : NearestNeighbors) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -1778,11 +1652,7 @@ end NearestNeighbors
 /-- Classifier that votes among the k nearest training points.
 
 Make it with `KNeighborsClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `score`, `kneighbors`, `radiusNeighbors`, `radiusNeighborsGraph`. Fitted attributes: `classes_`, `nSamplesFit_`, `_fitX`, `_y`, `nFeaturesIn_`, `usedQueryTile_`, `nCandidateDistances_`, `outputs2d_`, `nClassesPerOutput_`. -/
-structure KNeighborsClassifier where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe KNeighborsClassifier Estimator := ⟨KNeighborsClassifier.model⟩
+mojolearn_model KNeighborsClassifier
 
 namespace KNeighborsClassifier
 
@@ -1811,9 +1681,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("n_neighbors", p.nNeighbors), ("query_tile", p.queryTile), ("weights", p.weights), ("metric", p.metric), ("algorithm", p.algorithm), ("p", p.p), ("leaf_size", p.leafSize), ("n_jobs", p.nJobs), ("device", p.device)]
 
-/-- A new `KNeighborsClassifier` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO KNeighborsClassifier := do
-  return ⟨← Runtime.construct "KNeighborsClassifier" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new KNeighborsClassifier "KNeighborsClassifier"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : KNeighborsClassifier) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -1879,11 +1747,7 @@ end KNeighborsClassifier
 /-- Regressor that averages the targets of the k nearest training points.
 
 Make it with `KNeighborsRegressor.new`. Methods: `fit`, `predict`, `score`, `kneighbors`, `radiusNeighbors`, `radiusNeighborsGraph`. Fitted attributes: `nSamplesFit_`, `_fitX`, `_y`, `nFeaturesIn_`, `usedQueryTile_`, `nCandidateDistances_`, `outputs2d_`. -/
-structure KNeighborsRegressor where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe KNeighborsRegressor Estimator := ⟨KNeighborsRegressor.model⟩
+mojolearn_model KNeighborsRegressor
 
 namespace KNeighborsRegressor
 
@@ -1912,9 +1776,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("n_neighbors", p.nNeighbors), ("query_tile", p.queryTile), ("weights", p.weights), ("metric", p.metric), ("algorithm", p.algorithm), ("p", p.p), ("leaf_size", p.leafSize), ("n_jobs", p.nJobs), ("device", p.device)]
 
-/-- A new `KNeighborsRegressor` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO KNeighborsRegressor := do
-  return ⟨← Runtime.construct "KNeighborsRegressor" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new KNeighborsRegressor "KNeighborsRegressor"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : KNeighborsRegressor) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -1970,11 +1832,7 @@ end KNeighborsRegressor
 /-- Find every fitted point within a radius of each query.
 
 Make it with `RadiusNeighbors.new`. Methods: `fit`, `radiusNeighbors`. Fitted attributes: `nSamplesFit_`, `_fitX`, `nFeaturesIn_`. -/
-structure RadiusNeighbors where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe RadiusNeighbors Estimator := ⟨RadiusNeighbors.model⟩
+mojolearn_model RadiusNeighbors
 
 namespace RadiusNeighbors
 
@@ -1995,9 +1853,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("radius", p.radius), ("metric", p.metric), ("algorithm", p.algorithm), ("p", p.p), ("device", p.device)]
 
-/-- A new `RadiusNeighbors` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO RadiusNeighbors := do
-  return ⟨← Runtime.construct "RadiusNeighbors" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new RadiusNeighbors "RadiusNeighbors"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : RadiusNeighbors) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -2025,11 +1881,7 @@ end RadiusNeighbors
 /-- Classifier that votes among the training points within a radius.
 
 Make it with `RadiusNeighborsClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `score`, `radiusNeighbors`, `radiusNeighborsGraph`. Fitted attributes: `classes_`, `nSamplesFit_`, `_fitX`, `_y`, `nFeaturesIn_`, `effectiveMetric_`, `effectiveMetricParams_`, `outputs2d_`, `nClassesPerOutput_`, `outlierLabel_`. -/
-structure RadiusNeighborsClassifier where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe RadiusNeighborsClassifier Estimator := ⟨RadiusNeighborsClassifier.model⟩
+mojolearn_model RadiusNeighborsClassifier
 
 namespace RadiusNeighborsClassifier
 
@@ -2060,9 +1912,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("radius", p.radius), ("weights", p.weights), ("algorithm", p.algorithm), ("leaf_size", p.leafSize), ("p", p.p), ("metric", p.metric), ("outlier_label", p.outlierLabel), ("metric_params", p.metricParams), ("n_jobs", p.nJobs), ("device", p.device)]
 
-/-- A new `RadiusNeighborsClassifier` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO RadiusNeighborsClassifier := do
-  return ⟨← Runtime.construct "RadiusNeighborsClassifier" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new RadiusNeighborsClassifier "RadiusNeighborsClassifier"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : RadiusNeighborsClassifier) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -2125,11 +1975,7 @@ end RadiusNeighborsClassifier
 /-- Regressor that averages the targets of the training points within a radius.
 
 Make it with `RadiusNeighborsRegressor.new`. Methods: `fit`, `predict`, `score`, `radiusNeighbors`, `radiusNeighborsGraph`. Fitted attributes: `nSamplesFit_`, `_fitX`, `_y`, `nFeaturesIn_`, `effectiveMetric_`, `effectiveMetricParams_`, `outputs2d_`. -/
-structure RadiusNeighborsRegressor where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe RadiusNeighborsRegressor Estimator := ⟨RadiusNeighborsRegressor.model⟩
+mojolearn_model RadiusNeighborsRegressor
 
 namespace RadiusNeighborsRegressor
 
@@ -2158,9 +2004,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("radius", p.radius), ("weights", p.weights), ("algorithm", p.algorithm), ("leaf_size", p.leafSize), ("p", p.p), ("metric", p.metric), ("metric_params", p.metricParams), ("n_jobs", p.nJobs), ("device", p.device)]
 
-/-- A new `RadiusNeighborsRegressor` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO RadiusNeighborsRegressor := do
-  return ⟨← Runtime.construct "RadiusNeighborsRegressor" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new RadiusNeighborsRegressor "RadiusNeighborsRegressor"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : RadiusNeighborsRegressor) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -2210,11 +2054,7 @@ end RadiusNeighborsRegressor
 /-- Approximate nearest-neighbor index with inverted lists (IVF-Flat).
 
 Make it with `IVFIndex.new`. Methods: `fit`, `search`, `extend`. Fitted attributes: `nFeaturesIn_`, `centers_`, `centerNorms_`, `listOffsets_`, `listIndices_`, `listData_`, `nRows_`, `nLists_`, `metricCode_`, `nCandidates_`, `extendLabels_`. -/
-structure IVFIndex where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe IVFIndex Estimator := ⟨IVFIndex.model⟩
+mojolearn_model IVFIndex
 
 namespace IVFIndex
 
@@ -2239,9 +2079,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("n_lists", p.nLists), ("n_probes", p.nProbes), ("n_neighbors", p.nNeighbors), ("kmeans_n_iters", p.kmeansNIters), ("metric", p.metric), ("random_state", p.randomState), ("device", p.device)]
 
-/-- A new `IVFIndex` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO IVFIndex := do
-  return ⟨← Runtime.construct "IVFIndex" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new IVFIndex "IVFIndex"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : IVFIndex) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -2297,11 +2135,7 @@ end IVFIndex
 /-- Population nonlinear mixed-effects model fitted by maximum likelihood (NONMEM-style estimation).
 
 Make it with `NonlinearMixedEffects.new`. Methods: `fit`, `predict`, `simulate`, `toNmtran`. Fitted attributes: `theta_`, `thetaSe_`, `covariateTheta_`, `covariateThetaSe_`, `omega_`, `phi_`, `omegaSe_`, `sigma_`, `sigmaSe_`, `covariance_`, `correlation_`, `covarianceEigenvalues_`, `gradient_`, `etaShrinkage_`, `etaShrinkageVr_`, `ebvShrinkage_`, `ebvShrinkageVr_`, `eta_`, `subjectIds_`, `pred_`, `ipred_`, `iwres_`, `cwres_`, `covarianceLin_`, `seLin_`, `condMeanEta_`, `condVarEta_`, `history_`, `covarianceMessage_`, `covarianceOk_`, `conditionNumber_`, `ofv_`, `loglik_`, `aic_`, `bic_`, `nIter_`, `nEvaluations_`, `converged_`, `nSubjects_`, `nObservations_`, `epsShrinkage_`, `epsShrinkageVr_`, `loglikIs_`, `loglikLin_`, `ofvLin_`, `covarianceLinOk_`, `nmTheta_`, `nmThetaSe_`, `nmOmega_`, `nmOmegaSe_`, `nmSigma_`, `nmSigmaSe_`, `nmParameterNames_`, `nmBoundsMessage_`, `nmtranSpec_`. -/
-structure NonlinearMixedEffects where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe NonlinearMixedEffects Estimator := ⟨NonlinearMixedEffects.model⟩
+mojolearn_model NonlinearMixedEffects
 
 namespace NonlinearMixedEffects
 
@@ -2396,9 +2230,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("model", p.model), ("method", p.method), ("theta", p.theta), ("omega", p.omega), ("sigma", p.sigma), ("eta", p.eta), ("eta_model", p.etaModel), ("error", p.error), ("covariates", p.covariates), ("max_iter", p.maxIter), ("tol", p.tol), ("max_inner_iter", p.maxInnerIter), ("covariance", p.covariance), ("covariance_matrix", p.covarianceMatrix), ("device", p.device), ("n_burn", p.nBurn), ("n_exploratory", p.nExploratory), ("n_smoothing", p.nSmoothing), ("exploratory_alpha", p.exploratoryAlpha), ("smoothing_alpha", p.smoothingAlpha), ("simulated_annealing", p.simulatedAnnealing), ("n_annealing", p.nAnnealing), ("annealing_factor", p.annealingFactor), ("n_chains", p.nChains), ("n_kernel_iter", p.nKernelIter), ("target_acceptance", p.targetAcceptance), ("rw_step", p.rwStep), ("rw_init", p.rwInit), ("optimization_iter", p.optimizationIter), ("optimization_tol", p.optimizationTol), ("n_fim_iter", p.nFimIter), ("n_is_samples", p.nIsSamples), ("is_df", p.isDf), ("seed", p.seed), ("theta_bounds", p.thetaBounds), ("theta_fixed", p.thetaFixed), ("covariate_bounds", p.covariateBounds), ("covariate_fixed", p.covariateFixed), ("omega_fixed", p.omegaFixed), ("sigma_fixed", p.sigmaFixed), ("parameterization", p.parameterization), ("dose_parameters", p.doseParameters)]
 
-/-- A new `NonlinearMixedEffects` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO NonlinearMixedEffects := do
-  return ⟨← Runtime.construct "NonlinearMixedEffects" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new NonlinearMixedEffects "NonlinearMixedEffects"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : NonlinearMixedEffects) (X : NDArray) (y : NDArray) (AMT : Arg := .unset) (EVID : Arg := .unset) (MDV : Arg := .unset) (RATE : Arg := .unset) (CMT : Arg := .unset) (SS : Arg := .unset) (II : Arg := .unset) (ADDL : Arg := .unset) (COV : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -2588,11 +2420,7 @@ end NonlinearMixedEffects
 /-- One Mamba-1 block: RMSNorm, selective-scan mixer and residual, on (B, L, d_model) float32 with an explicit state.
 
 Make it with `Mamba1Block.new`. Methods: `forward`, `step`, `backward`, `stateDict`, `parameters`, `namedParameters`, `loadStateDict`, `allocateState`, `decodeSession`. Fitted attributes: `dModel`, `dInner`, `weights_`, `dtRank`, `weightFormat`. -/
-structure Mamba1Block where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe Mamba1Block Estimator := ⟨Mamba1Block.model⟩
+mojolearn_model Mamba1Block
 
 namespace Mamba1Block
 
@@ -2671,11 +2499,7 @@ end Mamba1Block
 /-- One Mamba-2 (SSD) block: RMSNorm, mixer and residual, on (B, L, d_model) float32 with an explicit state.
 
 Make it with `Mamba2Block.new`. Methods: `forward`, `step`, `backward`, `stateDict`, `parameters`, `namedParameters`, `loadStateDict`, `allocateState`, `decodeSession`. Fitted attributes: `dModel`, `weights_`, `hLast_`, `weightFormat`. -/
-structure Mamba2Block where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe Mamba2Block Estimator := ⟨Mamba2Block.model⟩
+mojolearn_model Mamba2Block
 
 namespace Mamba2Block
 
@@ -2753,11 +2577,7 @@ end Mamba2Block
 /-- One Mamba-3 (SISO) block: RMSNorm, mixer and residual, on (B, L, d_model) float32 with an explicit state.
 
 Make it with `Mamba3Block.new`. Methods: `forward`, `step`, `backward`, `stateDict`, `parameters`, `namedParameters`, `loadStateDict`, `allocateState`, `decodeSession`, `sessionInfo`. Fitted attributes: `dModel`, `weights_`, `hLast_`, `kLast_`, `vLast_`, `thetaLast_`, `weightFormat`. -/
-structure Mamba3Block where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe Mamba3Block Estimator := ⟨Mamba3Block.model⟩
+mojolearn_model Mamba3Block
 
 namespace Mamba3Block
 
@@ -2846,11 +2666,7 @@ end Mamba3Block
 /-- One Llama-shaped transformer decoder block, float32, with an explicit KV cache.
 
 Make it with `TransformerBlock.new`. Methods: `forward`, `step`, `backward`, `stateDict`, `parameters`, `namedParameters`, `loadStateDict`, `allocateState`, `decodeSession`. Fitted attributes: `dModel`, `nKvHeads_`, `headDim_`, `weights_`, `intermediate`. -/
-structure TransformerBlock where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe TransformerBlock Estimator := ⟨TransformerBlock.model⟩
+mojolearn_model TransformerBlock
 
 namespace TransformerBlock
 
@@ -2965,11 +2781,7 @@ end TransformerBlock
 /-- Token-by-token decoding on one Mamba1Block and one Mamba1State.
 
 Make it with `Mamba1DecodeSession.new`. Methods: `step`, `decode`. Fitted attributes: `state`, `isOpen`. -/
-structure Mamba1DecodeSession where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe Mamba1DecodeSession Estimator := ⟨Mamba1DecodeSession.model⟩
+mojolearn_model Mamba1DecodeSession
 
 namespace Mamba1DecodeSession
 
@@ -2984,9 +2796,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("block", p.block), ("state", p.state)]
 
-/-- A new `Mamba1DecodeSession` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Mamba1DecodeSession := do
-  return ⟨← Runtime.construct "Mamba1DecodeSession" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new Mamba1DecodeSession "Mamba1DecodeSession"
 
 /-- Python's `Mamba1DecodeSession.step`: the core runs it and returns its output. -/
 def step (m : Mamba1DecodeSession) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
@@ -3009,11 +2819,7 @@ end Mamba1DecodeSession
 /-- Token-by-token decoding on one Mamba2Block and one Mamba2State.
 
 Make it with `Mamba2DecodeSession.new`. Methods: `step`, `decode`. Fitted attributes: `state`, `isOpen`. -/
-structure Mamba2DecodeSession where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe Mamba2DecodeSession Estimator := ⟨Mamba2DecodeSession.model⟩
+mojolearn_model Mamba2DecodeSession
 
 namespace Mamba2DecodeSession
 
@@ -3028,9 +2834,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("block", p.block), ("state", p.state)]
 
-/-- A new `Mamba2DecodeSession` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Mamba2DecodeSession := do
-  return ⟨← Runtime.construct "Mamba2DecodeSession" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new Mamba2DecodeSession "Mamba2DecodeSession"
 
 /-- Python's `Mamba2DecodeSession.step`: the core runs it and returns its output. -/
 def step (m : Mamba2DecodeSession) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
@@ -3053,11 +2857,7 @@ end Mamba2DecodeSession
 /-- Token-by-token decoding on one Mamba3Block and one Mamba3State.
 
 Make it with `Mamba3DecodeSession.new`. Methods: `step`, `decode`. Fitted attributes: `state`, `isOpen`. -/
-structure Mamba3DecodeSession where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe Mamba3DecodeSession Estimator := ⟨Mamba3DecodeSession.model⟩
+mojolearn_model Mamba3DecodeSession
 
 namespace Mamba3DecodeSession
 
@@ -3072,9 +2872,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("block", p.block), ("state", p.state)]
 
-/-- A new `Mamba3DecodeSession` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Mamba3DecodeSession := do
-  return ⟨← Runtime.construct "Mamba3DecodeSession" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new Mamba3DecodeSession "Mamba3DecodeSession"
 
 /-- Python's `Mamba3DecodeSession.step`: the core runs it and returns its output. -/
 def step (m : Mamba3DecodeSession) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
@@ -3097,11 +2895,7 @@ end Mamba3DecodeSession
 /-- Decode session on one TransformerBlock and one TransformerState.
 
 Make it with `TransformerDecodeSession.new`. Methods: `step`, `decode`, `forward`. Fitted attributes: `state`, `isOpen`. -/
-structure TransformerDecodeSession where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe TransformerDecodeSession Estimator := ⟨TransformerDecodeSession.model⟩
+mojolearn_model TransformerDecodeSession
 
 namespace TransformerDecodeSession
 
@@ -3116,9 +2910,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("block", p.block), ("state", p.state)]
 
-/-- A new `TransformerDecodeSession` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO TransformerDecodeSession := do
-  return ⟨← Runtime.construct "TransformerDecodeSession" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new TransformerDecodeSession "TransformerDecodeSession"
 
 /-- Python's `TransformerDecodeSession.step`: the core runs it and returns its output. -/
 def step (m : TransformerDecodeSession) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
@@ -3145,11 +2937,7 @@ end TransformerDecodeSession
 /-- Recurrent state of a Mamba1Block (conv window and SSM state), owned by the caller.
 
 Make it with `Mamba1State.new`. Fitted attributes: `convWindow`, `h`, `profileId`, `absolutePosition`. -/
-structure Mamba1State where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe Mamba1State Estimator := ⟨Mamba1State.model⟩
+mojolearn_model Mamba1State
 
 namespace Mamba1State
 
@@ -3174,9 +2962,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("conv_window", p.convWindow), ("h", p.h), ("profile_id", p.profileId), ("absolute_position", p.absolutePosition), ("affine_boundary", p.affineBoundary), ("affine_a", p.affineA), ("affine_b", p.affineB)]
 
-/-- A new `Mamba1State` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Mamba1State := do
-  return ⟨← Runtime.construct "Mamba1State" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new Mamba1State "Mamba1State"
 
 /-- The last four convolution inputs, oldest first. (Python's `conv_window`, shape [n].) -/
 def convWindow (m : Mamba1State) : IO Value := Runtime.attr m.model "conv_window" 0
@@ -3197,11 +2983,7 @@ end Mamba1State
 /-- Recurrent state of a Mamba2Block, owned by the caller.
 
 Make it with `Mamba2State.new`. Fitted attributes: `convWindow`, `h`, `bufferXbc`, `bufferDtraw`, `bufferedTokens`. -/
-structure Mamba2State where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe Mamba2State Estimator := ⟨Mamba2State.model⟩
+mojolearn_model Mamba2State
 
 namespace Mamba2State
 
@@ -3222,9 +3004,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("conv_window", p.convWindow), ("h", p.h), ("buffer_xbc", p.bufferXbc), ("buffer_dtraw", p.bufferDtraw), ("buffered_tokens", p.bufferedTokens)]
 
-/-- A new `Mamba2State` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Mamba2State := do
-  return ⟨← Runtime.construct "Mamba2State" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new Mamba2State "Mamba2State"
 
 /-- (B, CD, 4). (Python's `conv_window`, shape [n].) -/
 def convWindow (m : Mamba2State) : IO Value := Runtime.attr m.model "conv_window" 0
@@ -3248,11 +3028,7 @@ end Mamba2State
 /-- Recurrent state of a Mamba3Block, owned by the caller.
 
 Make it with `Mamba3State.new`. Methods: `setInputStates`. Fitted attributes: `theta`, `h`, `bufferQrot`, `bufferKrot`, `bufferV`, `bufferDt`, `bufferSig`, `bufferAdt`, `pendingK`, `pendingV`, `bufferedTokens`, `pending`. -/
-structure Mamba3State where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe Mamba3State Estimator := ⟨Mamba3State.model⟩
+mojolearn_model Mamba3State
 
 namespace Mamba3State
 
@@ -3287,9 +3063,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("theta", p.theta), ("h", p.h), ("buffer_qrot", p.bufferQrot), ("buffer_krot", p.bufferKrot), ("buffer_v", p.bufferV), ("buffer_dt", p.bufferDt), ("buffer_sig", p.bufferSig), ("buffer_adt", p.bufferAdt), ("pending_k", p.pendingK), ("pending_v", p.pendingV), ("buffered_tokens", p.bufferedTokens), ("pending", p.pending)]
 
-/-- A new `Mamba3State` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Mamba3State := do
-  return ⟨← Runtime.construct "Mamba3State" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new Mamba3State "Mamba3State"
 
 /-- Python's `Mamba3State.set_input_states`: the core runs it and returns its output. -/
 def setInputStates (m : Mamba3State) (theta : NDArray) (h : NDArray) (k : NDArray) (v : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
@@ -3338,11 +3112,7 @@ end Mamba3State
 /-- KV cache of a TransformerBlock, owned by the caller.
 
 Make it with `TransformerState.new`. Methods: `keys`, `values`. Fitted attributes: `kCache`, `vCache`, `batchSize`, `cachedTokens`, `maxTokens`, `nKvHeads`, `headDim`, `window`, `capacity`. -/
-structure TransformerState where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe TransformerState Estimator := ⟨TransformerState.model⟩
+mojolearn_model TransformerState
 
 namespace TransformerState
 
@@ -3369,9 +3139,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("batch_size", p.batchSize), ("n_kv_heads", p.nKvHeads), ("head_dim", p.headDim), ("max_tokens", p.maxTokens), ("k_cache", p.kCache), ("v_cache", p.vCache), ("cached_tokens", p.cachedTokens), ("window", p.window)]
 
-/-- A new `TransformerState` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO TransformerState := do
-  return ⟨← Runtime.construct "TransformerState" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new TransformerState "TransformerState"
 
 /-- Python's `TransformerState.keys`: the core runs it and returns its output. -/
 def keys (m : TransformerState) (kwargs : Kwargs := #[]) : IO Value :=

@@ -16,7 +16,7 @@ end
 if (isa(value, 'single') || isa(value, 'double') || isa(value, 'int32') || isa(value, 'int64')) && ~isscalar(value) && ~isempty(value)
     [varargout{1:max(nargout, 1)}] = mojolearn.Model.call_function('digest', spec, 'value', value, varargin{:});
 else
-    [tree, items] = mojolearn.Model.digest_tree(value);
-    [varargout{1:max(nargout, 1)}] = mojolearn.Model.call_function('digest', spec, 'items', items, 'structure', tree, varargin{:});
+    tree = struct('ml_digest', {{value}}, 'ml_items', 'items', 'ml_rank', spec.array_ranks(strcmp(spec.array_names, 'items')));
+    [varargout{1:max(nargout, 1)}] = mojolearn.Model.call_function('digest', spec, 'structure', tree, varargin{:});
 end
 end

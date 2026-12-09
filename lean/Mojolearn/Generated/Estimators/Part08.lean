@@ -9,11 +9,7 @@ namespace Mojolearn
 /-- Leave-P-out cross-validator.
 
 Make it with `LeavePOut.new`. Methods: `split`, `splitWindow`, `getNSplits`. -/
-structure LeavePOut where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe LeavePOut Estimator := ⟨LeavePOut.model⟩
+mojolearn_model LeavePOut
 
 namespace LeavePOut
 
@@ -28,9 +24,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("p", p.p), ("device", p.device)]
 
-/-- A new `LeavePOut` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO LeavePOut := do
-  return ⟨← Runtime.construct "LeavePOut" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new LeavePOut "LeavePOut"
 
 /-- Python's `LeavePOut.split`, lazily: `for (train, test) in ← m.split X do`, each one (train, test) split, read from the core 4096 at a time (`split_window`), the count read once (`get_n_splits`). -/
 def split (m : LeavePOut) (X : Option NDArray := Option.none) (y : Option NDArray := Option.none) (groups : Arg := .unset) (kwargs : Kwargs := #[]) : IO Runtime.Windows := do
@@ -53,11 +47,7 @@ end LeavePOut
 /-- Leave-one-group-out cross-validator.
 
 Make it with `LeaveOneGroupOut.new`. Methods: `split`, `getNSplits`. -/
-structure LeaveOneGroupOut where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe LeaveOneGroupOut Estimator := ⟨LeaveOneGroupOut.model⟩
+mojolearn_model LeaveOneGroupOut
 
 namespace LeaveOneGroupOut
 
@@ -70,9 +60,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("device", p.device)]
 
-/-- A new `LeaveOneGroupOut` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO LeaveOneGroupOut := do
-  return ⟨← Runtime.construct "LeaveOneGroupOut" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new LeaveOneGroupOut "LeaveOneGroupOut"
 
 /-- Python's `LeaveOneGroupOut.split`: the core runs it and returns its output. -/
 def split (m : LeaveOneGroupOut) (X : Option NDArray := Option.none) (y : Option NDArray := Option.none) (groups : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
@@ -89,11 +77,7 @@ end LeaveOneGroupOut
 /-- Leave-P-groups-out cross-validator.
 
 Make it with `LeavePGroupsOut.new`. Methods: `split`, `getNSplits`. -/
-structure LeavePGroupsOut where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe LeavePGroupsOut Estimator := ⟨LeavePGroupsOut.model⟩
+mojolearn_model LeavePGroupsOut
 
 namespace LeavePGroupsOut
 
@@ -108,9 +92,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("n_groups", p.nGroups), ("device", p.device)]
 
-/-- A new `LeavePGroupsOut` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO LeavePGroupsOut := do
-  return ⟨← Runtime.construct "LeavePGroupsOut" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new LeavePGroupsOut "LeavePGroupsOut"
 
 /-- Python's `LeavePGroupsOut.split`: the core runs it and returns its output. -/
 def split (m : LeavePGroupsOut) (X : Option NDArray := Option.none) (y : Option NDArray := Option.none) (groups : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
@@ -127,11 +109,7 @@ end LeavePGroupsOut
 /-- Cross-validator with user-defined folds.
 
 Make it with `PredefinedSplit.new`. Methods: `split`, `getNSplits`. -/
-structure PredefinedSplit where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe PredefinedSplit Estimator := ⟨PredefinedSplit.model⟩
+mojolearn_model PredefinedSplit
 
 namespace PredefinedSplit
 
@@ -146,9 +124,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("test_fold", p.testFold), ("device", p.device)]
 
-/-- A new `PredefinedSplit` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO PredefinedSplit := do
-  return ⟨← Runtime.construct "PredefinedSplit" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new PredefinedSplit "PredefinedSplit"
 
 /-- Python's `PredefinedSplit.split`: the core runs it and returns its output. -/
 def split (m : PredefinedSplit) (X : Option NDArray := Option.none) (y : Option NDArray := Option.none) (groups : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
@@ -165,11 +141,7 @@ end PredefinedSplit
 /-- Cross-validator over precomputed (train, test) index pairs, as check_cv wraps a list or tuple of pairs.
 
 Make it with `_IterableCV.new`. Methods: `split`, `getNSplits`. -/
-structure _IterableCV where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe _IterableCV Estimator := ⟨_IterableCV.model⟩
+mojolearn_model _IterableCV
 
 namespace _IterableCV
 
@@ -184,9 +156,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("cv", p.cv), ("device", p.device)]
 
-/-- A new `_IterableCV` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO _IterableCV := do
-  return ⟨← Runtime.construct "_IterableCV" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new _IterableCV "_IterableCV"
 
 /-- Python's `_IterableCV.split`: the core runs it and returns its output. -/
 def split (m : _IterableCV) (X : Option NDArray := Option.none) (y : Option NDArray := Option.none) (groups : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
@@ -203,11 +173,7 @@ end _IterableCV
 /-- Random permutation cross-validator.
 
 Make it with `ShuffleSplit.new`. Methods: `split`, `getNSplits`. -/
-structure ShuffleSplit where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe ShuffleSplit Estimator := ⟨ShuffleSplit.model⟩
+mojolearn_model ShuffleSplit
 
 namespace ShuffleSplit
 
@@ -228,9 +194,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("n_splits", p.nSplits), ("test_size", p.testSize), ("train_size", p.trainSize), ("random_state", p.randomState), ("device", p.device)]
 
-/-- A new `ShuffleSplit` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO ShuffleSplit := do
-  return ⟨← Runtime.construct "ShuffleSplit" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new ShuffleSplit "ShuffleSplit"
 
 /-- Python's `ShuffleSplit.split`: the core runs it and returns its output. -/
 def split (m : ShuffleSplit) (X : Option NDArray := Option.none) (y : Option NDArray := Option.none) (groups : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
@@ -247,11 +211,7 @@ end ShuffleSplit
 /-- Shuffle-split cross-validator over groups.
 
 Make it with `GroupShuffleSplit.new`. Methods: `split`, `getNSplits`. -/
-structure GroupShuffleSplit where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe GroupShuffleSplit Estimator := ⟨GroupShuffleSplit.model⟩
+mojolearn_model GroupShuffleSplit
 
 namespace GroupShuffleSplit
 
@@ -272,9 +232,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("n_splits", p.nSplits), ("test_size", p.testSize), ("train_size", p.trainSize), ("random_state", p.randomState), ("device", p.device)]
 
-/-- A new `GroupShuffleSplit` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO GroupShuffleSplit := do
-  return ⟨← Runtime.construct "GroupShuffleSplit" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new GroupShuffleSplit "GroupShuffleSplit"
 
 /-- Python's `GroupShuffleSplit.split`: the core runs it and returns its output. -/
 def split (m : GroupShuffleSplit) (X : Option NDArray := Option.none) (y : Option NDArray := Option.none) (groups : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
@@ -291,11 +249,7 @@ end GroupShuffleSplit
 /-- Stratified random-permutation cross-validator.
 
 Make it with `StratifiedShuffleSplit.new`. Methods: `split`, `getNSplits`. -/
-structure StratifiedShuffleSplit where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe StratifiedShuffleSplit Estimator := ⟨StratifiedShuffleSplit.model⟩
+mojolearn_model StratifiedShuffleSplit
 
 namespace StratifiedShuffleSplit
 
@@ -316,9 +270,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("n_splits", p.nSplits), ("test_size", p.testSize), ("train_size", p.trainSize), ("random_state", p.randomState), ("device", p.device)]
 
-/-- A new `StratifiedShuffleSplit` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO StratifiedShuffleSplit := do
-  return ⟨← Runtime.construct "StratifiedShuffleSplit" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new StratifiedShuffleSplit "StratifiedShuffleSplit"
 
 /-- Python's `StratifiedShuffleSplit.split`: the core runs it and returns its output. -/
 def split (m : StratifiedShuffleSplit) (X : Option NDArray := Option.none) (y : NDArray) (groups : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
@@ -335,11 +287,7 @@ end StratifiedShuffleSplit
 /-- Repeated k-fold cross-validator.
 
 Make it with `RepeatedKFold.new`. Methods: `split`, `getNSplits`. -/
-structure RepeatedKFold where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe RepeatedKFold Estimator := ⟨RepeatedKFold.model⟩
+mojolearn_model RepeatedKFold
 
 namespace RepeatedKFold
 
@@ -358,9 +306,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("n_splits", p.nSplits), ("n_repeats", p.nRepeats), ("random_state", p.randomState), ("device", p.device)]
 
-/-- A new `RepeatedKFold` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO RepeatedKFold := do
-  return ⟨← Runtime.construct "RepeatedKFold" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new RepeatedKFold "RepeatedKFold"
 
 /-- Python's `RepeatedKFold.split`: the core runs it and returns its output. -/
 def split (m : RepeatedKFold) (X : Option NDArray := Option.none) (y : Option NDArray := Option.none) (groups : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
@@ -377,11 +323,7 @@ end RepeatedKFold
 /-- Repeated stratified k-fold cross-validator.
 
 Make it with `RepeatedStratifiedKFold.new`. Methods: `split`, `getNSplits`. -/
-structure RepeatedStratifiedKFold where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe RepeatedStratifiedKFold Estimator := ⟨RepeatedStratifiedKFold.model⟩
+mojolearn_model RepeatedStratifiedKFold
 
 namespace RepeatedStratifiedKFold
 
@@ -400,9 +342,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("n_splits", p.nSplits), ("n_repeats", p.nRepeats), ("random_state", p.randomState), ("device", p.device)]
 
-/-- A new `RepeatedStratifiedKFold` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO RepeatedStratifiedKFold := do
-  return ⟨← Runtime.construct "RepeatedStratifiedKFold" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new RepeatedStratifiedKFold "RepeatedStratifiedKFold"
 
 /-- Python's `RepeatedStratifiedKFold.split`: the core runs it and returns its output. -/
 def split (m : RepeatedStratifiedKFold) (X : Option NDArray := Option.none) (y : Option NDArray := Option.none) (groups : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
@@ -419,11 +359,7 @@ end RepeatedStratifiedKFold
 /-- Grid of parameter combinations, iterated as dicts.
 
 Make it with `ParameterGrid.new`. Methods: `size`, `items`, `get`. -/
-structure ParameterGrid where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe ParameterGrid Estimator := ⟨ParameterGrid.model⟩
+mojolearn_model ParameterGrid
 
 namespace ParameterGrid
 
@@ -436,9 +372,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("param_grid", Runtime.asTree p.paramGrid)]
 
-/-- A new `ParameterGrid` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO ParameterGrid := do
-  return ⟨← Runtime.construct "ParameterGrid" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new ParameterGrid "ParameterGrid"
 
 /-- Python's `len(ParameterGrid)`: the number of items. -/
 def size (m : ParameterGrid) (kwargs : Kwargs := #[]) : IO Nat := do
@@ -470,11 +404,7 @@ end ParameterGrid
 /-- Random sample of parameter combinations, iterated as dicts.
 
 Make it with `ParameterSampler.new`. Methods: `size`, `items`. -/
-structure ParameterSampler where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe ParameterSampler Estimator := ⟨ParameterSampler.model⟩
+mojolearn_model ParameterSampler
 
 namespace ParameterSampler
 
@@ -491,9 +421,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("param_distributions", Runtime.asTree p.paramDistributions), ("n_iter", p.nIter), ("random_state", p.randomState)]
 
-/-- A new `ParameterSampler` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO ParameterSampler := do
-  return ⟨← Runtime.construct "ParameterSampler" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new ParameterSampler "ParameterSampler"
 
 /-- Python's `len(ParameterSampler)`: the number of items. -/
 def size (m : ParameterSampler) (kwargs : Kwargs := #[]) : IO Nat := do
@@ -510,11 +438,7 @@ end ParameterSampler
 /-- Configuration of a permutation version of a hypothesis test.
 
 Make it with `PermutationMethod.new`. -/
-structure PermutationMethod where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe PermutationMethod Estimator := ⟨PermutationMethod.model⟩
+mojolearn_model PermutationMethod
 
 namespace PermutationMethod
 
@@ -533,9 +457,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("n_resamples", p.nResamples), ("batch", p.batch), ("random_state", p.randomState), ("rng", p.rng)]
 
-/-- A new `PermutationMethod` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO PermutationMethod := do
-  return ⟨← Runtime.construct "PermutationMethod" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new PermutationMethod "PermutationMethod"
 
 mojolearn_common PermutationMethod "PermutationMethod"
 
@@ -544,11 +466,7 @@ end PermutationMethod
 /-- Configuration of a Monte Carlo version of a hypothesis test.
 
 Make it with `MonteCarloMethod.new`. -/
-structure MonteCarloMethod where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe MonteCarloMethod Estimator := ⟨MonteCarloMethod.model⟩
+mojolearn_model MonteCarloMethod
 
 namespace MonteCarloMethod
 
@@ -567,9 +485,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("n_resamples", p.nResamples), ("batch", p.batch), ("rvs", p.rvs), ("rng", p.rng)]
 
-/-- A new `MonteCarloMethod` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO MonteCarloMethod := do
-  return ⟨← Runtime.construct "MonteCarloMethod" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new MonteCarloMethod "MonteCarloMethod"
 
 mojolearn_common MonteCarloMethod "MonteCarloMethod"
 
@@ -578,11 +494,7 @@ end MonteCarloMethod
 /-- Kalman filter and Rauch-Tung-Striebel smoother for a linear-Gaussian state-space model.
 
 Make it with `KalmanFilter.new`. Methods: `filter`, `smooth`, `loglikelihood`, `filterInformation`. -/
-structure KalmanFilter where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe KalmanFilter Estimator := ⟨KalmanFilter.model⟩
+mojolearn_model KalmanFilter
 
 namespace KalmanFilter
 
@@ -619,9 +531,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("transition_matrices", p.transitionMatrices), ("observation_matrices", p.observationMatrices), ("transition_covariance", p.transitionCovariance), ("observation_covariance", p.observationCovariance), ("transition_offsets", p.transitionOffsets), ("observation_offsets", p.observationOffsets), ("initial_state_mean", p.initialStateMean), ("initial_state_covariance", p.initialStateCovariance), ("random_state", p.randomState), ("em_vars", p.emVars), ("n_dim_state", p.nDimState), ("n_dim_obs", p.nDimObs), ("device", p.device)]
 
-/-- A new `KalmanFilter` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO KalmanFilter := do
-  return ⟨← Runtime.construct "KalmanFilter" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new KalmanFilter "KalmanFilter"
 
 /-- Python's `KalmanFilter.filter`: the core runs it and returns its output. -/
 def filter (m : KalmanFilter) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
@@ -646,11 +556,7 @@ end KalmanFilter
 /-- Extended Kalman filter for the built-in tracking models.
 
 Make it with `ExtendedKalmanFilter.new`. Methods: `filter`, `loglikelihood`. -/
-structure ExtendedKalmanFilter where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe ExtendedKalmanFilter Estimator := ⟨ExtendedKalmanFilter.model⟩
+mojolearn_model ExtendedKalmanFilter
 
 namespace ExtendedKalmanFilter
 
@@ -681,9 +587,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("transition_model", p.transitionModel), ("observation_model", p.observationModel), ("dt", p.dt), ("sensor_position", p.sensorPosition), ("transition_covariance", p.transitionCovariance), ("observation_covariance", p.observationCovariance), ("initial_state_mean", p.initialStateMean), ("initial_state_covariance", p.initialStateCovariance), ("square_root", p.squareRoot), ("device", p.device)]
 
-/-- A new `ExtendedKalmanFilter` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO ExtendedKalmanFilter := do
-  return ⟨← Runtime.construct "ExtendedKalmanFilter" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new ExtendedKalmanFilter "ExtendedKalmanFilter"
 
 /-- Python's `ExtendedKalmanFilter.filter`: the core runs it and returns its output. -/
 def filter (m : ExtendedKalmanFilter) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
@@ -700,11 +604,7 @@ end ExtendedKalmanFilter
 /-- Unscented Kalman filter for the built-in tracking models.
 
 Make it with `UnscentedKalmanFilter.new`. Methods: `filter`, `loglikelihood`. -/
-structure UnscentedKalmanFilter where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe UnscentedKalmanFilter Estimator := ⟨UnscentedKalmanFilter.model⟩
+mojolearn_model UnscentedKalmanFilter
 
 namespace UnscentedKalmanFilter
 
@@ -745,9 +645,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("transition_model", p.transitionModel), ("observation_model", p.observationModel), ("dt", p.dt), ("sensor_position", p.sensorPosition), ("transition_covariance", p.transitionCovariance), ("observation_covariance", p.observationCovariance), ("initial_state_mean", p.initialStateMean), ("initial_state_covariance", p.initialStateCovariance), ("square_root", p.squareRoot), ("alpha", p.alpha), ("beta", p.beta), ("kappa", p.kappa), ("transition_functions", p.transitionFunctions), ("observation_functions", p.observationFunctions), ("device", p.device)]
 
-/-- A new `UnscentedKalmanFilter` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO UnscentedKalmanFilter := do
-  return ⟨← Runtime.construct "UnscentedKalmanFilter" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new UnscentedKalmanFilter "UnscentedKalmanFilter"
 
 /-- Python's `UnscentedKalmanFilter.filter`: the core runs it and returns its output. -/
 def filter (m : UnscentedKalmanFilter) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
@@ -764,11 +662,7 @@ end UnscentedKalmanFilter
 /-- Structural time-series model: level, trend and seasonal components, fitted by maximum likelihood.
 
 Make it with `UnobservedComponents.new`. Methods: `fit`. Fitted attributes: `params`, `paramNames`, `llf`, `aic`, `bic`, `nobsEffective`, `mleRetvals`, `nobs`, `smoothedState`, `smoothedStateCov`. -/
-structure UnobservedComponents where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe UnobservedComponents Estimator := ⟨UnobservedComponents.model⟩
+mojolearn_model UnobservedComponents
 
 namespace UnobservedComponents
 
@@ -817,9 +711,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("endog", p.endog), ("level", p.level), ("trend", p.trend), ("seasonal", p.seasonal), ("freq_seasonal", p.freqSeasonal), ("cycle", p.cycle), ("autoregressive", p.autoregressive), ("exog", p.exog), ("irregular", p.irregular), ("stochastic_level", p.stochasticLevel), ("stochastic_trend", p.stochasticTrend), ("stochastic_seasonal", p.stochasticSeasonal), ("stochastic_freq_seasonal", p.stochasticFreqSeasonal), ("stochastic_cycle", p.stochasticCycle), ("damped_cycle", p.dampedCycle), ("cycle_period_bounds", p.cyclePeriodBounds), ("mle_regression", p.mleRegression), ("use_exact_diffuse", p.useExactDiffuse), ("device", p.device)]
 
-/-- A new `UnobservedComponents` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO UnobservedComponents := do
-  return ⟨← Runtime.construct "UnobservedComponents" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new UnobservedComponents "UnobservedComponents"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : UnobservedComponents) (startParams : Arg := .unset) (method : Arg := .unset) (maxiter : Arg := .unset) (disp : Arg := .unset) (callback : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -862,11 +754,7 @@ end UnobservedComponents
 /-- Kaplan-Meier estimate of a survival function, with Greenwood's variance and a pointwise band (lifelines' KaplanMeierFitter).
 
 Make it with `KaplanMeierFitter.new`. Methods: `fit`, `fitRightCensoring`, `predict`, `survivalFunctionAtTimes`, `cumulativeDensityAtTimes`, `percentile`, `atRiskCounts`. Fitted attributes: `timeline_`, `timeline`, `survivalFunction_`, `cumulativeDensity_`, `variance_`, `confidenceInterval_`, `confidenceIntervalSurvivalFunction_`, `confidenceIntervalCumulativeDensity_`, `eventTable_`, `eventTable`, `medianConfidenceInterval_`, `medianSurvivalTime_`, `alpha_`, `nSamples_`, `label_`, `ciLabels_`. -/
-structure KaplanMeierFitter where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe KaplanMeierFitter Estimator := ⟨KaplanMeierFitter.model⟩
+mojolearn_model KaplanMeierFitter
 
 namespace KaplanMeierFitter
 
@@ -885,9 +773,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("alpha", p.alpha), ("label", p.label), ("ci_transform", p.ciTransform), ("device", p.device)]
 
-/-- A new `KaplanMeierFitter` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO KaplanMeierFitter := do
-  return ⟨← Runtime.construct "KaplanMeierFitter" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new KaplanMeierFitter "KaplanMeierFitter"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : KaplanMeierFitter) (y : NDArray) (eventObserved : Arg := .unset) (timeline : Arg := .unset) (entry : Arg := .unset) (label : Arg := .unset) (alpha : Arg := .unset) (ciLabels : Arg := .unset) (weights : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -972,11 +858,7 @@ end KaplanMeierFitter
 /-- Cox proportional hazards regression (lifelines' CoxPHFitter): Newton-Raphson on the standardized covariates, Breslow's baseline.
 
 Make it with `CoxPHFitter.new`. Methods: `fit`, `predictPartialHazard`, `predictLogPartialHazard`, `predictCumulativeHazard`, `predictSurvivalFunction`, `predictMedian`, `predictPercentile`, `predictExpectation`, `logLikelihoodRatioTest`. Fitted attributes: `params_`, `hazardRatios_`, `standardErrors_`, `varianceMatrix_`, `confidenceIntervals_`, `summary`, `baselineTimeline_`, `baselineHazard_`, `baselineCumulativeHazard_`, `baselineSurvival_`, `timeline_`, `strata_`, `normMean_`, `normStd_`, `score_`, `logLikelihood_`, `logLikelihoodNull_`, `_llAnswer`, `_llNullAnswer`, `AICPartial_`, `concordanceIndex_`, `iterations_`, `converged_`, `nSamples_`, `nFeaturesIn_`, `nEvents_`, `alpha_`, `robust_`. -/
-structure CoxPHFitter where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe CoxPHFitter Estimator := ⟨CoxPHFitter.model⟩
+mojolearn_model CoxPHFitter
 
 namespace CoxPHFitter
 
@@ -1007,9 +889,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("baseline_estimation_method", p.baselineEstimationMethod), ("penalizer", p.penalizer), ("strata", p.strata), ("l1_ratio", p.l1Ratio), ("n_baseline_knots", p.nBaselineKnots), ("knots", p.knots), ("breakpoints", p.breakpoints), ("alpha", p.alpha), ("ties", p.ties), ("device", p.device)]
 
-/-- A new `CoxPHFitter` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO CoxPHFitter := do
-  return ⟨← Runtime.construct "CoxPHFitter" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new CoxPHFitter "CoxPHFitter"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : CoxPHFitter) (X : NDArray) (y : NDArray) (eventObserved : Arg := .unset) (strata : Arg := .unset) (weights : Arg := .unset) (cluster : Arg := .unset) (robust : Arg := .unset) (initialPoint : Arg := .unset) (timeline : Arg := .unset) (entry : Arg := .unset) (fitOptions : Arg := .unset) (showProgress : Arg := .unset) (batchMode : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -1138,11 +1018,7 @@ end CoxPHFitter
 /-- Aalen-Johansen estimate of the cumulative incidence of one cause among competing risks (lifelines' AalenJohansenFitter).
 
 Make it with `AalenJohansenFitter.new`. Methods: `fit`, `cumulativeDensityAtTimes`. Fitted attributes: `timeline_`, `timeline`, `cumulativeDensity_`, `variance_`, `confidenceInterval_`, `eventTable_`, `eventTable`, `eventOfInterest_`, `alpha_`, `nSamples_`, `label_`, `ciLabels_`. -/
-structure AalenJohansenFitter where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe AalenJohansenFitter Estimator := ⟨AalenJohansenFitter.model⟩
+mojolearn_model AalenJohansenFitter
 
 namespace AalenJohansenFitter
 
@@ -1163,9 +1039,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("alpha", p.alpha), ("jitter_level", p.jitterLevel), ("seed", p.seed), ("calculate_variance", p.calculateVariance), ("device", p.device)]
 
-/-- A new `AalenJohansenFitter` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO AalenJohansenFitter := do
-  return ⟨← Runtime.construct "AalenJohansenFitter" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new AalenJohansenFitter "AalenJohansenFitter"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : AalenJohansenFitter) (y : NDArray) (eventObserved : Arg := .unset) (eventOfInterest : Arg := .unset) (timeline : Arg := .unset) (entry : Arg := .unset) (label : Arg := .unset) (alpha : Arg := .unset) (ciLabels : Arg := .unset) (weights : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -1218,11 +1092,7 @@ end AalenJohansenFitter
 /-- Fine-Gray proportional subdistribution hazards regression for one cause among competing risks.
 
 Make it with `FineGrayFitter.new`. Methods: `fit`, `predictCumulativeIncidence`. Fitted attributes: `params_`, `hazardRatios_`, `standardErrors_`, `varianceMatrix_`, `confidenceIntervals_`, `summary`, `baselineTimeline_`, `baselineHazard_`, `baselineCumulativeHazard_`, `baselineSurvival_`, `timeline_`, `strata_`, `normMean_`, `normStd_`, `score_`, `causes_`, `logLikelihood_`, `logLikelihoodNull_`, `AICPartial_`, `iterations_`, `converged_`, `nSamples_`, `nFeaturesIn_`, `nEvents_`, `alpha_`, `robust_`, `nRows_`, `eventOfInterest_`, `censoringJumps_`. -/
-structure FineGrayFitter where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe FineGrayFitter Estimator := ⟨FineGrayFitter.model⟩
+mojolearn_model FineGrayFitter
 
 namespace FineGrayFitter
 
@@ -1243,9 +1113,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("penalizer", p.penalizer), ("l1_ratio", p.l1Ratio), ("alpha", p.alpha), ("ties", p.ties), ("device", p.device)]
 
-/-- A new `FineGrayFitter` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO FineGrayFitter := do
-  return ⟨← Runtime.construct "FineGrayFitter" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new FineGrayFitter "FineGrayFitter"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : FineGrayFitter) (X : NDArray) (y : NDArray) (eventObserved : Arg := .unset) (eventOfInterest : Arg := .unset) (weights : Arg := .unset) (robust : Arg := .unset) (fitOptions : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -1349,11 +1217,7 @@ end FineGrayFitter
 /-- Cause-specific Cox proportional hazards models for competing risks: one Cox model per cause.
 
 Make it with `CauseSpecificCoxFitter.new`. Methods: `fit`, `predictCumulativeIncidence`. Fitted attributes: `causes_`, `params_`, `standardErrors_`, `nSamples_`, `nFeaturesIn_`, `fitters_`. -/
-structure CauseSpecificCoxFitter where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe CauseSpecificCoxFitter Estimator := ⟨CauseSpecificCoxFitter.model⟩
+mojolearn_model CauseSpecificCoxFitter
 
 namespace CauseSpecificCoxFitter
 
@@ -1374,9 +1238,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("penalizer", p.penalizer), ("l1_ratio", p.l1Ratio), ("alpha", p.alpha), ("ties", p.ties), ("device", p.device)]
 
-/-- A new `CauseSpecificCoxFitter` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO CauseSpecificCoxFitter := do
-  return ⟨← Runtime.construct "CauseSpecificCoxFitter" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new CauseSpecificCoxFitter "CauseSpecificCoxFitter"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : CauseSpecificCoxFitter) (X : NDArray) (y : NDArray) (eventObserved : Arg := .unset) (weights : Arg := .unset) (entry : Arg := .unset) (robust : Arg := .unset) (fitOptions : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -1412,11 +1274,7 @@ end CauseSpecificCoxFitter
 /-- Weibull accelerated failure time regression.
 
 Make it with `WeibullAFTFitter.new`. Methods: `fit`, `predictSurvivalFunction`, `predictCumulativeHazard`, `predictPercentile`, `predictMedian`, `predictExpectation`. Fitted attributes: `params_`, `standardErrors_`, `varianceMatrix_`, `confidenceIntervals_`, `summary`, `score_`, `normMean_`, `normStd_`, `timeline_`, `logLikelihood_`, `AIC_`, `BIC_`, `iterations_`, `converged_`, `alpha_`, `nSamples_`, `nFeaturesIn_`, `paramNames_`. -/
-structure WeibullAFTFitter where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe WeibullAFTFitter Estimator := ⟨WeibullAFTFitter.model⟩
+mojolearn_model WeibullAFTFitter
 
 namespace WeibullAFTFitter
 
@@ -1439,9 +1297,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("alpha", p.alpha), ("penalizer", p.penalizer), ("l1_ratio", p.l1Ratio), ("fit_intercept", p.fitIntercept), ("model_ancillary", p.modelAncillary), ("device", p.device)]
 
-/-- A new `WeibullAFTFitter` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO WeibullAFTFitter := do
-  return ⟨← Runtime.construct "WeibullAFTFitter" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new WeibullAFTFitter "WeibullAFTFitter"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : WeibullAFTFitter) (X : Option NDArray := Option.none) (y : NDArray) (eventObserved : Arg := .unset) (weights : Arg := .unset) (ancillary : Arg := .unset) (fitOptions : Arg := .unset) (initialPoint : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -1528,11 +1384,7 @@ end WeibullAFTFitter
 /-- Exponential accelerated failure time regression (the Weibull model with its shape fixed at 1).
 
 Make it with `ExponentialAFTFitter.new`. Methods: `fit`, `predictSurvivalFunction`, `predictCumulativeHazard`, `predictPercentile`, `predictMedian`, `predictExpectation`. Fitted attributes: `params_`, `standardErrors_`, `varianceMatrix_`, `confidenceIntervals_`, `summary`, `score_`, `normMean_`, `normStd_`, `timeline_`, `logLikelihood_`, `AIC_`, `BIC_`, `iterations_`, `converged_`, `alpha_`, `nSamples_`, `nFeaturesIn_`, `paramNames_`. -/
-structure ExponentialAFTFitter where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe ExponentialAFTFitter Estimator := ⟨ExponentialAFTFitter.model⟩
+mojolearn_model ExponentialAFTFitter
 
 namespace ExponentialAFTFitter
 
@@ -1555,9 +1407,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("alpha", p.alpha), ("penalizer", p.penalizer), ("l1_ratio", p.l1Ratio), ("fit_intercept", p.fitIntercept), ("model_ancillary", p.modelAncillary), ("device", p.device)]
 
-/-- A new `ExponentialAFTFitter` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO ExponentialAFTFitter := do
-  return ⟨← Runtime.construct "ExponentialAFTFitter" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new ExponentialAFTFitter "ExponentialAFTFitter"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : ExponentialAFTFitter) (X : Option NDArray := Option.none) (y : NDArray) (eventObserved : Arg := .unset) (weights : Arg := .unset) (ancillary : Arg := .unset) (fitOptions : Arg := .unset) (initialPoint : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -1644,11 +1494,7 @@ end ExponentialAFTFitter
 /-- Log-normal accelerated failure time regression.
 
 Make it with `LogNormalAFTFitter.new`. Methods: `fit`, `predictSurvivalFunction`, `predictCumulativeHazard`, `predictPercentile`, `predictMedian`, `predictExpectation`. Fitted attributes: `params_`, `standardErrors_`, `varianceMatrix_`, `confidenceIntervals_`, `summary`, `score_`, `normMean_`, `normStd_`, `timeline_`, `logLikelihood_`, `AIC_`, `BIC_`, `iterations_`, `converged_`, `alpha_`, `nSamples_`, `nFeaturesIn_`, `paramNames_`. -/
-structure LogNormalAFTFitter where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe LogNormalAFTFitter Estimator := ⟨LogNormalAFTFitter.model⟩
+mojolearn_model LogNormalAFTFitter
 
 namespace LogNormalAFTFitter
 
@@ -1671,9 +1517,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("alpha", p.alpha), ("penalizer", p.penalizer), ("l1_ratio", p.l1Ratio), ("fit_intercept", p.fitIntercept), ("model_ancillary", p.modelAncillary), ("device", p.device)]
 
-/-- A new `LogNormalAFTFitter` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO LogNormalAFTFitter := do
-  return ⟨← Runtime.construct "LogNormalAFTFitter" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new LogNormalAFTFitter "LogNormalAFTFitter"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : LogNormalAFTFitter) (X : Option NDArray := Option.none) (y : NDArray) (eventObserved : Arg := .unset) (weights : Arg := .unset) (ancillary : Arg := .unset) (fitOptions : Arg := .unset) (initialPoint : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -1760,11 +1604,7 @@ end LogNormalAFTFitter
 /-- Log-logistic accelerated failure time regression.
 
 Make it with `LogLogisticAFTFitter.new`. Methods: `fit`, `predictSurvivalFunction`, `predictCumulativeHazard`, `predictPercentile`, `predictMedian`, `predictExpectation`. Fitted attributes: `params_`, `standardErrors_`, `varianceMatrix_`, `confidenceIntervals_`, `summary`, `score_`, `normMean_`, `normStd_`, `timeline_`, `logLikelihood_`, `AIC_`, `BIC_`, `iterations_`, `converged_`, `alpha_`, `nSamples_`, `nFeaturesIn_`, `paramNames_`. -/
-structure LogLogisticAFTFitter where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe LogLogisticAFTFitter Estimator := ⟨LogLogisticAFTFitter.model⟩
+mojolearn_model LogLogisticAFTFitter
 
 namespace LogLogisticAFTFitter
 
@@ -1787,9 +1627,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("alpha", p.alpha), ("penalizer", p.penalizer), ("l1_ratio", p.l1Ratio), ("fit_intercept", p.fitIntercept), ("model_ancillary", p.modelAncillary), ("device", p.device)]
 
-/-- A new `LogLogisticAFTFitter` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO LogLogisticAFTFitter := do
-  return ⟨← Runtime.construct "LogLogisticAFTFitter" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new LogLogisticAFTFitter "LogLogisticAFTFitter"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : LogLogisticAFTFitter) (X : Option NDArray := Option.none) (y : NDArray) (eventObserved : Arg := .unset) (weights : Arg := .unset) (ancillary : Arg := .unset) (fitOptions : Arg := .unset) (initialPoint : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -1876,11 +1714,7 @@ end LogLogisticAFTFitter
 /-- A random survival forest: survival trees grown with the log-rank splitting rule (scikit-survival's RandomSurvivalForest).
 
 Make it with `RandomSurvivalForest.new`. Methods: `fit`, `predict`, `predictCumulativeHazardFunction`, `predictSurvivalFunction`. Fitted attributes: `uniqueTimes_`, `_offsets`, `_colid`, `_quesval`, `_left`, `_curves`, `nFeaturesIn_`. -/
-structure RandomSurvivalForest where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe RandomSurvivalForest Estimator := ⟨RandomSurvivalForest.model⟩
+mojolearn_model RandomSurvivalForest
 
 namespace RandomSurvivalForest
 
@@ -1915,9 +1749,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("n_estimators", p.nEstimators), ("max_depth", p.maxDepth), ("min_samples_split", p.minSamplesSplit), ("min_samples_leaf", p.minSamplesLeaf), ("max_features", p.maxFeatures), ("bootstrap", p.bootstrap), ("max_samples", p.maxSamples), ("random_state", p.randomState), ("n_bins", p.nBins), ("max_leaf_nodes", p.maxLeafNodes), ("min_impurity_decrease", p.minImpurityDecrease), ("device", p.device)]
 
-/-- A new `RandomSurvivalForest` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO RandomSurvivalForest := do
-  return ⟨← Runtime.construct "RandomSurvivalForest" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new RandomSurvivalForest "RandomSurvivalForest"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : RandomSurvivalForest) (X : NDArray) (y : NDArray) (numericMode : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -1963,11 +1795,7 @@ end RandomSurvivalForest
 /-- A single classification tree (CART).
 
 Make it with `DecisionTreeClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `score`, `apply`, `stagedPredict`, `predictWithLeaves`. Fitted attributes: `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `nFeaturesIn_`, `nClasses_`, `classes_`, `nClassesPerOutput_`, `fitLoop_`, `inferenceEngine_`, `featureImportances_`, `oobScore_`, `oobDecisionFunction_`. -/
-structure DecisionTreeClassifier where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe DecisionTreeClassifier Estimator := ⟨DecisionTreeClassifier.model⟩
+mojolearn_model DecisionTreeClassifier
 
 namespace DecisionTreeClassifier
 
@@ -2012,9 +1840,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("criterion", p.criterion), ("splitter", p.splitter), ("max_depth", p.maxDepth), ("min_samples_split", p.minSamplesSplit), ("min_samples_leaf", p.minSamplesLeaf), ("min_weight_fraction_leaf", p.minWeightFractionLeaf), ("max_features", p.maxFeatures), ("random_state", p.randomState), ("max_leaf_nodes", p.maxLeafNodes), ("min_impurity_decrease", p.minImpurityDecrease), ("class_weight", p.classWeight), ("ccp_alpha", p.ccpAlpha), ("monotonic_cst", p.monotonicCst), ("n_bins", p.nBins), ("device", p.device), ("inference_engine", p.inferenceEngine), ("numeric_mode", p.numericMode)]
 
-/-- A new `DecisionTreeClassifier` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO DecisionTreeClassifier := do
-  return ⟨← Runtime.construct "DecisionTreeClassifier" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new DecisionTreeClassifier "DecisionTreeClassifier"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : DecisionTreeClassifier) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -2095,11 +1921,7 @@ end DecisionTreeClassifier
 /-- A single regression tree (CART).
 
 Make it with `DecisionTreeRegressor.new`. Methods: `fit`, `predict`, `score`, `apply`, `stagedPredict`, `predictWithLeaves`. Fitted attributes: `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `nFeaturesIn_`, `fitLoop_`, `inferenceEngine_`, `featureImportances_`, `oobScore_`, `oobPrediction_`. -/
-structure DecisionTreeRegressor where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe DecisionTreeRegressor Estimator := ⟨DecisionTreeRegressor.model⟩
+mojolearn_model DecisionTreeRegressor
 
 namespace DecisionTreeRegressor
 
@@ -2142,9 +1964,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("criterion", p.criterion), ("splitter", p.splitter), ("max_depth", p.maxDepth), ("min_samples_split", p.minSamplesSplit), ("min_samples_leaf", p.minSamplesLeaf), ("min_weight_fraction_leaf", p.minWeightFractionLeaf), ("max_features", p.maxFeatures), ("random_state", p.randomState), ("max_leaf_nodes", p.maxLeafNodes), ("min_impurity_decrease", p.minImpurityDecrease), ("ccp_alpha", p.ccpAlpha), ("monotonic_cst", p.monotonicCst), ("n_bins", p.nBins), ("device", p.device), ("inference_engine", p.inferenceEngine), ("numeric_mode", p.numericMode)]
 
-/-- A new `DecisionTreeRegressor` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO DecisionTreeRegressor := do
-  return ⟨← Runtime.construct "DecisionTreeRegressor" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new DecisionTreeRegressor "DecisionTreeRegressor"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : DecisionTreeRegressor) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -2212,11 +2032,7 @@ end DecisionTreeRegressor
 /-- An unsupervised embedding by totally random trees.
 
 Make it with `RandomTreesEmbedding.new`. Methods: `fit`, `transform`, `fitTransform`, `apply`, `getFeatureNamesOut`. Fitted attributes: `nFeaturesIn_`, `nTrees_`, `nOutputFeatures_`, `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `_nodeCol`, `_treeBase`, `forest_`. -/
-structure RandomTreesEmbedding where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe RandomTreesEmbedding Estimator := ⟨RandomTreesEmbedding.model⟩
+mojolearn_model RandomTreesEmbedding
 
 namespace RandomTreesEmbedding
 
@@ -2255,9 +2071,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("n_estimators", p.nEstimators), ("max_depth", p.maxDepth), ("min_samples_split", p.minSamplesSplit), ("min_samples_leaf", p.minSamplesLeaf), ("min_weight_fraction_leaf", p.minWeightFractionLeaf), ("max_leaf_nodes", p.maxLeafNodes), ("min_impurity_decrease", p.minImpurityDecrease), ("sparse_output", p.sparseOutput), ("n_jobs", p.nJobs), ("random_state", p.randomState), ("verbose", p.verbose), ("warm_start", p.warmStart), ("numeric_mode", p.numericMode), ("device", p.device)]
 
-/-- A new `RandomTreesEmbedding` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO RandomTreesEmbedding := do
-  return ⟨← Runtime.construct "RandomTreesEmbedding" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new RandomTreesEmbedding "RandomTreesEmbedding"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : RandomTreesEmbedding) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -2319,11 +2133,7 @@ end RandomTreesEmbedding
 /-- A saved random forest or extra-trees model that predicts on the CPU.
 
 Make it with `HostForest.new`. Methods: `predict`, `predictProba`. Fitted attributes: `nFeaturesIn_`, `nTrees`, `modelSha256`, `classes_`, `nClasses_`, `estimator`, `device`, `inferenceEngine`. -/
-structure HostForest where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe HostForest Estimator := ⟨HostForest.model⟩
+mojolearn_model HostForest
 
 namespace HostForest
 
@@ -2358,9 +2168,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("estimator", p.estimator), ("offsets", p.offsets), ("colid", p.colid), ("quesval", p.quesval), ("left_child", p.leftChild), ("leaves", p.leaves), ("n_features", p.nFeatures), ("n_trees", p.nTrees), ("num_outputs", p.numOutputs), ("classes", p.classes), ("device", p.device), ("inference_engine", p.inferenceEngine)]
 
-/-- A new `HostForest` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO HostForest := do
-  return ⟨← Runtime.construct "HostForest" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new HostForest "HostForest"
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : HostForest) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
@@ -2401,11 +2209,7 @@ end HostForest
 /-- t-distributed Stochastic Neighbor Embedding (t-SNE) into two dimensions.
 
 Make it with `TSNE.new`. Methods: `fit`, `fitTransform`. Fitted attributes: `embedding_`, `klDivergence_`, `learningRate_`, `nIter_`, `fitLoop_`, `nFeaturesIn_`. -/
-structure TSNE where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe TSNE Estimator := ⟨TSNE.model⟩
+mojolearn_model TSNE
 
 namespace TSNE
 
@@ -2440,9 +2244,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("n_components", p.nComponents), ("perplexity", p.perplexity), ("early_exaggeration", p.earlyExaggeration), ("learning_rate", p.learningRate), ("max_iter", p.maxIter), ("init", p.init), ("random_state", p.randomState), ("post_exaggeration_learning_rate_factor", p.postExaggerationLearningRateFactor), ("verbose", p.verbose), ("n_jobs", p.nJobs), ("device", p.device), ("numeric_mode", p.numericMode)]
 
-/-- A new `TSNE` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO TSNE := do
-  return ⟨← Runtime.construct "TSNE" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new TSNE "TSNE"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : TSNE) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -2477,11 +2279,7 @@ end TSNE
 /-- Mini-batch k-means clustering.
 
 Make it with `MiniBatchKMeans.new`. Methods: `fit`, `partialFit`, `getFeatureNamesOut`, `fitPredict`, `fitTransform`, `predict`, `transform`, `score`. Fitted attributes: `clusterCenters_`, `counts_`, `labels_`, `inertia_`, `nSteps_`, `nIter_`, `fitLoop_`, `nFeaturesIn_`. -/
-structure MiniBatchKMeans where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe MiniBatchKMeans Estimator := ⟨MiniBatchKMeans.model⟩
+mojolearn_model MiniBatchKMeans
 
 namespace MiniBatchKMeans
 
@@ -2520,9 +2318,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("n_clusters", p.nClusters), ("init", p.init), ("max_iter", p.maxIter), ("batch_size", p.batchSize), ("verbose", p.verbose), ("compute_labels", p.computeLabels), ("random_state", p.randomState), ("tol", p.tol), ("max_no_improvement", p.maxNoImprovement), ("init_size", p.initSize), ("n_init", p.nInit), ("reassignment_ratio", p.reassignmentRatio), ("numeric_mode", p.numericMode), ("device", p.device)]
 
-/-- A new `MiniBatchKMeans` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO MiniBatchKMeans := do
-  return ⟨← Runtime.construct "MiniBatchKMeans" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new MiniBatchKMeans "MiniBatchKMeans"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : MiniBatchKMeans) (X : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -2587,11 +2383,7 @@ end MiniBatchKMeans
 /-- Bisecting k-means clustering.
 
 Make it with `BisectingKMeans.new`. Methods: `fit`, `fitPredict`, `fitTransform`, `predict`, `transform`, `score`, `getFeatureNamesOut`. Fitted attributes: `clusterCenters_`, `labels_`, `inertia_`, `treeNodes_`, `treeCenters_`, `nFeaturesIn_`. -/
-structure BisectingKMeans where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe BisectingKMeans Estimator := ⟨BisectingKMeans.model⟩
+mojolearn_model BisectingKMeans
 
 namespace BisectingKMeans
 
@@ -2626,9 +2418,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("n_clusters", p.nClusters), ("init", p.init), ("n_init", p.nInit), ("random_state", p.randomState), ("max_iter", p.maxIter), ("verbose", p.verbose), ("tol", p.tol), ("copy_x", p.copyX), ("algorithm", p.algorithm), ("bisecting_strategy", p.bisectingStrategy), ("numeric_mode", p.numericMode), ("device", p.device)]
 
-/-- A new `BisectingKMeans` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO BisectingKMeans := do
-  return ⟨← Runtime.construct "BisectingKMeans" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new BisectingKMeans "BisectingKMeans"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : BisectingKMeans) (X : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -2683,11 +2473,7 @@ end BisectingKMeans
 /-- Mean shift clustering with a flat kernel.
 
 Make it with `MeanShift.new`. Methods: `fit`, `fitPredict`, `predict`. Fitted attributes: `clusterCenters_`, `labels_`, `bandwidth_`, `nIter_`, `nFeaturesIn_`. -/
-structure MeanShift where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe MeanShift Estimator := ⟨MeanShift.model⟩
+mojolearn_model MeanShift
 
 namespace MeanShift
 
@@ -2716,9 +2502,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("bandwidth", p.bandwidth), ("seeds", p.seeds), ("bin_seeding", p.binSeeding), ("min_bin_freq", p.minBinFreq), ("cluster_all", p.clusterAll), ("n_jobs", p.nJobs), ("max_iter", p.maxIter), ("numeric_mode", p.numericMode), ("device", p.device)]
 
-/-- A new `MeanShift` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO MeanShift := do
-  return ⟨← Runtime.construct "MeanShift" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new MeanShift "MeanShift"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : MeanShift) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -2754,11 +2538,7 @@ end MeanShift
 /-- Ordering points to identify the clustering structure.
 
 Make it with `OPTICS.new`. Methods: `fit`, `fitPredict`. Fitted attributes: `labels_`, `coreDistances_`, `reachability_`, `ordering_`, `predecessor_`, `clusterHierarchy_`, `nFeaturesIn_`. -/
-structure OPTICS where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe OPTICS Estimator := ⟨OPTICS.model⟩
+mojolearn_model OPTICS
 
 namespace OPTICS
 
@@ -2801,9 +2581,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("min_samples", p.minSamples), ("max_eps", p.maxEps), ("metric", p.metric), ("p", p.p), ("metric_params", p.metricParams), ("cluster_method", p.clusterMethod), ("eps", p.eps), ("xi", p.xi), ("predecessor_correction", p.predecessorCorrection), ("min_cluster_size", p.minClusterSize), ("algorithm", p.algorithm), ("leaf_size", p.leafSize), ("memory", p.memory), ("n_jobs", p.nJobs), ("numeric_mode", p.numericMode), ("device", p.device)]
 
-/-- A new `OPTICS` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO OPTICS := do
-  return ⟨← Runtime.construct "OPTICS" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new OPTICS "OPTICS"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : OPTICS) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -2841,11 +2619,7 @@ end OPTICS
 /-- Affinity propagation clustering.
 
 Make it with `AffinityPropagation.new`. Methods: `fit`, `fitPredict`, `predict`. Fitted attributes: `clusterCenters_`, `clusterCentersIndices_`, `labels_`, `affinityMatrix_`, `messageDiag_`, `nIter_`, `nFeaturesIn_`. -/
-structure AffinityPropagation where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe AffinityPropagation Estimator := ⟨AffinityPropagation.model⟩
+mojolearn_model AffinityPropagation
 
 namespace AffinityPropagation
 
@@ -2876,9 +2650,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("damping", p.damping), ("max_iter", p.maxIter), ("convergence_iter", p.convergenceIter), ("copy", p.copy), ("preference", p.preference), ("affinity", p.affinity), ("verbose", p.verbose), ("random_state", p.randomState), ("numeric_mode", p.numericMode), ("device", p.device)]
 
-/-- A new `AffinityPropagation` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO AffinityPropagation := do
-  return ⟨← Runtime.construct "AffinityPropagation" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new AffinityPropagation "AffinityPropagation"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : AffinityPropagation) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -2920,11 +2692,7 @@ end AffinityPropagation
 /-- Variational Bayesian estimation of a Gaussian mixture.
 
 Make it with `BayesianGaussianMixture.new`. Methods: `fit`, `fitPredict`, `predict`, `predictProba`, `scoreSamples`, `score`. Fitted attributes: `weights_`, `means_`, `meanPrecision_`, `logConstants_`, `meanPrior_`, `weightConcentrationPrior_`, `meanPrecisionPrior_`, `degreesOfFreedomPrior_`, `covariances_`, `precisionsCholesky_`, `weightConcentration_`, `degreesOfFreedom_`, `covariancePrior_`, `lowerBound_`, `nIter_`, `converged_`, `labels_`, `nFeaturesIn_`. -/
-structure BayesianGaussianMixture where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe BayesianGaussianMixture Estimator := ⟨BayesianGaussianMixture.model⟩
+mojolearn_model BayesianGaussianMixture
 
 namespace BayesianGaussianMixture
 
@@ -2973,9 +2741,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("n_components", p.nComponents), ("covariance_type", p.covarianceType), ("tol", p.tol), ("reg_covar", p.regCovar), ("max_iter", p.maxIter), ("n_init", p.nInit), ("init_params", p.initParams), ("weight_concentration_prior_type", p.weightConcentrationPriorType), ("weight_concentration_prior", p.weightConcentrationPrior), ("mean_precision_prior", p.meanPrecisionPrior), ("mean_prior", p.meanPrior), ("degrees_of_freedom_prior", p.degreesOfFreedomPrior), ("covariance_prior", p.covariancePrior), ("random_state", p.randomState), ("warm_start", p.warmStart), ("verbose", p.verbose), ("verbose_interval", p.verboseInterval), ("numeric_mode", p.numericMode), ("device", p.device)]
 
-/-- A new `BayesianGaussianMixture` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO BayesianGaussianMixture := do
-  return ⟨← Runtime.construct "BayesianGaussianMixture" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new BayesianGaussianMixture "BayesianGaussianMixture"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : BayesianGaussianMixture) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
@@ -3062,11 +2828,7 @@ end BayesianGaussianMixture
 /-- Harmony batch integration of a cell embedding.
 
 Make it with `Harmony.new`. Methods: `fit`, `fitTransform`. Fitted attributes: `embedding_`, `R_`, `clusterCenters_`, `objective_`, `nIter_`, `converged_`, `nClusters_`, `nFeaturesIn_`. -/
-structure Harmony where
-  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
-  model : Estimator
-
-instance : Coe Harmony Estimator := ⟨Harmony.model⟩
+mojolearn_model Harmony
 
 namespace Harmony
 
@@ -3107,9 +2869,7 @@ structure Params where
 def Params.toArgs (p : Params) : Array (String × Arg) :=
   #[("n_clusters", p.nClusters), ("theta", p.theta), ("sigma", p.sigma), ("lamb", p.lamb), ("alpha", p.alpha), ("tau", p.tau), ("block_size", p.blockSize), ("max_iter_harmony", p.maxIterHarmony), ("max_iter_kmeans", p.maxIterKmeans), ("epsilon_cluster", p.epsilonCluster), ("epsilon_harmony", p.epsilonHarmony), ("reference_values", p.referenceValues), ("random_state", p.randomState), ("numeric_mode", p.numericMode), ("device", p.device)]
 
-/-- A new `Harmony` from its parameters (and `kwargs`, by Python name). -/
-def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Harmony := do
-  return ⟨← Runtime.construct "Harmony" (Runtime.given p.toArgs kwargs) Option.none⟩
+mojolearn_new Harmony "Harmony"
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : Harmony) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
