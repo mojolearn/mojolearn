@@ -1912,37 +1912,77 @@ def _codes(slot: _SlotPtr, q: _Query, dst: Int, wide: Bool) raises:
     _ = len(votes)
 
 
+def _multi_codes(slot: _SlotPtr, q: _Query, dst: Int, wide: Bool) raises:
+    """A multi-output classifier's int32 codes rows x n_outputs at `dst` (lane trees-multi2, audit trees-multioutput
+    C): `_codes`' rule per output. Where the image serves the fused labels (`slot.labels`: a GPU image) the vote stays
+    on the device and the argmax runs there per output block (XF_RESIDENT_LABELS / XF_RESIDENT_ROWS mode 1 with the
+    output groups: ensemble/forest_inference_model.mojo `_labels_on`), one read of the codes; a MEMBER_I64 `dst` gets
+    them widened once. Otherwise (a host image: the CPU column) the vote then `multi_output_argmax` across the host's
+    cores, as before. Each output's first-max class on both columns."""
+    _ensure_prepared(slot)
+    var x = q.x
+    var n_out = slot[].mo.n_outputs
+    if slot[].labels:
+        var narrow = List[Int32]()
+        var target = dst
+        if wide:
+            narrow = List[Int32](length=max(x.rows * n_out, 1), fill=0)
+            target = Int(narrow.unsafe_ptr())
+        var wrote = 0
+        # THE TREE RESIDENT BOUND: the snapshot pinned for the kernel (built again if it was evicted).
+        var held = _hold(slot)
+        try:
+            if q.store_id >= 0:
+                wrote = xf_resident_rows(slot[].key, 1, slot[].snapshot, q.store_id, q.index, target, x.rows, x.cols,
+                                         slot[].outputs, n_out)
+            else:
+                wrote = xf_resident_labels(slot[].key, slot[].snapshot, x.data, target, x.rows, x.cols,
+                                           slot[].outputs, n_out)
+        finally:
+            if held:
+                _let_go(slot)
+        if wrote != x.rows:
+            raise Error("RuntimeError: forest label prediction wrote " + String(wrote) + " of " + String(x.rows) + " rows")
+        if wide:
+            _widen_codes(Int(narrow.unsafe_ptr()), dst, x.rows * n_out)
+        _ = len(narrow)  # read through its address by the widening above
+        return
+    var votes = List[Float32](length=max(x.rows * slot[].outputs, 1), fill=Float32(0))
+    _vote(slot, q, Int(votes.unsafe_ptr()))
+    if wide:
+        multi_output_argmax[True](Int(votes.unsafe_ptr()), dst, x.rows, slot[].mo)
+    else:
+        multi_output_argmax[False](Int(votes.unsafe_ptr()), dst, x.rows, slot[].mo)
+    _ = len(votes)  # read through its address above
+
+
 def _multi_predict(slot: _SlotPtr, q: _Query, call: MutPointer[MemberCall, MutUntrackedOrigin], proba: Bool,
                    estimator: String) raises:
-    """A multi-output classifier's predict / predict_proba (lane trees-multioutput): the forest's vote on the state's
-    route (rows x `n_outputs * stride`, each output's block averaged over the trees), then per row and output the
-    first-max class among that output's columns (int32 codes rows x n_outputs; int64 into a MEMBER_I64 dst), or each
-    output's probability columns side by side (rows x the counts' sum; float64 into a MEMBER_F64 dst). The fused-labels
-    route answers one output's argmax, so it is not taken; the vote's scratch is one allocation per call."""
+    """A multi-output classifier's predict / predict_proba (lane trees-multioutput): predict is each output's
+    first-max class (`_multi_codes`: on the device where the image serves the fused labels, lane trees-multi2; int32
+    codes rows x n_outputs, int64 into a MEMBER_I64 dst); predict_proba the forest's vote on the state's route (rows x
+    `n_outputs * stride`, each output's block averaged over the trees) with each output's probability columns side by
+    side (rows x the counts' sum; float64 into a MEMBER_F64 dst). The vote's scratch is one allocation per call."""
     var rows = q.x.rows
-    var votes = List[Float32](length=max(rows * slot[].outputs, 1), fill=Float32(0))
-    if proba:
-        var wide = call[].dst.dense_host(MEMBER_F64)
-        if not wide:
-            _dense(call[].dst, MEMBER_F32, "the probability buffer", estimator)
-        if call[].dst.rows != rows or call[].dst.cols != slot[].mo.proba_cols():
-            raise Error("ValueError: the probability buffer holds every output's class probabilities, one row per "
-                + "row of X")
-        _vote(slot, q, Int(votes.unsafe_ptr()))
-        if wide:
-            multi_output_compact[True](Int(votes.unsafe_ptr()), call[].dst.data, rows, slot[].mo)
-        else:
-            multi_output_compact[False](Int(votes.unsafe_ptr()), call[].dst.data, rows, slot[].mo)
-    else:
+    if not proba:
         var wide = call[].dst.dtype == MEMBER_I64
         _dense(call[].dst, MEMBER_I64 if wide else MEMBER_I32, "the prediction buffer (class codes)", estimator)
         if call[].dst.rows != rows or call[].dst.cols != slot[].mo.n_outputs:
             raise Error("ValueError: the prediction buffer holds one class code per output, one row per row of X")
-        _vote(slot, q, Int(votes.unsafe_ptr()))
-        if wide:
-            multi_output_argmax[True](Int(votes.unsafe_ptr()), call[].dst.data, rows, slot[].mo)
-        else:
-            multi_output_argmax[False](Int(votes.unsafe_ptr()), call[].dst.data, rows, slot[].mo)
+        _multi_codes(slot, q, call[].dst.data, wide)
+        return
+    var votes = List[Float32](length=max(rows * slot[].outputs, 1), fill=Float32(0))
+    var wide = call[].dst.dense_host(MEMBER_F64)
+    if not wide:
+        _dense(call[].dst, MEMBER_F32, "the probability buffer", estimator)
+    if call[].dst.rows != rows or call[].dst.cols != slot[].mo.proba_cols():
+        raise Error("ValueError: the probability buffer holds every output's class probabilities, one row per "
+            + "row of X")
+    _vote(slot, q, Int(votes.unsafe_ptr()))
+    if wide:
+        multi_output_compact[True](Int(votes.unsafe_ptr()), call[].dst.data, rows, slot[].mo)
+    else:
+        multi_output_compact[False](Int(votes.unsafe_ptr()), call[].dst.data, rows, slot[].mo)
     _ = len(votes)  # read through its address above
 
 
@@ -2005,12 +2045,23 @@ def _multi_score(slot: _SlotPtr, q: _Query, call: MutPointer[MemberCall, MutUntr
         y_fold = List[Int32](length=max(rows * n_out, 1), fill=0)
         _take_rows_i32_wide(call[].y.data, q.index, rows, n_out, Int(y_fold.unsafe_ptr()))
         y_addr = Int(y_fold.unsafe_ptr())
-    var votes = List[Float32](length=max(rows * slot[].outputs, 1), fill=Float32(0))
-    var codes = List[Int32](length=max(rows * n_out, 1), fill=0)
-    _vote(slot, q, Int(votes.unsafe_ptr()))
-    multi_output_argmax[False](Int(votes.unsafe_ptr()), Int(codes.unsafe_ptr()), rows, slot[].mo)
-    var hits = multi_output_subset_hits(Int(codes.unsafe_ptr()), y_addr, rows, n_out)
-    _ = len(votes)
+    var codes = List[Int32]()
+    var hits = 0
+    _ensure_prepared(slot)
+    if q.store_id >= 0 and slot[].labels and rows > 0:
+        # XF_RESIDENT_ROWS mode 2 with the output groups (lane trees-multi2): the fold's rows x n_outputs codes read
+        # ON THE DEVICE against the per-output argmax; one word (the rows whose every output agrees) comes back
+        var held = _hold(slot)  # THE TREE RESIDENT BOUND: pinned for the kernel
+        try:
+            hits = xf_resident_rows(slot[].key, 2, slot[].snapshot, q.store_id, q.index, y_addr, rows, q.x.cols,
+                                    slot[].outputs, n_out)
+        finally:
+            if held:
+                _let_go(slot)
+    else:
+        codes = List[Int32](length=max(rows * n_out, 1), fill=0)
+        _multi_codes(slot, q, Int(codes.unsafe_ptr()), False)
+        hits = multi_output_subset_hits(Int(codes.unsafe_ptr()), y_addr, rows, n_out)
     _ = len(codes)
     _ = len(y_fold)
     call[].value = Float64(hits) / Float64(rows) if rows > 0 else 0.0

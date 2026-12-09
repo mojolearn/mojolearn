@@ -147,9 +147,15 @@ def xf_resident_predict(key: EntryRef, handle: Int, x: Int, out_addr: Int, rows:
 
 
 def xf_resident_labels(key: EntryRef, handle: Int, x: Int, out_addr: Int, rows: Int, cols: Int,
-                       outputs: Int) raises -> Int:
-    """The former `forest_predict_resident_labels_gpu`."""
-    return _query(key, XF_RESIDENT_LABELS, handle, x, out_addr, rows, cols, outputs)
+                       outputs: Int, groups: Int = 1) raises -> Int:
+    """The former `forest_predict_resident_labels_gpu`. `groups` (lane trees-multi2): a multi-output classifier's
+    outputs, one int32 code per output (rows x groups) from the device argmax; sent as the request's fourth int only
+    when above 1, so a one-output call sends the three ints it sent before."""
+    if groups == 1:
+        return _query(key, XF_RESIDENT_LABELS, handle, x, out_addr, rows, cols, outputs)
+    var addrs: List[Int] = [handle, x, out_addr]
+    var ints: List[Int] = [rows, cols, outputs, groups]
+    return _call(key, XF_RESIDENT_LABELS, addrs, ints)
 
 
 def xf_strict_prepare(key: EntryRef, model: List[Int], features: Int, trees: Int, outputs: Int) raises -> Int:
@@ -242,13 +248,17 @@ def xf_fit_rows(key: EntryRef, classifier: Bool, args: ForestFitArgs) raises -> 
 
 
 def xf_resident_rows(key: EntryRef, mode: Int, handle: Int, store_id: Int, idx: Int, out_addr: Int,
-                     rows: Int, cols: Int, outputs: Int) raises -> Int:
+                     rows: Int, cols: Int, outputs: Int, groups: Int = 1) raises -> Int:
     """XF_RESIDENT_ROWS (lane vdf-scope-trees2a; an image with
     XF_CAP_DEV_ROWS): the resident vote (`mode` 0, float32 at `out_addr`),
     the int32 codes (1) of rows `idx` (`rows` host int64 words) of the
     image's device store slot `store_id`, taken on the device, or (2, lane
     vdf-scope-trees3) the count of those rows whose code equals the int32
-    true code at `out_addr` (read on the device)."""
+    true code at `out_addr` (read on the device). `groups` (lane
+    trees-multi2): a multi-output classifier's outputs (modes 1 and 2), sent
+    as a sixth int only when above 1."""
     var addrs: List[Int] = [handle, idx, out_addr]
     var ints: List[Int] = [rows, cols, outputs, store_id, mode]
+    if groups != 1:
+        ints.append(groups)
     return _call(key, XF_RESIDENT_ROWS, addrs, ints)

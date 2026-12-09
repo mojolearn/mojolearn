@@ -21,8 +21,8 @@ from core.device_fold import device_exclusive_scan_total
 from core.multi_gpu import transfer_bytes
 from ensemble.forest_inference import (
     forest_add, reached_leaf, FOREST_PACKED_NODES, FOREST_FINITE_TPB, device_ptr_all_finite,
-    device_all_finite, launch_forest_argmax, forest_count_equal, forest_pack_resident, forest_validate_device,
-    _forest_tree_of,
+    device_all_finite, launch_forest_argmax, forest_count_equal_groups, forest_pack_resident,
+    forest_validate_device, _forest_tree_of,
 )
 
 
@@ -664,19 +664,20 @@ struct PooledForest(Movable):
         _ = dout^
 
     def predict_labels_into[RF_INPUT: Bool](mut self, x: MutPointer[Float32, MutAnyOrigin],
-        output: MutPointer[Int32, MutAnyOrigin], rows: Int,
+        output: MutPointer[Int32, MutAnyOrigin], rows: Int, groups: Int = 1,
     ) raises:
         """Class codes: the row argmax runs on owner 0's device over the
-        resident votes (the host argmax loop is gone)."""
+        resident votes (the host argmax loop is gone). `groups` (lane
+        trees-multi2): one code per output of a multi-output classifier."""
         if rows <= 0:
             return
         var no_ctx = Optional[DeviceContext]()
         var no_src = Optional[DeviceBuffer[DType.float32]]()
-        _ = self._labels_out[RF_INPUT](x, no_ctx, no_src, output, rows)
+        _ = self._labels_out[RF_INPUT](x, no_ctx, no_src, output, rows, False, groups)
 
     def predict_labels_rows_into[RF_INPUT: Bool](mut self, src_ctx: DeviceContext,
         var dx: DeviceBuffer[DType.float32], output: MutPointer[Int32, MutAnyOrigin], rows: Int,
-        score: Bool = False,
+        score: Bool = False, groups: Int = 1,
     ) raises -> Int:
         """`predict_labels_into` on rows already resident in `dx` on
         `src_ctx` (as `predict_rows_into`; lane vdf-scope-trees3); rows
@@ -687,22 +688,25 @@ struct PooledForest(Movable):
         var ctx_given = Optional[DeviceContext](src_ctx.copy())
         var src_given = Optional[DeviceBuffer[DType.float32]](dx^)
         var unused = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(output))
-        return self._labels_out[RF_INPUT](unused, ctx_given, src_given, output, rows, score)
+        return self._labels_out[RF_INPUT](unused, ctx_given, src_given, output, rows, score, groups)
 
     def _labels_out[RF_INPUT: Bool](mut self, x: MutPointer[Float32, MutAnyOrigin],
         src_ctx: Optional[DeviceContext], mut src: Optional[DeviceBuffer[DType.float32]],
-        output: MutPointer[Int32, MutAnyOrigin], rows: Int, score: Bool = False,
+        output: MutPointer[Int32, MutAnyOrigin], rows: Int, score: Bool = False, groups: Int = 1,
     ) raises -> Int:
         """The codes (rows written) or, with `score`, the count of codes
-        equal to the true codes at `output` (read on owner 0's device)."""
+        equal to the true codes at `output` (read on owner 0's device).
+        `groups` (lane trees-multi2): the argmax over rows x groups blocks of
+        `outputs // groups` columns, codes rows x groups, the score a row's
+        every output (ensemble/forest_inference_model.mojo `_labels_on`)."""
         var dout = self._finish_resident[RF_INPUT](x, src_ctx, src, rows)
         ref ctx = self.owners[0].ctx.value()
-        var dlab = ctx.enqueue_create_buffer[DType.int32](rows)
+        var dlab = ctx.enqueue_create_buffer[DType.int32](rows * groups)
         var answer = rows
         try:
-            launch_forest_argmax(ctx, dout, dlab, rows, self.outputs)
+            launch_forest_argmax(ctx, dout, dlab, rows * groups, self.outputs // groups)
             if score:
-                answer = forest_count_equal(ctx, dlab, Int(output), rows)
+                answer = forest_count_equal_groups(ctx, dlab, Int(output), rows, groups)
             else:
                 ctx.enqueue_copy(dst_ptr=output, src_buf=dlab)
                 ctx.synchronize()

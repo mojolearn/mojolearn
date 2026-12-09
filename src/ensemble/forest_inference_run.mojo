@@ -81,9 +81,11 @@ def forest_predict_resident_into_gpu_native[RF_INPUT: Bool, REUSE_IO: Bool = Fal
 
 
 def forest_predict_resident_labels_gpu_native[RF_INPUT: Bool](
-    handle: Int, x_addr: Int, out_addr: Int, rows: Int, features: Int, outputs: Int) raises -> Int:
-    """XF_RESIDENT_LABELS: the resident classifier's int32 codes."""
-    if rows < 0 or features < 1 or outputs < 2:
+    handle: Int, x_addr: Int, out_addr: Int, rows: Int, features: Int, outputs: Int, groups: Int = 1) raises -> Int:
+    """XF_RESIDENT_LABELS: the resident classifier's int32 codes. `groups` (lane trees-multi2, XF_RESIDENT_LABELS'
+    optional fourth int): a multi-output classifier's outputs, the vote `groups` blocks of `outputs // groups`
+    columns, one code per output (rows x groups int32 at `out_addr`), the argmax on the device."""
+    if rows < 0 or features < 1 or outputs < 2 or groups < 1 or outputs < 2 * groups or outputs % groups != 0:
         raise Error("invalid resident label prediction dimensions")
     if rows > 2147483647 // features or rows > 2147483647 // outputs:
         raise Error("resident label prediction dimensions exceed Int32")
@@ -91,12 +93,13 @@ def forest_predict_resident_labels_gpu_native[RF_INPUT: Bool](
     var op = _i32_ptr(out_addr)
     resident_predict_labels[RF_INPUT](handle,
         xp.unsafe_origin_cast[MutAnyOrigin](), op.unsafe_origin_cast[MutAnyOrigin](),
-        rows, features, outputs)
+        rows, features, outputs, groups)
     return rows
 
 
 def forest_resident_rows_native[RF_INPUT: Bool](mut store: DeviceStore, ctx: DeviceContext, mode: Int,
-    handle: Int, store_id: Int, idx_addr: Int, out_addr: Int, rows: Int, features: Int, outputs: Int) raises -> Int:
+    handle: Int, store_id: Int, idx_addr: Int, out_addr: Int, rows: Int, features: Int, outputs: Int,
+    groups: Int = 1) raises -> Int:
     """XF_RESIDENT_ROWS (lane vdf-scope-trees2a): the resident vote
     (`mode` 0, float32 at `out_addr`) or (1) the int32 codes of rows
     `idx_addr` (`rows` host int64 words) of the image's device store slot
@@ -113,14 +116,19 @@ def forest_resident_rows_native[RF_INPUT: Bool](mut store: DeviceStore, ctx: Dev
     rows that path made before is gone. Mode 2 (lane vdf-scope-trees3, a
     classifier's score): `out_addr` holds the rows' int32 true codes, read
     on the device against the predicted codes; returns the matching row
-    count (one word read back, no codes)."""
+    count (one word read back, no codes). `groups` (lane trees-multi2, the
+    request's optional sixth int; modes 1 and 2 only): a multi-output
+    classifier's outputs: codes rows x groups, and mode 2 counts the rows
+    whose every output agrees with the rows x groups true codes."""
     if rows < 0 or features < 1 or outputs < 1:
         raise Error("invalid resident prediction dimensions")
     if mode < 0 or mode > 2:
         raise Error("invalid resident prediction mode")
     var labels = mode != 0
-    if labels and outputs < 2:
+    if labels and (outputs < 2 or groups < 1 or outputs < 2 * groups or outputs % groups != 0):
         raise Error("invalid resident label prediction dimensions")
+    if not labels and groups != 1:
+        raise Error("invalid resident prediction groups: the vote is one block a row")
     if rows > 2147483647 // features or rows > 2147483647 // outputs:
         raise Error("resident prediction dimensions exceed Int32")
     if rows == 0:
@@ -131,7 +139,7 @@ def forest_resident_rows_native[RF_INPUT: Bool](mut store: DeviceStore, ctx: Dev
         var dx = store._held(taken, rows * features)
         if labels:
             answer = resident_labels_rows_into[RF_INPUT](handle, ctx, dx,
-                _i32_ptr(out_addr).unsafe_origin_cast[MutAnyOrigin](), rows, features, outputs, mode == 2)
+                _i32_ptr(out_addr).unsafe_origin_cast[MutAnyOrigin](), rows, features, outputs, mode == 2, groups)
         else:
             resident_predict_rows_into[RF_INPUT](handle, ctx, dx,
                 _f32_ptr(out_addr).unsafe_origin_cast[MutAnyOrigin](), rows, features, outputs)

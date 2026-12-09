@@ -46,7 +46,12 @@ published in `core/forest_entry_table.mojo`; descriptor shape of
   XF_RESIDENT_PREPARE addrs [offsets, colid, quesval, left, leaves]; ints
                       [features, trees, outputs, ordered (-1 default)].
   XF_RESIDENT_PREDICT addrs [handle, x, out]; ints [rows, cols, outputs].
-  XF_RESIDENT_LABELS  as XF_RESIDENT_PREDICT, int32 class codes out.
+  XF_RESIDENT_LABELS  as XF_RESIDENT_PREDICT, int32 class codes out. An
+                      optional fourth int (lane trees-multi2, v7): the
+                      output groups of a multi-output classifier, its vote
+                      `groups` blocks of `outputs / groups` columns a row,
+                      one code per output out (rows x groups), the argmax on
+                      the device; an image serving one output refuses it.
   XF_RESIDENT_RELEASE ints [handle] (the resident table's native release).
   XF_STRICT_PREPARE   as XF_RESIDENT_PREPARE without `ordered` (host images).
   XF_STRICT_PREDICT   as XF_RESIDENT_PREDICT.
@@ -109,6 +114,9 @@ published in `core/forest_entry_table.mojo`; descriptor shape of
                       the snapshots share the image's one context). A
                       snapshot on several devices takes them device to
                       device (lane vdf-scope-trees3). Returns rows written.
+                      An optional sixth int (lane trees-multi2, v7): the
+                      output groups of modes 1 and 2, as XF_RESIDENT_LABELS'
+                      fourth (mode 2 counts a row when every output agrees).
 
 THE ET CLASSIFIER'S INT32 CODES (lane vdf-scope-trees3, 2026-11-24): shape bit
 2 (`XF_SHAPE_Y_CODES`, sent only to an image answering XF_CAP_ET_CODES) says an
@@ -126,7 +134,9 @@ from core.fit_loop_clock import FitLoop
 # v4 (lane vdf-scope-trees2a, 2026-11-24): XF_RESIDENT_ROWS appended.
 # v5 (lane vdf-scope-trees3, 2026-11-24): shape bit XF_SHAPE_Y_CODES.
 # v6 (lane trees-multioutput, 2026-12-09): XF_W_OUTPUTS joined the XF_FIT words.
-comptime FOREST_ENTRY_ABI = "mojolearn.trees.forest.v6"
+# v7 (lane trees-multi2, 2026-12-09): XF_RESIDENT_LABELS / XF_RESIDENT_ROWS take an optional output-groups int; the
+#     XF_W_OUTPUTS word also carries a multi-output regressor's targets and the ExtraTrees images' multi-output fits.
+comptime FOREST_ENTRY_ABI = "mojolearn.trees.forest.v7"
 
 comptime XF_CAPS = 0
 comptime XF_NUMERIC_MODE = 1

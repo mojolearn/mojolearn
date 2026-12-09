@@ -560,8 +560,10 @@ struct RfGpuForest(ForestImage):
         return forest_predict_resident_into_gpu_native[True, True](handle, x, out_addr, rows, cols, outputs)
 
     @staticmethod
-    def resident_labels(handle: Int, x: Int, out_addr: Int, rows: Int, cols: Int, outputs: Int) raises -> Int:
-        return forest_predict_resident_labels_gpu_native[True](handle, x, out_addr, rows, cols, outputs)
+    def resident_labels(handle: Int, x: Int, out_addr: Int, rows: Int, cols: Int, outputs: Int,
+                        groups: Int) raises -> Int:
+        # `groups` (lane trees-multi2): a multi-output classifier's per-output codes, the argmax on the device
+        return forest_predict_resident_labels_gpu_native[True](handle, x, out_addr, rows, cols, outputs, groups)
 
     @staticmethod
     def resident_release(handle: Int) raises:
@@ -625,12 +627,12 @@ struct RfGpuForest(ForestImage):
 
     @staticmethod
     def resident_rows(mode: Int, handle: Int, store_id: Int, idx: Int, out_addr: Int, rows: Int,
-                      cols: Int, outputs: Int) raises -> Int:
+                      cols: Int, outputs: Int, groups: Int) raises -> Int:
         # XF_RESIDENT_ROWS (lane vdf-scope-trees2a): the rows of the store
         # taken on the device and read there by the snapshot (one context).
         var store = RF_STORE.get_or_create_ptr()
         return forest_resident_rows_native[True](store[], rf_store_ctx(), mode, handle, store_id, idx,
-                                                 out_addr, rows, cols, outputs)
+                                                 out_addr, rows, cols, outputs, groups)
 
 
 def _rf_store_op(op: Int, a: List[Int], p: List[Int]) raises -> Int:

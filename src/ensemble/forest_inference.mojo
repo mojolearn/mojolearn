@@ -293,6 +293,71 @@ def forest_count_equal(ctx: DeviceContext, mut codes: DeviceBuffer[DType.int32],
     return hits
 
 
+def forest_count_rows_equal_kernel(
+    codes: MutPointer[Int32, MutAnyOrigin], truth: MutPointer[Int32, MutAnyOrigin],
+    rows_in: Int32, groups_in: Int32, hits: MutPointer[Int32, MutAnyOrigin],
+):
+    """Lane trees-multi2 (audit trees-multioutput C): the rows whose every group's predicted code equals that group's
+    true code (a multi-output classifier's subset accuracy count; `codes` and `truth` rows x groups int32, row-major),
+    256 rows a block: the single-output kernel's shared tree sum and one atomic add per block. An integer count: any
+    order gives the same value on every vendor."""
+    var tid = Int(thread_idx.x)
+    var row = Int(block_idx.x) * 256 + tid
+    var hit = Int32(0)
+    if row < Int(rows_in):
+        var g = Int(groups_in)
+        hit = Int32(1)
+        for o in range(g):  # small-loop(the outputs of one row)
+            if codes.unsafe_load(row * g + o) != truth.unsafe_load(row * g + o):
+                hit = Int32(0)
+    var sums = stack_allocation[256, Int32, address_space=AddressSpace.SHARED]()
+    sums[unsafe_offset=tid] = hit
+    barrier()
+    var step = 128
+    while step > 0:
+        if tid < step:
+            sums[unsafe_offset=tid] = sums[unsafe_offset=tid] + sums[unsafe_offset=tid + step]
+        barrier()
+        step //= 2
+    if tid == 0:
+        _ = Atomic.fetch_add(hits, sums[unsafe_offset=0])
+
+
+def forest_count_equal_groups(ctx: DeviceContext, mut codes: DeviceBuffer[DType.int32], truth_addr: Int,
+    rows: Int, groups: Int) raises -> Int:
+    """`forest_count_equal` for a multi-output classifier (lane trees-multi2): `codes` the device codes rows x
+    `groups` (the per-output argmax, `launch_forest_argmax` over rows * groups), `truth_addr` the host int32 true
+    codes in the same layout; the rows whose every output agrees (subset accuracy), counted on the device, one word
+    back. `groups` 1 is `forest_count_equal` itself (one compare per call). Synchronous."""
+    if groups == 1:
+        return forest_count_equal(ctx, codes, truth_addr, rows)
+    if rows <= 0:
+        return 0
+    if truth_addr == 0:
+        raise Error("forest score: null int32 true-code address")
+    var dy = ctx.enqueue_create_buffer[DType.int32](rows * groups)
+    var dh = ctx.enqueue_create_buffer[DType.int32](1)
+    var hh = List[Int32](length=1, fill=0)
+    try:
+        ctx.enqueue_copy(dst_buf=dy, src_ptr=MutPointer[Int32, MutAnyOrigin](unsafe_from_address=truth_addr))
+        ctx.enqueue_memset(dh, Int32(0))
+        ctx.enqueue_function[forest_count_rows_equal_kernel](
+            codes.unsafe_ptr(), dy.unsafe_ptr(), Int32(rows), Int32(groups), dh.unsafe_ptr(),
+            grid_dim=(rows + 255) // 256, block_dim=256,
+        )
+        ctx.enqueue_copy(dst_ptr=hh.unsafe_ptr(), src_buf=dh)
+        ctx.synchronize()
+    except e:
+        ctx.synchronize()
+        _ = dy^
+        _ = dh^
+        raise e
+    var hits = Int(hh[0])
+    _ = dy^
+    _ = dh^
+    return hits
+
+
 def forest_grove32_kernel[RF_INPUT: Bool, PACKED: Bool = False](
     offsets: MutPointer[Int32, MutAnyOrigin], columns: MutPointer[Int32, MutAnyOrigin],
     thresholds: MutPointer[Float32, MutAnyOrigin], left: MutPointer[Int32, MutAnyOrigin],

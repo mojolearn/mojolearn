@@ -370,7 +370,8 @@ struct EtHostForest(ForestImage):
         return forest_predict_resident_host_native[False](handle, x, out_addr, rows, cols, outputs)
 
     @staticmethod
-    def resident_labels(handle: Int, x: Int, out_addr: Int, rows: Int, cols: Int, outputs: Int) raises -> Int:
+    def resident_labels(handle: Int, x: Int, out_addr: Int, rows: Int, cols: Int, outputs: Int,
+                        groups: Int) raises -> Int:
         raise Error("RuntimeError: this forest binding has no resident label prediction")
 
     @staticmethod
@@ -428,7 +429,7 @@ struct EtHostForest(ForestImage):
 
     @staticmethod
     def resident_rows(mode: Int, handle: Int, store_id: Int, idx: Int, out_addr: Int, rows: Int,
-                      cols: Int, outputs: Int) raises -> Int:
+                      cols: Int, outputs: Int, groups: Int) raises -> Int:
         # XF_RESIDENT_ROWS (lane vdf-scope-trees2a): the ExtraTrees host image keeps no device store
         # (no XF_CAP_DEV_ROWS), so no caller sends it.
         raise Error("RuntimeError: mojolearn: this forest image predicts no device-store rows (XF_RESIDENT_ROWS)")
