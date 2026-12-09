@@ -94,7 +94,7 @@ from ensemble.ensemble_member import (
     META_VOTE_CLASSIFIER, META_VOTE_REGRESSOR, META_STACK_CLASSIFIER, META_STACK_REGRESSOR, META_OVR, META_CALIBRATED,
     META_MULTI_CLASSIFIER, META_MULTI_REGRESSOR, META_PARAM_COUNT, META_CAL_BINARY_MARKER_WORDS, meta_plan_refuse,
     META_MULTI_HOST_DECODE,
-    meta_plan_split, meta_state_folds, meta_state_split, meta_state_base_word,
+    meta_plan_split, meta_state_folds, meta_state_split, meta_state_base_word, meta_plan_refused_first,
 )
 from cluster.xneighbors_kinds import XNEIGHBORS_KIND_LABEL_PROPAGATION, XNEIGHBORS_KIND_LABEL_SPREADING, LP_MARKER_WORD  # untangle-series-stats: the words' leaf
 from core.member_abi import MemberMatrix, MEMBER_F64, MEMBER_I64
@@ -602,8 +602,11 @@ def meta_vote_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: 
                 meta_state_split(entry[].state, _split_of(cv))
     if kind == META_CALIBRATED and len(record.nested_index) > 0 and record.nested_index[0] >= 0:
         ref base = schema_estimator_ref(record.nested_index[0])[]
+        # audit native-fix3 C: a construction refused first now keeps its nested settings (`_refused`); its fit raises
+        # the door's words before reading anything, so its base is not read here (the words stay the refusal's)
         if base.family == MEMBER_FAMILY_XNEIGHBORS and (base.kind == XNEIGHBORS_KIND_LABEL_PROPAGATION
-                                                       or base.kind == XNEIGHBORS_KIND_LABEL_SPREADING):
+                                                       or base.kind == XNEIGHBORS_KIND_LABEL_SPREADING) and (
+                not meta_plan_refused_first(meta_admit_handle(entry[].plan))):
             var marker = -1
             if labelled:
                 meta_admit_encode(y, record.name, fit)

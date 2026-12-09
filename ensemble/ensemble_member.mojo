@@ -1253,6 +1253,14 @@ def _plan_refused_first(handle: Int, rfe: Bool) raises -> Bool:
         shared_slot_unlock(lock)
 
 
+def meta_plan_refused_first(handle: Int) raises -> Bool:
+    """Whether plan entry `handle` (not an RFE kind's) carries THE DOOR'S REFUSAL raised before anything
+    (`_plan_refused_first`). Read by the fit-time admission (ensemble/meta_admit_vote.mojo `meta_vote_renew`) so a
+    refused state's fit reads none of the nested settings its construction kept (audit native-fix3 C): once per fit
+    of a CalibratedClassifierCV over a label-propagation base only."""
+    return _plan_refused_first(handle, False)
+
+
 def _plan_final(handle: Int) raises -> MemberPlan:
     """The LAST nested plan of a plan entry (a stack's final estimator), copied
     under the store's lock."""
