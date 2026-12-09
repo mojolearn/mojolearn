@@ -3,8 +3,9 @@
 
 AGENTS.md "Framework adapters are the same API in another format" (Andrew, 2026-10-24): run_torch and the
 data-format front-ends are qualified by running them from the installed wheel on each vendor, and that smoke is
-part of the release gate. This module is the one place the gate runners take it from:
-tools/gate_smoke_box.py (gate-nvidia, gate-amd, ON the held box) and tools/release.py gate-apple (the Mac).
+part of the release gate. This module is the one place the runners take it from (tools/ops/wheel_verify_smoke.py;
+the old release gate's box runner and check units, which also ran it, are deleted: lane verify-in-core round 3,
+sub-lane T3, 2026-12-08).
 
     venv     a FRESH venv (never the gate's measurement venv: its torch is the opponents' pinned build) holding
              the gate's mojolearn wheels
@@ -224,8 +225,7 @@ def _run(vendor, base_python, out, installs, env, launch, venv):
         with open(log, "ab") as fh:
             return subprocess.run(argv, stdout=fh, stderr=subprocess.STDOUT, env=env).returncode
     launch = launch or default
-    # the smoke's interpreter and the variables it ran with beyond the caller's (env None: inherited unchanged):
-    # what tools/release_check_units.py hands the autograd torch entries
+    # the smoke's interpreter and the variables it ran with beyond the caller's (env None: inherited unchanged)
     rec = dict(enabled=True, vendor=vendor, device=DEVICE.get(vendor), report=str(out / RECEIPT),
                python=venv_python(venv), env_overrides=env_overrides(env) if env is not None else {})
     started = time.monotonic()

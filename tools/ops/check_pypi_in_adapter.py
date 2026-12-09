@@ -76,16 +76,13 @@ REASONED = (
     ("tools/release_requirements.json", "MEASUREMENT PATH: the build-tool inputs of the compile requirements list "
                                         "bindings/pypi_limits.*"),
     ("tools/release_remote_pack.py", "MEASUREMENT PATH: the GitHub pack runner (a comment naming the twine image)"),
-    # gate inputs and the opt-in GPU route
+    # gate inputs (the old --gpu-smoke wheel smoke and its --from-index user-install checks are deleted with the old
+    # release gate, lane verify-in-core round 3: the published check is .github/workflows/published-check.yml)
     ("tools/pypi_wheel_install.py", "installs a published or candidate wheel for the boards and gates; one of "
                                     "release_publish_admission.POLICY_FILES (moving it changes the policy digest)"),
-    ("tools/release_wheel_smoke.sh", "the --gpu-smoke wheel smoke and its --from-index user install; "
-                                     "tools/qualify_verifier_wheel.py (a candidate-gate source input) names its "
-                                     "index check by its tools/ path"),
-    ("tools/index_release_check.py", "the --from-index check of tools/release_wheel_smoke.sh (as above)"),
-    ("tools/index_install_check.sh", "the two-vendor --from-index wrapper of tools/release_wheel_smoke.sh"),
     ("tools/qualify_verifier_wheel.py", "a candidate-gate source input (tools/release_requirements.json): an edit "
-                                        "re-keys the gate"),
+                                        "re-keys the gate; its --installed-python route qualifies a pip-resolved "
+                                        "install"),
     ("tools/gemm_remote_leg.sh", "a bench leg that installs the candidate from TestPyPI (an index read)"),
     ("tools/one_layout.py", "the Linux qualification route's layout check (check_linux_release_qualification.py "
                             "and linux_surface_qualification.sh, a refused overlay name, import it by its tools/ path)"),

@@ -78,8 +78,8 @@ def _main(scratch):
     cases = list(ET.parse(out / 'tests.xml').getroot().iter('testcase'))
     assert len(cases) == 4 and not any(c.find(tag) is not None
                                       for c in cases for tag in ('failure', 'error', 'skipped'))
-    # The edge-shape sweeps (Andrew 2026-12-02: once per release, here and in the release gate's box job
-    # tools/ops/release_gate_job.sh phase edgeshapes; never on measurement, development or lane builds): each share's
+    # The edge-shape sweeps (Andrew 2026-12-02: once per release, here (and, until it was deleted in lane verify-in-core
+    # round 3, in the old release gate's box job); never on measurement, development or lane builds): each share's
     # public estimators on degenerate shapes, tiny inputs, parallel across the runner's cores; exit 1 on any FAIL.
     sweeps = sorted((root / 'tools/ops').glob('edge_shapes_*.py'))
     for sweep in sweeps:

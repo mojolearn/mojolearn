@@ -15,7 +15,6 @@ import candidate_wheel_install as C
 import gate_autograd_artifacts as A
 import pypi_wheel_install as P
 import release
-RG = release.release_gate_module()
 
 VERSION = '0.8.56'
 COMMIT = 'a'*40
@@ -164,34 +163,8 @@ def _binaries(vendor='nvidia'):
     return len(A.expected(vendor))
 
 
-def test_gate_job_stages_candidate_wheels_and_builds_the_autograd_binaries_in_the_job(tmp_path):
-    paths, directory = wheels(tmp_path), artifacts(tmp_path)
-    plan = RG.Plan('nvidia', VERSION, COMMIT, tmp_path, tmp_path/'out', paths, 'rel-test',
-                   prior=directory, prior_files=RG.prior_files(directory, 'nvidia'))
-    uploads = plan.uploads()
-    # two wheels (the NVIDIA wheel carries its PTX set), the job script, the retained set
-    # (the binaries + receipt), gate.env and the measurement smoke's data plan (the one job runs it last)
-    assert len(uploads) == 2+1+_binaries()+1+1+1
-    assert len([r for _, r, _ in uploads if '/autograd-prior/' in r]) == _binaries()+1
-    assert all(x for _, r, x in uploads if '/autograd-prior/' in r and not r.endswith('.json'))
-    assert plan.gate.count('--candidate-wheel') == 2
-    assert plan.gate[plan.gate.index('--source-commit')+1] == COMMIT
-    manifest = plan.gate[plan.gate.index('--autograd-manifest')+1]
-    out = plan.build[plan.build.index('--out')+1]
-    assert manifest == out+'/build-manifest.json' and out.startswith('/root/results-release-gate/')
-    assert plan.build[plan.build.index('--reuse-from')+1] == plan.indir+'/autograd-prior'
-    assert '--reuse-from' not in plan.build_fresh
-    # an incomplete or other-vendor set is never offered for reuse; the builder proves each reused entry
-    assert RG.prior_files(directory, 'amd') == []
-    (directory/next(iter(A.expected('nvidia')))).unlink()
-    assert RG.prior_files(directory, 'nvidia') == []
-
-
-def test_published_gate_mode_stays_explicit_and_uploads_no_candidate(tmp_path):
-    argv = RG.gate_argv('amd', VERSION, '/root/results-gate/published')
-    assert '--candidate-wheel' not in argv and '--autograd-manifest' not in argv
-    with pytest.raises(SystemExit):
-        RG.gate_argv('amd', VERSION, '/r', source_commit=COMMIT)
+# (the two tests of the old release gate job's staging plan and argv went with that job: lane verify-in-core round 3,
+# sub-lane T3, 2026-12-08)
 
 
 def test_autograd_resume_reuses_verified_completed_bytes_without_compiling(tmp_path, monkeypatch):

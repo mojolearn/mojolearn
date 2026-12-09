@@ -2,10 +2,10 @@
 lq and compile_slot.sh were lost when ~/mojolearn-evidence top-level files were wiped (2026-10-05 ~23:46) and restored from the T9 backup.
 Live copies: ~/mojolearn-evidence/lq/lq and ~/mojolearn-ops/. compile_slot.sh now lives at tools/compile_slot.sh (2026-10-28); tools/ops/compile_slot.sh and ~/mojolearn-evidence/compile_slot.sh forward to it. Never keep the only copy of a script in a logs or evidence folder.
 
-`lq` is retired for releases (plan POST_0863_RELEASE_TOOLING (git history) item 4): the NVIDIA/AMD release
-gate runs through `release_gate.py` (Mac side) and `release_gate_job.sh` (the box job), launched with
-`tools/nvidia_central.sh submit` or `tools/do_amd_steward.sh run` and persisted to R2. The `lq` copy here
-is historical. Nothing after publication uses a box: the one post-publication check (`published`) is a CPU job
+`lq` is retired for releases (plan POST_0863_RELEASE_TOOLING (git history) item 4): the release runs the core
+verify's columns (`tools/release_core_columns.py`'s column job, admitted by `tools/ops/core_verify_admit.py`); the
+old NVIDIA/AMD gate job that replaced `lq` is deleted (lane verify-in-core round 3, 2026-12-08). Measurement inputs
+are staged by `tools/ops/box_stage.py`. The `lq` copy here is historical. Nothing after publication uses a box: the one post-publication check (`published`) is a CPU job
 on a GitHub runner (`.github/workflows/published-check.yml`; Andrew 2026-11-27).
 
 ## Incremental development builds

@@ -2,16 +2,14 @@
 # Publish a packed, audited Linux wheel through the Trusted Publisher route:
 # manifest, GitHub release, workflow dispatch, watch. One command.
 #
-#   bash bindings/pypi/release_linux_publish.sh <final .whl> <tag> <none|testpypi|pypi> <workdir> --light-smoke <results.json>
 #   bash bindings/pypi/release_linux_publish.sh <final .whl> <tag> <none|testpypi|pypi> <workdir> --full
 #   bash bindings/pypi/release_linux_publish.sh <final .whl> <tag> <none|testpypi|pypi> <workdir> --preverified
 #
-# THE LIGHT ROUTE IS THE DEFAULT. --light-smoke takes the
-# tools/qualify_verifier_wheel.py --scope expanded receipt for the exact Linux
-# or macOS wheel, stages and checks it, and selects the bounded light workflow
-# for that one platform. The full native Linux certification route is opt-in
-# with --full. With neither, the script refuses: until 0.8.12 an omitted flag
-# silently chose the full route.
+# The full native Linux certification route is opt-in with --full; with
+# neither flag the script refuses. The light route (--light-smoke, the old
+# wheel smoke's receipt and its admission checker) is gone with
+# the old release gate (lane verify-in-core round 3, sub-lane T3, 2026-12-08):
+# the core verify's columns are the release's check.
 # Every route requires MOJOLEARN_REQUIREMENTS_LEDGER. The source-bound canonical
 # pre gate and exact artifact hashes are validated locally and again in CI from
 # private R2 evidence. --preverified retains the legacy artifact-format marker;
@@ -58,12 +56,8 @@ PUBLISH="${3:?none|testpypi|pypi}"
 WORK="${4:?workdir}"
 case "$PUBLISH" in none|testpypi|pypi) ;; *) echo "publish must be none, testpypi or pypi" >&2; exit 2 ;; esac
 case "$TAG" in alpha-api-*) ;; *) echo "the workflow's alpha route requires an alpha-api-* tag" >&2; exit 2 ;; esac
-LIGHT_SMOKE=""; VALIDATION_PROFILE=light; LIGHT_PLATFORM=linux; PREVERIFIED=""
+VALIDATION_PROFILE=""; LIGHT_PLATFORM=linux; PREVERIFIED=""
 case "${5:-}" in
-  --light-smoke)
-    [ "$#" -eq 6 ] || { echo "expected --light-smoke <results.json>" >&2; exit 2; }
-    LIGHT_SMOKE=$(cd "$(dirname "$6")" && pwd)/$(basename "$6")
-    [ -f "$LIGHT_SMOKE" ] || { echo "missing smoke receipt: $LIGHT_SMOKE" >&2; exit 2; } ;;
   --full)
     [ "$#" -eq 5 ] || { echo "--full takes no argument" >&2; exit 2; }
     VALIDATION_PROFILE=full ;;
@@ -72,16 +66,16 @@ case "${5:-}" in
     [ -z "${MOJOLEARN_QUAL_SM89:-}" ] || { echo "--preverified attaches no installed qualification; unset MOJOLEARN_QUAL_SM89" >&2; exit 2; }
     VALIDATION_PROFILE=preverified; PREVERIFIED=1 ;;
   "")
-    echo "REFUSING: the light route is the default and needs --light-smoke <results.json>; pass --full for full certification or --preverified for retained evidence. Every route also requires the canonical release ledger." >&2
+    echo "REFUSING: pass --full for full certification or --preverified for retained evidence. Every route also requires the canonical release ledger." >&2
     exit 2 ;;
-  *) echo "expected --light-smoke <results.json>, --full or --preverified" >&2; exit 2 ;;
+  *) echo "expected --full or --preverified" >&2; exit 2 ;;
 esac
 # A manylinux wheel is one package of the split set: the core mojolearn_core-*,
 # the plugins mojolearn_nvidia-* / mojolearn_amd-*, or the file-free mojolearn-*.
 case "$WHL" in
   *manylinux*) ;;
   *macosx*)
-    [ -n "$LIGHT_SMOKE$PREVERIFIED" ] || { echo "macOS publication requires --light-smoke or --preverified" >&2; exit 2; }
+    [ -n "$PREVERIFIED" ] || { echo "macOS publication requires --preverified" >&2; exit 2; }
     LIGHT_PLATFORM=macos ;;
   *) echo "REFUSING: $WHL is neither a repaired manylinux wheel nor a macOS wheel" >&2; exit 2 ;;
 esac
@@ -125,13 +119,6 @@ fi
 VERSION=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$ADMISSION")
 BUNDLE_SHA=$(shasum -a 256 "$BUNDLE" | cut -d' ' -f1)
 
-LIGHT_ASSET=""; LSHA=""
-if [ -n "$LIGHT_SMOKE" ]; then
-  LIGHT_ASSET="$ART/light-smoke-$LIGHT_PLATFORM.json"
-  cp "$LIGHT_SMOKE" "$LIGHT_ASSET"
-  LSHA=$(shasum -a 256 "$LIGHT_ASSET" | cut -d' ' -f1)
-fi
-
 TAR=""; TSHA=""
 if [ -n "${MOJOLEARN_QUAL_SM89:-}" ]; then
   echo "== stage the three columns and run the admission check =="
@@ -151,13 +138,11 @@ if [ -n "${MOJOLEARN_QUAL_SM89:-}" ]; then
 fi
 
 echo "== manifest =="
-python3 - "$ART/alpha-manifest.json" "$VERSION" "$(basename "$WHL")" "$WSHA" "$TSHA" "$ARTIFACT_SOURCE_COMMIT" "$LSHA" "$(basename "$LIGHT_ASSET")" "$PREVERIFIED" "$BUNDLE_SHA" <<'EOF'
+python3 - "$ART/alpha-manifest.json" "$VERSION" "$(basename "$WHL")" "$WSHA" "$TSHA" "$ARTIFACT_SOURCE_COMMIT" "$PREVERIFIED" "$BUNDLE_SHA" <<'EOF'
 import json, sys
-out, version, wheel, wsha, tsha, source, smoke_sha, smoke_name, preverified, bundle_sha = sys.argv[1:]
+out, version, wheel, wsha, tsha, source, preverified, bundle_sha = sys.argv[1:]
 doc = {"schema": "mojolearn.alpha-release.v1", "version": version, "release_profile": "alpha-api",
        "files": {wheel: wsha}, "requirements_admission": {"bundle_sha256": bundle_sha, "source_commit": source}}
-if smoke_sha:
-    doc["light_smoke"] = {"source_commit": source, "receipts": {smoke_name: smoke_sha}}
 if preverified:
     # Legacy artifact-format metadata only; never publication authorization.
     # The canonical ledger bundle above and CI guard supply actual qualification.
@@ -182,10 +167,6 @@ else
   python3 bindings/verify_alpha_artifacts.py "$ART" --manifest-sha256 "$MSHA" | tee "$WORK/file-admission.json"
 fi
 
-if [ -n "$LIGHT_ASSET" ]; then
-  python3 tools/check_light_release.py "$ART" --source-commit "$ARTIFACT_SOURCE_COMMIT" --platform "$LIGHT_PLATFORM"
-fi
-
 echo "== GitHub release $TAG =="
 git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || { git tag -a "$TAG" -m "mojolearn $VERSION $LIGHT_PLATFORM wheel" "$HEAD_SHA"; git push origin "refs/tags/$TAG"; }
 # Check the exact staged bytes again immediately before any public upload.
@@ -208,12 +189,11 @@ if ! gh release view "$TAG" >/dev/null 2>&1; then
     mojolearn-*manylinux*) NOTES="mojolearn $VERSION for Linux x86-64: a file-free wheel requiring mojolearn-core, mojolearn-nvidia and mojolearn-amd $VERSION (published last), so pip install mojolearn installs everything; packaging/publishing tools at $HEAD_SHA. See CHANGELOG.md." ;;
   esac
   [ "$LIGHT_PLATFORM" != macos ] || NOTES="macOS arm64 wheel built from $ARTIFACT_SOURCE_COMMIT; packaging/publishing tools at $HEAD_SHA. See CHANGELOG.md."
-  [ -z "$LIGHT_ASSET" ] || NOTES="$NOTES Exact installed wheel passed the expanded smoke; its receipt is attached."
   [ -z "$PREVERIFIED" ] || NOTES="$NOTES Publication requires the canonical release ledger and its private source-bound evidence bundle; CI independently revalidates that ledger and these exact wheel bytes."
   [ -z "${MOJOLEARN_ALPHA_SMOKE_NOTES:-}" ] || NOTES="$NOTES Installed smoke per native set: $MOJOLEARN_ALPHA_SMOKE_NOTES (alpha-manifest.json smoke)."
   # shellcheck disable=SC2086
   gh release create "$TAG" --latest --target "$HEAD_SHA" --title "$(basename "$WHL" | cut -d- -f1 | tr _ -) $VERSION $LIGHT_PLATFORM" --notes "$NOTES" \
-    "$ART/$(basename "$WHL")" "$ART/alpha-manifest.json" ${TAR:+"$TAR"} ${LIGHT_ASSET:+"$LIGHT_ASSET"}
+    "$ART/$(basename "$WHL")" "$ART/alpha-manifest.json" ${TAR:+"$TAR"}
 else
   # A rerun after a failed upload (0.8.55: the first macOS wheel was over PyPI's limit) finds the candidate release
   # already made: replace its assets with this attempt's, or the workflow downloads the old wheel and manifest and
@@ -221,7 +201,7 @@ else
   # ever replaces an unpublished candidate.
   # shellcheck disable=SC2086
   gh release upload "$TAG" --clobber \
-    "$ART/$(basename "$WHL")" "$ART/alpha-manifest.json" ${TAR:+"$TAR"} ${LIGHT_ASSET:+"$LIGHT_ASSET"}
+    "$ART/$(basename "$WHL")" "$ART/alpha-manifest.json" ${TAR:+"$TAR"}
 fi
 
 echo "== dispatch release-provenance.yml publish=$PUBLISH =="

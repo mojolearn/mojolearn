@@ -28,10 +28,11 @@ PREFIX = "release-readiness/v1/"
 POLICY_FILES = ("tools/release_publish_admission.py", "tools/release_evidence.py", "tools/release_requirements.py",
                 "tools/release_requirements.json", "tools/release_requirement_receipts.py",
                 "tools/release_requirement_dependencies.py", "tools/candidate_wheel_install.py",
-                "tools/gate_smoke_box.py", "tools/adapter_gate.py", "tools/autograd_smoke.py",
+                "tools/adapter_gate.py", "tools/autograd_smoke.py",
                 "tools/gate_autograd_artifacts.py", "tools/pypi_wheel_install.py",
-                "tools/release_gate_reuse.py", "tools/release_incremental_gate.py",
-                "tools/retained_release_composition.py", "tools/release_macos_assembly.py", "tools/release_repair_gate.py",
+                # (the old release gate's box runner and its component, incremental and repair reuse are deleted with
+                # that gate: lane verify-in-core round 3, sub-lane T3, 2026-12-08)
+                "tools/retained_release_composition.py", "tools/release_macos_assembly.py",
                 # (tools/coverage_sabotage.py, the old sabotage checker, is deleted with the old Python verify)
                 "tools/identity_lanes/coverage_sabotage.tsv",
                 "x_neighbors/sabotage/coverage_precise_p2m_transpose_i.patch",

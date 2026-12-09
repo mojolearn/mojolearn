@@ -166,9 +166,10 @@ class PyPIRelease:
         notes = self.smoke_notes(platform)
         if notes:
             env["MOJOLEARN_ALPHA_SMOKE_NOTES"] = json.dumps(notes, sort_keys=True)
-        # without --gpu-smoke: the checklist's preverified route (qualification_reuse, no receipt attached)
-        # (the Linux mojolearn has no receipt of its own: it carries no files)
-        route = ["--light-smoke", smoke] if self.gpu_smoke() and smoke is not None else ["--preverified"]
+        # the preverified route (qualification_reuse, no receipt attached): the light-smoke route and its admission
+        # checker over the old wheel smoke's receipt are gone with the old release gate
+        # (lane verify-in-core round 3, sub-lane T3, 2026-12-08); the core verify's columns are the release's check
+        route = ["--preverified"]
         self.must(["bash", "bindings/pypi/release_linux_publish.sh", wheel or f"<{platform} wheel>", tag, target, work,
                    *route], env=env,
                   log=work.parent / f"publish-{platform}.log", what=f"publish {platform} to {target}")

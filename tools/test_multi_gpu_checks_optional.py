@@ -55,16 +55,17 @@ def naming_files():
 
 def test_no_release_gate_admission_workflow_hook_or_wheel_file_names_the_suite():
     """NOT REQUIRED ANYWHERE: the only files that name the suite are the suite's own. A release or gate module
-    (tools/release*.py, tools/ops/release_gate*), an admission tool, a CI workflow, a push hook, the tool test
+    (tools/release*.py, tools/ops/core_verify_admit.py), an admission tool, a CI workflow, a push hook, the tool test
     runner or anything under python/ that imports or names it fails here."""
     extra = naming_files() - SUITE_FILES
     assert not extra, "the optional multi-GPU suite is named by: %s" % sorted(extra)
 
 
 def test_release_py_and_the_gate_job_exist_and_were_scanned():
-    """The scan above is only a guard if the release tool and the gate job are among the scanned files."""
-    for path in ("tools/release.py", "tools/ops/release_gate_job.sh", "tools/ops/core_verify_admit.py",
-                 "tools/hooks/pre-push", "tools/run_tool_tests.sh"):
+    """The scan above is only a guard if the release tools and the core verify's admission are among the scanned
+    files (the old gate job is deleted: lane verify-in-core round 3, sub-lane T3, 2026-12-08)."""
+    for path in ("tools/release.py", "tools/release_capi.py", "tools/release_core_columns.py",
+                 "tools/ops/core_verify_admit.py", "tools/hooks/pre-push", "tools/run_tool_tests.sh"):
         text = (ROOT / path).read_text(encoding="utf-8", errors="ignore")
         assert not any(token in text for token in TOKENS), path
     workflows = sorted((ROOT / ".github" / "workflows").glob("*.y*ml"))

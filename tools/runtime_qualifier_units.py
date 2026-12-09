@@ -46,12 +46,14 @@ MIN_BUDGET_S = 120
 DEFAULT_BUDGET_S = 1800
 PASSING = ("passed", "not-applicable")
 TEST_PREFIX = "bindings/mojolearn/tests/"
-#: the gate's own installed smoke per vendor: always run by the gate step, never reused, never a unit here
+#: the installed smoke per vendor: never reused, never a unit here. (The old release gate's box runner that ran it on
+#: NVIDIA and AMD is deleted, lane verify-in-core round 3, sub-lane T3, 2026-12-08: the release runs the core verify's
+#: columns; tools/qualify_verifier_wheel.py is the installed CLI's smoke.)
 SMOKE = {
-    "nvidia": "tools/gate_smoke_box.py release-light-v1 correctness (the eleven installed records)",
-    "amd": "tools/gate_smoke_box.py release-light-v1 correctness (the eleven installed records)",
-    "apple": "tools/release.py macos-smoke (tools/qualify_verifier_wheel.py --scope expanded)",
-    "cpu": "tools/gate_smoke_box.py release-light-v1 correctness on the NVIDIA box (loaded-lm-cpu and the installed checks)",
+    "nvidia": "tools/qualify_verifier_wheel.py --scope expanded (the core verify's installed CLI)",
+    "amd": "tools/qualify_verifier_wheel.py --scope expanded (the core verify's installed CLI)",
+    "apple": "tools/qualify_verifier_wheel.py --scope expanded (the core verify's installed CLI)",
+    "cpu": "tools/qualify_verifier_wheel.py --scope cpu-only (the core verify's installed CLI)",
 }
 
 

@@ -96,8 +96,3 @@ def test_qualify_reads_the_installed_index(tmp_path):
         {"format": 1, "files": {"_mojolearn_native_tokenizer_host.so": ["_mojolearn_tokenizer_host"],
                                 "_mojolearn_native_series_host.so": ["_mojolearn_tsa_host"]}}))
     assert q.host_file(tmp_path) == "_mojolearn_native_tokenizer_host.so"
-
-
-def test_incremental_gate_host_comes_from_the_manifest():
-    import release_incremental_gate as g
-    assert g.HOST == "mojolearn/host/" + mb.member_file("host", "_mojolearn_tokenizer_host")

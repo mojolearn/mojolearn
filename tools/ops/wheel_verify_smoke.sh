@@ -19,7 +19,7 @@
 #   core-verify (b, c) THE CORE VERIFY on the build's C library (tools/ops/core_verify_column.sh; CORE_LIB_DIR,
 #              CORE_TARGET): every lane, the core's tamper test, every lane timed against SLOW_MS (lane
 #              verify-in-core, 2026-12-08: the old package's `verify --tamper-test` and its harness lanes are gone)
-#   test-deps  pytest (pinned like tools/cpu_wheel_checks.sh), scipy, scikit-learn, and the boundary/adapter test
+#   test-deps  pytest (pinned like autograd_smoke.PYTEST_PIN), scipy, scikit-learn, and the boundary/adapter test
 #              dependencies SMOKE_EXTRAS (pinned: CPU torch with onnx and onnxscript, the `mojolearn-core[torch]`
 #              extra; pandas), added AFTER (a)-(c) so those still run on the core wheel + numpy alone. The
 #              extras are DOWNLOADED in the background from the start of `install` (extras-download.log, its own

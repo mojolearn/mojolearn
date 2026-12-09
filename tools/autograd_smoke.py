@@ -75,8 +75,8 @@ never a pass); a probe that prints a `SKIPPED <reason>` line reads `SKIPPED` (ne
 and fails the gate. Each Python entry checks its actual compiled binding vendor and numeric mode before
 running. Installed-package checks use isolated Python; --source-package explicitly selects a source
 tree and labels that scope in the report. This is smoke coverage, not performance or identity qualification.
-tools/apple_smoke_set.py lists these entries beside its derived lanes and
-tools/gate_smoke_box.py runs them after the board smoke on NVIDIA and AMD.
+tools/apple_smoke_set.py lists these entries beside its derived lanes (the old release gate's box runner, which ran
+them after the board smoke on NVIDIA and AMD, is deleted: lane verify-in-core round 3, 2026-12-08).
 """
 import argparse
 import json
@@ -683,7 +683,7 @@ def start(cmd, log, timeout, env=None, cwd=None, setup_timeout=0, timing=None):
 
 #: the pytest the Python entries run under, in the TARGET venv (the gate's identity venv on a box installs the
 #: wheels and numpy only: 0.8.66 run h, 2026-11-07, every pytest entry failed "No module named 'pytest'" on the AMD
-#: gate and in the CPU checks). The same pin tools/cpu_wheel_checks.sh and light-checks.yml use.
+#: gate and in the CPU checks). The same pin light-checks.yml uses.
 PYTEST_PIN = "pytest==8.3.5"
 
 
@@ -709,14 +709,14 @@ def has_module(python, module):
 
 
 def torch_python_for(python, logs, torch_python=None):
-    """The python the torch entries run under. TORCH_PYTHON (`run --torch-python`, what release_check_units
-    passes: the adapters unit runs first and its scratch venv holds the installed wheel's own `[torch]` extra; the
+    """The python the torch entries run under. TORCH_PYTHON (`run --torch-python`, what the old gate's check units
+    passed: the adapters unit runs first and its scratch venv holds the installed wheel's own `[torch]` extra; the
     gate's identity venv holds the wheels and numpy only, 0.8.66 run i 2026-11-08) is tried first, then PYTHON
     itself when it imports torch, then MOJOLEARN_AUTOGRAD_TORCH_PYTHON; None when no python has torch (the probes
     then print SKIPPED no torch, as before). The old glob for <units>/adapters/**/venv is gone (2026-11-09): that
     venv is a scratch venv outside the evidence folder now. torchvision, which real-model-smoke needs, is
-    installed into that venv from the index its torch build came from when missing (release_check_units installs
-    it once after the adapters unit, so this finds it present and installs nothing)."""
+    installed into that venv from the index its torch build came from when missing (the old gate's check units
+    installed it once after the adapters unit, so this found it present and installed nothing)."""
     if torch_python and Path(torch_python).is_file() and has_module(torch_python, "torch"):
         chosen = str(torch_python)
     elif has_module(python, "torch"):
@@ -743,7 +743,7 @@ def wheel_libs(python):
 
 def compiled_env(python, base=None):
     """The explicit environment of the compiled checks: BASE (default os.environ) with LD_LIBRARY_PATH led by the
-    installed wheel's own runtime (wheel_libs of PYTHON), the same runtime tools/gate_smoke_box.py autograd() gives
+    installed wheel's own runtime (wheel_libs of PYTHON), the same runtime the old gate runner's autograd stage gave
     them. The executables name the Mojo runtime by RUNPATH into the pixi env of the checkout that built them, and
     tools/gate_autograd_artifacts.py reuses an executable built under another checkout when its inputs are
     unchanged: 0.8.66 run t (freeze 43b5f7c320e0, AMD gate) ran the binaries built at bc4ecd4518a9, whose RUNPATH
@@ -852,7 +852,7 @@ def run(vendor, bin_dir, python, out, timeout=TIMEOUT_S, *, entries=None, source
             env.update(MOJOLEARN_NUMERIC_MODE="identical", TMPDIR=str(logs / "tmp"))
             if e.get("torch") and "pytest" in e and not has_module(entry_python, "torchvision"):
                 # the same filter the gates use with adapters off: the torchvision guide test is deselected,
-                # never left to read PARTIAL (tools/gate_smoke_box.py TORCH_INTEROP_TESTS)
+                # never left to read PARTIAL (the old gate runner's TORCH_INTEROP_TESTS)
                 env.setdefault("MOJOLEARN_GATE_DESELECT_K", "not test_guide_import_pretrained")
             row["python"] = entry_python
             row.update(binding_report=str(binding_report))

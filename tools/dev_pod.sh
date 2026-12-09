@@ -44,7 +44,7 @@
 # each); `up` for NVIDIA refuses any other caller (2026-09-28).
 # AMD: a RunPod AMD Instinct MI300X first (rocm/dev-ubuntu-22.04:6.4.1-complete
 # with tools/runpod_ssh_bootstrap.sh as its dockerStartCmd, exactly as
-# tools/release_wheel_smoke.sh --vendor hip), out of stock retried for
+# the old release wheel smoke's --vendor hip, deleted since), out of stock retried for
 # MOJOLEARN_DEVPOD_AMD_RETRY_MINUTES (default 15); nothing else. /root/mojolearn
 # is the tree on every box. DigitalOcean is never used here.
 #

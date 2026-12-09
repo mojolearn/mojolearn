@@ -2,7 +2,7 @@
 
 Used by tools/release_ledger_admission.py; never installs or runs anything. The
 actual producer is tools/adapter_wheel_smoke.py, launched by the release gate
-(tools/gate_smoke_box.py on NVIDIA/AMD, release.py gate-apple on the Mac). The
+(the old box runner on NVIDIA/AMD, deleted in lane verify-in-core round 3; release.py gate-apple on the Mac). The
 coverage IDs a requirement owes come from tools/release_requirements.json (the
 adapters-* rows); each needs its own complete checker record. The IDs this
 module can count:

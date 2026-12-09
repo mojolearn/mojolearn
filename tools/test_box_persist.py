@@ -650,7 +650,7 @@ class TestFetch(Base):
         self.assertIn("DROPPED", r.stdout)
         self.assertFalse(os.path.exists(os.path.join(dest, "final.tgz")))
         self.assertFalse(os.path.exists(os.path.join(dest, "00.tgz")))
-        # ... unless the caller reads the tarball itself (tools/ops/release_gate.py adopt_landed)
+        # ... unless the caller reads the tarball itself (--keep-tarball)
         keep = os.path.join(self.w, "fetched-keep")
         r = self.tool("fetch", "--tag", tag, "--dest", keep, "--extract", "--keep-tarball")
         self.assertNotIn("DROPPED", r.stdout)

@@ -10,7 +10,6 @@ import json
 from pathlib import Path
 from collections import Counter
 import release_evidence
-import release_gate_profiles as gate_profiles
 
 SCHEMA = "mojolearn.release-requirement-receipt.v1"
 PROVENANCE_SCHEMA = "mojolearn.release-producer-inputs.v1"
@@ -18,8 +17,10 @@ PROVENANCE_SCHEMA = "mojolearn.release-producer-inputs.v1"
 # TOMBSTONE: MOJOLEARN_PAR_VERIFY (retired) deleted 2026-10-31 by b5f27e18a6; code recoverable at b5f27e18a6^.
 # Restore: git apply experiments/removed/MOJOLEARN_PAR_VERIFY.patch
 KINDS = {"source", "compile", "runtime", "identity", "adapters", "performance", "candidate", "published"}
-CANDIDATE_COVERAGE = gate_profiles.CAMPAIGN_COVERAGE
-LIGHT_CANDIDATE_COVERAGE = gate_profiles.LIGHT_COVERAGE
+# The candidate gate's producers (the old release gate's box runner, its component and incremental reuse, their
+# profiles) are deleted with that gate (lane verify-in-core round 3, sub-lane T3, 2026-12-08): the release runs the core
+# verify's columns, admitted by tools/ops/core_verify_admit.py outside this ledger. A candidate receipt is left
+# unqualified here ("unsupported actual producer").
 SOURCE_COVERAGE = ("zero prohibited source paths",)
 SOURCE_SCOPE = "all public and returned endpoints; static connections only, no product imports or execution"
 
@@ -106,9 +107,7 @@ def validate_producer_receipt(requirement_id, wanted, receipt):
     """
     producer = receipt.get("producer", {})
     pair = (wanted.get("kind"), producer.get("tool") if isinstance(producer, dict) else None)
-    supported = {("candidate", "tools/gate_smoke_box.py"), ("candidate", "tools/release_gate_reuse.py"),
-                 ("candidate", "tools/release_incremental_gate.py"),
-                 ("source", "tools/public_runtime_inventory.py"),
+    supported = {("source", "tools/public_runtime_inventory.py"),
                  ("compile", "tools/linux_surface_qualification.sh"),
                  ("runtime", "tools/release_public_runtime_evidence.py")}
     # The identity producer (tools/record_identity_column.sh, read through tools/release_identity_evidence.py) was
@@ -131,9 +130,6 @@ def validate_producer_receipt(requirement_id, wanted, receipt):
         provenance = receipt["producer_provenance"]
         if retained:
             actual = admission.producer_payload(requirement_id, wanted, report_path, provenance)
-        elif pair[0] == "candidate":
-            raw = json.loads(release_evidence.read_text(report_path))
-            actual = _candidate_payload(requirement_id, wanted, report_path, raw.get("candidate"), provenance)
         elif pair[0] == "compile":
             from release_compile_evidence import producer_payload
             actual = producer_payload(requirement_id, wanted, report_path, provenance)
@@ -234,207 +230,6 @@ def coverage_summary(receipt):
     """Counts from validated coverage rows, never a fixed stage count."""
     return {key: sum(row[key] for row in receipt["coverage"])
             for key in ("expected", "completed", "failed", "skipped")}
-
-
-def _counts(value, allowed):
-    return (isinstance(value, dict) and bool(value)
-            and all(key in allowed and _count(count) for key, count in value.items())
-            and sum(value.values()) > 0)
-
-
-def candidate_autograd_errors(gate, identity):
-    """Validate retained autograd execution and its original compile provenance."""
-    import autograd_smoke
-    import gate_autograd_artifacts
-    errors = []
-    counts = gate.get("autograd_counts")
-    # Adapters off (owner scope, 0.8.57): only the Torch interop entries may be excluded.
-    import gate_smoke_box
-    excluded = gate.get("autograd_excluded") or []
-    adapters_off = gate.get("adapters_enabled") is False
-    if excluded and not (adapters_off and set(excluded) == set(gate_smoke_box.TORCH_INTEROP)):
-        errors.append("autograd exclusions are only the Torch interop entries with adapters off")
-    if (not _counts(counts, {"ok"}) or type(gate.get("autograd_rc")) is not int or gate.get("autograd_rc") != 0
-            or sum(counts.values()) != len(autograd_smoke.ENTRIES) - len(excluded)):
-        errors.append("autograd execution does not cover the full producer registry")
-    artifacts = gate.get("autograd_artifacts") or {}
-    try:
-        files = artifacts["files"]
-        expected = gate_autograd_artifacts.expected(identity["vendor"])
-        if (artifacts.get("schema") != gate_autograd_artifacts.SCHEMA or artifacts.get("state") != "built"
-                or not gate_autograd_artifacts.source_matches(artifacts, identity["source_commit"])
-                or artifacts.get("vendor") != identity["vendor"] or len(files) != len(expected)
-                or {row["file"] for row in files} != set(expected)
-                or any(type(row.get("exit_code")) is not int or row.get("exit_code") != 0 or row.get("source") != expected[row["file"]]
-                       or not row.get("sha256") or not row.get("source_sha256")
-                       or not gate_autograd_artifacts.retained_artifact_valid(artifacts, row) for row in files)):
-            errors.append("autograd artifacts lack exact built source provenance")
-    except (KeyError, TypeError, ValueError, AttributeError):
-        errors.append("autograd artifact manifest is incomplete")
-    return errors
-
-
-def candidate_gate_errors(gate, identity):
-    """Validate the existing gate producer schema, including actual counts."""
-    from release_incremental_gate import SCHEMA as incremental_schema, errors as incremental_errors
-    if isinstance(gate, dict) and gate.get('schema') == incremental_schema:
-        return incremental_errors(gate, identity)
-    from release_gate_reuse import SCHEMA as component_schema, errors as component_errors
-    if isinstance(gate, dict) and gate.get('schema') == component_schema:
-        return component_errors(gate, identity)
-    import adapter_gate
-    import autograd_smoke
-    import gate_autograd_artifacts
-    from gate_smoke_box import gate_verdict
-
-    if not isinstance(gate, dict) or not isinstance(identity, dict):
-        return ["candidate gate and identity must be objects"]
-    try:
-        light = gate_profiles.profile(gate) == gate_profiles.LIGHT
-    except ValueError as error:
-        return [str(error)]
-    structured = ("correctness",) if light else ("counts", "measure")
-    for field in ("autograd_counts", "autograd_artifacts", "adapters", *structured):
-        if not isinstance(gate.get(field), dict):
-            return ["candidate gate lacks structured " + field]
-    errors = []
-    wheels = identity.get("wheels")
-    if not isinstance(wheels, dict) or not wheels or not identity.get("source_commit"):
-        errors.append("candidate identity has no exact wheels/source")
-    if gate.get("input_mode") != "candidate" or gate.get("candidate") != identity:
-        errors.append("gate does not identify the exact candidate artifacts")
-    for name in ("vendor", "version"):
-        if not identity.get(name) or gate.get(name) != identity[name]:
-            errors.append("gate " + name + " differs")
-    try:
-        verdict, reasons = gate_verdict(gate)
-        if verdict != "PASS" or gate.get("verdict") != "PASS":
-            errors.append("native gate verdict did not pass: " + "; ".join(reasons))
-    except (TypeError, ValueError, KeyError):
-        errors.append("malformed native gate stage records")
-    stages = gate_profiles.LIGHT_STAGES if light else ("setup", "smoke", "autograd", "adapters", "measure")
-    for name in stages:
-        finished = gate.get(name + "_finished")
-        if type(finished) not in (int, float) or finished <= 0:
-            errors.append(name + " stage has no completion record")
-    if not gate.get("wheel_manifest") or not gate.get("python"):
-        errors.append("setup lacks its installed-wheel manifest/interpreter")
-    if not light:
-        counts = gate.get("counts")
-        # STARTED is the existing producer's successful startup smoke result,
-        # not a claim that a timed workload completed. The measure stage is separate.
-        if (not _counts(counts, {"PASSED", "STARTED"}) or type(gate.get("smoke_rc")) is not int or gate.get("smoke_rc") != 0
-                or not _count(gate.get("smoke_lines"))
-                or gate.get("smoke_lines") != sum((counts or {}).values())):
-            errors.append("whole-plan smoke lacks complete successful startup counts")
-    errors.extend(candidate_autograd_errors(gate, identity))
-    adapters_off = gate.get("adapters_enabled") is False
-    adapters = gate.get("adapters") or {}
-    phases = adapters.get("phases") or {}
-    if adapter_gate.enabled():
-      if (gate.get("adapters_enabled") is not True or adapters.get("ok") is not True
-            or adapters.get("status") != "PASSED" or type(adapters.get("rc")) is not int or adapters.get("rc") != 0
-            or not isinstance(phases, dict) or set(phases) != set(adapter_gate.PHASES)
-            or any(type(code) is not int or code != 0 for code in phases.values())):
-        errors.append("candidate adapters require every actual installed-wheel phase")
-    elif not adapters_off and not (adapters.get("ok") is True and adapters.get("status") == "PASSED"):
-        # Adapters not required for this release: a gate that ran them must still have passed them.
-        errors.append("a gate that ran the adapters must pass them, even when the release does not require them")
-    if not light:
-        measure = gate.get("measure") or {}
-        expected = measure.get("planned_whole_plan")
-        statuses = measure.get("statuses") or {}
-        pairs = measure.get("pairs") or {}
-        if (not _count(expected) or expected < 1 or not _count(measure.get("expected")) or measure.get("expected") != expected
-                or not _counts(statuses, {"process finished"}) or statuses != {"process finished": expected}
-                or type(measure.get("pending")) is not int or measure.get("pending") != 0
-                or measure.get("failed") != [] or measure.get("own_not_built") != []
-                or not measure.get("board") or type(gate.get("measure_rc")) is not int or gate.get("measure_rc") != 0):
-            errors.append("measurement lacks complete actual workload execution counts")
-        if (not isinstance(pairs, dict) or not _count(pairs.get("matched")) or pairs.get("matched", 0) < 1
-                or pairs.get("unchecked") != [] or pairs.get("refused") != []):
-            errors.append("measurement lacks complete admitted opponent pairs")
-    return errors
-
-
-def _candidate_payload(requirement_id, wanted, report_path, identity, provenance):
-    """Admit a native gate report using a hash-bound actual-input stamp.
-
-    ``provenance`` is recorded by the controller for the actual begun run (or
-    explicit historical evidence admission). It must include report_sha256.
-    An unstamped old PASS is left unqualified; it is not automatically rerun.
-    """
-    import adapter_gate
-
-    report_path = Path(report_path).resolve()
-    report_hash = sha256(report_path)
-    gate = json.loads(release_evidence.read_text(report_path))
-    errors = candidate_gate_errors(gate, identity)
-    if (not isinstance(provenance, dict) or provenance.get("schema") != PROVENANCE_SCHEMA
-            or provenance.get("report_sha256") != report_hash):
-        raise ValueError("candidate gate lacks hash-bound producer input provenance")
-    for key, expected in (("requirement_id", requirement_id), ("kind", "candidate"),
-                          ("source_revision", wanted.get("source_revision")),
-                          ("input_fingerprint", wanted.get("fingerprint"))):
-        if not expected or provenance.get(key) != expected:
-            errors.append("candidate producer provenance differs: " + key)
-    if identity.get("source_commit") != provenance.get("source_revision"):
-        errors.append("candidate artifact source differs from producer input provenance")
-    selected_profile = gate_profiles.profile(gate)
-    coverage = LIGHT_CANDIDATE_COVERAGE if selected_profile == gate_profiles.LIGHT else CANDIDATE_COVERAGE
-    if (wanted.get("kind") != "candidate" or not isinstance(wanted.get("coverage"), list)
-            or any(not isinstance(item, str) for item in wanted["coverage"])
-            or len(wanted["coverage"]) != len(coverage)
-            or set(wanted["coverage"]) != set(coverage)):
-        errors.append("candidate requirement has another kind or coverage contract")
-    if errors:
-        raise ValueError("; ".join(errors))
-    counts = {
-        "install": len(identity["wheels"]),
-        "autograd-artifacts": sum(gate["autograd_counts"].values()),
-        "adapters": len(adapter_gate.PHASES),
-    }
-    if selected_profile == gate_profiles.LIGHT:
-        counts["installed-correctness"] = len(gate["correctness"]["jobs"])
-    else:
-        counts["whole-plan-smoke"] = gate["smoke_lines"]
-        counts["measured-plan-pairs"] = gate["measure"]["statuses"]["process finished"]
-    proof_path, proof_hash = _producer_stamp(requirement_id, wanted, report_path, provenance)
-    configuration = wanted.get("inputs", {}).get("configuration", {})
-    vendor = identity.get("vendor")
-    if (configuration.get("artifacts:" + str(vendor)) != identity.get("wheels")
-            or configuration.get("release_modes") != identity.get("release_modes")
-            or requirement_id != "candidate-" + str(vendor)):
-        raise ValueError("candidate artifacts/modes differ from the begun input configuration")
-    receipt = dict(schema=SCHEMA, requirement_id=requirement_id, kind="candidate",
-                   source_revision=provenance["source_revision"], input_fingerprint=provenance["input_fingerprint"],
-                   producer=dict(tool="tools/gate_smoke_box.py", report_type="execution"),
-                   producer_provenance=dict(provenance),
-                   producer_report=dict(path=str(report_path), sha256=report_hash),
-                   producer_provenance_report=dict(path=str(proof_path), sha256=proof_hash),
-                   status="passed", exit_code=0,
-                   coverage=[dict(id=name, status="passed", exit_code=0, expected=count,
-                                  completed=count, failed=0, skipped=0) for name, count in counts.items()],
-                   evidence=[dict(path=str(report_path), sha256=report_hash),
-                             dict(path=str(proof_path), sha256=proof_hash)],
-                   gate_profile=selected_profile,
-                   measured_pairs=None if selected_profile == gate_profiles.LIGHT else gate["measure"]["pairs"]["matched"],
-                   autograd_artifacts=len(gate["autograd_artifacts"]["files"]))
-    if gate.get("schema") == "mojolearn.release.component-gate.v1":
-        receipt["producer"] = dict(tool="tools/release_gate_reuse.py", report_type="execution",
-                                   execution_scope="retained-and-executed-components")
-    if gate.get("schema") == "mojolearn.release.incremental-gate.v1":
-        receipt["producer"] = dict(tool="tools/release_incremental_gate.py", report_type="execution",
-                                   execution_scope="retained-runtime-and-qualified-changed-boundaries")
-    return receipt
-
-
-def candidate_gate_receipt(requirement_id, wanted, report_path, identity, provenance):
-    receipt = _candidate_payload(requirement_id, wanted, report_path, identity, provenance)
-    errors = validate_receipt(requirement_id, wanted, receipt)
-    if errors:
-        raise ValueError("; ".join(errors))
-    return receipt
 
 
 def source_gate_receipt(requirement_id, wanted, report_path, provenance):

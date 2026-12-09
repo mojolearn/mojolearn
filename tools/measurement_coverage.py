@@ -13,8 +13,8 @@ inventory; --api is accepted and changes nothing) it answers, from the repositor
              the phases the lane clocks: fit (the lane's own clock) and infer (predict / transform / search
              on held-out rows, where the lane has one)
   smoke      whether every one of those recipes is in the gate smoke's plan
-             (gpu_gap_campaign.selected_plan(vendor, None, smoke=True, cpu_fallback=True), the selection
-             tools/gate_smoke_box.py smoke runs)
+             (gpu_gap_campaign.selected_plan(vendor, None, smoke=True, cpu_fallback=True), the selection the old
+             release gate's smoke ran)
   opponent   the planned opponent arms per vendor (nv:..., amd:...), "none" for an ours-only lane
   params_state  the stored main boards' board_pairing.params_state counts for those lanes'
              opponent cells (MATCHED / unchecked / refused), or "not raced" when no stored race exists

@@ -520,10 +520,8 @@
       ],
       "source_inputs": {
         "gate": [
-          "tools/gate_smoke_box.py",
           "tools/candidate_wheel_install.py",
           "tools/adapter_gate.py",
-          "tools/release_gate_profiles.py",
           "tools/qualify_verifier_wheel.py",
           "tools/autograd_smoke.py",
           "tools/gate_autograd_artifacts.py",
@@ -575,10 +573,8 @@
       ],
       "source_inputs": {
         "gate": [
-          "tools/gate_smoke_box.py",
           "tools/candidate_wheel_install.py",
           "tools/adapter_gate.py",
-          "tools/release_gate_profiles.py",
           "tools/qualify_verifier_wheel.py",
           "tools/autograd_smoke.py",
           "tools/gate_autograd_artifacts.py",

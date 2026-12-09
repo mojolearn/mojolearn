@@ -29,7 +29,7 @@ BODIES = {
         "name": "mojolearn-cpu-probe", "imageName": "runpod/base:1.3.1-ubuntu2204", "computeType": "CPU",
         "cpuFlavorIds": ["cpu3c"], "vcpuCount": 8, "containerDiskInGb": 40, "volumeInGb": 0, "ports": ["22/tcp"],
         "supportPublicIp": True, "cloudType": "SECURE", "env": {"A": "b"}},
-    "v1 GPU (release_wheel_smoke.sh, gemm_remote_leg.sh)": {
+    "v1 GPU (gemm_remote_leg.sh)": {
         "name": "mojolearn-smoke-probe", "imageName": "img", "gpuTypeIds": ["NVIDIA L4"], "gpuCount": 1,
         "cloudType": "SECURE", "containerDiskInGb": 30, "volumeInGb": 0, "ports": ["22/tcp"],
         "supportPublicIp": True, "interruptible": False, "allowedCudaVersions": ["13.0"]},

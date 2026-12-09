@@ -1309,9 +1309,28 @@ def gpu_unit_limits(ids, memory, *, need=UNIT_GPU_MEMORY_BYTES, cap=None):
 
 
 def host_cores():
-    """The cores this process may use: affinity and cgroup quota (tools/release_measurement_smoke.py)."""
-    import release_measurement_smoke as smoke
-    return smoke.box_cores()
+    """The cores this process may use: its affinity, lowered to the cgroup CPU quota when one is set
+    (tools/build_sizing.py; the old gate job's measurement smoke that answered this is deleted)."""
+    import build_sizing
+    cores = build_sizing.usable_cpus()
+    quota = build_sizing.cgroup_cpu_limit()
+    return max(1, min(cores, quota) if quota else cores)
+
+
+def cgroup_cpu_seconds(root="/sys/fs/cgroup"):
+    """CPU seconds this allocation has used: cgroup v2 cpu.stat usage_usec, else v1 cpuacct.usage; None elsewhere."""
+    try:
+        for line in Path(root, "cpu.stat").read_text().splitlines():
+            if line.startswith("usage_usec "):
+                return int(line.split()[1]) / 1e6
+    except (OSError, ValueError, IndexError):
+        pass
+    for name in ("cpuacct/cpuacct.usage", "cpuacct.usage", "cpu,cpuacct/cpuacct.usage"):
+        try:
+            return int(Path(root, name).read_text().strip()) / 1e9
+        except (OSError, ValueError):
+            continue
+    return None
 
 
 def free_memory_bytes():
@@ -1352,14 +1371,16 @@ def unit_workers(count, *, jobs=None, env=None, cores=None, free=None, per_unit=
 
 
 def busy_cores_sample(window=5.0):
-    """Busy cores of this allocation now: its CPU time over WINDOW seconds (release_measurement_smoke.cpu_jiffies,
-    the pod's own cgroup counter through bindings/mojolearn/_allocation.py; rel-fix-3: it was the host's /proc/stat);
-    elsewhere (macOS) the summed %CPU of every process from ps. None when neither can be read."""
-    import release_measurement_smoke as smoke
-    before = smoke.cpu_jiffies()
+    """Busy cores of this allocation now: its CPU time over WINDOW seconds (the pod's own cgroup counter,
+    cgroup_cpu_seconds; rel-fix-3: it was the host's /proc/stat); elsewhere (macOS) the summed %CPU of every process
+    from ps. None when neither can be read."""
+    before, start = cgroup_cpu_seconds(), time.monotonic()
     if before is not None:
         time.sleep(window)
-        return smoke.busy_cores(before, smoke.cpu_jiffies())
+        after, wall = cgroup_cpu_seconds(), time.monotonic() - start
+        if after is not None and wall > 0:
+            return round(max(0.0, after - before) / wall, 1)
+        return None
     try:
         listing = subprocess.run(["ps", "-A", "-o", "%cpu="], capture_output=True, text=True, timeout=30).stdout
         return round(sum(float(value) for value in listing.split()) / 100.0, 1)
