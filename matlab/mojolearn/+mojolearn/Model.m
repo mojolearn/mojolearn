@@ -26,8 +26,8 @@
 % (matlab/README.md).
 %
 % THREADS (capi/mojolearn_core.h "THREADS"): MATLAB and Octave call the gateway from their one interpreter thread, one
-% call at a time, so one state is never used by two threads and the one process-wide lock the header asks for is that
-% thread itself; nothing here holds a lock or starts a thread.
+% call at a time, so one state is never used by two threads; the process-wide lock is the core's
+% (core/process_lock.mojo); nothing here holds a lock or starts a thread.
 %
 % COST per public call: one or two gateway calls (the core's method words, read ONCE per (estimator, method) per
 % session and cached; the outputs' size and the call), a few cell and bit operations over the call's arguments (never
@@ -145,18 +145,22 @@ classdef Model < handle
                     positions(end + 1) = numel(arrays); %#ok<AGROW>
                 end
             end
+            sent_names = names;
+            sent_values = values;
             if isfield(s, 'dict_param') && ~isempty(s.dict_param)
                 k = find(strcmp(names, s.dict_param), 1);
                 if ~isempty(k) && isstruct(values{k})
                     delivered = values{k};
                     fields = fieldnames(delivered);
-                    counts = struct();
                     for j = 1:numel(fields)  % driver-loop: over the named arrays (once)
-                        counts.(fields{j}) = numel(delivered.(fields{j}));
                         keys{end + 1} = fields{j}; %#ok<AGROW>
                         arrays{end + 1} = delivered.(fields{j}); %#ok<AGROW>
                     end
-                    values{k} = counts;
+                    % (thin6-g2b, as Julia's `_delivered` since adapters-thin K7 row 35: the dict's arrays go AS GIVEN,
+                    % the named block, and the value is not sent at the construction; the core counts and delivers
+                    % them. Deleted: the struct of element counts sent as the value.)
+                    sent_names(k) = [];
+                    sent_values(k) = [];
                 end
             end
             x = [];
@@ -168,8 +172,8 @@ classdef Model < handle
             end
             obj.Estimator = estimator;
             obj.Params = [names; values];
-            [obj.Handle, obj.Family, left] = mojolearn.Model.construct(estimator, s, names, values, keys, arrays, x, ...
-                                                                       positions);
+            [obj.Handle, obj.Family, left] = mojolearn.Model.construct(estimator, s, sent_names, sent_values, keys, ...
+                                                                       arrays, x, positions);
             % lane leftovers-b (Andrew, 2026-12-08: MATLAB presents 1-based indices like Julia and R): the library adds
             % the base to this state's position outputs (attributes, method outputs, get_params); nothing shifts here
             mojolearn.internal.mojolearn_mex('index_base', obj.Handle, 1);
@@ -441,8 +445,8 @@ classdef Model < handle
         function [names, values] = verify_fields(coverage, flags)
             % ABI 12 (lane CORE-VERIFY): THE CORE VERIFY's RESULT as two cell rows (field names, field values):
             % mojolearn_verify_run over every lane with flags (coverage false) or mojolearn_verify_coverage (true).
-            % +mojolearn/verify.m and verify_coverage.m (generated from the manifest) make the table. MATLAB calls the
-            % MEX from one thread: the process-wide lock of the header's THREADS holds by construction.
+            % +mojolearn/verify.m and verify_coverage.m (generated from the manifest) make the table. The core holds its
+            % process-wide lock for the whole run (core/process_lock.mojo).
             mojolearn.Model.ready();
             [names, values] = mojolearn.internal.mojolearn_mex('verify', logical(coverage), double(flags));
         end
@@ -1237,14 +1241,11 @@ classdef Model < handle
             t = struct('mojolearn_table', true, 'rows', height(T), 'vars', {vars}, 'categories', {cats});
         end
 
-        function v = rich_array(v, dtypes)
-            % lane wire-gen (C54): one array of a method's block as the gateway reads it (array_value); a double where
-            % the method's dtypes take float32 and not float64 narrowed once to single (the core refuses a dtype
-            % outside its list)
+        function v = rich_array(v, dtypes) %#ok<INUSD>
+            % lane wire-gen (C54): one array of a method's block as the gateway reads it (array_value), AS MATLAB
+            % HOLDS IT: the core casts an array the method declares float32 only once (capi/mojolearn_core.h,
+            % mojolearn_member_call_named's ARRAY BLOCK). (thin6-g2b: the double -> single narrowing here is deleted.)
             v = mojolearn.Model.array_value(v);
-            if isa(v, 'double') && any(strcmp(dtypes, 'F32')) && ~any(strcmp(dtypes, 'F64'))
-                v = single(v);
-            end
         end
 
         function v = rich_value(v)
