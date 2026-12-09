@@ -6,8 +6,8 @@
     pixi run release 0.9.2 --plan                 the steps, what each runs and what is done; runs nothing
     pixi run release 0.9.2                        every step up to publication (resumable: a rerun does what is left)
     pixi run release 0.9.2 --publish testpypi|pypi   ... and the publication, the published check, the record
-    pixi run release candidate --commit <sha>     a measurement build: build-linux only (wheels of a commit; never a
-                                                  release candidate: no tag, no main, no PyPI)
+    pixi run release candidate --commit <sha>     a measurement build: native-checks and build-linux only (wheels of a
+                                                  commit; never a release candidate: no tag, no main, no PyPI)
 
 What ships: `pip install mojolearn` / `import mojolearn` is the generated Python adapter (python_capi/, installed as
 `mojolearn`) over the core's C library (tools/ops/capi_build.sh: the CPU column, sm_80 / sm_89 / gfx942 on Linux,
@@ -732,7 +732,7 @@ class Release:
 
 class Candidate(Release):
     """`release candidate --commit <sha>`: a measurement build (wheels of a commit), never a release candidate: it
-    runs build-linux only, in its own state directory, and touches no tag, no main and no index."""
+    runs native-checks and build-linux only, in its own state directory, and touches no tag, no main and no index."""
 
     def __init__(self, args):
         super().__init__(args)

@@ -17,7 +17,7 @@ leftovers-tools, 2026-12-09); this page's old text is recoverable at 6911e48025 
 pixi run release <version> --plan                  # the steps, what each runs and what is done; runs nothing
 pixi run release <version>                         # every step up to publication (resumable: a rerun does what is left)
 pixi run release <version> --publish testpypi|pypi # ... and the publication, the published check, the record
-pixi run release candidate --commit <sha>          # a measurement build: build-linux only (never a release candidate)
+pixi run release candidate --commit <sha>          # a measurement build: native-checks and build-linux only (never a release candidate)
 ```
 
 State: `~/mojolearn-evidence/release/<version>/capi-state.json`; a step is done when its output checks out. Write the
@@ -28,6 +28,7 @@ CHANGELOG entry (`## <version>`) first: the prose is the releaser's, and a missi
 | freeze-version | every version source (`capi/VERSION`, `capi/mojolearn_api.json` `package_version`, the adapter's `__version__`) says `<version>`; else edited and the generators run (`tools/ops/gen_member_schema.py`, then `tools/ops/gen_adapters.py` for every language) |
 | freeze-changelog | `CHANGELOG.md` has `## <version>` |
 | freeze-commit | the files above committed if they changed, pushed; HEAD frozen as the source commit (clean tree) |
+| native-checks | `.github/workflows/native-checks.yml` (suite=checks, the CPU column) on the free GitHub runners for the frozen commit (`tools/release_native_checks.py`): dispatched once, each rerun looks once; nothing is published with a failing or missing check (AGENTS.md "Correctness nets") |
 | build-linux | `tools/cpu_central.sh build <commit> --version <version>` on the CPU box (`tools/ops/capi_release_build_job.sh`): every Linux column x mode built, the Linux wheels packed, audited and smoked; its full CPU verify is THE CPU COLUMN |
 | build-macos | the Apple wheel from the Apple libraries of the frozen commit (`--macos-libs DIR`); without them the step stops owed. No Apple machine is rented without Andrew's word (AGENTS.md hard rule) |
 | audit | `tools/ops/capi_wheel.py audit` over every wheel of both platforms |
