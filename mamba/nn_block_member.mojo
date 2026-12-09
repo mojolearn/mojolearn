@@ -1076,14 +1076,19 @@ def _load_weights(blk: _SlotPtr, call: _CallPtr) raises:
     _load_from(blk, given)
 
 
-def _projection_rows(m: MemberMatrix, dm: Int) -> Int:
+def _projection_rows(m: MemberMatrix, dm: Int, name: String) raises -> Int:
     """The row count of an (intermediate, d_model) projection: its rows, or, when it arrives as ONE row of its
     elements (`_import`: a model file or a set_params carry), its element count over d_model (a true one-row
-    projection answers 1 either way; a count d_model does not divide is refused by the shape check after). Once per
-    load."""
+    projection answers 1 either way). A flat count d_model does not divide is refused in words naming the tensor
+    (wave3 audit; it read as a floor before, refused later only as 'the wrong shape'). Every other projection (q, k,
+    v, o, down) is read flat or 2-D by the one shape check of `_load_from`. Once per load."""
     if m.rows > 1 or dm <= 0:
         return m.rows
-    return (m.rows * m.cols) // dm
+    var count = m.rows * m.cols
+    if count % dm != 0:
+        raise Error("CausalLM: " + name + " holds " + String(count) + " values, not a multiple of d_model "
+                    + String(dm) + " (an (intermediate, d_model) projection given flat)")
+    return count // dm
 
 
 def _load_from(blk: _SlotPtr, given: List[MemberMatrix]) raises:
@@ -1118,8 +1123,8 @@ def _load_from(blk: _SlotPtr, given: List[MemberMatrix]) raises:
         # wrong shape'): the intermediate size from the gate's / up's element count when it arrives as one row (a
         # model file's IMPORT hands every tensor flat, `_import`); it was their row count, 1, so no TransformerBlock
         # model file loaded. A (rows, d_model) matrix from load_state_dict answers its rows, as before
-        var gate_rows = _projection_rows(given[6], dm) if has_gate else 0
-        _transformer_config(config, dm, gate_rows, _projection_rows(given[7], dm), has_gate, present)
+        var gate_rows = _projection_rows(given[6], dm, names[6]) if has_gate else 0
+        _transformer_config(config, dm, gate_rows, _projection_rows(given[7], dm, names[7]), has_gate, present)
     else:
         _recurrent_dims(config, dm)
     var shapes = _weight_shapes(config)
