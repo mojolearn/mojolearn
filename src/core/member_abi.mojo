@@ -1231,6 +1231,14 @@ struct MemberPlan(Copyable, Movable):
     var lent_cols: Int
     var lent_slot: Int
     var lent_index: Int
+    #   cw_keys / cw_word / cw_form
+    #                 a class_weight DICT of a nested estimator its META fits on CODES (core/member_plan_cw.mojo
+    #                 `member_plan_cw_spec`: [str keys, n, (key, weight) x n]), read over each fit's codes at the META's
+    #                 fit; `cw_form` MEMBER_CW_FORM_OPTION (the tree families: the table after fit option word
+    #                 `cw_word`), _GIVEN (x_linear: `cw_given`), _TAIL (Bagging / AdaBoost: their own words' tail)
+    var cw_keys: List[Float64]
+    var cw_word: Int
+    var cw_form: Int
 
     def __init__(out self):
         self.family = -1
@@ -1254,6 +1262,16 @@ struct MemberPlan(Copyable, Movable):
         self.lent_cols = 0
         self.lent_slot = 0
         self.lent_index = 0
+        self.cw_keys = List[Float64]()
+        self.cw_word = -1
+        self.cw_form = 0
+
+
+#: `MemberPlan.cw_form` (lane nested-meta P3 b): how a nested estimator's class_weight dict table reaches its fit.
+comptime MEMBER_CW_FORM_NONE = 0
+comptime MEMBER_CW_FORM_OPTION = 1
+comptime MEMBER_CW_FORM_GIVEN = 2
+comptime MEMBER_CW_FORM_TAIL = 3
 
 
 #: `MemberPlan.lent_slot` (lane nested-meta): where a nested fit's lent array words go (core/member_host_door.mojo
@@ -1301,6 +1319,20 @@ def member_fit_lent(plan: MemberPlan, mut call: MemberCall):
     if len(plan.cw_given) > 0:
         call.y_given = MemberMatrix(Int(plan.cw_given.unsafe_ptr()), len(plan.cw_given), 1, MEMBER_F32)
         call.flags |= MEMBER_CW_GIVEN
+
+
+def member_fit_own(plan: MemberPlan, mut call: MemberCall):
+    """A NESTED estimator's own construction words on a FIT `call` of it (lane nested-meta P3 a, a4): its fit option
+    words (MEMBER_FIT_OPTIONS, by address: the plan outlives the fit), its fit flags (C19) and its lent words
+    (`member_fit_lent`), as its standalone fit hands them. For a caller with no option words of its own (an
+    IterativeImputer's steps); the member set's worker and RFE's rounds keep their own order (their callers' option
+    words first). One length test and two compares for every plan without."""
+    if len(plan.fit_options) > 0:
+        call.flags |= MEMBER_FIT_OPTIONS
+        call.params = Int(plan.fit_options.unsafe_ptr())
+        call.param_count = len(plan.fit_options)
+    call.flags |= plan.fit_flags
+    member_fit_lent(plan, call)
 
 
 def member_publish[family: Int](mode: Int, vendor: Int, publisher: Int, entry: NativeDescriptorCall) raises:

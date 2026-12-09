@@ -98,6 +98,10 @@ from core.member_schema_types import (
 )
 from core.member_schema_cache import schema_estimator_ref
 from core.member_host_door import member_host_aux_admit  # lane nested-meta P3 a3: a candidate's lent array words
+from core.member_host_door import member_host_cw_match  # lane nested-meta P3 b: a candidate's class_weight dict
+from core.member_plan_cw import member_plan_cw_option_table  # lane nested-meta P3 b
+from core.member_schema_types import SCHEMA_VALUE_DICT  # lane nested-meta P3 b: a candidate's class_weight dict
+from core.member_abi import MEMBER_CW_FORM_NONE, MEMBER_CW_FORM_OPTION, MEMBER_CW_FORM_GIVEN  # lane nested-meta
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_text import (
     schema_repr_text, schema_float_repr, schema_float_fixed, schema_text_repr, schema_parse_float,
@@ -1421,6 +1425,34 @@ def _candidate_checks(ne: SchemaEstimator, keys: List[String], values: List[Sche
     schema_check_at(ne, keys, values, SCHEMA_STAGE_FIT_DATA, True, at)
 
 
+def _candidate_cw(mut nested: MetaNested, keys: List[String], values: List[SchemaValue], fit: MetaAdmitFit,
+                  count: Int) raises:
+    """A candidate's class_weight DICT (lane nested-meta P3 b) over the labels this fit hands it: the encoded labels
+    (`fit.labels`, a fit on labels) or the codes 0 .. count-1 (a fit on class codes), matched as the standalone fit
+    matches them (core/member_host_door.mojo `member_host_cw_match`), written as the tree families' option table or
+    x_linear's MEMBER_CW_GIVEN words on the candidate's plan (every fold fit and the refit lend them). Nothing for a
+    candidate without (one compare)."""
+    var form = nested.plan.cw_form
+    if form != MEMBER_CW_FORM_OPTION and form != MEMBER_CW_FORM_GIVEN:
+        return
+    for k in range(len(keys)):  # small-loop(the candidate's named values)
+        if keys[k] != "class_weight" or values[k].kind != SCHEMA_VALUE_DICT:
+            continue
+        var weights = member_host_cw_match(values[k], fit.labels, fit.encoded(), count)
+        var all_one = True
+        for c in range(len(weights)):  # small-loop(the fit's classes)
+            all_one = all_one and weights[c] == 1.0
+        if form == MEMBER_CW_FORM_OPTION:
+            member_plan_cw_option_table(nested.plan.fit_options, nested.plan.cw_word, weights, all_one)
+        else:
+            var table = List[Float32](capacity=len(weights))
+            for c in range(len(weights)):  # small-loop(the fit's classes)
+                table.append(Float32(weights[c]))
+            nested.plan.cw_given = table^
+        nested.plan.cw_form = MEMBER_CW_FORM_NONE  # its table is built (no codes table over it)
+        return
+
+
 def _candidate_nested(ne: SchemaEstimator, index: Int, keys: List[String], values: List[SchemaValue]) raises -> MetaNested:
     """One leaf candidate cloned from the base's schema estimator with its parameters (`msel_native_clone` +
     `msel_native_set_params`; their set_params check, the construct stage, ran for every candidate before the
@@ -1710,6 +1742,11 @@ def meta_search_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows
                     _candidate_checks(ne, cand_keys[c], cand_values[c], rows, cols,
                                       classes if classes > 0 else labels.count, y.given())
                     nested.append(_candidate_nested(ne, record.nested_index[0], cand_keys[c], cand_values[c]))
+                    # a class_weight DICT (lane nested-meta P3 b; was refused at the carry): read over the labels the
+                    # search fits its candidates on (y as given: scikit-learn's search hands its estimator y), once per
+                    # candidate per fit, before any fold fit
+                    _candidate_cw(nested[len(nested) - 1], cand_keys[c], cand_values[c], fit,
+                                  classes if classes > 0 else labels.count)
                 admitted = meta_nested_serves(nested[len(nested) - 1], scoring.needs, classifier)
                 if not admitted:
                     words = _member_refusal(ne, nested[len(nested) - 1].mask, scoring.needs, classifier)

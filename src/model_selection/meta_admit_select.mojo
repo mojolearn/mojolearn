@@ -71,7 +71,7 @@ from core.member_schema_types import (
 from ensemble.meta_admit import (
     MetaNested, meta_nested_of_handle, meta_nested_release, meta_admit_plan, meta_admit_handle, meta_admit_release,
 )
-from ensemble.meta_admit import META_NESTED_OPTIONS  # audit doors-meta G (the IterativeImputer owner's refusal)
+from core.member_plan_own import member_plan_own_words  # lane nested-meta P3 a4: the owner's copy of its estimator
 from x_prep.x_prep_native_owner_run import xprep_r3
 from x_prep.prep_member import PREP_KIND_IMPUTER
 from x_prep.prep_x_record import PREP_ROUTE_OUT
@@ -561,6 +561,13 @@ def _iterimp_pending(clone: MetaNested) -> String:
     return String("")
 
 
+def _iterimp_own(clone: MetaNested, mut own: List[Float64]):
+    """The supplied estimator's own construction words for the IterativeImputer owner (lane nested-meta P3 a4;
+    core/member_plan_own.mojo's one layout): its fit option words and flags, call-stage words and lent array words,
+    which the owner's NEW puts back on its plan. Once per construction."""
+    member_plan_own_words(clone.plan, clone.aux, own)
+
+
 def _admit_iterimp(e: SchemaEstimator, keys: List[String], values: List[SchemaValue],
                    mut nested: List[MetaNested]) raises -> MemberPlan:
     """The C IterativeImputer's plan (module note): core/meta_iterimp_owner.mojo's entry on this library's Prep route,
@@ -570,6 +577,7 @@ def _admit_iterimp(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
     words[II_OWNER_FAMILY] = -1.0
     words[II_OWNER_INDEX] = -1.0
     var tail = List[Float64]()
+    var own = List[Float64]()  # lane nested-meta P3 a4: the supplied estimator's own words (`_iterimp_own`)
     var estimator = _given(e, keys, values, String("estimator"))
     if estimator.kind == SCHEMA_VALUE_ESTIMATOR:
         var clone = meta_nested_of_handle(Int(estimator.integer))
@@ -577,13 +585,11 @@ def _admit_iterimp(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
             var name = clone.name.copy()
             meta_nested_release(clone)
             raise Error(String(ITERIMP_NESTED_META) + name)
-        if len(clone.plan.fit_options) > 0 or clone.plan.fit_flags != 0:
-            # audit doors-meta G: the owner keeps the leaf's NEW words only (core/meta_iterimp_owner.mojo), so the
-            # fit options a nested plan now carries (ensemble/meta_admit.mojo `meta_nested_carry`) would not reach
-            # its fits: refused in words, as before the carry (c_pending: the owner's words would keep them)
-            var name = clone.name.copy()
-            meta_nested_release(clone)
-            raise Error(String(META_NESTED_OPTIONS) + name)
+        # lane nested-meta P3 a4 (was refused as META_NESTED_OPTIONS): the leaf's fit option words and flags, its
+        # call-stage words and its lent array words go into the owner's words after the bounds (`_iterimp_own`), and
+        # the owner's NEW puts them back on its plan (x_prep/meta_iterimp_owner.mojo `_own_words`), so every step's
+        # fit and predict hands them (x_prep/iterimp_run.mojo `member_fit_own`, `member_call_staged`)
+        _iterimp_own(clone, own)
         var pending = _iterimp_pending(clone)
         if pending.byte_length() > 0:
             meta_nested_release(clone)
@@ -651,6 +657,8 @@ def _admit_iterimp(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
         words.append(tail[k])
     _bound_words(_given(e, keys, values, String("min_value")), -inf[DType.float64](), words)
     _bound_words(_given(e, keys, values, String("max_value")), inf[DType.float64](), words)
+    for k in range(len(own)):  # small-loop(the supplied estimator's own words, once per construction)
+        words.append(own[k])
     var plan = MemberPlan()
     plan.family = MEMBER_FAMILY_ENSEMBLE
     plan.kind = META_ITERIMP

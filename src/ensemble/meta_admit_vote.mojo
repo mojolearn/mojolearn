@@ -52,7 +52,10 @@ False and its caller keeps the meta door's own path), and what the C admission d
      each output's labels encoded by the fit-time admission (`meta_vote_renew`), the host door's per-output decode,
      score and classes_ (RESULT p3-e0b SHARED NEEDS);
   8. a nested classifier whose class_weight is a dict (`_admit_nested` :476-481, `member_cw_fill` over the labels the
-     META's fit hands it; served by the Python admission) -> refused in words (`_cw_dict_refusal`, c_pending: the C
+     META's fit hands it; served by the Python admission) -> SERVED for the kinds that fit it on CODES (lane
+     nested-meta P3 b: Voting, Stacking's bases and final estimator, OneVsRest's 0 / 1 units: its table over each
+     unit's codes, core/ensemble_member.mojo `_nested_cw_table`); CalibratedClassifierCV (y as given) and
+     MultiOutputClassifier (each output's labels) -> refused in words (`_cw_dict_refusal`, c_pending: the C
      nested state keeps the dict keyed by the user's labels, which the host fit matches and the META's member set
      does not); None is served, and 'balanced' where the nested kind packs it into its NEW words (they travel in the
      clone); a kind that packs 'balanced' as a FIT OPTION word (lane M-TREES: the forests' and extra-trees'
@@ -199,9 +202,8 @@ def _admit_vote(e: SchemaEstimator, given: SchemaGiven, kind: Int, cap: Int,
             continue
         _clone(h, made)
         var at = len(made) - 1
-        var cw = _cw_dict_refusal(e, made[at])
-        if cw.byte_length() > 0:
-            return _refused(kind, cap, cw^, made, nested)
+        # a class_weight dict is read over the codes the vote's fit hands the member (lane nested-meta P3 b; was
+        # `_cw_dict_refusal`): ensemble/ensemble_member.mojo `_nested_cw_table`
         if not meta_nested_serves(made[at], needs, classifier):
             var refusal = _unserved(e, made[at], String("a voting member must be a ")
                 + (String("classifier with a native fit, or an estimator whose fit reads no target") if classifier
@@ -244,9 +246,7 @@ def _admit_stack(e: SchemaEstimator, given: SchemaGiven, packed: SchemaPacked, k
         var at = len(made) - 1
         var method = _stack_method(method_text, made[at], classifier)
         stack_kinds.append(method)
-        var cw = _cw_dict_refusal(e, made[at])
-        if cw.byte_length() > 0:
-            return _refused(kind, cap, cw^, made, nested)
+        # a class_weight dict: over the codes (lane nested-meta P3 b; was `_cw_dict_refusal`)
         if not meta_nested_serves(made[at], base | _stack_need(method), classifier):
             var refusal = _unserved(e, made[at], "a stacked member must be a " + role + " with a native fit, predict and "
                 + _stack_name(method))
@@ -259,9 +259,7 @@ def _admit_stack(e: SchemaEstimator, given: SchemaGiven, packed: SchemaPacked, k
     else:
         return _refused(kind, cap, _not_estimator(e, last_given), made, nested)
     var last = len(made) - 1
-    var cw_final = _cw_dict_refusal(e, made[last])
-    if cw_final.byte_length() > 0:
-        return _refused(kind, cap, cw_final^, made, nested)
+    # the final estimator's class_weight dict: over the codes it is fitted on (lane nested-meta P3 b)
     # the final estimator is only fitted by a fit (wave 4i): its native fit is asked, as the door's clone set did
     if not meta_nested_serves(made[last], MEMBER_CAN_FIT | (MEMBER_CAN_CLASSIFIER if classifier else 0), classifier):
         var final_refusal = _unserved(e, made[last], "the final estimator must be a " + role + " with a native fit")
@@ -279,9 +277,7 @@ def _admit_ovr(e: SchemaEstimator, given: SchemaGiven, cap: Int, mut nested: Lis
     if base.kind != SCHEMA_VALUE_ESTIMATOR:
         return _refused(META_OVR, cap, _not_estimator(e, base), made, nested)
     _clone(_handle(base), made)
-    var cw = _cw_dict_refusal(e, made[0])
-    if cw.byte_length() > 0:
-        return _refused(META_OVR, cap, cw^, made, nested)
+    # a class_weight dict: over each unit's labels 0 / 1 (lane nested-meta P3 b; was `_cw_dict_refusal`)
     var decision = _class_has(made[0], "decision_function")
     if not meta_nested_serves(made[0], MEMBER_CAN_FIT | MEMBER_CAN_CLASSIFIER, True):
         var refusal = _unserved(e, made[0], String("the base must be a classifier with a native fit, or an estimator whose ")

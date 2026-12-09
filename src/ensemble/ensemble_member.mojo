@@ -242,6 +242,7 @@ from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_free, member_own, member_new,
     member_pins_offered,
     member_call_staged, member_call_options,  # lane nested-meta: a nested estimator's call-stage option words
+    MEMBER_CW_FORM_OPTION, MEMBER_CW_FORM_GIVEN,  # lane nested-meta P3 b: a nested class_weight dict's table form
     member_outputs, member_output_dtype, member_outputs_of,
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_DTYPE_UNSAID, MEMBER_U8, MEMBER_FAMILY_QUERY,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
@@ -266,6 +267,7 @@ from core.host_finite_scan import host_all_finite_f32
 from ensemble.member_unit_classes import member_unit_recode_rows
 from core.array_helpers_impl import class_ratio_f64
 from core.class_weight_plan import ClassWeightInputs, class_weight_rows_plan
+from core.member_plan_cw import member_plan_cw_codes, member_plan_cw_option_table  # lane nested-meta P3 b
 from ensemble.bag_draws import BagWeights, bag_weights, bag_rows_count, bag_draw_units, bag_counts_units
 from core.label_weights_native_api import (
     LabelWeightsDriver, LabelWeightsRequest, LABEL_WEIGHTS_COUNTS, LABEL_WEIGHTS_ROWS,
@@ -2468,6 +2470,10 @@ def _add_drawn(slot: _SlotPtr, mut run: MemberSetRun, u: Int, classes: Int, targ
     # read it in place (`_member_of`).
     slot[].plans[u].classes = classes
     var plan = slot[].plans[u].copy()
+    if plan.cw_form == MEMBER_CW_FORM_OPTION or plan.cw_form == MEMBER_CW_FORM_GIVEN:
+        # a nested class_weight DICT (lane nested-meta P3 b): its table over the codes this unit is fitted on (a
+        # vote's, a stack's codes 0 .. k-1, a OneVsRest unit's 0 / 1), in this unit's copy; one compare otherwise
+        _nested_cw_table(plan, classes)
     var mask = slot[].masks[u]
     run.add(plan^, target, weights, draw, count, column_draw, column_count,
             UInt8(1) if (mask & MEMBER_CAN_TEST_ROWS) != 0 else UInt8(0),
@@ -2477,6 +2483,25 @@ def _add_drawn(slot: _SlotPtr, mut run: MemberSetRun, u: Int, classes: Int, targ
     # rows with the member's draw, as it selects y's).
     if slot[].fit_given != 0 and target != 0 and target == slot[].fit_y and (mask & MEMBER_READS_Y_GIVEN) != 0:
         run.given_target(slot[].fit_given, slot[].fit_given_dtype)
+
+
+def _nested_cw_table(mut plan: MemberPlan, classes: Int) raises:
+    """A nested estimator's class_weight DICT read over the codes 0 .. classes-1 its META fits it on (lane
+    nested-meta P3 b; core/member_plan_cw.mojo): the tree families' table after their class_weight option word, as a
+    standalone fit's (core/member_host_door.mojo `_class_weight_table`), or x_linear's MEMBER_CW_GIVEN float32 table
+    (`_class_weight_given`), lent by core/member_abi.mojo `member_fit_lent`. scikit-learn's absent-key refusal raised
+    here, before the unit's fit, as the nested fit raises it. Once per unit per fit of a plan with a dict."""
+    if classes <= 0:
+        return
+    var all_one = True
+    var weights = member_plan_cw_codes(plan.cw_keys, classes, all_one)
+    if plan.cw_form == MEMBER_CW_FORM_OPTION:
+        member_plan_cw_option_table(plan.fit_options, plan.cw_word, weights, all_one)
+    else:
+        var table = List[Float32](capacity=classes)
+        for c in range(classes):  # small-loop(the fit's classes: the float32 words the member reads)
+            table.append(Float32(weights[c]))
+        plan.cw_given = table^
 
 
 def _expand(slot: _SlotPtr, units: Int):
@@ -3781,7 +3806,17 @@ def _cw_mode(words: List[Float64], at: Int) -> Int:
     return Int(words[at + META_CW_MODE])
 
 
-def _tree_class_rows(words: List[Float64], at: Int, codes: Int, n: Int, k: Int, mut rows: List[Float32]) raises -> Int:
+def _cw_spec(slot: _SlotPtr) -> List[Float64]:
+    """The class_weight dict of a Bagging's / an AdaBoost's base (lane nested-meta P3 b: `MemberPlan.cw_keys`, its keys
+    and weights kept at construction), empty when its base has none. Once per fit (a copy of a few words)."""
+    for u in range(len(slot[].base_plans)):  # small-loop(the base plans: one or two)
+        if len(slot[].base_plans[u].cw_keys) > 0:
+            return slot[].base_plans[u].cw_keys.copy()
+    return List[Float64]()
+
+
+def _tree_class_rows(words: List[Float64], at: Int, codes: Int, n: Int, k: Int, mut rows: List[Float32],
+                     spec: List[Float64]) raises -> Int:
     """FIT: the float32 class_weight row weights of a tree, forest or
     extra-trees fit over the int32 codes `codes` (n rows, k classes) from
     the class-weight tail at `at` (META_CW_*), the forest door's own rows
@@ -3807,6 +3842,13 @@ def _tree_class_rows(words: List[Float64], at: Int, codes: Int, n: Int, k: Int, 
     var balanced = mode == META_CW_BALANCED
     if not balanced:
         var table = Int(words[at + META_CW_K])
+        if table < 0 and len(spec) > 0:
+            # lane nested-meta (P3 b): the base's dict read over THIS fit's codes 0 .. k-1 (scikit-learn's Bagging and
+            # AdaBoost fit their base on the label encoder's codes; core/member_plan_cw.mojo, its absent-key words)
+            var all_one = True
+            inputs.values = member_plan_cw_codes(spec, k, all_one)
+            inputs.all_one = all_one
+            return forest_class_rows(False, inputs, codes, n, k, rows)
         if table < 0:
             raise Error("TypeError: mojolearn: a member whose tree has a class_weight dict is fitted only by a "
                         + "caller that hands over its labels")
@@ -3903,7 +3945,7 @@ def _fit_bag(slot: _SlotPtr, call: _CallPtr) raises:
     var cw_rows = List[Float32]()
     var cw_at = 0
     if classifier and _cw_mode(slot[].words, META_BAG_WORDS) != META_CW_NONE:
-        cw_at = _tree_class_rows(slot[].words, META_BAG_WORDS, y, n, k, cw_rows)
+        cw_at = _tree_class_rows(slot[].words, META_BAG_WORDS, y, n, k, cw_rows, _cw_spec(slot))
     var unit_w = List[List[Float32]](capacity=count)
     var unit_w_at = List[Int](length=max(count, 1), fill=cw_at)
     if by_weight and not all_rows:
@@ -4002,7 +4044,7 @@ def _fit_bag_batched(slot: _SlotPtr, call: _CallPtr, k: Int, n_rows: Int, bootst
     var cw_rows = List[Float32]()
     var cw = 0
     if k > 0:
-        cw = _tree_class_rows(slot[].words, META_BAG_WORDS, call[].y.data, n, k, cw_rows)
+        cw = _tree_class_rows(slot[].words, META_BAG_WORDS, call[].y.data, n, k, cw_rows, _cw_spec(slot))
     var run = _set_of(slot, call[].x.data, n, call[].x.cols, MEMBER_I32 if k > 0 else MEMBER_F32)
     _add(slot, run, 0, k, call[].y.data, cw, 0, 0)
     # `fit_loop_` (lane p3-e0b): THE BATCHED ROUTE's one forest fit, its trees the iterations (the Python door
@@ -4419,7 +4461,7 @@ def _fit_ada(slot: _SlotPtr, call: _CallPtr) raises:
     if classifier:
         var cw = 0
         try:
-            cw = _tree_class_rows(words, META_ADA_WORDS, y, n, k, cw_rows)
+            cw = _tree_class_rows(words, META_ADA_WORDS, y, n, k, cw_rows, _cw_spec(slot))
         except error:
             if staged:
                 xf_unstage_input(entry_ref_gil_free(base.route.entry))

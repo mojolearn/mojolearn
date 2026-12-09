@@ -978,6 +978,14 @@ def _class_weight_table(e: SchemaEstimator, readv: SchemaGiven, fit_classes: Lis
         return
 
 
+def member_host_cw_match(value: SchemaValue, fit_classes: List[MemberLabels], labelled: Bool,
+                         count: Int) raises -> List[Float64]:
+    """`_cw_match` for a META that fits its nested estimator on its own labels (lane nested-meta P3 b: a search's
+    candidates, model_selection/meta_admit_search.mojo): the dict's weights over those labels, refused in scikit-learn's
+    words, one body with the standalone fit's. Once per nested plan per fit."""
+    return _cw_match(value, fit_classes, labelled, count)
+
+
 def _cw_match(value: SchemaValue, fit_classes: List[MemberLabels], labelled: Bool, count: Int) raises -> List[Float64]:
     """A DICT class_weight's weights in THIS fit's class order (moved out of `_class_weight_table`, parity-main G19,
     unchanged): the dict's keys matched to the fit's `count` classes (the encoded labels `fit_classes` of a labelled
