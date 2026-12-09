@@ -86,6 +86,10 @@ Nothing written by any lane today has been compiled or run.
 - AGENTS.md: the path edits for `src/`, the two build-stage sentences (PTX pin, owned host math), the
   `~/mojolearn-ops/box_job.sh` lines.
 - Layering: 138 rule-b edges left (the metricsfn 16 and the META / model_selection cluster first).
+- `tools/identity_math_lint.py` fails (33 raw math sites in identical code not on the numerics seam or the allow
+  list: 23 sqrt, 3 tanh, 3 exp, 2 log1p, 1 log, 1 atanh; 3 stale allow lines) and no workflow or merge check runs
+  it: a lane to put each site on the seam or allow it with a reason, and wire the lint into the light checks
+  (queued behind the five-subagent limit).
 - A cleanup audit of `tools/` (182k lines) for dead scripts and old Python-only paths: not started.
 - The CPU box lease ends about 18:00 UTC: pull its results first; rent again for the compile round.
 
