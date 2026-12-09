@@ -105,7 +105,7 @@ from model_selection.msel_split_spec_run import MselSplitSpec, MSEL_SPEC_NONE
 from model_selection.split_member import split_spec_of_handle
 from std.memory import bitcast
 from xtrees.trees_meta_vote_run import STACK_PREDICT, STACK_PROBA, STACK_DECISION
-# THE ONE-PROGRAM RIDGE's build rule, one source (a fast GPU build: glm/impl/ridge_multi.mojo), read at compile time
+# THE ONE-PROGRAM RIDGE's build rule, one source (a fast GPU build: glm/impl/ridge_multi_route.mojo), read at compile time
 from glm.impl.ridge_multi_route import MULTIOUT_RIDGE  # untangle-series-stats: the switch's leaf, not the kernels
 
 #: The C words of the fallback list (module note), each followed by the meta-estimator's class name. (Lane p3-e0b

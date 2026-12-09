@@ -5,7 +5,7 @@
 call (core/function_call.mojo) and by every generated adapter. Python-free: it holds the sequence the door holds
 between its UNPACK and its PACK (bindings/chem_door.mojo `chem_read_smiles` .. `chem_maxmin`, `_smiles_batch`,
 `_fp_out`) and CALLS the family's own bodies (chem/chem_host.mojo `host_read_smiles`, chem/run.mojo's request and
-`run_request_host`, chem/door_run.mojo's checks, chem/select.mojo `maxmin_seed_picks`, neighbors/fp_run.mojo
+`run_request_host`, chem/door_run.mojo's checks, chem/select.mojo `maxmin_seed_picks`, neighbors/fp_words.mojo
 `fp_metric_word` / `fp_shape_check`; the device column's typed table chem/native_entry.mojo `chem_native_v1`), never
 a copy. The door keeps its own sequence until the Python pass, which switches it here. `chem.DESCRIPTOR_NAMES` is a
 manifest constant (core/schema/constants/constants.json).
