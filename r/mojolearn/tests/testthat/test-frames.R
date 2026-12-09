@@ -203,10 +203,10 @@ test_that("a table X: every column kept as R holds it (integer and logical lent 
   expect_s3_class(a[[1L]], "mojolearn_table")
 })
 
-test_that("warning classes name every notice category of the core (1 .. 7)", {
+test_that("warning classes name every notice category of the core (1 .. 8)", {
   expect_identical(mojolearn:::.ml_warning_classes,
                    c("UserWarning", "RuntimeWarning", "UndefinedMetricWarning", "DataConversionWarning",
-                     "DeprecationWarning", "ComplexWarning", "NumericProfileSpeedWarning"))
+                     "DeprecationWarning", "ComplexWarning", "NumericProfileSpeedWarning", "FitFailedWarning"))
 })
 
 test_that("logical columns are read as 0 / 1", {

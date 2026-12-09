@@ -6496,6 +6496,11 @@ def _warning_class(category):
         return getattr(getattr(module, "exceptions", module), "ComplexWarning", ComplexWarning)
     if category == 7:
         return NumericProfileSpeedWarning  # (lane old-python-core r2 F9: MOJOLEARN_NOTICE_CATEGORY_NUMERIC_SPEED)
+    if category == 8:
+        # (lane deleted-api-audit: MOJOLEARN_NOTICE_CATEGORY_FIT_FAILED) scikit-learn's FitFailedWarning when scikit-learn
+        # is imported, else RuntimeWarning, its base class: the old package's bindings/msel_common_door.mojo:125-135
+        module = sys.modules.get("sklearn.exceptions")
+        return getattr(module, "FitFailedWarning", RuntimeWarning)
     return UserWarning
 
 

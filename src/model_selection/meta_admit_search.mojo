@@ -112,7 +112,8 @@ from model_selection.meta_admit_select import meta_admit_select_serves, meta_adm
 from core.member_labels import MEMBER_CLASSES_LABELS, MemberLabels, member_labels_encode
 from core.member_notices import MEMBER_NOTICE_WORDS, MEMBER_NOTICE_SCORE_FAILED
 from core.member_notice_text import (
-    MemberNoticeTexts, member_notice_texts, MEMBER_NOTICE_CATEGORY_USER, MEMBER_NOTICE_CATEGORY_RUNTIME,
+    MemberNoticeTexts, member_notice_texts, MEMBER_NOTICE_CATEGORY_USER,
+    MEMBER_NOTICE_CATEGORY_FIT_FAILED,
 )
 from ensemble.meta_admit import (
     MetaNested, meta_nested_of_handle, meta_nested_of_plan, meta_nested_release, meta_nested_serves,
@@ -2094,7 +2095,8 @@ def _search_notices_render(entry: MemberStatePtr) raises -> MemberNoticeTexts:
             found.add(MEMBER_NOTICE_CATEGORY_USER, msel_score_failed_words(shown, details))
         _plain_into(found, plain)
     if len(fit_failed) > 0:
-        found.add(MEMBER_NOTICE_CATEGORY_RUNTIME, msel_some_fits_failed_words(fitted.m() * fitted.folds(), fit_failed, settings.error_shown))
+        # (lane deleted-api-audit: scikit-learn's FitFailedWarning, its own category; it was RUNTIME, its base class)
+        found.add(MEMBER_NOTICE_CATEGORY_FIT_FAILED, msel_some_fits_failed_words(fitted.m() * fitted.folds(), fit_failed, settings.error_shown))
     _nonfinite_into(found, fitted)
     return found^
 

@@ -2661,6 +2661,9 @@ pub enum WarningCategory {
     Complex,
     /// Mojolearn's `NumericProfileSpeedWarning` (a numeric profile measured slower than fp32_v1 on this vendor).
     NumericProfileSpeed,
+    /// scikit-learn's `FitFailedWarning` (a search or cross-validation kept going past failed fits under a numeric
+    /// `error_score`).
+    FitFailed,
     /// A category word this crate does not name.
     Other(i64),
 }
@@ -2675,6 +2678,7 @@ impl WarningCategory {
             sys::MOJOLEARN_NOTICE_CATEGORY_DEPRECATION => WarningCategory::Deprecation,
             sys::MOJOLEARN_NOTICE_CATEGORY_COMPLEX => WarningCategory::Complex,
             sys::MOJOLEARN_NOTICE_CATEGORY_NUMERIC_SPEED => WarningCategory::NumericProfileSpeed,
+            sys::MOJOLEARN_NOTICE_CATEGORY_FIT_FAILED => WarningCategory::FitFailed,
             other => WarningCategory::Other(other),
         }
     }
@@ -2689,6 +2693,7 @@ impl WarningCategory {
             WarningCategory::Deprecation => "DeprecationWarning",
             WarningCategory::Complex => "ComplexWarning",
             WarningCategory::NumericProfileSpeed => "NumericProfileSpeedWarning",
+            WarningCategory::FitFailed => "FitFailedWarning",
             WarningCategory::Other(_) => "Warning",
         }
     }
@@ -7201,7 +7206,7 @@ mod table_tests {
 
     #[test]
     fn notice_categories_are_named() {
-        let names: Vec<&str> = (1..=7).map(|w| WarningCategory::from_word(w).as_str()).collect();
+        let names: Vec<&str> = (1..=8).map(|w| WarningCategory::from_word(w).as_str()).collect();
         assert_eq!(
             names,
             [
@@ -7211,7 +7216,8 @@ mod table_tests {
                 "DataConversionWarning",
                 "DeprecationWarning",
                 "ComplexWarning",
-                "NumericProfileSpeedWarning"
+                "NumericProfileSpeedWarning",
+                "FitFailedWarning"
             ]
         );
     }

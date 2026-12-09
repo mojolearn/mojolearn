@@ -666,8 +666,9 @@ def forms_c_case() raises:
     _require(refused.startswith("TypeError: mojolearn: X column 1 holds text"), "a text column refused: " + refused)
     _ = len(y)
     _require(notice_category_name(4) == "DataConversionWarning" and notice_category_name(5) == "DeprecationWarning"
-             and notice_category_name(6) == "ComplexWarning" and notice_category_name(7) == "NumericProfileSpeedWarning",
-             "the notice categories 4 .. 7 named")
+             and notice_category_name(6) == "ComplexWarning" and notice_category_name(7) == "NumericProfileSpeedWarning"
+             and notice_category_name(8) == "FitFailedWarning",
+             "the notice categories 4 .. 8 named")
 
 
 def main() raises:

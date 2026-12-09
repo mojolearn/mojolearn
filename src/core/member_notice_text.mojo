@@ -59,6 +59,12 @@ comptime MEMBER_NOTICE_CATEGORY_COMPLEX = 6
 #: lane old-python-core r2 F9: the old package's mojolearn.NumericProfileSpeedWarning (a UserWarning subclass; the
 #: Python runtime's class of that name): MEMBER_NOTICE_NUMERIC_SPEED (bindings/mojolearn/_numeric_profile.py:258)
 comptime MEMBER_NOTICE_CATEGORY_NUMERIC_SPEED = 7
+#: lane deleted-api-audit: scikit-learn's sklearn.exceptions.FitFailedWarning (a RuntimeWarning subclass there; Python
+#: raises scikit-learn's class when it is imported, else RuntimeWarning, as the old package's
+#: bindings/msel_common_door.mojo:125-135 `msel_fit_failed_warn` did at e8b04101e1^; every other adapter names it
+#: "FitFailedWarning"): a search or cross-validation whose numeric error_score kept going past failed fits
+#: (model_selection/meta_admit_search.mojo `msel_some_fits_failed_words`'s warning)
+comptime MEMBER_NOTICE_CATEGORY_FIT_FAILED = 8
 
 #: numpy's words when a complex array is cast to a real dtype (numpy/_core/src/multiarray/convert_datatype.c; the old
 #: door bindings/prophet_buffers_pyapi_door.mojo:158 raised them through numpy's own astype), raised as
@@ -107,6 +113,8 @@ def member_notice_category_name(category: Int) -> String:
         return String("ComplexWarning")
     if category == MEMBER_NOTICE_CATEGORY_NUMERIC_SPEED:
         return String("NumericProfileSpeedWarning")
+    if category == MEMBER_NOTICE_CATEGORY_FIT_FAILED:
+        return String("FitFailedWarning")
     return String("")
 
 

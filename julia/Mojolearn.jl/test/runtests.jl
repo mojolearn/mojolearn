@@ -1033,11 +1033,11 @@ Mojolearn._codes_of(c::_TableTestCat) = (c.refs, c.levels)
     @test data isa Mojolearn._TableHold && rank == 2 && shape == Int64[3, 3] && dtype == Mojolearn._X_TABLE
 end
 
-# lane forms-c item 2 (ABI 15): every notice category the header names has its Python class (1 .. 7)
-@testset "notice categories 1 .. 7 (DataConversionWarning, DeprecationWarning, ComplexWarning, NumericProfileSpeedWarning)" begin
+# lane forms-c item 2 (ABI 15): every notice category the header names has its Python class (1 .. 8)
+@testset "notice categories 1 .. 8 (DataConversionWarning, DeprecationWarning, ComplexWarning, NumericProfileSpeedWarning, FitFailedWarning)" begin
     @test Mojolearn._NOTICE_CATEGORIES == (:UserWarning, :RuntimeWarning, :UndefinedMetricWarning,
                                            :DataConversionWarning, :DeprecationWarning, :ComplexWarning,
-                                           :NumericProfileSpeedWarning)
+                                           :NumericProfileSpeedWarning, :FitFailedWarning)
 end
 
 # lane adapter-split-key: a fit on rows x outputs labels answers a split method (split_by_attribute) as one (n, k_j)

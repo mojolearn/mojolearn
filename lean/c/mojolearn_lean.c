@@ -161,10 +161,11 @@ static const char *ml_core_text(const char *what, int64_t rc) {
     return t_err;
 }
 
-/* capi/mojolearn_estimators.h MOJOLEARN_NOTICE_CATEGORY_* 1 .. 7 (lane forms-c: 4 .. 7 were printed "Warning") */
+/* capi/mojolearn_estimators.h MOJOLEARN_NOTICE_CATEGORY_* 1 .. 8 (lane forms-c: 4 .. 7 were printed "Warning"; lane
+ * deleted-api-audit: 8 FitFailedWarning) */
 static const char *const ML_CATEGORY[] = {"Warning", "UserWarning", "RuntimeWarning", "UndefinedMetricWarning",
                                           "DataConversionWarning", "DeprecationWarning", "ComplexWarning",
-                                          "NumericProfileSpeedWarning"};
+                                          "NumericProfileSpeedWarning", "FitFailedWarning"};
 #define ML_NCATEGORIES ((int64_t)(sizeof ML_CATEGORY / sizeof ML_CATEGORY[0]))
 
 static const char *ml_category(int64_t c) { return (c >= 0 && c < ML_NCATEGORIES) ? ML_CATEGORY[c] : "Warning"; }
