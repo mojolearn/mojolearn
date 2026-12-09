@@ -89,9 +89,12 @@
  * GPU kernel: device None and device GPU run on the GPU library's own column. The numeric mode is the library's: `numeric_mode`
  * None or the library's own runs; `fast` asked of an identical library is answered by its identical kernels, on
  * every platform (the Python selector's answer where the loaded set has no fast binaries: a column's fast kernels are
- * its other library); `identical` asked of a fast library is refused naming the identical one. An adapter that wants
- * both modes loads both libraries (they share the core's named process slots: core/shared_slot.mojo); an adapter
- * never loads the CPU library for device='cpu' itself (the GPU library forwards).
+ * its other library); `identical` asked of a FAST GPU library is SERVED the same way as device='cpu' (2026-12-09):
+ * the fast library opens its column's identical library (its own file name with `_fast` changed to `_identical`)
+ * from its own directory and forwards the call, and every later call of the state it made (a construction, a load of
+ * a model saved in `identical`, a function with no fast kernel); when that library is not beside it the refusal
+ * names the file and the directory. mojolearn_member_capabilities' *modes then names both modes. An adapter never
+ * loads a second library itself, for device='cpu' or for `identical` (the library it loaded forwards).
  * On a GPU column the member's device kernels upload the caller's host buffers ONCE per call (inside the call,
  * as under the Python door) on the library's process-lifetime device context (created at the first GPU member,
  * never per call); no host step runs inside the GPU fit, transform or predict (the input cast and the admission
