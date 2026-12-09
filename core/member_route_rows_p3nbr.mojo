@@ -27,15 +27,15 @@ nothing per call, fit or row. Serial by nature (metadata).
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
-from x_neighbors.native_descriptor_host import xn_native_v1 as xn_native_host_v1
-from x_neighbors.native_descriptor_device import xn_native_v1 as xn_native_device_v1
 from x_neighbors.descriptor_schema import XN_OPERATION_COUNT
 from core.ivf_entry_table import IVF_OPERATION_COUNT
-from ivf.ops_entry_host_build import ivf_ops_host_v1
-from ivf.ops_entry_device import ivf_ops_device_v1
 from core.neighbors_entry_table_ann import ANN_OPERATION_COUNT
-from x_ann.ops_entry_host import ann_ops_host_v1
-from x_ann.ops_entry_device import ann_ops_device_v1
+# the x_neighbors, IVF and ANN entries, handed out by the nbr stack (inlined in the single library; the nbr unit's in a
+# split build)
+from neighbors.seam_entries import (
+    nbr_xn_host_entry, nbr_xn_device_entry, nbr_ivf_host_entry, nbr_ivf_device_entry, nbr_ann_host_entry,
+    nbr_ann_device_entry,
+)
 
 #: The neighbors member's index kinds (core/neighbors_member.mojo: NB_KIND_IVF 6, NB_KIND_ANN_PQ 7 ..
 #: NB_KIND_ANN_CAGRA 10), repeated here so this file does not import the member.
@@ -49,13 +49,13 @@ def p3nbr_host_slots(mut route: DeviceRoute, kind: Int) raises:
     """The CPU column's slots of a neighbors state of `kind` (module note)."""
     comptime m = MEMBER_ROUTE_MODE
     comptime v = MEMBER_ROUTE_VENDOR
-    route.second = EntryRef(xn_native_host_v1, entry_ref_word(m, v, XN_OPERATION_COUNT))
+    route.second = EntryRef(nbr_xn_host_entry(), entry_ref_word(m, v, XN_OPERATION_COUNT))
     route.has_second = True
     if kind == P3NBR_KIND_IVF:
-        route.third = EntryRef(ivf_ops_host_v1, entry_ref_word(m, v, IVF_OPERATION_COUNT))
+        route.third = EntryRef(nbr_ivf_host_entry(), entry_ref_word(m, v, IVF_OPERATION_COUNT))
         route.has_third = True
     elif kind >= P3NBR_KIND_ANN_FIRST and kind <= P3NBR_KIND_ANN_LAST:
-        route.third = EntryRef(ann_ops_host_v1, entry_ref_word(m, v, ANN_OPERATION_COUNT))
+        route.third = EntryRef(nbr_ann_host_entry(), entry_ref_word(m, v, ANN_OPERATION_COUNT))
         route.has_third = True
 
 
@@ -64,11 +64,11 @@ def p3nbr_device_slots(mut route: DeviceRoute, kind: Int) raises:
     """The GPU column's slots of a neighbors state of `kind` (module note)."""
     comptime m = MEMBER_ROUTE_MODE
     comptime v = MEMBER_ROUTE_VENDOR
-    route.second = EntryRef(xn_native_device_v1, entry_ref_word(m, v, XN_OPERATION_COUNT))
+    route.second = EntryRef(nbr_xn_device_entry(), entry_ref_word(m, v, XN_OPERATION_COUNT))
     route.has_second = True
     if kind == P3NBR_KIND_IVF:
-        route.third = EntryRef(ivf_ops_device_v1, entry_ref_word(m, v, IVF_OPERATION_COUNT))
+        route.third = EntryRef(nbr_ivf_device_entry(), entry_ref_word(m, v, IVF_OPERATION_COUNT))
         route.has_third = True
     elif kind >= P3NBR_KIND_ANN_FIRST and kind <= P3NBR_KIND_ANN_LAST:
-        route.third = EntryRef(ann_ops_device_v1, entry_ref_word(m, v, ANN_OPERATION_COUNT))
+        route.third = EntryRef(nbr_ann_device_entry(), entry_ref_word(m, v, ANN_OPERATION_COUNT))
         route.has_third = True

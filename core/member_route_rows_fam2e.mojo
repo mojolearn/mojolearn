@@ -136,8 +136,8 @@ from gemm.host.linalg_dispatch import linalg_native_v1, LINALG_NATIVE_ABI_NAME
 from x_ann.tsne_member import tsne_member_v2
 from core.neighbors_entry_table_ann import ANN_OPERATION_COUNT
 from core.decomp_entry_table_pca import PCA_OPERATION_COUNT
-from x_ann.ops_entry_host import ann_ops_host_v1
-from x_ann.ops_entry_device import ann_ops_device_v1
+# the ANN entries, handed out by the nbr stack (inlined in the single library; the nbr unit's in a split build)
+from neighbors.seam_entries import nbr_ann_host_entry, nbr_ann_device_entry
 from decomposition.pca_ops_entry_host import pca_ops_host_v1
 from decomposition.pca_ops_entry_device import pca_ops_device_v1
 
@@ -358,7 +358,7 @@ def cholesky_route_row(mode: Int, vendor: Int) -> DeviceRoute:
     return route^
 
 
-def tsne_route_row(mode: Int, vendor: Int) -> DeviceRoute:
+def tsne_route_row(mode: Int, vendor: Int) raises -> DeviceRoute:
     """TSNE (x_ann/tsne_member.mojo; bindings/mani_tsne_native_unpack.mojo `_tsne_public_plan`): `entry` the ANN
     operations entry, `second` the decomposition image's PCA owned-fit entry. The Python plan fills `second` for
     init='pca' only; the member reads it for init='pca' only (x_ann/tsne_member.mojo:200), so a route of every init
@@ -367,10 +367,10 @@ def tsne_route_row(mode: Int, vendor: Int) -> DeviceRoute:
     route.mode = mode
     route.vendor = vendor
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        route.entry = EntryRef(ann_ops_host_v1, entry_ref_word(mode, vendor, ANN_OPERATION_COUNT))
+        route.entry = EntryRef(nbr_ann_host_entry(), entry_ref_word(mode, vendor, ANN_OPERATION_COUNT))
         route.second = EntryRef(pca_ops_host_v1, entry_ref_word(mode, vendor, PCA_OPERATION_COUNT))
     else:
-        route.entry = EntryRef(ann_ops_device_v1, entry_ref_word(mode, vendor, ANN_OPERATION_COUNT))
+        route.entry = EntryRef(nbr_ann_device_entry(), entry_ref_word(mode, vendor, ANN_OPERATION_COUNT))
         route.second = EntryRef(pca_ops_device_v1, entry_ref_word(mode, vendor, PCA_OPERATION_COUNT))
     route.has_second = True
     return route^

@@ -24,10 +24,9 @@ from core.graph_fn_entry import (
     graph_fn_entry_v1, GRAPH_FN_ABI, GRAPH_FN_OPERATION_COUNT, GRAPH_FN_XN, GRAPH_FN_ANN, GRAPH_FN_UMAP,
 )
 from spectral.fn_entry import manifold_fn_entry_v1, MANIFOLD_FN_ABI, MANIFOLD_FN_OPERATION_COUNT
-from x_neighbors.native_descriptor_host import xn_native_v1 as xn_native_host_v1
-from x_neighbors.native_descriptor_device import xn_native_v1 as xn_native_device_v1
-from x_ann.ops_entry_host import ann_ops_host_v1
-from x_ann.ops_entry_device import ann_ops_device_v1
+# the x_neighbors and ANN entries, handed out by the nbr stack (inlined in the single library; the nbr unit's in a
+# split build)
+from neighbors.seam_entries import nbr_xn_host_entry, nbr_xn_device_entry, nbr_ann_host_entry, nbr_ann_device_entry
 from umap.ops_entry_host import umap_ops_host_v1
 from umap.ops_entry_device import umap_ops_device_v1
 
@@ -47,12 +46,12 @@ def fn_f7_route(table: String) raises -> FunctionRoute:
     if table == GRAPH_FN_ABI:
         var route = FunctionRoute(EntryRef(graph_fn_entry_v1, entry_ref_word(m, v, GRAPH_FN_OPERATION_COUNT)))
         comptime if MEMBER_ROUTE_COLUMN_HOST:
-            route.companion(GRAPH_FN_XN, xn_native_host_v1)
-            route.companion(GRAPH_FN_ANN, ann_ops_host_v1)
+            route.companion(GRAPH_FN_XN, nbr_xn_host_entry())
+            route.companion(GRAPH_FN_ANN, nbr_ann_host_entry())
             route.companion(GRAPH_FN_UMAP, umap_ops_host_v1)
         else:
-            route.companion(GRAPH_FN_XN, xn_native_device_v1)
-            route.companion(GRAPH_FN_ANN, ann_ops_device_v1)
+            route.companion(GRAPH_FN_XN, nbr_xn_device_entry())
+            route.companion(GRAPH_FN_ANN, nbr_ann_device_entry())
             route.companion(GRAPH_FN_UMAP, umap_ops_device_v1)
         return route^
     if table == MANIFOLD_FN_ABI:

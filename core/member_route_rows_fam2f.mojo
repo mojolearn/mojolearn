@@ -112,8 +112,10 @@ from core.neighbors_entry_table import NeighborsEntryKey, neighbors_ops_publish,
 from core.decomp_entry_table_pca import pca_ops_publish, pca_ops_entry
 from decomposition.pca_ops_entry_host import PCA_OPS_HOST_API, pca_ops_host_v1
 from decomposition.pca_ops_entry_device import PCA_OPS_DEVICE_API, pca_ops_device_v1
-from neighbors.ops_entry_host import NEIGHBORS_OPS_HOST_API, neighbors_ops_host_v1
-from neighbors.ops_entry_device import NEIGHBORS_OPS_DEVICE_API, neighbors_ops_device_v1
+# the neighbors ops table, handed out by the nbr stack (inlined in the single library; the nbr unit's in a split build)
+from neighbors.seam_entries import (
+    nbr_neighbors_host_entry, nbr_neighbors_device_entry, nbr_neighbors_host_publisher, nbr_neighbors_device_publisher,
+)
 
 #: The families this file routes, for the resolver's refusal words (core/member_route_resolve.mojo
 #: MEMBER_ROUTE_FAMILIES gains them: RESULT "wiring").
@@ -381,8 +383,8 @@ def fam2f_scrublet_tables() raises:
             _ = neighbors_ops_entry(key)
         except error:
             _ = error
-            var api = NEIGHBORS_OPS_HOST_API.get_or_create_ptr()
-            neighbors_ops_publish(key, Int(api[].entries.unsafe_ptr()), neighbors_ops_host_v1)
+            # the neighbors table's publisher word and entry from the nbr stack (neighbors/seam_entries.mojo)
+            neighbors_ops_publish(key, nbr_neighbors_host_publisher(), nbr_neighbors_host_entry())
     else:
         var key = NeighborsEntryKey(m, MEMBER_ROUTE_VENDOR)
         try:
@@ -395,5 +397,4 @@ def fam2f_scrublet_tables() raises:
             _ = neighbors_ops_entry(key)
         except error:
             _ = error
-            var api = NEIGHBORS_OPS_DEVICE_API.get_or_create_ptr()
-            neighbors_ops_publish(key, Int(api[].entries.unsafe_ptr()), neighbors_ops_device_v1)
+            neighbors_ops_publish(key, nbr_neighbors_device_publisher(), nbr_neighbors_device_entry())

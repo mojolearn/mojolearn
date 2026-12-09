@@ -96,8 +96,11 @@ from core.member_route_rows import member_route_row_device
 # Neighbors (11)
 from core.neighbors_member import neighbors_member_v2
 from core.neighbors_entry_table import NB_OPERATION_COUNT
-from neighbors.ops_entry_host import neighbors_ops_host_v1
-from neighbors.ops_entry_device import neighbors_ops_device_v1
+# the neighbors and x_neighbors entries, handed out by the nbr stack (inlined in the single library; the nbr unit's in a
+# split build)
+from neighbors.seam_entries import (
+    nbr_neighbors_host_entry, nbr_neighbors_device_entry, nbr_xn_host_entry, nbr_xn_device_entry,
+)
 from core.member_route_rows_p3nbr import p3nbr_host_slots, p3nbr_device_slots
 # XNeighbors (12): the host and the device files each define `xn_native_v1`
 from core.xneighbors_member import (
@@ -116,8 +119,6 @@ from x_decomp.device import DevExec
 from x_decomp.pca_randomized_dev import DevRDev
 from x_decomp.decomp_owner_dev import DevDecomp
 from x_neighbors.kapprox_dev import XN_KPCA_RESIDENT
-from x_neighbors.native_descriptor_host import xn_native_v1 as xn_native_host_v1
-from x_neighbors.native_descriptor_device import xn_native_v1 as xn_native_device_v1
 from x_neighbors.descriptor_schema import XN_OPERATION_COUNT
 from x_neighbors.kfeat_dev import kfeat_flags, XN_KFEAT_ANY
 from x_neighbors.nan_cells_device import nc_fit_lean
@@ -289,10 +290,10 @@ def _host_slots(mut route: DeviceRoute, family: Int, kind: Int) raises:
     comptime m = MEMBER_ROUTE_MODE
     comptime v = MEMBER_ROUTE_VENDOR
     if family == MEMBER_FAMILY_NEIGHBORS:
-        route.entry = EntryRef(neighbors_ops_host_v1, entry_ref_word(m, v, NB_OPERATION_COUNT))
+        route.entry = EntryRef(nbr_neighbors_host_entry(), entry_ref_word(m, v, NB_OPERATION_COUNT))
         p3nbr_host_slots(route, kind)  # lane M-NBR: the radius sort and the ANN kinds' slots
     elif family == MEMBER_FAMILY_XNEIGHBORS:
-        route.entry = EntryRef(xn_native_host_v1, entry_ref_word(m, v, XN_OPERATION_COUNT))
+        route.entry = EntryRef(nbr_xn_host_entry(), entry_ref_word(m, v, XN_OPERATION_COUNT))
         if kind == XNEIGHBORS_KIND_KERNEL_PCA:
             # the host x_decomp image's eigensolver and reduction (bindings/_mojolearn_x_decomp_host.mojo:54, :77-81)
             route.second = EntryRef(kpca_native_v1[KPCAEigenKernels[HostExec, NoRDev, False, HostDecomp]],
@@ -346,7 +347,7 @@ def _host_slots(mut route: DeviceRoute, family: Int, kind: Int) raises:
         route.has_second = True
         route.third = EntryRef(hierarchy_cluster_host_v1, entry_ref_word(m, v, HIERARCHY_CLUSTER_OPERATIONS))
         route.has_third = True
-        route.fourth = EntryRef(xn_native_host_v1, entry_ref_word(m, v, XN_OPERATION_COUNT))
+        route.fourth = EntryRef(nbr_xn_host_entry(), entry_ref_word(m, v, XN_OPERATION_COUNT))
         route.has_fourth = True
     else:
         route.entry = EntryRef(spectral_native_v1[SpectralHostKernels], entry_ref_word(m, v, SPECTRAL_NATIVE_COUNT))
@@ -371,10 +372,10 @@ def _device_slots(mut route: DeviceRoute, family: Int, kind: Int) raises:
     comptime m = MEMBER_ROUTE_MODE
     comptime v = MEMBER_ROUTE_VENDOR
     if family == MEMBER_FAMILY_NEIGHBORS:
-        route.entry = EntryRef(neighbors_ops_device_v1, entry_ref_word(m, v, NB_OPERATION_COUNT))
+        route.entry = EntryRef(nbr_neighbors_device_entry(), entry_ref_word(m, v, NB_OPERATION_COUNT))
         p3nbr_device_slots(route, kind)  # lane M-NBR
     elif family == MEMBER_FAMILY_XNEIGHBORS:
-        route.entry = EntryRef(xn_native_device_v1, entry_ref_word(m, v, XN_OPERATION_COUNT))
+        route.entry = EntryRef(nbr_xn_device_entry(), entry_ref_word(m, v, XN_OPERATION_COUNT))
         if kind == XNEIGHBORS_KIND_KERNEL_PCA:
             # the device x_decomp image's eigensolver and reduction (bindings/_mojolearn_x_decomp.mojo:98, :129-134)
             route.second = EntryRef(kpca_native_v1[KPCAEigenKernels[DevExec, DevRDev, True, DevDecomp]],
@@ -434,7 +435,7 @@ def _device_slots(mut route: DeviceRoute, family: Int, kind: Int) raises:
         route.has_second = True
         route.third = EntryRef(hierarchy_cluster_device_v1, entry_ref_word(m, v, HIERARCHY_CLUSTER_OPERATIONS))
         route.has_third = True
-        route.fourth = EntryRef(xn_native_device_v1, entry_ref_word(m, v, XN_OPERATION_COUNT))
+        route.fourth = EntryRef(nbr_xn_device_entry(), entry_ref_word(m, v, XN_OPERATION_COUNT))
         route.has_fourth = True
     else:
         route.entry = EntryRef(spectral_native_v1[SpectralDeviceKernels], entry_ref_word(m, v, SPECTRAL_NATIVE_COUNT))
