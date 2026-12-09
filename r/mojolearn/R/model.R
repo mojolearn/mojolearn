@@ -228,7 +228,9 @@ centers <- function(model, ...) UseMethod("centers")
     if (inherits(v, "mojolearn_tree")) {
       # lane adapters-thin (K5): digest(value)'s ONE TREE, already laid out (`.ml_digest_tree`)
       kinds[i] <- .ml_kind("tree", 16L)
-      tuples[[i]] <- list(v$words, v$numbers, v$texts)
+      # (thin4-g2: a 4th part, digest's raw BYTES leaves by node, where the value holds any: the glue packs them)
+      tuples[[i]] <- if (length(v$raws) > 0L) list(v$words, v$numbers, v$texts, v$raws) else
+        list(v$words, v$numbers, v$texts)
       integers[i] <- length(v$numbers)
       next
     }
@@ -421,6 +423,7 @@ centers <- function(model, ...) UseMethod("centers")
   texts <- character(0)
   states <- list()
   items <- list()
+  raws <- list()  # (digest's BYTES leaves by node: the raw vector, sent as it is)
   vk <- .ml_value_kinds
   node <- function(x, under = NULL) {  # driver-loop: over the value's nodes (its structure)
     j <- length(numbers) + 1L
@@ -457,8 +460,10 @@ centers <- function(model, ...) UseMethod("centers")
         kind <- vk[["str"]]
         texts[j] <<- enc2utf8(as.vector(x))
       } else if (is.raw(x)) {
+        # thin4-g2 (thin3-core, MOJOLEARN_TREE_BYTES with word 2 = its byte count + 1): the bytes RAW (the glue packs
+        # them and sets word 2), the core writes their hex: the same digest. (Deleted: the hex text written here.)
         kind <- 24  # MOJOLEARN_TREE_BYTES
-        texts[j] <<- paste(format(as.hexmode(as.integer(x)), width = 2), collapse = "")
+        raws[[j]] <<- x
       } else if (is.numeric(x) || is.logical(x)) {
         items[[length(items) + 1L]] <<- x
         kind <- 23  # MOJOLEARN_TREE_ARRAY
@@ -535,7 +540,7 @@ centers <- function(model, ...) UseMethod("centers")
     }
   }
   node(x)
-  list(words = words, numbers = numbers, texts = texts, states = states, items = items)
+  list(words = words, numbers = numbers, texts = texts, states = states, items = items, raws = raws)
 }
 
 # digest(value)'s ONE TREE (lane adapters-thin K5; the generated digest sends it under its structure param and its

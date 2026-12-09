@@ -758,11 +758,16 @@ static void ml_named_of(SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP
              * structure words as int64 (R holds them as whole doubles), its n numbers as they are, its n texts packed
              * once NUL-ended (ml_text); integers[i] the node count. A nested model's node is laid in by ml_handles_of. */
             SEXP tv = VECTOR_ELT(tuples, i);
-            if (TYPEOF(tv) != VECSXP || XLENGTH(tv) != 3) Rf_error("mojolearn: %s: a nested value is malformed", out->keys[i]);
+            if (TYPEOF(tv) != VECSXP || (XLENGTH(tv) != 3 && XLENGTH(tv) != 4)) {
+                Rf_error("mojolearn: %s: a nested value is malformed", out->keys[i]);
+            }
             SEXP words = VECTOR_ELT(tv, 0), nums = VECTOR_ELT(tv, 1), txt = VECTOR_ELT(tv, 2);
+            /* thin4-g2: a 4th part (digest's tree only, R/model.R `.ml_tree`): its raw BYTES leaves by node (a list,
+             * NULL where a node is no bytes; shorter than the nodes when the last ones are none) */
+            SEXP raws = XLENGTH(tv) == 4 ? VECTOR_ELT(tv, 3) : R_NilValue;
             R_xlen_t m = XLENGTH(nums);
             if (TYPEOF(words) != REALSXP || TYPEOF(nums) != REALSXP || TYPEOF(txt) != STRSXP || XLENGTH(words) != 2 * m ||
-                XLENGTH(txt) != m) {
+                XLENGTH(txt) != m || (raws != R_NilValue && (TYPEOF(raws) != VECSXP || XLENGTH(raws) > m))) {
                 Rf_error("mojolearn: %s: a nested value is malformed", out->keys[i]);
             }
             int64_t *w = (int64_t *)ml_alloc(m > 0 ? 2 * (int64_t)m : 1, sizeof(int64_t));
@@ -771,6 +776,43 @@ static void ml_named_of(SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP
             int64_t count = 0;
             out->handles[i] = w;
             out->tuples[i] = REAL(nums);
+            if (raws != R_NilValue) {
+                /* thin4-g2 (thin3-core: MOJOLEARN_TREE_BYTES with word 2 = its byte count + 1): the texts packed with
+                 * each BYTES node's raw bytes in its place (a NUL among them kept) and its word 2 set; the core writes
+                 * the hex (the same digest). One pass over the value's nodes for the size, one for the copy. */
+                size_t bytes = 0;
+                for (R_xlen_t k = 0; k < m; k++) {  /* driver-loop: over the value's nodes */
+                    SEXP r = k < XLENGTH(raws) ? VECTOR_ELT(raws, k) : R_NilValue;
+                    if (TYPEOF(r) == RAWSXP) {
+                        bytes += (size_t)XLENGTH(r) + 1;
+                    } else {
+                        SEXP s = STRING_ELT(txt, k);
+                        if (s == NA_STRING) Rf_error("mojolearn: %s holds NA: give a value (NULL for None)", out->keys[i]);
+                        bytes += strlen(translateCharUTF8(s)) + 1;
+                    }
+                }
+                char *buf = (char *)ml_alloc(bytes > 0 ? (int64_t)bytes : 1, 1);
+                size_t off = 0;
+                for (R_xlen_t k = 0; k < m; k++) {  /* driver-loop: over the value's nodes */
+                    SEXP r = k < XLENGTH(raws) ? VECTOR_ELT(raws, k) : R_NilValue;
+                    size_t len;
+                    if (TYPEOF(r) == RAWSXP) {
+                        len = (size_t)XLENGTH(r);
+                        if (len > 0) memcpy(buf + off, RAW(r), len);
+                        if ((w[2 * k] & 255) == MOJOLEARN_TREE_BYTES) w[2 * k + 1] = (int64_t)len + 1;
+                    } else {
+                        const char *s = translateCharUTF8(STRING_ELT(txt, k));
+                        len = strlen(s);
+                        memcpy(buf + off, s, len);
+                        if ((w[2 * k] & 255) == MOJOLEARN_VALUE_TEXT) w[2 * k + 1] = (int64_t)len + 1;
+                    }
+                    buf[off + len] = '\0';
+                    off += len + 1;
+                }
+                out->texts[i] = buf;
+                out->integers[i] = (int64_t)m;
+                continue;
+            }
             out->texts[i] = (const char *)ml_text(txt, out->keys[i], &count);
             /* thin2-g2 (capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH"): a TEXT node's word 2 is its UTF-8 byte
              * length + 1, read off the packed buffer itself (each text there is translateCharUTF8's bytes and a NUL; an
