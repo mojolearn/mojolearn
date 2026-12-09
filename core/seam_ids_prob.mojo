@@ -12,3 +12,9 @@ once per construction) goes through these seams; nothing here is called per row,
 # ---- gaussian_process/seam_prob.mojo: the GP device table, handed out once per Cholesky route (construction)
 #: no ints after the seam id; the answer (result word) the code address of `gp_native_v1[GPDeviceKernels]`.
 comptime SEAM_PROB_GP_DEVICE_TABLE = 400
+
+# ---- naive_bayes/seam_nb_publish.mojo: the NaiveBayes / Discriminant member tables published under the x_prep
+# transport's key, once per process (the transport's publication at its image initialization)
+#: ints[1] mode, ints[2] vendor word, ints[3] the publisher address; the answer 0.
+comptime SEAM_PROB_NB_PUBLISH = 401
+comptime SEAM_PROB_DA_PUBLISH = 402

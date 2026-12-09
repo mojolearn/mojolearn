@@ -17,9 +17,11 @@ from core.verify_table_prob import verify_prob_answer
 from gaussian_process.member_route_rows_fam2bp import fam2bp_route_serves, fam2bp_route
 # other families' coarse uses of this unit's tables (lane untangle-classical: gaussian_process/seam_prob.mojo, ids
 # core/seam_ids_prob.mojo), answered with the value the single form returns
-from core.seam_ids_prob import SEAM_PROB_GP_DEVICE_TABLE
+from core.seam_ids_prob import SEAM_PROB_GP_DEVICE_TABLE, SEAM_PROB_NB_PUBLISH, SEAM_PROB_DA_PUBLISH
 from gaussian_process.gp_native_provider import gp_native_v1
 from gaussian_process.gp_native_device import GPDeviceKernels
+from naive_bayes.naive_bayes_member import naive_bayes_member_publish
+from naive_bayes.discriminant_member import discriminant_member_publish
 
 
 def _code_of(entry: NativeDescriptorCall) -> Int:
@@ -31,13 +33,21 @@ def _code_of(entry: NativeDescriptorCall) -> Int:
 
 
 def _seam(pp: Int, np: Int, result: Int) raises:
-    """Once per Cholesky route or route-word fill of the decomposition unit (never per call of the member)."""
+    """Once per Cholesky route or route-word fill of the decomposition unit, once per x_prep transport publication
+    (never per call of a member)."""
     var seam = split_int(pp, np, 0)
     if seam == SEAM_PROB_GP_DEVICE_TABLE:
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             raise split_not_here("prob", "the GP device table on the CPU column")
         else:
             split_put_result(result, _code_of(gp_native_v1[GPDeviceKernels]))
+    elif seam == SEAM_PROB_NB_PUBLISH:
+        # once per x_prep transport publication (naive_bayes/seam_nb_publish.mojo): a named shared slot
+        naive_bayes_member_publish(split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3))
+        split_put_result(result, 0)
+    elif seam == SEAM_PROB_DA_PUBLISH:
+        discriminant_member_publish(split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3))
+        split_put_result(result, 0)
     else:
         raise split_not_here("prob", "seam " + String(seam))
 

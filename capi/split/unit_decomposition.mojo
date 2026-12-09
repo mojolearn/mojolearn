@@ -25,17 +25,22 @@ from x_neighbors.function_rows_f7 import fn_f7_route_serves, fn_f7_route
 from core.split_unit import SPLIT_OP_SEAM
 from decomposition.archive_unit_decomposition import archive_unit_decomposition_answer
 from decomposition.member_admit_decomposition import member_admit_decomposition_answer
+# another family's coarse use of this unit's PCA ops table (lane untangle-classical: decomposition/seam_pca_ops.mojo, ids
+# core/seam_ids_decomp.mojo)
+from decomposition.pca_ops_unit import pca_ops_unit_answer
 from core.split_unit import SPLIT_OP_VERIFY
 from core.verify_table_decomposition import verify_decomposition_answer
 
 
-def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
+def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
     """One front call (core/split_unit.mojo SPLIT_OP_SEAM): the seam id, then its words and addresses; each family
     module answers its own seams (`*_answer`: True when the seam is its)."""
     var seam = split_int(pp, np, 0)
     if archive_unit_decomposition_answer(seam, aa, na, pp, np):
         return
     if member_admit_decomposition_answer(seam, aa, na, pp, np):
+        return
+    if pca_ops_unit_answer(seam, pp, np, result):
         return
     raise split_not_here("decomposition", "seam " + String(seam))
 
@@ -70,7 +75,7 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         split_put_result(result, 1)
         return
     if operation == SPLIT_OP_SEAM:
-        _seam(aa, na, pp, np)
+        _seam(aa, na, pp, np, result)
         return
     var family = split_int(pp, np, 0)
     if not fam2e_route_serves(family):
