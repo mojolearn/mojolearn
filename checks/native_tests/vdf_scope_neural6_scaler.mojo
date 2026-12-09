@@ -38,14 +38,14 @@ from core.member_abi import (
 )
 from preprocessing.scaler_member import scaler_member_v2, SCALER_ROUTE_DIRECT, SCALER_ROUTE_STORE
 from core.scaler_native_api import scaler_native_v1, SCALER_OP_COUNT
-from preprocessing.scaler_native_device import ScalerDeviceKernels
-from preprocessing.scaler_native_host import ScalerHostKernels
+from x_prep.scaler_native_device import ScalerDeviceKernels
+from x_prep.scaler_native_host import ScalerHostKernels
 from x_decomp.pca_native_api import pca_vendor_code
 from core.fold_x_device import FOLD_X_STORE
 from core.transport_abi import XP_OP_COUNT
 from x_prep.transport_device import x_prep_transport_device_v1
 from x_prep.transport_host import x_prep_transport_host_v1
-from preprocessing.prep_member_store import prep_member_store_v1
+from x_prep.prep_member_store import prep_member_store_v1
 from core.arena_cache_run import arena_scope_new, arena_scope_close
 
 comptime CASES = 4

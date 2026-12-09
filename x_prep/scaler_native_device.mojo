@@ -6,7 +6,7 @@ from preprocessing.estimator import validate_standard, standard_fit_direct, stan
 from preprocessing.estimator import validate_dimensions, minmax_fit_direct, minmax_fit_refusing, minmax_transform_direct, minmax_transform_refusing
 from preprocessing.estimator import standard_fit_transform_direct, minmax_fit_transform_direct
 from core.hostptr import f32_ptr
-from preprocessing.prep_member_store import prep_slot_fit, prep_slot_transform
+from x_prep.prep_member_store import prep_slot_fit, prep_slot_transform
 
 struct ScalerDeviceKernels(ScalerNativeKernels):
     @staticmethod

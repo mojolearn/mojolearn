@@ -99,7 +99,7 @@ comptime SCALER_OP_STANDARD_FIT_TRANSFORM = 6
 comptime SCALER_OP_MINMAX_FIT_TRANSFORM = 7
 # 8 and 9 (lane vdf-scope-neural2, 2026-11-24): THE RESIDENT ROUTE of the
 # scaler members. X is a slot of the GPU image's preprocessing member store
-# (preprocessing/prep_member_store.mojo: a fold taken on the device), read in
+# (x_prep/prep_member_store.mojo: a fold taken on the device), read in
 # place by the direct fit / transform bodies. FIT_SLOT a: [dst] i: [slot, n,
 # d, minmax, with_mean, with_std] f: [lower, upper] -> 1 written, 0 X
 # nonfinite. TRANSFORM_SLOT a: [first, second, dst] (standard: mean, scale;

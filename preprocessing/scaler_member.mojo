@@ -29,7 +29,7 @@ it: the core fills and restores it); StandardScaler fit reads
 kind 0 only: a MinMaxScaler member refuses a given weight). No y, no column
 index, no device-home view. ROW INDEX and SCOPE (lane vdf-scope-neural2;
 answered only on a route holding the GPU image's preprocessing member store,
-`SCALER_ROUTE_STORE`, preprocessing/prep_member_store.mojo): `call.row_index`
+`SCALER_ROUTE_STORE`, x_prep/prep_member_store.mojo): `call.row_index`
 names rows of the WHOLE X (and of the whole sample weights); with the
 caller's scope and pin the whole X stays resident in the scope's
 "preprocessing" cache, the fold is taken on the device and the direct fit

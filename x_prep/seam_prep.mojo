@@ -26,9 +26,9 @@ from metrics.host.r2_entry_host import metrics_r2_host_v1, _r2_value, _r2_weight
 from metrics.r2_entry_device import metrics_r2_device_v1
 from metrics.host.cluster_entry_host import metrics_cluster_host_v1
 from metrics.cluster_entry_device import metrics_cluster_device_v1
-from preprocessing.scaler_native_host import ScalerHostKernels
-from preprocessing.scaler_native_device import ScalerDeviceKernels
-from preprocessing.prep_member_store import prep_member_store_v1
+from x_prep.scaler_native_host import ScalerHostKernels
+from x_prep.scaler_native_device import ScalerDeviceKernels
+from x_prep.prep_member_store import prep_member_store_v1
 
 
 # ---- x_prep: the transport (the program interpreter), the scorecard operations, the prep programs
@@ -131,34 +131,35 @@ def seam_metrics_r2_weighted_value(y_addr: Int, yh_addr: Int, w_addr: Int, n: In
     return _r2_weighted_value(y_addr, yh_addr, w_addr, n)
 
 
-# ---- preprocessing: the scaler kernels, the prep member store
+# ---- the scaler tables, the prep member store (x_prep/ since lane untangle2-map; the Scaler kernels stay in
+# preprocessing/, classical leaves)
 
 
 @always_inline
 def seam_scaler_native_host() raises -> NativeDescriptorCall:
-    """core/scaler_native_api.mojo `scaler_native_v1` over preprocessing/scaler_native_host.mojo's kernels."""
+    """core/scaler_native_api.mojo `scaler_native_v1` over x_prep/scaler_native_host.mojo's kernels."""
     return scaler_native_v1[ScalerHostKernels]
 
 
 @always_inline
 def seam_scaler_native_device() raises -> NativeDescriptorCall:
-    """core/scaler_native_api.mojo `scaler_native_v1` over preprocessing/scaler_native_device.mojo's kernels."""
+    """core/scaler_native_api.mojo `scaler_native_v1` over x_prep/scaler_native_device.mojo's kernels."""
     return scaler_native_v1[ScalerDeviceKernels]
 
 
 @always_inline
 def seam_scaler_host_direct() raises -> Int:
-    """preprocessing/scaler_native_host.mojo `ScalerHostKernels.direct()` (once per Scaler route)."""
+    """x_prep/scaler_native_host.mojo `ScalerHostKernels.direct()` (once per Scaler route)."""
     return ScalerHostKernels.direct()
 
 
 @always_inline
 def seam_scaler_device_direct() raises -> Int:
-    """preprocessing/scaler_native_device.mojo `ScalerDeviceKernels.direct()` (once per Scaler route)."""
+    """x_prep/scaler_native_device.mojo `ScalerDeviceKernels.direct()` (once per Scaler route)."""
     return ScalerDeviceKernels.direct()
 
 
 @always_inline
 def seam_prep_member_store() raises -> NativeDescriptorCall:
-    """preprocessing/prep_member_store.mojo `prep_member_store_v1` (a GPU column's Scaler store)."""
+    """x_prep/prep_member_store.mojo `prep_member_store_v1` (a GPU column's Scaler store)."""
     return prep_member_store_v1

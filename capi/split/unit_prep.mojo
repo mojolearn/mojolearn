@@ -42,9 +42,9 @@ from metrics.host.r2_entry_host import metrics_r2_host_v1, _r2_value, _r2_weight
 from metrics.r2_entry_device import metrics_r2_device_v1
 from metrics.host.cluster_entry_host import metrics_cluster_host_v1
 from metrics.cluster_entry_device import metrics_cluster_device_v1
-from preprocessing.scaler_native_host import ScalerHostKernels
-from preprocessing.scaler_native_device import ScalerDeviceKernels
-from preprocessing.prep_member_store import prep_member_store_v1
+from x_prep.scaler_native_host import ScalerHostKernels
+from x_prep.scaler_native_device import ScalerDeviceKernels
+from x_prep.prep_member_store import prep_member_store_v1
 
 
 def _host_entry(which: Int) raises -> NativeDescriptorCall:

@@ -3,7 +3,7 @@
 2026-11-24).
 
 The StandardScaler / MinMaxScaler members keep a model-selection fold in the preprocessing image's member store
-(preprocessing/prep_member_store.mojo, on the preprocessing context) and run the direct fit and transform on that
+(x_prep/prep_member_store.mojo, on the preprocessing context) and run the direct fit and transform on that
 slot in place. A NaN X, sample weights or an all-NaN column take the scaler cores' x_prep stage programs
 (core/scaler_core.mojo), which the x_prep runner executes over an arena; its ranges form
 (x_prep/transport_abi.mojo XP_RUN_RANGES, core/arena_io.mojo `upload_ranges`) fills an input range from a slot of
@@ -33,7 +33,7 @@ from core.shared_slot import SharedSlot
 from core.fold_x_device import FOLD_X_STORE
 from x_prep.store_slot import x_prep_ctx
 
-#: preprocessing/prep_member_store.mojo `PREP_MEMBER_STORE` (same name, same layout word); keep the two in step.
+#: x_prep/prep_member_store.mojo `PREP_MEMBER_STORE` (same name, same layout word); keep the two in step.
 # Name V<n> and version made equal (lane fix-slots, 2026-12-06): the layout is unchanged; the lower of the two moved up.
 comptime _PREP_STORE_NAME = (
     "MojolearnPrepMemberStoreIdenticalV3" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL

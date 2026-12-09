@@ -13,7 +13,7 @@ verification already pin). Device column only: the stores live on the device.
     case 2  CNN (sequence/cnn_classifier_program.mojo `cnn_fit_program` / `cnn_predict_program`, `x_device`):
             the slot of the x_sequence store read on the x_cnn context; the parameters, the epoch curve, every
             minibatch loss and the resident predict's probabilities
-    case 3  StandardScaler and MinMaxScaler (preprocessing/prep_member_store.mojo `prep_slot_fit` /
+    case 3  StandardScaler and MinMaxScaler (x_prep/prep_member_store.mojo `prep_slot_fit` /
             `prep_slot_transform`) == the direct entries (`standard_fit_direct`, `standard_transform_direct`,
             `minmax_fit_direct`, `minmax_transform_direct`) over the host-gathered fold
     case 4  PCA (covariance) and TruncatedSVD: the resident-fold entries (core/pca_native_fold.mojo,
@@ -49,7 +49,7 @@ from x_cnn.classifier_run import (
 from preprocessing.estimator import (
     _DEVCTX_SLOT, standard_fit_direct, standard_transform_direct, minmax_fit_direct, minmax_transform_direct,
 )
-from preprocessing.prep_member_store import PREP_MEMBER_STORE, prep_slot_fit, prep_slot_transform
+from x_prep.prep_member_store import PREP_MEMBER_STORE, prep_slot_fit, prep_slot_transform
 from model_selection.msel_device_x import msel_fold_store, msel_device_x_context
 from model_selection.msel_fold_transport import msel_fold_store_v1
 from x_decomp.pca_native_api import PCAFitRequest, PCAQueryRequest, PCAFoldStore
