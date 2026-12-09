@@ -53,7 +53,8 @@ def _raw(owner):
 
 
 def _losses(result):
-    return np.asarray(result["losses"]).tobytes()
+    # train_step / train_step_from return (losses, completed_steps, logical_shards, reduction): a tuple
+    return np.asarray(result[0]).tobytes()
 
 
 def _batches(tmp_path, count=64):
@@ -141,6 +142,6 @@ def test_a_nonfinite_gradient_is_refused_without_committing():
         # the fold keeps working after a refusal, and the trainer still steps
         owner.fold_reset(np.zeros(n, np.float32))
         assert bytes(owner.fold_export()) == bytes(4 * n)
-        assert int(owner.train_step(SHARDS)["completed_steps"]) == 1
+        assert int(owner.train_step(SHARDS)[1]) == 1   # completed_steps
     finally:
         owner.close()
