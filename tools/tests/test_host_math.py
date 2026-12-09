@@ -19,10 +19,13 @@ from pathlib import Path
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "tools" / "ops"))
+# tools/ops beside this tools/tests (the tool's own REPO constant names every other path: a move of the sources
+# under src/ changes no path here)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ops"))
 
 import host_math as hm  # noqa: E402
+
+ROOT = hm.REPO
 
 DARWIN = sys.platform == "darwin"
 
