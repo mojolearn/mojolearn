@@ -4574,9 +4574,8 @@ type Output struct {
 	Tuple  bool
 	Map    Outputs
 	Sparse *CSR
-	// Container: lane forms-a (plan output "container_form", the adapter's wrap this wave): a method or function output
-	// in Python's container as Go holds it ([]int64, []float64, []string, []any of mixed items; one per row: [][]int64,
-	// [][]float64, [][]any); a flag's bool; a handle's model; nil otherwise
+	// Container: a flag's bool (a scalar the core answers dtype BOOL), a handle's model ([]Estimator for state rows);
+	// nil otherwise. (Every output container is the core's, read nested in Items: thin6-core M1.)
 	Container any
 }
 
@@ -4970,6 +4969,11 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 	for k := 0; k < nOut; k++ {
 		if f.kinds[k] == C.MOJOLEARN_OUTPUT_KIND_SCALAR {
 			out[k].Scalar = float64(scalars[j])
+			if sdtypes[k] == C.MOJOLEARN_DTYPE_BOOL {
+				// thin6-core M3: a flag output (has_fused's available) is answered dtype BOOL by the core: Go's bool, by
+				// the dtype word (deleted, lane thin6-g1: the generated `boolean` form from the manifest's bool_outputs)
+				out[k].Container = scalars[j] != 0
+			}
 			j++
 			continue
 		}

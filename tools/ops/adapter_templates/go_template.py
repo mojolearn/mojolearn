@@ -120,9 +120,10 @@ RUNTIME_NAMES = {
     "deliverNamed", "dictAttribute", "OptionalItems", "ValueList", "ValueDict", "GridParam",
     "DeviceWord", "LoadOn", "newModelBlock", "CheckResultObject", "BoolVector",
     # lane forms-a (runtime_forms.go: containers, folds, lent float32, the ABI 15 reads, the record sent as its parts)
+    # (lane thin6-g1: itemOf, tupleOf, rowWidth, rowsOf, tupleRowsOf and containerOf deleted, thin6-core M1)
     "FoldPair", "FoldPairs", "Float32Value", "Record", "RecordOf", "convertAll", "elementsOf", "vectorOf", "textsOf",
-    "itemOf", "tupleOf", "rowWidth", "rowsOf", "tupleRowsOf", "attributeItems", "attributeTexts",
-    "dictOf", "outputForm", "containerOf", "applyForms", "valueF32Kind", "timesUnitNS", "wholeOf", "partOf",
+    "attributeItems", "attributeTexts",
+    "dictOf", "outputForm", "applyForms", "valueF32Kind", "timesUnitNS", "wholeOf", "partOf",
     # lane adapters-thin (THE CORE FORMS: the one nested reader, the list form, digest's tree)
     "attributeNested", "callList", "digestTree", "treeLeaf", "resultNesting", "readNesting", "nestOutputs",
     "listedOutput", "xStrided", "inResult", "Windows", "newWindows", "countOf",
@@ -1239,16 +1240,6 @@ def method_output_nested(o):
     return bool(o.get("nested")) or plan.output_plan(o)["nested"] or plan.output_container(o) is not None
 
 
-def container_width(cf):
-    """The items per row of a "rows" container: the plan's item types when there are several (one per column), else
-    0 (the runtime's rowWidth: the read's columns, a vector's pairs)."""
-    return len(cf["item_types"]) if len(cf["item_types"]) > 1 else 0
-
-
-def go_strings(items):
-    return "[]string{%s}" % ", ".join(go_str(t) for t in items)
-
-
 def container_parts(a):
     """(Go type, expression, doc tail) of an attribute the CORE answers nested (lane adapters-thin, K4: plan attribute
     "nested", any container in plan.CORE_CONTAINERS, records / named / ragged / rows_tuple included: ONE mojolearn_estimator_result read by the one nested reader,
@@ -1269,17 +1260,13 @@ def function_forms(f):
     """The `forms` literal of a function (runtime_forms.go outputForm; lane forms-a): each output the plan presents in
     a container or cuts by its lengths output, or "" when none."""
     items = []
-    bools = set(f.get("bool_outputs") or [])
     sizes = set(f.get("sizes_outputs") or [])
     state_rows = set(f.get("state_rows_outputs") or [])
     for o in f["outputs"]:
-        # lane forms-a round 2 (lane wiring-core's function output keys): a flag read as Go's bool (plan
-        # `bool_outputs`); NEW states as the core's (family, handle) rows (state_rows_outputs; lane thin3-g1: their
-        # families output is a sizes output); one handle of a known family (handle_family), the caller's own model
-        # when it is the one given as given_param
-        if o["name"] in bools:
-            items.append("{name: %s, boolean: true}" % go_str(o["name"]))
-            continue
+        # lane forms-a round 2 (lane wiring-core's function output keys): NEW states as the core's (family, handle) rows
+        # (state_rows_outputs; lane thin3-g1: their families output is a sizes output); one handle of a known family
+        # (handle_family), the caller's own model when it is the one given as given_param. (Deleted, lane thin6-g1: a
+        # flag by plan `bool_outputs`: the core answers its dtype BOOL, thin6-core M3, read in function.call.)
         if o["name"] in state_rows:
             items.append("{name: %s, stateRows: true}" % go_str(o["name"]))
             continue
@@ -1288,19 +1275,14 @@ def function_forms(f):
                 go_str(o["name"]), int(o["handle_family"]), go_str(o.get("given_param") or "")))
             continue
         # lane adapters-thin (K3 (a), (b)): a split or list output the core nests (no dst, read whole); the sizes
-        # output it is cut by (no dst; the core leaves it: not offered)
+        # output it is cut by (no dst; the core leaves it: not offered); thin6-core M1: a container output (band,
+        # fold_sizes, members, npde_tests) the core nests too (plan output "nested"). (Deleted, lane thin6-g1: the
+        # adapter's container of a function output, contract K3 (c).)
         if o["name"] in sizes:
             items.append("{name: %s, sizes: true}" % go_str(o["name"]))
             continue
         if o.get("nested"):
             items.append("{name: %s, nested: true}" % go_str(o["name"]))
-            continue
-        cf = plan.output_container(o)
-        if cf is not None and cf["container"] in ("tuple", "list"):
-            # (contract K3 (c): the kept container, the adapter's wrap this wave)
-            items.append("{name: %s, container: %s, items: %s, rows: %s, width: %d}" % (
-                go_str(o["name"]), go_str(cf["container"]), go_strings(cf["item_types"]),
-                "true" if cf["rows"] else "false", container_width(cf)))
     return "[]outputForm{%s}" % ", ".join(items) if items else ""
 
 
@@ -1911,8 +1893,8 @@ def function_go(names, f):
         by_key += ", follows: true"
     forms = function_forms(f)
     if forms:
-        # kept containers (Output.Container), nested and sizes outputs (the core's: no dst; Items / Map), flags, handles,
-        # states, presented once per call (runtime_forms.go applyForms)
+        # nested and sizes outputs (the core's: no dst; Items / Map), handles, states, presented once per call
+        # (runtime_forms.go applyForms)
         by_key += ", forms: " + forms
     # (thin-g1 audit: no `lists` word: a list output is one nested Output the core answers, read like any other)
     out = ["var %s = &function{path: %s%s}" % (var, go_str(f["path"]), by_key), "",

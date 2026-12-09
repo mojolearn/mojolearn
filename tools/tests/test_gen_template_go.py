@@ -250,20 +250,21 @@ def test_containers_are_gos_slices_maps_and_csr():
 
 
 def test_function_outputs_split_and_container():
-    # lane adapters-thin (K3): the split output is the core's (nested), its sizes output the core's (not offered); the
-    # band tuple stays the adapter's wrap this wave (plan output "container_form")
+    # lane adapters-thin (K3): the split output is the core's (nested), its sizes output the core's (not offered); lane
+    # thin6-g1 (thin6-core M1): a container output is no form of the adapter's (the core nests it: plan "nested")
     outputs = [{"name": "edges", "kind": "data", "dtype": "F32", "split_by": "n_bins", "split_minus": 1},
                {"name": "n_bins", "kind": "data", "dtype": "I64"},
                {"name": "band", "kind": "array", "dtype": "F64", "container": "tuple", "item_types": ["float"]}]
     text = render(manifest(functions=[function(outputs=outputs)]))[FUNCTIONS]
-    assert ('forms: []outputForm{{name: "edges", nested: true}, {name: "n_bins", sizes: true}, {name: "band", '
-            'container: "tuple", items: []string{"float"}, rows: false, width: 0}}') in text
+    assert 'forms: []outputForm{{name: "edges", nested: true}, {name: "n_bins", sizes: true}' in text
+    assert "container:" not in text and "items: []string" not in text
 
 
 def test_round2_bool_outputs():
+    # lane thin6-g1 (thin6-core M3): a flag is the core's BOOL scalar, read by its dtype word: no form
     f = function(outputs=[{"name": "converged", "kind": "scalar", "dtype": "I64", "text": "bool"}])
     text = render(manifest(functions=[f]))[FUNCTIONS]
-    assert 'forms: []outputForm{{name: "converged", boolean: true}}' in text
+    assert "boolean: true" not in text
 
 
 def test_round2_state_family_and_handle_family():
