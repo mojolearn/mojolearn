@@ -11,10 +11,11 @@ from core.member_families import MEMBER_FAMILY_PARALLEL, MEMBER_FAMILY_CONFORMAL
 from core.member_late_entry import member_late_publish
 from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_REFUSAL, SPLIT_OP_ROUTE, SPLIT_OP_NEW_KIND, SPLIT_OP_WORDS, SPLIT_OP_FN_ROUTE,
-    split_int, split_unit_hello, split_put_text, split_put_plan, split_put_function_route, split_put_result,
+    split_int, split_unit_hello, split_put_text, split_put_plan, split_put_result,
     split_unit_fail, split_with_kind, split_table_at, split_not_here,
 )
 from core.split_unit_map import SPLIT_UNIT_META
+from core.split_unit_fn import split_put_function_route
 from core.member_route_rows_meta import meta_route_serves, meta_route, meta_route_refusal
 from core.member_route_rows_split import split_route_serves, split_route, split_route_refusal
 from core.member_route_rows_conformal import conformal_route_serves, conformal_route, conformal_route_refusal

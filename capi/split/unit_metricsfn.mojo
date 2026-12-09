@@ -5,10 +5,11 @@ unit, split by rows file; core/split_unit.mojo): the function tables of the metr
 core/function_route_rows.mojo's statements for them. No member family. Exports `mjunit_metricsfn_v1` only."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.split_unit import (
-    SPLIT_OP_HELLO, SPLIT_OP_FN_ROUTE, split_int, split_unit_hello, split_put_function_route, split_put_result,
+    SPLIT_OP_HELLO, SPLIT_OP_FN_ROUTE, split_int, split_unit_hello, split_put_result,
     split_unit_fail, split_table_at, split_not_here,
 )
 from core.split_unit_map import SPLIT_UNIT_METRICSFN
+from core.split_unit_fn import split_put_function_route
 from core.function_rows_metrics import fn_metrics_route_serves, fn_metrics_route
 from core.function_rows_f1 import fn_f1_route_serves, fn_f1_route
 from core.function_rows_f2a import fn_f2a_route_serves, fn_f2a_route
