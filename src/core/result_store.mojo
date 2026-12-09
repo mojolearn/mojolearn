@@ -341,24 +341,29 @@ struct FunctionResult(Movable):
     def reindex(mut self):
         """The public fields, the form and the nested mark made from the fields (module note on `public`): at mint, and
         again by a caller that adds fields to a minted result (core/function_call.mojo: an entry-minted RESULT that the
-        call's own fields join). One pass over the few names."""
-        self.public = List[Int]()
-        self.form = -1
-        self.nested = False
+        call's own fields join). One pass over the few names, read in place (thin-core audit: no String copy per field:
+        the mint runs on every RESULT call); the words are written to `self` after the pass."""
+        var public = List[Int](capacity=len(self.arrays))
+        var form = -1
+        var nested = False
         for i in range(len(self.arrays)):  # small-loop(the fields of one result, once at mint)
-            var name = self.arrays[i].name.copy()  # (a copy: `self` is written below; once per field at mint)
-            if name.startswith("@"):
-                if name == RESULT_NESTING:
-                    self.nested = True
-                elif name == RESULT_FORM_FIELD and len(self.arrays[i].data) >= 8 and self.arrays[i].dtype == MEMBER_I64:
-                    self.form = Int(MutPointer[Int64, MutUntrackedOrigin](
+            var bytes = self.arrays[i].name.as_bytes()
+            if len(bytes) > 0 and bytes[0] == UInt8(64):  # '@': a form word, never public
+                if self.arrays[i].name == RESULT_NESTING:
+                    nested = True
+                elif (self.arrays[i].name == RESULT_FORM_FIELD and len(self.arrays[i].data) >= 8
+                      and self.arrays[i].dtype == MEMBER_I64):
+                    form = Int(MutPointer[Int64, MutUntrackedOrigin](
                         unsafe_from_address=Int(self.arrays[i].data.unsafe_ptr()))[0])
                 continue
-            if name == RESULT_NOTICES or name == RESULT_NOTICE_CATEGORIES:
+            if self.arrays[i].name == RESULT_NOTICES or self.arrays[i].name == RESULT_NOTICE_CATEGORIES:
                 continue
-            self.public.append(i)
-        if self.form < 0:
-            self.form = RESULT_ANSWER_VALUE if len(self.public) == 1 else RESULT_ANSWER_FIELDS
+            public.append(i)
+        if form < 0:
+            form = RESULT_ANSWER_VALUE if len(public) == 1 else RESULT_ANSWER_FIELDS
+        self.public = public^
+        self.form = form
+        self.nested = nested
 
 
 comptime FunctionResultPtr = MutPointer[FunctionResult, MutUntrackedOrigin]
