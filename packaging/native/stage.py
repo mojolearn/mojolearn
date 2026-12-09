@@ -13,10 +13,11 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 from bincache import EXTERNAL_TOP, parse_imports, resolve  # noqa: E402
 
-#: The adapter trees a native closure must not reach, as module prefixes: the Python adapter (bindings/, where
-#: providers/python/ folded in) and the C library root (capi/, lane CAPI: its @export functions are the C
-#: adapter's, not the Mojo package's). The Mojo adapter (mojo_api/, lane MOJOAPI) is core-side and may be packaged.
-ADAPTER_TOPS = ("bindings", "providers", "capi")
+#: The adapter trees a native closure must not reach, as module prefixes: the C library root (capi/, lane CAPI: its
+#: @export functions are the C adapter's, not the Mojo package's). The Mojo adapter (mojo_api/, lane MOJOAPI) is
+#: core-side and may be packaged. (lane old-python-core r4, 2026-12-08: "bindings" and "providers" left this list:
+#: the old Python adapter tree is deleted, so an import of it is already refused below as an unresolved import.)
+ADAPTER_TOPS = ("capi",)
 
 
 def sources(root, entries, adapter_tops=None):
@@ -38,8 +39,8 @@ def sources(root, entries, adapter_tops=None):
                 raise ValueError(f"Python runtime dependency in {path.relative_to(root)}: {module}")
             if module == "std" and "python" in names:
                 raise ValueError(f"Python runtime dependency in {path.relative_to(root)}: std.python")
-            # The core never imports the Python adapter (bindings/, where providers/python/ folded in; lane SPLIT,
-            # 2026-12-05): a native distribution that reached it would carry adapter code.
+            # A native closure never reaches an adapter tree (lane SPLIT, 2026-12-05): a native distribution that
+            # reached it would carry adapter code.
             if module.split(".")[0] in adapter_tops:
                 raise ValueError(f"adapter dependency in {path.relative_to(root)}: {module}")
             # bincache's conservative resolver can return a parent initializer
