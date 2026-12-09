@@ -2049,10 +2049,14 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             + " is not PREDICT, PREDICT_PROBA, DECISION, SCORE, TRANSFORM, INVERSE_TRANSFORM, PREDICT_STD,"
             + " SCORE_SAMPLES, FIT (FIT only for a fit method whose outputs are a RESULT; any other fit, with its"
             + " keywords, is mojolearn_member_fit) or NAMES (64: get_feature_names_out, its names in a RESULT)")
-    if op == MEMBER_OP_FIT and result == 0 and n_arrays == 0 and not (n_dst > 0 and (flags & CAPI_QUERY_MASK) > 0):
+    if op == MEMBER_OP_FIT and result == 0 and n_arrays == 0 and not (n_dst > 0 and (flags & CAPI_QUERY_MASK) > 0) and not (
+            n_keywords > 0 and (flags & CAPI_QUERY_MASK) == 0):
+        # (lane capi-root2, thin6-g3 T4: a plain fit with KEYWORDS, ESTIMATOR values among them through `handles`, is
+        # taken here too: mojolearn_member_fit has no `handles`; one compare)
         return _arguments("mojolearn_member_call_named: a FIT through this call answers its outputs in a RESULT "
-            + "(result must not be NULL), takes the fit's keyword arrays (n_arrays > 0), or writes a fit_output's "
-            + "outputs into its dsts (flags the fit_output, n_dst 1 or 2)")
+            + "(result must not be NULL), takes the fit's keyword arrays (n_arrays > 0) or keywords (n_keywords > 0, "
+            + "ESTIMATOR values through handles), or writes a fit_output's outputs into its dsts (flags the "
+            + "fit_output, n_dst 1 or 2)")
     if state == 0:
         return _arguments("mojolearn_member_call_named: state is 0 (make one with mojolearn_estimator_new_named)")
     # interface version 13 (lane wire-core; contract A3.1): the ARRAY BLOCK is read by a method that declares one, and
@@ -2279,7 +2283,8 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             call.dst_ranks = dst_ranks
             call.dst_shapes = dst_shapes
             call.dst_dtypes = dst_dtypes
-        if op == MEMBER_OP_FIT and query == 0 and n_arrays > 0 and not entry[].record.returns_result(MEMBER_OP_FIT, 0):
+        if op == MEMBER_OP_FIT and query == 0 and (n_arrays > 0 or n_keywords > 0) and not entry[].record.returns_result(
+                MEMBER_OP_FIT, 0):
             # a plain FIT given arrays: a C54 block (BatchFeed's batches) is in `call` above; any other block is the
             # fit's KEYWORD ARRAYS by name (core/member_fit_arrays.mojo, lane lack-a2's W9), refused there in Python's
             # words for a class that takes none. A classifier's y is its labels (MOJOLEARN_CLASSES_LABELS): the

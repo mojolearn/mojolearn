@@ -777,6 +777,11 @@ def member_state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int
     # lane core-params W5 (applied by lane wire5-core, row 16): a set_params whose fit could not be carried left a
     # replacement WAITING; it takes the state's place now (a partial_fit is refused in the carry's words). The call's
     # route and state word follow the entry. One compare for every other fit
+    if len(keys) > 0 and not entry[].record.named():
+        # lane capi-root2 (thin6-g3 T7; was the C root's mojolearn_member_fit check and the Mojo API Member's `_fit`):
+        # fit keywords are read by the schema of a state made by name; one length test for every fit
+        raise Error("ValueError: mojolearn core: fit keywords need a state made by name (mojolearn_estimator_new_named"
+            + ", a loaded model or a clone); this state was made by mojolearn_member_new")
     if entry[].record.pending != 0:
         member_host_apply_pending(entry[].plan, entry[].state, entry[].record, operation == MEMBER_OP_PARTIAL_FIT)
         call.state = entry[].state
@@ -881,6 +886,11 @@ def member_state_fit_result(entry: MemberStatePtr, mut call: MemberCall, query: 
     record on both paths. Answers whether the column-vector y's notice was raised (the C root then answers
     MOJOLEARN_NOTICED to a caller that asked). Once per such fit; the caller keeps the label source and the feature
     names (its own steps, unchanged)."""
+    if not sparse and not entry[].record.returns_result(MEMBER_OP_FIT, query):
+        # lane capi-root2 (thin6-g3 T13; was the C root's `_call_named_body` rule and the Mojo API Member's own record
+        # test): the one refusal of a fit_output whose outputs are not a RESULT, in words. One compare
+        raise Error("ValueError: mojolearn core: " + entry[].record.name + " has no fit method with fit_output "
+            + String(query) + " whose outputs are a RESULT (any other fit is a plain fit, its outputs into dsts)")
     call.fit_output = query
     call.dst = MemberMatrix()
     # lane thin4-core (thin4-g3 NEEDS FROM CORE 1; the C root's RESULT fit skipped both, as the Mojo API's Member kept
