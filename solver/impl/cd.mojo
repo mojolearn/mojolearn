@@ -111,7 +111,7 @@ from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from std.sys.compile import is_defined
 
-from core.gemm import gemv_n, gemm_nt, fast_gram_output_rows
+from gemm.gemm import gemv_n, gemm_nt, fast_gram_output_rows
 from checks.numerics import NUMERIC_FAST
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.identity_trace import IdentityTrace

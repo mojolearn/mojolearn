@@ -4,8 +4,8 @@
 2026-11-11). No Python: a caller passes buffer addresses and plain words
 and keeps the buffers alive until the call returns. These calls do not
 touch the GIL."""
-from core.linear_entry_table import LinearEntryKey
-from core.linear_entry_table_multi import (
+from glm.linear_entry_table import LinearEntryKey
+from glm.linear_entry_table_multi import (
     ridge_multi_table_entry, RIDGE_MULTI_ABI, RM_OP_COUNT, RM_COL_SUMS, RM_MEANS_FINISH, RM_CENTER, RM_FIT,
     RM_FIT_SLOT, RM_PREDICT_SLOT,
     RM_PREDICT,

@@ -12,7 +12,7 @@ The cases are independent units and run across the native host worker pool.
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from std.memory import bitcast
-from core.forest_calls import ForestExport
+from ensemble.forest_calls import ForestExport
 from gbdt.trees_gbdt_fit_run import (
     GbdtOrderedFacts, GbdtSearchFacts, gbdt_c_round, gbdt_auto_rate, gbdt_check_ordered_options,
     gbdt_validate_search_options, gbdt_id_code, gbdt_id_typestr_supported, gbdt_check_group_rows, gbdt_bias_of,

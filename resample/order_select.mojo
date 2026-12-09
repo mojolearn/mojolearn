@@ -31,7 +31,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz
 from core.segmented_sort import float_to_sortable, sortable_to_float
 from metrics.checks.pinned_sum import canonicalize_nan
 from core.resample_index_map import draw_row_index, key_join
-from core.resample_statistics import (
+from resample.resample_statistics import (
     quantile_interpolate,
     quantile_lower_index,
     quantile_position,

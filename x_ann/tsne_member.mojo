@@ -61,8 +61,8 @@ from core.member_families import MEMBER_FAMILY_TSNE
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
-from core.neighbors_entry_table_ann import ann_tsne_fit_call
-from core.decomp_entry_table_pca import pca_fit_owned_call
+from x_ann.neighbors_entry_table_ann import ann_tsne_fit_call
+from x_decomp.decomp_entry_table_pca import pca_fit_owned_call
 from x_ann.mani_tsne_run import TSNE_INIT_ARRAY, TSNE_INIT_PCA, tsne_check_input_status, tsne_fit_tests_input
 from x_ann.mani_tsne_run import tsne_resolve_fit_words, tsne_init_shape_matches, tsne_init_shape_refusal
 

@@ -145,7 +145,7 @@ from dbscan.cosine_rows import cosine_unit_rows
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_list_ptr
 from std.atomic import Atomic
-from cluster.host.host_cells import ftz_v, host_cells, mul_add_v
+from x_decomp.host_cells import ftz_v, host_cells, mul_add_v
 from core.host_predict_threads import HostF32Ptr
 
 

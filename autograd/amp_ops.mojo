@@ -45,7 +45,7 @@ from sequence.ops import FP, Args, ld, st, mul, op_opt, OPT_SGD, OPT_ADAM, OPT_A
 from sequence.ops import OPT_ADAMAX, OPT_NADAM
 from checks.numerics import ftz, identical_div, identical_mul, identical_sqrt, identical_pow64, pinned_mul_f64
 from std.math import sqrt
-from core.half_round import half_round_bits
+from autograd.half_round import half_round_bits
 
 comptime OP_AMP_ROUND = 7544
 comptime OP_AMP_UNSCALE = 7545

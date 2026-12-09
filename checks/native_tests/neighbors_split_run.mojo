@@ -13,7 +13,7 @@ and by the installed-wheel tests.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
-from core.neighbors_entry_table import (
+from neighbors.neighbors_entry_table import (
     NB_OP_RADIUS_COUNT, NB_OP_RADIUS_FILL, NB_OPERATION_COUNT, nb_ops_check_spans,
     NB_OP_SEARCH, NB_OP_SEARCH_RESIDENT, NB_OP_RBC_SEARCH, NB_OP_CLASSIFY_NEIGHBORS, NB_OP_REGRESS_NEIGHBORS,
     NB_OP_INDEX_PREPARE_FOLD, NB_OP_RADIUS_CLASSIFY, NB_OP_RADIUS_REGRESS, NbFold,
@@ -30,7 +30,7 @@ from neighbors.lof_run import LofFitRequest, LofFitOutcome, LofQueryRequest
 from neighbors.radius_run import (
     RadiusRequest, RadiusCount, radius_widen_run,
 )
-from core.parallel_neighbor_worker_run import (
+from parallel.parallel_neighbor_worker_run import (
     neighbor_radius_admit, neighbor_sort_admit, neighbor_features_admit,
 )
 

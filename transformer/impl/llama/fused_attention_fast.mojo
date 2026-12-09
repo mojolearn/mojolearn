@@ -50,7 +50,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from core.step_phase import step_count_launch
-from core.neural_fast_math import fast_exp
+from autograd.neural_fast_math import fast_exp
 
 comptime FLASH_THREADS = 256
 comptime FLASH_BK = 32

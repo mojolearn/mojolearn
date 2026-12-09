@@ -13,7 +13,7 @@ here; the relations hold for any data). Priors are the class proportions
 (1/3 each), as the public fit publishes them.
 """
 from std.math import cos, exp, log, sqrt
-from core.nearest_centroid_plan import NcDriver, NcFitPlan, NcQueryPlan, NcLabelCodes
+from neighbors.nearest_centroid_plan import NcDriver, NcFitPlan, NcQueryPlan, NcLabelCodes
 from core.native_descriptor_abi import NativeDescriptorCall
 from x_neighbors.native_descriptor_host import xn_native_v1
 from x_neighbors.native_descriptor_device import xn_native_v1 as xn_native_v1_gpu

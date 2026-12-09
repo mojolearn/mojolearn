@@ -29,7 +29,7 @@ from ensemble.nan_refusal import RF_NAN_REFUSAL, RF_NONFINITE_REFUSAL
 
 from ensemble.device_finite import FOREST_DEVICE_FINITE, ForestFiniteScan
 
-from core.forest_fit_request import (
+from ensemble.forest_fit_request import (
     ForestFitArgs, XF_CAP_DEVICE_SCAN, XF_CAP_DART, forest_export_verify_lists,
 )
 from ensemble.forest_inference_model import (

@@ -33,7 +33,7 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from x_prep.common import FP, IP
 from x_prep.host.program import run_program_host_ptr
-from core.prep_encode_prog_run import EncProgram, ENC_STAGE_WORDS
+from x_prep.prep_encode_prog_run import EncProgram, ENC_STAGE_WORDS
 from core.padjust_words import (
     PW, PB, PJ_CHUNK, MT_OK, MT_OOPS, MT_HOMMEL, MT_SIMES_HOCHBERG, MT_FDR_TSBH, MT_FDR_TSBKY, MT_FDR_GBS, pj_set_serial,
     pj_set_words, pj_step, mt_hommel_c_unit, mt_hommel_fold_unit,

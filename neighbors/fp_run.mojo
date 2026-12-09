@@ -12,7 +12,7 @@ Python. Every address in a request is admitted storage the boundary keeps
 alive through the call. The operations are x_neighbors/fp_items.mojo's
 (`fp_check`, `fp_pairs`, `fp_knn`, `fp_radius_count`, `fp_radius_emit`).
 """
-from core.neighbors_native_driver import XnDriver
+from neighbors.neighbors_native_driver import XnDriver
 from neighbors.xn_request_run import xn_request_run, xn_scratch_i32
 from neighbors.neighbors_graph_run import XnOpRequest, xn_i32_word
 from x_neighbors.fp_cells import FP_TANIMOTO, FP_MINMAX, fp_chunks

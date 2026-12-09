@@ -13,14 +13,14 @@ interpreter lock. Typed Mojo only, no Python import.
 """
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from checks.vendor import COMPILED_VENDOR
-from core.ivf_entry_table import (
+from ivf.ivf_entry_table import (
     IVF_IMAGE_FULL, IVF_OP_BUILD, IVF_OP_BUILD_RESIDENT, IVF_OP_EXTEND, IVF_OP_INDEX_EXPORT,
     IVF_OP_INDEX_PREPARE, IVF_OP_INDEX_RELEASE, IVF_OP_INDEX_SEARCH, IVF_OP_SEARCH, IvfEntryKey,
     ivf_ops_check_spans, ivf_ops_publish,
 )
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.neighbors_entry_table import neighbors_vendor_word
+from neighbors.neighbors_entry_table import neighbors_vendor_word
 from core.shared_slot import SharedSlot
 from ivf.ivf_device_run import (
     ivf_device_extend_run,

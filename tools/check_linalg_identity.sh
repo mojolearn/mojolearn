@@ -48,7 +48,7 @@ set -e
 cd "$(dirname "$0")/.."
 
 # Identity files first, then the algorithm suites they must not have broken.
-FILES="core/gemm_identity_check.mojo
+FILES="gemm/gemm_identity_check.mojo
 core/column_stats_identity_check.mojo
 checks/gram_splitk_check.mojo
 decomposition/checks/jacobi_check.mojo

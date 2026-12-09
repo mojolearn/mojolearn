@@ -17,7 +17,7 @@ slope * (x - x_lo) + y_lo). PAVA runs chunked then merged (see
 computed NaN, so its bits are the same on every target).
 """
 from std.memory import bitcast
-from x_linear.ops import FP, IP, fa, fs, fm, fd, fmad, fmax, fmin, ld, st, ldi, sti, i2f, copy
+from x_decomp.ops import FP, IP, fa, fs, fm, fd, fmad, fmax, fmin, ld, st, ldi, sti, i2f, copy
 from x_linear.team import Team
 
 comptime OOB_NAN = 0

@@ -91,12 +91,12 @@ from core.entry_table import EntryRef, entry_ref_call
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
 from core.result_store import ResultArray, result_mint
 from core.tensor_view import shape_text
-from core.linalg_ops_lowbit_run import (
+from x_decomp.linalg_ops_lowbit_run import (
     LIN_OP_GEMM, LIN_OP_GEMM_BF16, LIN_OP_GEMM_INT8, LIN_OP_QUANTIZE_INT8, LIN_OP_DEQUANTIZE_INT8, LIN_OP_GEMM_INT15,
     LIN_OP_QUANTIZE_INT15, LIN_OP_DEQUANTIZE_INT15, LIN_OP_TO_BF16, LIN_OP_FROM_BF16, LIN_OP_GEMM_FUSED,
     LIN_OP_SVDVALS, LIN_OP_QR_R, LIN_OP_FROM_F16,
 )
-from core.linalg_ops_kit_run import LinKit, lin_svd_tall_run, lin_svd_hermitian_run, _lin_tsqr_on
+from x_decomp.linalg_ops_kit_run import LinKit, lin_svd_tall_run, lin_svd_hermitian_run, _lin_tsqr_on
 from x_decomp.descriptor_schema import XD_CAPABILITIES, XD_TSQR_R, XD_TSQR_Q, XD_R_SIGNS
 from gemm.contract import (
     GEMM_NUMERICAL_PROFILE, GEMM_NUMERICAL_PROFILE_VERSION, LOWBIT_PROFILE_VERSION, INT15_PROFILE_VERSION, OP_NN, OP_NT,

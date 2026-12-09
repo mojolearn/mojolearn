@@ -26,10 +26,10 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from x_prep.blocked import IDN_STATS_BLOCKED, IDN_CLASS_ONEPASS
 from x_prep.select_blocked import IDN_SELECT_BLOCKED
 from x_prep.transport_host import x_prep_transport_host_v1
-from x_prep.transport_abi import XP_OP_COUNT
-from core.prep_encode_prog_run import EncProgram
-from core.prep_encode_cats_run import CatBlock
-from core.prep_select_run import MiProgram, mi_class_count_stage, mi_int_words, mi_class_check, mi_stage
+from core.transport_abi import XP_OP_COUNT
+from x_prep.prep_encode_prog_run import EncProgram
+from x_prep.prep_encode_cats_run import CatBlock
+from x_prep.prep_select_run import MiProgram, mi_class_count_stage, mi_int_words, mi_class_check, mi_stage
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_abi import (
@@ -37,7 +37,7 @@ from core.member_abi import (
     MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_I32, MEMBER_F32,
 )
 from core.member_families import MEMBER_FAMILY_SELECT
-from core.select_member import (
+from x_prep.select_member import (
     select_member_v2, SELECT_KIND_KBEST, SELECT_KBEST_PARAM_COUNT, SELECT_BLOCK_SCORES, SELECT_BLOCK_SUPPORT,
     SELECT_SCORE_F_CLASSIF, SELECT_SCORE_MI_CLASSIF, SELECT_SCORE_MI_REGRESSION,
 )

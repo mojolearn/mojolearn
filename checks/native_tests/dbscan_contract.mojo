@@ -11,7 +11,7 @@ from core.native_string import unsafe_string_from_utf8_cstr
 from std.memory import bitcast
 from core.native_call_output import NativeCallOutput
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_error
-from core.dbscan_native_api import DBSCANNativeKernels, DBSCANNativeDriver, DBSCANFitRequest, DBSCANCoreRequest, DBSCANGatherRequest, DBSCANReferenceRequest, DBSCANQueryRequest, DBSCANResidentQuery, dbscan_native_v1, DBSCAN_NATIVE_COUNT, DBSCAN_MODE, DBSCAN_VENDOR, DBSCAN_CAPABILITIES, DBSCAN_FIT, DBSCAN_CORE_COUNT, DBSCAN_CORE_GATHER, DBSCAN_PREPARE, DBSCAN_RELEASE, DBSCAN_QUERY, DBSCAN_RESIDENT_QUERY
+from dbscan.dbscan_native_api import DBSCANNativeKernels, DBSCANNativeDriver, DBSCANFitRequest, DBSCANCoreRequest, DBSCANGatherRequest, DBSCANReferenceRequest, DBSCANQueryRequest, DBSCANResidentQuery, dbscan_native_v1, DBSCAN_NATIVE_COUNT, DBSCAN_MODE, DBSCAN_VENDOR, DBSCAN_CAPABILITIES, DBSCAN_FIT, DBSCAN_CORE_COUNT, DBSCAN_CORE_GATHER, DBSCAN_PREPARE, DBSCAN_RELEASE, DBSCAN_QUERY, DBSCAN_RESIDENT_QUERY
 
 comptime DBSCAN_CONTRACT_FIXTURES = 45
 comptime EXACT_RESULT = 9007199254740993

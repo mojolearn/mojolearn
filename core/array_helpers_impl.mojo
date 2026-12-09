@@ -12,7 +12,7 @@ from std.builtin.sort import sort
 from std.memory import bitcast
 from std.math import inf, isinf, isnan, sqrt
 from checks.numerics import pinned_mul_f64
-from glm.impl.lm_finish import _exact_sum
+from core.lm_finish import _exact_sum
 
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]

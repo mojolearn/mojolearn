@@ -28,12 +28,12 @@ from core.member_abi import (
     MemberCall, MemberMatrix, MemberRef, MEMBER_F32, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT,
     MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_BLOCK_BY_INDEX, member_call,
 )
-from core.prep_member import prep_member_v2
-from core.scaler_member import scaler_member_v2
-from core.scaler_native_api import scaler_native_v1, SCALER_OP_COUNT
+from x_prep.prep_member import prep_member_v2
+from preprocessing.scaler_member import scaler_member_v2
+from preprocessing.scaler_native_api import scaler_native_v1, SCALER_OP_COUNT
 from preprocessing.scaler_native_host import ScalerHostKernels
 from x_prep.transport_host import x_prep_transport_host_v1
-from x_prep.transport_abi import XP_OP_COUNT
+from core.transport_abi import XP_OP_COUNT
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from x_prep.blocked import IDN_STATS_BLOCKED, IDN_CLASS_ONEPASS
 from x_prep.select_blocked import IDN_SELECT_BLOCKED

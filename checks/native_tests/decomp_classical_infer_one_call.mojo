@@ -19,7 +19,7 @@ from std.sys.compile import is_defined
 from std.math import isfinite, sin
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
-from core.pca_native_api import PCANativeDriver, PCAFoldStore
+from x_decomp.pca_native_api import PCANativeDriver, PCAFoldStore
 from checks.native_tests.pca_native_helpers import PCATestState, PCA_TEST_GUARD, guards, unchanged
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from decomposition.pca_native_host import pca_host_native_v1

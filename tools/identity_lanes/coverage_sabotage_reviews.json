@@ -18,7 +18,7 @@
  },
  "coverage-x_decomp-resident": {
   "x-decomp-manifold/base": {
-   "product_check": "core/mani_decomp_run.mojo:467 iso_transform_run (Isomap.transform with radius): the admission that every query row has a training row within the fitted radius (the total of the per-row hit flags must equal the query row count).",
+   "product_check": "x_decomp/mani_decomp_run.mojo:467 iso_transform_run (Isomap.transform with radius): the admission that every query row has a training row within the fitted radius (the total of the per-row hit flags must equal the query row count).",
    "why_fault_reaches_check": "tools/identity_lanes/decomp.py:323 hashes Isomap(radius=...).transform(S[:32]), rows of its own training set, so on a correct build every row has itself at distance 0 and the admission passes (STABLE on the clean and restored L40S builds). The fitted rows, the query rows and the radius reach that admission as resident x_decomp arena buffers, whose uploads, downloads and moves (x_decomp/resident.mojo dev_upload_run, dev_download_run, dev_move_run) the patch steps one ulp (its rule: 0 becomes the smallest normal); on the sabotaged L40S build (nvc1-0003 x_decomp-4) the hit total no longer equals the row count and the admission refuses, while x-decomp-robust-cov and x-decomp-factor-analysis MOVED. Re-reviewed 2026-12-02 (lane tooling-tests-f) for the patch re-cut by sabotage-refresh cab2004e1b: its added and removed lines are byte-identical to the reviewed patch (only the hunk context moved, with the CF_IDN_* import added above it by fast-2-classical), it applies to x_decomp/resident.mojo at fa6ed41c11, and the admission and its error text are unchanged, so the fault and the refusal this review binds are the same.",
    "error_match": "ValueError: Isomap\\.transform: query row [0-9]+ has no training row within radius [0-9.eE+-]+",
    "patch_sha256": "fc381fae80673839e876a3d5b351b1c9e673f58522542108bd024ea690de103e"
@@ -26,7 +26,7 @@
  },
  "coverage-core-msel_host_impl": {
   "forest-shard/base": {
-   "product_check": "core/msel_host_impl.mojo:5 msel_rebase_check_parts: the admission that the shards' offset-table lengths add up to the raw and merged sizes (core/msel_host_run.mojo msel_rebase_offsets_i32_host_run, the core host image's parallel base table entry PB_REBASE_OFFSETS).",
+   "product_check": "model_selection/msel_host_impl.mojo:5 msel_rebase_check_parts: the admission that the shards' offset-table lengths add up to the raw and merged sizes (model_selection/msel_host_run.mojo msel_rebase_offsets_i32_host_run, the core host image's parallel base table entry PB_REBASE_OFFSETS).",
    "why_fault_reaches_check": "tools/identity_lanes/coverage.py forest-shard calls mojolearn.parallel_ensemble.fit_forest(devices=(0,), trees_per_shard=4) on the CPU column: bindings/parallel_shard_native_door.mojo _fit_forest joins the four tree ranges' offset tables in _rebase_offsets and calls the base table's rebase, where the patch steps the merged-size tally by one per part, so every valid four-part rebase refuses (written before the run, lane verify-gaps 2026-11-23; the 0860 run recorded the same refusal on par-forest).",
    "error_match": "(?:[A-Za-z]+: )?msel_rebase_offsets_i32: part lengths disagree with the sizes",
    "patch_sha256": "5e33e963ed145eb491992c202531ed91271016a009c1aa0c03e1d96fd2ab23cd"
@@ -34,8 +34,8 @@
  },
  "coverage-precise-core-msel_rebase_device": {
   "forest-shard/base": {
-   "product_check": "core/msel_device_run.mojo msel_rebase_offsets_i32_device_run: the refusal when device_rebase_offsets_i32 (core/msel_device.mojo _rebase_kernel) reports a merged offset outside int32.",
-   "why_fault_reaches_check": "forest-shard's fit_forest on a GPU column rebases its four tree ranges through the GPU base image's parallel table (core/parallel_base_entry_device.mojo PB_REBASE_OFFSETS); the patch makes _rebase_kernel flag the first merged offset as out of int32, so the status word refuses every valid rebase (written before the run, lane verify-gaps 2026-11-23).",
+   "product_check": "model_selection/msel_device_run.mojo msel_rebase_offsets_i32_device_run: the refusal when device_rebase_offsets_i32 (model_selection/msel_device.mojo _rebase_kernel) reports a merged offset outside int32.",
+   "why_fault_reaches_check": "forest-shard's fit_forest on a GPU column rebases its four tree ranges through the GPU base image's parallel table (parallel/parallel_base_entry_device.mojo PB_REBASE_OFFSETS); the patch makes _rebase_kernel flag the first merged offset as out of int32, so the status word refuses every valid rebase (written before the run, lane verify-gaps 2026-11-23).",
    "error_match": "(?:[A-Za-z]+: )?msel_rebase_offsets_i32: a merged offset leaves int32",
    "patch_sha256": "7f0db7d221a28317efeda46df636db3e0bc54168c1b2f04af72d0fb3ed7d9059"
   }
@@ -94,7 +94,7 @@
  },
  "coverage-tokenizer-ranks": {
   "tokenized-corpus/base": {
-   "product_check": "core/lm_corpus_prepare_run.mojo:308 _vocabulary_check: the sha256 of ranks_text of the reloaded cached ranks.tsv must equal the identity sha256 vocabulary.json pins (written from the trained vocabulary).",
+   "product_check": "tokenizer/lm_corpus_prepare_run.mojo:308 _vocabulary_check: the sha256 of ranks_text of the reloaded cached ranks.tsv must equal the identity sha256 vocabulary.json pins (written from the trained vocabulary).",
    "why_fault_reaches_check": "tokenizer/impl/ranks.mojo parse_rank_table (patched) flips the low bit of every token byte; the second LC.prepare (tools/identity_break.py tokenized-corpus, `again`) reloads the cached ranks.tsv in _mojolearn_runtime_catalog_host (lm_corpus_prepare_run.mojo:304 bpe_handle_load -> encoding.mojo load_bpe_tokenizer_from -> load_rank_table -> parse_rank_table), so ranks_text of the loaded table differs from the trained text whose hash vocabulary.json pins. Not yet observed (the catalog host joins the arm now); the same check refused under the host shell arm in 0be19c4f42 tokenizer-4.",
    "error_match": "ValueError: mojolearn: cached vocabulary does not match its vocabulary\\.json; remove it to rebuild",
    "patch_sha256": "2f774a148157c6640ef14f4d491e296153315126687a3248400c68cf12ff0292"
@@ -102,7 +102,7 @@
  },
  "coverage-tokenizer-tokenizer_host_shell_impl": {
   "tokenized-corpus/base": {
-   "product_check": "core/lm_corpus_prepare_run.mojo:308 _vocabulary_check: the sha256 of ranks_text of the reloaded cached ranks.tsv must equal the identity sha256 vocabulary.json pins (written from the trained vocabulary).",
+   "product_check": "tokenizer/lm_corpus_prepare_run.mojo:308 _vocabulary_check: the sha256 of ranks_text of the reloaded cached ranks.tsv must equal the identity sha256 vocabulary.json pins (written from the trained vocabulary).",
    "why_fault_reaches_check": "tokenizer/impl/tokenizer_host_shell_impl.mojo bpe_handle_load (patched, first hunk) makes ids 0 and 1 trade tokens in every loaded rank table; the second LC.prepare reloads the cached ranks.tsv through it (lm_corpus_prepare_run.mojo:304), so ranks_text of the loaded table no longer hashes to the identity vocabulary.json pins. Observed: host run 0be19c4f42 tokenizer-4.",
    "error_match": "ValueError: mojolearn: cached vocabulary does not match its vocabulary\\.json; remove it to rebuild",
    "patch_sha256": "5bab4cba9e0b5cb33c6679efca3df4cb539c0ce05cfedd5cd5f6bff26c45f35a"
@@ -110,7 +110,7 @@
  },
  "coverage-core-hotpath_impl": {
   "x-metrics-splitters/base": {
-   "product_check": "core/msel_split_plan_run.mojo:884-889, MSEL_FILL_INDEXED (LeavePOut): msel_count_mask_u8 of the mask msel_mask_from_indices_u8 just wrote must equal the split's test size, else 'a split's test rows are not distinct'.",
+   "product_check": "model_selection/msel_split_plan_run.mojo:884-889, MSEL_FILL_INDEXED (LeavePOut): msel_count_mask_u8 of the mask msel_mask_from_indices_u8 just wrote must equal the split's test size, else 'a split's test rows are not distinct'.",
    "why_fault_reaches_check": "LeavePOut(2).split(Xs[:9]) (tools/identity_lanes/metrics.py:259) fills its splits through the CPU model-selection helper table published by the core host; MH_MASK_FROM_INDICES_U8 runs core/hotpath_impl.mojo mask_from_indices_u8, where the patch flips the low bit of every mask byte after the set, so the 2 test rows read 0 and the 7 others 1: count 7 != 2, refused by name at the first split.",
    "error_match": "RuntimeError: mojolearn: a split's test rows are not distinct",
    "patch_sha256": "45e27f93d1e3d83e8e7f4e0ada1598f20b27bb058b0077bf0d43425c83c4930e"
@@ -200,8 +200,8 @@
   "x-neighbors-nearest-centroid/base": {
    "error_match": "ValueError: All features have zero variance\\. Division by zero\\.",
    "patch_sha256": "fe2e7c6471794003de754ff45d59869b482c88a926a6aa128e29ff968d2d5e5e",
-   "product_check": "core/xneighbors_member.mojo:846 nc_check_variance(outcome.constant) -> neighbors/neighbors_local_run.mojo:131, NearestCentroid.fit's public zero-variance refusal.",
-   "why_fault_reaches_check": "The lane's exact_rows fit (tools/identity_lanes/neighbors.py:52) has zero within-class std, so nc_fit_run (neighbors/nearest_centroid_run.mojo:95-97) runs plan.constant -> core/nearest_centroid_plan.mojo:236 p2m_const_cols -> x_neighbors/host_ops.mojo op_p2m_const_cols, whose flag the patch inverts; constant() then reports every column constant for rows that vary, and the fit raises. The flag is a Boolean whose only reader is this refusal, so no digest can carry it."
+   "product_check": "x_neighbors/xneighbors_member.mojo:846 nc_check_variance(outcome.constant) -> neighbors/neighbors_local_run.mojo:131, NearestCentroid.fit's public zero-variance refusal.",
+   "why_fault_reaches_check": "The lane's exact_rows fit (tools/identity_lanes/neighbors.py:52) has zero within-class std, so nc_fit_run (neighbors/nearest_centroid_run.mojo:95-97) runs plan.constant -> neighbors/nearest_centroid_plan.mojo:236 p2m_const_cols -> x_neighbors/host_ops.mojo op_p2m_const_cols, whose flag the patch inverts; constant() then reports every column constant for rows that vary, and the fit raises. The flag is a Boolean whose only reader is this refusal, so no digest can carry it."
   }
  },
  "coverage-precise-x_neighbors-p2m_transpose_i": {
@@ -243,7 +243,7 @@
  "coverage-core-ordered_gradient_sum_cpu": {
   "ordered-gradient-sum/base": {
    "product_check": "tools/identity_break.py (the ordered-gradient-sum lane): every returned tensor's bytes against the independent NumPy float32 left fold of the same shards in the same order; a difference raises NumericalMismatch with the lane's parts (an in-cell byte oracle, which shares no code with the native fold).",
-   "why_fault_reaches_check": "parallel_training.ordered_sum_gradients with device='cpu' -> core/ordered_gradient_sum_host.mojo ordered_gradient_sum_cpu, where the patch adds 1.0 to the first folded total after the last ordered_fold_f32 step: element [0, 0] of the first tensor is 2**100 + 1 - 2**100 + 3 = 3 by the left fold and reads 4, so the oracle raises before the lane hashes (d1641666a4 host gate: DIVERGENT with oracle_errors, read MISSED 'incomplete sabotaged output' for want of this review). Lane w3-fix-9-s2, 2026-11-25.",
+   "why_fault_reaches_check": "parallel_training.ordered_sum_gradients with device='cpu' -> training/ordered_gradient_sum_host.mojo ordered_gradient_sum_cpu, where the patch adds 1.0 to the first folded total after the last ordered_fold_f32 step: element [0, 0] of the first tensor is 2**100 + 1 - 2**100 + 3 = 3 by the left fold and reads 4, so the oracle raises before the lane hashes (d1641666a4 host gate: DIVERGENT with oracle_errors, read MISSED 'incomplete sabotaged output' for want of this review). Lane w3-fix-9-s2, 2026-11-25.",
    "error_match": "ordered gradient sum differs from Float32 left fold",
    "patch_sha256": "206abf0307b02e7eb1e388d186c59045f71b011de56897170268b8ed12dfc9d7"
   }

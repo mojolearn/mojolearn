@@ -12,7 +12,7 @@ The members the drivers run are checked by their own families' checks; the drive
 two-GPU pod (p1a-RESULT.md). No device is opened here: the same words on both columns."""
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
-from core.parallel_classical_plan import pc_devices_admit
+from parallel.parallel_classical_plan import pc_devices_admit
 
 comptime _DEVICES_TEXT = "ValueError: devices must be distinct nonnegative integer indices"
 

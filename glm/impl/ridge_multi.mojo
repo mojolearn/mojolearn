@@ -21,11 +21,11 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
 from core.xtdz_coalesced import column_mean_launch, xty_launch
-from core.gemm import gemv_n
+from gemm.gemm import gemv_n
 from core.identity_trace import IdentityTrace
 from glm.impl.linalg.detail.svd import svd_eig_traced
 from glm.impl.ridge import RIDGE_SMALL_THRESH
-from core.estimators_impl import ridge_multi_icpt_kernel
+from glm.estimators_impl import ridge_multi_icpt_kernel
 from glm.impl.matrix.math import (
     MATRIX_ELEM_TPB,
     add_scalar_kernel,

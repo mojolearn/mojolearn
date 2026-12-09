@@ -76,6 +76,7 @@ from core.member_abi import (
     MEMBER_HOME_HOST, MEMBER_BLOCK_FITTED_SHAPE, MEMBER_SERIES_MAJOR,
 )
 from core.member_labels import MEMBER_CLASSES_LABELS
+from core.index_base import index_base_add as _add_base  # the body moved unchanged (lane split-coremove, 2026-12-08)
 from core.member_host_surface import member_host_defaults, member_host_shape, member_host_shape_from_fit
 from core.member_host_door import (
     member_host_apply, member_host_outputs_sized, member_host_labels_restore,
@@ -133,7 +134,7 @@ from core.member_families import (
     MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_SPLIT, MEMBER_FAMILY_CAUSAL, MEMBER_FAMILY_PARALLEL, MEMBER_FAMILY_CONFORMAL,
     MEMBER_FAMILY_EXPLAIN,
 )
-from core.conformal_held_result import conformal_held_result, conformal_held_names
+from conformal.conformal_held_result import conformal_held_result, conformal_held_names
 from core.member_schema import schema_find
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SchemaNested, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_INT, SCHEMA_VALUE_NUMBERS,
@@ -159,8 +160,10 @@ from core.member_schema_cache import schema_estimator_ref
 # member_state_release / _defer_free left with the fit, mint and free bodies, core/member_state_ops.mojo)
 # the META kinds' RESULT attributes (audit-p3-e0b B) and a search's notices (audit-p3-e1c W-5); the construction itself
 # is core/member_host_params.mojo `member_host_meta_new_named`
-from core.meta_admit_named import meta_admit_result
-from core.meta_admit_search import meta_search_renews, meta_search_notices_keep
+# lane split-build round 3 (seams-a WIRING E): META's RESULT attributes and search notices through core/seam_meta.mojo
+# (inlined direct calls in the single library; the meta unit's entry in a split build)
+from core.seam_meta import seam_meta_admit_result, seam_meta_search_notices_keep
+from core.meta_words import meta_search_renews
 from core.member_notice_text import member_notices_render
 from core.function_route import (
     function_count, function_name, function_find, function_plan_at, function_run, function_sizes,
@@ -216,7 +219,9 @@ from core.function_rows_verify_commands import VERIFY_COMMANDS_LATE_KEY
 from core.verify_commands_entry import verify_commands_fn_entry_v1
 # lane mgpu-evidence (wired by lane evidence-section): the INTERNAL multi-GPU evidence entry (tools/ops/check_capi_header.py
 # INTERNAL_EXPORTS; not in mojolearn_core.h, the manifest or any adapter)
-from core.multi_gpu_evidence import multi_gpu_evidence, multi_gpu_evidence_role
+# the multi-GPU evidence test through core/seam_verify_evidence.mojo (sub-lane split-verify W2: inlined direct calls in
+# the single library; the evidence unit's entry in a split build)
+from core.seam_verify_evidence import seam_multi_gpu_evidence, seam_multi_gpu_evidence_role
 from capi.capi_abi import CAPI_CALL_NOTICES, CAPI_NOTICED
 from core.member_schema_run import schema_feature_names_read, SCHEMA_FEATURE_NAMES_ATTRIBUTE
 # lane core-labels-out (rows 4-9, 24): the presented forms
@@ -230,7 +235,7 @@ from core.member_meta_archive import meta_state_save_into, meta_state_load, meta
 from core.member_construct_steps import (
     member_construct_steps, member_construct_fit, member_construct_settings_keys, member_construct_settings_values,
 )
-from core.causal_blocks_result import causal_blocks_result, CAUSAL_BLOCKS_NAME
+from transformer.causal_blocks_result import causal_blocks_result, CAUSAL_BLOCKS_NAME
 # lane core-params (rows 12, 17, 20, 26, 27, 33): param groups, get_params keys, frameworks, the call forms
 from core.member_host_params import (
     member_host_lift_groups, member_host_free_minted, member_host_param_names, member_host_framework_state,
@@ -3236,27 +3241,8 @@ def mojolearn_estimator_attribute(estimator: Int, state: Int, attribute: Int, ds
         return _refused(String(error))
 
 
-def _add_base(dst: Int, count: Int, dtype: Int, base: Int):
-    """Lane wiring-core (coordinator's rule: no adapter shifts an index): THE INDEX BASE added once to `count`
-    positions of `dtype` at `dst` (a 1-based language's state: Julia, R). The core's "none" word -1 becomes 0, the
-    1-based languages' none inside an array. A float or int word per element; other dtypes are no positions."""
-    var mask = dtype & 0xFF
-    if mask == MEMBER_I64:
-        var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
-        for k in range(count):  # small-loop(the read's positions, once per read)
-            w[k] += Int64(base)
-    elif mask == MEMBER_I32:
-        var w = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dst)
-        for k in range(count):  # small-loop(the read's positions, once per read)
-            w[k] += Int32(base)
-    elif mask == MEMBER_F64:
-        var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst)
-        for k in range(count):  # small-loop(the read's positions, once per read)
-            w[k] += Float64(base)
-    elif mask == MEMBER_F32:
-        var w = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst)
-        for k in range(count):  # small-loop(the read's positions, once per read)
-            w[k] += Float32(base)
+# `_add_base` (THE INDEX BASE added once to a read's positions) is core/index_base.mojo `index_base_add`, imported
+# above under its old name (lane split-coremove, 2026-12-08: moved unchanged so a native check drives the fault arm).
 
 
 def _outputs_add_base(entry: MemberStatePtr, op: Int, method_query: Int, dst: MemberMatrix, second: MemberMatrix,
@@ -3587,7 +3573,7 @@ def mojolearn_estimator_result(state: Int, name: Int, result: Int) abi("C") -> I
             # every kind's handle-valued ones) are the core's (core/meta_admit_named.mojo `meta_admit_result`: each
             # handle a NEW state the caller owns); one compare for every other family
             var asked = _c_text(name)
-            var meta_arrays = meta_admit_result(entry, asked)
+            var meta_arrays = seam_meta_admit_result(entry, asked)
             # the NEW states the RESULT holds are the caller's only once it has the handle: a refused mint (the result
             # store full) frees them (lane AUDIT-W2-CAPI: they leaked)
             var made = _result_states(meta_arrays, asked)
@@ -4168,7 +4154,7 @@ def mojolearn_estimator_notice(family: Int, state: Int, index: Int, buf: Int, ca
             # for every other state. Lane audit-late-a (design-choices WIRING W1, not applied by wire6): rendered ONCE
             # per fit into the record (`meta_search_notices_keep`, one Int compare when current) and read in place;
             # was a copy of every kept text at every read (the count, then each index: O(N^2) strings)
-            meta_search_notices_keep(entry)
+            seam_meta_search_notices_keep(entry)
             ref kept_texts = entry[].record.notice_texts
             var n_kept = len(kept_texts)
             if count != 0:
@@ -4700,9 +4686,9 @@ def mojolearn_verify_multi_gpu(out_path: Int, max_devices: Int, processes: Int, 
         _publish_verify_commands()  # as mojolearn_verify_run: the verify table's late-bound rows
         var words = _c_text(mode)  # "" for NULL
         if words.byte_length() > 0:
-            _ = multi_gpu_evidence_role(_c_text(out_path), words)
+            _ = seam_multi_gpu_evidence_role(_c_text(out_path), words)
         else:
-            _ = multi_gpu_evidence(_c_text(out_path), max_devices, processes, parts)
+            _ = seam_multi_gpu_evidence(_c_text(out_path), max_devices, processes, parts)
         return CAPI_OK
     except error:
         return _refused(String(error))

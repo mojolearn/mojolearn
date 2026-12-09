@@ -18,7 +18,7 @@ x_neighbors image.
 Nothing is read from a fixture pack: every graph is written here. The brute force's rows run across the host cores.
 """
 from core.host_parallel import host_parallelize
-from core.neighbors_native_driver import XnDriver
+from neighbors.neighbors_native_driver import XnDriver
 from neighbors.graph_fit_run import (
     SnnRequest, SnnOutcome, snn_run, PagaRequest, PagaOutcome, paga_run, LouvainRequest, louvain_fit_run,
     size_relabel_run,

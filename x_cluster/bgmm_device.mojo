@@ -26,8 +26,8 @@ column, one thread per column."""
 from std.memory import bitcast
 
 from x_cluster.bodies import FPtr
-from x_linear.ff import FF, ff_add, ff_add_f, ff_div, ff_f32, ff_mul, ff_mul_f, ff_neg, ff_sqrt, ff_sub
-from x_linear.ops import fm
+from x_decomp.ff import FF, ff_add, ff_add_f, ff_div, ff_f32, ff_mul, ff_mul_f, ff_neg, ff_sqrt, ff_sub
+from x_decomp.ops import fm
 
 # ------------------------------------------------------------ the scalar block
 comptime SC_WCP = 0

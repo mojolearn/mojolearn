@@ -7,7 +7,7 @@ from core.device_query_x import QueryFold
 from core.fitted_resident_store import fitted_lease_close
 from core.shared_slot import SharedSlot
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
-from core.svr_native_api import SVR_NATIVE_ABI, SvrNativeKernels, SvrFitRequest, SvrQueryRequest, svr_native_dispatch
+from svm.svr_native_api import SVR_NATIVE_ABI, SvrNativeKernels, SvrFitRequest, SvrQueryRequest, svr_native_dispatch
 from svm.estimator import svr_fit_host_borrowed, svr_predict_host
 from svm.svm_resident_state import svr_predict_resident_host, svm_resident_lease_open, svm_resident_store
 

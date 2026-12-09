@@ -9,7 +9,7 @@
 # (BgmmDriver); this file builds their words.
 from checks.numerics import pinned_mul_f64, portable_log64
 from core.host_finite_scan import host_all_finite_f32
-from core.mixture_native_api import GmmFitRequest
+from mixture.mixture_native_api import GmmFitRequest
 from core.operation_names_mix import (
     MIX_OPN_FAMILY_MIX_GMM_FIT, MIX_OPN_FAMILY_MIX_GMM_FIT_PREDICT, MIX_OPN_FAMILY_MIX_GMM_BIC,
     MIX_OPN_FAMILY_MIX_GMM_AIC, MIX_OPN_FAMILY_MIX_GMM_PUBLIC_FIT, MIX_OPN_FAMILY_MIX_GMM_PUBLIC_FIT_PREDICT,

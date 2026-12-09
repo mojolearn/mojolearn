@@ -25,7 +25,7 @@ case tables run across host cores.
 """
 from std.math import isnan
 from std.memory import bitcast
-from core.preprocessing_program import prep_program_stage
+from x_prep.preprocessing_program import prep_program_stage
 from x_prep.host.program import run_program_host
 from x_prep.transform import norm_ppf_newton
 from x_prep.robust_native_run import robust_fit_plan, robust_fit_program, robust_fill_fractions

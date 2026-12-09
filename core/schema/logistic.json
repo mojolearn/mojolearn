@@ -12,7 +12,7 @@
       "doc": "Logistic regression classifier, solved by a quasi-Newton method.",
       "signature": ["penalty", "*", "tol", "C", "fit_intercept", "class_weight", "max_iter", "linesearch_max_iter", "l1_ratio", "solver", "numeric_mode", "device"],
       "words": 14,
-      "finish": "core/logistic_schema.mojo logistic_schema_finish",
+      "finish": "glm/logistic_schema.mojo logistic_schema_finish",
       "fixed": {"0": 0.0, "6": 5.0, "7": 1.0},
       "params": [
         {
@@ -118,7 +118,7 @@
       "doc": "Linear regression on the squared or absolute loss, solved by a quasi-Newton method.",
       "signature": ["*", "loss", "fit_intercept", "l1_strength", "l2_strength", "max_iter", "tol", "delta", "linesearch_max_iter", "lbfgs_memory", "warm_start", "penalty_normalized", "numeric_mode", "device"],
       "words": 12,
-      "finish": "core/logistic_schema.mojo logistic_schema_finish",
+      "finish": "glm/logistic_schema.mojo logistic_schema_finish",
       "fixed": {"0": 1.0},
       "params": [
         {

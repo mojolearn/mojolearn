@@ -22,7 +22,7 @@ from max.gpu import block_idx, thread_idx
 
 from checks.numerics import ftz, identical_div, identical_mul_add, identical_sqrt
 from core.device_zero import enqueue_fill
-from core.householder_qr import (
+from x_decomp.householder_qr import (
     QR_TPB,
     fold_and_broadcast,
     qr_reflector_r,
@@ -30,7 +30,7 @@ from core.householder_qr import (
     qr_reflector_u1,
     qr_slice_count,
 )
-from core.householder_qr import QR_APPLY_TPB, QR_APPLY_WARPS, qr_apply_kernel, qr_r_copy_kernel, qr_reflector_kernel
+from x_decomp.householder_qr import QR_APPLY_TPB, QR_APPLY_WARPS, qr_apply_kernel, qr_r_copy_kernel, qr_reflector_kernel
 
 #: The callers' per-launch cell budget (kept in the signature; the split
 #: launch is one column step).

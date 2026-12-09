@@ -12,7 +12,7 @@ from checks.vendor import COMPILED_VENDOR
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
-from core.metrics_entry_table import (
+from metrics.metrics_entry_table import (
     MetricsEntryKey, MetricsR2Owner, MR_R2, MR_R2_WEIGHTED, MR_MSE, MR_MAE, MR_R2_SLOTS, MR_R2_WEIGHTED_SLOTS,
     MR_ACCURACY, MR_ACCURACY_WEIGHTED, metrics_r2_check_spans, metrics_r2_publish, metrics_vendor_word,
     MR_RMSE, MR_LOAD, MR_ON_LOADED, MR_FREE, MetricsLoaded, metrics_loaded_keep, metrics_loaded_at,

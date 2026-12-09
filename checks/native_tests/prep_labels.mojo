@@ -21,8 +21,8 @@ the case tables run across host cores.
 """
 from std.math import isnan
 from std.memory import bitcast
-from core.prep_encode_prog_run import EncProgram
-from core.prep_labels_prog_run import (
+from x_prep.prep_encode_prog_run import EncProgram
+from x_prep.prep_labels_prog_run import (
     LabelWords, LabelCats, LabelCodes, LabelUnbinarize, LAB_CODES_LOOKUP, LAB_Y_MULTILABEL, LAB_Y_MULTICLASS,
     LAB_Y_BINARY, lab_fit_stage, lab_transform_stage, lab_inverse_stage, lab_binarize_buffer_stage,
     lab_binarize_codes_stage, lab_unbinarize_stage, lab_indicator_stage, lab_row_ones_stage,

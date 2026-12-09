@@ -1,6 +1,6 @@
-diff --git a/core/parallel_classical_fn_entry.mojo b/core/parallel_classical_fn_entry.mojo
---- a/core/parallel_classical_fn_entry.mojo
-+++ b/core/parallel_classical_fn_entry.mojo
+diff --git a/parallel/parallel_classical_fn_entry.mojo b/parallel/parallel_classical_fn_entry.mojo
+--- a/parallel/parallel_classical_fn_entry.mojo
++++ b/parallel/parallel_classical_fn_entry.mojo
 @@ -310,7 +310,7 @@
      one series (Python's `_series_major`)."""
      if q[_I_YRANK] == 2:

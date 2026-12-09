@@ -14,7 +14,7 @@ from checks.native_tests.py2mojo_fixture_words import fixture_f64
 from checks.native_tests.py2mojo_forest_fits import RfSpec, rf_fit, predict, argmax_rows, accuracy, r2
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.entry_table import EntryRef
-from core.trees_entry_table import TreesEntryKey
+from xtrees.trees_entry_table import TreesEntryKey
 from xtrees.glue_runs import publish_x_trees_glue
 from xtrees.glue_calls import xt_ref
 from xtrees.trees_meta_vote_run import VoteMember, VoteRows, VOTE_ALL_ANSWERED, vote_codes_run, vote_soft_run, vote_regress_run

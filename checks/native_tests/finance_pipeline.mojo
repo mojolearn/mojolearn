@@ -15,7 +15,7 @@ program (portfolio/host/native.mojo, operation 1, PM_MIN_VARIANCE) on covariance
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
-from core.prep_classify_prog_run import ClsBorrowed
+from x_prep.prep_classify_prog_run import ClsBorrowed
 from covariance.words import COV_KIND_EMPIRICAL, COV_KIND_LEDOIT_WOLF
 from covariance.run import CovFitted, cov_fit_run
 from covariance.fn_entry import cov_fn_plan

@@ -20,7 +20,7 @@ word every later launch reads first, so iterations queue in batches.
 from core.fold_x_device import fold_x_fill
 from max.gpu import block_idx, thread_idx
 from max.gpu.host import DeviceContext
-from x_linear.ops import FP, IP, fs, fd, fa, fmad, ld, st, ldi, sti, i2f, fill, copy
+from x_decomp.ops import FP, IP, fs, fd, fa, fmad, ld, st, ldi, sti, i2f, fill, copy
 from x_linear.tops import fold_parts, fold_blocks, fold_fa, FOLD_BLOCK
 from x_linear.team import device_team, team_work, LINEAR_TPB
 from x_linear.finite_device import XLIN_IDN_DEV_FINITE, xlin_finite_device

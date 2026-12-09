@@ -31,4 +31,4 @@ training/byte_lm.mojo
 training/optimizer_host_rows.mojo
 tokenizer/encoding.mojo
 tokenizer/vocab.mojo
-core/host_gemm_simd.mojo
+gemm/host_gemm_simd.mojo

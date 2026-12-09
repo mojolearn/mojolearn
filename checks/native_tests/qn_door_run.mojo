@@ -14,7 +14,7 @@ A fit on a loaded estimators image is exercised by the installed-wheel QN
 cases (python/mojolearn/tests/test_family_device_boundary.py)."""
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
-from core.logistic_native_api import QnFitRequest, QnQueryRequest
+from glm.logistic_native_api import QnFitRequest, QnQueryRequest
 from core.entry_table import entry_ref_unresolved
 from core.device_route import (
     DEVICE_GPU, DEVICE_CPU, DEVICE_INSTALL, DeviceRoute, device_mode_code, device_mode_word, device_vendor_word, device_route_plan, device_route_admit,

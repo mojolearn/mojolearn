@@ -18,7 +18,7 @@ from std.testing import TestSuite
 from std.math import sqrt
 from std.memory import bitcast
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD, require, assert_same_words
-from core.spectral_native_api import (
+from spectral.spectral_native_api import (
     SpectralDriver, SpectralInput, SpectralEmbeddingOptions, SpectralEmbeddingRequest, SPECTRAL_DPT,
 )
 from spectral.spectral_native_host import SpectralHostKernels

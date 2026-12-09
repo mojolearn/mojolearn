@@ -35,7 +35,7 @@ from tokenizer.impl.vocab_build import (
 )
 from tokenizer.vocab import VocabTokenizer
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_unresolved
-from core.tokenizer_gpu_entry_table import TOK_GPU_OP_VOCAB_FREE, TOK_GPU_OP_BPE_FREE
+from tokenizer.tokenizer_gpu_entry_table import TOK_GPU_OP_VOCAB_FREE, TOK_GPU_OP_BPE_FREE
 from tokenizer.train.bpe_train import TrainedVocabulary, train_bpe
 
 comptime TOKENIZER_HOST_SABOTAGE = is_defined["MOJOLEARN_TOKENIZER_HOST_SABOTAGE"]()

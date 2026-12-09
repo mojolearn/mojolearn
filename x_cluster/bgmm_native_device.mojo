@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 from core.shared_slot import SharedSlot
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
-from core.bgmm_native_api import BGMM_NATIVE_ABI
+from x_cluster.bgmm_native_api import BGMM_NATIVE_ABI
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from x_cluster.variants_device import VariantsDeviceBackend
 from x_cluster.bgmm_native_dispatch import bgmm_native_dispatch

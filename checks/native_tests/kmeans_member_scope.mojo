@@ -27,10 +27,10 @@ from core.member_abi import (
     MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM, MEMBER_OP_EXPORT,
     MEMBER_OP_CAPABILITIES, MEMBER_CAN_SCOPE, MEMBER_BLOCK_FAMILY, MEMBER_OP_SCORE,
 )
-from core.kmeans_member import kmeans_member_v2
-from core.kmeans_native_api import KMeansNativeDriver, KMEANS_CAPABILITIES
-from core.kmeans_native_host import kmeans_host_native_v1
-from core.kmeans_native_device import kmeans_device_native_v1
+from cluster.kmeans_member import kmeans_member_v2
+from cluster.kmeans_native_api import KMeansNativeDriver, KMEANS_CAPABILITIES
+from cluster.kmeans_native_host import kmeans_host_native_v1
+from cluster.kmeans_native_device import kmeans_device_native_v1
 from core.arena_cache_run import arena_scope_new, arena_scope_close
 
 comptime _ROWS = 96

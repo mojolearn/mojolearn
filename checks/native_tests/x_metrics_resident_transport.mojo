@@ -37,13 +37,13 @@ from std.sys.compile import is_defined
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from core.arena_prog_run import MetricArenaOwner, MetricRoute, metric_inputs_run, metric_slots_run
-from core.metrics_program_plan import MetricProgramPlan
+from metrics.metrics_program_plan import MetricProgramPlan
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from x_metrics.descriptor_host import metrics_program_host_v1
 from x_metrics.descriptor_device import metrics_program_device_v1
-from x_metrics.descriptor_schema import MP_CAPABILITIES, MP_HAS_STORE, MP_DEV_FIRST_NONFINITE, MP_DEV_FIRST_NEGATIVE
-from x_prep.transport_abi import XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE
+from core.xmetrics_descriptor_schema import MP_CAPABILITIES, MP_HAS_STORE, MP_DEV_FIRST_NONFINITE, MP_DEV_FIRST_NEGATIVE
+from core.transport_abi import XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE
 from x_prep.transport_device import x_prep_transport_device_v1
 from metrics.slot_entry_device import metric_slot_run
 from metrics.slot_ops import MS_MSE

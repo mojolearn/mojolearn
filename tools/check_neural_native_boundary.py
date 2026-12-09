@@ -12,7 +12,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[1]
 NATIVE_ROOTS = (
-    'core.cast_in', 'core.generation_metadata', 'autograd.program_io',
+    'core.cast_in', 'transformer.generation_metadata', 'autograd.program_io',
     'autograd.model', 'autograd.program_runtime', 'autograd.ops_api',
     'autograd.model_execution', 'autograd.model_descriptor',
     'sequence.model_device_dispatch', 'sequence.model_host_dispatch',

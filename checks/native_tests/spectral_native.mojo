@@ -12,8 +12,8 @@ from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, r
 from std.math import isfinite
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
-from core.dense_coo import nonzero_f32_count, nonzero_f32_fill, F32P, I32P
-from core.spectral_native_api import (
+from spectral.dense_coo import nonzero_f32_count, nonzero_f32_fill, F32P, I32P
+from spectral.spectral_native_api import (
     SpectralDriver,
     SpectralInput,
     SpectralStateView,

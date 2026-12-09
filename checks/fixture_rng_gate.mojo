@@ -186,7 +186,7 @@ from checks.gram_splitk_check import _mix as c_checks_gram_splitk_check__mix
 from checks.partitions_reduce_check import _mix as c_checks_partitions_reduce_check__mix
 from checks.pointwise_subsets_check import _mix as c_checks_pointwise_subsets_check__mix
 from checks.vendor_correctness_check import _mix as c_checks_vendor_correctness_check__mix
-from core.gemm_identity_check import _mix as c_core_gemm_identity_check__mix
+from gemm.gemm_identity_check import _mix as c_core_gemm_identity_check__mix
 from glm.checks.ols_trace import _mix as c_glm_checks_ols_trace__mix
 from checks.pointwise_pool_check import _mix as c_checks_pointwise_pool_check__mix
 from cholesky.checks.cholesky_fixture import chol_mix64 as c_cholesky_checks_cholesky_fixture__chol_mix64

@@ -9,7 +9,7 @@ these functions at the point the public method made each step, so refusal
 order and wording are unchanged. Nothing here imports the interpreter.
 """
 from std.memory import unsafe_memcpy
-from core.lof_plan import LofPlan
+from neighbors.lof_plan import LofPlan
 
 comptime LOF_RESULT_SCORES = 0
 comptime LOF_RESULT_DECISION = 1

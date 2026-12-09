@@ -20,7 +20,7 @@ order, the same words on the host and on every device:
 Before this lane the host L-BFGS (lead thread) folded every P-vector dot
 ascending over all P entries; the bits move (old bits do not matter).
 """
-from x_linear.ops import FP, fa, fm, fmad, fabs, fmax, ld, st
+from x_decomp.ops import FP, fa, fm, fmad, fabs, fmax, ld, st
 from x_linear.team import Team
 
 comptime VCH = 32

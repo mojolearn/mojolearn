@@ -12,7 +12,7 @@ from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, r
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from core.hostptr import f32_ptr, i8_ptr, i32_ptr
-from decomposition.linalg_host_impl import quantize_int8_host_run, dequantize_int8_host_run, gemm_int8_host_run
+from x_decomp.linalg_host_impl import quantize_int8_host_run, dequantize_int8_host_run, gemm_int8_host_run
 from max.gpu.host import DeviceContext
 from gemm.checks.gemm_lowbit import quantize_rows_int8_device, dequantize_rows_int8_device, identical_gemm_int8_into
 from gemm.checks.gemm_lowbit_check import _upload_f32, _download_f32, _download_i8, _download_i32, _poisoned

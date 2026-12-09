@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """The weighted/one-feature Ridge kernel exposed to native linear RUN."""
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.linear_fit_types import (
+from glm.linear_fit_types import (
     RIDGE_FIT_ABI, ridge_fit_check_spans, ridge_fit_targets, ridge_fit_result_words, ridge_fit_work_words,
 )
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
@@ -10,7 +10,7 @@ from core.shared_slot import SharedSlot
 from x_linear.device import fit_device
 from x_linear.dispatch import ALGO_RIDGE
 from x_linear.finite_device import XLIN_IDN_DEV_FINITE
-from x_linear.ops import FP
+from x_decomp.ops import FP
 from x_linear.x_linear_input_impl import x_linear_finite_device
 
 

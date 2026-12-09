@@ -133,7 +133,7 @@ from ensemble.host_layout import has_nan_f32_threaded
 from ensemble.nan_refusal import RF_NAN_REFUSAL
 from core.lemire_draw import U32Stream, custom_next_uniform_int_u32
 from ensemble.pcg_body import PCGenerator, custom_next_uniform_int_u64, wb_draw_row
-from ensemble.rf_notices import rf_notice, RF_NOTICE_MAX_SAMPLES_IGNORED
+from core.rf_notices import rf_notice, RF_NOTICE_MAX_SAMPLES_IGNORED
 # lane nf-portfolio-rsf (2026-12-01): the random survival forest's log-rank statistic, the body its device
 # objective (survx/rsf_objective.mojo) calls
 from survx.rsf_body import rsf_host_logrank_gain

@@ -10,11 +10,11 @@ exports release it around the same bodies.
 """
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.device_zero import enqueue_fill
-from core.msel_device_x import msel_fold_entry_context, msel_device_x_f32
+from model_selection.msel_device_x import msel_fold_entry_context, msel_device_x_f32
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
-from core.linear_entry_table_ext import (
+from x_linear.linear_entry_table_ext import (
     XL_OP_FLAGS, XL_OP_FIT, XL_OP_FIT_FOLD, XL_OP_DECISION, XL_OP_DECISION_CODES,
     XL_OP_DECISION_ROWS, XL_OP_HUBER_OUT, XL_OP_CLASS_PREP, XL_OP_SPEARMAN,
     XL_OP_BEST_ALPHA, XL_OP_BAYES_STD, XL_HAS_FIT_FOLD, XL_HAS_SLOT_X, XL_FIT_HEADER, XL_FOLD_HEADER,
@@ -27,7 +27,7 @@ from x_linear.device import (
 )
 from x_linear.dispatch import isotonic_abi_check, ALGO_SGD, ALGO_RIDGE
 from x_linear.finite_device import XLIN_IDN_DEV_FINITE
-from x_linear.ops import FP, IP
+from x_decomp.ops import FP, IP
 from x_linear.ridgecv import ridge_best_alpha
 from x_linear.spearman_device import spearman_sign_device
 from x_linear.x_linear_input_impl import x_linear_finite_device

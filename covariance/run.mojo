@@ -38,11 +38,11 @@ one d x d eigendecomposition for the precision); per query one program over the 
 is serial by nature (a handful of stage records).
 """
 from std.memory import unsafe_memcpy
-from core.prep_classify_prog_run import (
+from x_prep.prep_classify_prog_run import (
     ClsProgram, ClsBorrowed, ClsBorrowedDone, ClsRunPlan, ClsDaMode, CLS_NONE, cls_buffer, cls_scalar,
     cls_da_stats, cls_qda_cov, cls_borrowed_run, CLS_OP_EIGH, CLS_OP_SYM_FN, CLS_OP_DA_POOL,
 )
-from core.discriminant_member import DA_MODE_STATS_BLOCKED, DA_MODE_CLASS_ONEPASS, DA_MODE_GRAM
+from naive_bayes.discriminant_member import DA_MODE_STATS_BLOCKED, DA_MODE_CLASS_ONEPASS, DA_MODE_GRAM
 from covariance.words import (
     COV_OP_ROWS, COV_OP_BLOCK_SUM, COV_OP_SHRINK, COV_OP_SHRINK_APPLY, COV_OP_LOGLIK, COV_OP_ERROR,
     COV_ROWS_FOURTH, COV_ROWS_MAHALANOBIS, COV_KIND_EMPIRICAL, COV_KIND_SHRUNK, COV_KIND_LEDOIT_WOLF, COV_KIND_OAS,

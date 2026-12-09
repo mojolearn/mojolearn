@@ -9,7 +9,7 @@ vendor-0 slot. A repeated init publishes the same pointer
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from checks.vendor import COMPILED_VENDOR
 from core.native_descriptor_abi import NativeDescriptorCall
-from core.samba_entry_table import SambaEntryKey, samba_table_publish, samba_vendor_word, SAMBA_TABLE_TRAINING
+from training.samba_entry_table import SambaEntryKey, samba_table_publish, samba_vendor_word, SAMBA_TABLE_TRAINING
 from training.native_primitive_dispatch import NATIVE_PRIMITIVE_API, native_primitive_v1
 
 

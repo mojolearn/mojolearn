@@ -11,7 +11,7 @@ the device binding never called `fit_dispatch` (every device fit runs on its
 grid driver, x_linear/device.mojo `fit_device`), so no GPU-reachable module
 calls the host thread pool any more.
 """
-from x_linear.ops import FP, IP
+from x_decomp.ops import FP, IP
 from x_linear.team import Team
 from x_linear.bayes_host import ard_fit, bayes_ridge_fit
 from x_linear.cd import enetcv_fit

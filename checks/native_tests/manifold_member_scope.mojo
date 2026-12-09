@@ -31,12 +31,12 @@ from core.member_abi import (
     MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_EXPORT,
     MEMBER_OP_CAPABILITIES, MEMBER_CAN_SCOPE, MEMBER_CAN_ROW_INDEX, MEMBER_BLOCK_FAMILY,
 )
-from core.manifold_member import manifold_member_v2, MANIFOLD_KIND_UMAP, MANIFOLD_PARAM_COUNT, MF_INIT_WORD, MF_EXACT_WORD
-from core.neighbors_entry_table_umap import UMAP_OPERATION_COUNT
+from umap.manifold_member import manifold_member_v2, MANIFOLD_KIND_UMAP, MANIFOLD_PARAM_COUNT, MF_INIT_WORD, MF_EXACT_WORD
+from umap.neighbors_entry_table_umap import UMAP_OPERATION_COUNT
 from umap.ops_entry_host import umap_ops_host_v1
 from umap.ops_entry_device import umap_ops_device_v1
 from metrics.metrics_store import metrics_store_v1, METRICS_STORE_API
-from core.metrics_store_ref import metrics_store_publish, metrics_store_find
+from metrics.metrics_store_ref import metrics_store_publish, metrics_store_find
 from core.arena_cache_run import arena_scope_new, arena_scope_close, arena_cache_live
 
 comptime _ROWS = 96

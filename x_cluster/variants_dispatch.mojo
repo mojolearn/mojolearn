@@ -3,7 +3,7 @@
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.fit_loop_clock import FitLoop
-from core.kmeans_variants_api import (
+from cluster.kmeans_variants_api import (
     VariantsResult, VARIANTS_MODE, VARIANTS_CAPABILITIES, VARIANTS_MINIBATCH_FIT,
     VARIANTS_MINIBATCH_PARTIAL, VARIANTS_BISECT_FIT, VARIANTS_BISECT_PREDICT,
     VARIANTS_NEAREST, VARIANTS_DISTANCES, VARIANTS_PREPARE, VARIANTS_RELEASE, VARIANTS_RESIDENT_QUERY,

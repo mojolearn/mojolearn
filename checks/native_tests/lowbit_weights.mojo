@@ -13,7 +13,7 @@ from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from checks.native_tests.lowbit_oracles import expected_narrow, expected_widen
 from core.hostptr import f32_ptr, u16_ptr, i8_ptr, i32_ptr
-from decomposition.linalg_host_impl import (
+from x_decomp.linalg_host_impl import (
     to_bf16_host_run,
     from_bf16_host_run,
     quantize_int8_host_run,

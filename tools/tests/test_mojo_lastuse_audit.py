@@ -263,7 +263,7 @@ def g() raises:
         self.assertEqual(failing(text), [])
 
     def test_helper_that_reads_through_the_address_is_no_carrier(self):
-        # core/prep_member.mojo `_iword`: the pointer is indexed on the spot; an Int value comes back
+        # x_prep/prep_member.mojo `_iword`: the pointer is indexed on the spot; an Int value comes back
         text = '''
 def _iword(arena: HostZeroArena, offset: Int) -> Int:
     return Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(arena.unsafe_ptr()))[offset])

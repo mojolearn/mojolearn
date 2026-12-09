@@ -144,7 +144,7 @@ from checks.numerics import (
     identical_sqrt,
     identical_tanh,
 )
-from core.gemm import gemm_nt
+from gemm.gemm import gemm_nt
 from svm.multi_gpu import kernel_matrix_dispatch
 from svm.impl.distance.kernel_matrices import (
     kernel_workspace_floats,

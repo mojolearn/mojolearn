@@ -11,7 +11,7 @@ process memory or speed claim follows without main-lane measurements.
 
 from core.hostptr import copy_f32
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
-from neighbors.estimator import knn_self_search_slot
+from neighbors.seam_knn import seam_knn_self_search_slot, seam_knn_self_search_slot_metric  # the nbr stack's entry
 from umap.sparse_graph import (
     SparseFuzzySimplicialGraph,
     categorical_intersection,
@@ -147,15 +147,15 @@ def _exact_knn_search(
     if not ug_device_all_finite(ctx, head, nx):
         raise Error("UMAP input coordinates must be finite")
     if params.metric == -1:
-        _ = knn_self_search_slot(
+        _ = seam_knn_self_search_slot(
             ctx, head, n_samples, n_features, params.n_neighbors, hd.unsafe_ptr(), hi.unsafe_ptr(),
         )
     else:
         # the metric option (lane/algos-decomp, 2026-09-27): the kNN's own
         # metric arms, the knn-<metric> lanes' contracts
-        _ = knn_self_search_slot(
+        _ = seam_knn_self_search_slot_metric(
             ctx, head, n_samples, n_features, params.n_neighbors, hd.unsafe_ptr(), hi.unsafe_ptr(),
-            metric=params.metric, metric_arg=params.metric_arg,
+            params.metric, params.metric_arg,
         )
 
 

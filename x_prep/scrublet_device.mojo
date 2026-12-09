@@ -22,8 +22,8 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
-from core.neighbors_entry_table import NeighborsEntryKey, nb_search_device_call
-from core.decomp_entry_table_pca import pca_fit_device_x_call
+from neighbors.neighbors_entry_table import NeighborsEntryKey, nb_search_device_call
+from x_decomp.decomp_entry_table_pca import pca_fit_device_x_call
 from x_prep.store_slot import x_prep_ctx
 from x_prep.scrublet_table import DB_OP_FIT, db_ops_check_spans, db_pca_entry, db_knn_entry
 from x_prep.scrublet import (

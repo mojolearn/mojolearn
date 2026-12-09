@@ -19,9 +19,9 @@ same: test_compare_divergent fails).
 from std.testing import TestSuite
 from std.memory import bitcast
 from randstreams.numpy_pcg64 import NumpyRng
-from core.recipe_data import recipe_generate, recipe_data_sha256
+from recipe.recipe_data import recipe_generate, recipe_data_sha256
 from core.recipe_examples import recipe_example_text
-from core.recipe_run_entry import (
+from recipe.recipe_run_entry import (
     RecipeOutput, RecipeResult, recipe_compare, recipe_sha256_of, recipe_check,
 )
 from core.member_abi import MEMBER_F32

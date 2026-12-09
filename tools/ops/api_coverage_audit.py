@@ -246,7 +246,7 @@ class ModuleIndex:
     def guard_ref(self, rel):
         """"file:line" of the column guard that chooses this rows file's column: its own first guard, else the first
         guard of a module it imports (one level, route infrastructure left out: a member or entry chosen at compile
-        time inside the member, as core/member_route_rows_nn1.mojo's), or None."""
+        time inside the member, as autograd/member_route_rows_nn1.mojo's), or None."""
         own = self.guard_line(rel)
         if own:
             return "%s:%d" % (rel, own)
@@ -336,7 +336,9 @@ def family_body_files(root, index, routes, served):
                 continue
             only = len(served.get(rel, ())) == 1
             for module, _name in index.load(rel)["imports"].values():
-                if INFRA_MODULES.match(module) or module.startswith("core.member_route_rows"):
+                # the rows files live in their family directories (lane split-coremove, 2026-12-08)
+                if INFRA_MODULES.match(module) or module.startswith("core.member_route_rows") or \
+                        ".member_route_rows_" in module:
                     continue
                 flat = module.replace("_", "").lower()
                 if only or any(t in flat for t in toks):
@@ -681,7 +683,7 @@ def _row(item):
     if verify == "-":
         fault, checks = "n/a", "-"
     else:
-        # one import level below the body files, outside core/ (the entry's kernels: core/pmx_fn_entry.mojo's
+        # one import level below the body files, outside core/ (the entry's kernels: pmx/pmx_fn_entry.mojo's
         # pmx/host.mojo); a shared core module is left out so a core fault does not count for every entry
         deeper = set(body_files)
         for f in body_files:

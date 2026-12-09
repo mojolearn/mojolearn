@@ -17,7 +17,7 @@ list the options in scikit-learn's declaration order instead of sorted (case 2);
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
-from core.msel_refusal_words import (
+from model_selection.msel_refusal_words import (
     msel_empty_scoring_words, msel_cvp_method_words, msel_kfold_words, MSEL_REFIT_CALLBACK_WORDS, MSEL_NO_FITS_WORDS,
 )
 

@@ -3,7 +3,7 @@
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.hostptr import f32_ptr, read_f32
 from dbscan.density_host_impl import kde_score_samples_host_run  # lane binding-split-2: out of glm/estimators_host_impl.mojo
-from core.kde_native_api import KDENativeKernels, KDEPrepareRequest, KDEQueryRequest, KDEResidentQuery, KDE_CAP_QUERY
+from kde.kde_native_api import KDENativeKernels, KDEPrepareRequest, KDEQueryRequest, KDEResidentQuery, KDE_CAP_QUERY
 
 
 struct KDEHostKernels(KDENativeKernels):
@@ -53,7 +53,7 @@ struct KDEHostKernels(KDENativeKernels):
 
 
 from core.shared_slot import SharedSlot
-from core.kde_native_api import KDEProviderAPI
+from kde.kde_native_api import KDEProviderAPI
 
 comptime _KDE_HOST_NAME = "MojolearnKDEHostIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnKDEHostFastV1"
 comptime KDE_HOST_API = SharedSlot[KDEProviderAPI[KDEHostKernels], _KDE_HOST_NAME]

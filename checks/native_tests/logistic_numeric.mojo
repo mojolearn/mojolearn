@@ -9,7 +9,7 @@ is owned by native Lists across the synchronous descriptor calls.
 """
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
-from core.logistic_native_api import (
+from glm.logistic_native_api import (
     QnFitRequest,
     QnQueryRequest,
     QnNativeDriver,

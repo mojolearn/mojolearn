@@ -46,11 +46,11 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_word
 from core.host_helpers_impl import argmax_rows_f32
-from core.linear_svc_native_api import LINEAR_SVC_NATIVE_COUNT
-from core.linear_svm_member import linear_svm_member_v2
+from glm.linear_svc_native_api import LINEAR_SVC_NATIVE_COUNT
+from glm.linear_svm_member import linear_svm_member_v2
 from glm.logistic_member import logistic_member_v2
-from core.logistic_native_api import QnNativeDriver
-from core.logistic_route import LogisticRoute, logistic_route_pack
+from glm.logistic_native_api import QnNativeDriver
+from glm.logistic_route import LogisticRoute, logistic_route_pack
 from core.member_abi import (
     MemberCall, MemberMatrix, MemberPlan, MemberRef, member_call, member_call_of, member_new, member_free,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_DECISION,
@@ -61,7 +61,7 @@ from gbdt.gbdt_member import (
     GbdtMemberSlot, _feature_tail, _feature_flags, _group_sizes, _category_fit, _category_apply,
     _pairs_words, _eval_scan,
 )
-from gbdt.data.category_map import (
+from core.category_map import (
     CategoryMaps, CategoryKeyPtr, CategoryF32Ptr, category_keys_from_f32, category_block_columns,
     category_block_feature,
 )

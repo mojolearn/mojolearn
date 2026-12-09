@@ -2,7 +2,7 @@
 # 0.9.1 candidate's fast arm against the PUBLISHED 0.9.0 fast arm, same box, same job, our arms only, quality beside
 # every time; a fast route that is slower or loses quality is reverted). The rows whose fast path changed since
 # v0.9.0: every route of the NVIDIA/AMD fast decision modules (core/classical_fast_nvamd.mojo CF_*,
-# core/neural_fast_nvamd.mojo NF_*, gbdt/xtrees/ensemble/extratrees fast_pass_switches.mojo; all new since v0.9.0)
+# autograd/neural_fast_nvamd.mojo NF_*, gbdt/xtrees/ensemble/extratrees fast_pass_switches.mojo; all new since v0.9.0)
 # and the fast-only files they open. ONE representative race per estimator family where several routes hit one
 # kernel (the routes are this row's reasons, `fast:<route>`); routes with no row are listed below.
 # The job: tools/ops/measure_candidate.py stage nvidia ... --numeric-mode fast --prior-versions 0.9.0 --rows <this

@@ -62,11 +62,13 @@ one compare process: it needs every GPU of the host and runs alone.
 CARE: an evidence tool, once per run; nothing here is on a product path. A one-device fit pays nothing for it (no
 product file reads anything of this file)."""
 from std.atomic import Atomic, Ordering
-from core.core_verify import (
-    verify_lane_find, verify_lane_names, _lane_digest, _made, _run_method, _peer_port, _peer_knock, _free_handle,
-    _free_held, _is_gpu_only_here,
+# sub-lane split-verify: the front's lane index and its `verify_lane` (built by the table that holds the lane), and the
+# lane run's pieces this evidence test drives in-process (core/verify_run.mojo, moved there unchanged from
+# core/core_verify.mojo). A split build runs this module in the evidence unit (core/seam_verify_evidence.mojo).
+from core.core_verify import verify_lane_find, verify_lane_names, verify_lane
+from core.verify_run import (
+    _lane_digest, _made, _run_method, _peer_port, _peer_knock, _free_handle, _free_held, _is_gpu_only_here,
 )
-from core.verify_table import verify_lane
 from core.verify_types import VerifyLane, VerifyCall, VerifyArray
 from core.verify_profiles import (
     profile_lanes, verify_program_profile, _install, _doc_text, _write_text, _read_text, _text_list,

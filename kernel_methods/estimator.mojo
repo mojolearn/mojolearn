@@ -79,13 +79,13 @@ from cholesky.checks.trsm import CHOL_SOLVE_TPB
 from core.device_plan import device_plan_current
 from core.identity_trace import IdentityTrace
 from core.device_query_x import DeviceQueryX, QueryFold, query_context
-from decomposition.checks.jacobi_eigh_device import (
+from x_decomp.jacobi_eigh_device import (
     JACOBI_SWEEPS,
     JACOBI_TOL,
     JACOBI_ROT_TPB,
     jacobi_eigh_kernel,
 )
-from decomposition.impl.linalg.detail.pca import (
+from x_decomp.pca import (
     SIGNFLIP_TPB,
     sign_flip_kernel,
 )

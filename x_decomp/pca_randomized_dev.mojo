@@ -32,7 +32,7 @@ from x_decomp.member_store import xd_store_words
 from x_decomp.csr_device import (
     dev_csr_cov_run, dev_csr_mm_run, dev_csr_segment_css_run, dev_csr_segment_sums_run, dev_csr_transpose_run,
 )
-from decomposition.impl.linalg.detail.pca import eig_and_truncate
+from x_decomp.pca import eig_and_truncate
 
 
 struct DevRDev(RDev):

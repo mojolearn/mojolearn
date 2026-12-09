@@ -9,11 +9,11 @@ entry-table-zero-alloc); a refusal of the fit comes back in the words the
 fit raised.
 """
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_op, entry_ref_word
-from core.trees_entry_table import TreesEntryKey
-from core.gbdt_entry_table import gbdt_table_entry
+from xtrees.trees_entry_table import TreesEntryKey
+from gbdt.gbdt_entry_table import gbdt_table_entry
 from std.memory import unsafe_memcpy
 from core.fit_loop_clock import FitLoop
-from gbdt.data.category_map import CATEGORY_MAX_VALUES
+from core.category_map import CATEGORY_MAX_VALUES
 from gbdt.fit_request import (
     GbdtFitArgs, GbdtFitOutcome, GBDT_ENTRY_ABI, XG_OP_COUNT, XG_CAPS, XG_NUMERIC_MODE, XG_FIT, XG_FIT_ROWMAJOR,
     XG_OUTCOME_SIZES, XG_OUTCOME_COPY, XG_OUTCOME_FREE, XG_MODEL_DIM, XG_CAP_ROW_MAJOR, gbdt_string_at,

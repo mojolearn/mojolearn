@@ -2,7 +2,7 @@
 from core.hostptr import read_f32, read_i32
 from core.shared_slot import SharedSlot
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
-from core.kmeans_variants_api import KMEANS_VARIANTS_ABI
+from cluster.kmeans_variants_api import KMEANS_VARIANTS_ABI
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from x_cluster.variants_dispatch import KMeansVariantsBackend, kmeans_variants_dispatch
 from x_cluster.host.execution import cluster_host_execute

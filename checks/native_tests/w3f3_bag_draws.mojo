@@ -15,7 +15,7 @@ drop the negative-weight refusal in `bag_weights` (case 6: no raise); draw unit 
 2(first + i) in `bag_draw_units` (case 7).
 """
 from std.testing import TestSuite, assert_equal, assert_true, assert_raises
-from core.bag_draws import bag_weights, bag_rows_count, bag_draw_weighted, bag_draw_units, bag_counts_into
+from ensemble.bag_draws import bag_weights, bag_rows_count, bag_draw_weighted, bag_draw_units, bag_counts_into
 
 
 def _weights() -> List[Float32]:

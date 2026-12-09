@@ -4,7 +4,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
-from x_metrics.descriptor_schema import (
+from core.xmetrics_descriptor_schema import (
     METRICS_PROGRAM_ABI, MP_MODE, MP_VENDOR, MP_CAPABILITIES, MP_RUN,
     MP_RUN_OUT, MP_RUN_RANGES, MP_DEV_FIRST_NONFINITE, MP_DEV_FIRST_NEGATIVE, metrics_check_spans,
 )

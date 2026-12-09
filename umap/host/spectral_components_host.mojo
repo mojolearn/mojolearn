@@ -73,7 +73,7 @@ from umap.spectral_components_math import (
 )
 from std.memory import bitcast
 from std.sys.info import num_physical_cores
-from core.cc_label_bodies import CcLabelPtr, cc_hook_edge, cc_jump_node
+from x_neighbors.cc_label_bodies import CcLabelPtr, cc_hook_edge, cc_jump_node
 
 
 #: The fewest items (edges or vertices) a host task takes in `_host_components`: below it a split costs more

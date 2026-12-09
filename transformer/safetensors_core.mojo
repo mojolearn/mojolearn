@@ -35,7 +35,7 @@ from core.native_json_value import (
     JsonDoc, JSON_NULL, JSON_NUMBER, JSON_STRING, JSON_ARRAY, JSON_OBJECT, json_parse, json_member, json_count,
     json_item, json_number_int, json_write,
 )
-from core.causal_checkpoint_impl import checkpoint_widen_halves
+from transformer.causal_checkpoint_impl import checkpoint_widen_halves
 from core.import_formats_table import IMPORT_SAFETENSORS_INDEX_NAME, IMPORT_SAFETENSORS_SINGLE_NAME
 from transformer.checkpoint_plan import (
     checkpoint_header_length, checkpoint_offsets_check, checkpoint_info_count, checkpoint_read_plan,

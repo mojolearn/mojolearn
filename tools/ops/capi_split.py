@@ -64,8 +64,9 @@ SPLIT_RUNTIME = "core/split_unit.mojo"
 SPLIT_MAP = "core/split_unit_map.mojo"
 SPLIT_UNIT_SLOTS = 32  # core/split_unit.mojo SPLIT_UNIT_SLOTS
 NAME_RE = re.compile(r"^[a-z]+$")  # core/split_unit.mojo `_split_locate`: a unit name has no '_'
-MEMBER_ROWS_IMPORT = re.compile(r"^from (core\.member_route_rows_\w+|tsa\.forecast_x_rows) import", re.M)
-FUNCTION_ROWS_IMPORT = re.compile(r"^from (core\.function_rows_\w+) import", re.M)
+# the rows files live in their family directories (lane split-coremove, 2026-12-08); verify_commands stays in core/
+MEMBER_ROWS_IMPORT = re.compile(r"^from ([a-z_0-9]+\.member_route_rows_\w+|tsa\.forecast_x_rows) import", re.M)
+FUNCTION_ROWS_IMPORT = re.compile(r"^from ([a-z_0-9]+\.function_rows_\w+) import", re.M)
 TABLES_RE = re.compile(r'^comptime FN_\w+_ROUTE_TABLES\s*=\s*"([^"]*)"', re.M)
 FAMILY_RE = re.compile(r"^comptime MEMBER_FAMILY_(\w+)\s*=\s*(\d+)", re.M)
 ROUTED_RE = re.compile(r'^comptime MEMBER_ROUTE_FAMILIES\s*=\s*"([^"]*)"', re.M)
@@ -287,6 +288,18 @@ def stage(m, dest):
     for u in m["units"]:
         entries += u["member_rows"] + u["function_rows"]
     entries += m["front"].get("function_rows", [])
+    # round 3 (sub-lane split-stack-prep W0b): what the unit roots and the overlays' split forms import, staged too
+    # (a stack unit's imports need not be reached by any rows file); the generated modules (core/split_unit_map,
+    # core/split_hooks_*) are written below, so only the files that exist in the checkout are entries
+    split_sources = [u["root"] for u in m["units"]] + list(m["front"]["overlay"].values())
+    for rel in split_sources:
+        path = REPO / rel
+        if not path.is_file():
+            continue
+        for dotted in re.findall(r"^\s*from ([\w.]+) import", path.read_text(), re.M):
+            candidate = dotted_file(dotted)
+            if (REPO / candidate).is_file() and candidate not in entries:
+                entries.append(candidate)
     paths = native_stage.sources(REPO, entries, adapter_tops=set(native_stage.ADAPTER_TOPS) - {"capi"})
     for p in paths:
         rel = p.relative_to(REPO)
@@ -344,9 +357,18 @@ def lines_of(paths):
     return total
 
 
+def newest_peaks():
+    """The newest peaks.tsv a split build wrote in this checkout (build/capi*/peaks.tsv, build/capi_split/*/peaks.tsv),
+    or "" (round 3: a measured peak decides; the module estimate is rough)."""
+    found = [p for pattern in ("build/capi*/peaks.tsv", "build/capi_split/*/peaks.tsv") for p in REPO.glob(pattern)]
+    return str(max(found, key=lambda p: p.stat().st_mtime)) if found else ""
+
+
 def read_peaks(path):
-    """unit -> measured peak GiB from a peaks.tsv a build wrote."""
+    """unit -> measured peak GiB from a peaks.tsv a build wrote (default: `newest_peaks`). A unit whose compile
+    failed keeps its peak as a LOWER BOUND (the row's rc is not 0)."""
     out = {}
+    path = path or newest_peaks()
     if path and Path(path).is_file():
         for line in Path(path).read_text().splitlines()[1:]:
             cols = line.split("\t")
@@ -375,7 +397,10 @@ def plan(m, tree, roots, peaks):
             shared_dirs[top] = shared_dirs.get(top, 0) + 1
         rows.append({
             "unit": name, "modules": len(mods), "lines": lines_of([tree / p for p in mods]),
-            "est_gib": round(est, 1), "measured_gib": peaks.get(name), "over_budget": est > float(m["budget_gib"]),
+            # a MEASURED peak decides; without one the module estimate is rough (memory follows what a root
+            # instantiates, not what it imports: round 3 measured 2-13 MiB a staged module)
+            "est_gib": round(est, 1), "measured_gib": peaks.get(name),
+            "over_budget": (peaks[name] if name in peaks else est) > float(m["budget_gib"]),
             "shared_with_front": len(mods & front) if name != "front" else None,
             "shared_with_units": len(mods & others), "own": len(own),
             "shared_dirs": sorted(shared_dirs.items(), key=lambda kv: -kv[1])[:10],
@@ -396,7 +421,10 @@ def print_plan(rows, seams, budget):
             r["unit"], r["modules"], r["lines"], r["est_gib"],
             "-" if r["measured_gib"] is None else "%.1f" % r["measured_gib"],
             "-" if r["shared_with_front"] is None else r["shared_with_front"], r["shared_with_units"], r["own"],
-            "  OVER %d GiB" % budget if r["over_budget"] else ""))
+            ("  OVER %d GiB" % budget if r["measured_gib"] is not None else "  OVER %d GiB? (rough estimate)" % budget)
+            if r["over_budget"] else ""))
+    print("est_GiB is ROUGH (modules x mib_per_module, tools/ops/capi_units.json mib_per_module_basis); meas_GiB is a "
+          "build's peaks.tsv (a failed compile's peak is a lower bound)")
     print("front: family code still reached (top directories outside core/ and capi/, modules): "
           + ", ".join("%s %d" % kv for kv in seams[:25]))
 

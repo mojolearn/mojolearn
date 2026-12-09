@@ -4,7 +4,7 @@ index 753df14b13..1131a1b6eb 100644
 +++ b/x_decomp/host.mojo
 @@ -37,6 +37,7 @@ from std.sys.compile import is_defined
  
- from decomposition.host.linalg_public import host_eigh, host_qr_r
+ from x_decomp.linalg_public import host_eigh, host_qr_r
  from checks.numerics import ftz
 +from checks.numerics import identical_mul_add
  from core.host_finite_scan import host_all_finite_f32

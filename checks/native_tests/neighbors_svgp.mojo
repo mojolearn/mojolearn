@@ -12,7 +12,7 @@ S = Kuu + Kuf Kuf^T / nv, alpha, the predictive mean and variance, the collapsed
 by tools/py2mojo_native_fixtures_b6.py; tolerances the original's: mean rtol = atol = 2e-3, variance rtol 5e-2,
 atol 5e-3, ELBO 1e-3 |elbo| + 0.05. The public attributes and dtypes stay in Python.
 """
-from core.neighbors_native_driver import XnDriver
+from neighbors.neighbors_native_driver import XnDriver
 from neighbors.svgp_run import SvgpFitRequest, SvgpQueryRequest, svgp_fit_run, svgp_query_run, SVGP_VARIANCE_LATENT
 from x_neighbors.native_descriptor_host import xn_native_v1
 from checks.native_tests.py2mojo_fixture_words import fixture_f64

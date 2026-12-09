@@ -54,7 +54,7 @@
           "doc": "Scale the projected columns to unit sample variance."
         },
         {
-          "name": "n_components", "type": "hook", "hook": "core/decomposition_schema.mojo pca_n_components_hook", "default": null, "pack": {"word": 1},
+          "name": "n_components", "type": "hook", "hook": "x_decomp/decomposition_schema.mojo pca_n_components_hook", "default": null, "pack": {"word": 1},
           "note": "FILE FIX pca_n_components (keep_word 2, fraction_word 3, fraction_text): the hook (C16, READER) packs None / an int / a float fraction / 'mle' into words 1 (the count), 2 (the keep mode), 3 (the fraction) as decomposition.json:56 did, and raises 'mojolearn PCA: a float n_components must be in (0, 1)' for a float outside (0, 1) and Python's int() text 'ValueError: invalid literal for int() with base 10: {repr}' for a str other than 'mle' (so the str kind text is empty here: 'mle' is a str the hook reads).",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit_data", "value": "int|float|str|None",

@@ -44,10 +44,10 @@ from std.memory import unsafe_memcpy
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_HOME_DEVICE, MEMBER_X_COO, MEMBER_OP_TRANSFORM, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_EXPORT_OWN, MEMBER_FIT_OPTIONS,
 )
-from core.spectral_native_api import (
+from spectral.spectral_native_api import (
     SpectralDriver, SpectralInput, SpectralEmbeddingRequest, SpectralEmbeddingOptions, SPECTRAL_DIFFMAP, SPECTRAL_DPT,
 )
-from core.spectral_preparation_api import (
+from spectral.spectral_preparation_api import (
     SpectralPreparationDriver, SpectralCOOCountRequest, SpectralCOOFillRequest, SpectralCOOStorage,
 )
 from core.family_cast_impl import family_min_f32

@@ -7,7 +7,7 @@ and 1e-3 score tolerance. Other cases are supplementary score-policy checks.
 """
 from std.math import abs, isfinite
 from core.native_descriptor_abi import NativeDescriptorCall
-from core.gp_native_api import (
+from gaussian_process.gp_native_api import (
     GPDriver,
     GPRFitRequest,
     GPRQueryRequest,
@@ -18,8 +18,8 @@ from core.gp_native_api import (
     GP_ROUTE_POINTER,
     GP_ROUTE_RESIDENT,
 )
-from core.gp_native_storage import GPKernelStorage
-from core.gp_native_score import GPRScoreValues, GPRScoreProgram, gpr_score_prepare, gp_r2_value
+from gaussian_process.gp_native_storage import GPKernelStorage
+from gaussian_process.gp_native_score import GPRScoreValues, GPRScoreProgram, gpr_score_prepare, gp_r2_value
 from checks.native_tests.gp_native_data import input_values, reference_values, GP_GUARD, GP_GUARD64
 from gaussian_process.gp_native_provider import gp_native_v1
 from gaussian_process.gp_native_host import GPHostKernels

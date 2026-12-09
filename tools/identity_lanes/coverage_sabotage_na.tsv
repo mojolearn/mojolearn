@@ -40,7 +40,7 @@ core/core_host_impl.mojo:nonzero_f64_count	returns a buffer size (the COO capaci
 core/cast_in.mojo:cast_w64_bits	integer words also carry the pandas indexer, so a step could index out of range
 core/cast_in.mojo:label_kind_of	no fault reaches a lane: every kind sorts the fixtures' non-negative labels alike
 core/label_encode.mojo:LABEL_KIND_U64	a comptime constant; no lane passes uint64 labels
-core/py2mojo_rows.mojo:rows_param_count	returns a parameter count (a size)
+glm/py2mojo_rows.mojo:rows_param_count	returns a parameter count (a size)
 dbscan/py2mojo_cluster_est_impl.mojo:dbscan_core_count	returns the core-row count that sizes the gather buffers
 dbscan/core_device_impl.mojo:dbscan_core_count	returns the core-row count that sizes the gather buffers
 training/byte_lm_session_ops.mojo:_FILE_CHUNK	a read chunk size (a capacity)
@@ -116,10 +116,10 @@ kernel_methods/estimator.mojo:_family_ctx	the family DeviceContext getter (a han
 svm/estimator.mojo:_family_ctx	the family DeviceContext getter (a handle), no value
 checks/kernel_matrix.mojo:column_name	the column's name string, no data value
 x_decomp/device.mojo:DevExec.vendor	the compiled vendor string, no data value
-core/msel_convert.mojo:msel_is_int	a dtype test on the caller's array, no data value
+model_selection/msel_convert.mojo:msel_is_int	a dtype test on the caller's array, no data value
 core/step_glue.mojo:step_glue_arm_from_env	reads an experiment arm name from the environment, no data value
 core/identity_trace.mojo:IdentityTrace.__init__	an empty trace record's construction, no value
-core/msel_host.mojo:MselHostStore.__init__	the host snapshot store's empty construction, no value
+model_selection/msel_host.mojo:MselHostStore.__init__	the host snapshot store's empty construction, no value
 core/device_store.mojo:DeviceStore.__init__	the resident store's empty construction, no value
 ensemble/forest_host_groves.mojo:HostGroveRegistry.__init__	the grove registry's empty construction, no value
 cluster/resident_centers.mojo:KMeansCentersRegistry.__init__	the resident-centers registry's empty construction, no value
@@ -157,10 +157,10 @@ core/step_glue.mojo:step_glue_arm_name	an experiment arm's name, no data value
 x_decomp/exec_trait.mojo:Exec.vendor	the compiled vendor string, no data value
 gemm/scoped_dispatch.mojo:*	fast tier only (Apple) GEMM dispatch probe; the verifier runs identical
 core/device_store.mojo:DeviceStore.free	frees a resident slot's buffer; no value leaves it
-core/msel_host.mojo:MselHostStore.alloc	allocates a host snapshot slot; no value leaves it
-core/msel_host.mojo:MselHostStore.free	frees a host snapshot slot; no value leaves it
-core/msel_device.mojo:MselStore.alloc	allocates a device snapshot slot; no value leaves it
-core/msel_device.mojo:MselStore.free	frees a device snapshot slot; no value leaves it
+model_selection/msel_host.mojo:MselHostStore.alloc	allocates a host snapshot slot; no value leaves it
+model_selection/msel_host.mojo:MselHostStore.free	frees a host snapshot slot; no value leaves it
+model_selection/msel_device.mojo:MselStore.alloc	allocates a device snapshot slot; no value leaves it
+model_selection/msel_device.mojo:MselStore.free	frees a device snapshot slot; no value leaves it
 transformer/transformer_binding_impl.mojo:CausalLMSession.release	a session's teardown (frees buffers); no value leaves it
 ensemble/forest_host_groves.mojo:HostGroveRegistry.release	frees a saved forest's groves; no value leaves it
 xtrees/dart_device.mojo:dart_open	opens the DART fit's scratch state; no value leaves it

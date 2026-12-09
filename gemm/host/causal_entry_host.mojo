@@ -7,7 +7,7 @@ The image's module init publishes the entry it already carries
 A repeated init publishes the same pointer.
 """
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from core.causal_lm_entry_table import CausalEntryKey, causal_table_publish, CAUSAL_TABLE_LINALG
+from transformer.causal_lm_entry_table import CausalEntryKey, causal_table_publish, CAUSAL_TABLE_LINALG
 from gemm.host.linalg_dispatch import LINALG_NATIVE_TABLE
 
 

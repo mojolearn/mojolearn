@@ -30,7 +30,7 @@ word 1 of the rows (device 1); in `_fit_tree_shards` pass `src_addr=0` to owners
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, check_cases_serial, CPU_COLUMN_BUILD, require
 from gbdt.gbdt_member import _has_nan
-from core.trees_public_inputs_run import trees_finite_f32
+from xtrees.trees_public_inputs_run import trees_finite_f32
 from max.gpu.host import DeviceContext
 from core.fold_x_device import FOLD_X_STORE, fold_x_word
 from gbdt.fold_x_scan import fold_x_first_nan

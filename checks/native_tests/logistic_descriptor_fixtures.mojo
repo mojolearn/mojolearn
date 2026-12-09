@@ -8,11 +8,11 @@ Every fixture, including nested calls, owns all of its request storage.
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_report
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
-from core.logistic_native_api import (
+from glm.logistic_native_api import (
     QnNativeDriver, QnFoldDriver, QnFitRequest, QnQueryRequest, QnFoldStore,
 )
 from core.device_route import DEVICE_CPU, DEVICE_GPU
-from core.logistic_route import LogisticRoute, logistic_route_admit, logistic_fit_run, logistic_query_run
+from glm.logistic_route import LogisticRoute, logistic_route_admit, logistic_fit_run, logistic_query_run
 from checks.native_tests.testsuite_cases import require as _require
 
 

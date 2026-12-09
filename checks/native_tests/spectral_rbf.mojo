@@ -12,7 +12,7 @@ from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, r
 from core.host_parallel import host_parallelize
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.spectral_affinity_plan import SpectralRBFRequest, SpectralRBFCells, spectral_rbf_affinity
+from spectral.spectral_affinity_plan import SpectralRBFRequest, SpectralRBFCells, spectral_rbf_affinity
 from x_decomp.descriptor_schema import XD_DEV_ALLOC, XD_DEV_FREE
 from checks.native_tests.spectral_native import source, source_unchanged, guarded, finite
 from checks.native_tests.spectral_dense import clear

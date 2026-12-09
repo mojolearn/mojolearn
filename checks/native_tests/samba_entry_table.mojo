@@ -20,7 +20,7 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.entry_table import entry_ref_call, entry_ref_same
-from core.samba_entry_table import (
+from training.samba_entry_table import (
     SambaEntryKey, samba_table_entry, samba_ref, SAMBA_TABLE_TRAINING, SAMBA_TABLE_NEURAL_HOST,
     SAMBA_PRIM_EMBEDDING_FORWARD, SAMBA_PRIM_RMS_NORM_FORWARD, SAMBA_PRIM_LINEAR_FORWARD,
     SAMBA_PRIM_CE_LOSS, SAMBA_PRIM_OPTIMIZER_STEP,

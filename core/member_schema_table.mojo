@@ -40,14 +40,14 @@ from core.member_schema_types import (
     SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_TEXT,
 )
 
-from core.gp_schema import gp_kernel_schema_finish, gp_schema_finish
-from core.linear_svm_schema import linear_svm_schema_finish
-from core.logistic_schema import logistic_schema_finish
-from core.sgd_schema import sgd_schema_finish
-from core.tree_schema import tree_schema_finish
+from gaussian_process.gp_schema import gp_kernel_schema_finish, gp_schema_finish
+from glm.linear_svm_schema import linear_svm_schema_finish
+from glm.logistic_schema import logistic_schema_finish
+from x_linear.sgd_schema import sgd_schema_finish
+from xtrees.tree_schema import tree_schema_finish
 from core.trees_dart_words import dart_schema_finish
-from core.xlinear_schema import xlinear_schema_finish
-from training.byte_lm_schema import byte_lm_config_finish
+from x_linear.xlinear_schema import xlinear_schema_finish
+from core.seam_lm_finish import seam_byte_lm_config_finish
 from core.member_schema_hooks import schema_hooks_dispatch
 
 comptime SCHEMA_ESTIMATOR_COUNT = 435
@@ -32712,7 +32712,7 @@ def schema_finish(code: Int, kind: Int, mut words: List[Float64]) raises:
         xlinear_schema_finish(kind, words)
         return
     if code == 9:
-        byte_lm_config_finish(kind, words)
+        seam_byte_lm_config_finish(kind, words)
         return
     raise Error("mojolearn core: no schema finish " + String(code))
 

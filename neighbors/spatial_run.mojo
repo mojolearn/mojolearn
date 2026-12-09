@@ -8,7 +8,7 @@ coordinates' address is admitted storage the boundary keeps alive through the ca
 scratch of this module (the room-then-exact pattern of neighbors/graph_fit_run.mojo `snn_run`). The graph is
 the x_neighbors image's `spatial_graph` operation (x_neighbors/spatial_par.mojo).
 """
-from core.neighbors_native_driver import XnDriver
+from neighbors.neighbors_native_driver import XnDriver
 from neighbors.xn_request_run import xn_request_run, xn_scratch_f32, xn_scratch_i32
 from neighbors.neighbors_graph_run import XnOpRequest, xn_i32_word
 from x_neighbors.spatial_par import (

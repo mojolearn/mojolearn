@@ -25,8 +25,8 @@ from core.shared_slot import SharedSlot
 from core.family_cast_impl import family_min_f32
 from core.host_finite_scan import host_all_finite_f32, host_all_finite_f64, host_finite_status
 from core.native_descriptor_abi import NativeDescriptorCall
-from core.neighbors_native_driver import XnDriver
-from core.neighbors_entry_table import (
+from neighbors.neighbors_native_driver import XnDriver
+from neighbors.neighbors_entry_table import (
     NbFold, nb_classify_call, nb_classify_resident_call, nb_regress_call, nb_regress_resident_call,
     nb_search_call, nb_search_resident_call, nb_rbc_search_call, nb_classify_neighbors_call,
     nb_regress_neighbors_call,

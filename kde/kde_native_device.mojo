@@ -2,10 +2,10 @@
 """KernelDensity typed device provider preserving resident and direct routes."""
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from checks.vendor import COMPILED_VENDOR
-from core.pca_native_api import pca_vendor_code
+from x_decomp.pca_native_api import pca_vendor_code
 from core.hostptr import f32_ptr, read_f32
-from core.kde_native_api import KDENativeKernels, KDEPrepareRequest, KDEQueryRequest, KDEResidentQuery, KDE_CAP_QUERY, KDE_CAP_RESIDENT
-from core.kde_native_api import KDE_CAP_DEV_STORE
+from kde.kde_native_api import KDENativeKernels, KDEPrepareRequest, KDEQueryRequest, KDEResidentQuery, KDE_CAP_QUERY, KDE_CAP_RESIDENT
+from kde.kde_native_api import KDE_CAP_DEV_STORE
 from glm.estimators_store import estimators_store_buffer
 from kde.estimator import kde_score_samples_host_ptr
 from kde.resident_fit import kde_fit_prepare, kde_fit_release, kde_score_samples_resident
@@ -96,7 +96,7 @@ struct KDEDeviceKernels(KDENativeKernels):
 
 
 from core.shared_slot import SharedSlot
-from core.kde_native_api import KDEProviderAPI
+from kde.kde_native_api import KDEProviderAPI
 
 comptime _KDE_DEVICE_NAME = "MojolearnKDEDeviceIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnKDEDeviceFastV1"
 comptime KDE_DEVICE_API = SharedSlot[KDEProviderAPI[KDEDeviceKernels], _KDE_DEVICE_NAME]

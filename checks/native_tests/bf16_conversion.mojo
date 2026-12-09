@@ -13,7 +13,7 @@ from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, r
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from core.hostptr import f32_ptr, u16_ptr
-from decomposition.linalg_host_impl import to_bf16_host_run, from_bf16_host_run
+from x_decomp.linalg_host_impl import to_bf16_host_run, from_bf16_host_run
 from max.gpu.host import DeviceContext
 from gemm.checks.gemm_lowbit import bf16_narrow, bf16_widen
 from std.sys.compile import is_defined

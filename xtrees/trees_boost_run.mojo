@@ -14,7 +14,7 @@ from core.entry_table import EntryRef
 from core.host_parallel import host_parallelize
 from xtrees.glue_calls import xt_apply, xt_leaf_numbering, xt_onehot_leaves, xt_uniform
 from xtrees.trees_forest_run import trees_refuse, ForestFit, forest_fit_core
-from core.forest_config_run import ForestConfig, forest_request, forest_target_need, FOREST_TARGET_ANY
+from ensemble.forest_config_run import ForestConfig, forest_request, forest_target_need, FOREST_TARGET_ANY
 
 comptime BOOST_DART_VALUES_CAP = 1 << 26
 

@@ -28,9 +28,9 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases_serial, require
 from core.entry_table import entry_ref_unresolved
 from core.fit_loop_clock import FitLoop
-from core.forest_fit_request import fit_loop_put
+from ensemble.forest_fit_request import fit_loop_put
 from core.device_plan import device_plan_current
-from core.forest_config_run import forest_request
+from ensemble.forest_config_run import forest_request
 from xtrees.trees_forest_run import ForestFit
 from ensemble.instruments import StageTimes
 from ensemble.mojolearn_rf_run import _rf_classifier_fit_forest, _rf_regressor_fit_forest

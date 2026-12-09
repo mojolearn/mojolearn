@@ -95,7 +95,7 @@ from checks.numerics import (
     identical_pow,
     identical_pow64,
 )
-from core.knn_host_predict import KNN_HOST_METRIC_FROM_IS_SQRT, host_knn_search
+from neighbors.knn_host_predict import KNN_HOST_METRIC_FROM_IS_SQRT, host_knn_search
 from spectral.impl.sparse.coo import CooGraph
 from umap.curve import fit_umap_curve
 from umap.graph import canonicalize_self_neighbors
@@ -104,7 +104,7 @@ from umap.graph_out import (
     UmapFitOut, umap_graph_capacity, umap_publish_graph, umap_publish_curve, umap_publish_init_notice, umap_strip_row,
     umap_self_first_row,
 )
-from x_ann.host.knn_graph_host import ivf_graph_host
+from x_ann.seam_graph import seam_ivf_graph_host  # one whole graph build through the nbr stack's entry
 from x_ann.host.ann_host_cells import ann_span, ann_task_count, ann_tasks
 from x_ann.knn_graph_plan import knn_graph_plan, KG_METHOD_IVF
 from umap.sparse_graph_cells import SparseFuzzySimplicialGraph
@@ -235,7 +235,7 @@ def host_umap_ivf_self_knn(
     var xp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(x_rowmajor.unsafe_ptr()))
     var sdp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(nn_d.unsafe_ptr()))
     var sip = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=Int(nn_i.unsafe_ptr()))
-    if not ivf_graph_host(xp, n, d, kk, plan.n_lists, plan.n_probes, plan.seed_off, sdp, sip):
+    if not seam_ivf_graph_host(xp, n, d, kk, plan.n_lists, plan.n_probes, plan.seed_off, sdp, sip):
         _ = len(x_rowmajor)
         _ = len(nn_d)
         _ = len(nn_i)

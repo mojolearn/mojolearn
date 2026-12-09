@@ -9,7 +9,7 @@
       "doc": "Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.",
       "signature": ["dataset", "queries", "candidates", "k", "numeric_mode", "metric", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.graph.functions.v1", "operation": 12, "host": "core/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
+      "entry": {"table": "mojolearn.graph.functions.v1", "operation": 12, "host": "x_neighbors/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
       "dims": {"n": {"int": 1}, "d": {"int": 2}, "m": {"int": 3}, "c": {"int": 4}, "k0": {"int": 5}, "k": null},
       "dim_params": {"k": {"int": 6}},
       "mismatch_text": "mojolearn refine: queries have {got} features, the dataset has {expected}",
@@ -36,7 +36,7 @@
       "doc": "The k-nearest-neighbor graph of every row (the row itself excluded), exact or by the IVF approximation.",
       "signature": ["X", "n_neighbors", "*", "method", "n_lists", "n_probes", "random_state", "metric", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.graph.functions.v1", "operation": 13, "host": "core/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
+      "entry": {"table": "mojolearn.graph.functions.v1", "operation": 13, "host": "x_neighbors/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
       "dims": {"n": {"int": 1}, "d": {"int": 2}, "k": null},
       "dim_params": {"k": {"int": 3}},
       "arrays": [
@@ -64,7 +64,7 @@
       "doc": "The k-nearest-neighbor distances and the UMAP connectivities of every row in one call (Scanpy's pp.neighbors graphs).",
       "signature": ["X", "n_neighbors", "*", "method", "n_lists", "n_probes", "random_state", "set_op_mix_ratio", "local_connectivity", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.graph.functions.v1", "operation": 14, "host": "core/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
+      "entry": {"table": "mojolearn.graph.functions.v1", "operation": 14, "host": "x_neighbors/graph_fn_entry.mojo graph_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 8},
       "dims": {"n": {"int": 1}, "d": {"int": 2}},
       "entry_result": true,
       "arrays": [

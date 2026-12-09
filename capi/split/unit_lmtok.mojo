@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE TOKENIZER UNIT of the split C library (lane split-build round 3, 2026-12-08: the language unit, measured 14.5 GiB,
+split by rows file; core/split_unit.mojo): LmTokenizer (lm1) and the lm_corpus function table, and the front's
+tokenizer adoption seam (core/seam_lm_tok.mojo). core/member_route_resolve.mojo's and core/function_route_rows.mojo's
+statements for them. Exports `mjunit_lmtok_v1` only."""
+from core.native_descriptor_abi import NativeDescriptorError
+from core.member_families import member_family_name
+from core.split_unit import (
+    SPLIT_OP_HELLO, SPLIT_OP_REFUSAL, SPLIT_OP_ROUTE, SPLIT_OP_NEW_KIND, SPLIT_OP_WORDS, SPLIT_OP_FN_ROUTE, SPLIT_OP_SEAM,
+    SEAM_TOK_STATE_MINT, split_int, split_unit_hello, split_put_text, split_put_plan,
+    split_put_result, split_unit_fail, split_with_kind, split_table_at, split_not_here,
+)
+from core.split_unit_map import SPLIT_UNIT_LMTOK
+from core.split_unit import SPLIT_OP_VERIFY
+from core.verify_table_lmtok import verify_lmtok_answer
+from core.split_unit import SEAM_SCHEMA_HOOK
+from core.split_hooks_lmtok import split_hooks_answer  # generated into the split stage by tools/ops/capi_split.py
+from core.split_unit_fn import split_put_function_route
+from tokenizer.member_route_rows_lm1 import lm1_route_serves, lm1_route, lm1_route_refusal
+from tokenizer.function_rows_lm1 import fn_lm1_route_serves, fn_lm1_route
+from tokenizer.corpus_entry import tok_state_mint
+
+
+def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    if operation == SPLIT_OP_VERIFY:
+        verify_lmtok_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_lmtok.mojo)
+        return
+    if operation == SPLIT_OP_HELLO:
+        split_unit_hello(SPLIT_UNIT_LMTOK, aa, na)
+    elif operation == SPLIT_OP_FN_ROUTE:
+        var table = split_table_at(split_int(aa, na, 0))
+        if not fn_lm1_route_serves(table[]):
+            raise split_not_here("lmtok", "the function entry table '" + table[] + "'")
+        split_put_function_route(split_int(aa, na, 1), fn_lm1_route(table[]))
+        split_put_result(result, 1)
+    elif operation == SPLIT_OP_SEAM:
+        if split_int(pp, np, 0) == SEAM_SCHEMA_HOOK:
+            split_hooks_answer(aa, na, pp, np)  # this unit's param hooks (generated: core/split_hooks_lmtok.mojo)
+            return
+        if split_int(pp, np, 0) != SEAM_TOK_STATE_MINT:
+            raise split_not_here("lmtok", "seam " + String(split_int(pp, np, 0)))
+        split_put_result(result, tok_state_mint(split_int(pp, np, 1), split_int(pp, np, 2)))
+    elif operation == SPLIT_OP_NEW_KIND:
+        split_put_result(result, -1)
+    elif operation == SPLIT_OP_WORDS:
+        pass
+    else:
+        var family = split_int(pp, np, 0)
+        if not lm1_route_serves(family):
+            raise split_not_here("lmtok", "the " + member_family_name(family) + " member family")
+        if operation == SPLIT_OP_REFUSAL:
+            split_put_text(split_int(aa, na, 0), lm1_route_refusal(family, split_int(pp, np, 2), split_int(pp, np, 3),
+                split_int(pp, np, 4)))
+        elif operation == SPLIT_OP_ROUTE:
+            split_put_plan(split_int(aa, na, 0), split_with_kind(lm1_route(family, split_int(pp, np, 2),
+                split_int(pp, np, 3), split_int(pp, np, 4)), split_int(pp, np, 1)))
+        else:
+            raise split_not_here("lmtok", "operation " + String(operation))
+
+
+@export
+def mjunit_lmtok_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,
+                    context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    try:
+        _answer(operation, aa, na, pp, np, result)
+        return 0
+    except problem:
+        return split_unit_fail(problem, context, sink)

@@ -23,7 +23,7 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef
-from core.neighbors_member import neighbors_member_v2
+from neighbors.neighbors_member import neighbors_member_v2
 from core.member_abi import (
     MemberCall, MemberMatrix, MemberPlan, MemberRef, member_call, member_kind_capabilities,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_EXPORT, MEMBER_BLOCK_FAMILY, MEMBER_F32, MEMBER_I32, MEMBER_GIL_FREE,

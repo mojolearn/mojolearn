@@ -1,7 +1,7 @@
-diff --git a/core/core_verify.mojo b/core/core_verify.mojo
---- a/core/core_verify.mojo
-+++ b/core/core_verify.mojo
-@@ -955,7 +955,7 @@
+diff --git a/core/verify_run.mojo b/core/verify_run.mojo
+--- a/core/verify_run.mojo
++++ b/core/verify_run.mojo
+@@ -1248,7 +1248,7 @@
              if k < 0 or k >= len(done.made):
                  raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c) + " made "
                      + String(len(done.made)) + " states, not a state " + String(k))

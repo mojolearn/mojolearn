@@ -9,16 +9,16 @@ Python import. Each case is a scalar decision over a handful of words; the
 cases run in one pass (nothing numerical to split)."""
 from std.testing import TestSuite
 from core.entry_table import entry_ref_unresolved
-from core.forest_fit_request import (
+from ensemble.forest_fit_request import (
     XF_CAP_ORDERED_RESIDENT, XF_CAP_FUSED_LABELS, XF_CAP_RESIDENT_LABELS, XF_CAP_STRICT,
 )
 from xtrees.trees_forest_run import ForestFit
-from core.forest_config_run import (
+from ensemble.forest_config_run import (
     ForestConfig, ForestFeatures, forest_features_fraction, forest_request, forest_target_need, forest_target_check,
     FOREST_FEATURES_SQRT, FOREST_FEATURES_COUNT, FOREST_FEATURES_FRACTION, FOREST_FEATURES_REFUSED,
     FOREST_TARGET_ANY, FOREST_TARGET_POISSON, FOREST_TARGET_POSITIVE,
 )
-from core.forest_predict_run import (
+from ensemble.forest_predict_run import (
     ForestState, FOREST_ROUTE_SEQUENTIAL, FOREST_ROUTE_STRICT, FOREST_ROUTE_RESIDENT, forest_route,
     forest_labels_route, forest_shape_check,
 )

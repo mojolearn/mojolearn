@@ -46,7 +46,7 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
-from core.neighbors_entry_table import NB_OP_RADIUS_CLASSIFY, NB_OP_RADIUS_REGRESS, NB_RADIUS_CLASSIFY_FIXED
+from neighbors.neighbors_entry_table import NB_OP_RADIUS_CLASSIFY, NB_OP_RADIUS_REGRESS, NB_RADIUS_CLASSIFY_FIXED
 
 comptime _I32P = MutPointer[Int32, MutAnyOrigin]
 comptime _I64P = MutPointer[Int64, MutAnyOrigin]

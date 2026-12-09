@@ -86,7 +86,7 @@ from checks.numerics import (
     identical_sqrt,
 )
 from cluster.host.kmeans_oracle import METRIC_L2_EXPANDED, host_kmeans_predict
-from core.knn_host_predict import KNN_HOST_METRIC_FROM_IS_SQRT, host_knn_search
+from neighbors.knn_host_predict import KNN_HOST_METRIC_FROM_IS_SQRT, host_knn_search
 
 
 comptime SPECTRAL_PREDICT_HOST_SABOTAGE = (

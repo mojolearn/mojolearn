@@ -13,7 +13,7 @@
       "signature": ["batch", "length", "d_model", "n_heads", "n_kv", "head_dim", "intermediate", "n_layers", "vocab_size", "chunked_lm_head_v2"],
       "words": 11,
       "fixed": {"0": 2.0},
-      "finish": "training/byte_lm_schema.mojo byte_lm_config_finish",
+      "finish": "core/seam_lm_finish.mojo seam_byte_lm_config_finish",
       "conformance_verify": {"construct": {"batch": 1, "length": 4, "d_model": 4, "n_heads": 2, "n_kv": 1, "head_dim": 2, "intermediate": 4, "n_layers": 1, "vocab_size": 8}, "fit": false, "call": {"method": "parameter_registry", "input": "none"}, "note": "lane LM2: the specification's one call: its registry (names, offsets, sizes, shapes) of a light shape (168 parameters)."},
       "params": [
         {"name": "batch", "type": "number", "default": 2, "pack": {"word": 1},

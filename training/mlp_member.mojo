@@ -125,7 +125,7 @@ from std.sys.info import size_of
 from std.memory import unsafe_memcpy
 from core.seed_none import seed_of_none, SEED_NONE_MODEL
 from core.device_route import DeviceRoute
-from core.metrics_entry_table import MR_R2, MR_R2_WEIGHTED
+from metrics.metrics_entry_table import MR_R2, MR_R2_WEIGHTED
 from core.native_descriptor_call import native_descriptor_call
 from core.member_abi import (
     MEMBER_GIL_DOOR,

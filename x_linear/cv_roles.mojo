@@ -19,7 +19,7 @@ per row (`fid[i]`, the float32 words after the targets):
 
 A split < 0 is the refit: every row trains.
 """
-from x_linear.ops import FP, ld
+from x_decomp.ops import FP, ld
 
 comptime CV_NEITHER = 0
 comptime CV_TRAIN = 1

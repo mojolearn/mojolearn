@@ -57,40 +57,23 @@ from core.member_families import (
     MEMBER_FAMILY_FORECAST_SEQ, MEMBER_FAMILY_SPLIT, MEMBER_FAMILY_COPULA, MEMBER_FAMILY_GRAPH, MEMBER_FAMILY_ENSEMBLE,
 )
 from core.admitted_f32_plan import admitted_empty_refuse
-from x_neighbors.graph_member import graph_member_admit_shape
 # THE ADMISSION BY FAMILY AND KIND (lane SCHEMA-READER, docs/plans/SCHEMA_READER_SPEC.md C30): each family's own
 # admission functions, written by its lane (fam1-*) and called here in the order the spec's dispatch table gives.
-from core.linear_models_admit import linear_models_host_admit, linear_models_host_admit_weights
-from core.kernel_family_admit import kernel_family_host_admit, kernel_family_host_admit_x, kernel_family_admit_weights
-from core.classify_xprep_admit import xprep_classify_admit_x, xprep_classify_host_admit, naive_bayes_admit_weights
-from core.trees_member_admit import trees_member_admit, trees_member_admit_targets, trees_member_admit_weights
-from core.decomp_families_host_admit import (
-    pls_host_admit, decomposition_host_admit, xdecomp_host_admit, tsne_host_after_fit_xy, cholesky_host_admit,
-    manifold_ignored_y,
-    decomp_families_host_shape, XDECOMP_HOST_KIND_DL, XDECOMP_HOST_KIND_ENVELOPE, XDECOMP_HOST_KIND_ALS,
+# Lane split-seams-b (2026-12-08): THE SHARED SURFACE IMPORTS NO FAMILY CODE. Each family's branch that called its
+# family's functions moved unchanged into core/member_admit_<unit>.mojo and is asked through core/seam_admit.mojo
+# (inlined direct calls in the single library; the family's unit in a split build), only for the families whose old
+# branch called family code: the same compare here decides, once per public call. The family words this surface
+# reads (kind numbers, a capability bit, a refusal text, a layout size) are core/member_admit_words.mojo's.
+from core.seam_admit import (
+    seam_admit_shape, seam_admit_value, seam_admit_settings, seam_admit_after_xy, seam_admit_weights,
+    seam_x_deferred, seam_host_shape,
 )
-from core.prep_admit import prep_host_admit_x, prep_host_admit_data
-from x_cluster.xcluster_admit import xcluster_check_finite
-from core.kmeans_variants_api import VARIANTS_CAP_DEVSCAN
-from core.member_host_shape_fam2g import fam2g_host_shape_serves, fam2g_host_shape
-from hdbscan.hdbscan_admit import hdbscan_fit_rows, hdbscan_fit_finite, hdbscan_fit_y
-from spectral.spectral_admit import spectral_check_matrix_square
-from x_neighbors.xneighbors_admit import ocsvm_check_precomputed, ocsvm_check_weights
-from neighbors.neighbors_knn_run import knn_check_y_rows, knn_labels_finite
-from core.member_abi import MEMBER_IGNORES_Y
-from sequence.xseq_steps import xseq_run_as_f32_check  # lane split-build round 2: moved there unchanged (model-free)
-
-#: core/schema/xneighbors.json OneClassSVM's kind (the precomputed kernel and the weights rows of spec C30)
-comptime XNEIGHBORS_HOST_KIND_OCSVM = 2
-comptime XNEIGHBORS_HOST_KIND_PCS = 4  # PolynomialCountSketch (core/schema/xneighbors.json kind 4)
-from core.forest_member_run import FM_HEAD
+from core.member_admit_words import (
+    TREES_IFOREST_NONFINITE, VARIANTS_CAP_DEVSCAN, FM_HEAD, XNEIGHBORS_HOST_KIND_OCSVM, XNEIGHBORS_HOST_KIND_PCS,
+    member_value_error_finite, fam2g_host_shape_serves,
+)
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_COLUMN_HOST
 from core.admitted_refusals import admitted_entry_nonfinite
-from core.forest_calls import xf_caps
-from core.forest_fit_request import XF_CAP_DEVICE_SCAN
-from core.forest_predict_run import forest_route, FOREST_ROUTE_RESIDENT
-from core.iforest_entry import if_entry_caps, IF_CAP_DEVICE_SCAN
-from core.trees_member_admit import TREES_IFOREST_NONFINITE
 from core.device_plan import device_plan_current, device_plan_size
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -107,8 +90,9 @@ comptime MEMBER_HOST_DEPTH_UNLIMITED = 2147483647
 def _value_error_finite(est: String, name: String) -> String:
     """scikit-learn's non-finite refusal WITH its Python exception class (decision (n), audit-a3-cpp SN1: "ValueError:
     Input X contains NaN or infinity (<est>)."): the C path's words. The shared text (core/admitted_refusals.mojo
-    `admitted_finite_wording`) stays as the Python doors compare it; their boundary adds the class. Refusal path only."""
-    return "ValueError: " + admitted_finite_wording(est, name)
+    `admitted_finite_wording`) stays as the Python doors compare it; their boundary adds the class. Refusal path only.
+    (lane split-seams-b: the body is core/member_admit_words.mojo's, which the family admission modules give too)"""
+    return member_value_error_finite(est, name)
 
 
 def member_host_estimator(family: Int, kind_mask: Int) -> String:
@@ -157,7 +141,8 @@ def member_host_x_deferred(plan: MemberPlan, operation: Int) raises -> Bool:
     if plan.family == MEMBER_FAMILY_LINEAR:
         return operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT
     if plan.family == MEMBER_FAMILY_ISOLATION_FOREST:
-        return (if_entry_caps(plan.route.entry) & IF_CAP_DEVICE_SCAN) != 0
+        # the iforest entry's IF_CAP_DEVICE_SCAN (core/member_admit_trees.mojo `trees_x_deferred`, the trees unit's)
+        return seam_x_deferred(plan, operation)
     if plan.family == MEMBER_FAMILY_XCLUSTER:
         # lane PASS2-WIRE (brief step 6): MiniBatchKMeans' fit (kind 0) on an image whose variants entry scans X on the
         # device (VARIANTS_CAP_DEVSCAN in the route's flags, the entry's capability word): the Python door then
@@ -168,13 +153,12 @@ def member_host_x_deferred(plan: MemberPlan, operation: Int) raises -> Bool:
                 and (plan.route.flags & VARIANTS_CAP_DEVSCAN) != 0)
     if (plan.family == MEMBER_FAMILY_FOREST or plan.family == MEMBER_FAMILY_TREE
             or plan.family == MEMBER_FAMILY_EXTRA_TREES):
-        var caps = xf_caps(plan.route.entry)
-        if operation == MEMBER_OP_FIT:
-            return (caps & XF_CAP_DEVICE_SCAN) != 0
-        if operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA or operation == MEMBER_OP_SCORE:
-            # resident whichever engine the state holds (the sequential engine is resident only on an image
-            # with the ordered snapshot; parallel groves always)
-            return forest_route(False, caps) == FOREST_ROUTE_RESIDENT
+        # the forest entry's caps: the fit's XF_CAP_DEVICE_SCAN, a predict / predict_proba / score on the resident
+        # route (core/member_admit_trees.mojo `trees_x_deferred`, the trees unit's; the operations it reads are
+        # tested here first so no other operation asks)
+        if (operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA
+                or operation == MEMBER_OP_SCORE):
+            return seam_x_deferred(plan, operation)
     return False
 
 
@@ -303,11 +287,6 @@ def member_host_admit_shape(family: Int, kind: Int, operation: Int, x: MemberMat
         # a splitter reads X's row count only (lane N-SPLIT R1-1); a copula refuses an empty u / data in the door's words
         # (lane N-RAND R1-1, mcrisk/copula_admit.mojo); a forecaster's fit has no X
         return
-    if family == MEMBER_FAMILY_GRAPH and kind >= 0:
-        # x_neighbors/graph_member.mojo: the door's graph admission (empty X in admit_family's words, square), before
-        # FIT_X (audit-p3-n-graph SHARED NEED 2)
-        graph_member_admit_shape(kind, x)
-        return
     if family == MEMBER_FAMILY_HDBSCAN and operation != MEMBER_OP_FIT:
         return  # the member refuses empty points after its fitted checks, in the door's words (audit-p3-m-hdb B)
     if family == MEMBER_FAMILY_ENSEMBLE and kind == 14 and (x.rows <= 0 or x.cols <= 0):
@@ -316,30 +295,20 @@ def member_host_admit_shape(family: Int, kind: Int, operation: Int, x: MemberMat
         var r = x.rows if x.rows > 0 else 0
         var c = x.cols if x.cols > 0 else 0
         admitted_empty_refuse("X", "(" + String(r) + ", " + String(c) + ")", r != 0)
-    if family == MEMBER_FAMILY_NAIVE_BAYES or family == MEMBER_FAMILY_DISCRIMINANT:
-        xprep_classify_admit_x(x)
-        return
-    if family == MEMBER_FAMILY_XDECOMP and _xdecomp_kit(kind):
-        xdecomp_host_admit(kind, operation, x, est)
-        return
-    if family == MEMBER_FAMILY_SCALER or family == MEMBER_FAMILY_PREP or family == MEMBER_FAMILY_SELECT:
-        # the shape part of prep_host_admit_x (its y and finite parts are the value part's call of the same body)
-        prep_host_admit_x(family, kind, -1, x, MemberMatrix(), est)
-        return
-    if family == MEMBER_FAMILY_MLP or family == MEMBER_FAMILY_SEQUENCE or family == MEMBER_FAMILY_CNN:
-        var shape: List[Int] = [x.rows if x.rows > 0 else 0, x.cols if x.cols > 0 else 0]
-        if x.steps > 0 and x.cols > 0 and x.cols % x.steps == 0:
-            # a rank-3 X (ABI 8's step count, lane PASS2-WIRE): the door's (n, T, F) shape in its words
-            shape = [x.rows if x.rows > 0 else 0, x.steps, x.cols // x.steps]
-        xseq_run_as_f32_check(shape, 0, "X")
-        return
+    # the families' own rules (lane split-seams-b: moved unchanged to core/member_admit_<unit>.mojo, asked through
+    # core/seam_admit.mojo): a Graph made by name (stats: x_neighbors/graph_member.mojo, the door's graph admission
+    # before FIT_X, audit-p3-n-graph SHARED NEED 2); NaiveBayes / Discriminant `xprep_classify_admit_x` (kernel); the
+    # XDecomp kit kinds (decomposition; another XDecomp kind answers False: the generic test below); the scalers
+    # (linear), Prep / Select (prepsel) the shape part of prep_host_admit_x; Mlp / Sequence / Cnn
+    # `xseq_run_as_f32_check` (nnmodels)
+    if ((family == MEMBER_FAMILY_GRAPH and kind >= 0) or family == MEMBER_FAMILY_NAIVE_BAYES
+            or family == MEMBER_FAMILY_DISCRIMINANT or family == MEMBER_FAMILY_XDECOMP
+            or family == MEMBER_FAMILY_SCALER or family == MEMBER_FAMILY_PREP or family == MEMBER_FAMILY_SELECT
+            or family == MEMBER_FAMILY_MLP or family == MEMBER_FAMILY_SEQUENCE or family == MEMBER_FAMILY_CNN):
+        if seam_admit_shape(family, kind, operation, x, est):
+            return
     if x.rows <= 0 or x.cols <= 0:
         admitted_rows_shape(x.rows if x.rows > 0 else 0, x.cols if x.cols > 0 else 0, est)
-
-
-def _xdecomp_kit(kind: Int) -> Bool:
-    """The XDecomp kinds whose door admits X through the typed kit (its own empty words: kinds 9-14 and 20)."""
-    return (kind >= XDECOMP_HOST_KIND_DL and kind <= XDECOMP_HOST_KIND_ENVELOPE) or kind == XDECOMP_HOST_KIND_ALS
 
 
 def member_host_admit(family: Int, kind: Int, kind_mask: Int, operation: Int, x: MemberMatrix, y: MemberMatrix,
@@ -383,52 +352,38 @@ def member_host_admit(family: Int, kind: Int, kind_mask: Int, operation: Int, x:
         if weights.given():
             member_host_admit_weights(family, kind, weights, x.rows)
         return
+    # lane split-seams-b: every branch below that called family code moved unchanged into
+    # core/member_admit_<unit>.mojo (asked through core/seam_admit.mojo); the tests that decided whether the old branch
+    # did anything stay here, so a call the old code answered with nothing still makes no seam call
     if (family == MEMBER_FAMILY_LOGISTIC or family == MEMBER_FAMILY_XLINEAR or family == MEMBER_FAMILY_SGD
             or family == MEMBER_FAMILY_CD or family == MEMBER_FAMILY_LINEAR_SVM):
-        linear_models_host_admit(family, kind, operation == MEMBER_OP_FIT, y)
+        seam_admit_value(family, kind, kind_mask, operation, x, y, weights, classes, est, x_deferred)  # linear
         return
     if family == MEMBER_FAMILY_KERNEL_SVM or family == MEMBER_FAMILY_KERNEL_RIDGE:
         # a KernelSvm query with X deferred (`member_host_x_deferred_kernel_svm`: the GPU entry tests X) has nothing
         # else here: its value part is X's host scan
         if not (family == MEMBER_FAMILY_KERNEL_SVM and operation != MEMBER_OP_FIT and x_deferred):
-            # `x_deferred` passed on: a fingerprint fit (audit-p3-m-svm SN2') skips X's float32 scan; a KernelSvm FIT is
-            # never deferred otherwise (`member_host_x_deferred` answers False for it)
-            kernel_family_host_admit_x(family, kind, operation, x, y, classes, est, x_deferred)
+            seam_admit_value(family, kind, kind_mask, operation, x, y, weights, classes, est, x_deferred)  # kernel
         return
     if family == MEMBER_FAMILY_NAIVE_BAYES or family == MEMBER_FAMILY_DISCRIMINANT:
-        xprep_classify_host_admit(family, kind, operation, x, y, classes, est)
+        seam_admit_value(family, kind, kind_mask, operation, x, y, weights, classes, est, x_deferred)  # kernel
         return
     if family == MEMBER_FAMILY_DART or family == MEMBER_FAMILY_ISOLATION_FOREST:
         # IsolationForest with X deferred (`member_host_x_deferred`: a GPU image's device scan) has nothing else
         # here: trees_member_admit's IsolationForest part is X's host scan (lane afam2-c)
         if not (family == MEMBER_FAMILY_ISOLATION_FOREST and x_deferred):
-            trees_member_admit(family, kind_mask, operation, x, y, classes, est)
+            seam_admit_value(family, kind, kind_mask, operation, x, y, weights, classes, est, x_deferred)  # trees
         if family == MEMBER_FAMILY_ISOLATION_FOREST and operation == MEMBER_OP_FIT:
             member_host_iforest_one_device()
         return
-    if family == MEMBER_FAMILY_PLS:
-        pls_host_admit(operation, x, y, est)
-        return
-    if family == MEMBER_FAMILY_XDECOMP:
-        if not _xdecomp_kit(kind):
-            xdecomp_host_admit(kind, operation, x, est)
-        # Isomap / LLE / MDS / ClassicalMDS: the ignored y's checks right after X (old-python-core r2 F14)
-        manifold_ignored_y(kind, family, operation, x.rows, y, est)
-        return
-    # Tsne (42): the ignored y's checks right after X (old-python-core r2 F14, the old pack's order); its sample floor
-    # is made after the FIT_XY stage (`member_host_admit_after_xy`, afam1-e2 A12)
-    if family == MEMBER_FAMILY_TSNE:
-        manifold_ignored_y(kind, family, operation, x.rows, y, est)
+    if family == MEMBER_FAMILY_PLS or family == MEMBER_FAMILY_XDECOMP or family == MEMBER_FAMILY_TSNE:
+        # PLS; XDecomp (its non-kit kinds' X, then the ignored y's checks); Tsne's ignored y (decomposition)
+        seam_admit_value(family, kind, kind_mask, operation, x, y, weights, classes, est, x_deferred)
         return
     if family == MEMBER_FAMILY_HDBSCAN:
-        # the fit's non-finite X refusal where the Python door makes it: first, before the FIT_XY / FIT_DATA stages
-        # and the row floor, and its y's (audit-p3-m-hdb SHARED NEED A: the lane's body, hdbscan/hdbscan_admit.mojo, in
-        # place of the inline copy W1C-CORE held until it merged: one body, the door's `classical_check_x` words)
+        # the fit's finite X and its y, where the Python door makes them (cluster); nothing at another operation
         if operation == MEMBER_OP_FIT:
-            if x.dense_host(MEMBER_F32) and not x_deferred:
-                hdbscan_fit_finite(x.data, x.rows, x.cols, est)
-            if y.given():
-                hdbscan_fit_y(x.rows, y.rows, y.cols, y.data if y.dense_host(MEMBER_F32) else 0)
+            seam_admit_value(family, kind, kind_mask, operation, x, y, weights, classes, est, x_deferred)
         return
     if family == MEMBER_FAMILY_ENSEMBLE and kind == 14:
         # RFE (audit-p3-e1d SHARED NEED 2, the lane's finite part): the door's `cls_x2d` -> admit_x finite words
@@ -438,30 +393,23 @@ def member_host_admit(family: Int, kind: Int, kind_mask: Int, operation: Int, x:
         return
     if family == MEMBER_FAMILY_XCLUSTER:
         if x.dense_host(MEMBER_F32):
-            # `x_deferred`: MiniBatchKMeans' device scan (`member_host_x_deferred`), the door's `tested`
-            xcluster_check_finite("X", x.data, x.rows * x.cols, x_deferred)
+            seam_admit_value(family, kind, kind_mask, operation, x, y, weights, classes, est, x_deferred)  # cluster
         return
     if family == MEMBER_FAMILY_SCALER or family == MEMBER_FAMILY_PREP or family == MEMBER_FAMILY_SELECT:
-        # the y and finite parts of the X admission (its shape part ran in member_host_admit_shape, the same body)
-        prep_host_admit_x(family, kind, operation, x, y, est)
+        # the y and finite parts of the X admission (its shape part ran in member_host_admit_shape, the same body):
+        # the scalers (linear), Prep / Select (prepsel)
+        seam_admit_value(family, kind, kind_mask, operation, x, y, weights, classes, est, x_deferred)
         return
     if family == MEMBER_FAMILY_NEIGHBORS:
+        # y's rows and a regressor's finite y at a fit with y (cluster)
         if operation == MEMBER_OP_FIT and y.given():
-            knn_check_y_rows(y.rows, x.rows)
-            # a regressor's y, finite (old bindings/radius_public_lifecycle_pyapi_door.mojo:101 / :270,
-            # RadiusNeighborsRegressor; KNeighborsRegressor shares the branch): one parallel host scan per fit. A
-            # classifier's labels are refused by core/member_labels.mojo; a kind that ignores y is not tested
-            if ((kind_mask & (MEMBER_CAN_CLASSIFIER | MEMBER_IGNORES_Y)) == 0 and y.dense_host(MEMBER_F32)
-                    and not knn_labels_finite(y.data, y.rows * y.cols, False)):
-                raise Error(_value_error_finite(est, "y"))
+            seam_admit_value(family, kind, kind_mask, operation, x, y, weights, classes, est, x_deferred)
         return
     if family == MEMBER_FAMILY_XNEIGHBORS and kind == XNEIGHBORS_HOST_KIND_PCS:
-        # PolynomialCountSketch's X, finite at fit, fit_transform and transform (old
-        # bindings/pcs_public_lifecycle_pyapi_unpack.mojo:94-126, every dtype: NaN / inf survive the adapter's float32
-        # cast): one parallel host scan per call; every other XNEIGHBORS kind pays one compare
-        if ((operation == MEMBER_OP_FIT or operation == MEMBER_OP_TRANSFORM) and x.dense_host(MEMBER_F32)
-                and not host_all_finite_f32(_F32P(unsafe_from_address=x.data), x.rows * x.cols)):
-            raise Error(_value_error_finite(est, "X"))
+        # PolynomialCountSketch's X, finite at fit, fit_transform and transform (cluster); every other XNEIGHBORS kind
+        # pays one compare
+        if operation == MEMBER_OP_FIT or operation == MEMBER_OP_TRANSFORM:
+            seam_admit_value(family, kind, kind_mask, operation, x, y, weights, classes, est, x_deferred)
         return
 
 
@@ -473,21 +421,18 @@ def member_host_admit_settings(family: Int, kind: Int, operation: Int, x: Member
     construction packed (empty: not made by name, the rows that need them are skipped); `precomputed`: the
     estimator's affinity / metric / kernel is 'precomputed'; `fitted_n` Cholesky's SCALARS[0] (-1 at a fit). After
     `member_host_admit`, once per public call."""
-    if family == MEMBER_FAMILY_DECOMPOSITION:
-        var whiten = len(settings) > 5 and settings[5] != 0.0
-        var solver = Int(settings[4]) if len(settings) > 4 else 0
-        decomposition_host_admit(kind, operation, x, whiten, solver, mode, est)
+    # lane split-seams-b: the rows moved unchanged to core/member_admit_{decomposition,cluster}.mojo (core/seam_admit.mojo);
+    # the tests that decided whether a row ran stay here
+    if family == MEMBER_FAMILY_DECOMPOSITION or family == MEMBER_FAMILY_CHOLESKY:
+        seam_admit_settings(family, kind, operation, x, est, settings, precomputed, mode, fitted_n)  # decomposition
         return
     if family == MEMBER_FAMILY_SPECTRAL:
         if precomputed and (operation == MEMBER_OP_FIT or operation == MEMBER_OP_TRANSFORM):
-            spectral_check_matrix_square(x.rows, x.cols)
+            seam_admit_settings(family, kind, operation, x, est, settings, precomputed, mode, fitted_n)  # cluster
         return
     if family == MEMBER_FAMILY_XNEIGHBORS:
         if kind == XNEIGHBORS_HOST_KIND_OCSVM:
-            ocsvm_check_precomputed(precomputed, x.rows, x.cols)
-        return
-    if family == MEMBER_FAMILY_CHOLESKY:
-        cholesky_host_admit(operation, x, fitted_n)
+            seam_admit_settings(family, kind, operation, x, est, settings, precomputed, mode, fitted_n)  # cluster
         return
 
 
@@ -497,24 +442,19 @@ def member_host_admit_after_xy(family: Int, kind: Int, kind_mask: Int, operation
     families' deviance targets (`trees_member_admit_targets`, reading the criterion from the NEW words), HDBSCAN's
     row floor, Prep / Select's data checks (`prep_host_admit_data`; also before a TRANSFORM, from
     `member_host_apply`)."""
+    # lane split-seams-b: the rows moved unchanged to core/member_admit_<unit>.mojo (core/seam_admit.mojo); the tests
+    # that decided whether a row ran stay here
     if family == MEMBER_FAMILY_FOREST or family == MEMBER_FAMILY_TREE or family == MEMBER_FAMILY_EXTRA_TREES:
         if operation == MEMBER_OP_FIT and len(settings) > 0:
-            trees_member_admit_targets(family, kind_mask, y, settings)
+            seam_admit_after_xy(family, kind, kind_mask, operation, x, y, est, settings)  # trees: deviance targets
         return
-    if family == MEMBER_FAMILY_HDBSCAN:
+    if family == MEMBER_FAMILY_HDBSCAN or family == MEMBER_FAMILY_TSNE:
+        # HDBSCAN's row floor (cluster); Tsne's sample floor after FIT_XY (decomposition, afam1-e2 A12)
         if operation == MEMBER_OP_FIT:
-            hdbscan_fit_rows(x.rows, x.cols)
-        return
-    if family == MEMBER_FAMILY_TSNE:
-        # afam1-e2 A12: Python admits X, resolves the route (numeric_mode: the FIT_XY stage), THEN refuses fewer than
-        # 2 samples (bindings/mani_tsne_native_unpack.mojo :122, :135), before the fit_data parameters. The function
-        # is lane afam1-e2's (core/decomp_families_host_admit.mojo, commit 5dd9c553ff, replacing `tsne_host_admit`):
-        # the merge of origin/lane/afam1-e2 brings it.
-        if operation == MEMBER_OP_FIT:
-            tsne_host_after_fit_xy(x)
+            seam_admit_after_xy(family, kind, kind_mask, operation, x, y, est, settings)
         return
     if family == MEMBER_FAMILY_PREP or family == MEMBER_FAMILY_SELECT:
-        prep_host_admit_data(family, kind, operation, x, y, est)
+        seam_admit_after_xy(family, kind, kind_mask, operation, x, y, est, settings)  # prepsel: the data checks
         return
 
 
@@ -535,21 +475,16 @@ def member_host_admit_weights(family: Int, kind: Int, weights: MemberMatrix, row
             if family == MEMBER_FAMILY_FOREST and family_min_f32(words, weights.rows) < 0:
                 raise Error("ValueError: Negative values in data passed to `sample_weight`")  # decision (n)
         return
-    if family == MEMBER_FAMILY_TREE or family == MEMBER_FAMILY_EXTRA_TREES:
-        trees_member_admit_weights(family, weights)
-        return
-    if (family == MEMBER_FAMILY_LOGISTIC or family == MEMBER_FAMILY_XLINEAR or family == MEMBER_FAMILY_SGD
-            or family == MEMBER_FAMILY_CD or family == MEMBER_FAMILY_LINEAR_SVM):
-        linear_models_host_admit_weights(family, kind, weights, rows)
-        return
-    if family == MEMBER_FAMILY_KERNEL_SVM or family == MEMBER_FAMILY_KERNEL_RIDGE:
-        kernel_family_admit_weights(weights)
-        return
-    if family == MEMBER_FAMILY_NAIVE_BAYES:
-        naive_bayes_admit_weights(weights, rows)
-        return
-    if family == MEMBER_FAMILY_XNEIGHBORS and kind == XNEIGHBORS_HOST_KIND_OCSVM:
-        ocsvm_check_weights(weights.data, weights.rows, rows)
+    # lane split-seams-b: the families' rows moved unchanged to core/member_admit_<unit>.mojo (core/seam_admit.mojo):
+    # Tree / ExtraTrees (trees), the linear-model families (linear), KernelSvm / KernelRidge and NaiveBayes (kernel),
+    # OneClassSVM (cluster)
+    if (family == MEMBER_FAMILY_TREE or family == MEMBER_FAMILY_EXTRA_TREES
+            or family == MEMBER_FAMILY_LOGISTIC or family == MEMBER_FAMILY_XLINEAR or family == MEMBER_FAMILY_SGD
+            or family == MEMBER_FAMILY_CD or family == MEMBER_FAMILY_LINEAR_SVM
+            or family == MEMBER_FAMILY_KERNEL_SVM or family == MEMBER_FAMILY_KERNEL_RIDGE
+            or family == MEMBER_FAMILY_NAIVE_BAYES
+            or (family == MEMBER_FAMILY_XNEIGHBORS and kind == XNEIGHBORS_HOST_KIND_OCSVM)):
+        seam_admit_weights(family, kind, weights, rows)
         return
 
 
@@ -664,7 +599,8 @@ def member_host_shape(plan: MemberPlan, state: Int, kind_mask: Int, kind: Int, k
     var family = plan.family
     if (family == MEMBER_FAMILY_PLS or family == MEMBER_FAMILY_DECOMPOSITION or family == MEMBER_FAMILY_XDECOMP
             or family == MEMBER_FAMILY_MANIFOLD or family == MEMBER_FAMILY_CHOLESKY or family == MEMBER_FAMILY_TSNE):
-        var three = decomp_families_host_shape(plan, state, kind)
+        # `decomp_families_host_shape` (the decomposition unit's: core/seam_admit.mojo, lane split-seams-b)
+        var three = seam_host_shape(plan, state, kind)
         for k in range(len(three)):  # small-loop(the three fitted-shape entries)
             if k < 3:
                 shape[k] = three[k]
@@ -675,8 +611,9 @@ def member_host_shape(plan: MemberPlan, state: Int, kind_mask: Int, kind: Int, k
         shape[1] = shape[0]
         return shape^
     if fam2g_host_shape_serves(family):
-        # Mlp, Sequence, Cnn, Forecast, ForecastSeq (lane fam2-g's reading, wired by lane PASS2-WIRE)
-        return fam2g_host_shape(plan, state)
+        # Mlp, Sequence, Cnn, Forecast, ForecastSeq (lane fam2-g's reading, wired by lane PASS2-WIRE; the nnmodels
+        # unit's: core/seam_admit.mojo, lane split-seams-b)
+        return seam_host_shape(plan, state, kind)
     if member_host_shape_from_fit(family):
         # lane PASS2-WIRE: a family whose member has no shape reading here: the shape its last fit saw, kept by the
         # door for a state made by name (core/member_host_door.mojo `_fit_steps`); an imported or raw state has

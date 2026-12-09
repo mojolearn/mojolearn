@@ -121,8 +121,8 @@ from core.device_route import DeviceRoute, DEVICE_CPU
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.admitted_ids import admitted_ids_i32
-from core.neural_block_public_impl import neural_copy_row_prefixes
-from core.xseq_marshal import neural_first_bad_id
+from transformer.neural_block_public_impl import neural_copy_row_prefixes
+from sequence.xseq_marshal import neural_first_bad_id
 from core.sha256 import sha256_hex_addr
 from core.native_json_value import JsonDoc, json_parse_unique, json_escape_into
 from core.cluster_member_words import (
@@ -147,7 +147,7 @@ from std.ffi import c_int, external_call
 from core.admitted_input import admitted_cast_f32
 from core.cast_in import CAST_KIND_UNSIGNED, CAST_KIND_SIGNED, CAST_KIND_FLOAT
 from core.sha256_file import sha256_file
-from decomposition.linalg_host_impl import from_bf16_host_run, dequantize_int8_host_run
+from x_decomp.linalg_host_impl import from_bf16_host_run, dequantize_int8_host_run
 from training.byte_lm_config import ByteConfig
 from training.byte_lm_host_dispatch import byte_host_operation
 from training.byte_lm_glue_abi import (

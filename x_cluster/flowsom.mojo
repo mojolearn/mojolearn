@@ -35,7 +35,7 @@ from x_cluster.ops import ClusterOps
 from x_cluster.agglo import agglo_tree
 from x_cluster.tree_cut import tree_labels
 from x_cluster.flowsom_bodies import fs_draw, fs_sched, fs_sums_words, fs_moment_words
-from core.flowsom_api import FlowsomResult, FLOWSOM_INIT_PCA, FLOWSOM_INIT_GIVEN
+from x_cluster.flowsom_api import FlowsomResult, FLOWSOM_INIT_PCA, FLOWSOM_INIT_GIVEN
 
 comptime FS_RADIUS_QUANTILE = 0.67
 comptime FS_SALT_INIT = UInt64(0x494E4954534F4D31)

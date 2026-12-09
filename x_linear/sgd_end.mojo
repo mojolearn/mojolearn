@@ -33,7 +33,7 @@ from std.memory import bitcast, stack_allocation
 from std.atomic import Atomic
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
-from x_linear.ops import FP, IP, ld, st, ldi, sti, fa, fs, fm, fd, fabs, i2f, perm_at, perm_key
+from x_decomp.ops import FP, IP, ld, st, ldi, sti, fa, fs, fm, fd, fabs, i2f, perm_at, perm_key
 from x_linear.team import team_at, team_barrier
 from x_linear.sgd import mb_penalty_t, ws_mul, oc_offset, LR_ADAPTIVE
 from x_linear.witness import witness_end

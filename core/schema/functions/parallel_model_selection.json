@@ -7,7 +7,7 @@
       "doc": "Cross-validated scores with the folds' fits spread over explicit devices: float64 scores in fold order, the same as cross_val_score on one device.",
       "signature": ["estimator", "X", "y", "*", "devices", "cv", "scoring", "groups", "error_score"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.parallel.functions.v1", "operation": 16, "host": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "device": "core/parallel_fn_entry.mojo parallel_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 1},
+      "entry": {"table": "mojolearn.parallel.functions.v1", "operation": 16, "host": "parallel/parallel_fn_entry.mojo parallel_fn_entry_v1", "device": "parallel/parallel_fn_entry.mojo parallel_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 24, "floats": 1},
       "takes_estimator": true,
       "entry_result": true,
       "dims": {"n": {"int": 0}, "d": {"int": 1}},

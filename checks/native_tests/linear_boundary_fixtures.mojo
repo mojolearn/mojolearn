@@ -9,7 +9,7 @@ without touching freed storage. There is no shared mutable state or GPU.
 """
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.linear_fit_types import LF_FLAGS, LF_MODE, LF_HAS_OLS_RESIDENT, linear_fit_check_spans
+from glm.linear_fit_types import LF_FLAGS, LF_MODE, LF_HAS_OLS_RESIDENT, linear_fit_check_spans
 from x_decomp.descriptor_schema import (
     XD_CAPABILITIES, XD_CAP_RESIDENT, XD_DEV_ALLOC, XD_DEV_FREE,
     XD_DEV_UPLOAD, XD_DEV_DOWNLOAD,

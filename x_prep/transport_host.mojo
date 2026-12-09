@@ -7,12 +7,12 @@ binding exports no such entry (its callers test the entry's presence first)."""
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
-from core.prep_entry_table import PrepEntryKey, prep_table_publish, PREP_TABLE_X_PREP
+from x_prep.prep_entry_table import PrepEntryKey, prep_table_publish, PREP_TABLE_X_PREP
 from core.shared_slot import SharedSlot
-from core.naive_bayes_member import naive_bayes_member_publish
-from core.discriminant_member import discriminant_member_publish
+from naive_bayes.naive_bayes_member import naive_bayes_member_publish
+from naive_bayes.discriminant_member import discriminant_member_publish
 from x_prep.host.program import run_program_host
-from x_prep.transport_abi import XP_TRANSPORT_ABI, XP_OP_COUNT, XP_RUN, xp_validate_call
+from core.transport_abi import XP_TRANSPORT_ABI, XP_OP_COUNT, XP_RUN, xp_validate_call
 
 
 def x_prep_transport_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,

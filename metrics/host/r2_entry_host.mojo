@@ -9,7 +9,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
-from core.metrics_entry_table import (
+from metrics.metrics_entry_table import (
     MetricsEntryKey, MetricsR2Owner, MR_R2, MR_R2_WEIGHTED, MR_MSE, MR_MAE, MR_RMSE, MR_R2_SLOTS, MR_R2_WEIGHTED_SLOTS,
     MR_LOAD, MR_ON_LOADED, MR_FREE, MR_ACC_LOAD,
     metrics_r2_check_spans,
@@ -17,7 +17,7 @@ from core.metrics_entry_table import (
 )
 from core.hostptr import f32_ptr
 from core.hostptr import i32_ptr
-from core.metrics_entry_table import MR_ACCURACY, MR_ACCURACY_WEIGHTED
+from metrics.metrics_entry_table import MR_ACCURACY, MR_ACCURACY_WEIGHTED
 from metrics.host.metrics_oracle import host_accuracy_score_ptr, host_weighted_accuracy_ptr
 from metrics.host.metrics_host_entries_impl import regression_inputs_finite
 from metrics.host.classification_oracle import host_regression_error_ptr

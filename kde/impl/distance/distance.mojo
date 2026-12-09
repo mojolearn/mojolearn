@@ -61,7 +61,7 @@ norm workspace is allocated here.
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.expand_distances import expand_distances_kernel
-from core.gemm import gemm_nt
+from gemm.gemm import gemm_nt
 from core.row_norms import enqueue_row_norms, NORM_TPB, row_norm_kernel
 from core.classical_identical_controls.shared_controls import C06_ROWS_ON
 from kde.impl.distance.distance_ops import (

@@ -1,5 +1,5 @@
---- a/core/cross_vendor_member.mojo
-+++ b/core/cross_vendor_member.mojo
+--- a/training/cross_vendor_member.mojo
++++ b/training/cross_vendor_member.mojo
 @@ -532,7 +532,7 @@
          raise _missing("BatchFeed.__call__", "shard")
      if slot[].feed.address == 0:

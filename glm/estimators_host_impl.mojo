@@ -16,7 +16,7 @@ to `decomposition/decomp_host_impl.mojo` and `_positive` to
 family's); the imports only they read went with them.
 """
 from core.hostptr import f32_ptr, i32_ptr, read_f32
-from core.estimators_host_positive import _positive
+from glm.estimators_host_positive import _positive
 # Lane binding-split-2: the KernelDensity, DBSCAN and labeled-reference bodies moved
 # whole to dbscan/density_host_impl.mojo with their imports; the saved-model copies'
 # bodies (_pp_minmax_finite, _pp_standard_finite, standard_transform_host_run,

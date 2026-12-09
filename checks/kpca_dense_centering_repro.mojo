@@ -7,7 +7,7 @@ retain their normal host parallel dispatch. This deliberately fails on the
 current dense-fit sequence. Arrays have explicit guard words around the full
 output extents that the real boundary allocates.
 """
-from core.neighbors_native_driver import XnDriver
+from neighbors.neighbors_native_driver import XnDriver
 from x_neighbors.native_descriptor_host import xn_native_v1
 from checks.native_tests.testsuite_cases import require
 

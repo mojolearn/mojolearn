@@ -34,7 +34,7 @@ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from x_decomp.cells import F32Ptr
 from x_decomp.device import xd_ctx
 from x_decomp.resident import pool_alloc, pool_free, pool_buffer, pool_live_count, dev_upload_run
-from x_prep.transport_abi import XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE, XP_TRANSPORT_ABI, xp_validate_call
+from core.transport_abi import XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE, XP_TRANSPORT_ABI, xp_validate_call
 
 comptime _I64P = MutPointer[Int64, MutAnyOrigin]
 

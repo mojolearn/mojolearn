@@ -6,8 +6,8 @@ Python fields once, refuses what it cannot convert, and calls these checks at
 the point the public method made them, so the refusal order and wording are
 unchanged. Nothing here imports Python.
 """
-from core.dbscan_native_api import DBSCANFitRequest, DBSCANCoreRequest
-from core.dbscan_native_state import dbscan_method_accepts
+from dbscan.dbscan_native_api import DBSCANFitRequest, DBSCANCoreRequest
+from dbscan.dbscan_native_state import dbscan_method_accepts
 from core.family_cast_impl import family_min_f32
 from core.host_finite_scan import host_all_finite_f32
 

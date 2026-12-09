@@ -10,7 +10,7 @@ operation chain and a variance nobody asked for are native scratch of this
 module. The operations, their words and their order are the public method's
 (the requests are neighbors/neighbors_graph_run.mojo's).
 """
-from core.neighbors_native_driver import XnDriver
+from neighbors.neighbors_native_driver import XnDriver
 from neighbors.xn_request_run import xn_request_run, xn_scratch_f32, xn_scratch_i32
 from neighbors.neighbors_graph_run import (
     xn_svgp_even_rows, xn_take_rows_request, xn_svgp_fit_request, xn_svgp_fit_decode, xn_svgp_predict_request,

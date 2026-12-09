@@ -6,7 +6,7 @@ the key (tier, cpu): the CPU image a block's backward connects
 (`python/mojolearn/_native_neural_bridge.py::connect_training`).
 """
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from core.neural_entry_table import NeuralEntryKey, neural_table_publish, NEURAL_TABLE_BLOCK_TRAIN
+from transformer.neural_entry_table import NeuralEntryKey, neural_table_publish, NEURAL_TABLE_BLOCK_TRAIN
 from transformer.host.native_block_dispatch import NATIVE_TRANSFORMER_HOST_BLOCK_API
 
 

@@ -35,7 +35,7 @@ from max.gpu import block_idx, thread_idx
 from std.memory import stack_allocation
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
-from x_linear.ops import FP, IP, fa, fs, fm, fd, fmad, ld, st, ldi, sti, i2f
+from x_decomp.ops import FP, IP, fa, fs, fm, fd, fmad, ld, st, ldi, sti, i2f
 from x_linear.tops import upper_cell
 from x_linear.witness import witness_end
 from core.classical_identical_controls.linear_controls import ENETCV_FB_CHUNKS

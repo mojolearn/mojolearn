@@ -84,7 +84,7 @@ actually moved.
 from max.gpu import block_dim, block_idx, thread_idx
 
 from checks.numerics import ftz, identical_div, identical_mul
-from decomposition.impl.linalg.detail.pca import WHITEN_SKIP_ZERO
+from x_decomp.pca import WHITEN_SKIP_ZERO
 
 
 comptime PCA_SAB_NONE = 0

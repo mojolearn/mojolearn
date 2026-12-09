@@ -5,7 +5,7 @@ the deleted Python `gmm_*` entries ran, reached with typed words."""
 from core.shared_slot import SharedSlot
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.hostptr import f32_ptr, f64_ptr, i32_ptr, read_f32
-from core.mixture_native_api import (
+from mixture.mixture_native_api import (
     MIXTURE_NATIVE_ABI, MIXTURE_CAP_FIT_PREDICT, MIXTURE_NATIVE_SCORE_SAMPLES, MIXTURE_NATIVE_PREDICT_PROBA,
     MIXTURE_NATIVE_PREDICT, MIXTURE_NATIVE_SCORE_BIC_AIC, MIXTURE_CAP_DEV_STORE, MIXTURE_NATIVE_FIT_STORE,
     MIXTURE_NATIVE_SCORE_STORE,

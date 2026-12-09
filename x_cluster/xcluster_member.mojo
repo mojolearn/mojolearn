@@ -256,16 +256,16 @@ its next fit, import or free. Serial by nature here: the store's bookkeeping.
 from std.memory import bitcast, unsafe_memcpy
 from std.sys.info import size_of
 from std.atomic import Atomic, Ordering
-from core.kmeans_variants_api import (
+from cluster.kmeans_variants_api import (
     KMeansVariantsDriver, VariantsSpan, VariantsResultSlot, VariantsQueryRequest, BisectFitRequest,
     BisectPredictRequest, MiniBatchFitRequest, MiniBatchPartialRequest, VARIANTS_CAP_RESIDENT, VARIANTS_CAP_DEVSCAN,
 )
 from core.admitted_weights import admitted_fill
-from core.bgmm_native_api import BgmmDriver, BgmmFitRequest, BgmmResultSlot
-from core.cluster_centroid_fit_api import (
+from x_cluster.bgmm_native_api import BgmmDriver, BgmmFitRequest, BgmmResultSlot
+from x_cluster.cluster_centroid_fit_api import (
     CentroidFitDriver, CentroidFitResultSlot, MeanShiftFitRequest, AffinityFitRequest,
 )
-from core.optics_fit_api import OpticsFitDriver, OpticsFitResultSlot, OpticsMetric
+from x_cluster.optics_fit_api import OpticsFitDriver, OpticsFitResultSlot, OpticsMetric
 from core.member_abi import MEMBER_IGNORES_Y, MEMBER_SEEDS_LENT, MEMBER_PREF_LENT
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_HOME_DEVICE,
@@ -281,7 +281,7 @@ from core.member_families import MEMBER_FAMILY_XCLUSTER
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
 from core.member_abi import MEMBER_OP_PARTIAL_FIT
 from core.device_route import DEVICE_GPU
-from core.kmeans_variants_api import VARIANTS_CAP_FOLD_X
+from cluster.kmeans_variants_api import VARIANTS_CAP_FOLD_X
 # lane vdf-scope-cluster3: THE FOLD X WORD (core/fold_x_device.mojo), the member side (lane vdf-scope-linear).
 from core.member_fold_x import (
     MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_f32, member_fold_store_ready,
@@ -290,8 +290,8 @@ from core.member_fold_x import (
 from core.cluster_member_words import member_words_f32_slots, member_words_take_f32
 # lane M-XCL (pass 3): Harmony, SelfOrganizingMap and FlowSOM as kinds 6, 7, 8 (their typed entries in route.third;
 # the batch labels encoded by the core's one label encoder, per covariate, across the host's workers)
-from core.harmony_api import HarmonyDriver, HarmonyRequest, HarmonyResultSlot
-from core.flowsom_api import (
+from x_cluster.harmony_api import HarmonyDriver, HarmonyRequest, HarmonyResultSlot
+from x_cluster.flowsom_api import (
     FlowsomDriver, FlowsomRequest, FlowsomResultSlot, FLOWSOM_SOM, FLOWSOM_FIT, FLOWSOM_MAP, FLOWSOM_INIT_SAMPLE,
     FLOWSOM_INIT_PCA, FLOWSOM_INIT_GIVEN,
 )

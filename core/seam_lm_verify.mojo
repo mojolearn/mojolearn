@@ -4,7 +4,7 @@ verify-causal-lm (core/verify_lm_capture.mojo, which builds and runs the causal 
 core/verify_commands_entry.mojo. In the single library the direct calls, inlined (the same code as before). A split
 build stages capi/split/front/core/seam_lm_verify.mojo over this file: each command through the language unit's entry
 (core/split_unit.mojo SEAM_VERIFY_GENERATION / SEAM_VERIFY_CAUSAL_LM). Once per command."""
-from core.verify_lm_capture import verify_generation, verify_causal_lm
+from transformer.verify_lm_capture import verify_generation, verify_causal_lm
 
 
 @always_inline

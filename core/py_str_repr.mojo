@@ -27,7 +27,7 @@ Cost: once per refusal or repr text, never inside a data loop. An ASCII text pay
 lookup; the table is searched (log2 of about seven hundred records) only for a non-ASCII code point. Serial by nature
 (one text, in order).
 """
-from tokenizer.impl.unicode_printable_generated import UNICODE_NONPRINT_RANGES
+from core.unicode_printable_generated import UNICODE_NONPRINT_RANGES  # generated into core/ (lane split-build round 3)
 
 comptime _HEX = "0123456789abcdef"
 

@@ -8,8 +8,8 @@ agree with each other. Also the tall operand through the by-address entry (no ho
 """
 from core.hostptr import f32_ptr
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from decomposition.linalg_door_impl import svdvals_device_into, svdvals_device_at_into
-from decomposition.linalg_host_impl import svdvals_host_run, svdvals_host_at_run
+from x_decomp.linalg_door_impl import svdvals_device_into, svdvals_device_at_into
+from x_decomp.linalg_host_impl import svdvals_host_run, svdvals_host_at_run
 from std.testing import TestSuite
 
 

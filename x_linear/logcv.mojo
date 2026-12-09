@@ -22,7 +22,7 @@ The caller passes zeros for the fold ids; the host binding fills them
 (`logcv_fold_ids`) and the device binding builds them on the grid
 (x_linear/logcv_grid.mojo) from the same table.
 """
-from x_linear.ops import (
+from x_decomp.ops import (
     FP, IP, fa, fs, fm, fd, fmad, fexp, flog, fmax, ld, st, ldi, sti, i2f, fill, copy, row_dot,
     axpy_acc, row_dots,
 )

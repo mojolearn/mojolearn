@@ -12,7 +12,7 @@ from core.neural_context import process_ctx
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
-from core.solver_entry_table import SV_OP_CD_FIT, SV_OP_CD_PREDICT, sv_ops_check_spans
+from solver.solver_entry_table import SV_OP_CD_FIT, SV_OP_CD_PREDICT, sv_ops_check_spans
 from solver.estimator import cd_fit_host, cd_predict_host
 
 #: The solver binding's ONE process-lifetime DeviceContext

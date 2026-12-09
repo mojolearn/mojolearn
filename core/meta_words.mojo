@@ -1,0 +1,241 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE META FAMILY'S WORDS AND TYPES, MODEL-FREE (lane split-seams-a, round 3, 2026-12-08): what the core's shared code
+(the C entry, core/member_state_ops.mojo, core/member_host_params.mojo, core/member_meta_archive.mojo) names of the
+META family without running a META member: the ENSEMBLE kinds and NEW words (moved unchanged from
+core/ensemble_member.mojo), the nested clone and the fit-time admission's answer (`MetaNested`, `MetaAdmitFit`, moved
+unchanged from core/meta_admit.mojo), a fitted META's view (`MetaStateView`, from core/ensemble_member.mojo) and the
+one-compare questions asked of every state (`meta_admit_renews`, `meta_admit_handle`, `meta_admit_search_serves`, from
+core/meta_admit_named.mojo, core/meta_admit.mojo, core/meta_admit_search.mojo, core/meta_admit_vote.mojo). Those
+modules import them back, so every statement is the one it was. A split build's front compiles this file and calls the
+META members through core/seam_meta.mojo (the meta unit). Imports no member and no kernel.
+"""
+from core.member_abi import MemberPlan, MemberMatrix, MEMBER_CAN_CLASSIFIER, MEMBER_I32, MEMBER_I64, MEMBER_BLOCK_FAMILY
+from core.member_families import MEMBER_FAMILY_ENSEMBLE
+from core.member_labels import MemberLabels
+from core.member_schema_types import SchemaValue, SchemaEstimator
+
+# ---- the ENSEMBLE kinds and NEW words (core/ensemble_member.mojo, moved unchanged)
+comptime META_VOTE_CLASSIFIER = 0
+comptime META_VOTE_REGRESSOR = 1
+comptime META_STACK_CLASSIFIER = 2
+comptime META_STACK_REGRESSOR = 3
+comptime META_OVR = 4
+comptime META_CALIBRATED = 5
+comptime META_BAG_CLASSIFIER = 6
+comptime META_BAG_REGRESSOR = 7
+comptime META_ADA_CLASSIFIER = 8
+comptime META_ADA_REGRESSOR = 9
+#: Lane mf-search4: GridSearchCV / RandomizedSearchCV (THE SEARCH KIND; both
+#: classes carry the mark (39, 10), the admission writes the regressor word
+#: for a regressor base) and MultiOutputClassifier / MultiOutputRegressor
+#: (THE MULTI-OUTPUT KIND).
+comptime META_SEARCH_CLASSIFIER = 10
+comptime META_SEARCH_REGRESSOR = 11
+comptime META_MULTI_CLASSIFIER = 12
+comptime META_MULTI_REGRESSOR = 13
+# Lane mf-meta5: THE RFE KIND (RFE over a classifier / a regressor base; one mark (39, 14), the admission
+# picks the kind from its base).
+comptime META_RFE_CLASSIFIER = 14
+comptime META_RFE_REGRESSOR = 15
+comptime META_KIND_LAST = META_RFE_REGRESSOR
+#: Lane ENS2 (wave 6), THE ITERATIVEIMPUTER KIND (core/meta_iterimp_run.mojo): IterativeImputer's fit and
+#: transform, the next number after META_RFE_REGRESSOR at ececfa32c1 (no NEXT FREE was recorded). Deliberately
+#: OUTSIDE META_VOTE_CLASSIFIER .. META_KIND_LAST: it is never a nested META member (the boundary's admission
+#: walks that range only), and NEW reads none of the plan store (`_new_iterimp`). NEW words: [0] META_ITERIMP,
+#: the rest 0. FIT / TRANSFORM take their request box (`MemberCall.params`, `param_count` META_ITERIMP_BOX);
+#: no EXPORT / IMPORT: the caller reads the FIT box and hands imported step states with `meta_iterimp_adopt`.
+comptime META_ITERIMP = 16
+comptime META_PARAM_COUNT = 6
+#: NEW parameter [5] (lane mf-door7, 2026-11-23): 1.0 marks a SERVING search plan (the admission of a fitted
+#: search for a caller that only predicts: bindings/member_ensemble_boundary_door.mojo
+#: `_admit_search_serving`), whose one candidate is the fitted best (imported as candidate 0); 0.0 otherwise.
+#: NEW does not read it.
+comptime META_PARAM_SERVING = 5
+comptime META_BLOCK_NESTED = MEMBER_BLOCK_FAMILY
+#: `call.flags` of MEMBER_OP_EXPORT, family-local (lane typed-core-L7, wave
+#: 4h, THE NESTED ADOPTION): RELEASE nested state `call.classes` of
+#: `META_BLOCK_NESTED` to the caller WITHOUT freeing it: its handle word
+#: becomes 0 in this state (FREE skips it), and the caller owns the state now
+#: (a PACK that adopted it into its clone's hold, as the public door's member
+#: set adopted each fitted member). No block is answered.
+comptime META_EXPORT_RELEASE = 1048576
+
+
+# ---- the nested clone (core/meta_admit.mojo, moved unchanged)
+
+
+struct MetaNested(Copyable, Movable):
+    """One nested estimator, cloned for a META (core/meta_admit.mojo module note). `plan.params` are its NEW words;
+    `plan.member` carries its family's capability union (core/ensemble_member.mojo `_nested_outputs` asks
+    `plan.member.can`); `mask` is its kind-exact capability mask (what the Python admission asks with
+    `member_kind_capabilities`); `owned` the plan store entries cloned for a nested META (adopted by the META's entry in
+    `meta_admit_plan`, released by `meta_nested_release` when the admission fails first). `type_classifier`: the nested
+    CLASS is a classifier, what the Python door reads as `plan["classifier"]` (the class's `_estimator_type`,
+    bindings/member_ensemble_boundary_door.mojo:433): the schema estimator's role for a state made by name
+    (`meta_nested_of_state`), else the kind's classifier bit (a plan built in core with no schema estimator: the
+    caller may set it from the schema it read)."""
+    var plan: MemberPlan
+    var mask: Int
+    var type_classifier: Bool
+    var index: Int
+    var name: String
+    var keys: List[String]
+    var values: List[SchemaValue]
+    var owned: List[Int]
+
+    def __init__(out self, var plan: MemberPlan, mask: Int):
+        self.plan = plan^
+        self.mask = mask
+        self.type_classifier = (mask & MEMBER_CAN_CLASSIFIER) != 0
+        self.index = -1
+        self.name = String("")
+        self.keys = List[String]()
+        self.values = List[SchemaValue]()
+        self.owned = List[Int]()
+
+    def classifier(self) -> Bool:
+        """The nested estimator's CLASS is a classifier (`type_classifier`: the door's `plan["classifier"]`)."""
+        return self.type_classifier
+
+    def kind_classifier(self) -> Bool:
+        """The nested estimator's KIND reads y as class codes (its kind-exact mask's MEMBER_CAN_CLASSIFIER bit)."""
+        return (self.mask & MEMBER_CAN_CLASSIFIER) != 0
+
+    def has(self, needs: Int) -> Bool:
+        """Its kind answers every bit of `needs`."""
+        return (self.mask & needs) == needs
+
+
+# ---- the fit-time admission's answer (core/meta_admit.mojo, moved unchanged)
+
+
+struct MetaAdmitFit(Movable):
+    """WHAT THE FIT-TIME ADMISSION HANDS THE C OWNER'S FIT (core/meta_admit_named.mojo `meta_admit_renew`; was lane
+    E1c's MetaSearchFit, one struct for every kind). The labels of a classifier fit on the caller's numeric or TEXT
+    labels, ENCODED ONCE (core/member_labels.mojo `member_labels_encode`, the encoder the member fit would run):
+    `codes` the rows' int32 class codes (rows x `outputs`, row-major), `labels` the classes (one item per output;
+    empty when nothing was encoded: class codes given, a regressor, no y), `counts` each output's class count (a
+    multi-output fit's `MemberCall.class_counts`; empty for one output). The C owner hands the codes to the member fit
+    as y with `classes()` (its own encode then does not run) and keeps `labels` as the fit's. `groups`: the fit's
+    `groups` keyword as int64 ids for a splitter that reads groups (empty: none), `MemberCall.groups`. Owned by the
+    caller's frame for the whole fit: the views point into it (AGENTS.md part 6: name it again after the fit)."""
+    var codes: List[Int32]
+    var labels: List[MemberLabels]
+    var counts: List[Int]
+    var groups: List[Int64]
+    var rows: Int
+    var outputs: Int
+
+    def __init__(out self):
+        self.codes = List[Int32]()
+        self.labels = List[MemberLabels]()
+        self.counts = List[Int]()
+        self.groups = List[Int64]()
+        self.rows = 0
+        self.outputs = 1
+
+    def encoded(self) -> Bool:
+        """The labels were encoded here: the fit takes `y_codes()` with `classes()` (and `counts_address()`)."""
+        return len(self.labels) > 0
+
+    def classes(self) -> Int:
+        """The class count the fit takes: the one output's, or the first output's (a multi-output fit reads
+        `counts_address()`)."""
+        return self.labels[0].count() if len(self.labels) > 0 else 0
+
+    def y_codes(self) -> MemberMatrix:
+        """The rows' class codes as the member fit's y (int32, rows x outputs), a view into `codes`."""
+        return MemberMatrix(Int(self.codes.unsafe_ptr()), self.rows, self.outputs, MEMBER_I32)
+
+    def counts_address(self) -> Int:
+        """`MemberCall.class_counts` of a multi-output fit (0: one output)."""
+        if len(self.counts) == 0:
+            return 0
+        return Int(self.counts.unsafe_ptr())
+
+    def groups_view(self) -> MemberMatrix:
+        """The groups as `MemberCall.groups` (int64, rows x 1; rows 0: none), a view into `groups`."""
+        if len(self.groups) == 0:
+            return MemberMatrix()
+        return MemberMatrix(Int(self.groups.unsafe_ptr()), len(self.groups), 1, MEMBER_I64)
+
+
+# ---- a fitted META's view (core/ensemble_member.mojo, moved unchanged)
+
+
+struct MetaStateView(Movable):
+    """A FITTED META state's nested members as the C attributes read them (lane p3-e0b; core/meta_admit_result.mojo
+    `meta_nested_result`): its kind, each nested member's plan and state (the state still OWNS them: a reader clones,
+    never keeps), each unit's held class codes (empty: every class), a stack's base count, a Bagging's batched flag,
+    the class count and the seed word the units' `_sub_seed` reads (a Bagging's / an AdaBoost's random_state; -1:
+    none). Copied once per read under no lock (as `meta_state_plans`)."""
+    var kind: Int
+    var plans: List[MemberPlan]
+    var states: List[Int]
+    var held: List[List[Int32]]
+    var bases: Int
+    var batched: Bool
+    var classes: Int
+    var seed: Int
+    var pair_first: List[Int]
+    var pair_count: List[Int]
+
+    def __init__(out self):
+        self.kind = 0
+        self.plans = List[MemberPlan]()
+        self.states = List[Int]()
+        self.held = List[List[Int32]]()
+        self.bases = 0
+        self.batched = False
+        self.classes = 0
+        self.seed = -1
+        self.pair_first = List[Int]()
+        self.pair_count = List[Int]()
+
+
+# ---- the one-compare questions (moved unchanged)
+
+
+@always_inline
+def meta_admit_handle(plan: MemberPlan) -> Int:
+    """The plan store handle a META plan names (NEW word 1); 0 for a plan that names none (an IterativeImputer
+    plan, a plan of another family). (core/meta_admit.mojo)"""
+    if plan.family != MEMBER_FAMILY_ENSEMBLE or len(plan.params) < 2 or Int(plan.params[0]) == META_ITERIMP:
+        return 0
+    return Int(plan.params[1])
+
+
+def meta_admit_search_serves(e: SchemaEstimator) -> Bool:
+    """GridSearchCV and RandomizedSearchCV: the ENSEMBLE search kinds (META_SEARCH_CLASSIFIER /
+    META_SEARCH_REGRESSOR; the schema names kind 10, the admission picks 10 or 11 from the base, as the Python
+    admission does). One compare, no state. (core/meta_admit_search.mojo)"""
+    return e.family == MEMBER_FAMILY_ENSEMBLE and (e.kind == META_SEARCH_CLASSIFIER or e.kind == META_SEARCH_REGRESSOR)
+
+
+def meta_search_renews(plan: MemberPlan) -> Bool:
+    """Whether a state on `plan` is a search core/meta_admit_search.mojo admits at each fit (`meta_search_renew`): an
+    ENSEMBLE plan whose kind word is a search kind and which is not a serving plan. Two compares; the C owner's fit
+    asks it once per fit of an ENSEMBLE state (every other family pays one compare of its family)."""
+    if plan.family != MEMBER_FAMILY_ENSEMBLE or len(plan.params) != META_PARAM_COUNT:
+        return False
+    var kind = Int(plan.params[0])
+    return (kind == META_SEARCH_CLASSIFIER or kind == META_SEARCH_REGRESSOR) and plan.params[META_PARAM_SERVING] == 0.0
+
+
+def meta_vote_renews(plan: MemberPlan) -> Bool:
+    """Whether a state on `plan` reads something only its fit knows (`meta_admit_renews`): a Stacking or a
+    CalibratedClassifierCV (folds given after construction, a SPLIT cv read again, a calibrated LabelPropagation's
+    unlabeled marker) and a MultiOutputClassifier (each output's labels). Two compares. (core/meta_admit_vote.mojo)"""
+    if plan.family != MEMBER_FAMILY_ENSEMBLE or len(plan.params) != META_PARAM_COUNT:
+        return False
+    var kind = Int(plan.params[0])
+    return (kind == META_STACK_CLASSIFIER or kind == META_STACK_REGRESSOR or kind == META_CALIBRATED
+            or kind == META_MULTI_CLASSIFIER)
+
+
+def meta_admit_renews(plan: MemberPlan) -> Bool:
+    """Whether a META state on `plan` is admitted again at each fit (core/meta_admit_named.mojo `meta_admit_renew`): a
+    search (`meta_search_renews`), a Stacking, a CalibratedClassifierCV or a MultiOutputClassifier
+    (`meta_vote_renews`). The C owner's fit asks it once per fit: a state of any other family pays one family compare
+    (inside each test). ONE question for every kind."""
+    return meta_search_renews(plan) or meta_vote_renews(plan)

@@ -16,9 +16,9 @@ The fault arms of tools/identity_lanes/native_faults.checks (misca-*) each chang
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
-from core.msel_group_order import msel_group_order
+from model_selection.msel_group_order import msel_group_order
 from core.host_file_read import host_file_bytes
-from core.msel_cv_units import msel_size_major, msel_requested_sizes
+from model_selection.msel_cv_units import msel_size_major, msel_requested_sizes
 
 
 def test_group_order_is_the_stable_sort_by_code() raises:

@@ -4,7 +4,7 @@
 n9b-device-svd-qr, 2026-11-09): x_cluster/spectral_df64.mojo's bodies in the
 device driver's order (x_cluster/spectral_df64_device.mojo), the row and
 partial steps in parallel over the host pool. Host binding only."""
-from cluster.host.host_cells import host_cells
+from x_decomp.host_cells import host_cells
 from x_cluster.bodies import SplitMix64
 from x_cluster.spectral_df64 import (
     SD_DONE, SD_ITER, SD_ROWS, SD_STATE_WORDS, SD_STATUS, SD_BAD_BASIS, SD_SVD_SWEEPS,
@@ -14,8 +14,8 @@ from x_cluster.spectral_df64 import (
     sd_zero, sd_label_abs_row, cq_apply_col, cq_chunk_max, cq_colnorm_cell, cq_gather_cell, cq_pivot_step,
     cq_raise_status,
 )
-from x_linear.ff import FF, ff_sqrt
-from x_linear.ops import FP, IP
+from x_decomp.ff import FF, ff_sqrt
+from x_decomp.ops import FP, IP
 
 
 @always_inline

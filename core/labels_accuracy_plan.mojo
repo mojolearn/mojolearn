@@ -5,7 +5,7 @@ Stage order and arena offsets follow the previous score program exactly.
 Building these dependent stage records is bounded by the fold depth, never
 by label data; the existing kernels parallelize the row/group work.
 """
-from core.metrics_program_plan import MetricProgramPlan
+from metrics.metrics_program_plan import MetricProgramPlan
 
 
 struct LabelAccuracyPlan(Movable):

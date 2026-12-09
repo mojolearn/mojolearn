@@ -13,22 +13,22 @@ from core.host_predict_threads import host_predict_task_count_work, host_predict
 from x_linear.bayes import bayes_sigma_cell
 from x_linear.bayes_words import bayes_out_words, ard_out_words
 from x_linear.sgd_loop_words import sgd_result_words
-from x_linear.ops import FP
+from x_decomp.ops import FP
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
-from core.linear_entry_table_ext import (
+from x_linear.linear_entry_table_ext import (
     XL_OP_FIT, XL_OP_FIT_FOLD, XL_OP_DECISION, XL_OP_DECISION_CODES, XL_OP_DECISION_ROWS, XL_OP_SPEARMAN,
     XL_OP_HUBER_OUT, XL_OP_CLASS_PREP, XL_OP_BEST_ALPHA, XL_OP_FLAGS, XL_HAS_FIT_FOLD, XL_HAS_SLOT_X, XL_OP_BAYES_STD,
 )
-from core.solver_entry_table import solver_cd_fit_call, solver_cd_predict_call
+from solver.solver_entry_table import solver_cd_fit_call, solver_cd_predict_call
 from core.admitted_refusals import admitted_finite_refuse
 from core.admitted_f32_plan import admitted_weights_run
 from core.host_finite_scan import host_all_finite_f32
-from core.metrics_entry_table import MR_R2, MR_R2_WEIGHTED
+from metrics.metrics_entry_table import MR_R2, MR_R2_WEIGHTED
 from core.entry_table import EntryRef, entry_ref_unresolved
-from core.prep_entry_table import xp_transport_call
+from x_prep.prep_entry_table import xp_transport_call
 from core.fold_x_device import fold_x_slot, fold_x_word
-from x_prep.transport_abi import XP_DEV_TAKE_ROWS, XP_DEV_FREE
+from core.transport_abi import XP_DEV_TAKE_ROWS, XP_DEV_FREE
 from core.base_helpers_calls import (
     base_assign_fold_i64, base_check_indices_i64, base_count_fold_hits_i64, base_mark_split_roles_f32,
     base_row_means_f64, base_reduce_stat, base_reduce_stat_int, base_gather_rows_bytes,

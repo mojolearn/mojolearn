@@ -8,7 +8,7 @@ no solver, numerical data loop, transfer or algorithm selection threshold.
 from std.memory import unsafe_memcpy
 from core.hostptr import f32_ptr, i32_ptr, read_f32, read_i32
 from core.fold_x_word import fold_x_slot
-from core.spectral_native_api import (
+from spectral.spectral_native_api import (
     SpectralInput, SpectralStateView, SpectralFitRequest, SpectralEmbeddingRequest,
     SpectralQueryShape, SpectralQueryRequest, SpectralPrepareRequest,
     SpectralResidentQueryRequest, SpectralNativeKernels,

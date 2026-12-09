@@ -47,7 +47,7 @@ of it. A new field of shared state goes into `_ExportTable`, never into the
 registry struct."""
 from std.atomic import Atomic, Ordering
 from std.ffi import c_int, external_call
-from core.forest_fit_request import forest_export_sizes_into
+from ensemble.forest_fit_request import forest_export_sizes_into
 from ensemble.forest_export_binding_impl import validate_forest_export_counts
 
 

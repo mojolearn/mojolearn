@@ -19,7 +19,7 @@ from x_cluster.host.host_ops import HostOps
 from x_cluster.bodies import LINK_AVERAGE
 from x_cluster.flowsom import SomParams, MetaParams, fs_grid_quantile, flowsom_fit, flowsom_som
 from x_cluster.flowsom_bodies import FS_EUCLIDEAN, fs_draw, fs_sums_words
-from core.flowsom_api import FLOWSOM_INIT_SAMPLE, FLOWSOM_INIT_PCA
+from x_cluster.flowsom_api import FLOWSOM_INIT_SAMPLE, FLOWSOM_INIT_PCA
 
 
 def test_default_radius() raises:

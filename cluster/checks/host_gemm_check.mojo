@@ -15,7 +15,7 @@ at the default: the answer may not move."""
 from std.memory import bitcast
 
 from gemm.host.gemm_oracle import OP_NN, OP_NT, OP_TN, gemm_oracle, gemm_oracle_serial
-from cluster.host.host_gemm_cells import host_gemm_oracle
+from x_decomp.host_gemm_cells import host_gemm_oracle
 
 
 def _val(i: Int, salt: Int) -> Float32:

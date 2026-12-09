@@ -61,7 +61,7 @@ is row tasks across the cores (core/host_finite_scan.mojo).
 from std.memory import unsafe_memcpy
 from std.sys.info import size_of
 from core.admitted_refusals import admitted_finite_wording
-from core.scale_gamma_exact import SGX_BAD
+from kernel_methods.scale_gamma_exact import SGX_BAD
 from core.family_cast_impl import family_min_f32
 from core.host_finite_scan import host_all_finite_f32
 from core.member_abi import (

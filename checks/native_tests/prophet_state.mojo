@@ -35,7 +35,7 @@ from sequence.exec_device import DeviceExec
 from sequence.fit_team_impl import prophet_fit_team_impl
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.entry_table import EntryRef, entry_ref_word
-from core.xseq_entry_table import XS_OP_COUNT
+from sequence.xseq_entry_table import XS_OP_COUNT
 from sequence.xseq_glue_host import x_sequence_glue_host_v1
 from sequence.xseq_glue_device import x_sequence_glue_device_v1
 from sequence.xseq_prophet_run import (

@@ -27,7 +27,7 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.entry_table import entry_ref_same
-from core.neural_entry_table import (
+from transformer.neural_entry_table import (
     NeuralEntryKey, neural_entry_call, neural_ref, NEURAL_TABLE_BLOCK_FORWARD, NEURAL_TABLE_BLOCK_TRAIN,
     NEURAL_TABLE_MAMBA_TRAIN, NEURAL_BLOCK_FORWARD_FRESH,
     NEURAL_BLOCK_SESSION_FORWARD_FRESH, NEURAL_BLOCK_BACKWARD, NEURAL_MAMBA1_BACKWARD,

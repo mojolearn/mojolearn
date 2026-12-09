@@ -3,7 +3,7 @@
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.hostptr import i32_ptr
 from core.shared_slot import SharedSlot
-from core.dbscan_native_api import (
+from dbscan.dbscan_native_api import (
     DBSCANNativeKernels, DBSCANProviderAPI, DBSCANFitRequest, DBSCANCoreRequest, DBSCANGatherRequest,
     DBSCANReferenceRequest, DBSCANQueryRequest, DBSCANResidentQuery,
 )

@@ -100,7 +100,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from std.memory import bitcast
 from std.math import sqrt
 
-from core.gemm import gemm_tn, gemm_tn_via_transpose
+from gemm.gemm import gemm_tn, gemm_tn_via_transpose
 from core.column_stats import shift_columns_kernel
 from core.xtdz_coalesced import column_mean_launch
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
@@ -112,7 +112,7 @@ from checks.kernel_matrix import (
     vendor_fp32_matmul_precision_name,
 )
 from checks.hardware_matrix import gram_splitk_is_target_arm
-from core.gram_splitk import (
+from gemm.gram_splitk import (
     GRAM_SPLITK_RESOLVED_COLUMN,
     gemm_tn_splitk,
     gram_centered_splitk,

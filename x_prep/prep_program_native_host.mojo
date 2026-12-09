@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Image-local adapter to the existing preprocessing program executor."""
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from core.scaler_native_api import PrepProgramKernels, PrepProgramRequest
+from preprocessing.scaler_native_api import PrepProgramKernels, PrepProgramRequest
 from x_prep.host.program import run_program_host
 
 struct PrepProgramHostKernels(PrepProgramKernels):

@@ -120,7 +120,7 @@ def test_rows_files_read_as_the_targeted_job_reads_them():
 # ---- the FAST list (tools/ops/measure_fast_rows.tsv; lane fast-measure-prep, 2026-12-03) ------------------------------
 FAST = os.path.join(HERE, "ops", "measure_fast_rows.tsv")
 #: the NVIDIA/AMD fast decision modules: every route constant in them is a row's reason or named under NO ROW
-FAST_MODULES = ("core/classical_fast_nvamd.mojo", "core/neural_fast_nvamd.mojo", "core/d64_words_fast.mojo",
+FAST_MODULES = ("core/classical_fast_nvamd.mojo", "autograd/neural_fast_nvamd.mojo", "core/d64_words_fast.mojo",
                 "gbdt/fast_pass_switches.mojo", "xtrees/fast_pass_switches.mojo",
                 "ensemble/decisiontree/batched_levelalgo/fast_pass_switches.mojo",
                 "extratrees/impl/decisiontree/batched_levelalgo/fast_pass_switches.mojo")

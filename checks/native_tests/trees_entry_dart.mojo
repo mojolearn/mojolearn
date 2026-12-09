@@ -39,8 +39,8 @@ from checks.native_tests.mf_ada_fits import AdaSpec, ada_fit, ada_predict_codes,
 from xtrees.trees_boost_run import _sub_seed
 from core.entry_table import entry_ref_same
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from core.trees_entry_table import TreesEntryKey
-from core.trees_entry_table_dart import trees_dart_table_entry
+from xtrees.trees_entry_table import TreesEntryKey
+from xtrees.trees_entry_table_dart import trees_dart_table_entry
 from xtrees.dart_abi import XD_DART_ABI, XD_OP_COUNT, XD_CAP_ROUND, XD_CAP_RESIDENT, XD_STEP, XD_ADD
 from xtrees.dart_host import DART_HOST
 from xtrees.dart_runs_host import publish_x_trees_dart_host

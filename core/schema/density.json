@@ -99,7 +99,7 @@
         {
           "name": "kernel",
           "type": "hook",
-          "hook": "core/density_schema.mojo kde_name_hook",
+          "hook": "dbscan/density_schema.mojo kde_name_hook",
           "default": "gaussian",
           "pack": {"word": 2},
           "spellings": {"gaussian": 0, "tophat": 1, "epanechnikov": 2, "exponential": 3, "linear": 4, "cosine": 5},
@@ -118,7 +118,7 @@
         {
           "name": "metric",
           "type": "hook",
-          "hook": "core/density_schema.mojo kde_name_hook",
+          "hook": "dbscan/density_schema.mojo kde_name_hook",
           "default": "euclidean",
           "pack": {"word": 3},
           "spellings": {"euclidean": 0, "l2": 1, "sqeuclidean": 2, "l1": 3, "cityblock": 4, "manhattan": 5, "chebyshev": 6, "cosine": 7, "minkowski": 8},
@@ -137,7 +137,7 @@
         {
           "name": "metric_params",
           "type": "hook",
-          "hook": "core/density_schema.mojo kde_metric_params_hook",
+          "hook": "dbscan/density_schema.mojo kde_metric_params_hook",
           "default": null,
           "dict_keys": "text",
           "note": "FILE FIX dict_rule kde_metric_params: the hook (C16, READER) reads the DICT value (text keys) and refuses more than one argument with 'mojolearn KernelDensity: only metrics with a single argument are supported (cuML raises the same, kernel_density.py:304-306)'.",

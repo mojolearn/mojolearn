@@ -17,7 +17,7 @@ from sequence.ops_impl import (
     prophet_fit_impl, prophet_predict_impl, prophet_predict_days_impl, var_fit_impl, var_forecast_impl, stl_impl,
 )
 from sequence.prophet_prep import prophet_changepoints, prophet_days, prophet_features
-from core.xseq_entry_table import (
+from sequence.xseq_entry_table import (
     XS_THETA, XS_THETA_FORECAST, XS_CROSTON, XS_CROSTON_FORECAST, XS_ETS, XS_GARCH, XS_PROPHET_DAYS,
     XS_PROPHET_FEATURES, XS_PROPHET_CHANGEPOINTS, XS_PROPHET_FIT, XS_PROPHET_PREDICT, XS_PROPHET_PREDICT_DAYS,
     XS_VAR_FIT, XS_VAR_FORECAST, XS_STL, XS_GARCH_SIMULATE,

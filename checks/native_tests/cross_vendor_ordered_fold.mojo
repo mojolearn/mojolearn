@@ -26,12 +26,12 @@ first group of a split launch (case 3, if HPD_FOLD_STAGE is lowered below 9 x 70
 """
 from std.memory import bitcast
 from core.entry_table import EntryRef
-from core.parallel_entry_table import PARALLEL_TABLE_BASE, ParallelEntryKey, parallel_ref, parallel_entry_vendor, parallel_ordered_fold_f32
+from parallel.parallel_entry_table import PARALLEL_TABLE_BASE, ParallelEntryKey, parallel_ref, parallel_entry_vendor, parallel_ordered_fold_f32
 from core.hotpath_impl_rows import ordered_fold_f32
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from checks.vendor import COMPILED_VENDOR
-from core.parallel_base_entry_host import publish_parallel_base_host
-from core.parallel_base_entry_device import publish_parallel_base_device
+from parallel.parallel_base_entry_host import publish_parallel_base_host
+from parallel.parallel_base_entry_device import publish_parallel_base_device
 from core.epoch_schedule import splitmix64
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, check_cases_serial, require, CPU_COLUMN_BUILD

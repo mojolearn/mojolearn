@@ -23,8 +23,8 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from core.entry_table import entry_ref_same
 from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from core.linear_entry_table import LinearEntryKey, linear_table_publish, linear_table_entry, LINEAR_TABLE_DECOMP
-from core.decomp_entry_table import decomp_ref, decomp_table_call
+from glm.linear_entry_table import LinearEntryKey, linear_table_publish, linear_table_entry, LINEAR_TABLE_DECOMP
+from x_decomp.decomp_entry_table import decomp_ref, decomp_table_call
 from x_decomp.descriptor_host import x_decomp_host_v1, X_DECOMP_HOST_API
 from x_decomp.descriptor_schema import (
     XD_ABI_NAME, XD_OPERATION_COUNT, XD_RAND, XD_LU, XD_LU_SOLVE, XD_EIGH, XD_LASSO_ROWS, XD_LARS_ROWS,

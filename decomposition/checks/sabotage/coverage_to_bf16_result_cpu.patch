@@ -1,5 +1,5 @@
---- a/decomposition/linalg_host_impl.mojo
-+++ b/decomposition/linalg_host_impl.mojo
+--- a/x_decomp/linalg_host_impl.mojo
++++ b/x_decomp/linalg_host_impl.mojo
 @@ -109,9 +109,9 @@
      """The GIL-free body of `to_bf16_binding` (moved word for word)."""
      var x = read_f32(src_address, count)

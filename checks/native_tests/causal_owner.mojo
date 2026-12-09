@@ -16,10 +16,10 @@ case, then the test-and-set under contention: every host worker tries to
 take ONE word many times, and no two are ever inside it together.
 """
 from std.testing import TestSuite
-from core.causal_layer_run import (
+from transformer.causal_layer_run import (
     CAUSAL_LAYER_TRANSFORMER, CAUSAL_LAYER_MAMBA1, CAUSAL_LAYER_MAMBA2, CAUSAL_LAYER_OTHER,
 )
-from core.causal_owner import (
+from transformer.causal_owner import (
     CausalModelWords, causal_positions_admit, causal_engine_candidate, causal_resident_candidate,
     causal_program_route, CAUSAL_ROUTE_PROGRAM,
     CausalStateWords, CausalBufferWords, CausalLayerStateWords, causal_state_admit,

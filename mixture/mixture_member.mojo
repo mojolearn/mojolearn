@@ -128,7 +128,7 @@ from core.member_abi import (
 from core.member_abi import MEMBER_OP_SCORE, MEMBER_CAN_SCORE  # lane mf-rows8c: GaussianMixture.score
 from core.member_families import MEMBER_FAMILY_MIXTURE
 from core.cluster_member_words import member_words_byte_slots, member_words_take_text
-from core.mixture_native_api import (
+from mixture.mixture_native_api import (
     GmmDriver, GmmFitRequest, GmmScoreRequest, MIXTURE_NATIVE_PREDICT, MIXTURE_NATIVE_PREDICT_PROBA,
     MIXTURE_NATIVE_SCORE_SAMPLES, MIXTURE_CAP_FIT_PREDICT, MIXTURE_NATIVE_SCORE_BIC_AIC,
 )
@@ -136,7 +136,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
-from core.mixture_native_api import MIXTURE_CAP_DEV_STORE
+from mixture.mixture_native_api import MIXTURE_CAP_DEV_STORE
 from core.member_scope_rows import MemberScopeRows, member_scope_rows, member_scope_rows_done
 # lane P3-M-MIX: the schema form (bic / aic queries, sample's option word, the option route on the x_cluster member)
 from core.member_abi import MemberRef, member_call, MEMBER_FIT_OPTIONS, MEMBER_SEEDS_LENT, MEMBER_FAMILY_QUERY

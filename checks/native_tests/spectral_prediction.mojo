@@ -10,7 +10,7 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, require
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
-from core.spectral_native_api import SpectralDriver, SpectralStateView, SpectralQueryShape, SpectralQueryRequest
+from spectral.spectral_native_api import SpectralDriver, SpectralStateView, SpectralQueryShape, SpectralQueryRequest
 from checks.native_tests.spectral_native import source, source_unchanged, guarded, finite, guards, fit, same_columns
 from checks.native_tests.spectral_dense import clear
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL

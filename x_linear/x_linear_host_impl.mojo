@@ -8,11 +8,11 @@ with no Python import, moved word for word (lane thin-core, 2026-10-21: a
 pure move, no bit change)."""
 from core.classical_identical_controls.linear_controls import ENETCV_FOLD_BLOCKS
 from x_linear.enetcv_blocks import fb_host_words
-from x_linear.ops import FP, IP, c1_code_targets_row
+from x_decomp.ops import FP, IP, c1_code_targets_row
 from core.host_parallel import host_parallelize
 from core.host_finite_scan import host_all_finite_f32
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count, host_predict_task_count_work
-from core.py2mojo_rows import ROWS_HUBER_OUT, ROWS_LRCV_PROBA, ROWS_SGD_PROBA, rows_one
+from glm.py2mojo_rows import ROWS_HUBER_OUT, ROWS_LRCV_PROBA, ROWS_SGD_PROBA, rows_one
 from std.memory import bitcast
 from x_linear.dispatch_host import fit_dispatch
 from x_linear.dispatch import decision_one, decision_code_row, team_rows, team_own, ALGO_ISOTONIC, ALGO_LOGCV, ALGO_RIDGE, isotonic_abi_check

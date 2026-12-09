@@ -1,5 +1,5 @@
---- a/core/shard_merge_device.mojo
-+++ b/core/shard_merge_device.mojo
+--- a/parallel/shard_merge_device.mojo
++++ b/parallel/shard_merge_device.mojo
 @@ -309,8 +309,8 @@
          return
      for a in range(k):

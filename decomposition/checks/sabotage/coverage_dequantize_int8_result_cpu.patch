@@ -1,5 +1,5 @@
---- a/decomposition/linalg_host_impl.mojo
-+++ b/decomposition/linalg_host_impl.mojo
+--- a/x_decomp/linalg_host_impl.mojo
++++ b/x_decomp/linalg_host_impl.mojo
 @@ -100,9 +100,9 @@
      var q = read_i8(q_address, rows * cols)
      var e = read_i32(e_address, rows)

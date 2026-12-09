@@ -1,7 +1,7 @@
-diff --git a/core/msel_search_run.mojo b/core/msel_search_run.mojo
+diff --git a/model_selection/msel_search_run.mojo b/model_selection/msel_search_run.mojo
 index b25667179e..6ff791a7c8 100644
---- a/core/msel_search_run.mojo
-+++ b/core/msel_search_run.mojo
+--- a/model_selection/msel_search_run.mojo
++++ b/model_selection/msel_search_run.mojo
 @@ -527,11 +527,11 @@ def _respond(run_at: Int, v: Int, op: Int, side: _Side, cols: Int, dst: Int, cap
          if dtype == MEMBER_F64:
              var p64 = _F64P(unsafe_from_address=dst)

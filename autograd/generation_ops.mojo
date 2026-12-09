@@ -53,7 +53,7 @@ from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from sequence.ops import FP
 from sequence.exec_device import DeviceExec
-from core.generation_sampling_f32 import sampling_pick_f32
+from transformer.generation_sampling_f32 import sampling_pick_f32
 from autograd.block_step_ops import block_buffer_view
 
 comptime OPS_LM_PICK = 85

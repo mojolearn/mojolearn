@@ -10,7 +10,7 @@ x_linear/device.mojo `_iso_fit_grid`; both produce the same permutation (the
 order (x, y, row) is total) and then run the same statements
 (`iso_fit_sorted` here, its grid kernels there).
 """
-from x_linear.ops import FP, IP, ld, st, ldi, sti
+from x_decomp.ops import FP, IP, ld, st, ldi, sti
 from x_linear.isotonic import iso_merge_passes, iso_fit_sorted
 from core.host_lanes import host_row_tasks
 from core.host_parallel import host_parallelize

@@ -17,7 +17,7 @@ relation and the tolerances are unchanged). No `main()`: importable.
 """
 from std.math import sqrt, cos, log
 from core.entry_table import EntryRef
-from core.xcnn_entry_table import XcnnEntryKey, xcnn_entry_ref
+from x_cnn.xcnn_entry_table import XcnnEntryKey, xcnn_entry_ref
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from x_cnn.bn_run import BnSettings, bn_run_prep, bn_run_aux_head, bn_run_aux_count, bn_run_forward, bn_run_backward
 from x_cnn.conv_run import (

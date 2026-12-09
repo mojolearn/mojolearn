@@ -36,11 +36,11 @@ from core.member_abi import (
     MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE,
     member_call,
 )
-from core.xneighbors_member import (
+from x_neighbors.xneighbors_member import (
     xneighbors_member_v2, XNEIGHBORS_KIND_LABEL_PROPAGATION, XNEIGHBORS_KIND_LABEL_SPREADING,
     LP_BLOCK_ROWS, LP_BLOCK_DISTRIBUTIONS, LP_BLOCK_TRANSDUCTION, LP_BLOCK_SCALARS,
 )
-from core.neighbors_native_driver import XnDriver
+from neighbors.neighbors_native_driver import XnDriver
 from neighbors.label_propagation_run import LpFitRequest, LpQueryRequest, lp_fit_run, lp_query_run
 from neighbors.neighbors_semi_run import xn_semi_knn_k, xn_lp_static_weight
 from neighbors.neighbors_graph_run import xn_f32_word

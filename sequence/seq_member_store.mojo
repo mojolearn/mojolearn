@@ -27,7 +27,7 @@ from core.device_work_lock import DeviceWorkHold, device_work_entry
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from core.shared_slot import SharedSlot
 from sequence.exec_device import sequence_ctx
-from x_prep.transport_abi import XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE, xp_validate_call
+from core.transport_abi import XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE, xp_validate_call
 
 # Name V<n> and version made equal (lane fix-slots, 2026-12-06): the layout is unchanged; the lower of the two moved up.
 comptime _STORE_NAME = (

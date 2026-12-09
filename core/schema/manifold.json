@@ -19,7 +19,7 @@
       "fixed": {"0": 0.0, "16": 0.0, "17": 0.0, "18": 0.5},
       "mode_word": {"word": 19, "identical": 1.0, "fast": 0.0},
       "route_words": {"24": "a route word (pass 2's route row)", "25": "a route word", "26": "a route word", "27": "a route word", "28": "a route word", "29": "a route word"},
-      "fit_flag": "core/manifold_member.mojo MANIFOLD_FIT_C_PATH",
+      "fit_flag": "umap/manifold_member.mojo MANIFOLD_FIT_C_PATH",
       "y_by_param": {"target_metric": {"categorical": "labels", "l2": "F32", "euclidean": "F32"}},
       "unlabeled": true,
       "note": "pass 3, lane M-MANI: fit_flag MANIFOLD_FIT_C_PATH is the public door's MANIFOLD_FIT_CURVE | MANIFOLD_FIT_GRAPH_KEEP (THE GRAPH RECORD, so graph_ is served); y_by_param (C41) + unlabeled (C43): with target_metric='categorical' the core encodes y as labels (numbers or TEXT), the label -1 is no class and its rows keep -1, the Python door's `_umap_target` coding (bindings/mani_umap_native_door.mojo :244-321: labels other than -1 numbered 0.. in ascending order); the member reads the int32 codes (core/manifold_member.mojo `_c_coded`). l2 / euclidean: float32 targets, as before.",
@@ -83,7 +83,7 @@
          "enum_text": "ValueError: UMAP metric={repr} is not supported; the kNN computes ['chebyshev', 'cityblock', 'cosine', 'euclidean', 'infinity', 'l1', 'l2', 'linf', 'linfinity', 'manhattan', 'minkowski', 'sqeuclidean', 'taxicab'] and 'precomputed' takes a sparse distance graph (a callable, and every other name, is refused by name)",
          "kind_texts": ["TypeError: UMAP metric requires a native string; Python protocols are not supported", "TypeError: UMAP metric requires a native string; Python protocols are not supported", "TypeError: UMAP metric requires a native string; Python protocols are not supported", "", "TypeError: UMAP metric requires a native string; Python protocols are not supported"],
          "stage": "construct", "value": "str", "doc": "Distance metric of the neighbor graph."},
-        {"name": "metric_kwds", "type": "hook", "hook": "core/manifold_schema.mojo umap_metric_kwds_hook", "default": null, "pack": {"word": 13},
+        {"name": "metric_kwds", "type": "hook", "hook": "umap/manifold_schema.mojo umap_metric_kwds_hook", "default": null, "pack": {"word": 13},
          "note": "lane M-MANI: the door's reading (bindings/umap_parameters_native_door.mojo :200-221) as a hook (C16): None packs p = 2.0 into word 13 (was a fixed word); a dict: string keys, minkowski's 'p' finite and positive, every other key refused by name.",
          "kind_texts": ["TypeError: UMAP metric_kwds requires an exact native dictionary", "TypeError: UMAP metric_kwds requires an exact native dictionary", "TypeError: UMAP metric_kwds requires an exact native dictionary", "TypeError: UMAP metric_kwds requires an exact native dictionary", "", "TypeError: UMAP metric_kwds requires an exact native dictionary", "TypeError: UMAP metric_kwds requires an exact native dictionary", ""],
          "stage": "construct", "value": "dict|None", "doc": "Metric arguments; only {'p': value} with metric='minkowski' (p > 0, default 2.0)."},
@@ -107,7 +107,7 @@
          "stage": "fit_data", "value_stage": "construct", "value": "str|array", "doc": "Start of the layout: 'spectral', 'multi_component', 'random', 'pca' or an array."},
         {"name": "neighbors", "type": "union", "default": "exact",
          "forms": [
-           {"accept": "spelling", "spellings": {"ivf": 1}, "fit_flag": "core/manifold_member.mojo MANIFOLD_FIT_IVF"},
+           {"accept": "spelling", "spellings": {"ivf": 1}, "fit_flag": "umap/manifold_member.mojo MANIFOLD_FIT_IVF"},
            {"accept": "spelling", "spellings": {"exact": 0}, "enum_text": "ValueError: UMAP neighbors={repr} must be 'exact' or 'ivf'"}
          ],
          "refuse_when": [{"if": {"all": [{"param": "@self", "in": ["ivf"]}, {"param": "metric", "not_in": ["euclidean", "l2"]}]}, "text": "ValueError: UMAP neighbors='ivf' supports metric='euclidean' only; got metric={param_repr:metric}"}],

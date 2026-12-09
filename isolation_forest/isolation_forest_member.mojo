@@ -79,7 +79,7 @@ from std.sys.info import size_of
 from core.entry_table import EntryRef, entry_ref_unresolved, entry_ref_vendor
 from core.device_work_lock import DeviceWorkHold, device_work_at
 from core.fit_loop_clock import FitLoop
-from core.iforest_entry import (
+from isolation_forest.iforest_entry import (
     IFForestRunRequest, IFForestSpans, IFRunRequest, IF_CAP_RESIDENT, IF_CAP_SCORES_F64, IF_CAP_SLOT_X, IF_CAP_FIT_SLOT_X, IF_EXPORT_INFO,
     if_entry_caps, if_entry_export, if_entry_forest_run, if_entry_release, if_entry_run,
 )

@@ -17,8 +17,8 @@ from std.testing import TestSuite
 from core.entry_table import entry_ref_same
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from checks.vendor import COMPILED_VENDOR
-from core.linear_entry_table import LinearEntryKey
-from core.linear_entry_table_multi import ridge_multi_table_entry, RIDGE_MULTI_ABI, RM_OP_COUNT
+from glm.linear_entry_table import LinearEntryKey
+from glm.linear_entry_table_multi import ridge_multi_table_entry, RIDGE_MULTI_ABI, RM_OP_COUNT
 from xtrees.linear_multi_calls import (
     ridge_multi_ref, ridge_multi_available, rm_col_sums, rm_means_finish, rm_center, rm_fit, rm_predict,
 )

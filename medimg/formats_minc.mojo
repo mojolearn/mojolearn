@@ -35,10 +35,10 @@ parallel (core/hdf5_data.mojo), one parallel pass writing every voxel. State: no
 from std.math import isfinite
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from core.hdf5_file import H5File, H5_UNDEF, h5_from_bytes, H5T_FIXED, H5T_FLOAT
-from core.hdf5_read import H5Object, H5Attr, h5_object, h5_path, h5_attributes, h5_find_attr
-from core.hdf5_data import H5Data, h5_read_data, h5_attr_data, h5_f64_values, h5_texts, h5_is_text, h5_element_f64
-from core.netcdf_read import (
+from formats.hdf5_file import H5File, H5_UNDEF, h5_from_bytes, H5T_FIXED, H5T_FLOAT
+from formats.hdf5_read import H5Object, H5Attr, h5_object, h5_path, h5_attributes, h5_find_attr
+from formats.hdf5_data import H5Data, h5_read_data, h5_attr_data, h5_f64_values, h5_texts, h5_is_text, h5_element_f64
+from formats.netcdf_read import (
     NcFile, NcVar, NcAttr, nc_from_bytes, nc_attr_index, nc_values_at, nc_type_size, NC_BYTE, NC_CHAR, NC_SHORT,
     NC_INT, NC_FLOAT, NC_DOUBLE,
 )

@@ -67,7 +67,7 @@ from std.atomic import Atomic, Ordering
 from std.memory import alloc
 from max.gpu.host import DeviceBuffer
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.records_death_ring import records_dead_keys_since, records_death_seq
+from sequence.records_death_ring import records_dead_keys_since, records_death_seq
 from core.shared_slot import SharedSlot
 from sequence.ops import FP
 from sequence.exec_device import DeviceExec, _pcopy

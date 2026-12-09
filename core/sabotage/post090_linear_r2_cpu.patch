@@ -1,6 +1,6 @@
-diff --git a/core/linear_score_run.mojo b/core/linear_score_run.mojo
---- a/core/linear_score_run.mojo
-+++ b/core/linear_score_run.mojo
+diff --git a/glm/linear_score_run.mojo b/glm/linear_score_run.mojo
+--- a/glm/linear_score_run.mojo
++++ b/glm/linear_score_run.mojo
 @@ -78,8 +78,10 @@
 
  def linear_r2_finish(entry: NativeDescriptorCall, layout: LinearR2Layout, address: Int,

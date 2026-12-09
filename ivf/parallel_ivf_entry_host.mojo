@@ -12,7 +12,7 @@ doors `ivf_shard_plan` and `ivf_merge_shards` ran, and the body of the
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.parallel_entry_table import (
+from parallel.parallel_entry_table import (
     PARALLEL_TABLE_IVF, PI_SHARD_PLAN, PI_MERGE_SHARDS, ParallelEntryKey, parallel_check_spans,
     parallel_table_publish,
 )

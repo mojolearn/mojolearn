@@ -44,7 +44,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu import block_dim, block_idx, thread_idx
 from std.math import isfinite
 from std.memory import bitcast
-from neighbors.estimator import knn_search_slot_queries
+from neighbors.seam_knn import seam_knn_search_slot_queries, seam_knn_search_slot_queries_metric  # the nbr stack's entry
 from umap.params import UMAPParams
 from umap.transform_rows import (
     TR_EMBED_NONFINITE,
@@ -231,11 +231,11 @@ def transform_device(
     # The k-NN over the device training block and the device queries (host
     # result pointers: the neighbors family's interface).
     if params.metric == -1:
-        _ = knn_search_slot_queries(ctx, dx, n_train, dq, n_queries, n_features, k, hd.unsafe_ptr(),
-                                    hi.unsafe_ptr())
+        _ = seam_knn_search_slot_queries(ctx, dx, n_train, dq, n_queries, n_features, k, hd.unsafe_ptr(),
+                                         hi.unsafe_ptr())
     else:
-        _ = knn_search_slot_queries(ctx, dx, n_train, dq, n_queries, n_features, k, hd.unsafe_ptr(),
-                                    hi.unsafe_ptr(), metric=params.metric, metric_arg=params.metric_arg)
+        _ = seam_knn_search_slot_queries_metric(ctx, dx, n_train, dq, n_queries, n_features, k, hd.unsafe_ptr(),
+                                                hi.unsafe_ptr(), params.metric, params.metric_arg)
     ctx.synchronize()
     var edges = n_queries * k
     var dd = ctx.enqueue_create_buffer[DType.float32](edges)

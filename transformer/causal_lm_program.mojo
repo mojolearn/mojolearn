@@ -50,7 +50,7 @@ from std.memory import bitcast
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.cast_in import CastIn, CAST_KIND_SIGNED
 from core.neural_context import neural_ctx
-from core.weight_epoch import weight_epoch
+from transformer.weight_epoch import weight_epoch
 from sequence.ops import FP
 from sequence.exec_device import DeviceExec
 from autograd.rankn import ShapeN
@@ -68,7 +68,7 @@ from transformer.fixed15_layer_weights import (
     _int15_entry_parts, _upload_planes, _upload_planes_one, _profile_weights, _lean_for_w,
 )
 from transformer.block_options import BLOCK_OPTION_ADDRS
-from core.numeric_profile_parts_sabotage import np_parts_sabotage_program
+from transformer.numeric_profile_parts_sabotage import np_parts_sabotage_program
 from transformer.impl.llama.modeling_llama import LlamaDeviceWeights
 from max.gpu.host import DeviceContext
 from autograd.program_control import control_prepare, control_run

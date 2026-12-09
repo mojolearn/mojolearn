@@ -77,7 +77,7 @@
       "source_anchors": [
         "core/column_stats.mojo",
         "preprocessing/standard.mojo",
-        "glm/impl/center_device.mojo"
+        "x_decomp/center_device.mojo"
       ],
       "arm_a": "Calculate independent sums/counts or centered second moments in a single tiled read, maintaining separate accumulators and the incumbent order for each output.",
       "arm_b": "Separate passes over identical input for each statistic.",
@@ -135,7 +135,7 @@
         "normalized classical distances"
       ],
       "source_anchors": [
-        "glm/impl/center_device.mojo",
+        "x_decomp/center_device.mojo",
         "core/row_norms.mojo",
         "preprocessing/standard.mojo"
       ],

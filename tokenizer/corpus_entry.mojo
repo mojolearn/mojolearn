@@ -49,9 +49,9 @@ from core.member_route_rule import (
 from core.member_route_resolve import member_route
 from core.device_route import DEVICE_INSTALL
 from core.native_json_value import JsonDoc, json_parse
-from core.lm_corpus_files_run import corpus_env_lm_cache, corpus_run_expand, corpus_run_normalize, corpus_run_resolve
-from core.lm_corpus_prepare_run import CorpusPrepareRequest, corpus_prepare_run
-from core.tokenizer_gpu_entry_table import TOK_GPU_OP_COUNT
+from tokenizer.lm_corpus_files_run import corpus_env_lm_cache, corpus_run_expand, corpus_run_normalize, corpus_run_resolve
+from tokenizer.lm_corpus_prepare_run import CorpusPrepareRequest, corpus_prepare_run
+from tokenizer.tokenizer_gpu_entry_table import TOK_GPU_OP_COUNT
 from tokenizer.gpu.corpus_gpu import corpus_gpu_entry_dispatch
 from tokenizer.impl.vocab_build import ranks_text
 from tokenizer.impl.tokenizer_host_shell_impl import BpeHandle

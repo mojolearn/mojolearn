@@ -1,6 +1,6 @@
-diff --git a/core/hdf5_file.mojo b/core/hdf5_file.mojo
---- a/core/hdf5_file.mojo
-+++ b/core/hdf5_file.mojo
+diff --git a/formats/hdf5_file.mojo b/formats/hdf5_file.mojo
+--- a/formats/hdf5_file.mojo
++++ b/formats/hdf5_file.mojo
 @@ -298,7 +298,7 @@
          # scratch-pad (cache type 1: the group's B-tree and local heap)
          var entry = p + 4 * f.so

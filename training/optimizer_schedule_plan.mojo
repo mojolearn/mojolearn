@@ -19,14 +19,9 @@ def optimizer_schedule_config_name(kind: Int) raises -> String:
     raise Error("IndexError: tuple index out of range")
 
 
-def optimizer_schedule_config_kind(name: String) raises -> Int:
-    if name == "constant":
-        return 0
-    if name == "linear":
-        return 1
-    if name == "cosine":
-        return 2
-    raise Error("KeyError: unknown native schedule kind")
+# `optimizer_schedule_config_kind`: core/schedule_words.mojo (lane split-seams-b, moved unchanged: the shared state
+# operations read it), imported back
+from core.schedule_words import optimizer_schedule_config_kind
 
 
 def optimizer_warmup_schedule(kind: Int, peak: Float64, low: Float64,

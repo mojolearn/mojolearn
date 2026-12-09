@@ -1,6 +1,6 @@
-diff --git a/x_linear/ops.mojo b/x_linear/ops.mojo
---- a/x_linear/ops.mojo
-+++ b/x_linear/ops.mojo
+diff --git a/x_decomp/ops.mojo b/x_decomp/ops.mojo
+--- a/x_decomp/ops.mojo
++++ b/x_decomp/ops.mojo
 @@ -163,7 +163,7 @@
      DEVIATION 5000 (IDENTITY_PATHS row 100): the lane's one fold order."""
      var acc = Float32(0)

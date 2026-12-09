@@ -90,7 +90,7 @@ from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN
 from core.member_abi import MEMBER_X_TESTED, MEMBER_ENTRY_TESTS, MEMBER_NO_RESIDENT, MEMBER_HOME_DEVICE
 from core.admitted_refusals import admitted_finite_refuse, door_rows_refuse
 from core.member_families import MEMBER_FAMILY_KERNEL_RIDGE
-from core.kernel_family_admit import KERNEL_RIDGE_Y_TESTED
+from kernel_methods.kernel_family_admit import KERNEL_RIDGE_Y_TESTED
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import (
     MemberFoldX, member_fold_x_open, member_fold_x_close,

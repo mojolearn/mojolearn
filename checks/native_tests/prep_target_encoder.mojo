@@ -33,11 +33,11 @@ classes, the cv argument (a scikit-learn splitter refused by name, a mojolearn s
 pairs' cover and training-row checks), the given category lists' validation, and the parameter refusals. Every case
 is an independent unit; the case tables run across host cores.
 """
-from core.prep_encode_prog_run import EncProgram
-from core.prep_encode_cats_run import (
+from x_prep.prep_encode_prog_run import EncProgram
+from x_prep.prep_encode_cats_run import (
     CatAuto, CatBlock, CatFit, CAT_NONE, CAT_FIT_UNIQUE, cat_fit_stage, cat_auto_held, cat_auto_state, cat_i2f_stage,
 )
-from core.prep_encode_target_run import (
+from x_prep.prep_encode_target_run import (
     TargetFit, TargetApply, target_fit_stage, target_transform_stage, te_folds_stage, TE_NONE, TE_FOLDS_NONE,
     TE_FOLDS_STAGED, TE_FOLDS_GIVEN,
 )

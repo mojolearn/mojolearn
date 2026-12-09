@@ -1,6 +1,6 @@
-diff --git a/core/metrics_fn_entry.mojo b/core/metrics_fn_entry.mojo
---- a/core/metrics_fn_entry.mojo
-+++ b/core/metrics_fn_entry.mojo
+diff --git a/metrics/metrics_fn_entry.mojo b/metrics/metrics_fn_entry.mojo
+--- a/metrics/metrics_fn_entry.mojo
++++ b/metrics/metrics_fn_entry.mojo
 @@ -217,7 +217,7 @@
          if not fn_binary_set(lab.classes):
              raise Error("y_true takes value in " + fn_list_text(lab.classes) + " and pos_label is not specified: "

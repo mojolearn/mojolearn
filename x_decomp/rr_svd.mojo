@@ -18,7 +18,7 @@ is converged. The singular values are the rows' norms (the same fold), V =
 and the host column's (`host_rr_svd`), so the words are the same. No GPU
 import."""
 from checks.numerics import ftz, identical_mul, identical_mul_add, identical_sqrt
-from decomposition.checks.jacobi_eigh_device import jacobi_rotation_cs
+from x_decomp.jacobi_eigh_device import jacobi_rotation_cs
 from x_decomp.cells import F32Ptr, svd_rotation_significant
 from x_decomp.rr import pj_first, pj_second, rr_add, rr_sub
 

@@ -34,10 +34,10 @@ from core.member_abi import MemberCall, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP
     MEMBER_OP_EXPORT, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, MEMBER_BLOCK_FAMILY, MEMBER_I32
 from core.result_store import result_at, result_field, result_release
 from core.native_descriptor_call import native_descriptor_error
-from core.cross_vendor_fn_entry import CV_FN_ORDERED_FOLD, CV_FN_FOLD_PAIR, CV_FN_STATE_HASH, CV_FN_ADDRESSES, \
+from training.cross_vendor_fn_entry import CV_FN_ORDERED_FOLD, CV_FN_FOLD_PAIR, CV_FN_STATE_HASH, CV_FN_ADDRESSES, \
     CV_FN_INTS, cross_vendor_fn_entry_v1
-from core.cross_vendor_member import _cross_vendor_member, cross_row_json, CV_BLOCK_BATCH, CV_BLOCK_RATE
-from core.cross_vendor_native_run import CrossCoordinatorState
+from training.cross_vendor_member import _cross_vendor_member, cross_row_json, CV_BLOCK_BATCH, CV_BLOCK_RATE
+from training.cross_vendor_native_run import CrossCoordinatorState
 
 comptime C_CHECK_CASES = 8
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]

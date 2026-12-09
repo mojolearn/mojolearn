@@ -16,7 +16,7 @@ measures the float32 body's error, not the input's rounding. Labels are the clas
 encodes labels to these codes, the native programs never see the labels). The held-out rows are kept only where the
 reference's two largest probabilities differ by more than 1e-3, so `predict` is decided and compared exactly.
 
-The family's words (the check maps them onto the typed programs the doors build, core/prep_classify_prog_run.mojo):
+The family's words (the check maps them onto the typed programs the doors build, x_prep/prep_classify_prog_run.mojo):
 - CLS_OP_GNB: N, D, K, M (held-out rows), WEIGHTED, NPRI (0: priors=None), the float VAR_SMOOTHING; slots X (N x D),
   the codes (N, as float32 values), the held-out rows (M x D), the sample weights (one word when not WEIGHTED), the
   priors (in64; one word when NPRI is 0). Outputs theta_, var_, class_prior_, class_count_, predict_proba,

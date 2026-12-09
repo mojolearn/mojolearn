@@ -7,8 +7,8 @@ from x_decomp.cells import F32Ptr
 from x_decomp.pca_randomized import RDev
 from x_decomp.decomp_owner_kit import DecompDev
 from x_decomp.kpca_owner import kpca_eig_run
-from core.pca_native_api import pca_vendor_code
-from core.kpca_native_api import KPCAEigenRequest, KPCANativeKernels, KPCA_CAP_EIGEN
+from x_decomp.pca_native_api import pca_vendor_code
+from x_decomp.kpca_native_api import KPCAEigenRequest, KPCANativeKernels, KPCA_CAP_EIGEN
 
 
 def _pointer(address: Int) raises -> F32Ptr:

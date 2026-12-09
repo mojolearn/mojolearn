@@ -7,8 +7,8 @@ Expected integers are analytic dot products of the original 2x3 source and
 """
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
-from core.pca_native_api import PCAFoldStore
-from core.tsvd_native_api import TSVDNativeDriver, TSVDQueryRequest, TSVDFitRequest, TSVD_RANDOMIZED
+from x_decomp.pca_native_api import PCAFoldStore
+from x_decomp.tsvd_native_api import TSVDNativeDriver, TSVDQueryRequest, TSVDFitRequest, TSVD_RANDOMIZED
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from decomposition.tsvd_native_host import tsvd_host_native_v1
 from checks.kernel_matrix import TARGET_COLUMN, COLUMN_CPU

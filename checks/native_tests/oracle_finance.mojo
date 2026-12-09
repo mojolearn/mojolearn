@@ -21,7 +21,7 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from checks.native_tests.oracle_fixture import (
     OracleCase, oracle_read, oracle_index, oracle_check_out, oracle_refused, oracle_answered,
 )
-from core.prep_classify_prog_run import ClsBorrowed
+from x_prep.prep_classify_prog_run import ClsBorrowed
 from covariance.run import cov_fit_run, cov_mahalanobis_run, cov_score_run, cov_loglik_run
 from covariance.fn_entry import cov_fn_plan
 from sequence.exec import HostExec

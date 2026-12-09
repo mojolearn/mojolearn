@@ -3,7 +3,7 @@
 """Random Forest estimator surface, parameters, metrics, training dispatch, and host inference, aligned with pinned cuML behavior."""
 
 from ensemble.bootstrap_sort import sort_passes_for, sort_selected_rows
-from ensemble.rf_notices import (
+from core.rf_notices import (
     rf_notice, RF_NOTICE_OOB_PARTIAL, RF_NOTICE_MAX_SAMPLES_IGNORED,
 )
 # TOMBSTONE: MOJOLEARN_TREES_RF_SAMPLE (ALWAYS_OFF_DELETE, EXP:1610) deleted 2026-11-15 by expdel2-39-trees; code recoverable at the deletion commit^.

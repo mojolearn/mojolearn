@@ -35,7 +35,7 @@ from x_decomp.lle_local import (
 )
 from std.sys.compile import is_defined
 
-from decomposition.host.linalg_public import host_eigh, host_qr_r
+from x_decomp.linalg_public import host_eigh, host_qr_r
 from checks.numerics import ftz
 from core.host_finite_scan import host_all_finite_f32
 from core.host_parallel import host_parallelize
@@ -86,7 +86,7 @@ from x_decomp.exec_trait import Exec
 from gemm.contract import CONTRACT_K_LEAF_MIN, contract_leaf_size, leaf_begin, leaf_count, leaf_end
 from x_decomp.tsqr_host import ts_apply_host, ts_apply_host_owned, ts_factor_host, ts_factor_host_owned, ts_release_host, _TsHost
 from x_decomp.tsqr_core import RSVD_IDN_TSQR_ORTHO, orth_tsqr_shape_ok
-from glm.host.center_host import center_on_cpu, col_sums_on_cpu
+from x_decomp.center_host import center_on_cpu, col_sums_on_cpu
 from x_decomp.qr_sliced_host import qs_geqrf_host, qs_orgqr_host
 from x_decomp.host_qr import fast_qr_finish, qr_slice, qr_slices
 from x_decomp.host_ew import ew_range

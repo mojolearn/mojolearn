@@ -1,7 +1,7 @@
-diff --git a/core/gemm.mojo b/core/gemm.mojo
+diff --git a/gemm/gemm.mojo b/gemm/gemm.mojo
 index 18fd038a40..389e8fb0a6 100644
---- a/core/gemm.mojo
-+++ b/core/gemm.mojo
+--- a/gemm/gemm.mojo
++++ b/gemm/gemm.mojo
 @@ -13,6 +13,7 @@ from gemm.afn_apple_fast import afn_gemm_fp32_ragged_k_ptr_into
  from max.gpu.host import DeviceBuffer, DeviceContext
  from max.gpu import block_dim, block_idx, thread_idx

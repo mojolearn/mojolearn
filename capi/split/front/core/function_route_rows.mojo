@@ -7,7 +7,7 @@ which in a split build are in the table's family unit (core/split_unit.mojo SPLI
 """
 from core.member_route_rule import member_route_column_name
 from core.function_call import FunctionRoute
-from core.split_unit import split_unit_function_route
+from core.split_unit_fn import split_unit_function_route
 # GENERATED into the split stage by tools/ops/capi_split.py from tools/ops/capi_units.json and the rows files'
 # FN_*_ROUTE_TABLES words: which unit holds a table, and every routed table (the refusal's words)
 from core.split_unit_map import split_unit_of_table, SPLIT_ROUTED_TABLES

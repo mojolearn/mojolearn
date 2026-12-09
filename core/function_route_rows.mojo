@@ -16,73 +16,73 @@ from core.member_route_rule import member_route_column_name
 from core.function_call import FunctionRoute
 # the metrics tables (the template rows, core/function_route.mojo's own before lane split-build moved them to a rows
 # file of their own, unchanged) and the x_metrics program entry of each column
-from core.function_rows_metrics import fn_metrics_route_serves, fn_metrics_route, FN_METRICS_ROUTE_TABLES
+from metrics.function_rows_metrics import fn_metrics_route_serves, fn_metrics_route, FN_METRICS_ROUTE_TABLES
 # ---- the rows files' imports (W1 / W2 add one line per core/function_rows_<lane>.mojo)
 # lane FORMATS (wired by P3-W1-AUDIT, p3-formats-RESULT.md SHARED NEED 3): `supported_formats`' table
-from core.function_rows_formats import fn_formats_route_serves, fn_formats_route, FN_FORMATS_ROUTE_TABLES
+from formats.function_rows_formats import fn_formats_route_serves, fn_formats_route, FN_FORMATS_ROUTE_TABLES
 # lane F9 (wired by W1C-CAPI, p3-f9-RESULT.md WIRING LINES): the runtime and tsa stationarity tables
-from core.function_rows_f9 import fn_f9_route_serves, fn_f9_route, FN_F9_ROUTE_TABLES
+from tsa.function_rows_f9 import fn_f9_route_serves, fn_f9_route, FN_F9_ROUTE_TABLES
 # lane M-GBDT (wired by W1C-CAPI, audit-p3-m-gbdt-RESULT.md WIRING LINES): catboost_auto_learning_rate's table
-from core.function_rows_p3gbdt import fn_p3gbdt_route_serves, fn_p3gbdt_route, FN_P3GBDT_ROUTE_TABLES
+from gbdt.function_rows_p3gbdt import fn_p3gbdt_route_serves, fn_p3gbdt_route, FN_P3GBDT_ROUTE_TABLES
 # ---- the second batch (wired by W2-CAPI, 2026-12-06: each lane's audited WIRING LINES; every rows file keeps its device
 #      tables behind `comptime if MEMBER_ROUTE_COLUMN_HOST`, so a CPU library elaborates none of them)
 # lane F1 / F1b: the metrics function table (46 ops; its own cluster / R2 companions)
-from core.function_rows_f1 import fn_f1_route_serves, fn_f1_route, FN_F1_ROUTE_TABLES
+from metrics.function_rows_f1 import fn_f1_route_serves, fn_f1_route, FN_F1_ROUTE_TABLES
 # lane F2a: stats, preprocessing functions
-from core.function_rows_f2a import fn_f2a_route_serves, fn_f2a_route, FN_F2A_ROUTE_TABLES
+from x_prep.function_rows_f2a import fn_f2a_route_serves, fn_f2a_route, FN_F2A_ROUTE_TABLES
 # lane F2b: survival functions, scorecard
-from core.function_rows_f2b import fn_f2b_route_serves, fn_f2b_route, FN_F2B_ROUTE_TABLES
+from survival.function_rows_f2b import fn_f2b_route_serves, fn_f2b_route, FN_F2B_ROUTE_TABLES
 # lane F3a: linalg, linalg_fast
-from core.function_rows_f3a import fn_f3a_route_serves, fn_f3a_route, FN_F3A_ROUTE_TABLES
+from x_decomp.function_rows_f3a import fn_f3a_route_serves, fn_f3a_route, FN_F3A_ROUTE_TABLES
 # lane F3b: fft, decomposition functions
-from core.function_rows_f3b import fn_f3b_route_serves, fn_f3b_route, FN_F3B_ROUTE_TABLES
+from x_decomp.function_rows_f3b import fn_f3b_route_serves, fn_f3b_route, FN_F3B_ROUTE_TABLES
 # lane F4: image, medimg, signal, neuralops
-from core.function_rows_f4 import fn_f4_route_serves, fn_f4_route, FN_F4_ROUTE_TABLES
+from signal.function_rows_f4 import fn_f4_route_serves, fn_f4_route, FN_F4_ROUTE_TABLES
 # lane F5: astro, pde, portfolio, pharmadev, mcrisk, optimize, pharmacometrics
-from core.function_rows_f5 import fn_f5_route_serves, fn_f5_route, FN_F5_ROUTE_TABLES
+from pkpd.function_rows_f5 import fn_f5_route_serves, fn_f5_route, FN_F5_ROUTE_TABLES
 # lane F6a: conformal, causal, resample
-from core.function_rows_f6a import fn_f6a_route_serves, fn_f6a_route, FN_F6A_ROUTE_TABLES
+from conformal.function_rows_f6a import fn_f6a_route_serves, fn_f6a_route, FN_F6A_ROUTE_TABLES
 # lane F6b: bayes, chem, geostat functions
-from core.function_rows_f6b import fn_f6b_route_serves, fn_f6b_route, FN_F6B_ROUTE_TABLES
+from bayes.function_rows_f6b import fn_f6b_route_serves, fn_f6b_route, FN_F6B_ROUTE_TABLES
 # lane F7: graph, manifold functions
-from core.function_rows_f7 import fn_f7_route_serves, fn_f7_route, FN_F7_ROUTE_TABLES
+from x_neighbors.function_rows_f7 import fn_f7_route_serves, fn_f7_route, FN_F7_ROUTE_TABLES
 # lane F8: model_selection functions
-from core.function_rows_f8 import fn_f8_route_serves, fn_f8_route, FN_F8_ROUTE_TABLES
+from model_selection.function_rows_f8 import fn_f8_route_serves, fn_f8_route, FN_F8_ROUTE_TABLES
 # lane N-NLME: pharmacometrics.read_nmtran / write
-from core.function_rows_p3nlme import fn_p3nlme_route_serves, fn_p3nlme_route, FN_P3NLME_ROUTE_TABLES
+from nlme.function_rows_p3nlme import fn_p3nlme_route_serves, fn_p3nlme_route, FN_P3NLME_ROUTE_TABLES
 # lane NEW-SIGNAL: the spectral table
-from core.function_rows_new_signal import fn_new_signal_route_serves, fn_new_signal_route, FN_NEW_SIGNAL_ROUTE_TABLES
+from signal.function_rows_new_signal import fn_new_signal_route_serves, fn_new_signal_route, FN_NEW_SIGNAL_ROUTE_TABLES
 # lane NEW-CSP: the cross-spectral table
-from core.function_rows_new_csp import fn_new_csp_route_serves, fn_new_csp_route, FN_NEW_CSP_ROUTE_TABLES
+from signal.function_rows_new_csp import fn_new_csp_route_serves, fn_new_csp_route, FN_NEW_CSP_ROUTE_TABLES
 # lane NEW-FINANCE: covariance, portfolio CVaR
-from core.function_rows_new_finance import fn_new_finance_route_serves, fn_new_finance_route, FN_NEW_FINANCE_ROUTE_TABLES
+from portfolio.function_rows_new_finance import fn_new_finance_route_serves, fn_new_finance_route, FN_NEW_FINANCE_ROUTE_TABLES
 # lane NEW-BIOMED: time-varying Cox, the Cox path, ECG
-from core.function_rows_biomed import fn_biomed_route_serves, fn_biomed_route, FN_BIOMED_ROUTE_TABLES
+from biomed.function_rows_biomed import fn_biomed_route_serves, fn_biomed_route, FN_BIOMED_ROUTE_TABLES
 # wave 1 of everything behind the C interface (lane wire-core, 2026-12-07; each lane's RESULT "WIRING"):
 # lane NN1 (ops.gradcheck, BatchSource.seal), NN2b (the training functions), LM1 (lm_corpus), LM3 (the HF models'
 # functions), misc-b (check, recipe, runtime), misc-a (model selection CV tools, host models), P1a (parallel classical),
 # P1b (parallel ensemble / forecasting / GP / graph / preprocessing / model selection), P1c (cross_vendor)
-from core.function_rows_nn1 import fn_nn1_route_serves, fn_nn1_route, FN_NN1_ROUTE_TABLES
-from core.function_rows_nn2b import fn_nn2b_route_serves, fn_nn2b_route, FN_NN2B_ROUTE_TABLES
-from core.function_rows_lm1 import fn_lm1_route_serves, fn_lm1_route, FN_LM1_ROUTE_TABLES
-from core.function_rows_lm3 import fn_lm3_route_serves, fn_lm3_route, FN_LM3_ROUTE_TABLES
+from autograd.function_rows_nn1 import fn_nn1_route_serves, fn_nn1_route, FN_NN1_ROUTE_TABLES
+from training.function_rows_nn2b import fn_nn2b_route_serves, fn_nn2b_route, FN_NN2B_ROUTE_TABLES
+from tokenizer.function_rows_lm1 import fn_lm1_route_serves, fn_lm1_route, FN_LM1_ROUTE_TABLES
+from transformer.function_rows_lm3 import fn_lm3_route_serves, fn_lm3_route, FN_LM3_ROUTE_TABLES
 # the second wave (lane integ2): lm2b's SmallByteLanguageModelTrainer.parameter_registry function table
-from core.function_rows_lm2b import fn_lm2b_route_serves, fn_lm2b_route, FN_LM2B_ROUTE_TABLES
-from core.function_rows_custom_evidence import (
+from training.function_rows_lm2b import fn_lm2b_route_serves, fn_lm2b_route, FN_LM2B_ROUTE_TABLES
+from autograd.function_rows_custom_evidence import (
     fn_custom_evidence_route_serves, fn_custom_evidence_route, FN_CUSTOM_EVIDENCE_ROUTE_TABLES,
 )
-from core.function_rows_misc_b import fn_misc_b_route_serves, fn_misc_b_route, FN_MISC_B_ROUTE_TABLES
-from core.function_rows_misca import fn_misca_route_serves, fn_misca_route, FN_MISCA_ROUTE_TABLES
-from core.function_rows_p1a import fn_p1a_route_serves, fn_p1a_route, FN_P1A_ROUTE_TABLES
-from core.function_rows_p1b import fn_p1b_route_serves, fn_p1b_route, FN_P1B_ROUTE_TABLES
-from core.function_rows_p1c import fn_p1c_route_serves, fn_p1c_route, FN_P1C_ROUTE_TABLES
+from recipe.function_rows_misc_b import fn_misc_b_route_serves, fn_misc_b_route, FN_MISC_B_ROUTE_TABLES
+from model_selection.function_rows_misca import fn_misca_route_serves, fn_misca_route, FN_MISCA_ROUTE_TABLES
+from parallel.function_rows_p1a import fn_p1a_route_serves, fn_p1a_route, FN_P1A_ROUTE_TABLES
+from parallel.function_rows_p1b import fn_p1b_route_serves, fn_p1b_route, FN_P1B_ROUTE_TABLES
+from training.function_rows_p1c import fn_p1c_route_serves, fn_p1c_route, FN_P1C_ROUTE_TABLES
 # the move lanes (lane wire5-core): lane recipe-core's verify_recipe (`verify --recipe` in core)
-from core.function_rows_recipe import fn_recipe_route_serves, fn_recipe_route, FN_RECIPE_ROUTE_TABLES
+from recipe.function_rows_recipe import fn_recipe_route_serves, fn_recipe_route, FN_RECIPE_ROUTE_TABLES
 # lane core-formats (W1): the medical-image formats table (core/function_rows_medimage.mojo, on lane/core-formats: this
 # line compiles once that lane is merged into the same integration branch)
-from core.function_rows_medimage import fn_medimage_route_serves, fn_medimage_route, FN_MEDIMAGE_ROUTE_TABLES
+from medimg.function_rows_medimage import fn_medimage_route_serves, fn_medimage_route, FN_MEDIMAGE_ROUTE_TABLES
 # lane hdf5 (W1, wired by genfix4): the .h5ad reader (core/function_rows_h5ad.mojo)
-from core.function_rows_h5ad import fn_h5ad_route_serves, fn_h5ad_route, FN_H5AD_ROUTE_TABLES
+from formats.function_rows_h5ad import fn_h5ad_route_serves, fn_h5ad_route, FN_H5AD_ROUTE_TABLES
 # lane wire6 (core-verify-commands W-VC1): the verify subcommands' table, its entry LATE-BOUND (the row imports no entry:
 # core/function_rows_verify_commands.mojo module note)
 from core.function_rows_verify_commands import (

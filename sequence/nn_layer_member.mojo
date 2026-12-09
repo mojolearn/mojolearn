@@ -48,7 +48,7 @@ from core.member_abi import (
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
-from sequence.neural_model_dispatch import SEQ_LAYER_NORM
+from sequence.neural_model_ops import SEQ_LAYER_NORM  # the leaf (split-stack-nn)
 from sequence.xseq_neural_run import XseqNeuralEntry, xseq_neural_run_call
 from autograd.sequential_admit import SEQ_SPEC_CONV3D, SEQ_SPEC_AFNO2D, SEQ_SPEC_WORDS
 # lane parity-nn2: LayerNorm's device tensors, the one mechanism of lane nn-graph2 (a device tensor through C is a

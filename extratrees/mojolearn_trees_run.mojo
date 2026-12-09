@@ -11,7 +11,7 @@ door around the whole RUN call (the label copy and the slot checks now run
 with the GIL released too). Same operands in the same order, so the bits
 are unchanged."""
 from core.hostptr import list_f32, list_i32
-from core.forest_fit_request import ForestFitArgs
+from ensemble.forest_fit_request import ForestFitArgs
 from core.neural_context import process_ctx
 from checks.numerics import GLOBAL_NUMERIC_MODE as _DEVCTX_MODE, NUMERIC_IDENTICAL as _DEVCTX_IDENTICAL
 from ensemble.instruments import StageTimes
@@ -36,7 +36,7 @@ from core.device_store import DeviceStore
 from core.fold_x_word import fold_x_slot
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.shared_slot import SharedSlot
-from core.forest_fit_request import forest_export_verify_lists
+from ensemble.forest_fit_request import forest_export_verify_lists
 from ensemble.forest_export_run import ForestExportRegistry
 from ensemble.forest_export_binding_impl import validate_forest_export_destinations
 from xtrees.mojolearn_trees_host_impl import et_export_into, et_forest_lists

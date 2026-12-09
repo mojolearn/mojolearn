@@ -9,7 +9,7 @@
       "doc": "Coefficient of determination (R^2), computed in float32 (scikit-learn's r2_score).",
       "signature": ["y_true", "y_pred", "*", "sample_weight", "multioutput", "force_finite", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 46, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 46, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "aux_counts": [{"address": 13, "count": {"int": 27}}],
       "note": "audit-p3-f1b (the brief's item 3, F1 DOUBT 1): the route Python takes for the call's shape and options (core/metrics_fn_regression.mojo: the regression default table for the 1-D default call, the regression entry's program otherwise), each route's checks and words in its order: the arrays are handed over as given (any numeric dtype cast once, the caller's dtypes in ints 1 / 10, ranks in 23 / 24, y_pred's own rows and columns in 19 / 21)",
       "dims": {"n": {"int": 0}, "d": {"int": 20}, "np": {"int": 19}, "dp": {"int": 21}},
@@ -36,7 +36,7 @@
       "doc": "Mean squared error, computed in float32 (scikit-learn's mean_squared_error).",
       "signature": ["y_true", "y_pred", "*", "sample_weight", "multioutput", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 47, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 47, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "aux_counts": [{"address": 13, "count": {"int": 27}}],
       "note": "audit-p3-f1b (item 3, F1 DOUBT 1): Python's route for the call (core/metrics_fn_regression.mojo), as r2_score's row",
       "dims": {"n": {"int": 0}, "d": {"int": 20}, "np": {"int": 19}, "dp": {"int": 21}},
@@ -62,7 +62,7 @@
       "doc": "Mean absolute error, computed in float32 (scikit-learn's mean_absolute_error).",
       "signature": ["y_true", "y_pred", "*", "sample_weight", "multioutput", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 48, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 48, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "aux_counts": [{"address": 13, "count": {"int": 27}}],
       "note": "audit-p3-f1b (item 3, F1 DOUBT 1): Python's route for the call (core/metrics_fn_regression.mojo), as r2_score's row",
       "dims": {"n": {"int": 0}, "d": {"int": 20}, "np": {"int": 19}, "dp": {"int": 21}},
@@ -88,7 +88,7 @@
       "doc": "Root mean squared error, computed in float32 (scikit-learn's root_mean_squared_error).",
       "signature": ["y_true", "y_pred", "*", "sample_weight", "multioutput", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 49, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 49, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "aux_counts": [{"address": 13, "count": {"int": 27}}],
       "note": "audit-p3-f1b (item 3, F1 DOUBT 1): Python's route for the call (core/metrics_fn_regression.mojo), as r2_score's row",
       "dims": {"n": {"int": 0}, "d": {"int": 20}, "np": {"int": 19}, "dp": {"int": 21}},
@@ -114,7 +114,7 @@
       "doc": "Mean squared logarithmic error (scikit-learn's mean_squared_log_error); values <= -1 are refused.",
       "signature": ["y_true", "y_pred", "*", "sample_weight", "multioutput", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.regression.v1", "operation": 4, "host": "core/metrics_reg_entry.mojo metrics_reg_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 9, "floats": 1},
+      "entry": {"table": "mojolearn.metrics.regression.v1", "operation": 4, "host": "metrics/metrics_reg_entry.mojo metrics_reg_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 9, "floats": 1},
       "aux_counts": [{"address": 3, "count": {"int": 4}}],
       "dims": {"n": {"int": 0}, "d": {"int": 1}},
       "mismatch_text": "mojolearn mean_squared_log_error: y_true and y_pred have different shapes {expected_shape} and {got_shape}",
@@ -141,7 +141,7 @@
       "doc": "Root mean squared logarithmic error (scikit-learn's root_mean_squared_log_error).",
       "signature": ["y_true", "y_pred", "*", "sample_weight", "multioutput", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.regression.v1", "operation": 5, "host": "core/metrics_reg_entry.mojo metrics_reg_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 9, "floats": 1},
+      "entry": {"table": "mojolearn.metrics.regression.v1", "operation": 5, "host": "metrics/metrics_reg_entry.mojo metrics_reg_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 9, "floats": 1},
       "aux_counts": [{"address": 3, "count": {"int": 4}}],
       "dims": {"n": {"int": 0}, "d": {"int": 1}},
       "mismatch_text": "mojolearn root_mean_squared_log_error: y_true and y_pred have different shapes {expected_shape} and {got_shape}",
@@ -168,7 +168,7 @@
       "doc": "Mean absolute percentage error (scikit-learn's mean_absolute_percentage_error).",
       "signature": ["y_true", "y_pred", "*", "sample_weight", "multioutput", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.regression.v1", "operation": 6, "host": "core/metrics_reg_entry.mojo metrics_reg_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 9, "floats": 1},
+      "entry": {"table": "mojolearn.metrics.regression.v1", "operation": 6, "host": "metrics/metrics_reg_entry.mojo metrics_reg_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 9, "floats": 1},
       "aux_counts": [{"address": 3, "count": {"int": 4}}],
       "dims": {"n": {"int": 0}, "d": {"int": 1}},
       "mismatch_text": "mojolearn mean_absolute_percentage_error: y_true and y_pred have different shapes {expected_shape} and {got_shape}",
@@ -195,7 +195,7 @@
       "doc": "Median absolute error per output (scikit-learn's median_absolute_error).",
       "signature": ["y_true", "y_pred", "*", "multioutput", "sample_weight", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.regression.v1", "operation": 7, "host": "core/metrics_reg_entry.mojo metrics_reg_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 9, "floats": 1},
+      "entry": {"table": "mojolearn.metrics.regression.v1", "operation": 7, "host": "metrics/metrics_reg_entry.mojo metrics_reg_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 9, "floats": 1},
       "aux_counts": [{"address": 3, "count": {"int": 4}}],
       "dims": {"n": {"int": 0}, "d": {"int": 1}},
       "mismatch_text": "mojolearn median_absolute_error: y_true and y_pred have different shapes {expected_shape} and {got_shape}",
@@ -222,7 +222,7 @@
       "doc": "Explained variance, 1 - Var(y - p) / Var(y) (scikit-learn's explained_variance_score).",
       "signature": ["y_true", "y_pred", "*", "sample_weight", "multioutput", "force_finite", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.regression.v1", "operation": 8, "host": "core/metrics_reg_entry.mojo metrics_reg_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 9, "floats": 1},
+      "entry": {"table": "mojolearn.metrics.regression.v1", "operation": 8, "host": "metrics/metrics_reg_entry.mojo metrics_reg_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 9, "floats": 1},
       "aux_counts": [{"address": 3, "count": {"int": 4}}],
       "dims": {"n": {"int": 0}, "d": {"int": 1}},
       "mismatch_text": "mojolearn explained_variance_score: y_true and y_pred have different shapes {expected_shape} and {got_shape}",
@@ -250,7 +250,7 @@
       "doc": "The mean squared error, the mean absolute error and the R^2 score of one prediction, together.",
       "signature": ["y_true", "y_pred", "*", "sample_weight", "multioutput", "force_finite", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 50, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 50, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "aux_counts": [{"address": 13, "count": {"int": 27}}],
       "note": "lane old-python-core r2 F12 (the old bindings/metrics_reg_door.mojo `_regression_report` :392-418, which had no C entry): `_reg_new`'s target checks in its words, then one run of the regression entry's REG_REPORT (core/metrics_fn_regression.mojo `metrics_fn_regression_report`); numeric_mode only 'identical', refused in the door's words; multioutput as mean_squared_error's (variance_ok False)",
       "dims": {"n": {"int": 0}, "d": {"int": 20}, "np": {"int": 19}, "dp": {"int": 21}},
@@ -280,7 +280,7 @@
       "doc": "The largest absolute residual (scikit-learn's max_error; one output).",
       "signature": ["y_true", "y_pred", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.regression.v1", "operation": 9, "host": "core/metrics_reg_entry.mojo metrics_reg_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 9, "floats": 1},
+      "entry": {"table": "mojolearn.metrics.regression.v1", "operation": 9, "host": "metrics/metrics_reg_entry.mojo metrics_reg_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 9, "floats": 1},
       "dims": {"n": {"int": 0}, "d": {"int": 1}},
       "mismatch_text": "mojolearn max_error: y_true and y_pred have different shapes {expected_shape} and {got_shape}",
       "fixed": [{"int": 6, "value": -1}, {"int": 7, "value": -1}, {"int": 8, "value": -1}],
@@ -303,7 +303,7 @@
       "doc": "Mean Poisson deviance, the Tweedie deviance at power 1 (scikit-learn's mean_poisson_deviance).",
       "signature": ["y_true", "y_pred", "*", "sample_weight", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.regression.v1", "operation": 10, "host": "core/metrics_reg_entry.mojo metrics_reg_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 9, "floats": 1},
+      "entry": {"table": "mojolearn.metrics.regression.v1", "operation": 10, "host": "metrics/metrics_reg_entry.mojo metrics_reg_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 9, "floats": 1},
       "dims": {"n": {"int": 0}, "d": {"int": 1}},
       "mismatch_text": "mojolearn mean_tweedie_deviance: y_true and y_pred have different shapes {expected_shape} and {got_shape}",
       "fixed": [{"int": 6, "value": -1}, {"int": 7, "value": -1}, {"int": 8, "value": -1}],
@@ -327,7 +327,7 @@
       "doc": "Mean Gamma deviance, the Tweedie deviance at power 2 (scikit-learn's mean_gamma_deviance).",
       "signature": ["y_true", "y_pred", "*", "sample_weight", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.regression.v1", "operation": 11, "host": "core/metrics_reg_entry.mojo metrics_reg_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 9, "floats": 1},
+      "entry": {"table": "mojolearn.metrics.regression.v1", "operation": 11, "host": "metrics/metrics_reg_entry.mojo metrics_reg_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 9, "floats": 1},
       "dims": {"n": {"int": 0}, "d": {"int": 1}},
       "mismatch_text": "mojolearn mean_tweedie_deviance: y_true and y_pred have different shapes {expected_shape} and {got_shape}",
       "fixed": [{"int": 6, "value": -1}, {"int": 7, "value": -1}, {"int": 8, "value": -1}],
@@ -351,7 +351,7 @@
       "doc": "D^2 of the absolute error, d2_pinball_score at alpha 0.5 (scikit-learn's d2_absolute_error_score).",
       "signature": ["y_true", "y_pred", "*", "sample_weight", "multioutput", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.regression.v1", "operation": 12, "host": "core/metrics_reg_entry.mojo metrics_reg_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 9, "floats": 1},
+      "entry": {"table": "mojolearn.metrics.regression.v1", "operation": 12, "host": "metrics/metrics_reg_entry.mojo metrics_reg_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 9, "floats": 1},
       "aux_counts": [{"address": 3, "count": {"int": 4}}],
       "dims": {"n": {"int": 0}, "d": {"int": 1}},
       "mismatch_text": "mojolearn d2_pinball_score: y_true and y_pred have different shapes {expected_shape} and {got_shape}",
@@ -379,7 +379,7 @@
       "doc": "Mean pinball (quantile) loss at alpha (scikit-learn's mean_pinball_loss; alpha rounded to float32).",
       "signature": ["y_true", "y_pred", "*", "sample_weight", "alpha", "multioutput", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.regression.v1", "operation": 13, "host": "core/metrics_reg_entry.mojo metrics_reg_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 9, "floats": 1},
+      "entry": {"table": "mojolearn.metrics.regression.v1", "operation": 13, "host": "metrics/metrics_reg_entry.mojo metrics_reg_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 9, "floats": 1},
       "aux_counts": [{"address": 3, "count": {"int": 4}}],
       "dims": {"n": {"int": 0}, "d": {"int": 1}},
       "mismatch_text": "mojolearn mean_pinball_loss: y_true and y_pred have different shapes {expected_shape} and {got_shape}",
@@ -407,7 +407,7 @@
       "doc": "Mean Tweedie deviance at a power (scikit-learn's mean_tweedie_deviance; one output; power rounded to float32).",
       "signature": ["y_true", "y_pred", "*", "sample_weight", "power", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.regression.v1", "operation": 14, "host": "core/metrics_reg_entry.mojo metrics_reg_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 9, "floats": 1},
+      "entry": {"table": "mojolearn.metrics.regression.v1", "operation": 14, "host": "metrics/metrics_reg_entry.mojo metrics_reg_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 9, "floats": 1},
       "dims": {"n": {"int": 0}, "d": {"int": 1}},
       "mismatch_text": "mojolearn mean_tweedie_deviance: y_true and y_pred have different shapes {expected_shape} and {got_shape}",
       "fixed": [{"int": 3, "value": 2}, {"int": 6, "value": -1}, {"int": 7, "value": -1}, {"int": 8, "value": -1}],
@@ -432,7 +432,7 @@
       "doc": "D^2 of the Tweedie deviance, 1 - dev(y, p) / dev(y, mean y) (scikit-learn's d2_tweedie_score; one output).",
       "signature": ["y_true", "y_pred", "*", "sample_weight", "power", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.regression.v1", "operation": 15, "host": "core/metrics_reg_entry.mojo metrics_reg_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 9, "floats": 1},
+      "entry": {"table": "mojolearn.metrics.regression.v1", "operation": 15, "host": "metrics/metrics_reg_entry.mojo metrics_reg_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 9, "floats": 1},
       "dims": {"n": {"int": 0}, "d": {"int": 1}},
       "mismatch_text": "mojolearn d2_tweedie_score: y_true and y_pred have different shapes {expected_shape} and {got_shape}",
       "fixed": [{"int": 3, "value": 2}, {"int": 6, "value": -1}, {"int": 7, "value": -1}, {"int": 8, "value": -1}],
@@ -458,7 +458,7 @@
       "doc": "D^2 of the pinball loss against y_true's alpha-quantile (scikit-learn's d2_pinball_score).",
       "signature": ["y_true", "y_pred", "*", "sample_weight", "alpha", "multioutput", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.regression.v1", "operation": 16, "host": "core/metrics_reg_entry.mojo metrics_reg_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 9, "floats": 1},
+      "entry": {"table": "mojolearn.metrics.regression.v1", "operation": 16, "host": "metrics/metrics_reg_entry.mojo metrics_reg_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 9, "floats": 1},
       "aux_counts": [{"address": 3, "count": {"int": 4}}],
       "dims": {"n": {"int": 0}, "d": {"int": 1}},
       "mismatch_text": "mojolearn d2_pinball_score: y_true and y_pred have different shapes {expected_shape} and {got_shape}",
@@ -487,7 +487,7 @@
       "doc": "Discounted cumulative gain (scikit-learn's dcg_score).",
       "signature": ["y_true", "y_score", "*", "k", "log_base", "sample_weight", "ignore_ties", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.ranking.v1", "operation": 4, "host": "core/metrics_rank_entry.mojo metrics_rank_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 9, "floats": 1},
+      "entry": {"table": "mojolearn.metrics.ranking.v1", "operation": 4, "host": "metrics/metrics_rank_entry.mojo metrics_rank_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 9, "floats": 1},
       "dims": {"n": {"int": 0}, "c": {"int": 1}},
       "fixed": [{"int": 6, "value": -1}, {"int": 7, "value": -1}, {"int": 8, "value": -1}],
       "arrays": [
@@ -513,7 +513,7 @@
       "doc": "Normalized discounted cumulative gain (scikit-learn's ndcg_score).",
       "signature": ["y_true", "y_score", "*", "k", "sample_weight", "ignore_ties", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.ranking.v1", "operation": 5, "host": "core/metrics_rank_entry.mojo metrics_rank_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 9, "floats": 1},
+      "entry": {"table": "mojolearn.metrics.ranking.v1", "operation": 5, "host": "metrics/metrics_rank_entry.mojo metrics_rank_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 9, "floats": 1},
       "dims": {"n": {"int": 0}, "c": {"int": 1}},
       "fixed": [{"int": 6, "value": -1}, {"int": 7, "value": -1}, {"int": 8, "value": -1}],
       "arrays": [
@@ -538,7 +538,7 @@
       "doc": "Coverage error of a ranking of labels (scikit-learn's coverage_error).",
       "signature": ["y_true", "y_score", "*", "sample_weight", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.ranking.v1", "operation": 6, "host": "core/metrics_rank_entry.mojo metrics_rank_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 9, "floats": 1},
+      "entry": {"table": "mojolearn.metrics.ranking.v1", "operation": 6, "host": "metrics/metrics_rank_entry.mojo metrics_rank_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 9, "floats": 1},
       "dims": {"n": {"int": 0}, "c": {"int": 1}},
       "fixed": [{"int": 6, "value": -1}, {"int": 7, "value": -1}, {"int": 8, "value": -1}],
       "arrays": [
@@ -561,7 +561,7 @@
       "doc": "Label ranking average precision (scikit-learn's label_ranking_average_precision_score).",
       "signature": ["y_true", "y_score", "*", "sample_weight", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.ranking.v1", "operation": 7, "host": "core/metrics_rank_entry.mojo metrics_rank_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 9, "floats": 1},
+      "entry": {"table": "mojolearn.metrics.ranking.v1", "operation": 7, "host": "metrics/metrics_rank_entry.mojo metrics_rank_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 9, "floats": 1},
       "dims": {"n": {"int": 0}, "c": {"int": 1}},
       "fixed": [{"int": 6, "value": -1}, {"int": 7, "value": -1}, {"int": 8, "value": -1}],
       "arrays": [
@@ -584,7 +584,7 @@
       "doc": "Label ranking loss (scikit-learn's label_ranking_loss).",
       "signature": ["y_true", "y_score", "*", "sample_weight", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.ranking.v1", "operation": 8, "host": "core/metrics_rank_entry.mojo metrics_rank_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 9, "floats": 1},
+      "entry": {"table": "mojolearn.metrics.ranking.v1", "operation": 8, "host": "metrics/metrics_rank_entry.mojo metrics_rank_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 9, "floats": 1},
       "dims": {"n": {"int": 0}, "c": {"int": 1}},
       "fixed": [{"int": 6, "value": -1}, {"int": 7, "value": -1}, {"int": 8, "value": -1}],
       "arrays": [
@@ -607,7 +607,7 @@
       "doc": "Area under a curve by the trapezoid rule (scikit-learn's auc); x must be monotonic.",
       "signature": ["x", "y", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.curves.v1", "operation": 0, "host": "core/metrics_curve_entry.mojo metrics_curve_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 9, "floats": 1},
+      "entry": {"table": "mojolearn.metrics.curves.v1", "operation": 0, "host": "metrics/metrics_curve_entry.mojo metrics_curve_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 9, "floats": 1},
       "dims": {"n": {"int": 0}, "c": {"int": 1}},
       "mismatch_text": "x and y must have the same length",
       "fixed": [{"int": 2, "value": 1}, {"int": 6, "value": -1}, {"int": 7, "value": -1}, {"int": 8, "value": -1}],
@@ -630,7 +630,7 @@
       "doc": "Receiver operating characteristic curve of a binary target (scikit-learn's roc_curve): fpr, tpr, thresholds (the first +inf).",
       "signature": ["y_true", "y_score", "*", "pos_label", "sample_weight", "drop_intermediate", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 1, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 1, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "c": {"int": 5}},
       "texts": [{"param": "pos_label", "address": 11, "length": {"int": 13}}],
       "entry_result": true,
@@ -658,7 +658,7 @@
       "doc": "Detection error tradeoff curve of a binary target (scikit-learn's det_curve): fpr, fnr, thresholds.",
       "signature": ["y_true", "y_score", "*", "pos_label", "sample_weight", "drop_intermediate", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 2, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 2, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "c": {"int": 5}},
       "texts": [{"param": "pos_label", "address": 11, "length": {"int": 13}}],
       "arrays": [
@@ -687,7 +687,7 @@
       "doc": "Binary ROC AUC and average precision of one score vector together, optionally with the ROC and precision-recall curves.",
       "signature": ["y_true", "y_score", "*", "pos_label", "sample_weight", "include_curves", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 51, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 51, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "note": "lane old-python-core r2 F12 (the old bindings/metrics_exp_curve_door.mojo `_ranking_report` :479-552, which had no C entry): the targets as roc_curve reads them, more than two classes refused in the door's words, pos_label as roc_curve's, then one CV_REPORT run (core/metrics_fn_entry.mojo `_ranking_report`); numeric_mode only 'identical', refused in the door's words. Python's dict: roc_auc, average_precision and, with include_curves, roc_curve and precision_recall_curve, each the old tuple of its three rows (python_in's int positions)",
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "c": {"int": 5}},
       "texts": [{"param": "pos_label", "address": 11, "length": {"int": 13}}],
@@ -722,7 +722,7 @@
       "doc": "Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss for single-label targets).",
       "signature": ["y_true", "y_pred", "*", "normalize", "sample_weight", "labels", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 0, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 0, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "np": {"int": 19}, "c": {"int": 5}, "m": {"int": 7}, "lt": null},
       "arrays": [
         {"name": "y_true", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 1}, "rank_pack": {"int": 23}, "shape": "[n] or [n,ct]", "pack": {"address": 0}, "shape_text": "y_true must be one-dimensional single-label data"},
@@ -743,7 +743,7 @@
     {
       "name": "accuracy_score", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Fraction (or count) of correct labels (scikit-learn's accuracy_score).",
       "signature": ["y_true", "y_pred", "*", "normalize", "sample_weight", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 3, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 3, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}, "np": {"int": 19}},
       "mismatch_text": "mojolearn metrics: y_true has {expected} entries and y_pred has {got}; they must be the same length",
       "arrays": [
@@ -763,7 +763,7 @@
     {
       "name": "confusion_matrix", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Confusion matrix of the true and predicted labels (scikit-learn's confusion_matrix).",
       "signature": ["y_true", "y_pred", "*", "labels", "sample_weight", "normalize", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 4, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 4, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}, "np": {"int": 19}, "m": {"int": 7}, "lt": null},
       "mismatch_text": "y_true and y_pred lengths differ",
       "arrays": [
@@ -786,7 +786,7 @@
     {
       "name": "precision_score", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Precision (scikit-learn's precision_score).",
       "signature": ["y_true", "y_pred", "*", "labels", "pos_label", "average", "sample_weight", "zero_division", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 5, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 5, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}, "np": {"int": 19}, "m": {"int": 7}, "lt": null},
       "mismatch_text": "y_true and y_pred lengths differ",
       "texts": [{"param": "pos_label", "address": 11, "length": {"int": 13}}],
@@ -812,7 +812,7 @@
     {
       "name": "recall_score", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Recall (scikit-learn's recall_score).",
       "signature": ["y_true", "y_pred", "*", "labels", "pos_label", "average", "sample_weight", "zero_division", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 6, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 6, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}, "np": {"int": 19}, "m": {"int": 7}, "lt": null},
       "mismatch_text": "y_true and y_pred lengths differ",
       "texts": [{"param": "pos_label", "address": 11, "length": {"int": 13}}],
@@ -838,7 +838,7 @@
     {
       "name": "f1_score", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "F1 score (scikit-learn's f1_score).",
       "signature": ["y_true", "y_pred", "*", "labels", "pos_label", "average", "sample_weight", "zero_division", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 7, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 7, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}, "np": {"int": 19}, "m": {"int": 7}, "lt": null},
       "mismatch_text": "y_true and y_pred lengths differ",
       "texts": [{"param": "pos_label", "address": 11, "length": {"int": 13}}],
@@ -864,7 +864,7 @@
     {
       "name": "roc_auc_score", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Area under the ROC curve (scikit-learn's roc_auc_score).",
       "signature": ["y_true", "y_score", "*", "average", "sample_weight", "max_fpr", "multi_class", "labels", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 8, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 8, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "c": {"int": 5}, "ns": {"int": 19}, "m": {"int": 7}, "lt": null},
       "mismatch_text": "binary ranking scores must be one-dimensional with the same length as y_true",
       "arrays": [
@@ -889,7 +889,7 @@
     {
       "name": "precision_recall_curve", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Precision-recall pairs over thresholds (scikit-learn's precision_recall_curve).",
       "signature": ["y_true", "y_score", "*", "pos_label", "sample_weight", "drop_intermediate", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 9, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 9, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "c": {"int": 5}, "ns": {"int": 19}},
       "mismatch_text": "binary ranking scores must be one-dimensional with the same length as y_true",
       "texts": [{"param": "pos_label", "address": 11, "length": {"int": 13}}],
@@ -915,7 +915,7 @@
     {
       "name": "adjusted_rand_score", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Rand index adjusted for chance (scikit-learn's adjusted_rand_score).",
       "signature": ["labels_true", "labels_pred", "*", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 10, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 10, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}},
       "mismatch_text": "mojolearn metrics: labels_true has {expected} entries and labels_pred has {got}; they must be the same length",
       "arrays": [
@@ -929,7 +929,7 @@
     {
       "name": "completeness_score", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Completeness of a clustering (scikit-learn's completeness_score).",
       "signature": ["labels_true", "labels_pred", "*", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 11, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 11, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}},
       "mismatch_text": "mojolearn metrics: labels_true has {expected} entries and labels_pred has {got}; they must be the same length",
       "arrays": [
@@ -943,7 +943,7 @@
     {
       "name": "entropy", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Entropy of a labeling (cuML's cluster entropy), in nats unless base is given.",
       "signature": ["clustering", "*", "base", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 12, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 12, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}},
       "arrays": [
         {"name": "clustering", "role": "labels", "dtypes": ["labels"], "dtype_pack": {"int": 1}, "shape": "[n] or [n,ct]", "pack": {"address": 0}, "shape_text": "mojolearn metrics: clustering must be 1-D, got shape {got_shape}"}
@@ -958,7 +958,7 @@
     {
       "name": "fowlkes_mallows_score", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Fowlkes-Mallows index (scikit-learn's fowlkes_mallows_score).",
       "signature": ["labels_true", "labels_pred", "*", "sparse", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 13, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 13, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}},
       "mismatch_text": "mojolearn metrics: labels_true has {expected} entries and labels_pred has {got}; they must be the same length",
       "arrays": [
@@ -975,7 +975,7 @@
     {
       "name": "homogeneity_completeness_v_measure", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Homogeneity, completeness and V-measure in one pass (scikit-learn's homogeneity_completeness_v_measure).",
       "signature": ["labels_true", "labels_pred", "*", "beta", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 14, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 14, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}},
       "mismatch_text": "mojolearn metrics: labels_true has {expected} entries and labels_pred has {got}; they must be the same length",
       "arrays": [
@@ -996,7 +996,7 @@
     {
       "name": "homogeneity_score", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Homogeneity of a clustering (scikit-learn's homogeneity_score).",
       "signature": ["labels_true", "labels_pred", "*", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 15, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 15, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}},
       "mismatch_text": "mojolearn metrics: labels_true has {expected} entries and labels_pred has {got}; they must be the same length",
       "arrays": [
@@ -1010,7 +1010,7 @@
     {
       "name": "kl_divergence", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Kullback-Leibler divergence sum p (log p - log q), in float32 (cuML's kl_divergence).",
       "signature": ["P", "Q", "*", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 16, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 16, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "c1": {"int": 20}, "c2": {"int": 21}},
       "mismatch_text": "mojolearn metrics: P has {expected} entries and Q has {got}; they must be the same length",
       "arrays": [
@@ -1024,7 +1024,7 @@
     {
       "name": "mutual_info_score", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Mutual information of two labelings, in nats (scikit-learn's mutual_info_score).",
       "signature": ["labels_true", "labels_pred", "*", "contingency", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 17, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 17, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}},
       "mismatch_text": "mojolearn metrics: labels_true has {expected} entries and labels_pred has {got}; they must be the same length",
       "arrays": [
@@ -1041,7 +1041,7 @@
     {
       "name": "rand_score", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Rand index (scikit-learn's rand_score).",
       "signature": ["labels_true", "labels_pred", "*", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 18, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 18, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}},
       "mismatch_text": "mojolearn metrics: labels_true has {expected} entries and labels_pred has {got}; they must be the same length",
       "arrays": [
@@ -1055,7 +1055,7 @@
     {
       "name": "silhouette_samples", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Silhouette coefficient of each sample (scikit-learn's silhouette_samples).",
       "signature": ["X", "labels", "*", "metric", "chunksize", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 19, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 19, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "c": {"int": 5}, "cp": {"int": 21}},
       "arrays": [
         {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,c]", "pack": {"address": 0}, "finite_text": "mojolearn silhouette_samples: X contains NaN or infinity; refused here (metrics/README.md HAND-OFF ask 3), because a NaN distance reaches sil_op as +0.0 (DEVIATION 656) rather than as an error"},
@@ -1073,7 +1073,7 @@
     {
       "name": "silhouette_score", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "Mean silhouette coefficient (scikit-learn's silhouette_score).",
       "signature": ["X", "labels", "*", "metric", "sample_size", "random_state", "chunksize", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 20, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 20, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "c": {"int": 5}, "cp": {"int": 21}},
       "arrays": [
         {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,c]", "pack": {"address": 0}, "finite_text": "mojolearn silhouette_score: X contains NaN or infinity; refused here (metrics/README.md HAND-OFF ask 3), because a NaN distance reaches sil_op as +0.0 (DEVIATION 656) rather than as an error"},
@@ -1093,7 +1093,7 @@
     {
       "name": "trustworthiness", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "How well an embedding keeps the local neighbourhoods (scikit-learn's manifold trustworthiness).",
       "signature": ["X", "X_embedded", "*", "n_neighbors", "metric", "batch_size", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 21, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 21, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "c": {"int": 5}, "d": {"int": 18}},
       "mismatch_text": "mojolearn trustworthiness: X has {expected} rows and X_embedded has {got}",
       "arrays": [
@@ -1112,7 +1112,7 @@
     {
       "name": "v_measure_score", "python": "bindings/mojolearn/_metrics_impl.py", "doc": "V-measure of a clustering (scikit-learn's v_measure_score).",
       "signature": ["labels_true", "labels_pred", "*", "beta", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 22, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 22, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}},
       "mismatch_text": "mojolearn metrics: labels_true has {expected} entries and labels_pred has {got}; they must be the same length",
       "arrays": [
@@ -1129,7 +1129,7 @@
     {
       "name": "balanced_accuracy_score", "python": "bindings/mojolearn/_metrics_classification.py", "doc": "Balanced accuracy (scikit-learn's balanced_accuracy_score).",
       "signature": ["y_true", "y_pred", "*", "sample_weight", "adjusted", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 23, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 23, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}, "np": {"int": 19}},
       "mismatch_text": "mojolearn balanced_accuracy_score: y_true and y_pred lengths differ",
       "arrays": [
@@ -1151,7 +1151,7 @@
     {
       "name": "class_likelihood_ratios", "python": "bindings/mojolearn/_metrics_classification.py", "doc": "Positive and negative likelihood ratios of a binary target (scikit-learn's class_likelihood_ratios).",
       "signature": ["y_true", "y_pred", "*", "labels", "sample_weight", "replace_undefined_by", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 24, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 24, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "aux_counts": [{"address": 16, "count": {"int": 16}}],
       "aux_keys": [{"address": 16, "keys": {"address": 17}, "length": {"int": 17}}],
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}, "np": {"int": 19}, "m": {"int": 7}, "lt": null},
@@ -1177,7 +1177,7 @@
     {
       "name": "classification_report", "python": "bindings/mojolearn/_metrics_classification.py", "doc": "Per-class precision, recall, F1 and support: the formatted text report (Python's default) or, with output_dict=True, the dict's values as named fields (scikit-learn's classification_report).",
       "signature": ["y_true", "y_pred", "*", "labels", "target_names", "sample_weight", "digits", "output_dict", "zero_division", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 25, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 25, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}, "np": {"int": 19}, "m": {"int": 7}, "lt": null, "t": {"int": 15}, "tt": null},
       "mismatch_text": "mojolearn precision_recall_fscore_support: y_true and y_pred lengths differ",
       "entry_result": true,
@@ -1213,7 +1213,7 @@
     {
       "name": "cohen_kappa_score", "undefined_returns": "replace_undefined_by", "python": "bindings/mojolearn/_metrics_classification.py", "doc": "Cohen's kappa of two annotators (scikit-learn's cohen_kappa_score).",
       "signature": ["y1", "y2", "*", "labels", "weights", "sample_weight", "replace_undefined_by", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 26, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 26, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}, "np": {"int": 19}, "m": {"int": 7}, "lt": null},
       "mismatch_text": "mojolearn cohen_kappa_score: y_true and y_pred lengths differ",
       "arrays": [
@@ -1237,7 +1237,7 @@
     {
       "name": "fbeta_score", "python": "bindings/mojolearn/_metrics_classification.py", "doc": "F-beta score (scikit-learn's fbeta_score).",
       "signature": ["y_true", "y_pred", "*", "beta", "labels", "pos_label", "average", "sample_weight", "zero_division", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 27, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 27, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}, "np": {"int": 19}, "m": {"int": 7}, "lt": null},
       "mismatch_text": "mojolearn precision_recall_fscore_support: y_true and y_pred lengths differ",
       "texts": [{"param": "pos_label", "address": 11, "length": {"int": 13}}],
@@ -1264,7 +1264,7 @@
     {
       "name": "hamming_loss", "python": "bindings/mojolearn/_metrics_classification.py", "doc": "Fraction of wrong labels (scikit-learn's hamming_loss).",
       "signature": ["y_true", "y_pred", "*", "sample_weight", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 28, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 28, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}, "np": {"int": 19}},
       "mismatch_text": "mojolearn hamming_loss: y_true and y_pred lengths differ",
       "arrays": [
@@ -1282,7 +1282,7 @@
     {
       "name": "jaccard_score", "python": "bindings/mojolearn/_metrics_classification.py", "doc": "Jaccard similarity coefficient (scikit-learn's jaccard_score).",
       "signature": ["y_true", "y_pred", "*", "labels", "pos_label", "average", "sample_weight", "zero_division", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 29, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 29, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}, "np": {"int": 19}, "m": {"int": 7}, "lt": null},
       "mismatch_text": "mojolearn jaccard_score: y_true and y_pred lengths differ",
       "texts": [{"param": "pos_label", "address": 11, "length": {"int": 13}}],
@@ -1308,7 +1308,7 @@
     {
       "name": "matthews_corrcoef", "python": "bindings/mojolearn/_metrics_classification.py", "doc": "Matthews correlation coefficient (scikit-learn's matthews_corrcoef).",
       "signature": ["y_true", "y_pred", "*", "sample_weight", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 30, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 30, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}, "np": {"int": 19}},
       "mismatch_text": "mojolearn matthews_corrcoef: y_true and y_pred lengths differ",
       "arrays": [
@@ -1326,7 +1326,7 @@
     {
       "name": "multilabel_confusion_matrix", "python": "bindings/mojolearn/_metrics_classification.py", "doc": "Per-label one-vs-rest 2 x 2 confusion matrices (scikit-learn's multilabel_confusion_matrix, 1-D targets).",
       "signature": ["y_true", "y_pred", "*", "sample_weight", "labels", "samplewise", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 31, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 31, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}, "np": {"int": 19}, "m": {"int": 7}, "lt": null},
       "mismatch_text": "mojolearn multilabel_confusion_matrix: y_true and y_pred lengths differ",
       "arrays": [
@@ -1349,7 +1349,7 @@
     {
       "name": "precision_recall_fscore_support", "python": "bindings/mojolearn/_metrics_classification.py", "doc": "Precision, recall, F-beta and support (scikit-learn's precision_recall_fscore_support).",
       "signature": ["y_true", "y_pred", "*", "beta", "labels", "pos_label", "average", "warn_for", "sample_weight", "zero_division", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 32, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 32, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}, "np": {"int": 19}, "m": {"int": 7}, "lt": null},
       "mismatch_text": "mojolearn precision_recall_fscore_support: y_true and y_pred lengths differ",
       "texts": [{"param": "pos_label", "address": 11, "length": {"int": 13}}, {"param": "warn_for", "address": 15, "length": {"int": 8}}],
@@ -1380,7 +1380,7 @@
     {
       "name": "zero_one_loss", "python": "bindings/mojolearn/_metrics_classification.py", "doc": "Fraction (or count) of misclassifications (scikit-learn's zero_one_loss).",
       "signature": ["y_true", "y_pred", "*", "normalize", "sample_weight", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 33, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 33, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}, "np": {"int": 19}},
       "mismatch_text": "mojolearn zero_one_loss: y_true and y_pred lengths differ",
       "arrays": [
@@ -1400,7 +1400,7 @@
     {
       "name": "average_precision_score", "python": "bindings/mojolearn/_metrics_curves.py", "doc": "Average precision from prediction scores (scikit-learn's average_precision_score).",
       "signature": ["y_true", "y_score", "*", "average", "pos_label", "sample_weight", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 34, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 34, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "c": {"int": 5}},
       "mismatch_text": "mojolearn average_precision_score: y_score has {got} rows for {expected} samples",
       "texts": [{"param": "pos_label", "address": 11, "length": {"int": 13}}],
@@ -1424,7 +1424,7 @@
     {
       "name": "top_k_accuracy_score", "python": "bindings/mojolearn/_metrics_curves.py", "doc": "Fraction of samples whose true label is among the k best scores (scikit-learn's top_k_accuracy_score).",
       "signature": ["y_true", "y_score", "*", "k", "normalize", "sample_weight", "labels", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 35, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 35, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "c": {"int": 5}, "m": {"int": 7}, "lt": null},
       "mismatch_text": "mojolearn top_k_accuracy_score: y_score has {got} rows for {expected} samples",
       "arrays": [
@@ -1448,7 +1448,7 @@
     {
       "name": "brier_score_loss", "python": "bindings/mojolearn/_metrics_ranking.py", "doc": "Brier score of probabilistic predictions (scikit-learn's brier_score_loss).",
       "signature": ["y_true", "y_proba", "*", "sample_weight", "pos_label", "labels", "scale_by_half", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 36, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 36, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "c": {"int": 5}, "np": {"int": 19}, "m": {"int": 7}, "lt": null},
       "mismatch_text": "y_true and y_proba have different numbers of rows",
       "texts": [{"param": "pos_label", "address": 11, "length": {"int": 13}}],
@@ -1470,7 +1470,7 @@
     {
       "name": "d2_brier_score", "python": "bindings/mojolearn/_metrics_ranking.py", "doc": "D^2 of the Brier score (scikit-learn's d2_brier_score).",
       "signature": ["y_true", "y_proba", "*", "sample_weight", "pos_label", "labels", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 37, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 37, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "c": {"int": 5}, "np": {"int": 19}, "m": {"int": 7}, "lt": null},
       "mismatch_text": "y_true and y_proba have different numbers of rows",
       "texts": [{"param": "pos_label", "address": 11, "length": {"int": 13}}],
@@ -1494,7 +1494,7 @@
     {
       "name": "d2_log_loss_score", "python": "bindings/mojolearn/_metrics_ranking.py", "doc": "D^2 of the log loss (scikit-learn's d2_log_loss_score).",
       "signature": ["y_true", "y_proba", "*", "sample_weight", "labels", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 38, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 38, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "c": {"int": 5}, "np": {"int": 19}, "m": {"int": 7}, "lt": null},
       "mismatch_text": "y_true and y_proba have different numbers of rows",
       "arrays": [
@@ -1516,7 +1516,7 @@
     {
       "name": "hinge_loss", "python": "bindings/mojolearn/_metrics_ranking.py", "doc": "Average hinge loss of decision values (scikit-learn's hinge_loss).",
       "signature": ["y_true", "pred_decision", "*", "labels", "sample_weight", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 39, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 39, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "c": {"int": 5}, "m": {"int": 7}, "lt": null},
       "mismatch_text": "mojolearn hinge_loss: pred_decision has {got} rows for {expected} samples",
       "arrays": [
@@ -1535,7 +1535,7 @@
     {
       "name": "adjusted_mutual_info_score", "python": "bindings/mojolearn/_metrics_cluster.py", "doc": "Mutual information adjusted for chance (scikit-learn's adjusted_mutual_info_score).",
       "signature": ["labels_true", "labels_pred", "*", "average_method", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 40, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 40, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}, "np": {"int": 19}},
       "mismatch_text": "mojolearn adjusted_mutual_info_score: labels_true and labels_pred must have the same length",
       "arrays": [
@@ -1553,7 +1553,7 @@
     {
       "name": "calinski_harabasz_score", "python": "bindings/mojolearn/_metrics_cluster.py", "doc": "Calinski-Harabasz index of a clustering (scikit-learn's calinski_harabasz_score).",
       "signature": ["X", "labels", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 41, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 41, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "c": {"int": 5}, "cp": {"int": 21}, "np": {"int": 19}},
       "mismatch_text": "mojolearn calinski_harabasz_score: X and labels have different numbers of rows",
       "arrays": [
@@ -1570,7 +1570,7 @@
     {
       "name": "contingency_matrix", "python": "bindings/mojolearn/_metrics_cluster.py", "doc": "Contingency matrix of two labelings (scikit-learn's contingency_matrix, dense).",
       "signature": ["labels_true", "labels_pred", "*", "eps", "sparse", "dtype", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 42, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 42, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}, "np": {"int": 19}},
       "mismatch_text": "mojolearn contingency_matrix: labels_true and labels_pred must have the same length",
       "texts": [{"param": "dtype", "address": 11, "length": {"int": 13}}],
@@ -1594,7 +1594,7 @@
     {
       "name": "davies_bouldin_score", "python": "bindings/mojolearn/_metrics_cluster.py", "doc": "Davies-Bouldin index of a clustering (scikit-learn's davies_bouldin_score).",
       "signature": ["X", "labels", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 43, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 43, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "c": {"int": 5}, "cp": {"int": 21}, "np": {"int": 19}},
       "mismatch_text": "mojolearn davies_bouldin_score: X and labels have different numbers of rows",
       "arrays": [
@@ -1611,7 +1611,7 @@
     {
       "name": "normalized_mutual_info_score", "python": "bindings/mojolearn/_metrics_cluster.py", "doc": "Normalized mutual information (scikit-learn's normalized_mutual_info_score).",
       "signature": ["labels_true", "labels_pred", "*", "average_method", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 44, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 44, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}, "np": {"int": 19}},
       "mismatch_text": "mojolearn normalized_mutual_info_score: labels_true and labels_pred must have the same length",
       "arrays": [
@@ -1629,7 +1629,7 @@
     {
       "name": "pair_confusion_matrix", "python": "bindings/mojolearn/_metrics_cluster.py", "doc": "Pair confusion matrix of two clusterings (scikit-learn's pair_confusion_matrix).",
       "signature": ["labels_true", "labels_pred", "*", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 45, "host": "core/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
+      "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 45, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "ct": {"int": 20}, "cp": {"int": 21}, "np": {"int": 19}},
       "mismatch_text": "mojolearn pair_confusion_matrix: labels_true and labels_pred must have the same length",
       "arrays": [

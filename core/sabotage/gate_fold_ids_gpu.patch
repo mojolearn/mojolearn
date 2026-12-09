@@ -1,7 +1,7 @@
-diff --git a/core/msel_helpers_device.mojo b/core/msel_helpers_device.mojo
+diff --git a/model_selection/msel_helpers_device.mojo b/model_selection/msel_helpers_device.mojo
 index 1939d6e1b6..77212e0cdc 100644
---- a/core/msel_helpers_device.mojo
-+++ b/core/msel_helpers_device.mojo
+--- a/model_selection/msel_helpers_device.mojo
++++ b/model_selection/msel_helpers_device.mojo
 @@ -73,6 +73,20 @@ def count_mask_u8_device_run(m: Int, rows: Int) raises -> Int:
      return count_mask_u8(m, rows)
  

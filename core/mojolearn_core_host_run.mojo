@@ -10,8 +10,8 @@ from core.host_finite_scan import host_all_finite_f32
 from core.hostptr import f32_ptr
 from core.core_host_impl import kmeans_fit_host
 from core.shared_slot import SharedSlot
-from core.kmeans_native_api import KMEANS_NATIVE_ABI
-from core.kmeans_native_host import kmeans_host_native_v1
+from cluster.kmeans_native_api import KMEANS_NATIVE_ABI
+from cluster.kmeans_native_host import kmeans_host_native_v1
 from core.native_descriptor_abi import NativeDescriptorCall
 
 

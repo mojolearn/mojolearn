@@ -9,7 +9,7 @@ index 5e2d5e8054..29362a76e3 100644
 -from std.memory import stack_allocation
 +from std.memory import bitcast, stack_allocation
  from std.atomic import Atomic
- from core.cc_label_bodies import cc_hook_edge, cc_jump_node
+ from x_neighbors.cc_label_bodies import cc_hook_edge, cc_jump_node
  from max.gpu.memory import AddressSpace
 @@ -59,6 +59,38 @@ def _ip(p: F32Ptr) -> I32Ptr:
  # ---- kernels ---------------------------------------------------------------

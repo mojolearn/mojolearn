@@ -13,17 +13,17 @@ NATIVE = (ROOT / 'core/generation_metadata.mojo').read_text()
 
 
 def test_native_metadata_dependency_closure_is_enforced():
-    assert 'core.generation_metadata' in NATIVE_ROOTS
-    result = audit(roots=('core.generation_metadata',))
+    assert 'transformer.generation_metadata' in NATIVE_ROOTS
+    result = audit(roots=('transformer.generation_metadata',))
     assert result['passed'], result['failures']
     assert 'PythonObject' not in NATIVE
 
 
 def test_layer_request_and_route_types_are_native():
     # dw-neural-models (2026-11-21): the typed layer request and route import no Python.
-    result = audit(roots=('core.causal_layer_run',))
+    result = audit(roots=('transformer.causal_layer_run',))
     assert result['passed'], result['failures']
-    source = (ROOT / 'core/causal_layer_run.mojo').read_text()
+    source = (ROOT / 'transformer/causal_layer_run.mojo').read_text()
     assert 'PythonObject' not in source and 'std.python' not in source
 
 
@@ -31,7 +31,7 @@ def test_model_owner_words_are_native():
     # dw-causal (2026-11-21): the model owner's words and rules import no Python.
     result = audit(roots=('core.causal_owner',))
     assert result['passed'], result['failures']
-    source = (ROOT / 'core/causal_owner.mojo').read_text()
+    source = (ROOT / 'transformer/causal_owner.mojo').read_text()
     assert 'PythonObject' not in source and 'std.python' not in source
 
 

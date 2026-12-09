@@ -46,9 +46,9 @@ from core.member_set_run import MemberFitExtras, member_fit_extras_apply, member
 from gbdt.trees_gbdt_fit_run import (
     gbdt_ordered_order, gbdt_ordered_rows_check, gbdt_ordered_target_check, GBDT_ORDERED_BIJECTION,
 )
-from core.gbdt_config_run import GbdtConfig, gbdt_config_words
+from gbdt.gbdt_config_run import GbdtConfig, gbdt_config_words
 from gbdt.gbdt_member import GbdtMemberImage, _member as gbdt_member
-from core.forest_member_run import fm_member, FM_HEAD
+from ensemble.forest_member_run import fm_member, FM_HEAD
 
 comptime CASES = 5
 # V8 (hand-numbers, 2026-12-08): ForestMemberStore's layout moved again (version 8). V7: lane fix-slots.

@@ -55,7 +55,7 @@ from std.memory import unsafe_memcpy, unsafe_memset_zero
 from core.entry_table import EntryRef
 from core.hotpath_impl_rows import uniform_init_f32
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from core.xcnn_entry_table import XC_RES_ALLOC, XC_RES_FREE
+from x_cnn.xcnn_entry_table import XC_RES_ALLOC, XC_RES_FREE
 from x_cnn.door_run import xcnn_size, xcnn_run_call, xcnn_run_upload
 from x_cnn.conv_run import (
     ConvGeom, conv_run_explicit, conv_run_conv_pad, conv_run_words, conv_run_padded, conv_run_out, conv_run_pad_params,

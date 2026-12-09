@@ -31,7 +31,7 @@ on the typed builders that replaced the door's staging over Python objects, with
 Stays in Python: the string labels' encoding and the public attribute shapes (the public boundary). Every case is
 an independent unit; the case tables run across host cores.
 """
-from core.prep_classify_prog_run import (
+from x_prep.prep_classify_prog_run import (
     CLS_KIND_GNB, CLS_KIND_MNB, CLS_KIND_BNB, CLS_KIND_CNB, CLS_KIND_CAT, CLS_PRIOR_FIT, CLS_PRIOR_UNIFORM,
 )
 from checks.native_tests.prep_cls_host import (
@@ -53,12 +53,12 @@ from core.member_abi import (
     MEMBER_OP_IMPORT, MEMBER_OP_OUTPUTS, MEMBER_I32, MEMBER_F32, MEMBER_F64, MEMBER_BLOCK_SCALARS, MEMBER_IMPORT_DONE,
 )
 from core.member_families import MEMBER_FAMILY_NAIVE_BAYES
-from core.naive_bayes_member import (
+from naive_bayes.naive_bayes_member import (
     naive_bayes_member_v2, NB_KIND_CATEGORICAL, NB_BLOCK_LOG_PROB, NB_BLOCK_LOG_PRIOR, NB_BLOCK_FEATURE_COUNT,
     NB_BLOCK_CLASS_COUNT, NB_BLOCK_CATEGORIES,
 )
 from x_prep.transport_host import x_prep_transport_host_v1
-from x_prep.transport_abi import XP_OP_COUNT
+from core.transport_abi import XP_OP_COUNT
 
 comptime NB_N = 600
 comptime NB_D = 6

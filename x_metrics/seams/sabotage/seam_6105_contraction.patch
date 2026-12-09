@@ -7,7 +7,7 @@ index 4aa699c947..3f73323edb 100644
  from checks.fixture_rng import splitmix_pair
  from x_metrics.split import fold_of_position, st_row64, unsigned_word_pair
 +from std.math import fma  # SABOTAGE 6105
- from x_linear.ff import FF, two_sum, ff_add, ff_mul, ff_div, ff_of
+ from x_decomp.ff import FF, two_sum, ff_add, ff_mul, ff_div, ff_of
  
  #: The sort's initial run length (insertion sorted by one thread).
 @@ -172,7 +173,8 @@ def fold_leaf_unit(t: Int, f: FP, q: IP):

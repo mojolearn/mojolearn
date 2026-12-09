@@ -1872,7 +1872,7 @@
      "vendor": "apple",
      "source_guard_paths": [
       "x_decomp/tsqr_device.mojo",
-      "decomposition/impl/linalg/detail/pca.mojo"
+      "x_decomp/pca.mojo"
      ],
      "guard_audit": "New mechanisms require their opt-in defines and FAST Apple admission; no new production default is enabled.",
      "existing_default_exception": null,
@@ -1947,7 +1947,7 @@
      "implementation_paths": [
       "x_decomp/tsqr_device.mojo",
       "experiments/performance_ideas/apple_fast/callers/F11_caller.py",
-      "decomposition/impl/linalg/detail/pca.mojo",
+      "x_decomp/pca.mojo",
       "bindings/_mojolearn_estimators.mojo"
      ],
      "candidate_defines": [

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE KERNEL-METHODS FAMILY UNIT of the split C library (lane split-build, 2026-12-08; core/split_unit.mojo; the form
-of capi/split/unit_neural.mojo): KernelSvm, KernelRidge, KernelApprox, NaiveBayes, Discriminant, Gp (fam2b), with the
+of capi/split/unit_neural.mojo): KernelSvm, KernelRidge, KernelApprox (fam2b; round 3: NaiveBayes, Discriminant and
+Gp moved to the prob unit, capi/split/unit_prob.mojo, after this unit measured 12.0 GiB with all six), with the
 statements of core/member_route_resolve.mojo for them. Exports `mjunit_kernel_v1` only."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.member_abi import MemberPlan
@@ -11,7 +12,12 @@ from core.split_unit import (
     split_not_here,
 )
 from core.split_unit_map import SPLIT_UNIT_KERNEL
-from core.member_route_rows_fam2b import fam2b_route_serves, fam2b_route
+from core.split_unit import SPLIT_OP_VERIFY
+from core.verify_table_kernel import verify_kernel_answer
+from core.split_unit import SPLIT_OP_SEAM
+from kernel_methods.archive_unit_kernel import archive_unit_kernel_answer
+from kernel_methods.member_admit_kernel import member_admit_kernel_answer
+from kernel_methods.member_route_rows_fam2b import fam2b_route_serves, fam2b_route
 
 
 def _route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) raises -> MemberPlan:
@@ -21,6 +27,17 @@ def _route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) raises -
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    if operation == SPLIT_OP_SEAM:
+        # the front's archive and admission calls (split-seams-b: core/seam_archive.mojo, core/seam_admit.mojo)
+        var seam = split_int(pp, np, 0)
+        if archive_unit_kernel_answer(seam, aa, na, pp, np):
+            return
+        if member_admit_kernel_answer(seam, aa, na, pp, np):
+            return
+        raise split_not_here("kernel", "seam " + String(seam))
+    if operation == SPLIT_OP_VERIFY:
+        verify_kernel_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_kernel.mojo)
+        return
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_KERNEL, aa, na)
     elif operation == SPLIT_OP_REFUSAL:

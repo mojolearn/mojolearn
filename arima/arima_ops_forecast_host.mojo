@@ -9,7 +9,7 @@ One request is one prediction; it has no independent units to split here.
 """
 from arima.arima_ops_host_inference import arima_ops_host_absent, arima_ops_host_inference
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from core.arima_entry_table import (
+from arima.arima_entry_table import (
     ARIMA_OP_FLAGS, ARIMA_OP_VENDOR, ARIMA_OP_MODE, ARIMA_OP_FIT, ARIMA_OP_ORDER_CAPS,
     ARIMA_TABLE_FORECAST, arima_ops_check_spans, arima_ops_publish,
 )

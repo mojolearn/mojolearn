@@ -1,7 +1,7 @@
-diff --git a/core/msel_split_plan_run.mojo b/core/msel_split_plan_run.mojo
+diff --git a/model_selection/msel_split_plan_run.mojo b/model_selection/msel_split_plan_run.mojo
 index 7d6e4e54bd..927aa2a454 100644
---- a/core/msel_split_plan_run.mojo
-+++ b/core/msel_split_plan_run.mojo
+--- a/model_selection/msel_split_plan_run.mojo
++++ b/model_selection/msel_split_plan_run.mojo
 @@ -605,6 +605,10 @@ def msel_first_seen_prog(route: MselSplitRoute, labels: MselCodes, form: Int, sl
              keys.append(arena.i32(first + c) * width + c)
      sort(keys)

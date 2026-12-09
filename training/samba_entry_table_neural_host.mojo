@@ -7,7 +7,7 @@ pointer (core/entry_table.mojo). Metadata only; nothing to split.
 """
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.native_descriptor_abi import NativeDescriptorCall
-from core.samba_entry_table import SambaEntryKey, samba_table_publish, SAMBA_TABLE_NEURAL_HOST
+from training.samba_entry_table import SambaEntryKey, samba_table_publish, SAMBA_TABLE_NEURAL_HOST
 from training.neural_host_dispatch import NATIVE_HOST_PRIMITIVE_API, neural_host_dispatch
 
 

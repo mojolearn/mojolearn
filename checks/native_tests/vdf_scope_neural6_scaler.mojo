@@ -36,13 +36,13 @@ from core.member_abi import (
     MemberRef, MemberCall, MemberMatrix, member_call, MEMBER_I32,
     MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM,
 )
-from core.scaler_member import scaler_member_v2, SCALER_ROUTE_DIRECT, SCALER_ROUTE_STORE
-from core.scaler_native_api import scaler_native_v1, SCALER_OP_COUNT
+from preprocessing.scaler_member import scaler_member_v2, SCALER_ROUTE_DIRECT, SCALER_ROUTE_STORE
+from preprocessing.scaler_native_api import scaler_native_v1, SCALER_OP_COUNT
 from preprocessing.scaler_native_device import ScalerDeviceKernels
 from preprocessing.scaler_native_host import ScalerHostKernels
-from core.pca_native_api import pca_vendor_code
+from x_decomp.pca_native_api import pca_vendor_code
 from core.fold_x_device import FOLD_X_STORE
-from x_prep.transport_abi import XP_OP_COUNT
+from core.transport_abi import XP_OP_COUNT
 from x_prep.transport_device import x_prep_transport_device_v1
 from x_prep.transport_host import x_prep_transport_host_v1
 from preprocessing.prep_member_store import prep_member_store_v1

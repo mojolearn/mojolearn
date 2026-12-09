@@ -13,7 +13,7 @@
   "implementation_paths": [
     "x_decomp/cells.mojo",
     "x_decomp/device.mojo",
-    "x_linear/ops.mojo",
+    "x_decomp/ops.mojo",
     "x_linear/ridge.mojo",
     "x_linear/ridge_grid.mojo"
   ],

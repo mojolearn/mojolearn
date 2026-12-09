@@ -27,7 +27,7 @@ The scan is grouped by list (`identical_ivf_scan_grouped_kernel` +
 `identical_ivf_scan_staged_kernel`, the same with the rows staged through
 threadgroup memory) lost A/B ab3 and are deleted (see ivf_flat_search.mojo).
 """
-from core.classical_distance import direct_distance_step
+from neighbors.classical_distance import direct_distance_step
 from core.classical_identical_controls.graph_controls import IVF_DIRECT_DISTANCE
 
 

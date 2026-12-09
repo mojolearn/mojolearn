@@ -10,17 +10,51 @@ from core.member_families import MEMBER_FAMILY_EXPLAIN, member_family_name
 from core.member_late_entry import member_late_publish
 from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_REFUSAL, SPLIT_OP_ROUTE, SPLIT_OP_NEW_KIND, SPLIT_OP_WORDS, SPLIT_OP_FN_ROUTE,
-    split_int, split_unit_hello, split_put_text, split_put_plan, split_put_function_route, split_put_result,
+    split_int, split_unit_hello, split_put_text, split_put_plan, split_put_result,
     split_unit_fail, split_with_kind, split_library_refusal, split_table_at, split_not_here,
 )
 from core.split_unit_map import SPLIT_UNIT_TREES
-from core.member_route_rows_forest import forest_route_serves, forest_route_row
-from core.member_route_rows_fam2c import fam2c_route_serves, fam2c_route
-from core.member_route_rows_p3gbdt import p3gbdt_route_serves, p3gbdt_route, p3gbdt_route_refusal
-from core.member_route_rows_explain import explain_route_serves, explain_route_kind
-from core.function_rows_p3gbdt import fn_p3gbdt_route_serves, fn_p3gbdt_route
+from core.split_unit import SPLIT_OP_VERIFY
+from core.verify_table_trees import verify_trees_answer
+from xtrees.archive_unit_trees import archive_unit_trees_answer
+from xtrees.member_admit_trees import member_admit_trees_answer
+from ensemble.host_forest_admit import host_forest_admit_answer
+from core.split_unit_fn import split_put_function_route
+from ensemble.member_route_rows_forest import forest_route_serves, forest_route_row
+from xtrees.member_route_rows_fam2c import fam2c_route_serves, fam2c_route
+from gbdt.member_route_rows_p3gbdt import p3gbdt_route_serves, p3gbdt_route, p3gbdt_route_refusal
+from xtrees.member_route_rows_explain import explain_route_serves, explain_route_kind
+from gbdt.function_rows_p3gbdt import fn_p3gbdt_route_serves, fn_p3gbdt_route
 # Explain's member (late-bound: core/member_late_entry.mojo)
-from core.explain_member import explain_member_v1
+from xtrees.explain_member import explain_member_v1
+# the front's calls into this unit (SPLIT_OP_SEAM, lane split-seams-a): this unit's schema hooks (SEAM_SCHEMA_HOOK,
+# core/split_hooks_trees.mojo, generated into the split stage by tools/ops/capi_split.py from the map's hook_modules)
+from core.split_unit import SPLIT_OP_SEAM, SEAM_SCHEMA_HOOK
+from core.split_hooks_trees import split_hooks_answer
+# core/seam_dart.mojo (ids core/seam_ids_a.mojo), answered with the direct call it makes in the single library
+from core.seam_ids_a import SEAM_DART_SCHEMA_FINISH
+from gbdt.trees_dart_new_words import dart_schema_finish_words
+
+
+def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
+    """One front call (core/split_unit.mojo SPLIT_OP_SEAM): ints [seam id, words...], addresses as
+    core/seam_ids_a.mojo lays them out."""
+    var seam = split_int(pp, np, 0)
+    if seam == SEAM_SCHEMA_HOOK:
+        split_hooks_answer(aa, na, pp, np)
+        return
+    if seam == SEAM_DART_SCHEMA_FINISH:
+        var words = MutPointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
+        dart_schema_finish_words(split_int(pp, np, 1), words[])
+        return
+    # the front's archive, admission and host-forest calls (split-seams-b: core/seam_ids_b.mojo)
+    if archive_unit_trees_answer(seam, aa, na, pp, np):
+        return
+    if member_admit_trees_answer(seam, aa, na, pp, np):
+        return
+    if host_forest_admit_answer(seam, aa, na, pp, np):
+        return
+    raise split_not_here("trees", "seam " + String(seam))
 
 
 def _refusal(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) -> String:
@@ -46,6 +80,9 @@ def _route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) raises -
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    if operation == SPLIT_OP_VERIFY:
+        verify_trees_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_trees.mojo)
+        return
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_TREES, aa, na)
         member_late_publish(MEMBER_FAMILY_EXPLAIN, explain_member_v1)
@@ -65,6 +102,8 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
             raise split_not_here("trees", "the function entry table '" + table[] + "'")
         split_put_function_route(split_int(aa, na, 1), fn_p3gbdt_route(table[]))
         split_put_result(result, 1)
+    elif operation == SPLIT_OP_SEAM:
+        _seam(aa, na, pp, np)
     else:
         raise split_not_here("trees", "operation " + String(operation))
 

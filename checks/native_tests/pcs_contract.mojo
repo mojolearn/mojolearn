@@ -9,8 +9,8 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.neighbors_native_driver import XnDriver
-from core.pcs_native_api import PCSOptions, PCSFitPlan, PCSNativeDriver, pcs_options, pcs_seed_word, pcs_feature_width
+from neighbors.neighbors_native_driver import XnDriver
+from x_neighbors.pcs_native_api import PCSOptions, PCSFitPlan, PCSNativeDriver, pcs_options, pcs_seed_word, pcs_feature_width
 from x_neighbors.descriptor_schema import xn_operation_id
 
 comptime PCS_CONTRACT_FIXTURES = 33

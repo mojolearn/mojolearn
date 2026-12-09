@@ -56,7 +56,7 @@ from core.shared_slot import SharedSlot
 
 
 # `xd_iso_gather_min` and `xd_resident_op` moved unchanged to x_decomp/descriptor_resident.mojo (lane
-# untangle-loads-2, 2026-12-02), shared with LinearRegression's TSQR table (x_linear/tsqr_descriptor_device.mojo).
+# untangle-loads-2, 2026-12-02), shared with LinearRegression's TSQR table (x_decomp/tsqr_descriptor_device.mojo).
 from x_decomp.descriptor_resident import xd_resident_op
 
 

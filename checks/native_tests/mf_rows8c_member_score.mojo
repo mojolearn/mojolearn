@@ -31,7 +31,7 @@ from core.member_abi import (
 )
 from core.member_families import MEMBER_FAMILY_MIXTURE
 from mixture.mixture_member import mixture_member_v2
-from core.mixture_native_api import GmmDriver, GmmScoreRequest, MIXTURE_NATIVE_SCORE_BIC_AIC
+from mixture.mixture_native_api import GmmDriver, GmmScoreRequest, MIXTURE_NATIVE_SCORE_BIC_AIC
 from mixture.host.gmm_native_host import gmm_native_host_v1
 
 comptime ROWS = 8

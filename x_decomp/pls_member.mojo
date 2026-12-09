@@ -85,10 +85,10 @@ image's own kernels.
 from std.sys.info import size_of
 from std.memory import unsafe_memcpy
 from std.atomic import Atomic, Ordering
-from core.decomp_kit_run import DKit
+from x_decomp.decomp_kit_run import DKit
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_unresolved
 from x_decomp.descriptor_schema import XD_DEV_FREE
-from core.pls_run import PlsFitWords, pls_fit_run, pls_project, pls_rebuild, pls_predict_run
+from x_decomp.pls_run import PlsFitWords, pls_fit_run, pls_project, pls_rebuild, pls_predict_run
 from core.device_route import DeviceRoute
 from core.member_abi import (
     MEMBER_GIL_DOOR,

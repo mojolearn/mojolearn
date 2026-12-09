@@ -23,7 +23,7 @@ in the Python test (boundary).
 """
 from std.memory import bitcast
 
-from core.trees_gbdt_metadata import gbdt_tree_metadata
+from gbdt.trees_gbdt_metadata import gbdt_tree_metadata
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 

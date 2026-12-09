@@ -5,7 +5,7 @@ Every loop over batch rows, tokens or bytes lives here, over native pointers
 and lists. The shell only unpacks Python objects and calls these functions.
 """
 from std.memory import unsafe_memcpy
-from core.generation_policy_impl import generation_pick_row, GenerationSamplingScratch
+from transformer.generation_policy_impl import generation_pick_row, GenerationSamplingScratch
 
 
 def causal_lm_rows_done(finished: List[Bool]) -> Bool:

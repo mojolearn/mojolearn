@@ -10,16 +10,16 @@ it did before; the bodies are moved unchanged, so the bits are unchanged
 decomposition member publication moved whole to
 decomposition/mojolearn_decomp_run.mojo with the PCA entries (lane
 binding-split-2, 2026-11-28)."""
-from core.linear_entry_table import LinearEntryKey, linear_table_publish, LINEAR_TABLE_ESTIMATORS
-from core.linear_fit_types import LINEAR_FIT_ABI, LINEAR_FIT_OPERATION_COUNT
+from glm.linear_entry_table import LinearEntryKey, linear_table_publish, LINEAR_TABLE_ESTIMATORS
+from glm.linear_fit_types import LINEAR_FIT_ABI, LINEAR_FIT_OPERATION_COUNT
 from glm.linear_member import linear_member_publish
 from glm.logistic_member import logistic_member_publish
-from core.linear_svm_member import linear_svm_member_publish
-from core.linear_boundary_types import LINEAR_PREDICT_ABI
+from glm.linear_svm_member import linear_svm_member_publish
+from glm.linear_boundary_types import LINEAR_PREDICT_ABI
 from glm.linear_fit_device import linear_fit_device_v1, LINEAR_FIT_DEVICE_API
 from glm.linear_predict_device import linear_predict_device_v1
 from glm.logistic_native_device import LOGISTIC_DEVICE_API, qn_device_native_v1
-from core.estimators_entry_table import EstimatorsEntryKey, estimators_table_publish, estimators_vendor_word, ESTIMATORS_TABLE_QN
+from glm.estimators_entry_table import EstimatorsEntryKey, estimators_table_publish, estimators_vendor_word, ESTIMATORS_TABLE_QN
 from core.hostptr import f32_ptr, f64_ptr, i32_ptr
 from core.neural_context import process_ctx
 from checks.numerics import GLOBAL_NUMERIC_MODE

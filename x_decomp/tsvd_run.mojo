@@ -4,7 +4,7 @@ import (tools/python_free_dirs.sh); moved unchanged (lane rs-decomposition,
 2026-11-12). Lane typed-core-L1 wave 2 (2026-12-04): every route, threshold and value-dependent refusal the door
 (bindings/tsvd_native_door.mojo), the member boundary (providers/python/member_decomposition_boundary_door.mojo) and the
 member (core/decomposition_member.mojo `_fit_tsvd`) wrote, once, on typed words."""
-from core.tsvd_native_api import TSVD_GRAM, TSVD_FUSED, TSVD_CAP_RESIDENT
+from x_decomp.tsvd_native_api import TSVD_GRAM, TSVD_FUSED, TSVD_CAP_RESIDENT
 
 #: x_decomp/tsqr_core.mojo TS_MAX_N (`_linalg_impl._TS_MAX_N`): the widest X the TSQR takes (a kernel width limit)
 comptime TSVD_TS_MAX_N = 512

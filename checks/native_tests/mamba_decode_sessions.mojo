@@ -34,7 +34,7 @@ from std.memory import bitcast
 from std.math import isfinite
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.entry_table import EntryRef
-from core.mamba_state_entry_table import mamba_host_state_ref
+from mamba.mamba_state_entry_table import mamba_host_state_ref
 from mamba.host.neural_entry_host import publish_neural_mamba_host
 from mamba.host.mamba_host_shell_impl import _mamba1_run, _mamba2_run, _mamba3_run
 from mamba.mamba_decode_session_run import MambaDecodeSessionRun

@@ -4,7 +4,7 @@ diff --git a/autograd/model_ops.mojo b/autograd/model_ops.mojo
 @@ -11,6 +11,7 @@
  from sequence.ops import Args, FP, ld, st, mul, recurrent_step_padded
  from core.philox import philox4x32_10
- from core.half_round import half_round_bits  # lane fp16-infer-1
+ from autograd.half_round import half_round_bits  # lane fp16-infer-1
 +from std.sys.compile import is_defined  # SABOTAGE coverage (fp16-infer-1)
  
  comptime OP_AGM_INIT_UNIFORM = 1040

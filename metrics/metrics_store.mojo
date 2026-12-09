@@ -19,7 +19,7 @@ from core.neural_context import process_ctx
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.family_store_transport import family_store_entry
-from x_prep.transport_abi import XP_TRANSPORT_ABI
+from core.transport_abi import XP_TRANSPORT_ABI
 
 # Exactly the metrics image's owning context (spectral/estimator.mojo, umap/ops_entry_device.mojo).
 comptime _DEVCTX_SLOT = ("MojolearnMetricsContextIdenticalV3" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL

@@ -11,8 +11,8 @@ the result. The passes are the neighbors operations table's
 (core/neighbors_entry_table.mojo), the sort is the x_neighbors driver's.
 """
 from core.native_descriptor_abi import NativeDescriptorCall
-from core.neighbors_entry_table import nb_radius_count_call, nb_radius_fill_call
-from core.neighbors_native_driver import XnDriver
+from neighbors.neighbors_entry_table import nb_radius_count_call, nb_radius_fill_call
+from neighbors.neighbors_native_driver import XnDriver
 from core.admitted_cast_elements import admitted_cast_elements
 
 

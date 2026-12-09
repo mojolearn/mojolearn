@@ -17,7 +17,7 @@ random_state 0.
 from std.testing import TestSuite
 from std.math import sin
 from core.host_parallel import host_parallelize
-from core.mixture_native_api import (
+from mixture.mixture_native_api import (
     GmmDriver,
     GmmFitRequest,
     GmmScoreRequest,

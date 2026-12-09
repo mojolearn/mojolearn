@@ -16,7 +16,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL
 # lane tier-sep-trees (2026-12-02): fast-only gates (xtrees/fast_pass_switches.mojo; False in identical)
 from xtrees.fast_pass_switches import FAST_AGN_SYN_POOL, FAST_AGN_DEVICE_MODEL
 from core.neural_context import process_ctx
-from x_linear.ops import fa as lin_fa, fexp as lin_fexp, ld as lin_ld, row_dot as lin_row_dot
+from x_decomp.ops import fa as lin_fa, fexp as lin_fexp, ld as lin_ld, row_dot as lin_row_dot
 from checks.numerics import identical_sigmoid as lin_identical_sigmoid, ftz as lin_ftz
 from xtrees.agnostic import (
     F32P, I32P, U64P, I64P, kshap_mask_unit, kshap_synth_unit, bg_mean_unit, logit_unit, kshap_gram_unit,

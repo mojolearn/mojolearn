@@ -10,7 +10,7 @@ from arima.arima_ops_host_inference import arima_ops_host_absent, arima_ops_host
 from arima.host.arima_host_entries import arima_host_fit_into
 from arima.host.mojolearn_arima_host_run import _refuse_method
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.arima_entry_table import (
+from arima.arima_entry_table import (
     ARIMA_OP_FLAGS, ARIMA_OP_VENDOR, ARIMA_OP_MODE, ARIMA_OP_FIT, ARIMA_OP_ORDER_CAPS, ARIMA_HAS_FIT,
     ARIMA_TABLE_ARIMA, arima_ops_check_spans, arima_ops_publish,
 )

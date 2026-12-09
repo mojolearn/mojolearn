@@ -1,7 +1,7 @@
-diff --git a/core/ordered_gradient_sum_host.mojo b/core/ordered_gradient_sum_host.mojo
+diff --git a/training/ordered_gradient_sum_host.mojo b/training/ordered_gradient_sum_host.mojo
 index 8175d27848..eaf0202d40 100644
---- a/core/ordered_gradient_sum_host.mojo
-+++ b/core/ordered_gradient_sum_host.mojo
+--- a/training/ordered_gradient_sum_host.mojo
++++ b/training/ordered_gradient_sum_host.mojo
 @@ -78,5 +78,8 @@ def ordered_gradient_sum_cpu(base: Int, count: Int, shards: Int) raises -> Int:
          # the running total the GPU's last step uploads and scans
          _ogs_refuse_nonfinite(base, count, count, False)

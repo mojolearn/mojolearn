@@ -3,7 +3,7 @@
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.shared_slot import SharedSlot
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
-from core.linear_svc_native_api import (
+from glm.linear_svc_native_api import (
     LINEAR_SVC_NATIVE_ABI, LinearSvcFitRequest, LinearSvcFitState,
     LinearSvcOvrKernels, linear_svc_fit_separate, linear_svc_dispatch,
 )

@@ -9,7 +9,7 @@ solution +/-2/(2+3*lambda). These analytic references do not reuse the
 solver or its kernels. The original random400x5 Python workload is retained.
 """
 from core.host_parallel import host_parallelize
-from core.linear_svc_native_api import (
+from glm.linear_svc_native_api import (
     LinearSvcDriver,
     LinearSvcOptions,
     LinearSvcFitRequest,
@@ -17,7 +17,7 @@ from core.linear_svc_native_api import (
     LINEAR_SVC_OVR,
     linear_svc_pack,
 )
-from core.logistic_native_api import (
+from glm.logistic_native_api import (
     QnQueryRequest,
     QN_NATIVE_DECISION,
     QN_NATIVE_BINARY,

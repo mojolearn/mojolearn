@@ -67,7 +67,7 @@ def repo(tmp_path):
     put(root / 'packaging/adapters/pins.json', PINS)
     put(root / 'packaging/adapters/build.sh', 'mojo build adapters\n')
     put(root / 'adapters/native/c_api.mojo', 'fn c_api(): pass\n')
-    put(root / 'x_linear/ops.mojo', 'fn ops(): pass\n')
+    put(root / 'x_decomp/ops.mojo', 'fn ops(): pass\n')
     # Reached from adapters/native/c_api.mojo by import, outside adapters/ and every device
     # closure (the real 0.8.57 pack shape: core/host_predict_threads.mojo, sequence/*.mojo).
     put(root / 'core/host_predict_threads.mojo', 'fn threads(): pass\n')
@@ -111,7 +111,7 @@ def leg(tmp_path, repo):
                   flags=LEG_FLAGS, image=IMAGE, closure=dict(scope='closure', digest='0' * 64))
     host = dict(device, vendor='host', arch='', tier='host', name='_mojolearn_core_host', image=dict(cuda='a', hip=IMAGE))
     inventory = [[rel, sha(repo / rel)] for rel in ('adapters/native/c_api.mojo',
-                 'bindings/native.mojo', 'x_linear/ops.mojo', 'packaging/adapters/build.sh', 'packaging/adapters/pins.json')]
+                 'bindings/native.mojo', 'x_decomp/ops.mojo', 'packaging/adapters/build.sh', 'packaging/adapters/pins.json')]
     put(build / 'source-inventory.json', inventory)
     capture = put(build / 'compile-inputs.json', dict(
         schema='mojolearn.linux.release-compile-inputs.v1', phase='before-build', source_commit=revision, vendor='hip',
@@ -209,7 +209,7 @@ def test_leg_changed_bytes_dirty_tooling_and_ptx_leg_are_refused(tmp_path, repo,
     with pytest.raises(ValueError, match='dirty or overlaid'):
         admission.prepare('linux-release-leg', repo, ledger.path, tmp_path / 'c', dict(leg=leg['dir']))
     put(launch_path, launch)
-    put(repo / 'x_linear/ops.mojo', 'fn ops(): changed\n')
+    put(repo / 'x_decomp/ops.mojo', 'fn ops(): changed\n')
     git(repo, 'commit', '-qam', 'later edit')
     for path in (leg['build'] / 'compile-inputs.json', leg['build'] / 'build-provenance.json', launch_path):
         doc = json.loads(path.read_text())
@@ -254,7 +254,7 @@ def pack(tmp_path, repo):
     out = tmp_path / 'pack'
     admission_doc = dict(schema=arg.SCHEMA, action='admit-original-device-groups', complete=True,
                          admitted_source_commit=revision, source_root=str(repo), compiler_sha256=COMPILER,
-                         host_toolchain=APPLE, admitted_dependency_files={'x_linear/ops.mojo': sha(repo / 'x_linear/ops.mojo')})
+                         host_toolchain=APPLE, admitted_dependency_files={'x_decomp/ops.mojo': sha(repo / 'x_decomp/ops.mojo')})
     admission_path = put(tmp_path / 'device-admission.json', admission_doc)
     put(out / 'launch.json', dict(schema='mojolearn.apple.retained-pack-launch.v1', source_commit=revision,
                                   admission=witness.witness(admission_path), compiler_sha256=COMPILER))

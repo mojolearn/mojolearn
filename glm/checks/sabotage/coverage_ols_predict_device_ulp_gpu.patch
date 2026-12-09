@@ -9,7 +9,7 @@ index 555e1f9731..b017f582f5 100644
 +from std.memory import bitcast  # SABOTAGE coverage (sab-arms-67)
 +from std.sys.compile import is_defined  # SABOTAGE coverage (sab-arms-67): the side key
  from core.admitted_finite_status import enqueue_finite_status
- from core.gemm import gemv_n_ols_predict
+ from gemm.gemm import gemv_n_ols_predict
  from core.step_phase import (
 @@ -127,6 +129,10 @@ def ols_predict_device(
          step_count_d2h()

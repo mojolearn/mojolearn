@@ -20,7 +20,7 @@ from std.math import min, max
 from std.memory import bitcast
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from x_linear.dispatch import decision_one
-from x_linear.ops import FP
+from x_decomp.ops import FP
 from xtrees import agnostic_device as agn_dev
 from xtrees import agnostic_host as agn_host
 from xtrees.api_kernels import kshap_schedule

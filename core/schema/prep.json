@@ -644,7 +644,7 @@
           "doc": "Keep the last spline of each feature; when False it is dropped."
         },
         {
-          "name": "knots", "type": "hook", "hook": "core/prep_schema_hooks.mojo spline_knots_hook", "default": "uniform", "pack": {"word": 2},
+          "name": "knots", "type": "hook", "hook": "x_prep/prep_schema_hooks.mojo spline_knots_hook", "default": "uniform", "pack": {"word": 2},
           "json_text": true,
           "kind_texts": ["", "", "", "", "", "", "", ""],
           "note": "lane parity-main G06: knots given as an array (or a list of rows) SERVED again (origin/main prep_encode_native_door.mojo:1978-2003 `_knot_rows`, :2034-2058): the hook packs 0 into word 2, the rows at word 12, the columns at word 13 (-1 for unequal rows) and the values row-major after the words, which core/prep_member.mojo `_spline_fit_request` checks in the door's words; 'uniform' 2, 'quantile' 1, another str 'mojolearn: invalid knots {repr}'. n_knots' read_when reads this TEXT as before.",
@@ -748,7 +748,7 @@
           "doc": "Code written for NaN."
         },
         {
-          "name": "categories", "type": "hook", "hook": "core/prep_schema_hooks.mojo prep_categories_hook", "default": "auto", "pack": {"word": 13},
+          "name": "categories", "type": "hook", "hook": "x_prep/prep_schema_hooks.mojo prep_categories_hook", "default": "auto", "pack": {"word": 13},
           "json_text": true,
           "kind_texts": ["", "", "", "", "", "", "", ""],
           "note": "lane parity-main G06: one list per column SERVED again (origin/main _prep_encode.py:125, bindings/prep_encode_native_door.mojo:1201-1224 `_given_categories`): the hook packs c lists `[k, values]` at word 13 and after the words, which core/prep_member.mojo reads (`_enc_sections`, `_given_lists`) and checks at FIT in the door's words. json_text: a nested list travels as one TREE value made JSON text by the core (core/member_param_tree.mojo).",
@@ -822,7 +822,7 @@
           "doc": "``'error'`` raises ``ValueError`` on a value outside the categories."
         },
         {
-          "name": "categories", "type": "hook", "hook": "core/prep_schema_hooks.mojo prep_categories_hook", "default": "auto", "pack": {"word": 10},
+          "name": "categories", "type": "hook", "hook": "x_prep/prep_schema_hooks.mojo prep_categories_hook", "default": "auto", "pack": {"word": 10},
           "json_text": true,
           "kind_texts": ["", "", "", "", "", "", "", ""],
           "note": "lane parity-main G06: one list per column SERVED again (origin/main _prep_encode.py:247, prep_encode_native_door.mojo:1201-1224), as OrdinalEncoder's (word 10 = t + 4). Listed BEFORE drop: the given lists precede the drop entries after the words (core/prep_member.mojo `_enc_sections`), and the tails are appended in this file's param order.",
@@ -830,7 +830,7 @@
           "doc": "``'auto'`` takes the categories from the training data; a list gives each column's categories (sorted, numeric)."
         },
         {
-          "name": "drop", "type": "hook", "hook": "core/prep_schema_hooks.mojo onehot_drop_hook", "default": null, "pack": {"word": 5},
+          "name": "drop", "type": "hook", "hook": "x_prep/prep_schema_hooks.mojo onehot_drop_hook", "default": null, "pack": {"word": 5},
           "json_text": true,
           "kind_texts": ["", "", "", "", "", "", "", ""],
           "note": "lane parity-main G06: one category per column SERVED again (origin/main prep_encode_native_door.mojo:1189-1199 `encode_drop_given`, :1692-1694 the str refusal): None 0, 'first' 1, 'if_binary' 2 into word 5; a list 3, its entry count into word 11 and the entries [NaN flag, float(value), str(value)'s code points] after the category lists, which core/prep_member.mojo `_given_drops` reads and checks at FIT.",
@@ -893,7 +893,7 @@
           "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
         },
         {
-          "name": "categories", "type": "hook", "hook": "core/prep_schema_hooks.mojo target_categories_hook", "default": "auto", "pack": {"word": 15},
+          "name": "categories", "type": "hook", "hook": "x_prep/prep_schema_hooks.mojo target_categories_hook", "default": "auto", "pack": {"word": 15},
           "json_text": true,
           "kind_texts": ["", "", "", "", "", "", "", ""],
           "note": "lane parity-main G06: one list per column SERVED again (origin/main _prep_encode.py:372, prep_encode_native_door.mojo:2333-2335 `_target_check`, then `_given_categories(..., False, 'TargetEncoder')`): the hook refuses anything but 'auto' or a list in the check's words and packs the lists at word 15 (t + 4), which core/prep_member.mojo `_given_state` reads.",
@@ -1085,7 +1085,7 @@
           "doc": "The fraction used by ``exclude_highly_expressed``."
         },
         {
-          "name": "columns", "type": "hook", "hook": "core/prep_schema_hooks.mojo rowtotal_columns_hook", "default": null, "pack": {"word": 5}, "bools_mask": true,
+          "name": "columns", "type": "hook", "hook": "x_prep/prep_schema_hooks.mojo rowtotal_columns_hook", "default": null, "pack": {"word": 5}, "bools_mask": true,
           "kind_texts": ["ValueError: columns must be a 1-D boolean mask or a 1-D list of column indices", "ValueError: columns must be a 1-D boolean mask or a 1-D list of column indices", "ValueError: columns must be a 1-D boolean mask or a 1-D list of column indices", "ValueError: columns must be a 1-D boolean mask or a 1-D list of column indices", "", "", "", "ValueError: columns must be a 1-D boolean mask or a 1-D list of column indices"],
           "note": "lane wiring-rows (parity-main G06 W-G06-1): served again (origin/main bindings/prep_scprep_native_door.mojo:283-318 `_column_indices`): a boolean mask (an INTEGERS value given with MOJOLEARN_VALUE_BOOLS) -1 at word 5, integer indices their count k; the elements after the eight words; the mask's length and each index's range checked by the member at fit (core/prep_member.mojo `_fit_sc_rowtotal`). A scalar, a str or a dict is no 1-D array (numpy's ndim 0).",
           "stage": "fit_xy", "value": "array|None", "positions": true,

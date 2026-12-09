@@ -87,7 +87,7 @@ from max.gpu.sync import barrier
 from std.memory import bitcast
 from max.gpu.host import DeviceBuffer, DeviceContext
 
-from core.gemm import gemm_nt
+from gemm.gemm import gemm_nt
 from core.identity_trace import IdentityTrace
 from mixture.step_keep import (
     GMM_KEEP_BATCH_MU, GMM_KEEP_BATCH_PREC, GMM_KEEP_BATCH_WS, GMM_KEEP_BATCH_Y, GMM_KEEP_STACK_MU, GMM_KEEP_STACK_PREC,

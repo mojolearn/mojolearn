@@ -23,8 +23,8 @@ order, so device and host agree word for word.
 """
 from checks.numerics import ftz, identical_mul
 from core.soft_f64 import sf64_from_f32, sf64_sub, sf64_to_f32
-from x_linear.ff import FF, ff_add, ff_add_f, ff_centered, ff_div, ff_f32, ff_ld, ff_mul, ff_mul_f, ff_sqrt, ff_st, ff_sub
-from x_linear.ops import FP, ld, st
+from x_decomp.ff import FF, ff_add, ff_add_f, ff_centered, ff_div, ff_f32, ff_ld, ff_mul, ff_mul_f, ff_sqrt, ff_st, ff_sub
+from x_decomp.ops import FP, ld, st
 
 #: The leaf count of the float-float Gram (module docstring).
 comptime GFF_LEAVES = 64

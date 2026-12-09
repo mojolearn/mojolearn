@@ -1,5 +1,5 @@
---- a/decomposition/linalg_host_impl.mojo
-+++ b/decomposition/linalg_host_impl.mojo
+--- a/x_decomp/linalg_host_impl.mojo
++++ b/x_decomp/linalg_host_impl.mojo
 @@ -131,9 +131,9 @@
  def qr_r_host_run(a: List[Float32], n_rows: Int, n_cols: Int, rp: MutPointer[Float32, MutUntrackedOrigin]) raises:
      """The GIL-free body of `qr_r_binding` (moved word for word)."""

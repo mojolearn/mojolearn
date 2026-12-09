@@ -26,7 +26,7 @@ Python session object of the stateless step (`byte_lm_session_create` and
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_word
 from core.native_string import unsafe_string_from_utf8_cstr
-from core.byte_lm_entry_table import ByteLmEntryKey, byte_lm_table_entry, BYTE_LM_TABLE_TRAINER
+from training.byte_lm_entry_table import ByteLmEntryKey, byte_lm_table_entry, BYTE_LM_TABLE_TRAINER
 
 comptime BYTE_LM_TRAINER_ABI = "mojolearn.training.byte_lm.v1"
 comptime BYTE_LM_TRAINER_OPS = 13

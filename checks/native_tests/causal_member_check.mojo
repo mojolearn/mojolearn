@@ -34,8 +34,8 @@ from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_INT,
 )
-from core.meta_admit import MetaNested
-from core.meta_admit_causal import meta_admit_causal
+from ensemble.meta_admit import MetaNested
+from causal.meta_admit_causal import meta_admit_causal
 
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]

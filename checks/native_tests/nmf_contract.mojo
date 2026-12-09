@@ -13,7 +13,7 @@ from core.native_call_output import NativeCallOutput
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_error
 from x_decomp.nmf import NmfArgs
-from core.nmf_native_api import (
+from x_decomp.nmf_native_api import (
     NMF_NATIVE_COUNT, NMF_MODE, NMF_VENDOR, NMF_CAPABILITIES, NMF_FIT, NMF_INVERSE,
     NMFNativeKernels, NMFNativeDriver, NMFFitRequest, NMFFitResult, NMFInverseRequest,
     nmf_native_dispatch, nmf_regularization,

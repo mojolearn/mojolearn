@@ -11,8 +11,8 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from std.memory import bitcast
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.kde_native_api import KDENativeDriver, KDE_MODE
-from core.kde_native_state import KDEFitKey, KDEResidentState, KDEAdmissionWords
+from kde.kde_native_api import KDENativeDriver, KDE_MODE
+from kde.kde_native_state import KDEFitKey, KDEResidentState, KDEAdmissionWords
 
 comptime KDE_STATE_FIXTURES = 30
 

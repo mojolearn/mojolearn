@@ -41,7 +41,7 @@ from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.classical_fast_nvamd import CF_HUBER_LBFGS
 from max.gpu.host import DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
-from x_linear.ops import FP, IP, ld, st, ldi, sti, fexp, fm, fd, fa, fs, fmad, fabs, fmax, fsqrt, i2f
+from x_decomp.ops import FP, IP, ld, st, ldi, sti, fexp, fm, fd, fa, fs, fmad, fabs, fmax, fsqrt, i2f
 from x_linear.team import LINEAR_TPB, team_barrier
 from x_linear.witness import Witness, witness_end, WITNESS_TRIES
 from x_linear.huber import huber_map_row, _huber_part

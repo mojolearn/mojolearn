@@ -25,7 +25,7 @@ X on the host as before.
 from std.memory import unsafe_memcpy
 from core.admitted_refusals import admitted_rows_range_refusal
 from core.device_route import DeviceRoute
-from core.xseq_entry_table import XseqEntryKey, xseq_store_ref
+from sequence.xseq_entry_table import XseqEntryKey, xseq_store_ref
 from core.member_abi import MemberCall, MemberMatrix, MEMBER_I32, MEMBER_I64
 from core.host_parallel import host_parallelize, host_widen_index_i64
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk

@@ -6,7 +6,7 @@ from checks.native_tests.testsuite_cases import check_cases, require as _require
 from std.memory import bitcast
 from core.native_archive_span import ArchiveSpan
 from core.native_archive_read import NativeArchiveDecoded, NativeArchiveText
-from core.native_archive_linear import native_linear_archive_plan
+from glm.native_archive_linear import native_linear_archive_plan
 from core.native_archive_scalar_text import archive_float_text, archive_bytes_repr
 
 

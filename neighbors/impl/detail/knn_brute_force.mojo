@@ -82,7 +82,7 @@ from core.expand_distances import expand_distances_kernel
 # Restore: git apply experiments/removed/MOJOLEARN_NEIGHBORS_FAST_MATRIX_UNITS.patch
 from core.device_fold import device_compact_equal_i32
 from core.column_stats import CUDA_MAX_GRID_YZ, TRANSPOSE_TILE, transpose_kernel
-from core.gemm import gemm_nt
+from gemm.gemm import gemm_nt
 from core.row_norms import NORM_TPB, row_norm_kernel, enqueue_row_norms
 from checks.kernel_matrix import (
     K_LIB_SELECT_WARPSORT,

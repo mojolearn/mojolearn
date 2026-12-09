@@ -24,7 +24,7 @@ from std.math import sqrt
 from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.entry_table import entry_ref_same
-from core.causal_lm_entry_table import (
+from transformer.causal_lm_entry_table import (
     CausalEntryKey, causal_entry_call, causal_ref, CAUSAL_TABLE_LINALG, CAUSAL_TABLE_PRIMITIVES, CAUSAL_TABLE_BLOCK,
     CAUSAL_TABLE_MAMBA, CAUSAL_LIN_TO_BF16, CAUSAL_LIN_FROM_BF16, CAUSAL_LIN_QUANTIZE_INT8,
     CAUSAL_LIN_DEQUANTIZE_INT8, CAUSAL_LIN_QUANTIZE_INT15, CAUSAL_LIN_GEMM_INT15, CAUSAL_PRIM_EMBED_FORWARD,
@@ -35,7 +35,7 @@ from training.causal_entry_neural_host import publish_causal_neural_host
 from training.neural_entry_neural_host import publish_neural_block_neural_host
 from gemm.host.causal_entry_host import publish_causal_linalg_host
 from core.state_registry import StateHandle
-from core.causal_lm_entry_table_sessions import (
+from transformer.causal_lm_entry_table_sessions import (
     causal_sessions_ref, causal_sessions_call, causal_session_handle_word, causal_session_handle_of, CAUSAL_SESSIONS_TRANSFORMER,
     CAUSAL_SESSIONS_MAMBA, CAUSAL_SESSION_LM_CREATE, CAUSAL_SESSION_PROGRAM_READ,
 )

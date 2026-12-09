@@ -24,7 +24,7 @@ This file has no device import: both bindings read it.
 """
 
 from std.memory import bitcast
-from x_linear.ops import FP, IP, ld, ldi, sti
+from x_decomp.ops import FP, IP, ld, ldi, sti
 from x_linear.tops import FOLD_BLOCK, fold_blocks
 
 comptime I64P = MutPointer[Int64, MutAnyOrigin]

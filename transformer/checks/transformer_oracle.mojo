@@ -121,7 +121,7 @@ from gemm.experiments.neural_profile import NEURAL_PROFILE_CHANGED
 # lane/lowbit-blocks (2026-09-29): the profile's host answer, Lane C's.
 from gemm.host.gemm_int15_oracle import gemm_int15_from_f32_oracle
 # lane fixed15-parts-native (2026-11-25): the profile PER PART, the parts mask.
-from core.numeric_profile_parts import (
+from transformer.numeric_profile_parts import (
     NP_PART_Q, NP_PART_K, NP_PART_V, NP_PART_O, NP_PART_GATE, NP_PART_UP,
     NP_PART_DOWN, NP_PART_SCORES, np_part_on,
 )

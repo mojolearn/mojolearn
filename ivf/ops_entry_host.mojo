@@ -17,7 +17,7 @@ no Python import.
 """
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.hostptr import read_f32
-from core.ivf_entry_table import (
+from ivf.ivf_entry_table import (
     IVF_IMAGE_SEARCH, IVF_OP_BUILD, IVF_OP_EXTEND, IVF_OP_INDEX_PREPARE, IVF_OP_INDEX_RELEASE,
     IVF_OP_INDEX_SEARCH, IVF_OP_SEARCH, IvfEntryKey, ivf_ops_check_spans, ivf_ops_publish,
 )

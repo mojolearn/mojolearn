@@ -12,7 +12,7 @@ from std.memory import bitcast
 from checks.numerics import ftz, identical_mul, identical_mul_add
 from core.classical_centered import centered_cross_v1_cell, centered_gram_v1_cell
 from core.host_parallel import host_parallelize
-from glm.host.center_host import col_sums_on_cpu
+from x_decomp.center_host import col_sums_on_cpu
 from glm.impl.ols_cells import ols_equilibration_scale
 from glm.impl.gram_solve_cells import gs_equilibrated_cell, gs_pivot_trusted, gs_regularized_diag, gs_scaled_rhs
 from x_decomp.cells import F32Ptr, chol_serial, div0
@@ -31,7 +31,7 @@ from glm.impl.gram_ff_cells import (
     gff_pivot_trusted,
     gff_regularized_diag_f32,
 )
-from x_linear.ff import ff_ld, ff_mul_f, ff_st
+from x_decomp.ff import ff_ld, ff_mul_f, ff_st
 
 comptime _AP = MutPointer[Float32, MutAnyOrigin]
 

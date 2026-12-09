@@ -19,7 +19,7 @@ from std.sys.info import CompilationTarget
 from core.identity_trace import IdentityTrace
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from checks.numerics import ftz
-from x_linear.ops import FP, IP, dot, fa, fm, fz_branchless, cholesky, shuffle, fexp, flog
+from x_decomp.ops import FP, IP, dot, fa, fm, fz_branchless, cholesky, shuffle, fexp, flog
 from x_linear.dispatch import decision_one
 from x_linear.team import team_work, solo
 from x_linear.lars import lars_fit

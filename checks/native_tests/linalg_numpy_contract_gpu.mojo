@@ -9,7 +9,7 @@ device context. A file of its own because the device image does not compile in t
 from core.entry_table import EntryRef, entry_ref_word
 from core.hostptr import f32_ptr
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from decomposition.linalg_door_impl import qr_r_device_into, svdvals_device_into
+from x_decomp.linalg_door_impl import qr_r_device_into, svdvals_device_into
 from x_decomp.descriptor_schema import XD_OPERATION_COUNT
 from x_decomp.descriptor_device import x_decomp_device_v1
 from std.testing import TestSuite

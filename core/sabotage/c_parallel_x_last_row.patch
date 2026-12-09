@@ -1,6 +1,6 @@
-diff --git a/core/parallel_classical_fn_entry.mojo b/core/parallel_classical_fn_entry.mojo
---- a/core/parallel_classical_fn_entry.mojo
-+++ b/core/parallel_classical_fn_entry.mojo
+diff --git a/parallel/parallel_classical_fn_entry.mojo b/parallel/parallel_classical_fn_entry.mojo
+--- a/parallel/parallel_classical_fn_entry.mojo
++++ b/parallel/parallel_classical_fn_entry.mojo
 @@ -293,7 +293,7 @@
      if a[_A_X] == 0:
          return MemberMatrix()

@@ -17,7 +17,7 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from checks.native_tests.oracle_fixture import (
     OracleCase, OracleFile, oracle_read, oracle_index, oracle_check_out, oracle_refused, oracle_answered,
 )
-from core.cross_vendor_native_run import cross_state_hash, CROSS_PROTOCOL
+from training.cross_vendor_native_run import cross_state_hash, CROSS_PROTOCOL
 
 
 def _nibble(c: Int) raises -> Int:

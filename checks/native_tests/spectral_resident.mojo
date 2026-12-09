@@ -9,7 +9,7 @@ kernel and original180/120-row workload is retained without a host substitute.
 from std.testing import TestSuite
 from std.memory import ArcPointer
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.spectral_native_api import (
+from spectral.spectral_native_api import (
     SpectralDriver,
     SpectralStateView,
     SpectralQueryShape,
@@ -17,7 +17,7 @@ from core.spectral_native_api import (
     SpectralResidentQueryRequest,
     SPECTRAL_RESIDENT_COUNT,
 )
-from core.spectral_native_state import SpectralResidentState
+from spectral.spectral_native_state import SpectralResidentState
 from spectral.spectral_native_device import SpectralDeviceKernels
 from spectral.spectral_native_provider import spectral_native_v1
 from checks.native_tests.spectral_native import source, source_unchanged, guarded, finite, fit

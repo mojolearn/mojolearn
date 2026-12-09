@@ -54,13 +54,13 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.column_stats import STATS_TPB, column_mean_kernel
 from core.xtdz_coalesced import column_mean_launch
-from core.householder_qr import (
+from x_decomp.householder_qr import (
     QR_MAX_SLICES,
     QR_TPB,
     qr_slice_count,
 )
-from decomposition.checks.jacobi_eigh import jacobi_eigh
-from decomposition.checks.jacobi_eigh_device import (
+from x_decomp.jacobi_eigh import jacobi_eigh
+from x_decomp.jacobi_eigh_device import (
     JACOBI_SWEEPS,
     JACOBI_TOL,
     JACOBI_TPB,
@@ -77,12 +77,12 @@ from decomposition.checks.svd_sabotage import (
     qr_factor_sab,
     svd_of_r_sab,
 )
-from decomposition.impl.linalg.detail.pca import (
+from x_decomp.pca import (
     PCAResult,
     compute_covariance,
     pca_fit,
 )
-from decomposition.impl.linalg.detail.svd_full import (
+from x_decomp.svd_full import (
     SVD_TPB,
     pca_fit_full,
     pca_full_scratch_cells,

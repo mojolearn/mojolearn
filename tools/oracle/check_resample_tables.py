@@ -10,10 +10,10 @@ lines; nothing is imported); exit 1 on a mismatch.
     python3 -I tools/oracle/check_resample_tables.py
 
 The native constants (the codes the kernels switch on):
-  STATISTICS    core/resample_statistics.mojo STAT_<NAME> (STAT_COUNT names)
-  METHODS       core/resample_intervals.mojo METHOD_<NAME>
-  ALTERNATIVES  core/resample_intervals.mojo ALT_<NAME> ('two-sided' is ALT_TWO_SIDED)
-  INTEGRANDS    core/resample_statistics.mojo MC_F_<NAME> (MC_F_COUNT names)
+  STATISTICS    resample/resample_statistics.mojo STAT_<NAME> (STAT_COUNT names)
+  METHODS       resample/resample_intervals.mojo METHOD_<NAME>
+  ALTERNATIVES  resample/resample_intervals.mojo ALT_<NAME> ('two-sided' is ALT_TWO_SIDED)
+  INTEGRANDS    resample/resample_statistics.mojo MC_F_<NAME> (MC_F_COUNT names)
 
 The markers below name the endpoints this file checks (tools/oracle/build_endpoint_map.py reads them):
 # oracle-invariant: mojolearn.resample.STATISTICS
@@ -28,10 +28,10 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 TABLES = {
-    "STATISTICS": ("core/resample_statistics.mojo", "STAT_", "STAT_COUNT"),
-    "METHODS": ("core/resample_intervals.mojo", "METHOD_", None),
-    "ALTERNATIVES": ("core/resample_intervals.mojo", "ALT_", None),
-    "INTEGRANDS": ("core/resample_statistics.mojo", "MC_F_", "MC_F_COUNT"),
+    "STATISTICS": ("resample/resample_statistics.mojo", "STAT_", "STAT_COUNT"),
+    "METHODS": ("resample/resample_intervals.mojo", "METHOD_", None),
+    "ALTERNATIVES": ("resample/resample_intervals.mojo", "ALT_", None),
+    "INTEGRANDS": ("resample/resample_statistics.mojo", "MC_F_", "MC_F_COUNT"),
 }
 
 

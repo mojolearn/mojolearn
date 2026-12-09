@@ -1,6 +1,6 @@
-diff --git a/core/generator_draw_run.mojo b/core/generator_draw_run.mojo
---- a/core/generator_draw_run.mojo
-+++ b/core/generator_draw_run.mojo
+diff --git a/training/generator_draw_run.mojo b/training/generator_draw_run.mojo
+--- a/training/generator_draw_run.mojo
++++ b/training/generator_draw_run.mojo
 @@ -109,7 +109,7 @@
      var a = slope if has_slope else generator_sqrt(5.0)
      var square = pinned_mul_f64(a, a)

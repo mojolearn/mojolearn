@@ -9,7 +9,7 @@ slots and the caller's shape objects into words and releases the GIL around
 `xcnn_tensor_run_free`, where the door released it before the split.
 """
 from core.entry_table import EntryRef
-from core.xcnn_entry_table import XC_RES_FREE
+from x_cnn.xcnn_entry_table import XC_RES_FREE
 from x_cnn.door_run import xcnn_run_fixed2, xcnn_run_infer_dims, xcnn_size
 
 

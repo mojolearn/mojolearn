@@ -28,7 +28,7 @@ from training.host.samba_ops_oracle import (
     host_samba_linear_forward,
     host_samba_rms_norm_forward,
 )
-from core.numeric_profile_parts_sabotage import np_parts_sabotage_host
+from transformer.numeric_profile_parts_sabotage import np_parts_sabotage_host
 from transformer.host.transformer_block_host import (
     transformer_host_forward,
     transformer_host_weights,

@@ -1,6 +1,6 @@
-diff --git a/core/tsa_hw_run.mojo b/core/tsa_hw_run.mojo
---- a/core/tsa_hw_run.mojo
-+++ b/core/tsa_hw_run.mojo
+diff --git a/holtwinters/tsa_hw_run.mojo b/holtwinters/tsa_hw_run.mojo
+--- a/holtwinters/tsa_hw_run.mojo
++++ b/holtwinters/tsa_hw_run.mojo
 @@ -54,7 +54,7 @@
      per-series statistics at `stats` and the flags at `flags`; returns
      `components_len`."""

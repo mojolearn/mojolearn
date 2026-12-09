@@ -7,7 +7,7 @@ The owner stays in each parallel fixture while copied native metadata and
 prediction requests borrow its buffers. Public attribute/protocol admission
 remains covered by the Python boundary suites; these tests invoke no hooks.
 """
-from core.linear_model_state import (
+from glm.linear_model_state import (
     LinearModelState, linear_state_predict_request, linear_state_is_fitted,
     linear_ridge_parameter_status, linear_ridge_parameter_error,
 )

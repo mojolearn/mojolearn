@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """MNE's CSP / SPoC refusal texts (captured by tools/oracle/gen_signal_csp.py into
 checks/oracle_fixtures/signal_csp_refusal_texts.json) against the words the C path shows (core/schema/csp.json and
-core/csp_member.mojo). Audit-new-csp, 2026-12-06: the lane typed MNE 1.8's texts from memory; this test is what
+signal/csp_member.mojo). Audit-new-csp, 2026-12-06: the lane typed MNE 1.8's texts from memory; this test is what
 makes the product's words MNE's. A testing tool: it reads files only. Skipped until the generator has run once
 (RUN OWED)."""
 import json

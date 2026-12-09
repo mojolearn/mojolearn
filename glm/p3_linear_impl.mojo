@@ -30,7 +30,7 @@ from core.fold_x_device import fold_x_fill
 from max.gpu import block_dim, block_idx, thread_idx
 from checks.numerics import ftz
 from core.admitted_finite_status import enqueue_finite_status
-from core.gemm import gemv_n_ols_predict
+from gemm.gemm import gemv_n_ols_predict
 from core.step_phase import (
     step_count_launch, step_count_sync, step_count_h2d, step_count_d2h, step_count_device_alloc,
 )

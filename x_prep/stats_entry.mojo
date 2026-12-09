@@ -75,11 +75,11 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_report
 from core.result_store import ResultArray, result_mint, FunctionResultPtr
 from core.member_abi import MEMBER_F64
-from core.prep_encode_prog_run import EncProgram
-from core.x_prep_native_owner_run import xprep_r3
+from x_prep.prep_encode_prog_run import EncProgram
+from x_prep.x_prep_native_owner_run import xprep_r3
 from core.padjust64 import harmonic
 from core.padjust_words import ADJ_BH, ADJ_BY
-from core.split_member import split_resample_of_handle
+from model_selection.split_member import split_resample_of_handle
 from x_prep.scorecard_table import SC_OP_PADJUST, SC_OP_MULTITEST, sc_call
 from x_prep.fn_prog_run import FnProgRun, fn_prog_run, fn_select_plan
 from x_prep.stats_tests_run import (

@@ -60,7 +60,7 @@ distance, and with it the whole graph, differs.
 from std.sys.compile import is_defined
 from core.host_parallel import host_parallelize
 
-from core.knn_host_predict import KNN_HOST_METRIC_FROM_IS_SQRT, host_knn_search
+from neighbors.knn_host_predict import KNN_HOST_METRIC_FROM_IS_SQRT, host_knn_search
 from core.host_predict_threads import (
     HostF32Ptr,
     host_list_ptr,
@@ -97,7 +97,7 @@ from hdbscan.impl.detail.sparse_mr import (
     sort_edges_total_order,
     triple_less_i,
 )
-from cluster.host.host_cells import ftz_v, mul_add_v
+from x_decomp.host_cells import ftz_v, mul_add_v
 from hdbscan.impl.detail.stability_fold import (
     stability_fold_host,
     stability_order_key_bits,

@@ -27,9 +27,9 @@ from std.memory import unsafe_memset_zero
 from core.entry_table import EntryRef, entry_ref_unresolved
 from core.device_plan import DevicePlanHold, device_plan_hold, device_plan_retarget, device_plan_release
 from core.hostptr import f32_ptr, i32_ptr
-from core.generation_policy_impl import GenerationSamplingScratch
-from core.causal_layer_run import CAUSAL_LAYER_TRANSFORMER, CAUSAL_LAYER_MAMBA1
-from core.causal_lm_entry_table import (
+from transformer.generation_policy_impl import GenerationSamplingScratch
+from transformer.causal_layer_run import CAUSAL_LAYER_TRANSFORMER, CAUSAL_LAYER_MAMBA1
+from transformer.causal_lm_entry_table import (
     CAUSAL_LIN_GEMM_INT15, CAUSAL_LIN_QUANTIZE_INT15, CAUSAL_PRIM_EMBED_FORWARD, CAUSAL_PRIM_NORM_FORWARD,
     CAUSAL_PRIM_LINEAR_FORWARD,
 )

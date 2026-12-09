@@ -40,7 +40,7 @@ from std.testing import TestSuite
 from std.memory import unsafe_memcpy
 from checks.native_tests.testsuite_cases import check_cases, require, CPU_COLUMN_BUILD
 from core.cast_in import CastIn
-from core.byte_checkpoint_native_run import byte_file_write, ByteCheckpointWriteFailure
+from training.byte_checkpoint_native_run import byte_file_write, ByteCheckpointWriteFailure
 from sequence.exec import HostExec
 from sequence.ops import FP, OPT_SGD
 from autograd.model import FIT_STATE_WORDS, FS_EPOCH, FS_ARRAY_BATCH, IP64, model_fit_state

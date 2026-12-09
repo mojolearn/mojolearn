@@ -16,7 +16,7 @@ one-vs-rest classification (hinge). The standalone wrapper is
 x_linear/checks/sgd_fit_loop_check.mojo (host column); the registered
 native check is checks/native_tests/sgd_fit_loop.mojo (both columns)."""
 
-from x_linear.ops import FP
+from x_decomp.ops import FP
 from x_linear.dispatch import ALGO_SGD
 from x_linear.x_linear_host_impl import x_linear_fit_host
 from x_linear.ops_entry_device import xl_fit_device_run

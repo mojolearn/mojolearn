@@ -5,8 +5,8 @@ driver call for each request. The door (`bindings/gp_native_boundary_door.mojo`)
 reads the key from the connected module, pins the module and releases the GIL
 around `gp_native_run`."""
 from core.entry_table import EntryRef
-from core.gp_entry_table import GPEntryKey, gp_table_resolve
-from core.gp_native_api import (
+from gaussian_process.gp_entry_table import GPEntryKey, gp_table_resolve
+from gaussian_process.gp_native_api import (
     GP_CAPABILITIES, GPDriver,
     GPRFitRequest, GPRQueryRequest, GPRCovarianceRequest, GPRSampleRequest,
     GPRGradientRequest, GPROptimizeRequest, GPCFitRequest, GPCFitAllRequest,

@@ -104,14 +104,14 @@ from core.native_json_value import (
     JSON_ARRAY, JSON_NUMBER, JSON_OBJECT, JsonDoc, json_count, json_escape_into, json_item, json_kind, json_member,
     json_number_equals, json_number_int, json_parse, json_string, json_string_is, json_write,
 )
-from core.lm_corpus_files_run import (
+from tokenizer.lm_corpus_files_run import (
     corpus_run_join, corpus_run_file_size, corpus_run_normalize, corpus_run_read, corpus_run_write_bytes,
 )
-from core.lm_corpus_prepare_run import (
+from tokenizer.lm_corpus_prepare_run import (
     TOKENS_SCHEMA, SCHEDULE, TokensManifest, tokens_manifest_read, tokens_manifest_sha, tokens_manifest_digest,
     tokens_manifest_payload, tokens_manifest_range,
 )
-from core.lm_batch_run import LmBatchRequest, lm_batch_dims, lm_batch_run
+from tokenizer.lm_batch_run import LmBatchRequest, lm_batch_dims, lm_batch_run
 from core.cluster_member_words import member_words_byte_slots
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_BYTES, SCHEMA_VALUE_INT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT,

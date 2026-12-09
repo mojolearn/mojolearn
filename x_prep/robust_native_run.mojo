@@ -24,7 +24,7 @@ member and the two checks each wrote their own copy of the layout before.
                                             the transform's arena layout
     robust_apply_program(program, plan)     its one affine stage
 """
-from core.preprocessing_program import prep_program_stage as _stage
+from x_prep.preprocessing_program import prep_program_stage as _stage
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 

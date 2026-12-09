@@ -1,8 +1,7 @@
 diff --git a/core/sparse_admit.mojo b/core/sparse_admit.mojo
-index 3acffc9151..28cde20e2e 100644
 --- a/core/sparse_admit.mojo
 +++ b/core/sparse_admit.mojo
-@@ -214,7 +214,7 @@ def _desc_read(address: Int, rows: Int, cols: Int, est: String, structure: Bool)
+@@ -214,7 +214,7 @@
              d.data_dtype != MEMBER_I64):
          raise Error("TypeError: mojolearn core: " + est + " X's data are float32, float64, int32 or int64 (dtype "
              + String(d.data_dtype) + " given)")

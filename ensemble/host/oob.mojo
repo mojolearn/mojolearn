@@ -9,7 +9,7 @@ This is Mojo host runtime; no Python computation or GPU import is required.
 from std.memory import bitcast
 from ensemble.host.rf_oracle import RfHostForest, RfHostParams, host_sampled_rows, host_weight_qcdf, n_sampled_rows_host
 from checks.numerics import ftz
-from ensemble.rf_notices import RF_NOTICE_OOB_PARTIAL
+from core.rf_notices import RF_NOTICE_OOB_PARTIAL
 from core.soft_f64 import SF64_ONE, SF64_ZERO, SF64_NAN, SF64_SIGN, sf64_add, sf64_div, sf64_sub, sf64_mul, sf64_from_int, sf64_from_f32, sf64_gt, sf64_is_nan
 from xtrees.exact_oob_sum import E64_LIMBS, E64_MAX_ROWS, E64_FLAGS, e64_add, e64_round
 

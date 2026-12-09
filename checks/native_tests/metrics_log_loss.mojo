@@ -28,8 +28,8 @@ column is Apple only.
 """
 from std.math import log
 from core.arena_prog_run import MetricProgramInput, metrics_plan_execute
-from core.mcls_classify_run import mc_proba_code, mc_proba_stages, mc_row_mean
-from core.metrics_program_plan import MetricProgramPlan
+from metrics.mcls_classify_run import mc_proba_code, mc_proba_stages, mc_row_mean
+from metrics.metrics_program_plan import MetricProgramPlan
 from core.native_descriptor_abi import NativeDescriptorCall
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from x_metrics.descriptor_host import metrics_program_host_v1

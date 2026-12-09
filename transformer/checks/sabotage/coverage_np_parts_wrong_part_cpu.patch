@@ -1,8 +1,8 @@
-diff --git a/core/numeric_profile_parts_sabotage.mojo b/core/numeric_profile_parts_sabotage.mojo
+diff --git a/transformer/numeric_profile_parts_sabotage.mojo b/transformer/numeric_profile_parts_sabotage.mojo
 index 36ed05a109..1050bddb71 100644
---- a/core/numeric_profile_parts_sabotage.mojo
-+++ b/core/numeric_profile_parts_sabotage.mojo
-@@ -51,7 +51,7 @@ from core.numeric_profile_parts import (
+--- a/transformer/numeric_profile_parts_sabotage.mojo
++++ b/transformer/numeric_profile_parts_sabotage.mojo
+@@ -51,7 +51,7 @@ from transformer.numeric_profile_parts import (
      np_mask_check,
  )
  

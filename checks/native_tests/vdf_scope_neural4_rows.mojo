@@ -30,7 +30,7 @@ from std.memory import bitcast
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases_serial, require
 from core.native_descriptor_call import native_descriptor_call
-from x_prep.transport_abi import XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS
+from core.transport_abi import XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS
 from x_decomp.cells import F32Ptr
 from x_decomp.device import DevExec
 from x_decomp.host import HostExec
@@ -43,12 +43,12 @@ from x_decomp.ipca_owner import NoIpcaDev, ipca_fit_run, ipca_transform_run
 from x_decomp.ipca_owner_dev import DevIpcaDev
 from x_decomp.nmf import NmfArgs
 from x_decomp.nmf_owner import NMF_INIT_NNDSVDA, nmf_run
-from core.msel_device_x import msel_fold_store, msel_device_x_context
-from core.pca_native_api import PCAFitRequest, PCAQueryRequest, PCAFoldStore
-from core.pca_native_fold import PCAFoldKernels
+from model_selection.msel_device_x import msel_fold_store, msel_device_x_context
+from x_decomp.pca_native_api import PCAFitRequest, PCAQueryRequest, PCAFoldStore
+from x_decomp.pca_native_fold import PCAFoldKernels
 from decomposition.pca_native_device import PCADeviceKernels
-from core.tsvd_native_api import TSVDQueryRequest
-from core.tsvd_native_fold import TSVDFoldKernels
+from x_decomp.tsvd_native_api import TSVDQueryRequest
+from x_decomp.tsvd_native_fold import TSVDFoldKernels
 from decomposition.tsvd_native_device import TSVDDeviceKernels
 
 comptime CASES = 5

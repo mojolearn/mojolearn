@@ -133,7 +133,7 @@ from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock, shared_slot_try_lock
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from core.arima_run import (
+from arima.arima_run import (
     arima_fit_run, arima_forecast_run, arima_predict_run, arima_route_fits, arima_route_resident, arima_resident_prepare_run,
     arima_resident_release_run, arima_resident_query_run,
 )

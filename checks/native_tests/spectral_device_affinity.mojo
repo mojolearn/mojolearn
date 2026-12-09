@@ -23,8 +23,8 @@ from std.testing import TestSuite
 from std.memory import bitcast
 from checks.native_tests.testsuite_cases import require
 from x_decomp.cells import F32Ptr, OP_EXP, OP_SCALE, ew_cell, sqdist_cell
-from core.dense_coo_host import knn_affinity_f32, F32P, I32P
-from core.spectral_native_api import SPECTRAL_KNN_REFUSED
+from spectral.dense_coo_host import knn_affinity_f32, F32P, I32P
+from spectral.spectral_native_api import SPECTRAL_KNN_REFUSED
 from spectral.estimator import (
     spectral_embedding_dense_host, spectral_embedding_rbf_host, spectral_embedding_knn_host,
     spectral_fit_predict_dense_host_keep, spectral_fit_predict_rbf_host, spectral_fit_predict_knn_host,

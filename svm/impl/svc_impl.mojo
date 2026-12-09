@@ -42,7 +42,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, ftz, identical_mu
 from svm.checks.device_select import SEL_TPB, upload_f32
 from core.device_zero import enqueue_fill
 from core.device_query_x import DeviceQueryX, QueryFold
-from core.scale_gamma_exact import scale_gamma_from_limbs
+from kernel_methods.scale_gamma_exact import scale_gamma_from_limbs
 from svm.impl.scale_gamma_device import scale_gamma_limbs_resident
 from svm.impl.scale_gamma_limbs import SG_SLOTS
 from core.device_plan import DevicePlan, plan_for_single

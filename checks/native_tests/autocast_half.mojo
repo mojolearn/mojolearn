@@ -27,7 +27,7 @@ Fault arm coverage-autograd-autocast_resident_unrounded_gpu: the kept block's ca
 """
 from std.memory import bitcast
 from std.testing import TestSuite
-from core.half_round import half_round_bits
+from autograd.half_round import half_round_bits
 from core.cast_in import CastIn
 from autograd.model import OUT_RAW, OUT_AUTOCAST_F16, model_predict, parse_model
 from autograd.model import OUT_PROBA2, model_half_params_build  # lane fp16-infer-2

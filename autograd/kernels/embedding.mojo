@@ -7,7 +7,7 @@ which keeps the forward gather, the id and nonfinite refusals both
 directions share, the plan and the sabotage switches."""
 
 from autograd.kernels.embedding_sort import PLAN_SCAN, PLAN_SORT, embedding_sort_runs
-from core.neural_fast_nvamd import NF_EMB_ATOMIC_BWD  # lane fast-3-neural: the NVIDIA/AMD `fast` backward is one atomic scatter
+from autograd.neural_fast_nvamd import NF_EMB_ATOMIC_BWD  # lane fast-3-neural: the NVIDIA/AMD `fast` backward is one atomic scatter
 from autograd.kernels.embedding_fast import embedding_backward_atomic_fast
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext

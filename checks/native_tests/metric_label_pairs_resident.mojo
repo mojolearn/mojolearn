@@ -47,7 +47,7 @@ from metrics.slot_ops import (
 )
 from core.cast_in import CAST_KIND_SIGNED
 from core.labels_score_encode import score_encode_signed
-from core.metrics_cluster_table import (
+from metrics.metrics_cluster_table import (
     CLUSTER_OP_MUTUAL_INFO, CLUSTER_OP_FOWLKES_MALLOWS, CLUSTER_OP_HOMOGENEITY, CLUSTER_OP_COMPLETENESS,
     CLUSTER_OP_V_MEASURE, CLUSTER_OP_HCV, ClusterFloatPtr, cluster_union_codes,
 )

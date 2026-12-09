@@ -18,13 +18,13 @@ from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
-from core.linear_fit_types import LinearFitRequest, LinearFitResult, LF_VENDOR, LF_MODE
-from core.linear_fit_run import linear_ridge_run
-from core.linear_ols_run import linear_ols_plan, linear_ols_run, linear_ols_one_entry
-from core.linear_boundary_types import LinearPredictRequest
-from core.linear_boundary_run import linear_predict_run
-from core.linear_model_state import LinearModelState
-from core.linear_score_run import linear_score_run, linear_r2_run
+from glm.linear_fit_types import LinearFitRequest, LinearFitResult, LF_VENDOR, LF_MODE
+from glm.linear_fit_run import linear_ridge_run
+from glm.linear_ols_run import linear_ols_plan, linear_ols_run, linear_ols_one_entry
+from glm.linear_boundary_types import LinearPredictRequest
+from glm.linear_boundary_run import linear_predict_run
+from glm.linear_model_state import LinearModelState
+from glm.linear_score_run import linear_score_run, linear_r2_run
 from glm.host.linear_fit_native import linear_fit_host_v1
 from glm.host.linear_predict_native import linear_predict_host_v1
 from x_linear.ridge_descriptor_host import ridge_fit_host_v1

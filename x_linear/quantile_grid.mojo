@@ -23,7 +23,7 @@ iteration's launches are one witness unit (in place, so a cut raises).
 from core.fold_x_device import fold_x_fill
 from max.gpu import block_idx, block_dim, thread_idx
 from max.gpu.host import DeviceContext, DeviceBuffer
-from x_linear.ops import FP, IP, fa, fs, fm, fd, fmad, ld, st, ldi, sti, i2f, row_dot
+from x_decomp.ops import FP, IP, fa, fs, fm, fd, fmad, ld, st, ldi, sti, i2f, row_dot
 from x_linear.tops import fold_parts, fold_blocks, fold_fa, fold_sq, FOLD_BLOCK, t_cholesky
 from x_linear.team import device_team, team_work, LINEAR_TPB
 from x_linear.finite_device import XLIN_IDN_DEV_FINITE, xlin_finite_device

@@ -11,7 +11,7 @@ matrix, the neighbor indices) is native scratch of this module, never a
 public array. The operations, their words and their order are the public
 method's (the requests are neighbors/neighbors_semi_run.mojo's).
 """
-from core.neighbors_native_driver import XnDriver
+from neighbors.neighbors_native_driver import XnDriver
 from neighbors.xn_request_run import xn_request_run, xn_scratch_f32, xn_scratch_i32
 from neighbors.neighbors_semi_run import (
     xn_semi_sqdist_request, xn_semi_knn_select_request, xn_semi_knn_sq_request, xn_lp_knn_graph_request,

@@ -70,12 +70,12 @@ from core.admitted_refusals import admitted_finite_refuse, admitted_finite_wordi
 from core.host_finite_scan import host_all_finite_f32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from core.logistic_model_state import LogisticFitLayout, logistic_fit_target_count, logistic_publish_coefficients
-from core.logistic_native_api import (
+from glm.logistic_model_state import LogisticFitLayout, logistic_fit_target_count, logistic_publish_coefficients
+from glm.logistic_native_api import (
     QnFitRequest, QnQueryRequest, QN_NATIVE_DECISION, QN_NATIVE_BINARY, QN_NATIVE_MULTICLASS, QN_NATIVE_PROBA,
     QnFoldDriver, QnFoldStore,
 )
-from core.logistic_route import LogisticRoute, logistic_route_view, logistic_fit_run, logistic_query_run
+from glm.logistic_route import LogisticRoute, logistic_route_view, logistic_fit_run, logistic_query_run
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
@@ -93,7 +93,7 @@ from core.member_families import MEMBER_FAMILY_LOGISTIC
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_view, member_fold_store_ready
 from core.member_class_weight import MEMBER_CW_HEAD, MEMBER_CW_NONE, member_cw_mode, member_cw_rows
-from core.qn_regressor_member import qn_regressor_member, qn_regressor_member_owns
+from glm.qn_regressor_member import qn_regressor_member, qn_regressor_member_owns
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock

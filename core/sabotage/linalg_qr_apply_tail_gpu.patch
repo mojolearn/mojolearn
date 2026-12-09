@@ -1,6 +1,6 @@
-diff --git a/core/householder_qr.mojo b/core/householder_qr.mojo
---- a/core/householder_qr.mojo
-+++ b/core/householder_qr.mojo
+diff --git a/x_decomp/householder_qr.mojo b/x_decomp/householder_qr.mojo
+--- a/x_decomp/householder_qr.mojo
++++ b/x_decomp/householder_qr.mojo
 @@ -568,7 +568,7 @@
          return
      var ajc = ftz(a.unsafe_load((rb + j) * lda + c))

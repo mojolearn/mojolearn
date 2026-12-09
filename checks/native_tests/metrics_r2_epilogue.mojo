@@ -29,8 +29,8 @@ The public call's input admission and the float or array it returns stay in the 
 from std.math import isnan, isinf
 from std.memory import bitcast
 from core.arena_prog_run import MetricArenaOwner, MetricProgramInput, metrics_plan_execute
-from core.metrics_reg_run import _Reg, reg_raw_values
-from core.metrics_program_plan import metric_term
+from metrics.metrics_reg_run import _Reg, reg_raw_values
+from metrics.metrics_program_plan import metric_term
 from core.native_descriptor_abi import NativeDescriptorCall
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from x_metrics.descriptor_host import metrics_program_host_v1

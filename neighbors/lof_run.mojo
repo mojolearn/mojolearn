@@ -6,8 +6,8 @@ arguments into these requests, releases the GIL once for each function here
 and publishes the results. Nothing in this module imports Python. The staged
 plan and its kernels are core/lof_plan.mojo's, in the order the door ran them.
 """
-from core.neighbors_native_driver import XnDriver
-from core.lof_plan import LofLabelsPlan, lof_f32_address, lof_offset
+from neighbors.neighbors_native_driver import XnDriver
+from neighbors.lof_plan import LofLabelsPlan, lof_f32_address, lof_offset
 from neighbors.neighbors_local_run import (
     LOF_RESULT_SCORES, LOF_RESULT_DECISION, LOF_AUTO_OFFSET, lof_plan,
 )

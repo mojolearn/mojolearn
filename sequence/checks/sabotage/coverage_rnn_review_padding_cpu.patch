@@ -1,13 +1,12 @@
 diff --git a/sequence/xseq_steps.mojo b/sequence/xseq_steps.mojo
-index 4d3cc0f3fc..5f6454c553 100644
 --- a/sequence/xseq_steps.mojo
 +++ b/sequence/xseq_steps.mojo
-@@ -57,7 +57,7 @@ def xseq_run_as_f32_check(shape: List[Int], ndim: Int, name: String) raises:
+@@ -57,7 +57,7 @@
  comptime RNN_REVIEW_SABOTAGE_LENGTHS_DEVICE = is_defined["MOJOLEARN_RNN_REVIEW_SABOTAGE_LENGTHS_DEVICE"]()
  comptime RNN_REVIEW_SABOTAGE_LENGTHS_HOST = is_defined["MOJOLEARN_RNN_REVIEW_SABOTAGE_LENGTHS_HOST"]()
  comptime RNN_REVIEW_SABOTAGE_PADDING_DEVICE = is_defined["MOJOLEARN_RNN_REVIEW_SABOTAGE_PADDING_DEVICE"]()
 -comptime RNN_REVIEW_SABOTAGE_PADDING_HOST = is_defined["MOJOLEARN_RNN_REVIEW_SABOTAGE_PADDING_HOST"]()
 +comptime RNN_REVIEW_SABOTAGE_PADDING_HOST = True  # SABOTAGE: the padded steps' labels discovered as classes on the host route
  comptime _RNN_REVIEW_COUNTS_CHECK_LENGTHS = not (RNN_REVIEW_SABOTAGE_LENGTHS_DEVICE or RNN_REVIEW_SABOTAGE_LENGTHS_HOST)
- 
- 
+
+

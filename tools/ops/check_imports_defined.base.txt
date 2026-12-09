@@ -10,7 +10,11 @@ gbdt/host/gbdt_oracle_losses.mojo: gbdt.host.gbdt_oracle has no 2026-11-23
 gbdt/host/gbdt_oracle_multiclass.mojo: gbdt.host.gbdt_oracle has no 2026-11-23
 gemm/host/gemm_int15_oracle.mojo: gemm.contract has no shared
 gemm/neural_dispatch.mojo: gemm.checks.gemm_identical has no training/byte_lm.mojo
-mamba/checks/mamba2_oracle.mojo: core.neural_fast_nvamd has no opened
+mamba/checks/mamba2_oracle.mojo: autograd.neural_fast_nvamd has no opened
+tests/boundary/classical_owner_lifetime_compile.mojo: module not found: bindings.classical_metadata
+tests/boundary/classical_owner_lifetime_compile.mojo: module not found: bindings.classical_ridge
+tests/boundary/classical_owner_lifetime_compile.mojo: module not found: bindings.classical_ols
+tests/boundary/metrics_program_fields_compile.mojo: bindings.arena_prog_native_door has no _metrics_run
 xtrees/checks/agnostic_linear_check.mojo: xtrees has no agnostic_device
 xtrees/checks/agnostic_linear_check.mojo: xtrees has no agnostic_host
 xtrees/glue_runs.mojo: xtrees has no agnostic_device

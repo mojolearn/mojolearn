@@ -4,7 +4,7 @@
 door unpacks the tensor scalar (value and dtype name) and decodes the value;
 this applies the dtype's weak-conversion precision or integer width. Typed
 Mojo only, no Python import (tools/python_free_dirs.sh). Moved word for word."""
-from core.logistic_query_state import LogisticQueryWidth
+from glm.logistic_query_state import LogisticQueryWidth
 
 
 def logistic_torch_width_run(var result: LogisticQueryWidth, dtype: String) raises -> LogisticQueryWidth:

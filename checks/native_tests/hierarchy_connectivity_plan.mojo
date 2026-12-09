@@ -11,7 +11,7 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from core.hierarchy_connectivity_plan import (
+from hierarchy.hierarchy_connectivity_plan import (
     ConnectivityStorage, ConnectivityEdge, HierarchyConnectivityPlan,
     connectivity_edge, connectivity_pack, connectivity_compressed, connectivity_coo, connectivity_dia,
 )

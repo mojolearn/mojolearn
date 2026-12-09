@@ -14,7 +14,7 @@ host executor ignores the three words. Host-only code: no GPU import here,
 so the CPU dispatch and the bindings can import it.
 """
 from std.atomic import Atomic, Ordering
-from core.records_death_ring import records_dead_keys_since
+from sequence.records_death_ring import records_dead_keys_since
 from core.shared_slot import SharedSlot
 
 #: the marker left by the device dispatch: params is already this

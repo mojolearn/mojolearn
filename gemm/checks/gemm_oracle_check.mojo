@@ -90,7 +90,7 @@ from gemm.checks.gemm_oracle import (
     gemm_oracle_serial,
     oracle_leaf_partial,
 )
-from core.gemm import (
+from gemm.gemm import (
     GEMM_MBLK,
     GEMM_NBLK,
     GEMM_SMEM_PAGE_X,

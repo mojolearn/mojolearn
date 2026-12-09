@@ -72,13 +72,13 @@ from core.result_store import (
 from x_decomp.descriptor_schema import XD_DEV_FREE
 from core.member_abi import MEMBER_F32, MEMBER_I32, MEMBER_I64
 from core.host_finite_scan import host_all_finite_f32_strided
-from core.decomp_native_impl import decomp_piv_valid
-from core.decomp_kit_run import DKit, DK_HAS_S_FLAGS, DK_HAS_QFIX_FLAGS, DK_HAS_IDN_FLAGS
-from core.linalg_decomp_run import (
+from x_decomp.decomp_native_impl import decomp_piv_valid
+from x_decomp.decomp_kit_run import DKit, DK_HAS_S_FLAGS, DK_HAS_QFIX_FLAGS, DK_HAS_IDN_FLAGS
+from x_decomp.linalg_decomp_run import (
     LstsqOut, ld_rsvd_run, ld_gesv_run, ld_dev_lu_factor_run, ld_device_buffers, ld_resident_solve_run,
     ld_lu_solve_run, ld_lstsq_run,
 )
-from core.dict_learning_run import EncodeWords, Gram, dl_sparse_encode, dl_encode_budget
+from x_decomp.dict_learning_run import EncodeWords, Gram, dl_sparse_encode, dl_encode_budget
 from x_decomp.jl_run import jl_bound
 
 comptime DECOMP_FN_ABI = "mojolearn.decomposition.functions.v1"

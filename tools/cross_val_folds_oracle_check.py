@@ -20,7 +20,7 @@ splitters `KFold(n_splits).split` and `StratifiedKFold(n_splits).split`, and
 
 WHY AN IN-CELL PARTITION CHECK IS NOT ENOUGH. Under the core's dormant
 negative control (`MOJOLEARN_FOLD_ORDER_SABOTAGE=1` with
-`MOJOLEARN_HOST_ALLOW_SABOTAGE=1`, read by `core/split_member.mojo` at run
+`MOJOLEARN_HOST_ALLOW_SABOTAGE=1`, read by `model_selection/split_member.mojo` at run
 time) every partition invariant still holds and every fold keeps its size,
 because rotating the row-to-fold assignment by one is still a partition. The
 assignment is wrong and only a recomputation can tell.

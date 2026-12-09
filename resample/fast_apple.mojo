@@ -45,7 +45,7 @@ from core.resample_index_map import (
     key_join,
     key_lo,
 )
-from core.resample_statistics import STAT_DIFF_MEANS, STAT_MEAN, _mean_of_sum
+from resample.resample_statistics import STAT_DIFF_MEANS, STAT_MEAN, _mean_of_sum
 
 
 #: FAST on Apple only. IDENTICAL (and every other vendor) compiles the old

@@ -75,7 +75,7 @@ from core.member_schema_text import schema_float_repr, schema_parse_float
 from core.member_state_table import member_state_at
 from tokenizer.tokenizer_text import utf8_decode_into, utf8_policy_code
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
-from core.parallel_causal_native_run import causal_route_plan, causal_layer_map_admit, causal_weight_format_admit
+from parallel.parallel_causal_native_run import causal_route_plan, causal_layer_map_admit, causal_weight_format_admit
 from mamba.nn_block_member import NNB_TRANSFORMER
 from core.member_used import member_used_mode_name, member_used_vendor_name
 from core.native_descriptor_abi import NativeDescriptorError
@@ -109,7 +109,7 @@ from transformer.hf_tokenizer_core import (
     hf_tok_pretokenize, hf_tok_fingerprint, HfTokSettings, hf_tok_from_tokens, hf_tok_merge_pairs,
 )
 from tokenizer.encoding import string_bytes
-from core.numeric_profile_spec import np_spec_from_value, NP_FAMILY_TRANSFORMER
+from transformer.numeric_profile_spec import np_spec_from_value, NP_FAMILY_TRANSFORMER
 # lane old-python-core r2 F9: the construction's NumericProfileSpeedWarning (the old _numeric_profile.py:258)
 from core.numeric_profile_table import np_speed_notices
 from core.member_abi import MEMBER_BLOCK_NOTICES

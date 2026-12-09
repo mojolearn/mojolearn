@@ -10,7 +10,7 @@ from core.native_archive_span import ArchiveSpan
 from core.native_archive_read import NativeArchiveDecoded, NativeArchiveText
 from core.native_archive_write import NativeArchiveMember
 from core.native_archive_copy import archive_copy_bytes
-from core.native_archive_cholesky import (
+from cholesky.native_archive_cholesky import (
     NativeCholeskyArchiveSaved, native_cholesky_archive_plan, native_cholesky_archive_error,
     native_cholesky_save_factor, native_cholesky_archive_members,
 )

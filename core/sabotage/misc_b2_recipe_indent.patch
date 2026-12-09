@@ -1,6 +1,6 @@
-diff --git a/core/recipe_entry.mojo b/core/recipe_entry.mojo
---- a/core/recipe_entry.mojo
-+++ b/core/recipe_entry.mojo
+diff --git a/recipe/recipe_entry.mojo b/recipe/recipe_entry.mojo
+--- a/recipe/recipe_entry.mojo
++++ b/recipe/recipe_entry.mojo
 @@ -227,7 +227,7 @@
          if i:
              dst.append(UInt8(44))

@@ -16,7 +16,7 @@ pos_label) / 2 unless the original passed one.
 The fixtures are independent units and run across host cores.
 """
 from std.memory import bitcast
-from core.preprocessing_program import prep_program_stage
+from x_prep.preprocessing_program import prep_program_stage
 from x_prep.host.program import run_program_host
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require

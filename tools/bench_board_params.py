@@ -151,7 +151,7 @@ class _Unset:
 def _ours_pos_weight_if_set(v):
     """Ours' scale_pos_weight: None is "not given", not a second unit weight. measure-smoke-trees-1 (2026-11-30,
     L40S job nvc-measure-smoke-r11-20261201T032736Z-1cbce2): GradientBoosting gained scale_pos_weight as a second
-    spelling of class_weights=[1.0, w] (ensemble.py; core/gbdt_config_run.mojo gbdt_apply_scale_pos_weight
+    spelling of class_weights=[1.0, w] (ensemble.py; gbdt/gbdt_config_run.mojo gbdt_apply_scale_pos_weight
     refuses both). The trees driver gives ours class_weights=[1.0, w] on the binary lanes and leaves
     scale_pos_weight None, so the read-back mapped both to scale_pos_weight, w against 1.0, and canonical() raised
     "conflicting aliases for scale_pos_weight: class_weights and scale_pos_weight": the --params-only probe of

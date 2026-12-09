@@ -7,7 +7,7 @@ No `main()` and no `test_*`: a helper module, not a check (docs/plans/TESTSUITE_
 """
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
-from core.pca_native_api import PCAFoldStore, PCAFitRequest, PCAQueryRequest
+from x_decomp.pca_native_api import PCAFoldStore, PCAFitRequest, PCAQueryRequest
 from checks.native_tests.testsuite_cases import require
 
 

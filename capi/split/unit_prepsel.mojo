@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE PREPROCESSING / SELECTION FAMILY UNIT of the split C library (lane split-build round 3, 2026-12-08: from the
+classical unit, split by rows file; core/split_unit.mojo): Prep and Select (fam2f, with their route words), with
+core/member_route_resolve.mojo's statements for them. Exports `mjunit_prepsel_v1` only."""
+from core.native_descriptor_abi import NativeDescriptorError
+from core.member_abi import MemberPlan
+from core.member_families import member_family_name
+from core.split_unit import (
+    SPLIT_OP_HELLO, SPLIT_OP_REFUSAL, SPLIT_OP_ROUTE, SPLIT_OP_NEW_KIND, SPLIT_OP_WORDS,
+    split_int, split_unit_hello, split_put_text, split_put_plan, split_put_result, split_unit_fail, split_with_kind,
+    split_not_here,
+)
+from core.split_unit_map import SPLIT_UNIT_PREPSEL
+from core.split_unit import SPLIT_OP_VERIFY
+from core.verify_table_prepsel import verify_prepsel_answer
+from core.split_unit import SPLIT_OP_SEAM
+from x_prep.member_admit_prepsel import member_admit_prepsel_answer
+from x_prep.member_route_rows_fam2f import fam2f_route_serves, fam2f_route, fam2f_route_words
+
+
+def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    if operation == SPLIT_OP_SEAM:
+        # the front's admission calls (split-seams-b: core/seam_admit.mojo)
+        var seam = split_int(pp, np, 0)
+        if member_admit_prepsel_answer(seam, aa, na, pp, np):
+            return
+        raise split_not_here("prepsel", "seam " + String(seam))
+    if operation == SPLIT_OP_VERIFY:
+        verify_prepsel_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_prepsel.mojo)
+        return
+    if operation == SPLIT_OP_HELLO:
+        split_unit_hello(SPLIT_UNIT_PREPSEL, aa, na)
+        return
+    var family = split_int(pp, np, 0)
+    if not fam2f_route_serves(family):
+        raise split_not_here("prepsel", "the " + member_family_name(family) + " member family")
+    if operation == SPLIT_OP_REFUSAL:
+        split_put_text(split_int(aa, na, 0), String(""))  # fam2f has no rule of its own in the resolver
+    elif operation == SPLIT_OP_ROUTE:
+        split_put_plan(split_int(aa, na, 0), split_with_kind(fam2f_route(family, split_int(pp, np, 2),
+            split_int(pp, np, 3), split_int(pp, np, 4)), split_int(pp, np, 1)))
+    elif operation == SPLIT_OP_NEW_KIND:
+        split_put_result(result, -1)
+    elif operation == SPLIT_OP_WORDS:
+        var words = MutPointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))
+        fam2f_route_words(family, split_int(pp, np, 1), words[])
+    else:
+        raise split_not_here("prepsel", "operation " + String(operation))
+
+
+@export
+def mjunit_prepsel_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,
+                      context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    try:
+        _answer(operation, aa, na, pp, np, result)
+        return 0
+    except problem:
+        return split_unit_fail(problem, context, sink)

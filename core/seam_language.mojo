@@ -10,8 +10,7 @@ on a fit's, a generation's or a step's path.
 """
 from core.device_route import DeviceRoute
 from training.byte_lm_member import byte_lm_model_save, byte_lm_trainer_from_checkpoint_bytes, byte_lm_member_digest
-from training.byte_lm_format import byte_lm_model_format_is  # model-free: the split front calls it directly too
-# (the tokenizer's adoption is core/seam_lm_tok.mojo: each importer keeps exactly the module edges it had)
+from training.byte_lm_format import byte_lm_model_format_is  # model-free: the split front calls it directly too# (the tokenizer's adoption is core/seam_lm_tok.mojo: each importer keeps exactly the module edges it had)
 
 
 @always_inline

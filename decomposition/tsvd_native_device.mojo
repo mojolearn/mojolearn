@@ -11,8 +11,8 @@ from decomposition.tsvd_resident_state import (
     tsvd_resident_store, tsvd_resident_lease_open, tsvd_transform_resident_device, tsvd_inverse_resident_device,
 )
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
-from core.pca_native_api import pca_vendor_code
-from core.tsvd_native_api import (
+from x_decomp.pca_native_api import pca_vendor_code
+from x_decomp.tsvd_native_api import (
     TSVD_NATIVE_ABI, TSVD_CAP_FUSED, TSVD_CAP_RESIDENT, TSVD_GRAM, TSVD_FUSED, TSVD_EXPLAINED,
     TSVDNativeKernels, TSVDFitRequest, TSVDFitResult, TSVDQueryRequest, tsvd_native_dispatch,
 )

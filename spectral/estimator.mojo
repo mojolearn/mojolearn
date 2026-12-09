@@ -107,8 +107,8 @@ from spectral.impl.sparse.linalg.detail.dense_graph import (
 )
 from spectral.impl.spectral_predict import spectral_predict_device
 from spectral.impl.rbf_affinity_device import rbf_affinity_device
-from core.dense_coo_device import knn_affinity_f32_device_into
-from core.spectral_native_api import SPECTRAL_KNN_REFUSED
+from spectral.dense_coo_device import knn_affinity_f32_device_into
+from spectral.spectral_native_api import SPECTRAL_KNN_REFUSED
 from spectral.impl.sparse.coo import CooGraph
 from spectral.impl.sparse.op.coo_ops import coo_remove_diagonal
 from spectral.impl.preprocessing.detail.diffmap import transform_diffmap_keep, transform_dpt

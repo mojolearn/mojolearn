@@ -28,8 +28,8 @@ from std.testing import TestSuite
 from std.memory import bitcast
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from checks.vendor import COMPILED_VENDOR
-from core.causal_lm_entry_table import CausalEntryKey, causal_entry_vendor
-from core.causal_lm_entry_table_sessions import (
+from transformer.causal_lm_entry_table import CausalEntryKey, causal_entry_vendor
+from transformer.causal_lm_entry_table_sessions import (
     causal_sessions_ref,
     causal_sessions_call,
     CAUSAL_SESSIONS_TRANSFORMER,

@@ -1,7 +1,7 @@
-diff --git a/core/parallel_drive.mojo b/core/parallel_drive.mojo
+diff --git a/parallel/parallel_drive.mojo b/parallel/parallel_drive.mojo
 index 57e568bc97..fd30918e8d 100644
---- a/core/parallel_drive.mojo
-+++ b/core/parallel_drive.mojo
+--- a/parallel/parallel_drive.mojo
++++ b/parallel/parallel_drive.mojo
 @@ -647,7 +647,7 @@ def par_halves(dst: Int, total: Int, at: Int, src: Int, width: Int, item: Int):
      second at word total + at (the old door's `shard_concat` of each array). Once per range."""
      unsafe_memcpy(dest=ParU8P(unsafe_from_address=dst + at * item), src=ParU8P(unsafe_from_address=src),

@@ -3,7 +3,7 @@
 from core.hostptr import f32_ptr, i32_ptr, read_f32
 from core.shared_slot import SharedSlot
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
-from core.hdbscan_query_api import (
+from hdbscan.hdbscan_query_api import (
     HDBSCAN_QUERY_ABI, HdbscanQueryState, HDBSCAN_QUERY_APPROXIMATE, HDBSCAN_QUERY_ALL_POINTS, HDBSCAN_QUERY_EVERY,
 )
 from core.hostptr import read_i32

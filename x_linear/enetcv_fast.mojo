@@ -39,7 +39,7 @@ from std.memory import bitcast, stack_allocation
 from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
-from x_linear.ops import FP, IP, ld, st, ldi, sti, fa, fs, fm, fd, fabs, fmax, fmad, fsign, i2f
+from x_decomp.ops import FP, IP, ld, st, ldi, sti, fa, fs, fm, fd, fabs, fmax, fmad, fsign, i2f
 from x_linear.team import team_barrier
 from x_linear.cd import alpha_grid_value
 from x_linear.witness import Witness, witness_end, WITNESS_TRIES, WITNESS_ABORT

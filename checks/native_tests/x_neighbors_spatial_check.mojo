@@ -26,7 +26,7 @@
 
 Nothing is read from a fixture pack: every point set is written here.
 """
-from core.neighbors_native_driver import XnDriver
+from neighbors.neighbors_native_driver import XnDriver
 from neighbors.spatial_run import SpatialGraphRequest, SpatialGraphOutcome, spatial_graph_run
 from x_neighbors.spatial_par import SP_SOURCE_DELAUNAY, SP_SOURCE_KNN, SP_SOURCE_RADIUS, SP_TRANSFORM_NONE, SP_TRANSFORM_SPECTRAL
 from x_neighbors.spatial_par import SP_TRANSFORM_COSINE

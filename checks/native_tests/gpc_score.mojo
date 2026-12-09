@@ -10,9 +10,9 @@ supplementary composition checks; public label identity remains a Python seam.
 from core.host_parallel import host_parallelize
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.labels_score_keys import ScoreLabelKey, SCORE_INT, SCORE_BIGINT, SCORE_UTF8, SCORE_UCS4
-from core.gp_native_score_labels import GPScorePair, gp_score_integer_labels, gp_score_key_labels, gp_score_pair
-from core.gp_native_accuracy import GPCAccuracyProgram
-from core.gp_native_api import GPDriver, GPCFitRequest, GPCQueryRequest
+from gaussian_process.gp_native_score_labels import GPScorePair, gp_score_integer_labels, gp_score_key_labels, gp_score_pair
+from gaussian_process.gp_native_accuracy import GPCAccuracyProgram
+from gaussian_process.gp_native_api import GPDriver, GPCFitRequest, GPCQueryRequest
 from checks.native_tests.gp_native_data import input_values, input_labels, failures_clear, GP_GUARD, GP_GUARD64
 from checks.native_tests.gp_native_classifier_cases import classifier_kernel
 from gaussian_process.gp_native_provider import gp_native_v1

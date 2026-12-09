@@ -21,7 +21,7 @@ A hand-checkable case: six cells in two interleaved groups, two genes.
 from std.memory import bitcast
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
-from core.preprocessing_program import prep_program_stage
+from x_prep.preprocessing_program import prep_program_stage
 from x_prep.common import FP, IP, key
 from x_prep.host.program import run_program_host_ptr
 from x_prep.markers import (

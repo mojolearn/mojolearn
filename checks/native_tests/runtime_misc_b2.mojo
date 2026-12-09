@@ -19,8 +19,8 @@ from std.testing import TestSuite
 from core.member_abi import MEMBER_F32
 from core.runtime_fn_entry import runtime_digest_array, runtime_set_numeric_mode
 from core.runtime_digest_value import runtime_digest_value
-from core.recipe_entry import recipe_json_write
-from core.check_entry import _shape
+from recipe.recipe_entry import recipe_json_write
+from recipe.check_entry import _shape
 from core.native_json_value import (
     JsonDoc, json_add_object, json_add_array, json_add_number, json_add_string, json_add_null, json_push, json_put,
 )

@@ -113,7 +113,7 @@ from hdbscan.checks.mutual_reachability_dense import refuse_nonfinite_device
 from hierarchy.impl.cluster.detail.connectivities import (
     DISTANCE_L2_SQRT_EXPANDED,
 )
-from neighbors.estimator import knn_self_search_resident
+from neighbors.seam_knn import seam_knn_self_search_resident  # the nbr stack's entry (split build)
 # TOMBSTONE: MOJOLEARN_HDB_CORE_TILE (DROP) deleted 2026-10-09 by lane/owed-deletions-D3; code recoverable at b639a2bd2.
 # Tried: core distances from one tiled kernel with a register top-k (core_tile.mojo, with its AFCL_G04 tile knob); hdbscan istella 44,717 -> 45,590 ms (+2%), taxi +0.8%, clusters identical; F15 mixed (B/A 0.95..1.04).
 # Restore: git apply experiments/removed/MOJOLEARN_HDB_CORE_TILE.patch; record in docs/TOMBSTONES.md.
@@ -225,7 +225,7 @@ def compute_knn(
     the DEVIATION 518 lesson, restated at `neighbors/estimator.mojo:190`).
     """
     var idx_u32 = ctx.enqueue_create_buffer[DType.uint32](m * k)
-    _ = knn_self_search_resident(
+    _ = seam_knn_self_search_resident(
         ctx, trace, x, m, n, k, out_dists, idx_u32, True,
     )
     var blocks = (m * k + CORE_TPB - 1) // CORE_TPB if m * k > 0 else 1

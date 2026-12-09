@@ -17,7 +17,7 @@ and the largest class count come back to the host.
 
 from max.gpu import block_idx, thread_idx
 from max.gpu.host import DeviceContext
-from x_linear.ops import FP, IP, ld, st, ldi, sti
+from x_decomp.ops import FP, IP, ld, st, ldi, sti
 from x_linear.tops import fold_blocks
 from x_linear.witness import Witness, witness_end, WITNESS_TRIES
 from x_linear.class_prep import (

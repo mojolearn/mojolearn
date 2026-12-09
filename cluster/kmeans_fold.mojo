@@ -18,7 +18,7 @@ words as the host-address path: no bit changes.
 """
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.device_zero import enqueue_fill
-from core.msel_device_x import msel_device_x_f32
+from model_selection.msel_device_x import msel_device_x_f32
 from core.admitted_finite_status import enqueue_finite_status
 from cluster.estimator import (
     KMeansFitResult,

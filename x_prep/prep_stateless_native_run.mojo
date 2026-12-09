@@ -6,7 +6,7 @@ PowerTransformer fits, column statistics) and their arena layout, as typed
 Mojo. Imports no Python. The binding keeps UNPACK (fields, the tier, the
 entry words `_fam`/`_pt_flags`, the work switch) and PACK (fitted arrays), and
 runs each program through the shared transport as before."""
-from core.preprocessing_program import prep_program_stage as _stage
+from x_prep.preprocessing_program import prep_program_stage as _stage
 
 comptime F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime I64P = MutPointer[Int64, MutUntrackedOrigin]

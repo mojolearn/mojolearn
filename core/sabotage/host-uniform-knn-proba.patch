@@ -1,5 +1,5 @@
---- a/core/knn_host_predict.mojo
-+++ b/core/knn_host_predict.mojo
+--- a/neighbors/knn_host_predict.mojo
++++ b/neighbors/knn_host_predict.mojo
 @@ -1037,5 +1037,5 @@
          for j in range(k):
              var out_label = Int(labels[Int(idx[i + j])])

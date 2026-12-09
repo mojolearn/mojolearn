@@ -43,7 +43,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from core.entry_table import entry_op_plain
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.tokenizer_gpu_entry_table import (
+from tokenizer.tokenizer_gpu_entry_table import (
     TOK_GPU_OP_CORPUS_ENCODE, TOK_GPU_OP_CORPUS_TRAIN, TOK_GPU_OP_VOCAB_CUT, TOK_GPU_OP_VOCAB_DECODE,
     TOK_GPU_OP_VOCAB_ENCODE, TOK_GPU_OP_VOCAB_FREE, TOK_GPU_OP_VOCAB_LOAD,
     TOK_GPU_OP_BPE_LOAD, TOK_GPU_OP_BPE_ENCODE, TOK_GPU_OP_BPE_DECODE, TOK_GPU_OP_BPE_FREE, TOK_GPU_OP_BPE_TRAIN,

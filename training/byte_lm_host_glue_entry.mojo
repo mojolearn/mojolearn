@@ -13,7 +13,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from core.shared_slot import SharedSlot
-from core.byte_lm_entry_table import ByteLmEntryKey, byte_lm_table_publish, BYTE_LM_TABLE_TRAINER
+from training.byte_lm_entry_table import ByteLmEntryKey, byte_lm_table_publish, BYTE_LM_TABLE_TRAINER
 from training.byte_lm_glue_abi import (
     BYTE_LM_TRAINER_ABI, BYTE_LM_TRAINER_OPS, BYTE_LM_GLUE_ABI, BG_OP_COUNT, BG_ABSENT,
     BG_NUMERIC_MODE, BG_VENDOR, BG_PROFILE, BG_SUFFIX, BG_CONFIG_PROFILE, BG_ATTENTION_ARM,

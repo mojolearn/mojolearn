@@ -1,6 +1,6 @@
-diff --git a/core/hierarchy_connectivity_plan.mojo b/core/hierarchy_connectivity_plan.mojo
---- a/core/hierarchy_connectivity_plan.mojo
-+++ b/core/hierarchy_connectivity_plan.mojo
+diff --git a/hierarchy/hierarchy_connectivity_plan.mojo b/hierarchy/hierarchy_connectivity_plan.mojo
+--- a/hierarchy/hierarchy_connectivity_plan.mojo
++++ b/hierarchy/hierarchy_connectivity_plan.mojo
 @@ -356,4 +356,4 @@ def connectivity_descriptor(descriptor: Int, n: Int) raises -> HierarchyConnectivityPlan:
                                  n)
      return connectivity_compressed(_descriptor_storage(data, nnz, data_dtype),

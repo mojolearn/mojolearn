@@ -1,6 +1,6 @@
-diff --git a/core/parallel_classical_plan.mojo b/core/parallel_classical_plan.mojo
---- a/core/parallel_classical_plan.mojo
-+++ b/core/parallel_classical_plan.mojo
+diff --git a/parallel/parallel_classical_plan.mojo b/parallel/parallel_classical_plan.mojo
+--- a/parallel/parallel_classical_plan.mojo
++++ b/parallel/parallel_classical_plan.mojo
 @@ -19,7 +19,7 @@
      for k in range(len(words)):  # small-loop(the selected device indices, once per call)
          var value = words[k]

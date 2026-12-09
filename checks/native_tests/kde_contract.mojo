@@ -11,7 +11,7 @@ from core.native_string import unsafe_string_from_utf8_cstr
 from std.memory import bitcast
 from core.native_call_output import NativeCallOutput
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_error
-from core.kde_native_api import KDENativeKernels, KDENativeDriver, KDEPrepareRequest, KDEQueryRequest, KDEResidentQuery, kde_native_v1, KDE_NATIVE_COUNT, KDE_MODE, KDE_VENDOR, KDE_CAPABILITIES, KDE_PREPARE, KDE_RELEASE, KDE_QUERY, KDE_RESIDENT_QUERY
+from kde.kde_native_api import KDENativeKernels, KDENativeDriver, KDEPrepareRequest, KDEQueryRequest, KDEResidentQuery, kde_native_v1, KDE_NATIVE_COUNT, KDE_MODE, KDE_VENDOR, KDE_CAPABILITIES, KDE_PREPARE, KDE_RELEASE, KDE_QUERY, KDE_RESIDENT_QUERY
 
 comptime KDE_CONTRACT_FIXTURES = 32
 

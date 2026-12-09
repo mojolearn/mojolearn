@@ -112,7 +112,7 @@ from resample.device_post import (
     device_standard_error,
     enqueue_diff_map,
 )
-from core.resample_intervals import (
+from resample.resample_intervals import (
     ALT_TWO_SIDED,
     bca_accel_of,
     bca_bias_of_counts,
@@ -135,7 +135,7 @@ from core.resample_intervals import (
     percentile_interval,
     permutation_pvalue,
 )
-from core.resample_statistics import (
+from resample.resample_statistics import (
     MC_DIMS,
     RESAMPLE_MAX_SORT_CELLS,
     STAT_DIFF_MEANS,

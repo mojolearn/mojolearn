@@ -24,7 +24,7 @@ from checks.native_tests.testsuite_cases import check_cases, require, fixture_i3
 from core.entry_table import entry_ref_same
 from checks.kernel_matrix import COLUMN_CPU, TARGET_COLUMN
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from core.trees_entry_table import TreesEntryKey, trees_table_entry, TREES_TABLE_X_TREES
+from xtrees.trees_entry_table import TreesEntryKey, trees_table_entry, TREES_TABLE_X_TREES
 from xtrees.glue_abi import XT_GLUE_ABI, XT_OP_COUNT
 from xtrees.glue_runs import publish_x_trees_glue
 from xtrees.glue_calls import (

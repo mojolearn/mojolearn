@@ -7,13 +7,13 @@ ONE thread's loop over ascending rows, so every value carries the one-thread
 bits. Each returns with its outputs visible to the whole team; a scalar
 result is the lead's fold, broadcast.
 """
-from x_linear.ops import FP, IP, fa, fs, fm, fd, fmad, ld, st, i2f, fsqrt, cholesky, fabs, fsign
+from x_decomp.ops import FP, IP, fa, fs, fm, fd, fmad, ld, st, i2f, fsqrt, cholesky, fabs, fsign
 from x_linear.team import Team
 from std.memory import stack_allocation
 from max.gpu.memory import AddressSpace
 from std.sys.info import is_amd_gpu, is_apple_gpu, is_nvidia_gpu
-from x_linear.ops import fz as _fz
-from x_linear.ops import xmad
+from x_decomp.ops import fz as _fz
+from x_decomp.ops import xmad
 from checks.numerics import identical_mul
 
 

@@ -8,7 +8,7 @@ nearest_centroid_numeric (ordered device) checks.
 Closed-form symmetric-data oracles do not derive expected values from kernels.
 """
 from std.math import sqrt
-from core.nearest_centroid_plan import NcDriver, NcFitPlan, NcQueryPlan, NcLabelCodes, nc_binary_decision, nc_scratch_address
+from neighbors.nearest_centroid_plan import NcDriver, NcFitPlan, NcQueryPlan, NcLabelCodes, nc_binary_decision, nc_scratch_address
 from core.native_descriptor_abi import NativeDescriptorCall
 from checks.native_tests.testsuite_cases import require
 

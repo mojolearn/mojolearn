@@ -35,12 +35,12 @@ from core.transport_header import (
 )
 from core.native_transport_run import transport_clock, transport_send_words, transport_hostname
 from core.native_posix_transport_run import posix_close
-from core.cross_vendor_native_run import (
+from training.cross_vendor_native_run import (
     CROSS_PROTOCOL, CrossWorkerState, cross_worker_begin, cross_worker_end, cross_worker_receive,
     cross_header_put_floats, _cross_nap,
 )
-from core.cross_vendor_native_run import CROSS_PROTOCOL_V2, cross_header_floats  # lane driver-gaps
-from core.cross_vendor_socket_run import cross_socket_open
+from training.cross_vendor_native_run import CROSS_PROTOCOL_V2, cross_header_floats  # lane driver-gaps
+from training.cross_vendor_socket_run import cross_socket_open
 
 comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
 

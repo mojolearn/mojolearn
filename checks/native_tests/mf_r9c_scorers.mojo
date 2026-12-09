@@ -43,7 +43,7 @@ from std.testing import TestSuite
 from std.memory import bitcast
 from checks.native_tests.testsuite_cases import check_cases, require
 from core.arena_prog_run import MetricRoute
-from core.msel_scorer_run import (
+from model_selection.msel_scorer_run import (
     msel_scorer_row, msel_scorer_value, msel_scorer_code, MselScorer, MselScorerOptions, msel_scorer_group_words,
     msel_scorer_group_read, SCORER_LABEL_NUMBER,
 )

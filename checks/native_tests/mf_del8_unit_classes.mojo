@@ -23,7 +23,7 @@ test_outside_raises; merge only task 0's marks -> test_split_rows.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
-from core.member_unit_classes import member_unit_classes, member_unit_recode, MEMBER_UNIT_OUTSIDE
+from ensemble.member_unit_classes import member_unit_classes, member_unit_recode, MEMBER_UNIT_OUTSIDE
 
 
 def _same(got: List[Int32], want: List[Int32]) -> Bool:

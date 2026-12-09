@@ -5,7 +5,7 @@
 (mixture/host/gmm_native_infer_host.mojo), which compiles no fit."""
 from std.memory import unsafe_memcpy
 from core.hostptr import f32_ptr, f64_ptr, i32_ptr, read_f32
-from core.mixture_native_api import (
+from mixture.mixture_native_api import (
     MIXTURE_NATIVE_SCORE_SAMPLES, MIXTURE_NATIVE_PREDICT_PROBA, MIXTURE_NATIVE_PREDICT,
 )
 from mixture.host.gmm_host_oracle import gmmh_score_samples, gmmh_predict_proba, gmmh_predict, gmmh_score_bic_aic

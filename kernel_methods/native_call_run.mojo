@@ -12,7 +12,7 @@
 # exactly as the packed admission split them (a masked slot is read from the
 # Float64 vector, any other from the integer vector; the unread half is 0).
 from core.neural_descriptor_run import neural_descriptor_record_admit, neural_descriptor_record_call
-from core.scale_gamma_exact import scale_gamma_from_limbs, SGX_BAD
+from kernel_methods.scale_gamma_exact import scale_gamma_from_limbs, SGX_BAD
 from kernel_methods.descriptor_schema import kernel_method_scalar_mask
 
 comptime KM_OP_KRR_FIT = 0

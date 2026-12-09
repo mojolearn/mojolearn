@@ -72,7 +72,7 @@
       "doc": "Generalized linear model with a Tweedie distribution.",
       "signature": ["*", "power", "alpha", "fit_intercept", "link", "solver", "max_iter", "tol", "warm_start", "verbose", "numeric_mode", "device"],
       "words": 7,
-      "finish": "core/xlinear_schema.mojo xlinear_schema_finish",
+      "finish": "x_linear/xlinear_schema.mojo xlinear_schema_finish",
       "fixed": {"0": 2.0},
       "params": [
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit", "value": "str|None", "doc": "The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`)."},
@@ -310,7 +310,7 @@
       "doc": "Classifier using ridge regression.",
       "signature": ["alpha", "*", "fit_intercept", "copy_X", "max_iter", "tol", "class_weight", "solver", "positive", "random_state", "numeric_mode", "device"],
       "words": 4,
-      "finish": "core/xlinear_schema.mojo xlinear_schema_finish",
+      "finish": "x_linear/xlinear_schema.mojo xlinear_schema_finish",
       "fixed": {"0": 9.0},
       "params": [
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit", "value": "str|None", "doc": "The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`)."},
@@ -375,7 +375,7 @@
       "doc": "Lasso with the penalty chosen by cross-validation along a regularization path.",
       "signature": ["*", "eps", "n_alphas", "alphas", "fit_intercept", "precompute", "max_iter", "tol", "copy_X", "cv", "verbose", "n_jobs", "positive", "random_state", "selection", "numeric_mode", "device"],
       "words": 12,
-      "finish": "core/xlinear_schema.mojo xlinear_schema_finish",
+      "finish": "x_linear/xlinear_schema.mojo xlinear_schema_finish",
       "fixed": {"0": 11.0, "7": -1.0, "8": 0.0, "9": 1.0, "10": 1.0, "11": 100.0},
       "params": [
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit", "value": "str|None", "doc": "The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`)."},
@@ -416,7 +416,7 @@
       "doc": "Elastic net with the penalty chosen by cross-validation along a regularization path.",
       "signature": ["*", "l1_ratio", "eps", "n_alphas", "alphas", "fit_intercept", "precompute", "max_iter", "tol", "cv", "copy_X", "verbose", "n_jobs", "positive", "random_state", "selection", "numeric_mode", "device"],
       "words": 12,
-      "finish": "core/xlinear_schema.mojo xlinear_schema_finish",
+      "finish": "x_linear/xlinear_schema.mojo xlinear_schema_finish",
       "fixed": {"0": 12.0, "7": -1.0, "8": 0.0, "9": 1.0, "11": 100.0},
       "params": [
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit", "value": "str|None", "doc": "The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`)."},
@@ -459,7 +459,7 @@
       "doc": "Logistic regression with the regularization chosen by cross-validation.",
       "signature": ["*", "Cs", "fit_intercept", "cv", "dual", "penalty", "scoring", "solver", "tol", "max_iter", "class_weight", "n_jobs", "verbose", "refit", "intercept_scaling", "random_state", "l1_ratios", "numeric_mode", "device"],
       "words": 8,
-      "finish": "core/xlinear_schema.mojo xlinear_schema_finish",
+      "finish": "x_linear/xlinear_schema.mojo xlinear_schema_finish",
       "fixed": {"0": 13.0},
       "params": [
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit", "value": "str|None", "doc": "The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`)."},
@@ -505,7 +505,7 @@
       "doc": "Isotonic (monotonic) regression of one feature.",
       "signature": ["*", "y_min", "y_max", "increasing", "out_of_bounds", "numeric_mode"],
       "words": 7,
-      "finish": "core/xlinear_schema.mojo xlinear_schema_finish",
+      "finish": "x_linear/xlinear_schema.mojo xlinear_schema_finish",
       "fixed": {"0": 14.0},
       "params": [
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit", "value": "str|None", "doc": "The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`)."},

@@ -12,8 +12,8 @@ publishes the same pointer.
 """
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from checks.vendor import COMPILED_VENDOR
-from core.causal_lm_entry_table import CausalEntryKey, causal_entry_vendor
-from core.causal_lm_entry_table_sessions import causal_sessions_publish, CAUSAL_SESSIONS_TRANSFORMER
+from transformer.causal_lm_entry_table import CausalEntryKey, causal_entry_vendor
+from transformer.causal_lm_entry_table_sessions import causal_sessions_publish, CAUSAL_SESSIONS_TRANSFORMER
 from transformer.causal_session_entry import NATIVE_CAUSAL_SESSIONS_API
 
 

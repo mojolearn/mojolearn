@@ -30,7 +30,7 @@ from core.admission_feature_names import (
     feature_names_kept, feature_names_order, feature_names_reorder, FEATURE_NAMES_EXACT, FEATURE_NAMES_BY_NAME,
 )
 from core.runtime_digest_value import runtime_digest_value
-from core.check_entry import check_result_object_text
+from recipe.check_entry import check_result_object_text
 from core.member_host_sparse import member_densify_limit_text
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_C64, MEMBER_DATETIME_NS
 from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_FLOAT

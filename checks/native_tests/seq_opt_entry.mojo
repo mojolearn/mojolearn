@@ -21,7 +21,7 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from core.entry_table import entry_ref_same
 from std.memory import bitcast
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from core.byte_lm_entry_table import ByteLmEntryKey, byte_lm_table_entry, BYTE_LM_TABLE_SEQ_OPT
+from training.byte_lm_entry_table import ByteLmEntryKey, byte_lm_table_entry, BYTE_LM_TABLE_SEQ_OPT
 from sequence.exec import HostExec
 from sequence.ops import OPT_RMSPROP
 from sequence.opt_entry_abi import (

@@ -1,6 +1,6 @@
-diff --git a/core/resample_intervals.mojo b/core/resample_intervals.mojo
---- a/core/resample_intervals.mojo
-+++ b/core/resample_intervals.mojo
+diff --git a/resample/resample_intervals.mojo b/resample/resample_intervals.mojo
+--- a/resample/resample_intervals.mojo
++++ b/resample/resample_intervals.mojo
 @@ -630,7 +630,7 @@
              # fast-kernels2 (2026-12-07): SciPy's `_bca_interval` computes
              # num / den**1.5 = 0/0 = NaN (DegenerateDataWarning) and goes on;

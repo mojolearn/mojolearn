@@ -2,8 +2,8 @@
 """Typed dispatch into the dedicated HDBSCAN fit/preparation implementations."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.kmeans_variants_api import VariantsSpan
-from core.hdbscan_fit_api import (
+from cluster.kmeans_variants_api import VariantsSpan
+from hdbscan.hdbscan_fit_api import (
     HdbscanFitOptions, HdbscanFitRequest, HdbscanFitState, HdbscanPredictionState,
     HDBSCAN_FIT_MODE, HDBSCAN_FIT_HOST, HDBSCAN_FIT_RUN, HDBSCAN_FIT_PREDICTION,
 )

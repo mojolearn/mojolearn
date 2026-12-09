@@ -19,8 +19,8 @@ from core.member_schema_text import schema_word_put, schema_hook_refuse
 
 comptime _PAIR_TEXT = "TypeError: Adafactor: eps must be a pair (eps0 or None, eps1)"
 #: leftovers3: the bits of a None item of a number tuple as every runtime sends it (parity-WIRING W-LO9): a quiet NaN
-#: whose low word spells "NONE" (0x4E4F4E45), so a caller's own NaN (0x7FF8000000000000 from Python) stays a NaN
-comptime SCHEMA_NONE_NAN_BITS = UInt64(0x7FF800004E4F4E45)
+#: whose low word spells "NONE": core/schedule_words.mojo (lane split-seams-b, moved unchanged), imported back
+from core.schedule_words import SCHEMA_NONE_NAN_BITS
 
 
 def optim_eps_pair_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],

@@ -6,13 +6,13 @@ CPU fixture units run concurrently. No repeated-output hashes, timing, Python
 or duplicate numerical implementation. Broad Python workload tests remain.
 """
 from std.math import abs
-from core.cluster_centroid_fit_api import (
+from x_cluster.cluster_centroid_fit_api import (
     CentroidFitDriver,
     CentroidFitResultSlot,
     MeanShiftFitRequest,
     AffinityFitRequest,
 )
-from core.kmeans_variants_api import VariantsSpan
+from cluster.kmeans_variants_api import VariantsSpan
 from x_cluster.centroid_fit_host import cluster_centroid_fit_host_v1
 from x_cluster.centroid_fit_device import cluster_centroid_fit_device_v1
 from std.sys.compile import is_defined

@@ -22,7 +22,7 @@ The result is the entry's count. The caller owns every buffer until the
 synchronous call returns; nothing is retained and no Python object crosses.
 """
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_word
-from core.byte_lm_entry_table import ByteLmEntryKey, byte_lm_table_entry, BYTE_LM_TABLE_SEQ_OPT
+from training.byte_lm_entry_table import ByteLmEntryKey, byte_lm_table_entry, BYTE_LM_TABLE_SEQ_OPT
 
 comptime SEQ_OPT_ABI = "mojolearn.sequence.optimizer.v1"
 

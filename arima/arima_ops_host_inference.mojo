@@ -6,7 +6,7 @@ No fit is imported here. One request is one prediction; it has no
 independent units to split.
 """
 from arima.host.arima_host_predict_run import arima_forecast_run, arima_predict_run
-from core.arima_entry_table import (
+from arima.arima_entry_table import (
     ARIMA_OP_PREDICT, ARIMA_OP_FORECAST, ARIMA_OP_RESIDENT_COUNT, ARIMA_OP_FAST_SEARCH_MODE,
     ARIMA_OP_SEARCH_SWITCHES,
 )

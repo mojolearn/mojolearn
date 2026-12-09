@@ -63,7 +63,7 @@ from checks.numerics import ftz, identical_div, identical_mul
 from gbdt.exact_compare import exact_f32_gt
 from ensemble.forest_host_predict import host_task_count, host_worker_count
 from gbdt.gbdt_host_ctr import gbdt_host_expand_ctr
-from core.host_archive_gbdt import HostArchiveGBDT, host_archive_gbdt_text
+from gbdt.host_archive_gbdt import HostArchiveGBDT, host_archive_gbdt_text
 from core.host_parallel import host_parallelize
 from gbdt.data.quantization import NAN_TREATMENT_AS_FALSE, NAN_TREATMENT_AS_TRUE
 from gbdt.models.model_text import load_model_text

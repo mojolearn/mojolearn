@@ -48,7 +48,7 @@ and `range_word()` (a held word is compared with the call's mark).
 from core.fold_x_device import fold_x_fill
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.admitted_finite_status import enqueue_finite_status
-from core.msel_device_x import msel_device_x_f32, msel_fold_entry_context
+from model_selection.msel_device_x import msel_device_x_f32, msel_fold_entry_context
 from core.query_x_held import QueryXBuffers
 from core.ctx_key import ctx_cache_key
 from core.fitted_resident_store import FittedResidentStore, fitted_query_put, fitted_query_take

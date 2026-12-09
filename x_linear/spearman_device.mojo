@@ -25,7 +25,7 @@ from core.fold_x_device import fold_x_fill
 from max.gpu import block_idx, thread_idx
 from max.gpu.host import DeviceContext
 from checks.kernel_matrix import TARGET_COLUMN, lib_smem_page_fits_for
-from x_linear.ops import FP, IP, ld, ldi, sti
+from x_decomp.ops import FP, IP, ld, ldi, sti
 from x_linear.tops import fold_blocks
 from x_linear.witness import Witness, witness_end, WITNESS_TRIES
 from x_linear.scan import SC_NT

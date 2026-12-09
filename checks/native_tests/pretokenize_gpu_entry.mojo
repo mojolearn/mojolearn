@@ -17,7 +17,7 @@ from std.testing import TestSuite, assert_equal, assert_true
 
 from core.entry_table import EntryRef, entry_ref_call
 from core.native_descriptor_abi import NativeDescriptorError
-from core.tokenizer_gpu_entry_table import TOK_GPU_OP_VOCAB_CUT
+from tokenizer.tokenizer_gpu_entry_table import TOK_GPU_OP_VOCAB_CUT
 from tokenizer.encoding import string_bytes
 from tokenizer.gpu.corpus_gpu import corpus_gpu_entry_dispatch
 from tokenizer.impl.pretokenize import PATTERN_GPT2, PATTERN_LLAMA3, PATTERN_QWEN2, pretokenize_pattern

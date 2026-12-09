@@ -22,7 +22,7 @@ from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.hostptr import f32_ptr, i32_ptr
-from core.mixture_native_api import GmmDriver, GmmFitRequest
+from mixture.mixture_native_api import GmmDriver, GmmFitRequest
 from mixture.host.gmm_native_host import gmm_native_host_v1
 from mixture.host.gmm_host_entries import gmm_sample_into
 from mixture.estimator import GmmParams, gaussian_mixture_fit, gaussian_mixture_sample

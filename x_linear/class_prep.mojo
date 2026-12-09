@@ -29,7 +29,7 @@ The bits are not the old Python float64 ones (old bits do not matter); every
 column computes these. This file has no device import: both bindings read it.
 """
 
-from x_linear.ops import FP, IP, fa, fm, fd, ld, st, ldi, sti, i2f
+from x_decomp.ops import FP, IP, fa, fm, fd, ld, st, ldi, sti, i2f
 from x_linear.tops import FOLD_BLOCK, fold_blocks
 
 comptime CP_BALANCED = 1

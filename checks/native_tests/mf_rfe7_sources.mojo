@@ -39,7 +39,7 @@ from core.member_families import (
     MEMBER_FAMILY_XDECOMP, MEMBER_FAMILY_MIXTURE,
 )
 from svm.kernel_svm_member import kernel_svm_member_v2
-from core.prep_select_run import (
+from x_prep.prep_select_run import (
     rfe_member_source, rfe_member_source_named, rfe_named_block, rfe_block_of, rfe_row_of, RFE_NO_IMPORTANCES,
 )
 

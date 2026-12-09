@@ -14,7 +14,7 @@ so the host column's bits are unchanged.
 """
 from x_linear.tops import FOLD_BLOCK, fold_fa_blocked, fold_sq
 from x_linear.ops_host import par_rows
-from x_linear.ops import (
+from x_decomp.ops import (
     FP,
     IP,
     add_acc,

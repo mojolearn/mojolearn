@@ -25,7 +25,7 @@ from x_decomp.checks.seam_util import (
     seam_fixture,
     zeros,
 )
-from decomposition.host.pca_full_oracle import host_qr_factor
+from x_decomp.pca_full_oracle import host_qr_factor
 from x_decomp.qr_sliced import QS_ROWS
 from x_decomp.device import DevExec
 from x_decomp.host_qr import fast_qr_factor

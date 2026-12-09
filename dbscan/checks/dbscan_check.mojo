@@ -38,7 +38,7 @@ reason the k-means check compares centroids as a permutation.
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 
 from core.expand_distances import expand_distances_kernel
-from core.gemm import gemm_nt
+from gemm.gemm import gemm_nt
 from core.row_norms import NORM_TPB, row_norm_kernel
 from dbscan.impl.adjgraph.algo import (
     exclusive_scan,

@@ -942,7 +942,7 @@ price-linalg-identity = "sh tools/price_linalg_identity.sh"
 # The two identity checks this lane added, registered individually so a
 # reader can run one without the whole gate. A check with no line here is
 # reachable only by someone who already knows it is there.
-check-gemm-identity = "mojo run -j 1 -I . core/gemm_identity_check.mojo"
+check-gemm-identity = "mojo run -j 1 -I . gemm/gemm_identity_check.mojo"
 check-column-stats-identity = "mojo run -j 1 -I . core/column_stats_identity_check.mojo"
 # DEVIATION 5900: the seam (tasks compute in the caller's FP environment) and
 # the site check (no host thread split bypasses core/host_parallel.mojo).

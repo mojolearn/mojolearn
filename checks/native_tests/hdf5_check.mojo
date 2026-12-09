@@ -26,10 +26,10 @@ from checks.native_tests.testsuite_cases import require as _require
 from medimg.formats_io import mi_write_file, mi_deflate
 from medimg.formats_load import mi_open_volume
 from core.fn_entry_kit import FN_I32, FN_I64, FN_F64, FN_F32, FN_U8, FN_TEXT
-from core.hdf5_file import H5File, H5_UNDEF, h5_open, h5_lookup3
-from core.hdf5_read import h5_path, h5_object, h5_attributes, h5_find_attr, h5_links, h5_root, H5I_FIXED_ARRAY
-from core.hdf5_data import H5Data, h5_read_data, h5_numbers_into, h5_text_bytes, h5_attr_data, h5_f64_values, h5_texts
-from core.h5ad_read import H5adRead, h5ad_element
+from formats.hdf5_file import H5File, H5_UNDEF, h5_open, h5_lookup3
+from formats.hdf5_read import h5_path, h5_object, h5_attributes, h5_find_attr, h5_links, h5_root, H5I_FIXED_ARRAY
+from formats.hdf5_data import H5Data, h5_read_data, h5_numbers_into, h5_text_bytes, h5_attr_data, h5_f64_values, h5_texts
+from formats.h5ad_read import H5adRead, h5ad_element
 from core.result_store import ResultArray
 
 comptime _UNDEF = -1

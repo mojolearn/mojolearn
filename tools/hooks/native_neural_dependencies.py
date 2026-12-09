@@ -34,7 +34,7 @@ MAMBA_ROOTS = (
 )
 GENERATION_ROOTS = (
     "transformer/native_generation_engine.mojo",
-    "core/generation_policy_impl.mojo",
+    "transformer/generation_policy_impl.mojo",
     "transformer/causal_lm_public_impl.mojo",
 )
 # This is a REAL current callback edge, not a permitted exception. Until its

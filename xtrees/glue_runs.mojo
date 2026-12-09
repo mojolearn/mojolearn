@@ -23,7 +23,7 @@ from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
-from core.trees_entry_table import TreesEntryKey, trees_table_publish, TREES_TABLE_X_TREES
+from xtrees.trees_entry_table import TreesEntryKey, trees_table_publish, TREES_TABLE_X_TREES
 from xtrees.glue_abi import (
     XtCall, XT_GLUE_ABI, XT_OP_COUNT, XT_ACCUMULATE_COLS_MANY, XT_OVR_ASSEMBLE, XT_CALIBRATED_PROBA,
     XT_ACCUMULATE, XT_ACCUMULATE_COLS, XT_ACCUMULATE_ONEHOT, XT_ACCUMULATE_ROWS, XT_APPLY, XT_ARGMAX_ROWS,

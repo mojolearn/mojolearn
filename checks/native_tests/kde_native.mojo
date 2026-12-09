@@ -12,7 +12,7 @@ from std.sys.compile import is_defined
 from std.math import isfinite
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
-from core.kde_native_api import (
+from kde.kde_native_api import (
     KDENativeDriver,
     KDEPrepareRequest,
     KDEQueryRequest,

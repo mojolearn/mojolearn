@@ -33,7 +33,7 @@ from core.member_abi import (
     MEMBER_OP_PREDICT_STD, MEMBER_CAN_PREDICT_STD, member_call, member_call_of, member_new, member_free,
 )
 from core.member_families import MEMBER_FAMILY_XLINEAR
-from core.xlinear_member import (
+from x_linear.xlinear_member import (
     xlinear_member_v2, XL_MEMBER_BLOCK_SIGMA, XL_MEMBER_BLOCK_X_OFFSET, XL_MEMBER_BLOCK_FACTOR,
 )
 from core.member_abi import MEMBER_BLOCK_SCALARS, MEMBER_F64

@@ -35,7 +35,7 @@ from std.memory import stack_allocation
 from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
-from x_linear.ops import FP, IP, ld, st
+from x_decomp.ops import FP, IP, ld, st
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.classical_fast_nvamd import CF_RIDGE_GRAM
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST

@@ -43,18 +43,18 @@ from std.sys.compile import is_defined
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from core.arena_prog_run import MetricArenaOwner, MetricRoute, metric_inputs_run, metric_slots_run
-from core.mcls_classify_run import mc_log_loss_stages
-from core.mcls_ranking_run import (
+from metrics.mcls_classify_run import mc_log_loss_stages
+from metrics.mcls_ranking_run import (
     McAuc, RocMicro, RocOvo, mc_fold_auc_value, mc_roc_binary_stages, roc_ovr_micro_run, roc_ovr_micro_run_slot,
     roc_ovo_run, roc_ovo_run_slot,
 )
-from core.metrics_program_plan import MetricProgramPlan
+from metrics.metrics_program_plan import MetricProgramPlan
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from core.cast_in import CAST_KIND_SIGNED
 from x_metrics.descriptor_host import metrics_program_host_v1
 from x_metrics.descriptor_device import metrics_program_device_v1
-from x_prep.transport_abi import XP_DEV_PUT, XP_DEV_FREE, XP_DEV_LIVE
+from core.transport_abi import XP_DEV_PUT, XP_DEV_FREE, XP_DEV_LIVE
 from x_prep.transport_device import x_prep_transport_device_v1
 from metrics.slot_inputs import metric_slot_create
 from metrics.slot_entry_device import metric_slot_run

@@ -47,11 +47,11 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_word
-from core.linear_svc_native_api import LINEAR_SVC_NATIVE_COUNT
-from core.linear_svm_member import linear_svm_member_v2
+from glm.linear_svc_native_api import LINEAR_SVC_NATIVE_COUNT
+from glm.linear_svm_member import linear_svm_member_v2
 from glm.logistic_member import logistic_member_v2
-from core.logistic_native_api import QnNativeDriver
-from core.logistic_route import LogisticRoute, logistic_route_pack
+from glm.logistic_native_api import QnNativeDriver
+from glm.logistic_route import LogisticRoute, logistic_route_pack
 from core.member_abi import (
     MemberCall, MemberMatrix, MemberPlan, MemberRef, member_call, member_call_of, member_new, member_free,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_BLOCK_COEF, MEMBER_BLOCK_INTERCEPT,
@@ -64,7 +64,7 @@ from core.member_class_weight import (
     MEMBER_CW_INVALID, member_cw_invalid_words, member_cw_pending,
 )
 from core.member_families import MEMBER_FAMILY_LOGISTIC, MEMBER_FAMILY_LINEAR_SVM, MEMBER_FAMILY_XLINEAR
-from core.xlinear_member import xlinear_member_v2
+from x_linear.xlinear_member import xlinear_member_v2
 from glm.host.linear_svc_native_host import linear_svc_host_v1
 from glm.host.logistic_native_host import qn_host_native_v1
 from x_linear.ops_entry_host import x_linear_ops_host_v1

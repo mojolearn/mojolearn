@@ -1,6 +1,6 @@
-diff --git a/core/bag_draws.mojo b/core/bag_draws.mojo
---- a/core/bag_draws.mojo
-+++ b/core/bag_draws.mojo
+diff --git a/ensemble/bag_draws.mojo b/ensemble/bag_draws.mojo
+--- a/ensemble/bag_draws.mojo
++++ b/ensemble/bag_draws.mojo
 @@ -175,7 +175,7 @@
      var out = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst)
      var picks = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=draw_at)

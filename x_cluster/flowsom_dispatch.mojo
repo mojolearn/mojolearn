@@ -3,7 +3,7 @@
 (lane flowsom-1, 2026-11-29). The device and host tables (flowsom_device.mojo, flowsom_host.mojo) call these."""
 from std.memory import unsafe_memcpy
 from core.hostptr import read_f32
-from core.flowsom_api import (
+from x_cluster.flowsom_api import (
     FLOWSOM_MODE, FLOWSOM_SOM, FLOWSOM_FIT, FLOWSOM_MAP, FLOWSOM_NA, FLOWSOM_NP, FLOWSOM_NF, FLOWSOM_INIT_GIVEN,
     FlowsomResult,
 )

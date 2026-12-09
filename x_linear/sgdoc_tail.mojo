@@ -44,7 +44,7 @@ a constant column must be exactly 0)."""
 from max.gpu import block_idx, thread_idx
 from std.atomic import Atomic
 from max.gpu.host import DeviceContext
-from x_linear.ops import FP, IP, ld, st, fabs, fsqrt
+from x_decomp.ops import FP, IP, ld, st, fabs, fsqrt
 
 comptime SGDOC_TAIL_TPB = 256
 comptime SGDOC_MOM_BLOCKS = 512

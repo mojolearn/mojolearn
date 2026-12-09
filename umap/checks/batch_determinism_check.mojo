@@ -38,7 +38,7 @@ uniform: uniform query data would hide exactly the effect under test.
 from std.math import isfinite
 from std.memory import bitcast
 
-from core.knn_host_predict import KNN_HOST_METRIC_FROM_IS_SQRT, host_knn_search
+from neighbors.knn_host_predict import KNN_HOST_METRIC_FROM_IS_SQRT, host_knn_search
 from umap.host.umap_oracle import host_transform_memberships, host_umap_transform
 from umap.params import UMAPParams
 

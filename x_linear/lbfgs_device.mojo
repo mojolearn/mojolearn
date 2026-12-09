@@ -64,7 +64,7 @@ from std.memory import bitcast
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from max.gpu.host import DeviceBuffer, DeviceContext
-from x_linear.ops import FP, IP, ld, st, fm, fmad
+from x_decomp.ops import FP, IP, ld, st, fm, fmad
 from x_linear.team import Team, team_at
 from x_linear.lbfgs import LBFGS_M, lb_direction, lb_accept, lb_pair
 from x_linear.vfold import vscratch

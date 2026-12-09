@@ -1,6 +1,6 @@
-diff --git a/core/prep_member.mojo b/core/prep_member.mojo
---- a/core/prep_member.mojo
-+++ b/core/prep_member.mojo
+diff --git a/x_prep/prep_member.mojo b/x_prep/prep_member.mojo
+--- a/x_prep/prep_member.mojo
++++ b/x_prep/prep_member.mojo
 @@ -6355,7 +6355,7 @@
      _label_c_indicator_check(y.data, y.rows * y.cols)
      slot[].clear()

@@ -21,7 +21,7 @@ Each nanosecond word is an integer below 2^24, exact in float32 (a loop up to
 2^48 ns, about three days, is exact; longer clamps). Measurement plumbing
 only: no computed word changes."""
 
-from x_linear.ops import FP
+from x_decomp.ops import FP
 from core.fit_loop_clock import FitLoop
 
 #: words after [coef | intercept]: n_iter, status, the two loop-time words

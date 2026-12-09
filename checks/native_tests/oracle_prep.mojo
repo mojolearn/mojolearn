@@ -39,9 +39,9 @@ from checks.native_tests.oracle_fixture import (
 from checks.native_tests.prep_enc_host import enc_host_run
 from checks.native_tests.py2mojo_host_members import HostMember, MEMBER_PREP, MEMBER_SCALER, host_idn_fam
 from core.member_abi import MEMBER_OP_INVERSE_TRANSFORM
-from core.prep_encode_prog_run import EncProgram, enc_input
-from core.prep_rankdata_run import rankdata_stages, RD_PROPAGATE, RD_OMIT, RD_RAISE
-from core.prep_encode_select_run import ScoreClassif, ScorePearson, score_classif_stage, score_pearson_stage
+from x_prep.prep_encode_prog_run import EncProgram, enc_input
+from x_prep.prep_rankdata_run import rankdata_stages, RD_PROPAGATE, RD_OMIT, RD_RAISE
+from x_prep.prep_encode_select_run import ScoreClassif, ScorePearson, score_classif_stage, score_pearson_stage
 from x_prep.sc_prep import SP_RD_AVERAGE, SP_RD_MIN, SP_RD_MAX, SP_RD_DENSE, SP_RD_ORDINAL
 from x_prep.blocked import IDN_STATS_BLOCKED, IDN_CLASS_ONEPASS
 from x_prep.select_blocked import IDN_SELECT_BLOCKED

@@ -133,7 +133,7 @@ from core.resample_index_map import (
     position_subsequence,
     resample_key,
 )
-from core.resample_intervals import (
+from resample.resample_intervals import (
     ALT_GREATER,
     ALT_LESS,
     ALT_TWO_SIDED,
@@ -173,7 +173,7 @@ from resample.checks.resample_oracle import (
     oracle_monte_carlo_f32,
     reference_bootstrap_statistic_f64,
 )
-from core.resample_statistics import (
+from resample.resample_statistics import (
     MC_F_CONST,
     MC_F_PRODUCT,
     MC_F_SUM,

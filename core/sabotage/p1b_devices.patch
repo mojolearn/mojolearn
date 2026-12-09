@@ -1,7 +1,7 @@
-diff --git a/core/parallel_drive.mojo b/core/parallel_drive.mojo
+diff --git a/parallel/parallel_drive.mojo b/parallel/parallel_drive.mojo
 index 86dafebdb7..69555d3964 100644
---- a/core/parallel_drive.mojo
-+++ b/core/parallel_drive.mojo
+--- a/parallel/parallel_drive.mojo
++++ b/parallel/parallel_drive.mojo
 @@ -93,7 +93,7 @@ def par_devices(words: Int, count: Int) raises -> List[Int]:
          var w = src[i]
          if w != w or w != floor(w) or w < 0.0 or w > 9.0e15:

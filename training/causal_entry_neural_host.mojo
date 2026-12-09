@@ -13,7 +13,7 @@ carries the same schema but CausalLM never connects it, so it does not
 publish (a second pointer under one key refuses).
 """
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from core.causal_lm_entry_table import (
+from transformer.causal_lm_entry_table import (
     CausalEntryKey, causal_table_publish, CAUSAL_TABLE_PRIMITIVES, CAUSAL_TABLE_MAMBA,
 )
 from training.neural_host_dispatch import NATIVE_HOST_PRIMITIVE_API, NATIVE_HOST_MAMBA_STATE_API

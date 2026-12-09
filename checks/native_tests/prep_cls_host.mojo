@@ -16,7 +16,7 @@ probabilities (`PROBA64` is the fast mode's).
 """
 from std.math import isnan
 from std.memory import bitcast, unsafe_memcpy
-from core.prep_classify_prog_run import (
+from x_prep.prep_classify_prog_run import (
     ClsProgram, ClsDaMode, ClsScore, CLS_IN_BUFFER, CLS_STAGE_WORDS, CLS_F32P, CLS_NONE,
     CLS_W_PREDICT, CLS_W_PROBA, CLS_W_LOG, CLS_KIND_GNB, CLS_KIND_MNB, CLS_KIND_BNB, CLS_KIND_CNB,
     cls_gnb_fit_program, cls_dnb_counts, cls_dnb_params, cls_score_program,

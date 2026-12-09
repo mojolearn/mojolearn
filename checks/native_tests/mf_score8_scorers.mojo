@@ -55,8 +55,8 @@ from std.math import isnan, isinf
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from core.arena_prog_run import MetricRoute
-from core.metrics_reg_run import REG_MO_RAW, REG_MO_VARIANCE
-from core.msel_scorer_run import (
+from metrics.metrics_reg_run import REG_MO_RAW, REG_MO_VARIANCE
+from model_selection.msel_scorer_run import (
     msel_scorer_row, msel_scorer_value, msel_scorer_metric_code, msel_scorer_code, msel_scorer_group_words,
     msel_scorer_group_read, MselScorer, MselScorerOptions, SCORER_GROUP_WORDS, SCORER_LABEL_NUMBER,
     SCORER_LABEL_TEXT, SCORER_LABEL_UNREAD, SCORER_NUMERIC_WORDS,

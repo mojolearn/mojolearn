@@ -79,8 +79,8 @@ from cluster.host.kmeans_oracle import (
 from core.philox import philox4x32_10
 from core.host_predict_threads import host_list_ptr
 from gemm.host.identical_gemm import OP_NN, OP_TN, gemm_oracle
-from cluster.host.host_cells import host_cells
-from cluster.host.host_gemm_cells import host_gemm_oracle
+from x_decomp.host_cells import host_cells
+from x_decomp.host_gemm_cells import host_gemm_oracle
 
 comptime GMMH_COV_FULL = 0
 comptime GMMH_INIT_KMEANS = 0

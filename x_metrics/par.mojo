@@ -43,7 +43,7 @@ from x_metrics.common import FP, IP, p, ld, st, ldi, sti, ldu, stu, key, fadd, l
 from checks.numerics import identical_mul
 from checks.fixture_rng import splitmix_pair
 from x_metrics.split import fold_of_position, st_row64, unsigned_word_pair
-from x_linear.ff import FF, two_sum, ff_add, ff_mul, ff_div, ff_of
+from x_decomp.ff import FF, two_sum, ff_add, ff_mul, ff_div, ff_of
 
 #: The sort's initial run length (insertion sorted by one thread).
 comptime RUN = 16

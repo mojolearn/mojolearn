@@ -30,11 +30,11 @@ from arima.arima_ops_host import publish_arima_ops_host
 from arima.host.arima_host_entries import arima_host_fit_into
 from arima.host.mojolearn_arima_host_run import ARIMA_METHOD_MLE
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from core.arima_entry_table import (
+from arima.arima_entry_table import (
     ARIMA_OP_FIT, ARIMA_OP_FLAGS, ARIMA_OP_FORECAST, ARIMA_OPERATION_COUNT, ARIMA_TABLE_ARIMA,
     ARIMA_TABLE_FORECAST, arima_ops_check_spans,
 )
-from core.arima_run import (
+from arima.arima_run import (
     arima_fast_search_mode_run, arima_fit_run, arima_forecast_run, arima_ic_run, arima_ndiffs_run,
     arima_predict_run, arima_resident_count_run, arima_resident_prepare_run, arima_route_fits,
     arima_route_has_ic, arima_route_resident, arima_route_resolve, arima_route_searches,

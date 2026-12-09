@@ -4,8 +4,8 @@
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from core.host_parallel import host_parallelize
-from core.nmf_native_api import NMFOptions
-from core.nmf_native_state import NMFScratch, nmf_output_shape
+from x_decomp.nmf_native_api import NMFOptions
+from x_decomp.nmf_native_state import NMFScratch, nmf_output_shape
 
 comptime NMF_STATE_FIXTURES = 20
 

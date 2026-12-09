@@ -7,7 +7,7 @@ one function, so the words are the device's). Tiles of CH_TILE elements:
 the tiles' counts in parallel, one scan over the tile counts, the tiles'
 scatters in parallel (a tile writes only its own output range).
 """
-from cluster.host.host_cells import host_cells
+from x_decomp.host_cells import host_cells
 
 comptime CH_TILE = 4096
 

@@ -9,7 +9,7 @@
       "doc": "Run a saved model (a Program file, a Sequential checkpoint or a Sequential export) once on this library's device and report it: the Mojolearn version, numeric mode and vendor, the model file's SHA-256 and description hash, and the shape, dtype and digest of every input and output. The inputs are the expected report's seeded inputs, or the arrays of an .npz file. With an expected report (expect, or the <model>.verify.json written beside the model when it was saved), every output is judged MATCH or DIFFER: save a model on one GPU, verify it on another. Returns the report as JSON text, with the comparison when there is an expected report.",
       "signature": ["path", "*", "inputs", "expect", "numeric_mode", "device", "no_sidecar"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
-      "entry": {"table": "mojolearn.model_verify.v1", "operation": 0, "host": "core/model_verify_entry.mojo model_verify_fn_entry_v1", "device": "core/model_verify_entry.mojo model_verify_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 6, "floats": 0},
+      "entry": {"table": "mojolearn.model_verify.v1", "operation": 0, "host": "autograd/model_verify_entry.mojo model_verify_fn_entry_v1", "device": "autograd/model_verify_entry.mojo model_verify_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 6, "floats": 0},
       "dims": {"m": null},
       "arrays": [],
       "params": [

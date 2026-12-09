@@ -65,7 +65,7 @@ from training.ce_weighted_fast import ce_weighted_fast
 from training.optimizer_config import optimizer_keyword_refusal
 from core.member_used import member_used_mode_name, member_used_vendor_name
 from core.member_schema_text import schema_float_repr
-from core.samba_entry_table import (
+from training.samba_entry_table import (
     SAMBA_PRIM_EMBEDDING_FORWARD, SAMBA_PRIM_EMBEDDING_BACKWARD, SAMBA_PRIM_RMS_NORM_FORWARD,
     SAMBA_PRIM_RMS_NORM_BACKWARD, SAMBA_PRIM_LINEAR_FORWARD, SAMBA_PRIM_LINEAR_BACKWARD, SAMBA_PRIM_CE_LOSS,
 )
@@ -76,15 +76,14 @@ from training.optimizer_native_api import (
 )
 from training.training_linear_run import linear_dimensions
 from training.checks.optimizer_contract import microbatch_split_is_identical
-from sequence.neural_model_dispatch import SEQ_LAYER_NORM
+from sequence.neural_model_ops import SEQ_LAYER_NORM  # the leaf (split-stack-nn)
 from core.import_formats_table import IMPORT_ONNX_ROWS, import_onnx_op, import_onnx_subset, import_onnx_listed
 
-comptime NN2B_FN_ABI = "mojolearn.training.functions.v1"
-comptime NN2B_FN_OPERATION_COUNT = 19
-comptime NN2B_FN_OPERATIONS = "0 linear_forward -;1 linear_backward -;2 rms_norm_forward -;3 rms_norm_backward -;4 embedding_forward -;5 embedding_backward -;6 cross_entropy -;7 accumulation_is_aligned -;8 accumulate_grads -;9 clip_grad_norm_ -;10 chunked_lm_head_loss -;11 mlp_inference_sessions -;12 residual_dropout -;13 residual_dropout_backward -;14 numeric_mode_used -;15 vendor_used -;16 layer_norm_forward -;17 layer_norm_backward -;18 supported_ops -"
-comptime NN2B_FN_ADDRESSES = 10
-comptime NN2B_FN_INTS = 52
-comptime NN2B_FN_FLOATS = 5
+# the table's words: moved unchanged to the leaf training/fn_entry_nn2b_words.mojo (sub-lane split-stack-nn: the route
+# row names them without compiling this entry)
+from training.fn_entry_nn2b_words import (
+    NN2B_FN_ABI, NN2B_FN_OPERATION_COUNT, NN2B_FN_OPERATIONS, NN2B_FN_ADDRESSES, NN2B_FN_INTS, NN2B_FN_FLOATS,
+)
 
 comptime _OP_LINEAR = 0
 comptime _OP_LINEAR_BACKWARD = 1

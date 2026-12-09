@@ -20,7 +20,7 @@ back. Integer sums: the same words in any order."""
 from max.gpu import block_dim, block_idx, thread_idx
 from std.memory import stack_allocation
 from std.atomic import Atomic
-from core.cc_label_bodies import cc_hook_edge, cc_jump_node
+from x_neighbors.cc_label_bodies import cc_hook_edge, cc_jump_node
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from max.gpu.host import DeviceContext

@@ -9,7 +9,7 @@ across the host's cores.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
-from core.agglo_native_state import (
+from hierarchy.agglo_native_state import (
     AggloOptions, AggloTreePlan, AGGLO_PAIRWISE_MAX_ROWS, AGGLO_FULL_AUTO, AGGLO_FULL_TRUE, AGGLO_FULL_FALSE,
 )
 from cluster.cfb_agglo_run import (

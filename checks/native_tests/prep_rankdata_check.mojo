@@ -13,8 +13,8 @@ the host program runner, against scipy.stats.rankdata's documented values:
 """
 from std.memory import bitcast
 from std.testing import TestSuite
-from core.prep_encode_prog_run import EncProgram, enc_input
-from core.prep_rankdata_run import rankdata_stages, RD_PROPAGATE, RD_OMIT, RD_RAISE
+from x_prep.prep_encode_prog_run import EncProgram, enc_input
+from x_prep.prep_rankdata_run import rankdata_stages, RD_PROPAGATE, RD_OMIT, RD_RAISE
 from x_prep.sc_prep import SP_RD_AVERAGE, SP_RD_MIN, SP_RD_MAX, SP_RD_DENSE, SP_RD_ORDINAL
 from checks.native_tests.prep_enc_host import enc_host_run
 from checks.native_tests.testsuite_cases import require

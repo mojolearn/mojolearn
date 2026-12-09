@@ -23,7 +23,7 @@ independent fit+search runs go across host cores, then are compared.
 """
 from std.memory import bitcast
 from std.math import isfinite
-from core.neighbors_entry_table_ann import ANN_OP_IVF_PQ_SEARCH, ann_search_call
+from x_ann.neighbors_entry_table_ann import ANN_OP_IVF_PQ_SEARCH, ann_search_call
 from x_ann.neighbors_ann_run import pq_fit_plan
 from x_ann.neighbors_ann_query_run import ANN_SEARCH_PQ, AnnSearchRequest, ann_search_plan, ann_full_addresses
 from x_ann.host.ivf_pq_host import ivf_pq_build_host

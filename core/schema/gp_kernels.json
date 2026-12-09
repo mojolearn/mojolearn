@@ -14,12 +14,12 @@
       "signature": ["constant_value", "constant_value_bounds"],
       "words": 6,
       "fixed": {"0": 2.0},
-      "finish": "core/gp_schema.mojo gp_kernel_schema_finish",
+      "finish": "gaussian_process/gp_schema.mojo gp_kernel_schema_finish",
       "params": [
         {"name": "constant_value", "type": "number", "default": 1.0, "pack": {"word": 1}, "text_read": "float",
          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: memoryview: a bytes-like object is required, not 'NoneType'", "TypeError: GP scalar kernel parameter must be a native scalar", "TypeError: GP scalar kernel parameter must be a native scalar"],
          "stage": "construct", "value": "float", "doc": "The constant."},
-        {"name": "constant_value_bounds", "type": "hook", "hook": "core/gp_schema.mojo gp_kernel_bounds_hook", "default": [1e-05, 100000.0],
+        {"name": "constant_value_bounds", "type": "hook", "hook": "gaussian_process/gp_schema.mojo gp_kernel_bounds_hook", "default": [1e-05, 100000.0],
          "kind_texts": ["", "", "", "", "TypeError: memoryview: a bytes-like object is required, not 'NoneType'", "", ""],
          "stage": "construct", "value": "tuple|list|str", "doc": "Bounds for the optimizer, or \"fixed\" to keep the value fixed; both bounds finite and positive with low <= high."}
       ],
@@ -40,12 +40,12 @@
       "signature": ["noise_level", "noise_level_bounds"],
       "words": 6,
       "fixed": {"0": 3.0},
-      "finish": "core/gp_schema.mojo gp_kernel_schema_finish",
+      "finish": "gaussian_process/gp_schema.mojo gp_kernel_schema_finish",
       "params": [
         {"name": "noise_level", "type": "number", "default": 1.0, "pack": {"word": 1}, "text_read": "float",
          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: memoryview: a bytes-like object is required, not 'NoneType'", "TypeError: GP scalar kernel parameter must be a native scalar", "TypeError: GP scalar kernel parameter must be a native scalar"],
          "stage": "construct", "value": "float", "doc": "The noise variance."},
-        {"name": "noise_level_bounds", "type": "hook", "hook": "core/gp_schema.mojo gp_kernel_bounds_hook", "default": [1e-05, 100000.0],
+        {"name": "noise_level_bounds", "type": "hook", "hook": "gaussian_process/gp_schema.mojo gp_kernel_bounds_hook", "default": [1e-05, 100000.0],
          "kind_texts": ["", "", "", "", "TypeError: memoryview: a bytes-like object is required, not 'NoneType'", "", ""],
          "stage": "construct", "value": "tuple|list|str", "doc": "Bounds for the optimizer, or \"fixed\" to keep the value fixed; both bounds finite and positive with low <= high."}
       ],
@@ -66,13 +66,13 @@
       "signature": ["length_scale", "length_scale_bounds"],
       "words": 6,
       "fixed": {"0": 4.0},
-      "finish": "core/gp_schema.mojo gp_kernel_schema_finish",
+      "finish": "gaussian_process/gp_schema.mojo gp_kernel_schema_finish",
       "params": [
         {"name": "length_scale", "type": "number_list", "default": 1.0, "scalar_as_list": "all", "pack": {"count_tail": 2}, "text_read": "float",
          "empty_text": "ValueError: GP kernel length_scale is an empty sequence",
          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: memoryview: a bytes-like object is required, not 'NoneType'"],
          "stage": "construct", "value": "float|list", "doc": "A scalar gives an isotropic kernel; a sequence of n_features values one length scale per feature."},
-        {"name": "length_scale_bounds", "type": "hook", "hook": "core/gp_schema.mojo gp_kernel_bounds_hook", "default": [1e-05, 100000.0],
+        {"name": "length_scale_bounds", "type": "hook", "hook": "gaussian_process/gp_schema.mojo gp_kernel_bounds_hook", "default": [1e-05, 100000.0],
          "kind_texts": ["", "", "", "", "TypeError: memoryview: a bytes-like object is required, not 'NoneType'", "", ""],
          "stage": "construct", "value": "tuple|list|str", "doc": "One pair for every length scale, one pair per length scale (rows x 2), or \"fixed\"."}
       ],
@@ -93,7 +93,7 @@
       "signature": ["length_scale", "length_scale_bounds", "nu"],
       "words": 6,
       "fixed": {"0": 5.0},
-      "finish": "core/gp_schema.mojo gp_kernel_schema_finish",
+      "finish": "gaussian_process/gp_schema.mojo gp_kernel_schema_finish",
       "params": [
         {"name": "length_scale", "type": "number_list", "default": 1.0, "scalar_as_list": "all", "pack": {"count_tail": 2}, "text_read": "float",
          "empty_text": "ValueError: GP kernel length_scale is an empty sequence",
@@ -103,7 +103,7 @@
          "note": "not judged here: the Mojo constructor refuses a nu outside {0.5, 1.5, 2.5} at fit (the class's docstring). Checked BEFORE length_scale_bounds, as the door checks it (bindings/gp_kernel_public_native_door.mojo `_kernel_construct`: args[0] length_scale, then args[2] nu, then args[1] the bounds; audit-p3-m-gp: params were in the signature's order)",
          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: memoryview: a bytes-like object is required, not 'NoneType'", "TypeError: Matern nu must be a native scalar", "TypeError: Matern nu must be a native scalar"],
          "stage": "construct", "value": "float", "doc": "Smoothness: 0.5, 1.5 or 2.5."},
-        {"name": "length_scale_bounds", "type": "hook", "hook": "core/gp_schema.mojo gp_kernel_bounds_hook", "default": [1e-05, 100000.0],
+        {"name": "length_scale_bounds", "type": "hook", "hook": "gaussian_process/gp_schema.mojo gp_kernel_bounds_hook", "default": [1e-05, 100000.0],
          "kind_texts": ["", "", "", "", "TypeError: memoryview: a bytes-like object is required, not 'NoneType'", "", ""],
          "stage": "construct", "value": "tuple|list|str", "doc": "One pair for every length scale, one pair per length scale (rows x 2), or \"fixed\"."}
       ],
@@ -124,12 +124,12 @@
       "signature": ["variance", "variance_bounds"],
       "words": 6,
       "fixed": {"0": 6.0},
-      "finish": "core/gp_schema.mojo gp_kernel_schema_finish",
+      "finish": "gaussian_process/gp_schema.mojo gp_kernel_schema_finish",
       "params": [
         {"name": "variance", "type": "number", "default": 1.0, "pack": {"word": 1}, "text_read": "float",
          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: memoryview: a bytes-like object is required, not 'NoneType'", "TypeError: GP scalar kernel parameter must be a native scalar", "TypeError: GP scalar kernel parameter must be a native scalar"],
          "stage": "construct", "value": "float", "doc": "The kernel's scale; NaN and negative values are refused when the model is fitted."},
-        {"name": "variance_bounds", "type": "hook", "hook": "core/gp_schema.mojo gp_kernel_bounds_hook", "default": [1e-05, 100000.0],
+        {"name": "variance_bounds", "type": "hook", "hook": "gaussian_process/gp_schema.mojo gp_kernel_bounds_hook", "default": [1e-05, 100000.0],
          "kind_texts": ["", "", "", "", "TypeError: memoryview: a bytes-like object is required, not 'NoneType'", "", ""],
          "stage": "construct", "value": "tuple|list|str", "doc": "Bounds for the optimizer, or \"fixed\" to keep the value fixed; both bounds finite and positive with low <= high."}
       ],
@@ -150,12 +150,12 @@
       "signature": ["variance", "variance_bounds"],
       "words": 6,
       "fixed": {"0": 7.0},
-      "finish": "core/gp_schema.mojo gp_kernel_schema_finish",
+      "finish": "gaussian_process/gp_schema.mojo gp_kernel_schema_finish",
       "params": [
         {"name": "variance", "type": "number", "default": 1.0, "pack": {"word": 1}, "text_read": "float",
          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: memoryview: a bytes-like object is required, not 'NoneType'", "TypeError: GP scalar kernel parameter must be a native scalar", "TypeError: GP scalar kernel parameter must be a native scalar"],
          "stage": "construct", "value": "float", "doc": "The kernel's scale; NaN and negative values are refused when the model is fitted."},
-        {"name": "variance_bounds", "type": "hook", "hook": "core/gp_schema.mojo gp_kernel_bounds_hook", "default": [1e-05, 100000.0],
+        {"name": "variance_bounds", "type": "hook", "hook": "gaussian_process/gp_schema.mojo gp_kernel_bounds_hook", "default": [1e-05, 100000.0],
          "kind_texts": ["", "", "", "", "TypeError: memoryview: a bytes-like object is required, not 'NoneType'", "", ""],
          "stage": "construct", "value": "tuple|list|str", "doc": "Bounds for the optimizer, or \"fixed\" to keep the value fixed; both bounds finite and positive with low <= high."}
       ],
@@ -176,7 +176,7 @@
       "signature": ["k1", "k2"],
       "words": 3,
       "fixed": {"0": 8.0},
-      "finish": "core/gp_schema.mojo gp_kernel_schema_finish",
+      "finish": "gaussian_process/gp_schema.mojo gp_kernel_schema_finish",
       "note": "scikit-learn's Sum(k1, k2); Mojolearn's Python spells it `k1 + k2` (Kernel.__add__, a _Combined with op 4)",
       "python_operator": "Kernel.__add__",
       "params": [
@@ -208,7 +208,7 @@
       "signature": ["k1", "k2"],
       "words": 3,
       "fixed": {"0": 9.0},
-      "finish": "core/gp_schema.mojo gp_kernel_schema_finish",
+      "finish": "gaussian_process/gp_schema.mojo gp_kernel_schema_finish",
       "note": "scikit-learn's Product(k1, k2); Mojolearn's Python spells it `k1 * k2` (Kernel.__mul__, a _Combined with op 5)",
       "python_operator": "Kernel.__mul__",
       "params": [

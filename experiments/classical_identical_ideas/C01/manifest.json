@@ -14,7 +14,7 @@
     "x_metrics/common.mojo",
     "core/classical_stats.mojo",
     "core/xtdz_coalesced.mojo",
-    "decomposition/host/pca_oracle.mojo"
+    "x_decomp/pca_oracle.mojo"
   ],
   "validation_paths": [],
   "candidate_defines": [

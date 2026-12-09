@@ -20,7 +20,7 @@ metadata operations with no independent numerical work to split.
 """
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_word, entry_table_publish, entry_table_read
 from core.native_descriptor_abi import NativeDescriptorCall
-from core.parallel_entry_table import ParallelEntryKey
+from parallel.parallel_entry_table import ParallelEntryKey
 
 comptime ARCHIVE_TABLE_IVF = 0
 comptime ARCHIVE_TABLE_X_ANN = 1

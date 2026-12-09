@@ -1,5 +1,5 @@
---- a/decomposition/linalg_host_impl.mojo
-+++ b/decomposition/linalg_host_impl.mojo
+--- a/x_decomp/linalg_host_impl.mojo
++++ b/x_decomp/linalg_host_impl.mojo
 @@ -44,9 +44,9 @@
      var b = read_f32(b_address, n * k)
      # THE ONE LINE THAT COMPUTES ANYTHING.

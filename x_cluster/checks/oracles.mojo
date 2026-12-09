@@ -11,7 +11,7 @@ from checks.numerics import ftz, identical_cos, identical_div, identical_exp, id
 from x_cluster.bodies import IDN_BGMM_NK_LEVELS, SplitMix64
 from mixture.nk_order import gmm_nk_fold_levels
 from x_cluster.host.moments_gemm import gemm_fold_cov, gemm_fold_means
-from x_linear.ff import FF, ff_add, ff_div, ff_mul, ff_neg, ff_sqrt, ff_sub
+from x_decomp.ff import FF, ff_add, ff_div, ff_mul, ff_neg, ff_sqrt, ff_sub
 
 
 # DEVIATION 5100 (fold order) and 5101 (contraction): squared distance
