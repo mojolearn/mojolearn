@@ -6,6 +6,11 @@ constants only, no import."""
 
 #: The family number (core/member_families.mojo MEMBER_FAMILY_NN_SESSION, written by the wiring lane; the same value).
 comptime SESSION_FAMILY = 62
+# the state kinds (kind 1, the BatchSource, is autograd/batch_source_schema.mojo SESSION_KIND_BATCH_SOURCE)
+comptime SESSION_KIND_SESSION = 0
+comptime SESSION_KIND_IMPORTED = 2
+comptime SESSION_KIND_GRAPH = 3
+comptime SESSION_KIND_PROGRAM = 4
 
 # ---- the function entry of ops.gradcheck (core/schema/functions/nn_ops.json; core/function_rows_nn1.mojo)
 
