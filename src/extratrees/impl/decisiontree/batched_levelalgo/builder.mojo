@@ -3753,7 +3753,7 @@ comptime DEVICE_MAX_ACC = _device_max_acc()
 """Widest per-cell class accumulator the score kernel's shared memory admits
 (DEVIATION 172). One definition, for the same reason DEVICE_TPB is one.
 32; `-D MOJOLEARN_ET_MAX_ACC_32` keeps the fixed full-width score kernel (the
-reference arm of extratrees/tools/check_accumulator_dispatch.sh). Normal classification
+reference arm of tools/extratrees/check_accumulator_dispatch.sh). Normal classification
 fits dispatch to 4/8/16/32-wide score kernels without narrowing this limit."""
 
 

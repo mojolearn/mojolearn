@@ -12,8 +12,12 @@
 # and check device output per cell against a host oracle. (This header said
 # "every check here is host-side, no kernel is enqueued" until 2026-08-21; it
 # was false from the moment the range kernel landed.)
+#
+# (Moved from src/extratrees/tools/ by lane src-no-python, 2026-12-09: no program under src/. It still runs in src/,
+# the Mojo import root, so every path below is import-root-relative and `-I .` is the import root; pixi finds the
+# manifest one directory up.)
 set -eu
-cd "$(dirname "$0")/../.."
+cd "$(dirname "$0")/../../src"
 
 checks="
 extratrees/checks/split_check.mojo

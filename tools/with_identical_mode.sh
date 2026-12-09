@@ -3,7 +3,7 @@
 #
 #   tools/with_identical_mode.sh pixi run mojo run -I . cluster/kmeans_main.mojo
 #   tools/with_identical_mode.sh pixi run check-kmeans-identity
-#   tools/with_identical_mode.sh bash extratrees/tools/check.sh
+#   tools/with_identical_mode.sh bash tools/extratrees/check.sh
 #
 # THREE FORMS, one mechanism: `-D MOJOLEARN_NUMERIC_IDENTICAL=1`, which
 # `checks/numerics.mojo` reads through `is_defined` (the same shape as the
@@ -17,7 +17,7 @@
 #   3. Anything else (a script): runs as-is with the environment exported.
 # In every form the environment carries MOJOLEARN_NUMERIC_MODE=identical and
 # MOJOLEARN_MOJO_DEFINES="-D MOJOLEARN_NUMERIC_IDENTICAL=1", which the gate
-# scripts (extratrees/tools/check.sh, tools/check_linalg_*.sh,
+# scripts (tools/extratrees/check.sh, tools/check_linalg_*.sh,
 # tools/e2_mojo_cards.sh) splice into their own
 # `mojo run` calls. Nested calls are harmless.
 #

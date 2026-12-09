@@ -5,7 +5,7 @@ Metal (af_alpha_probe.mojo: a slot pre-filled with 7 stays 7). Kernels with
 seq_kernel's exact signature, each growing toward op_af_alpha's body, one
 launch each on a fresh 7-filled buffer; p0 = 256 ones.
 
-    sh sequence/checks/af_kb/run_all.sh   (one program per variant: a Metal
+    sh tools/sequence/af_kb_run_all.sh   (one program per variant: a Metal
     compiler crash on one kernel names that kernel alone)
 """
 from max.gpu import block_dim, block_idx, thread_idx
