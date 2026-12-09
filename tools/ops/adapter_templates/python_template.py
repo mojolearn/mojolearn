@@ -1429,11 +1429,12 @@ def method_lines(e, m):
     if len(m.get("outputs", [])) == 1 and outs_c:
         cf = outs_c[0]["container_form"]
         call = "_contain(%s, %r, %r, %r)" % (call, cf["container"], tuple(cf["item_types"]), cf["rows"])
-    sb = m.get("split_by_attribute")
+    sb = plan.split_by_attribute(m)
     if sb:
-        # lane adapter-split-key (was wiring-core's Python-only python_split_by): the (n, sum k_j) answer as a list of
-        # (n, k_j) views, k_j answered by the core (plan.split_by_attribute: one rule for every adapter)
-        call = "self._split_outputs(%s, %r, %r)" % (call, sb["attribute"], sb["counts"])
+        # lane adapter-split-key (was wiring-core's Python-only python_split_by): the (n, sum k_j) answer as one array
+        # (one output) or a list of (n, k_j) views (several), k_j the values of the named attribute the core answers
+        # (plan.py SPLIT rule, one for every adapter); the key goes to ctypes as bytes
+        call = "self._split_outputs(%s, %r)" % (call, sb.encode("utf-8"))
     if vector_row:
         call = "_scalar_if(%s, _vec)" % call  # (lane wiring-core, G10 W3: a vector in, a Python float out)
     elif vector_column:
@@ -1491,7 +1492,10 @@ def method_lines(e, m):
         # already made the call and answers the object's attribute (G11 W6), which this must not replace with self
         pre.append("        %s" % call)
         call = "self"
-    doc = wrap(METHOD_DOCS.get(public, GENERIC_DOC % public), "        ")
+    lead = METHOD_DOCS.get(public, GENERIC_DOC % public)
+    if plan.split_by_attribute(m):
+        lead += " " + plan.split_doc(plan.split_by_attribute(m))  # (lane adapter-split-key: the SPLIT rule's words)
+    doc = wrap(lead, "        ")
     doc += ["", "        Parameters", "        ----------"]
     for n in order + late_inputs:
         if n in index:
