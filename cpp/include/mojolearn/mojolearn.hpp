@@ -2368,6 +2368,13 @@ public:
 
     /// Moves output k's array out.
     AnyArray take(std::size_t k) { return std::move(entries_.at(k).array); }
+    /// Output k's ONE TEXT value, moved out (lane thin3-g1, row 32: a U8 output of UTF-8 / JSON text, which the core
+    /// answers as one TEXT value); empty when the output is absent.
+    std::string take_text(std::size_t k) {
+        Entry &e = entries_.at(k);
+        if (!e.texts.empty()) return std::move(e.texts[0]);
+        return std::move(e.text);
+    }
 
     /// The NEW states of an ESTIMATOR output (pharmacometrics.from_nmtran, check_cv, get_scorer: Python returns an
     /// estimator) as models of their own classes (mojolearn_estimator_class), moved out: the caller owns them.

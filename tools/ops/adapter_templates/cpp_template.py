@@ -1870,6 +1870,11 @@ def function_lines(f, scope_names, scope, mode=None):
     elif one is not None and one["kind"] in ("array", "data") and str(one.get("dtype")).upper() == "TEXT":
         ret, tail = "std::vector<std::string>", "    return answer.texts(%s);" % cstr(one["name"])
         returns = "the texts %s" % one["name"]
+    elif one is not None and one["kind"] in ("array", "data") and one.get("text") in ("utf8", "json", "json_tuple"):
+        # lane thin3-g1 (row 32): a U8 output of UTF-8 / JSON text, which the core answers as ONE TEXT value (its
+        # trailing NULs dropped): that text (a JSON document's text: parsing it is the caller's)
+        ret, tail = "std::string", "    return answer.take_text(0);"
+        returns = "the %s text %s" % ("JSON" if one.get("text") != "utf8" else "UTF-8", one["name"])
     elif one is not None and one["kind"] in ("array", "data") and not one.get("list") and not one.get("sparse"):
         ret, tail = "AnyArray", "    return answer.take(0);"
         returns = "the array %s (%s %s)%s" % (one["name"], one.get("dtype"), one.get("shape"), written)
