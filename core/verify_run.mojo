@@ -1103,7 +1103,7 @@ def _makes(lane: VerifyLane, mut held: List[Int], tamper: Bool, arrays: List[Ver
                 raise Error("RuntimeError: " + _WORDS + lane.name + " make " + String(k) + " calls on make "
                     + String(mk.on_make) + " of " + String(len(held)))
             var keys = mk.keys.copy()
-            var values = mk.values.copy()
+            var values = _scratch_values(mk.values)  # fix-trees-meta W3 (audit verify-parts): "{verify_dir}" here too
             for r in range(len(mk.refs)):  # small-loop(the call's made-state values: a few)
                 keys.append(mk.refs[r].param.copy())
                 values.append(_ref_value(mk.refs[r], held))
