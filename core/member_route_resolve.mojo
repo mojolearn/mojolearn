@@ -87,6 +87,8 @@ from core.member_route_rows_forest import forest_route_serves, forest_route_row
 # The pass 2 families (module note)
 from core.member_route_rows_fam2a import fam2a_route_serves, fam2a_route
 from core.member_route_rows_fam2b import fam2b_route_serves, fam2b_route
+# NaiveBayes, Discriminant, Gp: fam2b's rows moved unchanged (lane split-build round 3)
+from core.member_route_rows_fam2bp import fam2bp_route_serves, fam2bp_route
 from core.member_route_rows_fam2c import fam2c_route_serves, fam2c_route
 from core.member_route_rows_fam2d import (
     fam2d_route_serves, fam2d_route_refusal, fam2d_route, fam2d_new_kind, fam2d_route_words,
@@ -298,7 +300,7 @@ def member_route_serves(family: Int) -> Bool:
     """Whether this library routes `family` on its column (the four families of this file, every pass 2 lane's, the
     META family's and the pass 3 lanes')."""
     return (_own_serves(family) or fam2a_route_serves(family) or fam2b_route_serves(family)
-            or fam2c_route_serves(family) or fam2d_route_serves(family) or fam2e_route_serves(family)
+            or fam2bp_route_serves(family) or fam2c_route_serves(family) or fam2d_route_serves(family) or fam2e_route_serves(family)
             or fam2f_route_serves(family) or fam2g_route_serves(family) or meta_route_serves(family)
             or p3gbdt_route_serves(family) or split_route_serves(family) or _second_batch_serves(family)
             or _wave1_serves(family) or nn2a_route_serves(family) or nnscvi_route_serves(family))
@@ -384,6 +386,8 @@ def _member_route_rows(family: Int, kind: Int, device: Int, mode: Int, vendor: I
         return _with_kind(fam2a_route(family, device, mode, vendor), kind)
     if fam2b_route_serves(family):
         return _with_kind(fam2b_route(family, device, mode, vendor), kind)
+    if fam2bp_route_serves(family):
+        return _with_kind(fam2bp_route(family, device, mode, vendor), kind)
     if fam2c_route_serves(family):
         return _with_kind(fam2c_route(family, device, mode, vendor), kind)
     if fam2d_route_serves(family):
