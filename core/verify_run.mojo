@@ -2423,6 +2423,10 @@ def _estimator_state(lane: VerifyLane, mut held: List[Int], tamper: Bool = False
     the ones before it; their handles appended to `held`, which the caller frees, also when this raises), then its own
     construction with its references, then its grid entries (mojolearn_estimator_grid's body, `member_host_grid`)."""
     _makes(lane, held, False, List[VerifyArray]())
+    # WIRING fix-neural W2 (applied by audit verify-parts; 13 file lanes, smoke 2afcec3334): the construction's
+    # "{verify_dir}" texts name the lane's scratch files (`_lane_files` wrote them), as a make's and a call's values do;
+    # one copy per construction
+    var own_values = _scratch_values(lane.values)
     var handle = 0
     if not lane.shards and _has_call_refs(lane):
         # lane rt4-neural (smoke 3347bc5613: "Mamba1Block.__init__() got an unexpected keyword argument 'state'"): a
@@ -2432,21 +2436,21 @@ def _estimator_state(lane: VerifyLane, mut held: List[Int], tamper: Bool = False
         for r in range(len(lane.refs)):  # small-loop(the lane's references: a few)
             if not _call_ref(lane, lane.refs[r].param):
                 own.append(lane.refs[r].copy())
-        handle = _made_with(lane.estimator if lane.estimator.byte_length() > 0 else lane.name, lane.keys, lane.values,
+        handle = _made_with(lane.estimator if lane.estimator.byte_length() > 0 else lane.name, lane.keys, own_values,
                             own, held)
     elif lane.shards:
         # lane nn1b: a BatchSource lane: the light shard fixture written (a tamper run: one record one step longer),
         # its directory the construction's `path`
         var keys = lane.keys.copy()
-        var values = lane.values.copy()
+        var values = own_values.copy()
         keys.append(String("path"))
         values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, batch_source_light_write(lane.name, tamper)))
         handle = _made_with(lane.estimator if lane.estimator.byte_length() > 0 else lane.name, keys, values,
                             lane.refs, held)
     elif lane.estimator.byte_length() > 0:
-        handle = _made_with(lane.estimator, lane.keys, lane.values, lane.refs, held)
+        handle = _made_with(lane.estimator, lane.keys, own_values, lane.refs, held)
     else:
-        handle = _made_with(lane.name, lane.keys, lane.values, lane.refs, held)
+        handle = _made_with(lane.name, lane.keys, own_values, lane.refs, held)
     if lane.fill_method.byte_length() > 0:
         # contract B7: the lane's own state's FILL (lane NN3: its weights by load_state_dict), right after NEW
         try:
