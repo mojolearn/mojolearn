@@ -94,7 +94,7 @@ bytes. Pickle retains the estimator state as before.
 
 The source audit
 pins nvForest v26.08.00 and its actual row/tree/grove GPU dispatch. The shared
-Mojo implementation is `core/forest_inference.mojo`; declared deviations cover
+Mojo implementation is `ensemble/forest_inference.mojo`; declared deviations cover
 flat-array layout, fixed group topology and mode-specific arithmetic. It is not
 a claim of identical numerics or full layout/cache parity with nvForest.
 
@@ -197,8 +197,8 @@ Both engines are features of a saved forest, and each has a public CPU door.
 `HostForest.from_file` reads the engine from the archive's format tag and
 `host.inference_engine` answers it: a `mojolearn-randomforest-1` or
 `mojolearn-extratrees-1` archive runs the sequential walk above, and a
-`-parallel-groves-1` archive runs `core/forest_host_groves.mojo`, the host
-restatement of the GPU grove kernels (`core/forest_inference.mojo`): the same
+`-parallel-groves-1` archive runs `ensemble/forest_host_groves.mojo`, the host
+restatement of the GPU grove kernels (`ensemble/forest_inference.mojo`): the same
 32 fixed tree groups (lane `g` adds trees `g, g+32, ...` in increasing order,
 both operands and the result flushed), the same 16/8/4/2/1 fold, the same
 RF input flush, equality routing left, `identical_div` and the final flush.
@@ -220,24 +220,18 @@ divides the grove fold by `trees + 1` as it does the sequential vote, and
 `MOJOLEARN_FOREST_GROVES_SABOTAGE` (DEVIATION 2961) replaces the 16/8/4/2/1
 fold with a left fold over the 32 lanes in lane order, the same additions in
 another association and nothing else, so the comparison against the GPU
-engine is watched to fail on association alone. `tools/forest_groves_identity.py`
-is the comparison: every rf and et lane's fixtures fitted, saved as a groves
-archive, reloaded through `host_model` and diffed against the GPU groves
-predictions bit for bit, then the HIGGS and Covtype sized models.
+engine is watched to fail on association alone.
 
-What this promises is only what has been measured. `tools/forest_host_gate.py
-record` runs on a GPU box and writes the SHA-256 of that box's predictions for
-a saved model and a regenerable fixture; `tools/forest_host_gate.py check`
-runs on the CPU box and exits 0 only when the host predictions hash the same.
-`.github/workflows/forest-host-gate.yml` runs the check on seven hosted CPUs
-against the fixtures under `verification/records/forest_host/`, and those fixtures
-are the record of which recordings exist. A CPU or a vendor
-not in that record is not certified.
+What this promises is only what has been measured. The forest lanes of the core
+verify run on every column against one reference, and on a GPU machine
+`python -m mojolearn verify --cross-check` compares the GPU column with the CPU
+library of the same installation. The earlier recordings of host against GPU
+predictions are kept under `verification/records/forest_host/`.
 
 ### Host threads (lane/infer-speed-trees, 2026-09-17)
 
 The sequential walk fans its rows out to host threads (DEVIATION 2900 in
-`core/forest_host_predict.mojo`, DEVIATION 2901 in `core/gbdt_host_predict.mojo`).
+`ensemble/forest_host_predict.mojo`, DEVIATION 2901 in `gbdt/gbdt_host_predict.mojo`).
 `MOJOLEARN_CPU_THREADS` sets the count; absent or `0` is one thread per
 physical core, `1` is the calling thread and no pool. Each thread owns a
 contiguous row range and every row's arithmetic is the reference loop
