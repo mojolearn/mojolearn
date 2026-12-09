@@ -315,6 +315,15 @@ def msel_scorer_spec_of_handle(handle: Int) raises -> MselScorerSpec:
 # ---------------------------------------------------------------- the resolution
 
 
+def _takes_multioutput(metric: String) -> Bool:
+    """The regression metrics whose scikit-learn function takes `multioutput` (the old door's `reg_mo` list)."""
+    return (metric == "r2_score" or metric == "explained_variance_score" or metric == "mean_squared_error"
+            or metric == "mean_absolute_error" or metric == "root_mean_squared_error"
+            or metric == "mean_squared_log_error" or metric == "root_mean_squared_log_error"
+            or metric == "mean_absolute_percentage_error" or metric == "median_absolute_error"
+            or metric == "d2_absolute_error_score" or metric == "mean_pinball_loss" or metric == "d2_pinball_score")
+
+
 def _owed(spec: MselScorerSpec, what: String) -> Error:
     return Error("NotImplementedError: mojolearn core C API: make_scorer(" + spec.metric + ", " + what + ") is not "
         + "served through the C library yet (owed: the Python search admission's typed reading of that option, "
@@ -447,6 +456,31 @@ def msel_scorer_spec_resolve(spec: MselScorerSpec) raises -> MselScorerResolved:
                 kappa_weights = 2
             else:
                 raise Error("ValueError: Unknown kappa weighting type.")
+        elif key == "multioutput":
+            # lane smoke-rest (smoke 17b5d89640 identity.public-scorer-factories.r2_raw): a regression metric's
+            # multioutput, the search row's `mo` (model_selection/msel_scorer_run.mojo `msel_scorer_row`: lane
+            # mf-score8 runs it; a single output's 'raw_values' is that output's number, several are refused there in
+            # scikit-learn's words), read as the old door read it (838ad63a2e bindings/member_ensemble_boundary_door.mojo
+            # `_metric_row_kwarg` :3504-3527): None the default, the allowed strings ('variance_weighted' only for r2 /
+            # explained variance), custom weights refused. Was refused here as owed. Once per admission
+            if not _takes_multioutput(spec.metric):
+                raise _owed(spec, key + "=...")
+            if v.kind == SCHEMA_VALUE_NONE:
+                continue
+            var variance = spec.metric == "r2_score" or spec.metric == "explained_variance_score"
+            if v.kind == SCHEMA_VALUE_TEXT and v.text == "uniform_average":
+                out.opts.mo = 0
+            elif v.kind == SCHEMA_VALUE_TEXT and v.text == "raw_values":
+                out.opts.mo = 1
+            elif v.kind == SCHEMA_VALUE_TEXT and v.text == "variance_weighted" and variance:
+                out.opts.mo = 2
+            elif v.kind == SCHEMA_VALUE_TEXT:
+                var allowed = (String("('raw_values', 'uniform_average', 'variance_weighted')") if variance
+                               else String("('raw_values', 'uniform_average')"))
+                raise Error("ValueError: Allowed 'multioutput' string values are " + allowed
+                            + ". You provided multioutput=" + schema_repr_text(v.text))
+            else:
+                raise Error("ValueError: Custom weights are useful only in multi-output cases.")
         else:
             raise _owed(spec, key + "=...")
     # each option only on the metric that reads it (the row refuses any other in RuntimeError words)
