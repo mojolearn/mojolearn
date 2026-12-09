@@ -2145,26 +2145,31 @@ static mxArray *ml_result_field(int64_t result, const char *name) {
         return out;
     }
     if (dtype == MOJOLEARN_DTYPE_U8 || dtype == MOJOLEARN_DTYPE_BOOL) {  /* (BOOL: lane doors-data D1, bool labels) */
-        /* (thin3-g2: kept as stored and reordered here: the core's column-major read of a rank > 2 field takes the four
-         * core reals only, result_store `_result_copy_column_major_nd`, not U8 / BOOL) */
-        unsigned char *bytes = (unsigned char *)mxMalloc(count > 0 ? (size_t)count : 1);
-        if (count > 0) rc = ml_result_get(result, name, bytes, count, -1, &rows, &cols, &dtype);
-        if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
+        /* thin4-g2 (thin3-core, thin3-g2 NEEDS 3): the core writes a U8 / BOOL field of any rank in COLUMN-MAJOR order
+         * (result_store `_result_copy_column_major_nd` in its own dtype): a BOOL field straight into the logical array;
+         * a U8 one into its bytes, then each made 0 / 1. (Deleted: the row-major read and ml_reorder here.) */
         mxArray *out = mxCreateLogicalArray(nd, dims);
         mxLogical *dst = mxGetLogicals(out);
+        if (dtype == MOJOLEARN_DTYPE_BOOL) {
+            if (count > 0) rc = ml_result_get(result, name, dst, count, MOJOLEARN_DTYPE_BOOL | MOJOLEARN_LAYOUT_COLUMN_MAJOR,
+                                              &rows, &cols, &dtype);
+            if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
+            return out;
+        }
         unsigned char *col = (unsigned char *)mxMalloc(count > 0 ? (size_t)count : 1);
-        ml_reorder(bytes, col, rank > 1 ? (int)rank : 1, rank > 1 ? shape : &count, 1, 1);
+        if (count > 0) rc = ml_result_get(result, name, col, count, MOJOLEARN_DTYPE_U8 | MOJOLEARN_LAYOUT_COLUMN_MAJOR,
+                                          &rows, &cols, &dtype);
+        if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
         for (int64_t i = 0; i < count; i++) dst[i] = col[i] != 0;
         return out;
     }
     int64_t want = (dtype == MOJOLEARN_DTYPE_F16 || dtype == MOJOLEARN_DTYPE_BF16) ? MOJOLEARN_DTYPE_F32 : dtype;
     mxArray *out = ml_numeric(nd, dims, ml_class(want), mxREAL);
     if (count > 0) {
-        if (ml_direct(want) && (rank <= 2 || (shape[0] > 1 && count / shape[0] > 1))) {
-            /* thin3-g2 (thin2-core row 37): a rank > 2 field written by the core in COLUMN-MAJOR order straight into
-             * the MATLAB array (it was read row-major and reordered here). The core takes that path only when the
-             * first extent and the rest are both above 1 (result_store.mojo `column_major`: rows > 1 and cols > 1), so a
-             * (1, a, b) field is still reordered below: NEEDS FROM CORE (thin3-g2 RESULT) */
+        if (ml_direct(want)) {
+            /* thin3-g2 / thin4-g2 (thin2-core row 37, thin3-core): a field of any rank written by the core in COLUMN-MAJOR
+             * order straight into the MATLAB array (the core reads a rank > 2 field so whatever its first extent:
+             * thin3-g2 NEEDS 3, done). (Deleted: the (1, a, b) reorder here.) */
             rc = ml_result_get(result, name, mxGetData(out), count * (int64_t)ml_elem(want),
                                want | MOJOLEARN_LAYOUT_COLUMN_MAJOR, &rows, &cols, &dtype);
         } else {
