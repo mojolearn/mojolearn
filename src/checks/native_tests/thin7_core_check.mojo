@@ -12,6 +12,8 @@ hand-written runtime into the core, checked on the host column through the core 
   MAPPING container typed by its param p, CNNClassifier.weights' items shaped by weight_shapes_.
   THE MAPPING'S TYPE RULE (core/member_container_result.mojo `container_param_is_int`): an item follows the int-ness of
   its parameter's given value, else of its default.
+  THE MAPPING ANSWER (lane core-audit): one key as an int / float item, a read of no values the empty mapping, more
+  values than keys refused.
 
 Cost: no fit, no device: words read from the schema table and small buffers in memory. The tests are independent
 units, run by TestSuite (each its own case).
@@ -29,7 +31,8 @@ from core.member_schema_types import (
 )
 from core.member_schema_state import MemberSchemaRecord
 from core.member_container_result import container_param_is_int
-from core.result_store import RESULT_LAYOUT_COLUMN_MAJOR
+from core.member_container_result import _mapping  # lane core-audit: the mapping answer itself
+from core.result_store import RESULT_LAYOUT_COLUMN_MAJOR, ResultArray
 
 
 def test_item_rank() raises:
@@ -105,6 +108,52 @@ def test_mapping_type_rule() raises:
     require(p >= 0, "RadiusNeighborsRegressor has a param p")
     require(container_param_is_int(unset, e, String("p")) == (e.params[p].default_value.kind == SCHEMA_VALUE_INT),
             "p not given: the default's int-ness")
+
+
+def _field(fields: List[ResultArray], name: String) -> Int:
+    for i in range(len(fields)):  # small-loop(the fields of one answer)
+        if fields[i].name == name:
+            return i
+    return -1
+
+
+def test_mapping_answer() raises:
+    """Lane core-audit: the "mapping" container itself (`_mapping`, reached by member_container_result for
+    effective_metric_params_): one value under key "p" as an int item when p is an int (int64: the read is float64),
+    a float item when p is a float; a read of NO values is the empty mapping (no item field, the read's class only);
+    more values than keys refused in words, never cut."""
+    var index = schema_find("RadiusNeighborsRegressor")
+    ref e = schema_estimator_ref(index)[]
+    var which = schema_attribute_find(e, "effective_metric_params_")
+    require(which >= 0, "RadiusNeighborsRegressor has effective_metric_params_")
+    var value = List[Float64](length=2, fill=2.0)
+    var one = SchemaAttributeRead(1, 1, MEMBER_F64, Int(value.unsafe_ptr()), 1)
+    var as_int = MemberSchemaRecord()
+    as_int.keys.append(String("p"))
+    as_int.values.append(SchemaValue(SCHEMA_VALUE_INT, 2.0, Int64(2), String("")))
+    var got = _mapping(as_int, e, which, one)
+    var p = _field(got, String("p"))
+    require(p >= 0 and got[p].rank == 0 and got[p].dtype == MEMBER_I64
+            and MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(got[p].data.unsafe_ptr()))[] == 2,
+            "p given as an int: the item p is the int64 2")
+    var as_float = MemberSchemaRecord()
+    as_float.keys.append(String("p"))
+    as_float.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 2.0, String("")))
+    var got_f = _mapping(as_float, e, which, one)
+    var pf = _field(got_f, String("p"))
+    require(pf >= 0 and got_f[pf].dtype == MEMBER_F64, "p given as a float: the item p is a float64")
+    var empty = SchemaAttributeRead(0, 1, MEMBER_F64, Int(value.unsafe_ptr()), 1)
+    var got_e = _mapping(as_int, e, which, empty)
+    require(_field(got_e, String("p")) < 0 and _field(got_e, String("@read_dtype")) >= 0,
+            "a read of no values is not the empty mapping")
+    var two = SchemaAttributeRead(1, 2, MEMBER_F64, Int(value.unsafe_ptr()), 2)
+    var said = String("")
+    try:
+        _ = _mapping(as_int, e, which, two)
+    except error:
+        said = String(error)
+    require(said.find("holds 2 values for 1 keys") >= 0, "two values for one key were not refused: " + said)
+    _ = len(value)  # read through the reads' address above
 
 
 def main() raises:
