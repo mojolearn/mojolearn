@@ -28,11 +28,15 @@ Lane driver-gaps (2026-12-08), the same model and data:
   (5, THE REFUSED KINDS, removed by audit-driver 2026-12-08 with the refusal: the fused block kinds' kernel stores
      are one entry a device context, placed per rank; a two-GPU run checks them, not this CPU check.)
 
-THE CASES RUN ONE AFTER ANOTHER (native-fix3, 2026-12-09; native checks 7ac34d9032 and 5767d8c673: rc 139 in
-List._realloc under Tape._record inside the shard waves, the five cases on the host pool at once). A Sequential state
-does not answer MOJOLEARN_GIL_FREE, so the product's rule is one such call at a time per process: capi/mojolearn_core.h
-THREADS ("a kind WITHOUT it is called under ONE PROCESS-WIDE ADAPTER LOCK"). Five concurrent fits are a use the
-library does not offer, so this check, which tests the plan's words and not concurrency, runs them serially.
+THE CASES RUN ONE AFTER ANOTHER (native-fix3, 2026-12-09; native checks 7ac34d9032 and 5767d8c673: rc 139 in the
+allocator under List._realloc under Tape._record inside the shard waves, the five cases on the host pool at once). The
+likely cause was this check's own: cases 3 and 4 (`_stepped`, `_streamed`) handed m, v and st to the fit by address
+with no later named use, so Mojo could free them before the fit wrote them (AGENTS.md part 6): a write into freed
+heap memory that another case's allocation then trips over; they are named after the calls now (audit native-fix3).
+Serial stays: a Sequential state does not answer MOJOLEARN_GIL_FREE, so the product's rule is one such call at a time
+per process (capi/mojolearn_core.h THREADS: "a kind WITHOUT it is called under ONE PROCESS-WIDE ADAPTER LOCK"; every
+adapter takes that lock, the C entry takes none). This check calls the fit below the C entry and tests the plan's
+words, not concurrency, so it keeps the library's rule; five cases of four rows each cost milliseconds serially.
 
 FAIL-PROOF EDITS (registered fault arms, tools/identity_lanes/native_faults.checks):
 - autograd/sabotage/dist_train_mean_of_means.patch: each shard weighted 1 / S (the mean of the shard means, Andrew's
@@ -168,6 +172,12 @@ def _stepped(shards: Int, mut loss: List[Float32]) raises -> List[Float32]:
     _ = plan.logical_shards
     _ = len(x)
     _ = len(y)
+    # audit native-fix3 A: the step WRITES m, v and st through their addresses; their last named use was the argument
+    # list, so Mojo could free them before the step wrote them (AGENTS.md part 6): a write into freed heap memory, the
+    # likely cause of the crash in the allocator under Tape._record of another case
+    _ = len(m)
+    _ = len(v)
+    _ = len(st)
     return p^
 
 
@@ -252,6 +262,10 @@ def _streamed(root: String, shards: Int) raises -> List[Float32]:
     _ = len(curve)
     _ = len(prev)
     _ = len(at)
+    # audit native-fix3 A: written through their addresses by the source fit (see `_stepped`)
+    _ = len(m)
+    _ = len(v)
+    _ = len(st)
     src.close()
     return p^
 
