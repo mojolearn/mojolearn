@@ -242,14 +242,12 @@ def test_container_forms():
                                                  "item_types": ["int"]}])
     files = render(manifest([estimator(attributes=attrs, methods=[fit(), method("predict"), shape])]))
     schema = files[PKG + "+internal/ml_schema_Est.m"]
-    assert "s.container_names = {'fit_loop_', 'runs_', 'fitters_', 'graph_'};" in schema
-    assert ("struct('container', 'tuple', 'types', {{'int', 'float'}}, 'rows', false, 'keys_from', '', "
-            "'csr_shape', {cell(1, 0)}, 'split_by', '', 'split_minus', 0)") in schema
-    assert "'rows', true" in schema
-    assert "'container', 'dict', 'types', {{'int'}}, 'rows', false, 'keys_from', 'causes_'" in schema
-    assert "'container', 'csr'" in schema and "'csr_shape', {{'rows', 'n_features_in_'}}" in schema
-    assert "'container', struct('container', 'tuple', 'types', {{'int'}}" in schema
-    # a method without a container keeps its struct as before (no 'container' field)
+    # lane adapters-thin (K4): an attribute's container (tuple, rows, csr) is the core's nested RESULT: no spec; a
+    # keyed STATE attribute names its keys attribute (plan `keyed_states`)
+    assert "s.container_names" not in schema and "'csr_shape'" not in schema
+    assert "s.keyed_names = {'fitters_'};" in schema and "s.keyed_from = {'causes_'};" in schema
+    # a method's one output container stays (K3 (c))
+    assert "'container', struct('container', 'tuple', 'types', {{'int'}}, 'rows', false)" in schema
     assert schema.count("'container', struct(") == 1
     f = {"path": "prep.bin_edges", "module": "prep", "name": "bin_edges", "doc": "Edges.",
          "signature": [{"name": "x", "array": True, "keyword_only": False}],
@@ -257,9 +255,9 @@ def test_container_forms():
          "outputs": [{"name": "edges", "kind": "array", "split_by": "n_bins", "split_minus": -1},
                      {"name": "n_bins", "kind": "array"}]}
     text = render(manifest([estimator()], functions=[f]))[PKG + "+prep/bin_edges.m"]
-    assert "'output_names', {{'edges'}}" in text  # the lengths output leaves the answer
-    assert "'container_names', {{'edges'}}, 'container_specs', {{struct('container', 'list'" in text
-    assert "'split_by', 'n_bins', 'split_minus', -1)" in text
+    assert "'output_names', {{'edges'}}" in text  # the core's sizes output is never offered
+    # (K3: the core cuts; the output is read nested, no split spec)
+    assert "'nested_names', {{'edges'}}" in text and "'split_by'" not in text
     assert "%   Outputs, in this order: edges" in text
 
 
@@ -313,8 +311,8 @@ def test_round2_function_output_keys():
     assert "'bool_outputs', {{'packed'}}" in text
     assert "'state_names', {{'estimator'}}, 'state_families', {{'estimator_family'}}" in text
     assert "'handle_names', {{'splitter'}}, 'handle_families', [37], 'handle_given', {{'cv'}}" in text
-    assert "'split_by', 'indices_train_ends', 'split_minus', 0, 'split_ends', 1)" in text
-    assert "'split_by', 'offsets', 'split_minus', 0, 'split_ends', 2)" in text
+    # lane adapters-thin (K3): the cut outputs are read nested (the core cuts; no split marks here)
+    assert "'nested_names', {{'indices_train', 'members'}}" in text and "'split_ends'" not in text
     assert "'output_names', {{'packed', 'estimator', 'splitter', 'indices_train', 'members'}}" in text
 
 
@@ -328,7 +326,7 @@ def test_named_value_param_documented():
 
 def test_runtime_names_cover_the_forms():
     # lane forms-b: Model.m's new helpers are names no generated method or property may take
-    for name in ("apply_plain", "attribute_plain", "contain", "split_outputs", "fold_pairs", "is_fold_pairs",
+    for name in ("apply_plain", "attribute_plain", "contain", "read_result", "formed_value", "digest_tree",
                  "datetimes", "typed_item", "typed_row", "cell_items", "function_forms"):
         assert name in mt.RUNTIME_NAMES
 

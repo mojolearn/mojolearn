@@ -238,46 +238,36 @@ end
 % lane forms-b: the plan's containers (cell rows, rows, a Map, a sparse record, a cut output), explicit folds laid out as
 % THE FOLDS WORDS, a cv of folds through a real function call, a record argument sent as its parts
 function test_forms_b()
-tup = struct('container', 'tuple', 'types', {{'int', 'float'}}, 'rows', false, 'keys_from', '', ...
-             'csr_shape', {cell(1, 0)}, 'split_by', '', 'split_minus', 0);
-v = mojolearn.Model.contain([3; 12.5], tup, []);
+% an OUTPUT's container (lane adapters-thin K3 (c): a method's / function's output container stays the adapter's)
+tup = struct('container', 'tuple', 'types', {{'int', 'float'}}, 'rows', false);
+v = mojolearn.Model.contain([3; 12.5], tup);
 check(iscell(v) && isequal(size(v), [1 2]) && v{1} == 3 && v{2} == 12.5, 'a tuple is a cell row of its items');
 rows = tup;
 rows.rows = true;
-v = mojolearn.Model.contain([1 2; 3 4], rows, []);
+v = mojolearn.Model.contain([1 2; 3 4], rows);
 check(iscell(v) && numel(v) == 2 && isequal(v{2}, {3, 4}), 'rows: a column cell of cell rows');
-v = mojolearn.Model.contain(int64([5 6]), rows, []);
-check(numel(v) == 1 && isequal(v{1}, {int64(5), int64(6)}), 'a flat read of pairs: one row per pair, int64 exact');
-d = tup;
-d.container = 'dict';
-d.types = {'int'};
+d = struct('container', 'dict', 'types', {{'int'}}, 'rows', false);
 m = mojolearn.Model.contain({'a'; 'b'}, d, [2; 7]);
-check(isa(m, 'containers.Map') && strcmp(m(7), 'b'), 'a dict keyed by another attribute''s values');
-c = tup;
-c.container = 'csr';
-c.types = {};
-s = mojolearn.Model.contain({int64([0 1 2]), int64([1 0]), [5 6]}, c, [], {'rows', 3});
-check(issparse(s) && isequal(size(s), [2 3]) && full(s(1, 2)) == 5 && full(s(2, 1)) == 6, 'a CSR record is sparse');
-check(isequal(mojolearn.Model.contain([], tup, []), []), 'None stays []');
-sp = tup;
-sp.container = 'list';
-sp.types = {};
-sp.split_by = 'n';
-sp.split_minus = 1;
-spec = struct('container_names', {{'edges'}}, 'container_specs', {{sp}});
-[names, outs] = mojolearn.Model.split_outputs({'edges', 'n'}, {[1 2 3 4 5], [3 2]}, spec);
-check(isequal(names, {'edges'}) && isequal(outs{1}, {[1; 2]; 3}), 'an output cut by its lengths (less split_minus)');
-% explicit folds: THE FOLDS WORDS, a pair that is not two sides refused in origin/main's words
-% (rows from 1, as MATLAB counts: the gateway sends them with MOJOLEARN_VALUE_BASE1 and the core takes the 1 off)
+check(isa(m, 'containers.Map') && strcmp(m(7), 'b'), 'a keyed state attribute: a Map from the keys read');
+check(isequal(mojolearn.Model.contain([], tup), []), 'None stays []');
+% THE ONE NESTED RESULT READER (lane adapters-thin K1): VALUE the one field; a tuple "0", "1" under a root TUPLE a cell
+% row; rows "<i>.<j>" a cell of cell rows; dotted names nested; CSR a sparse matrix
+check(isequal(mojolearn.Model.read_result({'a'}, {5}, struct('ml_form', [0 0])), 5), 'VALUE: the one field');
+meta = struct('ml_form', [1 1], 'nesting', {{''}}, 'nesting_forms', 2, 'nesting_counts', 2);
+v = mojolearn.Model.read_result({'0', '1'}, {int64(3), 12.5}, meta);
+check(iscell(v) && numel(v) == 2 && v{1} == 3 && v{2} == 12.5, 'a tuple RESULT is a cell row');
+meta = struct('ml_form', [1 1], 'nesting', {{'', '0', '1'}}, 'nesting_forms', [1 2 2], 'nesting_counts', [2 2 2]);
+v = mojolearn.Model.read_result({'0.0', '0.1', '1.0', '1.1'}, {1, 2, 3, 4}, meta);
+check(iscell(v) && numel(v) == 2 && isequal(v{2}, {3, 4}), 'rows of a RESULT: a cell of cell rows');
+v = mojolearn.Model.read_result({'a.b', 'c'}, {1, 2}, struct('ml_form', [1 0]));
+check(isstruct(v) && v.a.b == 1 && v.c == 2, 'dotted names nested');
+s = mojolearn.Model.read_result({'data', 'indices', 'indptr', 'shape'}, {[5 6], int64([1 0]), int64([0 1 2]), ...
+                                int64([2 3])}, struct('ml_form', [5 0]));
+check(issparse(s) && isequal(size(s), [2 3]) && full(s(1, 2)) == 5 && full(s(2, 1)) == 6, 'a CSR RESULT is sparse');
+% explicit folds (lane adapters-thin K7 rows 7, 8): a nested cell like any other, ONE TREE in the gateway (MATLAB's
+% rows from 1 with MOJOLEARN_VALUE_BASE1; the core recognises the folds); core_value leaves the cell as it is
 folds = {{[1 2 3], [4 5]}, {[4 5], [1 2 3]}};
-check(mojolearn.Model.is_fold_pairs(folds), 'a cell of {train, test} cells is explicit folds');
-check(~mojolearn.Model.is_fold_pairs({single([1 2]), single(3)}), 'a cell of arrays is not');
-check(~mojolearn.Model.is_fold_pairs({'a', 'b'}), 'a cell of texts is not');
-w = mojolearn.Model.fold_pairs(folds);
-check(isequal(w, int64([2 3 2 2 3 1 2 3 4 5 4 5 1 2 3])), 'the folds words (rows as given): %s', mat2str(w));
-expect_error(@() mojolearn.Model.fold_pairs({{[0 1]}}), 'each explicit fold must contain exactly train and test');
-core = mojolearn.Model.core_value(folds);
-check(isfield(core, 'ml_fold_pairs'), 'core_value lays explicit folds out');
+check(isequal(mojolearn.Model.core_value(folds), folds), 'core_value leaves explicit folds a cell');
 % a cv of explicit folds through the core (cross_validate, when this library serves it)
 try
     X = fixture_x();
@@ -319,11 +309,12 @@ end
 function test_second_wave()
 t = mojolearn.Model.rich_value({{'w', 1}, {'b', 2}});
 check(isequal(t, {['w' char(31) '1'], ['b' char(31) '2']}), 'a cell of tuples is one text per tuple');
-[whole, structure, items] = mojolearn.Model.digest_parts({[], true, int64(3), 'ab', uint8([0 1]), 1, ...
-                                                         struct('k', int32([1 2]))});
-check(isempty(whole) && strcmp(structure, 'l7;NTi3;s6162;b0001;f3ff0000000000000d1;s6b;a0;') && numel(items) == 1, ...
-      'digest''s structure text: %s', structure);
-check(~isempty(mojolearn.Model.digest_parts([1 2])), 'a numeric array is digested whole');
+[tree, items] = mojolearn.Model.digest_tree({[], true, int64(3), 'ab', uint8([0 1]), 1, struct('k', int32([1 2]))});
+w = tree.ml_tree{1};
+kinds = mod(w(1:2:end), 256);
+% LIST, None, bool, int, str, BYTES (24), float, DICT, its key, its ARRAY (23, item 0)
+check(isequal(kinds, int64([20 4 2 0 3 24 1 22 3 23])) && numel(items) == 1, 'digest''s TREE: %s', mat2str(kinds));
+check(strcmp(tree.ml_tree{3}{6}, '0001'), 'bytes as lower-case hex');
 opt = mojolearn.SGD({single([0.5 -1 0.25])}, 'lr', 0.5);
 opt.step({single([0.25 0.5 -0.5])});
 p = opt.held_params();

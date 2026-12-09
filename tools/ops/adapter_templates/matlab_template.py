@@ -80,8 +80,10 @@ RUNTIME_NAMES = {
     "warn_notices", "fit_method", "call_method", "call_named", "map_output", "attribute_models", "compose",
     "result_object", "param_value", "nested_model",
     # lane forms-b: the container forms, explicit folds, date-time ticks
-    "apply_plain", "attribute_plain", "contain", "cell_items", "typed_row", "typed_item", "split_outputs",
-    "is_fold_pairs", "fold_pairs", "datetimes",
+    "apply_plain", "attribute_plain", "contain", "cell_items", "typed_row", "typed_item", "datetimes",
+    # lane adapters-thin: the one nested RESULT reader and digest's TREE
+    "read_result", "formed_value", "list_or_value", "path_depth", "path_parts", "tree_place", "tree_list",
+    "digest_tree", "digest_tree_node", "tree_put",
     # lane forms-b round 2: exog rows, the series count, a function's flags, states and handles
     "function_forms",
     # handle
@@ -614,9 +616,9 @@ def estimator_file(e):
     if methods:
         lines.append("%   Methods: " + ", ".join(mname for mname, _ in methods))
     for mname, mp in methods:
-        if plan.split_by_attribute(mp):
-            # lane adapter-split-key: the SPLIT rule's words (plan.split_doc), the same in every language
-            lines.append("%%   %s: %s" % (mname, doc_line(plan.split_doc(plan.split_by_attribute(mp)))))
+        if plan.list_form(mp):
+            # lane adapters-thin (K2, THE LIST FORM): the rule's words (plan.split_doc), the same in every language
+            lines.append("%%   %s: %s" % (mname, doc_line(plan.split_doc(plan.list_form(mp)))))
     if e["matlab_attributes"]:
         lines.append("%   Fitted attributes (properties): " + ", ".join(a["matlab_name"]
                                                                    for a in e["matlab_attributes"]))
@@ -686,32 +688,39 @@ def call_form(m):
     return {"names": "names", "result": "result"}.get(m["route"], "")
 
 
-#: lane forms-b round 2 (wiring-core's output "split_ends"): the split_by output holds lengths (0), each item's END
-#: (1, `true`) or CSR offsets, a leading 0 then each end (2, "offsets")
-SPLIT_MARKS = {None: 0, False: 0, True: 1, "offsets": 2}
+#: the containers MATLAB still presents itself: a METHOD's or a FUNCTION's output container (lane adapters-thin K3 (c):
+#: not this wave; an ATTRIBUTE's container is the core's nested RESULT, K4, and a "split_by" cut the core's, K3 (a))
+OUTPUT_CONTAINERS = ("tuple", "list", "dict")
 
 
-def container_spec(cf, split_minus=0, split_ends=None):
-    """Lane forms-b: a plan's container (plan.container_of) as the struct +mojolearn/Model.m `contain` /
-    `split_outputs` read, or "[]" for none: the container word, the item types (cycled), one per row, the attribute
-    whose values key a dict, a CSR record's two shape sources, the output whose lengths cut a flat output (and what each
-    length counts beyond its item: the output's "split_minus"; round 2: 'split_ends' 1 / 2 when that output holds each
-    item's end or CSR offsets, written only then)."""
-    if not cf or cf["container"] == "rows_tuple":
-        return "[]"  # (lane wiring-rows: "rows_tuple" is Python's tuple of row arrays; MATLAB keeps the shaped read)
-    marks = SPLIT_MARKS.get(split_ends, 0)
-    return ("struct('container', %s, 'types', {%s}, 'rows', %s, 'keys_from', %s, 'csr_shape', {%s}, 'split_by', %s, "
-            "'split_minus', %d%s)" % (
-                m_str(cf["container"]), m_cellstr(cf["item_types"]), "true" if cf["rows"] else "false",
-                m_str(cf["keys_from"] or ""), m_cellstr(cf["csr_shape"]), m_str(cf["split_by"] or ""),
-                int(split_minus or 0), (", 'split_ends', %d" % marks) if marks else ""))
+def output_container(o):
+    """The container of a method's or function's output (its manifest keys "container", "item_types",
+    "container_rows"), or None (none stated, a Python-only one, or a cut the core makes: "split_by")."""
+    if "container_form" in o:
+        # (lane adapters-thin: plan.output_container, output_plan["container_form"]: {container, item_types, rows})
+        cf = o["container_form"]
+        return dict(cf) if cf and cf.get("container") in OUTPUT_CONTAINERS else None
+    c = o.get("container")
+    if c not in OUTPUT_CONTAINERS or o.get("split_by"):
+        return None
+    return {"container": c, "item_types": list(o.get("item_types") or []), "rows": bool(o.get("container_rows"))}
+
+
+def container_spec(cf):
+    """An output's container (`output_container`) as the struct +mojolearn/Model.m `contain` reads, or "[]" for none:
+    the container word, the item types (cycled), one per row. (lane adapters-thin: the attribute keys ('keys_from',
+    'csr_shape') and the cut ('split_by', 'split_minus', 'split_ends', SPLIT_MARKS) are gone: the core's.)"""
+    if not cf:
+        return "[]"
+    return "struct('container', %s, 'types', {%s}, 'rows', %s)" % (
+        m_str(cf["container"]), m_cellstr(cf["item_types"]), "true" if cf["rows"] else "false")
 
 
 def method_container(m):
     """The container of a method's ONE output (Session.shape, learning_rates), or None: `apply` puts it there."""
     outs = m["outputs"]
-    if len(outs) == 1 and outs[0]["container_form"] and not outs[0]["container_form"]["split_by"]:
-        return outs[0]["container_form"]
+    if len(outs) == 1:
+        return output_container(outs[0])
     return None
 
 
@@ -738,18 +747,15 @@ def method_info(m):
         # lane forms-c (plan `x_table`, TABLE_FORM): the method's X may be a MATLAB table (Model.method_args /
         # call_rich lay it out with table_in; the gateway passes THE TABLE X); written only then
         container += ", 'x_table', true"
-    sb = plan.split_by_attribute(m)
-    if sb:
-        # lane adapter-split-key (plan.py SPLIT rule, one for every adapter): one matrix for one output, else a cell of
-        # one matrix per output, the counts the named attribute's values read from the core (Model.split_outputs);
-        # written only then
-        container += ", 'split_by', %s" % m_str(sb)
+    # (lane adapters-thin K2: no 'split_by': THE LIST FORM is the core's (Model.apply_plain reads the list nested); K6:
+    # no 'nested': a nested_result RESULT arrives with dotted names. "iterated" (LeavePOut.split over split_window):
+    # MATLAB has no lazy iterator idiom, so the method keeps its whole answer)
     return ("struct('call', %s, 'outputs', {%s}, 'param_names', {%s}, 'param_types', {%s}, 'positional', {%s}, "
-            "'result_object', {%s}, 'nested', %s, 'rich', {%s}, 'sparse_out', %s, 'rich_kw', {%s}, "
+            "'result_object', {%s}, 'rich', {%s}, 'sparse_out', %s, 'rich_kw', {%s}, "
             "'array_kw', {%s}%s)" % (
                 m_str(call_form(m)), m_cellstr(outs if len(outs) > 1 else []), m_cellstr([n for n, _ in types]),
                 m_cellstr([t for _, t in types]), m_cellstr(positional), m_cellstr(ro_attrs),
-                "true" if m["nested_result"] == "__" else "false", rich_info(m),
+                rich_info(m),
                 # lane wire-gen2 (C60 "output" "same" / "csr"): a sparse X answered sparse (Model.sparse_answer)
                 "true" if m["sparse_output"] in ("same", "csr") else "false",
                 # lane wire-gen2 (lack-a2 W10): the rich form of a fit given keyword arrays, and their names
@@ -852,13 +858,13 @@ def schema_file(e, fname=None):
             ("{%s}" % "; ".join("%s, %s" % (m_str(k), m_str(v)) for k, v in fields)) if fields else "cell(0, 2)",
             ("{%s}" % "; ".join("%s, %s" % (m_str(k), m_str(v)) for k, v in cparams)) if cparams else "cell(0, 2)"))
     lines.append("s.compose_specs = {%s};" % ", ".join(specs))
-    # lane forms-b (plan.container_of, attribute plan "container_form"): the attributes Model.attribute puts into the
-    # plan's container (a cell row, a column cell of rows, a containers.Map, a sparse matrix), written only where there
-    # are any
-    contained = [a for a in attrs if a["container_form"]]
-    if contained:
-        lines += ["s.container_names = %s;" % m_cellstr([a["name"] for a in contained]),
-                  "s.container_specs = {%s};" % ", ".join(container_spec(a["container_form"]) for a in contained)]
+    # lane adapters-thin (K4): a container attribute (tuple / list / csr, rows included) is the core's nested RESULT,
+    # read by Model.attribute_plain's one nested reader: no spec here. The one container MATLAB still builds: a STATE
+    # attribute keyed by another (plan `keyed_states`: SurvivalX fitters_ by causes_), a containers.Map of the two reads
+    keyed = [a for a in attrs if a["keyed_states"]]
+    if keyed:
+        lines += ["s.keyed_names = %s;" % m_cellstr([a["name"] for a in keyed]),
+                  "s.keyed_from = %s;" % m_cellstr([a["keyed_states"] for a in keyed])]
     # lane adapt2: the construction's held arrays (plan `held`: param, delivering method, its variadic array), a value
     # delivered as named arrays (plan `dict_delivered`), the attributes answered without a plain read (plan `answer`:
     # the class's constant, the construction value; a hidden method's JSON document)
@@ -931,14 +937,18 @@ def function_spec(f):
         # adapters4 (wire6 W6-6): {output; input} pairs, the output allocated as double when its input is double
         by_key += ", 'follows', {{%s}}" % "; ".join(
             ", ".join(m_str(x) for x in row) for row in ([o for o, _ in f["follows"]], [i for _, i in f["follows"]]))
-    contained = [o for o in f["outputs"] if o["container_form"]]
+    contained = [o for o in f["outputs"] if output_container(o)]
     if contained:
-        # lane forms-b (plan.container_of): the outputs Model.split_outputs puts into a cell row, or cuts by their
-        # lengths output into a column cell (that lengths output then leaves the answer)
+        # lane forms-b: the outputs Model.function_containers puts into a cell row (K3 (c): a function output's
+        # container stays the adapter's this wave)
         by_key += ", 'container_names', {%s}, 'container_specs', {{%s}}" % (
             m_cellstr([o["name"] for o in contained]),
-            ", ".join(container_spec(o["container_form"], o.get("split_minus"), o.get("split_ends"))
-                      for o in contained))
+            ", ".join(container_spec(output_container(o)) for o in contained))
+    nested = [o["name"] for o in f["outputs"] if o["nested"]]
+    if nested:
+        # lane adapters-thin (K3, plan output "nested"): the outputs the core answers nested in the RESULT (a cut, a
+        # list's items), read by name with the one nested reader (Model.call_function_all); nothing is cut here
+        by_key += ", 'nested_names', {%s}" % m_cellstr(nested)
     if f["bool_outputs"]:
         # lane forms-b round 2 (plan "bool_outputs"): scalar I64 flags answered as MATLAB's logical
         by_key += ", 'bool_outputs', {%s}" % m_cellstr(f["bool_outputs"])
@@ -973,10 +983,9 @@ def function_spec(f):
 
 
 def visible_outputs(f):
-    """A function's outputs in the order MATLAB returns them: a lengths output that cuts another (plan.container_of
-    "split_by") leaves the answer (lane forms-b: its output is the cut list)."""
-    cut = {o["container_form"]["split_by"] for o in f["outputs"]
-           if o["container_form"] and o["container_form"]["split_by"]}
+    """A function's outputs in the order MATLAB returns them: the core's sizes outputs (plan "sizes_outputs": the core
+    cuts by them and leaves them out of the RESULT) are never offered."""
+    cut = set(f["sizes_outputs"])
     # (round 2: a "state_family" output's families output leaves the answer too: the models carry their class)
     cut |= {o["state_family"] for o in f["outputs"] if o.get("state_family")}
     return [o["name"] for o in f["outputs"] if o["name"] not in cut]
@@ -996,7 +1005,7 @@ def qualified_note(x):
 
 
 #: the names a function file of a filled argument takes itself (function_file): the argument never meets one
-FILLED_LOCALS = ("varargout", "varargin", "nargout", "spec", "whole", "structure", "items")
+FILLED_LOCALS = ("varargout", "varargin", "nargout", "spec", "tree", "items")
 
 
 def filled_argument(src):
@@ -1031,22 +1040,23 @@ def function_file(f):
               "if isempty(spec)",
               "    spec = %s;" % function_spec(f),
               "end"]
-    # (adapters4, difference 5: the one filled reading of every language, plan "filled_all")
-    filled = f["filled_all"]
-    if filled and len(filled[1]) == 1 and len(filled[2]) == 1:
-        # lane adapt2 (misc-b2 W-DIGEST, plan `filled`): the one public argument of any MATLAB value, filled by the one
-        # encoder (Model.digest_parts): a numeric array as itself, any other value as its structure text and the
-        # arrays inside it
-        src, farrays, fparams = filled
+    # lane adapters-thin (K5, plan "tree_filled": digest(value)): the one public argument of any MATLAB value: a
+    # numeric array as itself, any other value as ONE TREE under the structure param (Model.digest_tree: the tree
+    # packer with the leaf kinds), its arrays the items list; the core writes the structure text. (Deleted:
+    # Model.digest_parts / digest_node, the structure encoder.)
+    filled = f["tree_filled"]
+    if filled and filled[0] and filled[2]:
+        src, structure, items = filled
         arg = filled_argument(src)
         lines[0] = "function varargout = %s(%s, varargin)" % (name, arg)
-        lines += ["[whole, structure, items] = mojolearn.Model.digest_parts(%s);" % arg,
-                  "if ~isempty(whole)",
-                  "    [varargout{1:max(nargout, 1)}] = mojolearn.Model.call_function(%s, spec, %s, whole, "
-                  "varargin{:});" % (m_str(f["path"]), m_str(src)),
+        lines += ["if (isa(%s, 'single') || isa(%s, 'double') || isa(%s, 'int32') || isa(%s, 'int64')) && "
+                  "~isscalar(%s) && ~isempty(%s)" % (arg, arg, arg, arg, arg, arg),
+                  "    [varargout{1:max(nargout, 1)}] = mojolearn.Model.call_function(%s, spec, %s, %s, "
+                  "varargin{:});" % (m_str(f["path"]), m_str(src), arg),
                   "else",
+                  "    [tree, items] = mojolearn.Model.digest_tree(%s);" % arg,
                   "    [varargout{1:max(nargout, 1)}] = mojolearn.Model.call_function(%s, spec, %s, items, %s, "
-                  "structure, varargin{:});" % (m_str(f["path"]), m_str(farrays[0]), m_str(fparams[0])),
+                  "tree, varargin{:});" % (m_str(f["path"]), m_str(items), m_str(structure)),
                   "end", "end"]
         return "\n".join(lines) + "\n"
     lines += ["[varargout{1:max(nargout, 1)}] = mojolearn.Model.call_function(%s, spec, varargin{:});" % m_str(
@@ -1553,8 +1563,8 @@ def identifiers(plans):
                 yield ("file:" + function_dir(parts[:k]), "module", "module:" + ".".join(core[:k + 1]), p)
             yield ("file:" + x["matlab_dir"], kind, x[key], x["matlab_name"])
     for f in functions:
-        filled = f["filled_all"]
-        if filled and len(filled[1]) == 1 and len(filled[2]) == 1:
+        filled = f["tree_filled"]
+        if filled and filled[0] and filled[2]:
             scope = "fn:" + f["path"]
             yield (scope, "param", filled[0], filled_argument(filled[0]))
             for local in FILLED_LOCALS:
