@@ -16,7 +16,7 @@ door released it before the split.
 from std.math import sqrt
 from std.memory import unsafe_memcpy
 from core.entry_table import EntryRef
-from core.xcnn_entry_table import (
+from x_cnn.xcnn_entry_table import (
     XC_CSR_BUILD, XC_PERM_GATHER, XC_VALS_T, XC_GEMM, XC_SPMM, XC_ADD, XC_LINEAR_FORWARD,
     XC_RELU_FORWARD, XC_RES_FREE, XC_CSR_UPLOAD, XC_RES_DOWNLOAD, XC_GCN_LOOPS, XC_GCN_NORM, XC_GCN_NORM_M,
     XC_GEMM_M, XC_SPMM_M, XC_MAP2_M, XC_GRAPH_OP, XC_GRAPH_OP_M, XC_LINEAR_FORWARD_M, XC_LINEAR_BACKWARD,

@@ -66,7 +66,7 @@ from core.host_bytes_equal import host_bytes_equal
 from core.hotpath_impl_rows import uniform_init_f32, normal_init_f32
 from core.hotpath_impl import cast_elements
 from training.training_embedding_inputs import embedding_cast_refusal
-from core.xcnn_entry_table import XC_RES_ALLOC, XC_RES_FREE
+from x_cnn.xcnn_entry_table import XC_RES_ALLOC, XC_RES_FREE
 from sequence.xseq_native_common_run import xseq_stream_child_seed
 from sequence.neural_model_dispatch import (
     SEQ_MOE_FORWARD, SEQ_MOE_BACKWARD, SEQ_MOE_WEIGHTS_PUT, SEQ_MOE_WEIGHTS_FREE,
