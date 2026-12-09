@@ -28,7 +28,7 @@ from pharmadev.pharmadev_host import pharmadev_host_v1
 from pharmadev.pharmadev_device import pharmadev_device_v1
 # mcrisk (core/mcrisk_fn_entry.mojo; the family tables mcrisk/host.mojo and mcrisk/device.mojo, the door's
 # `mcrisk_native_api_v1`)
-from core.mcrisk_fn_entry import mcrisk_fn_entry_v1, MCRISK_FN_ABI, MCRISK_FN_OPERATION_COUNT
+from mcrisk.mcrisk_fn_entry import mcrisk_fn_entry_v1, MCRISK_FN_ABI, MCRISK_FN_OPERATION_COUNT
 from mcrisk.host import mcrisk_host_v1
 from mcrisk.device import mcrisk_device_v1
 # optimize (core/optimize_fn_entry.mojo; the family tables optimize/host/native.mojo and optimize/native.mojo)
