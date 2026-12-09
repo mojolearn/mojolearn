@@ -9,7 +9,7 @@ the same shape and the same weights, on one GPU.
         --dm 1024 --heads 16 --kv 4 --window 2048 --seq 4096 --batch 4 \\
         --log /tmp/window_timing.log
 
-Ours is the Python surface (`mojolearn.TransformerBlock`): `forward` is
+Ours is the Python adapter (`mojolearn_capi.TransformerBlock`, the C library): `forward` is
 one block call from a zero cache; `backward` recomputes that forward and
 runs the lane's backward, so its time IS forward+backward. Both include
 the host copies the surface makes. The torch arm is autograd over an
@@ -61,7 +61,8 @@ def median_ms(fn, rounds, sync):
 
 
 def ours(args, w, x, dy, log):
-    from mojolearn import TransformerBlock
+    # the shipped adapter over the core's C library (python_capi; installed as `mojolearn`)
+    from mojolearn_capi import TransformerBlock
 
     blk = TransformerBlock(w, n_heads=args.heads, n_kv_heads=args.kv,
                            window=args.window, numeric_mode="identical")
