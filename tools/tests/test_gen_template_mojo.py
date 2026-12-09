@@ -429,3 +429,55 @@ def test_compact_form_writes_the_common_methods_once(monkeypatch):
     assert text.count("    def core_member(ref self) -> ref [self] Member:") == 3  # the trait's and two structs'
     assert '        return String("T")' in text and '        return String("U")' not in text
     assert "        return Self(wrapped=Member.load_as(bytes, Self.class_name()))" in text
+
+
+def test_held_arrays_are_one_construction_call():
+    # lane mojo-over-c: a construction's held arrays go in the one call (Member.with_block, the C entry
+    # mojolearn_estimator_new_with_block): the core delivers them; no construct_block after the construction
+    e = {"name": "Opt", "doc": "An optimizer.", "family": "NN_OPTIM", "construct_fit": None,
+         "params": [{"name": "params", "keyword_only": False}], "held": [{"param": "params", "method": "bind_params"}],
+         "dict_delivered": []}
+    text = "\n".join(mojo_template.init_text(e))
+    assert ('        self.member = Member.with_block(String("Opt"), keys^, values^, params, List[String](), True, '
+            'MemberMatrix())') in text
+    assert "construct_block" not in text and 'self.member = Member(String("Opt")' not in text
+
+
+def test_delivered_arrays_are_one_construction_call_when_given():
+    # lane mojo-over-c: a dict param's named arrays, when given, go in the one call; else the plain construction
+    e = {"name": "LM", "doc": "A model.", "family": "NN_SEQUENTIAL", "construct_fit": None,
+         "params": [{"name": "parameters", "keyword_only": False}], "held": [],
+         "dict_delivered": [{"param": "parameters", "method": "load_registry"}]}
+    text = "\n".join(mojo_template.init_text(e))
+    assert "        if parameters_keys and parameters_arrays:" in text
+    assert ('            self.member = Member.with_block(String("LM"), keys^, values^, parameters_arrays.value(), '
+            'parameters_keys.value(), False, MemberMatrix())') in text
+    assert '            self.member = Member(String("LM"), keys^, values^)' in text
+    assert "construct_block" not in text
+
+
+def test_several_state_outputs_pass_their_count():
+    # lane mojo-over-c: the entry appends each state output last to the call's RESULT as (family, handle); the
+    # generated call names how many (Member._admit reads them from there)
+    states = [{"name": "body", "kind": "state", "kind_name": "Program"},
+              {"name": "otherwise", "kind": "state", "kind_name": "Program"}]
+    load = method("load_control", "PREDICT", "result", inputs=[], call="admit", query=7, positional=[],
+                  output={"form": "result", "dtype": None, "shape": None, "role": "values"}, outputs=states)
+    text = render(manifest([estimator(methods=[method(), load])]))[OUT]
+    assert ("        return self.member.call_admit_states(MEMBER_OP_PREDICT, 7, keys, values, arrays_, flags_, 2, "
+            "words_, states_)") in text
+    assert "states_[2j + 1] (their member families)" in text
+
+
+def test_verify_goes_through_the_c_entries():
+    # lane mojo-over-c: the generated verify calls mojolearn_verify_run / _coverage and reads the report's RESULT
+    # through mojo_api/capi_pack.mojo; it imports no core module
+    verify = {"tamper": 1, "outcomes": {"matched": 0, "differs": 1}, "kinds": {"estimator": 0, "function": 1},
+              "report": [("lane", "text"), ("kind", "int"), ("outcome", "int")],
+              "coverage": [("name", "text"), ("lane", "int")]}
+    text = mojo_template.verify_text(verify)
+    assert "from capi.mojolearn_core_capi import mojolearn_core_abi_version, mojolearn_verify_run" in text
+    assert "    capi_check(mojolearn_verify_run(VERIFY_ALL, VERIFY_TAMPER if tamper else 0, " in text
+    assert "    capi_check(mojolearn_verify_coverage(Int(made.unsafe_ptr())))" in text
+    assert "result_free(handle)" in text
+    assert "from core." not in text and "verify_run_report" not in text and "process_setup" not in text

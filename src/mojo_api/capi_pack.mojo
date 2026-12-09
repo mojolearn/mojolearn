@@ -1,0 +1,586 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE MOJO ADAPTER'S ONE PACKER OVER THE C ENTRIES (lane mojo-over-c, 2026-12-09; AGENTS.md part 2 "The core is Mojo
+only": every language is an adapter over the C interface). The Mojo API calls the C root's entry functions
+(capi/mojolearn_core_capi.mojo, the functions capi/mojolearn_core.h exports) IN PROCESS, as Mojo functions: a Mojo
+program is compiled with the core, so it needs no dlopen for its own column, and every call takes the same path a C,
+Python, R, Julia, Rust, Go, C++, Lean or MATLAB caller takes: the entry's argument checks and refusal words, the
+process lock the core takes at its entries (core/process_lock.mojo), and the CPU column's forward of a GPU build
+(core/column_forward.mojo: device='cpu' asked of a GPU binary is served by the CPU library beside it; every later
+call of that state is forwarded by its state's library word).
+
+This file is the one place the Mojo API's values become the C words:
+
+  named values   `CNamed`: a construction's, a fit's, a call's or a function's keys and `SchemaValue`s as the eight C
+                 arrays (keys, kinds, numbers, integers, texts, tuples, handles) the entries decode (capi `_c_named_into`):
+                 every kind the Mojo API makes (named_* in mojo_api/member.mojo) has its one C form below. Elements the
+                 value owns (a NUMBERS / ARRAY / DICT's doubles, an INTEGERS' int64 words, a list's handles, a TREE's
+                 node words) are passed BY ADDRESS, never copied; only texts are laid out (each needs its NUL).
+  array block    `CArrays`: views (MemberMatrix) as the pointers, ranks, shape addresses and dtype words of an array
+                 block (mojolearn_member_call_named, mojolearn_estimator_new_with_block), the caller's names NUL-ended.
+  refusal        `capi_check(rc)`: a refused entry (return 1 or 2) raises the calling thread's last error text whole
+                 (mojolearn_core_last_error): the core's words, class word first.
+  RESULT         `result_*`: a RESULT handle's fields read by name (mojolearn_result_get / _shape / _count / _name /
+                 _notice), freed once by its owner (mojolearn_result_free).
+
+LIFETIME: every address a `CNamed` / `CArrays` holds points into the caller's values or into the struct's own buffers;
+both must stay alive and unchanged until the entry returns (the callers name them again after the call: AGENTS.md
+part 6). Nothing here is kept past a call except what the C rules keep (a LENT value: the state's pins).
+
+CARE: built once per call that has named values (a few values, once per construction, fit or method call); a call
+without them (predict, transform, score: mojolearn_member_call) builds nothing here. No loop over data values.
+"""
+from std.memory import unsafe_memcpy
+from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I64
+from core.member_schema_types import (
+    SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
+    SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST,
+    SCHEMA_VALUE_DATETIMES, SCHEMA_VALUE_CALLABLE, SCHEMA_VALUE_BYTES, SCHEMA_INTEGERS_BOOLS,
+)
+from core.member_param_tree import SCHEMA_VALUE_TREE
+from core.admission_array import ADMIT_STRIDED_WORDS
+from capi.capi_abi import (
+    CAPI_OK, CAPI_NOTICED, CAPI_VALUE_INTEGERS, CAPI_VALUE_TEXTS, CAPI_VALUE_LENT, CAPI_VALUE_STRIDED, CAPI_VALUE_BOOLS,
+)
+from capi.mojolearn_core_capi import (
+    mojolearn_core_last_error, mojolearn_result_get, mojolearn_result_shape, mojolearn_result_count,
+    mojolearn_result_name, mojolearn_result_notice, mojolearn_result_free,
+)
+
+#: capi/mojolearn_core.h MOJOLEARN_DTYPE_TEXT (a RESULT field of NUL-ended UTF-8 values)
+comptime CAPI_DTYPE_TEXT = 5
+#: capi/mojolearn_core.h MOJOLEARN_DTYPE_NONE (an attribute whose value is Python's None)
+comptime CAPI_DTYPE_NONE_WORD = 14
+#: capi/mojolearn_core.h MOJOLEARN_COLS_ZERO_WIDTH (an (n, 0) field: no column, nothing to copy)
+comptime CAPI_COLS_ZERO_WIDTH = -2
+#: capi/mojolearn_core.h MOJOLEARN_DEVICE_DEFAULT (the loaded column's device; core/device_route.mojo DEVICE_INSTALL)
+comptime CAPI_DEVICE_DEFAULT = 2
+#: capi/mojolearn_core.h MOJOLEARN_X_STEPS_SHIFT (X's step count in a call's flags)
+comptime CAPI_STEPS_SHIFT = 16
+
+
+# ---- the refusal
+
+
+def capi_error() -> Error:
+    """The calling thread's last refusal text, whole (mojolearn_core_last_error: its length, then its bytes). Read only
+    after an entry refused: never on a call's success path."""
+    var n = mojolearn_core_last_error(0, 0)
+    if n <= 0:
+        return Error("RuntimeError: mojolearn Mojo API: the core refused the call and left no text")
+    var buf = List[UInt8](length=n + 1, fill=0)
+    _ = mojolearn_core_last_error(Int(buf.unsafe_ptr()), n + 1)
+    var text = String(StringSlice(unsafe_from_utf8=Span(buf)[:n]))
+    _ = len(buf)  # read through its address above (AGENTS.md part 6)
+    return Error(text^)
+
+
+@always_inline
+def capi_check(rc: Int) raises:
+    """An entry's return word: 0 (or MOJOLEARN_NOTICED 3, a success that left a warning) passes; any other raises the
+    core's text (`capi_error`). One compare per call."""
+    if rc != CAPI_OK and rc != CAPI_NOTICED:
+        raise capi_error()
+
+
+# ---- texts
+
+
+def c_text(text: String) -> List[UInt8]:
+    """`text`'s UTF-8 bytes and a NUL: a `const char *` for one call (its address: `Int(t.unsafe_ptr())`). One small
+    copy per name passed (a class, attribute, key or field name: once per call that names one)."""
+    var view = text.as_bytes()
+    var n = len(view)
+    var out = List[UInt8](length=n + 1, fill=0)
+    if n > 0:
+        unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(out.unsafe_ptr())),
+                      src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(view.unsafe_ptr())), count=n)
+    return out^
+
+
+def text_of(bytes: List[UInt8], n: Int) -> String:
+    """The first `n` bytes of `bytes` as a String (a text an entry wrote by the text buffer protocol)."""
+    if n <= 0:
+        return String("")
+    return String(StringSlice(unsafe_from_utf8=Span(bytes)[:n]))
+
+
+def split_units(text: String, sep: Int) -> List[String]:
+    """`text` split at the byte `sep` (31 the unit separator: get_params' keys, a list's names); "" answers none."""
+    var out = List[String]()
+    if text.byte_length() == 0:
+        return out^
+    var parts = text.split(chr(sep))
+    for k in range(len(parts)):  # small-loop(the items of one text: a few)
+        out.append(String(parts[k]))
+    return out^
+
+
+@always_inline
+def _address(values: List[Float64]) -> Int:
+    return Int(values.unsafe_ptr()) if len(values) > 0 else 0
+
+
+@always_inline
+def _address(values: List[Int64]) -> Int:
+    return Int(values.unsafe_ptr()) if len(values) > 0 else 0
+
+
+# ---- named values: the eight C arrays of capi `_c_named_into`
+
+
+struct CNamed(Movable):
+    """The n named values of one call in the C form (capi/mojolearn_core.h "NAMED VALUES"; the entries' decoder,
+    capi/mojolearn_core_capi.mojo `_c_named_into`): `keys` NUL-ended in one buffer, `kinds` / `numbers` / `integers`
+    one word each, and `texts` / `tuples` / `handles` one address each (0: not read). `takes_handles` says a value
+    needs an entry that takes `handles` (an ESTIMATOR / ESTIMATOR_LIST, a TREE, BYTES): the fit entry refuses them in
+    words. Addresses point into the caller's values (alive for the call) or into this value's own text buffers."""
+
+    var n: Int
+    var keys: CKeys
+    # the six arrays in ONE buffer of 8-byte words, sized once (a call with no values allocates nothing): [kinds n |
+    # numbers n (float64 words) | integers n | texts n | tuples n | handles n]
+    var words: List[Int64]
+    var text_store: List[List[UInt8]]
+    var word_store: List[List[Int64]]
+    var takes_handles: Bool
+
+    def __init__(out self, keys: List[String]):
+        self.n = len(keys)
+        self.keys = CKeys(keys)
+        self.words = List[Int64]()
+        if self.n > 0:
+            self.words = List[Int64](length=6 * self.n, fill=Int64(0))
+        self.text_store = List[List[UInt8]]()
+        self.word_store = List[List[Int64]]()
+        self.takes_handles = False
+
+    @always_inline
+    def _at(self, part: Int) -> Int:
+        """The address of array `part` (0 kinds .. 5 handles); 0 for a call with no values."""
+        return Int(self.words.unsafe_ptr()) + 8 * self.n * part if self.n > 0 else 0
+
+    @always_inline
+    def keys_at(self) -> Int:
+        return self.keys.keys_at()
+
+    @always_inline
+    def kinds_at(self) -> Int:
+        return self._at(0)
+
+    @always_inline
+    def numbers_at(self) -> Int:
+        return self._at(1)
+
+    @always_inline
+    def integers_at(self) -> Int:
+        return self._at(2)
+
+    @always_inline
+    def texts_at(self) -> Int:
+        return self._at(3)
+
+    @always_inline
+    def tuples_at(self) -> Int:
+        return self._at(4)
+
+    @always_inline
+    def handles_at(self) -> Int:
+        return self._at(5)
+
+    def _keep_bytes(mut self, var bytes: List[UInt8]) -> Int:
+        """Keep `bytes` for the call; its address (moving a List moves its pointer, never its elements)."""
+        var at = Int(bytes.unsafe_ptr())
+        self.text_store.append(bytes^)
+        return at
+
+    def _text(mut self, text: String) -> Int:
+        """One NUL-ended text (a TEXT value, a CALLABLE's repr, a DICT's or a list's joined names)."""
+        return self._keep_bytes(c_text(text))
+
+    def _texts(mut self, items: List[String], nul: Bool) -> Int:
+        """Items back to back, each followed by a NUL (`nul`: a TEXTS value, a TREE's node texts) or not (BYTES, read
+        by their lengths), in one buffer sized once."""
+        var total = 0
+        for k in range(len(items)):  # small-loop(the items of one value, once per call)
+            total += items[k].byte_length() + (1 if nul else 0)
+        var bytes = List[UInt8](length=max(total, 1), fill=0)
+        var base = Int(bytes.unsafe_ptr())
+        var at = 0
+        for k in range(len(items)):  # small-loop(the items of one value): one copy of each item's bytes
+            var view = items[k].as_bytes()
+            var m = len(view)
+            if m > 0:
+                unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=base + at),
+                              src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(view.unsafe_ptr())),
+                              count=m)
+            at += m + (1 if nul else 0)
+        return self._keep_bytes(bytes^)
+
+    def _words(mut self, var words: List[Int64]) -> Int:
+        var at = Int(words.unsafe_ptr()) if len(words) > 0 else 0
+        self.word_store.append(words^)
+        return at
+
+    def _strided_f32(mut self, data: Int, count: Int, cols: Int) -> Int:
+        """A `mojolearn_strided` descriptor (22 int64 words) of the caller's dense float32 memory: a LENT float32 value
+        (`lend_f32`, an NN block's in-place state), which the construction takes as a view (capi `_lent_f32`)."""
+        var d = List[Int64](length=ADMIT_STRIDED_WORDS, fill=Int64(0))
+        d[0] = Int64(data)
+        d[1] = Int64(MEMBER_F32)
+        if cols > 0:
+            d[2] = 2
+            d[6] = Int64(count // cols)
+            d[7] = Int64(cols)
+            d[14] = Int64(4 * cols)
+            d[15] = 4
+        else:
+            d[2] = 1
+            d[6] = Int64(count)
+            d[14] = 4
+        return self._words(d^)
+
+    def add(mut self, i: Int, v: SchemaValue):
+        """Value `v` in its C form as value `i` (capi `_c_named_into`, kind by kind). Never copies a value's
+        elements."""
+        var kind = v.kind
+        var number = v.number
+        var integer = Int64(0)
+        var text = 0
+        var tuple_at = 0
+        var handle = 0
+        if kind == SCHEMA_VALUE_INT or kind == SCHEMA_VALUE_BOOL:
+            integer = v.integer  # the exact int64 (ABI 5: integers stay integers)
+        elif kind == SCHEMA_VALUE_TEXT:
+            if len(v.texts) > 0:
+                kind = CAPI_VALUE_TEXTS  # a list of texts: its items NUL-ended back to back
+                integer = Int64(len(v.texts))
+                text = self._texts(v.texts, True)
+            else:
+                text = self._text(v.text)
+        elif kind == SCHEMA_VALUE_NUMBERS:
+            if len(v.exact) > 0:
+                kind = CAPI_VALUE_INTEGERS  # exact int64 elements (a vector: numbers 0 columns); tensor ids too
+                number = 0.0
+                integer = Int64(len(v.exact))
+                tuple_at = _address(v.exact)
+            else:
+                integer = Int64(len(v.numbers))
+                tuple_at = _address(v.numbers)
+        elif kind == SCHEMA_VALUE_ARRAY:
+            number = Float64(v.cols)
+            if v.lent_data != 0:
+                integer = Int64(v.lent_count)
+                if v.lent_dtype == MEMBER_F32:
+                    # a LENT float32 value described (capi ABI 15, PW-4): a view where the core lends, else copied
+                    kind = SCHEMA_VALUE_ARRAY | CAPI_VALUE_LENT | CAPI_VALUE_STRIDED
+                    tuple_at = self._strided_f32(v.lent_data, v.lent_count, v.cols)
+                else:
+                    kind = SCHEMA_VALUE_ARRAY | CAPI_VALUE_LENT
+                    tuple_at = v.lent_data
+            elif len(v.exact) > 0:
+                kind = CAPI_VALUE_INTEGERS  # exact int64 elements in `cols` columns
+                if v.integer == Int64(SCHEMA_INTEGERS_BOOLS):
+                    kind |= CAPI_VALUE_BOOLS  # a boolean mask's 0 / 1 (named_bools)
+                integer = Int64(len(v.exact))
+                tuple_at = _address(v.exact)
+            else:
+                integer = Int64(len(v.numbers))
+                tuple_at = _address(v.numbers)
+        elif kind == SCHEMA_VALUE_DICT:
+            tuple_at = _address(v.numbers)
+            if len(v.keys) > 0:
+                integer = Int64(len(v.keys))
+                var joined = String("")
+                for k in range(len(v.keys)):  # small-loop(the keys of one dict value)
+                    if k > 0:
+                        joined += chr(31)
+                    joined += v.keys[k]
+                if len(v.texts) > 0:
+                    joined += chr(30)  # the value texts after the record separator (capi: a DICT with TEXT values)
+                    for k in range(len(v.texts)):  # small-loop(the values of one dict value)
+                        if k > 0:
+                            joined += chr(31)
+                        joined += v.texts[k]
+                text = self._text(joined)
+            else:
+                integer = Int64(len(v.numbers) // 2)  # numeric keys: n keys then n values
+        elif kind == SCHEMA_VALUE_ESTIMATOR:
+            integer = v.handles[0] if len(v.handles) > 0 else v.integer
+            self.takes_handles = True
+        elif kind == SCHEMA_VALUE_ESTIMATOR_LIST:
+            integer = Int64(len(v.handles))
+            handle = _address(v.handles)
+            if len(v.keys) > 0:
+                var names = String("")
+                for k in range(len(v.keys)):  # small-loop(the names of one list value)
+                    if k > 0:
+                        names += chr(31)
+                    names += v.keys[k]
+                text = self._text(names)
+            self.takes_handles = True
+        elif kind == SCHEMA_VALUE_DATETIMES:
+            number = Float64(v.cols)
+            if len(v.exact) > 0:
+                integer = Int64(len(v.exact))
+                tuple_at = _address(v.exact)
+            else:
+                var words = List[Int64](capacity=len(v.numbers))
+                for k in range(len(v.numbers)):  # small-loop(the elements of one parameter value, once per call)
+                    words.append(Int64(Int(v.numbers[k])))
+                integer = Int64(len(words))
+                tuple_at = self._words(words^)
+        elif kind == SCHEMA_VALUE_CALLABLE:
+            text = self._text(v.text)
+        elif kind == SCHEMA_VALUE_BYTES:
+            integer = Int64(len(v.texts))
+            text = self._texts(v.texts, False)
+            handle = _address(v.exact)  # the items' int64 lengths
+            self.takes_handles = True
+        elif kind == SCHEMA_VALUE_TREE:
+            integer = Int64(len(v.numbers))  # n nodes: 2n words, n doubles, n texts
+            handle = _address(v.exact)
+            tuple_at = _address(v.numbers)
+            text = self._texts(v.texts, True)
+            self.takes_handles = True
+        var n = self.n
+        self.words[i] = Int64(kind)
+        MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=self.numbers_at())[i] = number
+        self.words[2 * n + i] = integer
+        self.words[3 * n + i] = Int64(text)
+        self.words[4 * n + i] = Int64(tuple_at)
+        self.words[5 * n + i] = Int64(handle)
+
+
+def c_named(keys: List[String], values: List[SchemaValue]) raises -> CNamed:
+    """`keys` and `values` (one key per value) in the C form: the keys NUL-ended in one buffer, the six arrays in one,
+    each value by `CNamed.add`. Once per call that has named values; a call with none allocates nothing here."""
+    var n = len(values)
+    if len(keys) != n:
+        raise Error("ValueError: mojolearn Mojo API: " + String(len(keys)) + " keys for " + String(n) + " values")
+    var out = CNamed(keys)
+    for i in range(n):  # small-loop(the call's values)
+        out.add(i, values[i])
+    return out^
+
+
+# ---- an array block (mojolearn_member_call_named, mojolearn_estimator_new_with_block)
+
+
+struct CArrays(Movable):
+    """Views as an array block: `ptrs[i]` the elements (0: an absent optional array), `ranks[i]` 1 (cols 0: a vector)
+    or 2, `shapes[i]` the address of its extents (rows, cols), `dtypes[i]` its dtype word; `keys` the caller's
+    names NUL-ended (none: the declared order). Sized once (no growth after the addresses are taken)."""
+
+    var n: Int
+    # ONE buffer of 8-byte words, sized once (no arrays: nothing allocated): [ptrs n | ranks n | shape addresses n |
+    # dtypes n | extents 2n]
+    var words: List[Int64]
+    var keys: CKeys
+
+    def __init__(out self, arrays: List[MemberMatrix], array_keys: List[String]):
+        var n = len(arrays)
+        self.n = n
+        self.words = List[Int64]()
+        if n > 0:
+            self.words = List[Int64](length=6 * n, fill=Int64(0))
+        var base = Int(self.words.unsafe_ptr())
+        for k in range(n):  # driver-loop: over the call's arrays (a few)
+            self.words[k] = Int64(arrays[k].data)
+            self.words[n + k] = Int64(1 if arrays[k].cols == 0 else 2)
+            self.words[2 * n + k] = Int64(base + 8 * (4 * n + 2 * k))
+            self.words[3 * n + k] = Int64(arrays[k].dtype)
+            self.words[4 * n + 2 * k] = Int64(arrays[k].rows)
+            self.words[4 * n + 2 * k + 1] = Int64(arrays[k].cols)
+        # the names: NUL-ended in one buffer (none: the declared order, nothing allocated)
+        self.keys = CKeys(array_keys)
+
+    @always_inline
+    def _at(self, part: Int) -> Int:
+        return Int(self.words.unsafe_ptr()) + 8 * self.n * part if self.n > 0 else 0
+
+    @always_inline
+    def ptrs_at(self) -> Int:
+        return self._at(0)
+
+    @always_inline
+    def ranks_at(self) -> Int:
+        return self._at(1)
+
+    @always_inline
+    def shapes_at(self) -> Int:
+        return self._at(2)
+
+    @always_inline
+    def dtypes_at(self) -> Int:
+        return self._at(3)
+
+    @always_inline
+    def keys_at(self) -> Int:
+        return self.keys.keys_at()
+
+
+struct CKeys(Movable):
+    """Names as a C `const char *const *` (a call's keywords, an array block's or a function call's array keys): ONE
+    buffer of 8-byte words sized once, the n addresses first and the names' bytes after them, each NUL-ended by the
+    fill; none: nothing allocated and `keys_at` 0 (the declared order)."""
+
+    var n: Int
+    var words: List[Int]
+
+    def __init__(out self, names: List[String]):
+        self.n = len(names)
+        self.words = List[Int]()
+        if self.n == 0:
+            return
+        var total = 0
+        for i in range(self.n):  # small-loop(the call's names)
+            total += names[i].byte_length() + 1
+        self.words = List[Int](length=self.n + (total + 7) // 8, fill=0)
+        var base = Int(self.words.unsafe_ptr())
+        var at = base + 8 * self.n  # the bytes, after the addresses
+        for i in range(self.n):  # small-loop(the call's names): one copy of each name's bytes, NUL-ended by the fill
+            var view = names[i].as_bytes()
+            var m = len(view)
+            if m > 0:
+                unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=at),
+                              src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(view.unsafe_ptr())),
+                              count=m)
+            self.words[i] = at
+            at += m + 1
+
+    @always_inline
+    def keys_at(self) -> Int:
+        return Int(self.words.unsafe_ptr()) if self.n > 0 else 0
+
+
+# ---- RESULT handles: read by name (mojolearn_result_*)
+
+
+def result_has(result: Int, name: String) -> Bool:
+    """Field `name` exists in RESULT `result` (one sizing read; a missing field's refusal is left unread)."""
+    if result == 0:
+        return False
+    var words = Array[Int64, 3](fill=Int64(0))
+    var key = c_text(name)
+    var at = Int(words.unsafe_ptr())
+    var rc = mojolearn_result_get(result, Int(key.unsafe_ptr()), 0, 0, -1, at, at + 8, at + 16)
+    _ = len(key)
+    _ = words[0]
+    return rc == CAPI_OK
+
+
+def result_size(result: Int, name: String) raises -> List[Int]:
+    """[rows, cols, dtype] of field `name` (a TEXT field: cols its byte count; a zero-width one cols
+    MOJOLEARN_COLS_ZERO_WIDTH); refused in the core's words when there is no such field."""
+    var words = Array[Int64, 3](fill=Int64(0))
+    var key = c_text(name)
+    var at = Int(words.unsafe_ptr())
+    capi_check(mojolearn_result_get(result, Int(key.unsafe_ptr()), 0, 0, -1, at, at + 8, at + 16))
+    _ = len(key)
+    var out: List[Int] = [Int(words[0]), Int(words[1]), Int(words[2])]
+    return out^
+
+
+def result_rank(result: Int, name: String) raises -> Int:
+    """The rank (0 .. 8) of field `name` (mojolearn_result_shape)."""
+    var rank = Array[Int64, 1](fill=Int64(0))
+    var shape = Array[Int64, 8](fill=Int64(0))
+    var key = c_text(name)
+    capi_check(mojolearn_result_shape(result, Int(key.unsafe_ptr()), Int(rank.unsafe_ptr()), Int(shape.unsafe_ptr())))
+    _ = len(key)
+    _ = shape[0]
+    return Int(rank[0])
+
+
+@always_inline
+def _elements(size: List[Int]) -> Int:
+    """The element count of a sized field (cols 0: a vector of rows; zero width: none)."""
+    if size[1] == CAPI_COLS_ZERO_WIDTH:
+        return 0
+    return size[0] * (size[1] if size[1] > 0 else 1)
+
+
+def result_f64(result: Int, name: String) raises -> List[Float64]:
+    """Field `name`'s elements as float64 row-major, copied once by the core (a complex field as its (re, im) parts);
+    a TEXT field is refused in words."""
+    var size = result_size(result, name)
+    if size[2] == CAPI_DTYPE_TEXT:
+        raise Error("ValueError: mojolearn Mojo API: field '" + name + "' is text: read it with texts()")
+    var count = _elements(size)
+    if size[2] == 11 or size[2] == 12:  # MOJOLEARN_DTYPE_C64 / _C128: the parts
+        count *= 2
+    var out = List[Float64](length=count, fill=0.0)
+    if count > 0:
+        var key = c_text(name)
+        capi_check(mojolearn_result_get(result, Int(key.unsafe_ptr()), Int(out.unsafe_ptr()), count * 8, MEMBER_F64,
+                                        0, 0, 0))
+        _ = len(key)
+    return out^
+
+
+def result_i64(result: Int, name: String) raises -> List[Int64]:
+    """Field `name`'s elements as int64 (exact), copied once by the core."""
+    var size = result_size(result, name)
+    if size[2] == CAPI_DTYPE_TEXT:
+        raise Error("ValueError: mojolearn Mojo API: field '" + name + "' is text: read it with texts()")
+    var count = _elements(size)
+    var out = List[Int64](length=count, fill=Int64(0))
+    if count > 0:
+        var key = c_text(name)
+        capi_check(mojolearn_result_get(result, Int(key.unsafe_ptr()), Int(out.unsafe_ptr()), count * 8, MEMBER_I64,
+                                        0, 0, 0))
+        _ = len(key)
+    return out^
+
+
+def result_text_bytes(result: Int, name: String) raises -> List[UInt8]:
+    """A TEXT field's bytes as stored: its values NUL-ended back to back (refused for a field that is not text)."""
+    var size = result_size(result, name)
+    if size[2] != CAPI_DTYPE_TEXT:
+        raise Error("ValueError: mojolearn Mojo API: field '" + name + "' is not text: read it with f64()")
+    var out = List[UInt8](length=size[1], fill=0)
+    if size[1] > 0:
+        var key = c_text(name)
+        capi_check(mojolearn_result_get(result, Int(key.unsafe_ptr()), Int(out.unsafe_ptr()), size[1], -1, 0, 0, 0))
+        _ = len(key)
+    return out^
+
+
+def result_names(result: Int) raises -> List[String]:
+    """The PUBLIC field names of a RESULT in its order (mojolearn_result_count / _name: no '@' form field, no notice
+    field). Once per read that walks the fields."""
+    var count = Array[Int64, 1](fill=Int64(0))
+    capi_check(mojolearn_result_count(result, Int(count.unsafe_ptr())))
+    var n = Int(count[0])
+    var out = List[String](capacity=n)
+    for k in range(n):  # small-loop(the RESULT's public fields)
+        var length = Array[Int64, 1](fill=Int64(0))
+        capi_check(mojolearn_result_name(result, k, 0, 0, Int(length.unsafe_ptr())))
+        var m = Int(length[0])
+        var buf = List[UInt8](length=m + 1, fill=0)
+        capi_check(mojolearn_result_name(result, k, Int(buf.unsafe_ptr()), m + 1, 0))
+        out.append(text_of(buf, m))
+    return out^
+
+
+def result_notices(result: Int, mut texts: List[String], mut categories: List[Int]) raises:
+    """The warnings a RESULT carries, in Python's order (mojolearn_result_notice: past the end answers category -1)."""
+    var at = 0
+    while True:  # small-loop(the call's warnings: a handful)
+        var words = Array[Int64, 2](fill=Int64(0))  # category, length
+        var w = Int(words.unsafe_ptr())
+        capi_check(mojolearn_result_notice(result, at, w, 0, 0, w + 8))
+        if Int(words[0]) < 0:
+            return
+        var m = Int(words[1])
+        var buf = List[UInt8](length=m + 1, fill=0)
+        capi_check(mojolearn_result_notice(result, at, 0, Int(buf.unsafe_ptr()), m + 1, 0))
+        texts.append(text_of(buf, m))
+        categories.append(Int(words[0]))
+        at += 1
+
+
+def result_free(result: Int):
+    """Free RESULT `result` once (0: nothing). Never raises (a destructor's helper)."""
+    if result != 0:
+        _ = mojolearn_result_free(result)
