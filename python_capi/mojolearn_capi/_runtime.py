@@ -445,86 +445,12 @@ _LIB, _RUNTIME_LIBS, LIBRARY_NAME = _load()
 _I, _V, _S = c_int64, c_void_p, c_char_p
 _PI, _PD, _PS = POINTER(c_int64), POINTER(c_double), POINTER(c_char_p)
 
-_SIGNATURES = {
-    "mojolearn_core_abi_version": (),
-    "mojolearn_core_schema_hash": (),
-    "mojolearn_core_last_error": (_V, _I),
-    "mojolearn_core_column": (_PI, _PI, _PI),
-    "mojolearn_member_free": (_I, _I),
-    "mojolearn_member_capabilities": (_I, _I, _PI, _PI, _PI),
-    "mojolearn_member_digest": (_I, _I, _V, _I, _PI),
-    "mojolearn_member_training_digest": (_I, _I, _V, _I, _PI),
-    # ABI 10 (lane W1C-CAPI): the version text, what a state runs on, model files, clone, a setting-shaped attribute's
-    # shape, handle-valued attributes, a value's elements, explicit folds, a RESULT's field names
-    "mojolearn_core_version": (_V, _I, _PI),
-    "mojolearn_member_used": (_I, _I, _PI, _PI, _PI),
-    "mojolearn_model_save": (_I, _I, _V, _I, _PI),
-    "mojolearn_model_load": (_V, _I, _I, _PI, _PI),
-    "mojolearn_model_format": (_V, _I, _V, _I, _PI),
-    "mojolearn_estimator_result": (_I, _S, _PI),
-    "mojolearn_estimator_clone": (_I, _PI, _PI),
-    "mojolearn_estimator_get_param_items": (_I, _S, _PD, _I, _PI, _I, _V, _I, _PI, _PI),
-    "mojolearn_result_count": (_I, _PI),
-    "mojolearn_result_form": (_I, _PI),  # lane adapters-thin (rows 11-15): a RESULT's form in one call
-    # thin-core audit (adapters-thin remainder 4): a described array copied into C order by the core (Array.from_buffer)
-    "mojolearn_array_contiguous": (_V, _V, _I),
-    "mojolearn_result_name": (_I, _I, _V, _I, _PI),
-    # ABI 11 (lane W2-CAPI, decision (m)): the Python class name of a state (made by name, loaded, cloned, or minted
-    # as a handle-valued attribute), the text buffer protocol
-    "mojolearn_estimator_class": (_I, _V, _I, _PI),
-    # ABI 11 (lane W2-CAPI, THE ONE LIST row 2): the warnings a function's or a method's RESULT carries; *category
-    # BEFORE buf (capi/mojolearn_core.h: result, index, category, buf, cap, length)
-    "mojolearn_result_notice": (_I, _I, _PI, _V, _I, _PI),
-    # ABI 11 (decision (m)): the model file format a class saves ("" none), the text buffer protocol
-    "mojolearn_estimator_model_format": (_S, _V, _I, _PI),
-    "mojolearn_member_fit": (_I, _I, _V, _I, _I, _I, _V, _I, _I, _I, _V, _I, _I, _I, _I, _I, _V, _I, _I, _I,
-                             _I, _PS, _PI, _PD, _PI, _PS, _V),
-    "mojolearn_member_call": (_I, _I, _I, _V, _I, _I, _I, _V, _I, _I, _I, _V, _I, _I, _V, _I, _I, _I, _I, _PD),
-    "mojolearn_member_call_named": (_I, _I, _I, _V, _I, _I, _I, _V, _I, _I, _I, _V, _I, _I,
-                                    _I, _PS, _PI, _PD, _PI, _PS, _V, _V,
-                                    _I, _PS, _V, _PI, _V, _PI,
-                                    _I, _V, _PI, _V, _PI,
-                                    _I, _PD, _PI),
-    "mojolearn_estimator_count": (),
-    "mojolearn_estimator_name": (_I, _V, _I, _PI),
-    "mojolearn_estimator_method": (_S, _S, _I, _V, _I, _PI, _PI, _PI, _PI, _PI, _PI, _PI, _PI),
-    "mojolearn_estimator_attribute_info": (_S, _S, _I, _V, _I, _PI, _PI, _PI),
-    "mojolearn_estimator_attribute": (_S, _I, _S, _V, _I, _I, _PI, _PI, _PI),
-    "mojolearn_estimator_attribute_item": (_S, _I, _S, _I, _V, _I, _I, _PI, _PI, _PI),
-    "mojolearn_estimator_new_with_handles": (_S, _I, _PS, _PI, _PD, _PI, _PS, _V, _V, _PI, _PI),
-    "mojolearn_estimator_set_params": (_I, _I, _PS, _PI, _PD, _PI, _PS, _V, _V),
-    "mojolearn_estimator_get_param": (_I, _S, _PI, _PD, _PI, _V, _I, _PI, _PI),
-    "mojolearn_estimator_notice": (_I, _I, _I, _V, _I, _PI, _PI, _PI),
-    "mojolearn_function_find": (_S, _PI),
-    "mojolearn_function_describe": (_I, _PI, _PI, _PI, _PI, _PI, _PI),
-    "mojolearn_function_output": (_I, _I, _V, _I, _PI, _PI, _PI, _PI),
-    "mojolearn_function_outputs": (_I, _I, _PS, _PI, _PD, _PI, _PS, _V, _V, _I, _PS, _PI, _V, _PI, _PI, _PI),
-    "mojolearn_function_output_dtypes": (_I, _I, _PS, _PI, _I, _PI),  # lane thin2-core (row 18)
-    "mojolearn_function_call": (_I, _I, _PS, _PI, _PD, _PI, _PS, _V, _V, _I, _PS, _V, _PI, _V, _PI, _I, _V, _PI, _V,
-                                _PI, _PD, _I, _PI),
-    "mojolearn_result_get": (_I, _S, _V, _I, _I, _PI, _PI, _PI),
-    "mojolearn_result_shape": (_I, _S, _PI, _PI),
-    "mojolearn_result_free": (_I,),
-    # ABI 12 (lane CORE-VERIFY): the verify inside the core (its report and coverage are RESULT handles)
-    "mojolearn_verify_run": (_I, _I, _PI),
-    "mojolearn_verify_coverage": (_PI,),
-    # ABI 14 (lane wire5-gen, WIRE_MOVE_CONTRACT.md A1): the move lanes' entries
-    "mojolearn_estimator_new_with_block": (_S, _I, _PS, _PI, _PD, _PI, _PS, _V, _V, _I, _PS, _V, _PI, _V, _PI,
-                                           _V, _I, _I, _I, _PI, _PI),
-    "mojolearn_state_save": (_I, _I, _V, _I, _PI),
-    "mojolearn_state_load": (_V, _I, _I, _S, _PI, _PI),
-    "mojolearn_model_load_as": (_V, _I, _I, _S, _PI, _PI),
-    "mojolearn_device_word": (_S, _I, _PI),
-    "mojolearn_member_output_form": (_I, _I, _I, _I, _I, _I, _I, _I, _PI),
-    # ABI 15 (lane thin4-core, D1 a): the form given X's descriptor (the answer in X's rank)
-    "mojolearn_member_output_form_x": (_I, _I, _I, _I, _V, _I, _I, _I, _PI),
-    "mojolearn_estimator_attribute_form": (_S, _I, _S, _PI),
-    "mojolearn_estimator_param_names": (_I, _I, _V, _I, _PI, _PI),
-    "mojolearn_estimator_new_framework": (_S, _S, _S, _I, _PS, _PI, _PD, _PI, _PS, _V, _V, _PI, _PI),
-    "mojolearn_estimator_method_for": (_I, _I, _I, _PS, _PI, _PD, _PI, _PS, _V, _V, _PI),
-    # ABI 15 (lane parity-wiring): a rank-4+ attribute's full shape
-    "mojolearn_estimator_attribute_shape_n": (_S, _I, _S, _PI, _PI, _I),
-}
+# lane thin6-core (item 5): the table is GENERATED from src/capi/mojolearn_core.h (_generated_constants.C_SIGNATURES,
+# tools/ops/adapter_templates/python_template.py `c_signatures`): one kind word per argument by the convention above.
+# The hand-written table (below, deleted) and its checker tools/ops/check_python_signatures.py are gone.
+_KINDS = {"I": c_int64, "D": c_double, "S": c_char_p, "PS": _PS, "PI": _PI, "PD": _PD, "V": c_void_p}
+_SIGNATURES = {name: tuple(_KINDS[k] for k in kinds) for name, kinds in _K.C_SIGNATURES.items()}
+
 
 
 def _library_abi(lib):
