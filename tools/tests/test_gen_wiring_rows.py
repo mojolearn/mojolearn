@@ -114,9 +114,9 @@ def test_g06_w1_columns_is_a_bools_mask_hook():
     assert matlab_template.value_type(p) == "array|None|integers|positions"  # (MATLAB is 1-based since leftovers-b: the value is marked a position)
     header = (ROOT / "capi" / "mojolearn_core.h").read_text()
     assert "#define MOJOLEARN_VALUE_BOOLS 128" in header
-    hooks = (ROOT / "core" / "prep_schema_hooks.mojo").read_text()
+    hooks = (ROOT / "x_prep" / "prep_schema_hooks.mojo").read_text()
     assert "def rowtotal_columns_hook(" in hooks
-    member = (ROOT / "core" / "prep_member.mojo").read_text()
+    member = (ROOT / "x_prep" / "prep_member.mojo").read_text()
     assert "column_mask_excl_words(src, d" in member and "column_indices_narrow_words(src, m, d" in member
 
 
@@ -166,7 +166,7 @@ def test_g11_w3_n_samples_seen_follows_the_seen_kind():
     a = [x for x in ss["attributes"] if x["name"] == "n_samples_seen_"][0]
     assert a["block"] == "FAMILY+6" and a["shape_block"] == "FAMILY+7" and a["dtype_from_block"] is True
     assert "refuse_unless_zero" not in a
-    member = (ROOT / "core" / "scaler_member.mojo").read_text()
+    member = (ROOT / "preprocessing" / "scaler_member.mojo").read_text()
     assert "comptime SCALER_BLOCK_SEEN_ANSWER = MEMBER_BLOCK_FAMILY + 6" in member
     assert "comptime SCALER_BLOCK_SEEN_SHAPE = MEMBER_BLOCK_FAMILY + 7" in member
     run = (ROOT / "core" / "member_schema_run.mojo").read_text()
@@ -236,7 +236,7 @@ def test_g14_w10_make_scorer_keeps_unknown_keywords():
     assert "unknown_kept" in gen.ESTIMATOR_KEYS
     reader = (ROOT / "core" / "member_schema.mojo").read_text()
     assert "if at < 0 and e.unknown_kept:" in reader
-    spec = (ROOT / "core" / "msel_scorer_spec.mojo").read_text()
+    spec = (ROOT / "model_selection" / "msel_scorer_spec.mojo").read_text()
     assert "if spec.unknown:" in spec and "native metric received an unexpected keyword argument" in spec
 
 
@@ -246,7 +246,7 @@ def test_g14_w10_make_scorer_keeps_unknown_keywords():
 def test_g17_w5_dict_scoring_is_one_nested_value():
     reader = (ROOT / "core" / "member_schema.mojo").read_text()
     assert "if value.kind == _VALUE_TREE and p.scorer_multi:" in reader
-    admit = (ROOT / "core" / "meta_admit_search.mojo").read_text()
+    admit = (ROOT / "model_selection" / "meta_admit_search.mojo").read_text()
     assert "if scoring.kind == _SCORING_TREE:" in admit and "elif scoring.kind == _SCORING_TREE:" in admit
 
 
@@ -261,7 +261,7 @@ def test_g08_w2_edge_conf_int_at_another_alpha():
     assert ci["conformance"]["verify"]["arrays"][0]["key"] == "params"
     method = fns["logistic_inference"]["result_class"]["methods"]["conf_int"]
     assert method["function"] == "logistic_conf_int" and method["arrays"] == ["params", "bse"]
-    entry = (ROOT / "core" / "scorecard_fn_entry.mojo").read_text()
+    entry = (ROOT / "survival" / "scorecard_fn_entry.mojo").read_text()
     assert "comptime SC_FN_LOGISTIC_CONF_INT = 10" in entry and "sc_logit_conf_int(k, Float32(alpha)" in entry
     assert ";10 logistic_conf_int -" in entry
 
