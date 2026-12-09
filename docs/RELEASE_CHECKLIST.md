@@ -1,5 +1,15 @@
 # Release checklist
 
+**Stale where it names the old package (lane old-python-core r4, 2026-12-08).** The old wheel's build, pack and
+publish scripts this checklist runs (`bindings/build*.sh`, `bindings/merged_build.sh`,
+`packaging/macos/build_release_wheel.sh`, `bindings/pypi/release_linux_publish.sh`,
+`bindings/pypi/release_testpypi_rehearsal.py`, `bindings/pypi/release_published_install.py`) and the old lane
+selector (`tools/lane_select.py`) are deleted with the old Python package. The current steps: build each column's C
+library with `tools/ops/capi_build.sh --target host|metal|sm_80|sm_89|gfx942 [--mode identical|fast]`; pack, audit
+and smoke the wheels with `tools/ops/capi_wheel.py pack|audit|smoke`; verify each column with the core verify
+(`tools/ops/core_verify_column.sh`); after a publish, `tools/ops/capi_wheel.py published`. The release driver's own
+steps (`tools/release.py`) are lane verify-in-core's.
+
 ## Readiness ledger and evidence reuse
 
 `~/mojolearn-evidence/release/<version>/requirements.json` is the release's

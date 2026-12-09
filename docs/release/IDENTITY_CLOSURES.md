@@ -1,5 +1,12 @@
 # Identity closures: what re-records a lane, and how the ledger reuses it
 
+**A record, not a procedure (lane old-python-core r4, 2026-12-08).** The selector this page describes
+(`tools/lane_select.py`), the old harness's lanes (`tools/identity_break.py`, `tools/identity_lanes/*.py`) and the
+old package's bindings it measures are deleted with the old Python package and its verify (at 838ad63a2e and
+216b2387dc). The release's one verification is now the core verify on each column (`pixi run -e test
+core-verify-column`, `tools/ops/core_verify_column.sh`; lanes in `core/schema/verify_lanes.json` and
+`core/schema/verify_lanes.d/`). The text below stays as the measurement it was.
+
 Andrew (2026-10-31, 2026-11-04): "how can we avoid unnecessary verification checks RELIABLY" and
 "connect the ledger to reference admission". Publishing never needs a waiver for verified work.
 
