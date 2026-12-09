@@ -103,6 +103,7 @@
         {"name": "total_norm_", "block": "FAMILY+3", "shape": "scalar", "dtype": "F64", "at": 0, "none_negative": true, "doc": "The pre-clip total norm of the last step; None without a clip."},
         {"name": "clip_coef_", "block": "FAMILY+4", "shape": "scalar", "dtype": "F64", "at": 0, "none_negative": true, "doc": "The clip coefficient of the last step; None without a clip."},
         {"name": "packed_", "block": "FAMILY+5", "shape": "scalar", "dtype": "I64", "at": 0, "none_negative": true, "as": "BOOL", "doc": "Whether the last step packed the tensors into one flat buffer; None before a step."},
+        {"name": "step_state_", "block": "FAMILY+14", "shape": "[w]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): training/optim_member.mojo B_STATE_ALL (by name; `_state_words`): every group's t, sizes and hyper words (float64 bits) with its m, v, amsgrad max_exp_avg_sq and buf_initialized, or a sequence optimizer's carried scalars, fp words and every state buffer; the next step reads all of them; hashed by digest_ (before: group 0's moments only)", "doc": "The whole step state the next step reads, as float32 words (float64 values as their two halves)."},
         {"name": "resident_", "block": "FAMILY+6", "shape": "scalar", "dtype": "U8", "as": "BOOL", "doc": "True once the optimizer state lives on the device."},
         {"name": "n_total", "block": "FAMILY+7", "shape": "scalar", "dtype": "I64", "doc": "Floats in the parameter registry."},
         {"name": "exp_avg", "block": "FAMILY+8", "shape": "[n]", "dtype": "F32", "doc": "First moment (SGD's momentum buffer), flat over all parameters (read from the device when stale)."},
@@ -158,6 +159,7 @@
         {"name": "total_norm_", "block": "FAMILY+3", "shape": "scalar", "dtype": "F64", "at": 0, "none_negative": true, "doc": "The pre-clip total norm of the last step."},
         {"name": "clip_coef_", "block": "FAMILY+4", "shape": "scalar", "dtype": "F64", "at": 0, "none_negative": true, "doc": "The clip coefficient of the last step."},
         {"name": "packed_", "block": "FAMILY+5", "shape": "scalar", "dtype": "I64", "at": 0, "none_negative": true, "as": "BOOL", "doc": "Whether the last step packed the tensors."},
+        {"name": "step_state_", "block": "FAMILY+14", "shape": "[w]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): training/optim_member.mojo B_STATE_ALL (by name; `_state_words`): every group's t, sizes and hyper words (float64 bits) with its m, v, amsgrad max_exp_avg_sq and buf_initialized, or a sequence optimizer's carried scalars, fp words and every state buffer; the next step reads all of them; hashed by digest_ (before: group 0's moments only)", "doc": "The whole step state the next step reads, as float32 words (float64 values as their two halves)."},
         {"name": "resident_", "block": "FAMILY+6", "shape": "scalar", "dtype": "U8", "as": "BOOL", "doc": "True once the state lives on the device."},
         {"name": "n_total", "block": "FAMILY+7", "shape": "scalar", "dtype": "I64", "doc": "Floats in the registry."},
         {"name": "exp_avg", "block": "FAMILY+8", "shape": "[n]", "dtype": "F32", "doc": "First moment."},
@@ -253,6 +255,7 @@
       "attributes": [
         {"name": "t", "block": "FAMILY", "shape": "scalar", "dtype": "I64", "doc": "Number of steps taken."},
         {"name": "lr", "block": "FAMILY+1", "shape": "scalar", "dtype": "F64", "doc": "The learning rate read at every step."},
+        {"name": "step_state_", "block": "FAMILY+14", "shape": "[w]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): training/optim_member.mojo B_STATE_ALL (by name; `_state_words`): every group's t, sizes and hyper words (float64 bits) with its m, v, amsgrad max_exp_avg_sq and buf_initialized, or a sequence optimizer's carried scalars, fp words and every state buffer; the next step reads all of them; hashed by digest_ (before: group 0's moments only)", "doc": "The whole step state the next step reads, as float32 words (float64 values as their two halves)."},
         {"name": "resident_", "block": "FAMILY+6", "shape": "scalar", "dtype": "U8", "as": "BOOL", "doc": "Whether the state is resident on the device."},
         {"name": "square_avg", "block": "FAMILY+9", "shape": "[n]", "dtype": "F32", "doc": "Running average of squared gradients."},
         {"name": "state", "block": "FAMILY+8", "list": {"count": 3}, "shape": "[n]", "dtype": "F32", "doc": "The state buffers, synchronized from the device."},
@@ -286,6 +289,7 @@
       "attributes": [
         {"name": "t", "block": "FAMILY", "shape": "scalar", "dtype": "I64", "doc": "Number of steps taken."},
         {"name": "lr", "block": "FAMILY+1", "shape": "scalar", "dtype": "F64", "doc": "The learning rate."},
+        {"name": "step_state_", "block": "FAMILY+14", "shape": "[w]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): training/optim_member.mojo B_STATE_ALL (by name; `_state_words`): every group's t, sizes and hyper words (float64 bits) with its m, v, amsgrad max_exp_avg_sq and buf_initialized, or a sequence optimizer's carried scalars, fp words and every state buffer; the next step reads all of them; hashed by digest_ (before: group 0's moments only)", "doc": "The whole step state the next step reads, as float32 words (float64 values as their two halves)."},
         {"name": "resident_", "block": "FAMILY+6", "shape": "scalar", "dtype": "U8", "as": "BOOL", "doc": "Whether the state is resident on the device."},
         {"name": "sum", "block": "FAMILY+9", "shape": "[n]", "dtype": "F32", "doc": "Accumulated squared gradients."},
         {"name": "state", "block": "FAMILY+8", "list": {"count": 3}, "shape": "[n]", "dtype": "F32", "doc": "The state buffers."},
@@ -316,6 +320,7 @@
       "attributes": [
         {"name": "t", "block": "FAMILY", "shape": "scalar", "dtype": "I64", "doc": "Number of steps taken."},
         {"name": "lr", "block": "FAMILY+1", "shape": "scalar", "dtype": "F64", "doc": "The learning rate."},
+        {"name": "step_state_", "block": "FAMILY+14", "shape": "[w]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): training/optim_member.mojo B_STATE_ALL (by name; `_state_words`): every group's t, sizes and hyper words (float64 bits) with its m, v, amsgrad max_exp_avg_sq and buf_initialized, or a sequence optimizer's carried scalars, fp words and every state buffer; the next step reads all of them; hashed by digest_ (before: group 0's moments only)", "doc": "The whole step state the next step reads, as float32 words (float64 values as their two halves)."},
         {"name": "resident_", "block": "FAMILY+6", "shape": "scalar", "dtype": "U8", "as": "BOOL", "doc": "Whether the state is resident on the device."},
         {"name": "exp_avg", "block": "FAMILY+8", "shape": "[n]", "dtype": "F32", "doc": "Momentum buffer."},
         {"name": "state", "block": "FAMILY+8", "list": {"count": 3}, "shape": "[n]", "dtype": "F32", "doc": "The state buffers."},
@@ -382,6 +387,7 @@
       "attributes": [
         {"name": "t", "block": "FAMILY", "shape": "scalar", "dtype": "I64", "doc": "Number of steps taken."},
         {"name": "lr", "block": "FAMILY+1", "shape": "scalar", "dtype": "F64", "doc": "The learning rate."},
+        {"name": "step_state_", "block": "FAMILY+14", "shape": "[w]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): training/optim_member.mojo B_STATE_ALL (by name; `_state_words`): every group's t, sizes and hyper words (float64 bits) with its m, v, amsgrad max_exp_avg_sq and buf_initialized, or a sequence optimizer's carried scalars, fp words and every state buffer; the next step reads all of them; hashed by digest_ (before: group 0's moments only)", "doc": "The whole step state the next step reads, as float32 words (float64 values as their two halves)."},
         {"name": "resident_", "block": "FAMILY+6", "shape": "scalar", "dtype": "U8", "as": "BOOL", "doc": "Whether the state is resident on the device."},
         {"name": "state", "block": "FAMILY+8", "list": {"count_of": "params", "per_item": ["row_var|variance", "col_var"], "method": "state_items"}, "shape": "[k]", "dtype": "F32", "doc": "Per parameter: {'row_var', 'col_var'} for a matrix, {'variance'} for a vector."},
         {"name": "lr_schedule", "block": "FAMILY+12", "shape": "scalar", "dtype": "ESTIMATOR", "doc": "The schedule set, or None."}
@@ -453,6 +459,7 @@
       "attributes": [
         {"name": "t", "block": "FAMILY", "shape": "scalar", "dtype": "I64", "doc": "Number of steps taken."},
         {"name": "lr", "block": "FAMILY+1", "shape": "scalar", "dtype": "F64", "doc": "The learning rate."},
+        {"name": "step_state_", "block": "FAMILY+14", "shape": "[w]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): training/optim_member.mojo B_STATE_ALL (by name; `_state_words`): every group's t, sizes and hyper words (float64 bits) with its m, v, amsgrad max_exp_avg_sq and buf_initialized, or a sequence optimizer's carried scalars, fp words and every state buffer; the next step reads all of them; hashed by digest_ (before: group 0's moments only)", "doc": "The whole step state the next step reads, as float32 words (float64 values as their two halves)."},
         {"name": "resident_", "block": "FAMILY+6", "shape": "scalar", "dtype": "U8", "as": "BOOL", "doc": "Whether the state is resident on the device."},
         {"name": "flags", "block": "FAMILY+13", "shape": "scalar", "dtype": "I64", "doc": "bit0 trust_clip, bit1 always_adapt, bit2 grad_averaging, bit3 bias_correction, bit4 the global gradient-norm clip."},
         {"name": "state", "block": "FAMILY+8", "list": {"count": 2}, "shape": "[n]", "dtype": "F32", "doc": "The state buffers."},
@@ -484,6 +491,7 @@
       "attributes": [
         {"name": "t", "block": "FAMILY", "shape": "scalar", "dtype": "I64", "doc": "Number of steps taken."},
         {"name": "lr", "block": "FAMILY+1", "shape": "scalar", "dtype": "F64", "doc": "The learning rate."},
+        {"name": "step_state_", "block": "FAMILY+14", "shape": "[w]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): training/optim_member.mojo B_STATE_ALL (by name; `_state_words`): every group's t, sizes and hyper words (float64 bits) with its m, v, amsgrad max_exp_avg_sq and buf_initialized, or a sequence optimizer's carried scalars, fp words and every state buffer; the next step reads all of them; hashed by digest_ (before: group 0's moments only)", "doc": "The whole step state the next step reads, as float32 words (float64 values as their two halves)."},
         {"name": "resident_", "block": "FAMILY+6", "shape": "scalar", "dtype": "U8", "as": "BOOL", "doc": "Whether the state is resident on the device."},
         {"name": "state", "block": "FAMILY+8", "list": {"count": 3}, "shape": "[n]", "dtype": "F32", "doc": "The state buffers."},
         {"name": "lr_schedule", "block": "FAMILY+12", "shape": "scalar", "dtype": "ESTIMATOR", "doc": "The schedule set, or None."}
@@ -516,6 +524,7 @@
       "attributes": [
         {"name": "t", "block": "FAMILY", "shape": "scalar", "dtype": "I64", "doc": "Number of steps taken."},
         {"name": "lr", "block": "FAMILY+1", "shape": "scalar", "dtype": "F64", "doc": "The learning rate."},
+        {"name": "step_state_", "block": "FAMILY+14", "shape": "[w]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): training/optim_member.mojo B_STATE_ALL (by name; `_state_words`): every group's t, sizes and hyper words (float64 bits) with its m, v, amsgrad max_exp_avg_sq and buf_initialized, or a sequence optimizer's carried scalars, fp words and every state buffer; the next step reads all of them; hashed by digest_ (before: group 0's moments only)", "doc": "The whole step state the next step reads, as float32 words (float64 values as their two halves)."},
         {"name": "resident_", "block": "FAMILY+6", "shape": "scalar", "dtype": "U8", "as": "BOOL", "doc": "Whether the state is resident on the device."},
         {"name": "state", "block": "FAMILY+8", "list": {"count": 3}, "shape": "[n]", "dtype": "F32", "doc": "The state buffers."},
         {"name": "lr_schedule", "block": "FAMILY+12", "shape": "scalar", "dtype": "ESTIMATOR", "doc": "The schedule set, or None."}
@@ -571,7 +580,14 @@
         {"name": "load_state_dict", "op": "PREDICT", "query": 5, "admit": "training/optim_member.mojo optim_member_v2", "arrays": [], "named": true,
          "params": [{"name": "state", "type": "ignored", "required": true, "default": null, "python_dict_flatten": true, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "dict"}], "outputs": [{"name": "none", "kind": "none"}]}
       ],
-      "attributes": []
+      "attributes": [
+        {"name": "_scale", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "note": "rt4r2-walk (2026-12-08): training/optim_member.mojo `_export` GradScaler SCALARS [kind, scale, growth_factor, backoff_factor, growth_interval, _growth_tracker, enabled, 0]: the state scale / unscale_ / step / update read, which set_* / update / load_state_dict change; hashed by digest_ (before: no attribute)", "doc": "The current scale (get_scale())."},
+        {"name": "_growth_factor", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "note": "rt4r2-walk: as _scale", "doc": "The current growth factor."},
+        {"name": "_backoff_factor", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "note": "rt4r2-walk: as _scale", "doc": "The current backoff factor."},
+        {"name": "_growth_interval", "block": "SCALARS", "at": 4, "as": "I64", "shape": "scalar", "dtype": "F64", "note": "rt4r2-walk: as _scale", "doc": "The current growth interval."},
+        {"name": "_growth_tracker", "block": "SCALARS", "at": 5, "as": "I64", "shape": "scalar", "dtype": "F64", "note": "rt4r2-walk: as _scale", "doc": "Consecutive steps without an inf or NaN gradient."},
+        {"name": "_enabled", "block": "SCALARS", "at": 6, "as": "BOOL", "shape": "scalar", "dtype": "F64", "note": "rt4r2-walk: as _scale", "doc": "Whether the scaler is enabled."}
+      ]
     },
     {
       "name": "ParamGroup",

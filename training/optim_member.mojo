@@ -200,6 +200,11 @@ comptime B_INIT = MEMBER_BLOCK_FAMILY + 11     # buf_initialized (int32 [J])
 comptime B_SCHEDULE = MEMBER_BLOCK_FAMILY + 12  # lr_schedule (int64 C handle; 0 None)
 comptime B_FLAGS = MEMBER_BLOCK_FAMILY + 13    # LAMB flags (int64)
 comptime B_COUNT = 15
+# rt4r2-walk (2026-12-08): by name only (never in a by-index walk), EVERY group's step state as float32 words
+# (`_state_words`), core/schema/nn_optim.json step_state_, hashed by digest_: the blocks above serve group 0's moments
+# only, so a grouped optimizer's later groups, amsgrad's max_exp_avg_sq, the sequence optimizers' carried scalars
+# `sc` and Adafactor's per-tensor buffers past the third decided later steps but moved no digest
+comptime B_STATE_ALL = MEMBER_BLOCK_FAMILY + 14
 
 comptime _CAPABILITIES = MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT
 comptime _CHUNK = 64
@@ -2138,6 +2143,59 @@ def _set_state(slot: _SlotPtr, call: _CallPtr) raises:
 # ---------------------------------------------------------------- export (attributes)
 
 
+def _f64_words(mut words: List[Float32], x: Float64):
+    """A float64 as two float32 words of its bits (exact: the digest sees every bit)."""
+    var bits = bitcast[DType.uint64](x)
+    words.append(bitcast[DType.float32](UInt32(bits & UInt64(0xFFFFFFFF))))
+    words.append(bitcast[DType.float32](UInt32(bits >> UInt64(32))))
+
+
+def _append_f32(mut words: List[Float32], src: List[Float32]):
+    for i in range(len(src)):  # small-loop(one state buffer's words, once per export)
+        words.append(src[i])
+
+
+def _state_words(slot: _SlotPtr, torch: Bool) raises:
+    """`B_STATE_ALL` (rt4r2-walk): into `slot.export_f32`, the torch trio's every group (its t, n_total, tensor count
+    and hyper words as float64 bits, then m, v, amsgrad's vmax, buf_initialized), each group's mirrors brought down
+    once if stale (`_download_moments`, as the B_FIRST read); a sequence optimizer's carried scalars `sc`, its fp
+    words and every state buffer (`_seq_sync` first, as the B_FIRST read). Once per export; never on a step."""
+    var words = List[Float32]()
+    if torch:
+        for gi in range(len(slot[].groups)):  # driver-loop: over the parameter groups
+            _download_moments(slot, gi)
+            slot[].groups[gi].pristine = False
+            ref g = slot[].groups[gi]
+            _f64_words(words, Float64(g.t))
+            _f64_words(words, Float64(g.n_total))
+            _f64_words(words, Float64(g.count))
+            ref h = g.hyper
+            _f64_words(words, Float64(h.kind))
+            _f64_words(words, Float64(h.nesterov))
+            _f64_words(words, 1.0 if h.maximize else 0.0)
+            _f64_words(words, h.lr)
+            _f64_words(words, h.beta1)
+            _f64_words(words, h.beta2)
+            _f64_words(words, h.eps)
+            _f64_words(words, h.weight_decay)
+            _f64_words(words, h.momentum)
+            _f64_words(words, h.dampening)
+            _f64_words(words, h.max_norm)
+            _append_f32(words, g.m)
+            _append_f32(words, g.v)
+            _append_f32(words, g.vmax)
+            for j in range(len(g.init)):  # small-loop(one group's tensors)
+                words.append(Float32(Int(g.init[j])))
+    else:
+        _seq_sync(slot)
+        _append_f32(words, slot[].sc)
+        for k in range(len(slot[].fp)):  # small-loop(the element-wise scalars)
+            _f64_words(words, slot[].fp[k])
+        for k in range(len(slot[].slots)):  # driver-loop: over the state buffers (Adafactor: two per tensor)
+            _append_f32(words, slot[].slots[k])
+    slot[].export_f32 = words^
+
+
 def _export(slot: _SlotPtr, call: _CallPtr) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
@@ -2212,6 +2270,10 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     elif block == B_FLAGS:
         slot[].w_i64[0] = slot[].words[8]
         call[].dst = MemberMatrix(Int(slot[].w_i64.unsafe_ptr()), 1, 1, MEMBER_I64)
+    elif block == B_STATE_ALL and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        _need_bound(slot)
+        _state_words(slot, torch)
+        call[].dst = MemberMatrix(Int(slot[].export_f32.unsafe_ptr()), 1, len(slot[].export_f32), MEMBER_F32)
     elif block == MEMBER_BLOCK_SCALARS:
         # [kind, lr, the six hyper words of group 0 / the sequence scalars]
         slot[].scalars[0] = Float64(slot[].kind)
