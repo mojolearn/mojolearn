@@ -7,7 +7,9 @@ laptop (the Apple library) and side by side on a box's cores. Runtime: core/spli
 tools/ops/capi_units.json. The single-unit build (tools/ops/capi_build.sh without --split) is untouched.
 
     capi_split.py check                      the map against the rows: every routed family, every rows file of the
-                                             resolver and of the function dispatch, every table in exactly one unit
+                                             resolver and of the function dispatch, every table in exactly one unit;
+                                             and the seam table (tools/ops/check_split_seams.py): every (seam id,
+                                             unit) cell the front can address is answered
     capi_split.py plan [--json PATH]         stage, then each unit's closure (modules, lines), its estimated peak
                                              (modules x mib_per_module, or a measured peak from --peaks), the modules
                                              it shares with the front and with other units, and the front's family
@@ -754,6 +756,12 @@ def main(argv=None):
         return 0
     if args.cmd == "check":
         problems = check(m)
+        # lane split-wiring (2026-12-09): and every (seam id, unit) cell the front can address is answered
+        # (tools/ops/check_split_seams.py; its own command prints the table). Not in `build`: a build's refusal stays
+        # the map's; the seam table is checked with the map here and by its own command at the merge
+        import check_split_seams  # noqa: E402  (tools/ops, on the path above)
+        seam_problems, _cells = check_split_seams.check(REPO)
+        problems += ["seam table: " + p for p in seam_problems]
         print("capi_split: the unit map holds" if not problems else "capi_split: " + "\n  ".join([""] + problems))
         return 1 if problems else 0
     if args.cmd == "plan":
