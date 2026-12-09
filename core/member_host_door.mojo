@@ -164,14 +164,16 @@ from core.member_partial_classes import (
 )
 from core.split_grid import split_grid_words
 from core.prep_target_splits import PrepSplitsHeld, prep_target_splits, prep_target_cv_capture
-from core.gbdt_schema import gbdt_schema_names
+from core.gbdt_names import gbdt_schema_names  # lane split-seams-a: the model-free alias table (moved unchanged)
 from core.member_names import member_feature_names
 from core.member_schema_state import (
     MemberSchemaRecord, MemberFitKept, member_forget_point, MEMBER_FORGET_NEVER, MEMBER_FORGET_AT_START,
     MEMBER_FORGET_AFTER_PARAMS, MEMBER_FORGET_AFTER_X_SHAPE,
 )
-from core.member_score import (
-    member_score_accuracy, member_score_accuracy_weighted, member_score_r2, member_score_r2_weighted,
+# lane split-seams-a: a composed score's metric through core/seam_metrics.mojo (inlined direct calls in the single
+# library; the metricsfn unit in a split build): once per score call
+from core.seam_metrics import (
+    seam_score_accuracy, seam_score_accuracy_weighted, seam_score_r2, seam_score_r2_weighted,
 )
 from core.metrics_reg_run import reg_check_weights
 from core.member_route_resolve import member_route_refusal, member_route_serves
@@ -216,7 +218,8 @@ from core.member_schema_text import schema_repr_text
 from core.member_route_resolve import member_route, member_route_words
 from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT
 # lane lack-b2 W6 (lane wire-core2): a leaf of the door (it imports no door, resolver or member module)
-from sequence.sequence_state_dict import sequence_state_dict, sequence_load_state_dict
+# lane split-seams-a: through core/seam_sequence.mojo (inlined direct calls; the nnmodels unit in a split build)
+from core.seam_sequence import seam_sequence_state_dict, seam_sequence_load_state_dict
 # lane wire6 (genfix3's open item): Sequential.layers as the old package's tuples, names included
 from core.sequential_layers_result import sequential_layers_result, SEQUENTIAL_LAYERS_QUERY
 from core.member_families import MEMBER_FAMILY_NN_SEQUENTIAL
@@ -2042,9 +2045,9 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
         # method view) answered in core (sequence/sequence_state_dict.mojo). One family compare for every other call
         _pending_refuse(record, operation, query)
         if query == 3:
-            sequence_state_dict(plan, record, call.state, result)
+            seam_sequence_state_dict(plan, record, call.state, result)
         else:
-            sequence_load_state_dict(plan, record, call.state, keys, values)
+            seam_sequence_load_state_dict(plan, record, call.state, keys, values)
         return
     if (plan.family == MEMBER_FAMILY_NN_SEQUENTIAL and operation == MEMBER_OP_TRANSFORM
             and query == SEQUENTIAL_LAYERS_QUERY):
@@ -2816,10 +2819,10 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
             # the fit's class count: the labels' (a fit on numeric labels) or the fitted state's
             var k = record.labels[0].count() if labelled else member_host_shape(plan, call.state, mask, record.kind,
                                                                                 record.fitted_shape)[2]
-            call.value = member_score_accuracy_weighted(Int(codes.unsafe_ptr()), Int(predicted.unsafe_ptr()),
-                                                        rows * per, k, weights)
+            call.value = seam_score_accuracy_weighted(Int(codes.unsafe_ptr()), Int(predicted.unsafe_ptr()),
+                                                      rows * per, k, weights)
         else:
-            call.value = member_score_accuracy(Int(codes.unsafe_ptr()), Int(predicted.unsafe_ptr()), rows * per)
+            call.value = seam_score_accuracy(Int(codes.unsafe_ptr()), Int(predicted.unsafe_ptr()), rows * per)
         _ = len(predicted)
         _ = len(seq_words)  # read by the predict through predict.params (W-SEQ-SCORE)
         _ = len(w_held)
@@ -2874,9 +2877,9 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
         # the door's own program for the class (core/member_score.mojo module note): bits equal on the column; with
         # sample_weight the R^2 table's weighted body (scikit-learn's r2_score(sample_weight=...))
         if record.score == SCHEMA_SCORE_R2 and weights == 0:
-            call.value = member_score_r2(y.data, Int(predicted.unsafe_ptr()), rows)
+            call.value = seam_score_r2(y.data, Int(predicted.unsafe_ptr()), rows)
         else:
-            call.value = member_score_r2_weighted(y.data, Int(predicted.unsafe_ptr()), rows, targets, weights)
+            call.value = seam_score_r2_weighted(y.data, Int(predicted.unsafe_ptr()), rows, targets, weights)
         _ = len(predicted)
     _ = sp_held.form  # its CSR, dense copy and record are read through the predict's views (lane sparse)
     _ = len(x_held)  # read through the views above: keep them alive past the metric

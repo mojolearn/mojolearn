@@ -286,19 +286,28 @@ static void verify_every_lane(void) {
 }
 
 static void verify_tamper(void) {
-    int64_t lane = -1, outcome = -1;
-    char digest[65], text[512];
+    int64_t lane = -1, outcome = -1, again = -1, plain = -1;
+    char digest[65], second[65], tampered[65], text[512];
     OK(mojolearn_verify_find(MOJOLEARN_EST_MINMAXSCALER, &lane));
     if (lane < 0) return;
-    /* without the flag: not DIFFERS (MATCHED, or OWED before the references are recorded) */
-    if (verify_one(lane, 0, &outcome, digest, text, sizeof text))
-        CHECK(outcome == MOJOLEARN_VERIFY_OUTCOME_MATCHED || outcome == MOJOLEARN_VERIFY_OUTCOME_OWED,
-              "MinMaxScaler's lane without a tamper: %s (%s)", verify_outcome_word(outcome), text);
-    /* one ULP of X[0] (the column minimum -0.25 moves): DIFFERS */
-    if (verify_one(lane, MOJOLEARN_VERIFY_FLAG_TAMPER, &outcome, digest, text, sizeof text))
-        CHECK(outcome == MOJOLEARN_VERIFY_OUTCOME_DIFFERS, "MinMaxScaler's lane with its X[0] one ULP away: %s (%s): the "
-              "verify cannot fail", verify_outcome_word(outcome), text);
-    printf("capi_smoke: verify tamper MinMaxScaler outcome %s\n", verify_outcome_word(outcome));
+    /* rt4 (2026-12-08): the untampered lane is compared with a second RUN of this library, never with the stored
+       reference: references move whenever bits change (AGENTS.md "Bits and verify references change freely"), and a
+       stale reference is RECORD OWED, not a red. Two runs give one digest; the outcome is not REFUSED. */
+    if (!verify_one(lane, 0, &plain, digest, text, sizeof text)) return;
+    CHECK(plain != MOJOLEARN_VERIFY_OUTCOME_REFUSED && is_hex64(digest, (int64_t)strlen(digest)),
+          "MinMaxScaler's lane without a tamper: %s digest '%s' (%s)", verify_outcome_word(plain), digest, text);
+    if (verify_one(lane, 0, &again, second, text, sizeof text))
+        CHECK(!strcmp(digest, second), "MinMaxScaler's lane run twice: %s then %s", digest, second);
+    /* one ULP of X[0] (the column minimum -0.25 moves): the digest moves; DIFFERS wherever the untampered run MATCHED */
+    if (verify_one(lane, MOJOLEARN_VERIFY_FLAG_TAMPER, &outcome, tampered, text, sizeof text)) {
+        CHECK(strcmp(tampered, digest) != 0, "MinMaxScaler's lane with its X[0] one ULP away gave the untampered digest "
+              "%s (%s): the verify cannot fail", tampered, text);
+        if (plain == MOJOLEARN_VERIFY_OUTCOME_MATCHED)
+            CHECK(outcome == MOJOLEARN_VERIFY_OUTCOME_DIFFERS, "MinMaxScaler's lane with its X[0] one ULP away: %s (%s): "
+                  "the verify cannot fail", verify_outcome_word(outcome), text);
+    }
+    printf("capi_smoke: verify tamper MinMaxScaler outcome %s (untampered %s)\n", verify_outcome_word(outcome),
+           verify_outcome_word(plain));
 }
 
 static void verify_refusals(void) {

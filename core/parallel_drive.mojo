@@ -37,6 +37,7 @@ rows or elements, except the column gathers and the tree-offset rebase, which ar
 from std.math import floor
 from std.memory import unsafe_memcpy, alloc
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.par_twin_cache import _CachedTwin, ParTwinCache, _TWIN_CACHE, _cache_lock  # lane split-seams-a (moved unchanged)
 from core.device_plan import device_plan_enter, device_plan_exit, DEVICE_PLAN_WORKER
 from core.parallel_plan_run import plan_indices_admit, plan_vendor_admit, PLAN_DEVICES_REFUSAL
 from core.parallel_shard_common_run import shard_bounds, shard_width_admit, shard_read_shift
@@ -293,46 +294,8 @@ comptime PAR_TWIN_CACHE_LIMIT = 64
 comptime _NamedP = MutPointer[MemberNamed, MutUntrackedOrigin]
 
 
-struct _CachedTwin(Copyable, Movable):
-    var handle: Int
-    var epoch: Int
-    var device: Int
-    var tag: Int
-    var lo: Int
-    var hi: Int
-    var twin: Int      # a heap MemberNamed (`par_twin_heap`)
-    var busy: Bool
-    var stamp: Int
-
-    def __init__(out self, handle: Int, epoch: Int, device: Int, tag: Int, lo: Int, hi: Int, twin: Int, stamp: Int):
-        self.handle = handle
-        self.epoch = epoch
-        self.device = device
-        self.tag = tag
-        self.lo = lo
-        self.hi = hi
-        self.twin = twin
-        self.busy = True
-        self.stamp = stamp
-
-
-struct ParTwinCache(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var entries: List[_CachedTwin]
-    var clock: Int
-
-    def __init__(out self):
-        # side-effect free (core/shared_slot.mojo, FIRST CREATION)
-        self.synchronization = List[Int64](length=1, fill=Int64(0))
-        self.entries = List[_CachedTwin]()
-        self.clock = 0
-
-
-comptime _TWIN_CACHE = SharedSlot[ParTwinCache, "MojolearnParallelTwinCacheV1", 1]
-
-
-def _cache_lock(cache: MutPointer[ParTwinCache, MutUntrackedOrigin]) -> MutPointer[Int64, MutUntrackedOrigin]:
-    return rebind[MutPointer[Int64, MutUntrackedOrigin]](cache[].synchronization.unsafe_ptr())
+# lane split-seams-a: the cache's entry, slot and lock moved unchanged to core/par_twin_cache.mojo (a split front asks
+# `par_twin_held` there at a free); imported at the top
 
 
 def par_twin_heap(var twin: MemberNamed) -> Int:

@@ -38,8 +38,9 @@ from core.gp_native_score import gpr_score_program, gp_r2_value
 from core.arena_prog_run import MetricRoute, metric_inputs_run
 from core.labels_accuracy_plan import label_accuracy_plan
 from core.metrics_reg_run import reg_metric_options_run, REG_R2, REG_MO_UNIFORM
-from x_metrics.descriptor_host import metrics_program_host_v1
-from metrics.host.r2_entry_host import _r2_value, _r2_weighted_value
+# the metric program entry and the whole R^2 values (x_prep/seam_prep.mojo: inlined in the single library, the prep
+# unit's in a split build; once per score call)
+from x_prep.seam_prep import seam_metrics_program_host, seam_metrics_r2_value, seam_metrics_r2_weighted_value
 from core.host_parallel import host_parallelize
 
 comptime _CHUNK = 4096
@@ -104,7 +105,7 @@ def member_score_accuracy_weighted(y_codes: Int, pred_codes: Int, n: Int, classe
     var plan = label_accuracy_plan(n, k + 1, True)
     var addresses: List[Int] = [Int(truth.unsafe_ptr()), pred_codes, weights]
     var sizes: List[Int] = [n, n, n]
-    var route = MetricRoute(metrics_program_host_v1, False, False)
+    var route = MetricRoute(seam_metrics_program_host(), False, False)
     var arena = metric_inputs_run(route, plan.program, addresses, sizes)
     _ = len(truth)  # read by the run above through its address
     if arena.i32(plan.result_offset) != 0:
@@ -120,7 +121,7 @@ def member_score_r2(y: Int, pred: Int, rows: Int) raises -> Float64:
         raise Error("ValueError: Found array with 0 sample(s) (shape=(0,)) while a minimum of 1 is required.")
     var scalar = List[Float32](length=1, fill=0.0)  # the program's scalar input word (gpr_score_program's)
     var program = gpr_score_program(y, pred, Int(scalar.unsafe_ptr()), rows)
-    var sums = program.run(metrics_program_host_v1, False)
+    var sums = program.run(seam_metrics_program_host(), False)
     _ = len(scalar)  # copied into the program's arena above: named again past it
     _ = program
     return gp_r2_value(sums)
@@ -133,9 +134,9 @@ def member_score_r2_weighted(y: Int, pred: Int, rows: Int, cols: Int, weights: I
         raise Error("ValueError: Found array with 0 sample(s) (shape=(0,)) while a minimum of 1 is required.")
     if cols <= 1:
         if weights != 0:
-            return Float64(_r2_weighted_value(y, pred, weights, rows))
-        return Float64(_r2_value(y, pred, rows))
-    var route = MetricRoute(metrics_program_host_v1, False, False)
+            return Float64(seam_metrics_r2_weighted_value(y, pred, weights, rows))
+        return Float64(seam_metrics_r2_value(y, pred, rows))
+    var route = MetricRoute(seam_metrics_program_host(), False, False)
     var per_output = List[Float64]()
     var warn = 0
     var nan = Float64(0.0)

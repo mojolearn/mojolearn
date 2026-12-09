@@ -55,7 +55,7 @@ from core.identity_trace import IdentityTrace
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, ftz
 from std.sys.compile import is_defined
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
-from neighbors.estimator import knn_search, knn_self_search_resident
+from neighbors.seam_knn import seam_knn_search, seam_knn_self_search_resident  # the nbr stack's entry (split build)
 from core.admitted_finite_status import enqueue_finite_word
 from spectral.checks.device_io import download_u32
 from spectral.checks.device_io import download_f32, upload_f32
@@ -214,7 +214,7 @@ def create_connectivity_graph(
     ctx.synchronize()
     copy_f32(dataset.unsafe_ptr(), h_data.unsafe_ptr(), n_samples * n_features)
     # brute_force (L2SqrtExpanded), dataset against itself (:150-159)
-    _ = knn_search(
+    _ = seam_knn_search(
         ctx,
         h_data.unsafe_ptr(),
         n_samples,
@@ -289,7 +289,7 @@ def create_connectivity_graph_resident(
     var d_idx = ctx.enqueue_create_buffer[DType.uint32](nnz)
     # `knn_search` records into its own fresh trace; so does this search.
     var search_trace = IdentityTrace()
-    _ = knn_self_search_resident(ctx, search_trace, data, n_samples, n_features, k_search, d_dist, d_idx, True)
+    _ = seam_knn_self_search_resident(ctx, search_trace, data, n_samples, n_features, k_search, d_dist, d_idx, True)
     var idx = download_u32(ctx, d_idx, nnz)
     _ = d_dist^
     _ = d_idx^

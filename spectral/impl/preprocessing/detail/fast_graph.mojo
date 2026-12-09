@@ -43,7 +43,7 @@ from max.gpu.sync import barrier
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL
 from checks.kernel_matrix import COLUMN_AMD, COLUMN_NVIDIA, TARGET_COLUMN
-from neighbors.estimator import knn_self_search_device_indices
+from neighbors.seam_knn import seam_knn_self_search_device_indices  # the nbr stack's entry (split build)
 from core.device_fold import device_exclusive_scan_total, device_exclusive_scan_total_from
 from spectral.impl.sparse.linalg.detail.laplacian import (
     DeviceCoo,
@@ -628,7 +628,7 @@ def fast_knn_graph(
     var src = dataset.unsafe_ptr()
     for i in range(n * n_features):
         h_data.unsafe_ptr().unsafe_store(i, src.unsafe_load(i))
-    var acols = knn_self_search_device_indices(ctx, h_data.unsafe_ptr(), n, n_features, k)
+    var acols = seam_knn_self_search_device_indices(ctx, h_data.unsafe_ptr(), n, n_features, k)
     _ = h_data^
     if n <= FG_BM_MAX_N:
         return _bitmap_graph(ctx, acols^, n, k, tpb)

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Generate the NON-PRINTABLE code point ranges of Python's `repr(str)` AT BUILD TIME into
-`tokenizer/impl/unicode_printable_generated.mojo` (not tracked; .gitignore), from the running interpreter's
+`core/unicode_printable_generated.mojo` (not tracked; .gitignore), from the running interpreter's
 `str.isprintable()` at the Unicode version the tokenizer pins (`UNICODE_VERSION_PINNED` in
 tokenizer/impl/unicode_class.mojo), as tokenizer/tools/gen_unicode_categories.py writes the class table and
 tokenizer/tools/gen_unicode_nfc.py the NFC tables.
@@ -33,7 +33,8 @@ import sys
 import unicodedata
 
 PIN_SOURCE = "tokenizer/impl/unicode_class.mojo"
-OUT = "tokenizer/impl/unicode_printable_generated.mojo"
+# core/, read by core/py_str_repr.mojo (lane split-build round 3: shared code never imports a family directory)
+OUT = "core/unicode_printable_generated.mojo"
 
 
 def ranges():

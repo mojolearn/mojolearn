@@ -39,7 +39,6 @@ from std.ffi import OwnedDLHandle, c_int, external_call
 from std.sys.info import CompilationTarget
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_word
 from core.member_abi import MemberPlan
-from core.function_call import FunctionRoute
 from core.member_schema_types import SchemaEstimator, SchemaValue
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -126,7 +125,7 @@ struct SplitUnits(Defaultable, Movable):
         self.suffix = List[String](length=SPLIT_SECTIONS, fill=String(""))
 
 
-comptime _UNITS = SharedSlot[SplitUnits, "MojolearnSplitUnitsV1", 1]
+comptime _UNITS = SharedSlot[SplitUnits, "MojolearnSplitUnitsV2", 2]
 comptime _UnitsPtr = UnsafePointer[SplitUnits, MutUntrackedOrigin]
 
 
@@ -301,16 +300,8 @@ def split_unit_words(unit: Int, family: Int, kind: Int, plan: MemberPlan, mut wo
     _ = plan
 
 
-def split_unit_function_route(unit: Int, table: String) raises -> FunctionRoute:
-    """The function table's route from its unit's rows (once per function per process, at its plan)."""
-    var name = table
-    var route = FunctionRoute.refused(String(""))
-    var addresses: List[Int] = [Int(UnsafePointer(to=name)), Int(UnsafePointer(to=route))]
-    var ints = List[Int]()
-    var floats = List[Float64]()
-    _ = entry_ref_call(split_unit_entry(unit), SPLIT_OP_FN_ROUTE, addresses, ints, floats)
-    _ = name
-    return route^
+# (the FunctionRoute forms, `split_unit_function_route` and `split_put_function_route`, are core/split_unit_fn.mojo:
+# core/function_call.mojo's closure reaches the host door, and this module is imported by every unit)
 
 
 def split_unit_seam(unit: Int, seam: Int, addresses: List[Int], var ints: List[Int]) raises -> Int:
@@ -365,9 +356,6 @@ def split_put_plan(address: Int, var plan: MemberPlan):
     MutPointer[MemberPlan, MutUntrackedOrigin](unsafe_from_address=address)[] = plan^
 
 
-def split_put_function_route(address: Int, var route: FunctionRoute):
-    """Set the caller's FunctionRoute at `address` (FN_ROUTE)."""
-    MutPointer[FunctionRoute, MutUntrackedOrigin](unsafe_from_address=address)[] = route^
 
 
 def split_put_result(result: Int, value: Int):

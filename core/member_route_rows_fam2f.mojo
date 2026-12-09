@@ -95,8 +95,9 @@ from core.select_member import select_member_v2, SELECT_KIND_VARIANCE, SELECT_KI
 from core.x_prep_native_owner_run import xprep_r3
 from core.prep_encode_cats_run import CAT_FIT_UNIQUE, CAT_FIT_SCAN, CAT_FIT_PACK_SORT, CAT_FIT_PACK_PRESENT
 from core.prep_encode_imputer_run import IMP_MEDIAN
-from x_prep.transport_host import x_prep_transport_host_v1
-from x_prep.transport_device import x_prep_transport_device_v1
+# the transport and the Scrublet table (x_prep/seam_prep.mojo: inlined in the single library, the prep unit's in a
+# split build)
+from x_prep.seam_prep import seam_xp_transport_host, seam_xp_transport_device, seam_scrublet_ops_publish
 from x_prep.transport_abi import XP_OP_COUNT
 from x_prep.prep3 import PREP3_MAXABS
 from x_prep.cat_cls2 import CAT_CLS2_PACK
@@ -109,9 +110,6 @@ from x_prep.image_words import (
 from core.prep_member import PREP_KIND_SCRUBLET
 from core.neighbors_entry_table import NeighborsEntryKey, neighbors_ops_publish, neighbors_ops_entry
 from core.decomp_entry_table_pca import pca_ops_publish, pca_ops_entry
-from x_prep.scrublet_table import db_ops_publish, db_ops_entry
-from x_prep.host.scrublet_host import SCRUBLET_OPS_HOST_API, scrublet_ops_host_v1
-from x_prep.scrublet_device import SCRUBLET_OPS_DEVICE_API, scrublet_ops_device_v1
 from decomposition.pca_ops_entry_host import PCA_OPS_HOST_API, pca_ops_host_v1
 from decomposition.pca_ops_entry_device import PCA_OPS_DEVICE_API, pca_ops_device_v1
 from neighbors.ops_entry_host import NEIGHBORS_OPS_HOST_API, neighbors_ops_host_v1
@@ -244,12 +242,12 @@ def fam2f_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> Memb
     plan.family = family
     var route = DeviceRoute(member_route_row_device(v))
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        route = prep_route_row(m, v, EntryRef(x_prep_transport_host_v1, entry_ref_word(m, v, XP_OP_COUNT)), 0)
+        route = prep_route_row(m, v, EntryRef(seam_xp_transport_host(), entry_ref_word(m, v, XP_OP_COUNT)), 0)
     else:
         var flags = FAM2F_GPU_FLAGS
         if family == MEMBER_FAMILY_PREP:
             flags |= FAM2F_MAXABS_DIRECT
-        route = prep_route_row(m, v, EntryRef(x_prep_transport_device_v1, entry_ref_word(m, v, XP_OP_COUNT)), flags)
+        route = prep_route_row(m, v, EntryRef(seam_xp_transport_device(), entry_ref_word(m, v, XP_OP_COUNT)), flags)
     if family == MEMBER_FAMILY_PREP:
         plan.member = MemberRef(EntryRef(prep_member_v2, 0), 0)
     else:
@@ -369,15 +367,10 @@ def fam2f_scrublet_tables() raises:
     process: the same source, read as it is; a publication of another pointer is refused by the table). Once per
     Scrublet construction: three table reads (an acquire each), and at most three publications in the process's life.
     Serial by nature: metadata."""
+    seam_scrublet_ops_publish()  # the Scrublet table (x_prep/scrublet_publish.mojo; the prep unit's in a split build)
     comptime m = MEMBER_ROUTE_MODE
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         var key = NeighborsEntryKey(m, 0)
-        try:
-            _ = db_ops_entry(key)
-        except error:
-            _ = error
-            var api = SCRUBLET_OPS_HOST_API.get_or_create_ptr()
-            db_ops_publish(key, Int(api[].entries.unsafe_ptr()), scrublet_ops_host_v1)
         try:
             _ = pca_ops_entry(key)
         except error:
@@ -392,12 +385,6 @@ def fam2f_scrublet_tables() raises:
             neighbors_ops_publish(key, Int(api[].entries.unsafe_ptr()), neighbors_ops_host_v1)
     else:
         var key = NeighborsEntryKey(m, MEMBER_ROUTE_VENDOR)
-        try:
-            _ = db_ops_entry(key)
-        except error:
-            _ = error
-            var api = SCRUBLET_OPS_DEVICE_API.get_or_create_ptr()
-            db_ops_publish(key, Int(api[].entries.unsafe_ptr()), scrublet_ops_device_v1)
         try:
             _ = pca_ops_entry(key)
         except error:

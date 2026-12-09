@@ -18,12 +18,13 @@ from core.member_route_rows import scaler_route_row, kmeans_route_row, member_ro
 from core.linear_route import linear_route_slots, linear_route_weighted_slot, linear_route_tsqr_slot
 # StandardScaler / MinMaxScaler
 from core.scaler_member import scaler_member_v2
-from core.scaler_native_api import scaler_native_v1, SCALER_OP_COUNT
-from preprocessing.scaler_native_host import ScalerHostKernels
-from preprocessing.scaler_native_device import ScalerDeviceKernels
-from preprocessing.prep_member_store import prep_member_store_v1
-from x_prep.transport_host import x_prep_transport_host_v1
-from x_prep.transport_device import x_prep_transport_device_v1
+from core.scaler_native_api import SCALER_OP_COUNT
+# the prep stack's entries (x_prep/seam_prep.mojo: inlined in the single library, the prep unit's in a split build)
+from x_prep.seam_prep import (
+    seam_scaler_native_host, seam_scaler_native_device, seam_scaler_host_direct, seam_scaler_device_direct,
+    seam_prep_member_store, seam_xp_transport_host, seam_xp_transport_device, seam_metrics_program_host,
+    seam_metrics_program_device,
+)
 from x_prep.transport_abi import XP_OP_COUNT
 # KMeans
 from core.kmeans_member import kmeans_member_v2
@@ -42,8 +43,6 @@ from x_linear.tsqr_descriptor_host import x_linear_tsqr_host_v1
 from x_linear.tsqr_descriptor_device import x_linear_tsqr_device_v1
 # LinearRegression / Ridge score (fifth: the x_metrics R^2 program, lane M-NB SHARED NEED 2)
 from x_metrics.descriptor_schema import MP_OPERATION_COUNT
-from x_metrics.descriptor_host import metrics_program_host_v1
-from x_metrics.descriptor_device import metrics_program_device_v1
 #: The families of this rows file (the resolver's refusal words list them in MEMBER_ROUTE_FAMILIES).
 comptime OWN_ROUTE_FAMILIES = "Scaler (34), KMeans (24), Linear (0)"
 
@@ -63,11 +62,10 @@ def own_route_row(family: Int, device: Int, mode: Int, vendor: Int) raises -> Me
     var route = DeviceRoute(member_route_row_device(v))
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         if family == MEMBER_FAMILY_SCALER:
+            var transport = EntryRef(seam_xp_transport_host(), entry_ref_word(m, v, XP_OP_COUNT))
             route = scaler_route_row(m, v,
-                EntryRef(scaler_native_v1[ScalerHostKernels], entry_ref_word(m, v, SCALER_OP_COUNT)),
-                EntryRef(x_prep_transport_host_v1, entry_ref_word(m, v, XP_OP_COUNT)),
-                ScalerHostKernels.direct() == 1,
-                EntryRef(x_prep_transport_host_v1, entry_ref_word(m, v, XP_OP_COUNT)), False)
+                EntryRef(seam_scaler_native_host(), entry_ref_word(m, v, SCALER_OP_COUNT)),
+                transport, seam_scaler_host_direct() == 1, transport, False)
         elif family == MEMBER_FAMILY_KMEANS:
             var entry = EntryRef(kmeans_host_native_v1, entry_ref_word(m, v, KMEANS_NATIVE_COUNT))
             route = kmeans_route_row(m, v, entry, KMeansNativeDriver(entry.call).metadata(KMEANS_CAPABILITIES))
@@ -78,15 +76,15 @@ def own_route_row(family: Int, device: Int, mode: Int, vendor: Int) raises -> Me
             linear_route_tsqr_slot(route, x_linear_tsqr_host_v1, m, v)
             # LinearRegression / Ridge score: the x_metrics R^2 program (lane M-NB SHARED NEED 2; the Python door's
             # bindings/member_linear_boundary_door.mojo:83 `linear_member_metrics`)
-            route.fifth = EntryRef(metrics_program_host_v1, entry_ref_word(m, v, MP_OPERATION_COUNT))
+            route.fifth = EntryRef(seam_metrics_program_host(), entry_ref_word(m, v, MP_OPERATION_COUNT))
             route.has_fifth = True
     else:
         if family == MEMBER_FAMILY_SCALER:
             route = scaler_route_row(m, v,
-                EntryRef(scaler_native_v1[ScalerDeviceKernels], entry_ref_word(m, v, SCALER_OP_COUNT)),
-                EntryRef(x_prep_transport_device_v1, entry_ref_word(m, v, XP_OP_COUNT)),
-                ScalerDeviceKernels.direct() == 1,
-                EntryRef(prep_member_store_v1, entry_ref_word(m, v, XP_OP_COUNT)), True)
+                EntryRef(seam_scaler_native_device(), entry_ref_word(m, v, SCALER_OP_COUNT)),
+                EntryRef(seam_xp_transport_device(), entry_ref_word(m, v, XP_OP_COUNT)),
+                seam_scaler_device_direct() == 1,
+                EntryRef(seam_prep_member_store(), entry_ref_word(m, v, XP_OP_COUNT)), True)
         elif family == MEMBER_FAMILY_KMEANS:
             var entry = EntryRef(kmeans_device_native_v1, entry_ref_word(m, v, KMEANS_NATIVE_COUNT))
             route = kmeans_route_row(m, v, entry, KMeansNativeDriver(entry.call).metadata(KMEANS_CAPABILITIES))
@@ -96,7 +94,7 @@ def own_route_row(family: Int, device: Int, mode: Int, vendor: Int) raises -> Me
             linear_route_weighted_slot(route, ridge_fit_device_v1, m, v)
             linear_route_tsqr_slot(route, x_linear_tsqr_device_v1, m, v)
             # score: the x_metrics R^2 program of this column (lane M-NB SHARED NEED 2)
-            route.fifth = EntryRef(metrics_program_device_v1, entry_ref_word(m, v, MP_OPERATION_COUNT))
+            route.fifth = EntryRef(seam_metrics_program_device(), entry_ref_word(m, v, MP_OPERATION_COUNT))
             route.has_fifth = True
     if family == MEMBER_FAMILY_SCALER:
         plan.member = MemberRef(EntryRef(scaler_member_v2, 0), 0)

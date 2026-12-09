@@ -100,9 +100,12 @@ from core.member_schema_table import schema_estimator
 from core.member_state_table import MemberStatePtr, member_state_find
 from core.native_resolve import native_resolve_word
 from core.native_unit_os_threads_run import native_unit_cores
-from core.ensemble_member import (
-    meta_plan_mint_with, meta_plan_clone, meta_plan_adopt, meta_plan_release, META_ITERIMP, META_PARAM_COUNT,
-    META_SEARCH_CLASSIFIER, META_SEARCH_REGRESSOR,
+from core.ensemble_member import meta_plan_mint_with, meta_plan_clone, meta_plan_adopt, meta_plan_release
+# lane split-seams-a: the META words and types live in core/meta_words.mojo (moved unchanged; the shared code names
+# them there without this file's members)
+from core.meta_words import (
+    MetaNested, MetaAdmitFit, meta_admit_handle, META_ITERIMP, META_PARAM_COUNT, META_SEARCH_CLASSIFIER,
+    META_SEARCH_REGRESSOR,
 )
 
 #: The C library's words for a nested estimator handle it cannot take (the C ABI's own refusals: no Python class
@@ -121,45 +124,8 @@ comptime META_NESTED_AUX = (
 )
 
 
-struct MetaNested(Copyable, Movable):
-    """One nested estimator, cloned for a META (module note). `plan.params` are its NEW words; `plan.member` carries
-    its family's capability union (core/ensemble_member.mojo `_nested_outputs` asks `plan.member.can`); `mask` is its
-    kind-exact capability mask (what the Python admission asks with `member_kind_capabilities`); `owned` the plan
-    store entries cloned for a nested META (adopted by the META's entry in `meta_admit_plan`, released by
-    `meta_nested_release` when the admission fails first). `type_classifier`: the nested CLASS is a classifier, what
-    the Python door reads as `plan["classifier"]` (the class's `_estimator_type`, bindings/member_ensemble_boundary_
-    door.mojo:433): the schema estimator's role for a state made by name (`meta_nested_of_state`), else the kind's
-    classifier bit (a plan built in core with no schema estimator: the caller may set it from the schema it read)."""
-    var plan: MemberPlan
-    var mask: Int
-    var type_classifier: Bool
-    var index: Int
-    var name: String
-    var keys: List[String]
-    var values: List[SchemaValue]
-    var owned: List[Int]
-
-    def __init__(out self, var plan: MemberPlan, mask: Int):
-        self.plan = plan^
-        self.mask = mask
-        self.type_classifier = (mask & MEMBER_CAN_CLASSIFIER) != 0
-        self.index = -1
-        self.name = String("")
-        self.keys = List[String]()
-        self.values = List[SchemaValue]()
-        self.owned = List[Int]()
-
-    def classifier(self) -> Bool:
-        """The nested estimator's CLASS is a classifier (`type_classifier`: the door's `plan["classifier"]`)."""
-        return self.type_classifier
-
-    def kind_classifier(self) -> Bool:
-        """The nested estimator's KIND reads y as class codes (its kind-exact mask's MEMBER_CAN_CLASSIFIER bit)."""
-        return (self.mask & MEMBER_CAN_CLASSIFIER) != 0
-
-    def has(self, needs: Int) -> Bool:
-        """Its kind answers every bit of `needs`."""
-        return (self.mask & needs) == needs
+# `MetaNested` (one nested estimator, cloned for a META) moved unchanged to core/meta_words.mojo (lane split-seams-a:
+# the shared code names it without this file's members); imported below
 
 
 def _family_union(mut plan: MemberPlan) raises:
@@ -404,13 +370,7 @@ def meta_admit_plan(kind: Int, flag: Float64, folds: Int, cap: Int, serving: Boo
     return plan^
 
 
-@always_inline
-def meta_admit_handle(plan: MemberPlan) -> Int:
-    """The plan store handle a META plan names (NEW word 1); 0 for a plan that names none (an IterativeImputer
-    plan, a plan of another family)."""
-    if plan.family != MEMBER_FAMILY_ENSEMBLE or len(plan.params) < 2 or Int(plan.params[0]) == META_ITERIMP:
-        return 0
-    return Int(plan.params[1])
+# `meta_admit_handle` moved unchanged to core/meta_words.mojo (lane split-seams-a); imported above
 
 
 def meta_admit_release(plan: MemberPlan):
@@ -436,55 +396,8 @@ def meta_admit_release(plan: MemberPlan):
 comptime _LAYOUT_COLUMN_MAJOR = 256
 
 
-struct MetaAdmitFit(Movable):
-    """WHAT THE FIT-TIME ADMISSION HANDS THE C OWNER'S FIT (core/meta_admit_named.mojo `meta_admit_renew`; was lane
-    E1c's MetaSearchFit, one struct for every kind). The labels of a classifier fit on the caller's numeric or TEXT
-    labels, ENCODED ONCE (core/member_labels.mojo `member_labels_encode`, the encoder the member fit would run):
-    `codes` the rows' int32 class codes (rows x `outputs`, row-major), `labels` the classes (one item per output;
-    empty when nothing was encoded: class codes given, a regressor, no y), `counts` each output's class count (a
-    multi-output fit's `MemberCall.class_counts`; empty for one output). The C owner hands the codes to the member fit
-    as y with `classes()` (its own encode then does not run) and keeps `labels` as the fit's. `groups`: the fit's
-    `groups` keyword as int64 ids for a splitter that reads groups (empty: none), `MemberCall.groups`. Owned by the
-    caller's frame for the whole fit: the views point into it (AGENTS.md part 6: name it again after the fit)."""
-    var codes: List[Int32]
-    var labels: List[MemberLabels]
-    var counts: List[Int]
-    var groups: List[Int64]
-    var rows: Int
-    var outputs: Int
-
-    def __init__(out self):
-        self.codes = List[Int32]()
-        self.labels = List[MemberLabels]()
-        self.counts = List[Int]()
-        self.groups = List[Int64]()
-        self.rows = 0
-        self.outputs = 1
-
-    def encoded(self) -> Bool:
-        """The labels were encoded here: the fit takes `y_codes()` with `classes()` (and `counts_address()`)."""
-        return len(self.labels) > 0
-
-    def classes(self) -> Int:
-        """The class count the fit takes: the one output's, or the first output's (a multi-output fit reads
-        `counts_address()`)."""
-        return self.labels[0].count() if len(self.labels) > 0 else 0
-
-    def y_codes(self) -> MemberMatrix:
-        """The rows' class codes as the member fit's y (int32, rows x outputs), a view into `codes`."""
-        return MemberMatrix(Int(self.codes.unsafe_ptr()), self.rows, self.outputs, MEMBER_I32)
-
-    def counts_address(self) -> Int:
-        """`MemberCall.class_counts` of a multi-output fit (0: one output)."""
-        if len(self.counts) == 0:
-            return 0
-        return Int(self.counts.unsafe_ptr())
-
-    def groups_view(self) -> MemberMatrix:
-        """The groups as `MemberCall.groups` (int64, rows x 1; rows 0: none), a view into `groups`."""
-        if len(self.groups) == 0:
-            return MemberMatrix()
-        return MemberMatrix(Int(self.groups.unsafe_ptr()), len(self.groups), 1, MEMBER_I64)
+# `MetaAdmitFit` (what the fit-time admission hands the C owner's fit) moved unchanged to core/meta_words.mojo (lane
+# split-seams-a); imported above
 
 
 def meta_admit_encode(y: MemberMatrix, name: String, mut fit: MetaAdmitFit) raises:

@@ -121,6 +121,7 @@ from core.meta_admit import (
     # the fit-time admission's shared parts (lane p3-e0b: one body with the other kinds')
     MetaAdmitFit, meta_admit_encode, meta_admit_folds, meta_admit_groups,
 )
+from core.meta_words import meta_admit_search_serves, meta_search_renews  # lane split-seams-a (moved unchanged)
 from core.ensemble_member import (
     META_SEARCH_CLASSIFIER, META_SEARCH_REGRESSOR, META_PARAM_COUNT, META_PARAM_SERVING, META_BLOCK_SEARCH,
     META_SEARCH_HEAD, META_BLOCK_NESTED, META_RFE_CLASSIFIER, META_RFE_REGRESSOR,
@@ -166,8 +167,8 @@ from core.member_param_tree import tree_nested_of  # lane parity-large-c (G17): 
 from core.device_route import DEVICE_CPU
 # the public r2 kernel of this column (the Python admission's default-option kernels, `_admit_search` :5314-5355:
 # `metrics_r2_entry(MetricsEntryKey(...))` of the host image for a host candidate, the device image otherwise)
-from metrics.host.r2_entry_host import metrics_r2_host_v1
-from metrics.r2_entry_device import metrics_r2_device_v1
+# the R^2 entries (x_prep/seam_prep.mojo: inlined in the single library, the prep unit's in a split build)
+from x_prep.seam_prep import seam_metrics_r2_host, seam_metrics_r2_device
 
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -201,21 +202,8 @@ comptime _MULTI_OUTPUT_PENDING = (_PENDING + "a named scorer over a multi-output
 # ------------------------------------------------------------ who this file serves
 
 
-def meta_admit_search_serves(e: SchemaEstimator) -> Bool:
-    """GridSearchCV and RandomizedSearchCV: the ENSEMBLE search kinds (core/ensemble_member.mojo
-    META_SEARCH_CLASSIFIER / META_SEARCH_REGRESSOR; the schema names kind 10, the admission picks 10 or 11 from the
-    base, as the Python admission does). One compare, no state."""
-    return e.family == MEMBER_FAMILY_ENSEMBLE and (e.kind == META_SEARCH_CLASSIFIER or e.kind == META_SEARCH_REGRESSOR)
-
-
-def meta_search_renews(plan: MemberPlan) -> Bool:
-    """Whether a state on `plan` is a search this file admits at each fit (`meta_search_renew`): an ENSEMBLE plan
-    whose kind word is a search kind and which is not a serving plan. Two compares; the C owner's fit asks it once
-    per fit of an ENSEMBLE state (every other family pays one compare of its family)."""
-    if plan.family != MEMBER_FAMILY_ENSEMBLE or len(plan.params) != META_PARAM_COUNT:
-        return False
-    var kind = Int(plan.params[0])
-    return (kind == META_SEARCH_CLASSIFIER or kind == META_SEARCH_REGRESSOR) and plan.params[META_PARAM_SERVING] == 0.0
+# `meta_admit_search_serves` and `meta_search_renews` (one compare each, asked by the shared code) moved unchanged to
+# core/meta_words.mojo (lane split-seams-a); imported with the other words at the top
 
 
 # ------------------------------------------------------------ named values
@@ -1583,17 +1571,22 @@ def _renew_with(entry: MemberStatePtr, mut slots: List[MetaNested], scoring: _Sc
         if len(scoring.codes) > 0:
             var kernels = List[EntryRef](capacity=len(slots))
             var kernel_ok = List[UInt8](capacity=len(slots))
+            # the two R^2 entries, asked once per plan (x_prep/seam_prep.mojo), never per candidate
+            var r2_host = EntryRef(seam_metrics_r2_host(), 0)
+            var r2_device = r2_host
+            comptime if not MEMBER_ROUTE_COLUMN_HOST:
+                r2_device = EntryRef(seam_metrics_r2_device(), 0)
             for c in range(len(slots)):  # small-loop(the candidates: the r2 kernel of each one's route)
                 # the image the door picks PER CANDIDATE (:5333-5354): the CPU image for a host route (a candidate
                 # with device='cpu' on a GPU column included; audit p3-e1c: this took the column's kernel for every
                 # candidate), else this column's device image; the CPU column has no device image to name
                 comptime if MEMBER_ROUTE_COLUMN_HOST:
-                    kernels.append(EntryRef(metrics_r2_host_v1, 0))
+                    kernels.append(r2_host)
                 else:
                     if slots[c].plan.route.device == DEVICE_CPU:
-                        kernels.append(EntryRef(metrics_r2_host_v1, 0))
+                        kernels.append(r2_host)
                     else:
-                        kernels.append(EntryRef(metrics_r2_device_v1, 0))
+                        kernels.append(r2_device)
                 kernel_ok.append(UInt8(1))
             meta_plan_metric_kernels(handle, kernels^, kernel_ok^, scoring.own_row)
         var call = MemberCall(plan.route)
