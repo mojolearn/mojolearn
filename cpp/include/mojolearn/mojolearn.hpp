@@ -2213,11 +2213,12 @@ struct ResultGuard {
 
 } // namespace detail
 
-/// A split method's answer (lane adapter-split-key: the manifest's "split_by_attribute", MultiOutputClassifier's and a
-/// multi-output k-NN classifier's predict_proba): ONE column-major buffer of rows x (k_1 + ... + k_t) elements the core
-/// wrote, and one (rows, k_j) column-major view of it per output (output j's columns are contiguous there), k_j the
-/// core's per-output counts. A one-output fit has one part, the whole answer. Move-only; the views stay valid while
-/// it lives.
+/// A split method's answer (lane adapter-split-key: the manifest's "split_by_attribute", tools/ops/adapter_templates/plan.py
+/// SPLIT rule; MultiOutputClassifier's and a multi-output k-NN classifier's predict_proba_outputs): ONE column-major
+/// buffer of rows x (k_1 + ... + k_t) elements the core wrote (MOJOLEARN_LAYOUT_COLUMN_MAJOR in the dst dtype word,
+/// capi/mojolearn_core.h "WHAT THE CORE CONVERTS": the core writes it once), and one (rows, k_j) column-major view of
+/// it per output (output j's columns are contiguous there), k_j the core's per-output counts. A one-output fit has
+/// one part, the whole answer. Move-only; the views point into the buffer it owns and stay valid while it lives.
 template <class T>
 class PerOutput {
 public:
@@ -2241,19 +2242,25 @@ public:
     /// The buffer the core writes (column-major rows x cols).
     T *data() noexcept { return data_.get(); }
 
-    /// Cuts the buffer by the core's counts (offsets only); refused in words when they do not sum to the columns.
-    void cut(const std::vector<std::int64_t> &counts) {
+    /// Cuts the buffer by the core's counts (offsets only); refused in words when they do not cover its columns
+    /// (tools/ops/adapter_templates/plan.py SPLIT_COVER_TEXT).
+    void cut(const std::vector<std::int64_t> &counts, const char *attribute) {
+        std::int64_t total = 0;
+        bool sound = true;
+        for (std::int64_t k : counts) {  // (the offsets' end)
+            sound = sound && k >= 0;
+            total += k;
+        }
+        if (!sound || total != cols_) {
+            throw Error(std::string("RuntimeError: mojolearn: the per-output counts of ") + attribute + " cover " +
+                        std::to_string(total) + " of the answer's " + std::to_string(cols_) + " columns");
+        }
         std::int64_t at = 0;
         parts_.clear();
         parts_.reserve(counts.size());
         for (std::int64_t k : counts) {  // (one view per output)
-            if (k < 0 || at + k > cols_) break;
             parts_.emplace_back(data_.get() + at * rows_, rows_, k, Layout::column_major);
             at += k;
-        }
-        if (at != cols_ || parts_.size() != counts.size()) {
-            throw Error("RuntimeError: mojolearn: the per-output counts do not cover the answer's " +
-                        std::to_string(cols_) + " columns");
         }
     }
 
@@ -3508,46 +3515,51 @@ protected:
         return result;
     }
 
-    /// lane adapter-split-key (the manifest's "split_by_attribute", plan.split_by_attribute: one rule for every
-    /// adapter): one operation's rows answer as one (n, k_j) view per output (PerOutput: the core writes ONE
-    /// column-major buffer, each output's columns contiguous in it; no copy), k_j read from the core under the same lock:
-    /// counts 0 ("item_sizes") each item's element count of LIST attribute `attribute` (mojolearn_estimator_attribute_form
-    /// kind MOJOLEARN_PRESENT_LIST, then mojolearn_estimator_attribute_item with no dst; any other form, a one-output
-    /// fit: one part, the whole answer), counts 1 ("values") the integer vector attribute's values.
+    /// lane adapter-split-key (the manifest's "split_by_attribute"; tools/ops/adapter_templates/plan.py SPLIT rule, one
+    /// for every adapter): the per-output column counts of a split method, the values of the fitted integer attribute
+    /// `attribute` read from the core: one sizing read (all a one-output fit pays), then one copy of its t values;
+    /// std::nullopt when the core answers it as Python's None (MOJOLEARN_DTYPE_NONE: a fit on one output). The caller
+    /// holds the state's lock.
+    std::optional<std::vector<std::int64_t>> split_counts(const char *attribute) {
+        std::int64_t rows = 0, cols = 0, dtype = 0;
+        detail::check(mojolearn_estimator_attribute(estimator_, state_, attribute, nullptr, 0, -1, &rows, &cols, &dtype),
+                      "attribute");
+        if (dtype == MOJOLEARN_DTYPE_NONE) return std::nullopt;
+        std::vector<std::int64_t> ks(static_cast<std::size_t>(rows * cols > 0 ? rows * cols : 0));
+        if (!ks.empty()) {
+            detail::check(mojolearn_estimator_attribute(estimator_, state_, attribute, ks.data(),
+                                                        static_cast<std::int64_t>(ks.size() * 8), MOJOLEARN_DTYPE_I64,
+                                                        &rows, &cols, &dtype), "attribute");
+        }
+        return ks;
+    }
+
+    /// The SPLIT rule's typed form: a split method's one-array answer was just computed; a fit of several outputs (its
+    /// attribute not None) is refused with `text` (plan.py SPLIT_REFUSAL_TEXT, naming the per-output method). One
+    /// sizing read per call; a one-output fit pays nothing else.
+    void split_refuse(const char *attribute, const char *text) {
+        bool several = false;
+        {
+            const std::unique_lock<std::mutex> lock = serial();
+            several = split_counts(attribute).has_value();
+        }
+        if (several) throw Error(text);
+    }
+
+    /// The per-output method of a split method (the SPLIT rule): one operation's rows answer as one (n, k_j) view per
+    /// output (PerOutput: the core writes ONE column-major buffer, a documented dst layout, each output's columns
+    /// contiguous in it; no adapter copy), k_j read from the core under the same lock (`split_counts`); a fit on one
+    /// output gives one part, the whole answer.
     template <class T>
-    PerOutput<T> call_split(const detail::Method &m, const Input &X, const Keywords &keywords, const char *attribute,
-                            std::int64_t counts) {
+    PerOutput<T> call_split(const detail::Method &m, const Input &X, const Keywords &keywords, const char *attribute) {
         require();
         const std::unique_lock<std::mutex> lock = serial();
         const detail::Extent size = output_extent(m.op, detail::query_flags(m), X, Input(), 0);
         PerOutput<T> result(size.rows, size.cols);
         invoke(m, X, Input(), Input(), result.data(), size.rows, size.cols,
                detail::dtype_word<T>() | MOJOLEARN_LAYOUT_COLUMN_MAJOR, keywords, nullptr, {});
-        std::vector<std::int64_t> ks;
-        std::int64_t rows = 0, cols = 0, dtype = 0;
-        if (counts == 1) {
-            detail::check(mojolearn_estimator_attribute(estimator_, state_, attribute, nullptr, 0, -1, &rows, &cols,
-                                                        &dtype), "attribute");
-            ks.resize(static_cast<std::size_t>(rows * cols > 0 ? rows * cols : 0));
-            if (!ks.empty()) {
-                detail::check(mojolearn_estimator_attribute(estimator_, state_, attribute, ks.data(),
-                                                            static_cast<std::int64_t>(ks.size() * 8), MOJOLEARN_DTYPE_I64,
-                                                            &rows, &cols, &dtype), "attribute");
-            }
-        } else {
-            std::int64_t form[6] = {0, 0, 0, 0, 0, 0};
-            detail::check(mojolearn_estimator_attribute_form(estimator_, state_, attribute, form),
-                          "estimator_attribute_form");
-            if (form[0] == MOJOLEARN_PRESENT_LIST) {
-                for (std::int64_t i = 0; i < form[2]; ++i) {  // (one size ask per output, once per call)
-                    detail::check(mojolearn_estimator_attribute_item(estimator_, state_, attribute, i, nullptr, 0, -1,
-                                                                     &rows, &cols, &dtype), "attribute_item");
-                    ks.push_back(rows * cols);
-                }
-            }
-        }
-        if (ks.empty()) ks.push_back(size.cols);  // (no cut: the whole answer is the one part)
-        result.cut(ks);
+        const std::optional<std::vector<std::int64_t>> ks = split_counts(attribute);
+        result.cut(ks ? *ks : std::vector<std::int64_t>{size.cols}, attribute);
         return result;
     }
 

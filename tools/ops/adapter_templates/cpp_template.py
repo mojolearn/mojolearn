@@ -1061,10 +1061,28 @@ def method_lines(e, cls, m, form, names):
         kextra = with_extra(knamed)
         first = ", ".join(p for p in [x_param, y_param] + kparams if p)
         lead = first + ", " if first else ""
+        # lane adapter-split-key (plan.py SPLIT rule, one for every adapter; C++'s return type is one Matrix): a split
+        # method keeps its one-array forms, which refuse a fit of several outputs naming the per-output method
+        # (`split_refuse` after the call: one sizing read), and gains `<method>_outputs`, one view per output
+        sb = plan.split_by_attribute(m)
+        split = cpp_name(shown_name + "_outputs", "method") if sb else None
+        if sb and not cpp_split_offered(m):
+            raise Refused("cpp_template: %s.%s is cut per output (split_by_attribute) but has no C++ per-output form "
+                          "(a keyword argument or a dtype from the block)" % (e["name"], m["name"]))
+        refuse = ("        split_refuse(%s, %s);" % (cstr(sb), cstr(plan.split_refusal(e["name"], shown_name, split)))
+                  if sb else None)
+        if sb:
+            out.append("    /// %s" % plan.split_doc(sb, split + "()", "whole"))
         if m["output_dtype_from_block"]:
             # adapters4 (genfix4 G4-4): the model's own dtype (the core's OUTPUTS answer), never a fixed float32
             out.append("    AnyArray %s(%sconst Keywords &keywords = Keywords()) {" % (name, lead))
             out.append("        return call_rows_any(%s, %s, keywords%s%s);" % (lit, x_arg, y_arg, kextra))
+        elif sb:
+            out.append("    template <class T = %s>" % element_of(e, m))
+            out.append("    Matrix<T> %s(%sconst Keywords &keywords = Keywords()) {" % (name, lead))
+            out.append("        Matrix<T> answer = call_rows<T>(%s, %s, keywords%s%s);" % (lit, x_arg, y_arg, kextra))
+            out.append(refuse)
+            out.append("        return answer;")
         else:
             out.append("    template <class T = %s>" % element_of(e, m))
             out.append("    Matrix<T> %s(%sconst Keywords &keywords = Keywords()) {" % (name, lead))
@@ -1074,21 +1092,16 @@ def method_lines(e, cls, m, form, names):
             # (the Output overload takes the keyword arguments' place: with them, `f(X, out)` would be ambiguous)
             out.append("    void %s(%sconst Output &out, const Keywords &keywords = Keywords()) {" % (name, lead))
             out.append("        call_into(%s, %s, out, keywords%s);" % (lit, x_arg, y_arg))
+            if sb:
+                out.append(refuse)
             out.append("    }")
-        sb = m.get("split_by_attribute")
-        if cpp_split_offered(m):
-            # lane adapter-split-key (plan.split_by_attribute): Python's list of one (n, k_j) array per output, as
-            # PerOutput: one column-major buffer the core writes and one view per output (no copy), k_j read from the
-            # core; the whole-matrix method above is unchanged
-            split = cpp_name(shown_name + "_outputs", "method")
+        if sb:
             claim("class %s" % cls, names, split, "the per-output form of method %s" % m["name"])
-            out.append("    /// %s(X): %s's answer as one (rows, k_j) column-major view per output (Python's list of "
-                       "arrays; a one-output fit: one part, the whole answer), k_j read from the core (%s)." % (
-                           split, shown_name, sb["attribute"]))
+            out.append("    /// %s(X): %s" % (split, plan.split_doc(sb, None, "parts")))
+            out.append("    /// Each part is a (rows, k_j) column-major view into the one buffer the result owns.")
             out.append("    template <class T = %s>" % element_of(e, m))
             out.append("    PerOutput<T> %s(const Input &X, const Keywords &keywords = Keywords()) {" % split)
-            out.append("        return call_split<T>(%s, X, keywords, %s, %d);" % (lit, cstr(sb["attribute"]),
-                                                                                   sb["word"]))
+            out.append("        return call_split<T>(%s, X, keywords, %s);" % (lit, cstr(sb)))
             out.append("    }")
         if has_x and m["output"].get("role") == "class_codes" and fit_takes_labels(e):
             text = cpp_name(shown_name + "_text", "method")
@@ -2766,6 +2779,14 @@ def split_case_lines(conformance, estimators, left_classes=()):
                 "        %s m;" % cls,
                 "        m.fit(X, mojolearn::Input(y%d, %d, %d));" % (k, rows, t),
                 "        const auto parts = m.%s(X);" % fn,
+                # (the SPLIT rule: the one-array form refuses a fit of several outputs, naming this method)
+                "        bool refused = false;",
+                "        try {",
+                "            (void)m.%s(X);" % cpp_name(split["public"], "method"),
+                "        } catch (const mojolearn::Error &) {",
+                "            refused = true;",
+                "        }",
+                "        report(%s, refused);" % what,
                 "        report(%s, parts.size() == %d);" % (what, t),
                 "        for (std::size_t j = 0; j < parts.size() && j < %d; ++j) {" % t,
                 "            report(%s, parts[j].rows() == %d && parts[j].cols() == counts[j]);" % (what, rows),
