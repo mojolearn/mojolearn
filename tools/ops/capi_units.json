@@ -72,6 +72,18 @@
    "member_rows": [],
    "function_rows": ["core/function_rows_misc_b.mojo", "core/function_rows_recipe.mojo", "core/function_rows_custom_evidence.mojo", "core/function_rows_formats.mojo", "core/function_rows_medimage.mojo", "core/function_rows_h5ad.mojo"],
    "families": [], "kind_families": [], "words_families": [],
-   "note": "check, recipe, verify_recipe, model_verify, import formats, medimage and h5ad function tables"}
+   "note": "check, recipe, verify_recipe, model_verify, import formats, medimage and h5ad function tables"},
+  {"unit": "nnrt", "root": "capi/split/unit_nnrt.mojo", "member_rows": [], "function_rows": [],
+   "families": [], "kind_families": [], "words_families": [],
+   "note": "SUPPORT UNIT (round 3, sub-lane split-nnrt): the autograd / training runtime the neural and language units call through seams"},
+  {"unit": "linalg", "root": "capi/split/unit_linalg.mojo", "member_rows": [], "function_rows": [],
+   "families": [], "kind_families": [], "words_families": [],
+   "note": "SUPPORT UNIT (round 3, sub-lane split-linalg): x_decomp and its linear algebra, called through seams"},
+  {"unit": "prep", "root": "capi/split/unit_prep.mojo", "member_rows": [], "function_rows": [],
+   "families": [], "kind_families": [], "words_families": [],
+   "note": "SUPPORT UNIT (round 3, sub-lane split-prep): x_prep, metrics and x_metrics, called through seams"},
+  {"unit": "nbr", "root": "capi/split/unit_nbr.mojo", "member_rows": [], "function_rows": [],
+   "families": [], "kind_families": [], "words_families": [],
+   "note": "SUPPORT UNIT (round 3, sub-lane split-nbr): neighbors, x_neighbors, x_ann, ivf, called through seams"}
  ]
 }
