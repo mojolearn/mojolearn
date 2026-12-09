@@ -358,6 +358,10 @@ comptime FM_BLOCK_MODEL_SHA = MEMBER_BLOCK_FAMILY + 22
 #: (export then import) keeps its outputs; an import takes it (or `call.class_counts` at the completing import of a
 #: model file) before its completing checks.
 comptime FM_BLOCK_CLASSES_PER_OUTPUT = MEMBER_BLOCK_FAMILY + 23
+#: `n_classes_` of a forest / tree classifier (audit trees-multioutput E): int64 1 x 1, the class count, for a
+#: one-output fit (the schema's "scalar_when_one": scikit-learn's int); 1 x n_outputs, each output's count, for a
+#: multi-output fit (scikit-learn's list). By name only, never in the index walk (it is derived: no digest moves).
+comptime FM_BLOCK_N_CLASSES = MEMBER_BLOCK_FAMILY + 24
 comptime _HEAD = FM_HEAD
 comptime _BLOCKS = 6
 comptime _SLOTS_WORD = FM_WORD_SLOTS
@@ -2211,6 +2215,15 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
             call[].dst = MemberMatrix(Int(slot[].mo.count_words.unsafe_ptr()), 1, slot[].mo.n_outputs, MEMBER_I64)
         else:
             call[].dst = MemberMatrix(0, 0, 0, MEMBER_NONE)
+    elif block == FM_BLOCK_N_CLASSES and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # `n_classes_` (audit trees-multioutput E): the class count (1 x 1, an Int word read as int64) of a
+        # one-output classifier, each output's count of a multi-output one; by name only
+        if not slot[].classifier:
+            raise Error("AttributeError: '" + _public_name(slot, estimator) + "' object has no attribute 'n_classes_'")
+        if slot[].mo.multi():
+            call[].dst = MemberMatrix(Int(slot[].mo.count_words.unsafe_ptr()), 1, slot[].mo.n_outputs, MEMBER_I64)
+        else:
+            call[].dst = MemberMatrix(Int(UnsafePointer(to=slot[].classes)), 1, 1, MEMBER_I64)
     else:
         raise Error("member ABI: a forest member has no fitted block " + String(block))
     call[].block = block

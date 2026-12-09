@@ -502,10 +502,12 @@
         },
         {
           "name": "n_classes_",
-          "shape_query": "classes",
-          "shape": "scalar",
+          "block": "FAMILY+24",
+          "scalar_when_one": true,
+          "shape": "[o]",
           "dtype": "I64",
-          "doc": "Number of classes."
+          "doc": "Number of classes (a list, one count per output, for a fit on a 2-D `y`).",
+          "note": "audit trees-multioutput E: ensemble/forest_member_run.mojo FM_BLOCK_N_CLASSES, int64: 1 x 1 the class count of a one-output fit (scalar_when_one: an int, as before), 1 x outputs each output's count of a multi-output fit (scikit-learn's list); by name only"
         },
         {
           "name": "classes_",
