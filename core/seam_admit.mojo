@@ -23,6 +23,7 @@ from core.member_families import (
 from core.member_admit_linear import linear_admit_shape, linear_admit_value, linear_admit_weights
 from core.member_admit_prepsel import prepsel_admit_shape, prepsel_admit_value, prepsel_admit_after_xy
 from core.member_admit_kernel import kernel_admit_shape, kernel_admit_value, kernel_admit_weights
+from core.kernel_family_admit import kernel_svm_fp_admit_shape, kernel_svm_fp_admit_fit
 from core.member_admit_trees import trees_x_deferred, trees_admit_value, trees_admit_after_xy, trees_admit_weights
 from core.member_admit_cluster import (
     cluster_admit_value, cluster_admit_settings, cluster_admit_after_xy, cluster_admit_weights,
@@ -149,6 +150,20 @@ def seam_admit_weights(family: Int, kind: Int, weights: MemberMatrix, rows: Int)
         trees_admit_weights(family, kind, weights, rows)
     elif unit == _CLUSTER:
         cluster_admit_weights(family, kind, weights, rows)
+
+
+@always_inline
+def seam_ksvm_fp_admit_shape(x: MemberMatrix, est: String) raises:
+    """A fingerprint KernelSvm's X shape in the Python door's words (core/kernel_family_admit.mojo
+    `kernel_svm_fp_admit_shape`; the door asks only for a state `kernel_svm_fingerprint` names)."""
+    kernel_svm_fp_admit_shape(x, est)
+
+
+@always_inline
+def seam_ksvm_fp_admit_fit(plan: MemberPlan, settings: List[Float64], x: MemberMatrix, est: String) raises -> Int:
+    """A fingerprint KernelSvm fit's admission (core/kernel_family_admit.mojo `kernel_svm_fp_admit_fit`): the FIT
+    flags."""
+    return kernel_svm_fp_admit_fit(plan, settings, x, est)
 
 
 @always_inline

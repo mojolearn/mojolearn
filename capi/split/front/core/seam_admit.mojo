@@ -6,11 +6,12 @@ core/member_admit_<unit>.mojo `member_admit_<unit>_answer`). The shared surface 
 old branch called family code, once per public call or shape read (the single form's note): here one acquire load, one
 indirect call and the two small request lists per call. Imports no family module."""
 from core.member_abi import MemberMatrix, MemberPlan
+from core.member_families import MEMBER_FAMILY_KERNEL_SVM
 from core.split_unit import split_unit_seam
 from core.split_unit_map import split_unit_of_family
 from core.seam_ids_b import (
     SEAM_ADMIT_SHAPE, SEAM_ADMIT_VALUE, SEAM_ADMIT_SETTINGS, SEAM_ADMIT_AFTER_XY, SEAM_ADMIT_WEIGHTS,
-    SEAM_X_DEFERRED, SEAM_HOST_SHAPE,
+    SEAM_X_DEFERRED, SEAM_HOST_SHAPE, SEAM_KSVM_FP_SHAPE, SEAM_KSVM_FP_FIT,
 )
 
 
@@ -78,6 +79,27 @@ def seam_admit_weights(family: Int, kind: Int, weights: MemberMatrix, rows: Int)
     var ints: List[Int] = [family, kind, rows]
     _ = split_unit_seam(unit, SEAM_ADMIT_WEIGHTS, addresses, ints^)
     _ = weights
+
+
+def seam_ksvm_fp_admit_shape(x: MemberMatrix, est: String) raises:
+    var addresses: List[Int] = [Int(UnsafePointer(to=x)), Int(UnsafePointer(to=est))]
+    var ints = List[Int]()
+    _ = split_unit_seam(split_unit_of_family(MEMBER_FAMILY_KERNEL_SVM), SEAM_KSVM_FP_SHAPE, addresses, ints^)
+    _ = x
+    _ = est
+
+
+def seam_ksvm_fp_admit_fit(plan: MemberPlan, settings: List[Float64], x: MemberMatrix, est: String) raises -> Int:
+    var flags = 0
+    var addresses: List[Int] = [Int(UnsafePointer(to=plan)), Int(UnsafePointer(to=settings)), Int(UnsafePointer(to=x)),
+                                Int(UnsafePointer(to=est)), Int(UnsafePointer(to=flags))]
+    var ints = List[Int]()
+    _ = split_unit_seam(split_unit_of_family(MEMBER_FAMILY_KERNEL_SVM), SEAM_KSVM_FP_FIT, addresses, ints^)
+    _ = plan
+    _ = settings
+    _ = x
+    _ = est
+    return flags
 
 
 def seam_x_deferred(plan: MemberPlan, operation: Int) raises -> Bool:
