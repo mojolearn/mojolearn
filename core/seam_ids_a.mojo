@@ -33,3 +33,19 @@ comptime SEAM_META_SEARCH_NOTICES_KEEP = 30
 comptime SEAM_PARALLEL_MEMBER_ATTACH = 31
 #: `seam_par_twin_release_handle`: ints [handle].
 comptime SEAM_PAR_TWIN_RELEASE = 32
+# ---- core/seam_metrics.mojo (the metricsfn unit): a composed score's metric, once per score call; each answer is a
+# Float64 at addresses[0]
+#: `seam_score_accuracy`: ints [y_codes address, pred_codes address, n].
+comptime SEAM_SCORE_ACCURACY = 33
+#: `seam_score_accuracy_weighted`: ints [y_codes, pred_codes, n, classes, weights address].
+comptime SEAM_SCORE_ACCURACY_WEIGHTED = 34
+#: `seam_score_r2`: ints [y address, pred address, rows].
+comptime SEAM_SCORE_R2 = 35
+#: `seam_score_r2_weighted`: ints [y, pred, rows, cols, weights address].
+comptime SEAM_SCORE_R2_WEIGHTED = 36
+# ---- core/seam_sequence.mojo (the nnmodels unit: fam2g's Sequence): once per state_dict / load_state_dict call
+#: `seam_sequence_state_dict`: addresses [plan MemberPlan, record MemberSchemaRecord, result List[ResultArray]];
+#: ints [state].
+comptime SEAM_SEQUENCE_STATE_DICT = 37
+#: `seam_sequence_load_state_dict`: addresses [plan, record, keys, values]; ints [state].
+comptime SEAM_SEQUENCE_LOAD_STATE_DICT = 38
