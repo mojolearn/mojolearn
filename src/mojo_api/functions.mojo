@@ -563,7 +563,8 @@ def function_call_by_key(id: Int, keys: List[String], values: List[SchemaValue],
     manifest's "fields_by_key", read_h5ad's "elements"; "" none) is ONE RESULT FIELD PER KEY: that output is present
     with no values of its own, and every RESULT field no visible output names follows the visible outputs, named by
     its key and read in its own form (`get(key)` / `text(key)`). The visible scalars come back in one buffer (an output
-    absent for these values keeps its place as NaN, read as present: the entry answers no presence word for a scalar);
+    absent for these values keeps its place as NaN, and is read as absent where the RESULT's "@present" form field says
+    so: mojo-audit's FOR capi-root2 item 2; until the entry keeps it, an absent scalar reads as present NaN);
     every array output is kept in the RESULT and copied out once; the RESULT is freed before this returns."""
     var names = List[String]()
     var kinds = List[Int]()
@@ -594,9 +595,18 @@ def function_call_by_key(id: Int, keys: List[String], values: List[SchemaValue],
     var out = FunctionOutputs()
     var mapped = List[String]()  # the mapping outputs' "<name>." prefixes, read after the visible ones
     try:
+        # the RESULT's public names, read only when a mapping output or a by-key output needs them (lane mojo-audit:
+        # was one name walk, two entry calls a field, on every call that kept a RESULT)
         var public = List[String]()
-        if handle != 0:
+        var public_read = False
+        if handle != 0 and len(by_key) > 0:
             public = result_names(handle)
+            public_read = True
+        # which visible outputs exist for these values: the "@present" form field (one byte per visible output) the
+        # entry keeps when one is absent (FOR capi-root2 item 2); without it every output exists
+        var present = List[Int64]()
+        if handle != 0 and result_has(handle, String("@present")):
+            present = result_i64(handle, String("@present"))
         var s = 0
         for k in range(len(names)):  # small-loop(the function's visible outputs)
             ref name = names[k]
@@ -607,7 +617,7 @@ def function_call_by_key(id: Int, keys: List[String], values: List[SchemaValue],
             if kinds[k] == _OUTPUT_SCALAR:
                 var one: List[Float64] = [scalars[s] if s < len(scalars) else 0.0]
                 s += 1
-                out.present.append(True)
+                out.present.append(k >= len(present) or present[k] != 0)
                 out.values.append(one^)
                 out.rows.append(1)
                 out.cols.append(0)
@@ -643,6 +653,9 @@ def function_call_by_key(id: Int, keys: List[String], values: List[SchemaValue],
                 # values (no field of it in the RESULT)
                 var prefix = name + "."
                 var nested = False
+                if not public_read and handle != 0:
+                    public = result_names(handle)
+                    public_read = True
                 for p in range(len(public)):  # small-loop(the RESULT's public fields)
                     if public[p].startswith(prefix):
                         nested = True
