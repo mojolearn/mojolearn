@@ -17,24 +17,14 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_DEVICE
 from core.member_route_rows import scaler_route_row, kmeans_route_row, member_route_row_device
 from glm.linear_route import linear_route_slots, linear_route_weighted_slot, linear_route_tsqr_slot
 # StandardScaler / MinMaxScaler
-<<<<<<< HEAD
 from preprocessing.scaler_member import scaler_member_v2
-from preprocessing.scaler_native_api import scaler_native_v1, SCALER_OP_COUNT
-from preprocessing.scaler_native_host import ScalerHostKernels
-from preprocessing.scaler_native_device import ScalerDeviceKernels
-from preprocessing.prep_member_store import prep_member_store_v1
-from x_prep.transport_host import x_prep_transport_host_v1
-from x_prep.transport_device import x_prep_transport_device_v1
-=======
-from core.scaler_member import scaler_member_v2
-from core.scaler_native_api import SCALER_OP_COUNT
+from preprocessing.scaler_native_api import SCALER_OP_COUNT
 # the prep stack's entries (x_prep/seam_prep.mojo: inlined in the single library, the prep unit's in a split build)
 from x_prep.seam_prep import (
     seam_scaler_native_host, seam_scaler_native_device, seam_scaler_host_direct, seam_scaler_device_direct,
     seam_prep_member_store, seam_xp_transport_host, seam_xp_transport_device, seam_metrics_program_host,
     seam_metrics_program_device,
 )
->>>>>>> origin/lane/split-build
 from x_prep.transport_abi import XP_OP_COUNT
 # KMeans
 from core.kmeans_member import kmeans_member_v2

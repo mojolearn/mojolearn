@@ -20,21 +20,12 @@ from metrics.metrics_reg_entry import (
     metrics_reg_entry_v1, METRICS_REG_ABI, METRICS_REG_OPERATION_COUNT, METRICS_REG_FLAG_RANGES,
     METRICS_REG_FLAG_OUTPUT_RANGES, METRICS_REG_FLAG_STORE,
 )
-<<<<<<< HEAD
 from metrics.metrics_cls_entry import metrics_cls_entry_v1, METRICS_CLS_ABI, METRICS_CLS_OPERATION_COUNT
 from metrics.metrics_cluster_entry import metrics_cluster_entry_v1, METRICS_CLUSTER_ABI, METRICS_CLUSTER_OPERATION_COUNT
 from metrics.metrics_curve_entry import metrics_curve_entry_v1, METRICS_CURVE_ABI, METRICS_CURVE_OPERATION_COUNT
 from metrics.metrics_rank_entry import metrics_rank_entry_v1, METRICS_RANK_ABI, METRICS_RANK_OPERATION_COUNT
-from x_metrics.descriptor_host import metrics_program_host_v1
-from x_metrics.descriptor_device import metrics_program_device_v1
-=======
-from core.metrics_cls_entry import metrics_cls_entry_v1, METRICS_CLS_ABI, METRICS_CLS_OPERATION_COUNT
-from core.metrics_cluster_entry import metrics_cluster_entry_v1, METRICS_CLUSTER_ABI, METRICS_CLUSTER_OPERATION_COUNT
-from core.metrics_curve_entry import metrics_curve_entry_v1, METRICS_CURVE_ABI, METRICS_CURVE_OPERATION_COUNT
-from core.metrics_rank_entry import metrics_rank_entry_v1, METRICS_RANK_ABI, METRICS_RANK_OPERATION_COUNT
 # the column's metric program (x_prep/seam_prep.mojo: inlined in the single library, the prep unit's in a split build)
 from x_prep.seam_prep import seam_metrics_program_host, seam_metrics_program_device
->>>>>>> origin/lane/split-build
 
 #: The metrics tables (the refusal's words name them with every rows file's; core/function_route.mojo's
 #: FUNCTION_ROUTE_OWN_TABLES before the move).

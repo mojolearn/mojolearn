@@ -66,13 +66,7 @@ from xtrees.glue_runs import x_trees_glue_v1
 # the metric program runner
 from core.arena_prog_run import MetricRoute
 # the cluster label-pair entry
-<<<<<<< HEAD
 from metrics.metrics_cluster_table import CLUSTER_OPERATION_COUNT
-from metrics.host.cluster_entry_host import metrics_cluster_host_v1
-from metrics.cluster_entry_device import metrics_cluster_device_v1
-=======
-from core.metrics_cluster_table import CLUSTER_OPERATION_COUNT
->>>>>>> origin/lane/split-build
 # the x_prep transport (the RFE rounds' programs)
 from x_prep.prep_classify_prog_run import ClsRunPlan
 from x_prep.transport_abi import XP_OP_COUNT

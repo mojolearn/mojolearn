@@ -32,16 +32,7 @@ from gaussian_process.gp_member import gp_member_v2
 from gaussian_process.gp_native_provider import gp_native_v1
 from gaussian_process.gp_native_host import GPHostKernels
 from gaussian_process.gp_native_device import GPDeviceKernels
-<<<<<<< HEAD
 from gaussian_process.gp_native_api import GPDriver, GP_CAPABILITIES, GP_NATIVE_COUNT
-from preprocessing.scaler_native_api import scaler_native_v1, prep_program_v1
-from preprocessing.scaler_native_host import ScalerHostKernels
-from preprocessing.scaler_native_device import ScalerDeviceKernels
-from x_prep.prep_program_native_host import PrepProgramHostKernels
-from x_prep.prep_program_native_device import PrepProgramDeviceKernels
-=======
-from core.gp_native_api import GPDriver, GP_CAPABILITIES, GP_NATIVE_COUNT
->>>>>>> origin/lane/split-build
 
 #: The families this file routes, for the refusal words.
 comptime FAM2BP_ROUTE_FAMILIES = "NaiveBayes (9), Discriminant (10), Gp (23)"

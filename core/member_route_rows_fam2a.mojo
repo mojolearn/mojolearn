@@ -77,19 +77,11 @@ from core.member_route_rows import member_route_row_device
 from core.native_descriptor_abi import NativeDescriptorCall
 # the score entries (fifth)
 from x_metrics.descriptor_schema import MP_OPERATION_COUNT
-<<<<<<< HEAD
-from x_metrics.descriptor_host import metrics_program_host_v1
-from x_metrics.descriptor_device import metrics_program_device_v1
 from metrics.metrics_entry_table import MR_OP_COUNT
-from metrics.host.r2_entry_host import metrics_r2_host_v1
-from metrics.r2_entry_device import metrics_r2_device_v1
-=======
-from core.metrics_entry_table import MR_OP_COUNT
 # the prep stack's entries (x_prep/seam_prep.mojo: inlined in the single library, the prep unit's in a split build)
 from x_prep.seam_prep import (
     seam_metrics_program_host, seam_metrics_program_device, seam_metrics_r2_host, seam_metrics_r2_device,
 )
->>>>>>> origin/lane/split-build
 # Logistic: LogisticRegression, QNRegressor
 from glm.logistic_member import logistic_member_v2
 from glm.logistic_native_api import QnNativeDriver
