@@ -2,8 +2,8 @@
 """Native metadata from the same image that owns the KernelPCA neighbor ops."""
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from checks.vendor import COMPILED_VENDOR
-from core.pca_native_api import pca_vendor_code
-from core.kpca_native_api import KPCAEigenRequest, KPCANativeKernels, KPCA_CAP_NEIGHBORS, KPCA_CAP_RESIDENT
+from x_decomp.pca_native_api import pca_vendor_code
+from x_decomp.kpca_native_api import KPCAEigenRequest, KPCANativeKernels, KPCA_CAP_NEIGHBORS, KPCA_CAP_RESIDENT
 
 
 struct KPCANeighborInfo[DEVICE: Bool, RESIDENT: Bool](KPCANativeKernels):

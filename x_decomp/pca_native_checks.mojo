@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """PCA whitening's existing scalar and pointer admission, before execution."""
-from core.pca_native_api import PCAQueryRequest
+from x_decomp.pca_native_api import PCAQueryRequest
 from core.hostptr import f32_ptr
 
 

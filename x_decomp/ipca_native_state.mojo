@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """IncrementalPCA output storage and single-release resident identity."""
-from core.ipca_native_api import IPCANativeDriver, IPCAOutputs
+from x_decomp.ipca_native_api import IPCANativeDriver, IPCAOutputs
 
 
 def ipca_output_shape(rows: Int, cols: Int, vector: Bool = False) -> List[Int]:

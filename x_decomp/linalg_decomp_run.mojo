@@ -11,10 +11,10 @@ solve and lu_solve keep a Python decision between two RUN pieces where the
 public behaviour needs one (the singular-matrix warning before the solve,
 and the right-hand side's admission, which depends on the factor's route)."""
 from std.memory import unsafe_memcpy
-from core.decomp_kit_run import (
+from x_decomp.decomp_kit_run import (
     DKit, DK_ADD, DK_SUB, DK_SQ, DK_SELECT, DK_RECIP, DK_MUL, DK_HAS_S_FLAGS, DK_HAS_QFIX_FLAGS, DK_HAS_IDN_FLAGS,
 )
-from core.decomp_native_impl import decomp_piv_valid
+from x_decomp.decomp_native_impl import decomp_piv_valid
 from x_decomp.descriptor_schema import (
     XD_RANDOMIZED_SVD, XD_DEV_LU_SOLVE, XD_LU_GESV, XD_DEV_LU_FACTOR, XD_TSQR_R, XD_DEV_TSQR_R, XD_DEV_LU_GESV,
     XD_DEV_LU_FACTOR_IN, XD_DEV_LU_SOLVE_IN, XD_DEV_FROM_TRAIN, XD_DEV_TO_TRAIN, XD_DEV_FINITE,

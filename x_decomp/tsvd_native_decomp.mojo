@@ -8,14 +8,14 @@ from x_decomp.pca_randomized import RDev
 from x_decomp.tsvd_owner import tsvd_randomized_fit_run, tsvd_tsqr_components_run
 from x_decomp.csr_pca import tsvd_csr_fit
 from x_decomp.qfix import TSVD_QFIX as TSVD_QFIX_ENABLED
-from core.pca_native_api import pca_vendor_code
+from x_decomp.pca_native_api import pca_vendor_code
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
-from core.tsvd_native_api import (
+from x_decomp.tsvd_native_api import (
     TSVD_NATIVE_ABI, TSVD_CAP_RANDOMIZED, TSVD_CAP_TSQR, TSVD_CAP_HOST,
     TSVD_RANDOMIZED, TSVD_TSQR, TSVDNativeKernels, TSVDFitRequest, TSVDFitResult,
     TSVDQueryRequest, tsvd_native_dispatch,
 )
-from core.tsvd_csr_api import TSVD_CAP_CSR, TSVD_CSR_COV, TSVD_CSR_FIT, TSVD_CSR_PROJECT
+from x_decomp.tsvd_csr_api import TSVD_CAP_CSR, TSVD_CSR_COV, TSVD_CSR_FIT, TSVD_CSR_PROJECT
 
 
 def _decomp_pointer(address: Int) raises -> F32Ptr:

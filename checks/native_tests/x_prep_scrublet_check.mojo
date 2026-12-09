@@ -15,7 +15,7 @@ x_prep/host/scrublet_host.mojo, the same bodies the device kernels run one threa
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from core.epoch_schedule import splitmix64
-from core.decomp_entry_table_pca import (
+from x_decomp.decomp_entry_table_pca import (
     PCA_OP_FIT_OWNED, PCA_OP_FIT_DEVICE_X, PCA_OPERATION_COUNT, pca_ops_check_spans, pca_device_x_check_spans,
 )
 from core.neighbors_entry_table import (

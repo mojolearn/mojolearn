@@ -4,14 +4,14 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from checks.vendor import COMPILED_VENDOR
 from core.shared_slot import SharedSlot
 from core.msel_device_x import msel_fold_entry_context
-from core.pca_native_api import pca_vendor_code
-from core.pca_native_fold import _fold_pointer
+from x_decomp.pca_native_api import pca_vendor_code
+from x_decomp.pca_native_fold import _fold_pointer
 from decomposition.pca_fold import tsvd_fit_fold, tsvd_transform_fold, tsvd_transform_fold_resident, inverse_transform_fold
 from core.fitted_resident_store import (
     FittedResidentStore, fitted_lease_open, fitted_lease_close, fitted_resident_view,
 )
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
-from core.tsvd_native_api import (
+from x_decomp.tsvd_native_api import (
     TSVD_NATIVE_ABI, TSVD_CAP_FOLD, TSVD_CAP_RESIDENT, TSVD_FOLD,
     TSVDNativeKernels, TSVDFitRequest, TSVDFitResult, TSVDQueryRequest, tsvd_native_dispatch,
 )

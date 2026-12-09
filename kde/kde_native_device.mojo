@@ -2,7 +2,7 @@
 """KernelDensity typed device provider preserving resident and direct routes."""
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from checks.vendor import COMPILED_VENDOR
-from core.pca_native_api import pca_vendor_code
+from x_decomp.pca_native_api import pca_vendor_code
 from core.hostptr import f32_ptr, read_f32
 from core.kde_native_api import KDENativeKernels, KDEPrepareRequest, KDEQueryRequest, KDEResidentQuery, KDE_CAP_QUERY, KDE_CAP_RESIDENT
 from core.kde_native_api import KDE_CAP_DEV_STORE

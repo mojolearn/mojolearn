@@ -13,7 +13,7 @@ from std.sys.compile import is_defined
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from core.native_descriptor_abi import NativeDescriptorCall
-from core.kpca_native_api import (
+from x_decomp.kpca_native_api import (
     KPCANativeDriver,
     KPCAEigenRequest,
     KPCA_MODE,

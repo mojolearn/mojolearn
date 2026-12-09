@@ -52,7 +52,7 @@ from core.member_families import (
 )
 from core.neighbors_member import neighbors_member_v2, NEIGHBORS_BLOCK_POINTS
 from x_cluster.xcluster_member import xcluster_member_v2
-from core.xdecomp_member import xdecomp_member_v2, XDECOMP_KIND_MDS, XDECOMP_MDS_PARAM_COUNT
+from x_decomp.xdecomp_member import xdecomp_member_v2, XDECOMP_KIND_MDS, XDECOMP_MDS_PARAM_COUNT
 from spectral.spectral_member import spectral_member_v2
 from core.prep_select_run import rfe_named_block
 from checks.native_tests.testsuite_cases import require

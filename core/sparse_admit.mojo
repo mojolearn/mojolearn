@@ -41,7 +41,7 @@ from core.host_parallel import host_parallelize
 from core.csr_structure_check import csr_structure_code, csr_structure_words, CSR_STRUCTURE_OK
 from core.decomp_csr_impl import csr_rows_ascending
 from core.sparse_coo_csr_impl import sparse_csc_to_csr, sparse_coo_to_csr_of, sparse_coo_to_csr_summed, sparse_expand_major
-from core.tsvd_csr_api import TSVD_CSR_WORDS
+from x_decomp.tsvd_csr_api import TSVD_CSR_WORDS
 from core.sparse_counts import SPARSE_COUNTED, sparse_counts_check
 
 #: The dtype-word bit of a sparse view (the C library's MOJOLEARN_LAYOUT_SPARSE; core/member_csr_input.mojo

@@ -107,7 +107,7 @@ from core.xneighbors_member import (
 )
 # KernelPCA's eigensolver and reduction entries (the forms checks/native_tests/kpca_native.mojo:39-50, :298, :311
 # compiles on both columns)
-from core.kpca_native_api import kpca_native_v1, KPCA_NATIVE_COUNT
+from x_decomp.kpca_native_api import kpca_native_v1, KPCA_NATIVE_COUNT
 from x_decomp.kpca_native_provider import KPCAEigenKernels
 from x_decomp.host import HostExec
 from x_decomp.pca_randomized import NoRDev

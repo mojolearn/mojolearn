@@ -9,10 +9,10 @@ native list (were Python `array('B')` stores), copied once by PACK. No Python
 (lane entangled-decompkit, 2026-11-12)."""
 from std.math import ceil, floor, inf
 from std.memory import bitcast
-from core.decomp_kit_run import (
+from x_decomp.decomp_kit_run import (
     DKit, DK_SUB, DK_ADD, DK_MUL, DK_SCALE, DK_ABS, DK_RECIP, DK_SELECT, DK_LOGS, DK_ADDS, DK_LE,
 )
-from core.decomp_native_impl import decomp_f32_to_u8, decomp_i32_to_u8, decomp_u8_to_f32, decomp_count_u8
+from x_decomp.decomp_native_impl import decomp_f32_to_u8, decomp_i32_to_u8, decomp_u8_to_f32, decomp_count_u8
 from x_decomp.descriptor_schema import XD_MCD, XD_CONSISTENCY_FACTOR, XD_CHI2_QUANTILE
 
 comptime MCD_F32_EPS = 1.1920928955078125e-07

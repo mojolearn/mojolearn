@@ -19,7 +19,7 @@ matrix's words into the public Array (`lin_kit_out`).
 """
 from std.memory import unsafe_memcpy, unsafe_memset_zero
 from core.entry_table import EntryRef, entry_ref_call
-from core.classical_tsqr_impl import tsqr_fill_constant, tsqr_copy_columns, tsqr_fill_eye
+from x_decomp.classical_tsqr_impl import tsqr_fill_constant, tsqr_copy_columns, tsqr_fill_eye
 from x_decomp.descriptor_schema import (
     XD_CAP_RESIDENT, XD_CAP_DEV_SVD,
     XD_EW, XD_GEMM, XD_COLSUM, XD_ROWSUM, XD_MOVE,

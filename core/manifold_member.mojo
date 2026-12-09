@@ -146,7 +146,7 @@ from x_ann.mani_umap_run import (
     umap_init_shape_matches, umap_init_shape_refusal, umap_check_init_finite,
 )
 from std.memory import bitcast
-from core.mani_kit_run import MRun, MImage
+from x_decomp.mani_kit_run import MRun, MImage
 from core.mani_umap_init_run import umap_random_start_run, umap_pca_start_run
 from core.member_abi import (
     MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_HOME_DEVICE, MEMBER_I32, MEMBER_I64,

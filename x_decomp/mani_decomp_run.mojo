@@ -10,7 +10,7 @@ unpacks the settings and inputs into the typed values below, releases the GIL
 around each step and packs the results; nothing here holds or calls Python.
 """
 from std.math import sqrt
-from core.mani_kit_run import (
+from x_decomp.mani_kit_run import (
     MRun, MK_F32P, MK_F64P,
     OP_ADD, OP_SUB, OP_MUL, OP_DIV, OP_SQRT, OP_SQ, OP_SCALE, OP_FMA, OP_ADDS, OP_GTS, OP_MIN, OP_LE,
     SEL_MAXABS, SEL_MAX, SEL_MIN,

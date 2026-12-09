@@ -17,7 +17,7 @@ from core.driver_device_ctx import driver_device_ctx
 from std.sys.compile import is_defined
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.householder_qr import qr_factor_split, qr_split_enqueue
+from x_decomp.householder_qr import qr_factor_split, qr_split_enqueue
 from core.multi_gpu import peer_clone
 
 #: The device-range refusal: the IDENTICAL library keeps its old words; `fast` names the range only.

@@ -36,12 +36,12 @@ from x_decomp.descriptor_host import x_decomp_host_v1
 from x_decomp.device import xd_ctx
 from x_decomp.resident import IDN_CODE_RESIDENT
 from core.train_dev_pool import train_dev_alloc, train_dev_free, train_dev_put, train_dev_get
-from core.decomp_kit_run import DKit, DK_HAS_DEV_SVD, DK_HAS_DEV_LU, DK_HAS_DEV_EIGH_TO, DK_HAS_DEV_CODE_ROWS
-from core.linalg_decomp_run import (
+from x_decomp.decomp_kit_run import DKit, DK_HAS_DEV_SVD, DK_HAS_DEV_LU, DK_HAS_DEV_EIGH_TO, DK_HAS_DEV_CODE_ROWS
+from x_decomp.linalg_decomp_run import (
     LstsqOut, ld_gesv_run, ld_dev_gesv_run, ld_dev_lu_pair_run, ld_device_buffers, ld_lstsq_run,
     ld_dev_lu_factor_train_run, ld_dev_lu_solve_pair_run, ld_pool_to_train, ld_train_pivots_down, ld_lu_solve_run,
 )
-from core.dict_learning_run import EncodeWords, Gram, dl_sparse_encode
+from x_decomp.dict_learning_run import EncodeWords, Gram, dl_sparse_encode
 
 comptime _FP = MutPointer[Float32, MutUntrackedOrigin]
 

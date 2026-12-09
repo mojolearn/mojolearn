@@ -50,7 +50,7 @@ from core.member_abi import (
     MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_CAPABILITIES, MEMBER_CAN_SCOPE, MEMBER_CAN_ROW_INDEX,
 )
 from core.seq_member_rows import SEQ_ROUTE_STORE
-from core.xdecomp_member import (
+from x_decomp.xdecomp_member import (
     xdecomp_member_v2, XDECOMP_ROUTE_POOL, XDECOMP_KIND_GRP, XDECOMP_KIND_ICA, XDECOMP_KIND_FA, XDECOMP_KIND_ISOMAP,
     XDECOMP_RP_PARAM_COUNT, XDECOMP_ICA_PARAM_COUNT, XDECOMP_FA_PARAM_COUNT, XDECOMP_ISOMAP_PARAM_COUNT,
 )

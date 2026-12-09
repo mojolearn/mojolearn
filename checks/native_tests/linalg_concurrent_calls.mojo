@@ -22,7 +22,7 @@ from core.host_parallel import host_parallelize
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from x_decomp.descriptor_schema import XD_OPERATION_COUNT, XD_CAPABILITIES, XD_R_SIGNS
 from x_decomp.descriptor_host import x_decomp_host_v1
-from core.linalg_ops_kit_run import LinKit
+from x_decomp.linalg_ops_kit_run import LinKit
 from checks.native_tests.linalg_numpy_cases import Mat, mat_f32, qr_mode, svd_route, same_bits, tsqr_r, tsqr_q
 from checks.native_tests.testsuite_cases import require
 

@@ -13,8 +13,8 @@ from decomposition.decomp_host_impl import (
     pca_whiten_check_host, pca_whiten_host_run,
 )
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
-from core.pca_native_checks import pca_whiten_dimensions
-from core.pca_native_api import (
+from x_decomp.pca_native_checks import pca_whiten_dimensions
+from x_decomp.pca_native_api import (
     PCA_NATIVE_ABI, PCA_CAP_EXACT, PCA_CAP_RANDOMIZED, PCA_CAP_FULL, PCA_CAP_WHITEN, PCA_CAP_HOST,
     PCANativeKernels, PCAFitRequest, PCAFitResult, PCAQueryRequest, PCAQueryResult, pca_native_dispatch,
 )

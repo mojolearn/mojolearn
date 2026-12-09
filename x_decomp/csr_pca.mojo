@@ -36,8 +36,8 @@ infinity anywhere in the stored values refuses the fit before any work."""
 from std.memory import unsafe_memcpy
 from core.host_finite_scan import host_finite_status
 from decomposition.host.pca_oracle import host_eig_and_truncate
-from core.tsvd_native_api import TSVDFitRequest, TSVDFitResult
-from core.tsvd_csr_api import (
+from x_decomp.tsvd_native_api import TSVDFitRequest, TSVDFitResult
+from x_decomp.tsvd_csr_api import (
     TSVD_CSR_CENTER, TSVD_CSR_COV, TSVD_CSR_IDX, TSVD_CSR_MEAN, TSVD_CSR_NNZ, TSVD_CSR_NOISE, TSVD_CSR_PROJECT,
     TSVD_CSR_PROJECTION, TSVD_CSR_PTR, TSVD_CSR_VAL,
 )

@@ -2,7 +2,7 @@
 """Typed DBSCAN device provider over the existing fit/gather/reference kernels."""
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from checks.vendor import COMPILED_VENDOR
-from core.pca_native_api import pca_vendor_code
+from x_decomp.pca_native_api import pca_vendor_code
 from core.neural_context import process_ctx
 from core.hostptr import f32_ptr, i32_ptr
 from core.shared_slot import SharedSlot

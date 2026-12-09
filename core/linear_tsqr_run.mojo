@@ -9,7 +9,7 @@ from std.memory import unsafe_memcpy
 from core.hostptr import f32_ptr
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
-from core.classical_tsqr_impl import tsqr_fill_constant, tsqr_fill_indices, tsqr_copy_columns, tsqr_fill_eye
+from x_decomp.classical_tsqr_impl import tsqr_fill_constant, tsqr_fill_indices, tsqr_copy_columns, tsqr_fill_eye
 from x_decomp.descriptor_schema import (
     XD_CAPABILITIES, XD_CAP_RESIDENT, XD_EW, XD_GEMM, XD_COLSUM, XD_ROWSUM, XD_MOVE,
     XD_DEV_ALLOC, XD_DEV_FREE, XD_DEV_UPLOAD, XD_DEV_DOWNLOAD, XD_DEV_EW, XD_DEV_GEMM,

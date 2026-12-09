@@ -40,7 +40,7 @@ from core.scaler_member import scaler_member_v2, SCALER_ROUTE_DIRECT, SCALER_ROU
 from core.scaler_native_api import scaler_native_v1, SCALER_OP_COUNT
 from preprocessing.scaler_native_device import ScalerDeviceKernels
 from preprocessing.scaler_native_host import ScalerHostKernels
-from core.pca_native_api import pca_vendor_code
+from x_decomp.pca_native_api import pca_vendor_code
 from core.fold_x_device import FOLD_X_STORE
 from x_prep.transport_abi import XP_OP_COUNT
 from x_prep.transport_device import x_prep_transport_device_v1

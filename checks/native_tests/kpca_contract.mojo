@@ -11,11 +11,11 @@ from core.native_string import unsafe_string_from_utf8_cstr
 from core.native_call_output import NativeCallOutput
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_error
-from core.kpca_native_api import (
+from x_decomp.kpca_native_api import (
     KPCAEigenRequest, KPCANativeKernels, KPCANativeDriver, kpca_native_v1,
     KPCA_NATIVE_COUNT, KPCA_MODE, KPCA_VENDOR, KPCA_CAPABILITIES, KPCA_EIGEN,
 )
-from core.kpca_native_info import KPCANeighborInfo
+from x_decomp.kpca_native_info import KPCANeighborInfo
 
 comptime KPCA_CONTRACT_FIXTURES = 20
 

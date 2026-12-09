@@ -12,7 +12,7 @@ from std.sys.compile import is_defined
 from std.math import sqrt, isfinite
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
-from core.ipca_native_api import (
+from x_decomp.ipca_native_api import (
     IPCANativeDriver,
     IPCAOutputs,
     IPCAPrevious,

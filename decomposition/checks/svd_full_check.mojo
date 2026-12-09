@@ -54,7 +54,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.column_stats import STATS_TPB, column_mean_kernel
 from core.xtdz_coalesced import column_mean_launch
-from core.householder_qr import (
+from x_decomp.householder_qr import (
     QR_MAX_SLICES,
     QR_TPB,
     qr_slice_count,

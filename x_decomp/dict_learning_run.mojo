@@ -30,7 +30,7 @@ changes):
 | SparseCoder's dictionary / X width refusal | door `sparse_coder` fit, member `_fit_coder` | `dl_coder_check_width` |
 """
 from std.memory import unsafe_memcpy
-from core.decomp_kit_run import (
+from x_decomp.decomp_kit_run import (
     DKit, DK_SUB, DK_ADD, DK_MUL, DK_DIV, DK_MAXS, DK_MINS, DK_SCALE, DK_SOFT, DK_SQ, DK_SQRT, DK_SELECT,
 )
 from x_decomp.descriptor_schema import XD_DICT_LEARNING, XD_DICT_MINIBATCH

@@ -10,8 +10,8 @@ from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, r
 from std.sys.compile import is_defined
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
-from core.pca_native_api import PCAFoldStore
-from core.tsvd_native_api import (
+from x_decomp.pca_native_api import PCAFoldStore
+from x_decomp.tsvd_native_api import (
     TSVDNativeDriver,
     TSVDFitRequest,
     TSVDQueryRequest,
@@ -32,8 +32,8 @@ from decomposition.tsvd_native_device import tsvd_device_native_v1
 from x_decomp.device import DevExec
 from x_decomp.pca_randomized_dev import DevRDev
 from core.msel_device_x import msel_fold_store, msel_device_x_context
-from core.tsvd_native_api import TSVD_FOLD, TSVD_CAPABILITIES, TSVD_CAP_FOLD, TSVD_CAP_RESIDENT
-from core.tsvd_native_fold import tsvd_fold_native_v1
+from x_decomp.tsvd_native_api import TSVD_FOLD, TSVD_CAPABILITIES, TSVD_CAP_FOLD, TSVD_CAP_RESIDENT
+from x_decomp.tsvd_native_fold import tsvd_fold_native_v1
 
 
 

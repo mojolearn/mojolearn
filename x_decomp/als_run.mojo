@@ -7,7 +7,7 @@ Same x_decomp operations, same words, same order: the bits do not move.
 No Python (lane entangled-decompkit, 2026-11-12)."""
 from std.memory import unsafe_memcpy
 from core.fit_loop_clock import FitLoop
-from core.decomp_kit_run import DKit, DK_SCALE, DK_SQ, DK_SQRT, DK_DIV
+from x_decomp.decomp_kit_run import DKit, DK_SCALE, DK_SQ, DK_SQRT, DK_DIV
 from x_decomp.descriptor_schema import XD_ALS_FIT, XD_TOPN_DESC, XD_GATHER
 
 

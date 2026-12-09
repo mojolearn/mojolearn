@@ -28,8 +28,8 @@ split.
 from core.entry_table import entry_table_publish, entry_table_read
 from core.logistic_native_api import LOGISTIC_NATIVE_ABI, QN_NATIVE_COUNT, LOGISTIC_FOLD_ABI, QN_FOLD_COUNT
 from core.native_descriptor_abi import NativeDescriptorCall
-from core.pca_native_api import PCA_NATIVE_ABI, PCA_NATIVE_COUNT
-from core.tsvd_native_api import TSVD_NATIVE_ABI, TSVD_NATIVE_COUNT
+from x_decomp.pca_native_api import PCA_NATIVE_ABI, PCA_NATIVE_COUNT
+from x_decomp.tsvd_native_api import TSVD_NATIVE_ABI, TSVD_NATIVE_COUNT
 from x_prep.transport_abi import XP_OP_COUNT
 
 comptime ESTIMATORS_TABLE_QN = 0

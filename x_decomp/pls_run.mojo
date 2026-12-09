@@ -6,7 +6,7 @@ and the projections, over the typed kit (bindings/decomp_kit_run.mojo).
 Same x_decomp operations, same words, same order: the bits do not move. No
 Python (lane entangled-decompkit, 2026-11-12)."""
 from std.memory import unsafe_memcpy
-from core.decomp_kit_run import DKit, DK_SUB, DK_ADD, DK_MUL, DK_DIV, DK_SCALE, DK_SQ, DK_SQRT, DK_SELECT, DK_RECIP
+from x_decomp.decomp_kit_run import DKit, DK_SUB, DK_ADD, DK_MUL, DK_DIV, DK_SCALE, DK_SQ, DK_SQRT, DK_SELECT, DK_RECIP
 from x_decomp.descriptor_schema import XD_PLS_FIT
 
 comptime PLS_F32_EPS = 1.1920928955078125e-07

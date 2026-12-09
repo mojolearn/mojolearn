@@ -9,8 +9,8 @@ from decomposition.pca_fold import (
     pca_fit_fold, pca_transform_fold, pca_whiten_transform_fold, inverse_transform_fold,
     pca_whiten_inverse_transform_fold,
 )
-from core.pca_native_checks import pca_whiten_dimensions
-from core.pca_native_api import (
+from x_decomp.pca_native_checks import pca_whiten_dimensions
+from x_decomp.pca_native_api import (
     PCA_NATIVE_ABI, PCA_CAP_EXACT, PCA_CAP_FULL, PCA_CAP_FOLD,
     PCANativeKernels, PCAFitRequest, PCAFitResult, PCAQueryRequest, PCAQueryResult,
     pca_native_dispatch, pca_vendor_code,

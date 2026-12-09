@@ -152,7 +152,7 @@ pieces it now waits on instead of the whole QR.
 """
 
 from core.device_plan import DevicePlan
-from core.qr_multi_gpu import qr_panels_dispatch, qr_plan_current
+from x_decomp.qr_multi_gpu import qr_panels_dispatch, qr_plan_current
 from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier

@@ -11,8 +11,8 @@ from decomposition.estimator import (
     pca_transform_host, inverse_transform_host, pca_whiten_transform_host, pca_whiten_inverse_transform_host,
 )
 from decomposition.impl.pca_owner import pca_fit_owned, pca_randomized_owned
-from core.pca_native_checks import pca_whiten_dimensions, pca_whiten_device_pointer
-from core.pca_native_api import (
+from x_decomp.pca_native_checks import pca_whiten_dimensions, pca_whiten_device_pointer
+from x_decomp.pca_native_api import (
     PCA_NATIVE_ABI, PCA_CAP_EXACT, PCA_CAP_RANDOMIZED, PCA_CAP_FULL, PCA_CAP_WHITEN,
     PCANativeKernels, PCAFitRequest, PCAFitResult, PCAQueryRequest, PCAQueryResult,
     pca_native_dispatch, pca_vendor_code,

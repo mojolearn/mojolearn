@@ -14,7 +14,7 @@ fit run alone first: a fit's result does not depend on what else the process is 
 from std.memory import bitcast
 from std.testing import TestSuite
 from core.host_parallel import host_parallelize
-from core.pca_native_api import PCANativeDriver, PCAFoldStore, PCAFitRequest
+from x_decomp.pca_native_api import PCANativeDriver, PCAFoldStore, PCAFitRequest
 from decomposition.pca_native_host import pca_host_native_v1
 from checks.native_tests.testsuite_cases import require
 

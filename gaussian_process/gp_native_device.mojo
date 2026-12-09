@@ -14,7 +14,7 @@ from gaussian_process.gp_native_api import (
     GP_CAP_POINTER, GP_CAP_OVR, GP_CAP_RESIDENT,
     GP_ROUTE_LIST, GP_ROUTE_POINTER, GP_ROUTE_RESIDENT,
 )
-from core.pca_native_api import pca_vendor_code
+from x_decomp.pca_native_api import pca_vendor_code
 from gaussian_process.unnorm import gpc_binary_out, gpc_ovr_targets
 from core.hostptr import f32_ptr, f64_ptr, i32_ptr, read_f32, read_i32
 from std.memory import unsafe_memcpy

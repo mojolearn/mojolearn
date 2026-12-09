@@ -6,8 +6,8 @@ identical-mode image `k`, `_svd_flip_v` and the transposes on the
 default-mode image `hk`, the same operations, operands and order. The door
 admits the bindings and X (UNPACK), releases the GIL around this step, and
 packs the start into the `init` Array it admits (PACK)."""
-from core.mani_kit_run import MRun, OP_SUB, OP_SCALE, OP_ADDS, OP_DIV, OP_MUL, OP_ABS, OP_ADD
-from core.mani_decomp_run import mani_col_range
+from x_decomp.mani_kit_run import MRun, OP_SUB, OP_SCALE, OP_ADDS, OP_DIV, OP_MUL, OP_ABS, OP_ADD
+from x_decomp.mani_decomp_run import mani_col_range
 from x_ann.mani_umap_run import umap_check_pca_components, umap_check_singular_values, umap_check_spread
 
 

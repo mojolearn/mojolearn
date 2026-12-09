@@ -12,8 +12,8 @@ from std.memory import bitcast
 from core.native_call_output import NativeCallOutput
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_error
-from core.pca_native_checks import pca_whiten_dimensions, pca_whiten_device_pointer
-from core.pca_native_api import (
+from x_decomp.pca_native_checks import pca_whiten_dimensions, pca_whiten_device_pointer
+from x_decomp.pca_native_api import (
     PCA_MODE, PCA_VENDOR, PCA_CAPABILITIES, PCA_FIT, PCA_QUERY, PCANativeKernels,
     PCANativeDriver, PCAFoldStore, PCAFitRequest, PCAFitResult, PCAQueryRequest,
     PCAQueryResult, pca_native_dispatch, pca_vendor_name, pca_vendor_code,

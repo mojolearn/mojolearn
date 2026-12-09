@@ -242,7 +242,7 @@ the family's.
 from std.sys.info import size_of
 from std.memory import unsafe_memcpy
 from core.member_schema_text import schema_float_repr
-from core.ipca_native_api import (
+from x_decomp.ipca_native_api import (
     IPCANativeDriver, IPCAFitRequest, IPCAQueryRequest, IPCAOutputs, IPCAStateIds, IPCAPartialRequest, IPCAPrevious,
 )
 from core.member_abi import (
@@ -260,20 +260,20 @@ from core.member_abi import MEMBER_X_UNTESTED, MEMBER_X_FROM_SPARSE, MEMBER_DERI
 from core.member_abi import MEMBER_STATE_UNTESTED, MEMBER_HOME_DEVICE, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY
 from core.host_finite_scan import host_all_finite_f32_strided
 from core.seq_member_rows import SeqRows, member_rows_open, seq_rows_close, seq_rows_route, seq_rows_count
-from core.nmf_native_api import (
+from x_decomp.nmf_native_api import (
     NMFNativeDriver, NMFFitRequest, NMFInverseRequest, nmf_regularization,
 )
 from core.admitted_refusals import admitted_finite_refuse
-from core.rp_native_run import (
+from x_decomp.rp_native_run import (
     rp_density, rp_density_ok, rp_fit_fused_ok, rp_check_features, rp_project_tiled, RP_PROJECT_PINV,
 )
-from core.decomp_factor_api import (
+from x_decomp.decomp_factor_api import (
     RPFitRequest, RPProjectRequest, rp_fit_call, rp_project_call,
     ICAFitRequest, ICAProjectRequest, ica_fit_call, ica_project_call,
     FAFitRequest, FAQueryRequest, fa_fit_call, fa_query_call,
     LDARequest, lda_call, LDA_REFUSAL_FIT, LDA_REFUSAL_TRANSFORM, LDA_REFUSAL_PARTIAL_FIT,
 )
-from core.decomp_entry_table import decomp_table_call
+from x_decomp.decomp_entry_table import decomp_table_call
 from x_decomp.descriptor_schema import XD_DEV_ALLOC, XD_DEV_FREE, XD_DEV_UPLOAD
 from x_decomp.jl_run import jl_bound
 from x_decomp.ipca_run import ipca_batch_size, ipca_check_features, ipca_check_inverse, ipca_reads_previous
@@ -289,24 +289,24 @@ from core.entry_table import EntryRef, entry_ref_unresolved
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
-from core.decomp_kit_run import DKit, DK_SCALE, DK_ADDS
-from core.mcd_run import mcd_fit_run, mcd_labels_run, mcd_mahal, mcd_score_run
-from core.als_run import (
+from x_decomp.decomp_kit_run import DKit, DK_SCALE, DK_ADDS
+from x_decomp.mcd_run import mcd_fit_run, mcd_labels_run, mcd_mahal, mcd_score_run
+from x_decomp.als_run import (
     AlsFitWords, AlsTop, als_fit_run, als_recommend_run, als_unit_run, als_similar_run, als_row_check,
     als_recommend_skip_row, als_count_refused,
 )
 from core.fit_loop_clock import FitLoop
 from core.member_abi import MEMBER_I64
-from core.decomp_native_impl import decomp_f32_to_i32, decomp_u8_to_f32
-from core.mani_kit_run import MRun, MImage, MFitted
+from x_decomp.decomp_native_impl import decomp_f32_to_i32, decomp_u8_to_f32
+from x_decomp.mani_kit_run import MRun, MImage, MFitted
 from core.cluster_member_words import member_words_byte_slots, member_words_take_text
 from core.cluster_member_words import member_words_f32_slots, member_words_take_f32
-from core.mani_decomp_run import (
+from x_decomp.mani_decomp_run import (
     IsoPlan, IsoState, iso_fit_run, iso_transform_run, LlePlan, lle_fit_run, lle_transform_run, LLE_HESSIAN,
     LLE_MODIFIED, MdsPlan, mds_dissimilarity_run, mds_fit_run, MDS_INIT_ARRAY, iso_reconstruction_error_run,
     cmds_core,
 )
-from core.dict_learning_run import (
+from x_decomp.dict_learning_run import (
     EncodeWords, Gram, DictWords, MiniBatchWords, SpcaFit, dl_split_sign, dl_encode_run, dl_inverse_run,
     dl_dict_learning, dl_minibatch_fit, dl_spca_project, dl_spca_inverse, dl_spca_fit_run,
     dl_encode_budget, dl_needs_gram, dl_fit_components, dl_fit_split, dl_batch_plan, dl_minibatch_iters,

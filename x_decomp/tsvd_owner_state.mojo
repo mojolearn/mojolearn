@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Native identity and single-release state for TSVD fitted-component leases."""
-from core.tsvd_native_api import TSVDNativeDriver
+from x_decomp.tsvd_native_api import TSVDNativeDriver
 
 
 @fieldwise_init
