@@ -20,7 +20,7 @@ from core.verify_types import (
 # lane integ2 (lm1b W-V1): a BYTES value from its hex texts
 from core.schema_bytes_value import schema_bytes_value_hex
 from core.split_verify import verify_ask_at
-from core.verify_run import verify_serve, verify_serve_refused
+from core.split_verify import verify_serve, verify_serve_refused
 
 #: the lanes of this table (the front's index numbers them 0 .. count - 1 here)
 comptime VERIFY_CLUSTER_LANE_COUNT = 212
@@ -3912,7 +3912,7 @@ def verify_cluster_lane(at: Int) raises -> VerifyLane:
 
 def verify_cluster_answer(aa: Int, na: Int) raises:
     """SPLIT_OP_VERIFY in this unit, and the single library's direct call (core/split_verify.mojo THE REQUEST):
-    lane `at` of this table built and served (core/verify_run.mojo `verify_serve`); a lane this table cannot build
+    lane `at` of this table built (the front runs it: core/split_verify.mojo `verify_serve`); a lane it cannot build
     is answered by `verify_serve_refused`. Once per lane per verify run."""
     var at = verify_ask_at(aa, na)[].at
     try:

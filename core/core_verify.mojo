@@ -8,11 +8,18 @@ verify is ADDED beside it (a later lane switches Python's to it once it reproduc
 THE FRONT AND THE UNITS (sub-lane split-verify, 2026-12-08). This module is the verify's FRONT: the lane index (names,
 kinds, where each lane's statements live, its reference: core/verify_table.mojo, generated), the RUNNER (the pool and
 the serial pass below, the repeats, the same-run equality, the selections), and the RESULT the report is read from.
-It imports no family. A lane is RUN by core/verify_run.mojo (the construction, fit, calls and digest described below,
-moved there unchanged) inside the unit that holds the lane's table (core/verify_table_<unit>.mojo: the lanes of that
-unit's families and function tables), asked once per lane through core/verify_lanes.mojo (core/split_verify.mojo THE
-REQUEST): in the single library a direct call, in the split library the unit's entry (SPLIT_OP_VERIFY). The same
-statements run in both builds: the same lanes, coverage, timing record and digests.
+It imports no family. A lane is BUILT by the unit that holds the lane's table (core/verify_table_<unit>.mojo: the lanes
+of that unit's families and function tables), asked once per lane through core/verify_lanes.mojo (core/split_verify.mojo
+THE REQUEST, VERIFY_ASK_LANE): in the single library a direct call, in the split library the unit's entry
+(SPLIT_OP_VERIFY). It is RUN here, in the front, by core/verify_run.mojo (the construction, fit, calls and digest
+described below), through the core hubs every C call goes through (lane verify-parts, 2026-12-09: was run inside the
+unit, so every unit compiled those hubs, about 1,300 modules). The same statements run in both builds: the same lanes,
+coverage, timing record and digests.
+
+PARTS (lane verify-parts, 2026-12-09): a run may select UNITS (`verify_select`'s `units`: the lanes of those units'
+tables, answered from the index alone), so one family's fix re-verifies that unit, and a column runs its units as
+separate processes across the host's cores (tools/ops/core_verify_column.sh): a crash or a stuck lane fails its unit
+and the others finish.
 
 ONE LANE per served estimator (its conformance case: capi/tests/conformance.json, the schema's tiny fixture, a few
 rows) and one per public function with a conformance case whose outputs have a digest (its first succeeding case of
@@ -97,6 +104,8 @@ from core.verify_table import (
 )
 # the ask of a lane's table (generated: the single library's direct calls; a split build stages the unit-entry form)
 from core.verify_lanes import verify_lanes_answer
+# lane verify-parts (2026-12-09): the lane RUN, in the front (the unit builds the lane only)
+from core.verify_run import verify_run_lane, verify_run_refused
 from core.verify_types import VERIFY_FLAG_ACTIVITY  # lane verify-in-core round 3: the activity record run
 from core.launch_log import activity_begin, activity_end
 from core.runtime_fn_entry import runtime_activity_json
@@ -204,16 +213,35 @@ def verify_ready() raises:
 # ---- the ask of one lane (sub-lane split-verify: core/split_verify.mojo THE REQUEST)
 
 
-def _ask(which: Int, op: Int, tamper: Bool, bump: Int, made: Int, trace: Bool, mut answer: VerifyAnswer,
-         extra: Int) raises:
-    """Ask the table holding lane `which` (its unit in a split library) for `op` (VERIFY_ASK_*): the ask built from
-    the front's index (the lane's number in its table, its reference), the answer written into `answer` and, for LANE
-    and INPUT, into the value at `extra`. Once per lane per run (or per index question of a document)."""
-    var ask = VerifyAsk(op, which, verify_lane_at(which), tamper, bump, made, trace, verify_lane_expected(which))
-    var addresses: List[Int] = [Int(UnsafePointer(to=ask)), Int(UnsafePointer(to=answer)), extra]
+def _built(which: Int, at: Int) raises -> VerifyLane:
+    """Lane `which` BUILT by the table that holds it (its unit in a split library: VERIFY_ASK_LANE, the only ask a unit
+    answers, core/split_verify.mojo `verify_serve`), number `at` there. Once per lane per run."""
+    var lane = VerifyLane(String(""), VERIFY_KIND_ESTIMATOR, String(""), False)
+    var ask = VerifyAsk(VERIFY_ASK_LANE, which, at, False, 1, 0, False, String(""))
+    var answer = VerifyAnswer()
+    var addresses: List[Int] = [Int(UnsafePointer(to=ask)), Int(UnsafePointer(to=answer)), Int(UnsafePointer(to=lane))]
     verify_lanes_answer(verify_lane_table(which), addresses)
     _ = ask.op  # read through the address by the table's answer
-    _ = answer.kept  # written through the address by the table's answer
+    _ = answer.kept  # the request's layout (the unit writes the lane only)
+    return lane^
+
+
+def _ask(which: Int, op: Int, tamper: Bool, bump: Int, made: Int, trace: Bool, mut answer: VerifyAnswer,
+         extra: Int) raises:
+    """Lane `which` for `op` (VERIFY_ASK_*): built by the table that holds it (`_built`), then RUN HERE, in the front
+    (core/verify_run.mojo `verify_run_lane`; lane verify-parts, 2026-12-09: was run inside the unit, which made every
+    unit compile the run's hubs), the ask's words from the front's index (the lane's number in its table, its
+    reference); the answer written into `answer` and, for LANE and INPUT, into the value at `extra`. A lane its table
+    cannot build: `verify_run_refused` (RUN: REFUSED and the made state freed; POOL: left to the serial pass; LANE and
+    INPUT: raised). Once per lane per run (or per index question of a document)."""
+    var ask = VerifyAsk(op, which, verify_lane_at(which), tamper, bump, made, trace, verify_lane_expected(which))
+    var lane = VerifyLane(String(""), VERIFY_KIND_ESTIMATOR, String(""), False)
+    try:
+        lane = _built(which, ask.at)
+    except error:
+        verify_run_refused(error, ask, answer)
+        return
+    verify_run_lane(lane^, ask, answer, extra)
 
 
 def verify_lane(which: Int) raises -> VerifyLane:
@@ -221,9 +249,7 @@ def verify_lane(which: Int) raises -> VerifyLane:
     table that holds it (VERIFY_ASK_LANE), its reference from the front's index. For the documents and the evidence
     tests that read a lane (was core/verify_table.mojo `verify_lane`); a verify run never builds a lane here."""
     _ = verify_lane_kind(which)  # the range check, in its words
-    var lane = VerifyLane(String(""), VERIFY_KIND_ESTIMATOR, String(""), False)
-    var answer = VerifyAnswer()
-    _ask(which, VERIFY_ASK_LANE, False, 1, 0, False, answer, Int(UnsafePointer(to=lane)))
+    var lane = _built(which, verify_lane_at(which))
     lane.expected = verify_lane_expected(which)
     return lane^
 

@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE CORE VERIFY'S LANE RUN (sub-lane split-verify, 2026-12-08: moved unchanged out of core/core_verify.mojo, which
 keeps the front: the lane index, the runner, the comparison's report and the documents). This module runs ONE lane on
-this library's column: its construction, fit, calls and digest. It is compiled into the unit that owns the lane's table
-(core/verify_table_<unit>.mojo `verify_<unit>_answer`, through SPLIT_OP_VERIFY: core/split_verify.mojo) and, in the
-single library, called directly by core/verify_lanes.mojo. The front never imports it. The module note of
-core/core_verify.mojo is the verify's whole description; what a lane does is below (unchanged).
+this library's column: its construction, fit, calls and digest. Lane verify-parts (2026-12-09): it is compiled into the
+FRONT (core/core_verify.mojo `_ask` calls `verify_run_lane`), and the unit that owns the lane's table only BUILDS the
+lane (core/verify_table_<unit>.mojo `verify_<unit>_answer`, VERIFY_ASK_LANE through SPLIT_OP_VERIFY:
+core/split_verify.mojo `verify_serve`); before, every unit compiled this module and its hubs (about 1,300 modules). The
+module note of core/core_verify.mojo is the verify's whole description; what a lane does is below (unchanged).
 
 ONE LANE per served estimator (its conformance case: capi/tests/conformance.json, the schema's tiny fixture, a few
 rows) and one per public function with a conformance case whose outputs have a digest (its first succeeding case of
@@ -80,11 +81,10 @@ from core.verify_types import (
 from core.verify_types import VERIFY_INPUT_X  # lane verify-in-core: `_batch_check`
 from core.sha256 import sha256_hex_text  # lane verify-in-core: `_refusal_digest`
 # sub-lane split-verify: the conformance fixtures (generated beside the per-unit tables), the request's layout and the
-# outcome (core/split_verify.mojo); the lanes themselves are built by the unit's table and handed to `verify_serve`
+# outcome (core/split_verify.mojo); the lanes themselves are built by the unit's table and handed to `verify_run_lane`
 from core.verify_fixtures import verify_fixture
 from core.split_verify import (
     VerifyOutcome, VerifyAsk, VerifyAnswer, VERIFY_ASK_RUN, VERIFY_ASK_POOL, VERIFY_ASK_LANE, VERIFY_ASK_INPUT,
-    verify_ask_at, verify_answer_at, verify_address,
 )
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_GIL_FREE, MEMBER_OP_PARTIAL_FIT,
@@ -3047,69 +3047,68 @@ def _pool_outcome(lane: VerifyLane, which: Int, tamper: Bool, mut deferred: Bool
         return VerifyOutcome()
 
 
-# ---- the unit's answer (sub-lane split-verify): SPLIT_OP_VERIFY, and the single library's direct call
+# ---- the run of a built lane (lane verify-parts, 2026-12-09: IN THE FRONT; was the unit's answer)
 
 
-def verify_serve(var lane: VerifyLane, aa: Int, na: Int) raises:
-    """The answer to the front's ask (core/split_verify.mojo THE REQUEST) for `lane`, built by this unit's table from
-    the ask's `at` (core/verify_table_<unit>.mojo `verify_<unit>_answer`). Once per lane per verify run (or per index
-    question of a document). RUN and POOL never raise: their refusals are the outcome's, as before; LANE and INPUT
-    raise to the front in their words.
-      RUN    the serial pass's lane (was core/core_verify.mojo `_outcomes_of`'s serial body, `verify_outcomes`' one
-             lane and the same-run pass's named lane): its bump and reference set, `_outcome_of` with the made state
+def verify_run_lane(var lane: VerifyLane, ask: VerifyAsk, mut answer: VerifyAnswer, extra: Int) raises:
+    """The front's run of `lane` for `ask` (core/split_verify.mojo THE REQUEST), the lane BUILT by the table that holds
+    it (its unit in a split library: core/split_verify.mojo `verify_serve`, VERIFY_ASK_LANE, the only ask a unit
+    answers). Once per lane per verify run (or per index question of a document). RUN and POOL never raise: their
+    refusals are the outcome's, as before; LANE and INPUT raise to the caller in their words.
+      RUN    the serial pass's lane (core/core_verify.mojo `_outcomes_of`'s serial body, `verify_outcomes`' one lane
+             and the same-run pass's named lane): its bump and reference set, `_outcome_of` with the made state
       POOL   a pool task's lane (`_pool_outcome`)
-      LANE   the lane itself, into the VerifyLane at addresses[2] (its reference is the front's to set)
-      INPUT  its input bytes (`verify_input_bytes`), into the List[UInt8] at addresses[2]"""
-    var ask = verify_ask_at(aa, na)
-    var op = ask[].op
+      LANE   the lane itself, into the VerifyLane at `extra` (its reference is the caller's to set)
+      INPUT  its input bytes (`verify_input_bytes`), into the List[UInt8] at `extra`
+    lane verify-parts (2026-12-09, DOUBT item 5 of split-verify-RESULT): the run moved from each unit to the front.
+    Before, every unit compiled this module, whose construction, fit, archive and digest hubs reached every family
+    (about 1,300 modules per unit's verify); now a unit's table only builds lanes (data: core/verify_types.mojo,
+    core/member_schema_types.mojo) and the run goes through the same core hubs a C call goes through, which in a split
+    library reach the lane's families through their units' seams. Same statements, same split and order: bits
+    unchanged."""
+    var op = ask.op
     if op == VERIFY_ASK_LANE:
-        MutPointer[VerifyLane, MutUntrackedOrigin](unsafe_from_address=verify_address(aa, na, 2))[] = lane^
+        MutPointer[VerifyLane, MutUntrackedOrigin](unsafe_from_address=extra)[] = lane^
         return
     if op == VERIFY_ASK_INPUT:
-        MutPointer[List[UInt8], MutUntrackedOrigin](unsafe_from_address=verify_address(aa, na, 2))[] = (
-            verify_input_bytes(lane))
+        MutPointer[List[UInt8], MutUntrackedOrigin](unsafe_from_address=extra)[] = verify_input_bytes(lane)
         return
-    var answer = verify_answer_at(aa, na)
-    lane.expected = ask[].expected.copy()  # the front's index holds the references (core/split_verify.mojo)
-    lane.bump = ask[].bump
-    answer[].same_as = lane.same_as.copy()
+    lane.expected = ask.expected.copy()  # the front's index holds the references (core/split_verify.mojo)
+    lane.bump = ask.bump
+    answer.same_as = lane.same_as.copy()
     if op == VERIFY_ASK_POOL:
         var deferred = True
         var kept = 0
-        answer[].outcome = _pool_outcome(lane, ask[].which, ask[].tamper, deferred, kept, ask[].trace)
-        answer[].deferred = deferred
-        answer[].kept = kept
+        answer.outcome = _pool_outcome(lane, ask.which, ask.tamper, deferred, kept, ask.trace)
+        answer.deferred = deferred
+        answer.kept = kept
         return
     if op == VERIFY_ASK_RUN:
-        answer[].outcome = _outcome_of(lane, ask[].tamper, ask[].made)
-        answer[].deferred = False
+        answer.outcome = _outcome_of(lane, ask.tamper, ask.made)
+        answer.deferred = False
         return
     raise Error("RuntimeError: " + _WORDS + "no verify operation " + String(op))
 
 
-def verify_serve_refused(error: Error, aa: Int, na: Int) raises:
-    """The answer when this unit's table could not build the lane (or LANE / INPUT refused): RUN reports the lane
-    REFUSED in the refusal's words and frees the state made for it (was core/core_verify.mojo `_outcomes_of`'s
-    `except` of the serial pass); POOL leaves the lane to the serial pass, which runs it again and reports it (was
-    `_parallel_outcome`'s `except`); LANE and INPUT raise the refusal to the front."""
-    var ask = verify_ask_at(aa, na)
-    var op = ask[].op
+def verify_run_refused(error: Error, ask: VerifyAsk, mut answer: VerifyAnswer) raises:
+    """The answer when the lane's table could not build it (or its unit could not be asked): RUN reports the lane
+    REFUSED in the refusal's words and frees the state made for it (`_outcomes_of`'s `except` of the serial pass);
+    POOL leaves the lane to the serial pass, which asks again and reports it; LANE and INPUT raise the refusal."""
+    var op = ask.op
     if op == VERIFY_ASK_RUN:
-        var made = ask[].made
+        var made = ask.made
         if made != 0:
             try:
                 member_state_free(member_state_find(made)[].family, made)
             except:
                 pass
-        var answer = verify_answer_at(aa, na)
-        answer[].outcome = VerifyOutcome(VERIFY_OUTCOME_REFUSED, String(""), String(""), String(error))
-        answer[].deferred = False
+        answer.outcome = VerifyOutcome(VERIFY_OUTCOME_REFUSED, String(""), String(""), String(error))
+        answer.deferred = False
         return
     if op == VERIFY_ASK_POOL:
-        var answer = verify_answer_at(aa, na)
-        answer[].outcome = VerifyOutcome()
-        answer[].deferred = True
-        answer[].kept = 0
+        answer.outcome = VerifyOutcome()
+        answer.deferred = True
+        answer.kept = 0
         return
     raise Error(String(error))
 
