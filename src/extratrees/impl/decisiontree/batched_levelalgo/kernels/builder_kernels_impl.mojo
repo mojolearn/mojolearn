@@ -1384,36 +1384,21 @@ def node_feature_score_host(
     var n_total = 0
     var col_offset = col * m
 
-    for p in range(range_start, range_start + range_len):
+    if n_out > 1:
+        # audit trees-multi2 A: a multi-output cell's row loop is its own (`_multi_rows_host`), chosen once per cell;
+        # the one-output loop below is the one it was, with no per-row multi-output test
+        _multi_rows_host(
+            data, row_ids, labels_q, row_w, col_offset, range_start, range_len, threshold, n_out, stride,
+            is_classification, weighted, weighted_reg, acc_left, acc_total, n_left, n_total,
+        )
+    var one_stop = range_start + range_len if n_out <= 1 else range_start
+    for p in range(range_start, one_stop):
         var row = Int(row_ids[unsafe_offset=p])
         var v = data[unsafe_offset = col_offset + row]
         var lab = Int(labels_q[unsafe_offset=row])
         n_total += 1
         var goes_left = v <= threshold
-        if is_classification and n_out > 1:
-            # lane trees-multi2: one accumulator per output (the device's MULTI score arm)
-            var mwq = Int32(1)
-            if weighted:
-                mwq = row_w[unsafe_offset=row]
-            for o in range(n_out):  # small-loop(the outputs of one row)
-                var lo = Int(labels_q[unsafe_offset=row * n_out + o])
-                if lo >= 0 and lo < stride:
-                    acc_total[o * stride + lo] += mwq
-                    if goes_left:
-                        acc_left[o * stride + lo] += mwq
-        elif multi_reg:
-            # audit trees-multi2: the device's MULTI regression score arm (each target's sum, the weight units last)
-            for o in range(n_out):  # small-loop(the targets of one row)
-                var tq = labels_q[unsafe_offset=row * n_out + o]
-                acc_total[o] += tq
-                if goes_left:
-                    acc_left[o] += tq
-            if weighted_reg:
-                var mwr = row_w[unsafe_offset=row]
-                acc_total[n_out] += mwr
-                if goes_left:
-                    acc_left[n_out] += mwr
-        elif is_classification:
+        if is_classification:
             if lab >= 0 and lab < n_acc:
                 var wq = Int32(1)
                 if weighted:
@@ -1552,6 +1537,59 @@ def node_feature_score_host(
         num,
         den,
     )
+
+
+def _multi_rows_host(
+    data: MutPointer[Float32, MutAnyOrigin],
+    row_ids: MutPointer[Int32, MutAnyOrigin],
+    labels_q: MutPointer[Int32, MutAnyOrigin],
+    row_w: MutPointer[Int32, MutAnyOrigin],
+    col_offset: Int,
+    range_start: Int,
+    range_len: Int,
+    threshold: Float32,
+    n_out: Int,
+    stride: Int,
+    is_classification: Bool,
+    weighted: Bool,
+    weighted_reg: Bool,
+    mut acc_left: List[Int32],
+    mut acc_total: List[Int32],
+    mut n_left: Int,
+    mut n_total: Int,
+):
+    """A multi-output cell's rows on the host (lane trees-multi2; its own loop since audit trees-multi2 A, so the
+    one-output loop of `node_feature_score_host` carries no per-row multi-output test). Classifier: the device's MULTI
+    score arm (one accumulator per output, output o's code in output o's classes, 1 or the row's weight units);
+    regressor: the device's MULTI regression arm (each target's fixed-point label sum, the weight units last)."""
+    for p in range(range_start, range_start + range_len):  # native data loop (the cell's rows)
+        var row = Int(row_ids[unsafe_offset=p])
+        var v = data[unsafe_offset = col_offset + row]
+        n_total += 1
+        var goes_left = v <= threshold
+        if is_classification:
+            var mwq = Int32(1)
+            if weighted:
+                mwq = row_w[unsafe_offset=row]
+            for o in range(n_out):  # small-loop(the outputs of one row)
+                var lo = Int(labels_q[unsafe_offset=row * n_out + o])
+                if lo >= 0 and lo < stride:
+                    acc_total[o * stride + lo] += mwq
+                    if goes_left:
+                        acc_left[o * stride + lo] += mwq
+        else:
+            for o in range(n_out):  # small-loop(the targets of one row)
+                var tq = labels_q[unsafe_offset=row * n_out + o]
+                acc_total[o] += tq
+                if goes_left:
+                    acc_left[o] += tq
+            if weighted_reg:
+                var mwr = row_w[unsafe_offset=row]
+                acc_total[n_out] += mwr
+                if goes_left:
+                    acc_left[n_out] += mwr
+        if goes_left:
+            n_left += 1
 
 
 def _multi_cell_host(
