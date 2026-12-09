@@ -70,3 +70,7 @@ const XL_CASES = [
          (name = "var_", fit = false, method = nothing, attribute = "var_", X = nothing, dtype = "F32", role = "values"),
      ]),
 ]
+
+const XL_DIGESTS = [
+    (id = "digest_nested", value = (:dict, Any[("name", (:text, "ridge\u0000v2")), ("flags", (:list, Any[(:bool, true), (:int, 1), (:bool, false), (:int, 0)])), ("scale", (:float, 0.5)), ("empty", (:list, Any[])), ("nested", (:dict, Any[("pair", (:tuple, Any[(:int, -3), (:float, 1.25), (:none, nothing)])), ("nothing", (:dict, Any[]))]))])),
+]

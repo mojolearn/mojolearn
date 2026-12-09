@@ -3,10 +3,11 @@
 # Imported by tests/xlang_identity/mojo/run_cases.mojo (built with -I src -I . -I tests/xlang_identity/mojo).
 
 from mojo_api.member import Value
+from mojo_api.functions import DigestOf
 from mojo_api.estimators_generated import GaussianNB, KMeans, KNeighborsClassifier, LogisticRegression, PCA, RandomForestRegressor, Ridge, StandardScaler
-from xl_io import read_f32, read_i32, put
+from xl_io import read_f32, read_i32, put, put_digest
 
-comptime XL_CASE_COUNT = 8
+comptime XL_CASE_COUNT = 9
 
 def case_ridge(cases: String, outdir: String) raises:
     var model = Ridge(alpha=0.5, solver="eig", fit_intercept=True, normalize=False)
@@ -86,6 +87,33 @@ def case_gaussian_nb(cases: String, outdir: String) raises:
     put(outdir, "gaussian_nb", "var_", model.var_(), "F32")
 
 
+def case_digest_nested(cases: String, outdir: String) raises:
+    var d = DigestOf()
+    d.tree.dict(5)
+    d.tree.text_value(String("name"))
+    d.tree.text_value(String("ridge") + chr(0) + String("v2"))
+    d.tree.text_value(String("flags"))
+    d.tree.list(4)
+    d.tree.boolean(True)
+    d.tree.integer(1)
+    d.tree.boolean(False)
+    d.tree.integer(0)
+    d.tree.text_value(String("scale"))
+    d.tree.real(0.5)
+    d.tree.text_value(String("empty"))
+    d.tree.list(0)
+    d.tree.text_value(String("nested"))
+    d.tree.dict(2)
+    d.tree.text_value(String("pair"))
+    d.tree.tuple(3)
+    d.tree.integer(-3)
+    d.tree.real(1.25)
+    d.tree.none()
+    d.tree.text_value(String("nothing"))
+    d.tree.dict(0)
+    put_digest(outdir, "digest_nested", d^)
+
+
 def xl_case_id(i: Int) -> String:
     if i == 0:
         return String("ridge")
@@ -103,6 +131,8 @@ def xl_case_id(i: Int) -> String:
         return String("knn")
     if i == 7:
         return String("gaussian_nb")
+    if i == 8:
+        return String("digest_nested")
     return String("")
 
 
@@ -130,5 +160,8 @@ def xl_run_case(i: Int, cases: String, outdir: String) raises:
         return
     if i == 7:
         case_gaussian_nb(cases, outdir)
+        return
+    if i == 8:
+        case_digest_nested(cases, outdir)
         return
     raise Error("xlang mojo: no case " + String(i))

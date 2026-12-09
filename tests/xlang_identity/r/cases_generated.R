@@ -70,3 +70,7 @@ xl_cases <- list(
       list(name = "var_", fit = FALSE, method = NULL, attribute = "var_", X = NULL, dtype = "F32", role = "values")
     ))
 )
+
+xl_digests <- list(
+  list(id = "digest_nested", value = list(tag = "dict", items = list(list("name", list(tag = "text", bytes = as.raw(c(0x72, 0x69, 0x64, 0x67, 0x65, 0x00, 0x76, 0x32)))), list("flags", list(tag = "list", items = list(list(tag = "bool", value = TRUE), list(tag = "int", value = 1L), list(tag = "bool", value = FALSE), list(tag = "int", value = 0L)))), list("scale", list(tag = "float", value = 0.5)), list("empty", list(tag = "list", items = list())), list("nested", list(tag = "dict", items = list(list("pair", list(tag = "tuple", items = list(list(tag = "int", value = -3L), list(tag = "float", value = 1.25), list(tag = "none")))), list("nothing", list(tag = "dict", items = list()))))))))
+)

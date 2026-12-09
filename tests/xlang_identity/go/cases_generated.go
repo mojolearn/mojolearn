@@ -7,7 +7,7 @@ package main
 import ml "mojolearn.org/go/mojolearn"
 
 func caseRidge(in *inputs, out string) error {
-	m, err := ml.NewRidge(ml.With("alpha", ml.Float(0.5)), ml.With("solver", ml.Str("eig")), ml.With("fit_intercept", ml.Bool(true)), ml.With("normalize", ml.Bool(false)))
+	m, err := ml.NewRidge(ml.RidgeParams{Alpha: ml.Some(0.5), Solver: ml.Some("eig"), FitIntercept: ml.Some(true), Normalize: ml.Some(false)})
 	if err != nil {
 		return err
 	}
@@ -34,7 +34,7 @@ func caseRidge(in *inputs, out string) error {
 }
 
 func caseLogistic(in *inputs, out string) error {
-	m, err := ml.NewLogisticRegression(ml.With("penalty", ml.Str("l2")), ml.With("tol", ml.Float(0.0001)), ml.With("C", ml.Float(1.0)), ml.With("fit_intercept", ml.Bool(true)), ml.With("max_iter", ml.Int(200)), ml.With("linesearch_max_iter", ml.Int(50)), ml.With("solver", ml.Str("qn")))
+	m, err := ml.NewLogisticRegression(ml.LogisticRegressionParams{Penalty: ml.Some("l2"), Tol: ml.Some(0.0001), C: ml.Some(1.0), FitIntercept: ml.Some(true), MaxIter: ml.Some(200), LinesearchMaxIter: ml.Some(50), Solver: ml.Some("qn")})
 	if err != nil {
 		return err
 	}
@@ -61,7 +61,7 @@ func caseLogistic(in *inputs, out string) error {
 }
 
 func caseKmeans(in *inputs, out string) error {
-	m, err := ml.NewKMeans(ml.With("n_clusters", ml.Int(4)), ml.With("init", ml.Str("k-means++")), ml.With("n_init", ml.Int(1)), ml.With("max_iter", ml.Int(100)), ml.With("tol", ml.Float(0.0001)), ml.With("random_state", ml.Int(7)), ml.With("metric", ml.Str("euclidean")), ml.With("oversampling_factor", ml.Float(2.0)))
+	m, err := ml.NewKMeans(ml.KMeansParams{NClusters: ml.Some(4), Init: ml.Some(ml.Str("k-means++")), NInit: ml.Some(1), MaxIter: ml.Some(100), Tol: ml.Some(0.0001), RandomState: ml.Some(7), Metric: ml.Some("euclidean"), OversamplingFactor: ml.Some(2.0)})
 	if err != nil {
 		return err
 	}
@@ -83,7 +83,7 @@ func caseKmeans(in *inputs, out string) error {
 }
 
 func casePca(in *inputs, out string) error {
-	m, err := ml.NewPCA(ml.With("n_components", ml.Int(4)), ml.With("whiten", ml.Bool(false)), ml.With("svd_solver", ml.Str("full")), ml.With("random_state", ml.Int(0)))
+	m, err := ml.NewPCA(ml.PCAParams{NComponents: ml.Some(ml.Int(4)), Whiten: ml.Some(false), SvdSolver: ml.Some("full"), RandomState: ml.Some(0)})
 	if err != nil {
 		return err
 	}
@@ -110,7 +110,7 @@ func casePca(in *inputs, out string) error {
 }
 
 func caseScaler(in *inputs, out string) error {
-	m, err := ml.NewStandardScaler(ml.With("with_mean", ml.Bool(true)), ml.With("with_std", ml.Bool(true)))
+	m, err := ml.NewStandardScaler(ml.StandardScalerParams{WithMean: ml.Some(true), WithStd: ml.Some(true)})
 	if err != nil {
 		return err
 	}
@@ -134,7 +134,7 @@ func caseScaler(in *inputs, out string) error {
 }
 
 func caseForest(in *inputs, out string) error {
-	m, err := ml.NewRandomForestRegressor(ml.With("n_estimators", ml.Int(8)), ml.With("criterion", ml.Str("squared_error")), ml.With("max_depth", ml.Int(6)), ml.With("min_samples_split", ml.Int(2)), ml.With("min_samples_leaf", ml.Int(1)), ml.With("max_features", ml.Float(1.0)), ml.With("bootstrap", ml.Bool(true)), ml.With("random_state", ml.Int(11)), ml.With("n_bins", ml.Int(128)))
+	m, err := ml.NewRandomForestRegressor(ml.RandomForestRegressorParams{NEstimators: ml.Some(8), Criterion: ml.Some("squared_error"), MaxDepth: ml.Some(6), MinSamplesSplit: ml.Some(2), MinSamplesLeaf: ml.Some(1), MaxFeatures: ml.Some(ml.Float(1.0)), Bootstrap: ml.Some(true), RandomState: ml.Some(11), NBins: ml.Some(128)})
 	if err != nil {
 		return err
 	}
@@ -151,7 +151,7 @@ func caseForest(in *inputs, out string) error {
 }
 
 func caseKnn(in *inputs, out string) error {
-	m, err := ml.NewKNeighborsClassifier(ml.With("n_neighbors", ml.Int(5)), ml.With("weights", ml.Str("uniform")), ml.With("metric", ml.Str("euclidean")), ml.With("algorithm", ml.Str("brute")), ml.With("p", ml.Float(2.0)))
+	m, err := ml.NewKNeighborsClassifier(ml.KNeighborsClassifierParams{NNeighbors: ml.Some(5), Weights: ml.Some("uniform"), Metric: ml.Some("euclidean"), Algorithm: ml.Some("brute"), P: ml.Some(2.0)})
 	if err != nil {
 		return err
 	}
@@ -168,7 +168,7 @@ func caseKnn(in *inputs, out string) error {
 }
 
 func caseGaussianNb(in *inputs, out string) error {
-	m, err := ml.NewGaussianNB(ml.With("var_smoothing", ml.Float(1e-09)))
+	m, err := ml.NewGaussianNB(ml.GaussianNBParams{VarSmoothing: ml.Some(1e-09)})
 	if err != nil {
 		return err
 	}
