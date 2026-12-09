@@ -891,6 +891,25 @@ macro "mojolearn_common " E:ident name:str : command => do
   /-- A model of this class from `saveState`'s bytes (refused for another class). -/
   def $(mkIdent `loadState) (bytes : ByteArray) : IO $E := do return ⟨← Estimator.loadState bytes $name⟩)
 
+/-- `/-- doc -/ mojolearn_model E` (lane thin4-g3, docs-once): the generated class `E`, a structure of one field `model`
+(the core's state, with its field doc) and its coercion to `Estimator`; the class doc given is the structure's. -/
+macro doc:docComment "mojolearn_model " E:ident : command =>
+  `($doc:docComment
+  structure $E where
+    /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
+    model : Estimator
+  instance : Coe $E Estimator := ⟨fun m => m.model⟩)
+
+open Lean in
+/-- `mojolearn_new E "Name"` (lane thin4-g3, docs-once; inside `namespace E`, a class made from its parameters alone):
+`new`, ONE construction by name of "Name" from `Params` and `kwargs`. -/
+macro "mojolearn_new " E:ident name:str : command => do
+  let params := mkIdent `Params
+  `(
+  /-- A new model of this class from its parameters (and `kwargs`, by Python name). -/
+  def $(mkIdent `new) (p : $params := {}) (kwargs : Kwargs := #[]) : IO $E := do
+    return ⟨← Runtime.construct $name (Runtime.given p.toArgs kwargs) Option.none⟩)
+
 open Lean in
 /-- `mojolearn_model_file E "Name"` (inside `namespace E`, a class the model file serves): `saveModel` and
 `loadModel`. -/

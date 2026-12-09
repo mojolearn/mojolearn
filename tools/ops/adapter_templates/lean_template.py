@@ -949,6 +949,13 @@ def construction_lines(e, struct, fn, entry, ret, what, fn_doc=None):
                        "(and `kwargs`, by Python name)." % (what, c)))
         head = "(%s : Array NDArray) " % c
         blocks.append("Runtime.blockMany %s %s" % (lean_string(ci), c))
+    elif (fn == "new" and struct == "Params" and entry == ret and fn_doc is None and named_p is None and held_p is None
+          and not delivered):
+        # lane thin4-g3 (docs-once): the plain construction (Runtime.construct of the class's own name) is ONE macro
+        # line (Mojolearn/Runtime.lean `mojolearn_new`): the same name, signature and doc ("this class")
+        out.append("mojolearn_new %s %s" % (ret, lean_string(entry)))
+        out.append("")
+        return out
     else:
         out.append(doc(fn_doc or "A new `%s` from its parameters (and `kwargs`, by Python name)." % what))
     if named_p is not None:
@@ -1044,11 +1051,10 @@ def estimator_text(e, first_slot):
         summary += " Methods: %s." % ", ".join("`%s`" % m["lean_name"] for m in methods)
     if attrs:
         summary += " Fitted attributes: %s." % ", ".join("`%s`" % a["lean_name"] for a in attrs)
+    # lane thin4-g3 (docs-once): the class's structure, its `model` field (and that field's doc) and its coercion are
+    # ONE macro line under the class doc (Mojolearn/Runtime.lean `mojolearn_model`): the same names and docs
     out = ["/-- %s\n\n%s -/" % (doc_text(e.get("doc") or name), doc_text(summary)),
-           "structure %s where" % name,
-           "  /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/",
-           "  model : Estimator", "",
-           "instance : Coe %s Estimator := ⟨%s.model⟩" % (name, name), "",
+           "mojolearn_model %s" % name, "",
            "namespace %s" % name, ""]
     out += construction_lines(e, "Params", "new", name, name, name)
     slots = {m["name"]: first_slot + k for k, m in enumerate(methods)}
