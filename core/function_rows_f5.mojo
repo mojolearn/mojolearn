@@ -23,7 +23,7 @@ from portfolio.host.native import portfolio_native_v1 as portfolio_table_host_v1
 from portfolio.native import portfolio_native_v1 as portfolio_table_device_v1
 # pharmadev (core/pharmadev_fn_entry.mojo; the family tables pharmadev/pharmadev_host.mojo and
 # pharmadev/pharmadev_device.mojo, the door's `pharmadev_native_api_v1`)
-from core.pharmadev_fn_entry import pharmadev_fn_entry_v1, PHARMADEV_FN_ABI, PHARMADEV_FN_OPERATION_COUNT
+from pharmadev.pharmadev_fn_entry import pharmadev_fn_entry_v1, PHARMADEV_FN_ABI, PHARMADEV_FN_OPERATION_COUNT
 from pharmadev.pharmadev_host import pharmadev_host_v1
 from pharmadev.pharmadev_device import pharmadev_device_v1
 # mcrisk (core/mcrisk_fn_entry.mojo; the family tables mcrisk/host.mojo and mcrisk/device.mojo, the door's

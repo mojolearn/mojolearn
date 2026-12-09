@@ -6,7 +6,7 @@
     {
       "name": "nca", "python_result": "dict", "python": "bindings/mojolearn/pharmadev.py", "doc": "Non-compartmental analysis of one or many concentration-time profiles (PKNCA's single-dose parameters).",
       "signature": ["conc", "time", "*", "subject", "dose", "route", "duration", "auc_method", "min_hl_points", "adj_r_squared_factor", "allow_tmax_in_half_life", "first_tmax", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.pharmadev.functions.v1", "operation": 1, "host": "core/pharmadev_fn_entry.mojo pharmadev_fn_entry_v1", "layout": "descriptor", "addresses": 25, "ints": 141, "floats": 7},
+      "entry": {"table": "mojolearn.pharmadev.functions.v1", "operation": 1, "host": "pharmadev/pharmadev_fn_entry.mojo pharmadev_fn_entry_v1", "layout": "descriptor", "addresses": 25, "ints": 141, "floats": 7},
       "entry_result": true,
       "dims": {"n": {"int": 0}, "nt": {"int": 2}, "ns": {"int": 4}},
       "texts": [{"param": "route", "address": 23, "length": {"int": 34}}, {"param": "auc_method", "address": 24, "length": {"int": 35}}],
@@ -60,7 +60,7 @@
     {
       "name": "bioequivalence", "python_result": "dict", "python": "bindings/mojolearn/pharmadev.py", "doc": "Average bioequivalence by two one-sided tests on the log scale (2x2 crossover, paired or parallel).",
       "signature": ["test", "reference", "sequence", "*", "design", "alpha", "theta1", "theta2", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.pharmadev.functions.v1", "operation": 2, "host": "core/pharmadev_fn_entry.mojo pharmadev_fn_entry_v1", "layout": "descriptor", "addresses": 25, "ints": 141, "floats": 7},
+      "entry": {"table": "mojolearn.pharmadev.functions.v1", "operation": 2, "host": "pharmadev/pharmadev_fn_entry.mojo pharmadev_fn_entry_v1", "layout": "descriptor", "addresses": 25, "ints": 141, "floats": 7},
       "entry_result": true,
       "dims": {"nt": {"int": 0}, "mt": {"int": 1}, "nr": {"int": 2}, "mr": {"int": 3}, "ns": {"int": 4}},
       "texts": [{"param": "design", "address": 23, "length": {"int": 34}}],
@@ -95,7 +95,7 @@
     {
       "name": "drm", "python_result": "dict", "python": "bindings/mojolearn/pharmadev.py", "doc": "Fit dose-response curves by nonlinear least squares (drc's LL.4 and LL.5, the Emax and sigmoid Emax models).",
       "signature": ["dose", "response", "*", "curveid", "fct", "weights", "start", "max_it", "rel_tol", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.pharmadev.functions.v1", "operation": 3, "host": "core/pharmadev_fn_entry.mojo pharmadev_fn_entry_v1", "layout": "descriptor", "addresses": 25, "ints": 141, "floats": 7},
+      "entry": {"table": "mojolearn.pharmadev.functions.v1", "operation": 3, "host": "pharmadev/pharmadev_fn_entry.mojo pharmadev_fn_entry_v1", "layout": "descriptor", "addresses": 25, "ints": 141, "floats": 7},
       "entry_result": true,
       "dims": {"n": {"int": 0}, "nr": {"int": 2}, "nc": {"int": 4}, "nw": {"int": 6}, "sa": {"int": 8}, "sb": {"int": 9}},
       "texts": [{"param": "fct", "address": 23, "length": {"int": 34}}],
@@ -129,7 +129,7 @@
     {
       "name": "pbpk_simulate", "python_result": "dict", "python": "bindings/mojolearn/pharmadev.py", "doc": "Simulate a flow-limited whole-body PBPK model from NONMEM-style dosing and observation records.",
       "signature": ["time", "amt", "*", "id", "evid", "cmt", "rate", "ii", "ss", "addl", "volumes", "flows", "partition_coefficients", "blood_to_plasma", "fraction_unbound", "hepatic_clint", "renal_clearance", "ka", "vmax", "km", "bioavailability", "lag", "initial", "method", "rtol", "atol", "max_step", "first_step", "dense_output", "max_steps", "ss_rtol", "ss_atol", "max_ss_iter", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.pharmadev.functions.v1", "operation": 4, "host": "core/pharmadev_fn_entry.mojo pharmadev_fn_entry_v1", "layout": "descriptor", "addresses": 25, "ints": 141, "floats": 7},
+      "entry": {"table": "mojolearn.pharmadev.functions.v1", "operation": 4, "host": "pharmadev/pharmadev_fn_entry.mojo pharmadev_fn_entry_v1", "layout": "descriptor", "addresses": 25, "ints": 141, "floats": 7},
       "entry_result": true,
       "dims": {"n": {"int": 0}, "n_amt": {"int": 2}, "n_id": {"int": 4}, "n_evid": {"int": 6}, "n_cmt": {"int": 8}, "n_rate": {"int": 10}, "n_ii": {"int": 12}, "n_ss": {"int": 14}, "n_addl": {"int": 16}},
       "texts": [{"param": "method", "address": 23, "length": {"int": 34}}],
