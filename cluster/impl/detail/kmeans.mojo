@@ -250,40 +250,9 @@ comptime KMEANS_BLOCK_ACC_SABOTAGE = is_defined[
 ]()
 
 
-@fieldwise_init
-struct HostRng(Copyable, Movable):
-    """A documented LCG, because cuVS's `std::mt19937` is not reproducible here.
-
-    DEVIATION. Their host RNG picks the first k-means++
-    centroid (`detail/kmeans.cuh:152-157`) and the per-restart seeds
-    (`:885`, `:890`), and
-    their device RNG (`raft::random::discrete`) draws the k-means||
-    candidates. Neither has a Mojo counterpart that would produce the same
-    stream, so matching cuVS draw for draw is impossible and pretending
-    otherwise would be worse than saying so.
-
-    What IS preserved is the property that matters for validation: the same
-    seed gives the same fit, so a disagreement with scikit-learn is an
-    algorithm disagreement and not a coin flip. Cross-implementation
-    comparison has to be over several seeds, which is what
-    `cluster/tools/sklearn_reference.py` does.
-    """
-
-    var state: UInt64
-
-    def next_u64(mut self) -> UInt64:
-        # splitmix64, chosen because it is short enough to audit here.
-        self.state += 0x9E3779B97F4A7C15
-        var z = self.state
-        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9
-        z = (z ^ (z >> 27)) * 0x94D049BB133111EB
-        return z ^ (z >> 31)
-
-    def next_index(mut self, n: Int) -> Int:
-        return Int(self.next_u64() % UInt64(n))
-
-    def next_unit(mut self) -> Float64:
-        return Float64(self.next_u64() >> 11) * (1.0 / 9007199254740992.0)
+# `HostRng` moved unchanged to the words leaf cluster/impl/detail/host_rng.mojo (audit of lane untangle2-map,
+# 2026-12-09); imported back, so every importer of it from this module keeps it
+from cluster.impl.detail.host_rng import HostRng
 
 
 @fieldwise_init
