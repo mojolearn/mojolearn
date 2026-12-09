@@ -35,7 +35,7 @@ holds a hand-written `_Global` or exports a symbol (checked 2026-12-08: only cap
 mixes units of another build.
 """
 from std.atomic import Atomic, Ordering
-from std.ffi import c_int, external_call
+from std.ffi import OwnedDLHandle, c_int, external_call
 from std.sys.info import CompilationTarget
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_word
 from core.member_abi import MemberPlan
@@ -108,6 +108,7 @@ struct SplitUnits(Defaultable, Movable):
     var lock: List[Int64]
     var entries: List[Int64]
     var handles: List[Int]
+    var libraries: List[OwnedDLHandle]
     var directory: List[String]
     var suffix: List[String]
 
@@ -116,6 +117,7 @@ struct SplitUnits(Defaultable, Movable):
         self.lock = List[Int64](length=1, fill=Int64(0))
         self.entries = List[Int64](length=SPLIT_SECTIONS * SPLIT_UNIT_SLOTS, fill=Int64(0))
         self.handles = List[Int](length=SPLIT_SECTIONS * SPLIT_UNIT_SLOTS, fill=0)
+        self.libraries = List[OwnedDLHandle]()
         self.directory = List[String](length=SPLIT_SECTIONS, fill=String(""))
         self.suffix = List[String](length=SPLIT_SECTIONS, fill=String(""))
 
@@ -201,16 +203,19 @@ def _split_unit_open(slot: _UnitsPtr, unit: Int) raises -> Int:
     var flags = 2  # RTLD_NOW | RTLD_LOCAL (Linux RTLD_LOCAL is 0): a unit's own symbols never interpose another's
     comptime if CompilationTarget.is_macos():
         flags = 2 | 4
-    var cpath = path  # as_c_string_slice mutates: an owned copy, named again after the call
-    var handle = Int(external_call["dlopen", _U8P](cpath.as_c_string_slice().unsafe_ptr(), c_int(flags)))
-    _ = cpath
-    if handle == 0:
+    # The standard library's handle (its own dlopen declaration: a second external_call["dlopen"] with other types is
+    # refused as a conflicting signature). The handle is kept in the slot for the life of the process: never closed.
+    var address = 0
+    try:
+        var library = OwnedDLHandle(path, flags=flags)
+        var symbol = "mjunit_" + name + "_v1"
+        var found = library.get_symbol[UInt8](symbol)
+        if found:
+            address = Int(found.value())
+        slot[].libraries.append(library^)
+    except problem:
         raise Error("RuntimeError: mojolearn core: the family unit '" + name + "' of this library could not be loaded ("
-            + path + "): " + _c_text(Int(external_call["dlerror", _U8P]())) + "; it is installed beside the library")
-    var symbol = "mjunit_" + name + "_v1"
-    var address = Int(external_call["dlsym", _U8P](_U8P(unsafe_from_address=handle),
-                                                  symbol.as_c_string_slice().unsafe_ptr()))
-    _ = symbol
+            + path + "): " + String(problem) + "; it is installed beside the library")
     if address == 0:
         raise Error("RuntimeError: mojolearn core: " + path + " has no entry mjunit_" + name + "_v1")
     var words = List[Int](length=5, fill=-1)
@@ -226,7 +231,7 @@ def _split_unit_open(slot: _UnitsPtr, unit: Int) raises -> Int:
             + ", device " + String(MEMBER_ROUTE_DEVICE) + ", vendor " + String(MEMBER_ROUTE_VENDOR) + ", mode "
             + String(MEMBER_ROUTE_MODE) + ", unit " + String(unit) + "); install the units built with this library")
     _ = words
-    slot[].handles[SPLIT_SECTION * SPLIT_UNIT_SLOTS + unit] = handle
+    slot[].handles[SPLIT_SECTION * SPLIT_UNIT_SLOTS + unit] = 1
     return address
 
 
