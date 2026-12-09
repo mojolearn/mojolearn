@@ -2,7 +2,7 @@
 # The resident (device-pool) operations of the x_decomp kernel-call table (x_decomp/descriptor_schema.mojo),
 # moved unchanged out of x_decomp/descriptor_device.mojo (lane untangle-loads-2, 2026-12-02) so a table that
 # serves only the address and resident operations (LinearRegression's TSQR table,
-# x_linear/tsqr_descriptor_device.mojo) compiles without the owner, factor and manifold operations and their
+# x_decomp/tsqr_descriptor_device.mojo) compiles without the owner, factor and manifold operations and their
 # closures. x_decomp/descriptor_device.mojo calls them from here; no numeric change.
 from x_decomp.cells import F32Ptr
 from x_decomp.resident import (

@@ -6,7 +6,7 @@ called once from the module builder. Typed Mojo only, no Python import
 (tools/python_free_dirs.sh). Moved word for word."""
 from glm.linear_entry_table import LinearEntryKey, linear_table_publish, LINEAR_TABLE_X_LINEAR, LINEAR_TABLE_TSQR
 from x_decomp.descriptor_schema import XD_ABI_NAME, XD_OPERATION_COUNT
-from x_linear.tsqr_descriptor_host import x_linear_tsqr_host_v1, X_LINEAR_TSQR_HOST_API
+from x_decomp.tsqr_descriptor_host import x_linear_tsqr_host_v1, X_LINEAR_TSQR_HOST_API  # moved (split-stack-linalg)
 from glm.linear_fit_types import RIDGE_FIT_ABI
 from x_linear.linear_entry_table_ext import xl_ops_publish
 from x_linear.xlinear_member import xlinear_member_publish
