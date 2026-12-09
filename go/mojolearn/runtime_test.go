@@ -516,29 +516,8 @@ func TestShapes(t *testing.T) {
 
 // ---- ABI 10 (lane A3-GO): one test per capability ----------------------------------------------------------------
 
-// ONE PROCESS-WIDE LOCK (decision (b)): every kind without MOJOLEARN_GIL_FREE takes the same lock, whatever its family;
-// a GIL_FREE kind none; an unread mask the lock.
-func TestOneProcessWideLock(t *testing.T) {
-	const gilFree = 268435456 // MOJOLEARN_GIL_FREE (a test file cannot import "C")
-	if lockFor(0, true) != &adapterLock || lockFor(gilFree, true) != nil || lockFor(gilFree, false) != &adapterLock {
-		t.Fatalf("lockFor: want adapterLock without GIL_FREE or with an unread mask, nil with GIL_FREE")
-	}
-	km, err := NewKMeans()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer km.Close()
-	sc, err := NewStandardScaler()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer sc.Close()
-	for _, m := range []*Model{km.Model, sc.Model} {
-		if m.lock != nil && m.lock != &adapterLock {
-			t.Errorf("%s (family %d) takes a lock of its own, not the one process-wide lock", m.name, m.family)
-		}
-	}
-}
+// (Deleted, lane g1-size2, wave 6 decision 5: TestOneProcessWideLock, the test of this package's adapterLock /
+// lockFor. The process-wide lock is the core's, checked by src/checks/native_tests/process_lock_check.mojo.)
 
 // THE REFIT SIZING FLAG (MOJOLEARN_SIZE_FIT_OUTPUT): a second fit_transform on wider X is sized by that X, never by
 // the last fit.

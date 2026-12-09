@@ -800,32 +800,14 @@ func checkLibrary() error {
 	return libErr
 }
 
-// adapterLock is THE ONE PROCESS-WIDE ADAPTER LOCK of the header ("THREADS", capi/mojolearn_core.h, ABI 10,
-// decision (b)). Its rules, entry by entry: schema reads, the library's version, hash and column, the error text and
-// RESULT reads take no lock. A construction (new, a load, a clone) and a free take none, except that a load or a
-// clone of a kind without MOJOLEARN_GIL_FREE takes this one (they run the member's NEW and, for a load, its IMPORT).
-// One state is used from one thread at a time: Model.mu, held for every call that names the model's state. A state
-// whose kind has no MOJOLEARN_GIL_FREE in its capability mask is called under adapterLock, whatever its family: the
-// core's registries and arena state such a kind touches are process-wide, so a lock per family did not protect them.
-// It is resolved once per model (Model.lock: nil for a GIL_FREE kind, whose models run at the same time). A function
-// is called under adapterLock too unless mojolearn_function_describe answers MOJOLEARN_GIL_FREE in its flags (read
-// once, when the function is first resolved).
-//
-// No lock here covers a device: the core serializes the device work of every operation on a GPU itself
-// (core/device_work_lock.mojo), and the header says that lock does not make a kind without GIL_FREE safe to call
-// concurrently. What the header leaves to the caller and this package does not take: a nested estimator given to a
-// construction is read during that call (Nested's doc), and a Model is not closed while another goroutine still calls
-// it (Close waits for Model.mu; the finalizer runs only on an unreachable Model).
-var adapterLock sync.Mutex
-
-// lockFor is the lock a state of a kind with this capability mask is called under: none for a GIL_FREE kind, else
-// adapterLock (and adapterLock when the mask was not read).
-func lockFor(mask C.int64_t, known bool) *sync.Mutex {
-	if known && mask&C.MOJOLEARN_GIL_FREE != 0 {
-		return nil
-	}
-	return &adapterLock
-}
+// THE LOCKS (capi/mojolearn_core.h "THREADS"). The ONE PROCESS-WIDE LOCK is the core's (wave 6 decision 5,
+// core/process_lock.mojo): the core takes it itself for every call naming a state of a kind without
+// MOJOLEARN_GIL_FREE, every function call, every load and the verify; this package takes none and decides nothing
+// about it. (Deleted, lane g1-size2: adapterLock, lockFor, Model.lock, function.gilFree and their sites.) What stays
+// here is the caller's side: one state is used from one thread at a time (Model.mu, held for every call that names
+// the model's state); a nested estimator given to a construction is read during that call (Nested's doc), and a
+// Model is not closed while another goroutine still calls it (Close waits for Model.mu; the finalizer runs only on an
+// unreachable Model).
 
 // LibraryColumn is the column of the loaded core library: where every model of this package runs.
 type LibraryColumn struct {
@@ -1813,7 +1795,6 @@ type Model struct {
 	cname    *C.char
 	family   int64
 	state    atomic.Int64
-	lock     *sync.Mutex // adapterLock; nil for a kind with MOJOLEARN_GIL_FREE (lockFor)
 	notices  bool
 	warnings []Warning
 	// noticed: the last fit call answered MOJOLEARN_NOTICED (doNoticed; read and cleared by readWarnings)
@@ -1873,23 +1854,14 @@ func (m *Model) handle() (int64, error) {
 	return h, nil
 }
 
-// do runs one C call that names this model's state (the caller holds m.mu): under adapterLock when its kind has no
-// MOJOLEARN_GIL_FREE.
+// do runs one C call that names this model's state (the caller holds m.mu; the core takes the process-wide lock).
 func (m *Model) do(what string, f func() C.int64_t) error {
-	if m.lock != nil {
-		m.lock.Lock()
-		defer m.lock.Unlock()
-	}
 	return ccall(what, f)
 }
 
 // doNoticed is do for a call made with MOJOLEARN_CALL_NOTICES: its MOJOLEARN_NOTICED answer is success with warnings
 // to read (m.noticed set; readWarnings reads them), any other non-zero answer a refusal.
 func (m *Model) doNoticed(what string, f func() C.int64_t) error {
-	if m.lock != nil {
-		m.lock.Lock()
-		defer m.lock.Unlock()
-	}
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	rc := f()
@@ -1934,7 +1906,7 @@ func newModelBlock(name string, opts []Option, akeys []string, arrays []Array, x
 	lent := lend(p, keys, values)
 	cname := C.CString(name)
 	var family, state C.int64_t
-	// a construction takes no lock (adapterLock's rules)
+	// a construction takes no lock here (the core's process lock covers a meta-estimator's)
 	if len(arrays) == 0 && x == nil {
 		err = ccall("estimator_new", func() C.int64_t {
 			return C.mojolearn_estimator_new_with_handles(cname, p.n(), p.keysPtr(), p.kindsPtr(), p.numbersPtr(),
@@ -2028,14 +2000,13 @@ func newWithBlock(cname *C.char, p *packed, akeys []string, arrays []Array, x Ar
 
 // wrapState is the Model of a state the core just made (by name, a load, a clone, a handle-valued attribute): its
 // kind's capability mask (MOJOLEARN_GIL_FREE, MOJOLEARN_CAN_NOTICES) read ONCE, here, of a state no other goroutine
-// holds yet (unread: the model takes adapterLock and asks for warnings after each fit), and its finalizer. cname is
-// the estimator's name as a C string, owned by the model from here (nil: a state whose class the core does not name).
+// holds yet (unread: the model asks for warnings after each fit), and its finalizer. cname is the estimator's name as
+// a C string, owned by the model from here (nil: a state whose class the core does not name).
 func wrapState(name string, cname *C.char, family, state int64) *Model {
 	var mask C.int64_t
 	known := C.mojolearn_member_capabilities(C.int64_t(family), C.int64_t(state), &mask, nil, nil) == 0
 	m := &Model{name: name, cname: cname, family: family, notices: true}
 	m.state.Store(state)
-	m.lock = lockFor(mask, known)
 	if known {
 		m.notices = mask&C.MOJOLEARN_CAN_NOTICES != 0
 		// ABI 15: the mask carries MOJOLEARN_CALL_NOTICES while the new state holds a construction's warnings (a
@@ -3916,13 +3887,10 @@ func loadModelOn(estimator string, data []byte, device C.int64_t) (*Model, error
 	// refuses a file of another class in its words; "" any class
 	cname := C.CString(estimator)
 	defer C.free(unsafe.Pointer(cname))
-	// a load is a construction that runs the member's NEW and IMPORT: under adapterLock (its kind is known only
-	// after it, so the lock is taken for every load)
-	adapterLock.Lock()
+	// a load runs the member's NEW and IMPORT: the core takes the process-wide lock for it
 	err := ccall("model_load", func() C.int64_t {
 		return C.mojolearn_model_load_as(ptr, C.int64_t(len(data)), device, cname, &family, &state)
 	})
-	adapterLock.Unlock()
 	if err != nil {
 		return nil, err
 	}
@@ -3965,7 +3933,7 @@ func (m *Model) clone() (*Model, error) {
 	}
 	state := C.int64_t(m.state.Load())
 	var family, made C.int64_t
-	// a clone runs the member's NEW: under adapterLock for a kind without GIL_FREE (the source's kind, known)
+	// a clone names the source's state: the core takes the process-wide lock for a kind without GIL_FREE
 	err := m.do("estimator_clone", func() C.int64_t { return C.mojolearn_estimator_clone(state, &family, &made) })
 	if err != nil {
 		return nil, err
@@ -4483,11 +4451,10 @@ func restoreModel(estimator string, s *SavedState) (*Model, error) {
 	cname := C.CString(estimator)
 	defer C.free(unsafe.Pointer(cname))
 	var family, state C.int64_t
-	adapterLock.Lock()
+	// (the core takes the process-wide lock for a state load)
 	err := ccall("state_load", func() C.int64_t {
 		return C.mojolearn_state_load(ptr, C.int64_t(len(s.Blob)), C.MOJOLEARN_DEVICE_DEFAULT, cname, &family, &state)
 	})
-	adapterLock.Unlock()
 	if err != nil {
 		return nil, err
 	}
@@ -4640,7 +4607,6 @@ type function struct {
 	once    sync.Once
 	err     error
 	id      C.int64_t
-	gilFree bool
 	names   []string
 	cnames  []*C.char
 	kinds   []C.int64_t
@@ -4713,8 +4679,7 @@ func (f *function) resolve() error {
 		if f.err != nil {
 			return
 		}
-		// its thread word, read once: without MOJOLEARN_GIL_FREE its calls run under adapterLock
-		f.gilFree = flags&C.MOJOLEARN_GIL_FREE != 0
+		// (its thread word is the core's: function_run takes the process-wide lock unless it answers GIL_FREE)
 		for k := C.int64_t(0); k < nOut; k++ {
 			var kind, dtype, rank C.int64_t
 			// the output's name by the text buffer protocol (a name longer than 64 bytes: one more call)
@@ -4852,10 +4817,6 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 			&ashapes[0]
 	}
 	nArrays := C.int64_t(len(akeys))
-	if !f.gilFree {
-		adapterLock.Lock()
-		defer adapterLock.Unlock()
-	}
 	err = ccall("function_outputs", func() C.int64_t {
 		return C.mojolearn_function_outputs(f.id, p.n(), p.keysPtr(), p.kindsPtr(), p.numbersPtr(), p.integersPtr(),
 			p.textsPtr(), p.tuplesPtr(), p.handlesPtr(), nArrays, akeysPtr, aranksPtr, ashapesPtr, &sranks[0],
@@ -5130,8 +5091,8 @@ func resultField(result C.int64_t, name string, cname *C.char) (Array, error) {
 }
 
 // verifyColumns (ABI 12, lane CORE-VERIFY) runs THE CORE VERIFY: mojolearn_verify_run over every lane
-// (MOJOLEARN_VERIFY_ALL, flags) or, with coverage, mojolearn_verify_coverage, under adapterLock (the verify makes, fits
-// and frees states of kinds without MOJOLEARN_GIL_FREE and calls functions: the header's THREADS); the RESULT's fields
+// (MOJOLEARN_VERIFY_ALL, flags) or, with coverage, mojolearn_verify_coverage (the core holds its process-wide lock for
+// the whole run: it makes, fits and frees states of kinds without MOJOLEARN_GIL_FREE and calls functions); the RESULT's fields
 // (the manifest's names, passed by the generated Verify) are read once each by name, the RESULT freed. The core
 // compares and hashes; this reads.
 func verifyColumns(coverage bool, flags int64, fields []string) (map[string]Array, error) {
@@ -5140,7 +5101,6 @@ func verifyColumns(coverage bool, flags int64, fields []string) (map[string]Arra
 	}
 	var result C.int64_t
 	var err error
-	adapterLock.Lock()
 	if coverage {
 		err = ccall("verify_coverage", func() C.int64_t { return C.mojolearn_verify_coverage(&result) })
 	} else {
@@ -5148,7 +5108,6 @@ func verifyColumns(coverage bool, flags int64, fields []string) (map[string]Arra
 			return C.mojolearn_verify_run(C.int64_t(-1), C.int64_t(flags), &result)
 		})
 	}
-	adapterLock.Unlock()
 	if err != nil {
 		return nil, err
 	}

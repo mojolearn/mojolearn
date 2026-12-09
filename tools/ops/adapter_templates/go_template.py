@@ -93,7 +93,7 @@ RUNTIME_NAMES = {
     # unexported (runtime.go, conformance_test.go, runtime_test.go)
     "dtypeOf", "arrayView", "viewOf", "splitText", "packText", "newMatrixOf", "newTensorOf",
     "elemSize", "newError", "kindOf", "lastError", "ccall", "bytesPtr", "textOut", "libOnce", "libErr",
-    "checkLibrary", "adapterLock", "lockFor", "wrapState", "gridEntry", "packed", "pack", "estimatorInfo",
+    "checkLibrary", "wrapState", "gridEntry", "packed", "pack", "estimatorInfo",
     "methodInfo", "nilModel", "newModel", "splitCall", "attributeAs", "attributeScalar",
     "attributeVector", "attributeTensor", "attributeAsLocked", "pinViews", "restoreModel", "loadModel", "loadModelFile", "coreMethod", "function",
     "fnArray", "resultField", "resultOutputs", "rank1or2", "digestCap", "digestRead", "abiVersion",
@@ -2000,7 +2000,7 @@ def _go_field(name):
 
 def verify_go(verify, names):
     """ABI 12 (lane CORE-VERIFY): `Verify(tamper)` and `VerifyCoverage()`, from the manifest's "verify" tables: one call
-    each (go/mojolearn/runtime.go `verifyColumns`: the C call under adapterLock, the RESULT's fields read by name), one
+    each (go/mojolearn/runtime.go `verifyColumns`: the C call, the core holding its process lock, the RESULT's fields read by name), one
     struct row per lane, the outcome and kind codes as the manifest's words. Nothing is compared or hashed here.
     [] for a manifest without the tables."""
     if not verify:

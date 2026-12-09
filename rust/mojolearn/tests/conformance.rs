@@ -346,13 +346,16 @@ struct Refusal {
     text: String,
 }
 
-/// The device case: the other column's device is refused with this text.
+/// The device case: the other column's device is refused with this text, or SERVED where the case file says so
+/// (`served`, dev-cpu, wave 6 decision 8: device='cpu' on a GPU library is forwarded to the CPU library beside it).
 #[derive(Debug)]
 struct DeviceCase {
     param: String,
     stage: String,
     on_cpu: String,
     on_gpu: String,
+    cpu_served: bool,
+    gpu_served: bool,
 }
 
 /// The mode case: a fast library refuses `identical` with this text.
@@ -648,6 +651,8 @@ fn member_record(e: &Node, fixtures_left: &std::collections::HashMap<String, Str
             stage: dev.get("stage").str_or("").to_owned(),
             on_cpu: dev.get("on_cpu").get("text").str_or("").to_owned(),
             on_gpu: dev.get("on_gpu").get("text").str_or("").to_owned(),
+            cpu_served: dev.get("on_cpu").get("served").truthy(),
+            gpu_served: dev.get("on_gpu").get("served").truthy(),
         }),
         mode: md.truthy().then(|| ModeCase {
             param: md.get("param").str_or("").to_owned(),
@@ -1233,18 +1238,29 @@ fn the_abi_7_cases_column_device_mode_digest() {
             if let Err(e) = Estimator::new(est, &own) {
                 failures.push(format!("{est}: {}={} refused: {e}", d.param, col.device.as_str()));
             }
-            let (other, text) = match col.device {
-                Device::Cpu => ("gpu", &d.on_cpu),
-                Device::Gpu => ("cpu", &d.on_gpu),
+            let (other, text, served) = match col.device {
+                Device::Cpu => ("gpu", &d.on_cpu, d.cpu_served),
+                Device::Gpu => ("cpu", &d.on_gpu, d.gpu_served),
             };
             let bad = params(case, Some((d.param.as_str(), Value::from(other))));
-            let got = if d.stage == "construct" {
-                Estimator::new(est, &bad).map(|_| ())
+            if served {
+                // wave 6 decision 8: the other column's device is served here (forwarded): made and fitted
+                if fits {
+                    if let Err(e) = fit_case(case, &bad) {
+                        failures.push(format!("{est}: {}={other} is served on this library, but refused: {e}", d.param));
+                    }
+                } else if let Err(e) = Estimator::new(est, &bad) {
+                    failures.push(format!("{est}: {}={other} is served on this library, but refused: {e}", d.param));
+                }
             } else {
-                fit_case(case, &bad).map(|_| ())
-            };
-            if d.stage == "construct" || fits {
-                expect_refused(failures, &format!("{est} {}={other}", d.param), got, text);
+                let got = if d.stage == "construct" {
+                    Estimator::new(est, &bad).map(|_| ())
+                } else {
+                    fit_case(case, &bad).map(|_| ())
+                };
+                if d.stage == "construct" || fits {
+                    expect_refused(failures, &format!("{est} {}={other}", d.param), got, text);
+                }
             }
         }
         if let Some(md) = case.mode.as_ref().filter(|_| fits) {

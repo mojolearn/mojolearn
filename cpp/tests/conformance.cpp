@@ -412,12 +412,14 @@ enum class FitY { none, targets, labels };
 enum class Served { served, absent, pending };
 enum class FitForm { xy, y_only, label_counts };
 
-/// A device or mode case: the parameter, its stage, the value given and the refusal text expected.
+/// A device or mode case: the parameter, its stage, the value given and the refusal text expected; `served`: the case
+/// file's "served" (dev-cpu, wave 6 decision 8: device='cpu' on a GPU library is forwarded and SERVED, not refused).
 struct ColumnCase {
     std::string param;
     std::string stage;
     std::string value;
     std::string text;
+    bool served = false;
 };
 
 struct Case {
@@ -452,7 +454,7 @@ ColumnCase column_case(const Node &entry, const char *side) {
     const Node v = s.get("value");
     return ColumnCase{entry.get("param").text(), entry.get("stage").text(),
                       v.kind() == 's' ? v.text() : (v.kind() == 't' ? "True" : v.kind() == 'f' ? "False" : ""),
-                      s.get("text").text()};
+                      s.get("text").text(), s.get("served").kind() == 't'};
 }
 
 /// Is `name` offered by estimators.hpp with a fit (the registry)?
@@ -855,13 +857,22 @@ void one_case(const Case &c, const mojolearn::Column &col) {
             est + ": the fitted digest");
     }
 
-    // device by the library's rule: its own device runs; the other column's is refused in words
+    // device by the library's rule: its own device runs; the other column's is refused in words, or SERVED where the
+    // case says so (wave 6 decision 8: device='cpu' on a GPU library is forwarded to the CPU library beside it)
     if (c.has_device) {
         const ColumnCase &side = col.device == "cpu" ? c.device_on_cpu : c.device_on_gpu;
         check::expect_ok(__LINE__, [&] { Estimator m(est, with(c, side.param, Value(col.device))); },
                          est + ": device of the library's own column");
         const Keywords other = with(c, side.param, Value(side.value));
-        if (side.stage == "construct") {
+        if (side.served) {
+            check::expect_ok(
+                __LINE__,
+                [&] {
+                    Estimator m(est, other);
+                    fit_case(m, c);
+                },
+                est + ": the other device, served");
+        } else if (side.stage == "construct") {
             check::expect_error(__LINE__, [&] { Estimator m(est, other); }, side.text, est + ": the other device");
         } else {
             check::expect_error(
