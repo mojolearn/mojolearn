@@ -886,25 +886,136 @@ def member_labels_codes_columns(labels: List[MemberLabels], y: MemberMatrix, est
     _ = len(table)
 
 
-def member_labels_indicator_outputs(labels: List[MemberLabels]) raises:
-    """A multi-output classifier's SCORE (lane labels-2d): scikit-learn's accuracy takes a 2-D y only as a multilabel
-    indicator (every output's labels 0 / 1) and refuses any other, "multiclass-multioutput", in its words
-    (`_check_targets`). Decided here by the fit's classes of each output (numeric, each 0 or 1). Once per score: a
-    pass over the outputs' few classes."""
-    for j in range(len(labels)):  # small-loop(the outputs)
-        ref one = labels[j]
-        if one.is_text():
-            raise Error("ValueError: multiclass-multioutput is not supported")
-        for c in range(one.count()):  # small-loop(one output's classes)
-            var binary: Bool
-            if one.dtype == MEMBER_I64:
-                var w = bitcast[DType.int64](one.words[c])
-                binary = Bool(w == 0) or Bool(w == 1)
+#: scikit-learn's type_of_target of a y of more than one column (`_outputs_target_type`)
+comptime _TARGET_MULTILABEL = 0
+comptime _TARGET_MULTICLASS = 1
+comptime _TARGET_CONTINUOUS = 2
+
+
+def _target_type_name(which: Int) -> String:
+    if which == _TARGET_MULTILABEL:
+        return "multilabel-indicator"
+    if which == _TARGET_MULTICLASS:
+        return "multiclass-multioutput"
+    return "continuous-multioutput"
+
+
+def _outputs_target_type(values: Int, is_int: Bool, count: Int, input_name: String, dtype_name: String) raises -> Int:
+    """scikit-learn's `type_of_target` of a y of more than one column (audit labels-2d D1), over `count` dense words
+    at `values` (int64 when `is_int`, else float64; the cell order does not matter): `is_multilabel` first (at most
+    two distinct values in the WHOLE matrix, integers or integral floats: "multilabel-indicator", whatever the two
+    values are: {1, 2} too), then a float that is not integral: a NaN or an infinity refused in `_assert_all_finite`'s
+    words, else "continuous-multioutput"; else "multiclass-multioutput". Once per multi-output score; the cells split
+    over row tasks, each keeping up to three distinct values and its flags, merged in task order (no fold: the answer
+    does not depend on the split)."""
+    var tasks = host_predict_task_count_work(count, count * 4)
+    var chunk = host_predict_chunk(count, tasks)
+    # per task: [distinct seen (0..3), value 0, value 1, value 2, flags (1 not integral, 2 NaN, 4 infinity)]
+    var found = List[UInt64](length=max(tasks, 1) * 5, fill=UInt64(0))
+    var at = Int(found.unsafe_ptr())
+
+    def _scan(t: Int) {imm values, imm is_int, imm count, imm chunk, imm at}:
+        var dst = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=at + 40 * t)
+        var ints = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=values)
+        var floats = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=values)
+        var seen = 0
+        var flags = UInt64(0)
+        var lo = t * chunk
+        var hi = min(lo + chunk, count)
+        for i in range(lo, hi):  # native input marshaling: this task's cells
+            var key: UInt64
+            if is_int:
+                key = ints[i]
             else:
-                var f = bitcast[DType.float64](one.words[c])
-                binary = Bool(f == 0.0) or Bool(f == 1.0)
-            if not binary:
-                raise Error("ValueError: multiclass-multioutput is not supported")
+                var v = floats[i]
+                if v != v:
+                    flags |= 2
+                    continue
+                if v - v != 0.0:
+                    flags |= 4
+                    continue
+                # a float of magnitude 2^52 or more is an integer; below it the truncation tells
+                if abs(v) < 4503599627370496.0 and Float64(Int(v)) != v:
+                    flags |= 1
+                key = bitcast[DType.uint64](v + 0.0)  # -0.0 + 0.0 is +0.0: one value, as NumPy's unique
+            if seen < 3:
+                var fresh = True
+                for s in range(seen):  # small-loop(at most three kept values)
+                    if dst[1 + s] == key:
+                        fresh = False
+                if fresh:
+                    dst[1 + seen] = key
+                    seen += 1
+            elif is_int:
+                break  # three distinct integers: multiclass-multioutput, nothing else to learn here
+        dst[0] = UInt64(seen)
+        dst[4] = flags
+
+    if tasks <= 1:
+        _scan(0)
+    else:
+        host_parallelize(_scan, tasks)
+    var flags = UInt64(0)
+    var kept = List[UInt64]()
+    for t in range(max(tasks, 1)):  # driver-loop: over the row tasks' answers (the union of their values)
+        flags |= found[5 * t + 4]
+        for s in range(Int(found[5 * t])):  # small-loop(at most three values a task)
+            var key = found[5 * t + 1 + s]
+            var fresh = True
+            for u in range(len(kept)):  # small-loop(at most three kept values)
+                if kept[u] == key:
+                    fresh = False
+            if fresh and len(kept) < 3:
+                kept.append(key)
+    _ = len(found)  # written by the tasks through `at`
+    if (flags & 2) != 0:
+        raise Error("ValueError: Input " + input_name + " contains NaN.")
+    if (flags & 4) != 0:
+        raise Error("ValueError: Input " + input_name + " contains infinity or a value too large for dtype('"
+            + dtype_name + "').")
+    if len(kept) < 3 and (flags & 1) == 0:
+        return _TARGET_MULTILABEL
+    if (flags & 1) != 0:
+        return _TARGET_CONTINUOUS
+    return _TARGET_MULTICLASS
+
+
+def member_labels_check_outputs_targets(labels: List[MemberLabels], y: MemberMatrix, predicted: Int, rows: Int) raises:
+    """A multi-output classifier's SCORE (lane labels-2d; audit labels-2d D1): scikit-learn's `accuracy_score` of a
+    y of more than one column, `_check_targets`: the type of y_true (the caller's y, read as given) and of y_pred
+    (`predicted`, rows x outputs int32 codes of `labels`, decoded once); different types are "a mix", and a type other
+    than multilabel-indicator "is not supported", each in its words. A multilabel-indicator pair is then scored by
+    subset accuracy (`member_labels_subset_misses`). Once per score, after the predict (scikit-learn predicts first).
+    A y of one column never comes here (scikit-learn types it as binary or multiclass)."""
+    var outputs = len(labels)
+    var count = rows * outputs
+    if count <= 0:
+        return
+    var dtype = y.dtype & _LAYOUT_MASK
+    var true_int = dtype == MEMBER_I32 or dtype == MEMBER_I64
+    var wide = MEMBER_I64 if true_int else MEMBER_F64
+    var bytes = MemberMatrix(0, 1, 1, dtype).element_bytes()
+    var first = y.data + y.offset * y.stride * bytes
+    var truth = List[UInt64](unsafe_uninit_length=count)  # every word written by the convert below
+    if (y.dtype & 256) != 0:
+        # column-major: outputs x rows contiguous (the order of the cells does not change the type)
+        member_convert(first, dtype, rows, Int(truth.unsafe_ptr()), wide, outputs, rows, False)
+    else:
+        member_convert(first, dtype, y.stride, Int(truth.unsafe_ptr()), wide, rows, outputs, False)
+    var type_true = _outputs_target_type(Int(truth.unsafe_ptr()), true_int, count, "y_true",
+                                         "float32" if dtype == MEMBER_F32 else "float64")
+    _ = len(truth)
+    var pred_dtype = labels[0].dtype  # every output of one fit holds the same kind (MEMBER_I64 or MEMBER_F64)
+    var guess = List[UInt64](unsafe_uninit_length=count)  # every cell decoded below
+    member_labels_decode_columns(labels, predicted, Int(guess.unsafe_ptr()), pred_dtype, rows, outputs, False,
+                                 MEMBER_I32)
+    var type_pred = _outputs_target_type(Int(guess.unsafe_ptr()), pred_dtype == MEMBER_I64, count, "y_pred", "float64")
+    _ = len(guess)
+    if type_true != type_pred:
+        raise Error("ValueError: Classification metrics can't handle a mix of " + _target_type_name(type_true)
+            + " and " + _target_type_name(type_pred) + " targets")
+    if type_true != _TARGET_MULTILABEL:
+        raise Error("ValueError: " + _target_type_name(type_true) + " is not supported")
 
 
 def member_labels_subset_misses(codes: Int, predicted: Int, rows: Int, outputs: Int) -> List[Int32]:

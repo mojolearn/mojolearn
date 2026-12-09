@@ -185,7 +185,7 @@ from core.member_labels import (
     MemberLabels, MEMBER_CLASSES_LABELS, member_labels_encode, member_labels_decode_rows, member_labels_codes,
     member_labels_encode_unlabeled, MEMBER_LABELS_TEXT, member_labels_text_restore, MEMBER_LABELS_CLASSES,
     MEMBER_LABELS_ANY_NUMBER, MEMBER_LABELS_ANY_FINITE, member_labels_decode_columns, member_labels_codes_columns,
-    member_labels_encode_columns, member_labels_subset_misses, member_labels_indicator_outputs,
+    member_labels_encode_columns, member_labels_subset_misses, member_labels_check_outputs_targets,
 )
 from core.member_schema import (
     schema_check_on, schema_check_at, schema_words_staged_on, schema_names_check, schema_method_estimator,
@@ -2801,12 +2801,12 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
         predict.params = Int(record.call_words.unsafe_ptr())
         predict.param_count = len(record.call_words)
     # lane labels-2d: a MULTI-OUTPUT labelled fit (the k-NN classifiers' rows x outputs y) scores as scikit-learn's
-    # accuracy scores a 2-D y: a multilabel indicator only, by SUBSET accuracy (a row right when every output is); one
-    # length test for every other score
+    # accuracy scores a 2-D y: y_true and y_pred typed after the predict (`member_labels_check_outputs_targets`), a
+    # multilabel indicator scored by SUBSET accuracy (a row right when every output is); one length test for every
+    # other score
     var outs = len(record.labels) if labelled else 1
     if record.score == SCHEMA_SCORE_ACCURACY or record.score == SCHEMA_SCORE_MEMBER_OR_ACCURACY:
         if outs > 1:
-            member_labels_indicator_outputs(record.labels)  # "multiclass-multioutput is not supported" otherwise
             member_labels_codes_columns(record.labels, call.y, est, codes)  # rows x outputs, each by its own classes
             per = outs
         elif labelled:
@@ -2835,7 +2835,10 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
             raise error^
         if outs > 1:
             # lane labels-2d: the subset accuracy's rows, one miss word per row (0 right, 1 not) against a truth of
-            # zeros, which the one accuracy below reads (plain or weighted, one row a cell); a multi-output score only
+            # zeros, which the one accuracy below reads (plain or weighted, one row a cell); a multi-output score only.
+            # First scikit-learn's `_check_targets` (audit labels-2d D1): a mix, or multiclass- / continuous-multioutput,
+            # refused in its words; a label outside the fit's classes is then a miss, as its value differs from y_pred's
+            member_labels_check_outputs_targets(record.labels, call.y, Int(predicted.unsafe_ptr()), rows)
             var missed = member_labels_subset_misses(Int(codes.unsafe_ptr()), Int(predicted.unsafe_ptr()), rows, outs)
             codes = List[Int32](length=max(rows, 1), fill=Int32(0))
             predicted = missed^
