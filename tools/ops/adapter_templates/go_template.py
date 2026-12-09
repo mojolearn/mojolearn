@@ -111,7 +111,7 @@ RUNTIME_NAMES = {
     "Callable", "categoryName", "resultNotices", "withNotices", "pinLent", "inheritNested", "emptyGiven", "yViewOf",
     "dataSized", "caseFit", "firstLabel", "sameShape", "realFloats", "complexFloats", "bf16Floats",
     # lane wire-gen (runtime_admit.go: the admit call form, the wave-1 values)
-    "TensorIDs", "ByteStrings", "Ragged", "RaggedIDs", "AdmitResult", "JSON", "admitOut", "callAdmit", "valueBytes",
+    "TensorIDs", "ByteStrings", "callRagged", "splitPairs", "listConverted", "AdmitResult", "JSON", "admitOut", "callAdmit", "valueBytes",
     "namedArrays", "jsonText", "utf8Text", "errAdmitShape",
     # lane wire-gen2 (runtime.go: fit keyword arrays, the sparse answer)
     "KeywordArrays", "fitArrays", "sparseCall", "float64sOf", "int64sOf",
@@ -866,6 +866,19 @@ def method_go(t, m, var, call_options, record=None):
                      "fitted shape.%s" % (go, m["name"], opts))
         lines.append("func (e *%s) %s(opts ...CallOption) (Labels, error) {" % (t, go))
         lines.append("\treturn e.base().names(%s, opts)" % var)
+        lines.append("}")
+    elif m["call_form"] == "result" and m.get("ragged"):
+        # thin4-g1 (after thin3-core row 31, plan "ragged"): a RAGGED X taken as the caller's items ([][]byte for a U8 X,
+        # [][]int64 token ids for an I64 X), each one entry of the call's array list named "X" (callRagged: no join, no
+        # lengths y here; deleted: Ragged / RaggedIDs, the caller's join into one X and its lengths y)
+        u8 = str(m.get("x_dtype") or "").upper() == "U8"
+        what = ", ".join(x["name"] for x in m.get("outputs", [])) or m["name"]
+        lines.append("// %s returns the Python method %s on its items (%s, one per item): its outputs by name (%s), "
+                     "each read once from the core's RESULT.%s" % (
+                         go, m["public"], "byte strings" if u8 else "token-id sequences", what, opts))
+        lines.append("func (e *%s) %s(items [][]%s, opts ...CallOption) (Outputs, error) {" % (
+            t, go, "byte" if u8 else "int64"))
+        lines.append("\treturn callRagged(e.base(), %s, items, opts)" % var)
         lines.append("}")
     elif m["call_form"] == "result" and m.get("pairs"):
         # thin4-g1 (THE PAIRS FORM, manifest "pairs": every splitter's split and split_window): the core answers the
