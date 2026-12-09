@@ -30,7 +30,7 @@ from core.member_route_rule import (
 )
 from core.member_families import MEMBER_FAMILY_NN_SESSION
 from core.member_state_ops import member_state_output_mint
-from autograd.member_route_rows_nn1 import nn1_route
+from core.member_route_rows_nn1 import nn1_route
 from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
 from autograd.ops_api import OPS_HOST, OPS_DEVICE
