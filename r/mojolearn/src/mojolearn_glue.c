@@ -2515,7 +2515,7 @@ SEXP ml_state_word(SEXP state) {
 }
 
 /* The estimator name of a state adopted without one (a handle-valued attribute's: the core's RESULT gives its family,
- * not its class; R/model.R finds the class among the parent's nested estimators). */
+ * not its class; R/model.R reads the class the core answers, `.ml_state_class`, and sets it here). */
 SEXP ml_name_state(SEXP state, SEXP estimator) {
     ml_handle *h = ml_live(state);
     const char *name = ml_string(estimator, "estimator");
@@ -2611,17 +2611,8 @@ SEXP ml_class(SEXP state) {
     return Rf_ScalarString(Rf_mkCharLenCE(buf, (int)length, CE_UTF8));
 }
 
-/* ABI 11 (decision (m)): the model file format class `estimator` saves (mojolearn_estimator_model_format), "" when it
- * has none (R/model.R's save then writes the blocks). */
-SEXP ml_estimator_model_format(SEXP estimator) {
-    ml_check_library();
-    const char *name = ml_string(estimator, "estimator");
-    int64_t length = 0;
-    ML_CHECK("estimator_model_format", mojolearn_estimator_model_format(name, NULL, 0, &length));
-    char *buf = (char *)ml_alloc(length + 1, 1);
-    ML_CHECK("estimator_model_format", mojolearn_estimator_model_format(name, buf, length + 1, &length));
-    return Rf_ScalarString(Rf_mkCharLenCE(buf, (int)length, CE_UTF8));
-}
+/* (thin6-g2b: ml_estimator_model_format, the model file format a class saves, is deleted: no R caller since thin6-g2
+ * deleted `.ml_model_file`; the core refuses the save or load of a class without model files in its words) */
 
 /* scikit-learn's set_params on THIS state (mojolearn_estimator_set_params; ABI 10: a fitted state keeps its fit where
  * the member takes the carry, else refused in words and the state left as it was). R/model.R calls it on a copy it
