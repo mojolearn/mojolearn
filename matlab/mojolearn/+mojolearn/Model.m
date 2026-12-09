@@ -51,9 +51,8 @@ classdef Model < handle
     end
 
     properties (SetAccess = private, Hidden)
-        % '' / 'text' / 'numeric' / 'logical': the MATLAB type of the labels the model was fitted on (only 'logical'
-        % changes an answer: the core's 0 / 1 labels shown as MATLAB's logical; the labels themselves are the core's)
-        LabelForm = ''
+        % (thin4-g2, row 29: LabelForm, the MATLAB type of the fit's labels, is deleted: the core answers logical labels
+        % as BOOL, which the gateway writes into a logical array)
         % lane adapt2 (nn2b2 W1, held arrays): the arrays the construction keeps (an optimizer's params), the model's
         % own single rows (never the caller's), replaced after every call by the values the core wrote; and their
         % original sizes (held_params reshapes them back)
@@ -503,7 +502,9 @@ classdef Model < handle
             % where MATLAB's own size does not say it, as a function array or as a parameter value: a vector of rank
             % 1 vs a one-column or one-row matrix ([1 3]: a 1 x 3 matrix, which MATLAB holds as a row vector), a
             % list of one element ([1]: Python's [5], which MATLAB holds as the number 5), a scalar of rank 0. data is
-            % a MATLAB array of that many elements, in MATLAB's order (reshape(data, shape) is the array meant).
+            % a MATLAB array of that many elements, in MATLAB's order (reshape(data, shape) is the array meant). As X,
+            % shaped(x, [n]) is Python's 1-D X: the library reads it in the method's vector form (one row or one
+            % column) and refuses it, in its words, for a method that takes none.
             a = struct('mojolearn_shaped', true, 'data', {data}, 'shape', double(shape(:)'));
         end
 
@@ -664,7 +665,9 @@ classdef Model < handle
                     end
                 end
             end
-            if isfield(spec, 'bool_outputs') || isfield(spec, 'state_names') || isfield(spec, 'handle_names')
+            % (thin4-g2 audit: 'state_rows', the spec field thin3-g2 renamed from 'state_names'; the old name left a function
+            % of state rows only, cross_validate's estimator, without its models)
+            if isfield(spec, 'bool_outputs') || isfield(spec, 'state_rows') || isfield(spec, 'handle_names')
                 % lane forms-b round 2: flags as logical, state handles as models (the caller's own given one kept)
                 [onames, outs] = mojolearn.Model.function_forms(onames, outs, spec, names, values);
             end
@@ -1243,20 +1246,13 @@ classdef Model < handle
         % core takes exog in any rank: core/member_call_forms.mojo member_call_exog, tsa/forecast_member.mojo
         % forecast_exog_rows.)
 
-        function [y, form] = labels(y)
+        function y = labels(y)
             % Any y in MATLAB's types the gateway passes (THE LABELS RULE: no adapter encodes; ABI 14: nothing routed,
             % the core reads y by the method's schema): texts (a cell, a string or categorical array) as a column cell,
-            % logical as 0 / 1, numbers as they are; a vector as a column, a matrix as it is.
+            % logical and numbers as they are (thin4-g2, row 29: a logical y goes as MOJOLEARN_DTYPE_BOOL, the
+            % gateway's ml_y_of; its double() copy is deleted); a vector as a column, a matrix as it is.
             if isa(y, 'categorical') || mojolearn.Model.is_string(y)
                 y = cellstr(y);
-            end
-            if iscell(y)
-                form = 'text';
-            elseif islogical(y)
-                y = double(y);
-                form = 'logical';
-            else
-                form = 'numeric';
             end
             if isvector(y) || isempty(y)
                 y = y(:);
@@ -1350,80 +1346,10 @@ classdef Model < handle
             end
         end
 
-        function [tree, items] = digest_tree(value)
-            % ABI 15 (lane adapters-thin, K5 row 6): digest(value)'s ONE TREE (the generated digest sends it under the
-            % structure param, `items` its arrays as the items list; the core writes the structure text,
-            % core/runtime_digest_value.mojo). [] is None, a scalar logical a bool, a scalar integer class an int, a
-            % scalar double a float, a char row a text, a uint8 row MOJOLEARN_TREE_BYTES (its hex), any other numeric
-            % or logical array an ARRAY node (item k), a cell a list, a struct naming ml_result_class a
-            % MOJOLEARN_TREE_RECORD (every other field a key node then its value), a struct or a containers.Map a
-            % dict, anything else MOJOLEARN_TREE_OTHER (its class). (Deleted: digest_parts / digest_node, the structure
-            % encoder.)
-            acc = struct('words', zeros(1, 0, 'int64'), 'numbers', zeros(1, 0), 'texts', {{}}, 'items', {{}});
-            acc = mojolearn.Model.digest_tree_node(value, acc);
-            tree = struct('ml_tree', {{acc.words, acc.numbers, acc.texts}});
-            items = acc.items;
-        end
-
-        function acc = digest_tree_node(v, acc)
-            % one node of digest_tree, pre-order (no nested function: Octave has none in a class): two int64 words (kind
-            % | count << 8, an INT's value or an ARRAY's item index), one double, one text
-            word = @(kind, count) int64(kind) + int64(count) * 256;
-            if isempty(v) && isnumeric(v)
-                acc = mojolearn.Model.tree_put(acc, word(4, 0), 0, 0, '');
-            elseif islogical(v) && isscalar(v)
-                acc = mojolearn.Model.tree_put(acc, word(2, 0), 0, double(v), '');
-            elseif isinteger(v) && isscalar(v)
-                acc = mojolearn.Model.tree_put(acc, word(0, 0), int64(v), double(v), '');
-            elseif isfloat(v) && isscalar(v) && isreal(v)
-                acc = mojolearn.Model.tree_put(acc, word(1, 0), 0, double(v), '');
-            elseif ischar(v) || (mojolearn.Model.is_string(v) && isscalar(v))
-                % (its word 2, the UTF-8 byte length + 1, is set by the gateway from the bytes it packs:
-                % private/mojolearn_mex.c, the "ml_tree" branch; a char row holding char(0) goes whole)
-                acc = mojolearn.Model.tree_put(acc, word(3, 0), 0, 0, char(v));
-            elseif isa(v, 'uint8') && isrow(v)
-                acc = mojolearn.Model.tree_put(acc, word(24, 0), 0, 0, lower(reshape(dec2hex(v, 2).', 1, [])));
-            elseif isnumeric(v) || islogical(v)
-                % (a logical array is an array leaf too, described as MOJOLEARN_DTYPE_BOOL by the gateway)
-                acc = mojolearn.Model.tree_put(acc, word(23, 0), numel(acc.items), 0, '');
-                acc.items{end + 1} = v;
-            elseif iscell(v)
-                acc = mojolearn.Model.tree_put(acc, word(20, numel(v)), 0, 0, '');
-                for j = 1:numel(v)
-                    acc = mojolearn.Model.digest_tree_node(v{j}, acc);
-                end
-            elseif isstruct(v) && isscalar(v) && isfield(v, 'ml_result_class')
-                fns = setdiff(fieldnames(v), {'ml_result_class'}, 'stable');
-                acc = mojolearn.Model.tree_put(acc, word(26, numel(fns)), 0, 0, char(v.ml_result_class));
-                for j = 1:numel(fns)
-                    acc = mojolearn.Model.digest_tree_node(fns{j}, acc);
-                    acc = mojolearn.Model.digest_tree_node(v.(fns{j}), acc);
-                end
-            elseif isstruct(v) && isscalar(v)
-                fns = fieldnames(v);
-                acc = mojolearn.Model.tree_put(acc, word(22, numel(fns)), 0, 0, '');
-                for j = 1:numel(fns)
-                    acc = mojolearn.Model.digest_tree_node(fns{j}, acc);
-                    acc = mojolearn.Model.digest_tree_node(v.(fns{j}), acc);
-                end
-            elseif isa(v, 'containers.Map')
-                ks = keys(v);
-                acc = mojolearn.Model.tree_put(acc, word(22, numel(ks)), 0, 0, '');
-                for j = 1:numel(ks)
-                    acc = mojolearn.Model.digest_tree_node(ks{j}, acc);
-                    acc = mojolearn.Model.digest_tree_node(v(ks{j}), acc);
-                end
-            else
-                acc = mojolearn.Model.tree_put(acc, word(27, 0), 0, 0, class(v));
-            end
-        end
-
-        function acc = tree_put(acc, w, exact, number, text)
-            % one node appended to digest_tree's accumulator
-            acc.words(end + 1:end + 2) = [int64(w), int64(exact)];
-            acc.numbers(end + 1) = number;
-            acc.texts{end + 1} = text;
-        end
+        % (thin4-g2, D3: `digest_tree`, `digest_tree_node` and `tree_put`, the second value-tree packer, are deleted:
+        % digest(value) hands the value to the gateway as {ml_digest: {value}}, packed by THE tree packer,
+        % private/mojolearn_mex.c ml_tree_node with the leaf kinds (ml_tree_leaf, the same reading order). Last at
+        % f1322d801b.)
 
         function v = text_value(v, form)
             % lane wire-gen (G2): bytes the core answers as a text: 'utf8' a char row, 'json' the decoded value
@@ -1431,9 +1357,8 @@ classdef Model < handle
             if isempty(form)
                 return;
             end
-            if iscell(v)
-                v = strjoin(v, '');
-            end
+            % (thin4-g2: a text output of several values is ONE rank-0 TEXT from the core, a char row; the strjoin of a
+            % cell of texts here is deleted)
             if isa(v, 'uint8') && any(strcmp(form, {'utf8', 'json'}))
                 n = find(v ~= 0, 1, 'last');
                 v = native2unicode(v(1:max([n, 0])), 'UTF-8');
@@ -1876,11 +1801,10 @@ classdef Model < handle
             % cell of texts, a logical as 0 / 1), the mex passing MOJOLEARN_CLASSES_GIVEN: the core routes it by the
             % method's schema (labels encoded, targets cast, a y taken as given kept, a series in its form). A method
             % that takes no y sends none.
-            form = '';
             if ~bitand(inputs, c.inputs.y)
                 y = [];
             elseif ~isempty(y) || iscell(y)
-                [y, form] = mojolearn.Model.labels(y);
+                y = mojolearn.Model.labels(y);
             end
             [kk, kv, kt] = mojolearn.Model.keywords(kw, mi);
             flags = partial * mojolearn.Model.OP_PARTIAL_FIT;
@@ -1898,21 +1822,14 @@ classdef Model < handle
             obj.warn_notices();
             obj.IsFitted = true;
             s = obj.schema();
-            % (the labels come back from the core themselves: TEXT labels as a cell of texts; only a fit on logical
-            % labels is mapped back to MATLAB's logical type, `map_output`)
-            if ~partial || ~isempty(form)
-                obj.LabelForm = form;
-            end
+            % (the labels come back from the core themselves: TEXT labels as a cell of texts, logical labels logical)
             returns_model = core(4) == c.outputs.self || any(strcmp(method, {'fit', 'partial_fit'}));
             if returns_model && ~isempty(mi.result_object)
                 varargout = {obj.result_object(mi)};
             elseif returns_model
                 varargout = {obj};
             else
-                if numel(out) == 1 && ~isempty(out{1}) && core(4) == c.outputs.rows && ~(iscell(out{1}) && ~iscellstr(out{1}))
-                    out{1} = obj.map_output(core(6), out{1});
-                end
-                varargout = out;
+                varargout = out;  % (thin4-g2, row 29: logical labels come back logical from the core: no map_output)
             end
             if numel(varargout) < max(nargout, 1)
                 varargout(end + 1:max(nargout, 1)) = {[]};
@@ -1940,11 +1857,7 @@ classdef Model < handle
             end
             out = mojolearn.internal.mojolearn_mex('call', h, obj.Family, core(1), core(7), X, y, w);
             out = mojolearn.Model.formed_value(out);  % (lane adapters-thin K2: TEXT labels, THE LIST FORM)
-            if iscell(out) && ~iscellstr(out)
-                varargout = {out};  % (a list of one matrix per output: the answer as the core gives it)
-            else
-                varargout = {obj.map_output(core(6), out)};
-            end
+            varargout = {out};  % (a list of one matrix per output, or the labels: the answer as the core gives it)
             if max(nargout, 1) > 1
                 varargout(2:nargout) = {[]};
             end
@@ -2032,23 +1945,25 @@ classdef Model < handle
             if isKey(given, 'y'), y = given('y'); remove(given, 'y'); end
             if isKey(given, 'sample_weight'), w = given('sample_weight'); remove(given, 'sample_weight'); end
             if r.ragged && ~isempty(X)
-                % lm1 G4: the items back to back as X (uint8 bytes or int64 ids), their lengths as y (int64)
+                % thin4-g2 (thin3-core row 31, core/member_call_forms.mojo member_call_ragged): a RAGGED X (lm1 G4) is
+                % the array block's entries named 'X', one row vector per item (uint8 bytes, a text's UTF-8 bytes, or
+                % int64 ids), no y; the core joins them once. (Deleted: the join here and the lengths sent as y.)
                 items = X;
                 if ~iscell(items), items = cellstr(items); end
-                parts = cell(1, numel(items));
                 for k = 1:numel(items)
                     if strcmp(r.x_dtype, 'U8')
                         if ischar(items{k}) || mojolearn.Model.is_string(items{k})
-                            parts{k} = unicode2native(char(items{k}), 'UTF-8');
+                            part = unicode2native(char(items{k}), 'UTF-8');
                         else
-                            parts{k} = uint8(items{k}(:).');
+                            part = uint8(items{k}(:).');
                         end
                     else
-                        parts{k} = int64(items{k}(:).');
+                        part = int64(items{k}(:).');
                     end
+                    keys{end + 1} = 'X'; %#ok<AGROW>
+                    arrays{end + 1} = reshape(part, 1, []); %#ok<AGROW>
                 end
-                y = int64(cellfun(@numel, parts)).';
-                X = [parts{:}];
+                X = [];
             elseif strcmp(r.x_dtype, 'U8') && ~isempty(X) && (ischar(X) || mojolearn.Model.is_string(X))
                 X = unicode2native(char(X), 'UTF-8');
             elseif strcmp(r.x_dtype, 'I64') && ~isempty(X)
@@ -2261,9 +2176,6 @@ classdef Model < handle
             end
             if result
                 varargout = mojolearn.Model.result_value(fn, fv, mi, n, meta);
-                if numel(fn) == 1 && form == c.outputs.rows && ~isa(varargout{1}, 'mojolearn.Model')
-                    varargout{1} = obj.map_output(core(6), varargout{1});
-                end
                 return;
             end
             if form ~= c.outputs.rows
@@ -2280,20 +2192,12 @@ classdef Model < handle
                 end
                 outs = {one};
             end
-            outs{1} = obj.map_output(core(6), outs{1});
             varargout = [outs, cell(1, max(n - numel(outs), 0))];
         end
 
-        function out = map_output(obj, role, out)
-            % An output by the method's role: a classifier's predictions are the core's labels themselves (ABI 14:
-            % TEXT labels a cell of texts, numbers in the fit's y dtype); of a fit on logical labels MATLAB's true /
-            % false; every other output as the core wrote it (cluster labels as the core labels them, positions from 1:
-            % the library adds the base).
-            c = mojolearn.Model.consts();
-            if role == c.roles.class_codes && strcmp(obj.LabelForm, 'logical')
-                out = out ~= 0;
-            end
-        end
+        % (thin4-g2, row 29: `map_output` and the LabelForm it read are deleted: a classifier's predictions are the core's
+        % labels themselves in every form, a fit on logical labels answering MATLAB's logical (the gateway's logical y
+        % goes as MOJOLEARN_DTYPE_BOOL and a BOOL answer is written into a logical array). Last at f1322d801b.)
 
         function v = attribute_models(obj, name, is_list)
             % A HANDLE-VALUED attribute (best_estimator_, estimators_, kernel_) as models that own their states, or

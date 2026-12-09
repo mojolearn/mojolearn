@@ -89,13 +89,15 @@ def test_plain_estimators_are_one_table_defined_by_one_loop():
     # lane thin-g2 (adapters-dedup PLAN Layer 2): the plain estimator is a row; its const, docstring, constructor,
     # traits, export and plain methods are made by src/runtime.jl `_define_estimators`, the slots stay written out
     text = estimators_text(manifest([estimator()]))
-    assert "const _ESTIMATOR_ROWS = Any[" in text and "_define_estimators(_ESTIMATOR_ROWS)" in text
-    assert '    (Estimator{:Est}, Symbol("Est"), "    Est(; alpha)\\n\\nAn estimator.' in text
+    assert "const _ESTIMATOR_ROWS = Any[" in text and "_define_estimators(_ESTIMATOR_ROWS, _KW_DOCS)" in text
+    # (lane thin4-g2, docs once: the row's docstring is (head, places in _KW_DOCS, tail); its keyword lines once)
+    assert '    (Estimator{:Est}, Symbol("Est"), ("    Est(; alpha)\\n\\nAn estimator.' in text
+    assert "const _KW_DOCS = String[" in text and '\\n# Keywords\\n", (1,), "\\n\\n# Methods\\n' in text
     assert '((Symbol("alpha"), "alpha", false),), (Symbol("coef_"),), ("fit", "predict"), (' in text
     assert '(Symbol("fit!"), Symbol("_M_Est_fit"), 1, true, ' in text
     assert 'const _M_Est_predict = _Method("Est", "predict", :one, _NO_TYPES; x_table = true)' in text
     assert "const Est = " not in text and "export Est\n" not in text and "_param_names(::Type{" not in text
-    assert text.index("_define_estimators(_ESTIMATOR_ROWS)") < text.index("const _M_Est_fit")
+    assert text.index("_define_estimators(_ESTIMATOR_ROWS, _KW_DOCS)") < text.index("const _M_Est_fit")
     runtime = (ROOT / PKG / "src" / "runtime.jl").read_text(encoding="utf-8")
     for made in ("const $J = $T", "_construct($T, $given, kwargs)", "_param_names(::Type{$T}) = $names",
                  "Expr(:export, J)", ":(@doc $doc $J)", "fit ? :_fit! : :_apply"):

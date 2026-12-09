@@ -1028,9 +1028,24 @@ static void ml_x_of(const mxArray *X, ml_xarg *x) {
          * drops a trailing extent of 1), its data a numeric array of rows * steps * features elements in MATLAB's
          * order; or [rows features], a matrix */
         const mxArray *shape = mxGetField(X, 0, "shape"), *data = mxGetField(X, 0, "data");
-        if (shape == NULL || data == NULL || (mxGetNumberOfElements(shape) != 3 && mxGetNumberOfElements(shape) != 2) ||
+        if (shape == NULL || data == NULL || mxGetNumberOfElements(shape) < 1 || mxGetNumberOfElements(shape) > 3 ||
             mxIsComplex(data) || mxIsSparse(data) || (!mxIsNumeric(data) && !mxIsLogical(data))) {
-            ml_fail("a shaped X is numeric data with a shape of [rows features] or [rows steps features]");
+            ml_fail("a shaped X is numeric data with a shape of [n], [rows features] or [rows steps features]");
+        }
+        if (mxGetNumberOfElements(shape) == 1) {
+            /* thin4-g2 (thin3-core rows 23, D2): mojolearn.Model.shaped(x, [n]), Python's 1-D X (MATLAB holds no rank-1
+             * array: a vector is a matrix): ONE rank-1 strided descriptor of the data as MATLAB holds it (no copy), its
+             * sizing word MOJOLEARN_FEATURES_VECTOR, so mojolearn_member_output_form sizes it by the method's vector
+             * form and the core refuses it, in its words, for a method that takes none */
+            int64_t n = 0;
+            if (!ml_whole(ml_as_double(shape)[0], &n) || n < 0) ml_fail("a shape is whole extents");
+            if ((uint64_t)n != (uint64_t)mxGetNumberOfElements(data)) {
+                ml_fail("a shaped X's shape does not hold its %llu elements", (unsigned long long)mxGetNumberOfElements(data));
+            }
+            int64_t ext[3] = {n, 0, 0};
+            ml_x_described(data, ext, 1, x);
+            x->cols = MOJOLEARN_FEATURES_VECTOR;
+            return;
         }
         double *s = ml_as_double(shape);
         int64_t ext[3] = {0, 0, 1};
@@ -1131,8 +1146,9 @@ static int64_t ml_step_width(const ml_xarg *x) { return x->steps > 0 ? x->cols /
 
 /* y AS MATLAB HOLDS IT (ABI 14, row 4; lane adapters2): the core routes it by the method's schema (a fit passes
  * MOJOLEARN_CLASSES_GIVEN: labels encoded, targets cast, a y taken as given kept, a series in its form). A cell of
- * texts is TEXT labels (packed once); numbers by pointer column-major: double / single / int32 / int64 as they are; a
- * logical or another integer class widened once to double. A given y with no rows keeps a non-NULL address (Python's
+ * texts is TEXT labels (packed once); numbers by pointer column-major: double / single / int32 / int64 as they are, a
+ * logical as MOJOLEARN_DTYPE_BOOL (thin4-g2, row 29); another integer class widened once to double. A given y with no
+ * rows keeps a non-NULL address (Python's
  * y=[]: the core's empty-y words). */
 static const void *ml_y_of(const mxArray *y, int64_t *rows, int64_t *cols, int64_t *dtype) {
     *rows = 0;
@@ -1153,6 +1169,13 @@ static const void *ml_y_of(const mxArray *y, int64_t *rows, int64_t *cols, int64
     if (mxGetNumberOfDimensions(y) != 2) ml_fail("y is a vector or a matrix");
     *rows = (int64_t)mxGetM(y);
     *cols = (int64_t)mxGetN(y);
+    if (mxIsLogical(y)) {
+        /* thin4-g2 (row 29): a logical y (MATLAB's one byte 0 / 1 each) as MOJOLEARN_DTYPE_BOOL by pointer: the core keeps
+         * bool labels (classes_ and predictions in BOOL, member_present_label_dtype) and casts targets once. (Deleted:
+         * Model.m `labels`' double(y) copy.) */
+        *dtype = MOJOLEARN_DTYPE_BOOL | MOJOLEARN_LAYOUT_COLUMN_MAJOR;
+        return ml_data(y);
+    }
     int64_t dt = ml_dtype_as_is(y);
     if (dt < 0) {
         *dtype = MOJOLEARN_DTYPE_F64 | MOJOLEARN_LAYOUT_COLUMN_MAJOR;
@@ -1195,6 +1218,13 @@ typedef struct {
     const char **texts;
     const double **tuples;
     const int64_t **handles;
+    /* thin4-g2 (D3): digest(value)'s arrays (the ARRAY leaves of its one TREE, ml_tree_node with `leaves`), each an
+     * entry `tree_items_key` of the function's array list at the declared rank `tree_items_rank` (cmd_function_call
+     * appends them); none for every other value */
+    const mxArray **tree_items;
+    size_t n_tree_items;
+    const char *tree_items_key;
+    int64_t tree_items_rank;
 } ml_named;
 
 /* Whether the manifest value type `types` ("int|float|None", "array|None", ...) names `word`. */
@@ -1346,6 +1376,11 @@ typedef struct {
     double *numbers;
     char *texts;
     size_t text_bytes, text_cap;
+    /* thin4-g2 (D3): `leaves` 1 for digest(value)'s tree (the leaf kinds below, ml_tree_leaf); its numeric arrays are
+     * collected in `items` (the function's "items" array list, item k at word 2 = k) */
+    int leaves;
+    const mxArray **items;
+    size_t n_items, items_cap;
 } ml_tree;
 
 static void ml_tree_text(ml_tree *t, const char *s, size_t len) {
@@ -1401,8 +1436,151 @@ static void ml_tree_scalar(ml_tree *t, int64_t j, const mxArray *x, const double
     ml_tree_text(t, "", 0);
 }
 
+/* thin4-g2 (D3): node j of digest(value)'s ONE TREE, with the leaf kinds (capi/mojolearn_core.h "TREE LEAVES FOR ANY
+ * VALUE"), in the reading order of the deleted Model.m `digest_tree` / `digest_tree_node` (last at f1322d801b), so every
+ * value keeps its digest: an empty numeric array (and an unset cell element) None; a logical scalar a bool; a scalar of
+ * an integer class an int (exact, saturated to int64 as int64() is); a real double / single scalar a float (a whole
+ * double too: a digest reads MATLAB's double as Python's float); a char row or a string scalar a text (its UTF-8 byte
+ * length + 1 in word 2, a char(0) kept); a uint8 row MOJOLEARN_TREE_BYTES, its bytes RAW (word 2 their count + 1: the
+ * core writes the hex, thin3-core); any other numeric or logical array an ARRAY node, item k of `items`; a cell a list
+ * (its elements in MATLAB's order); a scalar struct naming ml_result_class a MOJOLEARN_TREE_RECORD (its class, then
+ * every other field as a key node and its value node); any other scalar struct a dict (field name, value); a
+ * containers.Map a dict (its keys in keys() order, each key node then its value node: one keys() and one values() call
+ * back into MATLAB); anything else MOJOLEARN_TREE_OTHER, its class name. The core writes the structure text. Structure
+ * only: the walk is over the value's nodes, never over an array's elements. */
+static void ml_tree_leaf(ml_tree *t, int64_t j, const mxArray *x, const char *key) {
+    size_t n = x == NULL ? 0 : mxGetNumberOfElements(x);
+    if (x == NULL || (mxIsNumeric(x) && n == 0)) {
+        t->words[2 * j] = MOJOLEARN_VALUE_NONE;
+        ml_tree_text(t, "", 0);
+        return;
+    }
+    mxClassID c = mxGetClassID(x);
+    int integer = c == mxINT8_CLASS || c == mxUINT8_CLASS || c == mxINT16_CLASS || c == mxUINT16_CLASS ||
+                  c == mxINT32_CLASS || c == mxUINT32_CLASS || c == mxINT64_CLASS || c == mxUINT64_CLASS;
+    if (mxIsLogical(x) && n == 1) {
+        t->words[2 * j] = MOJOLEARN_VALUE_BOOL;
+        t->numbers[j] = mxGetLogicals(x)[0] ? 1.0 : 0.0;
+        ml_tree_text(t, "", 0);
+        return;
+    }
+    if (integer && n == 1) {
+        int64_t v;
+        if (c == mxINT64_CLASS) {
+            v = *(const int64_t *)mxGetData(x);
+        } else if (c == mxUINT64_CLASS) {
+            uint64_t u = *(const uint64_t *)mxGetData(x);
+            v = u > (uint64_t)INT64_MAX ? INT64_MAX : (int64_t)u;  /* (int64() saturates) */
+        } else {
+            v = (int64_t)ml_as_double(x)[0];  /* (exact: every value of the narrower classes is a double) */
+        }
+        t->words[2 * j] = MOJOLEARN_VALUE_INT;
+        t->words[2 * j + 1] = v;
+        t->numbers[j] = c == mxUINT64_CLASS ? (double)*(const uint64_t *)mxGetData(x) : (double)v;
+        ml_tree_text(t, "", 0);
+        return;
+    }
+    if ((c == mxDOUBLE_CLASS || c == mxSINGLE_CLASS) && n == 1 && !mxIsComplex(x)) {
+        t->words[2 * j] = MOJOLEARN_VALUE_FLOAT;
+        if (mxIsSparse(x)) {
+            t->numbers[j] = mxGetJc(x)[1] > 0 ? mxGetPr(x)[0] : 0.0;  /* (a 1 x 1 sparse: its one stored value or 0) */
+        } else {
+            t->numbers[j] = c == mxDOUBLE_CLASS ? mxGetPr(x)[0] : (double)*(const float *)mxGetData(x);
+        }
+        ml_tree_text(t, "", 0);
+        return;
+    }
+    if (mxIsChar(x) || mxIsClass(x, "string")) {
+        mxArray *chars = NULL;
+        if (!mxIsChar(x)) {
+            /* a string object: a scalar one is its text (char()), an array of them OTHER, as digest_tree read it */
+            mxArray *scalar = NULL, *in[1] = {(mxArray *)x};
+            if (mexCallMATLAB(1, &scalar, 1, in, "isscalar") != 0 || !mxIsLogicalScalarTrue(scalar)) {
+                t->words[2 * j] = MOJOLEARN_TREE_OTHER;
+                ml_tree_text(t, "string", strlen("string"));
+                return;
+            }
+            if (mexCallMATLAB(1, &chars, 1, in, "char") != 0) ml_fail("%s: a string could not be read as text", key);
+        }
+        size_t len = 0;
+        char *s = ml_utf8(chars != NULL ? chars : x, key, &len);
+        ml_tree_leaf_text(t, j, s, len);
+        mxFree(s);
+        if (chars != NULL) mxDestroyArray(chars);
+        return;
+    }
+    if (c == mxUINT8_CLASS && mxGetNumberOfDimensions(x) == 2 && mxGetM(x) == 1 && !mxIsComplex(x)) {
+        /* thin3-core: MOJOLEARN_TREE_BYTES with word 2 = the byte count + 1, the bytes raw (a NUL among them kept) */
+        t->words[2 * j] = MOJOLEARN_TREE_BYTES;
+        t->words[2 * j + 1] = (int64_t)n + 1;
+        ml_tree_text(t, (const char *)mxGetData(x), n);
+        return;
+    }
+    if (mxIsNumeric(x) || mxIsLogical(x)) {
+        /* an ARRAY node: item k of the digest's "items" list (the gateway describes it as any function array) */
+        if (t->n_items == t->items_cap) {
+            t->items_cap = t->items_cap ? 2 * t->items_cap : 4;
+            t->items = (const mxArray **)mxRealloc((void *)t->items, sizeof(mxArray *) * t->items_cap);
+        }
+        t->words[2 * j] = MOJOLEARN_TREE_ARRAY;
+        t->words[2 * j + 1] = (int64_t)t->n_items;
+        t->items[t->n_items++] = x;
+        ml_tree_text(t, "", 0);
+        return;
+    }
+    if (mxIsCell(x)) {
+        t->words[2 * j] = MOJOLEARN_TREE_LIST | ((int64_t)n << 8);
+        ml_tree_text(t, "", 0);
+        for (size_t e = 0; e < n; e++) ml_tree_node(t, mxGetCell(x, (mwIndex)e), key);
+        return;
+    }
+    if (mxIsStruct(x) && n == 1) {
+        int nf = mxGetNumberOfFields(x);
+        int record = mxGetFieldNumber(x, "ml_result_class");
+        if (record >= 0) {
+            size_t len = 0;
+            char *cls = ml_utf8(mxGetFieldByNumber(x, 0, record), key, &len);
+            if (memchr(cls, '\0', len) != NULL) ml_fail("%s: a result class name holds a NUL character", key);
+            t->words[2 * j] = MOJOLEARN_TREE_RECORD | ((int64_t)(nf - 1) << 8);
+            ml_tree_text(t, cls, len);
+            mxFree(cls);
+        } else {
+            t->words[2 * j] = MOJOLEARN_TREE_DICT | ((int64_t)nf << 8);
+            ml_tree_text(t, "", 0);
+        }
+        for (int f = 0; f < nf; f++) {  /* the fields in their order (the record's class field left out) */
+            if (f == record) continue;
+            const char *name = mxGetFieldNameByNumber(x, f);
+            ml_tree_leaf_text(t, ml_tree_slot(t), name, strlen(name));
+            ml_tree_node(t, mxGetFieldByNumber(x, 0, f), key);
+        }
+        return;
+    }
+    if (mxIsClass(x, "containers.Map")) {
+        mxArray *ks = NULL, *vs = NULL, *in[2] = {(mxArray *)x, NULL};
+        if (mexCallMATLAB(1, &ks, 1, in, "keys") != 0) ml_fail("%s: a containers.Map's keys could not be read", key);
+        in[1] = ks;
+        if (mexCallMATLAB(1, &vs, 2, in, "values") != 0) ml_fail("%s: a containers.Map's values could not be read", key);
+        size_t m = mxGetNumberOfElements(ks);
+        t->words[2 * j] = MOJOLEARN_TREE_DICT | ((int64_t)m << 8);
+        ml_tree_text(t, "", 0);
+        for (size_t e = 0; e < m; e++) {  /* (ks and vs stay alive to the command's end: an item may be one of vs) */
+            ml_tree_node(t, mxGetCell(ks, (mwIndex)e), key);
+            ml_tree_node(t, mxGetCell(vs, (mwIndex)e), key);
+        }
+        return;
+    }
+    const char *cls = mxGetClassName(x);
+    t->words[2 * j] = MOJOLEARN_TREE_OTHER;
+    ml_tree_text(t, cls, strlen(cls));
+}
+
 static void ml_tree_node(ml_tree *t, const mxArray *x, const char *key) {  /* driver-loop: over the value's nodes */
     int64_t j = ml_tree_slot(t);
+    if (t->leaves) {
+        ml_tree_leaf(t, j, x, key);  /* (digest(value)'s tree: the leaf kinds) */
+        return;
+    }
     if (ml_is_none(x)) {
         t->words[2 * j] = MOJOLEARN_VALUE_NONE;
         ml_tree_text(t, "", 0);
@@ -1609,43 +1787,28 @@ static void ml_value_of_given(const mxArray *v, const char *key, const char *typ
             out->texts[i] = ml_text(f, key);
             return;
         }
-        if ((f = mxGetField(v, 0, "ml_tree")) != NULL) {
-            /* ABI 15 (lane adapters-thin K5): digest(value)'s ONE TREE (Model.m `digest_tree`: {words, numbers, texts},
-             * laid out with the leaf kinds), sent as laid out */
-            if (!mxIsCell(f) || mxGetNumberOfElements(f) != 3) ml_fail("%s: a laid-out tree is {words, numbers, texts}", key);
-            const mxArray *w = mxGetCell(f, 0), *nums = mxGetCell(f, 1), *txt = mxGetCell(f, 2);
-            size_t n = mxGetNumberOfElements(nums);
-            if (w == NULL || nums == NULL || txt == NULL || mxGetClassID(w) != mxINT64_CLASS ||
-                mxGetNumberOfElements(w) != 2 * n || !mxIsDouble(nums) || !mxIsCell(txt) ||
-                mxGetNumberOfElements(txt) != n) {
-                ml_fail("%s: a laid-out tree is malformed", key);
+        if ((f = mxGetField(v, 0, "ml_digest")) != NULL) {
+            /* thin4-g2 (D3; ABI 15 lane adapters-thin K5): digest(value) (the generated digest.m: {ml_digest: {value},
+             * ml_items: the items list's name, ml_rank: its declared rank}): the value packed as ONE TREE by THE tree
+             * packer (ml_tree_node with the leaf kinds, ml_tree_leaf), its numeric arrays the items list's entries
+             * (cmd_function_call appends them to the call's arrays). (Deleted: Model.m `digest_tree`,
+             * `digest_tree_node`, `tree_put`, the second packer, and the laid-out {words, numbers, texts} read here.) */
+            const mxArray *items = mxGetField(v, 0, "ml_items"), *rank = mxGetField(v, 0, "ml_rank");
+            if (!mxIsCell(f) || mxGetNumberOfElements(f) != 1 || items == NULL || rank == NULL) {
+                ml_fail("%s: a digest value is {ml_digest: {value}, ml_items, ml_rank}", key);
             }
-            int64_t *words = (int64_t *)mxMalloc(sizeof(int64_t) * (n ? 2 * n : 1));
-            if (n) memcpy(words, mxGetData(w), 2 * n * sizeof(int64_t));
-            double *numbers = (double *)mxMalloc(sizeof(double) * (n ? n : 1));
-            if (n) memcpy(numbers, mxGetPr(nums), n * sizeof(double));
-            /* thin2-g2 (capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH"): the texts packed once, NUL-ended, and a
-             * TEXT node's word 2 set to its UTF-8 byte length + 1, so a char row holding NUL digests whole (as the old
-             * encoder's "s<hex>;"); any other node's text (hex, a class name) holds no NUL */
-            ml_tree packed = {0, 0, NULL, NULL, NULL, 0, 0};
-            for (size_t k = 0; k < n; k++) {  /* driver-loop: over the value's nodes */
-                const mxArray *e = mxGetCell(txt, (mwIndex)k);
-                if (e == NULL) ml_fail("%s: a laid-out tree is malformed", key);
-                size_t len = 0;
-                char *s = ml_utf8(e, key, &len);
-                if ((words[2 * k] & 255) == MOJOLEARN_VALUE_TEXT) {
-                    words[2 * k + 1] = (int64_t)len + 1;
-                } else if (memchr(s, '\0', len) != NULL) {
-                    ml_fail("%s holds a text with a NUL character, which the core cannot read as one value", key);
-                }
-                ml_tree_text(&packed, s, len);
-                mxFree(s);  /* (thin3-g2: copied into the packed texts) */
-            }
+            ml_tree t = {0, 0, NULL, NULL, NULL, 0, 0};
+            t.leaves = 1;
+            ml_tree_node(&t, mxGetCell(f, 0), key);
             out->kinds[i] = MOJOLEARN_VALUE_TREE;
-            out->integers[i] = (int64_t)n;
-            out->handles[i] = words;
-            out->tuples[i] = numbers;
-            out->texts[i] = packed.texts != NULL ? packed.texts : (char *)mxCalloc(1, 1);
+            out->integers[i] = t.n;
+            out->handles[i] = t.words;
+            out->tuples[i] = t.numbers;
+            out->texts[i] = t.texts;
+            out->tree_items = t.items;
+            out->n_tree_items = t.n_items;
+            out->tree_items_key = ml_text(items, "the digest's items list");
+            out->tree_items_rank = ml_i64(rank, "the digest's items rank");
             return;
         }
         if ((f = mxGetField(v, 0, "ml_datetime_ns")) != NULL) {
@@ -1982,26 +2145,31 @@ static mxArray *ml_result_field(int64_t result, const char *name) {
         return out;
     }
     if (dtype == MOJOLEARN_DTYPE_U8 || dtype == MOJOLEARN_DTYPE_BOOL) {  /* (BOOL: lane doors-data D1, bool labels) */
-        /* (thin3-g2: kept as stored and reordered here: the core's column-major read of a rank > 2 field takes the four
-         * core reals only, result_store `_result_copy_column_major_nd`, not U8 / BOOL) */
-        unsigned char *bytes = (unsigned char *)mxMalloc(count > 0 ? (size_t)count : 1);
-        if (count > 0) rc = ml_result_get(result, name, bytes, count, -1, &rows, &cols, &dtype);
-        if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
+        /* thin4-g2 (thin3-core, thin3-g2 NEEDS 3): the core writes a U8 / BOOL field of any rank in COLUMN-MAJOR order
+         * (result_store `_result_copy_column_major_nd` in its own dtype): a BOOL field straight into the logical array;
+         * a U8 one into its bytes, then each made 0 / 1. (Deleted: the row-major read and ml_reorder here.) */
         mxArray *out = mxCreateLogicalArray(nd, dims);
         mxLogical *dst = mxGetLogicals(out);
+        if (dtype == MOJOLEARN_DTYPE_BOOL) {
+            if (count > 0) rc = ml_result_get(result, name, dst, count, MOJOLEARN_DTYPE_BOOL | MOJOLEARN_LAYOUT_COLUMN_MAJOR,
+                                              &rows, &cols, &dtype);
+            if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
+            return out;
+        }
         unsigned char *col = (unsigned char *)mxMalloc(count > 0 ? (size_t)count : 1);
-        ml_reorder(bytes, col, rank > 1 ? (int)rank : 1, rank > 1 ? shape : &count, 1, 1);
+        if (count > 0) rc = ml_result_get(result, name, col, count, MOJOLEARN_DTYPE_U8 | MOJOLEARN_LAYOUT_COLUMN_MAJOR,
+                                          &rows, &cols, &dtype);
+        if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
         for (int64_t i = 0; i < count; i++) dst[i] = col[i] != 0;
         return out;
     }
     int64_t want = (dtype == MOJOLEARN_DTYPE_F16 || dtype == MOJOLEARN_DTYPE_BF16) ? MOJOLEARN_DTYPE_F32 : dtype;
     mxArray *out = ml_numeric(nd, dims, ml_class(want), mxREAL);
     if (count > 0) {
-        if (ml_direct(want) && (rank <= 2 || (shape[0] > 1 && count / shape[0] > 1))) {
-            /* thin3-g2 (thin2-core row 37): a rank > 2 field written by the core in COLUMN-MAJOR order straight into
-             * the MATLAB array (it was read row-major and reordered here). The core takes that path only when the
-             * first extent and the rest are both above 1 (result_store.mojo `column_major`: rows > 1 and cols > 1), so a
-             * (1, a, b) field is still reordered below: NEEDS FROM CORE (thin3-g2 RESULT) */
+        if (ml_direct(want)) {
+            /* thin3-g2 / thin4-g2 (thin2-core row 37, thin3-core): a field of any rank written by the core in COLUMN-MAJOR
+             * order straight into the MATLAB array (the core reads a rank > 2 field so whatever its first extent:
+             * thin3-g2 NEEDS 3, done). (Deleted: the (1, a, b) reorder here.) */
             rc = ml_result_get(result, name, mxGetData(out), count * (int64_t)ml_elem(want),
                                want | MOJOLEARN_LAYOUT_COLUMN_MAJOR, &rows, &cols, &dtype);
         } else {
@@ -2284,6 +2452,13 @@ static void cmd_method_outputs(ML_ARGS) {
  * writes into it (*dst_dtype: that dtype in MATLAB's layout; a dtype the core does not convert is asked as float64). */
 static mxArray *ml_output(int64_t rows, int64_t cols, int64_t dtype, int64_t fallback, int64_t *dst_dtype) {
     if (dtype < 0) dtype = fallback;
+    if ((dtype & 255) == MOJOLEARN_DTYPE_BOOL) {
+        /* thin4-g2 (row 29): labels the core presents as BOOL (a fit on logical labels: member_present_label_dtype) are
+         * written by the core into MATLAB's logical array itself (one byte each, 0 / 1). (Deleted: the double dst and
+         * Model.m `map_output`'s LabelForm 'logical' conversion.) */
+        *dst_dtype = MOJOLEARN_DTYPE_BOOL | MOJOLEARN_LAYOUT_COLUMN_MAJOR;
+        return mxCreateLogicalMatrix((mwSize)ml_extent(rows, "rows"), (mwSize)ml_extent(cols, "columns"));
+    }
     if (!ml_direct(dtype)) dtype = MOJOLEARN_DTYPE_F64;
     *dst_dtype = (dtype & 255) | MOJOLEARN_LAYOUT_COLUMN_MAJOR;
     return ml_matrix(rows, cols, ml_class(dtype));
@@ -2515,7 +2690,8 @@ static mxArray *ml_result_raw(int64_t result, const char *name) {
  * out_classes, want_result, raw_fields -> [dsts (cell row), value, field_names, field_values, notice_texts,
  * notice_categories]. ONE METHOD OF THE RICH FORM (C54 array block, C55 outputs, C59 admit) through
  * mojolearn_member_call_named: X a uint8 row (x_dtype U8: bytes as given), an int64 row (x_dtype I64: ids), or what
- * ml_x_of takes; y an int64 vector (I64 d x 1: a ragged input's lengths) or what ml_y_of takes; the array block in the
+ * ml_x_of takes; y an int64 vector (I64 d x 1: ids; thin4-g2: no longer a ragged X's lengths, which the core takes
+ * from the array list) or what ml_y_of takes; the array block in the
  * method's declared order (ml_farray_of: a key per array, a variadic list's key repeated); out_kinds per output 0 (not a
  * dst), 1 (one int64: a tensor id, an int), 3 (two int64: a NEW state's family and handle, answered as
  * {ml_states, families, classes} for Model.m to adopt at once); want_result: the RESULT's fields (raw_fields read as
@@ -2876,9 +3052,11 @@ static mxArray *ml_attribute_value(const char *est, int64_t state, const char *a
  * container (thin-g2 audit; Model.m `typed_item` at ff270fa293: an "int" item of an integer read kept the read's
  * integer class, of any other read it was a double; an untyped item was as read). thin2-core: the core writes an int
  * item of an int32 / uint8 read in that class and of an int64 read as int64 (the int32 branch here is deleted, thin3-g2),
- * but an int item of a FLOAT (or bool) read as int64, where MATLAB gave a double: that int64 cell becomes a double here
- * until the core states the item's class (AFTER thin3-core: then this function goes). Once per container read, over its
- * few items. */
+ * but an int item of a FLOAT (or bool) read as int64 (Python's int), where MATLAB gave a double: that int64 cell becomes
+ * a double here. thin4-g2: KEPT after thin3-core's "@read_dtype": the stated class is the read's (F64 / F32 / BOOL here),
+ * the item still int64, so MATLAB's double is still this one conversion; the read's class is form[5] of the
+ * attribute_form call cmd_attribute already makes (the same code "@read_dtype" states), so "@read_dtype" is not read a
+ * second time. Once per container read, over its few items. */
 static void ml_items_as_read(mxArray *formed, int64_t attr_dtype) {
     int64_t d = attr_dtype & 255;
     if (d == MOJOLEARN_DTYPE_I64 || d == MOJOLEARN_DTYPE_I32 || d == MOJOLEARN_DTYPE_U8 || formed == NULL ||
@@ -3564,21 +3742,25 @@ static void cmd_function_call(ML_ARGS) {
     /* adapters4 (genfix4 G4-1): an optional 9th argument, the outputs of one RESULT field per key (a cellstr) */
     const mxArray *by_key = nrhs > 8 && mxIsCell(prhs[8]) ? prhs[8] : NULL;
     /* (thin3-g2: the 10th argument, the followed outputs, is gone: mojolearn_function_output_dtypes below) */
-    size_t na = mxIsCell(arrays) ? mxGetNumberOfElements(arrays) : 0;
-    if ((na > 0 && (!mxIsCell(akeys_in) || mxGetNumberOfElements(akeys_in) != na)) ||
-        (na > 0 && mxGetNumberOfElements(ranks_in) != na)) {
+    size_t given = mxIsCell(arrays) ? mxGetNumberOfElements(arrays) : 0;
+    if ((given > 0 && (!mxIsCell(akeys_in) || mxGetNumberOfElements(akeys_in) != given)) ||
+        (given > 0 && mxGetNumberOfElements(ranks_in) != given)) {
         ml_fail("mojolearn: the function's arrays are malformed");
     }
+    /* thin4-g2 (D3): digest(value)'s arrays (v.tree_items, from its one TREE) follow the given ones, each an entry of
+     * its items list at that list's declared rank */
+    size_t na = given + v.n_tree_items;
     const char **akeys = (const char **)mxMalloc(sizeof(char *) * (na ? na : 1));
     const void **adata = (const void **)mxMalloc(sizeof(void *) * (na ? na : 1));
     int64_t *aranks = (int64_t *)mxMalloc(sizeof(int64_t) * (na ? na : 1));
     const int64_t **ashapes = (const int64_t **)mxMalloc(sizeof(int64_t *) * (na ? na : 1));
     int64_t *adtypes = (int64_t *)mxMalloc(sizeof(int64_t) * (na ? na : 1));
-    double *declared = na > 0 ? ml_as_double(ranks_in) : NULL;
+    double *declared = given > 0 ? ml_as_double(ranks_in) : NULL;
     for (size_t i = 0; i < na; i++) {
-        akeys[i] = ml_text(mxGetCell(akeys_in, (mwIndex)i), "an array name");
+        const mxArray *a = i < given ? mxGetCell(arrays, (mwIndex)i) : v.tree_items[i - given];
+        akeys[i] = i < given ? ml_text(mxGetCell(akeys_in, (mwIndex)i), "an array name") : v.tree_items_key;
         ml_farray f;
-        ml_farray_of(mxGetCell(arrays, (mwIndex)i), (int64_t)declared[i], akeys[i], &f);
+        ml_farray_of(a, i < given ? (int64_t)declared[i] : v.tree_items_rank, akeys[i], &f);
         adata[i] = f.data;
         aranks[i] = f.rank;
         ashapes[i] = f.shape;

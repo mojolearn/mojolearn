@@ -803,7 +803,7 @@ end
 # block (nothing: an array inside is refused, the call has none). The core reads every node (JSON text, grid checks,
 # group lifting). Layout only: one walk of the value.
 # ABI 15 (lane adapters-thin, K5 row 6): `leaves` (digest(value) only: `_digest_call`) takes ANY Julia value with the four
-# leaf kinds: bytes (a Vector{UInt8}: MOJOLEARN_TREE_BYTES, its lower-case hex), an integer beyond Int64
+# leaf kinds: bytes (a Vector{UInt8}: MOJOLEARN_TREE_BYTES, the raw bytes; the core writes the hex), an integer beyond Int64
 # (MOJOLEARN_TREE_BIGINT, its decimal digits), an object (a DigestRecord or any Julia struct: MOJOLEARN_TREE_RECORD, its
 # class name, then EVERY field as a key node and its value node; the core keeps the fields it counts) and any other value
 # (MOJOLEARN_TREE_OTHER, its type's name); each numeric array (a Bool array too) is an ARRAY node, item k of `arrays`.
@@ -814,7 +814,7 @@ function _pack_tree!(v::_Named, key::String, value; arrays = nothing, offset::In
         j = length(numbers)
         push!(words, 0, 0)
         push!(numbers, 0.0)
-        kind, count, exact, text = Int64(0), 0, Int64(0), ""
+        kind, count, exact, text, raw = Int64(0), 0, Int64(0), "", nothing
         if x === nothing
             kind = _VALUE.None
         elseif x isa Bool
@@ -841,7 +841,9 @@ function _pack_tree!(v::_Named, key::String, value; arrays = nothing, offset::In
                 node(e)
             end
         elseif leaves && x isa AbstractVector{UInt8}
-            kind, text = _TREE_BYTES, bytes2hex(x)
+            # thin4-g2 (thin3-core, "MOJOLEARN_TREE_BYTES ... word 2 = its byte count + 1"): the bytes RAW, the core
+            # writes their hex (the same digest). (Deleted: bytes2hex here.)
+            kind, raw = _TREE_BYTES, x
         elseif !leaves && x isa Pair
             # (a fold given as train => test: a TUPLE of its two sides; digest reads a Pair as the struct it is)
             kind, count = _TREE_TUPLE, 2
@@ -874,11 +876,14 @@ function _pack_tree!(v::_Named, key::String, value; arrays = nothing, offset::In
             # thin2-g2 (capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH"): a TEXT node's word 2 is its UTF-8 byte
             # length + 1, so a text holding NUL reaches the core whole (the old encoder's "s<hex>;": the same digest)
             exact = Int64(ncodeunits(text) + 1)
+        elseif raw !== nothing
+            exact = Int64(length(raw) + 1)   # (a NUL among the bytes is kept: the core reads exactly that many)
         else
-            # (a BYTES / BIGINT / RECORD / OTHER text: hex, digits or a type's name, NUL-ended)
+            # (a BIGINT / RECORD / OTHER text: digits or a type's name, NUL-ended)
             occursin('\0', text) && throw(ArgumentError("$key holds a text with a NUL character"))
         end
-        append!(texts, codeunits(text)); push!(texts, 0x00)
+        raw === nothing ? append!(texts, codeunits(text)) : append!(texts, raw)
+        push!(texts, 0x00)
         words[2j + 1] = kind | (Int64(count) << 8)
         words[2j + 2] = exact
     end
@@ -1016,8 +1021,15 @@ end
 # ((function, slot, X form 0 none / 1 X / 2 X = nothing, y, sample_weight, fit, send y, Base), ...)). Every other
 # constructor and method form stays written out in the generated file. Serial by nature: one pass over the rows at load,
 # each a few definitions (no data).
-function _define_estimators(rows)
-    for (T, J, doc, params, attrs, mnames, defs) in rows  # driver-loop: over the estimators (once, at load)
+# lane thin4-g2 (docs once): a row's docstring is its String, or (head, places, tail) with its keyword lines stored once
+# in the generated `_KW_DOCS` (the line of a parameter every estimator shares: device, numeric_mode, n_jobs, ...),
+# composed here into exactly the text the row held before: head, the lines joined by newlines, tail.
+_row_doc(doc::AbstractString, kw_docs) = doc
+_row_doc(doc::Tuple, kw_docs) = string(doc[1], join((kw_docs[k] for k in doc[2]), '\n'), doc[3])
+
+function _define_estimators(rows, kw_docs = String[])
+    for (T, J, doc0, params, attrs, mnames, defs) in rows  # driver-loop: over the estimators (once, at load)
+        doc = _row_doc(doc0, kw_docs)
         kws = Any[req ? k : Expr(:kw, k, :_UNSET) for (k, _, req) in params]
         push!(kws, Expr(:..., :kwargs))
         given = isempty(params) ? :(NamedTuple()) : Expr(:tuple, (Expr(:(=), k, k) for (k, _, _) in params)...)
@@ -1804,15 +1816,15 @@ function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.
     y = pop!(given, "y", nothing)
     w = pop!(given, "sample_weight", nothing)
     xa, ya = _NO_ARR, _NO_ARR
-    if r.ragged && X !== nothing
-        # lm1 G4: the items back to back as X (bytes or int64 ids), their lengths as y (int64, d x 1)
-        parts = r.x_dtype === :U8 ? Vector{UInt8}[e isa AbstractVector{UInt8} ? Vector{UInt8}(e) :
-                                                  Vector{UInt8}(codeunits(String(e))) for e in X] :
-                Vector{Int64}[Vector{Int64}(e) for e in X]
-        flat = reduce(vcat, parts; init = r.x_dtype === :U8 ? UInt8[] : Int64[])
-        xa = _Arr(flat, Int64(1), Int64(length(flat)), r.x_dtype === :U8 ? _DTYPE_U8 : _DTYPE_I64, true)
-        lens = Int64[length(p) for p in parts]
-        ya = _Arr(lens, Int64(length(lens)), Int64(1), _DTYPE_I64, true)
+    # thin4-g2 (thin3-core row 31, core/member_call_forms.mojo member_call_ragged): a RAGGED X is the array block's
+    # entries named "X", one vector per item (bytes, a text's UTF-8 bytes, or int64 ids), no y; the core joins them once.
+    # (Deleted: the items' join here and their lengths sent as y.)
+    ragged = r.ragged && X !== nothing ?
+             (r.x_dtype === :U8 ? Any[e isa Vector{UInt8} ? e : e isa AbstractVector{UInt8} ? Vector{UInt8}(e) :
+                                      Vector{UInt8}(codeunits(String(e))) for e in X] :
+                                  Any[e isa Vector{Int64} ? e : Vector{Int64}(e) for e in X]) : nothing
+    if ragged !== nothing
+        # (the items go in the array block below)
     elseif r.x_dtype === :U8 && X !== nothing
         bytes = X isa AbstractVector{UInt8} ? Vector{UInt8}(X) : Vector{UInt8}(codeunits(String(X)))
         xa = _Arr(bytes, Int64(1), Int64(length(bytes)), _DTYPE_U8, true)
@@ -1832,6 +1844,11 @@ function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.
     function push_array!(key::String, a, dtypes)
         data, rank, shape, dtype = _rich_array(a, dtypes, key)
         push!(akeys, key); push!(adata, data); push!(aranks, rank); push!(ashapes, shape); push!(adtypes, dtype)
+    end
+    if ragged !== nothing
+        for item in ragged  # (one block entry per item: the caller's own vector where it is one)
+            push_array!("X", item, String[])
+        end
     end
     for (name, dtypes, optional, variadic) in r.arrays
         if name in r.held
@@ -2264,6 +2281,8 @@ struct _Windows
     n::Int
 end
 Base.IteratorSize(::Type{_Windows}) = Base.HasLength()
+# (thin4-g2 audit: the items' type is the core's answer, read as they come: `collect` narrows to it)
+Base.IteratorEltype(::Type{_Windows}) = Base.EltypeUnknown()
 Base.length(w::_Windows) = w.n
 function Base.iterate(w::_Windows, state = (0, Any[], 1))
     start, items, k = state
@@ -2513,7 +2532,7 @@ function _attribute_value(m::Estimator, est::String, h::Int64, name::AbstractStr
             _check("estimator_result", ccall(_fp_estimator_result[], Int64, (Int64, Cstring, Ptr{Int64}), h, name,
                                              result))
             try
-                _result_value(result[])
+                _int64_items(_result_value(result[]))
             finally
                 ccall(_fp_result_free[], Int64, (Int64,), result[])
             end
@@ -2527,6 +2546,20 @@ function _attribute_value(m::Estimator, est::String, h::Int64, name::AbstractStr
         _read_present(est, h, name, -1, kind, form[3:2+r], form[6])
     end
 end
+
+# thin4-g2 (audit of thin3-g2, D1 a): a container attribute's "int" items are Julia's Int64, as every one was before
+# thin2-core (Lars / LassoLars `active_`: Int64). The core now writes an int item of an int32 / uint8 read in that class
+# (core/member_container_result.mojo `container_int_dtype`, for R's integers and MATLAB's classes) and states the read's
+# class in "@read_dtype"; Julia's answer does not depend on the read's class (an int item was Int64 for every read), so
+# "@read_dtype" is not read here: each rank-0 Int32 / UInt8 item (only an int item has those types in a container
+# RESULT: a bool item is Bool, a float Float64, a text String) is widened to Int64. A CSR record's arrays stay as stored.
+# Once per container read, over its few items.
+_int64_items(x::Union{Int32,UInt8}) = Int64(x)
+_int64_items(x::Tuple) = map(_int64_items, x)
+_int64_items(x::Vector{Any}) = Any[_int64_items(e) for e in x]
+_int64_items(x::NamedTuple) = map(_int64_items, x)
+_int64_items(x::AbstractDict) = Dict{Any,Any}(k => _int64_items(e) for (k, e) in x)
+_int64_items(x) = x
 
 # One value in its presented form: the bytes copied once into the Julia value of that shape (a rank-0 value a number;
 # TEXT values a Vector{String}; booleans a Bool / BitArray; an array of rank 1 a Vector, 2 a Matrix, 3 an (n, t, f)
@@ -2663,8 +2696,9 @@ end
 # depends on no JSON reader: the caller parses it), "bool" a BitVector, "uint8" the bytes; any other form as given.
 function _text_value(x, form)
     x === nothing && return nothing
-    bytes = x isa Vector{UInt8} ? x : x isa AbstractString ? Vector{UInt8}(codeunits(x)) :
-            x isa AbstractVector{<:AbstractString} ? Vector{UInt8}(codeunits(join(x))) : nothing
+    # (thin4-g2: only an attribute's raw bytes reach here, `_raw_attribute`; a text OUTPUT is the core's one TEXT value
+    # already: the String / joined-texts branches are deleted)
+    bytes = x isa Vector{UInt8} ? x : nothing
     bytes === nothing && return x
     if form == "utf8" || form == "json"
         n = findlast(!=(0x00), bytes)

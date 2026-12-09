@@ -456,6 +456,25 @@ static const void *ml_x(SEXP X, ml_sparse_counted *sp, int64_t *rows, int64_t *c
         *dtype = MOJOLEARN_LAYOUT_STRIDED;
         return (const void *)d;
     }
+    if ((TYPEOF(X) == REALSXP || ints) && Rf_isNull(dim)) {
+        /* thin4-g2 (thin3-core rows 23, D2): A VECTOR X (R/model.R `.check_x` passes it as R holds it): ONE rank-1
+         * strided descriptor of R's own doubles or int32 (MOJOLEARN_STRIDED_INT_NA), no copy; *rows its length and
+         * *cols MOJOLEARN_FEATURES_VECTOR, so mojolearn_member_output_form sizes it by the method's vector form and
+         * the core refuses it, in its words, for a method that takes none (the call reads the descriptor's shape, not
+         * the words). R_alloc'd for this .Call. */
+        mojolearn_strided *d = (mojolearn_strided *)ml_alloc(1, sizeof(mojolearn_strided));
+        memset(d, 0, sizeof(mojolearn_strided));
+        d->data = ints ? (const void *)(TYPEOF(X) == LGLSXP ? LOGICAL(X) : INTEGER(X)) : (const void *)REAL(X);
+        d->dtype = ints ? MOJOLEARN_DTYPE_I32 : MOJOLEARN_DTYPE_F64;
+        d->flags = ints ? MOJOLEARN_STRIDED_INT_NA : 0;
+        d->rank = 1;
+        d->extent0 = (int64_t)XLENGTH(X);
+        d->stride0 = ints ? (int64_t)sizeof(int) : (int64_t)sizeof(double);
+        *rows = (int64_t)XLENGTH(X);
+        *cols = MOJOLEARN_FEATURES_VECTOR;
+        *dtype = MOJOLEARN_LAYOUT_STRIDED;
+        return (const void *)d;
+    }
     ml_matrix_shape(X, rows, cols);
     if (ints) {
         /* an integer or logical matrix: one rank-2 strided descriptor of R's column-major int32 */
@@ -758,11 +777,16 @@ static void ml_named_of(SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP
              * structure words as int64 (R holds them as whole doubles), its n numbers as they are, its n texts packed
              * once NUL-ended (ml_text); integers[i] the node count. A nested model's node is laid in by ml_handles_of. */
             SEXP tv = VECTOR_ELT(tuples, i);
-            if (TYPEOF(tv) != VECSXP || XLENGTH(tv) != 3) Rf_error("mojolearn: %s: a nested value is malformed", out->keys[i]);
+            if (TYPEOF(tv) != VECSXP || (XLENGTH(tv) != 3 && XLENGTH(tv) != 4)) {
+                Rf_error("mojolearn: %s: a nested value is malformed", out->keys[i]);
+            }
             SEXP words = VECTOR_ELT(tv, 0), nums = VECTOR_ELT(tv, 1), txt = VECTOR_ELT(tv, 2);
+            /* thin4-g2: a 4th part (digest's tree only, R/model.R `.ml_tree`): its raw BYTES leaves by node (a list,
+             * NULL where a node is no bytes; shorter than the nodes when the last ones are none) */
+            SEXP raws = XLENGTH(tv) == 4 ? VECTOR_ELT(tv, 3) : R_NilValue;
             R_xlen_t m = XLENGTH(nums);
             if (TYPEOF(words) != REALSXP || TYPEOF(nums) != REALSXP || TYPEOF(txt) != STRSXP || XLENGTH(words) != 2 * m ||
-                XLENGTH(txt) != m) {
+                XLENGTH(txt) != m || (raws != R_NilValue && (TYPEOF(raws) != VECSXP || XLENGTH(raws) > m))) {
                 Rf_error("mojolearn: %s: a nested value is malformed", out->keys[i]);
             }
             int64_t *w = (int64_t *)ml_alloc(m > 0 ? 2 * (int64_t)m : 1, sizeof(int64_t));
@@ -771,6 +795,43 @@ static void ml_named_of(SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP
             int64_t count = 0;
             out->handles[i] = w;
             out->tuples[i] = REAL(nums);
+            if (raws != R_NilValue) {
+                /* thin4-g2 (thin3-core: MOJOLEARN_TREE_BYTES with word 2 = its byte count + 1): the texts packed with
+                 * each BYTES node's raw bytes in its place (a NUL among them kept) and its word 2 set; the core writes
+                 * the hex (the same digest). One pass over the value's nodes for the size, one for the copy. */
+                size_t bytes = 0;
+                for (R_xlen_t k = 0; k < m; k++) {  /* driver-loop: over the value's nodes */
+                    SEXP r = k < XLENGTH(raws) ? VECTOR_ELT(raws, k) : R_NilValue;
+                    if (TYPEOF(r) == RAWSXP) {
+                        bytes += (size_t)XLENGTH(r) + 1;
+                    } else {
+                        SEXP s = STRING_ELT(txt, k);
+                        if (s == NA_STRING) Rf_error("mojolearn: %s holds NA: give a value (NULL for None)", out->keys[i]);
+                        bytes += strlen(translateCharUTF8(s)) + 1;
+                    }
+                }
+                char *buf = (char *)ml_alloc(bytes > 0 ? (int64_t)bytes : 1, 1);
+                size_t off = 0;
+                for (R_xlen_t k = 0; k < m; k++) {  /* driver-loop: over the value's nodes */
+                    SEXP r = k < XLENGTH(raws) ? VECTOR_ELT(raws, k) : R_NilValue;
+                    size_t len;
+                    if (TYPEOF(r) == RAWSXP) {
+                        len = (size_t)XLENGTH(r);
+                        if (len > 0) memcpy(buf + off, RAW(r), len);
+                        if ((w[2 * k] & 255) == MOJOLEARN_TREE_BYTES) w[2 * k + 1] = (int64_t)len + 1;
+                    } else {
+                        const char *s = translateCharUTF8(STRING_ELT(txt, k));
+                        len = strlen(s);
+                        memcpy(buf + off, s, len);
+                        if ((w[2 * k] & 255) == MOJOLEARN_VALUE_TEXT) w[2 * k + 1] = (int64_t)len + 1;
+                    }
+                    buf[off + len] = '\0';
+                    off += len + 1;
+                }
+                out->texts[i] = buf;
+                out->integers[i] = (int64_t)m;
+                continue;
+            }
             out->texts[i] = (const char *)ml_text(txt, out->keys[i], &count);
             /* thin2-g2 (capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH"): a TEXT node's word 2 is its UTF-8 byte
              * length + 1, read off the packed buffer itself (each text there is translateCharUTF8's bytes and a NUL; an
@@ -1181,6 +1242,19 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
             if (TYPEOF(data) != REALSXP) Rf_error("mojolearn: %s: an int64 array is a bit64::integer64 vector", akeys[i]);
             adata[i] = (const void *)REAL(data);
             adtypes[i] = MOJOLEARN_DTYPE_I64 | layout;
+        } else if (!strcmp(form, "i64")) {
+            /* thin4-g2 (thin3-core row 31): an item of a RAGGED X given as ids (R/model.R `.ml_call_rich`): R's numbers
+             * (double or integer) as int64 words once, as `ml_int64_tagged` made the joined X before (R has no int64
+             * vector; the core takes a ragged X's items in int64 exactly, core/member_call_forms.mojo
+             * member_call_ragged). R_alloc'd for this .Call. */
+            if (TYPEOF(data) != INTSXP && TYPEOF(data) != REALSXP) Rf_error("mojolearn: %s: ids are a numeric vector", akeys[i]);
+            R_xlen_t m = XLENGTH(data);
+            int64_t *ids = (int64_t *)ml_alloc((int64_t)(m > 0 ? m : 1), sizeof(int64_t));
+            const double *rv = TYPEOF(data) == REALSXP ? REAL(data) : NULL;
+            const int *iv = rv == NULL ? INTEGER(data) : NULL;  /* taken once */
+            for (R_xlen_t k = 0; k < m; k++) ids[k] = rv != NULL ? (int64_t)rv[k] : (int64_t)iv[k];  /* one conversion */
+            adata[i] = ids;
+            adtypes[i] = MOJOLEARN_DTYPE_I64;
         } else if (form[0] != '\0') {
             /* ABI 11 (THE ONE dtype table; GEN's R glue need (d), lane AUDIT-W2-CAPI: the forms R/model.R
              * `.ml_function_array` tags reached the double / integer branches below, so a complex or raw array was
@@ -1699,9 +1773,10 @@ static SEXP ml_result_states(int64_t result, const char *name, int64_t n) {
 
 /* Field `name` of RESULT `result` as R holds it, copied once by the core in R's dtype and layout: a TEXT field (names)
  * a character vector; a BYTE field a logical; an int32 field an integer vector / matrix; every other (float32 / float64
- * values, int64 indices and counts: exact below 2^53) a double vector / matrix; rank 0 one number; rank above 2 the
- * row-major flat doubles with the attribute "ml_row_major_dims" (R/model.R `.ml_function_output` makes the R array).
- * A refusal frees the result first (ml_raise_core_freeing). Returned unprotected. */
+ * values, int64 indices and counts: exact below 2^53) a double vector / matrix; rank 0 one number; rank above 2 an R
+ * array the core writes column-major (thin4-g2; a complex one the row-major pairs with "ml_row_major_dims", R/model.R
+ * `.ml_function_output` makes the R array). A refusal frees the result first (ml_raise_core_freeing). Returned
+ * unprotected. */
 static SEXP ml_result_field_as(int64_t result, const char *name, int ints);
 static SEXP ml_result_field(int64_t result, const char *name) { return ml_result_field_as(result, name, 0); }
 
@@ -1762,14 +1837,17 @@ static SEXP ml_result_field_as(int64_t result, const char *name, int ints) {
             UNPROTECT(1); /* dims: held by obj */
         }
     } else if (rank > 2) {
+        /* thin4-g2 (thin2-core row 37, thin3-core): a field of rank above 2 written by the core in COLUMN-MAJOR order
+         * (float64) straight into the R array, its dim set here. (Deleted: the row-major read with
+         * "ml_row_major_dims" and R/model.R's aperm of it, for a real field; a complex one keeps that form.) */
         obj = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)(rows * width)));
         if (rows * width > 0) {
-            rc = mojolearn_result_get(result, name, REAL(obj), rows * width * 8, MOJOLEARN_DTYPE_F64, &rows, &cols,
-                                      &dtype);
+            rc = mojolearn_result_get(result, name, REAL(obj), rows * width * 8,
+                                      MOJOLEARN_DTYPE_F64 | MOJOLEARN_LAYOUT_COLUMN_MAJOR, &rows, &cols, &dtype);
         }
         SEXP dims = PROTECT(Rf_allocVector(INTSXP, (R_xlen_t)rank));
         for (int64_t a = 0; a < rank; a++) INTEGER(dims)[a] = (int)shape[a];
-        Rf_setAttrib(obj, Rf_install("ml_row_major_dims"), dims);
+        Rf_setAttrib(obj, R_DimSymbol, dims);
         UNPROTECT(1); /* dims: held by obj */
     } else {
         void *dst = NULL;
@@ -1985,8 +2063,8 @@ static SEXP ml_result_raw(int64_t result, const char *name) {
     return rv;
 }
 
-/* An X or y the caller tagged with an exact integer dtype (R/model.R: attr "mojolearn_dtype" "I64": token ids, a
- * ragged input's lengths): its values as int64 words, R_alloc'd once. NULL when not tagged so. */
+/* An X the caller tagged with an exact integer dtype (R/model.R: attr "mojolearn_dtype" "I64": token ids): its values
+ * as int64 words, R_alloc'd once. NULL when not tagged so. */
 static const int64_t *ml_int64_tagged(SEXP v) {
     SEXP tag = Rf_getAttrib(v, Rf_install("mojolearn_dtype"));
     if (!Rf_isString(tag) || XLENGTH(tag) != 1 || strcmp(CHAR(STRING_ELT(tag, 0)), "I64") != 0) return NULL;
@@ -2000,7 +2078,7 @@ static const int64_t *ml_int64_tagged(SEXP v) {
 
 /* One method through mojolearn_member_call_named with every ABI 13 block (R/model.R `.ml_call_rich`):
  *   X: NULL, a raw vector (x_dtype U8: 1 x n bytes, as given), an int64-tagged vector (x_dtype I64: 1 x n), or what
- *      ml_x takes (dense, sparse); y: NULL, an int64-tagged vector (d x 1 I64: a ragged input's lengths), or ml_y's;
+ *      ml_x takes (dense, sparse); y: NULL or ml_y's (a ragged X's items are array-block entries named "X");
  *   keywords: NULL or the 8-part named values (tensor ids as TENSORS, byte strings as BYTES: ml_handles_of);
  *   array_keys / arrays: the method's array block (ml_arrays_of), names in the declared order (a variadic list's key
  *      repeats; "arrays_named": the caller's names);
@@ -2035,18 +2113,10 @@ SEXP ml_call_rich(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keywo
     } else {
         xv = ml_x(X, &sp, &rows, &cols, &x_dtype);
     }
-    const void *yv = NULL;
-    const int64_t *yi = Rf_isNull(y) ? NULL : ml_int64_tagged(y);
-    if (yi != NULL) {
-        yv = yi;
-        ny = (int64_t)XLENGTH(y);
-        ycols = 1;
-        y_dtype = MOJOLEARN_DTYPE_I64;
-    } else {
-        yv = ml_y(y, &ny, &ycols, &y_dtype);
-        /* ABI 15 (lane forms-c item 2a): a fit's matrix y (a fit given keyword arrays) as ml_fit's */
-        if (yv != NULL && (op == MOJOLEARN_OP_FIT || op == MOJOLEARN_OP_PARTIAL_FIT)) y_dtype = ml_y_word(y, y_dtype);
-    }
+    /* (thin4-g2: the int64-tagged y, a ragged X's lengths, is gone: the core takes the items as an array list) */
+    const void *yv = ml_y(y, &ny, &ycols, &y_dtype);
+    /* ABI 15 (lane forms-c item 2a): a fit's matrix y (a fit given keyword arrays) as ml_fit's */
+    if (yv != NULL && (op == MOJOLEARN_OP_FIT || op == MOJOLEARN_OP_PARTIAL_FIT)) y_dtype = ml_y_word(y, y_dtype);
     const void *w = ml_weights(weights, &nw);
     ml_named kw = {0, NULL, NULL, NULL, NULL, NULL, NULL, NULL};
     if (!Rf_isNull(keywords)) {
