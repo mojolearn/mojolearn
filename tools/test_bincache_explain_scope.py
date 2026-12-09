@@ -1,13 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
-"""tools/bincache.py explain: "<file> invalidates these N groups" per changed file, and the legacy key's
-widening reason ("unresolved import <x> in <file> widened the closure")."""
+"""tools/bincache.py explain: the legacy key's widening reason ("unresolved import <x> in <file> widened the
+closure")."""
 import io
 import os
-import subprocess
 import sys
 from contextlib import redirect_stdout
 from pathlib import Path
-from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -47,26 +45,7 @@ def test_a_resolved_legacy_key_reports_its_closure_scope(tmp_path):
     assert "scope=closure" in legacy and "widened" not in legacy
 
 
-def test_since_prints_the_groups_each_changed_file_invalidates(tmp_path):
-    repo = make_repo(tmp_path / "repo").resolve()
-    subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
-    subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
-    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "c"], cwd=repo, check=True)
-    (repo / "core/a.mojo").write_text("fn f(): return\n")
-    (repo / "core/unrelated.mojo").write_text("fn u(): return\n")
-
-    def inv(_repo, changed, platforms=("darwin", "linux")):
-        return {f: (["linux/identical/_mojolearn_native", "darwin/identical/_mojolearn_native"]
-                    if f == "core/a.mojo" else []) for f in changed}
-    with mock.patch.object(bc, "invalidations", inv):
-        rc, lines = explain(["--since", "HEAD", str(repo / "bindings/build_fake.sh")],
-                            clean_env(MOJOLEARN_BINCACHE_DIR=str(tmp_path / "c"),
-                                      MOJOLEARN_BINCACHE_OUTPUTS="bindings/mojolearn/identical/_mojolearn_fake.so"))
-    assert rc == 0
-    assert "core/a.mojo invalidates these 2 groups: linux/identical/_mojolearn_native, " \
-           "darwin/identical/_mojolearn_native" in lines
-    assert "core/unrelated.mojo invalidates no merged group" in lines
-
-
+# (test_since_prints_the_groups_each_changed_file_invalidates: `explain --since` and invalidations, the merged groups
+# a changed file invalidated, went with the merged groups, lane old-python-core r4 B 2026-12-08.)
 # (lane old-python-core r3, 2026-12-08: test_invalidations_walk_the_group_closures patched tools/compile_closures.py,
 # the merged binding groups' closure walker, deleted with them; recoverable at 59f6732427.)

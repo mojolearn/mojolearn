@@ -288,19 +288,8 @@ def closure_hash(rows):
     return h.hexdigest()
 
 
-def closure_rows(repo, script):
-    """(rows, scope) of bincache.source_digest for one build script in REPO,
-    with each file's own digest, so a proof can recompute both the digest with
-    and without a generated file."""
-    import bincache
-    info, rels = bincache.source_digest(repo, str(Path(repo) / "bindings" / script), [])
-    rows = []
-    for rel in rels:
-        f = Path(repo) / rel
-        rows.append([rel, bincache.sha256_bytes(bincache.pixi_toml_build_part(f.read_text(errors="replace")).encode())
-                     if rel == "pixi.toml" else bincache.sha256_file(f)])
-    require(closure_hash(rows) == info["digest"], "closure rows do not reproduce bincache's digest for " + script)
-    return rows, info["scope"]
+# (closure_rows, the per-binding build script's v1 closure rows under bindings/<script>, went with the old binding
+# builds, lane old-python-core r4 B, 2026-12-08; recoverable at 216b2387dc. closure_hash and sorted_rels stay.)
 
 
 def sorted_rels(rels):
@@ -403,7 +392,7 @@ def prepare_sources(repo, evidence=None, outputs=None, env=None, runner=None):
             # The archive table's generator downloads pinned UCD files from unicode.org, which refuses or drops some
             # of the many fetches a GitHub build makes at once (every shard and the assemble job): a failed run is
             # retried, its log kept beside the next (lane fb9-arm-builds, 2026-11-17: four builds failed here). The
-            # retry lives here, not in the generator, so the generator's bytes (part of the bindings' identity) stay.
+            # retry lives here, not in the generator, so the generator's bytes (part of the build's identity) stay.
             for attempt in range(GENERATOR_ATTEMPTS):
                 if attempt:
                     shutil.copy2(log, log.with_name(f"{log.name}.attempt{attempt}"))
