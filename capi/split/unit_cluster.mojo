@@ -60,8 +60,11 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         _seam(aa, na, pp, np)
         return
     var family = split_int(pp, np, 0)
-    if graph_route_serves(family):
-        # lane untangle2-meta (O5): Graph, as the stats unit answered it (no kind rule, no route words)
+    if not fam2d_route_serves(family):
+        # lane untangle2-meta (O5; audit 2026-12-09: asked only after the cluster families, so their route questions
+        # pay no added compare): Graph, as the stats unit answered it (no kind rule, no route words)
+        if not graph_route_serves(family):
+            raise split_not_here("cluster", "the " + member_family_name(family) + " member family")
         if operation == SPLIT_OP_REFUSAL:
             split_put_text(split_int(aa, na, 0), graph_route_refusal(family, split_int(pp, np, 2),
                 split_int(pp, np, 3), split_int(pp, np, 4)))
@@ -75,8 +78,6 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         else:
             raise split_not_here("cluster", "operation " + String(operation))
         return
-    if not fam2d_route_serves(family):
-        raise split_not_here("cluster", "the " + member_family_name(family) + " member family")
     if operation == SPLIT_OP_REFUSAL:
         split_put_text(split_int(aa, na, 0), fam2d_route_refusal(family, split_int(pp, np, 1), split_int(pp, np, 2),
             split_int(pp, np, 3), split_int(pp, np, 4)))

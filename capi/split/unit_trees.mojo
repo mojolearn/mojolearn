@@ -59,6 +59,24 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
     """One front call (core/split_unit.mojo SPLIT_OP_SEAM): ints [seam id, words...], addresses as
     core/seam_ids_a.mojo lays them out."""
     var seam = split_int(pp, np, 0)
+    if seam == SEAM_SCHEMA_HOOK:
+        split_hooks_answer(aa, na, pp, np)
+        return
+    if seam == SEAM_DART_SCHEMA_FINISH:
+        var words = MutPointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
+        dart_schema_finish_words(split_int(pp, np, 1), words[])
+        return
+    # the front's archive, admission and host-forest calls (split-seams-b: core/seam_ids_b.mojo)
+    if archive_unit_trees_answer(seam, aa, na, pp, np):
+        return
+    if member_admit_trees_answer(seam, aa, na, pp, np):
+        return
+    if host_forest_admit_answer(seam, aa, na, pp, np):
+        return
+    if front_seam_trees_answer(seam, aa, na, pp, np):  # lane untangle-front: core/seam_schema_finish.mojo (436)
+        return
+    # lane untangle2-meta (audit, 2026-12-09): the per-process asks of seams 540-543 come LAST, so the per-call
+    # admission and archive seams above pay no added compare
     if seam == SEAM_TREES_GLUE:
         # lane untangle2-meta (xtrees/seam_trees_glue.mojo, id 540): the glue's code address, asked once per process
         # and section by the META rows / model-selection store entries (SplitTreesGlue keeps it)
@@ -78,22 +96,6 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
                 split_put_result(result, _code_of(rsf_device_native_v1))
             else:
                 split_put_result(result, _code_of(survx_rsf_release_v1))
-        return
-    if seam == SEAM_SCHEMA_HOOK:
-        split_hooks_answer(aa, na, pp, np)
-        return
-    if seam == SEAM_DART_SCHEMA_FINISH:
-        var words = MutPointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
-        dart_schema_finish_words(split_int(pp, np, 1), words[])
-        return
-    # the front's archive, admission and host-forest calls (split-seams-b: core/seam_ids_b.mojo)
-    if archive_unit_trees_answer(seam, aa, na, pp, np):
-        return
-    if member_admit_trees_answer(seam, aa, na, pp, np):
-        return
-    if host_forest_admit_answer(seam, aa, na, pp, np):
-        return
-    if front_seam_trees_answer(seam, aa, na, pp, np):  # lane untangle-front: core/seam_schema_finish.mojo (436)
         return
     raise split_not_here("trees", "seam " + String(seam))
 
