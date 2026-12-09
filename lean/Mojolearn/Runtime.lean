@@ -622,12 +622,8 @@ def containDict (types : Array String) (keys v : Value) : Value :=
     let vs := items v
     .map ((Array.range (min ks.size vs.size)).map fun j => (ks[j]!, vs[j]!))
 
-/-- A function's answer without its `sizes` outputs (plan `sizes_outputs`: the outputs the core cuts another output by,
-which it leaves out of the RESULT; never offered). -/
-def withoutOutputs (sizes : Array String) (v : Value) : Value :=
-  match v with
-  | .fields fs => .fields (fs.filter fun (k, _) => !sizes.contains k)
-  | other => other
+-- (Deleted, lane thin5-g3: withoutOutputs, a function's answer filtered of its `sizes` outputs: the core leaves them
+-- out of the RESULT itself, core/function_call.mojo `_nest_outputs`.)
 
 /-- A method's answer read from the core a WINDOW at a time (thin-g3; the manifest's "iterated": LeavePOut.split over
 split_window, as Python's generator, C++'s and Rust's `Windows`, Julia's lazy sequence): `for (train, test) in ← m.split

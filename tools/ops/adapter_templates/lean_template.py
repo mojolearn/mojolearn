@@ -1302,10 +1302,9 @@ def function_text(f, slot):
     if f["bool_outputs"]:
         # lane forms-b round 2 (plan "bool_outputs"): scalar I64 flags as Lean's Bool
         call = "(Runtime.boolsOf %s <$> %s)" % (lean_strings(f["bool_outputs"]), call)
-    if f.get("sizes_outputs"):
-        # lane adapters-thin (K3): the core cuts an output by its sizes output and answers it nested (the C file's one
-        # reader); the sizes outputs are not offered
-        call = "(Runtime.withoutOutputs %s <$> %s)" % (lean_strings(f["sizes_outputs"]), call)
+    # (Deleted, lane thin5-g3: the Runtime.withoutOutputs wrap of a function with `sizes_outputs`. The core cuts an
+    # output by its sizes output, answers it nested and leaves the sizes output out of the RESULT itself
+    # (core/function_call.mojo `_nest_outputs`, its `drop` list), so there was nothing left to filter.)
     # (Deleted, lane thin3-g3: the Runtime.textForms wrap of a utf8 / json / bool U8 output; the core answers it as ONE
     # TEXT value or BOOL, thin2-core row 32)
     return [doc(text),

@@ -293,7 +293,8 @@ def test_container_forms():
     assert "(moleculesParts : Array (String × NDArray) := #[])" in text
     assert "++ Runtime.parts moleculesParts" in text
     assert "atom_ptr, atomic_num" in text
-    assert '(Runtime.withoutOutputs #["n_bins"] <$> Runtime.function 0 "prep.bin_edges"' in text
+    # (lane thin5-g3: the core leaves the sizes output out of the RESULT; no filter here)
+    assert 'Runtime.function 0 "prep.bin_edges"' in text and "Runtime.withoutOutputs" not in text
     assert "Runtime.shapeOutputs" not in text
 
 
