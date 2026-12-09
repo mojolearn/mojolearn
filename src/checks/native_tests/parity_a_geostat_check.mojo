@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: Apache-2.0
+# native-check: cpu
+"""`checks/native_tests/parity_a_geostat_check_suite.mojo` as a TestSuite test (the suite's docstring states each row
+and its reference)."""
+from std.testing import TestSuite
+from checks.native_tests.parity_a_geostat_check_suite import check_geostat_refusals
+
+
+def test_geostat_refusals() raises:
+    check_geostat_refusals()
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()
