@@ -133,8 +133,11 @@ if(MOJOLEARN_CPP_TESTS)
     target_link_libraries(mojolearn_cpp_headers_cxx${_std} PRIVATE mojolearn_cpp)
   endforeach()
 
-  if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/conformance_generated.hpp")
-    message(FATAL_ERROR "mojolearn C++: tests/conformance_generated.hpp is not generated yet: run "
+  # lane thin2-g1 (Layer 3): the conformance runner reads the ONE shared case file (src/capi/tests/conformance.cases,
+  # beside mojolearn_core.h: $MOJOLEARN_CASES names another copy) through src/capi/tests/conformance_reader.h; the
+  # template writes only the runner's registry (tests/registry_generated.hpp: what the generated classes are)
+  if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/registry_generated.hpp")
+    message(FATAL_ERROR "mojolearn C++: tests/registry_generated.hpp is not generated yet: run "
                         "python3 tools/ops/gen_adapters.py --lang cpp from the repository")
   endif()
   foreach(_test runtime conformance)
@@ -145,6 +148,8 @@ if(MOJOLEARN_CPP_TESTS)
     target_include_directories(mojolearn_cpp_${_test} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/tests")
     target_link_libraries(mojolearn_cpp_${_test} PRIVATE mojolearn_cpp)
   endforeach()
+  target_compile_definitions(mojolearn_cpp_conformance PRIVATE
+                             MOJOLEARN_CASES_FILE="${MOJOLEARN_CAPI_DIR}/tests/conformance.cases")
 
   # PARALLEL PLAN (AGENTS.md, 2026-11-07): the conformance cases run as one process per shard, as many shards as the
   # host has cores (`ctest -j <cores>`); processes, not threads, because a family without MOJOLEARN_GIL_FREE runs one

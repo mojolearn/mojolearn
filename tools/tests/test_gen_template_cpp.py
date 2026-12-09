@@ -267,18 +267,21 @@ def test_round2_python_only_containers_keep_the_read():
     assert cpp.attribute_form(cpp.plan.attribute_plan(a))[0] == "matrix"
 
 
-def test_conformance_never_raises_on_new_case_keys():
-    e = estimator([fit()])
-    conf = {"schema_hash": 7, "fixtures": {"shared": {"rows": 2, "cols": 1, "x": [0.0, 1.0], "y": [0.0, 1.0]},
-                                           "records": {"x": "not numbers"}},
-            "estimators": [{"name": "Toy", "unknown_keyword": "bogus", "fit_form": 3},
-                           {"name": "Toy", "unknown_keyword": "bogus", "fit_keywords": [{"param": "a"}]},
-                           {"name": "Toy", "fixture": "records"}]}
-    fc = {"functions": [{"function": "nowhere.f", "cases": [{"arrays": [{"key": "a", "dtype": "C64", "rows": 1,
-                                                                         "data": [1, 2]}]}]}]}
-    text = cpp.conformance_hpp(conf, manifest([e]), fc)
-    assert "LEFT: fixture records" in text
-    assert "y_column" in text and "fit_keywords" in text
+def test_layer3_no_case_data_is_generated_only_the_registry():
+    # lane thin2-g1 (adapters-dedup-PLAN.md Layer 3): cpp/tests/conformance.cpp reads src/capi/tests/conformance.cases;
+    # the template writes no case data, only the runner's registry (classes with a fit, method words, functions, the
+    # list-form calls), test-only
+    m = method("predict_proba", op="PREDICT_PROBA", split_by_attribute="n_classes_per_output_")
+    text = cpp.registry_hpp(manifest([estimator([fit(), m])]))
+    assert "OUT_CONFORMANCE" not in dir(cpp) and not hasattr(cpp, "conformance_hpp")
+    assert cpp.OUT_REGISTRY == "cpp/tests/registry_generated.hpp"
+    assert '"Toy"' in text and "struct MethodRow {" in text and 'MethodRow{"Toy", "fit", mojolearn::detail::Method{' in text
+    assert "namespace registry {" in text and "namespace mojolearn" not in text  # the public API is unchanged
+    assert "fixture" not in text and "Case{" not in text  # no case data
+    if "SplitCall{\"Toy\"" in text:  # (a list-form method of X alone: cpp_split_offered)
+        assert 'SplitCall{"Toy", "predict_proba",' in text
+        assert "mojolearn::Toy m(mojolearn::detail::made_by_name(\"Toy\", params));" in text
+        assert "m.predict_proba_outputs(X);" in text
 
 
 # ---- lane adapter-names: the one name rule (names.ident("cpp", ...)) and the generator check ------------------------
