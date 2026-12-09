@@ -46,7 +46,7 @@ property by construction, which is why the construction was chosen.
 from max.gpu.host import DeviceBuffer, DeviceContext
 from std.memory import bitcast
 
-from core.gemm import (
+from gemm.gemm import (
     PINNED_GEMM_TPB,
     gemm_nt,
     gemm_tn,

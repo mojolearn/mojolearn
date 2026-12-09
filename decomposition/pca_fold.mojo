@@ -32,7 +32,7 @@ from decomposition.estimator import (
     pca_fit_cov_device_x, pca_fit_full_device_x, tsvd_fit_device, _tsvd_explained_tail, pca_whiten_transform_x,
     inverse_transform_scores_dev, pca_whiten_inverse_transform_scores,
 )
-from core.gemm import gemm_nt
+from gemm.gemm import gemm_nt
 from decomposition.impl.pca_owner import pca_keep_finish, pca_project_x
 
 

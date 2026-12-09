@@ -131,7 +131,7 @@ from std.atomic import Atomic
 from max.gpu import block_idx as _ols_bidx, block_dim as _ols_bdim, thread_idx as _ols_tidx
 
 from cluster.checks.reduce_by_key import copy_f32_kernel
-from core.gemm import gemm_nt, gemm_tn, gemv_n
+from gemm.gemm import gemm_nt, gemm_tn, gemv_n
 from core.xtdz_coalesced import xty_launch
 from core.column_stats import (
     STATS_TPB,

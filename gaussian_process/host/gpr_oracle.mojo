@@ -100,7 +100,7 @@ from cholesky.host.chol_oracle import (
     chol_host_trsm_lower,
 )
 from gemm.host.identical_gemm import OP_TN, gemm_oracle
-from core.host_gemm_simd import host_gemm_identical
+from gemm.host_gemm_simd import host_gemm_identical
 
 #: THE NEGATIVE CONTROL. See this file's header.
 comptime GPR_ORACLE_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
