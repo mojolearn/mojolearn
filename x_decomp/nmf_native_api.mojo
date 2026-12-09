@@ -4,7 +4,7 @@ from x_decomp.nmf import NmfArgs
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
-from x_decomp.nmf_words import NMF_NATIVE_COUNT  # moved (untangle-classical): a leaf the decomposition rows read
+from x_decomp.nmf_native_words import NMF_NATIVE_COUNT  # moved (untangle-classical): a leaf the decomposition rows read
 
 comptime NMF_NATIVE_ABI = "mojolearn.nmf.native.v1"
 comptime NMF_MODE = 0
