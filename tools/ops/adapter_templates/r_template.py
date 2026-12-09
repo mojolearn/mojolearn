@@ -340,20 +340,12 @@ def constructor(e):
     if named or (e.get("construct_with") and arrays_param) or (data_name and data_name != "data"):
         return rich_constructor(e, named, arrays_param, data_name)
     name = r_name(e["name"])
-    out = ["#' %s" % doc_line(e["doc"]), "#'"]
-    for p in e["params"]:
-        out.append("#' @param %s %s (%s)" % (p["name"], param_doc(e, p), default_doc(p)))
-    if estimator_dots(e):
-        out.append("#' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only"
-                   " ones%s); a misspelled name is refused by the core in Python's words." % (
-                       ", and its other keyword names" if e.get("kwargs") else ""))
+    # lane thin4-g2 (docs once): the constructor's documentation is its man page alone (man/<name>.Rd, `man_pages`:
+    # the same title, parameters and defaults from the manifest). (Deleted: the roxygen copy of it here, which nothing
+    # renders: the package's pages are generated, not roxygenised.)
+    out = ["# %s: %s (man/%s.Rd)" % (name, doc_line(e["doc"]), name)]
     data = e.get("construct_input") == "data"
-    if data:
-        out.append("#' @param data the data the model is made from (Python's constructor takes it and decomposes at"
-                   " once): a matrix, or a vector for one signal (one row).")
     out += split_details(e)  # (lane adapter-split-key: the SPLIT rule's words, plan.split_doc)
-    out.append("#' @return %s" % ("the model, made from `data` (no fit() to call)." if data else
-                                  "an unfitted model; `fit()` returns the fitted one."))
     out.append("%s <- function(%s) {" % (name, constructor_formals(e)))
     extra = ""
     if estimator_dots(e):
@@ -403,15 +395,9 @@ def rich_constructor(e, named, arrays_param, data_name):
     ("construct_input": BatchFeed's batches: `.ml_construct_input`)."""
     name = constructor_name(e)
     params = [p for p in e["params"] if arrays_param is None or p["name"] != arrays_param["name"]]
-    out = ["#' %s" % doc_line(e["doc"]), "#'"]
-    if data_name and data_name != "data":
-        out.append("#' @param %s the data the object is made from (Python's constructor takes it first)." % data_name)
-    for p in e["params"]:
-        out.append("#' @param %s %s (%s)" % (p["name"], param_doc(e, p), default_doc(p)))
-    if estimator_dots(e):
-        out.append("#' @param ... nothing positional: the parameters after it are given by name.")
+    # lane thin4-g2 (docs once): the documentation is the man page alone (man/<name>.Rd); the roxygen copy is deleted
+    out = ["# %s: %s (man/%s.Rd)" % (name, doc_line(e["doc"]), name)]
     out += split_details(e)  # (lane adapter-split-key: the SPLIT rule's words, plan.split_doc)
-    out.append("#' @return the object%s." % (" (a %s)" % named[0] if named else ""))
     out.append("%s <- function(%s) {" % (name, constructor_formals(e)))
     if named:
         # (adapters-cost round 2: only the values the caller gave, `given_list`; the core's defaults hold)
