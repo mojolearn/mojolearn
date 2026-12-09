@@ -7,7 +7,7 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from core.hostptr import f32_ptr as _f32_ptr, f64_ptr as _f64_ptr, i32_ptr as _i32_ptr, read_f32, read_i32
 from core.identity_trace import IdentityTrace
-from core.device_query_x import QueryFold
+from model_selection.device_query_x import QueryFold
 from svm.impl.svm_parameter import KernelParams
 from kernel_methods.estimator import (KernelRidgeModel, NystroemModel, RBFSamplerModel,
     KRR_IDN_PTR_IN, NYS_IDN_FIT_PTR_IN, KM_FAST_PTR_IN,

@@ -23,7 +23,7 @@ splits independent column blocks across devices.
 """
 from std.memory import unsafe_memcpy, bitcast
 from core.entry_table import EntryRef, entry_ref_call
-from preprocessing.scaler_native_api import (
+from core.scaler_native_api import (
     ScalerFitRequest, ScalerTransformRequest, MinMaxFitRequest, MinMaxTransformRequest,
     SCALER_OP_FIT, SCALER_OP_TRANSFORM, SCALER_OP_MINMAX_FIT, SCALER_OP_MINMAX_TRANSFORM,
     SCALER_OP_STANDARD_FIT_TRANSFORM, SCALER_OP_MINMAX_FIT_TRANSFORM,

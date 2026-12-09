@@ -13,7 +13,7 @@ from svm.native_auxiliary_dispatch import svc_native_auxiliary
 from svm.native_svr_dispatch import native_svr_fit, native_svr_predict
 from svm.estimator import svc_fit_host_borrowed, svc_predict_host
 from core.shared_slot import SharedSlot
-from core.device_query_x import QueryFold
+from model_selection.device_query_x import QueryFold
 
 
 def svc_binary_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:

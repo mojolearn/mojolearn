@@ -8,7 +8,7 @@ before, and packs the result. Typed Mojo only, no Python import
 (tools/python_free_dirs.sh). Moved word for word: same copies, same calls,
 same order, so the bits are unchanged. The other doors' typed bodies live in
 kernel_methods/km_binding_impl.mojo."""
-from core.device_query_x import QueryFold
+from model_selection.device_query_x import QueryFold
 from core.hostptr import read_f32
 from core.identity_trace import IdentityTrace
 from kernel_methods.estimator import (

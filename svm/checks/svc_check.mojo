@@ -112,7 +112,7 @@ from svm.impl.svc_impl import (
     unique_labels_sorted,
 )
 from svm.impl.svr_impl import svr_fit_borrowed, svr_predict
-from core.device_query_x import QueryFold
+from model_selection.device_query_x import QueryFold
 from svm.impl.svm_parameter import (
     EPSILON_SVR,
     KERNEL_LINEAR,

@@ -129,7 +129,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from std.math import sqrt
 from core.admitted_finite_status import enqueue_finite_word
 from core.device_zero import enqueue_fill
-from core.device_query_x import QueryFold
+from model_selection.device_query_x import QueryFold
 from model_selection.msel_device_x import msel_device_x_f32
 from neighbors.zero_row_device import device_first_zero_row, device_first_negative_word
 

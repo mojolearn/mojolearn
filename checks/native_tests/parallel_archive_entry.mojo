@@ -27,7 +27,7 @@ from core.archive_entry_table import (
 from core.entry_table import EntryRef, entry_ref_same
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_report
-from parallel.parallel_entry_table import (
+from core.parallel_entry_table import (
     PARALLEL_TABLE_BASE, PARALLEL_TABLE_IVF, PB_OPERATION_COUNT, PB_TOPK_MERGE_F32, ParallelEntryKey, parallel_ref, parallel_fold_pair_f32, parallel_ivf_finalize,
     parallel_ivf_merge_shards, parallel_ivf_shard_plan, parallel_rebase_offsets_i32, parallel_table_entry,
     parallel_topk_merge_f32,

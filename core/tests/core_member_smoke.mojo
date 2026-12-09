@@ -34,7 +34,7 @@ from core.member_abi import (
     MEMBER_OP_EXPORT, MEMBER_BLOCK_FAMILY,
 )
 from preprocessing.scaler_member import scaler_member_v2
-from preprocessing.scaler_native_api import scaler_native_v1, SCALER_OP_COUNT
+from core.scaler_native_api import scaler_native_v1, SCALER_OP_COUNT
 from preprocessing.scaler_native_host import ScalerHostKernels
 from x_prep.transport_host import x_prep_transport_host_v1
 from core.transport_abi import XP_OP_COUNT

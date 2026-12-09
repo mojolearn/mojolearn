@@ -14,7 +14,7 @@ from checks.vendor import COMPILED_VENDOR
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.neural_context import process_ctx
-from parallel.parallel_entry_table import (
+from core.parallel_entry_table import (
     PARALLEL_TABLE_BASE, PB_ORDERED_FOLD_F32, PB_REBASE_OFFSETS, ParallelEntryKey, parallel_check_spans,
     parallel_entry_vendor, parallel_table_publish,
 )

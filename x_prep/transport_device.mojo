@@ -10,12 +10,12 @@ from checks.vendor import COMPILED_VENDOR
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
-from x_prep.prep_entry_table import PrepEntryKey, prep_table_publish, PREP_TABLE_X_PREP
+from core.prep_entry_table import PrepEntryKey, prep_table_publish, PREP_TABLE_X_PREP
 from core.shared_slot import SharedSlot
 from naive_bayes.naive_bayes_member import naive_bayes_member_publish
 from naive_bayes.discriminant_member import discriminant_member_publish
 from x_prep.device import run_program_device, run_program_device_ranges
-from core.store_transport_device import store_transport_op
+from x_prep.store_transport_device import store_transport_op  # lane untangle-front: git mv out of core/
 from core.transport_abi import (
     XP_TRANSPORT_ABI, XP_OP_COUNT, XP_RUN, XP_RUN_SCRATCH, XP_RUN_OUT, XP_RUN_RANGES, XP_MAXABS_FIT_DIRECT,
     xp_validate_call, xp_vendor_word,

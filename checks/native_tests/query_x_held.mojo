@@ -23,7 +23,7 @@ from std.math import nan
 from std.memory import bitcast, UnsafePointer
 from checks.kernel_matrix import TARGET_COLUMN, COLUMN_CPU
 from max.gpu.host import DeviceBuffer, DeviceContext
-from core.device_query_x import DeviceQueryX, QueryFold, resident_query_x, resident_query_x_done
+from model_selection.device_query_x import DeviceQueryX, QueryFold, resident_query_x, resident_query_x_done
 from core.query_x_held import QueryXBuffers
 from core.fitted_resident_store import (
     FittedResidentStore,

@@ -109,7 +109,7 @@ from preprocessing.scaler_lifecycle_run import (
     ScalerSeenView, scaler_standard_partial_fit_run, SCALER_SEEN_SOURCE_SCALAR, SCALER_SEEN_SOURCE_I64,
     SCALER_SEEN_SOURCE_F32,
 )
-from preprocessing.scaler_native_api import SCALER_OP_FIT_SLOT, SCALER_OP_TRANSFORM_SLOT
+from core.scaler_native_api import SCALER_OP_FIT_SLOT, SCALER_OP_TRANSFORM_SLOT
 from core.seq_member_rows import (
     SeqRows, SEQ_ROUTE_STORE, seq_rows_route, member_rows_open, seq_rows_close, seq_rows_count, seq_rows_host,
     seq_rows_target,

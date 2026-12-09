@@ -56,7 +56,7 @@ from core.identity_trace import IdentityTrace
 from svm.checks.device_select import upload_f32
 from svm.impl.smosolver import SmoSolver, SmoTrace
 from svm.impl.svc_impl import svc_predict, svm_fit_device_x
-from core.device_query_x import QueryFold
+from model_selection.device_query_x import QueryFold
 from svm.impl.svm_parameter import (
     EPSILON_SVR,
     KernelParams,
