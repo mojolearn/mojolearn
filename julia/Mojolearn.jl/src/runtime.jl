@@ -179,6 +179,7 @@ const _fp_function_find = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_function_describe = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_function_output = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_function_outputs = Ref{Ptr{Cvoid}}(C_NULL)
+const _fp_function_output_dtypes = Ref{Ptr{Cvoid}}(C_NULL)  # thin3-g2 (thin2-core row 18): the dtype an output follows
 const _fp_function_call = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_result_get = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_result_shape = Ref{Ptr{Cvoid}}(C_NULL)
@@ -243,6 +244,7 @@ const _ENTRIES = (
     :mojolearn_function_describe => _fp_function_describe,
     :mojolearn_function_output => _fp_function_output,
     :mojolearn_function_outputs => _fp_function_outputs,
+    :mojolearn_function_output_dtypes => _fp_function_output_dtypes,
     :mojolearn_function_call => _fp_function_call,
     :mojolearn_result_get => _fp_result_get,
     :mojolearn_result_shape => _fp_result_shape,
@@ -1752,7 +1754,7 @@ struct _Rich
     order::Vector{String}
     arrays::Vector{Tuple{String,Vector{String},Bool,Bool}}
     arrays_named::Bool
-    outputs::Vector{Tuple{String,Symbol,String,String,Bool}}
+    outputs::Vector{Tuple{String,Symbol,String,Bool}}  # (name, kind, class, when; thin3-g2: no text form, the core's)
     x_dtype::Symbol
     ragged::Bool
     aliases::Dict{String,String}
@@ -1936,7 +1938,7 @@ function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.
     notes === nothing || isempty(notes) || _emit_notices(notes)
     noticed[] && _warn_notices(m)
     names, vals = Symbol[], Any[]
-    for (i, (name, kind, cls, text, when)) in enumerate(r.outputs)
+    for (i, (name, kind, cls, when)) in enumerate(r.outputs)
         kind in (:self, :none) && continue
         val = if kind === :tensor
             when && words[2i-1] == 0 ? nothing : MojolearnTensor(m, words[2i-1])
@@ -1953,8 +1955,8 @@ function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.
         elseif kind === :scalar
             value[]
         else
-            f = get(fields, name, nothing)
-            isempty(text) ? f : _text_value(f, text)
+            # (a text output is the core's TEXT / BOOL answer already: thin2-core row 32)
+            get(fields, name, nothing)
         end
         val === nothing && when && continue
         push!(names, Symbol(name))
@@ -3188,8 +3190,7 @@ mutable struct _Function
     positions::Vector{String}
     position_params::Vector{String}
     dst_of::Dict{String,String}
-    # adapters3 (wire6 W6-6): output name => the input whose float64 dtype it is allocated in (matmul's product)
-    follows::Dict{String,String}
+    # (thin3-g2: `follows`, the input an output's float64 dtype followed, is gone: mojolearn_function_output_dtypes)
     # adapters4 (genfix4 G4-1): the outputs that are one RESULT field per key (read_h5ad's elements): a Dict of them
     by_key::Vector{String}
     # ABI 15 (lane adapters-thin, K3; plan output "nested"): the outputs the core answers NESTED in the RESULT (a
@@ -3203,18 +3204,23 @@ mutable struct _Function
     # lane wiring-core (parity-main G18 W4): output => (the member family of the state handle it answers, the param
     # whose given model it may be: "" none): check_cv's cv, get_scorer's scorer
     handles::Dict{String,Tuple{Int64,String}}
-    # lane wiring-core (G09 W4): output of state handles => its families output (cross_validate's estimator)
-    families::Dict{String,String}
+    # thin3-g2 (thin2-core rows 16-17, plan `state_rows_outputs`): the outputs of NEW state handles the core answers as
+    # int64 (family, handle) rows, n x 2 (cross_validate's estimator); their families output is not in the RESULT
+    state_rows::Vector{String}
+    # thin3-g2 (thin2-core row 32): the text outputs ("utf8" / "json" / "json_tuple": one TEXT value, a String; "bool":
+    # MOJOLEARN_DTYPE_BOOL), kept in the RESULT (no dst) so the core answers them in that form
+    texts::Vector{String}
 end
 _Function(path, types; lists = String[], named = String[], positions = String[], position_params = String[],
-          dst_of = Dict{String,String}(), follows = Dict{String,String}(), by_key = String[],
+          dst_of = Dict{String,String}(), by_key = String[],
           nested = String[], sizes = String[], bools = String[],
-          handles = Dict{String,Tuple{Int64,String}}(), families = Dict{String,String}()) =
+          handles = Dict{String,Tuple{Int64,String}}(), state_rows = String[], texts = String[]) =
     _Function(path, types, -1, String[], Int64[], false, "mojolearn: the package is not loaded",
               String[x for x in lists], String[x for x in named], String[x for x in positions],
-              String[x for x in position_params], Dict{String,String}(dst_of), Dict{String,String}(follows),
+              String[x for x in position_params], Dict{String,String}(dst_of),
               String[x for x in by_key], String[x for x in nested], String[x for x in sizes],
-              String[x for x in bools], Dict{String,Tuple{Int64,String}}(handles), Dict{String,String}(families))
+              String[x for x in bools], Dict{String,Tuple{Int64,String}}(handles), String[x for x in state_rows],
+              String[x for x in texts])
 
 # lane wiring-core (parity-main G18 W4): a handle a function answers as the caller's own model when it is the one given
 # as that param, `nothing` for 0, else a NEW model of the class the core names (the caller owns it)
@@ -3227,40 +3233,40 @@ function _answered_model(f::_Function, name::String, v, values::NamedTuple)
     return _model(Estimator{Symbol(_state_class_name(h))}, h, fam, Pair{Symbol,Any}[])
 end
 
-# A function's outputs as the caller sees them: an output of state handles with its families output made models (K8:
-# state_family, kept), the families outputs and the core's sizes outputs (lane adapters-thin K3) left out; layout only
+# A function's outputs as the caller sees them: an output of NEW state handles answered as (family, handle) rows made
+# models (thin2-core rows 16-17), the core's sizes outputs (lane adapters-thin K3) left out; layout only
 function _shown_outputs(f::_Function, names::Vector{String}, outputs::Vector)
-    isempty(f.sizes) && isempty(f.families) && return names, outputs
+    isempty(f.sizes) && isempty(f.state_rows) && return names, outputs
     cut = Set{String}(f.sizes)
-    for (name, fam) in f.families
-        # lane wiring-core: an output of NEW state handles the caller owns, with its families output (cross_validate's
-        # estimator): each a model of the class the core names (0, a failed fit: nothing); the families leave
+    for name in f.state_rows
+        # an output of NEW state handles the caller owns (cross_validate's estimator): row k is (family, handle), each
+        # a model of the class the core names (handle 0, a failed fit: nothing). (thin3-g2: the families output and its
+        # pairing with the handles are gone: the core answers the rows)
         i = findfirst(==(name), names)
-        j = findfirst(==(fam), names)
-        (i === nothing || j === nothing) && continue
-        push!(cut, fam)
-        (outputs[i] === nothing || outputs[j] === nothing) && continue
-        outputs[i] = Any[h == 0 ? nothing : _model(Estimator{Symbol(_state_class_name(Int64(h)))}, Int64(h), Int64(fa),
-                                                    Pair{Symbol,Any}[])
-                         for (h, fa) in zip(vec(outputs[i]), vec(outputs[j]))]
+        (i === nothing || outputs[i] === nothing) && continue
+        rows = outputs[i]
+        rows isa AbstractMatrix || (rows = reshape(vec(rows), 2, :)')   # (a 1 x 2 read as a vector: one row)
+        outputs[i] = Any[rows[k, 2] == 0 ? nothing :
+                         _model(Estimator{Symbol(_state_class_name(Int64(rows[k, 2])))}, Int64(rows[k, 2]),
+                                Int64(rows[k, 1]), Pair{Symbol,Any}[])
+                         for k in axes(rows, 1)]
     end
     keep = [k for k in eachindex(names) if !(names[k] in cut)]
     return names[keep], outputs[keep]
 end
 
-# lane wire-gen (G2): a function's outputs finished as the manifest says: its text outputs decoded (`_text_value`), its
-# "state" outputs (two int64 words: family, handle) the models of their class, and its result class's "parts"
-# (Python's nested result object: QPResult.info) a NamedTuple of their fields under the part's name.
-function _function_finish(out; texts = Dict{String,String}(), states = Dict{String,String}(),
-                          parts = Pair{String,Vector{Pair{String,String}}}[])
+# lane wire-gen (G2): a function's outputs finished as the manifest says: its "state" outputs (two int64 words: family,
+# handle) the models of their class, and its result class's "parts" (Python's nested result object: QPResult.info) a
+# NamedTuple of their fields under the part's name. (thin3-g2, thin2-core row 32: its text outputs are no longer decoded
+# here: the core answers them as one TEXT value, a String, or as BOOL, a BitArray: `_Function`'s `texts`)
+function _function_finish(out; states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
     names = out isa NamedTuple ? collect(String.(keys(out))) : String[]
     vals = out isa NamedTuple ? Any[v for v in values(out)] : Any[out]
     single = !(out isa NamedTuple)
     if single
-        names = [isempty(states) ? (isempty(texts) ? "" : first(keys(texts))) : first(keys(states))]
+        names = [isempty(states) ? "" : first(keys(states))]
     end
     for (i, n) in enumerate(names)
-        haskey(texts, n) && (vals[i] = _text_value(vals[i], texts[n]))
         if haskey(states, n) && vals[i] isa AbstractVector{<:Real} && length(vals[i]) == 2 && vals[i][2] != 0
             vals[i] = _model(Estimator{Symbol(states[n])}, Int64(vals[i][2]), Int64(vals[i][1]), Pair{Symbol,Any}[])
         end
@@ -3504,6 +3510,12 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
                            f.id, n, keys, kinds, numbers, integers, texts, tuples, handles, length(akeys), kp, aranks,
                            sp, sranks, sshapes, sdtypes)
                 _check("function_outputs", rc)
+                # thin3-g2 (thin2-core row 18): an output whose dtype follows an input array (matmul's product of a
+                # float64 `a`) is set by the core from the arrays' dtype words; one call, at once for a function without
+                # one. (Deleted: the generated `follows` and its float64 rule here.)
+                _check("function_output_dtypes", ccall(_fp_function_output_dtypes[], Int64,
+                                                       (Int64, Int64, Ptr{Ptr{UInt8}}, Ptr{Int64}, Int64, Ptr{Int64}),
+                                                       f.id, length(akeys), kp, adtypes, no, sdtypes))
                 # an ARRAY output of rank 0 .. 8 whose size is known now: written by the core into its Julia array
                 for k in 1:no
                     s = view(sshapes, (k - 1) * _RANK_MAX + 1:k * _RANK_MAX)
@@ -3512,13 +3524,7 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
                     # (lane adapters-thin K3: a nested output and a sizes output are RESULT fields: no dst)
                     if f.out_kinds[k] == _OUTPUT_KIND_ARRAY && sranks[k] >= 0 && sdtypes[k] in _IO_DTYPES &&
                        all(>=(0), s[1:sranks[k]]) && !(f.out_names[k] in f.by_key) &&
-                       !(f.out_names[k] in f.nested) && !(f.out_names[k] in f.sizes)
-                        follow = get(f.follows, f.out_names[k], nothing)
-                        if follow !== nothing
-                            # adapters3 (wire6 W6-6): matmul's product in a's dtype when a is float64
-                            j = findfirst(==(follow), akeys)
-                            j !== nothing && (adtypes[j] & 255) == _DTYPE_F64 && (sdtypes[k] = _DTYPE_F64)
-                        end
+                       !(f.out_names[k] in f.nested) && !(f.out_names[k] in f.sizes) && !(f.out_names[k] in f.texts)
                         given = get(given_dst, f.out_names[k], nothing)
                         dsts[k], ddtypes[k] = given === nothing ? _function_dst(sdtypes[k], sranks[k], s) :
                                               _out_dst(given, sdtypes[k], sranks[k], s, f.out_names[k])
@@ -3786,12 +3792,17 @@ function _result_field(result::Int64, name::String)
     end
     # (lane W2-GEN feature 10: a C64 / C128 / U8 / U32 / I8 field in its own Julia type; DATETIME_NS as Int64 ns)
     dtype[] == _DTYPE_NONE && return nothing
-    code = dtype[] in _IO_DTYPES || dtype[] == _DTYPE_DATETIME_NS ? dtype[] : _DTYPE_F64
+    # thin3-g2 (thin2-core rows 29, 32): a BOOL field (a "bool" text output, a logical column) is Julia's Bool: its
+    # bytes read as stored, then a BitArray (rank 0 a Bool), as `_text_value` made a "bool" output before
+    is_bool = dtype[] == _DTYPE_BOOL
+    code = is_bool ? _DTYPE_U8 : dtype[] in _IO_DTYPES || dtype[] == _DTYPE_DATETIME_NS ? dtype[] : _DTYPE_F64
     r = rank[]
     # (parity-api: *cols MOJOLEARN_COLS_ZERO_WIDTH is a matrix of rows x 0, nothing to copy; cols 0 stays a vector)
     width = cols[] == _COLS_ZERO_WIDTH ? Int64(0) : max(cols[], 1)
     extents = r == 0 ? Int64[] : r <= 2 ? (r == 1 ? Int64[rows[]] : Int64[rows[], width]) : shape[1:r]
     A, dst_dtype = _function_dst(code, r, extents)
+    # (a BOOL field asked as stored, BOOL, with the layout word the UInt8 array takes: its bytes, no conversion)
+    is_bool && (dst_dtype = _DTYPE_BOOL | (dst_dtype & ~Int64(255)))
     if length(A) > 0
         GC.@preserve A _check("result_get", ccall(_fp_result_get[], Int64,
                                                   (Int64, Cstring, Ptr{Cvoid}, Int64, Int64, Ptr{Int64}, Ptr{Int64},
@@ -3799,5 +3810,5 @@ function _result_field(result::Int64, name::String)
                                                   result, name, pointer(A), length(A) * sizeof(eltype(A)), dst_dtype,
                                                   rows, cols, dtype))
     end
-    return _function_value(A, r)
+    return is_bool ? _function_value(A, r) .!= 0x00 : _function_value(A, r)
 end

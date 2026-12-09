@@ -311,9 +311,9 @@ def test_positions_outputs_expected_with_the_index_base():
     # 0-based values; Julia's runner adds the base to an output its function slot marks positions. The slot carries
     # the marks the plan gives, and the runner reads them from the slot and adds 1 to those outputs only.)
     f = {"path": "f", "structured_params": [], "list_arrays": [], "named_list_arrays": [],
-         "position_outputs": sorted(marks["f"]), "position_params": [], "dst_pairs": [], "follows": [],
+         "position_outputs": sorted(marks["f"]), "position_params": [], "dst_pairs": [],
          "by_key_outputs": [], "outputs": [{"name": "members", "nested": False}], "sizes_outputs": [],
-         "bool_outputs": []}
+         "bool_outputs": [], "state_rows_outputs": [], "text_outputs": []}
     assert 'positions = String["members"]' in julia_template.function_slot(f)
     runner = (ROOT / "julia" / "Mojolearn.jl" / "test" / "runtests.jl").read_text(encoding="utf-8")
     assert 'Mojolearn._FUNCTIONS[slot_i].positions' in runner
