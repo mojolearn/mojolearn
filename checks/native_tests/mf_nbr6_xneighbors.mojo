@@ -46,7 +46,7 @@ from core.xneighbors_member import (
     KP_BLOCK_TOTAL, KP_BLOCK_GAMMA, SV_BLOCK_Z, SV_BLOCK_ALPHA, SV_BLOCK_C, SV_BLOCK_SCALARS,
 )
 from core.kpca_native_plan import KPCA_PRECOMPUTED
-from core.neighbors_native_driver import XnDriver
+from neighbors.neighbors_native_driver import XnDriver
 from core.ocsvm_resident_api import OcResidentDriver
 from svm.svc_ocsvm_native_run import (
     OC_SOLVE_GRAM, OC_QUERY_GRAM_PRECOMPUTED, OcFitRequest, OcQueryRequest, oc_fit_run, oc_decision_run,

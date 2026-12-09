@@ -25,7 +25,7 @@ from svm.kernel_svm_member import kernel_svm_member_v2
 from core.kmeans_member import kmeans_member_v2
 from glm.linear_member import linear_member_v2
 from glm.logistic_member import logistic_member_v2
-from core.neighbors_member import neighbors_member_v2
+from neighbors.neighbors_member import neighbors_member_v2
 from core.scaler_member import scaler_member_v2
 from xtrees.tree_member import tree_member_v2
 from core.xlinear_member import xlinear_member_v2

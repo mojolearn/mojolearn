@@ -11,8 +11,8 @@ from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, r
 from std.sys.compile import is_defined
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
-from core.neighbors_native_driver import XnDriver
-from core.lof_plan import LofPlan, LofLabelsPlan, lof_offset, lof_f32_address
+from neighbors.neighbors_native_driver import XnDriver
+from neighbors.lof_plan import LofPlan, LofLabelsPlan, lof_offset, lof_f32_address
 from checks.native_tests.pca_native_helpers import unchanged
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from x_neighbors.native_descriptor_host import xn_native_v1

@@ -7,7 +7,7 @@ existing compaction, Gram, resident, fused and unfused routes.
 """
 from std.memory import unsafe_memcpy
 from core.native_array_layout import NativeArrayLayout
-from core.neighbors_native_driver import XnDriver
+from neighbors.neighbors_native_driver import XnDriver
 from core.admitted_weights import admitted_fill
 from core.ocsvm_resident_api import OcResidentDriver, OcResidentRequest
 

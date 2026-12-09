@@ -105,7 +105,7 @@ from core.agglo_native_state import AGGLO_PAIRWISE_MAX_ROWS, AggloOptions, agglo
 from core.cluster_member_words import (
     member_words_f32_slots, member_words_byte_slots, member_words_take_f32, member_words_take_text,
 )
-from core.neighbors_native_driver import XnDriver
+from neighbors.neighbors_native_driver import XnDriver
 from core.dbscan_native_api import DBSCANNativeDriver, DBSCAN_CAP_RESIDENT
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_HOME_DEVICE,

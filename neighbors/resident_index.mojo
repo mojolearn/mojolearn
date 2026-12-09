@@ -57,7 +57,7 @@ from core.ctx_key import ctx_cache_key
 from core.msel_device_x import msel_fold_entry_context, msel_device_x_f32
 from core.device_zero import enqueue_fill
 from neighbors.zero_row_device import device_first_zero_row, device_first_negative_word
-from core.neighbors_entry_table import NB_FOLD_TEST_NONE, NB_FOLD_TEST_COSINE, NB_FOLD_TEST_JS
+from neighbors.neighbors_entry_table import NB_FOLD_TEST_NONE, NB_FOLD_TEST_COSINE, NB_FOLD_TEST_JS
 from checks.numerics import GLOBAL_NUMERIC_MODE as _DEVCTX_MODE, NUMERIC_IDENTICAL as _DEVCTX_IDENTICAL
 
 #: This binding's ONE process-lifetime DeviceContext (core/neural_context.mojo,

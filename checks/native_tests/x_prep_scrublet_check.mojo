@@ -18,7 +18,7 @@ from core.epoch_schedule import splitmix64
 from x_decomp.decomp_entry_table_pca import (
     PCA_OP_FIT_OWNED, PCA_OP_FIT_DEVICE_X, PCA_OPERATION_COUNT, pca_ops_check_spans, pca_device_x_check_spans,
 )
-from core.neighbors_entry_table import (
+from neighbors.neighbors_entry_table import (
     NB_OP_SEARCH, NB_OP_INDEX_PREPARE_FOLD, NB_OP_SEARCH_DEVICE, NB_OPERATION_COUNT, nb_ops_check_spans,
 )
 from core.native_descriptor_abi import NativeDescriptorCall

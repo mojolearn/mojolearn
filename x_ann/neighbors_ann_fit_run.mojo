@@ -14,7 +14,7 @@ the call. The address and word lists of one call are the export's lists,
 word for word (a handful of words per fit; nothing per query).
 """
 from core.native_descriptor_abi import NativeDescriptorCall
-from core.neighbors_entry_table import NeighborsEntryKey
+from neighbors.neighbors_entry_table import NeighborsEntryKey
 from core.neighbors_entry_table_ann import (
     ANN_OP_IVF_PQ_BUILD, ANN_OP_IVF_PQ_BUILD_RESIDENT, ANN_OP_IVF_SQ_BUILD, ANN_OP_IVF_RABITQ_BUILD,
     ANN_OP_CAGRA_BUILD, ann_build_call, ann_index_release_call, ann_pq_register_built_call,

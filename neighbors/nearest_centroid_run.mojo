@@ -6,8 +6,8 @@ arguments into these requests, releases the GIL for each function here and
 publishes the results. Nothing in this module imports Python. The kernels are
 the ones of core/nearest_centroid_plan.mojo, in the order the door ran them.
 """
-from core.neighbors_native_driver import XnDriver
-from core.nearest_centroid_plan import (
+from neighbors.neighbors_native_driver import XnDriver
+from neighbors.nearest_centroid_plan import (
     NcLabelCodes, NcFitPlan, NcQueryPlan, nc_uniform, nc_normalize_priors, nc_narrow_priors,
     nc_binary_decision, nc_scratch_address,
 )

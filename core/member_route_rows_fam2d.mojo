@@ -94,8 +94,8 @@ from core.member_route_rule import (
 )
 from core.member_route_rows import member_route_row_device
 # Neighbors (11)
-from core.neighbors_member import neighbors_member_v2
-from core.neighbors_entry_table import NB_OPERATION_COUNT
+from neighbors.neighbors_member import neighbors_member_v2
+from neighbors.neighbors_entry_table import NB_OPERATION_COUNT
 from neighbors.ops_entry_host import neighbors_ops_host_v1
 from neighbors.ops_entry_device import neighbors_ops_device_v1
 from core.member_route_rows_p3nbr import p3nbr_host_slots, p3nbr_device_slots
@@ -121,7 +121,7 @@ from x_neighbors.native_descriptor_device import xn_native_v1 as xn_native_devic
 from x_neighbors.descriptor_schema import XN_OPERATION_COUNT
 from x_neighbors.kfeat_dev import kfeat_flags, XN_KFEAT_ANY
 from x_neighbors.nan_cells_device import nc_fit_lean
-from core.neighbors_native_driver import XnDriver
+from neighbors.neighbors_native_driver import XnDriver
 from svm.svc_ocsvm_native_run import OC_SOLVE_GRAM, OC_SOLVE_RESIDENT, OC_SOLVE_DESCRIPTOR
 from core.ocsvm_resident_api import OcResidentAPI, OCSVM_RESIDENT_COUNT
 from x_neighbors.ocsvm_resident_native_device import OcDeviceResident

@@ -43,7 +43,7 @@ operation). Callers: the doublet detector's device fit
 from core.entry_table import entry_table_publish, entry_table_read
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
-from core.neighbors_entry_table import NeighborsEntryKey
+from neighbors.neighbors_entry_table import NeighborsEntryKey
 
 comptime DECOMP_PCA_ABI = "mojolearn.decomposition.pca_owned.v1"
 comptime PCA_OP_FIT_OWNED = 0

@@ -20,7 +20,7 @@ from core.ivf_entry_table import (
 )
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.neighbors_entry_table import neighbors_vendor_word
+from neighbors.neighbors_entry_table import neighbors_vendor_word
 from core.shared_slot import SharedSlot
 from ivf.ivf_device_run import (
     ivf_device_extend_run,

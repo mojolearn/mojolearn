@@ -18,7 +18,7 @@ Input: the Louvain check's `_graph(80)` fixture (checks/native_tests/fixtures/xn
 oracles' rows and communities run across the host cores.
 """
 from core.host_parallel import host_parallelize
-from core.neighbors_native_driver import XnDriver
+from neighbors.neighbors_native_driver import XnDriver
 from neighbors.graph_fit_run import LouvainRequest, louvain_fit_run, LeidenRequest, LeidenOutcome, leiden_fit_run
 from neighbors.neighbors_graph_run import (
     XN_LEIDEN_MODULARITY, XN_LEIDEN_CPM, XN_LEIDEN_RBER, XN_LEIDEN_SIGNIFICANCE, XN_LEIDEN_SURPRISE,

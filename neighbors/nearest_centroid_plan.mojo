@@ -6,7 +6,7 @@ request uses fixed native words. Euclidean fits take the fused statistics
 (`nc_stats`, `nc_shrink_d`); manhattan fits the medians, `nc_std` and `nc_shrink`.
 """
 from std.math import isinf
-from core.neighbors_native_driver import XnDriver as NcDriver
+from neighbors.neighbors_native_driver import XnDriver as NcDriver
 from core.admitted_cast_elements import admitted_cast_elements
 from core.array_helpers_impl import fsum_f64
 from core.host_parallel import host_parallelize

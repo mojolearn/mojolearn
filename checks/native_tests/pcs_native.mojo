@@ -16,7 +16,7 @@ from core.host_parallel import host_parallelize
 from core.pcs_native_api import PCSNativeDriver, PCSFitPlan, pcs_options
 from checks.native_tests.pca_native_helpers import guards, unchanged, close_values, PCA_TEST_GUARD
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.neighbors_native_driver import XnDriver
+from neighbors.neighbors_native_driver import XnDriver
 from x_neighbors.native_descriptor_host import xn_native_v1
 from checks.kernel_matrix import TARGET_COLUMN, COLUMN_CPU
 from x_neighbors.native_descriptor_device import xn_native_v1 as xn_native_v1_gpu

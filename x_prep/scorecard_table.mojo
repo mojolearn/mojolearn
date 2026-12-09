@@ -46,7 +46,7 @@ A leaf of the prep family (no device import), so both x_prep bindings and the do
 from core.entry_table import entry_table_publish, entry_table_read
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
-from core.neighbors_entry_table import NeighborsEntryKey
+from neighbors.neighbors_entry_table import NeighborsEntryKey
 
 comptime PREP_SCORECARD_ABI = "mojolearn.preprocessing.scorecard.v1"
 comptime SC_OP_BIN_FIT = 0

@@ -15,7 +15,7 @@ x_neighbors/graph_par.mojo `ph_drive`, `sr_cut_drive`) on the host x_neighbors i
 
 Nothing is read from a fixture pack: every input is written here.
 """
-from core.neighbors_native_driver import XnDriver
+from neighbors.neighbors_native_driver import XnDriver
 from neighbors.graph_fit_run import PhenographRequest, PhenographOutcome, phenograph_run
 from neighbors.neighbors_graph_run import XN_PH_LOUVAIN, XN_PH_LEIDEN, xn_ph_graph_request, xn_ph_cut_request
 from neighbors.xn_request_run import xn_request_run

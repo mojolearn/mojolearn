@@ -129,10 +129,10 @@ from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_GIL_DO
 from core.member_families import MEMBER_FAMILY_NEIGHBORS
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.neighbors_entry_table import nb_index_prepare_call, nb_index_release_call
+from neighbors.neighbors_entry_table import nb_index_prepare_call, nb_index_release_call
 # Lane vdf-scope-cluster2a (2026-11-24): THE FOLD INDEX and THE FOLD QUERIES.
-from core.neighbors_entry_table import nb_index_prepare_fold_call, nb_fold_ready_call, NbFold
-from core.neighbors_entry_table import NB_FOLD_TEST_NONE, NB_FOLD_TEST_COSINE, NB_FOLD_TEST_JS
+from neighbors.neighbors_entry_table import nb_index_prepare_fold_call, nb_fold_ready_call, NbFold
+from neighbors.neighbors_entry_table import NB_FOLD_TEST_NONE, NB_FOLD_TEST_COSINE, NB_FOLD_TEST_JS
 from core.member_abi import (
     MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_I64, MEMBER_HOME_DEVICE,
 )
@@ -156,7 +156,7 @@ from neighbors.neighbors_knn_run import (
 from core.member_abi import MEMBER_X_UNTESTED, MEMBER_HOME_HOST, MEMBER_FIT_OPTIONS
 from core.admitted_refusals import admitted_finite_refuse, door_rows_refuse
 from core.cluster_member_words import member_words_take_text
-from core.neighbors_native_driver import XnDriver
+from neighbors.neighbors_native_driver import XnDriver
 from neighbors.neighbors_knn_run import knn_vote_classify_run, knn_vote_regress_run
 from neighbors.fp_run import KNN_DIST_FP_TANIMOTO, FpRows, fp_knn_metric_word, fp_knn_fitted_run
 # THE DOOR ROUTE's family queries (audit lane L4e, wave 6): kneighbors and the radius passes.
@@ -185,7 +185,7 @@ from x_neighbors.fp_cells import FP_MINMAX
 # The radius estimators' vote (lane L4f, wave 6): NB_QUERY_RADIUS_VOTE.
 from neighbors.radius_vote import RnVoteRequest, nb_radius_classify_call, nb_radius_regress_call
 # THE IVF KIND (lane IVF, wave 6): `IVFIndex`'s resident index, owned by a state of this member.
-from core.neighbors_ivf_words import (
+from neighbors.neighbors_ivf_words import (
     NB_KIND_IVF, NB_QUERY_IVF_SEARCH, NB_QUERY_IVF_EXPORT, NB_IVF_BUILD, NB_IVF_FIT_WORDS, NB_IVF_SEARCH_WORDS,
 )
 from core.ivf_entry_table import IvfEntryKey, IvfIndexSpans, IvfIndexWords

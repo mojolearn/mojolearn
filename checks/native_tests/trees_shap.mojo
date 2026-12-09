@@ -59,7 +59,7 @@ from xtrees.agnostic_values_run import (
 from xtrees.trees_meta_vote_run import (
     VoteMember, CalPair, CalFit, STACK_PROBA, STACK_PREDICT, ada_classifier_run, ADA_PROBA,
 )
-from core.neighbors_native_driver import XnDriver
+from neighbors.neighbors_native_driver import XnDriver
 from x_neighbors.native_descriptor_host import xn_native_v1
 from neighbors.label_propagation_run import LpQueryRequest
 from core.entry_table import entry_ref_word

@@ -26,7 +26,7 @@ connects both (python/mojolearn/_prep_scrublet.py)."""
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count, host_predict_chunk
-from core.neighbors_entry_table import NeighborsEntryKey, nb_search_call
+from neighbors.neighbors_entry_table import NeighborsEntryKey, nb_search_call
 from x_decomp.decomp_entry_table_pca import pca_fit_owned_call
 from x_prep.scrublet_table import (
     db_ops_entry, db_embed_call, db_project_call, db_score_call, db_fit_call, db_pca_entry, db_knn_entry,

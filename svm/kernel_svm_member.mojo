@@ -169,7 +169,7 @@ from core.member_abi import (
 from core.admitted_refusals import admitted_finite_refuse, door_rows_refuse
 from core.host_finite_scan import host_all_finite_f32_strided
 from core.host_helpers_impl import argmax_rows_f64
-from core.neighbors_native_driver import XnDriver
+from neighbors.neighbors_native_driver import XnDriver
 from neighbors.fp_run import FpRows, fp_pairs_run, fp_pairs_fitted_run, fp_fitted_width_check
 from x_neighbors.fp_cells import FP_TANIMOTO, FP_MINMAX
 from core.device_route import DEVICE_GPU

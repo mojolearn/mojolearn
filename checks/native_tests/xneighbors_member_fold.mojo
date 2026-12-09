@@ -25,8 +25,8 @@ from core.fold_x_device import FOLD_X_STORE
 from core.fold_x_word import fold_x_word
 from x_neighbors.native_descriptor_host import xn_native_v1 as xn_host_v1
 from x_neighbors.native_descriptor_device import xn_native_v1 as xn_device_v1
-from core.neighbors_native_driver import XnDriver
-from core.nearest_centroid_plan import NcLabelCodes, NcFitPlan
+from neighbors.neighbors_native_driver import XnDriver
+from neighbors.nearest_centroid_plan import NcLabelCodes, NcFitPlan
 from neighbors.nearest_centroid_run import (
     NcFitRequest, NcQueryRequest, NC_PRIORS_UNIFORM, nc_fit_count_run, nc_fit_priors_run, nc_fit_run,
     nc_labels_run, nc_decision_run, nc_proba_run,

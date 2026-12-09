@@ -32,8 +32,8 @@ from checks.native_tests.oracle_fixture import (
 from core.hostptr import f32_ptr, i32_ptr, u32_ptr
 from core.core_host_impl import knn_search_host, knn_classify_host, knn_regress_host
 from core.knn_host_predict import KNN_HOST_WEIGHTS_UNIFORM, KNN_HOST_WEIGHTS_DISTANCE
-from core.neighbors_native_driver import XnDriver
-from core.nearest_centroid_plan import NcFitPlan, NcLabelCodes
+from neighbors.neighbors_native_driver import XnDriver
+from neighbors.nearest_centroid_plan import NcFitPlan, NcLabelCodes
 from neighbors.neighbors_knn_run import knn_metric_code, knn_rbc_metric_code
 from neighbors.ops_entry_host import neighbors_ops_host_v1
 from neighbors.radius_run import RadiusRequest, radius_count_run, radius_fill_run, radius_sort_run

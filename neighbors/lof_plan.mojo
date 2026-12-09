@@ -7,7 +7,7 @@ values. Stages keep finite refusal and public field reads at their old boundary
 positions. The existing fused/tiled/unfused operations do all data computation.
 """
 from std.math import floor
-from core.neighbors_native_driver import XnDriver
+from neighbors.neighbors_native_driver import XnDriver
 from core.admitted_cast_elements import admitted_cast_elements
 from core.native_array_layout import NativeArrayLayout
 from checks.numerics import pinned_mul_f64

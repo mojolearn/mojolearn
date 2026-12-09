@@ -9,7 +9,7 @@ address is admitted storage the boundary keeps alive through the call. The
 checks run at the point the public method made them, so the refusal order
 and wording are unchanged.
 """
-from core.neighbors_native_driver import XnDriver
+from neighbors.neighbors_native_driver import XnDriver
 from core.family_cast_impl import family_min_f32
 from neighbors.neighbors_graph_run import xn_f32_word
 from neighbors.neighbors_semi_run import (

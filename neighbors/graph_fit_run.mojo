@@ -12,7 +12,7 @@ and their order are the public method's (the requests and checks are
 neighbors/neighbors_graph_run.mojo's).
 """
 from std.memory import unsafe_memcpy
-from core.neighbors_native_driver import XnDriver
+from neighbors.neighbors_native_driver import XnDriver
 from neighbors.xn_request_run import xn_request_run, xn_scratch_f32, xn_scratch_i32
 from neighbors.neighbors_graph_run import (
     xn_relabel_request, xn_relabel_decode, xn_fill_request, xn_iota_request, xn_unit_request, xn_unit_check,

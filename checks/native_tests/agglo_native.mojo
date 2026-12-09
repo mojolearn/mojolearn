@@ -31,7 +31,7 @@ from core.agglo_native_api import (
 from checks.native_tests.agglo_native_profiles import AggloCase, profile, query_count, query_name, query_rows
 from checks.native_tests.pca_native_helpers import unchanged
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.neighbors_native_driver import XnDriver
+from neighbors.neighbors_native_driver import XnDriver
 from dbscan.dbscan_native_host import DBSCANHostKernels
 from hierarchy.solver_descriptor_host import hierarchy_solver_host_v1
 from hierarchy.cluster_descriptor_host import hierarchy_cluster_host_v1

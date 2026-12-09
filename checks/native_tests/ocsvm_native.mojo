@@ -14,7 +14,7 @@ from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, r
 from std.math import exp, tanh
 from core.host_parallel import host_parallelize
 from core.labels_native_host import labels_host_fsum
-from core.neighbors_native_driver import XnDriver
+from neighbors.neighbors_native_driver import XnDriver
 from core.ocsvm_resident_api import OcResidentDriver, OcResidentAPI
 from core.ocsvm_plan import (
     OcMatrix,

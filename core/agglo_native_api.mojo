@@ -2,7 +2,7 @@
 """Typed AgglomerativeClustering requests over its existing native fit ABIs."""
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
-from core.neighbors_native_driver import XnDriver
+from neighbors.neighbors_native_driver import XnDriver
 from hierarchy.solver_descriptor_schema import HIERARCHY_SOLVER_LINKAGE
 from hierarchy.cluster_descriptor_schema import HIERARCHY_CLUSTER_FIT
 from core.cfb_impl import cfb_any_positive_i32

@@ -79,7 +79,7 @@ the device column only, as the exports read it.
 from core.entry_table import entry_table_publish, entry_table_read
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
-from core.neighbors_entry_table import NeighborsEntryKey
+from neighbors.neighbors_entry_table import NeighborsEntryKey
 
 comptime ANN_OPS_ABI = "mojolearn.neighbors.ann.v1"
 comptime ANN_OP_INDEX_PREPARE = 0

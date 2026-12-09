@@ -12,9 +12,9 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from std.memory import bitcast
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
-from core.neighbors_native_driver import XnDriver
+from neighbors.neighbors_native_driver import XnDriver
 from x_neighbors.descriptor_schema import xn_operation_id
-from core.lof_plan import LofPlan, LofLabelsPlan, lof_f32_address, lof_i32_address, lof_matrix_count, lof_percentile, lof_offset
+from neighbors.lof_plan import LofPlan, LofLabelsPlan, lof_f32_address, lof_i32_address, lof_matrix_count, lof_percentile, lof_offset
 
 comptime LOF_PLAN_CONTRACT_FIXTURES = 28
 comptime _F32 = MutPointer[Float32, MutUntrackedOrigin]

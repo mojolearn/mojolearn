@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """PolynomialCountSketch typed state and requests over the existing Xn ABI."""
-from core.neighbors_native_driver import XnDriver
+from neighbors.neighbors_native_driver import XnDriver
 
 
 @fieldwise_init

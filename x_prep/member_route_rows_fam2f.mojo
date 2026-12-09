@@ -107,7 +107,7 @@ from x_prep.image_words import (
 )
 # Scrublet (Prep kind 19, lane M-PREP): the three tables its RUN reads, published by this library once
 from core.prep_member import PREP_KIND_SCRUBLET
-from core.neighbors_entry_table import NeighborsEntryKey, neighbors_ops_publish, neighbors_ops_entry
+from neighbors.neighbors_entry_table import NeighborsEntryKey, neighbors_ops_publish, neighbors_ops_entry
 from x_decomp.decomp_entry_table_pca import pca_ops_publish, pca_ops_entry
 from x_prep.scrublet_table import db_ops_publish, db_ops_entry
 from x_prep.host.scrublet_host import SCRUBLET_OPS_HOST_API, scrublet_ops_host_v1
