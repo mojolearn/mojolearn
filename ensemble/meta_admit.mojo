@@ -413,7 +413,15 @@ def meta_admit_encode_outputs(y: MemberMatrix, name: String, mut fit: MetaAdmitF
     if outputs < 2:
         meta_admit_encode(y, name, fit)
         return
-    member_labels_encode_columns(y, name, fit.codes, fit.labels, fit.counts)
+    # three fresh locals moved in (audit labels-2d C: three `mut` fields of one struct in one call may be read by the
+    # exclusivity check as one value passed mutably three times; `fit` is fresh, meta_admit_vote.mojo `MetaAdmitFit()`)
+    var codes = List[Int32]()
+    var labels = List[MemberLabels]()
+    var counts = List[Int]()
+    member_labels_encode_columns(y, name, codes, labels, counts)
+    fit.codes = codes^
+    fit.labels = labels^
+    fit.counts = counts^
     fit.rows = rows
     fit.outputs = outputs
 
