@@ -773,7 +773,13 @@ def _joint(mut doc: JsonDoc, row: Int, args: Int, box: Int) raises:
                 "{why}", why))
     elif source == "graph" and _null(doc, json_member(doc, args, "adjacency")):
         if not _has(doc, json_member(doc, box, "obsp"), key):
-            var adjacency = String(" or pass adjacency=") if json_member(doc, args, "adjacency") >= 0 else String("")
+            # " or pass adjacency=" when the row takes adjacency (the old `"adjacency" in arguments`)
+            var takes = False
+            var params = json_member(doc, row, "params")
+            for i in range(json_count(doc, params)):  # small-loop(the row's parameters)
+                if json_string_is(doc, json_member(doc, json_item(doc, params, i), "name"), "adjacency"):
+                    takes = True
+            var adjacency = String(" or pass adjacency=") if takes else String("")
             raise Error(_word(doc, json_member(doc, joint, "graph"), "text").replace(
                 "{key!r}", py_str_repr(key)).replace("{adjacency}", adjacency).replace("{why}", why))
 
