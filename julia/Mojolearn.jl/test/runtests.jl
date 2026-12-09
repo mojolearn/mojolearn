@@ -832,17 +832,19 @@ same_bits(a::Float64, b::Float64) = reinterpret(UInt64, a) == reinterpret(UInt64
     v = Mojolearn._Named()
     Mojolearn._pack!(v, "a", [1.0, 2.0], "")
     Mojolearn._pack!(v, "b", [1.0, 2.0], "")
-    lent = Mojolearn._lend!(v, ("a",))
-    @test haskey(lent, "a") && !haskey(lent, "b")
-    _, structure, items = Mojolearn._digest_parts(Any[nothing, true, 3, "ab", UInt8[0x00, 0x01], 1.0,
-                                                       Dict("k" => Int32[1, 2])])
-    @test structure == "l7;NTi3;s6162;b0001;f3ff0000000000000d1;s6b;a0;" && length(items) == 1
-    @test Mojolearn._digest_parts(Float64[1, 2])[1] !== nothing
-    # ABI 14 (core-admission row 10): an object is the record node with every field; a Bool array an `a` item
-    _, s2, items2 = Mojolearn._digest_parts(DigestRecord("C", ["n" => 1]))
-    @test s2 == "r43;1;s6e;i1;" && isempty(items2)
-    _, s3, items3 = Mojolearn._digest_parts(Any[Bool[1, 0]])
-    @test s3 == "l1;a0;" && items3[1] isa Vector{Bool}
+    # (lane adapters-thin K7 row 9: every construction ARRAY is lent, whatever its size; the core decides)
+    lent = Mojolearn._lend!(v)
+    @test haskey(lent, "a") && haskey(lent, "b")
+    # lane adapters-thin K5: digest(value) is ONE TREE with the leaf kinds, its arrays the items list
+    t, items = Mojolearn._Named(), Any[]
+    Mojolearn._pack_tree!(t, "value", Any[nothing, true, 3, "ab", UInt8[0x00, 0x01], 1.0, Dict("k" => Int32[1, 2]),
+                                       DigestRecord("C", ["n" => 1]), Bool[1, 0]]; arrays = items, leaves = true)
+    kinds = [w & 255 for w in t.handles[end][1:2:end]]
+    @test kinds == [Mojolearn._TREE_LIST, Mojolearn._VALUE.None, Mojolearn._VALUE.bool, Mojolearn._VALUE.int,
+                    Mojolearn._VALUE.str, Mojolearn._TREE_BYTES, Mojolearn._VALUE.float, Mojolearn._TREE_DICT,
+                    Mojolearn._VALUE.str, Mojolearn._TREE_ARRAY, Mojolearn._TREE_RECORD, Mojolearn._VALUE.str,
+                    Mojolearn._VALUE.int, Mojolearn._TREE_ARRAY]
+    @test length(items) == 2 && items[2] isa Vector{Bool}
     p = Float32[0.5, -1.0, 0.25]
     g = Float32[0.25, 0.5, -0.5]
     opt = SGD([p]; lr = 0.5)
@@ -934,16 +936,17 @@ end
     end  # cd
 end
 
-@testset "explicit folds: (train, test) pairs travel as THE FOLDS WORDS, rows as given, marked BASE1" begin
+@testset "explicit folds: (train, test) pairs travel as ONE TREE, rows as given, marked BASE1" begin
+    # lane adapters-thin K7 rows 7, 8: the core recognises explicit folds in a TREE (no folds detection or words here)
     v = Mojolearn._Named()
     folds = [([1, 2, 3], [4]), ([2, 3, 4], [1])]
-    @test Mojolearn._is_fold_pairs(folds)
-    @test !Mojolearn._is_fold_pairs([[1, 2], [3, 4]])          # a list of index lists is not a list of folds
-    @test !Mojolearn._is_fold_pairs([(1.0, 2.0)])
     Mojolearn._pack!(v, "cv", folds, "")
-    @test v.kinds[end] == Mojolearn._VALUE_FOLD_PAIRS | Mojolearn._VALUE_BASE1
-    @test v.tuples[end] == Int64[2, 3, 3, 1, 1, 1, 2, 3, 2, 3, 4, 4, 1]   # (no shift here: the core's)
-    @test v.integers[end] == 13
+    @test v.kinds[end] == Mojolearn._VALUE_TREE | Mojolearn._VALUE_BASE1
+    words = v.handles[end]
+    # LIST of 2, a TUPLE of 2, a LIST of 3 INT nodes, a LIST of 1, ...: rows as given (no shift here: the core's)
+    @test words[1] == Mojolearn._TREE_LIST | (2 << 8) && words[3] == Mojolearn._TREE_TUPLE | (2 << 8)
+    @test words[5] == Mojolearn._TREE_LIST | (3 << 8) && words[8] == 1 && words[12] == 3
+    @test v.integers[end] == 15
 end
 
 @testset "a described float32 array of a construction is lent and pinned with its descriptor" begin

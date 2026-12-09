@@ -868,9 +868,7 @@ def constructor(e):
             out[out.index(plain_line)] = (
                 "(::Type{%s})(; %s) = (d_ = _delivered(%s, \"parameters\"); _construct(%s, %s, kwargs; block = d_[2]))"
                 % (T, sig, k, T, given_of(e["params"], {d["param"]: "d_[1]"})))
-    lent = e["lent_params"]
-    if lent:
-        out.append("_lent_params(::Type{%s}) = (%s,)" % (T, ", ".join(jl_string(n) for n in lent)))
+    # (lane adapters-thin K7 row 9: `_lent_params` deleted: every construction ARRAY is offered LENT, the core decides)
     answers = []
     for a in e["offered_attributes"]:
         form = a["answer"]
@@ -880,12 +878,16 @@ def constructor(e):
             answers.append("%s => (:param,)" % jl_string(a["name"]))
         elif form == "dict_keys":
             answers.append("%s => (:dict_keys, %s)" % (jl_string(a["name"]), jl_strings(a["dict_keys"])))
-        elif a.get("container_form") and a["container_form"]["container"] in plan.LANGUAGE_CONTAINERS:
-            # lane parity-wiring (plan.container_of): a Tuple / Vector / Dict of the read (runtime `_contain`)
-            cf = a["container_form"]
-            answers.append("%s => (:container, %s, String[%s], %s, %s)" % (
-                jl_string(a["name"]), jl_string(cf["container"]), ", ".join(jl_string(t) for t in cf["item_types"]),
-                "true" if cf["rows"] else "false", jl_string(cf["keys_from"]) if cf["keys_from"] else "nothing"))
+        elif a["nested"] and a.get("container_rows"):
+            # lane adapters-thin (K4; open decision 5, the rows of a flat read in Julia and R): a "container_rows"
+            # attribute keeps today's answer, a flat read one container per row (runtime `_rows_container`); every
+            # other container attribute is the core's nested RESULT (MOJOLEARN_PRESENT_RESULT): no entry here
+            answers.append("%s => (:rows, %s, String[%s])" % (
+                jl_string(a["name"]), jl_string(a.get("container")),
+                ", ".join(jl_string(t) for t in a.get("item_types") or [])))
+        elif a["keyed_states"]:
+            # plan `keyed_states`: a STATE attribute keyed by another (SurvivalX fitters_ by causes_): a Dict of the two
+            answers.append("%s => (:keyed, %s)" % (jl_string(a["name"]), jl_string(a["keyed_states"])))
         # (a "none_sentinel" attribute is the core's PRESENT_OPTIONAL / PRESENT_NONE form: no answer here, ABI 14)
     offered = {m["name"] for m in e["offered_methods"]}
     for attr, method in e["json_answers"]:
@@ -979,8 +981,7 @@ def slot_keywords(e, m):
         out.append("position_params = %s" % jl_strings(pp))
     if m["result_object_attributes"]:
         out.append("result_object = %s" % jl_strings(m["result_object_attributes"]))
-    if m["nested_result"] == "__":
-        out.append("nested = true")
+    # (lane adapters-thin K6: no "nested" keyword: a nested_result RESULT arrives with dotted names, read nested)
     x = next((i for i in m["inputs"] if i["name"] == "X"), None)
     if x is not None and x["dtype"] in ("given", "C64"):
         out.append("x_dtype = :%s" % x["dtype"])
@@ -991,6 +992,20 @@ def slot_keywords(e, m):
     # (ABI 14, lane adapters2: a y goes as the caller holds it and the core routes it by the method's schema: the
     # "y_rows" form of a method without X is gone)
     return out
+
+
+def iterated_of(e, m):
+    """(window method's Julia name, total method's Julia name, chunk) of a method answered lazily (manifest "iterated":
+    LeavePOut.split over split_window), or None (no "iterated", or its window / total method not offered in Julia: the
+    method keeps its whole answer)."""
+    it = m.get("iterated")
+    if not isinstance(it, dict) or not it.get("window"):
+        return None
+    by_name = {x["name"]: x for x in e["offered_methods"]}
+    window, total = by_name.get(it["window"]), by_name.get(it.get("total"))
+    if window is None or total is None:
+        return None
+    return method_name(window), method_name(total), int(it["chunk"])
 
 
 def method_def(e, m):
@@ -1048,6 +1063,18 @@ def method_def(e, m):
         else:
             lines.append("%s(%s, st = nothing) = %s(model, %s, st)" % (base, model, body, slot))
         return lines
+    it = iterated_of(e, m)
+    if it is not None:
+        # lane adapters-thin (leftover; manifest "iterated": {"window", "total", "chunk"}: LeavePOut.split over
+        # split_window, as python_template.py's generator): the public method is Julia's LAZY sequence of the window
+        # method's answers, `chunk` splits per core call, the count read once (src/runtime.jl `_windows`); the whole
+        # answer is never asked
+        window, total, chunk = it
+        lines.append('"""\n    %s(model, X; kwargs...)\n\nLazily: an iterator of (train, test), %d splits read from '
+                     'the core at a time (`%s`); the count once (`%s`).\n"""' % (method_name(m), chunk, window, total))
+        lines.append("%s%s(%s, X = nothing; kwargs...) = _windows(model, X, kwargs, %s, %s, %d)" % (
+            "Base." if m.get("julia_base") else "", method_name(m), model, total, window, chunk))
+        return lines
     if m["rich"]:
         # lane wire-gen (ABI 13): every argument as Julia gives it (Python's positions in order: src/runtime.jl
         # `_call_rich`), the keywords by name
@@ -1075,13 +1102,12 @@ def method_def(e, m):
     # feature 6: a method returning Python's result object (STL fit's DecomposeResult): the NamedTuple of its fields
     if m["result_object_attributes"]:
         call = "_result_object(model, %s, %s)" % (slot, call)
-    sb = plan.split_by_attribute(m)
-    if sb:
-        # lane adapter-split-key (plan.py SPLIT rule, one for every adapter): one array for one output, else one
-        # (n, k_j) view per output, k_j the values of the named attribute (src/runtime.jl `_split_outputs`); the
-        # docstring says so in the rule's words
-        call = "_split_outputs(model, %s, %s)" % (jl_string(sb), call)
-        lines.append('"""\n    %s(%s)\n\n%s\n"""' % (method_name(m), ", ".join(args), doc_line(plan.split_doc(sb))))
+    lf = plan.list_form(m)
+    if lf:
+        # lane adapters-thin (K2, plan THE LIST FORM): the core answers a fit of several outputs as a list of arrays
+        # (MOJOLEARN_CALL_FORM_LIST; src/runtime.jl `_apply` reads it nested), one output as the array; the docstring
+        # says so in the rule's words. (Deleted: the `_split_outputs` wrap, the counts read after the call and the cut.)
+        lines.append('"""\n    %s(%s)\n\n%s\n"""' % (method_name(m), ", ".join(args), doc_line(plan.split_doc(lf))))
     lines.append("%s%s(%s; %s) = %s" % ("Base." if m.get("julia_base") else "", method_name(m), ", ".join(args),
                                          ", ".join(kws), call))
     return lines
@@ -1233,20 +1259,14 @@ def function_slot(f):
     if f["by_key_outputs"]:
         # adapters4 (genfix4 G4-1): an output that is one RESULT field per key (read_h5ad's elements): a Dict
         kws.append("by_key = %s" % jl_strings(f["by_key_outputs"]))
-    splits = [(o["name"], o["container_form"]["split_by"], int(o.get("split_minus", 0) or 0))
-              for o in f["outputs"] if o.get("container_form") and o["container_form"]["split_by"]]
-    if splits:
-        # lane parity-wiring (plan.container_of "split_by"): an output cut into a Vector of per-item arrays by its
-        # lengths output, which then leaves the result (runtime `_split_outputs`)
-        kws.append("splits = Tuple{String,String,Int}[%s]" % ", ".join(
-            "(%s, %s, %d)" % (jl_string(a), jl_string(b), m) for a, b, m in splits))
-        ends = [o["name"] for o in f["outputs"] if o.get("split_ends")]
-        if ends:
-            # lane wiring-core: the split_by output holds each item's END (cross_validate's indices, default_folds)
-            kws.append("split_ends = %s" % jl_strings(ends))
-        offsets = [o["name"] for o in f["outputs"] if o.get("split_ends") == "offsets"]
-        if offsets:
-            kws.append("split_offsets = %s" % jl_strings(offsets))
+    nested = [o["name"] for o in f["outputs"] if o["nested"]]
+    if nested:
+        # lane adapters-thin (K3, plan output "nested"): the outputs the core answers nested in the RESULT (a cut, a
+        # list's items), read by name with the one nested reader (runtime `_result_by_name`); nothing is cut here
+        kws.append("nested = %s" % jl_strings(nested))
+    if f["sizes_outputs"]:
+        # the outputs the core cuts by and leaves out of the RESULT (plan "sizes_outputs"): never offered
+        kws.append("sizes = %s" % jl_strings(f["sizes_outputs"]))
     if f["bool_outputs"]:
         # lane wiring-core (parity-main G14 W3): a scalar I64 flag answered as a Bool (has_fused, is_packed)
         kws.append("bools = %s" % jl_strings(f["bool_outputs"]))
@@ -1278,37 +1298,39 @@ def named_tuple(names):
     return "(%s%s)" % (", ".join("%s = %s" % (keyword(n), keyword(n)) for n in names), "," if len(names) == 1 else "")
 
 
-def filled_function_text(f, slot, filled):
-    """lane adapt2 (misc-b2 W-DIGEST, plan "filled_all"): a function whose C-only arrays / params the adapter fills from
-    ONE public argument of any Julia value (src/runtime.jl `_digest_parts`, the one encoder): a numeric array goes as
-    the argument itself, any other value as its structure text and the arrays inside it."""
-    src, farrays, fparams = filled
-    if len(farrays) != 1 or len(fparams) != 1:
-        raise Refused("function %s fills %s / %s from %s: one array list and one text expected" % (
-            f["path"], farrays, fparams, src))
+def tree_function_text(f, slot, filled):
+    """lane adapters-thin (K5, plan "tree_filled": digest(value)): ONE public argument of any Julia value: a numeric
+    array goes as the source array itself, any other value as ONE TREE under the structure param (the runtime's tree
+    packer with the four leaf kinds), its arrays the items list (src/runtime.jl `_digest_call`); the core writes the
+    structure text. (Deleted: `filled_function_text` over `_digest_parts`, the structure encoder.)"""
+    src, structure, items = filled
+    if not src or not items:
+        raise Refused("function %s: a tree_structure param %s without its source / items (%s / %s)" % (
+            f["path"], structure, src, items))
     s = keyword(src)
     doc = ["    %s(%s; kwargs...)" % (f["julia_name"], s), "", function_doc(f), "",
            "- `%s`: any value: `nothing`, a Bool, an Integer, a float, a String, bytes (a Vector{UInt8}), a Tuple or "
-           "Vector, a Dict or NamedTuple, a `Mojolearn.DigestRecord`, numeric arrays inside (passed as they are)." % src,
+           "Vector, a Dict or NamedTuple, a `Mojolearn.DigestRecord` or any struct, numeric arrays inside (passed as "
+           "they are)." % src,
            "", "Returns its output, or a NamedTuple of its outputs by name (%s)." % ", ".join(
-               o["name"] for o in f["outputs"])]
-    whole = "Mojolearn._function_call(Mojolearn.%s, (%s = whole_,), NamedTuple(), kwargs)" % (slot, keyword(src))
-    parts = "Mojolearn._function_call(Mojolearn.%s, (%s = items_,), (%s = structure_,), kwargs)" % (
-        slot, keyword(farrays[0]), keyword(fparams[0]))
+               shown_outputs(f))]
+    call = "Mojolearn._digest_call(Mojolearn.%s, %s, %s, %s, %s, kwargs)" % (
+        slot, s, jl_string(src), jl_string(structure), jl_string(items))
     return ['"""\n%s\n"""' % doc_text("\n".join(doc)),
-            "function %s(%s; kwargs...)" % (f["julia_name"], s),
-            "    whole_, structure_, items_ = Mojolearn._digest_parts(%s)" % s,
-            "    whole_ === nothing || return %s" % function_finish(f, whole),
-            "    return %s" % function_finish(f, parts),
-            "end", ""]
+            "%s(%s; kwargs...) = %s" % (f["julia_name"], s, function_finish(f, call)), ""]
+
+
+def shown_outputs(f):
+    """The outputs a call answers (the core's sizes outputs are never offered: plan "sizes_outputs")."""
+    return [o["name"] for o in f["outputs"] if o["name"] not in f["sizes_outputs"]]
 
 
 def function_text(f):
     positional, keywords = function_signature(f)
     slot = slot_of("_F_", f["path"])
-    filled = f["filled_all"]
+    filled = f["tree_filled"]
     if filled:
-        return filled_function_text(f, slot, filled)
+        return tree_function_text(f, slot, filled)
     # the docstring's signature names the keywords (their defaults are listed below; `_UNSET` is internal)
     shown = [k.split(" = ")[0] for k in keywords]
     doc = ["    %s(%s; %s)" % (f["julia_name"], ", ".join(positional), ", ".join(shown)), "", function_doc(f), ""]
@@ -1317,8 +1339,7 @@ def function_text(f):
                                            "/".join(a.get("dtypes", [])), ", optional" if a.get("optional") else ""))
     for p in f["params"]:
         doc.append("- `%s` (%s): %s" % (p["name"], default_doc(p), doc_line(p["doc"])))
-    doc += ["", "Returns its output, or a NamedTuple of its outputs by name (%s)." % ", ".join(
-        o["name"] for o in f["outputs"])]
+    doc += ["", "Returns its output, or a NamedTuple of its outputs by name (%s)." % ", ".join(shown_outputs(f))]
     call = "Mojolearn._function_call(Mojolearn.%s, %s, %s, kwargs)" % (
         slot, named_tuple([a["name"] for a in signature_arrays(f)]),
         named_tuple(f["signature_params"]))

@@ -68,6 +68,16 @@ const _DTYPE_U64 = Int64(19)
 const _DTYPE_DATETIME = Int64(20)
 const _CLASSES_GIVEN = Int64(-2)            # y AS THE CALLER HOLDS IT: the core routes it (labels, targets, as given)
 const _CALL_FORM_RESULT = Int64(1)          # output_form: no dst, the output is the RESULT's field
+# ABI 15 (lane adapters-thin, THE LIST FORM): no dst, the RESULT holds one array per output of the fit (a LIST)
+const _CALL_FORM_LIST = Int64(2)
+# ABI 15 (lane adapters-thin, THE FORM OF A RESULT: mojolearn_result_form's form[1]; "@nesting" forms of its paths)
+const _RESULT_FORM_VALUE = Int64(0)
+const _RESULT_FORM_CSR = Int64(5)
+const _NESTING_TUPLE = Int64(2)
+# MOJOLEARN_ARRAY_INOUT (x_dtype): the caller's own float32 X, by pointer and writable (the core decides copy=False)
+const _ARRAY_INOUT = Int64(512)
+const _OP_TRANSFORM = Int64(9)
+const _OP_INVERSE_TRANSFORM = Int64(10)
 const _COLS_ZERO_WIDTH = Int64(-2)          # parity-api: a rows x 0 RESULT field ((n, 0)), not a vector
 # adapters3 (wire6 W6-2, the per-call notice channel): or-ed into a call's flags (MOJOLEARN_CALL_NOTICES, bit 61); rc
 # MOJOLEARN_NOTICED is success with warnings left on the state, raised with @warn (`_warn_notices`) after the call
@@ -83,14 +93,20 @@ const _PRESENT_NONE = Int64(5)
 const _PRESENT_STATE = Int64(6)
 const _PRESENT_STATES = Int64(7)
 const _PRESENT_OPTIONAL = Int64(8)
+# ABI 15 (lane adapters-thin, K4): a container attribute, read with mojolearn_estimator_result (`_result_value`)
+const _PRESENT_RESULT = Int64(9)
 const _VALUE_TREE = Int64(16)
 const _TREE_LIST = Int64(20)
 const _TREE_TUPLE = Int64(21)
 const _TREE_DICT = Int64(22)
 const _TREE_ARRAY = Int64(23)
-# ABI 15 (capi/mojolearn_core.h MOJOLEARN_VALUE_FOLD_PAIRS): explicit folds, a cv given as (train, test) index pairs
-const _VALUE_FOLD_PAIRS = Int64(17)
-# (MOJOLEARN_VALUE_BASE1: or-ed into FOLD_PAIRS, the rows count from 1; the core shifts them once)
+# ABI 15 (lane adapters-thin, K5): digest's TREE leaves for any value (bytes, a big integer, an object, any other)
+const _TREE_BYTES = Int64(24)
+const _TREE_BIGINT = Int64(25)
+const _TREE_RECORD = Int64(26)
+const _TREE_OTHER = Int64(27)
+# (MOJOLEARN_VALUE_BASE1: or-ed into a TREE (explicit folds: their rows count from 1) or a value of positions; the core
+# shifts them once. ABI 15, lane adapters-thin K7: the core recognises explicit folds in a TREE; no folds words here)
 const _VALUE_BASE1 = Int64(512)
 # (MOJOLEARN_VALUE_BOOLS, lane wiring-rows: or-ed into INTEGERS, a boolean mask's 0 / 1; never shifted by BASE1)
 const _VALUE_BOOLS = Int64(128)
@@ -98,9 +114,6 @@ const _VALUE_BOOLS = Int64(128)
 # constants file generated before they were in the manifest still packs them
 const _VALUE_DATETIMES = Int64(13)
 const _VALUE_CALLABLE = Int64(14)
-const _LENT_MIN_ELEMENTS = 64              # MOJOLEARN_LENT_MIN_ELEMENTS: the smallest ARRAY the core borrows
-# the RESULT fields that carry its warnings (mojolearn_result_notice reads them): never an output of the call
-const _NOTICE_FIELDS = ("notices", "notice_categories")
 const _OP_FIT = Int64(3)
 const _OP_PARTIAL_FIT = Int64(11)
 const _CAN_NOTICES = Int64(134217728)
@@ -112,7 +125,7 @@ const _TEXT_FIRST = 64                      # a text entry's first buffer; a lon
 const _DEVICE_GPU = Int64(0)
 const _DEVICE_DEFAULT = Int64(2)
 const _MODE_FAST = Int64(0)
-const _X_STEPS_SHIFT = 16                   # MOJOLEARN_X_STEPS(t): X of rank 3 as n rows of t * f columns
+const _X_STEPS_SHIFT = 16                   # MOJOLEARN_X_STEPS(t): the SIZING ask's word for a rank-3 X (it has no X)
 const _SIZE_FIT_OUTPUT = Int64(281474976710656)     # ABI 10: a fit output's ask, sized from this input (decision (e))
 const _SPARSE_CSR = Int64(1)
 const _SPARSE_CSC = Int64(2)
@@ -172,6 +185,8 @@ const _fp_result_shape = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_result_count = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_result_name = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_result_free = Ref{Ptr{Cvoid}}(C_NULL)
+# ABI 15 (lane adapters-thin, K1): the form of a RESULT (one call: form, public count, nested)
+const _fp_result_form = Ref{Ptr{Cvoid}}(C_NULL)
 # ABI 10
 const _fp_core_version = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_member_training_digest = Ref{Ptr{Cvoid}}(C_NULL)
@@ -234,6 +249,7 @@ const _ENTRIES = (
     :mojolearn_result_count => _fp_result_count,
     :mojolearn_result_name => _fp_result_name,
     :mojolearn_result_free => _fp_result_free,
+    :mojolearn_result_form => _fp_result_form,
     :mojolearn_core_version => _fp_core_version,
     :mojolearn_member_training_digest => _fp_member_training_digest,
     :mojolearn_member_used => _fp_member_used,
@@ -500,9 +516,11 @@ end
 # What the generated file gives per estimator; an estimator without value forms or readings has these.
 const _NO_TYPES = Dict{String,String}()
 _param_types(::Type) = _NO_TYPES
-_lent_params(::Type) = ()   # lane adapt2: the construction params the manifest marks "lent" (any size)
 # lane adapt2 (offer.attribute_answer): name => (:class_value, text) | (:param,) | (:dict_keys, keys) | (:json_of, slot)
-# (ABI 14, lane adapters2: a sentinel attribute is the core's PRESENT_OPTIONAL / PRESENT_NONE form, never decoded here)
+# | (:rows, container, item types) (lane adapters-thin: a "container_rows" attribute, read flat: open decision 5)
+# | (:keyed, keys attribute) (a state attribute keyed by another: plan `keyed_states`)
+# (ABI 14, lane adapters2: a sentinel attribute is the core's PRESENT_OPTIONAL / PRESENT_NONE form, never decoded here;
+# ABI 15, lane adapters-thin: every other container attribute is the core's PRESENT_RESULT, read nested)
 _answers(::Type) = Dict{String,Tuple}()
 _readings(::Type) = _NO_TYPES
 _param_names(::Type) = ()
@@ -634,15 +652,16 @@ _is_word(e) = e isa _TextLike && String(e) in ("drop", "passthrough")
 _list_word(e) = String(e) == "drop" ? Int64(_LIST_WORDS.drop) : Int64(_LIST_WORDS.passthrough)
 
 # A list of models (a meta-estimator's `estimators`): plain, or of name => model pairs; "drop" / "passthrough" where
-# the parameter takes them. It counts as models only when at least one element IS a model.
+# the parameter takes them. It counts as models only when at least one element IS a model. ABI 15 (lane adapters-thin,
+# K7 row 36): the names are sent AS GIVEN ("" for an unnamed item); the core decides all-or-none in its words.
 function _estimator_list(x)
     # a container of numbers is never one (no scan of a numeric array parameter)
     (x isa AbstractVector || x isa Tuple) && !isempty(x) && !(eltype(x) <: Real) || return nothing
-    named = all(e -> e isa Pair && first(e) isa _TextLike, x)
-    items = named ? [last(e) for e in x] : collect(x)
+    named(e) = e isa Pair && first(e) isa _TextLike
+    items = Any[named(e) ? last(e) : e for e in x]
     any(e -> e isa AbstractEstimator, items) || return nothing
     all(e -> e isa AbstractEstimator || _is_word(e), items) || return nothing
-    return items, named ? join((String(first(e)) for e in x), '\x1f') : nothing
+    return items, any(named, x) ? join((named(e) ? String(first(e)) : "" for e in x), '\x1f') : nothing
 end
 
 """The core's named value of one Julia value (a construction, a fit's or a method's keyword, a function's value).
@@ -655,13 +674,9 @@ function _pack!(v::_Named, key::String, x, vtype::AbstractString)
         # marked MOJOLEARN_VALUE_BOOLS (never 1-based: the core shifts no mask); the core reads it as a mask
         _push!(v, key, _VALUE.integers | _VALUE_BOOLS; number = 0.0, integer = Int64(length(x)),
                tuple = Int64[b ? 1 : 0 for b in x])
-    elseif _is_fold_pairs(x)
-        # ABI 15 (lane wiring-core, as Python's `_fold_pairs_value`): explicit folds, (train, test) row positions per
-        # fold, laid out as THE FOLDS WORDS (MOJOLEARN_VALUE_FOLD_PAIRS); the core makes its `_IterableCV` splitter.
-        # Checked before the list-of-tuples texts: a fold is a pair of integer vectors, never a record of texts
-        _fold_pairs!(v, key, x)
-    elseif x isa AbstractVector && !isempty(x) && all(e -> e isa Tuple, x)
-        # lane adapt2 (nn1b W4, offer.tuple_texts): a list of tuples, each one text of its fields joined by "\x1f"
+    elseif x isa AbstractVector && !isempty(x) && all(e -> e isa Tuple && !any(f -> f isa AbstractArray, e), x)
+        # lane adapt2 (nn1b W4, offer.tuple_texts): a list of tuples of scalars, each one text of its fields joined by
+        # "\x1f" (a tuple holding arrays, explicit folds' (train, test), is a nested value: ONE TREE below)
         _pack!(v, key, tuple_texts(x), vtype)
     elseif x isa Bool
         _push!(v, key, _VALUE.bool; number = x ? 1.0 : 0.0, integer = Int64(x))
@@ -750,39 +765,18 @@ function _pack!(v::_Named, key::String, x, vtype::AbstractString)
         _pack_dict!(v, key, x)
     elseif x isa AbstractDict || x isa NamedTuple || x isa AbstractVector || x isa Tuple
         # ABI 14 (core-params W9): any other nested value (a Dict of mixed values, a Vector of Dicts, nested lists) is
-        # ONE TREE value; the core reads it (its JSON text, a grid's candidates, param groups)
+        # ONE TREE value; the core reads it (its JSON text, a grid's candidates, param groups). ABI 15 (lane
+        # adapters-thin, K7 rows 7, 8): explicit folds ([(train, test), ...]) are such a value too, laid out as any other
+        # (each side a LIST of INT nodes) and marked MOJOLEARN_VALUE_BASE1 (Julia's rows count from 1); the core
+        # recognises the folds and shifts their rows once. (Deleted: `_is_side`, `_is_fold`, `_is_fold_pairs`,
+        # `_fold_pairs!`: the folds detection and THE FOLDS WORDS.)
         _pack_tree!(v, key, x)
+        v.kinds[end] |= _VALUE_BASE1
     else
         throw(ArgumentError("$key: a $(typeof(x)) is not a value the core takes (a number, a string or Symbol, " *
                             "true / false, `nothing` for None, a Tuple, Vector or Dict of such values, a numeric " *
                             "array, a model, or a Vector of models)"))
     end
-    return v
-end
-
-# EXPLICIT FOLDS (ABI 15; capi/mojolearn_core.h MOJOLEARN_VALUE_FOLD_PAIRS): a non-empty Vector / Tuple of folds, each
-# a 2-Tuple or 2-Pair or 2-Vector (train, test) of integer vectors (scikit-learn's cv as a list of index pairs).
-_is_side(s) = (s isa AbstractVector{<:Integer} && !(eltype(s) <: Bool)) ||
-              (s isa AbstractVector && !isempty(s) && all(e -> e isa Integer && !(e isa Bool), s))
-_is_fold(p) = (p isa Tuple || p isa Pair || p isa AbstractVector) && length(p) == 2 &&
-              _is_side(first(p)) && _is_side(last(p))
-_is_fold_pairs(x) = (x isa AbstractVector || x isa Tuple) && !isempty(x) && !(eltype(x) <: Number) &&
-                    all(_is_fold, x)
-
-# THE FOLDS WORDS (layout only): [P, n_train..., n_test..., every fold's train rows, every fold's test rows], int64.
-# Rows are Julia's 1-based positions AS GIVEN, marked MOJOLEARN_VALUE_BASE1: the core takes 1 off each once (no adapter
-# shifts an index).
-function _fold_pairs!(v::_Named, key::String, pairs)
-    trains = [first(p) for p in pairs]
-    tests = [last(p) for p in pairs]
-    words = Int64[length(pairs)]
-    append!(words, Int64[length(t) for t in trains])
-    append!(words, Int64[length(t) for t in tests])
-    for side in (trains, tests), t in side  # driver-loop: over the folds' sides (the rows are laid out once)
-        append!(words, t)
-    end
-    push!(v.keep, words)
-    _push!(v, key, _VALUE_FOLD_PAIRS | _VALUE_BASE1; integer = Int64(length(words)), tuple = words)
     return v
 end
 
@@ -806,7 +800,13 @@ end
 # entries, each a key node then its value node. `arrays` receives the arrays inside, in order, for the call's array
 # block (nothing: an array inside is refused, the call has none). The core reads every node (JSON text, grid checks,
 # group lifting). Layout only: one walk of the value.
-function _pack_tree!(v::_Named, key::String, value; arrays = nothing, offset::Integer = 0)
+# ABI 15 (lane adapters-thin, K5 row 6): `leaves` (digest(value) only: `_digest_call`) takes ANY Julia value with the four
+# leaf kinds: bytes (a Vector{UInt8}: MOJOLEARN_TREE_BYTES, its lower-case hex), an integer beyond Int64
+# (MOJOLEARN_TREE_BIGINT, its decimal digits), an object (a DigestRecord or any Julia struct: MOJOLEARN_TREE_RECORD, its
+# class name, then EVERY field as a key node and its value node; the core keeps the fields it counts) and any other value
+# (MOJOLEARN_TREE_OTHER, its type's name); each numeric array (a Bool array too) is an ARRAY node, item k of `arrays`.
+# The core writes the structure text (core/runtime_digest_value.mojo). (Deleted: `_digest_parts`, the encoder.)
+function _pack_tree!(v::_Named, key::String, value; arrays = nothing, offset::Integer = 0, leaves::Bool = false)
     words, numbers, texts = Int64[], Float64[], UInt8[]
     function node(x)  # driver-loop: over the value's nodes (its structure, never its array elements)
         j = length(numbers)
@@ -820,7 +820,8 @@ function _pack_tree!(v::_Named, key::String, value; arrays = nothing, offset::In
         elseif x isa Integer && typemin(Int64) <= x <= typemax(Int64)
             kind, exact = _VALUE.int, Int64(x); numbers[end] = Float64(x)
         elseif x isa Integer
-            kind, text = _VALUE.str, string(x)        # (an integer beyond Int64: its digits, as Python's)
+            # (an integer beyond Int64: its digits, as Python's; a BIGINT leaf for digest)
+            kind, text = leaves ? _TREE_BIGINT : _VALUE.str, string(x)
         elseif x isa Real
             kind = _VALUE.float; numbers[end] = Float64(x)
         elseif x isa _TextLike
@@ -834,13 +835,33 @@ function _pack_tree!(v::_Named, key::String, value; arrays = nothing, offset::In
                 node(k isa Symbol ? String(k) : k)
                 node(e)
             end
+        elseif leaves && x isa AbstractVector{UInt8}
+            kind, text = _TREE_BYTES, bytes2hex(x)
+        elseif x isa Pair
+            # (a fold given as train => test: a TUPLE of its two sides)
+            kind, count = _TREE_TUPLE, 2
+            node(first(x)); node(last(x))
         elseif x isa Tuple || (x isa AbstractVector && !(eltype(x) <: Number && arrays !== nothing))
             kind, count = x isa Tuple ? _TREE_TUPLE : _TREE_LIST, length(x)
             foreach(node, x)
-        elseif x isa AbstractArray
+        elseif x isa AbstractArray && (!leaves || eltype(x) <: Number)
             arrays === nothing && throw(ArgumentError("$key: an array inside a nested value is not taken by this call"))
             push!(arrays, x)
             kind, exact = _TREE_ARRAY, Int64(offset + length(arrays) - 1)   # (its position in the call's block)
+        elseif leaves && x isa DigestRecord
+            kind, text, count = _TREE_RECORD, x.class, length(x.fields)
+            for (k, e) in x.fields
+                node(k); node(e)
+            end
+        elseif leaves && isstructtype(typeof(x)) && !(x isa Number) && !(x isa AbstractArray)
+            # a Julia struct is an object: its type's name and every field as Julia holds it (the core's object rule)
+            T = typeof(x)
+            kind, text, count = _TREE_RECORD, string(nameof(T)), fieldcount(T)
+            for f in fieldnames(T)
+                node(String(f)); node(isdefined(x, f) ? getfield(x, f) : nothing)
+            end
+        elseif leaves
+            kind, text = _TREE_OTHER, string(nameof(typeof(x)))
         else
             throw(ArgumentError("$key: a $(typeof(x)) is not a value the core takes inside a nested value"))
         end
@@ -923,22 +944,16 @@ function _keywords(kwargs, types::Dict{String,String}, positions = ())
     return v
 end
 
-# LENT VALUES (ABI 11, decision (q); capi/mojolearn_core.h MOJOLEARN_VALUE_LENT): every ARRAY value of at least 64
-# elements of a construction or of set_params! is lent for the state's life: its kind carries the flag (the manifest's
-# value_flags.lent; 0 for a manifest without it: nothing changes) and the buffer it points into is returned, by name,
-# for the model to hold (`Estimator.lent`). A Vector{Float64} / Vector{Int64} the caller gave is that buffer (no copy);
-# any other array was converted once by `_pack!` and the model holds the copy. Do not modify an array a model was given.
-function _lend!(v::_Named, always = ())
+# LENT VALUES (ABI 11, decision (q); capi/mojolearn_core.h MOJOLEARN_VALUE_LENT): every ARRAY value of a construction or
+# of set_params! is offered lent for the state's life: its kind carries the flag and the buffer it points into is
+# returned, by name, for the model to hold (`Estimator.lent`). ABI 15 (lane adapters-thin, K7 row 9): THE CORE ALONE
+# DECIDES VIEW OR COPY (its size rule and its "keep": false params); no size is compared here. A Vector{Float64} the
+# caller gave is that buffer (no copy); any other array is described (`_push_described!`) and the model holds the
+# descriptor and its array. Do not modify an array a model was given. (Deleted: the 64-element rule, `_lent_params`.)
+function _lend!(v::_Named)
     held = Dict{String,Any}()
-    _VALUE_LENT == 0 && return held
     for i in eachindex(v.kinds)
-        # lane LENT's rule (wiring-contracts.md "## LENT" (1)): the core borrows only an ARRAY of >= 64 float64 elements,
-        # contiguous row-major: `_pack!` hands exactly that (the caller's Vector{Float64} itself, else the one row-major
-        # Float64 copy of a Matrix, a view or another eltype), which the model keeps. A smaller ARRAY, and INTEGERS /
-        # DATETIMES (the flag would mean a copy there), go unflagged: the core copies them once, nothing is held
-        # (lane adapt2, wire-gen2 A10.4: a param in `always`, the manifest's "lent", is lent at ANY size)
-        if v.kinds[i] == _VALUE.array && (length(v.tuples[i]) >= _LENT_MIN_ELEMENTS ||
-                                          (v.keys[i] in always && !isempty(v.tuples[i])))
+        if v.kinds[i] == _VALUE.array
             v.kinds[i] |= _VALUE_LENT
             held[v.keys[i]] = v.tuples[i]
         elseif v.kinds[i] == (_VALUE.array | _VALUE_STRIDED)
@@ -1040,7 +1055,7 @@ function _construct(::Type{Estimator{N}}, given::NamedTuple, extra; entry::Union
         push!(params, Symbol(k) => xv)
         _pack!(v, String(k), xv, "")
     end
-    lent = _lend!(v, _lent_params(Estimator{N}))
+    lent = _lend!(v)
     family = Ref{Int64}(-1)
     state = Ref{Int64}(0)
     # a construction takes no lock ("THREADS": the state table locks itself); a nested model passed here is read during
@@ -1107,16 +1122,13 @@ function _grid_entries(g)
 end
 
 # A construction value of a "delivered" param (the manifest's "delivered_by": a dict form of named arrays, or one
-# array) as (the value sent at NEW: a Dict naming each array's element count, the block's key => array pairs); any
-# other value as (itself, no block). Layout only: names and sizes.
+# array) as (the value sent at NEW: not sent, the block's key => array pairs); any other value as (itself, no block).
+# ABI 15 (lane adapters-thin, K7 row 35): the arrays go AS GIVEN, the named block; the core counts and delivers them.
+# (Deleted: the Dict of element counts sent as the param's value.)
 function _delivered(value, key::String)
-    if value isa AbstractDict || value isa NamedTuple
-        return Dict{String,Int64}(String(k) => Int64(length(a)) for (k, a) in pairs(value)),
-               Pair{String,Any}[String(k) => a for (k, a) in pairs(value)]
-    elseif value isa AbstractArray
-        return Dict{String,Int64}(key => Int64(length(value))), Pair{String,Any}[key => value]
-    end
-    return value, nothing
+    (value isa AbstractDict || value isa NamedTuple) && return (_UNSET, _named_block(value))
+    value isa AbstractArray && return (_UNSET, Pair{String,Any}[key => value])
+    return (value, nothing)
 end
 
 # (adapters3, wire6 W6-4: `_deliver!`, the second delivering call, deleted: mojolearn_estimator_new_with_block delivers
@@ -1142,69 +1154,21 @@ function _dict_attribute(values, keys::Vector{String})
     return Dict{String,Float64}(keys[i] => Float64(v[i]) for i in 1:min(length(keys), length(v)))
 end
 
-# lane adapt2 (misc-b2 W-DIGEST, offer.filled_from): THE ONE ENCODER of this adapter (core/runtime_digest_value.mojo's
-# grammar, offer.DIGEST_STRUCTURE): a numeric array of Float32 / Float64 / Int32 / Int64 is the value itself (whole);
-# any other value its structure text and the arrays inside it. Reads the value's structure only. ABI 14 (lane
-# adapters2; core-admission row 10, WIRE_MOVE_CONTRACT.md A5): every array leaf is `a<k>;` (a Bool array passed as it is,
-# described with MOJOLEARN_DTYPE_BOOL), and an OBJECT (a DigestRecord, any Julia struct) is the record node
-# `r<hex class>;<n>;` followed by EVERY (field name, value) pair as Julia holds them: the core applies the object rule
-# (which fields count). (Deleted: the "__class__" dict this runtime built, the `B<k>;` bool marker and its byte copy.)
+# A record value for digest(value) (a Python object of the class `class` with these fields): the TREE's RECORD node
+# (`_pack_tree!` with `leaves`). Any Julia struct is a record of its type's name and fields too.
 struct DigestRecord
     class::String
     fields::Vector{Pair{String,Any}}
 end
 
-function _digest_parts(value)
-    if value isa AbstractArray{<:Union{Float32,Float64,Int32,Int64}}
-        return (value, nothing, Any[])
-    end
-    io = IOBuffer()
-    items = Any[]
-    hexs(raw) = (print(io, bytes2hex(raw)); print(io, ';'))
-    function node(v)
-        if v === nothing
-            print(io, 'N')
-        elseif v isa Bool
-            print(io, v ? 'T' : 'F')
-        elseif v isa Integer
-            print(io, 'i', string(v), ';')
-        elseif v isa AbstractFloat
-            print(io, 'f', string(reinterpret(UInt64, Float64(v)); base = 16, pad = 16))
-        elseif v isa AbstractString || v isa Symbol
-            print(io, 's'); hexs(codeunits(String(v)))
-        elseif v isa AbstractVector{UInt8}
-            print(io, 'b'); hexs(v)
-        elseif v isa AbstractArray{<:Number}
-            # (a Bool array too: passed as it is, the core reads it described as MOJOLEARN_DTYPE_BOOL)
-            print(io, 'a', length(items), ';')
-            push!(items, v)
-        elseif v isa Tuple || v isa AbstractVector
-            print(io, 'l', length(v), ';')
-            foreach(node, v)
-        elseif v isa AbstractDict || v isa NamedTuple
-            print(io, 'd', length(v), ';')
-            for (k, x) in pairs(v)
-                node(k isa Symbol ? String(k) : k)
-                node(x)
-            end
-        elseif v isa DigestRecord
-            print(io, 'r'); hexs(codeunits(v.class)); print(io, length(v.fields), ';')
-            for (k, x) in v.fields
-                node(k); node(x)
-            end
-        elseif isstructtype(typeof(v)) && !(v isa Number)
-            # a Julia struct is an object: its type's name and every field as Julia holds it (the core's object rule)
-            T = typeof(v)
-            print(io, 'r'); hexs(codeunits(string(nameof(T)))); print(io, fieldcount(T), ';')
-            for f in fieldnames(T)
-                node(String(f)); node(isdefined(v, f) ? getfield(v, f) : nothing)
-            end
-        else
-            print(io, 'o'); hexs(codeunits(string(nameof(typeof(v)))))
-        end
-    end
-    node(value)
-    return (nothing, String(take!(io)), items)
+# ABI 15 (lane adapters-thin, K5 row 6; plan `tree_filled`): THE CALL OF digest(value). A numeric array of Float32 /
+# Float64 / Int32 / Int64 goes as the `source` array itself; any other value as ONE TREE under the `structure` param
+# (`_pack_tree!` with the four leaf kinds), its numeric arrays the `items` array list (an ARRAY node's word is its item
+# index). The core writes the structure text. (Deleted: `_digest_parts`, the structure encoder.)
+function _digest_call(f, value, source::String, structure::String, items::String, kwargs)
+    value isa AbstractArray{<:Union{Float32,Float64,Int32,Int64}} &&
+        return _function_call(f, NamedTuple{(Symbol(source),)}((value,)), NamedTuple(), kwargs)
+    return _function_call(f, NamedTuple(), NamedTuple(), kwargs; tree = (structure, items, value))
 end
 
 # The kind's capability mask names the state and is not a schema read, and the kind's GIL_FREE bit is what is being
@@ -1311,17 +1275,15 @@ function _describe(A::AbstractArray, arg::AbstractString)
     return _Desc(w, A)
 end
 
-# A described argument: rows, cols as the call reads them (rank 3: n rows of t * f columns, t its steps).
+# A described argument: rows, cols as the call reads them (rank 3: n rows of t * f columns). ABI 15 (lane adapters-thin,
+# K7 row 22): a rank-3 X is ONE strided descriptor of rank 3 for the fit and the call (the core reads its steps from
+# it); only the sizing ask carries MOJOLEARN_X_STEPS (`_steps_word`).
 function _described(A::AbstractArray, arg::AbstractString)
     d = _describe(A, arg)
     N = ndims(A)
     rows = N >= 1 ? Int64(size(A, 1)) : Int64(1)
-    cols = N >= 2 ? Int64(size(A, 2)) : Int64(1)
-    steps = Int64(0)
-    if N == 3
-        cols, steps = Int64(size(A, 2) * size(A, 3)), Int64(size(A, 2))
-    end
-    return _Arr(d, rows, cols, _LAYOUT_STRIDED, false, Int64(N), steps)
+    cols = N >= 3 ? Int64(size(A, 2) * size(A, 3)) : N >= 2 ? Int64(size(A, 2)) : Int64(1)
+    return _Arr(d, rows, cols, _LAYOUT_STRIDED, false, Int64(N))
 end
 
 function _type(code::Integer)
@@ -1333,7 +1295,7 @@ function _type(code::Integer)
 end
 
 # What one array argument hands the core: the Julia object read (the caller's array, its descriptor, or the one packed
-# buffer of text labels), its shape, its dtype word, its rank as the caller holds it and (rank 3) its steps.
+# buffer of text labels), its shape, its dtype word and its rank as the caller holds it.
 struct _Arr
     data::Any
     rows::Int64
@@ -1341,10 +1303,9 @@ struct _Arr
     dtype::Int64
     copied::Bool
     rank::Int64
-    steps::Int64
 end
-_Arr(data, rows, cols, dtype, copied) = _Arr(data, rows, cols, dtype, copied, Int64(2), Int64(0))
-const _NO_ARR = _Arr(nothing, 0, 0, _DTYPE_F32, false, 0, 0)
+_Arr(data, rows, cols, dtype, copied) = _Arr(data, rows, cols, dtype, copied, Int64(2))
+const _NO_ARR = _Arr(nothing, 0, 0, _DTYPE_F32, false, 0)
 const _CORE_CODES = (_DTYPE_F32, _DTYPE_F64, _DTYPE_I32, _DTYPE_I64)
 # the dtypes a "given" X travels in as it is (the manifest's input dtype "given": the member reads the caller's dtype)
 const _GIVEN_CODES = (_DTYPE_F32, _DTYPE_F64, _DTYPE_I32, _DTYPE_I64, _DTYPE_U8, _DTYPE_U32, _DTYPE_I8, _DTYPE_C64,
@@ -1391,14 +1352,14 @@ function _array_arg(A, arg::AbstractString; accept = _CORE_CODES, ranks = (1, 2)
         s = _strides(A)
         if s !== nothing
             if N == 1 && (s[1] == 1 || length(A) <= 1)
-                return _Arr(A, Int64(length(A)), Int64(1), code, false, Int64(1), Int64(0))
+                return _Arr(A, Int64(length(A)), Int64(1), code, false, Int64(1))
             elseif N == 2
                 rows, cols = Int64(size(A, 1)), Int64(size(A, 2))
                 if (s[2] == 1 || cols <= 1) && (s[1] == cols || rows <= 1)
-                    return _Arr(A, rows, cols, code, false, Int64(2), Int64(0))
+                    return _Arr(A, rows, cols, code, false, Int64(2))
                 elseif (code in _CORE_CODES || code == _DTYPE_C64) && (s[1] == 1 || rows <= 1) &&
                        (s[2] == rows || cols <= 1)
-                    return _Arr(A, rows, cols, code | _LAYOUT_COLUMN_MAJOR, false, Int64(2), Int64(0))
+                    return _Arr(A, rows, cols, code | _LAYOUT_COLUMN_MAJOR, false, Int64(2))
                 end
             end
         end
@@ -1574,7 +1535,7 @@ function _table_arg(X::NamedTuple, arg::AbstractString = "X")
     isempty(block) && append!(block, zeros(Int64, _COLUMN_WORDS))  # (a valid address for a table of no column)
     push!(keep, block)
     words = Int64[rows, cols, cols, _word(pointer(block)), 0, 0]
-    return _Arr(_TableHold(words, keep), rows, cols, _X_TABLE, false, Int64(2), Int64(0))
+    return _Arr(_TableHold(words, keep), rows, cols, _X_TABLE, false, Int64(2))
 end
 
 # An array of a call's array block given as a table: a fit's eval_set X (rank 2, rows x cols, MOJOLEARN_X_TABLE); the
@@ -1588,14 +1549,16 @@ end
 # (MOJOLEARN_SPARSE_DENSIFY for a method that takes dense X only: the core decides and densifies, ABI 14 row 34); else
 # by THE COPY RULE (`_array_arg`) in the dtypes the method reads: X in its own dtype ("given", a DateTime X described as
 # nanoseconds), complex64 ("C64": any other complex described, the core casts once), else the four core reals; a rank-3
-# X (samples x steps x features) is described, n rows of t * f, t its MOJOLEARN_X_STEPS. Returns the argument and the
-# flags' step field (0 for a matrix). (Deleted: the rank refusals, `_x3_arg`'s permuting copy, `_given_x_arg`'s copies.)
+# X (samples x steps x features) is ONE rank-3 strided descriptor (the core reads its steps: ABI 15, lane
+# adapters-thin K7 row 22: the fit's and the call's flags carry no step field; the SIZING ask keeps MOJOLEARN_X_STEPS,
+# `_steps_word`). (Deleted: the rank refusals, `_x3_arg`'s
+# permuting copy, `_given_x_arg`'s copies.)
 function _x_arg(X, s)
-    X === nothing && return _NO_ARR, Int64(0)
+    X === nothing && return _NO_ARR
     if X isa NamedTuple
         # lane forms-c: THE TABLE X, for a method whose plan takes one (x_table); one type test for every other X
         s.x_table || throw(ArgumentError("$(s.name) takes X as an array, not a table (a NamedTuple of columns)"))
-        return _table_arg(X), Int64(0)
+        return _table_arg(X)
     end
     hold = _sparse_descriptor(X)
     if hold !== nothing
@@ -1605,12 +1568,22 @@ function _x_arg(X, s)
                                  d.pointers, d.pointer_dtype, d.flags | _SPARSE_DENSIFY, Int64(0), d.pointer_count,
                                  d.index_count, d.data_count)
         end
-        return _Arr(hold, d.rows, d.cols, _LAYOUT_SPARSE, false, Int64(2), Int64(0)), Int64(0)
+        return _Arr(hold, d.rows, d.cols, _LAYOUT_SPARSE, false, Int64(2))
     end
     accept = s.x_dtype === :given ? _GIVEN_CODES : s.x_dtype === :C64 ? (_DTYPE_C64,) : _CORE_CODES
-    a = _array_arg(X, "X"; accept = accept, ranks = s.x_dtype === :given ? (1, 2) : (2,))
-    return a, a.steps << _X_STEPS_SHIFT
+    return _array_arg(X, "X"; accept = accept, ranks = s.x_dtype === :given ? (1, 2) : (2,))
 end
+
+# The SIZING ask's MOJOLEARN_X_STEPS(t) word (mojolearn_member_output_form has no X): t a rank-3 X's second extent, read
+# from its descriptor (a shape read); 0 for any other X. The fit and the call take the rank-3 descriptor alone.
+_steps_word(xa::_Arr) = xa.rank == 3 && xa.data isa _Desc ? Int64(xa.data.words[8]) << _X_STEPS_SHIFT : Int64(0)
+
+# ABI 15 (lane adapters-thin, K7 leftover copy=False): the caller's own float32 X, by pointer, row-major (a dense Vector,
+# a row-major PermutedDimsArray) and writable, given to a TRANSFORM / INVERSE_TRANSFORM, is marked
+# MOJOLEARN_ARRAY_INOUT; the core alone decides whether to write it (a scaler's copy=False). One compare per call.
+_inout(xa::_Arr, op::Int64) =
+    (op == _OP_TRANSFORM || op == _OP_INVERSE_TRANSFORM) && xa.dtype == _DTYPE_F32 && !xa.copied &&
+    (xa.data isa Array{Float32} || (xa.data isa PermutedDimsArray && parent(xa.data) isa Array{Float32})) ? _Arr(xa.data, xa.rows, xa.cols, xa.dtype | _ARRAY_INOUT, false, xa.rank) : xa
 
 
 # ---- y AS THE CALLER HOLDS IT (ABI 14, lane adapters2; core-labels-out rows 4-7: capi/mojolearn_core.h
@@ -1652,7 +1625,7 @@ function _text_labels_arg(labels::AbstractVector)
     # one NUL per label, else a label held a NUL and the core would read it as two
     count(iszero, buf) == length(labels) ||
         throw(ArgumentError("a text label holds a NUL character: the core takes each label as a NUL-ended string"))
-    return _Arr(buf, Int64(length(labels)), Int64(1), _DTYPE_TEXT, true, Int64(1), Int64(0))
+    return _Arr(buf, Int64(length(labels)), Int64(1), _DTYPE_TEXT, true, Int64(1))
 end
 
 # The y dtype word mojolearn_member_output_form takes for the coming y (-1 none): its element word (a described y's
@@ -1686,8 +1659,9 @@ mutable struct _Method
     positions::Vector{String}       # the outputs (by name; the method's own name for its one output) that are positions
     position_params::Vector{String} # the keywords that are positions
     result_object::Vector{String}   # Python's result object: these attributes are read and returned after the call
-    nested::Bool                    # a RESULT field "a__b" is result.a.b (the manifest's "nested_result")
-    x_dtype::Symbol                 # :given (X in its own dtype; a DateTime X as nanoseconds), :C64, or :core
+    # (lane adapters-thin K6: `nested` deleted: a "nested_result" RESULT arrives with dotted names, nested by
+    # `_result_value`)
+    x_dtype::Symbol                # :given (X in its own dtype; a DateTime X as nanoseconds), :C64, or :core
     # lane wire-gen (ABI 13): a method of the RICH form (`_call_rich`: C54 array block, C55 outputs, C59 admit), or
     # nothing (every other method keeps its form)
     rich::Any
@@ -1701,11 +1675,11 @@ mutable struct _Method
     x_table::Bool
 end
 _Method(estimator, name, shape, types; call::Symbol = :core, outputs = String[], positions = String[],
-        position_params = String[], result_object = String[], nested::Bool = false, x_dtype::Symbol = :core,
+        position_params = String[], result_object = String[], x_dtype::Symbol = :core,
         rich = nothing, sparse_out::Bool = false, rich_kw = nothing, array_kw = String[], x_table::Bool = false) =
     _Method(estimator, name, shape, types, 0, 0, 0, 0, -1, 0, -1, "mojolearn: the package is not loaded", call,
             String[o for o in outputs], String[p for p in positions], String[p for p in position_params],
-            String[a for a in result_object], nested, x_dtype, rich, sparse_out, rich_kw, String[a for a in array_kw],
+            String[a for a in result_object], x_dtype, rich, sparse_out, rich_kw, String[a for a in array_kw],
             x_table)
 
 # lane wire-gen2 (C60 "output" "same" / "csr"): a sparse X's answer from the RESULT's fields (data; indices / indptr /
@@ -1771,7 +1745,6 @@ function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.
     X = pop!(given, "X", nothing)
     y = pop!(given, "y", nothing)
     w = pop!(given, "sample_weight", nothing)
-    steps = Int64(0)
     xa, ya = _NO_ARR, _NO_ARR
     if r.ragged && X !== nothing
         # lm1 G4: the items back to back as X (bytes or int64 ids), their lengths as y (int64, d x 1)
@@ -1789,7 +1762,7 @@ function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.
         ids = Vector{Int64}(X)
         xa = _Arr(ids, Int64(1), Int64(length(ids)), _DTYPE_I64, true)
     elseif X !== nothing
-        xa, steps = _x_arg(X, s)
+        xa = _x_arg(X, s)
     end
     if y !== nothing && ya === _NO_ARR
         ya = _y_arg(y)
@@ -1852,7 +1825,7 @@ function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.
     two = Int64[2]
     want = false
     any_dst = false
-    flags = (s.query >= 0 ? s.query + 1 : Int64(0)) | steps
+    flags = s.query >= 0 ? s.query + 1 : Int64(0)
     value = Ref{Float64}(0.0)
     result = Ref{Int64}(0)
     notes = nothing
@@ -1897,9 +1870,8 @@ function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.
         if result[] != 0
             try
                 notes = _result_notices(result[])
-                for name in _result_names(result[])
-                    fields[name] = _result_field(result[], name)
-                end
+                # (lane adapters-thin, K1: each output by its name, nested by "@nesting": a list output's items)
+                fields = _result_by_name(result[])
             finally
                 ccall(_fp_result_free[], Int64, (Int64,), result[])
             end
@@ -2010,14 +1982,14 @@ function _fit!(m::Estimator, s::_Method, X, y, w, kwargs)
     end
     (s.output == _OUTPUT.result || s.call === :result) && return _fit_result!(m, s, X, y, w, kwargs)
     h = _live(m)
-    xa, steps = _x_arg(X, s)
+    xa = _x_arg(X, s)
     ya = _fit_y(s, y)
     classes = ya.data === nothing ? Int64(0) : _CLASSES_GIVEN
     wa = w === nothing ? _NO_ARR : _weights_arg(w)
     kw = _keywords(kwargs, s.types, s.position_params)
     # (adapters3, wire6 W6-2: a partial step asks for its warnings; ABI 15, lane old-python-core r2: a WHOLE fit too,
     # so an (n, 1) matrix y for a vector-y method raises its DataConversionWarning; `noticed` set when it left some)
-    flags = (s.op == _OP_PARTIAL_FIT ? _OP_PARTIAL_FIT : Int64(0)) | _CALL_NOTICES | steps
+    flags = (s.op == _OP_PARTIAL_FIT ? _OP_PARTIAL_FIT : Int64(0)) | _CALL_NOTICES
     noticed = Ref(false)
     xd, yd, wd = xa.data, ya.data, wa.data
     out = _serially(m) do
@@ -2026,11 +1998,12 @@ function _fit!(m::Estimator, s::_Method, X, y, w, kwargs)
             # the training rows' output, presented by the core from the settings and THIS input (a fit without X, a
             # label transformer's fit_transform!, asks with y's rows)
             nrows = xa.data !== nothing ? xa.rows : ya.rows
-            form = _output_form(m, h, s.fit_output, _SIZE_FIT_OUTPUT | steps, nrows, xa.cols,
+            form = _output_form(m, h, s.fit_output, _SIZE_FIT_OUTPUT | _steps_word(xa), nrows, xa.cols,
                                 ya.data === nothing ? Int64(0) : ya.cols, _y_word(ya))
-            # TEXT labels: the core writes the LABELS into a RESULT field (no dst holds text; nothing mapped here)
-            form[8] == _CALL_FORM_RESULT &&
-                return _call!(m, h, s.op, s.fit_output | steps, xa, ya, wa, kw, nothing, 0, 0, nothing, true)
+            # TEXT labels: the core writes the LABELS into a RESULT field (no dst holds text; nothing mapped here);
+            # THE LIST FORM (ABI 15, lane adapters-thin K2): one array per output, a RESULT call read nested
+            (form[8] == _CALL_FORM_RESULT || form[8] == _CALL_FORM_LIST) &&
+                return _list_or_value(_call!(m, h, s.op, s.fit_output, xa, ya, wa, kw, nothing, 0, 0, nothing, true))
         end
         dst, dst_dtype = form === nothing ? (nothing, Int64(0)) : _form_array(form)
         GC.@preserve xd yd wd dst begin
@@ -2070,19 +2043,20 @@ end
 # SCORE only): what it refuses, the core refuses in words.
 function _fit_result!(m::Estimator, s::_Method, X, y, w, kwargs)
     h = _live(m)
-    xa, steps = _x_arg(X, s)
+    xa = _x_arg(X, s)
     ya = _fit_y(s, y)
     wa = w === nothing ? _NO_ARR : _weights_arg(w)
-    out = _call!(m, h, _OP_FIT, s.fit_output | steps, xa, ya, wa, _keywords(kwargs, s.types, s.position_params),
+    out = _call!(m, h, _OP_FIT, s.fit_output, xa, ya, wa, _keywords(kwargs, s.types, s.position_params),
                  nothing, 0, 0, nothing, true)
     _after_fit!(m)
     return _shape_result(m, s, out)
 end
 
 # A RESULT's fields as the method gives them (lane W2-GEN): positions from 1 by field name, several fields in Python's
-# tuple order (the manifest's outputs) as a NamedTuple (it iterates as that tuple: `a, b = kneighbors(m, X)`), a nested
-# result ("a__b") as nested NamedTuples; one field: its value (class-coded fields of a fit on text labels are the labels:
-# the core writes them, ABI 14).
+# tuple order (the manifest's outputs) as a NamedTuple (it iterates as that tuple: `a, b = kneighbors(m, X)`); one field:
+# its value (class-coded fields of a fit on text labels are the labels: the core writes them, ABI 14). A nested result
+# (bayes summary) arrives with dotted names, already nested by `_result_value` (ABI 15, lane adapters-thin K6; `_nest`
+# and its "a__b" split deleted).
 function _shape_result(m::Estimator, s::_Method, out)
     if out isa NamedTuple
         names = collect(keys(out))
@@ -2092,35 +2066,17 @@ function _shape_result(m::Estimator, s::_Method, out)
                               for (i, k) in enumerate(names)])
             names, vals = names[order], vals[order]
         end
-        nt = NamedTuple{Tuple(names)}(Tuple(vals))
-        return s.nested ? _nest(nt) : nt
+        return NamedTuple{Tuple(names)}(Tuple(vals))
     end
     out === nothing && return out
     isempty(s.positions) || return _from0(out)       # (one field: the method's one positions output)
     return out
 end
 
-# Fields "a__b" as nested NamedTuples (result.a.b), in the fields' first-seen order.
-function _nest(nt::NamedTuple)
-    groups = Pair{Symbol,Any}[]
-    for (k, v) in pairs(nt)
-        parts = split(String(k), "__"; limit = 2)
-        head = Symbol(parts[1])
-        if length(parts) == 1
-            push!(groups, head => v)
-        else
-            i = findfirst(p -> first(p) === head, groups)
-            inner = (Symbol(parts[2]) => v)
-            if i === nothing
-                push!(groups, head => Pair{Symbol,Any}[inner])
-            else
-                push!(last(groups[i]), inner)
-            end
-        end
-    end
-    vals = Any[last(g) isa Vector{Pair{Symbol,Any}} ? _nest((; last(g)...)) : last(g) for g in groups]
-    return NamedTuple{Tuple(first.(groups))}(Tuple(vals))
-end
+# THE LIST FORM's answer (ABI 15, lane adapters-thin K2): the RESULT call of a fit of several outputs answers the one
+# output "<out>" as a LIST of arrays (FIELDS, nested); one output answers the array itself (VALUE). The method answers
+# the list or the one array, as scikit-learn does (`_result_value` read it; nothing is counted or cut here).
+_list_or_value(out) = out isa NamedTuple && length(out) == 1 ? out[1] : out
 
 # ABI 9: the warnings a fit left (mojolearn_estimator_notice), raised as Julia warnings with the Python warning's
 # words, in Python's order; `category` is the Python warning class.
@@ -2191,8 +2147,8 @@ end
 function _apply(m::Estimator, s::_Method, X, y, w, kwargs)
     _usable(s)
     h = _live(m)
-    xa, steps = _x_arg(X, s)
-    flags = (s.query >= 0 ? s.query + 1 : Int64(0)) | steps
+    xa = _inout(_x_arg(X, s), s.op)
+    flags = s.query >= 0 ? s.query + 1 : Int64(0)
     kw = _keywords(s.call === :names ? _names_keywords(kwargs) : kwargs, s.types, s.position_params)
     # a y the C method does not read (KMeans.score(X, y=None): Python ignores it) is not sent
     ya = y === nothing || !_has(s.inputs, _INPUT.y) ? _NO_ARR : _y_arg(y)
@@ -2215,11 +2171,14 @@ function _apply(m::Estimator, s::_Method, X, y, w, kwargs)
         return _shape_result(m, s, _call!(m, h, s.op, flags, xa, ya, wa, kw, nothing, 0, 0, nothing, true))
     end
     # THE PRESENTED FORM (ask with this call's flags and its input's rows: X's, or y's for a call without X, a label
-    # transformer's), then the call into the array of that form, or (TEXT labels) the RESULT field of the call
+    # transformer's), then the call into the array of that form, or (TEXT labels) the RESULT field of the call, or (THE
+    # LIST FORM, ABI 15, lane adapters-thin K2: a fit of several outputs) the RESULT call's list of arrays. (Deleted:
+    # `_split_outputs`, the counts read after the call and the column cut.)
     nrows = xa.data !== nothing ? xa.rows : ya.rows
     out = _serially(m) do
-        form = _output_form(m, h, s.op, flags, nrows, xa.cols, Int64(0), Int64(-1))
-        form[8] == _CALL_FORM_RESULT && return _call!(m, h, s.op, flags, xa, ya, _NO_ARR, kw, nothing, 0, 0, nothing, true)
+        form = _output_form(m, h, s.op, flags | _steps_word(xa), nrows, xa.cols, Int64(0), Int64(-1))
+        (form[8] == _CALL_FORM_RESULT || form[8] == _CALL_FORM_LIST) &&
+            return _list_or_value(_call!(m, h, s.op, flags, xa, ya, _NO_ARR, kw, nothing, 0, 0, nothing, true))
         dst, code = _form_array(form)
         _call!(m, h, s.op, flags, xa, ya, wa, kw, dst, form[2], code, nothing, false)
         dst
@@ -2233,6 +2192,15 @@ end
 # manifest's "python_positional"): merged into the keywords; one not given (`_UNSET`) leaves a keyword of that name as
 # it is.
 _with_positional(kwargs, given::NamedTuple) = (; kwargs..., (k => v for (k, v) in pairs(given) if !(v isa _Unset))...)
+
+# lane adapters-thin (leftover, manifest "iterated": LeavePOut.split over split_window): the answer as Julia's LAZY
+# sequence: the count once (`total(model, X; kwargs...)`), then one `window(model, X; start, count)` call per `chunk`
+# items, as each is iterated (the core answers each window's (train, test) pairs; nothing is computed here)
+function _windows(model, X, kwargs, total, window, chunk::Int)
+    count = total(model, X; kwargs...)
+    n = Int(count isa AbstractArray ? first(count) : count)
+    return Iterators.flatten(window(model, X; start = s, count = chunk) for s in 0:chunk:n-1)
+end
 
 # get_feature_names_out's input_features: a list of texts (one String or Symbol given alone is a list of one)
 function _names_keywords(kwargs)
@@ -2322,7 +2290,7 @@ function _call!(m, h, op::Int64, flags::Int64, xa, ya, wa, kw::_Named, out, oc, 
                 r == 0 && return nothing, nothing
                 try
                     found = _result_notices(r)
-                    return (want_result ? _result_fields(r) : nothing), found
+                    return (want_result ? _result_value(r) : nothing), found
                 finally
                     ccall(_fp_result_free[], Int64, (Int64,), r)
                 end
@@ -2349,25 +2317,37 @@ Python's words.
 """
 attribute(m::Estimator, name::Symbol) = attribute(m, String(name))
 
-# lane parity-wiring (tools/ops/adapter_templates/plan.py `container_of`): a read presented as a Tuple / Vector / Dict of
-# scalars in the stated types (cycled), one per row with `rows`; nothing computed, each element converted once
+# ABI 15 (lane adapters-thin, K4): every container attribute ("tuple" / "list" / "csr") is the core's nested RESULT
+# (MOJOLEARN_PRESENT_RESULT, read by `_attribute_value`), EXCEPT a "container_rows" one: open decision 5 (the rows of a
+# flat read in Julia and R) keeps today's answer, a flat read (`_flat_attribute`) presented one container per ROW of a
+# matrix, else one container of the whole read, each item in its stated type (cycled). (Deleted: `_contain` for every
+# other container: the core writes each item in its stated type, the rows' width and a CSR's shape.)
 const _JL_ITEM_TYPES = Dict("int" => Int64, "float" => Float64, "bool" => Bool, "str" => String)
 
-function _contain(value, container::String, types::Vector{String}, rows::Bool, keys)
+function _rows_container(value, container::String, types::Vector{String})
     value === nothing && return nothing
-    if container == "dict"
-        ks = keys === nothing ? Any[] : (isempty(types) ? collect(vec(keys)) :
-                                         Any[_JL_ITEM_TYPES[types[1]](k) for k in vec(keys)])
-        return Dict(zip(ks, value isa AbstractArray ? vec(value) : collect(value)))
-    end
     shaped(seq) = begin
         items = isempty(types) ? collect(seq) :
                 Any[_JL_ITEM_TYPES[types[mod1(k, length(types))]](v) for (k, v) in enumerate(seq)]
         container == "tuple" ? Tuple(items) : items
     end
     value isa Number && return shaped((value,))
-    rows && value isa AbstractMatrix && return [shaped(value[i, :]) for i in axes(value, 1)]
+    value isa AbstractMatrix && return [shaped(value[i, :]) for i in axes(value, 1)]
     return shaped(vec(value))
+end
+
+# A "container_rows" attribute read flat (mojolearn_estimator_attribute: still served for a container attribute), as
+# float64 in Julia's order (rows x cols; a read of no columns a Vector). One read; nothing for Python's None.
+function _flat_attribute(m::Estimator, est::String, h::Int64, name::AbstractString)
+    return _serially(m) do
+        rows, cols, dtype = Ref{Int64}(0), Ref{Int64}(0), Ref{Int64}(0)
+        _attribute_copy(est, h, name, -1, C_NULL, 0, -1, rows, cols, dtype)
+        dtype[] == _DTYPE_NONE && return nothing
+        out = Matrix{Float64}(undef, rows[], max(cols[], 1))
+        length(out) > 0 && GC.@preserve out _attribute_copy(est, h, name, -1, pointer(out), sizeof(out),
+                                                            _DTYPE_F64 | _LAYOUT_COLUMN_MAJOR, rows, cols, dtype)
+        cols[] == 0 ? vec(out) : out
+    end
 end
 
 function attribute(m::Estimator{N}, name::AbstractString) where {N}
@@ -2387,10 +2367,18 @@ function attribute(m::Estimator{N}, name::AbstractString) where {N}
     if answer !== nothing && answer[1] === :dict_keys
         return _dict_attribute(_attribute_value(m, est, h, name), answer[2])
     end
-    if answer !== nothing && answer[1] === :container
-        # lane parity-wiring (plan.container_of): (:container, "tuple" | "list" | "dict", item types, rows, keys_from)
-        return _contain(_attribute_value(m, est, h, name), answer[2], answer[3], answer[4],
-                        answer[5] === nothing ? nothing : attribute(m, answer[5]))
+    if answer !== nothing && answer[1] === :rows
+        # (:rows, "tuple" | "list", item types): a "container_rows" attribute, read flat (open decision 5)
+        return _rows_container(_flat_attribute(m, est, h, name), answer[2], answer[3])
+    end
+    if answer !== nothing && answer[1] === :keyed
+        # (:keyed, keys attribute): a STATE attribute keyed by another (plan `keyed_states`: SurvivalX's fitters_ by
+        # causes_): the models read, by the keys read (Julia's Dict from the two reads)
+        keys = attribute(m, answer[2])
+        models = _attribute_value(m, est, h, name)
+        (keys === nothing || models === nothing) && return nothing
+        return Dict(zip(keys isa AbstractArray ? vec(keys) : collect(keys),
+                        models isa AbstractArray ? vec(models) : Any[models]))
     end
     form = get(_texts(Estimator{N}), name, nothing)
     form === nothing || return _text_value(_raw_attribute(m, est, h, name, -1), form)
@@ -2437,6 +2425,20 @@ function _attribute_value(m::Estimator, est::String, h::Int64, name::AbstractStr
     end
     (kind == _PRESENT_STATE || kind == _PRESENT_STATES) && return _state_attribute(m, h, name)
     kind == _PRESENT_NONE && return nothing
+    # ABI 15 (lane adapters-thin, K4): a container attribute is the core's nested RESULT (a Tuple / Vector of items in
+    # their stated types, rows of pairs, a CSR record), read by the one nested reader
+    if kind == _PRESENT_RESULT
+        return _serially(m) do
+            result = Ref{Int64}(0)
+            _check("estimator_result", ccall(_fp_estimator_result[], Int64, (Int64, Cstring, Ptr{Int64}), h, name,
+                                             result))
+            try
+                _result_value(result[])
+            finally
+                ccall(_fp_result_free[], Int64, (Int64,), result[])
+            end
+        end
+    end
     return _serially(m) do
         if kind == _PRESENT_LIST || kind == _PRESENT_OPTIONAL
             return Any[_read_item(est, h, name, i, kind == _PRESENT_OPTIONAL) for i in 0:form[3]-1]
@@ -2490,37 +2492,8 @@ function _read_present(est::String, h::Int64, name::AbstractString, item::Intege
     return PermutedDimsArray(reshape(buf, reverse(ext)...), Tuple(length(ext):-1:1))
 end
 
-# lane adapter-split-key (the manifest's "split_by_attribute"; tools/ops/adapter_templates/plan.py SPLIT rule, one for
-# every adapter): a split method's answer as one (n, k_j) VIEW per output (a view keeps its parent answer alive), k_j
-# the values of the fitted integer attribute `name` the core answers. One sizing read per call (all a one-output fit
-# pays): the attribute read as Python's None (MOJOLEARN_DTYPE_NONE: a k-NN classifier fitted on one output) leaves the
-# answer whole; else one copy of its t values. Counts that do not cover the answer's columns are refused in words.
-# Only the offsets are computed here.
-function _split_outputs(m::Estimator{N}, name::AbstractString, answer) where {N}
-    answer isa AbstractMatrix || return answer
-    h = _live(m)
-    est = String(N)
-    ks = _serially(m) do
-        rows, cols, dtype = Ref{Int64}(0), Ref{Int64}(0), Ref{Int64}(0)
-        _attribute_copy(est, h, name, -1, C_NULL, 0, -1, rows, cols, dtype)
-        dtype[] == _DTYPE_NONE && return nothing
-        n = rows[] * cols[]
-        vals = Vector{Int64}(undef, max(n, 0))
-        n > 0 && GC.@preserve vals _attribute_copy(est, h, name, -1, pointer(vals), 8 * n, _DTYPE_I64, rows, cols,
-                                                   dtype)
-        return vals
-    end
-    ks === nothing && return answer
-    sum(ks) == size(answer, 2) || throw(MojolearnError(
-        "RuntimeError: mojolearn: the per-output counts of $name cover $(sum(ks)) of the answer's $(size(answer, 2)) columns"))
-    parts = Vector{Any}(undef, length(ks))
-    at = 0
-    for (j, k) in enumerate(ks)  # driver-loop: over the fit's outputs
-        parts[j] = view(answer, :, at+1:at+k)
-        at += k
-    end
-    return parts
-end
+# (lane adapters-thin K2: `_split_outputs`, the counts read after the call and the column cut, deleted: THE LIST FORM is
+# the core's, `_apply` / `_list_or_value`)
 
 # Item i of a list attribute (mojolearn_estimator_attribute_item): an OPTIONAL item is MOJOLEARN_DTYPE_NONE (`nothing`)
 # or one integer; any other item its stored rows x cols (a TEXT item: one value a String). Layout only.
@@ -3141,31 +3114,29 @@ mutable struct _Function
     follows::Dict{String,String}
     # adapters4 (genfix4 G4-1): the outputs that are one RESULT field per key (read_h5ad's elements): a Dict of them
     by_key::Vector{String}
-    # lane parity-wiring (plan.container_of "split_by"): (output, its lengths output, minus) cut into per-item arrays
-    splits::Vector{Tuple{String,String,Int}}
-    # lane wiring-core: the split outputs whose split_by output holds each item's END (not its length), and the scalar
-    # I64 outputs answered as a Bool
-    split_ends::Vector{String}
+    # ABI 15 (lane adapters-thin, K3; plan output "nested"): the outputs the core answers NESTED in the RESULT (a
+    # "split_by" output cut by the core into "<out>.<j>", a "list" / "per_item" output's "<out>.<i>"), read by name with
+    # the one nested reader; and the sizes outputs the core cuts by and leaves out (plan "sizes_outputs": never offered).
+    # (Deleted: `splits`, `split_ends`, `split_offsets`, `_per_item_fields`: the cut and the "<list>_<name>_<i>" parsing.)
+    nested::Vector{String}
+    sizes::Vector{String}
+    # lane wiring-core: the scalar I64 outputs answered as a Bool
     bools::Vector{String}
     # lane wiring-core (parity-main G18 W4): output => (the member family of the state handle it answers, the param
     # whose given model it may be: "" none): check_cv's cv, get_scorer's scorer
     handles::Dict{String,Tuple{Int64,String}}
     # lane wiring-core (G09 W4): output of state handles => its families output (cross_validate's estimator)
     families::Dict{String,String}
-    # lane wiring-core (G05 W3): the split_ends outputs whose marks are CSR offsets (a leading 0)
-    split_offsets::Vector{String}
 end
 _Function(path, types; lists = String[], named = String[], positions = String[], position_params = String[],
           dst_of = Dict{String,String}(), follows = Dict{String,String}(), by_key = String[],
-          splits = Tuple{String,String,Int}[], split_ends = String[], bools = String[],
-          handles = Dict{String,Tuple{Int64,String}}(), families = Dict{String,String}(),
-          split_offsets = String[]) =
+          nested = String[], sizes = String[], bools = String[],
+          handles = Dict{String,Tuple{Int64,String}}(), families = Dict{String,String}()) =
     _Function(path, types, -1, String[], Int64[], false, "mojolearn: the package is not loaded",
               String[x for x in lists], String[x for x in named], String[x for x in positions],
               String[x for x in position_params], Dict{String,String}(dst_of), Dict{String,String}(follows),
-              String[x for x in by_key], Tuple{String,String,Int}[x for x in splits],
-              String[x for x in split_ends], String[x for x in bools], Dict{String,Tuple{Int64,String}}(handles),
-              Dict{String,String}(families), String[x for x in split_offsets])
+              String[x for x in by_key], String[x for x in nested], String[x for x in sizes],
+              String[x for x in bools], Dict{String,Tuple{Int64,String}}(handles), Dict{String,String}(families))
 
 # lane wiring-core (parity-main G18 W4): a handle a function answers as the caller's own model when it is the one given
 # as that param, `nothing` for 0, else a NEW model of the class the core names (the caller owns it)
@@ -3178,11 +3149,11 @@ function _answered_model(f::_Function, name::String, v, values::NamedTuple)
     return _model(Estimator{Symbol(_state_class_name(h))}, h, fam, Pair{Symbol,Any}[])
 end
 
-# lane parity-wiring: a function's flat outputs cut by their lengths outputs into Vectors of per-item views (the
-# lengths outputs then left out of the result); layout only
-function _split_outputs(f::_Function, names::Vector{String}, outputs::Vector)
-    isempty(f.splits) && isempty(f.families) && return names, outputs
-    cut = Set{String}()
+# A function's outputs as the caller sees them: an output of state handles with its families output made models (K8:
+# state_family, kept), the families outputs and the core's sizes outputs (lane adapters-thin K3) left out; layout only
+function _shown_outputs(f::_Function, names::Vector{String}, outputs::Vector)
+    isempty(f.sizes) && isempty(f.families) && return names, outputs
+    cut = Set{String}(f.sizes)
     for (name, fam) in f.families
         # lane wiring-core: an output of NEW state handles the caller owns, with its families output (cross_validate's
         # estimator): each a model of the class the core names (0, a failed fit: nothing); the families leave
@@ -3194,23 +3165,6 @@ function _split_outputs(f::_Function, names::Vector{String}, outputs::Vector)
         outputs[i] = Any[h == 0 ? nothing : _model(Estimator{Symbol(_state_class_name(Int64(h)))}, Int64(h), Int64(fa),
                                                     Pair{Symbol,Any}[])
                          for (h, fa) in zip(vec(outputs[i]), vec(outputs[j]))]
-    end
-    for (name, by, minus) in f.splits
-        i = findfirst(==(name), names)
-        j = findfirst(==(by), names)
-        (i === nothing || j === nothing || outputs[i] === nothing) && continue
-        flat, at, parts = vec(outputs[i]), 0, Any[]
-        ends = name in f.split_ends  # (lane wiring-core: each item's END, not its length)
-        marks = vec(outputs[j])
-        # (lane wiring-core: CSR offsets, a leading 0 then each item's end: butina_clustering's members)
-        ends && name in f.split_offsets && (marks = marks[2:end])
-        for n in marks
-            len = ends ? Int(n) - at : Int(n) - minus
-            push!(parts, view(flat, at+1:at+len))
-            at += len
-        end
-        outputs[i] = parts
-        push!(cut, by)
     end
     keep = [k for k in eachindex(names) if !(names[k] in cut)]
     return names[keep], outputs[keep]
@@ -3397,7 +3351,7 @@ end
 # given: the core's default; nothing: None), `extra` (names it has no keyword for: the core refuses them in Python's
 # words). Returns its one
 # output, or a NamedTuple of its outputs by name (an output absent for these values is nothing).
-function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, extra)
+function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, extra; tree = nothing)
     _usable(f)
     # lane W2-GEN (feature 7): an out= value (the manifest's "dst_of") is not a named value: the caller's array is that
     # output's dst (`_out_dst`), and the call returns it
@@ -3439,6 +3393,16 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
             push_array!(key, a)
         end
     end
+    if tree !== nothing
+        # ABI 15 (lane adapters-thin, K5: `_digest_call`): (structure param, items array list, value): the value as ONE
+        # TREE (any leaf kind), its numeric arrays the items list, an ARRAY node's word its item index
+        structure, list, value = tree
+        items = Any[]
+        _pack_tree!(v, structure, value; arrays = items, leaves = true)
+        for item in items  # driver-loop: over the value's arrays (its structure)
+            push_array!(list, item)
+        end
+    end
     no = length(f.out_names)
     sranks, sdtypes = zeros(Int64, no), zeros(Int64, no)
     sshapes = zeros(Int64, max(no, 1) * _RANK_MAX)
@@ -3467,8 +3431,10 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
                     s = view(sshapes, (k - 1) * _RANK_MAX + 1:k * _RANK_MAX)
                     # (rank -1: an ENTRY-MADE output, shaped by the entry and kept in the RESULT; a per-item output's
                     # dtype -1: its items are RESULT fields)
+                    # (lane adapters-thin K3: a nested output and a sizes output are RESULT fields: no dst)
                     if f.out_kinds[k] == _OUTPUT_KIND_ARRAY && sranks[k] >= 0 && sdtypes[k] in _IO_DTYPES &&
-                       all(>=(0), s[1:sranks[k]]) && !(f.out_names[k] in f.by_key)
+                       all(>=(0), s[1:sranks[k]]) && !(f.out_names[k] in f.by_key) &&
+                       !(f.out_names[k] in f.nested) && !(f.out_names[k] in f.sizes)
                         follow = get(f.follows, f.out_names[k], nothing)
                         if follow !== nothing
                             # adapters3 (wire6 W6-6): matmul's product in a's dtype when a is float64
@@ -3500,6 +3466,8 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
             # the RESULT's fields by name, once (ABI 11: an entry-made output, a per-item output's items, warnings)
             fields = r == 0 ? String[] : _result_names(r)
             r == 0 || append!(notes, _result_notices(r))
+            # (lane adapters-thin K3: the nested outputs by name, from one nested read of the RESULT)
+            tree = r == 0 || isempty(f.nested) ? nothing : _result_by_name(r, fields)
             scalar = 0
             for k in 1:no
                 name = f.out_names[k]
@@ -3513,14 +3481,13 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
                     # adapters4 (genfix4 G4-1): one field per key, named by the key, each in its own dtype and rank:
                     # every RESULT field no other output names
                     outputs[k] = Dict{String,Any}(x => _result_field(r, x) for x in fields if !(x in f.out_names))
+                elseif tree !== nothing && name in f.nested
+                    # a nested output (a cut, a list's items): its value by name (absent for these values: nothing)
+                    outputs[k] = get(tree, name, nothing)
                 elseif name in fields
                     # kept in the RESULT (a data-sized or entry-made output); an output absent for these values has no
                     # field and stays nothing
                     outputs[k] = _result_field(r, name)
-                elseif !isempty(f.lists)
-                    # an ARRAY LIST's per-item output: a Vector of its items' arrays, in the list's order
-                    items = _per_item_fields(fields, f.lists, name)
-                    isempty(items) || (outputs[k] = Any[_result_field(r, x) for x in items])
                 end
                 # outputs of positions (the manifest's "positions"): from 1 (a caller's out= array is left as written)
                 f.out_names[k] in f.positions && !haskey(given_dst, f.out_names[k]) && (outputs[k] = _from0(outputs[k]))
@@ -3535,7 +3502,7 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
     end
     isempty(notes) || _emit_notices(notes)
     no == 1 && return outputs[1]
-    shown, outs = _split_outputs(f, String[x for x in f.out_names], Any[x for x in outputs])
+    shown, outs = _shown_outputs(f, String[x for x in f.out_names], Any[x for x in outputs])
     length(outs) == 1 && return outs[1]
     return NamedTuple{Tuple(Symbol.(shown))}(Tuple(outs))
 end
@@ -3550,14 +3517,124 @@ check function with estimator `nothing` and the result object's class name).
 check_result(result_class::AbstractString; method = nothing) =
     check(nothing; estimator = nothing, method = method === nothing ? _UNSET : method, result_class = String(result_class))
 
-# Every field of a RESULT by name (mojolearn_result_count / _name): one field is its value, several a NamedTuple in the
-# core's order. Once per call that keeps a result.
-function _result_fields(r::Int64)
-    names = _result_names(r)
-    values = Any[_result_field(r, n) for n in names]
-    length(values) == 1 && return values[1]
-    return NamedTuple{Tuple(Symbol.(names))}(Tuple(values))
+# ---- THE ONE NESTED RESULT READER (ABI 15, lane adapters-thin K1; capi/mojolearn_core.h mojolearn_result_form, the
+# "@nesting" grammar of core/result_store.mojo). Once per call that keeps a RESULT: one form call, the public names
+# (mojolearn_result_count / _name: the core leaves out every '@' field and the notices), each field read once.
+#   VALUE (not nested)  the one field itself (rank 0 a number, a rank-0 TEXT one String, DTYPE_NONE `nothing`, else an
+#                       array: `_result_field`)
+#   FIELDS / nested     a NamedTuple of the fields by name in the core's order (a mapping with a digit key a Dict with
+#                       Int keys), dotted names nested, the paths "@nesting" lists made Vectors / Tuples of their items
+#   CSR                 the sparse record (`_csr_answer`: a SparseMatrixCSC with SparseArrays loaded, else the fields)
+# Every container attribute, list answer, nested_result method and cut / list function output arrives this way.
+# (Deleted: `_result_fields`' one-field rule, `_result_names`' '@' / notices filter, `_nest`, `_contain`,
+# `_split_outputs` x2, `_per_item_fields`.)
+function _result_form(r::Int64)
+    form = zeros(Int64, 4)
+    _check("result_form", ccall(_fp_result_form[], Int64, (Int64, Ptr{Int64}), r, form))
+    return form
 end
+
+function _result_value(r::Int64)
+    form = _result_form(r)
+    names = _result_names(r)
+    nested = form[3] == 1
+    if form[1] == _RESULT_FORM_VALUE && !nested
+        return isempty(names) ? nothing : _result_field(r, names[1])
+    end
+    value = _result_tree(r, names, nested)
+    return form[1] == _RESULT_FORM_CSR ? _csr_answer(value) : value
+end
+
+# The RESULT's top-level values by name (a function's nested outputs, a rich call's outputs): one nested read.
+function _result_by_name(r::Int64, names::Vector{String} = _result_names(r))
+    value = _result_tree(r, names, _result_form(r)[3] == 1)
+    value isa NamedTuple && return Dict{String,Any}(String(k) => v for (k, v) in pairs(value))
+    value isa AbstractDict && return Dict{String,Any}(string(k) => v for (k, v) in value)
+    return Dict{String,Any}("" => value)
+end
+
+# The fields placed by their dotted names (a mapping node is a Vector of name => value pairs, in the core's order), then
+# the "@nesting" paths applied deepest first (the root "" last), then every mapping made Julia's.
+function _result_tree(r::Int64, names::Vector{String}, nested::Bool)
+    root = Pair{String,Any}[]
+    for n in names  # driver-loop: over the RESULT's fields (once per call)
+        node = root
+        parts = split(n, '.')
+        for p in @view parts[1:end-1]
+            node = _child!(node, String(p))
+        end
+        push!(node, String(parts[end]) => _result_field(r, n))
+    end
+    return _finish(nested ? _nesting!(r, root) : root)
+end
+
+function _child!(node::Vector{Pair{String,Any}}, key::String)
+    i = findfirst(p -> first(p) == key, node)
+    i === nothing || return last(node[i])::Vector{Pair{String,Any}}
+    child = Pair{String,Any}[]
+    push!(node, key => child)
+    return child
+end
+
+# The node at `key` of a mapping (an absent item: an empty mapping), or item `key` of a list already made.
+function _node_at(node, key::String)
+    if node isa Vector{Pair{String,Any}}
+        i = findfirst(p -> first(p) == key, node)
+        return i === nothing ? Pair{String,Any}[] : last(node[i])
+    end
+    return node[parse(Int, key) + 1]
+end
+
+function _place!(node::Vector{Pair{String,Any}}, key::String, value)
+    i = findfirst(p -> first(p) == key, node)
+    i === nothing ? push!(node, key => value) : (node[i] = key => value)
+    return node
+end
+
+_items_of(x) = x === nothing ? Any[] : x isa AbstractArray ? Any[e for e in vec(x)] : Any[x]
+
+function _nesting!(r::Int64, root)
+    paths = _items_of(_result_field(r, "@nesting"))
+    forms = _items_of(_result_field(r, "@nesting_forms"))
+    counts = _items_of(_result_field(r, "@nesting_counts"))
+    order = sortperm([isempty(p) ? -1 : count(==('.'), p) for p in paths]; rev = true)
+    for k in order  # driver-loop: over the RESULT's nesting paths (a handful per call)
+        path = String(paths[k])
+        parent, key, node = nothing, "", root
+        for seg in (isempty(path) ? SubString{String}[] : split(path, '.'))
+            parent, key = node, String(seg)
+            node = _node_at(node, key)
+        end
+        n = Int(counts[k])
+        # a container's items by position (an item with no field an empty mapping); a leaf field's elements
+        items = node isa Vector{Pair{String,Any}} ? Any[_node_at(node, string(i)) for i in 0:n-1] :
+                node isa AbstractArray ? Any[e for e in vec(node)] : Any[node]
+        made = Int(forms[k]) == _NESTING_TUPLE ? Tuple(items) : items
+        parent === nothing ? (root = made) : _place!(parent, key, made)
+    end
+    return root
+end
+
+function _finish(x)
+    if x isa Vector{Pair{String,Any}}
+        isempty(x) && return NamedTuple()
+        ks = String[first(p) for p in x]
+        vals = Any[_finish(last(p)) for p in x]
+        digit(k) = !isempty(k) && all(isdigit, k)
+        any(digit, ks) || return NamedTuple{Tuple(Symbol.(ks))}(Tuple(vals))
+        return Dict{Any,Any}((digit(k) ? parse(Int, k) : k) => v for (k, v) in zip(ks, vals))
+    elseif x isa Tuple
+        return map(_finish, x)
+    elseif x isa Vector{Any}
+        return Any[_finish(e) for e in x]
+    end
+    return x
+end
+
+# A CSR RESULT's record (MOJOLEARN_RESULT_FORM_CSR: data, indices, indptr, shape): the SparseArrays extension sets the
+# maker (a SparseMatrixCSC); without it, the fields as they are.
+const _CSR_ANSWER = Ref{Any}(identity)
+_csr_answer(fields) = _CSR_ANSWER[](fields)
 
 # ABI 12 (lane CORE-VERIFY): THE CORE VERIFY. mojolearn_verify_run over every lane (MOJOLEARN_VERIFY_ALL = -1, `flags`)
 # or, with `coverage`, mojolearn_verify_coverage, under the process-wide lock (the verify makes, fits and frees states of
@@ -3579,8 +3656,8 @@ function _verify_columns(coverage::Bool, flags::Int64, fields)
     end
 end
 
-# The names of a RESULT's fields in the core's order, less its warning fields (`_NOTICE_FIELDS`: read by
-# mojolearn_result_notice, never an output; a RESULT of one output and warnings is still that one output).
+# The names of a RESULT's PUBLIC fields in the core's order (ABI 15, lane adapters-thin: the core leaves out every '@'
+# field and the notices' fields; no name is filtered here).
 function _result_names(r::Int64)
     count = Ref{Int64}(0)
     _check("result_count", ccall(_fp_result_count[], Int64, (Int64, Ptr{Int64}), r, count))
@@ -3592,25 +3669,9 @@ function _result_names(r::Int64)
         buf = Vector{UInt8}(undef, len[] + 1)
         _check("result_name", ccall(_fp_result_name[], Int64, (Int64, Int64, Ptr{UInt8}, Int64, Ptr{Int64}), r, i,
                                     buf, length(buf), len))
-        name = String(resize!(buf, len[]))
-        # (ABI 14: a field the core adds about the RESULT's form starts with '@': "@form", "@handles", "@nesting", ...)
-        (name in _NOTICE_FIELDS || startswith(name, '@')) || push!(names, name)
+        push!(names, String(resize!(buf, len[])))
     end
     return names
-end
-
-# THE ARRAY LIST's per-item fields of output `name` (capi/mojolearn_core.h: "<list>_<output>_<i>", i = 0, 1, ...), in
-# item order, for each list argument of the function; empty when the output is not a per-item one.
-function _per_item_fields(fields::Vector{String}, lists::Vector{String}, name::String)
-    found = String[]
-    for list in lists
-        i = 0
-        while (f = "$(list)_$(name)_$(i)") in fields
-            push!(found, f)
-            i += 1
-        end
-    end
-    return found
 end
 
 # Values the core packs back to back, each NUL-ended (a TEXT field, attribute or item), as Strings (`buf` is taken).
