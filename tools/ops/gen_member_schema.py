@@ -7247,7 +7247,11 @@ VERIFY_KEYS = {"make", "estimator", "construct", "refs", "grid", "fixture", "fit
                "fit_output",
                # lane fault-arms (2026-12-09): the names whose get_params value (or "*": the parameter names) joins the
                # lane's digest (core VerifyLane.param_reads, core/verify_run.mojo `_params_digest`)
-               "params"}
+               "params",
+               # lane doors-device (P1): true runs the whole lane inside a caller-held resident scope opened on its
+               # thread with floor 0 (core VerifyLane.resident, core/resident_scope.mojo): its fit and call read their
+               # inputs from the scope's device copies; paired by same_as with the lane's scope-less twin
+               "resident"}
 VERIFY_MAKE_KEYS = {"estimator", "construct", "refs",
                     # lane wire-gen (G4): a make's arrays filled by a rule, a make that is the state output of a call on
                     # an earlier make, a make fitted on the lane's fixture before it is handed on (p1b V1, p1a W3)
@@ -8137,6 +8141,12 @@ def check_conformance_verify(estimators, functions=(), classes=None):
                 problem(where, "shards takes true (the core verify's batch-shard fixture is the lane's path)")
             else:
                 extra["shards"] = True
+        if "resident" in cv:
+            # lane doors-device (P1): the lane runs inside a caller-held resident scope (VerifyLane.resident)
+            if cv["resident"] is not True:
+                problem(where, "resident takes true (the lane runs inside a resident scope of its thread)")
+            else:
+                extra["resident"] = True
         if "fit_source" in cv:
             # lane core-asks: the fit reads a BatchSource of the fixture's rows (VerifyLane.source_batch)
             fs = cv["fit_source"]
@@ -8239,7 +8249,11 @@ VERIFY_FUNCTION_LANE_KEYS = {"lane", "function", "values", "arrays", "verify", "
                              "cost_allow", "expect_refusal",
                              # lane verify-in-core round 2 (sub-lane P): the key of the FLOAT / INT / TEXT value the
                              # tamper moves when the lane gives no numeric array (core VerifyLane.tamper_value)
-                             "tamper_value"}
+                             "tamper_value",
+                             # doors-device-audit (B): a function lane equal to another lane of the run, and a
+                             # function lane run inside a caller-held resident scope (core VerifyLane.same_as /
+                             # .resident)
+                             "same_as", "resident"}
 
 
 def check_verify_lanes(estimators, functions=()):
@@ -8298,11 +8312,22 @@ def check_verify_lanes(estimators, functions=()):
                     problem("%s %s" % (path.name, name), "tamper_value %r names no float, int, str or texts value of "
                             "the lane" % (tv,))
                     continue
+            if "same_as" in x and (x["same_as"] == name or x["same_as"] not in names):
+                problem("%s %s" % (path.name, name), "same_as %r names no other lane of the files" % (x["same_as"],))
+                continue
+            if "resident" in x and x["resident"] is not True:
+                problem("%s %s" % (path.name, name), "resident takes true (the lane runs inside a resident scope of "
+                        "its thread)")
+                continue
             function_lanes.append({"name": name, "function": x["function"], "values": list(x.get("values", [])),
                                    "arrays": list(x.get("arrays", [])), "verify": dict(x.get("verify") or {}),
                                    "expect_refusal": str(x.get("expect_refusal") or "")})
             if tv is not None:
                 function_lanes[-1]["tamper_value"] = str(tv)
+            if "same_as" in x:
+                function_lanes[-1]["same_as"] = str(x["same_as"])  # doors-device-audit (B)
+            if x.get("resident") is True:
+                function_lanes[-1]["resident"] = True  # doors-device-audit (B)
             continue
         if not isinstance(x, dict) or not _keys(x, VERIFY_LANE_KEYS, w):
             continue

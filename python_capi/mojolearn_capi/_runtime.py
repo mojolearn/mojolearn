@@ -1131,6 +1131,12 @@ def _array_in(obj, accept, ndims, arg, integer_to=False):
     accepted dtype, native order, C or Fortran order, a rank of `ndims`), else its strided descriptor (ABI 14: the
     core converts once, refuses a rank in its words). `integer_to` is kept for the callers' signature: the core
     decides every conversion now."""
+    # glue (doors-device-audit): inside `with resident():` every array argument of the block is kept referenced until
+    # the block ends (the old block's pin), so its address is never reused for other words while the scope may hold a
+    # device copy of it; one thread-local read per array argument outside a block
+    pins = getattr(_RESIDENT_LOCAL, "pins", None)
+    if pins is not None:
+        pins.append(obj)
     ai = getattr(obj, "__array_interface__", None)
     if ai is not None:
         found = _interface_in(obj, ai, accept, ndims, arg)
@@ -1734,9 +1740,8 @@ class Array:
 
     # ---- construction and inspection without numpy (lane old-python-core r2 F3; the old package's
     # bindings/mojolearn/_array.py:175). Layout and small reductions over a returned array, for callers without numpy:
-    # presentation of an array the core already wrote. The core has no element-wise array function to call for these
-    # (core/schema/functions has no reduction, cast or reshape entry); each is one pass of Python's C-level builtins
-    # over the memoryview, paid only by a caller who calls the method.
+    # presentation of an array the core already wrote. Layout (copy, astype, reshape) is glue over the memoryview; the
+    # reductions min / max / sum / argmax are the core's `array_reduce` (lane doors-device, P11).
 
     @classmethod
     def from_buffer(cls, obj):
@@ -1862,30 +1867,24 @@ class Array:
         """A 1-D view, same as ``reshape(-1)``."""
         return self.reshape(-1)
 
+    # glue (lane doors-device, P11): the four reductions are the core's `array_reduce` (core/array_reduce.mojo), one
+    # call each; nothing is computed here
     def min(self):
-        """Smallest element, in storage order; ValueError for an empty Array."""
-        if self.size == 0:
-            raise ValueError("min of an empty Array")
-        return builtins.min(self._flat_view())
+        """Smallest element, in storage order (the first of equal values); ValueError for an empty Array."""
+        return _array_reduce(self, "min")
 
     def max(self):
-        """Largest element, in storage order; ValueError for an empty Array."""
-        if self.size == 0:
-            raise ValueError("max of an empty Array")
-        return builtins.max(self._flat_view())
+        """Largest element, in storage order (the first of equal values); ValueError for an empty Array."""
+        return _array_reduce(self, "max")
 
     def sum(self):
-        """Sum of all elements: an exact ``int`` for integer dtypes, a float summed in storage order for float
-        dtypes."""
-        flat = self._flat_view()
-        return builtins.sum(flat, 0.0 if flat.format in "efd" else 0)
+        """Sum of all elements: an exact ``int`` for integer dtypes, a float64 sum for float dtypes (blocks of 65536
+        elements each summed in order, then the blocks in order)."""
+        return _array_reduce(self, "sum")
 
     def argmax(self):
         """Flat (C-order) index of the first maximum; ValueError for an empty Array."""
-        if self.size == 0:
-            raise ValueError("argmax of an empty Array")
-        values = self._flat_view().tolist()
-        return values.index(builtins.max(values))
+        return _array_reduce(self, "argmax")
 
     @property
     def real(self):
@@ -1958,6 +1957,67 @@ _TYPESTR_OF_FORMAT.update({("l", 8): _TYPESTR[DTYPE_I64], ("l", 4): _TYPESTR[DTY
 _ARRAY_DTYPES = {"float32": "<f4", "float64": "<f8", "float16": "<f2", "int32": "<i4", "int64": "<i8", "int8": "|i1",
                  "uint32": "<u4", "uint8": "|u1", "f4": "<f4", "f8": "<f8", "f2": "<f2", "i4": "<i4", "i8": "<i8",
                  "i1": "|i1", "u4": "<u4", "u1": "|u1", "<i1": "|i1", "<u1": "|u1"}
+
+
+class resident:
+    """``with mojolearn.resident():`` keeps the large inputs (X, y, sample weights) of this thread's GPU calls on
+    the device for the block: each input array is uploaded once and read there by every later call of the block.
+    Do not write into an array you have already passed inside the block (as with the earlier package's block);
+    every array passed in the block is kept referenced until the block ends. Nested blocks share the outermost one.
+    On the CPU library it keeps nothing.
+
+    Parameters
+    ----------
+    min_words : int, default=65536
+        Inputs smaller than this many 4-byte elements are not kept on the device.
+    """
+
+    # glue (lane doors-device, P1): the core's resident_open / resident_close / resident_stats
+    # (core/resident_scope.mojo), the old package's `mojolearn._arena_io.resident` as a Python context manager.
+    # doors-device-audit: the outermost block of a thread holds the references of every array argument of the block
+    # (`_array_in`: the old block's pin, core/resident_scope.mojo THE IDENTITY RULE) and drops them after the close
+    __slots__ = ("min_words", "_scope", "_outer")
+
+    def __init__(self, min_words=65536):
+        self.min_words = min_words
+        self._scope = None
+        self._outer = False
+
+    def __enter__(self):
+        from ._generated_functions import resident_open
+        self._scope = resident_open(self.min_words)
+        if getattr(_RESIDENT_LOCAL, "pins", None) is None:
+            _RESIDENT_LOCAL.pins = []
+            self._outer = True
+        return self
+
+    def __exit__(self, *exc):
+        from ._generated_functions import resident_close
+        scope, self._scope = self._scope, None
+        try:
+            if scope is not None:
+                resident_close(scope)
+        finally:
+            if self._outer:
+                self._outer = False
+                _RESIDENT_LOCAL.pins = None
+        return False
+
+    def stats(self):
+        """{family: [uploads, hits]} of this block's scope (or of this thread's open scope), or None."""
+        from ._generated_functions import resident_stats
+        return resident_stats(-1 if self._scope is None else self._scope)
+
+
+#: the calling thread's `resident()` pins (a list while the thread's outermost block is open, else unset / None)
+_RESIDENT_LOCAL = threading.local()
+
+
+def _array_reduce(a, what):
+    # glue (lane doors-device, P11): the generated `array_reduce` (core/schema/functions/runtime.json), imported at the
+    # first reduction (the generated functions import this module)
+    from ._generated_functions import array_reduce
+    return array_reduce(a, what)
 
 
 def _array_typestr(dtype):
@@ -6715,6 +6775,10 @@ def _function_array(a, key, accept=_CORE_REALS):
             raise ValueError("%s: a bfloat16 array is passed by pointer in C order (not converted here)" % key)
         return (_In(a.__array_interface__["data"][0], a.shape[0] if a.ndim else 1, 1, DTYPE_BF16, a, False, a.ndim),
                 a.ndim, tuple(a.shape))
+    if DTYPE_BF16 in accept and isinstance(a, Array) and a.typestr == _TYPESTR[DTYPE_BF16]:
+        # glue (doors-device-audit): this package's own Array of bfloat16 bits ("<u2", always C-contiguous) by pointer
+        # as BF16, where the array takes it (array_reduce: the Array's reductions, as the old door took "<u2")
+        return (_In(a.address, a.shape[0] if a.ndim else 1, 1, DTYPE_BF16, a, False, a.ndim), a.ndim, tuple(a.shape))
     if _is_int(a) or _is_real(a) or _is_bool(a):
         code = DTYPE_I64 if (_is_int(a) and not _is_bool(a)) else DTYPE_F64
         cell = (c_int64 if code == DTYPE_I64 else c_double)(a)

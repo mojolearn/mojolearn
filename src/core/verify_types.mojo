@@ -472,6 +472,10 @@ struct VerifyLane(Movable):
     # `member_host_param_value`), "*" its parameter names (`member_host_param_names`, deep False); their text joins the
     # digest (core/verify_run.mojo `_params_digest`). Written from a lane's "params"; empty for every other lane.
     var param_reads: List[String]
+    # lane doors-device (P1): the whole lane runs inside a caller-held resident scope of its thread, floor 0
+    # (core/resident_scope.mojo; core/verify_run.mojo `_lane_digest`). Written from "resident": true; such a lane is
+    # paired by same_as with its scope-less twin (the same digest with and without the scope)
+    var resident: Bool
 
     def __init__(out self, var name: String, kind: Int, var expected: String, gpu_only: Bool):
         self.name = name^
@@ -540,6 +544,7 @@ struct VerifyLane(Movable):
         self.set_after_fit = False
         self.refusal_cpu_only = False
         self.param_reads = List[String]()  # lane fault-arms: empty, no allocation, for every other lane
+        self.resident = False
 
     def builds(self) -> Bool:
         """The lane makes other states first, or hands its state a grid, or runs several calls, or writes its shard

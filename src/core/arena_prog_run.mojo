@@ -9,6 +9,7 @@ from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from core.xmetrics_descriptor_schema import MP_CAPABILITIES, MP_HAS_RANGES, MP_RUN, MP_RUN_OUT, MP_RUN_RANGES
 from core.metrics_program_plan import metric_merge_pairs as _merge_pairs  # the one body (was a copy here)
+from core.resident_scope import resident_metric_slots  # doors-device-audit (B): the caller-held scope's metric inputs
 
 comptime _RUN_F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _STAGE_WORDS = 16
@@ -309,6 +310,15 @@ def metric_slots_run_words(route: MetricRoute, plan: MetricProgramPlan, addresse
         raise Error("ValueError: x_metrics: the program's resident inputs do not match its layout")
     var addresses = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=addresses_at)
     var sizes = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=sizes_at)
+    # doors-device-audit (part B, the old door's metric slots: bindings/arena_prog_native_door.mojo
+    # `metric_inputs_unpack` at e8b04101e1^): inside the calling thread's caller-held resident scope, a run whose
+    # caller named no slot keeps its big inputs in the scope's x_prep cache (core/resident_scope.mojo
+    # `resident_metric_slots`: found, or put once). Outside every such scope: one named-slot probe and one atomic load
+    # per run, on an image with a store only; empty otherwise (no allocation)
+    var resident = List[Int]()
+    if not any_slots and route.store:
+        resident = resident_metric_slots(route.program, addresses_at, sizes_at, count)
+    var use_resident = len(resident) > 0
     var records = List[MetricProgramInput](capacity=len(plan.input_offsets))
     var next_buffer = 0
     for k in range(len(plan.input_offsets)):  # driver-loop: over the program's input records
@@ -321,7 +331,7 @@ def metric_slots_run_words(route: MetricRoute, plan: MetricProgramPlan, addresse
         next_buffer += 1
         if sizes[at] == 0:
             continue
-        var slot = slots[at] if any_slots else -1
+        var slot = slots[at] if any_slots else (resident[at] if use_resident else -1)
         if slot >= 0 and not route.store:
             raise Error("RuntimeError: x_metrics: a device-resident input needs an image with a resident store")
         records.append(MetricProgramInput(plan.input_offsets[k], addresses[at], sizes[at], slot))

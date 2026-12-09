@@ -234,6 +234,12 @@ from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR
 # lane split-build round 2: through core/seam_nn_optim.mojo (the inlined direct call in the single library; the neural
 # unit's entry in a split build)
 from core.seam_nn_optim import seam_optim_device_set
+# lane doors-device (P1): the caller-held resident scope's offer, once per public member call (one atomic load outside
+# every scope); IsolationForest's multi-device plan through C (D9)
+from core.resident_scope import resident_offer, resident_offer_scope, resident_withdraw
+from core.member_abi import MEMBER_SCOPE_NONE  # doors-device-audit: the offer's "no scope" answer
+from core.member_host_surface import member_host_iforest_devices
+from core.member_families import MEMBER_FAMILY_ISOLATION_FOREST
 
 
 #: Or-ed into a view's dtype word by an adapter (the C API's MOJOLEARN_LAYOUT_COLUMN_MAJOR mirrors it;
@@ -1539,14 +1545,44 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     var splits_held = PrepSplitsHeld()
     if plan.family == MEMBER_FAMILY_PREP and call.fit_output == MEMBER_OP_TRANSFORM and named >= 0:
         _ = seam_prep_target_splits(record, call, est, splits_held)
+    # lane doors-device (D9): IsolationForest's device plan of the process (MOJOLEARN_IFOREST_DEVICE_COUNT > 1, no plan
+    # bound by a cooperative caller) handed to the member as `call.devices`, as the old GPU door handed it
+    # (bindings/member_isolation_forest_boundary_door.mojo:303-310); the member keeps it for every run of the state.
+    # One family compare for every other fit; one plan read per IsolationForest fit on a GPU column
+    var if_devices = List[Int]()
+    if plan.family == MEMBER_FAMILY_ISOLATION_FOREST and call.device_count == 0:
+        if_devices = member_host_iforest_devices()
+        if len(if_devices) > 1:
+            call.devices = Int(if_devices.unsafe_ptr())
+            call.device_count = len(if_devices)
+    # lane doors-device (P1): the caller-held resident scope's offer of X / y / weights, after every cast (the member
+    # sees these very views). doors-device-audit: outside every caller-held scope one named-slot probe and one atomic
+    # load (`resident_offer_scope`); inside one, the door's own buffers of this call are named (stamped whole: their
+    # addresses are reused by the next call's copies) and the caller's get the constant-time sample stamp
+    var offered = False
+    var offer_scope = resident_offer_scope(call)
+    if offer_scope != MEMBER_SCOPE_NONE:
+        var held: List[Int] = [Int(x_held.unsafe_ptr()), Int(xg_held.unsafe_ptr()), Int(y_held.unsafe_ptr()),
+                               Int(yg_held.unsafe_ptr()), Int(codes.unsafe_ptr()), Int(w_held.unsafe_ptr()),
+                               Int(sp_held.dense.unsafe_ptr())]
+        # PLS' paired fit writes call.weights: y and weights are offered only when they are inputs
+        offered = resident_offer(call, offer_scope, (call.flags & MEMBER_PAIRED) == 0, held)
     try:
         _ = member_call(plan.member, operation, call)
         if member_host_sparse_retry(call, sp_held, plan.family):
             _ = member_call(plan.member, operation, call)  # naive Bayes' NB_CSR_DENSIFY: the dense X (lane sparse)
     except error:
+        if offered:
+            resident_withdraw(call)
         if deferred:
             member_host_entry_refuse(error, est, plan.family)  # the deferred test's refusal in the door's words
         raise error^
+    if offered:
+        resident_withdraw(call)  # the call names no scope past this fit (a reused call is offered afresh)
+    _ = len(if_devices)  # read by the member through `call.devices` during FIT (D9): alive past it
+    if len(if_devices) > 1:
+        call.devices = 0  # the list ends here: the call no longer names it (the member copied the ids at FIT)
+        call.device_count = 0
     _ = len(eval_codes)  # read by the member through `call.eval_y` during FIT: kept alive past it (W4)
     _ = len(cw_given)  # read by the member through `call.y_given` during FIT (parity-main G19): alive past it
     _ = len(fit_read.finals)  # read by the member through `call.values` during FIT (dist-train W-4): alive past it
@@ -1935,11 +1971,23 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
         second_convert = len(second_held) > 0
     if label_transform and operation == MEMBER_OP_TRANSFORM and not call.x.given() and given_labels.given():
         call.x = given_labels  # lent (a view, no copy) for LabelEncoder's unseen-label words; refusal path only
+    # lane doors-device (P1): the caller-held resident scope's offer, after every cast (one atomic load outside every
+    # scope); y and weights only when they are inputs (a second OUTPUT rides in call.y or call.weights otherwise).
+    # doors-device-audit: the door's own buffers named only inside a scope (as in `_fit_steps`)
+    var offered = False
+    var offer_scope = resident_offer_scope(call)
+    if offer_scope != MEMBER_SCOPE_NONE:
+        var held: List[Int] = [Int(x_held.unsafe_ptr()), Int(xg_held.unsafe_ptr()), Int(y_held.unsafe_ptr()),
+                               Int(yg_held.unsafe_ptr()), Int(codes.unsafe_ptr()), Int(w_held.unsafe_ptr()),
+                               Int(sp_held.dense.unsafe_ptr())]
+        offered = resident_offer(call, offer_scope, not second.given(), held)
     try:
         _ = member_call(plan.member, operation, call)
         if member_host_sparse_retry(call, sp_held, plan.family):
             _ = member_call(plan.member, operation, call)  # naive Bayes' NB_CSR_DENSIFY: the dense X (lane sparse)
     except error:
+        if offered:
+            resident_withdraw(call)
         if deferred:
             member_host_entry_refuse(error, est, plan.family)  # the deferred test's refusal in the door's words
         var words = String(error)
@@ -1948,6 +1996,8 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
             # the forecasters' NotFittedError; audit-p3-m-fcst SN A); the raise edge only
             raise Error(words.replace("{estimator}", est))
         raise error^
+    if offered:
+        resident_withdraw(call)  # the call names no scope past this call (a reused call is offered afresh)
     # StandardScaler(copy=False) (core/schema/scaler.json FILE FIX "in_place"): the caller passes its X as the
     # transform's dst (an explicit output; an elementwise transform may alias X), so the core never writes the
     # caller's const X (lane AUDIT-READER: the write into x is gone; capi/mojolearn_core.h mojolearn_member_call)

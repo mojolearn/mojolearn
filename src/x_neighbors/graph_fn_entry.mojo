@@ -71,6 +71,7 @@ from core.result_store import ResultArray, result_mint
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.host_finite_scan import host_all_finite_f32_strided
+from core.resident_scope import resident_scope_block  # lane doors-device (P1): a dense A kept in the caller's scope
 from core.labels_native_api import LabelsPrepareRequest
 from core.labels_native_host import LabelsHostKernels
 from core.labels_prepare import labels_prepare_targets
@@ -421,9 +422,17 @@ def _connected_components(a: _IP, q: _IP) raises:
     elif q[6] < n:
         raise Error("RuntimeError: graph function entry: the labels buffer is shorter than n")
     var components = 0
+    # lane doors-device (P1): inside the calling thread's resident scope (core/resident_scope.mojo) a dense A is the
+    # image store's resident slot of its words (found, or put once: x_neighbors/iter_device.mojo `op_cc_iterate`), as
+    # the old door's scope block gave it; 0 outside a scope, for a sparse A and on the CPU column (one atomic load)
+    var scope_block = List[Int]()
+    var block_at = 0
+    if dense != 0 and n > 0:
+        block_at = resident_scope_block(dense, n * n, scope_block)
     if n > 0:
         components = components_run(_xn(a), ComponentsRequest(_sparse(q[0]), g.indptr, g.indices, g.nnz, dense,
-                                                              labels, n, 0))
+                                                              labels, n, block_at))
+    _ = len(scope_block)  # read by the image through `block_at` during the run
     _ = g^  # the admitted lists, read by the kernels above
     _ = len(own)
     if a[GRAPH_FN_OUT1] != 0:

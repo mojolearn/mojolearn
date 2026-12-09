@@ -136,6 +136,9 @@ from core.member_schema_types import SCHEMA_VALUE_DICT  # WIRING fix-neural W1: 
 from core.verify_batch_shards import batch_source_light_write
 # lane core-asks: a fit from a BatchSource of the lane fixture's rows (VerifyLane.source_batch)
 from core.verify_batch_shards import batch_source_rows_write
+from core.resident_scope import resident_open, resident_close  # lane doors-device (P1): a resident lane's scope
+from core.resident_scope import resident_stats  # doors-device-audit: the resident lane ran inside its scope
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST  # doors-device-audit: the CPU column keeps nothing
 from core.member_schema_types import SCHEMA_VALUE_BOOL
 from core.member_host_door import member_host_call
 from core.member_state_ops import member_state_outputs
@@ -3525,7 +3528,46 @@ def _needs_float64_here(lane: VerifyLane) -> Bool:
 
 
 def _lane_digest(lane: VerifyLane, tamper: Bool, made: Int) raises -> String:
-    """`made`: an estimator lane's unfitted state made earlier (taken over and freed on every path), 0 none."""
+    """`made`: an estimator lane's unfitted state made earlier (taken over and freed on every path), 0 none. A
+    resident lane (lane doors-device, P1: VerifyLane.resident) runs whole inside a caller-held resident scope opened
+    on its thread with floor 0 (core/resident_scope.mojo), closed on every path: its fit and calls read their inputs
+    from the scope's device copies, and its digest must be its scope-less twin's (same_as)."""
+    if not lane.resident:
+        return _lane_digest_run(lane, tamper, made)
+    var scope = resident_open(0)
+    var digest = String("")
+    try:
+        # doors-device-audit: the lane runs TWICE in its scope: the first run puts its inputs (a metric program keeps
+        # an input on its second sight only: core/resident_scope.mojo `resident_metric_slots`), the second reads them
+        # from the scope's device copies and is the lane's digest; untampered, the two must agree
+        var first = _lane_digest_run(lane, False, made)
+        digest = _lane_digest_run(lane, tamper, 0)
+        if not tamper and first != digest:
+            raise Error("RuntimeError: " + _WORDS + "the resident lane's second run in its scope (inputs from the "
+                + "scope's device copies) gave " + digest + ", its first gave " + first)
+        # doors-device-audit: the lane must really have run INSIDE its scope on a GPU column (some input put or
+        # found in it), else its same_as pair would compare two scope-less runs and pass whatever the scope does.
+        # The CPU column keeps nothing resident by design (core/resident_scope.mojo `resident_offer_scope`)
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            var counts = resident_stats(scope)
+            var used = 0
+            for i in range(len(counts)):  # small-loop(the scope's caches: one per family and mode)
+                used += counts[i].uploads + counts[i].hits
+            if used == 0:
+                raise Error("RuntimeError: " + _WORDS + "the resident lane kept no input in its scope (no upload or "
+                    + "hit): its calls ran outside the scope, so its same_as pair proves nothing")
+    except error:
+        try:
+            resident_close(scope)
+        except:
+            pass  # the lane's own refusal is the one reported
+        raise error^
+    resident_close(scope)
+    return digest^
+
+
+def _lane_digest_run(lane: VerifyLane, tamper: Bool, made: Int) raises -> String:
+    """`_lane_digest`'s body (the lane's run, a resident lane's inside its scope)."""
     if lane.expect_refusal.byte_length() > 0:
         return _refusal_digest(lane, tamper, made)
     if lane.kind == VERIFY_KIND_FUNCTION:

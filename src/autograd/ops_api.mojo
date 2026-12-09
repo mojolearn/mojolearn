@@ -751,9 +751,16 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         if src.count() != self.rows[slot] * self.cols[slot]:
             raise Error("ops: load_weights: the source holds " + String(src.count())
                         + " values, the tensor " + String(self.rows[slot] * self.cols[slot]))
+        self._overwrite(slot, src, "ops: load_weights")
+
+    def _overwrite(mut self, slot: Int, src: CastIn, what: String) raises:
+        """THE IN-PLACE WRITE of an uploaded tensor's own words (load_into, upload_into; doors-device-audit: one body,
+        so Session.upload forgets what load_weights forgets): cast on the executor (int32 words for an ids tensor),
+        then the kept GNN edge indices and the block step ops' resident structs over the buffer are dropped. `src`
+        passed CastIn.check and holds the tensor's element count."""
         if self.int_words[slot]:
             # an int32-word tensor (ids, integer state) keeps int32 words
-            upload_cast_i32(self.ex, FP(unsafe_from_address=self.owned[slot]), src, "ops: load_weights")
+            upload_cast_i32(self.ex, FP(unsafe_from_address=self.owned[slot]), src, what)
             self._gnn_forget(self.owned[slot])  # devices-gaps-b: new ids, its kept edge indices are stale
         else:
             upload_cast(self.ex, FP(unsafe_from_address=self.owned[slot]), src)
@@ -1009,6 +1016,33 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             self.ex.download_async(FP(unsafe_from_address=dsts[i]), buf + offs[i], sizes[i])
         self.ex.sync()
         self.steps.release_parked()
+
+    def holds_ids(self, h: Int) raises -> Bool:
+        """Whether tensor h holds int32 ids (Session.ids, Session.state with ids) rather than float32 words."""
+        return self.int_words[self._slot(h)]
+
+    def upload_into(mut self, h: Int, src: CastIn, shape: ShapeN) raises:
+        """Session.upload (lane doors-device, P13; the old sequence device door's UPLOAD, bindings/
+        sequence_device_native_pack.mojo:262): the caller's array written IN PLACE into tensor h's own words, cast on
+        the executor as `upload` casts (float32 words; int32 ids for an ids tensor). Its shape must be the tensor's
+        (refused in the door's words). A COMPUTED tensor (an operation's output: its words belong to the recorded
+        graph, which its backward reads) is refused, as load_weights refuses it; a tensor made with tensor() / ids() /
+        state() (a graph leaf included, as a parameter's load) is written. The old door's device tensors had no graph,
+        so it refused neither. One upload; then what load_weights forgets (doors-device-audit: `_overwrite`, one body:
+        the block step ops' resident structs over the buffer and an ids tensor's kept edge indices)."""
+        var slot = self._slot(h)
+        var have = self.shapes[slot]
+        var same = have.ndim == shape.ndim
+        for k in range(have.ndim if same else 0):  # small-loop(the tensor's rank: at most 8)
+            if have.d[k] != shape.d[k]:
+                same = False
+        if not same:
+            raise Error("ValueError: uploaded array shape does not match the device tensor")
+        if self.owned[slot] == 0:
+            raise Error("ValueError: Session.upload: the tensor is computed by an operation (its values belong to the "
+                        + "recorded graph); upload into a tensor made with tensor()")
+        src.check("ops: upload")
+        self._overwrite(slot, src, "ops: upload")
 
     def download(mut self, h: Int, dst: FP) raises:
         """The tensor's rows x cols floats (row-major) into the caller's memory."""

@@ -365,6 +365,10 @@ def verify_lane_lines(v, name):
         # lane integ2 (nn1b W3): the core verify writes its light batch-shard fixture as the lane's path
         # (core/verify_types.mojo VerifyLane.shards, core/verify_batch_shards.mojo)
         lines.append("    lane.shards = True")
+    if v.get("resident"):
+        # lane doors-device (P1): the whole lane runs inside a caller-held resident scope of its thread, floor 0
+        # (core/verify_types.mojo VerifyLane.resident, core/verify_run.mojo `_lane_digest`)
+        lines.append("    lane.resident = True")
     if v.get("fit_source"):
         # lane core-asks: the fit reads a BatchSource of the fixture's rows (core/verify_types.mojo
         # VerifyLane.source_batch, core/core_verify.mojo `_fixture_fit_source`)
@@ -1392,6 +1396,13 @@ def verify_function_lanes(conformance, manifest, references):
         if entry.get("tamper_value"):
             # lane verify-in-core round 2 (sub-lane P): the value the tamper moves (core VerifyLane.tamper_value)
             lines.append("    lane.tamper_value = String(%s)" % mojo_string(entry["tamper_value"]))
+        if entry.get("same_as"):
+            # doors-device-audit: a function lane equal to another lane of the same run (core VerifyLane.same_as)
+            lines.append("    lane.same_as = String(%s)" % mojo_string(entry["same_as"]))
+        if entry.get("resident"):
+            # doors-device-audit (B): the function lane runs inside a caller-held resident scope of its thread
+            # (core/verify_types.mojo VerifyLane.resident, core/verify_run.mojo `_lane_digest`)
+            lines.append("    lane.resident = True")
         if entry.get("verify"):
             # the multi-call form of a function's conformance.verify (makes fitted first, refs, calls, digest), as
             # capi/tests/function_conformance.json writes it: a function lane that needs an estimator state
@@ -1403,7 +1414,7 @@ def verify_function_lanes(conformance, manifest, references):
         lanes.append({"name": name, "kind": 1, "key": "function:" + name,
                       "expected": references.get("function:" + name, ""),
                       "gpu_only": "cpu" not in m.get("devices", ["cpu"]), "fixture": 0, "fit_form": 0,
-                      "before_fit": False, "lines": lines, "function": path})
+                      "before_fit": False, "lines": lines, "function": path, "same_as": entry.get("same_as", "")})
     return lanes
 
 
@@ -1496,8 +1507,8 @@ def table_text(conformance, function_conformance, manifest, references):
         raise TableError("two lanes share a name: %s" % sorted({n for n in names if names.count(n) > 1}))
     if any("\n" in n for n in names):
         raise TableError("a lane name holds a newline")
-    for lane in est:
-        # genfix3 (W-VC2): a same_as names another lane of this table
+    for lane in lanes:
+        # genfix3 (W-VC2): a same_as names another lane of this table (doors-device-audit: function lanes too)
         if lane.get("same_as") and (lane["same_as"] not in names or lane["same_as"] == lane["name"]):
             raise TableError("lane %s: same_as %r names no other lane of the table" % (lane["name"], lane["same_as"]))
     rows = coverage_rows(manifest, lanes, est_why, fn_fixture, fn_why, conformance)

@@ -294,6 +294,10 @@ def resample_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float
         return -1
     if op == 8:
         return _resample_rows(a, p, f)
+    if op == 9:
+        # the store slot (resample/resample_native.mojo op 9, lane doors-device): the host image keeps nothing
+        # resident; -1, and the operations read the host words as before
+        return -1
     raise Error("resample native ABI: unknown operation")
 
 

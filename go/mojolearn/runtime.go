@@ -673,6 +673,51 @@ func ccall(what string, f func() C.int64_t) error {
 	return nil
 }
 
+// THE RESIDENT SCOPE (doors-device-audit). The library keeps a resident scope PER OS THREAD (resident_open /
+// resident_close, core/resident_scope.mojo), and a goroutine may move between OS threads between two cgo calls, so a
+// scope opened by the generated ResidentOpen would silently stop applying (or be refused at its close) after a move.
+// WithResident is the block form: it locks the goroutine to its OS thread for the whole block, opens the scope,
+// runs body, and closes the scope on every path. Every call of the block must run on that goroutine.
+var fnResidentOpenBlock = &function{path: "resident_open"}
+var fnResidentCloseBlock = &function{path: "resident_close"}
+
+// residentHandle reads the scope handle resident_open answers (JSON text of an integer).
+func residentHandle(out Outputs) (int64, error) {
+	o, ok := out.Get("value")
+	if !ok {
+		return 0, fmt.Errorf("mojolearn: resident_open gave no handle")
+	}
+	m, ok := o.Array.(*Matrix[uint8])
+	if !ok {
+		return 0, fmt.Errorf("mojolearn: resident_open's handle is not text")
+	}
+	return strconv.ParseInt(strings.TrimSpace(string(m.Data)), 10, 64)
+}
+
+// WithResident runs body inside a resident scope of this goroutine's OS thread (minWords: the floor in 4-byte
+// elements; 65536 is the library's default): the large inputs of the block's GPU calls are uploaded once and read on
+// the device by every later call of the block. Do not write into an array passed inside the block until it returns.
+// The goroutine is locked to its OS thread for the block, as the library's per-thread scope requires.
+func WithResident(minWords int64, body func() error) (err error) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	out, err := fnResidentOpenBlock.call(nil, []Option{With("min_words", Int(minWords))})
+	if err != nil {
+		return err
+	}
+	handle, err := residentHandle(out)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		_, cerr := fnResidentCloseBlock.call(nil, []Option{With("scope", Int(handle))})
+		if err == nil {
+			err = cerr
+		}
+	}()
+	return body()
+}
+
 // bytesPtr is a byte buffer as a C text buffer: NULL for an empty one (it then asks the length).
 func bytesPtr(buf []byte) *C.char {
 	if len(buf) == 0 {

@@ -411,6 +411,21 @@ struct DeviceCacheState(Movable):
             self.lock.release()
         return removed^
 
+    def remove_address(mut self, address: Int) raises -> List[ArenaStoreEntry]:
+        """Unlink EVERY entry put from `address` (each length a family put it with) and return them for the caller
+        to free and unpin, as `remove` returns one (a held one as ARENA_STORE_ID_DEFERRED: unpin only). Lane
+        doors-device (P1): the caller-held scope of the C library (core/resident_scope.mojo) drops a buffer whose
+        words changed since it was cached. Empty when nothing was put from it; one dictionary probe then."""
+        var table = self._table()
+        self.lock.acquire()
+        var removed = List[ArenaStoreEntry]()
+        try:
+            while address in table[].first:  # driver-loop: over the entries put from one address (one per length)
+                removed.append(table[].unlink(table[].first[address]))
+        finally:
+            self.lock.release()
+        return removed^
+
     def drain(mut self) raises -> List[ArenaStoreEntry]:
         """Unlink every entry (`close`) and return them for the caller to
         free and unpin outside the lock (a held one as

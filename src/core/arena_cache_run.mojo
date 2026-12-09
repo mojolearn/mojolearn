@@ -673,6 +673,35 @@ def arena_scope_release(scope: Int, address: Int, words: Int) raises -> ArenaCac
     return released^
 
 
+def arena_scope_release_address(scope: Int, address: Int) raises -> ArenaCacheReleased:
+    """`arena_scope_release` for EVERY length put from host `address` (lane doors-device, P1): each cache of the scope
+    unlinks every entry of that address (core/arena_state.mojo `DeviceCacheState.remove_address`) and frees it into
+    its own store, by `arena_scope_release`'s rule (unlinked first, never linked again, every cache visited, the first
+    failure kept). The caller-held scope of the C library calls it when a buffer's words changed since a member cached
+    them (core/resident_scope.mojo THE STAMP), so no later lookup of that address finds the old words. Once per
+    changed buffer per public call; never inside a member's loop."""
+    var lease = ARENA_SCOPES.acquire(arena_handle(scope))
+    var caches = lease[].caches_copy()
+    var released = ArenaCacheReleased()
+    for i in range(len(caches)):  # driver-loop: over the scope's caches (one per family and mode: a few)
+        try:
+            var cache = ARENA_CACHES.acquire(arena_handle(caches[i].cache))
+            var removed = cache[].remove_address(address)
+            if len(removed) > 0:
+                _unlinked(len(removed))  # THE UNLINK EPOCH, before the frees
+                var family = _scope_cache_store(caches[i])
+                for k in range(len(removed)):  # driver-loop: over the entries of one address (one per length)
+                    released.pins.append(removed[k].pin)
+                    if removed[k].store_id != ARENA_STORE_ID_DEFERRED and removed[k].store_id >= 0:
+                        try:
+                            arena_cache_free(family.store, family.ops, removed[k].store_id)
+                        except error:
+                            released.keep(String(error))
+        except error:
+            released.keep(String(error))
+    return released^
+
+
 def arena_scope_finalize(scope: Int) -> List[Int]:
     """Best-effort end of a scope state (its owner's destructor): finalize
     each cache it lists, release the state, return every pin."""

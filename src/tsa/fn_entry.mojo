@@ -39,6 +39,7 @@ dtype and the scalar settings' kinds are refused before this entry, by the funct
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_call
 from tsa.tsa_entry_table import TSA_OP_KPSS_TEST, TSA_OP_SELECT_D
+from core.resident_scope import resident_scope_block  # lane doors-device (P1): the series kept in the caller's scope
 
 comptime TSA_FN_ABI = "mojolearn.tsa.stationarity.v1"
 comptime TSA_FN_OP_KPSS = 0
@@ -77,6 +78,12 @@ def tsa_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         if not a[0]:
             raise Error("RuntimeError: tsa stationarity entry: y is not lent")
         var y = a[0]  # series-major float32, as the call body hands it (THE LAYOUT)
+        # lane doors-device (P1): inside the calling thread's resident scope (core/resident_scope.mojo) the series is
+        # the tsa store's resident slot of its words (tsa/tsa_store.mojo TsaSeriesIn: found, or put once), handed as
+        # the operation's scope block and layout 0 (series-major), the old door's two optional words; none outside a
+        # scope and on the CPU column (one atomic load), where the operations take their five words as before
+        var scope_block = List[Int]()
+        var block_at = resident_scope_block(y, n_obs * batch, scope_block)
         if operation == TSA_FN_OP_KPSS:
             if not a[1]:
                 raise Error("RuntimeError: tsa stationarity entry: the flags buffer is not lent")
@@ -88,6 +95,9 @@ def tsa_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
                 stat = Int(own_stat.unsafe_ptr())
             var addresses: List[Int] = [y, a[1], stat]
             var words: List[Int] = [batch, n_obs, q[2], q[3], q[4]]
+            if block_at != 0:
+                words.append(block_at)
+                words.append(0)
             var floats: List[Float64] = [f[0]]
             _ = native_descriptor_call(ops, TSA_OP_KPSS_TEST, addresses, words, floats)
             _ = own_stat
@@ -101,8 +111,12 @@ def tsa_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
                 raise Error("RuntimeError: tsa stationarity entry: the orders buffer is not lent")
             var addresses: List[Int] = [y, a[3]]
             var words: List[Int] = [batch, n_obs, seasonal, q[4], d_max]
+            if block_at != 0:
+                words.append(block_at)
+                words.append(0)
             var floats: List[Float64] = [f[0]]
             _ = native_descriptor_call(ops, TSA_OP_SELECT_D, addresses, words, floats)
+        _ = len(scope_block)  # read by the operation through `block_at`
         _IntP(unsafe_from_address=result)[] = batch
         return 0
     except problem:
