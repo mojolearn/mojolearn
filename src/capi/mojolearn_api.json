@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 15,
-  "schema_hash": 313081349440904935,
+  "schema_hash": 183968276859083984,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -23618,9 +23618,6 @@
           "positional": [
             "X"
           ],
-          "python_rank3": {
-            "middle": "n_estimators"
-          },
           "query": 77,
           "outputs": [
             {
@@ -24124,9 +24121,6 @@
           "positional": [
             "X"
           ],
-          "python_rank3": {
-            "middle": "n_estimators"
-          },
           "query": 77,
           "outputs": [
             {
@@ -25199,10 +25193,7 @@
           "positional": [
             "y",
             "exog"
-          ],
-          "exog_rows": {
-            "series_from": "y"
-          }
+          ]
         },
         {
           "name": "forecast",
@@ -25228,9 +25219,6 @@
             "steps",
             "exog"
           ],
-          "exog_rows": {
-            "series_from": "params_"
-          },
           "python_positional": [
             "steps",
             "exog"
@@ -25273,9 +25261,6 @@
             "end",
             "exog"
           ],
-          "exog_rows": {
-            "series_from": "params_"
-          },
           "python_positional": [
             "start",
             "end",
@@ -30459,9 +30444,6 @@
           "positional": [
             "X"
           ],
-          "python_rank3": {
-            "middle": "n_estimators"
-          },
           "query": 77,
           "outputs": [
             {
@@ -31039,9 +31021,6 @@
           "positional": [
             "X"
           ],
-          "python_rank3": {
-            "middle": "n_estimators"
-          },
           "query": 77,
           "outputs": [
             {
@@ -91326,9 +91305,6 @@
               "total_steps",
               "min_lr",
               "device"
-            ],
-            "none_negative": [
-              "total_steps"
             ]
           },
           "query": 4,
@@ -91338,28 +91314,32 @@
               "kind": "data",
               "dtype": "F64",
               "shape": null,
-              "role": "values"
+              "role": "values",
+              "rank": 0
             },
             {
               "name": "warmup_steps",
               "kind": "data",
               "dtype": "I64",
               "shape": null,
-              "role": "values"
+              "role": "values",
+              "rank": 0
             },
             {
               "name": "total_steps",
               "kind": "data",
               "dtype": "I64",
               "shape": null,
-              "role": "values"
+              "role": "values",
+              "rank": 0
             },
             {
               "name": "min_lr",
               "kind": "data",
               "dtype": "F64",
               "shape": null,
-              "role": "values"
+              "role": "values",
+              "rank": 0
             }
           ]
         }
@@ -91621,9 +91601,6 @@
               "total_steps",
               "min_lr",
               "device"
-            ],
-            "none_negative": [
-              "total_steps"
             ]
           },
           "query": 4,
@@ -91633,28 +91610,32 @@
               "kind": "data",
               "dtype": "F64",
               "shape": null,
-              "role": "values"
+              "role": "values",
+              "rank": 0
             },
             {
               "name": "warmup_steps",
               "kind": "data",
               "dtype": "I64",
               "shape": null,
-              "role": "values"
+              "role": "values",
+              "rank": 0
             },
             {
               "name": "total_steps",
               "kind": "data",
               "dtype": "I64",
               "shape": null,
-              "role": "values"
+              "role": "values",
+              "rank": 0
             },
             {
               "name": "min_lr",
               "kind": "data",
               "dtype": "F64",
               "shape": null,
-              "role": "values"
+              "role": "values",
+              "rank": 0
             }
           ]
         }
@@ -91916,9 +91897,6 @@
               "total_steps",
               "min_lr",
               "device"
-            ],
-            "none_negative": [
-              "total_steps"
             ]
           },
           "query": 4,
@@ -91928,28 +91906,32 @@
               "kind": "data",
               "dtype": "F64",
               "shape": null,
-              "role": "values"
+              "role": "values",
+              "rank": 0
             },
             {
               "name": "warmup_steps",
               "kind": "data",
               "dtype": "I64",
               "shape": null,
-              "role": "values"
+              "role": "values",
+              "rank": 0
             },
             {
               "name": "total_steps",
               "kind": "data",
               "dtype": "I64",
               "shape": null,
-              "role": "values"
+              "role": "values",
+              "rank": 0
             },
             {
               "name": "min_lr",
               "kind": "data",
               "dtype": "F64",
               "shape": null,
-              "role": "values"
+              "role": "values",
+              "rank": 0
             }
           ]
         }
@@ -131518,11 +131500,6 @@
           "positional": [
             "size"
           ],
-          "python_answer": {
-            "form": "shaped",
-            "values": "values",
-            "shape": "shape"
-          },
           "python_positional": [
             "size"
           ],
@@ -131544,13 +131521,6 @@
               "dtype": "F32",
               "shape": null,
               "role": "values"
-            },
-            {
-              "name": "shape",
-              "kind": "data",
-              "dtype": "I64",
-              "shape": null,
-              "role": "values"
             }
           ]
         },
@@ -131570,11 +131540,6 @@
             "high",
             "size"
           ],
-          "python_answer": {
-            "form": "shaped",
-            "values": "values",
-            "shape": "shape"
-          },
           "python_positional": [
             "low",
             "high",
@@ -131614,13 +131579,6 @@
               "dtype": "F32",
               "shape": null,
               "role": "values"
-            },
-            {
-              "name": "shape",
-              "kind": "data",
-              "dtype": "I64",
-              "shape": null,
-              "role": "values"
             }
           ]
         },
@@ -131640,11 +131598,6 @@
             "scale",
             "size"
           ],
-          "python_answer": {
-            "form": "shaped",
-            "values": "values",
-            "shape": "shape"
-          },
           "python_positional": [
             "loc",
             "scale",
@@ -131684,13 +131637,6 @@
               "dtype": "F32",
               "shape": null,
               "role": "values"
-            },
-            {
-              "name": "shape",
-              "kind": "data",
-              "dtype": "I64",
-              "shape": null,
-              "role": "values"
             }
           ]
         },
@@ -131708,11 +131654,6 @@
           "positional": [
             "size"
           ],
-          "python_answer": {
-            "form": "shaped",
-            "values": "values",
-            "shape": "shape"
-          },
           "python_positional": [
             "size"
           ],
@@ -131734,13 +131675,6 @@
               "dtype": "F32",
               "shape": null,
               "role": "values"
-            },
-            {
-              "name": "shape",
-              "kind": "data",
-              "dtype": "I64",
-              "shape": null,
-              "role": "values"
             }
           ]
         },
@@ -131759,11 +131693,6 @@
             "scale",
             "size"
           ],
-          "python_answer": {
-            "form": "shaped",
-            "values": "values",
-            "shape": "shape"
-          },
           "python_positional": [
             "scale",
             "size"
@@ -131794,13 +131723,6 @@
               "dtype": "F32",
               "shape": null,
               "role": "values"
-            },
-            {
-              "name": "shape",
-              "kind": "data",
-              "dtype": "I64",
-              "shape": null,
-              "role": "values"
             }
           ]
         },
@@ -131818,11 +131740,6 @@
           "positional": [
             "size"
           ],
-          "python_answer": {
-            "form": "shaped",
-            "values": "values",
-            "shape": "shape"
-          },
           "python_positional": [
             "size"
           ],
@@ -131844,13 +131761,6 @@
               "dtype": "F32",
               "shape": null,
               "role": "values"
-            },
-            {
-              "name": "shape",
-              "kind": "data",
-              "dtype": "I64",
-              "shape": null,
-              "role": "values"
             }
           ]
         },
@@ -131870,11 +131780,6 @@
             "scale",
             "size"
           ],
-          "python_answer": {
-            "form": "shaped",
-            "values": "values",
-            "shape": "shape"
-          },
           "python_positional": [
             "shape",
             "scale",
@@ -131915,13 +131820,6 @@
               "dtype": "F32",
               "shape": null,
               "role": "values"
-            },
-            {
-              "name": "shape",
-              "kind": "data",
-              "dtype": "I64",
-              "shape": null,
-              "role": "values"
             }
           ]
         },
@@ -131940,11 +131838,6 @@
             "shape",
             "size"
           ],
-          "python_answer": {
-            "form": "shaped",
-            "values": "values",
-            "shape": "shape"
-          },
           "python_positional": [
             "shape",
             "size"
@@ -131976,13 +131869,6 @@
               "dtype": "F32",
               "shape": null,
               "role": "values"
-            },
-            {
-              "name": "shape",
-              "kind": "data",
-              "dtype": "I64",
-              "shape": null,
-              "role": "values"
             }
           ]
         },
@@ -132004,11 +131890,6 @@
             "dtype",
             "endpoint"
           ],
-          "python_answer": {
-            "form": "shaped",
-            "values": "values",
-            "shape": "shape"
-          },
           "python_positional": [
             "low",
             "high",
@@ -132070,13 +131951,6 @@
               "dtype": "I64",
               "shape": null,
               "role": "values"
-            },
-            {
-              "name": "shape",
-              "kind": "data",
-              "dtype": "I64",
-              "shape": null,
-              "role": "values"
             }
           ]
         },
@@ -132094,11 +131968,6 @@
           "positional": [
             "x"
           ],
-          "python_answer": {
-            "form": "shaped",
-            "values": "values",
-            "shape": "shape"
-          },
           "python_positional": [
             "x"
           ],
@@ -132117,13 +131986,6 @@
           "outputs": [
             {
               "name": "values",
-              "kind": "data",
-              "dtype": "I64",
-              "shape": null,
-              "role": "values"
-            },
-            {
-              "name": "shape",
               "kind": "data",
               "dtype": "I64",
               "shape": null,
@@ -155329,9 +155191,6 @@
           "positional": [
             "X"
           ],
-          "python_rank3": {
-            "middle": 1
-          },
           "query": 77,
           "outputs": [
             {
@@ -155858,9 +155717,6 @@
           "positional": [
             "X"
           ],
-          "python_rank3": {
-            "middle": 1
-          },
           "query": 77,
           "outputs": [
             {

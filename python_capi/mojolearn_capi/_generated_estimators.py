@@ -62,7 +62,7 @@ from ._runtime import (_REQUIRED, _Attribute, _Compose, _Estimator, _Method, _No
                        _state_dict_out, _state_dict_in, _tuple_items, _dict_given, _dict_entry,
                        _is_mapping, _is_bytes_like, _dict_of_block, _dict_of_value, _UNSET,
                        _held_of, _Contained, _contain, _scalar_dict, _shaped,
-                       _rank3, _answer_form, _ordered_answer, _kw_given, _series_of, _exog_rows, _is_vector, _row_of,
+                       _answer_form, _ordered_answer, _kw_given, _is_vector, _row_of,
                        _scalar_if, _rank_of, _column_of, _in_rank, _shape_of, _flat_column, _in_shape,
                        _structured_y, _SplitFields, _lead_rows, _keyed,
                        _steps_answer,
@@ -10367,7 +10367,7 @@ class ExtraTreesClassifier(_Estimator):
         -------
         array of shape [n,t*o]
         """
-        return _rank3(self._apply(_M_ExtraTreesClassifier_staged_predict, X, None, None, None), self.get_params()['n_estimators'])
+        return self._apply(_M_ExtraTreesClassifier_staged_predict, X, None, None, None)
 
     def predict_with_leaves(self, X):
         """The fitted estimator's `predict_with_leaves`: the core runs it and returns its output.
@@ -10576,7 +10576,7 @@ class ExtraTreesRegressor(_Estimator):
         -------
         array of shape [n,t*o]
         """
-        return _rank3(self._apply(_M_ExtraTreesRegressor_staged_predict, X, None, None, None), self.get_params()['n_estimators'])
+        return self._apply(_M_ExtraTreesRegressor_staged_predict, X, None, None, None)
 
     def predict_with_leaves(self, X):
         """The fitted estimator's `predict_with_leaves`: the core runs it and returns its output.
@@ -11074,7 +11074,7 @@ class ARIMA(_Estimator):
         self
             The fitted estimator.
         """
-        return self._fit(_M_ARIMA_fit, None, y, None, None, inputs=(('exog', (None if exog is None else _exog_rows(exog, _series_of(y)))),))
+        return self._fit(_M_ARIMA_fit, None, y, None, None, inputs=(('exog', exog),))
 
     def forecast(self, steps, exog=None):
         """The fitted estimator's `forecast`: the core runs it and returns its output.
@@ -11090,7 +11090,7 @@ class ARIMA(_Estimator):
         -------
         array of shape [s,h]
         """
-        return self._named(_M_ARIMA_forecast, None, None, None, _given(_D_M_ARIMA_forecast, (steps,), _K_M_ARIMA_forecast), inputs=(('exog', (None if exog is None else _exog_rows(exog, _series_of(self.params_)))),))
+        return self._named(_M_ARIMA_forecast, None, None, None, _given(_D_M_ARIMA_forecast, (steps,), _K_M_ARIMA_forecast), inputs=(('exog', exog),))
 
     def predict(self, start=_D_M_ARIMA_predict[0], end=_D_M_ARIMA_predict[1], exog=None):
         """The predictions of the fitted estimator for the rows of `X`: values, class labels as the fit saw them, or
@@ -11109,7 +11109,7 @@ class ARIMA(_Estimator):
         -------
         array of shape [s,h]
         """
-        return self._named(_M_ARIMA_predict, None, None, None, _given(_D_M_ARIMA_predict, (start, end), _K_M_ARIMA_predict), inputs=(('exog', (None if exog is None else _exog_rows(exog, _series_of(self.params_)))),))
+        return self._named(_M_ARIMA_predict, None, None, None, _given(_D_M_ARIMA_predict, (start, end), _K_M_ARIMA_predict), inputs=(('exog', exog),))
 
     y_ = _Attribute('y_', 2, -1, 'The fitted series, one row per series.')
     exog_ = _Attribute('exog_', 2, -1, 'The fitted exogenous regressors (empty when fit had none).')
@@ -13463,7 +13463,7 @@ class RandomForestClassifier(_Estimator):
         -------
         array of shape [n,t*o]
         """
-        return _rank3(self._apply(_M_RandomForestClassifier_staged_predict, X, None, None, None), self.get_params()['n_estimators'])
+        return self._apply(_M_RandomForestClassifier_staged_predict, X, None, None, None)
 
     def predict_with_leaves(self, X):
         """The fitted estimator's `predict_with_leaves`: the core runs it and returns its output.
@@ -13695,7 +13695,7 @@ class RandomForestRegressor(_Estimator):
         -------
         array of shape [n,t*o]
         """
-        return _rank3(self._apply(_M_RandomForestRegressor_staged_predict, X, None, None, None), self.get_params()['n_estimators'])
+        return self._apply(_M_RandomForestRegressor_staged_predict, X, None, None, None)
 
     def predict_with_leaves(self, X):
         """The fitted estimator's `predict_with_leaves`: the core runs it and returns its output.
@@ -35186,7 +35186,7 @@ class ConstantLR(_Estimator):
         tuple (peak_lr, warmup_steps, total_steps, min_lr)
             Also readable by name (`result.peak_lr`).
         """
-        return _answer_form(self._named(_M_ConstantLR_config, None, None, None, None), 'dict_of')
+        return _ordered_answer(self._named(_M_ConstantLR_config, None, None, None, None), ('kind', 'peak_lr', 'warmup_steps', 'total_steps', 'min_lr', 'device'), {'kind': self.kind, 'device': self.device})
 
     peak_lr = _LiveAttribute('peak_lr', _Attribute('peak_lr', 0, -1, 'As stored (float32-rounded).'))
     warmup_steps = _LiveAttribute('warmup_steps', _Attribute('warmup_steps', 0, 3, 'Warmup steps.'))
@@ -35317,7 +35317,7 @@ class WarmupLinearLR(_Estimator):
         tuple (peak_lr, warmup_steps, total_steps, min_lr)
             Also readable by name (`result.peak_lr`).
         """
-        return _answer_form(self._named(_M_WarmupLinearLR_config, None, None, None, None), 'dict_of')
+        return _ordered_answer(self._named(_M_WarmupLinearLR_config, None, None, None, None), ('kind', 'peak_lr', 'warmup_steps', 'total_steps', 'min_lr', 'device'), {'kind': self.kind, 'device': self.device})
 
     peak_lr = _LiveAttribute('peak_lr', _Attribute('peak_lr', 0, -1, 'As stored (float32-rounded).'))
     warmup_steps = _LiveAttribute('warmup_steps', _Attribute('warmup_steps', 0, 3, 'Warmup steps.'))
@@ -35448,7 +35448,7 @@ class WarmupCosineLR(_Estimator):
         tuple (peak_lr, warmup_steps, total_steps, min_lr)
             Also readable by name (`result.peak_lr`).
         """
-        return _answer_form(self._named(_M_WarmupCosineLR_config, None, None, None, None), 'dict_of')
+        return _ordered_answer(self._named(_M_WarmupCosineLR_config, None, None, None, None), ('kind', 'peak_lr', 'warmup_steps', 'total_steps', 'min_lr', 'device'), {'kind': self.kind, 'device': self.device})
 
     peak_lr = _LiveAttribute('peak_lr', _Attribute('peak_lr', 0, -1, 'As stored (float32-rounded).'))
     warmup_steps = _LiveAttribute('warmup_steps', _Attribute('warmup_steps', 0, 3, 'Warmup steps.'))
@@ -49454,34 +49454,34 @@ class Scrublet(_Estimator):
 
 # ---- RandomStream
 
-_M_RandomStream_random = _Method('RandomStream', 'random', 0, outputs=('values', 'shape'))
+_M_RandomStream_random = _Method('RandomStream', 'random', 0, outputs=('values',))
 _D_M_RandomStream_random = (None,)
 _K_M_RandomStream_random = ((b'size', 'int|tuple|None'),)
-_M_RandomStream_uniform = _Method('RandomStream', 'uniform', 0, outputs=('values', 'shape'))
+_M_RandomStream_uniform = _Method('RandomStream', 'uniform', 0, outputs=('values',))
 _D_M_RandomStream_uniform = (0.0, 1.0, None)
 _K_M_RandomStream_uniform = ((b'low', ''), (b'high', ''), (b'size', 'int|tuple|None'))
-_M_RandomStream_normal = _Method('RandomStream', 'normal', 0, outputs=('values', 'shape'))
+_M_RandomStream_normal = _Method('RandomStream', 'normal', 0, outputs=('values',))
 _D_M_RandomStream_normal = (0.0, 1.0, None)
 _K_M_RandomStream_normal = ((b'loc', ''), (b'scale', ''), (b'size', 'int|tuple|None'))
-_M_RandomStream_standard_normal = _Method('RandomStream', 'standard_normal', 0, outputs=('values', 'shape'))
+_M_RandomStream_standard_normal = _Method('RandomStream', 'standard_normal', 0, outputs=('values',))
 _D_M_RandomStream_standard_normal = (None,)
 _K_M_RandomStream_standard_normal = ((b'size', 'int|tuple|None'),)
-_M_RandomStream_exponential = _Method('RandomStream', 'exponential', 0, outputs=('values', 'shape'))
+_M_RandomStream_exponential = _Method('RandomStream', 'exponential', 0, outputs=('values',))
 _D_M_RandomStream_exponential = (1.0, None)
 _K_M_RandomStream_exponential = ((b'scale', ''), (b'size', 'int|tuple|None'))
-_M_RandomStream_standard_exponential = _Method('RandomStream', 'standard_exponential', 0, outputs=('values', 'shape'))
+_M_RandomStream_standard_exponential = _Method('RandomStream', 'standard_exponential', 0, outputs=('values',))
 _D_M_RandomStream_standard_exponential = (None,)
 _K_M_RandomStream_standard_exponential = ((b'size', 'int|tuple|None'),)
-_M_RandomStream_gamma = _Method('RandomStream', 'gamma', 0, outputs=('values', 'shape'))
+_M_RandomStream_gamma = _Method('RandomStream', 'gamma', 0, outputs=('values',))
 _D_M_RandomStream_gamma = (_REQUIRED, 1.0, None)
 _K_M_RandomStream_gamma = ((b'shape', ''), (b'scale', ''), (b'size', 'int|tuple|None'))
-_M_RandomStream_standard_gamma = _Method('RandomStream', 'standard_gamma', 0, outputs=('values', 'shape'))
+_M_RandomStream_standard_gamma = _Method('RandomStream', 'standard_gamma', 0, outputs=('values',))
 _D_M_RandomStream_standard_gamma = (_REQUIRED, None)
 _K_M_RandomStream_standard_gamma = ((b'shape', ''), (b'size', 'int|tuple|None'))
-_M_RandomStream_integers = _Method('RandomStream', 'integers', 0, outputs=('values', 'shape'))
+_M_RandomStream_integers = _Method('RandomStream', 'integers', 0, outputs=('values',))
 _D_M_RandomStream_integers = (_REQUIRED, None, None, 'int64', False)
 _K_M_RandomStream_integers = ((b'low', ''), (b'high', ''), (b'size', 'int|tuple|None'), (b'dtype', ''), (b'endpoint', ''))
-_M_RandomStream_permutation = _Method('RandomStream', 'permutation', 0, outputs=('values', 'shape'))
+_M_RandomStream_permutation = _Method('RandomStream', 'permutation', 0, outputs=('values',))
 _D_M_RandomStream_permutation = (_REQUIRED,)
 _K_M_RandomStream_permutation = ((b'x', ''),)
 _M_RandomStream_state_dict = _Method('RandomStream', 'state_dict', 0, outputs=('seed', 'stream', 'counter'))
@@ -49537,10 +49537,9 @@ class RandomStream(_Estimator):
 
         Returns
         -------
-        tuple (values, shape)
-            Also readable by name (`result.values`).
+        values
         """
-        return _shaped(self._named(_M_RandomStream_random, None, None, None, _given(_D_M_RandomStream_random, (size,), _K_M_RandomStream_random)), 'values', 'shape')
+        return self._named(_M_RandomStream_random, None, None, None, _given(_D_M_RandomStream_random, (size,), _K_M_RandomStream_random))
 
     def uniform(self, low=_D_M_RandomStream_uniform[0], high=_D_M_RandomStream_uniform[1], size=_D_M_RandomStream_uniform[2]):
         """The fitted estimator's `uniform`: the core runs it and returns its output.
@@ -49556,10 +49555,9 @@ class RandomStream(_Estimator):
 
         Returns
         -------
-        tuple (values, shape)
-            Also readable by name (`result.values`).
+        values
         """
-        return _shaped(self._named(_M_RandomStream_uniform, None, None, None, _given(_D_M_RandomStream_uniform, (low, high, size), _K_M_RandomStream_uniform)), 'values', 'shape')
+        return self._named(_M_RandomStream_uniform, None, None, None, _given(_D_M_RandomStream_uniform, (low, high, size), _K_M_RandomStream_uniform))
 
     def normal(self, loc=_D_M_RandomStream_normal[0], scale=_D_M_RandomStream_normal[1], size=_D_M_RandomStream_normal[2]):
         """The fitted estimator's `normal`: the core runs it and returns its output.
@@ -49575,10 +49573,9 @@ class RandomStream(_Estimator):
 
         Returns
         -------
-        tuple (values, shape)
-            Also readable by name (`result.values`).
+        values
         """
-        return _shaped(self._named(_M_RandomStream_normal, None, None, None, _given(_D_M_RandomStream_normal, (loc, scale, size), _K_M_RandomStream_normal)), 'values', 'shape')
+        return self._named(_M_RandomStream_normal, None, None, None, _given(_D_M_RandomStream_normal, (loc, scale, size), _K_M_RandomStream_normal))
 
     def standard_normal(self, size=_D_M_RandomStream_standard_normal[0]):
         """The fitted estimator's `standard_normal`: the core runs it and returns its output.
@@ -49590,10 +49587,9 @@ class RandomStream(_Estimator):
 
         Returns
         -------
-        tuple (values, shape)
-            Also readable by name (`result.values`).
+        values
         """
-        return _shaped(self._named(_M_RandomStream_standard_normal, None, None, None, _given(_D_M_RandomStream_standard_normal, (size,), _K_M_RandomStream_standard_normal)), 'values', 'shape')
+        return self._named(_M_RandomStream_standard_normal, None, None, None, _given(_D_M_RandomStream_standard_normal, (size,), _K_M_RandomStream_standard_normal))
 
     def exponential(self, scale=_D_M_RandomStream_exponential[0], size=_D_M_RandomStream_exponential[1]):
         """The fitted estimator's `exponential`: the core runs it and returns its output.
@@ -49607,10 +49603,9 @@ class RandomStream(_Estimator):
 
         Returns
         -------
-        tuple (values, shape)
-            Also readable by name (`result.values`).
+        values
         """
-        return _shaped(self._named(_M_RandomStream_exponential, None, None, None, _given(_D_M_RandomStream_exponential, (scale, size), _K_M_RandomStream_exponential)), 'values', 'shape')
+        return self._named(_M_RandomStream_exponential, None, None, None, _given(_D_M_RandomStream_exponential, (scale, size), _K_M_RandomStream_exponential))
 
     def standard_exponential(self, size=_D_M_RandomStream_standard_exponential[0]):
         """The fitted estimator's `standard_exponential`: the core runs it and returns its output.
@@ -49622,10 +49617,9 @@ class RandomStream(_Estimator):
 
         Returns
         -------
-        tuple (values, shape)
-            Also readable by name (`result.values`).
+        values
         """
-        return _shaped(self._named(_M_RandomStream_standard_exponential, None, None, None, _given(_D_M_RandomStream_standard_exponential, (size,), _K_M_RandomStream_standard_exponential)), 'values', 'shape')
+        return self._named(_M_RandomStream_standard_exponential, None, None, None, _given(_D_M_RandomStream_standard_exponential, (size,), _K_M_RandomStream_standard_exponential))
 
     def gamma(self, shape, scale=_D_M_RandomStream_gamma[1], size=_D_M_RandomStream_gamma[2]):
         """The fitted estimator's `gamma`: the core runs it and returns its output.
@@ -49641,10 +49635,9 @@ class RandomStream(_Estimator):
 
         Returns
         -------
-        tuple (values, shape)
-            Also readable by name (`result.values`).
+        values
         """
-        return _shaped(self._named(_M_RandomStream_gamma, None, None, None, _given(_D_M_RandomStream_gamma, (shape, scale, size), _K_M_RandomStream_gamma)), 'values', 'shape')
+        return self._named(_M_RandomStream_gamma, None, None, None, _given(_D_M_RandomStream_gamma, (shape, scale, size), _K_M_RandomStream_gamma))
 
     def standard_gamma(self, shape, size=_D_M_RandomStream_standard_gamma[1]):
         """The fitted estimator's `standard_gamma`: the core runs it and returns its output.
@@ -49658,10 +49651,9 @@ class RandomStream(_Estimator):
 
         Returns
         -------
-        tuple (values, shape)
-            Also readable by name (`result.values`).
+        values
         """
-        return _shaped(self._named(_M_RandomStream_standard_gamma, None, None, None, _given(_D_M_RandomStream_standard_gamma, (shape, size), _K_M_RandomStream_standard_gamma)), 'values', 'shape')
+        return self._named(_M_RandomStream_standard_gamma, None, None, None, _given(_D_M_RandomStream_standard_gamma, (shape, size), _K_M_RandomStream_standard_gamma))
 
     def integers(self, low, high=_D_M_RandomStream_integers[1], size=_D_M_RandomStream_integers[2], dtype=_D_M_RandomStream_integers[3], endpoint=_D_M_RandomStream_integers[4]):
         """The fitted estimator's `integers`: the core runs it and returns its output.
@@ -49681,10 +49673,9 @@ class RandomStream(_Estimator):
 
         Returns
         -------
-        tuple (values, shape)
-            Also readable by name (`result.values`).
+        values
         """
-        return _shaped(self._named(_M_RandomStream_integers, None, None, None, _given(_D_M_RandomStream_integers, (low, high, size, dtype, endpoint), _K_M_RandomStream_integers)), 'values', 'shape')
+        return self._named(_M_RandomStream_integers, None, None, None, _given(_D_M_RandomStream_integers, (low, high, size, dtype, endpoint), _K_M_RandomStream_integers))
 
     def permutation(self, x):
         """The fitted estimator's `permutation`: the core runs it and returns its output.
@@ -49696,10 +49687,9 @@ class RandomStream(_Estimator):
 
         Returns
         -------
-        tuple (values, shape)
-            Also readable by name (`result.values`).
+        values
         """
-        return _shaped(self._named(_M_RandomStream_permutation, None, None, None, _given(_D_M_RandomStream_permutation, (x,), _K_M_RandomStream_permutation)), 'values', 'shape')
+        return self._named(_M_RandomStream_permutation, None, None, None, _given(_D_M_RandomStream_permutation, (x,), _K_M_RandomStream_permutation))
 
     def state_dict(self):
         """The fitted estimator's `state_dict`: the core runs it and returns its output.
@@ -58898,7 +58888,7 @@ class DecisionTreeClassifier(_Estimator):
         -------
         array of shape [n,t*o]
         """
-        return _rank3(self._apply(_M_DecisionTreeClassifier_staged_predict, X, None, None, None), 1)
+        return self._apply(_M_DecisionTreeClassifier_staged_predict, X, None, None, None)
 
     def predict_with_leaves(self, X):
         """The fitted estimator's `predict_with_leaves`: the core runs it and returns its output.
@@ -59135,7 +59125,7 @@ class DecisionTreeRegressor(_Estimator):
         -------
         array of shape [n,t*o]
         """
-        return _rank3(self._apply(_M_DecisionTreeRegressor_staged_predict, X, None, None, None), 1)
+        return self._apply(_M_DecisionTreeRegressor_staged_predict, X, None, None, None)
 
     def predict_with_leaves(self, X):
         """The fitted estimator's `predict_with_leaves`: the core runs it and returns its output.

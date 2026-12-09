@@ -210,7 +210,7 @@ use crate::runtime::{dict_of, output_reals, output_wholes, rows_of, tuple_of, tu
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 313081349440904935;
+pub const SCHEMA_HASH: i64 = 183968276859083984;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -21300,7 +21300,6 @@ impl ARIMA {
         ARIMABuilder::default()
     }
 
-    /// `exog` goes as the core's rows: (series x steps) x n_exog, the series as y holds them (one regressor: one column).
     /// `fit` of the Python class: `y`, `exog` (optional) -> the estimator, fitted in place. `exog` by name in [`Options`].
     pub fn fit<'a>(&mut self, y: impl Into<Target<'a>>) -> Result<()> {
         self.inner.fit_spec(M_ARIMA__FIT.get()?, View::none(), Some(y.into()), None)
@@ -21313,7 +21312,6 @@ impl ARIMA {
         self.inner.fit_spec(M_ARIMA__FIT.get()?, View::none(), Some(y.into()), Some(options))
     }
 
-    /// `exog` goes as the core's rows: (series x steps) x n_exog, the series as `params_` holds them (one regressor: one column).
     /// `forecast` of the Python class: `exog` (optional) -> `F32[s,h]`. `exog`, `steps` by name in [`Options`].
     pub fn forecast(&self) -> Result<Outputs> {
         self.inner.call_result(M_ARIMA__FORECAST.get()?, View::none(), None, None)
@@ -21329,7 +21327,6 @@ impl ARIMA {
         self.inner.call_result(M_ARIMA__FORECAST.get()?, View::none(), None, Some(options))
     }
 
-    /// `exog` goes as the core's rows: (series x steps) x n_exog, the series as `params_` holds them (one regressor: one column).
     /// `predict` of the Python class: `exog` (optional) -> `F32[s,h]`. `exog`, `start`, `end` by name in [`Options`].
     pub fn predict(&self) -> Result<Outputs> {
         self.inner.call_result(M_ARIMA__PREDICT.get()?, View::none(), None, None)
@@ -76691,12 +76688,12 @@ impl RandomStream {
         RandomStreamBuilder::default()
     }
 
-    /// `random` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`). `size` by name in [`Options`].
+    /// `random` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `size` by name in [`Options`].
     pub fn random(&self) -> Result<Outputs> {
         self.inner.call_result(M_RANDOMSTREAM__RANDOM.get()?, View::none(), None, None)
     }
 
-    /// `random` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`). `size` by name in [`Options`].
+    /// `random` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `size` by name in [`Options`].
     ///
     /// With [`Options`]: the method's keywords, `size` by name.
     ///
@@ -76706,12 +76703,12 @@ impl RandomStream {
         self.inner.call_result(M_RANDOMSTREAM__RANDOM.get()?, View::none(), None, Some(options))
     }
 
-    /// `uniform` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`). `low`, `high`, `size` by name in [`Options`].
+    /// `uniform` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `low`, `high`, `size` by name in [`Options`].
     pub fn uniform(&self) -> Result<Outputs> {
         self.inner.call_result(M_RANDOMSTREAM__UNIFORM.get()?, View::none(), None, None)
     }
 
-    /// `uniform` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`). `low`, `high`, `size` by name in [`Options`].
+    /// `uniform` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `low`, `high`, `size` by name in [`Options`].
     ///
     /// With [`Options`]: the method's keywords, `low` by name, `high` by name, `size` by name.
     ///
@@ -76723,12 +76720,12 @@ impl RandomStream {
         self.inner.call_result(M_RANDOMSTREAM__UNIFORM.get()?, View::none(), None, Some(options))
     }
 
-    /// `normal` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`). `loc`, `scale`, `size` by name in [`Options`].
+    /// `normal` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `loc`, `scale`, `size` by name in [`Options`].
     pub fn normal(&self) -> Result<Outputs> {
         self.inner.call_result(M_RANDOMSTREAM__NORMAL.get()?, View::none(), None, None)
     }
 
-    /// `normal` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`). `loc`, `scale`, `size` by name in [`Options`].
+    /// `normal` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `loc`, `scale`, `size` by name in [`Options`].
     ///
     /// With [`Options`]: the method's keywords, `loc` by name, `scale` by name, `size` by name.
     ///
@@ -76740,12 +76737,12 @@ impl RandomStream {
         self.inner.call_result(M_RANDOMSTREAM__NORMAL.get()?, View::none(), None, Some(options))
     }
 
-    /// `standard_normal` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`). `size` by name in [`Options`].
+    /// `standard_normal` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `size` by name in [`Options`].
     pub fn standard_normal(&self) -> Result<Outputs> {
         self.inner.call_result(M_RANDOMSTREAM__STANDARD_NORMAL.get()?, View::none(), None, None)
     }
 
-    /// `standard_normal` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`). `size` by name in [`Options`].
+    /// `standard_normal` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `size` by name in [`Options`].
     ///
     /// With [`Options`]: the method's keywords, `size` by name.
     ///
@@ -76755,12 +76752,12 @@ impl RandomStream {
         self.inner.call_result(M_RANDOMSTREAM__STANDARD_NORMAL.get()?, View::none(), None, Some(options))
     }
 
-    /// `exponential` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`). `scale`, `size` by name in [`Options`].
+    /// `exponential` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `scale`, `size` by name in [`Options`].
     pub fn exponential(&self) -> Result<Outputs> {
         self.inner.call_result(M_RANDOMSTREAM__EXPONENTIAL.get()?, View::none(), None, None)
     }
 
-    /// `exponential` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`). `scale`, `size` by name in [`Options`].
+    /// `exponential` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `scale`, `size` by name in [`Options`].
     ///
     /// With [`Options`]: the method's keywords, `scale` by name, `size` by name.
     ///
@@ -76771,12 +76768,12 @@ impl RandomStream {
         self.inner.call_result(M_RANDOMSTREAM__EXPONENTIAL.get()?, View::none(), None, Some(options))
     }
 
-    /// `standard_exponential` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`). `size` by name in [`Options`].
+    /// `standard_exponential` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `size` by name in [`Options`].
     pub fn standard_exponential(&self) -> Result<Outputs> {
         self.inner.call_result(M_RANDOMSTREAM__STANDARD_EXPONENTIAL.get()?, View::none(), None, None)
     }
 
-    /// `standard_exponential` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`). `size` by name in [`Options`].
+    /// `standard_exponential` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `size` by name in [`Options`].
     ///
     /// With [`Options`]: the method's keywords, `size` by name.
     ///
@@ -76786,12 +76783,12 @@ impl RandomStream {
         self.inner.call_result(M_RANDOMSTREAM__STANDARD_EXPONENTIAL.get()?, View::none(), None, Some(options))
     }
 
-    /// `gamma` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`). `shape`, `scale`, `size` by name in [`Options`].
+    /// `gamma` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `shape`, `scale`, `size` by name in [`Options`].
     pub fn gamma(&self) -> Result<Outputs> {
         self.inner.call_result(M_RANDOMSTREAM__GAMMA.get()?, View::none(), None, None)
     }
 
-    /// `gamma` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`). `shape`, `scale`, `size` by name in [`Options`].
+    /// `gamma` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `shape`, `scale`, `size` by name in [`Options`].
     ///
     /// With [`Options`]: the method's keywords, `shape` by name, `scale` by name, `size` by name.
     ///
@@ -76803,12 +76800,12 @@ impl RandomStream {
         self.inner.call_result(M_RANDOMSTREAM__GAMMA.get()?, View::none(), None, Some(options))
     }
 
-    /// `standard_gamma` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`). `shape`, `size` by name in [`Options`].
+    /// `standard_gamma` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `shape`, `size` by name in [`Options`].
     pub fn standard_gamma(&self) -> Result<Outputs> {
         self.inner.call_result(M_RANDOMSTREAM__STANDARD_GAMMA.get()?, View::none(), None, None)
     }
 
-    /// `standard_gamma` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`). `shape`, `size` by name in [`Options`].
+    /// `standard_gamma` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `shape`, `size` by name in [`Options`].
     ///
     /// With [`Options`]: the method's keywords, `shape` by name, `size` by name.
     ///
@@ -76819,12 +76816,12 @@ impl RandomStream {
         self.inner.call_result(M_RANDOMSTREAM__STANDARD_GAMMA.get()?, View::none(), None, Some(options))
     }
 
-    /// `integers` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`). `low`, `high`, `size`, `dtype`, `endpoint` by name in [`Options`].
+    /// `integers` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `low`, `high`, `size`, `dtype`, `endpoint` by name in [`Options`].
     pub fn integers(&self) -> Result<Outputs> {
         self.inner.call_result(M_RANDOMSTREAM__INTEGERS.get()?, View::none(), None, None)
     }
 
-    /// `integers` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`). `low`, `high`, `size`, `dtype`, `endpoint` by name in [`Options`].
+    /// `integers` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `low`, `high`, `size`, `dtype`, `endpoint` by name in [`Options`].
     ///
     /// With [`Options`]: the method's keywords, `low` by name, `high` by name, `size` by name, `dtype` by name, `endpoint` by name.
     ///
@@ -76838,12 +76835,12 @@ impl RandomStream {
         self.inner.call_result(M_RANDOMSTREAM__INTEGERS.get()?, View::none(), None, Some(options))
     }
 
-    /// `permutation` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`). `x` by name in [`Options`].
+    /// `permutation` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `x` by name in [`Options`].
     pub fn permutation(&self) -> Result<Outputs> {
         self.inner.call_result(M_RANDOMSTREAM__PERMUTATION.get()?, View::none(), None, None)
     }
 
-    /// `permutation` of the Python class: no input -> its named outputs ([`Outputs`]: `values`, `shape`). `x` by name in [`Options`].
+    /// `permutation` of the Python class: no input -> its named outputs ([`Outputs`]: `values`). `x` by name in [`Options`].
     ///
     /// With [`Options`]: the method's keywords, `x` by name.
     ///

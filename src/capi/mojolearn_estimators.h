@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 435
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 313081349440904935LL
+#define MOJOLEARN_SCHEMA_HASH 183968276859083984LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -9452,16 +9452,16 @@
  *   stream                     number                 construct default 0
  *   device                     device                 construct default null
  * RandomStream methods:
- *   random             MOJOLEARN_OP_TRANSFORM query 0 (, *, size=null) -> (values F32, shape I64)
- *   uniform            MOJOLEARN_OP_TRANSFORM query 1 (, *, low=0.0, *, high=1.0, *, size=null) -> (values F32, shape I64)
- *   normal             MOJOLEARN_OP_TRANSFORM query 2 (, *, loc=0.0, *, scale=1.0, *, size=null) -> (values F32, shape I64)
- *   standard_normal    MOJOLEARN_OP_TRANSFORM query 3 (, *, size=null) -> (values F32, shape I64)
- *   exponential        MOJOLEARN_OP_TRANSFORM query 4 (, *, scale=1.0, *, size=null) -> (values F32, shape I64)
- *   standard_exponential MOJOLEARN_OP_TRANSFORM query 5 (, *, size=null) -> (values F32, shape I64)
- *   gamma              MOJOLEARN_OP_TRANSFORM query 6 (, *, shape=null, *, scale=1.0, *, size=null) -> (values F32, shape I64)
- *   standard_gamma     MOJOLEARN_OP_TRANSFORM query 7 (, *, shape=null, *, size=null) -> (values F32, shape I64)
- *   integers           MOJOLEARN_OP_TRANSFORM query 8 (, *, low=null, *, high=null, *, size=null, *, dtype="int64", *, endpoint=false) -> (values I64, shape I64)
- *   permutation        MOJOLEARN_OP_TRANSFORM query 9 (, *, x=null) -> (values I64, shape I64)
+ *   random             MOJOLEARN_OP_TRANSFORM query 0 (, *, size=null) -> (values F32)
+ *   uniform            MOJOLEARN_OP_TRANSFORM query 1 (, *, low=0.0, *, high=1.0, *, size=null) -> (values F32)
+ *   normal             MOJOLEARN_OP_TRANSFORM query 2 (, *, loc=0.0, *, scale=1.0, *, size=null) -> (values F32)
+ *   standard_normal    MOJOLEARN_OP_TRANSFORM query 3 (, *, size=null) -> (values F32)
+ *   exponential        MOJOLEARN_OP_TRANSFORM query 4 (, *, scale=1.0, *, size=null) -> (values F32)
+ *   standard_exponential MOJOLEARN_OP_TRANSFORM query 5 (, *, size=null) -> (values F32)
+ *   gamma              MOJOLEARN_OP_TRANSFORM query 6 (, *, shape=null, *, scale=1.0, *, size=null) -> (values F32)
+ *   standard_gamma     MOJOLEARN_OP_TRANSFORM query 7 (, *, shape=null, *, size=null) -> (values F32)
+ *   integers           MOJOLEARN_OP_TRANSFORM query 8 (, *, low=null, *, high=null, *, size=null, *, dtype="int64", *, endpoint=false) -> (values I64)
+ *   permutation        MOJOLEARN_OP_TRANSFORM query 9 (, *, x=null) -> (values I64)
  *   state_dict         MOJOLEARN_OP_TRANSFORM query 10 () -> (seed I64, stream I64, counter I64)
  *   load_state_dict    MOJOLEARN_OP_TRANSFORM query 11 (, *, state=null) -> (counter I64)
  * RandomStream attributes:

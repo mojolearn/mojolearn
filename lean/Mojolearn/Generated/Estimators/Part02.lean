@@ -142,19 +142,16 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO ARIMA := do
   return ⟨← Runtime.construct "ARIMA" (Runtime.given p.toArgs kwargs) Option.none⟩
 
-/-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. `exog` as Python takes it: #[n_obs], #[n_obs, n_exog], #[series, n_obs] or #[series, n_obs, n_exog]. -/
+/-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : ARIMA) (y : NDArray) (exog : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
-  let exog ← Runtime.exogFrom exog (pure (Runtime.seriesOfNd (Option.some y)))
   let _ ← Runtime.call m.model 295 "fit" Option.none (Option.some y) Option.none (Runtime.given #[("exog", Runtime.opt exog)] kwargs)
 
-/-- Python's `ARIMA.forecast`: the core runs it and returns its output. `exog` as Python takes it: #[n_obs], #[n_obs, n_exog], #[series, n_obs] or #[series, n_obs, n_exog]. -/
-def forecast (m : ARIMA) (exog : Option NDArray := Option.none) (steps : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  let exog ← Runtime.exogFrom exog (Runtime.seriesOf <$> Runtime.attr m.model "params_" 0)
+/-- Python's `ARIMA.forecast`: the core runs it and returns its output. -/
+def forecast (m : ARIMA) (exog : Option NDArray := Option.none) (steps : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 296 "forecast" Option.none Option.none Option.none (Runtime.given #[("exog", Runtime.opt exog), ("steps", steps)] kwargs)
 
-/-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. `exog` as Python takes it: #[n_obs], #[n_obs, n_exog], #[series, n_obs] or #[series, n_obs, n_exog]. -/
-def predict (m : ARIMA) (exog : Option NDArray := Option.none) (start : Arg := .unset) («end» : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  let exog ← Runtime.exogFrom exog (Runtime.seriesOf <$> Runtime.attr m.model "params_" 0)
+/-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
+def predict (m : ARIMA) (exog : Option NDArray := Option.none) (start : Arg := .unset) («end» : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 297 "predict" Option.none Option.none Option.none (Runtime.given #[("exog", Runtime.opt exog), ("start", start), ("end", «end»)] kwargs)
 
 /-- The fitted series, one row per series. (Python's `y_`, shape [s,o].) -/

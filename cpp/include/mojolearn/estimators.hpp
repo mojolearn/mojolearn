@@ -215,7 +215,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 313081349440904935LL;
+inline constexpr std::int64_t schema_hash = 183968276859083984LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -8746,21 +8746,18 @@ public:
     /// A model of a state the core made for the caller (clone<ARIMA>(), mojolearn::load<ARIMA>), of this class.
     explicit ARIMA(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
-    /// exog goes as the core's rows: (series x steps) x n_exog, the series as y holds them (one regressor: one column).
     /// fit(y, exog): fits the model in place and returns it.
     ARIMA &fit(const Input &y, const Value &exog = Value(), const Keywords &keywords = Keywords()) {
         fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_EXOG | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, Input(), y, Input(), keywords, 0, {{"exog", &exog}});
         return *this;
     }
 
-    /// exog goes as the core's rows: (series x steps) x n_exog, the series as params_ holds them (one regressor: one column).
     /// forecast(steps, exog, steps, exog): answers, every output by name, in the outputs' order (Outputs: the RESULT's fields).
     /// Keywords (by name): steps (int, required): Forecast horizon, at least 1..
     Outputs forecast(const Value &exog = Value(), const Value &steps = Value(), const Value &exog_ = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_EXOG | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_ROWS, 0, MOJOLEARN_ROLE_VALUES, 2}, Input(), Input(), Input(), keywords, {{"exog", &exog}, {"steps", &steps}, {"exog", &exog_}});
     }
 
-    /// exog goes as the core's rows: (series x steps) x n_exog, the series as params_ holds them (one regressor: one column).
     /// predict(start, end, exog, start, end, exog): answers, every output by name, in the outputs' order (Outputs: the RESULT's fields).
     /// Keywords (by name): start (int, default 0): First index to predict.; end (int or None, default None): Index to stop before; None means n_obs. Must be greater than start..
     Outputs predict(const Value &exog = Value(), const Value &start = Value(), const Value &end = Value(), const Value &exog_ = Value(), const Keywords &keywords = Keywords()) {
@@ -34447,61 +34444,61 @@ public:
     /// A model of a state the core made for the caller (clone<RandomStream>(), mojolearn::load<RandomStream>), of this class.
     explicit RandomStream(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
-    /// random(size, size): answers, every output by name, in the outputs' order (Outputs: values F32, shape I64).
+    /// random(size, size): answers, every output by name, in the outputs' order (Outputs: values F32).
     /// Keywords (by name): size (int or tuple of numbers or None, default None): Output shape. None returns one value (its RESULT shape is empty)..
     Outputs random(const Value &size = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 0, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords, {{"size", &size}});
     }
 
-    /// uniform(low, high, size, low, high, size): answers, every output by name, in the outputs' order (Outputs: values F32, shape I64).
+    /// uniform(low, high, size, low, high, size): answers, every output by name, in the outputs' order (Outputs: values F32).
     /// Keywords (by name): low (float, default 0.0): Lower end.; high (float, default 1.0): Upper end.; size (int or tuple of numbers or None, default None): Output shape..
     Outputs uniform(const Value &low = Value(), const Value &high = Value(), const Value &size = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords, {{"low", &low}, {"high", &high}, {"size", &size}});
     }
 
-    /// normal(loc, scale, size, loc, scale, size): answers, every output by name, in the outputs' order (Outputs: values F32, shape I64).
+    /// normal(loc, scale, size, loc, scale, size): answers, every output by name, in the outputs' order (Outputs: values F32).
     /// Keywords (by name): loc (float, default 0.0): Mean.; scale (float, default 1.0): Standard deviation, non-negative.; size (int or tuple of numbers or None, default None): Output shape..
     Outputs normal(const Value &loc = Value(), const Value &scale = Value(), const Value &size = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords, {{"loc", &loc}, {"scale", &scale}, {"size", &size}});
     }
 
-    /// standard_normal(size, size): answers, every output by name, in the outputs' order (Outputs: values F32, shape I64).
+    /// standard_normal(size, size): answers, every output by name, in the outputs' order (Outputs: values F32).
     /// Keywords (by name): size (int or tuple of numbers or None, default None): Output shape..
     Outputs standard_normal(const Value &size = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords, {{"size", &size}});
     }
 
-    /// exponential(scale, size, scale, size): answers, every output by name, in the outputs' order (Outputs: values F32, shape I64).
+    /// exponential(scale, size, scale, size): answers, every output by name, in the outputs' order (Outputs: values F32).
     /// Keywords (by name): scale (float, default 1.0): Mean, non-negative.; size (int or tuple of numbers or None, default None): Output shape..
     Outputs exponential(const Value &scale = Value(), const Value &size = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 4, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords, {{"scale", &scale}, {"size", &size}});
     }
 
-    /// standard_exponential(size, size): answers, every output by name, in the outputs' order (Outputs: values F32, shape I64).
+    /// standard_exponential(size, size): answers, every output by name, in the outputs' order (Outputs: values F32).
     /// Keywords (by name): size (int or tuple of numbers or None, default None): Output shape..
     Outputs standard_exponential(const Value &size = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 5, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords, {{"size", &size}});
     }
 
-    /// gamma(shape, scale, size, shape, scale, size): answers, every output by name, in the outputs' order (Outputs: values F32, shape I64).
+    /// gamma(shape, scale, size, shape, scale, size): answers, every output by name, in the outputs' order (Outputs: values F32).
     /// Keywords (by name): shape (float, required): Shape, non-negative; 0 gives 0.; scale (float, default 1.0): Scale, non-negative.; size (int or tuple of numbers or None, default None): Output shape..
     Outputs gamma(const Value &shape = Value(), const Value &scale = Value(), const Value &size = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 6, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords, {{"shape", &shape}, {"scale", &scale}, {"size", &size}});
     }
 
-    /// standard_gamma(shape, size, shape, size): answers, every output by name, in the outputs' order (Outputs: values F32, shape I64).
+    /// standard_gamma(shape, size, shape, size): answers, every output by name, in the outputs' order (Outputs: values F32).
     /// Keywords (by name): shape (float, required): Shape, non-negative.; size (int or tuple of numbers or None, default None): Output shape..
     Outputs standard_gamma(const Value &shape = Value(), const Value &size = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 7, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords, {{"shape", &shape}, {"size", &size}});
     }
 
-    /// integers(low, high, size, dtype, endpoint, low, high, size, dtype, endpoint): answers, every output by name, in the outputs' order (Outputs: values I64, shape I64).
+    /// integers(low, high, size, dtype, endpoint, low, high, size, dtype, endpoint): answers, every output by name, in the outputs' order (Outputs: values I64).
     /// Keywords (by name): low (int, required): Lowest value; with high None the values are in [0, low).; high (int or None, default None): One past the highest value (the highest with endpoint=True).; size (int or tuple of numbers or None, default None): Output shape.; dtype (str or None, default 'int64'): Only int64 is drawn; convert the result for another type.; endpoint (bool, default False): Include high..
     Outputs integers(const Value &low = Value(), const Value &high = Value(), const Value &size = Value(), const Value &dtype = Value(), const Value &endpoint = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 8, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords, {{"low", &low}, {"high", &high}, {"size", &size}, {"dtype", &dtype}, {"endpoint", &endpoint}});
     }
 
-    /// permutation(x, x): answers, every output by name, in the outputs' order (Outputs: values I64, shape I64).
+    /// permutation(x, x): answers, every output by name, in the outputs' order (Outputs: values I64).
     /// Keywords (by name): x (int, required): Length, at most 2**32. To shuffle an array a, index it: a[rs.permutation(len(a))]..
     Outputs permutation(const Value &x = Value(), const Keywords &keywords = Keywords()) {
         return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 9, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords, {{"x", &x}});

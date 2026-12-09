@@ -532,7 +532,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 313081349440904935
+const schemaHash int64 = 183968276859083984
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -14891,7 +14891,7 @@ func ARIMADeviceNone() Option {
 
 var aRIMAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false}
 
-// Fit fits the model (a second call refits it) on y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: ARIMAFitExog. exog goes as the core's rows: (series x steps) x n_exog, the series as y holds them (one regressor: one column).
+// Fit fits the model (a second call refits it) on y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: ARIMAFitExog.
 func (e *ARIMA) Fit(y Array, opts ...CallOption) error {
 	_, err := e.base().fit(aRIMAFitMethod, nil, y, opts)
 	return err
@@ -14904,7 +14904,7 @@ func ARIMAFitExog(m *Matrix[float64]) CallOption {
 
 var aRIMAForecastMethod = &methodInfo{name: "forecast", op: opPredict, fitOutput: 0, query: 0, takesY: false, noX: true, result: true}
 
-// Forecast returns the Python method forecast: its outputs by name (forecast), each read once from the core's RESULT. Its keyword options: ARIMAForecastSteps, ARIMAForecastExog. exog goes as the core's rows: (series x steps) x n_exog, the series as params_ holds them (one regressor: one column).
+// Forecast returns the Python method forecast: its outputs by name (forecast), each read once from the core's RESULT. Its keyword options: ARIMAForecastSteps, ARIMAForecastExog.
 func (e *ARIMA) Forecast(opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(aRIMAForecastMethod, nil, nil, opts)
 }
@@ -14921,7 +14921,7 @@ func ARIMAForecastExog(m *Matrix[float64]) CallOption {
 
 var aRIMAPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: true, result: true}
 
-// Predict returns the Python method predict: its outputs by name (predict), each read once from the core's RESULT. Its keyword options: ARIMAPredictStart, ARIMAPredictEnd, ARIMAPredictExog. exog goes as the core's rows: (series x steps) x n_exog, the series as params_ holds them (one regressor: one column).
+// Predict returns the Python method predict: its outputs by name (predict), each read once from the core's RESULT. Its keyword options: ARIMAPredictStart, ARIMAPredictEnd, ARIMAPredictExog.
 func (e *ARIMA) Predict(opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(aRIMAPredictMethod, nil, nil, opts)
 }
@@ -64539,7 +64539,7 @@ func RandomStreamDeviceNone() Option {
 
 var randomStreamRandomMethod = &methodInfo{name: "random", op: opTransform, fitOutput: 0, query: 0, takesY: false, noX: true, result: true}
 
-// Random returns the Python method random: its outputs by name (values, shape), each read once from the core's RESULT. Its keyword options: RandomStreamRandomSize.
+// Random returns the Python method random: its outputs by name (values), each read once from the core's RESULT. Its keyword options: RandomStreamRandomSize.
 func (e *RandomStream) Random(opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(randomStreamRandomMethod, nil, nil, opts)
 }
@@ -64551,7 +64551,7 @@ func RandomStreamRandomSize(v Value) CallOption {
 
 var randomStreamUniformMethod = &methodInfo{name: "uniform", op: opTransform, fitOutput: 0, query: 1, takesY: false, noX: true, result: true}
 
-// Uniform returns the Python method uniform: its outputs by name (values, shape), each read once from the core's RESULT. Its keyword options: RandomStreamUniformLow, RandomStreamUniformHigh, RandomStreamUniformSize.
+// Uniform returns the Python method uniform: its outputs by name (values), each read once from the core's RESULT. Its keyword options: RandomStreamUniformLow, RandomStreamUniformHigh, RandomStreamUniformSize.
 func (e *RandomStream) Uniform(opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(randomStreamUniformMethod, nil, nil, opts)
 }
@@ -64573,7 +64573,7 @@ func RandomStreamUniformSize(v Value) CallOption {
 
 var randomStreamNormalMethod = &methodInfo{name: "normal", op: opTransform, fitOutput: 0, query: 2, takesY: false, noX: true, result: true}
 
-// Normal returns the Python method normal: its outputs by name (values, shape), each read once from the core's RESULT. Its keyword options: RandomStreamNormalLoc, RandomStreamNormalScale, RandomStreamNormalSize.
+// Normal returns the Python method normal: its outputs by name (values), each read once from the core's RESULT. Its keyword options: RandomStreamNormalLoc, RandomStreamNormalScale, RandomStreamNormalSize.
 func (e *RandomStream) Normal(opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(randomStreamNormalMethod, nil, nil, opts)
 }
@@ -64595,7 +64595,7 @@ func RandomStreamNormalSize(v Value) CallOption {
 
 var randomStreamStandardNormalMethod = &methodInfo{name: "standard_normal", op: opTransform, fitOutput: 0, query: 3, takesY: false, noX: true, result: true}
 
-// StandardNormal returns the Python method standard_normal: its outputs by name (values, shape), each read once from the core's RESULT. Its keyword options: RandomStreamStandardNormalSize.
+// StandardNormal returns the Python method standard_normal: its outputs by name (values), each read once from the core's RESULT. Its keyword options: RandomStreamStandardNormalSize.
 func (e *RandomStream) StandardNormal(opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(randomStreamStandardNormalMethod, nil, nil, opts)
 }
@@ -64607,7 +64607,7 @@ func RandomStreamStandardNormalSize(v Value) CallOption {
 
 var randomStreamExponentialMethod = &methodInfo{name: "exponential", op: opTransform, fitOutput: 0, query: 4, takesY: false, noX: true, result: true}
 
-// Exponential returns the Python method exponential: its outputs by name (values, shape), each read once from the core's RESULT. Its keyword options: RandomStreamExponentialScale, RandomStreamExponentialSize.
+// Exponential returns the Python method exponential: its outputs by name (values), each read once from the core's RESULT. Its keyword options: RandomStreamExponentialScale, RandomStreamExponentialSize.
 func (e *RandomStream) Exponential(opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(randomStreamExponentialMethod, nil, nil, opts)
 }
@@ -64624,7 +64624,7 @@ func RandomStreamExponentialSize(v Value) CallOption {
 
 var randomStreamStandardExponentialMethod = &methodInfo{name: "standard_exponential", op: opTransform, fitOutput: 0, query: 5, takesY: false, noX: true, result: true}
 
-// StandardExponential returns the Python method standard_exponential: its outputs by name (values, shape), each read once from the core's RESULT. Its keyword options: RandomStreamStandardExponentialSize.
+// StandardExponential returns the Python method standard_exponential: its outputs by name (values), each read once from the core's RESULT. Its keyword options: RandomStreamStandardExponentialSize.
 func (e *RandomStream) StandardExponential(opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(randomStreamStandardExponentialMethod, nil, nil, opts)
 }
@@ -64636,7 +64636,7 @@ func RandomStreamStandardExponentialSize(v Value) CallOption {
 
 var randomStreamGammaMethod = &methodInfo{name: "gamma", op: opTransform, fitOutput: 0, query: 6, takesY: false, noX: true, result: true}
 
-// Gamma returns the Python method gamma: its outputs by name (values, shape), each read once from the core's RESULT. Its keyword options: RandomStreamGammaShape, RandomStreamGammaScale, RandomStreamGammaSize.
+// Gamma returns the Python method gamma: its outputs by name (values), each read once from the core's RESULT. Its keyword options: RandomStreamGammaShape, RandomStreamGammaScale, RandomStreamGammaSize.
 func (e *RandomStream) Gamma(opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(randomStreamGammaMethod, nil, nil, opts)
 }
@@ -64658,7 +64658,7 @@ func RandomStreamGammaSize(v Value) CallOption {
 
 var randomStreamStandardGammaMethod = &methodInfo{name: "standard_gamma", op: opTransform, fitOutput: 0, query: 7, takesY: false, noX: true, result: true}
 
-// StandardGamma returns the Python method standard_gamma: its outputs by name (values, shape), each read once from the core's RESULT. Its keyword options: RandomStreamStandardGammaShape, RandomStreamStandardGammaSize.
+// StandardGamma returns the Python method standard_gamma: its outputs by name (values), each read once from the core's RESULT. Its keyword options: RandomStreamStandardGammaShape, RandomStreamStandardGammaSize.
 func (e *RandomStream) StandardGamma(opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(randomStreamStandardGammaMethod, nil, nil, opts)
 }
@@ -64675,7 +64675,7 @@ func RandomStreamStandardGammaSize(v Value) CallOption {
 
 var randomStreamIntegersMethod = &methodInfo{name: "integers", op: opTransform, fitOutput: 0, query: 8, takesY: false, noX: true, result: true}
 
-// Integers returns the Python method integers: its outputs by name (values, shape), each read once from the core's RESULT. Its keyword options: RandomStreamIntegersLow, RandomStreamIntegersHigh, RandomStreamIntegersSize, RandomStreamIntegersDtype, RandomStreamIntegersEndpoint.
+// Integers returns the Python method integers: its outputs by name (values), each read once from the core's RESULT. Its keyword options: RandomStreamIntegersLow, RandomStreamIntegersHigh, RandomStreamIntegersSize, RandomStreamIntegersDtype, RandomStreamIntegersEndpoint.
 func (e *RandomStream) Integers(opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(randomStreamIntegersMethod, nil, nil, opts)
 }
@@ -64717,7 +64717,7 @@ func RandomStreamIntegersEndpoint(v bool) CallOption {
 
 var randomStreamPermutationMethod = &methodInfo{name: "permutation", op: opTransform, fitOutput: 0, query: 9, takesY: false, noX: true, result: true}
 
-// Permutation returns the Python method permutation: its outputs by name (values, shape), each read once from the core's RESULT. Its keyword options: RandomStreamPermutationX.
+// Permutation returns the Python method permutation: its outputs by name (values), each read once from the core's RESULT. Its keyword options: RandomStreamPermutationX.
 func (e *RandomStream) Permutation(opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(randomStreamPermutationMethod, nil, nil, opts)
 }

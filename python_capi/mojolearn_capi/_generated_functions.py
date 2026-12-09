@@ -14,7 +14,7 @@ from ._runtime import _as_class  # noqa: F401
 from ._runtime import _part_of, _whole_of  # noqa: F401
 from ._runtime import _flat, _as_bytes, _no_none_items  # noqa: F401
 from ._runtime import _shards_flat  # noqa: F401
-from ._runtime import _number_or, _undefined_as, _arg_form, _numbers_items  # noqa: F401
+from ._runtime import _number_or, _arg_form, _numbers_items  # noqa: F401
 from ._runtime import _per_key, _chains, _unchain  # noqa: F401
 
 _INF = float("inf")
@@ -7947,7 +7947,8 @@ def cohen_kappa_score(y1, y2, *, labels=None, weights=_FD_F_metrics_cohen_kappa_
     -------
     its output
     """
-    return _undefined_as(_function_call(_F_metrics_cohen_kappa_score, (('y1', y1), ('y2', y2), ('labels', labels), ('sample_weight', sample_weight)), (('weights', weights, _FD_F_metrics_cohen_kappa_score[0]), ('replace_undefined_by', _number_or(replace_undefined_by, _FD_F_metrics_cohen_kappa_score[1]), _FD_F_metrics_cohen_kappa_score[1]), ('numeric_mode', numeric_mode, _FD_F_metrics_cohen_kappa_score[2]), ('device', device, _FD_F_metrics_cohen_kappa_score[3]))), replace_undefined_by)
+    _r = _function_call(_F_metrics_cohen_kappa_score, (('y1', y1), ('y2', y2), ('labels', labels), ('sample_weight', sample_weight)), (('weights', weights, _FD_F_metrics_cohen_kappa_score[0]), ('replace_undefined_by', _number_or(replace_undefined_by, _FD_F_metrics_cohen_kappa_score[1]), _FD_F_metrics_cohen_kappa_score[1]), ('numeric_mode', numeric_mode, _FD_F_metrics_cohen_kappa_score[2]), ('device', device, _FD_F_metrics_cohen_kappa_score[3])))
+    return replace_undefined_by if _r is None else _r
 
 _F_metrics_fbeta_score = _Function('metrics.fbeta_score', {}, dtypes={'y_true': ('labels',), 'y_pred': ('labels',), 'labels': ('labels',), 'sample_weight': ('F32',)})
 _FD_F_metrics_fbeta_score = (1, 'binary', 'warn', None, None)
