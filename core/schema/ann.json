@@ -2,7 +2,7 @@
   "family": "NEIGHBORS",
   "devices": ["cpu", "gpu"],
   "modes": ["identical", "fast"],
-  "source": "lane M-NBR (pass 3; docs/plans/C_LIBRARY_PASS3_SPEC.md 5.1 'NEIGHBORS (11) new kinds'): the four ANN indexes as kinds 7 to 10 of the neighbors member, the member form only (neighbors/neighbors_member.mojo `_index_member`, x_ann/ann_member_form.mojo). bindings/mojolearn/_ann_ivf_pq.py IVFPQIndex.__init__ (n_lists, n_probes, pq_dim=4, pq_bits=8, n_neighbors=8, kmeans_n_iters=20, pq_kmeans_n_iters=20, random_state=0, *, device=None); bindings/mojolearn/_ann_ivf_sq.py IVFSQIndex.__init__ (n_lists, n_probes, n_neighbors=8, kmeans_n_iters=20, random_state=0, max_train_points_per_cluster=None, *, device=None); bindings/mojolearn/_ann_ivf_rabitq.py IVFRaBitQIndex.__init__ (n_lists, n_probes, n_neighbors=8, kmeans_n_iters=20, random_state=0, *, device=None); bindings/mojolearn/_ann_cagra.py CagraIndex.__init__ (graph_degree=32, intermediate_graph_degree=64, n_neighbors=8, itopk_size=64, search_width=1, max_iterations=0, n_seeds=0, random_state=None, *, device=None). The fit checks: bindings/neighbors_ann_native_door.mojo `_pq_fit` :556, `_sq_fit` :678, `_rabitq_fit` :746, `_cagra_fit` :811 (`_ann_param`: an int that is not a bool, :176; the ranges x_ann/neighbors_ann_run.mojo `pq_fit_plan`, `ann_check_n_lists`, `sq_check_train_per_list`, made by the member after X); the search checks bindings/neighbors_ann_query_native_door.mojo `neighbors_ann_search` :404 (`_int`: an exact int, :75; the ranges x_ann/neighbors_ann_query_run.mojo, made by the member). NEW words (ten): [0] the kind, [1] n_lists (CagraIndex: graph_degree), [2] n_probes (CagraIndex: intermediate_graph_degree), [3] n_neighbors, then per class as each estimator's params pack them.",
+  "source": "lane M-NBR (pass 3; docs/plans/C_LIBRARY_PASS3_SPEC.md 5.1 'NEIGHBORS (11) new kinds'): the four ANN indexes as kinds 7 to 10 of the neighbors member, the member form only (x_neighbors/neighbors_member.mojo `_index_member`, x_ann/ann_member_form.mojo). bindings/mojolearn/_ann_ivf_pq.py IVFPQIndex.__init__ (n_lists, n_probes, pq_dim=4, pq_bits=8, n_neighbors=8, kmeans_n_iters=20, pq_kmeans_n_iters=20, random_state=0, *, device=None); bindings/mojolearn/_ann_ivf_sq.py IVFSQIndex.__init__ (n_lists, n_probes, n_neighbors=8, kmeans_n_iters=20, random_state=0, max_train_points_per_cluster=None, *, device=None); bindings/mojolearn/_ann_ivf_rabitq.py IVFRaBitQIndex.__init__ (n_lists, n_probes, n_neighbors=8, kmeans_n_iters=20, random_state=0, *, device=None); bindings/mojolearn/_ann_cagra.py CagraIndex.__init__ (graph_degree=32, intermediate_graph_degree=64, n_neighbors=8, itopk_size=64, search_width=1, max_iterations=0, n_seeds=0, random_state=None, *, device=None). The fit checks: bindings/neighbors_ann_native_door.mojo `_pq_fit` :556, `_sq_fit` :678, `_rabitq_fit` :746, `_cagra_fit` :811 (`_ann_param`: an int that is not a bool, :176; the ranges x_ann/neighbors_ann_run.mojo `pq_fit_plan`, `ann_check_n_lists`, `sq_check_train_per_list`, made by the member after X); the search checks bindings/neighbors_ann_query_native_door.mojo `neighbors_ann_search` :404 (`_int`: an exact int, :75; the ranges x_ann/neighbors_ann_query_run.mojo, made by the member). NEW words (ten): [0] the kind, [1] n_lists (CagraIndex: graph_degree), [2] n_probes (CagraIndex: intermediate_graph_degree), [3] n_neighbors, then per class as each estimator's params pack them.",
   "estimators": [
     {
       "name": "IVFPQIndex",
@@ -34,7 +34,7 @@
            {"name": "indices", "dtype": "I32", "shape": "[n,k]", "positions": true, "doc": "Row ids of the neighbors (-1 in a padded slot)."}
          ],
          "arrays": [
-           {"name": "filter", "role": "input", "dtypes": ["U8"], "rank": [1, 8], "optional": true, "note": "parity-main G05: origin/main's search(queries, filter=None) (python/mojolearn/_ann_ivf_pq.py:164); one byte per indexed row (a bool array's bytes); the member refuses any other rank, length or dtype in the door's words (neighbors/neighbors_member.mojo `_ann_search_flags`)", "doc": "One flag per indexed row; a row flagged False is never returned."}
+           {"name": "filter", "role": "input", "dtypes": ["U8"], "rank": [1, 8], "optional": true, "note": "parity-main G05: origin/main's search(queries, filter=None) (python/mojolearn/_ann_ivf_pq.py:164); one byte per indexed row (a bool array's bytes); the member refuses any other rank, length or dtype in the door's words (x_neighbors/neighbors_member.mojo `_ann_search_flags`)", "doc": "One flag per indexed row; a row flagged False is never returned."}
          ]}
       ],
       "attributes": [
@@ -80,7 +80,7 @@
            {"name": "indices", "dtype": "I32", "shape": "[n,k]", "positions": true, "doc": "Row ids of the neighbors (-1 in a padded slot)."}
          ],
          "arrays": [
-           {"name": "filter", "role": "input", "dtypes": ["U8"], "rank": [1, 8], "optional": true, "note": "parity-main G05: origin/main's search(queries, filter=None) (python/mojolearn/_ann_ivf_sq.py:142); one byte per indexed row (a bool array's bytes); the member refuses any other rank, length or dtype in the door's words (neighbors/neighbors_member.mojo `_ann_search_flags`)", "doc": "One flag per indexed row; a row flagged False is never returned."}
+           {"name": "filter", "role": "input", "dtypes": ["U8"], "rank": [1, 8], "optional": true, "note": "parity-main G05: origin/main's search(queries, filter=None) (python/mojolearn/_ann_ivf_sq.py:142); one byte per indexed row (a bool array's bytes); the member refuses any other rank, length or dtype in the door's words (x_neighbors/neighbors_member.mojo `_ann_search_flags`)", "doc": "One flag per indexed row; a row flagged False is never returned."}
          ]}
       ],
       "attributes": [
@@ -123,7 +123,7 @@
            {"name": "indices", "dtype": "I32", "shape": "[n,k]", "positions": true, "doc": "Row ids of the neighbors (-1 in a padded slot)."}
          ],
          "arrays": [
-           {"name": "filter", "role": "input", "dtypes": ["U8"], "rank": [1, 8], "optional": true, "note": "parity-main G05: origin/main's search(queries, filter=None) (python/mojolearn/_ann_ivf_rabitq.py:132); one byte per indexed row (a bool array's bytes); the member refuses any other rank, length or dtype in the door's words (neighbors/neighbors_member.mojo `_ann_search_flags`)", "doc": "One flag per indexed row; a row flagged False is never returned."}
+           {"name": "filter", "role": "input", "dtypes": ["U8"], "rank": [1, 8], "optional": true, "note": "parity-main G05: origin/main's search(queries, filter=None) (python/mojolearn/_ann_ivf_rabitq.py:132); one byte per indexed row (a bool array's bytes); the member refuses any other rank, length or dtype in the door's words (x_neighbors/neighbors_member.mojo `_ann_search_flags`)", "doc": "One flag per indexed row; a row flagged False is never returned."}
          ]}
       ],
       "attributes": [
@@ -169,7 +169,7 @@
            {"name": "indices", "dtype": "I32", "shape": "[n,k]", "positions": true, "doc": "Row ids of the neighbors."}
          ],
          "arrays": [
-           {"name": "filter", "role": "input", "dtypes": ["U8"], "rank": [1, 8], "optional": true, "note": "parity-main G05: origin/main's search(queries, filter=None) (python/mojolearn/_ann_cagra.py:151); one byte per indexed row (a bool array's bytes); CAGRA searches itopk candidates and keeps the first n_neighbors allowed ones, as the door; the member refuses any other rank, length or dtype in the door's words (neighbors/neighbors_member.mojo `_ann_search_flags`)", "doc": "One flag per indexed row; a row flagged False is never returned."}
+           {"name": "filter", "role": "input", "dtypes": ["U8"], "rank": [1, 8], "optional": true, "note": "parity-main G05: origin/main's search(queries, filter=None) (python/mojolearn/_ann_cagra.py:151); one byte per indexed row (a bool array's bytes); CAGRA searches itopk candidates and keeps the first n_neighbors allowed ones, as the door; the member refuses any other rank, length or dtype in the door's words (x_neighbors/neighbors_member.mojo `_ann_search_flags`)", "doc": "One flag per indexed row; a row flagged False is never returned."}
          ]}
       ],
       "attributes": [

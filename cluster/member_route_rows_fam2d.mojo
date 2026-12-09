@@ -94,7 +94,7 @@ from core.member_route_rule import (
 )
 from core.member_route_rows import member_route_row_device
 # Neighbors (11)
-from neighbors.neighbors_member import neighbors_member_v2
+from x_neighbors.neighbors_member import neighbors_member_v2
 from neighbors.neighbors_entry_table import NB_OPERATION_COUNT
 # the neighbors and x_neighbors entries, handed out by the nbr stack (inlined in the single library; the nbr unit's in a
 # split build)
