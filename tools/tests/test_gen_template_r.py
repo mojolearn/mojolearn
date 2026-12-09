@@ -133,7 +133,8 @@ def test_result_object_nested_and_call_protocol():
     files = render(manifest([estimator(methods=[stl_fit, nested, call])]))
     text = files["r/mojolearn/R/estimators_generated.R"]
     assert 'result_object = c("observed", "trend"), result_class = "DecomposeResult"' in text
-    assert "nested = TRUE" in text
+    # (lane adapters-thin K6: no "nested" mark: the core answers a nested_result RESULT with dotted names)
+    assert "nested = TRUE" not in text
     assert '`$.mojolearn_est` <- function(x, name) .ml_dollar(x, name, "__call__")' in text
     assert 'S3method("$", mojolearn_est)' in files["r/mojolearn/NAMESPACE"]
 

@@ -223,8 +223,8 @@ def literal(value):
 def split_details(e):
     """Lane adapter-split-key: the roxygen @details line of each method of `e` cut per output (plan.py SPLIT rule, the
     same words in every language: plan.split_doc); none for an estimator without one."""
-    return ["#' @details %s(): %s" % (m["name"], doc_line(plan.split_doc(plan.split_by_attribute(m))))
-            for m in e.get("offered_methods") or [] if plan.split_by_attribute(m)]
+    return ["#' @details %s(): %s" % (m["name"], doc_line(plan.split_doc(plan.list_form(m))))
+            for m in e.get("offered_methods") or [] if plan.list_form(m)]
 
 
 def doc_line(text):
@@ -370,9 +370,10 @@ def constructor(e):
         if p["name"] in held_names:
             continue  # lane adapt2 (plan "held"): kept by the model, never a construction value
         if k in delivered:
-            # lane adapt2 (offer.dict_delivered): a named list of arrays. adapters3 (wire6 W6-4): the DICT naming each
-            # array's element count at the construction (leftovers3 W-LO13), the arrays the construction's block
-            sent.append((p["name"], ".ml_named_counts(%s)" % r_sym(p["name"])))
+            # lane adapt2 (offer.dict_delivered): a named list of arrays goes as the construction's named block only
+            # (lane adapters-thin K7 row 35: sent as given, no counts; the core counts and delivers them), any other
+            # value as itself (R/model.R `.ml_delivered_value`)
+            sent.append((p["name"], ".ml_delivered_value(%s)" % r_sym(p["name"])))
         else:
             sent.append((p["name"], r_sym(p["name"])))
     # (adapters-cost round 2: only the values the caller gave; the core's defaults hold for the rest)
@@ -461,8 +462,8 @@ def method_data(m):
         outs = [o["name"] for o in m.get("outputs") or []]
         if len(outs) > 1:
             text += ", outputs = c(%s)" % ", ".join(json.dumps(n) for n in outs)
-    if m.get("nested_result") == "__":
-        text += ", nested = TRUE"  # a field "a__b" is result$a$b (R/model.R `.ml_nest`)
+    # (lane adapters-thin K6: no `nested`: a nested_result RESULT arrives with dotted names, read nested by
+    # R/model.R `.ml_result_read`)
     if not m.get("x_table") and any(i["name"] == "X" for i in m.get("inputs") or []):
         # lane forms-c (plan TABLE_FORM, method key x_table): a method whose X is no table (a typed admission, an X of a
         # stated dtype) refuses a data frame of character or factor columns in R's words (R/model.R `.check_x`); every
@@ -473,12 +474,15 @@ def method_data(m):
         text += ", result_object = c(%s), result_class = %s" % (
             ", ".join(json.dumps(a) for a in m["result_object_attributes"]),
             json.dumps(m["result_object_class"] if m["result_object_has_class"] else ""))
-    sb = plan.split_by_attribute(m)
-    if sb:
-        # lane adapter-split-key (plan.py SPLIT rule, one for every adapter): one matrix for one output, else a list of
-        # one matrix per output, k_j the values of the named attribute read from the core (R/model.R `.ml_split_outputs`)
-        text += ", split_by = %s" % json.dumps(sb)
-    pos = [q["name"] for q in m.get("params") or [] if q.get("positions")]
+    # (lane adapters-thin K2: no `split_by`: THE LIST FORM is the core's, MOJOLEARN_CALL_FORM_LIST read nested by
+    # R/model.R `.ml_apply`; `.ml_split_outputs` deleted)
+    it = m.get("iterated")
+    if isinstance(it, dict) and it.get("window"):
+        # lane adapters-thin (leftover, manifest "iterated": LeavePOut.split over split_window): R/model.R `.ml_apply`
+        # answers R's lazy form (`.ml_windows`: an iterator function, one window call per `chunk` splits)
+        text += ", iterated = list(window = %s, total = %s, chunk = %dL)" % (
+            json.dumps(it["window"]), json.dumps(it["total"]), int(it["chunk"]))
+    pos =[q["name"] for q in m.get("params") or [] if q.get("positions")]
     if pos:
         text += ", position_params = c(%s)" % ", ".join(json.dumps(n) for n in pos)
     rich = rich_data(m)
@@ -889,11 +893,8 @@ def attribute_forms(e):
     pub = public_names(e) if "offered_methods" in e else {}
     if pub:
         out += ",\n    public = c(%s)" % ", ".join("%s = %s" % (json.dumps(k), json.dumps(v)) for k, v in pub.items())
-    # lane adapt2: the "lent" construction params (any size: R/model.R `.ml_lend`) and the attributes answered without
-    # a plain read (plan "answer"; R/model.R `attribute`)
-    lent = e["lent_params"]
-    if lent:
-        out += ",\n    lent = c(%s)" % ", ".join(json.dumps(n) for n in lent)
+    # lane adapt2: the attributes answered without a plain read (plan "answer"; R/model.R `attribute`). (lane
+    # adapters-thin K7 row 9: the "lent" list is gone: every construction ARRAY is offered LENT, the core decides)
     answers = []
     for a in e["attributes"]:
         form = a["answer"]
@@ -905,13 +906,16 @@ def attribute_forms(e):
         elif form == "dict_keys":
             answers.append("%s = list(form = \"dict_keys\", keys = c(%s))" % (
                 json.dumps(a["name"]), ", ".join(json.dumps(k) for k in a["dict_keys"])))
-        elif a.get("container_form") and a["container_form"]["container"] in plan.LANGUAGE_CONTAINERS:
-            # lane parity-wiring (plan.container_of): an R list of the read (model.R `.ml_contain`)
-            cf = a["container_form"]
-            answers.append("%s = list(form = \"container\", container = %s, item_types = list(%s), rows = %s%s)" % (
-                json.dumps(a["name"]), json.dumps(cf["container"]), ", ".join(json.dumps(t) for t in cf["item_types"]),
-                "TRUE" if cf["rows"] else "FALSE",
-                ", keys_from = %s" % json.dumps(cf["keys_from"]) if cf["keys_from"] else ""))
+        elif a["nested"] and a.get("container_rows"):
+            # lane adapters-thin (K4; open decision 5, the rows of a flat read in Julia and R): a "container_rows"
+            # attribute keeps today's answer, a flat read one R list per row (model.R `.ml_rows_container`); every other
+            # container attribute is the core's nested RESULT (MOJOLEARN_PRESENT_RESULT): no entry here
+            answers.append("%s = list(form = \"rows\", item_types = list(%s))" % (
+                json.dumps(a["name"]), ", ".join(json.dumps(t) for t in a.get("item_types") or [])))
+        elif a["keyed_states"]:
+            # plan `keyed_states`: a STATE attribute keyed by another (SurvivalX fitters_ by causes_): a named list
+            answers.append("%s = list(form = \"keyed\", keys_from = %s)" % (json.dumps(a["name"]),
+                                                                          json.dumps(a["keyed_states"])))
     offered = {m["name"] for m in e.get("offered_methods") or []}
     for attr, method in e["json_answers"]:
         # (plan "json_answers", of an offered method)
@@ -1042,21 +1046,23 @@ def constant_doc(c):
 
 
 def function_text(f):
-    filled = f["filled_arrays_all"]
-    if filled and len(filled[1]) == 1 and len(filled[2]) == 1:
-        # lane adapt2 (misc-b2 W-DIGEST, plan "filled_arrays_all"): ONE public argument of any R value, filled by the one
-        # encoder (R/model.R `.ml_digest_parts`): a numeric array goes as itself, any other value as its structure text
-        # and the arrays inside it
-        src, farrays, fparams = filled
+    filled = f["tree_filled"]
+    if filled and filled[0] and filled[2]:
+        # lane adapters-thin (K5, plan "tree_filled": digest(value)): ONE public argument of any R value: a numeric
+        # array goes as itself, any other value as ONE TREE under the structure param (R/model.R `.ml_digest_tree`: the
+        # tree packer with the leaf kinds), its arrays the items list; the core writes the structure text. (Deleted:
+        # `.ml_digest_parts`, the structure encoder.)
+        src, structure, items = filled
         target = function_target(f)
         path = json.dumps(f["path"])
         return ["# %s" % function_doc(f),
                 "%s <- function(%s, ...) {" % (target, r_sym(src)),
-                "  parts_ <- .ml_digest_parts(%s)" % r_sym(src),
-                "  if (!is.null(parts_$whole)) return(.ml_function_call(%s, list(%s = parts_$whole), list(), "
-                "list(...)))" % (path, r_sym(src)),
-                "  .ml_function_call(%s, list(%s = parts_$items), list(%s = parts_$structure), list(...))" % (
-                    path, r_sym(farrays[0]), r_sym(fparams[0])),
+                "  if ((is.double(%s) || is.integer(%s)) && (length(%s) != 1L || !is.null(dim(%s)))) "
+                "return(.ml_function_call(%s, list(%s = %s), list(), list(...)))" % (
+                    r_sym(src), r_sym(src), r_sym(src), r_sym(src), path, r_sym(src), r_sym(src)),
+                "  tree_ <- .ml_digest_tree(%s)" % r_sym(src),
+                "  .ml_function_call(%s, list(%s = tree_$items), list(%s = tree_), list(...))" % (
+                    path, r_sym(items), r_sym(structure)),
                 "}", ""]
     arrays = ", ".join("%s = %s" % (r_sym(a["name"]), r_sym(a["name"])) for a in signature_arrays(f))
     # (adapters-cost round 2: a value the caller did not give is not sent, `given_list`; the core's default holds)
@@ -1155,7 +1161,7 @@ def functions_r(plans):
 def function_forms_r(f):
     """lane wiring-core (plan's function plan; R/model.R `.ml_function_forms`): the scalar I64 flags answered as
     TRUE / FALSE, the handles a call answers (with the param whose given model they may be), and the outputs cut by a
-    lengths or ends output (plan.container_of "split_by", "split_ends")."""
+    lengths or ends output: now the core's (plan output "nested", "sizes_outputs")."""
     out = ""
     if f["bool_outputs"]:
         out += ", bools = c(%s)" % ", ".join(json.dumps(n) for n in f["bool_outputs"])
@@ -1170,14 +1176,14 @@ def function_forms_r(f):
     if families:
         out += ", families = list(%s)" % ", ".join(
             "%s = %s" % (json.dumps(o["name"]), json.dumps(o["state_family"])) for o in families)
-    splits = [o for o in f["outputs"] if o.get("container_form") and o["container_form"]["split_by"]]
-    if splits:
-        out += ", splits = list(%s)" % ", ".join(
-            "list(out = %s, by = %s, minus = %d, ends = %s)" % (
-                json.dumps(o["name"]), json.dumps(o["container_form"]["split_by"]), int(o.get("split_minus", 0) or 0),
-                json.dumps("offsets") if o.get("split_ends") == "offsets" else
-                ("TRUE" if o.get("split_ends") else "FALSE"))
-            for o in splits)
+    # lane adapters-thin (K3, plan output "nested" / "sizes_outputs"): the outputs the core answers nested in the
+    # RESULT (a cut, a list's items: R/model.R `.ml_result_read` by name) and the sizes outputs the core cuts by and
+    # leaves out (never offered). (Deleted: `splits`, the cut by lengths / ends / offsets, `.ml_array_lists` naming.)
+    nested = [o["name"] for o in f["outputs"] if o["nested"]]
+    if nested:
+        out += ", nested = c(%s)" % ", ".join(json.dumps(n) for n in nested)
+    if f["sizes_outputs"]:
+        out += ", sizes = c(%s)" % ", ".join(json.dumps(n) for n in f["sizes_outputs"])
     return out
 
 

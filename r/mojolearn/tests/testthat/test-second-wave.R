@@ -5,20 +5,21 @@ test_that("a list of tuples is one text per tuple, its fields joined by the unit
   expect_identical(tuple_texts(list(list("w", 1), list("b", 2))), c("w\x1f1", "b\x1f2"))
 })
 
-test_that("a 'lent' construction param is lent at any size, a plain small array is not", {
+test_that("every construction ARRAY is lent at any size (the core decides view or copy)", {
   v <- list(keys = c("a", "b"), kinds = rep(mojolearn:::.ml_value_kinds[["array"]], 2L), integers = c(2, 2))
-  lent <- mojolearn:::.ml_lend(v, always = "a")
-  flag <- mojolearn:::.ml_value_flags[["lent"]]
-  expect_true(bitwAnd(as.integer(lent$kinds[[1L]]), flag) != 0L)
-  expect_true(bitwAnd(as.integer(lent$kinds[[2L]]), flag) == 0L)
+  lent <- mojolearn:::.ml_lend(v)
+  expect_true(all(bitwAnd(as.integer(lent$kinds), 256L) != 0L))
 })
 
-test_that("digest's encoder writes the core's structure text and lends the arrays inside", {
-  parts <- mojolearn:::.ml_digest_parts(list(NULL, TRUE, 3L, "ab", as.raw(c(0, 1)), 1, list(k = c(1, 2))))
-  expect_null(parts$whole)
-  expect_identical(parts$structure, "l7;NTi3;s6162;b0001;f3ff0000000000000d1;s6b;a0;")
-  expect_length(parts$items, 1L)
-  expect_false(is.null(mojolearn:::.ml_digest_parts(c(1, 2))$whole))
+test_that("digest's value is ONE TREE with the leaf kinds; its arrays are the items list", {
+  t <- mojolearn:::.ml_digest_tree(list(NULL, TRUE, 3L, "ab", as.raw(c(0, 1)), 1, list(k = c(1, 2))))
+  kinds <- t$words[seq(1L, length(t$words), by = 2L)] %% 256
+  # LIST, None, bool, int, str, BYTES (24), float, DICT, its key, its ARRAY (23, item 0)
+  expect_equal(kinds, c(20, mojolearn:::.ml_value_kinds[["None"]], mojolearn:::.ml_value_kinds[["bool"]],
+                        mojolearn:::.ml_value_kinds[["int"]], mojolearn:::.ml_value_kinds[["str"]], 24,
+                        mojolearn:::.ml_value_kinds[["float"]], 22, mojolearn:::.ml_value_kinds[["str"]], 23))
+  expect_identical(t$texts[[6L]], "0001")
+  expect_length(t$items, 1L)
 })
 
 test_that("an optimizer keeps its arrays and steps them; a class constant and a construction value read back", {
