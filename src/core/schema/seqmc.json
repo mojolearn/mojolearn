@@ -350,14 +350,14 @@
          "output": "self"}
       ],
       "attributes": [
-        {"name": "logLt_", "block": "FAMILY", "shape": "[b]", "dtype": "F64", "doc": "Estimate of the log-likelihood of each filter's data (a float in Python for one filter)."},
-        {"name": "logLts_", "block": "FAMILY+1", "shape": "[b,t]", "dtype": "F64", "doc": "The estimate after each step, one row per filter."},
-        {"name": "ESSs_", "block": "FAMILY+2", "shape": "[b,t]", "dtype": "F64", "doc": "Effective sample size of the weights each step's resampling decision used."},
-        {"name": "rs_flags_", "block": "FAMILY+3", "shape": "[b,t]", "dtype": "I64", "doc": "1 where the filter resampled."},
+        {"name": "logLt_", "block": "FAMILY", "shape": "[s]", "scalar_when_one": true, "dtype": "F64", "doc": "Estimate of the log-likelihood of each filter's data (a float for one filter).", "note": "audit deleted-api-audit: the old package's 'float, or Array of shape (n_filters,)' (bindings/mojolearn/_seqmc_pf.py:218 at e8b04101e1^); s (the filters, one per series) so rank_by_y may drop it below; with no y the fit's y is never a matrix, so ONE filter (data (T,) or (T, dy)) reads as the old 1-D forms."},
+        {"name": "logLts_", "block": "FAMILY+1", "shape": "[s,t]", "rank_by_y": true, "dtype": "F64", "doc": "The estimate after each step, one row per filter ((T,) for one filter)."},
+        {"name": "ESSs_", "block": "FAMILY+2", "shape": "[s,t]", "rank_by_y": true, "dtype": "F64", "doc": "Effective sample size of the weights each step's resampling decision used ((T,) for one filter)."},
+        {"name": "rs_flags_", "block": "FAMILY+3", "shape": "[s,t]", "rank_by_y": true, "dtype": "I64", "doc": "1 where the filter resampled ((T,) for one filter)."},
         {"name": "means_", "block": "FAMILY+4", "shape": "[r,x]", "dtype": "F64", "doc": "Weighted mean of the state after each step, (n_filters * T) x dx."},
         {"name": "vars_", "block": "FAMILY+5", "shape": "[r,x]", "dtype": "F64", "doc": "Weighted variance of the state after each step, (n_filters * T) x dx."},
         {"name": "X_", "block": "FAMILY+6", "shape": "[p,x]", "dtype": "F64", "doc": "The final particles, (n_filters * N) x dx."},
-        {"name": "lw_", "block": "FAMILY+7", "shape": "[b,n]", "dtype": "F64", "doc": "Their log-weights, normalized so that their exponentials sum to one, one row per filter."}
+        {"name": "lw_", "block": "FAMILY+7", "shape": "[s,n]", "rank_by_y": true, "dtype": "F64", "doc": "Their log-weights, normalized so that their exponentials sum to one, one row per filter ((N,) for one filter)."}
       ]
     },
     {

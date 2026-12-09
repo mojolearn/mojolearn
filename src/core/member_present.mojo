@@ -41,6 +41,7 @@ from core.member_schema_types import (
     SCHEMA_ATTR_NONE, SCHEMA_ATTR_STATE, SCHEMA_ATTR_LIST, SCHEMA_ATTR_LABELS, SCHEMA_SHAPE_FORM_UNSET, SCHEMA_SHAPE_FORM_VECTOR,
     SCHEMA_SHAPE_FORM_MATRIX, SCHEMA_SHAPE_FORM_BY_Y, SCHEMA_SHAPE_FORM_X3, SCHEMA_SHAPE_FORM_SERIES_BY_Y,
     SCHEMA_PRESENT_SCALAR_WHEN_ONE, SCHEMA_PRESENT_RANK_BY_Y, SCHEMA_PRESENT_NONE_WHEN_EMPTY,
+    SCHEMA_PRESENT_RANK_BY_Y_LAST,
 )
 from core.member_schema_run import (
     schema_attribute_read, schema_attribute_items, schema_attribute_rank, schema_attribute_shape,
@@ -257,6 +258,13 @@ def member_present_attribute(plan: MemberPlan, record: MemberSchemaRecord, state
         if n == 1:
             answer[0] = PRESENT_SCALAR
             return answer^
+        answer[1] = 1
+        answer[2] = n
+        return answer^
+    if (a.present_bits & SCHEMA_PRESENT_RANK_BY_Y_LAST) != 0 and not record.y_matrix and read.cols == 1:
+        # "rank_by_y_last" (audit deleted-api-audit: KernelRidge dual_coef_ "[n,t]" is (n,) after a fit on a vector
+        # y, as scikit-learn's and the old package's bindings/mojolearn KernelRidge at e8b04101e1^): the one target
+        # column dropped, a vector even of one row
         answer[1] = 1
         answer[2] = n
         return answer^

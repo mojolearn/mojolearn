@@ -1560,6 +1560,7 @@ comptime SCHEMA_PRESENT_SCALAR_WHEN_ONE = 1   # "scalar_when_one": a read of one
 comptime SCHEMA_PRESENT_RANK_BY_Y = 2         # "rank_by_y": [t,...] loses its t axis when the fit's y was a vector
 comptime SCHEMA_PRESENT_NONE_UNLESS_WORD = 4  # "none_unless_word": an unmet when_word reads as None
 comptime SCHEMA_PRESENT_NONE_WHEN_EMPTY = 8   # "none_when_empty": an empty read is None
+comptime SCHEMA_PRESENT_RANK_BY_Y_LAST = 16   # "rank_by_y_last": [n,t] loses its t axis (the LAST) when y was a vector
 #: SchemaAttribute.rank3_kind
 comptime SCHEMA_RANK3_FEATURES = 0            # cols / n_features_in_ (as before)
 comptime SCHEMA_RANK3_LEAD_WORD = 1           # (words[rank3_at], rows / it, cols)
