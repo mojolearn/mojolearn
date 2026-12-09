@@ -128,6 +128,7 @@ from core.member_abi import (
     MEMBER_VALUES_GIVEN,
 )
 from std.memory import bitcast
+from std.memory import unsafe_memcpy  # lane doors-data P9: copy=False's write-back
 from core.admitted_input import admitted_cast_f32, admitted_f64_overflow_refuse
 from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_FLOAT
 from core.member_convert import member_convert
@@ -1731,7 +1732,8 @@ def member_host_apply(plan: MemberPlan, record: MemberSchemaRecord, operation: I
     the fit did not see is a miss). (The call with keywords, several outputs or a RESULT: `member_host_call`.)"""
     # the call-stage words the record keeps (spec C22), read in place; no second output (lane R1 READER-3: the body
     # is `_apply`, shared with `member_host_call`: an existing caller does the same work as before)
-    _apply(plan, record, operation, call, record.call_words, MemberMatrix(), -1, False)
+    _apply(plan, record, operation, call, record.call_words, MemberMatrix(), -1, False, False,
+           _copy_false(plan, record, operation, List[String](), List[SchemaValue]()))  # P9: one compare otherwise
 
 
 def _pending_refuse(record: MemberSchemaRecord, operation: Int, query: Int) raises:
@@ -1767,9 +1769,47 @@ def _query_said(plan: MemberPlan, record: MemberSchemaRecord, call: MemberCall, 
     return MEMBER_DTYPE_UNSAID
 
 
+def _write_back(x: MemberMatrix, dst: MemberMatrix, cast: Bool):
+    """P9 (lane doors-data): a scaler's copy=False result written into the caller's X when X is a dense row-major
+    host float32 matrix of the output's shape the core read in place (not cast: a cast X is a copy, as numpy's copy=
+    False keeps a converted array a copy). One copy of the output, once per such call."""
+    if cast or not x.given() or x.home != MEMBER_HOME_HOST or x.dtype != MEMBER_F32 or x.offset != 0:
+        return
+    if x.rows > 1 and x.stride != x.cols:
+        return
+    if dst.data == 0 or dst.data == x.data or dst.rows != x.rows or dst.cols != x.cols or (dst.dtype & 255) != MEMBER_F32:
+        return
+    if (dst.dtype & MEMBER_LAYOUT_COLUMN_MAJOR) != 0 and x.rows > 1 and x.cols > 1:
+        return
+    if dst.rows > 1 and dst.stride != dst.cols:
+        return
+    var n = x.rows * x.cols
+    if n > 0:
+        unsafe_memcpy(dest=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=x.data),
+                      src=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst.data), count=n)
+
+
+def _copy_false(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, keys: List[String],
+                values: List[SchemaValue]) -> Bool:
+    """P9 (lane doors-data; the deleted door preprocessing_input_pyapi_door.mojo:162 `scaler_snapshot_write_back`): a
+    scaler's transform / inverse_transform with copy=False, the call's keyword, or (None / not given) the
+    constructor's: the result is written back into the caller's X. One family compare for every other call; a scan
+    of the call's keywords and the record's named values (a handful) for a scaler's transform only."""
+    if plan.family != MEMBER_FAMILY_SCALER or (operation != MEMBER_OP_TRANSFORM
+                                              and operation != MEMBER_OP_INVERSE_TRANSFORM):
+        return False
+    for k in range(len(keys)):  # small-loop(the call's keywords: a handful)
+        if keys[k] == "copy" and values[k].kind == SCHEMA_VALUE_BOOL:
+            return values[k].integer == 0
+    for k in range(len(record.keys)):  # small-loop(the state's named values: a handful)
+        if record.keys[k] == "copy" and record.values[k].kind == SCHEMA_VALUE_BOOL:
+            return record.values[k].integer == 0
+    return False
+
+
 def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall,
            options: List[Float64], second: MemberMatrix, second_dtype: Int, pending_checked: Bool,
-           second_in_weights: Bool = False) raises:
+           second_in_weights: Bool = False, in_place: Bool = False) raises:
     """THE ONE BODY of a non-fit call (`member_host_apply`, `member_host_call`): `options` the call's option words
     (the record's call words, merged with the method's keywords by `member_host_call`); `second` the caller's second
     output (rows 0: none), which the member writes into `call.y` in `second_dtype` (the schema's dtype of output 1:
@@ -1829,6 +1869,7 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
     if record.index >= 0 and not no_x and sparse_given(call.x):
         member_host_sparse_x(schema_estimator_ref(record.index)[], plan.family, record.words, operation, query, call,
                              sp_held)
+    var caller_x = call.x  # P9 (lane doors-data): the caller's own X, written back by copy=False (`in_place` only)
     if (mask & MEMBER_X_AS_GIVEN) == 0:
         call.x = member_host_cast(call.x, True, x_held)
     else:
@@ -1945,10 +1986,13 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
             # the forecasters' NotFittedError; audit-p3-m-fcst SN A); the raise edge only
             raise Error(words.replace("{estimator}", est))
         raise error^
-    # StandardScaler(copy=False) (core/schema/scaler.json FILE FIX "in_place"): the caller passes its X as the
-    # transform's dst (an explicit output; an elementwise transform may alias X), so the core never writes the
-    # caller's const X (lane AUDIT-READER: the write into x is gone; capi/mojolearn_core.h mojolearn_member_call)
+    # StandardScaler(copy=False) (core/schema/scaler.json FILE FIX "in_place"): a caller may pass its X as the
+    # transform's dst (an elementwise transform may alias X). Lane doors-data P9 (the deleted door's write-back,
+    # preprocessing_input_pyapi_door.mojo:162): with copy=False the CORE writes the result back into a float32 X it
+    # read in place (`_write_back`), so no adapter decides it; copy=True (the default) never writes X
     _out_close(sink, record.labels)  # read only when the predict was decoded to labels
+    if in_place:
+        _write_back(caller_x, sink.caller, len(x_held) > 0)  # P9 (lane doors-data): copy=False only (one Bool otherwise)
     member_host_sparse_dst_close(sp_held)  # a SAME output's values and structure (lane sparse; one Bool otherwise)
     if second_convert:
         var column_major = (second.dtype & MEMBER_LAYOUT_COLUMN_MAJOR) != 0 and second.rows > 1 and second.cols > 1
@@ -2120,7 +2164,8 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
     # (core/split_grid.mojo split_grid_words; lane N-SPLIT R1-3); one length test for every other state
     var grid = len(record.grid_counts) > 0 and plan.family == MEMBER_FAMILY_SPLIT
     if len(keys) == 0 and not second.given() and not wants_result and not defaults and not grid:
-        _apply(plan, record, operation, call, record.call_words, second, -1, False)
+        _apply(plan, record, operation, call, record.call_words, second, -1, False, False,
+               _copy_false(plan, record, operation, keys, values))  # P9 (lane doors-data): one compare otherwise
         call.result_sink = 0  # audit-misc (sparse2 D): the caller's `result` is not this call's past its return
         return
     # a pending or unavailable method is refused before its keywords are read, as Python's attribute lookup fails
@@ -2172,7 +2217,8 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
         # MEMBER_PAIRED, so y keeps `call.y`
         second_in_weights = method.second_in_weights
         second_dtype = method.out_dtypes[1]
-    _apply(plan, record, operation, call, options, second, second_dtype, True, second_in_weights)
+    _apply(plan, record, operation, call, options, second, second_dtype, True, second_in_weights,
+           _copy_false(plan, record, operation, keys, values))  # P9 (lane doors-data): one compare otherwise
     call.result_sink = 0  # audit-misc (sparse2 D): set above for a sparse X only; never left naming `result`
     _ = len(options)  # read by the member through call.params
     if wants_result:
