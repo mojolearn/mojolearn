@@ -293,6 +293,7 @@ from core.member_call_forms import member_call_flag_choice, member_call_alias, m
 from core.member_call_forms import member_call_exog  # lane runtime-decisions (was python_capi `_exog_rows`)
 from core.member_call_forms import member_call_columns  # audit runtime-decisions (was `_columns` / `_structured_y`)
 from core.member_call_forms import member_call_ragged  # lane thin3-core (row 31; was every adapter's ragged join)
+from core.member_call_forms import member_call_ragged_empty  # lane thin5-core (D4): the empty item list
 
 #: the reserved keyword of the caller's column names (lane core-admission W-ADM8, NOT_IN_CORE row 32; no schema param)
 comptime _FEATURE_NAMES_KEYWORD = "feature_names_in"
@@ -1912,6 +1913,13 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                 return _arguments("mojolearn_member_call_named: n_arrays is " + String(n_arrays) + ": "
                     + entry[].record.name + "'s method of operation " + String(op) + " takes no array block (a fit "
                     + "takes its keyword arrays with operation FIT); pass X, y and the weights")
+        elif n_arrays == 0 and len(entry[].record.ragged_ops) > 0 and not call.x.given() and not call.y.given():
+            # lane thin5-core (D4): a ragged method given no X and no array list is the EMPTY item list (the X of zero
+            # items, as before thin3-core); the member decides about zero items in its words. One length test for
+            # every state without a ragged method
+            var empty_form = entry[].record.ragged_dtype(op, method_query)
+            if empty_form != 0:
+                member_call_ragged_empty(empty_form, call, ragged_x_held, ragged_y_held)
         if admit:
             # an admit method's outputs: the caller's dst block as given (rank 0 .. 8); the member writes them
             call.dsts = dsts

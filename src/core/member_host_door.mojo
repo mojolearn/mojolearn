@@ -4363,6 +4363,12 @@ def _made_record(index: Int, e: SchemaEstimator, keys: List[String], values: Lis
             # for every other state
             record.forms_ops.append(method.op)
             record.forms_queries.append(q)
+        if method.ragged_x != 0 and method.op != MEMBER_OP_FIT:
+            # lane thin5-core (D4): a ragged method, so a call of it given no X and no array list is the EMPTY item
+            # list (capi `_call_named_body`), with no method scan per call
+            record.ragged_ops.append(method.op)
+            record.ragged_queries.append(q)
+            record.ragged_dtypes.append(method.ragged_x)
         if (method.role == SCHEMA_ROLE_CLASS_CODES or method.shape_form != 0 or method.list_attribute >= 0) and (
                 record.present_word(method.op, q) < 0):
             # lane audit-move-a (audit-move-c item 5): the presented form of this method's output (role class codes,

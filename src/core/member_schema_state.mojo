@@ -252,6 +252,14 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
     # construction (core/member_host_door.mojo `_made_record`). Empty for every state without one: one length test
     var forms_ops: List[Int]
     var forms_queries: List[Int]
+    # lane thin5-core (D4; THE EMPTY RAGGED X): the non-fit methods (op, query) whose X is RAGGED (SchemaMethod.ragged_x:
+    # an array list of items the core joins, core/member_call_forms.mojo `member_call_ragged`), listed once at
+    # construction (core/member_host_door.mojo `_made_record`), so a call of one given NO X and no array list (the
+    # language's EMPTY item list) is the X of zero items, as before thin3-core, without a method scan. Empty for every
+    # state without one: one length test per call that has neither
+    var ragged_ops: List[Int]
+    var ragged_queries: List[Int]
+    var ragged_dtypes: List[Int]
     # lane audit-move-a (audit-move-c item 5; CARE: the Python runtime asks the presented form on EVERY predict): the
     # methods (op, query; a FIT by its fit_output) whose output is presented other than plainly (role class codes, or a
     # shape form), resolved once at construction (core/member_host_door.mojo `_made_record`) as one word each,
@@ -356,6 +364,9 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         self.call_notice_categories = List[Int]()
         self.forms_ops = List[Int]()
         self.forms_queries = List[Int]()
+        self.ragged_ops = List[Int]()
+        self.ragged_queries = List[Int]()
+        self.ragged_dtypes = List[Int]()
         self.present_ops = List[Int]()
         self.present_queries = List[Int]()
         self.present_words = List[Int]()
@@ -380,6 +391,14 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
             if self.forms_ops[k] == operation and self.forms_queries[k] == query:
                 return True
         return False
+
+    def ragged_dtype(self, operation: Int, query: Int) -> Int:
+        """The item dtype (MEMBER_U8 / MEMBER_I64) of the method of `operation` and `query` when its X is ragged, else
+        0 (lane thin5-core, D4). The caller tests `ragged_ops`' length first."""
+        for k in range(len(self.ragged_ops)):  # small-loop(the ragged methods of one estimator: one or two)
+            if self.ragged_ops[k] == operation and self.ragged_queries[k] == query:
+                return self.ragged_dtypes[k]
+        return 0
 
     def keep_arrays_of(mut self, old: MemberSchemaRecord):
         """A record made again from `old`'s values (set_params, clone): each of `old`'s kept arrays that a value of this
