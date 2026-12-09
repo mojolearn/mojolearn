@@ -1345,6 +1345,43 @@
      "construct": [{"param": "batch", "kind": "int", "value": 1}, {"param": "length", "kind": "int", "value": 4}, {"param": "d_model", "kind": "int", "value": 5},
                    {"param": "n_heads", "kind": "int", "value": 2}, {"param": "n_kv", "kind": "int", "value": 1}, {"param": "head_dim", "kind": "int", "value": 2},
                    {"param": "intermediate", "kind": "int", "value": 4}, {"param": "n_layers", "kind": "int", "value": 1}, {"param": "vocab_size", "kind": "int", "value": 8}],
-     "refusal": {"text": "ValueError: Byte-LM requires L <= 8192, DM = H*HD, H divisible by KV, and even HD"}}
+     "refusal": {"text": "ValueError: Byte-LM requires L <= 8192, DM = H*HD, H divisible by KV, and even HD"}},
+
+    {"name": "p3lm3_safetensors_missing_file",
+     "fixture": "capi/tests/smoke_p3lm3.h:601-609 smoke_p3lm3: SafetensorsFile(path=<a directory>/absent.safetensors) refused at construction (the C's directory is a per-run temporary one; here {case_dir})",
+     "estimator": "SafetensorsFile",
+     "construct": [{"param": "path", "kind": "str", "value": "{case_dir}/absent.safetensors"}],
+     "refusal": {"text": "FileNotFoundError: safetensors file does not exist"}},
+
+    {"name": "p3lm3_hfconfig_from_text",
+     "fixture": "capi/tests/smoke_p3lm3.h:628-655 smoke_p3lm3: HFConfig(data='{\"model_type\": \"qwen2\", \"vocab_size\": 32}'): get('vocab_size') is the JSON text 32 (U8 bytes), get('absent', default='x') the JSON text \"x\", getitem('absent') refused as Python's KeyError, model_type 'qwen2'",
+     "estimator": "HFConfig",
+     "construct": [{"param": "data", "kind": "str", "value": "{\"model_type\": \"qwen2\", \"vocab_size\": 32}"}],
+     "calls": [
+       {"method": "get", "values": [{"key": "key", "kind": "str", "text": "vocab_size"}], "expect": [{"of": "value", "values": [51, 50]}]},
+       {"method": "get", "values": [{"key": "key", "kind": "str", "text": "absent"}, {"key": "default", "kind": "str", "text": "x"}],
+        "expect": [{"of": "value", "values": [34, 120, 34]}]},
+       {"method": "getitem", "values": [{"key": "key", "kind": "str", "text": "absent"}], "refusal": {"text": "KeyError: 'absent'"}},
+       {"attribute": "model_type", "expect": [{"text": "qwen2"}]}
+     ]},
+
+    {"name": "p3lm3_tensor_info_by_name",
+     "fixture": "capi/tests/smoke_p3lm3.h:670-687 smoke_p3lm3: TensorInfo(name='w', dtype='F32', shape=(2, 1), begin=0, end=8, file=None) has nbytes 8",
+     "estimator": "TensorInfo",
+     "construct": [{"param": "name", "kind": "str", "value": "w"}, {"param": "dtype", "kind": "str", "value": "F32"},
+                   {"param": "shape", "kind": "numbers", "value": [2.0, 1.0]}, {"param": "begin", "kind": "int", "value": 0},
+                   {"param": "end", "kind": "int", "value": 8}, {"param": "file", "kind": "None"}],
+     "calls": [
+       {"attribute": "nbytes", "expect": [{"values": [8]}]}
+     ]},
+
+    {"name": "p3lm3_model_plan_checkpoint_names",
+     "fixture": "capi/tests/smoke_p3lm3.h:520-538 smoke_p3lm3_causal: ModelPlan(kind='transformer', n_layers=2, embed_name='e', layer_map='[[\"w\", \"l.{i}.w\", null]]').checkpoint_names() is the TEXT list e, l.0.w, l.1.w in the plan's order (the C: those 14 bytes, each NUL-ended; here the NULs read as newlines)",
+     "estimator": "ModelPlan",
+     "construct": [{"param": "kind", "kind": "str", "value": "transformer"}, {"param": "n_layers", "kind": "int", "value": 2},
+                   {"param": "embed_name", "kind": "str", "value": "e"}, {"param": "layer_map", "kind": "str", "value": "[[\"w\", \"l.{i}.w\", null]]"}],
+     "calls": [
+       {"method": "checkpoint_names", "expect": [{"of": "names", "dtype": "TEXT", "contains": "e\nl.0.w\nl.1.w\n"}]}
+     ]}
   ]
 }
