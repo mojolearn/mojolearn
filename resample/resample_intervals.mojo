@@ -143,7 +143,7 @@ from checks.numerics import (
     identical_ndtri,
     identical_sqrt,
 )
-from core.resample_statistics import (
+from resample.resample_statistics import (
     STAT_DIFF_MEANS,
     STAT_MEAN,
     STAT_STD,

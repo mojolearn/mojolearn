@@ -34,9 +34,9 @@ from neighbors.impl.distance.detail.distance_ops import extra_metric_cell, lp_f6
 from training.adam_amsgrad_fast import amsgrad_element, amsgrad_scalars
 from survx.aft import aft_fit, AFT_EXPONENTIAL
 from survival.common import F64P
-from core.resample_intervals import bca_accel_of, bca_interval
+from resample.resample_intervals import bca_accel_of, bca_interval
 from resample.estimator import point_estimate_host
-from core.resample_statistics import STAT_PEARSON
+from resample.resample_statistics import STAT_PEARSON
 
 comptime _AP = MutPointer[Float32, MutAnyOrigin]
 

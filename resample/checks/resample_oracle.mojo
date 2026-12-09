@@ -48,7 +48,7 @@ from core.resample_index_map import (
     draw_uniform_in,
     permutation_ranks_host,
 )
-from core.resample_statistics import (
+from resample.resample_statistics import (
     MC_F_CONST,
     MC_F_SUM,
     STAT_DIFF_MEANS,

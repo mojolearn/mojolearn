@@ -14,7 +14,7 @@
 from std.memory import bitcast, unsafe_memcpy
 from std.sys.info import CompilationTarget
 from core.classical_pandas_impl import pd_raw_at, _pd_double
-from core.resample_pandas_layout import RPLayout
+from resample.resample_pandas_layout import RPLayout
 from core.cast_in import cast_w64_bits, _top_bit
 from core.sequence_array_cast import sequence_store_word
 
