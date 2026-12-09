@@ -319,7 +319,7 @@ struct LmCausalStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[LmCausalStore, "MojolearnLmCausalMemberStoreV4", 4]  # name V2 with version 2 (lane concurrency, THE RULE)
+comptime _STORE = SharedSlot[LmCausalStore, "MojolearnLmCausalMemberStoreV4", 4]  # name and version change together (lane concurrency, THE RULE); V4 rt4r2-rest: content_sha
 comptime _SlotPtr = MutPointer[LmCausalSlot, MutUntrackedOrigin]
 
 
