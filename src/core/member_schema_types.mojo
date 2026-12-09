@@ -1333,6 +1333,10 @@ struct SchemaMethod(Copyable, Movable):
     # METHOD_X_VECTOR_ROW ("x_vector_row": one row of d values, the copulas' logpdf), METHOD_X_VECTOR_COLUMN
     # ("x_vector_column": n rows of one value, Cholesky.solve's B); 0 none (refused as every rank-1 X)
     var x_vector: Int
+    # lane thin3-core (row 31, THE RAGGED X; core/member_call_forms.mojo `member_call_ragged`): a "ragged" {"X": "y"}
+    # method's item dtype (MEMBER_U8 4 for "x_dtype" U8, MEMBER_I64 3 for I64); its X may come as an ARRAY LIST (the
+    # array block's entries named "X", one per item), joined by the core with y their lengths. 0 none: one compare
+    var ragged_x: Int
     # ---- lane core-params W1 (applied by lane wire5-core, interface version 14; WIRE_MOVE_CONTRACT.md A4): the call
     # forms the core decides (core/member_call_forms.mojo). Every list empty for a method without the schema key: a call
     # of it pays one length test.
@@ -1429,6 +1433,7 @@ struct SchemaMethod(Copyable, Movable):
         self.out_text_string = 0
         self.out_text_bool = 0
         self.x_vector = 0
+        self.ragged_x = 0
         self.flag_names = List[String]()
         self.flag_methods = List[Int]()
         self.flag_exclusive = String("")

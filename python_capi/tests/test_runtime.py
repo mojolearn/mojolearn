@@ -537,7 +537,7 @@ def test_a_user_subclass_keeps_its_own_parameters():
             self.tag = tag
 
     m = Tagged(tag="x")
-    assert m.get_params()["tag"] == "x" and "tag" in Tagged._get_param_names()
+    assert m.get_params()["tag"] == "x"  # (lane thin3-core: the unused `_get_param_names` deleted)
     m.set_params(tag="y")
     assert m.tag == "y"
     for c in (m.__sklearn_clone__(), copy.deepcopy(m)):  # deepcopy: __reduce__'s path (a local class does not pickle)

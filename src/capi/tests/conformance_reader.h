@@ -14,6 +14,13 @@
  *   cr_int(&r, node) / cr_num(&r, node)     a number (an int as double too)    cr_str(&r, node)    a string (NUL-ended)
  *   cr_free(&r); cr_close(&f)
  * A count line "# count E 557" is kept in f.counts (cr_count(&f, 'E')), so a runner fails when it replayed fewer.
+ *
+ * lane thin3-core (audit of thin2-core): bounded and checked. Every allocation goes through cr_xalloc / cr_xrealloc,
+ * which end the run (exit 2, the reason on stderr) when memory is refused; a line longer than CR_LINE_MAX, a token
+ * past the line's end, an array / object whose count is negative or larger than the tokens left on its line, or a
+ * child count other than the stated one makes the record MALFORMED: cr_next prints "case file line <n>: <why>",
+ * sets f->bad and ends the iteration (returns 0), so a runner reads fewer records than the header's `# count` and
+ * fails; the C loaders also check f->bad by name. cr_at / cr_get never index outside the arena.
  */
 #ifndef MOJOLEARN_CONFORMANCE_READER_H
 #define MOJOLEARN_CONFORMANCE_READER_H
@@ -52,10 +59,35 @@ typedef struct {
        the cases against its header's MOJOLEARN_SCHEMA_HASH as the generated conformance.h's _HASH did */
     long long schema_hash;
     long long function_schema_hash;
+    /* lane thin3-core: the line number of the last line read, and 1 once a record was malformed */
+    long long line_no;
+    int bad;
 } cr_file;
 
+/* the longest line the reader takes (1 GiB): longer is a malformed file, never an int overflow in fgets' size */
+#define CR_LINE_MAX ((size_t)1 << 30)
+
+static void *cr_xrealloc(void *p, size_t count, size_t size) {
+    if (size && count > ((size_t)-1) / size) {
+        fprintf(stderr, "conformance_reader: an allocation of %zu x %zu bytes overflows\n", count, size);
+        exit(2);
+    }
+    void *q = realloc(p, count * size ? count * size : 1);
+    if (q == NULL) {
+        fprintf(stderr, "conformance_reader: out of memory (%zu x %zu bytes)\n", count, size);
+        exit(2);
+    }
+    return q;
+}
+
+static void *cr_xalloc(size_t count, size_t size) {
+    void *p = cr_xrealloc(NULL, count, size);
+    memset(p, 0, count * size ? count * size : 1);
+    return p;
+}
+
 static char *cr_unescape(const char *s, size_t n) {
-    char *out = (char *)malloc(n + 1);
+    char *out = (char *)cr_xalloc(n + 1, 1);
     size_t j = 0;
     for (size_t i = 0; i < n; i++) {
         if (s[i] == '\\' && i + 1 < n) {
@@ -63,7 +95,7 @@ static char *cr_unescape(const char *s, size_t n) {
             if (c == 't') out[j++] = '\t';
             else if (c == 'n') out[j++] = '\n';
             else if (c == 'r') out[j++] = '\r';
-            else if (c == 'x' && i + 2 < n + 1) {
+            else if (c == 'x' && i + 2 < n) {
                 char hex[3] = {s[i + 1], s[i + 2], 0};
                 out[j++] = (char)strtol(hex, NULL, 16);
                 i += 2;
@@ -86,14 +118,20 @@ static int64_t cr_count(const cr_file *f, char kind) { return f->counts[(unsigne
 static int64_t cr_push(cr_record *r) {
     if (r->n_nodes == r->cap) {
         r->cap = r->cap ? 2 * r->cap : 64;
-        r->nodes = (cr_node *)realloc(r->nodes, (size_t)r->cap * sizeof(cr_node));
+        r->nodes = (cr_node *)cr_xrealloc(r->nodes, (size_t)r->cap, sizeof(cr_node));
     }
     memset(&r->nodes[r->n_nodes], 0, sizeof(cr_node));
     return r->n_nodes++;
 }
 
-/* one value from the token cursor *at (NUL-separated tokens in r->line); returns its node */
-static int64_t cr_value(cr_record *r, char **at, char *end, const char *key) {
+/* one value from the token cursor *at (NUL-separated tokens in r->line, `end` one past the last token's NUL);
+   returns its node, or -1 with *why set when the record is malformed (a token past the end, an unknown token kind, a
+   count that is negative or larger than the tokens left, an object entry without its k<key> token) */
+static int64_t cr_value(cr_record *r, char **at, char *end, const char *key, const char **why) {
+    if (*at >= end) {
+        *why = "a value is missing at the end of the line";
+        return -1;
+    }
     char *tok = *at;
     size_t len = strlen(tok);
     *at = tok + len + 1;
@@ -105,20 +143,33 @@ static int64_t cr_value(cr_record *r, char **at, char *end, const char *key) {
     case 'd': r->nodes[me].number = strtod(tok + 1, NULL); break;
     case 's': r->nodes[me].text = cr_unescape(tok + 1, len - 1); r->nodes[me].count = (int64_t)strlen(r->nodes[me].text); break;
     case 'a': case 'o': {
-        int64_t n = strtoll(tok + 1, NULL, 10);
-        r->nodes[me].count = n;
+        long long n = strtoll(tok + 1, NULL, 10);
+        /* every item takes at least one token of at least two bytes (an object's entry two tokens): a count above the
+           bytes left is malformed, never a loop past the line */
+        if (n < 0 || n > (long long)(end - *at)) {
+            *why = "an array or object count is negative or larger than the tokens left on the line";
+            return -1;
+        }
+        r->nodes[me].count = (int64_t)n;
         r->nodes[me].first = r->n_nodes;
-        for (int64_t i = 0; i < n && *at < end; i++) {
+        for (long long i = 0; i < n; i++) {
             const char *k = NULL;
             if (tok[0] == 'o') {
+                if (*at >= end || (*at)[0] != 'k') {
+                    *why = "an object entry has no k<key> token";
+                    return -1;
+                }
                 k = *at + 1; /* the k<key> token */
                 *at += strlen(*at) + 1;
             }
-            (void)cr_value(r, at, end, k);
+            if (cr_value(r, at, end, k, why) < 0) return -1;
         }
         break;
     }
-    default: break; /* n t f */
+    case 'n': case 't': case 'f': break;
+    default:
+        *why = "a token of no known kind (n t f i d s a o)";
+        return -1;
     }
     r->nodes[me].next = r->n_nodes;
     return me;
@@ -130,22 +181,30 @@ static long long cr_line(cr_file *f) {
     size_t got = 0;
     if (f->cap == 0) {
         f->cap = 1 << 16;
-        f->buf = (char *)malloc(f->cap);
+        f->buf = (char *)cr_xalloc(f->cap, 1);
     }
     for (;;) {
         if (fgets(f->buf + got, (int)(f->cap - got), f->fp) == NULL) return got > 0 ? (long long)got : -1;
         got += strlen(f->buf + got);
         if (got > 0 && f->buf[got - 1] == '\n') return (long long)got;
         if (got + 1 < f->cap) continue; /* a NUL inside the line: never in the format; read on */
+        if (f->cap >= CR_LINE_MAX) return -2; /* longer than CR_LINE_MAX: malformed (cr_next says so) */
         f->cap *= 2;
-        f->buf = (char *)realloc(f->buf, f->cap);
+        f->buf = (char *)cr_xrealloc(f->buf, f->cap, 1);
     }
 }
 
 static int cr_next(cr_file *f, cr_record *r) {
     memset(r, 0, sizeof *r);
+    if (f->bad) return 0;
     for (;;) {
         long long got = cr_line(f);
+        f->line_no++;
+        if (got == -2) {
+            fprintf(stderr, "case file line %lld: longer than %zu bytes\n", f->line_no, CR_LINE_MAX);
+            f->bad = 1;
+            return 0;
+        }
         if (got <= 0) return 0;
         if (f->buf[got - 1] == '\n') f->buf[--got] = 0;
         if (f->buf[0] == '#') {
@@ -157,13 +216,29 @@ static int cr_next(cr_file *f, cr_record *r) {
             continue;
         }
         if (got < 2) continue;
-        r->line = (char *)malloc((size_t)got + 1);
+        r->line = (char *)cr_xalloc((size_t)got + 1, 1);
         memcpy(r->line, f->buf, (size_t)got + 1);
         for (long long i = 0; i < got; i++)
             if (r->line[i] == '\t') r->line[i] = 0;
         r->kind = r->line[0];
-        char *at = r->line + strlen(r->line) + 1;
-        r->root = cr_value(r, &at, r->line + got + 1, NULL);
+        char *at = r->line + strlen(r->line) + 1, *end = r->line + got + 1;
+        const char *why = NULL;
+        r->root = cr_value(r, &at, end, NULL, &why);
+        if (r->root >= 0 && at != end) why = "tokens left after the record's value";
+        if (why != NULL || r->root < 0) {
+            fprintf(stderr, "case file line %lld (a %c record): malformed: %s\n", f->line_no, r->kind,
+                    why ? why : "no value");
+            f->bad = 1;
+            /* the partly built record is freed here: the caller sees the end of the iteration */
+            for (int64_t i = 0; i < r->n_nodes; i++) {
+                free(r->nodes[i].text);
+                free(r->nodes[i].key);
+            }
+            free(r->nodes);
+            free(r->line);
+            memset(r, 0, sizeof *r);
+            return 0;
+        }
         return 1;
     }
 }
@@ -175,14 +250,25 @@ static int64_t cr_at(const cr_record *r, int64_t node, int64_t i) {
     if (node < 0 || (r->nodes[node].kind != 'a' && r->nodes[node].kind != 'o') || i < 0 || i >= r->nodes[node].count)
         return -1;
     int64_t at = r->nodes[node].first;
-    for (int64_t k = 0; k < i; k++) at = r->nodes[at].next;
-    return at;
+    for (int64_t k = 0; k < i && at < r->n_nodes; k++) at = r->nodes[at].next;
+    return at < r->n_nodes ? at : -1;
+}
+
+/* lane thin3-core: a linear walk over an array's items (cr_at is O(i), so a loop over a long data array is O(n^2)):
+   for (int64_t e = cr_first(r, node); e >= 0; e = cr_after(r, node, e)) ... */
+static int64_t cr_first(const cr_record *r, int64_t node) {
+    if (node < 0 || (r->nodes[node].kind != 'a' && r->nodes[node].kind != 'o') || r->nodes[node].count == 0) return -1;
+    return r->nodes[node].first;
+}
+static int64_t cr_after(const cr_record *r, int64_t node, int64_t item) {
+    int64_t at = r->nodes[item].next;
+    return at < r->nodes[node].next ? at : -1;
 }
 
 static int64_t cr_get(const cr_record *r, int64_t node, const char *key) {
     if (node < 0 || r->nodes[node].kind != 'o') return -1;
     int64_t at = r->nodes[node].first;
-    for (int64_t k = 0; k < r->nodes[node].count; k++) {
+    for (int64_t k = 0; k < r->nodes[node].count && at < r->n_nodes; k++) {
         if (r->nodes[at].key && strcmp(r->nodes[at].key, key) == 0) return at;
         at = r->nodes[at].next;
     }
@@ -239,7 +325,8 @@ static inline int64_t cr_integer(const cr_record *r, int64_t node) {
     }
 }
 
-static inline void *cr_alloc(size_t count, size_t size) { return calloc(count ? count : 1, size); }
+/* zeroed, checked (cr_xalloc ends the run when memory is refused); a negative count from a record is malformed */
+static inline void *cr_alloc(size_t count, size_t size) { return cr_xalloc(count ? count : 1, size); }
 
 /* NAMED VALUES (the form mojolearn_estimator_new_named, mojolearn_member_fit's keywords and mojolearn_function_call
    take): n, keys, MOJOLEARN_VALUE_* kinds, numbers, integers, texts, tuples. The arrays are the runner's for its life. */
@@ -261,6 +348,18 @@ static inline void cr_values_alloc(cr_values *v, int64_t n) {
     v->integers = (int64_t *)cr_alloc((size_t)n, sizeof(int64_t));
     v->texts = (const char **)cr_alloc((size_t)n, sizeof(char *));
     v->tuples = (const double **)cr_alloc((size_t)n, sizeof(double *));
+}
+
+/* lane thin3-core: the six arrays of an EMPTY list (n 0), which a loader does not keep (a kept list lives as long as
+   the runner) */
+static inline void cr_values_free_empty(cr_values *v) {
+    free((void *)v->keys);
+    free(v->kinds);
+    free(v->numbers);
+    free(v->integers);
+    free((void *)v->texts);
+    free((void *)v->tuples);
+    memset(v, 0, sizeof *v);
 }
 
 /* A list of CONSTRUCT values ({param, kind, value, cols}: conformance.json's construct / fit_keywords, an estimator
@@ -292,15 +391,18 @@ static inline int cr_construct_values(const cr_record *r, int64_t list, cr_value
             v->texts[j] = cr_str(r, value);
         } else if (code == 5 || code == 6) {
             int64_t cols = code == 6 ? cr_integer(r, cr_get(r, c, "cols")) : 0;
+            if (cols < 0) return -1;
             int64_t count = 0;
-            for (int64_t i = 0; i < cr_len(r, value); i++)
-                count += cols ? cr_len(r, cr_at(r, value, i)) : 1;
+            for (int64_t item = cr_first(r, value); item >= 0; item = cr_after(r, value, item)) {
+                /* an array value's rows are `cols` long each: another length is a wrong-size case (-1) */
+                if (cols && (cr_kind(r, item) != 'a' || cr_len(r, item) != cols)) return -1;
+                count += cols ? cols : 1;
+            }
             double *flat = (double *)cr_alloc((size_t)count, sizeof(double));
             int64_t at = 0;
-            for (int64_t i = 0; i < cr_len(r, value); i++) {
-                int64_t item = cr_at(r, value, i);
+            for (int64_t item = cr_first(r, value); item >= 0; item = cr_after(r, value, item)) {
                 if (cols)
-                    for (int64_t k = 0; k < cr_len(r, item); k++) flat[at++] = cr_number(r, cr_at(r, item, k));
+                    for (int64_t e = cr_first(r, item); e >= 0; e = cr_after(r, item, e)) flat[at++] = cr_number(r, e);
                 else
                     flat[at++] = cr_number(r, item);
             }

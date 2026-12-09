@@ -2336,14 +2336,7 @@ def _pack(named, key, x, vtype):
     it matters (array / tuple / list / dict), else ""."""
     if isinstance(x, _Tree):
         # lane adapters-thin (row 6): a TREE already laid out (digest's value, `_digest_tree`), sent as it is
-        n = len(x.numbers)
-        w = (c_int64 * (2 * n))(*x.words)
-        dd = (c_double * n)(*x.numbers)
-        buf = b"".join(t + b"\0" for t in x.texts)
-        named.keep.append((w, dd, buf))
-        named.push(key, _TREE_KIND, integer=n, text=buf, tuple_addr=ctypes.addressof(dd),
-                   handles_addr=ctypes.addressof(w))
-        return named
+        return _push_tree(named, key, x.words, x.numbers, x.texts)
     if isinstance(x, (bytes, bytearray)) and "bytes" in str(vtype).split("|"):
         # lane integ2 (lm2b GEN 4): one byte string a parameter takes as bytes (from_checkpoint_bytes' encoded): ONE
         # BYTES value of one item, its bytes as they are
@@ -2642,57 +2635,13 @@ def _pack_tree(named, key, value, arrays=None):
     NUL-ended text (a TEXT's). A dict's children are its entries, each a key node then its value node. `arrays` (a list)
     receives the arrays the value holds, in order, for the call's array block; None: an array inside is refused (the
     call has no block). The core reads every node: JSON text, grid checks and group lifting are the core's. Layout
-    only: one walk of the value."""
-    words, numbers, texts, held = [], [], [], []
+    only: one walk of the value (`_tree_layout`, the one value-tree packer digest(value) uses too)."""
+    return _push_tree(named, key, *_tree_layout(value, key, arrays, False))
 
-    def node(v):  # driver-loop: over the value's nodes (its structure, never its array elements)
-        j = len(numbers)
-        words.extend((0, 0))
-        numbers.append(0.0)
-        texts.append(b"")
-        kind, count, exact = None, 0, 0
-        if v is None:
-            kind = _VALUE["None"]
-        elif _is_bool(v):
-            kind, numbers[j] = _VALUE["bool"], (1.0 if v else 0.0)
-        elif _is_int(v):
-            i = int(v)
-            if _INT64_MIN <= i <= _INT64_MAX:
-                kind, exact, numbers[j] = _VALUE["int"], i, float(i)
-            else:
-                kind, texts[j] = _STR_KIND, str(i).encode("ascii")  # (W-LO3: a seed beyond int64 as its digits)
-        elif _is_real(v):
-            kind, numbers[j] = _VALUE["float"], float(v)
-        elif isinstance(v, str):
-            if "\0" in v:
-                raise ValueError("%s holds a text with a NUL character" % key.decode())
-            kind, texts[j] = _STR_KIND, v.encode("utf-8")
-        elif isinstance(v, _Estimator):
-            held.append((v, _lent_now(v)))
-            kind, exact = _VALUE["estimator"], v._live()
-        elif isinstance(v, dict):
-            kind, count = _W["TREE_DICT"], len(v)
-            for k, x in v.items():
-                node(k)
-                node(x)
-        elif isinstance(v, (list, tuple)):
-            kind, count = (_W["TREE_TUPLE"] if isinstance(v, tuple) else _W["TREE_LIST"]), len(v)
-            for x in v:
-                node(x)
-        elif hasattr(v, "__array_interface__") or _has_buffer(v):
-            if arrays is None:
-                raise TypeError("%s: an array inside a nested value is not taken by this call" % key.decode())
-            kind, exact = _W["TREE_ARRAY"], len(arrays)
-            arrays.append(v)
-        elif isinstance(v, (bytes, bytearray)):
-            kind, texts[j] = _STR_KIND, bytes(v)
-        else:
-            raise TypeError("%s: a %s is not a value the core takes inside a nested value" % (key.decode(),
-                                                                                           type(v).__name__))
-        words[2 * j] = kind | (count << 8)
-        words[2 * j + 1] = exact
 
-    node(value)
+def _push_tree(named, key, words, numbers, texts, held=()):
+    """A laid-out TREE (`_tree_layout`) as the named value `key`: its words, doubles and NUL-ended texts kept alive in
+    `named` (with `held`, the estimators and lent buffers it names)."""
     n = len(numbers)
     w = (c_int64 * (2 * n))(*words)
     dd = (c_double * n)(*numbers)
@@ -2701,6 +2650,89 @@ def _pack_tree(named, key, value, arrays=None):
     named.push(key, _TREE_KIND, integer=n, text=buf, tuple_addr=ctypes.addressof(dd),
                handles_addr=ctypes.addressof(w))
     return named
+
+
+def _tree_layout(value, key, arrays, digest):
+    """THE ONE VALUE-TREE PACKER (lane thin3-core, B of the third adapter pass: was two walkers, `_pack_tree`'s and
+    `_digest_tree`'s): `value` laid out pre-order as (words, numbers, texts, held), per node two int64 words (its kind |
+    (its child count << 8); an INT's exact value, an ESTIMATOR's handle, an ARRAY's position in `arrays`, a TEXT's byte
+    length + 1), one double (a FLOAT's / BOOL's value) and one text (a TEXT's bytes). A dict's children are its
+    entries, each a key node then its value node; a list is TREE_LIST, a tuple TREE_TUPLE (the digest reads both as a
+    list). `digest` False: a call's value (numbers of numpy too, an estimator its handle, an array an item of `arrays`
+    (None: refused), bytes a TEXT of their bytes; a NUL in a text, any other value refused here in words). `digest`
+    True: digest(value)'s leaves by Python's types only (capi/mojolearn_core.h MOJOLEARN_TREE_BYTES .. _OTHER: an int
+    beyond int64 BIGINT, bytes BYTES (their hex), a numpy array or scalar an item of `arrays`, a dict subclass or an
+    object with fields a RECORD of every field, any other value OTHER); the core writes the structure text
+    (core/member_param_tree.mojo `tree_digest_structure`). Layout only: one walk of the value's structure."""
+    words, numbers, texts, held = [], [], [], []
+    np_items = (_np.ndarray, _np.generic) if (digest and _np is not None) else ()
+
+    def node(v):  # driver-loop: over the value's nodes (its structure, never its array elements)
+        j = len(numbers)
+        words.extend((0, 0))
+        numbers.append(0.0)
+        texts.append(b"")
+        kind, count, exact = _VALUE["None"], 0, 0
+        if v is None:
+            pass
+        elif isinstance(v, bool) if digest else _is_bool(v):  # (bool before int)
+            kind, numbers[j] = _VALUE["bool"], (1.0 if v else 0.0)
+        elif isinstance(v, int) if digest else _is_int(v):
+            i = int(v)
+            if _INT64_MIN <= i <= _INT64_MAX:
+                kind, exact, numbers[j] = _VALUE["int"], i, float(i)
+            else:
+                # beyond int64: digest's BIGINT; a call's text of its digits (W-LO3: a seed)
+                kind, texts[j] = (_TREE_BIGINT if digest else _STR_KIND), str(i).encode("ascii")
+        elif isinstance(v, float) if digest else _is_real(v):
+            kind, numbers[j] = _VALUE["float"], float(v)
+        elif isinstance(v, str):
+            if not digest and "\0" in v:
+                raise ValueError("%s holds a text with a NUL character" % key.decode())
+            kind, texts[j] = _STR_KIND, v.encode("utf-8", "surrogatepass" if digest else "strict")
+            # (capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH": word 2 the byte length + 1, so a digest's text
+            # holding NUL reaches the core whole; a call's text has no NUL: word 2 stays 0, as it was)
+            exact = len(texts[j]) + 1 if digest else 0
+        elif not digest and isinstance(v, _Estimator):
+            held.append((v, _lent_now(v)))
+            kind, exact = _VALUE["estimator"], v._live()
+        elif isinstance(v, (list, tuple)):
+            kind, count = (_W["TREE_TUPLE"] if isinstance(v, tuple) else _W["TREE_LIST"]), len(v)
+            for x in v:
+                node(x)
+        elif (isinstance(v, np_items) if digest else (hasattr(v, "__array_interface__") or _has_buffer(v))):
+            # (a call's bytes have the buffer protocol: an item here, as before; digest's bytes are no numpy item)
+            if arrays is None:
+                raise TypeError("%s: an array inside a nested value is not taken by this call" % key.decode())
+            # every array leaf is an item, passed as it is (a bool array with MOJOLEARN_DTYPE_BOOL; any layout described)
+            kind, exact = _W["TREE_ARRAY"], len(arrays)
+            arrays.append(v)
+        elif isinstance(v, (bytes, bytearray)):
+            # (digest: the RAW bytes with their length, word 2 = count + 1; the core writes their hex: lane thin3-core)
+            kind, texts[j] = (_TREE_BYTES, bytes(v)) if digest else (_STR_KIND, bytes(v))
+            if digest:
+                exact = len(texts[j]) + 1
+        elif isinstance(v, dict) and (not digest or type(v) is dict):
+            kind, count = _W["TREE_DICT"], len(v)
+            for k, x in v.items():
+                node(k)
+                node(x)
+        elif digest and (isinstance(v, dict) or hasattr(v, "__dict__")):
+            fields = list(v.items() if isinstance(v, dict) else vars(v).items())
+            kind, count, texts[j] = _TREE_RECORD, len(fields), type(v).__name__.encode("utf-8")
+            for k, x in fields:
+                node(k)
+                node(x)
+        elif digest:
+            kind, texts[j] = _TREE_OTHER, type(v).__name__.encode("utf-8")
+        else:
+            raise TypeError("%s: a %s is not a value the core takes inside a nested value" % (key.decode(),
+                                                                                           type(v).__name__))
+        words[2 * j] = kind | (count << 8)
+        words[2 * j + 1] = exact
+
+    node(value)
+    return words, numbers, texts, held
 
 
 def _is_bytes_list(x):
@@ -2727,63 +2759,12 @@ def _digest_tree(value):
     bool (before int), an int (MOJOLEARN_TREE_BIGINT beyond int64), a float, a str (its UTF-8, surrogates passed), bytes
     (MOJOLEARN_TREE_BYTES: their hex), a list / tuple, an array or numpy scalar (an item), a dict (a plain dict a DICT;
     a dict subclass or an object with fields a MOJOLEARN_TREE_RECORD of EVERY field: the core keeps the public ones),
-    any other value MOJOLEARN_TREE_OTHER (its type's name; the core refuses it in Python's words). Layout only."""
-    np_ = _np
-    arrays = (np_.ndarray, np_.generic) if np_ is not None else ()
-    if np_ is not None and isinstance(value, np_.ndarray) and value.dtype.name in _DIGEST_ARRAY_DTYPES:
+    any other value MOJOLEARN_TREE_OTHER (its type's name; the core refuses it in Python's words). Layout only: the one
+    value-tree packer `_tree_layout` (lane thin3-core: this walker's own copy deleted)."""
+    if _np is not None and isinstance(value, _np.ndarray) and value.dtype.name in _DIGEST_ARRAY_DTYPES:
         return None, None, value
-    items, words, numbers, texts = [], [], [], []
-
-    def node(v):  # driver-loop: over the value's nodes (its structure, never an array's elements)
-        j = len(numbers)
-        words.extend((0, 0))
-        numbers.append(0.0)
-        texts.append(b"")
-        kind, count, exact = _VALUE["None"], 0, 0
-        if v is None:
-            pass
-        elif isinstance(v, bool):  # (bool before int; a numpy scalar that is no bool / int / float subclass is an item)
-            kind, numbers[j] = _VALUE["bool"], (1.0 if v else 0.0)
-        elif isinstance(v, int):
-            i = int(v)
-            if _INT64_MIN <= i <= _INT64_MAX:
-                kind, exact, numbers[j] = _VALUE["int"], i, float(i)
-            else:
-                kind, texts[j] = _TREE_BIGINT, str(i).encode("ascii")
-        elif isinstance(v, float):
-            kind, numbers[j] = _VALUE["float"], float(v)
-        elif isinstance(v, str):
-            kind, texts[j] = _STR_KIND, v.encode("utf-8", "surrogatepass")
-            # thin-core audit (capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH"): word 2 is the byte length + 1, so a
-            # text holding NUL reaches the core whole (the old encoder's "s<hex>;": the same digest)
-            exact = len(texts[j]) + 1
-        elif isinstance(v, (bytes, bytearray)):
-            kind, texts[j] = _TREE_BYTES, bytes(v).hex().encode("ascii")
-        elif isinstance(v, (list, tuple)):
-            kind, count = _W["TREE_LIST"], len(v)
-            for x in v:
-                node(x)
-        elif arrays and isinstance(v, arrays):
-            # every array leaf is an item, passed as it is (a bool array with MOJOLEARN_DTYPE_BOOL; any layout described)
-            kind, exact = _W["TREE_ARRAY"], len(items)
-            items.append(v)
-        elif isinstance(v, dict) and type(v) is dict:
-            kind, count = _W["TREE_DICT"], len(v)
-            for k, x in v.items():
-                node(k)
-                node(x)
-        elif isinstance(v, dict) or hasattr(v, "__dict__"):
-            fields = list(v.items() if isinstance(v, dict) else vars(v).items())
-            kind, count, texts[j] = _TREE_RECORD, len(fields), type(v).__name__.encode("utf-8")
-            for k, x in fields:
-                node(k)
-                node(x)
-        else:
-            kind, texts[j] = _TREE_OTHER, type(v).__name__.encode("utf-8")
-        words[2 * j] = kind | (count << 8)
-        words[2 * j + 1] = exact
-
-    node(value)
+    items = []
+    words, numbers, texts, _held = _tree_layout(value, b"value", items, True)
     return _Tree(words, numbers, texts), items, None
 
 
@@ -3560,26 +3541,28 @@ def _x_items(x, form):
     return x
 
 
-def _ragged(items, form):
-    """lm1 G4 (manifest "ragged": {"X": "y"}): a list of items as (X, y): X every item back to back (1 x total, each
-    item as `_x_items` makes it), y their lengths (int64, d x 1). One join."""
-    parts = []
-    for it in items:
+class _Ragged(tuple):
+    """A ragged method's X as its ITEMS (lane thin3-core, row 31; manifest "ragged": {"X": "y"}): each item one vector
+    in the method's item dtype, sent as the ARRAY LIST of mojolearn_member_call_named's array block (`_named`); the
+    core joins them once and makes y their lengths (core/member_call_forms.mojo `member_call_ragged`). Was `_ragged`,
+    this adapter's join and its element loop over every id."""
+
+
+def _ragged_items(items, form):
+    """lm1 G4: Python's list of items (texts / byte strings for U8, id sequences for I64) as `_Ragged`: each item
+    converted to its C vector as the caller holds it (a text its UTF-8 bytes, bytes a view of them, ids an int64
+    array: no copy when already int64). The language's containers to C descriptors only: no join, no length."""
+    out = []
+    for it in items:  # driver-loop: over the call's items (one container conversion each; the join is the core's)
         if form == "U8":
-            parts.append(it.encode("utf-8") if isinstance(it, str) else bytes(it))
+            raw = it.encode("utf-8") if isinstance(it, str) else bytes(it)
+            out.append(_np.frombuffer(raw, dtype=_np.uint8) if _np is not None else _array_from_bytes(
+                raw, "|u1", (len(raw),)))
         else:
-            parts.append([int(v) for v in it])
-    lengths = [len(p) for p in parts]
-    if form == "U8":
-        x = _x_items(b"".join(parts), "U8")
-    else:
-        flat = [v for p in parts for v in p]
-        x = _x_items(flat, "I64")
-    if _np is not None:
-        y = _np.asarray(lengths, dtype=_np.int64).reshape(len(lengths), 1)
-    else:
-        y = _int64_buffer(lengths, "lengths")
-    return x, y
+            out.append(_np.asarray(it, dtype=_np.int64).reshape(-1) if _np is not None else _int64_buffer(it, "X"))
+    made = _Ragged(out)
+    made.form = form  # the item dtype's manifest name (the block's declared dtype)
+    return made
 
 
 def _ragged_labels(items):
@@ -5055,10 +5038,6 @@ class _Estimator:
             return
         object.__setattr__(self, name, value)
 
-    @classmethod
-    def _get_param_names(cls):
-        return sorted(cls._SIGNATURE if cls._SIGNATURE is not None else cls._PARAMS)
-
     def get_params(self, deep=True):
         """The estimator's parameters, by name: the values it was made with (scikit-learn's get_params). With
         deep=True a nested estimator's parameters are included as `name__key`, and the named members of a list
@@ -5553,6 +5532,10 @@ class _Estimator:
         d = self.__dict__
         if slot.sparse_out and _sparse_layout(X) is not None:
             return self._sparse_call(slot, X, kw)
+        if isinstance(X, _Ragged):
+            # lane thin3-core (row 31): a ragged X's items go as the call's ARRAY LIST, answered in a RESULT (the joined
+            # X's sizes are the core's); one isinstance test for every other call
+            return self._named(slot, X, None, w, kw, inputs)
         # audit runtime-decisions: X given as its columns (`_Columns`: NonlinearMixedEffects.predict(ID, TIME)) goes as
         # named arrays the core stacks; the call's rows for the output's sizing are a column's length (a shape read)
         cols_x, cols_y = None, None
@@ -5617,7 +5600,14 @@ class _Estimator:
             cols_x, X = X, None
         if isinstance(y, _Columns):
             cols_y, y = y, None
-        x = _NO_IN if cols_x is not None else self._call_x(slot, X)
+        # lane thin3-core (row 31): a ragged X's items go as the call's ARRAY LIST (the core joins them, y their
+        # lengths: core/member_call_forms.mojo `member_call_ragged`); one isinstance test for every other call
+        block = (0, None, None, None, None, None, ())
+        ragged = isinstance(X, _Ragged)
+        if ragged:
+            block = _block_arrays((("X", 0, (X.form,), False, True),), (X,))
+            X = None
+        x = _NO_IN if (cols_x is not None or ragged) else self._call_x(slot, X)
         ya = _NO_IN if y is None or not slot.takes_y else _y_in(y)  # as the caller holds it (the core routes it)
         wa = _NO_IN if w is None else _weights_in(w)
         named = _keywords(kw)
@@ -5640,7 +5630,7 @@ class _Estimator:
             h = self._live()
             rc = _member_call_named(d["_family"], h, slot.op, x.addr, x.rows, x.cols, x.dtype, ya.addr, ya.rows,
                                     ya.cols, ya.dtype, wa.addr, wa.rows, wa.dtype, n, keys, kinds, numbers, integers,
-                                    texts, tuples, handles, 0, None, None, None, None, None, 0, None, None, None,
+                                    texts, tuples, handles, *block[:6], 0, None, None, None,
                                     None, (slot.fit_output if fit else slot.flags) | (x.steps << X_STEPS_SHIFT)
                                     | CALL_NOTICES, byref(value), byref(result))
             # (read before any other call on this thread; wire6 W6-2: MOJOLEARN_NOTICED is success)
@@ -5683,8 +5673,10 @@ class _Estimator:
             for message, category in found:
                 warnings.warn(message, category, stacklevel=3)
         if slot.flat:
-            # adapters3 (wire6 W6-3): the core's dotted fields and declared nesting (Sequential.layers: a list of tuples)
-            return _nest_flat(fields)
+            # adapters3 (wire6 W6-3): the core's dotted fields and declared nesting (Sequential.layers: a list of tuples);
+            # lane thin3-core: a splitter's (train, test) pairs as Python's generator (flat "iter")
+            made = _nest_flat(fields)
+            return iter(made) if slot.flat == "iter" else made
         if slot.states or slot.texts:
             # lane wire-gen (lm1 G2 / G3, wire-core contract A3.5): a state output's (family, handle) wrapped as an
             # object of its class; a "text" output decoded into the Python value it encodes
@@ -6069,8 +6061,6 @@ class _Estimator:
         if slot.protocol in ("iter", "getitem"):
             dicts = self._grid_candidates(fields)
             return dicts[0] if slot.protocol == "getitem" else iter(dicts)
-        if slot.outputs == _FOLD_FIELDS:
-            return _folds_of(fields)
         if slot.nested:
             # result[a][b] (the manifest's "nested_result"; audit-p3-n-mixbayes R2-J): lane adapters-thin (row 10), the
             # core answers the fields by DOTTED names ("a.b"), read by the one nested reader (`_nest_flat`); the split
@@ -6614,20 +6604,7 @@ def _warning_class(category):
     return UserWarning
 
 
-def _construct_by_name(name, **params):
-    """A state of estimator `name` made by name with no Python class (the core refuses a name the C path does not
-    serve in its words): for the conformance replay of c_pending and unrouted estimators."""
-    named = _Named()
-    for k, v in params.items():
-        _pack(named, k.encode("utf-8"), v, "")
-    family, state = c_int64(-1), c_int64(0)
-    n, keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
-    rc = _new_with_handles(name.encode("utf-8"), n, keys, kinds, numbers, integers, texts, tuples, handles,
-                           byref(family), byref(state))
-    if rc:
-        _raise("estimator_new", rc)
-    _member_free(family.value, state.value)
-    return state.value
+# (Deleted, lane thin3-core: `_construct_by_name`, used by nothing but a test, which now holds it.)
 
 
 def estimator_names():
@@ -7508,24 +7485,9 @@ def _sparse_fields(result, name):
                         _result_field(result, name + ".indptr"), shape)
 
 
-# a splitter's split (core/split_member.mojo TRANSFORM): every fold's rows back to back, with each fold's end
-_FOLD_FIELDS = ("train", "train_ends", "test", "test_ends")
-
-
-def _folds_of(fields):
-    """The (train, test) row-number arrays of each fold, from the four fields (views of the two arrays: no copy)."""
-    train, train_ends, test, test_ends = (fields[k] for k in _FOLD_FIELDS)
-    t_ends = train_ends.tolist() if hasattr(train_ends, "tolist") else list(train_ends)
-    s_ends = test_ends.tolist() if hasattr(test_ends, "tolist") else list(test_ends)
-    if _np is None:
-        train, test = train.tolist(), test.tolist()
-
-    def gen():
-        a = b = 0
-        for te, se in zip(t_ends, s_ends):
-            yield train[a:te], test[b:se]
-            a, b = te, se
-    return gen()
+# (Deleted, lane thin3-core: `_FOLD_FIELDS` and `_folds_of`, the cut of a splitter's four flat fields by their ends;
+# every split method states "pairs" (core/schema/split.json) and the core answers the (train, test) pairs,
+# core/member_result.mojo `member_result_pairs`; `_named` yields them, slot flat "iter".)
 
 
 def _resolve_all(methods, functions):

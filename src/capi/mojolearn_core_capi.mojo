@@ -107,6 +107,7 @@ from core.member_state_ops import (
     member_state_mint_made, member_state_fit, member_state_free, member_state_new_named, member_state_nested_of,
     member_state_publish_late, member_state_construction_notices, member_state_complex_notices,
     member_state_y_column, member_state_y_column_notice,  # lane old-python-core r3 MY: a RESULT fit's column y
+    member_state_fit_result,  # lane thin3-core: the RESULT fit's one body (the Mojo API's Member calls it too)
 )
 from core.member_digest import result_digest_hex
 from core.core_verify import (
@@ -223,6 +224,7 @@ from capi.capi_abi import CAPI_VALUE_BOOLS  # lane wiring-rows (parity-main G06 
 # lane adapters-thin (rows 7, 8, 25, 26): explicit folds given as a TREE; R's / MATLAB's untyped doubles
 from capi.capi_abi import CAPI_VALUE_UNTYPED
 from core.member_param_tree import tree_fold_words
+from core.member_param_tree import TREE_BYTES  # lane thin3-core: a BYTES leaf with its length, hexed by the core
 from core.member_untyped import UNTYPED_MARK
 from core.array_contiguous import array_contiguous  # thin-core audit: a C-order copy of a described array
 from core.member_schema_types import SCHEMA_INTEGERS_BOOLS
@@ -285,6 +287,7 @@ from core.member_host_params import (
 from core.member_call_forms import member_call_flag_choice, member_call_alias, member_call_block_keywords
 from core.member_call_forms import member_call_exog  # lane runtime-decisions (was python_capi `_exog_rows`)
 from core.member_call_forms import member_call_columns  # audit runtime-decisions (was `_columns` / `_structured_y`)
+from core.member_call_forms import member_call_ragged  # lane thin3-core (row 31; was every adapter's ragged join)
 
 #: the reserved keyword of the caller's column names (lane core-admission W-ADM8, NOT_IN_CORE row 32; no schema param)
 comptime _FEATURE_NAMES_KEYWORD = "feature_names_in"
@@ -1765,6 +1768,8 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         # caller's words in the declared order (no copy), or the block matched by name / cast once; a FIT's keyword
         # arrays (GradientBoosting's eval_set ...) into the member's fit fields. Nothing for a call without arrays
         var block = _ArrayBlock()
+        var ragged_x_held = List[UInt8]()  # lane thin3-core (row 31): a ragged X's joined items and their lengths,
+        var ragged_y_held = List[Int64]()  # read through call.x / call.y (named again after the member call)
         var fit_held = FitArraysHeld()
         var fit_keys = List[String]()
         var fit_views = List[MemberMatrix]()
@@ -1777,14 +1782,25 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                                  _device_method(family, am.query))
             _block_into(block, call, n_arrays, arrays, ranks, shapes, array_dtypes)
         elif n_arrays > 0 and not (op == MEMBER_OP_FIT and query == 0):
+            var ragged_taken = False
             if op != MEMBER_OP_FIT and entry[].record.named():
                 # rt-cnn (C smoke p3nncnn :728): another class's method of the family (MaxPool2d.set_weights) is
                 # Python's AttributeError, before the block's own words (refusal path only; raises when the class
                 # lacks the method)
-                _ = _method_index(entry[].record, op, method_query)
-            return _arguments("mojolearn_member_call_named: n_arrays is " + String(n_arrays) + ": "
-                + entry[].record.name + "'s method of operation " + String(op) + " takes no array block (a fit takes "
-                + "its keyword arrays with operation FIT); pass X, y and the weights")
+                var rm = _method_index(entry[].record, op, method_query)
+                if rm >= 0:
+                    # lane thin3-core (row 31, THE RAGGED X): a ragged method's X given as an ARRAY LIST (the block's
+                    # entries, one per item) is joined by the core, y their lengths (core/member_call_forms.mojo
+                    # `member_call_ragged`). Only a call with a block that declares none pays this
+                    ref rmm = schema_estimator_ref(entry[].record.index)[].methods[rm]
+                    if rmm.ragged_x != 0:
+                        ragged_taken = member_call_ragged(entry[].record.name, rmm.ragged_x, n_arrays, array_keys,
+                                                          arrays, ranks, shapes, array_dtypes, call, ragged_x_held,
+                                                          ragged_y_held)
+            if not ragged_taken:
+                return _arguments("mojolearn_member_call_named: n_arrays is " + String(n_arrays) + ": "
+                    + entry[].record.name + "'s method of operation " + String(op) + " takes no array block (a fit "
+                    + "takes its keyword arrays with operation FIT); pass X, y and the weights")
         if admit:
             # an admit method's outputs: the caller's dst block as given (rank 0 .. 8); the member writes them
             call.dsts = dsts
@@ -1862,31 +1878,12 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                     MEMBER_OP_FIT, query):
                 # lane sparse2 W1 (contract A3.6; wired by lane integ2): a sparse X's fit output of a new structure
                 # (HighlyVariableGenes.fit_transform) is the member's CSR RESULT. One test for every other fit
-                call.fit_output = query
-                call.dst = MemberMatrix()
-                # lane old-python-core r3 MY: y's rank and the column-vector y, as the RESULT fit below
-                var sparse_y_matrix = member_present_take_y_matrix(call.y)
-                var sparse_y_word = (call.y.dtype & 255) if call.y.supplied() else -1
-                var sparse_y_column = member_state_y_column(entry[].record, entry[].plan, sparse_y_matrix, call,
-                                                            MEMBER_OP_FIT)
-                if sparse_y_column:
-                    sparse_y_matrix = False
-                var sparse_fitted = MemberFitKept()
-                try:
-                    member_host_fit_sparse_result(plan, entry[].record, call, named.keys, named.values, sparse_fitted,
-                                                  kept)
-                except error:
-                    entry[].record.keep_fit(sparse_fitted)
-                    raise error^
-                sparse_fitted.y_matrix_set = True  # the fit's y rank and dtype, as member_state_fit keeps them
-                sparse_fitted.y_matrix = sparse_y_matrix
-                sparse_fitted.y_dtype = sparse_y_word
-                entry[].record.keep_fit(sparse_fitted)
+                # (lane thin3-core: the one core body, core/member_state_ops.mojo `member_state_fit_result`, which the
+                # Mojo API's Member calls too)
+                var sparse_y_column = member_state_fit_result(entry, call, query, True, named.keys, named.values, kept)
                 _keep_label_source(entry, strided)  # lane doors-data D1: two compares
-                if sparse_y_column:
-                    member_state_y_column_notice(entry[].record, entry[].plan, entry[].state)
-                    if notices_word != 0:  # the caller asked (MOJOLEARN_CALL_NOTICES): MOJOLEARN_NOTICED
-                        noticed = True
+                if sparse_y_column and notices_word != 0:  # the caller asked (MOJOLEARN_CALL_NOTICES): MOJOLEARN_NOTICED
+                    noticed = True
                 _feature_names_after_fit(entry, feature_names, names_mode)
             elif n_dst == 0 and not entry[].record.returns_result(MEMBER_OP_FIT, query) and _fit_text_labels(
                     entry, call, query, _x_rows(call, x_dtype, rows), _x_cols(call, x_dtype, cols), steps, named,
@@ -1899,30 +1896,13 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                     raise Error("ValueError: mojolearn core C API: mojolearn_member_call_named: " + entry[].record.name
                         + " has no fit method with fit_output " + String(query) + " whose outputs are a RESULT (any "
                         + "other fit is mojolearn_member_fit)")
-                call.fit_output = query
-                call.dst = MemberMatrix()
                 # lane old-python-core r3 MY: y's rank and the column-vector y (ravel + DataConversionWarning), the
-                # steps `member_state_fit` takes for every other fit; one AND and one Bool test without a matrix y
-                var y_matrix = member_present_take_y_matrix(call.y)
-                var y_word = (call.y.dtype & 255) if call.y.supplied() else -1
-                var y_column = member_state_y_column(entry[].record, entry[].plan, y_matrix, call, MEMBER_OP_FIT)
-                if y_column:
-                    y_matrix = False
-                var fitted = MemberFitKept()
-                try:
-                    member_host_fit_result(plan, entry[].record, call, named.keys, named.values, fitted, kept)
-                except error:
-                    entry[].record.keep_fit(fitted)
-                    raise error^
-                fitted.y_matrix_set = True  # the fit's y rank and dtype, as member_state_fit keeps them
-                fitted.y_matrix = y_matrix
-                fitted.y_dtype = y_word
-                entry[].record.keep_fit(fitted)
+                # steps `member_state_fit` takes for every other fit; lane thin3-core: the one core body
+                # (core/member_state_ops.mojo `member_state_fit_result`, which the Mojo API's Member calls too)
+                var y_column = member_state_fit_result(entry, call, query, False, named.keys, named.values, kept)
                 _keep_label_source(entry, strided)  # lane doors-data D1: two compares
-                if y_column:
-                    member_state_y_column_notice(entry[].record, entry[].plan, entry[].state)
-                    if notices_word != 0:  # the caller asked (MOJOLEARN_CALL_NOTICES): MOJOLEARN_NOTICED
-                        noticed = True
+                if y_column and notices_word != 0:  # the caller asked (MOJOLEARN_CALL_NOTICES): MOJOLEARN_NOTICED
+                    noticed = True
                 _feature_names_after_fit(entry, feature_names, names_mode)
         elif admit or makes_state:
             # interface version 13 (lane wire-core): an admit method (its outputs written by the member into the dst
@@ -1969,6 +1949,8 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         _ = len(exog_held)  # lane runtime-decisions: the named regressors' float32 words, read through call.x
         _ = len(x_cols_held)  # audit runtime-decisions: the stacked columns, read through call.x / call.y
         _ = len(y_cols_held)
+        _ = len(ragged_x_held)  # lane thin3-core (row 31): the joined ragged X and its lengths, read through call.x / y
+        _ = len(ragged_y_held)
         # lane old-python-core r2 F9: a complex t's ComplexWarning (ProphetForecaster.predict; a fit's is
         # member_state_fit's). Two compares for every other call
         if (op != MEMBER_OP_FIT and member_state_complex_notices(entry, x_dtype if x != 0 else -1, -1)
@@ -2060,9 +2042,10 @@ def mojolearn_member_output_form(family: Int, state: Int, op: Int, flags: Int, r
         return _arguments("mojolearn_member_output_form: form is NULL")
     if state == 0:
         return _arguments("mojolearn_member_output_form: state is 0 (ask a state made by name)")
-    if rows < 0 or features < 0 or targets < 0:
-        return _arguments("mojolearn_member_output_form: rows, features and targets are counts >= 0, got "
-            + String(rows) + ", " + String(features) + ", " + String(targets))
+    if rows < 0 or features < _CAPI_FEATURES_VECTOR or targets < 0:
+        return _arguments("mojolearn_member_output_form: rows, features and targets are counts >= 0 (features "
+            + "MOJOLEARN_FEATURES_VECTOR for a rank-1 X), got " + String(rows) + ", " + String(features) + ", "
+            + String(targets))
     var fit_ask = flags >= 0 and (flags & CAPI_SIZE_FIT_OUTPUT) != 0
     var fields = flags - CAPI_SIZE_FIT_OUTPUT if fit_ask else flags
     if fields >= 0:
@@ -2073,14 +2056,33 @@ def mojolearn_member_output_form(family: Int, state: Int, op: Int, flags: Int, r
             + "MOJOLEARN_SIZE_FIT_OUTPUT for a fit output, got " + String(flags))
     try:
         var entry = _entry(family, state)
+        var x_rows = rows
+        var x_features = features
+        if features == _CAPI_FEATURES_VECTOR:
+            # lane thin3-core (thin3-g2 NEEDS 5, rows 23 / 29): a RANK-1 X of `rows` values, its form the method's
+            # (SchemaMethod.x_vector: one row (1, d) or one column (n, 1)), so no adapter needs a sizing word of its
+            # own; a method that states none refuses it in words. One compare for every other sizing call
+            var m = _method_index(entry[].record, op, (fields & CAPI_QUERY_MASK) - 1) if entry[].record.named() else -1
+            var form_of = schema_estimator_ref(entry[].record.index)[].methods[m].x_vector if m >= 0 else 0
+            if form_of == METHOD_X_VECTOR_ROW:
+                x_rows = 1
+                x_features = rows
+            elif form_of != 0:
+                x_features = 1
+            else:
+                return _arguments("mojolearn_member_output_form: this method takes no rank-1 X (give rows x features)")
         # lane wire6 (audit-move-a W4; CARE: the Python runtime asks this on every predict): the eight int64 words
         # written straight into the caller's form (core/member_present_entry.mojo `member_present_output_into`): no
         # answer list, no copy
         member_present_output_into(entry[].plan, entry[].record, entry[].state, op, (fields & CAPI_QUERY_MASK) - 1,
-                                   fit_ask, steps, rows, features, targets, y_dtype, form)
+                                   fit_ask, steps, x_rows, x_features, targets, y_dtype, form)
         return CAPI_OK
     except error:
         return _refused(String(error))
+
+
+#: lane thin3-core: capi/mojolearn_core.h MOJOLEARN_FEATURES_VECTOR, the `features` word of a sizing call for a RANK-1 X
+comptime _CAPI_FEATURES_VECTOR = -1
 
 
 @export
@@ -2952,7 +2954,11 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             var t_offset = 0
             for k in range(t_n):  # small-loop(the nodes of one caller's nested value, once per call)
                 node_doubles.append(d_src[k])
-                var stated = Int(node_words[2 * k + 1]) if (Int(node_words[2 * k]) & 255) == SCHEMA_VALUE_TEXT else 0
+                var node_kind = Int(node_words[2 * k]) & 255
+                var stated = Int(node_words[2 * k + 1]) if (
+                    node_kind == SCHEMA_VALUE_TEXT or node_kind == TREE_BYTES) else 0
+                # (lane thin3-core, thin3-g3 NEEDS FROM CORE 1: a BYTES leaf with its length is read as a TEXT one, its
+                # RAW bytes kept with word 2; core/member_param_tree.mojo `tree_digest_structure` writes their hex)
                 if stated > 0:
                     # thin-core audit (capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH"): a TEXT node whose word 2
                     # is its byte length + 1: exactly that many bytes (a NUL among them kept), then the NUL that ends

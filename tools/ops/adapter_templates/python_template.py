@@ -1422,10 +1422,10 @@ def method_lines(e, m):
     if m.get("x_dtype") and "X" in order:
         # lm1 G4: a text is its UTF-8 bytes, bytes as they are (U8), a list of ids (I64): 1 x n in that dtype
         if ragged.get("X"):
-            # a list of items: X every item back to back, the ragged y their lengths (int64, d x 1)
-            pre.append("        _x, _y = _ragged(%s, %r)" % (x_arg, m["x_dtype"]))
-            x_arg, y_arg = "_x", "_y"
-            takes_y = True
+            # a list of items: lane thin3-core (row 31) each item its C vector, sent as the call's ARRAY LIST; the core
+            # joins them and makes the ragged y their lengths (core/member_call_forms.mojo `member_call_ragged`)
+            x_arg, y_arg = "_ragged_items(%s, %r)" % (x_arg, m["x_dtype"]), "None"
+            takes_y = False
         else:
             x_arg = "_x_items(%s, %r)" % (x_arg, m["x_dtype"])
     if m.get("y_structured"):
@@ -1950,8 +1950,12 @@ def slot_lines(e, m):
         extra.append("flat=True")
     elif m.get("pairs"):
         # lane thin2-core (THE PAIRS FORM): the core answers the window's splits as the list of (train, test) pairs
-        # ("<j>.0" / "<j>.1" with "@nesting"): read as the one nested value, nothing cut here
-        extra.append("flat=True")
+        # ("<j>.0" / "<j>.1" with "@nesting"): read as the one nested value, nothing cut here. Lane thin3-core: every
+        # splitter's split states "pairs" now (python_capi `_folds_of` deleted); a split that is no window method is
+        # Python's generator of those pairs (flat="iter"), a window method's answer the list it was
+        windows = {mm["iterated"]["window"] for mm in e.get("offered_methods", ())
+                   if isinstance(mm.get("iterated"), dict) and mm["iterated"].get("window")}
+        extra.append("flat=True" if m["name"] in windows else "flat='iter'")
     if m.get("protocol"):
         extra.append("protocol=%r" % m["protocol"])
     if m.get("output_key"):
@@ -2505,7 +2509,7 @@ def estimators_py(plans):
             "from ._runtime import (_REQUIRED, _Attribute, _Compose, _Estimator, _Method, _NoneAttribute,  # noqa: F401",
             "                       _ResultAttribute, _StateAttribute, _Unavailable, _columns, _given,",
             "                       _SelfAttribute, _MethodAttribute, _TextAttribute, _RaggedAttribute, _exception,",
-            "                       _x_items, _ragged, _ragged_labels, _record_class,",
+            "                       _x_items, _ragged_items, _ragged_labels, _record_class,",
             "                       _DictAttribute, _PropertySetter,",
             # lane adapt2: the second wave's Python idioms (python_capi/mojolearn_capi/_runtime.py)
             "                       _ParamAttribute, _held_block, _delivered_block, _flatten_dict, _is_tensor_id,",

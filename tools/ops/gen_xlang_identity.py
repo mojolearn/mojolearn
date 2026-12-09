@@ -377,9 +377,10 @@ def mojo_text(spec, estimators):
     L = ["# SPDX-License-Identifier: Apache-2.0", "# %s" % HEADER,
          "# Imported by tests/xlang_identity/mojo/run_cases.mojo (built with -I src -I . -I tests/xlang_identity/mojo).", "",
          "from mojo_api.member import Value",
+         "from mojo_api.functions import DigestOf",
          "from mojo_api.estimators_generated import %s" % ", ".join(used),
-         "from xl_io import read_f32, read_i32, put", "",
-         "comptime XL_CASE_COUNT = %d" % len(spec["cases"]), ""]
+         "from xl_io import read_f32, read_i32, put, put_digest", "",
+         "comptime XL_CASE_COUNT = %d" % (len(spec["cases"]) + len(spec.get("digests", []))), ""]
     for c in spec["cases"]:
         cid, est, f = c["id"], c["estimator"], c["fit"]
         params = {p["name"]: p for p in estimators[est]["params"]}
@@ -409,13 +410,44 @@ def mojo_text(spec, estimators):
             L.append("    put(outdir, %s, %s, %s, %s)" % (lit(cid), lit(o["name"]), call, lit(o["dtype"])))
         L.append("")
         L.append("")
+
+    # lane thin3-core (thin3-g3 NEEDS FROM CORE 4): the digest(value) cases (cases.json "digests"), each value built as
+    # the Mojo API's TreeValue and digested in the core; written <id>.digest.bin by xl_io `put_digest`
+    def mojo_tree(node, out):
+        tag, x = next(iter(node.items()))
+        if tag == "int":
+            out.append("    d.tree.integer(%d)" % x)
+        elif tag == "float":
+            out.append("    d.tree.real(%s)" % num(x))
+        elif tag == "bool":
+            out.append("    d.tree.boolean(%s)" % ("True" if x else "False"))
+        elif tag == "none":
+            out.append("    d.tree.none()")
+        elif tag == "text":
+            out.append("    d.tree.text_value(%s)" % " + chr(0) + ".join("String(%s)" % lit(p) for p in x.split("\0")))
+        elif tag in ("list", "tuple"):
+            out.append("    d.tree.%s(%d)" % (tag, len(x)))
+            for v in x:
+                mojo_tree(v, out)
+        else:
+            out.append("    d.tree.dict(%d)" % len(x))
+            for k, v in x:
+                out.append("    d.tree.text_value(String(%s))" % lit(k))
+                mojo_tree(v, out)
+
+    digests = spec.get("digests", [])
+    for d in digests:
+        L += ["def case_%s(cases: String, outdir: String) raises:" % d["id"], "    var d = DigestOf()"]
+        mojo_tree(d["value"], L)
+        L += ["    put_digest(outdir, %s, d^)" % lit(d["id"]), "", ""]
+    every = list(spec["cases"]) + list(digests)
     L.append("def xl_case_id(i: Int) -> String:")
-    for k, c in enumerate(spec["cases"]):
+    for k, c in enumerate(every):
         L.append("    if i == %d:" % k)
         L.append("        return String(%s)" % lit(c["id"]))
     L += ['    return String("")', "", ""]
     L.append("def xl_run_case(i: Int, cases: String, outdir: String) raises:")
-    for k, c in enumerate(spec["cases"]):
+    for k, c in enumerate(every):
         L.append("    if i == %d:" % k)
         L.append("        case_%s(cases, outdir)" % c["id"])
         L.append("        return")
@@ -469,6 +501,28 @@ def julia_text(spec, estimators):
                 jl_str(o["X"]) if "X" in o else "nothing", jl_str(o["dtype"]), jl_str(o.get("role", "values"))))
         L.append("     ]),")
     L += ["]", ""]
+
+    # lane thin3-core (thin3-g2 NEEDS FROM CORE 1): the digest(value) cases as tagged tuples
+    def jl_node(node):
+        tag, x = next(iter(node.items()))
+        if tag == "int":
+            return "(:int, %d)" % x
+        if tag == "float":
+            return "(:float, %s)" % num(x)
+        if tag == "bool":
+            return "(:bool, %s)" % ("true" if x else "false")
+        if tag == "none":
+            return "(:none, nothing)"
+        if tag == "text":
+            return "(:text, %s)" % jl_str(x)
+        if tag in ("list", "tuple"):
+            return "(:%s, Any[%s])" % (tag, ", ".join(jl_node(v) for v in x))
+        return "(:dict, Any[%s])" % ", ".join("(%s, %s)" % (jl_str(k), jl_node(v)) for k, v in x)
+
+    L.append("const XL_DIGESTS = [")
+    for d in spec.get("digests", []):
+        L.append("    (id = %s, value = %s)," % (jl_str(d["id"]), jl_node(d["value"])))
+    L += ["]", ""]
     return "\n".join(L)
 
 
@@ -514,6 +568,31 @@ def r_text(spec, estimators):
             "    fit = list(method = %s, X = %s, y = %s)," % (lit(f["method"]), lit(f["X"]), opt(f.get("y"))),
             "    outputs = list(\n%s\n    ))" % ",\n".join(outs)]))
     L.append(",\n".join(cases))
+    L += [")", ""]
+
+    # lane thin3-core (thin3-g2 NEEDS FROM CORE 1): the digest(value) cases as tagged lists (a text as its raw bytes:
+    # an R character cannot hold a NUL)
+    def r_node(node):
+        tag, x = next(iter(node.items()))
+        if tag == "int":
+            return "list(tag = \"int\", value = %s)" % (("%dL" % x) if -2 ** 31 < x < 2 ** 31 else ("%d" % x))
+        if tag == "float":
+            return "list(tag = \"float\", value = %s)" % num(x)
+        if tag == "bool":
+            return "list(tag = \"bool\", value = %s)" % ("TRUE" if x else "FALSE")
+        if tag == "none":
+            return "list(tag = \"none\")"
+        if tag == "text":
+            raw = x.encode("utf-8")
+            return "list(tag = \"text\", bytes = as.raw(c(%s)))" % ", ".join("0x%02x" % b for b in raw)
+        if tag in ("list", "tuple"):
+            return "list(tag = %s, items = list(%s))" % (lit(tag), ", ".join(r_node(v) for v in x))
+        return "list(tag = \"dict\", items = list(%s))" % ", ".join(
+            "list(%s, %s)" % (lit(k), r_node(v)) for k, v in x)
+
+    L.append("xl_digests <- list(")
+    L.append(",\n".join("  list(id = %s, value = %s)" % (lit(d["id"]), r_node(d["value"]))
+                        for d in spec.get("digests", [])))
     L += [")", ""]
     return "\n".join(L)
 

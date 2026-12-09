@@ -118,7 +118,9 @@ from core.member_result import member_result_negative  # lane runtime-decisions 
 from core.member_result import member_result_list_by, member_result_list_sizes  # audit runtime-decisions ("list_by")
 from core.member_result import member_result_pairs  # lane thin2-core: THE PAIRS FORM (a window method's "pairs")
 from core.member_result import member_result_list_into  # lane thin2-core: the list form into the caller's dsts
+from core.member_result import member_result_list_dsts_ready  # lane thin3-core: its dsts checked before the call
 from core.member_result import member_result_text_value  # lane thin2-core (row 32): a U8 output's text form
+from core.member_result import member_result_text_join  # lane thin3-core: a TEXT output's values joined
 from core.member_abi import MEMBER_BOOL  # lane thin2-core (row 32): a "bool" U8 output's dtype
 from core.result_store import ResultNesting  # audit runtime-decisions: the list form's "@nesting" fields
 from core.member_present import member_present_text_coded  # lane core-labels-out (NOT_IN_CORE rows 5-6)
@@ -2580,6 +2582,12 @@ def _method_text_forms(method: SchemaMethod, mut result: List[ResultArray]) rais
                 else:
                     var text = member_result_text_value(result[f])
                     result[f] = text^
+            elif string and result[f].name == method.out_names[k] and result[f].dtype == SCHEMA_DTYPE_TEXT and (
+                    result[f].rank > 0 or result[f].count() > 1):
+                # lane thin3-core (thin3-g3 NEEDS 2; was Lean's ml_text_form join): a "utf8" / "json" TEXT output of
+                # several values (a JSON text written in pieces) answered as ONE rank-0 TEXT value, the values joined
+                var joined = member_result_text_join(result[f])
+                result[f] = joined^
 
 
 def _result_exports(plan: MemberPlan, labels: List[MemberLabels], state: Int, method: SchemaMethod,
@@ -2764,7 +2772,9 @@ def member_host_call_list_dsts(plan: MemberPlan, record: MemberSchemaRecord, ope
     """THE LIST FORM INTO THE CALLER'S DSTS (lane thin2-core, item 3): the call runs as the RESULT call does (the member
     writes the whole answer once into a core buffer, `member_host_call_result` with no cut), then output j's columns
     go straight into dst j (core/member_result.mojo `member_result_list_into`): one copy, no RESULT kept. Once per
-    such call."""
+    such call. Lane thin3-core: the dst count, homes and columns are checked BEFORE the member runs
+    (`member_result_list_dsts_ready`): a wrong dst costs no work and nothing is written."""
+    member_result_list_dsts_ready(sizes, dsts)
     var kept = List[ResultArray]()
     member_host_call_result(plan, record, operation, call, keys, values, kept, False)
     if len(kept) == 0:

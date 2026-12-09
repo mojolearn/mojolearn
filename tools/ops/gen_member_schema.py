@@ -5358,8 +5358,11 @@ def method_pass3_lines(e, m, k, texts):
         out.append("    m%d.fold_pairs = True" % k)
     # lane thin2-core (row 32): the U8 outputs the core answers in their "text" form (SchemaMethod.out_text_string /
     # out_text_bool: one TEXT value for "utf8" / "json", BOOL for "bool"; "uint8" and a TEXT output as stored)
+    # (lane thin3-core, thin3-g3 NEEDS 2: a TEXT output marked "utf8" / "json" too: its several values joined by the core
+    # into ONE TEXT value, was Lean's ml_text_form join)
     texted = [(j, o.get("text")) for j, o in enumerate(m.get("outputs") or [])
-              if isinstance(o, dict) and o.get("dtype") == "U8" and o.get("text") in ("utf8", "json", "bool")]
+              if isinstance(o, dict) and ((o.get("dtype") == "U8" and o.get("text") in ("utf8", "json", "bool"))
+                                          or (o.get("dtype") == "TEXT" and o.get("text") in ("utf8", "json")))]
     string_bits = sum(1 << j for j, t in texted if t in ("utf8", "json"))
     bool_bits = sum(1 << j for j, t in texted if t == "bool")
     if string_bits:
@@ -5372,6 +5375,11 @@ def method_pass3_lines(e, m, k, texts):
         out.append("    m%d.x_vector = 1" % k)
     elif m.get("x_vector_column"):
         out.append("    m%d.x_vector = 2" % k)
+    # lane thin3-core (row 31, THE RAGGED X): a "ragged" {"X": "y"} method of "x_dtype" U8 / I64 takes X as an ARRAY
+    # LIST (the array block's entries named "X", one per item, each its own length); the core joins them once into X
+    # (1 x total) and makes y their lengths (SchemaMethod.ragged_x: the item dtype's MEMBER_* code, 0 none)
+    if m.get("ragged") == {"X": "y"} and m.get("x_dtype") in ("U8", "I64"):
+        out.append("    m%d.ragged_x = %d" % (k, 4 if m["x_dtype"] == "U8" else 3))  # MEMBER_U8 4, MEMBER_I64 3
     # lane runtime-decisions (an output's "none_negative"): the integer fields the core answers as None when negative
     none_neg = sum(1 << j for j, o in enumerate(m.get("outputs") or []) if isinstance(o, dict)
                    and o.get("none_negative"))
