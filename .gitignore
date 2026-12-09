@@ -37,6 +37,11 @@ src/tokenizer/impl/unicode_nfc_generated.mojo
 # repr(str)'s non-printable ranges (tokenizer/tools/gen_unicode_printable.py, the same script; lane lm1b 2026-12-07)
 src/core/unicode_printable_generated.mojo
 src/core/archive_unicode_names_generated.mojo
+# The AnnData / MuData tables the core's planner reads (tools/ops/embed_framework_tables.py from
+# src/core/schema/adapters/*.json; lane extras-into-core 2026-12-09): written by every build and check that compiles
+# the closure (capi_build.sh, capi_release_build_job.sh, capi_arms.sh, capi_fanout_check.py, native_testsuite.sh,
+# native_checks_gpu_job.sh, native_fault_runner.py, parse-each.yml), never committed
+src/formats/framework_tables_data.mojo
 
 # Agent worktrees: transient, and each is its own git repo
 .claude/worktrees/

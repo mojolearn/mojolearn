@@ -123,6 +123,8 @@ class Worker:
         if rc:
             raise Fail(f"worker {self.k}: git worktree add failed")
         for step in ("python tools/generated_sources.py prepare --repo .",
+                     # the AnnData / MuData tables the planner embeds (gitignored; extras-into-core audit 2026-12-09)
+                     "python tools/ops/embed_framework_tables.py",
                      "if [ -f tools/fixture_packs.py ]; then python tools/fixture_packs.py unpack; fi"):
             if self.sh(step, self.log):
                 raise Fail(f"worker {self.k}: `{step}` failed; see {self.log}")

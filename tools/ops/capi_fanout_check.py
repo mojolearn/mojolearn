@@ -230,6 +230,8 @@ def main():
     # the generated sources capi_build.sh writes before it stages (serial by nature: two small files, seconds)
     subprocess.run(["sh", "src/tokenizer/tools/gen_unicode_table.sh"], check=True, stdout=subprocess.DEVNULL)
     subprocess.run([sys.executable, "tools/ops/embed_model_catalog.py"], check=True, stdout=subprocess.DEVNULL)
+    # the AnnData / MuData tables the planner embeds (gitignored; lane extras-into-core, audit 2026-12-09)
+    subprocess.run([sys.executable, "tools/ops/embed_framework_tables.py"], check=True, stdout=subprocess.DEVNULL)
 
     sys.path.insert(0, str(repo / "packaging" / "native"))
     import stage  # noqa: E402  (the same staging as capi_build.sh)

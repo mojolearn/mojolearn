@@ -60,6 +60,9 @@ python3 -c 'import sys' 2> /dev/null || PY="pixi run python3"
 prepare() {
     $PY tools/generated_sources.py prepare --repo "$PWD" < /dev/null > "$1/generated-sources.log" 2>&1 \
         || { echo "testsuite: generated sources failed ($1/generated-sources.log)"; return 1; }
+    # the AnnData / MuData tables the planner embeds (gitignored; lane extras-into-core, audit 2026-12-09)
+    $PY tools/ops/embed_framework_tables.py < /dev/null >> "$1/generated-sources.log" 2>&1 \
+        || { echo "testsuite: tools/ops/embed_framework_tables.py failed ($1/generated-sources.log)"; return 1; }
     if [ -f tools/fixture_packs.py ]; then
         $PY tools/fixture_packs.py unpack > "$1/fixture-unpack.log" 2>&1 \
             || { echo "testsuite: fixture unpack failed ($1/fixture-unpack.log)"; return 1; }

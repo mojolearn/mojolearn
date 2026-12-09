@@ -68,6 +68,9 @@ jobs:
           mkdir -p out/logs
           python3 tools/generated_sources.py prepare --repo "$PWD" < /dev/null > out/generated-sources.log 2>&1 \
             || { tail -n 20 out/generated-sources.log; exit 1; }
+          # the AnnData / MuData tables the planner embeds (gitignored; lane extras-into-core, audit 2026-12-09)
+          python3 tools/ops/embed_framework_tables.py < /dev/null >> out/generated-sources.log 2>&1 \
+            || { tail -n 20 out/generated-sources.log; exit 1; }
           mapfile -t ALL < <(grep -v '^[[:space:]]*#' "$PE_LIST" | grep -v '^[[:space:]]*$' | LC_ALL=C sort)
           target="--target-cpu x86-64-v3 --target-features +avx,+avx2,+bmi,+bmi2,+cx16,+f16c,+fma,+lzcnt,+movbe,+popcnt,+sahf,+sse3,+sse4.1,+sse4.2,+ssse3,+xsave"
           [ "$(uname -m)" = x86_64 ] || target=""
