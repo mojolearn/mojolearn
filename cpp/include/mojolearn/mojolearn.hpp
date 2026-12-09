@@ -2195,7 +2195,8 @@ class Outputs;
 /// AN ANSWER READ A WINDOW AT A TIME (lane adapters-thin, leftover; the manifest's "iterated": LeavePOut.split over
 /// split_window): Python's generator, as C++ walks it: next() asks the core for the next window of at most `chunk`
 /// splits (one window call) and answers its outputs (the "train" / "test" lists, nested); false past the last split.
-/// The total is the core's (one count call, made when the Windows is made). Nothing is computed here.
+/// The total is the core's (one count call, made when the Windows is made). Nothing is computed here. A generated
+/// method's Windows views its X and its model (as any Input does): both must outlive the walk.
 class Windows {
 public:
     Windows(std::function<Outputs(std::int64_t start, std::int64_t count)> window, std::int64_t total,
