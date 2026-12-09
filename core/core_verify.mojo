@@ -386,8 +386,11 @@ def _fixture_fit(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut fx: Ve
         y_at = 2
         y_rows = fx.rows
         y_cols = 1
-    if (inputs & SCHEMA_INPUT_NO_X) != 0 and (inputs & SCHEMA_INPUT_Y_CODES) != 0:
-        # a label-only transformer (LabelEncoder, LabelBinarizer): y alone, no X
+    if (inputs & SCHEMA_INPUT_NO_X) != 0 and (inputs & SCHEMA_INPUT_X) == 0 and (inputs & SCHEMA_INPUT_Y_CODES) != 0:
+        # a label-only transformer (LabelEncoder, LabelBinarizer): y alone, no X. lane rt4-neural (smoke 3347bc5613:
+        # "an LSTMClassifier member reads X as a dense host float32 view"): an OPTIONAL X ("X:F32[n,t,f]?" sets NO_X
+        # beside X: the recurrent classifiers, whose fit(source=) takes no X) keeps the fixture's X, as the C smoke's
+        # `case_fit_of` already tests (lane rt-seq); the regressors' float y never took this branch
         x_at = 0
         x_rows = 0
         x_cols = 0
