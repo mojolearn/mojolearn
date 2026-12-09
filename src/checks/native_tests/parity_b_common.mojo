@@ -24,7 +24,7 @@ frees a local at its last named use). One step per call; serial by nature (a sta
 from checks.native_tests.testsuite_cases import require
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_FAMILY_QUERY, MEMBER_OP_FIT,
-    MEMBER_OP_PARTIAL_FIT,
+    MEMBER_OP_PARTIAL_FIT, MEMBER_OP_TRANSFORM,
 )
 from core.member_schema import schema_find
 from core.member_schema_cache import schema_estimator_ref
@@ -183,6 +183,45 @@ def pb_partial_fit_codes(handle: Int, x: List[Float32], rows: Int, cols: Int, co
     _ = len(codes)
 
 
+def pb_fit_transform(handle: Int, x: List[Float32], rows: Int, cols: Int, y: List[Float32],
+                     out_cols: Int) raises -> List[Float64]:
+    """fit_transform (a fit whose fit_output is TRANSFORM, written into a float32 dst of rows x out_cols, as the C
+    fit with a fit output writes it): the dst's values."""
+    var ym = MemberMatrix(Int(y.unsafe_ptr()), rows, 1, MEMBER_F32) if len(y) > 0 else MemberMatrix()
+    var out = _fit_output(handle, x, rows, cols, ym, 0, out_cols)
+    _ = len(y)
+    return out^
+
+
+def pb_fit_transform_codes(handle: Int, x: List[Float32], rows: Int, cols: Int, codes: List[Int32], classes: Int,
+                           out_cols: Int) raises -> List[Float64]:
+    """fit_transform of a classifier-shaped transformer (LDA) on int32 class codes."""
+    var ym = MemberMatrix(Int(codes.unsafe_ptr()), rows, 1, MEMBER_I32)
+    var out = _fit_output(handle, x, rows, cols, ym, classes, out_cols)
+    _ = len(codes)
+    return out^
+
+
+def _fit_output(handle: Int, x: List[Float32], rows: Int, cols: Int, y: MemberMatrix, classes: Int,
+                out_cols: Int) raises -> List[Float64]:
+    var entry = member_state_find(handle)
+    var call = MemberCall(entry[].plan.route, entry[].state)
+    call.x = MemberMatrix(Int(x.unsafe_ptr()), rows, cols, MEMBER_F32)
+    call.y = y
+    call.weights = MemberMatrix()
+    call.classes = classes
+    call.flags = 0
+    call.fit_output = MEMBER_OP_TRANSFORM
+    var dst = List[Float32](length=rows * out_cols, fill=Float32(0.0))
+    call.dst = MemberMatrix(Int(dst.unsafe_ptr()), rows, out_cols, MEMBER_F32)
+    member_state_fit(entry, call, MEMBER_OP_FIT, rows, cols, List[String](), List[SchemaValue]())
+    _ = len(x)
+    var out = List[Float64](capacity=rows * out_cols)
+    for i in range(rows * out_cols):  # small-loop(a check's few output values)
+        out.append(Float64(dst[i]))
+    return out^
+
+
 def pb_fit_refusal(handle: Int, x: List[Float32], rows: Int, cols: Int, y: List[Float32]) raises -> String:
     """The fit's refusal words, "" when it fitted."""
     try:
@@ -190,6 +229,39 @@ def pb_fit_refusal(handle: Int, x: List[Float32], rows: Int, cols: Int, y: List[
     except error:
         return String(error)
     return String("")
+
+
+def pb_made_fit_refusal(name: String, kw: Kw, x: List[Float32], rows: Int, cols: Int,
+                        y: List[Float32]) raises -> String:
+    """A value refused at construction OR at the fit (its schema stage decides which): the words, "" when both ran."""
+    var handle = 0
+    try:
+        handle = pb_new(name, kw)
+    except error:
+        return String(error)
+    var said = String("")
+    try:
+        pb_fit(handle, x, rows, cols, y)
+    except error:
+        said = String(error)
+    pb_free(handle)
+    return said^
+
+
+def pb_made_fit_codes_refusal(name: String, kw: Kw, x: List[Float32], rows: Int, cols: Int, codes: List[Int32],
+                              classes: Int) raises -> String:
+    var handle = 0
+    try:
+        handle = pb_new(name, kw)
+    except error:
+        return String(error)
+    var said = String("")
+    try:
+        pb_fit_codes(handle, x, rows, cols, codes, classes)
+    except error:
+        said = String(error)
+    pb_free(handle)
+    return said^
 
 
 def pb_fit_codes_refusal(handle: Int, x: List[Float32], rows: Int, cols: Int, codes: List[Int32],
