@@ -52,6 +52,7 @@ from core.member_abi import (
     MemberCall, member_call_from_spans, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_PREDICT,
     MEMBER_OP_OUTPUTS, MEMBER_CAN_PREDICT, MEMBER_GIL_DOOR, MEMBER_FAMILY_QUERY, MEMBER_F32, MEMBER_I64,
     MEMBER_DTYPE_MASK, member_unsupported, MEMBER_OP_EXPORT, MEMBER_BLOCK_FAMILY, MEMBER_U8, MEMBER_F64, MemberMatrix,
+    MEMBER_I32,
 )
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.member_state_table import member_state_find
@@ -342,8 +343,10 @@ def _shape_field(var name: String, sh: ShapeN, var data: List[UInt8], dtype: Int
 
 
 def _host_field(var name: String, h: HostArray) -> ResultArray:
-    """One host result (a program output, a gradient) as a float32 RESULT field of its shape."""
-    return _shape_field(name^, h.shape, _f32_bytes(h.data), MEMBER_F32)
+    """One host result (a program output, a gradient) as a float32 RESULT field of its shape; int32 when its words are
+    int32 values (token ids, the decode "tokens" history: `HostArray.int_words`), as the deleted door tagged them
+    (old bindings/autograd_program_arrays_pyapi_door.mojo:239, lane deleted-doors-audit: they were read as floats)."""
+    return _shape_field(name^, h.shape, _f32_bytes(h.data), MEMBER_I32 if h.int_words else MEMBER_F32)
 
 
 def _program_inputs(p: OpsProgram, arrays: SessionArrays, first: Int, count: Int, dynamic: Bool,
