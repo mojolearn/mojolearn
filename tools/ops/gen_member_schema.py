@@ -7148,7 +7148,10 @@ VERIFY_KEYS = {"make", "estimator", "construct", "refs", "grid", "fixture", "fit
                # fitted through that method on its own arrays (raw labels, a 2-D indicator, targets) instead of its
                # fixture, the fit output (else the fitted state) digested (core VerifyLane.fit_arrays / fit_dst_shape /
                # fit_dst_dtype, core/core_verify.mojo `_own_fit_digest`)
-               "fit_output"}
+               "fit_output",
+               # lane fault-arms (2026-12-09): the names whose get_params value (or "*": the parameter names) joins the
+               # lane's digest (core VerifyLane.param_reads, core/verify_run.mojo `_params_digest`)
+               "params"}
 VERIFY_MAKE_KEYS = {"estimator", "construct", "refs",
                     # lane wire-gen (G4): a make's arrays filled by a rule, a make that is the state output of a call on
                     # an earlier make, a make fitted on the lane's fixture before it is handed on (p1b V1, p1a W3)
@@ -7447,7 +7450,18 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
         for v in c.get("values", []) if isinstance(c.get("values", []), list) else [None]:
             if not isinstance(v, dict) or "key" not in v:
                 problem(w, "values are function-case values {key, kind, ...} or {key, ref} or {key, refs}")
-            elif "ref" in v and not (v["ref"] in seen or re.match(r"^make:\d+$", str(v["ref"]))):
+            elif "json_dict" in v:
+                # lane fault-arms (2026-12-09): {"key", "json_dict": an earlier call's "as", "field": its RESULT's TEXT
+                # field holding a JSON object, "remap": {member: an earlier call's "as"}} (core VerifyCall.json_dict_keys)
+                rm = v.get("remap", {})
+                if set(v) - {"key", "json_dict", "field", "remap"} or v["json_dict"] not in seen \
+                        or not isinstance(v.get("field"), str) or not v["field"] or not isinstance(rm, dict) \
+                        or not all(isinstance(m, str) and m and t in seen for m, t in rm.items()):
+                    problem(w, "a json_dict value is {\"key\", \"json_dict\": an earlier call's \"as\", \"field\": its "
+                               "TEXT field, \"remap\": {member: an earlier call's \"as\"}}")
+            elif "ref" in v and not (v["ref"] in seen or re.match(r"^make:\d+$", str(v["ref"]))
+                                     or (v["ref"] == "lane" and t.get("name") != "Session" and False)
+                                     or v["ref"] == "lane"):
                 problem(w, "ref %r names no earlier call's \"as\" nor a make" % (v["ref"],))
             elif "refs" in v and (set(v) != {"key", "refs"} or not isinstance(v["refs"], list) or not v["refs"]
                                   or not all(re.match(r"^make:(\d+)$", str(r)) and int(str(r)[5:]) < n_made
@@ -7898,6 +7912,17 @@ def check_conformance_verify(estimators, functions=(), classes=None):
                 problem(where, "needs_float64 takes true (the lane computes in float64: not on the Apple GPU column)")
             else:
                 extra["needs_float64"] = True
+        if "params" in cv:
+            # lane fault-arms (2026-12-09): the old get_params lanes' read part (core VerifyLane.param_reads,
+            # core/verify_run.mojo `_params_digest`): get_params()[name] of the lane's state for each name, "*" its
+            # parameter names, joined to the digest
+            ps = cv["params"]
+            known = {p.get("name") for p in t.get("params", []) if isinstance(p, dict)}
+            if not isinstance(ps, list) or not ps or not all(isinstance(p, str) and (p == "*" or p in known)
+                                                            for p in ps):
+                problem(where, "params is a nonempty list of %s's parameter names (or \"*\": every name)" % t["name"])
+            else:
+                extra["params"] = list(ps)
         if "roundtrip" in cv:
             # lane verify-in-core: the old verify's `model` part (VerifyLane.roundtrip, core/core_verify.mojo
             # `_roundtrip_check`): the fitted state saved and loaded answers the same member digest

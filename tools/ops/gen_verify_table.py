@@ -379,6 +379,10 @@ def verify_lane_lines(v, name):
         # lane verify-in-core: the model file's save and load answer the fitted state's digest (VerifyLane.roundtrip),
         # on every single-state verify lane too, as the old harness's per-lane model part
         lines.append("    lane.roundtrip = True")
+    if v.get("params"):
+        # lane fault-arms (2026-12-09): get_params reads joined to the digest (VerifyLane.param_reads, core
+        # `_params_digest`); nothing written for any other lane
+        lines.append("    lane.param_reads = [%s]" % ", ".join("String(%s)" % mojo_string(p) for p in v["params"]))
     if v.get("fit_partial"):
         # lane verify-in-core round 2: one partial_fit on the fixture (VerifyLane.fit_partial, core `_fixture_fit`)
         lines.append("    lane.fit_partial = True")
@@ -953,6 +957,9 @@ def calls_lines(calls, fixture, where, makes_count, target="lane.calls", prefix=
     # lane verify-in-core round 2 (sub-lane P): the "$name"s a later call's ref ARRAY reads: their calls keep their
     # RESULT (core VerifyCall.keep_result)
     read_back = {a["ref"] for call in calls or [] for a in call.get("arrays", []) if isinstance(a, dict) and "ref" in a}
+    # lane fault-arms (2026-12-09): a JSON dict value reads its source call's kept RESULT too
+    read_back |= {v["json_dict"] for call in calls or [] for v in call.get("values", [])
+                  if isinstance(v, dict) and "json_dict" in v}
     for k, call in enumerate(calls or []):
         var = "%s%d" % (prefix, k)
         w = "%s call %d" % (where, k)
@@ -985,8 +992,26 @@ def calls_lines(calls, fixture, where, makes_count, target="lane.calls", prefix=
             out.append("    %s.on = %d" % (var, on))
         # (lane wire5-gen, leftovers3 W-LO10: genfix2's before_make is GONE with core VerifyCall.before_make; the
         # lane's own "files" are the one mechanism)
+        json_dicts = 0
         for v in call.get("values", []):
-            if "ref" in v:
+            if "json_dict" in v:
+                # lane fault-arms (2026-12-09): a DICT from the JSON object in an earlier call's kept TEXT field, its
+                # number members as float64, the "remap" members the products of the calls they name (core
+                # VerifyCall.json_dict_keys, core/verify_run.mojo `_json_dict_values`)
+                src = v["json_dict"].lstrip("$")
+                if src not in named:
+                    raise TableError("%s: json_dict %r names no earlier call's \"as\"" % (w, v["json_dict"]))
+                out.append("    %s.json_dict_keys.append(String(%s))" % (var, mojo_string(v["key"])))
+                out.append("    %s.json_dict_calls.append(%d)" % (var, named[src]))
+                out.append("    %s.json_dict_fields.append(String(%s))" % (var, mojo_string(v["field"])))
+                for member, target in sorted((v.get("remap") or {}).items()):
+                    if target.lstrip("$") not in named:
+                        raise TableError("%s: remap %s -> %r names no earlier call's \"as\"" % (w, member, target))
+                    out.append("    %s.json_remap_of.append(%d)" % (var, json_dicts))
+                    out.append("    %s.json_remap_names.append(String(%s))" % (var, mojo_string(member)))
+                    out.append("    %s.json_remap_calls.append(%d)" % (var, named[target.lstrip("$")]))
+                json_dicts += 1
+            elif "ref" in v:
                 out += ref_to_lines(var, v["key"], v["ref"], named, makes_count, w)
             elif "refs" in v:
                 # lane verify-in-core round 2 (sub-lane P): a LIST of made states (Sequential.parallel's branches): one
@@ -1081,6 +1106,11 @@ def calls_lines(calls, fixture, where, makes_count, target="lane.calls", prefix=
 def ref_to_lines(owner, key, ref, named, makes_count, where):
     """A value that is an earlier call's output (`<owner>.ref_keys` / `ref_calls`) or a made state (a VerifyRef)."""
     name = ref.lstrip("$")
+    if ref == "lane":
+        # lane fault-arms (2026-12-09): the lane's OWN state as an ESTIMATOR value of a call (core VERIFY_REF_LANE = -1:
+        # a BatchSource lane's source handed to a make's Program.fit / save_training / Session.load_training)
+        return ["    %s.refs.append(VerifyRef(String(%s), False, _ints([-1]), List[String]()))" % (
+            owner, mojo_string(key))]
     if name.startswith("make:"):
         k = int(name.split(":", 1)[1])
         if not 0 <= k < makes_count:
