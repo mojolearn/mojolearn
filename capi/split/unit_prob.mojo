@@ -68,8 +68,6 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
-    # the front's GP finishes (once per construction); any other seam falls through to this unit's own seam answer
-    # when it has one (lane untangle-classical adds `_seam` below), else to the unknown-operation refusal
     # audit2-seams (2026-12-09): SEAM first (NaiveBayes / Discriminant admission, per public call; it was the last of
     # eight operations, after the GP finishes' answer); the others after it in their order
     if operation == SPLIT_OP_SEAM:
