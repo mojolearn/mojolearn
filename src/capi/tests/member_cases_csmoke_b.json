@@ -255,6 +255,28 @@
         "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0.0, -2.0, 10.0, 0.5, 1.0, 14.0, 1.0, -1.0, 10.0, 1.5, 2.0, 14.0, 2.0, 0.0, 10.0, 2.5, -2.0, 14.0, 3.0, 1.0, 10.0, 3.5, -1.0, 14.0, 4.0, 2.0, 10.0, 4.5, 0.0, 14.0, 5.0, -2.0, 10.0, 5.5, 1.0, 14.0]},
                    {"key": "y", "dtype": "TEXT", "shape": [12], "data": ["c", "c", "c", "c", "c", "c", "d", "d", "d", "d", "d", "d"]}]},
        {"digest": true, "on": "$other", "expect": [{"of": "digest", "differs_from": "$ab.digest"}]}
+     ]},
+
+    {"name": "p3fcst_arima_case_trend_n_before_fit",
+     "fixture": "capi/tests/smoke_p3fcst.h:212-235 p3f_arima_case: ARIMA(trend='n') before any fit: k_ 0 (no intercept); mu_ refused in the door's words (it reads k_ first); predict() is the public door's NotFittedError; forecast(steps=3) the door's own words",
+     "estimator": "ARIMA",
+     "construct": [{"param": "trend", "kind": "str", "value": "n"}],
+     "calls": [
+       {"attribute": "k_", "expect": [{"values": [0]}]},
+       {"attribute": "mu_", "refusal": {"text": "AttributeError: mojolearn ARIMA: there is no mu_ because this model has no intercept; construct with trend='c'"}},
+       {"method": "predict", "refusal": {"text": "NotFittedError: This ARIMA instance is not fitted yet. Call 'fit' with appropriate arguments before using predict."}},
+       {"method": "forecast", "values": [{"key": "steps", "kind": "int", "integer": 3}],
+        "refusal": {"text": "ValueError: mojolearn ARIMA: call fit() before forecast"}}
+     ]},
+
+    {"name": "p3fcst_theta_case_before_fit",
+     "fixture": "capi/tests/smoke_p3fcst.h:322-331 p3f_theta_case: Theta(decomposition_type='additive') before a fit: model_ is no attribute and predict(h=5) is Python's NotFittedError, both naming the caller's class",
+     "estimator": "Theta",
+     "construct": [{"param": "decomposition_type", "kind": "str", "value": "additive"}],
+     "calls": [
+       {"attribute": "model_", "refusal": {"text": "AttributeError: 'Theta' object has no attribute 'model_'"}},
+       {"method": "predict", "values": [{"key": "h", "kind": "int", "integer": 5}],
+        "refusal": {"text": "NotFittedError: This Theta instance is not fitted yet. Call 'fit' with appropriate arguments before using predict."}}
      ]}
   ]
 }
