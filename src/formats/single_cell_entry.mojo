@@ -1,15 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE FRAMEWORK FRONT-ENDS' TYPED ENTRIES (lane extras-into-core, 2026-12-09; Andrew: "The [torch] and [anndata]
-extras: these need to be put into core"): the planner (formats/anndata_plan.mojo) and the name and layout functions
+extras: these need to be put into core"): the planner (formats/single_cell_plan.mojo) and the name and layout functions
 (formats/single_cell_names.mojo) through the generic C function call (core/schema/functions/single_cell.json; route
 rows formats/function_rows_single_cell.mojo), so the AnnData / MuData front-end of every language decides nothing.
 
 TABLE mojolearn.single_cell.plan.v1 (single_cell_plan_entry_v1)
-  0 anndata_plan
-  addresses (SC_PLAN_ADDRESSES 4): 0 the plan out (UTF-8 JSON bytes), 1 function's text, 2 arguments' JSON text,
-    3 container's JSON text
-  ints (SC_PLAN_INTS 5): 0 the output's capacity, 1 .. 3 the three texts' byte lengths, 4 joint (0 / 1)
+  0 single_cell_plan
+  addresses (SC_PLAN_ADDRESSES 5): 0 the plan out (UTF-8 JSON bytes), 1 function's text, 2 arguments' JSON text,
+    3 contents' JSON text (the container's description), 4 the container's word ('anndata', 'mudata', 'sce')
+  ints (SC_PLAN_INTS 5): 0 the output's capacity, 1 .. 4 the four texts' byte lengths
   THE RESULT WORD: the plan's byte count.
 
 TABLE mojolearn.single_cell.functions.v1 (single_cell_fn_entry_v1)
@@ -34,15 +34,15 @@ from core.native_descriptor_call import native_descriptor_report
 from core.fn_entry_kit import FnArray, fn_array, fn_text, fn_given, FnResult, FnIntPtr, FN_F32, FN_F64, FN_I64, FN_U8
 from core.tensor_view import shape_text
 from core.labels_score_keys import ScoreLabelKey
-from formats.anndata_plan import anndata_plan
+from formats.single_cell_plan import single_cell_plan
 from formats.single_cell_names import (
     names_keys, name_positions, intersect_names, long_frame_into, NAMES_MISSING_TEXT, NAMES_F32, NAMES_F64,
 )
 
 comptime SC_PLAN_ABI = "mojolearn.single_cell.plan.v1"
 comptime SC_PLAN_OPERATION_COUNT = 1
-comptime SC_PLAN_OPERATIONS = "0 anndata_plan -"
-comptime SC_PLAN_ADDRESSES = 4
+comptime SC_PLAN_OPERATIONS = "0 single_cell_plan -"
+comptime SC_PLAN_ADDRESSES = 5
 comptime SC_PLAN_INTS = 5
 comptime SC_PLAN_FLOATS = 0
 
@@ -80,14 +80,15 @@ comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
 
 
 def _plan(a: FnIntPtr, q: FnIntPtr) raises -> Int:
-    """anndata_plan: the plan's JSON bytes into the output (address 0, capacity int 0); their count."""
+    """single_cell_plan: the plan's JSON bytes into the output (address 0, capacity int 0); their count."""
     var function = fn_text(a[1], q[1])
     var arguments = fn_text(a[2], q[2])
-    var container = fn_text(a[3], q[3])
-    var bytes = anndata_plan(function, arguments, container, q[4] != 0)
+    var contents = fn_text(a[3], q[3])
+    var container = fn_text(a[4], q[4])
+    var bytes = single_cell_plan(function, arguments, contents, container)
     var length = len(bytes)
     if length > q[0]:
-        raise Error("ValueError: mojolearn core: the AnnData plan has " + String(length)
+        raise Error("ValueError: mojolearn core: the single-cell plan has " + String(length)
             + " bytes, more than its output bound " + String(q[0]))
     if length > 0:
         if not a[0]:

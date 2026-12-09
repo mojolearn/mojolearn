@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """The function route rows of lane extras-into-core (2026-12-09; core/function_route.mojo THE ROUTE ROWS): two tables.
 
-  mojolearn.single_cell.plan.v1         formats/single_cell_entry.mojo: anndata_plan, the AnnData / MuData front-ends'
-                                        every decision (formats/anndata_plan.mojo)
+  mojolearn.single_cell.plan.v1         formats/single_cell_entry.mojo: single_cell_plan, every single-cell front-end's
+                                        decisions, any container (formats/single_cell_plan.mojo)
   mojolearn.single_cell.functions.v1    formats/single_cell_entry.mojo: name_positions, intersect_names, long_frame
                                         (formats/single_cell_names.mojo)
 

@@ -4,7 +4,7 @@
 # mojolearn.adapters.mudata onto the generated package). Every function of the AnnData front-end under the same name
 # with one more keyword, `mod`. It decides nothing: on a modality it is one call of the AnnData front-end and the
 # MuData object's own update methods for the slots the row writes; on the MuData object itself it is the AnnData
-# driver with `joint`, where the core's plan (adapters.single_cell.anndata_plan) applies mudata.json's refusals (a row
+# driver with `joint`, where the core's plan (adapters.single_cell.single_cell_plan) applies mudata.json's refusals (a row
 # that reads a modality's matrix, a missing joint representation or graph); `pp.intersect_obs` asks the core which
 # cells every modality holds (adapters.single_cell.intersect_names) and subsets with AnnData's own selection. The
 # refusal texts, the slots' update methods and the docstrings (assembled by the generator) are the core's table

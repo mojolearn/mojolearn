@@ -67,7 +67,7 @@ test = ["numpy>=1.26.4", "pytest", "pytest-xdist"]
 # index. (The MAX converter, mojolearn.adapters.max, needs only `pip install max` and has no extra.)
 torch = ["torch>=2.13", "onnx>=1.18", "onnxscript>=0.5"]
 # The AnnData and MuData front-ends (mojolearn.adapters.anndata / .mudata): glue over the C library (the core plans
-# every call: adapters.single_cell.anndata_plan, lane extras-into-core); the extra only installs anndata and mudata; their
+# every call: adapters.single_cell.single_cell_plan, lane extras-into-core); the extra only installs anndata and mudata; their
 # refusal names this extra (adapters/anndata.py, adapters/mudata.py). Scanpy and muon are not needed.
 anndata = ["anndata>=0.10", "mudata>=0.2"]
 # No `medimage` extra: NIfTI and DICOM are read and written by the core itself (formats/formats_*.mojo, lane

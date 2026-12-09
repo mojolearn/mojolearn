@@ -8,8 +8,14 @@
 # (1) admits the AnnData object (type, backed mode, view, copy: the table's words), (2) DESCRIBES it (the keys of its
 # slots, which obs columns are categorical, which graphs are sparse, the scalar metadata in uns) and writes the call's
 # arguments as JSON (an argument that is no JSON value travels as {"@object": i}), (3) asks the core for the PLAN
-# (adapters.single_cell.anndata_plan: every default, inherited neighbors parameter, rule, input choice, refusal, key
-# and uns reset, decided in core/formats/anndata_plan.mojo from the core's table), (4) makes the READS the plan names
+# (adapters.single_cell.single_cell_plan with the container word "anndata" / "mudata": every default, inherited
+# neighbors parameter, rule, input choice, refusal, key and uns reset, decided in core/formats/single_cell_plan.mojo,
+# ONE plan for every container, from the core's tables), (4) makes the READS the plan names
+#
+# CONTAINER ACCESS that is true only of AnnData and stays here (the R front-end does its own for a
+# SingleCellExperiment): the admission (anndata's type, backed mode and views), describing pandas columns as
+# categorical or not, reading a categorical column as its codes and categories, a backed or sparse X as AnnData holds
+# it, writing pandas Categoricals, SciPy CSR graphs, NumPy record arrays and pandas frames into the slots.
 # (a matrix, an embedding's columns, a graph or its structure, a categorical column's codes, obs columns, and names'
 # positions through the core's name_positions), (5) makes the ONE estimator or function call the plan names, and (6)
 # writes each result where the plan says, wrapped in the container AnnData stores (a CSR matrix, a categorical, a
@@ -136,7 +142,8 @@ def _uns_entry(entry):
 
 
 def _describe(adata, modalities=None):
-    """What `adata` holds, as anndata_plan reads it (its `container`): the keys of obsm, obsp (each graph's sparseness),
+    """What `adata` holds, as single_cell_plan reads it (its `contents`, under the anndata table's slot names): the
+    keys of obsm, obsp (each graph's sparseness),
     layers, the obs columns (each one's categoricalness), the var columns, uns (its dicts' scalar metadata), and a
     MuData object's modality names. Keys and flags only: no element of the data is read."""
     obs = adata.obs
@@ -167,31 +174,37 @@ def _encode(value, objects):
 
 # ---------------------------------------------------------------------------------------------------- the reads
 
+def _slot_get(adata, slot, key):
+    """The container's slot (the plan's word: X, layers, obsm, obsp, obs, var, uns), or its member `key`."""
+    held = getattr(adata, slot)
+    return held if key is None else held[key]
+
+
 def _read(adata, op, objects):
-    """One READ the plan names (core/formats/anndata_plan.mojo, THE PLAN): the container's slot, as it is."""
+    """One READ the plan names (core/formats/single_cell_plan.mojo, THE PLAN): the container's slot, as it is. The
+    slot names are the plan's (the anndata / mudata table of core/schema/adapters/single_cell_containers.json)."""
     kind = op["@read"]
-    if kind == "matrix":
-        return adata.X if op["layer"] is None else adata.layers[op["layer"]]
+    if kind in ("matrix", "embedding", "graph"):
+        return _slot_get(adata, op["slot"], op["key"])
     if kind == "rep":
-        rep = adata.X if op["key"] == "X" else adata.obsm[op["key"]]
+        rep = _slot_get(adata, op["slot"], op["key"])
         return rep if op["columns"] is None else rep[:, :op["columns"]]  # a column view, never a copy
-    if kind == "obsm":
-        return adata.obsm[op["key"]]
-    if kind == "obsp":
-        return adata.obsp[op["key"]]
     if kind == "structure":
         graph = _resolve(adata, op["graph"], objects)
         return (graph.indptr, graph.indices, graph.shape[0])  # every edge weighs 1
     if kind == "codes":
-        return adata.obs[op["key"]].cat.codes.to_numpy()
-    if kind == "obs_columns":
-        return adata.obs[list(op["keys"])].to_numpy()
+        # AnnData only: a categorical obs column's codes (pandas' own; their categories are the labels)
+        return _slot_get(adata, op["slot"], op["key"]).cat.codes.to_numpy()
+    if kind == "columns":
+        return getattr(adata, op["slot"])[list(op["keys"])].to_numpy()
     if kind == "positions":
         where = op["in"]
-        index = adata.var_names if where == "var_names" else adata.obs[where["categories"]].cat.categories
+        index = (adata.var_names if where == "features"
+                 else _slot_get(adata, where["slot"], where["categories"]).cat.categories)
         mask = None
         if op["mask"] is not None:
-            mask = adata.var[op["mask"]].to_numpy(dtype=bool).view(_np.uint8)  # the same bytes as 0 / 1
+            # the same bytes as 0 / 1
+            mask = _slot_get(adata, op["mask"]["slot"], op["mask"]["key"]).to_numpy(dtype=bool).view(_np.uint8)
         names = op["names"]
         positions = _core("name_positions")(index.astype(str).tolist(),
                                             names=None if names is None else [str(n) for n in names],  # as texts
@@ -319,16 +332,16 @@ def _write(adata, output, item):
     if item is None:
         return
     slot = output["slot"]
-    if slot == "X":
-        adata.X = item
+    if output["key"] is None:
+        setattr(adata, slot, item)  # the slot itself (X)
         return
-    if slot != "uns":
+    path = output.get("path")
+    if path is None:
         getattr(adata, slot)[output["key"]] = item
         return
-    path = output["path"]
+    node = getattr(adata, slot)  # the metadata role's slot (uns): a nested path
     if output["reset"]:
-        adata.uns[path[0]] = {}
-    node = adata.uns
+        node[path[0]] = {}
     for part in path[:-1]:  # over the path's parts
         node = node[part]
     node[path[-1]] = item
@@ -357,8 +370,9 @@ def _run(row, args, adata=None, joint=False):
     objects = []
     arguments = {name: _encode(value, objects) for name, value in args.items()  # over the call's arguments
                  if name not in ("adata", "mdata")}
-    container = _describe(adata, list(adata.mod) if joint else None)
-    plan = _core("anndata_plan")(row["name"], _json.dumps(arguments), _json.dumps(container), joint=joint)
+    contents = _describe(adata, list(adata.mod) if joint else None)
+    plan = _core("single_cell_plan")(row["name"], _json.dumps(arguments), _json.dumps(contents),
+                                     container="mudata" if joint else "anndata")
     if isinstance(plan, (str, bytes, bytearray)):
         plan = _json.loads(plan)
     # the reads in the old driver's order: the rules' (keywords), then the method keywords' (gr.spatial_autocorr's
