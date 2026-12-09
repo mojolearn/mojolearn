@@ -482,6 +482,76 @@ def member_result_list_by(mut result: List[ResultArray], at: Int, sizes: List[In
     nesting.as_list(name, len(sizes))
 
 
+def member_result_list_into(whole: ResultArray, sizes: List[Int], dsts: List[MemberMatrix]) raises:
+    """THE LIST FORM INTO THE CALLER'S DSTS (lane thin2-core, 2026-12-09; the dst form of the RESULT list above): the
+    answer `whole` (rows x sum(sizes), as the member wrote it once) cut BY COLUMNS straight into dst j, rows x sizes[j]
+    in the answer's dtype in host memory (a one-column part may be a vector of rows). A dst count, shape, dtype or home
+    that differs is refused in words, so nothing is written. One copy of the answer (the RESULT list's cost, no RESULT
+    kept), across the host's cores by row chunks: a memcpy per row per output."""
+    var t = len(sizes)
+    if len(dsts) != t:
+        raise Error("ValueError: mojolearn core C API: this fit has " + String(t) + " outputs: give " + String(t)
+            + " dsts (one per output), got " + String(len(dsts)))
+    var rows = whole.rows
+    var cols = whole.cols if whole.cols > 0 else 1
+    var total = 0
+    for j in range(t):  # small-loop(the fit's outputs)
+        total += sizes[j]
+    if total != cols:
+        raise Error("RuntimeError: mojolearn: the per-output counts cover " + String(total) + " of the answer's "
+            + String(cols) + " columns")
+    var addresses = List[Int](capacity=t)
+    var offsets = List[Int](capacity=t)
+    var widths = List[Int](capacity=t)
+    var start = 0
+    for j in range(t):  # small-loop(the fit's outputs: one check of each dst)
+        ref d = dsts[j]
+        var d_cols = d.cols if d.cols > 0 else 1
+        if d.home != MEMBER_HOME_HOST or d.data == 0 or d.rows != rows or d_cols != sizes[j] or (
+                d.dtype & 255) != whole.dtype:
+            raise Error("ValueError: mojolearn core C API: dst " + String(j) + " holds output " + String(j)
+                + ": a host array of " + String(rows) + " x " + String(sizes[j]) + " in dtype " + String(whole.dtype)
+                + " (mojolearn_member_list_counts gives the counts), got " + String(d.rows) + " x " + String(d.cols)
+                + " in dtype " + String(d.dtype & 255))
+        addresses.append(d.data)
+        offsets.append(start)
+        widths.append(sizes[j])
+        start += sizes[j]
+    if rows <= 0:
+        return
+    var item = whole.byte_count() // max(whole.count(), 1)
+    var src = Int(whole.data.unsafe_ptr())
+    var at_addresses = Int(addresses.unsafe_ptr())
+    var at_offsets = Int(offsets.unsafe_ptr())
+    var at_widths = Int(widths.unsafe_ptr())
+    var tasks = max(host_predict_task_count_work(rows, rows * cols * item), 1)
+    var chunk = host_predict_chunk(rows, tasks)
+
+    def _rows(task: Int) {imm src, imm at_addresses, imm at_offsets, imm at_widths, imm t, imm rows, imm cols,
+                          imm item, imm chunk}:
+        var dst_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at_addresses)
+        var off_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at_offsets)
+        var width_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at_widths)
+        for r in range(task * chunk, min(rows, task * chunk + chunk)):  # native data loop (this task's rows)
+            for j in range(t):  # small-loop(the fit's outputs)
+                var k = width_at[j]
+                if k > 0:
+                    unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst_at[j]
+                                      + r * k * item),
+                                  src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src
+                                      + (r * cols + off_at[j]) * item),
+                                  count=k * item)
+
+    if tasks <= 1:
+        _rows(0)
+    else:
+        host_parallelize(_rows, tasks)
+    _ = len(addresses)  # read through their addresses by the tasks
+    _ = len(offsets)
+    _ = len(widths)
+    _ = len(whole.data)
+
+
 # ---- THE PAIRS FORM (lane thin2-core, 2026-12-09; a window method's "pairs": LeavePOut.split_window, the window of an
 # "iterated" split; was every adapter's cut by the ends: python_capi `_folds_of`, the C++ / Rust / Go `Windows`, the
 # R / Julia / MATLAB iterators undone because they yielded the four flat vectors)

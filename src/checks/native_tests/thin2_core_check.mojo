@@ -7,14 +7,17 @@ on the host column through the core bodies the C library calls:
   LeavePOut.split_window): the four flat fields (train, train_ends, test, test_ends) answered as the list of
   (train, test) pairs "<j>.0" / "<j>.1" with "@nesting" (each "<j>" a TUPLE of 2, the root a LIST), in split order, the
   RESULT's form FIELDS and nested; ends that pass their field are refused.
+  THE LIST FORM IN PLACE (core/member_result.mojo `member_result_list_into`; capi mojolearn_member_list_counts and
+  mojolearn_member_call_named with one dst per output): a several-output answer's columns cut straight into the
+  caller's dsts, a dst of the wrong shape refused before anything is written.
 
 Cost: no state, no fit: values built in memory. The tests are independent units, run by TestSuite (each its own case).
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
-from core.member_abi import MEMBER_I64
+from core.member_abi import MEMBER_I64, MemberMatrix
 from core.result_store import ResultArray, FunctionResult, RESULT_ANSWER_FIELDS, RESULT_FORM_LIST, RESULT_FORM_TUPLE
-from core.member_result import member_result_pairs
+from core.member_result import member_result_pairs, member_result_list_into
 
 
 def _ints(name: String, values: List[Int]) -> ResultArray:
@@ -98,6 +101,53 @@ def test_pairs_form_refuses_ends_past_the_field() raises:
     except error:
         refused = String(error).find("past its 2 rows") >= 0
     require(refused, "ends past the field were not refused in words")
+
+
+def test_list_form_into_dsts_writes_each_output_in_place() raises:
+    # a two-output fit's answer, 3 rows x (2 + 3) columns: row r, column c holds 10 r + c
+    var answer = List[Int]()
+    for r in range(3):  # small-loop(the test's rows)
+        for c in range(5):  # small-loop(the test's columns)
+            answer.append(10 * r + c)
+    var whole = _ints(String("proba"), answer)
+    whole.rank = 2
+    whole.rows = 3
+    whole.cols = 5
+    var first = List[Int64](length=6, fill=Int64(-1))
+    var second = List[Int64](length=9, fill=Int64(-1))
+    var dsts = List[MemberMatrix]()
+    dsts.append(MemberMatrix(Int(first.unsafe_ptr()), 3, 2, MEMBER_I64))
+    dsts.append(MemberMatrix(Int(second.unsafe_ptr()), 3, 3, MEMBER_I64))
+    var sizes: List[Int] = [2, 3]
+    member_result_list_into(whole, sizes, dsts)
+    require(Int(first[0]) == 0 and Int(first[1]) == 1 and Int(first[4]) == 20 and Int(first[5]) == 21,
+            "output 0's dst is not the answer's first two columns")
+    require(Int(second[0]) == 2 and Int(second[2]) == 4 and Int(second[3]) == 12 and Int(second[8]) == 24,
+            "output 1's dst is not the answer's last three columns")
+    _ = len(first)  # written through the dsts above
+    _ = len(second)
+
+
+def test_list_form_into_dsts_refuses_a_wrong_dst() raises:
+    var answer: List[Int] = [0, 1, 2, 3]
+    var whole = _ints(String("proba"), answer)
+    whole.rank = 2
+    whole.rows = 2
+    whole.cols = 2
+    var first = List[Int64](length=2, fill=Int64(-1))
+    var second = List[Int64](length=4, fill=Int64(-1))
+    var dsts = List[MemberMatrix]()
+    dsts.append(MemberMatrix(Int(first.unsafe_ptr()), 2, 1, MEMBER_I64))
+    dsts.append(MemberMatrix(Int(second.unsafe_ptr()), 2, 2, MEMBER_I64))  # the answer's second output is 2 x 1
+    var sizes: List[Int] = [1, 1]
+    var refused = False
+    try:
+        member_result_list_into(whole, sizes, dsts)
+    except error:
+        refused = String(error).find("dst 1 holds output 1") >= 0
+    require(refused and Int(first[0]) == -1, "a dst of the wrong shape was not refused before any write")
+    _ = len(first)
+    _ = len(second)
 
 
 def main() raises:

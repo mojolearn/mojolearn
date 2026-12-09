@@ -181,6 +181,7 @@
  *                                       (dsts[k] NULL: output k not written); dst_shapes NULL only when every output
  *                                       has rank 0; result may be NULL (nothing kept)
  *   mojolearn_member_outputs            out_cols may NOT be NULL; out_rows, out_dtype may be NULL
+ *   mojolearn_member_list_counts        t may NOT be NULL; counts NULL only with cap 0 (asks *t)
  *   mojolearn_member_export             rows, cols, dtype may NOT be NULL; dst NULL sizes; name, count may be NULL
  *   mojolearn_member_import             src NULL only with rows 0
  *   mojolearn_member_labels_restore     labels may NOT be NULL
@@ -1437,14 +1438,22 @@ int64_t mojolearn_member_outputs(int64_t family, int64_t state, int64_t op, int6
  * MOJOLEARN_CALL_FORM_LIST (rows, cols: the whole answer's, for information only). Call mojolearn_member_call_named with
  * n_dst 0 and result != NULL: the RESULT holds the fields "<output>.0" .. "<output>.<t-1>" (output j's rows x k_j, k_j
  * the j-th count) and "@nesting" lists "<output>" as a LIST of t (mojolearn_result_form: FIELDS, nested). A dst call
- * (mojolearn_member_call, or _call_named with a dst) of such a fit is refused in the core's words ("ValueError:
- * <class>.<method>: this fit has several outputs, so the answer is one array per output: ..."). A fit of one output
- * answers MOJOLEARN_CALL_FORM_DST (or _RESULT) as before, and a RESULT call of it the one field "<output>"
+ * (mojolearn_member_call, or _call_named with a dst count other than t) of such a fit is refused in the core's words
+ * ("ValueError: <class>.<method>: this fit has t outputs, so the answer is one array per output: ..."). A fit of one
+ * output answers MOJOLEARN_CALL_FORM_DST (or _RESULT) as before, and a RESULT call of it the one field "<output>"
  * (MOJOLEARN_RESULT_FORM_VALUE). Counts that do not cover the answer are refused in words. No adapter reads the
- * counts attribute or cuts an answer. */
+ * counts attribute or cuts an answer.
+ * THE LIST FORM IN PLACE (lane thin2-core, the two-call protocol of a plain call): mojolearn_member_list_counts asks
+ * the fit's output count *t (0: one output, or no list-form method: the plain call) and each output's columns
+ * counts[j] (j < min(*t, cap); counts NULL with cap 0 asks *t only); then mojolearn_member_call_named with n_dst == t
+ * (up to 64) and dst j a host array of rows x counts[j] (rank 2, or rank 1 for one column) in the method's output dtype
+ * (mojolearn_member_output_form's form[2]): the core writes output j into dst j, one copy of the answer, no RESULT. A
+ * dst of another shape, dtype or home is refused in words before anything is written. */
 #define MOJOLEARN_CALL_FORM_LIST 2
 int64_t mojolearn_member_output_form(int64_t family, int64_t state, int64_t op, int64_t flags, int64_t rows,
                                      int64_t features, int64_t targets, int64_t y_dtype, int64_t *form);
+int64_t mojolearn_member_list_counts(int64_t family, int64_t state, int64_t op, int64_t flags, int64_t *counts,
+                                     int64_t cap, int64_t *t);
 
 /* A fitted block (MOJOLEARN_BLOCK_*, e.g. KMeans centers MOJOLEARN_BLOCK_FAMILY, linear coefficients
  * MOJOLEARN_BLOCK_COEF): *rows, *cols, *dtype receive its shape; with dst != NULL the block is COPIED

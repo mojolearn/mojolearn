@@ -127,6 +127,9 @@ from core.member_host_params import (
 )
 from core.member_host_door import member_host_call_result, member_host_cast, MEMBER_LAYOUT_COLUMN_MAJOR
 from core.member_host_door import member_host_list_refuse  # lane adapters-thin (row 1, THE LIST FORM)
+from core.member_host_door import (  # lane thin2-core (item 3): the list form into the caller's dsts
+    member_host_list_dst_sizes, member_host_call_list_dsts, member_host_list_attribute, member_host_list_sizes,
+)
 from core.member_host_door import MEMBER_LAYOUT_DEVICE  # lane forms-c: a caller's device array (a Program's run)
 from core.member_host_door import member_host_fit_sparse_result  # lane sparse2 W1 (lane integ2)
 from core.archive_member_entry import archive_class_format
@@ -1580,7 +1583,8 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
     # an admit method takes up to 64 outputs (each of rank 0 .. 8); every other method 0, 1 or 2 (checked below, once
     # the state's methods are known)
     if n_dst < 0 or n_dst > 64:
-        return _arguments("mojolearn_member_call_named: n_dst is 0 .. 2 (0 .. 64 for an admit method), got "
+        return _arguments("mojolearn_member_call_named: n_dst is 0 .. 2 (0 .. 64 for an admit method or a list-form "
+            + "fit's outputs), got "
             + String(n_dst))
     if n_dst > 0 and (dsts == 0 or dst_ranks == 0 or dst_dtypes == 0):
         return _arguments("mojolearn_member_call_named: dsts, dst_ranks and dst_dtypes must hold n_dst = "
@@ -1637,7 +1641,9 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         var admit = (entry[].record.admit_all or len(entry[].record.admit_ops) > 0) and entry[].record.admits(
             op, method_query)
         var makes_state = len(entry[].record.state_ops) > 0 and entry[].record.makes_state(op, method_query)
-        if not admit and n_dst > 2:
+        if not admit and n_dst > 2 and member_host_list_attribute(entry[].record, op, method_query) < 0:
+            # (lane thin2-core: a list-form method takes one dst per output of a several-output fit: checked against
+            # the fit's counts in the call below. One compare for every other operation, only when n_dst > 2)
             return _arguments("mojolearn_member_call_named: n_dst is 0, 1 (the call's output) or 2 (and its second "
                 + "output), got " + String(n_dst))
         var first = MemberMatrix()
@@ -1908,10 +1914,21 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             if query > 0:
                 call.flags = MEMBER_FAMILY_QUERY
                 call.block = query - 1
+            var list_sizes = List[Int]()
             if n_dst > 0:
-                # lane adapters-thin (row 1): a dst call of a list-form fit refused in the core's words
-                member_host_list_refuse(plan, entry[].record, entry[].state, op, query - 1 if query > 0 else -1)
-            member_host_call(plan, entry[].record, op, call, named.keys, named.values, second, kept, x_inout)
+                # lane thin2-core (item 3): a dst call of a list-form fit of SEVERAL outputs with one dst per output is
+                # the list form written in place (any other count refused in the core's words); a one-output fit, and
+                # every other method, the plain call. One compare for every other operation
+                list_sizes = member_host_list_dst_sizes(plan, entry[].record, entry[].state, op,
+                                                        query - 1 if query > 0 else -1, n_dst)
+            if len(list_sizes) > 0:
+                var list_dsts = List[MemberMatrix](capacity=n_dst)
+                for k in range(n_dst):  # small-loop(the fit's outputs: one dst each)
+                    list_dsts.append(_member_dst(k, dsts, dst_ranks, dst_shapes, dst_dtypes))
+                member_host_call_list_dsts(plan, entry[].record, op, call, named.keys, named.values, list_sizes,
+                                           list_dsts)
+            else:
+                member_host_call(plan, entry[].record, op, call, named.keys, named.values, second, kept, x_inout)
         _ = len(block.ptrs)  # the block's own words (a cast, a reordered list) are read through call's words
         _ = len(block.held)
         _ = len(strided.x)  # interface version 14: the strided copies and the reordered X, read through call's views
@@ -2031,6 +2048,39 @@ def mojolearn_member_output_form(family: Int, state: Int, op: Int, flags: Int, r
         # answer list, no copy
         member_present_output_into(entry[].plan, entry[].record, entry[].state, op, (fields & CAPI_QUERY_MASK) - 1,
                                    fit_ask, steps, rows, features, targets, y_dtype, form)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+@export
+def mojolearn_member_list_counts(family: Int, state: Int, op: Int, flags: Int, counts: Int, cap: Int,
+                                 t: Int) abi("C") -> Int:
+    """THE LIST FORM'S COUNTS (lane thin2-core, item 3; the sizing half of the list form written in place): for the
+    method of `op` / `flags` (its query + 1) on the fitted `state`, *t the fit's output count when it has SEVERAL
+    outputs and the method answers one array per output (mojolearn_member_output_form's MOJOLEARN_CALL_FORM_LIST), else
+    0 (one output, or no list-form method: the plain call); counts[j] (j < min(*t, cap)) output j's column count. The
+    caller then gives mojolearn_member_call_named *t dsts, dst j rows x counts[j] in the method's dtype. counts NULL
+    with cap 0 asks *t only. One attribute read (a view of the state's words), once per sizing call."""
+    if t == 0:
+        return _arguments("mojolearn_member_list_counts: t is NULL")
+    if cap < 0 or (cap > 0 and counts == 0):
+        return _arguments("mojolearn_member_list_counts: counts must hold cap = " + String(cap) + " int64 words")
+    if state == 0:
+        return _arguments("mojolearn_member_list_counts: state is 0 (ask a state made by name)")
+    if flags < 0:
+        return _arguments("mojolearn_member_list_counts: flags is a method's query + 1, got " + String(flags))
+    try:
+        var entry = _entry(family, state)
+        var query = (flags & ~CAPI_CALL_NOTICES) & CAPI_QUERY_MASK
+        var attribute = member_host_list_attribute(entry[].record, op, query - 1 if query > 0 else -1)
+        var sizes = List[Int]()
+        if attribute >= 0:
+            sizes = member_host_list_sizes(entry[].plan, entry[].record, entry[].state, attribute)
+        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=t)[] = Int64(len(sizes))
+        var out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=counts)
+        for j in range(min(len(sizes), cap)):  # small-loop(the fit's outputs)
+            out[j] = Int64(sizes[j])
         return CAPI_OK
     except error:
         return _refused(String(error))

@@ -117,6 +117,7 @@ from core.member_result import member_result_shaped_by  # lane runtime-decisions
 from core.member_result import member_result_negative  # lane runtime-decisions (an output's "none_negative")
 from core.member_result import member_result_list_by, member_result_list_sizes  # audit runtime-decisions ("list_by")
 from core.member_result import member_result_pairs  # lane thin2-core: THE PAIRS FORM (a window method's "pairs")
+from core.member_result import member_result_list_into  # lane thin2-core: the list form into the caller's dsts
 from core.result_store import ResultNesting  # audit runtime-decisions: the list form's "@nesting" fields
 from core.member_present import member_present_text_coded  # lane core-labels-out (NOT_IN_CORE rows 5-6)
 from core.member_present import member_present_keeps_label_dtype  # lane doors-data D1
@@ -2702,22 +2703,47 @@ def member_host_list_sizes(plan: MemberPlan, record: MemberSchemaRecord, state: 
     return out^
 
 
-def member_host_list_refuse(plan: MemberPlan, record: MemberSchemaRecord, state: Int, operation: Int,
-                            query: Int) raises:
-    """A DST call of a list-form method on a fit of SEVERAL outputs (lane adapters-thin, row 1; was every typed
-    adapter's refusal, plan.py SPLIT_REFUSAL_TEXT): refused in the core's words; the list form is a RESULT call
-    (mojolearn_member_output_form answers MOJOLEARN_CALL_FORM_LIST). One compare for every other operation; one
-    attribute read for such a method."""
+def member_host_list_dst_sizes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, operation: Int,
+                               query: Int, n_dst: Int) raises -> List[Int]:
+    """A DST call of a list-form method (lane thin2-core, item 3; was lane adapters-thin's refusal of every dst call of
+    a several-output fit): the fit's per-output counts when it has SEVERAL outputs and the caller gives ONE DST PER
+    OUTPUT (the list form written in place: `member_host_call_list_dsts`); empty for a fit of one output (the plain
+    call) and for every other method. Any other dst count of a several-output fit is refused in the core's words. One
+    compare for every other operation; one attribute read for such a method."""
     var attribute = member_host_list_attribute(record, operation, query)
     if attribute < 0:
-        return
-    if len(member_host_list_sizes(plan, record, state, attribute)) == 0:
-        return
+        return List[Int]()
+    var sizes = member_host_list_sizes(plan, record, state, attribute)
+    if len(sizes) == 0 or len(sizes) == n_dst:
+        return sizes^
     ref e = schema_estimator_ref(record.index)[]
     var m = _call_method(e, operation, query)
     var name = e.methods[m].name.copy() if m >= 0 else String("predict_proba")
-    raise Error("ValueError: " + e.name + "." + name + ": this fit has several outputs, so the answer is one array per "
-        + "output: ask its form (MOJOLEARN_CALL_FORM_LIST) and read the list from the RESULT")
+    raise Error("ValueError: " + e.name + "." + name + ": this fit has " + String(len(sizes)) + " outputs, so the "
+        + "answer is one array per output: give " + String(len(sizes)) + " dsts (their columns: "
+        + "mojolearn_member_list_counts), or ask its form (MOJOLEARN_CALL_FORM_LIST) and read the list from the RESULT")
+
+
+def member_host_list_refuse(plan: MemberPlan, record: MemberSchemaRecord, state: Int, operation: Int,
+                            query: Int) raises:
+    """A ONE-DST call of a list-form method (mojolearn_member_call; src/mojo_api's typed one-array method): refused in
+    the core's words when the fit has several outputs (`member_host_list_dst_sizes` with one dst). One compare for
+    every other operation."""
+    _ = member_host_list_dst_sizes(plan, record, state, operation, query, 1)
+
+
+def member_host_call_list_dsts(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall,
+                               keys: List[String], values: List[SchemaValue], sizes: List[Int],
+                               dsts: List[MemberMatrix]) raises:
+    """THE LIST FORM INTO THE CALLER'S DSTS (lane thin2-core, item 3): the call runs as the RESULT call does (the member
+    writes the whole answer once into a core buffer, `member_host_call_result` with no cut), then output j's columns
+    go straight into dst j (core/member_result.mojo `member_result_list_into`): one copy, no RESULT kept. Once per
+    such call."""
+    var kept = List[ResultArray]()
+    member_host_call_result(plan, record, operation, call, keys, values, kept, False)
+    if len(kept) == 0:
+        raise Error("RuntimeError: mojolearn core: the list-form call answered no output")
+    member_result_list_into(kept[0], sizes, dsts)
 
 
 def _unsized(estimator: String, method: String) -> String:
@@ -2727,7 +2753,8 @@ def _unsized(estimator: String, method: String) -> String:
 
 
 def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall,
-                            keys: List[String], values: List[SchemaValue], mut kept: List[ResultArray]) raises:
+                            keys: List[String], values: List[SchemaValue], mut kept: List[ResultArray],
+                            list_cut: Bool = True) raises:
     """A call whose outputs the CORE sizes and keeps (decision (m); audit-a3-rust SN4, audit-a3-go SN2, audit-a3-julia SN3:
     the C library's mojolearn_member_call_named with n_dst 0 and result != NULL): every output of a rows method
     (several outputs: kneighbors' distances and indices, PLS transform with y, GaussianMixture.sample, predict with
@@ -2940,7 +2967,8 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
             kept.append(ResultArray(name1^, second_dtype, 1, rows, 0, second_bytes^))
         else:
             kept.append(ResultArray(name1^, second_dtype, 2, rows, second_cols, second_bytes^))
-    if method.list_attribute >= 0:
+    if method.list_attribute >= 0 and list_cut:
+        # (lane thin2-core: `list_cut` False: the dst form, `member_host_call_list_dsts`, cuts into the caller's dsts)
         # lane adapters-thin (row 1, MOJOLEARN_CALL_FORM_LIST): a fit of SEVERAL outputs answers one array per output,
         # cut here by columns by the fitted counts (core/member_result.mojo THE LIST-OF-ARRAYS RESULT FORM: fields
         # "<output>.<j>", "@nesting" a LIST of t; counts that do not cover the answer refused in words); a fit of one
