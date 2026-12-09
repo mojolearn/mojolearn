@@ -532,7 +532,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 1136416063521475032
+const schemaHash int64 = 479716518572060693
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -18129,13 +18129,29 @@ func (e *RandomForestClassifier) Predict(x Array, opts ...CallOption) (Array, er
 
 var randomForestClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `PredictProbaOutputs`, which answers one array per output.
 func (e *RandomForestClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(randomForestClassifierPredictProbaMethod, x, nil, opts)
 	if err != nil {
 		return nil, err
 	}
+	if err := e.base().splitRefuse("n_classes_per_output_", "ValueError: RandomForestClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call PredictProbaOutputs"); err != nil {
+		return nil, err
+	}
 	return out.(*Matrix[float32]), nil
+}
+
+// PredictProbaOutputs returns the Python method predict_proba's output on X as one Matrix per output of the fit. One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer.
+func (e *RandomForestClassifier) PredictProbaOutputs(x Array, opts ...CallOption) ([]*Matrix[float32], error) {
+	out, err := e.base().call(randomForestClassifierPredictProbaMethod, x, nil, opts)
+	if err != nil {
+		return nil, err
+	}
+	ks, err := e.base().splitCounts("n_classes_per_output_")
+	if err != nil {
+		return nil, err
+	}
+	return splitColumns(out.(*Matrix[float32]), ks, "n_classes_per_output_")
 }
 
 var randomForestClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
@@ -18224,14 +18240,19 @@ func (e *RandomForestClassifier) FeatureImportances() ([]float32, error) {
 	return attributeVector[float32](e.base(), "feature_importances_")
 }
 
-// NClasses returns the fitted attribute n_classes_: Number of classes.
-func (e *RandomForestClassifier) NClasses() (int64, error) {
-	return attributeScalar[int64](e.base(), "n_classes_")
+// NClasses returns the fitted attribute n_classes_: Number of classes (a list, one count per output, for a fit on a 2-D `y`).
+func (e *RandomForestClassifier) NClasses() ([]int64, error) {
+	return attributeVector[int64](e.base(), "n_classes_")
 }
 
 // Classes returns the fitted attribute classes_: Class labels in sorted order (numbers by value, strings by code point). Its dtype is the labels' the fit took (Labels for a fit on text).
 func (e *RandomForestClassifier) Classes() (Array, error) {
 	return e.base().Attribute("classes_")
+}
+
+// NClassesPerOutput returns the fitted attribute n_classes_per_output_: The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`).
+func (e *RandomForestClassifier) NClassesPerOutput() ([]int64, error) {
+	return attributeVector[int64](e.base(), "n_classes_per_output_")
 }
 
 // OobScore returns the fitted attribute oob_score_: Out-of-bag score; present when `oob_score=True`.
@@ -18244,7 +18265,7 @@ func (e *RandomForestClassifier) OobDecisionFunction() (*Matrix[float64], error)
 	return attributeAs[float64](e.base(), "oob_decision_function_")
 }
 
-var randomForestClassifierInfo = &estimatorInfo{name: "RandomForestClassifier", fit: randomForestClassifierFitMethod, methods: []*methodInfo{randomForestClassifierFitMethod, randomForestClassifierPredictMethod, randomForestClassifierPredictProbaMethod, randomForestClassifierScoreMethod, randomForestClassifierApplyMethod, randomForestClassifierStagedPredictMethod, randomForestClassifierPredictWithLeavesMethod}, attributes: []string{"_offsets", "_colid", "_quesval", "_left_child", "_leaves", "fit_loop_", "inference_engine_", "n_features_in_", "feature_importances_", "n_classes_", "classes_", "oob_score_", "oob_decision_function_"}}
+var randomForestClassifierInfo = &estimatorInfo{name: "RandomForestClassifier", fit: randomForestClassifierFitMethod, methods: []*methodInfo{randomForestClassifierFitMethod, randomForestClassifierPredictMethod, randomForestClassifierPredictProbaMethod, randomForestClassifierScoreMethod, randomForestClassifierApplyMethod, randomForestClassifierStagedPredictMethod, randomForestClassifierPredictWithLeavesMethod}, attributes: []string{"_offsets", "_colid", "_quesval", "_left_child", "_leaves", "fit_loop_", "inference_engine_", "n_features_in_", "feature_importances_", "n_classes_", "classes_", "n_classes_per_output_", "oob_score_", "oob_decision_function_"}}
 
 // RandomForestRegressor is Random forest regressor with cuML's defaults.
 //
@@ -77068,13 +77089,29 @@ func (e *DecisionTreeClassifier) Predict(x Array, opts ...CallOption) (Array, er
 
 var decisionTreeClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `PredictProbaOutputs`, which answers one array per output.
 func (e *DecisionTreeClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float32], error) {
 	out, err := e.base().call(decisionTreeClassifierPredictProbaMethod, x, nil, opts)
 	if err != nil {
 		return nil, err
 	}
+	if err := e.base().splitRefuse("n_classes_per_output_", "ValueError: DecisionTreeClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call PredictProbaOutputs"); err != nil {
+		return nil, err
+	}
 	return out.(*Matrix[float32]), nil
+}
+
+// PredictProbaOutputs returns the Python method predict_proba's output on X as one Matrix per output of the fit. One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer.
+func (e *DecisionTreeClassifier) PredictProbaOutputs(x Array, opts ...CallOption) ([]*Matrix[float32], error) {
+	out, err := e.base().call(decisionTreeClassifierPredictProbaMethod, x, nil, opts)
+	if err != nil {
+		return nil, err
+	}
+	ks, err := e.base().splitCounts("n_classes_per_output_")
+	if err != nil {
+		return nil, err
+	}
+	return splitColumns(out.(*Matrix[float32]), ks, "n_classes_per_output_")
 }
 
 var decisionTreeClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
@@ -77153,14 +77190,19 @@ func (e *DecisionTreeClassifier) NFeaturesIn() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_features_in_")
 }
 
-// NClasses returns the fitted attribute n_classes_: Number of classes.
-func (e *DecisionTreeClassifier) NClasses() (int64, error) {
-	return attributeScalar[int64](e.base(), "n_classes_")
+// NClasses returns the fitted attribute n_classes_: Number of classes (a list, one count per output, for a fit on a 2-D `y`).
+func (e *DecisionTreeClassifier) NClasses() ([]int64, error) {
+	return attributeVector[int64](e.base(), "n_classes_")
 }
 
 // Classes returns the fitted attribute classes_: Class labels seen in `fit`. Its dtype is the labels' the fit took (Labels for a fit on text).
 func (e *DecisionTreeClassifier) Classes() (Array, error) {
 	return e.base().Attribute("classes_")
+}
+
+// NClassesPerOutput returns the fitted attribute n_classes_per_output_: The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`).
+func (e *DecisionTreeClassifier) NClassesPerOutput() ([]int64, error) {
+	return attributeVector[int64](e.base(), "n_classes_per_output_")
 }
 
 // FitLoop returns the fitted attribute fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took. Python's tuple, its items int / float (int64 / float64).
@@ -77183,7 +77225,7 @@ func (e *DecisionTreeClassifier) OobDecisionFunction() (*Matrix[float64], error)
 	return attributeAs[float64](e.base(), "oob_decision_function_")
 }
 
-var decisionTreeClassifierInfo = &estimatorInfo{name: "DecisionTreeClassifier", fit: decisionTreeClassifierFitMethod, methods: []*methodInfo{decisionTreeClassifierFitMethod, decisionTreeClassifierPredictMethod, decisionTreeClassifierPredictProbaMethod, decisionTreeClassifierScoreMethod, decisionTreeClassifierApplyMethod, decisionTreeClassifierStagedPredictMethod, decisionTreeClassifierPredictWithLeavesMethod}, attributes: []string{"_offsets", "_colid", "_quesval", "_left_child", "_leaves", "n_features_in_", "n_classes_", "classes_", "fit_loop_", "inference_engine_", "feature_importances_", "oob_score_", "oob_decision_function_"}}
+var decisionTreeClassifierInfo = &estimatorInfo{name: "DecisionTreeClassifier", fit: decisionTreeClassifierFitMethod, methods: []*methodInfo{decisionTreeClassifierFitMethod, decisionTreeClassifierPredictMethod, decisionTreeClassifierPredictProbaMethod, decisionTreeClassifierScoreMethod, decisionTreeClassifierApplyMethod, decisionTreeClassifierStagedPredictMethod, decisionTreeClassifierPredictWithLeavesMethod}, attributes: []string{"_offsets", "_colid", "_quesval", "_left_child", "_leaves", "n_features_in_", "n_classes_", "classes_", "n_classes_per_output_", "fit_loop_", "inference_engine_", "feature_importances_", "oob_score_", "oob_decision_function_"}}
 
 // DecisionTreeRegressor is A single regression tree (CART).
 //

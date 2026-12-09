@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 15,
-  "schema_hash": 1136416063521475032,
+  "schema_hash": 479716518572060693,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -30273,7 +30273,8 @@
           },
           "positional": [
             "X"
-          ]
+          ],
+          "split_by_attribute": "n_classes_per_output_"
         },
         {
           "name": "score",
@@ -30495,10 +30496,10 @@
         },
         {
           "name": "n_classes_",
-          "shape": "scalar",
-          "rank": 0,
+          "shape": "[o]",
+          "rank": 1,
           "dtype": "I64",
-          "doc": "Number of classes."
+          "doc": "Number of classes (a list, one count per output, for a fit on a 2-D `y`)."
         },
         {
           "name": "classes_",
@@ -30506,6 +30507,13 @@
           "rank": 1,
           "dtype": "labels",
           "doc": "Class labels in sorted order (numbers by value, strings by code point)."
+        },
+        {
+          "name": "n_classes_per_output_",
+          "shape": "[o]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`)."
         },
         {
           "name": "oob_score_",
@@ -154931,7 +154939,8 @@
           },
           "positional": [
             "X"
-          ]
+          ],
+          "split_by_attribute": "n_classes_per_output_"
         },
         {
           "name": "score",
@@ -155155,10 +155164,10 @@
         },
         {
           "name": "n_classes_",
-          "shape": "scalar",
-          "rank": 0,
+          "shape": "[o]",
+          "rank": 1,
           "dtype": "I64",
-          "doc": "Number of classes."
+          "doc": "Number of classes (a list, one count per output, for a fit on a 2-D `y`)."
         },
         {
           "name": "classes_",
@@ -155166,6 +155175,13 @@
           "rank": 1,
           "dtype": "labels",
           "doc": "Class labels seen in `fit`."
+        },
+        {
+          "name": "n_classes_per_output_",
+          "shape": "[o]",
+          "rank": 1,
+          "dtype": "I64",
+          "doc": "The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`)."
         },
         {
           "name": "fit_loop_",

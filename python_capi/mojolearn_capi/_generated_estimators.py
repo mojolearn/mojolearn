@@ -12976,10 +12976,12 @@ class RandomForestClassifier(_Estimator):
         Number of features seen in `fit`.
     feature_importances_ : array of shape [d]
         Impurity importances, float32; present when `fit` was called with `feature_importances=True`.
-    n_classes_ : scalar
-        Number of classes.
+    n_classes_ : array of shape [o]
+        Number of classes (a list, one count per output, for a fit on a 2-D `y`).
     classes_ : array of shape [c]
         Class labels in sorted order (numbers by value, strings by code point).
+    n_classes_per_output_ : array of shape [o]
+        The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`).
     oob_score_ : scalar
         Out-of-bag score; present when `oob_score=True`.
     oob_decision_function_ : array of shape [n,c]
@@ -12990,7 +12992,7 @@ class RandomForestClassifier(_Estimator):
     _PARAMS = ('n_estimators', 'criterion', 'max_depth', 'min_samples_split', 'min_samples_leaf', 'min_weight_fraction_leaf', 'max_features', 'max_leaf_nodes', 'min_impurity_decrease', 'bootstrap', 'oob_score', 'n_jobs', 'random_state', 'verbose', 'warm_start', 'class_weight', 'ccp_alpha', 'max_samples', 'monotonic_cst', 'max_leaves', 'n_bins', 'n_streams', 'max_batch_size', 'device', 'inference_engine', 'numeric_mode')
     _VALUE_TYPES = {'class_weight': 'str|dict|None'}
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('_offsets', '_colid', '_quesval', '_left_child', '_leaves', 'fit_loop_', 'inference_engine_', 'n_features_in_', 'feature_importances_', 'n_classes_', 'classes_', 'oob_score_', 'oob_decision_function_')
+    _ATTRIBUTE_NAMES = ('_offsets', '_colid', '_quesval', '_left_child', '_leaves', 'fit_loop_', 'inference_engine_', 'n_features_in_', 'feature_importances_', 'n_classes_', 'classes_', 'n_classes_per_output_', 'oob_score_', 'oob_decision_function_')
     _FIT = _M_RandomForestClassifier_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-randomforest-1'
@@ -13036,7 +13038,9 @@ class RandomForestClassifier(_Estimator):
         return self._apply(_M_RandomForestClassifier_predict, X, None, None, None)
 
     def predict_proba(self, X):
-        """The probability of each class (columns in the order of `classes_`) for each row of `X`.
+        """The probability of each class (columns in the order of `classes_`) for each row of `X`. When the fitted
+        `n_classes_per_output_` is not None (a fit on several outputs) the answer is a list of one array per output,
+        output j's having `n_classes_per_output_[j]` columns; otherwise one array.
 
         Parameters
         ----------
@@ -13047,7 +13051,7 @@ class RandomForestClassifier(_Estimator):
         -------
         array of shape [n,c]
         """
-        return self._apply(_M_RandomForestClassifier_predict_proba, X, None, None, None)
+        return self._split_outputs(self._apply(_M_RandomForestClassifier_predict_proba, X, None, None, None), b'n_classes_per_output_')
 
     def score(self, X, y, sample_weight=None):
         """The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves
@@ -13120,8 +13124,9 @@ class RandomForestClassifier(_Estimator):
     inference_engine_ = _Attribute('inference_engine_', 0, -1, "The engine predict runs: 'sequential' or 'parallel_groves'.")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
     feature_importances_ = _Attribute('feature_importances_', 1, -1, 'Impurity importances, float32; present when `fit` was called with `feature_importances=True`.')
-    n_classes_ = _Attribute('n_classes_', 0, -1, 'Number of classes.')
+    n_classes_ = _Attribute('n_classes_', 1, -1, 'Number of classes (a list, one count per output, for a fit on a 2-D `y`).')
     classes_ = _Attribute('classes_', 1, -1, 'Class labels in sorted order (numbers by value, strings by code point).')
+    n_classes_per_output_ = _Attribute('n_classes_per_output_', 1, -1, 'The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`).')
     oob_score_ = _Attribute('oob_score_', 0, -1, 'Out-of-bag score; present when `oob_score=True`.')
     oob_decision_function_ = _Attribute('oob_decision_function_', 2, -1, 'Out-of-bag class probabilities, `(n_samples, n_classes)` float64; present when `oob_score=True`.')
 
@@ -57821,10 +57826,12 @@ class DecisionTreeClassifier(_Estimator):
         Each node's leaf values, nodes x outputs (float32).
     n_features_in_ : scalar
         Number of features seen in `fit`.
-    n_classes_ : scalar
-        Number of classes.
+    n_classes_ : array of shape [o]
+        Number of classes (a list, one count per output, for a fit on a 2-D `y`).
     classes_ : array of shape [c]
         Class labels seen in `fit`.
+    n_classes_per_output_ : array of shape [o]
+        The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`).
     fit_loop_ : array of shape [2]
         The number of trees the last fit's loop built and the time in milliseconds the loop took.
     inference_engine_ : scalar
@@ -57841,7 +57848,7 @@ class DecisionTreeClassifier(_Estimator):
     _PARAMS = ('criterion', 'splitter', 'max_depth', 'min_samples_split', 'min_samples_leaf', 'min_weight_fraction_leaf', 'max_features', 'random_state', 'max_leaf_nodes', 'min_impurity_decrease', 'class_weight', 'ccp_alpha', 'monotonic_cst', 'n_bins', 'device', 'inference_engine', 'numeric_mode')
     _VALUE_TYPES = {'class_weight': 'str|dict|None'}
     _estimator_type = 'classifier'
-    _ATTRIBUTE_NAMES = ('_offsets', '_colid', '_quesval', '_left_child', '_leaves', 'n_features_in_', 'n_classes_', 'classes_', 'fit_loop_', 'inference_engine_', 'feature_importances_', 'oob_score_', 'oob_decision_function_')
+    _ATTRIBUTE_NAMES = ('_offsets', '_colid', '_quesval', '_left_child', '_leaves', 'n_features_in_', 'n_classes_', 'classes_', 'n_classes_per_output_', 'fit_loop_', 'inference_engine_', 'feature_importances_', 'oob_score_', 'oob_decision_function_')
     _FIT = _M_DecisionTreeClassifier_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-randomforest-1'
@@ -57885,7 +57892,9 @@ class DecisionTreeClassifier(_Estimator):
         return self._apply(_M_DecisionTreeClassifier_predict, X, None, None, None)
 
     def predict_proba(self, X):
-        """The probability of each class (columns in the order of `classes_`) for each row of `X`.
+        """The probability of each class (columns in the order of `classes_`) for each row of `X`. When the fitted
+        `n_classes_per_output_` is not None (a fit on several outputs) the answer is a list of one array per output,
+        output j's having `n_classes_per_output_[j]` columns; otherwise one array.
 
         Parameters
         ----------
@@ -57896,7 +57905,7 @@ class DecisionTreeClassifier(_Estimator):
         -------
         array of shape [n,c]
         """
-        return self._apply(_M_DecisionTreeClassifier_predict_proba, X, None, None, None)
+        return self._split_outputs(self._apply(_M_DecisionTreeClassifier_predict_proba, X, None, None, None), b'n_classes_per_output_')
 
     def score(self, X, y, sample_weight=None):
         """The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves
@@ -57990,8 +57999,9 @@ class DecisionTreeClassifier(_Estimator):
     _left_child = _Attribute('_left_child', 1, -1, "Each node's left child (int32; a leaf has none).")
     _leaves = _Attribute('_leaves', 2, -1, "Each node's leaf values, nodes x outputs (float32).")
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
-    n_classes_ = _Attribute('n_classes_', 0, -1, 'Number of classes.')
+    n_classes_ = _Attribute('n_classes_', 1, -1, 'Number of classes (a list, one count per output, for a fit on a 2-D `y`).')
     classes_ = _Attribute('classes_', 1, -1, 'Class labels seen in `fit`.')
+    n_classes_per_output_ = _Attribute('n_classes_per_output_', 1, -1, 'The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`).')
     fit_loop_ = _Contained('fit_loop_', _Attribute('fit_loop_', 1, -1, "The number of trees the last fit's loop built and the time in milliseconds the loop took."), 'tuple', ('int', 'float'), False, None)
     inference_engine_ = _Attribute('inference_engine_', 0, -1, "The engine predict runs: 'sequential' or 'parallel_groves'.")
     feature_importances_ = _Attribute('feature_importances_', 1, -1, "Impurity importances (a DecisionTree's fit does not compute them).")

@@ -15,7 +15,7 @@
 
 namespace conformance {
 
-inline constexpr std::int64_t schema_hash = 1136416063521475032LL;
+inline constexpr std::int64_t schema_hash = 479716518572060693LL;
 
 struct Fixture {
     const char *name;
@@ -8366,8 +8366,33 @@ void split_cases(Report report) {
         static const double first0[] = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0};
         const std::int64_t counts[] = {2LL, 3LL};
         const mojolearn::Input X(x0, 12, 3);
-        mojolearn::KNeighborsClassifier m;
+        mojolearn::RandomForestClassifier m;
         m.fit(X, mojolearn::Input(y0, 12, 2));
+        const auto parts = m.predict_proba_outputs(X);
+        bool refused = false;
+        try {
+            (void)m.predict_proba(X);
+        } catch (const mojolearn::Error &) {
+            refused = true;
+        }
+        report("RandomForestClassifier.predict_proba", refused);
+        report("RandomForestClassifier.predict_proba", parts.size() == 2);
+        for (std::size_t j = 0; j < parts.size() && j < 2; ++j) {
+            report("RandomForestClassifier.predict_proba", parts[j].rows() == 12 && parts[j].cols() == counts[j]);
+        }
+        mojolearn::RandomForestClassifier one;
+        one.fit(X, mojolearn::Input(first0, 12, 1));
+        const auto whole = one.predict_proba_outputs(X);
+        report("RandomForestClassifier.predict_proba", whole.size() == 1 && whole[0].rows() == 12 && whole[0].cols() == counts[0]);
+    }
+    {
+        static const double x1[] = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
+        static const double y1[] = {0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 2.0, 0.0, 2.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 2.0};
+        static const double first1[] = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0};
+        const std::int64_t counts[] = {2LL, 3LL};
+        const mojolearn::Input X(x1, 12, 3);
+        mojolearn::KNeighborsClassifier m;
+        m.fit(X, mojolearn::Input(y1, 12, 2));
         const auto parts = m.predict_proba_outputs(X);
         bool refused = false;
         try {
@@ -8381,18 +8406,18 @@ void split_cases(Report report) {
             report("KNeighborsClassifier.predict_proba", parts[j].rows() == 12 && parts[j].cols() == counts[j]);
         }
         mojolearn::KNeighborsClassifier one;
-        one.fit(X, mojolearn::Input(first0, 12, 1));
+        one.fit(X, mojolearn::Input(first1, 12, 1));
         const auto whole = one.predict_proba_outputs(X);
         report("KNeighborsClassifier.predict_proba", whole.size() == 1 && whole[0].rows() == 12 && whole[0].cols() == counts[0]);
     }
     {
-        static const double x1[] = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
-        static const double y1[] = {0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 2.0, 0.0, 2.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 2.0};
-        static const double first1[] = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0};
+        static const double x2[] = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
+        static const double y2[] = {0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 2.0, 0.0, 2.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 2.0};
+        static const double first2[] = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0};
         const std::int64_t counts[] = {2LL, 3LL};
-        const mojolearn::Input X(x1, 12, 3);
+        const mojolearn::Input X(x2, 12, 3);
         mojolearn::RadiusNeighborsClassifier m;
-        m.fit(X, mojolearn::Input(y1, 12, 2));
+        m.fit(X, mojolearn::Input(y2, 12, 2));
         const auto parts = m.predict_proba_outputs(X);
         bool refused = false;
         try {
@@ -8406,9 +8431,34 @@ void split_cases(Report report) {
             report("RadiusNeighborsClassifier.predict_proba", parts[j].rows() == 12 && parts[j].cols() == counts[j]);
         }
         mojolearn::RadiusNeighborsClassifier one;
-        one.fit(X, mojolearn::Input(first1, 12, 1));
+        one.fit(X, mojolearn::Input(first2, 12, 1));
         const auto whole = one.predict_proba_outputs(X);
         report("RadiusNeighborsClassifier.predict_proba", whole.size() == 1 && whole[0].rows() == 12 && whole[0].cols() == counts[0]);
+    }
+    {
+        static const double x3[] = {-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0};
+        static const double y3[] = {0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 2.0, 0.0, 2.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 2.0};
+        static const double first3[] = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0};
+        const std::int64_t counts[] = {2LL, 3LL};
+        const mojolearn::Input X(x3, 12, 3);
+        mojolearn::DecisionTreeClassifier m;
+        m.fit(X, mojolearn::Input(y3, 12, 2));
+        const auto parts = m.predict_proba_outputs(X);
+        bool refused = false;
+        try {
+            (void)m.predict_proba(X);
+        } catch (const mojolearn::Error &) {
+            refused = true;
+        }
+        report("DecisionTreeClassifier.predict_proba", refused);
+        report("DecisionTreeClassifier.predict_proba", parts.size() == 2);
+        for (std::size_t j = 0; j < parts.size() && j < 2; ++j) {
+            report("DecisionTreeClassifier.predict_proba", parts[j].rows() == 12 && parts[j].cols() == counts[j]);
+        }
+        mojolearn::DecisionTreeClassifier one;
+        one.fit(X, mojolearn::Input(first3, 12, 1));
+        const auto whole = one.predict_proba_outputs(X);
+        report("DecisionTreeClassifier.predict_proba", whole.size() == 1 && whole[0].rows() == 12 && whole[0].cols() == counts[0]);
     }
     (void)report;
 }

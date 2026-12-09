@@ -2769,7 +2769,7 @@ end RandomSurvivalForest
 
 /-- A single classification tree (CART).
 
-Make it with `DecisionTreeClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `score`, `apply`, `stagedPredict`, `predictWithLeaves`. Fitted attributes: `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `nFeaturesIn_`, `nClasses_`, `classes_`, `fitLoop_`, `inferenceEngine_`, `featureImportances_`, `oobScore_`, `oobDecisionFunction_`. -/
+Make it with `DecisionTreeClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `score`, `apply`, `stagedPredict`, `predictWithLeaves`. Fitted attributes: `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `nFeaturesIn_`, `nClasses_`, `classes_`, `nClassesPerOutput_`, `fitLoop_`, `inferenceEngine_`, `featureImportances_`, `oobScore_`, `oobDecisionFunction_`. -/
 structure DecisionTreeClassifier where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -2831,9 +2831,9 @@ def fit (m : DecisionTreeClassifier) (X : NDArray) (y : NDArray) (sampleWeight :
 def predict (m : DecisionTreeClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 1728 "predict" (Option.some X) Option.none Option.none kwargs
 
-/-- The probability of each class (columns in the order of `classes_`) for each row of `X`. -/
-def predictProba (m : DecisionTreeClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1729 "predict_proba" (Option.some X) Option.none Option.none kwargs
+/-- The probability of each class (columns in the order of `classes_`) for each row of `X`. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) the answer is a list of one array per output, output j's having `n_classes_per_output_[j]` columns; otherwise one array. -/
+def predictProba (m : DecisionTreeClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.split m.model (← Runtime.call m.model 1729 "predict_proba" (Option.some X) Option.none Option.none kwargs) "n_classes_per_output_"
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : DecisionTreeClassifier) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
@@ -2869,11 +2869,14 @@ def _leaves (m : DecisionTreeClassifier) : IO Value := Runtime.attr m.model "_le
 /-- Number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : DecisionTreeClassifier) : IO Value := Runtime.attr m.model "n_features_in_" 0
 
-/-- Number of classes. (Python's `n_classes_`, shape scalar.) -/
+/-- Number of classes (a list, one count per output, for a fit on a 2-D `y`). (Python's `n_classes_`, shape [o].) -/
 def nClasses_ (m : DecisionTreeClassifier) : IO Value := Runtime.attr m.model "n_classes_" 0
 
 /-- Class labels seen in `fit`. (Python's `classes_`, shape [c].) -/
 def classes_ (m : DecisionTreeClassifier) : IO Value := Runtime.attr m.model "classes_" 0
+
+/-- The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`). (Python's `n_classes_per_output_`, shape [o].) -/
+def nClassesPerOutput_ (m : DecisionTreeClassifier) : IO Value := Runtime.attr m.model "n_classes_per_output_" 0
 
 /-- The number of trees the last fit's loop built and the time in milliseconds the loop took. (Python's `fit_loop_`, shape [2].) -/
 def fitLoop_ (m : DecisionTreeClassifier) : IO Value := do

@@ -1789,7 +1789,7 @@ end ProphetForecaster
 
 /-- Random forest classifier with cuML's defaults.
 
-Make it with `RandomForestClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `score`, `apply`, `stagedPredict`, `predictWithLeaves`. Fitted attributes: `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `fitLoop_`, `inferenceEngine_`, `nFeaturesIn_`, `featureImportances_`, `nClasses_`, `classes_`, `oobScore_`, `oobDecisionFunction_`. -/
+Make it with `RandomForestClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `score`, `apply`, `stagedPredict`, `predictWithLeaves`. Fitted attributes: `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `fitLoop_`, `inferenceEngine_`, `nFeaturesIn_`, `featureImportances_`, `nClasses_`, `classes_`, `nClassesPerOutput_`, `oobScore_`, `oobDecisionFunction_`. -/
 structure RandomForestClassifier where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -1869,9 +1869,9 @@ def fit (m : RandomForestClassifier) (X : NDArray) (y : NDArray) (sampleWeight :
 def predict (m : RandomForestClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 346 "predict" (Option.some X) Option.none Option.none kwargs
 
-/-- The probability of each class (columns in the order of `classes_`) for each row of `X`. -/
-def predictProba (m : RandomForestClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 347 "predict_proba" (Option.some X) Option.none Option.none kwargs
+/-- The probability of each class (columns in the order of `classes_`) for each row of `X`. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) the answer is a list of one array per output, output j's having `n_classes_per_output_[j]` columns; otherwise one array. -/
+def predictProba (m : RandomForestClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.split m.model (← Runtime.call m.model 347 "predict_proba" (Option.some X) Option.none Option.none kwargs) "n_classes_per_output_"
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : RandomForestClassifier) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
@@ -1917,11 +1917,14 @@ def nFeaturesIn_ (m : RandomForestClassifier) : IO Value := Runtime.attr m.model
 /-- Impurity importances, float32; present when `fit` was called with `feature_importances=True`. (Python's `feature_importances_`, shape [d].) -/
 def featureImportances_ (m : RandomForestClassifier) : IO Value := Runtime.attr m.model "feature_importances_" 0
 
-/-- Number of classes. (Python's `n_classes_`, shape scalar.) -/
+/-- Number of classes (a list, one count per output, for a fit on a 2-D `y`). (Python's `n_classes_`, shape [o].) -/
 def nClasses_ (m : RandomForestClassifier) : IO Value := Runtime.attr m.model "n_classes_" 0
 
 /-- Class labels in sorted order (numbers by value, strings by code point). (Python's `classes_`, shape [c].) -/
 def classes_ (m : RandomForestClassifier) : IO Value := Runtime.attr m.model "classes_" 0
+
+/-- The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`). (Python's `n_classes_per_output_`, shape [o].) -/
+def nClassesPerOutput_ (m : RandomForestClassifier) : IO Value := Runtime.attr m.model "n_classes_per_output_" 0
 
 /-- Out-of-bag score; present when `oob_score=True`. (Python's `oob_score_`, shape scalar.) -/
 def oobScore_ (m : RandomForestClassifier) : IO Value := Runtime.attr m.model "oob_score_" 0

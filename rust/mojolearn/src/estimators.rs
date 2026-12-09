@@ -210,7 +210,7 @@ use crate::runtime::{dict_of, output_reals, output_wholes, rows_of, tuple_of, tu
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 1136416063521475032;
+pub const SCHEMA_HASH: i64 = 479716518572060693;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -25393,16 +25393,30 @@ impl RandomForestClassifier {
 
     /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
+    ///
+    /// When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs`, which answers one array per output.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
-        self.inner.call_rows(M_RANDOMFORESTCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)
+        let answer: Matrix<f32> = self.inner.call_rows(M_RANDOMFORESTCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)?;
+        self.inner.split_refuse(c"n_classes_per_output_", "ValueError: RandomForestClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs")?;
+        Ok(answer)
     }
 
     /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
     ///
     /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
     /// allocation.
+    /// When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs`, which answers one array per output.
     pub fn predict_proba_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
-        self.inner.call_into(M_RANDOMFORESTCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)
+        self.inner.call_into(M_RANDOMFORESTCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)?;
+        self.inner.split_refuse(c"n_classes_per_output_", "ValueError: RandomForestClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs")
+    }
+
+    /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
+    ///
+    /// One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer.
+    /// Each part is a (rows, k_j) column-major view into the one buffer the result owns.
+    pub fn predict_proba_outputs<'a>(&self, x: impl Into<View<'a>>) -> Result<PerOutput<f32>> {
+        self.inner.call_split(M_RANDOMFORESTCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None, c"n_classes_per_output_")
     }
 
     /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
@@ -25500,14 +25514,19 @@ impl RandomForestClassifier {
         self.inner.attribute_matrix(c"feature_importances_")
     }
 
-    /// Number of classes (`scalar`, I64).
-    pub fn n_classes_(&self) -> Result<i64> {
-        self.inner.attribute_i64(c"n_classes_")
+    /// Number of classes (a list, one count per output, for a fit on a 2-D `y`) (`[o]`, I64).
+    pub fn n_classes_(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"n_classes_")
     }
 
     /// Class labels in sorted order (numbers by value, strings by code point) (`[c]`, labels).
     pub fn classes_(&self) -> Result<Labels> {
         self.inner.attribute_labels(c"classes_")
+    }
+
+    /// The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`) (`[o]`, I64).
+    pub fn n_classes_per_output_(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"n_classes_per_output_")
     }
 
     /// Out-of-bag score; present when `oob_score=True` (`scalar`, F64).
@@ -93847,16 +93866,30 @@ impl DecisionTreeClassifier {
 
     /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
+    ///
+    /// When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs`, which answers one array per output.
     pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
-        self.inner.call_rows(M_DECISIONTREECLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)
+        let answer: Matrix<f32> = self.inner.call_rows(M_DECISIONTREECLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)?;
+        self.inner.split_refuse(c"n_classes_per_output_", "ValueError: DecisionTreeClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs")?;
+        Ok(answer)
     }
 
     /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
     ///
     /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
     /// allocation.
+    /// When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs`, which answers one array per output.
     pub fn predict_proba_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
-        self.inner.call_into(M_DECISIONTREECLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)
+        self.inner.call_into(M_DECISIONTREECLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)?;
+        self.inner.split_refuse(c"n_classes_per_output_", "ValueError: DecisionTreeClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs")
+    }
+
+    /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
+    ///
+    /// One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer.
+    /// Each part is a (rows, k_j) column-major view into the one buffer the result owns.
+    pub fn predict_proba_outputs<'a>(&self, x: impl Into<View<'a>>) -> Result<PerOutput<f32>> {
+        self.inner.call_split(M_DECISIONTREECLASSIFIER__PREDICT_PROBA.get()?, x.into(), None, c"n_classes_per_output_")
     }
 
     /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
@@ -93946,14 +93979,19 @@ impl DecisionTreeClassifier {
         self.inner.attribute_i64(c"n_features_in_")
     }
 
-    /// Number of classes (`scalar`, I64).
-    pub fn n_classes_(&self) -> Result<i64> {
-        self.inner.attribute_i64(c"n_classes_")
+    /// Number of classes (a list, one count per output, for a fit on a 2-D `y`) (`[o]`, I64).
+    pub fn n_classes_(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"n_classes_")
     }
 
     /// Class labels seen in `fit` (`[c]`, labels).
     pub fn classes_(&self) -> Result<Labels> {
         self.inner.attribute_labels(c"classes_")
+    }
+
+    /// The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`) (`[o]`, I64).
+    pub fn n_classes_per_output_(&self) -> Result<Matrix<i64>> {
+        self.inner.attribute_matrix(c"n_classes_per_output_")
     }
 
     /// The number of trees the last fit's loop built and the time in milliseconds the loop took (`[2]`, F64).

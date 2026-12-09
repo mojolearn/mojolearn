@@ -6890,8 +6890,9 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `inference_engine_` (scalar): The engine predict runs: 'sequential' or 'parallel_groves'.
 - `n_features_in_` (scalar): Number of features seen in `fit`.
 - `feature_importances_` ([d]): Impurity importances, float32; present when `fit` was called with `feature_importances=True`.
-- `n_classes_` (scalar): Number of classes.
+- `n_classes_` ([o]): Number of classes (a list, one count per output, for a fit on a 2-D `y`).
 - `classes_` ([c]): Class labels in sorted order (numbers by value, strings by code point).
+- `n_classes_per_output_` ([o]): The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`).
 - `oob_score_` (scalar): Out-of-bag score; present when `oob_score=True`.
 - `oob_decision_function_` ([n,c]): Out-of-bag class probabilities, `(n_samples, n_classes)` float64; present when `oob_score=True`.
 """
@@ -6900,14 +6901,19 @@ const RandomForestClassifier = Estimator{:RandomForestClassifier}
 _answers(::Type{Estimator{:RandomForestClassifier}}) = Dict{String,Tuple}("fit_loop_" => (:container, "tuple", String["int", "float"], false, nothing))
 _param_types(::Type{Estimator{:RandomForestClassifier}}) = _T_RandomForestClassifier
 _param_names(::Type{Estimator{:RandomForestClassifier}}) = ("n_estimators", "criterion", "max_depth", "min_samples_split", "min_samples_leaf", "min_weight_fraction_leaf", "max_features", "max_leaf_nodes", "min_impurity_decrease", "bootstrap", "oob_score", "n_jobs", "random_state", "verbose", "warm_start", "class_weight", "ccp_alpha", "max_samples", "monotonic_cst", "max_leaves", "n_bins", "n_streams", "max_batch_size", "device", "inference_engine", "numeric_mode")
-_attribute_names(::Type{Estimator{:RandomForestClassifier}}) = (Symbol("_offsets"), Symbol("_colid"), Symbol("_quesval"), Symbol("_left_child"), Symbol("_leaves"), Symbol("fit_loop_"), Symbol("inference_engine_"), Symbol("n_features_in_"), Symbol("feature_importances_"), Symbol("n_classes_"), Symbol("classes_"), Symbol("oob_score_"), Symbol("oob_decision_function_"))
+_attribute_names(::Type{Estimator{:RandomForestClassifier}}) = (Symbol("_offsets"), Symbol("_colid"), Symbol("_quesval"), Symbol("_left_child"), Symbol("_leaves"), Symbol("fit_loop_"), Symbol("inference_engine_"), Symbol("n_features_in_"), Symbol("feature_importances_"), Symbol("n_classes_"), Symbol("classes_"), Symbol("n_classes_per_output_"), Symbol("oob_score_"), Symbol("oob_decision_function_"))
 _methods(::Type{Estimator{:RandomForestClassifier}}) = ("fit", "predict", "predict_proba", "score", "apply", "staged_predict", "predict_with_leaves")
 const _M_RandomForestClassifier_fit = _Method("RandomForestClassifier", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::RandomForestClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_RandomForestClassifier_fit, X, y, sample_weight, kwargs)
 const _M_RandomForestClassifier_predict = _Method("RandomForestClassifier", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::RandomForestClassifier, X; kwargs...) = _apply(model, _M_RandomForestClassifier_predict, X, nothing, nothing, kwargs)
 const _M_RandomForestClassifier_predict_proba = _Method("RandomForestClassifier", "predict_proba", :k, _NO_TYPES; x_table = true)
-predict_proba(model::RandomForestClassifier, X; kwargs...) = _apply(model, _M_RandomForestClassifier_predict_proba, X, nothing, nothing, kwargs)
+"""
+    predict_proba(model::RandomForestClassifier, X)
+
+When the fitted `n_classes_per_output_` is not None (a fit on several outputs) the answer is a list of one array per output, output j's having `n_classes_per_output_[j]` columns; otherwise one array.
+"""
+predict_proba(model::RandomForestClassifier, X; kwargs...) = _split_outputs(model, "n_classes_per_output_", _apply(model, _M_RandomForestClassifier_predict_proba, X, nothing, nothing, kwargs))
 const _M_RandomForestClassifier_score = _Method("RandomForestClassifier", "score", :none, _NO_TYPES; x_table = true)
 score(model::RandomForestClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_RandomForestClassifier_score, X, y, sample_weight, kwargs)
 const _M_RandomForestClassifier_apply = _Method("RandomForestClassifier", "apply", :t, _NO_TYPES; positions = String["apply"], x_table = true)
@@ -18038,8 +18044,9 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 - `_left_child` ([m]): Each node's left child (int32; a leaf has none).
 - `_leaves` ([m,o]): Each node's leaf values, nodes x outputs (float32).
 - `n_features_in_` (scalar): Number of features seen in `fit`.
-- `n_classes_` (scalar): Number of classes.
+- `n_classes_` ([o]): Number of classes (a list, one count per output, for a fit on a 2-D `y`).
 - `classes_` ([c]): Class labels seen in `fit`.
+- `n_classes_per_output_` ([o]): The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`).
 - `fit_loop_` ([2]): The number of trees the last fit's loop built and the time in milliseconds the loop took.
 - `inference_engine_` (scalar): The engine predict runs: 'sequential' or 'parallel_groves'.
 - `feature_importances_` ([d]): Impurity importances (a DecisionTree's fit does not compute them).
@@ -18051,14 +18058,19 @@ const DecisionTreeClassifier = Estimator{:DecisionTreeClassifier}
 _answers(::Type{Estimator{:DecisionTreeClassifier}}) = Dict{String,Tuple}("fit_loop_" => (:container, "tuple", String["int", "float"], false, nothing))
 _param_types(::Type{Estimator{:DecisionTreeClassifier}}) = _T_DecisionTreeClassifier
 _param_names(::Type{Estimator{:DecisionTreeClassifier}}) = ("criterion", "splitter", "max_depth", "min_samples_split", "min_samples_leaf", "min_weight_fraction_leaf", "max_features", "random_state", "max_leaf_nodes", "min_impurity_decrease", "class_weight", "ccp_alpha", "monotonic_cst", "n_bins", "device", "inference_engine", "numeric_mode")
-_attribute_names(::Type{Estimator{:DecisionTreeClassifier}}) = (Symbol("_offsets"), Symbol("_colid"), Symbol("_quesval"), Symbol("_left_child"), Symbol("_leaves"), Symbol("n_features_in_"), Symbol("n_classes_"), Symbol("classes_"), Symbol("fit_loop_"), Symbol("inference_engine_"), Symbol("feature_importances_"), Symbol("oob_score_"), Symbol("oob_decision_function_"))
+_attribute_names(::Type{Estimator{:DecisionTreeClassifier}}) = (Symbol("_offsets"), Symbol("_colid"), Symbol("_quesval"), Symbol("_left_child"), Symbol("_leaves"), Symbol("n_features_in_"), Symbol("n_classes_"), Symbol("classes_"), Symbol("n_classes_per_output_"), Symbol("fit_loop_"), Symbol("inference_engine_"), Symbol("feature_importances_"), Symbol("oob_score_"), Symbol("oob_decision_function_"))
 _methods(::Type{Estimator{:DecisionTreeClassifier}}) = ("fit", "predict", "predict_proba", "score", "apply", "staged_predict", "predict_with_leaves")
 const _M_DecisionTreeClassifier_fit = _Method("DecisionTreeClassifier", "fit", :none, _NO_TYPES; x_table = true)
 fit!(model::DecisionTreeClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _fit!(model, _M_DecisionTreeClassifier_fit, X, y, sample_weight, kwargs)
 const _M_DecisionTreeClassifier_predict = _Method("DecisionTreeClassifier", "predict", :one, _NO_TYPES; x_table = true)
 predict(model::DecisionTreeClassifier, X; kwargs...) = _apply(model, _M_DecisionTreeClassifier_predict, X, nothing, nothing, kwargs)
 const _M_DecisionTreeClassifier_predict_proba = _Method("DecisionTreeClassifier", "predict_proba", :k, _NO_TYPES; x_table = true)
-predict_proba(model::DecisionTreeClassifier, X; kwargs...) = _apply(model, _M_DecisionTreeClassifier_predict_proba, X, nothing, nothing, kwargs)
+"""
+    predict_proba(model::DecisionTreeClassifier, X)
+
+When the fitted `n_classes_per_output_` is not None (a fit on several outputs) the answer is a list of one array per output, output j's having `n_classes_per_output_[j]` columns; otherwise one array.
+"""
+predict_proba(model::DecisionTreeClassifier, X; kwargs...) = _split_outputs(model, "n_classes_per_output_", _apply(model, _M_DecisionTreeClassifier_predict_proba, X, nothing, nothing, kwargs))
 const _M_DecisionTreeClassifier_score = _Method("DecisionTreeClassifier", "score", :none, _NO_TYPES; x_table = true)
 score(model::DecisionTreeClassifier, X, y = nothing; sample_weight = nothing, kwargs...) = _apply(model, _M_DecisionTreeClassifier_score, X, y, sample_weight, kwargs)
 const _M_DecisionTreeClassifier_apply = _Method("DecisionTreeClassifier", "apply", :t, _NO_TYPES; positions = String["apply"], x_table = true)

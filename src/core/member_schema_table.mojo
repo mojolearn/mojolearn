@@ -47,7 +47,7 @@ from core.member_schema_hooks import schema_hooks_dispatch
 
 comptime SCHEMA_ESTIMATOR_COUNT = 435
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 1136416063521475032
+comptime SCHEMA_HASH = 479716518572060693
 # The package version (capi/VERSION.txt; lane P3-F9).
 comptime SCHEMA_PACKAGE_VERSION: StaticString = "0.9.1"
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
@@ -55143,6 +55143,7 @@ def _estimator_99() -> SchemaEstimator:
     e.fixed_slot_index.append(6)
     e.fixed_slot_value.append(0)
     e.fit_options = 2
+    e.y_outputs = True
     e.drops_values = False
     e.tree_params = False
     # device
@@ -55630,14 +55631,17 @@ def _estimator_99() -> SchemaEstimator:
     e.attributes.append(a7^)
     var a8 = SchemaAttribute("feature_importances_", 0, 3, 0, 1, 0)
     e.attributes.append(a8^)
-    var a9 = SchemaAttribute("n_classes_", 3, 0, 2, 0, 3)
+    var a9 = SchemaAttribute("n_classes_", 0, 88, 0, 1, 3)
+    a9.present_bits = 1
     e.attributes.append(a9^)
     var a10 = SchemaAttribute("classes_", 5, 0, 0, 1, -1)
     e.attributes.append(a10^)
-    var a11 = SchemaAttribute("oob_score_", 2, 70, 0, 0, 1)
+    var a11 = SchemaAttribute("n_classes_per_output_", 0, 87, 0, 1, 3)
     e.attributes.append(a11^)
-    var a12 = SchemaAttribute("oob_decision_function_", 0, 69, 0, 2, 1)
+    var a12 = SchemaAttribute("oob_score_", 2, 70, 0, 0, 1)
     e.attributes.append(a12^)
+    var a13 = SchemaAttribute("oob_decision_function_", 0, 69, 0, 2, 1)
+    e.attributes.append(a13^)
     return e^
 
 
@@ -148288,6 +148292,7 @@ def _estimator_375() -> SchemaEstimator:
     e.fixed_slot_index.append(15)
     e.fixed_slot_value.append(4096)
     e.fit_options = 2
+    e.y_outputs = True
     e.drops_values = False
     e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_IN, 3)
@@ -148661,22 +148666,25 @@ def _estimator_375() -> SchemaEstimator:
     e.attributes.append(a4^)
     var a5 = SchemaAttribute("n_features_in_", 3, 0, 0, 0, 3)
     e.attributes.append(a5^)
-    var a6 = SchemaAttribute("n_classes_", 3, 0, 2, 0, 3)
+    var a6 = SchemaAttribute("n_classes_", 0, 88, 0, 1, 3)
+    a6.present_bits = 1
     e.attributes.append(a6^)
     var a7 = SchemaAttribute("classes_", 5, 0, 0, 1, -1)
     e.attributes.append(a7^)
-    var a8 = SchemaAttribute("fit_loop_", 0, 74, 0, 1, 1)
+    var a8 = SchemaAttribute("n_classes_per_output_", 0, 87, 0, 1, 3)
     e.attributes.append(a8^)
-    var a9 = SchemaAttribute("inference_engine_", 16, 75, 0, 0, 5)
-    a9.texts.append("sequential")
-    a9.texts.append("parallel_groves")
+    var a9 = SchemaAttribute("fit_loop_", 0, 74, 0, 1, 1)
     e.attributes.append(a9^)
-    var a10 = SchemaAttribute("feature_importances_", 0, 3, 0, 1, 0)
+    var a10 = SchemaAttribute("inference_engine_", 16, 75, 0, 0, 5)
+    a10.texts.append("sequential")
+    a10.texts.append("parallel_groves")
     e.attributes.append(a10^)
-    var a11 = SchemaAttribute("oob_score_", 2, 70, 0, 0, 1)
+    var a11 = SchemaAttribute("feature_importances_", 0, 3, 0, 1, 0)
     e.attributes.append(a11^)
-    var a12 = SchemaAttribute("oob_decision_function_", 0, 69, 0, 2, 1)
+    var a12 = SchemaAttribute("oob_score_", 2, 70, 0, 0, 1)
     e.attributes.append(a12^)
+    var a13 = SchemaAttribute("oob_decision_function_", 0, 69, 0, 2, 1)
+    e.attributes.append(a13^)
     return e^
 
 

@@ -924,7 +924,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 1136416063521475032
+comptime MOJO_API_SCHEMA_HASH = 479716518572060693
 
 #: The Mojolearn version these structs were generated with (the manifest's package_version).
 comptime MOJO_API_PACKAGE_VERSION = "0.9.1"
@@ -12618,8 +12618,16 @@ struct RandomForestClassifier(Movable):
         return self.member.predict_text(MEMBER_OP_PREDICT, f32_matrix(x, rows, cols, "X"))
 
     def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
-        """`predict_proba`: X -> F32[n,c]."""
-        return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+        """`predict_proba`: X -> F32[n,c]. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs`, which answers one array per output."""
+        var answer = apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+        self.member.split_refuse(String("n_classes_per_output_"), String("ValueError: RandomForestClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs"))
+        return answer^
+
+    def predict_proba_outputs(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[List[Float32]]:
+        """`predict_proba` per output: One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer."""
+        var whole = apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+        var name = String("n_classes_per_output_")
+        return split_columns_float32(whole, rows, self.member.split_counts(name), name)
 
     def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
@@ -12698,13 +12706,17 @@ struct RandomForestClassifier(Movable):
         """Impurity importances, float32; present when `fit` was called with `feature_importances=True` (shape [d], F32)."""
         return self.member.attribute_f32(String("feature_importances_"))
 
-    def n_classes_(self) raises -> Int:
-        """Number of classes (shape scalar, I64)."""
-        return self.member.attribute_int(String("n_classes_"))
+    def n_classes_(self) raises -> List[Float64]:
+        """Number of classes (a list, one count per output, for a fit on a 2-D `y`) (shape [o], I64)."""
+        return self.member.attribute_as_f64(String("n_classes_"))
 
     def classes_(self) raises -> List[Float64]:
         """Class labels in sorted order (numbers by value, strings by code point) (shape [c], the labels' dtype; as float64)."""
         return self.member.attribute_as_f64(String("classes_"))
+
+    def n_classes_per_output_(self) raises -> List[Float64]:
+        """The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`) (shape [o], I64)."""
+        return self.member.attribute_as_f64(String("n_classes_per_output_"))
 
     def oob_score_(self) raises -> Float64:
         """Out-of-bag score; present when `oob_score=True` (shape scalar, F64)."""
@@ -52808,8 +52820,16 @@ struct DecisionTreeClassifier(Movable):
         return self.member.predict_text(MEMBER_OP_PREDICT, f32_matrix(x, rows, cols, "X"))
 
     def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
-        """`predict_proba`: X -> F32[n,c]."""
-        return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+        """`predict_proba`: X -> F32[n,c]. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs`, which answers one array per output."""
+        var answer = apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+        self.member.split_refuse(String("n_classes_per_output_"), String("ValueError: DecisionTreeClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs"))
+        return answer^
+
+    def predict_proba_outputs(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[List[Float32]]:
+        """`predict_proba` per output: One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer."""
+        var whole = apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+        var name = String("n_classes_per_output_")
+        return split_columns_float32(whole, rows, self.member.split_counts(name), name)
 
     def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
@@ -52885,13 +52905,17 @@ struct DecisionTreeClassifier(Movable):
         """Number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def n_classes_(self) raises -> Int:
-        """Number of classes (shape scalar, I64)."""
-        return self.member.attribute_int(String("n_classes_"))
+    def n_classes_(self) raises -> List[Float64]:
+        """Number of classes (a list, one count per output, for a fit on a 2-D `y`) (shape [o], I64)."""
+        return self.member.attribute_as_f64(String("n_classes_"))
 
     def classes_(self) raises -> List[Float64]:
         """Class labels seen in `fit` (shape [c], the labels' dtype; as float64)."""
         return self.member.attribute_as_f64(String("classes_"))
+
+    def n_classes_per_output_(self) raises -> List[Float64]:
+        """The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`) (shape [o], I64)."""
+        return self.member.attribute_as_f64(String("n_classes_per_output_"))
 
     def fit_loop_(self) raises -> Tuple[Int, Float64]:
         """The number of trees the last fit's loop built and the time in milliseconds the loop took (Python's tuple, its items in their types)."""
@@ -60352,6 +60376,34 @@ def run_split_conformance() raises -> Int:
         var y: List[Float64] = [0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 2.0, 0.0, 2.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 2.0]
         var first: List[Float64] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
         var counts: List[Int] = [2, 3]
+        var m = RandomForestClassifier()
+        m.member.fit(f32_matrix(x, 12, 3, "X"), MemberMatrix(Int(y.unsafe_ptr()), 12, 2, MEMBER_F64),
+                     MemberMatrix(), MEMBER_CLASSES_GIVEN)
+        _ = len(y)  # (y is read through its address above: kept alive past the fit)
+        var parts = m.predict_proba_outputs(x, 12, 3)
+        var refused = False
+        try:
+            _ = m.predict_proba(x, 12, 3)
+        except:
+            refused = True
+        if not refused:
+            raise Error(String("RandomForestClassifier.predict_proba") + ": the one-array form answered a fit of several outputs")
+        if len(parts) != len(counts):
+            raise Error(String("RandomForestClassifier.predict_proba") + ": " + String(len(parts)) + " parts, want " + String(len(counts)))
+        for j in range(len(parts)):  # small-loop(the fit's outputs)
+            if len(parts[j]) != 12 * counts[j]:
+                raise Error(String("RandomForestClassifier.predict_proba") + ": part " + String(j) + " holds " + String(len(parts[j])) + " values")
+        var one = RandomForestClassifier()
+        one.fit(x, first, 12, 3)
+        var whole = one.predict_proba_outputs(x, 12, 3)
+        if len(whole) != 1 or len(whole[0]) != 12 * counts[0]:
+            raise Error(String("RandomForestClassifier.predict_proba") + ": one output gives " + String(len(whole)) + " parts")
+        replayed += 1
+    if True:
+        var x: List[Float32] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]
+        var y: List[Float64] = [0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 2.0, 0.0, 2.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 2.0]
+        var first: List[Float64] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+        var counts: List[Int] = [2, 3]
         var m = KNeighborsClassifier()
         m.member.fit(f32_matrix(x, 12, 3, "X"), MemberMatrix(Int(y.unsafe_ptr()), 12, 2, MEMBER_F64),
                      MemberMatrix(), MEMBER_CLASSES_GIVEN)
@@ -60402,5 +60454,33 @@ def run_split_conformance() raises -> Int:
         var whole = one.predict_proba_outputs(x, 12, 3)
         if len(whole) != 1 or len(whole[0]) != 12 * counts[0]:
             raise Error(String("RadiusNeighborsClassifier.predict_proba") + ": one output gives " + String(len(whole)) + " parts")
+        replayed += 1
+    if True:
+        var x: List[Float32] = [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]
+        var y: List[Float64] = [0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 2.0, 0.0, 2.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 2.0]
+        var first: List[Float64] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+        var counts: List[Int] = [2, 3]
+        var m = DecisionTreeClassifier()
+        m.member.fit(f32_matrix(x, 12, 3, "X"), MemberMatrix(Int(y.unsafe_ptr()), 12, 2, MEMBER_F64),
+                     MemberMatrix(), MEMBER_CLASSES_GIVEN)
+        _ = len(y)  # (y is read through its address above: kept alive past the fit)
+        var parts = m.predict_proba_outputs(x, 12, 3)
+        var refused = False
+        try:
+            _ = m.predict_proba(x, 12, 3)
+        except:
+            refused = True
+        if not refused:
+            raise Error(String("DecisionTreeClassifier.predict_proba") + ": the one-array form answered a fit of several outputs")
+        if len(parts) != len(counts):
+            raise Error(String("DecisionTreeClassifier.predict_proba") + ": " + String(len(parts)) + " parts, want " + String(len(counts)))
+        for j in range(len(parts)):  # small-loop(the fit's outputs)
+            if len(parts[j]) != 12 * counts[j]:
+                raise Error(String("DecisionTreeClassifier.predict_proba") + ": part " + String(j) + " holds " + String(len(parts[j])) + " values")
+        var one = DecisionTreeClassifier()
+        one.fit(x, first, 12, 3)
+        var whole = one.predict_proba_outputs(x, 12, 3)
+        if len(whole) != 1 or len(whole[0]) != 12 * counts[0]:
+            raise Error(String("DecisionTreeClassifier.predict_proba") + ": one output gives " + String(len(whole)) + " parts")
         replayed += 1
     return replayed

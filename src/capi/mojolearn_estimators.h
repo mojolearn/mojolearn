@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 435
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 1136416063521475032LL
+#define MOJOLEARN_SCHEMA_HASH 479716518572060693LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -2907,8 +2907,9 @@
  *   inference_engine_      MOJOLEARN_BLOCK_FAMILY+11 scalar text
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   feature_importances_   MOJOLEARN_BLOCK_FEATURE_IMPORTANCES [d] F32
- *   n_classes_             mojolearn_member_shape classes scalar I64
+ *   n_classes_             MOJOLEARN_BLOCK_FAMILY+24 [o] I64
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
+ *   n_classes_per_output_  MOJOLEARN_BLOCK_FAMILY+23 [o] I64
  *   oob_score_             MOJOLEARN_BLOCK_FAMILY+6 scalar F64
  *   oob_decision_function_ MOJOLEARN_BLOCK_FAMILY+5 [n,c] F64
  */
@@ -11467,8 +11468,9 @@
  *   _left_child            MOJOLEARN_BLOCK_FAMILY+3 [m] I32
  *   _leaves                MOJOLEARN_BLOCK_FAMILY+4 [m,o] F32
  *   n_features_in_         mojolearn_member_shape features scalar I64
- *   n_classes_             mojolearn_member_shape classes scalar I64
+ *   n_classes_             MOJOLEARN_BLOCK_FAMILY+24 [o] I64
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
+ *   n_classes_per_output_  MOJOLEARN_BLOCK_FAMILY+23 [o] I64
  *   fit_loop_              MOJOLEARN_BLOCK_FAMILY+10 [2] F64
  *   inference_engine_      MOJOLEARN_BLOCK_FAMILY+11 scalar text
  *   feature_importances_   MOJOLEARN_BLOCK_FEATURE_IMPORTANCES [d] F32

@@ -1,6 +1,6 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
-  "schema_hash": 1136416063521475032,
+  "schema_hash": 479716518572060693,
   "fixture": {
     "rows": 12,
     "cols": 3,
@@ -145301,6 +145301,2685 @@
       }
     },
     {
+      "name": "identity.trees-multi.dt-proba",
+      "verify": {
+        "estimator": "DecisionTreeClassifier",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "max_depth",
+            "kind": "int",
+            "value": 3
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "fit",
+            "tamper": true,
+            "arrays": [
+              {
+                "key": "X",
+                "dtype": "F32",
+                "shape": [
+                  12,
+                  3
+                ],
+                "data": [
+                  1.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  5.0,
+                  5.0,
+                  3.0,
+                  6.0,
+                  6.0,
+                  5.0,
+                  1.0,
+                  8.0,
+                  8.0,
+                  4.0,
+                  10.0,
+                  11.0,
+                  9.0,
+                  12.0,
+                  4.0,
+                  8.0,
+                  1.0,
+                  7.0,
+                  10.0,
+                  4.0,
+                  10.0,
+                  12.0,
+                  9.0,
+                  6.0,
+                  3.0,
+                  3.0,
+                  9.0,
+                  7.0,
+                  7.0,
+                  12.0,
+                  11.0,
+                  11.0
+                ]
+              },
+              {
+                "key": "y",
+                "dtype": "I64",
+                "shape": [
+                  12,
+                  2
+                ],
+                "data": [
+                  3,
+                  0,
+                  3,
+                  0,
+                  3,
+                  0,
+                  3,
+                  1,
+                  3,
+                  2,
+                  3,
+                  1,
+                  7,
+                  0,
+                  7,
+                  0,
+                  7,
+                  0,
+                  7,
+                  2,
+                  7,
+                  1,
+                  7,
+                  2
+                ]
+              }
+            ]
+          },
+          {
+            "method": "predict_proba",
+            "arrays": [
+              {
+                "key": "X",
+                "dtype": "F32",
+                "shape": [
+                  12,
+                  3
+                ],
+                "data": [
+                  1.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  5.0,
+                  5.0,
+                  3.0,
+                  6.0,
+                  6.0,
+                  5.0,
+                  1.0,
+                  8.0,
+                  8.0,
+                  4.0,
+                  10.0,
+                  11.0,
+                  9.0,
+                  12.0,
+                  4.0,
+                  8.0,
+                  1.0,
+                  7.0,
+                  10.0,
+                  4.0,
+                  10.0,
+                  12.0,
+                  9.0,
+                  6.0,
+                  3.0,
+                  3.0,
+                  9.0,
+                  7.0,
+                  7.0,
+                  12.0,
+                  11.0,
+                  11.0
+                ]
+              }
+            ],
+            "digest": true
+          }
+        ],
+        "roundtrip": true
+      }
+    },
+    {
+      "name": "identity.trees-multi.dt-stump",
+      "verify": {
+        "estimator": "DecisionTreeClassifier",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "max_depth",
+            "kind": "int",
+            "value": 1
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "fit",
+            "tamper": true,
+            "arrays": [
+              {
+                "key": "X",
+                "dtype": "F32",
+                "shape": [
+                  12,
+                  3
+                ],
+                "data": [
+                  1.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  5.0,
+                  5.0,
+                  3.0,
+                  6.0,
+                  6.0,
+                  5.0,
+                  1.0,
+                  8.0,
+                  8.0,
+                  4.0,
+                  10.0,
+                  11.0,
+                  9.0,
+                  12.0,
+                  4.0,
+                  8.0,
+                  1.0,
+                  7.0,
+                  10.0,
+                  4.0,
+                  10.0,
+                  12.0,
+                  9.0,
+                  6.0,
+                  3.0,
+                  3.0,
+                  9.0,
+                  7.0,
+                  7.0,
+                  12.0,
+                  11.0,
+                  11.0
+                ]
+              },
+              {
+                "key": "y",
+                "dtype": "I64",
+                "shape": [
+                  12,
+                  2
+                ],
+                "data": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  1,
+                  0,
+                  1,
+                  0,
+                  1,
+                  1,
+                  0,
+                  1,
+                  0,
+                  1,
+                  0,
+                  1,
+                  1,
+                  1,
+                  1,
+                  1,
+                  1
+                ]
+              }
+            ]
+          },
+          {
+            "method": "predict_proba",
+            "arrays": [
+              {
+                "key": "X",
+                "dtype": "F32",
+                "shape": [
+                  12,
+                  3
+                ],
+                "data": [
+                  1.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  5.0,
+                  5.0,
+                  3.0,
+                  6.0,
+                  6.0,
+                  5.0,
+                  1.0,
+                  8.0,
+                  8.0,
+                  4.0,
+                  10.0,
+                  11.0,
+                  9.0,
+                  12.0,
+                  4.0,
+                  8.0,
+                  1.0,
+                  7.0,
+                  10.0,
+                  4.0,
+                  10.0,
+                  12.0,
+                  9.0,
+                  6.0,
+                  3.0,
+                  3.0,
+                  9.0,
+                  7.0,
+                  7.0,
+                  12.0,
+                  11.0,
+                  11.0
+                ]
+              }
+            ],
+            "digest": true
+          }
+        ],
+        "roundtrip": true
+      }
+    },
+    {
+      "name": "identity.trees-multi.dt-deep",
+      "verify": {
+        "estimator": "DecisionTreeClassifier",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "fit",
+            "tamper": true,
+            "arrays": [
+              {
+                "key": "X",
+                "dtype": "F32",
+                "shape": [
+                  12,
+                  3
+                ],
+                "data": [
+                  1.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  5.0,
+                  5.0,
+                  3.0,
+                  6.0,
+                  6.0,
+                  5.0,
+                  1.0,
+                  8.0,
+                  8.0,
+                  4.0,
+                  10.0,
+                  11.0,
+                  9.0,
+                  12.0,
+                  4.0,
+                  8.0,
+                  1.0,
+                  7.0,
+                  10.0,
+                  4.0,
+                  10.0,
+                  12.0,
+                  9.0,
+                  6.0,
+                  3.0,
+                  3.0,
+                  9.0,
+                  7.0,
+                  7.0,
+                  12.0,
+                  11.0,
+                  11.0
+                ]
+              },
+              {
+                "key": "y",
+                "dtype": "I64",
+                "shape": [
+                  12,
+                  2
+                ],
+                "data": [
+                  3,
+                  0,
+                  3,
+                  0,
+                  3,
+                  0,
+                  3,
+                  1,
+                  3,
+                  2,
+                  3,
+                  1,
+                  7,
+                  0,
+                  7,
+                  0,
+                  7,
+                  0,
+                  7,
+                  2,
+                  7,
+                  1,
+                  7,
+                  2
+                ]
+              }
+            ]
+          },
+          {
+            "method": "predict",
+            "arrays": [
+              {
+                "key": "X",
+                "dtype": "F32",
+                "shape": [
+                  4,
+                  3
+                ],
+                "data": [
+                  2.5,
+                  5.5,
+                  5.5,
+                  6.5,
+                  2.0,
+                  2.5,
+                  9.5,
+                  7.5,
+                  8.0,
+                  11.5,
+                  10.5,
+                  10.5
+                ]
+              }
+            ],
+            "digest": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "identity.trees-multi.dt-weighted",
+      "verify": {
+        "estimator": "DecisionTreeClassifier",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "max_depth",
+            "kind": "int",
+            "value": 3
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "fit",
+            "tamper": true,
+            "arrays": [
+              {
+                "key": "X",
+                "dtype": "F32",
+                "shape": [
+                  12,
+                  3
+                ],
+                "data": [
+                  1.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  5.0,
+                  5.0,
+                  3.0,
+                  6.0,
+                  6.0,
+                  5.0,
+                  1.0,
+                  8.0,
+                  8.0,
+                  4.0,
+                  10.0,
+                  11.0,
+                  9.0,
+                  12.0,
+                  4.0,
+                  8.0,
+                  1.0,
+                  7.0,
+                  10.0,
+                  4.0,
+                  10.0,
+                  12.0,
+                  9.0,
+                  6.0,
+                  3.0,
+                  3.0,
+                  9.0,
+                  7.0,
+                  7.0,
+                  12.0,
+                  11.0,
+                  11.0
+                ]
+              },
+              {
+                "key": "y",
+                "dtype": "I64",
+                "shape": [
+                  12,
+                  2
+                ],
+                "data": [
+                  3,
+                  0,
+                  3,
+                  0,
+                  3,
+                  0,
+                  3,
+                  1,
+                  3,
+                  2,
+                  3,
+                  1,
+                  7,
+                  0,
+                  7,
+                  0,
+                  7,
+                  0,
+                  7,
+                  2,
+                  7,
+                  1,
+                  7,
+                  2
+                ]
+              },
+              {
+                "key": "sample_weight",
+                "dtype": "F32",
+                "shape": [
+                  12
+                ],
+                "data": [
+                  1.0,
+                  2.0,
+                  1.0,
+                  3.0,
+                  1.0,
+                  2.0,
+                  2.0,
+                  1.0,
+                  3.0,
+                  1.0,
+                  2.0,
+                  1.0
+                ]
+              }
+            ]
+          },
+          {
+            "method": "predict_proba",
+            "arrays": [
+              {
+                "key": "X",
+                "dtype": "F32",
+                "shape": [
+                  12,
+                  3
+                ],
+                "data": [
+                  1.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  5.0,
+                  5.0,
+                  3.0,
+                  6.0,
+                  6.0,
+                  5.0,
+                  1.0,
+                  8.0,
+                  8.0,
+                  4.0,
+                  10.0,
+                  11.0,
+                  9.0,
+                  12.0,
+                  4.0,
+                  8.0,
+                  1.0,
+                  7.0,
+                  10.0,
+                  4.0,
+                  10.0,
+                  12.0,
+                  9.0,
+                  6.0,
+                  3.0,
+                  3.0,
+                  9.0,
+                  7.0,
+                  7.0,
+                  12.0,
+                  11.0,
+                  11.0
+                ]
+              }
+            ],
+            "digest": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "identity.trees-multi.dt-score",
+      "verify": {
+        "estimator": "DecisionTreeClassifier",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "max_depth",
+            "kind": "int",
+            "value": 2
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "fit",
+            "tamper": true,
+            "arrays": [
+              {
+                "key": "X",
+                "dtype": "F32",
+                "shape": [
+                  12,
+                  3
+                ],
+                "data": [
+                  1.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  5.0,
+                  5.0,
+                  3.0,
+                  6.0,
+                  6.0,
+                  5.0,
+                  1.0,
+                  8.0,
+                  8.0,
+                  4.0,
+                  10.0,
+                  11.0,
+                  9.0,
+                  12.0,
+                  4.0,
+                  8.0,
+                  1.0,
+                  7.0,
+                  10.0,
+                  4.0,
+                  10.0,
+                  12.0,
+                  9.0,
+                  6.0,
+                  3.0,
+                  3.0,
+                  9.0,
+                  7.0,
+                  7.0,
+                  12.0,
+                  11.0,
+                  11.0
+                ]
+              },
+              {
+                "key": "y",
+                "dtype": "I64",
+                "shape": [
+                  12,
+                  2
+                ],
+                "data": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  1,
+                  0,
+                  1,
+                  0,
+                  1,
+                  1,
+                  0,
+                  1,
+                  0,
+                  1,
+                  0,
+                  1,
+                  1,
+                  1,
+                  1,
+                  1,
+                  1
+                ]
+              }
+            ]
+          },
+          {
+            "method": "score",
+            "arrays": [
+              {
+                "key": "X",
+                "dtype": "F32",
+                "shape": [
+                  12,
+                  3
+                ],
+                "data": [
+                  1.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  5.0,
+                  5.0,
+                  3.0,
+                  6.0,
+                  6.0,
+                  5.0,
+                  1.0,
+                  8.0,
+                  8.0,
+                  4.0,
+                  10.0,
+                  11.0,
+                  9.0,
+                  12.0,
+                  4.0,
+                  8.0,
+                  1.0,
+                  7.0,
+                  10.0,
+                  4.0,
+                  10.0,
+                  12.0,
+                  9.0,
+                  6.0,
+                  3.0,
+                  3.0,
+                  9.0,
+                  7.0,
+                  7.0,
+                  12.0,
+                  11.0,
+                  11.0
+                ]
+              },
+              {
+                "key": "y",
+                "dtype": "I64",
+                "shape": [
+                  12,
+                  2
+                ],
+                "data": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  1,
+                  0,
+                  1,
+                  0,
+                  1,
+                  1,
+                  0,
+                  1,
+                  0,
+                  1,
+                  0,
+                  1,
+                  1,
+                  1,
+                  1,
+                  1,
+                  1
+                ]
+              }
+            ],
+            "digest": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "identity.trees-multi.rf-proba",
+      "verify": {
+        "estimator": "RandomForestClassifier",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "n_estimators",
+            "kind": "int",
+            "value": 4
+          },
+          {
+            "param": "max_depth",
+            "kind": "int",
+            "value": 3
+          },
+          {
+            "param": "random_state",
+            "kind": "int",
+            "value": 7
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "fit",
+            "tamper": true,
+            "arrays": [
+              {
+                "key": "X",
+                "dtype": "F32",
+                "shape": [
+                  12,
+                  3
+                ],
+                "data": [
+                  1.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  5.0,
+                  5.0,
+                  3.0,
+                  6.0,
+                  6.0,
+                  5.0,
+                  1.0,
+                  8.0,
+                  8.0,
+                  4.0,
+                  10.0,
+                  11.0,
+                  9.0,
+                  12.0,
+                  4.0,
+                  8.0,
+                  1.0,
+                  7.0,
+                  10.0,
+                  4.0,
+                  10.0,
+                  12.0,
+                  9.0,
+                  6.0,
+                  3.0,
+                  3.0,
+                  9.0,
+                  7.0,
+                  7.0,
+                  12.0,
+                  11.0,
+                  11.0
+                ]
+              },
+              {
+                "key": "y",
+                "dtype": "I64",
+                "shape": [
+                  12,
+                  2
+                ],
+                "data": [
+                  3,
+                  0,
+                  3,
+                  0,
+                  3,
+                  0,
+                  3,
+                  1,
+                  3,
+                  2,
+                  3,
+                  1,
+                  7,
+                  0,
+                  7,
+                  0,
+                  7,
+                  0,
+                  7,
+                  2,
+                  7,
+                  1,
+                  7,
+                  2
+                ]
+              }
+            ]
+          },
+          {
+            "method": "predict_proba",
+            "arrays": [
+              {
+                "key": "X",
+                "dtype": "F32",
+                "shape": [
+                  12,
+                  3
+                ],
+                "data": [
+                  1.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  5.0,
+                  5.0,
+                  3.0,
+                  6.0,
+                  6.0,
+                  5.0,
+                  1.0,
+                  8.0,
+                  8.0,
+                  4.0,
+                  10.0,
+                  11.0,
+                  9.0,
+                  12.0,
+                  4.0,
+                  8.0,
+                  1.0,
+                  7.0,
+                  10.0,
+                  4.0,
+                  10.0,
+                  12.0,
+                  9.0,
+                  6.0,
+                  3.0,
+                  3.0,
+                  9.0,
+                  7.0,
+                  7.0,
+                  12.0,
+                  11.0,
+                  11.0
+                ]
+              }
+            ],
+            "digest": true
+          }
+        ],
+        "roundtrip": true
+      }
+    },
+    {
+      "name": "identity.trees-multi.rf-predict",
+      "verify": {
+        "estimator": "RandomForestClassifier",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "n_estimators",
+            "kind": "int",
+            "value": 4
+          },
+          {
+            "param": "max_depth",
+            "kind": "int",
+            "value": 3
+          },
+          {
+            "param": "random_state",
+            "kind": "int",
+            "value": 7
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "fit",
+            "tamper": true,
+            "arrays": [
+              {
+                "key": "X",
+                "dtype": "F32",
+                "shape": [
+                  12,
+                  3
+                ],
+                "data": [
+                  1.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  5.0,
+                  5.0,
+                  3.0,
+                  6.0,
+                  6.0,
+                  5.0,
+                  1.0,
+                  8.0,
+                  8.0,
+                  4.0,
+                  10.0,
+                  11.0,
+                  9.0,
+                  12.0,
+                  4.0,
+                  8.0,
+                  1.0,
+                  7.0,
+                  10.0,
+                  4.0,
+                  10.0,
+                  12.0,
+                  9.0,
+                  6.0,
+                  3.0,
+                  3.0,
+                  9.0,
+                  7.0,
+                  7.0,
+                  12.0,
+                  11.0,
+                  11.0
+                ]
+              },
+              {
+                "key": "y",
+                "dtype": "I64",
+                "shape": [
+                  12,
+                  2
+                ],
+                "data": [
+                  3,
+                  0,
+                  3,
+                  0,
+                  3,
+                  0,
+                  3,
+                  1,
+                  3,
+                  2,
+                  3,
+                  1,
+                  7,
+                  0,
+                  7,
+                  0,
+                  7,
+                  0,
+                  7,
+                  2,
+                  7,
+                  1,
+                  7,
+                  2
+                ]
+              }
+            ]
+          },
+          {
+            "method": "predict",
+            "arrays": [
+              {
+                "key": "X",
+                "dtype": "F32",
+                "shape": [
+                  4,
+                  3
+                ],
+                "data": [
+                  2.5,
+                  5.5,
+                  5.5,
+                  6.5,
+                  2.0,
+                  2.5,
+                  9.5,
+                  7.5,
+                  8.0,
+                  11.5,
+                  10.5,
+                  10.5
+                ]
+              }
+            ],
+            "digest": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "identity.trees-multi.rf-score",
+      "verify": {
+        "estimator": "RandomForestClassifier",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "n_estimators",
+            "kind": "int",
+            "value": 4
+          },
+          {
+            "param": "max_depth",
+            "kind": "int",
+            "value": 3
+          },
+          {
+            "param": "random_state",
+            "kind": "int",
+            "value": 7
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "fit",
+            "tamper": true,
+            "arrays": [
+              {
+                "key": "X",
+                "dtype": "F32",
+                "shape": [
+                  12,
+                  3
+                ],
+                "data": [
+                  1.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  5.0,
+                  5.0,
+                  3.0,
+                  6.0,
+                  6.0,
+                  5.0,
+                  1.0,
+                  8.0,
+                  8.0,
+                  4.0,
+                  10.0,
+                  11.0,
+                  9.0,
+                  12.0,
+                  4.0,
+                  8.0,
+                  1.0,
+                  7.0,
+                  10.0,
+                  4.0,
+                  10.0,
+                  12.0,
+                  9.0,
+                  6.0,
+                  3.0,
+                  3.0,
+                  9.0,
+                  7.0,
+                  7.0,
+                  12.0,
+                  11.0,
+                  11.0
+                ]
+              },
+              {
+                "key": "y",
+                "dtype": "I64",
+                "shape": [
+                  12,
+                  2
+                ],
+                "data": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  1,
+                  0,
+                  1,
+                  0,
+                  1,
+                  1,
+                  0,
+                  1,
+                  0,
+                  1,
+                  0,
+                  1,
+                  1,
+                  1,
+                  1,
+                  1,
+                  1
+                ]
+              }
+            ]
+          },
+          {
+            "method": "score",
+            "arrays": [
+              {
+                "key": "X",
+                "dtype": "F32",
+                "shape": [
+                  12,
+                  3
+                ],
+                "data": [
+                  1.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  5.0,
+                  5.0,
+                  3.0,
+                  6.0,
+                  6.0,
+                  5.0,
+                  1.0,
+                  8.0,
+                  8.0,
+                  4.0,
+                  10.0,
+                  11.0,
+                  9.0,
+                  12.0,
+                  4.0,
+                  8.0,
+                  1.0,
+                  7.0,
+                  10.0,
+                  4.0,
+                  10.0,
+                  12.0,
+                  9.0,
+                  6.0,
+                  3.0,
+                  3.0,
+                  9.0,
+                  7.0,
+                  7.0,
+                  12.0,
+                  11.0,
+                  11.0
+                ]
+              },
+              {
+                "key": "y",
+                "dtype": "I64",
+                "shape": [
+                  12,
+                  2
+                ],
+                "data": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  1,
+                  0,
+                  1,
+                  0,
+                  1,
+                  1,
+                  0,
+                  1,
+                  0,
+                  1,
+                  0,
+                  1,
+                  1,
+                  1,
+                  1,
+                  1,
+                  1
+                ]
+              }
+            ],
+            "digest": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "identity.trees-multi.rf-deep",
+      "verify": {
+        "estimator": "RandomForestClassifier",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "n_estimators",
+            "kind": "int",
+            "value": 4
+          },
+          {
+            "param": "random_state",
+            "kind": "int",
+            "value": 7
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "fit",
+            "tamper": true,
+            "arrays": [
+              {
+                "key": "X",
+                "dtype": "F32",
+                "shape": [
+                  12,
+                  3
+                ],
+                "data": [
+                  1.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  5.0,
+                  5.0,
+                  3.0,
+                  6.0,
+                  6.0,
+                  5.0,
+                  1.0,
+                  8.0,
+                  8.0,
+                  4.0,
+                  10.0,
+                  11.0,
+                  9.0,
+                  12.0,
+                  4.0,
+                  8.0,
+                  1.0,
+                  7.0,
+                  10.0,
+                  4.0,
+                  10.0,
+                  12.0,
+                  9.0,
+                  6.0,
+                  3.0,
+                  3.0,
+                  9.0,
+                  7.0,
+                  7.0,
+                  12.0,
+                  11.0,
+                  11.0
+                ]
+              },
+              {
+                "key": "y",
+                "dtype": "I64",
+                "shape": [
+                  12,
+                  2
+                ],
+                "data": [
+                  3,
+                  0,
+                  3,
+                  0,
+                  3,
+                  0,
+                  3,
+                  1,
+                  3,
+                  2,
+                  3,
+                  1,
+                  7,
+                  0,
+                  7,
+                  0,
+                  7,
+                  0,
+                  7,
+                  2,
+                  7,
+                  1,
+                  7,
+                  2
+                ]
+              }
+            ]
+          },
+          {
+            "method": "predict_proba",
+            "arrays": [
+              {
+                "key": "X",
+                "dtype": "F32",
+                "shape": [
+                  4,
+                  3
+                ],
+                "data": [
+                  2.5,
+                  5.5,
+                  5.5,
+                  6.5,
+                  2.0,
+                  2.5,
+                  9.5,
+                  7.5,
+                  8.0,
+                  11.5,
+                  10.5,
+                  10.5
+                ]
+              }
+            ],
+            "digest": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "identity.trees-multi.rf-weighted",
+      "verify": {
+        "estimator": "RandomForestClassifier",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "n_estimators",
+            "kind": "int",
+            "value": 4
+          },
+          {
+            "param": "max_depth",
+            "kind": "int",
+            "value": 3
+          },
+          {
+            "param": "random_state",
+            "kind": "int",
+            "value": 7
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "fit",
+            "tamper": true,
+            "arrays": [
+              {
+                "key": "X",
+                "dtype": "F32",
+                "shape": [
+                  12,
+                  3
+                ],
+                "data": [
+                  1.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  5.0,
+                  5.0,
+                  3.0,
+                  6.0,
+                  6.0,
+                  5.0,
+                  1.0,
+                  8.0,
+                  8.0,
+                  4.0,
+                  10.0,
+                  11.0,
+                  9.0,
+                  12.0,
+                  4.0,
+                  8.0,
+                  1.0,
+                  7.0,
+                  10.0,
+                  4.0,
+                  10.0,
+                  12.0,
+                  9.0,
+                  6.0,
+                  3.0,
+                  3.0,
+                  9.0,
+                  7.0,
+                  7.0,
+                  12.0,
+                  11.0,
+                  11.0
+                ]
+              },
+              {
+                "key": "y",
+                "dtype": "I64",
+                "shape": [
+                  12,
+                  2
+                ],
+                "data": [
+                  3,
+                  0,
+                  3,
+                  0,
+                  3,
+                  0,
+                  3,
+                  1,
+                  3,
+                  2,
+                  3,
+                  1,
+                  7,
+                  0,
+                  7,
+                  0,
+                  7,
+                  0,
+                  7,
+                  2,
+                  7,
+                  1,
+                  7,
+                  2
+                ]
+              },
+              {
+                "key": "sample_weight",
+                "dtype": "F32",
+                "shape": [
+                  12
+                ],
+                "data": [
+                  1.0,
+                  2.0,
+                  1.0,
+                  3.0,
+                  1.0,
+                  2.0,
+                  2.0,
+                  1.0,
+                  3.0,
+                  1.0,
+                  2.0,
+                  1.0
+                ]
+              }
+            ]
+          },
+          {
+            "method": "predict_proba",
+            "arrays": [
+              {
+                "key": "X",
+                "dtype": "F32",
+                "shape": [
+                  12,
+                  3
+                ],
+                "data": [
+                  1.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  5.0,
+                  5.0,
+                  3.0,
+                  6.0,
+                  6.0,
+                  5.0,
+                  1.0,
+                  8.0,
+                  8.0,
+                  4.0,
+                  10.0,
+                  11.0,
+                  9.0,
+                  12.0,
+                  4.0,
+                  8.0,
+                  1.0,
+                  7.0,
+                  10.0,
+                  4.0,
+                  10.0,
+                  12.0,
+                  9.0,
+                  6.0,
+                  3.0,
+                  3.0,
+                  9.0,
+                  7.0,
+                  7.0,
+                  12.0,
+                  11.0,
+                  11.0
+                ]
+              }
+            ],
+            "digest": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "identity.trees-multi.rf-noboot-weighted",
+      "verify": {
+        "estimator": "RandomForestClassifier",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "n_estimators",
+            "kind": "int",
+            "value": 2
+          },
+          {
+            "param": "max_depth",
+            "kind": "int",
+            "value": 3
+          },
+          {
+            "param": "bootstrap",
+            "kind": "bool",
+            "value": false
+          },
+          {
+            "param": "criterion",
+            "kind": "str",
+            "value": "entropy"
+          },
+          {
+            "param": "random_state",
+            "kind": "int",
+            "value": 7
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "fit",
+            "tamper": true,
+            "arrays": [
+              {
+                "key": "X",
+                "dtype": "F32",
+                "shape": [
+                  12,
+                  3
+                ],
+                "data": [
+                  1.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  5.0,
+                  5.0,
+                  3.0,
+                  6.0,
+                  6.0,
+                  5.0,
+                  1.0,
+                  8.0,
+                  8.0,
+                  4.0,
+                  10.0,
+                  11.0,
+                  9.0,
+                  12.0,
+                  4.0,
+                  8.0,
+                  1.0,
+                  7.0,
+                  10.0,
+                  4.0,
+                  10.0,
+                  12.0,
+                  9.0,
+                  6.0,
+                  3.0,
+                  3.0,
+                  9.0,
+                  7.0,
+                  7.0,
+                  12.0,
+                  11.0,
+                  11.0
+                ]
+              },
+              {
+                "key": "y",
+                "dtype": "I64",
+                "shape": [
+                  12,
+                  2
+                ],
+                "data": [
+                  3,
+                  0,
+                  3,
+                  0,
+                  3,
+                  0,
+                  3,
+                  1,
+                  3,
+                  2,
+                  3,
+                  1,
+                  7,
+                  0,
+                  7,
+                  0,
+                  7,
+                  0,
+                  7,
+                  2,
+                  7,
+                  1,
+                  7,
+                  2
+                ]
+              },
+              {
+                "key": "sample_weight",
+                "dtype": "F32",
+                "shape": [
+                  12
+                ],
+                "data": [
+                  1.0,
+                  2.0,
+                  1.0,
+                  3.0,
+                  1.0,
+                  2.0,
+                  2.0,
+                  1.0,
+                  3.0,
+                  1.0,
+                  2.0,
+                  1.0
+                ]
+              }
+            ]
+          },
+          {
+            "method": "predict_proba",
+            "arrays": [
+              {
+                "key": "X",
+                "dtype": "F32",
+                "shape": [
+                  12,
+                  3
+                ],
+                "data": [
+                  1.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  5.0,
+                  5.0,
+                  3.0,
+                  6.0,
+                  6.0,
+                  5.0,
+                  1.0,
+                  8.0,
+                  8.0,
+                  4.0,
+                  10.0,
+                  11.0,
+                  9.0,
+                  12.0,
+                  4.0,
+                  8.0,
+                  1.0,
+                  7.0,
+                  10.0,
+                  4.0,
+                  10.0,
+                  12.0,
+                  9.0,
+                  6.0,
+                  3.0,
+                  3.0,
+                  9.0,
+                  7.0,
+                  7.0,
+                  12.0,
+                  11.0,
+                  11.0
+                ]
+              }
+            ],
+            "digest": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "identity.trees-multi.rf-oob-refused",
+      "verify": {
+        "estimator": "RandomForestClassifier",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "n_estimators",
+            "kind": "int",
+            "value": 4
+          },
+          {
+            "param": "max_depth",
+            "kind": "int",
+            "value": 3
+          },
+          {
+            "param": "random_state",
+            "kind": "int",
+            "value": 7
+          },
+          {
+            "param": "oob_score",
+            "kind": "bool",
+            "value": true
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "fit",
+            "arrays": [
+              {
+                "key": "X",
+                "dtype": "F32",
+                "shape": [
+                  12,
+                  3
+                ],
+                "data": [
+                  1.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  5.0,
+                  5.0,
+                  3.0,
+                  6.0,
+                  6.0,
+                  5.0,
+                  1.0,
+                  8.0,
+                  8.0,
+                  4.0,
+                  10.0,
+                  11.0,
+                  9.0,
+                  12.0,
+                  4.0,
+                  8.0,
+                  1.0,
+                  7.0,
+                  10.0,
+                  4.0,
+                  10.0,
+                  12.0,
+                  9.0,
+                  6.0,
+                  3.0,
+                  3.0,
+                  9.0,
+                  7.0,
+                  7.0,
+                  12.0,
+                  11.0,
+                  11.0
+                ]
+              },
+              {
+                "key": "y",
+                "dtype": "I64",
+                "shape": [
+                  12,
+                  2
+                ],
+                "data": [
+                  3,
+                  0,
+                  3,
+                  0,
+                  3,
+                  0,
+                  3,
+                  1,
+                  3,
+                  2,
+                  3,
+                  1,
+                  7,
+                  0,
+                  7,
+                  0,
+                  7,
+                  0,
+                  7,
+                  2,
+                  7,
+                  1,
+                  7,
+                  2
+                ]
+              }
+            ],
+            "digest": true
+          }
+        ],
+        "expect_refusal": "out-of-bag outputs of a multi-output"
+      }
+    },
+    {
+      "name": "identity.trees-multi.dt-score-refused",
+      "verify": {
+        "estimator": "DecisionTreeClassifier",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "max_depth",
+            "kind": "int",
+            "value": 2
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "fit",
+            "arrays": [
+              {
+                "key": "X",
+                "dtype": "F32",
+                "shape": [
+                  12,
+                  3
+                ],
+                "data": [
+                  1.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  5.0,
+                  5.0,
+                  3.0,
+                  6.0,
+                  6.0,
+                  5.0,
+                  1.0,
+                  8.0,
+                  8.0,
+                  4.0,
+                  10.0,
+                  11.0,
+                  9.0,
+                  12.0,
+                  4.0,
+                  8.0,
+                  1.0,
+                  7.0,
+                  10.0,
+                  4.0,
+                  10.0,
+                  12.0,
+                  9.0,
+                  6.0,
+                  3.0,
+                  3.0,
+                  9.0,
+                  7.0,
+                  7.0,
+                  12.0,
+                  11.0,
+                  11.0
+                ]
+              },
+              {
+                "key": "y",
+                "dtype": "I64",
+                "shape": [
+                  12,
+                  2
+                ],
+                "data": [
+                  3,
+                  0,
+                  3,
+                  0,
+                  3,
+                  0,
+                  3,
+                  1,
+                  3,
+                  2,
+                  3,
+                  1,
+                  7,
+                  0,
+                  7,
+                  0,
+                  7,
+                  0,
+                  7,
+                  2,
+                  7,
+                  1,
+                  7,
+                  2
+                ]
+              }
+            ]
+          },
+          {
+            "method": "score",
+            "arrays": [
+              {
+                "key": "X",
+                "dtype": "F32",
+                "shape": [
+                  12,
+                  3
+                ],
+                "data": [
+                  1.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  5.0,
+                  5.0,
+                  3.0,
+                  6.0,
+                  6.0,
+                  5.0,
+                  1.0,
+                  8.0,
+                  8.0,
+                  4.0,
+                  10.0,
+                  11.0,
+                  9.0,
+                  12.0,
+                  4.0,
+                  8.0,
+                  1.0,
+                  7.0,
+                  10.0,
+                  4.0,
+                  10.0,
+                  12.0,
+                  9.0,
+                  6.0,
+                  3.0,
+                  3.0,
+                  9.0,
+                  7.0,
+                  7.0,
+                  12.0,
+                  11.0,
+                  11.0
+                ]
+              },
+              {
+                "key": "y",
+                "dtype": "I64",
+                "shape": [
+                  12,
+                  2
+                ],
+                "data": [
+                  3,
+                  0,
+                  3,
+                  0,
+                  3,
+                  0,
+                  3,
+                  1,
+                  3,
+                  2,
+                  3,
+                  1,
+                  7,
+                  0,
+                  7,
+                  0,
+                  7,
+                  0,
+                  7,
+                  2,
+                  7,
+                  1,
+                  7,
+                  2
+                ]
+              }
+            ],
+            "digest": true
+          }
+        ],
+        "expect_refusal": "multiclass-multioutput"
+      }
+    },
+    {
+      "name": "identity.trees-multi.rf-score-refused",
+      "verify": {
+        "estimator": "RandomForestClassifier",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "n_estimators",
+            "kind": "int",
+            "value": 4
+          },
+          {
+            "param": "max_depth",
+            "kind": "int",
+            "value": 3
+          },
+          {
+            "param": "random_state",
+            "kind": "int",
+            "value": 7
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "fit",
+            "arrays": [
+              {
+                "key": "X",
+                "dtype": "F32",
+                "shape": [
+                  12,
+                  3
+                ],
+                "data": [
+                  1.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  5.0,
+                  5.0,
+                  3.0,
+                  6.0,
+                  6.0,
+                  5.0,
+                  1.0,
+                  8.0,
+                  8.0,
+                  4.0,
+                  10.0,
+                  11.0,
+                  9.0,
+                  12.0,
+                  4.0,
+                  8.0,
+                  1.0,
+                  7.0,
+                  10.0,
+                  4.0,
+                  10.0,
+                  12.0,
+                  9.0,
+                  6.0,
+                  3.0,
+                  3.0,
+                  9.0,
+                  7.0,
+                  7.0,
+                  12.0,
+                  11.0,
+                  11.0
+                ]
+              },
+              {
+                "key": "y",
+                "dtype": "I64",
+                "shape": [
+                  12,
+                  2
+                ],
+                "data": [
+                  3,
+                  0,
+                  3,
+                  0,
+                  3,
+                  0,
+                  3,
+                  1,
+                  3,
+                  2,
+                  3,
+                  1,
+                  7,
+                  0,
+                  7,
+                  0,
+                  7,
+                  0,
+                  7,
+                  2,
+                  7,
+                  1,
+                  7,
+                  2
+                ]
+              }
+            ]
+          },
+          {
+            "method": "score",
+            "arrays": [
+              {
+                "key": "X",
+                "dtype": "F32",
+                "shape": [
+                  12,
+                  3
+                ],
+                "data": [
+                  1.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  5.0,
+                  5.0,
+                  3.0,
+                  6.0,
+                  6.0,
+                  5.0,
+                  1.0,
+                  8.0,
+                  8.0,
+                  4.0,
+                  10.0,
+                  11.0,
+                  9.0,
+                  12.0,
+                  4.0,
+                  8.0,
+                  1.0,
+                  7.0,
+                  10.0,
+                  4.0,
+                  10.0,
+                  12.0,
+                  9.0,
+                  6.0,
+                  3.0,
+                  3.0,
+                  9.0,
+                  7.0,
+                  7.0,
+                  12.0,
+                  11.0,
+                  11.0
+                ]
+              },
+              {
+                "key": "y",
+                "dtype": "I64",
+                "shape": [
+                  12,
+                  2
+                ],
+                "data": [
+                  3,
+                  0,
+                  3,
+                  0,
+                  3,
+                  0,
+                  3,
+                  1,
+                  3,
+                  2,
+                  3,
+                  1,
+                  7,
+                  0,
+                  7,
+                  0,
+                  7,
+                  0,
+                  7,
+                  2,
+                  7,
+                  1,
+                  7,
+                  2
+                ]
+              }
+            ],
+            "digest": true
+          }
+        ],
+        "expect_refusal": "multiclass-multioutput"
+      }
+    },
+    {
+      "name": "identity.trees-multi.et-refused",
+      "verify": {
+        "estimator": "ExtraTreesClassifier",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "n_estimators",
+            "kind": "int",
+            "value": 2
+          },
+          {
+            "param": "random_state",
+            "kind": "int",
+            "value": 7
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "fit",
+            "arrays": [
+              {
+                "key": "X",
+                "dtype": "F32",
+                "shape": [
+                  12,
+                  3
+                ],
+                "data": [
+                  1.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  5.0,
+                  5.0,
+                  3.0,
+                  6.0,
+                  6.0,
+                  5.0,
+                  1.0,
+                  8.0,
+                  8.0,
+                  4.0,
+                  10.0,
+                  11.0,
+                  9.0,
+                  12.0,
+                  4.0,
+                  8.0,
+                  1.0,
+                  7.0,
+                  10.0,
+                  4.0,
+                  10.0,
+                  12.0,
+                  9.0,
+                  6.0,
+                  3.0,
+                  3.0,
+                  9.0,
+                  7.0,
+                  7.0,
+                  12.0,
+                  11.0,
+                  11.0
+                ]
+              },
+              {
+                "key": "y",
+                "dtype": "I64",
+                "shape": [
+                  12,
+                  2
+                ],
+                "data": [
+                  3,
+                  0,
+                  3,
+                  0,
+                  3,
+                  0,
+                  3,
+                  1,
+                  3,
+                  2,
+                  3,
+                  1,
+                  7,
+                  0,
+                  7,
+                  0,
+                  7,
+                  0,
+                  7,
+                  2,
+                  7,
+                  1,
+                  7,
+                  2
+                ]
+              }
+            ],
+            "digest": true
+          }
+        ],
+        "expect_refusal": "fits one label column"
+      }
+    },
+    {
+      "name": "identity.trees-multi.dt-random-refused",
+      "verify": {
+        "estimator": "DecisionTreeClassifier",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "splitter",
+            "kind": "str",
+            "value": "random"
+          },
+          {
+            "param": "random_state",
+            "kind": "int",
+            "value": 7
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "fit",
+            "arrays": [
+              {
+                "key": "X",
+                "dtype": "F32",
+                "shape": [
+                  12,
+                  3
+                ],
+                "data": [
+                  1.0,
+                  2.0,
+                  2.0,
+                  2.0,
+                  5.0,
+                  5.0,
+                  3.0,
+                  6.0,
+                  6.0,
+                  5.0,
+                  1.0,
+                  8.0,
+                  8.0,
+                  4.0,
+                  10.0,
+                  11.0,
+                  9.0,
+                  12.0,
+                  4.0,
+                  8.0,
+                  1.0,
+                  7.0,
+                  10.0,
+                  4.0,
+                  10.0,
+                  12.0,
+                  9.0,
+                  6.0,
+                  3.0,
+                  3.0,
+                  9.0,
+                  7.0,
+                  7.0,
+                  12.0,
+                  11.0,
+                  11.0
+                ]
+              },
+              {
+                "key": "y",
+                "dtype": "I64",
+                "shape": [
+                  12,
+                  2
+                ],
+                "data": [
+                  3,
+                  0,
+                  3,
+                  0,
+                  3,
+                  0,
+                  3,
+                  1,
+                  3,
+                  2,
+                  3,
+                  1,
+                  7,
+                  0,
+                  7,
+                  0,
+                  7,
+                  0,
+                  7,
+                  2,
+                  7,
+                  1,
+                  7,
+                  2
+                ]
+              }
+            ],
+            "digest": true
+          }
+        ],
+        "expect_refusal": "fits one label column"
+      }
+    },
+    {
       "name": "identity.x-neighbors-lof",
       "verify": {
         "estimator": "LocalOutlierFactor",
@@ -268879,6 +271558,82 @@
   ],
   "split_outputs": [
     {
+      "estimator": "RandomForestClassifier",
+      "method": "predict_proba",
+      "attribute": "n_classes_per_output_",
+      "rows": 12,
+      "cols": 3,
+      "x": [
+        -0.25,
+        0.0,
+        0.25,
+        0.0,
+        0.25,
+        -0.25,
+        0.25,
+        -0.25,
+        0.0,
+        -0.25,
+        0.0,
+        0.25,
+        0.0,
+        0.25,
+        -0.25,
+        0.25,
+        -0.25,
+        0.0,
+        9.75,
+        10.0,
+        10.25,
+        10.0,
+        10.25,
+        9.75,
+        10.25,
+        9.75,
+        10.0,
+        9.75,
+        10.0,
+        10.25,
+        10.0,
+        10.25,
+        9.75,
+        10.25,
+        9.75,
+        10.0
+      ],
+      "outputs": 2,
+      "y": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        1.0,
+        0.0,
+        2.0,
+        0.0,
+        2.0,
+        1.0,
+        0.0,
+        1.0,
+        0.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        2.0,
+        1.0,
+        2.0
+      ],
+      "counts": [
+        2,
+        3
+      ]
+    },
+    {
       "estimator": "KNeighborsClassifier",
       "method": "predict_proba",
       "attribute": "n_classes_per_output_",
@@ -268956,6 +271711,82 @@
     },
     {
       "estimator": "RadiusNeighborsClassifier",
+      "method": "predict_proba",
+      "attribute": "n_classes_per_output_",
+      "rows": 12,
+      "cols": 3,
+      "x": [
+        -0.25,
+        0.0,
+        0.25,
+        0.0,
+        0.25,
+        -0.25,
+        0.25,
+        -0.25,
+        0.0,
+        -0.25,
+        0.0,
+        0.25,
+        0.0,
+        0.25,
+        -0.25,
+        0.25,
+        -0.25,
+        0.0,
+        9.75,
+        10.0,
+        10.25,
+        10.0,
+        10.25,
+        9.75,
+        10.25,
+        9.75,
+        10.0,
+        9.75,
+        10.0,
+        10.25,
+        10.0,
+        10.25,
+        9.75,
+        10.25,
+        9.75,
+        10.0
+      ],
+      "outputs": 2,
+      "y": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        1.0,
+        0.0,
+        2.0,
+        0.0,
+        2.0,
+        1.0,
+        0.0,
+        1.0,
+        0.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        2.0,
+        1.0,
+        2.0
+      ],
+      "counts": [
+        2,
+        3
+      ]
+    },
+    {
+      "estimator": "DecisionTreeClassifier",
       "method": "predict_proba",
       "attribute": "n_classes_per_output_",
       "rows": 12,

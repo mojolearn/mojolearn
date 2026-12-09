@@ -215,7 +215,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 1136416063521475032LL;
+inline constexpr std::int64_t schema_hash = 479716518572060693LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -10250,12 +10250,22 @@ public:
 
     /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    /// When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs()`, which answers one array per output.
     template <class T = float>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+        Matrix<T> answer = call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+        split_refuse("n_classes_per_output_", "ValueError: RandomForestClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs");
+        return answer;
     }
     void predict_proba(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+        split_refuse("n_classes_per_output_", "ValueError: RandomForestClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs");
+    }
+    /// predict_proba_outputs(X): One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer.
+    /// Each part is a (rows, k_j) column-major view into the one buffer the result owns.
+    template <class T = float>
+    PerOutput<T> predict_proba_outputs(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_split<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, "n_classes_per_output_");
     }
 
     /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
@@ -10324,12 +10334,17 @@ public:
     template <class T = float>
     Matrix<T> feature_importances_() { return attribute<T>("feature_importances_"); }
 
-    /// n_classes_: Number of classes.
-    std::int64_t n_classes_() { return integer_attribute("n_classes_"); }
+    /// n_classes_: Number of classes (a list, one count per output, for a fit on a 2-D `y`).
+    template <class T = std::int64_t>
+    Matrix<T> n_classes_() { return attribute<T>("n_classes_"); }
 
     /// classes_: Class labels in sorted order (numbers by value, strings by code point).
     template <class T = double>
     Matrix<T> classes_() { return attribute<T>("classes_"); }
+
+    /// n_classes_per_output_: The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`).
+    template <class T = std::int64_t>
+    Matrix<T> n_classes_per_output_() { return attribute<T>("n_classes_per_output_"); }
 
     /// oob_score_: Out-of-bag score; present when `oob_score=True`.
     double oob_score_() { return scalar_attribute("oob_score_"); }
@@ -41353,12 +41368,22 @@ public:
 
     /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// predict_proba(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    /// When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs()`, which answers one array per output.
     template <class T = float>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+        Matrix<T> answer = call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+        split_refuse("n_classes_per_output_", "ValueError: DecisionTreeClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs");
+        return answer;
     }
     void predict_proba(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
         call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+        split_refuse("n_classes_per_output_", "ValueError: DecisionTreeClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs");
+    }
+    /// predict_proba_outputs(X): One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer.
+    /// Each part is a (rows, k_j) column-major view into the one buffer the result owns.
+    template <class T = float>
+    PerOutput<T> predict_proba_outputs(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_split<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, "n_classes_per_output_");
     }
 
     /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
@@ -41426,12 +41451,17 @@ public:
     /// n_features_in_: Number of features seen in `fit`.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }
 
-    /// n_classes_: Number of classes.
-    std::int64_t n_classes_() { return integer_attribute("n_classes_"); }
+    /// n_classes_: Number of classes (a list, one count per output, for a fit on a 2-D `y`).
+    template <class T = std::int64_t>
+    Matrix<T> n_classes_() { return attribute<T>("n_classes_"); }
 
     /// classes_: Class labels seen in `fit`.
     template <class T = double>
     Matrix<T> classes_() { return attribute<T>("classes_"); }
+
+    /// n_classes_per_output_: The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`).
+    template <class T = std::int64_t>
+    Matrix<T> n_classes_per_output_() { return attribute<T>("n_classes_per_output_"); }
 
     /// fit_loop_: The number of trees the last fit's loop built and the time in milliseconds the loop took.
     /// Python's tuple.

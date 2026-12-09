@@ -23,7 +23,7 @@ from core.split_verify import verify_ask_at
 from core.split_verify import verify_serve, verify_serve_refused
 
 #: the lanes of this table (the front's index numbers them 0 .. count - 1 here)
-comptime VERIFY_TREES_LANE_COUNT = 405
+comptime VERIFY_TREES_LANE_COUNT = 421
 
 
 def _f64(values: List[Float64]) -> List[Float64]:
@@ -10336,6 +10336,381 @@ def _lane_369() raises -> VerifyLane:
 
 
 def _lane_370() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.trees-multi.dt-proba"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 0
+    lane.fit_form = 0
+    lane.estimator = String("DecisionTreeClassifier")
+    lane.fit_method = String("")
+    lane.keys.append(String("max_depth"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    var call_0 = VerifyCall(String("fit"))
+    call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("0000803f0000004000000040000000400000a0400000a040000040400000c0400000c0400000a0400000803f0000004100000041000080400000204100003041000010410000404100008040000000410000803f0000e04000002041000080400000204100004041000010410000c0400000404000004040000010410000e0400000e040000040410000304100003041"))))
+    call_0.arrays.append(VerifyArray(String("y"), 3, _shape([Int64(12), Int64(2)]), verify_hex_bytes(String("030000000000000000000000000000000300000000000000000000000000000003000000000000000000000000000000030000000000000001000000000000000300000000000000020000000000000003000000000000000100000000000000070000000000000000000000000000000700000000000000000000000000000007000000000000000000000000000000070000000000000002000000000000000700000000000000010000000000000007000000000000000200000000000000"))))
+    call_0.tamper = True
+    lane.calls.append(call_0^)
+    var call_1 = VerifyCall(String("predict_proba"))
+    call_1.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("0000803f0000004000000040000000400000a0400000a040000040400000c0400000c0400000a0400000803f0000004100000041000080400000204100003041000010410000404100008040000000410000803f0000e04000002041000080400000204100004041000010410000c0400000404000004040000010410000e0400000e040000040410000304100003041"))))
+    call_1.digest = True
+    lane.calls.append(call_1^)
+    lane.digest_call = 1
+    lane.roundtrip = True
+    return lane^
+
+
+def _lane_371() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.trees-multi.dt-stump"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 0
+    lane.fit_form = 0
+    lane.estimator = String("DecisionTreeClassifier")
+    lane.fit_method = String("")
+    lane.keys.append(String("max_depth"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
+    var call_0 = VerifyCall(String("fit"))
+    call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("0000803f0000004000000040000000400000a0400000a040000040400000c0400000c0400000a0400000803f0000004100000041000080400000204100003041000010410000404100008040000000410000803f0000e04000002041000080400000204100004041000010410000c0400000404000004040000010410000e0400000e040000040410000304100003041"))))
+    call_0.arrays.append(VerifyArray(String("y"), 3, _shape([Int64(12), Int64(2)]), verify_hex_bytes(String("000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000010000000000000000000000000000000100000000000000010000000000000000000000000000000100000000000000000000000000000001000000000000000000000000000000010000000000000001000000000000000100000000000000010000000000000001000000000000000100000000000000"))))
+    call_0.tamper = True
+    lane.calls.append(call_0^)
+    var call_1 = VerifyCall(String("predict_proba"))
+    call_1.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("0000803f0000004000000040000000400000a0400000a040000040400000c0400000c0400000a0400000803f0000004100000041000080400000204100003041000010410000404100008040000000410000803f0000e04000002041000080400000204100004041000010410000c0400000404000004040000010410000e0400000e040000040410000304100003041"))))
+    call_1.digest = True
+    lane.calls.append(call_1^)
+    lane.digest_call = 1
+    lane.roundtrip = True
+    return lane^
+
+
+def _lane_372() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.trees-multi.dt-deep"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 0
+    lane.fit_form = 0
+    lane.estimator = String("DecisionTreeClassifier")
+    lane.fit_method = String("")
+    var call_0 = VerifyCall(String("fit"))
+    call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("0000803f0000004000000040000000400000a0400000a040000040400000c0400000c0400000a0400000803f0000004100000041000080400000204100003041000010410000404100008040000000410000803f0000e04000002041000080400000204100004041000010410000c0400000404000004040000010410000e0400000e040000040410000304100003041"))))
+    call_0.arrays.append(VerifyArray(String("y"), 3, _shape([Int64(12), Int64(2)]), verify_hex_bytes(String("030000000000000000000000000000000300000000000000000000000000000003000000000000000000000000000000030000000000000001000000000000000300000000000000020000000000000003000000000000000100000000000000070000000000000000000000000000000700000000000000000000000000000007000000000000000000000000000000070000000000000002000000000000000700000000000000010000000000000007000000000000000200000000000000"))))
+    call_0.tamper = True
+    lane.calls.append(call_0^)
+    var call_1 = VerifyCall(String("predict"))
+    call_1.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(4), Int64(3)]), verify_hex_bytes(String("000020400000b0400000b0400000d0400000004000002040000018410000f04000000041000038410000284100002841"))))
+    call_1.digest = True
+    lane.calls.append(call_1^)
+    lane.digest_call = 1
+    return lane^
+
+
+def _lane_373() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.trees-multi.dt-weighted"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 0
+    lane.fit_form = 0
+    lane.estimator = String("DecisionTreeClassifier")
+    lane.fit_method = String("")
+    lane.keys.append(String("max_depth"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    var call_0 = VerifyCall(String("fit"))
+    call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("0000803f0000004000000040000000400000a0400000a040000040400000c0400000c0400000a0400000803f0000004100000041000080400000204100003041000010410000404100008040000000410000803f0000e04000002041000080400000204100004041000010410000c0400000404000004040000010410000e0400000e040000040410000304100003041"))))
+    call_0.arrays.append(VerifyArray(String("y"), 3, _shape([Int64(12), Int64(2)]), verify_hex_bytes(String("030000000000000000000000000000000300000000000000000000000000000003000000000000000000000000000000030000000000000001000000000000000300000000000000020000000000000003000000000000000100000000000000070000000000000000000000000000000700000000000000000000000000000007000000000000000000000000000000070000000000000002000000000000000700000000000000010000000000000007000000000000000200000000000000"))))
+    call_0.arrays.append(VerifyArray(String("sample_weight"), 0, _shape([Int64(12)]), verify_hex_bytes(String("0000803f000000400000803f000040400000803f00000040000000400000803f000040400000803f000000400000803f"))))
+    call_0.tamper = True
+    lane.calls.append(call_0^)
+    var call_1 = VerifyCall(String("predict_proba"))
+    call_1.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("0000803f0000004000000040000000400000a0400000a040000040400000c0400000c0400000a0400000803f0000004100000041000080400000204100003041000010410000404100008040000000410000803f0000e04000002041000080400000204100004041000010410000c0400000404000004040000010410000e0400000e040000040410000304100003041"))))
+    call_1.digest = True
+    lane.calls.append(call_1^)
+    lane.digest_call = 1
+    return lane^
+
+
+def _lane_374() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.trees-multi.dt-score"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 0
+    lane.fit_form = 0
+    lane.estimator = String("DecisionTreeClassifier")
+    lane.fit_method = String("")
+    lane.keys.append(String("max_depth"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    var call_0 = VerifyCall(String("fit"))
+    call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("0000803f0000004000000040000000400000a0400000a040000040400000c0400000c0400000a0400000803f0000004100000041000080400000204100003041000010410000404100008040000000410000803f0000e04000002041000080400000204100004041000010410000c0400000404000004040000010410000e0400000e040000040410000304100003041"))))
+    call_0.arrays.append(VerifyArray(String("y"), 3, _shape([Int64(12), Int64(2)]), verify_hex_bytes(String("000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000010000000000000000000000000000000100000000000000010000000000000000000000000000000100000000000000000000000000000001000000000000000000000000000000010000000000000001000000000000000100000000000000010000000000000001000000000000000100000000000000"))))
+    call_0.tamper = True
+    lane.calls.append(call_0^)
+    var call_1 = VerifyCall(String("score"))
+    call_1.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("0000803f0000004000000040000000400000a0400000a040000040400000c0400000c0400000a0400000803f0000004100000041000080400000204100003041000010410000404100008040000000410000803f0000e04000002041000080400000204100004041000010410000c0400000404000004040000010410000e0400000e040000040410000304100003041"))))
+    call_1.arrays.append(VerifyArray(String("y"), 3, _shape([Int64(12), Int64(2)]), verify_hex_bytes(String("000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000010000000000000000000000000000000100000000000000010000000000000000000000000000000100000000000000000000000000000001000000000000000000000000000000010000000000000001000000000000000100000000000000010000000000000001000000000000000100000000000000"))))
+    call_1.digest = True
+    lane.calls.append(call_1^)
+    lane.digest_call = 1
+    return lane^
+
+
+def _lane_375() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.trees-multi.rf-proba"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 0
+    lane.fit_form = 0
+    lane.estimator = String("RandomForestClassifier")
+    lane.fit_method = String("")
+    lane.keys.append(String("n_estimators"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
+    lane.keys.append(String("max_depth"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    lane.keys.append(String("random_state"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
+    var call_0 = VerifyCall(String("fit"))
+    call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("0000803f0000004000000040000000400000a0400000a040000040400000c0400000c0400000a0400000803f0000004100000041000080400000204100003041000010410000404100008040000000410000803f0000e04000002041000080400000204100004041000010410000c0400000404000004040000010410000e0400000e040000040410000304100003041"))))
+    call_0.arrays.append(VerifyArray(String("y"), 3, _shape([Int64(12), Int64(2)]), verify_hex_bytes(String("030000000000000000000000000000000300000000000000000000000000000003000000000000000000000000000000030000000000000001000000000000000300000000000000020000000000000003000000000000000100000000000000070000000000000000000000000000000700000000000000000000000000000007000000000000000000000000000000070000000000000002000000000000000700000000000000010000000000000007000000000000000200000000000000"))))
+    call_0.tamper = True
+    lane.calls.append(call_0^)
+    var call_1 = VerifyCall(String("predict_proba"))
+    call_1.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("0000803f0000004000000040000000400000a0400000a040000040400000c0400000c0400000a0400000803f0000004100000041000080400000204100003041000010410000404100008040000000410000803f0000e04000002041000080400000204100004041000010410000c0400000404000004040000010410000e0400000e040000040410000304100003041"))))
+    call_1.digest = True
+    lane.calls.append(call_1^)
+    lane.digest_call = 1
+    lane.roundtrip = True
+    return lane^
+
+
+def _lane_376() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.trees-multi.rf-predict"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 0
+    lane.fit_form = 0
+    lane.estimator = String("RandomForestClassifier")
+    lane.fit_method = String("")
+    lane.keys.append(String("n_estimators"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
+    lane.keys.append(String("max_depth"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    lane.keys.append(String("random_state"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
+    var call_0 = VerifyCall(String("fit"))
+    call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("0000803f0000004000000040000000400000a0400000a040000040400000c0400000c0400000a0400000803f0000004100000041000080400000204100003041000010410000404100008040000000410000803f0000e04000002041000080400000204100004041000010410000c0400000404000004040000010410000e0400000e040000040410000304100003041"))))
+    call_0.arrays.append(VerifyArray(String("y"), 3, _shape([Int64(12), Int64(2)]), verify_hex_bytes(String("030000000000000000000000000000000300000000000000000000000000000003000000000000000000000000000000030000000000000001000000000000000300000000000000020000000000000003000000000000000100000000000000070000000000000000000000000000000700000000000000000000000000000007000000000000000000000000000000070000000000000002000000000000000700000000000000010000000000000007000000000000000200000000000000"))))
+    call_0.tamper = True
+    lane.calls.append(call_0^)
+    var call_1 = VerifyCall(String("predict"))
+    call_1.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(4), Int64(3)]), verify_hex_bytes(String("000020400000b0400000b0400000d0400000004000002040000018410000f04000000041000038410000284100002841"))))
+    call_1.digest = True
+    lane.calls.append(call_1^)
+    lane.digest_call = 1
+    return lane^
+
+
+def _lane_377() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.trees-multi.rf-score"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 0
+    lane.fit_form = 0
+    lane.estimator = String("RandomForestClassifier")
+    lane.fit_method = String("")
+    lane.keys.append(String("n_estimators"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
+    lane.keys.append(String("max_depth"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    lane.keys.append(String("random_state"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
+    var call_0 = VerifyCall(String("fit"))
+    call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("0000803f0000004000000040000000400000a0400000a040000040400000c0400000c0400000a0400000803f0000004100000041000080400000204100003041000010410000404100008040000000410000803f0000e04000002041000080400000204100004041000010410000c0400000404000004040000010410000e0400000e040000040410000304100003041"))))
+    call_0.arrays.append(VerifyArray(String("y"), 3, _shape([Int64(12), Int64(2)]), verify_hex_bytes(String("000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000010000000000000000000000000000000100000000000000010000000000000000000000000000000100000000000000000000000000000001000000000000000000000000000000010000000000000001000000000000000100000000000000010000000000000001000000000000000100000000000000"))))
+    call_0.tamper = True
+    lane.calls.append(call_0^)
+    var call_1 = VerifyCall(String("score"))
+    call_1.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("0000803f0000004000000040000000400000a0400000a040000040400000c0400000c0400000a0400000803f0000004100000041000080400000204100003041000010410000404100008040000000410000803f0000e04000002041000080400000204100004041000010410000c0400000404000004040000010410000e0400000e040000040410000304100003041"))))
+    call_1.arrays.append(VerifyArray(String("y"), 3, _shape([Int64(12), Int64(2)]), verify_hex_bytes(String("000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000010000000000000000000000000000000100000000000000010000000000000000000000000000000100000000000000000000000000000001000000000000000000000000000000010000000000000001000000000000000100000000000000010000000000000001000000000000000100000000000000"))))
+    call_1.digest = True
+    lane.calls.append(call_1^)
+    lane.digest_call = 1
+    return lane^
+
+
+def _lane_378() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.trees-multi.rf-deep"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 0
+    lane.fit_form = 0
+    lane.estimator = String("RandomForestClassifier")
+    lane.fit_method = String("")
+    lane.keys.append(String("n_estimators"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
+    lane.keys.append(String("random_state"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
+    var call_0 = VerifyCall(String("fit"))
+    call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("0000803f0000004000000040000000400000a0400000a040000040400000c0400000c0400000a0400000803f0000004100000041000080400000204100003041000010410000404100008040000000410000803f0000e04000002041000080400000204100004041000010410000c0400000404000004040000010410000e0400000e040000040410000304100003041"))))
+    call_0.arrays.append(VerifyArray(String("y"), 3, _shape([Int64(12), Int64(2)]), verify_hex_bytes(String("030000000000000000000000000000000300000000000000000000000000000003000000000000000000000000000000030000000000000001000000000000000300000000000000020000000000000003000000000000000100000000000000070000000000000000000000000000000700000000000000000000000000000007000000000000000000000000000000070000000000000002000000000000000700000000000000010000000000000007000000000000000200000000000000"))))
+    call_0.tamper = True
+    lane.calls.append(call_0^)
+    var call_1 = VerifyCall(String("predict_proba"))
+    call_1.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(4), Int64(3)]), verify_hex_bytes(String("000020400000b0400000b0400000d0400000004000002040000018410000f04000000041000038410000284100002841"))))
+    call_1.digest = True
+    lane.calls.append(call_1^)
+    lane.digest_call = 1
+    return lane^
+
+
+def _lane_379() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.trees-multi.rf-weighted"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 0
+    lane.fit_form = 0
+    lane.estimator = String("RandomForestClassifier")
+    lane.fit_method = String("")
+    lane.keys.append(String("n_estimators"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
+    lane.keys.append(String("max_depth"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    lane.keys.append(String("random_state"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
+    var call_0 = VerifyCall(String("fit"))
+    call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("0000803f0000004000000040000000400000a0400000a040000040400000c0400000c0400000a0400000803f0000004100000041000080400000204100003041000010410000404100008040000000410000803f0000e04000002041000080400000204100004041000010410000c0400000404000004040000010410000e0400000e040000040410000304100003041"))))
+    call_0.arrays.append(VerifyArray(String("y"), 3, _shape([Int64(12), Int64(2)]), verify_hex_bytes(String("030000000000000000000000000000000300000000000000000000000000000003000000000000000000000000000000030000000000000001000000000000000300000000000000020000000000000003000000000000000100000000000000070000000000000000000000000000000700000000000000000000000000000007000000000000000000000000000000070000000000000002000000000000000700000000000000010000000000000007000000000000000200000000000000"))))
+    call_0.arrays.append(VerifyArray(String("sample_weight"), 0, _shape([Int64(12)]), verify_hex_bytes(String("0000803f000000400000803f000040400000803f00000040000000400000803f000040400000803f000000400000803f"))))
+    call_0.tamper = True
+    lane.calls.append(call_0^)
+    var call_1 = VerifyCall(String("predict_proba"))
+    call_1.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("0000803f0000004000000040000000400000a0400000a040000040400000c0400000c0400000a0400000803f0000004100000041000080400000204100003041000010410000404100008040000000410000803f0000e04000002041000080400000204100004041000010410000c0400000404000004040000010410000e0400000e040000040410000304100003041"))))
+    call_1.digest = True
+    lane.calls.append(call_1^)
+    lane.digest_call = 1
+    return lane^
+
+
+def _lane_380() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.trees-multi.rf-noboot-weighted"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 0
+    lane.fit_form = 0
+    lane.estimator = String("RandomForestClassifier")
+    lane.fit_method = String("")
+    lane.keys.append(String("n_estimators"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    lane.keys.append(String("max_depth"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    lane.keys.append(String("bootstrap"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    lane.keys.append(String("criterion"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("entropy")))
+    lane.keys.append(String("random_state"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
+    var call_0 = VerifyCall(String("fit"))
+    call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("0000803f0000004000000040000000400000a0400000a040000040400000c0400000c0400000a0400000803f0000004100000041000080400000204100003041000010410000404100008040000000410000803f0000e04000002041000080400000204100004041000010410000c0400000404000004040000010410000e0400000e040000040410000304100003041"))))
+    call_0.arrays.append(VerifyArray(String("y"), 3, _shape([Int64(12), Int64(2)]), verify_hex_bytes(String("030000000000000000000000000000000300000000000000000000000000000003000000000000000000000000000000030000000000000001000000000000000300000000000000020000000000000003000000000000000100000000000000070000000000000000000000000000000700000000000000000000000000000007000000000000000000000000000000070000000000000002000000000000000700000000000000010000000000000007000000000000000200000000000000"))))
+    call_0.arrays.append(VerifyArray(String("sample_weight"), 0, _shape([Int64(12)]), verify_hex_bytes(String("0000803f000000400000803f000040400000803f00000040000000400000803f000040400000803f000000400000803f"))))
+    call_0.tamper = True
+    lane.calls.append(call_0^)
+    var call_1 = VerifyCall(String("predict_proba"))
+    call_1.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("0000803f0000004000000040000000400000a0400000a040000040400000c0400000c0400000a0400000803f0000004100000041000080400000204100003041000010410000404100008040000000410000803f0000e04000002041000080400000204100004041000010410000c0400000404000004040000010410000e0400000e040000040410000304100003041"))))
+    call_1.digest = True
+    lane.calls.append(call_1^)
+    lane.digest_call = 1
+    return lane^
+
+
+def _lane_381() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.trees-multi.rf-oob-refused"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 0
+    lane.fit_form = 0
+    lane.estimator = String("RandomForestClassifier")
+    lane.fit_method = String("")
+    lane.keys.append(String("n_estimators"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
+    lane.keys.append(String("max_depth"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    lane.keys.append(String("random_state"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
+    lane.keys.append(String("oob_score"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    var call_0 = VerifyCall(String("fit"))
+    call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("0000803f0000004000000040000000400000a0400000a040000040400000c0400000c0400000a0400000803f0000004100000041000080400000204100003041000010410000404100008040000000410000803f0000e04000002041000080400000204100004041000010410000c0400000404000004040000010410000e0400000e040000040410000304100003041"))))
+    call_0.arrays.append(VerifyArray(String("y"), 3, _shape([Int64(12), Int64(2)]), verify_hex_bytes(String("030000000000000000000000000000000300000000000000000000000000000003000000000000000000000000000000030000000000000001000000000000000300000000000000020000000000000003000000000000000100000000000000070000000000000000000000000000000700000000000000000000000000000007000000000000000000000000000000070000000000000002000000000000000700000000000000010000000000000007000000000000000200000000000000"))))
+    call_0.digest = True
+    lane.calls.append(call_0^)
+    lane.digest_call = 0
+    lane.expect_refusal = String("out-of-bag outputs of a multi-output")
+    return lane^
+
+
+def _lane_382() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.trees-multi.dt-score-refused"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 0
+    lane.fit_form = 0
+    lane.estimator = String("DecisionTreeClassifier")
+    lane.fit_method = String("")
+    lane.keys.append(String("max_depth"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    var call_0 = VerifyCall(String("fit"))
+    call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("0000803f0000004000000040000000400000a0400000a040000040400000c0400000c0400000a0400000803f0000004100000041000080400000204100003041000010410000404100008040000000410000803f0000e04000002041000080400000204100004041000010410000c0400000404000004040000010410000e0400000e040000040410000304100003041"))))
+    call_0.arrays.append(VerifyArray(String("y"), 3, _shape([Int64(12), Int64(2)]), verify_hex_bytes(String("030000000000000000000000000000000300000000000000000000000000000003000000000000000000000000000000030000000000000001000000000000000300000000000000020000000000000003000000000000000100000000000000070000000000000000000000000000000700000000000000000000000000000007000000000000000000000000000000070000000000000002000000000000000700000000000000010000000000000007000000000000000200000000000000"))))
+    lane.calls.append(call_0^)
+    var call_1 = VerifyCall(String("score"))
+    call_1.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("0000803f0000004000000040000000400000a0400000a040000040400000c0400000c0400000a0400000803f0000004100000041000080400000204100003041000010410000404100008040000000410000803f0000e04000002041000080400000204100004041000010410000c0400000404000004040000010410000e0400000e040000040410000304100003041"))))
+    call_1.arrays.append(VerifyArray(String("y"), 3, _shape([Int64(12), Int64(2)]), verify_hex_bytes(String("030000000000000000000000000000000300000000000000000000000000000003000000000000000000000000000000030000000000000001000000000000000300000000000000020000000000000003000000000000000100000000000000070000000000000000000000000000000700000000000000000000000000000007000000000000000000000000000000070000000000000002000000000000000700000000000000010000000000000007000000000000000200000000000000"))))
+    call_1.digest = True
+    lane.calls.append(call_1^)
+    lane.digest_call = 1
+    lane.expect_refusal = String("multiclass-multioutput")
+    return lane^
+
+
+def _lane_383() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.trees-multi.rf-score-refused"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 0
+    lane.fit_form = 0
+    lane.estimator = String("RandomForestClassifier")
+    lane.fit_method = String("")
+    lane.keys.append(String("n_estimators"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
+    lane.keys.append(String("max_depth"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    lane.keys.append(String("random_state"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
+    var call_0 = VerifyCall(String("fit"))
+    call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("0000803f0000004000000040000000400000a0400000a040000040400000c0400000c0400000a0400000803f0000004100000041000080400000204100003041000010410000404100008040000000410000803f0000e04000002041000080400000204100004041000010410000c0400000404000004040000010410000e0400000e040000040410000304100003041"))))
+    call_0.arrays.append(VerifyArray(String("y"), 3, _shape([Int64(12), Int64(2)]), verify_hex_bytes(String("030000000000000000000000000000000300000000000000000000000000000003000000000000000000000000000000030000000000000001000000000000000300000000000000020000000000000003000000000000000100000000000000070000000000000000000000000000000700000000000000000000000000000007000000000000000000000000000000070000000000000002000000000000000700000000000000010000000000000007000000000000000200000000000000"))))
+    lane.calls.append(call_0^)
+    var call_1 = VerifyCall(String("score"))
+    call_1.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("0000803f0000004000000040000000400000a0400000a040000040400000c0400000c0400000a0400000803f0000004100000041000080400000204100003041000010410000404100008040000000410000803f0000e04000002041000080400000204100004041000010410000c0400000404000004040000010410000e0400000e040000040410000304100003041"))))
+    call_1.arrays.append(VerifyArray(String("y"), 3, _shape([Int64(12), Int64(2)]), verify_hex_bytes(String("030000000000000000000000000000000300000000000000000000000000000003000000000000000000000000000000030000000000000001000000000000000300000000000000020000000000000003000000000000000100000000000000070000000000000000000000000000000700000000000000000000000000000007000000000000000000000000000000070000000000000002000000000000000700000000000000010000000000000007000000000000000200000000000000"))))
+    call_1.digest = True
+    lane.calls.append(call_1^)
+    lane.digest_call = 1
+    lane.expect_refusal = String("multiclass-multioutput")
+    return lane^
+
+
+def _lane_384() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.trees-multi.et-refused"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 0
+    lane.fit_form = 0
+    lane.estimator = String("ExtraTreesClassifier")
+    lane.fit_method = String("")
+    lane.keys.append(String("n_estimators"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    lane.keys.append(String("random_state"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
+    var call_0 = VerifyCall(String("fit"))
+    call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("0000803f0000004000000040000000400000a0400000a040000040400000c0400000c0400000a0400000803f0000004100000041000080400000204100003041000010410000404100008040000000410000803f0000e04000002041000080400000204100004041000010410000c0400000404000004040000010410000e0400000e040000040410000304100003041"))))
+    call_0.arrays.append(VerifyArray(String("y"), 3, _shape([Int64(12), Int64(2)]), verify_hex_bytes(String("030000000000000000000000000000000300000000000000000000000000000003000000000000000000000000000000030000000000000001000000000000000300000000000000020000000000000003000000000000000100000000000000070000000000000000000000000000000700000000000000000000000000000007000000000000000000000000000000070000000000000002000000000000000700000000000000010000000000000007000000000000000200000000000000"))))
+    call_0.digest = True
+    lane.calls.append(call_0^)
+    lane.digest_call = 0
+    lane.expect_refusal = String("fits one label column")
+    return lane^
+
+
+def _lane_385() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.trees-multi.dt-random-refused"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 0
+    lane.fit_form = 0
+    lane.estimator = String("DecisionTreeClassifier")
+    lane.fit_method = String("")
+    lane.keys.append(String("splitter"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("random")))
+    lane.keys.append(String("random_state"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
+    var call_0 = VerifyCall(String("fit"))
+    call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("0000803f0000004000000040000000400000a0400000a040000040400000c0400000c0400000a0400000803f0000004100000041000080400000204100003041000010410000404100008040000000410000803f0000e04000002041000080400000204100004041000010410000c0400000404000004040000010410000e0400000e040000040410000304100003041"))))
+    call_0.arrays.append(VerifyArray(String("y"), 3, _shape([Int64(12), Int64(2)]), verify_hex_bytes(String("030000000000000000000000000000000300000000000000000000000000000003000000000000000000000000000000030000000000000001000000000000000300000000000000020000000000000003000000000000000100000000000000070000000000000000000000000000000700000000000000000000000000000007000000000000000000000000000000070000000000000002000000000000000700000000000000010000000000000007000000000000000200000000000000"))))
+    call_0.digest = True
+    lane.calls.append(call_0^)
+    lane.digest_call = 0
+    lane.expect_refusal = String("fits one label column")
+    return lane^
+
+
+def _lane_386() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.GradientBoosting.logloss"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 6
     lane.fit_form = 0
@@ -10348,7 +10723,7 @@ def _lane_370() raises -> VerifyLane:
     return lane^
 
 
-def _lane_371() raises -> VerifyLane:
+def _lane_387() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.GradientBoosting.logloss_predict_classes"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 6
     lane.fit_form = 0
@@ -10364,7 +10739,7 @@ def _lane_371() raises -> VerifyLane:
     return lane^
 
 
-def _lane_372() raises -> VerifyLane:
+def _lane_388() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.DecisionTreeClassifier.apply"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -10376,7 +10751,7 @@ def _lane_372() raises -> VerifyLane:
     return lane^
 
 
-def _lane_373() raises -> VerifyLane:
+def _lane_389() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.DecisionTreeClassifier.predict_with_leaves"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -10388,7 +10763,7 @@ def _lane_373() raises -> VerifyLane:
     return lane^
 
 
-def _lane_374() raises -> VerifyLane:
+def _lane_390() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.DecisionTreeClassifier.staged_predict"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -10400,7 +10775,7 @@ def _lane_374() raises -> VerifyLane:
     return lane^
 
 
-def _lane_375() raises -> VerifyLane:
+def _lane_391() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.DecisionTreeRegressor.apply"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -10412,7 +10787,7 @@ def _lane_375() raises -> VerifyLane:
     return lane^
 
 
-def _lane_376() raises -> VerifyLane:
+def _lane_392() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.DecisionTreeRegressor.predict_with_leaves"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -10424,7 +10799,7 @@ def _lane_376() raises -> VerifyLane:
     return lane^
 
 
-def _lane_377() raises -> VerifyLane:
+def _lane_393() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.DecisionTreeRegressor.staged_predict"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -10436,7 +10811,7 @@ def _lane_377() raises -> VerifyLane:
     return lane^
 
 
-def _lane_378() raises -> VerifyLane:
+def _lane_394() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.DecisionTreeRegressor.get_depth"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -10447,7 +10822,7 @@ def _lane_378() raises -> VerifyLane:
     return lane^
 
 
-def _lane_379() raises -> VerifyLane:
+def _lane_395() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.ExtraTreesClassifier.apply"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -10461,7 +10836,7 @@ def _lane_379() raises -> VerifyLane:
     return lane^
 
 
-def _lane_380() raises -> VerifyLane:
+def _lane_396() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.ExtraTreesClassifier.predict_with_leaves"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -10475,7 +10850,7 @@ def _lane_380() raises -> VerifyLane:
     return lane^
 
 
-def _lane_381() raises -> VerifyLane:
+def _lane_397() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.ExtraTreesClassifier.staged_predict"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -10489,7 +10864,7 @@ def _lane_381() raises -> VerifyLane:
     return lane^
 
 
-def _lane_382() raises -> VerifyLane:
+def _lane_398() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.ExtraTreesRegressor.apply"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -10503,7 +10878,7 @@ def _lane_382() raises -> VerifyLane:
     return lane^
 
 
-def _lane_383() raises -> VerifyLane:
+def _lane_399() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.ExtraTreesRegressor.predict_with_leaves"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -10517,7 +10892,7 @@ def _lane_383() raises -> VerifyLane:
     return lane^
 
 
-def _lane_384() raises -> VerifyLane:
+def _lane_400() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.ExtraTreesRegressor.staged_predict"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -10531,7 +10906,7 @@ def _lane_384() raises -> VerifyLane:
     return lane^
 
 
-def _lane_385() raises -> VerifyLane:
+def _lane_401() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.RandomForestClassifier.apply"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -10545,7 +10920,7 @@ def _lane_385() raises -> VerifyLane:
     return lane^
 
 
-def _lane_386() raises -> VerifyLane:
+def _lane_402() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.RandomForestClassifier.predict_with_leaves"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -10559,7 +10934,7 @@ def _lane_386() raises -> VerifyLane:
     return lane^
 
 
-def _lane_387() raises -> VerifyLane:
+def _lane_403() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.RandomForestClassifier.staged_predict"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -10573,7 +10948,7 @@ def _lane_387() raises -> VerifyLane:
     return lane^
 
 
-def _lane_388() raises -> VerifyLane:
+def _lane_404() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.RandomForestRegressor.apply"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -10587,7 +10962,7 @@ def _lane_388() raises -> VerifyLane:
     return lane^
 
 
-def _lane_389() raises -> VerifyLane:
+def _lane_405() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.RandomForestRegressor.predict_with_leaves"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -10601,7 +10976,7 @@ def _lane_389() raises -> VerifyLane:
     return lane^
 
 
-def _lane_390() raises -> VerifyLane:
+def _lane_406() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.RandomForestRegressor.staged_predict"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -10615,7 +10990,7 @@ def _lane_390() raises -> VerifyLane:
     return lane^
 
 
-def _lane_391() raises -> VerifyLane:
+def _lane_407() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.GradientBoosting.get_leaf_values"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -10628,7 +11003,7 @@ def _lane_391() raises -> VerifyLane:
     return lane^
 
 
-def _lane_392() raises -> VerifyLane:
+def _lane_408() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.GradientBoosting.get_tree_leaf_counts"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -10641,7 +11016,7 @@ def _lane_392() raises -> VerifyLane:
     return lane^
 
 
-def _lane_393() raises -> VerifyLane:
+def _lane_409() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.OrderedRMSE.get_leaf_values"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -10658,7 +11033,7 @@ def _lane_393() raises -> VerifyLane:
     return lane^
 
 
-def _lane_394() raises -> VerifyLane:
+def _lane_410() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.OrderedRMSE.get_tree_leaf_counts"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -10675,7 +11050,7 @@ def _lane_394() raises -> VerifyLane:
     return lane^
 
 
-def _lane_395() raises -> VerifyLane:
+def _lane_411() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.ExperimentalTwoLevelFeatureFreq.get_leaf_values"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 1
     lane.fit_form = 0
@@ -10688,7 +11063,7 @@ def _lane_395() raises -> VerifyLane:
     return lane^
 
 
-def _lane_396() raises -> VerifyLane:
+def _lane_412() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.ExperimentalTwoLevelFeatureFreq.get_tree_leaf_counts"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 1
     lane.fit_form = 0
@@ -10701,7 +11076,7 @@ def _lane_396() raises -> VerifyLane:
     return lane^
 
 
-def _lane_397() raises -> VerifyLane:
+def _lane_413() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.IsolationForest.decision_function"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -10715,7 +11090,7 @@ def _lane_397() raises -> VerifyLane:
     return lane^
 
 
-def _lane_398() raises -> VerifyLane:
+def _lane_414() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.TreeExplainer.shap_interaction_values"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -10741,7 +11116,7 @@ def _lane_398() raises -> VerifyLane:
     return lane^
 
 
-def _lane_399() raises -> VerifyLane:
+def _lane_415() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.OrderedRMSE.predict_proba.refused"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -10758,7 +11133,7 @@ def _lane_399() raises -> VerifyLane:
     return lane^
 
 
-def _lane_400() raises -> VerifyLane:
+def _lane_416() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.OrderedRMSE.predict_classes.refused"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -10775,7 +11150,7 @@ def _lane_400() raises -> VerifyLane:
     return lane^
 
 
-def _lane_401() raises -> VerifyLane:
+def _lane_417() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.ExperimentalTwoLevelFeatureFreq.predict_proba.refused"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 1
     lane.fit_form = 0
@@ -10788,7 +11163,7 @@ def _lane_401() raises -> VerifyLane:
     return lane^
 
 
-def _lane_402() raises -> VerifyLane:
+def _lane_418() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.ExperimentalTwoLevelFeatureFreq.predict_classes.refused"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 1
     lane.fit_form = 0
@@ -10801,7 +11176,7 @@ def _lane_402() raises -> VerifyLane:
     return lane^
 
 
-def _lane_403() raises -> VerifyLane:
+def _lane_419() raises -> VerifyLane:
     var lane = VerifyLane(String("ensemble.catboost_auto_learning_rate"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.keys.append(String("loss"))
     lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("Logloss")))
@@ -10816,7 +11191,7 @@ def _lane_403() raises -> VerifyLane:
     return lane^
 
 
-def _lane_404() raises -> VerifyLane:
+def _lane_420() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-catboost-auto-learning-rate"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("ensemble.catboost_auto_learning_rate")
     lane.keys.append(String("loss"))
@@ -11667,6 +12042,38 @@ def _lanes_6(at: Int) raises -> VerifyLane:
         return _lane_403()
     if at == 404:
         return _lane_404()
+    if at == 405:
+        return _lane_405()
+    if at == 406:
+        return _lane_406()
+    if at == 407:
+        return _lane_407()
+    if at == 408:
+        return _lane_408()
+    if at == 409:
+        return _lane_409()
+    if at == 410:
+        return _lane_410()
+    if at == 411:
+        return _lane_411()
+    if at == 412:
+        return _lane_412()
+    if at == 413:
+        return _lane_413()
+    if at == 414:
+        return _lane_414()
+    if at == 415:
+        return _lane_415()
+    if at == 416:
+        return _lane_416()
+    if at == 417:
+        return _lane_417()
+    if at == 418:
+        return _lane_418()
+    if at == 419:
+        return _lane_419()
+    if at == 420:
+        return _lane_420()
     raise Error("RuntimeError: mojolearn core verify: no lane " + String(at) + " in the trees table")
 
 
@@ -11684,9 +12091,9 @@ def verify_trees_lane(at: Int) raises -> VerifyLane:
         return _lanes_4(at)
     if at >= 0 and at < 384:
         return _lanes_5(at)
-    if at >= 0 and at < 405:
+    if at >= 0 and at < 421:
         return _lanes_6(at)
-    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 405 lanes of the trees table")
+    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 421 lanes of the trees table")
 
 
 def verify_trees_answer(aa: Int, na: Int) raises:
