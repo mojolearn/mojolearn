@@ -83,7 +83,8 @@ RUNTIME_NAMES = {
     "warn_notices", "fit_method", "call_method", "call_named", "attribute_models", "compose",
     "result_object", "param_value", "nested_model",
     # lane forms-b: the container forms, explicit folds, date-time ticks
-    "apply_plain", "attribute_plain", "contain", "cell_items", "typed_row", "typed_item", "datetimes",
+    # (thin6-g2: `contain`, `typed_row`, `typed_item` deleted; `keyed_map` the keyed state attribute's map)
+    "apply_plain", "attribute_plain", "keyed_map", "cell_items", "datetimes",
     # lane adapters-thin: the one nested RESULT reader (thin4-g2: digest's TREE is the gateway's packer now, ml_tree_node:
     # Model.m `digest_tree` / `digest_tree_node` / `tree_put` deleted)
     "read_result", "formed_value", "list_or_value", "path_depth", "path_parts", "tree_place", "tree_list",
