@@ -1,0 +1,17 @@
+{
+  "source": "lane checks-fn (2026-12-09): the old bindings/mojolearn/tests/test_neighbors_graph.py rows with no successor (parity-audit-E chunk6, missing.tsv ids 99 101), as shared function cases: the distances graph's CSR on four rows (definition worked in the fixture) and the three refusals in the core's words (x_neighbors/graph_fn_entry.mojo) or the schema's (core/schema/functions/ann.json neighbors_graph).",
+  "cases": [
+    {"function": "neighbors_graph", "fixture": "old test_csr_forms (indptr n + 1, (n_neighbors - 1) entries a row, no self edge): rows 0, 1, 3, 7 with n_neighbors 2: each row's one nearest other row: 0 -> 1 (1), 1 -> 0 (1), 3 -> 1 (2), 7 -> 3 (4)",
+     "values": [{"key": "n_neighbors", "kind": "int", "integer": 2}], "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 3.0, 7.0]}],
+     "expect": [{"name": "distances.indptr", "values": [0.0, 1.0, 2.0, 3.0, 4.0], "tolerance": 0}, {"name": "distances.indices", "values": [1.0, 0.0, 1.0, 2.0], "tolerance": 0}, {"name": "distances.data", "values": [1.0, 1.0, 2.0, 4.0], "tolerance": 0}], "refusal": null},
+    {"function": "neighbors_graph", "fixture": "old test_refusals method='hnsw' (ValueError): core/schema/functions/ann.json neighbors_graph method enum_text",
+     "values": [{"key": "n_neighbors", "kind": "int", "integer": 2}, {"key": "method", "kind": "str", "text": "hnsw"}], "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.0, 1.0, 3.0]}],
+     "expect": [], "refusal": "ValueError: mojolearn neighbors_graph: method must be 'exact' or 'ivf', got 'hnsw'"},
+    {"function": "neighbors_graph", "fixture": "old test_refusals n_neighbors=1 (ValueError): x_neighbors/graph_fn_entry.mojo:1044-1045",
+     "values": [{"key": "n_neighbors", "kind": "int", "integer": 1}], "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.0, 1.0, 3.0]}],
+     "expect": [], "refusal": "ValueError: mojolearn neighbors_graph: n_neighbors must be in [2, n_samples], got 1"},
+    {"function": "neighbors_graph", "fixture": "old test_refusals n_neighbors=8.5 (TypeError): core/schema/functions/ann.json neighbors_graph n_neighbors kind_texts (float: the type's name)",
+     "values": [{"key": "n_neighbors", "kind": "float", "number": 8.5}], "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.0, 1.0, 3.0]}],
+     "expect": [], "refusal": "TypeError: mojolearn neighbors_graph: n_neighbors must be an int, got float"}
+  ]
+}
