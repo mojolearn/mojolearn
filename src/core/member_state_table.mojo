@@ -30,9 +30,11 @@ no lock: the slot index picks the chunk word, the entry is compared by generatio
 only by mint and release. Using a state concurrently with its free stays the caller's contract, as before.
 
 SECOND BINARY: only the C library imports this file (capi/mojolearn_core_capi.mojo). Two C libraries loaded in one
-process (a CPU and a GPU column) share the slot by name, with the same source and layout; an entry holds the plan of
-the library that made it (its compile-time entries), so a handle used through the other library still runs the
-making library's kernels, as the header's lifetime rule says a state belongs to its library.
+process (a CPU and a GPU column) share the slot by name, with the same source and layout (the layout word stops the
+process otherwise); an entry holds the plan of the library that made it and its `library` word. A GPU library that
+is handed a state the CPU column's library made (device='cpu') forwards the WHOLE C call to that library
+(core/column_forward.mojo; the C root compares `library` once per call), so a state's member code only ever runs in
+the library that compiled it: no library reads another library's member state words.
 
 Cost: mint and release are one locked append / free-list operation each; `member_state_at` is one named-slot fetch
 (the runtime's hash of the name, as every member store's accessor) and four integer compares, and it is the only
@@ -49,8 +51,9 @@ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 #: (core/function_route.mojo `_PLANS_SECTION`). Kept in each entry at mint, so a caller that holds a handle of ANY
 #: library loaded in the process (the table is shared by name) can tell a state of another library (another column or
 #: mode) apart from its own without a route resolution: the resolver of a nested estimator handle refuses it in words
-#: (capi/mojolearn_core_capi.mojo `_c_named`). Read only there: `member_state_at` does not compare it (a handle used
-#: through the other library still runs the making library's kernels, as before).
+#: (capi/mojolearn_core_capi.mojo `_c_named`), and a GPU library's C entries compare it once per call to forward a
+#: CPU state's call to the CPU column's library (core/column_forward.mojo `column_forward_owned`). `member_state_at`
+#: itself does not compare it.
 comptime MEMBER_STATE_LIBRARY = (MEMBER_ROUTE_DEVICE * 4 + MEMBER_ROUTE_VENDOR) * 2 + MEMBER_ROUTE_MODE
 
 comptime _CHUNK = 256
