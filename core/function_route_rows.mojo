@@ -41,9 +41,13 @@ from signal.function_rows_f4 import fn_f4_route_serves, fn_f4_route, FN_F4_ROUTE
 # lane F5: astro, pde, portfolio, pharmadev, mcrisk, optimize, pharmacometrics
 from pkpd.function_rows_f5 import fn_f5_route_serves, fn_f5_route, FN_F5_ROUTE_TABLES
 # lane F6a: conformal, causal, resample
-from conformal.function_rows_f6a import fn_f6a_route_serves, fn_f6a_route, FN_F6A_ROUTE_TABLES
+from conformal.function_rows_f6a import fn_f6a_route_serves, fn_f6a_route
 # lane untangle2-meta (O6): the causal table of F6a, its own rows file (the stats unit's)
 from causal.function_rows_f6c import fn_f6c_route_serves, fn_f6c_route, FN_F6C_ROUTE_TABLES
+# audit untangle2-meta (2026-12-09): the no-route refusal keeps its old text exactly (conformal, causal, resample), so it
+# names F6a's two tables by the ABI words fn_f6a_route_serves compares (the same strings FN_F6A_ROUTE_TABLES lists)
+from conformal.fn_entry import CONF_FN_ABI
+from resample.fn_entry import RS_FN_ABI
 # lane F6b: bayes, chem, geostat functions
 from bayes.function_rows_f6b import fn_f6b_route_serves, fn_f6b_route, FN_F6B_ROUTE_TABLES
 # lane F7: graph, manifold functions
@@ -181,7 +185,7 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         + ", " + FN_FORMATS_ROUTE_TABLES + ", " + FN_F9_ROUTE_TABLES + ", " + FN_P3GBDT_ROUTE_TABLES + ", "
         + FN_F1_ROUTE_TABLES + ", " + FN_F2A_ROUTE_TABLES + ", " + FN_F2B_ROUTE_TABLES + ", " + FN_F3A_ROUTE_TABLES
         + ", " + FN_F3B_ROUTE_TABLES + ", " + FN_F4_ROUTE_TABLES + ", " + FN_F5_ROUTE_TABLES + ", "
-        + FN_F6A_ROUTE_TABLES + ", " + FN_F6C_ROUTE_TABLES + ", " + FN_F6B_ROUTE_TABLES + ", " + FN_F7_ROUTE_TABLES + ", " + FN_F8_ROUTE_TABLES
+        + CONF_FN_ABI + ", " + FN_F6C_ROUTE_TABLES + ", " + RS_FN_ABI + ", " + FN_F6B_ROUTE_TABLES + ", " + FN_F7_ROUTE_TABLES + ", " + FN_F8_ROUTE_TABLES
         + ", " + FN_P3NLME_ROUTE_TABLES + ", " + FN_NEW_SIGNAL_ROUTE_TABLES + ", " + FN_NEW_CSP_ROUTE_TABLES + ", "
         + FN_NEW_FINANCE_ROUTE_TABLES + ", " + FN_BIOMED_ROUTE_TABLES + ", " + FN_NN1_ROUTE_TABLES + ", "
         + FN_NN2B_ROUTE_TABLES + ", " + FN_LM1_ROUTE_TABLES + ", " + FN_LM3_ROUTE_TABLES + ", " + FN_LM2B_ROUTE_TABLES + ", " + FN_CUSTOM_EVIDENCE_ROUTE_TABLES
