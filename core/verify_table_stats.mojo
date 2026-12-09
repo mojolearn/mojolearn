@@ -5845,7 +5845,7 @@ def _lane_388() raises -> VerifyLane:
 def _lane_389() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.chem-read"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("chem.read_smiles")
-    lane.arrays.append(VerifyArray(String("smiles"), 5, _shape([Int64(5), Int64(38)]), verify_hex_bytes(String("5b4e48342b5d2e5b436c2d5d005b31334348335d2f433d432f43283d4f295b4f2d5d20616372796c617465207469746c6500633163635b6e485d6331006331636363636331633163636363633100464328462928462943234e00"))))
+    lane.arrays.append(VerifyArray(String("smiles"), 5, _shape([Int64(5), Int64(90)]), verify_hex_bytes(String("5b4e48342b5d2e5b436c2d5d005b31334348335d2f433d432f43283d4f295b4f2d5d20616372796c617465207469746c6500633163635b6e485d6331006331636363636331633163636363633100464328462928462943234e00"))))
     return lane^
 
 
@@ -5860,7 +5860,7 @@ def _lane_390() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
     lane.keys.append(String("include_redundant_environments"))
     lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
-    lane.arrays.append(VerifyArray(String("molecules"), 5, _shape([Int64(4), Int64(22)]), verify_hex_bytes(String("43434f006331636363636331004343283d4f294f633163636363633143283d4f294f00633163636e63633100"))))
+    lane.arrays.append(VerifyArray(String("molecules"), 5, _shape([Int64(4), Int64(44)]), verify_hex_bytes(String("43434f006331636363636331004343283d4f294f633163636363633143283d4f294f00633163636e63633100"))))
     return lane^
 
 
@@ -5875,14 +5875,14 @@ def _lane_391() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(64), String("")))
     lane.keys.append(String("count"))
     lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
-    lane.arrays.append(VerifyArray(String("molecules"), 5, _shape([Int64(4), Int64(22)]), verify_hex_bytes(String("43434f006331636363636331004343283d4f294f633163636363633143283d4f294f00633163636e63633100"))))
+    lane.arrays.append(VerifyArray(String("molecules"), 5, _shape([Int64(4), Int64(44)]), verify_hex_bytes(String("43434f006331636363636331004343283d4f294f633163636363633143283d4f294f00633163636e63633100"))))
     return lane^
 
 
 def _lane_392() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.chem-descriptors"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("chem.molecular_descriptors")
-    lane.arrays.append(VerifyArray(String("molecules"), 5, _shape([Int64(4), Int64(22)]), verify_hex_bytes(String("43434f006331636363636331004343283d4f294f633163636363633143283d4f294f005b4e48342b5d2e5b436c2d5d00"))))
+    lane.arrays.append(VerifyArray(String("molecules"), 5, _shape([Int64(4), Int64(48)]), verify_hex_bytes(String("43434f006331636363636331004343283d4f294f633163636363633143283d4f294f005b4e48342b5d2e5b436c2d5d00"))))
     return lane^
 
 
