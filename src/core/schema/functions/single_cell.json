@@ -58,7 +58,7 @@
       ],
       "outputs": [{"name": "positions", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The positions, int64, in the order of the names (or of the index)."}],
       "conformance": {"refusal": {"param": "index", "kind": "int", "value": 3, "text": "TypeError: name_positions: index must be a list of str, got 3"},
-                      "note": "Its lanes are extras.name-positions.* of core/schema/verify_lanes.d/G16.json; checks/native_tests/single_cell_names_check.mojo holds the lookups, the mask and the refusal."}
+                      "note": "Its lanes are identity.extras-name-positions.* of core/schema/verify_lanes.d/G16.json; checks/native_tests/single_cell_names_check.mojo holds the lookups, the mask and the refusal."}
     },
     {
       "name": "intersect_names", "python": "bindings/mojolearn/adapters/mudata.py intersect_obs",
@@ -83,7 +83,7 @@
         {"name": "subset", "kind": "data", "dtype": "U8", "text": "bool", "shape": "[...]", "entry": true, "doc": "One flag per list: its length differs from the number of common names (the list loses names)."}
       ],
       "conformance": {"refusal": {"param": "names", "kind": "int", "value": 3, "text": "TypeError: intersect_names: names must be a list of str, got 3"},
-                      "note": "Its lanes are extras.intersect-names.* of core/schema/verify_lanes.d/G16.json; checks/native_tests/single_cell_names_check.mojo holds duplicates, an empty list and the subset flags."}
+                      "note": "Its lanes are identity.extras-intersect-names.* of core/schema/verify_lanes.d/G16.json; checks/native_tests/single_cell_names_check.mojo holds duplicates, an empty list and the subset flags."}
     },
     {
       "name": "long_frame", "python": "bindings/mojolearn/adapters/anndata.py _ripley_frames",
@@ -104,7 +104,7 @@
         {"name": "rows", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The row of each value: each row index repeated for every bin."},
         {"name": "values", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The values in row order (C order)."}
       ],
-      "conformance": {"note": "Its lanes are extras.long-frame.* of core/schema/verify_lanes.d/G16.json; checks/native_tests/single_cell_names_check.mojo holds every cell of a light table."}
+      "conformance": {"note": "Its lanes are identity.extras-long-frame.* of core/schema/verify_lanes.d/G16.json; checks/native_tests/single_cell_names_check.mojo holds every cell of a light table."}
     }
   ]
 }
