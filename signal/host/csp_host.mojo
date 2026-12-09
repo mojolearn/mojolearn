@@ -452,32 +452,37 @@ struct CspHost(CspColumn):
                 mp[r] = csp_row_mean(x, r, t)
 
         host_parallelize(mean_task, _tasks(rows))
-        # pooled: each channel's mean over every epoch (`csp_pooled_mean` of the row means), read at w // t mod c
-        var pooled_means = List[Float32](length=max(c, 1), fill=Float32(0))
-        var pp = pooled_means.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        self.centred = List[Float32](length=max(rows * t, 1), fill=Float32(0))
+        var cp = self.centred.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var words = rows * t
+        # audit2-trees: the pooled (Xdawn) choice is made once here, not tested per word; the unpooled copy is the
+        # old one, and only the pooled call allocates the channel means
         if pooled:
+            # each channel's mean over every epoch (`csp_pooled_mean` of the row means), read at w // t mod c
+            var pooled_means = List[Float32](length=max(c, 1), fill=Float32(0))
+            var pp = pooled_means.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
             def pool_task(q: Int) {imm mp, imm pp, imm n, imm c}:
                 for ch in range(q * CSP_HOST_CHUNK, min((q + 1) * CSP_HOST_CHUNK, c)):  # the task's channels
                     pp[ch] = csp_pooled_mean(mp, ch, n, c)
 
             host_parallelize(pool_task, _tasks(c))
-        self.centred = List[Float32](length=max(rows * t, 1), fill=Float32(0))
-        var cp = self.centred.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        var words = rows * t
 
-        def copy_task(q: Int) {imm x, imm mp, imm pp, imm cp, imm t, imm c, imm pooled, imm words}:
-            for w in range(q * CSP_HOST_CHUNK, min((q + 1) * CSP_HOST_CHUNK, words)):  # the task's words
-                var r = w // t
-                var m = mp[r]
-                if pooled:
-                    m = pp[r % c]
-                cp[w] = sub(x[w], m)
+            def pooled_task(q: Int) {imm x, imm pp, imm cp, imm t, imm c, imm words}:
+                for w in range(q * CSP_HOST_CHUNK, min((q + 1) * CSP_HOST_CHUNK, words)):  # the task's words
+                    cp[w] = sub(x[w], pp[(w // t) % c])
 
-        host_parallelize(copy_task, _tasks(words))
+            host_parallelize(pooled_task, _tasks(words))
+            _ = len(pooled_means)
+        else:
+
+            def copy_task(q: Int) {imm x, imm mp, imm cp, imm t, imm words}:
+                for w in range(q * CSP_HOST_CHUNK, min((q + 1) * CSP_HOST_CHUNK, words)):  # the task's words
+                    cp[w] = sub(x[w], mp[w // t])
+
+            host_parallelize(copy_task, _tasks(words))
         self.x = Int(self.centred.unsafe_ptr())
         _ = len(means)
-        _ = len(pooled_means)
 
     def corr(mut self, count: Int, d: Int, m: Int) raises:
         var f = self._f()
