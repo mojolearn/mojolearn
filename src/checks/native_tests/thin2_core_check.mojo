@@ -10,12 +10,18 @@ on the host column through the core bodies the C library calls:
   THE LIST FORM IN PLACE (core/member_result.mojo `member_result_list_into`; capi mojolearn_member_list_counts and
   mojolearn_member_call_named with one dst per output): a several-output answer's columns cut straight into the
   caller's dsts, a dst of the wrong shape refused before anything is written.
+  THE RESULT CONTAINERS (core/member_result.mojo, core/result_store.mojo; adapters-thin-TABLE.md rows 16-17, 32, 37):
+  state handles as (family, handle) rows, a padded U8 text as one TEXT value, a rank-3 field read column-major.
+  CONTAINER ITEMS IN THEIR CLASS (core/member_container_result.mojo `container_int_dtype`): an int item of an int32
+  read is int32, of a float read int64.
 
 Cost: no state, no fit: values built in memory. The tests are independent units, run by TestSuite (each its own case).
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
-from core.member_abi import MEMBER_I64, MemberMatrix
+from core.member_abi import MEMBER_I64, MEMBER_I32, MEMBER_F64, MemberMatrix
+from core.member_schema_types import SCHEMA_ITEM_INT
+from core.member_container_result import container_item, container_int_dtype
 from core.result_store import ResultArray, FunctionResult, RESULT_ANSWER_FIELDS, RESULT_FORM_LIST, RESULT_FORM_TUPLE
 from core.result_store import result_copy, RESULT_LAYOUT_COLUMN_MAJOR
 from core.member_result import member_result_pairs, member_result_list_into
@@ -188,6 +194,18 @@ def test_state_handles_answered_as_family_handle_rows() raises:
     var want: List[Int] = [57, 11, 57, 0, 57, 13]
     require(rows.rank == 2 and rows.rows == 3 and rows.cols == 2 and _same(words, want) and rows.name == "estimator",
             "the handles were not answered as (family, handle) rows")
+
+
+def test_container_int_items_in_the_read_class() raises:
+    # item 5: an "int" item of an int32 read is an int32 field, of a float read an int64 field (Python's int)
+    require(container_int_dtype(MEMBER_I32) == MEMBER_I32 and container_int_dtype(MEMBER_F64) == MEMBER_I64,
+            "the int item class is not the read's integer class")
+    var item = container_item(String("0"), 0.0, Int64(7), True, SCHEMA_ITEM_INT, MEMBER_I32)
+    require(item.dtype == MEMBER_I32 and len(item.data) == 4 and item.data[0] == 7 and item.rank == 0,
+            "an int item of an int32 read is not one int32 element")
+    var wide = container_item(String("1"), 3.0, Int64(0), False, SCHEMA_ITEM_INT)
+    require(wide.dtype == MEMBER_I64 and len(wide.data) == 8 and wide.data[0] == 3,
+            "an int item of a float read is not one int64 element")
 
 
 def main() raises:

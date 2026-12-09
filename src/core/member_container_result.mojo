@@ -8,7 +8,9 @@ disagreed (rows of a flat read: pairs in four languages, one flat list in two, o
 named attribute in five, square in two). The core now writes the one form, in the RESULT's nesting grammar
 (core/result_store.mojo THE NESTING OF A DOTTED RESULT), read by every adapter's one nested reader:
 
-  tuple / list    fields "0" .. "n-1", each a rank-0 field in its item type (item_types cycled: int MEMBER_I64, float
+  tuple / list    fields "0" .. "n-1", each a rank-0 field in its item type (item_types cycled: int in the read's own
+                  integer dtype, int32 / uint8 / int64, and int64 for a float read (lane thin2-core: the dtype word is
+                  the class R and MATLAB make, `container_int_dtype`), float
                   MEMBER_F64, bool BOOL, str TEXT; none stated: the read's dtype), the root "" a TUPLE / LIST of n
   container_rows  one container per ROW: fields "<i>.<j>", the root a LIST of m rows, each row "<i>" a TUPLE / LIST of
                   w items (item_types cycled over j). w: "width" when stated, else the read's columns for a rank-2 read,
@@ -63,14 +65,39 @@ def _text_scalar(var name: String, text: String) -> ResultArray:
     return ResultArray(name^, SCHEMA_DTYPE_TEXT, 0, 1, 0, bytes^)
 
 
-def _item(var name: String, x: Float64, exact: Int64, integral: Bool, item_type: Int) -> ResultArray:
-    """One item in its stated type (`item_type` -1: as read: an int64 for an integer read, else a float64)."""
+@always_inline
+def container_int_dtype(read_dtype: Int) -> Int:
+    """THE INTEGER CLASS OF AN "int" ITEM (lane thin2-core, item 5; was R's ints flag, mojolearn_glue.c
+    `ml_result_fields_as`, and MATLAB's `ml_items_as_read`, each re-typing the items): an int item of an integer read
+    is written in the READ'S OWN integer dtype (int32, uint8, int64), so the field's dtype word names the class the
+    language makes; an int item of a float read is int64 (Python's int). No runtime guesses: it reads the dtype."""
+    if read_dtype == MEMBER_I32 or read_dtype == MEMBER_U8:
+        return read_dtype
+    return MEMBER_I64
+
+
+def _int_scalar(var name: String, dtype: Int, v: Int64) -> ResultArray:
+    """A rank-0 integer field of `v` in `dtype` (int64, int32 or uint8: its low bytes, little-endian)."""
+    var field = _scalar(name^, MEMBER_I64, UInt64(v))
+    if dtype == MEMBER_I32:
+        field.data.resize(4, UInt8(0))
+        field.dtype = MEMBER_I32
+    elif dtype == MEMBER_U8:
+        field.data.resize(1, UInt8(0))
+        field.dtype = MEMBER_U8
+    return field^
+
+
+def _item(var name: String, x: Float64, exact: Int64, integral: Bool, item_type: Int,
+          int_dtype: Int = MEMBER_I64) -> ResultArray:
+    """One item in its stated type (`item_type` -1: as read: an int for an integer read, else a float64); an "int"
+    item in `int_dtype` (`container_int_dtype` of the read)."""
     var t = item_type
     if t < 0:
         t = SCHEMA_ITEM_INT if integral else SCHEMA_ITEM_FLOAT
     if t == SCHEMA_ITEM_INT:
         var v = exact if integral else Int64(Int(x))
-        return _scalar(name^, MEMBER_I64, UInt64(v))
+        return _int_scalar(name^, int_dtype, v)
     if t == SCHEMA_ITEM_BOOL:
         var on = (exact != 0) if integral else (x != 0.0)
         return _scalar(name^, _DTYPE_BOOL, UInt64(1) if on else UInt64(0))
@@ -107,9 +134,10 @@ def container_row_width(declared: Int, rank: Int, cols: Int) -> Int:
     return 2
 
 
-def container_item(var name: String, x: Float64, exact: Int64, integral: Bool, item_type: Int) -> ResultArray:
+def container_item(var name: String, x: Float64, exact: Int64, integral: Bool, item_type: Int,
+                   int_dtype: Int = MEMBER_I64) -> ResultArray:
     """One item in its stated type (module note; the native check reads it)."""
-    return _item(name^, x, exact, integral, item_type)
+    return _item(name^, x, exact, integral, item_type, int_dtype)
 
 
 def member_container_result(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator,
@@ -146,10 +174,12 @@ def member_container_result(plan: MemberPlan, record: MemberSchemaRecord, state:
     var words = List[UInt64](length=max(n, 1), fill=UInt64(0))
     if n > 0:
         schema_attribute_copy(attr, Int(words.unsafe_ptr()), n * 8, MEMBER_I64 if integral else MEMBER_F64)
+    var int_dtype = container_int_dtype(attr.dtype)  # lane thin2-core (item 5): an int item in the read's class
     if not a.container_rows:
         for i in range(n):  # small-loop(the items of one container)
             var t = types[i % len(types)] if len(types) > 0 else as_read
-            out.append(_item(String(i), bitcast[DType.float64](words[i]), bitcast[DType.int64](words[i]), integral, t))
+            out.append(_item(String(i), bitcast[DType.float64](words[i]), bitcast[DType.int64](words[i]), integral, t,
+                             int_dtype))
         if tuple_form:
             nesting.as_tuple(String(""), n)
         else:
@@ -166,7 +196,7 @@ def member_container_result(plan: MemberPlan, record: MemberSchemaRecord, state:
                 var t = types[j % len(types)] if len(types) > 0 else as_read
                 var w = words[r * width + j]
                 out.append(_item(String(r) + "." + String(j), bitcast[DType.float64](w), bitcast[DType.int64](w),
-                                 integral, t))
+                                 integral, t, int_dtype))
             if tuple_form:
                 nesting.as_tuple(String(r), width)
             else:
