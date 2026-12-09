@@ -67,7 +67,7 @@ from core.meta_iterimp_words import MetaIterImpSteps
 from x_prep.meta_iterimp_owner import meta_iterimp_steps
 # lane untangle3 (O6, ids 606-607): the IterativeImputer owner's uses of the META member (ensemble/seam_meta_iterimp.mojo),
 # answered by the META member's own module (already this unit's import: no new edge)
-from ensemble.ensemble_member import meta_iterimp_seam_answer
+from ensemble.seam_meta_iterimp_answer import meta_iterimp_seam_answer
 from training.cross_vendor_socket_run import cross_socket_open
 
 

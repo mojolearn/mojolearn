@@ -332,9 +332,6 @@ from xtrees.trees_meta_vote_run import (
 
 # lane split-seams-a: the ENSEMBLE kinds and NEW words (META_VOTE_CLASSIFIER .. META_EXPORT_RELEASE) and
 # `MetaStateView` moved unchanged to core/meta_words.mojo (the shared code names them without this member)
-# lane untangle3 (O6): the meta unit's answer to the IterativeImputer owner's seams (`meta_iterimp_seam_answer`, end of file)
-from core.split_unit import split_int
-from core.seam_ids_u3 import SEAM_META_ENSEMBLE_ENTRY, SEAM_META_ITERIMP_ADOPT
 from core.meta_words import (
     META_VOTE_CLASSIFIER, META_VOTE_REGRESSOR, META_STACK_CLASSIFIER, META_STACK_REGRESSOR, META_OVR, META_CALIBRATED,
     META_BAG_CLASSIFIER, META_BAG_REGRESSOR, META_ADA_CLASSIFIER, META_ADA_REGRESSOR, META_SEARCH_CLASSIFIER,
@@ -8053,25 +8050,3 @@ def ensemble_member_publish_image(vendor_word: Int) raises:
         return
     var store = _STORE.get_or_create_ptr()
     ensemble_member_publish(Int(GLOBAL_NUMERIC_MODE), vendor_word, Int(store))
-
-
-# lane untangle3 (2026-12-09; untangle-classical-AUDIT F, O6): THE META UNIT'S ANSWER to the IterativeImputer owner's two
-# seams (ensemble/seam_meta_iterimp.mojo's split form; ids core/seam_ids_u3.mojo), here beside what they name so the
-# meta unit (capi/split/unit_meta.mojo `_seam`, asked after every per-call seam) imports nothing new. Once per
-# IterativeImputer construction (606) / per fit of a supplied estimator (607).
-def meta_iterimp_seam_answer(seam: Int, aa: Int, na: Int, pp: Int, np: Int) raises -> Bool:
-    """True when `seam` is 606 or 607 and was answered: 606 writes the code address of `ensemble_member_v2` into the
-    caller's Int; 607 lends the caller's List[IterImpHeldStep] (moved out, as the single form does) to `state`."""
-    if seam == SEAM_META_ENSEMBLE_ENTRY:
-        var entry = ensemble_member_v2
-        var code = UnsafePointer(to=entry).bitcast[Int]()[]
-        _ = entry
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = code
-        return True
-    if seam == SEAM_META_ITERIMP_ADOPT:
-        var held = MutPointer[List[IterImpHeldStep], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
-        var taken = List[IterImpHeldStep]()
-        swap(taken, held[])
-        meta_iterimp_adopt(split_int(pp, np, 1), taken^, split_int(pp, np, 2))
-        return True
-    return False

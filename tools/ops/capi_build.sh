@@ -295,9 +295,11 @@ echo "capi_build: linked libraries:"
 printf '%s\n' "$libs"
 status=0
 for f in $(sed -n 's/^int64_t[ \t]*\(mojolearn_[a-z_]*\)[ \t]*(.*/\1/p' capi/mojolearn_core.h); do
-    printf '%s\n' "$syms" | grep -qx "$f" || { echo "capi_build: $f (capi/mojolearn_core.h) is not exported"; status=1; }
+    # a here-string, not `printf | grep -q`: under pipefail grep -q's early exit can SIGPIPE printf and read as "not
+    # found" (the single library of 17b5d89640 built for 114 minutes and was failed here with the symbol exported)
+    grep -qx -- "$f" <<< "$syms" || { echo "capi_build: $f (capi/mojolearn_core.h) is not exported"; status=1; }
 done
-if printf '%s\n' "$libs" | grep -qi python; then
+if grep -qi python <<< "$libs"; then
     echo "capi_build: $out links Python:"; printf '%s\n' "$libs" | grep -i python; status=1
 fi
 if [ $status = 0 ]; then

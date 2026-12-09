@@ -74,6 +74,8 @@ jobs:
         # audit of lane split-wiring (2026-12-09): tools/ops/check_split_seams.py, the (seam id x unit) table derived
         # from the sources (also run by `tools/ops/capi_split.py check`); its test runs in the step above
         run: python3 tools/ops/check_split_seams.py
+      - name: the single library's closure reaches no split-build module
+        run: python3 tools/ops/check_single_closure.py
       - name: Shared code never imports family code (the layering of the core)
         # lane split-build round 3 (sub-lane split-layering, 2026-12-08): tools/ops/check_layering.py over the C
         # library's import graph, placed by tools/ops/layering.json and tools/ops/capi_units.json; the report first
