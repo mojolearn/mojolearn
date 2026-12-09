@@ -27,6 +27,7 @@ from core.member_schema_types import (
 from training.optim_schema import SCHEMA_NONE_NAN_BITS
 from core.member_schema_text import schema_word_put, schema_hook_refuse
 from training.optimizer_schedule_plan import optimizer_schedule_config_kind
+from core.device_route import device_code, device_refusal
 
 #: the schedule member's kinds of the three warmup schedules (training/schedule_member.mojo SCHED_KIND_*)
 comptime _MEMBER_CONSTANT = 3
@@ -123,3 +124,62 @@ def schedule_from_config_hook(e: SchemaEstimator, at: Int, finals: List[SchemaVa
     schema_word_put(words, 3, total if has_total else 0.0)
     schema_word_put(words, 4, 1.0 if has_total else 0.0)
     schema_word_put(words, 5, numbers[found[3]])
+    # lane nn-gaps2 (checks-c gap 8): cfg.get('device') admitted as the constructor admits device= (old door
+    # bindings/optimizer_schedule_native_door.mojo:203-215 `schedule_device_admit`: "device must be 'gpu', 'cpu' or
+    # None, got 'tpu'"); the made state keeps it as its device (`schedule_config_device_put`). Once per from_config
+    try:
+        _ = _config_device(keys, numbers, texts)
+    except error:
+        _ = schema_hook_refuse(validate, String(error))
+        return
+
+
+def _config_device(keys: List[String], numbers: List[Float64], texts: List[String]) raises -> String:
+    """cfg['device'] of a schedule config in the DICT layout this hook reads: 'gpu' or 'cpu' as given, "" for None or
+    no 'device' entry (a config saved before `device` existed reads as None, as the old door's `py_get`); any other
+    value refused in core/device_route.mojo `device_refusal`'s words with its repr. (A TEXT value travels in `texts`,
+    a None as the NONE NaN with text "": an empty text reads as None, the one value the DICT layout cannot tell
+    apart.)"""
+    var j = _entry(keys, "device")
+    if j < 0:
+        return String("")
+    var word = texts[j].copy() if j < len(texts) else String("")
+    if word.byte_length() > 0:
+        if device_code(word) < 0:
+            device_refusal("'" + word + "'")
+        return word^
+    var x = numbers[j] if j < len(numbers) else Float64(0.0)
+    if bitcast[DType.uint64](x) == SCHEMA_NONE_NAN_BITS:
+        return String("")
+    device_refusal(String(x))
+    return String("")
+
+
+def schedule_config_device_put(given_keys: List[String], given_values: List[SchemaValue], mut keys: List[String],
+                               mut values: List[SchemaValue]) raises:
+    """Lane nn-gaps2 (checks-c gap 8): a schedule made by `from_config(cfg)` takes cfg['device'] as its device, as the
+    old door's `schedule_device_admit(result, device, ...)` stored it (bindings/optimizer_schedule_native_door.mojo
+    :203-215): `from_config(cfg).device == cfg['device']`, its config() answers it and an optimizer's device is
+    checked against it (training/optim_member.mojo `_schedule_device_agrees`). `given_keys` / `given_values` are the
+    from_config call's named values (the one 'cfg'); `keys` / `values` the made state's record, to which a 'device'
+    TEXT value is appended when cfg names one (None: nothing, the record's absent device reads as None). Called by the
+    named constructor's record tail (core/member_host_door.mojo), once per from_config; the hook refused a bad device
+    before NEW."""
+    for k in range(len(given_keys)):  # small-loop(the from_config call's named values: one)
+        if given_keys[k] != "cfg":
+            continue
+        ref v = given_values[k]
+        var ks = List[String]()
+        var ns = List[Float64]()
+        var ts = List[String]()
+        if v.kind == SCHEMA_VALUE_DICT:
+            ks = v.keys.copy()
+            ns = v.numbers.copy()
+            ts = v.texts.copy()
+        elif v.kind != _VALUE_TREE or not _tree_config(v, ks, ns, ts):
+            return
+        var word = _config_device(ks, ns, ts)
+        if word.byte_length() > 0:
+            keys.append(String("device"))
+            values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, word))
+        return
