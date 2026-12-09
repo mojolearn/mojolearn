@@ -93,6 +93,32 @@ Andrew's words for this item: "The 34k lines of C smoke tests should be checked 
 folded into the shared case file where they repeat." (The 87 `smoke_*.h` headers are the bulk of the block; the two
 runners and the case loaders make up the rest of the 42,400.)
 
+**Seventh item (Andrew, 2026-12-10): wasteful generated output.** His words: "Wasteful output in places. Rust's
+estimators.rs is 54k lines for the same estimators that Python's generated file covers in 18k, because every parameter
+gets its own builder method with its full doc block." And the fix: "Keep typed wrappers, but emit the parameter data
+(names, types, defaults, docs) as a compact table that one generic setter reads. Rust, Go and C++ should drop to about
+a third of their size. A tool can still give typed hints. The trade-off is that some languages lose a compile-time
+check per parameter, so do it per language: probably keep typed setters in Rust and C++, and use the table in Go."
+State on 2026-12-10 (after the second adapter wave; line counts of the generated estimator files on the integration
+branch): Rust `estimators.rs` about 98,000 lines, C++ `estimators.hpp` about 48,800, Go about the same order, Python
+about 18,000. Rust's setters became one macro row each in the first wave, but each row still carries its full doc
+block, which is where the lines are. Owed, one lane per language after the third adapter pass merges (each edits only
+its own template and generated files):
+- GO: the table form. One generated table of parameters (name, type, default, doc) per estimator and one generic
+  setter that reads it; the typed constructor and methods stay. This changes how a Go user sets a parameter (it was
+  listed as decision 6; Andrew's direction above settles it for Go: use the table). The lane writes the before /
+  after API in its result, keeps a typed-hints path (generated doc or a small `go generate`-able helper), and the
+  conformance runner proves every parameter still reaches the core.
+- RUST and C++: keep the typed setter per parameter (the compile-time check stays), and stop repeating the doc
+  block per setter: the parameter docs are emitted once (the estimator's doc table; in Rust `#[doc = include_str!]`
+  or one doc per parameter table row read by the macro; in C++ one table plus a one-line setter with a short
+  reference), so the files drop toward a third of their size with the same public API. If a typed setter still
+  costs more than a line or two, say why.
+- Every language: report generated lines before -> after, what a user of that language sees differently (nothing,
+  for Rust and C++), and compile time for a user where it can be stated.
+- PYTHON and MATLAB keep their current form unless Andrew says otherwise (their API-changing compact forms remain
+  part of decision 6).
+
 Order from here: merge the second wave (four lanes) -> one audit-and-fix lane per group -> the third pass per language
 (the "AFTER thin2-core" edits each language lane wrote down: lazy splits as pairs, caller-buffer list call, typed
 container items, result-container rows, the cross-language digest case) with the `_runtime.py` re-audit in the Python
