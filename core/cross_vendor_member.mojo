@@ -460,7 +460,7 @@ def cross_vendor_slot(handle: Int, release: Bool) raises -> CrossSlotPtr:
 def cross_vendor_port_word(handle: Int) raises -> Int:
     """The address of a live Coordinator's `bound_port` word (core/core_verify.mojo `_peer_port` polls it with acquire
     loads). The slot is heap-held, so the address stays valid while the state lives. Once per loopback lane run (the
-    front's call is core/seam_meta.mojo `seam_cross_vendor_port_word`)."""
+    front's call is core/seam_cross_vendor.mojo `seam_cross_vendor_port_word`)."""
     var slot = cross_vendor_slot(handle, False)
     return Int(UnsafePointer(to=slot[].bound_port))
 

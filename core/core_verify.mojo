@@ -139,8 +139,9 @@ from std.os import getenv  # lane rt2: MOJOLEARN_VERIFY_TRACE, read once per run
 from core.verify_types import VERIFY_PORT_MARK
 # lane core-verify-commands: the selection, the repeats, the same-run equality and the challenge's bump
 from core.verify_types import VERIFY_OUTCOME_UNSTABLE, VERIFY_REPEATS_MAX
-# lane split-seams-a: the Coordinator's port word through core/seam_meta.mojo (a split front compiles no cross_vendor member)
-from core.seam_meta import seam_cross_vendor_port_word
+# lane split-seams-a: the Coordinator's port word through core/seam_cross_vendor.mojo (a split front compiles no
+# cross_vendor member)
+from core.seam_cross_vendor import seam_cross_vendor_port_word
 from core.cross_vendor_socket_run import cross_socket_open
 from core.native_posix_transport_run import posix_close
 # lane verify-in-core round 2 (sub-lane P): a fit's keyword arrays, set_params, array refs between calls, kept INOUT
