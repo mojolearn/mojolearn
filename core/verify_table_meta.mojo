@@ -3622,7 +3622,7 @@ def _lane_166() raises -> VerifyLane:
 
 
 def _lane_167() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.psd-boosting-reg"), VERIFY_KIND_FUNCTION, String(""), False)
+    var lane = VerifyLane(String("identity.psd-boosting-reg"), VERIFY_KIND_FUNCTION, String(""), True)
     lane.function_path = String("parallel_ensemble.fit_boosting")
     var make_0 = VerifyMake(String("GradientBoostingRegressor"))
     make_0.keys.append(String("n_estimators"))
