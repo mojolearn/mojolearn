@@ -41,6 +41,12 @@ count and FNV-1a 64 (decimal).
                      sorted by name (the old test compared the folded dict, not its order), `norule =<name>` per node
                      without a shape rule, `problem =<name> =<op>|- <reason>` per problem.
 
+THE OLD FACTS. Before an answer is pinned, the assertions of test_import_onnx.py that checked the graph against what
+the fixtures DECLARE (ops, inputs, outputs, initializer bytes, output shapes at batch 1 and 7, attributes, the attention
+intermediates, the folded shape target, the refusal words and problems, the sort order, the rule outcomes) are asserted
+on the oracle (`_case_facts`; run it without -O). A failing fact stops the generator: the pinned text the core is
+compared with is then the declared graph, not only the old reader's opinion of it (audit parity-tests, 2026-12-09).
+
 Without --write it builds everything in a scratch tree laid out like the repository (the messages carry the model's
 relative path, so the oracle runs from that tree's root) and reports every file that differs from the repository's
 (exit 1 when any does); with --write it writes the repository's. PARALLEL PLAN: the cases are independent units; their
@@ -252,14 +258,17 @@ def build(base):
         return os.path.relpath(path, base).replace(os.sep, "/")
 
     # the shared fixtures (test_fixture_graph_and_resolve_match; test_import_onnx.py's round trip, attention shapes,
-    # shape folding): the open batch axis, two batch sizes, an unknown input beside, an empty and a wrong-rank shape
+    # shape folding): the open batch axis, two batch sizes, an unknown input beside, an empty, a wrong-rank and a
+    # wrong-size shape
     for fixture in sorted(fx.FIXTURES):
         f = fx.write_fixture(fixture, graphs)
         iname, _, ishape = f.inputs[0]
         rest = tuple(ishape[1:])
+        # (audit parity-tests: the last, a fixed axis of the wrong size, test_import_onnx.py
+        # test_refuse_unresolved_axis_by_input_name's "does not match", which the cases above did not carry)
         cases.append((fixture, rel(f.path),
                       [None, {iname: (1,) + rest}, {iname: (7,) + rest}, {iname: (3,) + rest, "not_an_input": (1,)},
-                       {iname: (0,) + rest}, {iname: (2,)}]))
+                       {iname: (0,) + rest}, {iname: (2,)}, {iname: (3,) + rest[:-1] + (rest[-1] + 1,)}]))
     # the refusals by version, domain and dtype, and every problem in one error
     cases.append(("opset12", rel(fx.make_model(os.path.join(refuse, "old.onnx"), [fx.node("Relu", ["x"], ["y"], name="r")],
                                                [("x", "f32", (2, 2))], [("y", "f32", (2, 2))], opset=12)), []))
@@ -331,6 +340,87 @@ def build(base):
     return cases
 
 
+# ------------------------------------------------------------------------------------------------ the old facts
+
+def _fixture_facts(cid, g, resolved):
+    """test_import_onnx.py's checks of a shared fixture against what the fixture DECLARES (not against a reader):
+    the ops, inputs, outputs and initializer bytes, and every output shape at batch 1 and 7 with no problem. Asserted
+    on the oracle before its answer is pinned, so the pinned text the core is compared with is the declared graph."""
+    with tempfile.TemporaryDirectory() as d:
+        f = fx.write_fixture(cid, d)
+        assert [n.op for n in g.nodes] == [op for op in f.ops if op != "Constant"], cid
+        assert all(n.domain == "" and n.name for n in g.nodes), cid
+        assert g.inputs == tuple((nm, dt, tuple(shp)) for nm, dt, shp in f.inputs), cid
+        assert g.outputs == tuple((nm, dt, tuple(shp)) for nm, dt, shp in f.outputs), cid
+        for nm, t in f.initializers.items():
+            got = g.initializers[nm]
+            assert (got.dtype, tuple(got.shape)) == (t.dtype, tuple(t.shape)) and bytes(got.data) == t.data, (cid, nm)
+        for k, b in ((1, 1), (2, 7)):  # resolutions 1 and 2 are batch 1 and 7 (build)
+            assert not resolved[k].problems, (cid, b, resolved[k].problems)
+            for out, shp in f.output_shape(b).items():
+                assert resolved[k].shapes[out] == shp, (cid, b, out, resolved[k].shapes[out], shp)
+        assert resolved[6].problems and any("does not match" in p[2] for p in resolved[6].problems), cid
+        if cid == "external_sharded":
+            assert os.path.getsize(os.path.join(d, "shard0.bin")) == 4 * (30 + 5)
+            assert os.path.getsize(os.path.join(d, "shard1.bin")) == 4 * (5 + 5 + 15 + 3)
+    if cid == "conv_relu_maxpool_flatten_gemm":
+        conv, _, pool, flat, gemm = g.nodes
+        assert conv.attrs == {"kernel_shape": (3, 3), "pads": (1, 1, 1, 1), "strides": (1, 1)}
+        assert pool.attrs["kernel_shape"] == (2, 2) and flat.attrs == {"axis": 1}
+        assert gemm.attrs == {"transB": 1} and gemm.inputs == ("f", "fc_w", "fc_b")
+    if cid == "linear_layernorm_linear":
+        ln = g.nodes[1]
+        assert ln.attrs["axis"] == -1 and abs(ln.attrs["epsilon"] - 1e-5) < 1e-12
+        assert resolved[0].problems[0][0] == "x" and "open" in resolved[0].problems[0][2]
+        assert resolved[3].problems[0][0] == "not_an_input"  # the old test's unknown input "z"
+    if cid == "attention_two_head_causal":
+        s = resolve_oracle.resolve(g, {"x": (3, 5, 8)}).shapes
+        assert s["qh"] == (3, 5, 2, 4) and s["qt"] == (3, 2, 5, 4) and s["kt"] == (3, 2, 4, 5)
+        assert s["s"] == (3, 2, 5, 5) and s["sm"] == (3, 2, 5, 5) and s["o"] == (3, 2, 5, 4)
+        assert s["om"] == (3, 5, 8) and s["y"] == (3, 5, 8)
+    if cid == "shape_fold":
+        assert resolve_oracle.int_values(g.initializers["axes0"]) == (0,)
+        assert resolve_oracle.int_values(g.initializers["minus_one"]) == (-1,)
+        r = resolve_oracle.resolve(g, {"x": (4, 2, 3)})
+        assert not r.problems and not r.no_rule
+        assert r.folded["s"] == (4, 2, 3) and r.folded["b"] == (4,) and r.folded["target"] == (4, -1)
+        assert r.shapes["r"] == (4, 6) and r.dtypes["s"] == "i64" and r.dtypes["y"] == "f32"
+
+
+def _case_facts(cid, g, error, resolved):
+    """test_import_onnx.py's assertions on the other cases (refusal words, problems, sort order, rule outcomes),
+    asserted on the oracle before its answer is pinned (audit parity-tests: the old file asserted these against fixed
+    expectations; the pinned text alone would only compare the core with the oracle)."""
+    if cid in fx.FIXTURES:
+        _fixture_facts(cid, g, resolved)
+    elif cid == "opset12":
+        assert "opset 12" in str(error) and "version_converter" in str(error)
+    elif cid == "ml_domain":
+        assert error.problems == (("clf", "LinearClassifier",
+                                   "domain 'ai.onnx.ml' is not supported (only the default ONNX domain is)"),)
+        assert "clf (LinearClassifier)" in str(error)
+    elif cid == "float8":
+        assert error.problems[0][0] == "w8" and "float8e4m3fn" in error.problems[0][2]
+    elif cid == "many":
+        assert [p[0] for p in error.problems] == ["many.onnx", "w8", "trees"]
+        assert str(error).startswith("3 items of many.onnx cannot be imported:")
+    elif cid == "ext_escape":
+        assert error.problems[0][0] == "w" and "outside the model's directory" in str(error)
+    elif cid == "unsorted":
+        assert [n.name for n in g.nodes] == ["first", "second"] and resolved[0].shapes["y"] == (2, 3)
+    elif cid == "dyn_reshape":
+        p = resolved[0].problems
+        assert len(p) == 1 and p[0][:2] == ("dyn_reshape", "Reshape") and "data-dependent" in p[0][2]
+        assert str(UnsupportedModel(g.source, p)).startswith("1 node of dyn.onnx cannot be imported:")
+    elif cid == "no_rule":
+        r = resolved[0]
+        assert r.no_rule == ("up",) and not r.problems and "z" not in r.shapes
+    elif cid == "junk0":
+        assert isinstance(error, ValueError) and "not an ONNX model" in str(error)
+    elif cid == "missing_file":
+        assert isinstance(error, FileNotFoundError)
+
+
 # ------------------------------------------------------------------------------------------------ the oracle
 
 def expect_case(root, case):
@@ -342,12 +432,16 @@ def expect_case(root, case):
     try:
         g = oracle.read(full)
     except (ValueError, OSError) as e:  # UnsupportedModel is a ValueError
+        _case_facts(cid, None, e, [])
         out[f"{cid}.read"] = "refusal\n" + refusal_text(e) + "\n"
         return out
     out[f"{cid}.read"] = read_digest(g)
+    resolved = []
     for k, shapes in enumerate(resolutions):
+        resolved.append(resolve_oracle.resolve(g, shapes))
         out[f"{cid}.r{k}.shapes"] = shapes_text(shapes)
-        out[f"{cid}.r{k}"] = resolve_digest(resolve_oracle.resolve(g, shapes))
+        out[f"{cid}.r{k}"] = resolve_digest(resolved[-1])
+    _case_facts(cid, g, None, resolved)
     return out
 
 

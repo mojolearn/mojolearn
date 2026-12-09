@@ -354,6 +354,33 @@ class AdaptersStep(unittest.TestCase):
                                             envs=envs), 0)
             self.assertEqual(smoke.run_pool("adapters-imports", units, args, str(td), dict(os.environ), 60), 1)
 
+    def test_the_tests_step_runs_python_capi_tests_on_the_installed_library(self):
+        # audit parity-tests (2026-12-09): the old package's bindings/mojolearn/tests went with it; the tests step runs
+        # python_capi/tests against the installed wheel, its children without a library override
+        text = SMOKE_SH.read_text()
+        tests_line = [line for line in text.splitlines() if line.startswith("want tests &&")]
+        self.assertEqual(len(tests_line), 1)
+        self.assertIn('--tests-root "$SOURCE_ROOT/python_capi/tests"', tests_line[0])
+        self.assertNotIn("--tests-root \"$SOURCE_ROOT/bindings", text)
+        self.assertTrue((ROOT / "python_capi" / "tests" / "conftest.py").is_file())
+        old = {k: os.environ.get(k) for k in ("MOJOLEARN_LIB_DIR", "MOJOLEARN_LIB_NAME", "MOJOLEARN_RUNTIME_LIB_DIR")}
+        try:
+            os.environ.update(MOJOLEARN_LIB_DIR="/x", MOJOLEARN_LIB_NAME="mojolearn_core",
+                              MOJOLEARN_RUNTIME_LIB_DIR="/r")
+            env = smoke.installed_env({"A": "1"})
+            self.assertNotIn("MOJOLEARN_LIB_DIR", env)
+            self.assertNotIn("MOJOLEARN_LIB_NAME", env)
+            # the Mojo runtime of the same build (verify-smoke.yml sets it for core-verify) is still inherited
+            self.assertEqual(env["MOJOLEARN_RUNTIME_LIB_DIR"], "/r")
+            self.assertEqual(env["A"], "1")
+            self.assertEqual(smoke.child_env()["MOJOLEARN_LIB_DIR"], "/x")  # the other steps are unchanged
+        finally:
+            for k, v in old.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
+
     def test_default_steps_carry_adapters(self):
         text = SMOKE_SH.read_text()
         # both identical-mode sides: the core verify in place of the old lanes / frames / selftest steps

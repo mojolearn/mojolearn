@@ -28,10 +28,13 @@
 #              medimage are not added to THIS venv: each extra gets its own venv in the `adapters` step (f).
 #              (The `frames` step, the Python frames census tools/ops/python_frames_census.py over the old harness's
 #              lanes, is deleted with the old verify; at 838ad63a2e.)
-#   tests     (d) the pytest files of SOURCE_ROOT/bindings/mojolearn/tests against the installed runtime
-#              (tools/run_python_tests.py INSTALLED_BOOTSTRAP), one process per file (one per test for a file
-#              longer than an even share of the pool); GPU and optional-dependency tests skip with their reason
-#              and a file of skips only is listed as `env` (tests/ENV.txt), never as passed
+#   tests     (d) the pytest files of SOURCE_ROOT/python_capi/tests against the installed runtime
+#              (tools/run_python_tests.py INSTALLED_BOOTSTRAP; MOJOLEARN_LIB_DIR and MOJOLEARN_LIB_NAME unset, so
+#              python_capi/tests/conftest.py serves `mojolearn_capi` from the installed `mojolearn` and the wheel's
+#              own library is loaded; audit parity-tests: the old package's bindings/mojolearn/tests went with it),
+#              one process per file (one per test for a file longer than an even share of the pool); GPU and
+#              optional-dependency tests skip with their reason and a file of skips only is listed as `env`
+#              (tests/ENV.txt), never as passed
 #   adapters   (f) every adapter and front-end WITH ITS OWN EXTRA (lane adapter-smoke-1, 2026-11-30): per extra of
 #              mojolearn-core (torch, anndata, medimage) a fresh venv `pip install '<core wheel>[<extra>]'
 #              [<plugin>]` exactly as a user installs it (a wrong pin or a dependency missing from the extra fails;
@@ -94,8 +97,9 @@ else
   STEPS=${STEPS:-install,imports,core-verify,test-deps,tests,adapters}
   GPU_FLAG=
 fi
-#: the pandas and torch boundary tests and the torch adapter tests (bindings/mojolearn/tests: 20 files importorskip
-#: pandas, 14 torch, 2 onnx); torch is the CPU build of the pin packaging/adapters/pins.json names (2.13)
+#: the pandas and torch boundary tests and the torch adapter tests of python_capi/tests (the old package's
+#: bindings/mojolearn/tests counted 20 files importorskip pandas, 14 torch, 2 onnx); torch is the CPU build of the
+#: pin packaging/adapters/pins.json names (2.13)
 SMOKE_EXTRAS=${SMOKE_EXTRAS:-"torch==2.13.0+cpu onnx==1.18.0 onnxscript==0.5.6 pandas==2.2.3"}
 TORCH_CPU_INDEX=https://download.pytorch.org/whl/cpu
 EXTRAS_DIR="$(dirname "$VENV")/extras-wheels"
@@ -141,7 +145,7 @@ elif [ -n "${SOURCE_COMMIT:-}" ] && git -C "$SOURCE_ROOT" rev-parse --git-dir >/
     "$SOURCE_COMMIT"*) ;;
     *) echo "source rc=1 SOURCE_ROOT $SOURCE_ROOT is at $src_head, not the wheel's commit $SOURCE_COMMIT" >> "$OUT/SUMMARY.txt"; exit 1 ;;
   esac
-  src_dirty=$(git -C "$SOURCE_ROOT" status --porcelain -- python_capi/tests bindings/mojolearn/tests tools/identity_lanes 2>/dev/null | head -n 5)
+  src_dirty=$(git -C "$SOURCE_ROOT" status --porcelain -- python_capi/tests tools/oracle tools/identity_lanes 2>/dev/null | head -n 5)
   if [ -n "$src_dirty" ]; then
     echo "source rc=1 SOURCE_ROOT $SOURCE_ROOT has test files that differ from $SOURCE_COMMIT: $(echo "$src_dirty" | tr '\n' ' ')" >> "$OUT/SUMMARY.txt"
     exit 1
@@ -218,7 +222,7 @@ want test-deps && $HELPER step --out "$OUT" --name test-deps -- "$VPY" -m pip in
   --no-input -q --no-cache-dir --find-links "$EXTRAS_DIR" --extra-index-url "$TORCH_CPU_INDEX" \
   pytest==8.3.5 scipy scikit-learn $SMOKE_EXTRAS
 # shellcheck disable=SC2046,SC2086
-want tests && $HELPER tests --python "$VPY" --out "$OUT" --tests-root "$SOURCE_ROOT/bindings/mojolearn/tests" $GPU_FLAG $(mem tests)
+want tests && $HELPER tests --python "$VPY" --out "$OUT" --tests-root "$SOURCE_ROOT/python_capi/tests" $GPU_FLAG $(mem tests)
 [ -n "$adapters_pid" ] && wait "$adapters_pid"
 # shellcheck disable=SC2086
 # the adapters' own test files are python_capi/tests' (lane parity-tests: ADAPTER_EXTRAS names them; the old package's

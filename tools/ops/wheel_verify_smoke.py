@@ -5,7 +5,7 @@ from a BUILT wheel installed in a venv, run from an empty directory. NOT the ide
 nothing across vendors, records nothing and never replaces the release's one verification.
 
     wheel_verify_smoke.py imports --python PY --out DIR      every public module, one process per module
-    wheel_verify_smoke.py tests   --python PY --out DIR --tests-root bindings/mojolearn/tests
+    wheel_verify_smoke.py tests   --python PY --out DIR --tests-root python_capi/tests
                                                              the Python tests, one process per test file
     wheel_verify_smoke.py fast    --python PY --out DIR --gpu
                                                              SMOKE_NUMERIC_MODE=fast: what fast promises
@@ -875,6 +875,22 @@ def empty_dir(out, name):
     return str(d)
 
 
+#: what the tests step's children never inherit besides child_env's: a core library chosen from anywhere but the
+#: INSTALLED wheel (audit parity-tests, 2026-12-09: the tests step runs python_capi/tests, whose files import the
+#: package under test as `mojolearn_capi`; with MOJOLEARN_LIB_DIR unset their conftest takes the installed `mojolearn`,
+#: so the wheel's own library is what is qualified). MOJOLEARN_RUNTIME_LIB_DIR stays: the workflow sets it for the
+#: core-verify step (verify-smoke.yml), and it names the Mojo runtime of the same build.
+INSTALLED_LIB_DROPPED = ("MOJOLEARN_LIB_DIR", "MOJOLEARN_LIB_NAME")
+
+
+def installed_env(extra=None):
+    """child_env without a library override: the installed wheel's own core library is loaded."""
+    env = child_env(extra)
+    for k in INSTALLED_LIB_DROPPED:
+        env.pop(k, None)
+    return env
+
+
 def child_env(extra=None):
     env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP")}
     env.update(MOJOLEARN_NUMERIC_MODE=NUMERIC_MODE, PYTHONNOUSERSITE="1")
@@ -1007,7 +1023,7 @@ def cmd_tests(args):
     # a file with `serial` tests: its other tests in the parallel pass, the serial ones alone afterwards
     par = [(f.name, argv(f, "not serial" if f in serial else None)) for f in files]
     ser = [(f.name + "::serial", argv(f, "serial")) for f in files if f in serial]
-    env = child_env({"MOJOLEARN_TEST_DURATIONS_DIR": str(Path(args.out).resolve() / "tests" / "durations")})
+    env = installed_env({"MOJOLEARN_TEST_DURATIONS_DIR": str(Path(args.out).resolve() / "tests" / "durations")})
     par = split_long_files(par, {f.name: f for f in files if f not in serial}, args, argv, cwd, env)
     return run_pool("tests", par, args, cwd, env, args.timeout, ok_codes=(0, PYTEST_NO_TESTS), serial=ser,
                     skips=True)

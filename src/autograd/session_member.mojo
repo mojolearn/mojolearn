@@ -267,7 +267,7 @@ def _owned_make(slot: _SlotPtr, state: Int, query: Int, a: SessionArgs, mut sink
         sink.out_state = _mint(made^)
     except error:
         owned_close(kind, id)
-        raise error
+        raise error^
     sink.out_state_kind = kind
 
 
@@ -2594,7 +2594,7 @@ def session_member_graph_adopt(reader: Int, source: String) raises -> Int:
             onnx_close(reader)
         except:
             pass
-        raise error
+        raise error^
     made.reader = reader
     made.source = source  # lane nn2b2's import_model(source=graph) / verify_catalog_entry read it back
     return _mint(made^)
@@ -2781,7 +2781,7 @@ def session_gradcheck[E: Exec & Movable & Deinitable, KIND: Int](
         return result^
     except error:
         ops_session_close[E, KIND](sid)
-        raise error
+        raise error^
 
 
 # ---- the function entry of ops.gradcheck (core/schema/functions/nn_ops.json; core/function_rows_nn1.mojo)
@@ -2995,7 +2995,7 @@ def session_member_import[E: Exec & Movable & Deinitable, KIND: Int](
             _ = _lookup(session_state, True)
         except:
             pass  # the first refusal is raised
-        raise error
+        raise error^
 
 
 def session_member_graph_new(path: String) raises -> Int:
@@ -3007,7 +3007,7 @@ def session_member_graph_new(path: String) raises -> Int:
         onnx_reader_refusal(h, path)
     except error:
         onnx_close(h)
-        raise error
+        raise error^
     # integ2: one GraphIR mechanism, lane nn1b's adopted reader (attribute blocks built once; closes h on a refusal)
     return session_member_graph_adopt(h, path)
 
