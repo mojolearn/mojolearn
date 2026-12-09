@@ -423,7 +423,9 @@ struct GpMemberStore(Defaultable, Movable):
 # one process) never reads a V3 slot
 # V4 (lane lack-a2): GpMemberSlot gained `spec` (the kernel_ spec words); a new name, so a V3 binary in the same process
 # never reads a V4 slot
-comptime _STORE = SharedSlot[GpMemberStore, "MojolearnGpMemberStoreV4", 4]
+# V5 (lane doors-data P7, audit doors-data: the bump the lane owed): GpMemberSlot gained `fp_fit` / `fp_query` (the
+# unpacked fingerprint X); a new name, so a V4 binary in the same process never reads a V5 slot
+comptime _STORE = SharedSlot[GpMemberStore, "MojolearnGpMemberStoreV5", 5]
 comptime _Slot = MutPointer[GpMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
