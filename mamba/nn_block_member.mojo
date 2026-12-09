@@ -1595,10 +1595,18 @@ def _backward(blk: _SlotPtr, call: _CallPtr) raises:
     var dy = call[].y
     if not dy.given() or dy.dtype != MEMBER_F32 or dy.rows != x.b or dy.cols != x.l * d or dy.stride != dy.cols:
         raise Error("neural backward: grad_output must be a float32 (B, L, d_model) buffer of x's shape")
-    var source = _F32P(unsafe_from_address=dy.data)
-    for i in range(x.b * x.l * d):  # small-loop(the door's finite admission of grad_output, once per call)
-        if not isfinite(source[i]):
-            raise Error("neural backward: grad_output must be finite")
+    if kind == NNB_TRANSFORMER:
+        # lane smoke-rest (smoke 17b5d89640: identity.mamba-poison.mamba{1,2,3}.backward-*-grad "refused in other
+        # words"): the Mamba-1/2/3 backward refuses a non-finite grad_output itself, once, on every column and in
+        # every route (autograd/kernels/mamba_refusal.mojo `mamba_refuse_grad_output`: one device scan of the
+        # uploaded buffer, the host walk on the host column), in the words that name the first flat index
+        # ("mamba1 backward: non-finite grad_output at flat index 5"). This host scan made the same decision first,
+        # so every Mamba backward paid two scans of grad_output and the index never reached the caller: kept for the
+        # Transformer only, whose backward has no scan of its own (the door's admission, unchanged there)
+        var source = _F32P(unsafe_from_address=dy.data)
+        for i in range(x.b * x.l * d):  # small-loop(the door's finite admission of grad_output, once per call)
+            if not isfinite(source[i]):
+                raise Error("neural backward: grad_output must be finite")
     var base = _base_count(kind)
     var shapes = _weight_shapes(blk[])
     blk[].grads = List[List[Float32]](capacity=base + 1)
