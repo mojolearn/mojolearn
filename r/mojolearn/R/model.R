@@ -927,6 +927,8 @@ tuple_texts <- function(tuples) {
 # other method keeps `.ml_apply`'s X, y and keywords.
 .ml_apply_any <- function(model, method, ...) {
   meth <- .ml_spec(model$estimator)$methods[[method]]
+  # (thin3-g2: a method answered lazily, the manifest's "iterated": `.ml_windows`)
+  if (!is.null(meth$iterated)) return(.ml_windows(model, meth$iterated, ...))
   if (!is.null(meth$rich)) return(.ml_call_rich(model, method, list(...)))
   .ml_apply_xy(model, method, ...)
 }
@@ -1393,10 +1395,30 @@ is_live <- function(model) {
   .ml_output(model, method, m[[6L]], out, X)
 }
 
-# (thin-g2 audit, OWED: the lazy split over split_window, `.ml_windows`, is undone: the core answers a window's splits
-# FLAT (train, train_ends, test, test_ends), so the iterator yielded those four vectors of each window, not (train,
-# test) pairs, and a split asked by name answered an iterator where it answered the flat list. R's split keeps its
-# whole answer, as at ff270fa293, until the core answers a window's splits as (train, test) pairs.)
+# thin3-g2 (manifest "iterated": LeavePOut.split over split_window; put back after thin2-core, whose split_window
+# answers each window's splits as (train, test) pairs): R's lazy form of the METHOD (the generic, `.ml_apply_any`), an
+# iterator FUNCTION: each call answers the next pair, list(train, test) as `.ml_result_read` reads the core's pair
+# (positions from 1: the state's index base, as every R position output), and NULL past the end; the count read once
+# (`total`), the window method called once per `chunk` pairs as they are asked (nothing cut or shifted here). The
+# method asked by name (`.ml_apply(model, "split", ...)`) keeps its whole answer.
+.ml_windows <- function(model, it, X = NULL, y = NULL, ...) {
+  keywords <- list(...)
+  total <- .ml_apply(model, it$total, X, y, keywords = keywords)
+  n <- as.integer(if (length(total) > 0L) total[[1L]] else 0L)
+  start <- 0L
+  buffer <- list()
+  function() {
+    if (length(buffer) == 0L) {
+      if (start >= n) return(NULL)
+      buffer <<- as.list(.ml_apply(model, it$window, X, keywords = list(start = start, count = it$chunk)))
+      start <<- start + it$chunk
+      if (length(buffer) == 0L) return(NULL)
+    }
+    item <- buffer[[1L]]
+    buffer <<- buffer[-1L]
+    item
+  }
+}
 
 # lane wire-gen2 (C60 "output" "same" / "csr", contract A3.6): a method whose result keeps a sparse X's form, called with
 # the sparse X and its answer kept in a RESULT. The fields: `data` (in X's stored order when the core keeps X's
