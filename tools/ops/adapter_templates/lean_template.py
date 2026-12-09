@@ -1617,7 +1617,7 @@ def conformance_text(conformance, plans):
         if s["estimator"] not in served:
             continue
         splits.append("  { estimator := %s, method := %s, rows := %d, cols := %d, outputs := %d, counts := #[%s],\n"
-                      "    attribute := %s,\n    x := #[%s],\n    y := #[%s] }" % (
+                      "    countsAttribute := %s,\n    x := #[%s],\n    y := #[%s] }" % (
                           lean_string(s["estimator"]), lean_string(s["method"]), s["rows"], s["cols"], s["outputs"],
                           ", ".join(str(int(k)) for k in s["counts"]), lean_string(s["attribute"]),
                           ", ".join(lean_float(v) for v in s["x"]), ", ".join(lean_float(v) for v in s["y"])))
@@ -1625,7 +1625,7 @@ def conformance_text(conformance, plans):
             "columns; `attribute` the attribute whose values cut it (Runtime.split, as the generated method). -/",
             "structure SplitCase where",
             "  estimator : String", "  method : String", "  rows : Nat", "  cols : Nat", "  outputs : Nat",
-            "  counts : Array Nat", "  attribute : String", "  x : Array Float", "  y : Array Float",
+            "  counts : Array Nat", "  countsAttribute : String", "  x : Array Float", "  y : Array Float",
             "  deriving Inhabited", "",
             "def splitCases : Array SplitCase := #[", ",\n".join(splits), "]", "", "end Mojolearn.Tests", ""]
     return "\n".join(out)

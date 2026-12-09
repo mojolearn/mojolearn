@@ -320,7 +320,7 @@ def testSplit (s : SplitCase) : IO Unit := do
   let m ← Estimator.make s.estimator
   m.fit X (some Y)
   let answer ← m.call s.method (some X)
-  let cut ← Runtime.split m answer s.attribute
+  let cut ← Runtime.split m answer s.countsAttribute
   let parts ← match cut with
     | .list ps => pure ps
     | _ => throw (IO.userError s!"{s.estimator}.{s.method}: the answer of {s.outputs} outputs is not a list")
@@ -333,7 +333,7 @@ def testSplit (s : SplitCase) : IO Unit := do
   let first := NDArray.ofFloatArray ⟨(Array.range s.rows).map fun i => s.y[i * s.outputs]!⟩ #[s.rows]
   let one ← Estimator.make s.estimator
   one.fit X (some first)
-  let whole ← Runtime.split one (← one.call s.method (some X)) s.attribute
+  let whole ← Runtime.split one (← one.call s.method (some X)) s.countsAttribute
   let shape : Array Nat := match whole with
     | .array p => p.shape
     | _ => #[]
