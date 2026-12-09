@@ -9,7 +9,7 @@ from std.memory import unsafe_memcpy
 from core.native_array_layout import NativeArrayLayout
 from neighbors.neighbors_native_driver import XnDriver
 from core.admitted_weights import admitted_fill
-from core.ocsvm_resident_api import OcResidentDriver, OcResidentRequest
+from svm.ocsvm_resident_api import OcResidentDriver, OcResidentRequest
 
 
 def oc_f32_address(values: List[Float32]) -> Int:

@@ -123,7 +123,7 @@ from x_neighbors.kfeat_dev import kfeat_flags, XN_KFEAT_ANY
 from x_neighbors.nan_cells_device import nc_fit_lean
 from neighbors.neighbors_native_driver import XnDriver
 from svm.svc_ocsvm_native_run import OC_SOLVE_GRAM, OC_SOLVE_RESIDENT, OC_SOLVE_DESCRIPTOR
-from core.ocsvm_resident_api import OcResidentAPI, OCSVM_RESIDENT_COUNT
+from svm.ocsvm_resident_api import OcResidentAPI, OCSVM_RESIDENT_COUNT
 from x_neighbors.ocsvm_resident_native_device import OcDeviceResident
 from x_neighbors.ocsvm_dev import OCSVM_CLS2_RES
 # XCluster (25)

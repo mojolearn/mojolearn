@@ -5,8 +5,8 @@ addresses in, native stores out; no Python object. Each function is called
 with the GIL released. The driver calls, their operands and their launch
 order are the ones the door made before the split (core/ocsvm_plan.mojo)."""
 from neighbors.neighbors_native_driver import XnDriver
-from core.ocsvm_resident_api import OcResidentDriver
-from core.ocsvm_plan import (OcMatrix, OcWeights, OcFitState, OcQueryState, oc_f32_address, oc_i32_address,
+from svm.ocsvm_resident_api import OcResidentDriver
+from svm.ocsvm_plan import (OcMatrix, OcWeights, OcFitState, OcQueryState, oc_f32_address, oc_i32_address,
     oc_take_rows, oc_take_cols, oc_kernel, oc_variance, oc_kernel_product, oc_fused_labels, oc_product,
     oc_decision, oc_sign)
 from core.admitted_convert import admitted_convert_vector

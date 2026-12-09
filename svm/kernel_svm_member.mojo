@@ -184,8 +184,8 @@ from core.entry_table import EntryRef, entry_ref_unresolved
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
-from core.svc_native_api import SvcDrivers
-from core.svr_native_api import SvrFitPlan, SvrFitRequest, SvrQueryRequest, SvrNativeDriver
+from svm.svc_native_api import SvcDrivers
+from svm.svr_native_api import SvrFitPlan, SvrFitRequest, SvrQueryRequest, SvrNativeDriver
 from svm.operation_metadata import SvcOperationSettings
 from svm.svc_kernel_fit_run import (
     SvcFitPlan, SvcFitResult, SvcPairFit, svc_fit_run, svc_fit_finish_run, svc_gamma_run, svc_bounds_run,

@@ -77,8 +77,8 @@ from core.member_route_rule import (
 from core.member_route_rows import member_route_row_device
 # KernelSvm (SVC, SVR)
 from svm.kernel_svm_member import kernel_svm_member_v2
-from core.svc_native_api import SVC_TABLE_COUNT, SVC_DEVICE_COUNT
-from core.svr_native_api import SVR_NATIVE_COUNT
+from svm.svc_native_api import SVC_TABLE_COUNT, SVC_DEVICE_COUNT
+from svm.svr_native_api import SVR_NATIVE_COUNT
 from svm.host.native_descriptor_dispatch import svc_host_v1
 from svm.host.svr_native_host import svr_host_native_v1
 from svm.native_descriptor_dispatch import svc_binary_v1

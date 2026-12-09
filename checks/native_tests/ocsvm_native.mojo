@@ -15,8 +15,8 @@ from std.math import exp, tanh
 from core.host_parallel import host_parallelize
 from core.labels_native_host import labels_host_fsum
 from neighbors.neighbors_native_driver import XnDriver
-from core.ocsvm_resident_api import OcResidentDriver, OcResidentAPI
-from core.ocsvm_plan import (
+from svm.ocsvm_resident_api import OcResidentDriver, OcResidentAPI
+from svm.ocsvm_plan import (
     OcMatrix,
     OcWeights,
     OcFitState,
