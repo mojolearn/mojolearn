@@ -7,7 +7,7 @@
 
 Covers `core/philox.mojo` against
 `ensemble/bench/philox_oracle.txt`, which is the output of THEIR generator
-compiled and run (`ensemble/tools/philox_oracle/`): cuRAND's own Philox bytes,
+compiled and run (`tools/oracle/ensemble_philox_oracle/`): cuRAND's own Philox bytes,
 fetched at build time, under RAFT v26.08.00's wrapper, restated line by
 line.
 

@@ -2,7 +2,10 @@
 # Build and run the RAFT/cuRAND Philox oracle, and write the reference table
 # this repository commits.
 #
-#     ensemble/tools/philox_oracle/build.sh > ensemble/bench/philox_oracle.txt
+#     tools/oracle/ensemble_philox_oracle/build.sh > src/ensemble/bench/philox_oracle.txt
+#
+# (Moved from src/ensemble/tools/philox_oracle/ by lane src-no-python, 2026-12-09: no program under src/. What
+# oracle.cpp prints is unchanged, so the committed table is unchanged.)
 #
 # THE PIN. cuML v26.08.00 (265b9da6a0e75dbef071a3168398b993a5ff6f0e) resolves
 # RAFT through cpp/cmake/thirdparty/get_raft.cmake, which asks for

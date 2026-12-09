@@ -1,7 +1,7 @@
 #!/bin/sh
 # Regenerate the *_shim.h copies of cuML's headers from the pin.
 #
-#   ensemble/tools/cuml_oracle/regen_shims.sh
+#   tools/oracle/ensemble_cuml_oracle/regen_shims.sh
 #
 # The shims are their headers with the CUDA #includes stripped and NOTHING
 # ELSE changed -- no transcription, no paraphrase. `shims.h` supplies the

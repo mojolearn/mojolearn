@@ -1,7 +1,10 @@
 #!/bin/sh
 # Build and run the cuML decision-tree oracle.
 #
-#   ensemble/tools/cuml_oracle/build.sh > ensemble/bench/cuml_oracle.txt
+#   tools/oracle/ensemble_cuml_oracle/build.sh > src/ensemble/bench/cuml_oracle.txt
+#
+# (Moved from src/ensemble/tools/cuml_oracle/ by lane src-no-python, 2026-12-09: no program under src/. The table's
+# own header line, which oracle.cpp prints, still names the old directory, so the committed table is unchanged.)
 #
 # NO CUDA TOOLKIT AND NO GPU. cuML's numeric core -- Split::update, all six
 # gain functions, every bins.cuh operator, lower_bound -- is HDI/DI

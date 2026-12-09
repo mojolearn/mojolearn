@@ -6,7 +6,7 @@
 
 Covers `core/shuffle_iterator.mojo` against
 `ensemble/bench/shuffle_oracle.txt`, which is the output of THEIR headers
-compiled and run (`ensemble/tools/shuffle_oracle/oracle.cpp`, CCCL 3.4.3 at
+compiled and run (`tools/oracle/ensemble_shuffle_oracle/oracle.cpp`, CCCL 3.4.3 at
 `9d65c77f`, the CCCL cuML v26.08.00 resolves).
 
 THIS IS THE STRONGEST KIND OF CHECK THIS REPOSITORY HAS, and it is worth

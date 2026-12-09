@@ -393,5 +393,5 @@ def uniform_threshold(key: SplitKey, min_value: Float32, max_value: Float32) -> 
 #
 #   Price. One extra rounding of accuracy against a `float64` sklearn, one
 #   un-inlinable call in the threshold path, and a build flag in
-#   `tools/rng_oracle/build.sh` that must not be dropped. The accuracy one is a
+#   `tools/oracle/extratrees_rng_oracle/build.sh` that must not be dropped. The accuracy one is a
 #   quality-band question that DEVIATION 130 already put out of gate scope.

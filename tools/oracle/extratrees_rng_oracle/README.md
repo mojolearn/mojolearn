@@ -1,6 +1,8 @@
 # rng_oracle
 
-The reference values for `extratrees/checks/pcg_rng.mojo`.
+The reference values for `src/extratrees/checks/pcg_rng.mojo`. (This program moved from
+`src/extratrees/tools/rng_oracle/` by lane src-no-python, 2026-12-09; its output stays at
+`src/extratrees/tools/rng_oracle/pcg_reference.txt`.)
 
 `main.cpp` is a small C++ program that **copies** RAFT's `PCGenerator`, RAFT's
 `custom_next` uniform-int and uniform-float overloads, RAFT's `wmul_64bit`, and
@@ -27,11 +29,11 @@ because that diff is the behaviour change.
 ## Regenerating
 
 ```sh
-extratrees/tools/rng_oracle/build.sh
+tools/oracle/extratrees_rng_oracle/build.sh
 ```
 
-Needs only `/usr/bin/clang++`. It compiles to a temporary file, runs it in this
-directory, and deletes the binary; the only tracked output is
+Needs only `/usr/bin/clang++`. It compiles to a temporary file, runs it in
+`src/extratrees/tools/rng_oracle/`, and deletes the binary; the only tracked output is
 `pcg_reference.txt`.
 
 ## The file format

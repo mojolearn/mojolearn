@@ -2,7 +2,10 @@
 # Build and run the CCCL shuffle_iterator oracle, and write the reference
 # table this repository commits.
 #
-#     ensemble/tools/shuffle_oracle/build.sh > ensemble/bench/shuffle_oracle.txt
+#     tools/oracle/ensemble_shuffle_oracle/build.sh > src/ensemble/bench/shuffle_oracle.txt
+#
+# (Moved from src/ensemble/tools/shuffle_oracle/ by lane src-no-python, 2026-12-09: no program under src/. What
+# oracle.cpp prints is unchanged, so the committed table is unchanged.)
 #
 # THE PIN. cuML does not pin CCCL directly: cpp/cmake/thirdparty/get_cccl.cmake
 # calls rapids_cpm_cccl(), which resolves through rapids-cmake. cuML v26.08.00

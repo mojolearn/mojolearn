@@ -11,7 +11,7 @@ implementation is self-consistent and faithful to source that was read. **They a
 a comparison against cuML.**
 
 This one is. `ensemble/bench/cuml_oracle.txt` is produced by
-`ensemble/tools/cuml_oracle/`, which INCLUDES cuML's `bins.cuh`,
+`tools/oracle/ensemble_cuml_oracle/`, which INCLUDES cuML's `bins.cuh`,
 `split.cuh`, `dataset.h` and `objectives.cuh` VERBATIM from the pin and
 calls them. Their numeric core is `HDI`/`DI` -- host-device inline -- so a
 plain c++ compiler runs `Split::update`, all six gain functions, every bin

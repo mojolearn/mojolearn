@@ -5,7 +5,7 @@
     pixi run mojo run -I . extratrees/checks/pcg_rng_check.mojo
 
 Reads `extratrees/tools/rng_oracle/pcg_reference.txt`, which is written by
-`extratrees/tools/rng_oracle/main.cpp` -- a C++ program that COPIES RAFT's
+`tools/oracle/extratrees_rng_oracle/main.cpp` -- a C++ program that COPIES RAFT's
 `PCGenerator` and cuML's `fnv1a32` with the CUDA decorations defined away.
 So this is not a tally we wrote twice: it is our transcription against theirs.
 
