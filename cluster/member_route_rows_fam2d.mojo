@@ -163,10 +163,10 @@ from kde.kde_native_host import KDEHostKernels
 from kde.kde_native_device import KDEDeviceKernels
 # Hdbscan (28)
 from hdbscan.hdbscan_member import hdbscan_member_v2, HDB_ROUTE_HOST
-from core.hdbscan_fit_api import HdbscanFitDriver, HDBSCAN_FIT_COUNT, HDBSCAN_FIT_HOST
+from hdbscan.hdbscan_fit_api import HdbscanFitDriver, HDBSCAN_FIT_COUNT, HDBSCAN_FIT_HOST
 from hdbscan.native_fit_host import hdbscan_fit_host_v1
 from hdbscan.native_fit_device import hdbscan_fit_device_v1
-from core.hdbscan_query_api import HDBSCAN_QUERY_COUNT
+from hdbscan.hdbscan_query_api import HDBSCAN_QUERY_COUNT
 from hdbscan.native_query_host import hdbscan_query_host_v1
 from hdbscan.native_query_device import hdbscan_query_device_v1
 # Hierarchy (29)

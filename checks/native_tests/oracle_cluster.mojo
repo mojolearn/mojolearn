@@ -57,7 +57,7 @@ from x_cluster.optics_fit_host import optics_fit_host_v1
 from x_cluster.bgmm_native_api import BgmmDriver, BgmmFitRequest, BgmmResultSlot
 from mixture.mixture_door_run import bgmm_entry_ints, bgmm_entry_floats
 from x_cluster.bgmm_native_host import bgmm_native_host_v1
-from core.hdbscan_fit_api import HdbscanFitDriver, HdbscanFitOptions, HdbscanFitRequest, HdbscanFitPlan
+from hdbscan.hdbscan_fit_api import HdbscanFitDriver, HdbscanFitOptions, HdbscanFitRequest, HdbscanFitPlan
 from hdbscan.native_fit_host import hdbscan_fit_host_v1
 from core.agglo_native_api import (
     AggloSolverDriver, AggloClusterDriver, AggloSolverRequest, AggloClusterRequest, AggloSolverScratch,

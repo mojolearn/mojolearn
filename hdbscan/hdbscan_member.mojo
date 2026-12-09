@@ -85,11 +85,11 @@ from hdbscan.hdbscan_admit import (
     HDBSCAN_NOTICE_NO_CLUSTERS, hdbscan_query_not_fitted, hdbscan_query_no_prediction_data, hdbscan_query_batch,
     hdbscan_query_empty, hdbscan_query_finite, hdbscan_query_width, hdbscan_query_neighbors,
 )
-from core.hdbscan_fit_api import (
+from hdbscan.hdbscan_fit_api import (
     HdbscanFitDriver, HdbscanFitOptions, HdbscanFitRequest, HdbscanFitPlan, HdbscanPredictionRequest,
     HdbscanPredictionPlan,
 )
-from core.hdbscan_query_api import (
+from hdbscan.hdbscan_query_api import (
     HdbscanQueryDriver, HdbscanQueryDimensions, HdbscanQueryBuffers, HdbscanQueryRequest, HdbscanQueryPlan,
     HDBSCAN_QUERY_APPROXIMATE, HDBSCAN_QUERY_MEMBERSHIP, HDBSCAN_QUERY_ALL_POINTS, HDBSCAN_QUERY_PREPARE,
     HDBSCAN_QUERY_EVERY,
