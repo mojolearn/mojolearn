@@ -7,6 +7,7 @@ family would build that image once per family."""
 from std.testing import TestSuite
 from checks.native_tests.parity_a_device_check_suite import run_checks as device_checks
 from checks.native_tests.parity_a_rank_genes_check_suite import run_checks as rank_genes_checks
+from checks.native_tests.parity_a_meta_check_suite import run_checks as meta_checks
 
 
 def test_device_boundary() raises:
@@ -15,6 +16,10 @@ def test_device_boundary() raises:
 
 def test_rank_genes_groups() raises:
     rank_genes_checks()
+
+
+def test_meta_boundary() raises:
+    meta_checks()
 
 
 def main() raises:
