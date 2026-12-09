@@ -33,7 +33,6 @@ from core.member_abi import (
     MEMBER_F64, MEMBER_U8, MEMBER_BLOCK_SCALARS, MEMBER_NONE,
 )
 from core.member_abi import MEMBER_OP_IMPORT  # lane thin7-core (item 2): `schema_attribute_assign`
-from core.member_abi import MEMBER_BOOL  # lane thin7-core (item 1): a flag attribute copied as booleans
 from core.member_host_surface import member_host_shape
 from core.member_families import MEMBER_FAMILY_NN_BLOCK, MEMBER_FAMILY_LM_TOKENIZER
 # the same word as core/member_host_door.mojo MEMBER_LAYOUT_COLUMN_MAJOR (256), read from the light result store so
@@ -1048,15 +1047,7 @@ def _copy_converted(attr: SchemaAttributeRead, dst: Int, dst_bytes: Int, dst_dty
         _ = len(value)
         return
     var src = Int(attr.owned.unsafe_ptr()) if len(attr.owned) > 0 else attr.data
-    if dtype == MEMBER_BOOL and (attr.dtype == MEMBER_U8 or attr.dtype == MEMBER_BOOL):
-        # lane thin7-core (item 1, bool attributes; was python_capi `_read_present`'s astype(bool) and MATLAB's
-        # as_dtypes -2 map): a PRESENT_BOOL attribute's one-byte flags written as the language's booleans (one byte,
-        # v != 0), in the caller's layout. Once per read
-        var s = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src)
-        var d = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst)
-        for r in range(attr.rows):  # small-loop(the rows of one fitted attribute, once per read)
-            for c in range(attr.cols):  # small-loop(one flag a cell)
-                var at = r + c * attr.rows if column_major else r * attr.cols + c
-                d[at] = UInt8(1) if s[r * attr.stride + c] != 0 else UInt8(0)
-        return
+    # lane thin7-core (item 1, bool attributes; was python_capi `_read_present`'s astype(bool) and MATLAB's as_dtypes -2
+    # map): a PRESENT_BOOL attribute's one-byte flags asked as MEMBER_BOOL are written v != 0 by member_convert's row
+    # tasks (lane core-audit: its U8 / BOOL source into a BOOL dst; was a serial loop here)
     member_convert(src, attr.dtype, attr.stride, dst, dtype, attr.rows, attr.cols, column_major)
