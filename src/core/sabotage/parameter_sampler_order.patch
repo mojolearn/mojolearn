@@ -1,0 +1,12 @@
+diff --git a/model_selection/split_member.mojo b/model_selection/split_member.mojo
+--- a/model_selection/split_member.mojo
++++ b/model_selection/split_member.mojo
+@@ -516,7 +516,7 @@
+     var offsets = msel_draw_rows(route, rng, [total], arena)
+     var rows = _I64P(unsafe_from_address=arena.base() + 4 * offsets[0])
+     for k in range(count):  # small-loop(the sampled candidates' indexes, read once)
+-        out.append(Int(rows[k]))
++        out.append(Int(rows[count - 1 - k]))  # SABOTAGE coverage-msel-sampler_order: the sampled candidates reversed
+     _ = arena^  # read through its base above
+     return out^
+
