@@ -338,7 +338,17 @@
       ],
       "attributes": [
         {"name": "loss_curve_", "block": "FAMILY+20", "shape": "[n]", "dtype": "F64", "note": "lane nn1b: the slot's curve of the last fit (autograd/session_member.mojo SESSION_BLOCK_PROGRAM_LOSS_CURVE); before a fit Python's AttributeError", "doc": "The per-epoch losses of the last fit."},
-        {"name": "n_iter_", "block": "FAMILY+21", "shape": "scalar", "dtype": "I64", "note": "lane nn1b: SESSION_BLOCK_PROGRAM_N_ITER", "doc": "The epochs the last fit ran."}
+        {"name": "n_iter_", "block": "FAMILY+21", "shape": "scalar", "dtype": "I64", "note": "lane nn1b: SESSION_BLOCK_PROGRAM_N_ITER", "doc": "The epochs the last fit ran."},
+        {"name": "_graph_code", "block": "FAMILY+30", "shape": "[n]", "dtype": "I64", "note": "rt4r2-rest (2026-12-08): the program's node codes (OpsProgram.code), viewed in place in its session's program table (autograd/session_member.mojo _program_state_export; blocks in autograd/owned_program_member.mojo PROGRAM_BLOCK_GRAPH_FIRST): the graph run and fit execute, so digest_ sees it; by name only, never in the save walk; a freed program or closed session answers AttributeError", "doc": "The operation code of each node of the captured graph."},
+        {"name": "_graph_arg_offsets", "block": "FAMILY+31", "shape": "[n]", "dtype": "I64", "note": "rt4r2-rest (2026-12-08): OpsProgram.a_at in place (node k's argument refs are _graph_args[a_at[k]:a_at[k+1]])", "doc": "The offsets of each node's arguments in the argument list."},
+        {"name": "_graph_args", "block": "FAMILY+32", "shape": "[n]", "dtype": "I64", "note": "rt4r2-rest (2026-12-08): OpsProgram.args in place (value refs: inputs, node results, parameters)", "doc": "The argument references of the graph's nodes."},
+        {"name": "_graph_int_offsets", "block": "FAMILY+33", "shape": "[n]", "dtype": "I64", "note": "rt4r2-rest (2026-12-08): OpsProgram.i_at in place", "doc": "The offsets of each node's integer attributes."},
+        {"name": "_graph_ints", "block": "FAMILY+34", "shape": "[n]", "dtype": "I64", "note": "rt4r2-rest (2026-12-08): OpsProgram.ints in place", "doc": "The integer attributes of the graph's nodes."},
+        {"name": "_graph_float_offsets", "block": "FAMILY+35", "shape": "[n]", "dtype": "I64", "note": "rt4r2-rest (2026-12-08): OpsProgram.f_at in place", "doc": "The offsets of each node's float attributes."},
+        {"name": "_graph_floats", "block": "FAMILY+36", "shape": "[n]", "dtype": "F32", "note": "rt4r2-rest (2026-12-08): OpsProgram.fs in place", "doc": "The float attributes of the graph's nodes."},
+        {"name": "_graph_outputs", "block": "FAMILY+37", "shape": "[n]", "dtype": "I64", "note": "rt4r2-rest (2026-12-08): OpsProgram.outs in place", "doc": "The value references of the graph's outputs."},
+        {"name": "_graph_signature", "block": "FAMILY+38", "shape": "[n]", "dtype": "I64", "note": "rt4r2-rest (2026-12-08): built once per read (metadata words, autograd/owned_program_member.mojo program_graph_view): inputs count then [kind, rank, extents] each, parameters count then [kind, rank, extents] each, outputs count then [rank, extents] each; the session's parameter handles are not served (handle numbers of one session)", "doc": "The input, parameter and output descriptors of the graph."},
+        {"name": "_parameters", "block": "FAMILY+100", "list": {"count_at": 0, "step": 3}, "shape": "[a,b]", "dtype": "F32", "note": "rt4r2-rest (2026-12-08): item i is parameter i, the values run and the next fit read, downloaded by the session's download (the numpy(h) call) into the slot's buffer i once per item read (a device tensor on a GPU library); its view is rows x cols (rank 0: 1 x 1, rank 1: 1 x n, else d0 x the rest; the full shape is in _graph_signature); the count is SCALARS[0]; no parameters answers AttributeError", "doc": "The values of the program's parameters, in parameter order."}
       ]
     },
     {
@@ -489,7 +499,23 @@
          "outputs": [{"name": "bytes", "kind": "int", "doc": "The bytes written."}]},
         {"name": "close", "op": "PREDICT", "query": 2205, "admit": "autograd/session_member.mojo session_member_v2", "outputs": []}
       ],
-      "attributes": []
+      "attributes": [
+        {"name": "_graph_code", "block": "FAMILY+30", "shape": "[n]", "dtype": "I64", "note": "rt4r2-rest (2026-12-08): the driver's captured program's node codes (DistributedProgram.program, autograd/owned_program_member.mojo owned_export), viewed in place: the graph run and fit execute, so digest_ sees it; by name only, never in the save walk; a closed program answers AttributeError", "doc": "The operation code of each node of the captured graph."},
+        {"name": "_graph_arg_offsets", "block": "FAMILY+31", "shape": "[n]", "dtype": "I64", "note": "rt4r2-rest (2026-12-08): OpsProgram.a_at in place", "doc": "The offsets of each node's arguments in the argument list."},
+        {"name": "_graph_args", "block": "FAMILY+32", "shape": "[n]", "dtype": "I64", "note": "rt4r2-rest (2026-12-08): OpsProgram.args in place", "doc": "The argument references of the graph's nodes."},
+        {"name": "_graph_int_offsets", "block": "FAMILY+33", "shape": "[n]", "dtype": "I64", "note": "rt4r2-rest (2026-12-08): OpsProgram.i_at in place", "doc": "The offsets of each node's integer attributes."},
+        {"name": "_graph_ints", "block": "FAMILY+34", "shape": "[n]", "dtype": "I64", "note": "rt4r2-rest (2026-12-08): OpsProgram.ints in place", "doc": "The integer attributes of the graph's nodes."},
+        {"name": "_graph_float_offsets", "block": "FAMILY+35", "shape": "[n]", "dtype": "I64", "note": "rt4r2-rest (2026-12-08): OpsProgram.f_at in place", "doc": "The offsets of each node's float attributes."},
+        {"name": "_graph_floats", "block": "FAMILY+36", "shape": "[n]", "dtype": "F32", "note": "rt4r2-rest (2026-12-08): OpsProgram.fs in place", "doc": "The float attributes of the graph's nodes."},
+        {"name": "_graph_outputs", "block": "FAMILY+37", "shape": "[n]", "dtype": "I64", "note": "rt4r2-rest (2026-12-08): OpsProgram.outs in place", "doc": "The value references of the graph's outputs."},
+        {"name": "_graph_signature", "block": "FAMILY+38", "shape": "[n]", "dtype": "I64", "note": "rt4r2-rest (2026-12-08): built once per read (program_graph_view): inputs count then [kind, rank, extents] each, parameters count then [kind, rank, extents] each, outputs count then [rank, extents] each", "doc": "The input, parameter and output descriptors of the graph."},
+        {"name": "_optimizer_ints", "block": "FAMILY+40", "shape": "[n]", "dtype": "I64", "note": "rt4r2-rest (2026-12-08): the driver's optimizer integer words (kind, nesterov, schedule, schedule step) in place: the next step reads them", "doc": "The optimizer's integer settings."},
+        {"name": "_optimizer_floats", "block": "FAMILY+41", "shape": "[n]", "dtype": "F32", "note": "rt4r2-rest (2026-12-08): the driver's optimizer float words (lr, momentum, beta1, beta2, eps, weight_decay, gamma) in place", "doc": "The optimizer's float settings."},
+        {"name": "_train_counters", "block": "FAMILY+42", "shape": "[n]", "dtype": "I64", "note": "rt4r2-rest (2026-12-08): [epoch, step, seed, logical_shards, batch] from the state call's gather (distributed_state_native, once per state change): the step's bias correction, the shuffle and the data position the next fit reads", "doc": "The epoch, step, seed, logical shard count and next batch row."},
+        {"name": "_parameters", "block": "FAMILY+100", "list": {"count_at": 0, "step": 3}, "shape": "[a,b]", "dtype": "F32", "note": "rt4r2-rest (2026-12-08): item i is parameter i as the state call gathers it (distributed_state_native, the replicated parameters on the host), swapped into the slot's buffers once per state change (a method call clears the gather); view rows x cols (full shape in _graph_signature); the count is SCALARS[0]; no parameters answers AttributeError", "doc": "The values of the program's parameters, in parameter order."},
+        {"name": "_first_moments", "block": "FAMILY+101", "list": {"count_at": 0, "step": 3}, "shape": "[a,b]", "dtype": "F32", "note": "rt4r2-rest (2026-12-08): item i is parameter i's first optimizer moment, gathered with _parameters (the disjoint optimizer shards joined by the state call)", "doc": "The optimizer's first moment of each parameter."},
+        {"name": "_second_moments", "block": "FAMILY+102", "list": {"count_at": 0, "step": 3}, "shape": "[a,b]", "dtype": "F32", "note": "rt4r2-rest (2026-12-08): item i is parameter i's second optimizer moment, gathered with _parameters", "doc": "The optimizer's second moment of each parameter."}
+      ]
     },
     {
       "name": "PartitionedProgram",
@@ -545,7 +571,23 @@
         {"name": "profile", "op": "PREDICT", "query": 2206, "admit": "autograd/session_member.mojo session_member_v2", "python_answer": {"form": "dict_of"},
          "outputs": [{"name": "events", "kind": "data", "dtype": "I64", "doc": "One row per recorded interval: node, microbatch, stage, device, backward, start_ns, end_ns."}]}
       ],
-      "attributes": []
+      "attributes": [
+        {"name": "_graph_code", "block": "FAMILY+30", "shape": "[n]", "dtype": "I64", "note": "rt4r2-rest (2026-12-08): the partition plan's program node codes (PartitionedProgram.plan.program, autograd/owned_program_member.mojo owned_export), viewed in place: the graph run and fit execute, so digest_ sees it; by name only, never in the save walk; a closed program answers AttributeError", "doc": "The operation code of each node of the partitioned graph."},
+        {"name": "_graph_arg_offsets", "block": "FAMILY+31", "shape": "[n]", "dtype": "I64", "note": "rt4r2-rest (2026-12-08): OpsProgram.a_at in place", "doc": "The offsets of each node's arguments in the argument list."},
+        {"name": "_graph_args", "block": "FAMILY+32", "shape": "[n]", "dtype": "I64", "note": "rt4r2-rest (2026-12-08): OpsProgram.args in place", "doc": "The argument references of the graph's nodes."},
+        {"name": "_graph_int_offsets", "block": "FAMILY+33", "shape": "[n]", "dtype": "I64", "note": "rt4r2-rest (2026-12-08): OpsProgram.i_at in place", "doc": "The offsets of each node's integer attributes."},
+        {"name": "_graph_ints", "block": "FAMILY+34", "shape": "[n]", "dtype": "I64", "note": "rt4r2-rest (2026-12-08): OpsProgram.ints in place", "doc": "The integer attributes of the graph's nodes."},
+        {"name": "_graph_float_offsets", "block": "FAMILY+35", "shape": "[n]", "dtype": "I64", "note": "rt4r2-rest (2026-12-08): OpsProgram.f_at in place", "doc": "The offsets of each node's float attributes."},
+        {"name": "_graph_floats", "block": "FAMILY+36", "shape": "[n]", "dtype": "F32", "note": "rt4r2-rest (2026-12-08): OpsProgram.fs in place", "doc": "The float attributes of the graph's nodes."},
+        {"name": "_graph_outputs", "block": "FAMILY+37", "shape": "[n]", "dtype": "I64", "note": "rt4r2-rest (2026-12-08): OpsProgram.outs in place", "doc": "The value references of the graph's outputs."},
+        {"name": "_graph_signature", "block": "FAMILY+38", "shape": "[n]", "dtype": "I64", "note": "rt4r2-rest (2026-12-08): built once per read (program_graph_view): inputs count then [kind, rank, extents] each, parameters count then [kind, rank, extents] each, outputs count then [rank, extents] each", "doc": "The input, parameter and output descriptors of the graph."},
+        {"name": "_optimizer_ints", "block": "FAMILY+40", "shape": "[n]", "dtype": "I64", "note": "rt4r2-rest (2026-12-08): the driver's optimizer integer words in place: the next step reads them", "doc": "The optimizer's integer settings."},
+        {"name": "_optimizer_floats", "block": "FAMILY+41", "shape": "[n]", "dtype": "F32", "note": "rt4r2-rest (2026-12-08): the driver's optimizer float words in place", "doc": "The optimizer's float settings."},
+        {"name": "_train_counters", "block": "FAMILY+42", "shape": "[n]", "dtype": "I64", "note": "rt4r2-rest (2026-12-08): [epoch, step, seed, stages, tensor_shards, microbatches] from the state call's gather (partition_state_native, once per state change)", "doc": "The epoch, step, seed, stage count, tensor shard count and microbatch count."},
+        {"name": "_parameters", "block": "FAMILY+100", "list": {"count_at": 0, "step": 3}, "shape": "[a,b]", "dtype": "F32", "note": "rt4r2-rest (2026-12-08): item i is the plan's parameter i as the state call gathers it from its owning stage devices (partition_state_native), swapped into the slot's buffers once per state change (a method call clears the gather); view rows x cols; the count is SCALARS[0]; no parameters answers AttributeError", "doc": "The values of the program's parameters, in plan order."},
+        {"name": "_first_moments", "block": "FAMILY+101", "list": {"count_at": 0, "step": 3}, "shape": "[a,b]", "dtype": "F32", "note": "rt4r2-rest (2026-12-08): item i is parameter i's first optimizer moment, gathered with _parameters", "doc": "The optimizer's first moment of each parameter."},
+        {"name": "_second_moments", "block": "FAMILY+102", "list": {"count_at": 0, "step": 3}, "shape": "[a,b]", "dtype": "F32", "note": "rt4r2-rest (2026-12-08): item i is parameter i's second optimizer moment, gathered with _parameters", "doc": "The optimizer's second moment of each parameter."}
+      ]
     },
     {
       "name": "BatchSource",

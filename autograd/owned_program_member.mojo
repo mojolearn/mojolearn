@@ -31,9 +31,12 @@ layout); a C state's id is used only through this family's slots, so no binary c
 """
 from std.memory import unsafe_memcpy
 from core.member_abi import MEMBER_F32, MEMBER_I64
+from core.member_abi import MEMBER_F64, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MemberMatrix  # rt4r2-rest
+from autograd.program import OpsProgram  # rt4r2-rest: the graph words a program's exports view in place
 from core.result_store import ResultArray
 from core.cast_in import CastIn
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from sequence.exec_trait import Exec  # rt4r2-rest: the export helpers' executor parameter
 from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
 from sequence.ops import FP
@@ -161,6 +164,224 @@ def owned_close(kind: Int, id: Int) raises:
         partition_close_native[HostExec, OPS_HOST](id)
     else:
         partition_close_native[DeviceExec, OPS_DEVICE](id)
+
+
+# ---------------------------------------------------------------- rt4r2-rest: the fitted state's export blocks
+# rt4r2-rest (2026-12-08; walk table rt4r2-walk/g7-neural-b.md rows 18-24): a Program, ImportedProgram,
+# DistributedProgram and PartitionedProgram served no attribute for what their run / step answers from, so the core's
+# digest_ (core/member_digest.mojo) of a fitted program hashed only its class name and a verify lane could not fail on
+# a change of its graph or its weights. These blocks are read BY NAME only (core/schema/nn_session.json private
+# attributes); never in the index / save walk (the session member answers MEMBER_BLOCK_BY_INDEX with none, as before).
+#
+#   FAMILY+30 .. +38  the graph the run executes (OpsProgram's words, viewed in place on the host): node codes, argument
+#                     offsets, argument refs, integer offsets, integer words, float offsets, float words (F32), output
+#                     refs, and one signature block (built once per read: inputs [kind, rank, extents], parameters
+#                     [kind, rank, extents], outputs [rank, extents], each list led by its count). The session's
+#                     parameter HANDLES are not served (handle numbers of one session, not the model).
+#   FAMILY+40 / +41   Distributed / Partitioned: the optimizer's integer and float words the next step reads (in place)
+#   FAMILY+42         Distributed: [epoch, step, seed, logical_shards, batch]; Partitioned: [epoch, step, seed, stages,
+#                     tensor_shards, microbatches] (the `state` call's counters)
+#   FAMILY+100 + 3 i  parameter i (F32), + 1 its first moment, + 2 its second moment (the moments: Distributed and
+#                     Partitioned only); the count is SCALARS[0] (float64), the "list" attribute's count_at 0
+#
+# Where the words live: a Program's parameters are session tensors (on the device on a GPU library): each item is
+# downloaded by the session's `download`, the call `numpy(h)` makes (autograd/session_member.mojo `_download_into`), into
+# this state's own buffer per item, once per item read. A Distributed / Partitioned program's parameters and moments
+# are gathered by the drivers' `state` call (distributed_state_native / partition_state_native, OWNED_Q_STATE's body),
+# ONCE per state change: the gathered arrays are swapped (no copy) into `ProgramExport` and kept until the next method
+# call on the state clears `ready`. Never on run / fit / step. Bits: nothing here runs a kernel.
+comptime PROGRAM_BLOCK_GRAPH_FIRST = MEMBER_BLOCK_FAMILY + 30
+comptime PROGRAM_BLOCK_GRAPH_SIGNATURE = MEMBER_BLOCK_FAMILY + 38
+comptime PROGRAM_BLOCK_OPTIMIZER_INTS = MEMBER_BLOCK_FAMILY + 40
+comptime PROGRAM_BLOCK_OPTIMIZER_FLOATS = MEMBER_BLOCK_FAMILY + 41
+comptime PROGRAM_BLOCK_COUNTERS = MEMBER_BLOCK_FAMILY + 42
+comptime PROGRAM_BLOCK_TENSORS = MEMBER_BLOCK_FAMILY + 100  # + 3 i + (0 parameter, 1 first, 2 second moment)
+
+
+struct ProgramExport(Copyable, Movable, Defaultable):
+    """The words a program state's exports answer views of, kept in its slot so the views outlive the call and the
+    views of several exports are valid together (core/member_abi.mojo: until the state's next operation)."""
+    var ready: Bool  # Distributed / Partitioned: `tensors` / `counters` hold the state's current gather
+    var tensors: List[List[Float32]]  # Program: parameter i at i; owned: 3 i + w (w 0 parameter, 1 / 2 moments)
+    var shapes: List[Int]  # rows, cols of each tensor's view
+    var scalars: List[Float64]  # SCALARS: [the parameter count]
+    var words: List[Int64]  # the graph signature block
+    var counters: List[Int64]  # FAMILY+42
+
+    def __init__(out self):
+        self.ready = False
+        self.tensors = List[List[Float32]]()
+        self.shapes = List[Int]()
+        self.scalars = List[Float64]()
+        self.words = List[Int64]()
+        self.counters = List[Int64]()
+
+
+def program_export_serves(block: Int) -> Bool:
+    """Whether `block` (read by name) is one of the program blocks above (SCALARS included: the list's count)."""
+    return block == MEMBER_BLOCK_SCALARS or (
+        block >= PROGRAM_BLOCK_GRAPH_FIRST and block <= PROGRAM_BLOCK_COUNTERS) or block >= PROGRAM_BLOCK_TENSORS
+
+
+def program_graph_block(block: Int) -> Bool:
+    return block >= PROGRAM_BLOCK_GRAPH_FIRST and block <= PROGRAM_BLOCK_GRAPH_SIGNATURE
+
+
+def _int_view(values: List[Int]) -> MemberMatrix:
+    """A 1 x n int64 view of a host list of Int (64-bit words), in place."""
+    return MemberMatrix(Int(values.unsafe_ptr()), 1, len(values), MEMBER_I64)
+
+
+def _shape_words(sh: ShapeN, mut words: List[Int64]):
+    words.append(Int64(sh.ndim))
+    for a in range(sh.ndim):  # small-loop(rank: at most eight axes): shape metadata
+        words.append(Int64(sh.d[a]))
+
+
+def program_graph_view(p: OpsProgram, block: Int, mut words: List[Int64]) -> MemberMatrix:
+    """Graph block `block` (FAMILY+30 .. +38) of program `p`: a view of its own words, the signature built into
+    `words` (metadata, once per read)."""
+    var k = block - PROGRAM_BLOCK_GRAPH_FIRST
+    if k == 0:
+        return _int_view(p.code)
+    if k == 1:
+        return _int_view(p.a_at)
+    if k == 2:
+        return _int_view(p.args)
+    if k == 3:
+        return _int_view(p.i_at)
+    if k == 4:
+        return _int_view(p.ints)
+    if k == 5:
+        return _int_view(p.f_at)
+    if k == 6:
+        return MemberMatrix(Int(p.fs.unsafe_ptr()), 1, len(p.fs), MEMBER_F32)
+    if k == 7:
+        return _int_view(p.outs)
+    words.clear()
+    words.append(Int64(len(p.in_shapes)))
+    for j in range(len(p.in_shapes)):  # driver-loop: over the program's input descriptors (metadata, once per read)
+        words.append(Int64(p.in_kinds[j] if j < len(p.in_kinds) else 0))
+        _shape_words(p.in_shapes[j], words)
+    words.append(Int64(len(p.param_shapes)))
+    for j in range(len(p.param_shapes)):  # driver-loop: over the program's parameter descriptors (metadata)
+        words.append(Int64(p.param_kind(j)))
+        _shape_words(p.param_shapes[j], words)
+    words.append(Int64(len(p.out_shapes)))
+    for j in range(len(p.out_shapes)):  # driver-loop: over the program's output descriptors (metadata)
+        _shape_words(p.out_shapes[j], words)
+    return MemberMatrix(Int(words.unsafe_ptr()), 1, len(words), MEMBER_I64)
+
+
+def program_tensor_shape(sh: ShapeN, mut x: ProgramExport, t: Int):
+    """The rows, cols of tensor `t`'s view (rank 0: 1 x 1, rank 1: 1 x n, else d0 x the rest); its full shape is in
+    the signature block."""
+    while len(x.shapes) < 2 * (t + 1):  # small-loop(two words per tensor, grown once)
+        x.shapes.append(0)
+    var count = sh.count()
+    var rows = 1
+    if sh.ndim >= 2:
+        rows = sh.d[0]
+    x.shapes[2 * t] = rows if count > 0 else 0
+    x.shapes[2 * t + 1] = (count // rows if rows > 0 else 0) if count > 0 else 0
+
+
+def program_tensor_view(x: ProgramExport, t: Int) -> MemberMatrix:
+    return MemberMatrix(Int(x.tensors[t].unsafe_ptr()), x.shapes[2 * t], x.shapes[2 * t + 1], MEMBER_F32)
+
+
+def _keep(mut h: HostArray, mut x: ProgramExport):
+    """One gathered array kept as the next tensor: swapped in (no copy; AGENTS.md part 6), its view shape noted."""
+    var t = len(x.tensors)
+    x.tensors.append(List[Float32]())
+    swap(x.tensors[t], h.data)
+    program_tensor_shape(h.shape, x, t)
+
+
+def _gather_distributed[E: Exec & Movable & Deinitable, KIND: Int](id: Int, mut x: ProgramExport) raises:
+    var s = distributed_state_native[E, KIND](id)
+    for j in range(len(s.parameters)):  # driver-loop: over the program's parameters (three arrays each)
+        _keep(s.parameters[j], x)
+        _keep(s.first_moments[j], x)
+        _keep(s.second_moments[j], x)
+    x.scalars.append(Float64(len(s.parameters)))
+    x.counters.append(Int64(s.epoch))
+    x.counters.append(Int64(s.step))
+    x.counters.append(Int64(Int(s.seed)))  # as OWNED_Q_STATE's `Int(s.seed)`
+    x.counters.append(Int64(s.logical_shards))
+    x.counters.append(Int64(s.batch))
+
+
+def _gather_partitioned[E: Exec & Movable & Deinitable, KIND: Int](id: Int, mut x: ProgramExport) raises:
+    var s = partition_state_native[E, KIND](id)
+    var n = len(s.arrays[0])
+    for j in range(n):  # driver-loop: over the program's parameters (three arrays each)
+        _keep(s.arrays[0][j], x)
+        _keep(s.arrays[1][j], x)
+        _keep(s.arrays[2][j], x)
+    x.scalars.append(Float64(n))
+    x.counters.append(Int64(s.epoch))
+    x.counters.append(Int64(s.step))
+    x.counters.append(Int64(Int(s.seed)))
+    x.counters.append(Int64(s.stages))
+    x.counters.append(Int64(s.tensor_shards))
+    x.counters.append(Int64(s.microbatches))
+
+
+def _owned_graph[E: Exec & Movable & Deinitable, KIND: Int](kind: Int, id: Int, block: Int,
+                                                             mut x: ProgramExport) raises -> MemberMatrix:
+    """The graph and optimizer-word blocks, views of the driver's own host words."""
+    if kind == OWNED_KIND_DISTRIBUTED:
+        var d = distributed[E, KIND](id)
+        if block == PROGRAM_BLOCK_OPTIMIZER_INTS:
+            return _int_view(d[].optimizer_ints)
+        if block == PROGRAM_BLOCK_OPTIMIZER_FLOATS:
+            return MemberMatrix(Int(d[].optimizer_floats.unsafe_ptr()), 1, len(d[].optimizer_floats), MEMBER_F32)
+        return program_graph_view(d[].program, block, x.words)
+    var g = partition[E, KIND](id)
+    if block == PROGRAM_BLOCK_OPTIMIZER_INTS:
+        return _int_view(g[].optimizer_ints)
+    if block == PROGRAM_BLOCK_OPTIMIZER_FLOATS:
+        return MemberMatrix(Int(g[].optimizer_floats.unsafe_ptr()), 1, len(g[].optimizer_floats), MEMBER_F32)
+    return program_graph_view(g[].plan.program, block, x.words)
+
+
+def owned_export(kind: Int, id: Int, block: Int, mut x: ProgramExport) raises -> MemberMatrix:
+    """A DistributedProgram / PartitionedProgram export block (the section note): graph and optimizer words in place;
+    SCALARS, the counters and the tensors from the state's one gather (the `state` call), made when `ready` is clear."""
+    if program_graph_block(block) or block == PROGRAM_BLOCK_OPTIMIZER_INTS or block == PROGRAM_BLOCK_OPTIMIZER_FLOATS:
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            return _owned_graph[HostExec, OPS_HOST](kind, id, block, x)
+        else:
+            return _owned_graph[DeviceExec, OPS_DEVICE](kind, id, block, x)
+    if not x.ready:
+        x.tensors.clear()
+        x.shapes.clear()
+        x.scalars.clear()
+        x.counters.clear()
+        if kind == OWNED_KIND_DISTRIBUTED:
+            comptime if MEMBER_ROUTE_COLUMN_HOST:
+                _gather_distributed[HostExec, OPS_HOST](id, x)
+            else:
+                _gather_distributed[DeviceExec, OPS_DEVICE](id, x)
+        else:
+            comptime if MEMBER_ROUTE_COLUMN_HOST:
+                _gather_partitioned[HostExec, OPS_HOST](id, x)
+            else:
+                _gather_partitioned[DeviceExec, OPS_DEVICE](id, x)
+        x.ready = True
+    if block == PROGRAM_BLOCK_COUNTERS:
+        return MemberMatrix(Int(x.counters.unsafe_ptr()), 1, len(x.counters), MEMBER_I64)
+    var n = Int(x.scalars[0])
+    if n == 0:
+        raise Error("AttributeError: '" + owned_class_name(kind) + "' object has no attribute '_parameters' (the "
+                    + "program has no parameters)")
+    if block == MEMBER_BLOCK_SCALARS:
+        return MemberMatrix(Int(x.scalars.unsafe_ptr()), 1, 1, MEMBER_F64)
+    var t = block - PROGRAM_BLOCK_TENSORS
+    if t < 0 or t >= len(x.tensors):
+        raise Error("IndexError: " + owned_class_name(kind) + ": no parameter block " + String(t // 3))
+    return program_tensor_view(x, t)
 
 
 # ---------------------------------------------------------------- PACK helpers
