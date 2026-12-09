@@ -101,6 +101,10 @@ while [ $# -gt 0 ]; do
         *) out=$1; shift ;;
     esac
 done
+# audit verify-parts (2026-12-09): a count that is not a positive integer would make the throttle's test an error (every
+# unit started at once) or divide the threads by zero: refused
+[[ "$unit_timeout" =~ ^[1-9][0-9]*$ ]] || { echo "core_verify_column: --unit-timeout is a positive number of seconds, got '$unit_timeout'" >&2; exit 2; }
+[ -z "$workers_asked" ] || [[ "$workers_asked" =~ ^[1-9][0-9]*$ ]] || { echo "core_verify_column: --workers is a positive count, got '$workers_asked'" >&2; exit 2; }
 [ -n "$out" ] || { echo "usage: core_verify_column.sh [--target T] [--mode M] [--lib-dir DIR] [--slow MS] [--allow-owed] [--units a,b] [--unit-timeout S] [--reuse-unchanged PRIOR_OUT] [--workers N] [--poison-lib-dir DIR [--poison-expect pass|fail]] OUT" >&2; exit 2; }
 [ -z "$reuse_dir" ] || [ -d "$reuse_dir" ] || { echo "core_verify_column: --reuse-unchanged $reuse_dir is not a directory" >&2; exit 2; }
 [ -z "$reuse_dir" ] || reuse_dir=$(cd "$reuse_dir" && pwd)
@@ -184,7 +188,13 @@ by_mem=$(( mem_kb / (max_kb > 0 ? max_kb : 1) )); [ "$by_mem" -ge 1 ] || by_mem=
 [ -z "$workers_asked" ] || workers=$workers_asked
 threads=$(( (2 * cores + workers - 1) / workers )); [ "$threads" -le "$cores" ] || threads=$cores; [ "$threads" -ge 1 ] || threads=1
 echo "parts plan: $n_units units with lanes, $workers at once ($cores cores, $(( mem_kb / 1048576 )) GiB available, largest unit $(( max_kb / 1048576 )) GiB${unmeasured:+, UNMEASURED:$unmeasured}), $threads threads each" >> "$out/SUMMARY.txt"
-TIMEOUT=""; command -v timeout > /dev/null 2>&1 && TIMEOUT="timeout -k 30 $unit_timeout"
+# audit verify-parts (2026-12-09): GNU timeout, or coreutils' gtimeout (macOS); with neither, SUMMARY says a stuck
+# unit is not stopped (was: silently no timeout)
+TIMEOUT=""
+for t in timeout gtimeout; do
+    if command -v "$t" > /dev/null 2>&1; then TIMEOUT="$t -k 30 $unit_timeout"; break; fi
+done
+[ -n "$TIMEOUT" ] || echo "parts plan: no timeout command (GNU timeout or gtimeout): --unit-timeout $unit_timeout is NOT enforced" >> "$out/SUMMARY.txt"
 TIMEWRAP=""; /usr/bin/time -v true > /dev/null 2>&1 && TIMEWRAP=gnu
 # the reuse keys of this tree (always written, so the next run can reuse; a failure only turns reuse off)
 keys_ok=0

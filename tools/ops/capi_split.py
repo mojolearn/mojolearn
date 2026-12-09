@@ -657,20 +657,68 @@ def verify_keys(m, target, mode):
         for rel in KEY_TOOLCHAIN:
             p = REPO / rel
             common.update(rel.encode() + b"\0" + (hashlib.sha256(p.read_bytes()).digest() if p.is_file() else b"-"))
-        out = {}
+        digests = {}
         for name, root in roots:
             if name == "front":
                 continue
-            digest, modules = _closure_digest(tree, root)
+            digests[name] = _closure_digest(tree, root)
+        class_unit = _class_units(m)
+        out = {}
+        for name in sorted(digests):
+            digest, modules = digests[name]
             refs = REPO / "core" / "verify_references" / (name + ".json")
             h = hashlib.sha256()
             h.update(common.digest())
             h.update(b"unit\0" + name.encode() + b"\0" + digest.encode())
             h.update(b"refs\0" + (hashlib.sha256(refs.read_bytes()).digest() if refs.is_file() else b"-"))
-            out[name] = {"key": h.hexdigest(), "modules": modules}
+            # audit verify-parts (2026-12-09): THE UNITS ITS LANES REACH. The front runs a lane through the core hubs,
+            # which make a nested state (a META's member, a search's estimator, a lane's VerifyMake) in the unit of
+            # ITS family: the verdict of unit `name` then also depends on that unit's source. Every class its table
+            # names (a String literal that is a schema estimator) adds its unit's closure digest; a class of no
+            # known unit adds every unit's (conservative: a miss would reuse a stale verdict, an extra only runs it)
+            reached = _reached_units(name, class_unit, digests)
+            for other in sorted(reached):
+                h.update(b"reach\0" + other.encode() + b"\0" + digests[other][0].encode())
+            out[name] = {"key": h.hexdigest(), "modules": modules, "reaches": sorted(reached)}
         return out
     finally:
         shutil.rmtree(tree, ignore_errors=True)
+
+
+#: a String literal of a generated verify table that may name a class (core/verify_table_<unit>.mojo)
+TABLE_NAME_RE = re.compile(r'String\("([A-Za-z_][A-Za-z0-9_.]*)"\)')
+
+
+def _class_units(m):
+    """Each schema estimator's unit (capi/mojolearn_api.json estimators' family word -> core/member_families.mojo
+    number -> the unit of tools/ops/capi_units.json holding it); None when the chain does not resolve."""
+    manifest = json.loads((REPO / "capi" / "mojolearn_api.json").read_text())
+    numbers = {name: int(n) for name, n in FAMILY_RE.findall((REPO / FAMILIES).read_text()) if name != "COUNT"}
+    unit_of_family = {int(f): u["unit"] for u in m["units"] for f in u.get("families", [])}
+    out = {}
+    for e in manifest.get("estimators", []):
+        if isinstance(e, dict) and e.get("name"):
+            n = numbers.get(e.get("family") or "")
+            out[e["name"]] = unit_of_family.get(n) if n is not None else None
+    return out
+
+
+def _reached_units(name, class_unit, digests):
+    """The other units whose classes unit `name`'s verify table names (`verify_keys`); every unit when one of them
+    resolves to no unit."""
+    path = REPO / "core" / ("verify_table_%s.mojo" % name)
+    if not path.is_file():
+        return set()
+    reached = set()
+    for word in set(TABLE_NAME_RE.findall(path.read_text())):
+        if word not in class_unit:
+            continue
+        unit = class_unit[word]
+        if unit is None or unit not in digests:
+            return set(digests) - {name}
+        if unit != name:
+            reached.add(unit)
+    return reached
 
 
 def main(argv=None):
