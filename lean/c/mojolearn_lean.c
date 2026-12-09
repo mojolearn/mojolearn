@@ -2710,6 +2710,93 @@ LEAN_EXPORT lean_obj_res ml_lean_attribute(b_lean_obj_arg est, b_lean_obj_arg na
     return lean_io_result_mk_ok(v);
 }
 
+/* lane adapter-split-key (the manifest's "split_by_attribute", plan.split_by_attribute: one rule for every adapter):
+ * a split method's answer `v` (Value.array of a rows x (k_1 + ... + k_t) NDArray) as a Value.list of one rows x k_j
+ * NDArray per output, k_j read from the core: `counts` 0 ("item_sizes") each item's element count of LIST attribute
+ * `name` (mojolearn_estimator_attribute_form kind MOJOLEARN_PRESENT_LIST, then mojolearn_estimator_attribute_item with
+ * no dst; any other form, a one-output fit: `v` itself, whole), 1 ("values") the integer attribute's values. Only the
+ * offsets are computed here; a Lean NDArray is row-major with no stride, so each part is one copy of its columns (the
+ * answer is copied once in all). */
+LEAN_EXPORT lean_obj_res ml_lean_split(b_lean_obj_arg est, b_lean_obj_arg v, b_lean_obj_arg name, uint8_t counts,
+                                       lean_obj_arg world) {
+    (void)world;
+    ML_ENSURE();
+    if (lean_is_scalar(v) || lean_obj_tag(v) != V_ARRAY) {
+        lean_inc(v);
+        return lean_io_result_mk_ok(v);
+    }
+    ml_nd a;
+    const char *why = ml_nd_read(lean_ctor_get(v, 0), &a, "a split answer");
+    if (why != NULL) return ml_io_error_text(why);
+    if (a.rank != 2 || a.data == NULL) {
+        lean_inc(v);
+        return lean_io_result_mk_ok(v);
+    }
+    ml_est *e = ml_est_of(est);
+    const char *attr = lean_string_cstr(name);
+    int64_t ks[256], n = 0, rows = 0, cols = 0, dtype = 0, rc = 0;
+    ml_enter(e);
+    if (counts == 1) {
+        rc = ml_estimator_attribute(e->cls, e->state, attr, NULL, 0, -1, &rows, &cols, &dtype);
+        n = rows * cols;
+        if (rc == 0 && (n < 0 || n > 256)) {
+            ml_leave(e);
+            return ml_io_error_text(ml_fail("a split answer of %lld outputs, above this adapter's 256", (long long)n));
+        }
+        if (rc == 0 && n > 0) {
+            rc = ml_estimator_attribute(e->cls, e->state, attr, ks, n * 8, MOJOLEARN_DTYPE_I64, &rows, &cols, &dtype);
+        }
+    } else {
+        int64_t form[6] = {0};
+        rc = ml_estimator_attribute_form(e->cls, e->state, attr, form);
+        if (rc == 0 && form[0] == MOJOLEARN_PRESENT_LIST) {
+            n = form[2];
+            if (n > 256) {
+                ml_leave(e);
+                return ml_io_error_text(ml_fail("a split answer of %lld outputs, above this adapter's 256",
+                                                (long long)n));
+            }
+            for (int64_t i = 0; i < n && rc == 0; i++) {  /* one size ask per output, once per call */
+                rc = ml_estimator_attribute_item(e->cls, e->state, attr, i, NULL, 0, -1, &rows, &cols, &dtype);
+                ks[i] = rows * cols;
+            }
+        }
+    }
+    ml_leave(e);
+    if (rc != 0) {
+        snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_estimator_attribute", rc));
+        return ml_io_error_text(t_err);
+    }
+    if (n <= 0) {
+        lean_inc(v);
+        return lean_io_result_mk_ok(v);
+    }
+    int64_t total = 0;
+    for (int64_t j = 0; j < n; j++) total += ks[j] < 0 ? 0 : ks[j];
+    if (total != a.ext[1]) {
+        return ml_io_error_text(ml_fail("the per-output counts cover %lld of the answer's %lld columns",
+                                        (long long)total, (long long)a.ext[1]));
+    }
+    lean_object *parts = ml_empty_array();
+    int64_t at = 0;
+    for (int64_t j = 0; j < n; j++) {  /* driver-loop: over the fit's outputs */
+        int64_t ext[2] = {a.ext[0], ks[j]}, bytes = 0;
+        void *dst = NULL;
+        lean_object *nd = ml_nd_alloc(a.dtype, 2, ext, &dst, &bytes);
+        if (nd == NULL) {
+            lean_dec(parts);
+            return ml_io_error_text(t_err);
+        }
+        for (int64_t i = 0; i < a.ext[0]; i++) {
+            memcpy((char *)dst + i * ks[j] * a.esize, (const char *)a.data + (i * a.ext[1] + at) * a.esize,
+                   (size_t)(ks[j] * a.esize));
+        }
+        parts = lean_array_push(parts, ml_v_obj(V_ARRAY, nd));
+        at += ks[j];
+    }
+    return lean_io_result_mk_ok(ml_v_obj(V_LIST, parts));
+}
+
 /* a non-empty Value.list / .tuple of maps only (param groups) */
 static int ml_all_maps(b_lean_obj_arg v) {
     lean_object *a = lean_ctor_get(v, 0);

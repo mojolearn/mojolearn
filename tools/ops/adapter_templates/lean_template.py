@@ -735,6 +735,13 @@ def method_text(e, m, slot):
         return [method_doc(e, m),
                 "def %s %s : IO Value := do" % (m["lean_name"], " ".join(args))] + pre + [
                 "  return %s" % contained(cf, "← %s" % call)]
+    sb = m.get("split_by_attribute")
+    if sb:
+        # lane adapter-split-key (plan.split_by_attribute): Python's list of one (n, k_j) array per output, k_j read
+        # from the core (Runtime.split; a one-output fit's answer whole)
+        return [method_doc(e, m),
+                "def %s %s : IO Value := do" % (m["lean_name"], " ".join(args))] + pre + [
+                "  Runtime.split m.model (← %s) %s %d" % (call, lean_string(sb["attribute"]), sb["word"])]
     if pre:
         return [method_doc(e, m),
                 "def %s %s : IO Value := do" % (m["lean_name"], " ".join(args))] + pre + ["  %s" % call]
@@ -1598,8 +1605,39 @@ def conformance_text(conformance, plans):
             "", "/-- Every estimator the generator wrote: each has a case or a reason (the replay cannot pass by doing "
             "nothing). -/",
             "def offered : Array String := #[%s]" % ", ".join(lean_string(n) for n in sorted(served)), "",
-            "def cases : Array Case := #[", ",\n".join(cases), "]", "", "end Mojolearn.Tests", ""]
+            "def cases : Array Case := #[", ",\n".join(cases), "]", ""]
+    # lane adapter-split-key: capi/tests/conformance.json "split_outputs" (split_by_attribute), replayed by
+    # lean/Tests/Main.lean through the dynamic call (`Estimator.call`), whose answer the generated method cuts the same
+    # way (Runtime.split): x and y row-major as stated
+    splits = []
+    for s in conformance.get("split_outputs") or []:
+        if s["estimator"] not in served:
+            continue
+        splits.append("  { estimator := %s, method := %s, rows := %d, cols := %d, outputs := %d, counts := #[%s],\n"
+                      "    attribute := %s, word := %d,\n    x := #[%s],\n    y := #[%s] }" % (
+                          lean_string(s["estimator"]), lean_string(s["method"]), s["rows"], s["cols"], s["outputs"],
+                          ", ".join(str(int(k)) for k in s["counts"]), lean_string(split_attribute(plans, s)[0]),
+                          split_attribute(plans, s)[1], ", ".join(lean_float(v) for v in s["x"]),
+                          ", ".join(lean_float(v) for v in s["y"])))
+    out += ["/-- A split method's case: the per-output cut (split_by_attribute) of `method` after a fit on `outputs` label",
+            "columns; `attribute` / `word` the cut the generated method applies (Runtime.split). -/",
+            "structure SplitCase where",
+            "  estimator : String", "  method : String", "  rows : Nat", "  cols : Nat", "  outputs : Nat",
+            "  counts : Array Nat", "  attribute : String", "  word : UInt8", "  x : Array Float", "  y : Array Float",
+            "  deriving Inhabited", "",
+            "def splitCases : Array SplitCase := #[", ",\n".join(splits), "]", "", "end Mojolearn.Tests", ""]
     return "\n".join(out)
+
+
+def split_attribute(plans, case):
+    """(attribute, word) of a split case's method (plan.split_by_attribute), from the estimator's plan."""
+    for e in plans["estimators"]:
+        if e["name"] == case["estimator"]:
+            for m in e.get("methods") or []:
+                sb = m.get("split_by_attribute")
+                if m["name"] == case["method"] and sb:
+                    return sb["attribute"], sb["word"]
+    raise Refused("lean_template: split case %s.%s names no split method" % (case["estimator"], case["method"]))
 
 
 # ---- render
