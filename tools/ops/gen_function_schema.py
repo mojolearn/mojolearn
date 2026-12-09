@@ -200,7 +200,11 @@ ARRAY_KEYS = {"name", "role", "dtypes", "shape", "optional", "cast", "pack", "dt
               "python_shards",
               # lane wiring-core (parity-main G08 W1; manifest only): a dict / result object given for this array is
               # read at this field ("_binning" / "_points": woe_binning's and scorecard_points' results)
-              "from_result"}
+              "from_result",
+              # lane deleted-api-audit (manifest only; Python's signature, never arithmetic): this ARRAY LIST is ONE
+              # positional list in Python, as the old package's f(data, *, ...) took it (cross_vendor.ordered_fold's
+              # gradients, parallel_classical.bootstrap's data at e8b04101e1^), never *args
+              "python_list"}
 #: core/function_call.mojo FUNCTION_DTYPE_*: the dtypes an array's entry takes AS GIVEN, a mask (W2-GEN: THE ONE dtype
 #: table, audit-p3-f3a D1 with audit-p3-n-prophet's codes: bit 1 << MOJOLEARN_DTYPE code; "labels" is a kind of array)
 ARRAY_DTYPE_MASK = {"F32": 1, "F64": 2, "I32": 4, "I64": 8, "U8": 16, "text": 32, "labels": 64, "BF16": 128,
@@ -2053,6 +2057,8 @@ def manifest_array(a):
     for key in ("flatten", "as_bytes", "as_bytes_text", "none_item_text", "from_result"):
         if key in a:
             out[key] = a[key]  # lane parity-wiring round 2 (layout forms of an array argument)
+    if a.get("python_list") is True:
+        out["python_list"] = True  # lane deleted-api-audit: one positional list in Python, not *args
     return out
 
 

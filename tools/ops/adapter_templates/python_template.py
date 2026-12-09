@@ -2601,6 +2601,10 @@ def star_list(f):
     a = arrays.get(last["name"]) if last["array"] else None
     if a is None or not a.get("list") or a.get("named") or a.get("part_of") or a.get("python_shards"):
         return None
+    if a.get("python_list"):
+        # lane deleted-api-audit (the manifest's "python_list"): the old signature took this list as ONE positional
+        # argument (ordered_fold(gradients, *, ...)); as *args a caller's list became one 2-D item
+        return None
     return last["name"]
 
 
