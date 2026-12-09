@@ -267,7 +267,9 @@ from core.admission_table import (
     table_admit, table_family_refusal, table_block_refusal, table_reorder, TABLE_X, TABLE_INFO_WORDS, table_call_in,
 )
 from core.member_families import MEMBER_FAMILY_GBDT
-from core.member_families import MEMBER_FAMILY_NN_SESSION  # lane forms-c: `_device_method`
+# lane capi-root2 (item 6): a method's array block, built by the core (was `_ArrayBlock` / `_array_block` / `_block_into`)
+from core.member_array_block import MemberArrayBlock, member_array_block, member_array_block_into
+from core.member_array_block import member_array_device_method
 # lane core-admission (rows 2, 3, 14, 22, 32): the strided descriptor, the tensor form, the device word, feature names
 from core.admission_array import (
     admission_array, ADMIT_LAYOUT_STRIDED, ADMIT_LAYOUT_COLUMN_MAJOR, ADMIT_ACCEPT_GIVEN, ADMIT_ACCEPT_CORE_REALS,
@@ -1508,26 +1510,10 @@ def _method_order(record: MemberSchemaRecord, operation: Int, query: Int) raises
 # of the record's state methods).
 
 
-struct _ArrayBlock(Movable):
-    """A method's array block in its declared order (C54): the pointers, ranks, shape addresses and dtype words the
-    member reads through `call.arrays` ... (`through`: the caller's own words, no copy), and the float32 casts the core
-    made (`held`: alive past the member call)."""
-    var ptrs: List[Int]
-    var ranks: List[Int64]
-    var shapes: List[Int]
-    var dtypes: List[Int64]
-    var held: List[List[Float32]]
-    var through: Bool
-    var keys: Int
-
-    def __init__(out self):
-        self.ptrs = List[Int]()
-        self.ranks = List[Int64]()
-        self.shapes = List[Int]()
-        self.dtypes = List[Int64]()
-        self.held = List[List[Float32]]()
-        self.through = False
-        self.keys = 0
+# lane capi-root2 (item 6): the method's ARRAY BLOCK (its struct, `_array_block`, `_block_into`, `_array_check`,
+# `_block_through`, `_device_method`, `_what`, `_DTYPE_BOOL`, `_DEVICE_RUN_QUERY`) moved, statement for statement, to
+# core/member_array_block.mojo (`MemberArrayBlock`, `member_array_block`, `member_array_block_into`,
+# `member_array_device_method`): building the block is a decision, so a native check calls the same body.
 
 
 def _method_index(record: MemberSchemaRecord, operation: Int, query: Int) raises -> Int:
@@ -1545,255 +1531,8 @@ def _method_index(record: MemberSchemaRecord, operation: Int, query: Int) raises
     raise Error(member_host_no_method(record.index, operation, query))
 
 
-#: capi/mojolearn_core.h MOJOLEARN_DTYPE_BOOL (one byte a value, 0 false)
-comptime _DTYPE_BOOL = 16
-
-
 def _array_word(at: Int, i: Int) -> Int64:
     return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[i] if at != 0 else Int64(0)
-
-
-def _what(est: String, method: String) -> String:
-    """The method's display name in a refusal ("Class.method"), built on a refusal only (lane care-spine: the C call of
-    a method with an array block, a session step, built it on every call)."""
-    return est + "." + method
-
-
-#: lane forms-c (ABI 15, same bump): the one method that reads a caller's device array (MOJOLEARN_LAYOUT_DEVICE): a
-#: Program's (and an ImportedProgram's) run, query 2000 of the NN_SESSION member (autograd/session_member.mojo
-#: SESSION_Q_PROGRAM_RUN: `run` and `run_torch`, the old door's device route of ImportedProgram.run_torch). WIRING: a
-#: schema key on the array (gen_member_schema) would make this data; until then it is this one compare.
-comptime _DEVICE_RUN_QUERY = 2000
-
-
-@always_inline
-def _device_method(family: Int, query: Int) -> Bool:
-    """Whether the method reads a caller's device array (one compare, once per call that has an array block)."""
-    return family == MEMBER_FAMILY_NN_SESSION and query == _DEVICE_RUN_QUERY
-
-
-def _array_check(name: String, spec: SchemaArray, data: Int, rank: Int, word: Int, est: String,
-                 method: String, device_ok: Bool) raises:
-    """One given array against its declaration (C54): its dtype among the declared ones, its rank in range, an INOUT
-    array float32 row-major. Python's words where the door has them. `device_ok`: the method reads a caller's device
-    array (MOJOLEARN_LAYOUT_DEVICE: a Program's run, `_device_method`); every other method refuses one."""
-    if (word & (TABLE_X | MEMBER_LAYOUT_DEVICE)) != 0:
-        # lane old-python-core r2 F8: a table is X (or eval_set's X) only, never read as float32 words; lane forms-c: a
-        # device array only where the method reads it (its dtype and rank are checked below as any array's). One bit
-        # test for every other array (the two flags tested together)
-        if (word & TABLE_X) != 0:
-            raise Error(table_block_refusal(name, _what(est, method)))
-        if not device_ok:
-            raise Error("TypeError: " + _what(est, method) + ": " + name + " is a device array "
-                + "(MOJOLEARN_LAYOUT_DEVICE); this method reads host arrays only: copy it to the host first")
-    var sparse = (word & MEMBER_LAYOUT_SPARSE) != 0
-    var code = word & 255
-    # (parity-wiring, parity-main G05 W6: MOJOLEARN_DTYPE_BOOL 16 is one byte a value, the schema's "BOOL" bit: the U8
-    # bit 1 << 4, tools/ops/gen_member_schema.py ARRAY_DTYPE_BITS. Before, 16 mapped to no bit and a bool ANN / IVF
-    # filter was refused here before the member's own dtype check read it.)
-    var bit = SCHEMA_ARRAY_SPARSE_BIT if sparse else (
-        1 << 4 if code == _DTYPE_BOOL else (1 << code if code < 16 else 0))
-    if (spec.dtypes & bit) == 0:
-        raise Error("TypeError: " + _what(est, method) + ": " + name + " has dtype " + String(code)
-            + (" (sparse)" if sparse else "") + ", not one this method takes")
-    if not sparse and (rank < spec.rank_lo or rank > spec.rank_hi):
-        if spec.rank_text.byte_length() > 0:
-            raise Error(spec.rank_text)  # lane leftovers-a (rt-classical Q): the reference's own words
-        raise Error("ValueError: " + _what(est, method) + ": " + name + " has rank " + String(rank) + "; it takes rank "
-            + String(spec.rank_lo) + (" .. " + String(spec.rank_hi) if spec.rank_hi != spec.rank_lo else String("")))
-    if spec.role == SCHEMA_ARRAY_INOUT and (code != MEMBER_F32 or (word & MEMBER_LAYOUT_COLUMN_MAJOR) != 0):
-        raise Error("TypeError: " + _what(est, method) + ": " + name + " is written in place, so it must be float32 in "
-            + "C order (the core writes it without a cast)")
-    _ = data
-
-
-def _block_through(method: SchemaMethod, est: String, n: Int, arrays: Int, ranks: Int, dtypes: Int,
-                   device_ok: Bool) raises -> Bool:
-    """THE COMMON BLOCK (lane care-spine): positional (`keys` NULL), every fixed array given non-NULL in the declared
-    order (any extra ones the variadic list's), each passing `_array_check` and needing no float32 cast: True, and the
-    caller passes the caller's own words through with no list built. False (nothing raised for a block that is merely
-    not of this form): `_array_block`'s general reading, which refuses in its words. Each array checked once: a True
-    answer leaves nothing for the general reading to do. (The general reading built seven lists per call, the session
-    step's admit call included, before finding the block was the caller's own.)"""
-    ref declared = method.arrays
-    var variadic = declared[len(declared) - 1].variadic
-    var fixed = len(declared) - (1 if variadic else 0)
-    if n < fixed or (n > fixed and not variadic):
-        return False
-    var data_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=arrays)
-    for i in range(n):  # small-loop(the arrays of one call)
-        var data = data_words[i]
-        if data == 0:
-            if i < fixed:
-                return False  # an absent fixed array: the general reading (optional or refused)
-            continue
-        ref spec = declared[i if i < fixed else fixed]
-        var word = Int(_array_word(dtypes, i))
-        if spec.f32_only() and ((word & 255) != MEMBER_F32 or (word & MEMBER_LAYOUT_COLUMN_MAJOR) != 0):
-            return False  # a cast: the general reading holds it
-        _array_check(spec.name, spec, data, Int(_array_word(ranks, i)), word, est, method.name, device_ok)
-    return True
-
-
-def _array_block(method: SchemaMethod, est: String, n: Int, keys: Int, arrays: Int, ranks: Int, shapes: Int,
-                 dtypes: Int, device_ok: Bool) raises -> _ArrayBlock:
-    """The caller's array block matched to the method's declared arrays (C54; module note above): `keys` NULL = the
-    declared order (a variadic list last), else each array's name (a variadic list's name repeated); an unknown name
-    refused in the method's words; a required array not given refused in Python's words; each checked
-    (`_array_check`); an array declared float32 only and given in another numeric dtype or column-major cast ONCE into
-    the block's own buffer. A block given in the declared order with no cast is the caller's own words (`through`: no
-    copy). A method whose arrays the caller names with no declared names (`arrays_named`, a state_dict) gets the words
-    as given and the names in `keys`. Once per call given arrays."""
-    var block = _ArrayBlock()
-    ref declared = method.arrays
-    if len(declared) == 0 or (method.arrays_named and keys != 0):
-        # names chosen by the caller (state_dict-like): passed through with their names. Lane wiring-core (rt-seq W1):
-        # a method that declares arrays AND takes caller-named ones (`arrays_named`: CausalLM.resume_generation's
-        # checkpoint, load_layers) given names takes this path too; the member reads them with `v.array_key(i)` (the
-        # declared-name matching refused every caller name: "got an unexpected array 'schema'")
-        if keys == 0:
-            raise Error("TypeError: " + _what(est, method.name) + ": its arrays are named: array_keys must not be NULL")
-        if not device_ok and dtypes != 0:
-            # lane forms-c: a device array only where the method reads it (a named block is not `_array_check`ed:
-            # state_dict-like loads, never a step's block)
-            for i in range(n):  # small-loop(the arrays of one call)
-                if (Int(_array_word(dtypes, i)) & MEMBER_LAYOUT_DEVICE) != 0:
-                    raise Error("TypeError: " + _what(est, method.name) + ": array " + String(i) + " is a device "
-                        + "array (MOJOLEARN_LAYOUT_DEVICE); this method reads host arrays only: copy it to the host "
-                        + "first")
-        block.through = True
-        block.keys = keys
-        return block^
-    if keys == 0 and _block_through(method, est, n, arrays, ranks, dtypes, device_ok):
-        # lane care-spine: the caller's own words in the declared order, checked, no cast: no list built
-        block.through = True
-        return block^
-    var what = _what(est, method.name)  # the general reading's refusals (a named, reordered or cast block)
-    var variadic = len(declared) > 0 and declared[len(declared) - 1].variadic
-    var fixed = len(declared) - (1 if variadic else 0)
-    # which declared array each given entry is (positional or by name), the entries of each fixed array
-    # (an entry named by block keyword b is recorded as fixed + 1 + b: its slot is the variadic list's, `fixed`)
-    var slot_of = List[Int](length=n, fill=-1)
-    var given_at = List[Int](length=fixed, fill=-1)
-    var key_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=keys)
-    for i in range(n):  # small-loop(the arrays of one call)
-        var slot = -1
-        var item = -1  # the block keyword naming this entry (-1: a declared array's entry)
-        if keys == 0:
-            slot = i if i < fixed else (fixed if variadic else -1)
-            if slot < 0:
-                raise Error("TypeError: " + what + "() takes " + String(fixed) + " arrays but " + String(n)
-                    + " were given")
-        else:
-            var name = _c_text(key_words[i])
-            for j in range(len(declared)):  # small-loop(the method's declared arrays)
-                if declared[j].name == name:
-                    slot = j
-                    break
-            if slot < 0 and variadic:
-                # lane audit-move-c (wire5-core doubt 2): a BLOCK KEYWORD's arrays (core/member_call_forms.mojo
-                # `member_call_block_keywords`: Program.fit's targets / validation, vjp_if's seeds) travel named by the
-                # keyword as entries of the variadic list (the generator requires the block to end with one); only a
-                # name no declared array has pays this scan
-                for b in range(len(method.block_items)):  # small-loop(the method's block keywords: one to three)
-                    if method.block_items[b] == name:
-                        slot = fixed
-                        item = b
-                        break
-            if slot < 0:
-                if method.arrays_unknown_text.byte_length() > 0:
-                    raise Error(method.arrays_unknown_text.replace("{name}", name))
-                raise Error("TypeError: " + what + "() got an unexpected array '" + name + "'")
-            if slot < fixed and given_at[slot] >= 0:
-                raise Error("TypeError: " + what + "() got multiple values for array '" + name + "'")
-        if slot < fixed:
-            given_at[slot] = i
-        slot_of[i] = slot if item < 0 else fixed + 1 + item
-    for j in range(fixed):  # small-loop(the method's declared arrays)
-        var at = given_at[j]
-        var absent = at < 0 or MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=arrays)[at] == 0
-        if absent and not declared[j].optional:
-            raise Error("TypeError: " + what + "() missing 1 required positional argument: '" + declared[j].name + "'")
-    # the block in the declared order: the fixed arrays, then the variadic ones in the caller's order, then each block
-    # keyword's entries in the method's block-keyword order (lane rt3: the member reads its block in that order,
-    # autograd/session_member.mojo `_program_fit`: "the inputs, then targets when given, then the validation inputs,
-    # then validation_targets"; a caller naming `targets` before its inputs had them read as the inputs)
-    var order = List[Int]()
-    for j in range(fixed):  # small-loop(the method's declared arrays)
-        order.append(given_at[j])
-    for i in range(n):  # small-loop(the arrays of one call)
-        if slot_of[i] == fixed and variadic:
-            order.append(i)
-    for b in range(len(method.block_items)):  # small-loop(the method's block keywords: one to three)
-        for i in range(n):  # small-loop(the arrays of one call)
-            if slot_of[i] == fixed + 1 + b:
-                order.append(i)
-    var data_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=arrays)
-    var shape_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=shapes)
-    var same = keys == 0 and len(order) == n
-    for p in range(len(order)):  # small-loop(the arrays of one call)
-        var i = order[p]
-        ref spec = declared[p if p < fixed else fixed]
-        if i < 0:
-            block.ptrs.append(0)  # an absent optional array
-            block.ranks.append(0)
-            block.shapes.append(0)
-            block.dtypes.append(Int64(MEMBER_F32))
-            same = False
-            continue
-        if i != p:
-            same = False
-        var data = data_words[i]
-        var rank = Int(_array_word(ranks, i))
-        var word = Int(_array_word(dtypes, i))
-        var shape_at = shape_words[i] if shapes != 0 else 0
-        if data != 0:
-            _array_check(spec.name, spec, data, rank, word, est, method.name, device_ok)
-        if data != 0 and spec.f32_only() and ((word & 255) != MEMBER_F32 or (word & MEMBER_LAYOUT_COLUMN_MAJOR) != 0):
-            # declared float32 only: cast once (a 2-d view of the leading extents x the last; column-major only at
-            # rank 2, as a caller can state it), the block's own buffer from here on
-            var r = 1
-            var c = 1
-            if rank > 0 and shape_at != 0:
-                var shape = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=shape_at)
-                for k in range(rank - 1):  # small-loop(the leading extents of one array)
-                    r *= Int(shape[k])
-                c = Int(shape[rank - 1])
-            var held = List[Float32]()
-            var view = member_host_cast(MemberMatrix(data, r, c, word & (MEMBER_LAYOUT_COLUMN_MAJOR * 2 - 1)), True,
-                                        held)
-            block.ptrs.append(view.data)
-            block.held.append(held^)
-            word = MEMBER_F32
-            same = False
-        else:
-            block.ptrs.append(data)
-        block.ranks.append(Int64(rank))
-        block.shapes.append(shape_at)
-        block.dtypes.append(Int64(word))
-    if same:
-        # the caller's own words in the declared order with no cast: passed through (no copy per call)
-        block.through = True
-    return block^
-
-
-def _block_into(mut block: _ArrayBlock, mut call: MemberCall, n: Int, arrays: Int, ranks: Int, shapes: Int,
-                dtypes: Int):
-    """The block's words into the member's call (the appended MemberCall words; contract A2)."""
-    if block.through:
-        call.arrays = arrays
-        call.array_count = n
-        call.array_ranks = ranks
-        call.array_shapes = shapes
-        call.array_dtypes = dtypes
-        call.array_keys = block.keys
-        return
-    call.arrays = Int(block.ptrs.unsafe_ptr())
-    call.array_count = len(block.ptrs)
-    call.array_ranks = Int(block.ranks.unsafe_ptr())
-    call.array_shapes = Int(block.shapes.unsafe_ptr())
-    call.array_dtypes = Int(block.dtypes.unsafe_ptr())
-    call.array_keys = 0
 
 
 def _fit_arrays_views(n: Int, keys: Int, arrays: Int, ranks: Int, shapes: Int, dtypes: Int,
@@ -2235,7 +1974,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         # interface version 13 (lane wire-core; contract A3.1): the ARRAY BLOCK of a method that declares one (C54): the
         # caller's words in the declared order (no copy), or the block matched by name / cast once; a FIT's keyword
         # arrays (GradientBoosting's eval_set ...) into the member's fit fields. Nothing for a call without arrays
-        var block = _ArrayBlock()
+        var block = MemberArrayBlock()
         var ragged_x_held = List[UInt8]()  # lane thin3-core (row 31): a ragged X's joined items and their lengths,
         var ragged_y_held = List[Int64]()  # read through call.x / call.y (named again after the member call)
         var fit_held = FitArraysHeld()
@@ -2246,9 +1985,10 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         if declares:
             ref am = schema_estimator_ref(entry[].record.index)[].methods[_method_index(entry[].record, op,
                                                                                          method_query)]
-            block = _array_block(am, entry[].record.name, n_arrays, array_keys, arrays, ranks, shapes, array_dtypes,
-                                 _device_method(family, am.query))
-            _block_into(block, call, n_arrays, arrays, ranks, shapes, array_dtypes)
+            # (lane capi-root2, item 6: the block is the core's, core/member_array_block.mojo)
+            block = member_array_block(am, entry[].record.name, n_arrays, array_keys, arrays, ranks, shapes,
+                                       array_dtypes, member_array_device_method(family, am.query))
+            member_array_block_into(block, call, n_arrays, arrays, ranks, shapes, array_dtypes)
         elif n_arrays > 0 and not (op == MEMBER_OP_FIT and query == 0):
             var ragged_taken = False
             if op != MEMBER_OP_FIT and entry[].record.named():
