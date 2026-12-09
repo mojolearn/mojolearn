@@ -237,6 +237,13 @@ def construct_value_lines(var, c, where, owner="lane"):
         value = "_dict_value(_texts([%s]), _f64([%s]), _texts([%s]))" % (
             ", ".join("String(%s)" % mojo_string(k) for k in keys), ", ".join(mojo_f64(x) for x in nums),
             ", ".join("String(%s)" % mojo_string(t) for t in texts))
+    elif kind == "integers":
+        # WIRING fix-neural W5 (applied by audit verify-parts): an INTEGERS tuple (Sequential input_shape, UNet size):
+        # exact int64 elements, as a call's integers value; a float NUMBERS tuple is refused by those hooks
+        # (autograd/sequential_admit.mojo _items)
+        items = v["integers"] if isinstance(v, dict) else list(v)
+        value = "_integers_value(%s)" % ("_i64([%s])" % ", ".join("Int64(%d)" % int(x) for x in items) if items
+                                         else "List[Int64]()")
     elif kind in ("numbers", "array"):
         flat = [x for row in v for x in row] if kind == "array" and c.get("cols") else list(v)
         items = "_f64([%s])" % ", ".join(mojo_f64(x) for x in flat) if flat else "List[Float64]()"
