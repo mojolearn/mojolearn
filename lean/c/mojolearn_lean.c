@@ -34,9 +34,11 @@
  *      (mojolearn_member_free) and drops the Lean arrays it lent to the core. The core library is never closed.
  *
  * THREADS (capi/mojolearn_core.h "THREADS"): Lean tasks may call from several threads. Each estimator object holds a
- * mutex taken for every call that names its state (one state, one thread at a time); a kind without MOJOLEARN_GIL_FREE
- * (its capability mask, read once at construction), every construction, every function call and the verify are made
- * under ONE PROCESS-WIDE recursive lock. A save's sizing and copy calls are made back to back under the state's mutex.
+ * mutex taken for every call that names its state (one state, one thread at a time). THE CORE takes the process-wide
+ * lock itself (core/process_lock.mojo: a kind without MOJOLEARN_GIL_FREE, a meta construction, a load, a function call,
+ * the verify); this file takes none and decides nothing about it (lane thin6-g3, decided item 5: deleted g_core_lock,
+ * its init and its eleven take / give sites). A save's sizing and copy calls are made back to back under the state's
+ * mutex.
  *
  * CARE (AGENTS.md "No refactor adds cost on a hot path"): a generated method passes its slot number; the slot's core
  * words (op, query, fit output, inputs, output form, output count) are resolved by name ONCE and kept; a function's id
@@ -132,7 +134,6 @@ static void *g_lib = NULL;                 /* the core library, never closed */
 static char g_lib_path[ML_PATH_CAP];
 static int64_t g_expected_hash = 0;        /* the generated Lean files' schema hash (0: not stated yet) */
 static pthread_mutex_t g_load_lock = PTHREAD_MUTEX_INITIALIZER;
-static pthread_mutex_t g_core_lock;        /* THE process-wide adapter lock (recursive) */
 static pthread_mutex_t g_slot_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_once_t g_once = PTHREAD_ONCE_INIT;
 static lean_external_class *g_est_class = NULL;
@@ -230,11 +231,6 @@ static void ml_est_hold(lean_object *est, lean_object *given, lean_object *held)
 }
 
 static void ml_once(void) {
-    pthread_mutexattr_t a;
-    pthread_mutexattr_init(&a);
-    pthread_mutexattr_settype(&a, PTHREAD_MUTEX_RECURSIVE);
-    pthread_mutex_init(&g_core_lock, &a);
-    pthread_mutexattr_destroy(&a);
     g_est_class = lean_register_external_class(ml_est_finalize, ml_est_foreach);
 }
 
@@ -278,16 +274,10 @@ static lean_object *ml_est_wrap(int64_t family, int64_t state, lean_object *cons
 
 static ml_est *ml_est_of(b_lean_obj_arg o) { return (ml_est *)lean_get_external_data(o); }
 
-/* the locks a call naming the state takes: its own mutex, then the process lock for a kind without GIL_FREE */
-static void ml_enter(ml_est *e) {
-    pthread_mutex_lock(&e->lock);
-    if (!(e->mask & MOJOLEARN_GIL_FREE)) pthread_mutex_lock(&g_core_lock);
-}
+/* the lock a call naming the state takes: its own mutex (one state, one thread); the core takes the process lock */
+static void ml_enter(ml_est *e) { pthread_mutex_lock(&e->lock); }
 
-static void ml_leave(ml_est *e) {
-    if (!(e->mask & MOJOLEARN_GIL_FREE)) pthread_mutex_unlock(&g_core_lock);
-    pthread_mutex_unlock(&e->lock);
-}
+static void ml_leave(ml_est *e) { pthread_mutex_unlock(&e->lock); }
 
 /* ---- 1. load and check ------------------------------------------------------------------------------------------ */
 
@@ -1020,18 +1010,20 @@ typedef struct ml_pack {
     /* lane forms-b (ABI 15, PW-4: the NN blocks' in-place float32 state): the ByteArrays this pack made, one copy of a
      * float32 value each, LENT to the construction (MOJOLEARN_VALUE_LENT | _STRIDED). The core writes such a state in
      * place, and a Lean array is a value another binding may share, so the caller's own buffer is never lent: the copy
-     * is the state's, kept by the estimator object for the state's life when the family reads it in place
-     * (NN_BLOCK; `ml_pack_fresh_done`), else released at once (the core copied it). Owned references. */
+     * is the state's, kept by the estimator object for the state's life (`ml_pack_fresh_done`; the core decides view
+     * or copy, so the object keeps it whatever the family). Owned references. */
     lean_object **fresh;
     size_t nfresh;
 } ml_pack;
 
 /* lane forms-b: after a construction or set_params of `e` (NULL: refused), the pack's float32 copies kept by the object
- * where its family reads them in place, then the pack's own references released. A copy a failed keep could not record
- * stays allocated (never freed under a state that may read it). */
+ * (they were LENT: the core decides view or copy, so the object keeps them for the state's life whatever the family;
+ * lane thin6-g3, decided item 1: deleted the test of e->family == MOJOLEARN_FAMILY_NN_BLOCK, a choice by estimator
+ * family), then the pack's own references released. A copy a failed keep could not record stays allocated (never freed
+ * under a state that may read it). */
 static void ml_pack_fresh_done(ml_pack *pk, ml_est *e) {
     for (size_t i = 0; i < pk->nfresh; i++) {  /* the pack's float32 copies (a state's pieces: a few) */
-        if (e != NULL && e->family == MOJOLEARN_FAMILY_NN_BLOCK && !ml_keep(e, pk->fresh[i])) continue;
+        if (e != NULL && !ml_keep(e, pk->fresh[i])) continue;
         lean_dec(pk->fresh[i]);
     }
     pk->nfresh = 0;
@@ -1491,17 +1483,19 @@ static const char *ml_pack_values(ml_pack *pk, b_lean_obj_arg pairs, int constru
                         pk->lent[pk->nlent++] = a.store;
                     }
                 } else if (a.dtype == MOJOLEARN_DTYPE_BOOL && a.rank == 1) {
-                    /* lane wiring-rows (ABI 15): a boolean NDArray is a mask: its 0 / 1 laid out once as INTEGERS marked
-                     * MOJOLEARN_VALUE_BOOLS (a parameter that takes a mask or indices, TotalCountNormalizer's columns,
-                     * reads a mask; any other parameter reads the INTEGERS it is) */
-                    int64_t *w = (int64_t *)ml_salloc(sc, (size_t)(a.count > 0 ? a.count : 1) * sizeof(int64_t));
-                    if (w == NULL) return ml_fail("out of memory");
-                    const uint8_t *bytes = (const uint8_t *)a.data;
-                    for (int64_t j = 0; j < a.count; j++) w[j] = bytes[j] ? 1 : 0;
-                    pk->kinds[i] = MOJOLEARN_VALUE_INTEGERS | MOJOLEARN_VALUE_BOOLS;
+                    /* lane wiring-rows (ABI 15): a boolean NDArray is a mask, INTEGERS marked MOJOLEARN_VALUE_BOOLS (a
+                     * parameter that takes a mask or indices, TotalCountNormalizer's columns, reads a mask). Lane
+                     * thin6-g3 (thin6-core item 7, as Python's `_bools_mask_value`): the Lean buffer goes as it is,
+                     * DESCRIBED (MOJOLEARN_VALUE_STRIDED, dtype BOOL); the core converts it to its int64 0 / 1 once.
+                     * (Deleted: this file's int64 copy and its loop over the mask's elements.) */
+                    mojolearn_strided *s = (mojolearn_strided *)ml_salloc(sc, sizeof *s);
+                    if (s == NULL) return ml_fail("out of memory");
+                    ml_strided_of(&a, s);
+                    /* (not LENT, as before and as Python: the mask was this file's scratch copy, read during the call) */
+                    pk->kinds[i] = MOJOLEARN_VALUE_INTEGERS | MOJOLEARN_VALUE_BOOLS | MOJOLEARN_VALUE_STRIDED;
                     pk->integers[i] = a.count;
                     pk->numbers[i] = 0.0;
-                    pk->tuples[i] = (const double *)(const void *)w;
+                    pk->tuples[i] = (const double *)(const void *)s;
                 } else if (a.rank == 1 || a.rank == 2) {
                     /* any other dtype: a strided descriptor, admitted and converted once by the core */
                     mojolearn_strided *s = (mojolearn_strided *)ml_salloc(sc, sizeof *s);
@@ -1512,7 +1506,7 @@ static const char *ml_pack_values(ml_pack *pk, b_lean_obj_arg pairs, int constru
                          * elements into a ByteArray this pack owns (`fresh`), LENT to the construction as a dense
                          * C-order float32 view (MOJOLEARN_VALUE_LENT | _STRIDED): a state that writes its pieces in
                          * place writes the copy, never the caller's shared Lean value; the object keeps the copy for
-                         * the state's life (`ml_pack_fresh_done`). Another family's construction copies it as before.
+                         * the state's life (`ml_pack_fresh_done`), whatever the family.
                          * (lane adapters-thin, row 9: at any size; the core decides view or copy) */
                         size_t nb = (size_t)(a.count * a.esize);
                         lean_object *copy = lean_alloc_sarray(1, nb, nb);
@@ -3165,8 +3159,7 @@ LEAN_EXPORT lean_obj_res ml_lean_construct(b_lean_obj_arg name, b_lean_obj_arg v
     }
     ml_block_seal(&blk);
     int64_t family = 0, state = 0, na = (int64_t)blk.n;
-    /* a construction may run nested kinds' NEW (a meta-estimator's): under the process lock */
-    pthread_mutex_lock(&g_core_lock);
+    /* (a meta construction's process lock is the core's: core/process_lock.mojo) */
     int64_t rc = ml_estimator_new_with_block(lean_string_cstr(name), pk.n, pk.keys, pk.kinds, pk.numbers, pk.integers,
                                              pk.texts, pk.tuples, pk.handles, na, na && blk.named ? blk.keys : NULL,
                                              na ? blk.ptrs : NULL, na ? blk.ranks : NULL, na ? blk.shapes : NULL,
@@ -3174,14 +3167,13 @@ LEAN_EXPORT lean_obj_res ml_lean_construct(b_lean_obj_arg name, b_lean_obj_arg v
                                              &family, &state);
     if (rc != 0) why = ml_core_text("mojolearn_estimator_new_with_block", rc);
     else if ((est = ml_est_wrap(family, state, pk.lent, pk.nlent)) == NULL) why = t_err;
-    pthread_mutex_unlock(&g_core_lock);
     if (est != NULL) {
         lean_inc(values);
         ml_est_hold(est, values, kept);
         kept = NULL;
     }
 done:
-    /* lane forms-b: the float32 copies lent to an NN_BLOCK state kept by its object, every other one released */
+    /* lane forms-b: the float32 copies lent to the state kept by its object (a refused one: released) */
     ml_pack_fresh_done(&pk, est != NULL ? ml_est_of(est) : NULL);
     if (kept != NULL) lean_dec(kept);
     if (vals != NULL) lean_dec(vals);
@@ -3209,10 +3201,8 @@ LEAN_EXPORT lean_obj_res ml_lean_set_params(b_lean_obj_arg est, b_lean_obj_arg v
     const char *why = ml_pack_values(&pk, values, 1, 0, NULL, NULL, &sc);
     if (why == NULL) {
         ml_enter(e);
-        pthread_mutex_lock(&g_core_lock);
         int64_t rc = ml_estimator_set_params(e->state, pk.n, pk.keys, pk.kinds, pk.numbers, pk.integers, pk.texts,
                                              pk.tuples, pk.handles);
-        pthread_mutex_unlock(&g_core_lock);
         if (rc != 0) {
             why = ml_core_text("mojolearn_estimator_set_params", rc);
         } else {
@@ -3221,7 +3211,7 @@ LEAN_EXPORT lean_obj_res ml_lean_set_params(b_lean_obj_arg est, b_lean_obj_arg v
             for (size_t i = 0; i < pk.nlent && why == NULL; i++) {
                 if (!ml_keep(e, pk.lent[i])) why = ml_fail("out of memory keeping a lent array");
             }
-            /* lane forms-b: the float32 copies lent to an NN_BLOCK state, kept the same way */
+            /* lane forms-b: the float32 copies lent to the state, kept the same way */
             ml_pack_fresh_done(&pk, e);
             /* the values given, after the construction's (the later one of a key answers get_param) */
             if (e->given != NULL && lean_array_size(values) > 0) {
@@ -3648,7 +3638,6 @@ LEAN_EXPORT lean_obj_res ml_lean_load_state(b_lean_obj_arg bytes, b_lean_obj_arg
     (void)world;
     ML_ENSURE();
     int64_t family = 0, state = 0;
-    pthread_mutex_lock(&g_core_lock);
     int64_t rc = model_file ? ml_model_load_as(lean_sarray_cptr(bytes), (int64_t)lean_sarray_size(bytes),
                                                MOJOLEARN_DEVICE_DEFAULT, lean_string_cstr(expected), &family, &state)
                             : ml_state_load(lean_sarray_cptr(bytes), (int64_t)lean_sarray_size(bytes),
@@ -3660,7 +3649,6 @@ LEAN_EXPORT lean_obj_res ml_lean_load_state(b_lean_obj_arg bytes, b_lean_obj_arg
     /* ABI 15 (header: "an adapter reads them once after the load"): a model file's load warnings (a .npy header's
      * invalid escape: DeprecationWarning), held by the state until its first call or fit, printed once now */
     if (why == NULL && model_file) ml_state_notices(ml_est_of(est));
-    pthread_mutex_unlock(&g_core_lock);
     if (why) return ml_io_error_text(why);
     return lean_io_result_mk_ok(est);
 }
@@ -3723,7 +3711,7 @@ LEAN_EXPORT lean_obj_res ml_lean_method_info(b_lean_obj_arg cls, b_lean_obj_arg 
 
 typedef struct ml_fslot {
     int resolved;
-    int64_t id, n_outputs, flags;
+    int64_t id, n_outputs;    /* (lane thin6-g3: `flags` deleted; its one reader was the process lock's GIL_FREE test) */
     char **names;             /* visible output k's name */
     int64_t *kinds;           /* MOJOLEARN_OUTPUT_KIND_* */
 } ml_fslot;
@@ -3771,7 +3759,6 @@ static const char *ml_resolve_function(const char *path, ml_fslot *f) {
     }
     f->id = id;
     f->n_outputs = n_outputs;
-    f->flags = flags;
     f->names = names;
     f->kinds = kinds;
     f->resolved = 1;
@@ -3857,7 +3844,6 @@ static lean_obj_res ml_function_body(uint32_t slot, b_lean_obj_arg path, b_lean_
     const char *why = NULL;
     lean_object *answer = NULL;
     int64_t result = 0, no = 0, n_values = 0, rc = 0;
-    int locked = 0;
     int64_t *dranks = NULL, *dshapes_w = NULL, *ddtypes = NULL;
     void **dsts = NULL;
     const int64_t **dshapes = NULL;
@@ -3927,10 +3913,7 @@ static lean_obj_res ml_function_body(uint32_t slot, b_lean_obj_arg path, b_lean_
         why = ml_fail("out of memory");
         goto done;
     }
-    if (!(f->flags & MOJOLEARN_GIL_FREE)) {
-        pthread_mutex_lock(&g_core_lock);
-        locked = 1;
-    }
+    /* (lane thin6-g3: no lock here; the core's function_run takes the process lock for the call) */
     rc = ml_function_outputs(f->id, pk.n, pk.keys, pk.kinds, pk.numbers, pk.integers, pk.texts, pk.tuples,
                              pk.handles, (int64_t)na, akeys, aranks, ashapes, dranks, dshapes_w, ddtypes);
     if (rc != 0) {
@@ -4028,7 +4011,6 @@ done:
     }
     ml_nest_close(&nest);
     if (result != 0) (void)ml_result_free(result);
-    if (locked) pthread_mutex_unlock(&g_core_lock);
     if (f == &tmp && tmp.resolved) ml_fslot_drop(&tmp);
     ml_sfree(&sc);
     if (why) return ml_io_error_text(why);
@@ -4121,19 +4103,17 @@ LEAN_EXPORT lean_obj_res ml_lean_function_filled(uint32_t slot, b_lean_obj_arg p
 }
 
 /* THE CORE VERIFY: the report (coverage 0; flags 0 or MOJOLEARN_VERIFY_FLAG_TAMPER) or the coverage listing, as the
- * RESULT's columns (Value.fields of name -> texts / an int64 NDArray), under the process lock */
+ * RESULT's columns (Value.fields of name -> texts / an int64 NDArray); the core holds the process lock for it */
 LEAN_EXPORT lean_obj_res ml_lean_verify(uint8_t coverage, uint32_t flags, lean_obj_arg world) {
     (void)world;
     ML_ENSURE();
     int64_t result = 0;
-    pthread_mutex_lock(&g_core_lock);
     int64_t rc = coverage ? ml_verify_coverage(&result) : ml_verify_run(MOJOLEARN_VERIFY_ALL, (int64_t)flags, &result);
     lean_object *v = NULL;
     const char *why = NULL;
     if (rc != 0) why = ml_core_text(coverage ? "mojolearn_verify_coverage" : "mojolearn_verify_run", rc);
     else if ((v = ml_result_read(result, 0)) == NULL) why = t_err;
     if (result != 0) (void)ml_result_free(result);
-    pthread_mutex_unlock(&g_core_lock);
     if (why) return ml_io_error_text(why);
     return lean_io_result_mk_ok(v);
 }
