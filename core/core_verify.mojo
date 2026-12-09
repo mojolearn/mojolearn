@@ -1823,10 +1823,20 @@ def _fill(handle: Int, method_name: String, rule: Int, keys: List[String], value
     var arrays = List[VerifyArray](capacity=len(declared))
     for j in range(len(declared)):  # small-loop(the method's declared arrays: a handful)
         ref spec = declared[j]
-        if len(spec.shape) == 0:
-            if spec.optional:
+        if spec.optional:
+            # lane rt4-neural (smoke 3347bc5613: "CausalLM: q_proj.bias is present but its option is off"): an
+            # OPTIONAL array is given only when the fill's words name it (`"gate_proj.weight": 1`: a gated MLP's
+            # gate), else absent, as a caller loads only the tensors its options use; the product refuses a tensor
+            # whose option is off. One scan of the fill's words per optional array, once per filled state
+            var named = False
+            for k in range(len(keys)):  # small-loop(the fill's words: a handful)
+                if keys[k] == spec.name and values[k] != 0:
+                    named = True
+                    break
+            if not named:
                 arrays.append(VerifyArray(spec.name.copy(), -1, List[Int64](), List[UInt8]()))
                 continue
+        if len(spec.shape) == 0:
             raise Error("RuntimeError: " + _WORDS + e.name + "." + method_name + " array '" + spec.name
                 + "' states no shape for the fill (GEN writes SchemaArray.shape)")
         var shape = List[Int64](capacity=len(spec.shape))
