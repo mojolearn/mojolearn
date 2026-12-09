@@ -59,11 +59,10 @@ RUNTIME_EXPORTS = ["fit", "fit_predict", "fit_transform", "predict_proba", "inve
                    # ABI 7 (lane CAPI-DEVICES): the identity digest (not `digest`: the digest package's name) and the
                    # loaded library's column
                    "fitted_digest", "mojolearn_column",
-                   # lane R-SCE (shared need A): the Bioconductor glue, R/single_cell.R (hand-written; its man pages
-                   # man/sce_*.Rd are hand-written too, not in RUNTIME_DOCS)
-                   "sce_normalize", "sce_variable_genes", "sce_reduce", "sce_cluster",
-                   # audit extras-into-core (section H): the single-cell plan on an SCE (R/single_cell.R sce_run and
-                   # the namespaces sce_pp / sce_tl / sce_gr, the same core plan as Python's AnnData front-end)
+                   # the Bioconductor glue: the single-cell plan on an SCE (R/single_cell.R sce_run and the
+                   # namespaces sce_pp / sce_tl / sce_gr, the same core plan as Python's AnnData front-end; its man
+                   # page man/sce_run.Rd is hand-written, not in RUNTIME_DOCS). The four helpers sce_normalize /
+                   # sce_variable_genes / sce_reduce / sce_cluster were deleted (Andrew, 2026-12-09; thin6-g2).
                    "sce_run", "sce_pp", "sce_tl", "sce_gr",
                    # lane AUDIT-RFRAMES: the tidymodels engine's fit function, which parsnip calls by name
                    # (mojolearn::mojolearn_parsnip_fit; R/tidymodels.R)

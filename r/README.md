@@ -45,16 +45,12 @@ core's "none" is `NA`. A method that returns a Python result object (STL's `fit`
 fields, the fitted model in its attribute `"model"`. An array-valued keyword (`exog`, `lengths`, `classes`) is
 given by name. Python's `out=` is not taken: R values are not written in place, the output is returned.
 
-Bioconductor (hand-written glue, `R/single_cell.R`): `sce_normalize()`, `sce_variable_genes()`, `sce_reduce()` and
-`sce_cluster()` take a `SingleCellExperiment` (the first two also a `SummarizedExperiment`), run the package's own
-estimator functions on the assay (genes x cells, transposed once) or reduced dimension (cells x components), and
-return the same experiment with the result stored as Bioconductor tools read it: new assays, `rowData` columns,
-`reducedDim` (scater's attributes `rotation` / `varExplained` / `percentVar`, `basis`), `colData` labels
-(`colLabels()`), named by cell and gene. `SingleCellExperiment` and `SummarizedExperiment` are Suggests, checked
-when a helper is called. A sparse or disk-backed assay is made dense up to `options(mojolearn.densify_limit)`
-values (default 5e7) and refused above that in words: the C interface takes dense X only. Worked example:
-`?"mojolearn-single-cell"` (`man/mojolearn-single-cell.Rd`, a help page: the package has no vignette builder); tests
-`tests/testthat/test-single-cell.R`.
+Bioconductor (hand-written glue, `R/single_cell.R`): `sce_run(x, "pp.pca", ...)` and its namespaces
+(`sce_pp$normalize_total(x)`, `sce_pp$log1p(x)`, `sce_pp$highly_variable_genes(x)`, `sce_pp$pca(x)`,
+`sce_pp$neighbors(x)`, `sce_tl$umap(x)`, `sce_tl$leiden(x)`, `sce_gr$spatial_neighbors(x)`, ...) run Scanpy's and
+Squidpy's functions on a `SingleCellExperiment` by the core's single-cell plan (the same plan as Python's AnnData
+front-end) and return the same experiment with the results where Bioconductor tools read them. `SingleCellExperiment`
+is a Suggest, checked when `sce_run()` is called. Worked example: `?"mojolearn-single-cell"`.
 
 Every model is an S3 object (`mojolearn_model` plus its estimator's class); `print` names the estimator, its
 parameters and its fitted shape. `fit` returns a NEW fitted model (R value semantics); the unfitted model is
