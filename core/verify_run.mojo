@@ -2636,12 +2636,8 @@ def _documented_not_held(name: String, attr: String) -> Bool:
                                ensemble/host_forest_admit.mojo)
       GradientBoosting, OrderedRMSE, ExperimentalTwoLevelFeatureFreq   learning_rate_, fit_loop_
                                (gbdt/archive_member_gbdt.mojo `archive_load_gbdt`)
-<<<<<<< HEAD
-      GaussianProcessRegressor y_train_, nb_ (gaussian_process/archive_member_gp.mojo `archive_load_gpr`)
-=======
       GradientBoostingClassifier, GradientBoostingRegressor   fit_loop_ (the same load)
-      GaussianProcessRegressor y_train_ (gaussian_process/archive_member_gp.mojo `archive_load_gpr`)
->>>>>>> origin/lane/roundtrip-trees
+      GaussianProcessRegressor y_train_, nb_ (gaussian_process/archive_member_gp.mojo `archive_load_gpr`)
       LogisticRegression       n_iter_, objective_, retcode_ (glm/archive_member_linear.mojo)
       UMAP                     a_, b_, graph_ (umap/archive_member_manifold.mojo)
       TruncatedSVD             explained_variance_, explained_variance_ratio_ (x_decomp/archive_member_decomp.mojo)
