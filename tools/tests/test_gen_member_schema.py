@@ -690,21 +690,8 @@ def test_r_formals():
     assert r_template.r_method("sample") == "sample_model" and r_template.r_method("kneighbors") == "kneighbors"
 
 
-def test_r_construct_values():
-    # C29 (lane cfix-shared): a case's construct values as R/model.R `.ml_values` reads them
-    construct = [{"param": "input_shape", "kind": "numbers", "value": [1, 1, 3]},
-                 {"param": "k", "kind": "int", "value": 2},
-                 {"param": "d", "kind": "array", "value": [[1.0, 0.0], [0.0, 1.0]], "cols": 2},
-                 {"param": "t", "kind": "str", "value": "l2"},
-                 {"param": "p", "kind": "float", "value": 3}]
-    assert r_template.construct_r(construct) == ('list(input_shape = c(1.0, 1.0, 3.0), k = 2L, d = matrix(c(1.0, 0.0, '
-                                                 '0.0, 1.0), nrow = 2L, byrow = TRUE), t = "l2", p = 3.0)')
-    assert r_template.construct_r([]) == "list()"
-    assert r_template.construct_reason({"construct": construct}) is None
-    one = {"construct": [{"param": "shape", "kind": "numbers", "value": [4]}]}
-    assert "shape" in r_template.construct_reason(one)
-    deep = {"construct": [{"param": "d", "kind": "array", "value": [[[1.0, 2.0]], [[3.0, 4.0]]]}]}
-    assert "d" in r_template.construct_reason(deep)  # rank 3: a reason, never a raise (lane FIX-TEMPLATES)
+# (Deleted, lane adapters-thin Layer 3: test_r_construct_values and test_r_conformance_no_refusal_and_skip_kinds: the R
+# template's case emitters are gone; R's runner reads capi/tests/conformance.cases)
 
 
 def test_stated_value_reads_each_kind():
@@ -722,29 +709,8 @@ def test_stated_value_reads_each_kind():
         assert got is None and why, (kind, value)
     assert offer.stated_case_value("name", "int", "3") == ({"key": "name", "kind": "int", "integer": 3}, None)
     assert offer.stated_case_value("D", "None", "") == ({"key": "D", "kind": "None"}, None)
-    assert r_template.refusal_value_r({"param": "name", "kind": "int", "value": "3"}) == ("3L", None)
-    assert r_template.refusal_value_r({"param": "name", "kind": "int", "value": "many"})[0] is None
-    assert r_template.case_value_r({"key": "k", "kind": "bool", "integer": 1}) == "TRUE"
-    assert r_template.case_skip_reason({"values": [{"key": "k", "kind": "int", "integer": "x"}]})
     # (lane adapters-thin, Layer 3: mojo_template's case emitters, `mojo_value` among them, are deleted: the Mojo runner
     # reads capi/tests/conformance.cases)
-
-
-def test_r_conformance_no_refusal_and_skip_kinds():
-    fit = manifest_method("fit", ["X:F32[n,d]"])
-    # (every manifest estimator carries "params": gen_member_schema.py manifest; r_template reads its position params)
-    manifest = {"estimators": [{"name": "A", "routed": True, "params": [], "methods": [fit]},
-                               {"name": "C", "routed": True, "c_pending": "later", "params": [], "methods": [fit]}]}
-    fx = gen.fixtures()
-    conformance = {"schema_hash": 1, "fixture": fx["shared"], "fixtures": fx,
-                   "estimators": [{"name": "A", "fixture": "shared", "skip": "no_refusal", "construct": [],
-                                   "unknown_keyword": "u", "labels": False, "targets": 0, "digest": True},
-                                  {"name": "C", "fixture": "shared", "skip": "c_pending"}]}
-    text = r_template.conformance_r(conformance, manifest)
-    assert 'list(estimator = "A", fixture = "shared", param = NULL, value = NULL, stage = NULL,' in text
-    assert "construct = list()," in text
-    assert '"C" = "c_pending"' in text and '"A" = ' not in text
-    assert "square = list(rows = 3L, cols = 3L," in text
 
 
 def test_mojo_construct_left():
