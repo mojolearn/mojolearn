@@ -8257,9 +8257,13 @@ def split_cases(estimators, shared):
     ("y_outputs") with a method cut by "split_by_attribute": {"estimator", "method", "attribute" (the key's attribute),
     "rows", "cols", "x" (the shared fixture's, row-major), "outputs" 2, "y" (rows x 2 row-major float64 labels: y_codes,
     then SPLIT_SECOND_OUTPUT), "counts" [2, 3]}; each language also fits the first column alone and expects the whole
-    (rows, 2) answer. MultiOutputClassifier (made from a nested estimator handle) has no case here: no language's
-    generated conformance replay makes nested handles (its generic case is a whole skip, "nested", in all nine). Its
-    split goes through the same helper and the attribute of the same name, so these cases run its adapter path."""
+    (rows, 2) answer.
+    lane fault-arms (2026-12-09; lane adapter-split-key's owed item): a META made from one nested estimator handle
+    (its generic case a whole skip, "nested") has a case too when SPLIT_NESTED_BASE names its base: the case carries
+    "nested": {"param": the estimator param, "estimator": the base class, made with its defaults}, and every language's
+    replay makes the base first, then the META with that handle (MultiOutputClassifier(estimator=KNeighborsClassifier()))
+    and frees the base after the construction (the META clones it); "whole": false, since such a META fits only a 2-D
+    label matrix (no one-output answer to compare). Cases without "nested" have "whole": true."""
     out = []
     codes = list(shared["y_codes"])
     second = list(SPLIT_SECOND_OUTPUT)
@@ -8269,16 +8273,34 @@ def split_cases(estimators, shared):
     y = []
     for a, b in zip(codes, second):
         y += [float(a), float(b)]
+    by_name = {x.get("name"): x for x in estimators}
     for e in estimators:
-        if not e.get("y_outputs") or skip_reason(e):
+        nested = SPLIT_NESTED_BASE.get(e["name"])
+        why = skip_reason(e)
+        if nested is not None:
+            base = by_name.get(nested[1])
+            if why != "nested" or base is None or skip_reason(base) or not any(
+                    nested_param(p) and p.get("name") == nested[0] for p in e.get("params", [])):
+                raise SchemaError("split_cases: SPLIT_NESTED_BASE %s: %s is no nested param of a META whose base %s "
+                                  "is served" % (e["name"], nested[0], nested[1]))
+        elif not e.get("y_outputs") or why:
             continue
         for m in e["methods"]:
             sb = m.get("split_by_attribute")
             if isinstance(sb, str) and "c_pending" not in m:
-                out.append({"estimator": e["name"], "method": m["name"], "attribute": sb, "rows": shared["rows"],
-                            "cols": shared["cols"], "x": list(shared["x"]), "outputs": 2, "y": y,
-                            "counts": [len(set(codes)), len(set(second))]})
+                case = {"estimator": e["name"], "method": m["name"], "attribute": sb, "rows": shared["rows"],
+                        "cols": shared["cols"], "x": list(shared["x"]), "outputs": 2, "y": y,
+                        "counts": [len(set(codes)), len(set(second))], "whole": nested is None}
+                if nested is not None:
+                    case["nested"] = {"param": nested[0], "estimator": nested[1]}
+                out.append(case)
     return out
+
+
+#: lane fault-arms (2026-12-09): the META estimators whose split case is made from a nested base (`split_cases`):
+#: {class: (its estimator param, the base class, made with its defaults)}. KNeighborsClassifier is the base because its
+#: own split case already runs on the same fixture in every language (its per-output counts are the META's).
+SPLIT_NESTED_BASE = {"MultiOutputClassifier": ("estimator", "KNeighborsClassifier")}
 
 
 def c_string(text):

@@ -2263,13 +2263,25 @@ def split_cases_go(conformance, by_name):
         t, rows, cols, k = est["name"], int(c["rows"]), int(c["cols"]), int(c["outputs"])
         fn = go_method_name(m) + "Outputs"
         first = [c["y"][i * k] for i in range(rows)]
+        nested = c.get("nested")
+        if nested is not None and by_name.get(nested["estimator"]) is None:
+            out.append("\t// LEFT: %s.%s: its nested base %s is not offered in Go" % (
+                c["estimator"], c["method"], nested["estimator"]))
+            continue
+        # lane fault-arms (2026-12-09): a META's case makes its nested base first and hands the handle to the
+        # constructor (the META clones it), then frees the base (split_cases "nested")
+        make = ["\t\tm, err := New%s()" % t]
+        if nested is not None:
+            make = ["\t\tbase, err := New%s()" % nested["estimator"],
+                    "\t\tif err != nil {", "\t\t\tt.Skipf(\"%s: %%v\", err)" % nested["estimator"], "\t\t}",
+                    "\t\tm, err := New%s(base)" % t,
+                    "\t\tbase.Close()"]
         out += ["\tt.Run(%s, func(t *testing.T) {" % go_str("%s.%s" % (c["estimator"], c["method"])),
                 "\t\tx := &Matrix[float64]{Rows: %d, Cols: %d, Data: []float64{%s}}" % (
                     rows, cols, ", ".join(go_float(v) for v in c["x"])),
                 "\t\ty := &Matrix[float64]{Rows: %d, Cols: %d, Data: []float64{%s}}" % (
                     rows, k, ", ".join(go_float(v) for v in c["y"])),
-                "\t\tcounts := []int{%s}" % ", ".join(str(int(v)) for v in c["counts"]),
-                "\t\tm, err := New%s()" % t,
+                "\t\tcounts := []int{%s}" % ", ".join(str(int(v)) for v in c["counts"])] + make + [
                 "\t\tif err != nil {", "\t\t\tt.Skipf(\"%s: %%v\", err)" % t, "\t\t}",
                 "\t\tif err := m.Fit(x, y); err != nil {", "\t\t\tt.Fatalf(\"fit on %d outputs: %%v\", err)" % k, "\t\t}",
                 "\t\tparts, err := m.%s(x)" % fn,
@@ -2284,15 +2296,19 @@ def split_cases_go(conformance, by_name):
                 "\t\tfor j, p := range parts {",
                 "\t\t\tif p.Rows != %d || p.Cols != counts[j] {" % rows,
                 "\t\t\t\tt.Errorf(\"part %%d is %%d x %%d, want %%d x %%d\", j, p.Rows, p.Cols, %d, counts[j])" % rows,
-                "\t\t\t}", "\t\t}",
-                "\t\tone, err := New%s()" % t,
-                "\t\tif err != nil {", "\t\t\tt.Fatal(err)", "\t\t}",
-                "\t\tif err := one.Fit(x, Vector([]float64{%s})); err != nil {" % ", ".join(go_float(v) for v in first),
-                "\t\t\tt.Fatalf(\"fit on one output: %v\", err)", "\t\t}",
-                "\t\twhole, err := one.%s(x)" % fn,
-                "\t\tif err != nil || len(whole) != 1 || whole[0].Rows != %d || whole[0].Cols != counts[0] {" % rows,
-                "\t\t\tt.Errorf(\"one output: %%d parts (%%v), want one %%d x %%d\", len(whole), err, %d, counts[0])" % rows,
-                "\t\t}", "\t})"]
+                "\t\t\t}", "\t\t}"]
+        if c.get("whole", True):
+            out += ["\t\tone, err := New%s()" % t,
+                    "\t\tif err != nil {", "\t\t\tt.Fatal(err)", "\t\t}",
+                    "\t\tif err := one.Fit(x, Vector([]float64{%s})); err != nil {" % ", ".join(
+                        go_float(v) for v in first),
+                    "\t\t\tt.Fatalf(\"fit on one output: %v\", err)", "\t\t}",
+                    "\t\twhole, err := one.%s(x)" % fn,
+                    "\t\tif err != nil || len(whole) != 1 || whole[0].Rows != %d || whole[0].Cols != counts[0] {" % rows,
+                    "\t\t\tt.Errorf(\"one output: %%d parts (%%v), want one %%d x %%d\", len(whole), err, %d, "
+                    "counts[0])" % rows,
+                    "\t\t}"]
+        out += ["\t})"]
     out += ["\t_ = t", "}", ""]
     return out
 
