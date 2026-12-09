@@ -169,9 +169,34 @@ def test_positional_keywords_after_the_head_are_offered():
     late_x = method("forecast", inputs=("y", "X"), positional=["y", "h", "X"], python_positional=["h"],
                     params=[{"name": "h", "value": "int"}])
     assert not jt.keyword_tail(jt._plan_of(late_x))
-    assert "where the Julia rule has a keyword" in jt.julia_method_reason(late_x)
+    # thin6-g2: an order putting X after another name is offered in Python's order (`python_order`); a name that is
+    # neither an input, a keyword, an unused name nor a declared alias stays refused in the head rule's words
+    assert jt.python_order(jt._plan_of(late_x)) == [("y", "data"), ("h", "keyword"), ("X", "data")]
     alias = method("transform", inputs=("X", "y"), positional=["X", "y", "Y"])
-    assert not jt.keyword_tail(jt._plan_of(alias)) and jt.julia_method_reason(alias)
+    assert not jt.keyword_tail(jt._plan_of(alias)) and jt.python_order(jt._plan_of(alias)) is None
+    assert "where the Julia rule has a keyword" in jt.julia_method_reason(alias)
+
+
+def test_python_order_methods_are_offered():
+    """thin6-g2 (the 17 head refusals thin5-g2 left): a forecaster's fit(y, X=None) with X unused, PLS's fit(X, y=None,
+    Y=None) with Y y's alias, and an order putting y after another input (IPWEstimator.fit(X, treatment, y, p)) are
+    offered with Julia's positional arguments in Python's order."""
+    forecaster = method("fit", inputs=("y",), form="self", op="FIT", outputs=[], positional=["y", "X"], unused=["X"])
+    assert jt.julia_method_reason(forecaster) is None
+    pls = method("fit", inputs=("X", "y"), form="self", op="FIT", outputs=[], positional=["X", "y", "Y"],
+                 python_input_alias={"Y": "y"})
+    pls["inputs"][1]["optional"] = True
+    assert jt.julia_method_reason(pls) is None
+    ipw = method("fit", inputs=("X", "treatment", "y"), form="self", op="FIT", outputs=[],
+                 positional=["X", "treatment", "y", "p"], python_positional=["p"],
+                 params=[{"name": "p", "value": "array|None", "default": None}])
+    assert jt.python_order(jt._plan_of(ipw)) == [("X", "data"), ("treatment", "input"), ("y", "data"),
+                                                 ("p", "keyword")]
+    text = estimators_text(manifest([estimator(methods=[forecaster, method("predict")]),
+                                     estimator(name="Pls", methods=[pls, method("predict")])]))
+    assert "fit!(model::Est, y, X = nothing; kwargs...) = _fit!(model, _M_Est_fit, nothing, y, nothing, kwargs)" in text
+    assert ("fit!(model::Pls, X, y = nothing, Y = nothing; kwargs...) = _fit!(model, _M_Pls_fit, X, "
+            "(y === nothing ? Y : y), nothing, kwargs)") in text
 
 
 def test_attributes_none_positions_compose_model_file():

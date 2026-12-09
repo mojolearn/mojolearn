@@ -377,9 +377,46 @@ def julia_method_reason(m):
     JULIA_BUFFER_RULES, with a positional order whose names after the head are Python's positional KEYWORDS offered
     (`keyword_tail`)."""
     mp = _plan_of(m)
-    if keyword_tail(mp):
+    if keyword_tail(mp) or python_order(mp) is not None:
         mp = dict(mp, head_refusal=None)
     return plan.buffer_method_reason(mp, JULIA_BUFFER_RULES)
+
+
+def python_order(mp):
+    """thin6-g2 (the 17 methods thin5-g2 left refused): the Julia arguments of a method whose positional order the
+    head rule refuses for X or y after another name (forecasters' fit(y, X=None), estimate_att(y, X, treatment),
+    IPWEstimator.fit(X, treatment, y, p)) or for an input's Python alias (PLS's fit(X, y=None, Y=None)): [(name, role)]
+    in Python's order, role "data" (X or y: the call's X / y), "alias" (an input's alias: handed to its input when
+    that is not given, as Python's template does), "unused" (a name Python never reads: taken and dropped), "input"
+    (another input, sent as a keyword) or "keyword" (Python's positional keyword); None when the order is not refused
+    that way (`keyword_tail` takes it), names something else, or names X / y twice. The method is then
+    `name(model, <Python's order>...; kwargs...)` (`python_order_def`)."""
+    refusal = mp.get("head_refusal")
+    if not refusal or refusal[0] != "keyword" or keyword_tail(mp):
+        return None
+    inputs = {i["name"] for i in mp["inputs"]}
+    aliases = {a: t for a, t in (mp.get("python_input_alias") or {}).items() if t in inputs}
+    unused = set(plan.unused_names(mp)) - set(aliases)
+    keywords = set(mp.get("python_positional") or []) - inputs - unused - set(aliases) - {"X", "y", "kwargs", "model"}
+    roles = []
+    for n in refusal[1]:
+        if n in ("X", "y") and n in inputs:
+            role = "data"
+        elif n in aliases:
+            role = "alias"
+        elif n in unused:
+            role = "unused"
+        elif n in inputs:
+            role = "input"
+        elif n in keywords:
+            role = "keyword"
+        else:
+            return None
+        roles.append((n, role))
+    names = [n for n, _ in roles]
+    if len(set(names)) != len(names):
+        return None
+    return roles
 
 
 def keyword_tail(mp):
@@ -1179,6 +1216,10 @@ def method_def(e, m, defs=None):
         lines.append("%s%s(%s, args...; kwargs...) = _call_rich(model, %s, args, kwargs)" % (
             "Base." if m.get("julia_base") else "", method_name(m), model, slot))
         return lines
+    po = python_order(m)
+    if po is not None:
+        lines.extend(python_order_def(m, model, slot, po))
+        return lines
     # the data arguments (plan.call_args: the head rule; X optional where Python's is; y given, sent only where the C
     # method reads one; sample_weight a keyword of a fit and a score)
     ca = plan.call_args(m)
@@ -1218,6 +1259,55 @@ def method_def(e, m, defs=None):
     lines.append("%s%s(%s; %s) = %s" % ("Base." if m.get("julia_base") else "", method_name(m), ", ".join(args),
                                          ", ".join(kws), call))
     return lines
+
+
+def python_order_def(m, model, slot, po):
+    """thin6-g2: the method line of a `python_order` method: Julia's positional arguments in Python's order. X and y
+    are the call's X / y (y sent where the C method reads one, as `plan.call_args`), an input's alias is handed to its
+    input when that is not given, an unused name is taken and dropped, another input or a positional keyword goes with
+    the keywords (not given: `_UNSET`, not sent). An argument is required while every earlier one is and its input is
+    not optional; every later one takes a default (`nothing`, or `_UNSET` for a keyword). Layout only: the core checks
+    every value."""
+    inputs = {i["name"]: i for i in m["inputs"]}
+    fit = m["op"] in ("FIT", "PARTIAL_FIT")
+    args, merged, defaulted = [model], [], False
+    given = {}
+    for name, role in po:
+        jn = keyword(name)
+        required = (not defaulted and role in ("data", "input")
+                    and not (inputs.get(name) or {}).get("optional"))
+        if required:
+            args.append(jn)
+        else:
+            defaulted = True
+            args.append("%s = %s" % (jn, "_UNSET" if role in ("input", "keyword") else "nothing"))
+        if role == "data":
+            given[name] = jn
+        elif role in ("input", "keyword"):
+            merged.append(jn)
+    for name, role in po:
+        if role == "alias":
+            target = dict(m.get("python_input_alias") or {})[name]
+            if target in given:
+                given[target] = "(%s === nothing ? %s : %s)" % (given[target], keyword(name), given[target])
+            elif target in ("X", "y"):
+                given[target] = keyword(name)
+            else:
+                merged.append("%s = %s" % (keyword(target), keyword(name)))
+    x = given.get("X", "nothing")
+    y = given.get("y", "nothing") if (fit or m["op"] in plan.Y_CALL_OPS) else "nothing"
+    weight = m["takes_weight"] and (fit or m["op"] == "SCORE") and "sample_weight" not in dict(po)
+    kw = "kwargs"
+    if merged:
+        kw = "_with_positional(kwargs, (%s,))" % ", ".join(
+            k if " = " in k else "%s = %s" % (k, k) for k in merged)
+    call = "%s(model, %s, %s, %s, %s, %s)" % ("_fit!" if fit else "_apply", slot, x, y,
+                                              "sample_weight" if weight else "nothing", kw)
+    if m["result_object_attributes"]:
+        call = "_result_object(model, %s, %s)" % (slot, call)
+    kws = (["sample_weight = nothing"] if weight else []) + ["kwargs..."]
+    return ["%s%s(%s; %s) = %s" % ("Base." if m.get("julia_base") else "", method_name(m), ", ".join(args),
+                                    ", ".join(kws), call)]
 
 
 def generic_names(estimators):
