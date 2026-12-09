@@ -85,7 +85,9 @@ up)
             say "up failed after the create: deleting the VM unused"
             if [ -z "$VM_REF" ]; then
                 ha_call GET "teams/$HA_TEAM/$HA_RES/"
-                [ "$HA_CODE" = 200 ] && VM_REF=$(ha_new_ids "$S/pre_ids" | head -1 | cut -d' ' -f1)
+                # `sed -n 1p` reads all its input: a `head -1` that SIGPIPEs the writer aborts this trap under set -e +
+                # pipefail before the delete (tools/ops/check_pipefail_pipes.py)
+                [ "$HA_CODE" = 200 ] && VM_REF=$(ha_new_ids "$S/pre_ids" | sed -n 1p | cut -d' ' -f1)
             fi
             if [ -n "$VM_REF" ] && ha_delete_verify "$VM_REF" "$VM_NAME" "$DESC"; then
                 say "$HA_GONE_LINE"
@@ -264,7 +266,7 @@ extend)
     case "$minutes" in ''|*[!0-9]*) die "minutes must be a number" ;; esac
     out=$(bx 60 "printf '%s\n' $(( $(now) + minutes * 60 )) > $G/deadline.tmp && mv $G/deadline.tmp $G/deadline && systemctl is-active mojolearn-selfkill.service" < /dev/null) \
         || die "could not reach the VM; its old deadline stands"
-    printf '%s\n' "$out" | grep -qx active || die "the on-box watchdog is not active: $out"
+    grep -qx active <<< "$out" || die "the on-box watchdog is not active: $out"
     ha_set_deadline "$S/mac_deadline" $(( $(now) + minutes * 60 + 600 ))
     if ! kill -0 "$(cat "$S/deadman.pid" 2>/dev/null || echo 0)" 2>/dev/null; then ha_arm_deadman "$S" && say "Mac dead-man re-armed"; fi
     say "extended VM $VM_REF by $minutes min (on-box watchdog and Mac dead-man)"
@@ -278,7 +280,7 @@ run)
     if [ "$persist" = 1 ]; then
         bp_prepare "$tag" hotaisle_amd "$TMPD/persist.sh" --slots 2 --every-min 30 --days 3 || die "$BP_MINT_FAILED"
         staged=$(bx 120 'bash -s' < "$TMPD/persist.sh") || true
-        printf '%s\n' "$staged" | grep -q '^BOX_PERSIST_STAGED ' || die "could not stage the job's persistence on the VM; nothing ran"
+        grep -q '^BOX_PERSIST_STAGED ' <<< "$staged" || die "could not stage the job's persistence on the VM; nothing ran"
         rcmd=$(bp_wrap "$res" "$rcmd")
     else
         bp_opt_out hotaisle_amd "run $tag $res $*" || exit 1
