@@ -176,7 +176,7 @@ from core.msel_scorer_run import (
     SCORER_GROUP_WORDS,
 )
 from metrics.mcls_classify_run import label_binary_run, LBL_PRECISION, LBL_RECALL, LBL_F1
-from core.trees_entry_table import TreesEntryKey
+from xtrees.trees_entry_table import TreesEntryKey
 from glm.host.logistic_native_host import qn_host_native_v1
 from x_metrics.descriptor_host import metrics_program_host_v1
 from xtrees.glue_runs import publish_x_trees_glue

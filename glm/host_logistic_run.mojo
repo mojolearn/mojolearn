@@ -9,7 +9,7 @@ bindings/host_svc_native_door.mojo, bindings/host_svr_native_door.mojo) read the
 Every function is the expression the door wrote inline before (no value changes).
 """
 from glm.logistic_native_api import QN_NATIVE_BINARY, QN_NATIVE_DECISION, QN_NATIVE_PROBA
-from core.host_tree_impl import host_label_codes_in_range, host_label_first_unconverted
+from xtrees.host_tree_impl import host_label_codes_in_range, host_label_first_unconverted
 
 comptime HOST_LOGISTIC_OP_OTHER = 0
 comptime HOST_LOGISTIC_OP_PREDICT = 1

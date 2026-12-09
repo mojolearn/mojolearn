@@ -39,7 +39,7 @@ from xtrees.glue_calls import (
 )
 from xtrees.trees_boost_run import boost_dart_cap_check, _sub_seed
 from xtrees.trees_forest_run import forest_export_counts
-from core.trees_public_inputs_run import TREES_NONFINITE
+from xtrees.trees_public_inputs_run import TREES_NONFINITE
 from ensemble.forest_fit_request import FOREST_ARG_NO_INT
 from ensemble.forest_config_run import ForestConfig, forest_request, FOREST_FEATURES_FRACTION
 

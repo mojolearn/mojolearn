@@ -39,7 +39,7 @@ from core.member_abi import (
     member_kind_capabilities, MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT, MEMBER_OP_OUTPUTS, MEMBER_OP_PREDICT,
     MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_GIL_FREE,
 )
-from core.trees_entry_table import TreesEntryKey
+from xtrees.trees_entry_table import TreesEntryKey
 from glm.host.logistic_native_host import qn_host_native_v1
 from xtrees.glue_runs import publish_x_trees_glue
 from xtrees.glue_calls import xt_ref

@@ -45,7 +45,7 @@ from xtrees.shap_host import shap_prepare, tree_shap_values
 from std.math import log, exp
 from core.entry_table import EntryRef
 from core.host_predict_threads import host_predict_workers
-from core.trees_entry_table import TreesEntryKey
+from xtrees.trees_entry_table import TreesEntryKey
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from checks.native_tests.testsuite_cases import assert_same_words
 from xtrees.glue_runs import publish_x_trees_glue

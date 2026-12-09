@@ -115,7 +115,7 @@ from core.member_abi import (
 )
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_set_run import MemberSetRun, member_set_fit, member_set_run_release, MEMBER_SET_WORKER
-from core.trees_entry_table import TreesEntryKey
+from xtrees.trees_entry_table import TreesEntryKey
 from glm.host.logistic_native_host import qn_host_native_v1
 from xtrees.glue_runs import publish_x_trees_glue
 from xtrees.glue_calls import xt_ref, xt_device_folds

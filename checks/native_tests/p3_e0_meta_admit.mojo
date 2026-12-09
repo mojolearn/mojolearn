@@ -55,7 +55,7 @@ from core.meta_admit import (
     meta_admit_release,
 )
 from core.native_unit_os_threads_run import native_unit_cores
-from core.trees_entry_table import TreesEntryKey
+from xtrees.trees_entry_table import TreesEntryKey
 from glm.logistic_member import logistic_member_v2
 from glm.host.logistic_native_host import qn_host_native_v1
 from glm.logistic_native_api import QnNativeDriver

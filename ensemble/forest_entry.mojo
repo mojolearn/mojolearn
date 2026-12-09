@@ -19,7 +19,7 @@ from core.entry_table import entry_op_plain, entry_op_gil_free
 from core.native_descriptor_call import native_descriptor_report
 from core.device_work_lock import DeviceWorkHold, device_work_entry
 from core.shared_slot import SharedSlot
-from core.trees_entry_table import TreesEntryKey
+from xtrees.trees_entry_table import TreesEntryKey
 from core.gbdt_entry_table import gbdt_vendor_word
 from ensemble.forest_entry_table import ForestEntryKey, forest_table_publish
 from ensemble.forest_fit_request import (

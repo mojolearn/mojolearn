@@ -16,7 +16,7 @@ from core.entry_table import entry_op_plain, entry_op_gil_free
 from core.native_descriptor_call import native_descriptor_report
 from core.device_work_lock import DeviceWorkHold, device_work_entry
 from core.shared_slot import SharedSlot
-from core.trees_entry_table import TreesEntryKey
+from xtrees.trees_entry_table import TreesEntryKey
 from core.gbdt_entry_table import gbdt_table_publish, gbdt_vendor_word
 from gbdt.fit_request import (
     GbdtFitArgs, GbdtFitOutcome, GBDT_ENTRY_ABI, XG_OP_COUNT, XG_CAPS, XG_NUMERIC_MODE, XG_FIT, XG_FIT_ROWMAJOR,

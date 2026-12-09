@@ -44,7 +44,7 @@ from gaussian_process.gp_schema import gp_kernel_schema_finish, gp_schema_finish
 from glm.linear_svm_schema import linear_svm_schema_finish
 from glm.logistic_schema import logistic_schema_finish
 from core.sgd_schema import sgd_schema_finish
-from core.tree_schema import tree_schema_finish
+from xtrees.tree_schema import tree_schema_finish
 from core.trees_dart_words import dart_schema_finish
 from core.xlinear_schema import xlinear_schema_finish
 from training.byte_lm_schema import byte_lm_config_finish

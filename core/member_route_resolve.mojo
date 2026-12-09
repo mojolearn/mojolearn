@@ -89,7 +89,7 @@ from glm.member_route_rows_fam2a import fam2a_route_serves, fam2a_route
 from core.member_route_rows_fam2b import fam2b_route_serves, fam2b_route
 # NaiveBayes, Discriminant, Gp: fam2b's rows moved unchanged (lane split-build round 3)
 from gaussian_process.member_route_rows_fam2bp import fam2bp_route_serves, fam2bp_route
-from core.member_route_rows_fam2c import fam2c_route_serves, fam2c_route
+from xtrees.member_route_rows_fam2c import fam2c_route_serves, fam2c_route
 from core.member_route_rows_fam2d import (
     fam2d_route_serves, fam2d_route_refusal, fam2d_route, fam2d_new_kind, fam2d_route_words,
 )
@@ -152,7 +152,7 @@ from transformer.member_route_rows_lm3 import lm3_route_serves, lm3_route, lm3_r
 # lane causal: Causal (54)
 from core.member_route_rows_causal import causal_route_serves, causal_route, causal_route_refusal
 # lane misc-a: Explain (56; ImportedTreeModel)
-from core.member_route_rows_explain import explain_route_serves, explain_route_kind
+from xtrees.member_route_rows_explain import explain_route_serves, explain_route_kind
 # the second wave (lane integ2; misc-a2 W-ROUTE-2): Conformal (55)
 from core.member_route_rows_conformal import conformal_route_serves, conformal_route, conformal_route_refusal
 # lane P1b: Parallel (76)

@@ -159,7 +159,7 @@ from core.label_words_impl import id_words_coded, group_runs_scan
 from core.gbdt_config_run import (
     GbdtConfig, gbdt_config_of_words, gbdt_fit_words, gbdt_fit_options, gbdt_pad_tail, gbdt_push_int,
 )
-from core.trees_public_inputs_run import trees_finite_f32
+from xtrees.trees_public_inputs_run import trees_finite_f32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.member_abi import (

@@ -74,7 +74,7 @@ from core.member_set_run import (
     MemberSetRun, member_set_run_release, member_set_first_failure, member_set_fit, MEMBER_SET_WORKER,
     MEMBER_SET_TURN_RELEASED, MEMBER_SET_TURN_HELD,
 )
-from core.trees_entry_table import TreesEntryKey
+from xtrees.trees_entry_table import TreesEntryKey
 from glm.host.logistic_native_host import qn_host_native_v1
 from glm.host.linear_svc_native_host import linear_svc_host_v1
 from xtrees.glue_runs import publish_x_trees_glue

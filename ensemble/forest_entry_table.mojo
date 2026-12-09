@@ -18,7 +18,7 @@ numerical work to split. A layout change takes a new V suffix.
 """
 from core.entry_table import entry_table_publish, entry_table_read
 from core.native_descriptor_abi import NativeDescriptorCall
-from core.trees_entry_table import TreesEntryKey
+from xtrees.trees_entry_table import TreesEntryKey
 
 comptime FOREST_TABLE_RF = 0
 comptime FOREST_TABLE_ET = 1
