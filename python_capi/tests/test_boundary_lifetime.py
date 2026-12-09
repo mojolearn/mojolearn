@@ -163,6 +163,30 @@ def test_a_copy_of_a_queried_kmeans_predicts_as_the_model(copier):
     assert as_bytes(copier(model).predict(data)) == want
 
 
+def test_a_query_leaves_the_estimators_public_namespace():
+    """checks-a run-2 C dbscan vars(model): predict adds, removes and rebinds no instance attribute."""
+    x = np.array([[0, 0], [0.1, 0], [2, 2], [2.1, 2], [10, 10]], dtype=np.float32)
+    model = ml.DBSCAN(eps=0.25, min_samples=2, algorithm="brute", prediction_data=True).fit(x)
+    before = dict(vars(model))
+    model.predict(x[:2])
+    assert before.keys() == vars(model).keys()
+    assert all(vars(model)[name] is value for name, value in before.items())
+    model.predict(x[2:4])
+    assert all(vars(model)[name] is value for name, value in before.items())
+
+
+def test_importing_the_package_imports_no_framework(tmp_path):
+    """checks-a run-2 C medimage_adapter: importing the package imports no reader or framework (each is imported
+    only by the adapter that uses it). A fresh interpreter over the installed package."""
+    from _adapter_support import child
+    code = ("import sys, mojolearn\n"
+            "print(sorted(m for m in ('nibabel', 'pydicom', 'SimpleITK', 'torch', 'pandas', 'scipy', 'sklearn',"
+            " 'anndata', 'mudata', 'pyarrow') if m in sys.modules))\n")
+    done = child(code, tmp_path)
+    assert done.returncode == 0, done.stderr[-2000:]
+    assert done.stdout.strip().splitlines()[-1] == "[]"
+
+
 # ---- module functions leave their inputs (astro, image, linalg, metrics)
 
 
