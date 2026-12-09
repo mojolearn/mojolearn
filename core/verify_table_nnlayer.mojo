@@ -12456,11 +12456,24 @@ def _lane_309() raises -> VerifyLane:
     call_3.keys.append(String("lr"))
     call_3.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.125, String("")))
     lane.calls.append(call_3^)
-    var call_4 = VerifyCall(String("forward"))
+    var call_4 = VerifyCall(String("loss_and_grads"))
+    call_4.keep_result = True
+    call_4.keys.append(String("seed"))
+    call_4.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(7), String("")))
     call_4.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(2), Int64(2)]), verify_hex_bytes(String("0000803e000000bf0000403f0000003e"))))
-    call_4.digest = True
+    call_4.arrays.append(VerifyArray(String("y"), 0, _shape([Int64(2)]), verify_hex_bytes(String("0000803e0000003f"))))
+    call_4.tamper = True
     lane.calls.append(call_4^)
-    lane.digest_call = 4
+    var call_5 = VerifyCall(String("apply_gradients"))
+    call_5.arrays.append(VerifyArray(String("grads"), -8, List[Int64](), verify_hex_bytes(String(""))))
+    call_5.array_ref_calls.append(4)
+    call_5.array_ref_fields.append(String("grads"))
+    lane.calls.append(call_5^)
+    var call_6 = VerifyCall(String("forward"))
+    call_6.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(2), Int64(2)]), verify_hex_bytes(String("0000803e000000bf0000403f0000003e"))))
+    call_6.digest = True
+    lane.calls.append(call_6^)
+    lane.digest_call = 6
     return lane^
 
 

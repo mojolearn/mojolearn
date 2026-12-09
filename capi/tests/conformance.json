@@ -214474,6 +214474,55 @@
             ]
           },
           {
+            "method": "loss_and_grads",
+            "tamper": true,
+            "as": "$lg",
+            "arrays": [
+              {
+                "key": "X",
+                "dtype": "F32",
+                "shape": [
+                  2,
+                  2
+                ],
+                "data": [
+                  0.25,
+                  -0.5,
+                  0.75,
+                  0.125
+                ]
+              },
+              {
+                "key": "y",
+                "dtype": "F32",
+                "shape": [
+                  2
+                ],
+                "data": [
+                  0.25,
+                  0.5
+                ]
+              }
+            ],
+            "values": [
+              {
+                "key": "seed",
+                "kind": "int",
+                "integer": 7
+              }
+            ]
+          },
+          {
+            "method": "apply_gradients",
+            "arrays": [
+              {
+                "key": "grads",
+                "ref": "$lg",
+                "field": "grads"
+              }
+            ]
+          },
+          {
             "method": "forward",
             "arrays": [
               {
