@@ -23,6 +23,9 @@ tools/ops/capi_units.json. The single-unit build (tools/ops/capi_build.sh withou
                                              (each unit's measured peak and seconds) and checks the exports: the
                                              front exports every function of capi/mojolearn_core.h, each unit
                                              exports mjunit_<unit>_v1 and no mojolearn_* symbol, nothing links Python.
+                                             An identical build also runs the stage OWNED HOST MATH on every library
+                                             in its worker (tools/ops/host_math.py; libMojolearnMath built once into
+                                             the out directory)
                                              --slot runs each compile through tools/compile_slot.sh (the laptop)
     capi_split.py keys --target T --mode M --json PATH
                                              the core verify's reuse key per unit (lane verify-parts: the unit's
@@ -66,6 +69,7 @@ import isa_baseline_linux  # noqa: E402  (Linux x86-64 host code at x86-64-v3, p
 import isa_baseline_macos  # noqa: E402  (Apple silicon host code at the M1 baseline, per library)
 import air_contract  # noqa: E402  (identical Metal AIR: fast math off, no approximate intrinsic, per library)
 import cubin_contract  # noqa: E402  (identical native NVIDIA: the pinned-ptxas fatbin over the PTX, per library)
+import host_math  # noqa: E402  (identical host code: libm imports renamed to the owned host math, then audited)
 
 UNITS_JSON = REPO / "tools" / "ops" / "capi_units.json"
 ROOT_MODULE = "capi/mojolearn_core_capi.mojo"
@@ -588,6 +592,26 @@ def build(m, args):
             except (RuntimeError, OSError, subprocess.SubprocessError) as exc:
                 print("capi_split: REFUSING: the pinned CUDA tools are not available: %s" % exc)
                 return 2
+        hm_py = None
+        if host_math.staged(args.target, args.mode):
+            # STAGE "OWNED HOST MATH" (switch MOJOLEARN_HOST_MATH_OWNED, default on; tools/ops/host_math.py): the Python
+            # with LIEF found once, before any compile (refused in words without it), and libMojolearnMath built ONCE
+            # into the out directory, beside the front and every unit (one small C compile: serial by nature)
+            if host_math.owned_enabled():
+                hm_py = host_math.lief_python()
+                if not hm_py:
+                    print("capi_split: REFUSING: no Python with LIEF for the OWNED HOST MATH stage (pixi install --locked "
+                          "-e pkg; or MOJOLEARN_HOST_MATH_PYTHON; tools/ops/host_math.py)")
+                    return 2
+                try:
+                    receipt = host_math.build_helper(out_dir)
+                except (OSError, subprocess.SubprocessError) as exc:
+                    print("capi_split: REFUSING: libMojolearnMath did not build (tools/ops/host_math.py helper): %s" % exc)
+                    return 2
+                with open(out_dir / "logs" / "libMojolearnMath.json", "w") as rec:
+                    rec.write(json.dumps(receipt, sort_keys=True) + "\n")
+            else:
+                hm_py = sys.executable  # the switch off: the audit alone, which needs no LIEF
         lock = threading.Condition()
         running = {"n": 0, "gib": 0.0}
 
@@ -679,6 +703,21 @@ def build(m, args):
                 for e in errors:
                     print("capi_split: REFUSING: " + e, flush=True)
                 if errors:
+                    rc = 5
+                    results[name] = (out, rc, secs, peak)
+            if rc == 0 and hm_py:
+                # STAGE "OWNED HOST MATH" (capi_build.sh runs the same on the single library), LAST of this library's
+                # gates (LIEF may move its dynamic tables; every byte-level pass above has run) and before units.json
+                # hashes it: its libm imports renamed to libMojolearnMath's (a direct call, no wrapper), then audited;
+                # a C99 math import or a libm dependency left refuses the library, every (library: symbol) pair named
+                with open(out_dir / "logs" / (name + ".hostmath.json"), "w") as rec:
+                    hm = subprocess.run([hm_py, str(REPO / "tools" / "ops" / "host_math.py"), "pin", str(out)],
+                                        stdout=rec, stderr=subprocess.PIPE, text=True)
+                for line in hm.stderr.splitlines():
+                    print("capi_split: " + line, flush=True)
+                if hm.returncode != 0:
+                    print("capi_split: REFUSING: %s: identical host code imports the platform's math (stage OWNED HOST "
+                          "MATH; %s)" % (out.name, out_dir / "logs" / (name + ".hostmath.json")), flush=True)
                     rc = 5
                     results[name] = (out, rc, secs, peak)
             print("capi_split: %-14s rc=%d %5ds peak=%s GiB (est %.1f)" % (name, rc, secs,
