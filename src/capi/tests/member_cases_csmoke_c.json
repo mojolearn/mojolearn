@@ -1467,6 +1467,116 @@
         "refusal": {"text": "ValueError: Harmony: reference_values matches no batch label"}}
      ]},
 
+    {"name": "p3xnb_label_propagation_poly",
+     "fixture": "capi/tests/smoke_p3xnb.h:170-183 xnb_label_propagation: LabelPropagation(kernel='poly') fit on the conformance X with the semi-supervised labels (rows 0, 1: 3; rows 6, 7: 7; the rest -1; float64) refused at fit",
+     "estimator": "LabelPropagation",
+     "construct": [{"param": "kernel", "kind": "str", "value": "poly"}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                    {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [3, 3, -1, -1, -1, -1, 7, 7, -1, -1, -1, -1]}],
+        "refusal": {"text": "NotImplementedError: LabelPropagation: kernel='poly' is not implemented ('rbf' or 'knn')"}}
+     ]},
+
+    {"name": "p3xnb_label_spreading_alpha",
+     "fixture": "capi/tests/smoke_p3xnb.h:192-204 xnb_label_spreading: LabelSpreading(alpha=1.5) refused at fit, first (xneighbors_public_door.mojo `_lp_public_fit`)",
+     "estimator": "LabelSpreading",
+     "construct": [{"param": "alpha", "kind": "float", "value": 1.5}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                    {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [3, 3, -1, -1, -1, -1, 7, 7, -1, -1, -1, -1]}],
+        "refusal": {"text": "alpha must be in (0, 1)"}}
+     ]},
+
+    {"name": "p3xnb_lof_novelty",
+     "fixture": "capi/tests/smoke_p3xnb.h:226-237 xnb_lof: LocalOutlierFactor(n_neighbors=4, novelty=True): fit_predict does not exist; after fit, predict gives +1 / -1. (decision_function = score_samples - offset_ stays C: arithmetic between outputs.)",
+     "estimator": "LocalOutlierFactor",
+     "construct": [{"param": "n_neighbors", "kind": "int", "value": 4}, {"param": "novelty", "kind": "bool", "value": true}],
+     "calls": [
+       {"method": "fit_predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"text": "AttributeError: This 'LocalOutlierFactor' has no attribute 'fit_predict'"}},
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"in_set": [1, -1]}]}
+     ]},
+
+    {"name": "p3xnb_lof_outlier_detection",
+     "fixture": "capi/tests/smoke_p3xnb.h:250-275 xnb_lof: LocalOutlierFactor(n_neighbors=4, novelty=False): fit_predict gives +1 / -1; predict, decision_function and score_samples do not exist. (At least one inlier stays C: a count over the output.)",
+     "estimator": "LocalOutlierFactor",
+     "construct": [{"param": "n_neighbors", "kind": "int", "value": 4}, {"param": "novelty", "kind": "bool", "value": false}],
+     "calls": [
+       {"method": "fit_predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"in_set": [1, -1]}]},
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"text": "AttributeError: This 'LocalOutlierFactor' has no attribute 'predict'"}},
+       {"method": "decision_function", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"text": "AttributeError: This 'LocalOutlierFactor' has no attribute 'decision_function'"}},
+       {"method": "score_samples", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"text": "AttributeError: This 'LocalOutlierFactor' has no attribute 'score_samples'"}}
+     ]},
+
+    {"name": "p3xnb_svgp",
+     "fixture": "capi/tests/smoke_p3xnb.h:290-323 xnb_svgp (_neighbors_svgp.py:138-152): SVGP(inducing_points=rows 0, 5, 7 of the conformance X, noise_variance=0.5) fit on X, y 0 .. 11: Z_ the given 3 x 3 as float32; predict finite; predict_f's and predict_y's means are predict's, bit for bit; predict_f's variance finite and >= 0. (predict_y's variance = predict_f's + 0.5 and the digests of two fits stay C.)",
+     "estimator": "SVGP",
+     "construct": [{"param": "inducing_points", "kind": "array", "cols": 3, "value": [[-0.25, 0.0, 0.25], [0.25, -0.25, 0.0], [10.0, 10.25, 9.75]]},
+                   {"param": "noise_variance", "kind": "float", "value": 0.5}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                    {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}]},
+       {"attribute": "Z_", "expect": [{"shape": [3, 3], "values": [-0.25, 0.0, 0.25, 0.25, -0.25, 0.0, 10.0, 10.25, 9.75]}]},
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}], "as": "$mean",
+        "expect": [{"finite": true}]},
+       {"method": "predict_f", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"of": "mean", "same_as": "$mean"}, {"of": "var", "finite": true, "range": [0, "inf"]}]},
+       {"method": "predict_y", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"of": "mean", "same_as": "$mean"}]}
+     ]},
+
+    {"name": "p3xnb_svgp_inducing_width",
+     "fixture": "capi/tests/smoke_p3xnb.h:331-341 xnb_svgp: SVGP(inducing_points=[[0, 0], [10, 10]]) fit on the conformance X, y 0 .. 11, refused (core/xneighbors_member.mojo `_sv_fit`)",
+     "estimator": "SVGP",
+     "construct": [{"param": "inducing_points", "kind": "array", "cols": 2, "value": [[0.0, 0.0], [10.0, 10.0]]}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                    {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}],
+        "refusal": {"text": "ValueError: inducing_points has 2 features, but X has 3 features"}}
+     ]},
+
+    {"name": "p3xnb_svgp_inducing_empty",
+     "fixture": "capi/tests/smoke_p3xnb.h:342-355 xnb_svgp: SVGP(inducing_points of 0 x 3) refused at fit (admitted_family_door.mojo:134-142 `admit_family_refuse_empty`)",
+     "estimator": "SVGP",
+     "construct": [{"param": "inducing_points", "kind": "array", "cols": 3, "value": []}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                    {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}],
+        "refusal": {"text": "mojolearn: inducing_points is empty, shape (0, 3): Found array with 0 sample(s) (shape=(0, 3)) while a minimum of 1 is required."}}
+     ]},
+
+    {"name": "p3xnb_svgp_lengthscale",
+     "fixture": "capi/tests/smoke_p3xnb.h:356-383 xnb_svgp: gamma = 1 / (2 lengthscale^2) (neighbors_graph_native_door.mojo `_svgp_gamma`): SVGP(lengthscale=0.8) and SVGP(lengthscale=-0.8) predict the same bytes; SVGP(lengthscale=0) refused at fit in the division's words",
+     "estimator": "SVGP",
+     "construct": [{"param": "lengthscale", "kind": "float", "value": 0.8}],
+     "calls": [
+       {"make": {"estimator": "SVGP", "construct": [{"param": "lengthscale", "kind": "float", "value": -0.8}]}, "as": "$minus"},
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                    {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}]},
+       {"method": "fit", "on": "$minus", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                                    {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}]},
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}], "as": "$plus"},
+       {"method": "predict", "on": "$minus", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"same_as": "$plus"}]},
+       {"make": {"estimator": "SVGP", "construct": [{"param": "lengthscale", "kind": "float", "value": 0.0}]}, "as": "$zero"},
+       {"method": "fit", "on": "$zero", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                                   {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}],
+        "refusal": {"text": "ZeroDivisionError: float division by zero"}}
+     ]},
+
+    {"name": "p3xnb_logistic_cv_before_fit",
+     "fixture": "capi/tests/smoke_p3xnb.h:391-396 xnb_logistic_cv: LogisticRegressionCV() unfitted has no Cs_ (scikit-learn's absent attribute). (Cs_ after a fit, ten values from 1e-4 to 1e4 checked at both ends, stays C: two elements of an output.)",
+     "estimator": "LogisticRegressionCV",
+     "calls": [
+       {"attribute": "Cs_", "refusal": {"text": "AttributeError: 'LogisticRegressionCV' object has no attribute 'Cs_'"}}
+     ]},
+
     {"name": "p3nngraph2_moe_case_to_device_cpu",
      "fixture": "capi/tests/smoke_p3nngraph2.h:301-310 ng2_moe_case: MoEBlock(3, 4, 4, 2) forward(conformance X), then to_device(X, session=Session(record=False)) is refused on the CPU library (contains); on a GPU column it answers a tensor (the device steps stay in C)",
      "estimator": "MoEBlock",

@@ -167,20 +167,7 @@ static void xnb_label_propagation(void) {
     int64_t integers[4] = {0, 6, 200, 0};
     const char *texts[4] = {"knn", NULL, NULL, NULL};
     xnb_semi_case("LabelPropagation", 4, keys, kinds, numbers, integers, texts);
-    /* kernel='poly': NotImplementedError in the door's words, at fit (the kernel's stage) */
-    const char *pk[1] = {"kernel"};
-    int64_t pkind[1] = {MOJOLEARN_VALUE_TEXT}, pint[1] = {0};
-    double pnum[1] = {0};
-    const char *ptext[1] = {"poly"};
-    int64_t family = -1, state = 0;
-    double y[XNB_N];
-    xnb_semi_labels(y);
-    OK(mojolearn_estimator_new_named("LabelPropagation", 1, pk, pkind, pnum, pint, ptext, NULL, &family, &state));
-    if (state != 0) {
-        REFUSED(xnb_fit_labels(family, state, y), "kernel='poly'");
-        EXPECT_TEXT("NotImplementedError: LabelPropagation: kernel='poly' is not implemented ('rbf' or 'knn')");
-        OK(mojolearn_member_free(family, state));
-    }
+    /* (kernel='poly' refused at fit: member case csmoke_c.p3xnb_label_propagation_poly) */
 }
 
 static void xnb_label_spreading(void) {
@@ -189,19 +176,7 @@ static void xnb_label_spreading(void) {
     double numbers[3] = {0.5, 0.3, 50};
     int64_t integers[3] = {0, 0, 50};
     xnb_semi_case("LabelSpreading", 3, keys, kinds, numbers, integers, NULL);
-    /* alpha=1.5: refused at fit, first (bindings/xneighbors_public_door.mojo `_lp_public_fit`) */
-    const char *ak[1] = {"alpha"};
-    int64_t akind[1] = {MOJOLEARN_VALUE_FLOAT}, aint[1] = {0};
-    double anum[1] = {1.5};
-    int64_t family = -1, state = 0;
-    double y[XNB_N];
-    xnb_semi_labels(y);
-    OK(mojolearn_estimator_new_named("LabelSpreading", 1, ak, akind, anum, aint, NULL, NULL, &family, &state));
-    if (state != 0) {
-        REFUSED(xnb_fit_labels(family, state, y), "alpha=1.5");
-        EXPECT_TEXT("alpha must be in (0, 1)");
-        OK(mojolearn_member_free(family, state));
-    }
+    /* (alpha=1.5 refused at fit: member case csmoke_c.p3xnb_label_spreading_alpha) */
 }
 
 static int64_t xnb_x_fit(int64_t family, int64_t state, const float *y, int64_t fit_output, void *dst,
@@ -227,14 +202,8 @@ static void xnb_lof(void) {
     OK(mojolearn_estimator_new_named("LocalOutlierFactor", 2, keys, kinds, numbers, integers, NULL, NULL, &family,
                                      &state));
     if (state != 0) {
-        int64_t labels[XNB_N];
-        REFUSED(xnb_x_fit(family, state, NULL, MOJOLEARN_OP_PREDICT, labels, MOJOLEARN_DTYPE_I64),
-                "fit_predict with novelty=True");
-        EXPECT_TEXT("AttributeError: This 'LocalOutlierFactor' has no attribute 'fit_predict'");
+        /* (fit_predict refused and predict in {1, -1}: member cases csmoke_c.p3xnb_lof_*) */
         OK(xnb_x_fit(family, state, NULL, 0, NULL, 0));
-        OK(xnb_query(family, state, MOJOLEARN_OP_PREDICT, labels, MOJOLEARN_DTYPE_I64));
-        for (int i = 0; i < XNB_N; i++)
-            CHECK(labels[i] == 1 || labels[i] == -1, "LocalOutlierFactor.predict[%d] = %lld", i, (long long)labels[i]);
         float decision[XNB_N], samples[XNB_N];
         double offset = NAN;
         int64_t r = -1, c = -1, t = -1;
@@ -254,23 +223,12 @@ static void xnb_lof(void) {
                                      &state));
     if (state != 0) {
         int64_t labels[XNB_N];
-        float values[XNB_N];
         OK(xnb_x_fit(family, state, NULL, MOJOLEARN_OP_PREDICT, labels, MOJOLEARN_DTYPE_I64));
         int inliers = 0;
-        for (int i = 0; i < XNB_N; i++) {
-            CHECK(labels[i] == 1 || labels[i] == -1, "LocalOutlierFactor.fit_predict[%d] = %lld", i,
-                  (long long)labels[i]);
-            inliers += labels[i] == 1;
-        }
+        for (int i = 0; i < XNB_N; i++) inliers += labels[i] == 1;
         CHECK(inliers > 0, "LocalOutlierFactor.fit_predict: no inlier");
-        REFUSED(xnb_query(family, state, MOJOLEARN_OP_PREDICT, labels, MOJOLEARN_DTYPE_I64), "predict, novelty=False");
-        EXPECT_TEXT("AttributeError: This 'LocalOutlierFactor' has no attribute 'predict'");
-        REFUSED(xnb_query(family, state, MOJOLEARN_OP_DECISION, values, MOJOLEARN_DTYPE_F32),
-                "decision_function, novelty=False");
-        EXPECT_TEXT("AttributeError: This 'LocalOutlierFactor' has no attribute 'decision_function'");
-        REFUSED(xnb_query(family, state, MOJOLEARN_OP_SCORE_SAMPLES, values, MOJOLEARN_DTYPE_F32),
-                "score_samples, novelty=False");
-        EXPECT_TEXT("AttributeError: This 'LocalOutlierFactor' has no attribute 'score_samples'");
+        /* (fit_predict in {1, -1} and predict / decision_function / score_samples refused: member case
+           csmoke_c.p3xnb_lof_outlier_detection) */
         OK(mojolearn_member_free(family, state));
     }
 }
@@ -302,25 +260,15 @@ static void xnb_svgp(void) {
     OK(mojolearn_estimator_new_named("SVGP", 2, keys, kinds, numbers, integers, NULL, tuples, &family, &state));
     if (state == 0) return;
     OK(xnb_x_fit(family, state, MOJOLEARN_CONFORMANCE_Y, 0, NULL, 0));
-    /* Z_ is the given array (as float32) */
-    float zs[9];
-    int64_t r = -1, c = -1, t = -1;
-    OK(xnb_attr("SVGP", state, "Z_", zs, (int64_t)sizeof zs, &r, &c, &t));
-    CHECK(r == 3 && c == XNB_D, "SVGP.Z_ is %lld x %lld (the given 3 x 3)", (long long)r, (long long)c);
-    for (int k = 0; k < 9; k++) CHECK(zs[k] == (float)z[k], "SVGP.Z_[%d] = %g, given %g", k, (double)zs[k], z[k]);
-    /* predict; predict_f's mean is predict's; predict_y's variance is predict_f's plus noise_variance */
-    float mean[XNB_N], fmean[XNB_N], fvar[XNB_N], ymean[XNB_N], yvar[XNB_N];
-    OK(xnb_query(family, state, MOJOLEARN_OP_PREDICT, mean, MOJOLEARN_DTYPE_F32));
+    /* (Z_ the given array, predict finite, the means of predict_f / predict_y and predict_f's variance: member case
+       csmoke_c.p3xnb_svgp; here predict_y's variance is predict_f's plus noise_variance, arithmetic between outputs) */
+    float fmean[XNB_N], fvar[XNB_N], ymean[XNB_N], yvar[XNB_N];
     OK(xnb_svgp_two(family, state, 104, fmean, fvar));
     OK(xnb_svgp_two(family, state, 105, ymean, yvar));
-    for (int i = 0; i < XNB_N; i++) {
-        CHECK(isfinite(mean[i]) && fmean[i] == mean[i] && ymean[i] == mean[i],
-              "SVGP row %d: predict %g, predict_f mean %g, predict_y mean %g", i, (double)mean[i], (double)fmean[i],
-              (double)ymean[i]);
-        CHECK(isfinite(fvar[i]) && fvar[i] >= 0.0f && fabsf(yvar[i] - (fvar[i] + 0.5f)) <= 1e-5f * (1.0f + yvar[i]),
+    for (int i = 0; i < XNB_N; i++)
+        CHECK(fabsf(yvar[i] - (fvar[i] + 0.5f)) <= 1e-5f * (1.0f + yvar[i]),
               "SVGP row %d: predict_f variance %g, predict_y variance %g (noise_variance 0.5)", i, (double)fvar[i],
               (double)yvar[i]);
-    }
     OK(mojolearn_estimator_new_named("SVGP", 2, keys, kinds, numbers, integers, NULL, tuples, &f2, &s2));
     if (s2 != 0) {
         OK(xnb_x_fit(f2, s2, MOJOLEARN_CONFORMANCE_Y, 0, NULL, 0));
@@ -328,59 +276,8 @@ static void xnb_svgp(void) {
         OK(mojolearn_member_free(f2, s2));
     }
     OK(mojolearn_member_free(family, state));
-    /* an inducing array of 2 columns against X's 3: the member's refusal at fit, the door's words */
-    double narrow[4] = {0.0, 0.0, 10.0, 10.0};
-    const double *ntuples[1] = {narrow};
-    int64_t nkinds[1] = {MOJOLEARN_VALUE_ARRAY}, nint[1] = {4};
-    double nnum[1] = {2};
-    OK(mojolearn_estimator_new_named("SVGP", 1, keys, nkinds, nnum, nint, NULL, ntuples, &family, &state));
-    if (state != 0) {
-        REFUSED(xnb_x_fit(family, state, MOJOLEARN_CONFORMANCE_Y, 0, NULL, 0), "inducing_points of 2 columns");
-        EXPECT_TEXT("ValueError: inducing_points has 2 features, but X has 3 features");
-        OK(mojolearn_member_free(family, state));
-    }
-    /* an EMPTY inducing array of 3 columns (lane AUDIT-P3-M-XNB): Python's admission refuses it at fit
-     * (bindings/admitted_family_door.mojo:134-142 `admit_family_refuse_empty`); the C path had lent nothing and fitted
-     * rows picked from X */
-    double unused[1] = {0.0};
-    const double *etuples[1] = {unused};
-    int64_t eint[1] = {0};
-    double enumb[1] = {3};
-    OK(mojolearn_estimator_new_named("SVGP", 1, keys, nkinds, enumb, eint, NULL, etuples, &family, &state));
-    if (state != 0) {
-        REFUSED(xnb_x_fit(family, state, MOJOLEARN_CONFORMANCE_Y, 0, NULL, 0), "an empty inducing_points");
-        EXPECT_TEXT("mojolearn: inducing_points is empty, shape (0, 3): Found array with 0 sample(s) (shape=(0, 3)) "
-                    "while a minimum of 1 is required.");
-        OK(mojolearn_member_free(family, state));
-    }
-    /* lengthscale is read as the door reads it, gamma = 1 / (2 lengthscale^2) (bindings/neighbors_graph_native_door.mojo
-     * `_svgp_gamma`; lane AUDIT-P3-M-XNB: the C path had run gamma = lengthscale): lengthscale 0.8 and -0.8 give one
-     * gamma, so their predictions are the same bytes; lengthscale 0 is refused at fit in the division's words */
-    const char *lk[1] = {"lengthscale"};
-    int64_t lkind[1] = {MOJOLEARN_VALUE_FLOAT}, lint[1] = {0};
-    double lnum[1] = {0.8};
-    float plus[XNB_N], minus[XNB_N];
-    int64_t fp = -1, sp = 0, fm = -1, sm = 0;
-    OK(mojolearn_estimator_new_named("SVGP", 1, lk, lkind, lnum, lint, NULL, NULL, &fp, &sp));
-    lnum[0] = -0.8;
-    OK(mojolearn_estimator_new_named("SVGP", 1, lk, lkind, lnum, lint, NULL, NULL, &fm, &sm));
-    if (sp != 0 && sm != 0) {
-        OK(xnb_x_fit(fp, sp, MOJOLEARN_CONFORMANCE_Y, 0, NULL, 0));
-        OK(xnb_x_fit(fm, sm, MOJOLEARN_CONFORMANCE_Y, 0, NULL, 0));
-        OK(xnb_query(fp, sp, MOJOLEARN_OP_PREDICT, plus, MOJOLEARN_DTYPE_F32));
-        OK(xnb_query(fm, sm, MOJOLEARN_OP_PREDICT, minus, MOJOLEARN_DTYPE_F32));
-        CHECK(memcmp(plus, minus, sizeof plus) == 0,
-              "SVGP: lengthscale 0.8 and -0.8 predict differently (gamma is not 1 / (2 lengthscale^2))");
-    }
-    if (sp != 0) OK(mojolearn_member_free(fp, sp));
-    if (sm != 0) OK(mojolearn_member_free(fm, sm));
-    lnum[0] = 0.0;
-    OK(mojolearn_estimator_new_named("SVGP", 1, lk, lkind, lnum, lint, NULL, NULL, &family, &state));
-    if (state != 0) {
-        REFUSED(xnb_x_fit(family, state, MOJOLEARN_CONFORMANCE_Y, 0, NULL, 0), "lengthscale=0");
-        EXPECT_TEXT("ZeroDivisionError: float division by zero");
-        OK(mojolearn_member_free(family, state));
-    }
+    /* (inducing arrays of 2 columns and of 0 rows refused, lengthscale +-0.8 the same predictions and 0 refused:
+       member cases csmoke_c.p3xnb_svgp_*) */
 }
 
 static void xnb_logistic_cv(void) {
@@ -392,8 +289,7 @@ static void xnb_logistic_cv(void) {
     double cs[10];
     OK(mojolearn_estimator_new_named("LogisticRegressionCV", 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state));
     if (state == 0) return;
-    REFUSED(xnb_attr("LogisticRegressionCV", state, "Cs_", cs, (int64_t)sizeof cs, &r, &c, &t), "Cs_ before fit");
-    EXPECT_TEXT("AttributeError: 'LogisticRegressionCV' object has no attribute 'Cs_'");
+    /* (no Cs_ before fit: member case csmoke_c.p3xnb_logistic_cv_before_fit) */
     OK(mojolearn_member_fit(family, state, MOJOLEARN_CONFORMANCE_X, MOJOLEARN_CONFORMANCE_ROWS,
                             MOJOLEARN_CONFORMANCE_COLS, MOJOLEARN_DTYPE_F32, MOJOLEARN_CONFORMANCE_Y_CODES, MOJOLEARN_CONFORMANCE_ROWS, 1,
                             MOJOLEARN_DTYPE_I32, NULL, 0, MOJOLEARN_DTYPE_F32, 2, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL,
