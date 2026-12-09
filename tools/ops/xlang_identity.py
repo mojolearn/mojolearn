@@ -285,7 +285,7 @@ def prep_mojo(r, log):
     exe = r.bins / "xlang_mojo"
     jobs = os.environ.get("MOJOLEARN_COMPILE_JOBS", "1")
     rc = run_cmd(mojo + ["build", "-j", jobs] + column_flags(r, log) +
-                 ["-I", ".", "-I", "tests/xlang_identity/mojo", "-o", exe, "tests/xlang_identity/mojo/run_cases.mojo"],
+                 ["-I", "src", "-I", ".", "-I", "tests/xlang_identity/mojo", "-o", exe, "tests/xlang_identity/mojo/run_cases.mojo"],
                  log, r.env)
     build_or_fail(rc, "Mojo build", log)
     # no library: the core is compiled into the runner with the column's flags; the record is the program's own bytes

@@ -375,7 +375,7 @@ def mojo_text(spec, estimators):
     arrays = spec["arrays"]
     used = sorted({c["estimator"] for c in spec["cases"]})
     L = ["# SPDX-License-Identifier: Apache-2.0", "# %s" % HEADER,
-         "# Imported by tests/xlang_identity/mojo/run_cases.mojo (built with -I . -I tests/xlang_identity/mojo).", "",
+         "# Imported by tests/xlang_identity/mojo/run_cases.mojo (built with -I src -I . -I tests/xlang_identity/mojo).", "",
          "from mojo_api.member import Value",
          "from mojo_api.estimators_generated import %s" % ", ".join(used),
          "from xl_io import read_f32, read_i32, put", "",
