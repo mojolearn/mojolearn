@@ -109,10 +109,10 @@ comptime DECOMP_FN_PAIR_RESIDENT = 2
 #: lstsq's default cutoff: float32 epsilon times max(M, N) (bindings/linalg_decomp_native_pack.mojo:343
 #: LINALG_F32_EPS; the Python pass imports this one and deletes that copy)
 comptime DECOMP_FN_F32_EPS = 1.1920928955078125e-07
-#: johnson_lindenstrauss_min_dim's refusals (bindings/jl_scalar_pyapi_unpack.mojo:26-27; ValueErrors; the Python pass
-#: imports these and deletes those copies)
-comptime DECOMP_FN_JL_POSITIVE = "The JL bound is defined for n_samples greater than zero"
-comptime DECOMP_FN_JL_EPSILON = "The JL bound is defined for eps in ]0, 1["
+#: johnson_lindenstrauss_min_dim's refusals (bindings/jl_scalar_pyapi_unpack.mojo:26-27): ValueErrors, so the text
+#: carries its class word (lane gaps-core: without it every adapter raised its generic error, not ValueError)
+comptime DECOMP_FN_JL_POSITIVE = "ValueError: The JL bound is defined for n_samples greater than zero"
+comptime DECOMP_FN_JL_EPSILON = "ValueError: The JL bound is defined for eps in ]0, 1["
 
 # the request's slots (module note)
 comptime _A_IN0 = 0
