@@ -132714,13 +132714,13 @@
             "method": "loss",
             "arrays": [
               {
-                "name": "ids",
+                "key": "X",
                 "dtype": "I32",
                 "shape": [
                   1,
                   5
                 ],
-                "values": [
+                "data": [
                   1,
                   2,
                   3,
@@ -177113,73 +177113,77 @@
             "as": "$b"
           },
           {
-            "method": "full",
-            "values": [
+            "method": "state",
+            "arrays": [
               {
-                "key": "shape",
-                "kind": "numbers",
-                "tuple": [
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
                   4
+                ],
+                "data": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0
                 ]
-              },
-              {
-                "key": "value",
-                "kind": "float",
-                "number": 0.0
               }
             ],
             "as": "$rm"
           },
           {
-            "method": "full",
-            "values": [
+            "method": "state",
+            "arrays": [
               {
-                "key": "shape",
-                "kind": "numbers",
-                "tuple": [
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
                   4
+                ],
+                "data": [
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0
                 ]
-              },
-              {
-                "key": "value",
-                "kind": "float",
-                "number": 1.0
               }
             ],
             "as": "$rv"
           },
           {
-            "method": "full",
-            "values": [
+            "method": "state",
+            "arrays": [
               {
-                "key": "shape",
-                "kind": "numbers",
-                "tuple": [
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
                   4
+                ],
+                "data": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0
                 ]
-              },
-              {
-                "key": "value",
-                "kind": "float",
-                "number": 0.0
               }
             ],
             "as": "$im"
           },
           {
-            "method": "full",
-            "values": [
+            "method": "state",
+            "arrays": [
               {
-                "key": "shape",
-                "kind": "numbers",
-                "tuple": [
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
                   4
+                ],
+                "data": [
+                  1.0,
+                  1.0,
+                  1.0,
+                  1.0
                 ]
-              },
-              {
-                "key": "value",
-                "kind": "float",
-                "number": 1.0
               }
             ],
             "as": "$iv"

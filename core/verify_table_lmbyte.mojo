@@ -812,7 +812,7 @@ def _lane_18() raises -> VerifyLane:
     var call_0 = VerifyCall(String("loss"))
     call_0.keys.append(String("threaded"))
     call_0.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
-    call_0.arrays.append(VerifyArray(String("ids"), 2, _shape([Int64(1), Int64(5)]), verify_hex_bytes(String("0100000002000000030000000400000005000000"))))
+    call_0.arrays.append(VerifyArray(String("X"), 2, _shape([Int64(1), Int64(5)]), verify_hex_bytes(String("0100000002000000030000000400000005000000"))))
     call_0.digest = True
     lane.calls.append(call_0^)
     lane.digest_call = 0
