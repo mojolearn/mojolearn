@@ -79161,11 +79161,13 @@
         "construct": [
           {
             "param": "input_shape",
-            "kind": "numbers",
-            "value": [
-              3,
-              1
-            ]
+            "kind": "integers",
+            "value": {
+              "integers": [
+                3,
+                1
+              ]
+            }
           }
         ],
         "refs": [],
@@ -79275,11 +79277,13 @@
         "construct": [
           {
             "param": "input_shape",
-            "kind": "numbers",
-            "value": [
-              3,
-              1
-            ]
+            "kind": "integers",
+            "value": {
+              "integers": [
+                3,
+                1
+              ]
+            }
           }
         ],
         "refs": [],
@@ -79389,11 +79393,13 @@
         "construct": [
           {
             "param": "input_shape",
-            "kind": "numbers",
-            "value": [
-              3,
-              1
-            ]
+            "kind": "integers",
+            "value": {
+              "integers": [
+                3,
+                1
+              ]
+            }
           }
         ],
         "refs": [],
@@ -79508,11 +79514,13 @@
         "construct": [
           {
             "param": "input_shape",
-            "kind": "numbers",
-            "value": [
-              3,
-              1
-            ]
+            "kind": "integers",
+            "value": {
+              "integers": [
+                3,
+                1
+              ]
+            }
           }
         ],
         "refs": [],
@@ -79627,11 +79635,13 @@
         "construct": [
           {
             "param": "input_shape",
-            "kind": "numbers",
-            "value": [
-              3,
-              1
-            ]
+            "kind": "integers",
+            "value": {
+              "integers": [
+                3,
+                1
+              ]
+            }
           }
         ],
         "refs": [],
@@ -161610,7 +161620,20 @@
         "fit_form": "xy",
         "before_fit": false,
         "gpu_only": false,
-        "construct": [],
+        "construct": [
+          {
+            "param": "input_shape",
+            "kind": "integers",
+            "value": {
+              "integers": [
+                2,
+                2,
+                2,
+                2
+              ]
+            }
+          }
+        ],
         "refs": [],
         "makes": [
           {
@@ -161787,7 +161810,20 @@
         "fit_form": "xy",
         "before_fit": false,
         "gpu_only": false,
-        "construct": [],
+        "construct": [
+          {
+            "param": "input_shape",
+            "kind": "integers",
+            "value": {
+              "integers": [
+                1,
+                2,
+                2,
+                2
+              ]
+            }
+          }
+        ],
         "refs": [],
         "makes": [
           {
@@ -161971,7 +162007,20 @@
         "fit_form": "xy",
         "before_fit": false,
         "gpu_only": false,
-        "construct": [],
+        "construct": [
+          {
+            "param": "input_shape",
+            "kind": "integers",
+            "value": {
+              "integers": [
+                1,
+                4,
+                4,
+                4
+              ]
+            }
+          }
+        ],
         "refs": [],
         "makes": [
           {
@@ -164313,7 +164362,18 @@
         "fit_form": "xy",
         "before_fit": false,
         "gpu_only": false,
-        "construct": [],
+        "construct": [
+          {
+            "param": "input_shape",
+            "kind": "integers",
+            "value": {
+              "integers": [
+                6,
+                4
+              ]
+            }
+          }
+        ],
         "refs": [],
         "makes": [],
         "grid": [],
@@ -164478,7 +164538,18 @@
         "fit_form": "xy",
         "before_fit": false,
         "gpu_only": false,
-        "construct": [],
+        "construct": [
+          {
+            "param": "input_shape",
+            "kind": "integers",
+            "value": {
+              "integers": [
+                6,
+                4
+              ]
+            }
+          }
+        ],
         "refs": [],
         "makes": [],
         "grid": [],
@@ -168785,12 +168856,14 @@
           },
           {
             "param": "size",
-            "kind": "numbers",
-            "value": [
-              2,
-              4,
-              4
-            ]
+            "kind": "integers",
+            "value": {
+              "integers": [
+                2,
+                4,
+                4
+              ]
+            }
           },
           {
             "param": "depth",
@@ -169145,12 +169218,14 @@
           },
           {
             "param": "size",
-            "kind": "numbers",
-            "value": [
-              2,
-              4,
-              4
-            ]
+            "kind": "integers",
+            "value": {
+              "integers": [
+                2,
+                4,
+                4
+              ]
+            }
           },
           {
             "param": "depth",
@@ -170014,12 +170089,14 @@
           },
           {
             "param": "size",
-            "kind": "numbers",
-            "value": [
-              4,
-              4,
-              4
-            ]
+            "kind": "integers",
+            "value": {
+              "integers": [
+                4,
+                4,
+                4
+              ]
+            }
           },
           {
             "param": "depth",
