@@ -1717,16 +1717,14 @@ public:
     // MOJOLEARN_TREE_OTHER): what digest(value) takes inside a list / map (Python's bytes, a wider int, an object, any
     // other value, an array). Each is a one-node TREE, joined into a list / map as any nested value.
 
-    /// Bytes (Python's bytes), any byte allowed: a MOJOLEARN_TREE_BYTES node, its text the bytes as lower-case hex.
+    /// Bytes (Python's bytes), any byte allowed: a MOJOLEARN_TREE_BYTES node, its text the RAW bytes with word 2 = their
+    /// count + 1 (thin3-core: the core writes their hex; thin4-g1 deleted this runtime's hex writer).
     static Value byte_string(const std::string &raw) {
-        static const char digits[] = "0123456789abcdef";
-        std::string hex;
-        hex.reserve(2 * raw.size());
-        for (unsigned char ch : raw) {  // driver-loop: over the value's bytes (its leaf text, once)
-            hex += digits[ch >> 4];
-            hex += digits[ch & 15];
-        }
-        return leaf(MOJOLEARN_TREE_BYTES, 0, hex);
+        Value v;
+        v.kind_ = MOJOLEARN_VALUE_TREE;
+        v.has_text_ = true;
+        v.tree_node(MOJOLEARN_TREE_BYTES, static_cast<std::int64_t>(raw.size()) + 1, 0.0, raw);
+        return v;
     }
     /// An int of any size, as its decimal text (an optional '-'; Python's str(int)): a MOJOLEARN_TREE_BIGINT node.
     static Value big_integer(std::string digits) { return leaf(MOJOLEARN_TREE_BIGINT, 0, digits); }

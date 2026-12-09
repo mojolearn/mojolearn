@@ -804,12 +804,13 @@ void second_wave_forms() {
                                  Value::map({{"k", Value::array_item(Input(raw.data(), {2}))}})});
     CHECK(v.kind() == MOJOLEARN_VALUE_TREE && v.integer() == 10);
     CHECK((v.handles()[0] & 255) == MOJOLEARN_TREE_LIST && (v.handles()[0] >> 8) == 7);
-    CHECK(v.handles()[10] == MOJOLEARN_TREE_BYTES);
+    // thin4-g1: the BYTES leaf goes raw, word 2 = its count + 1 (the core writes the hex)
+    CHECK(v.handles()[10] == MOJOLEARN_TREE_BYTES && v.handles()[11] == 3);
     CHECK(v.handles()[18] == MOJOLEARN_TREE_ARRAY && v.handles()[19] == 0);
     CHECK(v.tree_items().size() == 1 && v.tree_items()[0].data() == static_cast<const void *>(raw.data()));
     // thin-g1 audit: the node texts PRE-ORDER, one per node (the header's TREE layout; Go's packer writes the same
     // texts for the same value since its order fix: go/mojolearn/runtime_test.go pins them too)
-    CHECK(v.text() == std::string("\0\0\0\0ab\0", 7) + std::string("0001\0", 5) + std::string("\0\0k\0\0", 5));
+    CHECK(v.text() == std::string("\0\0\0\0ab\0", 7) + std::string("\0\x01\0", 3) + std::string("\0\0k\0\0", 5));
     // thin2-g1: a TEXT leaf ("ab", the key "k") carries its byte length + 1 in word 2 (capi/mojolearn_core.h "A TEXT LEAF
     // WITH ITS LENGTH"); a text and a key holding NUL travel whole; a TEXT parameter holding NUL is still refused
     CHECK(v.handles()[8] == MOJOLEARN_VALUE_TEXT && v.handles()[9] == 3 && v.handles()[17] == 2);
