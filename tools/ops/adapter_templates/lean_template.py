@@ -657,17 +657,12 @@ def keyed_states_read(a, expr):
         lean_strings(a.get("item_types") or []), lean_string(a["keyed_states"]), expr)
 
 
-def python_container_read(a, expr):
-    """thin2-g3 (the public Lean API as at ff270fa293, kept until Andrew decides otherwise): an attribute whose container
-    only Python presents (plan `python_container`: labels_dict, ragged, records, named; a rows_tuple keeps the read) as
-    the flat Value.list of its items in their stated types (Runtime.contain, as ff270fa293 wrote it), or None. Six
-    reads today: LogisticRegressionCV.scores_, MCMC.last_state, {Byte,}LanguageModelConfig.parameter_shapes,
-    ParallelQueries / ReferenceShardedNeighbors.last_shards_."""
-    pc = a.get("python_container")
-    if not pc or pc["container"] == "rows_tuple":
-        return None
-    return "Runtime.contain %s %s %s (%s)" % (lean_string(pc["container"]), lean_strings(pc["item_types"]),
-                                             "true" if a.get("container_rows") else "false", expr)
+# (Deleted, lane thin5-g3: `python_container_read`, the flat Runtime.contain list thin2-g3 restored for the six
+# attributes whose container only Python presented. The core writes the records / named / ragged / rows_tuple
+# containers nested for every language (core/member_container_result.mojo `_python_forms`, plan CORE_CONTAINERS), so
+# MCMC.last_state, {Byte,}LanguageModelConfig.parameter_shapes and ParallelQueries / ReferenceShardedNeighbors
+# .last_shards_ are read as any container attribute; LogisticRegressionCV.scores_ (labels_dict, Python's own dict over
+# the labels) answers the core's plain read.)
 
 
 def method_doc(e, m):
@@ -1075,12 +1070,9 @@ def estimator_text(e, first_slot):
         # (lane adapters-thin, K4: a container attribute (plan "nested") is read as any attribute: the core presents it
         # as MOJOLEARN_PRESENT_RESULT and the C file's one nested reader answers it)
         read = "Runtime.attr m.model %s %d" % (lean_string(a["name"]), 1 if a.get("result") else 0)
-        kept = None if a.get("keyed_states") else python_container_read(a, "← %s" % read)
         if a.get("keyed_states"):
             out += ["def %s (m : %s) : IO Value := do" % (a["lean_name"], name),
                     "  return %s" % keyed_states_read(a, "← %s" % read)]
-        elif kept is not None:
-            out += ["def %s (m : %s) : IO Value := do" % (a["lean_name"], name), "  return %s" % kept]
         else:
             out.append("def %s (m : %s) : IO Value := %s" % (a["lean_name"], name, read))
         out.append("")
