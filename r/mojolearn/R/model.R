@@ -1024,7 +1024,9 @@ is_live <- function(model) {
   if (!is.character(name) || length(name) != 1L || is.na(name) || !nzchar(name)) return(.ml_estimators[[name]])
   s <- .ml_spec_cache[[name]]
   if (is.null(s)) {
-    s <- .ml_spec(name)
+    # (lane mrun-g2: was `.ml_spec(name)`, a call of itself: every first read of a name recursed until R's stack
+    # ran out; the generated list read once, as `.ml_fn_spec` reads `.ml_functions`)
+    s <- .ml_estimators[[name]]
     if (!is.null(s)) assign(name, s, envir = .ml_spec_cache)
   }
   s
