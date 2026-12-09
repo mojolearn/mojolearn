@@ -180,7 +180,8 @@ def test_array_lists_and_any_rank():
     assert "func MF(xs []Array, named []NamedArray, opts ...Option) (Outputs, error)" in text
     assert 'arrays_ = appendList(arrays_, "xs", xs, rankAsGiven)' in text
     assert 'arrays_ = appendNamed(arrays_, "named", named, rankAsGiven)' in text
-    assert 'lists: true' in text
+    # (thin-g1 audit: the runtime's `lists` flag is deleted; a list output is one nested Output)
+    assert 'lists: true' not in text
 
 
 def test_part_of_is_the_record_sent_as_its_parts():

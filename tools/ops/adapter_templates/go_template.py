@@ -1795,7 +1795,8 @@ def function_go(names, f):
         # kept containers (Output.Container), nested and sizes outputs (the core's: no dst; Items / Map), flags, handles,
         # states, presented once per call (runtime_forms.go applyForms)
         by_key += ", forms: " + forms
-    out = ["var %s = &function{path: %s%s%s}" % (var, go_str(f["path"]), ", lists: true" if lists else "", by_key), "",
+    # (thin-g1 audit: no `lists` word: a list output is one nested Output the core answers, read like any other)
+    out = ["var %s = &function{path: %s%s}" % (var, go_str(f["path"]), by_key), "",
            "// %s is %s: %s" % (go, f["path"], sentence(f["doc"]))]
     if docs:
         out.append("// Its arrays: %s." % "; ".join(docs))

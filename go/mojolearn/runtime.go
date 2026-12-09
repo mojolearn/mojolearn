@@ -4394,9 +4394,8 @@ type function struct {
 	kinds   []C.int64_t
 	scalars int
 
-	// lists: the function has an ARRAY LIST or per-item output (generated from the manifest): its RESULT's other
-	// fields are read too
-	lists bool
+	// (thin-g1 audit: the `lists` flag is deleted: a list or per-item output is ONE nested Output of its name, read
+	// with the other RESULT fields; nothing reads the RESULT's other fields after the outputs any more)
 	// byKey: the outputs that are one RESULT field per key (adapters4, genfix4 G4-1; generated from the manifest's
 	// "fields_by_key"): every RESULT field no output names goes into that output's Fields
 	byKey []string
