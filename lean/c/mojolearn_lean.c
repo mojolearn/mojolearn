@@ -1085,12 +1085,14 @@ static int ml_tree_text(ml_tree *t, const char *s, size_t len) {
     return 1;
 }
 
-/* one node: kind | (children << 8), its int64 word, its double, its text ("" for any other kind) */
+/* one node: kind | (children << 8), its int64 word, its double, its text ("" for any other kind). A TEXT node's word is
+ * its UTF-8 byte length + 1 (lane thin2-g3; capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH"): the core reads
+ * exactly `slen` bytes, so a text holding NUL reaches it whole (copied by length here, never strlen) */
 static int ml_tree_node(ml_tree *t, int64_t kind, int64_t children, int64_t word, double num, const char *s,
                         size_t slen) {
     if (!ml_tree_grow(t)) return 0;
     t->words[2 * t->n] = kind | (children << 8);
-    t->words[2 * t->n + 1] = word;
+    t->words[2 * t->n + 1] = kind == MOJOLEARN_VALUE_TEXT ? (int64_t)slen + 1 : word;
     t->nums[t->n] = num;
     t->n++;
     return ml_tree_text(t, s ? s : "", s ? slen : 0);
@@ -1112,8 +1114,7 @@ static const char *ml_tree_walk(ml_tree *t, b_lean_obj_arg v, const char *key) {
             return ml_tree_node(t, MOJOLEARN_VALUE_BOOL, 0, 0, lean_ctor_get_uint8(v, 0) ? 1.0 : 0.0, NULL, 0)
                        ? NULL : ml_fail("out of memory");
         case V_TEXT: {
-            lean_object *s = lean_ctor_get(v, 0);
-            if (!ml_text_ok(s)) return ml_fail("%s: a text holding a NUL byte cannot be passed", key);
+            lean_object *s = lean_ctor_get(v, 0);  /* (a NUL byte inside is sent: the node carries its length) */
             return ml_tree_node(t, MOJOLEARN_VALUE_TEXT, 0, 0, 0.0, lean_string_cstr(s), lean_string_size(s) - 1)
                        ? NULL : ml_fail("out of memory");
         }
@@ -1150,7 +1151,6 @@ static const char *ml_tree_walk(ml_tree *t, b_lean_obj_arg v, const char *key) {
             if (!ml_tree_node(t, MOJOLEARN_TREE_LIST, (int64_t)n, 0, 0.0, NULL, 0)) return ml_fail("out of memory");
             for (size_t i = 0; i < n; i++) {
                 lean_object *s = lean_array_get_core(a, i);
-                if (!ml_text_ok(s)) return ml_fail("%s: a text holding a NUL byte cannot be passed", key);
                 if (!ml_tree_node(t, MOJOLEARN_VALUE_TEXT, 0, 0, 0.0, lean_string_cstr(s), lean_string_size(s) - 1)) {
                     return ml_fail("out of memory");
                 }
@@ -1253,7 +1253,6 @@ static const char *ml_tree_walk(ml_tree *t, b_lean_obj_arg v, const char *key) {
             for (size_t j = 0; j < m; j++) {
                 lean_object *p = lean_array_get_core(fs, j);
                 lean_object *k = lean_ctor_get(p, 0);
-                if (!ml_text_ok(k)) return ml_fail("%s: a field name holding a NUL byte", key);
                 if (!ml_tree_node(t, MOJOLEARN_VALUE_TEXT, 0, 0, 0.0, lean_string_cstr(k), lean_string_size(k) - 1)) {
                     return ml_fail("out of memory");
                 }
