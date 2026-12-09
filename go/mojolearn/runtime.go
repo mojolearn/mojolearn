@@ -906,6 +906,7 @@ const (
 	treeRootKind   = -102
 	treeLeafKind   = -103
 	treeRecordKind = -104
+	treeTupleKind  = -105 // lane thin3-g1: a tuple of values of any kind (ValueTuple)
 )
 
 // treeLeaf is a TREE leaf node of kind `node` (lane adapters-thin, row 6: digest's bytes as lower-case hex, a wider
@@ -918,6 +919,13 @@ func treeLeaf(node int64, text string, index int64) Value {
 // (ABI 14, MOJOLEARN_VALUE_TREE): the core reads it (a grid's checks, a JSON-text parameter's text).
 func ValueList(items ...Value) Value {
 	return Value{kind: treeListKind, list: items}
+}
+
+// ValueTuple is a tuple of values of any kind (Python's tuple: a (host, port) pair, a digest's tuple), sent as ONE
+// nested value (MOJOLEARN_TREE_TUPLE; lane thin3-g1: Numbers is a tuple of numbers only, and Go has no tuple type, so
+// a []any goes as a list).
+func ValueTuple(items ...Value) Value {
+	return Value{kind: treeTupleKind, list: items}
 }
 
 // ValueDict is a dict of text keys and values of any kind (Python's dict: one dict of a param_grid, a settings dict),
@@ -968,6 +976,8 @@ func (t *treeData) node(v Value) error {
 		kind, count = C.MOJOLEARN_TREE_TUPLE, len(v.tuple)
 	case treeListKind:
 		kind, count = C.MOJOLEARN_TREE_LIST, len(v.list)
+	case treeTupleKind:
+		kind, count = C.MOJOLEARN_TREE_TUPLE, len(v.list)
 	case treeLeafKind:
 		kind, exact, text = C.int64_t(v.node), C.int64_t(v.integer), v.text
 	case treeDictKind, treeRecordKind:
@@ -997,7 +1007,7 @@ func (t *treeData) node(v Value) error {
 				return err
 			}
 		}
-	case treeListKind:
+	case treeListKind, treeTupleKind:
 		for _, x := range v.list {
 			if err := t.node(x); err != nil {
 				return err
@@ -1556,7 +1566,7 @@ func pack(keys []string, values []Value) (*packed, error) {
 				p.free()
 				return nil, err
 			}
-		case treeListKind, treeDictKind, treeRootKind, treeLeafKind, treeRecordKind:
+		case treeListKind, treeTupleKind, treeDictKind, treeRootKind, treeLeafKind, treeRecordKind:
 			// ABI 14 (lane adapters2; core-params W9): ONE TREE value, its node words, numbers and texts pinned for the call
 			t := &treeData{}
 			if err := t.node(v); err != nil {
