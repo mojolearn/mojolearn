@@ -1,0 +1,23 @@
+{
+  "source": "lane checks-fn (2026-12-09): the old bindings/mojolearn/tests/test_chem_boundary.py rows with no successor (parity-audit-E chunk2, checks-a-owed-remaining.tsv lines 66 68 69), as shared function cases on the old test's literals (ammonium's charge and hydrogens; Butina clusters ((3, 2), (1, 0)) and MaxMin picks [0, 2, 1] on the packed bytes 0xF0, 0xE0, 0x0F, 0x07, re-derived from Tanimoto distances in the fixtures). SMILES pass as a TEXT array and fingerprints as U8 rows (function_conformance_f6b.json's forms); a cluster tuple is its members and offsets. Refusals: chem/door_run.mojo and chem/host_entry.mojo with line.",
+  "cases": [
+    {"function": "chem.read_smiles", "fixture": "old test_read_smiles_one_string literal: '[NH4+]' is one molecule, formal charge +1, four hydrogens",
+     "values": [], "arrays": [{"key": "smiles", "dtype": "TEXT", "rows": 1, "cols": 7, "data": ["[NH4+]"]}],
+     "expect": [{"name": "n_molecules", "values": [1], "tolerance": 0}, {"name": "formal_charge", "values": [1], "tolerance": 0}, {"name": "num_hs", "values": [4], "tolerance": 0}], "refusal": null},
+    {"function": "chem.butina_clustering", "fixture": "old test_butina literal ((3, 2), (1, 0)): Tanimoto distances 0xF0-0xE0 = 1 - 3/4 = 0.25, 0x0F-0x07 = 0.25, across the halves 1; at dist_thresh 0.3 each row has one neighbour, the higher index opens first: (3, 2), then (1, 0)",
+     "values": [{"key": "dist_thresh", "kind": "float", "number": 0.3}], "arrays": [{"key": "fingerprints", "dtype": "U8", "rows": 4, "cols": 1, "data": [240, 224, 15, 7]}],
+     "expect": [{"name": "members", "values": [3, 2, 1, 0], "tolerance": 0}, {"name": "offsets", "values": [0, 2, 4], "tolerance": 0}], "refusal": null},
+    {"function": "chem.butina_clustering", "fixture": "old test_butina 'reordering': chem/host_entry.mojo:475 -> chem/door_run.mojo:40-43",
+     "values": [{"key": "dist_thresh", "kind": "float", "number": 0.3}, {"key": "reordering", "kind": "bool", "integer": 1}], "arrays": [{"key": "fingerprints", "dtype": "U8", "rows": 4, "cols": 1, "data": [240, 224, 15, 7]}],
+     "expect": [], "refusal": "ValueError: butina_clustering: reordering=True is not supported; use reordering=False"},
+    {"function": "chem.butina_clustering", "fixture": "old test_butina 'dist_thresh' (1.5): chem/door_run.mojo:46-48",
+     "values": [{"key": "dist_thresh", "kind": "float", "number": 1.5}], "arrays": [{"key": "fingerprints", "dtype": "U8", "rows": 4, "cols": 1, "data": [240, 224, 15, 7]}],
+     "expect": [], "refusal": "ValueError: butina_clustering: dist_thresh must be between 0 and 1, got 1.5"},
+    {"function": "chem.maxmin_pick", "fixture": "old test_maxmin literal [0, 2, 1] (int64): after row 0, rows 2 and 3 are both at distance 1 (the lower index 2 is picked); then rows 1 and 3 are both at nearest distance 0.25 (row 1 picked)",
+     "values": [{"key": "pick_size", "kind": "int", "integer": 3}, {"key": "first_picks", "kind": "integers", "integers": [0]}], "arrays": [{"key": "fingerprints", "dtype": "U8", "rows": 4, "cols": 1, "data": [240, 224, 15, 7]}],
+     "expect": [{"name": "picks", "values": [0, 2, 1], "dtype": "I64", "tolerance": 0}], "refusal": null},
+    {"function": "chem.maxmin_pick", "fixture": "old test_maxmin 'twice' (first_picks [1, 1]): chem/door_run.mojo:57-63",
+     "values": [{"key": "pick_size", "kind": "int", "integer": 3}, {"key": "first_picks", "kind": "integers", "integers": [1, 1]}], "arrays": [{"key": "fingerprints", "dtype": "U8", "rows": 4, "cols": 1, "data": [240, 224, 15, 7]}],
+     "expect": [], "refusal": "ValueError: maxmin_pick: first_picks holds 1 twice"}
+  ]
+}
