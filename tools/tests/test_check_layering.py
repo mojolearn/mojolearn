@@ -208,6 +208,24 @@ def test_root_serves_lets_only_the_stack_unit_root_import_its_tables(tmp_path):
     assert "LAYERING map fb/none.mojo -> (root_serves of stk: no such file)" in found, found
 
 
+def test_root_serves_of_a_family_row_is_per_unit(tmp_path):
+    # a family row names, per unit, the other groups' modules its unit root imports (the language units' rows in
+    # neural directories); a unit that is not the row's own is a map problem
+    clean_tree(tmp_path)
+    mod(tmp_path, "fb/table.mojo", "core.words")
+    mod(tmp_path, "capi/split/unit_alpha.mojo", "fa.rows_alpha", "core.words", "fb.table")
+    assert lines(tmp_path) == ["LAYERING b capi/split/unit_alpha.mojo -> fb/table.mojo"]
+    data = json.loads((tmp_path / "tools/ops/layering.json").read_text())
+    data["families"][0]["root_serves"] = {"reason": "the alpha unit's rows sit in fb/", "units": {"alpha": ["fb/table.mojo"]}}
+    (tmp_path / "tools/ops/layering.json").write_text(json.dumps(data))
+    assert lines(tmp_path) == []
+    data["families"][0]["root_serves"]["units"] = {"beta": ["fb/table.mojo"]}
+    (tmp_path / "tools/ops/layering.json").write_text(json.dumps(data))
+    found = lines(tmp_path)
+    assert "LAYERING map group:fa -> (root_serves names 'beta', not a unit of this group with a root)" in found, found
+    assert "LAYERING b capi/split/unit_alpha.mojo -> fb/table.mojo" in found, found
+
+
 def test_leaf_importing_its_own_stack_non_leaf_fails(tmp_path):
     clean_tree(tmp_path)
     mod(tmp_path, "stk/leaf.mojo", "core.words", "stk.inner")

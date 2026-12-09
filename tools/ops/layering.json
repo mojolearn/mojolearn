@@ -532,6 +532,7 @@
    ],
    "note": "Pls, Decomposition, XDecomp, Manifold, Cholesky, Tsne; the linalg, decomposition, graph and manifold tables"},
   {"family": "neural", "units": ["nnmodels", "nnsession", "nnlayer", "nnscvi"], "dirs": ["sequence", "x_cnn", "training", "mamba", "transformer", "embedding", "scvi"],
+   "root_serves": {"reason": "the nnsession unit's own route and function rows (capi_units.json gives them to it), which sit in autograd/, and the series model-file body the nnmodels unit answers its forecast families' archive seams with; every other importer is an exempt single form or the module's own group (lane untangle3, 2026-12-09, untangle-nn-AUDIT H2 unit_serves)", "units": {"nnsession": ["autograd/member_route_rows_nn1.mojo", "autograd/function_rows_nn1.mojo"], "nnmodels": ["tsa/archive_unit_series.mojo"]}},
    "leaves": [
     {"module": "embedding/checks/embedding_identical.mojo", "reason": "the identical embedding backward's launch words and run-sort body (autograd/kernels/embedding.mojo runs it per step); imports only the floor and leaves (lane untangle-nn, 2026-12-09)"},
     {"module": "embedding/checks/embedding_oracle.mojo", "reason": "a host oracle / fixture body (no state) a kernel or the host column calls per op (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
@@ -664,6 +665,7 @@
    ],
    "note": "Mlp, Sequence, Cnn, Forecast, the session, blocks, optimizers, layers, SCVI (training/ also holds the byte LM: a language unit importing it is (b) until it moves or is seamed); the x-sequence entry table untangle-series-stats listed here as a leaf is core/xseq_entry_table.mojo since lane untangle-front (floor, importable by anyone)"},
   {"family": "language", "units": ["lmtok", "lmbyte", "lmcausal"], "dirs": ["tokenizer"],
+   "root_serves": {"reason": "the byte and causal language-model units' own route and function rows, hook module, member and answers, which sit in neural directories (training/, transformer/); capi_units.json gives them to these units, every other importer is an exempt single form or neural code; only the unit roots may import them (lane untangle3, 2026-12-09, untangle-nn-AUDIT H2 unit_serves)", "units": {"lmbyte": ["training/member_route_rows_lm2.mojo", "training/function_rows_lm2b.mojo", "training/byte_lm_member.mojo", "training/byte_lm_schema.mojo"], "lmcausal": ["transformer/member_route_rows_lm3.mojo", "transformer/function_rows_lm3.mojo", "transformer/verify_lm_capture.mojo", "transformer/front_seam_answer.mojo"]}},
    "leaves": [
     {"module": "tokenizer/encoding.mojo", "reason": "words: string to UTF-8 bytes (string_bytes) per encoded string; imports only the floor and the tokenizer impl leaves (bpe, byte_unicode, pretokenize, ranks, unicode_class) (lane untangle-nn, 2026-12-09; reason corrected by its audit)"},
     {"module": "tokenizer/fast/bpe_device.mojo", "reason": "the fast BPE merge kernel per encoded batch (tokenizer/gpu/bpe_gpu.mojo); imports only the floor and leaves (lane untangle-nn, 2026-12-09)"},
@@ -748,6 +750,7 @@
    ],
    "note": "Survival, Survx, MixedModels, Bayes, Nlme, Geostat, Copula, RandStream, Biomed, Covariance, Causal and the statistics function tables (Graph, x_neighbors/ code, is the cluster unit's since lane untangle2-meta O5; the random survival forest's tables are the trees family's ensemble/rsf_*, reached through ensemble/seam_rsf.mojo)"},
   {"family": "meta", "units": ["meta"], "dirs": ["conformal", "resample", "parallel"],
+   "root_serves": {"reason": "the meta unit's CrossVendor route and function rows (capi_units.json gives them to it) and the CrossVendor member it answers its port seam with, which sit in training/; every other importer is an exempt single form or neural code (lane untangle3, 2026-12-09, untangle-nn-AUDIT H2 unit_serves)", "units": {"meta": ["training/member_route_rows_p1c.mojo", "training/function_rows_p1c.mojo", "training/cross_vendor_member.mojo"]}},
    "leaves": [
     {"module": "parallel/parallel_byte_native_run.mojo", "reason": "a typed RUN piece of the multi-device byte LM (typed values, the session's words) the cross-vendor trainer and its optimizer worker call per training round; imports only the floor and leaves (lane untangle-nn, 2026-12-09)"},
     {"module": "parallel/parallel_causal_native_run.mojo", "reason": "typed rules and request plans of the multi-device causal LM, read once per CausalLM operation (transformer/causal_member.mojo); imports only the floor and leaves (lane untangle-nn, 2026-12-09)"},
@@ -758,6 +761,7 @@
    ],
    "note": "Ensemble, Split, Conformal, Parallel, CrossVendor (parallel/: the Parallel member and the p1a / p1b tables, all in unit meta; lane untangle-front, 2026-12-09)"},
   {"family": "tools", "units": ["recipe", "evidence", "formats"], "dirs": ["formats", "recipe"],
+   "root_serves": {"reason": "the evidence unit's own function rows (capi_units.json gives them to it), which sit in autograd/; every other importer is the exempt single form core/function_route_rows.mojo (lane untangle3, 2026-12-09)", "units": {"evidence": ["autograd/function_rows_custom_evidence.mojo"]}},
    "leaves": [
    ],
    "note": "check, recipe, model_verify, import formats, medimage and h5ad tables (formats/ and recipe/ hold the formats and recipe units' tables: lane untangle-front, 2026-12-09)"}

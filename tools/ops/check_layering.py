@@ -170,30 +170,39 @@ class Layering:
             self.unit_groups[name] = set(fams) | set(stacks)
             if u.get("root"):
                 self.unit_root[u["root"]] = name
-        # ROOT_SERVES (lane untangle3, 2026-12-09; untangle-nn-AUDIT.md H1): a stack row may name, under "root_serves",
-        # the modules of other groups its UNIT ROOT answers a coarse entry with (the nnrt root answers SEAM_NNRT_ENTRY
-        # with the neural families' entry tables). Only that root may import them: its edges to them are not rule b,
-        # and any other group's module importing one is a map problem (and still rule b).
+        # ROOT_SERVES (lane untangle3, 2026-12-09; untangle-nn-AUDIT.md H1, and its H2 "unit_serves" for family rows): a
+        # stack row may name, under "root_serves" {"modules": [...]}, the modules of other groups its UNIT ROOT answers a
+        # coarse entry with (the nnrt root answers SEAM_NNRT_ENTRY with the neural families' entry tables); a family row
+        # names them per unit, {"units": {unit: [...]}} (the language units' rows, members and answers that sit in neural
+        # directories). Only that root may import them: its edges to them are not rule b, and any other group's module
+        # importing one is a map problem (and still rule b).
         self.root_serves = {}
         self.served_by = {}
         root_of_unit = {u["unit"]: u["root"] for u in map_units if u.get("root")}
-        for row in data.get("stacks", []):
+        for row in list(data.get("stacks", [])) + list(data.get("families", [])):
             serves = row.get("root_serves")
             if not serves:
                 continue
-            unit_root = root_of_unit.get(row.get("unit", ""))
-            if not unit_root:
-                self.problems.append(("map", "stack:" + row["dir"], "(root_serves names no unit with a root)"))
-                continue
-            served = self.root_serves.setdefault(unit_root, set())
-            for rel in serves.get("modules", []):
-                if not (root / rel).is_file():
-                    self.problems.append(("map", rel, "(root_serves of %s: no such file)" % row["dir"]))
-                elif self.group_of_dir.get(top_of(rel)) in (None, row["dir"]):
-                    self.problems.append(("map", rel, "(root_serves of %s: not another group's module)" % row["dir"]))
-                else:
-                    served.add(rel)
-                    self.served_by[rel] = unit_root
+            group = row.get("family") or row["dir"]
+            own_units = list(row.get("units", [])) + ([row["unit"]] if row.get("unit") else [])
+            per_unit = dict(serves.get("units", {}))
+            if "modules" in serves:
+                per_unit[row.get("unit", "")] = serves["modules"]
+            for unit, modules in sorted(per_unit.items()):
+                unit_root = root_of_unit.get(unit)
+                if not unit_root or unit not in own_units:
+                    self.problems.append(("map", "group:" + group, "(root_serves names %r, not a unit of this group "
+                                          "with a root)" % unit))
+                    continue
+                served = self.root_serves.setdefault(unit_root, set())
+                for rel in modules:
+                    if not (root / rel).is_file():
+                        self.problems.append(("map", rel, "(root_serves of %s: no such file)" % group))
+                    elif self.group_of_dir.get(top_of(rel)) in (None, group):
+                        self.problems.append(("map", rel, "(root_serves of %s: not another group's module)" % group))
+                    else:
+                        served.add(rel)
+                        self.served_by[rel] = unit_root
         # family code in core/: the rows files and hook modules of each unit (derived), then the data's rows
         self.fam_core = {}
         for u in map_units:
