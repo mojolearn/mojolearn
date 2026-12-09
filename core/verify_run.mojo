@@ -120,6 +120,8 @@ from core.function_call import FunctionView, FUNCTION_SIZE_WORDS, FUNCTION_OUTPU
 from core.verify_scratch import verify_scratch_write, verify_scratch_remove, verify_scratch_text, VERIFY_DIR_MARK
 from core.archive_member_entry import archive_model_save
 from core.archive_member_entry import archive_model_load  # lane verify-in-core: `_roundtrip_check`
+from core.archive_member_common import archive_named_value  # audit verify-parts: `_fingerprint_setting`
+from core.member_schema_state import MemberSchemaRecord  # audit verify-parts: `_no_model_file`
 from core.member_state_ops import member_state_mint_made  # lane verify-in-core: `_roundtrip_check`
 from core.result_store import ResultArray, result_at, result_release, result_mint, RESULT_DTYPE_TEXT
 from core.host_parallel import host_parallelize
@@ -2420,7 +2422,7 @@ def _roundtrip_check(lane: VerifyLane, entry: MemberStatePtr) raises:
     except error:
         # a class with no model file, or a configuration its save documents as having none, has nothing to round
         # trip; every other refusal of a save is the lane's (`_no_model_file`: exact words, class by class)
-        if _no_model_file(String(error), entry[].record.name):
+        if _no_model_file(String(error), entry[].record):
             return
         raise error^
     var loaded = member_state_mint_made(archive_model_load(Int(bytes.unsafe_ptr()), len(bytes), _ROUNDTRIP_DEVICE))
@@ -2462,7 +2464,7 @@ def _roundtrip_check(lane: VerifyLane, entry: MemberStatePtr) raises:
     _ = len(bytes)  # the load read these bytes and the compare above reads them: alive past both (AGENTS.md part 6)
 
 
-def _no_model_file(words: String, name: String) -> Bool:
+def _no_model_file(words: String, record: MemberSchemaRecord) -> Bool:
     """audit verify-parts (2026-12-09): True only for a save refusal that says THIS class (`name`, the fitted state's)
     has no model file, or that its configuration has none, in the exact words of the body that raises it; any other
     refusal of a save (a lost member, a bad block, another class's words) stays the lane's. The list, by its raiser:
@@ -2474,7 +2476,12 @@ def _no_model_file(words: String, name: String) -> Bool:
       HDBSCAN.save: Prediction data not yet generated            hdbscan/hdbscan_member.mojo (fit without it)
       AgglomerativeClustering.save: linkage=..., metric=... has no predict rule to save (DEVIATION 2740)
                                                                  cluster/archive_member_cluster.mojo
+      save does not store a model fitted on a fingerprint metric / kernel (WIRING fix-classical W3 addendum: 3 lanes)
+                                                                 neighbors/archive_member_neighbors.mojo (metric),
+                                                                 svm/archive_member_svm.mojo (kernel): only when the
+                                                                 state's own metric / kernel is tanimoto, jaccard or minmax
     Was (lane verify-parts b39353aeba): any refusal CONTAINING one of these phrases, of any class."""
+    var name = record.name.copy()
     if words == "AttributeError: '" + name + "' object has no attribute 'save'":
         return True
     if words.startswith("AttributeError: '" + name + "' object has no model file"):
@@ -2489,7 +2496,22 @@ def _no_model_file(words: String, name: String) -> Bool:
         if (words.startswith("NotImplementedError: mojolearn AgglomerativeClustering.save: linkage=")
                 and words.find(" has no predict rule to save (DEVIATION 2740); ") >= 0):
             return True
+    if words.startswith("ValueError: mojolearn: save does not store a model fitted on a fingerprint metric ('tanimoto', "):
+        return _fingerprint_setting(record, String("metric"))
+    if words.startswith("ValueError: mojolearn: save does not store a model fitted on a fingerprint kernel ('tanimoto', "):
+        return _fingerprint_setting(record, String("kernel"))
     return False
+
+
+def _fingerprint_setting(record: MemberSchemaRecord, param: String) -> Bool:
+    """The state's own `param` (its named value) is a fingerprint metric: tanimoto, jaccard or minmax (the raisers'
+    rule, neighbors/archive_member_neighbors.mojo `_fingerprint_refuse`). Once per refused save."""
+    try:
+        var value = archive_named_value(record, param)
+        return value.kind == SCHEMA_VALUE_TEXT and (value.text == "tanimoto" or value.text == "jaccard"
+                                                    or value.text == "minmax")
+    except:
+        return False
 
 
 def _file_digest_diff(want: MemberFileDigest, got: MemberFileDigest) -> String:
