@@ -770,6 +770,11 @@ def _exception(text):
         cls = _CoreKeyError
     elif word in _EXCEPTION_CLASSES:
         cls = _EXCEPTION_CLASSES[word]  # lane parity: UnsupportedModel, GradcheckError
+    elif word == "LinAlgError":
+        # (audit deleted-api-audit) NumPy's numpy.linalg.LinAlgError (a ValueError) when NumPy is imported, else
+        # ValueError, as the old package raised it (bindings/xseq_native_pack.mojo:64-70 at e8b04101e1^: VAR.fit's
+        # rank-deficient design); it was the generic MojolearnError, a RuntimeError
+        cls = getattr(sys.modules.get("numpy.linalg"), "LinAlgError", ValueError)
     elif word == "ValueError" and message.split("\n", 1)[0].endswith("cannot be imported:"):
         # (lane old-python-core) an import refused construct by construct is the package's UnsupportedModel (a
         # ValueError), with its problems, as the core's text documents (autograd/import_refusal.mojo)
