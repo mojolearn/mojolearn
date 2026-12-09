@@ -29,7 +29,7 @@ from core.member_route_rule import (
 )
 from core.member_route_rows import member_route_row_device
 from core.naive_bayes_member import naive_bayes_route_image_flags
-from core.covariance_member import covariance_member_v2
+from covariance.covariance_member import covariance_member_v2
 from x_prep.transport_host import x_prep_transport_host_v1
 from x_prep.transport_device import x_prep_transport_device_v1
 from x_prep.transport_abi import XP_OP_COUNT

@@ -134,7 +134,7 @@ from biomed.member_route_rows_biomed import biomed_route_serves, biomed_route, b
 # lane NEW-CSP: SignalSpatial (74)
 from signal.member_route_rows_new_csp import signal_spatial_route_serves, signal_spatial_route
 # lane NEW-FINANCE: Covariance (75)
-from core.member_route_rows_new_finance import finance_route_serves, finance_route
+from covariance.member_route_rows_new_finance import finance_route_serves, finance_route
 # ---- wave 1 of "everything behind the C interface" (lane wire-core, 2026-12-07; docs/plans/WIRE_WAVE1_CONTRACT.md A1):
 # each lane's rows file, one import and its dispatch lines (the lanes' RESULT "WIRING")
 # lane NN1: NnSession (62)
