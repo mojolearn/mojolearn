@@ -98,7 +98,9 @@ from core.native_json_value import (
     json_push, json_put, json_member, json_kind, json_count, json_item, json_string, json_truthy, json_number_int,
     json_escape_into, json_write,
 )
-from sequence.sequential_member import sequential_recipe_load
+# NnSequential's recipe load through its unit's seam (sub-lane split-stack-nn: once per verify_recipe call; the direct
+# call in the single library)
+from sequence.seam_nn_sequential import seam_sequential_recipe_load as sequential_recipe_load
 
 comptime VERIFY_RECIPE_ABI = "mojolearn.verify_recipe.v1"
 comptime VERIFY_RECIPE_OP = 0

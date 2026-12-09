@@ -27,6 +27,11 @@ comptime SEAM_NNRT_SOURCE_MOVED = 104
 comptime SEAM_NNRT_SOURCE_SPEC = 105
 comptime SEAM_NNRT_SOURCE_OPEN_AT = 106
 comptime SEAM_NNRT_SOURCE_POSITION_OUT = 107
+#: the recipe tools' calls into NnSequential (sequence/seam_nn_sequential.mojo), answered by the unit that holds the
+#: NnSequential family (the nnlayer unit, not the stack unit): once per recipe / verify_recipe call.
+#: addresses [0] the JsonDoc; ints [1] the Sequential's member state, [2] the recipe's node (INTO) or spec (LOAD).
+comptime SEAM_NN_SEQ_RECIPE_INTO = 110
+comptime SEAM_NN_SEQ_RECIPE_LOAD = 111
 
 # ---- the entries (ints[1] of SEAM_NNRT_ENTRY): each the column's entry (host on the CPU library, device on a GPU one)
 
