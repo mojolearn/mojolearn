@@ -28,6 +28,9 @@ rev=${1:-}
 pattern='^[[:space:]]*(from|import)[[:space:]]+((std\.)?python|providers\.python)([.[:space:]]|$)|PythonObject'
 doors_file=tools/python_free_doors.txt
 kernel_excludes=(experiments bench tests)
+# src/ is the Mojo import root (2026-12-09): a door entry with a slash is import-root-relative (`core/x.mojo`) and is
+# resolved under it; a bare name still matches in any directory.
+SRC=src
 
 if [ -z "$rev" ]; then
     cd "$(dirname "$0")/.." || exit 2
@@ -59,10 +62,11 @@ done <<< "$doors_text"
 missing=()
 for door in "${doors[@]}"; do
     case "$door" in *[*?[]*) continue ;; esac
+    case "$door" in */*) door_path="$SRC/$door" ;; *) door_path=$door ;; esac
     if [ -n "$rev" ]; then
-        git cat-file -e "$rev:$door" 2>/dev/null || missing+=("$door")
+        git cat-file -e "$rev:$door_path" 2>/dev/null || missing+=("$door")
     else
-        [ -f "$door" ] || missing+=("$door")
+        [ -f "$door_path" ] || missing+=("$door")
     fi
 done
 
@@ -87,8 +91,8 @@ if [ $in_git = 1 ]; then
     for d in "${kernel_excludes[@]}"; do kernel_spec+=(":(exclude)$d/"); done
     door_spec=()
     for door in "${doors[@]}"; do
-        # a slash anchors at the root; a bare name matches in any directory
-        case "$door" in */*) door_spec+=(":(glob)$door") ;; *) door_spec+=(":(glob)**/$door") ;; esac
+        # a slash anchors at the import root (src/); a bare name matches in any directory
+        case "$door" in */*) door_spec+=(":(glob)$SRC/$door") ;; *) door_spec+=(":(glob)**/$door") ;; esac
     done
 else
     # No git: find + grep with the same meaning (`-path` for a door with a
@@ -114,7 +118,9 @@ else
     kernel_spec=('*.mojo')
     for d in "${kernel_excludes[@]}"; do kernel_spec+=(":(exclude)$d/"); done
     door_spec=()
-    for door in "${doors[@]}"; do door_spec+=(":(glob)$door"); done
+    for door in "${doors[@]}"; do
+        case "$door" in */*) door_spec+=(":(glob)$SRC/$door") ;; *) door_spec+=(":(glob)$door") ;; esac
+    done
 fi
 
 # import_lines: "<file>:<line>" for every `from|import bindings.<x>` or

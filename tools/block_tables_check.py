@@ -53,7 +53,10 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "autograd/model_blocks.mojo"
+# src/ is the Mojo import root (2026-12-09): the relative paths below are import-root-relative and are read under it.
+SRC_DIR = "src"
+SRC = ROOT / SRC_DIR
+SOURCE = SRC / "autograd/model_blocks.mojo"
 BLOCKS = "autograd/model_blocks.mojo"
 MODEL = "autograd/model.mojo"
 CHECKPOINT = "autograd/model_checkpoint.mojo"
@@ -538,13 +541,13 @@ def check_files(read):
 
 
 def reader(root=None, tree=None):
-    """READ(relative path) -> text or None, from directory ROOT or git commit TREE."""
+    """READ(import-root-relative path) -> text or None, from the src/ of repository ROOT or of git commit TREE."""
     if tree is not None:
         def read(rel):
-            p = subprocess.run(["git", "show", f"{tree}:{rel}"], cwd=root or ROOT, capture_output=True)
+            p = subprocess.run(["git", "show", f"{tree}:{SRC_DIR}/{rel}"], cwd=root or ROOT, capture_output=True)
             return p.stdout.decode("utf-8") if p.returncode == 0 else None
         return read
-    base = Path(root or ROOT)
+    base = Path(root or ROOT) / SRC_DIR
 
     def read(rel):
         path = base / rel

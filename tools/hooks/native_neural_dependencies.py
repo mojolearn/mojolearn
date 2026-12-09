@@ -44,6 +44,10 @@ GENERATION_ROOTS = (
 # (core/native_execution.mojo's one target, the old Python package's bindings/native_execution_pyapi_door.mojo, went
 # with that package, old-python-core r3; the C library reaches the core directly.)
 INDIRECT_TARGETS = {}
+# src/ is the Mojo import root (2026-12-09): every path here (roots, imports, findings) is import-root-relative and is
+# read under src/ of the tree or worktree.
+SRC_DIR = "src"
+SRC_PREFIX = SRC_DIR + "/"
 EXTERNAL_PACKAGES = ("std", "max", "layout", "linalg")
 PYTHON_NAMES = re.compile(r"(?:Python\w*|PyObject\w*|Py[A-Z]\w*|_Py\w*|GILReleased|GILAcquired)\Z")
 CPYTHON_STRING = re.compile(r"[rubfRUBF]*([\"'])(?:_?Py[A-Z]\w*|_Py\w*)\1\Z")
@@ -200,18 +204,18 @@ def main():
         self_test()
         return 0
     if args.worktree:
-        listing = subprocess.check_output(["git", "ls-files", "-c", "-o", "--exclude-standard", "-z"])
-        paths = {x for x in listing.decode().split("\0") if x.endswith(".mojo")}
+        listing = subprocess.check_output(["git", "ls-files", "-c", "-o", "--exclude-standard", "-z", "--", SRC_DIR])
+        paths = {x[len(SRC_PREFIX):] for x in listing.decode().split("\0") if x.endswith(".mojo") and x.startswith(SRC_PREFIX)}
         # Sparse checkouts omit unchanged indexed files. Inspect their exact
         # indexed source, while retaining edited/untracked worktree bytes.
         def read(path):
-            if Path(path).exists():
-                return Path(path).read_text()
-            return subprocess.check_output(["git", "show", ":" + path]).decode()
+            if Path(SRC_DIR, path).exists():
+                return Path(SRC_DIR, path).read_text()
+            return subprocess.check_output(["git", "show", ":" + SRC_PREFIX + path]).decode()
     else:
-        listing = subprocess.check_output(["git", "ls-tree", "-r", "--name-only", "-z", args.tree])
-        paths = {x for x in listing.decode().split("\0") if x.endswith(".mojo")}
-        read = lambda path: subprocess.check_output(["git", "show", args.tree + ":" + path]).decode()
+        listing = subprocess.check_output(["git", "ls-tree", "-r", "--name-only", "-z", args.tree, "--", SRC_DIR])
+        paths = {x[len(SRC_PREFIX):] for x in listing.decode().split("\0") if x.endswith(".mojo") and x.startswith(SRC_PREFIX)}
+        read = lambda path: subprocess.check_output(["git", "show", args.tree + ":" + SRC_PREFIX + path]).decode()
     roots = tuple(args.root) if args.root else MAMBA_ROOTS + (() if args.scope == "mamba" else GENERATION_ROOTS)
     report = inspect_closure(paths, read, roots, INDIRECT_TARGETS)
     if args.json:
