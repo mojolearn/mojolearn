@@ -239352,7 +239352,7 @@
         {
           "key": "max_dist",
           "kind": "float",
-          "number": 2.0
+          "number": 1.2
         },
         {
           "key": "n_steps",
