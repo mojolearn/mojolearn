@@ -326,10 +326,16 @@ command -v git > /dev/null || { apt-get -o DPkg::Lock::Timeout=300 update -qq &&
     ;;
 extend)
     load_state; minutes="${1:-120}"; load_token
-    out=$(set_box_deadline $(( $(now) + minutes * 60 ))) || die "could not reach the droplet; its old deadline stands"
-    grep -qx active <<< "$out" || die "the on-droplet self-destruct is not active: $out"
+    # The Mac dead-man's deadline moves FIRST (audit of lane pipefail-scripts, 2026-12-09). The droplet's deadline is
+    # written on the droplet before its self-destruct is checked, so any failure after that write (the check, a
+    # dropped connection) used to die with the droplet extended and the Mac dead-man still at the OLD deadline, which
+    # then deleted the droplet under the work the extend was for. Now the Mac dead-man is never earlier than any
+    # deadline the droplet may hold: when the droplet's part fails it still fires, at the new deadline + 10 min.
     set_mac_deadline $(( $(now) + minutes * 60 + 600 ))
     if ! kill -0 "$(cat "$S/deadman.pid" 2>/dev/null || echo 0)" 2>/dev/null; then arm_mac_deadman; say "Mac dead-man re-armed"; fi
+    out=$(set_box_deadline $(( $(now) + minutes * 60 ))) \
+        || die "could not reach the droplet or its self-destruct is not active (its own deadline may be the old one; the Mac dead-man's has moved): $out"
+    grep -qx active <<< "$out" || die "the on-droplet self-destruct is not active (the Mac dead-man's deadline has moved): $out"
     say "extended droplet $DROPLET_ID by ${minutes} min (on-droplet self-destruct and Mac dead-man)"
     ;;
 update)

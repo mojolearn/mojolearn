@@ -264,11 +264,15 @@ echo HEAD=\$(git rev-parse HEAD)" < /dev/null > "$S/tree.txt" 2>&1 || true
 extend)
     load_state; minutes="${1:-120}"; key_or_die
     case "$minutes" in ''|*[!0-9]*) die "minutes must be a number" ;; esac
-    out=$(bx 60 "printf '%s\n' $(( $(now) + minutes * 60 )) > $G/deadline.tmp && mv $G/deadline.tmp $G/deadline && systemctl is-active mojolearn-selfkill.service" < /dev/null) \
-        || die "could not reach the VM; its old deadline stands"
-    grep -qx active <<< "$out" || die "the on-box watchdog is not active: $out"
+    # The Mac dead-man's deadline moves FIRST (audit of lane pipefail-scripts, 2026-12-09): the VM's deadline is
+    # written before its watchdog is checked (and `systemctl is-active` fails the ssh when it is not active), so a
+    # failure after that write used to die with the VM extended and the Mac dead-man at the OLD deadline, which then
+    # deleted the VM under the work. Now the Mac dead-man is never earlier than any deadline the VM may hold.
     ha_set_deadline "$S/mac_deadline" $(( $(now) + minutes * 60 + 600 ))
     if ! kill -0 "$(cat "$S/deadman.pid" 2>/dev/null || echo 0)" 2>/dev/null; then ha_arm_deadman "$S" && say "Mac dead-man re-armed"; fi
+    out=$(bx 60 "printf '%s\n' $(( $(now) + minutes * 60 )) > $G/deadline.tmp && mv $G/deadline.tmp $G/deadline && systemctl is-active mojolearn-selfkill.service" < /dev/null) \
+        || die "could not reach the VM or its watchdog is not active (its own deadline may be the old one; the Mac dead-man's has moved): $out"
+    grep -qx active <<< "$out" || die "the on-box watchdog is not active (the Mac dead-man's deadline has moved): $out"
     say "extended VM $VM_REF by $minutes min (on-box watchdog and Mac dead-man)"
     ;;
 run)
