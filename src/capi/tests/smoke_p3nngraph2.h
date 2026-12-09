@@ -189,13 +189,9 @@ static void ng2_embedding_case(void) {
         ng2_id_out o;
         ng2_id_at(&o, 1);
         /* (device=True with session=None, refused per column in other words: the member case
-           embedding_device_without_session of capi/tests/member_cases_proof.json; lane cases-m) */
-        if (cpu) {
-            /* the CPU library has no device I/O: refused before the session is read */
-            REFUSED(ng2_call(f, s, MOJOLEARN_OP_PREDICT, NG2_E_FORWARD, 2, vk, vn, vi, 1, NULL, arrays, ranks, shapes,
-                             dtypes, 2, o.dsts, o.ranks, NULL, o.dtypes), "Embedding.forward(device=True) on the CPU library");
-            NG2_EXPECT_HAS("has no device I/O entries; use host arrays (device=False)");
-        } else {
+           embedding_device_without_session of capi/tests/member_cases_proof.json; lane cases-m. With a session, refused on
+           the CPU library: member case csmoke_c.p3nngraph2_embedding_case_device_cpu) */
+        if (!cpu) {
             OK(ng2_call(f, s, MOJOLEARN_OP_PREDICT, NG2_E_FORWARD, 2, vk, vn, vi, 1, NULL, arrays, ranks, shapes, dtypes,
                         2, o.dsts, o.ranks, NULL, o.dtypes));
             CHECK(o.id != 0, "Embedding.forward(device=True) answered no tensor");
