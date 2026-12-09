@@ -53,7 +53,7 @@ from core.member_host_door import MemberNamed, member_host_clone, member_host_ca
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SchemaValue
 from core.result_store import ResultArray
-from ensemble.meta_admit_result import meta_fitted_copy
+from core.meta_fitted_copy import meta_fitted_copy  # lane untangle2-meta: the same body, moved out of ensemble/
 from core.host_parallel import host_parallelize
 
 comptime ParIntP = MutPointer[Int, MutUntrackedOrigin]

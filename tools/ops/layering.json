@@ -287,6 +287,7 @@
    "note": "KernelSvm, KernelRidge, KernelApprox, NaiveBayes, Discriminant, Gp"},
   {"family": "trees", "units": ["trees"], "dirs": ["gbdt", "xtrees", "ensemble", "extratrees", "isolation_forest"],
    "leaves": [
+    {"module": "ensemble/forest_member_flags.mojo", "reason": "the forest member's tree-start FIT flag (one comptime word, split out of forest_member_run.mojo unchanged) that the Parallel family's tree-ID shards set; imports nothing (lane untangle2-meta, 2026-12-09)"},
     {"module": "ensemble/instruments.mojo", "reason": "a typed RUN / admission / plan piece the importing family calls once per operation on buffers it holds (its loops stay inside it); imports only the floor, checks/, gemm/ and leaves (lane untangle-classical, 2026-12-09)"},
     {"module": "gbdt/gpu_util/copy.mojo", "reason": "a hot inner kernel / cell body the importing family runs on its own context inside its fit or query loop (a seam there would be a call per iteration); imports only the floor, checks/, gemm/ and leaves (lane untangle-classical, 2026-12-09)"},
     {"module": "gbdt/gpu_util/kernel/radix_sort.mojo", "reason": "a hot inner kernel / cell body the importing family runs on its own context inside its fit or query loop (a seam there would be a call per iteration); imports only the floor, checks/, gemm/ and leaves (lane untangle-classical, 2026-12-09)"},
