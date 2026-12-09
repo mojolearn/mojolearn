@@ -971,14 +971,25 @@ def _dst_in(buf, arg):
     ai = getattr(buf, "__array_interface__", None)
     if ai is not None:
         found = _interface_in(buf, ai, accept, (1, 2), arg)
-        readonly = bool(isinstance(ai.get("data"), tuple) and ai["data"][1])
     else:
         found = _buffer_in(buf, accept, (1, 2), arg)
-        readonly = memoryview(buf).readonly
-    if found is None or readonly:
+    if found is None or not _writable(buf):
         raise ValueError("%s must be a writable contiguous array (float32, float64, int32 or int64) the core writes in "
                          "place; this one would need a copy" % arg)
     return found
+
+
+def _writable(obj):
+    """Whether Python lets the memory of `obj` (an __array_interface__ or buffer-protocol object) be written: a layout
+    fact the core cannot see (it sees an address). Read by `_dst_in` and by `_call` (audit doors-data F: an X handed by
+    pointer is marked MOJOLEARN_ARRAY_INOUT when writable; the core decides whether to write it)."""
+    ai = getattr(obj, "__array_interface__", None)
+    if ai is not None:
+        return not (isinstance(ai.get("data"), tuple) and ai["data"][1])
+    try:
+        return not memoryview(obj).readonly
+    except TypeError:
+        return False
 
 
 def _buffer_in(obj, accept, ndims, arg):
@@ -6001,8 +6012,14 @@ class _Estimator:
         call's keyword arrays, `_keyword_array_block`'s (n, keys, arrays, ranks, shapes, dtypes, keep), or None."""
         family = self.__dict__["_family"]
         na, akeys, aaddr, aranks, ashapes, adtypes = (0, None, None, None, None, None) if block is None else block[:6]
+        xw = x.dtype
+        if (slot.op == OP_TRANSFORM or slot.op == OP_TRANSFORM + 1) and xw == DTYPE_F32 and not x.copied \
+                and _writable(x.keep):
+            # audit doors-data F (capi/mojolearn_core.h MOJOLEARN_ARRAY_INOUT on x_dtype): the caller's own float32 X,
+            # by pointer and writable, is marked so; the core alone decides whether to write it (copy=False)
+            xw |= ARRAY_INOUT
         if named is None and block is None:
-            rc = _member_call(family, h, slot.op, x.addr, x.rows, x.cols, x.dtype, ya.addr, ya.rows, ya.cols,
+            rc = _member_call(family, h, slot.op, x.addr, x.rows, x.cols, xw, ya.addr, ya.rows, ya.cols,
                               ya.dtype, wa.addr, wa.rows, wa.dtype, dst, rows, cols, code,
                               slot.flags | (x.steps << X_STEPS_SHIFT) | CALL_NOTICES, value)
             if rc and rc != NOTICED:
@@ -6020,7 +6037,7 @@ class _Estimator:
             n_dst, dsts, ranks, shapes, dtypes = (1, ctypes.addressof(dst_arr), (c_int64 * 1)(1 if vector else 2),
                                                   ctypes.addressof(shape_arr), (c_int64 * 1)(code))
             keep2 = (shape, dst_arr, shape_arr)
-        rc = _member_call_named(family, h, slot.op, x.addr, x.rows, x.cols, x.dtype, ya.addr, ya.rows, ya.cols,
+        rc = _member_call_named(family, h, slot.op, x.addr, x.rows, x.cols, xw, ya.addr, ya.rows, ya.cols,
                                 ya.dtype, wa.addr, wa.rows, wa.dtype, n, keys, kinds, numbers, integers, texts, tuples,
                                 handles, na, akeys, aaddr, aranks, ashapes, adtypes, n_dst, dsts, ranks, shapes, dtypes,
                                 slot.flags | (x.steps << X_STEPS_SHIFT) | CALL_NOTICES, value, byref(result))

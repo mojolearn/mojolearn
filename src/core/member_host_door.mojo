@@ -1726,14 +1726,17 @@ def member_host_fit_sparse_result(plan: MemberPlan, record: MemberSchemaRecord, 
 # ---- one operation over a fitted state
 
 
-def member_host_apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall) raises:
+def member_host_apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall,
+                      x_inout: Bool = False) raises:
     """Cast (`member_host_cast`), admit `operation`'s x (and y), then run it; its output in the caller's dtype and
     layout. A classifier fitted on numeric labels predicts labels (PREDICT) and takes SCORE's y as labels (a label
     the fit did not see is a miss). (The call with keywords, several outputs or a RESULT: `member_host_call`.)"""
     # the call-stage words the record keeps (spec C22), read in place; no second output (lane R1 READER-3: the body
     # is `_apply`, shared with `member_host_call`: an existing caller does the same work as before)
+    # P9 (lane doors-data; audit doors-data F): copy=False writes back only into an X the caller marked writable
+    # (MOJOLEARN_ARRAY_INOUT on x_dtype, `x_inout`): one Bool for every other call, nothing built
     _apply(plan, record, operation, call, record.call_words, MemberMatrix(), -1, False, False,
-           _copy_false(plan, record, operation, List[String](), List[SchemaValue]()))  # P9: one compare otherwise
+           x_inout and _copy_false(plan, record, operation, List[String](), List[SchemaValue]()))
 
 
 def _pending_refuse(record: MemberSchemaRecord, operation: Int, query: Int) raises:
@@ -1772,7 +1775,9 @@ def _query_said(plan: MemberPlan, record: MemberSchemaRecord, call: MemberCall, 
 def _write_back(x: MemberMatrix, dst: MemberMatrix, cast: Bool):
     """P9 (lane doors-data): a scaler's copy=False result written into the caller's X when X is a dense row-major
     host float32 matrix of the output's shape the core read in place (not cast: a cast X is a copy, as numpy's copy=
-    False keeps a converted array a copy). One copy of the output, once per such call."""
+    False keeps a converted array a copy). One copy of the output, once per such call. Reached only for an X the
+    caller marked WRITABLE (MOJOLEARN_ARRAY_INOUT on mojolearn_member_call / _call_named's x_dtype; audit doors-data
+    F): every other X is const and never written (capi/mojolearn_core.h)."""
     if cast or not x.given() or x.home != MEMBER_HOME_HOST or x.dtype != MEMBER_F32 or x.offset != 0:
         return
     if x.rows > 1 and x.stride != x.cols:
@@ -1989,7 +1994,8 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
     # StandardScaler(copy=False) (core/schema/scaler.json FILE FIX "in_place"): a caller may pass its X as the
     # transform's dst (an elementwise transform may alias X). Lane doors-data P9 (the deleted door's write-back,
     # preprocessing_input_pyapi_door.mojo:162): with copy=False the CORE writes the result back into a float32 X it
-    # read in place (`_write_back`), so no adapter decides it; copy=True (the default) never writes X
+    # read in place (`_write_back`), so no adapter decides it; copy=True (the default) never writes X. Audit doors-data
+    # F: only an X the caller handed WRITABLE (MOJOLEARN_ARRAY_INOUT on x_dtype) is written; any other X stays const
     _out_close(sink, record.labels)  # read only when the predict was decoded to labels
     if in_place:
         _write_back(caller_x, sink.caller, len(x_held) > 0)  # P9 (lane doors-data): copy=False only (one Bool otherwise)
@@ -2110,7 +2116,7 @@ def member_host_no_method(index: Int, operation: Int, query: Int) raises -> Stri
 
 def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall,
                      keys: List[String], values: List[SchemaValue], second: MemberMatrix,
-                     mut result: List[ResultArray]) raises:
+                     mut result: List[ResultArray], x_inout: Bool = False) raises:
     """A non-fit call of ABI 9 (C_LIBRARY_PASS3_SPEC.md 2.6: `mojolearn_member_call_named`; lane R1 READER-3):
     `member_host_apply` plus the METHOD'S KEYWORDS (`keys` / `values`: checked by the method's keyword view, Python's
     words for an unknown one, packed into its option words with the record's call words: the generator gives the two
@@ -2165,7 +2171,7 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
     var grid = len(record.grid_counts) > 0 and plan.family == MEMBER_FAMILY_SPLIT
     if len(keys) == 0 and not second.given() and not wants_result and not defaults and not grid:
         _apply(plan, record, operation, call, record.call_words, second, -1, False, False,
-               _copy_false(plan, record, operation, keys, values))  # P9 (lane doors-data): one compare otherwise
+               x_inout and _copy_false(plan, record, operation, keys, values))  # P9: one Bool otherwise (audit F)
         call.result_sink = 0  # audit-misc (sparse2 D): the caller's `result` is not this call's past its return
         return
     # a pending or unavailable method is refused before its keywords are read, as Python's attribute lookup fails
@@ -2218,7 +2224,7 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
         second_in_weights = method.second_in_weights
         second_dtype = method.out_dtypes[1]
     _apply(plan, record, operation, call, options, second, second_dtype, True, second_in_weights,
-           _copy_false(plan, record, operation, keys, values))  # P9 (lane doors-data): one compare otherwise
+           x_inout and _copy_false(plan, record, operation, keys, values))  # P9: one Bool otherwise (audit F)
     call.result_sink = 0  # audit-misc (sparse2 D): set above for a sparse X only; never left naming `result`
     _ = len(options)  # read by the member through call.params
     if wants_result:

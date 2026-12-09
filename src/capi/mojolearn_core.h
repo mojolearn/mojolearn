@@ -523,7 +523,9 @@ extern "C" {
 #define MOJOLEARN_DTYPE_NONE 14
 #define MOJOLEARN_DTYPE_DATETIME_NS 15
 /* ABI 9: or-ed into an array's dtype word of an array block (the neural surface, wave 2): the core may write the
- * array in place during the call (an optimizer step's parameters); it must then be float32, row-major. */
+ * array in place during the call (an optimizer step's parameters); it must then be float32, row-major. Or-ed into
+ * the x_dtype of mojolearn_member_call / _call_named (lane doors-data P9): X is writable, for a scaler's copy=False
+ * (mojolearn_member_call's note); every other X is const. */
 #define MOJOLEARN_ARRAY_INOUT 512
 /* ABI 10 (decision (g); docs/plans/C_LIBRARY_SPARSE_INPUT.md 2.1): A SPARSE MATRIX is one borrowed descriptor, passed
  * where the dense pointer goes (x of mojolearn_member_fit / _call / _call_named with x_dtype MOJOLEARN_LAYOUT_SPARSE and
@@ -1310,7 +1312,12 @@ int64_t mojolearn_member_fit(int64_t family, int64_t state,
  * its fit (the CALL stage) is refused here with that text, as Python's first predict / transform refuses it; a method
  * the C path does not serve yet (its manifest "c_pending" words) is refused here in those words. x is never written
  * (const): an in-place transform (StandardScaler(copy=False)) is the caller passing its own X buffer as dst, of the
- * same dtype, layout and shape (ABI 8). */
+ * same dtype, layout and shape (ABI 8). THE ONE EXCEPTION, which the caller asks for (lane doors-data P9): x_dtype
+ * or-ed with MOJOLEARN_ARRAY_INOUT says X is WRITABLE (here and in mojolearn_member_call_named); a StandardScaler or
+ * MinMaxScaler transform / inverse_transform whose copy is False (the call's keyword, else the constructor's) then
+ * also writes its result into X when X is a dense row-major float32 host matrix of the output's shape that the core
+ * read in place (any other X: a copy, as numpy's copy=False; not written). The bit is taken out of x_dtype before X
+ * is read; without it X is never written by any operation. */
 int64_t mojolearn_member_call(int64_t family, int64_t state, int64_t op,
                               const void *x, int64_t rows, int64_t cols, int64_t x_dtype,
                               const void *y, int64_t y_rows, int64_t y_cols, int64_t y_dtype,

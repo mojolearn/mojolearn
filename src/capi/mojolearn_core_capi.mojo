@@ -217,6 +217,7 @@ from core.member_schema_types import SCHEMA_INTEGERS_BOOLS
 from core.member_schema_types import SCHEMA_ARRAY_FROM_F32, SCHEMA_ARRAY_FROM_F16  # lane leftovers-b
 from core.member_abi import MEMBER_X_AS_GIVEN, MEMBER_Y_AS_GIVEN, MEMBER_DATETIME_NS, MEMBER_I32, MEMBER_U8
 from core.member_abi import MEMBER_X_FP_WORDS  # lane doors-data D5
+from capi.capi_abi import CAPI_ARRAY_INOUT  # audit doors-data F: a writable X of a call (copy=False's write-back)
 from core.member_labels import MEMBER_CLASSES_GIVEN
 from core.member_families import MEMBER_FAMILY_LM_CAUSAL, MEMBER_FAMILY_NN_BLOCK
 # lane old-python-core r2 F8: THE TABLE X (MOJOLEARN_X_TABLE), admitted once at this boundary; read by the Gbdt member
@@ -866,7 +867,11 @@ def mojolearn_member_call(family: Int, state: Int, op: Int, x: Int, rows: Int, c
                                     query - 1 if query > 0 else -1, notices_word)
         ref plan = entry[].plan
         var call = MemberCall(plan.route, entry[].state)
-        call.x = _x_view(x, rows, cols, x_dtype)  # cast by the core's door when it is not float32 row-major
+        # audit doors-data F: MOJOLEARN_ARRAY_INOUT on x_dtype is the caller's word that X is WRITABLE (a scaler's
+        # copy=False writes its result back into it, core/member_host_door.mojo `_write_back`); taken out here, once,
+        # so the core reads X's dtype as before. Without it X is never written (const, capi/mojolearn_core.h)
+        var x_inout = (x_dtype & CAPI_ARRAY_INOUT) != 0
+        call.x = _x_view(x, rows, cols, x_dtype & ~CAPI_ARRAY_INOUT)  # cast by the core's door when not f32 row-major
         call.x.steps = steps
         call.y = _y_view(y, y_rows, y_cols, y_dtype)
         # SCORE's sample_weight, float32 or float64 as the caller holds it (cast once by the core's door)
@@ -878,7 +883,7 @@ def mojolearn_member_call(family: Int, state: Int, op: Int, x: Int, rows: Int, c
         if query > 0:
             call.flags = MEMBER_FAMILY_QUERY
             call.block = query - 1
-        member_host_apply(plan, entry[].record, op, call)  # the record read in place: no other lookup
+        member_host_apply(plan, entry[].record, op, call, x_inout)  # the record read in place: no other lookup
         _ = len(strided.x)  # read through call's views during the call
         _ = len(strided.y)
         _ = len(strided.weights)
@@ -1628,7 +1633,9 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                 # caller after the call (`minted`)
                 member_host_lift_groups(fmm.params, named.keys, named.values, minted)
         var call = MemberCall(plan.route, entry[].state)
-        call.x = _x_view(x, rows, cols, x_dtype)  # cast by the core's door when it is not float32 row-major
+        # audit doors-data F: MOJOLEARN_ARRAY_INOUT on x_dtype: X is writable (copy=False's write-back), taken out once
+        var x_inout = (x_dtype & CAPI_ARRAY_INOUT) != 0
+        call.x = _x_view(x, rows, cols, x_dtype & ~CAPI_ARRAY_INOUT)  # cast by the core's door when not f32 row-major
         call.x.steps = steps
         call.y = _y_view(y, y_rows, y_cols, y_dtype)
         call.weights = _w_view(weights, weights_len, weights_dtype)
@@ -1818,7 +1825,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             if query > 0:
                 call.flags = MEMBER_FAMILY_QUERY
                 call.block = query - 1
-            member_host_call(plan, entry[].record, op, call, named.keys, named.values, second, kept)
+            member_host_call(plan, entry[].record, op, call, named.keys, named.values, second, kept, x_inout)
         _ = len(block.ptrs)  # the block's own words (a cast, a reordered list) are read through call's words
         _ = len(block.held)
         _ = len(strided.x)  # interface version 14: the strided copies and the reordered X, read through call's views
