@@ -4030,11 +4030,11 @@ function_conformance <- list(
     list(path = "parallel_ensemble.fit_boosting", skip = NULL, unknown_keyword = "TypeError: fit_boosting() got an unexpected keyword argument 'bogus'", refusal = list(param = "estimator", value = "bogus", text = "TypeError: requires mojolearn.GradientBoosting"),
          required_arrays = 2L, owes_case = FALSE, twice = TRUE,
          cases = list(
-      list(source = "bindings/parallel_public_native_door.mojo:448-450 (the plan's class: an object of no plan class)", skip = NULL,
+      list(source = "core/function_route.mojo _column_refusal (its schema's devices are gpu only: the trees audit, core/schema/functions/parallel_ensemble.json; as parallel_classical.fit_logistic)", skip = NULL,
            values = list("estimator" = 5L),
            arrays = list("X" = matrix(c(0, 0x1.0000000000000p+0, 0x1.0000000000000p+1, 0x1.8000000000000p+1, 0x1.0000000000000p+2, 0x1.4000000000000p+2, 0x1.8000000000000p+2, 0x1.c000000000000p+2), nrow = 4L, ncol = 2L, byrow = TRUE), "y" = c(0, 0x1.0000000000000p+0, 0, 0x1.0000000000000p+0)),
            expect = list(),
-           refusal = "TypeError: requires mojolearn.GradientBoosting"))),
+           refusal = "NotImplementedError: mojolearn core: parallel_ensemble.fit_boosting has no kernel on this library's column (cpu identical); it runs on a GPU column: load libmojolearn_core_<target>_identical (or _fast) beside this library"))),
     list(path = "parallel_ensemble.fit_forest", skip = NULL, unknown_keyword = "TypeError: fit_forest() got an unexpected keyword argument 'bogus'", refusal = list(param = "estimator", value = "bogus", text = "TypeError: fit_forest requires a mojolearn RandomForest or ExtraTrees estimator"),
          required_arrays = 2L, owes_case = FALSE, twice = TRUE,
          cases = list(

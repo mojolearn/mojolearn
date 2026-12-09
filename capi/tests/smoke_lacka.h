@@ -286,7 +286,8 @@ static void smoke_lacka2(const double *labels) {
 
 /* ---- lane lack-a3 (2026-12-07): the rest of lack-a's list through C ----
  *   ES FILE     ExponentialSmoothing(endog, seasonal_periods=4) fitted: "mojolearn-holtwinters-1"; the loaded state
- *               (no endog, no refit) forecasts(6) the same bytes and its refit is refused ("endog is empty").
+ *               (its endog saved: lane fix-trees-meta) forecasts(6) the same bytes, and its refit forecasts them
+ *               again (lane roundtrip-trees; was: the refit refused "endog is empty").
  *   HDB FILE    HDBSCAN(min_cluster_size=4, min_samples=3, prediction_data=True) fitted on the fixture:
  *               "mojolearn-hdbscan-2"; the loaded state's labels_ and approximate_predict(X) are the same bytes, and
  *               its probabilities_ is refused (Python's loaded model has none).
@@ -362,10 +363,18 @@ static void smoke_lacka3(const double *y) {
                 OK(lacka_hw_forecast(f2, s2, after));
                 CHECK(!memcmp(before, after, sizeof before),
                       "lack-a3: ExponentialSmoothing forecasts other bytes after save and load");
-                CHECK(mojolearn_member_fit(f2, s2, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, 0, MOJOLEARN_DTYPE_F32,
-                                           NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL,
-                                           NULL, NULL, NULL) != 0 && strstr(last_error(), "endog is empty") != NULL,
-                      "lack-a3: a loaded ExponentialSmoothing refits (%s)", last_error());
+                /* lane roundtrip-trees: the file holds endog since 4de61f456b (fix-trees-meta) and the load makes
+                 * the state with it, so a loaded ExponentialSmoothing REFITS, as the fitted one does, to the same
+                 * forecast (same endog, same saved settings). Was: the refit refused "endog is empty"; once the refit
+                 * worked, this check printed a stale last_error of an earlier part (a KMeans sparse refusal). */
+                OK(mojolearn_member_fit(f2, s2, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, 0, MOJOLEARN_DTYPE_F32,
+                                        NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL,
+                                        NULL, NULL, NULL));
+                float refit[6];
+                memset(refit, 0, sizeof refit);
+                OK(lacka_hw_forecast(f2, s2, refit));
+                CHECK(!memcmp(before, refit, sizeof before),
+                      "lack-a3: a loaded ExponentialSmoothing refits to another forecast than the fitted one");
                 OK(mojolearn_member_free(f2, s2));
             }
             OK(mojolearn_member_free(family, state));

@@ -18,8 +18,9 @@ float64 [features, approx_dim, n_classes (0: None), bias, best_iteration, stoppe
 boosting], FEATURE_IMPORTANCES float32 1 x features (0 rows: none; the import takes the public float64 vector).
 The file: category_map <i8 (when held), feature_importances <f8 (when held), loss (text), model <u1 (the text's
 UTF-8 bytes), meta <i8 [n_features_in_, approx_dim_, n_classes_ or -1, best_iteration_ or -1, stopped_early_],
-bias <f8 [bias_], params (the construct values' text), fitted <f8 [learning_rate_, boosting code], and an adapter
-classifier's classes (lane fix-trees-meta; a file without params / fitted is refused at the load).
+bias <f8 [bias_], params (the construct values' text, `loss` left out: its own member), fitted <f8 [learning_rate_,
+boosting code], and an adapter classifier's classes (lane fix-trees-meta; a file without params / fitted is refused at
+the load).
 
 What the loaded model does not hold: fit_loop_ is refused after the load in Python's words (`ArchiveLoad.not_held`);
 the curves are empty blocks, as the loaded model's None.
@@ -39,7 +40,7 @@ from core.native_archive_reader import (
 )
 from gbdt.native_archive_gbdt_text import native_archive_gbdt_dim  # lane split-seams-b (moved unchanged)
 from core.native_archive_writer import native_archive_gbdt_members, archive_f64_words, archive_add_named
-from core.archive_member_module import archive_params_text, archive_put_params
+from core.archive_member_module import archive_params_text_except, archive_put_params
 from core.native_archive_write import NativeArchiveMember, archive_string
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, MEMBER_OP_EXPORT, MEMBER_EXPORT_BYTES, MEMBER_BLOCK_SCALARS,
@@ -149,7 +150,12 @@ def archive_save_gbdt(plan: MemberPlan, record: MemberSchemaRecord, state: Int) 
     # answered another member digest (core/member_digest.mojo hashes both and the settings). Now `params` (the record's
     # construct values, the module file's text: core/archive_member_module.mojo `archive_params_text`) and `fitted`
     # <f8 [learning_rate_, boosting code] (SCALARS words 6 and 8); a file without them is refused at the load. Once per save
-    archive_add_named(file, archive_string(String("params"), archive_params_text(record, False)))
+    # lane roundtrip-trees (smoke 17b5d89640: 190 GBDT lanes refused "the model file saved again from its loaded
+    # state differs at byte N" / "holds N bytes"): `loss` is the file's own `loss` member, which the load puts first;
+    # written in the text too, the loaded state's keys came back in another order (or with one more), so a loaded
+    # model saved again wrote another `params`. Left out of the text (`archive_params_text_except`)
+    archive_add_named(file, archive_string(String("params"),
+                                           archive_params_text_except(record, False, String("loss"))))
     var fitted: List[Float64] = [archive_f64_at(scalars, 6, est), archive_f64_at(scalars, 8, est)]
     archive_add_named(file, archive_f64_words(String("fitted"), fitted))
     if est == "GradientBoostingClassifier":

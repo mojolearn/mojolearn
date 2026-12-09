@@ -19160,7 +19160,7 @@ def _function_391() raises -> Int:
     var a_c0_1: List[Float32] = [0.0, 1.0, 0.0, 1.0]
     akeys_c0.append(String("y"))
     arrays_c0.append(FunctionArray.f32(a_c0_1^, 4, 0))
-    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("TypeError: requires mojolearn.GradientBoosting"), String("parallel_ensemble.fit_boosting case 0 (bindings/parallel_public_native_door.mojo:448-450 (the plan's class: an object of no plan class))"))
+    _refused(fid, keys_c0, values_c0, akeys_c0, arrays_c0, String("NotImplementedError: mojolearn core: parallel_ensemble.fit_boosting has no kernel on this library's column (cpu identical); it runs on a GPU column: load libmojolearn_core_<target>_identical (or _fast) beside this library"), String("parallel_ensemble.fit_boosting case 0 (core/function_route.mojo _column_refusal (its schema's devices are gpu only: the trees audit, core/schema/functions/parallel_ensemble.json; as parallel_classical.fit_logistic))"))
     replayed += 1
     return replayed
 

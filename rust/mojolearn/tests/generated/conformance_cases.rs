@@ -8900,7 +8900,7 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         refusal: Some(Refusal { param: "estimator", value: CaseValue::Str("bogus"), stage: "construct", text: "TypeError: requires mojolearn.GradientBoosting" }),
         twice: true,
         cases: &[
-            FnCase { source: "bindings/parallel_public_native_door.mojo:448-450 (the plan's class: an object of no plan class)", values: &[("estimator", CaseValue::Int(5))], arrays: &[FnArray { key: "X", dtype: "F32", rows: 4, cols: 2, data: &[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0], texts: &[], shape: &[] }, FnArray { key: "y", dtype: "F32", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("TypeError: requires mojolearn.GradientBoosting") },
+            FnCase { source: "core/function_route.mojo _column_refusal (its schema's devices are gpu only: the trees audit, core/schema/functions/parallel_ensemble.json; as parallel_classical.fit_logistic)", values: &[("estimator", CaseValue::Int(5))], arrays: &[FnArray { key: "X", dtype: "F32", rows: 4, cols: 2, data: &[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0], texts: &[], shape: &[] }, FnArray { key: "y", dtype: "F32", rows: 4, cols: 0, data: &[0.0, 1.0, 0.0, 1.0], texts: &[], shape: &[] }], expect: &[], refusal: Some("NotImplementedError: mojolearn core: parallel_ensemble.fit_boosting has no kernel on this library's column (cpu identical); it runs on a GPU column: load libmojolearn_core_<target>_identical (or _fast) beside this library") },
         ],
     },
     FunctionCase {
