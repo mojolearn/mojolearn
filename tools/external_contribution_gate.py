@@ -244,7 +244,7 @@ def cpu_checks(args):
             for path in root.rglob("*"):
                 if path.is_symlink():
                     raise ValueError("Candidate checked source tree contains a symlink")
-        for name in ("CITATION.cff", "capi/VERSION", "python_capi/pyproject.toml",
+        for name in ("CITATION.cff", "capi/VERSION.txt", "python_capi/pyproject.toml",
                      "python_capi/mojolearn_diagnostics.py"):
             candidate_file(candidate, name)
         # (The old Python package's static gates, bindings/wheel_ci.py versions / pins / inventory, went with that

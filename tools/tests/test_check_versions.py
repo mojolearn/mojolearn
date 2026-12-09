@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""tools/ops/check_versions.py: every place that states the package version against capi/VERSION, on a fixture tree
+"""tools/ops/check_versions.py: every place that states the package version against capi/VERSION.txt, on a fixture tree
 shaped like the repository's files (lane leftovers-tools audit, 2026-12-09), and the repository itself."""
 import sys
 from pathlib import Path
@@ -35,7 +35,7 @@ FORMS = {
 
 def tree(root, version="0.9.2", **override):
     (root / "capi").mkdir(parents=True, exist_ok=True)
-    (root / "capi" / "VERSION").write_text(version + "\n")
+    (root / "capi" / "VERSION.txt").write_text(version + "\n")
     for path, form in FORMS.items():
         f = root / path
         f.parent.mkdir(parents=True, exist_ok=True)
@@ -54,7 +54,7 @@ def test_each_differing_place_is_named(tmp_path):
     for path in FORMS:
         root = tree(tmp_path / path.replace("/", "_"), **{path: "0.9.1"})
         bad = CV.problems(root)
-        assert len(bad) == 1 and bad[0].startswith("VERSION %s says 0.9.1, capi/VERSION 0.9.2" % path), (path, bad)
+        assert len(bad) == 1 and bad[0].startswith("VERSION %s says 0.9.1, capi/VERSION.txt 0.9.2" % path), (path, bad)
     root = tree(tmp_path / "missing")
     (root / "r" / "mojolearn" / "DESCRIPTION").unlink()
     assert CV.problems(root) == ["VERSION r/mojolearn/DESCRIPTION is missing (hand place)"]
