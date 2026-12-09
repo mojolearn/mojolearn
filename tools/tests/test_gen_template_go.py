@@ -15,6 +15,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "ops"))
 
 from adapter_templates import go_template  # noqa: E402
+from adapter_templates import names, plan  # noqa: E402
+import check_adapter_names  # noqa: E402
 
 ESTIMATORS = "go/mojolearn/estimators_generated.go"
 FUNCTIONS = "go/mojolearn/functions_generated.go"
@@ -332,3 +334,83 @@ def test_a_broken_manifest_entry_never_raises():
     files = render(manifest([broken, weird, estimator("Fine")]))
     assert "// LEFT: Odd:" in files[ESTIMATORS] and "// LEFT: lower:" in files[ESTIMATORS]
     assert "func NewFine(" in files[ESTIMATORS]
+
+
+# ---- lane adapter-names: the one name rule (adapter_templates/names.py) and the generator's name check
+
+
+def test_a_reserved_word_argument_takes_arg():
+    f = function(arrays=[{"name": "range", "rank": 1, "dtypes": ["F64"]}],
+                 signature=[{"name": "range", "array": True}])
+    text = render(manifest(functions=[f]))[FUNCTIONS]
+    assert "// LEFT: m.f:" not in text
+    assert "func MF(rangeArg " in text
+    assert "(range " not in text
+
+
+def test_a_dotted_function_gives_a_legal_exported_name():
+    f = function("Cls.method", module="", path="Cls.method")
+    text = render(manifest(functions=[f]))[FUNCTIONS]
+    assert "func ClsMethod(" in text
+    assert "// ClsMethod is Cls.method:" in text
+    assert names.legal("go", "ClsMethod", "function") is None
+
+
+def test_a_non_identifier_estimator_name_is_renamed_and_documented():
+    text = render(manifest([estimator("make_thing")]))[ESTIMATORS]
+    assert "type MakeThing struct{ *Model }" in text
+    assert "// Its core name is `make_thing`." in text
+    assert 'case "make_thing":\n\t\treturn &MakeThing{m}' in text
+    assert "func NewMakeThing(" in text
+
+
+def test_names_colliding_after_pascal_and_illegal_names_fail_the_check():
+    rows = [("package", "function", "fit_predict", go_template.pascal("fit_predict")),
+            ("package", "function", "fitPredict", go_template.pascal("fitPredict"))]
+    failures = check_adapter_names.check_identifiers("go", rows)
+    assert len(failures) == 1 and "collides" in failures[0] and "FitPredict" in failures[0]
+    failures = check_adapter_names.check_identifiers("go", [("args:func:f", "param", "len", "len"),
+                                                            ("package", "function", "type", "type")])
+    assert len(failures) == 2
+    assert "predeclared" in failures[0] and "reserved" in failures[1]
+
+
+def test_identifiers_of_a_manifest_pass_the_name_check():
+    est = estimator("Est", methods=[method(), method("transform", "TRANSFORM", "rows")],
+                    attributes=[{"name": "coef_", "dtype": "F32", "rank": 1, "shape": "[d]", "doc": "C."}])
+    fns = [function(arrays=[{"name": "range", "rank": 1, "dtypes": ["F64"]}],
+                    signature=[{"name": "range", "array": True}]),
+           function("Cls.method", module="", path="Cls.method")]
+    man = manifest([est, estimator("make_thing")], functions=fns)
+    plans = plan.build_plans(man, CONFORMANCE_DOC, None)
+    rows = list(go_template.identifiers(plans))
+    emitted = {(r[0], r[3]) for r in rows}
+    assert ("package", "ClsMethod") in emitted and ("package", "MakeThing") in emitted
+    assert ("args:func:m.f", "rangeArg") in emitted
+    assert ("type:Est", "Transform") in emitted
+    assert check_adapter_names.check_identifiers("go", rows) == []
+    # deterministic: the same names twice
+    assert rows == list(go_template.identifiers(plan.build_plans(man, CONFORMANCE_DOC, None)))
+
+
+def admit(name, arrays):
+    return {"name": name, "op": "CALL", "call": "admit", "params": [], "inputs": [], "positional": [],
+            "arrays": [{"name": a, "dtypes": ["F32"]} for a in arrays], "output": {"form": "result"},
+            "outputs": [{"name": "out", "kind": "tensor"}]}
+
+
+def test_arguments_are_scoped_per_wrapper_not_per_type():
+    """The orchestrator's check run (2026-12-09, Conv2d / Session): a method taking `X` and another taking `x` are two
+    Go functions; each argument is `x` in its own scope, no collision. One method taking both gives x and xArg."""
+    est = estimator("Conv", methods=[method(), admit("forward", ["x"]), admit("backward", ["X"]),
+                                     admit("both", ["X", "x"])])
+    plans = plan.build_plans(manifest([est]), CONFORMANCE_DOC, None)
+    rows = list(go_template.identifiers(plans))
+    args = {(r[0], r[2]): r[3] for r in rows if r[0].startswith("args:")}
+    assert args[("args:type:Conv.Forward", "x")] == "x"
+    assert args[("args:type:Conv.Backward", "X")] == "x"
+    assert {args[("args:type:Conv.Both", "X")], args[("args:type:Conv.Both", "x")]} == {"x", "xArg"}
+    assert check_adapter_names.check_identifiers("go", rows) == []
+    # pooled into one type scope, the two are reported: the check compares names only within one emitted scope
+    pooled = [("args:type:Conv", "param", "X", "x"), ("args:type:Conv", "param", "x", "x")]
+    assert len(check_adapter_names.check_identifiers("go", pooled)) == 1

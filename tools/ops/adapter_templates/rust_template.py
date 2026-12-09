@@ -33,6 +33,11 @@ THE NAMING RULE (one rule; a collision is refused here in words, never renamed s
   - a function is its Python name in lower case in the module of its public path (`metrics.r2_score` ->
     `functions::metrics::r2_score`), its call builder the CamelCase of the name (`R2Score`); a module path segment
     is lower case; a constant keeps its Python name (`constants::astro::GM_EARTH`);
+  - every name above goes through the one name rule of every adapter (adapter_templates/names.py, lane
+    adapter-names): a dot of a class-scoped function and any other non-identifier character become `_`
+    (`LanguageModelTrainer.parameter_registry` -> `languagemodeltrainer_parameter_registry`, call builder
+    `LanguageModelTrainerParameterRegistry`), and the docs of a renamed function or constant give its core name;
+    `identifiers(plans)` answers every emitted name for tools/ops/check_adapter_names.py;
   - a C function and a #define keep their C names.
 
 What is not offered (offer.py's rules, plus what Rust has no form for here) is listed with its reason in the header
@@ -61,6 +66,10 @@ import re
 from pathlib import Path
 
 from adapter_templates import plan
+# THE ONE NAME RULE (lane adapter-names): every Rust identifier of a manifest name goes through name_rule.ident("rust",
+# ...) by rust_ident / type_ident / camel / the constant name below (imported under this name: `names` is the local
+# Names table of many functions here)
+from adapter_templates import names as name_rule
 
 
 def _plans_of(x):
@@ -92,11 +101,8 @@ class TemplateError(ValueError):
 
 # ---- Rust's words ----------------------------------------------------------------------------------------------
 
-KEYWORDS = {"as", "break", "const", "continue", "crate", "else", "enum", "extern", "false", "fn", "for", "if", "impl",
-            "in", "let", "loop", "match", "mod", "move", "mut", "pub", "ref", "return", "self", "static", "struct",
-            "super", "trait", "true", "type", "unsafe", "use", "where", "while", "async", "await", "dyn", "abstract",
-            "become", "box", "do", "final", "macro", "override", "priv", "typeof", "unsized", "virtual", "yield",
-            "try", "gen", "union"}
+# Rust's strict and reserved keywords: the one table of them is names.RESERVED["rust"] (lane adapter-names)
+KEYWORDS = name_rule.RESERVED["rust"]
 
 #: the names the runtime exports at the crate root (src/lib.rs): an estimator struct may not take one
 RUNTIME_NAMES = {"ArrayData", "ArrayElement", "DateTimes", "PACKAGE_VERSION", "SCHEMA_HASH",
@@ -155,25 +161,42 @@ RUNTIME_CALLS = ["mojolearn_core_abi_version", "mojolearn_core_schema_hash", "mo
                  "mojolearn_estimator_attribute_form", "mojolearn_device_word"]
 
 
-def rust_ident(name, where):
-    """A method, setter, attribute, function or module name: the Python name in lower case; a keyword + `_`."""
-    s = str(name).lower()
-    if not re.fullmatch(r"[a-z_][a-z0-9_]*", s) or s == "_":
-        raise TemplateError("%s: %r gives no Rust identifier under the naming rule (lower case [a-z0-9_])"
-                            % (where, name))
-    return s + "_" if s in KEYWORDS else s
+def rust_ident(name, where, kind="method"):
+    """A method, setter, attribute, field, argument, function or module name: the Python name in lower case, through
+    the one name rule (names.ident, lane adapter-names): a dot (a class-scoped function, `Class.method`) or any other
+    non-identifier character becomes `_`, a leading digit takes `n`, a keyword takes `_` (`type` -> `type_`; never
+    r#name, which self / Self / super / crate have no form of). `where` names the place for the caller's words."""
+    return name_rule.ident("rust", str(name).lower(), kind)
 
 
 def type_ident(name, where):
-    if not re.fullmatch(r"[A-Z][A-Za-z0-9]*", str(name)):
+    """A struct or builder name: the Python class name as it is, through the one name rule (names.ident); a name that
+    is not then CamelCase ([A-Z][A-Za-z0-9]*) is refused in words."""
+    s = name_rule.ident("rust", str(name), "type")
+    if not re.fullmatch(r"[A-Z][A-Za-z0-9]*", s):
         raise TemplateError("%s: %r is no Rust type name (the naming rule keeps a Python class name as it is: "
                             "[A-Z][A-Za-z0-9]*)" % (where, name))
-    return name
+    return s
 
 
 def camel(name, where):
-    """A function's call builder: the CamelCase of its name (r2_score -> R2Score)."""
-    return type_ident("".join(p[:1].upper() + p[1:] for p in str(name).split("_") if p), where)
+    """A function's call builder: the CamelCase of its name after the one name rule's plain step (r2_score -> R2Score;
+    a class-scoped LanguageModelTrainer.parameter_registry -> LanguageModelTrainerParameterRegistry)."""
+    return type_ident("".join(p[:1].upper() + p[1:] for p in name_rule.plain("rust", name).split("_") if p), where)
+
+
+def constant_ident(name, where):
+    """A constant's name: the Python name as it is (case kept: GM_EARTH), through the one name rule (names.ident)."""
+    return name_rule.ident("rust", str(name), "constant")
+
+
+def renamed_doc(core, emitted, pad, name=None):
+    """The doc lines of a definition whose Rust name is not its name (`name`, default `core`) in lower case (a dot, a
+    keyword, any other rename of the name rule): names.renamed_doc of `core` (its full path), so the generated docs
+    give its core name. [] otherwise."""
+    if emitted == str(core if name is None else name).lower():
+        return []
+    return ["%s///" % pad, "%s/// %s" % (pad, name_rule.renamed_doc(core, emitted))]
 
 
 def rust_str(text):
@@ -1040,7 +1063,57 @@ class Names:
             raise TemplateError("%s: %s gives the Rust name %s, which is taken (the naming rule refuses a collision)"
                                 % (self.where, what, name))
         self.used.add(name)
+        record(self.where, what, python, name)
         return name
+
+
+# ---- the identifiers this template emits (lane adapter-names; tools/ops/check_adapter_names.py) ----------------------
+
+#: while `identifiers` renders: (scope, kind, core, emitted) of every name a Names table gives and every struct named;
+#: None otherwise (a plain render records nothing)
+_RECORD = None
+#: the file `identifiers` is rendering ("est" / "fn" / "const"): the scope's prefix, so a function's call builder and an
+#: estimator of one name are kept apart (two Rust modules)
+_SECTION = [""]
+#: a Names `what`'s first word -> the check's kind of identifier (names.KINDS)
+WHAT_KINDS = {"method": "method", "parameter": "method", "constructor": "method", "attribute": "attribute",
+              "field": "field", "argument": "param", "module": "module", "constant": "constant",
+              "function": "function", "type": "type"}
+
+
+def record(scope, what, python, name):
+    """Record one emitted name while `identifiers` renders (no-op otherwise)."""
+    if _RECORD is None:
+        return
+    words = str(what).split()
+    kind = WHAT_KINDS.get(words[0] if words else "", "local")
+    if kind == "function" and "(its call builder)" in what:
+        kind = "type"
+    elif kind == "function" and "(its id)" in what:
+        kind = "constant"
+    core = python if python is not None else (words[1] if len(words) > 1 else name)
+    scope = str(scope).replace(" (constructors)", "")
+    _RECORD.append(("%s:%s" % (_SECTION[0], scope), kind, core, name))
+
+
+def identifiers(plans):
+    """Every identifier the Rust files give (check_adapter_names.py): (scope, kind, core name, emitted) of each name
+    the Names tables take (methods, setters, accessors, fields, functions, call builders and their arguments, modules,
+    constants) and each struct (estimator, builder, result object), from the same render, so nothing is missed. The
+    scope is the Rust namespace: "est:<Struct>" (an impl), "est:<Struct>Builder", "est:crate" (the structs),
+    "fn:functions.<module>", "fn:<CallBuilder>" (its arguments), "const:constants.<module>"."""
+    global _RECORD
+    plans = _plans_of(plans)
+    rows = []
+    _RECORD = rows
+    try:
+        for section, text in (("est", estimators_text), ("fn", functions_text), ("const", constants_text)):
+            _SECTION[0] = section
+            text(plans)
+    finally:
+        _RECORD = None
+        _SECTION[0] = ""
+    return rows
 
 
 #: lane wire-gen: the estimator structs this file declares (estimators_text fills it before rendering), so an admit
@@ -1076,6 +1149,7 @@ def admit_rs(e, m, cell, names):
             if parg in fixed or parg == "options":
                 parg += "_"
             fixed.append(parg)
+            record("%s.%s" % (e["name"], name), "argument %s" % a["held_by"], a["held_by"], parg)
             args.append("%s: &dyn HeldArrays" % parg)
             order.append(("list", "%s.held_arrays()" % parg))
             extra.append((a["held_by"], parg))
@@ -1084,6 +1158,7 @@ def admit_rs(e, m, cell, names):
         if arg in fixed or arg == "options":
             arg += "_"
         fixed.append(arg)
+        record("%s.%s" % (e["name"], name), "argument %s" % a["name"], a["name"], arg)
         if m.get("arrays_named"):
             args.append("%s: &[(&str, ArrayRef<'_>)]" % arg)
             variadic = ("named", arg)
@@ -1189,6 +1264,13 @@ def method_forms_doc(m):
 def method_rs(e, m, kind, detail, cell, names):
     # lane forms-a round 2: the method keys' doc lines, before the method's own (none before nothing)
     lines = method_rs_lines(e, m, kind, detail, cell, names)
+    # lane adapter-names: a method the name rule renames (a keyword: match -> match_) gives its core name in the doc
+    # of each of its forms (`match_`, `match__with`, `match__into`, ...); a protocol method keeps Rust's idiom
+    public = str(m["public"])
+    if lines and m.get("protocol") not in PROTOCOL:
+        note = renamed_doc(public, rust_ident(public, "%s.%s" % (e["name"], public)), "    ")
+        if note:
+            lines = [x for line in lines for x in (note + [line] if line.startswith("    pub fn ") else [line])]
     return (method_forms_doc(m) + lines) if lines else lines
 
 
@@ -1455,6 +1537,7 @@ def object_structs(e):
         if struct in seen:
             continue
         seen.add(struct)
+        record("crate", "type %s" % struct, "%s.%s" % (e["name"], m["name"]), struct)
         out += doc("Python's `%s` of `%s.%s`: the fitted attributes the call returns, each read once after it, as "
                    "stored (None: a None attribute)." % (m["result_object"].get("class"), e["name"], m["public"]))
         out += ["#[derive(Clone, Debug, PartialEq)]", "pub struct %s {" % struct]
@@ -1472,6 +1555,7 @@ def object_structs(e):
         if struct in seen:
             continue
         seen.add(struct)
+        record("crate", "type %s" % struct, "%s.%s" % (e["name"], a["name"]), struct)
         out += doc("Python's `%s` (`%s.%s`): its fitted fields read as stored, its settings as the parameter values."
                    % (a["compose"].get("class"), e["name"], a["name"]))
         out += ["#[derive(Clone, Debug, PartialEq)]", "pub struct %s {" % struct]
@@ -1488,6 +1572,7 @@ def attribute_rs(e, a, typed, names):
     ident = names.take(rust_ident(a["name"], "%s.%s" % (e["name"], a["name"])), "attribute %s" % a["name"], a["name"])
     served = a.get("as") or a.get("dtype")
     text = doc("%s (`%s`, %s)." % (str(a.get("doc", "")).rstrip("."), a.get("shape"), served), "    ")
+    text += renamed_doc(a["name"], ident, "    ")  # lane adapter-names: a renamed accessor gives its core name
     if call == "class_value":
         return text + ["    ///", "    /// The class's constant (no core read).",
                        "    pub fn %s(&self) -> &'static str {" % ident, "        %s" % rust_str(str(a["class_value"])),
@@ -1589,6 +1674,7 @@ def estimator_rs(e):
         if p["name"] == "numeric_mode":
             text += " Kernels exist for: %s; the linked library runs one mode (`column()`)." % ", ".join(e["modes"])
         out += doc(text, "    ")
+        out += renamed_doc(p["name"], ident, "    ")  # lane adapter-names: a renamed setter gives its core name
         # (lane adapt2, wire-gen2 A10.4: a "lent" param's ARRAY is lent at any size: put_lent_static)
         out += ["    pub fn %s(mut self, value: %s) -> Self {" % (ident, ty),
                 "        self.params.%s(%s, %s);" % ("put_lent_static" if p.get("lent") else "put_static",
@@ -1930,6 +2016,8 @@ def estimators_text(plans):
             out += ["// LEFT: %s: %s" % (e["name"], " ".join(str(why).split())), ""]
             continue
         seen.update((e["name"], e["name"] + "Builder"))
+        record("crate", "type %s" % e["name"], e["name"], e["name"])
+        record("crate", "type %sBuilder" % e["name"], e["name"], e["name"] + "Builder")
         out += lines
     # lane wire-gen (C56): "<Class>.<method>" is `<Class>::<method>(params)`: the state made by the ENTRY's name (its
     # own params, defaults and checks), a <Class>
@@ -1999,6 +2087,7 @@ def function_rs(f, ind, names):
     call_names = Names(struct, CALL_RESERVED)
     sig_names = {x["name"] for x in f["signature"]}
     outs = []
+    arg_core = {}
     for s in f["signature"]:
         n = s["name"]
         # NAMING RULE (orchestrator, wave-1 wiring): two arguments that differ only in letter case (kpss_test's
@@ -2012,6 +2101,7 @@ def function_rs(f, ind, names):
         while stem in CALL_RESERVED:
             stem += "_"
         arg = call_names.take(stem, "argument %s" % n)
+        arg_core[arg] = n  # lane adapter-names: its core name, for the docs of a renamed argument
         filled = f["filled_all"]
         if filled and n == filled[0] and len(filled[1]) == 1 and len(filled[2]) == 1:
             # lane adapt2 (misc-b2 W-DIGEST, plan "filled_all"): the value of any structure (DigestValue); one numeric
@@ -2062,7 +2152,12 @@ def function_rs(f, ind, names):
     pad = ind
     outs_doc = ", ".join("`%s` (%s)" % (o["name"], o["kind"]) for o in f["outputs"])
     out = doc(f["doc"], pad)
+    # lane adapter-names: a renamed function (a class-scoped `Class.method`, a keyword) says its core name
+    out += renamed_doc(f["path"], ident, pad, f["name"])
     out += ["%s///" % pad, "%s/// Its outputs: %s. Optional arguments through [`%s`]." % (pad, outs_doc or "none", struct)]
+    # lane adapter-names: a renamed required argument (a keyword: use -> use_) gives its core name
+    out += ["%s/// Argument `%s`: %s" % (pad, r[0], name_rule.renamed_doc(arg_core[r[0]])) for r in required
+            if r[0] in arg_core and renamed_doc(arg_core[r[0]], r[0], pad)]
     out += ["%spub fn %s<'a>(%s) -> %s<'a> {" % (pad, ident, ", ".join("%s: %s" % (r[0], r[1]) for r in required),
                                                 struct),
             "%s    let %scall = FunctionCall::new();" % (pad, "mut " if required else "")]
@@ -2076,6 +2171,7 @@ def function_rs(f, ind, names):
             "%simpl<'a> %s<'a> {" % (pad, struct)]
     for arg, ty, stmt, text, _ in optional:
         out += doc(text + ".", pad + "    ")
+        out += renamed_doc(arg_core.get(arg, arg), arg, pad + "    ")  # lane adapter-names: a renamed keyword's core name
         out += ["%s    pub fn %s(mut self, %s: %s) -> Self {" % (pad, arg, arg, ty),
                 "%s        let call = &mut self.call;" % pad,
                 "%s        %s" % (pad, stmt),
@@ -2084,6 +2180,7 @@ def function_rs(f, ind, names):
     for arg, output in outs:
         out += doc("Python's `out=`: output `%s` written into `dst` (its element count the core's answer for the call; "
                    "its element type the dst's); it is then not among the returned outputs." % output, pad + "    ")
+        out += renamed_doc(arg_core.get(arg, arg), arg, pad + "    ")
         out += ["%s    pub fn %s<T: ArrayElement>(mut self, dst: &'a mut [T]) -> Self {" % (pad, arg),
                 "%s        self.call.out(%s, dst);" % (pad, c_lit(output)),
                 "%s        self" % pad,
@@ -2195,6 +2292,7 @@ def functions_text(plans):
         if isinstance(rc, dict) and re.match(r"^[A-Z][A-Za-z0-9]*$", str(rc.get("name"))) and rc["name"] not in classes \
                 and rc["name"] not in top:
             classes.append(rc["name"])
+            record("functions", "type %s" % rc["name"], rc["name"], rc["name"])
             out += doc("Python's `%s`: the outputs of `%s` by name%s." % (
                 rc["name"], f["path"], "; its parts (%s) are `nested(part, field)`" % ", ".join(
                     str(p.get("attribute")) for p in rc.get("parts") or []) if rc.get("parts") else ""))
@@ -2268,6 +2366,7 @@ def verify_rust(verify, top_level):
         out += ["/// One row of [`%s`]." % func, "#[derive(Debug, Clone, PartialEq, Eq)]", "pub struct %s {" % struct]
         for name, kind in fields:
             rtype = "String" if kind == "text" or name in ("kind", "outcome") else ("bool" if coverage else "i64")
+            record(struct, "field %s" % name, name, rust_ident(name, "verify column", "field"))
             out += ["    /// %s" % VERIFY_FIELD_DOCS.get(name, "The `%s` column." % name),
                     "    pub %s: %s," % (rust_ident(name, "verify column"), rtype)]
         out += ["}", ""]
@@ -2355,12 +2454,13 @@ def emit_constants(node, ind, where):
     names = Names(where)
     for c in node["items"]:
         w = "constant %s.%s" % (c["module"], c["name"])
-        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", c["name"]) or c["name"] in KEYWORDS:
-            raise TemplateError("%s: no Rust constant name" % w)
-        names.take(c["name"], w)
+        # lane adapter-names: the one name rule (a keyword or a non-identifier renamed, the docs giving the core name)
+        ident = names.take(constant_ident(c["name"], w), w)
         ty, expr = const_typed(c, w)
         out += doc(c["doc"], ind)
-        out.append("%spub const %s: %s = %s;" % (ind, c["name"], ty, expr))
+        if ident != c["name"]:
+            out += ["%s///" % ind, "%s/// %s" % (ind, name_rule.renamed_doc(c["full"] if c.get("full") else c["name"]))]
+        out.append("%spub const %s: %s = %s;" % (ind, ident, ty, expr))
         out.append("")
     for seg, child in node["mods"].items():
         names.take(seg, "module %s" % seg)

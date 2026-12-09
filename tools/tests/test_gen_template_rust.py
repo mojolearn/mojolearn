@@ -234,3 +234,61 @@ def test_conformance_never_raises_on_new_case_keys():
     assert "FIXTURES_LEFT" in text and '("records",' in text
     assert "y_pairs" in text and "before_fit" in text
     assert '("nowhere.f",' in text
+
+
+# ---- THE ONE NAME RULE (lane adapter-names: names.ident("rust", ...) through rust_ident / type_ident / camel) ---------
+
+
+def _scoped_fn(name="LanguageModelTrainer.parameter_registry", module=""):
+    path = "%s.%s" % (module, name) if module else name
+    return {"path": path, "name": name, "module": module, "doc": "The registry.",
+            "params": [{"name": "type", "value": "str", "default": "x", "doc": "T."},
+                       {"name": "use", "value": "str", "default": None, "doc": "U.", "required": True}],
+            "arrays": [], "signature": [{"name": "use", "array": False}, {"name": "type", "array": False}],
+            "outputs": [{"name": "registry", "kind": "array", "dtype": "F64", "shape": "[n]"}]}
+
+
+def test_reserved_words_take_an_underscore_never_raw():
+    assert rs.rust_ident("type", "t") == "type_" and rs.rust_ident("match", "t") == "match_"
+    for word in ("self", "Self", "super", "crate"):
+        got = rs.rust_ident(word, "t")
+        assert not got.startswith("r#") and got.endswith("_")
+    assert rs.rust_ident("copy_X", "t") == "copy_x"  # the standing lower-case rule is unchanged
+
+
+def test_dotted_function_is_offered_under_a_legal_name_with_its_core_name_in_the_docs():
+    text = rs.functions_text(manifest([], functions=[_scoped_fn()]))
+    assert "LEFT" not in text
+    assert "pub fn languagemodeltrainer_parameter_registry<'a>(use_: &str) -> LanguageModelTrainerParameterRegistry<'a> {" \
+        in text
+    assert "/// Its core name is `LanguageModelTrainer.parameter_registry`." in text
+    assert "pub fn type_(mut self, type_: &str) -> Self {" in text
+    assert 'FunctionCell::new(c"LanguageModelTrainer.parameter_registry")' in text
+    inner = rs.functions_text(manifest([], functions=[_scoped_fn("BatchSource.seal", "ops")]))
+    assert "pub mod ops {" in inner and "pub fn batchsource_seal<'a>(" in inner
+    assert "/// Its core name is `ops.BatchSource.seal`." in inner
+
+
+def test_renamed_method_gives_its_core_name_in_its_doc():
+    text = text_of(estimator([fit(), method("match")]))
+    at = text.index("    pub fn match_<'a>(")
+    assert "    /// Its core name is `match`.\n" in text[max(0, at - 200):at]
+    assert "/// Its core name is `fit`." not in text  # an unrenamed method gets no such line
+
+
+def test_identifiers_pass_the_name_check_and_an_illegal_row_fails_it():
+    import check_adapter_names as check
+    m = manifest([estimator([fit(), method("match"), method("where")],
+                            attributes=[])], functions=[_scoped_fn()],
+                 constants=[{"module": "astro", "name": "GM_EARTH", "value": 3.0, "doc": "G."}])
+    rows = rs.identifiers(m)
+    got = {(kind, core, emitted) for _, kind, core, emitted in rows}
+    assert ("method", "match", "match_") in got and ("method", "where", "where_") in got
+    assert ("function", "LanguageModelTrainer.parameter_registry", "languagemodeltrainer_parameter_registry") in got
+    assert ("type", "Toy", "Toy") in got and ("type", "Toy", "ToyBuilder") in got
+    assert ("constant", "astro.GM_EARTH", "GM_EARTH") in got
+    assert ("param", "use", "use_") in got and ("param", "type", "type_") in got
+    assert check.check_identifiers("rust", rows) == []
+    bad = check.check_identifiers("rust", [("est:Toy", "method", "match", "match"),
+                                           ("est:Toy", "method", "a", "same"), ("est:Toy", "method", "b", "same")])
+    assert len(bad) == 2 and "reserved" in bad[0] and "collides" in bad[1]

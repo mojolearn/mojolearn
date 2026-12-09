@@ -33,6 +33,7 @@ signature forms and fills are the plan's; R's own rule of what its runtime calls
 import json
 import re
 
+from adapter_templates import names
 from adapter_templates import plan
 
 LANG = "r"
@@ -130,10 +131,43 @@ def _estimator_of(e):
     return e if "json_answers" in e else plan.estimator_plan(e)
 
 
+def r_ident(name, kind):
+    """THE R NAME FUNCTION (lane adapter-names; adapter_templates/names.py `ident`): every R name the template writes
+    from a manifest name goes through it. A definition (estimator constructor, method generic, function, constant,
+    module environment) takes names.ident's form: a reserved word renamed (a method or constructor "_model", the
+    convention base R clashes already had: `repeat` -> `repeat_model`; anything else "_"), a character R names cannot
+    hold "_". A formal, argument or field keeps the caller's (and the core's) name: back-quoted (`repeat`, `_x`) where
+    R cannot read it bare. A c() / list() element name likewise keeps it, quoted ("repeat", "_x"), the form these
+    tables had."""
+    emitted = names.ident("r", name, kind)
+    if kind in ("param", "keyword", "field", "case_field", "local") and names.bare("r", emitted) != str(name):
+        return "`%s`" % str(name).replace("\\", "\\\\").replace("`", "\\`")
+    if kind == "key" and emitted != str(name):
+        return json.dumps(name)
+    return emitted
+
+
+def renamed_note(core, emitted):
+    """The doc sentence of a definition the name rule renamed (names.renamed_doc), or "" (` ` and the sentence)."""
+    return " " + names.renamed_doc(core) if emitted != core else ""
+
+
 def r_method(name):
+    """The R generic of a method's public name: R_METHOD_NAMES, a base R name + "_model", else r_ident's "method"
+    (a reserved word + "_model": Tensor's `repeat` -> `repeat_model`)."""
     if name in R_METHOD_NAMES:
         return R_METHOD_NAMES[name]
-    return name + "_model" if name in R_BASE_NAMES and name not in RUNTIME_METHODS else name
+    return name + "_model" if name in R_BASE_NAMES and name not in RUNTIME_METHODS else r_ident(name, "method")
+
+
+def r_function_name(name):
+    """The R name of a public function (top-level or in its module environment): r_ident's "function"."""
+    return r_ident(name, "function")
+
+
+def r_constant_name(name):
+    """The R name of a public constant: r_ident's "constant"."""
+    return r_ident(name, "constant")
 
 
 def snake(name):
@@ -159,7 +193,7 @@ R_BASE_NAMES = {"arima", "ar", "density", "factanal", "kmeans", "lm", "glm", "nl
 def r_name(name):
     """The R constructor name of estimator `name`: its snake name, or snake + "_model" where base R owns it."""
     s = snake(name)
-    return s + "_model" if s in R_BASE_NAMES else s
+    return s + "_model" if s in R_BASE_NAMES else r_ident(s, "estimator")
 
 
 def literal(value):
@@ -199,8 +233,9 @@ def default_text(p):
 def r_sym(name):
     """A manifest name as an R formal or argument name (lane adapter-fix, 2026-12-06): as it is where R reads it
     unquoted, else backquoted (a reserved word: `in`, `function`, `next`, `TRUE`, ...; a name R cannot read bare, "_x"),
-    which R takes as the same name, so a caller still gives it by its Python name (f(`in` = 1) or f("in" = 1))."""
-    return name if _r_symbol(name) else "`%s`" % str(name).replace("\\", "\\\\").replace("`", "\\`")
+    which R takes as the same name, so a caller still gives it by its Python name (f(`in` = 1) or f("in" = 1));
+    r_ident's "param"."""
+    return r_ident(name, "param")
 
 
 def formal(p):
@@ -288,7 +323,7 @@ def constructor_name(e):
     constructor."""
     named = e["constructs"]
     if named:
-        return "%s_%s" % (r_name(named[0]), named[1])
+        return r_ident("%s_%s" % (r_name(named[0]), named[1]), "estimator")
     return r_name(e["name"])
 
 
@@ -392,8 +427,9 @@ def method_data(m):
     """A method's data for the runtime: its output form and shape rule, and (the fit method) its keyword params'
     value types (R/model.R `.ml_keywords`)."""
     m = _method_of(m)
-    # a protocol method's Python name (__len__) is no syntactic R name: written quoted
-    name = json.dumps(m["name"]) if m["name"].startswith("_") else m["name"]
+    # the core's method name as the element name (the runtime looks the method up by it): quoted where R cannot read
+    # it bare (a protocol method's __len__; lane adapter-names: a reserved word, Tensor's `repeat`), r_key
+    name = r_key(m["name"])
     # (an admit method of no output may give none: lane wire-gen)
     text = "%s = list(output = %s, shape = %s" % (name, json.dumps(m["output_form"] or "self"),
                                                   literal(m["output_shape"]))
@@ -406,8 +442,7 @@ def method_data(m):
     types = [(q["name"], q["value"]) for q in m["params"]]
     types += list(m["keyword_input_types"])  # (adapters4, difference 7: the plan's one table)
     if types:
-        text += ", params = c(%s)" % ", ".join("%s = %s" % (json.dumps(n) if not _r_symbol(n) else n,
-                                                            json.dumps(v)) for n, v in types)
+        text += ", params = c(%s)" % ", ".join("%s = %s" % (r_key(n), json.dumps(v)) for n, v in types)
     if m.get("query") is not None:
         text += ", query = %dL" % m["query"]  # the core's query word (C24); the glue reads it from the core too
     # lane W2-GEN (features 2, 3): the call form R takes (R/model.R `.ml_call_named`): "result" (every output kept in
@@ -541,18 +576,18 @@ def rich_kw_data(m):
 
 
 def _r_symbol(name):
-    """True when `name` is an R name usable unquoted as a c() element name."""
-    return bool(re.match(r"^[A-Za-z][A-Za-z0-9._]*$", name)) and name not in R_RESERVED
+    """True when `name` is an R name usable unquoted as a c() element name (r_ident keeps it as it is)."""
+    return r_ident(name, "key") == name
 
 
-#: R's reserved words (?Reserved): never an unquoted element name
-R_RESERVED = {"if", "else", "repeat", "while", "function", "for", "next", "break", "TRUE", "FALSE", "NULL", "Inf",
-              "NaN", "NA", "NA_integer_", "NA_real_", "NA_character_", "NA_complex_", "in"}
+#: R's reserved words (?Reserved): never an unquoted name (the table is names.py's, the one table of every language)
+R_RESERVED = names.RESERVED["r"]
 
 
 def r_key(name):
-    """An element name of c() / list(): as it is where R reads it unquoted, else quoted (an output "_x")."""
-    return name if _r_symbol(name) else json.dumps(name)
+    """An element name of c() / list(): as it is where R reads it unquoted, else quoted (an output "_x", a method
+    `repeat` of the methods table: `"repeat" = list(...)`); r_ident's "key"."""
+    return r_ident(name, "key")
 
 
 def r_call(m):
@@ -681,8 +716,31 @@ def extra_methods(estimators):
             name = m["public"]
             if m["hidden"]:
                 continue  # lane adapt2 (nn2b2 W2): the adapter's own call, no generic (R/model.R `.ml_bind_held`)
-            if name not in RUNTIME_METHODS and name not in found and m.get("protocol") not in R_PROTOCOL:
+            # (lane adapter-names: a name the runtime exports, numeric_mode_used / vendor_used, is the runtime's
+            # function, as RUNTIME_METHODS: a generated generic of that name met it in the package namespace)
+            if name not in RUNTIME_METHODS and name not in RUNTIME_EXPORTS and name not in found \
+                    and m.get("protocol") not in R_PROTOCOL:
                 found[name] = m
+    return found
+
+
+def generic_names(plans):
+    """THE GENERIC RULE (lane adapter-names): {public method name: its R generic}. r_method's name, then "_method"
+    appended while it meets another package-level name: a constructor (Conv1d's conv1d and the Sequential method
+    conv1d were both `conv1d`, the generic, written later, replacing the constructor), a function or constant
+    (check, matmul, cross_entropy), a module environment (covariance), a runtime or idiom export, or an earlier
+    generic. Deterministic: the taken names are the manifest's and the tables', the methods in first-seen order."""
+    plans = _plans_of(plans)
+    estimators, _ = r_offered(plans)
+    taken = set(RUNTIME_EXPORTS) | set(FIT_NOW) | set(DISPATCH) | set(VERIFY_EXPORTS)
+    taken |= {constructor_name(e) for e in estimators} | set(function_exports(plans))
+    found = {}
+    for name in extra_methods(estimators):
+        r = r_method(name)
+        while r in taken:
+            r += "_method"
+        taken.add(r)
+        found[name] = r
     return found
 
 
@@ -691,7 +749,7 @@ def public_names(e):
     return {m["public"]: m["name"] for m in e["offered_methods"] if m["public"] != m["name"]}
 
 
-def generic_text(name, m, mapped=False):
+def generic_text(name, m, mapped=False, r=None):
     """A generated generic and its mojolearn_model method: the fitted model's method by its public name (the core
     resolves the operation, its query word and its output; R/model.R `.ml_apply`). `mapped`: some estimator's method
     of this public name has another C name, read through `.ml_public` (one lookup per call, only for such names). A fit
@@ -701,7 +759,10 @@ def generic_text(name, m, mapped=False):
     # y where the core's method takes it, the method's keywords by name in `...` (lane A3-R: kneighbors' n_neighbors,
     # get_feature_names_out's input_features, a splitter's groups), checked by the core in Python's words. Python's
     # positional keywords (manifest "python_positional") are given by name here: R's `...` is matched by name
-    r = r_method(name)
+    # `r`: the generic (generic_names; r_method where a test hands one method over)
+    r = r or r_method(name)
+    # (lane adapter-names: a renamed generic says its core name: `repeat_model`, `conv1d_method`)
+    note = renamed_note(name, r)
     # every FIT / PARTIAL_FIT method is a fit (audit-w2-gen: AutoARIMA's search, KaplanMeierFitter's
     # fit_right_censoring went through `.ml_apply`, whose mojolearn_member_call refuses those ops): an in-place one
     # (output self) returns the fitted model; a fit of RESULT outputs (the call form "result") its outputs
@@ -712,13 +773,13 @@ def generic_text(name, m, mapped=False):
                     % (target, partial))
         else:
             body = "{\n  .ml_fit(model, %s, X, y, sample_weight, ...%s)$output\n}" % (target, partial)
-        return ["#' %s: fit a model (the Python method `%s`)" % (r, name),
+        return ["#' %s: fit a model (the Python method `%s`)%s" % (r, name, note),
                 "%s <- function(model, ...) UseMethod(%s)" % (r, json.dumps(r)), "",
                 "%s.mojolearn_model <- function(model, X = NULL, y = NULL, sample_weight = NULL, ...) %s" % (r, body),
                 ""]
     # lane wire-gen (ABI 13): every argument reaches R/model.R `.ml_apply_any`, which gives a rich method (a typed
     # admission, an array block, C55 outputs: `is_rich`) its Python positions and every other one X, y and keywords
-    return ["#' %s of a model (the Python method `%s`)" % (r, name),
+    return ["#' %s of a model (the Python method `%s`)%s" % (r, name, note),
             "%s <- function(model, ...) UseMethod(%s)" % (r, json.dumps(r)), "",
             "%s.mojolearn_model <- function(model, ...) .ml_apply_any(model, %s, ...)" % (r, target), ""]
 
@@ -765,7 +826,7 @@ def estimator_data(e):
         # lane wire-gen (G0): Python's results class whose instance is this fitted estimator (GEEResults): its R class
         family += ", result_r_class = %s" % json.dumps("mojolearn_" + snake(e["result_class_name"]))
     return ("  %s = list(r_class = %s, role = %s, %s%s,\n    values = c(%s),\n    methods = list(%s),\n"
-            "    attributes = c(%s)%s%s)" % (e["name"], json.dumps("mojolearn_" + snake(e["name"])),
+            "    attributes = c(%s)%s%s)" % (r_key(e["name"]), json.dumps("mojolearn_" + snake(e["name"])),
                                              json.dumps(e["role"]), served, family, values, methods, attrs,
                                              readings_data(e), attribute_forms(e)))
 
@@ -897,7 +958,7 @@ def readings_data(e):
 
 def module_env(module):
     """The R environment of a public module ("models.config" -> models_config; a base R name + "_fns")."""
-    name = module.replace(".", "_")
+    name = r_ident(module.replace(".", "_"), "module")
     return name + "_fns" if name in R_BASE_NAMES else name
 
 
@@ -955,6 +1016,23 @@ def signature_arrays(f):
     return f["signature_arrays"]
 
 
+def function_target(f):
+    """Where a function is bound: `env$name` in its module's environment, else its top-level name (r_function_name:
+    lane adapter-names, a reserved word renamed "_", never a back-quoted definition)."""
+    name = r_function_name(f["name"])
+    return "%s$%s" % (module_env(f["module"]), name) if f["module"] else name
+
+
+def function_doc(f):
+    """A function's doc line, with its core name where the name rule renamed it."""
+    return doc_line(f["doc"]) + renamed_note(f["name"], r_function_name(f["name"]))
+
+
+def constant_doc(c):
+    """A constant's doc line, with its core name where the name rule renamed it."""
+    return doc_line(c["doc"]) + renamed_note(c["name"], r_constant_name(c["name"]))
+
+
 def function_text(f):
     filled = f["filled_arrays_all"]
     if filled and len(filled[1]) == 1 and len(filled[2]) == 1:
@@ -962,9 +1040,9 @@ def function_text(f):
         # encoder (R/model.R `.ml_digest_parts`): a numeric array goes as itself, any other value as its structure text
         # and the arrays inside it
         src, farrays, fparams = filled
-        target = ("%s$%s" % (module_env(f["module"]), r_sym(f["name"]))) if f["module"] else r_sym(f["name"])
+        target = function_target(f)
         path = json.dumps(f["path"])
-        return ["# %s" % doc_line(f["doc"]),
+        return ["# %s" % function_doc(f),
                 "%s <- function(%s, ...) {" % (target, r_sym(src)),
                 "  parts_ <- .ml_digest_parts(%s)" % r_sym(src),
                 "  if (!is.null(parts_$whole)) return(.ml_function_call(%s, list(%s = parts_$whole), list(), "
@@ -976,8 +1054,8 @@ def function_text(f):
     # (adapters-cost round 2: a value the caller did not give is not sent, `given_list`; the core's default holds)
     values = forward_given([p for p in f["params"]])
     call = ".ml_function_call(%s, list(%s), %s, list(...))" % (json.dumps(f["path"]), arrays, values)
-    target = ("%s$%s" % (module_env(f["module"]), r_sym(f["name"]))) if f["module"] else r_sym(f["name"])
-    return ["# %s" % doc_line(f["doc"]), "%s <- function(%s) %s" % (target, function_formals(f), call), ""]
+    target = function_target(f)
+    return ["# %s" % function_doc(f), "%s <- function(%s) %s" % (target, function_formals(f), call), ""]
 
 
 def r_value(v):
@@ -1054,10 +1132,11 @@ def functions_r(plans):
     for c in plans["constants"]:
         shown = r_value([list(x) for x in c["value"]] if c["form"] == "pairs" else c["value"])
         if c["module"]:
-            out.append("%s$%s <- %s  # %s" % (module_env(c["module"]), c["name"], shown, doc_line(c["doc"])))
+            out.append("%s$%s <- %s  # %s" % (module_env(c["module"]), r_constant_name(c["name"]), shown,
+                                              constant_doc(c)))
         else:
             # a top-level constant (lane RECONCILE: it was dropped silently): bound and exported by its name
-            out.append("%s <- %s  # %s" % (c["name"], shown, doc_line(c["doc"])))
+            out.append("%s <- %s  # %s" % (r_constant_name(c["name"]), shown, constant_doc(c)))
     out.append("")
     for env in envs:
         out.append("lockEnvironment(%s, bindings = TRUE)" % module_env(env))
@@ -1121,9 +1200,9 @@ def function_exports(plans):
     top-level constant."""
     plans = _plans_of(plans)
     functions, _ = r_functions(plans)
-    return ([module_env(m) for m in module_names(plans, functions)] + [f["name"] for f in functions
-                                                                       if not f["module"]]
-            + [c["name"] for c in plans["constants"] if not c["module"]])
+    return ([module_env(m) for m in module_names(plans, functions)]
+            + [r_function_name(f["name"]) for f in functions if not f["module"]]
+            + [r_constant_name(c["name"]) for c in plans["constants"] if not c["module"]])
 
 
 def function_pages(plans):
@@ -1134,9 +1213,9 @@ def function_pages(plans):
     pages = {}
     for m in module_names(plans, functions):
         env = module_env(m)
-        items = ["%s(%s): %s" % (f["name"], function_formals(f), doc_line(f["doc"])) for f in functions
-                 if f["module"] == m]
-        items += ["%s: %s" % (c["name"], doc_line(c["doc"])) for c in plans["constants"]
+        items = ["%s(%s): %s" % (r_function_name(f["name"]), function_formals(f), function_doc(f))
+                 for f in functions if f["module"] == m]
+        items += ["%s: %s" % (r_constant_name(c["name"]), constant_doc(c)) for c in plans["constants"]
                   if c["module"] == m]
         pages[env] = "\n".join([
             "% GENERATED by tools/ops/gen_adapters.py --lang r (tools/ops/adapter_templates/r_template.py); do not edit.",
@@ -1156,8 +1235,10 @@ def function_pages(plans):
                 for a in signature_arrays(f)]
         args += [(p["name"], "%s (%s)." % (doc_line(p["doc"]).rstrip("."), default_doc(p))) for p in f["params"]]
         args.append(("...", "nothing positional: the parameters after it are given by name."))
-        pages[f["name"]] = rd_page(f["name"], f["doc"].rstrip("."), f["doc"], [(f["name"], None, function_formals(f))],
-                                   args, "its outputs, by name.")
+        # (lane adapter-names: the page of a renamed function says its core name)
+        rname = r_function_name(f["name"])
+        pages[rname] = rd_page(rname, f["doc"].rstrip("."), f["doc"] + renamed_note(f["name"], rname),
+                               [(rname, None, function_formals(f))], args, "its outputs, by name.")
     return pages
 
 
@@ -1202,8 +1283,9 @@ def generated_r(plans):
     out.append("# ---- the methods the runtime has no generic for (their Python names; R_METHOD_NAMES where base R has one)")
     out.append("")
     mapped = mapped_names(estimators)
+    generics = generic_names(plans)
     for name, m in extra_methods(estimators).items():
-        out += generic_text(name, m, name in mapped)
+        out += generic_text(name, m, name in mapped, generics[name])
     protocols = [line for e in estimators for line in protocol_text(e)]
     if protocols:
         out.append("# ---- Python's protocol methods as R's (R_PROTOCOL: length, as.list, [[, $call), for their classes "
@@ -1327,7 +1409,7 @@ def namespace(plans):
     out = [HEAD.rstrip("\n"), "# Native routines are registered in src/init.c.",
            'useDynLib(mojolearn, .registration = TRUE, .fixes = "C_")', "importFrom(stats, predict, coef)", ""]
     estimators, _ = r_offered(plans)
-    extra = [r_method(name) for name in extra_methods(estimators)]
+    extra = list(generic_names(plans).values())
     offered = {e["name"] for e in estimators}
     # a FIT_NOW alias is written only where its estimator is offered (estimators_r): export only those
     fit_now = [alias for alias, spec in FIT_NOW.items() if spec["estimator"] in offered]
@@ -1740,13 +1822,15 @@ def man_pages(plans):
     estimators, _ = r_offered(plans)
     by_name = {e["name"]: e for e in estimators}
     pages = {}
+    generics = generic_names(plans)
     for name, m in extra_methods(estimators).items():
-        r = r_method(name)
+        r = generics[name]
         if r_fit_like(m):
             # a fit under another public name, or another fit method (`generic_text`)
             pages[r] = rd_page(r, "%s: fit a model" % r,
-                               "Fits the model (the Python method %s) and returns the fitted one%s." % (
-                                   name, "" if r_fit_returns_model(m) else "'s outputs"),
+                               "Fits the model (the Python method %s) and returns the fitted one%s.%s" % (
+                                   name, "" if r_fit_returns_model(m) else "'s outputs",
+                                   renamed_note(name, r)),
                                [(r, None, "model, ..."),
                                 (r, "mojolearn_model", "model, X = NULL, y = NULL, sample_weight = NULL, ...")],
                                [("model", "a model."), ("X", "the data, one row per sample (NULL for a fit without X)."),
@@ -1757,7 +1841,7 @@ def man_pages(plans):
             continue
         pages[r] = rd_page(r, "%s of a fitted model" % r,
                            "The fitted model's %s (the Python method %s): the core runs the operation and gives its "
-                           "output." % (r, name),
+                           "output.%s" % (r, name, renamed_note(name, r)),
                            [(r, None, "model, ..."), (r, "mojolearn_model", "model, X = NULL, y = NULL, ...")],
                            [("model", "a fitted model (an estimator with no fit: the unfitted one)."),
                             ("X", "the data, one row per sample (NULL for a method without X)."),
@@ -2107,6 +2191,61 @@ def function_conformance_r(function_conformance, plans):
            "  schema_hash = %s," % json.dumps(str(doc.get("schema_hash", schema_hash))),
            "  functions = list(", ",\n".join(rows), "  ))"]
     return "\n".join(out) + "\n"
+
+
+def identifiers(plans):
+    """THE NAMES THIS TEMPLATE WRITES (lane adapter-names; tools/ops/check_adapter_names.py): (scope, kind, core name,
+    emitted text) of every R name `render` writes from the manifest, from the same helpers and offer filters. Scopes:
+    "package" (the exports: constructors, generics, top-level functions and constants, module environments, and the
+    runtime's and idiom's names they must not meet), "env:<module>" (a module environment's functions and constants),
+    "call:<owner>" (one function's formals), "list:<owner>" (one c() / list()'s element names), "file:man" (the man
+    pages, one file per name on a case-insensitive file system)."""
+    plans = _plans_of(plans)
+    estimators, _ = r_offered(plans)
+    functions, _ = r_functions(plans)
+    out = []
+    # the hand-written and idiom names the generated exports must not meet (their core name marks them as fixed)
+    fixed = list(RUNTIME_EXPORTS) + list(FIT_NOW) + list(DISPATCH) + (list(VERIFY_EXPORTS) if plans["verify"] else [])
+    out += [("package", "function", "runtime:" + n, n) for n in fixed]
+    pages = [(d[0], "runtime:" + d[0]) for d in RUNTIME_DOCS + verify_docs(plans["verify"])]
+    pages += [(n, "runtime:" + n) for n in list(FIT_NOW) + list(DISPATCH)]
+    if any(protocol_methods(e) for e in estimators):
+        pages.append(("mojolearn_protocols", "runtime:mojolearn_protocols"))
+    for e in estimators:
+        cname = constructor_name(e)
+        out.append(("package", "estimator", e["name"], cname))
+        pages.append((cname, e["name"]))
+        out.append(("list:.ml_estimators", "key", e["name"], r_key(e["name"])))
+        call = "call:%s" % cname
+        if e.get("construct_input"):
+            out.append((call, "param", e["construct_input"], r_sym(e["construct_input"])))
+        out += [(call, "param", p["name"], r_sym(p["name"])) for p in e["params"]]
+        out += [("list:%s.values" % e["name"], "key", p["name"], r_key(p["name"])) for p in e["params"]]
+        for m in e["offered_methods"]:
+            out.append(("list:%s.methods" % e["name"], "key", m["name"], r_key(m["name"])))
+            types = [q["name"] for q in m["params"]] + [n for n, _ in m["keyword_input_types"]]
+            out += [("list:%s.%s.params" % (e["name"], m["name"]), "key", n, r_key(n)) for n in types]
+    for name, r in generic_names(plans).items():
+        out.append(("package", "method", name, r))
+        pages.append((r, name))
+    envs = module_names(plans, functions)
+    for module in envs:
+        env = module_env(module)
+        out.append(("package", "module", module, env))
+        pages.append((env, module))
+    for f in functions:
+        name = r_function_name(f["name"])
+        out.append(("env:%s" % f["module"] if f["module"] else "package", "function", f["name"], name))
+        if not f["module"]:
+            pages.append((name, f["name"]))
+        out += [("call:%s" % f["path"], "param", n, r_sym(n)) for n, form, _ in f["signature_takes"] if form != "dst"]
+        out += [("list:%s.values" % f["path"], "key", p["name"], r_key(p["name"])) for p in f["params"]]
+        out += [("list:%s.outputs" % f["path"], "key", o["name"], r_key(o["name"])) for o in f["outputs"]]
+    for c in plans["constants"]:
+        out.append(("env:%s" % c["module"] if c["module"] else "package", "constant", c["name"],
+                    r_constant_name(c["name"])))
+    out += [("file:man", "file", core, name) for name, core in pages]
+    return out
 
 
 def render(manifest, conformance, function_conformance=None):
