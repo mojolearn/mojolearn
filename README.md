@@ -205,6 +205,9 @@ pip install mojolearn-amd      # Linux: mojolearn-core + AMD
 
 Both platforms also support CPU training and inference.
 
+On Windows, use [WSL 2](https://learn.microsoft.com/windows/wsl/install): inside it Mojolearn installs and runs
+as on Linux x86-64. The same holds for the other language packages.
+
 Optional extras install the libraries of optional front-ends; none changes a numerical result:
 
 ```sh
