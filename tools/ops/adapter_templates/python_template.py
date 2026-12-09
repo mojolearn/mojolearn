@@ -3395,7 +3395,10 @@ CLI_COMMANDS = (("env", "verify_env"), ("check-fixture", "verify_check_fixture")
 CLI_SELECTORS = (("--tamper-test", "verify_tamper_test", 0), ("--cross-check", "verify_cross_check", 1),
                  ("--compare", "verify_compare", 2), ("--commitment", "verify_commitment", 1),
                  ("--challenge", "verify_challenge", 1), ("--report", "verify_report", 0),
-                 ("--recipe", "verify_recipe", 1))
+                 ("--recipe", "verify_recipe", 1),
+                 # audit deleted-api-audit P1: the old `verify --check MODEL [--inputs F] [--method M] [--estimator C]`
+                 # (v0.9.0 __main__.py:376-445), the core's verify_check_model (recipe/check_model_entry.mojo)
+                 ("--check", "verify_check_model", 1))
 #: an option whose old flag is not its param's name (W-VC4)
 CLI_FLAGS = {"as_json": "--json", "challenge_from_a": "--challenge-from"}
 #: lane verify-in-core (2026-12-08): the old `verify` profile switches (bindings/mojolearn/_verification_profiles.py:
@@ -3431,7 +3434,8 @@ def main_py(plans):
            "`verify [--lanes L] [--units U] [--quick] [--repeats N] [--smoke] [--json] [--json-out PATH]` runs every lane (--all,",
            "--classic and --neural too; --coverage lists the core's coverage); a selector",
            "(--tamper-test, --cross-check SCOPE, --compare A B, --commitment DOC, --challenge DOC --challenge-from A B,",
-           "--report, --recipe RECIPE) runs that check; env, check-fixture, install-reference, identity, verify-model,",
+           "--report, --recipe RECIPE, --check MODEL [--inputs FILE] [--method M] [--estimator CLASS] [--sha256 HEX])",
+           "runs that check; env, check-fixture, install-reference, identity, verify-model,",
            "verify-generation, verify-causal-lm, verify-graph, verify-distributed-program, verify-partitioned-program and",
            "conformance export / validate / diff run theirs. The core runs and judges; this prints its lines.",
            "`cross-vendor coordinator --workers N --shards K --steps N [--host HOST] [--port PORT] [--log PATH]",

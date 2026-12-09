@@ -85,13 +85,13 @@ case "$SIDE" in cpu|gpu) ;; *) echo "SMOKE_SIDE is cpu or gpu, not $SIDE" >&2; e
 if [ "$SIDE" = gpu ] && [ "${SMOKE_NUMERIC_MODE:-identical}" = fast ]; then
   # THE FAST SMOKE (lane fast-tier-fix-1): the `fast` cases in place of the identical-mode core-verify step, which the
   # identical smoke runs; the tests step runs the files that ask the fast tier (wheel_verify_smoke.py FAST SMOKE)
-  STEPS=${STEPS:-install,imports,fast,test-deps,tests}
+  STEPS=${STEPS:-install,imports,fast,check-model,test-deps,tests}
   GPU_FLAG=--gpu
 elif [ "$SIDE" = gpu ]; then
-  STEPS=${STEPS:-install,imports,core-verify,test-deps,tests,adapters}
+  STEPS=${STEPS:-install,imports,core-verify,check-model,test-deps,tests,adapters}
   GPU_FLAG=--gpu
 else
-  STEPS=${STEPS:-install,imports,core-verify,test-deps,tests,adapters}
+  STEPS=${STEPS:-install,imports,core-verify,check-model,test-deps,tests,adapters}
   GPU_FLAG=
 fi
 #: the pandas and torch boundary tests and the torch adapter tests (bindings/mojolearn/tests: 20 files importorskip
@@ -209,6 +209,21 @@ if want core-verify; then
     $HELPER step --out "$OUT" --name core-verify --timeout 1800 -- env PYTHON="$PY" bash "$SOURCE_ROOT/tools/ops/core_verify_column.sh" \
       --target "$CORE_TARGET" --mode identical --lib-dir "$CORE_LIB_DIR" --slow "${SLOW_MS:-2000}" --allow-owed "$OUT/core-verify"
   fi
+fi
+# THE CHECK-MODEL STEP (audit deleted-api-audit P1): `verify --check MODEL --sha256 HEX` (the core's
+# verify_check_model) from the installed wheel can fail and can pass: a file given another file's digest is reported
+# TAMPERED with exit 1, the same file given its own digest passes the integrity step and stops only at the missing
+# --inputs. Any file is a model file's stand-in for the integrity step: the wheel itself, hashed by the shell.
+if want check-model && [ -e "$WHEEL" ]; then
+  $HELPER step --out "$OUT" --name check-model -- env VPY="$VPY" WHEEL="$WHEEL" DIR="$OUT" bash -c '
+    sum=$( (sha256sum "$WHEEL" 2>/dev/null || shasum -a 256 "$WHEEL") | cut -d" " -f1 )
+    zeros=0000000000000000000000000000000000000000000000000000000000000000
+    "$VPY" -m mojolearn verify --check "$WHEEL" --sha256 "$zeros" > "$DIR/check-model-tampered.log" 2>&1
+    rc=$?
+    [ "$rc" -eq 1 ] && grep -q TAMPERED "$DIR/check-model-tampered.log" || { echo "tampered: rc=$rc"; exit 1; }
+    "$VPY" -m mojolearn verify --check "$WHEEL" --sha256 "$sum" > "$DIR/check-model-intact.log" 2>&1
+    grep -q "needs --inputs" "$DIR/check-model-intact.log" && ! grep -q TAMPERED "$DIR/check-model-intact.log" \
+      || { echo "intact: the integrity step did not pass"; exit 1; }'
 fi
 # shellcheck disable=SC2046,SC2086
 want fast && $HELPER fast --python "$VPY" --out "$OUT" $GPU_FLAG $(mem fast)
