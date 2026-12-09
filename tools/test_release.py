@@ -177,3 +177,31 @@ def test_build_linux_without_the_cpu_column_fails(tmp_path, monkeypatch):
     r = fake_build(tmp_path, monkeypatch, None)
     with pytest.raises(RC.Failed, match="left no CPU column evidence"):
         r.step_build_linux()
+
+
+# ---------------------------------------------------------------- publication waits for both gates and the admission
+# (converted from tools/test_candidate_gate.py by lane leftovers-tools, 2026-12-09: the same two rules, asked of the
+# release that runs, tools/release_capi.py, instead of the old Release class's step graph)
+def test_no_publication_step_comes_before_both_gates_and_the_admission():
+    publish = RC.STEPS.index("publish")
+    for step in ("candidate", "gate-nvidia", "gate-amd", "admit"):
+        assert RC.STEPS.index(step) < publish, step
+    assert len(set(RC.STEPS)) == len(RC.STEPS)
+
+
+@pytest.mark.parametrize("missing", ["gate-nvidia", "gate-amd", "admit"])
+def test_publish_refuses_before_any_external_action_without_both_gates(tmp_path, monkeypatch, missing):
+    monkeypatch.setattr(RC, "EVIDENCE", tmp_path / "evidence")
+    calls = []
+    monkeypatch.setattr(RC, "run", lambda cmd, *a, **kw: calls.append(cmd) or 0)
+    r = RC.Release(argparse.Namespace(version=VERSION, modes="", macos_libs="", publish="pypi", only="", redo="",
+                                      plan=False, refreeze=False))
+    r.state["commit"] = COMMIT
+    for step in ("audit", "smoke-macos", "candidate", "gate-nvidia", "gate-amd", "admit"):
+        if step != missing:
+            r.state["steps"][step] = dict(status="done", line="fixture")
+    r.ledger = lambda: calls.append("ledger") or (True, [])
+    r.gh_run = lambda *a, **kw: calls.append("gh_run")
+    with pytest.raises(RC.Owed, match="%s has not passed" % missing):
+        r.step_publish()
+    assert calls == []

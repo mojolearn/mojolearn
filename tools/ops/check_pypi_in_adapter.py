@@ -18,10 +18,11 @@ pypi-publish action, the PyPI upload limits (pypi_limits, over_pypi_limit), the 
 publication and is not matched.
 
 THE REASONED LIST (REASONED below) is explicit: every file outside the adapter that still names the publication is
-listed by path or glob with the reason it is there, and a file not on it fails. The driver, tools/release.py, keeps
-the step registration of the adapter's steps, its --publish flag and its --help text; it is capped at DRIVER_CAP
-matching lines, so publication code added back to the driver fails. `--list` prints every listed file with its
-reason and line count (the RESULT of lane RELSPLIT is that listing at its head).
+listed by path or glob with the reason it is there, and a file not on it fails. `--list` prints every listed file
+with its reason and line count (the RESULT of lane RELSPLIT is that listing at its head). (The old driver
+tools/release.py and its cap, DRIVER_CAP, went with the old release graph: lane leftovers-tools, 2026-12-09.
+tools/release.py now only runs tools/release_capi.py and is not on the list, so publication code added back to it
+fails like any other file.)
 
 The files are split over every core (os.cpu_count() workers, chunks of files).
 
@@ -44,20 +45,11 @@ PUBLISH_RE = re.compile(
     r"|(?:upload|publish)\w*\s+(?:\S+\s+){0,4}?(?:to|on|into)\s+(?:the\s+)?(?:real\s+)?pypi\b"
     r"|\bpypi\s+(?:upload|publish)", re.I)
 
-#: the release driver: it registers the adapter's steps (STEP_TABLE rows, REHEARSAL_STEP, wire_rehearsal,
-#: ADAPTER_RELEASE_STEPS), keeps --publish none|testpypi|pypi and its help, its docstring (the --help epilog), the
-#: step_record / linux-pack log lines, all byte-identical. (Its old implementations of the publication, bindings/pypi/,
-#: went with the old package; the C library's are tools/release_capi.py and tools/ops/capi_wheel.py, listed below.)
-DRIVER = "tools/release.py"
-DRIVER_CAP = 41
-
 #: (glob, reason): every file outside the adapter that may still name the publication, and why
 REASONED = (
-    (DRIVER, "the release driver: registration of the adapter's steps, the --publish flag and its --help text "
-             "(byte-identical CLI); capped at DRIVER_CAP lines"),
     ("tools/test_*.py", "the release tool tests: tool-tests.yml discovers tests only under tools/ "
-                        "(ls tools/test_*.py tools/tests/test_*.py); they drive Release, which inherits the "
-                        "adapter's steps, with fakes"),
+                        "(ls tools/test_*.py tools/tests/test_*.py); they drive tools/release_capi.py's Release "
+                        "with fakes"),
     ("tools/tests/test_*.py", "the release tool tests (as tools/test_*.py)"),
     (".github/workflows/*.yml", "GitHub reads workflows only from .github/workflows/; release-provenance.yml is the "
                                 "Trusted Publishing job itself"),
@@ -72,23 +64,16 @@ REASONED = (
                               "release-provenance.yml"),
     ("tools/ops/capi_wheel.py", "packs and audits the C library wheels against PyPI's per-file limits"),
     ("packaging/pypi_limits.json", "the per-file limits PyPI granted, read by tools/ops/capi_wheel.py"),
-    # the measurement build path (tools/release.py candidate) reads these; moving them changes that path
-    ("tools/release_candidate.py", "MEASUREMENT PATH: the measurement build's driver; candidate.json records "
-                                   "over_pypi_limit from linux-pack's split audit"),
-    ("tools/release_reuse.py", "MEASUREMENT PATH: reuse-plan reads the previous release's bytes from the index it "
-                               "was published to (CHANNELS testpypi / pypi)"),
-    ("tools/release_requirements.json", "MEASUREMENT PATH: the build-tool inputs of the compile requirements list "
-                                        "the old pypi_limits files"),
-    ("tools/release_remote_pack.py", "MEASUREMENT PATH: the GitHub pack runner (a comment naming the twine image)"),
+    # (the old measurement build path's rows, tools/release_candidate.py, release_reuse.py,
+    # release_requirements.json, release_remote_pack.py, release_verdicts.py and release_native_checks.py, went with
+    # the old release graph: lane leftovers-tools, 2026-12-09; the measurement build is tools/release_capi.py
+    # candidate, listed above)
     # gate inputs (the old --gpu-smoke wheel smoke and its --from-index user-install checks are deleted with the old
     # release gate, lane verify-in-core round 3: the published check is .github/workflows/published-check.yml)
-    ("tools/pypi_wheel_install.py", "installs a published or candidate wheel for the boards and gates; one of "
-                                    "release_publish_admission.POLICY_FILES (moving it changes the policy digest)"),
-    # the driver's shared tables that name the adapter's steps and evidence
+    ("tools/pypi_wheel_install.py", "installs a published or candidate wheel for the boards and gates"),
+    # the record step's shared table that names the steps and their evidence
     ("tools/release_evidence_set.py", "the record step: the evidence of every step, the adapter's included, by step "
                                       "name"),
-    ("tools/release_verdicts.py", "the one HARD/SOFT verdict table of every step (rehearsal/*)"),
-    ("tools/release_native_checks.py", "a docstring naming the steps native-checks gates"),
     ("tools/docs_facts.py", "the README facts generator (a published-on-PyPI sentence)"),
 )
 
@@ -142,9 +127,6 @@ def main():
         pattern, why = reason_for(rel)
         if pattern is None:
             bad += [(rel, n, text) for n, text in hits]
-        elif rel == DRIVER and len(hits) > DRIVER_CAP:
-            bad += [(rel, n, "driver over its cap of %d lines (%d): %s" % (DRIVER_CAP, len(hits), text))
-                    for n, text in hits]
         else:
             listed.append((rel, len(hits), why))
     if args.list:
@@ -158,9 +140,7 @@ def main():
             print("  %s:%d: %s" % (rel, n, text[:200]))
         return 1
     print("check_pypi_in_adapter: %d tracked files outside the adapter read; %d name the publication, every one on "
-          "the reasoned list (%d lines; the driver %d of its cap %d)"
-          % (len(files), len(listed), sum(n for _, n, _ in listed),
-             next((n for rel, n, _ in listed if rel == DRIVER), 0), DRIVER_CAP))
+          "the reasoned list (%d lines)" % (len(files), len(listed), sum(n for _, n, _ in listed)))
     return 0
 
 

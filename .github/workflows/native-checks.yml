@@ -2,11 +2,11 @@ name: Native checks
 
 # The native Mojo checks (TestSuite files: checks/native_tests/<name>.mojo and checks/<name>.mojo whose second line is
 # `# native-check: <columns>`, docs/plans/TESTSUITE_CONVERSION.md) compiled
-# and run on the free GitHub Linux runners. Every integration build (tools/release.py candidate, an A set) and the
-# release's freeze build dispatch suite=checks for their commit at the start, beside the Linux legs, and read
-# SUMMARY.md (the release step native-checks, tools/release_native_checks.py; Andrew 2026-12-04): a release refuses
-# to publish on any failing check, a measurement build reports "native checks P/N". GPU checks run on the rented L40S
-# pod with tools/ops/native_checks_gpu_job.sh (the release step native-checks-gpu, owed evidence).
+# and run on the free GitHub Linux runners, dispatched by hand (workflow_dispatch) for an integration build's commit
+# and the release's freeze commit; a release does not publish with a failing native check (AGENTS.md "Correctness
+# nets"). GPU checks run on the rented L40S pod with tools/ops/native_checks_gpu_job.sh. (The old release graph's
+# step that dispatched and read this workflow, tools/release_native_checks.py, went with that graph: lane
+# leftovers-tools, 2026-12-09; tools/release_capi.py does not dispatch it.)
 #
 # plan: list the checks of the column matching `filter` from the source (each file's marker;
 # tools/ops/native_checks_report.py plan) and deal them into ceil(checks/25) shards (cap 20) by a stable

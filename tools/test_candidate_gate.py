@@ -1,10 +1,14 @@
-"""Inert candidate artifact and publication-order regression checks."""
+"""Inert candidate artifact checks (tools/candidate_wheel_install.py, tools/pypi_wheel_install.py).
+
+(Lane leftovers-tools, 2026-12-09: the cases of the old release graph's Release class (candidate_gate_identity,
+gate_ok, publish, the NEEDS/AFTER step graph) went with that graph; the publication order of the release that runs,
+tools/release_capi.py, is tested in tools/test_release.py. The autograd artifact cases went with
+tools/gate_autograd_artifacts.py, whose build list, tools/autograd_smoke.py, was deleted with the old package.)"""
 import base64
 import csv
 import hashlib
 import io
 import json
-import threading
 from pathlib import Path
 from types import SimpleNamespace
 import zipfile
@@ -12,9 +16,7 @@ import zipfile
 import pytest
 
 import candidate_wheel_install as C
-import gate_autograd_artifacts as A
 import pypi_wheel_install as P
-import release
 
 VERSION = '0.8.56'
 COMMIT = 'a'*40
@@ -61,23 +63,6 @@ def loaded(manifest):
                for row in manifest['files']}}
 
 
-def artifacts(tmp_path, vendor='nvidia'):
-    directory = tmp_path/'autograd'
-    directory.mkdir()
-    rows = []
-    for name, source in A.expected(vendor).items():
-        path = directory/name
-        path.write_bytes(b'inert fixture; tests never execute this file')
-        path.chmod(0o755)
-        rows.append(dict(file=name, source=source, source_sha256='b'*64,
-                         command=['mojo', 'build', '--target-cpu', 'x86-64-v3', source],
-                         exit_code=0, sha256=A.sha(path)))
-    doc = dict(schema=A.SCHEMA, state='built', source_commit=COMMIT, vendor=vendor, target='sm_89',
-               target_cpu='x86-64-v3', compiler=dict(sha256='c'*64), files=rows)
-    (directory/'build-manifest.json').write_text(json.dumps(doc))
-    return directory
-
-
 def test_candidate_requires_every_vendor_distribution_and_one_frozen_version(tmp_path):
     paths = wheels(tmp_path)
     manifest = C.build_manifest(VERSION, 'nvidia', paths, COMMIT)
@@ -120,25 +105,6 @@ def test_candidate_loaded_receipt_requires_exact_hash_without_claiming_pypi(tmp_
     assert 'hash' in P.refusal(manifest, receipt)
 
 
-@pytest.mark.parametrize('artifact_modes', [None, ['fast', 'identical'], ['identical']])
-def test_release_candidate_modes_match_controller_even_on_cached_identity(tmp_path, artifact_modes):
-    paths = [wheel(tmp_path, name, modes=artifact_modes) for name in P.distributions('amd')]
-    runner = object.__new__(release.Release)
-    runner.version, runner.dry = VERSION, False
-    runner.state = {'commit': COMMIT}
-    runner.release_modes = ('identical',)
-    runner.candidate_gate_wheels = lambda vendor: paths
-    if artifact_modes != ['identical']:
-        with pytest.raises(release.StepFailed, match='selected release modes'):
-            runner.candidate_gate_identity('amd')
-        return
-    assert runner.candidate_gate_identity('amd')['release_modes'] == ['identical']
-    assert runner.candidate_gate_identity('amd')['release_modes'] == ['identical']
-    runner.release_modes = ('fast', 'identical')
-    with pytest.raises(release.StepFailed, match='selected release modes'):
-        runner.candidate_gate_identity('amd')
-
-
 def test_candidate_install_passes_local_files_and_checks_interpreter_tags(tmp_path, monkeypatch):
     paths = wheels(tmp_path, 'amd')
     calls = []
@@ -155,119 +121,3 @@ def test_candidate_install_passes_local_files_and_checks_interpreter_tags(tmp_pa
     with pytest.raises(ValueError, match='ABI/platform'):
         C.install(args)
     assert len(calls) == 2
-
-
-def _binaries(vendor='nvidia'):
-    """The retained autograd binaries the gate builds (gate_autograd_artifacts.expected): the count follows the
-    source entries, so a deleted harness never leaves a stale constant here."""
-    return len(A.expected(vendor))
-
-
-# (the two tests of the old release gate job's staging plan and argv went with that job: lane verify-in-core round 3,
-# sub-lane T3, 2026-12-08)
-
-
-def test_autograd_resume_reuses_verified_completed_bytes_without_compiling(tmp_path, monkeypatch):
-    monkeypatch.setattr(A.platform, 'system', lambda: 'Linux')
-    monkeypatch.setattr(A.platform, 'machine', lambda: 'x86_64')
-    root = tmp_path/'source'
-    root.mkdir()
-    compiler = tmp_path/'mojo'
-    compiler.write_bytes(b'inert compiler fixture')
-    compiler.chmod(0o755)
-    for source in A.expected('nvidia').values():
-        path = root/source
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text('inert source fixture\n')
-    monkeypatch.setattr(A, 'ROOT', root)
-    monkeypatch.setattr(A.AS, 'ROOT', root)
-    def output(command, **kwargs):
-        if command[0] == 'git':
-            return COMMIT+'\n' if 'rev-parse' in command else ''
-        return 'fixture compiler version\n'
-    calls = []
-    def compile_fixture(command, **kwargs):
-        calls.append(command)
-        path = Path(command[command.index('-o')+1])
-        path.write_bytes(b'inert output fixture')
-        path.chmod(0o755)
-        return SimpleNamespace(returncode=0)
-    monkeypatch.setattr(A.subprocess, 'check_output', output)
-    monkeypatch.setattr(A.subprocess, 'run', compile_fixture)
-    args = SimpleNamespace(out=str(tmp_path/'outputs'), source_commit=COMMIT, vendor='nvidia',
-                           target='sm_89', mojo=str(compiler), compile_jobs=2, resume=False)
-    assert A.build(args) == 0 and len(calls) == _binaries()
-    manifest = json.loads((Path(args.out)/'build-manifest.json').read_text())
-    assert manifest['target_cpu'] == 'x86-64-v3'
-    assert all(command[command.index('--target-cpu')+1] == 'x86-64-v3' for command in calls)
-    args.resume = True
-    assert A.build(args) == 0 and len(calls) == _binaries()
-    args.compile_jobs = 3
-    with pytest.raises(RuntimeError, match='completed autograd artifact changed'):
-        A.build(args)
-    assert len(calls) == _binaries()
-
-
-@pytest.mark.parametrize('change', ['missing-receipt-target', 'host-native-command', 'missing-command-flag'])
-def test_autograd_admission_refuses_unpinned_host_code(tmp_path, change):
-    directory = artifacts(tmp_path)
-    path = directory/'build-manifest.json'
-    doc = json.loads(path.read_text())
-    if change == 'missing-receipt-target':
-        doc.pop('target_cpu')
-    elif change == 'host-native-command':
-        command = doc['files'][0]['command']
-        command[command.index('--target-cpu')+1] = 'native'
-    else:
-        doc['files'][0]['command'] = ['mojo', 'build', doc['files'][0]['source']]
-    path.write_text(json.dumps(doc))
-    with pytest.raises(ValueError, match='host CPU baseline'):
-        A.validate(path, 'nvidia', COMMIT)
-
-
-@pytest.mark.parametrize('system,machine', [('Darwin', 'arm64'), ('Linux', 'aarch64')])
-def test_gpu_gate_builder_refuses_a_different_host_abi(monkeypatch, system, machine):
-    monkeypatch.setattr(A.platform, 'system', lambda: system)
-    monkeypatch.setattr(A.platform, 'machine', lambda: machine)
-    with pytest.raises(RuntimeError, match='Linux x86-64 build host'):
-        A.build(SimpleNamespace())
-
-
-def test_gate_receipt_cannot_reuse_published_or_other_candidate_hashes(tmp_path):
-    manifest = C.build_manifest(VERSION, 'amd', wheels(tmp_path, 'amd'), COMMIT)
-    identity = C.identity(manifest)
-    output = tmp_path/'gate'
-    output.mkdir()
-    runner = object.__new__(release.Release)
-    runner.version = VERSION
-    runner.candidate_gate_identity = lambda vendor: identity
-    runner.gate_out = lambda vendor: output
-    for mode, candidate in [('published', None), ('candidate', dict(identity, wheels={'mojolearn-core': '0'*64}))]:
-        (output/'gate-smoke.json').write_text(json.dumps(dict(version=VERSION, vendor='amd', verdict='PASS',
-                                                           input_mode=mode, candidate=candidate)))
-        ok, reason = runner.gate_ok('amd')
-        assert not ok and 'candidate wheel hashes' in reason
-
-
-def test_direct_publisher_call_refuses_before_any_external_action_without_both_gates():
-    runner = object.__new__(release.Release)
-    runner._tl = threading.local()  # __init__ is skipped: the per-thread publish target it would make
-    runner.args = SimpleNamespace(publish='pypi')
-    runner.dry = False
-    runner.gate_ok = lambda vendor: (vendor == 'nvidia', 'not qualified')
-    with pytest.raises(release.StepFailed, match='both candidate gates'):
-        runner.publish('linux', None, None)
-
-
-def test_no_publication_precedes_both_candidate_gates_and_graph_has_no_cycles():
-    graph = {name: set(deps) | set(release.AFTER.get(name, ())) for name, deps in release.NEEDS.items()}
-    def ancestors(node, active=()):
-        assert node not in active, 'dependency cycle: '+repr(active+(node,))
-        return set(graph[node]) | set().union(*(ancestors(dep, active+(node,)) for dep in graph[node]))
-    for name in graph:
-        dependencies = ancestors(name)
-        if name.startswith('publish-'):
-            assert {'gate-nvidia', 'gate-amd'} <= dependencies
-        if name in ('gate-' + v for v in release.GATE_VENDORS):  # gate-apple gates the Mac wheel only
-            assert 'linux-pack' in dependencies
-            assert not any(dep.startswith('publish-') for dep in dependencies)

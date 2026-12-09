@@ -36,7 +36,7 @@
 #             mirror the Mojo constants; its functions are the library root's @export functions; lane CAPI)
 #   pypi      tools/ops/check_pypi_in_adapter.py                count = offending lines (PyPI is the Python
 #             adapter's, lane RELSPLIT: no file outside python_capi/, docs/, docs-site/ names the package-index
-#             publication unless it is on the check's explicit reasoned list; tools/release.py capped)
+#             publication unless it is on the check's explicit reasoned list)
 #   schema    tools/ops/gen_member_schema.py --check            count = generated files that differ from
 #             core/schema/*.json (core/member_schema_table.mojo, capi/mojolearn_estimators.h, the manifest
 #             capi/mojolearn_api.json, capi/tests/conformance.json / .h), an invalid JSON, or a Python signature

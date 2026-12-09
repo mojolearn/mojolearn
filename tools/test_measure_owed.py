@@ -552,11 +552,24 @@ class CommittedOwed(unittest.TestCase):
                 self.assertIn(name, used, name)
 
     def test_every_run_arm_define_is_a_build_argument(self):
-        # lane fx-fast-set-build, 2026-11-20: tools/release.py candidate --owed-arm hands an arm's `define` to the
-        # build as it is written. Seven fast arms read "NAME (with MOJOLEARN_MODE_FAST_ROWS)" and their builds were
-        # refused ("--defines: not NAME or NAME=VALUE"). A RUN arm's define is what normalize_defines takes, and a
-        # relaxation of `fast` names MOJOLEARN_MODE_FAST_ROWS with it (checks/mode_policy.mojo `_row`)
-        from release_github_build import normalize_defines
+        # lane fx-fast-set-build, 2026-11-20: the arm builder hands an arm's `define` to the build as it is written.
+        # Seven fast arms read "NAME (with MOJOLEARN_MODE_FAST_ROWS)" and their builds were refused ("--defines: not
+        # NAME or NAME=VALUE"). A RUN arm's define is a comma list the arm builder takes (tools/ops/capi_arms.sh
+        # ARM=DEFINES, each entry one tools/ops/capi_build.sh --define NAME[=VALUE]; lane leftovers-tools 2026-12-09:
+        # the old builder's parser, release_github_build.normalize_defines, went with the old release graph), no name
+        # twice, and a relaxation of `fast` names MOJOLEARN_MODE_FAST_ROWS with it (checks/mode_policy.mojo `_row`)
+        import re
+        entry_re = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(=[A-Za-z0-9_.-]*)?")
+
+        def normalize_defines(text):
+            entries = [e for e in (text or "").strip().split(",") if e]
+            bad = [e for e in entries if not entry_re.fullmatch(e)]
+            if bad:
+                raise SystemExit(f"--define: not NAME or NAME=VALUE: {', '.join(bad)}")
+            names = [e.split("=", 1)[0] for e in entries]
+            if len(set(names)) != len(names):
+                raise SystemExit(f"--define: a name is given twice: {text!r}")
+            return ",".join(entries)
         doc = json.load(open(os.path.join(PC.OUT_DIR, "owed-pre0867.json")))
         # lane fx-verdicts6, 2026-11-20: the matrix-units route is the default of the fast set. Its old path
         # (MOJOLEARN_GEMM_FAST_MATRIX_UNITS_OFF), the one family name that meant something only in a fast set, was

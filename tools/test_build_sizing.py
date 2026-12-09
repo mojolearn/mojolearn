@@ -311,35 +311,14 @@ class GuardsTakeTheDerivedCap(unittest.TestCase):
 
 
 class ScriptsUseTheSizing(unittest.TestCase):
-    def test_remote_build_sizes_and_hands_the_cap_to_the_build_guard(self):
-        s = (ROOT / 'tools/release061_remote_build.sh').read_text()
-        self.assertIn('tools/build_sizing.py" --jobs "${MOJOLEARN_BUILD_JOBS:-auto}" "${sizing_args[@]}" --shell', s)
-        # one compiler thread per unit (2026-12-06): no fixed two, the affinity is threads x units
-        self.assertIn('COMPILE_THREADS=${MOJOLEARN_COMPILE_JOBS:-1}', s)
-        self.assertIn('MOJOLEARN_COMPILE_JOBS=$COMPILE_THREADS', s)
-        self.assertIn('BUILD_CORES=$((COMPILE_THREADS * BUILD_JOBS))', s)
-        self.assertNotIn('MOJOLEARN_COMPILE_JOBS=2', s)
-        self.assertIn('sizing_args=(--layout merged)', s)
-        self.assertIsNone(re.search(r'^BUILD_RSS_GIB=12$', s, re.M))
-        self.assertIn('[[ "$name" = full46-build ]] && guard_cores=$BUILD_CORES && guard_rss=$BUILD_RSS_GIB', s)
-        for key in ('build_jobs=', 'build_rss_gib=', 'box_cores=', 'box_mem_available_gib=', 'build_sizing='):
-            self.assertIn(key, s)
-        self.assertIn('RELEASE_BUILD_SIZING_FILE', s)
-        # (lane old-python-core r3, 2026-12-08: the record['build_resources'] check read
-        # tools/linux_surface_qualification.sh, deleted with the old wheel qualification)
-
-    def test_legs_default_to_auto(self):
-        # (lane old-python-core r3: the gemm_remote_leg.sh and do_release061_leg.sh legs are deleted with the old
-        # package; the Ubuntu 22 build is the leg that remains)
-        u22 = (ROOT / 'tools/release_ubuntu22_build.sh').read_text()
-        self.assertIn('tools/build_sizing.py --jobs "${MOJOLEARN_BUILD_JOBS:-auto}"', u22)
-        self.assertIn('mem_gib >= BUILD_RSS_GIB + 4', u22)
-
-    def test_no_new_keyed_build_variable(self):
-        # Every MOJOLEARN_* variable reaches the binding cache key
-        # (tools/bincache.py); the sizing must travel under another prefix.
-        s = (ROOT / 'tools/release061_remote_build.sh').read_text()
-        self.assertEqual(sorted(set(re.findall(r'export (MOJOLEARN_BUILD_[A-Z_]+)=', s))), ['MOJOLEARN_BUILD_JOBS', 'MOJOLEARN_BUILD_PIXI_ENV'])
+    # (lane leftovers-tools, 2026-12-09: the cases that read the old package's Linux build scripts,
+    # tools/release061_remote_build.sh and tools/release_ubuntu22_build.sh, went with those scripts and the old
+    # release graph; the caller left is the parse workflow, checked here)
+    def test_parse_each_sizes_its_units_from_the_runner(self):
+        s = (ROOT / '.github/workflows/parse-each.yml').read_text()
+        self.assertIn("units=$(python3 tools/build_sizing.py --jobs auto --shell | sed -n 's/^BUILD_JOBS=//p')", s)
+        # no fixed unit count beside it: the runner's cores and memory decide
+        self.assertIsNone(re.search(r'^\s*units=[0-9]+\s*$', s, re.M))
 
 
 if __name__ == '__main__':

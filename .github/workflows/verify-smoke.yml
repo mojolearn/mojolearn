@@ -6,13 +6,13 @@
 # release's one verification. It REPORTS and gates nothing: a red run and its SUMMARY artifact, no merge or
 # release step waits on it.
 #
-# WHERE THE WHEEL COMES FROM. release-linux-build.yml uploads no wheel: it uploads the compiled sets
-# (release-<vendor>-<arch>) and the staged host (host-build); the wheels are packed on the Mac by
-# `tools/release.py candidate` (linux-pack, into ~/mojolearn-evidence/release-candidates/<version>/<commit12>/
-# linux/final/). So the wheel arrives as a presigned R2 GET with its name and sha256. tools/ops/verify_smoke_dispatch.py uploads the core wheel and dispatches this
-# workflow, and tools/release_candidate.py calls it once its wheels are packed (fail soft), so every
-# measurement build starts one run automatically. A workflow_run trigger on release-linux-build would have no
-# wheel to test without repacking all four sets here (a second download of every set plus a second pack).
+# WHERE THE WHEEL COMES FROM. The measurement build (`tools/release.py candidate`, which runs
+# tools/release_capi.py candidate: build-linux on the CPU box) leaves its wheels under
+# ~/mojolearn-evidence/measurement-builds/<commit12>/; the wheel arrives here as a presigned R2 GET with its name and
+# sha256. tools/ops/verify_smoke_dispatch.py uploads the core wheel and its C library and dispatches this workflow,
+# and the Candidate's build-linux step calls it once (a failed dispatch fails that step by name), so every
+# measurement build starts one run automatically. (The old Linux build workflow, release-linux-build.yml, and the old
+# candidate driver, tools/release_candidate.py, went with the old release graph: lane leftovers-tools, 2026-12-09.)
 #
 # Dispatch by hand (the workflow file must exist on --ref; the source tested is inputs.ref):
 #   python3 tools/ops/verify_smoke_dispatch.py --wheel-dir <.../linux/final> --ref <branch holding this file>

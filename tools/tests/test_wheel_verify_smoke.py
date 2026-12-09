@@ -242,17 +242,14 @@ class FastSmoke(unittest.TestCase):
 
 
 class CandidateLines(unittest.TestCase):
-    def test_stage_and_submit(self):
-        import release_candidate as rc
-        lines = rc.gpu_smoke_lines("0.8.67.dev0", "a" * 40)
-        self.assertTrue(lines[0].startswith("GPU-SMOKE-STAGE python3 tools/ops/measure_candidate.py stage nvidia "))
-        self.assertIn("--source-commit " + "a" * 40, lines[0])
-        self.assertIn("--lane gpu-smoke", lines[0])
-        self.assertEqual(lines[1], "GPU-SMOKE tools/nvidia_central.sh submit gpu-smoke --cap 45 --results "
-                         "box-out/gsmoke-aaaaaaaaaaaa --env GS_WHEEL_DIR=/root/pc-in/aaaaaaaaaaaa/nvidia "
-                         "tools/ops/gpu_smoke_job.sh")
-        self.assertIn("gpu_smoke_lines(version, a.commit)", (ROOT / "tools/release_candidate.py").read_text())
-        self.assertIn("\n# job-preflight:", JOB.read_text())
+    # (lane leftovers-tools, 2026-12-09: the stage / submit lines the old measurement-build driver printed,
+    # tools/release_candidate.py gpu_smoke_lines, went with the old release graph; the measurement build is
+    # tools/release_capi.py candidate, and the job's own submit line is in its header, checked here)
+    def test_the_job_says_how_it_is_submitted_and_preflights(self):
+        text = JOB.read_text()
+        self.assertIn("tools/nvidia_central.sh submit <lane> --cap 45 --results box-out/gsmoke-<sha12>", text)
+        self.assertIn("--env GS_WHEEL_DIR=/root/pc-in/<sha12>/nvidia tools/ops/gpu_smoke_job.sh", text)
+        self.assertIn("\n# job-preflight:", text)
 
 
 class AdaptersStep(unittest.TestCase):
