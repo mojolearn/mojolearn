@@ -106,10 +106,10 @@ SDMA clear), and a second concurrent process on the same GPU starves: allocation
 libamdhip64 null dereference on allocation failure belongs to AMD's CLR (reproducer: two concurrent processes with the
 default manager on one VF).
 
-**Where.** `python/mojolearn/_backend.py` `_bound_amd_memory_manager` (all AMD processes); `tools/gemm_remote_leg.sh` (AMD leg).
+**Where.** Every AMD process.
 
-**Meanwhile.** mojolearn sets `MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE=1073741824` on AMD hosts with `setdefault`
-(a caller's own setting wins), which MAX supports: fresh processes 0.78 s instead of 5.9 s, and concurrent processes run. NVIDIA keeps MAX's defaults.
+**Meanwhile.** The old Python package set `MODULAR_DEVICE_CONTEXT_MEMORY_MANAGER_SIZE=1073741824` on AMD hosts with `setdefault`
+(a caller's own setting wins), which MAX supports: fresh processes 0.78 s instead of 5.9 s, and concurrent processes run. NVIDIA keeps MAX's defaults. The C library and its adapters do not set it.
 
 ## Reproducible gfx942 code generation with a cold cache (2026-10-20, lane amd-compile-speed)
 
@@ -296,12 +296,11 @@ every build leg produced them.
 **Cause found on our side (2026-11-13, lane bincache-define-host-leg).** `mojo build --help` says
 `--target-features` "Defaults to the host features", independently of `--target-cpu`. Our scripts pinned only the
 CPU, so the build machine's features reached the compile. Every Linux x86-64 pin now passes
-`--target-features` with the x86-64-v3 list (`bindings/merged_build.sh`). This ask is withdrawn once one candidate
+`--target-features` with the x86-64-v3 list (`tools/ops/capi_build.sh`). This ask is withdrawn once one candidate
 shows equal host bytes from runners with different CPUs; then the composition below is deleted.
 
-**Meanwhile.** `tools/release.py` linux-wait passes a host byte mismatch with identical recorded inputs to
-`tools/release_host_composition.py`, which ships the host owner leg's (cuda/sm_89) retained bytes in every set under
-a witnessed receipt. Any difference in source, compiler or flags is still refused. Evidence:
+**Meanwhile.** The C library is built once per column on one machine (`tools/ops/capi_release_build_job.sh`), so the
+release ships one set of host bytes; the old release's host-composition step went with the old package. Evidence:
 `~/mojolearn-evidence/release/0.8.63/6b2e4bc3208d/legs/<leg>/GHA/shards/6/box.txt` (runner CPU) and
 `.../release-build/build/compile-inputs.json` (recorded inputs).
 

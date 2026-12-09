@@ -1,16 +1,16 @@
 # RunPod CPU leg (`tools/runpod_cpu_leg.sh`)
 
 Heavy CPU work leaves the shared Mac and runs on one RunPod CPU pod per lane.
-That covers host binding builds, identity_break CPU columns, sabotage builds
-and pytest modules. The Mac keeps Metal checks and one-core quick checks. No
+That covers the CPU column's core library builds, the core verify's CPU column, sabotage
+builds and pytest modules. The Mac keeps Metal checks and one-core quick checks. No
 GPU is rented, so the release-only GPU rule is untouched.
 
 ## One command
 
 ```sh
 bash tools/runpod_cpu_leg.sh --lane my-lane \
-  --build core,estimators --sabotage-build core,estimators --envs default,test \
-  --cmd 'python3 tools/identity_break.py --lanes ols,ridge,kmeans --fixtures base --repeats 2 --json "$LEG_OUT/cpu-x86.json"'
+  --build host --sabotage-build host --envs default,test \
+  --cmd 'bash tools/ops/core_verify_column.sh --lib-dir "$MOJOLEARN_LIB_DIR" --allow-owed "$LEG_OUT/cpu"'
 ```
 
 That is a dry run. It builds the source tarball, renders the create request
@@ -21,13 +21,13 @@ create the pod.
 - `$LEG_OUT` is the directory that comes back, under `--out` (default
   `<worktree>/bench/results/runpod_cpu/<stamp>-<lane>/remote/leg_out`).
 - The command runs with bash in `/root/mojolearn`, with the `default` pixi env
-  first on `PATH`, `PYTHONPATH=python`, `MOJOLEARN_COMMIT` set to the shipped
+  first on `PATH`, `PYTHONPATH=python_capi`, `MOJOLEARN_COMMIT` set to the shipped
   HEAD and `MOJOLEARN_NUMERIC_MODE=identical`.
-- `--build` families land in `python/mojolearn/host/`. `--sabotage-build`
-  families are built with `--sabotage-defines` (default
-  `-D MOJOLEARN_HOST_SABOTAGE=1`) into `python/mojolearn/host-sabotage/`. Load
-  them with `MOJOLEARN_HOST_DIR=python/mojolearn/host-sabotage
-  MOJOLEARN_HOST_ALLOW_SABOTAGE=1`.
+- `--build host` builds the CPU column's core library (`tools/ops/capi_arms.sh`, which runs
+  `tools/ops/capi_build.sh --target host`) into `build/capi-arms/host` before the command, and the
+  command gets `MOJOLEARN_LIB_DIR` and `MOJOLEARN_LIB_NAME` of it. `--sabotage-build host` builds the
+  same library with `--sabotage-defines` (default `MOJOLEARN_HOST_SABOTAGE=1`) into
+  `build/capi-arms/sabotage`, given to the command as `MOJOLEARN_SABOTAGE_LIB_DIR`.
 - `--vcpu` (default 8), `--flavors` (default `cpu3c,cpu5c`), `--lease` minutes
   (default 60), `--include PATH` to ship a tracked path under `bench/results`.
   THE HOURLY RATE SCALES WITH `--vcpu`. The $0.24/hr measured below is the
@@ -58,9 +58,9 @@ create the pod.
    `bench/oracle_*` stay home unless `--include` names them.
 6. Presigned R2 URLs reach the box inside a script on ssh stdin. They never
    appear in argv, and no credential leaves the Mac.
-7. On the box, detached: restore or install pixi (and the envs with `--envcache`), build through
-   the binding cache, run the command, then upload whatever missed.
-8. Fetch `$LEG_OUT`, promote binding uploads to their content address, DELETE
+7. On the box, detached: restore or install pixi (and the envs with `--envcache`), build the
+   requested libraries, then run the command.
+8. Fetch `$LEG_OUT`, DELETE
    the pod and ask the API until the pod is gone. The dead-man is cancelled
    only after that verified delete. `timings.tsv` splits create, arm, stage,
    env, build, run, fetch and teardown, and adds the spend.
@@ -91,24 +91,9 @@ This is the rule for every remote run, not only this leg: see
 |---|---|---|
 | `runpod-cpu/v1/pixi-bin/<version>/linux-64/pixi.tar` | the pinned pixi version (0.77.0) | sha256 sidecar `.sha` |
 | `runpod-cpu/v1/pixi-env/linux-64/<env>/<key>.tar` (only with `--envcache`) | sha256 of the env name, platform, `pixi.lock` sha256, `pixi.toml` without task tables, the box prefix `/root/mojolearn`, pixi version and image (`tools/runpod_cpu_cache.py keys`) | sha256 sidecar, then `pixi install --locked` must accept it |
-| `bincache/v1/none/runpod-cpu-runpod-base-1.3.1-ubuntu2204/<key>.tar.gz` | `tools/bincache.py` fields: the binding's import closure and scripts, the toolchain in `pixi.lock`, numeric mode, every build `MOJOLEARN_*` variable (so `MOJOLEARN_LINUX_CPU=x86-64-v3`, `MOJOLEARN_BUILD_JOBS` and the defines), device arch `none`, image, OS and glibc, repo path | archive manifest must hash to the key the box computed |
-| `bincache/sabotage-v1/none/.../<key>.tar.gz` | the same fields plus `variant=sabotage` | as above |
 
 The upload order is the object first and the sidecar last, so a half-written
 upload is never restored.
-
-**Sabotage never serves production.** A build whose defines mention SABOTAGE
-is refused by the cache unless the runner sets `MOJOLEARN_BINCACHE_NEGATIVE=1`,
-which only `--sabotage-build` does. A negative control carries
-`variant=sabotage` in its key fields, looks up only `sget` rows (the
-`bincache/sabotage-v1` listing) and uploads only there. A production build
-reads only `get` rows. An archive of the other variant fails the key check on
-placement, and the Mac's promote step refuses a row whose `sabotage=` flag
-disagrees with its fields or its destination
-(`tools/test_bincache.py`, the negative-control test).
-
-**The Mac stays off.** Nothing on the Mac stages a URL map, so
-`tools/bincache.py build` is a plain `sh <script>` there.
 
 The env cache is OPT-IN (`--envcache`). Measured on 2026-09-15, restoring the
 562 MB default env took 37 s, while a cold `pixi install --locked` of default
@@ -130,7 +115,8 @@ the Mojo compiler cache.
 | run | 25 s | 10 s |
 | total | 302 s | 180 s |
 
-The warm pod's bindings were four cache hits.
+The build row measured the old package's per-family host builds, whose warm run was four hits of a
+binding cache the leg no longer uses.
 
 The image must ship glibc 2.35 or newer. On `runpod/base:0.6.3-cpu` (glibc
 2.31) the envs install and mojo does not load.

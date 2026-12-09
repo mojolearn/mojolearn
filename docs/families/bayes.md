@@ -76,8 +76,8 @@ and every result is flushed with `ftz`.
 The core verify's `identity.bayes-*` lanes (`core/schema/verify_lanes.d/G7.json`; the old
 `tools/identity_lanes/bayes.py` is deleted): `bayes-nuts` and `bayes-hmc-rwm` (both sides: the GPU column must equal the CPU
 column word for word) and `bayes-diagnostics` (one-sided, CPU). Light fixtures: 2 to 4 chains, 40 warmup iterations
-(one Stan window), 16 to 40 kept draws. Sabotage arms: `bayes/sabotage/*.patch` (bayes/REGISTRATION.md lists the
-rows).
+(one Stan window), 16 to 40 kept draws. Sabotage arms: `bayes/sabotage/*.patch` (rows in
+`tools/identity_lanes/coverage_sabotage.tsv`).
 
 ## The comparison to make when it is measured (not run here)
 
@@ -102,5 +102,5 @@ Correctness against the field's references, at pinned settings (not bit equality
 User models through a `mojolearn.ops` Program with the tree's autograd: the per-thread chain body cannot call the
 Program executor (a Program is a host-driven sequence of launches over Session tensors). It needs a batched-chain
 driver: positions of all chains as one (chains, d) tensor, each leapfrog step a forward and backward of the Program
-over it, the accept and tree decisions in small kernels between them. That is its own design (bayes/REGISTRATION.md
-"left").
+over it, the accept and tree decisions in small kernels between them. That is its own design; it can reuse `bayes/schedule.mojo`, the dual averaging and Welford
+bodies and the stream adapter `bayes/stream.mojo` unchanged.
