@@ -10,7 +10,7 @@ autograd model. COARSE: once per recipe call each (the layers loop runs inside, 
 from core.native_json_value import JsonDoc
 from core.device_route import DeviceRoute
 from core.seam_ids_nnrt import SEAM_NN_SEQ_RECIPE_INTO  # (staged with the single form; the split form reads it)
-from autograd.model_verify_report import VerifyGiven
+from core.model_verify_report import VerifyGiven
 from sequence.sequential_member import sequential_recipe_into, sequential_recipe_load, sequential_file_report
 
 

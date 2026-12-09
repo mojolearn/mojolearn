@@ -18,7 +18,7 @@ from autograd.program_entries import program_execute_prepare, program_execute_ru
 from autograd.model_checkpoint import ops_save_program_sha256
 from autograd.program import program_words
 from autograd.model_verify import verify_digest, verify_program_info, verify_fill
-from autograd.model_verify_report import VerifyGiven, verify_report_text, verify_array_entry
+from core.model_verify_report import VerifyGiven, verify_report_text, verify_array_entry
 from std.os import remove
 from std.os.path import exists
 from autograd.rankn import ShapeN

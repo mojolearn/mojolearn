@@ -56,7 +56,7 @@ from sequence.exec_device import DeviceExec
 from autograd.ops_api import ops_session_open, ops_session_close, OPS_HOST, OPS_DEVICE
 from autograd.model_checkpoint import ops_load_program
 from autograd.model_verify import verify_file_sha256, verify_model_info, VERIFY_KIND_PROGRAM, VERIFY_GRAPH_RING
-from autograd.model_verify_report import (
+from core.model_verify_report import (
     VerifyGiven, VERIFY_REPORT_FORMAT, verify_compare_text, verify_payload_text,
 )
 from autograd.program_save import program_verify_report

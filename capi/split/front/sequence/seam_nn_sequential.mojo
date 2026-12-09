@@ -9,7 +9,7 @@ from core.device_route import DeviceRoute
 from core.split_unit import split_unit_seam
 from core.split_unit_map import SPLIT_UNIT_NNLAYER
 from core.seam_ids_nnrt import SEAM_NN_SEQ_RECIPE_INTO, SEAM_NN_SEQ_RECIPE_LOAD, SEAM_NN_SEQ_FILE_REPORT
-from autograd.model_verify_report import VerifyGiven
+from core.model_verify_report import VerifyGiven
 
 
 def seam_sequential_recipe_into(state: Int, mut doc: JsonDoc, node: Int) raises:
