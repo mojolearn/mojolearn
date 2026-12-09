@@ -8,6 +8,8 @@ from core.split_unit import (
     split_unit_fail, split_table_at, split_not_here,
 )
 from core.split_unit_map import SPLIT_UNIT_FORMATS
+from core.split_unit import SPLIT_OP_VERIFY
+from core.verify_table_formats import verify_formats_answer
 from core.split_unit_fn import split_put_function_route
 from formats.function_rows_formats import fn_formats_route_serves, fn_formats_route
 from medimg.function_rows_medimage import fn_medimage_route_serves, fn_medimage_route
@@ -15,6 +17,9 @@ from formats.function_rows_h5ad import fn_h5ad_route_serves, fn_h5ad_route
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    if operation == SPLIT_OP_VERIFY:
+        verify_formats_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_formats.mojo)
+        return
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_FORMATS, aa, na)
     elif operation == SPLIT_OP_FN_ROUTE:

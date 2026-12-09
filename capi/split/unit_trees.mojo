@@ -14,6 +14,8 @@ from core.split_unit import (
     split_unit_fail, split_with_kind, split_library_refusal, split_table_at, split_not_here,
 )
 from core.split_unit_map import SPLIT_UNIT_TREES
+from core.split_unit import SPLIT_OP_VERIFY
+from core.verify_table_trees import verify_trees_answer
 from core.split_unit_fn import split_put_function_route
 from ensemble.member_route_rows_forest import forest_route_serves, forest_route_row
 from xtrees.member_route_rows_fam2c import fam2c_route_serves, fam2c_route
@@ -67,6 +69,9 @@ def _route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) raises -
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    if operation == SPLIT_OP_VERIFY:
+        verify_trees_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_trees.mojo)
+        return
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_TREES, aa, na)
         member_late_publish(MEMBER_FAMILY_EXPLAIN, explain_member_v1)

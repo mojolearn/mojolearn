@@ -11,10 +11,15 @@ from core.split_unit import (
     split_not_here,
 )
 from core.split_unit_map import SPLIT_UNIT_PREPSEL
+from core.split_unit import SPLIT_OP_VERIFY
+from core.verify_table_prepsel import verify_prepsel_answer
 from x_prep.member_route_rows_fam2f import fam2f_route_serves, fam2f_route, fam2f_route_words
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    if operation == SPLIT_OP_VERIFY:
+        verify_prepsel_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_prepsel.mojo)
+        return
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_PREPSEL, aa, na)
         return

@@ -9,6 +9,8 @@ from core.split_unit import (
     split_unit_fail, split_table_at, split_not_here,
 )
 from core.split_unit_map import SPLIT_UNIT_METRICSFN
+from core.split_unit import SPLIT_OP_VERIFY
+from core.verify_table_metricsfn import verify_metricsfn_answer
 from core.split_unit_fn import split_put_function_route
 from metrics.function_rows_metrics import fn_metrics_route_serves, fn_metrics_route
 from metrics.function_rows_f1 import fn_f1_route_serves, fn_f1_route
@@ -58,6 +60,9 @@ def _function_route(table_at: Int, route_at: Int) raises:
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    if operation == SPLIT_OP_VERIFY:
+        verify_metricsfn_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_metricsfn.mojo)
+        return
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_METRICSFN, aa, na)
     elif operation == SPLIT_OP_FN_ROUTE:

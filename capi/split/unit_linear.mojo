@@ -12,6 +12,8 @@ from core.split_unit import (
     split_library_refusal, split_not_here,
 )
 from core.split_unit_map import SPLIT_UNIT_LINEAR
+from core.split_unit import SPLIT_OP_VERIFY
+from core.verify_table_linear import verify_linear_answer
 from glm.member_route_rows_own import own_route_serves, own_route_row
 from glm.member_route_rows_fam2a import fam2a_route_serves, fam2a_route
 
@@ -29,6 +31,9 @@ def _route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) raises -
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    if operation == SPLIT_OP_VERIFY:
+        verify_linear_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_linear.mojo)
+        return
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_LINEAR, aa, na)
     elif operation == SPLIT_OP_REFUSAL:

@@ -11,6 +11,8 @@ from core.split_unit import (
     split_put_result, split_unit_fail, split_with_kind, split_table_at, split_not_here,
 )
 from core.split_unit_map import SPLIT_UNIT_LMTOK
+from core.split_unit import SPLIT_OP_VERIFY
+from core.verify_table_lmtok import verify_lmtok_answer
 from core.split_unit_fn import split_put_function_route
 from tokenizer.member_route_rows_lm1 import lm1_route_serves, lm1_route, lm1_route_refusal
 from tokenizer.function_rows_lm1 import fn_lm1_route_serves, fn_lm1_route
@@ -18,6 +20,9 @@ from tokenizer.corpus_entry import tok_state_mint
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    if operation == SPLIT_OP_VERIFY:
+        verify_lmtok_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_lmtok.mojo)
+        return
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_LMTOK, aa, na)
     elif operation == SPLIT_OP_FN_ROUTE:

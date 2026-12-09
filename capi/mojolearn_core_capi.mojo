@@ -217,7 +217,9 @@ from core.function_rows_verify_commands import VERIFY_COMMANDS_LATE_KEY
 from core.verify_commands_entry import verify_commands_fn_entry_v1
 # lane mgpu-evidence (wired by lane evidence-section): the INTERNAL multi-GPU evidence entry (tools/ops/check_capi_header.py
 # INTERNAL_EXPORTS; not in mojolearn_core.h, the manifest or any adapter)
-from core.multi_gpu_evidence import multi_gpu_evidence, multi_gpu_evidence_role
+# the multi-GPU evidence test through core/seam_verify_evidence.mojo (sub-lane split-verify W2: inlined direct calls in
+# the single library; the evidence unit's entry in a split build)
+from core.seam_verify_evidence import seam_multi_gpu_evidence, seam_multi_gpu_evidence_role
 from capi.capi_abi import CAPI_CALL_NOTICES, CAPI_NOTICED
 from core.member_schema_run import schema_feature_names_read, SCHEMA_FEATURE_NAMES_ATTRIBUTE
 # lane core-labels-out (rows 4-9, 24): the presented forms
@@ -4672,9 +4674,9 @@ def mojolearn_verify_multi_gpu(out_path: Int, max_devices: Int, processes: Int, 
         _publish_verify_commands()  # as mojolearn_verify_run: the verify table's late-bound rows
         var words = _c_text(mode)  # "" for NULL
         if words.byte_length() > 0:
-            _ = multi_gpu_evidence_role(_c_text(out_path), words)
+            _ = seam_multi_gpu_evidence_role(_c_text(out_path), words)
         else:
-            _ = multi_gpu_evidence(_c_text(out_path), max_devices, processes, parts)
+            _ = seam_multi_gpu_evidence(_c_text(out_path), max_devices, processes, parts)
         return CAPI_OK
     except error:
         return _refused(String(error))

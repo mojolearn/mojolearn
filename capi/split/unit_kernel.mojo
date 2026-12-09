@@ -12,6 +12,8 @@ from core.split_unit import (
     split_not_here,
 )
 from core.split_unit_map import SPLIT_UNIT_KERNEL
+from core.split_unit import SPLIT_OP_VERIFY
+from core.verify_table_kernel import verify_kernel_answer
 from kernel_methods.member_route_rows_fam2b import fam2b_route_serves, fam2b_route
 
 
@@ -22,6 +24,9 @@ def _route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) raises -
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    if operation == SPLIT_OP_VERIFY:
+        verify_kernel_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_kernel.mojo)
+        return
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_KERNEL, aa, na)
     elif operation == SPLIT_OP_REFUSAL:

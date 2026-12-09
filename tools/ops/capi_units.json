@@ -22,6 +22,8 @@
    "core/seam_metrics.mojo": "capi/split/front/core/seam_metrics.mojo",
    "core/seam_sequence.mojo": "capi/split/front/core/seam_sequence.mojo",
    "x_prep/seam_prep.mojo": "capi/split/front/x_prep/seam_prep.mojo",
+   "core/verify_lanes.mojo": "capi/split/front/core/verify_lanes.mojo",
+   "core/seam_verify_evidence.mojo": "capi/split/front/core/seam_verify_evidence.mojo",
    "neighbors/seam_entries.mojo": "capi/split/front/neighbors/seam_entries.mojo",
    "neighbors/seam_knn.mojo": "capi/split/front/neighbors/seam_knn.mojo",
    "x_ann/seam_graph.mojo": "capi/split/front/x_ann/seam_graph.mojo",

@@ -10,9 +10,30 @@ from core.split_unit import (
 from core.split_unit_map import SPLIT_UNIT_EVIDENCE
 from core.split_unit_fn import split_put_function_route
 from autograd.function_rows_custom_evidence import fn_custom_evidence_route_serves, fn_custom_evidence_route
+# the core verify's lanes of this unit, and the multi-GPU evidence test (sub-lane split-verify: seams 350 / 351)
+from core.split_unit import SPLIT_OP_VERIFY, SPLIT_OP_SEAM
+from core.verify_table_evidence import verify_evidence_answer
+from core.split_verify import SEAM_VERIFY_MULTI_GPU, SEAM_VERIFY_MULTI_GPU_ROLE
+from core.multi_gpu_evidence import multi_gpu_evidence, multi_gpu_evidence_role
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    if operation == SPLIT_OP_VERIFY:
+        verify_evidence_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_evidence.mojo)
+        return
+    if operation == SPLIT_OP_SEAM:
+        # the multi-GPU evidence test (core/seam_verify_evidence.mojo): once per evidence run
+        var seam = split_int(pp, np, 0)
+        var out_path = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
+        if seam == SEAM_VERIFY_MULTI_GPU:
+            MutPointer[Bool, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))[] = multi_gpu_evidence(
+                out_path[], split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3))
+        elif seam == SEAM_VERIFY_MULTI_GPU_ROLE:
+            MutPointer[Bool, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 2))[] = multi_gpu_evidence_role(
+                out_path[], MutPointer[String, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))[])
+        else:
+            raise split_not_here("evidence", "seam " + String(seam))
+        return
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_EVIDENCE, aa, na)
     elif operation == SPLIT_OP_FN_ROUTE:
