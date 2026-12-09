@@ -169,8 +169,7 @@ Metal speed under the packed default is not measured.
 A forest saved by `save` predicts on a CPU with no GPU through
 `mojolearn.HostForest`, the `sequential` algorithm in the C library's CPU
 column (`tools/ops/capi_build.sh --target host`, `libmojolearn_core`, IDENTICAL
-only; the old `bindings/build_forest_host.sh` binding is deleted with the old
-Python package). The GPU path and its defaults are unchanged; this is a second
+only). The GPU path and its defaults are unchanged; this is a second
 door onto a saved file.
 
 ```python
@@ -245,13 +244,12 @@ contiguous row range and every row's arithmetic is the reference loop
 unchanged (zero, add every tree's leaf in increasing tree order, divide by
 the tree count; for GBDT one float32 add per tree in tree order into a
 cursor seeded with `Float32(bias)`), so no output bit depends on the count.
-The same functions now serve the GPU classes' `sequential` engine
-(`bindings/_mojolearn_rf.mojo`, `bindings/_mojolearn_trees.mojo`), the CPU
+The same functions now serve the GPU classes' `sequential` engine, the CPU
 training column and `HostForest`, so the columns share the walk by
 construction. GBDT host quantization bisects a non-decreasing border list
 for the count the linear scan produced; a border list that is not
 non-decreasing keeps the linear count. Logloss and CrossEntropy
-`predict_proba` columns come from the binding in one pass
+`predict_proba` columns come from the core in one pass
 (`gbdt_sigmoid_pair`, `forest_host_gbdt_sigmoid_pair`, DEVIATION 2902), the
 same `p` and the same one double subtraction per row the Python
 comprehension of DEVIATION 2333 computed.
