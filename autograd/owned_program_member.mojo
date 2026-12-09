@@ -198,23 +198,9 @@ comptime PROGRAM_BLOCK_COUNTERS = MEMBER_BLOCK_FAMILY + 42
 comptime PROGRAM_BLOCK_TENSORS = MEMBER_BLOCK_FAMILY + 100  # + 3 i + (0 parameter, 1 first, 2 second moment)
 
 
-struct ProgramExport(Copyable, Movable, Defaultable):
-    """The words a program state's exports answer views of, kept in its slot so the views outlive the call and the
-    views of several exports are valid together (core/member_abi.mojo: until the state's next operation)."""
-    var ready: Bool  # Distributed / Partitioned: `tensors` / `counters` hold the state's current gather
-    var tensors: List[List[Float32]]  # Program: parameter i at i; owned: 3 i + w (w 0 parameter, 1 / 2 moments)
-    var shapes: List[Int]  # rows, cols of each tensor's view
-    var scalars: List[Float64]  # SCALARS: [the parameter count]
-    var words: List[Int64]  # the graph signature block
-    var counters: List[Int64]  # FAMILY+42
-
-    def __init__(out self):
-        self.ready = False
-        self.tensors = List[List[Float32]]()
-        self.shapes = List[Int]()
-        self.scalars = List[Float64]()
-        self.words = List[Int64]()
-        self.counters = List[Int64]()
+# lane untangle-nn (2026-12-09): `ProgramExport` moved UNCHANGED to autograd/program_export_words.mojo (the session
+# store holds it without this module); imported back here, so every importer's name stands
+from autograd.program_export_words import ProgramExport
 
 
 def program_export_serves(block: Int) -> Bool:

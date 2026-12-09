@@ -53,7 +53,7 @@ from core.seam_ids_nnrt import (
     SEAM_NNRT_SOURCE_OPEN, SEAM_NNRT_SOURCE_MOVED, SEAM_NNRT_SOURCE_SPEC, SEAM_NNRT_SOURCE_OPEN_AT,
     SEAM_NNRT_SOURCE_POSITION_OUT,
 )
-from autograd.batch_source import BatchSourceSpec
+from core.batch_source_spec import BatchSourceSpec
 from autograd.session_member import (
     session_batch_source_open, session_batch_source_moved, session_batch_source_spec, session_batch_source_open_at,
     session_batch_source_position_out,
