@@ -65,28 +65,11 @@ from core.member_schema_state import MemberSchemaRecord
 from core.archive_member_common import (
     archive_members_of, archive_saved_text, archive_zip_bytes, archive_load_state, ArchiveLoad,
 )
-from core.archive_member_cluster import (
-    archive_save_kmeans, archive_load_kmeans, archive_save_dbscan, archive_load_dbscan, archive_save_kde,
-    archive_load_kde, archive_save_gmm, archive_load_gmm, archive_save_agglomerative, archive_load_agglomerative,
-    archive_save_spectral, archive_load_spectral,
-)
-from core.archive_member_cluster import archive_save_hdbscan, archive_load_hdbscan  # lane lack-a3
-from core.archive_member_linear import (
-    archive_save_standard, archive_load_standard, archive_save_minmax, archive_load_minmax, archive_save_linear,
-    archive_load_linear, archive_save_cd, archive_load_cd, archive_save_logistic, archive_load_logistic,
-    archive_save_cholesky, archive_load_cholesky,
-)
-from core.archive_member_decomp import (
-    archive_save_decomposition, archive_load_decomposition, archive_save_kernel_ridge, archive_load_kernel_ridge,
-    archive_save_kernel_approx, archive_load_kernel_approx,
-)
-from core.archive_member_trees import archive_save_forest, archive_load_forest, archive_save_iforest, archive_load_iforest
-from core.archive_member_neighbors import (
-    archive_save_knn, archive_load_knn, archive_save_radius, archive_load_radius, archive_save_ivf, archive_load_ivf,
-    archive_save_ann, archive_load_ann, archive_ann_table,
-)
-from core.archive_member_svm import archive_save_svc, archive_save_svr, archive_load_svm
-from core.archive_member_manifold import archive_save_umap, archive_load_umap
+# lane split-seams-b: the families' file bodies (the old `_save_members` / `_load_of` branches, moved unchanged to
+# core/archive_unit_<unit>.mojo) are asked through core/seam_archive.mojo: direct inlined calls in the single library,
+# the owning unit's entry in a split build (the front compiles no family's reader or writer)
+from core.seam_archive import seam_archive_save, seam_archive_load
+from core.archive_words import archive_pending, archive_tag_family
 from core.archive_member_common import ArchiveBlock
 from core.member_abi import MEMBER_U8
 # lane NN2a2 (2026-12-07): Sequential's model file is the MLCKPT01 checkpoint (autograd/model_checkpoint.mojo), not a
@@ -119,37 +102,12 @@ def _is_mlckpt(bytes: Int, length: Int) -> Bool:
 def _sequential_class(name: String) -> Bool:
     """A state made by Sequential or one of its named constructors (C56)."""
     return name == "Sequential" or name == "UNet" or name == "LanguageModel"
-from core.archive_member_gbdt import archive_save_gbdt, archive_load_gbdt, archive_gbdt_class, archive_gbdt_adapter
-from core.archive_member_forecast import archive_save_arima, archive_load_arima
-from core.archive_member_forecast import archive_save_holtwinters, archive_load_holtwinters  # lane lack-a3
-from core.archive_member_gp import archive_save_gpr, archive_load_gpr, archive_save_gpc, archive_load_gpc
-from core.archive_member_embedding import archive_save_embedding, archive_load_embedding  # lane nn-graph2
 # lane old-python-core r2 F1: a `.npy` header's invalid escape raised as the old door's DeprecationWarning
 from core.member_notice_text import member_npy_escape_text, MEMBER_NOTICE_CATEGORY_DEPRECATION
 
 
-#: The refusal of a format whose member state is served through C but whose file is not yet: the exact owed work.
-def archive_pending(tag: String) -> String:
-    if tag == "mojolearn-gp-1" or tag == "mojolearn.gpc.v1":
-        return ("NotImplementedError: mojolearn core C API: " + tag + " files are not read or written through the C "
-            + "library yet: a saved Gaussian process carries its fitted kernel as a postfix node table (kinds, params, "
-            + "ls_len, ls) that a construction by name cannot take until kernel objects are values of the C library "
-            + "(core/schema/gp.json `kernel`: the GP pass, SCHEMA_READER_SPEC 4.2)")
-    return ("NotImplementedError: mojolearn core C API: the model file is " + tag + ", whose estimator has no C "
-        + "state yet (docs/plans/C_LIBRARY_PASS3_SPEC.md section 7: " + _owner(tag) + " serves the class and its "
-        + "file through core/archive_member_entry.mojo)")
-
-
-def _owner(tag: String) -> String:
-    """The pass-3 lane (spec 7.1 / 7.2) whose class a not-yet-served format belongs to."""
-    # (lane lack-a3) arima-1 / -2, gbdt-1 (lane lack-a2), holtwinters-1 and hdbscan-2 are served by `_load_of`: their
-    # branches here, unreachable since, are removed (merge, wire-gen2: radius-1 / ivf-flat-1 are lane lack-b2's,
-    # served too)
-    if (tag == "mojolearn-cagra-2"
-            or tag == "mojolearn-ivf-pq-1" or tag == "mojolearn-ivf-rabitq-1" or tag == "mojolearn-ivf-sq-1"):
-        return String("lane M-NBR (RadiusNeighbors*, IVFIndex and the four ANN index kinds)")
-    # (lane nn-graph2) embedding-1 is served by `_load_of` / `_save_members` (core/archive_member_embedding.mojo)
-    return String("the lane that serves its class")
+# `archive_pending` and its `_owner`, and `_not_held`: core/archive_words.mojo (lane split-seams-b, moved unchanged:
+# the families' load bodies give the same refusals)
 
 
 def archive_class_format(name: String) -> String:
@@ -245,10 +203,6 @@ def _embedding_class(name: String) -> Bool:
     return name == "Embedding" or name == "Embedding.from_pretrained"
 
 
-def _not_held(saved: String, tag: String) -> Error:
-    return Error("ValueError: mojolearn: the model bytes were saved by " + saved + ", which " + tag + " does not hold")
-
-
 def archive_model_format(bytes: Int, length: Int) raises -> String:
     """The format tag of the model file `bytes[0 .. length)` (borrowed for the call), without loading it."""
     if seam_byte_lm_model_format_is(bytes, length):
@@ -262,79 +216,10 @@ def archive_model_format(bytes: Int, length: Int) raises -> String:
 
 
 def _save_members(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[NativeArchiveMember]:
-    """The file's members of a fitted state, by its class (the Python class whose `save` writes the format)."""
-    var name = record.name.copy()
-    if name == "KMeans":
-        return archive_save_kmeans(plan, record, state)
-    if name == "StandardScaler":
-        return archive_save_standard(plan, record, state)
-    if name == "MinMaxScaler":
-        return archive_save_minmax(plan, record, state)
-    if name == "LinearRegression" or name == "Ridge":
-        return archive_save_linear(plan, record, state)
-    if name == "ElasticNet" or name == "Lasso":
-        return archive_save_cd(plan, record, state)
-    if name == "LogisticRegression":
-        return archive_save_logistic(plan, record, state)
-    if name == "Cholesky":
-        return archive_save_cholesky(plan, record, state)
-    if name == "PCA" or name == "TruncatedSVD":
-        return archive_save_decomposition(plan, record, state, name == "PCA")
-    if name == "KernelRidge":
-        return archive_save_kernel_ridge(plan, record, state)
-    if name == "Nystroem" or name == "RBFSampler":
-        return archive_save_kernel_approx(plan, record, state, name == "Nystroem")
-    if (name == "RandomForestClassifier" or name == "RandomForestRegressor" or name == "DecisionTreeClassifier"
-            or name == "DecisionTreeRegressor"):
-        return archive_save_forest(plan, record, state, False)
-    if name == "ExtraTreesClassifier" or name == "ExtraTreesRegressor":
-        return archive_save_forest(plan, record, state, True)
-    if name == "IsolationForest":
-        return archive_save_iforest(plan, record, state)
-    if name == "DBSCAN":
-        return archive_save_dbscan(plan, record, state)
-    if name == "KernelDensity":
-        return archive_save_kde(plan, record, state)
-    if name == "GaussianMixture":
-        return archive_save_gmm(plan, record, state)
-    if name == "AgglomerativeClustering":
-        return archive_save_agglomerative(plan, record, state)
-    if name == "SpectralClustering":
-        return archive_save_spectral(plan, record, state)
-    if name == "NearestNeighbors":
-        return archive_save_knn(plan, record, state, 0)
-    if name == "KNeighborsClassifier":
-        return archive_save_knn(plan, record, state, 1)
-    if name == "KNeighborsRegressor":
-        return archive_save_knn(plan, record, state, 2)
-    if name == "RadiusNeighbors":
-        return archive_save_radius(plan, record, state)  # lane lack-b2
-    if name == "IVFIndex":
-        return archive_save_ivf(plan, record, state)  # lane lack-b2
-    if name == "IVFPQIndex" or name == "CagraIndex" or name == "IVFSQIndex" or name == "IVFRaBitQIndex":
-        return archive_save_ann(plan, record, state)  # lane lack-b2
-    if name == "SVC":
-        return archive_save_svc(plan, record, state)
-    if name == "SVR":
-        return archive_save_svr(plan, record, state)
-    if name == "UMAP":
-        return archive_save_umap(plan, record, state)
-    if (name == "GradientBoosting" or name == "OrderedRMSE" or name == "ExperimentalTwoLevelFeatureFreq"
-            or name == "GradientBoostingClassifier" or name == "GradientBoostingRegressor"):
-        return archive_save_gbdt(plan, record, state)  # lane lack-a2 (the two adapters refuse in Python's words)
-    if name == "ARIMA":
-        return archive_save_arima(plan, record, state)  # lane lack-a2 (arima-1, or arima-2 with regressors)
-    if name == "GaussianProcessRegressor":
-        return archive_save_gpr(plan, record, state)  # lane lack-a2 (was refused: kernels are C values now)
-    if name == "GaussianProcessClassifier":
-        return archive_save_gpc(plan, record, state)  # lane lack-a2
-    if name == "ExponentialSmoothing":
-        return archive_save_holtwinters(plan, record, state)  # lane lack-a3 (the component file, no endog)
-    if name == "HDBSCAN":
-        return archive_save_hdbscan(plan, record, state)  # lane lack-a3 (an owned state with prediction data)
-    if _embedding_class(name):
-        return archive_save_embedding(plan, record, state)  # lane nn-graph2 (the one writer's members)
-    raise Error("AttributeError: '" + name + "' object has no attribute 'save'")
+    """The file's members of a fitted state, by its class (the Python class whose `save` writes the format): the
+    body of the state's family (core/seam_archive.mojo; lane split-seams-b: the branches moved unchanged to
+    core/archive_unit_<unit>.mojo, a class of no family with a file refused in the same words)."""
+    return seam_archive_save(plan, record, state)
 
 
 def archive_model_save(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[UInt8]:
@@ -405,141 +290,15 @@ def archive_model_save_into(plan: MemberPlan, mut record: MemberSchemaRecord, st
 
 
 def _load_of(members: List[NativeArchiveDecoded], tag: String, saved: String) raises -> ArchiveLoad:
-    """The format's load body for `tag` and the class the file names."""
+    """The format's load body for `tag` and the class the file names: the body of the family that reads `tag`
+    (core/archive_words.mojo `archive_tag_family`, core/seam_archive.mojo; lane split-seams-b: the branches moved
+    unchanged to core/archive_unit_<unit>.mojo; a tag no family reads refused in `archive_pending`'s words, as
+    before). The saved class's schema index is found here, once, as before."""
     var index = schema_find(saved)
-    if tag == "mojolearn-kmeans-1":
-        if saved != "KMeans":
-            raise _not_held(saved, tag)
-        return archive_load_kmeans(members, index)
-    if tag == "mojolearn-scaler-1":
-        if saved == "StandardScaler":
-            return archive_load_standard(members)
-        if saved == "MinMaxScaler":
-            return archive_load_minmax(members)
-        raise _not_held(saved, tag)
-    if tag == "mojolearn-linear-2" or tag == "mojolearn-linear-1":
-        if saved != "LinearRegression" and saved != "Ridge":
-            raise _not_held(saved, tag)
-        return archive_load_linear(members)
-    if tag == "mojolearn-cd-1":
-        if saved != "ElasticNet" and saved != "Lasso":
-            raise _not_held(saved, tag)
-        return archive_load_cd(members, index)
-    if tag == "mojolearn-logistic-1":
-        if saved != "LogisticRegression":
-            raise _not_held(saved, tag)
-        return archive_load_logistic(members)
-    if tag == "mojolearn-cholesky-1":
-        return archive_load_cholesky(members)
-    if tag == "mojolearn-pca-1" or tag == "mojolearn-tsvd-1":
-        var pca = tag == "mojolearn-pca-1"
-        if saved != (String("PCA") if pca else String("TruncatedSVD")):
-            raise _not_held(saved, tag)
-        return archive_load_decomposition(members, pca)
-    if tag == "mojolearn-kernel-ridge-1":
-        if saved != "KernelRidge":
-            raise _not_held(saved, tag)
-        return archive_load_kernel_ridge(members, index)
-    if tag == "mojolearn-nystroem-1" or tag == "mojolearn-rbf-sampler-1":
-        var nystroem = tag == "mojolearn-nystroem-1"
-        if saved != (String("Nystroem") if nystroem else String("RBFSampler")):
-            raise _not_held(saved, tag)
-        return archive_load_kernel_approx(members, index, nystroem)
-    if tag.startswith("mojolearn-randomforest-1") or tag.startswith("mojolearn-extratrees-1"):
-        var extra = tag.startswith("mojolearn-extratrees-1")
-        var served = (saved == "ExtraTreesClassifier" or saved == "ExtraTreesRegressor") if extra else (
-            saved == "RandomForestClassifier" or saved == "RandomForestRegressor" or saved == "DecisionTreeClassifier"
-            or saved == "DecisionTreeRegressor")
-        var groves = tag.endswith("-parallel-groves-1")
-        var known = tag == "mojolearn-randomforest-1" or tag == "mojolearn-extratrees-1" or groves
-        if not served or not known:
-            raise _not_held(saved, tag)
-        return archive_load_forest(members, tag)
-    if tag == "mojolearn-iforest-2" or tag == "mojolearn-iforest-1":
-        if saved != "IsolationForest" and saved != "HostIsolationForest":
-            raise _not_held(saved, tag)
-        return archive_load_iforest(members, tag == "mojolearn-iforest-2")
-    if tag == "mojolearn-dbscan-1":
-        if saved != "DBSCAN":
-            raise _not_held(saved, tag)
-        return archive_load_dbscan(members, index)
-    if tag == "mojolearn-kde-1":
-        if saved != "KernelDensity" and saved != "HostKernelDensity":
-            raise _not_held(saved, tag)
-        return archive_load_kde(members)
-    if tag == "mojolearn-gmm-1":
-        if saved != "GaussianMixture":
-            raise _not_held(saved, tag)
-        return archive_load_gmm(members)
-    if tag == "mojolearn-agglomerative-1":
-        if saved != "AgglomerativeClustering":
-            raise _not_held(saved, tag)
-        return archive_load_agglomerative(members, index)
-    if tag == "mojolearn-spectral-1":
-        if saved != "SpectralClustering":
-            raise _not_held(saved, tag)
-        return archive_load_spectral(members, index)
-    if tag == "mojolearn-knn-1":
-        if saved == "NearestNeighbors":
-            return archive_load_knn(members, 0)
-        if saved == "KNeighborsClassifier":
-            return archive_load_knn(members, 1)
-        if saved == "KNeighborsRegressor":
-            return archive_load_knn(members, 2)
-        raise _not_held(saved, tag)
-    if tag == "mojolearn-radius-1":  # lane lack-b2
-        if saved != "RadiusNeighbors":
-            raise _not_held(saved, tag)
-        return archive_load_radius(members)
-    if tag == "mojolearn-ivf-flat-1":  # lane lack-b2
-        if saved != "IVFIndex":
-            raise _not_held(saved, tag)
-        return archive_load_ivf(members)
-    if (tag == "mojolearn-ivf-pq-1" or tag == "mojolearn-cagra-2" or tag == "mojolearn-ivf-sq-1"
-            or tag == "mojolearn-ivf-rabitq-1"):  # lane lack-b2
-        if archive_ann_table(saved).tag != tag:
-            raise _not_held(saved, tag)
-        return archive_load_ann(members, saved)
-    if tag == "mojolearn-svc-1":
-        if saved != "SVC":
-            raise _not_held(saved, tag)
-        return archive_load_svm(members, index, True)
-    if tag == "mojolearn-svr-1":
-        if saved != "SVR":
-            raise _not_held(saved, tag)
-        return archive_load_svm(members, index, False)
-    if tag == "mojolearn-umap-1":
-        if saved != "UMAP":
-            raise _not_held(saved, tag)
-        return archive_load_umap(members, index)
-    if tag == "mojolearn-gbdt-1":
-        if not archive_gbdt_class(saved):
-            raise _not_held(saved, tag)
-        return archive_load_gbdt(members, index, saved)
-    if tag == "mojolearn-arima-1" or tag == "mojolearn-arima-2":
-        if saved != "ARIMA":
-            raise _not_held(saved, tag)
-        return archive_load_arima(members, tag == "mojolearn-arima-2", saved)
-    if tag == "mojolearn-gp-1":
-        if saved != "GaussianProcessRegressor":
-            raise _not_held(saved, tag)
-        return archive_load_gpr(members, saved)
-    if tag == "mojolearn.gpc.v1":
-        if saved != "GaussianProcessClassifier":
-            raise _not_held(saved, tag)
-        return archive_load_gpc(members, saved)
-    if tag == "mojolearn-holtwinters-1":
-        if saved != "ExponentialSmoothing":
-            raise _not_held(saved, tag)
-        return archive_load_holtwinters(members, saved)  # lane lack-a3
-    if tag == "mojolearn-hdbscan-2":
-        if saved != "HDBSCAN":
-            raise _not_held(saved, tag)
-        return archive_load_hdbscan(members, saved)  # lane lack-a3
-    if tag == "mojolearn-embedding-1":
-        # lane nn-graph2: the reader checks the saving class (an Embedding subclass's file names its class)
-        return archive_load_embedding(members)
-    raise Error(archive_pending(tag))
+    var family = archive_tag_family(tag)
+    if family < 0:
+        raise Error(archive_pending(tag))
+    return seam_archive_load(family, members, tag, saved, index)
 
 
 def archive_model_load(bytes: Int, length: Int, device: Int) raises -> MemberNamed:

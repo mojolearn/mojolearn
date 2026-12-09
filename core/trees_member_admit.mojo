@@ -49,7 +49,7 @@ from core.admitted_ids import admitted_codes_in_range
 from core.host_finite_scan import host_all_finite_f32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from core.forest_config_run import ForestConfig, forest_target_check
+from ensemble.forest_config_run import ForestConfig, forest_target_check
 from core.forest_member_run import FM_HEAD
 from core.member_abi import (
     MemberMatrix, MEMBER_OP_FIT, MEMBER_F32, MEMBER_I32, MEMBER_CAN_CLASSIFIER,
@@ -61,8 +61,9 @@ from core.member_families import (
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
-#: bindings/trees_public_iforest_door.mojo `_NONFINITE` (the IsolationForest doors' words)
-comptime TREES_IFOREST_NONFINITE: StaticString = "mojolearn IsolationForest: X contains NaN or infinity"
+#: bindings/trees_public_iforest_door.mojo `_NONFINITE` (the IsolationForest doors' words): core/member_admit_words.mojo
+#: (lane split-seams-b, moved unchanged: the shared host surface names it), imported back
+from core.member_admit_words import TREES_IFOREST_NONFINITE
 #: bindings/admitted_family_door.mojo FAMILY_NONFINITE_WEIGHTS / FAMILY_NEGATIVE_WEIGHTS
 comptime TREES_NONFINITE_WEIGHTS: StaticString = "Input sample_weight contains NaN or infinity."
 comptime TREES_NEGATIVE_WEIGHTS: StaticString = "Negative values in data passed to `sample_weight`"

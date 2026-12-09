@@ -14,9 +14,10 @@ Once per save or load; the code <-> label maps walk the n targets once (a save o
 """
 from core.native_archive_read import NativeArchiveDecoded
 from core.native_archive_reader import (
-    NativeArchivePlan, native_archive_knn_plan, archive_i32, native_archive_radius_plan, native_archive_radius_index,
+    NativeArchivePlan, archive_i32, native_archive_radius_plan, native_archive_radius_index,
     native_archive_ivf_plan, native_archive_ann_plan,
 )
+from core.native_archive_knn import native_archive_knn_plan  # lane split-seams-b (moved unchanged)
 from core.native_archive_writer import (
     native_archive_knn_members, native_archive_radius_members, native_archive_ivf_members, native_archive_ann_members,
 )
