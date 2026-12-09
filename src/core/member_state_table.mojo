@@ -258,6 +258,27 @@ def member_state_find_held(handle: Int) raises -> MemberStatePtr:
     return MemberStatePtr(unsafe_from_address=address)
 
 
+def member_state_swap(a: Int, b: Int) raises:
+    """Lane dev-cpu-audit (set_params(device=...) / numeric_mode moving a state to another library of the process,
+    capi root `_set_params_moved`): exchange what live handles `a` and `b` HOLD (family, member state word, plan,
+    record, making library, the handles it holds) and keep what names each HANDLE (generation, liveness, its holders,
+    a deferred free, its index base, the process lock's address). After it, the caller's handle `a` is the state the
+    other library made and `b` holds the old one, which its caller frees. Once per such set_params, under the table's
+    lock."""
+    var ea = member_state_find(a)
+    var eb = member_state_find(b)
+    var table = _TABLE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].lock.unsafe_ptr())
+    shared_slot_lock(lock)
+    swap(ea[].family, eb[].family)
+    swap(ea[].state, eb[].state)
+    swap(ea[].plan, eb[].plan)
+    swap(ea[].record, eb[].record)
+    swap(ea[].library, eb[].library)
+    swap(ea[].held, eb[].held)
+    shared_slot_unlock(lock)
+
+
 def member_state_release(handle: Int):
     """Forget `handle`'s entry (its plan and its record) and free its slot for a later mint. Never raises; a handle
     that is not live is left alone. Once per free. Interface version 13 (lane wire-core): the states it held are let go

@@ -146,6 +146,7 @@ from core.member_route_resolve import (
 from core.member_state_table import (
     MemberStatePtr, member_state_mint, member_state_at, member_state_find, MEMBER_STATE_LIBRARY,
     member_state_keep_owned,  # lane wiring-core: a construction owns the folds splitter its FOLD_PAIRS value made
+    member_state_swap,  # lane dev-cpu-audit: set_params(device=...) moving a state to another library of the process
 )
 # audit-round3 (2026-12-09): the index base step is ONE body, core/index_base.mojo `index_base_add` (`_add_base` above,
 # the body its fault arm capi/sabotage/c_index_base_not_applied.patch breaks); the second copy old-python-core r4 had
@@ -303,6 +304,7 @@ from core.member_result import member_result_cut_by  # lane thin4-core (D1 d): a
 # lane core-state (rows 15, 19, 21, 28, 29, 31): the state blob, the class-checked load, clone, the one-call
 # construction, CausalLM.blocks, the settings a restore carries
 from core.member_meta_archive import meta_state_save_into, meta_state_load, meta_model_load_as
+from core.member_meta_archive import meta_state_bytes  # lane dev-cpu-audit: set_params moving a state's library
 from core.member_construct_steps import (
     member_construct_steps, member_construct_fit, member_construct_settings_keys, member_construct_settings_values,
 )
@@ -5058,6 +5060,12 @@ def _estimator_set_params_locked(state: Int, n: Int, keys: Int, kinds: Int, numb
             # library's decoding made go now (the CPU library makes its own)
             var address = _fwd(_FW_SET_PARAMS, "mojolearn_estimator_set_params", entry[].library)  # first: a refusal frees them once
             _free_made_all(given)
+            if (column_forward_target(entry[].library) == COLUMN_FORWARD_CPU
+                    and _named_device_home(n, keys, kinds, texts)):
+                # lane dev-cpu-audit (B6): set_params(device='gpu' or None) of a CPU state on a GPU installation: the
+                # old package ran the estimator on the GPU after it; the state comes home to this library
+                return _set_params_home(state, entry[].family, entry[].library, n, keys, kinds, numbers, integers,
+                                        texts, tuples, handles)
             return column_call9(address, state, n, keys, kinds, numbers, integers, texts, tuples, handles)
         # the process lock: the state's rule, and always for a META state (its admission is made again: the nested
         # kinds' NEW runs whatever its mask said before)
@@ -5074,7 +5082,14 @@ def _estimator_set_params_locked(state: Int, n: Int, keys: Int, kinds: Int, numb
         member_state_hold_callers(entry)
     except error:
         _free_made_all(given)  # (lane wiring-core) a refused set_params: nothing names its folds splitter
-        return _refused(String(error))
+        var text = String(error)
+        var to = _marked_library(text)
+        if to != 0:
+            # lane dev-cpu-audit (B6): set_params(device='cpu') of this GPU library's state (or numeric_mode=
+            # 'identical' of a fast library's): the old package ran the estimator there after it; the state moves to
+            # that library under the same handle (refusal path only: the remake refused in the forward words)
+            return _set_params_moved(state, to, n, keys, kinds, numbers, integers, texts, tuples, handles)
+        return _refused(text^)
     if len(given.made) > 0:
         # lane wiring-core (parity-wiring's W6 defect: it lived until the process ended): the new cv's folds splitter
         # is owned by the state, freed with it (one length test for every other set_params)
@@ -5083,6 +5098,118 @@ def _estimator_set_params_locked(state: Int, n: Int, keys: Int, kinds: Int, numb
         except error:
             return _refused(String(error))
     return CAPI_OK
+
+
+def _named_device_home(n: Int, keys: Int, kinds: Int, texts: Int) -> Bool:
+    """Lane dev-cpu-audit: whether a set_params of a CPU state names device 'gpu' or None (this GPU library's device:
+    the old package ran the estimator on the installation's GPU after such a set_params). A scan of the call's few
+    keys, on a forwarded set_params only; False in the CPU library and for positional values (keys NULL)."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return False
+    if n <= 0 or keys == 0 or kinds == 0:
+        return False
+    var key_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=keys)
+    var kind_words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=kinds)
+    for i in range(n):  # small-loop(the call's named values, a forwarded set_params only)
+        if key_words[i] == 0 or _c_text(key_words[i]) != "device":
+            continue
+        var kind = Int(kind_words[i])
+        if kind == SCHEMA_VALUE_NONE:
+            return True
+        if kind == SCHEMA_VALUE_TEXT and texts != 0:
+            var word = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i]
+            if word != 0 and _c_text(word) == "gpu":
+                return True
+    return False
+
+
+def _set_params_moved(state: Int, library: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int,
+                      texts: Int, tuples: Int, handles: Int) -> Int:
+    """Lane dev-cpu-audit (B6; decided item 8): set_params moving THIS library's state to the library a forwarded
+    request runs in (`library`: the CPU column's for device='cpu', this column's identical one for numeric_mode=
+    'identical'), as the old package ran the estimator on the new device or set after a set_params. The state's blob
+    (its settings and its fit: `meta_state_bytes`, the pickle form) is restored by that library (mojolearn_state_load,
+    forwarded; device CPU for the CPU column), set_params is made there with the caller's values, then the two table
+    entries are exchanged (core/member_state_table.mojo `member_state_swap`): the caller's handle is now the other
+    library's state (every later call forwarded there) and the old state is freed here. A refusal on the way leaves
+    the caller's state as it was. Once per such set_params, never on a call's success path."""
+    try:
+        var entry = member_state_find(state)
+        var old_family = entry[].family
+        var blob = meta_state_bytes(entry[].plan, entry[].record, entry[].state, CAPI_ABI_VERSION)
+        var device = DEVICE_CPU if library == COLUMN_FORWARD_CPU_LIBRARY else MEMBER_ROUTE_DEVICE_DEFAULT
+        var words = List[Int64](length=2, fill=Int64(0))  # *family, *state of the restored state
+        var rc = column_call6(_fwd(_FW_STATE_LOAD, "mojolearn_state_load", library), Int(blob.unsafe_ptr()),
+                              len(blob), device, 0, Int(words.unsafe_ptr()), Int(words.unsafe_ptr()) + 8)
+        _ = len(blob)  # read by the call above
+        if rc != CAPI_OK:
+            return rc  # the other library's refusal is this thread's last error
+        var made_family = Int(words[0])
+        var made = Int(words[1])
+        _ = len(words)
+        rc = column_call9(_fwd(_FW_SET_PARAMS, "mojolearn_estimator_set_params", library), made, n, keys, kinds,
+                          numbers, integers, texts, tuples, handles)
+        if rc != CAPI_OK:
+            var refusal = List[UInt8](length=capi_error_get(0, 0) + 1, fill=UInt8(0))
+            _ = capi_error_get(Int(refusal.unsafe_ptr()), len(refusal))  # kept across the free below
+            var words_kept = _c_text(Int(refusal.unsafe_ptr()))
+            _ = len(refusal)
+            _ = column_call2(_fwd(_FW_FREE, "mojolearn_member_free", library), made_family, made)
+            capi_error_set(words_kept^)
+            return rc
+        member_state_swap(state, made)
+        _free(old_family, made)  # `made` now names the old state, this library's
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+def _set_params_home(state: Int, family: Int, library: Int, n: Int, keys: Int, kinds: Int, numbers: Int,
+                     integers: Int, texts: Int, tuples: Int, handles: Int) -> Int:
+    """Lane dev-cpu-audit (B6): set_params(device='gpu' or None) of a CPU state on a GPU installation, the reverse of
+    `_set_params_moved`: the CPU library's blob of it (mojolearn_state_save, forwarded, its two-call protocol) is
+    restored HERE on this library's device, set_params is made on it, the table entries are exchanged and the old CPU
+    state is freed by the CPU library. A refusal on the way leaves the caller's state as it was. Once per such
+    set_params."""
+    try:
+        var size = List[Int64](length=1, fill=Int64(0))
+        var save = _fwd(_FW_STATE_SAVE, "mojolearn_state_save", library)
+        var rc = column_call5(save, family, state, 0, 0, Int(size.unsafe_ptr()))
+        if rc != CAPI_OK:
+            return rc
+        var blob = List[UInt8](length=max(Int(size[0]), 1), fill=UInt8(0))
+        rc = column_call5(save, family, state, Int(blob.unsafe_ptr()), len(blob), Int(size.unsafe_ptr()))
+        if rc != CAPI_OK:
+            return rc
+        var made = 0
+        with ProcessLockScope(process_lock_at()):  # a load's rule (lane lock-core): re-entrant under the caller's
+            var loaded = meta_state_load(Int(blob.unsafe_ptr()), Int(size[0]), MEMBER_ROUTE_DEVICE, String(""),
+                                         CAPI_ABI_VERSION)
+            made = _mint(loaded^)
+        _ = len(blob)  # read by the load above
+        # set_params on the restored state: the entry's own steps, inline (never a call back into
+        # mojolearn_estimator_set_params: no recursion between C entries, AGENTS.md part 6)
+        var given = _c_named(n, keys, kinds, numbers, integers, texts, tuples, handles, True, List[String](),
+                             "mojolearn_estimator_set_params", lends=True)
+        var made_entry = member_state_find(made)
+        if given.refusal.byte_length() > 0:
+            _free(made_entry[].family, made)
+            return _named_refusal(given)
+        try:
+            member_host_set_params(made_entry[].plan, made_entry[].state, made_entry[].record, given.keys,
+                                   given.values)
+            member_state_hold_callers(made_entry)
+            if len(given.made) > 0:
+                _made_owned_by_state(made, given.made)
+        except problem:
+            _free_made_all(given)
+            _free(made_entry[].family, made)
+            raise problem^
+        member_state_swap(state, made)
+        # `made` now names the old CPU state (its library word the CPU column's): its free is forwarded there
+        return mojolearn_member_free(family, made)
+    except error:
+        return _refused(String(error))
 
 
 # ---- interface version 14 (lane core-params W4, applied by lane wire5-core): get_params(deep) keys, a framework's
