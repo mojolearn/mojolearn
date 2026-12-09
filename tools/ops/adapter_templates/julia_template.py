@@ -741,7 +741,18 @@ def estimator_doc(e):
 
 def estimator_doc_body(e):
     """The estimator's docstring text (estimator_doc writes it as a \"\"\" docstring; a row of the estimator table as
-    the same text in a string literal, whose value is this text and a newline, as the \"\"\" form's is)."""
+    the same text composed from its parts, `estimator_doc_parts`, whose value is this text and a newline, as the \"\"\"
+    form's is)."""
+    head, kws, tail = estimator_doc_parts(e)
+    return "\n".join(head + kws + tail)
+
+
+def estimator_doc_parts(e):
+    """The docstring's lines in three parts (lane thin4-g2, docs once): the lines up to and with "# Keywords" (none
+    without keywords: then every line is in `head`), one line per keyword ("- `name` (default ...): doc ..."), and the
+    lines after them. The keyword lines are the text a row of the estimator table stores ONCE in `_KW_DOCS` (the same
+    line of a parameter every estimator shares: device, numeric_mode, n_jobs, ...); "\\n".join of the three is
+    estimator_doc_body."""
     jname = e["julia_name"]
     shown = []
     for p in e["params"]:
@@ -753,22 +764,42 @@ def estimator_doc_body(e):
         lines += ["The model is made from `data` (a matrix, or a Vector for one signal) at construction: there is no "
                   "`fit!` to call.", ""]
     lines += table_doc(e)
+    kws = []
+    tail = []
     if e["params"]:
         lines.append("# Keywords")
         for p in e["params"]:
             choices = " One of: %s." % ", ".join(json.dumps(c) for c in p["choices"]) if p.get("choices") else ""
-            lines.append("- `%s` (%s): %s%s%s" % (p["name"], default_doc(p), doc_line(p["doc"]), choices,
-                                                   column_doc(e, p)))
-        lines.append("")
-    lines.append("# Methods")
-    lines.append(", ".join("`%s`" % (PROTOCOLS[m["protocol"]][0] if m.get("protocol") else
-                                     ("Base." if m.get("julia_base") else "") + method_name(m))
-                           for m in e["offered_methods"] if not m.get("julia_hidden")))
+            kws.append("- `%s` (%s): %s%s%s" % (p["name"], default_doc(p), doc_line(p["doc"]), choices,
+                                                 column_doc(e, p)))
+        tail.append("")
+    tail.append("# Methods")
+    tail.append(", ".join("`%s`" % (PROTOCOLS[m["protocol"]][0] if m.get("protocol") else
+                                    ("Base." if m.get("julia_base") else "") + method_name(m))
+                          for m in e["offered_methods"] if not m.get("julia_hidden")))
     if e["offered_attributes"]:
-        lines += ["", "# Fitted attributes (`model.name`, or `attribute(model, :name)`)"]
+        tail += ["", "# Fitted attributes (`model.name`, or `attribute(model, :name)`)"]
         for a in e["offered_attributes"]:
-            lines.append("- `%s` (%s): %s" % (a["name"], a["shape"], doc_line(a["doc"])))
-    return "\n".join(lines)
+            tail.append("- `%s` (%s): %s" % (a["name"], a["shape"], doc_line(a["doc"])))
+    return lines, kws, tail
+
+
+def row_doc(e, kw_docs):
+    """lane thin4-g2 (docs once): a row's docstring as the estimator table stores it. Without keywords the text itself
+    (a String literal: the body and its newline, as before); with them (head, (k, ...), tail): `head` the text up to and
+    with "# Keywords" and its newline, k the 1-based places of the keyword lines in `_KW_DOCS` (`kw_docs`: line ->
+    place, filled in first-seen order across the rows), `tail` a newline and the rest with the closing newline.
+    src/runtime.jl `_row_doc` composes head * join(lines, "\\n") * tail, which is byte for byte the body and its
+    newline: "\\n".join(head + kws + tail) + "\\n"."""
+    head, kws, tail = estimator_doc_parts(e)
+    if not kws:
+        return jl_string("\n".join(head + kws + tail) + "\n")
+    places = []
+    for line in kws:
+        if line not in kw_docs:
+            kw_docs[line] = len(kw_docs) + 1
+        places.append(str(kw_docs[line]))
+    return "(%s, %s, %s)" % (jl_string("\n".join(head) + "\n"), jl_tuple(places), jl_string("\n" + "\n".join(tail) + "\n"))
 
 
 def given_of(params, replace=None):
@@ -793,11 +824,14 @@ def jl_tuple(items):
     return "(%s%s)" % (", ".join(items), "," if len(items) == 1 else "")
 
 
-def constructor(e, rows=None):
+def constructor(e, rows=None, kw_docs=None):
     """The lines of one estimator. `rows` (estimators_jl: lane thin-g2, adapters-dedup PLAN Layer 2): a list that takes
     the estimator's ROW of the estimator table (src/runtime.jl `_define_estimators`) when its constructor is the plain
     one: its const and docstring, constructor, `_param_names`, `_attribute_names`, `_methods`, export and plain methods
-    are then the row's, and the lines keep everything else; None: every line written out."""
+    are then the row's, and the lines keep everything else; None: every line written out. `kw_docs` (lane thin4-g2,
+    docs once): the keyword doc lines the rows share, line -> place in `_KW_DOCS` (`row_doc`)."""
+    if kw_docs is None:
+        kw_docs = {}
     jname = e["julia_name"]
     T = "Estimator{:%s}" % e["name"]
     kws = [keyword(p["name"]) if p.get("required") else "%s = _UNSET" % keyword(p["name"]) for p in e["params"]]
@@ -959,7 +993,7 @@ def constructor(e, rows=None):
                 next(x for x in out if x.startswith("_methods(::Type{%s})" % T))}
         out = [x for x in out if x not in done]
         rows.append("    (%s, %s, %s, %s, %s, %s, %s)," % (
-            T, jl_symbol(jname), jl_string(estimator_doc_body(e) + "\n"),
+            T, jl_symbol(jname), row_doc(e, kw_docs),
             jl_tuple("(%s, %s, %s)" % (jl_symbol(keyword(p["name"])), jl_string(p["name"]),
                                        "true" if p.get("required") else "false") for p in e["params"]),
             jl_tuple(jl_symbol(a["name"]) for a in attrs), jl_tuple(jl_string(m["name"]) for m in methods),
@@ -1213,6 +1247,7 @@ def estimators_jl(plans):
     slots = []
     ctor_generics = []
     rows = []
+    kw_docs = {}  # (lane thin4-g2, docs once: every row's keyword doc line, stored once in `_KW_DOCS`)
     body = []
     for e in estimators:
         if e.get("named_ctor"):
@@ -1226,7 +1261,7 @@ def estimators_jl(plans):
             body += named_constructor(e)
             body.append("")
             continue
-        lines = constructor(e, rows)
+        lines = constructor(e, rows, kw_docs)
         if lines:
             body += lines + [""]
         slots += [slot_name(e, m) for m in e["offered_methods"]]
@@ -1235,10 +1270,15 @@ def estimators_jl(plans):
         # one loop at load (src/runtime.jl `_define_estimators`: the same const, docstring, constructor and keywords,
         # traits, export and plain methods its lines defined); before every other estimator line, which may name the
         # type the row defines
-        out += ["# the estimator table: (type, Julia name, docstring, ((keyword, param name, required), ...), attribute",
+        # lane thin4-g2 (docs once): a keyword's doc line every row shares (device, numeric_mode, n_jobs, ...) is
+        # stored ONCE in `_KW_DOCS`; a row's docstring is (head, places in _KW_DOCS, tail), composed at load by
+        # src/runtime.jl `_row_doc` into the same text `?Name` showed before (a row without keywords keeps its String)
+        out += ["# the keyword doc lines the rows' docstrings share, each stored once",
+                "const _KW_DOCS = String["] + ["    %s," % jl_string(line) for line in kw_docs] + ["]",
+                "# the estimator table: (type, Julia name, docstring, ((keyword, param name, required), ...), attribute",
                 "# names, method names, ((function, slot, X form, y, sample_weight, fit, y sent, Base), ...))",
                 "# (a Vector{Any}: no tuple type of every row for the compiler to infer)",
-                "const _ESTIMATOR_ROWS = Any["] + rows + ["]", "_define_estimators(_ESTIMATOR_ROWS)", ""]
+                "const _ESTIMATOR_ROWS = Any["] + rows + ["]", "_define_estimators(_ESTIMATOR_ROWS, _KW_DOCS)", ""]
     out += body
     out.append("# every slot, read once by __init__ (src/Mojolearn.jl)")
     out.append("const _METHODS = _Method[%s]" % ", ".join(slots))

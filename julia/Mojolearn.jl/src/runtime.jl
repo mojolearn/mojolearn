@@ -1021,8 +1021,15 @@ end
 # ((function, slot, X form 0 none / 1 X / 2 X = nothing, y, sample_weight, fit, send y, Base), ...)). Every other
 # constructor and method form stays written out in the generated file. Serial by nature: one pass over the rows at load,
 # each a few definitions (no data).
-function _define_estimators(rows)
-    for (T, J, doc, params, attrs, mnames, defs) in rows  # driver-loop: over the estimators (once, at load)
+# lane thin4-g2 (docs once): a row's docstring is its String, or (head, places, tail) with its keyword lines stored once
+# in the generated `_KW_DOCS` (the line of a parameter every estimator shares: device, numeric_mode, n_jobs, ...),
+# composed here into exactly the text the row held before: head, the lines joined by newlines, tail.
+_row_doc(doc::AbstractString, kw_docs) = doc
+_row_doc(doc::Tuple, kw_docs) = string(doc[1], join((kw_docs[k] for k in doc[2]), '\n'), doc[3])
+
+function _define_estimators(rows, kw_docs = String[])
+    for (T, J, doc0, params, attrs, mnames, defs) in rows  # driver-loop: over the estimators (once, at load)
+        doc = _row_doc(doc0, kw_docs)
         kws = Any[req ? k : Expr(:kw, k, :_UNSET) for (k, _, req) in params]
         push!(kws, Expr(:..., :kwargs))
         given = isempty(params) ? :(NamedTuple()) : Expr(:tuple, (Expr(:(=), k, k) for (k, _, _) in params)...)
