@@ -1,0 +1,15 @@
+diff --git a/transformer/causal_host_decode_run.mojo b/transformer/causal_host_decode_run.mojo
+--- a/transformer/causal_host_decode_run.mojo
++++ b/transformer/causal_host_decode_run.mojo
+@@ -411,6 +411,11 @@
+         var dst = Int(plan.tokens2.unsafe_ptr()) + half * b * 4
+         causal_lm_pick_step(f32_ptr(logits_address), i32_ptr(dst), b, l, v, finished, lengths, eos, pad,
+                             greedy, temperature, top_k, top_p, seed, produced, tokens, sampling)
++        var sab_ids = i32_ptr(dst)  # SABOTAGE: every picked id one up, in the next input and the record
++        for row in range(b):
++            var shifted = Int32((Int(sab_ids[row]) + 1) % v)
++            sab_ids[row] = shifted
++            tokens[len(tokens) - b + row] = shifted
+         plan.committed = half
+         emb_addresses[2] = dst
+         plan.l = 1
