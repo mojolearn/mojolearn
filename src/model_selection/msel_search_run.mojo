@@ -122,6 +122,7 @@ from model_selection.msel_scorer_run import (
 )
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, MemberRef, member_call, member_call_of, member_outputs_of, member_free, member_own,
+    member_call_staged, member_call_options,  # lane nested-meta: a nested estimator's call-stage option words
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_OP_SCORE, MEMBER_OP_PREDICT, member_output_dtype,
     MEMBER_CAN_TEST_ROWS, MEMBER_BORROWS_FIT, MEMBER_GIL_FREE, MEMBER_GIL_DOOR, MEMBER_CAN_ROW_INDEX,
     MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, member_pin_settle, member_y_pin_settle, MEMBER_OP_DECISION, MEMBER_READS_Y_GIVEN, MEMBER_OP_TRANSFORM,
@@ -646,7 +647,7 @@ def _member_score(run_at: Int, v: Int, side: _Side, cols: Int, y_dtype: Int, y_c
     """Unit `v` of the wave on one side (`_Side`): the member's own score
     (scoring None)."""
     var run = _RunPtr(unsafe_from_address=run_at)
-    var call = member_call_of(run[].plans[v], run[].states[v])
+    var call = member_call_staged(run[].plans[v], run[].states[v])  # its call-stage option words (lane nested-meta)
     _side_set(call, side, cols, y_dtype, y_cols, True)
     call.x.steps = run[].steps  # whole-width rows on every side (lane w3f5-c)
     _offered(run[].plans[v].member, MEMBER_OP_SCORE, call, side)
@@ -677,6 +678,8 @@ def _respond(run_at: Int, v: Int, op: Int, side: _Side, cols: Int, dst: Int, cap
         width = max(member_outputs_of(run[].plans[v], call, op), 1)
     if count * width > capacity:
         raise Error("member ABI: a member response wider than its classes")
+    # its call-stage option words (lane nested-meta P3 a2), after the OUTPUTS question (which reads the plan's words)
+    member_call_options(run[].plans[v], call)
     _side_set(call, side, cols, MEMBER_F32, 1, False)
     call.x.steps = run[].steps  # whole-width rows on every side (lane w3f5-c)
     call.dst = MemberMatrix(dst, count, width, dtype)

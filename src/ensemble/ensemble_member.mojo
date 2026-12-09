@@ -241,6 +241,7 @@ from core.admitted_refusals import admitted_entry_nonfinite
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_free, member_own, member_new,
     member_pins_offered,
+    member_call_staged, member_call_options,  # lane nested-meta: a nested estimator's call-stage option words
     member_outputs, member_output_dtype, member_outputs_of,
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_DTYPE_UNSAID, MEMBER_U8, MEMBER_FAMILY_QUERY,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
@@ -2243,7 +2244,7 @@ def _raise_member(m: VoteMember, rows: VoteRows) raises:
     """The words of a nested member whose call a RUN reported refused: the
     same call again, raising."""
     var plan = MutPointer[MemberPlan, MutUntrackedOrigin](unsafe_from_address=m.plan)
-    var call = member_call_of(plan[], m.state)
+    var call = member_call_staged(plan[], m.state)  # its call-stage option words, as the RUN's call (lane nested-meta)
     vote_rows_point(call, rows)  # THE INDEXED ROWS (lane vdf-meta2): the same rows the RUN's call read
     call.pin = 0  # the words call: no pin is offered again
     var scratch = List[Int64](length=max(rows.n * m.cols, 1), fill=Int64(0))
@@ -2544,7 +2545,7 @@ def _codes_into(slot: _SlotPtr, u: Int, state: Int, rows: VoteRows, dst: Int) ra
     """Nested member `u`'s int32 class codes over `rows` at `dst` (int64
     codes narrowed once, as the door's int32 cast narrowed them); its call
     refusing raises its own words."""
-    var call = member_call_of(slot[].plans[u], state)
+    var call = member_call_staged(slot[].plans[u], state)  # its call-stage option words (lane nested-meta)
     vote_rows_point(call, rows)  # THE INDEXED ROWS (lane vdf-meta2): the base, the index and the offered pin
     if slot[].pred_dtype[u] == MEMBER_I64:
         var wide = List[Int64](length=max(rows.n, 1), fill=Int64(0))
@@ -4001,7 +4002,7 @@ def _predict_batched(slot: _SlotPtr, call: _CallPtr, operation: Int, rows: VoteR
     var width = k if classifier else 1
     var f32 = List[Float32](length=max(n * width, 1), fill=0.0)
     var plan = slot[].plans[0].copy()
-    var inner = member_call_of(plan, slot[].states[0])
+    var inner = member_call_staged(plan, slot[].states[0])  # its call-stage option words (lane nested-meta)
     inner.x = MemberMatrix(rows.x, n, rows.d)
     inner.dst = MemberMatrix(Int(f32.unsafe_ptr()), n, width)
     _ = member_call(plan.member, MEMBER_OP_PREDICT_PROBA if classifier else MEMBER_OP_PREDICT, inner)
@@ -4485,7 +4486,7 @@ def _ada_round_outputs(slot: _SlotPtr, rows: VoteRows, classifier: Bool, dsts: L
         def task(u: Int) {imm slot, imm failed_at, imm dst_at, imm x, imm n, imm d, imm dtype}:
             var flags = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=failed_at)
             try:
-                var inner = member_call_of(slot[].plans[u], slot[].states[u])
+                var inner = member_call_staged(slot[].plans[u], slot[].states[u])  # its call words (nested-meta)
                 inner.x = MemberMatrix(x, n, d, MEMBER_F32)
                 inner.dst = MemberMatrix(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=dst_at)[u], n, 1,
                                          dtype)
@@ -4496,7 +4497,7 @@ def _ada_round_outputs(slot: _SlotPtr, rows: VoteRows, classifier: Bool, dsts: L
         host_parallelize(task, m)
         for u in range(m):  # driver-loop: over the kept rounds (the first refusal, raised in its words)
             if failed[u] != UInt8(0):
-                var again = member_call_of(slot[].plans[u], slot[].states[u])
+                var again = member_call_staged(slot[].plans[u], slot[].states[u])
                 again.x = MemberMatrix(rows.x, rows.n, rows.d, MEMBER_F32)
                 again.dst = MemberMatrix(dsts[u], rows.n, 1, dtype)
                 _ = member_call(slot[].plans[u].member, MEMBER_OP_PREDICT, again)
@@ -4504,7 +4505,7 @@ def _ada_round_outputs(slot: _SlotPtr, rows: VoteRows, classifier: Bool, dsts: L
         _ = len(failed)
         return
     for u in range(m):  # driver-loop: over the kept rounds (one member predict each, the door's order)
-        var inner = member_call_of(slot[].plans[u], slot[].states[u])
+        var inner = member_call_staged(slot[].plans[u], slot[].states[u])  # its call words (lane nested-meta)
         inner.x = MemberMatrix(rows.x, rows.n, rows.d, MEMBER_F32)
         inner.dst = MemberMatrix(dsts[u], rows.n, 1, dtype)
         _ = member_call(slot[].plans[u].member, MEMBER_OP_PREDICT, inner)
@@ -5012,6 +5013,7 @@ def _forward_best(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     inner.row_index = call[].row_index
     inner.column_index = call[].column_index
     inner.flags = call[].flags
+    member_call_options(plan, inner)  # the best estimator's call-stage option words, after the flags (lane nested-meta)
     _ = member_call(plan.member, operation, inner)
     call[].value = inner.value
     call[].out_cols = inner.out_cols
@@ -5549,7 +5551,7 @@ def _multi_outputs(slot: _SlotPtr, rows: VoteRows, dtype: Int, dst: Int) raises:
         var buf = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=bufs_list)[j]
         try:
             var pd = s[].pred_dtype[j]
-            var inner = member_call_of(s[].plans[j], s[].states[j])
+            var inner = member_call_staged(s[].plans[j], s[].states[j])  # its call words (lane nested-meta)
             var at = _rows_again(x, base_rows, d, index, n, scope, pin, took)
             vote_rows_point(inner, at)
             inner.dst = MemberMatrix(buf, n, 1, pd)
@@ -5648,7 +5650,7 @@ def _proba_multi(slot: _SlotPtr, call: _CallPtr) raises:
         try:
             var pd = s[].proba_dtype[j]
             var cols = s[].proba_cols[j]
-            var inner = member_call_of(s[].plans[j], s[].states[j])
+            var inner = member_call_staged(s[].plans[j], s[].states[j])  # its call words (lane nested-meta)
             var at = _rows_again(x, base_rows, d, index, n, scope, pin, took)
             vote_rows_point(inner, at)
             inner.dst = MemberMatrix(buf, n, cols, pd)
@@ -5848,6 +5850,7 @@ def _fit_rfe(slot: _SlotPtr, call: _CallPtr) raises:
     plan.block = Int(words[META_RFE_BLOCK])
     plan.squared = words[META_RFE_SQUARED] != 0.0
     plan.importance_word = words[META_RFE_IMPORTANCE_WORD] != 0.0
+    var merged = List[Float64]()  # lane nested-meta: forwarded + own fit words, lent to every round (empty: none)
     if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].param_count > 0 and call[].params != 0:
         # RFE.fit(feature_importances=True) (lane parity-main G01; core/schema/ensemble_select.json fit option 0): a
         # forest's request keeps the final fit's importance word, so estimator_ publishes feature_importances_, as
@@ -5865,6 +5868,21 @@ def _fit_rfe(slot: _SlotPtr, call: _CallPtr) raises:
             if count > 0 and _RFE_FORWARD_AT + 1 + count <= call[].param_count:
                 plan.extras.options = call[].params + 8 * (_RFE_FORWARD_AT + 1)
                 plan.extras.option_count = count
+                ref own = slot[].base_plans[0].fit_options
+                if len(own) > 0:
+                    # lane nested-meta (audit doors-meta G c): RFE.fit(**fit_params) TOGETHER WITH the nested
+                    # estimator's own constructor fit words (scikit-learn: the constructor's values stand, fit's
+                    # keywords are the fit's): its words with each forwarded nonzero word over them, merged ONCE per
+                    # RFE fit (every round and the final fit lend this one list; it lives past `rfe_fit_run` below)
+                    merged = own.copy()
+                    var given = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=plan.extras.options)
+                    for k in range(count):  # small-loop(the forwarded option words, once per RFE fit)
+                        while len(merged) <= k:  # small-loop(the merged words' length, once per RFE fit)
+                            merged.append(0.0)
+                        if bitcast[DType.uint64](given[k]) != 0:
+                            merged[k] = given[k]
+                    plan.extras.options = Int(merged.unsafe_ptr())
+                    plan.extras.option_count = len(merged)
     plan.refusal = slot[].refusal.copy()
     # A dotted importance_getter over a META base (lane mf-del5b): THE FORWARDED EXPORT's hops, as the
     # door's `_rfe_native` hands them (`plan.block` is then META_BLOCK_FORWARD).
@@ -5885,6 +5903,7 @@ def _fit_rfe(slot: _SlotPtr, call: _CallPtr) raises:
         plan.pin = call[].pin
         plan.kept_at = Int(UnsafePointer(to=call[].pin_kept))
     var res = rfe_fit_run(plan)
+    _ = len(merged)  # lent to every round's fit by address (lane nested-meta): alive past the run
     slot[].plans = [res.final_plan.copy()]
     slot[].masks = [slot[].base_masks[0]]
     slot[].states = [res.final_state]
@@ -5971,7 +5990,7 @@ def _rfe_score_composed(slot: _SlotPtr, call: _CallPtr, block: List[Float32], n:
     if weighted and not call[].weights.dense_host(MEMBER_F32):
         raise Error("TypeError: an RFE member reads sample_weight as one dense host float32 column")
     var plan = slot[].plans[0].copy()
-    var predict = member_call_of(plan, slot[].states[0])
+    var predict = member_call_staged(plan, slot[].states[0])  # its call-stage option words (lane nested-meta)
     predict.x = MemberMatrix(Int(block.unsafe_ptr()), n, k)
     if classifier:
         var codes = List[Int32](length=max(n, 1), fill=Int32(0))
@@ -6044,6 +6063,7 @@ def _call_rfe(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     inner.weights = call[].weights
     inner.dst = call[].dst
     inner.flags = call[].flags
+    member_call_options(plan, inner)  # the estimator's call-stage option words, after the flags (lane nested-meta)
     _ = member_call(plan.member, operation, inner)
     _ = len(block)  # read through the final estimator's call above
     call[].value = inner.value
@@ -6546,7 +6566,7 @@ def _predict_stack(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     member_convert(Int(meta.unsafe_ptr()), MEMBER_F64, width, Int(meta32.unsafe_ptr()), MEMBER_F32, n, width, False)
     _ = len(meta)
     var plan = slot[].plans[bases].copy()
-    var final = member_call_of(plan, slot[].states[bases])
+    var final = member_call_staged(plan, slot[].states[bases])  # its call-stage option words (lane nested-meta)
     final.x = MemberMatrix(Int(meta32.unsafe_ptr()), n, width)
     final.dst = call[].dst
     _ = member_call(plan.member, operation, final)

@@ -53,11 +53,17 @@ so the nested handle's free cannot reach the copy.
 THE NESTED FIT OPTIONS (audit doors-meta G, 2026-12-09; were C_PENDING): a nested leaf's fit-stage option words and
 fit flags (spec C19 / C21) ride on its plan (`meta_nested_carry`, `MemberPlan.fit_options` / `fit_flags`) to every
 fit the META's member set makes of it (core/member_set_run.mojo's worker; RFE's fit).
-C_PENDING (refused in words, never silently different): a nested META's own option words; a nested class_weight dict
-that packs a fit word (its table over each nested fit's classes); call-stage option words (C22: the nested non-fit
-calls do not hand them yet); a nested state with lent array parameters
-(`record.aux`, an aux_lent estimator's own copy: spec 9.1 D11, 9.4); a nested state made by raw words
-(`mojolearn_member_new`: its words are not kept). THE NESTED FIT-STAGE CHECKS: the Python door admits each nested
+THE NESTED CALL OPTIONS (lane nested-meta, P3 a2; were C_PENDING): a nested leaf's call-stage option words (C22) ride
+on its plan (`MemberPlan.call_options`) to every nested non-fit call (core/member_abi.mojo `member_call_staged` /
+`member_call_options` at each META kind's predict, predict_proba, decision_function, transform and score of a nested
+state: core/ensemble_member.mojo, xtrees/trees_meta_vote_run.mojo, xtrees/trees_ada_fit_run.mojo,
+core/msel_search_run.mojo). THE NESTED LENT ARRAYS (P3 a3): a leaf's lent array words (`record.aux`, D11) are copied
+ONCE per construction into the clone (`MetaNested.aux`), owned by the META's plan store entry from `meta_admit_plan`
+on (core/ensemble_member.mojo `MetaPlanSlot.lent`, freed with the META), and lent by address to every nested fit
+(`member_fit_lent`). THE NESTED class_weight DICT (P3 b): a leaf's dict is kept as its value and read over the labels
+the META's fit hands it (core/ensemble_member.mojo `meta_state_nested_cw`, at the fit-time admission).
+C_PENDING (refused in words, never silently different): a nested META's own option words; a nested state made by raw
+words (`mojolearn_member_new`: its words are not kept). THE NESTED FIT-STAGE CHECKS: the Python door admits each nested
 estimator at the META's fit (its fit-stage refusals run there); a C META's nested fit-stage checks run in the META's
 fit (core/member_host_door.mojo `_fit_steps` -> `_nested_stage`, lane RECONCILE) over what the META's C owner keeps
 at construction: `member_host_nested_fit(record, nested.index, nested.keys, nested.values)` once per MetaNested,
@@ -248,7 +254,10 @@ def meta_nested_carry(mut plan: MemberPlan, family: Int, name: String, fit_words
     call-stage option word (`META_NESTED_OPTIONS`: the nested non-fit calls do not hand them yet). Once per nested
     estimator per construction."""
     if len(call_words) > 0:
-        raise Error(String(META_NESTED_OPTIONS) + name)
+        # its call-stage option words (spec C22; lane nested-meta P3 a2, were refused as META_NESTED_OPTIONS): handed
+        # to every nested non-fit call by core/member_abi.mojo `member_call_options`, as its standalone call hands
+        # them (core/member_host_door.mojo `_apply`); one copy per construction
+        plan.call_options = call_words.copy()
     var zero_free = (family == MEMBER_FAMILY_TREE or family == MEMBER_FAMILY_FOREST
                      or family == MEMBER_FAMILY_EXTRA_TREES)
     var words = List[Float64](capacity=len(fit_words))

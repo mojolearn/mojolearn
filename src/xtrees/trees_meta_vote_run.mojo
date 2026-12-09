@@ -24,6 +24,7 @@ estimator's own words (the fallback rule).
 from core.entry_table import EntryRef
 from core.member_abi import (
     MemberPlan, MemberMatrix, member_call, member_call_of, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
+    member_call_staged,  # lane nested-meta: a nested estimator's call-stage option words
     MEMBER_OP_PREDICT, MemberCall, MEMBER_SCOPE_NONE, member_pin_settle,
 )
 from core.array_helpers_impl import fsum_f64
@@ -202,7 +203,7 @@ def member_f32_block(m: VoteMember, rows: VoteRows, mut keep: List[List[Float32]
         return m.address
     var count = rows.n * m.cols
     var plan = _PlanP(unsafe_from_address=m.plan)
-    var call = member_call_of(plan[], m.state)
+    var call = member_call_staged(plan[], m.state)  # its call-stage option words (lane nested-meta P3 a2)
     vote_rows_point(call, rows)
     if m.dtype == MEMBER_F64:
         var wide = List[Float64](unsafe_uninit_length=count)
@@ -230,7 +231,7 @@ def _member_codes_into(m: VoteMember, rows: VoteRows, dst: Int) -> Bool:
     read the first `rows.n` rows of the base before."""
     try:
         var plan = _PlanP(unsafe_from_address=m.plan)
-        var call = member_call_of(plan[], m.state)
+        var call = member_call_staged(plan[], m.state)  # its call-stage option words (lane nested-meta P3 a2)
         vote_rows_point(call, rows)
         if m.dtype == MEMBER_I64:
             var wide = List[Int64](unsafe_uninit_length=rows.n)
