@@ -25,7 +25,7 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 # the ids the split form and the linalg unit use (imported here too so tools/ops/capi_split.py's staging walk, which
 # starts at the route rows, stages the leaf both of them read)
 from x_decomp.seam_linalg_ids import SEAM_LINALG_ENTRY
-from core.kpca_native_api import kpca_native_v1
+from x_decomp.kpca_native_api import kpca_native_v1
 from x_decomp.cells import F32Ptr
 from x_decomp.descriptor_host import x_decomp_host_v1
 from x_decomp.descriptor_device import x_decomp_device_v1

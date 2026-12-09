@@ -24,7 +24,7 @@ from x_decomp.seam_linalg_ids import (
     LINALG_ENTRY_KPCA_EIGEN, LINALG_ENTRY_LINALG_NATIVE, LINALG_ENTRY_LINEAR_TSQR,
     LINALG_WORD_TSVD_DECOMP_CAPS, LINALG_WORD_TSVD_DECOMP_QFIX,
 )
-from core.kpca_native_api import kpca_native_v1
+from x_decomp.kpca_native_api import kpca_native_v1
 from x_decomp.cells import F32Ptr
 from x_decomp.descriptor_host import x_decomp_host_v1
 from x_decomp.descriptor_device import x_decomp_device_v1
