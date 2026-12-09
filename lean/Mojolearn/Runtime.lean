@@ -673,7 +673,11 @@ instance : ForIn IO Windows (Value × Value) where
     let mut acc := b
     for k in [0:(w.total + step - 1) / step] do  -- driver-loop: over the windows (one core call each)
       let window ← w.window (k * step) step
-      for pair in window.items?.getD #[] do  -- driver-loop: over one window's splits (the core's pairs, no copy)
+      -- (thin4-g3 audit: a window that is not the core's list of pairs is refused in words, never walked as empty)
+      let pairs ← match window with
+        | .list ps => pure ps
+        | other => throw (IO.userError s!"mojolearn (Lean adapter): a window is not a list of splits: {other.render}")
+      for pair in pairs do  -- driver-loop: over one window's splits (the core's pairs, no copy)
         match pair with
         | .tuple #[train, test] =>
           match ← f (train, test) acc with

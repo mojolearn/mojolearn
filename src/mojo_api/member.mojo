@@ -2215,6 +2215,8 @@ struct Windows(Movable):
         var window = member.call_named(self.operation, self.query, x, MemberMatrix(), MemberMatrix(), keys, values,
                                        MemberMatrix(), MemberMatrix())
         var n = window.count(String(""))
+        if n < 0:  # (thin4-g3 audit: an answer that is not the core's list of pairs is refused, never read as empty)
+            raise mojo_api_error("the window answer is not a list of (train, test) splits")
         var out = List[Split](capacity=max(n, 1))
         for j in range(n):  # driver-loop: over the window's splits (two copies each, one per side)
             out.append(Split(window.ints(String(j) + ".0"), window.ints(String(j) + ".1")))
