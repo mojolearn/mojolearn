@@ -8,6 +8,51 @@ Everything open as of the afternoon of December 9, so none of it is forgotten. T
 Order (Andrew, 2026-12-09): every lane and its audit merged first, then ONE compile round, fix what it shows, then
 the GPU boxes. No builds while lanes are working. This is not a release.
 
+## 0. STATE ON 2026-12-09, EVENING (read this first; sections 1, 1b and 2 below are history)
+
+Andrew, 2026-12-09 evening: "we must do EVERYTHING in the plan ... then compile and debug and fix"; "MOVE WHATEVER WE
+CAN INTO THE CORE and make the adapters THIN"; no release without CPU and GPU working (AGENTS.md part 4). Spend limit
+is fine. Briefs: `~/mojolearn-evidence/briefs-20261209/wave6_common.md` and one `<lane>.md` per lane; results
+`<lane>-RESULT.md` beside them.
+
+Merged and pushed (integration head bdcbf79818 = `lane/src-move` = `lane/everything`): every lane of sections 1, 1b
+and 2, mathlint, nested-meta, the five adapter passes (thin .. thin5). Tool tests pass; every generator and check
+passes (identity math lint included). Nothing has been compiled.
+
+Decided by Andrew (wave6_common "DECIDED" 1-8): the core's container everywhere; cluster labels are the core's values
+in every language (no adapter +1); "no position" is -1 from the core everywhere; the process lock moves into the core;
+the four R single-cell helpers are deleted; generated wrappers emit parameter data once (Go table; Rust / C++ typed
+setters, docs once; Python and MATLAB public form unchanged); `device='cpu'` on a GPU library is served by the core.
+
+WAVE 6, RUNNING (10, the cap), each cut from bdcbf79818, worktree `~/mojolearn-wt/<lane>`:
+
+| Lane | Work |
+|---|---|
+| dev-cpu | `device='cpu'` asked of a GPU library is served: the core opens the CPU library beside itself and forwards; audit of every device / vendor / column refusal against the old package |
+| gaps-core | section 6b product gaps in the core (class words at the named sites, `UnsupportedModel.source`, `linalg.qr`, `CausalLM`, `device=` on five kernel estimators, `make_scorer`) |
+| csmoke-a, -b, -c | the C smoke block (87 headers, 37,937 lines, split in thirds; -c also the two runners): twins deleted, the rest moved to `function_conformance_csmoke_<x>.json` |
+| checks-a, -b | Mojo native checks for the old tests with no successor (parity-audit-E chunks 1-4 / 5-8); -a also reviews the 28 archived Mojo checks |
+| tools-clean | the `tools/` dead-script audit and deletions |
+| thin6-core | every "STILL DECIDES" item of the four thin5 results gets its core mechanism; labels / none-position rules; Python hook refusals; Python docs once; the Python C declaration table generated from the header; the line-by-line `_runtime.py` read |
+| thin6-g1 | generated size for C++ / Rust / Go toward a third; then the thin6-core deletions for those languages |
+
+QUEUE (start as slots free; each build lane gets an audit-and-fix lane):
+1. lock-core: the process lock into the core.
+2. thin6-g2 (Julia, R, MATLAB) and thin6-g3 (Lean, Mojo), after thin6-core's "FOR THE LANGUAGE LANES": the deletions;
+   R's four single-cell helpers deleted; R `classes_` after logical labels (logical now, MATLAB double: one rule, the
+   core's); MATLAB's read of a method-output container through its nested reader; the R glue `i64` form.
+3. Audits of every wave 6 lane (one per lane or per group, after its merge).
+4. ON A QUIET TREE, after 1-3 merge: the refusal class words (13,149 sites, split by top directory into parallel
+   lanes), more out of `src/`, the 138 layering edges.
+5. Orchestrator: register the new native check suites; wire `function_conformance_csmoke_*.json` if the generator
+   does not already take them; packaging / loaders ship the CPU library beside each GPU library (dev-cpu's list);
+   README / SUPPORT_MATRIX / CHANGELOG / docs-site counts; AGENTS.md `src/` paths and build-stage sentences.
+6. THEN the one compile round (section 3), with the Mojo trait-default trial (section 1c, eighth item) and, after it,
+   the copyright-line commit. "Stop committing generated output" (generate at build or package time) is decided
+   AFTER the first build exists, because it changes every language's build script and none has run yet.
+
+Section 7's items "device='cpu' beside a GPU column", "process lock" and "R single-cell helpers" are DECIDED above.
+
 ## 1. Lanes running (12)
 
 Audit-and-fix lanes (each works in its lane's worktree; merged when it reports):
