@@ -822,11 +822,14 @@ function _pack_tree!(v::_Named, key::String, value; arrays = nothing, offset::In
         elseif x isa Integer
             # (an integer beyond Int64: its digits, as Python's; a BIGINT leaf for digest)
             kind, text = leaves ? _TREE_BIGINT : _VALUE.str, string(x)
-        elseif x isa Real
+        elseif x isa Real && (!leaves || x isa AbstractFloat)
+            # (thin-g2 audit: for digest only an AbstractFloat is a float, as `_digest_parts` read it; a Rational or an
+            # Irrational stays OTHER below)
             kind = _VALUE.float; numbers[end] = Float64(x)
         elseif x isa _TextLike
             kind, text = _VALUE.str, String(x)
-        elseif x isa AbstractEstimator
+        elseif !leaves && x isa AbstractEstimator
+            # (digest reads a model as the struct it is, a RECORD below, as `_digest_parts` did)
             push!(v.nested, x)
             kind, exact = _VALUE.estimator, _live(x)
         elseif x isa AbstractDict || x isa NamedTuple
@@ -837,8 +840,8 @@ function _pack_tree!(v::_Named, key::String, value; arrays = nothing, offset::In
             end
         elseif leaves && x isa AbstractVector{UInt8}
             kind, text = _TREE_BYTES, bytes2hex(x)
-        elseif x isa Pair
-            # (a fold given as train => test: a TUPLE of its two sides)
+        elseif !leaves && x isa Pair
+            # (a fold given as train => test: a TUPLE of its two sides; digest reads a Pair as the struct it is)
             kind, count = _TREE_TUPLE, 2
             node(first(x)); node(last(x))
         elseif x isa Tuple || (x isa AbstractVector && !(eltype(x) <: Number && arrays !== nothing))
