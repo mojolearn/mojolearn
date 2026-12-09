@@ -66,8 +66,88 @@ for k = 1:numel(cases)
         fprintf('xlang_matlab: %s FAILED\n', c.id);
     end
 end
+% thin3-g2 (thin2-core item 6): the digest(value) cases, cases.json "digests"
+digests = {};
+if isfield(spec, 'digests')
+    digests = as_cell(spec.digests);
+end
+for k = 1:numel(digests)
+    d = digests{k};
+    try
+        run_digest(d, out_dir);
+        status = 'ok';
+    catch err
+        status = err.message;
+        failures = failures + 1;
+    end
+    write_text(fullfile(out_dir, [d.id '.status']), status);
+    if strcmp(status, 'ok')
+        fprintf('xlang_matlab: %s ok\n', d.id);
+    else
+        fprintf('xlang_matlab: %s FAILED\n', d.id);
+    end
+end
 if failures > 0
-    error('xlang:failed', 'xlang_matlab: %d of %d cases failed (their .status files say why)', failures, numel(cases));
+    error('xlang:failed', 'xlang_matlab: %d of %d cases failed (their .status files say why)', failures, ...
+          numel(cases) + numel(digests));
+end
+end
+
+function run_digest(d, out_dir)
+% digest(value) through the generated MATLAB function (one TREE sent: Model.digest_tree; the core writes the structure
+% text and hashes it): its answer, the 64 lower-case hex digits (the JSON text decoded by the adapter), written as their
+% ASCII bytes to <out_dir>/<id>.digest.bin
+h = mojolearn.digest(tagged_value(d.value));
+if iscell(h)
+    h = h{1};
+end
+h = char(h);
+if numel(h) ~= 64 || any(~ismember(h, '0123456789abcdef'))
+    error('xlang:runner', 'xlang_matlab: %s: digest answered ''%s'', not 64 hex digits', d.id, h);
+end
+fid = fopen(fullfile(out_dir, [d.id '.digest.bin']), 'w');
+if fid < 0
+    error('xlang:runner', 'cannot write the digest of %s', d.id);
+end
+closer = onCleanup(@() fclose(fid));
+fwrite(fid, h, 'char');
+end
+
+function v = tagged_value(t)
+% A digest case's value as MATLAB holds it, from its tagged literal (cases.json "digests_about"; jsondecode's struct of
+% one field, the tag): a dict a scalar struct, its fields in the given order (the case's keys are valid MATLAB names;
+% an empty dict struct()), a list or a tuple a cell row (the core hashes a list and a tuple alike), a text a char row
+% (char(0) kept: the TEXT leaf carries its length), an int an int64, a float a double, a bool a logical, a none [].
+tag = fieldnames(t);
+tag = tag{1};
+x = t.(tag);
+switch tag
+    case 'dict'
+        v = struct();
+        items = as_cell(x);
+        for k = 1:numel(items)
+            e = items{k};  % {key; value}: jsondecode's cell of a [key, value] pair
+            v.(char(e{1})) = tagged_value(e{2});
+        end
+    case {'list', 'tuple'}
+        items = as_cell(x);
+        v = cell(1, numel(items));
+        for k = 1:numel(items)
+            v{k} = tagged_value(items{k});
+        end
+    case 'text'
+        v = char(x);
+        v = reshape(v, 1, []);
+    case 'int'
+        v = int64(x);
+    case 'float'
+        v = double(x);
+    case 'bool'
+        v = logical(x);
+    case 'none'
+        v = [];
+    otherwise
+        error('xlang:runner', 'a digest value node of tag %s', tag);
 end
 end
 

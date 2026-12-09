@@ -65,6 +65,36 @@ function xl_run(c, inputs, out)
     return nothing
 end
 
+# thin3-g2 (thin2-core item 6, cases.json "digests"): a digest(value) case's value as Julia holds it, from its tagged
+# literal (cases_generated.jl `XL_DIGESTS`: each node `(tag, payload)`): a dict a NamedTuple in the GIVEN key order (the
+# packer's DICT; never a Dict, whose order is not the given one), a list a Vector{Any}, a tuple a Tuple, a text a String
+# (a NUL byte kept: the TEXT leaf carries its length), an int an Int64, a float a Float64, a bool a Bool, a none
+# `nothing`.
+function xl_value(t)
+    tag, v = t
+    tag === :dict && return NamedTuple{Tuple(Symbol(first(e)) for e in v)}(Tuple(xl_value(last(e)) for e in v))
+    tag === :list && return Any[xl_value(e) for e in v]
+    tag === :tuple && return Tuple(xl_value(e) for e in v)
+    tag === :text && return String(v)
+    tag === :int && return Int64(v)
+    tag === :float && return Float64(v)
+    tag === :bool && return Bool(v)
+    tag === :none && return nothing
+    error("xlang_julia: a digest value node of tag $(tag)")
+end
+
+# digest(value) through the generated Julia function (one TREE sent; the core writes the structure text and hashes it):
+# its answer is the JSON text of the 64 lower-case hex digits (Julia parses no JSON: the quotes are taken off here),
+# written as their ASCII bytes to <out_dir>/<id>.digest.bin.
+function xl_digest(d, out)
+    text = Mojolearn.digest(xl_value(d.value))
+    h = text isa AbstractString ? String(strip(text, '"')) : text
+    (h isa String && length(h) == 64 && all(c -> c in "0123456789abcdef", h)) ||
+        error("xlang_julia: $(d.id): digest answered $(repr(text)), not 64 hex digits")
+    write(joinpath(out, "$(d.id).digest.bin"), codeunits(h))
+    return nothing
+end
+
 function main(args)
     length(args) == 2 || (println(stderr, "usage: run_cases.jl <cases_dir> <out_dir>"); exit(2))
     dir, out = args
@@ -80,6 +110,18 @@ function main(args)
         end
         write(joinpath(out, "$(c.id).status"), status)
         println("xlang_julia: ", c.id, " ", status == "ok" ? "ok" : "FAILED")
+    end
+    # (the digest(value) cases: cases_generated.jl's XL_DIGESTS, written by tools/ops/gen_xlang_identity.py)
+    for d in (isdefined(Main, :XL_DIGESTS) ? getfield(Main, :XL_DIGESTS) : ())
+        status = "ok"
+        try
+            xl_digest(d, out)
+        catch e
+            status = sprint(showerror, e)
+            failures += 1
+        end
+        write(joinpath(out, "$(d.id).status"), status)
+        println("xlang_julia: ", d.id, " ", status == "ok" ? "ok" : "FAILED")
     end
     exit(failures > 0 ? 1 : 0)
 end
