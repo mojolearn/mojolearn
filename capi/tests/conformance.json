@@ -67152,6 +67152,11 @@
             "param": "init_params",
             "kind": "str",
             "value": "random"
+          },
+          {
+            "param": "reg_covar",
+            "kind": "float",
+            "value": 0.001
           }
         ],
         "refs": [],
