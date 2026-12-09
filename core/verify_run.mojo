@@ -2084,13 +2084,20 @@ def _run_method(target: Int, method_name: String, keys: List[String], values: Li
     # WIRING fix-classical W4 (applied by audit verify-parts, 2026-12-09; 3 ANN filter lanes: X handed in the block, "Found
     # array with 0 sample(s)"): also a method that DECLARES a block (a search's `filter`) takes "X" and "y" as call.x /
     # call.y when its block does not name them; an array the block names stays in the block. Was: only a method with
-    # no block. One name compare per declared array per call array (a few), once per verify call
+    # no block. WIRING fix-neural W4 (8 lanes, Sequential.predict / fit: "X has a different feature count") merged with
+    # it: the method must DECLARE the input (SCHEMA_INPUT_X / SCHEMA_INPUT_Y) for a block method to take it as call.x /
+    # call.y (an array keyed "X" of a block that reads no X stays a block entry, as before); rank 4 .. 8 X is n x the
+    # product of its sample axes. One name compare per declared array per call array (a few), once per verify call
     var block_at = List[Int]()
     var xy = False
-    if True:
+    var no_block = len(method.arrays) == 0
+    var takes_x = no_block or (method.inputs & SCHEMA_INPUT_X) != 0
+    var takes_y = no_block or (method.inputs & SCHEMA_INPUT_Y) != 0
+    if takes_x or takes_y:
         for j in range(len(arrays)):  # small-loop(the call's arrays: a few)
-            if ((arrays[j].key == "X" or arrays[j].key == "y") and ptrs[j] != 0 and len(extents[j]) >= 1
-                    and len(extents[j]) <= 3 and not _block_names(method, arrays[j].key)):
+            if (((arrays[j].key == "X" and takes_x) or (arrays[j].key == "y" and takes_y)) and ptrs[j] != 0
+                    and len(extents[j]) >= 1 and len(extents[j]) <= 8
+                    and (no_block or not _block_names(method, arrays[j].key))):
                 # a rank-1 X is ONE row (a text's bytes, a sequence's ids: "X:given[1,n]"); a rank-1 y is a column
                 var rows = Int(extents[j][0])
                 var cols = Int(extents[j][1]) if len(extents[j]) >= 2 else 1
@@ -2098,6 +2105,9 @@ def _run_method(target: Int, method_name: String, keys: List[String], values: Li
                 if len(extents[j]) == 3:
                     t = cols
                     cols = t * Int(extents[j][2])
+                elif len(extents[j]) > 3:
+                    for a in range(2, len(extents[j])):  # small-loop(the sample's axes: at most 7)
+                        cols *= Int(extents[j][a])
                 if len(extents[j]) == 1 and arrays[j].key == "X":
                     rows = 1
                     cols = Int(extents[j][0])
