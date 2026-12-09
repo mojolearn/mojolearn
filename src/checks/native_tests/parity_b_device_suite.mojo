@@ -34,7 +34,7 @@ from checks.native_tests.parity_b_common import (
 )
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_table import SCHEMA_ESTIMATOR_COUNT
-from core.member_schema_types import SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT
+from core.member_schema_types import SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT, SCHEMA_STAGE_CONSTRUCT
 from core.member_host_door import member_host_named_refusal
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
@@ -74,7 +74,9 @@ def _has_device_param(index: Int) raises -> Bool:
     ref e = schema_estimator_ref(index)[]
     for p in range(len(e.params)):  # small-loop(one estimator's parameters)
         if e.params[p].name == "device":
-            return e.params[p].enum_text.find(_UNKNOWN_WORDS) >= 0
+            # a construct-stage device (265 of the schema's 312 device parameters, 2026-12-09); a fit- or call-stage
+            # device (Binarizer, Normalizer, ...) is refused at that stage, which this walk does not reach
+            return e.params[p].enum_text.find(_UNKNOWN_WORDS) >= 0 and e.params[p].stage == SCHEMA_STAGE_CONSTRUCT
     return False
 
 
