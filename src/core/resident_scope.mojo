@@ -309,13 +309,24 @@ def resident_sample_stamp(address: Int, words: Int) -> UInt64:
     return h
 
 
+comptime _SETTLE_NO = -1  # below the floor, no address, or the scope is not open
+comptime _SETTLE_FIRST = 0  # the address not seen in the scope before (its stamp recorded now)
+comptime _SETTLE_SAME = 1  # seen before with the same stamp
+comptime _SETTLE_CHANGED = 2  # seen before with another stamp (its device copies dropped)
+
+
 def _settled(scope: Int, address: Int, words: Int, whole: Bool, floor: Int) raises -> Bool:
-    """Whether the `words` 4-byte host words at `address` may be kept in `scope`: at or above the floor, its stamp
+    """Whether the `words` 4-byte host words at `address` may be kept in `scope` (`_settle`)."""
+    return _settle(scope, address, words, whole, floor) != _SETTLE_NO
+
+
+def _settle(scope: Int, address: Int, words: Int, whole: Bool, floor: Int) raises -> Int:
+    """The `words` 4-byte host words at `address` in `scope` (a _SETTLE_* answer): at or above the floor, its stamp
     recorded (whole: `resident_stamp`; else the constant-time `resident_sample_stamp`), and every device copy of its
-    address dropped first when the stamp or the length there changed since the last offer (module note). Once per
-    offered buffer per public call."""
+    address dropped first when the stamp (it folds in the length) changed since the last offer (module note). Once
+    per offered buffer per public call."""
     if words < max(floor, 1) or address == 0:
-        return False
+        return _SETTLE_NO
     var stamp = resident_stamp(address, words) if whole else resident_sample_stamp(address, words)
     var slot = _RESIDENT_THREADS.get_or_create_ptr()
     var word = _lock_word(slot)
@@ -323,18 +334,18 @@ def _settled(scope: Int, address: Int, words: Int, whole: Bool, floor: Int) rais
     var at = _row_of(slot, scope)
     if at < 0:
         shared_slot_unlock(word)
-        return False
-    var stale = False
+        return _SETTLE_NO
+    var state = _SETTLE_FIRST
     if address in slot[].rows[at].seen:
-        stale = slot[].rows[at].seen[address] != stamp
+        state = _SETTLE_SAME if slot[].rows[at].seen[address] == stamp else _SETTLE_CHANGED
     slot[].rows[at].seen[address] = stamp
     shared_slot_unlock(word)
-    if stale:
+    if state == _SETTLE_CHANGED:
         var dropped = arena_scope_release_address(scope, address)
         if dropped.failure.byte_length() > 0:
             raise Error("RuntimeError: mojolearn core: the resident scope could not drop the device copy of a buffer "
                 + "whose words changed: " + dropped.failure)
-    return True
+    return state
 
 
 def resident_withdraw(mut call: MemberCall):
@@ -460,7 +471,12 @@ def resident_metric_slots(program: NativeDescriptorCall, addresses_at: Int, size
                 store = Optional[EntryRef](xp_store_ref(mode, vendor))
             except error:
                 raise Error(_metric_store_refusal(mode, vendor, String(error)))
-        if not _settled(scope, addresses[i], sizes[i], True, floor):
+        # KEPT ON SECOND SIGHT: a metric's inputs include per-call temporaries (a fold's predictions, an entry's
+        # converted copy) whose words never come back; caching each would cost a put and device memory until the
+        # close for nothing. So an input is put only when its address comes back with the same words (the
+        # second run of the same y_true, X or weights); its first run reads it from the host as before. Same words
+        # either way: the same bits
+        if _settle(scope, addresses[i], sizes[i], True, floor) != _SETTLE_SAME:
             continue
         var put = arena_scope_store_put(scope, store.value(), ARENA_PREFIX_X_PREP, addresses[i], sizes[i],
                                         RESIDENT_LENT_PIN)

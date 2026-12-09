@@ -3424,7 +3424,14 @@ def _lane_digest(lane: VerifyLane, tamper: Bool, made: Int) raises -> String:
     var scope = resident_open(0)
     var digest = String("")
     try:
-        digest = _lane_digest_run(lane, tamper, made)
+        # doors-device-audit: the lane runs TWICE in its scope: the first run puts its inputs (a metric program keeps
+        # an input on its second sight only: core/resident_scope.mojo `resident_metric_slots`), the second reads them
+        # from the scope's device copies and is the lane's digest; untampered, the two must agree
+        var first = _lane_digest_run(lane, False, made)
+        digest = _lane_digest_run(lane, tamper, 0)
+        if not tamper and first != digest:
+            raise Error("RuntimeError: " + _WORDS + "the resident lane's second run in its scope (inputs from the "
+                + "scope's device copies) gave " + digest + ", its first gave " + first)
         # doors-device-audit: the lane must really have run INSIDE its scope on a GPU column (some input put or
         # found in it), else its same_as pair would compare two scope-less runs and pass whatever the scope does.
         # The CPU column keeps nothing resident by design (core/resident_scope.mojo `resident_offer_scope`)
