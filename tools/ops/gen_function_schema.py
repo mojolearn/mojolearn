@@ -411,8 +411,8 @@ CASE_ARRAY_KEYS = {"key", "dtype", "rows", "cols", "data", "shape"}
 #: (W2-GEN: "text" a TEXT field's exact value (p3-f3a N10, audit-p3-f1b ONE LIST 5), "dtype" the field's dtype name
 #: (audit-p3-f4 S-SIG-CASE), "shape" its extents (audit-p3-f5 S7))
 CASE_EXPECT_KEYS = {"name", "values", "tolerance", "text", "dtype", "shape",
-                    # lane thin7-core (cases-m FOR, csmoke T / X-SUB): a TEXT field that CONTAINS this text (read_nmtran's
-                    # long texts: smoke_recipe.h / smoke_p3nlme.h move here); each runner checks a substring
+                    # lane thin7-core (cases-m FOR, csmoke T / X-SUB): a TEXT field CONTAINING this text
+                    # (read_nmtran's long texts: smoke_recipe.h / smoke_p3nlme.h move here); a runner checks a substring
                     "contains"}
 #: lane P3-W1B: a case's array elements plus expected values, at most (the cases travel inline in
 #: capi/tests/function_conformance.json, which every language's runner reads: small cases only)
