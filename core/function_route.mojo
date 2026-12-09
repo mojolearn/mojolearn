@@ -94,6 +94,7 @@ from core.function_schema_table import (
 # THE ROWS' DISPATCH (lane split-build, 2026-12-08: moved unchanged to core/function_route_rows.mojo, the one module of
 # this route that imports the rows files and their entries; a split build stages the front's form over it)
 from core.function_route_rows import function_rows_route
+from core.process_setup import process_setup  # audit2-core-2: once per function plan build (`_plan_build`)
 
 
 def _column_refusal(layout: FunctionLayout) -> String:
@@ -176,6 +177,10 @@ def function_find(name: String) raises -> Int:
 
 def _plan_build(id: Int) raises -> FunctionPlan:
     """Function `id`'s plan: its schema, its layout, its route on this column (or the column's refusal, kept)."""
+    # audit2-core-2 (2026-12-09): the core's once-per-process setup (core/process_setup.mojo: the AMD memory-manager
+    # bound, before any device context) at a function's FIRST use, before any call of it can open a device; a call of a
+    # built plan pays nothing for it (the Mojo adapter called it on every function call)
+    process_setup()
     var layout = function_schema_layout(id)
     var refusal = _column_refusal(layout)
     var route: FunctionRoute
