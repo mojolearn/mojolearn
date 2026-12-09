@@ -900,6 +900,16 @@ def _save_named(mut w: _Writer, record: MemberSchemaRecord, plan: MemberPlan, st
         for q in range(len(labels.words)):  # small-loop(the classes of one output)
             w.bits(labels.words[q])
         w.raw(Int(labels.text.unsafe_ptr()), len(labels.text))
+    if len(record.labels) > 1 and plan.family != MEMBER_FAMILY_ENSEMBLE and len(plan.class_counts) == 0:
+        # lane labels-2d: a MULTI-OUTPUT labelled fit made by name (RadiusNeighborsClassifier, which has no model file
+        # of its own): its member's completing import reads each output's class count (`call.class_counts`), which
+        # such a state's plan does not carry; the head takes them from the record's tables. One length test for every
+        # other save
+        var held = plan.copy()
+        for j in range(len(record.labels)):  # small-loop(the outputs)
+            held.class_counts.append(record.labels[j].count())
+        _save_member(w, held, state, depth + 1)
+        return
     _save_member(w, plan, state, depth + 1)
 
 
