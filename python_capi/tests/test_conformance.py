@@ -1,14 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0
 """Replay of the language-neutral conformance cases (the ONE shared case file src/capi/tests/conformance.cases, written
-by tools/ops/gen_function_schema.py from capi/tests/conformance.json and function_conformance.json; read here by a small
-parser, `_load_cases`) for every served estimator and function: construction with the defaults, the generic refusal at
-its stage, the unknown fit keyword, labels (numeric and text) through the core, a target axis, the fitted digest, the
-device and numeric_mode rules.
+by tools/ops/gen_function_schema.py from capi/tests/conformance.json, function_conformance.json and the member case
+files member_cases_*.json; read here by a small parser, `_load_cases`; a record kind it does not know is an error) for
+every served estimator and function: construction with the defaults, the generic refusal at its stage, the unknown fit
+keyword, labels (numeric and text) through the core, a target axis, the fitted digest, the device and numeric_mode
+rules; and every MEMBER CASE (M records) through the one fixed interpreter at the end of this file.
 
 One test per case: independent, no shared state (pytest -n <cores>)."""
 import json
 import math
 import os
+import struct
 import types
 from pathlib import Path
 
@@ -51,6 +53,8 @@ _UNREPLAYED_RULES = {
 _X_COLUMNS = {"NonlinearMixedEffects": 2}
 _TRUE_WORDS, _FALSE_WORDS = {"true", "1", "yes"}, {"false", "0", "no"}
 _NUMBER_WORDS = {"inf": math.inf, "+inf": math.inf, "-inf": -math.inf, "nan": math.nan}
+#: the record kinds this runner reads (tools/ops/conformance_cases.py KINDS); any other kind is an error
+_RECORD_KINDS = ("F", "E", "S", "V", "X", "M")
 
 
 def _unescape(text):
@@ -109,7 +113,7 @@ def _read_cases():
     """{kind: [record values]} and the header (schema hash, counts) of the case file (MOJOLEARN_CASES when set, the
     sabotage copy; else src/capi/tests/conformance.cases)."""
     path = Path(os.environ.get("MOJOLEARN_CASES") or REPO / "src" / "capi" / "tests" / "conformance.cases")
-    records, counts, schema_hash = {k: [] for k in "FESVX"}, {}, None
+    records, counts, schema_hash = {k: [] for k in _RECORD_KINDS}, {}, None
     with open(path, encoding="utf-8") as f:
         for line in f:  # driver-loop: over the file's records
             line = line.rstrip("\n")
@@ -123,8 +127,17 @@ def _read_cases():
                     schema_hash = int(words[1])
                 continue
             tokens = line.split("\t")
+            if tokens[0] not in records:
+                # lane mrun-py (2026-12-09): a record kind this runner does not know is an error naming it, so a future
+                # kind can never be skipped silently (it was `records.setdefault`: read and never replayed)
+                raise ValueError("conformance.cases: a record of kind %r, which this runner does not know (it reads %s)"
+                                 % (tokens[0], ", ".join(_RECORD_KINDS)))
             value, _end = _value(tokens, 1)
-            records.setdefault(tokens[0], []).append(value)
+            records[tokens[0]].append(value)
+    for kind in counts:
+        if kind not in records:
+            raise ValueError("conformance.cases: the header counts records of kind %r, which this runner does not "
+                             "know (it reads %s)" % (kind, ", ".join(_RECORD_KINDS)))
     return records, counts, schema_hash
 
 
@@ -254,7 +267,8 @@ def _load_cases():
                        "whole": bool(c.get("whole", True)), "x": list(c["x"]), "y": list(c["y"])})
     return types.SimpleNamespace(CONFORMANCE_SCHEMA_HASH=schema_hash, FIXTURES=fixtures, SKIPPED=skipped,
                                  UNREPLAYED=unreplayed, CASES=cases, SPLIT_CASES=splits, FUNCTION_CASES=records["X"],
-                                 RECORDS={k: len(v) for k, v in records.items()}, COUNTS=counts)
+                                 MEMBER_CASES=records["M"], RECORDS={k: len(v) for k, v in records.items()},
+                                 COUNTS=counts)
 
 
 C = _load_cases()
@@ -836,3 +850,573 @@ def test_function_cases(entry):
         refuses(lambda: call_function(fn, entry["function"], kwargs), entry["unknown_keyword"])
     if left:
         pytest.skip("LEFT: " + "; ".join(left))
+
+
+# ---- THE MEMBER CASES (M records; lane mrun-py, 2026-12-09). The form: docs/plans/CONFORMANCE_MEMBER_CASES.md; the
+# reference interpreter: src/capi/tests/member_cases_run.h (its function named beside each piece below). One fixed
+# interpreter, no per-case code: make the case's estimator by name through its PUBLIC Python class, call its methods
+# and read its attributes as a Python user does, compare each answer by the record's expectation words. Python's forms:
+#   make        the generated class called with the construct values as keywords (mc_make); a name with no Python
+#               class is made by name through the core (`_construct_by_name`), so its refusal is the core's words
+#   method      getattr(obj, name)(**keywords): every array under its key (X / y / sample_weight / a block array), every
+#               value under its key (mc_method); the answer read by the method's output names (`_answer_fields`)
+#   attribute   getattr(obj, name) (mc_attribute_field)
+#   save        obj.save_bytes(); its "format" read from the bytes by the adapter's mojolearn_model_format binding (the
+#               Python package has no public reader of a file's format: PRODUCT GAP in lane mrun-py's RESULT), its
+#               "length" len(bytes)
+#   load        mojolearn_capi.load_model(bytes) (mc_call "load")
+#   clone       obj.__sklearn_clone__() (scikit-learn's clone protocol; mc_call "clone")
+#   set_params  obj.set_params(**values)
+#   digest      obj.fitted_digest() (mojolearn_member_digest)
+# A refusal is the exception the call raises, read as the core's text (`core_text`: "<Class>: <message>"). A word this
+# runner cannot run is SKIPPED with the case's name (never passed silently): a fit's stated `classes` count (Python
+# passes labels, the core encodes them: MOJOLEARN_CLASSES_LABELS is Python's only form) and a BF16 array without
+# ml_dtypes. A failing check names the lane, the case, the call index and its op, as mc_fail does.
+
+#: {case_dir} (mc_case_dir): $MOJOLEARN_CASE_DIR, else build/capi under the repository root (pytest may run anywhere)
+CASE_DIR = os.environ.get("MOJOLEARN_CASE_DIR") or str(REPO / "build" / "capi")
+_MEMBER_COLUMNS = ("any", "cpu", "gpu", "identical", "fast", "gpu_identical", "gpu_fast", "gpu_fast_cuda_hip")
+#: the numpy dtype of an output -> its dtype word (conformance_cases.py DTYPES; mc_dtype_code)
+_DTYPE_WORDS = {"float32": "F32", "float64": "F64", "int32": "I32", "int64": "I64", "uint8": "U8", "uint32": "U32",
+                "int8": "I8", "bool": "BOOL", "complex64": "C64", "complex128": "C128", "bfloat16": "BF16"}
+_ARRAY_DTYPES = dict(_NP_DTYPES, BOOL=np.bool_)
+
+
+class _Broken(Exception):
+    """A call the RUNNER could not make (a record it cannot read): failed, never read as the library's refusal
+    (MC_BROKEN)."""
+
+
+class _Skipped(Exception):
+    """A word this runner cannot run: the call is SKIPPED with its reason (the case reports it by name)."""
+
+
+def _member_column_matches(word):
+    """mc_column_matches: True / False on this library's column; an unknown word fails the case."""
+    gpu, fast = COLUMN["device"] == "gpu", COLUMN["numeric_mode"] == "fast"
+    table = {"any": True, "cpu": not gpu, "gpu": gpu, "identical": not fast, "fast": fast,
+             "gpu_identical": gpu and not fast, "gpu_fast": gpu and fast,
+             "gpu_fast_cuda_hip": gpu and fast and COLUMN["vendor"] in ("cuda", "hip")}
+    word = word or "any"
+    if word not in table:
+        raise _Broken("a column word %r this runner does not know" % word)
+    return table[word]
+
+
+def _case_text(text):
+    """mc_text: every "{case_dir}" replaced."""
+    return text.replace("{case_dir}", CASE_DIR) if isinstance(text, str) else text
+
+
+def _number(x):
+    """A record number: a JSON number, or the words "inf" / "-inf" / "nan" (conformance_cases.py `_number`)."""
+    return float(x)
+
+
+class _Field:
+    """One output read as data (mc_field): its dtype word, its shape, its elements as float64 (a complex output's
+    (re, im) parts interleaved), its TEXT values (a str output, a list of str, a decoded JSON value re-encoded), and the
+    Python object itself (an input of a later call, as the user passes it on)."""
+
+    __slots__ = ("obj", "dtype", "shape", "values", "texts", "json")
+
+    def __init__(self, obj):
+        self.obj, self.json, self.texts, self.values, self.shape, self.dtype = obj, None, None, [], (), "NONE"
+        if obj is None:
+            return
+        if isinstance(obj, (bytes, bytearray)):
+            obj = obj.decode("utf-8")
+        if isinstance(obj, str):
+            self.dtype, self.texts, self.shape = "TEXT", [obj], (1,)
+            return
+        a = None
+        if not isinstance(obj, dict):
+            try:
+                a = np.asarray(obj)
+            except ValueError:  # a ragged nesting: a decoded JSON value
+                a = None
+        if a is None or (a.dtype.kind == "O" and any(isinstance(v, (dict, list, tuple)) for v in a.ravel().tolist())):
+            # a TEXT output of form json, decoded by the adapter: its text re-encoded with Python's default separators
+            # (", " and ": "), so a `contains` phrase written as "key": value matches; an exact `text` compares the
+            # decoded values (`_expect_text`)
+            text = json.dumps(obj, default=lambda o: o.tolist() if hasattr(o, "tolist") else str(o))
+            self.dtype, self.json, self.texts, self.shape = "TEXT", obj, [text], (1,)
+            return
+        self.shape = tuple(a.shape)
+        if a.dtype.kind in "USO":
+            self.dtype, self.texts = "TEXT", [str(v) for v in a.ravel().tolist()]
+            return
+        self.dtype = _DTYPE_WORDS.get(a.dtype.name, a.dtype.name)
+        if np.iscomplexobj(a):
+            a = np.stack([a.real, a.imag], axis=-1)
+        self.values = np.ravel(a.astype(np.float64)).tolist()
+
+    @property
+    def joined(self):
+        """mc_joined_text: every TEXT value, NULs read as newlines (contains / not_contains search them all)."""
+        return None if self.texts is None else "\n".join(self.texts)
+
+
+def _close(got, want, tol, rtol, absolute):
+    """mc_close: NaN matches NaN; tolerance and rtol both 0: the same float64 bits; inf exactly; else
+    |got - want| <= tol + rtol * |want| (`absolute`: on |got| and |want|, an eigenvector's sign)."""
+    if absolute:
+        got, want = abs(got), abs(want)
+    if math.isnan(want):
+        return math.isnan(got)
+    if tol == 0.0 and rtol == 0.0:
+        return struct.pack("<d", got) == struct.pack("<d", want)
+    if math.isinf(want):
+        return got == want
+    return abs(got - want) <= tol + rtol * abs(want)
+
+
+class _MemberCase:
+    """One M record replayed (mc_case): its named results ($k -> a state, the outputs of a call, a save's bytes), the
+    failures and the skipped words, each naming the case, the call and its op."""
+
+    def __init__(self, record):
+        self.r = record
+        self.label = "%s.%s" % (record.get("lane") or "?", record.get("name") or "?")
+        self.states, self.outputs, self.blobs = {}, {}, {}
+        self.failures, self.skipped = [], []
+        self.call, self.op = -1, "make"
+
+    def where(self):
+        return ("member case %s (the make)" % self.label if self.call < 0 else
+                "member case %s call %d (%s)" % (self.label, self.call, self.op))
+
+    def fail(self, words):
+        self.failures.append("%s: %s" % (self.where(), words))
+
+    def skip(self, words):
+        self.skipped.append("%s: SKIPPED %s" % (self.where(), words))
+
+    # ---- inputs
+
+    def construct_values(self, items):
+        """cr_construct_values: the E records' {param, kind, value, cols} as the constructor's keywords."""
+        out = {}
+        for c in items:
+            kind = c["kind"]
+            if kind == "array":
+                v = np.asarray([[_number(x) for x in row] for row in c["value"]], dtype=np.float64)
+            elif kind == "str":
+                v = _case_text(c["value"])
+            else:
+                try:
+                    v = _stated(kind, c.get("value"))
+                except (ValueError, KeyError) as why:
+                    raise _Broken("construct value %s: %s" % (c["param"], why))
+            out[c["param"]] = v
+        return out
+
+    def values(self, items):
+        """mc_values: a call's values as Python keywords (kind int / float / bool / str / None / numbers / integers /
+        texts; "estimator": the state named by its ref, the Python estimator itself)."""
+        out = {}
+        for v in items:
+            kind = v["kind"]
+            if kind == "estimator":
+                state = self.states.get(v.get("ref"))
+                if state is None:
+                    raise _Broken("value %s: %s is no state of this case" % (v["key"], v.get("ref")))
+                out[v["key"]] = state
+            elif kind == "int":
+                out[v["key"]] = int(v["integer"])
+            elif kind == "float":
+                out[v["key"]] = float(v["number"])
+            elif kind == "bool":
+                out[v["key"]] = bool(v["integer"] or v["number"])
+            elif kind == "str":
+                out[v["key"]] = _case_text(v["text"])
+            elif kind == "None":
+                out[v["key"]] = None
+            elif kind == "numbers":
+                out[v["key"]] = tuple(_number(x) for x in v["tuple"])
+            elif kind == "integers":
+                out[v["key"]] = np.asarray(v["integers"], dtype=np.int64)
+            elif kind == "texts":
+                out[v["key"]] = [_case_text(t) for t in v["texts"]]
+            else:
+                raise _Broken("a value of kind %r this runner does not know" % kind)
+        return out
+
+    def array(self, a):
+        """mc_arrays: one input array as the user passes it: numpy of its dtype in its shape (rank-1 X as n x 1, as
+        the C passes it; rank 3 as given); TEXT a numpy str array; C64 / C128 from (re, im) parts; BF16 from its bits;
+        a ref "$k.field" the earlier output itself."""
+        if a.get("ref"):
+            return self.read_ref(a["ref"]).obj
+        dtype, shape, data = a["dtype"], tuple(a["shape"]), a["data"]
+        if dtype == "TEXT":
+            return np.asarray([_case_text(s) for s in data])
+        if dtype in _COMPLEX:
+            part, whole = _COMPLEX[dtype]
+            arr = np.asarray([_number(x) for x in data], dtype=part).view(whole)
+        elif dtype == "BF16":
+            if _ml_dtypes is None:
+                raise _Skipped("array %s is BF16 and ml_dtypes (numpy's bfloat16) is not installed" % a["key"])
+            arr = np.asarray(data, dtype=np.uint16).view(_ml_dtypes.bfloat16)
+        elif dtype in _ARRAY_DTYPES:
+            np_dtype = _ARRAY_DTYPES[dtype]
+            arr = np.asarray([x if isinstance(x, int) else _number(x) for x in data], dtype=np_dtype)
+        else:
+            raise _Broken("array %s: a dtype %r this runner does not know" % (a["key"], dtype))
+        arr = arr.reshape(shape)
+        if a.get("to") == "x" and arr.ndim == 1:
+            arr = arr.reshape(-1, 1)  # mc_method: X of rank 1 is n x 1
+        return arr
+
+    # ---- outputs
+
+    def read(self, fields, name):
+        """mc_read: output `name` of a call's fields ("" its one output; "value" the field so named, else the call's
+        scalar)."""
+        if not name:
+            data = {k: v for k, v in fields.items() if k not in getattr(fields, "tensors", ())}
+            if len(data) != 1:
+                raise _Broken("the call answers %d outputs (%s): the expectation names one (of)"
+                              % (len(data), ", ".join(sorted(data)) or "none"))
+            return _Field(next(iter(data.values())))
+        if name in fields:
+            return _Field(fields[name])
+        if list(fields) == [""] and name != "value":
+            # a method whose slot names no output (its Python answer is the one value): the one output by any name
+            return _Field(fields[""])
+        if name == "value" and len(fields) == 1:
+            only = next(iter(fields.values()))
+            if np.ndim(only) == 0 and not isinstance(only, (str, bytes, dict)):
+                return _Field(only)
+        raise _Broken("no output %s (the call answers %s)" % (name, ", ".join(sorted(fields)) or "nothing"))
+
+    def read_ref(self, ref):
+        """mc_read_ref: "$k" or "$k.field" of an earlier call."""
+        head, _dot, field = ref.partition(".")
+        if head not in self.outputs:
+            raise _Broken("%s: no earlier result %s (refused, or never made)" % (ref, head))
+        return self.read(self.outputs[head], field)
+
+    # ---- the refusal and the expectations
+
+    def refusal_here(self, refusals):
+        """mc_refusal_here: the first refusal whose column matches this library's, or None."""
+        for r in refusals or ():
+            if _member_column_matches(r.get("column")):
+                return r
+        return None
+
+    def check_refusal(self, error, r):
+        """mc_check_refusal: the call raised and its text matches (text exact / prefix / contains / not_contains /
+        any)."""
+        match, want = r.get("match"), r.get("text") or ""
+        if error is None:
+            self.fail('was not refused (expected %s "%s")' % (match, want))
+            return
+        got = rt.core_text(error)
+        good = {"text": lambda: got == want, "prefix": lambda: got.startswith(want),
+                "contains": lambda: want in got, "not_contains": lambda: bool(got) and want not in got,
+                "any": lambda: bool(got)}.get(match, lambda: False)()
+        if not good:
+            self.fail("refused with\n  got:  %s\n  want (%s): %s" % (got, match, want))
+
+    def expect(self, fields, x):
+        """mc_expect: one expectation of the call's output, on its column only."""
+        if not _member_column_matches(x.get("column")):
+            return
+        of = x.get("of") or ""
+        what = of or "its output"
+        tol, rtol, absolute = float(x.get("tolerance") or 0.0), float(x.get("rtol") or 0.0), bool(x.get("abs"))
+        try:
+            f = self.read(fields, of)
+        except _Broken as why:
+            self.fail(str(why))
+            return
+        if "dtype" in x and f.dtype != x["dtype"]:
+            self.fail("%s: dtype %s, expected %s" % (what, f.dtype, x["dtype"]))
+        if "shape" in x and tuple(f.shape) != tuple(x["shape"]):
+            self.fail("%s: shape %s differs from the expected shape %s" % (what, tuple(f.shape), tuple(x["shape"])))
+        if "text" in x and not _expect_text(f, x["text"]):
+            self.fail("%s: text\n  got:  %s\n  want: %s" % (what, f.texts[0] if f.texts else "(no text)", x["text"]))
+        for key, negated in (("contains", False), ("not_contains", True)):
+            for phrase in x.get(key) or ():
+                text = f.joined
+                has = text is not None and phrase in text
+                if has == negated:
+                    self.fail('%s: the text %s "%s": %.600s' % (what, "holds" if negated else "lacks", phrase,
+                                                                text if text is not None else "(no text)"))
+        if "values" in x:
+            want = [_number(v) for v in x["values"]]
+            if len(f.values) != len(want):
+                self.fail("%s: %d elements, expected %d" % (what, len(f.values), len(want)))
+            for i, (g, w) in enumerate(zip(f.values, want)):
+                if not _close(g, w, tol, rtol, absolute):
+                    self.fail("%s[%d] = %.17g, expected %.17g (tolerance %g, rtol %g%s)"
+                              % (what, i, g, w, tol, rtol, ", sign-free" if absolute else ""))
+        for key, differ in (("same_as", False), ("differs_from", True)):
+            if key not in x:
+                continue
+            try:
+                g = self.read_ref(x[key])
+            except _Broken as why:
+                self.fail(str(why))
+                continue
+            same = len(g.values) == len(f.values) and (f.texts is None) == (g.texts is None)
+            if same and f.texts is not None:
+                same = f.texts == g.texts
+            elif same:
+                same = all(_close(a, b, 0.0 if differ else tol, 0.0 if differ else rtol, absolute)
+                           for a, b in zip(f.values, g.values))
+            if same == differ:
+                self.fail("%s %s %s" % (what, "is the same as" if differ else "differs from", x[key]))
+        if x.get("finite"):
+            for i, v in enumerate(f.values):
+                if not math.isfinite(v):
+                    self.fail("%s[%d] = %g is not finite" % (what, i, v))
+                    break
+        if "range" in x:
+            lo, hi = _number(x["range"][0]), _number(x["range"][1])
+            for i, v in enumerate(f.values):
+                if not (lo <= v <= hi):
+                    self.fail("%s[%d] = %.17g is outside [%g, %g]" % (what, i, v, lo, hi))
+                    break
+        if "rows_sum" in x:
+            want = _number(x["rows_sum"])
+            rows = f.shape[0] if len(f.shape) == 2 else 1
+            cols = len(f.values) // rows if rows > 0 and f.values else 0
+            for i in range(rows):
+                total = 0.0
+                for j in range(cols):  # (the C's left-to-right sum)
+                    total += f.values[i * cols + j]
+                if not abs(total - want) <= tol + rtol * abs(want):
+                    self.fail("%s row %d sums to %.17g, expected %g (tolerance %g, rtol %g)"
+                              % (what, i, total, want, tol, rtol))
+        if "monotone" in x:
+            up = x["monotone"] == "up"
+            for i in range(1, len(f.values)):
+                if (f.values[i] < f.values[i - 1]) if up else (f.values[i] > f.values[i - 1]):
+                    self.fail("%s is not monotone %s at %d" % (what, x["monotone"], i))
+                    break
+        if "in_set" in x:
+            choices = [_number(v) for v in x["in_set"]]
+            for i, v in enumerate(f.values):
+                if not any(_close(v, w, tol, rtol, absolute) for w in choices):
+                    self.fail("%s[%d] = %.17g is in none of the expected values" % (what, i, v))
+                    break
+
+    # ---- the calls
+
+    def make(self, cls_name, construct):
+        """mc_make: the estimator made by name, as the user makes it (its generated class), or through the core by
+        name when Python offers no class of that name (its refusal is then the core's)."""
+        params = self.construct_values(construct)
+        cls = getattr(gen, cls_name, None) if cls_name else None
+        if isinstance(cls, type) and issubclass(cls, rt._Estimator):
+            return cls(**params)
+        if params:
+            raise _Skipped("%s has no Python class and the case gives construct values (made by name only bare)"
+                           % cls_name)
+        _construct_by_name(cls_name)  # refuses in the core's words (a served name always has its class)
+        raise _Broken("%s is made by the core but has no Python class" % cls_name)
+
+    def method(self, obj, call):
+        """mc_method: the public method called with the call's arrays and values as keywords; the answer read by the
+        method's output names."""
+        if call.get("classes") not in (0, -1, None):
+            raise _Skipped("the fit's classes word %d (the C count of class codes): Python passes labels, which the "
+                           "core encodes (MOJOLEARN_CLASSES_LABELS, Python's only form)" % call["classes"])
+        kwargs = self.values(call.get("values") or ())
+        for a in call.get("arrays") or ():
+            kwargs[a["key"]] = self.array(a)
+        bound = getattr(obj, call["name"])  # an unknown method: Python's AttributeError, the call's refusal
+        return _answer_fields(obj, call["name"], bound(**kwargs))
+
+    def run_call(self, k, call):
+        """mc_call: one call, then the refusal that applies here or else every expectation that applies."""
+        self.call, self.op = k, call.get("op") or "?"
+        op, as_name = call.get("op"), call.get("as") or None
+        obj = None
+        if op not in ("make", "load"):
+            obj = self.states.get(call.get("on") or "$self")
+            if obj is None:
+                self.fail("on %s: no such state (refused, or never made)" % (call.get("on") or "$self"))
+                return
+        refusal = self.refusal_here(call.get("refusal"))
+        error, fields, state, blob = None, None, None, None
+        try:
+            if op == "method":
+                fields = self.method(obj, call)
+            elif op == "attribute":
+                fields = {call["name"]: getattr(obj, call["name"])}
+            elif op == "digest":
+                fields = {"digest": obj.fitted_digest()}
+            elif op == "save":
+                blob = obj.save_bytes()
+                fields = {"format": _model_format(blob), "length": len(blob)}
+            elif op == "load":
+                data = self.blobs.get(call.get("on"))
+                if data is None:
+                    raise _Broken("load %s: no saved bytes (the save refused, or never made)" % call.get("on"))
+                state = ml.load_model(data)
+            elif op == "make":
+                state = self.make(call.get("name"), call.get("construct") or ())
+            elif op == "clone":
+                state = obj.__sklearn_clone__()
+            elif op == "set_params":
+                obj.set_params(**self.values(call.get("values") or ()))
+            else:
+                raise _Broken("an op %r this runner does not know" % op)
+        except (_Broken, _Skipped):
+            raise
+        except Exception as e:  # the library's refusal (the core's words, or Python's for an unknown name)
+            error = e
+        if refusal is not None:
+            self.check_refusal(error, refusal)
+            return
+        if error is not None:
+            self.fail("%s refused: %s" % (call.get("name") or op, rt.core_text(error)))
+            return
+        for x in call.get("expect") or ():
+            self.expect(fields or {}, x)
+        if as_name is None:
+            return
+        if state is not None:
+            self.states[as_name] = state
+        elif fields is not None:
+            self.outputs[as_name] = fields
+            if blob is not None:
+                self.blobs[as_name] = blob
+
+    def run(self):
+        """mc_run_case: the files, the make of $self (its refusal checked there), then every call in order. Returns
+        False when the case is of another column."""
+        r = self.r
+        if not _member_column_matches(r.get("column")):
+            return False
+        os.makedirs(CASE_DIR, exist_ok=True)
+        for f in r.get("files") or ():  # mc_files
+            with open(os.path.join(CASE_DIR, f["name"]), "w", encoding="utf-8", newline="") as fp:
+                fp.write(f["text"])
+        if r.get("estimator") is not None:
+            refusal = self.refusal_here(r.get("refusal"))
+            error = None
+            try:
+                self.states["$self"] = self.make(r["estimator"], r.get("construct") or ())
+            except (_Broken, _Skipped):
+                raise
+            except Exception as e:
+                error = e
+            if refusal is not None:
+                self.check_refusal(error, refusal)
+                return True
+            if error is not None:
+                self.fail("%s refused: %s" % (r["estimator"], rt.core_text(error)))
+                return True
+        for k, call in enumerate(r.get("calls") or ()):
+            try:
+                self.run_call(k, call)
+            except _Skipped as why:
+                self.skip(str(why))
+            except _Broken as why:
+                self.fail(str(why))
+        return True
+
+
+class _Fields(dict):
+    """A call's outputs by name; `tensors` the names of its tensor-id outputs (no data: `of: ""` reads the one data
+    output, as the C RESULT of a call without a session holds no tensor field)."""
+
+    tensors = ()
+
+
+def _slot_of_method(cls_name, method):
+    """The generated method slot of `cls_name.method` (its output names), or None."""
+    slot = getattr(gen, "_M_%s_%s" % (cls_name, method), None)
+    if slot is not None:
+        return slot
+    key, name = cls_name.encode("utf-8"), method.encode("utf-8")
+    for s in gen._METHODS:  # driver-loop: over the generated method slots (a name the attribute form misses)
+        if s.estimator == key and s.name == name:
+            return s
+    return None
+
+
+def _answer_fields(obj, method, returned):
+    """A method's Python answer as {output name: value} (mc_read's RESULT fields): the estimator itself (a fit) or
+    None answers nothing; a named tuple or a tuple of the method's outputs by name; a result object by its
+    attributes; a dict of output names as it is; one value under the method's one output name (else "")."""
+    if returned is None or returned is obj:
+        return _Fields()
+    slot = _slot_of_method(getattr(obj, "_NAME", type(obj).__name__), method)
+    names, tensors = (), ()
+    if slot is not None and slot.out_specs:
+        specs = [s for s in slot.out_specs if s[1] not in ("self", "none")]
+        names = tuple(s[0] for s in specs)
+        tensors = tuple(s[0] for s in specs if s[1] in ("tensor", "tensors"))
+    elif slot is not None:
+        names = tuple(slot.outputs)
+    if isinstance(returned, tuple) and hasattr(returned, "_fields"):
+        fields = _Fields(zip(names if len(names) == len(returned) else returned._fields, returned))
+    elif isinstance(returned, rt._ResultObject):
+        fields = _Fields((n, getattr(returned, n)) for n in type(returned).__slots__)
+    elif isinstance(returned, tuple) and len(names) == len(returned) and len(names) > 1:
+        fields = _Fields(zip(names, returned))
+    elif isinstance(returned, dict) and names and set(returned) <= set(names):
+        fields = _Fields(returned)
+    else:
+        fields = _Fields({(names[0] if len(names) == 1 else ""): returned})
+    fields.tensors = tensors
+    return fields
+
+
+def _model_format(blob):
+    """mojolearn_model_format over a save's bytes, through the adapter's binding of it (the Python package offers no
+    public reader of a model file's format tag: PRODUCT GAP, lane mrun-py RESULT)."""
+    length = rt.c_int64(0)
+    data = bytes(blob)
+    src = rt.ctypes.create_string_buffer(data, max(len(data), 1))
+    rc = rt._model_format(rt.ctypes.addressof(src), len(data), None, 0, rt.byref(length))
+    if rc:
+        rt._raise("model_format", rc)
+    buf = rt.ctypes.create_string_buffer(max(length.value, 1) + 1)
+    rc = rt._model_format(rt.ctypes.addressof(src), len(data), rt.ctypes.addressof(buf), length.value + 1,
+                          rt.byref(length))
+    if rc:
+        rt._raise("model_format", rc)
+    return buf.raw[:length.value].decode("utf-8").rstrip("\0")
+
+
+def _expect_text(f, want):
+    """The `text` word (mc_expect): a TEXT output's first value is exactly `want`; a JSON output the adapter decoded
+    equals `want` decoded (the same value; Python holds no bytes of it)."""
+    if f.json is not None:
+        try:
+            return f.json == json.loads(want)
+        except ValueError:
+            return False
+    return bool(f.texts) and f.texts[0] == want
+
+
+MEMBER_CASES = list(C.MEMBER_CASES)
+MEMBER_IDS = ["%s.%s" % (m.get("lane"), m.get("name")) for m in MEMBER_CASES]
+
+
+@pytest.mark.parametrize("record", MEMBER_CASES, ids=MEMBER_IDS)
+def test_member_case(record):
+    """One M record (member_cases_case / mc_run_case): replayed through the public Python classes; every failure
+    named (lane.name, call index, op); a word Python cannot run SKIPPED by name; a case of another column skipped."""
+    case = _MemberCase(record)
+    try:
+        ran = case.run()
+    except _Skipped as why:
+        pytest.skip("member case %s: SKIPPED %s" % (case.label, why))
+    except _Broken as why:
+        case.fail(str(why))
+        ran = True
+    if case.failures:
+        pytest.fail("\n".join(case.failures + case.skipped), pytrace=False)
+    if not ran:
+        pytest.skip("member case %s is of the column %s (this library: %s %s)"
+                    % (case.label, record.get("column"), COLUMN["device"], COLUMN["numeric_mode"]))
+    if case.skipped:
+        pytest.skip("\n".join(case.skipped))
