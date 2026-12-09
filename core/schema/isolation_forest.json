@@ -362,6 +362,11 @@
         }
       ],
       "attributes": [
+        {"name": "_offsets", "block": "FAMILY", "shape": "[t]", "dtype": "I32", "note": "lane rt4r2-trees: the compact forest's array 0 (isolation_forest/isolation_forest_member.mojo `_export` / `_view`: read out of the image once per fit into the slot, `_read_out`, then views, no copy), the saved form's `offsets`; a fitted attribute so the core's digest (core/member_digest.mojo) hashes the trees (it hashed offset_, max_samples_ and n_features_in_ only)", "doc": "Each tree's first node (trees + 1 values, int32)."},
+        {"name": "_feature", "block": "FAMILY+1", "shape": "[m]", "dtype": "I32", "note": "lane rt4r2-trees: array 1, as _offsets", "doc": "Each node's split feature (int32; negative marks a leaf)."},
+        {"name": "_threshold", "block": "FAMILY+2", "shape": "[m]", "dtype": "F32", "note": "lane rt4r2-trees: array 2, as _offsets (a leaf's word is its path length: isolation_forest/isolation_forest_member.mojo block note)", "doc": "Each node's split threshold, or a leaf's path length (float32)."},
+        {"name": "_left", "block": "FAMILY+3", "shape": "[m]", "dtype": "I32", "note": "lane rt4r2-trees: array 3, as _offsets", "doc": "Each node's left child (int32, tree-local)."},
+        {"name": "_right", "block": "FAMILY+4", "shape": "[m]", "dtype": "I32", "note": "lane rt4r2-trees: array 4, as _offsets", "doc": "Each node's right child (int32, tree-local)."},
         {
           "name": "offset_",
           "block": "SCALARS",

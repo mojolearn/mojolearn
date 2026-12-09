@@ -131,6 +131,11 @@ comptime PAR_BLOCK_CANDIDATES = MEMBER_BLOCK_FAMILY + 6
 #: int64)
 comptime PAR_BLOCK_IVF_WORDS = MEMBER_BLOCK_FAMILY + 7
 comptime PAR_BLOCK_DEVICES = MEMBER_BLOCK_FAMILY + 8
+#: lane rt4r2-trees: ParallelForestPredictor's copied forest, its five model arrays (`_offsets`, `_colid`, `_quesval`,
+#: `_left_child`, `_leaves`: core/schema/parallel.json), PAR_BLOCK_FOREST + k the copy's own export of
+#: MEMBER_BLOCK_FAMILY + k (core/forest_member_run.mojo `_export`: a view of the copy's words, no copy), by name only,
+#: so the core's digest (core/member_digest.mojo) hashes the trees the holder predicts with. One export per read.
+comptime PAR_BLOCK_FOREST = MEMBER_BLOCK_FAMILY + 9
 
 #: ParallelQueries.query (core/schema/parallel.json: op PREDICT, query PAR_QUERY_QUERY); its option words: [0] the
 #: method code (0 the estimator's first method, 1 kneighbors, 2 radius_neighbors, 3 predict, 4 predict_proba,
@@ -1308,6 +1313,17 @@ def _export(holder: _HolderPtr, call: _CallPtr) raises:
     if block == PAR_BLOCK_DEVICES:
         # the device indices (Int words: int64 on every 64-bit target), a view of the holder's own list
         call[].dst = MemberMatrix(Int(holder[].devices.unsafe_ptr()), 1, len(holder[].devices), MEMBER_I64)
+        return
+    if block >= PAR_BLOCK_FOREST and block <= PAR_BLOCK_FOREST + 4:
+        # lane rt4r2-trees: the copied forest's model array, the copy's own view (modelled on `_export_named`)
+        if holder[].kind != PAR_KIND_FOREST_PREDICTOR or holder[].snapshot == 0:
+            raise Error("AttributeError: '" + _kind_name(holder[].kind) + "' object holds no forest")
+        var kept = _NamedPtr(unsafe_from_address=holder[].snapshot)
+        var ask = MemberCall(kept[].plan.route, kept[].state)
+        ask.block = MEMBER_BLOCK_FAMILY + (block - PAR_BLOCK_FOREST)
+        ask.flags = 0
+        _ = member_call(kept[].plan.member, MEMBER_OP_EXPORT, ask)
+        call[].dst = ask.dst
         return
     raise Error("ValueError: mojolearn core: " + _kind_name(holder[].kind) + " has no block " + String(block))
 

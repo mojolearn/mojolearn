@@ -485,6 +485,11 @@
         {"name": "get_n_leaves", "op": "PREDICT", "query": 80, "inputs": [], "output": "I64", "note": "lane M-TREES: no X; FM_QUERY_N_LEAVES (MEMBER_BLOCK_FAMILY + 16): the fitted tree's leaf count into the call's value"}
       ],
       "attributes": [
+        {"name": "_offsets", "block": "FAMILY", "shape": "[t]", "dtype": "I32", "note": "lane rt4r2-trees: the forest member's model array 0 (core/forest_member_run.mojo `_export`, a view of the slot's words, no copy; a splitter='random' tree's one-tree ExtraTrees state exports the same five), the save's `offsets` and origin/main's `_offsets`; a fitted attribute so the core's digest (core/member_digest.mojo) hashes the tree, as origin/main's digest_ hashed the five arrays (python/mojolearn/_digest_fields.py `forest_steps`)", "doc": "The tree's first node and its end (2 values, int32)."},
+        {"name": "_colid", "block": "FAMILY+1", "shape": "[m]", "dtype": "I32", "note": "lane rt4r2-trees: model array 1, as _offsets", "doc": "Each node's split feature (int32)."},
+        {"name": "_quesval", "block": "FAMILY+2", "shape": "[m]", "dtype": "F32", "note": "lane rt4r2-trees: model array 2, as _offsets", "doc": "Each node's split threshold (float32)."},
+        {"name": "_left_child", "block": "FAMILY+3", "shape": "[m]", "dtype": "I32", "note": "lane rt4r2-trees: model array 3, as _offsets", "doc": "Each node's left child (int32; a leaf has none)."},
+        {"name": "_leaves", "block": "FAMILY+4", "shape": "[m,o]", "dtype": "F32", "note": "lane rt4r2-trees: model array 4, as _offsets", "doc": "Each node's leaf values, nodes x outputs (float32)."},
         {
           "name": "n_features_in_",
           "shape_query": "features",
@@ -967,6 +972,11 @@
         {"name": "get_n_leaves", "op": "PREDICT", "query": 80, "inputs": [], "output": "I64", "note": "lane M-TREES: no X; FM_QUERY_N_LEAVES (MEMBER_BLOCK_FAMILY + 16): the fitted tree's leaf count into the call's value"}
       ],
       "attributes": [
+        {"name": "_offsets", "block": "FAMILY", "shape": "[t]", "dtype": "I32", "note": "lane rt4r2-trees: the forest member's model array 0 (core/forest_member_run.mojo `_export`, a view of the slot's words, no copy; a splitter='random' tree's one-tree ExtraTrees state exports the same five), the save's `offsets` and origin/main's `_offsets`; a fitted attribute so the core's digest (core/member_digest.mojo) hashes the tree, as origin/main's digest_ hashed the five arrays (python/mojolearn/_digest_fields.py `forest_steps`)", "doc": "The tree's first node and its end (2 values, int32)."},
+        {"name": "_colid", "block": "FAMILY+1", "shape": "[m]", "dtype": "I32", "note": "lane rt4r2-trees: model array 1, as _offsets", "doc": "Each node's split feature (int32)."},
+        {"name": "_quesval", "block": "FAMILY+2", "shape": "[m]", "dtype": "F32", "note": "lane rt4r2-trees: model array 2, as _offsets", "doc": "Each node's split threshold (float32)."},
+        {"name": "_left_child", "block": "FAMILY+3", "shape": "[m]", "dtype": "I32", "note": "lane rt4r2-trees: model array 3, as _offsets", "doc": "Each node's left child (int32; a leaf has none)."},
+        {"name": "_leaves", "block": "FAMILY+4", "shape": "[m,o]", "dtype": "F32", "note": "lane rt4r2-trees: model array 4, as _offsets", "doc": "Each node's leaf values, nodes x outputs (float32)."},
         {
           "name": "n_features_in_",
           "shape_query": "features",

@@ -28,6 +28,11 @@
       "attributes": [
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during fit."},
         {"name": "n_estimators_", "block": "FAMILY+4", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of trees."},
+        {"name": "_offsets", "block": "FAMILY+9", "shape": "[t]", "dtype": "I32", "note": "lane rt4r2-trees: core/parallel_member.mojo PAR_BLOCK_FOREST, the copied forest's model array 0 (the copy's own view, no copy); with _colid, _quesval, _left_child and _leaves fitted attributes so the core's digest (core/member_digest.mojo) hashes the trees the holder predicts with", "doc": "Each tree's first node (trees + 1 values, int32)."},
+        {"name": "_colid", "block": "FAMILY+10", "shape": "[m]", "dtype": "I32", "note": "lane rt4r2-trees: PAR_BLOCK_FOREST + 1, as _offsets", "doc": "Each node's split feature (int32)."},
+        {"name": "_quesval", "block": "FAMILY+11", "shape": "[m]", "dtype": "F32", "note": "lane rt4r2-trees: PAR_BLOCK_FOREST + 2, as _offsets", "doc": "Each node's split threshold (float32)."},
+        {"name": "_left_child", "block": "FAMILY+12", "shape": "[m]", "dtype": "I32", "note": "lane rt4r2-trees: PAR_BLOCK_FOREST + 3, as _offsets", "doc": "Each node's left child (int32; a leaf has none)."},
+        {"name": "_leaves", "block": "FAMILY+13", "shape": "[m,o]", "dtype": "F32", "note": "lane rt4r2-trees: PAR_BLOCK_FOREST + 4, as _offsets", "doc": "Each node's leaf values, nodes x outputs (float32)."},
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "Class labels (classifiers only)."}
       ]
     },

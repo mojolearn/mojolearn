@@ -309,6 +309,13 @@
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in `fit`."},
         {"name": "n_trees_", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of trees."},
         {"name": "n_output_features_", "block": "FAMILY+19", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Width of the embedding: the total number of leaves."},
+        {"name": "_offsets", "block": "FAMILY", "shape": "[t]", "dtype": "I32", "note": "lane rt4r2-trees: the embedding forest's model array 0 (core/forest_member_run.mojo `_export`, a view of the slot's words, no copy); a fitted attribute so the core's digest (core/member_digest.mojo) hashes the trees (forest_ is a STATE attribute, which the digest does not walk)", "doc": "Each tree's first node (trees + 1 values, int32)."},
+        {"name": "_colid", "block": "FAMILY+1", "shape": "[m]", "dtype": "I32", "note": "lane rt4r2-trees: model array 1, as _offsets", "doc": "Each node's split feature (int32)."},
+        {"name": "_quesval", "block": "FAMILY+2", "shape": "[m]", "dtype": "F32", "note": "lane rt4r2-trees: model array 2, as _offsets", "doc": "Each node's split threshold (float32)."},
+        {"name": "_left_child", "block": "FAMILY+3", "shape": "[m]", "dtype": "I32", "note": "lane rt4r2-trees: model array 3, as _offsets", "doc": "Each node's left child (int32; a leaf has none)."},
+        {"name": "_leaves", "block": "FAMILY+4", "shape": "[m,o]", "dtype": "F32", "note": "lane rt4r2-trees: model array 4, as _offsets", "doc": "Each node's leaf values, nodes x outputs (float32)."},
+        {"name": "_node_col", "block": "FAMILY+17", "shape": "[m]", "dtype": "I32", "note": "lane rt4r2-trees: FM_BLOCK_RTE_NODE_COL, the leaf numbering (origin/main's digest_ hashed `_node_col` and `_tree_base`: python/mojolearn/_digest_rows_trees_expansion.py)", "doc": "Each node's output column in the embedding (int32)."},
+        {"name": "_tree_base", "block": "FAMILY+18", "shape": "[t]", "dtype": "I32", "note": "lane rt4r2-trees: FM_BLOCK_RTE_TREE_BASE, as _node_col", "doc": "Each tree's first node (int32: the first trees offsets)."},
         {"name": "forest_", "state": true, "block": "FAMILY+21", "state_family": "EXTRA_TREES", "state_fitted": 6, "note": "lane lack-a2, decision (d) with state_fitted: a fitted ExtraTreesRegressor state the caller owns (core/forest_member_run.mojo FM_BLOCK_RTE_FOREST: the saved form's spec words, then the scalars and the five model arrays); was c_pending", "shape": "scalar", "dtype": "I64", "doc": "The fitted forest."}
       ]
     },
