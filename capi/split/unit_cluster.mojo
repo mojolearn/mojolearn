@@ -19,6 +19,8 @@ from core.member_route_rows_fam2d import (
 from core.split_unit import SPLIT_OP_SEAM
 from core.archive_unit_cluster import archive_unit_cluster_answer
 from core.member_admit_cluster import member_admit_cluster_answer
+from core.split_unit import SPLIT_OP_VERIFY
+from core.verify_table_cluster import verify_cluster_answer
 from core.split_unit import SEAM_SCHEMA_HOOK
 from core.split_hooks_cluster import split_hooks_answer  # generated into the split stage by tools/ops/capi_split.py
 
@@ -38,6 +40,9 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    if operation == SPLIT_OP_VERIFY:
+        verify_cluster_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_cluster.mojo)
+        return
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_CLUSTER, aa, na)
         return
