@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE NN STACK UNIT'S SEAM WORDS (sub-lane split-stack-nn, round 3 untangle, 2026-12-08; seam ids 100-199): the
+numbers a family unit's call into the neural stack (autograd / training runtime and the sequence, mamba, transformer
+and x_cnn kernels it dispatches) carries through `core/split_unit.mojo` SPLIT_OP_SEAM to the stack unit
+(capi/split/unit_nnrt.mojo). Constants only, no import: the single forms (autograd/seam_nnrt_*.mojo), their split forms
+(capi/split/front/autograd/seam_nnrt_*.mojo) and the unit root import it; it is never overlaid.
+
+THE RULE (split-stack.md): a family's COARSE call into the stack (a route's entry, a whole fit, a whole inference, a
+batch source opened or moved once per fit) is one of these seams, resolved once per that coarse operation; a HOT inner
+call (per row, element, step, token, batch) is a LEAF the family links directly (a small module with no heavy import).
+"""
+
+# ---- the seams (ints[0] of SPLIT_OP_SEAM)
+
+#: A route's entry (a member's kernel table, a function table, a member entry): ints[1] one of the NNRT_ENTRY_* words
+#: below, addresses[0] an Int the unit sets to the entry's code address. Once per route (a state's construction) or per
+#: function plan (once per function per process); every later call goes through the plan's EntryRef as before.
+comptime SEAM_NNRT_ENTRY = 100
+#: SCVI.train (autograd/scvi_model.mojo `scvi_fit` on this library's column): once per fit.
+comptime SEAM_NNRT_SCVI_FIT = 101
+#: one SCVI inference method over every cell (autograd/scvi_model.mojo `scvi_infer`): once per inference call.
+comptime SEAM_NNRT_SCVI_INFER = 102
+#: a BatchSource state read by another family's fit (autograd/session_member.mojo `session_batch_source_*`): once
+#: per fit call each.
+comptime SEAM_NNRT_SOURCE_OPEN = 103
+comptime SEAM_NNRT_SOURCE_MOVED = 104
+comptime SEAM_NNRT_SOURCE_SPEC = 105
+comptime SEAM_NNRT_SOURCE_OPEN_AT = 106
+comptime SEAM_NNRT_SOURCE_POSITION_OUT = 107
+
+# ---- the entries (ints[1] of SEAM_NNRT_ENTRY): each the column's entry (host on the CPU library, device on a GPU one)
+
+#: sequence/model_host_dispatch.mojo / sequence/model_device_dispatch.mojo `model_native_v1`
+comptime NNRT_ENTRY_SEQ_MODEL = 0
+#: sequence/xseq_glue_host.mojo `x_sequence_glue_host_v1` / sequence/xseq_glue_device.mojo `x_sequence_glue_device_v1`
+comptime NNRT_ENTRY_XSEQ_GLUE = 1
+#: x_cnn/host/entry_runs_host.mojo `x_cnn_host_entry_v1` / x_cnn/entry_runs.mojo `x_cnn_entry_v1`
+comptime NNRT_ENTRY_XCNN = 2
+#: mamba/host/native_block_dispatch.mojo `mamba_host_state_v1` / mamba/native_state_dispatch.mojo `mamba_state_v1`
+comptime NNRT_ENTRY_MAMBA_STATE = 3
+#: training/byte_lm_host_session_entry.mojo `byte_lm_host_sessions_v1` / byte_lm_session_entry.mojo `byte_lm_sessions_v1`
+comptime NNRT_ENTRY_BYTE_LM_SESSIONS = 4
+#: training/byte_lm_host_trainer_dispatch.mojo `host_trainer_native_v1` / byte_lm_native_dispatch.mojo `byte_lm_native_v1`
+comptime NNRT_ENTRY_BYTE_LM_TRAINER = 5
+#: training/byte_lm_host_glue_entry.mojo `byte_lm_host_glue_v1` / training/byte_lm_glue_entry.mojo `byte_lm_glue_v1`
+comptime NNRT_ENTRY_BYTE_LM_GLUE = 6
+#: training/host/native_primitive_dispatch.mojo `host_primitive_v1` / training/native_primitive_dispatch.mojo
+#: `native_primitive_v1`
+comptime NNRT_ENTRY_TRAIN_PRIMITIVE = 7
+#: training/host/optimizer_native.mojo `optimizer_host_v1` / training/optimizer_native_gpu.mojo `optimizer_gpu_v1`
+comptime NNRT_ENTRY_OPTIMIZER = 8
+#: training/fn_entry_nn2b.mojo `nn2b_fn_entry_v1` (both columns)
+comptime NNRT_ENTRY_NN2B_FN = 9
+#: autograd/import_entry_nn2b2.mojo `nn2b2_import_entry_v1` (both columns)
+comptime NNRT_ENTRY_NN2B2_IMPORT = 10
+#: transformer/hf_catalog_verify.mojo `hf_catalog_verify_v1` (both columns)
+comptime NNRT_ENTRY_HF_CATALOG = 11
+#: autograd/session_member.mojo `session_member_v2` (NnSession's member entry: the program runtime's own face)
+comptime NNRT_ENTRY_SESSION_MEMBER = 12
+#: autograd/session_member.mojo `nn1_gradcheck_entry_v1`
+comptime NNRT_ENTRY_NN1_GRADCHECK = 13
+#: autograd/session_member.mojo `nn1_seal_entry_v1`
+comptime NNRT_ENTRY_NN1_SEAL = 14
+comptime NNRT_ENTRY_COUNT = 15

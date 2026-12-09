@@ -1,0 +1,153 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE NN STACK'S ROUTE ENTRIES (sub-lane split-stack-nn, round 3 untangle, 2026-12-08): the kernel tables, function
+tables and member entry of the neural stack that a family's route row puts into its plan (core/member_route_rows_*.mojo,
+core/function_rows_*.mojo, tsa/forecast_x_rows.mojo). In the single library each is the direct name, inlined
+(@always_inline: the same function pointer the row named before, no call added). A split build stages
+capi/split/front/autograd/seam_nnrt_entries.mojo over this file: the same names, each asking the stack unit
+(capi/split/unit_nnrt.mojo, SEAM_NNRT_ENTRY) for the entry's address, so a family unit compiles none of these tables.
+
+COST: once per route (a state's construction) or per function plan (once per function per process). Every later call
+of the member or function goes through the plan's EntryRef exactly as before: one indirect call, nothing added.
+Each getter picks the library's column at compile time (`comptime if MEMBER_ROUTE_COLUMN_HOST`), as the rows did.
+"""
+from core.native_descriptor_abi import NativeDescriptorCall
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from sequence.model_host_dispatch import model_native_v1 as _seq_model_host_v1
+from sequence.model_device_dispatch import model_native_v1 as _seq_model_device_v1
+from sequence.xseq_glue_host import x_sequence_glue_host_v1
+from sequence.xseq_glue_device import x_sequence_glue_device_v1
+from x_cnn.host.entry_runs_host import x_cnn_host_entry_v1
+from x_cnn.entry_runs import x_cnn_entry_v1
+from mamba.host.native_block_dispatch import mamba_host_state_v1
+from mamba.native_state_dispatch import mamba_state_v1
+from training.byte_lm_host_session_entry import byte_lm_host_sessions_v1
+from training.byte_lm_host_trainer_dispatch import host_trainer_native_v1
+from training.byte_lm_host_glue_entry import byte_lm_host_glue_v1
+from training.byte_lm_session_entry import byte_lm_sessions_v1
+from training.byte_lm_native_dispatch import byte_lm_native_v1
+from training.byte_lm_glue_entry import byte_lm_glue_v1
+from training.host.native_primitive_dispatch import host_primitive_v1
+from training.native_primitive_dispatch import native_primitive_v1
+from training.host.optimizer_native import optimizer_host_v1
+from training.optimizer_native_gpu import optimizer_gpu_v1
+from training.fn_entry_nn2b import nn2b_fn_entry_v1
+from autograd.import_entry_nn2b2 import nn2b2_import_entry_v1
+from transformer.hf_catalog_verify import hf_catalog_verify_v1
+from autograd.session_member import session_member_v2, nn1_gradcheck_entry_v1, nn1_seal_entry_v1
+
+
+@always_inline
+def nnrt_entry_seq_model() raises -> NativeDescriptorCall:
+    """The sequence model table of the column (`model_native_v1`)."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return _seq_model_host_v1
+    else:
+        return _seq_model_device_v1
+
+
+@always_inline
+def nnrt_entry_xseq_glue() raises -> NativeDescriptorCall:
+    """The x_sequence glue table of the column."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return x_sequence_glue_host_v1
+    else:
+        return x_sequence_glue_device_v1
+
+
+@always_inline
+def nnrt_entry_xcnn() raises -> NativeDescriptorCall:
+    """The x_cnn table of the column."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return x_cnn_host_entry_v1
+    else:
+        return x_cnn_entry_v1
+
+
+@always_inline
+def nnrt_entry_mamba_state() raises -> NativeDescriptorCall:
+    """The Mamba state table of the column."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return mamba_host_state_v1
+    else:
+        return mamba_state_v1
+
+
+@always_inline
+def nnrt_entry_byte_lm_sessions() raises -> NativeDescriptorCall:
+    """The byte-LM sessions table of the column."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return byte_lm_host_sessions_v1
+    else:
+        return byte_lm_sessions_v1
+
+
+@always_inline
+def nnrt_entry_byte_lm_trainer() raises -> NativeDescriptorCall:
+    """The byte-LM trainer table of the column."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return host_trainer_native_v1
+    else:
+        return byte_lm_native_v1
+
+
+@always_inline
+def nnrt_entry_byte_lm_glue() raises -> NativeDescriptorCall:
+    """The byte-LM glue table of the column."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return byte_lm_host_glue_v1
+    else:
+        return byte_lm_glue_v1
+
+
+@always_inline
+def nnrt_entry_train_primitive() raises -> NativeDescriptorCall:
+    """The neural primitive table of the column."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return host_primitive_v1
+    else:
+        return native_primitive_v1
+
+
+@always_inline
+def nnrt_entry_optimizer() raises -> NativeDescriptorCall:
+    """The optimizer native table of the column."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return optimizer_host_v1
+    else:
+        return optimizer_gpu_v1
+
+
+@always_inline
+def nnrt_entry_nn2b_fn() raises -> NativeDescriptorCall:
+    """The training functions' table (`mojolearn.training.functions.v1`; one entry for both columns)."""
+    return nn2b_fn_entry_v1
+
+
+@always_inline
+def nnrt_entry_nn2b2_import() raises -> NativeDescriptorCall:
+    """The import functions' table (`mojolearn.nn.import.v1`; one entry for both columns)."""
+    return nn2b2_import_entry_v1
+
+
+@always_inline
+def nnrt_entry_hf_catalog() raises -> NativeDescriptorCall:
+    """The model catalog verification table (`mojolearn.models.catalog.v1`; one entry for both columns)."""
+    return hf_catalog_verify_v1
+
+
+@always_inline
+def nnrt_entry_session_member() raises -> NativeDescriptorCall:
+    """NnSession's member entry (the program runtime's own face)."""
+    return session_member_v2
+
+
+@always_inline
+def nnrt_entry_nn1_gradcheck() raises -> NativeDescriptorCall:
+    """The `ops.gradcheck` function table."""
+    return nn1_gradcheck_entry_v1
+
+
+@always_inline
+def nnrt_entry_nn1_seal() raises -> NativeDescriptorCall:
+    """The `ops.BatchSource.seal` function table."""
+    return nn1_seal_entry_v1

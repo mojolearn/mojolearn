@@ -39,14 +39,12 @@ from autograd.session_member import (
     SESSION_KIND_GRAPH,
 )
 
-comptime NN2B2_IMPORT_ABI = "mojolearn.nn.import.v1"
-comptime NN2B2_IMPORT_OPERATION_COUNT = 2
-comptime NN2B2_IMPORT_ADDRESSES = 4
-comptime NN2B2_IMPORT_INTS = 4
-# the table's codes carry the table's stem (`NN2B2_IMPORT_OP_*`): the word counts above are not codes (hand-numbers,
-# 2026-12-08: the count 2 was right; the codes were named so a reader of the table found them)
-comptime NN2B2_IMPORT_OP_IMPORT = 0
-comptime NN2B2_IMPORT_OP_READ = 1
+# the table's words: moved unchanged to the leaf autograd/import_entry_nn2b2_words.mojo (sub-lane split-stack-nn: the
+# route row names them without compiling this importer)
+from autograd.import_entry_nn2b2_words import (
+    NN2B2_IMPORT_ABI, NN2B2_IMPORT_OPERATION_COUNT, NN2B2_IMPORT_ADDRESSES, NN2B2_IMPORT_INTS, NN2B2_IMPORT_OP_IMPORT,
+    NN2B2_IMPORT_OP_READ,
+)
 comptime _IP = MutPointer[Int, MutUntrackedOrigin]
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]

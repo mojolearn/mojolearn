@@ -60,12 +60,12 @@ from autograd.program_entries import program_execute_prepare, program_execute_ru
 from autograd.model_verify import verify_file_sha256
 from transformer.model_catalog_data import MODEL_CATALOG_JSON, MODEL_CATALOG_SCHEMA
 
-comptime HF_CATALOG_ABI = "mojolearn.models.catalog.v1"
-comptime HF_CATALOG_OPERATIONS = "0 verify_catalog_entry -;"
-comptime HF_CATALOG_OPERATION_COUNT = 1
-comptime HF_CATALOG_ADDRESSES = 4
-comptime HF_CATALOG_INTS = 4  # lane nn2b2: int 3 a GraphIR source's C handle
-comptime HF_CATALOG_FLOATS = 0
+# the table's words: moved unchanged to the leaf transformer/hf_catalog_words.mojo (sub-lane split-stack-nn: the route
+# row names them without compiling this verifier)
+from transformer.hf_catalog_words import (
+    HF_CATALOG_ABI, HF_CATALOG_OPERATIONS, HF_CATALOG_OPERATION_COUNT, HF_CATALOG_ADDRESSES, HF_CATALOG_INTS,
+    HF_CATALOG_FLOATS,
+)
 #: The ARRAY LIST's words per item (core/function_call.mojo's table, as training/fn_entry_nn2b.mojo reads it).
 comptime _LIST_WORDS = 4
 #: The member dtype codes the catalog takes (core/member_abi.mojo MEMBER_F32 / _I32 / _I64).

@@ -52,9 +52,9 @@ from sequence.forecast_x_member import forecast_x_member_v2, FX_KIND_HW
 from tsa.autoarima_rows import autoarima_plan
 from tsa.autoarima_member import AUTOARIMA_KIND
 from sequence.prophet_member_form import prophet_member_v2, FX_KIND_PROPHET
-# the x_sequence glue entries (Croston, GARCH, VAR, STL)
-from sequence.xseq_glue_host import x_sequence_glue_host_v1
-from sequence.xseq_glue_device import x_sequence_glue_device_v1
+# the x_sequence glue entries (Croston, GARCH, VAR, STL): the neural stack's table of the column, through its seam
+# (sub-lane split-stack-nn: autograd/seam_nnrt_entries.mojo; once per route, the same pointer in the single library)
+from autograd.seam_nnrt_entries import nnrt_entry_xseq_glue
 from core.xseq_entry_table import XS_OP_COUNT
 # the Holt-Winters operations entries (ExponentialSmoothing)
 from tsa.tsa_ops_host import tsa_hw_ops_host_v1
@@ -118,14 +118,14 @@ def forecast_x_route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int
             var ops = EntryRef(tsa_hw_ops_host_v1, entry_ref_word(m, v, TSA_OPERATION_COUNT))
             route = forecast_x_route_row(m, v, ops, _tsa_flags(ops))
         else:
-            route = forecast_x_route_row(m, v, EntryRef(x_sequence_glue_host_v1, entry_ref_word(m, v, XS_OP_COUNT)), 0)
+            route = forecast_x_route_row(m, v, EntryRef(nnrt_entry_xseq_glue(), entry_ref_word(m, v, XS_OP_COUNT)), 0)
     else:
         if kind == FX_KIND_HW:
             var ops = EntryRef(tsa_hw_ops_device_v1, entry_ref_word(m, v, TSA_OPERATION_COUNT))
             route = forecast_x_route_row(m, v, ops, _tsa_flags(ops))
         else:
             route = forecast_x_route_row(m, v,
-                EntryRef(x_sequence_glue_device_v1, entry_ref_word(m, v, XS_OP_COUNT)), 0)
+                EntryRef(nnrt_entry_xseq_glue(), entry_ref_word(m, v, XS_OP_COUNT)), 0)
     if kind == FX_KIND_PROPHET:
         # ProphetForecaster's own member (lane P3-N-PROPHET), over the glue entry its Python door names
         plan.member = MemberRef(EntryRef(prophet_member_v2, 0), 0)

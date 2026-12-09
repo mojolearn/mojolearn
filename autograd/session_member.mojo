@@ -151,8 +151,13 @@ from core.member_schema_types import (
     SCHEMA_VALUE_ESTIMATOR_LIST,
 )
 
-#: The family number (core/member_families.mojo MEMBER_FAMILY_NN_SESSION, written by the wiring lane; the same value).
-comptime SESSION_FAMILY = 62
+# the family number and the function tables' words: moved unchanged to the leaf autograd/session_words.mojo (sub-lane
+# split-stack-nn: a route row names them without compiling this runtime)
+from autograd.session_words import (
+    SESSION_FAMILY, NN1_GRADCHECK_ABI, NN1_GRADCHECK_OPERATION_COUNT, NN1_GRADCHECK_OP_GRADCHECK,
+    NN1_GRADCHECK_ADDRESSES, NN1_GRADCHECK_INTS, NN1_GRADCHECK_FLOATS, NN1_SEAL_ABI, NN1_SEAL_OPERATION_COUNT,
+    NN1_SEAL_OP_SEAL,
+)
 comptime SESSION_KIND_SESSION = 0
 # the BatchSource kind word is the leaf hook's (one constant; lane wire-core2)
 from autograd.batch_source_schema import SESSION_KIND_BATCH_SOURCE
@@ -2769,13 +2774,7 @@ def session_gradcheck[E: Exec & Movable & Deinitable, KIND: Int](
 
 # ---- the function entry of ops.gradcheck (core/schema/functions/nn_ops.json; core/function_rows_nn1.mojo)
 
-#: The entry table the function route row names (one operation).
-comptime NN1_GRADCHECK_ABI = "mojolearn.nn.gradcheck.v1"
-comptime NN1_GRADCHECK_OPERATION_COUNT = 1
-comptime NN1_GRADCHECK_OP_GRADCHECK = 0   # the one code (the word counts below are not codes)
-comptime NN1_GRADCHECK_ADDRESSES = 4
-comptime NN1_GRADCHECK_INTS = 8
-comptime NN1_GRADCHECK_FLOATS = 3
+# (its words NN1_GRADCHECK_*: autograd/session_words.mojo, imported at the top)
 
 
 def _gradcheck_report(result: GradcheckResult) raises -> String:
@@ -3036,9 +3035,7 @@ def session_member_graph_info(handle: Int) raises -> Tuple[Int, String]:
 
 # ---- the function entry of ops.BatchSource.seal (a classmethod: no state; core/schema/functions/nn_ops.json)
 
-comptime NN1_SEAL_ABI = "mojolearn.nn.batch_source_seal.v1"
-comptime NN1_SEAL_OPERATION_COUNT = 1
-comptime NN1_SEAL_OP_SEAL = 0   # the one code
+# (its words NN1_SEAL_*: autograd/session_words.mojo, imported at the top)
 
 
 def nn1_seal_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,
