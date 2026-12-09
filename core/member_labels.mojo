@@ -326,7 +326,17 @@ def member_labels_encode(y: MemberMatrix, est: String, mut codes: List[Int32], n
             + "core encodes (float32, float64, int32, int64 numbers or TEXT); hand the core class codes with their "
             + "class count")
     var n = _vector(y, est)
-    var address = _first(y)
+    codes = List[Int32](unsafe_uninit_length=n)  # the encoder writes every code: no fill pass
+    var labels = _encode_numeric(_first(y), n, code, numbers, est, Int(codes.unsafe_ptr()))
+    _ = len(codes)  # written through its address above
+    return labels^
+
+
+def _encode_numeric(address: Int, n: Int, code: Int, numbers: Int, est: String, codes_at: Int) raises -> MemberLabels:
+    """THE ONE BODY of a numeric encode (lane labels-2d: was inline in `member_labels_encode`, which and
+    `member_labels_encode_columns` call it): `n` contiguous labels of encoder dtype `code` at `address`, the float
+    target check (`numbers`, as `member_labels_encode`'s), then the encoder, one int32 code per label written at
+    `codes_at` (n words the caller owns). Once per fit and output."""
     if (code == 0 or code == 1) and numbers == MEMBER_LABELS_ANY_NUMBER:
         # a label transformer (MEMBER_LABELS_ANY): every number is a class, infinities included; NaN refused in the
         # Python door's ORDER RULE words (bindings/classical_labels_door.mojo:600; audit-p3-m-prep SN2)
@@ -342,9 +352,8 @@ def member_labels_encode(y: MemberMatrix, est: String, mut codes: List[Int32], n
             raise Error("ValueError: " + admitted_finite_wording(est, "y"))
         if refusal == LABELS_FLOAT_CONTINUOUS and numbers != MEMBER_LABELS_ANY_FINITE:
             raise Error(LABELS_CONTINUOUS_WORDS)
-    codes = List[Int32](unsafe_uninit_length=n)  # the encoder writes every code: no fill pass
-    var wide = List[UInt64](unsafe_uninit_length=n)  # it writes up to n classes (its unique fallback); k are read
-    var request = LabelsPrepareRequest(address, Int(wide.unsafe_ptr()), Int(codes.unsafe_ptr()), 0, code, n, 0, 0)
+    var wide = List[UInt64](unsafe_uninit_length=max(n, 1))  # up to n classes (its unique fallback); k are read
+    var request = LabelsPrepareRequest(address, Int(wide.unsafe_ptr()), codes_at, 0, code, n, 0, 0)
     var k = labels_prepare_targets[LabelsHostKernels](request)
     if k < 1:
         raise Error("RuntimeError: mojolearn core: the label encoder returned " + String(k) + " classes")
@@ -352,8 +361,100 @@ def member_labels_encode(y: MemberMatrix, est: String, mut codes: List[Int32], n
     for i in range(k):  # small-loop(the distinct classes, once per fit)
         classes.append(wide[i])
     _ = len(wide)  # written through its address above
-    _ = len(codes)
     return MemberLabels(MEMBER_F64 if code < 2 else MEMBER_I64, classes^)
+
+
+def _gather_column(src: Int, stride: Int, bytes: Int, rows: Int, dst: Int):
+    """One column of a row-major y (`rows` words of `bytes` 4 or 8, `stride` words apart from `src`) copied to the
+    contiguous `dst`, which the encoder reads (it takes contiguous labels). Words are moved as bits: no dtype
+    dispatch. Runs inside one output's task of `member_labels_encode_columns` (the outputs are the split)."""
+    if bytes == 8:
+        var s = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=src)
+        var d = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=dst)
+        for i in range(rows):  # native input marshaling: one output's labels
+            d[i] = s[i * stride]
+    else:
+        var s = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=src)
+        var d = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=dst)
+        for i in range(rows):  # native input marshaling: one output's labels
+            d[i] = s[i * stride]
+
+
+def member_labels_encode_columns(y: MemberMatrix, est: String, mut codes: List[Int32], mut classes: List[MemberLabels],
+                                 mut counts: List[Int], numbers: Int = 0) raises:
+    """A MULTI-OUTPUT classifier fit's labels (lane labels-2d; scikit-learn's k-NN classifiers take y of shape
+    (n_samples, n_outputs), each output its own classes): `y` rows x outputs numeric labels (float32, float64, int32 or
+    int64; row-major with its stride, or column-major: dtype | 256), each output encoded as `member_labels_encode`
+    encodes one column (the same checks and the same encoder, `_encode_numeric`), its classes appended to `classes`
+    and its class count to `counts` (`MemberCall.class_counts`), every code into `codes` (sized here) as ONE rows x
+    outputs int32 row-major table. One column (outputs < 2) is `member_labels_encode`'s whole (TEXT included; `counts`
+    left empty, as one output's `class_counts` is 0). TEXT labels are one column: several are refused in words.
+    Once per fit. THE SPLIT: the outputs are independent units, encoded across the host's cores (`host_parallelize`,
+    the grain from rows x outputs); the encoder is serial within one output (its sort and ranks). A column-major
+    column is read IN PLACE (the encoder's contiguous input); a row-major one is gathered once inside its own task.
+    Each output's codes go to its block of an outputs x rows table, which ONE transposing convert lays out as rows x
+    outputs. A refusal is raised for the first refused output in column order (the same words whatever the split)."""
+    var outputs = y.cols
+    if outputs < 2:
+        classes.append(member_labels_encode(y, est, codes, numbers))
+        return
+    var dtype = y.dtype & _LAYOUT_MASK
+    if dtype == MEMBER_LABELS_TEXT:
+        raise Error("NotImplementedError: mojolearn core C API: " + est + " takes a multi-output y as numeric labels "
+            + "(float32, float64, int32 or int64 columns); TEXT labels are one column")
+    var code = _label_code(dtype)
+    if code < 0:
+        raise Error("TypeError: mojolearn core: class labels of dtype " + String(dtype) + " are not labels the "
+            + "core encodes (float32, float64, int32, int64 numbers or TEXT); hand the core class codes with their "
+            + "class count")
+    var rows = y.rows
+    var column_major = (y.dtype & 256) != 0
+    var bytes = MemberMatrix(0, 1, 1, dtype).element_bytes()
+    var first = y.data + y.offset * y.stride * bytes
+    var stride = y.stride
+    # every word of `table` is written by its output's encode before the transpose reads it (no fill pass)
+    var table = List[Int32](unsafe_uninit_length=max(outputs * rows, 1))
+    var held = List[MemberLabels](length=outputs, fill=MemberLabels(MEMBER_I64, List[UInt64]()))
+    var failed = List[UInt8](length=outputs, fill=UInt8(0))
+    var errors = List[String](length=outputs, fill=String(""))
+    var table_at = Int(table.unsafe_ptr())
+    var held_at = Int(held.unsafe_ptr())
+    var failed_at = Int(failed.unsafe_ptr())
+    var errors_at = Int(errors.unsafe_ptr())
+
+    def _output(j: Int) {imm first, imm column_major, imm rows, imm stride, imm bytes, imm code, imm numbers, imm est,
+                         imm table_at, imm held_at, imm failed_at, imm errors_at}:
+        try:
+            var at = first + j * rows * bytes if column_major else first + j * bytes
+            var column = List[UInt8]()
+            if not column_major:
+                column = List[UInt8](unsafe_uninit_length=max(rows * bytes, 1))
+                _gather_column(at, stride, bytes, rows, Int(column.unsafe_ptr()))
+                at = Int(column.unsafe_ptr())
+            var encoded = _encode_numeric(at, rows, code, numbers, est, table_at + 4 * j * rows)
+            _ = len(column)  # read by the encode through its address above: alive past it
+            MutPointer[MemberLabels, MutUntrackedOrigin](unsafe_from_address=held_at)[j] = encoded^
+        except error:
+            MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=failed_at)[j] = UInt8(1)
+            MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at)[j] = String(error)
+
+    host_parallelize(_output, outputs, rows * outputs * 8)
+    for j in range(outputs):  # driver-loop: over the outputs (the first refusal, in column order)
+        if failed[j] != UInt8(0):
+            raise Error(errors[j])
+    for j in range(outputs):  # driver-loop: over the outputs (each output's classes moved out, no copy)
+        var one = MemberLabels(MEMBER_I64, List[UInt64]())
+        swap(one, held[j])
+        counts.append(one.count())
+        classes.append(one^)
+    # the outputs x rows table, written column-major as rows x outputs: element (i, j) at codes[i * outputs + j]
+    codes = List[Int32](unsafe_uninit_length=max(rows * outputs, 1))
+    codes[0] = Int32(0)  # the placeholder word at zero rows is defined; otherwise member_convert overwrites it
+    member_convert(table_at, MEMBER_I32, rows, Int(codes.unsafe_ptr()), MEMBER_I32, outputs, rows, True)
+    _ = len(table)  # read by the tasks and the convert through its address: alive past them
+    _ = len(held)
+    _ = len(failed)
+    _ = len(errors)
 
 
 def member_labels_encode_unlabeled(y: MemberMatrix, est: String, mut codes: List[Int32],
