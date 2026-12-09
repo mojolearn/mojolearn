@@ -93,7 +93,8 @@
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane M-NB SHARED NEED 3 (applied by W1C-GEN): the state's route mode as text (SCHEMA_ATTR_MODE_TEXT)"},
         {"name": "scores_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "Score of each column."},
-        {"name": "pvalues_", "block": "FAMILY+2", "shape": "[d]", "dtype": "F32", "doc": "p-value of each column, when ``score_func`` returns them."}
+        {"name": "pvalues_", "block": "FAMILY+2", "shape": "[d]", "dtype": "F32", "doc": "p-value of each column, when ``score_func`` returns them."},
+        {"name": "_support_mask", "block": "FAMILY+1", "shape": "[d]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): core/select_member.mojo SELECT_BLOCK_SUPPORT, the top-k mask transform keeps (:735-738, :961); scores_ is a training name and pvalues_ is empty for a score_func without p-values, so the kept columns were not hashed", "doc": "The kept columns as 1 (kept) / 0 (dropped), one per input column."}
       ]
     }
   ],

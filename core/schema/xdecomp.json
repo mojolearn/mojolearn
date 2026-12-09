@@ -1193,6 +1193,12 @@
       "attributes": [
         {"name": "embedding_", "block": "FAMILY+5", "shape": "[n,c]", "dtype": "F32", "doc": "The embedding of the training rows."},
         {"name": "dist_matrix_", "block": "FAMILY", "shape": "[n,n]", "dtype": "F32", "doc": "Geodesic distances between the training rows."},
+        {"name": "fit_X_", "block": "FAMILY+8", "shape": "[n,d]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): core/xdecomp_member.mojo _ISO_FITX, the training rows transform searches (:3432-3443); hashed by digest_ with the kernel blocks below", "doc": "The training rows transform searches for neighbors."},
+        {"name": "K_fit_rows_", "block": "FAMILY+1", "shape": "[n]", "dtype": "F32", "note": "rt4r2-walk: _ISO_COL, read by transform", "doc": "Column means of the training kernel (the kernel centerer's)."},
+        {"name": "K_fit_all_", "block": "FAMILY+2", "shape": "scalar", "dtype": "F32", "note": "rt4r2-walk: _ISO_ALL, read by transform", "doc": "Mean of the training kernel."},
+        {"name": "eigenvalues_", "block": "FAMILY+3", "shape": "[c]", "dtype": "F32", "note": "rt4r2-walk: _ISO_W, read by reconstruction_error (:3479-3480)", "doc": "Eigenvalues of the centered kernel."},
+        {"name": "Kc_", "block": "FAMILY+6", "shape": "[n,n]", "dtype": "F32", "note": "rt4r2-walk: _ISO_KC, read by reconstruction_error", "doc": "The centered training kernel."},
+        {"name": "eigenvectors_scaled_", "block": "FAMILY+7", "shape": "[n,c]", "dtype": "F32", "note": "rt4r2-walk: _ISO_IV, read by transform", "doc": "Eigenvectors divided by the square roots of their eigenvalues."},
         {"name": "n_connected_components_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Connected components of the neighborhood graph."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
@@ -1272,6 +1278,7 @@
       "attributes": [
         {"name": "embedding_", "block": "FAMILY", "shape": "[n,c]", "dtype": "F32", "doc": "The embedding of the training rows."},
         {"name": "reconstruction_error_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "Reconstruction error of the embedding."},
+        {"name": "fit_X_", "block": "FAMILY+1", "shape": "[n,d]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): core/xdecomp_member.mojo _LLE_FITX, the training rows transform reconstructs new rows from (:3699); hashed by digest_", "doc": "The training rows transform reconstructs new rows from."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
     },

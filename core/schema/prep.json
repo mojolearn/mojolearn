@@ -348,7 +348,8 @@
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
         {"name": "n_quantiles_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "Number of quantiles used."},
         {"name": "quantiles_", "block": "FAMILY+2", "shape": "[q,d]", "dtype": "F32", "doc": "Quantile values of each column."},
-        {"name": "references_", "block": "FAMILY+1", "shape": "[q]", "dtype": "F32", "doc": "Quantile levels in ``[0, 1]``."}
+        {"name": "references_", "block": "FAMILY+1", "shape": "[q]", "dtype": "F32", "doc": "Quantile levels in ``[0, 1]``."},
+        {"name": "quantiles_by_column_", "block": "FAMILY", "shape": "[m]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): core/prep_member.mojo PREP_BLOCK_CENTER, the per-column quantiles transform reads (:2218); quantiles_ is the transposed copy, which a serving import may leave empty; hashed by digest_", "doc": "The quantiles transform reads, column by column, flat."}
       ]
     },
     {
@@ -401,7 +402,11 @@
       "attributes": [
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
-        {"name": "lambdas_", "block": "FAMILY+2", "shape": "[d]", "dtype": "F32", "doc": "Fitted lambda of each column."}
+        {"name": "lambdas_", "block": "FAMILY+2", "shape": "[d]", "dtype": "F32", "doc": "Fitted lambda of each column."},
+        {"name": "scaler_mean_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): core/prep_member.mojo PREP_BLOCK_CENTER, the standardize mean transform reads (:2316-2338); with the three blocks below, hashed by digest_", "doc": "Mean of each transformed column (standardize=True; empty otherwise)."},
+        {"name": "scaler_scale_", "block": "FAMILY+1", "shape": "[d]", "dtype": "F32", "note": "rt4r2-walk: PREP_BLOCK_SCALE, read by transform", "doc": "Standard deviation of each transformed column (standardize=True; empty otherwise)."},
+        {"name": "anchor_", "block": "FAMILY+3", "shape": "[d]", "dtype": "F32", "note": "rt4r2-walk: PREP_BLOCK_ANCHOR, read by transform", "doc": "Per-column anchor of the power transform."},
+        {"name": "anchor_kind_", "block": "FAMILY+4", "shape": "[d]", "dtype": "F32", "note": "rt4r2-walk: PREP_BLOCK_ANCHOR_KIND, read by transform", "doc": "Per-column anchor kind of the power transform."}
       ]
     },
     {
@@ -475,7 +480,10 @@
       "attributes": [
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
-        {"name": "statistics_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "Fill value of each column (NaN for an all-missing column unless ``keep_empty_features``)."}
+        {"name": "statistics_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "Fill value of each column (NaN for an all-missing column unless ``keep_empty_features``)."},
+        {"name": "fill_values_", "block": "FAMILY+1", "shape": "[d]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): core/prep_member.mojo PREP_BLOCK_SCALE, the values transform writes (:3219-3223; it never reads statistics_); with the two blocks below, hashed by digest_", "doc": "The value transform writes into each column's missing entries."},
+        {"name": "kept_features_", "block": "FAMILY+2", "shape": "[k]", "dtype": "F32", "note": "rt4r2-walk: PREP_BLOCK_EXTRA, read by transform", "doc": "The columns transform keeps."},
+        {"name": "indicator_features_", "block": "FAMILY+3", "shape": "[m]", "dtype": "F32", "note": "rt4r2-walk: PREP_BLOCK_ANCHOR, read by transform", "doc": "The columns with a missing-indicator output (add_indicator=True)."}
       ]
     },
     {
@@ -772,7 +780,9 @@
       "attributes": [
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
-        {"name": "categories_", "block": "FAMILY+16", "list": {"count_at": 0, "step": 2}, "shape": "[k]", "dtype": "F32", "note": "lane lack-b2: item j is the member's list block PREP_TARGET_LIST_BLOCK + 2 j, a view of the first sizes[j] words of row j of the category block (core/prep_member.mojo `_list_view`, the Python PACK's `CatAuto.column(j)`); the count is SCALARS[0], n_features_in_", "doc": "Sorted categories of each column, float32, NaN last when present."}
+        {"name": "categories_", "block": "FAMILY+16", "list": {"count_at": 0, "step": 2}, "shape": "[k]", "dtype": "F32", "note": "lane lack-b2: item j is the member's list block PREP_TARGET_LIST_BLOCK + 2 j, a view of the first sizes[j] words of row j of the category block (core/prep_member.mojo `_list_view`, the Python PACK's `CatAuto.column(j)`); the count is SCALARS[0], n_features_in_", "doc": "Sorted categories of each column, float32, NaN last when present."},
+        {"name": "infrequent_groups_", "block": "FAMILY+5", "shape": "[g]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): core/prep_member.mojo PREP_BLOCK_GROUPS, the infrequent grouping transform reads (:3651); hashed by digest_", "doc": "The infrequent grouping of each column's categories, flat."},
+        {"name": "infrequent_flags_", "block": "FAMILY+6", "shape": "[d]", "dtype": "F32", "note": "rt4r2-walk: PREP_BLOCK_INFREQUENT, read by transform (:3705-3706)", "doc": "Whether each column holds an infrequent category."}
       ]
     },
     {
@@ -869,7 +879,9 @@
         {"name": "numeric_mode_", "mode_text": true, "shape": "scalar", "dtype": "text", "doc": "The numeric mode used by the fit.", "note": "lane lack-b: the state's route mode as text (SCHEMA_ATTR_MODE_TEXT), the old class's numeric_mode_"},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of columns seen in fit."},
         {"name": "categories_", "block": "FAMILY+16", "list": {"count_at": 0, "step": 2}, "shape": "[k]", "dtype": "F32", "note": "lane lack-b2: item j is the member's list block PREP_TARGET_LIST_BLOCK + 2 j, a view of the first sizes[j] words of row j of the category block (core/prep_member.mojo `_list_view`, the Python PACK's `CatAuto.column(j)`); the count is SCALARS[0], n_features_in_", "doc": "Sorted categories of each column, float32, NaN last when present."},
-        {"name": "drop_idx_", "block": "FAMILY+15", "shape": "[d]", "dtype": "I64", "none_sentinel": -1,"note": "lane lack-b2: core/prep_member.mojo PREP_BLOCK_DERIVED (int64, once per fit / import; bindings/prep_encode_cats_pack.mojo `encode_drop_fields`): -1 for a column with no dropped category (Python's None entry), empty (length 0) for drop=None (Python's None): the adapter gives its language's None / missing value for those, as WIRING says", "doc": "Index into ``categories_[j]`` of the dropped category of each column (None for no drop)."}
+        {"name": "drop_idx_", "block": "FAMILY+15", "shape": "[d]", "dtype": "I64", "none_sentinel": -1,"note": "lane lack-b2: core/prep_member.mojo PREP_BLOCK_DERIVED (int64, once per fit / import; bindings/prep_encode_cats_pack.mojo `encode_drop_fields`): -1 for a column with no dropped category (Python's None entry), empty (length 0) for drop=None (Python's None): the adapter gives its language's None / missing value for those, as WIRING says", "doc": "Index into ``categories_[j]`` of the dropped category of each column (None for no drop)."},
+        {"name": "infrequent_groups_", "block": "FAMILY+5", "shape": "[g]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): core/prep_member.mojo PREP_BLOCK_GROUPS, the infrequent grouping transform reads (:4006); hashed by digest_", "doc": "The infrequent grouping of each column's categories, flat."},
+        {"name": "infrequent_flags_", "block": "FAMILY+6", "shape": "[d]", "dtype": "F32", "note": "rt4r2-walk: PREP_BLOCK_INFREQUENT, read by transform", "doc": "Whether each column holds an infrequent category."}
       ]
     },
     {
