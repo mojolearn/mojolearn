@@ -2188,7 +2188,7 @@ def class_lines(e):
                 "        def windows():",
                 "            start = 0",
                 "            while start < total:",
-                "                yield from self.%s(X, start, %d)" % (window, chunk),
+                "                yield from self.%s(X, start=start, count=%d)" % (window, chunk),
                 "                start += %d" % chunk,
                 "        return windows()"]
     for pname, private in read_props:
