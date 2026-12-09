@@ -7315,7 +7315,20 @@ VERIFY_CALLS_KEYS = {"on", "method", "values", "arrays", "as", "digest", "keywor
                      # value {"key", "refs": ["make:<k>", ...]} (a LIST of made states: Sequential.parallel's branches)
                      # and an array {"key", "ref": "$name", "field": a RESULT field | "*"} (an earlier call's output
                      # array: core VerifyCall.array_ref_calls / array_ref_fields)
-                     "inout"}
+                     "inout",
+                     # lane verify-in-core round 3 (sub-lane P3): instead of "method", "function": a public function's
+                     # path (core VerifyCall.function: lowbit.pack between a block's calls), or "make": a schema class
+                     # constructed AFTER the calls before it, its "keywords" / "values" its construction's (core
+                     # VerifyCall.make: a make naming an earlier call's product: a saved Program's path, a load-training
+                     # state, a ParamGroup over tensors the lane's calls made). Also new: several calls may say
+                     # "digest": true (their digests chained in call order), a "*" ref array whose key ends with "."
+                     # prefixes the field names, an "also" pick "field:<name>#<i>" (the field's i-th integer word) and a
+                     # CSR case array {"key", "dtype": F32 | F64, "csr": {"rows", "cols", "data", "indices", "indptr"},
+                     # "index": I32 | I64}
+                     "function", "make",
+                     # a make call's "fit": the FIT method of its class run on the lane's fixture right after the
+                     # construction (core VerifyCall.make_fit: an MCMC's run over a UserModel the calls saved)
+                     "fit"}
 # (lane wire5-gen, leftovers3 W-LO10: genfix2's "before_make" call key is GONE: core VerifyCall.before_make and
 # `_calls_before` were removed by leftovers3; the one mechanism is the lane's own "files", which a tamper changes)
 
@@ -7342,6 +7355,20 @@ def _case_array_ok(a, keys=None, text=True):
         return False
     if "from" in a:
         return a["from"] in ("x", "y", "codes") and set(a) <= {"key", "from", "shape"}
+    if "csr" in a:
+        # lane verify-in-core round 3 (sub-lane P3): a SPARSE CSR array (core VERIFY_ARRAY_CSR): rows + 1 ascending row
+        # pointers from 0 to nnz, nnz values and nnz column indices below cols
+        s = a["csr"]
+        if set(a) - {"key", "dtype", "csr", "index"} or a.get("dtype") not in ("F32", "F64") \
+                or a.get("index", "I64") not in ("I32", "I64") or not isinstance(s, dict) \
+                or set(s) != {"rows", "cols", "data", "indices", "indptr"}:
+            return False
+        rows, cols, data, idx, ptr = s["rows"], s["cols"], s["data"], s["indices"], s["indptr"]
+        return (_is_int(rows) and _is_int(cols) and rows > 0 and cols > 0 and isinstance(data, list)
+                and isinstance(idx, list) and isinstance(ptr, list) and len(ptr) == rows + 1 and ptr[0] == 0
+                and all(_is_int(p) for p in ptr) and all(ptr[i] <= ptr[i + 1] for i in range(rows))
+                and ptr[-1] == len(data) == len(idx) and all(_is_int(j) and 0 <= j < cols for j in idx)
+                and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in data))
     if a.get("dtype") not in DTYPE_CODES or (not text and a.get("dtype") in ("TEXT", "text")):
         return False
     if "gen" in a:
@@ -7472,7 +7499,7 @@ def _verify_call_make(by_name, cm, n_made, where):
     return copy.deepcopy(cm)
 
 
-def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_class=None):
+def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_class=None, fpaths=None):
     """nn1 W9's multi-call form: [{"on": -1 (the lane's state) or a make, "method": a served method of the state's
     class, "values": [function-case values, or {"key", "ref": an earlier call's "as" or "make:<k>"}], "arrays": [case
     arrays or {"key", "from": "x" | "y" | "codes"}], "as": "$name", "digest": true}], exactly one call digested;
@@ -7497,12 +7524,119 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
     as_index = {}
     also_names = set()  # lane parity-wiring: the "$name"s an "also" picks (coverage W2)
     ran_on = []  # the class each call ran on (None: not known here)
+    made_by_call = {}  # lane verify-in-core round 3: a make call's "$name" -> the class it constructs
     for k, c in enumerate(calls):
         w = "%s calls[%d]" % (where, k)
         if not isinstance(c, dict) or not _keys(c, VERIFY_CALLS_KEYS, w):
             return None
-        on = c.get("on", -1)
-        cls = t if on == -1 else (make_classes[on] if _is_int(on) and 0 <= on < len(make_classes) else None)
+        if "function" in c or "make" in c:
+            # lane verify-in-core round 3 (sub-lane P3): a FUNCTION call or a MAKE call (VERIFY_CALLS_KEYS note): no
+            # method, no "on"; a function call's path must be served, a make's class the schema's and its keyword
+            # names its parameters
+            if "method" in c or "on" in c or ("function" in c and "make" in c) or c.get("inout"):
+                problem(w, "a call is ONE of \"method\", \"function\" or \"make\"; a function or make call takes no "
+                           "\"on\" and no \"inout\"")
+            elif "function" in c and (fpaths is None or c["function"] not in fpaths):
+                problem(w, "function %r is no public function path the C library serves" % (c["function"],))
+            elif "make" in c:
+                mc = (by_class or {}).get(c["make"])
+                if mc is None or "c_pending" in mc or "params" not in mc:
+                    problem(w, "make %r is no schema class the C path makes" % (c["make"],))
+                else:
+                    if "arrays" in c:
+                        problem(w, "a make call takes keywords / values, not arrays")
+                    known = {p.get("name") for p in mc.get("params", []) if isinstance(p, dict)}
+                    for name in list(c.get("keywords") or {}) + [v.get("key") for v in c.get("values", [])
+                                                                 if isinstance(v, dict)]:
+                        if name not in known:
+                            problem(w, "make %s takes no parameter %r" % (c["make"], name))
+                    if isinstance(c.get("as"), str):
+                        made_by_call[c["as"]] = mc
+                    if "fit" in c and not any(
+                            isinstance(m, dict) and m.get("name") == c["fit"] and m.get("op") == "FIT"
+                            and "fit_output" not in m and not m.get("c_pending") for m in mc.get("methods", [])):
+                        problem(w, "fit %r is no served FIT method of %s" % (c["fit"], c["make"]))
+            if "fit" in c and "make" not in c:
+                problem(w, "fit goes with a make call (the made state's FIT method)")
+            ran_on.append(None)
+        else:
+            if "fit" in c:
+                problem(w, "fit goes with a make call (the made state's FIT method)")
+            on = c.get("on", -1)
+            cls = t if on == -1 else (make_classes[on] if _is_int(on) and 0 <= on < len(make_classes) else None)
+            if isinstance(on, str) and on in made_by_call:
+                # lane verify-in-core round 3: a call on the state a MAKE call made runs that class's method
+                mc = made_by_call[on]
+                if c.get("method") not in served(mc):
+                    problem(w, "method %r is no served method of %s (the state %r made)" % (
+                        c.get("method"), mc.get("name"), on))
+                ran_on.append(mc)
+            else:
+                _verify_call_target(c, k, w, t, on, cls, methods, served, make_classes, as_index, also_names, calls,
+                                    ran_on, by_class, n_made)
+        if isinstance(c.get("as"), str):
+            as_index[c["as"]] = k
+        for v in c.get("values", []) if isinstance(c.get("values", []), list) else [None]:
+            if not isinstance(v, dict) or "key" not in v:
+                problem(w, "values are function-case values {key, kind, ...} or {key, ref} or {key, refs}")
+            elif "ref" in v and not (v["ref"] in seen or re.match(r"^make:\d+$", str(v["ref"]))):
+                problem(w, "ref %r names no earlier call's \"as\" nor a make" % (v["ref"],))
+            elif "refs" in v and (set(v) != {"key", "refs"} or not isinstance(v["refs"], list) or not v["refs"]
+                                  or not all(re.match(r"^make:(\d+)$", str(r)) and int(str(r)[5:]) < n_made
+                                             for r in v["refs"])):
+                # lane verify-in-core round 2 (sub-lane P): a list of made states (an ESTIMATOR_LIST value)
+                problem(w, "refs is a nonempty list of \"make:<k>\" (made states, as one list value)")
+        for a in c.get("arrays", []) if isinstance(c.get("arrays", []), list) else []:
+            if isinstance(a, dict) and "ref" in a:
+                # lane verify-in-core round 2 (sub-lane P): an earlier call's RESULT field as this array
+                if set(a) != {"key", "ref", "field"} or a["ref"] not in seen or a["ref"] in also_names \
+                        or not isinstance(a["field"], str) or not a["field"]:
+                    problem(w, "a ref array is {\"key\", \"ref\": an earlier call's \"as\", \"field\": its RESULT "
+                               "field, \"*\" (every field, in order) or \"#0\" (its first field, under this key)}")
+            elif isinstance(a, dict) and "csr" in a and not _case_array_ok(a):
+                problem(w, "a CSR array is {\"key\", \"dtype\": F32 | F64, \"csr\": {\"rows\", \"cols\", \"data\", "
+                           "\"indices\", \"indptr\"}, \"index\": I32 | I64}")
+        if "inout" in c and c["inout"] is not True:
+            problem(w, "inout takes true (the call's INOUT arrays are kept as RESULT fields)")
+        if "as" in c:
+            if not (isinstance(c["as"], str) and c["as"].startswith("$")):
+                problem(w, "as is \"$name\"")
+            seen.add(c["as"])
+        if "also" in c:
+            # lane parity-wiring (lane coverage's W2 ask): {"$name": "made:<k>" | "field:<name>"}, the products
+            # gen_verify_table.py keeps beside the call (a state for a later "on", a value for a later "ref")
+            al = c["also"]
+            if not isinstance(al, dict) or not all(
+                    isinstance(nm, str) and nm.startswith("$") and isinstance(pk, str)
+                    and re.match(r"^(made:\d+|field:.+)$", pk) for nm, pk in al.items()):
+                problem(w, "also is {\"$name\": \"made:<k>\" | \"field:<name>\" | \"field:<name>#<i>\"}")
+            else:
+                for nm in al:
+                    seen.add(nm)
+                    also_names.add(nm)
+        if c.get("digest"):
+            digests += 1
+        if "tamper" in c:
+            # genfix3 (W-VC2): true only, on one call of the lane
+            if c["tamper"] is not True:
+                problem(w, "tamper takes true (this call's first float32 word, else its first numeric word of any "
+                           "dtype, is the one the tamper moves)")
+            tampers += 1
+    if tampers > 1:
+        problem(where, "two calls say \"tamper\": true; the tamper moves one call's word")
+    if first and digests:
+        problem(where, "calls run before the fit (calls_first) digest nothing: the fitted state is digested")
+    elif not first and digests < 1:
+        # lane verify-in-core round 3: one or more (several: their digests chained in call order, core `_calls_digest`)
+        problem(where, "at least one call of calls has \"digest\": true")
+    return copy.deepcopy(calls)
+
+
+def _verify_call_target(c, k, w, t, on, cls, methods, served, make_classes, as_index, also_names, calls, ran_on,
+                        by_class, n_made):
+    """One METHOD call's target and method check of `_verify_calls` (the body it had before lane verify-in-core round 3
+    moved it here unchanged, so a function or make call can skip it); appends the class the call ran on to `ran_on`."""
+    if True:
         if on == -1 and c.get("method") not in methods:
             problem(w, "method %r is no served method of %s" % (c.get("method"), t.get("name")))
         elif cls is not None and on != -1 and c.get("method") not in served(cls):
@@ -7532,58 +7666,8 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
         elif not _is_int(c.get("on", -1)) or not -1 <= c.get("on", -1) < n_made:
             problem(w, "on is -1 (the lane's state), a make index or \"$name\" (an earlier call's state)")
         ran_on.append(cls)
-        if isinstance(c.get("as"), str):
-            as_index[c["as"]] = k
-        for v in c.get("values", []) if isinstance(c.get("values", []), list) else [None]:
-            if not isinstance(v, dict) or "key" not in v:
-                problem(w, "values are function-case values {key, kind, ...} or {key, ref} or {key, refs}")
-            elif "ref" in v and not (v["ref"] in seen or re.match(r"^make:\d+$", str(v["ref"]))):
-                problem(w, "ref %r names no earlier call's \"as\" nor a make" % (v["ref"],))
-            elif "refs" in v and (set(v) != {"key", "refs"} or not isinstance(v["refs"], list) or not v["refs"]
-                                  or not all(re.match(r"^make:(\d+)$", str(r)) and int(str(r)[5:]) < n_made
-                                             for r in v["refs"])):
-                # lane verify-in-core round 2 (sub-lane P): a list of made states (an ESTIMATOR_LIST value)
-                problem(w, "refs is a nonempty list of \"make:<k>\" (made states, as one list value)")
-        for a in c.get("arrays", []) if isinstance(c.get("arrays", []), list) else []:
-            if isinstance(a, dict) and "ref" in a:
-                # lane verify-in-core round 2 (sub-lane P): an earlier call's RESULT field as this array
-                if set(a) != {"key", "ref", "field"} or a["ref"] not in seen or a["ref"] in also_names \
-                        or not isinstance(a["field"], str) or not a["field"]:
-                    problem(w, "a ref array is {\"key\", \"ref\": an earlier call's \"as\", \"field\": its RESULT "
-                               "field, \"*\" (every field, in order) or \"#0\" (its first field, under this key)}")
-        if "inout" in c and c["inout"] is not True:
-            problem(w, "inout takes true (the call's INOUT arrays are kept as RESULT fields)")
-        if "as" in c:
-            if not (isinstance(c["as"], str) and c["as"].startswith("$")):
-                problem(w, "as is \"$name\"")
-            seen.add(c["as"])
-        if "also" in c:
-            # lane parity-wiring (lane coverage's W2 ask): {"$name": "made:<k>" | "field:<name>"}, the products
-            # gen_verify_table.py keeps beside the call (a state for a later "on", a value for a later "ref")
-            al = c["also"]
-            if not isinstance(al, dict) or not all(
-                    isinstance(nm, str) and nm.startswith("$") and isinstance(pk, str)
-                    and re.match(r"^(made:\d+|field:.+)$", pk) for nm, pk in al.items()):
-                problem(w, "also is {\"$name\": \"made:<k>\" | \"field:<name>\"}")
-            else:
-                for nm in al:
-                    seen.add(nm)
-                    also_names.add(nm)
-        if c.get("digest"):
-            digests += 1
-        if "tamper" in c:
-            # genfix3 (W-VC2): true only, on one call of the lane
-            if c["tamper"] is not True:
-                problem(w, "tamper takes true (this call's first float32 word, else its first numeric word of any "
-                           "dtype, is the one the tamper moves)")
-            tampers += 1
-    if tampers > 1:
-        problem(where, "two calls say \"tamper\": true; the tamper moves one call's word")
-    if first and digests:
-        problem(where, "calls run before the fit (calls_first) digest nothing: the fitted state is digested")
-    elif not first and digests != 1:
-        problem(where, "exactly one call of calls has \"digest\": true")
-    return copy.deepcopy(calls)
+
+
 #: what a lane's call reads of its fixture (core/verify_types.mojo VERIFY_INPUT_*)
 VERIFY_CALL_INPUTS = {"none": 0, "x": 1, "xy": 2}
 
@@ -7876,7 +7960,7 @@ def check_conformance_verify(estimators, functions=(), classes=None):
         calls = None
         if "calls" in cv:
             calls = _verify_calls(t, cv["calls"], len(makes), where + " calls", first=cv.get("calls_first") is True,
-                                  make_classes=make_classes, by_class=by_name)
+                                  make_classes=make_classes, by_class=by_name, fpaths=set(by_path))
             if "call" in cv:
                 problem(where, "calls replaces call (nn1 W9: the digested call is the one with \"digest\")")
         if not fit and call is None and calls is None:
@@ -8059,11 +8143,15 @@ def check_conformance_verify(estimators, functions=(), classes=None):
                 problem(where, "fit_output is {\"method\": a served FIT method of %s, \"arrays\": [case arrays], "
                                "\"dst\": {\"dtype\", \"shape\"}}" % name)
             elif not isinstance(fo_arrays, list) or not fo_arrays or not all(
-                    # lane verify-in-core round 2: a generated or raw-word array too (`_case_array_ok`)
-                    _case_array_ok(a, keys=("X", "y"), text=False) and "from" not in a for a in fo_arrays) or len(
+                    # lane verify-in-core round 2: a generated or raw-word array too (`_case_array_ok`); round 3 (sub-lane
+                    # P3): a CSR array, and an array the fit method DECLARES (C54: UMAP.fit's graph; core
+                    # `_declared_into`)
+                    _case_array_ok(a, keys=("X", "y") + tuple(
+                        d.get("name") for d in fo_m.get("arrays", []) if isinstance(d, dict) and d.get("name")),
+                                   text=False) and "from" not in a for a in fo_arrays) or len(
                     {a["key"] for a in fo_arrays}) != len(fo_arrays):
-                problem(where, "fit_output arrays is a nonempty list of numeric case arrays {key: X | y (once each), "
-                               "dtype, rows, cols | shape, data}")
+                problem(where, "fit_output arrays is a nonempty list of numeric case arrays {key: X | y | an array "
+                               "the method declares (once each), dtype, rows, cols | shape, data | csr}")
             elif ("fit_output" in fo_m) != (fo_dst is not None) or (fo_dst is not None and not (
                     isinstance(fo_dst, dict) and set(fo_dst) == {"dtype", "shape"} and fo_dst["dtype"] in DTYPE_CODES
                     and fo_dst["dtype"] not in ("TEXT", "text") and isinstance(fo_dst["shape"], list)

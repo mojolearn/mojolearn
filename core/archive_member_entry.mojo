@@ -20,7 +20,7 @@ One format, one reader, one writer: a file saved by the Python package loads thr
 model predicts; a file saved through C loads in the Python package. The per-format bodies are
 core/archive_member_{cluster,linear,decomp,trees,neighbors}.mojo; the shared part core/archive_member_common.mojo.
 
-THE FORMATS (40 tags: the 33 the core's reader and writer name, and the 7 the spec listed as Python-only, which the
+THE FORMATS (40 tags, and the later ones each named below with its lane: the 33 the core's reader and writer name, and the 7 the spec listed as Python-only, which the
 core's reader and writer already take by parameter: the two `-parallel-groves-1` forest tags by the groves word,
 `mojolearn-iforest-1` by the reader's format-1 branch, the four ANN index tags by the reader's layout table):
   served here (save and load): kmeans-1, scaler-1, linear-1 (load) / linear-2, cd-1, logistic-1, cholesky-1, pca-1,
@@ -34,6 +34,9 @@ core's reader and writer already take by parameter: the two `-parallel-groves-1`
     state's read and write, no fit); radius-1, ivf-flat-1, cagra-2, ivf-pq-1, ivf-rabitq-1 and ivf-sq-1 (lane
     lack-b2, core/archive_member_neighbors.mojo)
   and (lane nn-graph2) embedding-1 (core/archive_member_embedding.mojo: Embedding, family 64 kind 16)
+  and (lane verify-in-core round 3, P3-MF) module-1 (core/archive_member_module.mojo: Mamba1Block, Mamba2Block,
+    Mamba3Block, TransformerBlock, Conv1d, Conv2d, BatchNorm1d, BatchNorm2d, BasicBlock and the six recurrent
+    estimators by IMPORT of their blocks; GCNConv, SAGEConv and MoEBlock by their load_state_dict)
   refused in words, the owed work and its owner named (`archive_pending`): none today
   A loaded state refuses, in Python's words, every public attribute the file does not hold (`ArchiveLoad.not_held`)
 
@@ -123,6 +126,11 @@ from core.archive_member_forecast import archive_save_arima, archive_load_arima
 from core.archive_member_forecast import archive_save_holtwinters, archive_load_holtwinters  # lane lack-a3
 from core.archive_member_gp import archive_save_gpr, archive_load_gpr, archive_save_gpc, archive_load_gpc
 from core.archive_member_embedding import archive_save_embedding, archive_load_embedding  # lane nn-graph2
+# lane verify-in-core round 3 (P3-MF): the module classes' model file (blocks imported, or arrays delivered)
+from core.archive_member_module import (
+    ARCHIVE_MODULE_FORMAT, archive_module_class, archive_save_module, archive_load_module, archive_module_delivers,
+    archive_load_module_deliver,
+)
 # lane old-python-core r2 F1: a `.npy` header's invalid escape raised as the old door's DeprecationWarning
 from core.member_notice_text import member_npy_escape_text, MEMBER_NOTICE_CATEGORY_DEPRECATION
 
@@ -236,6 +244,8 @@ def archive_class_format(name: String) -> String:
         return String(SCVI_FILE_FORMAT)  # lane nn-scvi (W6; applied by lane wire-core2)
     if _embedding_class(name):
         return String("mojolearn-embedding-1")  # lane nn-graph2 (core/archive_member_embedding.mojo)
+    if archive_module_class(name):
+        return String(ARCHIVE_MODULE_FORMAT)  # lane verify-in-core r3 (core/archive_member_module.mojo)
     return String("")
 
 
@@ -333,6 +343,8 @@ def _save_members(plan: MemberPlan, record: MemberSchemaRecord, state: Int) rais
         return archive_save_hdbscan(plan, record, state)  # lane lack-a3 (an owned state with prediction data)
     if _embedding_class(name):
         return archive_save_embedding(plan, record, state)  # lane nn-graph2 (the one writer's members)
+    if archive_module_class(name):
+        return archive_save_module(plan, record, state)  # lane verify-in-core r3 (mojolearn-module-1)
     raise Error("AttributeError: '" + name + "' object has no attribute 'save'")
 
 
@@ -538,7 +550,19 @@ def _load_of(members: List[NativeArchiveDecoded], tag: String, saved: String) ra
     if tag == "mojolearn-embedding-1":
         # lane nn-graph2: the reader checks the saving class (an Embedding subclass's file names its class)
         return archive_load_embedding(members)
+    if tag == ARCHIVE_MODULE_FORMAT:
+        # lane verify-in-core r3: the IMPORT form (a deliver file is loaded by `_made_of`, never reaches here)
+        return archive_load_module(members, saved)
     raise Error(archive_pending(tag))
+
+
+def _made_of(members: List[NativeArchiveDecoded], tag: String, saved: String, device: Int) raises -> MemberNamed:
+    """The loaded state of a ZIP model file: a `mojolearn-module-1` file of the deliver form made and given its arrays
+    by its load_state_dict (lane verify-in-core r3: its member has no IMPORT), every other file through its format's
+    load body and the one tail. One compare for every other file."""
+    if tag == ARCHIVE_MODULE_FORMAT and archive_module_delivers(members):
+        return archive_load_module_deliver(members, saved, device)
+    return archive_load_state(_load_of(members, tag, saved), device)
 
 
 def archive_model_load(bytes: Int, length: Int, device: Int) raises -> MemberNamed:
@@ -572,8 +596,7 @@ def archive_model_load(bytes: Int, length: Int, device: Int) raises -> MemberNam
         member_late_publish(MEMBER_FAMILY_NN_SCVI, scvi_member_v2)
         return archive_load_state(scvi_archive_load(bytes, length, MEMBER_BLOCK_FAMILY), device)
     var saved = archive_saved_text(members, String("estimator"))
-    var load = _load_of(members, tag, saved)
-    var made = archive_load_state(load^, device)
+    var made = _made_of(members, tag, saved, device)
     # lane old-python-core r2 F1: the header literals' invalid escapes the reader collected (core/native_archive_read
     # .mojo, per member) raised as the old door's DeprecationWarnings (bindings/classical_archive_output_door.mojo
     # `archive_events_pack`: member by member, in order) on the loaded state's per-call notice channel, which the
