@@ -855,6 +855,15 @@
     "make_scorer": [
       "model_selection"
     ],
+    "models.FAMILIES": [
+      "models.config"
+    ],
+    "models.PATTERNS": [
+      "models.tokenizer"
+    ],
+    "models.plan_for": [
+      "models.config"
+    ],
     "mutual_info_classif": [
       "feature_selection"
     ],

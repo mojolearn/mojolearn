@@ -1098,6 +1098,12 @@ def constants_py(plans):
     modules = {}
     for c in constants:
         modules.setdefault(c["module"], []).append(c)
+    for c in constants:
+        # lane deleted-api-audit (the manifest's constant "also_modules"): the old package held the constant in that
+        # submodule too (models.config.FAMILIES, models.tokenizer.PATTERNS): the same value there
+        for module in c.get("also_modules") or ():
+            if c not in modules.setdefault(module, []):
+                modules[module].append(c)
     for module, cs in modules.items():
         out.append("    %r: {" % module)
         for c in cs:

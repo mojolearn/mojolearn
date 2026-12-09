@@ -3811,12 +3811,22 @@ def constant_rows_value(rows, w):
 
 
 def manifest_constants(constants):
-    """The manifest's "constants" (C_LIBRARY_PASS3_SPEC.md 5.5): name, module, value, doc (and form)."""
+    """The manifest's "constants" (C_LIBRARY_PASS3_SPEC.md 5.5): name, module, value, doc (and form).
+
+    lane deleted-api-audit: "also_modules", the other public submodules the old package held the constant in (the
+    public layout keyed by its dotted path, as a submodule's function: models.FAMILIES also models.config.FAMILIES,
+    models.PATTERNS also models.tokenizer.PATTERNS), when the layout names any; adapters lay the same value out there
+    too (Python: the same name in each module)."""
     out = []
+    layout = public_layout()
     for c in constants:
         entry = {"module": c["module"], "name": c["name"], "value": c["value"], "doc": c["doc"]}
         if c.get("form", "value") != "value":
             entry["form"] = c["form"]
+        key = "%s.%s" % (c["module"], c["name"]) if c["module"] else c["name"]
+        also = [m for m in layout.get(key, ()) if m != c["module"]]
+        if also:
+            entry["also_modules"] = also
         out.append(entry)
     return out
 
@@ -6342,9 +6352,13 @@ def functions_manifest(functions):
     layout = public_layout()
     paths = {f["path"] for f in out}
     for k, f in enumerate(out):
-        if f["module"] or "." in f["name"]:
+        if "." in f["name"]:
             continue
-        also = [m for m in layout.get(f["name"], ()) if "%s.%s" % (m, f["name"]) not in paths]
+        # lane deleted-api-audit: a SUBMODULE's function the old package also held in another submodule
+        # (models.plan_for, also models.config.plan_for: bindings/mojolearn/models/config.py __all__ at e8b04101e1^) is
+        # keyed by its dotted path in the layout; a top-level one by its name, as before
+        key = f["path"] if f["module"] else f["name"]
+        also = [m for m in layout.get(key, ()) if m != f["module"] and "%s.%s" % (m, f["name"]) not in paths]
         if also:
             out[k] = dict(f, also_modules=also)
     return out
