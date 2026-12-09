@@ -127,6 +127,14 @@ else
     out_dir="$PWD/build/capi"
 fi
 out="$out_dir/$name.$ext"
+# the AMD identical machine-code audit (below, and per unit in capi_split.py) needs an LLVM disassembler that knows
+# amdgcn: refused BEFORE the compile, as the old build_sets.sh did (lane lost-mechanisms)
+if [ "$check" = 0 ] && [ "$mode" = identical ]; then
+    case "$target" in gfx*)
+        python3 tools/ops/hip_contract.py find-disassembler > /dev/null \
+            || { echo "capi_build: REFUSING: no llvm-objdump with the amdgcn target for the AMD identical audit (set MOJOLEARN_LLVM_OBJDUMP)" >&2; exit 2; } ;;
+    esac
+fi
 # The generated sources the closure imports, written before staging (lanes lm3 / lm3b, wired by wire-gen2): the
 # Unicode class and NFC tables of the tokenizers (gitignored, from the pinned unicodedata; tools/generated_sources.py
 # proves them) and the model catalog the core embeds (transformer/model_catalog_data.mojo, written by tools/ops/embed_model_catalog.py). Both
@@ -196,6 +204,14 @@ if [ "$target" = sm_80 ] || [ "$target" = sm_89 ]; then
             || { echo "capi_build: REFUSING $out: identical PTX not pinned (tools/ops/ptx_contract.py; $out_dir/$name.ptx.json)"; exit 1; }
     fi
 fi
+# IDENTICAL AMD MACHINE CODE, NO APPROXIMATE INSTRUCTION (the old build_sets.sh hip_contract.py audit): every code
+# object disassembled, one worker per object on every core
+case "$target" in gfx*)
+    if [ "$mode" = identical ]; then
+        python3 tools/ops/hip_contract.py audit --mcpu "$target" --defines="$flags" "$out" > "$out_dir/$name.hip.json" \
+            || { echo "capi_build: REFUSING $out: identical AMD kernels carry an approximate instruction (tools/ops/hip_contract.py; $out_dir/$name.hip.json)"; exit 1; }
+    fi ;;
+esac
 if [ "$ext" = dylib ]; then
     syms=$(nm -gU "$out" | awk '{print $NF}' | sed 's/^_//' | grep '^mojolearn_' | sort -u)
     libs=$(otool -L "$out")

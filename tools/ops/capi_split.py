@@ -59,6 +59,7 @@ sys.path.insert(0, str(REPO / "tools" / "ops"))
 sys.path.insert(0, str(REPO / "packaging" / "native"))
 import capi_fanout_check as fanout  # noqa: E402  (the import-graph walk and the host's cores and memory: reused)
 import ptx_contract  # noqa: E402  (identical NVIDIA PTX: the .rn pin and its audit, per library)
+import hip_contract  # noqa: E402  (identical AMD machine code: the approximate-instruction audit, per library)
 
 UNITS_JSON = REPO / "tools" / "ops" / "capi_units.json"
 ROOT_MODULE = "capi/mojolearn_core_capi.mojo"
@@ -524,6 +525,13 @@ def build(m, args):
               "-> %s" % (args.target, args.mode, len(roots), workers, cores, budget,
                          "measured" if peaks else "estimated", out_dir), flush=True)
         results = {}
+        hip_objdump = None
+        if hip_contract.pinned(args.target, args.mode):
+            hip_objdump = hip_contract.find_disassembler()
+            if not hip_objdump:
+                print("capi_split: REFUSING: no llvm-objdump with the amdgcn target for the AMD identical audit "
+                      "(set MOJOLEARN_LLVM_OBJDUMP)")
+                return 2
         lock = threading.Condition()
         running = {"n": 0, "gib": 0.0}
 
@@ -550,6 +558,18 @@ def build(m, args):
                 row, errors = ptx_contract.pin_file(out, " ".join(flags))
                 with open(out_dir / "logs" / (name + ".ptx.json"), "w") as rec:
                     rec.write(json.dumps(row) + "\n")
+                for e in errors:
+                    print("capi_split: REFUSING: " + e, flush=True)
+                if errors:
+                    rc = 5
+                    results[name] = (out, rc, secs, peak)
+            if rc == 0 and hip_objdump:
+                # identical AMD machine code: no approximate instruction (tools/ops/hip_contract.py; the old
+                # build_sets.sh audit), in this library's worker; its code objects in turn
+                report = hip_contract.audit_file(out, hip_objdump, args.target, None, " ".join(flags))
+                with open(out_dir / "logs" / (name + ".hip.json"), "w") as rec:
+                    rec.write(json.dumps(report) + "\n")
+                errors = hip_contract.errors_of(report)
                 for e in errors:
                     print("capi_split: REFUSING: " + e, flush=True)
                 if errors:
