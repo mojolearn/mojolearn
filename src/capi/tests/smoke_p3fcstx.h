@@ -133,14 +133,11 @@ static void fx_croston_case(void) {
     int64_t family = -1, state = 0, r = 0, c = 0, t = -1;
     OK(mojolearn_estimator_new_named("CrostonClassic", 1, ak, akk, ann, NULL, at, NULL, &family, &state));
     CHECK(family == MOJOLEARN_FAMILY_FORECAST_X, "CrostonClassic family %lld", (long long)family);
-    float fc[FX_S * 4];
-    /* before a fit: Python's NotFittedError (xseq_forecast_native_door.mojo:873) and the plain attribute */
-    REFUSED(fx_int1(family, state, 0, "h", 4, fc, FX_S, 4), "CrostonClassic.predict(4) before fit");
-    EXPECT_TEXT("NotFittedError: This CrostonClassic instance is not fitted yet. Call 'fit' with appropriate arguments "
-                "before using predict.");
-    REFUSED(mojolearn_estimator_attribute("CrostonClassic", state, "mean_", NULL, 0, -1, &r, &c, &t),
-            "CrostonClassic.mean_ before fit");
-    EXPECT_TEXT("AttributeError: 'CrostonClassic' object has no attribute 'mean_'");
+    float fc[FX_S * 4], again[FX_S * 4];
+    /* lane csmoke2-b: predict(4) and mean_ before a fit are the member case csmoke_b.p3fcstx_croston_case_before_fit;
+       predict(), predict(-1) and level=90 after the fit csmoke_b.p3fcstx_croston_case_refusals; forecast(y, 4) equal
+       to fit(y).predict(4), the refused forecast(2 y, -1) keeping the fit and forecast(fitted=True)
+       csmoke_b.p3fcstx_croston_case_forecast */
     OK(fx_fit(family, state, y, FX_S, FX_T, 0, NULL, NULL, NULL, NULL, NULL));
     float mean[FX_S];
     OK(mojolearn_estimator_attribute("CrostonClassic", state, "mean_", mean, (int64_t)sizeof mean, MOJOLEARN_DTYPE_F32,
@@ -151,61 +148,14 @@ static void fx_croston_case(void) {
         for (int j = 0; j < 4; j++)
             CHECK(fc[s * 4 + j] == mean[s], "CrostonClassic.predict(4)[%d][%d] %g, mean_[%d] %g", s, j, fc[s * 4 + j], s,
                   mean[s]);
-    /* refusals in the door's words */
-    REFUSED(fx_call(family, state, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL, 0, 0, fc, FX_S, 4),
-            "CrostonClassic.predict()");
-    EXPECT_TEXT("TypeError: _Croston.predict() missing 1 required positional argument: 'h'");
-    REFUSED(fx_int1(family, state, 0, "h", -1, fc, FX_S, 0), "CrostonClassic.predict(-1)");
-    EXPECT_TEXT("Croston: h must be >= 0");
-    const char *lk[2] = {"h", "level"};
-    const int64_t lkk[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
-    double ln[2] = {4, 90};
-    int64_t li[2] = {4, 90};
-    REFUSED(fx_call(family, state, 0, 2, lk, lkk, ln, li, NULL, NULL, 0, 0, fc, FX_S, 4), "CrostonClassic level=90");
-    EXPECT_TEXT("NotImplementedError: Croston: prediction intervals are not implemented");
+    /* fit(y, X): X is no input of the fit in the manifest, so the member case form cannot carry the array (FORM NEEDED
+       UNDECL in csmoke2-b-RESULT.md) */
     float x[FX_T];
     for (int i = 0; i < FX_T; i++) x[i] = 1.0f;
     REFUSED(mojolearn_member_fit(family, state, x, FX_T, 1, MOJOLEARN_DTYPE_F32, y, FX_S, FX_T, MOJOLEARN_DTYPE_F32, NULL,
                                  0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL),
             "CrostonClassic.fit(y, X)");
     EXPECT_TEXT("NotImplementedError: Croston: exogenous regressors are not supported (nor in the reference)");
-    OK(mojolearn_member_free(family, state));
-    /* forecast(y, h=4): one FIT with fit_output PREDICT, equal to fit(y).predict(4) */
-    OK(mojolearn_estimator_new_named("CrostonClassic", 1, ak, akk, ann, NULL, at, NULL, &family, &state));
-    const char *hk[1] = {"h"};
-    const int64_t ints[1] = {MOJOLEARN_VALUE_INT};
-    double hn[1] = {4};
-    int64_t hi[1] = {4};
-    float again[FX_S * 4];
-    OK(mojolearn_member_fit(family, state, NULL, 0, 0, MOJOLEARN_DTYPE_F32, y, FX_S, FX_T, MOJOLEARN_DTYPE_F32, NULL, 0,
-                            MOJOLEARN_DTYPE_F32, 0, 0, MOJOLEARN_OP_PREDICT, again, FX_S, 4, MOJOLEARN_DTYPE_F32, 1, hk,
-                            ints, hn, hi, NULL, NULL));
-    CHECK(memcmp(fc, again, sizeof fc) == 0, "CrostonClassic.forecast(y, 4) differs from fit(y).predict(4)");
-    /* forecast(2 y, h=-1) is refused by its predict and keeps the previous fit: the door stages the fit and commits
-     * it only after the predict returned (xseq_forecast_native_door.mojo:767-820, `forecast_commit` at :820) */
-    {
-        float y2[FX_S * FX_T];
-        for (int i = 0; i < FX_S * FX_T; i++) y2[i] = 2.0f * y[i];
-        double mn[1] = {-1};
-        int64_t mi[1] = {-1};
-        float none[1];
-        REFUSED(mojolearn_member_fit(family, state, NULL, 0, 0, MOJOLEARN_DTYPE_F32, y2, FX_S, FX_T, MOJOLEARN_DTYPE_F32,
-                                     NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0, MOJOLEARN_OP_PREDICT, none, FX_S, 0,
-                                     MOJOLEARN_DTYPE_F32, 1, hk, ints, mn, mi, NULL, NULL),
-                "CrostonClassic.forecast(2 y, -1)");
-        EXPECT_TEXT("Croston: h must be >= 0");
-        float kept[FX_S * 4];
-        OK(fx_int1(family, state, 0, "h", 4, kept, FX_S, 4));
-        CHECK(memcmp(kept, again, sizeof kept) == 0, "CrostonClassic: a refused forecast(2 y, -1) replaced the fit");
-    }
-    const char *fk[2] = {"h", "fitted"};
-    const int64_t fkk[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_BOOL};
-    double fn[2] = {4, 1};
-    int64_t fi[2] = {4, 1};
-    REFUSED(mojolearn_member_fit(family, state, NULL, 0, 0, MOJOLEARN_DTYPE_F32, y, FX_S, FX_T, MOJOLEARN_DTYPE_F32, NULL,
-                                 0, MOJOLEARN_DTYPE_F32, 0, 0, MOJOLEARN_OP_PREDICT, again, FX_S, 4, MOJOLEARN_DTYPE_F32,
-                                 2, fk, fkk, fn, fi, NULL, NULL), "CrostonClassic.forecast(y, 4, fitted=True)");
-    EXPECT_TEXT("NotImplementedError: croston: fitted values are not implemented");
     OK(mojolearn_member_free(family, state));
     /* CrostonSBA: the classic forecast times 0.95 (_x_sequence_croston.py:204); CrostonOptimized: finite and flat */
     OK(mojolearn_estimator_new_named("CrostonSBA", 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state));
@@ -239,8 +189,7 @@ static void fx_garch_case(void) {
     int64_t family = -1, state = 0, r = 0, c = 0, t = -1;
     OK(mojolearn_estimator_new_named("GARCH", 1, mk, mkk, mnn, NULL, mt, NULL, &family, &state));
     float fc[FX_S * 5];
-    REFUSED(fx_int1(family, state, 0, "horizon", 1, fc, FX_S, 1), "GARCH.forecast(1) before fit");
-    EXPECT_TEXT("AttributeError: GARCH: call fit() before forecast()");
+    /* lane csmoke2-b: forecast(1) before a fit is the member case csmoke_b.p3fcstx_garch_case_forecast_before_fit */
     const char *hk[1] = {"horizon"};
     const int64_t ints[1] = {MOJOLEARN_VALUE_INT};
     double hn[1] = {3};
@@ -293,28 +242,8 @@ static void fx_garch_case(void) {
     REFUSED(fx_fit(family, state, bad, FX_S, FX_G, 0, NULL, NULL, NULL, NULL, NULL), "GARCH.fit of a NaN");
     EXPECT_TEXT("GARCH: y holds a non-finite value");
     OK(mojolearn_member_free(family, state));
-    /* the construction rules (forecast_initialize_pyapi_pack.mojo:72-84) */
-    const char *ok3[3] = {"p", "o", "q"};
-    const int64_t ik3[3] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
-    double zero3[3] = {0, 0, 0};
-    int64_t izero3[3] = {0, 0, 0};
-    REFUSED(mojolearn_estimator_new_named("GARCH", 3, ok3, ik3, zero3, izero3, NULL, NULL, &family, &state),
-            "GARCH(p=0, o=0, q=0)");
-    EXPECT_TEXT("ValueError: GARCH: p, o, q >= 0 with at least one term");
-    double gjr[3] = {0, 1, 1};
-    int64_t igjr[3] = {0, 1, 1};
-    REFUSED(mojolearn_estimator_new_named("GARCH", 3, ok3, ik3, gjr, igjr, NULL, NULL, &family, &state),
-            "GARCH(p=0, o=1, q=1)");
-    EXPECT_TEXT("ValueError: GARCH: o > 0 needs p > 0 (arch refuses it too)");
-    const char *ar[1] = {"AR"};
-    REFUSED(mojolearn_estimator_new_named("GARCH", 1, mk, mkk, mnn, NULL, ar, NULL, &family, &state), "GARCH(mean='AR')");
-    EXPECT_TEXT("NotImplementedError: GARCH: mean must be Constant or Zero");
-    const char *pk[1] = {"power"};
-    int64_t pkk[1] = {MOJOLEARN_VALUE_FLOAT};
-    double pnn[1] = {3.0};
-    REFUSED(mojolearn_estimator_new_named("GARCH", 1, pk, pkk, pnn, NULL, NULL, NULL, &family, &state),
-            "GARCH(power=3.0)");
-    EXPECT_TEXT("NotImplementedError: GARCH: power != 2 is not implemented");
+    /* lane csmoke2-b: the construction rules (p = o = q = 0, o without p, mean='AR', power=3.0) are the member cases
+       csmoke_b.p3fcstx_garch_case_no_term, _o_without_p, _mean_ar, _power_three */
 }
 
 /* a PREDICT with TWO outputs (the method's dst and its second output), both rows x cols float32 */
@@ -382,18 +311,8 @@ static void fx_garch_t_case(void) {
     CHECK(isfinite(fc[0]) && fc[0] > 0.0f, "GARCH(dist='t').forecast(1) %g", fc[0]);
     OK(mojolearn_member_free(family, sn));
     OK(mojolearn_member_free(family, st));
-    const char *skew[1] = {"skewt"}, *laplace[1] = {"laplace"};
-    REFUSED(mojolearn_estimator_new_named("GARCH", 1, dk, dkk, dnn, NULL, skew, NULL, &family, &st), "GARCH(dist='skewt')");
-    EXPECT_TEXT("NotImplementedError: GARCH: dist='skewt' is not implemented (served: 'normal', 'gaussian', 't', "
-                "'studentst')");
-    REFUSED(mojolearn_estimator_new_named("GARCH", 1, dk, dkk, dnn, NULL, laplace, NULL, &family, &st),
-            "GARCH(dist='laplace')");
-    EXPECT_TEXT("ValueError: Unknown model type in dist");
-    const char *pk[1] = {"power"};
-    int64_t pkk[1] = {MOJOLEARN_VALUE_FLOAT};
-    double nan1[1] = {NAN};
-    REFUSED(mojolearn_estimator_new_named("GARCH", 1, pk, pkk, nan1, NULL, NULL, NULL, &family, &st), "GARCH(power=nan)");
-    EXPECT_TEXT("NotImplementedError: GARCH: power != 2 is not implemented");
+    /* lane csmoke2-b: dist='skewt', dist='laplace' and power=nan refused at construction are the member cases
+       csmoke_b.p3fcstx_garch_t_case_skewt, _laplace, _power_nan */
 }
 
 /* GARCH simulation (XS_GARCH_SIMULATE, sequence/garch_sim_impl.mojo). Data: a GARCH(1,1) path (omega 0.1, alpha 0.1,

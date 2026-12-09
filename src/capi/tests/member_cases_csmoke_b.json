@@ -277,6 +277,99 @@
        {"attribute": "model_", "refusal": {"text": "AttributeError: 'Theta' object has no attribute 'model_'"}},
        {"method": "predict", "values": [{"key": "h", "kind": "int", "integer": 5}],
         "refusal": {"text": "NotFittedError: This Theta instance is not fitted yet. Call 'fit' with appropriate arguments before using predict."}}
-     ]}
+     ]},
+
+    {"name": "p3fcstx_croston_case_before_fit",
+     "fixture": "capi/tests/smoke_p3fcstx.h:129-143 fx_croston_case: CrostonClassic(alias='demand') before a fit: predict(h=4) is Python's NotFittedError, mean_ the plain attribute's AttributeError",
+     "estimator": "CrostonClassic",
+     "construct": [{"param": "alias", "kind": "str", "value": "demand"}],
+     "calls": [
+       {"method": "predict", "values": [{"key": "h", "kind": "int", "integer": 4}],
+        "refusal": {"text": "NotFittedError: This CrostonClassic instance is not fitted yet. Call 'fit' with appropriate arguments before using predict."}},
+       {"attribute": "mean_", "refusal": {"text": "AttributeError: 'CrostonClassic' object has no attribute 'mean_'"}}
+     ]},
+
+    {"name": "p3fcstx_croston_case_refusals",
+     "fixture": "capi/tests/smoke_p3fcstx.h:144-165 fx_croston_case: CrostonClassic(alias='demand') fitted on the two series of fx_croston_series (:121-124: y[s][t] = 1 + (t + s) % 5 where t % 3 == s, else 0): predict() names _Croston, predict(h=-1) and predict(h=4, level=90) refused in the door's words",
+     "estimator": "CrostonClassic",
+     "construct": [{"param": "alias", "kind": "str", "value": "demand"}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "y", "dtype": "F32", "rows": 2, "cols": 24, "data": [1, 0, 0, 4, 0, 0, 2, 0, 0, 5, 0, 0, 3, 0, 0, 1, 0, 0, 4, 0, 0, 2, 0, 0, 0, 3, 0, 0, 1, 0, 0, 4, 0, 0, 2, 0, 0, 5, 0, 0, 3, 0, 0, 1, 0, 0, 4, 0]}]},
+       {"method": "predict", "refusal": {"text": "TypeError: _Croston.predict() missing 1 required positional argument: 'h'"}},
+       {"method": "predict", "values": [{"key": "h", "kind": "int", "integer": -1}], "refusal": {"text": "Croston: h must be >= 0"}},
+       {"method": "predict", "values": [{"key": "h", "kind": "int", "integer": 4}, {"key": "level", "kind": "int", "integer": 90}],
+        "refusal": {"text": "NotImplementedError: Croston: prediction intervals are not implemented"}}
+     ]},
+
+    {"name": "p3fcstx_croston_case_forecast",
+     "fixture": "capi/tests/smoke_p3fcstx.h:149, :173-209 fx_croston_case: CrostonClassic(alias='demand').forecast(y, h=4) (one FIT with fit_output PREDICT) equals fit(y).predict(h=4) bit for bit; forecast(2 y, h=-1) is refused by its predict and keeps the previous fit (predict(4) unchanged); forecast(y, h=4, fitted=True) refused in the door's words",
+     "estimator": "CrostonClassic",
+     "construct": [{"param": "alias", "kind": "str", "value": "demand"}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "y", "dtype": "F32", "rows": 2, "cols": 24, "data": [1, 0, 0, 4, 0, 0, 2, 0, 0, 5, 0, 0, 3, 0, 0, 1, 0, 0, 4, 0, 0, 2, 0, 0, 0, 3, 0, 0, 1, 0, 0, 4, 0, 0, 2, 0, 0, 5, 0, 0, 3, 0, 0, 1, 0, 0, 4, 0]}]},
+       {"method": "predict", "values": [{"key": "h", "kind": "int", "integer": 4}], "as": "$fc"},
+       {"make": {"estimator": "CrostonClassic", "construct": [{"param": "alias", "kind": "str", "value": "demand"}]}, "as": "$second"},
+       {"method": "forecast", "on": "$second", "values": [{"key": "h", "kind": "int", "integer": 4}],
+        "arrays": [{"key": "y", "dtype": "F32", "rows": 2, "cols": 24, "data": [1, 0, 0, 4, 0, 0, 2, 0, 0, 5, 0, 0, 3, 0, 0, 1, 0, 0, 4, 0, 0, 2, 0, 0, 0, 3, 0, 0, 1, 0, 0, 4, 0, 0, 2, 0, 0, 5, 0, 0, 3, 0, 0, 1, 0, 0, 4, 0]}],
+        "expect": [{"same_as": "$fc"}]},
+       {"method": "forecast", "on": "$second", "values": [{"key": "h", "kind": "int", "integer": -1}],
+        "arrays": [{"key": "y", "dtype": "F32", "rows": 2, "cols": 24, "data": [2, 0, 0, 8, 0, 0, 4, 0, 0, 10, 0, 0, 6, 0, 0, 2, 0, 0, 8, 0, 0, 4, 0, 0, 0, 6, 0, 0, 2, 0, 0, 8, 0, 0, 4, 0, 0, 10, 0, 0, 6, 0, 0, 2, 0, 0, 8, 0]}],
+        "refusal": {"text": "Croston: h must be >= 0"}},
+       {"method": "predict", "on": "$second", "values": [{"key": "h", "kind": "int", "integer": 4}], "expect": [{"same_as": "$fc"}]},
+       {"method": "forecast", "on": "$second", "values": [{"key": "h", "kind": "int", "integer": 4}, {"key": "fitted", "kind": "bool", "integer": 1}],
+        "arrays": [{"key": "y", "dtype": "F32", "rows": 2, "cols": 24, "data": [1, 0, 0, 4, 0, 0, 2, 0, 0, 5, 0, 0, 3, 0, 0, 1, 0, 0, 4, 0, 0, 2, 0, 0, 0, 3, 0, 0, 1, 0, 0, 4, 0, 0, 2, 0, 0, 5, 0, 0, 3, 0, 0, 1, 0, 0, 4, 0]}],
+        "refusal": {"text": "NotImplementedError: croston: fitted values are not implemented"}}
+     ]},
+
+    {"name": "p3fcstx_garch_case_forecast_before_fit",
+     "fixture": "capi/tests/smoke_p3fcstx.h:235-243 fx_garch_case: GARCH(mean='Zero').forecast(horizon=1) before a fit refused in the door's words",
+     "estimator": "GARCH",
+     "construct": [{"param": "mean", "kind": "str", "value": "Zero"}],
+     "calls": [
+       {"method": "forecast", "values": [{"key": "horizon", "kind": "int", "integer": 1}],
+        "refusal": {"text": "AttributeError: GARCH: call fit() before forecast()"}}
+     ]},
+
+    {"name": "p3fcstx_garch_case_no_term",
+     "fixture": "capi/tests/smoke_p3fcstx.h:296-303 fx_garch_case: GARCH(p=0, o=0, q=0) refused at construction",
+     "estimator": "GARCH",
+     "construct": [{"param": "p", "kind": "int", "value": 0}, {"param": "o", "kind": "int", "value": 0}, {"param": "q", "kind": "int", "value": 0}],
+     "refusal": {"text": "ValueError: GARCH: p, o, q >= 0 with at least one term"}},
+
+    {"name": "p3fcstx_garch_case_o_without_p",
+     "fixture": "capi/tests/smoke_p3fcstx.h:304-308 fx_garch_case: GARCH(p=0, o=1, q=1) refused at construction",
+     "estimator": "GARCH",
+     "construct": [{"param": "p", "kind": "int", "value": 0}, {"param": "o", "kind": "int", "value": 1}, {"param": "q", "kind": "int", "value": 1}],
+     "refusal": {"text": "ValueError: GARCH: o > 0 needs p > 0 (arch refuses it too)"}},
+
+    {"name": "p3fcstx_garch_case_mean_ar",
+     "fixture": "capi/tests/smoke_p3fcstx.h:309-311 fx_garch_case: GARCH(mean='AR') refused at construction",
+     "estimator": "GARCH",
+     "construct": [{"param": "mean", "kind": "str", "value": "AR"}],
+     "refusal": {"text": "NotImplementedError: GARCH: mean must be Constant or Zero"}},
+
+    {"name": "p3fcstx_garch_case_power_three",
+     "fixture": "capi/tests/smoke_p3fcstx.h:312-317 fx_garch_case: GARCH(power=3.0) refused at construction",
+     "estimator": "GARCH",
+     "construct": [{"param": "power", "kind": "float", "value": 3.0}],
+     "refusal": {"text": "NotImplementedError: GARCH: power != 2 is not implemented"}},
+
+    {"name": "p3fcstx_garch_t_case_skewt",
+     "fixture": "capi/tests/smoke_p3fcstx.h:385-388 fx_garch_t_case: GARCH(dist='skewt') refused at construction in forecast_run_garch_dist_code's words",
+     "estimator": "GARCH",
+     "construct": [{"param": "dist", "kind": "str", "value": "skewt"}],
+     "refusal": {"text": "NotImplementedError: GARCH: dist='skewt' is not implemented (served: 'normal', 'gaussian', 't', 'studentst')"}},
+
+    {"name": "p3fcstx_garch_t_case_laplace",
+     "fixture": "capi/tests/smoke_p3fcstx.h:389-391 fx_garch_t_case: GARCH(dist='laplace') refused at construction in arch's words",
+     "estimator": "GARCH",
+     "construct": [{"param": "dist", "kind": "str", "value": "laplace"}],
+     "refusal": {"text": "ValueError: Unknown model type in dist"}},
+
+    {"name": "p3fcstx_garch_t_case_power_nan",
+     "fixture": "capi/tests/smoke_p3fcstx.h:392-396 fx_garch_t_case: GARCH(power=nan) refused at construction",
+     "estimator": "GARCH",
+     "construct": [{"param": "power", "kind": "float", "value": "nan"}],
+     "refusal": {"text": "NotImplementedError: GARCH: power != 2 is not implemented"}}
   ]
 }
