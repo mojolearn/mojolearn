@@ -5870,3 +5870,76 @@ def mojolearn_estimator_set_attribute(estimator: Int, state: Int, attribute: Int
         return CAPI_OK
     except error:
         return _refused(String(error))
+
+
+from recipe.check_entry import check_state_text as _thin7_check_state_text, CHECK_ADDRESSES as _THIN7_CHECK_ADDRESSES
+from recipe.check_entry import CHECK_INTS as _THIN7_CHECK_INTS, CHECK_NONE as _THIN7_CHECK_NONE
+from core.member_result import member_result_text_value as _thin7_text_value
+
+#: CausalLM's "check" method (core/schema/lm_causal.json query 15; transformer/causal_member.mojo LM_M_CHECK)
+comptime CAUSAL_CHECK_QUERY = 15
+
+
+def _causal_check_call(state: Int, n_keywords: Int, keywords: Int, kinds: Int, numbers: Int, integers: Int,
+                       texts: Int, tuples: Int, handles: Int, n_arrays: Int, array_keys: Int, arrays: Int, ranks: Int,
+                       shapes: Int, array_dtypes: Int, result: Int) -> Int:
+    """CAUSALLM.CHECK (lane thin7-core, item 3; gaps-core FOR 4): `CausalLM.check(ids, *, method=None)` is the core
+    check of THIS state (the old package's causal_lm.py `check`: mojolearn.check(self, ids, method=method)): its
+    request laid out as recipe/check_model_entry.mojo lays it out over a loaded state (ids as X, the method text, the
+    state's handle) and the ONE check body run (recipe/check_entry.mojo `check_state_text`); the answer is the method's
+    "value" output, ONE JSON text in a RESULT. The C root is the one place that imports both the check and the member
+    table without a module cycle (the host door is imported by the check). Called by `_call_named_body` for a
+    LM_CAUSAL state's query 15 only; once per check, never on another call."""
+    if result == 0:
+        return _arguments("CausalLM.check: its answer is a RESULT (result must not be NULL)")
+    if n_arrays != 1 or arrays == 0 or ranks == 0 or shapes == 0 or array_dtypes == 0:
+        return _arguments("CausalLM.check: takes one array, ids (rank 1 or 2, int32 or int64), got "
+            + String(n_arrays) + " arrays")
+    var order: List[String] = ["method"]
+    var named = _c_named(n_keywords, keywords, kinds, numbers, integers, texts, tuples, handles, False, order,
+                         "CausalLM.check")
+    if named.refusal.byte_length() > 0:
+        return _named_refusal(named)
+    try:
+        var method = String("")
+        var given_method = False
+        for i in range(len(named.keys)):  # small-loop(the call's keywords: method)
+            if named.keys[i] != "method":
+                raise Error("TypeError: CausalLM.check() got an unexpected keyword argument '" + named.keys[i] + "'")
+            if named.values[i].kind == SCHEMA_VALUE_TEXT:
+                method = named.values[i].text.copy()
+                given_method = True
+            elif named.values[i].kind != SCHEMA_VALUE_NONE:
+                raise Error("TypeError: CausalLM.check: method must be a str or None")
+        var rank = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=ranks)[0])
+        var extents = Int(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=shapes)[0])
+        var ext = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=extents)
+        if rank < 1 or rank > 2 or extents == 0:
+            raise Error("ValueError: CausalLM.check: ids is rank 1 or 2, got rank " + String(rank))
+        var words_a = List[Int](length=_THIN7_CHECK_ADDRESSES, fill=0)
+        var words_q = List[Int](length=_THIN7_CHECK_INTS, fill=0)
+        words_a[1] = Int(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=arrays)[0])
+        words_a[2] = Int(method.unsafe_ptr()) if given_method else 0
+        words_q[1] = Int(ext[0])
+        words_q[2] = Int(ext[1]) if rank == 2 else 1
+        words_q[3] = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=array_dtypes)[0])
+        words_q[4] = rank
+        words_q[5] = method.byte_length()
+        words_q[7] = state
+        words_q[9] = _THIN7_CHECK_NONE
+        var text = _thin7_check_state_text(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(
+            words_a.unsafe_ptr())), MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(words_q.unsafe_ptr())))
+        _ = len(words_a)  # read through their addresses by the check above
+        _ = len(words_q)
+        _ = method.byte_length()  # its bytes lent through words_a[2]
+        var bytes = List[UInt8]()
+        var view = text.as_bytes()
+        for b in range(len(view)):  # once per check: the answer's bytes into its RESULT field
+            bytes.append(view[b])
+        var n = len(bytes)
+        var fields = List[ResultArray]()
+        fields.append(_thin7_text_value(ResultArray(String("value"), MEMBER_U8, 1, n, 0, bytes^)))
+        _put(result, result_mint(-1, fields^))
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
