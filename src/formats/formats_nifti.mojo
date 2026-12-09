@@ -34,7 +34,8 @@ convert one format into another.
 CARE: once per file: one read, one inflate, one header parse; the voxel loop is split across the host's workers by
 output rows (`host_parallelize`, row-independent: no task count moves a bit). A PAR/REC file's planes take their own
 task body (chosen once per call), so the NIfTI loop carries no per-voxel or per-row test for them. State: none."""
-from std.math import isfinite, sqrt
+from std.math import isfinite
+from core.d64_words import dsqrt64
 from std.memory import bitcast
 from std.os.path import isfile
 from core.host_parallel import host_parallelize
@@ -364,7 +365,7 @@ def _quat_rotation(b: Float64, c: Float64, d: Float64) raises -> List[Float64]:
         if w2 < -3.0 * 1.1920928955078125e-07:
             raise Error("ValueError: w2 should be positive, but is " + String(w2))
     else:
-        w = sqrt(w2)
+        w = dsqrt64(w2)  # the owned float64 sqrt (lane mathlint): IEEE on the host, the same word
     var n = w * w + b * b + c * c + d * d
     var r = List[Float64](length=9, fill=0.0)
     if n < 2.220446049250313e-16:
