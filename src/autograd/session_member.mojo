@@ -1612,6 +1612,84 @@ def _fit_parameters(a: SessionArgs, k: Int) raises -> Tuple[Bool, List[Int]]:
     return (True, selected^)
 
 
+struct _NamedInputs(Movable):
+    """The caller's array block reordered to an ImportedProgram's declared inputs (the words a SessionArrays views:
+    kept alive by the caller of `_imported_inputs` until the run returns)."""
+    var arrays: List[Int]
+    var ranks: List[Int64]
+    var shapes: List[Int]
+    var dtypes: List[Int64]
+
+    def __init__(out self):
+        self.arrays = List[Int]()
+        self.ranks = List[Int64]()
+        self.shapes = List[Int]()
+        self.dtypes = List[Int64]()
+
+
+def _imported_inputs(io: String, given: SessionArrays, mut held: _NamedInputs) raises -> SessionArrays:
+    """ImportedProgram.run / profile / run_dynamic: the inputs by position or BY NAME, as the deleted door read them
+    (old bindings/autograd_program_pyapi_door.mojo:779-811 `ops_imported_run_py`, lane deleted-doors-audit: the
+    schema's run is "named", but nothing read the names, so named inputs in another order bound the wrong arrays).
+    Named: every caller key a declared input, every declared input given, reordered into the declared order; the
+    door's four refusals in its words. Once per call over the declared inputs (a handful); the arrays are not copied:
+    only their words are reordered into `held`."""
+    var raw = List[UInt8]()
+    var bytes = io.as_bytes()
+    for j in range(len(bytes)):  # small-loop(the descriptors' JSON, a few hundred bytes, once per call)
+        raw.append(bytes[j])
+    var doc = JsonDoc()
+    var root = json_parse(doc, raw)
+    var ins = json_member(doc, root, "inputs")
+    var n = json_count(doc, ins)
+    var names = List[String](capacity=n)
+    for q in range(n):  # driver-loop: over the model's declared inputs (descriptors)
+        names.append(json_string(doc, json_item(doc, json_item(doc, ins, q), 0)))
+    var keyed = 0
+    if given.keys != 0:
+        for i in range(given.count):  # small-loop(the caller's inputs: a handful)
+            if _IP(unsafe_from_address=given.keys)[i] != 0:
+                keyed += 1
+    if keyed == 0:
+        if given.count != n:
+            raise Error("ValueError: the model takes " + String(n) + " inputs, got " + String(given.count))
+        return given
+    if keyed != given.count:
+        raise Error("ValueError: pass the inputs either in order or by name, not both")
+    var keys = List[String](capacity=given.count)
+    for i in range(given.count):  # small-loop(the caller's inputs: a handful)
+        var p = UnsafePointer[UInt8, MutUntrackedOrigin](unsafe_from_address=_IP(unsafe_from_address=given.keys)[i])
+        var k = List[UInt8]()
+        var b = 0
+        while p[b] != 0:  # small-loop(one name's bytes)
+            k.append(p[b])
+            b += 1
+        keys.append(String(unsafe_from_utf8=k^))
+    for i in range(len(keys)):  # small-loop(the caller's inputs: a handful)
+        var known = False
+        for q in range(n):  # small-loop(the declared inputs)
+            if names[q] == keys[i]:
+                known = True
+        if not known:
+            var listed = String("")
+            for q in range(n):  # small-loop(the declared inputs, refusal path only)
+                listed += (", " if q > 0 else "") + names[q]
+            raise Error("ValueError: the model has no input '" + keys[i] + "' (inputs: " + listed + ")")
+    for q in range(n):  # driver-loop: over the model's declared inputs
+        var at = -1
+        for i in range(len(keys)):  # small-loop(the caller's inputs: a handful)
+            if keys[i] == names[q]:
+                at = i
+        if at < 0:
+            raise Error("ValueError: input '" + names[q] + "' is missing")
+        held.arrays.append(_IP(unsafe_from_address=given.arrays)[at])
+        held.ranks.append(_I64P(unsafe_from_address=given.ranks)[at] if given.ranks != 0 else Int64(0))
+        held.shapes.append(_IP(unsafe_from_address=given.shapes)[at] if given.shapes != 0 else 0)
+        held.dtypes.append(_I64P(unsafe_from_address=given.dtypes)[at])
+    return SessionArrays(Int(held.arrays.unsafe_ptr()), n, Int(held.ranks.unsafe_ptr()),
+                         Int(held.shapes.unsafe_ptr()), Int(held.dtypes.unsafe_ptr()))
+
+
 def _program_method[E: Exec & Movable & Deinitable, KIND: Int](
     slot: _SlotPtr, query: Int, a: SessionArgs, arrays: SessionArrays, mut sink: SessionSink,
 ) raises:
@@ -1630,14 +1708,20 @@ def _program_method[E: Exec & Movable & Deinitable, KIND: Int](
     var s = _session_ptr[E](owner)
     var sid = owner[].sid
     var pid = slot[].pid
-    if query == SESSION_Q_PROGRAM_RUN or query == SESSION_Q_PROGRAM_PROFILE:
-        # run(*arrays, dynamic_shapes=False, optimize=False); profile(...) the same with the report
-        _program_execute[E, KIND](s, sid, pid, arrays, 0, arrays.count, a.truthy(0), a.truthy(1),
-                                  query == SESSION_Q_PROGRAM_PROFILE, False, sink)
-        return
-    if query == SESSION_Q_PROGRAM_RUN_DYNAMIC:
-        # run_dynamic(*arrays, optimize=False, profile=False): dynamic_shapes 2 (compatibility checked at each node)
-        _program_execute[E, KIND](s, sid, pid, arrays, 0, arrays.count, True, a.truthy(0), a.truthy(1), True, sink)
+    if query == SESSION_Q_PROGRAM_RUN or query == SESSION_Q_PROGRAM_PROFILE or query == SESSION_Q_PROGRAM_RUN_DYNAMIC:
+        var block = arrays
+        var held = _NamedInputs()
+        if slot[].kind == SESSION_KIND_IMPORTED:
+            # ImportedProgram: positional or by name (lane deleted-doors-audit); one compare for a Program
+            block = _imported_inputs(slot[].io, arrays, held)
+        if query == SESSION_Q_PROGRAM_RUN_DYNAMIC:
+            # run_dynamic(*arrays, optimize=False, profile=False): dynamic_shapes 2 (compatibility checked at each node)
+            _program_execute[E, KIND](s, sid, pid, block, 0, block.count, True, a.truthy(0), a.truthy(1), True, sink)
+        else:
+            # run(*arrays, dynamic_shapes=False, optimize=False); profile(...) the same with the report
+            _program_execute[E, KIND](s, sid, pid, block, 0, block.count, a.truthy(0), a.truthy(1),
+                                      query == SESSION_Q_PROGRAM_PROFILE, False, sink)
+        _ = held^  # the reordered words the run read, kept alive past it
         return
     if query == SESSION_Q_PROGRAM_DESCRIBE:
         # lane parity-nn: the four descriptor attributes of Python's Program, read in place (no program copy)
