@@ -108,7 +108,7 @@ from xtrees.trees_boost_run import (
     boost_ada_session_choice, _sub_seed,
 )
 from xtrees.trees_forest_run import trees_refuse
-from xtrees.trees_ada_fit_run import ADA_MEMBER_SEED_WORD
+from xtrees.trees_ada_plan import ADA_MEMBER_SEED_WORD  # lane untangle3: the leaf, not the RUN
 from xtrees.glue_calls import xt_fast_switches
 
 #: The META classes this file serves (core/meta_admit_named.mojo META_ADMIT_SERVED, kept by the wiring lane).

@@ -45,6 +45,11 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from ensemble.rsf_host_native import rsf_native_v1 as rsf_host_native_v1
 from ensemble.rsf_native import rsf_native_v1 as rsf_device_native_v1
 from ensemble.rsf_release_entry import survx_rsf_release_v1
+# lane untangle3 (O2 of untangle2-meta): one AdaBoost fit's rounds, asked by the META member once per fit
+# (xtrees/seam_ada_fit.mojo), run here where the forest member's run is compiled
+from core.seam_ids_u3 import SEAM_META_ADA_FIT
+from xtrees.trees_ada_plan import AdaFitPlan, AdaFitResult
+from xtrees.trees_ada_fit_run import ada_fit_run
 
 
 def _code_of(entry: NativeDescriptorCall) -> Int:
@@ -96,6 +101,13 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
                 split_put_result(result, _code_of(rsf_device_native_v1))
             else:
                 split_put_result(result, _code_of(survx_rsf_release_v1))
+        return
+    if seam == SEAM_META_ADA_FIT:
+        # lane untangle3 (xtrees/seam_ada_fit.mojo, id 600): once per AdaBoost fit, after every per-call seam above;
+        # the caller's plan and result by address, the single form's statement
+        var plan = MutPointer[AdaFitPlan, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
+        var fitted = MutPointer[AdaFitResult, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))
+        fitted[] = ada_fit_run(plan[])
         return
     raise split_not_here("trees", "seam " + String(seam))
 

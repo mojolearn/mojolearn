@@ -225,7 +225,8 @@ comptime FM_OPTION_CLASS_WEIGHT = 1
 #: makes; the C reader matches the dict's keys to the encoded labels).
 comptime FM_OPTION_CW_TABLE = 2
 comptime FM_WORD_OOB = 11
-comptime FM_WORD_SLOTS = 12
+# FM_WORD_SLOTS (12): ensemble/forest_member_flags.mojo (lane untangle3, moved unchanged), imported back
+from ensemble.forest_member_flags import FM_WORD_SLOTS
 # FM_HEAD (13): core/member_admit_words.mojo (lane split-seams-b, moved unchanged), imported back
 from core.member_admit_words import FM_HEAD
 #: the out-of-bag output blocks, exported by name only

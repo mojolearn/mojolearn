@@ -50,7 +50,8 @@ from ensemble.forest_calls import (
 from ensemble.forest_entry_table import ForestEntryKey, FOREST_TABLE_RF, FOREST_TABLE_ET
 from xtrees.glue_calls import xt_ref
 from xtrees.trees_forest_run import forest_export_counts
-from xtrees.trees_ada_fit_run import AdaFitPlan, AdaFitResult, ada_fit_run, ada_release_handles, ada_release_members
+from xtrees.trees_ada_plan import AdaFitPlan, AdaFitResult, ada_release_handles, ada_release_members  # lane untangle3: the leaf
+from xtrees.trees_ada_fit_run import ada_fit_run
 from xtrees.trees_meta_vote_run import ada_classifier_run, ada_regressor_run, ADA_CODES
 from checks.native_tests.bm_rest_boost_fits import trees_key
 from checks.native_tests.testsuite_cases import require

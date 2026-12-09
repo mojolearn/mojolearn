@@ -9,3 +9,6 @@ forest member's run. Words only: no import, no state."""
 #: as the shard door's ForestFit `tree_start` (the trees' seeds and ids start there). Family-local flag; off (every
 #: older caller), a fit starts at tree 0 as before.
 comptime FM_FLAG_TREE_START = 281474976710656   # 2^48
+# lane untangle3 (2026-12-09): the slot-count word of a forest member's parameter words, moved unchanged out of
+# ensemble/forest_member_run.mojo so the META member's AdaBoost and Bagging config decode names it without the run
+comptime FM_WORD_SLOTS = 12

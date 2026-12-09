@@ -293,12 +293,18 @@ from xtrees.trees_meta_ridge_run import RidgeMultiFit, ridge_multi_fit_run
 from core.arena_cache_run import arena_scope_store_hold, arena_cache_unhold, arena_store_take_rows, arena_cache_free
 from core.arena_cache_run import arena_scope_new, arena_scope_close, arena_scope_finalize
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from xtrees.trees_ada_fit_run import (
-    ADA_MEMBER_SEED_WORD, AdaFitPlan, AdaFitResult, ada_fit_run, ada_release_handles, ada_release_members,
+# lane untangle3 (O2 of untangle2-meta): the AdaBoost plan's words and structs from their leaf; the RUN (the rounds'
+# loop, the forest member's run) once per AdaBoost fit through its seam, compiled in the trees unit
+from xtrees.trees_ada_plan import (
+    ADA_MEMBER_SEED_WORD, AdaFitPlan, AdaFitResult, ada_release_handles, ada_release_members,
     ada_target_extreme,
 )
+from xtrees.seam_ada_fit import seam_ada_fit_run
 from xtrees.trees_forest_run import forest_export_counts
-from ensemble.forest_member_run import FM_HEAD, FM_WORD_SLOTS
+# lane untangle3: the forest member's head and slot-count words from their homes (core / the forest member's words
+# leaf), not the forest member's run
+from core.member_admit_words import FM_HEAD
+from ensemble.forest_member_flags import FM_WORD_SLOTS
 from ensemble.forest_config_run import (
     FOREST_RF_SLOT_BINS, FOREST_RF_SLOT_MAX_SAMPLES, ForestConfig, forest_target_need, forest_target_check,
     FOREST_TARGET_ANY, FOREST_TARGET_POISSON,
@@ -4373,7 +4379,10 @@ def _fit_ada(slot: _SlotPtr, call: _CallPtr) raises:
                 plan.multiply = LabelWeightsDriver(label_weights_native_v1)
     var result = AdaFitResult()
     try:
-        result = ada_fit_run(plan)
+        # lane untangle3: the RUN once per fit through its seam (xtrees/seam_ada_fit.mojo; the single library inlines
+        # `result = ada_fit_run(plan)`), the plan and the result by address
+        seam_ada_fit_run(Int(UnsafePointer(to=plan)), Int(UnsafePointer(to=result)))
+        _ = plan.n  # the run read and rescaled the plan through its address
     except error:
         if staged:
             xf_unstage_input(entry_ref_gil_free(base.route.entry))
