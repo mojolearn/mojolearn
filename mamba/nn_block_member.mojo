@@ -1076,6 +1076,16 @@ def _load_weights(blk: _SlotPtr, call: _CallPtr) raises:
     _load_from(blk, given)
 
 
+def _projection_rows(m: MemberMatrix, dm: Int) -> Int:
+    """The row count of an (intermediate, d_model) projection: its rows, or, when it arrives as ONE row of its
+    elements (`_import`: a model file or a set_params carry), its element count over d_model (a true one-row
+    projection answers 1 either way; a count d_model does not divide is refused by the shape check after). Once per
+    load."""
+    if m.rows > 1 or dm <= 0:
+        return m.rows
+    return (m.rows * m.cols) // dm
+
+
 def _load_from(blk: _SlotPtr, given: List[MemberMatrix]) raises:
     """The block's weights from `given` (its tensors in state_dict order; an absent one: no data), as the door's
     `neural_block_load_state_dict_binding` / `_model_block` (bindings/causal_lm_construct_door.mojo:690-721) admit
@@ -1104,7 +1114,12 @@ def _load_from(blk: _SlotPtr, given: List[MemberMatrix]) raises:
         for i in range(11):  # small-loop(the optional tensors)
             present.append(given[9 + i].supplied())
         var has_gate = given[6].supplied()
-        _transformer_config(config, dm, given[6].rows if has_gate else 0, given[7].rows, has_gate, present)
+        # wave3 (smoke 5767d8c673 identity.nn-ep-transformer-block.model-file 'CausalLM: gate_proj.weight has the
+        # wrong shape'): the intermediate size from the gate's / up's element count when it arrives as one row (a
+        # model file's IMPORT hands every tensor flat, `_import`); it was their row count, 1, so no TransformerBlock
+        # model file loaded. A (rows, d_model) matrix from load_state_dict answers its rows, as before
+        var gate_rows = _projection_rows(given[6], dm) if has_gate else 0
+        _transformer_config(config, dm, gate_rows, _projection_rows(given[7], dm), has_gate, present)
     else:
         _recurrent_dims(config, dm)
     var shapes = _weight_shapes(config)
