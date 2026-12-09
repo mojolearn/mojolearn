@@ -209,7 +209,7 @@ use crate::runtime::{count_of, dict_of, output_reals, output_wholes, split_pairs
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 186942552183901118;
+pub const SCHEMA_HASH: i64 = 963373227596323588;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -40855,10 +40855,9 @@ impl Session {
     /// `shape` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn shape(&self, options: &Options<'_>) -> Result<Vec<i64>> {
+    pub fn shape(&self, options: &Options<'_>) -> Result<Outputs> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        let outputs_ = self.inner.call_admit(M_SESSION__SHAPE.get()?, &arrays_, None, &["data"], Some(options))?.outputs;
-        output_wholes(&outputs_, "shape")
+        Ok(self.inner.call_admit(M_SESSION__SHAPE.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
     /// `numpy` of the Python class: a typed core admission (its values checked by the core, in Python's
@@ -41908,10 +41907,9 @@ impl Session {
     /// `learning_rates` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
-    pub fn learning_rates(&self, options: &Options<'_>) -> Result<Vec<f64>> {
+    pub fn learning_rates(&self, options: &Options<'_>) -> Result<Outputs> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
-        let outputs_ = self.inner.call_admit(M_SESSION__LEARNING_RATES.get()?, &arrays_, None, &["data"], Some(options))?.outputs;
-        output_reals(&outputs_, "learning_rates")
+        Ok(self.inner.call_admit(M_SESSION__LEARNING_RATES.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
     /// `optimizer_state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's

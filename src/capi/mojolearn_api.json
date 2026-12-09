@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 15,
-  "schema_hash": 186942552183901118,
+  "schema_hash": 963373227596323588,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -184733,7 +184733,8 @@
           "container": "tuple",
           "item_types": [
             "float"
-          ]
+          ],
+          "core_nested": true
         }
       ],
       "takes_estimator": false,
@@ -186073,7 +186074,8 @@
           "container": "tuple",
           "item_types": [
             "float"
-          ]
+          ],
+          "core_nested": true
         }
       ],
       "takes_estimator": false,
@@ -188711,7 +188713,8 @@
           "positions": true,
           "split_by": "offsets",
           "split_ends": "offsets",
-          "python_nested": "tuple"
+          "python_nested": "tuple",
+          "core_nested": true
         },
         {
           "name": "offsets",
@@ -224310,7 +224313,8 @@
           "item_types": [
             "int"
           ],
-          "container_rows": true
+          "container_rows": true,
+          "core_nested": true
         },
         {
           "name": "sha256",
@@ -241234,7 +241238,8 @@
             "w_statistic",
             "p_normality",
             "p_global"
-          ]
+          ],
+          "core_nested": true
         },
         {
           "name": "npd_tests",
@@ -241255,7 +241260,8 @@
             "w_statistic",
             "p_normality",
             "p_global"
-          ]
+          ],
+          "core_nested": true
         }
       ],
       "takes_estimator": false,

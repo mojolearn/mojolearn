@@ -53,7 +53,7 @@ from core.function_call import (
 
 comptime FUNCTION_SCHEMA_COUNT = 562
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`: the manifest covers the functions).
-comptime FUNCTION_SCHEMA_HASH = 186942552183901118
+comptime FUNCTION_SCHEMA_HASH = 963373227596323588
 # The table index of each function (by its public path).
 comptime FUNCTION_INDEX_REFINE = 0
 comptime FUNCTION_INDEX_KNN_GRAPH = 1
@@ -25034,7 +25034,9 @@ def _layout_49() -> FunctionLayout:
     var o1 = FunctionOutputSpec(String("band"), 1, 1, 1, 9)
     o1.capacity_slot = 18
     o1.dim0 = 2
+    o1.container_form = 2
     lay.outputs.append(o1^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.texts.append(FunctionTextSpec(String("bounds"), 7, 13))
@@ -25924,7 +25926,9 @@ def _layout_58() -> FunctionLayout:
     var o1 = FunctionOutputSpec(String("band"), 1, 1, 1, 9)
     o1.capacity_slot = 18
     o1.dim0 = 2
+    o1.container_form = 2
     lay.outputs.append(o1^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.texts.append(FunctionTextSpec(String("bounds"), 7, 13))
@@ -27723,6 +27727,7 @@ def _layout_73() -> FunctionLayout:
     o0.positions = True
     o0.split_by = 1
     o0.split_form = 2
+    o0.parts_tuple = True
     lay.outputs.append(o0^)
     var o1 = FunctionOutputSpec(String("offsets"), 2, 3, 1, 3)
     o1.bound_dim = 0
@@ -38676,6 +38681,7 @@ def _layout_166() -> FunctionLayout:
     var lay = FunctionLayout(String("has_fused"), String("linalg_fast.has_fused"), String("mojolearn.linalg.functions.v1"), 20, 0, 24, 71, 8)
     var o0 = FunctionOutputSpec(String("available"), 0, 3, 0, 9)
     o0.elements = 1
+    o0.text_form = 2
     lay.outputs.append(o0^)
     lay.devices = 3
     lay.modes = 3
@@ -38697,6 +38703,7 @@ def _layout_167() -> FunctionLayout:
     var lay = FunctionLayout(String("has_bf16"), String("linalg_fast.has_bf16"), String("mojolearn.linalg.functions.v1"), 21, 0, 24, 71, 8)
     var o0 = FunctionOutputSpec(String("available"), 0, 3, 0, 9)
     o0.elements = 1
+    o0.text_form = 2
     lay.outputs.append(o0^)
     lay.devices = 3
     lay.modes = 3
@@ -39950,6 +39957,7 @@ def _layout_186() -> FunctionLayout:
     lay.arrays.append(a0^)
     var o0 = FunctionOutputSpec(String("packed"), 0, 3, 0, 9)
     o0.elements = 1
+    o0.text_form = 2
     lay.outputs.append(o0^)
     lay.devices = 3
     lay.modes = 3
@@ -55084,6 +55092,8 @@ def _layout_313() -> FunctionLayout:
     o8.capacity_slot = 7
     o8.bound_dim = 0
     o8.bound_mul = 2
+    o8.container_form = 1
+    o8.container_rows = True
     o8.count_output = 10
     o8.count_at = 6
     lay.outputs.append(o8^)
@@ -55096,6 +55106,7 @@ def _layout_313() -> FunctionLayout:
     o10.elements = 7
     o10.hidden = True
     lay.outputs.append(o10^)
+    lay.nested_outputs = True
     lay.result_object = True
     lay.devices = 3
     lay.modes = 3
@@ -67124,10 +67135,33 @@ def _layout_419() -> FunctionLayout:
     lay.outputs.append(o3^)
     var o4 = FunctionOutputSpec(String("npde_tests"), 1, 0, 1, 28)
     o4.bound_add = 11
+    o4.field_names.append(String("n"))
+    o4.field_names.append(String("mean"))
+    o4.field_names.append(String("variance"))
+    o4.field_names.append(String("skewness"))
+    o4.field_names.append(String("kurtosis"))
+    o4.field_names.append(String("t_statistic"))
+    o4.field_names.append(String("p_mean"))
+    o4.field_names.append(String("p_variance"))
+    o4.field_names.append(String("w_statistic"))
+    o4.field_names.append(String("p_normality"))
+    o4.field_names.append(String("p_global"))
     lay.outputs.append(o4^)
     var o5 = FunctionOutputSpec(String("npd_tests"), 1, 0, 1, 29)
     o5.bound_add = 11
+    o5.field_names.append(String("n"))
+    o5.field_names.append(String("mean"))
+    o5.field_names.append(String("variance"))
+    o5.field_names.append(String("skewness"))
+    o5.field_names.append(String("kurtosis"))
+    o5.field_names.append(String("t_statistic"))
+    o5.field_names.append(String("p_mean"))
+    o5.field_names.append(String("p_variance"))
+    o5.field_names.append(String("w_statistic"))
+    o5.field_names.append(String("p_normality"))
+    o5.field_names.append(String("p_global"))
     lay.outputs.append(o5^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.texts.append(FunctionTextSpec(String("decorr_method"), 20, 40))

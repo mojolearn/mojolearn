@@ -31,7 +31,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(186942552183901118LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(963373227596323588LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -1995,9 +1995,9 @@ struct trim_propensity_params {
 };
 
 /// Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed bounds).
-/// Python: trim_propensity(propensity, *, method='crump', bounds=(0.1, 0.9), device=None). Returns the outputs by name: keep (array), band (array).
+/// Python: trim_propensity(propensity, *, method='crump', bounds=(0.1, 0.9), device=None). Returns the outputs by name: keep (array), band (array, nested: Outputs::nested).
 inline Outputs trim_propensity(const Input &propensity, const trim_propensity_params &params = trim_propensity_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("causal.trim_propensity", {}, false, {{"band", "float", false, 0, false, false, false, 0, "", false, false}});  // found once per process
+    static const detail::FunctionTable table("causal.trim_propensity", {}, false, {{"band", "", false, 0, false, false, false, 0, "", true, false}});  // found once per process
     static const char *const names[] = {"propensity"};
     const Input arrays[] = {propensity};
     detail::Pack values = params.pack();
@@ -2283,9 +2283,9 @@ struct trim_propensity_params {
 };
 
 /// Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed bounds).
-/// Python: trim_propensity(propensity, *, method='crump', bounds=(0.1, 0.9), device=None). Returns the outputs by name: keep (array), band (array).
+/// Python: trim_propensity(propensity, *, method='crump', bounds=(0.1, 0.9), device=None). Returns the outputs by name: keep (array), band (array, nested: Outputs::nested).
 inline Outputs trim_propensity(const Input &propensity, const trim_propensity_params &params = trim_propensity_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("trim_propensity", {}, false, {{"band", "float", false, 0, false, false, false, 0, "", false, false}});  // found once per process
+    static const detail::FunctionTable table("trim_propensity", {}, false, {{"band", "", false, 0, false, false, false, 0, "", true, false}});  // found once per process
     static const char *const names[] = {"propensity"};
     const Input arrays[] = {propensity};
     detail::Pack values = params.pack();
@@ -11311,9 +11311,9 @@ struct split_descriptor_params {
 };
 
 /// Describe a cross-validation split so a run can be reproduced: digests of X, y, groups (arrival order) and the fold assignment, the fold sizes, and a digest of the whole descriptor.
-/// Python: split_descriptor(X, y, *, estimator=None, cv=None, groups=None, device=None). Returns the outputs by name: schema (data), n_rows (scalar), n_features (scalar), X_sha256 (data), y_sha256 (data), groups_sha256 (data), fold_assignment_sha256 (data), n_folds (scalar), fold_sizes (data), sha256 (data).
+/// Python: split_descriptor(X, y, *, estimator=None, cv=None, groups=None, device=None). Returns the outputs by name: schema (data), n_rows (scalar), n_features (scalar), X_sha256 (data), y_sha256 (data), groups_sha256 (data), fold_assignment_sha256 (data), n_folds (scalar), fold_sizes (data, nested: Outputs::nested), sha256 (data).
 inline Outputs split_descriptor(const Input &X, const Input &y, const Input &groups = Input(), const split_descriptor_params &params = split_descriptor_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("model_selection.split_descriptor", {}, false, {{"fold_sizes", "int", true, 0, false, false, false, 0, "", false, false}});  // found once per process
+    static const detail::FunctionTable table("model_selection.split_descriptor", {}, false, {{"fold_sizes", "", false, 0, false, false, false, 0, "", true, false}});  // found once per process
     static const char *const names[] = {"X", "y", "groups"};
     const Input arrays[] = {X, y, groups};
     detail::Pack values = params.pack();
@@ -15494,9 +15494,9 @@ struct npde_params {
 };
 
 /// Normalised prediction distribution errors (NPDE) and discrepancies (NPD).
-/// Python: npde(observed, simulated, ids, *, decorr_method='cholesky', lloq=None, cens_method='omit', ties=True, numeric_mode=None, device=None). Returns the outputs by name: npde (array), npd (array), pde (array), pd (array), npde_tests (array), npd_tests (array).
+/// Python: npde(observed, simulated, ids, *, decorr_method='cholesky', lloq=None, cens_method='omit', ties=True, numeric_mode=None, device=None). Returns the outputs by name: npde (array), npd (array), pde (array), pd (array), npde_tests (array, nested: Outputs::nested), npd_tests (array, nested: Outputs::nested).
 inline Outputs npde(const Input &observed, const Input &simulated, const Input &ids, const npde_params &params = npde_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("pharmacometrics.npde");  // found once per process
+    static const detail::FunctionTable table("pharmacometrics.npde", {}, false, {{"npde_tests", "", false, 0, false, false, false, 0, "", true, false}, {"npd_tests", "", false, 0, false, false, false, 0, "", true, false}});  // found once per process
     static const char *const names[] = {"observed", "simulated", "ids"};
     const Input arrays[] = {observed, simulated, ids};
     detail::Pack values = params.pack();

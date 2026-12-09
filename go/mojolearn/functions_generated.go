@@ -1970,7 +1970,7 @@ func CausalComputePropensityScoreDeviceNone() Option {
 	return With("device", None())
 }
 
-var fnCausalTrimPropensity = &function{path: "causal.trim_propensity", forms: []outputForm{{name: "band", container: "tuple", items: []string{"float"}, rows: false, width: 0}}}
+var fnCausalTrimPropensity = &function{path: "causal.trim_propensity", forms: []outputForm{{name: "band", nested: true}}}
 
 // CausalTrimPropensity is causal.trim_propensity: Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed bounds).
 // Its arrays: propensity (F64).
@@ -2190,7 +2190,7 @@ func ComputePropensityScoreDeviceNone() Option {
 	return With("device", None())
 }
 
-var fnTrimPropensity = &function{path: "trim_propensity", forms: []outputForm{{name: "band", container: "tuple", items: []string{"float"}, rows: false, width: 0}}}
+var fnTrimPropensity = &function{path: "trim_propensity", forms: []outputForm{{name: "band", nested: true}}}
 
 // TrimPropensity is trim_propensity: Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed bounds).
 // Its arrays: propensity (F64).
@@ -12019,7 +12019,7 @@ func MetricsPairConfusionMatrixDeviceNone() Option {
 	return With("device", None())
 }
 
-var fnModelSelectionSplitDescriptor = &function{path: "model_selection.split_descriptor", forms: []outputForm{{name: "fold_sizes", container: "list", items: []string{"int"}, rows: true, width: 0}}}
+var fnModelSelectionSplitDescriptor = &function{path: "model_selection.split_descriptor", forms: []outputForm{{name: "fold_sizes", nested: true}}}
 
 // ModelSelectionSplitDescriptor is model_selection.split_descriptor: Describe a cross-validation split so a run can be reproduced: digests of X, y, groups (arrival order) and the fold assignment, the fold sizes, and a digest of the whole descriptor.
 // Its arrays: x (F32/F64/I32/I64); y (F32/F64/I32/I64); groups (F32/F64/I32/I64, nil: not given).
@@ -15812,7 +15812,7 @@ func PharmacometricsVpcDeviceNone() Option {
 	return With("device", None())
 }
 
-var fnPharmacometricsNpde = &function{path: "pharmacometrics.npde"}
+var fnPharmacometricsNpde = &function{path: "pharmacometrics.npde", forms: []outputForm{{name: "npde_tests", nested: true}, {name: "npd_tests", nested: true}}}
 
 // PharmacometricsNpde is pharmacometrics.npde: Normalised prediction distribution errors (NPDE) and discrepancies (NPD).
 // Its arrays: observed (F32); simulated (F32); ids (I32).

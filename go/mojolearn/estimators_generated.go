@@ -532,7 +532,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 186942552183901118
+const schemaHash int64 = 963373227596323588
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -40341,15 +40341,15 @@ func SessionStateIds(v bool) CallOption {
 
 var sessionShapeMethod = &methodInfo{name: "shape", op: opPredict, fitOutput: 0, query: 23, takesY: false, noX: true, result: false}
 
-// Shape runs the Python method shape (a typed core admission: the values in Python's order, checked by the core). Its keyword options: SessionShapeH; it returns shape as []int64.
-func (e *Session) Shape(h int64, opts ...CallOption) ([]int64, error) {
+// Shape runs the Python method shape (a typed core admission: the values in Python's order, checked by the core). Its keyword options: SessionShapeH; it returns shape (data).
+func (e *Session) Shape(h int64, opts ...CallOption) (Array, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
 	r, err := e.base().callAdmit(sessionShapeMethod, arrs_, keys_, []admitOut{{kind: "data"}}, append([]CallOption{SessionShapeH(h)}, opts...))
 	if err != nil {
 		return nil, err
 	}
 	if o, ok := r.Outputs.Get("shape"); ok {
-		return vectorOf[int64](o.Array)
+		return o.Array, nil
 	}
 	return nil, nil
 }
@@ -44133,15 +44133,15 @@ func SessionParamGroupOptimizerClipGradValueNone() CallOption {
 
 var sessionLearningRatesMethod = &methodInfo{name: "learning_rates", op: opPredict, fitOutput: 0, query: 1191, takesY: false, noX: true, result: false}
 
-// LearningRates runs the Python method learning_rates (a typed core admission: the values in Python's order, checked by the core). Its keyword options: SessionLearningRatesOptimizer; it returns learning_rates as []float64.
-func (e *Session) LearningRates(optimizer int64, opts ...CallOption) ([]float64, error) {
+// LearningRates runs the Python method learning_rates (a typed core admission: the values in Python's order, checked by the core). Its keyword options: SessionLearningRatesOptimizer; it returns learning_rates (data).
+func (e *Session) LearningRates(optimizer int64, opts ...CallOption) (Array, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
 	r, err := e.base().callAdmit(sessionLearningRatesMethod, arrs_, keys_, []admitOut{{kind: "data"}}, append([]CallOption{SessionLearningRatesOptimizer(optimizer)}, opts...))
 	if err != nil {
 		return nil, err
 	}
 	if o, ok := r.Outputs.Get("learning_rates"); ok {
-		return vectorOf[float64](o.Array)
+		return o.Array, nil
 	}
 	return nil, nil
 }

@@ -412,7 +412,7 @@ impl<'a> TrimPropensity<'a> {
     }
 }
 
-static F_TRIM_PROPENSITY: FunctionCell = FunctionCell::formed(c"trim_propensity", &[], false, &[OutputForm { name: "band", items: &["float"], rows: false, width: 0, ..OutputForm::BASE }]);
+static F_TRIM_PROPENSITY: FunctionCell = FunctionCell::formed(c"trim_propensity", &[], false, &[OutputForm { name: "band", nested: true, ..OutputForm::BASE }]);
 
 /// Overlap and balance diagnostics of a propensity score (the fields of Python's OverlapResult).
 ///
@@ -10429,7 +10429,7 @@ pub mod causal {
         }
     }
 
-    static F_TRIM_PROPENSITY: FunctionCell = FunctionCell::formed(c"causal.trim_propensity", &[], false, &[OutputForm { name: "band", items: &["float"], rows: false, width: 0, ..OutputForm::BASE }]);
+    static F_TRIM_PROPENSITY: FunctionCell = FunctionCell::formed(c"causal.trim_propensity", &[], false, &[OutputForm { name: "band", nested: true, ..OutputForm::BASE }]);
 
     /// Overlap and balance diagnostics of a propensity score (the fields of Python's OverlapResult).
     ///
@@ -23642,7 +23642,7 @@ pub mod model_selection {
         }
     }
 
-    static F_SPLIT_DESCRIPTOR: FunctionCell = FunctionCell::formed(c"model_selection.split_descriptor", &[], false, &[OutputForm { name: "fold_sizes", items: &["int"], rows: true, width: 0, ..OutputForm::BASE }]);
+    static F_SPLIT_DESCRIPTOR: FunctionCell = FunctionCell::formed(c"model_selection.split_descriptor", &[], false, &[OutputForm { name: "fold_sizes", nested: true, ..OutputForm::BASE }]);
 
     /// The folds cross_val_score and cross_validate use for an integer cv: unshuffled, stratified by class for a classifier, contiguous blocks of rows otherwise.
     ///
@@ -29587,7 +29587,7 @@ pub mod pharmacometrics {
         }
     }
 
-    static F_NPDE: FunctionCell = FunctionCell::new(c"pharmacometrics.npde");
+    static F_NPDE: FunctionCell = FunctionCell::formed(c"pharmacometrics.npde", &[], false, &[OutputForm { name: "npde_tests", nested: true, ..OutputForm::BASE }, OutputForm { name: "npd_tests", nested: true, ..OutputForm::BASE }]);
 
     /// Matrix exponential (scipy.linalg.expm: scaling and squaring with a Pade approximant) of a matrix or a stack of matrices up to 17 x 17.
     ///

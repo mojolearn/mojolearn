@@ -215,7 +215,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 186942552183901118LL;
+inline constexpr std::int64_t schema_hash = 963373227596323588LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -28591,10 +28591,10 @@ public:
     }
 
     /// shape: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: shape (data).
-    std::vector<std::int64_t> shape(const Keywords &keywords = Keywords()) {
+    Outputs shape(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "shape");
         std::vector<Input> arrays_;
-        return detail::output_items<std::int64_t>(call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs, "shape");
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// numpy: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: array (data).
@@ -29523,10 +29523,10 @@ public:
     }
 
     /// learning_rates: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: learning_rates (data).
-    std::vector<double> learning_rates(const Keywords &keywords = Keywords()) {
+    Outputs learning_rates(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "learning_rates");
         std::vector<Input> arrays_;
-        return detail::output_items<double>(call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs, "learning_rates");
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
 
     /// optimizer_state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state_dict (data).
