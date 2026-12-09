@@ -2,20 +2,14 @@
 
 `mojolearn.adapters.medimage` reads NIfTI volumes and DICOM series into the arrays that Mojolearn's
 convolution layers and `UNet` take, and writes predicted masks back so that they line up with the scan in a
-viewer. In the Python package, nibabel and pydicom decode the files; the other language packages use the core
-library's own readers and writers (see [Formats](#formats)). Each array keeps its file's orientation, spacing
-and header next to it.
+viewer. Every language package, Python included, uses the core library's own readers and writers (see
+[Formats](#formats)). Each array keeps its file's orientation, spacing and header next to it.
 
 In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
 
 ## Install
 
-```console
-pip install "mojolearn[medimage]"
-```
-
-The extra installs nibabel and pydicom. `import mojolearn` never imports them; importing
-`mojolearn.adapters.medimage` without them fails with this install hint.
+`pip install mojolearn` is enough: no extra and no file-format package is needed.
 
 ## From scan to mask
 

@@ -65,6 +65,11 @@ jobs:
         # package manifests (Rust, Julia, R, C++) against the one version source; tools/release_capi.py freeze-version
         # writes the hand places with --write
         run: python3 tools/ops/check_versions.py
+      - name: Every experiment-guard module is asserted by the C root and a split unit root
+        # lane lost-mechanisms audit (2026-12-09): a removed or illegal -D MOJOLEARN_* set is refused in every build of
+        # the C library only while a compiled root asserts each guard module's constant (AGENTS.md "Deleting an
+        # experiment" part 4); the same check as merge_checks.sh `guards`
+        run: python3 tools/experiment_guards.py roots
       - name: Shared code never imports family code (the layering of the core)
         # lane split-build round 3 (sub-lane split-layering, 2026-12-08): tools/ops/check_layering.py over the C
         # library's import graph, placed by tools/ops/layering.json and tools/ops/capi_units.json; the report first
