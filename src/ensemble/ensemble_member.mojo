@@ -8006,9 +8006,16 @@ def _set_bag_estimators(slot: _SlotPtr, call: _CallPtr) raises:
     # admission before any copy: every handle live and of its member's family
     for u in range(count):  # driver-loop: over the members (their given handles, read)
         var given = member_state_find(Int(v.handles[u]))
-        if given[].family != slot[].plans[u].family:
+        if given[].family != slot[].plans[u].family or given[].plan.kind != slot[].plans[u].kind:
             raise Error("TypeError: " + name + ".estimators_[" + String(u) + "] is not an estimator of its member's "
                 + "kind")
+        # audit fault-arms (2026-12-09): predict maps a member's probability columns through its held classes
+        # (`unit_held[u]` as class_cols): a given classifier with another class count would index past that list
+        if (u < len(slot[].unit_held) and len(slot[].unit_held[u]) > 0 and len(given[].record.labels) > 0
+                and given[].record.labels[0].count() != len(slot[].unit_held[u])):
+            raise Error("ValueError: " + name + ".estimators_[" + String(u) + "] has "
+                + String(given[].record.labels[0].count()) + " classes, its member holds "
+                + String(len(slot[].unit_held[u])))
     var fresh = List[Int](capacity=count)
     try:
         for u in range(count):  # driver-loop: over the members (one copy of each given fitted state)

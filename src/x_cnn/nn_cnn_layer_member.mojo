@@ -1752,6 +1752,16 @@ def _set_pool_indices(slot: _SlotP, data: Int, count: Int, dtype: Int) raises:
         raise Error("TypeError: pool indices must be contiguous native int32")
     var words = List[Int32](length=n, fill=Int32(0))
     unsafe_memcpy(dest=words.unsafe_ptr(), src=_I32P(unsafe_from_address=data), count=n)
+    # audit fault-arms (2026-12-09): a winner is a position in its input plane (h * W + w of the last forward's
+    # (N, C, H, W), the 1-D forms H = 1); one outside [0, H * W) is refused, never kept for backward. Once per set.
+    var xs = slot[].pool.x_shape.copy() if is_pool else slot[].adaptive.x_shape.copy()
+    var plane = 1
+    for a in range(2, len(xs)):  # small-loop(the input's spatial dims: one or two)
+        plane *= xs[a]
+    for i in range(n):  # small-loop(one assignment's winners, read once)
+        if Int(words[i]) < 0 or Int(words[i]) >= plane:
+            raise Error("ValueError: pool indices must lie in [0, " + String(plane) + "): index " + String(i)
+                + " is " + String(words[i]))
     if is_pool:
         slot[].pool.set_indices(words^)
     else:
