@@ -66,10 +66,7 @@ from nlme.nmtran_entry import nmtran_text
 from nlme.nmtran_values import nmtran_settings
 from core.member_abi import MemberPlan
 from core.member_families import MEMBER_FAMILY_LM_TOKENIZER, MEMBER_FAMILY_PARALLEL
-from core.parallel_member import parallel_member_attach, parallel_member_v1
-# audit-par: the multi-GPU drivers' device copies of a freed state are released at its free (core/parallel_member.mojo
-# already imports core/parallel_drive.mojo, which imports nothing of this file: no new cycle)
-from core.parallel_drive import par_twin_release_handle
+from core.seam_meta_state import seam_parallel_member_attach, seam_par_twin_release_handle, seam_meta_publish_late
 # lane wire-core2: the late-bound member entries (core/member_late_entry.mojo) are published from here
 from core.member_late_entry import member_late_publish
 from core.member_families import MEMBER_FAMILY_NN_SCVI
@@ -82,8 +79,7 @@ from core.member_families import MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_EXPLAIN
 # lane integ2 (lm3c (2)): a state output of another family takes that family's route (the door imports it too)
 from core.member_route_resolve import member_route
 from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT
-from core.conformal_member import conformal_member_v1
-from core.explain_member import explain_member_v1
+from core.seam_trees import seam_explain_publish_late
 from core.member_schema_table import SCHEMA_ESTIMATOR_COUNT
 from core.seam_lm_tok import seam_tok_state_mint  # lane split-build round 2 (tokenizer/corpus_entry.mojo)
 from core.member_host_params import member_host_named_state, member_host_spec_nested_fit, member_host_lend_specs
@@ -110,9 +106,8 @@ from core.member_notice_text import (
     member_notices_render, MEMBER_NOTICE_CATEGORY_DATA_CONVERSION, MEMBER_NOTICE_COLUMN_Y_TEXT,
 )
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
-from core.ensemble_member import META_MULTI_CLASSIFIER, META_MULTI_REGRESSOR, META_PARAM_COUNT
-from core.meta_admit import meta_admit_release, MetaAdmitFit
-from core.meta_admit_named import meta_admit_renews, meta_admit_renew
+from core.meta_words import META_MULTI_CLASSIFIER, META_MULTI_REGRESSOR, META_PARAM_COUNT, MetaAdmitFit, meta_admit_renews
+from core.seam_meta import seam_meta_admit_release, seam_meta_admit_renew
 
 
 def member_state_mint_made(var made: MemberNamed) raises -> Int:
@@ -128,7 +123,7 @@ def member_state_mint_made(var made: MemberNamed) raises -> Int:
             _ = member_call(made.plan.member, MEMBER_OP_FREE, free)
         except:
             pass
-        meta_admit_release(made.plan)  # one compare for any other family
+        seam_meta_admit_release(made.plan)  # one compare for any other family
         raise error^
 
 
@@ -150,11 +145,11 @@ def member_state_free(family: Int, state: Int) raises:
     _ = member_call(entry[].plan.member, MEMBER_OP_FREE, call)
     # a META state's plan store entry (with the nested clones it owns) goes after its FREE (lane E0's wiring W-2):
     # one compare for every other family
-    meta_admit_release(entry[].plan)
+    seam_meta_admit_release(entry[].plan)
     member_state_release(state)  # the handle, its plan and its record (named values, labels: lane CAPI-STATE)
     # audit-par (lane p1b2's doubt): a parallel driver's cached device copies of this state go now, on their devices
     # (was: kept until the next parallel call's sweep, holding device memory). One lock and a short scan per free
-    par_twin_release_handle(state)
+    seam_par_twin_release_handle(state)
 
 
 def member_state_nested_of(handle: Int64) -> SchemaNested:
@@ -175,13 +170,13 @@ def member_state_publish_late(family: Int) raises:
     construction by every path that can make one (a construction by name here, a raw construction and a model load);
     a repeated publication is a no-op. One lock and a two-entry scan, once per such construction."""
     if family == MEMBER_FAMILY_PARALLEL:
-        member_late_publish(MEMBER_FAMILY_PARALLEL, parallel_member_v1)
+        seam_meta_publish_late(family)
     elif family == MEMBER_FAMILY_NN_SCVI:
         seam_scvi_publish_late()
     elif family == MEMBER_FAMILY_CONFORMAL:
-        member_late_publish(MEMBER_FAMILY_CONFORMAL, conformal_member_v1)
+        seam_meta_publish_late(family)
     elif family == MEMBER_FAMILY_EXPLAIN:
-        member_late_publish(MEMBER_FAMILY_EXPLAIN, explain_member_v1)
+        seam_explain_publish_late()
 
 
 def member_state_hold_callers(entry: MemberStatePtr):
@@ -347,7 +342,7 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
         # for every other family
         try:
             var minted = member_state_at(e.family, handle)
-            parallel_member_attach(minted[].state, minted[].record, keys, values)
+            seam_parallel_member_attach(minted[].state, minted[].record, keys, values)
         except error:
             try:
                 member_state_free(e.family, handle)
@@ -786,7 +781,7 @@ def member_state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int
     # encode then does not run). Every other state: one compare
     var meta_fit = MetaAdmitFit()
     if operation != MEMBER_OP_PARTIAL_FIT and meta_admit_renews(entry[].plan):
-        meta_fit = meta_admit_renew(entry, call.y, call.classes, rows, cols, keys, values)
+        meta_fit = seam_meta_admit_renew(entry, call.y, call.classes, rows, cols, keys, values)
         call.state = entry[].state
         call.route = entry[].plan.route
         if meta_fit.encoded():
