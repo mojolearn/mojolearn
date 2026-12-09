@@ -155,6 +155,10 @@ from training.native_primitive_dispatch import native_primitive_v1
 from x_decomp.seam_linalg import seam_linalg_native
 from transformer.numeric_profile_parts import NP_MASK_FIXED15_V1, NP_MASK_FP32_V1, NP_PART_HEAD, np_part_on
 from transformer.numeric_profile_parts_sabotage import np_parts_sabotage_device, np_block_parts
+# audit fault-arms (2026-12-09): a model's None reads the process default (`set_numeric_profile`, the environment)
+from core.numeric_profile_table import (
+    np_default, np_profile_index, np_family_index, np_row_computes, np_row_default_for, NP_USE_INFERENCE,
+)
 
 comptime _SlotPtr = MutPointer[NNBlockSlot, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -821,7 +825,17 @@ def _profile_code(kind_name: String, requested: String, given: Bool, mask: Int) 
         raise Error("NotImplementedError: numeric_profile=fixed15_v1 does not compute the " + kind_name + " family")
     if given:
         return name^
-    return String("fixed15_v1") if kind_name == "transformer" else String("fp32_v1")
+    # audit fault-arms (2026-12-09): None is the process's inference default (core/numeric_profile_table.mojo
+    # `np_default`: 'fixed15_v1' until `set_numeric_profile` or MOJOLEARN_NUMERIC_PROFILE names another), as the old
+    # door's `_resolve` read it (bindings/numeric_profile_native_door.mojo:511-520 at 216b2387dc); a family the default
+    # does not compute, or is not the default for, takes the baseline. Was: 'fixed15_v1' for a transformer whatever the
+    # default, so set_numeric_profile computed nothing (dead configuration). Once per model build, never per token.
+    var key = np_default(NP_USE_INFERENCE)
+    var row = np_profile_index(key)
+    var family = np_family_index(kind_name)
+    if row < 0 or family < 0 or not (np_row_computes(row, family) and np_row_default_for(row, family)):
+        return String("fp32_v1")
+    return key^
 
 
 def causal_core_build(p: CausalPlanView, var tensors: Dict[String, CausalTensor], weight_format: String,

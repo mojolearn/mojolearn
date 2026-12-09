@@ -1457,3 +1457,9 @@ checks/native_tests/batch_source.mojo	autograd/checks/sabotage/coverage_program_
 checks/native_tests/batch_source.mojo	autograd/checks/sabotage/coverage_program_training_in_place_cpu.patch	# column: cpu
 checks/native_tests/batch_source.mojo	autograd/checks/sabotage/coverage_program_training_source_unbound_gpu.patch	# column: gpu
 checks/native_tests/batch_source.mojo	autograd/checks/sabotage/coverage_program_training_source_unbound_cpu.patch	# column: cpu
+# ---- audit of lane fault-arms (2026-12-09): property row 28, the process default numeric profile (numeric_profile /
+# set_numeric_profile). fa-profile-default-ignored: transformer/causal_lm_core.mojo `_profile_code` makes a transformer
+# model's numeric_profile=None 'fixed15_v1' whatever the process default (the dead configuration the audit fixed);
+# names: set_numeric_profile, CausalLM.load / CausalLM(...) with numeric_profile=None. Caught by
+# numeric_profile_default_check test_default_selects_the_profile (the 'fp32_v1' default's model). C smoke: none
+checks/native_tests/numeric_profile_default_check.mojo	transformer/sabotage/fa_profile_default_ignored.patch
