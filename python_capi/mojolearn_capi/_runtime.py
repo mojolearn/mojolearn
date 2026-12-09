@@ -1294,17 +1294,9 @@ def _x_in(X, arg="X", x3=False, xdtype=None, x4=False):
         found.keep = (found.keep, arr, X)
         return found
     if xdtype == "given":
-        if x3 and _np is not None and getattr(_np.asarray(X), "ndim", 0) == 3:
-            # parity-nn W-NN17 (lane parity): a "given" X of rank 3 (train_steps' ids (n_steps, batch, length + 1))
-            # in ITS dtype, as the F32 rank-3 path passes it: n rows of t * f columns, t its MOJOLEARN_X_STEPS (a view
-            # of C-order memory; ABI 14: any other layout described, never copied here)
-            arr = _np.asarray(X)
-            if not arr.flags.c_contiguous:
-                return _strided_in(arr, arg)
-            found = _array_in(arr.reshape(arr.shape[0], -1), _GIVEN_CODES, (2,), arg)
-            found.steps = arr.shape[1]
-            found.keep = (found.keep, arr, X)
-            return found
+        # (lane thin6-core, item 1: a "given" X of rank 3, train_steps' ids, is no longer reshaped here: `_x_given_in`
+        # describes it as ONE rank-3 strided descriptor in its dtype, which the core admits as given, steps its second
+        # extent; was the (n, t * f) reshape of parity-nn W-NN17)
         return _x_given_in(X, arg)
     if xdtype == "C64":
         return _array_in(X, (DTYPE_C64,), (2,), arg)
@@ -1599,16 +1591,12 @@ def _x3_in(X, arg="X"):
             found = _matrix_in(arr, arg)
             found.copied = found.copied or arr.base is None  # a DataFrame's block is a view: not a copy
             return found
-        code = _TYPECODE.get(arr.dtype.str)
-        copied = arr is not X and arr.base is None
-        if code is None or not arr.flags.c_contiguous:
-            found = _strided_in(arr, arg)
-            found.keep = (found.keep, X)
-            return found
-        n, t, f = arr.shape
-        flat = arr.reshape(n, t * f)  # a view of the C-ordered rows
-        found = _interface_in(flat, flat.__array_interface__, _CORE_REALS, (2,), arg)
-        found.keep, found.copied, found.steps = (flat, arr, X), copied, t
+        # lane thin6-core (item 1, thin5-core's `_x_in` rank-3 reshape): a rank-3 X is ONE strided descriptor of rank 3
+        # in every layout (the core admits it by pointer when dense, converts once otherwise, and reads its steps from
+        # the second extent: capi `_strided_in`); was this adapter's (n, t * f) reshape of a C-ordered X
+        found = _strided_in(arr, arg)
+        found.keep = (found.keep, X)
+        found.copied = found.copied or (arr is not X and arr.base is None)
         return found
     try:
         mv = memoryview(X)
@@ -1616,15 +1604,7 @@ def _x3_in(X, arg="X"):
         return None
     if mv.ndim != 3:
         return None
-    if not mv.c_contiguous:
-        return _strided_in(mv, arg)  # ABI 14: described; the core converts once
-    n, t, f = mv.shape
-    fmt = mv.format[1:] if mv.format[:1] in ("@", "=") else mv.format
-    found = _buffer_in(mv.cast("B").cast(fmt, (n, t * f)), _CORE_REALS, (2,), arg)
-    if found is None:
-        return _strided_in(mv, arg)
-    found.steps = t
-    return found
+    return _strided_in(mv, arg)  # (lane thin6-core: described in every layout; the core takes it as above)
 
 
 def _pack_classes(named, classes):
