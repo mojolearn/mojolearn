@@ -245,8 +245,7 @@ def mojo_name(define):
              "MOJOLEARN_COLS_ZERO_WIDTH": ("abi", "MEMBER_COLS_ZERO_WIDTH"),
              "MOJOLEARN_VALUE_TREE": ("tree", "SCHEMA_VALUE_TREE"),
              "MOJOLEARN_VALUE_STRIDED": ("capi", "CAPI_VALUE_STRIDED"),
-             # (ABI 15, lane parity-wiring W6: decoded at the C entry into an `_IterableCV` state; no schema kind)
-             "MOJOLEARN_VALUE_FOLD_PAIRS": ("capi", "CAPI_VALUE_FOLD_PAIRS"),
+             # (thin-core audit 2026-12-09: MOJOLEARN_VALUE_FOLD_PAIRS deleted; explicit folds are a TREE)
              "MOJOLEARN_VALUE_BASE1": ("capi", "CAPI_VALUE_BASE1"),  # lane wiring-core
              "MOJOLEARN_VALUE_BOOLS": ("capi", "CAPI_VALUE_BOOLS"),  # lane wiring-rows (G06 W-G06-1)
              # lane adapters-thin (2026-12-09, ABI 15 additions): R's / MATLAB's untyped double; the list answer form

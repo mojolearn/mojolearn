@@ -22,10 +22,9 @@ comptime CAPI_ABI_VERSION = 15
 #: ARRAY value's kind word, never a kind of its own: tuples[i] is then a `mojolearn_strided` descriptor).
 comptime CAPI_VALUE_TREE = 16
 comptime CAPI_VALUE_STRIDED = 64
-#: ABI 15 (lane parity-wiring, parity-large-c W6): explicit folds, a list of (train, test) index pairs as THE FOLDS WORDS
-#: (capi/mojolearn_core.h MOJOLEARN_VALUE_FOLD_PAIRS)
-comptime CAPI_VALUE_FOLD_PAIRS = 17
-#: (capi/mojolearn_core.h MOJOLEARN_VALUE_BASE1; lane wiring-core) or-ed into a FOLD_PAIRS kind: its rows count from 1
+#: (Deleted, thin-core audit 2026-12-09: CAPI_VALUE_FOLD_PAIRS 17; explicit folds are a TREE since lane adapters-thin)
+#: (capi/mojolearn_core.h MOJOLEARN_VALUE_BASE1; lane wiring-core) or-ed into a TREE kind of explicit folds (or a
+#: positions value): its rows count from 1
 comptime CAPI_VALUE_BASE1 = 512
 #: (capi/mojolearn_core.h MOJOLEARN_VALUE_BOOLS; lane wiring-rows, parity-main G06 W-G06-1) or-ed into an INTEGERS kind:
 #: its 0 / 1 elements are a boolean array's (core/member_schema_types.mojo SCHEMA_INTEGERS_BOOLS on the decoded value)

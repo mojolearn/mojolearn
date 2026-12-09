@@ -6626,14 +6626,14 @@ def manifest_estimators(estimators):
                            "tensors": 10, "bytes": 15,
                            # ABI 14 (core-params W9, lane wire5-gen): a nested value of the caller's language laid out
                            # pre-order as nodes (a grid, param groups, a JSON-text value, a state dict's non-array rest)
-                           "tree": 16,
-                           # ABI 15 (lane parity-wiring W6): explicit folds, a list of (train, test) index pairs; the
-                           # C entry makes an `_IterableCV` splitter of them (core/split: kind 16)
-                           "fold_pairs": 17},
+                           # (thin-core audit 2026-12-09: "fold_pairs" 17 deleted; explicit folds are a "tree", which
+                           # the core reads as folds)
+                           "tree": 16},
            # W2 decision (q) (W2-CAPI's MOJOLEARN_VALUE_LENT): a FLAG or-ed into an ARRAY / INTEGERS / DATETIMES kind:
            # the elements are lent for the state's life (the adapter keeps them alive). ABI 14 (core-admission
            # W-ADM3, lane wire5-gen): "strided", the value's tuples[i] is a mojolearn_strided descriptor
-           # "base1" (lane wiring-core): or-ed into a FOLD_PAIRS kind, its rows count from 1 (the core takes 1 off)
+           # "base1" (lane wiring-core): or-ed into a TREE of explicit folds (or a positions value), its rows count from
+           # 1 (the core takes 1 off)
            "value_flags": {"lent": 256, "strided": 64, "base1": 512, "bools": 128,  # "bools" (lane wiring-rows): a boolean mask
                            "untyped": 1024},  # lane adapters-thin: R's / MATLAB's untyped double (MOJOLEARN_VALUE_UNTYPED)
            # C_LIBRARY_PASS3_SPEC.md 3.3: an ESTIMATOR_LIST's handle words for 'drop' and 'passthrough'

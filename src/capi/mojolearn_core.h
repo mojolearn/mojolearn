@@ -1036,16 +1036,11 @@ typedef struct mojolearn_device_array {
  * it: a "json_text" param gets its JSON text, a param_grid its candidates, a param-groups param its ParamGroup states.
  * An adapter only lays its value out. */
 #define MOJOLEARN_VALUE_TREE 16
-/* ABI 15: EXPLICIT FOLDS (a cv given as a list of (train, test) index pairs): integers[i] W int64 words at tuples[i],
- * THE FOLDS WORDS [P, n_train_0 .. n_train_{P-1}, n_test_0 .. n_test_{P-1}, every pair's train rows end to end, every
- * pair's test rows end to end]. Copied once. The core makes an `_IterableCV` splitter of them for a `cv` parameter
- * (a handle the caller never sees, freed exactly once by what keeps it: with the state for a construction, set_params
- * or a search's grid entry; with the RESULT for a call that keeps one, at mojolearn_result_free; after the call
- * otherwise, and at once on a refusal), or takes them as `_IterableCV`'s own cv. Travels through the calls that take
- * `handles`. An adapter only lays the pairs out. */
-#define MOJOLEARN_VALUE_FOLD_PAIRS 17
-/* ABI 15 (lane wiring-core): or-ed into a FOLD_PAIRS kind: its rows count from 1 (a 1-based language: Julia, R); the
- * core takes 1 off each row once, at admission. No adapter shifts an index. */
+/* (Deleted, thin-core audit 2026-12-09, after lane adapters-thin: MOJOLEARN_VALUE_FOLD_PAIRS 17, THE FOLDS WORDS
+ * value kind. No adapter sends it: explicit folds are ONE TREE, below "EXPLICIT FOLDS AS A TREE". Kind 17 stays
+ * unused; a value of kind 17 is refused as an unknown kind.) */
+/* ABI 15 (lane wiring-core): or-ed into a TREE kind holding explicit folds: their rows count from 1 (a 1-based language:
+ * Julia, R); the core takes 1 off each row once, at admission. No adapter shifts an index. */
 #define MOJOLEARN_VALUE_BASE1 512
 /* ABI 15 (lane wiring-rows): or-ed into an INTEGERS kind: its 0 / 1 elements are a BOOLEAN array's (NumPy bool, a list
  * of bools, a logical vector), which a parameter that tells a mask from indices reads (TotalCountNormalizer's columns).
@@ -1074,9 +1069,14 @@ typedef struct mojolearn_device_array {
 #define MOJOLEARN_TREE_OTHER 27
 /* ABI 15 (lane adapters-thin, rows 7, 8): EXPLICIT FOLDS AS A TREE. A TREE value whose root is a non-empty LIST or
  * TUPLE of pairs, each a LIST or TUPLE whose items are LISTS or TUPLES of INT nodes (scikit-learn's cv given as
- * [(train, test), ...]), is read by the core as explicit folds, exactly as MOJOLEARN_VALUE_FOLD_PAIRS (an `_IterableCV`
- * splitter, the same ownership); a pair of other than two sides is refused in scikit-learn's words ("each explicit fold
- * must contain exactly train and test indices"). MOJOLEARN_VALUE_BASE1 or-ed into the TREE kind: its rows count from 1.
+ * [(train, test), ...]), is read by the core as explicit folds: the core makes an `_IterableCV` splitter of them for a
+ * `cv` parameter (a handle the caller never sees, freed exactly once by what keeps it: with the state for a
+ * construction, set_params or a search's grid entry; with the RESULT for a call that keeps one, at
+ * mojolearn_result_free; after the call otherwise, and at once on a refusal), or takes them as `_IterableCV`'s own cv;
+ * travels through the calls that take `handles`. A pair of other than two sides is refused in scikit-learn's words
+ * ("each explicit fold must contain exactly train and test indices"). A function's "tree_structure" param (digest's
+ * value) keeps its TREE: it is data there, never folds. MOJOLEARN_VALUE_BASE1 or-ed into the TREE kind: its rows count
+ * from 1.
  * An adapter lays its value out as it lays out any nested value (a side as a LIST of INT nodes, never an ARRAY node)
  * and never detects folds or writes the folds words. */
 /* ABI 14 (lane core-admission): or-ed into kinds[i] of an INTEGERS / DATETIMES / ARRAY value: tuples[i] is a

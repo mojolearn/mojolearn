@@ -213,7 +213,9 @@ from core.member_fit_arrays import member_fit_arrays, FitArraysHeld
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
 from capi.capi_error import capi_error_set, capi_error_get
 # interface version 14 (lane wire5-core; docs/plans/WIRE_MOVE_CONTRACT.md): the move lanes' core entries
-from capi.capi_abi import CAPI_VALUE_TREE, CAPI_VALUE_STRIDED, CAPI_VALUE_FOLD_PAIRS, CAPI_VALUE_BASE1
+from capi.capi_abi import CAPI_VALUE_TREE, CAPI_VALUE_STRIDED, CAPI_VALUE_BASE1
+#: thin-core audit: the kind word of the deleted MOJOLEARN_VALUE_FOLD_PAIRS, kept only to refuse it in words
+comptime _RETIRED_FOLD_PAIRS = 17
 from capi.capi_abi import CAPI_VALUE_BOOLS  # lane wiring-rows (parity-main G06 W-G06-1)
 # lane adapters-thin (rows 7, 8, 25, 26): explicit folds given as a TREE; R's / MATLAB's untyped doubles
 from capi.capi_abi import CAPI_VALUE_UNTYPED
@@ -2784,7 +2786,7 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             values.append(SchemaValue(SCHEMA_VALUE_FLOAT, number_words[i], UNTYPED_MARK, String("")))
             continue
         # lane wiring-core (coordinator's rule: no adapter shifts an index): MOJOLEARN_VALUE_BASE1 or-ed into a kind
-        # says the value's positions count from 1 (Julia, R): FOLD_PAIRS rows (below, in its branch), or an INT /
+        # says the value's positions count from 1 (Julia, R): a TREE's explicit folds' rows (`tree_fold_words`), or an INT /
         # INTEGERS / NUMBERS / ARRAY of positions (`base1_at`: 1 taken off each element once, after the loop; 0, the
         # 1-based "none", becomes the core's -1). One bit test per value
         # lane wiring-rows (parity-main G06 W-G06-1): MOJOLEARN_VALUE_BOOLS or-ed into an INTEGERS kind says its 0 / 1
@@ -2799,7 +2801,7 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
         var base1 = (kind & CAPI_VALUE_BASE1) != 0
         if base1:
             kind &= ~CAPI_VALUE_BASE1
-            if kind != CAPI_VALUE_FOLD_PAIRS and kind != CAPI_VALUE_TREE and not bools:
+            if kind != CAPI_VALUE_TREE and not bools:
                 # (lane adapters-thin: a TREE's BASE1 is its explicit folds' rows, shifted where they are read)
                 base1_at.append(i)
         var lent = False
@@ -2920,37 +2922,12 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                 shown = _c_text(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i])
             values.append(SchemaValue(SCHEMA_VALUE_CALLABLE, 0.0, shown^))
             continue
-        if kind == CAPI_VALUE_FOLD_PAIRS:
-            # ABI 15 (lane parity-wiring; parity-large-c W6): EXPLICIT FOLDS, a list of (train, test) index pairs laid
-            # out as THE FOLDS WORDS (integers[i] int64 words at tuples[i]: [P, n_train_0 .. n_train_{P-1},
-            # n_test_0 .. n_test_{P-1}, every train row, every test row]; core/msel_split_spec_run.mojo
-            # `msel_listed_sides_of_words` reads them). `_IterableCV`'s own construction takes them as its `cv` NUMBERS;
-            # any other parameter gets an `_IterableCV(cv=<the words>)` state made here by name, as an ESTIMATOR value
-            # (a splitter: every cv path takes it), freed by the call's owner after the call (`made`). Copied once.
-            var f_count = Int(integer_words[i]) if integers != 0 else -1
-            var f_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[i] if tuples != 0 else 0
-            if f_count < 1 or f_count > 268435456 or f_at == 0:
-                return _Named.refused(what + ": " + named[i] + " is FOLD_PAIRS of " + String(f_count) + " words at "
-                    + (String("NULL") if f_at == 0 else String("tuples[i]")) + " (1 .. 268435456 int64 words)")
-            var f_src = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=f_at)
-            var f_words = List[Float64](capacity=f_count)
-            # (BASE1: the rows after the 1 + 2P count words are 1-based; the shift is applied here, once per row; a row
-            # below 1 becomes negative and the folds reader refuses it in its words)
-            var f_rows_at = 1 + 2 * Int(f_src[0]) if base1 else f_count
-            for k in range(f_count):  # small-loop(the folds' words of one value, once per call)
-                f_words.append(Float64(Int(f_src[k]) - (1 if k >= f_rows_at else 0)))
-            var folds = SchemaValue(SCHEMA_VALUE_NUMBERS, f_words^, 0, List[String]())
-            if folds_raw:
-                values.append(folds^)
-                continue
-            if not takes_handles:
-                return _Named.refused(what + ": " + named[i] + " is FOLD_PAIRS (explicit folds), which this call "
-                    + "does not take: pass it through a call that takes `handles`")
-            try:
-                values.append(_folds_splitter(folds^, made_states))
-            except error:
-                return _Named.refused_whole(String(error))  # `_c_named` frees the states made so far, once
-            continue
+        if kind == _RETIRED_FOLD_PAIRS:
+            # thin-core audit (2026-12-09): MOJOLEARN_VALUE_FOLD_PAIRS is deleted (no adapter sends it since lane
+            # adapters-thin: explicit folds are ONE TREE, read in the TREE branch above). Its kind is refused in words,
+            # one compare as before. (Deleted: THE FOLDS WORDS decode, recoverable at 0e27ff9815.)
+            return _Named.refused(what + ": " + named[i] + " has kind 17, the deleted MOJOLEARN_VALUE_FOLD_PAIRS: give "
+                + "explicit folds as a TREE (a list of (train, test) lists of INT nodes)")
         if kind == SCHEMA_VALUE_ESTIMATOR or kind == SCHEMA_VALUE_ESTIMATOR_LIST or kind == CAPI_VALUE_TENSORS:
             if not takes_handles:
                 return _Named.refused(what + ": " + named[i] + " is an estimator (or tensor) value, which this call "
