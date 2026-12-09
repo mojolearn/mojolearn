@@ -50,9 +50,16 @@ estimator_rc=0
 if [ -n "${CAPI_SMOKE_VERIFY_EACH:-}" ]; then
     keep="$keep CAPI_SMOKE_VERIFY_EACH=$CAPI_SMOKE_VERIFY_EACH"
 fi
+# lane thin2-core: both programs READ the one case file at startup (capi/tests/conformance.cases, found from the
+# repository root, this script's working directory; the generated conformance.h / function_conformance.h are gone).
+# MOJOLEARN_CASES in the caller's environment names another copy (the sabotage copy: one expected text altered must
+# fail the run) and is passed in.
+if [ -n "${MOJOLEARN_CASES:-}" ]; then
+    keep="$keep MOJOLEARN_CASES=$MOJOLEARN_CASES"
+fi
 env -i PATH=/usr/bin:/bin $keep "build/capi/capi_smoke_$name" || estimator_rc=$?
 # ABI 9 (lane P3-W1): the function surface's C runner against the same library (capi/tests/function_smoke.c: the
-# r2_score / roc_curve fixture, RESULT handles, the generated function_conformance.h cases); prints
+# r2_score / roc_curve fixture, RESULT handles, the X records' cases of the case file); prints
 # `function_smoke: PASS`. A binary of an earlier source is removed first, so a failed compile leaves nothing to run.
 rm -f "build/capi/function_smoke_$name"
 cc -std=c11 -O1 -Wall -Wextra -I src/capi -I src/capi/tests -o "build/capi/function_smoke_$name" src/capi/tests/function_smoke.c \

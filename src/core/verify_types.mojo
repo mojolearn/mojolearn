@@ -29,7 +29,7 @@ comptime VERIFY_OUTCOME_WORDS = "MATCHED\nDIFFERS\nOWED\nREFUSED\nNOT_ON_COLUMN\
 #: that moves on this box)
 comptime VERIFY_REPEATS_MAX = 8
 
-#: how a lane's fixture is handed to its fit (tools/ops/gen_member_schema.py FIT_FORMS; capi/tests/conformance.h
+#: how a lane's fixture is handed to its fit (tools/ops/gen_member_schema.py FIT_FORMS; capi/tests/conformance_load.h
 #: MOJOLEARN_CONFORMANCE_FIT_*; capi/tests/capi_smoke.c `case_fit_of` reads the same words)
 comptime VERIFY_FIT_XY = 0
 comptime VERIFY_FIT_Y_ONLY = 1

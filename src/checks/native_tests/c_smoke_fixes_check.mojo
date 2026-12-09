@@ -182,8 +182,8 @@ def test_gp_kernel_handle() raises:
 
 
 # lane split-coremove (2026-12-08): THE INDEX BASE's Mojo driver (capi/tests/smoke_index_base.h; arm
-# capi/sabotage/c_index_base_not_applied.patch). The conformance fixture (capi/tests/conformance.h
-# MOJOLEARN_CONFORMANCE_X: 12 rows x 3, two groups of six around 0 and 10); OPTICS(min_samples=3) fitted once; its
+# capi/sabotage/c_index_base_not_applied.patch). The conformance fixture (capi/tests/conformance.cases' F
+# record, the C smoke's MOJOLEARN_CONFORMANCE_X: 12 rows x 3, two groups of six around 0 and 10); OPTICS(min_samples=3) fitted once; its
 # "positions" attributes ordering_ and predecessor_ (core/schema/xcluster.json, I32 [n]) read as the C entry
 # mojolearn_estimator_attribute reads them (schema_attribute_read, schema_attribute_copy as stored and as I64) at base
 # 0, and with core/index_base.mojo `index_base_add` applied at base 1 (the C entry's step for a state of base 1):

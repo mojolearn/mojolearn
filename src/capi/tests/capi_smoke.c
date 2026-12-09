@@ -39,7 +39,11 @@
 #include <string.h>
 
 #include "mojolearn_core.h"
-#include "conformance.h" /* GENERATED from the core schema by tools/ops/gen_member_schema.py */
+/* lane thin2-core: the estimator cases are READ from capi/tests/conformance.cases at startup (conformance_load.h; the
+   generated conformance.h is deleted). A case passes only when the library's answer equals the record's: a refusal by
+   its exact text (strcmp), a fit / digest / device / mode answer as the record states it; a sabotaged copy named by
+   $MOJOLEARN_CASES with one expected text altered fails the run. */
+#include "conformance_load.h"
 
 static int failures = 0;
 
@@ -1077,13 +1081,13 @@ static void core_admit_case(void) {
     }
 }
 
-/* ---- the language-neutral conformance cases (capi/tests/conformance.json as capi/tests/conformance.h) */
+/* ---- the language-neutral conformance cases (capi/tests/conformance.cases, read by conformance_load.h) */
 
 /* One estimator per process (tools/ops/capi_smoke_each.sh): a crash in one estimator's case then costs that
    estimator only. NULL = every estimator (the whole-smoke run). */
 static const char *smoke_only = NULL;
 
-/* ---- what every generic conformance case shares (lane cfix-shared; capi/tests/conformance.h) */
+/* ---- what every generic conformance case shares (lane cfix-shared; capi/tests/conformance_load.h) */
 
 /* C29: an estimator the C path does not serve yet (skip kind c_pending, or its family unrouted) is refused by name at
  * NEW; any other estimator is served (skip kind no_refusal: every case runs but the parameter refusal). The kind is
@@ -1095,8 +1099,7 @@ static int case_refused_by_name(const mojolearn_conformance_case *k) {
 
 /* ABI 9 (lane R2's skip kind "spec", wired by lane P3-W1): a SPEC estimator (role spec or splitter: a make_scorer
  * specification, a splitter given as cv, a kernel object) has no fit to replay: its case is construction by name only
- * (a fit would run with NULL texts). conformance.h defines MOJOLEARN_CONFORMANCE_SKIP_SPEC once the generator of
- * pass 3 wrote it. */
+ * (a fit would run with NULL texts). conformance_load.h defines MOJOLEARN_CONFORMANCE_SKIP_SPEC. */
 static int case_spec_only(const mojolearn_conformance_case *k) {
 #ifdef MOJOLEARN_CONFORMANCE_SKIP_SPEC
     return k->skip_kind == MOJOLEARN_CONFORMANCE_SKIP_SPEC;
@@ -1473,7 +1476,7 @@ static void conformance_case(void) {
 
 /* (the library's column words are declared above the conformance helpers: case_gpu_only_here reads them) */
 
-/* the conformance cases' ABI 7 part (capi/tests/conformance.h: device_*, mode_*), on this library's column */
+/* the conformance cases' ABI 7 part (the E records' device / mode: device_*, mode_*), on this library's column */
 static void column_conformance_case(void) {
     for (int c = 0; c < MOJOLEARN_CONFORMANCE_COUNT; c++) {
         const mojolearn_conformance_case *k = &MOJOLEARN_CONFORMANCE[c];
@@ -1875,7 +1878,7 @@ static void restore_case(void) {
 }
 
 /* the pass 2 family lanes' cases (each uses OK / CHECK / REFUSED / EXPECT_TEXT / last_error / is_hex64 / attr_i64 /
- * column_mode defined above, and conformance.h) */
+ * column_mode defined above, and conformance_load.h) */
 #include "smoke_fam2a.h"
 #include "smoke_fam2b.h"
 #include "smoke_fam2c.h"
@@ -2190,6 +2193,12 @@ int main(int argc, char **argv) {
     }
     CHECK(mojolearn_core_abi_version() == MOJOLEARN_CORE_ABI_VERSION, "library ABI %lld, header %d",
           (long long)mojolearn_core_abi_version(), MOJOLEARN_CORE_ABI_VERSION);
+    /* lane thin2-core: the one case file, before any part (the parts read its fixtures and cases); a file that cannot
+       be read, an unknown word or a short count ends the run (every part would replay nothing) */
+    if (conformance_load() != 0) {
+        fprintf(stderr, "capi_smoke: FAIL: the conformance cases could not be loaded\n");
+        return 1;
+    }
     /* the library's column, for every part (devices_case reads it again and checks it) */
     OK(mojolearn_core_column(&column_device, &column_vendor, &column_mode));
     if (!part || !strcmp(part, "base")) {

@@ -14,7 +14,8 @@ bin="$PWD/build/capi/capi_smoke_mojolearn_core"
 names=$(grep -o '"name": "[A-Za-z0-9_]*"' src/capi/tests/conformance.json | sed 's/.*: "//; s/"//')
 one() {
     part="$1"; arg="${2:-}"; tag="${arg:-$part}"
-    env -i PATH=/usr/bin:/bin "$bin" $part $arg > "$out/$tag.log" 2>&1
+    # (lane thin2-core: the smoke reads capi/tests/conformance.cases from this working directory, or $MOJOLEARN_CASES)
+    env -i PATH=/usr/bin:/bin ${MOJOLEARN_CASES:+MOJOLEARN_CASES=$MOJOLEARN_CASES} "$bin" $part $arg > "$out/$tag.log" 2>&1
     rc=$?
     printf '%s\t%s\t%s\n' "$tag" "$rc" "$(grep -c FAIL "$out/$tag.log")" >> "$out/_rc.tsv"
 }
