@@ -47,7 +47,7 @@ from bayes.function_rows_f6b import fn_f6b_route_serves, fn_f6b_route, FN_F6B_RO
 # lane F7: graph, manifold functions
 from x_neighbors.function_rows_f7 import fn_f7_route_serves, fn_f7_route, FN_F7_ROUTE_TABLES
 # lane F8: model_selection functions
-from core.function_rows_f8 import fn_f8_route_serves, fn_f8_route, FN_F8_ROUTE_TABLES
+from model_selection.function_rows_f8 import fn_f8_route_serves, fn_f8_route, FN_F8_ROUTE_TABLES
 # lane N-NLME: pharmacometrics.read_nmtran / write
 from core.function_rows_p3nlme import fn_p3nlme_route_serves, fn_p3nlme_route, FN_P3NLME_ROUTE_TABLES
 # lane NEW-SIGNAL: the spectral table
@@ -72,7 +72,7 @@ from autograd.function_rows_custom_evidence import (
     fn_custom_evidence_route_serves, fn_custom_evidence_route, FN_CUSTOM_EVIDENCE_ROUTE_TABLES,
 )
 from recipe.function_rows_misc_b import fn_misc_b_route_serves, fn_misc_b_route, FN_MISC_B_ROUTE_TABLES
-from core.function_rows_misca import fn_misca_route_serves, fn_misca_route, FN_MISCA_ROUTE_TABLES
+from model_selection.function_rows_misca import fn_misca_route_serves, fn_misca_route, FN_MISCA_ROUTE_TABLES
 from parallel.function_rows_p1a import fn_p1a_route_serves, fn_p1a_route, FN_P1A_ROUTE_TABLES
 from parallel.function_rows_p1b import fn_p1b_route_serves, fn_p1b_route, FN_P1B_ROUTE_TABLES
 from training.function_rows_p1c import fn_p1c_route_serves, fn_p1c_route, FN_P1C_ROUTE_TABLES
