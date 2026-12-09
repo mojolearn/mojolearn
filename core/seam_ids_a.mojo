@@ -49,3 +49,6 @@ comptime SEAM_SCORE_R2_WEIGHTED = 36
 comptime SEAM_SEQUENCE_STATE_DICT = 37
 #: `seam_sequence_load_state_dict`: addresses [plan, record, keys, values]; ints [state].
 comptime SEAM_SEQUENCE_LOAD_STATE_DICT = 38
+# ---- core/seam_dart.mojo (the trees unit)
+#: `seam_dart_schema_finish`: addresses [words List[Float64], rewritten in place]; ints [kind].
+comptime SEAM_DART_SCHEMA_FINISH = 39

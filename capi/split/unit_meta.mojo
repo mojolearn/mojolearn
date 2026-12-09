@@ -28,7 +28,9 @@ from core.parallel_member import parallel_member_v1
 from core.conformal_member import conformal_member_v1
 # the front's calls into this unit (core/seam_meta.mojo: SPLIT_OP_SEAM, ids core/seam_ids_a.mojo), answered with the
 # direct calls that module makes in the single library (lane split-seams-a)
-from core.split_unit import SPLIT_OP_SEAM
+from core.split_unit import SPLIT_OP_SEAM, SEAM_SCHEMA_HOOK
+# this unit's schema hooks (generated into the split stage by tools/ops/capi_split.py from the map's hook_modules)
+from core.split_hooks_meta import split_hooks_answer
 from core.seam_ids_a import (
     SEAM_CROSS_VENDOR_PORT_WORD, SEAM_META_ADMIT_NAMED, SEAM_META_ADMIT_RENEW, SEAM_META_ADMIT_RESULT,
     SEAM_META_ADMIT_RELEASE, SEAM_META_CAUSAL_RELEASE, SEAM_META_FITTED_CLONE, SEAM_META_STATE_VIEW,
@@ -63,7 +65,9 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     """One front call (core/split_unit.mojo SPLIT_OP_SEAM; core/seam_meta.mojo's split form): ints [seam id, words...],
     addresses as core/seam_ids_a.mojo lays them out; each answered with the direct call the single form makes."""
     var seam = split_int(pp, np, 0)
-    if seam == SEAM_CROSS_VENDOR_PORT_WORD:
+    if seam == SEAM_SCHEMA_HOOK:
+        split_hooks_answer(aa, na, pp, np)
+    elif seam == SEAM_CROSS_VENDOR_PORT_WORD:
         _IntAt(unsafe_from_address=split_int(aa, na, 0))[] = cross_vendor_port_word(split_int(pp, np, 1))
     elif seam == SEAM_META_ADMIT_NAMED:
         var e = MutPointer[SchemaEstimator, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
