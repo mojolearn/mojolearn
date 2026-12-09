@@ -676,14 +676,27 @@ def expected_values(values, name, positions, base):
 
 
 def core_nested(x):
-    """True for an attribute or a function output the CORE answers as a nested RESULT (THE CORE FORMS above): a
-    container attribute ("container" in CORE_CONTAINERS, not a state attribute: mojolearn_estimator_attribute_form
-    answers MOJOLEARN_PRESENT_RESULT and mojolearn_estimator_result reads it), or a function output cut by its sizes
-    output ("split_by"), a "list" / "per_item" output, or a container output. The adapter reads it with its one nested
-    RESULT reader; nothing else."""
+    """True for an ATTRIBUTE the CORE answers as a nested RESULT (THE CORE FORMS above): a container attribute
+    ("container" in CORE_CONTAINERS, not a state attribute: mojolearn_estimator_attribute_form answers
+    MOJOLEARN_PRESENT_RESULT and mojolearn_estimator_result reads it); for an output plan (it carries "split_by" / "list"
+    / "per_item"): a function output cut by its sizes output or a list output (`output_plan` "nested"). The adapter
+    reads it with its one nested RESULT reader; nothing else. A method or function output's container is not the
+    core's this wave (`output_container`)."""
     if x.get("split_by") or x.get("list") or x.get("per_item"):
         return True
     return x.get("container") in CORE_CONTAINERS and not x.get("state")
+
+
+def output_container(o):
+    """The container an adapter still presents a METHOD or FUNCTION OUTPUT in this wave (THE CORE FORMS: the core nests
+    container ATTRIBUTES and split / list function outputs; a method output's container (Session.shape a tuple of ints)
+    and a function output's container kept in the caller's form (model_selection's fold_sizes rows, causal's band
+    tuple: open decision 5 for Julia / R) stay the adapter's wrap), or None: {"container": "tuple" | "list" | "dict",
+    "item_types": [type names] (empty: as read), "rows": one container per row}."""
+    c = o.get("container")
+    if c not in ("tuple", "list", "dict") or o.get("split_by") or o.get("list") or o.get("per_item"):
+        return None
+    return {"container": c, "item_types": list(o.get("item_types") or []), "rows": bool(o.get("container_rows"))}
 
 
 def keyed_states(a):
@@ -903,7 +916,10 @@ def output_plan(o):
         "item_list": bool(o.get("list") or o.get("per_item")) and not fields_by_key(o),
         # lane adapters-thin (THE CORE FORMS): the core answers this output nested in the RESULT (a "split_by" cut, a
         # list, a container kept in the RESULT): the adapter's one nested reader, by the output's name
-        "nested": core_nested(o) and not fields_by_key(o),
+        "nested": bool(o.get("split_by") or o.get("list") or o.get("per_item")) and not fields_by_key(o),
+        # the container the adapter still presents this output in (`output_container`: a method output's, a function
+        # output's kept form), or None
+        "container_form": output_container(o),
         # lane adapters-thin: the output a "split_by" output is cut by, which the core uses and leaves out of the RESULT
         # (no adapter offers it: `sizes_outputs` of the function plan), or None
         "split_by": o.get("split_by") if isinstance(o.get("split_by"), str) else None,

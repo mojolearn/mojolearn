@@ -2813,7 +2813,9 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             if base != SCHEMA_VALUE_ARRAY and base != CAPI_VALUE_INTEGERS and base != CAPI_VALUE_DATETIMES:
                 return _Named.refused(what + ": " + named[i] + " is LENT (MOJOLEARN_VALUE_LENT) with kind " + String(kind)
                     + "; the flag marks an ARRAY, INTEGERS or DATETIMES value only")
-            lent = lends and base == SCHEMA_VALUE_ARRAY
+            # (lane adapters-thin: every construction ARRAY may carry the flag; positions given 1-based are shifted, so
+            # the core copies them: the flag is ignored for a BASE1 value instead of refused)
+            lent = lends and base == SCHEMA_VALUE_ARRAY and not base1
             if lent and base != kind and f32_lends and tuples != 0:
                 # ABI 15 (lane parity-wiring; parity-large-b PW-4, the NN blocks' in-place state): a LENT float32 ARRAY
                 # described by a `mojolearn_strided` descriptor, dense and C-ordered, of a construction whose member
