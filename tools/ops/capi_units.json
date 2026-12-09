@@ -16,6 +16,7 @@
    "core/seam_lm_verify.mojo": "capi/split/front/core/seam_lm_verify.mojo",
    "core/seam_cross_vendor.mojo": "capi/split/front/core/seam_cross_vendor.mojo",
    "core/seam_meta.mojo": "capi/split/front/core/seam_meta.mojo",
+   "core/seam_verify.mojo": "capi/split/front/core/seam_verify.mojo",
    "core/seam_meta_state.mojo": "capi/split/front/core/seam_meta_state.mojo",
    "core/seam_trees.mojo": "capi/split/front/core/seam_trees.mojo",
    "core/seam_dart.mojo": "capi/split/front/core/seam_dart.mojo",

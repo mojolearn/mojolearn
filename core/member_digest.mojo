@@ -95,10 +95,12 @@ from core.member_families import MEMBER_FAMILY_LM_BYTE  # lane wire-core (lane L
 from core.member_families import MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_CONFORMAL
 from core.member_abi import MEMBER_OP_FREE, MEMBER_BLOCK_FAMILY
 from core.member_state_table import member_state_find
-from ensemble.ensemble_member import (
-    meta_state_view, META_VOTE_CLASSIFIER, META_VOTE_REGRESSOR, META_STACK_CLASSIFIER, META_STACK_REGRESSOR,
-    META_ITERIMP,
+# audit verify-parts (2026-12-09; lane untangle-front OWED 2): the META words from core/meta_words.mojo, the view through
+# the existing seam (core/seam_meta.mojo; once per digest of a META state, never per member): no family import
+from core.meta_words import (
+    META_VOTE_CLASSIFIER, META_VOTE_REGRESSOR, META_STACK_CLASSIFIER, META_STACK_REGRESSOR, META_ITERIMP,
 )
+from core.seam_meta import seam_meta_state_view
 from core.member_host_door import member_host_new_named
 from core.member_schema_types import (
     SchemaValue, SCHEMA_ESTIMATOR, SCHEMA_PACK_WORD_BITS, SCHEMA_VALUE_ESTIMATOR_LIST,
@@ -110,7 +112,8 @@ from core.member_families import MEMBER_FAMILY_PARALLEL
 from core.member_state_table import member_state_find_held
 from core.member_schema_types import SCHEMA_IGNORED, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_CALLABLE
 from core.member_lent import lent_len, lent_f64_ptr
-from x_prep.meta_iterimp_owner import meta_iterimp_steps
+# audit verify-parts (lane untangle-front OWED 3): through core/seam_verify.mojo, once per digest of an IterativeImputer
+from core.seam_verify import seam_meta_iterimp_steps
 from core.seam_language import seam_byte_lm_member_digest  # lane split-build round 2 (training/byte_lm_member.mojo)
 from core.native_archive_write import NativeArchiveMember, archive_owned, archive_uint
 from core.member_schema_state import MemberSchemaRecord
@@ -751,7 +754,7 @@ def _meta_nested(record: MemberSchemaRecord, state: Int, mut members: List[Nativ
     core/meta_admit_result.mojo C_PENDING) and THE BATCHED Bagging route (one forest: the tree lane's). Cost: one
     construction by name and one digest per nested member, once per digest read; never on a fit or a call. Not
     recursive (`_nested_digest` hashes no nested member of its own)."""
-    var view = meta_state_view(state)
+    var view = seam_meta_state_view(state)  # once per digest (audit verify-parts: was the family import)
     if view.batched:
         # rt4r2-rest (2026-12-08): THE BATCHED Bagging route's one forest child (core/ensemble_member.mojo: states[0],
         # a FOREST member) hashed by its model arrays, the forest member's FAMILY .. FAMILY + 4 (offsets, colid,
@@ -923,7 +926,7 @@ def _iterimp_steps(record: MemberSchemaRecord, state: Int, mut members: List[Nat
     supplied estimator's record made by name from the values the imputer keeps (`_nested_digest`, as `_meta_nested`),
     a classifier step's plan with its class count (`_held_steps`), as `~step[s]`. The built-in ridge's steps are the
     `_steps` attribute. Before, the supplied steps were a RESULT attribute and hashed nothing. Not recursive."""
-    var steps = meta_iterimp_steps(state)
+    var steps = seam_meta_iterimp_steps(state)  # once per digest, never per step (audit verify-parts)
     if not steps.member:
         return
     var index = steps.index
