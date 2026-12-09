@@ -18,7 +18,9 @@ THE RULE (one for every estimator; no per-class tables). Hashed with core/fitted
                         order (byte order), less the training records (`_training_names`) and the run records
                         (`_run_names`); each by the reader every adapter reads it with (core/member_schema_run.mojo
                         `schema_attribute_read`: the same dtype, shape and bytes a C caller gets), a LIST attribute
-                        item by item as `name[i]` (`schema_attribute_items` / `_item`);
+                        item by item as `name[i]` (`schema_attribute_items` / `_item`); a STATE attribute (a nested
+                        state) by the words it is made from, its spec block and its fitted blocks, copied
+                        (`_state_members`, rt4r2-walk 2026-12-08);
                      2. the state's settings, as the schema packs its named values (so two models whose answers
                         are decided by a setting no fitted array carries, Normalizer(norm='l1') and norm='l2', never
                         share a digest): `~settings.words` (the NEW words the schema packs, less the mode word; never
@@ -286,9 +288,13 @@ def _name_order(e: SchemaEstimator, wanted: Int) -> List[Int]:
     var run = _run_names()
     for i in range(len(e.attributes)):  # small-loop(the estimator's attributes, once per digest)
         ref a = e.attributes[i]
-        # a STATE attribute (handles of other states: no fitted words of its own, audit-p3-n-surv SN-STATE) and a None
-        # attribute (Python's None, audit-p3-n-rand N-1) hash nothing (lane W2-CORE)
-        if (a.source == SCHEMA_ATTR_PENDING or a.source == SCHEMA_ATTR_STATE or a.source == SCHEMA_ATTR_NONE
+        # a None attribute (Python's None, audit-p3-n-rand N-1) hashes nothing (lane W2-CORE). A STATE attribute (a
+        # nested state: GP kernel_'s fitted kernel, GaussianProcessClassifier estimators_, survx fitters_,
+        # IterativeImputer initial_imputer_, ...) is hashed by digest_ through the words it is made from
+        # (`_state_members`; rt4r2-walk, 2026-12-08: it hashed nothing, so a change in the fitted kernel or a
+        # one-vs-rest binary model could not move the digest); training_digest_ never hashes one
+        if (a.source == SCHEMA_ATTR_PENDING or a.source == SCHEMA_ATTR_NONE
+                or (a.source == SCHEMA_ATTR_STATE and wanted != _ANSWER)
                 or _class_of(a.name, training, run) != wanted):
             continue
         var at = len(order)
@@ -305,6 +311,57 @@ def _absent(error: Error) -> Bool:
     return String(error).startswith("AttributeError:")
 
 
+def _block_member(name: String, plan: MemberPlan, state: Int, block: Int) raises -> NativeArchiveMember:
+    """A digest member of one exported block of the state, whole (rows x cols of its dtype), its words COPIED (a
+    nested state's spec and fitted blocks: a member may rebuild a spec block per export, so no view is held past the
+    next export). Once per block per digest; never on a fit or a call. Modelled on `_member`'s owned branch and
+    core/member_host_door.mojo `member_host_attribute_state` (the same exports, the same first word)."""
+    var call = MemberCall(plan.route, state)
+    call.block = block
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+    var view = call.dst
+    var code = view.dtype & MEMBER_DTYPE_MASK
+    var width = view.element_bytes()
+    var rows = view.rows if view.rows > 0 else 0
+    var cols = view.cols if view.cols > 0 else 0
+    var bytes = List[UInt8](length=rows * cols * width, fill=0)
+    if rows * cols > 0 and view.data != 0:
+        var first = view.data + view.offset * view.stride * width
+        for i in range(rows):  # small-loop(the rows of one nested state's block, once per digest)
+            var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=first + i * view.stride * width)
+            for b in range(cols * width):  # small-loop(one row's bytes)
+                bytes[i * cols * width + b] = src[b]
+    var shape: List[Int] = [rows, cols]
+    var strides: List[Int] = [cols * width, width]
+    return NativeArchiveMember(name.copy(), _dtype_word(code), shape^, strides^, 0, rows * cols * width, width,
+                               bytes^)
+
+
+def _state_members(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator, which: Int,
+                   mut members: List[NativeArchiveMember]) raises:
+    """A STATE attribute (a nested state, decision (d)) hashed by the words it is made from, as
+    core/member_host_door.mojo `member_host_attribute_state` makes it: per item (a list of states item by item,
+    `name[i]`), its spec block (`.spec`: word 0 the member kind, then its NEW words: a GP kernel_'s FITTED kernel) and,
+    for a fitted nested state, its `state_fitted` fitted blocks after it (`.fitted[j]`). An item count the state does
+    not have (AttributeError) hashes nothing. rt4r2-walk (2026-12-08): before, a STATE attribute hashed nothing."""
+    ref a = e.attributes[which]
+    var items = -1
+    try:
+        items = schema_attribute_items(plan, record, state, e, which)
+    except error:
+        if _absent(error):
+            return
+        raise error^
+    var step = a.list_step if a.list_step > 0 else 1
+    var count = items if items >= 0 else 1
+    for i in range(count):  # driver-loop: over one state attribute's nested states (per class / cause)
+        var stem = a.name + ("[" + String(i) + "]" if items >= 0 else String(""))
+        var spec_block = a.block + (i * step if items >= 0 else 0)
+        members.append(_block_member(stem + ".spec", plan, state, spec_block))
+        for j in range(a.state_fitted):  # small-loop(the fitted blocks of one nested state)
+            members.append(_block_member(stem + ".fitted[" + String(j) + "]", plan, state, spec_block + 1 + j))
+
+
 def _attributes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator, wanted: Int,
                 mut members: List[NativeArchiveMember]) raises:
     """Rule 1 (module note): the attributes of class `wanted` the state has, in name order, a list item by item."""
@@ -312,6 +369,9 @@ def _attributes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: Sch
     for k in range(len(order)):  # driver-loop: over the estimator's fitted attributes (tens), in name order
         var which = order[k]
         ref a = e.attributes[which]
+        if a.source == SCHEMA_ATTR_STATE:
+            _state_members(plan, record, state, e, which, members)
+            continue
         if a.source == SCHEMA_ATTR_LIST:
             var items = 0
             try:
