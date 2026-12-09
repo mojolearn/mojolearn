@@ -4803,20 +4803,17 @@ class _Estimator:
         object.__setattr__(self, name, value)
 
     def _assign_attribute(self, name, value):
-        """mojolearn_estimator_set_attribute: `value` laid out once as dense row-major float32 (as it is) or float64
-        (one conversion, glue) and handed over whole; the core checks the attribute, shape and dtype and copies it."""
-        arr = _laid_out(value, name)
-        arr = _np.ascontiguousarray(arr, dtype=_np.float32 if arr.dtype == _np.float32 else _np.float64)
-        rows, cols = (arr.shape[0], arr.shape[1]) if arr.ndim == 2 else ((1, arr.shape[0]) if arr.ndim == 1
-                                                                          else (1, arr.size))
-        code = DTYPE_F32 if arr.dtype == _np.float32 else DTYPE_F64
+        """mojolearn_estimator_set_attribute: `value` described as every array argument is (by pointer, else its
+        strided descriptor: THE COPY RULE); the core checks the attribute, shape and dtype, converts once and copies."""
+        found = _matrix_in(value, name)
         d = self.__dict__
         with d["_lock"]:
-            rc = _set_attribute(self._NAME_B, self._live(), name.encode("utf-8"), arr.ctypes.data, rows, cols, code)
+            rc = _set_attribute(self._NAME_B, self._live(), name.encode("utf-8"), found.addr, found.rows, found.cols,
+                                found.dtype)
             if rc:
                 _raise("estimator_set_attribute", rc)
             d.pop(name, None)  # a cached read of it is stale now
-        del arr
+        del found
 
     def get_params(self, deep=True):
         """The estimator's parameters, by name: the values it was made with (scikit-learn's get_params). With

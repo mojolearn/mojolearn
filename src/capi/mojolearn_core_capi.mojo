@@ -5866,7 +5866,17 @@ def mojolearn_estimator_set_attribute(estimator: Int, state: Int, attribute: Int
             return column_call7(_fwd(_FW_SET_ATTRIBUTE, "mojolearn_estimator_set_attribute"), estimator, state,
                                 attribute, src, rows, cols, dtype)
         with _Thin7LockScope(entry[].process_lock, entry[].record.mask):
-            schema_attribute_assign(entry[].plan, entry[].record, entry[].state, e, which, src, rows, cols, dtype)
+            if (dtype & ADMIT_LAYOUT_STRIDED) != 0:
+                # a strided descriptor (any layout, any real dtype, as every array argument): admitted once by the core
+                # (core/admission_array.mojo), then assigned from its dense view; rows / cols come from the descriptor
+                var held = List[UInt64]()
+                var a = admission_array(src, ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_1_OR_2, e.attributes[which].name,
+                                        False, True, held)
+                schema_attribute_assign(entry[].plan, entry[].record, entry[].state, e, which, a.address,
+                                        a.rows if a.rank == 2 else 1, a.cols if a.rank == 2 else a.rows, a.dtype)
+                _ = len(held)  # read through a.address above
+            else:
+                schema_attribute_assign(entry[].plan, entry[].record, entry[].state, e, which, src, rows, cols, dtype)
         return CAPI_OK
     except error:
         return _refused(String(error))

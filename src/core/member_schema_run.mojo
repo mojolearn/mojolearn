@@ -195,9 +195,10 @@ def schema_attribute_assign(plan: MemberPlan, record: MemberSchemaRecord, state:
     """ASSIGN fitted attribute `which` of `state` (lane thin7-core, item 2; the old package's IncrementalPCA /
     KernelPCA took an assigned components_ / eigenvectors_ into their next call, e8b04101e1^ bindings/mojolearn/
     _decomp_ipca.py): only an attribute the schema declares "assignable" (a whole numeric export block); the new
-    values are `rows` x `cols` dense row-major float32 or float64 words at `src`, the attribute's CURRENT shape (read
-    once here, the state's own refusal when unfitted). They are imported into the state's block by the member's IMPORT
-    (the one op a model load writes blocks with), float64 converted once to float32. Every refusal is in Python's words
+    values are `rows` x `cols` dense float32 / float64 / int32 / int64 words at `src` (row-major, or column-major with
+    MEMBER_LAYOUT_COLUMN_MAJOR in `dtype`), the attribute's CURRENT shape (read once here, the state's own refusal when
+    unfitted). They are imported into the state's block by the member's IMPORT (the one op a model load writes blocks
+    with), converted once to float32 row-major unless they are that already. Every refusal is in Python's words
     (AttributeError for an attribute that is not assignable, ValueError for a shape, TypeError for a dtype). Once per
     assignment; nothing on any call path."""
     if which < 0 or which >= len(e.attributes):
@@ -215,14 +216,27 @@ def schema_attribute_assign(plan: MemberPlan, record: MemberSchemaRecord, state:
     var n = rows * cols
     var held = List[Float32]()
     var address = src
-    if dtype == MEMBER_F64:
+    var kind = dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1)
+    var column_major = (dtype & MEMBER_LAYOUT_COLUMN_MAJOR) != 0 and rows > 1 and cols > 1
+    if kind != MEMBER_F32 and kind != MEMBER_F64 and kind != MEMBER_I32 and kind != MEMBER_I64:
+        raise Error("TypeError: " + e.name + "." + a.name + " takes real numbers (float32, float64, int32, int64)")
+    if kind != MEMBER_F32 or column_major:
+        # one conversion of the assigned values into float32 row-major (once per assignment)
         held = List[Float32](length=max(n, 1), fill=Float32(0))
-        var from64 = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=src)
-        for i in range(n):  # one conversion of the assigned values (once per assignment)
-            held[i] = Float32(from64[i])
+        for r in range(rows):  # small-loop(the assigned rows)
+            for c in range(cols):  # small-loop(one row's values)
+                var at = r + c * rows if column_major else r * cols + c
+                var v: Float32
+                if kind == MEMBER_F64:
+                    v = Float32(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=src)[at])
+                elif kind == MEMBER_I32:
+                    v = Float32(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=src)[at])
+                elif kind == MEMBER_I64:
+                    v = Float32(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=src)[at])
+                else:
+                    v = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=src)[at]
+                held[r * cols + c] = v
         address = Int(held.unsafe_ptr())
-    elif dtype != MEMBER_F32:
-        raise Error("TypeError: " + e.name + "." + a.name + " takes float32 or float64 values")
     var call = MemberCall(plan.route, state)
     call.block = a.block
     call.flags = 0  # one block into a fitted state: never MEMBER_IMPORT_DONE (the state stays fitted as it is)
