@@ -227,7 +227,7 @@
    "note": "the matrix-multiply kernel library: every module is a hot inner kernel a family links directly (no unit, no entries); its own imports are still checked: a gemm module importing a family or another stack's non-leaf is (b)"}
  ],
  "families": [
-  {"family": "classical", "units": ["linear", "prepsel", "metricsfn"], "dirs": ["x_linear", "glm", "solver", "preprocessing"],
+  {"family": "classical", "units": ["linear", "prepsel", "metricsfn"], "dirs": ["x_linear", "glm", "solver", "preprocessing", "metricsfn"],
    "leaves": [
     {"module": "glm/archive_member_linear.mojo", "reason": "model-file words (archive layout, saved scalar state) an archive unit reads once per save / load; no stack or family import beyond leaves (lane untangle-classical, 2026-12-09)"},
     {"module": "glm/estimators_host_positive.mojo", "reason": "a typed RUN / admission / plan piece the importing family calls once per operation on buffers it holds (its loops stay inside it); imports only the floor, checks/, gemm/ and leaves (lane untangle-classical, 2026-12-09)"},
@@ -267,7 +267,7 @@
     {"module": "x_linear/team.mojo", "reason": "a typed RUN / admission / plan piece the importing family calls once per operation on buffers it holds (its loops stay inside it); imports only the floor, checks/, gemm/ and leaves (lane untangle-classical, 2026-12-09)"},
     {"module": "x_linear/tops.mojo", "reason": "a typed RUN / admission / plan piece the importing family calls once per operation on buffers it holds (its loops stay inside it); imports only the floor, checks/, gemm/ and leaves (lane untangle-classical, 2026-12-09)"}
    ],
-   "note": "Scaler, KMeans, the linear models, Prep, Select; the metrics and model-selection function tables"},
+   "note": "Scaler, KMeans, the linear models, Prep, Select; the metrics and model-selection function tables (metricsfn/, lane untangle2-map 2026-12-09: the prepsel and metricsfn units' rows files, Prep / Select admission and front answers, the composed member score, moved out of the x_prep and metrics stacks unchanged)"},
   {"family": "kernel", "units": ["kernel", "prob"], "dirs": ["svm", "kernel_methods", "gaussian_process", "naive_bayes"],
    "leaves": [
     {"module": "gaussian_process/gp_native_accuracy.mojo", "reason": "a hot inner kernel / cell body the importing family runs on its own context inside its fit or query loop (a seam there would be a call per iteration); imports only the floor, checks/, gemm/ and leaves (lane untangle-classical, 2026-12-09)"},

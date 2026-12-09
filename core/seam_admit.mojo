@@ -21,7 +21,7 @@ from core.member_families import (
     MEMBER_FAMILY_CNN, MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_FORECAST_SEQ, MEMBER_FAMILY_GRAPH,
 )
 from glm.member_admit_linear import linear_admit_shape, linear_admit_value, linear_admit_weights
-from x_prep.member_admit_prepsel import prepsel_admit_shape, prepsel_admit_value, prepsel_admit_after_xy
+from metricsfn.member_admit_prepsel import prepsel_admit_shape, prepsel_admit_value, prepsel_admit_after_xy
 from kernel_methods.member_admit_kernel import kernel_admit_shape, kernel_admit_value, kernel_admit_weights
 from kernel_methods.kernel_family_admit import kernel_svm_fp_admit_shape, kernel_svm_fp_admit_fit
 from xtrees.member_admit_trees import trees_x_deferred, trees_admit_value, trees_admit_after_xy, trees_admit_weights

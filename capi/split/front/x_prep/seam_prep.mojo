@@ -31,7 +31,7 @@ struct SplitPrepEntries(Defaultable, Movable):
     """audit-round3 (2026-12-09): the prep unit's entry addresses, asked of the unit ONCE per entry per library
     section and kept for the process (a unit is never closed: core/split_unit.mojo): `entries[section *
     PREP_ENTRY_COUNT + which]`, 0 until asked. Several of these entries are asked per public call, not per route
-    (covariance/fn_entry.mojo `cov_fn_plan`, every covariance function call; metrics/member_score.mojo, every score
+    (covariance/fn_entry.mojo `cov_fn_plan`, every covariance function call; metricsfn/member_score.mojo, every score
     call; ensemble/member_route_rows_meta.mojo `meta_route_entries`, three per META / model-selection operation): with
     this table each is one acquire load after its first ask, not a unit call with two request lists. Two first askers
     racing store the same address."""

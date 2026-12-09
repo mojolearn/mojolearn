@@ -2,7 +2,7 @@
 """core/seam_door_family.mojo IN A SPLIT BUILD (lane untangle-front, 2026-12-09; staged over it by
 tools/ops/capi_split.py): the same names, each through the entry of the unit that holds the family (core/split_unit.mojo
 SPLIT_OP_SEAM; ids and layouts core/seam_ids_front.mojo; the units answer with the direct call:
-x_neighbors/front_seam_answer.mojo, x_prep/front_seam_answer.mojo, sequence/front_seam_answer.mojo). Once per fit,
+cluster/front_seam_answer.mojo, metricsfn/front_seam_answer.mojo, sequence/front_seam_answer.mojo). Once per fit,
 construction or property read (the single form's notes). Imports no family module."""
 from core.member_abi import MemberCall, MemberPlan
 from core.member_labels import MemberLabels
