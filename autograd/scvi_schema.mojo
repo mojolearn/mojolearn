@@ -67,8 +67,9 @@ comptime SCVI_W_SOURCE = 32
 comptime SCVI_SETTING_WORDS = 32
 comptime SCVI_WORDS = 33
 
-#: The model file's format tag (bindings/scvi_pyapi_door.mojo:401 `_SCVI_FILE_FORMAT`).
-comptime SCVI_FILE_FORMAT = "mojolearn-scvi-1"
+# SCVI_FILE_FORMAT (the model file's format tag) moved unchanged to core/scvi_file_format.mojo (lane untangle-front,
+# 2026-12-09: the front's model-format question reads it in core/archive_member_entry.mojo); imported back.
+from core.scvi_file_format import SCVI_FILE_FORMAT
 
 
 #: The constructor's parameters, in its order (bindings/scvi_pyapi_door.mojo:304-312 `_init_names`).

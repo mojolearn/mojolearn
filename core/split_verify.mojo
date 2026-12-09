@@ -12,7 +12,10 @@ asks lane `which` of the table that holds it through core/verify_lanes.mojo `ver
   split library   capi/split/front/core/verify_lanes.mojo (staged over it) calls the unit's entry with SPLIT_OP_VERIFY
                   (core/split_unit.mojo), and the unit's root answers with the same `verify_<unit>_answer`.
 Either way the lane is built from the same generated statements and run by the same core/verify_run.mojo code, so the
-verify, its coverage, its timing record and its bits are the same in both builds. A lane whose estimator makes nested
+verify, its coverage, its timing record and its bits are the same in both builds. Lane verify-parts (2026-12-09): a
+unit answers VERIFY_ASK_LANE only (`verify_serve` below: the built lane); the FRONT runs it (core/verify_run.mojo
+`verify_run_lane`, compiled into the front), so a unit's verify compiles its table, this module and the verify's types,
+not the run's hubs. A lane whose estimator makes nested
 states of other families (a META, a search) makes them through the member route, which in a split build asks their own
 units: any unit can run any lane; the table only decides which unit compiles the lane's statements.
 
@@ -32,7 +35,7 @@ direct call, in the split library one acquire load and one indirect call through
 other path reads this module.
 
 Imports no family (only the verify's types)."""
-from core.verify_types import VERIFY_OUTCOME_REFUSED
+from core.verify_types import VERIFY_OUTCOME_REFUSED, VerifyLane
 
 comptime _WORDS = "mojolearn core verify: "
 
@@ -153,3 +156,24 @@ def verify_ask_at(aa: Int, na: Int) raises -> MutPointer[VerifyAsk, MutUntracked
 def verify_answer_at(aa: Int, na: Int) raises -> MutPointer[VerifyAnswer, MutUntrackedOrigin]:
     """The request's VerifyAnswer (addresses[1])."""
     return MutPointer[VerifyAnswer, MutUntrackedOrigin](unsafe_from_address=verify_address(aa, na, 1))
+
+
+def verify_serve(var lane: VerifyLane, aa: Int, na: Int) raises:
+    """A UNIT'S ANSWER (lane verify-parts, 2026-12-09): the lane its table built for the front's VERIFY_ASK_LANE, into
+    the VerifyLane at addresses[2]; the front runs it (core/verify_run.mojo `verify_run_lane`). A unit answers no other
+    ask: the lane's construction, fit, archive and digest run in the front, through the same core hubs as a C call, so
+    a unit's verify compiles its table and this module only (core/verify_table_<unit>.mojo imports nothing else of the
+    verify). Once per lane per verify run."""
+    var op = verify_ask_at(aa, na)[].op
+    if op != VERIFY_ASK_LANE:
+        raise Error("RuntimeError: " + _WORDS + "a unit's verify table answers VERIFY_ASK_LANE (" + String(VERIFY_ASK_LANE)
+            + ") only, the front runs the lane; asked " + String(op))
+    MutPointer[VerifyLane, MutUntrackedOrigin](unsafe_from_address=verify_address(aa, na, 2))[] = lane^
+
+
+def verify_serve_refused(error: Error, aa: Int, na: Int) raises:
+    """A unit's answer when its table could not build the lane: the refusal raised to the front, in its words (the
+    front reports a RUN lane REFUSED and leaves a POOL lane to the serial pass: core/verify_run.mojo
+    `verify_run_refused`)."""
+    _ = verify_ask_at(aa, na)  # the request's shape, checked
+    raise Error(String(error))

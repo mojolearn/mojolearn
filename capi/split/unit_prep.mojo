@@ -3,13 +3,13 @@
 a unit with no member family and no function table. It holds the prep stack's operations (x_prep/, preprocessing/,
 metrics/, x_metrics/: the x_prep transport, the metric programs, R^2 and the cluster metrics, the scorecard
 operations, the scaler kernels and prep programs, the prep member store, the Scrublet table) and answers the seams of
-x_prep/seam_prep.mojo (ids x_prep/seam_prep_ids.mojo, this stack's range 250-299) with the direct statements of its
+x_prep/seam_prep.mojo (ids core/seam_ids_prep.mojo, this stack's range 250-299) with the direct statements of its
 single form. The family units (linear, prepsel, metricsfn, stats, meta, kernel, prob, trees, nnmodels) and the front
 ask it once per route row, function plan, score call or construction and keep the entry pointer it answers.
 
 A host column answers the host entries only; a GPU column answers both (a GPU library's search plan names the host
 R^2 entry for a candidate on the CPU, core/meta_admit_search.mojo), exactly what each column's single library
-compiles. Exports `mjunit_prep_v1` only. Imports x_prep.seam_prep_ids, never x_prep.seam_prep (the split build
+compiles. Exports `mjunit_prep_v1` only. Imports core.seam_ids_prep, never x_prep.seam_prep (the split build
 stages that one's split form, which asks this unit)."""
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
@@ -19,7 +19,7 @@ from core.split_unit import (
     split_int, split_unit_hello, split_put_result, split_unit_fail, split_not_here,
 )
 from core.split_unit_map import SPLIT_UNIT_PREP
-from x_prep.seam_prep_ids import (
+from core.seam_ids_prep import (
     SEAM_PREP_ENTRY, SEAM_PREP_SCALER_DIRECT, SEAM_PREP_R2_VALUE, SEAM_PREP_R2_WEIGHTED_VALUE,
     SEAM_PREP_SCRUBLET_PUBLISH,
     PREP_ENTRY_XP_TRANSPORT_HOST, PREP_ENTRY_XP_TRANSPORT_DEVICE, PREP_ENTRY_METRICS_PROGRAM_HOST,
@@ -67,7 +67,7 @@ def _host_entry(which: Int) raises -> NativeDescriptorCall:
 
 
 def _entry(which: Int) raises -> NativeDescriptorCall:
-    """Entry `which` (x_prep/seam_prep_ids.mojo) of this column: x_prep/seam_prep.mojo's single form, by number."""
+    """Entry `which` (core/seam_ids_prep.mojo) of this column: x_prep/seam_prep.mojo's single form, by number."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         return _host_entry(which)
     else:

@@ -62,9 +62,9 @@ comptime _B_MACHINES = MEMBER_BLOCK_FAMILY + 5
 comptime _B_PROB = MEMBER_BLOCK_FAMILY + 6
 comptime _B_MACHINE0 = MEMBER_BLOCK_FAMILY + 16
 
-#: The kernel codes of NEW word 1 (core/schema/kernel_svm.json `kernel` spellings; 'tanimoto' / 'minmax' share code
-#: 4 but are refused at construction by the C library, so code 4 is 'precomputed' here).
-comptime _KERNEL_NAMES: StaticString = "linear,poly,rbf,sigmoid,precomputed"
+#: The kernel codes of NEW word 1 (core/schema/kernel_svm.json `kernel` spellings: 5 'tanimoto', 6 'minmax', served on
+#: the C path since lane M-SVM pass 3; lane fix-classical: they were missing here, so a state made by code had no name).
+comptime _KERNEL_NAMES: StaticString = "linear,poly,rbf,sigmoid,precomputed,tanimoto,minmax"
 
 
 def _no_tables() -> List[List[String]]:
@@ -82,6 +82,18 @@ def _kernel_text(record: MemberSchemaRecord) raises -> String:
         raise Error("ValueError: mojolearn " + record.name + ".save: kernel code " + String(code)
             + " has no saved name")
     return String(names[code])
+
+
+def _fingerprint_kernel_refuse(est: String, kernel: String) raises:
+    """A model fitted with kernel='tanimoto' / 'minmax' is not saved: its state is the fingerprint rows and their Gram
+    matrix, which the format (`mojolearn-svc-1` / `-svr-1`: support_vectors as n_features_in_ float columns, a
+    precomputed kernel read as one) does not store. Refused in the words of the k-NN estimators' fingerprint save
+    (neighbors/archive_member_neighbors.mojo `_fingerprint_refuse`, origin/main's). lane fix-classical (smoke
+    2afcec3334: the minmax SVR's file was written as a precomputed kernel and its load refused "support_vectors shape
+    (12, 3) is not (12, 12)"). Once per save."""
+    if kernel == "tanimoto" or kernel == "minmax":
+        raise Error("ValueError: mojolearn: save does not store a model fitted on a fingerprint kernel ('tanimoto', "
+            + "'minmax') of " + est + "; keep the fingerprints and call fit again")
 
 
 def _gamma_text(record: MemberSchemaRecord) raises -> String:
@@ -139,6 +151,7 @@ def archive_save_svc(plan: MemberPlan, record: MemberSchemaRecord, state: Int) r
     var nf = Int(archive_f64_at(scalars, 5, est))
     var probability = archive_f64_at(scalars, 8, est) != 0.0
     var kernel = _kernel_text(record)
+    _fingerprint_kernel_refuse(record.name, kernel)
     var multi = machines > 1
     var support = archive_block(plan, state, _B_SUPPORT, est)
     var vectors = archive_block(plan, state, _B_VECTORS, est)
@@ -227,6 +240,7 @@ def archive_save_svr(plan: MemberPlan, record: MemberSchemaRecord, state: Int) r
     var total = Int(archive_f64_at(scalars, 4, est))
     var nf = Int(archive_f64_at(scalars, 5, est))
     var kernel = _kernel_text(record)
+    _fingerprint_kernel_refuse(record.name, kernel)
     var support = archive_block(plan, state, _B_SUPPORT, est)
     var vectors = archive_block(plan, state, _B_VECTORS, est)
     var dual = archive_block(plan, state, _B_DUAL, est)

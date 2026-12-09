@@ -4,7 +4,7 @@
 \title{Verify this library's bits: run the core verify's lanes (every lane, the lanes named, one lane per family with quick, or the lanes of a profile), each against its recorded reference, repeats times (a lane that moves between runs is UNSTABLE), with the tamper (one input word moved one unit in its last place, which every lane must catch) when asked. Returns the evidence document (provenance, the contract, one cell per lane, the counts, the verdict), the lines the command prints and its exit code; out writes the document}
 \description{Verify this library's bits: run the core verify's lanes (every lane, the lanes named, one lane per family with quick, or the lanes of a profile), each against its recorded reference, repeats times (a lane that moves between runs is UNSTABLE), with the tamper (one input word moved one unit in its last place, which every lane must catch) when asked. Returns the evidence document (provenance, the contract, one cell per lane, the counts, the verdict), the lines the command prints and its exit code; out writes the document.}
 \usage{
-verify_lanes(..., lanes = NULL, profile = NULL, quick = FALSE, repeats = 1, tamper = FALSE, smoke = FALSE, out = NULL, as_json = FALSE)
+verify_lanes(..., lanes = NULL, profile = NULL, quick = FALSE, repeats = 1, tamper = FALSE, smoke = FALSE, out = NULL, as_json = FALSE, units = NULL)
 }
 \arguments{
 \item{lanes}{The lanes to run, comma-separated (mojolearn_verify_name lists them). Default: every lane (or the profile's) (default NULL).}
@@ -15,6 +15,7 @@ verify_lanes(..., lanes = NULL, profile = NULL, quick = FALSE, repeats = 1, tamp
 \item{smoke}{Run each lane twice: a lane with no reference that gives the same bits both times is counted as a smoke, never as verified (default FALSE).}
 \item{out}{Write the evidence document there (default NULL).}
 \item{as_json}{Print the evidence document instead of the human report (default FALSE).}
+\item{units}{Run only the lanes of these parts, comma-separated (the units of the library: linear, trees, cluster, ...; an unknown name is refused with the list). With lanes or profile, the lanes of both (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}

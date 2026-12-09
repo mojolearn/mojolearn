@@ -2,7 +2,7 @@
   "family": "TSNE",
   "devices": ["cpu", "gpu"],
   "modes": ["identical", "fast"],
-  "source": "bindings/mojolearn/_manifold_tsne.py TSNE.__init__ (n_components=2, perplexity=30.0, early_exaggeration=12.0, learning_rate='auto', max_iter=1000, init='pca', random_state=0, post_exaggeration_learning_rate_factor=1.0, *, verbose=0, n_jobs=None, device=None); bindings/mani_tsne_native_unpack.mojo `_tsne_fit` (after X, bindings/manifold_native_pack.mojo `manifold_input`: tsne_check_samples, n_components, max_iter and random_state by `_tsne_int`, perplexity (> 0, then < n_samples), early_exaggeration, learning_rate ('auto': max(n / early_exaggeration / 4, 50)), post_exaggeration_learning_rate_factor, init (and the PCA start's n_components bound)); x_ann/mani_tsne_run.mojo (the checks on typed words); x_ann/tsne_member.mojo (NEW words [0] kind, [1] n_components, [2] max_iter bits, [3] the exploration iterations bits, [4] perplexity, [5] early_exaggeration, [6] learning_rate, [7] the post factor, [8] init mode, [9] [10] the seed's 32-bit halves; with TSNE_FIT_RESOLVE (this lane) the member resolves [3], [6], [9], [10] from the schema's words at its fit: x_ann/mani_tsne_run.mojo `tsne_resolve_fit_words`)",
+  "source": "bindings/mojolearn/_manifold_tsne.py TSNE.__init__ (n_components=2, perplexity=30.0, early_exaggeration=12.0, learning_rate='auto', max_iter=1000, init='pca', random_state=0, post_exaggeration_learning_rate_factor=1.0, *, verbose=0, n_jobs=None, device=None); bindings/mani_tsne_native_unpack.mojo `_tsne_fit` (after X, bindings/manifold_native_pack.mojo `manifold_input`: tsne_check_samples, n_components, max_iter and random_state by `_tsne_int`, perplexity (> 0, then < n_samples), early_exaggeration, learning_rate ('auto': max(n / early_exaggeration / 4, 50)), post_exaggeration_learning_rate_factor, init (and the PCA start's n_components bound)); x_ann/mani_tsne_run.mojo (the checks on typed words); umap/tsne_member.mojo (NEW words [0] kind, [1] n_components, [2] max_iter bits, [3] the exploration iterations bits, [4] perplexity, [5] early_exaggeration, [6] learning_rate, [7] the post factor, [8] init mode, [9] [10] the seed's 32-bit halves; with TSNE_FIT_RESOLVE (this lane) the member resolves [3], [6], [9], [10] from the schema's words at its fit: x_ann/mani_tsne_run.mojo `tsne_resolve_fit_words`)",
   "estimators": [
     {
       "name": "TSNE",
@@ -16,7 +16,7 @@
       "added_at_import": ["numeric_mode"],
       "words": 11,
       "fixed": {"0": 0.0},
-      "fit_flag": "x_ann/tsne_member.mojo TSNE_FIT_RESOLVE",
+      "fit_flag": "umap/tsne_member.mojo TSNE_FIT_RESOLVE",
       "aux_lent": true,
       "params": [
         {"name": "numeric_mode", "type": "mode", "default": null,
@@ -62,7 +62,7 @@
            {"accept": "spelling", "spellings": {"random": 1, "pca": 2}, "enum_text": "mojolearn TSNE: init must be 'pca', 'random' or an array, got {repr}", "words": {"8": "code"}},
            {"accept": "array", "words": {"8": 0}}
          ],
-         "note": "pass 3, lane M-MANI (the MiniBatchKMeans init form, xcluster.json): a spelling is its code in word 8; an array is code 0 (x_ann/mani_tsne_run.mojo TSNE_INIT_ARRAY) and is lent to the member as auxiliary buffer 0 (\"aux_lent\": the state's own float32 copy, made at construction, lent in call.y at every fit), its shape refused at the fit in the door's words (x_ann/tsne_member.mojo `_fit`, `tsne_init_shape_refusal`). Was refused on the C path.",
+         "note": "pass 3, lane M-MANI (the MiniBatchKMeans init form, xcluster.json): a spelling is its code in word 8; an array is code 0 (x_ann/mani_tsne_run.mojo TSNE_INIT_ARRAY) and is lent to the member as auxiliary buffer 0 (\"aux_lent\": the state's own float32 copy, made at construction, lent in call.y at every fit), its shape refused at the fit in the door's words (umap/tsne_member.mojo `_fit`, `tsne_init_shape_refusal`). Was refused on the C path.",
          "enum_text": "mojolearn TSNE: init must be 'pca', 'random' or an array, got {repr}",
          "kind_texts": ["mojolearn TSNE: init must be 'pca', 'random' or an array, got {repr}", "mojolearn TSNE: init must be 'pca', 'random' or an array, got {repr}", "mojolearn TSNE: init must be 'pca', 'random' or an array, got {repr}", "", "mojolearn TSNE: init must be 'pca', 'random' or an array, got {repr}", "mojolearn TSNE: init must be 'pca', 'random' or an array, got {repr}", ""],
          "stage": "fit_data", "value": "str|array", "doc": "Start of the embedding: 'pca', 'random' or an array of shape (n_samples, n_components)."},
@@ -84,7 +84,7 @@
         {"name": "kl_divergence_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "Kullback-Leibler divergence after optimization."},
         {"name": "learning_rate_", "block": "SCALARS", "at": 5, "shape": "scalar", "dtype": "F64", "doc": "The learning rate used, after resolving 'auto'."},
         {"name": "n_iter_", "block": "SCALARS", "at": 6, "shape": "scalar", "dtype": "F64", "as": "I64","doc": "Number of iterations run (always `max_iter`)."},
-        {"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "block": "FAMILY+1", "shape": "[2]", "dtype": "F64", "note": "pass 3, lane M-MANI: the member's float64 (iterations, milliseconds) block x_ann/tsne_member.mojo TSNE_BLOCK_FIT_LOOP, built from the fit's scalars [6] and [4] (the Python door's FitLoop tuple, bindings/mani_tsne_native_unpack.mojo :265-267); an imported state is refused in Python's AttributeError words.", "doc": "The number of iterations the last fit ran (gradient steps, n_iter_) and the time in milliseconds its iteration loop took, from the start of the first iteration to the end of the last."},
+        {"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "block": "FAMILY+1", "shape": "[2]", "dtype": "F64", "note": "pass 3, lane M-MANI: the member's float64 (iterations, milliseconds) block umap/tsne_member.mojo TSNE_BLOCK_FIT_LOOP, built from the fit's scalars [6] and [4] (the Python door's FitLoop tuple, bindings/mani_tsne_native_unpack.mojo :265-267); an imported state is refused in Python's AttributeError words.", "doc": "The number of iterations the last fit ran (gradient steps, n_iter_) and the time in milliseconds its iteration loop took, from the start of the first iteration to the end of the last."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
     }

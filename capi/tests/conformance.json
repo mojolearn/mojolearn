@@ -1,6 +1,6 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
-  "schema_hash": 283084593961887770,
+  "schema_hash": 272278898641771213,
   "fixture": {
     "rows": 12,
     "cols": 3,
@@ -67168,6 +67168,11 @@
             "param": "init_params",
             "kind": "str",
             "value": "random"
+          },
+          {
+            "param": "reg_covar",
+            "kind": "float",
+            "value": 0.001
           }
         ],
         "refs": [],
@@ -135640,7 +135645,7 @@
       "name": "identity.x-prep-total-count-normalizer",
       "verify": {
         "estimator": "TotalCountNormalizer",
-        "fixture": "counts",
+        "fixture": "square",
         "fit_method": "fit",
         "fit_form": "xy",
         "before_fit": false,
@@ -135654,7 +135659,7 @@
           {
             "param": "max_fraction",
             "kind": "float",
-            "value": 0.25
+            "value": 0.65
           }
         ],
         "refs": [],
@@ -239397,7 +239402,7 @@
         {
           "key": "max_dist",
           "kind": "float",
-          "number": 2.0
+          "number": 1.2
         },
         {
           "key": "n_steps",

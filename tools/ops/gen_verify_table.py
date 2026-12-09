@@ -13,15 +13,21 @@ everything the core needs for that, compiled into the core as core/member_schema
               makes and references, the estimator that reads a specification, a grid, a fit or none, one call, or in
               "verify_none" the one sentence why it has no lane) and capi/tests/function_conformance.json
               (tools/ops/gen_function_schema.py: each function's first succeeding case, its values and arrays as data)
-  references  core/verify_references.json: one digest per lane ("estimator:<Class>" / "function:<path>"); a lane
-              without one is OWED in the verify, never a pass
+  references  core/verify_references/<unit>.json: one digest per lane ("estimator:<Class>" / "function:<path>"), ONE
+              FILE PER UNIT of the tables (lane verify-parts, 2026-12-09: a record of unit A rewrites A's file only,
+              so a changed family never makes another unit's references stale); core/verify_references.json is their
+              merged view, written here (the release tools read its "lanes" and "recorded"; never a source, never
+              edited by hand); a lane without a reference is OWED in the verify, never a pass. The first plain run
+              on a tree with only the merged file writes the unit files from it (--check refuses that tree)
   coverage    one row per estimator and function of the manifest capi/mojolearn_api.json: whether it has a lane, a
               fixture, a digest and a recorded reference, and why not
 
     python3 tools/ops/gen_verify_table.py                       write the verify's tables (below, TABLES)
     python3 tools/ops/gen_verify_table.py --check               rc 1 when the file differs from what the inputs give
-    python3 tools/ops/gen_verify_table.py --record REPORT       record the references from a verify report (below),
-                                                                then write the table
+    python3 tools/ops/gen_verify_table.py --record REPORT...    record the references from verify reports (below;
+                                                                one per unit of a column run in parts, or the merged
+                                                                core-verify.json), then write the table: only the
+                                                                reference files of the units the reports cover change
     python3 tools/ops/gen_verify_table.py --record REPORT --new-version
                                                                 the same, also over lanes whose digest DIFFERS (a new
                                                                 version whose bits changed: every column together)
@@ -72,7 +78,8 @@ CONFORMANCE = REPO / "capi" / "tests" / "conformance.json"
 FUNCTION_CONFORMANCE = REPO / "capi" / "tests" / "function_conformance.json"
 MANIFEST = REPO / "capi" / "mojolearn_api.json"
 RUNTIME_FUNCTIONS = REPO / "core" / "schema" / "functions" / "runtime.json"
-REFERENCES = REPO / "core" / "verify_references.json"
+REFERENCES = REPO / "core" / "verify_references.json"  # the merged view (derived; lane verify-parts)
+REFERENCES_DIR = REPO / "core" / "verify_references"  # one file per unit: the references themselves
 TABLE = REPO / "core" / "verify_table.mojo"
 # sub-lane split-verify (2026-12-08): THE VERIFY BY UNIT. TABLE is the FRONT'S INDEX (names, kinds, each lane's table
 # and number in it, its reference, its estimator family, the coverage listing: no lane, no fixture); the lanes are
@@ -230,6 +237,13 @@ def construct_value_lines(var, c, where, owner="lane"):
         value = "_dict_value(_texts([%s]), _f64([%s]), _texts([%s]))" % (
             ", ".join("String(%s)" % mojo_string(k) for k in keys), ", ".join(mojo_f64(x) for x in nums),
             ", ".join("String(%s)" % mojo_string(t) for t in texts))
+    elif kind == "integers":
+        # WIRING fix-neural W5 (applied by audit verify-parts): an INTEGERS tuple (Sequential input_shape, UNet size):
+        # exact int64 elements, as a call's integers value; a float NUMBERS tuple is refused by those hooks
+        # (autograd/sequential_admit.mojo _items)
+        items = v["integers"] if isinstance(v, dict) else list(v)
+        value = "_integers_value(%s)" % ("_i64([%s])" % ", ".join("Int64(%d)" % int(x) for x in items) if items
+                                         else "List[Int64]()")
     elif kind in ("numbers", "array"):
         flat = [x for row in v for x in row] if kind == "array" and c.get("cols") else list(v)
         items = "_f64([%s])" % ", ".join(mojo_f64(x) for x in flat) if flat else "List[Float64]()"
@@ -1385,13 +1399,13 @@ def table_text(conformance, function_conformance, manifest, references):
         files[REPO / (UNIT_TABLE % u)] = unit_table_text(u, [l for l in lanes if l["table"] == t])
     files[LANES_SINGLE] = lanes_single_text(units)
     files[LANES_SPLIT] = lanes_split_text(units)
-    return files, lanes, rows
+    return files, lanes, rows, units
 
 
 GENERATED_HEAD = [
     "# SPDX-License-Identifier: Apache-2.0",
     "# GENERATED by tools/ops/gen_verify_table.py from capi/tests/conformance.json, capi/tests/function_conformance.json,",
-    "# capi/mojolearn_api.json, tools/ops/capi_units.json and core/verify_references.json; do not edit (rerun the",
+    "# capi/mojolearn_api.json, tools/ops/capi_units.json and core/verify_references/*.json; do not edit (rerun the",
     "# generator; references only by its --record).",
 ]
 
@@ -1583,8 +1597,8 @@ def _helper_lines():
 def fixtures_text(conformance, fixture_codes):
     """core/verify_fixtures.mojo: the conformance fixtures the lanes fit on (core/verify_run.mojo reads them)."""
     out = GENERATED_HEAD + [
-        '"""THE CORE VERIFY\'S CONFORMANCE FIXTURES (core/verify_run.mojo reads them, in the unit that runs a lane; the',
-        "front never does). Pure functions and constants: no state (each binary compiling this file in holds none).",
+        '"""THE CORE VERIFY\'S CONFORMANCE FIXTURES (core/verify_run.mojo reads them in the front, which runs every lane;',
+        "the units never do). Pure functions and constants: no state (each binary compiling this file in holds none).",
         '"""',
         "from core.verify_types import VerifyFixture",
         "",
@@ -1618,7 +1632,7 @@ def unit_table_text(unit, lanes):
         "# lane integ2 (lm1b W-V1): a BYTES value from its hex texts",
         "from core.schema_bytes_value import schema_bytes_value_hex",
         "from core.split_verify import verify_ask_at",
-        "from core.verify_run import verify_serve, verify_serve_refused",
+        "from core.split_verify import verify_serve, verify_serve_refused",
         "",
         "#: the lanes of this table (the front's index numbers them 0 .. count - 1 here)",
         "comptime VERIFY_%s_LANE_COUNT = %d" % (word.upper(), len(lanes)),
@@ -1640,7 +1654,7 @@ def unit_table_text(unit, lanes):
             'table")' % (len(lanes), word), "", "",
             "def verify_%s_answer(aa: Int, na: Int) raises:" % word,
             '    """SPLIT_OP_VERIFY in this unit, and the single library\'s direct call (core/split_verify.mojo THE REQUEST):',
-            "    lane `at` of this table built and served (core/verify_run.mojo `verify_serve`); a lane this table cannot build",
+            "    lane `at` of this table built (the front runs it: core/split_verify.mojo `verify_serve`); a lane it cannot build",
             '    is answered by `verify_serve_refused`. Once per lane per verify run."""',
             "    var at = verify_ask_at(aa, na)[].at",
             "    try:",
@@ -1768,30 +1782,97 @@ def record(report_path, references, schema_hash, new_version):
                          "(every column together)" % (len(differs), ", ".join(differs[:8]),
                                                       " ..." if len(differs) > 8 else ""))
     updated = dict(references)
-    recorded, left = 0, []
+    recorded, seen, left = set(), set(), []
     for name, kind, outcome, digest, expected in lanes:
         key = ("function:" if kind == "1" else "estimator:") + name
+        seen.add(key)
         if outcome in ("owed", "matched") or (outcome == "differs" and new_version):
             if not re.fullmatch(r"[0-9a-f]{64}", digest):
                 raise TableError("lane %s reports digest %r (not 64 lowercase hex digits)" % (name, digest))
             updated[key] = digest
-            recorded += 1
+            recorded.add(key)
         else:
             left.append("%s (%s)" % (name, outcome))
-    return updated, recorded, left
+    # lane verify-parts: the keys recorded and every key the report holds (the units it covers: their files only)
+    return updated, recorded, left, seen
 
 
 def load_references():
-    if not REFERENCES.exists():
-        return {}, {"lanes": {}, "recorded": []}
-    doc = json.loads(REFERENCES.read_text())
-    return dict(doc.get("lanes", {})), doc
+    """THE REFERENCES (lane verify-parts, 2026-12-09): ONE FILE PER UNIT, core/verify_references/<unit>.json (the
+    unit's lanes' digests and how they were last recorded), so a record of one unit rewrites that unit's file only and
+    a changed family never makes another unit's references stale. core/verify_references.json is their MERGED VIEW,
+    derived here (its "lanes" and "recorded" are what the release tools read; never edited by hand, never a source).
+    Returns (key -> digest over every unit, unit -> its file's document, legacy, the merged view's document): `legacy`
+    True when only the merged file exists (the tree before the split: it is then the source once, and the plain run
+    writes the unit files from it; --check refuses it)."""
+    merged = json.loads(REFERENCES.read_text()) if REFERENCES.exists() else {}
+    refs, docs = {}, {}
+    if REFERENCES_DIR.is_dir():
+        for path in sorted(REFERENCES_DIR.glob("*.json")):
+            doc = json.loads(path.read_text())
+            for key, digest in (doc.get("lanes") or {}).items():
+                if key in refs and refs[key] != digest:
+                    raise TableError("reference %s is in two unit files with two digests (the second: %s)" % (
+                        key, path.relative_to(REPO)))
+                refs[key] = digest
+            docs[path.stem] = doc
+        return refs, docs, False, merged
+    return dict(merged.get("lanes") or {}), {}, bool(merged), merged
+
+
+def reference_files(lanes, units, references, docs, merged, stamp, latest, only=None):
+    """path -> text of every reference file: one per unit of the tables (the references of its lanes, its own
+    `recorded` stamp; `stamp` (unit -> a new stamp) replaces it for the units a record wrote), and the merged view.
+    A lane moved to another unit (tools/ops/capi_units.json changed) moves its reference with it; a reference of no
+    lane (its lane gone or renamed) stays in the file that holds it (a unit gone: the fallback unit's), never
+    dropped by a plain run."""
+    unit_of = {l["key"]: units[l["table"]] for l in lanes}
+    fallback = FALLBACK_UNIT if FALLBACK_UNIT in units else units[0]
+    held_by = {}
+    for u, doc in docs.items():
+        for key in doc.get("lanes") or {}:
+            held_by.setdefault(key, u)
+    placed = {u: {} for u in units}
+    for key, digest in references.items():
+        u = unit_of.get(key) or held_by.get(key)
+        placed[u if u in placed else fallback][key] = digest
+    if only is not None:
+        # audit verify-parts (2026-12-09): a RECORD rewrites the files of the units in `only` and no other; every other
+        # unit keeps its file's lanes exactly, and the merged view is built from the files as they will stand (was: from
+        # the record's whole placement, so a moved lane or a stale key could make the view disagree with the files)
+        for u in units:
+            if u not in only:
+                placed[u] = dict((docs.get(u) or {}).get("lanes") or {})
+    files = {}
+    for u in units:
+        old = docs.get(u) or {}
+        doc = {"unit": u,
+               "note": ("THE CORE VERIFY'S REFERENCES OF UNIT %s (one file per unit, lane verify-parts): one digest per "
+                        "lane of the unit's table, recorded by tools/ops/gen_verify_table.py --record from the CPU "
+                        "column's identical report; never edited by hand" % u),
+               "recorded": stamp.get(u) or old.get("recorded") or {},
+               "lanes": dict(sorted(placed[u].items()))}
+        files[REFERENCES_DIR / (u + ".json")] = json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
+    every = {}
+    for u in units:
+        every.update(placed[u])
+    latest = latest or merged.get("recorded") or {}
+    view = {"note": ("THE CORE VERIFY'S REFERENCES, MERGED VIEW: derived by tools/ops/gen_verify_table.py from "
+                     "core/verify_references/<unit>.json (one file per unit, lane verify-parts); never edited by "
+                     "hand, never a source. `recorded`: the last record run's stamp"),
+            "recorded": latest,
+            "units": {u: (stamp.get(u) or (docs.get(u) or {}).get("recorded") or {}) for u in units},
+            "lanes": dict(sorted(every.items()))}
+    files[REFERENCES] = json.dumps(view, indent=2, ensure_ascii=False) + "\n"
+    return files
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--check", action="store_true")
-    ap.add_argument("--record", metavar="REPORT")
+    ap.add_argument("--record", metavar="REPORT", nargs="+", default=[],
+                    help="one or more reports (lane verify-parts: a column run in parts writes one per unit; each "
+                         "rewrites the reference files of the units its lanes are in, and only those)")
     ap.add_argument("--new-version", action="store_true")
     ap.add_argument("--commit", default="", help="the commit the report's library was built from (default: HEAD)")
     args = ap.parse_args()
@@ -1809,30 +1890,55 @@ def main():
               "capi/mojolearn_api.json are of different schemas (%s): run the two schema generators" % sorted(
                   str(h) for h in hashes))
         return 1
-    references, doc = load_references()
+    stamp, latest = {}, {}
     try:
+        references, ref_docs, legacy, merged = load_references()
+        if args.record and args.check:
+            print("gen_verify_table: --record and --check are separate runs")
+            return 2
+        if args.record and legacy:
+            print("gen_verify_table: the references are still the one file core/verify_references.json: run python3 "
+                  "tools/ops/gen_verify_table.py once (it writes core/verify_references/<unit>.json), then record")
+            return 1
+        reported, recorded_keys, left = set(), set(), []
+        for report in args.record:
+            references, keys, not_recorded, seen = record(report, references, conformance["schema_hash"],
+                                                          args.new_version)
+            recorded_keys |= keys
+            reported |= seen
+            left += not_recorded
+        files, lanes, rows, units = table_text(conformance, function_conformance, manifest, references)
         if args.record:
-            if args.check:
-                print("gen_verify_table: --record and --check are separate runs")
-                return 2
-            references, recorded, left = record(args.record, references, conformance["schema_hash"],
-                                                args.new_version)
-            doc["lanes"] = dict(sorted(references.items()))
-            # ONE COPY (Andrew, 2026-12-07): the file says what its references were last recorded from (library
-            # version, commit, date); an earlier recording's entry is replaced, git history keeps it.
-            doc["recorded"] = {
-                "date": datetime.date.today().isoformat(), "report": Path(args.record).name,
+            # ONE STAMP PER RECORD RUN (Andrew, 2026-12-07: the file says what its references were last recorded from),
+            # written to the units this run's reports cover, and only those (lane verify-parts)
+            unit_of = {l["key"]: units[l["table"]] for l in lanes}
+            # audit verify-parts: a report lane of no table of this tree is refused (its reference would land in a
+            # file this record does not write)
+            strays = sorted(k for k in reported if k not in unit_of)
+            if strays:
+                raise TableError("the report(s) hold %d lane(s) of no verify table of this tree (%s): record from a "
+                                 "report of this tree's library" % (len(strays), ", ".join(strays[:8])))
+            touched = sorted({unit_of[k] for k in reported if k in unit_of})
+            base = {
+                "date": datetime.date.today().isoformat(), "reports": [Path(r).name for r in args.record],
                 "commit": args.commit or subprocess.run(["git", "-C", str(REPO), "rev-parse", "HEAD"],
                                                         capture_output=True, text=True).stdout.strip(),
                 "library_version": manifest.get("package_version"), "column": "cpu identical",
-                "schema_hash": conformance["schema_hash"], "lanes": recorded, "new_version": bool(args.new_version)}
-            doc["note"] = ("THE CORE VERIFY'S REFERENCES: one digest per lane, recorded by tools/ops/gen_verify_table.py "
-                           "--record from the CPU column's identical report; never edited by hand")
-            REFERENCES.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n")
-            print("gen_verify_table: recorded %d references into %s" % (recorded, REFERENCES.relative_to(REPO)))
+                "schema_hash": conformance["schema_hash"], "new_version": bool(args.new_version)}
+            for u in touched:
+                stamp[u] = dict(base, unit=u, lanes=sum(1 for k in recorded_keys if unit_of.get(k) == u))
+            latest = dict(base, units=touched, lanes=len(recorded_keys))
+            print("gen_verify_table: recorded %d references of %d unit(s): %s" % (
+                len(recorded_keys), len(touched), ", ".join(touched)))
             for item in left:
                 print("gen_verify_table: not recorded (stays OWED): %s" % item)
-        files, lanes, rows = table_text(conformance, function_conformance, manifest, references)
+        ref_files = reference_files(lanes, units, references, ref_docs, merged, stamp, latest,
+                                    only=set(stamp) if args.record else None)
+        if args.record:
+            # a record rewrites the files of the units it covers and the merged view; every other unit's file is left
+            # exactly as it is (a placement the plain run would make is the plain run's)
+            keep = {REFERENCES_DIR / (u + ".json") for u in stamp} | {REFERENCES}
+            ref_files = {p: t for p, t in ref_files.items() if p in keep}
     except TableError as e:
         print("gen_verify_table: %s" % e)
         return 1
@@ -1841,10 +1947,19 @@ def main():
     tables = sorted({l["table"] for l in lanes})
     summary = ("%d lanes (%d estimators, %d functions), %d OWED, in %d unit tables; coverage %d rows: %d with a lane" % (
         len(lanes), est, len(lanes) - est, owed, len(tables), len(rows), sum(r[2] for r in rows)))
-    # sub-lane split-verify: every generated file, and no stale unit table (a unit the map no longer has)
+    # sub-lane split-verify: every generated file, and no stale unit table (a unit the map no longer has); lane
+    # verify-parts: every unit's reference file and the merged view, and no reference file of a unit the map no
+    # longer has (its references are placed in the units' files first)
+    files.update(ref_files)
     stale = [p for p in sorted((REPO / "core").glob("verify_table_*.mojo")) if p not in files]
+    if not args.record:
+        stale += [p for p in sorted(REFERENCES_DIR.glob("*.json")) if p not in files]
     differs = [p for p, text in files.items() if (p.read_text() if p.exists() else None) != text]
     if args.check:
+        if legacy:
+            print("VERIFY REFERENCES core/verify_references.json is the one-file form: run python3 "
+                  "tools/ops/gen_verify_table.py once to write core/verify_references/<unit>.json")
+            return 1
         if differs or stale:
             for p in differs:
                 print("VERIFY TABLE %s differs from its inputs: run python3 tools/ops/gen_verify_table.py" %

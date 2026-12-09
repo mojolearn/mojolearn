@@ -1,6 +1,6 @@
 {
   "module": "linalg_fast",
-  "source": "lane P3-F3a FN-LINALG (2026-12-06), row F3a of docs/plans/C_LIBRARY_PASS3_SPEC.md 7.1: the 6 public functions of mojolearn.linalg_fast (bindings/mojolearn/linalg_fast.py __all__ less EPILOGUES). matmul_fused, has_fused and has_bf16 are ops 19-21 of gemm/linalg_fn_entry.mojo (every column: the column's capability bits come from the route row, x_decomp/function_rows_f3a.mojo); to_bf16, from_bf16 and matmul_bf16 are gemm/linalg_fast_fn_entry.mojo (mojolearn.linalg_fast.functions.v1, the Apple fast BF16 RUN: a GPU column only).",
+  "source": "lane P3-F3a FN-LINALG (2026-12-06), row F3a of docs/plans/C_LIBRARY_PASS3_SPEC.md 7.1: the 6 public functions of mojolearn.linalg_fast (bindings/mojolearn/linalg_fast.py __all__ less EPILOGUES). matmul_fused, has_fused and has_bf16 are ops 19-21 of gemm/linalg_fn_entry.mojo (every column: the column's capability bits come from the route row, decomposition/function_rows_f3a.mojo); to_bf16, from_bf16 and matmul_bf16 are gemm/linalg_fast_fn_entry.mojo (mojolearn.linalg_fast.functions.v1, the Apple fast BF16 RUN: a GPU column only).",
   "note": "linalg_fast.to_bf16 / from_bf16 / matmul_bf16 are the binding's public_fast_* / fast_matmul_bf16 exports (bindings/mojolearn/linalg_fast.py:61-62 `_ENTRIES`), not linalg's functions of the same names: their own signatures (no device) and words. A build without the Apple fast candidate refuses them in the door's words (no identical fallback).",
   "functions": [
     {

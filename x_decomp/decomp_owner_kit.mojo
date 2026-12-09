@@ -335,15 +335,49 @@ def kit_lu_solve[E: Exec, D: RDev, RES: Bool](
 
 
 def kit_pinv_rows[E: Exec, D: RDev, RES: Bool, X: DecompDev](mut kit: RKit[E, D, RES], c: Int) raises -> Int:
-    """`_pinv_rows(k, C)`: C^T (C C^T)^-1 through the LU solve of the Gram."""
+    """`_pinv_rows(k, C)`: C^T (C C^T)^-1 through the LU solve of the Gram, for C of full row rank (k <= d and the
+    LU finds no zero pivot). Otherwise (more components than features, or dependent rows) the pseudo-inverse of
+    scipy's `pinv` that scikit-learn takes: `_pinv_rows_eigh`. lane fix-classical (smoke 2afcec3334:
+    "compute_inverse_components: the components are rank deficient", 2 verify lanes: SparseRandomProjection with
+    n_components > n_features, which scikit-learn serves). The full-rank path is unchanged."""
     var gram = kit.mm(c, c, tb=True)
-    var piv = List[Int32]()
-    var factored = kit_lu[E, D, RES, X](kit, gram, piv)
-    if factored[1] != 0:
-        raise Error("compute_inverse_components: the components are rank deficient")
-    var solved = kit_lu_solve(kit, factored[0], piv, c)
-    _ = piv^
-    return kit.transpose(solved)
+    if kit.r(c) <= kit.c(c):
+        var piv = List[Int32]()
+        var factored = kit_lu[E, D, RES, X](kit, gram, piv)
+        if factored[1] == 0:
+            var solved = kit_lu_solve(kit, factored[0], piv, c)
+            _ = piv^
+            return kit.transpose(solved)
+    return _pinv_rows_eigh[E, D, RES, X](kit, c, gram)
+
+
+def _pinv_rows_eigh[E: Exec, D: RDev, RES: Bool, X: DecompDev](mut kit: RKit[E, D, RES], c: Int, gram: Int) raises -> Int:
+    """pinv(C) of a rank-deficient C (k x d) as d x k: C^T (C C^T)^+, (C C^T)^+ = V diag(1 / w) V^T over the Gram's
+    eigenpairs (`kit_eigh`) whose eigenvalue w exceeds max(k, d) * eps(float32) * w_max; the others are dropped, as
+    scipy's pinv drops the small singular values (the cut is on w = sigma^2, one float32 rounding of the Gram's
+    scale: below it an eigenvalue is the Gram's own rounding). Once per fit; the k x k scaling is a host loop over the
+    Gram's eigenvectors (model structure: components), the two products the kit's."""
+    var k = kit.r(c)
+    var d = kit.c(c)
+    var eig = kit_eigh[E, D, RES, X](kit, gram)
+    var scaled = kit.zeros(k, k)  # made before the words below are addressed
+    var w = kit.ptr(eig[0])
+    var sv = kit.ptr(scaled)
+    var v = kit.ptr(eig[1])
+    var top = Float64(0.0)
+    for i in range(k):  # small-loop(the Gram's k eigenvalues, once per fit)
+        top = max(top, Float64(w[i]))
+    var cut = Float64(max(k, d)) * 1.1920928955078125e-07 * top
+    for j in range(k):  # driver-loop: over the Gram's eigenpairs (model structure: components)
+        var wj = Float64(w[j])
+        if not (wj > cut):
+            continue  # a dropped eigenpair's column stays zero
+        var inv = Float32(1.0 / wj)
+        for i in range(k):  # small-loop(one eigenvector's k words)
+            sv[i * k + j] = v[i * k + j] * inv
+    var middle = kit.mm(scaled, eig[1], tb=True)  # V diag(1 / w) V^T, k x k
+    var solved = kit.mm(middle, c)                # (C C^T)^+ C, k x d
+    return kit.transpose(solved)                  # d x k, as the LU path answers
 
 
 def kit_colmean[E: Exec, D: RDev, RES: Bool](mut kit: RKit[E, D, RES], a: Int) raises -> Int:

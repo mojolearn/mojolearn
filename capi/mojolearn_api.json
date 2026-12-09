@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 15,
-  "schema_hash": 283084593961887770,
+  "schema_hash": 272278898641771213,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -261742,6 +261742,11 @@
           "name": "as_json",
           "array": false,
           "keyword_only": true
+        },
+        {
+          "name": "units",
+          "array": false,
+          "keyword_only": true
         }
       ],
       "params": [
@@ -261809,6 +261814,14 @@
           "keyword_only": true,
           "stage": "construct",
           "doc": "Print the evidence document instead of the human report."
+        },
+        {
+          "name": "units",
+          "value": "str|None",
+          "default": null,
+          "keyword_only": true,
+          "stage": "construct",
+          "doc": "Run only the lanes of these parts, comma-separated (the units of the library: linear, trees, cluster, ...; an unknown name is refused with the list). With lanes or profile, the lanes of both."
         }
       ],
       "arrays": [],

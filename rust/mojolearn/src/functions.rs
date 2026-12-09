@@ -6360,6 +6360,13 @@ impl<'a> VerifyLanes<'a> {
         self
     }
 
+    /// Run only the lanes of these parts, comma-separated (the units of the library: linear, trees, cluster, ...; an unknown name is refused with the list). With lanes or profile, the lanes of both (default `None`).
+    pub fn units(mut self, units: Option<&str>) -> Self {
+        let call = &mut self.call;
+        call.value(c"units", match units { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+        self
+    }
+
     /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
     pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
         self.call.keyword(name, value.into());

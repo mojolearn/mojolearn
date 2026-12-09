@@ -57,6 +57,11 @@ from model_selection.meta_admit_search import meta_search_notices_keep
 from ensemble.ensemble_member import meta_state_view, meta_state_nested_plan, meta_state_nested_words
 from parallel.parallel_member import parallel_member_attach
 from parallel.parallel_drive import par_twin_release_handle
+# audit verify-parts: core/seam_verify.mojo's two calls (ids core/seam_ids_verify.mojo)
+from core.seam_ids_verify import SEAM_META_ITERIMP_STEPS, SEAM_CROSS_SOCKET_OPEN
+from core.meta_iterimp_words import MetaIterImpSteps
+from x_prep.meta_iterimp_owner import meta_iterimp_steps
+from training.cross_vendor_socket_run import cross_socket_open
 
 
 comptime _IntAt = MutPointer[Int, MutUntrackedOrigin]
@@ -119,6 +124,16 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
         parallel_member_attach(split_int(pp, np, 1), record[], keys[], values[])
     elif seam == SEAM_PAR_TWIN_RELEASE:
         par_twin_release_handle(split_int(pp, np, 1))
+    elif seam == SEAM_META_ITERIMP_STEPS:
+        # audit verify-parts (core/seam_verify.mojo): once per digest of a fitted IterativeImputer state
+        MutPointer[MetaIterImpSteps, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = (
+            meta_iterimp_steps(split_int(pp, np, 1)))
+    elif seam == SEAM_CROSS_SOCKET_OPEN:
+        # audit verify-parts (core/seam_verify.mojo): once per loopback peer knock of a cross-vendor verify lane
+        var host = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
+        var wait = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))
+        _IntAt(unsafe_from_address=split_int(aa, na, 2))[] = cross_socket_open(host[], split_int(pp, np, 1), wait[],
+            split_int(pp, np, 2) != 0)
     elif not split_member_answer(seam, aa, na, pp, np):  # split-seams-b: core/seam_split.mojo
         raise split_not_here("meta", "seam " + String(seam))
 

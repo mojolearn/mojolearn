@@ -20634,7 +20634,7 @@ func SelectDDeviceNone() Option {
 var fnVerifyLanes = &function{path: "verify_lanes"}
 
 // VerifyLanes is verify_lanes: Verify this library's bits: run the core verify's lanes (every lane, the lanes named, one lane per family with quick, or the lanes of a profile), each against its recorded reference, repeats times (a lane that moves between runs is UNSTABLE), with the tamper (one input word moved one unit in its last place, which every lane must catch) when asked. Returns the evidence document (provenance, the contract, one cell per lane, the counts, the verdict), the lines the command prints and its exit code; out writes the document.
-// Its options: VerifyLanesLanes, VerifyLanesProfile, VerifyLanesQuick, VerifyLanesRepeats, VerifyLanesTamper, VerifyLanesSmoke, VerifyLanesOut, VerifyLanesAsJson.
+// Its options: VerifyLanesLanes, VerifyLanesProfile, VerifyLanesQuick, VerifyLanesRepeats, VerifyLanesTamper, VerifyLanesSmoke, VerifyLanesOut, VerifyLanesAsJson, VerifyLanesUnits.
 // It returns the function's outputs by name: value (data).
 func VerifyLanes(opts ...Option) (Outputs, error) {
 	return fnVerifyLanes.call(nil, opts)
@@ -20693,6 +20693,16 @@ func VerifyLanesOutNone() Option {
 // VerifyLanesAsJson sets as_json: Print the evidence document instead of the human report. Default: False.
 func VerifyLanesAsJson(v bool) Option {
 	return With("as_json", Bool(v))
+}
+
+// VerifyLanesUnits sets units: Run only the lanes of these parts, comma-separated (the units of the library: linear, trees, cluster, ...; an unknown name is refused with the list). With lanes or profile, the lanes of both. Default: None.
+func VerifyLanesUnits(v string) Option {
+	return With("units", Str(v))
+}
+
+// VerifyLanesUnitsNone sets units to None.
+func VerifyLanesUnitsNone() Option {
+	return With("units", None())
 }
 
 var fnVerifyTamperTest = &function{path: "verify_tamper_test"}

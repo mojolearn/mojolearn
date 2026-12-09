@@ -15,7 +15,7 @@ TruncatedSVD launch on the context they launched on in that binding.
 one-line call of it)."""
 from core.hostptr import f32_ptr as _f32_ptr
 from core.neural_context import process_ctx
-from x_decomp.decomposition_member import decomposition_member_publish
+from decomposition.decomposition_member import decomposition_member_publish
 from decomposition.estimator import pca_whiten_inverse_transform_host, pca_whiten_transform_host
 from decomposition.pca_native_device import PCA_DEVICE_API
 from checks.numerics import GLOBAL_NUMERIC_MODE

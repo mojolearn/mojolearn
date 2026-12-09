@@ -22,6 +22,11 @@ tools/ops/capi_units.json. The single-unit build (tools/ops/capi_build.sh withou
                                              front exports every function of capi/mojolearn_core.h, each unit
                                              exports mjunit_<unit>_v1 and no mojolearn_* symbol, nothing links Python.
                                              --slot runs each compile through tools/compile_slot.sh (the laptop)
+    capi_split.py keys --target T --mode M --json PATH
+                                             the core verify's reuse key per unit (lane verify-parts: the unit's
+                                             staged closure, the front's less the verify index, the unit's
+                                             references, the flags, the toolchain pin): read by
+                                             tools/ops/core_verify_column.sh --reuse-unchanged
 
 STAGING. The closure of the C root and of every unit's rows is staged from the checkout exactly as capi_build.sh
 stages the single library (packaging/native/stage.py `sources`: no adapter, no Python), then the split files are
@@ -607,6 +612,115 @@ def build(m, args):
     return status
 
 
+# ---------------------------------------------------------------- verify reuse keys (lane verify-parts, 2026-12-09)
+
+#: the front's modules a unit's verify verdict does not depend on: the verify's index (every unit's lane names, places
+#: and references; a unit's own references are keyed from its reference file, its lanes from its own table)
+KEY_FRONT_SKIP = ("core/verify_table.mojo",)
+#: the toolchain pin (AGENTS.md "Keep verification local": bumped at most once a release cycle)
+KEY_TOOLCHAIN = ("pixi.toml", "pixi.lock")
+
+
+def _closure_digest(tree, rel, skip=()):
+    """sha256 over the staged modules `rel` reaches (path and bytes, in path order), less `skip`."""
+    order, _missing = closure(tree, rel)
+    h = hashlib.sha256()
+    for path in sorted(p.relative_to(tree).as_posix() for p in order):
+        if path in skip:
+            continue
+        h.update(path.encode() + b"\0" + hashlib.sha256((tree / path).read_bytes()).digest())
+    return h.hexdigest(), len(order)
+
+
+def verify_keys(m, target, mode):
+    """THE VERIFY'S REUSE KEY PER UNIT (tools/ops/core_verify_column.sh --reuse-unchanged): sha256 of the unit's
+    source closure as the split stage compiles it (its root, or its rows when the root is not written yet), the
+    front's closure less the verify index (the front runs every lane: core/verify_run.mojo), the unit's recorded
+    references (core/verify_references/<unit>.json), the column's compile flags and the toolchain pin. Two runs with
+    equal keys ran the same source with the same compiler and flags against the same references: the operator may
+    reuse the earlier verdict (reuse stays opt-in). Staged once; each closure walk is serial by nature (an import
+    walk over a few thousand small files, seconds). Returns {unit: {"key", "modules"}}."""
+    tree = Path(tempfile.mkdtemp(prefix="capi_split_keys_"))
+    try:
+        roots = stage(m, tree)
+        for u in m["units"]:
+            if not any(n == u["unit"] for n, _ in roots):
+                probe = "capi/split/_plan_%s.mojo" % u["unit"]
+                (tree / probe).parent.mkdir(parents=True, exist_ok=True)
+                (tree / probe).write_text("".join("import %s\n" % r[:-5].replace("/", ".")
+                                                  for r in u["member_rows"] + u["function_rows"]))
+                roots.append((u["unit"], probe))
+        front_digest, _n = _closure_digest(tree, ROOT_MODULE, KEY_FRONT_SKIP)
+        common = hashlib.sha256()
+        common.update(b"front\0" + front_digest.encode())
+        common.update(b"flags\0" + " ".join(target_flags(target, mode)).encode())
+        for rel in KEY_TOOLCHAIN:
+            p = REPO / rel
+            common.update(rel.encode() + b"\0" + (hashlib.sha256(p.read_bytes()).digest() if p.is_file() else b"-"))
+        digests = {}
+        for name, root in roots:
+            if name == "front":
+                continue
+            digests[name] = _closure_digest(tree, root)
+        class_unit = _class_units(m)
+        out = {}
+        for name in sorted(digests):
+            digest, modules = digests[name]
+            refs = REPO / "core" / "verify_references" / (name + ".json")
+            h = hashlib.sha256()
+            h.update(common.digest())
+            h.update(b"unit\0" + name.encode() + b"\0" + digest.encode())
+            h.update(b"refs\0" + (hashlib.sha256(refs.read_bytes()).digest() if refs.is_file() else b"-"))
+            # audit verify-parts (2026-12-09): THE UNITS ITS LANES REACH. The front runs a lane through the core hubs,
+            # which make a nested state (a META's member, a search's estimator, a lane's VerifyMake) in the unit of
+            # ITS family: the verdict of unit `name` then also depends on that unit's source. Every class its table
+            # names (a String literal that is a schema estimator) adds its unit's closure digest; a class of no
+            # known unit adds every unit's (conservative: a miss would reuse a stale verdict, an extra only runs it)
+            reached = _reached_units(name, class_unit, digests)
+            for other in sorted(reached):
+                h.update(b"reach\0" + other.encode() + b"\0" + digests[other][0].encode())
+            out[name] = {"key": h.hexdigest(), "modules": modules, "reaches": sorted(reached)}
+        return out
+    finally:
+        shutil.rmtree(tree, ignore_errors=True)
+
+
+#: a String literal of a generated verify table that may name a class (core/verify_table_<unit>.mojo)
+TABLE_NAME_RE = re.compile(r'String\("([A-Za-z_][A-Za-z0-9_.]*)"\)')
+
+
+def _class_units(m):
+    """Each schema estimator's unit (capi/mojolearn_api.json estimators' family word -> core/member_families.mojo
+    number -> the unit of tools/ops/capi_units.json holding it); None when the chain does not resolve."""
+    manifest = json.loads((REPO / "capi" / "mojolearn_api.json").read_text())
+    numbers = {name: int(n) for name, n in FAMILY_RE.findall((REPO / FAMILIES).read_text()) if name != "COUNT"}
+    unit_of_family = {int(f): u["unit"] for u in m["units"] for f in u.get("families", [])}
+    out = {}
+    for e in manifest.get("estimators", []):
+        if isinstance(e, dict) and e.get("name"):
+            n = numbers.get(e.get("family") or "")
+            out[e["name"]] = unit_of_family.get(n) if n is not None else None
+    return out
+
+
+def _reached_units(name, class_unit, digests):
+    """The other units whose classes unit `name`'s verify table names (`verify_keys`); every unit when one of them
+    resolves to no unit."""
+    path = REPO / "core" / ("verify_table_%s.mojo" % name)
+    if not path.is_file():
+        return set()
+    reached = set()
+    for word in set(TABLE_NAME_RE.findall(path.read_text())):
+        if word not in class_unit:
+            continue
+        unit = class_unit[word]
+        if unit is None or unit not in digests:
+            return set(digests) - {name}
+        if unit != name:
+            reached.add(unit)
+    return reached
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -626,8 +740,18 @@ def main(argv=None):
     b.add_argument("--peaks", default="", help="a peaks.tsv of an earlier build: its measured peaks plan this one")
     b.add_argument("--slot", action="store_true", help="each compile through tools/compile_slot.sh (the laptop)")
     b.add_argument("--keep-stage", default="", help="stage into this directory and keep it")
+    k = sub.add_parser("keys", help="the verify's reuse key per unit (lane verify-parts; core_verify_column.sh)")
+    k.add_argument("--target", default="host")
+    k.add_argument("--mode", default="identical")
+    k.add_argument("--json", required=True, help="write {schema, target, mode, units: {unit: {key, modules}}} here")
     args = ap.parse_args(argv)
     m = load_map()
+    if args.cmd == "keys":
+        units = verify_keys(m, args.target, args.mode)
+        Path(args.json).write_text(json.dumps({"schema": "mojolearn.verify-unit-keys.v1", "target": args.target,
+                                               "mode": args.mode, "units": units}, indent=1, sort_keys=True) + "\n")
+        print("capi_split: verify keys of %d units -> %s" % (len(units), args.json))
+        return 0
     if args.cmd == "check":
         problems = check(m)
         print("capi_split: the unit map holds" if not problems else "capi_split: " + "\n  ".join([""] + problems))

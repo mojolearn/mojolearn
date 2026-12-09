@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""THE PREP STACK'S COARSE ENTRIES (sub-lane split-stack-prep, round 3, 2026-12-08; the rule: x_prep/seam_prep_ids.mojo).
+"""THE PREP STACK'S COARSE ENTRIES (sub-lane split-stack-prep, round 3, 2026-12-08; the rule: core/seam_ids_prep.mojo).
 A family's route row, function plan or score that runs a whole prep-stack operation (x_prep/, preprocessing/,
 metrics/, x_metrics/) names the stack's entry through these functions. In the single library they are the entries
 themselves, inlined (@always_inline: the same pointer the row named before, no call added). A split build stages

@@ -6,7 +6,7 @@ public function per old `python -m mojolearn` verify subcommand that was not yet
 (core/function_call.mojo) and its schema core/schema/functions/verify_commands.json:
 
   op  function                    old command                                         body
-  0   verify_lanes                verify --lanes --quick --repeats --smoke --json-out core/verify_documents.mojo
+  0   verify_lanes                verify --lanes --units --quick --repeats --smoke     core/verify_documents.mojo
   1   verify_tamper_test          verify --tamper-test                                core/verify_documents.mojo
   2   verify_cross_check          verify --cross-check                                core/verify_documents.mojo
   3   verify_compare              verify --compare (+ commitments)                    core/verify_documents.mojo
@@ -96,7 +96,7 @@ def _run(operation: Int, a: _IntP, q: _IntP) raises -> String:
     var i11 = q[11]
     var as_json = i11 != 0
     if operation == 0:
-        return verify_lanes(t1, t2, i7 != 0, i8 if i8 > 0 else 1, i9 != 0, i10 != 0, t3, as_json)
+        return verify_lanes(t1, t2, i7 != 0, i8 if i8 > 0 else 1, i9 != 0, i10 != 0, t3, as_json, t4)
     if operation == 1:
         return verify_tamper_test(t1, as_json)
     if operation == 2:

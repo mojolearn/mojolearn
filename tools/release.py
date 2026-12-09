@@ -1520,8 +1520,10 @@ CORE_COLUMN_STEP = {"cpu": "identity-cpu", "apple": "gate-apple", "nvidia": "gat
                     "amd": "gate-amd"}
 CORE_RECEIPT_SCHEMA = "mojolearn.release-core-column.v1"
 #: the reference files the CPU column's record writes (tools/ops/gen_verify_table.py --record): the frozen source
-#: must already carry the CPU column's digests, because every library compiles them in
-CORE_REFERENCE_FILES = ("core/verify_references.json", "core/verify_table.mojo")
+#: must already carry the CPU column's digests, because every library compiles them in. Lane verify-parts (2026-12-09): the
+#: references are recorded ONE FILE PER UNIT (core/verify_references/<unit>.json); core/verify_references.json is
+#: their merged view, derived by the generator (its "lanes" and "recorded" read as before)
+CORE_REFERENCE_FILES = ("core/verify_references.json", "core/verify_table.mojo", "core/verify_references/")
 #: the admission tool of the new records: a frozen source that carries it is verified by the core verify (single())
 CORE_ADMIT_TOOL = release_core_columns.ADMIT_TOOL
 #: the box job's line per column (tools/release_core_columns.py job)

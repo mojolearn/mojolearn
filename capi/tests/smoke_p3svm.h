@@ -21,7 +21,7 @@
  *              rows at support_ (bindings/svm_fp_kernel_door.mojo `_svm_fp_support_vectors`; here float32 byte
  *              values); n_features_in_ is the 4 packed bytes (`svm_fp_publish`: the fingerprint column count); score
  *              is the accuracy of its own predict; a query of 3 bytes is refused in the door's words
- *              (neighbors/fp_run.mojo:62-68 `fp_fitted_width_check`, called by bindings/svm_fp_kernel_door.mojo:268);
+ *              (neighbors/fp_words.mojo:54-60 `fp_fitted_width_check`, called by bindings/svm_fp_kernel_door.mojo:268);
  *              two equal fits give equal digests (served or refused as SVC's case says); the C SAVE walk exports
  *              every block and its RESTORE is refused at DONE (`svm_fp_save_walk`, lane audit-p3-m-svm)
  *   tanimoto3  three classes: predictions as kernel='precomputed' on the Gram matrix, support_vectors_ the rows at
@@ -29,7 +29,7 @@
  *   minmax     SVR(kernel='minmax', C=10, epsilon=0.01) on twelve rows of five float32 counts predicts as
  *              SVR(kernel='precomputed', C=10, epsilon=0.01) on the MinMax Gram matrix computed here,
  *              sum(min(a, b)) / sum(max(a, b)) (bindings/mojolearn/_svm_impl.py:381); a negative count is refused
- *              in the door's words (neighbors/fp_run.mojo:131 `_fp_counts_check`, the fit's `fp_admit_run`,
+ *              in the door's words (neighbors/fp_run.mojo:57 `_fp_counts_check`, the fit's `fp_admit_run`,
  *              bindings/kernel_svm_member_public_door.mojo:820), also with a y of another length (the counts are
  *              admitted first, as Python does) and for a NaN count (the MinMax words, not the float32 scan's): both
  *              after SHARED NEED 2 of audit-p3-m-svm-RESULT.md is wired (lane audit-p3-m-svm)
@@ -291,7 +291,7 @@ static void svm_tanimoto_case(void) {
                                      &rows, &cols, &t));
     CHECK(rows * cols == 1 && nfeat[0] == SVM_B, "SVC(kernel='tanimoto') n_features_in_ %g, the %d packed bytes",
           nfeat[0], SVM_B);
-    /* a query of another width: the door's words (neighbors/fp_run.mojo:62-68) */
+    /* a query of another width: the door's words (neighbors/fp_words.mojo:54-60) */
     REFUSED(svm_call(family, state, MOJOLEARN_OP_PREDICT, SVM_FPQ, 4, 3, MOJOLEARN_DTYPE_U8, c_fp, 1,
                      MOJOLEARN_DTYPE_I32, 0), "SVC(kernel='tanimoto') predict on 3-byte rows");
     EXPECT_TEXT("ValueError: SVC: X has 3 packed bytes per row, but the model was fitted on 4 packed bytes per row");
@@ -389,7 +389,7 @@ static void svm_minmax_case(void) {
               "SVR(kernel='minmax') predict row %d %.9g, precomputed on its Gram matrix %.9g", i, p_fp[i], p_pre[i]);
     OK(mojolearn_member_free(family, state));
     OK(mojolearn_member_free(pf, ps));
-    /* a negative count: the door's words (neighbors/fp_run.mojo:131, the fit's fp_admit_run) */
+    /* a negative count: the door's words (neighbors/fp_run.mojo:57, the fit's fp_admit_run) */
     memcpy(bad, SVM_COUNTS, sizeof bad);
     bad[7] = -1.0f;
     svm_new(svr, "minmax", 10.0, NULL, 0, &family, &state);

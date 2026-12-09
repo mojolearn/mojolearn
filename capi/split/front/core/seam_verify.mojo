@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: Apache-2.0
+"""core/seam_verify.mojo IN A SPLIT BUILD (audit verify-parts, 2026-12-09; staged over it by tools/ops/capi_split.py,
+tools/ops/capi_units.json front.overlay): the same names, each one call through the meta unit's entry
+(core/split_unit.mojo SPLIT_OP_SEAM, ids core/seam_ids_verify.mojo; capi/split/unit_meta.mojo answers with the
+single form's direct call). Once per digest of a fitted IterativeImputer state, once per loopback peer knock: never in
+a loop over steps, members or elements. Imports no family module: the type is core/meta_iterimp_words.mojo's."""
+from core.meta_iterimp_words import MetaIterImpSteps
+from core.split_unit import split_unit_seam
+from core.split_unit_map import SPLIT_UNIT_META
+from core.seam_ids_verify import SEAM_META_ITERIMP_STEPS, SEAM_CROSS_SOCKET_OPEN
+
+
+def seam_meta_iterimp_steps(state: Int) raises -> MetaIterImpSteps:
+    var steps = MetaIterImpSteps()
+    var addresses: List[Int] = [Int(UnsafePointer(to=steps))]
+    var ints: List[Int] = [state]
+    _ = split_unit_seam(SPLIT_UNIT_META, SEAM_META_ITERIMP_STEPS, addresses, ints^)
+    return steps^
+
+
+def seam_cross_socket_open(host: String, port: Int, timeout: Float64, listening: Bool) raises -> Int:
+    var fd = 0
+    var wait = timeout
+    var addresses: List[Int] = [Int(UnsafePointer(to=host)), Int(UnsafePointer(to=wait)), Int(UnsafePointer(to=fd))]
+    var ints: List[Int] = [port, 1 if listening else 0]
+    _ = split_unit_seam(SPLIT_UNIT_META, SEAM_CROSS_SOCKET_OPEN, addresses, ints^)
+    _ = host
+    _ = wait
+    return fd

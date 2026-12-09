@@ -16,7 +16,7 @@ from core.classical_host_predict import host_inverse_transform_into, host_tsvd_t
 from core.host_finite_scan import host_finite_status
 from core.host_predict_threads import host_predict_task_count
 from core.hostptr import f32_ptr, read_f32
-from x_decomp.decomposition_member import decomposition_member_publish
+from decomposition.decomposition_member import decomposition_member_publish
 from decomposition.pca_native_host import PCA_HOST_API
 from checks.numerics import GLOBAL_NUMERIC_MODE
 

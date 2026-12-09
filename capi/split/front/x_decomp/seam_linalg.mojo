@@ -13,7 +13,7 @@ from core.native_descriptor_abi import NativeDescriptorCall
 from core.shared_slot import SharedSlot
 from core.split_unit import split_unit_seam, SPLIT_SECTION, SPLIT_SECTIONS
 from core.split_unit_map import SPLIT_UNIT_LINALG
-from x_decomp.seam_linalg_ids import (
+from core.seam_ids_linalg import (
     SEAM_LINALG_ENTRY, SEAM_LINALG_WORD, SEAM_LINALG_PCA_RANDOMIZED_HOST, SEAM_LINALG_PCA_RANDOMIZED_DEVICE,
     LINALG_ENTRY_XD_TABLE, LINALG_ENTRY_XD_STORE, LINALG_ENTRY_TSVD_DECOMP, LINALG_ENTRY_IPCA, LINALG_ENTRY_NMF,
     LINALG_ENTRY_KPCA_EIGEN, LINALG_ENTRY_LINALG_NATIVE, LINALG_ENTRY_LINEAR_TSQR, LINALG_ENTRY_COUNT,
@@ -49,7 +49,7 @@ def _call_of(address: Int) -> NativeDescriptorCall:
 
 
 def _entry(which: Int) raises -> NativeDescriptorCall:
-    """Entry table `which` (x_decomp/seam_linalg_ids.mojo LINALG_ENTRY_*) of this column: the linalg unit's answer
+    """Entry table `which` (core/seam_ids_linalg.mojo LINALG_ENTRY_*) of this column: the linalg unit's answer
     at the first use in the process, kept in the slot; afterwards one acquire load."""
     if which < 0 or which >= LINALG_ENTRY_COUNT:
         raise Error("RuntimeError: mojolearn core: no linalg entry table " + String(which))
