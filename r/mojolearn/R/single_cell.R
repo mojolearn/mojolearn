@@ -327,7 +327,9 @@ sce_variable_genes <- function(x, assay = "logcounts", name = "highly_variable",
   meta <- S4Vectors::metadata(x)
   empty <- structure(list(), names = character(0))
   list(reducedDims = I(SingleCellExperiment::reducedDimNames(x)),
-       colPairs = if (length(pairs)) stats::setNames(as.list(rep(TRUE, length(pairs))), pairs) |> lapply(jsonlite::unbox) else empty,
+       # every colPair is a sparse graph (SelfHits, read with asSparse = TRUE)
+       colPairs = if (length(pairs)) lapply(stats::setNames(as.list(rep(TRUE, length(pairs))), pairs), jsonlite::unbox)
+                  else empty,
        colData = if (ncol(cd)) lapply(stats::setNames(as.list(colnames(cd)), colnames(cd)),
                                       function(c) jsonlite::unbox(is.factor(cd[[c]]))) else empty,
        rowData = I(colnames(SummarizedExperiment::rowData(x))),
