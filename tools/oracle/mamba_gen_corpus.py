@@ -1785,7 +1785,7 @@ def m2_generate(out_root, verify=False):
 
 def m2_run_verify(m2_root, all_meta):
     print("\n== m2 verify 0: root input tensors on disk (the mamba2_check corpus gate opens "
-          "checks/native_tests/fixtures/mamba/mamba2/<case>/x.f32 RELATIVE TO THE REPO ROOT) ==")
+          "src/checks/native_tests/fixtures/mamba/mamba2/<case>/x.f32 RELATIVE TO THE REPO ROOT) ==")
     # 2026-09-01 incident: the check's gate_corpus refused MISSING FIXTURE
     # for a case whose x.f32 was present and committed at exactly that path.
     # Its try/except reports EVERY open/read failure as "missing" -- a wrong
@@ -3076,7 +3076,7 @@ def m3_generate(out_root, verify=False):
 
 def m3_run_verify(m3_root, all_meta):
     print("\n== m3 verify 0: root input tensors on disk (mamba3_check.mojo::gate_corpus opens "
-          "checks/native_tests/fixtures/mamba/mamba3/<case>/<tensor>.f32 RELATIVE TO THE REPO ROOT) ==")
+          "src/checks/native_tests/fixtures/mamba/mamba3/<case>/<tensor>.f32 RELATIVE TO THE REPO ROOT) ==")
     for name, entry in all_meta.items():
         cdir = os.path.join(m3_root, name)
         missing = [tm["file"] for tm in entry["meta"]["tensors"].values()

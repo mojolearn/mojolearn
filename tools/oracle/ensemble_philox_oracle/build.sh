@@ -31,7 +31,7 @@
 #     carry a proprietary NVIDIA licence ("reproduction or disclosure of the
 #     Licensed Deliverables to any third party ... is prohibited"), unlike
 #     RAFT (Apache-2.0) and CCCL (Apache-2.0).  Only the NUMBERS they produce
-#     are committed, in ensemble/bench/philox_oracle.txt.
+#     are committed, in src/ensemble/bench/philox_oracle.txt.
 #   * RAFT's own layer -- PhiloxGenerator, custom_next's uint32 arm, the
 #     UniformIntDistParams struct and rngKernel's index mapping -- is Apache-2.0
 #     and IS transcribed into oracle.cpp, cited line by line.  RAFT's RNG entry
