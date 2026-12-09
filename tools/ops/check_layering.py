@@ -1,0 +1,440 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""The layering check of the core: shared code never imports family code (lane split-build round 3, 2026-12-08).
+
+What it checks. The import graph of the C library (tools/ops/capi_fanout_check.py `imports_of` / `module_file`, the
+same walk the fan-out check and tools/ops/capi_split.py use), from the C root, every unit root, every split form under
+capi/split/front/ and every rows file of tools/ops/capi_units.json. Each module is placed by tools/ops/layering.json:
+the SHARED FLOOR (core/, capi/ and the base dirs), a FAMILY (a group of top-level directories whose units the data
+names), a STACK (a top-level directory several families use), a front split form, or an exempt single form. A module
+of a family that still sits in core/ belongs to its family: the data's family_in_core rows, plus every rows file and
+hook module capi_units.json gives a unit (derived). Every direct import edge is judged; each violation is one line
+`LAYERING <rule> <importer> -> <imported>`:
+
+  a     a module of the shared floor imports a family or stack module
+  b     a family or stack imports another family's or stack's module that is not one of its allowed leaves
+  c     a family module sits in core/ (the line names its family): the list must shrink to empty
+  d     a seam's split form (capi/split/front/**) imports a family or stack module
+  leaf  an allowed leaf imports a non-leaf module of its own group (linking the leaf would pull the stack in)
+  map   the data does not hold: a directory in no group, a unit in no family or in two, a stale row
+
+The single forms of the front's overlays (capi_units.json front.overlay, and every core/<path> with a split form at
+capi/split/front/core/<path>) and the data's split_generated modules are the single build's direct calls: they are
+not judged; their split forms are (rule d).
+
+Usage (in the checkout; stdlib only, nothing compiled):
+  python3 tools/ops/check_layering.py                       violations, then one summary line; exit 1 if any
+  python3 tools/ops/check_layering.py --report              the counts per rule and per group; exit 0
+  python3 tools/ops/check_layering.py --classes core_classes.tsv
+                                                            add the FAMILY / STACK rows of a classification
+                                                            (module, class, target path, reason) for this run
+  python3 tools/ops/check_layering.py --write-classes core_classes.tsv
+                                                            write those rows into layering.json family_in_core
+                                                            (rows of modules no longer in core/ are dropped)
+
+Parallel plan (AGENTS.md hard rules). The walk is breadth first; each level's files are independent and are parsed
+across the cores this process may use (`capi_fanout_check.cores_allowed`; each worker holds one file's text, a few
+MiB at most), serially only for a level under SERIAL_BELOW files, where starting the workers costs more than the
+reading. Judging the edges is one pass over a dictionary (well under a second for the ~3,500 modules of the library).
+"""
+import argparse
+import concurrent.futures
+import json
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[1]
+sys.path.insert(0, str(HERE))
+import capi_fanout_check as fanout  # noqa: E402  (the import-graph walk: `imports_of`, `module_file`, the cores)
+
+DATA = "tools/ops/layering.json"
+UNITS = "tools/ops/capi_units.json"
+FRONT_SPLIT = "capi/split/front/"
+RULES = ("a", "b", "c", "d", "leaf", "map")
+SERIAL_BELOW = 64  # a BFS level smaller than this is parsed in this process
+
+
+def top_of(rel):
+    return rel.split("/", 1)[0]
+
+
+def module_path(name):
+    """A module named as a path, a dotted name or a bare core name -> its path relative to the checkout."""
+    name = name.strip()
+    if name.endswith(".mojo"):
+        return name
+    if "/" in name:
+        return name + ".mojo"
+    if "." in name:
+        return name.replace(".", "/") + ".mojo"
+    return "core/" + name + ".mojo"
+
+
+def read_classes(path):
+    """The FAMILY and STACK rows of a classification TSV (module, class, target path, reason; split-coremove's
+    ~/mojolearn-evidence/split-build/core_classes.tsv): [{"module", "dir", "reason"}]. The class is `FAMILY <dir>`
+    or `STACK <dir>`; without a dir after the word, the target path's top directory. SHARED rows and a header row
+    are skipped."""
+    rows = []
+    for line in Path(path).read_text(encoding="utf-8", errors="replace").splitlines():
+        cols = line.split("\t")
+        if len(cols) < 2:
+            continue
+        words = cols[1].split()
+        if not words or words[0].upper() not in ("FAMILY", "STACK"):
+            continue
+        target = cols[2].strip() if len(cols) > 2 else ""
+        where = words[1] if len(words) > 1 else (top_of(target) if target else "")
+        reason = cols[3].strip() if len(cols) > 3 and cols[3].strip() else cols[1].strip()
+        rows.append({"module": module_path(cols[0]), "dir": where.strip("/"), "reason": reason})
+    return rows
+
+
+class Layering:
+    """The placement of every module (floor, base, front, exempt, a group or unmapped) and the map problems."""
+
+    def __init__(self, root, data, units, classes=()):
+        self.root = root
+        self.problems = []  # (rule "map", subject, what)
+        self.floor_dirs = set(data.get("floor_dirs", ["core", "capi"]))
+        self.base_dirs = {row["dir"] for row in data.get("base_dirs", [])}
+        self.group_of_dir = {}
+        self.kind_of_group = {}
+        self.all_leaves = set()
+        self.leaves = {}
+        for d in self.floor_dirs | self.base_dirs:
+            self.group_of_dir[d] = None
+        stack_units = {}
+        for row in data.get("stacks", []):
+            d = row["dir"]
+            self._claim(d, d, "stack")
+            if row.get("unit"):
+                stack_units.setdefault(row["unit"], []).append(d)
+            if row.get("all_leaves"):
+                self.all_leaves.add(d)
+        family_units = {}
+        for row in data.get("families", []):
+            name = row["family"]
+            if name in self.kind_of_group:
+                self.problems.append(("map", "family:" + name, "(the name is used twice, or by a stack)"))
+                continue
+            self.kind_of_group[name] = "family"
+            for d in row.get("dirs", []):
+                self._claim(d, name, "family")
+            for u in row.get("units", []):
+                family_units.setdefault(u, []).append(name)
+        for row in list(data.get("stacks", [])) + list(data.get("families", [])):
+            group = row.get("family") or row["dir"]
+            for leaf in row.get("leaves", []):
+                rel = leaf["module"]
+                if not (root / rel).is_file():
+                    self.problems.append(("map", rel, "(allowed leaf of %s: no such file)" % group))
+                elif self.group_of_dir.get(top_of(rel)) != group:
+                    self.problems.append(("map", rel, "(allowed leaf of %s: not in that group's directories)" % group))
+                else:
+                    self.leaves[rel] = group
+        # the units: each in exactly one family, or the unit of one or more stacks
+        self.unit_groups = {}
+        self.unit_root = {}
+        map_units = units.get("units", [])
+        known = {u["unit"] for u in map_units}
+        for u in sorted(set(family_units) | set(stack_units)):
+            if u not in known:
+                named = family_units.get(u, []) + stack_units.get(u, [])
+                self.problems.append(("map", "unit:" + u, "(named by %s, not in %s)" % (",".join(named), UNITS)))
+        for u in map_units:
+            name = u["unit"]
+            fams, stacks = family_units.get(name, []), stack_units.get(name, [])
+            if len(fams) + (1 if stacks else 0) != 1:
+                self.problems.append(("map", "unit:" + name, "(in no family or stack)" if not fams and not stacks
+                                      else "(in %s)" % ",".join(fams + stacks)))
+            self.unit_groups[name] = set(fams) | set(stacks)
+            if u.get("root"):
+                self.unit_root[u["root"]] = name
+        # family code in core/: the rows files and hook modules of each unit (derived), then the data's rows
+        self.fam_core = {}
+        for u in map_units:
+            groups = self.unit_groups.get(u["unit"], set())
+            if len(groups) != 1:
+                continue
+            group = next(iter(groups))
+            for rel in list(u.get("member_rows", [])) + list(u.get("function_rows", [])):
+                if top_of(rel) in self.floor_dirs and (root / rel).is_file():
+                    self.fam_core[rel] = (group, "rows of unit %s (%s)" % (u["unit"], UNITS))
+            for dotted in u.get("hook_modules", []):
+                rel = module_path(dotted)
+                if top_of(rel) in self.floor_dirs and (root / rel).is_file():
+                    self.fam_core[rel] = (group, "hook module of unit %s (%s)" % (u["unit"], UNITS))
+        for row in list(data.get("family_in_core", [])) + list(classes):
+            rel = module_path(row["module"])
+            named = row.get("family") or row.get("dir", "")
+            group = named if named in self.kind_of_group else self.group_of_dir.get(named)
+            from_tsv = "family" not in row
+            if not (root / rel).is_file():
+                if not from_tsv:
+                    self.problems.append(("map", rel, "(family_in_core row: no such file; delete the row)"))
+                continue
+            if top_of(rel) not in self.floor_dirs:
+                if not from_tsv:
+                    self.problems.append(("map", rel, "(family_in_core row: not in the floor; delete the row)"))
+                continue
+            if not group:
+                self.problems.append(("map", rel, "(family_in_core row: %r is no family or stack)" % named))
+                continue
+            self.fam_core[rel] = (group, row.get("reason", ""))
+        # the single forms whose split form the front builds instead
+        self.exempt = set()
+        front = units.get("front", {})
+        for target, source in front.get("overlay", {}).items():
+            if source.startswith(FRONT_SPLIT):
+                self.exempt.add(target)
+        front_dir = root / FRONT_SPLIT
+        if front_dir.is_dir():
+            for p in sorted(front_dir.rglob("*.mojo")):
+                target = p.relative_to(front_dir).as_posix()
+                if (root / target).is_file():
+                    self.exempt.add(target)
+        for row in data.get("split_generated", []):
+            self.exempt.add(row["module"])
+        self.front_root = front.get("root", "capi/mojolearn_core_capi.mojo")
+        self.rows = [rel for u in map_units for rel in list(u.get("member_rows", [])) + list(u.get("function_rows", []))]
+        self.rows += list(front.get("function_rows", []))
+
+    def _claim(self, d, group, kind):
+        if d in self.group_of_dir:
+            self.problems.append(("map", d + "/", "(in %s and %s)" % (self.group_of_dir[d] or "the floor", group)))
+            return
+        self.group_of_dir[d] = group
+        self.kind_of_group[group] = kind
+
+    def place(self, rel):
+        """(kind, groups): kind is exempt, front, floor, base, group or unmapped."""
+        if rel in self.exempt:
+            return "exempt", frozenset()
+        if rel.startswith(FRONT_SPLIT):
+            return "front", frozenset()
+        if rel in self.unit_root:
+            return "group", frozenset(self.unit_groups.get(self.unit_root[rel], ()))
+        if rel in self.fam_core:
+            return "group", frozenset([self.fam_core[rel][0]])
+        top = top_of(rel)
+        if top in self.floor_dirs:
+            return "floor", frozenset()
+        if top in self.base_dirs:
+            return "base", frozenset()
+        group = self.group_of_dir.get(top)
+        if group:
+            return "group", frozenset([group])
+        return "unmapped", frozenset([top])
+
+    def is_leaf(self, rel):
+        if rel in self.leaves:
+            return True
+        kind, groups = self.place(rel)
+        return kind == "group" and len(groups) == 1 and next(iter(groups)) in self.all_leaves
+
+    def starts(self):
+        """The roots of the walk: the C root, every unit root and rows file, every split form, family code in core/."""
+        out = [self.front_root] + sorted(self.unit_root) + self.rows + sorted(self.fam_core)
+        front_dir = self.root / FRONT_SPLIT
+        if front_dir.is_dir():
+            out += [p.relative_to(self.root).as_posix() for p in sorted(front_dir.rglob("*.mojo"))]
+        seen = []
+        for rel in out:
+            if rel not in seen and (self.root / rel).is_file():
+                seen.append(rel)
+        return seen
+
+    def judge(self, edges):
+        """The violations of every edge and of the data: sorted (rule, subject, object) triples."""
+        found = set(self.problems)
+        unmapped = {}
+        for src in sorted(edges):
+            ks, gs = self.place(src)
+            if ks == "unmapped":
+                unmapped.setdefault(next(iter(gs)), src)
+                continue
+            for dst in edges[src]:
+                kd, gd = self.place(dst)
+                if kd == "unmapped":
+                    unmapped.setdefault(next(iter(gd)), dst)
+                    continue
+                if kd != "group" or ks == "exempt":
+                    continue  # the floor, the base and the single forms are importable by anyone
+                if ks in ("floor", "base"):
+                    found.add(("a", src, dst))
+                elif ks == "front":
+                    found.add(("d", src, dst))
+                elif gs & gd:
+                    if self.is_leaf(src) and not self.is_leaf(dst):
+                        found.add(("leaf", src, dst))
+                elif not self.is_leaf(dst):
+                    found.add(("b", src, dst))
+        for top, example in unmapped.items():
+            found.add(("map", top + "/", "(no family, stack, floor or base directory in %s; e.g. %s)" % (DATA, example)))
+        for rel, (group, _reason) in self.fam_core.items():
+            found.add(("c", rel, group))
+        return sorted(found, key=lambda t: (RULES.index(t[0]), t[1], t[2]))
+
+
+def _imports(job):
+    """One file's imports, as paths relative to the checkout (a worker's unit)."""
+    root, rel = job
+    base = Path(root)
+    return rel, sorted({p.relative_to(base).as_posix() for p in fanout.imports_of(base, base / rel)})
+
+
+def walk(root, starts, workers):
+    """{module: [imported modules]} over everything `starts` reaches, breadth first, each level across `workers`."""
+    edges = {}
+    seen = set(starts)
+    frontier = list(starts)
+    pool = None
+    try:
+        while frontier:
+            jobs = [(str(root), rel) for rel in frontier]
+            if workers > 1 and len(jobs) >= SERIAL_BELOW:
+                if pool is None:
+                    pool = concurrent.futures.ProcessPoolExecutor(max_workers=workers)
+                results = list(pool.map(_imports, jobs, chunksize=max(1, len(jobs) // (workers * 4))))
+            else:
+                results = [_imports(job) for job in jobs]
+            frontier = []
+            for rel, found in results:
+                edges[rel] = found
+                for nxt in found:
+                    if nxt not in seen:
+                        seen.add(nxt)
+                        frontier.append(nxt)
+    finally:
+        if pool is not None:
+            pool.shutdown()
+    return edges
+
+
+def load(root, data_path=None, units_path=None, classes=()):
+    root = Path(root).resolve()
+    data = json.loads(Path(data_path or root / DATA).read_text())
+    units = json.loads(Path(units_path or root / UNITS).read_text())
+    return Layering(root, data, units, classes)
+
+
+def check(root, data_path=None, units_path=None, classes=(), workers=1):
+    """(violations, modules walked): the violations as sorted (rule, subject, object) triples."""
+    lay = load(root, data_path, units_path, classes)
+    edges = walk(lay.root, lay.starts(), workers)
+    return lay.judge(edges), len(edges)
+
+
+def line_of(v):
+    return "LAYERING %s %s -> %s" % v
+
+
+def counts_of(violations):
+    out = {r: 0 for r in RULES}
+    for v in violations:
+        out[v[0]] += 1
+    return out
+
+
+def report(violations, lay, modules):
+    """The counts per rule, then per rule the groups that carry them (for the sub-lanes' RESULTs)."""
+    counts = counts_of(violations)
+    lines = ["check_layering report: %s (%d modules walked)" % (" ".join("%s=%d" % (r, counts[r]) for r in RULES),
+                                                                modules)]
+
+    def group(rel):
+        kind, groups = lay.place(rel)
+        return ",".join(sorted(groups)) if groups else kind
+
+    keys = {
+        "a": lambda v: "floor -> " + group(v[2]),
+        "b": lambda v: group(v[1]) + " -> " + group(v[2]),
+        "c": lambda v: v[2],
+        "d": lambda v: v[1] + " -> " + group(v[2]),
+        "leaf": lambda v: v[1],
+        "map": lambda v: v[1],
+    }
+    for rule in RULES:
+        per = {}
+        for v in violations:
+            if v[0] == rule:
+                k = keys[rule](v)
+                per[k] = per.get(k, 0) + 1
+        for k, n in sorted(per.items(), key=lambda kv: (-kv[1], kv[0]))[:40]:
+            lines.append("  %-4s %5d  %s" % (rule, n, k))
+    return lines
+
+
+def write_classes(root, tsv, data_path=None):
+    """Replace layering.json's family_in_core with the TSV's FAMILY / STACK rows whose module is still in the floor
+    (plus the data's own rows the TSV does not name and that still exist). family_in_core is the data's last key: the
+    rest of the file is kept as written."""
+    root = Path(root).resolve()
+    path = Path(data_path or root / DATA)
+    text = path.read_text()
+    data = json.loads(text)
+    floor = set(data.get("floor_dirs", ["core", "capi"]))
+    group_of = {}
+    for row in data.get("stacks", []):
+        group_of[row["dir"]] = row["dir"]
+    for row in data.get("families", []):
+        group_of[row["family"]] = row["family"]
+        for d in row.get("dirs", []):
+            group_of[d] = row["family"]
+    rows = {}
+    for row in data.get("family_in_core", []):
+        rel = module_path(row["module"])
+        if (root / rel).is_file() and top_of(rel) in floor:
+            rows[rel] = {"module": rel, "family": row.get("family", ""), "reason": row.get("reason", "")}
+    for row in read_classes(tsv):
+        rel = row["module"]
+        if (root / rel).is_file() and top_of(rel) in floor:
+            rows[rel] = {"module": rel, "family": group_of.get(row["dir"], row["dir"]), "reason": row["reason"]}
+    block = '"family_in_core": [\n' + ",\n".join("  " + json.dumps(rows[k]) for k in sorted(rows)) + "\n ]\n}\n"
+    at = text.rfind('"family_in_core"')
+    new = text[:at] + block if at >= 0 else ""
+    try:
+        kept = json.loads(new)
+        if kept.pop("family_in_core", None) is None or kept != {k: v for k, v in data.items() if k != "family_in_core"}:
+            raise ValueError("family_in_core is not the last key")
+    except ValueError:
+        data["family_in_core"] = [rows[k] for k in sorted(rows)]
+        new = json.dumps(data, indent=1) + "\n"
+    path.write_text(new)
+    return len(rows)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--root", default=str(REPO), help="the checkout (default: this file's)")
+    ap.add_argument("--data", default="", help="the layering data (default <root>/%s)" % DATA)
+    ap.add_argument("--units", default="", help="the unit map (default <root>/%s)" % UNITS)
+    ap.add_argument("--report", action="store_true", help="print the counts per rule and group; exit 0")
+    ap.add_argument("--classes", default="", help="a classification TSV whose FAMILY / STACK rows join this run")
+    ap.add_argument("--write-classes", default="", help="write a classification TSV's rows into the data and stop")
+    ap.add_argument("--workers", type=int, default=0, help="0: the cores this process may use")
+    args = ap.parse_args(argv)
+    if args.write_classes:
+        n = write_classes(args.root, args.write_classes, args.data or None)
+        print("check_layering: family_in_core now holds %d rows" % n)
+        return 0
+    workers = args.workers or fanout.cores_allowed()
+    classes = read_classes(args.classes) if args.classes else ()
+    lay = load(args.root, args.data or None, args.units or None, classes)
+    edges = walk(lay.root, lay.starts(), workers)
+    violations = lay.judge(edges)
+    if args.report:
+        print("\n".join(report(violations, lay, len(edges))))
+        return 0
+    for v in violations:
+        print(line_of(v))
+    counts = counts_of(violations)
+    print("check_layering: %d violations (%s) over %d modules"
+          % (len(violations), " ".join("%s=%d" % (r, counts[r]) for r in RULES), len(edges)))
+    return 1 if violations else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

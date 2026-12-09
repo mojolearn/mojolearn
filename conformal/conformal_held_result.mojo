@@ -15,7 +15,7 @@ copy per held model (no loop of the product)."""
 from core.member_abi import MemberCall, MemberPlan, member_call, MEMBER_OP_EXPORT, MEMBER_I64, MEMBER_BLOCK_FAMILY
 from core.member_state_table import member_state_find
 from core.member_state_ops import member_state_free
-from core.meta_admit_result import meta_fitted_clone
+from core.seam_meta import seam_meta_fitted_clone  # lane split-build round 3 (seams-a WIRING D)
 from core.result_store import ResultArray
 
 comptime _HELD_ONE = MEMBER_BLOCK_FAMILY + 2   # core/conformal_member.mojo CONF_BLOCK_ESTIMATOR
@@ -56,7 +56,7 @@ def conformal_held_result(plan: MemberPlan, state: Int, name: String) raises -> 
     try:
         for i in range(count):  # small-loop(the held models: one copy each, once per read)
             var src = member_state_find(held[i])
-            var copy = meta_fitted_clone(src[].record.index, src[].record.keys, src[].record.values, src[].plan,
+            var copy = seam_meta_fitted_clone(src[].record.index, src[].record.keys, src[].record.values, src[].plan,
                                          src[].state, src[].record.labels)
             handles.append(Int64(copy))
             families.append(Int64(src[].plan.family))

@@ -45,7 +45,7 @@ from glm.linear_svm_schema import linear_svm_schema_finish
 from glm.logistic_schema import logistic_schema_finish
 from x_linear.sgd_schema import sgd_schema_finish
 from xtrees.tree_schema import tree_schema_finish
-from gbdt.trees_dart_words import dart_schema_finish
+from core.trees_dart_words import dart_schema_finish
 from x_linear.xlinear_schema import xlinear_schema_finish
 from training.byte_lm_schema import byte_lm_config_finish
 from core.member_schema_hooks import schema_hooks_dispatch

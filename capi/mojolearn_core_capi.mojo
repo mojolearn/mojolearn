@@ -158,8 +158,10 @@ from core.member_schema_cache import schema_estimator_ref
 # member_state_release / _defer_free left with the fit, mint and free bodies, core/member_state_ops.mojo)
 # the META kinds' RESULT attributes (audit-p3-e0b B) and a search's notices (audit-p3-e1c W-5); the construction itself
 # is core/member_host_params.mojo `member_host_meta_new_named`
-from core.meta_admit_named import meta_admit_result
-from core.meta_admit_search import meta_search_renews, meta_search_notices_keep
+# lane split-build round 3 (seams-a WIRING E): META's RESULT attributes and search notices through core/seam_meta.mojo
+# (inlined direct calls in the single library; the meta unit's entry in a split build)
+from core.seam_meta import seam_meta_admit_result, seam_meta_search_notices_keep
+from core.meta_words import meta_search_renews
 from core.member_notice_text import member_notices_render
 from core.function_route import (
     function_count, function_name, function_find, function_plan_at, function_run, function_sizes,
@@ -3557,7 +3559,7 @@ def mojolearn_estimator_result(state: Int, name: Int, result: Int) abi("C") -> I
             # every kind's handle-valued ones) are the core's (core/meta_admit_named.mojo `meta_admit_result`: each
             # handle a NEW state the caller owns); one compare for every other family
             var asked = _c_text(name)
-            var meta_arrays = meta_admit_result(entry, asked)
+            var meta_arrays = seam_meta_admit_result(entry, asked)
             # the NEW states the RESULT holds are the caller's only once it has the handle: a refused mint (the result
             # store full) frees them (lane AUDIT-W2-CAPI: they leaked)
             var made = _result_states(meta_arrays, asked)
@@ -4138,7 +4140,7 @@ def mojolearn_estimator_notice(family: Int, state: Int, index: Int, buf: Int, ca
             # for every other state. Lane audit-late-a (design-choices WIRING W1, not applied by wire6): rendered ONCE
             # per fit into the record (`meta_search_notices_keep`, one Int compare when current) and read in place;
             # was a copy of every kept text at every read (the count, then each index: O(N^2) strings)
-            meta_search_notices_keep(entry)
+            seam_meta_search_notices_keep(entry)
             ref kept_texts = entry[].record.notice_texts
             var n_kept = len(kept_texts)
             if count != 0:

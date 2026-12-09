@@ -15,9 +15,12 @@ Python door's `_dart_params` is the Python pass's to switch to this function (a 
 `col_seed_refused`: the door records an invalid `feature_fraction_seed` as word 18 (refused only by a fit that
 samples columns); the staged path refuses an invalid seed at construction (the constructor's seed rule), so it
 passes False there. Cost: once per member construction (about 75 words), never per fit, row or predict.
+
+(lane split-seams-a, 2026-12-08: this file was core/trees_dart_words.mojo; that name now holds only the schema's
+finish entry, which reaches this body through core/seam_dart.mojo, so the schema table compiles no trees code.)
 """
 from std.memory import bitcast
-from gbdt.trees_dart_rounds_run import DartMemberShape, dart_member_config
+from core.trees_dart_rounds_run import DartMemberShape, dart_member_config
 from xtrees.trees_boost_run import _dart_thr
 
 #: gbdt/dart_member.mojo `_HEAD`: the words ahead of the members' parameter slots
@@ -93,9 +96,10 @@ comptime DART_RAW_N_ESTIMATORS = 1
 comptime DART_RAW_BAGGING_SEED = 21
 
 
-def dart_schema_finish(kind: Int, mut words: List[Float64]) raises:
-    """THE SCHEMA'S FINISH OF A DART ESTIMATOR (spec C18; the table's `schema_finish` dispatch calls it after the
-    parameter loop): the raw signature-order words the schema packed become the member's NEW words
+def dart_schema_finish_words(kind: Int, mut words: List[Float64]) raises:
+    """THE SCHEMA'S FINISH OF A DART ESTIMATOR (spec C18; the table's `schema_finish` dispatch calls
+    core/trees_dart_words.mojo `dart_schema_finish` after the parameter loop, which calls this body through
+    core/seam_dart.mojo: the trees unit in a split build; lane split-seams-a moved the body here unchanged): the raw signature-order words the schema packed become the member's NEW words
     (`dart_new_words`). The values arrive checked at their stages (the staged path packs a refused value's default),
     so nothing here refuses; an int word is read back exactly (each is a whole number below 2**53). Once per
     construction."""
