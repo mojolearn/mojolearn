@@ -80,7 +80,7 @@ from training.function_rows_p1c import fn_p1c_route_serves, fn_p1c_route, FN_P1C
 from recipe.function_rows_recipe import fn_recipe_route_serves, fn_recipe_route, FN_RECIPE_ROUTE_TABLES
 # lane core-formats (W1): the medical-image formats table (core/function_rows_medimage.mojo, on lane/core-formats: this
 # line compiles once that lane is merged into the same integration branch)
-from core.function_rows_medimage import fn_medimage_route_serves, fn_medimage_route, FN_MEDIMAGE_ROUTE_TABLES
+from medimg.function_rows_medimage import fn_medimage_route_serves, fn_medimage_route, FN_MEDIMAGE_ROUTE_TABLES
 # lane hdf5 (W1, wired by genfix4): the .h5ad reader (core/function_rows_h5ad.mojo)
 from formats.function_rows_h5ad import fn_h5ad_route_serves, fn_h5ad_route, FN_H5AD_ROUTE_TABLES
 # lane wire6 (core-verify-commands W-VC1): the verify subcommands' table, its entry LATE-BOUND (the row imports no entry:
