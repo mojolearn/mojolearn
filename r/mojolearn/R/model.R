@@ -413,7 +413,9 @@ centers <- function(model, ...) UseMethod("centers")
 # int and a length-one double a float (R's own types, as the digest read them), any other value MOJOLEARN_TREE_OTHER
 # (its class). The core writes the structure text. (Deleted: `.ml_digest_parts`, the structure encoder; its reading of
 # every value is kept in the `leaves` branch, in its order: thin-g2 audit.)
-.ml_tree <- function(key, x, types = NULL, leaves = FALSE) {
+# A TEXT node's word 2 (its UTF-8 byte length + 1, capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH") is written by
+# the glue from the bytes it packs (src/mojolearn_glue.c, the TREE branch), so it is 0 here; an R string holds no NUL.
+.ml_tree <-function(key, x, types = NULL, leaves = FALSE) {
   words <- double(0)
   numbers <- double(0)
   texts <- character(0)
