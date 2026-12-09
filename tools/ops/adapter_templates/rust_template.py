@@ -854,7 +854,8 @@ def output_container(o):
     METHOD output's tuple / list (Session.shape, learning_rates: fields "<output>.<i>", the output a TUPLE / LIST in
     "@nesting"); or None. (Deleted, lane thin6-g1: the Vec<i64> / Vec<f64> wrap of the old plain field, output_wholes /
     output_reals.)"""
-    if o.get("nested") or plan.output_plan(o)["nested"] or plan.output_container(o) is not None:
+    # (the method plan marks a container output "nested"; thin6-core: plan.output_container answers None, call deleted)
+    if o.get("nested") or plan.output_plan(o)["nested"]:
         return "Option<FunctionOutput>", "Ok(outputs_.take(%s))" % rust_str(o["name"])
     return None
 

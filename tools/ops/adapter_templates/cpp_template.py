@@ -1186,8 +1186,9 @@ def _method_lines(e, cls, m, form, names):
 def method_output_nested(o):
     """True when a METHOD's output is answered nested by the core and read by the one nested reader by its name: a
     split / list output (plan output "nested"), or, lane thin5-core D3 (plan.method_plan), an output with a tuple / list
-    container (Session.shape, learning_rates). A manifest output or its plan both answer the same."""
-    return bool(o.get("nested")) or plan.output_plan(o)["nested"] or plan.output_container(o) is not None
+    container (Session.shape, learning_rates), which the method plan marks "nested" (an estimator's methods are
+    plans). (thin6-core: plan.output_container answers None, its call deleted.)"""
+    return bool(o.get("nested")) or plan.output_plan(o)["nested"]
 
 
 def attribute_nested(a):
