@@ -85,14 +85,15 @@ ENV_DIR="$WT/.pixi/envs/default"
 [ -x "$ENV_DIR/bin/python3" ] && export PATH="$ENV_DIR/bin:$PATH"
 # THE OWNED HOST MATH stage's build tool (lane host-math, 2026-12-09; tools/ops/host_math.py): LIEF, from the pixi
 # `pkg` environment (pixi.toml [feature.pkg.pypi-dependencies] lief = "==1.0.0"), installed once for every unit here
-# (capi_build.sh would otherwise install it from inside each unit, side by side) and named to every unit and to pack
-if [ "${MOJOLEARN_HOST_MATH_OWNED:-1}" != 0 ]; then
-    pixi install --locked -e pkg > "$RES/logs/pixi-install-pkg.log" 2>&1 \
-        || { say "pixi install -e pkg failed (LIEF for the OWNED HOST MATH stage): $(tail -n 5 "$RES/logs/pixi-install-pkg.log")"; exit 2; }
-    export MOJOLEARN_HOST_MATH_PYTHON="$WT/.pixi/envs/pkg/bin/python3"
-    "$MOJOLEARN_HOST_MATH_PYTHON" -c 'import lief' > /dev/null 2>&1 \
-        || { say "REFUSING: $MOJOLEARN_HOST_MATH_PYTHON has no lief (the OWNED HOST MATH stage)"; exit 2; }
-fi
+# (capi_build.sh would otherwise install it from inside each unit, side by side) and named to every unit and to pack.
+# A release build never ships without it: the stage switched off (MOJOLEARN_HOST_MATH_OWNED=0) is refused here.
+[ "${MOJOLEARN_HOST_MATH_OWNED:-1}" != 0 ] \
+    || { say "REFUSING: MOJOLEARN_HOST_MATH_OWNED=0: a release build never ships without the owned host math (tools/ops/host_math.py)"; exit 2; }
+pixi install --locked -e pkg > "$RES/logs/pixi-install-pkg.log" 2>&1 \
+    || { say "pixi install -e pkg failed (LIEF for the OWNED HOST MATH stage): $(tail -n 5 "$RES/logs/pixi-install-pkg.log")"; exit 2; }
+export MOJOLEARN_HOST_MATH_PYTHON="$WT/.pixi/envs/pkg/bin/python3"
+"$MOJOLEARN_HOST_MATH_PYTHON" -c 'import lief' > /dev/null 2>&1 \
+    || { say "REFUSING: $MOJOLEARN_HOST_MATH_PYTHON has no lief (the OWNED HOST MATH stage)"; exit 2; }
 # the generated sources, once for every unit of this tree
 { sh tokenizer/tools/gen_unicode_table.sh && python3 tools/ops/embed_model_catalog.py; } > "$RES/logs/generate.log" 2>&1 \
     || { say "generated sources failed: $(tail -n 5 "$RES/logs/generate.log")"; exit 2; }
@@ -169,13 +170,11 @@ cc -O2 -shared -fPIC -o "$RES/libs/libmojolearn_select.so" adapters/select/mojol
     > "$RES/logs/select.log" 2>&1 || { FAILED=$(( FAILED + 1 )); LINES+=("- libmojolearn_select: $(head -n 3 "$RES/logs/select.log" | tr '\n' ' ')"); }
 # the owned host math the identical libraries were staged against (each capi_build.sh built it into build/capi, written
 # by an atomic rename, so the copy made after all units is whole): it ships beside them (tools/ops/capi_wheel.py pack)
-if [ "${MOJOLEARN_HOST_MATH_OWNED:-1}" != 0 ]; then
-    if [ -f build/capi/libMojolearnMath.so ]; then
-        cp -p build/capi/libMojolearnMath.so "$RES/libs/" 2> "$RES/logs/host-math-helper.log" \
-            || { FAILED=$(( FAILED + 1 )); LINES+=("- libMojolearnMath.so: copy failed (logs/host-math-helper.log)"); }
-    elif [ "$PACK" = 1 ]; then
-        FAILED=$(( FAILED + 1 )); LINES+=("- libMojolearnMath.so: not in build/capi (no identical library staged it; tools/ops/host_math.py)")
-    fi
+if [ -f build/capi/libMojolearnMath.so ]; then
+    cp -p build/capi/libMojolearnMath.so "$RES/libs/" 2> "$RES/logs/host-math-helper.log" \
+        || { FAILED=$(( FAILED + 1 )); LINES+=("- libMojolearnMath.so: copy failed (logs/host-math-helper.log)"); }
+elif [ "$PACK" = 1 ]; then
+    FAILED=$(( FAILED + 1 )); LINES+=("- libMojolearnMath.so: not in build/capi (no identical library staged it; tools/ops/host_math.py)")
 fi
 PACK_RESULT="not run (CAPI_PACK=0)"
 if [ "$PACK" = 1 ]; then

@@ -436,23 +436,22 @@ def runtime_files(platform, runtime, stage, tools, hm_py, rows):
     (one thread per library: patchelf / install_name_tool and codesign are separate processes), then STAGE "OWNED HOST
     MATH" over all of them at once (tools/ops/host_math.py pin, a process per library inside it; the old
     bindings/portable_math/stage.py ran on the wheel's runtime directory): their libm imports renamed to
-    libMojolearnMath's, the rename recorded in `rows`. `hm_py` None (MOJOLEARN_HOST_MATH_OWNED=0): nothing renamed, and
-    the wheel audit refuses a runtime library that still imports libm. A runtime library left importing a C99 math
-    function (a name tools/ops/host_math.py NAMES does not rename) refuses the pack, every (library: symbol) named."""
+    libMojolearnMath's, the rename recorded in `rows` (`hm_py`: the Python with LIEF; pack refuses the switch
+    off). A runtime library left importing a C99 math function (a name tools/ops/host_math.py NAMES does not rename)
+    refuses the pack, every (library: symbol) named."""
     items = sorted(runtime.items())
     if not items:
         return {}
     dsts = [stage / name for name, _src in items]
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers(len(items))) as pool:
         list(pool.map(lambda pair: relocate(platform, pair[0][1], pair[1], tools), zip(items, dsts)))
-    if hm_py:
-        r = subprocess.run([hm_py, str(ROOT / "tools" / "ops" / "host_math.py"), "pin"] + [str(d) for d in dsts],
-                           capture_output=True, text=True)
-        rows.extend(json.loads(line) for line in r.stdout.splitlines() if line.strip().startswith("{"))
-        if r.returncode != 0:
-            raise SystemExit("capi_wheel: REFUSING: a bundled runtime library still imports the platform's math after "
-                             "the OWNED HOST MATH stage (tools/ops/host_math.py NAMES; each (library: symbol) below):\n"
-                             + r.stderr)
+    r = subprocess.run([hm_py, str(ROOT / "tools" / "ops" / "host_math.py"), "pin"] + [str(d) for d in dsts],
+                       capture_output=True, text=True)
+    rows.extend(json.loads(line) for line in r.stdout.splitlines() if line.strip().startswith("{"))
+    if r.returncode != 0:
+        raise SystemExit("capi_wheel: REFUSING: a bundled runtime library still imports the platform's math after "
+                         "the OWNED HOST MATH stage (tools/ops/host_math.py NAMES; each (library: symbol) below):\n"
+                         + r.stderr)
     return {LIBDIR + "/" + d.name: d.read_bytes() for d in dsts}
 
 
@@ -533,29 +532,28 @@ def pack(args):
     found = core_libraries(platform, libs, modes)
     tag = PLATFORM_TAG[platform]
     # THE OWNED HOST MATH (tools/ops/host_math.py): the helper the identical libraries were staged against, from the
-    # libraries' directory; with the stage on it must be there (it ships) and LIEF must be at hand (the runtime
-    # libraries are renamed here), both refused in words before anything is written
+    # libraries' directory: it must be there (it ships) and LIEF must be at hand (the runtime libraries are renamed
+    # here), both refused in words before anything is written. A wheel is shipped bytes: packing with the stage switched
+    # off (MOJOLEARN_HOST_MATH_OWNED=0) is REFUSED, never a wheel without the owned host math (audit of lane host-math)
     sys.path.insert(0, str(ROOT / "tools" / "ops"))
     import host_math  # noqa: E402
     helper = libs / HOST_MATH_HELPER[platform]
-    hm_py = None
-    if host_math.owned_enabled():
-        if not helper.is_file():
-            raise SystemExit("capi_wheel: %s is missing (tools/ops/capi_build.sh builds it beside an identical library; "
-                             "tools/ops/host_math.py helper DIR; MOJOLEARN_HOST_MATH_OWNED=0 packs without the owned host "
-                             "math, and the audit then refuses every runtime library that imports libm)" % helper)
-        hm_py = host_math.lief_python()
-        if not hm_py:
-            raise SystemExit("capi_wheel: REFUSING: no Python with LIEF for the OWNED HOST MATH stage of the runtime "
-                             "libraries (pixi install --locked -e pkg; or MOJOLEARN_HOST_MATH_PYTHON)")
+    if not host_math.owned_enabled():
+        raise SystemExit("capi_wheel: REFUSING: %s=0 (the OWNED HOST MATH stage off): a wheel never ships without the "
+                         "owned host math (tools/ops/host_math.py)" % host_math.OWNED_SWITCH)
+    if not helper.is_file():
+        raise SystemExit("capi_wheel: %s is missing (tools/ops/capi_build.sh builds it beside an identical library; "
+                         "tools/ops/host_math.py helper DIR)" % helper)
+    hm_py = host_math.lief_python()
+    if not hm_py:
+        raise SystemExit("capi_wheel: REFUSING: no Python with LIEF for the OWNED HOST MATH stage of the runtime "
+                         "libraries (pixi install --locked -e pkg; or MOJOLEARN_HOST_MATH_PYTHON)")
     host_math_rows = []
     stage = Path(tempfile.mkdtemp(prefix="capi-wheel-", dir=str(out)))
     try:
-        shipped_helper = None
-        if helper.is_file():
-            # beside every library in the staging directory before any runtime library is renamed against it
-            shipped_helper = stage / helper.name
-            relocate(platform, helper, shipped_helper, tools)
+        # beside every library in the staging directory before any runtime library is renamed against it
+        shipped_helper = stage / helper.name
+        relocate(platform, helper, shipped_helper, tools)
         # the closure: the host library's runtime goes with the package (core / full); what a vendor library needs
         # beyond it goes with that vendor
         roots = {t: ps for t, ps in found.items()}
@@ -593,8 +591,7 @@ def pack(args):
                 dst = stage / select.name
                 relocate(platform, select, dst, tools)
                 files[LIBDIR + "/" + select.name] = dst.read_bytes()
-                if shipped_helper is not None:
-                    files[LIBDIR + "/" + shipped_helper.name] = shipped_helper.read_bytes()
+                files[LIBDIR + "/" + shipped_helper.name] = shipped_helper.read_bytes()
                 files.update(runtime_files(platform, base, stage, tools, hm_py, host_math_rows))
             mine = [p for t in targets for p in roots.get(t, [])]
             if role not in ("full", "core") and mine:
@@ -617,8 +614,7 @@ def pack(args):
             per_project[project] = (role, files)
         # the stage's record beside the wheels: each runtime library's renames, removed dependencies and audit row
         (out / "host_math.json").write_text(json.dumps(
-            {"schema": "mojolearn.host-math.v1", "switch": "on" if hm_py else "off",
-             "helper": helper.name if shipped_helper is not None else None,
+            {"schema": "mojolearn.host-math.v1", "switch": "on", "helper": helper.name,
              "runtime_libraries": sorted(host_math_rows, key=lambda r: r.get("file", ""))},
             indent=1, sort_keys=True) + "\n")
         if unit_rows:
