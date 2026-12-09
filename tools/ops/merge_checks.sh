@@ -51,6 +51,9 @@
 #   guards    tools/experiment_guards.py roots   count = problems (every experiment-guard module is asserted by the C
 #             root and by a split unit root, so a removed or illegal -D MOJOLEARN_* set is refused in every build;
 #             lane lost-mechanisms)
+#   pipes     tools/ops/check_pipefail_pipes.py   count = findings (no pipefail shell script under tools/ decides
+#             anything through a reader that can exit early: `| grep -q`, `| head` and the like, whose SIGPIPE reads a
+#             FOUND as NOT FOUND; lane pipefail-scripts)
 set -u
 
 if [ $# -ne 1 ]; then
@@ -62,7 +65,7 @@ logdir=$(cd "$1" && pwd)
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root" || exit 2
 
-names=(pyfree imports names hand adapter core capi pypi schema formats layering versions guards)
+names=(pyfree imports names hand adapter core capi pypi schema formats layering versions guards pipes)
 script_of() {
     # no associative arrays: macOS /bin/bash is 3.2
     case $1 in
@@ -79,6 +82,7 @@ script_of() {
         layering) echo tools/ops/check_layering.py ;;
         versions) echo tools/ops/check_versions.py ;;
         guards) echo tools/experiment_guards.py ;;
+        pipes) echo tools/ops/check_pipefail_pipes.py ;;
     esac
 }
 imports_base=tools/ops/check_imports_defined.base.txt
@@ -101,6 +105,7 @@ run_one() {
         layering) python3 tools/ops/check_layering.py ;;
         versions) python3 tools/ops/check_versions.py ;;
         guards) python3 tools/experiment_guards.py roots ;;
+        pipes) python3 tools/ops/check_pipefail_pipes.py ;;
     esac > "$log" 2>&1
     rc=$?
     echo "$rc" > "$logdir/$name.rc"
@@ -144,6 +149,7 @@ for name in "${names[@]}"; do
         guards) count=$(sed -n 's/^experiment-guards: .*, \([0-9][0-9]*\) problems.*/\1/p' "$log" | tail -n 1) ;;
         capi) count=$(sed -n 's/^check_capi_header: .*, \([0-9][0-9]*\) problems.*/\1/p' "$log" | tail -n 1) ;;
         pypi) count=$(grep -c '^  ' "$log") ;;
+        pipes) count=$(grep -c '^PIPEFAIL ' "$log") ;;
     esac
     [ -z "$count" ] && count=-
     printf '%-9s rc=%s count=%s%s %s\n' "$name" "$rc" "$count" "$extra" "$log"

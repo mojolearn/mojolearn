@@ -167,16 +167,18 @@ pick_instance() {  # -> PICK_FLAVORS PICK_VCPU, from the catalog (GraphQL cpuFla
 
 summary_verdict() {  # <id> <summary output>: prints the RESULT line; exit 0 green, 1 red, 2 pending or no summary
     local id=$1 f=$2 st head res
+    # first match by `sed -n 1p` (reads all its input), never `head -n 1`: under set -e + pipefail a SIGPIPE'd writer
+    # would end the script with 141 and no RESULT line (tools/ops/check_pipefail_pipes.py)
     st=$(sed -n 's/^JOBSTATUS //p' "$f" | tail -n 1)
-    head=$(sed -n 's/^# CPU box checks \([0-9a-f]*\) suite \([a-z]*\).*/\1 \2/p' "$f" | head -n 1)
-    res=$(sed -n 's/^result: //p' "$f" | head -n 1)
+    head=$(sed -n 's/^# CPU box checks \([0-9a-f]*\) suite \([a-z]*\).*/\1 \2/p' "$f" | sed -n 1p)
+    res=$(sed -n 's/^result: //p' "$f" | sed -n 1p)
     case "${st:-unknown}" in
         queued|starting|running|unknown|'') echo "RESULT $id ${head:-?}: pending (${st:-no answer from the box})"; exit 2 ;;
     esac
     local part label v
     for part in compile native tools; do
         case "$part" in compile) label="COMPILE" ;; native) label="NATIVE " ;; tools) label="TOOLS  " ;; esac
-        v=$(sed -n "s/^verdict $part: //p" "$f" | head -n 1)
+        v=$(sed -n "s/^verdict $part: //p" "$f" | sed -n 1p)
         echo "$label $id ${head:-?}: ${v:-not in this summary (a job script from before the per-part verdicts; read the parts above)}"
     done
     if [ -z "$res" ]; then

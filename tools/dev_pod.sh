@@ -163,8 +163,10 @@ BOX_ENV=""
 CENTRAL_KEY=""; CENTRAL_LEASE_END=0
 _cc="${MOJOLEARN_AMD_CENTRAL_CONF:-$HOME/mojolearn-evidence/amd_central.env}"
 if [ -f "$_cc" ]; then
-    CENTRAL_KEY=$(sed -n 's/^CENTRAL_KEY=//p' "$_cc" | head -1)
-    CENTRAL_LEASE_END=$(sed -n 's/^LEASE_END=//p' "$_cc" | head -1); CENTRAL_LEASE_END=${CENTRAL_LEASE_END:-0}
+    # `sed -n 1p`, not `head -1`: head exits early, and under set -e + pipefail a SIGPIPE'd writer aborts the
+    # script (tools/ops/check_pipefail_pipes.py)
+    CENTRAL_KEY=$(sed -n 's/^CENTRAL_KEY=//p' "$_cc" | sed -n 1p)
+    CENTRAL_LEASE_END=$(sed -n 's/^LEASE_END=//p' "$_cc" | sed -n 1p); CENTRAL_LEASE_END=${CENTRAL_LEASE_END:-0}
 fi
 # THE SHARED NVIDIA PODS (tools/nvidia_central.sh, 2026-09-28): keys nvc1..nvc3.
 # Their lease is the pod's job queue, so `extend` refuses, and `down`, `run` and
@@ -266,7 +268,7 @@ if [ \"\$(git rev-parse -q --verify HEAD 2>/dev/null)\" != $1 ]; then
     git update-index -q --refresh > /dev/null || true
 fi
 echo HEAD=\$(git rev-parse HEAD)" < /dev/null 2>&1) || { printf '%s\n' "$_out" >&2; return 1; }
-    printf '%s\n' "$_out" | grep -qx "HEAD=$1" || { printf '%s\n' "$_out" >&2; die "the box's HEAD is not $1 after seeding"; }
+    grep -qx "HEAD=$1" <<< "$_out" || { printf '%s\n' "$_out" >&2; die "the box's HEAD is not $1 after seeding"; }
 }
 
 # One RunPod create loop: out of stock is retried until $1 minutes pass, any
@@ -351,7 +353,9 @@ runpod_create() {  # <retry minutes> <gpus | cpu flavors> <image> <kind: 0 nvidi
         _p=$(cat "$D/deadman.pid"); pkill -P "$_p" 2>/dev/null || true; kill "$_p" 2>/dev/null || true
         rm -rf "$D/deadman" "$D/deadman.pid"
         printf '%s attempt %s: nothing created: %s\n' "$(date -u +%FT%TZ)" "$attempt" "$_body" >> "$attempts_log"
-        if ! printf '%s' "$_body" | grep -qiE 'no (gpu )?instances|no longer any instances available|currently available|out of stock|insufficient|not enough|no available|unavailable'; then
+        # a here-string, never `printf | grep -q` under pipefail: a SIGPIPE there read an out-of-stock body as "not
+        # for stock" and ended the retry loop (tools/ops/check_pipefail_pipes.py)
+        if ! grep -qiE 'no (gpu )?instances|no longer any instances available|currently available|out of stock|insufficient|not enough|no available|unavailable' <<< "$_body"; then
             rm -rf "$D"
             die "create failed, nothing was created, and not for stock: $_body (full response: $_request_evidence)"
         fi
@@ -548,7 +552,7 @@ run)
     if [ "$_persist" = 1 ]; then
         bp_prepare "dp-$KEY" dev_pod "$TMPD/persist.sh" --slots 2 --every-min 30 --days 3 || die "$BP_MINT_FAILED"
         _staged=$(bx 120 "bash -s" < "$TMPD/persist.sh") || true
-        printf '%s\n' "$_staged" | grep -q '^BOX_PERSIST_STAGED ' || die "could not stage the job's persistence on $KEY; nothing ran"
+        grep -q '^BOX_PERSIST_STAGED ' <<< "$_staged" || die "could not stage the job's persistence on $KEY; nothing ran"
         _cmd=$(bp_wrap "${_res:-box-out/$BP_TAG}" "$_cmd")
     else
         bp_opt_out dev_pod "run $KEY $*" || exit 1
@@ -598,8 +602,9 @@ seed)
     _sha=$(git -C "$ROOT" rev-parse --verify "$_c^{commit}") || die "no commit $_c in this checkout"
     seed_git "$_sha"
     if [ "${3:-}" = --checkout ]; then
-        bx 900 "cd $BOX_DIR && git reset -q --hard $_sha && git rev-parse HEAD" < /dev/null | grep -qx "$_sha" \
-            || die "could not check out $_sha in $BOX_DIR"
+        # capture then test (never `| grep -qx` under pipefail); the ssh must still succeed and print the sha
+        { _co_out=$(bx 900 "cd $BOX_DIR && git reset -q --hard $_sha && git rev-parse HEAD" < /dev/null) \
+            && grep -qx "$_sha" <<< "$_co_out"; } || die "could not check out $_sha in $BOX_DIR"
     fi
     say "seeded $(git -C "$ROOT" rev-parse --short "$_sha") into $KEY:$BOX_DIR${3:+ (checked out)}"
     echo "SEEDED $_sha"

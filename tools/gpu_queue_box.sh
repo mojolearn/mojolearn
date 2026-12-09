@@ -110,7 +110,10 @@ id_ok() { [[ "${1:-}" =~ ^[0-9]{4,}$ ]] && [ -d "$Q/$1" ] || die "no job ${1:-?}
 unit_active() {
     if [ "$MODE" = systemd ]; then systemctl is-active --quiet "$U-$1.service"; return; fi
     local p; p=$(cat "$Q/$1/runner.pid" 2>/dev/null) || return 1
-    [ -n "$p" ] && kill -0 "$p" 2>/dev/null && tr '\0' ' ' < /proc/$p/cmdline 2>/dev/null | grep -q " runner $1"
+    [ -n "$p" ] && kill -0 "$p" 2>/dev/null || return 1
+    # capture then test, never `tr | grep -q` under pipefail: a SIGPIPE'd tr read a live runner as dead, and the
+    # dispatcher then marked its job interrupted or requeued it to run twice (tools/ops/check_pipefail_pipes.py)
+    local cmdline; cmdline=$(tr '\0' ' ' < /proc/$p/cmdline 2>/dev/null) && grep -q " runner $1" <<< "$cmdline"
 }
 dispatcher_active() {
     if [ "$MODE" = systemd ]; then systemctl is-active --quiet "$SERVICE"; else ! lock_free $Q/daemon.lock; fi

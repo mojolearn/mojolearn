@@ -112,15 +112,17 @@ if [ -n "$WHEEL_DIR" ]; then
   [ "$(printf '%s\n' "$VERSIONS" | grep -c .)" = 1 ] \
     || { echo "publish_sites: need exactly one mojolearn version among the wheels in $WHEEL_DIR, found: ${VERSIONS:-none}" >&2; exit 2; }
   VERSION="$VERSIONS"
-  if find "$WHEEL_DIR" -maxdepth 1 -name "mojolearn-$VERSION-*.whl" | grep -q .; then INSTALL_NAME=mojolearn; else INSTALL_NAME=mojolearn-core; fi
+  # capture then test, never `| grep -q` under pipefail (a SIGPIPE read a present wheel as absent); `sed -n 1p`, not
+  # `head -n 1`, below for the same reason (under set -e the SIGPIPE ended the script; tools/ops/check_pipefail_pipes.py)
+  if _main_whls=$(find "$WHEEL_DIR" -maxdepth 1 -name "mojolearn-$VERSION-*.whl") && grep -q . <<< "$_main_whls"; then INSTALL_NAME=mojolearn; else INSTALL_NAME=mojolearn-core; fi
   # conf.py reads the vendor packages' architectures from PyPI for a released version; an unpublished wheel's
   # come from the Summary of its vendor wheels ("... binaries for mojolearn <version> (<arch>, <arch>); ...").
   for vendor in nvidia amd; do
     env_name="MOJOLEARN_DOCS_$(printf '%s' "$vendor" | tr '[:lower:]' '[:upper:]')_ARCHES"
     [ -n "${!env_name:-}" ] && continue
-    whl="$(find "$WHEEL_DIR" -maxdepth 1 -name "mojolearn_${vendor}-$VERSION-*.whl" | head -n 1)"
+    whl="$(find "$WHEEL_DIR" -maxdepth 1 -name "mojolearn_${vendor}-$VERSION-*.whl" | sed -n 1p)"
     [ -n "$whl" ] || { echo "publish_sites: no mojolearn-$vendor $VERSION wheel in $WHEEL_DIR; set $env_name (\"sm_89\" or \"a,b\")" >&2; exit 2; }
-    arches="$(unzip -p "$whl" '*.dist-info/METADATA' | sed -n -E 's/^Summary: .*mojolearn [0-9][^ ]* \(([^)]*)\).*/\1/p' | head -n 1 | tr -d ' ')"
+    arches="$(unzip -p "$whl" '*.dist-info/METADATA' | sed -n -E 's/^Summary: .*mojolearn [0-9][^ ]* \(([^)]*)\).*/\1/p' | sed -n 1p | tr -d ' ')"
     [ -n "$arches" ] || { echo "publish_sites: no architecture list in the Summary of $whl; set $env_name" >&2; exit 2; }
     export "$env_name=$arches"
   done

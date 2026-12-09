@@ -1291,8 +1291,12 @@ elif [ "$OWED" = 1 ]; then
     fi
 fi
 if [ "$OWED" = 1 ] && [ -n "${PC_OWED_ARMS:-}" ] && [ -s "$RES/plan-owed/units.tsv" ]; then
+    # the unit names read once, then a here-string: `cut | grep -qx` under pipefail can SIGPIPE cut and read a
+    # present unit as absent (tools/ops/check_pipefail_pipes.py). A failed cut reads as no units, so every named arm
+    # is reported, as the old per-arm `cut | grep` did when cut failed
+    owed_units=$(cut -f1 "$RES/plan-owed/units.tsv") || owed_units=""
     for want in ${PC_OWED_ARMS//,/ }; do      # a named arm with no unit runs nothing: say so, never silently
-        cut -f1 "$RES/plan-owed/units.tsv" | grep -qx -- "$want" \
+        grep -qx -- "$want" <<< "$owed_units" \
             || say "PC_OWED_ARMS names $want: no owed unit for it in plan-owed/units.tsv (B sets planned: ${B_CSV:--})"
     done
 fi

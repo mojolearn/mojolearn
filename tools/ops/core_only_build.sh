@@ -63,7 +63,9 @@ for r in "${roots[@]}"; do
     pixi run bash -c 'cd "$1" && mojo build -j "$4" -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_CPU=1 -I . -o "$2" "$3"' \
         _ "$stage_dir" "$out" "$r" "${MOJOLEARN_COMPILE_JOBS:-1}" || { echo "core_only_build: $r did not compile"; status=1; continue; }
     if command -v otool > /dev/null; then libs=$(otool -L "$out"); else libs=$(ldd "$out" 2> /dev/null || true); fi
-    if printf '%s\n' "$libs" | grep -qi python; then
+    # a here-string, not `printf | grep -q`: under pipefail grep -q's early exit can SIGPIPE printf, the pipeline
+    # reads as "no match" and a binary that links Python passes (tools/ops/check_pipefail_pipes.py)
+    if grep -qi python <<< "$libs"; then
         echo "core_only_build: $out links Python:"; printf '%s\n' "$libs" | grep -i python; status=1; continue
     fi
     env -i PATH=/usr/bin:/bin "$out" || { echo "core_only_build: $out failed"; status=1; }

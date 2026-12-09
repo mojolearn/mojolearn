@@ -291,7 +291,9 @@ up)
     while [ $(( $(now) - t0 )) -lt 900 ]; do
         do_call GET "droplets/$DROPLET_ID"
         IP=$(jq_py 'x=d["droplet"]; print(next((n["ip_address"] for n in x["networks"]["v4"] if n["type"]=="public"),"") if x["status"]=="active" else "")')
-        if [ -n "$IP" ] && bx 30 'echo SSH-OK' < /dev/null 2>/dev/null | grep -q SSH-OK; then break; fi
+        # capture then test, never `| grep -q` under pipefail: grep's early exit can SIGPIPE the writer and read a
+        # reachable droplet as unreachable (tools/ops/check_pipefail_pipes.py); the ssh must still succeed
+        if [ -n "$IP" ] && _ssh_out=$(bx 30 'echo SSH-OK' < /dev/null 2>/dev/null) && grep -q SSH-OK <<< "$_ssh_out"; then break; fi
         IP=""; sleep 10
     done
     printf 'DROPLET_ID=%q\nIP=%q\nSIZE=%q\nREGION=%q\nPRICE=%q\nCREATED=%q\n' "$DROPLET_ID" "$IP" "$SIZE" "$REGION" "$PRICE" "$(date -u +%FT%TZ)" > "$S/state.env"
@@ -317,15 +319,23 @@ command -v git > /dev/null || { apt-get -o DPkg::Lock::Timeout=300 update -qq &&
 /root/.pixi/bin/pixi --version; rocminfo | grep -m1 -o "gfx[0-9a-f]*"' < /dev/null | tee "$TMPD/boot.out"
     grep -q '^gfx942' "$TMPD/boot.out" || die "rocminfo does not read gfx942"
     tree_to "$(git -C "$ROOT" rev-parse origin/main)"
-    steward_unit > "$TMPD/st.sh"; bx 120 'bash -s' < "$TMPD/st.sh" | tail -1 | grep -qx active || die "the steward service is not active"
+    # the last line captured (tail reads all its input), then tested: never `| grep -qx` under pipefail
+    steward_unit > "$TMPD/st.sh"
+    { _st_last=$(bx 120 'bash -s' < "$TMPD/st.sh" | tail -1) && grep -qx active <<< "$_st_last"; } || die "the steward service is not active"
     say "LIVE: steward do-amd on $IP ($SIZE, \$$PRICE/h); submit with tools/apple_steward.py submit (it targets do-amd while $S/state.env exists)"
     ;;
 extend)
     load_state; minutes="${1:-120}"; load_token
-    out=$(set_box_deadline $(( $(now) + minutes * 60 ))) || die "could not reach the droplet; its old deadline stands"
-    printf '%s\n' "$out" | grep -qx active || die "the on-droplet self-destruct is not active: $out"
+    # The Mac dead-man's deadline moves FIRST (audit of lane pipefail-scripts, 2026-12-09). The droplet's deadline is
+    # written on the droplet before its self-destruct is checked, so any failure after that write (the check, a
+    # dropped connection) used to die with the droplet extended and the Mac dead-man still at the OLD deadline, which
+    # then deleted the droplet under the work the extend was for. Now the Mac dead-man is never earlier than any
+    # deadline the droplet may hold: when the droplet's part fails it still fires, at the new deadline + 10 min.
     set_mac_deadline $(( $(now) + minutes * 60 + 600 ))
     if ! kill -0 "$(cat "$S/deadman.pid" 2>/dev/null || echo 0)" 2>/dev/null; then arm_mac_deadman; say "Mac dead-man re-armed"; fi
+    out=$(set_box_deadline $(( $(now) + minutes * 60 ))) \
+        || die "could not reach the droplet or its self-destruct is not active (its own deadline may be the old one; the Mac dead-man's has moved): $out"
+    grep -qx active <<< "$out" || die "the on-droplet self-destruct is not active (the Mac dead-man's deadline has moved): $out"
     say "extended droplet $DROPLET_ID by ${minutes} min (on-droplet self-destruct and Mac dead-man)"
     ;;
 update)
@@ -358,9 +368,13 @@ rmdir \${H}d 2>/dev/null; true" < /dev/null
         say "the running steward predates the drain file: stopping it the first moment nothing runs"
         # A request claimed in the instant before the stop goes back to queue/
         # under its own name (it had only begun its checkout).
-        until bx 60 "ls $Qd/working/[0-9]*.json > /dev/null 2>&1 || { systemctl stop mojolearn-steward.service
+        # capture, show, then test (not `| tee /dev/stderr | grep -qx STOPPED`: under pipefail grep's early exit
+        # can SIGPIPE tee and read a STOPPED as not stopped); the ssh must still succeed and print STOPPED
+        until { _stop_out=$(bx 60 "ls $Qd/working/[0-9]*.json > /dev/null 2>&1 || { systemctl stop mojolearn-steward.service
   for f in $Qd/working/[0-9]*.json; do [ -f \"\$f\" ] || continue; b=\$(basename \"\$f\"); mv \"\$f\" $Qd/queue/\${b%%.*}.json; echo \"requeued \$b\"; done
-  echo STOPPED; }" < /dev/null 2> /dev/null | tee /dev/stderr | grep -qx STOPPED; do sleep 5; done
+  echo STOPPED; }" < /dev/null 2> /dev/null); _stop_rc=$?
+                [ -z "$_stop_out" ] || printf '%s\n' "$_stop_out" >&2
+                [ "$_stop_rc" = 0 ] && grep -qx STOPPED <<< "$_stop_out"; }; do sleep 5; done
     fi
     tree_to "$sha"
     bx 60 "systemctl restart mojolearn-steward.service; rm -f $Qd/drain; sleep 3; systemctl is-active mojolearn-steward.service" < /dev/null
@@ -375,7 +389,7 @@ run)
     if [ "$persist" = 1 ]; then
         bp_prepare "$tag" do_amd_steward "$TMPD/persist.sh" --slots 2 --every-min 30 --days 3 || die "$BP_MINT_FAILED"
         staged=$(bx 120 'bash -s' < "$TMPD/persist.sh") || true
-        printf '%s\n' "$staged" | grep -q '^BOX_PERSIST_STAGED ' || die "could not stage the job's persistence on the droplet; nothing ran"
+        grep -q '^BOX_PERSIST_STAGED ' <<< "$staged" || die "could not stage the job's persistence on the droplet; nothing ran"
         cmd=$(bp_wrap "$res" "$cmd")
     else
         bp_opt_out do_amd_steward "run $tag $res $*" || exit 1

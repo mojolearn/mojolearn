@@ -342,7 +342,7 @@ export GQ_DIR=$QD GQ_LOCKD=$LOCKD GQ_UNIT=nvq; $NVQ ensure; sleep 7; $NVQ lease-
     # queue dir (every job's log and record) with these URLs (7 days, the presign limit; `install` re-mints them)
     if bp_prepare "nvc-pod-$k" nvidia_central-pod "$TMPD/podpersist.sh" --slots 1 --every-min 60 --days 7; then
         out=$({ cat "$TMPD/podpersist.sh"; printf 'echo %s > %s/pod_persist\n' "$(sq "$BP_JSON")" "$QD"; } | BOX_TIMEOUT=120 box "bash -s") || true
-        printf '%s\n' "$out" | grep -q '^BOX_PERSIST_STAGED ' && say "$k: the queue dir goes to R2 ($BP_TAG) before any lease delete" \
+        grep -q '^BOX_PERSIST_STAGED ' <<< "$out" && say "$k: the queue dir goes to R2 ($BP_TAG) before any lease delete" \
             || say "$k: WARNING: the pod archive did not stage; jobs still persist one by one"
     else
         say "$k: WARNING: could not mint the pod archive; jobs still persist one by one"
@@ -453,7 +453,7 @@ central_submit() {  # the `submit` command (a function so tools/cpu_central.sh c
             printf 'BOX_PERSIST_JOB_EOF\nchmod 700 %s\n' "$(sq "$jobsh")"
         } > "$TMPD/stage.sh"
         staged=$(BOX_TIMEOUT=120 box "bash -s" < "$TMPD/stage.sh") || true
-        printf '%s\n' "$staged" | grep -q '^BOX_PERSIST_STAGED ' || die "could not stage the job's persistence on $LANE_POD; nothing was queued"
+        grep -q '^BOX_PERSIST_STAGED ' <<< "$staged" || die "could not stage the job's persistence on $LANE_POD; nothing was queued"
         note="${note:+$note }[persist $BP_TAG: $script -> $res]"
         script=$jobsh
     else
