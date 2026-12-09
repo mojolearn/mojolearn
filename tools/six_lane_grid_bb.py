@@ -2,10 +2,16 @@
 """One grid job's tools/bench_board.py races, run ON an lq box by an `lq add <box> CMD` line
 (tools/six_lane_grid_lq.py render writes those lines; tools/six_lane_grid_lq.md).
 
-box_job.sh runs a CMD in a detached worktree of the branch (the cwd), after building the BUILDS= bindings into
-bindings/mojolearn with every MOJOLEARN_* token of the line exported (so MOJOLEARN_BUILD_DEFINES reached them).
-This script:
-  1. points the interpreter at the tree's python/ package with a .pth file in its own site-packages
+box_job.sh runs a CMD in a detached worktree of the branch (the cwd), with every MOJOLEARN_* token of the line
+exported (so MOJOLEARN_BUILD_DEFINES, the arm's define set, reaches this script). This script:
+  0. gets THE ARM: the core C library of the box's column (nvidia sm_89, amd gfx942; the board's own mapping,
+     classical_two_datasets.BOARD_LIBRARY_TARGET), IDENTICAL, built with the line's MOJOLEARN_BUILD_DEFINES (none =
+     arm B, the shipped default) by tools/ops/capi_arms.sh (which calls tools/ops/capi_build.sh --define ... --out-dir)
+     into <job dir>/arm, or the one tools/six_lane_grid_install_prebuilt.sh installed into <tree>/build/grid-arm from a
+     PREBUILT= store; its arm.env (MOJOLEARN_LIB_DIR, MOJOLEARN_LIB_NAME, MOJOLEARN_RUNTIME_LIB_DIR) is exported to
+     every bench_board child, so this process and its children run the shipped adapter on that arm's library only
+     (one process per arm: an lq line is one arm). The old binding shards (bindings/build_<x>.sh) are gone;
+  1. points the interpreter at the tree's shipped adapter (python_capi) with a .pth file in its own site-packages
      (bench_board's child_env drops PYTHONPATH so nothing shadows an installed wheel; the .pth is the
      installation here), and installs scikit-learn into it if missing (the pixi default env has none), plus torch
      (CPU wheels) when a Mamba lane is requested (its conductor's input tables import it; pip_extra);
@@ -200,6 +206,57 @@ def ensure_runtime_path():
           flush=True)
 
 
+#: where tools/six_lane_grid_install_prebuilt.sh puts a PREBUILT= store's arm (its arm.env and library)
+PREBUILT_ARM = 'build/grid-arm'
+DEFINES_ENV = 'MOJOLEARN_BUILD_DEFINES'
+
+
+def arm_target(vendor):
+    """The core library column a vendor's board loads: classical_two_datasets.BOARD_LIBRARY_TARGET, the one mapping
+    the board's workers name their library from (so the arm built here is the one they load)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('gridbb_ctd', TREE / 'tools' / 'classical_two_datasets.py')
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.BOARD_LIBRARY_TARGET[vendor]
+
+
+def read_arm_env(path):
+    """{KEY: VALUE} of an arm.env (tools/ops/capi_arms.sh), or None when absent."""
+    try:
+        text = Path(path).read_text()
+    except OSError:
+        return None
+    env = dict(line.split('=', 1) for line in text.splitlines() if '=' in line)
+    return env if env.get('MOJOLEARN_LIB_DIR') and env.get('MOJOLEARN_LIB_NAME') else None
+
+
+def arm_command(vendor, out_root, defines):
+    """The tools/ops/capi_arms.sh call that builds this line's arm (one arm: the line's define set)."""
+    name = 'A' if defines else 'B'
+    spec = name + ('=' + defines if defines else '')
+    return ['bash', str(TREE / 'tools' / 'ops' / 'capi_arms.sh'), '--target', arm_target(vendor), '--mode', 'identical',
+            '--out-root', str(out_root), spec], name
+
+
+def ensure_arm(vendor, out_root, defines, dry_run=False):
+    """(arm env, how) for this line: the prebuilt arm when one was installed for this define set, else the arm
+    built now. (None, reason) when it did not build."""
+    pre = read_arm_env(TREE / PREBUILT_ARM / 'arm.env')
+    if pre is not None:
+        return pre, 'prebuilt'
+    cmd, name = arm_command(vendor, out_root, defines)
+    if dry_run:
+        print(' '.join(cmd))
+        return {}, 'dry-run'
+    print('GRIDBB-BUILD ' + ' '.join(cmd[1:]), flush=True)
+    rc = subprocess.call(cmd, cwd=str(TREE))
+    env = read_arm_env(Path(out_root) / name / 'arm.env')
+    if rc or env is None:
+        return None, 'capi_arms rc=%d log=%s' % (rc, Path(out_root) / name / 'build.log')
+    return env, 'built'
+
+
 def run_logged_stderr(cmd):
     """subprocess.call with stderr also kept: (rc, last non-empty stderr line). bench_board's refusals
     (SystemExit before any race, so no record) are on stderr; the GRIDBB-ERR line carries the reason home."""
@@ -269,7 +326,9 @@ def main(argv=None):
     p.add_argument('--data-root', help='bench_board --data-root (default: its own, GBM_BENCH_DATA or ~/datasets/gbm-bench)')
     p.add_argument('--pip', default=DEFAULT_PIP, help='module=spec,... installed when missing (pip_extra adds torch for a '
                    'Mamba lane whatever this says)')
-    p.add_argument('--dry-run', action='store_true', help='print the bench_board commands only')
+    p.add_argument('--arm-root', help='where the arm\'s C library is built (tools/ops/capi_arms.sh --out-root; default '
+                   '<worktree parent>/arm, beside bb/, outliving the worktree)')
+    p.add_argument('--dry-run', action='store_true', help='print the arm build and the bench_board commands only')
     args = p.parse_args(argv)
     # A requested race bench_board never plans is refused here, by name, and never printed as a GRIDBB line
     # (a GRIDBB NO-RECORD reads as a failed board cell; tools/main_board_ingest.py skips GRIDBB-UNPLANNED).
@@ -304,10 +363,19 @@ def main(argv=None):
             # archives local there instead of uploading them with an R2 credential the box does not hold
             cmd += ['--evidence-local-only']
         cmds.append(cmd)
+    defines = os.environ.get(DEFINES_ENV, '').strip()
+    arm, how = ensure_arm(args.vendor, Path(args.arm_root or TREE.parent / 'arm'), defines, args.dry_run)
     if args.dry_run:
         for cmd in cmds:
             print(' '.join(cmd))
         return 0
+    if arm is None:
+        print('GRIDBB-DONE tag=%s races=%d ok=0 bench_board_rc=none out=none arm=BUILD-FAILED %s'
+              % (args.tag, len(args.race), how.replace(' ', '_')), flush=True)
+        return 1
+    os.environ.update(arm)  # every bench_board child inherits it (child_env copies os.environ)
+    print('GRIDBB-ARM tag=%s defines=%s library=%s/%s how=%s'
+          % (args.tag, defines or '-', arm['MOJOLEARN_LIB_DIR'], arm['MOJOLEARN_LIB_NAME'], how), flush=True)
     ensure_env(extra)
     ensure_runtime_path()
     rcs = []
