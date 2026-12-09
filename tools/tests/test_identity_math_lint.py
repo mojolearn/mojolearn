@@ -32,6 +32,23 @@ def test_qualified_call_and_no_import():
     assert ops("def h(x: Float32) -> Float32:\n    return sqrt(x)\n") == []  # no std.math import: a local sqrt
 
 
+def test_aliased_import_is_resolved_in_the_file():
+    text = ("from std.math import sqrt as s, exp as e64, fma as f\n"
+            "from std.math import (\n"
+            "    log as ln,  # a comment\n"
+            "    tanh,\n"
+            ")\n"
+            "def f1(x: Float64) -> Float64:\n"
+            "    return s(x) + e64(x) + ln(x) + tanh(x) + f(x, x, x)\n"
+            "def f2(x: Float64) -> Float64:\n"
+            "    return sqrt(x) + exp(x)\n")  # the original names are not imported here: local functions
+    assert ops(text) == [("f1", "exp"), ("f1", "log"), ("f1", "sqrt"), ("f1", "tanh")]
+    assert ops("import std.math as m\ndef g(x: Float32) -> Float32:\n    return m.exp(x) + mm.exp(x)\n") == [
+        ("g", "exp")]
+    assert ops("from std.math import sqrt as host_sqrt\ndef h(x: Float64) -> Float64:\n"
+               "    return my_host_sqrt(x) + obj.host_sqrt(x)\n") == []  # another name, an attribute
+
+
 def test_seam_library_and_checks_are_out_of_scope_and_src_is_import_root():
     assert lint.import_rel("src/core/x.mojo") == "core/x.mojo"
     assert lint.import_rel("packaging/a.mojo") == "packaging/a.mojo"

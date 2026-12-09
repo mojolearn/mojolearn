@@ -16,7 +16,8 @@ catches it before one, and also on the host column, which no kernel audit reads.
 WHAT IT FLAGS. A call of a std.math function in NAMES (imported from `std.math`/`math`, or `math.<name>(`) in a
 tracked .mojo file outside bench/, experiments/, docs/, the verify checks and oracles (`checks/` directories,
 `*oracle*` files: references, not product) and checks/numerics.mojo itself (the seam library; its raw calls are
-the FAST arms). Comments, docstrings and string literals are ignored.
+the FAST arms). Comments, docstrings and string literals are ignored. An aliased import is resolved in the same file
+(`from std.math import sqrt as s` makes `s(` a site of the op sqrt; `import std.math as m` makes `m.sqrt(` one).
 
 THE ALLOW LIST (tools/identity_math_lint_allow.txt): one line per (file, enclosing function, op) that is safe,
 `<path>:<function>:<op>  # <CLASS>: <reason>`, CLASS one of SAFE-FAST (reachable only in FAST), SAFE-EXACT (exact
@@ -63,7 +64,7 @@ POLICY_ROWS = ("fold_free", "contract_free", "flush_off", "vendor_math", "matrix
 _ROW_REASON = re.compile(r"#\s*SAFE-ROW:\s*(\w+):\s*\S")
 _SKIP_PREFIX = ("bench/", "experiments/", "docs/")
 _IMPORT = re.compile(r"^[ \t]*from[ \t]+(?:std\.)?math[ \t]+import[ \t]+(\([^)]*\)|[^\n]+)", re.M)
-_QUALIFIED = re.compile(r"^[ \t]*import[ \t]+(?:std\.)?math\b", re.M)
+_QUALIFIED = re.compile(r"^[ \t]*import[ \t]+(?:std\.)?math\b(?:[ \t]+as[ \t]+(\w+))?", re.M)
 _DEF = re.compile(r"^[ \t]*def[ \t]+(\w+)")
 _ALLOW_LINE = re.compile(r"^([^:#\s]+):(\w+):(\w+)\s+#\s*(SAFE-[A-Z-]+):\s*\S")
 
@@ -96,26 +97,29 @@ def code_only(text):
 
 
 def sites(path, text):
-    """[(path, line, function, op)] for every raw std.math call in one file."""
-    imported = set()
+    """[(path, line, function, op)] for every raw std.math call in one file. An aliased import is resolved in the
+    file (lane mathlint audit, 2026-12-09): `from std.math import sqrt as s` makes `s(` the op `sqrt`, and
+    `import std.math as m` makes `m.sqrt(` one; the op is always the std.math name, as the allow list writes it."""
+    local = {}  # the name a call is spelled with in this file -> the std.math name (the op)
     for m in _IMPORT.finditer(text):
         for item in re.split(r"[,\n()]", m.group(1)):
-            name = item.split("#")[0].strip().split(" as ")[0].strip()
-            if name:
-                imported.add(name)
-    qualified = bool(_QUALIFIED.search(text))
-    names = [n for n in NAMES if n in imported]
-    if not names and not qualified:
+            parts = re.split(r"\s+as\s+", item.split("#")[0].strip())
+            name = parts[0].strip()
+            alias = parts[1].strip() if len(parts) > 1 else name
+            if name in NAMES and alias:
+                local[alias] = name
+    prefixes = {m.group(1) or "math" for m in _QUALIFIED.finditer(text)}
+    if not local and not prefixes:
         return []
     code = code_only(text)
     lines = code.split("\n")
     pats = []
-    if names:
-        pats.append(re.compile(r"(?<![\w.])(" + "|".join(names) + r")\s*\("))
-    if qualified:
-        pats.append(re.compile(r"\bmath\.(" + "|".join(NAMES) + r")\s*\("))
+    if local:
+        pats.append((re.compile(r"(?<![\w.])(" + "|".join(map(re.escape, sorted(local))) + r")\s*\("), local))
+    for prefix in sorted(prefixes):
+        pats.append((re.compile(r"(?<![\w])" + re.escape(prefix) + r"\.(" + "|".join(NAMES) + r")\s*\("), {}))
     out = []
-    for pat in pats:
+    for pat, spelled in pats:
         for m in pat.finditer(code):
             ln = code.count("\n", 0, m.start())
             if _DEF.match(lines[ln]):
@@ -126,7 +130,7 @@ def sites(path, text):
                 if d and (len(lines[k]) - len(lines[k].lstrip())) <= (len(lines[ln]) - len(lines[ln].lstrip())):
                     fn = d.group(1)
                     break
-            out.append((path, ln + 1, fn, m.group(1)))
+            out.append((path, ln + 1, fn, spelled.get(m.group(1), m.group(1))))
     return sorted(set(out), key=lambda s: (s[1], s[3]))
 
 
