@@ -2689,8 +2689,9 @@ end
 # depends on no JSON reader: the caller parses it), "bool" a BitVector, "uint8" the bytes; any other form as given.
 function _text_value(x, form)
     x === nothing && return nothing
-    bytes = x isa Vector{UInt8} ? x : x isa AbstractString ? Vector{UInt8}(codeunits(x)) :
-            x isa AbstractVector{<:AbstractString} ? Vector{UInt8}(codeunits(join(x))) : nothing
+    # (thin4-g2: only an attribute's raw bytes reach here, `_raw_attribute`; a text OUTPUT is the core's one TEXT value
+    # already: the String / joined-texts branches are deleted)
+    bytes = x isa Vector{UInt8} ? x : nothing
     bytes === nothing && return x
     if form == "utf8" || form == "json"
         n = findlast(!=(0x00), bytes)

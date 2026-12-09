@@ -662,7 +662,8 @@ print.mojolearn_tensor <- function(x, ...) {
 # jsonlite is installed (else the JSON text itself), "bool" logical, "uint8" integers; any other form as it came.
 .ml_text_value <- function(x, form) {
   if (is.null(x) || is.null(form)) return(x)
-  if (is.character(x)) x <- if (length(x) == 1L) x else paste(x, collapse = "")
+  # (thin4-g2: a text output of several values is ONE TEXT value from the core, member_result_text_join /
+  # FUNCTION_TEXT_STRING; the join of a character vector here is deleted)
   if (form %in% c("utf8", "json")) {
     text <- if (is.raw(x)) { s <- rawToChar(x[x != as.raw(0L) | seq_along(x) < length(x)]); Encoding(s) <- "UTF-8"; s }
             else x

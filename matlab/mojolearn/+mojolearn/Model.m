@@ -1355,9 +1355,8 @@ classdef Model < handle
             if isempty(form)
                 return;
             end
-            if iscell(v)
-                v = strjoin(v, '');
-            end
+            % (thin4-g2: a text output of several values is ONE rank-0 TEXT from the core, a char row; the strjoin of a
+            % cell of texts here is deleted)
             if isa(v, 'uint8') && any(strcmp(form, {'utf8', 'json'}))
                 n = find(v ~= 0, 1, 'last');
                 v = native2unicode(v(1:max([n, 0])), 'UTF-8');
