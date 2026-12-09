@@ -321,7 +321,11 @@ static void verify_refusals(void) {
     REFUSED(mojolearn_verify_name(count, name, (int64_t)sizeof name, &length, &kind), "a verify lane past the end");
     REFUSED(mojolearn_verify_name(-1, name, (int64_t)sizeof name, &length, &kind), "a negative verify lane");
     REFUSED(mojolearn_verify_run(count, 0, &result), "a verify run of a lane past the end");
-    REFUSED(mojolearn_verify_run(MOJOLEARN_VERIFY_ALL, 2, &result), "a verify run with an unknown flag");
+    /* audit verify-parts (2026-12-09): 2 is the core's activity-record flag (core/verify_types.mojo VERIFY_FLAG_ACTIVITY), a
+       KNOWN flag, so it was accepted; the unknown flag is the first bit above VERIFY_FLAGS_KNOWN (3): 4, and a negative word */
+    REFUSED(mojolearn_verify_run(MOJOLEARN_VERIFY_ALL, 4, &result), "a verify run with an unknown flag");
+    CHECK(strstr(last_error(), "the known bits are 3") != NULL, "unknown flag words: %s", last_error());
+    REFUSED(mojolearn_verify_run(MOJOLEARN_VERIFY_ALL, -1, &result), "a verify run with a negative flag word");
     REFUSED(mojolearn_verify_run(MOJOLEARN_VERIFY_ALL, 0, NULL), "a verify run with a NULL result");
     REFUSED(mojolearn_verify_coverage(NULL), "a coverage listing with a NULL result");
     /* the length protocol: buf NULL asks the length */
