@@ -30,8 +30,17 @@ THE RULE (one for every estimator; no per-class tables). Hashed with core/fitted
                         that pack nothing (verbose, n_jobs, copy, device, a META's nested estimators) are not hashed.
                         A fit-only setting that packs a word (max_iter, tol) is hashed: two fits that differ only in
                         max_iter have two digests even when both stopped at the same iteration (the setting is part
-                        of the model, as get_params is).
-  training_digest_   under the class name followed by "#training" (a class name has no "#", so the two digests of one
+                        of the model, as get_params is). rt4r2-rest (2026-12-08): also `~settings.grid` (a grid given
+                        through mojolearn_estimator_grid) and `~settings.values` (the named "ignored" values of the
+                        classes that read them by name: `_values_hashed`);
+                     3. the states it answers from by handle (`_held_states`: an explainer's model copy, a conformal
+                        class's copy, the PARALLEL holders' held estimator) as `~held.<param>[j]`; a META's nested
+                        members (`_meta_nested`, the batched Bagging forest's arrays) and its outputs' labels; an
+                        IterativeImputer's supplied steps (`~step[s]`); a conformal class's held models (`~held[i]`).
+                     An attribute a QUERY sets (`_query_names`: a forecaster's cache of its last predict, MoEBlock's
+                     last forward / backward) is hashed by neither digest: the same fit has one digest before and
+                     after a query.
+  training_digest_  under the class name followed by "#training" (a class name has no "#", so the two digests of one
                      model never coincide): the fitted attributes of the schema whose names are training records
                      (`_training_names`) the state has, in name order. A state with none hashes no member.
 
@@ -94,6 +103,14 @@ from core.member_host_door import member_host_new_named
 from core.member_schema_types import (
     SchemaValue, SCHEMA_ESTIMATOR, SCHEMA_PACK_WORD_BITS, SCHEMA_VALUE_ESTIMATOR_LIST,
 )
+# rt4r2-rest (2026-12-08): held states, the supplied imputation steps, the batched Bagging forest, the grid and the
+# named "ignored" values (`_held_states`, `_iterimp_steps`, `_meta_nested`, `_settings`)
+from core.member_abi import MEMBER_BLOCK_SCALARS
+from core.member_families import MEMBER_FAMILY_PARALLEL
+from core.member_state_table import member_state_find_held
+from core.member_schema_types import SCHEMA_IGNORED, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_CALLABLE
+from core.member_lent import lent_len, lent_f64_ptr
+from core.meta_iterimp_owner import meta_iterimp_steps
 from core.seam_language import seam_byte_lm_member_digest  # lane split-build round 2 (training/byte_lm_member.mojo)
 from core.native_archive_write import NativeArchiveMember, archive_owned, archive_uint
 from core.member_schema_state import MemberSchemaRecord
@@ -155,14 +172,32 @@ def _run_names() -> String:
         + "|n_candidates_|device|devices|resident_|bound_port|has_device_fold|root|path|source|vocabulary_source|")
 
 
+def _query_names() -> String:
+    """rt4r2-rest (2026-12-08): QUERY-TIME records, "<class>.<attribute>" between two "|": an attribute that a predict /
+    forward / backward SETS (a cache of the last query, or what the query answered), so the digest of the same fit
+    changed after a query ran (the clamped_ defect class). Neither digest hashes them: the fitted state they derive
+    from is hashed (the series y_ and the settings of the theta / ETS forecasters, whose fit runs at the first predict
+    from those alone; Prophet's fitted params_; MoEBlock's weights). By class where the name is fitted elsewhere
+    (STL.trend_, GBDT model_, GP / Cholesky info_), by name where no other schema has it. Built once per digest read
+    (`_name_order`)."""
+    return (String("|AutoTheta.info_|AutoTheta.model_|Theta.info_|Theta.model_|OptimizedTheta.info_")
+        + "|OptimizedTheta.model_|DynamicTheta.info_|DynamicTheta.model_|DynamicOptimizedTheta.info_"
+        + "|DynamicOptimizedTheta.model_|ETS.info_|DampedETS.info_|ProphetForecaster.trend_"
+        # by name (one schema each): ETS / DampedETS's seasonal states of the last predict's fit, MoEBlock's last
+        # forward (router logits, chosen experts, their weights) and last backward (three gradients)
+        + "|seasonal_states_|router_logits_|selected_experts_|routing_weights_|router_grad_|gate_up_proj_grad_"
+        + "|down_proj_grad_|")
+
+
 def _refused(est: String, why: String) -> Error:
     return Error("AttributeError: " + est + String(MEMBER_DIGEST_REFUSED) + ": " + why)
 
 
-def _class_of(name: String, training: String, run: String) -> Int:
-    """_ANSWER, _TRAINING or _RUN for the attribute named `name` (one search of each short name text)."""
+def _class_of(name: String, est: String, training: String, run: String, query: String) -> Int:
+    """_ANSWER, _TRAINING or _RUN for the attribute named `name` of class `est` (one search of each short name text;
+    a query-time record, `_query_names`, is hashed by neither digest, as a run record)."""
     var bounded = "|" + name + "|"
-    if run.find(bounded) >= 0:
+    if run.find(bounded) >= 0 or query.find(bounded) >= 0 or query.find("|" + est + "." + name + "|") >= 0:
         return _RUN
     if training.find(bounded) >= 0:
         return _TRAINING
@@ -343,6 +378,99 @@ def _settings(e: SchemaEstimator, record: MemberSchemaRecord, mut members: List[
             archive_uint(parts, UInt64(record.aux_parts[k]), 8)
         members.append(archive_owned(String("~settings.aux_parts"), String("<i8"),
                                      List[Int](length=1, fill=len(record.aux_parts)), 8, parts^))
+    if len(record.grid_dicts) > 0 or len(record.grid_keys) > 0:
+        # rt4r2-rest (2026-12-08): a grid given through mojolearn_estimator_grid (ParameterGrid's / ParameterSampler's
+        # candidates, a search's grid) packs no word: before, two grids had one digest. Its dicts, keys, value counts
+        # and values, in the record's order
+        var grid = List[UInt8]()
+        archive_uint(grid, UInt64(len(record.grid_dicts)), 8)
+        for k in range(len(record.grid_dicts)):  # small-loop(the grid's dicts, once per digest)
+            archive_uint(grid, UInt64(record.grid_dicts[k]), 8)
+        archive_uint(grid, UInt64(len(record.grid_keys)), 8)
+        for k in range(len(record.grid_keys)):  # small-loop(the grid's keys)
+            _text_into(grid, record.grid_keys[k])
+        archive_uint(grid, UInt64(len(record.grid_counts)), 8)
+        for k in range(len(record.grid_counts)):  # small-loop(the keys' value counts)
+            archive_uint(grid, UInt64(record.grid_counts[k]), 8)
+        archive_uint(grid, UInt64(len(record.grid_values)), 8)
+        for k in range(len(record.grid_values)):  # small-loop(the grid's candidate values)
+            _value_bytes(record.grid_values[k], grid)
+        var n = len(grid)
+        members.append(archive_owned(String("~settings.grid"), String("|u1"), List[Int](length=1, fill=n), 1, grid^))
+    if _values_hashed(e.name):
+        # rt4r2-rest: the named values of the "ignored" params (they pack no word) of a class whose answers read them
+        # by name (`_values_hashed`), less the ones that never decide an answer (`_skip_value`), in the schema's order
+        var named = List[UInt8]()
+        var count = 0
+        for i in range(len(e.params)):  # small-loop(the estimator's params, once per digest)
+            ref p = e.params[i]
+            if p.reads != SCHEMA_IGNORED or _skip_value(p.name):
+                continue
+            for k in range(len(record.keys)):  # small-loop(the state's named values)
+                if record.keys[k] == p.name:
+                    _text_into(named, p.name)
+                    _value_bytes(record.values[k], named)
+                    count += 1
+                    break
+        if count > 0:
+            var n = len(named)
+            members.append(archive_owned(String("~settings.values"), String("|u1"), List[Int](length=1, fill=n), 1,
+                                         named^))
+
+
+def _values_hashed(est: String) -> Bool:
+    """rt4r2-rest (2026-12-08): the classes whose "ignored" params decide answers though they pack no word: the stats
+    tests' resampling methods (n_resamples and the seed, read by name: core/split_member.mojo
+    `split_resample_of_state`) and make_scorer (greater_is_better, response_method and score_func's keyword
+    arguments, read by name by the scorer). Before, two of them differing only there shared a digest. One search."""
+    return String("|PermutationMethod|MonteCarloMethod|make_scorer|").find("|" + est + "|") >= 0
+
+
+def _skip_value(name: String) -> Bool:
+    """An "ignored" param that never decides an answer (`_values_hashed`'s classes): accepted for compatibility (batch)
+    or the library's mode (numeric_mode: a fast state has no digest)."""
+    return name == "batch" or name == "numeric_mode" or name == "verbose" or name == "n_jobs"
+
+
+def _text_into(mut dst: List[UInt8], text: String):
+    """A text as its byte count (int64) then its UTF-8 bytes."""
+    var raw = text.as_bytes()
+    archive_uint(dst, UInt64(len(raw)), 8)
+    for b in range(len(raw)):  # small-loop(one text's bytes)
+        dst.append(raw[b])
+
+
+def _value_bytes(v: SchemaValue, mut dst: List[UInt8]):
+    """rt4r2-rest (2026-12-08): one named value in a fixed byte form for the settings members (`_settings`): its kind,
+    then for an estimator, a list of estimators or a callable only its count and names (a handle or a repr is a new
+    word per construction and per process), else its number and integer words, text, columns, elements (lent or
+    owned), exact words, keys and texts. Once per value per digest."""
+    archive_uint(dst, UInt64(v.kind), 8)
+    if v.kind == SCHEMA_VALUE_ESTIMATOR or v.kind == SCHEMA_VALUE_ESTIMATOR_LIST or v.kind == SCHEMA_VALUE_CALLABLE:
+        archive_uint(dst, UInt64(len(v.handles)), 8)
+        archive_uint(dst, UInt64(len(v.keys)), 8)
+        for k in range(len(v.keys)):  # small-loop(a list's names)
+            _text_into(dst, v.keys[k])
+        return
+    archive_uint(dst, bitcast[DType.uint64](v.number), 8)
+    archive_uint(dst, bitcast[DType.uint64](v.integer), 8)
+    _text_into(dst, v.text)
+    archive_uint(dst, UInt64(v.cols), 8)
+    var n = lent_len(v)
+    archive_uint(dst, UInt64(n), 8)
+    if n > 0:
+        var at = lent_f64_ptr(v)
+        for k in range(n):  # small-loop(one value's elements, once per digest)
+            archive_uint(dst, bitcast[DType.uint64](at[k]), 8)
+    archive_uint(dst, UInt64(len(v.exact)), 8)
+    for k in range(len(v.exact)):  # small-loop(one value's exact words)
+        archive_uint(dst, bitcast[DType.uint64](v.exact[k]), 8)
+    archive_uint(dst, UInt64(len(v.keys)), 8)
+    for k in range(len(v.keys)):  # small-loop(a dict's keys)
+        _text_into(dst, v.keys[k])
+    archive_uint(dst, UInt64(len(v.texts)), 8)
+    for k in range(len(v.texts)):  # small-loop(a texts value's items)
+        _text_into(dst, v.texts[k])
 
 
 def _name_order(e: SchemaEstimator, wanted: Int) -> List[Int]:
@@ -351,6 +479,7 @@ def _name_order(e: SchemaEstimator, wanted: Int) -> List[Int]:
     var order = List[Int]()
     var training = _training_names()
     var run = _run_names()
+    var query = _query_names()
     for i in range(len(e.attributes)):  # small-loop(the estimator's attributes, once per digest)
         ref a = e.attributes[i]
         # a None attribute (Python's None, audit-p3-n-rand N-1) hashes nothing (lane W2-CORE). A STATE attribute (a
@@ -360,7 +489,7 @@ def _name_order(e: SchemaEstimator, wanted: Int) -> List[Int]:
         # one-vs-rest binary model could not move the digest); training_digest_ never hashes one
         if (a.source == SCHEMA_ATTR_PENDING or a.source == SCHEMA_ATTR_NONE
                 or (a.source == SCHEMA_ATTR_STATE and wanted != _ANSWER)
-                or _class_of(a.name, training, run) != wanted):
+                or _class_of(a.name, e.name, training, run, query) != wanted):
             continue
         var at = len(order)
         order.append(i)
@@ -501,10 +630,15 @@ def member_digest_hex(plan: MemberPlan, record: MemberSchemaRecord, state: Int) 
     var members = List[NativeArchiveMember]()
     _attributes(plan, record, state, e, _ANSWER, members)
     _settings(e, record, members)
-    if plan.family == MEMBER_FAMILY_ENSEMBLE and not (len(plan.params) > 0 and Int(plan.params[0]) == META_ITERIMP):
+    _held_states(plan, e, record, members)  # rt4r2-rest: the states a member answers from by handle
+    var iterimp = len(plan.params) > 0 and Int(plan.params[0]) == META_ITERIMP
+    if plan.family == MEMBER_FAMILY_ENSEMBLE and not iterimp:
         # rt4r2-walk: one compare for every other family; IterativeImputer keeps its steps in its own owner
         # (core/meta_iterimp_owner.mojo, as core/meta_admit_result.mojo `meta_nested_result` routes it)
         _meta_nested(record, state, members)
+        _meta_labels(record, members)  # rt4r2-rest: every output's labels (MultiOutputClassifier)
+    elif plan.family == MEMBER_FAMILY_ENSEMBLE:
+        _iterimp_steps(record, state, members)  # rt4r2-rest: a supplied estimator's fitted steps
     elif plan.family == MEMBER_FAMILY_CONFORMAL:
         _conformal_held(plan, state, members)  # rt4r2-walk: the held fitted models
     # the views read the state's own words, which no call changes before the hash (one call, the caller's state)
@@ -524,6 +658,19 @@ def _meta_nested(record: MemberSchemaRecord, state: Int, mut members: List[Nativ
     recursive (`_nested_digest` hashes no nested member of its own)."""
     var view = meta_state_view(state)
     if view.batched:
+        # rt4r2-rest (2026-12-08): THE BATCHED Bagging route's one forest child (core/ensemble_member.mojo: states[0],
+        # a FOREST member) hashed by its model arrays, the forest member's FAMILY .. FAMILY + 4 (offsets, colid,
+        # quesval, left_child, leaves: core/forest_member_run.mojo `_export`, the blocks its predict walks) and its
+        # scalars, copied (`_block_member`). Before, a batched Bagging's digest hashed no tree
+        for u in range(len(view.states)):  # small-loop(the batched route's one forest)
+            if view.states[u] == 0:
+                continue
+            var stem = String("~nested[") + String(u) + "]"
+            members.append(_block_member(stem + ".scalars", view.plans[u], view.states[u], MEMBER_BLOCK_SCALARS))
+            for k in range(5):  # small-loop(the forest's five model arrays)
+                members.append(_block_member(stem + ".forest[" + String(k) + "]", view.plans[u], view.states[u],
+                                             MEMBER_BLOCK_FAMILY + k))
+        _ = len(view.states)  # the nested plans and states read above
         return
     var by_entry = (view.kind == META_VOTE_CLASSIFIER or view.kind == META_VOTE_REGRESSOR
                     or view.kind == META_STACK_CLASSIFIER or view.kind == META_STACK_REGRESSOR)
@@ -592,6 +739,116 @@ def _conformal_held(plan: MemberPlan, state: Int, mut members: List[NativeArchiv
             var hex = _child_hex(entry[].plan, entry[].record, entry[].state, ce)
             members.append(_hex_member(String("~held[") + String(at) + "]", hex))
             at += 1
+
+
+def _held_hex(handle: Int) raises -> String:
+    """rt4r2-rest (2026-12-08): the digest of a state another state answers from by its C handle (`_held_states`): a
+    fitted one by the attribute and settings rule (`_child_hex`), an unfitted one by its settings alone; empty for a
+    state not made by name or a META (not walked, as `_meta_nested`). Not recursive. Once per held state per digest."""
+    var entry = member_state_find_held(handle)
+    if not entry[].record.named():
+        return String("")
+    ref ce = schema_estimator_ref(entry[].record.index)[]
+    if ce.family == MEMBER_FAMILY_ENSEMBLE:
+        return String("")
+    if entry[].record.fitted:
+        return _child_hex(entry[].plan, entry[].record, entry[].state, ce)
+    var settings = List[NativeArchiveMember]()
+    _settings(ce, entry[].record, settings)
+    var hex = fitted_digest_hex(ce.name, settings)
+    return hex^
+
+
+def _held_states(plan: MemberPlan, e: SchemaEstimator, record: MemberSchemaRecord,
+                 mut members: List[NativeArchiveMember]) raises:
+    """rt4r2-rest (2026-12-08): the states a member answers from by handle, each hashed by its own digest
+    (`_held_hex`) as `~held.<param>[j]` (their handle words are hashed as 0 by `_settings`):
+    1. an estimator param packed SCHEMA_PACK_WORD_BITS: the member's NEW word holds the handle it runs (an explainer's
+       own fitted copy of its model, core/member_host_params.mojo `_nested_clones`; a conformal class's copy; three
+       for ConformalizedQuantileRegressor), read from `record.words` (the NEW words: the clone's, never the caller's
+       handle the record's value names). Before, an explainer's digest hashed no word of the model it explains.
+    2. the PARALLEL holders that query a HELD estimator live (ParallelQueries, kind 2; ReferenceShardedNeighbors, kind
+       3: core/parallel_member.mojo module note): the `estimator` value's handle, the state their answers read.
+       ParallelForestPredictor (1) hashes its own copy's trees and DistributedIVFIndex (4) its shards' SHA-256
+       (attributes). Before, their digests hashed no fitted row of the estimator.
+    One pass over the params (tens); one digest per held state; never on a fit or a call."""
+    var by_value = plan.family == MEMBER_FAMILY_PARALLEL and (e.kind == 2 or e.kind == 3)
+    for i in range(len(e.params)):  # small-loop(the estimator's params, once per digest)
+        ref p = e.params[i]
+        if p.reads != SCHEMA_ESTIMATOR:
+            continue
+        var handles = List[Int]()
+        if p.pack == SCHEMA_PACK_WORD_BITS and p.index >= 0:
+            var span = 1
+            for k in range(len(record.keys)):  # small-loop(the state's named values)
+                if record.keys[k] == p.name and record.values[k].kind == SCHEMA_VALUE_ESTIMATOR_LIST:
+                    span = 3  # ConformalizedQuantileRegressor's [lower, upper, median]
+            for j in range(span):  # small-loop(at most three words)
+                if p.index + j < len(record.words):
+                    handles.append(Int(bitcast[DType.int64](record.words[p.index + j])))
+        elif by_value:
+            for k in range(len(record.keys)):  # small-loop(the state's named values)
+                if record.keys[k] == p.name and record.values[k].kind == SCHEMA_VALUE_ESTIMATOR:
+                    for j in range(len(record.values[k].handles)):  # small-loop(one value's handle)
+                        handles.append(Int(record.values[k].handles[j]))
+        for j in range(len(handles)):  # driver-loop: over one param's held states (one, or three)
+            if handles[j] <= 0:
+                continue
+            var hex = _held_hex(handles[j])
+            if hex.byte_length() == 0:
+                continue
+            members.append(_hex_member(String("~held.") + p.name + "[" + String(j) + "]", hex))
+
+
+def _meta_labels(record: MemberSchemaRecord, mut members: List[NativeArchiveMember]):
+    """rt4r2-rest (2026-12-08): a META fitted on more than one output's labels (MultiOutputClassifier: one
+    MemberLabels per output, which `_meta_nested`'s units do not carry: they are made by name with no labels) hashes
+    each output's labels as `~labels[i]`: its dtype word, its words and its text bytes, what predict decodes the
+    units' codes into. Before, the outputs' labels past the first were unhashed. Once per digest."""
+    if len(record.labels) < 2:
+        return
+    for i in range(len(record.labels)):  # small-loop(the META's outputs)
+        ref labels = record.labels[i]
+        var bytes = List[UInt8]()
+        archive_uint(bytes, UInt64(labels.dtype), 8)
+        archive_uint(bytes, UInt64(len(labels.words)), 8)
+        for k in range(len(labels.words)):  # small-loop(one output's label words)
+            archive_uint(bytes, labels.words[k], 8)
+        archive_uint(bytes, UInt64(len(labels.text)), 8)
+        for k in range(len(labels.text)):  # small-loop(one output's label text bytes)
+            bytes.append(labels.text[k])
+        var n = len(bytes)
+        members.append(archive_owned(String("~labels[") + String(i) + "]", String("|u1"), List[Int](length=1, fill=n),
+                                     1, bytes^))
+
+
+def _iterimp_steps(record: MemberSchemaRecord, state: Int, mut members: List[NativeArchiveMember]) raises:
+    """rt4r2-rest (2026-12-08): an IterativeImputer fitted with a SUPPLIED estimator: each fitted step's state (owned by
+    the imputer, core/meta_iterimp_owner.mojo `meta_iterimp_steps`) hashed by the attribute and settings rule on the
+    supplied estimator's record made by name from the values the imputer keeps (`_nested_digest`, as `_meta_nested`),
+    a classifier step's plan with its class count (`_held_steps`), as `~step[s]`. The built-in ridge's steps are the
+    `_steps` attribute. Before, the supplied steps were a RESULT attribute and hashed nothing. Not recursive."""
+    var steps = meta_iterimp_steps(state)
+    if not steps.member:
+        return
+    var index = steps.index
+    var keys = List[String]()
+    var values = List[SchemaValue]()
+    if len(record.nested_index) > 0 and record.nested_index[0] >= 0:
+        index = record.nested_index[0]
+        keys = record.nested_keys[0].copy()
+        values = record.nested_values[0].copy()
+    if index < 0:
+        return
+    for s in range(len(steps.states)):  # driver-loop: over the fitted imputation steps (one digest each)
+        if steps.states[s] == 0:
+            continue
+        var plan = steps.plan.copy()
+        plan.classes = len(steps.classes[s]) if s < len(steps.classes) else 0
+        var hex = _nested_digest(index, keys, values, plan, steps.states[s])
+        if hex.byte_length() == 0:
+            continue
+        members.append(_hex_member(String("~step[") + String(s) + "]", hex))
 
 
 def _nested_digest(index: Int, keys: List[String], values: List[SchemaValue], plan: MemberPlan,
