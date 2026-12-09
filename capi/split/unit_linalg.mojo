@@ -61,9 +61,13 @@ def _entry(which: Int) raises -> Int:
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         if which == LINALG_ENTRY_XD_TABLE:
             return _address_of(x_decomp_host_v1)
-        elif which == LINALG_ENTRY_XD_STORE:
-            return _address_of(x_decomp_store_v1)
-        elif which == LINALG_ENTRY_TSVD_DECOMP:
+        # LINALG_ENTRY_XD_STORE is not answered on the CPU column (audit untangle-classical H, 2026-12-09): the
+        # store is the x_decomp DEVICE pool as a scope transport (x_decomp/member_store.mojo enqueues
+        # `_store_take_kernel`); the single library names it only on a GPU column
+        # (decomposition/member_route_rows_fam2e.mojo `pls_route_row`, under `comptime if not
+        # MEMBER_ROUTE_COLUMN_HOST`). Referencing it here made the host build of this unit compile a device kernel
+        # with no accelerator target ("target 'unknown' is not supported by this build").
+        if which == LINALG_ENTRY_TSVD_DECOMP:
             return _address_of(tsvd_decomp_native_v1[HostExec, NoRDev, False])
         elif which == LINALG_ENTRY_IPCA:
             return _address_of(ipca_native_v1[HostExec, NoRDev, False, NoIpcaDev])

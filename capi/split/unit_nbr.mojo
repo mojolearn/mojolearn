@@ -10,6 +10,7 @@ call, as the single library's seam modules (neighbors/seam_*.mojo, x_ann/seam_*.
 Every seam is called once per route, plan, whole search or whole graph build: never per row, element or iteration.
 Exports `mjunit_nbr_v1` only."""
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_SEAM, split_int, split_unit_hello, split_put_result, split_unit_fail, split_not_here,
 )
@@ -60,31 +61,41 @@ def _code_of(entry: NativeDescriptorCall) -> Int:
 
 
 def _entry_code(table: Int) raises -> Int:
+    # THE COLUMN GUARD (audit untangle-classical H, 2026-12-09): the device tables, the device publisher, the device
+    # k-NN searches and the IVF graph enqueue are referenced only in a GPU build (`comptime if not
+    # MEMBER_ROUTE_COLUMN_HOST`), as the single library's callers reference them only there
+    # (cluster/member_route_rows_fam2d.mojo `_device_slots`, x_neighbors/member_route_rows_p3nbr.mojo
+    # `p3nbr_device_slots`, the device estimators). Unguarded, the host build of this unit elaborated their device
+    # kernels with no accelerator target ("target 'unknown' is not supported by this build", as unit_linalg did).
     if table == NBR_TABLE_XN_HOST:
         return _code_of(xn_native_host_v1)
-    if table == NBR_TABLE_XN_DEVICE:
-        return _code_of(xn_native_device_v1)
     if table == NBR_TABLE_ANN_HOST:
         return _code_of(ann_ops_host_v1)
-    if table == NBR_TABLE_ANN_DEVICE:
-        return _code_of(ann_ops_device_v1)
     if table == NBR_TABLE_NB_HOST:
         return _code_of(neighbors_ops_host_v1)
-    if table == NBR_TABLE_NB_DEVICE:
-        return _code_of(neighbors_ops_device_v1)
     if table == NBR_TABLE_IVF_HOST:
         return _code_of(ivf_ops_host_v1)
-    if table == NBR_TABLE_IVF_DEVICE:
-        return _code_of(ivf_ops_device_v1)
-    raise split_not_here("nbr", "entry table " + String(table))
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if table == NBR_TABLE_XN_DEVICE:
+            return _code_of(xn_native_device_v1)
+        if table == NBR_TABLE_ANN_DEVICE:
+            return _code_of(ann_ops_device_v1)
+        if table == NBR_TABLE_NB_DEVICE:
+            return _code_of(neighbors_ops_device_v1)
+        if table == NBR_TABLE_IVF_DEVICE:
+            return _code_of(ivf_ops_device_v1)
+    raise split_not_here("nbr", "entry table " + String(table) + " on this library's column")
 
 
 def _publisher(device: Int) raises -> Int:
     if device == 0:
         var api = NEIGHBORS_OPS_HOST_API.get_or_create_ptr()
         return Int(api[].entries.unsafe_ptr())
-    var api = NEIGHBORS_OPS_DEVICE_API.get_or_create_ptr()
-    return Int(api[].entries.unsafe_ptr())
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise split_not_here("nbr", "the device neighbors publisher on the CPU column")
+    else:
+        var api = NEIGHBORS_OPS_DEVICE_API.get_or_create_ptr()
+        return Int(api[].entries.unsafe_ptr())
 
 
 def _knn_seam(seam: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
@@ -162,13 +173,19 @@ def _knn_seam(seam: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises
 def _graph_seam(seam: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
     """The whole IVF k-NN graph builds (x_ann/seam_graph.mojo; the layout is its split form's note)."""
     if seam == SEAM_NBR_IVF_GRAPH_ENQUEUE:
-        var ctx = _Ctx(unsafe_from_address=split_int(aa, na, 0))
-        var dx = _F32Buf(unsafe_from_address=split_int(aa, na, 1))
-        var dnd = _F32Buf(unsafe_from_address=split_int(aa, na, 2))
-        var dni = MutPointer[DeviceBuffer[DType.int32], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 3))
-        var built = ivf_graph_enqueue(ctx[], dx[], split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3),
-                                      split_int(pp, np, 4), split_int(pp, np, 5), split_int(pp, np, 6), dnd[], dni[])
-        split_put_result(result, 1 if built else 0)
+        # a GPU build only (THE COLUMN GUARD, `_entry_code`): the enqueue elaborates device kernels
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            raise split_not_here("nbr", "the device IVF graph build on the CPU column")
+        else:
+            var ctx = _Ctx(unsafe_from_address=split_int(aa, na, 0))
+            var dx = _F32Buf(unsafe_from_address=split_int(aa, na, 1))
+            var dnd = _F32Buf(unsafe_from_address=split_int(aa, na, 2))
+            var dni = MutPointer[DeviceBuffer[DType.int32], MutUntrackedOrigin](
+                unsafe_from_address=split_int(aa, na, 3))
+            var built = ivf_graph_enqueue(ctx[], dx[], split_int(pp, np, 1), split_int(pp, np, 2),
+                                          split_int(pp, np, 3), split_int(pp, np, 4), split_int(pp, np, 5),
+                                          split_int(pp, np, 6), dnd[], dni[])
+            split_put_result(result, 1 if built else 0)
     elif seam == SEAM_NBR_IVF_GRAPH_HOST:
         var built = ivf_graph_host(
             MutPointer[Float32, MutAnyOrigin](unsafe_from_address=split_int(pp, np, 1)), split_int(pp, np, 2),
@@ -187,7 +204,11 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
     elif seam == SEAM_NBR_OPS_PUBLISHER:
         split_put_result(result, _publisher(split_int(pp, np, 1)))
     elif seam >= SEAM_NBR_KNN_SEARCH and seam <= SEAM_NBR_TRUST_EMBEDDED_KNN:
-        _knn_seam(seam, aa, na, pp, np, result)
+        # the device k-NN searches: a GPU build only (THE COLUMN GUARD, `_entry_code`)
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            raise split_not_here("nbr", "the device k-NN search seam " + String(seam) + " on the CPU column")
+        else:
+            _knn_seam(seam, aa, na, pp, np, result)
     elif seam == SEAM_NBR_IVF_GRAPH_ENQUEUE or seam == SEAM_NBR_IVF_GRAPH_HOST:
         _graph_seam(seam, aa, na, pp, np, result)
     else:
