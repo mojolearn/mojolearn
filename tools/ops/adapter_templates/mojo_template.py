@@ -2219,12 +2219,10 @@ def split_cases_text(conformance, estimators):
         if m is None:
             out.append("    # LEFT: %s.%s: no Mojo per-output form" % (c["estimator"], c["method"]))
             continue
-        if c.get("nested") is not None:
-            # lane fault-arms (2026-12-09): a META's case is made from a nested base handle (split_cases "nested");
-            # the generated Mojo constructors take no estimator value yet (an estimator param is not among a struct's
-            # __init__ arguments), so the case is LEFT here, named, until the Mojo adapter carries estimator values
-            out.append("    # LEFT: %s.%s: made from a nested %s; the Mojo constructors take no estimator value" % (
-                c["estimator"], c["method"], c["nested"]["estimator"]))
+        nested = c.get("nested")
+        if nested is not None and by_name.get(nested["estimator"]) is None:
+            out.append("    # LEFT: %s.%s: its nested base %s has no Mojo struct" % (
+                c["estimator"], c["method"], nested["estimator"]))
             continue
         rows, cols, t = int(c["rows"]), int(c["cols"]), int(c["outputs"])
         what = json.dumps("%s.%s" % (c["estimator"], c["method"]))
@@ -2233,8 +2231,23 @@ def split_cases_text(conformance, estimators):
                 "        var x: List[Float32] = [%s]" % ", ".join(repr(float(v)) for v in c["x"]),
                 "        var y: List[Float64] = [%s]" % ", ".join(repr(float(v)) for v in c["y"]),
                 "        var first: List[Float64] = [%s]" % ", ".join(repr(float(v)) for v in first),
-                "        var counts: List[Int] = [%s]" % ", ".join(str(int(k)) for k in c["counts"]),
-                "        var m = %s()" % mojo_name(e["name"], "estimator"),
+                "        var counts: List[Int] = [%s]" % ", ".join(str(int(k)) for k in c["counts"])]
+        if nested is not None:
+            # lane fault-arms (2026-12-09): a META's case made from a nested base handle (split_cases "nested"): the
+            # base struct made with its defaults, handed as an ESTIMATOR value (Member.estimator_value: its state-table
+            # entry minted once, as the C library resolves a caller's handle) under the nested param, the META made by
+            # name through the generated `wrapped=` constructor; the base is named again after the last call so it
+            # lives as long as the META that names it
+            out += ["        var base = %s()" % mojo_name(nested["estimator"], "estimator"),
+                    "        var nested_keys = List[String]()",
+                    "        nested_keys.append(String(%s))" % json.dumps(nested["param"]),
+                    "        var nested_values = List[SchemaValue]()",
+                    "        nested_values.append(base.member.estimator_value())",
+                    "        var m = %s(wrapped=Member(String(%s), nested_keys^, nested_values^))" % (
+                        mojo_name(e["name"], "estimator"), json.dumps(e["name"]))]
+        else:
+            out += ["        var m = %s()" % mojo_name(e["name"], "estimator")]
+        out += [
                 "        m.member.fit(f32_matrix(x, %d, %d, \"X\"), MemberMatrix(Int(y.unsafe_ptr()), %d, %d, MEMBER_F64),"
                 % (rows, cols, rows, t),
                 "                     MemberMatrix(), MEMBER_CLASSES_GIVEN)",
@@ -2254,13 +2267,18 @@ def split_cases_text(conformance, estimators):
                 "        for j in range(len(parts)):  # small-loop(the fit's outputs)",
                 "            if len(parts[j]) != %d * counts[j]:" % rows,
                 "                raise Error(String(%s) + \": part \" + String(j) + \" holds \" + String(len(parts[j]))"
-                " + \" values\")" % what,
-                "        var one = %s()" % mojo_name(e["name"], "estimator"),
-                "        one.fit(x, first, %d, %d)" % (rows, cols),
-                "        var whole = one.%s_outputs(x, %d, %d)" % (method_ident(m), rows, cols),
-                "        if len(whole) != 1 or len(whole[0]) != %d * counts[0]:" % rows,
-                "            raise Error(String(%s) + \": one output gives \" + String(len(whole)) + \" parts\")" % what,
-                "        replayed += 1"]
+                " + \" values\")" % what]
+        if c.get("whole", True):
+            # (split_cases "whole" false: a META fits only a rows x outputs label matrix, so no one-output fit)
+            out += ["        var one = %s()" % mojo_name(e["name"], "estimator"),
+                    "        one.fit(x, first, %d, %d)" % (rows, cols),
+                    "        var whole = one.%s_outputs(x, %d, %d)" % (method_ident(m), rows, cols),
+                    "        if len(whole) != 1 or len(whole[0]) != %d * counts[0]:" % rows,
+                    "            raise Error(String(%s) + \": one output gives \" + String(len(whole)) + \" parts\")"
+                    % what]
+        if nested is not None:
+            out += ["        _ = base.member.state  # the nested base lives as long as the META that names it"]
+        out += ["        replayed += 1"]
     out += ["    return replayed"]
     return out
 
