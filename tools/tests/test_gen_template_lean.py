@@ -368,7 +368,9 @@ def test_constants_typed():
     assert 'def MIXED : Value := Value.list #[Value.int 1, Value.text "a", Value.none]' in text
     assert "def schemaHash : UInt64 := 7" in text and "def load : IO Unit := Runtime.expectSchema schemaHash" in text
     assert "initialize" not in text
-    assert any("keyword" in why for _, _, why in left)
+    # lane adapter-names: a keyword constant is renamed with "_" (names.ident), its doc giving the core name
+    assert "def end_ : " in text and "Its core name is `end`." in text
+    assert not any("keyword" in why for _, _, why in left)
 
 
 def test_verify_tables():
@@ -399,3 +401,74 @@ def test_render_never_raises_and_aggregates():
     cases = files["lean/Tests/ConformanceGenerated.lean"]
     assert '("alpha", Value.float (0.0 / 0.0))' in cases and 'Option.some ("alpha", Value.float (-1.0)' in cases
     assert '("Gone", "c_pending")' in cases and 'def offered : Array String := #["Toy"]' in cases
+
+
+# ---- lane adapter-names: the one name rule (adapter_templates/names.py) and the generator's name check
+
+
+def test_keyword_binder_escaped_and_definition_renamed():
+    at = method("predict", params=[{"name": "at", "value": "int", "default": 0, "doc": "Where."}])
+    text, left = offered_text(estimator([fit(), at, method("match", op="PREDICT")],
+                                        attributes=[{"name": "end", "shape": "scalar", "doc": "E."}]))
+    assert not left
+    assert "(«at» : Arg := .unset)" in text and '("at", «at»)' in text   # a binder keeps its name in guillemets
+    assert "def match_ (m : Toy)" in text and "Its core name is `Toy.match`." in text   # a definition takes "_"
+    assert "def end_ (m : Toy) : IO Value := Runtime.attr m.model \"end\" 0" in text
+    assert "Its core name is `end`." in text
+    assert ln.def_name("at", "the method") == "at_" and ln.ident("at") == "«at»"
+
+
+def test_dotted_function_offered_with_core_name_in_doc():
+    f = {"path": "SmallByteLanguageModelTrainer.parameter_registry",
+         "name": "SmallByteLanguageModelTrainer.parameter_registry", "module": "", "doc": "Registry.",
+         "signature": [{"name": "shape", "array": False}], "arrays": [],
+         "params": [{"name": "shape", "value": "int"}], "outputs": [{"name": "registry", "kind": "data"}]}
+    m = manifest([], functions=[f])
+    functions, left = ln.lean_functions(m, ln.module_namespaces(m, []), [])
+    assert not left
+    name = functions[0]["lean_name"]
+    assert name == "SmallByteLanguageModelTrainerParameterRegistry"
+    text = "\n".join(ln.function_text(functions[0], 0))
+    assert "def %s (shape : Arg := .unset)" % name in text
+    assert "Its core name is `SmallByteLanguageModelTrainer.parameter_registry`." in text
+    assert 'Runtime.function 0 "SmallByteLanguageModelTrainer.parameter_registry"' in text
+
+
+def test_dotted_attribute_and_keyword_offered():
+    text, left = offered_text(estimator([fit(), method("predict")],
+                                        attributes=[{"name": "conv1.weight_", "shape": "[d]", "doc": "W."}]))
+    assert not left
+    assert 'def conv1Weight_ (m : Toy) : IO Value := Runtime.attr m.model "conv1.weight_" 0' in text
+    assert "Its core name is `conv1.weight_`." in text
+
+
+def test_split_case_fields_legal():
+    import check_adapter_names as can
+    from adapter_templates import names
+    assert ln.CASE_FIELD["counts_attribute"] == "countsAttribute" and ln.CASE_FIELD["y_codes"] == "yCodes"
+    for struct in ln.CASE_STRUCTS:
+        for core, _ in ln.CASE_STRUCTS[struct]:
+            assert names.legal("lean", ln.CASE_FIELD[core], "case_field") is None
+    assert "  countsAttribute : String" in ln.case_fields("SplitCase")
+    bad = can.check_identifiers("lean", [("structure:SplitCase", "case_field", "attribute", "attribute")])
+    assert bad and "lean" in bad[0] and "attribute" in bad[0] and "structure:SplitCase" in bad[0]
+
+
+def test_identifiers_pass_the_name_check():
+    import check_adapter_names as can
+    at = method("predict", params=[{"name": "at", "value": "int", "default": 0, "doc": "Where."}])
+    e = estimator([fit(), at, method("match")], attributes=[{"name": "end", "shape": "scalar", "doc": "E."},
+                                                           {"name": "conv1.weight_", "shape": "[d]", "doc": "W."}],
+                  params=[{"name": "from", "value": "str", "default": "a", "doc": "F."}])
+    f = {"path": "Toy2.parameter_registry", "name": "Toy2.parameter_registry", "module": "", "doc": "R.",
+         "signature": [{"name": "open", "array": False}], "arrays": [],
+         "params": [{"name": "open", "value": "int"}], "outputs": [{"name": "r", "kind": "data"}]}
+    m = manifest([e], functions=[f], constants=[{"module": "x", "name": "end", "value": 1, "doc": "E."}])
+    rows = list(ln.identifiers(m))
+    assert can.check_identifiers("lean", rows) == []
+    emitted = {(k, c): t for _, k, c, t in rows}
+    assert emitted[("method", "match")] == "match_" and emitted[("param", "at")] == "«at»"
+    assert emitted[("field", "from")] == "«from»" and emitted[("constant", "end")] == "end_"
+    assert emitted[("function", "Toy2.parameter_registry")] == "Toy2ParameterRegistry"
+    assert emitted[("param", "open")] == "«open»"
+    assert emitted[("case_field", "counts_attribute")] == "countsAttribute"

@@ -19,13 +19,17 @@ default, a check or a storage place: a parameter left `.unset` is not sent (the 
 core's text. The estimators and functions are split into parts of ESTIMATORS_PER_FILE / FUNCTIONS_PER_FILE so that
 Lake builds them on every core at once (one module per part; they import the runtime only).
 
-THE NAME RULE (one rule; a name it cannot give is NOT OFFERED with its reason, never renamed silently):
+THE NAME RULE (one rule; a name it cannot give is NOT OFFERED with its reason; a rename is the rule's, documented):
   - an estimator keeps its Python class name (`Ridge`): a structure `Mojolearn.Ridge` holding the model, its namespace
     holding `Params`, `new` and the methods;
   - a parameter, method, attribute, function and argument takes Lean's lowerCamelCase of its Python name
     (`fit_intercept` -> `fitIntercept`, `predict_proba` -> `predictProba`, `r2_score` -> `r2Score`), leading and
     trailing underscores kept (`n_features_in_` -> `nFeaturesIn_`); X and y keep their names; a Lean keyword is
-    written in guillemets (`«from»`);
+    written in guillemets where it is a binder or a field (`«from»`) and takes "_" where it is a definition's own
+    name (`match` -> `match_`, its doc giving the core name); a dot or any other non-identifier character of a core
+    name is "_" before the case conversion (`SmallByteLanguageModelTrainer.parameter_registry` ->
+    `SmallByteLanguageModelTrainerParameterRegistry`, `conv1.weight_` -> `conv1Weight_`): lane adapter-names, the
+    one name function of every adapter (adapter_templates/names.py `ident`);
   - a module becomes a namespace in UpperCamelCase (`metrics` -> `Mojolearn.Metrics`, `models.config` ->
     `Mojolearn.Models.Config`), + "Module" where that meets an estimator or a runtime name (`runtime` ->
     `Mojolearn.RuntimeModule`);
@@ -55,6 +59,7 @@ Function out= is not an argument: a Lean array is a value, so the output is retu
 import json
 import re
 
+from adapter_templates import names as name_rule  # (the module-level name: `names` is a local in this file)
 from adapter_templates import plan
 
 LANG = "lean"
@@ -65,16 +70,10 @@ REGEN = ("-- Regenerate with python3 tools/ops/gen_member_schema.py && python3 t
 ESTIMATORS_PER_FILE = 40
 FUNCTIONS_PER_FILE = 80
 
-#: Lean 4's keywords and the command words an identifier cannot be: written «name» where a name is free (a field, a
-#: binder), refused where it is not
-LEAN_KEYWORDS = {
-    "abbrev", "at", "attribute", "axiom", "break", "by", "calc", "catch", "class", "continue", "decreasing_by", "def",
-    "deriving", "do", "else", "end", "example", "exists", "export", "extends", "finally", "for", "forall", "from",
-    "fun", "have", "if", "import", "in", "inductive", "infix", "infixl", "infixr", "instance", "let", "local", "macro",
-    "match", "meta", "mut", "mutual", "namespace", "noncomputable", "nomatch", "nofun", "notation", "obtain", "opaque",
-    "open", "partial", "postfix", "prefix", "private", "protected", "public", "repeat", "return", "section",
-    "set_option", "show", "structure", "suffices", "syntax", "termination_by", "then", "theorem", "try", "universe",
-    "unless", "unsafe", "variable", "where", "while", "with", "Type", "Sort", "Prop", "λ", "this"}
+#: Lean 4's keywords and the command words an identifier cannot be (lane adapter-names: the one table, names.RESERVED,
+#: shared with the generator check): written «name» where a name is free (a field, a binder), renamed with "_" where a
+#: definition takes it (names.ident)
+LEAN_KEYWORDS = name_rule.RESERVED["lean"]
 #: the names the runtime defines in `Mojolearn` (lean/Mojolearn/Runtime.lean) and the core Lean names the generated
 #: files use: no estimator, module namespace, top-level function or constant may take one
 RUNTIME_NAMES = {
@@ -152,9 +151,13 @@ _IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 def camel(name):
     """Lean's lowerCamelCase of a Python name: the parts between underscores joined, each after the first with its
     first letter upper-cased; leading underscores and one trailing underscore kept (`n_features_in_` ->
-    `nFeaturesIn_`). A name of no parts is refused."""
-    if not isinstance(name, str) or not _IDENT.match(name):
+    `nFeaturesIn_`). A name of no parts is refused. Lane adapter-names: the name is first names.plain's (a dot of a
+    scoped core name `Class.method` and any other non-identifier character "_", a lead before a digit), so a dotted
+    or dashed core name gets a Lean name instead of being refused (`SmallByteLanguageModelTrainer.parameter_registry`
+    -> `SmallByteLanguageModelTrainerParameterRegistry`)."""
+    if not isinstance(name, str):
         raise Refused("%r is not an identifier" % (name,))
+    name = name_rule.plain(LANG, name)
     lead = len(name) - len(name.lstrip("_"))
     core = name.strip("_")
     parts = [p for p in core.split("_") if p]
@@ -168,6 +171,8 @@ def pascal(module):
     """A module's namespace: each dotted part in UpperCamelCase (models.config -> Models.Config)."""
     out = []
     for part in module.split("."):
+        # (lane adapter-names: each part names.plain's, so a dash or a leading digit gives a namespace too)
+        part = name_rule.plain(LANG, part) if part else part
         pieces = [p for p in part.split("_") if p]
         if not pieces:
             raise Refused("module %r has an empty part" % module)
@@ -175,21 +180,46 @@ def pascal(module):
     return ".".join(out)
 
 
-def ident(name):
-    """A binder or field name: «name» when it is a Lean keyword."""
+def ident(name, kind="param"):
+    """A binder or field name (THE NAME RULE, names.ident: the one name function of every adapter): «name» when it is
+    a Lean keyword (`kind` "param" for a binder, "field" for a structure field, "case_field" for a test case's)."""
     if not _IDENT.match(name):
         raise Refused("%r is not a Lean identifier" % name)
-    return "«%s»" % name if name in LEAN_KEYWORDS else name
+    return name_rule.ident(LANG, name, kind)
+
+
+#: the kind (names.KINDS) of each definition `def_name` names
+DEF_KINDS = {"the estimator": "estimator", "the method": "method", "the attribute": "attribute",
+             "the function": "function", "the constant": "constant", "the namespace": "module",
+             "the constructor": "method"}
 
 
 def def_name(name, what):
-    """A definition's own name: refused when it is a Lean keyword (a «» definition name would be legal, but a caller
-    could not write it with dot notation)."""
+    """A definition's own name (names.ident): a Lean keyword is RENAMED with "_" (`at` -> `at_`; lane adapter-names,
+    it was refused: a «» definition name would be legal, but a caller could not write it with dot notation); the
+    generated doc of a renamed definition gives its core name (`renamed_note`)."""
     if not _IDENT.match(name):
         raise Refused("%s %r is not a Lean identifier" % (what, name))
-    if name in LEAN_KEYWORDS:
-        raise Refused("%s %s is a Lean keyword" % (what, name))
-    return name
+    return name_rule.ident(LANG, name, DEF_KINDS.get(what, "function"))
+
+
+def rule_camel(core):
+    """What the plain rule (lowerCamelCase, nothing renamed) gives a core name, or None where it gives none (a dotted
+    or otherwise non-identifier name): the name a definition has when names.ident did not rename it."""
+    if not isinstance(core, str) or not _IDENT.match(core):
+        return None
+    try:
+        return camel(core)
+    except Refused:
+        return None
+
+
+def renamed_note(core, emitted, cameled=True, shown=None):
+    """The doc sentence " Its core name is `core`." (names.renamed_doc; `shown` the name it gives instead) where the
+    definition's Lean name is not the plain rule's form of its core name (a keyword renamed, a dotted or
+    non-identifier name made one); "" otherwise."""
+    expected = rule_camel(core) if cameled else core
+    return "" if emitted == expected else " " + name_rule.renamed_doc(shown or core)
 
 
 # ---- literals
@@ -473,7 +503,9 @@ def lean_offered(plans):
             continue
         if why is None:
             try:
-                def_name(name, "the estimator")
+                if def_name(name, "the estimator") != name:
+                    # (lane adapter-names: the class name is the structure's everywhere, so it is not renamed)
+                    raise Refused("the estimator %s is a Lean keyword" % name)
                 if name in RUNTIME_NAMES:
                     raise Refused("the name %s is the runtime's" % name)
                 if name in seen:
@@ -585,7 +617,8 @@ def module_namespaces(plans, estimators):
             if ns.split(".")[0] in taken:
                 raise Refused("module %s's namespace %s is taken" % (module, ns))
             for part in ns.split("."):
-                def_name(part, "the namespace")
+                if def_name(part, "the namespace") != part:
+                    raise Refused("module %s's namespace part %s is a Lean keyword" % (module, part))
             if ns in used:
                 raise Refused("module %s's namespace %s is also module %s's" % (module, ns, used[ns]))
             found[module] = ns
@@ -639,7 +672,11 @@ def method_doc(e, m):
     pname = m["public"]
     # (lane adapter-split-key: a split method carries the SPLIT rule's words, plan.split_doc)
     split = (" " + plan.split_doc(plan.split_by_attribute(m))) if plan.split_by_attribute(m) else ""
-    return doc(METHOD_DOCS.get(pname, GENERIC_DOC % (e["name"], pname)) + method_forms_doc(m) + table_doc(e, m) + split)
+    # (lane adapter-names: a renamed method's doc gives its core name)
+    note = "" if m.get("protocol") or not m.get("lean_name") else renamed_note(
+        pname, m["lean_name"], shown="%s.%s" % (e["name"], m["name"]))
+    return doc(METHOD_DOCS.get(pname, GENERIC_DOC % (e["name"], pname)) + method_forms_doc(m) + table_doc(e, m) + split
+               + note)
 
 
 def table_doc(e, m):
@@ -1012,7 +1049,9 @@ def estimator_text(e, first_slot):
         slot += 1
     for a in attrs:
         shape = a.get("shape")
-        out.append(doc("%s (Python's `%s`%s.)" % (a.get("doc") or "", a["name"], ", shape %s" % shape if shape else "")))
+        out.append(doc("%s (Python's `%s`%s.)%s" % (
+            a.get("doc") or "", a["name"], ", shape %s" % shape if shape else "",
+            renamed_note(a["name"], a["lean_name"]))))
         read = "Runtime.attr m.model %s %d" % (lean_string(a["name"]), 1 if a.get("result") else 0)
         cf = a["container_form"]
         if cf:
@@ -1081,7 +1120,7 @@ def constructors_text(estimators, eparts):
         if c is None:
             left.append((e["name"], None, "Lean: its class %s is not offered in Lean" % cls))
             continue
-        fn = camel(ctor)
+        fn = def_name(camel(ctor), "the constructor")   # (lane adapter-names: the name lean_offered checked)
         struct = fn[:1].upper() + fn[1:] + "Params"
         taken = c.setdefault("lean_taken", set())
         if fn in taken or struct in taken:
@@ -1090,8 +1129,8 @@ def constructors_text(estimators, eparts):
         taken.update((fn, struct))
         out += ["namespace %s" % cls, ""]
         out += construction_lines(e, struct, fn, e["name"], cls, "%s.%s" % (cls, ctor),
-                                  fn_doc="%s (Python's `%s.%s`; its parameters and `kwargs` by Python name.)" % (
-                                      e.get("doc") or "", cls, ctor))
+                                  fn_doc="%s (Python's `%s.%s`; its parameters and `kwargs` by Python name.)%s" % (
+                                      e.get("doc") or "", cls, ctor, renamed_note(ctor, fn, shown=e["name"])))
         out += ["end %s" % cls, ""]
     out += ["end Mojolearn", ""]
     return "\n".join(out), left
@@ -1255,8 +1294,9 @@ def function_text(f, slot):
     text = f.get("doc") or f["path"]
     if shown:
         text += " Arrays: %s." % ", ".join(shown)
-    text += " Python's `%s`; returns its output%s." % (
-        f["path"], " (several: `Value.fields` by name: %s)" % ", ".join(outs) if len(outs) > 1 else "")
+    text += " Python's `%s`; returns its output%s.%s" % (
+        f["path"], " (several: `Value.fields` by name: %s)" % ", ".join(outs) if len(outs) > 1 else "",
+        renamed_note(f["name"], f["lean_name"], shown=f["path"]))   # (lane adapter-names: a renamed function)
     if f.get("lean_filled"):
         src, farrays, fparams = f["lean_filled"]
         call = "Runtime.functionFilled %d %s %s %s %s %s %s" % (
@@ -1370,7 +1410,8 @@ def constants_text(plans, namespaces, functions, estimators):
             ns = namespaces.get(module, "") if module else ""
             if isinstance(ns, Refused):
                 raise ns
-            name = def_name(c["name"], "the constant")
+            # (lane adapter-names: names.plain first: a dot or dash of a constant's name is "_")
+            name = def_name(name_rule.plain(LANG, c["name"]), "the constant")
             if not module and name in top:
                 raise Refused("the name %s is the runtime's or an estimator's" % name)
             if name in taken.setdefault(ns, set()):
@@ -1380,7 +1421,8 @@ def constants_text(plans, namespaces, functions, estimators):
             left.append((label, None, "Lean: %s" % r))
             continue
         taken[ns].add(name)
-        by_ns.setdefault(ns, []).append([doc(c["doc"] or name), "def %s : %s := %s" % (name, typ, lit), ""])
+        by_ns.setdefault(ns, []).append([doc((c["doc"] or name) + renamed_note(c["name"], name, cameled=False)),
+                                         "def %s : %s := %s" % (name, typ, lit), ""])
     out = ["-- SPDX-License-Identifier: Apache-2.0", HEAD,
            "-- The schema hash the generated files were written from (checked when the core library loads), the",
            "-- interface version, and the public constants, each in its module's namespace.", REGEN,
@@ -1443,7 +1485,7 @@ def verify_text(plans):
                 typ = "String"
             else:
                 typ = "Bool" if coverage_table else "Int64"
-            lines.append("  %s : %s" % (ident(camel(name)), typ))
+            lines.append("  %s : %s" % (ident(camel(name), "field"), typ))
         lines.append("  deriving Repr")
         lines.append("")
         return lines
@@ -1535,6 +1577,48 @@ def kwargs_literal(entries):
                                for c in entries)
 
 
+#: THE TEST STRUCTURES' FIELDS (lane adapter-names): (core name, Lean type) in order; each field's Lean name is the
+#: name rule's (`case_field`: lowerCamelCase, «» for a keyword), never fixed text, so a field cannot be a keyword
+#: written bare (SplitCase's attribute, a keyword, is the field counts_attribute: lean/Tests/Main.lean reads
+#: `countsAttribute`)
+CASE_STRUCTS = {
+    "Fixture": [("rows", "Nat"), ("cols", "Nat"), ("x", "Array Float"), ("y", "Array Float"),
+                ("y_codes", "Array Int64")],
+    "Case": [("estimator", "String"), ("fixture", "String"), ("construct", "Kwargs"), ("fit_keywords", "Kwargs"),
+             ("refusal", "Option (String × Value × String × String)"), ("unknown_keyword", "String"),
+             ("labels", "Bool"), ("digest", "Bool"), ("fit_form", "String"), ("before_fit", "Bool"),
+             ("gpu_only", "Bool")],
+    "SplitCase": [("estimator", "String"), ("method", "String"), ("rows", "Nat"), ("cols", "Nat"), ("outputs", "Nat"),
+                  ("counts", "Array Nat"), ("counts_attribute", "String"), ("x", "Array Float"),
+                  ("y", "Array Float")],
+}
+
+
+def case_field(core):
+    """A test structure's field name (the name rule, names.ident kind "case_field")."""
+    return ident(camel(core), "case_field")
+
+
+#: every test structure field's Lean name by its core name (one name per core name in every structure)
+CASE_FIELD = {core: case_field(core) for fields in CASE_STRUCTS.values() for core, _ in fields}
+
+
+def case_fields(struct):
+    """The structure's field lines."""
+    return ["  %s : %s" % (CASE_FIELD[core], typ) for core, typ in CASE_STRUCTS[struct]]
+
+
+def case_record(struct, values, breaks=()):
+    """`{ field := value, ... }` of `struct`, values in field order, a line break before each index of `breaks`."""
+    items = ["%s := %s" % (CASE_FIELD[core], v) for (core, _), v in zip(CASE_STRUCTS[struct], values)]
+    text = "  { "
+    for k, item in enumerate(items):
+        if k:
+            text += ",\n    " if k in breaks else ", "
+        text += item
+    return text + " }"
+
+
 def conformance_text(conformance, plans):
     plans = _plans_of(plans)
     estimators, _ = lean_offered(plans)
@@ -1549,20 +1633,18 @@ def conformance_text(conformance, plans):
            "-- The language-neutral conformance cases as Lean data; lean/Tests/Main.lean replays them.",
            "import Mojolearn", "", "namespace Mojolearn.Tests", "",
            "/-- A case's fixture: rows x cols of X (row-major), y, and y as class codes. -/",
-           "structure Fixture where",
-           "  rows : Nat", "  cols : Nat", "  x : Array Float", "  y : Array Float", "  yCodes : Array Int64",
+           "structure Fixture where"] + case_fields("Fixture") + [
            "  deriving Inhabited", "",
            "/-- One estimator's case (capi/tests/conformance.json). -/",
-           "structure Case where",
-           "  estimator : String", "  fixture : String", "  construct : Kwargs", "  fitKeywords : Kwargs",
-           "  refusal : Option (String × Value × String × String)", "  unknownKeyword : String", "  labels : Bool",
-           "  digest : Bool", "  fitForm : String", "  beforeFit : Bool", "  gpuOnly : Bool", "  deriving Inhabited",
-           "",
+           "structure Case where"] + case_fields("Case") + [
+           "  deriving Inhabited", "",
            "def conformanceSchemaHash : UInt64 := %d" % (int(conformance.get("schema_hash", 0)) % 2 ** 64), ""]
+    F = CASE_FIELD
     fx_lines = []
     for k, fx in fixtures.items():
         try:
-            fx_lines.append("  (%s, { rows := %d, cols := %d, x := #[%s], y := #[%s], yCodes := #[%s] })" % (
+            fx_lines.append("  (%%s, { %s := %%d, %s := %%d, %s := #[%%s], %s := #[%%s], %s := #[%%s] })" % (
+                F["rows"], F["cols"], F["x"], F["y"], F["y_codes"]) % (
                 lean_string(k), int(fx.get("rows", 0)), int(fx.get("cols", 0)),
                 ", ".join(lean_float(v) for v in fx.get("x") or [] if _number(v)),
                 ", ".join(lean_float(v) for v in fx.get("y") or [] if _number(v)),
@@ -1592,14 +1674,12 @@ def conformance_text(conformance, plans):
                 except (Refused, KeyError, TypeError, ValueError):
                     refusal = "Option.none"
             fit_form = e.get("fit_form", "xy")
-            cases.append("  { estimator := %s, fixture := %s, construct := %s, fitKeywords := %s, refusal := %s,\n"
-                         "    unknownKeyword := %s, labels := %s, digest := %s, fitForm := %s, beforeFit := %s,\n"
-                         "    gpuOnly := %s }" % (
-                             lean_string(name), lean_string(e.get("fixture", "shared")), construct, keywords, refusal,
-                             lean_string(e.get("unknown_keyword", "")), "true" if e.get("labels") else "false",
-                             "true" if e.get("digest") else "false",
-                             lean_string(fit_form if isinstance(fit_form, str) else str(fit_form)),
-                             "true" if e.get("before_fit") else "false", "true" if e.get("gpu_only") else "false"))
+            cases.append(case_record("Case", [
+                lean_string(name), lean_string(e.get("fixture", "shared")), construct, keywords, refusal,
+                lean_string(e.get("unknown_keyword", "")), "true" if e.get("labels") else "false",
+                "true" if e.get("digest") else "false",
+                lean_string(fit_form if isinstance(fit_form, str) else str(fit_form)),
+                "true" if e.get("before_fit") else "false", "true" if e.get("gpu_only") else "false"], (5, 10)))
         except (Refused, KeyError, TypeError, ValueError) as why:
             skipped.append((name, "LEFT: a construct value or fit keyword Lean cannot pass: %s" % why))
     out += ["/-- Estimator => why it has no case here. -/",
@@ -1616,22 +1696,107 @@ def conformance_text(conformance, plans):
     for s in conformance.get("split_outputs") or []:
         if s["estimator"] not in served:
             continue
-        splits.append("  { estimator := %s, method := %s, rows := %d, cols := %d, outputs := %d, counts := #[%s],\n"
-                      "    countsAttribute := %s,\n    x := #[%s],\n    y := #[%s] }" % (
-                          lean_string(s["estimator"]), lean_string(s["method"]), s["rows"], s["cols"], s["outputs"],
-                          ", ".join(str(int(k)) for k in s["counts"]), lean_string(s["attribute"]),
-                          ", ".join(lean_float(v) for v in s["x"]), ", ".join(lean_float(v) for v in s["y"])))
+        splits.append(case_record("SplitCase", [
+            lean_string(s["estimator"]), lean_string(s["method"]), "%d" % s["rows"], "%d" % s["cols"],
+            "%d" % s["outputs"], "#[%s]" % ", ".join(str(int(k)) for k in s["counts"]), lean_string(s["attribute"]),
+            "#[%s]" % ", ".join(lean_float(v) for v in s["x"]), "#[%s]" % ", ".join(lean_float(v) for v in s["y"])],
+            (6, 7, 8)))
     out += ["/-- A split method's case: the per-output cut (split_by_attribute) of `method` after a fit on `outputs` label",
-            "columns; `attribute` the attribute whose values cut it (Runtime.split, as the generated method). -/",
-            "structure SplitCase where",
-            "  estimator : String", "  method : String", "  rows : Nat", "  cols : Nat", "  outputs : Nat",
-            "  counts : Array Nat", "  countsAttribute : String", "  x : Array Float", "  y : Array Float",
+            "columns; `%s` the attribute whose values cut it (Runtime.split, as the generated method). -/"
+            % CASE_FIELD["counts_attribute"],
+            "structure SplitCase where"] + case_fields("SplitCase") + [
             "  deriving Inhabited", "",
             "def splitCases : Array SplitCase := #[", ",\n".join(splits), "]", "", "end Mojolearn.Tests", ""]
     return "\n".join(out)
 
 
 # ---- render
+
+
+def _binder_cores(m):
+    """The core names of a method's binders, in `method_binders`' order."""
+    return (list(input_names(m)) + [a["name"] for a in m["arrays"] if not a["held"] and not a["held_by"]]
+            + [q["name"] for q in m["params"]])
+
+
+def identifiers(plans):
+    """THE NAME CHECK'S VIEW (lane adapter-names; tools/ops/check_adapter_names.py): (scope, kind, core name, emitted
+    text) of every identifier `render` writes from a manifest name, from the same offer and the same naming functions
+    (camel, ident, def_name). Scopes are Lean's: "namespace:<N>" (a definition), "structure:<S>" (a field),
+    "def:<f>" (a binder)."""
+    plans = _plans_of(plans)
+    estimators, _ = lean_offered(plans)
+    classes = [e for e in estimators if not e.get("named_ctor")]
+    namespaces = module_namespaces(plans, classes)
+    functions, _ = lean_functions(plans, namespaces, classes)
+    top = "namespace:Mojolearn"
+    by_name = {e["name"]: e for e in classes}
+    for e in classes:
+        name = e["name"]
+        ns = "namespace:Mojolearn.%s" % name
+        yield top, "estimator", name, name
+        for p in e["params"]:
+            yield "structure:Mojolearn.%s.Params" % name, "field", p["name"], ident(camel(p["name"]), "field")
+        for m in e["offered_methods"]:
+            yield ns, "method", m["name"], m["lean_name"]
+            for core, b in zip(_binder_cores(m), method_binders(m)):
+                yield "def:Mojolearn.%s.%s" % (name, m["lean_name"]), "param", core, ident(b)
+        for a in e["offered_attributes"]:
+            yield ns, "attribute", a["name"], a["lean_name"]
+    for e in estimators:
+        if not e.get("named_ctor"):
+            continue
+        cls, ctor = e["named_ctor"]
+        if cls not in by_name:
+            continue
+        fn = def_name(camel(ctor), "the constructor")
+        struct = fn[:1].upper() + fn[1:] + "Params"
+        taken = by_name[cls].setdefault("lean_taken", set())   # (constructors_text's own refusal)
+        if fn in taken or struct in taken:
+            continue
+        taken.update((fn, struct))
+        yield "namespace:Mojolearn.%s" % cls, "method", e["name"], fn
+        for p in e["params"]:
+            yield "structure:Mojolearn.%s.%s" % (cls, struct), "field", p["name"], ident(camel(p["name"]), "field")
+    for module, ns in namespaces.items():
+        if isinstance(ns, Refused):
+            continue
+        parts = ns.split(".")
+        for k, part in enumerate(parts):
+            scope = "namespace:Mojolearn" + "".join("." + x for x in parts[:k])
+            yield scope, "module", ".".join(module.split(".")[:k + 1]), part
+    for f in functions:
+        fns = "Mojolearn" + ("." + f["lean_namespace"] if f["lean_namespace"] else "")
+        yield "namespace:" + fns, "function", f["path"] or f["name"], f["lean_name"]
+        for _, pname, _, _ in f["lean_signature"]:
+            yield "def:%s.%s" % (fns, f["lean_name"]), "param", pname, ident(camel(pname))
+    # the constants (constants_text's offer: a refused one is not written)
+    taken = {}
+    for f in functions:
+        taken.setdefault(f["lean_namespace"], set()).add(f["lean_name"])
+    tops = set(RUNTIME_NAMES) | {e["name"] for e in classes}
+    for c in plans["constants"]:
+        module = c["module"] or ""
+        try:
+            ns = namespaces.get(module, "") if module else ""
+            if isinstance(ns, Refused):
+                continue
+            name = def_name(name_rule.plain(LANG, c["name"]), "the constant")
+            if (not module and name in tops) or name in taken.setdefault(ns, set()):
+                continue
+            constant_literal(c["value"])
+        except Refused:
+            continue
+        taken[ns].add(name)
+        yield "namespace:Mojolearn" + ("." + ns if ns else ""), "constant", c["name"], name
+    verify = plans["verify"]
+    if verify:
+        for struct, cols in (("VerifyRow", verify["report"] or []), ("CoverageRow", verify["coverage"] or [])):
+            for core, _ in cols:
+                yield "structure:Mojolearn.%s" % struct, "field", core, ident(camel(core), "field")
+    for struct, fields in CASE_STRUCTS.items():
+        for core, _ in fields:
+            yield "structure:Mojolearn.Tests.%s" % struct, "case_field", core, CASE_FIELD[core]
 
 
 def render(manifest, conformance, function_conformance=None):
