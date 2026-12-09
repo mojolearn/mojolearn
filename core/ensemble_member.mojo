@@ -321,50 +321,15 @@ from xtrees.trees_meta_vote_run import (
     VOTE_ALL_ANSWERED, STACK_PREDICT, STACK_PROBA, STACK_DECISION, vote_rows_point, vote_rows_call,
 )
 
-comptime META_VOTE_CLASSIFIER = 0
-comptime META_VOTE_REGRESSOR = 1
-comptime META_STACK_CLASSIFIER = 2
-comptime META_STACK_REGRESSOR = 3
-comptime META_OVR = 4
-comptime META_CALIBRATED = 5
-comptime META_BAG_CLASSIFIER = 6
-comptime META_BAG_REGRESSOR = 7
-comptime META_ADA_CLASSIFIER = 8
-comptime META_ADA_REGRESSOR = 9
-#: Lane mf-search4: GridSearchCV / RandomizedSearchCV (THE SEARCH KIND; both
-#: classes carry the mark (39, 10), the admission writes the regressor word
-#: for a regressor base) and MultiOutputClassifier / MultiOutputRegressor
-#: (THE MULTI-OUTPUT KIND).
-comptime META_SEARCH_CLASSIFIER = 10
-comptime META_SEARCH_REGRESSOR = 11
-comptime META_MULTI_CLASSIFIER = 12
-comptime META_MULTI_REGRESSOR = 13
-# Lane mf-meta5: THE RFE KIND (RFE over a classifier / a regressor base; one mark (39, 14), the admission
-# picks the kind from its base).
-comptime META_RFE_CLASSIFIER = 14
-comptime META_RFE_REGRESSOR = 15
-comptime META_KIND_LAST = META_RFE_REGRESSOR
-#: Lane ENS2 (wave 6), THE ITERATIVEIMPUTER KIND (core/meta_iterimp_run.mojo): IterativeImputer's fit and
-#: transform, the next number after META_RFE_REGRESSOR at ececfa32c1 (no NEXT FREE was recorded). Deliberately
-#: OUTSIDE META_VOTE_CLASSIFIER .. META_KIND_LAST: it is never a nested META member (the boundary's admission
-#: walks that range only), and NEW reads none of the plan store (`_new_iterimp`). NEW words: [0] META_ITERIMP,
-#: the rest 0. FIT / TRANSFORM take their request box (`MemberCall.params`, `param_count` META_ITERIMP_BOX);
-#: no EXPORT / IMPORT: the caller reads the FIT box and hands imported step states with `meta_iterimp_adopt`.
-comptime META_ITERIMP = 16
-comptime META_PARAM_COUNT = 6
-#: NEW parameter [5] (lane mf-door7, 2026-11-23): 1.0 marks a SERVING search plan (the admission of a fitted
-#: search for a caller that only predicts: bindings/member_ensemble_boundary_door.mojo
-#: `_admit_search_serving`), whose one candidate is the fitted best (imported as candidate 0); 0.0 otherwise.
-#: NEW does not read it.
-comptime META_PARAM_SERVING = 5
-comptime META_BLOCK_NESTED = MEMBER_BLOCK_FAMILY
-#: `call.flags` of MEMBER_OP_EXPORT, family-local (lane typed-core-L7, wave
-#: 4h, THE NESTED ADOPTION): RELEASE nested state `call.classes` of
-#: `META_BLOCK_NESTED` to the caller WITHOUT freeing it: its handle word
-#: becomes 0 in this state (FREE skips it), and the caller owns the state now
-#: (a PACK that adopted it into its clone's hold, as the public door's member
-#: set adopted each fitted member). No block is answered.
-comptime META_EXPORT_RELEASE = 1048576
+# lane split-seams-a: the ENSEMBLE kinds and NEW words (META_VOTE_CLASSIFIER .. META_EXPORT_RELEASE) and
+# `MetaStateView` moved unchanged to core/meta_words.mojo (the shared code names them without this member)
+from core.meta_words import (
+    META_VOTE_CLASSIFIER, META_VOTE_REGRESSOR, META_STACK_CLASSIFIER, META_STACK_REGRESSOR, META_OVR, META_CALIBRATED,
+    META_BAG_CLASSIFIER, META_BAG_REGRESSOR, META_ADA_CLASSIFIER, META_ADA_REGRESSOR, META_SEARCH_CLASSIFIER,
+    META_SEARCH_REGRESSOR, META_MULTI_CLASSIFIER, META_MULTI_REGRESSOR, META_RFE_CLASSIFIER, META_RFE_REGRESSOR,
+    META_KIND_LAST, META_ITERIMP, META_PARAM_COUNT, META_PARAM_SERVING, META_BLOCK_NESTED, META_EXPORT_RELEASE,
+    MetaStateView,
+)
 comptime META_BLOCK_WIDTHS = MEMBER_BLOCK_FAMILY + 1
 #: Calibrated: the pairs' words (`meta_cal_words`), float64 1 x count.
 comptime META_BLOCK_CAL = MEMBER_BLOCK_FAMILY + 2
@@ -7549,34 +7514,7 @@ def meta_state_nested_words(state: Int, words: List[List[Float64]]) raises:
     _nested_outputs(slot)
 
 
-struct MetaStateView(Movable):
-    """A FITTED META state's nested members as the C attributes read them (lane p3-e0b; core/meta_admit_result.mojo
-    `meta_nested_result`): its kind, each nested member's plan and state (the state still OWNS them: a reader clones,
-    never keeps), each unit's held class codes (empty: every class), a stack's base count, a Bagging's batched flag,
-    the class count and the seed word the units' `_sub_seed` reads (a Bagging's / an AdaBoost's random_state; -1:
-    none). Copied once per read under no lock (as `meta_state_plans`)."""
-    var kind: Int
-    var plans: List[MemberPlan]
-    var states: List[Int]
-    var held: List[List[Int32]]
-    var bases: Int
-    var batched: Bool
-    var classes: Int
-    var seed: Int
-    var pair_first: List[Int]
-    var pair_count: List[Int]
-
-    def __init__(out self):
-        self.kind = 0
-        self.plans = List[MemberPlan]()
-        self.states = List[Int]()
-        self.held = List[List[Int32]]()
-        self.bases = 0
-        self.batched = False
-        self.classes = 0
-        self.seed = -1
-        self.pair_first = List[Int]()
-        self.pair_count = List[Int]()
+# `MetaStateView` moved unchanged to core/meta_words.mojo (lane split-seams-a); imported above
 
 
 def meta_state_view(state: Int) raises -> MetaStateView:

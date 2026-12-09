@@ -13,15 +13,37 @@ from core.split_unit import (
 from core.split_unit_map import SPLIT_UNIT_NNMODELS
 from core.split_hooks_nnmodels import split_hooks_answer  # generated into the split stage by tools/ops/capi_split.py
 from core.member_route_rows_fam2g import fam2g_route_serves, fam2g_route
+# the host door's Sequence state_dict seams (seams-a ids 37, 38), answered directly
+from core.member_abi import MemberPlan
+from core.member_schema_state import MemberSchemaRecord
+from core.member_schema_types import SchemaValue
+from core.result_store import ResultArray
+from core.seam_ids_a import SEAM_SEQUENCE_STATE_DICT, SEAM_SEQUENCE_LOAD_STATE_DICT
+from sequence.sequence_state_dict import sequence_state_dict, sequence_load_state_dict
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_NNMODELS, aa, na)
     elif operation == SPLIT_OP_SEAM:
-        if split_int(pp, np, 0) != SEAM_SCHEMA_HOOK:
-            raise split_not_here("nnmodels", "seam " + String(split_int(pp, np, 0)))
-        split_hooks_answer(aa, na, pp, np)
+        var seam = split_int(pp, np, 0)
+        if seam == SEAM_SCHEMA_HOOK:
+            split_hooks_answer(aa, na, pp, np)
+        elif seam == SEAM_SEQUENCE_STATE_DICT:
+            # the host door's Sequence state_dict (core/seam_sequence.mojo, seams-a id 37): once per call
+            sequence_state_dict(MutPointer[MemberPlan, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[],
+                MutPointer[MemberSchemaRecord, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))[],
+                split_int(pp, np, 1),
+                MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 2))[])
+        elif seam == SEAM_SEQUENCE_LOAD_STATE_DICT:
+            sequence_load_state_dict(
+                MutPointer[MemberPlan, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[],
+                MutPointer[MemberSchemaRecord, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))[],
+                split_int(pp, np, 1),
+                MutPointer[List[String], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 2))[],
+                MutPointer[List[SchemaValue], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 3))[])
+        else:
+            raise split_not_here("nnmodels", "seam " + String(seam))
     elif operation == SPLIT_OP_REFUSAL:
         split_put_text(split_int(aa, na, 0), String(""))  # fam2g has no rule of its own in the resolver
     elif operation == SPLIT_OP_ROUTE:

@@ -121,6 +121,7 @@ from core.meta_admit import (
     # the fit-time admission's shared parts (lane p3-e0b: one body with the other kinds')
     MetaAdmitFit, meta_admit_encode, meta_admit_folds, meta_admit_groups,
 )
+from core.meta_words import meta_admit_search_serves, meta_search_renews  # lane split-seams-a (moved unchanged)
 from core.ensemble_member import (
     META_SEARCH_CLASSIFIER, META_SEARCH_REGRESSOR, META_PARAM_COUNT, META_PARAM_SERVING, META_BLOCK_SEARCH,
     META_SEARCH_HEAD, META_BLOCK_NESTED, META_RFE_CLASSIFIER, META_RFE_REGRESSOR,
@@ -201,21 +202,8 @@ comptime _MULTI_OUTPUT_PENDING = (_PENDING + "a named scorer over a multi-output
 # ------------------------------------------------------------ who this file serves
 
 
-def meta_admit_search_serves(e: SchemaEstimator) -> Bool:
-    """GridSearchCV and RandomizedSearchCV: the ENSEMBLE search kinds (core/ensemble_member.mojo
-    META_SEARCH_CLASSIFIER / META_SEARCH_REGRESSOR; the schema names kind 10, the admission picks 10 or 11 from the
-    base, as the Python admission does). One compare, no state."""
-    return e.family == MEMBER_FAMILY_ENSEMBLE and (e.kind == META_SEARCH_CLASSIFIER or e.kind == META_SEARCH_REGRESSOR)
-
-
-def meta_search_renews(plan: MemberPlan) -> Bool:
-    """Whether a state on `plan` is a search this file admits at each fit (`meta_search_renew`): an ENSEMBLE plan
-    whose kind word is a search kind and which is not a serving plan. Two compares; the C owner's fit asks it once
-    per fit of an ENSEMBLE state (every other family pays one compare of its family)."""
-    if plan.family != MEMBER_FAMILY_ENSEMBLE or len(plan.params) != META_PARAM_COUNT:
-        return False
-    var kind = Int(plan.params[0])
-    return (kind == META_SEARCH_CLASSIFIER or kind == META_SEARCH_REGRESSOR) and plan.params[META_PARAM_SERVING] == 0.0
+# `meta_admit_search_serves` and `meta_search_renews` (one compare each, asked by the shared code) moved unchanged to
+# core/meta_words.mojo (lane split-seams-a); imported with the other words at the top
 
 
 # ------------------------------------------------------------ named values
