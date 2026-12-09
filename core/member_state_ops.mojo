@@ -286,7 +286,9 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
         except error:
             member_host_free_minted(minted)
             try:
-                member_state_free(e.family, handle)
+                # smoke-rest audit: the state's OWN family (a construction by name may mint another class's state:
+                # HostForest), as the tail below; the class's family refused the free and leaked it. Refusal path only
+                member_state_free(member_state_find(handle)[].family, handle)
             except:
                 pass
             raise error^
@@ -381,7 +383,8 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
             member_state_keep(handle, kept[k])
     except error:
         try:
-            member_state_free(e.family, handle)
+            # smoke-rest audit: the state's OWN family, as the construction tail above (refusal path only)
+            member_state_free(member_state_find(handle)[].family, handle)
         except:
             pass
         raise error^
