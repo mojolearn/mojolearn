@@ -22,5 +22,5 @@ ndarray = { version = ">=0.15, <0.17", optional = true, default-features = false
 default = []
 ndarray = ["dep:ndarray"]
 
-# no dev-dependency: the conformance cases are generated as Rust data (tests/generated/conformance_cases.rs)
+# no dev-dependency: tests/conformance.rs parses the one shared case file (src/capi/tests/conformance.cases) itself
 [dev-dependencies]

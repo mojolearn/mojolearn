@@ -147,9 +147,9 @@ if(MOJOLEARN_CPP_TESTS)
     target_compile_options(mojolearn_cpp_${_test} PRIVATE ${_mojolearn_warnings})
     target_include_directories(mojolearn_cpp_${_test} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/tests")
     target_link_libraries(mojolearn_cpp_${_test} PRIVATE mojolearn_cpp)
+    target_compile_definitions(mojolearn_cpp_${_test} PRIVATE
+                               MOJOLEARN_CASES_FILE="${MOJOLEARN_CAPI_DIR}/tests/conformance.cases")
   endforeach()
-  target_compile_definitions(mojolearn_cpp_conformance PRIVATE
-                             MOJOLEARN_CASES_FILE="${MOJOLEARN_CAPI_DIR}/tests/conformance.cases")
 
   # PARALLEL PLAN (AGENTS.md, 2026-11-07): the conformance cases run as one process per shard, as many shards as the
   # host has cores (`ctest -j <cores>`); processes, not threads, because a family without MOJOLEARN_GIL_FREE runs one

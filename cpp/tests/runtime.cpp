@@ -20,8 +20,21 @@
 #include <vector>
 
 #include "check.hpp"
-#include "conformance_generated.hpp"
 #include "mojolearn/estimators.hpp"
+
+// the one shared case file's C reader (lane thin2-g1, Layer 3: conformance_generated.hpp is gone)
+#if defined(__GNUC__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wunused-function"
+#endif
+#include "tests/conformance_reader.h"
+#if defined(__GNUC__)
+#pragma GCC diagnostic pop
+#endif
+
+#ifndef MOJOLEARN_CASES_FILE
+#define MOJOLEARN_CASES_FILE "src/capi/tests/conformance.cases"
+#endif
 
 using mojolearn::Error;
 using mojolearn::Input;
@@ -100,6 +113,48 @@ void ownership() {
     CHECK(std::string(e.estimator()).empty() || std::string(e.estimator()) == "StandardScaler");
 }
 
+/// KMeans' refusal case from the one case file ($MOJOLEARN_CASES, else src/capi/tests/conformance.cases): its param,
+/// value (a None, str, int, float or bool, read as its kind), stage and whole text; false when the file holds none.
+bool kmeans_refusal(std::string &param, Value &value, std::string &stage, std::string &text) {
+    cr_file f;
+    if (!cr_open(&f, MOJOLEARN_CASES_FILE)) return false;
+    cr_record r;
+    bool found = false;
+    while (!found && cr_next(&f, &r)) {
+        const char *name = r.kind == 'E' ? cr_str(&r, cr_get(&r, r.root, "name")) : nullptr;
+        const std::int64_t at = cr_get(&r, r.root, "refusal");
+        if (name != nullptr && std::string(name) == "KMeans" && cr_kind(&r, at) == 'o') {
+            const char *kind_text = cr_str(&r, cr_get(&r, at, "kind"));
+            const std::string kind = kind_text != nullptr ? kind_text : "";
+            const std::int64_t v = cr_get(&r, at, "value");
+            const char vk = cr_kind(&r, v);
+            found = true;
+            if (kind == "None") {
+                value = Value();
+            } else if (kind == "str" && vk == 's') {
+                value = Value(std::string(cr_str(&r, v)));
+            } else if (kind == "int" && vk == 'i') {
+                value = Value(cr_int(&r, v));
+            } else if (kind == "float" && (vk == 'd' || vk == 'i')) {
+                value = Value(cr_num(&r, v));
+            } else if (kind == "bool" && (vk == 't' || vk == 'f')) {
+                value = Value(vk == 't');
+            } else {
+                found = false;
+            }
+            const char *p = cr_str(&r, cr_get(&r, at, "param"));
+            const char *s = cr_str(&r, cr_get(&r, at, "stage"));
+            const char *t = cr_str(&r, cr_get(&r, at, "text"));
+            param = p != nullptr ? p : "";
+            stage = s != nullptr ? s : "";
+            text = t != nullptr ? t : "";
+        }
+        cr_free(&r);
+    }
+    cr_close(&f);
+    return found;
+}
+
 void errors() {
     CHECK(Error("ValueError: x must be positive").kind() == "ValueError");
     CHECK(Error("mojolearn core: no class word").kind().empty());
@@ -115,26 +170,25 @@ void errors() {
         CHECK(e.code() != 0);
     }
     // a value of the wrong kind travels as given and the core refuses it at its stage with the WHOLE text of the
-    // conformance table (capi/tests/conformance.json, KMeans' refusal case), never a substring
-    bool found = false;
-    for (const conformance::Case &c : conformance::cases()) {
-        if (std::string(c.estimator) != "KMeans" || !c.has_refusal) continue;
-        found = true;
-        const Keywords bad{{c.param, c.value}};
-        if (std::string(c.stage) == "construct") {
-            check::expect_error(__LINE__, [&] { mojolearn::Estimator m("KMeans", bad); }, c.text,
-                                "KMeans' construct refusal, whole");
-        } else {
-            check::expect_error(
-                __LINE__,
-                [&] {
-                    mojolearn::Estimator m("KMeans", bad);
-                    m.fit(Input(kX.data(), kRows, kCols));
-                },
-                c.text, "KMeans' fit refusal, whole");
-        }
-    }
+    // conformance table (src/capi/tests/conformance.cases, KMeans' refusal case), never a substring
+    std::string param, stage, refusal;
+    Value value;
+    const bool found = kmeans_refusal(param, value, stage, refusal);
     CHECK(found);
+    if (!found) return;
+    const Keywords bad{{param, value}};
+    if (stage == "construct") {
+        check::expect_error(__LINE__, [&] { mojolearn::Estimator m("KMeans", bad); }, refusal,
+                            "KMeans' construct refusal, whole");
+    } else {
+        check::expect_error(
+            __LINE__,
+            [&] {
+                mojolearn::Estimator m("KMeans", bad);
+                m.fit(Input(kX.data(), kRows, kCols));
+            },
+            refusal, "KMeans' fit refusal, whole");
+    }
 }
 
 void views_and_copies() {
