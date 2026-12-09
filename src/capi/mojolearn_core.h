@@ -1303,8 +1303,8 @@ int64_t mojolearn_member_fit(int64_t family, int64_t state,
  * IMPORT have their own functions and are refused here; PARTIAL_FIT is mojolearn_member_fit's flags
  * MOJOLEARN_OP_PARTIAL_FIT). x as for fit; y only for SCORE (else NULL /
  * 0; the labels themselves for a classifier fitted on numeric labels: a label the fit did not see is a miss);
- * weights (ABI 8) SCORE's sample_weight, weights_len of weights_dtype (MOJOLEARN_DTYPE_F32 or _F64, cast once; NULL /
- * 0: none; refused for every other op);
+ * weights (ABI 8) SCORE's sample_weight, weights_len of weights_dtype (MOJOLEARN_DTYPE_F32 or _F64, cast once; NULL:
+ * none; non-NULL with 0: given empty, refused; refused for every other op);
  * dst is dst_rows x dst_cols of dst_dtype (its dtype and layout as the caller wants them: "DTYPES"; a classifier
  * fitted on numeric labels predicts the labels), written by the call (NULL / 0 for SCORE); *value receives SCORE's
  * value (value may be NULL for every other op). flags (ABI 8): bits 0-15 the method's QUERY field: its *query from

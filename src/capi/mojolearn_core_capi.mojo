@@ -376,7 +376,9 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
     the view the core's casts read (by pointer when dense in an accepted dtype, else ONE converted copy kept in `held`):
     X rank 2 (rank 3: n x t x f, its steps the second extent), accepted as the core's reals (as given: the given dtypes)
     and written float32 when converted; y rank 1 or 2 (rank 2: MOJOLEARN_LAYOUT_Y_MATRIX or-ed in, the descriptor says
-    its rank), ints kept; weights rank 1, float32 or float64. CARE: three bit tests for a call without a strided word.
+    its rank), ints kept; weights rank 1, float32 or float64 (rank 0: one weight for every row, filled into
+    `held.weights_fill`, which the callers keep alive with `held`: lane doors-meta D6). CARE: three bit tests and one
+    compare (a given empty sample_weight) for a call without a strided word.
     THE TABLE X (lane old-python-core r2 F8; MOJOLEARN_X_TABLE): admitted once by core/admission_table.mojo
     `table_admit` into `held.x` (the dense float32 X, the keyed columns' keys and info rows, one block), `call.x` the
     dense X and `call.x_text` / `x_text_info` the keys, which only the Gbdt member reads (`family`): any other family
@@ -806,6 +808,7 @@ def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, 
         _ = len(strided.x)  # read through call's views during the fit
         _ = len(strided.y)
         _ = len(strided.weights)
+        _ = len(strided.weights_fill)  # lane doors-meta D6: a 0-d sample_weight's filled rows (AGENTS.md part 6)
         return CAPI_NOTICED if noticed else CAPI_OK
     except error:
         return _refused(String(error))
@@ -877,6 +880,7 @@ def mojolearn_member_call(family: Int, state: Int, op: Int, x: Int, rows: Int, c
         _ = len(strided.x)  # read through call's views during the call
         _ = len(strided.y)
         _ = len(strided.weights)
+        _ = len(strided.weights_fill)  # lane doors-meta D6: a 0-d sample_weight's filled rows (AGENTS.md part 6)
         # lane old-python-core r2 F9: a complex t's ComplexWarning (ProphetForecaster.predict; two compares otherwise)
         if member_state_complex_notices(entry, x_dtype if x != 0 else -1, -1) and notices_word != 0:
             noticed = True
@@ -1815,6 +1819,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         _ = len(strided.x)  # interface version 14: the strided copies and the reordered X, read through call's views
         _ = len(strided.y)
         _ = len(strided.weights)
+        _ = len(strided.weights_fill)  # lane doors-meta D6: a 0-d sample_weight's filled rows (AGENTS.md part 6)
         _ = len(names_held)
         # lane old-python-core r2 F9: a complex t's ComplexWarning (ProphetForecaster.predict; a fit's is
         # member_state_fit's). Two compares for every other call

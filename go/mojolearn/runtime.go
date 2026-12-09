@@ -515,7 +515,9 @@ var emptyGiven [8]byte
 
 // yViewOf is y's view as mojolearn_member_fit / _call / _call_named take it: a nil y is NULL (not given); a y that is
 // given and empty (a 0-row Matrix, Labels{}) is a non-NULL pointer with 0 rows, Python's y=[] (ABI 11, decision (o):
-// refused by the core as an empty y in Python's words, not as a missing one).
+// refused by the core as an empty y in Python's words, not as a missing one). The sample weights take the same view
+// (capi/mojolearn_core.h NULL rule, lane doors-meta D6: a given empty sample_weight is refused, as scikit-learn's
+// check_sample_weight; it was passed as NULL, "none", and ignored).
 func yViewOf(y Array) (arrayView, error) {
 	v, err := viewOf(y)
 	if err == nil && !v.absent && v.ptr == nil {
@@ -2147,7 +2149,7 @@ func (m *Model) fit(md *methodInfo, x, y Array, opts []CallOption) (Array, error
 		return nil, err
 	}
 	weight, keys, values := splitCall(opts)
-	wv, err := viewOf(weight)
+	wv, err := yViewOf(weight)
 	if err != nil {
 		return nil, err
 	}
@@ -2325,7 +2327,7 @@ func (m *Model) call(md *methodInfo, x, y Array, opts []CallOption) (Array, erro
 		return nil, err
 	}
 	weight, keys, values := splitCall(opts)
-	wv, err := viewOf(weight)
+	wv, err := yViewOf(weight)
 	if err != nil {
 		return nil, err
 	}
@@ -2380,7 +2382,7 @@ func (m *Model) score(md *methodInfo, x, y Array, opts []CallOption) (float64, e
 		return 0, err
 	}
 	weight, keys, values := splitCall(opts)
-	wv, err := viewOf(weight)
+	wv, err := yViewOf(weight)
 	if err != nil {
 		return 0, err
 	}
@@ -2493,7 +2495,7 @@ func (m *Model) fitArrays(md *methodInfo, x, y Array, opts []CallOption) error {
 		return err
 	}
 	weight, keys, values := splitCall(opts)
-	wv, err := viewOf(weight)
+	wv, err := yViewOf(weight)
 	if err != nil {
 		return err
 	}
@@ -2784,7 +2786,7 @@ func (m *Model) callKeep(md *methodInfo, x, y Array, opts []CallOption) (C.int64
 		return 0, err
 	}
 	weight, keys, values := splitCall(opts)
-	wv, err := viewOf(weight)
+	wv, err := yViewOf(weight)
 	if err != nil {
 		return 0, err
 	}
