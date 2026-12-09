@@ -33,7 +33,7 @@ from core.member_schema_run import (
 )
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
-    SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_ESTIMATOR_LIST,
+    SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_VALUE_DICT,
 )
 from core.member_state_ops import member_state_new_named, member_state_free, member_state_fit, member_state_hold_callers
 from core.member_state_ops import member_state_mint_made, member_state_clone
@@ -106,6 +106,12 @@ struct Kw(Copyable, Movable):
         """A float64 ARRAY value, row-major, `cols` columns (0: a vector)."""
         self.keys.append(key)
         self.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, v^, cols, List[String]()))
+
+    def put_dict(mut self, key: String, names: List[String], var numbers: List[Float64]):
+        """A DICT value with text keys (core/member_schema_types.mojo SCHEMA_VALUE_DICT: `keys` the names, `numbers`
+        the values in their order)."""
+        self.keys.append(key)
+        self.values.append(SchemaValue(SCHEMA_VALUE_DICT, numbers^, 0, names.copy()))
 
     def put_estimator(mut self, key: String, handle: Int) raises:
         """An ESTIMATOR value: a nested estimator made here, by its state handle (resolved as the C library resolves
