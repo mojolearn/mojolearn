@@ -246,6 +246,13 @@ def check_timeline() raises:
     require(tl.covariates[0] != tl.covariates[0], "before the first change the covariate is NaN")
     require(tl.covariates[1] == 1.0 and tl.covariates[2] == 2.0, "the covariates in force")
     var cs = covariate_timeline(_p(base), 1, 5, 0, 1, 2, 3, _p(cid), _p(ct), _p(cv), 4, 1, True, 0.0)
+    # lane fix-trees-meta (native checks 193a89cbe1: "four intervals, got 2"): the four lists are read through their
+    # addresses, and this call was their last named use, so Mojo could free them before the call read them
+    # (AGENTS.md part 6): named again here
+    _ = len(base)
+    _ = len(cid)
+    _ = len(ct)
+    _ = len(cv)
     require(cs.rows == 4, "cumulative_sum keeps the repeated change: four intervals, got " + String(cs.rows))
     var want_sum: List[Float64] = [0.0, 1.0, 2.0, 4.0]
     for r in range(4):  # small-loop(the four intervals)

@@ -104,6 +104,10 @@ def test_scr_intervals_are_the_score_order_statistics() raises:
                 require(abs(lo - (line - widths[l])) < 1e-3 and abs(hi - (line + widths[l])) < 1e-3,
                         "row " + String(r) + " level " + String(l) + " is [" + String(lo) + ", " + String(hi)
                         + "], not the line " + String(line) + " -/+ " + String(widths[l]))
+        # lane fix-trees-meta (native checks 193a89cbe1: "row 0 level 0 is [4.8e-310, 4.0]"): `p` reads the
+        # result's words through an address, so the result is named again here; it was freed at its last named use
+        # (`out[1]` above) and the allocator's free-list word overwrote the first interval bound (AGENTS.md part 6)
+        _ = len(out)
     finally:
         member_state_free(member_state_find(scr)[].family, scr)
 
