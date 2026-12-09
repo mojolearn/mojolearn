@@ -214,6 +214,10 @@ from capi.capi_error import capi_error_set, capi_error_get
 # interface version 14 (lane wire5-core; docs/plans/WIRE_MOVE_CONTRACT.md): the move lanes' core entries
 from capi.capi_abi import CAPI_VALUE_TREE, CAPI_VALUE_STRIDED, CAPI_VALUE_FOLD_PAIRS, CAPI_VALUE_BASE1
 from capi.capi_abi import CAPI_VALUE_BOOLS  # lane wiring-rows (parity-main G06 W-G06-1)
+# lane adapters-thin (rows 7, 8, 25, 26): explicit folds given as a TREE; R's / MATLAB's untyped doubles
+from capi.capi_abi import CAPI_VALUE_UNTYPED
+from core.member_param_tree import tree_fold_words
+from core.member_untyped import UNTYPED_MARK, untyped_marked, untyped_resolve
 from core.member_schema_types import SCHEMA_INTEGERS_BOOLS
 from core.member_schema_types import SCHEMA_ARRAY_FROM_F32, SCHEMA_ARRAY_FROM_F16  # lane leftovers-b
 from core.member_abi import MEMBER_X_AS_GIVEN, MEMBER_Y_AS_GIVEN, MEMBER_DATETIME_NS, MEMBER_I32, MEMBER_U8
@@ -2522,6 +2526,25 @@ struct _Named(Movable):
         return out^
 
 
+def _folds_splitter(var folds: SchemaValue, mut made_states: List[Int]) raises -> SchemaValue:
+    """THE FOLDS WORDS (a NUMBERS value) made an `_IterableCV(cv=<the words>)` state by name, answered as an ESTIMATOR value
+    (a splitter: every cv path takes it); the state is appended to `made_states` (the call's owner frees it after the
+    call, or the state that keeps it). One construction per explicit folds value (ABI 15 FOLD_PAIRS; lane adapters-thin:
+    the folds a TREE holds too)."""
+    var cv_keys: List[String] = ["cv"]
+    var cv_values = List[SchemaValue]()
+    cv_values.append(folds^)
+    var cv_state = member_state_new_named(schema_find(String("_IterableCV")), cv_keys, cv_values)
+    made_states.append(cv_state)
+    var held_cv = List[Int64]()
+    held_cv.append(Int64(cv_state))
+    var cv_nested = List[SchemaNested]()
+    cv_nested.append(_nested_of(Int64(cv_state)))
+    var cv_value = SchemaValue(SCHEMA_VALUE_ESTIMATOR, held_cv^, List[String]())
+    cv_value.nested = cv_nested^
+    return cv_value^
+
+
 def _free_made(handle: Int):
     """(W6) Free one `_IterableCV` state a FOLD_PAIRS value made; never raises (a state already gone is left)."""
     try:
@@ -2739,6 +2762,16 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
         else:
             named.append(order[i].copy())  # D1: the i-th parameter in the schema's order (no text read)
         var kind = Int(kind_words[i])
+        if kind >= CAPI_VALUE_UNTYPED and (kind & CAPI_VALUE_UNTYPED) != 0:
+            # lane adapters-thin (rows 25, 26; MOJOLEARN_VALUE_UNTYPED): R's / MATLAB's double, decoded as a FLOAT marked
+            # untyped (core/member_untyped.mojo UNTYPED_MARK); the schema reader decides int or float by the param's
+            # value type. One compare for every other value
+            kind &= ~CAPI_VALUE_UNTYPED
+            if kind != SCHEMA_VALUE_FLOAT:
+                return _Named.refused(what + ": " + named[i] + " is UNTYPED (MOJOLEARN_VALUE_UNTYPED) with kind "
+                    + String(kind) + "; the flag marks a FLOAT value only")
+            values.append(SchemaValue(SCHEMA_VALUE_FLOAT, number_words[i], UNTYPED_MARK, String("")))
+            continue
         # lane wiring-core (coordinator's rule: no adapter shifts an index): MOJOLEARN_VALUE_BASE1 or-ed into a kind
         # says the value's positions count from 1 (Julia, R): FOLD_PAIRS rows (below, in its branch), or an INT /
         # INTEGERS / NUMBERS / ARRAY of positions (`base1_at`: 1 taken off each element once, after the loop; 0, the
@@ -2755,7 +2788,8 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
         var base1 = (kind & CAPI_VALUE_BASE1) != 0
         if base1:
             kind &= ~CAPI_VALUE_BASE1
-            if kind != CAPI_VALUE_FOLD_PAIRS and not bools:
+            if kind != CAPI_VALUE_FOLD_PAIRS and kind != CAPI_VALUE_TREE and not bools:
+                # (lane adapters-thin: a TREE's BASE1 is its explicit folds' rows, shifted where they are read)
                 base1_at.append(i)
         var lent = False
         if kind >= CAPI_VALUE_LENT and (kind & CAPI_VALUE_LENT) != 0:
@@ -2829,6 +2863,27 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             tree.exact = node_words^
             tree.numbers = node_doubles^
             tree.texts = node_texts^
+            # lane adapters-thin (rows 7, 8): EXPLICIT FOLDS GIVEN AS A TREE (a LIST / TUPLE of (train, test) sides of
+            # INT nodes) are read here as FOLD_PAIRS are (was every adapter's folds detection and folds words):
+            # core/member_param_tree.mojo `tree_fold_words`; any other TREE pays the root's kind compare and stays a TREE
+            var tree_folds = List[Float64]()
+            try:
+                tree_folds = tree_fold_words(tree, base1)
+            except error:
+                return _Named.refused_whole(String(error))  # scikit-learn's words (a fold of other than two sides)
+            if len(tree_folds) > 0:
+                var tree_folds_value = SchemaValue(SCHEMA_VALUE_NUMBERS, tree_folds^, 0, List[String]())
+                if folds_raw:
+                    values.append(tree_folds_value^)
+                    continue
+                if not takes_handles:
+                    return _Named.refused(what + ": " + named[i] + " holds explicit folds, which this call does not "
+                        + "take: pass it through a call that takes `handles`")
+                try:
+                    values.append(_folds_splitter(tree_folds_value^, made_states))
+                except error:
+                    return _Named.refused_whole(String(error))  # `_c_named` frees the states made so far, once
+                continue
             values.append(tree^)
             continue
         var text = String("")
@@ -2867,18 +2922,7 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                 return _Named.refused(what + ": " + named[i] + " is FOLD_PAIRS (explicit folds), which this call "
                     + "does not take: pass it through a call that takes `handles`")
             try:
-                var cv_keys: List[String] = ["cv"]
-                var cv_values = List[SchemaValue]()
-                cv_values.append(folds^)
-                var cv_state = member_state_new_named(schema_find(String("_IterableCV")), cv_keys, cv_values)
-                made_states.append(cv_state)
-                var held_cv = List[Int64]()
-                held_cv.append(Int64(cv_state))
-                var cv_nested = List[SchemaNested]()
-                cv_nested.append(_nested_of(Int64(cv_state)))
-                var cv_value = SchemaValue(SCHEMA_VALUE_ESTIMATOR, held_cv^, List[String]())
-                cv_value.nested = cv_nested^
-                values.append(cv_value^)
+                values.append(_folds_splitter(folds^, made_states))
             except error:
                 return _Named.refused_whole(String(error))  # `_c_named` frees the states made so far, once
             continue
@@ -4135,6 +4179,14 @@ def _param_value(state: Int, key: Int, what: String) raises -> SchemaValue:
     var entry = _entry_here(state, what)
     var wanted = _c_text(key)
     var value = member_host_param_value(entry[].record, wanted)
+    if untyped_marked(value) and entry[].record.named():
+        # lane adapters-thin (MOJOLEARN_VALUE_UNTYPED): the kept untyped double answered as the reader read it (an INT
+        # where the param's rule made it one); one compare for every other value
+        ref ue = schema_estimator_ref(entry[].record.index)[]
+        for j in range(len(ue.params)):  # small-loop(the estimator's params, once per such read)
+            if ue.params[j].name == wanted:
+                value = untyped_resolve(ue.params[j], value)
+                break
     if entry[].index_base != 0 and entry[].record.named():
         # lane wiring-core (no adapter shifts an index): a positions param answered in the state's index base (a
         # 1-based language's get_params); one compare for a 0-based state
@@ -4726,7 +4778,9 @@ def mojolearn_result_count(result: Int, count: Int) abi("C") -> Int:
     if count == 0:
         return _arguments("mojolearn_result_count: count must not be NULL")
     try:
-        _put(count, len(result_at(result)[].arrays))
+        # lane adapters-thin (rows 13-15): the PUBLIC fields only (core/result_store.mojo FunctionResult.public, made at
+        # mint): no '@' form field, no notice field; each still read by name
+        _put(count, len(result_at(result)[].public))
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -4736,13 +4790,33 @@ def mojolearn_result_count(result: Int, count: Int) abi("C") -> Int:
 def mojolearn_result_name(result: Int, index: Int, buf: Int, cap: Int, length: Int) abi("C") -> Int:
     try:
         var kept = result_at(result)
-        if index < 0 or index >= len(kept[].arrays):
+        if index < 0 or index >= len(kept[].public):
             return _arguments("mojolearn_result_name: index " + String(index) + " is not in 0 .. "
-                + String(len(kept[].arrays) - 1))
+                + String(len(kept[].public) - 1))
+        var at = kept[].public[index]  # lane adapters-thin: the index-th PUBLIC field (one index, no scan)
         # the text buffer protocol (lane P3-W1B): *length first, so a refused buffer still answers the length
         if length != 0:
-            _put(length, kept[].arrays[index].name.byte_length())
-        _copy_name(kept[].arrays[index].name, buf, cap, "the field name")
+            _put(length, kept[].arrays[at].name.byte_length())
+        _copy_name(kept[].arrays[at].name, buf, cap, "the field name")
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+@export
+def mojolearn_result_form(result: Int, form: Int) abi("C") -> Int:
+    """ABI 15 (lane adapters-thin, rows 11-15): THE FORM OF A RESULT, form[4] = (the answer form: "@form" or VALUE for one
+    public field or FIELDS; the public field count; 1 when nested ("@nesting" held); 0). Three words the mint made
+    (core/result_store.mojo FunctionResult.public / .form / .nested): no scan, no copy. Any thread."""
+    if form == 0:
+        return _arguments("mojolearn_result_form: form must not be NULL")
+    try:
+        var kept = result_at(result)
+        var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=form)
+        words[0] = Int64(kept[].form)
+        words[1] = Int64(len(kept[].public))
+        words[2] = Int64(1 if kept[].nested else 0)
+        words[3] = Int64(0)
         return CAPI_OK
     except error:
         return _refused(String(error))

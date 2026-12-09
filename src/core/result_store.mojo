@@ -139,6 +139,13 @@ comptime RESULT_NESTING_FORMS = "@nesting_forms"
 comptime RESULT_NESTING_COUNTS = "@nesting_counts"
 comptime RESULT_FORM_LIST = 1
 comptime RESULT_FORM_TUPLE = 2
+#: lane adapters-thin (capi mojolearn_result_form): the "@form" field's name and the answer forms a RESULT may hold
+#: without one (core/member_result.mojo RESULT_FORM_VALUE / _FIELDS, restated: that module imports this one), and
+#: MOJOLEARN_RESULT_FORM_CSR (a "csr" container attribute: data, indices, indptr, shape)
+comptime RESULT_FORM_FIELD = "@form"
+comptime RESULT_ANSWER_VALUE = 0
+comptime RESULT_ANSWER_FIELDS = 1
+comptime RESULT_ANSWER_CSR = 5
 
 
 struct ResultNesting(Movable):
@@ -313,12 +320,36 @@ struct FunctionResult(Movable):
     # C entry made from a FOLD_PAIRS value of the call that kept it); handed back by `result_release_states` so the C
     # library frees them exactly once with the result (this file cannot free a table state: the state ops import it)
     var states: List[Int]
+    # lane adapters-thin (rows 11-15; capi mojolearn_result_form, mojolearn_result_count / _name): THE PUBLIC FIELDS (the
+    # indexes of every field whose name does not start with '@' and is not a notice field, in order) and THE FORM (the
+    # "@form" word the core wrote, else RESULT_FORM_VALUE for one public field, else _FIELDS; `nested` when "@nesting" is
+    # held), made ONCE at mint (one pass over the few names), so every read is an index, never a name filter in an adapter
+    var public: List[Int]
+    var form: Int
+    var nested: Bool
 
     def __init__(out self, function: Int, var arrays: List[ResultArray]):
         self.function = function
         self.arrays = arrays^
         self.devices = List[ResultDevice]()
         self.states = List[Int]()
+        self.public = List[Int]()
+        self.form = -1
+        self.nested = False
+        for i in range(len(self.arrays)):  # small-loop(the fields of one result, once at mint)
+            ref name = self.arrays[i].name
+            if name.startswith("@"):
+                if name == RESULT_NESTING:
+                    self.nested = True
+                elif name == RESULT_FORM_FIELD and len(self.arrays[i].data) >= 8 and self.arrays[i].dtype == MEMBER_I64:
+                    self.form = Int(MutPointer[Int64, MutUntrackedOrigin](
+                        unsafe_from_address=Int(self.arrays[i].data.unsafe_ptr()))[0])
+                continue
+            if name == RESULT_NOTICES or name == RESULT_NOTICE_CATEGORIES:
+                continue
+            self.public.append(i)
+        if self.form < 0:
+            self.form = RESULT_ANSWER_VALUE if len(self.public) == 1 else RESULT_ANSWER_FIELDS
 
 
 comptime FunctionResultPtr = MutPointer[FunctionResult, MutUntrackedOrigin]
@@ -356,7 +387,8 @@ struct ResultStore(Defaultable, Movable):
 # V2 (lane care-spine): FunctionResult gained `devices`; two libraries of one process must agree on its layout.
 # Version 2 with the name (lane concurrency, core/shared_slot.mojo THE RULE: name and version move together).
 # V3 (lane wiring-core): FunctionResult gained `states`
-comptime _STORE = SharedSlot[ResultStore, "MojolearnFunctionResultsV3", 3]
+# V4 (lane adapters-thin): FunctionResult gained `public`, `form`, `nested` (made at mint)
+comptime _STORE = SharedSlot[ResultStore, "MojolearnFunctionResultsV4", 4]
 comptime _EntryPtr = MutPointer[ResultEntry, MutUntrackedOrigin]
 
 

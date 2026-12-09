@@ -32,6 +32,9 @@ from core.member_host_params import member_host_param_value
 #: The call form of `member_present_output` (capi MOJOLEARN_CALL_FORM_*)
 comptime PRESENT_CALL_DST = 0     # a dst of rows x cols (mojolearn_member_call / _member_fit), shaped by rank and extents
 comptime PRESENT_CALL_RESULT = 1  # no dst: a RESULT (mojolearn_member_call_named, n_dst 0) holds the output (TEXT)
+#: lane adapters-thin (row 1): a list answer (a fit of several outputs of a "split_by_attribute" method): a RESULT call
+#: whose fields are "<output>.<j>" listed in "@nesting" (core/member_host_door.mojo `member_host_list_cut`)
+comptime PRESENT_CALL_LIST = 2
 
 
 def member_present_output(plan: MemberPlan, record: MemberSchemaRecord, state: Int, operation: Int, query: Int,

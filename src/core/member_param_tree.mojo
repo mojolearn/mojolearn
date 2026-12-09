@@ -43,6 +43,7 @@ from core.native_json_value import (
 )
 from core.member_schema_text import schema_float_repr
 from std.math import nan
+from std.memory import bitcast
 from core.member_state_table import member_state_find, member_state_find_held, MEMBER_STATE_LIBRARY
 from core.member_host_door import member_host_nested
 
@@ -53,6 +54,14 @@ comptime TREE_LIST = 20
 comptime TREE_TUPLE = 21
 comptime TREE_DICT = 22
 comptime TREE_ARRAY = 23
+#: lane adapters-thin (row 6, capi MOJOLEARN_TREE_BYTES .. _OTHER): the leaves any value needs (digest's TREE): bytes (its
+#: text the lower-case hex of the bytes), an int outside int64 (its decimal text), an OBJECT (its text the class name; a
+#: DICT's entries follow), any other value (its text the type's name). Only the digest's structure writer reads them
+#: (core/runtime_digest_value.mojo `digest_structure_of_tree`); every other TREE reader refuses them in its words
+comptime TREE_BYTES = 24
+comptime TREE_BIGINT = 25
+comptime TREE_RECORD = 26
+comptime TREE_OTHER = 27
 #: the deepest nesting a TREE may have (the JSON writer's own bound, core/native_json_value.mojo _JSON_DEPTH)
 comptime _TREE_DEPTH = 128
 
@@ -91,7 +100,7 @@ def tree_end(value: SchemaValue, j: Int) raises -> Int:
         var count = tree_count(value, at)
         if count < 0:
             raise Error("ValueError: mojolearn core C API: a TREE value's node " + String(at) + " has a negative count")
-        if kind == TREE_DICT:
+        if kind == TREE_DICT or kind == TREE_RECORD:  # (lane adapters-thin: a RECORD's entries as a DICT's)
             owed += 2 * count
         elif kind == TREE_LIST or kind == TREE_TUPLE:
             owed += count
@@ -276,6 +285,149 @@ def tree_json_text(value: SchemaValue) raises -> String:
     var bytes = List[UInt8]()
     json_write(doc, root, bytes)
     return String(from_utf8=bytes)
+
+
+comptime _HEX_DIGITS = "0123456789abcdef"
+
+
+def _put_hex(mut out: List[UInt8], bytes: Span[UInt8, _]):
+    """Each byte as two lower-case hex digits (the structure grammar's hex)."""
+    var digits = _HEX_DIGITS.as_bytes()
+    for b in range(len(bytes)):  # small-loop(the bytes of one text node)
+        var v = Int(bytes[b])
+        out.append(digits[v >> 4])
+        out.append(digits[v & 15])
+
+
+def _put_text(mut out: List[UInt8], text: String):
+    var bytes = text.as_bytes()
+    for b in range(len(bytes)):  # small-loop(the bytes of one token)
+        out.append(bytes[b])
+
+
+def tree_digest_structure(value: SchemaValue) raises -> String:
+    """THE STRUCTURE TEXT OF A TREE (lane adapters-thin, row 6; capi MOJOLEARN_TREE_BYTES .. _OTHER): digest(value)'s
+    value as the one grammar core/runtime_digest_value.mojo reads (N, T / F, i<digits>;, f<16 hex>, s<hex>;, b<hex>;,
+    l<n>;, d<n>;, r<hex>;<n>;, a<k>;, o<hex>;), written here from the adapter's TREE instead of by nine adapter encoders.
+    The TREE is pre-order with child counts, as the grammar is, so one pass over the nodes writes it: the same text the
+    adapters wrote, so the same digest bits. A LIST and a TUPLE are both `l` (the walk hashes them alike); a BYTES node's
+    text is its bytes' hex already; an ARRAY node's word is its item index in the digest's array list; an ESTIMATOR node
+    (a state handle) is an object with no canonical bytes (`o`, refused by the walk in Python's words). Once per
+    digest() call, over its nodes."""
+    tree_check(value)
+    var n = len(value.numbers)
+    var out = List[UInt8](capacity=8 * n)
+    for j in range(n):  # small-loop(the nodes of one caller's value, once per digest call)
+        var kind = tree_kind(value, j)
+        if kind == SCHEMA_VALUE_NONE:
+            out.append(UInt8(78))  # N
+        elif kind == SCHEMA_VALUE_BOOL:
+            out.append(UInt8(84) if value.numbers[j] != 0.0 else UInt8(70))  # T / F
+        elif kind == SCHEMA_VALUE_INT:
+            _put_text(out, "i" + String(Int(tree_word(value, j))) + ";")
+        elif kind == TREE_BIGINT:
+            _put_text(out, "i" + value.texts[j] + ";")
+        elif kind == SCHEMA_VALUE_FLOAT:
+            var bits = bitcast[DType.uint64](value.numbers[j])
+            out.append(UInt8(102))  # f, then the 16 hex digits, most significant first
+            var digits = _HEX_DIGITS.as_bytes()
+            for s in range(15, -1, -1):  # small-loop(the 16 hex digits of one float)
+                out.append(digits[Int((bits >> UInt64(4 * s)) & UInt64(15))])
+        elif kind == SCHEMA_VALUE_TEXT:
+            out.append(UInt8(115))  # s
+            _put_hex(out, value.texts[j].as_bytes())
+            out.append(UInt8(59))
+        elif kind == TREE_BYTES:
+            _put_text(out, "b" + value.texts[j] + ";")
+        elif kind == TREE_LIST or kind == TREE_TUPLE:
+            _put_text(out, "l" + String(tree_count(value, j)) + ";")
+        elif kind == TREE_DICT:
+            _put_text(out, "d" + String(tree_count(value, j)) + ";")
+        elif kind == TREE_RECORD:
+            out.append(UInt8(114))  # r
+            _put_hex(out, value.texts[j].as_bytes())
+            _put_text(out, ";" + String(tree_count(value, j)) + ";")
+        elif kind == TREE_ARRAY:
+            _put_text(out, "a" + String(Int(tree_word(value, j))) + ";")
+        else:
+            # TREE_OTHER (its type's name) or an ESTIMATOR node: no canonical bytes; the walk refuses it when it
+            # reaches it, in Python's words
+            out.append(UInt8(111))  # o
+            var other = value.texts[j].copy() if kind == TREE_OTHER else String("estimator")
+            _put_hex(out, other.as_bytes())
+            out.append(UInt8(59))
+            _ = other.byte_length()  # read through the span above
+    return String(from_utf8=out)
+
+
+def tree_fold_words(value: SchemaValue, base1: Bool) raises -> List[Float64]:
+    """EXPLICIT FOLDS GIVEN AS A TREE (lane adapters-thin, rows 7, 8; capi `_c_named_into`'s TREE branch): THE FOLDS
+    WORDS [P, n_train..., n_test..., train rows..., test rows...] (core/msel_split_spec_run.mojo
+    `msel_listed_sides_of_words` reads them) when the TREE is a non-empty LIST / TUPLE of pairs, each a LIST / TUPLE
+    whose items are LISTS / TUPLES of INT nodes (scikit-learn's cv given as [(train, test), ...]); empty when it is any
+    other value (the TREE stays a TREE). A pair of other than two sides is refused in origin/main's words. `base1`: the
+    rows count from 1 (1 taken off each). Was every adapter's folds detection (Julia _is_fold_pairs, R .ml_is_fold_pairs,
+    MATLAB is_fold_pairs, Python _is_fold_pairs) and folds words (C++ / Rust / Go / Lean / Mojo / Python). Once per TREE
+    value given by name; a TREE of another shape pays the root's and its first items' kind compares."""
+    var out = List[Float64]()
+    var n = len(value.numbers)
+    if n < 2 or len(value.exact) != 2 * n:
+        return out^
+    var root = tree_kind(value, 0)
+    if root != TREE_LIST and root != TREE_TUPLE:
+        return out^
+    var pairs = tree_count(value, 0)
+    if pairs <= 0:
+        return out^
+    # a first pass: the shape (pairs of sides of INT nodes) and each side's node range; nothing written yet
+    var side_at = List[Int]()      # each side's first INT node, in pair order (train, test per pair)
+    var side_len = List[Int]()
+    var j = 1
+    for _ in range(pairs):  # small-loop(the folds of one cv value)
+        if j >= n:
+            return List[Float64]()
+        var pk = tree_kind(value, j)
+        if pk != TREE_LIST and pk != TREE_TUPLE:
+            return List[Float64]()
+        var sides = tree_count(value, j)
+        if sides <= 0:
+            return List[Float64]()
+        var pair_sides = List[Int]()
+        var pair_lens = List[Int]()
+        j += 1
+        for _ in range(sides):  # small-loop(the sides of one fold)
+            if j >= n:
+                return List[Float64]()
+            var sk = tree_kind(value, j)
+            if sk != TREE_LIST and sk != TREE_TUPLE:
+                return List[Float64]()
+            var items = tree_count(value, j)
+            for k in range(items):  # small-loop(one side's rows: shape check only)
+                if j + 1 + k >= n or tree_kind(value, j + 1 + k) != SCHEMA_VALUE_INT:
+                    return List[Float64]()
+            pair_sides.append(j + 1)
+            pair_lens.append(items)
+            j += 1 + items
+        if sides != 2:
+            raise Error("ValueError: each explicit fold must contain exactly train and test indices")
+        side_at.append(pair_sides[0])
+        side_len.append(pair_lens[0])
+        side_at.append(pair_sides[1])
+        side_len.append(pair_lens[1])
+    if j != n:
+        return List[Float64]()
+    var shift = Float64(1) if base1 else Float64(0)
+    out.append(Float64(pairs))
+    for p in range(pairs):  # small-loop(the folds' train counts)
+        out.append(Float64(side_len[2 * p]))
+    for p in range(pairs):  # small-loop(the folds' test counts)
+        out.append(Float64(side_len[2 * p + 1]))
+    for which in range(2):  # small-loop(train rows, then test rows)
+        for p in range(pairs):  # small-loop(the folds)
+            var at = side_at[2 * p + which]
+            for k in range(side_len[2 * p + which]):  # native data loop (one side's rows, copied once)
+                out.append(Float64(Int(tree_word(value, at + k))) - shift)
+    return out^
 
 
 def _param_json_text(e: SchemaEstimator, key: String) -> Bool:

@@ -70,6 +70,7 @@ from core.member_class_weight import MEMBER_CW_DICT, MEMBER_CW_DICT_LIST
 from core.cluster_member_words import member_words_append_f32
 from core.member_families import MEMBER_FAMILY_XLINEAR  # parity-main G19: the dict class_weight it lends at fit
 from core.member_families import MEMBER_FAMILY_NN_BLOCK  # lane parity-wiring (PW-4): float32 pieces lent in place
+from core.member_untyped import untyped_marked, untyped_resolve  # lane adapters-thin (MOJOLEARN_VALUE_UNTYPED)
 from core.member_lent import (  # lane LENT (decision (q)): the lent array view, read in place
     lent_is, lent_len, lent_f64_ptr, lent_owned, lent_final, lent_family_reads, lent_address_word, lent_differs,
     lent_same, MEMBER_LENT_GIVEN, lent_f32_source, MEMBER_GIVEN_FLAT,
@@ -2392,6 +2393,11 @@ def _finals(e: SchemaEstimator, given: List[Int], values: List[SchemaValue]) -> 
         # a LENT view stays a view where its reading reads it in place, else an owned copy for that reading (lane
         # LENT, core/member_lent.mojo `lent_final`: one compare for a value that is not lent)
         if given[j] >= 0:
+            if untyped_marked(values[given[j]]):
+                # lane adapters-thin (MOJOLEARN_VALUE_UNTYPED): R's / MATLAB's whole double read by this param's value
+                # type, once (core/member_untyped.mojo); one compare for every other value
+                finals.append(untyped_resolve(e.params[j], values[given[j]]))
+                continue
             finals.append(lent_final(e.params[j], values[given[j]]))
         else:
             var d = e.params[j].default_value.copy()

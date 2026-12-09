@@ -120,7 +120,7 @@ from core.result_store import (
 from core.admission_array import admission_array, ADMIT_LAYOUT_STRIDED, ADMIT_RANK_1_OR_2, ADMIT_ACCEPT_GIVEN
 # lane old-python-core r2 F8: a table (MOJOLEARN_X_TABLE) is a member's X only; a function's array is refused in words
 from core.admission_table import table_block_refusal, TABLE_X
-from core.member_param_tree import member_param_json_texts
+from core.member_param_tree import member_param_json_texts, tree_digest_structure, SCHEMA_VALUE_TREE
 
 #: the dtypes a strided function array keeps as they are (every standard code, float16 and bfloat16): the admission
 #: changes the layout and the element types only a descriptor carries; the function's own dtype rules then apply
@@ -1893,6 +1893,16 @@ def function_call_body(plan: FunctionPlan, keys: List[String], values: List[Sche
     the STRIDED bit is a `mojolearn_strided` descriptor, admitted first (`_strided_views`: layout and the element
     types only a descriptor carries; the function's own dtype rules then apply as to any array). One bit test per array
     for every other call."""
+    if plan.params.tree_params and _tree_structure_given(plan.params, keys, values):
+        # lane adapters-thin (row 6): digest(value)'s value given as ONE TREE (every adapter's tree packer) made the
+        # structure text here (core/member_param_tree.mojo `tree_digest_structure`), the text the nine adapter encoders
+        # wrote: the same digest bits. Values copied only when such a TREE is given
+        var structured = values.copy()
+        for k in range(len(structured)):  # small-loop(the given values)
+            if structured[k].kind == SCHEMA_VALUE_TREE and _param_tree_structure(plan.params, keys[k]):
+                var text = tree_digest_structure(structured[k])
+                structured[k] = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, text^)
+        return function_call_body(plan, keys, structured, array_keys, arrays, dsts, values_out, n_values, present)
     if plan.params.tree_params and _json_given(plan.params, keys):
         # lane core-params W8 (row 11): a value given to a "json_text" param made its JSON text by the core's one writer
         # (core/member_param_tree.mojo `member_param_json_texts`, the estimators' too). Lane care-spine: the values
@@ -1902,6 +1912,23 @@ def function_call_body(plan: FunctionPlan, keys: List[String], values: List[Sche
         member_param_json_texts(plan.params, keys, json_values)
         return _function_call_arrays(plan, keys, json_values, array_keys, arrays, dsts, values_out, n_values, present)
     return _function_call_arrays(plan, keys, values, array_keys, arrays, dsts, values_out, n_values, present)
+
+
+def _param_tree_structure(e: SchemaEstimator, key: String) -> Bool:
+    """`key` names a "tree_structure" param of `e` (lane adapters-thin). A pass over the few params."""
+    for j in range(len(e.params)):  # small-loop(the function's parameters)
+        if e.params[j].name == key:
+            return e.params[j].tree_structure
+    return False
+
+
+def _tree_structure_given(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) -> Bool:
+    """Some given value is a TREE under a "tree_structure" param (lane adapters-thin: digest's value). Once per call of a
+    function with tree params; one kind compare per given value for every other call of it."""
+    for k in range(len(values)):  # small-loop(the given values)
+        if values[k].kind == SCHEMA_VALUE_TREE and k < len(keys) and _param_tree_structure(e, keys[k]):
+            return True
+    return False
 
 
 def _json_given(e: SchemaEstimator, keys: List[String]) -> Bool:

@@ -802,6 +802,14 @@ struct SchemaParam(Copyable, Movable):
     # made its JSON text by the core (core/member_param_tree.mojo `member_param_json_texts`), estimator and function
     # params alike; GEN writes `pJ.json_text = True`
     var json_text: Bool
+    # lane adapters-thin (row 6): "tree_structure": true: a TREE value given to this ignored text param is made the
+    # structure text of the value by the core (core/member_param_tree.mojo `tree_digest_structure`: digest(value));
+    # GEN writes `pJ.tree_structure = True`
+    var tree_structure: Bool
+    # lane adapters-thin (rows 25, 26; capi MOJOLEARN_VALUE_UNTYPED): the int / float words of the stated value type for an
+    # untyped double (1 an int and no float, 2 both, 0 no int); -1 (the default): derived from kind_texts (INT / FLOAT
+    # taken); GEN writes `pJ.untyped_rule = <n>` only where the stated type says otherwise
+    var untyped_rule: Int
     # "python_dict_lift": the class a dict given here is lifted to (torch's param groups -> "ParamGroup"; core
     # member_host_lift_groups), "" none; GEN writes `pJ.dict_lift = String("<Class>")`
     var dict_lift: String
@@ -969,6 +977,8 @@ struct SchemaParam(Copyable, Movable):
         self.est_kinds = List[String]()
         self.keep_value = True
         self.json_text = False
+        self.tree_structure = False
+        self.untyped_rule = -1
         self.dict_lift = String("")
         self.positions = False
 
