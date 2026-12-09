@@ -542,6 +542,38 @@ def _outputs(call: _CallP, batch: Int) raises:
     call[].out_dtype = MEMBER_F32
 
 
+def _outputs_keyworded(slot: _SlotP, call: _CallP):
+    """OUTPUTS of a PREDICT with its option words or the forecast query (lane smoke-rest; smoke 17b5d89640
+    identity.m-autoarima-predict "AutoARIMA.predict's member does not size this call's output"): the C library's
+    sizing caller (core/member_host_door.mojo `member_host_call_result`) asks it to size an X-less output the keywords
+    decide, as ARIMA's `_outputs_named` answers it: `dst.rows` the fitted series, `out_cols` the width end - start,
+    read as `_predict` reads them. A call `_predict` refuses (another query, unfitted, steps missing, an empty span)
+    is answered 0 x 0, so the door keeps the plain answer and the call refuses in its own words. A handful of word
+    reads, once per sizing call."""
+    call[].classes = 0
+    call[].out_dtype = MEMBER_F32
+    call[].dst.rows = 0
+    call[].out_cols = 0
+    var query = _query(call)
+    var forecast = query == AUTOARIMA_QUERY_FORECAST
+    if (query != 0 and not forecast) or not slot[].fitted or not slot[].ever_fitted:
+        return
+    if forecast and _options(call) == 0:
+        return
+    var observations = slot[].search.n_obs
+    var start: Int
+    var end: Int
+    if forecast:
+        start = observations
+        end = observations + _option_int(call, 0, 0)
+    else:
+        start = _option_int(call, 0, 0)
+        end = _option_int(call, 1, observations) if _options(call) > 2 and _option(call, 2) != 0.0 else observations
+    if end - start >= 1:
+        call[].dst.rows = slot[].search.batch
+        call[].out_cols = end - start
+
+
 def _capabilities() -> Int:
     # no MEMBER_CAN_IMPORT: a state is not rebuilt from blocks here (save / load is lane S1's, C_LIBRARY_PASS3_SPEC.md
     # 6); no MEMBER_BORROWS_FIT: nothing the caller lends is kept (the model states own their copies)
@@ -582,7 +614,11 @@ def _autoarima_member(operation: Int, address: Int) raises -> Int:
     elif operation == MEMBER_OP_PREDICT:
         _predict(slot, call)
     elif operation == MEMBER_OP_OUTPUTS:
-        _outputs(call, slot[].search.batch if slot[].searched else 0)
+        if (call[].flags & ~(MEMBER_FIT_OPTIONS | MEMBER_FAMILY_QUERY)) == MEMBER_OP_PREDICT and (
+                call[].flags & (MEMBER_FIT_OPTIONS | MEMBER_FAMILY_QUERY)) != 0:
+            _outputs_keyworded(slot, call)  # lane smoke-rest: the keywords' width (one compare for the plain ask)
+        else:
+            _outputs(call, slot[].search.batch if slot[].searched else 0)
     elif operation == MEMBER_OP_EXPORT:
         _export(slot, call)
     elif operation == MEMBER_OP_IMPORT:
