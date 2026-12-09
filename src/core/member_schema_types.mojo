@@ -1165,6 +1165,11 @@ comptime METHOD_X_VECTOR_COLUMN = 2
 #: one column (size, 1) ("x_any_rank": VariogramModel's lags); the answer in X's shape (capi `_x_answer_extents`)
 comptime METHOD_X_LEAD_ROWS = 3
 comptime METHOD_X_ANY_RANK = 4
+#: lane thin7-core (item 1 X4; was python_capi `_x_in`'s reshape and MATLAB's rank-4 refusal / reorder): a CNN method's
+#: images (n, c, h, w) ("x_rank4", MOJOLEARN_INPUT_X4) taken as n rows of c * h * w C-order columns (core/admission_array
+#: .mojo's rows / cols of a rank-4 descriptor, converted once to C order when it is not); a rank-2 X as it is. The C
+#: root's `_strided_in` admits rank 4 for it (capi; FOR dev-cpu-audit in thin7-core-RESULT.md)
+comptime METHOD_X_IMAGES = 5
 
 
 struct SchemaMethod(Copyable, Movable):

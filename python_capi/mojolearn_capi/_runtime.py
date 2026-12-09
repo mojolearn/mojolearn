@@ -147,8 +147,6 @@ _VENDORS = ("cpu", "metal", "cuda", "hip")
 
 _VALUE = _K.VALUE_KINDS
 _IN = _K.INPUTS
-# lane wiring-core (MOJOLEARN_INPUT_X4: a CNN's rank-4 images); 0 for a manifest generated before it
-_IN_X4 = _IN.get("x4", 0)
 _OUT = _K.OUTPUTS
 _ROLE = _K.ROLES
 # ABI 11 value kinds and the LENT flag (read with their header numbers as defaults, so an older manifest still loads
@@ -1232,28 +1230,15 @@ def _x_given_in(X, arg="X"):
     return _array_in(X, _GIVEN_CODES, (1, 2), arg)
 
 
-def _x_in(X, arg="X", x3=False, xdtype=None, x4=False):
+def _x_in(X, arg="X", x3=False, xdtype=None):
     """X of a fit or a call: a sparse matrix as its descriptor; for a method that takes X of rank 3 (`x3`: the
     method's MOJOLEARN_INPUT_X3), a rank-3 array as n rows of t * f columns with its step count t; an X the manifest
     gives as "given" (`_x_given_in`) or "C64" (complex64, converted once when it is not); else a dense matrix (THE
-    COPY RULE). Lane wiring-core (parity-main G17 W1): for a method of MOJOLEARN_INPUT_X4 (`x4`: a CNN's images), a
-    rank-4 array (n, c, h, w) as n rows of c * h * w columns: a view of C-order memory (numpy lays out any other once,
-    as the matrix rule does)."""
+    COPY RULE). A CNN's rank-4 images (n, c, h, w) go as their strided descriptor: the core lays them out as n rows
+    of c * h * w (lane thin7-core: the method's x form METHOD_X_IMAGES; was the reshape here)."""
     layout = _sparse_layout(X)
     if layout is not None:
         return _sparse_in(X, layout, arg)
-    if x4 and _np is not None:
-        # REMAINDER (lane thin6-core, item 1: needs capi `_strided_in` to admit rank 4 for a method of
-        # MOJOLEARN_INPUT_X4 as n rows of c * h * w; FOR lane dev-cpu in thin6-core-RESULT.md): until then the images'
-        # (n, c * h * w) view of C-order memory is laid out here; a list is laid out once (`_laid_out`)
-        arr = X if getattr(X, "ndim", None) == 4 else (_laid_out(X, arg) if not hasattr(X, "ndim") else None)
-        if arr is not None and arr.ndim == 4:
-            arr = _np.asarray(arr)
-            found = _matrix_in(arr.reshape(arr.shape[0], -1), arg)
-            found.keep = (found.keep, arr, X)
-            return found
-        if arr is not None and arr is not X:
-            X = arr  # (a list laid out once: never a second time below)
     if xdtype == "given":
         # (lane thin6-core, item 1: a "given" X of rank 3, train_steps' ids, is no longer reshaped here: `_x_given_in`
         # describes it as ONE rank-3 strided descriptor in its dtype, which the core admits as given, steps its second
@@ -5167,7 +5152,7 @@ class _Estimator:
         if isinstance(y, _Columns):
             cols_y, y = y, None
         x = _NO_IN if (X is None and (cols_x is not None or not slot.inputs & _IN["X"])) else _x_in(
-            X, x3=slot.inputs & _IN["x3"], xdtype=slot.xdtype, x4=slot.inputs & _IN_X4)
+            X, x3=slot.inputs & _IN["x3"], xdtype=slot.xdtype)
         # ABI 14 (core-labels-out row 4): y AS THE CALLER HOLDS IT, classes MOJOLEARN_CLASSES_GIVEN: the core routes it by
         # the method's schema inputs (labels encoded, targets cast, a y taken as given kept) and refuses in its words;
         # a waiting set_params is applied by the core before the fit (core-params row 16)
@@ -5349,7 +5334,7 @@ class _Estimator:
         """X of a call: absent for a method without X (or an optional X not given), else by the copy rule."""
         if X is None and (not slot.inputs & _IN["X"] or slot.x_optional):
             return _NO_IN
-        return _x_in(X, x3=slot.inputs & _IN["x3"], xdtype=slot.xdtype, x4=slot.inputs & _IN_X4)
+        return _x_in(X, x3=slot.inputs & _IN["x3"], xdtype=slot.xdtype)
 
     def _apply(self, slot, X, y, w, kw, inputs=None):
         """One call of a fitted estimator by slot: a rows output sized by mojolearn_member_outputs and written by
@@ -5744,8 +5729,7 @@ class _Estimator:
         na, _k, aaddr, aranks, ashapes, adtypes, akeep = _block_arrays(specs, tuple(a for _, a in pairs))
         akeys = (c_char_p * na)(*[key.encode("utf-8") for key, _ in pairs]) if na else None
         x = _NO_IN if (X is None and not slot.inputs & _IN["X"]) else _x_in(X, x3=slot.inputs & _IN["x3"],
-                                                                             xdtype=slot.xdtype,
-                                                                             x4=slot.inputs & _IN_X4)
+                                                                             xdtype=slot.xdtype)
         ya = _NO_IN if y is None or not slot.takes_y else _y_in(y)  # ABI 14: as the caller holds it
         wa = _NO_IN if w is None else _weights_in(w)
         # (adapters3, wire6 W6-1: X's column names as the reserved "feature_names_in")
