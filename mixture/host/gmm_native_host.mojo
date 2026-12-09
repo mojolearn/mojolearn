@@ -5,7 +5,7 @@ body (mixture/host/gmm_native_host_score.mojo), reached with typed words."""
 from core.shared_slot import SharedSlot
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.hostptr import f32_ptr, f64_ptr, read_f32
-from core.mixture_native_api import MIXTURE_NATIVE_ABI
+from mixture.mixture_native_api import MIXTURE_NATIVE_ABI
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from mixture.gmm_native_dispatch import GmmNativeBackend, gmm_native_dispatch
 from mixture.host.gmm_host_oracle import GmmHostParams, gmmh_covariance_type_from_name, gmmh_init_params_from_name

@@ -150,7 +150,7 @@ from x_cluster.flowsom_host import flowsom_host_v1
 from x_cluster.flowsom_device import flowsom_device_v1
 # Mixture (26)
 from mixture.mixture_member import mixture_member_v2
-from core.mixture_native_api import GmmDriver, MIXTURE_NATIVE_CAPABILITIES, MIXTURE_NATIVE_COUNT
+from mixture.mixture_native_api import GmmDriver, MIXTURE_NATIVE_CAPABILITIES, MIXTURE_NATIVE_COUNT
 from mixture.host.gmm_native_host import gmm_native_host_v1
 from mixture.gmm_native_device import gmm_native_device_v1
 # Density (27) and the Hierarchy's labeled reference
