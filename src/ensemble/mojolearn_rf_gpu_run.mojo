@@ -52,7 +52,7 @@ from ensemble.forest_inference_model import (
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
 from ensemble.instruments import StageTimes
 from ensemble.randomforest import RandomForestMetaData, ForestPrep
-from ensemble.mojolearn_rf_multi_run import rf_multi_classifier_fit_forest
+from ensemble.mojolearn_rf_multi_run import rf_multi_classifier_fit_forest, rf_multi_regressor_fit_forest
 from ensemble.mojolearn_rf_run import (
     DT,
     CLT,
@@ -473,6 +473,16 @@ def _rf_regressor_fit[ROWMAJOR: Bool = False, ROWS: Bool = False](params: Forest
     handle (as the classifier). Runs bare (module note)."""
     var bt = StageTimes()
     var t_bind = bt.start()
+    # THE OUTPUTS WORD (lane trees-multi2, XF_W_OUTPUTS): read ONCE per fit; a regressor fit of 2 or more target
+    # columns builds over the multi-output regression objective (ensemble/mojolearn_rf_multi_run.mojo; its label word
+    # is the row's original index, int32). A single-output fit pays this one compare and runs the body it ran before.
+    if params.outputs > 1:
+        comptime if ROWS:
+            raise Error("rf_regressor_fit: a multi-output fit takes its rows from the host")
+        else:
+            var multi = rf_multi_regressor_fit_forest[ROWMAJOR](params, bt)
+            fit_loop_put(params.loop, multi.fit_loop)
+            return _rf_keep_forest(multi, bt, t_bind)
     var forest = _rf_regressor_fit_forest[ROWMAJOR, ROWS](params, bt)
     # The fit loop words the door asked for (XF_W_LOOP; lane alm-forest):
     # `fit_forest_prepared`'s tree loop, read once after the fit.
@@ -560,8 +570,10 @@ struct RfGpuForest(ForestImage):
         return forest_predict_resident_into_gpu_native[True, True](handle, x, out_addr, rows, cols, outputs)
 
     @staticmethod
-    def resident_labels(handle: Int, x: Int, out_addr: Int, rows: Int, cols: Int, outputs: Int) raises -> Int:
-        return forest_predict_resident_labels_gpu_native[True](handle, x, out_addr, rows, cols, outputs)
+    def resident_labels(handle: Int, x: Int, out_addr: Int, rows: Int, cols: Int, outputs: Int,
+                        groups: Int) raises -> Int:
+        # `groups` (lane trees-multi2): a multi-output classifier's per-output codes, the argmax on the device
+        return forest_predict_resident_labels_gpu_native[True](handle, x, out_addr, rows, cols, outputs, groups)
 
     @staticmethod
     def resident_release(handle: Int) raises:
@@ -625,12 +637,12 @@ struct RfGpuForest(ForestImage):
 
     @staticmethod
     def resident_rows(mode: Int, handle: Int, store_id: Int, idx: Int, out_addr: Int, rows: Int,
-                      cols: Int, outputs: Int) raises -> Int:
+                      cols: Int, outputs: Int, groups: Int) raises -> Int:
         # XF_RESIDENT_ROWS (lane vdf-scope-trees2a): the rows of the store
         # taken on the device and read there by the snapshot (one context).
         var store = RF_STORE.get_or_create_ptr()
         return forest_resident_rows_native[True](store[], rf_store_ctx(), mode, handle, store_id, idx,
-                                                 out_addr, rows, cols, outputs)
+                                                 out_addr, rows, cols, outputs, groups)
 
 
 def _rf_store_op(op: Int, a: List[Int], p: List[Int]) raises -> Int:

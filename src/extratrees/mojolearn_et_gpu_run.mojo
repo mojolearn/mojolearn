@@ -122,10 +122,8 @@ struct EtGpuForest(ForestImage):
 
     @staticmethod
     def fit(classifier: Bool, row_major: Bool, args: ForestFitArgs) raises -> Int:
-        if args.outputs > 1:
-            # XF_W_OUTPUTS (lane trees-multioutput): the ExtraTrees builder fits one label output; the member refuses a
-            # 2-D y first, this guards the image's own ABI. One compare per fit
-            raise Error("NotImplementedError: mojolearn: the ExtraTrees fit takes one label output")
+        # XF_W_OUTPUTS: the ExtraTrees classifier fits several label outputs (lane trees-multi2: the builder's MULTI
+        # passes) and the regressor several targets (audit trees-multi2: `_et_regressor_fit_run`'s multi-output arm)
         if classifier:
             if row_major:
                 return _et_fit_native[True, True](args)
@@ -168,8 +166,10 @@ struct EtGpuForest(ForestImage):
         return forest_predict_resident_into_gpu_native[False, True](handle, x, out_addr, rows, cols, outputs)
 
     @staticmethod
-    def resident_labels(handle: Int, x: Int, out_addr: Int, rows: Int, cols: Int, outputs: Int) raises -> Int:
-        return forest_predict_resident_labels_gpu_native[False](handle, x, out_addr, rows, cols, outputs)
+    def resident_labels(handle: Int, x: Int, out_addr: Int, rows: Int, cols: Int, outputs: Int,
+                        groups: Int) raises -> Int:
+        # `groups` (lane trees-multi2): a multi-output ExtraTrees classifier's per-output codes, argmax on the device
+        return forest_predict_resident_labels_gpu_native[False](handle, x, out_addr, rows, cols, outputs, groups)
 
     @staticmethod
     def resident_release(handle: Int) raises:
@@ -231,12 +231,12 @@ struct EtGpuForest(ForestImage):
 
     @staticmethod
     def resident_rows(mode: Int, handle: Int, store_id: Int, idx: Int, out_addr: Int, rows: Int,
-                      cols: Int, outputs: Int) raises -> Int:
+                      cols: Int, outputs: Int, groups: Int) raises -> Int:
         # XF_RESIDENT_ROWS (lane vdf-scope-trees2a): the rows of the store
         # taken on the device and read there by the snapshot (one context).
         var store = ET_STORE.get_or_create_ptr()
         return forest_resident_rows_native[False](store[], et_store_ctx(), mode, handle, store_id, idx,
-                                                  out_addr, rows, cols, outputs)
+                                                  out_addr, rows, cols, outputs, groups)
 
 
 def _et_store_op(op: Int, a: List[Int], p: List[Int]) raises -> Int:

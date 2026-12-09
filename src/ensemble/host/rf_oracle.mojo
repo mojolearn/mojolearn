@@ -1561,7 +1561,113 @@ def _host_multi_threads(
         threads.append(sp)
 
 
-def _node_best_split[MULTI: Bool = False](
+def host_multi_output_reg_gain(
+    csubs: List[List[UInt32]],
+    lsubs: List[List[Int32]],
+    wsubs: List[List[Int32]],
+    i: Int,
+    n_bins: Int,
+    criterion: Int,
+    weighted: Bool,
+    wscale: Float32,
+    scales: List[Float32],
+) -> Float32:
+    """THE MULTI-OUTPUT REGRESSION GAIN (lane trees-multi2), the host spelling of
+    `MultiOutputRegressionObjective.GainPerSplit`
+    (ensemble/decisiontree/batched_levelalgo/multi_output_objective.mojo): each
+    output's gain is this file's single-output regression gain over that
+    output's plane (`csubs[o]` counts, `lsubs[o]` fixed-point label sums,
+    `wsubs[o]` fixed-point weights, cumulative) with that output's label scale,
+    folded in output order through `ftz`, then divided by the output count
+    through `ftz`. A candidate any output rejects returns the sentinel. The
+    weighted bin's min_weight_leaf test is the caller's (the same rows in
+    every plane)."""
+    var total = Float32(0)
+    var n_out = len(csubs)
+    for o in range(n_out):  # small-loop(the outputs: the fixed fold order 0 .. n_outputs - 1)
+        var g: Float32
+        if weighted:
+            g = host_weighted_reg_gain(criterion, wsubs[o], lsubs[o], i, n_bins, scales[o], wscale)
+        elif criterion == RF_POISSON:
+            g = host_poisson_gain(csubs[o], lsubs[o], i, n_bins, scales[o])
+        elif criterion == RF_GAMMA:
+            g = host_gamma_gain(csubs[o], lsubs[o], i, n_bins, scales[o])
+        elif criterion == RF_INVERSE_GAUSSIAN:
+            g = host_inverse_gaussian_gain(csubs[o], lsubs[o], i, n_bins, scales[o])
+        else:
+            g = host_mse_gain(csubs[o], lsubs[o], i, n_bins, scales[o])
+        if g == RF_SPLIT_MIN:
+            return RF_SPLIT_MIN
+        total = ftz(total + g)
+    return ftz(total / Float32(n_out))
+
+
+def _host_multi_reg_threads(
+    mut threads: List[HostSplit],
+    counts: List[UInt32],
+    label_sums: List[Int32],
+    wraw: List[Int32],
+    nb: Int,
+    global_sample_count: Int64,
+    mo_outputs: Int,
+    criterion: Int,
+    weighted: Bool,
+    wscale: Float32,
+    scales: List[Float32],
+    min_weight_leaf: Float32,
+    p: RfHostParams,
+    q: RfHostQuantiles,
+    col_q: Int,
+    col: Int,
+):
+    """THE MULTI-OUTPUT REGRESSION `GainStrided` of one (node, column), thread
+    by thread (lane trees-multi2; the device's
+    `MultiOutputRegressionObjective.GainStrided`): the node's count is the
+    plane total over `mo_outputs`, `n_left` plane 0's; each output's cumulative
+    plane copied once into its own lists; the weighted bin's min_weight_leaf on
+    plane 0's weights (every plane holds the same rows); the gain is
+    `host_multi_output_reg_gain`."""
+    var count = global_sample_count // Int64(mo_outputs)
+    var csubs = List[List[UInt32]](capacity=mo_outputs)
+    var lsubs = List[List[Int32]](capacity=mo_outputs)
+    var wsubs = List[List[Int32]](capacity=mo_outputs)
+    for o in range(mo_outputs):  # small-loop(the outputs, once per node and column)
+        var c = List[UInt32](length=nb, fill=UInt32(0))
+        var l = List[Int32](length=nb, fill=Int32(0))
+        var w = List[Int32](length=nb if weighted else 0, fill=Int32(0))
+        for b in range(nb):  # small-loop(one plane's bins)
+            c[b] = counts[o * nb + b]
+            l[b] = label_sums[o * nb + b]
+            if weighted:
+                w[b] = wraw[o * nb + b]
+        csubs.append(c^)
+        lsubs.append(l^)
+        wsubs.append(w^)
+    var msl = Int64(p.min_samples_leaf)
+    for t in range(RF_TPB):
+        var sp = HostSplit.empty()
+        var i = t
+        while i < nb:
+            var n_left = Int64(Int(counts[i]))
+            var n_right = count - n_left
+            var mw_ok = True
+            if weighted and min_weight_leaf > Float32(0):
+                var mw_total = _dequantize(wraw[nb - 1], wscale)
+                var mw_left = _dequantize(wraw[i], wscale)
+                var mw_right = mw_total - mw_left
+                mw_ok = not (mw_left < min_weight_leaf or mw_right < min_weight_leaf)
+            if n_left >= msl and n_right >= msl and mw_ok:
+                var gain = host_multi_output_reg_gain(csubs, lsubs, wsubs, i, nb, criterion, weighted, wscale, scales)
+                if gain > p.min_impurity_decrease:
+                    _ = sp.update(HostSplit(
+                        Int32(0), q.values[col_q + i], Int32(col), gain,
+                        n_left, Int64(0), Int32(i), Int32(i),
+                    ))
+            i += RF_TPB
+        threads.append(sp)
+
+
+def _node_best_split[MULTI: Bool = False, MREG: Bool = False](
     item: HostWorkItem,
     row_ids: List[Int32],
     q: RfHostQuantiles,
@@ -1584,8 +1690,18 @@ def _node_best_split[MULTI: Bool = False](
     mo_outputs: Int = 0,
     mo_stride: Int = 0,
     mo_codes: Int = 0,
+    mo_scales: List[Float32] = List[Float32](),
 ) raises -> HostSplit:
-    """One node of one sampling round: `phase_setup_kernel`'s column sample,
+    """MREG (lane trees-multi2, selected once per fit by `rf_host_fit`): a
+    multi-output REGRESSOR, `labels_i` each row's original index, `mo_codes`
+    the address of the float32 targets (original rows x `mo_outputs`,
+    row-major), `mo_scales` each output's label scale: one regression plane
+    per output (each row's target of output o into plane o with output o's
+    scale, the weighted bin's label * weight likewise), the gain
+    `host_multi_output_reg_gain` on the node's count with plane 0's left
+    count (the device's `MultiOutputRegressionObjective`).
+
+    One node of one sampling round: `phase_setup_kernel`'s column sample,
     then per sampled column `build_histograms_kernel`, `pdf_to_cdf`,
     `Gain` per thread, the pinned reduction and `_publish_to_global`, then
     DEVIATION 2502's purity store. Returns the node's slot.
@@ -1610,8 +1726,10 @@ def _node_best_split[MULTI: Bool = False](
         var nb = Int(q.n_bins[col])
         var col_q = col * max_n_bins
         var planes = n_classes if classification else 1
+        comptime if MREG:
+            planes = mo_outputs  # one regression plane per output (lane trees-multi2)
         var counts = List[UInt32](length=nb * planes, fill=UInt32(0))
-        var label_sums = List[Int32](length=nb, fill=Int32(0))
+        var label_sums = List[Int32](length=nb * planes if MREG else nb, fill=Int32(0))
         # The weighted bin's fixed-point weight plane (empty when unweighted).
         var weighted = wscale > Float32(0)
         var wraw = List[Int32](length=nb * planes if weighted else 0, fill=Int32(0))
@@ -1630,6 +1748,21 @@ def _node_best_split[MULTI: Bool = False](
                     counts[moff] = counts[moff] + UInt32(1)
                     if weighted:
                         wraw[moff] = wraw[moff] + Int32(weights[row] * wscale)
+                continue
+            comptime if MREG:
+                # the multi-output regression objective's `IncrementHistogram`: output o's target (by the row's
+                # original index) into plane o with output o's scale, output 0 first (the bins' quantizer)
+                var targets = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=mo_codes)
+                var tbase = Int(labels_i[row]) * mo_outputs
+                for o in range(mo_outputs):  # small-loop(the outputs of one row)
+                    var roff = o * nb + b
+                    if weighted:
+                        label_sums[roff] = label_sums[roff] + Int32((targets[tbase + o] * weights[row]) * mo_scales[o])
+                        counts[roff] = counts[roff] + UInt32(1)
+                        wraw[roff] = wraw[roff] + Int32(weights[row] * wscale)
+                    else:
+                        label_sums[roff] = label_sums[roff] + Int32(targets[tbase + o] * mo_scales[o])
+                        counts[roff] = counts[roff] + UInt32(1)
                 continue
             if classification:
                 var off = Int(labels_i[row]) * nb + b
@@ -1659,9 +1792,14 @@ def _node_best_split[MULTI: Bool = False](
             if class_count > max_class_count:
                 max_class_count = class_count
             global_sample_count += class_count
-        if not classification:
-            for b in range(1, nb):
-                label_sums[b] = label_sums[b] + label_sums[b - 1]
+        comptime if MREG:
+            for pl in range(planes):  # small-loop(the outputs' planes)
+                for b in range(1, nb):
+                    label_sums[pl * nb + b] = label_sums[pl * nb + b] + label_sums[pl * nb + b - 1]
+        else:
+            if not classification:
+                for b in range(1, nb):
+                    label_sums[b] = label_sums[b] + label_sums[b - 1]
         # `Gain` (`objectives.mojo:777-812`, `:1316-1352`): thread `t` strides
         # the bins from `t` by the block width.
         var threads = List[HostSplit](capacity=RF_TPB)
@@ -1672,7 +1810,13 @@ def _node_best_split[MULTI: Bool = False](
                 threads, counts, wraw, nb, global_sample_count, mo_outputs, mo_stride, criterion, weighted,
                 wscale, min_weight_leaf, p, q, col_q, col,
             )
-        for t in range(0 if MULTI else RF_TPB):
+        comptime if MREG:
+            # the multi-output regression objective's `GainStrided` per thread (lane trees-multi2)
+            _host_multi_reg_threads(
+                threads, counts, label_sums, wraw, nb, global_sample_count, mo_outputs, criterion, weighted,
+                wscale, mo_scales, min_weight_leaf, p, q, col_q, col,
+            )
+        for t in range(0 if (MULTI or MREG) else RF_TPB):
             var sp = HostSplit.empty()
             var i = t
             while i < nb:
@@ -1770,7 +1914,7 @@ def _is_expandable(count: Int, depth: Int, leaf_counter: Int, p: RfHostParams) -
     return True
 
 
-def rf_host_fit[MULTI: Bool = False](
+def rf_host_fit[MULTI: Bool = False, MREG: Bool = False](
     var x: List[Float32],
     labels_i: List[Int32],
     labels_f: List[Float32],
@@ -1789,8 +1933,17 @@ def rf_host_fit[MULTI: Bool = False](
     mo_stride: Int = 0,
     mo_codes: Int = 0,
     mo_rows: Int = 0,
+    mo_scales: List[Float32] = List[Float32](),
 ) raises -> RfHostForest:
     """`fit_forest`, `ensemble/randomforest.mojo:2299-2849`, on the host.
+
+    MREG (lane trees-multi2): a multi-output REGRESSOR, selected ONCE per fit
+    by the caller: `labels_i` each row's original index (below `mo_rows`),
+    `mo_codes` the address of the float32 targets (`mo_rows` x `mo_outputs`,
+    row-major), `mo_scales` each output's label scale, `n_unique_labels` the
+    `mo_outputs` planes, `classification` False; the device's
+    `fit_forest(label_codes=...)` over `MultiOutputRegressionObjective`
+    (`_node_best_split`, `_rf_host_tree`). MREG False: every statement it ran.
 
     MULTI (lane trees-multioutput): a multi-output classifier, selected ONCE
     per fit by the caller (ensemble/mojolearn_rf_host_run.mojo): `labels_i`
@@ -1835,8 +1988,19 @@ def rf_host_fit[MULTI: Bool = False](
             for r in range(n_rows):
                 if Int(labels_i[r]) < 0 or Int(labels_i[r]) >= n_unique_labels:
                     raise Error("rf host: class codes must lie in [0, n_classes)")
-    elif len(labels_f) != n_rows:
-        raise Error("rf host: y must hold n_rows targets")
+    else:
+        comptime if MREG:
+            # lane trees-multi2: the rows' original indices into the targets (rows x outputs)
+            if mo_outputs < 2 or mo_outputs != n_unique_labels or len(mo_scales) != mo_outputs:
+                raise Error("rf host: a multi-output regressor fit needs one plane and one scale per output")
+            if mo_codes == 0 or mo_rows < n_rows or len(labels_i) != n_rows:
+                raise Error("rf host: a multi-output regressor fit needs its targets and row indices")
+            for r in range(n_rows):
+                if Int(labels_i[r]) < 0 or Int(labels_i[r]) >= mo_rows:
+                    raise Error("rf host: a multi-output row index lies outside the targets")
+        else:
+            if len(labels_f) != n_rows:
+                raise Error("rf host: y must hold n_rows targets")
     rf_host_check_params(p, classification)
     # No missing-value arm: a NaN bins left but partitions right, and at
     # unlimited depth the fit never returned (`has_nan_f32_threaded`).
@@ -1951,32 +2115,32 @@ def rf_host_fit[MULTI: Bool = False](
     var loop_start = fit_loop_start()
     if tree_tasks <= 1:
         for t in range(p.n_trees):
-            trees[t] = _rf_host_tree[MULTI](
+            trees[t] = _rf_host_tree[MULTI, MREG](
                 t, x, q, labels_i, labels_f, weights, weight_cdf,
                 weighted_rows, weighted_obj, wscale, n_rows, n_cols,
                 n_unique_labels, n_classes, classification, p, criterion,
                 label_scale, tree_start, n_sampled, original_cols, max_rounds,
                 weight_qcdf=weight_qcdf, retain_importance=retain_importance,
-                min_weight_leaf=min_weight_leaf, mo_outputs=mo_outputs, mo_stride=mo_stride, mo_codes=mo_codes,
+                min_weight_leaf=min_weight_leaf, mo_outputs=mo_outputs, mo_stride=mo_stride, mo_codes=mo_codes, mo_scales=mo_scales,
             )
     else:
         var tree_chunk = host_predict_chunk(p.n_trees, tree_tasks)
         var failed = List[Bool](length=tree_tasks, fill=False)
         var messages = List[String](length=tree_tasks, fill=String(""))
         var n_trees = p.n_trees
-        def _tree_task(task: Int) {mut trees, mut failed, mut messages, imm x, imm q, imm labels_i, imm labels_f, imm weights, imm weight_cdf, imm weight_qcdf, imm weighted_rows, imm weighted_obj, imm wscale, imm n_rows, imm n_cols, imm n_unique_labels, imm n_classes, imm classification, imm p, imm criterion, imm label_scale, imm tree_start, imm n_sampled, imm original_cols, imm max_rounds, imm tree_chunk, imm n_trees, imm retain_importance, imm min_weight_leaf, imm mo_outputs, imm mo_stride, imm mo_codes}:
+        def _tree_task(task: Int) {mut trees, mut failed, mut messages, imm x, imm q, imm labels_i, imm labels_f, imm weights, imm weight_cdf, imm weight_qcdf, imm weighted_rows, imm weighted_obj, imm wscale, imm n_rows, imm n_cols, imm n_unique_labels, imm n_classes, imm classification, imm p, imm criterion, imm label_scale, imm tree_start, imm n_sampled, imm original_cols, imm max_rounds, imm tree_chunk, imm n_trees, imm retain_importance, imm min_weight_leaf, imm mo_outputs, imm mo_stride, imm mo_codes, imm mo_scales}:
             var lo = task * tree_chunk
             var hi = min(lo + tree_chunk, n_trees)
             try:
                 for t in range(lo, hi):
-                    trees[t] = _rf_host_tree[MULTI](
+                    trees[t] = _rf_host_tree[MULTI, MREG](
                         t, x, q, labels_i, labels_f, weights, weight_cdf,
                         weighted_rows, weighted_obj, wscale, n_rows, n_cols,
                         n_unique_labels, n_classes, classification, p,
                         criterion, label_scale, tree_start, n_sampled,
                         original_cols, max_rounds,
                         weight_qcdf=weight_qcdf, retain_importance=retain_importance,
-                        min_weight_leaf=min_weight_leaf, mo_outputs=mo_outputs, mo_stride=mo_stride, mo_codes=mo_codes,
+                        min_weight_leaf=min_weight_leaf, mo_outputs=mo_outputs, mo_stride=mo_stride, mo_codes=mo_codes, mo_scales=mo_scales,
                     )
             except e:
                 failed[task] = True
@@ -2058,6 +2222,50 @@ def _host_multi_leaf(
                 )
 
 
+def _host_multi_reg_leaf(
+    mut vleaf: List[Float32],
+    at: Int,
+    row_ids: List[Int32],
+    begin: Int,
+    count: Int,
+    labels_i: List[Int32],
+    weights: List[Float32],
+    weighted_obj: Bool,
+    wscale: Float32,
+    mo_outputs: Int,
+    mo_codes: Int,
+    mo_scales: List[Float32],
+):
+    """One leaf of a multi-output regression tree at `vleaf[at ..]` (lane trees-multi2): the device's `leaf_kernel`
+    over `MultiOutputRegressionObjective` (`IncrementHistogram`, `SetLeafVectorOwn`): per output the fixed-point label
+    sum with that output's scale and the count (or the fixed-point weights), then the single-output regression leaf
+    rule of `_rf_host_tree` (the dequantized sum over the count, or over the dequantized weight; a zero total leaves
+    0)."""
+    var targets = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=mo_codes)
+    for o in range(mo_outputs):  # small-loop(the outputs of one leaf)
+        var scale = mo_scales[o]
+        var label_sum = Int32(0)
+        var cnt = UInt32(0)
+        var wsum = Int32(0)
+        for j in range(begin, begin + count):  # native data loop (the leaf's rows)
+            var row = Int(row_ids[j])
+            var y = targets[Int(labels_i[row]) * mo_outputs + o]
+            if weighted_obj:
+                label_sum = label_sum + Int32((y * weights[row]) * scale)
+                wsum = wsum + Int32(weights[row] * wscale)
+            else:
+                label_sum = label_sum + Int32(y * scale)
+                cnt = cnt + UInt32(1)
+        if weighted_obj:
+            var wleaf = _dequantize(wsum, wscale)
+            if wleaf > 0:
+                vleaf[at + o] = ftz(_dequantize(label_sum, scale) / wleaf)
+        else:
+            var weight = Int64(Int(cnt))
+            if weight > 0:
+                vleaf[at + o] = ftz(_dequantize(label_sum, scale) / weight.cast[DType.float32]())
+
+
 @fieldwise_init
 struct _RfHostTree(Movable):
     """One fitted tree's node arrays, in node order (`_rf_host_tree`)."""
@@ -2070,7 +2278,7 @@ struct _RfHostTree(Movable):
     var counts: List[Int32]
 
 
-def _rf_host_tree[MULTI: Bool = False](
+def _rf_host_tree[MULTI: Bool = False, MREG: Bool = False](
     t: Int,
     x: List[Float32],
     q: RfHostQuantiles,
@@ -2099,6 +2307,7 @@ def _rf_host_tree[MULTI: Bool = False](
     mo_outputs: Int = 0,
     mo_stride: Int = 0,
     mo_codes: Int = 0,
+    mo_scales: List[Float32] = List[Float32](),
 ) raises -> _RfHostTree:
     """Tree `t` of `rf_host_fit`: its row sample, `NodeQueue` walk, splits,
     partitions and leaves (`fit_forest`'s per-tree body,
@@ -2160,11 +2369,11 @@ def _rf_host_tree[MULTI: Bool = False](
             var retry = List[Int]()
             for a in range(len(active)):
                 var orig = active[a]
-                var s = _node_best_split[MULTI](
+                var s = _node_best_split[MULTI, MREG](
                     items[orig], row_ids, q, labels_i, labels_f,
                     classification, n_classes, n_rows, n_cols, p.max_n_bins,
                     p, criterion, label_scale, tree_id, k, sample_offset,
-                    weights, wscale, min_weight_leaf, mo_outputs, mo_stride, mo_codes,
+                    weights, wscale, min_weight_leaf, mo_outputs, mo_stride, mo_codes, mo_scales,
                 )
                 # `_read_splits_host` (`builder.mojo:1733-1763`): a pure node
                 # is a leaf whatever its slot holds.
@@ -2271,6 +2480,12 @@ def _rf_host_tree[MULTI: Bool = False](
             # planes, output after output
             _host_multi_leaf(vleaf, node * n_out, row_ids, begin, count, labels_i, weights, weighted_obj, wscale,
                              mo_outputs, mo_stride, mo_codes)
+            continue
+        comptime if MREG:
+            # the multi-output regression objective's leaf (lane trees-multi2): each output's mean with its own
+            # scale, the single-output regression leaf rule per output
+            _host_multi_reg_leaf(vleaf, node * n_out, row_ids, begin, count, labels_i, weights, weighted_obj, wscale,
+                                 mo_outputs, mo_codes, mo_scales)
             continue
         if classification and weighted_obj:
             # `leaf_kernel` over `WeightedClassificationBin`, then

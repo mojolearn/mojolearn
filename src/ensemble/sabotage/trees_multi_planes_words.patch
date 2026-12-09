@@ -1,0 +1,12 @@
+diff --git a/ensemble/forest_multi_output.mojo b/ensemble/forest_multi_output.mojo
+--- a/ensemble/forest_multi_output.mojo
++++ b/ensemble/forest_multi_output.mojo
+@@ -98,7 +98,7 @@
+     if shape.planes() > MULTI_OUTPUT_PLANES_MAX:
+         raise Error("ValueError: mojolearn: a multi-output " + estimator + " holds n_outputs x the largest class "
+             + "count = " + String(n_outputs) + " x " + String(shape.stride) + " = " + String(shape.planes())
+-            + " class values per leaf; the tree builder's leaf holds at most " + String(MULTI_OUTPUT_PLANES_MAX)
++            + " class values a leaf; the tree builder's leaf holds at most " + String(MULTI_OUTPUT_PLANES_MAX)  # SABOTAGE (trees-multi-planes-words)
+             + ". Use MultiOutputClassifier(" + estimator + "(...)), one model per output")
+     return shape^
+

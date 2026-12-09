@@ -279,8 +279,8 @@
             ""
           ],
           "stage": "construct",
-          "value": "str|dict|None",
-          "doc": "Per-class weights."
+          "value": "str|dict|list|None",
+          "doc": "Per-class weights; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together)."
         },
         {
           "name": "monotonic_cst",
@@ -732,7 +732,7 @@
           "block": "FAMILY+5",
           "shape": "[n,c]",
           "dtype": "F64",
-          "doc": "Out-of-bag class probabilities, `(n_samples, n_classes)` float64; present when `oob_score=True`."
+          "doc": "Out-of-bag class probabilities, `(n_samples, n_classes)` float64 (for a fit on a 2-D `y` of binary outputs, `(n_samples, 2 * n_outputs)`: scikit-learn's `(n_samples, 2, n_outputs)` array in C order); present when `oob_score=True`."
         }
       ]
     },
@@ -1328,7 +1328,7 @@
           "op": "FIT",
           "inputs": [
             "X:F32[n,d]",
-            "y:F32[n]",
+            "y:F32[n,t]",
             "sample_weight:F32[n]?"
           ],
           "output": "self",
@@ -1360,14 +1360,14 @@
           "inputs": [
             "X:F32[n,d]"
           ],
-          "output": "F32[n]"
+          "output": "F32[n,t]"
         },
         {
           "name": "score",
           "op": "SCORE",
           "inputs": [
             "X:F32[n,d]",
-            "y:F32[n]",
+            "y:F32[n,t]",
             "sample_weight:F32[n]?"
           ],
           "output": "F64",
@@ -1411,9 +1411,9 @@
         {
           "name": "oob_prediction_",
           "block": "FAMILY+5",
-          "shape": "[n]",
+          "shape": "[n,t]",
           "dtype": "F64",
-          "doc": "Out-of-bag predictions, float64; present when `oob_score=True`."
+          "doc": "Out-of-bag predictions, float64, one column per target of a 2-D `y`; present when `oob_score=True`."
         }
       ]
     }

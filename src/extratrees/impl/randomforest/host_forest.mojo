@@ -18,6 +18,7 @@ from extratrees.impl.decisiontree.decisiontree import (
 from extratrees.impl.decisiontree.flatnode import TreeMetaDataNode
 from extratrees.impl.decisiontree.batched_levelalgo.builder import (
     DEVICE_MAX_ACC,
+    ET_MULTI_MAX_ACC,
     train_tree_exact,
 )
 from extratrees.impl.decisiontree.batched_levelalgo.host_builder import (
@@ -164,6 +165,9 @@ def fit_forest_exact(
     tree_start: Int = 0,
     row_w_q: List[Int32] = List[Int32](),
     min_weight_units: Int64 = 0,
+    n_out: Int = 1,
+    stride: Int = 0,
+    tscales_addr: Int = 0,
 ) raises -> Forest:
     """The forest loop of `fit_classification` / `fit_regression` over
     `train_tree_exact`, the HOST RESTATEMENT OF THE DEVICE TRAINER (the CPU
@@ -189,7 +193,13 @@ def fit_forest_exact(
     validity_check(params)
     if num_outputs < 1:
         raise Error("num_outputs must be >= 1; got " + String(num_outputs))
-    if is_classification and Int(num_outputs) > DEVICE_MAX_ACC:
+    # audit trees-multi2 B: a multi-output classifier's cell is bounded by ET_MULTI_MAX_ACC (the device's WIDE passes)
+    if is_classification and n_out > 1 and Int(num_outputs) > ET_MULTI_MAX_ACC:
+        raise Error(
+            "the ExtraTrees builder holds at most " + String(ET_MULTI_MAX_ACC) + " class accumulators a cell; a "
+            + "multi-output fit needs n_outputs x the largest class count = " + String(num_outputs)
+        )
+    if is_classification and n_out <= 1 and Int(num_outputs) > DEVICE_MAX_ACC:
         raise Error(
             "the device score kernel is built for at most "
             + String(DEVICE_MAX_ACC)
@@ -197,7 +207,8 @@ def fit_forest_exact(
             + String(num_outputs)
             + " (DEVIATION 172: shared sizing is comptime here)"
         )
-    if len(labels_q) != Int(n_rows) or len(labels) != Int(n_rows):
+    # lane trees-multi2: a multi-output classifier's label plane is rows x n_out codes
+    if len(labels_q) != Int(n_rows) * n_out or len(labels) != Int(n_rows):
         raise Error(
             "fit_forest_exact: labels and labels_q must both be n_rows long"
         )
@@ -228,7 +239,7 @@ def fit_forest_exact(
     var failed = List[Bool](length=tasks, fill=False)
     var messages = List[String](length=tasks, fill=String(""))
 
-    def _tree_task(task: Int) {mut slots, mut failed, mut messages, imm x_p, imm labels_p, imm labels_q_p, imm n_rows, imm n_cols, imm n_sampled, imm bootstrap, imm seed, imm tree_start, imm num_outputs, imm params, imm is_classification, imm inv_scale, imm chunk, imm n, imm tasks, imm row_w_addr, imm min_weight_units}:
+    def _tree_task(task: Int) {mut slots, mut failed, mut messages, imm x_p, imm labels_p, imm labels_q_p, imm n_rows, imm n_cols, imm n_sampled, imm bootstrap, imm seed, imm tree_start, imm num_outputs, imm params, imm is_classification, imm inv_scale, imm chunk, imm n, imm tasks, imm row_w_addr, imm min_weight_units, imm n_out, imm stride, imm tscales_addr}:
         var lo = task * chunk
         var hi = min(lo + chunk, n)
         try:
@@ -251,7 +262,7 @@ def fit_forest_exact(
                 slots[tree_id] = train_tree_exact(
                     dataset, labels_q_p, params, Int32(tree_start + tree_id), seed,
                     is_classification, Int(num_outputs), inv_scale,
-                    row_w_addr, min_weight_units,
+                    row_w_addr, min_weight_units, n_out, stride, tscales_addr,
                 )
                 _ = row_ids.unsafe_ptr()
         except e:

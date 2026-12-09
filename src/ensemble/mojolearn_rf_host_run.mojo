@@ -7,7 +7,7 @@ it releases the GIL around `_rf_fit_forest`, `_rf_predict_walk` and the
 `_rf_fit_colmajor` member fits, and holds it for the registry steps (the
 session and export registries are serialized by the GIL)."""
 from ensemble.host.importance import rf_host_importance
-from ensemble.host.oob import rf_host_oob
+from ensemble.host.oob import rf_host_oob, rf_host_oob_multi
 
 from ensemble.mojolearn_forest_host_impl import forest_host_vote_into
 from ensemble.mojolearn_rf_host_impl import (
@@ -23,7 +23,10 @@ from ensemble.mojolearn_rf_host_impl import (
     rf_host_weights_from,
 )
 from core.hostptr import f32_ptr, i32_ptr, read_f32, read_i32
-from ensemble.forest_multi_output import multi_output_row_ids_host, multi_output_codes_ok, MULTI_OUTPUT_PLANES_MAX
+from ensemble.forest_multi_output import (
+    multi_output_row_ids_host, multi_output_codes_ok, multi_output_columns_host, rf_multi_reg_scales,
+    MULTI_OUTPUT_PLANES_MAX,
+)
 from xtrees.common.weight_compact_host import (
     host_all_unit,
     host_gather_colmajor,
@@ -456,9 +459,8 @@ def _rf_multi_fit_forest[ROWMAJOR: Bool](params: ForestFitArgs) raises -> RfHost
     single-output classifier's (the kept rows keep their original indices), then `rf_host_fit[MULTI=True]` over
     `n_outputs * stride` planes. The out-of-bag outputs are refused (the member refuses them first)."""
     var n_outputs = params.outputs
-    if params.oob != 0 or params.score != 0:
-        raise Error("NotImplementedError: mojolearn: the out-of-bag outputs of a multi-output forest classifier "
-                    + "are not served; fit with oob_score=False")
+    if (params.oob == 0) != (params.score == 0):
+        raise Error("RF OOB output and score must be requested together")
     if params.y < 0:
         raise Error("rf_classifier_fit: a multi-output fit takes its labels from the host")
     if not _params_len_ok(params):
@@ -482,6 +484,8 @@ def _rf_multi_fit_forest[ROWMAJOR: Bool](params: ForestFitArgs) raises -> RfHost
     var crit = params.criterion
     _check_criterion("rf_classifier_fit", crit, True)
     var p = _params_from(params, crit)
+    if params.oob != 0 and (not p.bootstrap or params.tree_start != 0):
+        raise Error("RF OOB requires bootstrap, score storage, and an unsharded forest")
     var weights = _read_weights(params.weights, n_rows, String("class"))
     var x = _read_x_col_major(params.x, n_rows, n_cols, ROWMAJOR)
     var ids = List[Int32](length=n_rows, fill=Int32(0))
@@ -501,6 +505,78 @@ def _rf_multi_fit_forest[ROWMAJOR: Bool](params: ForestFitArgs) raises -> RfHost
         Float32(1.0), params.tree_start, weights, params.importance != 0,
         mwl, notices_to_stderr=False, mo_outputs=n_outputs, mo_stride=stride, mo_codes=params.y, mo_rows=n_rows,
     )
+    if params.oob != 0:
+        # lane trees-multi2: the multi-output out-of-bag outputs (ensemble/host/oob.mojo `rf_host_oob_multi`, the
+        # device's `_oob_multi_epilogue` restated); X column-major at `params.x` (an OOB fit takes that entry)
+        rf_host_oob_multi[True](forest, p, f32_ptr(params.x), params.y, weights, n_rows, n_cols, params.oob,
+                                params.score, n_outputs, stride)
+    if params.importance != 0:
+        rf_host_importance(forest, n_cols, params.importance)
+    return forest^
+
+
+def _rf_multi_reg_fit_forest[ROWMAJOR: Bool](params: ForestFitArgs) raises -> RfHostForest:
+    """THE MULTI-OUTPUT REGRESSOR FIT on the host column (lane trees-multi2; XF_W_OUTPUTS >= 2 on a regressor fit):
+    the GPU image's `rf_multi_regressor_fit_forest` (ensemble/mojolearn_rf_multi_run.mojo) restated: the targets
+    (rows x n_outputs float32, row-major) read in place at `params.y`, each output's sum of magnitudes the blocked sum
+    of its column (a column-major copy made across the host's cores, `host_abs_sum_blocked`: the device's chunks,
+    levels and words), its scale `rf_multi_reg_scales` (the device's rule, shared), the label word a row the row's
+    original index, the weights read and the zero-weight rows dropped as the single-output weighted regressor's, then
+    `rf_host_fit[MREG=True]` over `n_outputs` planes; the OOB outputs (`rf_host_oob_multi`)."""
+    var n_outputs = params.outputs
+    if (params.oob == 0) != (params.score == 0):
+        raise Error("RF OOB output and score must be requested together")
+    if params.y <= 0:
+        raise Error("rf_regressor_fit: a multi-output fit takes its targets from the host")
+    if not _params_len_ok(params):
+        raise Error(
+            "rf_regressor_fit: params must hold " + String(N_RF_FIT_PARAMS)
+            + " values (17 with min_weight_fraction_leaf), got " + String(len(params))
+        )
+    if params.i(2) != 0:
+        raise Error("rf_regressor_fit: n_classes (slot 2) must be 0")
+    var n_rows = params.i(0)
+    var n_cols = params.i(1)
+    if n_rows < 1 or n_cols < 1:
+        raise Error("rf_regressor_fit: n_rows and n_cols must be >= 1")
+    if n_outputs > MULTI_OUTPUT_PLANES_MAX:
+        raise Error("rf_regressor_fit: the multi-output fit exceeds the leaf planes")
+    var crit = params.criterion
+    _check_criterion("rf_regressor_fit", crit, False)
+    var p = _params_from(params, crit)
+    if params.oob != 0 and (not p.bootstrap or params.tree_start != 0):
+        raise Error("RF OOB requires bootstrap, score storage, and an unsharded forest")
+    var weights = _read_weights(params.weights, n_rows, String("sample"))
+    var x = _read_x_col_major(params.x, n_rows, n_cols, ROWMAJOR)
+    # each output's sum of magnitudes over its column (the device's `device_abs_sum_blocked` per column)
+    var columns = List[Float32](length=n_rows * n_outputs, fill=Float32(0))
+    multi_output_columns_host(params.y, Int(columns.unsafe_ptr()), n_rows, n_outputs)
+    var mag = List[Float64](capacity=n_outputs)
+    for o in range(n_outputs):  # small-loop(the outputs: one blocked sum each, parallel inside over the chunks' order)
+        mag.append(host_abs_sum_blocked(Int(columns.unsafe_ptr()) + 4 * o * n_rows, n_rows))
+    _ = len(columns)  # read through its address above
+    var ids = List[Int32](length=n_rows, fill=Int32(0))
+    multi_output_row_ids_host(Int(ids.unsafe_ptr()), n_rows)
+    var y_kept = List[Int32]()
+    var n_fit = _host_drop_zero_weight_rows(x, weights, y_kept, Int(ids.unsafe_ptr()), n_rows, n_cols,
+                                            p.bootstrap)
+    var labels: List[Int32]
+    if n_fit == n_rows:
+        labels = ids^
+    else:
+        labels = y_kept^  # the kept rows' original indices
+    var weighted_obj = len(weights) > 0 and not p.bootstrap
+    var scales = rf_multi_reg_scales(mag, n_rows, weighted_obj, params.weight_max)
+    var mwl = _apply_min_weight_fraction(p, _min_weight_fraction(params), weights, n_fit)
+    var forest = rf_host_fit[False, True](
+        x^, labels, List[Float32](), n_fit, n_cols, n_outputs, False, p,
+        Float32(1.0), params.tree_start, weights, params.importance != 0,
+        mwl, notices_to_stderr=False, mo_outputs=n_outputs, mo_codes=params.y, mo_rows=n_rows,
+        mo_scales=scales,
+    )
+    if params.oob != 0:
+        rf_host_oob_multi[False](forest, p, f32_ptr(params.x), params.y, weights, n_rows, n_cols, params.oob,
+                                 params.score, n_outputs, 1)
     if params.importance != 0:
         rf_host_importance(forest, n_cols, params.importance)
     return forest^
@@ -519,6 +595,10 @@ def _rf_fit_forest[CLASSIFIER: Bool, ROWMAJOR: Bool](params: ForestFitArgs) rais
     comptime if CLASSIFIER:
         if params.outputs > 1:
             return _rf_multi_fit_forest[ROWMAJOR](params)
+    else:
+        # lane trees-multi2: a regressor fit of 2 or more target columns (one compare for every other regressor fit)
+        if params.outputs > 1:
+            return _rf_multi_reg_fit_forest[ROWMAJOR](params)
     var weights_addr = params.weights
     var tree_start = params.tree_start
     var oob_addr = params.oob
@@ -859,7 +939,8 @@ struct RfHostForestImage(ForestImage):
         return forest_predict_resident_host_native[True](handle, x, out_addr, rows, cols, outputs)
 
     @staticmethod
-    def resident_labels(handle: Int, x: Int, out_addr: Int, rows: Int, cols: Int, outputs: Int) raises -> Int:
+    def resident_labels(handle: Int, x: Int, out_addr: Int, rows: Int, cols: Int, outputs: Int,
+                        groups: Int) raises -> Int:
         raise Error("RuntimeError: this forest binding has no resident label prediction")
 
     @staticmethod
@@ -919,7 +1000,7 @@ struct RfHostForestImage(ForestImage):
 
     @staticmethod
     def resident_rows(mode: Int, handle: Int, store_id: Int, idx: Int, out_addr: Int, rows: Int,
-                      cols: Int, outputs: Int) raises -> Int:
+                      cols: Int, outputs: Int, groups: Int) raises -> Int:
         # XF_RESIDENT_ROWS (lane vdf-scope-trees2a): the RandomForest host image keeps no device store
         # (no XF_CAP_DEV_ROWS), so no caller sends it.
         raise Error("RuntimeError: mojolearn: this forest image predicts no device-store rows (XF_RESIDENT_ROWS)")

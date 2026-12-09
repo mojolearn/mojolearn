@@ -268,8 +268,8 @@
             ""
           ],
           "stage": "fit_xy",
-          "value": "str|dict|None",
-          "doc": "Per-class weights, multiplied into sample_weight."
+          "value": "str|dict|list|None",
+          "doc": "Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together)."
         },
         {
           "name": "monotonic_cst",
@@ -946,7 +946,7 @@
           "op": "FIT",
           "inputs": [
             "X:F32[n,d]",
-            "y:F32[n]",
+            "y:F32[n,t]",
             "sample_weight:F32[n]?"
           ],
           "output": "self"
@@ -957,14 +957,14 @@
           "inputs": [
             "X:F32[n,d]"
           ],
-          "output": "F32[n]"
+          "output": "F32[n,t]"
         },
         {
           "name": "score",
           "op": "SCORE",
           "inputs": [
             "X:F32[n,d]",
-            "y:F32[n]",
+            "y:F32[n,t]",
             "sample_weight:F32[n]?"
           ],
           "output": "F64",

@@ -978,6 +978,105 @@ def _class_weight_table(e: SchemaEstimator, readv: SchemaGiven, fit_classes: Lis
         return
 
 
+def _class_weight_tables_multi(e: SchemaEstimator, readv: SchemaGiven, fit_classes: List[MemberLabels],
+                               labelled: Bool, counts: List[Int], mut options: List[Float64]) raises:
+    """A MULTI-OUTPUT fit's class_weight packed as a fit option (lane trees-multi2; scikit-learn
+    `compute_sample_weight`): a LIST of dicts (the reader packed MEMBER_CW_DICT_LIST), one dict per output, each
+    dict's keys matched to ITS output's classes (`_cw_match`: the output's encoded labels of a labelled fit, else
+    codes 0 .. k_o - 1; a class no key names weighs 1.0; scikit-learn's absent-key refusal per output). Writes after
+    the option word: [K, all-one, the K weights output after output], K the counts' sum (the forest member reads each
+    output's k_o from `call.class_counts`). A single dict refused in scikit-learn's words (a multi-output y takes a
+    list of dicts or 'balanced'); 'balanced' needs nothing here (the member computes it per output). One pass over the
+    estimator's params per fit; the tables only for a state given a class_weight list."""
+    for j in range(len(e.params)):  # small-loop(the estimator's parameters, once per fit)
+        ref p = e.params[j]
+        if p.pack != SCHEMA_PACK_FIT_OPTION or j >= len(readv.finals):
+            continue
+        ref given = readv.finals[j]
+        if given.kind == SCHEMA_VALUE_DICT:
+            raise Error("ValueError: For multi-output, class_weight should be a list of dicts, or the string "
+                + "'balanced'.")
+        if given.kind != _CW_VALUE_TREE or len(given.exact) < 2:
+            continue
+        var dicts = _cw_tree_dicts(given)
+        if len(dicts) != len(counts):
+            raise Error("ValueError: For multi-output, number of elements in class_weight should match number of "
+                + "outputs.")
+        var total = 0
+        for o in range(len(counts)):  # small-loop(the outputs)
+            total += counts[o]
+        var at = p.index + 1
+        while len(options) < at + 2 + total:  # small-loop(the tables' option words, once per fit)
+            options.append(0.0)
+        options[at] = Float64(total)
+        var all_one = True
+        var w = at + 2
+        for o in range(len(counts)):  # small-loop(the outputs: each dict matched to its output's classes)
+            var own = List[MemberLabels]()
+            if labelled and o < len(fit_classes):
+                own.append(fit_classes[o].copy())
+            var weights = _cw_match(dicts[o], own, labelled and len(own) > 0, counts[o])
+            for c in range(counts[o]):  # small-loop(one output's classes)
+                options[w] = weights[c]
+                all_one = all_one and weights[c] == 1.0
+                w += 1
+        options[at + 1] = 1.0 if all_one else 0.0
+        return
+
+
+#: core/member_param_tree.mojo SCHEMA_VALUE_TREE and its container kinds (restated: that module imports this one)
+comptime _CW_VALUE_TREE = 16
+comptime _CW_TREE_DICT = 22
+
+
+def _cw_tree_dicts(value: SchemaValue) raises -> List[SchemaValue]:
+    """A list-of-dicts TREE value's dicts as DICT values (lane trees-multi2): text keys in `keys` with the weights in
+    `numbers`, or numeric keys as n keys then n weights in `numbers` (the DICT kind's two forms; a dict mixing str and
+    number keys is refused in words). The reader admitted the shape and the weights (core/member_schema.mojo
+    `_cw_dict_list_refused`). Once per fit given such a value."""
+    var out = List[SchemaValue]()
+    var n_nodes = len(value.exact) // 2
+    var dicts = Int(value.exact[0]) >> 8
+    var j = 1
+    for _ in range(dicts):  # small-loop(the outputs' dicts)
+        if j >= n_nodes or (Int(value.exact[2 * j]) & 255) != _CW_TREE_DICT:
+            raise Error("ValueError: For multi-output, class_weight should be a list of dicts, or the string "
+                + "'balanced'.")
+        var entries = Int(value.exact[2 * j]) >> 8
+        j += 1
+        var keys = List[String]()
+        var nkeys = List[Float64]()
+        var weights = List[Float64]()
+        for _ in range(entries):  # small-loop(one dict's entries)
+            var kk = Int(value.exact[2 * j]) & 255
+            var vk = Int(value.exact[2 * (j + 1)]) & 255
+            if kk == SCHEMA_VALUE_TEXT:
+                keys.append(value.texts[j] if j < len(value.texts) else String(""))
+            elif kk == SCHEMA_VALUE_INT:
+                nkeys.append(Float64(value.exact[2 * j + 1]))
+            else:
+                nkeys.append(value.numbers[j] if j < len(value.numbers) else 0.0)
+            if vk == SCHEMA_VALUE_INT:
+                weights.append(Float64(value.exact[2 * (j + 1) + 1]))
+            else:
+                weights.append(value.numbers[j + 1] if j + 1 < len(value.numbers) else 0.0)
+            j += 2
+        if len(keys) > 0 and len(nkeys) > 0:
+            raise Error("ValueError: mojolearn: a class_weight dict mixes str and number keys; each output's dict "
+                + "keys its output's labels")
+        var d = SchemaValue(SCHEMA_VALUE_DICT, List[Float64](), 0, List[String]())
+        if len(keys) > 0:
+            d.keys = keys^
+            d.numbers = weights^
+        else:
+            for k in range(len(nkeys)):  # small-loop(one dict's keys, then its weights)
+                d.numbers.append(nkeys[k])
+            for k in range(len(weights)):  # small-loop(one dict's weights)
+                d.numbers.append(weights[k])
+        out.append(d^)
+    return out^
+
+
 def _cw_match(value: SchemaValue, fit_classes: List[MemberLabels], labelled: Bool, count: Int) raises -> List[Float64]:
     """A DICT class_weight's weights in THIS fit's class order (moved out of `_class_weight_table`, parity-main G19,
     unchanged): the dict's keys matched to the fit's `count` classes (the encoded labels `fit_classes` of a labelled
@@ -1481,6 +1580,10 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             # a later partial_fit on labels (lane mlpseq WIRING 1, applied by lane wire-core): the dict's keys match the
             # FIRST call's classes, the record's (read in place); one compare per such fit
             _class_weight_table(e, named_read, record.labels, labels, call.classes, options)
+        elif len(class_counts) > 0:
+            # lane trees-multi2: a multi-output labelled fit, one class_weight dict per output (one length test for
+            # every other fit given a class_weight)
+            _class_weight_tables_multi(e, named_read, classes, labels, class_counts, options)
         else:
             _class_weight_table(e, named_read, classes, labels, call.classes, options)
     # a DICT class_weight of an XLinear classifier (parity-main G19): its table by THIS fit's classes, lent as the

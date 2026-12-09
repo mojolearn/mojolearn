@@ -21,12 +21,13 @@ from xtrees.common.weight_compact_host import (
     host_gather_f32,
     host_nonzero_weight_rows,
 )
+from ensemble.forest_multi_output import multi_output_gather_rows
 from ensemble.forest_export_run import ForestExportRegistry
 from ensemble.forest_export_binding_impl import validate_forest_export_destinations
 from ensemble.mojolearn_forest_host_impl import forest_host_vote_into
 from ensemble.mojolearn_rf_host_impl import rf_host_col_major
 from xtrees.mojolearn_trees_host_impl import et_export_into, et_forest_lists
-from core.hostptr import f32_ptr, i32_ptr, read_f32
+from core.hostptr import f32_ptr, i32_ptr, read_f32, read_i32
 from ensemble.forest_host_strict_run import (
     forest_host_strict_predict, forest_strict_prepare_host_native, forest_strict_release_host_native,
 )
@@ -43,7 +44,9 @@ from extratrees.estimator import (
 )
 from extratrees.host_estimator import (
     fit_extra_trees_classifier_host_exact,
+    fit_extra_trees_classifier_host_multi,
     fit_extra_trees_regressor_host_exact,
+    fit_extra_trees_regressor_host_multi,
 )
 from extratrees.impl.decisiontree.decisiontree import (
     CRITERION_ENTROPY,
@@ -179,6 +182,16 @@ def et_host_fit_result[CLASSIFIER: Bool, ROWMAJOR: Bool](params: ForestFitArgs) 
     var y_address = params.y
     var result: FitResult
     var x = _read_x_col_major(x_address, n_rows, n_features, ROWMAJOR)
+    comptime if CLASSIFIER:
+        if params.outputs > 1:
+            # lane trees-multi2: a multi-output classifier (XF_W_OUTPUTS): y is the int32 codes rows x outputs
+            # (XF_SHAPE_Y_CODES), slot 2 the class stride; one compare per fit for every other fit
+            return _et_host_multi_fit(params, x^, n_rows, n_features, n_classes, config, tree_start, weights_addr)
+    else:
+        if params.outputs > 1:
+            # audit trees-multi2: a multi-output regressor (XF_W_OUTPUTS): y the float32 targets rows x outputs; one
+            # compare per fit for every other fit
+            return _et_host_multi_reg_fit(params, x^, n_rows, n_features, config, tree_start, weights_addr)
     var y = read_f32(y_address, n_rows)
     # lane sk-kernels / sk-final: the per-row weights (0: none)
     var w = List[Float32]()
@@ -207,6 +220,66 @@ def et_host_fit_result[CLASSIFIER: Bool, ROWMAJOR: Bool](params: ForestFitArgs) 
             w^,
         )
     return result^
+
+
+def _et_host_multi_reg_fit(params: ForestFitArgs, var x: List[Float32], n_rows: Int, n_features: Int,
+                           config: ExtraTreesConfig, tree_start: Int, weights_addr: Int) raises -> FitResult:
+    """audit trees-multi2: the host column of a MULTI-OUTPUT ExtraTreesRegressor: the targets rows x
+    `params.outputs` (float32, row-major), the weights and the zero-weight drop as the one-output fit takes them (the
+    kept rows' targets gathered row by row across the host workers: a copy of words), then
+    `fit_extra_trees_regressor_host_multi` (the device fit's MULTI regression passes restated)."""
+    var n_out = params.outputs
+    var y = read_f32(params.y, n_rows * n_out)
+    var w = List[Float32]()
+    if weights_addr != 0:
+        w = read_f32(weights_addr, n_rows)
+    var n_fit = n_rows
+    if len(w) > 0 and not config.bootstrap:
+        var rows = host_nonzero_weight_rows(w)
+        if len(rows) > 0 and len(rows) < n_rows:
+            x = host_gather_colmajor(x, n_rows, n_features, rows)
+            var kept_y = List[Float32](length=len(rows) * n_out, fill=Float32(0))
+            # float32 words copied through their int32 bits (exact): the codes' row gather
+            multi_output_gather_rows(
+                Int(y.unsafe_ptr()), Int(kept_y.unsafe_ptr()), Int(rows.unsafe_ptr()), len(rows), n_out,
+            )
+            y = kept_y^
+            w = host_gather_f32(w, rows)
+            n_fit = len(rows)
+    return fit_extra_trees_regressor_host_multi(
+        x, y, Int32(n_fit), Int32(n_features), Int32(n_out), config, tree_start, w^,
+    )
+
+
+def _et_host_multi_fit(params: ForestFitArgs, var x: List[Float32], n_rows: Int, n_features: Int, stride: Int,
+                       config: ExtraTreesConfig, tree_start: Int, weights_addr: Int) raises -> FitResult:
+    """lane trees-multi2: the host column of a MULTI-OUTPUT ExtraTreesClassifier: the codes rows x `params.outputs`
+    (int32, row-major), the weights and the zero-weight drop as the one-output fit takes them (the kept rows' codes
+    gathered row by row), then `fit_extra_trees_classifier_host_multi` (the device fit's MULTI passes restated)."""
+    if not params.y_codes:
+        raise Error("et_classifier_fit: a multi-output fit takes int32 class codes (XF_SHAPE_Y_CODES)")
+    var n_out = params.outputs
+    var codes = read_i32(params.y, n_rows * n_out)
+    var w = List[Float32]()
+    if weights_addr != 0:
+        w = read_f32(weights_addr, n_rows)
+    var n_fit = n_rows
+    if len(w) > 0 and not config.bootstrap:
+        var rows = host_nonzero_weight_rows(w)
+        if len(rows) > 0 and len(rows) < n_rows:
+            x = host_gather_colmajor(x, n_rows, n_features, rows)
+            # audit trees-multi2 C: the kept rows' codes gathered across the host workers (fit admission, once per
+            # fit; the device column drops on the device, DeviceDataset.keep_rows)
+            var kept_codes = List[Int32](length=len(rows) * n_out, fill=Int32(0))
+            multi_output_gather_rows(
+                Int(codes.unsafe_ptr()), Int(kept_codes.unsafe_ptr()), Int(rows.unsafe_ptr()), len(rows), n_out,
+            )
+            codes = kept_codes^
+            w = host_gather_f32(w, rows)
+            n_fit = len(rows)
+    return fit_extra_trees_classifier_host_multi(
+        x, codes, Int32(n_fit), Int32(n_features), Int32(n_out), Int32(stride), config, tree_start, w^,
+    )
 
 
 def et_host_fit_handle[CLASSIFIER: Bool, ROWMAJOR: Bool](params: ForestFitArgs) raises -> Int:
@@ -324,10 +397,8 @@ struct EtHostForest(ForestImage):
 
     @staticmethod
     def fit(classifier: Bool, row_major: Bool, args: ForestFitArgs) raises -> Int:
-        if args.outputs > 1:
-            # XF_W_OUTPUTS (lane trees-multioutput): the ExtraTrees builder fits one label output; the member refuses a
-            # 2-D y first, this guards the image's own ABI. One compare per fit
-            raise Error("NotImplementedError: mojolearn: the ExtraTrees fit takes one label output")
+        # XF_W_OUTPUTS: the ExtraTrees classifier fits several label outputs (lane trees-multi2: `_et_host_multi_fit`)
+        # and the regressor several targets (audit trees-multi2: `_et_host_multi_reg_fit`)
         if classifier:
             if row_major:
                 return et_host_fit_handle[True, True](args)
@@ -370,7 +441,8 @@ struct EtHostForest(ForestImage):
         return forest_predict_resident_host_native[False](handle, x, out_addr, rows, cols, outputs)
 
     @staticmethod
-    def resident_labels(handle: Int, x: Int, out_addr: Int, rows: Int, cols: Int, outputs: Int) raises -> Int:
+    def resident_labels(handle: Int, x: Int, out_addr: Int, rows: Int, cols: Int, outputs: Int,
+                        groups: Int) raises -> Int:
         raise Error("RuntimeError: this forest binding has no resident label prediction")
 
     @staticmethod
@@ -428,7 +500,7 @@ struct EtHostForest(ForestImage):
 
     @staticmethod
     def resident_rows(mode: Int, handle: Int, store_id: Int, idx: Int, out_addr: Int, rows: Int,
-                      cols: Int, outputs: Int) raises -> Int:
+                      cols: Int, outputs: Int, groups: Int) raises -> Int:
         # XF_RESIDENT_ROWS (lane vdf-scope-trees2a): the ExtraTrees host image keeps no device store
         # (no XF_CAP_DEV_ROWS), so no caller sends it.
         raise Error("RuntimeError: mojolearn: this forest image predicts no device-store rows (XF_RESIDENT_ROWS)")

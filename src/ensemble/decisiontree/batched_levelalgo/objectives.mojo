@@ -382,6 +382,12 @@ trait ObjectiveLike(Copyable & Deinitable):
     # and is compiled in only then. False for the multi-output objective, whose label word is the row's original
     # index (multi_output_objective.mojo). A comptime fact of the type: nothing is tested at run time.
     comptime labels_are_planes: Bool
+    # NOT theirs (lane trees-multi2, 2026-12-09). True when the leaf vector needs the objective's own fields (the
+    # multi-output regressor's per-output fixed-point scales, held at a device address the static `SetLeafVector`
+    # cannot see): the leaf kernel (kernels/builder_kernels_impl.mojo `leaf_kernel`) then calls `SetLeafVectorOwn`.
+    # False for every other objective, whose leaf kernel keeps the static call it made (a comptime branch: the same
+    # instantiation, nothing tested at run time).
+    comptime leaf_reads_self: Bool
 
     def __init__(
         out self,
@@ -514,6 +520,23 @@ trait ObjectiveLike(Copyable & Deinitable):
         """`objectives.cuh:179-195` / `:399-408`."""
         ...
 
+    def SetLeafVectorOwn[
+        ho: MutOrigin,
+        aspace: AddressSpace,
+        oo: MutOrigin,
+        os: AddressSpace, //,
+    ](
+        self,
+        shist: MutPointer[Self.BinT, ho, address_space=aspace],
+        nclasses: Int32,
+        out_ptr: MutPointer[Scalar[Self.DataT], oo, address_space=os],
+        scales: BinScales,
+    ):
+        """NOT theirs (lane trees-multi2). The leaf vector when `leaf_reads_self`: the multi-output regressor's per-
+        output scales are read from the objective. Every other objective: the static `SetLeafVector` (never reached:
+        their `leaf_reads_self` is False)."""
+        ...
+
 
 # ------------------------------------- ClassificationObjectiveFunction --
 struct ClassificationObjectiveFunction[
@@ -542,6 +565,8 @@ struct ClassificationObjectiveFunction[
     comptime BinT = Self.B
     # `ObjectiveLike.labels_are_planes` (lane trees-multioutput): a label is its class plane.
     comptime labels_are_planes = True
+    # `ObjectiveLike.leaf_reads_self` (lane trees-multi2): the static leaf.
+    comptime leaf_reads_self = False
 
     # `objectives.cuh:27` -- `static constexpr bool weighted`, now read
     # off the bin instead of selecting it.
@@ -948,6 +973,20 @@ struct ClassificationObjectiveFunction[
                 / total.cast[Self.dtype]()
             )
 
+    @always_inline
+    def SetLeafVectorOwn[
+        ho: MutOrigin, aspace: AddressSpace, oo: MutOrigin, os: AddressSpace, //
+    ](
+        self,
+        shist: MutPointer[Self.BinT, ho, address_space=aspace],
+        nclasses: Int32,
+        out_ptr: MutPointer[Scalar[Self.dtype], oo, address_space=os],
+        scales: BinScales,
+    ):
+        """`ObjectiveLike.SetLeafVectorOwn` (lane trees-multi2): never reached (`leaf_reads_self` is False); the
+        static leaf."""
+        Self.SetLeafVector(shist, nclasses, out_ptr, scales)
+
 
 # ----------------------------------------- RegressionObjectiveFunction --
 struct RegressionObjectiveFunction[
@@ -962,6 +1001,8 @@ struct RegressionObjectiveFunction[
     comptime BinT = Self.B
     # `ObjectiveLike.labels_are_planes` (lane trees-multioutput): one plane, the label's own.
     comptime labels_are_planes = True
+    # `ObjectiveLike.leaf_reads_self` (lane trees-multi2): the static leaf.
+    comptime leaf_reads_self = False
 
     # `objectives.cuh:205`
     comptime weighted = Self.BinT.weighted
@@ -1530,3 +1571,17 @@ struct RegressionObjectiveFunction[
                 )
             else:
                 out_ptr[unsafe_offset=i] = Scalar[Self.dtype](0)
+
+    @always_inline
+    def SetLeafVectorOwn[
+        ho: MutOrigin, aspace: AddressSpace, oo: MutOrigin, os: AddressSpace, //
+    ](
+        self,
+        shist: MutPointer[Self.BinT, ho, address_space=aspace],
+        nclasses: Int32,
+        out_ptr: MutPointer[Scalar[Self.dtype], oo, address_space=os],
+        scales: BinScales,
+    ):
+        """`ObjectiveLike.SetLeafVectorOwn` (lane trees-multi2): never reached (`leaf_reads_self` is False); the
+        static leaf."""
+        Self.SetLeafVector(shist, nclasses, out_ptr, scales)

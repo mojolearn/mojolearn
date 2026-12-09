@@ -1,0 +1,44 @@
+diff --git a/ensemble/host/oob.mojo b/ensemble/host/oob.mojo
+index 6c6e8fed37..b0f109e5ca 100644
+--- a/ensemble/host/oob.mojo
++++ b/ensemble/host/oob.mojo
+@@ -225,7 +225,7 @@ def rf_host_oob_multi[CLASSIFIER: Bool](
+                 if cnt_p[row] <= Int32(0):
+                     continue
+                 var all_right = True
+-                for o in range(n_outputs):  # native data loop (one row's outputs)
++                for o in range(1):  # SABOTAGE (trees-multi-oob-output0)  # native data loop (one row's outputs)
+                     var base = row * outputs + o * stride
+                     var best = 0
+                     var bestp = outp[base]
+@@ -265,7 +265,7 @@ def rf_host_oob_multi[CLASSIFIER: Bool](
+     else:
+         var targets = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=y_address)
+         var total = SF64_ZERO
+-        for o in range(n_outputs):  # small-loop(the outputs: one R^2 chain each, the fixed fold order)
++        for o in range(1):  # SABOTAGE (trees-multi-oob-output0)  # small-loop(the outputs: one R^2 chain each, the fixed fold order)
+             var r2 = _host_multi_r2(targets, outp, cnt_p, rows, n_outputs, o, valid, row_tasks, row_chunk)
+             total = sf64_add(total, r2)
+         scorep[unsafe_offset=0] = sf64_div(total, sf64_from_int(n_outputs))
+diff --git a/ensemble/oob_device.mojo b/ensemble/oob_device.mojo
+index 84ddb0f12f..75cd1d045c 100644
+--- a/ensemble/oob_device.mojo
++++ b/ensemble/oob_device.mojo
+@@ -373,7 +373,7 @@ def rf_oob_multi_clf_stats_kernel(
+         if counts.unsafe_load(r) > Int32(0):
+             valid += 1
+             var all_right = True
+-            for o in range(no):  # small-loop(the outputs of one row)
++            for o in range(1):  # SABOTAGE (trees-multi-oob-output0)  # small-loop(the outputs of one row)
+                 var base = r * width + o * k
+                 var best = 0
+                 var best_p = acc.unsafe_load(base)
+@@ -493,7 +493,7 @@ def rf_oob_multi_r2_mean_kernel(
+         return
+     var no = Int(n_outputs)
+     var total = SF64_ZERO
+-    for o in range(no):  # small-loop(the outputs: the fixed fold order)
++    for o in range(1):  # SABOTAGE (trees-multi-oob-output0)  # small-loop(the outputs: the fixed fold order)
+         total = sf64_add(total, per_output.unsafe_load(o * OOB_WORDS + 4))
+     words.unsafe_store(4, sf64_div(total, sf64_from_int(no)))
+     stats.unsafe_store(0, per_stats.unsafe_load(0))

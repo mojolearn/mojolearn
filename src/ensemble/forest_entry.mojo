@@ -82,7 +82,10 @@ trait ForestImage:
         ...
 
     @staticmethod
-    def resident_labels(handle: Int, x: Int, out_addr: Int, rows: Int, cols: Int, outputs: Int) raises -> Int:
+    def resident_labels(handle: Int, x: Int, out_addr: Int, rows: Int, cols: Int, outputs: Int,
+                        groups: Int) raises -> Int:
+        """`groups` (lane trees-multi2): 1, or a multi-output classifier's outputs (one int32 code per output,
+        rows x groups, the argmax per output block on the device); an image that serves one output refuses more."""
         ...
 
     @staticmethod
@@ -145,13 +148,14 @@ trait ForestImage:
 
     @staticmethod
     def resident_rows(mode: Int, handle: Int, store_id: Int, idx: Int, out_addr: Int, rows: Int,
-                      cols: Int, outputs: Int) raises -> Int:
+                      cols: Int, outputs: Int, groups: Int) raises -> Int:
         """XF_RESIDENT_ROWS (lane vdf-scope-trees2a): the resident vote
         (`mode` 0) or codes (1) of rows `idx` of the image's device store
         slot `store_id`, taken on the device; rows written. Mode 2 (lane
         vdf-scope-trees3): `out_addr` holds the rows' int32 true codes, read
         on the device against the predicted codes; the matching row count.
-        An image without XF_CAP_DEV_ROWS refuses in words."""
+        An image without XF_CAP_DEV_ROWS refuses in words. `groups` (lane
+        trees-multi2): as `resident_labels`' (modes 1 and 2)."""
         ...
 
 
@@ -236,19 +240,28 @@ def _run[I: ForestImage](op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, f
     if op == XF_RESIDENT_PREPARE:
         _need(na, np, 5, 4, "forest_prepare_gpu")
         return I.resident_prepare(a, p[0], p[1], p[2], p[3])
+    if op == XF_RESIDENT_LABELS and np == 4:
+        # lane trees-multi2: ints [rows, cols, outputs, groups], a multi-output classifier's codes (one per output);
+        # the three-int request below is the one-output call, unchanged
+        _need(na, np, 3, 4, "resident label prediction")
+        return I.resident_labels(a[0], a[1], a[2], p[0], p[1], p[2], p[3])
     if op == XF_RESIDENT_PREDICT or op == XF_RESIDENT_LABELS or op == XF_STRICT_PREDICT:
         _need(na, np, 3, 3, "resident prediction")
         if op == XF_RESIDENT_PREDICT:
             return I.resident_predict(a[0], a[1], a[2], p[0], p[1], p[2])
         if op == XF_RESIDENT_LABELS:
-            return I.resident_labels(a[0], a[1], a[2], p[0], p[1], p[2])
+            return I.resident_labels(a[0], a[1], a[2], p[0], p[1], p[2], 1)
         return I.strict_predict(a[0], a[1], a[2], p[0], p[1], p[2], free)
     if op == XF_RESIDENT_ROWS:
-        # addrs [handle, idx, out], ints [rows, cols, outputs, store id, mode]
-        _need(na, np, 3, 5, "resident prediction on device rows")
+        # addrs [handle, idx, out], ints [rows, cols, outputs, store id, mode] and (lane trees-multi2) an optional
+        # sixth, the output groups of a multi-output classifier's codes
+        if np != 6:
+            _need(na, np, 3, 5, "resident prediction on device rows")
+        else:
+            _need(na, np, 3, 6, "resident prediction on device rows")
         if p[4] < 0 or p[4] > 2:
             raise Error("forest entry: resident prediction on device rows: unknown mode " + String(p[4]))
-        return I.resident_rows(p[4], a[0], p[3], a[1], a[2], p[0], p[1], p[2])
+        return I.resident_rows(p[4], a[0], p[3], a[1], a[2], p[0], p[1], p[2], p[5] if np == 6 else 1)
     if op == XF_RESIDENT_RELEASE or op == XF_STRICT_RELEASE:
         # ints [handle]: the shape the forest member's snapshot release
         # (core/forest_member_run.mojo `_release_snapshot`) calls with

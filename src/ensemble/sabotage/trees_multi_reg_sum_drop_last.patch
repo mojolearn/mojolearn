@@ -1,0 +1,26 @@
+diff --git a/ensemble/decisiontree/batched_levelalgo/multi_output_objective.mojo b/ensemble/decisiontree/batched_levelalgo/multi_output_objective.mojo
+index f86859eae6..fa53985175 100644
+--- a/ensemble/decisiontree/batched_levelalgo/multi_output_objective.mojo
++++ b/ensemble/decisiontree/batched_levelalgo/multi_output_objective.mojo
+@@ -450,7 +450,7 @@ struct MultiOutputRegressionObjective[
+         scale), folded in output order, each partial through `_ftz_seam`. A candidate any output rejects is
+         rejected."""
+         var total = Scalar[Self.DataT](0)
+-        for o in range(Int(self.n_outputs)):  # small-loop(the outputs: the fixed fold order 0 .. n_outputs - 1)
++        for o in range(Int(self.n_outputs) - 1):  # SABOTAGE (trees-multi-reg-sum-drop-last)  # small-loop(the outputs: the fixed fold order 0 .. n_outputs - 1)
+             var g = self._of(o).GainPerSplit(hist.unsafe_offset(Int(n_bins) * o), i, n_bins, len, nLeft, nRight)
+             if g == -Scalar[Self.DataT].MAX_FINITE:
+                 return -Scalar[Self.DataT].MAX_FINITE
+diff --git a/ensemble/host/rf_oracle.mojo b/ensemble/host/rf_oracle.mojo
+index 5a0cbb0095..8ec7f4a918 100644
+--- a/ensemble/host/rf_oracle.mojo
++++ b/ensemble/host/rf_oracle.mojo
+@@ -1584,7 +1584,7 @@ def host_multi_output_reg_gain(
+     every plane)."""
+     var total = Float32(0)
+     var n_out = len(csubs)
+-    for o in range(n_out):  # small-loop(the outputs: the fixed fold order 0 .. n_outputs - 1)
++    for o in range(n_out - 1):  # SABOTAGE (trees-multi-reg-sum-drop-last)  # small-loop(the outputs: the fixed fold order 0 .. n_outputs - 1)
+         var g: Float32
+         if weighted:
+             g = host_weighted_reg_gain(criterion, wsubs[o], lsubs[o], i, n_bins, scales[o], wscale)

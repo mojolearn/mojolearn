@@ -32,6 +32,10 @@ The fixture's words (checks/native_tests/oracle_trees.mojo):
   outputs, scikit-learn's multi-output criterion); words CLASSIFIER, N, D, NO, DEPTH, CRIT, TREES, FOREST, WEIGHTED,
   NT; inputs X, Y (N x NO codes), sample weights, the class counts (NO), the query rows; output predict_proba, every
   output's array side by side (`gen_multi`).
+- op MULTI_REG_FIT (lane trees-multi2, 2026-12-09; DecisionTreeRegressor and RandomForestRegressor): a y of two
+  targets of very different scales, the tree cross-checked with `_cart_multi_reg` (the mean of the outputs'
+  variances); words N, D, NO, DEPTH, TREES, FOREST, WEIGHTED, NT; inputs X, Y (N x NO targets), sample weights, the
+  query rows; output predict (NT x NO) (`gen_multi_reg`).
 
 ExtraTrees and IsolationForest draw their thresholds at random, so only data whose every random choice leads to the
 same partition is compared: one feature takes exactly two values (two clusters) and the other features are
@@ -221,6 +225,100 @@ def gen_multi(cls, fix, r):
               % min(margins))
 
 
+#: lane trees-multi2 (2026-12-09): the multi-output REGRESSOR cases (op MULTI_REG_FIT): y of two targets of very
+#: different scales (output 1 about a thousand times output 0: each output's own fixed-point scale is what keeps
+#: output 0's resolution), each fixture's tree cross-checked with `_cart_multi_reg`. (name, depth, weighted)
+MULTI_REG_CASES = {
+    "DecisionTreeRegressor": [("two_targets_squared_depth3", 3, 0), ("two_targets_squared_weighted_depth3", 3, 1)],
+    "RandomForestRegressor": [("two_targets_three_trees_no_bootstrap_depth3", 3, 0)],
+}
+
+
+def _impurity_multi_reg(Y, w):
+    """A multi-output regression node's impurity: the mean over the outputs of each output's weighted variance
+    (scikit-learn's MSE.node_impurity: the sum over n_outputs divided by it)."""
+    return float(np.mean([_impurity(Y[:, o], w, 2, 0) for o in range(Y.shape[1])]))
+
+
+def _cart_multi_reg(X, Y, w, depth, max_depth, margins):
+    """`_cart` for a y of several targets: the mean variance, a leaf of every output's weighted mean in turn."""
+    imp = _impurity_multi_reg(Y, w)
+    leaf = ("leaf", np.array([(w * Y[:, o]).sum() / w.sum() for o in range(Y.shape[1])]))
+    if len(Y) < 2 or imp <= 1e-15 or (max_depth and depth >= max_depth):
+        return leaf
+    W = w.sum()
+    gains = []
+    for j in range(X.shape[1]):
+        vals = np.unique(X[:, j])
+        for v in vals[:-1]:
+            left = X[:, j] <= v
+            g = imp - (w[left].sum() / W) * _impurity_multi_reg(Y[left], w[left]) \
+                - (w[~left].sum() / W) * _impurity_multi_reg(Y[~left], w[~left])
+            gains.append((g, j, v))
+    if not gains:
+        return leaf
+    gains.sort(key=lambda t: -t[0])
+    g, j, v = gains[0]
+    if g <= 0:
+        return leaf
+    second = gains[1][0] if len(gains) > 1 else -np.inf
+    margins.append((g - second) / g)
+    margins.append(g / imp)
+    left = X[:, j] <= v
+    hi = X[~left, j].min()
+    return ("split", j, v, hi, _cart_multi_reg(X[left], Y[left], w[left], depth + 1, max_depth, margins),
+            _cart_multi_reg(X[~left], Y[~left], w[~left], depth + 1, max_depth, margins))
+
+
+def gen_multi_reg(cls, fix, r):
+    """The MULTI_REG_FIT cases of `cls` (lane trees-multi2), added to its endpoint's fixture. Words: N, D, NO
+    (targets), DEPTH, TREES, FOREST, WEIGHTED, NT; inputs X (N x D), Y (N x NO targets, row-major), the sample
+    weights (one zero word when unweighted), the query rows (NT x D); output predict (NT x NO)."""
+    from sklearn.ensemble import RandomForestRegressor
+    from sklearn.tree import DecisionTreeRegressor
+    forest = cls.startswith("RandomForest")
+    for name, depth, weighted in MULTI_REG_CASES.get(cls, []):
+        n, d, nq = 48, 4, 16
+        for attempt in range(500):
+            X = f32(r.uniform(0, 10, (n, d)))
+            if any(len(np.unique(X[:, j])) < n for j in range(d)):
+                continue
+            y0 = f32(0.1 * np.sin(X[:, 0]) + 0.05 * X[:, 1] + r.normal(0, 0.02, n))
+            y1 = f32(300.0 * X[:, 2] - 120.0 * X[:, 3] + r.normal(0, 40.0, n))
+            Y = np.column_stack([y0, y1])
+            w = f32(r.integers(1, 4, n)) if weighted else np.ones(n)
+            margins = []
+            tree = _cart_multi_reg(X, Y, w, 0, depth, margins)
+            if margins and min(margins) < 1e-3:
+                continue
+            break
+        else:
+            raise RuntimeError(f"{cls} {name}: no draw with a clear margin")
+        mixed = []
+        while len(mixed) < nq // 2:
+            q = np.array([X[r.integers(0, n), j] for j in range(d)])
+            if _walk(tree, q) is not None:
+                mixed.append(q)
+        Q = np.vstack([X[r.choice(n, nq // 2, replace=False)], np.array(mixed)])
+        if forest:
+            est = RandomForestRegressor(n_estimators=3, criterion="squared_error", max_depth=depth or None,
+                                        bootstrap=False, max_features=None, random_state=0)
+        else:
+            est = DecisionTreeRegressor(criterion="squared_error", max_depth=depth or None, random_state=0)
+        est.fit(X, Y, sample_weight=w if weighted else None)
+        want = est.predict(Q)
+        ours = np.array([_walk(tree, q) for q in Q])
+        assert np.allclose(ours, want, rtol=1e-12, atol=1e-9), (cls, name)
+        c = fix.case(name).op("MULTI_REG_FIT").word("N", n).word("D", d).word("NO", 2)
+        c.word("DEPTH", depth).word("TREES", 3 if forest else 1).word("FOREST", int(forest))
+        c.word("WEIGHTED", weighted).word("NT", nq)
+        c.items(nq).input(X, 0).input(Y, 0).input(w if weighted else np.zeros(1), 0).input(Q, 0)
+        c.output(want, 2, 2e-6, 2e-6 * float(np.max(np.abs(Y))))
+        c.why("the same tree (every node's best partition by the mean of the two targets' variance decrease clear by"
+              " %.1e relative of its gain); each output's leaf mean is a float32 fixed-point sum over its own scale"
+              " and a quotient: within 2e-6 relative plus 2e-6 max|y|" % min(margins))
+
+
 CASES = {
     "DecisionTreeClassifier": [("gini_depth3", 3, 0, 0), ("entropy_depth2", 2, 1, 0), ("gini_weighted_depth3", 3, 0, 1)],
     "DecisionTreeRegressor": [("squared_depth3", 3, 2, 0), ("squared_weighted_depth3", 3, 2, 1)],
@@ -296,6 +394,7 @@ def gen(cls):
             c.why("the same tree (every node's best partition clear by %.1e relative of its gain); a leaf's mean is a"
                   " float32 sum and quotient: within 2e-6 relative plus 2e-6 max|y|" % min(margins))
     gen_multi(cls, fix, np.random.default_rng([SEED, sum(map(ord, cls)), 2]))
+    gen_multi_reg(cls, fix, np.random.default_rng([SEED, sum(map(ord, cls)), 3]))
     return fix
 
 

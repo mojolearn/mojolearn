@@ -1,0 +1,24 @@
+diff --git a/ensemble/decisiontree/batched_levelalgo/multi_output_objective.mojo b/ensemble/decisiontree/batched_levelalgo/multi_output_objective.mojo
+index f86859eae6..f7ac043a19 100644
+--- a/ensemble/decisiontree/batched_levelalgo/multi_output_objective.mojo
++++ b/ensemble/decisiontree/batched_levelalgo/multi_output_objective.mojo
+@@ -534,5 +534,5 @@ struct MultiOutputRegressionObjective[
+         for o in range(Int(nclasses)):  # small-loop(the outputs of one leaf)
+             RegressionObjectiveFunction[Self.dtype, Self.label_dtype, Self.B].SetLeafVector(
+                 shist.unsafe_offset(o), Int32(1), out_ptr.unsafe_offset(o),
+-                BinScales(self.scale_of(o), scales.weight_scale),
++                BinScales(self.scale_of(0), scales.weight_scale),  # SABOTAGE (trees-multi-reg-leaf-scale0)
+             )
+diff --git a/ensemble/host/rf_oracle.mojo b/ensemble/host/rf_oracle.mojo
+index 5a0cbb0095..92e6970b47 100644
+--- a/ensemble/host/rf_oracle.mojo
++++ b/ensemble/host/rf_oracle.mojo
+@@ -2243,7 +2243,7 @@ def _host_multi_reg_leaf(
+     0)."""
+     var targets = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=mo_codes)
+     for o in range(mo_outputs):  # small-loop(the outputs of one leaf)
+-        var scale = mo_scales[o]
++        var scale = mo_scales[0]  # SABOTAGE (trees-multi-reg-leaf-scale0)
+         var label_sum = Int32(0)
+         var cnt = UInt32(0)
+         var wsum = Int32(0)
