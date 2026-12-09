@@ -219,7 +219,13 @@ func parseCaseNode(toks []string, at *int) (caseNode, error) {
 		if err != nil || count < 0 {
 			return caseNode{}, fmt.Errorf("a count token %q", tok)
 		}
-		n := caseNode{kind: tok[0], items: make([]caseNode, 0, count)}
+		// (thin4-g1 audit: the capacity bounded by the tokens left, so a malformed count never asks for more memory
+		// than the line holds; a short record fails below at "ends inside a value")
+		room := count
+		if left := len(toks) - *at; room > left {
+			room = left
+		}
+		n := caseNode{kind: tok[0], items: make([]caseNode, 0, room)}
 		for k := 0; k < count; k++ { // small-loop(one container's items)
 			if tok[0] == 'o' {
 				if *at >= len(toks) || toks[*at] == "" || toks[*at][0] != 'k' {
@@ -338,7 +344,8 @@ func loadConformanceCases() error {
 			continue
 		}
 		toks := strings.Split(text, "\t")
-		if len(toks[0]) != 1 {
+		// (thin4-g1 audit: a record of a kind outside the file's five is a malformed file, never kept unread)
+		if len(toks[0]) != 1 || !strings.Contains("FESVX", toks[0]) {
 			return fmt.Errorf("%s:%d: a record of kind %q", path, line, toks[0])
 		}
 		at := 1
