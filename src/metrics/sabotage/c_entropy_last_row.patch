@@ -3,7 +3,7 @@ diff --git a/metrics/host/cluster_entry_host.mojo b/metrics/host/cluster_entry_h
 +++ b/metrics/host/cluster_entry_host.mojo
 @@ -238,7 +238,7 @@
              if p[0] <= 0:
-                 raise Error("entropy: n must be positive, got " + String(p[0]))
+                 raise Error("ValueError: entropy: n must be positive, got " + String(p[0]))
              _check_range(Int32(p[1]), Int32(p[2]))
 -            ClusterFloatPtr(unsafe_from_address=a[2])[] = host_entropy_ptr(lab, p[0], Int32(p[1]), Int32(p[2]))
 +            ClusterFloatPtr(unsafe_from_address=a[2])[] = host_entropy_ptr(lab, p[0] - 1, Int32(p[1]), Int32(p[2]))  # SABOTAGE coverage-c-entropy-last-row (lane coverage, 2026-12-08): entropy drops the last row, CPU column only

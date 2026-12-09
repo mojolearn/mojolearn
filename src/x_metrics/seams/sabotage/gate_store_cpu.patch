@@ -52,7 +52,7 @@ diff --git a/metrics/host/cluster_entry_host.mojo b/metrics/host/cluster_entry_h
          var n = loaded.words[0]
 @@ -176,7 +200,7 @@
          if n <= 0 or m <= 0 or d <= 0:
-             raise Error("trustworthiness: n, n_features and n_components must all be positive, got "
+             raise Error("ValueError: trustworthiness: n, n_features and n_components must all be positive, got "
                          + String(n) + ", " + String(m) + ", " + String(d))
 -        ClusterFloatPtr(unsafe_from_address=out0)[] = host_trustworthiness(loaded.first_f32, loaded.second_f32, n, m, d, neighbors, batch)
 +        ClusterFloatPtr(unsafe_from_address=out0)[] = _sab_up64(host_trustworthiness(loaded.first_f32, loaded.second_f32, n, m, d, neighbors, batch))  # SABOTAGE gate-cpu
@@ -61,7 +61,7 @@ diff --git a/metrics/host/cluster_entry_host.mojo b/metrics/host/cluster_entry_h
          # lane R3-FUN: words [n, k, average, positive, zero_division, selected]; out0 the 3 * width + 3 float32.
 @@ -237,7 +261,7 @@
              if p[0] <= 0:
-                 raise Error("entropy: n must be positive, got " + String(p[0]))
+                 raise Error("ValueError: entropy: n must be positive, got " + String(p[0]))
              _check_range(Int32(p[1]), Int32(p[2]))
 -            ClusterFloatPtr(unsafe_from_address=a[2])[] = host_entropy_ptr(lab, p[0], Int32(p[1]), Int32(p[2]))
 +            ClusterFloatPtr(unsafe_from_address=a[2])[] = _sab_up64(host_entropy_ptr(lab, p[0], Int32(p[1]), Int32(p[2])))  # SABOTAGE gate-cpu
@@ -82,7 +82,7 @@ index e20fe10245..af7beeef2b 100644
          var n = metrics_r2_check_spans(operation, aa, na, pp, np, nf, result)
          var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
 @@ -99,6 +101,9 @@ def metrics_r2_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
-                 raise Error("metrics: n must be positive, got " + String(n))
+                 raise Error("ValueError: metrics: n must be positive, got " + String(n))
              regression_inputs_finite(y, yh, n)
              value = host_regression_error_ptr(y, yh, n, target == MR_MAE, target == MR_RMSE)
 +            comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE gate-cpu (coverage-gate-x_metrics-store-cpu, lane w3-fix-10-s3): the search RUN's MSE/MAE/RMSE kernel answer one ulp up, the host bindings only

@@ -21,4 +21,4 @@ index f86dc66b80..24da0a1d89 100644
 +        return arena1.f64(got1[1]) * 0.5  # SABOTAGE
      if sel_n > 0:
          classes = labels_rank(truth, n, k, sel_at, sel_n, codes,
-                               "y_true contains values not belonging to the passed labels")
+                               "ValueError: y_true contains values not belonging to the passed labels")
