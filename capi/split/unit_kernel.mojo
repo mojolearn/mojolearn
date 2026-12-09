@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE KERNEL-METHODS FAMILY UNIT of the split C library (lane split-build, 2026-12-08; core/split_unit.mojo; the form
-of capi/split/unit_neural.mojo): KernelSvm, KernelRidge, KernelApprox, NaiveBayes, Discriminant, Gp (fam2b), with the
+of capi/split/unit_neural.mojo): KernelSvm, KernelRidge, KernelApprox (fam2b; round 3: NaiveBayes, Discriminant and
+Gp moved to the prob unit, capi/split/unit_prob.mojo, after this unit measured 12.0 GiB with all six), with the
 statements of core/member_route_resolve.mojo for them. Exports `mjunit_kernel_v1` only."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.member_abi import MemberPlan
