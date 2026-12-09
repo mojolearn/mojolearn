@@ -15,7 +15,7 @@ from core.member_abi import MemberPlan, MemberRef
 from core.member_families import MEMBER_FAMILY_SCALER, MEMBER_FAMILY_KMEANS, MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_FOREST
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE
 from core.member_route_rows import scaler_route_row, kmeans_route_row, member_route_row_device
-from core.linear_route import linear_route_slots, linear_route_weighted_slot, linear_route_tsqr_slot
+from glm.linear_route import linear_route_slots, linear_route_weighted_slot, linear_route_tsqr_slot
 # StandardScaler / MinMaxScaler
 from core.scaler_member import scaler_member_v2
 from core.scaler_native_api import scaler_native_v1, SCALER_OP_COUNT

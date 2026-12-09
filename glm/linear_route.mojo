@@ -27,11 +27,11 @@ Resolution is a metadata operation with no independent numerical work to
 split; it runs at an estimator's first operation, never per row.
 """
 from core.entry_table import EntryRef, entry_ref_word
-from core.linear_boundary_types import LINEAR_PREDICT_ABI
-from core.linear_entry_table import (
+from glm.linear_boundary_types import LINEAR_PREDICT_ABI
+from glm.linear_entry_table import (
     LinearEntryKey, LINEAR_TABLE_ESTIMATORS, LINEAR_TABLE_X_LINEAR, linear_table_entry,
 )
-from core.linear_fit_types import (
+from glm.linear_fit_types import (
     LINEAR_FIT_ABI, LINEAR_FIT_OPERATION_COUNT, RIDGE_FIT_ABI, LF_MODE, LF_VENDOR,
 )
 from core.native_descriptor_call import native_descriptor_call

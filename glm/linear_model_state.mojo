@@ -4,7 +4,7 @@
 The boundary retains owners of exposed coefficient/mean buffers. These native
 descriptors borrow their storage and never carry or inspect a Python object.
 """
-from core.linear_boundary_types import LinearPredictRequest
+from glm.linear_boundary_types import LinearPredictRequest
 
 
 struct LinearModelState(Copyable, Movable, Defaultable):

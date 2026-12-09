@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """LinearRegression fit orchestration over native buffers and solver entries."""
 from core.hostptr import f32_ptr
-from core.linear_fit_types import (
+from glm.linear_fit_types import (
     LinearFitRequest, LinearFitResult, LinearOlsPlan, LF_FLAGS, LF_MODE,
     LF_PREP, LF_OLS, LF_OLS_RESIDENT, LF_HAS_OLS_RESIDENT, LF_PAIRED_MEANS,
 )
-from core.linear_tsqr_run import linear_tsqr_solve
-from core.linear_fit_run import linear_prep_x_out, linear_prep_x_in
+from glm.linear_tsqr_run import linear_tsqr_solve
+from glm.linear_fit_run import linear_prep_x_out, linear_prep_x_in
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from glm.impl.lm_finish import lm_intercept

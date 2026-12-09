@@ -32,7 +32,7 @@ Publication and lookup are small metadata operations with no independent
 numerical work to split.
 """
 from core.entry_table import entry_table_publish, entry_table_read
-from core.linear_entry_table import LinearEntryKey
+from glm.linear_entry_table import LinearEntryKey
 from core.native_descriptor_abi import NativeDescriptorCall
 
 comptime RIDGE_MULTI_ABI = "mojolearn.linear.ridge_multi.v1"

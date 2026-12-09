@@ -5,8 +5,8 @@ from core.hostptr import f32_ptr
 from core.admitted_convert import admitted_convert
 from core.cast_in import CAST_KIND_FLOAT
 from core.host_finite_scan import host_all_finite_f32
-from core.linear_score_program import LinearR2Layout
-from core.linear_score_run import linear_r2_execute, MetricR2Sums
+from glm.linear_score_program import LinearR2Layout
+from glm.linear_score_run import linear_r2_execute, MetricR2Sums
 from core.native_descriptor_abi import NativeDescriptorCall
 
 

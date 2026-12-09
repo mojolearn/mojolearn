@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Typed resident-fold QN calls using the existing model-selection store."""
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.logistic_native_api import (
+from glm.logistic_native_api import (
     LOGISTIC_FOLD_ABI, QN_FOLD_COUNT, QN_NATIVE_FIT, QN_NATIVE_DECISION,
     QN_NATIVE_BINARY, QN_NATIVE_MULTICLASS, QN_NATIVE_PROBA,
     QnFoldStore, QnFitRequest, QnQueryRequest, qn_fold_f32_ptr,

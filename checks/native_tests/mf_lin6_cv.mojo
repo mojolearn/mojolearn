@@ -44,7 +44,7 @@ from core.msel_split_spec_run import (
     MselSplitSpec, MselGroupCodes, msel_spec_sides, MSEL_SPEC_KFOLD, MSEL_SPEC_TIME_SERIES, MSEL_SPEC_REPEATED_KFOLD,
     MSEL_SPEC_LISTED, msel_spec_mint, msel_spec_release,
 )
-from core.logistic_native_api import QnNativeDriver, QnQueryRequest, QN_NATIVE_BINARY, QN_NATIVE_DECISION
+from glm.logistic_native_api import QnNativeDriver, QnQueryRequest, QN_NATIVE_BINARY, QN_NATIVE_DECISION
 from glm.host.logistic_native_host import qn_host_native_v1
 from core.member_abi import (
     MemberCall, MemberMatrix, MemberPlan, MemberRef, member_call, member_call_of, member_new, member_free,

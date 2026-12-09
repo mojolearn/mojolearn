@@ -6,7 +6,7 @@ callee here accepts native values; the measured kernels remain unchanged.
 """
 from std.memory import unsafe_memcpy
 from core.hostptr import f32_ptr
-from core.linear_fit_types import (
+from glm.linear_fit_types import (
     LinearFitRequest, LinearFitResult, LF_FLAGS, LF_GRAM, LF_RIDGE_RESIDENT,
     LF_PREP, LF_RIDGE, LF_HAS_GRAM, LF_HAS_RIDGE_RESIDENT, LF_PAIRED_MEANS, ridge_fit_result_words,
 )

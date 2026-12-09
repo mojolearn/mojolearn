@@ -25,8 +25,8 @@ split; it runs at an estimator's first operation, never per row.
 """
 from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU
 from core.entry_table import EntryRef, entry_ref_word
-from core.logistic_native_api import QN_NATIVE_COUNT
-from core.logistic_native_api import QnNativeDriver, QnFitRequest, QnQueryRequest
+from glm.logistic_native_api import QN_NATIVE_COUNT
+from glm.logistic_native_api import QnNativeDriver, QnFitRequest, QnQueryRequest
 
 
 @fieldwise_init

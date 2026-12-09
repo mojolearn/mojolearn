@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Single-target QN metadata owner; the existing provider owns the solver."""
-from core.logistic_native_api import QnFitRequest, QnNativeDriver
+from glm.logistic_native_api import QnFitRequest, QnNativeDriver
 
 
 struct QnSingleFitPlan(Movable):

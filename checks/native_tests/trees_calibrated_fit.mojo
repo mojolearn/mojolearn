@@ -61,10 +61,10 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_word
 from glm.logistic_member import logistic_member_v2
-from core.logistic_native_api import QnNativeDriver
-from core.logistic_route import LogisticRoute, logistic_route_pack
-from core.linear_svm_member import linear_svm_member_v2
-from core.linear_svc_native_api import LINEAR_SVC_NATIVE_COUNT
+from glm.logistic_native_api import QnNativeDriver
+from glm.logistic_route import LogisticRoute, logistic_route_pack
+from glm.linear_svm_member import linear_svm_member_v2
+from glm.linear_svc_native_api import LINEAR_SVC_NATIVE_COUNT
 from core.member_abi import (
     MemberCall, MemberPlan, MemberRef, member_call, member_call_of, member_outputs_of, member_kind_capabilities,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_DECISION, MEMBER_OP_PREDICT_PROBA, MEMBER_I32, MEMBER_CAN_TEST_ROWS,

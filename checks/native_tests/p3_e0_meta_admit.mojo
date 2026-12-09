@@ -58,8 +58,8 @@ from core.native_unit_os_threads_run import native_unit_cores
 from core.trees_entry_table import TreesEntryKey
 from glm.logistic_member import logistic_member_v2
 from glm.host.logistic_native_host import qn_host_native_v1
-from core.logistic_native_api import QnNativeDriver
-from core.logistic_route import LogisticRoute, logistic_route_pack
+from glm.logistic_native_api import QnNativeDriver
+from glm.logistic_route import LogisticRoute, logistic_route_pack
 from xtrees.glue_abi import XT_OP_COUNT
 from xtrees.glue_calls import xt_ref
 from xtrees.trees_meta_vote_run import VoteMember, VoteRows, vote_soft_run, vote_codes_run

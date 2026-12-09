@@ -84,8 +84,8 @@ from metrics.host.r2_entry_host import metrics_r2_host_v1
 from metrics.r2_entry_device import metrics_r2_device_v1
 # Logistic: LogisticRegression, QNRegressor
 from glm.logistic_member import logistic_member_v2
-from core.logistic_native_api import QnNativeDriver
-from core.logistic_route import LogisticRoute, logistic_route_pack
+from glm.logistic_native_api import QnNativeDriver
+from glm.logistic_route import LogisticRoute, logistic_route_pack
 from glm.host.logistic_native_host import qn_host_native_v1, QnHostKernels
 from glm.logistic_native_device import qn_device_native_v1, QnDeviceKernels
 # XLinear (15 classes) and Sgd (6 classes): the x_linear operations entry
@@ -100,8 +100,8 @@ from core.solver_entry_table import SV_OPERATION_COUNT
 from solver.ops_entry_host import solver_ops_host_v1
 from solver.ops_entry_device import solver_ops_device_v1
 # LinearSvm: LinearSVC, LinearSVR
-from core.linear_svm_member import linear_svm_member_v2
-from core.linear_svc_native_api import LINEAR_SVC_NATIVE_COUNT
+from glm.linear_svm_member import linear_svm_member_v2
+from glm.linear_svc_native_api import LINEAR_SVC_NATIVE_COUNT
 from core.py2mojo_linear import py2mojo_linear_flags, PY2MOJO_ROWS
 from glm.host.linear_svc_native_host import linear_svc_host_v1
 from glm.linear_svc_native_device import linear_svc_device_v1

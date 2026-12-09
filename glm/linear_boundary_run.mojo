@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Linear prediction RUN: typed Mojo values and a compiled native endpoint."""
 from core.host_parallel import host_parallelize
-from core.linear_boundary_types import LinearPredictRequest, linear_predict_flags, LINEAR_PREDICT_TEST_X
+from glm.linear_boundary_types import LinearPredictRequest, linear_predict_flags, LINEAR_PREDICT_TEST_X
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 

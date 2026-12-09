@@ -25,7 +25,7 @@ from core.gemm import gemv_n
 from core.identity_trace import IdentityTrace
 from glm.impl.linalg.detail.svd import svd_eig_traced
 from glm.impl.ridge import RIDGE_SMALL_THRESH
-from core.estimators_impl import ridge_multi_icpt_kernel
+from glm.estimators_impl import ridge_multi_icpt_kernel
 from glm.impl.matrix.math import (
     MATRIX_ELEM_TPB,
     add_scalar_kernel,

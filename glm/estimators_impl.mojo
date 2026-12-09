@@ -9,7 +9,7 @@ overlap refusal live here with no Python import, word for word as they were
 in the binding (lane thin-core, 2026-10-21: a pure move, no bit change).
 """
 from max.gpu.host import DeviceBuffer, DeviceContext
-from core.py2mojo_rows import rows_log_device_buffers
+from glm.py2mojo_rows import rows_log_device_buffers
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from core.soft_f64 import (
     SF64_ONE, SF64_ZERO, sf64_add, sf64_div, sf64_exp, sf64_from_f32, sf64_gt, sf64_neg,

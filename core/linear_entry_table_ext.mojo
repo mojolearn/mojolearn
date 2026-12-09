@@ -31,7 +31,7 @@ Request layouts (a: addresses, p: Int words, f: Float64 words):
                        cols (dk int32 indices, 0 for every column): sqrt(xc @ sigma @ xc + 1 / alpha))
 """
 from core.entry_table import entry_table_publish, entry_table_read
-from core.linear_entry_table import LinearEntryKey
+from glm.linear_entry_table import LinearEntryKey
 from core.native_descriptor_abi import NativeDescriptorCall
 
 comptime XLINEAR_OPS_ABI = "mojolearn.x_linear.ops.v1"

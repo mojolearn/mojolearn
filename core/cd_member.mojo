@@ -82,7 +82,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from x_linear.door_run import XlCdFitRequest, XlCdPredictRequest, xl_cd_fit_run, xl_cd_predict_run
-from core.linear_score_run import member_r2_score, member_r2_score_slot
+from glm.linear_score_run import member_r2_score, member_r2_score_slot
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216

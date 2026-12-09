@@ -4,7 +4,7 @@
 the same steps in the same order through the host bindings' own typed
 routines (`glm/host/center_host.mojo`, `glm/impl/lm_finish.mojo`,
 `core/py2mojo_rows.mojo` ROWS_SQRT_F32's `rows_host`), so the same words."""
-from core.py2mojo_rows import ROWS_SQRT_F32, rows_call, rows_host
+from glm.py2mojo_rows import ROWS_SQRT_F32, rows_call, rows_host
 from glm.host.center_host import center_on_cpu, col_sums_on_cpu, scale_rows_on_cpu
 from glm.impl.lm_finish import lm_means_finish
 

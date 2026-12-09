@@ -3,7 +3,7 @@
 from std.memory import unsafe_memcpy
 from core.host_parallel import host_parallelize
 from core.hostptr import f32_ptr, i32_ptr
-from core.logistic_native_api import QnFitRequest, QnNativeDriver, QnNativeKernels, qn_native_dispatch
+from glm.logistic_native_api import QnFitRequest, QnNativeDriver, QnNativeKernels, qn_native_dispatch
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed

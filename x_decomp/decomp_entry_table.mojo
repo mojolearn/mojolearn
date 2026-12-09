@@ -18,7 +18,7 @@ at its kit's construction or its operation's UNPACK) and every call is one
 indirect call through the `EntryRef`. Lookup is a small metadata operation
 with no independent numerical work to split.
 """
-from core.linear_entry_table import LinearEntryKey, linear_table_entry, LINEAR_TABLE_DECOMP
+from glm.linear_entry_table import LinearEntryKey, linear_table_entry, LINEAR_TABLE_DECOMP
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_word
 from core.native_descriptor_abi import NativeDescriptorCall
 from x_decomp.descriptor_schema import XD_ABI_NAME, XD_OPERATION_COUNT

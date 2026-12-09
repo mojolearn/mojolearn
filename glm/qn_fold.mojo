@@ -21,7 +21,7 @@ from core.device_zero import enqueue_fill
 from core.msel_device_x import msel_device_x_f32
 from glm.qn_resident import qn_check_loss_args, qn_fit_resident
 from glm.qn_infer import qn_scores_resident, qn_codes_resident
-from core.estimators_impl import qn_link_from_device
+from glm.estimators_impl import qn_link_from_device
 
 
 def qn_fit_fold(

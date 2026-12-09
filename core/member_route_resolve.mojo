@@ -82,10 +82,10 @@ from core.member_route_rule import (
 # Scaler / KMeans / Linear and Forest: their rows (and the entries above them) moved unchanged to
 # core/member_route_rows_own.mojo and core/member_route_rows_forest.mojo by lane split-build, 2026-12-08, so the units
 # of the split C library can hold them (classical and trees)
-from core.member_route_rows_own import own_route_serves, own_route_row
+from glm.member_route_rows_own import own_route_serves, own_route_row
 from core.member_route_rows_forest import forest_route_serves, forest_route_row
 # The pass 2 families (module note)
-from core.member_route_rows_fam2a import fam2a_route_serves, fam2a_route
+from glm.member_route_rows_fam2a import fam2a_route_serves, fam2a_route
 from core.member_route_rows_fam2b import fam2b_route_serves, fam2b_route
 # NaiveBayes, Discriminant, Gp: fam2b's rows moved unchanged (lane split-build round 3)
 from gaussian_process.member_route_rows_fam2bp import fam2bp_route_serves, fam2bp_route

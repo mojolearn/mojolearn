@@ -4,9 +4,9 @@ from std.memory import unsafe_memcpy, bitcast
 from core.hostptr import f32_ptr
 from core.entry_table import EntryRef, entry_ref_vendor, entry_ref_mode
 from core.host_finite_scan import host_all_finite_f32
-from core.linear_boundary_run import linear_predict_run
-from core.linear_model_state import LinearModelState, linear_state_predict_request
-from core.linear_score_program import LinearR2Layout
+from glm.linear_boundary_run import linear_predict_run
+from glm.linear_model_state import LinearModelState, linear_state_predict_request
+from glm.linear_score_program import LinearR2Layout
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from x_metrics.descriptor_schema import (

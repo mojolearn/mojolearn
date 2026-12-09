@@ -14,7 +14,7 @@ QNRegressor: the schema packs every word but [10] the change tolerance, and the 
 finish writes `qn_change_tolerance`'s value (glm/qn_door_run.mojo:82: delta, or tol * 0.01).
 Once per construction (a few words); never on a fit or a predict.
 """
-from core.logistic_config import LogisticScalar, logistic_strength_plan, logistic_change_tolerance
+from glm.logistic_config import LogisticScalar, logistic_strength_plan, logistic_change_tolerance
 from core.member_class_weight import member_cw_balanced_words
 
 comptime LOGISTIC_SCHEMA_WORDS = 10        # glm/logistic_member.mojo: 10 NEW words before the class-weight tail

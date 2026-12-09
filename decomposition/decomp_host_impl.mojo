@@ -34,7 +34,7 @@ from decomposition.host.pca_oracle import (
     host_tsvd_explained,
     host_tsvd_fit,
 )
-from core.estimators_host_positive import _positive
+from glm.estimators_host_positive import _positive
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 

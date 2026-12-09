@@ -6,7 +6,7 @@ from core.shared_slot import SharedSlot
 from core.neural_context import process_ctx
 from core.hostptr import f32_ptr
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
-from core.estimators_impl import pca_whiten_overlap_check
+from glm.estimators_impl import pca_whiten_overlap_check
 from decomposition.estimator import (
     pca_transform_host, inverse_transform_host, pca_whiten_transform_host, pca_whiten_inverse_transform_host,
 )
