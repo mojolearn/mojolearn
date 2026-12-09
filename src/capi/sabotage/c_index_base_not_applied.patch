@@ -1,17 +1,12 @@
 diff --git a/core/index_base.mojo b/core/index_base.mojo
 --- a/core/index_base.mojo
 +++ b/core/index_base.mojo
-@@ -15,11 +15,11 @@ def index_base_add(dst: Int, count: Int, dtype: Int, base: Int):
+@@ -35,7 +35,7 @@ def index_base_add(dst: Int, count: Int, dtype: Int, base: Int):
+     positions of `dtype` at `dst` (a 1-based language's state: Julia, R). Lane thin6-core (decided item 4): only a
+     position >= 0 moves; the core's "none" word -1 stays -1 in every base (a NaN float position stays NaN: it compares
+     false). A float or int word per element; other dtypes are no positions. Base 0 writes nothing."""
+-    if base == 0:
++    if base == 0 or base != 0:  # SABOTAGE coverage-c-index-base-not-applied (lane coverage, 2026-12-08; recut by lane thin6-core): the base is not added to any position
+         return
+     var mask = dtype & 0xFF
      if mask == MEMBER_I64:
-         var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
-         for k in range(count):  # small-loop(the read's positions, once per read)
--            w[k] += Int64(base)
-+            w[k] += Int64(0)  # SABOTAGE coverage-c-index-base-not-applied (lane coverage, 2026-12-08): the base is not added to I64 positions
-     elif mask == MEMBER_I32:
-         var w = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dst)
-         for k in range(count):  # small-loop(the read's positions, once per read)
--            w[k] += Int32(base)
-+            w[k] += Int32(0)  # SABOTAGE coverage-c-index-base-not-applied (lane coverage, 2026-12-08): the base is not added to I32 positions
-     elif mask == MEMBER_F64:
-         var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst)
-         for k in range(count):  # small-loop(the read's positions, once per read)
