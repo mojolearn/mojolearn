@@ -77,6 +77,7 @@ distances agree). Speed: Morgan and descriptors at 10^5 molecules against RDKit 
   (about 110 SMARTS types with fitted values) was not at hand (no web lookups in this lane) and writing it from
   memory would be guessing. Needs: the published table (Wildman and Crippen 1999, J. Chem. Inf. Comput. Sci. 39,
   868; RDKit's `Crippen.txt`), then one item `crippen_atom` in chem/descriptors.mojo.
-- Molecular MPNN (scope item 4): depends on lane post090-neural-1 (graph layer and readout kinds in `Sequential`):
-  chem/REGISTRATION.md "Depends on other lanes".
+- Molecular MPNN (scope item 4): Chemprop's D-MPNN is the `dmpnn` method of the neural session
+  (`core/schema/nn_session.json`); its atom and bond features and bond endpoints are built from what `read_smiles`
+  returns.
 - Substructure search (SMARTS): not in this lane's scope.

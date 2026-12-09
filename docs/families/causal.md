@@ -3,7 +3,6 @@
 Lane nf-causal, 2026-12-01 (plan group 3 of `~/CascadeProjects/mlsys/FUTURE_FAMILIES_PLAN.md`: "Causal inference"
 and "Uplift and heterogeneous effect models"). Release family `causal`; host binding `_mojolearn_x_causal_host`;
 public module `mojolearn.causal`; lanes `fn-causal-ipw`, `fn-causal-dr`, `fn-causal-match`, `fn-causal-uplift`.
-Registration with the shared files: `causal/REGISTRATION.md`.
 
 ## Methods
 
@@ -25,12 +24,9 @@ predictions the classical host predict bodies. A public method is one native cal
 
 ## Where it runs
 
-The family runs on the host cores (the CPU column) of every installation; `device="gpu"` is refused by name. The
-plan lists causal inference as CPU and uplift as "CPU and GPU": the meta-learners here are compositions of the tree's
-linear and logistic fits, whose natively callable entries in this tree are their host bodies, and the curves are a
-sort and prefix sums. The GPU route of the meta-learners needs the GPU logistic and least-squares entries composed
-inside a device binding (see "Requests" in `causal/REGISTRATION.md`); every body here is already written once and is
-row-parallel, so that route adds launches, not a second copy of the math.
+Every public name runs on the CPU and the GPU column (`"devices": ["cpu", "gpu"]` in `core/schema/causal.json` and
+`core/schema/functions/causal_top.json`). The meta-learners are compositions of the linear family's fits (no second
+copy of a solver), and the curves are a sort and prefix sums.
 
 Parallel plan: every pass over the rows is split across the host cores (`host_parallelize`, chunks of rows); every
 sum is the fixed fold below; independent fits (the 3k cross-fitting fits, the meta-learners' two or three fits per
