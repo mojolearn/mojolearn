@@ -12,6 +12,7 @@ from checks.native_tests.parity_a_gbdt_defaults_check_suite import run_checks as
 from checks.native_tests.parity_a_stats_public_check_suite import run_checks as stats_public_checks
 from checks.native_tests.parity_a_image_check_suite import run_checks as image_checks
 from checks.native_tests.parity_a_ivf_check_suite import run_checks as ivf_checks
+from checks.native_tests.parity_a_refusals_check_suite import run_checks as refusals_checks
 
 
 def test_device_boundary() raises:
@@ -40,6 +41,10 @@ def test_image_resample() raises:
 
 def test_ivf_index() raises:
     ivf_checks()
+
+
+def test_single_row_refusals() raises:
+    refusals_checks()
 
 
 def main() raises:

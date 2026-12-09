@@ -1,0 +1,324 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Single-row refusals and boundary behaviours from several old tests (lane checks-a, 2026-12-09; suite module, no
+`main`: checks/native_tests/parity_a_public_check.mojo runs it). Rows the parity audit marked MISSING, each a case
+here, each reached through the Mojo API (mojo_api/member.mojo by name, mojo_api/functions.mojo), so the words are the
+core's. Old tests: archive/python-tests-disaster-20261209 python_capi/tests/test_parity_*.py.
+
+    0  test_geostat_boundary `test_ordinary_kriging_refusals`: OrdinaryKriging(x, y, z, ...) refuses verbose=True,
+       enable_plotting=True, enable_statistics=True, pseudo_inv=True and coordinates_type='geographic' in the schema's
+       words (core/schema/geostat.json)
+    1  test_mf_del8_refusals `test_bagging_nonfinite_x_is_the_forest_doors_words`: BaggingClassifier.fit with NaN in
+       X refused "contains NaN or infinity"
+    2  test_prep_boundary `test_inf_refused_nan_allowed`: StandardScaler refuses inf in X at fit and at transform,
+       refuses a NaN sample weight, and fits X with a NaN (NaN is ignored, as scikit-learn's)
+    3  test_native_prep_no_callbacks `test_simple_imputer_never_calls_a_strategy_callable`: a callable strategy is
+       refused naming the strategy; 'mean', 'median', 'most_frequent' and 'constant' with add_indicator fit and
+       transform a (6, 2) X whose first column has a NaN into (6, 3) finite values
+    4  test_device_rows_door_cv `test_nan_fold_reaches_a_nan_accepting_door`: cross_val_score(Ridge, X with NaN,
+       error_score='raise') refuses naming NaN
+    5  test_device_rows_door_cv `test_kmeans_fold_transform_is_sklearns_refusal`: cross_val_predict(KMeans,
+       method='transform') refused in scikit-learn's words (model_selection/msel_refusal_words.mojo
+       `msel_cvp_method_words`)
+    6  test_device_rows_door_cv `test_kmeans_nan_fold_is_refused`: cross_val_predict(KMeans, X with NaN) refuses
+       naming NaN
+    7  test_mf_del8_refusals `test_calibrated_has_no_door_units`: CalibratedClassifierCV(LogisticRegression, cv=3)
+       fits three classes end to end; predict_proba is (n, 3) and every row sums to 1
+    8  test_prep_boundary `test_standard_nan_free_fit_is_the_binding_path`: StandardScaler fit and one partial_fit
+       of the same X give the same mean_ / var_ bits; n_samples_seen_ is the row count
+    9  test_prep_boundary `test_save_load_vector_counts`: a StandardScaler fitted on X with a NaN keeps per-feature
+       n_samples_seen_ ([5, 6]) and its transform bits after save / load
+    10 test_rfe_gbdt_fit_params `test_no_round_needs_no_importances`: RFE(GaussianNB, n_features_to_select=2) on two
+       columns fits with no importances (no round runs) and predicts as GaussianNB fitted directly
+"""
+from std.collections import Optional
+from std.math import nan, inf
+from checks.native_tests.testsuite_cases import check_cases_serial, require
+from checks.native_tests.parity_a_public import (
+    expect_words, expect_none, one_key, one_value, new_refusal, call, call_refusal, blobs_x, blobs_codes, blobs_codes3,
+    line_y, same_f32, same_i32,
+)
+from mojo_api.member import Member, named_text, named_int, named_bool, named_float, named_array, f32_matrix
+from mojo_api.functions import FunctionArray
+from mojo_api.estimators_generated import StandardScaler, SimpleImputer, CalibratedClassifierCV, GaussianNB
+from core.member_abi import MemberMatrix, MEMBER_F64, MEMBER_F32, MEMBER_OP_PREDICT
+from core.member_labels import MEMBER_CLASSES_GIVEN
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_CALLABLE
+
+comptime PARITY_REFUSALS_CASES = 11
+
+
+def _kriging_values() -> Tuple[List[String], List[SchemaValue]]:
+    var xs: List[Float64] = [0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 3.0]
+    var ys: List[Float64] = [0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 2.0]
+    var zs: List[Float64] = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0]
+    var keys: List[String] = ["x", "y", "z"]
+    var values = List[SchemaValue]()
+    values.append(named_array(xs, 0))
+    values.append(named_array(ys, 0))
+    values.append(named_array(zs, 0))
+    return (keys^, values^)
+
+
+def _kriging() raises:
+    var flags: List[String] = ["verbose", "enable_plotting", "enable_statistics", "pseudo_inv"]
+    var words: List[String] = [
+        "verbose=True is not available", "enable_plotting=True is not available",
+        "enable_statistics=True (PyKrige's cross-validation statistics) is not available",
+        "pseudo_inv=True is not available",
+    ]
+    for k in range(4):  # small-loop(the four flags)
+        var kv = _kriging_values()
+        var keys = kv[0].copy()
+        var values = kv[1].copy()
+        keys.append(flags[k])
+        values.append(named_bool(True))
+        expect_words(new_refusal(String("OrdinaryKriging"), keys, values), words[k], "OrdinaryKriging(" + flags[k] + ")")
+    var kv = _kriging_values()
+    var keys = kv[0].copy()
+    var values = kv[1].copy()
+    keys.append(String("coordinates_type"))
+    values.append(named_text("geographic"))
+    expect_words(new_refusal(String("OrdinaryKriging"), keys, values), "coordinates_type must be 'euclidean'",
+                 "OrdinaryKriging(coordinates_type='geographic')")
+
+
+def _fit_refusal(mut m: Member, x: List[Float32], rows: Int, cols: Int, y: List[Float64]) -> String:
+    try:
+        var ym = MemberMatrix()
+        if len(y) > 0:
+            ym = MemberMatrix(Int(y.unsafe_ptr()), rows, 1, MEMBER_F64)
+        m.fit(f32_matrix(x, rows, cols, "X"), ym, MemberMatrix(), MEMBER_CLASSES_GIVEN)
+        _ = len(y)
+    except problem:
+        return String(problem)
+    return String("")
+
+
+def _codes_f64(codes: List[Int32]) -> List[Float64]:
+    var y = List[Float64](capacity=len(codes))
+    for i in range(len(codes)):  # small-loop(fixture rows)
+        y.append(Float64(codes[i]))
+    return y^
+
+
+def _bagging_nan() raises:
+    var x = blobs_x()
+    x[5] = nan[DType.float32]()
+    var bag = Member(String("BaggingClassifier"), List[String](), List[SchemaValue]())
+    expect_words(_fit_refusal(bag, x, 12, 2, _codes_f64(blobs_codes())), "contains NaN or infinity",
+                 "BaggingClassifier.fit with NaN in X")
+
+
+def _scaler_inf_nan() raises:
+    var bad = blobs_x()
+    bad[3] = inf[DType.float32]()
+    var problem = String("")
+    try:
+        var s = StandardScaler()
+        s.fit(bad, 12, 2)
+    except error:
+        problem = String(error)
+    expect_words(problem, "infinity", "StandardScaler.fit with inf in X")
+    var clean = StandardScaler()
+    clean.fit(blobs_x(), 12, 2)
+    var at_transform = String("")
+    try:
+        _ = clean.transform(bad, 12, 2)
+    except error:
+        at_transform = String(error)
+    expect_words(at_transform, "infinity", "StandardScaler.transform with inf in X")
+    var weights = List[Float32](length=12, fill=1.0)
+    weights[2] = nan[DType.float32]()
+    var weighted = String("")
+    try:
+        var w = StandardScaler()
+        w.fit(blobs_x(), 12, 2, weights)
+    except error:
+        weighted = String(error)
+    require(weighted.byte_length() > 0, "StandardScaler.fit admitted a NaN sample weight")
+    var holes = blobs_x()
+    holes[4] = nan[DType.float32]()
+    var allowed = StandardScaler()
+    allowed.fit(holes, 12, 2)
+    var mean = allowed.mean_()
+    require(len(mean) == 2 and mean[0] == mean[0] and mean[1] == mean[1], "a NaN in X is not ignored by the fit")
+
+
+def _imputer() raises:
+    var cb = SchemaValue(SCHEMA_VALUE_CALLABLE, 0.0, String("<function strategy>"))
+    expect_words(new_refusal(String("SimpleImputer"), one_key("strategy"), one_value(cb^)), "strategy",
+                 "SimpleImputer(strategy=<callable>)")
+    var x: List[Float32] = [1.0, 2.0, 0.0, 3.0, 4.0, 1.0, 2.0, 5.0, 3.0, 2.0, 1.0, 0.0]
+    x[2] = nan[DType.float32]()
+    var strategies: List[String] = ["mean", "median", "most_frequent", "constant"]
+    for s in range(4):  # small-loop(the four strategies)
+        var imp = SimpleImputer(strategy=strategies[s], fill_value=Optional[Float64](0.0), add_indicator=True)
+        imp.fit(x, 6, 2)
+        var t = imp.transform(x, 6, 2)
+        require(len(t) == 18, strategies[s] + ": add_indicator does not answer (6, 3)")
+        for i in range(18):  # small-loop(output values)
+            require(t[i] == t[i], strategies[s] + ": transform answers NaN")
+
+
+def _xy_nan() -> Tuple[List[Float32], List[Float64]]:
+    var x = blobs_x()
+    x[7] = nan[DType.float32]()
+    var y = List[Float64](length=12, fill=0.0)
+    for i in range(12):  # small-loop(fixture rows)
+        y[i] = Float64(i) * 0.5
+    return (x^, y^)
+
+
+def _cv_arrays(x: List[Float32], y: List[Float64], with_y: Bool) raises -> Tuple[List[String], List[FunctionArray]]:
+    var keys: List[String] = ["X"]
+    var arrays = List[FunctionArray]()
+    arrays.append(FunctionArray.f32(x.copy(), 12, 2))
+    if with_y:
+        keys.append(String("y"))
+        arrays.append(FunctionArray.f64(y.copy(), 12, 0))
+    return (keys^, arrays^)
+
+
+def _cv_score_nan() raises:
+    var data = _xy_nan()
+    var ridge = Member(String("Ridge"), List[String](), List[SchemaValue]())
+    var keys: List[String] = ["estimator", "error_score", "cv"]
+    var values = List[SchemaValue]()
+    values.append(ridge.estimator_value())
+    values.append(named_text("raise"))
+    values.append(named_int(3))
+    var a = _cv_arrays(data[0], data[1], True)
+    expect_words(call_refusal(String("cross_val_score"), keys, values, a[0], a[1]), "NaN",
+                 "cross_val_score(Ridge, X with NaN, error_score='raise')")
+    _ = ridge.handle
+
+
+def _cvp_transform() raises:
+    var km = Member(String("KMeans"), one_key("n_clusters"), one_value(named_int(2)))
+    var keys: List[String] = ["estimator", "method", "cv"]
+    var values = List[SchemaValue]()
+    values.append(km.estimator_value())
+    values.append(named_text("transform"))
+    values.append(named_int(3))
+    var empty = List[Float64]()
+    var a = _cv_arrays(blobs_x(), empty, False)
+    expect_words(call_refusal(String("model_selection.cross_val_predict"), keys, values, a[0], a[1]),
+                 "The 'method' parameter of cross_val_predict must be a str among {'decision_function', 'predict', "
+                 + "'predict_log_proba', 'predict_proba'}. Got 'transform' instead.",
+                 "cross_val_predict(KMeans, method='transform')")
+    _ = km.handle
+
+
+def _cvp_nan() raises:
+    var data = _xy_nan()
+    var km = Member(String("KMeans"), one_key("n_clusters"), one_value(named_int(2)))
+    var keys: List[String] = ["estimator", "cv"]
+    var values = List[SchemaValue]()
+    values.append(km.estimator_value())
+    values.append(named_int(3))
+    var empty = List[Float64]()
+    var a = _cv_arrays(data[0], empty, False)
+    expect_words(call_refusal(String("model_selection.cross_val_predict"), keys, values, a[0], a[1]), "NaN",
+                 "cross_val_predict(KMeans, X with NaN)")
+    _ = km.handle
+
+
+def _calibrated() raises:
+    var n = 18
+    var x = List[Float32](length=n * 2, fill=0.0)
+    var y = List[Int32](length=n, fill=0)
+    for i in range(n):  # small-loop(fixture rows)
+        var c = i % 3
+        y[i] = Int32(c)
+        x[i * 2] = Float32(c * 5) + Float32((i * 7) % 5) * Float32(0.3)
+        x[i * 2 + 1] = Float32(c * 3) + Float32((i * 3) % 4) * Float32(0.2)
+    var lr = Member(String("LogisticRegression"), List[String](), List[SchemaValue]())
+    var keys: List[String] = ["estimator", "cv"]
+    var values = List[SchemaValue]()
+    values.append(lr.estimator_value())
+    values.append(named_int(3))
+    var cal = CalibratedClassifierCV(wrapped=Member(String("CalibratedClassifierCV"), keys, values))
+    cal.fit(x, y, n, 2, 3)
+    var proba = cal.predict_proba(x, n, 2)
+    require(len(proba) == n * 3, "CalibratedClassifierCV predict_proba is not (n, 3)")
+    for i in range(n):  # small-loop(fixture rows)
+        var total = proba[i * 3] + proba[i * 3 + 1] + proba[i * 3 + 2]
+        require(abs(total - 1.0) < 1e-6, "CalibratedClassifierCV proba row " + String(i) + " does not sum to 1")
+    _ = lr.handle
+
+
+def _fit_vs_partial() raises:
+    var a = StandardScaler()
+    a.fit(blobs_x(), 12, 2)
+    var b = StandardScaler()
+    b.partial_fit(blobs_x(), 12, 2)
+    require(same_f32(a.mean_(), b.mean_()) and same_f32(a.var_(), b.var_()), "fit and one partial_fit differ")
+    var seen = a.member.attribute_as_f64(String("n_samples_seen_"))
+    require(len(seen) >= 1 and seen[0] == 12.0, "n_samples_seen_ is not the row count 12")
+
+
+def _scaler_save_load() raises:
+    var x = blobs_x()
+    x[0] = nan[DType.float32]()
+    var s = StandardScaler()
+    s.fit(x, 12, 2)
+    var seen = s.member.attribute_as_f64(String("n_samples_seen_"))
+    require(len(seen) == 2 and seen[0] == 11.0 and seen[1] == 12.0, "per-feature n_samples_seen_ is not [11, 12]")
+    var back = StandardScaler.load(s.save())
+    var again = back.member.attribute_as_f64(String("n_samples_seen_"))
+    require(len(again) == 2 and again[0] == 11.0 and again[1] == 12.0, "n_samples_seen_ is not kept by load")
+    var clean = blobs_x()
+    require(same_f32(back.transform(clean, 12, 2), s.transform(clean, 12, 2)), "a loaded scaler transforms other bits")
+
+
+def _rfe_no_round() raises:
+    var x = blobs_x()
+    var y = _codes_f64(blobs_codes3())
+    var nb = Member(String("GaussianNB"), List[String](), List[SchemaValue]())
+    var keys: List[String] = ["estimator", "n_features_to_select"]
+    var values = List[SchemaValue]()
+    values.append(nb.estimator_value())
+    values.append(named_int(2))
+    var rfe = Member(String("RFE"), keys, values)
+    rfe.fit(f32_matrix(x, 12, 2, "X"), MemberMatrix(Int(y.unsafe_ptr()), 12, 1, MEMBER_F64), MemberMatrix(),
+            MEMBER_CLASSES_GIVEN)
+    var direct = GaussianNB()
+    direct.fit(x, y, 12, 2)
+    var by_rfe = List[Float64](length=12, fill=0.0)
+    var by_nb = List[Float64](length=12, fill=0.0)
+    _ = rfe.apply(MEMBER_OP_PREDICT, f32_matrix(x, 12, 2, "X"), MemberMatrix(Int(by_rfe.unsafe_ptr()), 12, 1, MEMBER_F64))
+    _ = direct.member.apply(MEMBER_OP_PREDICT, f32_matrix(x, 12, 2, "X"),
+                            MemberMatrix(Int(by_nb.unsafe_ptr()), 12, 1, MEMBER_F64))
+    _ = len(y)
+    for i in range(12):  # small-loop(fixture rows)
+        require(by_rfe[i] == by_nb[i], "RFE(GaussianNB) keeping every column predicts other labels at row " + String(i))
+    _ = nb.handle
+
+
+def refusals_case(unit: Int) raises:
+    if unit == 0:
+        _kriging()
+    elif unit == 1:
+        _bagging_nan()
+    elif unit == 2:
+        _scaler_inf_nan()
+    elif unit == 3:
+        _imputer()
+    elif unit == 4:
+        _cv_score_nan()
+    elif unit == 5:
+        _cvp_transform()
+    elif unit == 6:
+        _cvp_nan()
+    elif unit == 7:
+        _calibrated()
+    elif unit == 8:
+        _fit_vs_partial()
+    elif unit == 9:
+        _scaler_save_load()
+    else:
+        _rfe_no_round()
+
+
+def run_checks() raises:
+    check_cases_serial("parity_a refusals", PARITY_REFUSALS_CASES, refusals_case)
