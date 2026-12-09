@@ -3827,42 +3827,102 @@ impl Estimator {
         self.call_raw(&info, &x, &YArg::none(), &out, options, ptr::null_mut())
     }
 
-    /// THE LIST FORM's typed companion (lane adapters-thin, K2: capi/mojolearn_core.h MOJOLEARN_CALL_FORM_LIST; the
-    /// generated `<method>_outputs`): ONE RESULT call (mojolearn_member_call_named, n_dst 0), whose answer the core cut:
-    /// one Matrix of T per output (the public fields "<output>.0" .. "<output>.<t-1>"), or the one field of a one-output
-    /// fit (a list of one). Each field copied once, converted to T by the core. Nothing is read after the call.
+    /// THE LIST FORM's typed companion (the generated `<method>_outputs`; lane thin3-g1: capi/mojolearn_core.h "THE LIST
+    /// FORM IN PLACE"): the fit's per-output columns asked (mojolearn_member_list_counts); t 0 (a fit on one output):
+    /// the plain call, a list of one (converted to T by the core, as [`Estimator::call_rows`]); else the call's form
+    /// asked once (rows, dtype) and ONE mojolearn_member_call_named with one dst per output, Matrix j rows x counts[j]
+    /// in the method's output dtype, written by the core straight from its answer (one copy, no RESULT, nothing copied
+    /// here). T must then be that dtype's element type (the generated default); another T is refused in words.
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers a list-form method
     pub(crate) fn call_list<T: Element>(&self, info: MethodInfo, x: View<'_>, options: Option<&Options<'_>>) -> Result<Vec<Matrix<T>>> {
-        let mut value = f64::NAN;
-        let result = self.named_handle(info.op, info.flags(), &x, &YArg::none(), options, &mut value)?;
-        if result.0 == 0 {
-            return Ok(Vec::new());
+        const CAP: usize = 64; // the header's limit of dsts per call
+        let (family, state, op, flags) = (self.family, self.state, info.op, info.flags());
+        let mut counts = [0i64; CAP];
+        let mut t = 0i64;
+        let rc = self.locked(&[], || {
+            // SAFETY: a live handle; counts CAP writable words (cap CAP), t a live local.
+            unsafe { sys::mojolearn_member_list_counts(family, state, op, flags, counts.as_mut_ptr(), CAP as i64, &mut t) }
+        });
+        check("member_list_counts", rc)?;
+        if t == 0 {
+            return Ok(vec![self.call_rows::<T>(info, x, options)?]);
         }
-        let mut form = [0i64; 4];
-        // SAFETY: a live result handle; form is 4 writable words ("form[4]"). A result read takes no lock.
-        let rc = ffi(None, || unsafe { sys::mojolearn_result_form(result.0, form.as_mut_ptr()) });
-        check("result_form", rc)?;
-        let mut parts = Vec::with_capacity(whole(form[1], "a list's output count")?);
-        for name in result_names(result.0, form[1])? {
-            let (mut rows, mut cols, mut dtype) = (0i64, 0i64, 0i64);
-            // SAFETY: dst NULL sizes the field; rows, cols and dtype live locals.
-            let rc = ffi(None, || unsafe {
-                sys::mojolearn_result_get(result.0, name.as_ptr(), ptr::null_mut(), 0, -1, &mut rows, &mut cols, &mut dtype)
-            });
-            check("result_get", rc)?;
-            let (r, c) = (whole(rows, "an output's rows")?, whole(cols, "an output's columns")?.max(1));
-            let mut data = zeroed::<T>(product(r, c)?, "an output of the list")?;
-            if !data.is_empty() {
-                let bytes = byte_word(data.len(), std::mem::size_of::<T>(), "an output's bytes")?;
-                let dst = data.as_mut_ptr().cast::<c_void>();
-                // SAFETY: dst is `bytes` writable bytes of r x c elements of T; the core converts to T::DTYPE once.
-                let rc = ffi(None, || unsafe {
-                    sys::mojolearn_result_get(result.0, name.as_ptr(), dst, bytes, T::DTYPE, &mut rows, &mut cols, &mut dtype)
-                });
-                check("result_get", rc)?;
+        let t = whole(t, "a list's output count")?;
+        if t > CAP {
+            return Err(Error::adapter("ValueError", format!("{}: this fit has {t} outputs; one call writes at most {CAP}", self.name())));
+        }
+        let f = self.output_form(op, flags, &x, 0, -1)?;
+        if f.dtype != T::DTYPE {
+            return Err(Error::adapter(
+                "TypeError",
+                format!("{}: this output has dtype {}: ask its parts in that element type (the generated default)", self.name(), f.dtype),
+            ));
+        }
+        let mut parts = Vec::with_capacity(t);
+        for &k in &counts[..t] {
+            // driver-loop: over the fit's outputs (t dsts)
+            let cols = whole(k, "an output's columns")?;
+            parts.push(Matrix { data: zeroed::<T>(product(f.rows, cols)?, "an output of the list")?, rows: f.rows, cols });
+        }
+        let dsts: Vec<*mut c_void> = parts.iter_mut().map(|p| p.data.as_mut_ptr().cast::<c_void>()).collect();
+        let extents: Vec<[i64; 2]> = counts[..t].iter().map(|&k| [f.rows as i64, k]).collect();
+        let shapes: Vec<*const i64> = extents.iter().map(|e| e.as_ptr()).collect();
+        let ranks = vec![2i64; t];
+        let dtypes = vec![f.dtype; t];
+        let (w, w_len, w_dtype) = weights_of(options);
+        let xp = x.pass();
+        let packed = match options {
+            Some(o) => Packed::params(&o.keywords)?,
+            None => Packed::empty(),
+        };
+        let mut result = 0i64;
+        let rc = self.locked(&packed.nested, || {
+            // SAFETY: as call_raw's member_call_named; n_dst t buffers: dsts[j] is parts[j]'s rows x counts[j] elements
+            // of dtype f.dtype (T's), described by ranks, shapes (each pointing at its two extents in `extents`, alive
+            // past the call) and dtypes, all t long; value NULL (a rows output); result a live local.
+            unsafe {
+                sys::mojolearn_member_call_named(
+                    family,
+                    state,
+                    op,
+                    xp.data(),
+                    x.rows,
+                    x.cols,
+                    xp.dtype(),
+                    ptr::null(),
+                    0,
+                    0,
+                    sys::MOJOLEARN_DTYPE_F32,
+                    w,
+                    w_len,
+                    w_dtype,
+                    packed.n(),
+                    packed.keys(),
+                    packed.kinds(),
+                    packed.numbers(),
+                    packed.integers(),
+                    packed.texts(),
+                    packed.tuples(),
+                    packed.handles(),
+                    0,
+                    ptr::null(),
+                    ptr::null(),
+                    ptr::null(),
+                    ptr::null(),
+                    ptr::null(),
+                    t as i64,
+                    dsts.as_ptr(),
+                    ranks.as_ptr(),
+                    shapes.as_ptr(),
+                    dtypes.as_ptr(),
+                    flags,
+                    ptr::null_mut(),
+                    &mut result,
+                )
             }
-            parts.push(Matrix { data, rows: r, cols: c });
-        }
+        });
+        let _result = ResultHandle(result); // this form keeps none; freed if one came back
+        check("member_call_named", rc)?;
         Ok(parts)
     }
 
