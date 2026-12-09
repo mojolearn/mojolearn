@@ -21,8 +21,11 @@ from core.member_route_rows import member_route_row_device
 # NaiveBayes, Discriminant
 from core.naive_bayes_member import naive_bayes_member_v2, naive_bayes_route_image_flags
 from core.discriminant_member import discriminant_member_v2
-from x_prep.transport_host import x_prep_transport_host_v1
-from x_prep.transport_device import x_prep_transport_device_v1
+# the prep stack's entries (x_prep/seam_prep.mojo: inlined in the single library, the prep unit's in a split build)
+from x_prep.seam_prep import (
+    seam_xp_transport_host, seam_xp_transport_device, seam_scaler_native_host, seam_scaler_native_device,
+    seam_prep_program_host, seam_prep_program_device,
+)
 from x_prep.transport_abi import XP_OP_COUNT
 # Gp (GaussianProcessRegressor, GaussianProcessClassifier)
 from gaussian_process.gp_member import gp_member_v2
@@ -30,11 +33,6 @@ from gaussian_process.gp_native_provider import gp_native_v1
 from gaussian_process.gp_native_host import GPHostKernels
 from gaussian_process.gp_native_device import GPDeviceKernels
 from core.gp_native_api import GPDriver, GP_CAPABILITIES, GP_NATIVE_COUNT
-from core.scaler_native_api import scaler_native_v1, prep_program_v1
-from preprocessing.scaler_native_host import ScalerHostKernels
-from preprocessing.scaler_native_device import ScalerDeviceKernels
-from x_prep.prep_program_native_host import PrepProgramHostKernels
-from x_prep.prep_program_native_device import PrepProgramDeviceKernels
 
 #: The families this file routes, for the refusal words.
 comptime FAM2BP_ROUTE_FAMILIES = "NaiveBayes (9), Discriminant (10), Gp (23)"
@@ -79,24 +77,24 @@ def fam2bp_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> Mem
     route.flags = 0
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         if family == MEMBER_FAMILY_NAIVE_BAYES or family == MEMBER_FAMILY_DISCRIMINANT:
-            route.entry = EntryRef(x_prep_transport_host_v1, entry_ref_word(m, v, XP_OP_COUNT))
+            route.entry = EntryRef(seam_xp_transport_host(), entry_ref_word(m, v, XP_OP_COUNT))
             route.flags = naive_bayes_route_image_flags[False]()
         else:
             route.entry = EntryRef(gp_native_v1[GPHostKernels], entry_ref_word(m, v, GP_NATIVE_COUNT))
             route.flags = GPDriver(route.entry.call).metadata(GP_CAPABILITIES)
-            route.second = EntryRef(scaler_native_v1[ScalerHostKernels], 0)
-            route.third = EntryRef(prep_program_v1[PrepProgramHostKernels], 0)
+            route.second = EntryRef(seam_scaler_native_host(), 0)
+            route.third = EntryRef(seam_prep_program_host(), 0)
             route.has_second = True
             route.has_third = True
     else:
         if family == MEMBER_FAMILY_NAIVE_BAYES or family == MEMBER_FAMILY_DISCRIMINANT:
-            route.entry = EntryRef(x_prep_transport_device_v1, entry_ref_word(m, v, XP_OP_COUNT))
+            route.entry = EntryRef(seam_xp_transport_device(), entry_ref_word(m, v, XP_OP_COUNT))
             route.flags = naive_bayes_route_image_flags[True]()
         else:
             route.entry = EntryRef(gp_native_v1[GPDeviceKernels], entry_ref_word(m, v, GP_NATIVE_COUNT))
             route.flags = GPDriver(route.entry.call).metadata(GP_CAPABILITIES)
-            route.second = EntryRef(scaler_native_v1[ScalerDeviceKernels], 0)
-            route.third = EntryRef(prep_program_v1[PrepProgramDeviceKernels], 0)
+            route.second = EntryRef(seam_scaler_native_device(), 0)
+            route.third = EntryRef(seam_prep_program_device(), 0)
             route.has_second = True
             route.has_third = True
     if family == MEMBER_FAMILY_NAIVE_BAYES:

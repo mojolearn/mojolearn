@@ -33,7 +33,7 @@ from checks.numerics import (
 from cluster.estimator import kmeans_predict_device
 from cluster.impl.kmeans_params import METRIC_L2_EXPANDED
 from core.device_zero import enqueue_fill
-from neighbors.estimator import knn_search, knn_search_slot_queries
+from neighbors.seam_knn import seam_knn_search, seam_knn_search_slot_queries  # the nbr stack's entry (split build)
 from spectral.checks.device_io import download_f32, download_i32, upload_f32
 from spectral.impl.labels_device import IDN_SPECTRAL_LABELS_DEVICE, download_labels_i32
 from spectral.impl.spectral_predict_common import (
@@ -241,7 +241,7 @@ def spectral_predict_run(
                 d_query = query_rows.value().copy()
             else:
                 d_query = upload_f32(ctx, input)
-            _ = knn_search_slot_queries(
+            _ = seam_knn_search_slot_queries(
                 ctx,
                 d_train,
                 n_train,
@@ -256,7 +256,7 @@ def spectral_predict_run(
             _ = d_query^  # both device copies outlive the search's launches
             _ = d_train^
         else:
-            _ = knn_search(
+            _ = seam_knn_search(
                 ctx,
                 MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(train_x.unsafe_ptr())),
                 n_train,

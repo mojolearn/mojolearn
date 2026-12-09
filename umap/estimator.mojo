@@ -6,7 +6,7 @@
 from core.hostptr import copy_f32
 from max.gpu.host import DeviceContext
 from std.math import isfinite
-from neighbors.estimator import knn_search
+from neighbors.seam_knn import seam_knn_search  # one whole search through the nbr stack's entry (split build)
 from umap.graph import FuzzySimplicialGraph, fuzzy_simplicial_graph, canonicalize_self_neighbors
 from umap.params import UMAPParams
 from umap.sparse_estimator import sparse_fit_transform
@@ -39,7 +39,7 @@ def fuzzy_graph_from_data_reference(
     var hi = ctx.enqueue_create_host_buffer[DType.uint32](
         n_samples * params.n_neighbors
     )
-    _ = knn_search(
+    _ = seam_knn_search(
         ctx, hx.unsafe_ptr(), n_samples, hx.unsafe_ptr(), n_samples,
         n_features, params.n_neighbors, hd.unsafe_ptr(), hi.unsafe_ptr(),
     )

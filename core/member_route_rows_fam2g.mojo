@@ -74,8 +74,8 @@ from sequence.forecast_seq_member import forecast_seq_member_v2
 from sequence.model_host_dispatch import model_native_v1 as xseq_model_host_v1
 from sequence.model_device_dispatch import model_native_v1 as xseq_model_device_v1
 # the R^2 entries of the metrics images
-from metrics.host.r2_entry_host import metrics_r2_host_v1
-from metrics.r2_entry_device import metrics_r2_device_v1
+# the R^2 entries (x_prep/seam_prep.mojo: inlined in the single library, the prep unit's in a split build)
+from x_prep.seam_prep import seam_metrics_r2_host, seam_metrics_r2_device
 # ARIMA's operations entries
 from arima.arima_ops_host import arima_ops_host_v1
 from arima.arima_ops_device import arima_ops_device_v1
@@ -174,7 +174,7 @@ def fam2g_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> Memb
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         if family == MEMBER_FAMILY_MLP or family == MEMBER_FAMILY_SEQUENCE:
             route = xseq_neural_route_row(m, v, EntryRef(xseq_model_host_v1, 0), EntryRef(xseq_model_host_v1, 0),
-                EntryRef(metrics_r2_host_v1, 0))
+                EntryRef(seam_metrics_r2_host(), 0))
         elif family == MEMBER_FAMILY_CNN:
             route = cnn_route_row(m, v, EntryRef(xseq_model_host_v1, 0))
         elif family == MEMBER_FAMILY_FORECAST:
@@ -185,7 +185,7 @@ def fam2g_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> Memb
     else:
         if family == MEMBER_FAMILY_MLP or family == MEMBER_FAMILY_SEQUENCE:
             route = xseq_neural_route_row(m, v, EntryRef(xseq_model_device_v1, 0), EntryRef(xseq_model_device_v1, 0),
-                EntryRef(metrics_r2_device_v1, 0))
+                EntryRef(seam_metrics_r2_device(), 0))
         elif family == MEMBER_FAMILY_CNN:
             route = cnn_route_row(m, v, EntryRef(xseq_model_device_v1, 0))
         elif family == MEMBER_FAMILY_FORECAST:

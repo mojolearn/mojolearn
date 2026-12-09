@@ -15,14 +15,14 @@ from core.metrics_fn_request import (
     METRICS_FN_FLAG_RANGES, METRICS_FN_FLAG_OUTPUT_RANGES, METRICS_FN_FLAG_STORE, FA_PROGRAM, FA_CLUSTER, FA_R2,
     FI_FLAGS,
 )
-from x_metrics.descriptor_host import metrics_program_host_v1
-from x_metrics.descriptor_device import metrics_program_device_v1
-# lane P3-F1B: the label metrics' two more tables of the column (the same entries core/member_route_rows_meta.mojo
-# and core/member_route_rows_fam2a.mojo name for the search scorers and the regressors' score)
-from metrics.host.cluster_entry_host import metrics_cluster_host_v1
-from metrics.cluster_entry_device import metrics_cluster_device_v1
-from metrics.host.r2_entry_host import metrics_r2_host_v1
-from metrics.r2_entry_device import metrics_r2_device_v1
+# the column's metric program and (lane P3-F1B) the label metrics' two more tables of the column (the same entries
+# core/member_route_rows_meta.mojo and core/member_route_rows_fam2a.mojo name for the search scorers and the regressors'
+# score), through the prep stack's entries (x_prep/seam_prep.mojo: inlined in the single library, the prep unit's in a
+# split build)
+from x_prep.seam_prep import (
+    seam_metrics_program_host, seam_metrics_program_device, seam_metrics_cluster_host, seam_metrics_cluster_device,
+    seam_metrics_r2_host, seam_metrics_r2_device,
+)
 
 #: the tables this file routes, for the refusal's words (one line)
 comptime FN_F1_ROUTE_TABLES = "mojolearn.metrics.functions.v1"
@@ -51,12 +51,12 @@ def fn_f1_route(table: String) raises -> FunctionRoute:
     comptime v = MEMBER_ROUTE_VENDOR
     var route = FunctionRoute(EntryRef(metrics_fn_entry_v1, entry_ref_word(m, v, METRICS_FN_OPERATION_COUNT)))
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        route.companion(_PROGRAM_SLOT, metrics_program_host_v1)
-        route.companion(FA_CLUSTER, metrics_cluster_host_v1)
-        route.companion(FA_R2, metrics_r2_host_v1)
+        route.companion(_PROGRAM_SLOT, seam_metrics_program_host())
+        route.companion(FA_CLUSTER, seam_metrics_cluster_host())
+        route.companion(FA_R2, seam_metrics_r2_host())
     else:
-        route.companion(_PROGRAM_SLOT, metrics_program_device_v1)
-        route.companion(FA_CLUSTER, metrics_cluster_device_v1)
-        route.companion(FA_R2, metrics_r2_device_v1)
+        route.companion(_PROGRAM_SLOT, seam_metrics_program_device())
+        route.companion(FA_CLUSTER, seam_metrics_cluster_device())
+        route.companion(FA_R2, seam_metrics_r2_device())
     route.or_word(_FLAGS_SLOT, _COLUMN_FLAGS)
     return route^
