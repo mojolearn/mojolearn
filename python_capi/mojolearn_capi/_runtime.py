@@ -2265,8 +2265,9 @@ def _bools_mask_value(named, key, x):
         return False
     a = _np.asarray(x)
     if a.dtype.kind == "b":
-        _push_array_value(named, key, _VALUE["integers"] | VALUE_BOOLS,
-                          _array_in(a.astype(_np.int64), (DTYPE_I64,), (1, 2), key.decode()))
+        # (lane thin6-core, item 7: the bool array goes as it is, DESCRIBED (MOJOLEARN_VALUE_STRIDED, dtype BOOL): the
+        # core converts it to its int64 0 / 1 once; was this adapter's astype(int64) copy)
+        _push_array_value(named, key, _VALUE["integers"] | VALUE_BOOLS, _array_in(a, (DTYPE_I64,), (1, 2), key.decode()))
         return True
     if a.dtype.kind in ("i", "u"):
         _integers_value(named, key, a)
@@ -2470,7 +2471,9 @@ def _with_inputs(named, inputs):
             _integers_value(named, b"lengths", value)
         else:
             if not hasattr(value, "__array_interface__") and _np is not None and not _is_bool(value):
-                value = _np.asarray(value, dtype=_np.float64)  # a list / DataFrame: converted once
+                # a list / DataFrame laid out once (layout); its dtype is the core's to convert (`_pack_array` describes
+                # any dtype the ARRAY value does not take as it is). Lane thin6-core (item 7): was asarray(float64)
+                value = _laid_out(value, key)
             _pack_array(named, key.encode("utf-8"), value, "array")
     return named
 
@@ -3611,19 +3614,12 @@ def _make_record(spec, outputs):
 def _decode_text(value, form):
     """An output the manifest marks "text": "json" (the Python value it encodes), "utf8" (a str), "bool" (Python's bool
     for one value, a bool view of the U8 array otherwise), "uint8" (the U8 array as it is). Decoding, never computing."""
-    if value is None or form is None or form == "uint8":
+    if value is None or form is None or form == "uint8" or form == "bool":
+        # (lane thin6-core, item 7: a "bool" output is answered by the core as MOJOLEARN_DTYPE_BOOL, a method's by
+        # core/member_host_door.mojo `_method_text_forms`, a function's by `_nest_outputs`; `_result_field` reads it as
+        # Python's bool or a bool array. Deleted: this decoder's astype(bool) / bool() of a U8 field, and its test of
+        # the item size that told get_support(indices=True)'s int64 positions apart)
         return value
-    if form == "bool":
-        # (lane wire-gen2, lack-b2 W2: get_support(indices=True) answers int64 positions in the same field: only a U8
-        # field is the bool form)
-        dt = getattr(value, "dtype", None)
-        if dt is not None and getattr(dt, "itemsize", 1) != 1:
-            return value
-        if isinstance(value, int) or getattr(value, "ndim", 1) == 0:
-            return bool(value)
-        if _np is not None and hasattr(value, "astype"):
-            return value.astype(bool)
-        return [bool(v) for v in (value.tolist() if hasattr(value, "tolist") else value)]
     kind = getattr(getattr(value, "dtype", None), "kind", None)
     if isinstance(value, str):
         texts = [value]
@@ -7098,7 +7094,10 @@ def _result_field(result, name):
 _DST_CODES = frozenset((DTYPE_F32, DTYPE_F64, DTYPE_I32, DTYPE_I64, DTYPE_U8, DTYPE_BF16, DTYPE_U32, DTYPE_I8,
                         DTYPE_C64, DTYPE_C128,
                         # adapters4 (genfix5 G5-2): a float16 model's RESULT fields in their own dtype
-                        DTYPE_F16))
+                        DTYPE_F16,
+                        # lane thin6-core (item 7): a BOOL field (a "bool" output, a flag) as numpy's bool, as stored;
+                        # was read as float64 (only a rank-0 one became Python's bool)
+                        _W["DTYPE_BOOL"]))
 # (lane adapters-thin: `_RESERVED_FIELDS` deleted: mojolearn_result_count / _name list the public fields only)
 #: capi/mojolearn_core.h MOJOLEARN_CALL_FORM_LIST / MOJOLEARN_RESULT_FORM_CSR (lane adapters-thin)
 CALL_FORM_LIST = 2
