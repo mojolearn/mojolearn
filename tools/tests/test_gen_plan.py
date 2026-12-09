@@ -248,6 +248,13 @@ def test_list_form_is_the_core_s():
         assert plan.core_nested({"container": core_form, "item_keys": ["a"]}), core_form
     out = plan.output_plan({"name": "train", "kind": "data", "split_by": "train_ends"})
     assert out["nested"] and out["split_by"] == "train_ends"
+    # (lane thin5-core D3: a METHOD output's tuple / list is the core's nested answer, never an adapter's wrap; a
+    # function output's container stays the adapter's this wave: open decision 5)
+    m = plan.method_plan({"name": "shape", "outputs": [{"name": "shape", "kind": "data", "container": "tuple",
+                                                        "item_types": ["int"]}]})
+    assert m["outputs"][0]["container_form"] is None and m["outputs"][0]["nested"]
+    band = plan.output_plan({"name": "band", "kind": "array", "container": "tuple", "item_types": ["float"]})
+    assert band["container_form"] == {"container": "tuple", "item_types": ["float"], "rows": False}
     f = {"name": "digest", "params": [{"name": "structure", "tree_structure": True, "adapter_filled": "value"}],
          "arrays": [{"name": "items", "list": True, "adapter_filled": "value"}],
          "outputs": [{"name": "train", "kind": "data", "split_by": "train_ends"}]}

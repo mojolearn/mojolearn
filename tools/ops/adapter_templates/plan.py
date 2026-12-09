@@ -720,10 +720,10 @@ def core_nested(x):
 
 
 def output_container(o):
-    """The container an adapter still presents a METHOD or FUNCTION OUTPUT in this wave (THE CORE FORMS: the core nests
-    container ATTRIBUTES and split / list function outputs; a method output's container (Session.shape a tuple of ints)
-    and a function output's container kept in the caller's form (model_selection's fold_sizes rows, causal's band
-    tuple: open decision 5 for Julia / R) stay the adapter's wrap), or None: {"container": "tuple" | "list" | "dict",
+    """The container an adapter still presents a FUNCTION OUTPUT in (THE CORE FORMS: the core nests container
+    ATTRIBUTES, split / list function outputs and, lane thin5-core D3, a METHOD output's container: `method_plan` turns
+    it into "nested"; a function output's container kept in the caller's form (model_selection's fold_sizes rows,
+    causal's band tuple: open decision 5 for Julia / R) stays the adapter's wrap), or None: {"container": "tuple" | "list" | "dict",
     "item_types": [type names] (empty: as read), "rows": one container per row}."""
     c = o.get("container")
     if c not in ("tuple", "list", "dict") or o.get("split_by") or o.get("list") or o.get("per_item"):
@@ -1027,6 +1027,13 @@ def method_plan(m):
               for i in m.get("inputs") or []]
     arrays = [array_plan(a) for a in m.get("arrays") or []]
     outputs = [output_plan(o) for o in m.get("outputs") or []]
+    for o in outputs:
+        if o["container_form"] is not None:
+            # lane thin5-core (D3; was every adapter's wrap: python_capi `_contain`): a METHOD output's tuple / list is
+            # the core's (core/member_container_result.mojo `member_result_container`: fields "<output>.<i>", the
+            # output a TUPLE / LIST in "@nesting"), read by the adapter's one nested reader by the output's name
+            o["container_form"] = None
+            o["nested"] = True
     positional = list(m.get("positional") or [])
     python_positional = positional_keywords(m)
     positional_all = positional + [n for n in python_positional if n not in positional]

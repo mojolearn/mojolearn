@@ -115,6 +115,7 @@ from core.member_schema_types import SCHEMA_UNION, SCHEMA_PACK_WORD
 from core.member_result import member_result_array, member_result_labels, member_result_text_labels
 from core.member_result import member_result_shaped_by  # lane runtime-decisions (an output's "shape_block")
 from core.member_result import member_result_negative  # lane runtime-decisions (an output's "none_negative")
+from core.member_container_result import member_result_container  # lane thin5-core (D3): a method output's container
 from core.member_result import member_result_list_by, member_result_list_sizes  # audit runtime-decisions ("list_by")
 from core.member_result import member_result_pairs  # lane thin2-core: THE PAIRS FORM (a window method's "pairs")
 from core.member_result import member_result_list_into  # lane thin2-core: the list form into the caller's dsts
@@ -2579,6 +2580,18 @@ def member_host_admit_call(plan: MemberPlan, record: MemberSchemaRecord, operati
         # out (Python's state_dict omits the absent tensors). One compare for every other admit method
         _drop_absent(e.methods[m], result)
     _method_text_forms(e.methods[m], result)  # lane thin2-core (row 32): one compare for a method without one
+    _method_container(e.methods[m], result)  # lane thin5-core (D3): one compare for a method without one
+
+
+def _method_container(method: SchemaMethod, mut result: List[ResultArray]) raises:
+    """A method output's container (lane thin5-core, D3; was python_capi `_contain` over Session.shape /
+    learning_rates): output `container_output` answered as its tuple / list of typed items by the core
+    (core/member_container_result.mojo `member_result_container`), for every adapter. One compare for a method
+    without one."""
+    if method.container_output < 0 or method.container_output >= len(method.out_names):
+        return
+    member_result_container(result, method.out_names[method.container_output], method.container_form,
+                            method.container_types, method.container_rows)
 
 
 def _method_text_forms(method: SchemaMethod, mut result: List[ResultArray]) raises:
@@ -2777,6 +2790,7 @@ def _result_exports(plan: MemberPlan, labels: List[MemberLabels], state: Int, me
         # lane thin4-core (D1 f; was python_capi `_shaped`'s key): the answer as the pair (first, {name: value}), the
         # core's nesting (Generator.dropout's (y, key)). One length test for every other RESULT
         member_result_pair_dict(result, method.pair_first, method.pair_dict)
+    _method_container(method, result)  # lane thin5-core (D3): one compare for a method without one
 
 
 def member_host_list_attribute(record: MemberSchemaRecord, operation: Int, query: Int) -> Int:
