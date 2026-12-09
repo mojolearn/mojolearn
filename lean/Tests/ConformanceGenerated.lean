@@ -952,6 +952,9 @@ structure SplitCase where
   outputs : Nat
   counts : Array Nat
   countsAttribute : String
+  nestedParam : String
+  nested : String
+  whole : Bool
   x : Array Float
   y : Array Float
   deriving Inhabited
@@ -959,18 +962,22 @@ structure SplitCase where
 def splitCases : Array SplitCase := #[
   { estimator := "RandomForestClassifier", method := "predict_proba", rows := 12, cols := 3, outputs := 2, counts := #[2, 3],
     countsAttribute := "n_classes_per_output_",
+    nestedParam := "", nested := "", whole := true,
     x := #[(-0.25), 0.0, 0.25, 0.0, 0.25, (-0.25), 0.25, (-0.25), 0.0, (-0.25), 0.0, 0.25, 0.0, 0.25, (-0.25), 0.25, (-0.25), 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0],
     y := #[0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 2.0, 0.0, 2.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 2.0] },
   { estimator := "KNeighborsClassifier", method := "predict_proba", rows := 12, cols := 3, outputs := 2, counts := #[2, 3],
     countsAttribute := "n_classes_per_output_",
+    nestedParam := "", nested := "", whole := true,
     x := #[(-0.25), 0.0, 0.25, 0.0, 0.25, (-0.25), 0.25, (-0.25), 0.0, (-0.25), 0.0, 0.25, 0.0, 0.25, (-0.25), 0.25, (-0.25), 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0],
     y := #[0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 2.0, 0.0, 2.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 2.0] },
   { estimator := "RadiusNeighborsClassifier", method := "predict_proba", rows := 12, cols := 3, outputs := 2, counts := #[2, 3],
     countsAttribute := "n_classes_per_output_",
+    nestedParam := "", nested := "", whole := true,
     x := #[(-0.25), 0.0, 0.25, 0.0, 0.25, (-0.25), 0.25, (-0.25), 0.0, (-0.25), 0.0, 0.25, 0.0, 0.25, (-0.25), 0.25, (-0.25), 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0],
     y := #[0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 2.0, 0.0, 2.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 2.0] },
   { estimator := "DecisionTreeClassifier", method := "predict_proba", rows := 12, cols := 3, outputs := 2, counts := #[2, 3],
     countsAttribute := "n_classes_per_output_",
+    nestedParam := "", nested := "", whole := true,
     x := #[(-0.25), 0.0, 0.25, 0.0, 0.25, (-0.25), 0.25, (-0.25), 0.0, (-0.25), 0.0, 0.25, 0.0, 0.25, (-0.25), 0.25, (-0.25), 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0],
     y := #[0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 2.0, 0.0, 2.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 2.0] }
 ]
