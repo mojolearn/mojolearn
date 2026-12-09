@@ -16,6 +16,11 @@
  * The treatment and the given scores are method KEYWORDS (MOJOLEARN_VALUE_NUMBERS: integers[i] the count, tuples[i]
  * the float64 values); X is float32 rows (a NearestNeighborMatch score float64, read as given); y float64; every
  * read keeps its output in a RESULT.
+ *
+ * Lane csmoke2-a (2026-12-09): the member checks the case form expresses moved to member_cases_csmoke_a.json
+ * (causal_propensity_*, causal_ipw_*, causal_meta_*, causal_dr_*; C recoverable at 830ccb6d3b). Here stay the oracle
+ * file match (expectations read from checks/oracle_fixtures at run time, the pairs sorted into codes) and the checks
+ * waiting on a form (an element less than another; an estimator-valued construct parameter).
  */
 #ifndef MOJOLEARN_SMOKE_CAUSAL_H
 #define MOJOLEARN_SMOKE_CAUSAL_H
@@ -159,16 +164,6 @@ static void csl_bool(csl_kw *k, const char *key, int value) {
     k->numbers[k->n] = value ? 1.0 : 0.0;
     k->integers[k->n] = value;
     k->texts[k->n] = NULL;
-    k->handles[k->n] = NULL;
-    k->tuples[k->n++] = NULL;
-}
-
-static void csl_text(csl_kw *k, const char *key, const char *value) {
-    k->keys[k->n] = key;
-    k->kinds[k->n] = MOJOLEARN_VALUE_TEXT;
-    k->numbers[k->n] = 0.0;
-    k->integers[k->n] = 0;
-    k->texts[k->n] = value;
     k->handles[k->n] = NULL;
     k->tuples[k->n++] = NULL;
 }
@@ -358,7 +353,9 @@ static void csl_match_oracle(void) {
 /* the score of rows 0..7 and an alternating treatment, for the effect and refusal cases */
 static const double csl_t8[8] = {0, 1, 0, 1, 0, 1, 0, 1};
 
-/* ---- LogisticRegressionPropensityModel: scores inside clip_bounds, fit_predict equal to predict */
+/* ---- LogisticRegressionPropensityModel: WAITING (FORM NEEDED, one output element less than another): the score
+ * increases with x (p[7] > p[0]). The clip range, n_iter_, n_features_in_ and the C=0 refusal are the member cases
+ * causal_propensity_clip / causal_propensity_c_zero. */
 static void csl_propensity(void) {
     const char *est = "LogisticRegressionPropensityModel";
     float x[8];
@@ -378,82 +375,21 @@ static void csl_propensity(void) {
     CHECK(result > 0, "%s.predict refused: %s", est, last_error());
     int64_t np = 0;
     double *p = csl_field(result, "p", &np);
-    CHECK(np == 8, "%s.predict: %lld scores", est, (long long)np);
-    for (int64_t i = 0; p != NULL && i < np; i++) CHECK(p[i] >= 0.2 && p[i] <= 0.8, "%s: score %g outside the clip", est, p[i]);
     CHECK(p != NULL && np == 8 && p[7] > p[0], "%s: the score does not increase with x", est);
     free(p);
     if (result > 0) mojolearn_result_free(result);
-    CHECK(csl_scalar(est, state, "n_iter_") >= 1.0, "%s.n_iter_ < 1", est);
-    CHECK(csl_scalar(est, state, "n_features_in_") == 1.0, "%s.n_features_in_ is not 1", est);
-    OK(mojolearn_member_free(family, state));
-    /* C <= 0: Python's constructor takes it; the fit refuses it after the data, in the door's words */
-    memset(&k, 0, sizeof k);
-    csl_number(&k, "C", 0.0);
-    OK(csl_new(est, &k, &family, &state));
-    if (state == 0) return;
-    REFUSED(csl_fit(family, state, x, 8, 1, t, 8, &none), "C=0");
-    EXPECT_TEXT("ValueError: LogisticRegressionPropensityModel: model.C must be positive");
     OK(mojolearn_member_free(family, state));
 }
 
-/* ---- IPWEstimator: the Hajek ATE of four rows with given scores 0.5 (derived by hand: mu1 = (2*3 + 2*6) / 4 = 4.5,
- * mu0 = (2*1 + 2*2) / 4 = 1.5, effect 3), conf_int around it; an estimand Python's constructor takes and the fit
- * refuses (after the data); a propensity model of another class (made by handle) refused at the fit */
+/* ---- IPWEstimator: WAITING (FORM NEEDED, an estimator-valued construct parameter): a propensity model of another
+ * class (made by handle) refused at the fit; a LogisticRegression(C=0.5) model runs. The Hajek ATE, conf_int, the
+ * estimand and treatment refusals are the member cases causal_ipw_hajek / _estimand_bad / _treatment_not_binary. */
 static void csl_ipw(void) {
     const char *est = "IPWEstimator";
     const double y[4] = {1, 3, 2, 6};
     const double t[4] = {0, 1, 0, 1};
-    const double p[4] = {0.5, 0.5, 0.5, 0.5};
     csl_kw k;
-    memset(&k, 0, sizeof k);
     int64_t family = -1, state = 0;
-    OK(csl_new(est, &k, &family, &state));
-    if (state == 0) return;
-    csl_kw fit;
-    memset(&fit, 0, sizeof fit);
-    csl_array(&fit, "treatment", t, 4);
-    csl_array(&fit, "p", p, 4);
-    OK(csl_fit(family, state, NULL, 4, 0, y, 4, &fit));
-    CHECK(csl_scalar(est, state, "effect_") == 3.0, "%s.effect_ %.17g, 3 by hand", est, csl_scalar(est, state, "effect_"));
-    CHECK(csl_scalar(est, state, "mu1_") == 4.5, "%s.mu1_ %.17g, 4.5 by hand", est, csl_scalar(est, state, "mu1_"));
-    CHECK(csl_scalar(est, state, "mu0_") == 1.5, "%s.mu0_ %.17g, 1.5 by hand", est, csl_scalar(est, state, "mu0_"));
-    CHECK(csl_scalar(est, state, "n_iter_") == 0.0, "%s.n_iter_ with given scores", est);
-    csl_kw ci;
-    memset(&ci, 0, sizeof ci);
-    csl_number(&ci, "alpha", 0.1);
-    int64_t result = csl_read(family, state, 1, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, &ci);
-    CHECK(result > 0, "%s.conf_int refused: %s", est, last_error());
-    int64_t nl = 0, nu = 0;
-    double *lo = csl_field(result, "lower", &nl);
-    double *hi = csl_field(result, "upper", &nu);
-    CHECK(lo != NULL && hi != NULL && nl == 1 && nu == 1 && lo[0] < 3.0 && hi[0] > 3.0, "%s.conf_int does not hold 3",
-          est);
-    free(lo);
-    free(hi);
-    if (result > 0) mojolearn_result_free(result);
-    OK(mojolearn_member_free(family, state));
-    /* estimand='bad': made, refused at the fit after the data (bindings/causal_ipw_door.mojo `_estimand`) */
-    memset(&k, 0, sizeof k);
-    csl_text(&k, "estimand", "bad");
-    OK(csl_new(est, &k, &family, &state));
-    if (state != 0) {
-        REFUSED(csl_fit(family, state, NULL, 4, 0, y, 4, &fit), "estimand='bad'");
-        EXPECT_TEXT("ValueError: IPWEstimator: estimand must be 'ate' or 'att'");
-        OK(mojolearn_member_free(family, state));
-    }
-    /* a non-binary treatment, in the door's words */
-    const double t_bad[4] = {0, 2, 0, 1};
-    memset(&k, 0, sizeof k);
-    OK(csl_new(est, &k, &family, &state));
-    if (state != 0) {
-        csl_kw bad;
-        memset(&bad, 0, sizeof bad);
-        csl_array(&bad, "treatment", t_bad, 4);
-        csl_array(&bad, "p", p, 4);
-        REFUSED(csl_fit(family, state, NULL, 4, 0, y, 4, &bad), "treatment 2");
-        EXPECT_TEXT("ValueError: IPWEstimator: treatment must be binary (0 for control, 1 for treated)");
-        OK(mojolearn_member_free(family, state));
-    }
     /* propensity_model a LinearRegression state: Python takes it, the fit refuses it (bindings/causal_unpack.mojo
      * `logit_spec`); the nested handle may be freed at once (the causal estimator read it when it was made) */
     int64_t lin_family = -1, lin_state = 0;
@@ -504,137 +440,10 @@ static void csl_ipw(void) {
     }
 }
 
-/* ---- the meta-learners: Y = x + 2 T (S-learner effect 2 on every row), Y = x (1 + T) (T-learner effect x) */
-static void csl_meta(void) {
-    float x[8];
-    double ys[8], yt[8];
-    for (int i = 0; i < 8; i++) {
-        x[i] = (float)i;
-        ys[i] = (double)i + 2.0 * csl_t8[i];
-        yt[i] = (double)i * (1.0 + csl_t8[i]);
-    }
-    csl_kw k;
-    memset(&k, 0, sizeof k);
-    csl_kw fit;
-    memset(&fit, 0, sizeof fit);
-    csl_array(&fit, "T", csl_t8, 8);
-    csl_kw none;
-    memset(&none, 0, sizeof none);
-    int64_t family = -1, state = 0;
-    OK(csl_new("SLearner", &k, &family, &state));
-    if (state != 0) {
-        OK(csl_fit(family, state, x, 8, 1, ys, 8, &fit));
-        int64_t result = csl_read(family, state, -1, x, 8, 1, MOJOLEARN_DTYPE_F32, NULL, &none);
-        int64_t ne = 0;
-        double *eff = csl_field(result, "effect", &ne);
-        CHECK(ne == 8, "SLearner.effect: %lld rows", (long long)ne);
-        for (int64_t i = 0; eff != NULL && i < ne; i++) CHECK(fabs(eff[i] - 2.0) < 1e-3, "SLearner effect %g, 2", eff[i]);
-        free(eff);
-        if (result > 0) mojolearn_result_free(result);
-        /* T0 other than 0: the door's words */
-        csl_kw t0;
-        memset(&t0, 0, sizeof t0);
-        csl_number(&t0, "T0", 1.0);
-        CHECK(csl_read(family, state, -1, x, 8, 1, MOJOLEARN_DTYPE_F32, NULL, &t0) == 0, "SLearner.effect(T0=1) ran");
-        EXPECT_TEXT("ValueError: SLearner: the treatment is binary; T0 must be 0 and T1 must be 1");
-        OK(mojolearn_member_free(family, state));
-    }
-    OK(csl_new("TLearner", &k, &family, &state));
-    if (state != 0) {
-        OK(csl_fit(family, state, x, 8, 1, yt, 8, &fit));
-        int64_t result = csl_read(family, state, -1, x, 8, 1, MOJOLEARN_DTYPE_F32, NULL, &none);
-        int64_t ne = 0;
-        double *eff = csl_field(result, "effect", &ne);
-        CHECK(ne == 8, "TLearner.effect: %lld rows", (long long)ne);
-        for (int64_t i = 0; eff != NULL && i < ne; i++)
-            CHECK(fabs(eff[i] - (double)i) < 1e-3, "TLearner effect of row %lld: %g, %lld", (long long)i, eff[i],
-                  (long long)i);
-        free(eff);
-        if (result > 0) mojolearn_result_free(result);
-        int64_t nc = 0;
-        double *coef = csl_attr("TLearner", state, "models_coef_", &nc);
-        CHECK(nc == 4, "TLearner.models_coef_ holds %lld words (2 rows of d + 1)", (long long)nc);
-        free(coef);
-        OK(mojolearn_member_free(family, state));
-    }
-    OK(csl_new("XLearner", &k, &family, &state));
-    if (state != 0) {
-        OK(csl_fit(family, state, x, 8, 1, yt, 8, &fit));
-        int64_t result = csl_read(family, state, 1, x, 8, 1, MOJOLEARN_DTYPE_F32, NULL, &none);
-        int64_t na = 0;
-        double *ate = csl_field(result, "ate", &na);
-        CHECK(ate != NULL && na == 1 && isfinite(ate[0]), "XLearner.ate");
-        free(ate);
-        if (result > 0) mojolearn_result_free(result);
-        int64_t nc = 0;
-        double *coef = csl_attr("XLearner", state, "models_coef_", &nc);
-        CHECK(nc == 10, "XLearner.models_coef_ holds %lld words (5 rows of d + 1)", (long long)nc);
-        free(coef);
-        OK(mojolearn_member_free(family, state));
-    }
-    /* allow_missing=True: made, refused at the fit before the data (the door's _common_checks) */
-    memset(&k, 0, sizeof k);
-    csl_bool(&k, "allow_missing", 1);
-    OK(csl_new("SLearner", &k, &family, &state));
-    if (state != 0) {
-        REFUSED(csl_fit(family, state, x, 8, 1, ys, 8, &fit), "allow_missing=True");
-        EXPECT_TEXT("NotImplementedError: SLearner: allow_missing must be False (X must be finite)");
-        OK(mojolearn_member_free(family, state));
-    }
-}
-
-/* ---- DRLearner: a fit with X, folds in range, finite estimates; effect rows; cv=1 refused at the fit */
-static void csl_dr(void) {
-    const char *est = "DRLearner";
-    enum { N = 12 };
-    float x[N];
-    double y[N], t[N];
-    for (int i = 0; i < N; i++) {
-        x[i] = (float)(i % 6) * 0.5f;
-        t[i] = (double)(i % 2);
-        y[i] = (double)(i % 6) + 1.5 * t[i];
-    }
-    csl_kw k;
-    memset(&k, 0, sizeof k);
-    csl_int(&k, "random_state", 3);
-    int64_t family = -1, state = 0;
-    OK(csl_new(est, &k, &family, &state));
-    if (state == 0) return;
-    csl_kw fit;
-    memset(&fit, 0, sizeof fit);
-    csl_array(&fit, "T", t, N);
-    OK(csl_fit(family, state, x, N, 1, y, N, &fit));
-    CHECK(isfinite(csl_scalar(est, state, "ate_")) && isfinite(csl_scalar(est, state, "att_")), "%s: estimates", est);
-    int64_t nf = 0;
-    double *folds = csl_attr(est, state, "folds_", &nf);
-    CHECK(nf == N, "%s.folds_ holds %lld rows", est, (long long)nf);
-    for (int64_t i = 0; folds != NULL && i < nf; i++) CHECK(folds[i] == 0.0 || folds[i] == 1.0, "%s: fold %g", est, folds[i]);
-    free(folds);
-    csl_kw none;
-    memset(&none, 0, sizeof none);
-    int64_t result = csl_read(family, state, -1, x, N, 1, MOJOLEARN_DTYPE_F32, NULL, &none);
-    int64_t ne = 0;
-    double *eff = csl_field(result, "effect", &ne);
-    CHECK(ne == N, "%s.effect: %lld rows", est, (long long)ne);
-    free(eff);
-    if (result > 0) mojolearn_result_free(result);
-    OK(mojolearn_member_free(family, state));
-    memset(&k, 0, sizeof k);
-    csl_int(&k, "cv", 1);
-    OK(csl_new(est, &k, &family, &state));
-    if (state != 0) {
-        REFUSED(csl_fit(family, state, x, N, 1, y, N, &fit), "cv=1");
-        EXPECT_TEXT("ValueError: DRLearner: cv must be an integer >= 2");
-        OK(mojolearn_member_free(family, state));
-    }
-}
-
 static void smoke_causal(void) {
     csl_match_oracle();
     csl_propensity();
     csl_ipw();
-    csl_meta();
-    csl_dr();
     printf("capi_smoke: causal part done\n");
 }
 

@@ -104,6 +104,137 @@
        {"digest": true},
        {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 4, "data": [3, 40, 2.0, 6.0]}],
         "refusal": {"text": "ValueError: The batches [3.0] are not part of the training dataset (ComBat applies the fitted sites' parameters only; a site never seen at fit has none)"}}
+     ]},
+
+    {"name": "causal_propensity_clip",
+     "fixture": "capi/tests/smoke_causal.h:361-388 csl_propensity: LogisticRegressionPropensityModel(clip_bounds [0.2, 0.8]) fitted on x = 0..7 (float32, one column), t = [0,0,1,0,1,0,1,1] (float64): predict's 8 scores p inside the clip; n_iter_ >= 1; n_features_in_ 1",
+     "estimator": "LogisticRegressionPropensityModel",
+     "construct": [{"param": "clip_bounds", "kind": "numbers", "value": [0.2, 0.8]}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7]},
+                                    {"key": "y", "dtype": "F64", "rows": 8, "cols": 0, "data": [0, 0, 1, 0, 1, 0, 1, 1]}]},
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7]}],
+        "expect": [{"of": "p", "range": [0.2, 0.8], "shape": [8]}]},
+       {"attribute": "n_iter_", "expect": [{"range": [1, "inf"]}]},
+       {"attribute": "n_features_in_", "expect": [{"values": [1]}]}
+     ]},
+
+    {"name": "causal_propensity_c_zero",
+     "fixture": "capi/tests/smoke_causal.h:389-396 csl_propensity: C=0 is made (Python's constructor takes it) and refused at the fit after the data, in the door's words",
+     "estimator": "LogisticRegressionPropensityModel",
+     "construct": [{"param": "C", "kind": "float", "value": 0.0}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7]},
+                                    {"key": "y", "dtype": "F64", "rows": 8, "cols": 0, "data": [0, 0, 1, 0, 1, 0, 1, 1]}],
+        "refusal": {"text": "ValueError: LogisticRegressionPropensityModel: model.C must be positive"}}
+     ]},
+
+    {"name": "causal_ipw_hajek",
+     "fixture": "capi/tests/smoke_causal.h:399-434 csl_ipw: IPWEstimator() fitted on y [1,3,2,6] with the keywords treatment [0,1,0,1] and given scores p 0.5 x 4: the Hajek ATE by hand (mu1 = (2*3 + 2*6) / 4 = 4.5, mu0 = (2*1 + 2*2) / 4 = 1.5, effect 3), exactly; n_iter_ 0 with given scores; conf_int(alpha 0.1) strictly around 3 (the ranges' inner ends are the float64 neighbours of 3)",
+     "estimator": "IPWEstimator",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "y", "dtype": "F64", "rows": 4, "cols": 0, "data": [1, 3, 2, 6]}],
+        "values": [{"key": "treatment", "kind": "numbers", "tuple": [0, 1, 0, 1]}, {"key": "p", "kind": "numbers", "tuple": [0.5, 0.5, 0.5, 0.5]}]},
+       {"attribute": "effect_", "expect": [{"values": [3.0]}]},
+       {"attribute": "mu1_", "expect": [{"values": [4.5]}]},
+       {"attribute": "mu0_", "expect": [{"values": [1.5]}]},
+       {"attribute": "n_iter_", "expect": [{"values": [0.0]}]},
+       {"method": "conf_int", "values": [{"key": "alpha", "kind": "float", "number": 0.1}],
+        "expect": [{"of": "lower", "range": ["-inf", 2.9999999999999996]}, {"of": "upper", "range": [3.0000000000000004, "inf"]}]}
+     ]},
+
+    {"name": "causal_ipw_estimand_bad",
+     "fixture": "capi/tests/smoke_causal.h:435-443 csl_ipw: estimand='bad' is made and refused at the fit after the data (bindings/causal_ipw_door.mojo `_estimand`)",
+     "estimator": "IPWEstimator",
+     "construct": [{"param": "estimand", "kind": "str", "value": "bad"}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "y", "dtype": "F64", "rows": 4, "cols": 0, "data": [1, 3, 2, 6]}],
+        "values": [{"key": "treatment", "kind": "numbers", "tuple": [0, 1, 0, 1]}, {"key": "p", "kind": "numbers", "tuple": [0.5, 0.5, 0.5, 0.5]}],
+        "refusal": {"text": "ValueError: IPWEstimator: estimand must be 'ate' or 'att'"}}
+     ]},
+
+    {"name": "causal_ipw_treatment_not_binary",
+     "fixture": "capi/tests/smoke_causal.h:444-456 csl_ipw: a treatment [0,2,0,1] refused at the fit in the door's words",
+     "estimator": "IPWEstimator",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "y", "dtype": "F64", "rows": 4, "cols": 0, "data": [1, 3, 2, 6]}],
+        "values": [{"key": "treatment", "kind": "numbers", "tuple": [0, 2, 0, 1]}, {"key": "p", "kind": "numbers", "tuple": [0.5, 0.5, 0.5, 0.5]}],
+        "refusal": {"text": "ValueError: IPWEstimator: treatment must be binary (0 for control, 1 for treated)"}}
+     ]},
+
+    {"name": "causal_meta_slearner_effect",
+     "fixture": "capi/tests/smoke_causal.h:507-541 csl_meta: SLearner() fitted on x = 0..7, T alternating [0,1,0,1,0,1,0,1], Y = x + 2T: effect 2 on every row within 1e-3 (the C's bound was strict: < 1e-3); effect(T0=1) refused in the door's words",
+     "estimator": "SLearner",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7]},
+                                    {"key": "y", "dtype": "F64", "rows": 8, "cols": 0, "data": [0, 3, 2, 5, 4, 7, 6, 9]}],
+        "values": [{"key": "T", "kind": "numbers", "tuple": [0, 1, 0, 1, 0, 1, 0, 1]}]},
+       {"method": "effect", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7]}],
+        "expect": [{"of": "effect", "values": [2, 2, 2, 2, 2, 2, 2, 2], "tolerance": 1e-3}]},
+       {"method": "effect", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7]}],
+        "values": [{"key": "T0", "kind": "float", "number": 1.0}],
+        "refusal": {"text": "ValueError: SLearner: the treatment is binary; T0 must be 0 and T1 must be 1"}}
+     ]},
+
+    {"name": "causal_meta_tlearner_effect",
+     "fixture": "capi/tests/smoke_causal.h:542-559 csl_meta: TLearner() fitted on x = 0..7, T alternating, Y = x (1 + T): effect x on every row within 1e-3 (the C's bound strict); models_coef_ 4 words (2 rows of d + 1)",
+     "estimator": "TLearner",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7]},
+                                    {"key": "y", "dtype": "F64", "rows": 8, "cols": 0, "data": [0, 2, 2, 6, 4, 10, 6, 14]}],
+        "values": [{"key": "T", "kind": "numbers", "tuple": [0, 1, 0, 1, 0, 1, 0, 1]}]},
+       {"method": "effect", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7]}],
+        "expect": [{"of": "effect", "values": [0, 1, 2, 3, 4, 5, 6, 7], "tolerance": 1e-3}]},
+       {"attribute": "models_coef_", "expect": [{"shape": [2, 2]}]}
+     ]},
+
+    {"name": "causal_meta_xlearner_ate",
+     "fixture": "capi/tests/smoke_causal.h:560-574 csl_meta: XLearner() fitted on x = 0..7, T alternating, Y = x (1 + T): ate (query 1) finite; models_coef_ 10 words (5 rows of d + 1)",
+     "estimator": "XLearner",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7]},
+                                    {"key": "y", "dtype": "F64", "rows": 8, "cols": 0, "data": [0, 2, 2, 6, 4, 10, 6, 14]}],
+        "values": [{"key": "T", "kind": "numbers", "tuple": [0, 1, 0, 1, 0, 1, 0, 1]}]},
+       {"method": "ate", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7]}],
+        "expect": [{"of": "ate", "finite": true}]},
+       {"attribute": "models_coef_", "expect": [{"shape": [5, 2]}]}
+     ]},
+
+    {"name": "causal_meta_slearner_allow_missing",
+     "fixture": "capi/tests/smoke_causal.h:575-583 csl_meta: SLearner(allow_missing=True) is made and refused at the fit before the data (the door's _common_checks)",
+     "estimator": "SLearner",
+     "construct": [{"param": "allow_missing", "kind": "bool", "value": true}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7]},
+                                    {"key": "y", "dtype": "F64", "rows": 8, "cols": 0, "data": [0, 3, 2, 5, 4, 7, 6, 9]}],
+        "values": [{"key": "T", "kind": "numbers", "tuple": [0, 1, 0, 1, 0, 1, 0, 1]}],
+        "refusal": {"text": "NotImplementedError: SLearner: allow_missing must be False (X must be finite)"}}
+     ]},
+
+    {"name": "causal_dr_fit",
+     "fixture": "capi/tests/smoke_causal.h:586-621 csl_dr: DRLearner(random_state 3) fitted on 12 rows x = (i % 6) * 0.5, T = i % 2, Y = (i % 6) + 1.5 T: ate_ and att_ finite; folds_ 12 values in {0, 1}; effect 12 rows",
+     "estimator": "DRLearner",
+     "construct": [{"param": "random_state", "kind": "int", "value": 3}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 1, "data": [0, 0.5, 1, 1.5, 2, 2.5, 0, 0.5, 1, 1.5, 2, 2.5]},
+                                    {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [0, 2.5, 2, 4.5, 4, 6.5, 0, 2.5, 2, 4.5, 4, 6.5]}],
+        "values": [{"key": "T", "kind": "numbers", "tuple": [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1]}]},
+       {"attribute": "ate_", "expect": [{"finite": true}]},
+       {"attribute": "att_", "expect": [{"finite": true}]},
+       {"attribute": "folds_", "expect": [{"shape": [12], "in_set": [0, 1]}]},
+       {"method": "effect", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 1, "data": [0, 0.5, 1, 1.5, 2, 2.5, 0, 0.5, 1, 1.5, 2, 2.5]}],
+        "expect": [{"of": "effect", "shape": [12]}]}
+     ]},
+
+    {"name": "causal_dr_cv_one",
+     "fixture": "capi/tests/smoke_causal.h:622-629 csl_dr: DRLearner(cv=1) is made and refused at the fit in the door's words",
+     "estimator": "DRLearner",
+     "construct": [{"param": "cv", "kind": "int", "value": 1}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 1, "data": [0, 0.5, 1, 1.5, 2, 2.5, 0, 0.5, 1, 1.5, 2, 2.5]},
+                                    {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [0, 2.5, 2, 4.5, 4, 6.5, 0, 2.5, 2, 4.5, 4, 6.5]}],
+        "values": [{"key": "T", "kind": "numbers", "tuple": [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1]}],
+        "refusal": {"text": "ValueError: DRLearner: cv must be an integer >= 2"}}
      ]}
   ]
 }
