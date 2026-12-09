@@ -1152,13 +1152,13 @@ def _lane_82() raises -> VerifyLane:
 
 def _lane_83() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.x-prep-total-count-normalizer"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 1
+    lane.fixture = 4
     lane.fit_form = 0
     lane.estimator = String("TotalCountNormalizer")
     lane.keys.append(String("exclude_highly_expressed"))
     lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
     lane.keys.append(String("max_fraction"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.25, String("")))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.65, String("")))
     lane.roundtrip = True
     return lane^
 

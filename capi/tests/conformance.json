@@ -135627,7 +135627,7 @@
       "name": "identity.x-prep-total-count-normalizer",
       "verify": {
         "estimator": "TotalCountNormalizer",
-        "fixture": "counts",
+        "fixture": "square",
         "fit_method": "fit",
         "fit_form": "xy",
         "before_fit": false,
@@ -135641,7 +135641,7 @@
           {
             "param": "max_fraction",
             "kind": "float",
-            "value": 0.25
+            "value": 0.65
           }
         ],
         "refs": [],
