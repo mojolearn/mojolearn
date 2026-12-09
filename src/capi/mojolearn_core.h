@@ -75,13 +75,23 @@
  * A library serves its OWN column: every call runs on its device, with its kernels (the host tables, or one GPU
  * vendor's: core/member_route_resolve.mojo, the same rows the Python adapter's member doors fill), so a state is
  * used with the library that made it. mojolearn_core_column says which column a loaded library is. `device` of
- * mojolearn_member_new (and a schema estimator's `device` parameter) is MOJOLEARN_DEVICE_DEFAULT (None: the
- * library's column), or the library's own device; another column's device is refused in words naming the library
- * that serves it (no CPU substitute for a missing GPU kernel). The numeric mode is the library's: `numeric_mode`
+ * mojolearn_member_new (and a schema estimator's or function's `device` parameter) is MOJOLEARN_DEVICE_DEFAULT
+ * (None: the library's column), or a device. MOJOLEARN_DEVICE_GPU asked of the CPU library is refused in words
+ * (there is no GPU there). MOJOLEARN_DEVICE_CPU asked of a GPU library is SERVED, as the Python package served it
+ * (2026-12-09, same ABI 15, amended meaning): the GPU library opens the CPU column's library libmojolearn_core
+ * (.so / .dylib) from ITS OWN directory, once per process, and forwards the call whole to that library's entry of
+ * the same name; the state it makes is a CPU state, and every later call of it through the GPU library is forwarded
+ * the same way (one compare per call; core/column_forward.mojo). So is a load of a model saved from a CPU state, and
+ * a construction whose nested estimators are all CPU states; nested estimators of both columns are refused naming
+ * both. When libmojolearn_core is not beside the GPU library the refusal names the file and the directory it was
+ * looked for in. Install the two libraries (and the Mojo runtime) in one directory: they share the core's named
+ * process slots (the state table, the RESULT store, the last error). No CPU route is ever substituted for a missing
+ * GPU kernel: device None and device GPU run on the GPU library's own column. The numeric mode is the library's: `numeric_mode`
  * None or the library's own runs; `fast` asked of an identical library is answered by its identical kernels, on
  * every platform (the Python selector's answer where the loaded set has no fast binaries: a column's fast kernels are
- * its other library); `identical` asked of a fast library is refused naming the identical one. An adapter that wants both modes, or
- * the CPU beside a GPU, loads both libraries (they share the core's named process slots: core/shared_slot.mojo).
+ * its other library); `identical` asked of a fast library is refused naming the identical one. An adapter that wants
+ * both modes loads both libraries (they share the core's named process slots: core/shared_slot.mojo); an adapter
+ * never loads the CPU library for device='cpu' itself (the GPU library forwards).
  * On a GPU column the member's device kernels upload the caller's host buffers ONCE per call (inside the call,
  * as under the Python door) on the library's process-lifetime device context (created at the first GPU member,
  * never per call); no host step runs inside the GPU fit, transform or predict (the input cast and the admission
@@ -1300,7 +1310,9 @@ int64_t mojolearn_core_column(int64_t *device, int64_t *vendor, int64_t *mode);
 
 /* 0 when this library routes `family` on `device` in numeric `mode` (MOJOLEARN_DEVICE_DEFAULT / MOJOLEARN_MODE_DEFAULT:
  * the library's own; ABI 7 added `mode`); nonzero with the reason in mojolearn_core_last_error otherwise (the same
- * words mojolearn_member_new and a fit refuse with). Makes no state. */
+ * words mojolearn_member_new and a fit refuse with). Makes no state. MOJOLEARN_DEVICE_CPU asked of a GPU library is
+ * answered by the CPU column's library beside it ("DEVICE AND NUMERIC MODE"); *devices of
+ * mojolearn_member_capabilities then includes the CPU bit for a family that library serves. */
 int64_t mojolearn_member_route_check(int64_t family, int64_t device, int64_t mode);
 
 /* ---- the member surface ----------------------------------------------------------------------- */
