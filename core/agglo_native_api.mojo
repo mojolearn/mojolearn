@@ -6,7 +6,7 @@ from neighbors.neighbors_native_driver import XnDriver
 from hierarchy.solver_descriptor_schema import HIERARCHY_SOLVER_LINKAGE
 from hierarchy.cluster_descriptor_schema import HIERARCHY_CLUSTER_FIT
 from cluster.cfb_impl import cfb_any_positive_i32
-from core.dbscan_native_api import DBSCANReferenceRequest, DBSCANQueryRequest, DBSCANResidentQuery
+from dbscan.dbscan_native_api import DBSCANReferenceRequest, DBSCANQueryRequest, DBSCANResidentQuery
 
 
 def agglo_reference_request(refs: Int, labels: Int, rows: Int, features: Int) -> DBSCANReferenceRequest:

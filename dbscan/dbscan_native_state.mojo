@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Typed reference identity and take-once handle state for DBSCAN prediction."""
-from core.dbscan_native_api import DBSCANNativeDriver
+from dbscan.dbscan_native_api import DBSCANNativeDriver
 
 
 @fieldwise_init

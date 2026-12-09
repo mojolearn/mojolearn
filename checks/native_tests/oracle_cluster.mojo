@@ -40,7 +40,7 @@ from checks.native_tests.oracle_fixture import (
 )
 from core.kmeans_native_api import KMeansNativeDriver, KMeansFoldStore, KMeansFitRequest
 from core.kmeans_native_host import kmeans_host_native_v1
-from core.dbscan_native_api import DBSCANNativeDriver, DBSCANFitWorkspace, dbscan_native_v1
+from dbscan.dbscan_native_api import DBSCANNativeDriver, DBSCANFitWorkspace, dbscan_native_v1
 from dbscan.dbscan_native_host import DBSCANHostKernels
 from cluster.dbscan_door_run import (
     dbscan_fit_request, dbscan_check_x, dbscan_check_eps, dbscan_check_min_samples, DBSCAN_EPS_NN_BRUTE_FORCE,

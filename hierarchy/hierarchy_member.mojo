@@ -106,7 +106,7 @@ from core.cluster_member_words import (
     member_words_f32_slots, member_words_byte_slots, member_words_take_f32, member_words_take_text,
 )
 from neighbors.neighbors_native_driver import XnDriver
-from core.dbscan_native_api import DBSCANNativeDriver, DBSCAN_CAP_RESIDENT
+from dbscan.dbscan_native_api import DBSCANNativeDriver, DBSCAN_CAP_RESIDENT
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_HOME_DEVICE,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
@@ -128,7 +128,7 @@ from core.member_scope_rows import MemberScopeRows, member_scope_rows_in
 from core.device_route import DEVICE_GPU
 from core.entry_table import EntryRef, entry_ref_unresolved
 from core.fold_x_word import fold_x_word
-from core.dbscan_native_api import DBSCAN_CAP_FOLD_X
+from dbscan.dbscan_native_api import DBSCAN_CAP_FOLD_X
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from hierarchy.solver_descriptor_schema import HIERARCHY_SOLVER_CAPABILITIES, HIERARCHY_SOLVER_CAP_FOLD_X
 from hierarchy.cluster_descriptor_schema import HIERARCHY_CLUSTER_CAPABILITIES, HIERARCHY_CLUSTER_CAP_FOLD_X

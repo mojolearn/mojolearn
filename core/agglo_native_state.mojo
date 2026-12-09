@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """AgglomerativeClustering route plans and native resident-reference identity."""
-from core.dbscan_native_api import DBSCANNativeDriver
+from dbscan.dbscan_native_api import DBSCANNativeDriver
 
 
 comptime AGGLO_PAIRWISE_MAX_ROWS = 46340
