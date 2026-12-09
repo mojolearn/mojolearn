@@ -93,7 +93,7 @@ from xtrees.member_route_rows_fam2c import fam2c_route_serves, fam2c_route
 from cluster.member_route_rows_fam2d import (
     fam2d_route_serves, fam2d_route_refusal, fam2d_route, fam2d_new_kind, fam2d_route_words,
 )
-from core.member_route_rows_fam2e import (
+from decomposition.member_route_rows_fam2e import (
     fam2e_route_serves, fam2e_route_refusal, fam2e_route_kind, fam2e_route_needs_kind, fam2e_route_words,
 )
 from x_prep.member_route_rows_fam2f import fam2f_route_serves, fam2f_route, fam2f_route_words
