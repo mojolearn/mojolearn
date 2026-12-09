@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE STATISTICS FAMILY UNIT of the split C library (lane split-build, 2026-12-08; core/split_unit.mojo): the route
 rows of Survival and Survx (surv), MixedModels and Bayes (p3mixbayes), Nlme (p3nlme), Geostat (p3geo), Copula and
-RandStream (p3rand), Biomed, Covariance (new_finance) and Causal, and the function tables of f2b, f5, f6a, f6b,
+RandStream (p3rand), Biomed, Covariance (new_finance) and Causal, and the function tables of f2b, f5, f6c (F6a's causal table), f6b,
 p3nlme, new_finance and biomed, with every member and kernel they import. (Lane untangle2-meta, 2026-12-09, O5: Graph,
 whose code is x_neighbors/ of the cluster family, moved to the cluster unit with its rows and its admission answer.) Built as its own
 `mojo build --emit shared-lib -j 1` (libmojolearn_unit_stats<suffix>) by `tools/ops/capi_build.sh --split`; it exports
@@ -34,7 +34,7 @@ from covariance.member_route_rows_new_finance import finance_route_serves, finan
 from causal.member_route_rows_causal import causal_route_serves, causal_route, causal_route_refusal
 from survival.function_rows_f2b import fn_f2b_route_serves, fn_f2b_route
 from pkpd.function_rows_f5 import fn_f5_route_serves, fn_f5_route
-from conformal.function_rows_f6a import fn_f6a_route_serves, fn_f6a_route
+from causal.function_rows_f6c import fn_f6c_route_serves, fn_f6c_route  # lane untangle2-meta O6: F6a's causal table
 from bayes.function_rows_f6b import fn_f6b_route_serves, fn_f6b_route
 from nlme.function_rows_p3nlme import fn_p3nlme_route_serves, fn_p3nlme_route
 from portfolio.function_rows_new_finance import fn_new_finance_route_serves, fn_new_finance_route
@@ -100,8 +100,8 @@ def _function_route(table_at: Int, route_at: Int) raises:
         split_put_function_route(route_at, fn_f2b_route(table[]))
     elif fn_f5_route_serves(table[]):
         split_put_function_route(route_at, fn_f5_route(table[]))
-    elif fn_f6a_route_serves(table[]):
-        split_put_function_route(route_at, fn_f6a_route(table[]))
+    elif fn_f6c_route_serves(table[]):
+        split_put_function_route(route_at, fn_f6c_route(table[]))
     elif fn_f6b_route_serves(table[]):
         split_put_function_route(route_at, fn_f6b_route(table[]))
     elif fn_p3nlme_route_serves(table[]):
