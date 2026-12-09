@@ -209,7 +209,19 @@
          "arrays": [{"name": "layers", "dtypes": ["F32", "I64", "I32"], "rank": [0, 4], "variadic": true}], "named": true,
          "params": [],
          "outputs": [{"name": "none", "kind": "none", "doc": "The constructor's layers (construct_with); once, at construction."}],
-         "note": "The C form of the constructor's `layers` (lane lm3c): transformer/causal_lm_core.mojo `causal_core_state_from_named`."}
+         "note": "The C form of the constructor's `layers` (lane lm3c): transformer/causal_lm_core.mojo `causal_core_state_from_named`."},
+        {"name": "layer_state", "op": "PREDICT", "admit": "transformer/causal_member.mojo lm_causal_member_v2", "query": 1, "inputs": [], "python_positional": ["index"],
+         "params": [{"name": "index", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "TypeError: CausalLMState.layer_state: index must be an integer", "TypeError: CausalLMState.layer_state: index must be an integer", "TypeError: CausalLMState.layer_state: index must be an integer", "TypeError: CausalLMState.layer_state: index must be an integer"], "stage": "call", "value": "int", "doc": "The layer, 0 .. n_layers - 1."}],
+         "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "rank": [1, 1], "doc": "The layer state's counters and profile as a dict: a transformer layer's cached_tokens and arithmetic_profile (None until a forward publishes the model's); a Mamba-1 layer's absolute_position and profile_id; a Mamba-2 layer's buffered_tokens."}],
+         "note": "lane nn-gaps2 (checks-c row 449): the old package's `state.layers[index]` attributes (e8b04101e1^ bindings/mojolearn/models/causal_lm.py CausalLMState; tests/test_resident_profile_contract.py), read through C: transformer/causal_member.mojo `causal_layer_state_json`."},
+        {"name": "set_layer_state", "op": "PREDICT", "admit": "transformer/causal_member.mojo lm_causal_member_v2", "query": 2, "inputs": [], "python_positional": ["index"],
+         "params": [
+           {"name": "index", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "TypeError: CausalLMState.set_layer_state: index must be an integer", "TypeError: CausalLMState.set_layer_state: index must be an integer", "TypeError: CausalLMState.set_layer_state: index must be an integer", "TypeError: CausalLMState.set_layer_state: index must be an integer"], "stage": "call", "value": "int", "doc": "The layer, 0 .. n_layers - 1."},
+           {"name": "cached_tokens", "type": "ignored", "default": null, "keyword_only": true, "kind_texts": ["", "TypeError: CausalLMState: cached_tokens must be an integer", "TypeError: CausalLMState: cached_tokens must be an integer", "TypeError: CausalLMState: cached_tokens must be an integer", ""], "stage": "call", "value": "int|None", "doc": "The transformer layer's cached token count, 0 .. max_tokens; None leaves it."},
+           {"name": "arithmetic_profile", "type": "ignored", "default": null, "keyword_only": true, "kind_texts": ["TypeError: CausalLMState: arithmetic_profile must be a str", "TypeError: CausalLMState: arithmetic_profile must be a str", "TypeError: CausalLMState: arithmetic_profile must be a str", "", ""], "stage": "call", "value": "str|None", "doc": "The transformer layer's arithmetic profile; '' sets it back to None; None leaves it. A forward refuses a layer whose profile is not the model's ('state arithmetic profile differs')."}
+         ],
+         "outputs": [{"name": "none", "kind": "none", "doc": "The layer state changed in place."}],
+         "note": "lane nn-gaps2 (checks-c row 449): the old package's `state.layers[index].cached_tokens = n` / `.arithmetic_profile = text` (e8b04101e1^ tests/test_resident_profile_contract.py), set through C: transformer/causal_lm_core.mojo `causal_state_layer_set`; the forward's refusals `causal_state_profile_admit` (old bindings/causal_lm_public_door.mojo :1310-1315)."}
       ],
       "attributes": [
         {"name": "batch_size", "block": "FAMILY+0", "shape": "scalar", "dtype": "I64", "doc": "Sequences."},

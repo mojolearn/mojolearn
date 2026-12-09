@@ -151,6 +151,8 @@ from mamba.nn_block_member import (
     _transformer_entry, _mamba_state_entry, _base_count, _layer15_entry, _weight_shapes, _w, _plane, _report,
 )
 from training.neural_host_dispatch import neural_host_dispatch
+# lane nn-gaps2: the model's layer profile a forward checks and publishes on a decode state's layers
+from transformer.experiments.profile import transformer_arithmetic_profile, transformer_arithmetic_profile_changed
 from training.native_primitive_dispatch import native_primitive_v1
 # the column's linalg table: the linalg stack's coarse entry (x_decomp/seam_linalg.mojo, sub-lane split-stack-linalg;
 # a split build asks the linalg unit once per process): resolved per load / plan build, never per token
@@ -1117,6 +1119,13 @@ struct CausalCoreState(Movable):
     var layers: List[NNBlockSlot]
     #: lane causal-routes: the local route's kept forward plan (the engine's plumbing: `CausalForwardPlan`)
     var plan: CausalForwardPlan
+    #: lane nn-gaps2 (checks-c row 449): each transformer layer state's `arithmetic_profile` (the old package's layer
+    #: attribute, e8b04101e1^ bindings/causal_lm_public_door.mojo :1310-1315), "" for None; read and set through
+    #: `causal_state_layer_*`, checked and published by every forward (`causal_state_profile_admit` / `_publish`)
+    var layer_profiles: List[String]
+    #: True once a forward published this binary's profile on every layer and nothing has been set since: the forward's
+    #: profile check is then one Bool test per call (never a walk over the layers per decoded token)
+    var profiles_published: Bool
 
     def __init__(out self):
         self.batch = 0
@@ -1126,6 +1135,8 @@ struct CausalCoreState(Movable):
         self.owner = 0
         self.layers = List[NNBlockSlot]()
         self.plan = CausalForwardPlan()
+        self.layer_profiles = List[String]()
+        self.profiles_published = False
 
 
 def causal_core_allocate(m: CausalCoreModel, b: Int, cap: Int) raises -> CausalCoreState:
@@ -1141,6 +1152,7 @@ def causal_core_allocate(m: CausalCoreModel, b: Int, cap: Int) raises -> CausalC
     st.layers = List[NNBlockSlot](capacity=m.n_layers)
     for i in range(m.n_layers):  # driver-loop: over the model's layers (once per allocation)
         st.layers.append(_new_state(_slot_ptr(m.layers, i), b, cap))
+    st.layer_profiles = List[String](length=m.n_layers, fill=String(""))  # a fresh layer's profile is None
     return st^
 
 
@@ -1157,9 +1169,110 @@ def causal_core_reset(m: CausalCoreModel, mut st: CausalCoreState) raises:
         raise Error("CausalLM: state belongs to another model")
     var fresh = causal_core_allocate(m, st.batch, st.capacity)
     swap(st.layers, fresh.layers)
+    swap(st.layer_profiles, fresh.layer_profiles)  # fresh layer states: their profiles None (lane nn-gaps2)
+    st.profiles_published = False
     st.positions = 0
     st.usable = True
     st.plan.generation = 0  # the plan named the old pieces' addresses (rewritten per call, rebuilt here all the same)
+
+
+# ---------------------------------------------------------------- the layer states' profile and counters (lane nn-gaps2)
+#
+# checks-c row 449: the old package's CausalLMState held Python layer state objects whose `arithmetic_profile` and
+# `cached_tokens` the caller read and set (`state.layers[0].arithmetic_profile = ...`, old test
+# test_resident_profile_contract.py). A forward of a transformer model then refused, per layer, before computing
+# (e8b04101e1^ bindings/causal_lm_public_door.mojo :1310-1315, :3240-3246; generation_metadata_pyapi_door.mojo :690-695):
+#   a layer with no profile, cached tokens and a changed binary profile  "CausalLM: cached state requires arithmetic
+#                                                                         profile metadata"
+#   a layer whose profile is not the model's                             "CausalLM: state arithmetic profile differs"
+# and published the model's profile on every layer. The model's profile is this binary's transformer profile
+# (transformer/experiments/profile.mojo, the old blocks' `_arithmetic_profile`). Cost: a forward whose layers were
+# published and not set since pays one Bool test; the walk over the layers runs once per state (its first forward) and
+# after each set. Mamba layers have no such profile (Mamba-1's own `profile_id` counter is checked by its step).
+
+
+def _layer_kind(st: CausalCoreState, i: Int) -> Int:
+    """The block kind of layer state i (NNB_TRANSFORMER, NNB_MAMBA1, NNB_MAMBA2)."""
+    return st.layers[i].kind - NNB_STATE
+
+
+def causal_state_profile_admit(st: CausalCoreState) raises:
+    """The forward's profile refusals (module section above), every transformer layer in order, before any compute."""
+    if st.profiles_published:
+        return
+    var profile = transformer_arithmetic_profile()
+    var changed = transformer_arithmetic_profile_changed()
+    for i in range(len(st.layers)):  # driver-loop: over the state's layers (once per state until published)
+        if _layer_kind(st, i) != NNB_TRANSFORMER:
+            continue
+        var has = i < len(st.layer_profiles) and st.layer_profiles[i].byte_length() > 0
+        if not has and st.layers[i].cached != 0 and changed:
+            raise Error("CausalLM: cached state requires arithmetic profile metadata")
+        if has and st.layer_profiles[i] != profile:
+            raise Error("CausalLM: state arithmetic profile differs")
+
+
+def causal_state_profile_publish(mut st: CausalCoreState):
+    """After a forward: the model's profile on every transformer layer (the old door's `py_setitem(fields,
+    'arithmetic_profile', profile_id)`); a Mamba layer keeps None."""
+    if st.profiles_published:
+        return
+    var profile = transformer_arithmetic_profile()
+    if len(st.layer_profiles) != len(st.layers):
+        st.layer_profiles = List[String](length=len(st.layers), fill=String(""))
+    for i in range(len(st.layers)):  # driver-loop: over the state's layers (once per state until published)
+        if _layer_kind(st, i) == NNB_TRANSFORMER:
+            st.layer_profiles[i] = profile.copy()
+    st.profiles_published = True
+
+
+def _layer_index(st: CausalCoreState, i: Int) raises:
+    if i < 0 or i >= len(st.layers):
+        raise Error("IndexError: CausalLMState: layer index " + String(i) + " is out of range for "
+                    + String(len(st.layers)) + " layers")
+
+
+def causal_state_layer_profile(st: CausalCoreState, i: Int) raises -> String:
+    """Layer i's `arithmetic_profile`, "" for None (a Mamba layer: always None)."""
+    _layer_index(st, i)
+    if i < len(st.layer_profiles):
+        return st.layer_profiles[i].copy()
+    return String("")
+
+
+def causal_state_layer_counters(st: CausalCoreState, i: Int, mut names: List[String], mut values: List[Int]) raises:
+    """Layer i's counters by name, in the door's order (`causal_state_counter_names`): a transformer layer's
+    cached_tokens; a Mamba-1 layer's absolute_position and profile_id; a Mamba-2 layer's buffered_tokens."""
+    _layer_index(st, i)
+    var kind = _layer_kind(st, i)
+    names = causal_state_counter_names(kind)
+    values = List[Int](capacity=len(names))
+    for k in range(len(names)):  # small-loop(a layer state's counters: one or two)
+        values.append(_counter_value(kind, st.layers[i], k))
+
+
+def causal_state_layer_set(mut st: CausalCoreState, i: Int, cached_given: Bool, cached: Int, profile_given: Bool,
+                           var profile: String) raises:
+    """`state.layers[i].cached_tokens = n` / `state.layers[i].arithmetic_profile = text or None` of the old package,
+    through C: a transformer layer's counter and profile ("" is None). The counter is kept inside [0, max_tokens] (the cache holds
+    max_tokens positions: a larger count would read past it). Either set makes the next forward check every layer
+    again (the old words above). A Mamba layer has neither: refused in words. Once per set."""
+    _layer_index(st, i)
+    if not cached_given and not profile_given:
+        return
+    if _layer_kind(st, i) != NNB_TRANSFORMER:
+        raise Error("TypeError: CausalLMState: layers[" + String(i) + "] is a Mamba layer state; cached_tokens and "
+                    + "arithmetic_profile are a transformer layer state's")
+    if cached_given:
+        if cached < 0 or cached > st.capacity:
+            raise Error("ValueError: CausalLMState: layers[" + String(i) + "].cached_tokens must be in [0, "
+                        + String(st.capacity) + "] (max_tokens), got " + String(cached))
+        st.layers[i].cached = cached
+    if profile_given:
+        if len(st.layer_profiles) != len(st.layers):
+            st.layer_profiles = List[String](length=len(st.layers), fill=String(""))
+        st.layer_profiles[i] = profile^  # "": None
+    st.profiles_published = False
 
 
 # ---------------------------------------------------------------- the layer state's named arrays (lane lm3c)
@@ -1444,13 +1557,18 @@ def causal_core_forward(mut m: CausalCoreModel, mut st: CausalCoreState, ids: Li
     session program, or the layer walk (local, or placed on each layer's owner). A failure marks the state unusable
     (the door's failure branch :2446-2449)."""
     causal_core_admit(m, st, b, l)
+    # lane nn-gaps2 (checks-c row 449): the layers' profiles checked before any compute, published after (one Bool
+    # test per call once published)
+    causal_state_profile_admit(st)
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         if m.route == CAUSAL_CORE_ROUTE_RESIDENT:
             _resident_forward(m, st, ids, b, l, logits)
+            causal_state_profile_publish(st)
             return
     # the state's own plan, by address (no temporary plan per call: its head lists would be two allocations)
     var plan = MutPointer[CausalForwardPlan, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=st.plan)))
     _forward_walk(m, st, plan[], ids, b, l, logits)
+    causal_state_profile_publish(st)
 
 
 def _forward_walk(mut m: CausalCoreModel, mut st: CausalCoreState, mut plan: CausalForwardPlan, ids: List[Int32],
