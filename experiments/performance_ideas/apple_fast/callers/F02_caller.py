@@ -2,7 +2,16 @@
 # F02: qualification pending. Build every independent variant; device quality,
 # complete-call speed, peak scratch and opponent admission remain separate gates.
 # New experiment mechanisms remain opt-in; existing promoted defaults are retained.
-"""Shared strided subtract qualified at actual LU factor and solve entrances."""
+"""Shared strided subtract qualified at actual LU factor and solve entrances.
+
+Through the shipped adapter (2026-12-08, lane old-python-core r3 E). Dropped, with their reach gates: the
+`shared_products` / `active_batched_products` / `split_products` columns, read from the old doors' counters
+x_decomp_shared_sub_count, gp_shared_sub_count, mcd_g1_gram_count and scoped_gemm_count. Each left with the
+mechanism it counted (MOJOLEARN_LU_FAST_SHARED_SUB, MOJOLEARN_MCD_FAST_G1_GRAM, MOJOLEARN_SCOPED_GEMM_*: removed,
+docs/TOMBSTONES.md); the core keeps none of these counts. The `sdk` variant called a probe door
+(_mojolearn_scoped_gemm_probe.gemm / route_count) that existed only for the scoped GEMM adapters; it has no public
+or C entry, so that variant refuses.
+"""
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'apple_fast'))
@@ -18,9 +27,7 @@ def exercise(args):
         return pca(args)
     if args.variant == "cholesky":
         return cholesky(args)
-    from mojolearn import lu_factor, lu_solve
-    from mojolearn import _mojolearn_x_decomp as binding
-    before=int(binding.x_decomp_shared_sub_count())
+    from mojolearn_capi import lu_factor, lu_solve
     cases = {}
     for n in (257, 319, 513):
         rng = np.random.default_rng(772)
@@ -32,22 +39,17 @@ def exercise(args):
         residual = float(np.linalg.norm(a.astype(float) @ np.asarray(solution, float) - b) / np.linalg.norm(b))
         cases[str(n)] = dict(contract=dict(n=n, rhs=3, seed=772),
             metrics=dict(residual=dict(value=residual, rtol=.1, atol=2e-7)), factor_ms=factor_ms, solve_ms=solve_ms)
-    reached=int(binding.x_decomp_shared_sub_count())-before
-    if args.arm=='B': assert reached>0,'LU did not reach shared subtract'
-    return dict(binding=binding_check(binding,'x_decomp'), cases=cases,shared_products=reached)
+    return dict(binding=binding_check(), cases=cases)
 def cholesky(args):
     import numpy as np
     import time
-    from mojolearn import Cholesky
-    from mojolearn import _mojolearn_gp as binding
-    before=int(binding.gp_shared_sub_count())
+    from mojolearn_capi import Cholesky
     cases = {}
     # The promoted FAST panel is 256 wide and the lower-blocked subtract
     # entrance requires n_trail > 2048. Keep two fallback controls and a
     # genuine admitted shape (2309 - 256 = 2053), rather than testing only
     # full-square product launches that never call that entrance.
     for n in (301, 1027, 2309):
-        case_before=int(binding.gp_shared_sub_count())
         rng = np.random.default_rng(772)
         m = rng.normal(size=(n,n)).astype('float32')
         a = np.ascontiguousarray((m + m.T)*np.float32(.5))
@@ -67,61 +69,28 @@ def cholesky(args):
         cases[str(n)] = dict(contract=dict(n=n,rhs=3,seed=772,operation='triangular-subtract',panel_width=int(model.nb_)),
             metrics=dict(factor_error=dict(value=factor_error,rtol=.1,atol=5e-8),
                          solve_error=dict(value=solve_error,rtol=.1,atol=5e-8)),
-            fit_ms=fit_ms,solve_ms=solve_ms,logdet=float(model.logdet_),
-            shared_products=int(binding.gp_shared_sub_count())-case_before)
-    reached=int(binding.gp_shared_sub_count())-before
-    if args.arm=='B': assert reached>0,'Cholesky did not reach triangular shared subtract'
-    return dict(binding=binding_check(binding,'gp'),cases=cases,shared_products=reached)
+            fit_ms=fit_ms,solve_ms=solve_ms,logdet=float(model.logdet_))
+    return dict(binding=binding_check(),cases=cases)
 def mcd(args):
     import importlib.util
     from types import SimpleNamespace
-    from mojolearn import _mojolearn_x_decomp as binding
     spec=importlib.util.spec_from_file_location('mcd_caller',Path(__file__).resolve().parent/'F06_caller.py')
     module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
-    before=int(binding.mcd_g1_gram_count(2))
     # This independent arm measures shared active batching, not F06 bounded
-    # launch scheduling. Keep F06's exact seeds/task but its route assertion off.
-    packet=module.exercise(SimpleNamespace(arm='A',variant='default'))
-    reached=int(binding.mcd_g1_gram_count(2))-before
-    if args.arm=='B':assert reached>0,'active batched shared MCD products never reached'
-    packet['active_batched_products']=reached
-    return packet
+    # launch scheduling. Keep F06's exact seeds/task.
+    return module.exercise(SimpleNamespace(arm='A',variant='default'))
 
 def pca(args):
     import importlib.util
     from types import SimpleNamespace
-    from mojolearn import _mojolearn_estimators as binding
     spec=importlib.util.spec_from_file_location('pca_caller',Path(__file__).resolve().parent/'F11_caller.py')
     module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
-    # Self-Gram selects arm 1; arm 2 is the non-aliased NT tile.
-    before=sum(int(binding.scoped_gemm_count(2,arm)) for arm in (1,2))
-    # Reuse fixed PCA quality fixtures, but assert this adapter's own counter.
-    packet=module.pca(SimpleNamespace(arm='A',variant='pca'))
-    reached=sum(int(binding.scoped_gemm_count(2,arm)) for arm in (1,2))-before
-    if args.arm=='B':assert reached>0,'PCA split adapter never reached'
-    packet['split_products']=reached
-    return packet
+    # Reuse fixed PCA quality fixtures.
+    return module.pca(SimpleNamespace(arm='A',variant='pca'))
 
 def sdk(args):
-    import numpy as np
-    from mojolearn import _mojolearn_scoped_gemm_probe as binding
-    cases={}
-    # SDK NN/NT and true alias-Gram; preserve n1/GEMV and tails controls.
-    for entrance,ta,tb,alias,m,n,k in ((1,0,1,0,509,37,129),(1,0,1,1,137,137,521),
-        (2,0,1,0,521,31,133),(2,0,0,0,509,41,131),(2,0,1,0,17,1,67)):
-        rng=np.random.default_rng(904)
-        a=rng.normal(size=(m,k)).astype('float32')
-        b=a if alias else rng.normal(size=(n,k) if tb else (k,n)).astype('float32')
-        c=np.full((m,n),np.nan,'float32')
-        before=[int(binding.route_count(r,t)) for r in range(3) for t in range(3)]
-        def launch():binding.gemm(a.ctypes.data,b.ctypes.data,c.ctypes.data,[m,n,k,ta,tb,alias,entrance]);return c
-        result,elapsed=consumed(launch)
-        delta=[int(binding.route_count(r,t))-before[r*3+t] for r in range(3) for t in range(3)]
-        if args.arm=='B' and n>1:assert sum(delta[1::3])+sum(delta[2::3])>0,'unfused SDK adapter missed'
-        oracle=a.astype(float)@(b.astype(float).T if tb else b.astype(float))
-        error=float(np.linalg.norm(np.asarray(result,float)-oracle)/np.linalg.norm(oracle))
-        cases[f'{entrance}-{m}-{n}-{k}-{alias}']=dict(contract=dict(entrance=entrance,m=m,n=n,k=k,ta=ta,tb=tb,alias=alias,seed=904),
-            metrics=dict(product_error=dict(value=error,rtol=.1,atol=2e-7)),call_ms=elapsed,products=delta)
-    return dict(binding=binding_check(binding,'scoped_gemm_probe'),cases=cases)
+    raise RuntimeError('F02 sdk: the scoped GEMM probe door (_mojolearn_scoped_gemm_probe) and the scoped GEMM '
+                       'adapters it probed are removed (MOJOLEARN_SCOPED_GEMM_*, docs/TOMBSTONES.md); no public or C '
+                       'entry runs a bare scoped GEMM')
 
 if __name__ == '__main__': capture_main(exercise)

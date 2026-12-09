@@ -316,9 +316,11 @@ static void dtrain_program_period(void) {
         CHECK(memcmp(whole, period, sizeof whole) == 0, "Program.fit(checkpoint_every=3) on arrays changed the fit");
         OK(mojolearn_member_free(p2[0], p2[1]));
     }
-    /* a fresh session loads the last period (epoch 1, next batch 2) and fit(epochs=1) trains batches 2 and 3 */
+    /* a fresh session loads the last period (epoch 1, next batch 2) and fit(epochs=1) trains batches 2 and 3; an
+       inference session, record 0 (autograd/program_training_checkpoint.mojo:545 refuses a recording one, as
+       origin/main ops.py Session.load_training: "The session must not record"; rt4-graph, smoke 3347bc5613 :335) */
     int64_t f3 = -1, s3 = 0;
-    OK(nn1_session(1, &f3, &s3));
+    OK(nn1_session(0, &f3, &s3));
     if (s3 != 0) {
         int64_t lkinds[1] = {MOJOLEARN_VALUE_TEXT};
         double lnumbers[1] = {0.0};

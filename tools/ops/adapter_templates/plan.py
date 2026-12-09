@@ -74,8 +74,8 @@ TABLE_FORM = {
         "julia": "a NamedTuple of column vectors (Tables.jl's column table shape; no dependency added): numbers, "
                  "AbstractString / missing, a CategoricalArray by its refs and levels",
         "r": "a data.frame (a tibble or data.table too): numeric, integer and logical columns as numbers (integer and "
-             "logical as doubles, R's NA a NaN), character columns as text cells, factors by their codes "
-             "(MOJOLEARN_COLUMN_ONE_BASED) and levels",
+             "logical as R's own int32 with MOJOLEARN_STRIDED_INT_NA: the core reads R's NA as NaN), character "
+             "columns as text cells, factors by their codes (MOJOLEARN_COLUMN_ONE_BASED) and levels",
         "matlab": "a table: numeric and logical variables as numbers, cellstr and string variables as text cells, "
                   "categorical variables by their codes from 1 (MOJOLEARN_COLUMN_ONE_BASED) and categories",
         "mojo": "a mojolearn Table struct of typed columns (numbers, texts, codes)",
@@ -579,8 +579,6 @@ RUNTIME_CARRIED_KEYS = {
 C_WORD_REASONS = {
     "LAYOUT_Y_MATRIX": {
         "matlab": "MATLAB has no rank-1 array: an n x 1 y is MATLAB's vector, so no y is ever a column-vector matrix",
-        "mojo": "the Mojo API's Member fits in process through member_host_fit, which does not ravel a matrix y as "
-                "the C fit does (member_state_fit); WIRING: a core fit step the Member can call",
     },
     "SPARSE_COUNTED": {
         "cpp": "mojolearn::SparseMatrix is a view of raw pointers and nnz: the arrays' lengths are the caller's "
@@ -588,6 +586,13 @@ C_WORD_REASONS = {
     },
     "LAYOUT_DEVICE": {
         "julia, r, go, rust, cpp, matlab, mojo, lean": "no framework device tensor in the language's adapter",
+    },
+    # lane old-python-core r3 NA: R lends its integer and logical X (matrix, rank-3 array, table column) as int32 with
+    # this flag; the others have no in-band integer NA
+    "STRIDED_INT_NA": {
+        "python, julia, go, rust, cpp, matlab, mojo, lean": "the language's integer arrays have no in-band NA value "
+                                                             "(a missing integer is a mask or a float NaN), so every "
+                                                             "int32 element is a number",
     },
 }
 

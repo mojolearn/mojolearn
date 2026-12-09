@@ -819,6 +819,11 @@ def _ln_outputs(slot: _SlotP, call: _CallP) raises:
     """OUTPUTS: forward / backward write x's width (float32)."""
     call[].out_cols = call[].x.cols if call[].x.cols > 0 else slot[].d
     call[].out_dtype = MEMBER_F32
+    # lane rt4-neural (smoke 3347bc5613: "LayerNorm.forward's output is not sized by the core"): the core sizes a query
+    # only when its member answers the rows (core/member_host_door.mojo `member_host_call_result`); forward / backward
+    # write x's shape, so x's rows. One compare per OUTPUTS call
+    if call[].x.rows > 0:
+        call[].dst.rows = call[].x.rows
 
 
 # ---------------------------------------------------------------------------------------------------------------

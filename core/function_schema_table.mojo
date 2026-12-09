@@ -51,7 +51,7 @@ from core.function_call import (
 
 comptime FUNCTION_SCHEMA_COUNT = 549
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`: the manifest covers the functions).
-comptime FUNCTION_SCHEMA_HASH = 1093449585099977346
+comptime FUNCTION_SCHEMA_HASH = 423197716306012223
 # The table index of each function (by its public path).
 comptime FUNCTION_INDEX_REFINE = 0
 comptime FUNCTION_INDEX_KNN_GRAPH = 1

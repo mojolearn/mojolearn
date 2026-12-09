@@ -272,8 +272,13 @@ def gen_fap():
         for name, err in (("", None), ("_dy", dy)):
             ls = LombScargle(x, y, err, normalization="standard")
             want = ls.false_alarm_probability(power, method=method, maximum_frequency=2.0)
+            # native-fix2 (2026-12-08): astropy does not use maximum_frequency itself: autofrequency snaps it to its
+            # grid, fmin + df (Nf - 1) with df = 1 / baseline / samples_per_peak (core.py:240-255), and that is the
+            # fmax its _statistics read. Mojolearn's fmax IS the highest frequency searched (no grid), so the case
+            # records astropy's snapped value (was 2.0: every fmax-dependent word 3.6e-4 relative off)
+            fmax = float(ls.autofrequency(maximum_frequency=2.0, return_freq_limits=True)[1])
             c = fix.case(method + name).op("FAP").word("N", x.size).word("P", power.size).word("UNIT", 1)
-            c.word("METHOD", FAP[method]).word("HAS_DY", int(err is not None)).float("FMAX", 2.0)
+            c.word("METHOD", FAP[method]).word("HAS_DY", int(err is not None)).float("FMAX", fmax)
             c.input64(x, 0).input64(power, 0).input64(err if err is not None else [1.0], 0)
             c.output(want, 1, 1e-8, 1e-300).why("float64; lgamma, exp, log and pow through the portable float64 seams, "
                                                 "log1p / expm1 in astropy's forms (relative tolerance only)")

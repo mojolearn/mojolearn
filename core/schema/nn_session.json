@@ -427,10 +427,10 @@
     {
       "name": "DistributedProgram",
       "conformance_skip": "own_smoke",
-      "conformance_verify": {"note": "lane leftovers3 (nn1b's multi-call form, the capi/tests/smoke_p1c2.h chain): a recording session's one-parameter linear program captured, distributed (devices=[0], logical_shards=2, sgd lr 0.125), fitted 2 epochs (mse, full batch, no shuffle) on new inputs; the digest is state()'s parameters, moments, epoch, step, seed and logical_shards; tamper: the first float32 word of the session's x", "estimator": "Session", "construct": {"record": true}, "fit": false, "calls": [
+      "conformance_verify": {"note": "lane leftovers3 (nn1b's multi-call form, the capi/tests/smoke_p1c2.h chain): an inference session's one-parameter linear program captured (lane rt4-graph: capture takes Session(record=False), as origin/main's verify-distributed-program built it; w and b plain uploads, the program's parameters), distributed (devices=[0], logical_shards=2, sgd lr 0.125), fitted 2 epochs (mse, full batch, no shuffle) on new inputs; the digest is state()'s parameters, moments, epoch, step, seed and logical_shards; tamper: the first float32 word of the session's x", "estimator": "Session", "construct": {"record": false}, "fit": false, "calls": [
         {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 2], "data": [1.0, 0.0, 0.0, 1.0, 1.0, 1.0, 0.5, -0.5]}], "as": "$x"},
-        {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 1], "data": [0.5, -0.25]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$w"},
-        {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 1], "data": [0.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$b"},
+        {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 1], "data": [0.5, -0.25]}], "as": "$w"},
+        {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 1], "data": [0.0]}], "as": "$b"},
         {"method": "linear", "values": [{"key": "x", "ref": "$x"}, {"key": "weight", "ref": "$w"}, {"key": "bias", "ref": "$b"}], "as": "$o"},
         {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$o"}], "as": "$p"},
         {"method": "optimizer", "values": [{"key": "kind", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.125}], "as": "$opt"},
@@ -494,10 +494,10 @@
     {
       "name": "PartitionedProgram",
       "conformance_skip": "own_smoke",
-      "conformance_verify": {"note": "lane leftovers3: DistributedProgram's lane with partition(devices=[0], stages=1, tensor_shards=1, microbatches=2) in place of distribute (identical mode, the drivers' executors; the CPU library replays on devices=(0,)); the digest is state()'s parameters, moments, epoch, step, seed, logical_stages, tensor_shards and microbatches; tamper: the first float32 word of the session's x", "estimator": "Session", "construct": {"record": true}, "fit": false, "calls": [
+      "conformance_verify": {"note": "lane leftovers3: DistributedProgram's lane with partition(devices=[0], stages=1, tensor_shards=1, microbatches=2) in place of distribute (identical mode, the drivers' executors; the CPU library replays on devices=(0,)); the digest is state()'s parameters, moments, epoch, step, seed, logical_stages, tensor_shards and microbatches; tamper: the first float32 word of the session's x", "estimator": "Session", "construct": {"record": false}, "fit": false, "calls": [
         {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 2], "data": [1.0, 0.0, 0.0, 1.0, 1.0, 1.0, 0.5, -0.5]}], "as": "$x"},
-        {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 1], "data": [0.5, -0.25]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$w"},
-        {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 1], "data": [0.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$b"},
+        {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 1], "data": [0.5, -0.25]}], "as": "$w"},
+        {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 1], "data": [0.0]}], "as": "$b"},
         {"method": "linear", "values": [{"key": "x", "ref": "$x"}, {"key": "weight", "ref": "$w"}, {"key": "bias", "ref": "$b"}], "as": "$o"},
         {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$o"}], "as": "$p"},
         {"method": "optimizer", "values": [{"key": "kind", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.125}], "as": "$opt"},

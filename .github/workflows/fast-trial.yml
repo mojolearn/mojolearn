@@ -1,3 +1,6 @@
+# lane old-python-core r3 (2026-12-08): ONLY MODE coverage RUNS NOW. The trial described in the next paragraphs ran the
+# old package's test_fast_selector.py over its door families; it is deleted with the old package (history below).
+#
 # Per-estimator `fast` trial: which door families answer `Estimator(numeric_mode='fast')` alike in EVERY public
 # operation, on the BUILT Linux CPU wheel of one measurement build (fx-fast-selector2-RESULT.md, RUN OWED 3).
 # `test_fast_selector.py -k BuiltInstallFamilies` runs against the installed wheel with
@@ -58,9 +61,9 @@ on:
         required: false
         default: "1"
       mode:
-        description: "trial (the per-estimator fast trial) or coverage (the CPU coverage smoke of every public class)"
+        description: "coverage (the CPU coverage smoke of every public class); trial is gone with the old package"
         required: false
-        default: "trial"
+        default: "coverage"
       tests_from:
         description: "source (default: the wheel commit's test_fast_selector.py) or tooling (this run's ref's copy, for a wheel whose test predates a trial fix)"
         required: false
@@ -95,7 +98,10 @@ jobs:
         shell: bash
         run: |
           set -eu
-          case "$MODE" in trial|coverage) ;; *) echo "mode must be trial or coverage" >&2; exit 2;; esac
+          # lane old-python-core r3 (2026-12-08): mode `trial` ran the OLD package's test
+          # (bindings/mojolearn/tests/test_fast_selector.py -k BuiltInstallFamilies) over its door families; that
+          # package and test are deleted, so only `coverage` (the installed wheel's public classes) remains.
+          case "$MODE" in coverage) ;; trial) echo "mode trial is gone with the old package's test_fast_selector.py; use coverage" >&2; exit 2;; *) echo "mode must be coverage" >&2; exit 2;; esac
           [[ "$SHARDS" =~ ^[1-9][0-9]?$ ]] || { echo "shards must be 1..99" >&2; exit 2; }
           for m in "$FAMILIES" ${EXACT:+"$EXACT"}; do
             [[ "$m" =~ ^(0x[0-9a-fA-F]{1,8}|[0-9]{1,10})$ ]] || { echo "bad family mask: $m" >&2; exit 2; }
@@ -161,19 +167,10 @@ jobs:
           case "$TESTS_FROM" in source|tooling) ;; *) echo "tests_from must be source or tooling" >&2; exit 2;; esac
           rc=0   # `bash -eo pipefail`: the rc is captured with ||, so the log tail and its copy always run
           echo "runner: $(nproc) cores, $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2), $(free -g | awk '/Mem:/{print $2}') GiB"
-          if [ "$MODE" = coverage ]; then
-            # every public class of the installed CPU wheel, one per process, on every core of the runner
-            python3 tooling/tools/ops/fast_trial.py coverage --python "$VENV/bin/python" --out "$RUNNER_TEMP/trial-out" \
-              --shard "$SHARD" --shards "$SHARDS" --workers "$(nproc)" > "$RUNNER_TEMP/trial.log" 2>&1 || rc=$?
-            tail -n 40 "$RUNNER_TEMP/trial.log"
-            cp "$RUNNER_TEMP/trial.log" "$RUNNER_TEMP/trial-out/trial.log"
-            exit "$rc"
-          fi
-          python3 tooling/tools/ops/fast_trial.py run --python "$VENV/bin/python" \
-            --tests-root "$TESTS_FROM/bindings/mojolearn/tests" --out "$RUNNER_TEMP/trial-out" \
-            --families "$FAMILIES" --exact "$EXACT" --shard "$SHARD" --shards "$SHARDS" --workers "$(nproc)" \
-            > "$RUNNER_TEMP/trial.log" 2>&1 || rc=$?
-          tail -n 70 "$RUNNER_TEMP/trial.log"
+          # every public class of the installed CPU wheel, one per process, on every core of the runner
+          python3 tooling/tools/ops/fast_trial.py coverage --python "$VENV/bin/python" --out "$RUNNER_TEMP/trial-out" \
+            --shard "$SHARD" --shards "$SHARDS" --workers "$(nproc)" > "$RUNNER_TEMP/trial.log" 2>&1 || rc=$?
+          tail -n 40 "$RUNNER_TEMP/trial.log"
           cp "$RUNNER_TEMP/trial.log" "$RUNNER_TEMP/trial-out/trial.log"
           exit "$rc"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -218,17 +215,10 @@ jobs:
           mkdir -p report
           outs=(); for d in shards/fast-trial-shard-*; do outs+=(--out "$d"); done
           [ "${#outs[@]}" -gt 0 ] || { echo "no shard artifact" >&2; exit 1; }
-          if [ "$MODE" = coverage ]; then
-            python3 tooling/tools/ops/fast_trial.py coverage-summary "${outs[@]}" \
-              --ledger report/coverage_ledger.json --md report/SUMMARY.md
-            cat report/SUMMARY.md >> "$GITHUB_STEP_SUMMARY"
-            head -n 40 report/SUMMARY.md
-            exit 0
-          fi
-          python3 tooling/tools/ops/fast_trial.py summary "${outs[@]}" --tests-root "$TESTS_FROM/bindings/mojolearn/tests" \
-            --ledger report/fast_ledger.json --md report/SUMMARY.md
+          python3 tooling/tools/ops/fast_trial.py coverage-summary "${outs[@]}" \
+            --ledger report/coverage_ledger.json --md report/SUMMARY.md
           cat report/SUMMARY.md >> "$GITHUB_STEP_SUMMARY"
-          head -n 60 report/SUMMARY.md
+          head -n 40 report/SUMMARY.md
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:

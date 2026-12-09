@@ -19,17 +19,20 @@ from sequence.neural_model_dispatch import (
     RNN_FIT, RNN_PREDICT, MLP_FIT, MLP_PREDICT, MODEL_ARGMAX, MODEL_MIN, MODEL_THRESHOLD, MODEL_UNIFORM,
 )
 from sequence.mlp_progress import MLPProgress
+from sequence.xseq_steps import (  # moved there unchanged (lane split-build round 2)
+    XseqRunF32P, xseq_run_shape_text, xseq_run_size, xseq_run_as_f32_check, xseq_run_class_counts, xseq_run_remap_codes,
+)
 from sequence.xseq_neural_run import (
-    XseqRunF32P, XseqRnnFitRequest, XseqRnnPredictRequest, XseqMlpFitRequest, XseqMlpPredictRequest,
-    XseqNeuralEntry, xseq_run_shape_text, xseq_run_size, xseq_run_as_f32_check, xseq_neural_run_call, xseq_run_uniform,
+    XseqRnnFitRequest, XseqRnnPredictRequest, XseqMlpFitRequest, XseqMlpPredictRequest,
+    XseqNeuralEntry, xseq_neural_run_call, xseq_run_uniform,
     xseq_run_argmax, xseq_run_threshold, xseq_run_curve_min, xseq_run_opt_sgd, xseq_run_opt_adam, xseq_run_opt_nadam,
     xseq_run_opt_lion, xseq_run_opt_rmsprop, xseq_run_opt_adagrad, xseq_run_rnn_cell, xseq_run_rnn_gates,
     xseq_run_rnn_rank_check, xseq_run_rnn_dims_check, xseq_run_rnn_param_count, xseq_run_rnn_bound,
     xseq_run_rnn_schedule, xseq_run_rnn_fit, xseq_run_rnn_layout, xseq_run_rnn_predict, xseq_run_mlp_scalars_check,
     xseq_run_mlp_hidden_check, xseq_run_mlp_out_name, xseq_run_mlp_sizes, xseq_run_mlp_param_count,
     xseq_run_mlp_glorot, xseq_run_mlp_fit, xseq_run_mlp_check_order, xseq_run_copy_f32, xseq_run_mlp_layers_check, xseq_run_mlp_layer_check,
-    xseq_run_mlp_pack, xseq_run_mlp_output_check, xseq_run_mlp_predict, xseq_run_class_counts,
-    xseq_run_balanced_class_weights, xseq_run_remap_codes, xseq_run_lengths_check,
+    xseq_run_mlp_pack, xseq_run_mlp_output_check, xseq_run_mlp_predict,
+    xseq_run_balanced_class_weights, xseq_run_lengths_check,
 )
 
 from sequence.ops import recurrent_step_padded

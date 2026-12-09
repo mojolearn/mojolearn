@@ -18,7 +18,7 @@ import sys
 import time
 from pathlib import Path
 from six_lane_matrix_io import read_matrix, write_matrix
-from six_lane_catalog import ROOT, STORE, catalog_document, config, unique, read, source_graph
+from six_lane_catalog import ROOT, STORE, catalog_document, config, unique, read
 
 VENDORS=('nvidia','amd','apple','host')
 THREAD_ENV=('OMP_NUM_THREADS','OPENBLAS_NUM_THREADS','MKL_NUM_THREADS','VECLIB_MAXIMUM_THREADS','NUMEXPR_NUM_THREADS','MOJOLEARN_BENCH_THREADS')
@@ -214,41 +214,50 @@ def check_benchmark():
         if digest(ROOT/e['path'])!=e['integrated_sha256']:raise ValueError('Benchmark source drift: '+e['path'])
 
 
-def binding_paths(e,mode):
-    out=[]
-    for name in e.get('bindings',[]):
-        name=name.removeprefix('_mojolearn_').removesuffix('.mojo')
-        path='bindings/_mojolearn'+('' if name=='core' else '_'+name)+'.mojo'
-        if (ROOT/path).exists():out.append(path)
-    # Source closure also finds transitive callers omitted by handoffs.
-    out+=e.get('source_binding_reach',[])
-    return unique(p for p in out if ('probe' not in p and 'check' not in p) and (not p.endswith('_host.mojo') or mode=='identical'))
+#: THE ARM IS THE CORE C LIBRARY (lane old-python-core r3 S, 2026-12-08). The old per-binding shards
+#: (bindings/_mojolearn_<x>.mojo, one job per binding a member reached, built with their own flags here) went with the
+#: old package: every member is in the one library, built by tools/ops/capi_build.sh with the arm's defines through
+#: the shared arm helper tools/ops/capi_arms.sh (its own --out-dir per arm; one compiler thread per arm, arms side by
+#: side as memory admits), and run through the shipped adapter with that arm's MOJOLEARN_LIB_DIR / MOJOLEARN_LIB_NAME.
+CORE_ROOT='capi/mojolearn_core_capi.mojo'
+#: capi_build.sh --target per vendor (an NVIDIA or AMD target it does not build is refused, never substituted)
+CAPI_TARGETS={'host':('host',),'apple':('metal',),'nvidia':('sm_80','sm_89'),'amd':('gfx942',)}
+
+
+def capi_library_name(target,mode):
+    """The library capi_build.sh writes for a column and mode (and the name MOJOLEARN_LIB_NAME takes)."""
+    return 'mojolearn_core' if target=='host' else 'mojolearn_core_%s_%s'%(target,mode)
+
+
+def defines_sha(defines):
+    """The define-set key of a prebuilt arm (tools/six_lane_grid_install_prebuilt.sh computes the same): sorted unique
+    NAME=VALUE entries (NAME alone = NAME=1), one per line, the mode define dropped (the library's mode carries it)."""
+    rows=sorted({d if '=' in d else d+'=1' for d in defines if d and d.split('=')[0]!='MOJOLEARN_NUMERIC_IDENTICAL'})
+    return hashlib.sha256(''.join(r+'\n' for r in rows).encode()).hexdigest()
 
 
 def build_plan(doc,mat):
-    entries={e['id']:e for e in doc['entries']};entries.update({e['id']:e for e in doc['interactions'] if 'arms' in e})
+    """One job per (vendor, mode, exact define set): the core C library of that column with the arm's defines."""
     jobs={};blocked=[]
     for c in mat['configurations']:
         if c['campaign_role'] in ('incumbent_dependency','source_rejected'):
             blocked.append(dict(configuration=c['id'],status='RETAINED_DEPENDENCY' if c['campaign_role']=='incumbent_dependency' else 'SOURCE_REJECTED'));continue
         if c['problems']:
             blocked.append(dict(configuration=c['id'],status='INCOMPATIBLE',reasons=c['problems']));continue
-        paths=unique([p for mid in c['members'] if mid in entries for p in binding_paths(entries[mid],c['mode'])])
-        if not paths:blocked.append(dict(configuration=c['id'],status='MISSING_BINDING_MAP'));continue
-        for path in paths:
-            supported=['host'] if path.endswith('_host.mojo') else (['apple','nvidia','amd'] if c['mode']=='identical' else ['apple'])
-            for vendor in supported:
-              if vendor not in c['vendors']:continue
-              for arm in ('B','A'):
-                  defines=c[arm]['defines'];params=c.get('parameters',{})
-                  if any('{' in d for d in defines):
-                      blocked.append(dict(configuration=c['id'],arm=arm,status='UNRESOLVED_COMPILE_PARAMETERS',parameters=params));continue
-                  if c['mode']=='identical':defines=defines+['MOJOLEARN_NUMERIC_IDENTICAL=1']
-                  defines=unique(sorted(defines))
-                  key=sha_value([path,vendor,c['mode'],defines])[:20]
-                  job=jobs.setdefault(key,dict(key=key,binding=path,vendor=vendor,mode=c['mode'],defines=defines,configurations=[],status='NOT_COMPILED',target={'host':'native CPU host binding','apple':'Apple Metal on local Apple silicon','nvidia':'NVIDIA shipped/default or native architecture on authorized worker','amd':'native AMD gfx architecture on authorized worker'}[vendor],runtime_reach='NOT_VERIFIED'))
-                  job['configurations'].append(dict(configuration=c['id'],arm=arm))
-    return dict(schema='mojolearn.six-lane-build-plan/1',jobs=list(jobs.values()),blocked=blocked,unsupported=[],policy='Deduplicated by binding, mode, vendor and exact defines. Compile success is not runtime reach; no import, smoke, quality, timing or identity execution.')
+        # the CPU column is identical only (capi_build.sh); fast is the Apple tier's here, as before
+        supported=['host','apple','nvidia','amd'] if c['mode']=='identical' else ['apple']
+        for vendor in supported:
+          if vendor not in c['vendors']:continue
+          for arm in ('B','A'):
+              defines=c[arm]['defines'];params=c.get('parameters',{})
+              if any('{' in d for d in defines):
+                  blocked.append(dict(configuration=c['id'],arm=arm,status='UNRESOLVED_COMPILE_PARAMETERS',parameters=params));continue
+              if c['mode']=='identical':defines=defines+['MOJOLEARN_NUMERIC_IDENTICAL=1']
+              defines=unique(sorted(defines))
+              key=sha_value([CORE_ROOT,vendor,c['mode'],defines])[:20]
+              job=jobs.setdefault(key,dict(key=key,binding=CORE_ROOT,vendor=vendor,mode=c['mode'],defines=defines,configurations=[],status='NOT_COMPILED',target={'host':'the CPU column (capi_build.sh --target host)','apple':'Apple Metal on local Apple silicon (--target metal)','nvidia':'NVIDIA native sm_80 or sm_89 on an authorized worker','amd':'native AMD gfx942 on an authorized worker'}[vendor],runtime_reach='NOT_VERIFIED'))
+              job['configurations'].append(dict(configuration=c['id'],arm=arm))
+    return dict(schema='mojolearn.six-lane-build-plan/2',jobs=list(jobs.values()),blocked=blocked,unsupported=[],policy='One core C library per vendor, mode and exact define set (tools/ops/capi_build.sh through tools/ops/capi_arms.sh). Compile success is not runtime reach; no import, smoke, quality, timing or identity execution.')
 
 
 def frozen(manifest=None):
@@ -334,8 +343,12 @@ def compile_jobs(args):
     if args.vendor=='amd' and not re.fullmatch(r'gfx[0-9a-f]+',args.accelerator or ''):raise ValueError('AMD requires an explicit supported native gfx architecture; no generic/portable target')
     if args.vendor!='amd' and args.accelerator:raise ValueError('--accelerator is only for the native AMD target')
     if getattr(args,'nvidia_arch',None) and args.vendor!='nvidia':raise ValueError('--nvidia-arch is only for NVIDIA')
-    source=frozen(args.source_manifest);check_benchmark();plan=json.loads(args.plan.read_text());compiler=args.compiler.resolve()
-    if not compiler.is_file():raise ValueError('Compiler missing')
+    source=frozen(args.source_manifest);check_benchmark();plan=json.loads(args.plan.read_text())
+    # capi_build.sh compiles with the tree's pixi mojo (`pixi run mojo`): that is the compiler recorded; a different
+    # --compiler would make the receipt name a compiler the build never ran
+    compiler=(ROOT/'.pixi/envs/default/bin/mojo').resolve()
+    if not compiler.is_file():raise ValueError('Compiler missing: run pixi install (capi_build.sh uses the tree\'s pixi mojo)')
+    if args.compiler and args.compiler.resolve()!=compiler:raise ValueError('--compiler must be the tree\'s pixi mojo (%s): capi_build.sh builds with it'%compiler)
     out=args.output.resolve()
     if out.is_relative_to(ROOT):raise ValueError('Retain binaries/logs outside the source freeze')
     out.mkdir(parents=True,exist_ok=True)
@@ -347,8 +360,8 @@ def compile_jobs(args):
         rc=subprocess.run([str(compiler),'--version'],env=env,stdout=log,stderr=subprocess.STDOUT).returncode
     if rc:raise ValueError('Compiler version probe failed; see compiler-version.log')
     version=(out/'compiler-version.log').read_text().strip()
+    accelerator=None
     if apple:
-        sdk=subprocess.check_output(['xcrun','--sdk','macosx','--show-sdk-version'],text=True).strip()
         hardware={k:subprocess.check_output(['sysctl','-n',k],text=True).strip() for k in ['machdep.cpu.brand_string','hw.ncpu','hw.memsize']}
     else:
         hardware={'platform':platform.platform(),'cpu_affinity':sorted(os.sched_getaffinity(0))}
@@ -363,7 +376,10 @@ def compile_jobs(args):
             hardware['requested_native_accelerator']=accelerator
     target_track=('nvidia-'+args.nvidia_target if args.vendor=='nvidia' else 'amd-'+args.accelerator if args.vendor=='amd' else args.vendor or 'apple-host')
     manifest=dict(target_track=target_track,schema='mojolearn.six-lane-build-campaign/1',source_sha=source,compiler=str(compiler),compiler_sha256=digest(compiler),compiler_version=version,hardware=hardware,build_plan_sha256=digest(args.plan),records=[],qualification='No runtime, identity, quality or performance execution')
-    closures,_=source_graph()
+    # the core library's source closure (packaging/native/stage.py sources: what capi_build.sh stages and compiles)
+    sys.path.insert(0,str(ROOT/'packaging'/'native'))
+    import stage
+    closure=sorted(str(p.relative_to(ROOT)) for p in stage.sources(ROOT,[CORE_ROOT],adapter_tops=set(stage.ADAPTER_TOPS)-{'capi'}))
     reusable=[]
     for root in args.reuse or []:
         for path in root.resolve().glob('**/receipt.json'):
@@ -371,8 +387,12 @@ def compile_jobs(args):
             if old.get('status')=='COMPILED':reusable.append((path,old))
     chosen=[j for j in plan['jobs'] if (j['vendor'] in (('apple','host') if apple else (args.vendor,))) and (not args.vendor or j['vendor']==args.vendor) and (not args.binding or j['binding'] in args.binding) and (not args.key or j['key'] in args.key)]
     if args.limit:chosen=chosen[:args.limit]
+    dep_hash={p:digest(ROOT/p) for p in closure}
+    closure_sha=sha_value(dep_hash)
+    pending={}  # (target, mode) -> [(job, record, directory)]: built together, one capi_arms.sh call per column
     for job in chosen:
         if frozen(args.source_manifest)!=source:raise ValueError('Source changed during freeze')
+        if job.get('binding')!=CORE_ROOT:raise ValueError('Job %s names %s, not the core library: regenerate the plan (refresh / six_lane_grid.py)'%(job['key'],job.get('binding')))
         directory=out/job['key'];directory.mkdir(exist_ok=True)
         receipt=directory/'receipt.json'
         if receipt.exists():
@@ -380,41 +400,62 @@ def compile_jobs(args):
             if old.get('source_sha')==source and old.get('target_track')==target_track and old.get('compiler_sha256')==manifest['compiler_sha256'] and old.get('status')=='COMPILED' and digest(old['artifact'])==old['artifact_sha256']:
                 manifest['records'].append(old);continue
             raise ValueError('Evidence already exists; choose a new campaign directory for repairs')
-        artifact=directory/(Path(job['binding']).stem+'.so');log=directory/'build.log'
-        flags=['--target-cpu','apple-m1' if apple else 'x86-64-v3']
-        family=Path(job['binding']).stem.removeprefix('_mojolearn').lstrip('_')
-        wrapper=ROOT/'bindings'/('build_'+family+'.sh' if family else 'build.sh')
-        # Match inspected shipped Darwin builders. Neural AOT builders deliberately
-        # omit --target-accelerator; expansion bindings explicitly use metal:1.
-        if apple and job['vendor']=='apple' and wrapper.exists() and '--target-accelerator metal:1' in wrapper.read_text():flags+=['--target-accelerator','metal:1']
-        if linux and (job['vendor']=='amd' or (job['vendor']=='nvidia' and args.nvidia_target=='native')):flags+=['--target-accelerator',accelerator]
-        flags+=['-D',{'host':'MOJOLEARN_COLUMN_CPU','apple':'MOJOLEARN_COLUMN_APPLE','nvidia':'MOJOLEARN_COLUMN_NVIDIA','amd':'MOJOLEARN_COLUMN_AMD'}[job['vendor']]]
-        if apple:flags+=['-Xlinker','-platform_version','-Xlinker','macos','-Xlinker','11.0','-Xlinker',sdk]
-        argv=[str(compiler),'build','-j',str(args.jobs),'--emit','shared-lib',*flags,'-I',str(ROOT),'-I',str(ROOT/'bindings')]
-        for define in job['defines']:argv+=['-D',define]
-        argv += [str(ROOT/job['binding']),'-o',str(artifact)]
-        dep_hash={p:digest(ROOT/p) for p in sorted(closures.get(job['binding'],{job['binding']}))}
-        record=dict(job,target_track=target_track,source_sha=source,compiler=version,compiler_sha256=manifest['compiler_sha256'],hardware=hardware,argv=argv,source_closure_sha256=sha_value(dep_hash),source_files=dep_hash,artifact=str(artifact),log=str(log),wrapper=str(wrapper),wrapper_sha256=digest(wrapper) if wrapper.exists() else None)
+        target=accelerator if job['vendor'] in ('nvidia','amd') else CAPI_TARGETS[job['vendor']][0]
+        if target not in CAPI_TARGETS[job['vendor']]:raise ValueError('capi_build.sh builds no %s target %s (it builds %s)'%(job['vendor'],target,', '.join(CAPI_TARGETS[job['vendor']])))
+        if job['vendor']=='nvidia' and args.nvidia_target!='native':raise ValueError('The core library has no default-target NVIDIA build: use --nvidia-target native')
+        mode=job['mode']
+        arms_root=out/'arms'/('%s-%s'%(target,mode))
+        artifact=arms_root/job['key']/('lib%s.%s'%(capi_library_name(target,mode),'dylib' if apple else 'so'))
+        defines=[d for d in job['defines'] if d.split('=')[0]!='MOJOLEARN_NUMERIC_IDENTICAL']
+        argv=['bash','tools/ops/capi_arms.sh','--target',target,'--mode',mode,'--out-root',str(arms_root),job['key']+('='+','.join(defines) if defines else '')]
+        record=dict(job,target_track=target_track,capi_target=target,library=capi_library_name(target,mode),source_sha=source,compiler=version,compiler_sha256=manifest['compiler_sha256'],hardware=hardware,argv=argv,source_closure_sha256=closure_sha,source_files=dep_hash,artifact=str(artifact),log=str(arms_root/job['key']/'build.log'),defines_sha256=defines_sha(job['defines']))
         write(directory/'input.json',record)
         match=next(((path,old) for path,old in reusable if old.get('key')==job['key']
-            and old.get('source_closure_sha256')==record['source_closure_sha256']
+            and old.get('source_closure_sha256')==closure_sha
             and old.get('compiler_sha256')==record['compiler_sha256']
             and old.get('compiler')==version
-            and comparable_compile_argv(old.get('argv',[]),job['binding'])==comparable_compile_argv(argv,job['binding'])
+            and old.get('capi_target')==target
             and Path(old.get('artifact','')).is_file()
             and digest(old['artifact'])==old.get('artifact_sha256')),None)
         if match:
             old_path,old=match
-            reused=dict(old,qualification_source_sha=source,reused_receipt=str(old_path),reuse_basis='Identical conservative source closure, compiler, target flags, mode/defines and artifact hash; original source SHA retained')
+            reused=dict(old,qualification_source_sha=source,reused_receipt=str(old_path),reuse_basis='Identical core-library source closure, compiler, target, mode/defines and artifact hash; original source SHA retained')
             write(receipt,reused);manifest['records'].append(reused);write(out/'campaign.json',manifest)
-            print(json.dumps(dict(key=job['key'],binding=job['binding'],status='REUSED_COMPILED',receipt=str(old_path))),flush=True)
+            print(json.dumps(dict(key=job['key'],library=record['library'],status='REUSED_COMPILED',receipt=str(old_path))),flush=True)
             continue
-        with log.open('x') as stream:proc=subprocess.run(argv,cwd=ROOT,env=env,stdout=stream,stderr=subprocess.STDOUT)
-        if any(digest(ROOT/p)!=h for p,h in dep_hash.items()):raise ValueError('Numerical source changed during compilation; artifact not admitted')
-        record.update(returncode=proc.returncode,status='COMPILED' if proc.returncode==0 and artifact.exists() else 'FAILED',artifact_sha256=digest(artifact) if artifact.exists() else None)
-        write(receipt,record);manifest['records'].append(record);write(out/'campaign.json',manifest)
-        print(json.dumps(dict(key=job['key'],binding=job['binding'],status=record['status'],log=str(log))),flush=True)
-        if record['status']=='FAILED' and not args.keep_going:break
+        pending.setdefault((target,mode),[]).append((job,record,directory))
+    # PARALLEL PLAN: every pending arm of one column and mode in ONE tools/ops/capi_arms.sh call (arms side by side,
+    # one compiler thread each, as the box's memory admits; serial on macOS); columns one after another (one box
+    # builds one column: the target follows the box). --keep-going is moot: every arm of the call is built.
+    env={k:v for k,v in os.environ.items() if not k.startswith('MOJOLEARN_') and k not in THREAD_ENV}
+    for (target,mode),items in pending.items():
+        arms_root=out/'arms'/('%s-%s'%(target,mode))
+        argv=['bash','tools/ops/capi_arms.sh','--target',target,'--mode',mode,'--out-root',str(arms_root)]+[r['argv'][-1] for _,r,_ in items]
+        with (out/('capi_arms-%s-%s.log'%(target,mode))).open('a') as stream:
+            subprocess.run(argv,cwd=ROOT,env=env,stdout=stream,stderr=subprocess.STDOUT)
+        if any(digest(ROOT/p)!=h for p,h in dep_hash.items()):raise ValueError('Numerical source changed during compilation; artifacts not admitted')
+        rows={}
+        tsv=arms_root/'arms.tsv'
+        if tsv.is_file():
+            for line in tsv.read_text().splitlines()[1:]:
+                cells=line.split('\t')
+                if len(cells)>=2:rows[cells[0]]=cells[1]
+        for job,record,directory in items:
+            artifact=Path(record['artifact'])
+            rc=rows.get(job['key'],'none')
+            ok=rc=='0' and artifact.is_file()
+            record.update(returncode=int(rc) if rc.lstrip('-').isdigit() else None,status='COMPILED' if ok else 'FAILED',artifact_sha256=digest(artifact) if ok else None)
+            write(directory/'receipt.json',record);manifest['records'].append(record);write(out/'campaign.json',manifest)
+            print(json.dumps(dict(key=job['key'],library=record['library'],status=record['status'],log=record['log'])),flush=True)
+    # THE PREBUILT STORE (tools/six_lane_grid_install_prebuilt.sh): <output>/<vendor>/lookup.tsv, one row per compiled
+    # identical arm: defines sha, library path relative to <output>, its sha256, library name
+    for vendor in sorted({r['vendor'] for r in manifest['records']}):
+        rows=[r for r in manifest['records'] if r['vendor']==vendor and r['status']=='COMPILED' and r['mode']=='identical']
+        if not rows:continue
+        (out/vendor).mkdir(exist_ok=True)
+        lines=['# source_sha=%s target_track=%s'%(source,target_track)]
+        lines+=['\t'.join([r['defines_sha256'],str(Path(r['artifact']).relative_to(out)),r['artifact_sha256'],r['library']]) for r in rows if 'defines_sha256' in r and Path(r['artifact']).is_relative_to(out)]
+        (out/vendor/'lookup.tsv').write_text('\n'.join(lines)+'\n')
     manifest['selected_jobs']=len(chosen);manifest['completed_jobs']=len(manifest['records']);manifest['planned_jobs']=len(plan['jobs']);manifest['incomplete_jobs']=len(plan['jobs'])-len(manifest['records']);write(out/'campaign.json',manifest)
     return 1 if any(r['status']=='FAILED' for r in manifest['records']) else 0
 
@@ -535,7 +576,7 @@ def main(argv=None):
     ls=s.add_parser('list');ls.add_argument('--lane')
     sh=s.add_parser('show');sh.add_argument('id')
     b=s.add_parser('compile',help='compile shared libraries only, never import or execute')
-    b.add_argument('--plan',type=Path,default=STORE/'build_plan.json');b.add_argument('--compiler',type=Path,required=True);b.add_argument('--output',type=Path,required=True);b.add_argument('--binding',action='append');b.add_argument('--key',action='append');b.add_argument('--limit',type=int);b.add_argument('--keep-going',action='store_true');b.add_argument('--reuse',type=Path,action='append',help='Prior compile evidence roots; exact source-closure/toolchain matches only')
+    b.add_argument('--plan',type=Path,default=STORE/'build_plan.json');b.add_argument('--compiler',type=Path,help='optional: must be the tree\'s pixi mojo, which tools/ops/capi_build.sh builds with');b.add_argument('--output',type=Path,required=True);b.add_argument('--binding',action='append');b.add_argument('--key',action='append');b.add_argument('--limit',type=int);b.add_argument('--keep-going',action='store_true');b.add_argument('--reuse',type=Path,action='append',help='Prior compile evidence roots; exact source-closure/toolchain matches only')
     b.add_argument('--vendor',choices=('apple','host','nvidia','amd'));b.add_argument('--accelerator',help='AMD native gfx target, e.g. gfx942; portable/generic targets forbidden');b.add_argument('--nvidia-target',choices=('native','default'),default='native',help='native pins the observed sm target; default preserves shipped compiler target selection, recorded separately');b.add_argument('--jobs',type=int,default=int(os.environ.get('MOJOLEARN_COMPILE_JOBS') or 1),help='compiler threads per build (mojo build -j); one per unit by default (AGENTS.md "Compiles", 2026-12-06)');b.add_argument('--source-manifest',type=Path,help='Exact committed-source manifest for a verified archive on the authorized NVIDIA worker')
     b.add_argument('--nvidia-arch',help='Explicit supported native sm target for CPU-only cross compilation; requires --nvidia-target native and never claims detected GPU hardware')
     q=s.add_parser('queue',help='write future queue; incomplete cells stay blocked');q.add_argument('--vendor',choices=VENDORS,required=True);q.add_argument('--recipes',type=Path);q.add_argument('--matrix',type=Path,default=STORE/'matrix.json.gz');q.add_argument('--select',action='append');q.add_argument('--output',type=Path,required=True)

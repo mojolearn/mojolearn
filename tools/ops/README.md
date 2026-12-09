@@ -10,16 +10,11 @@ on a GitHub runner (`.github/workflows/published-check.yml`; Andrew 2026-11-27).
 
 ## Incremental development builds
 
-Internal engineering path: `tools/development_build.py` builds independent
-logical binding owners from `bindings/development_groups.json`: 33 configured
-`identical` units (including optional byte-LM) and 46 host units. Each native type
-keeps one owner; classical, model selection, manifold and Sequential
-orchestration have independent runtime entries. Target/platform
-selection can omit an optional unit.
-Release scripts keep `bindings/merged_groups.json` and its compact merged files.
-The development layout's native compilation, public runtime behavior and
-Apple/NVIDIA/AMD identity still require qualification. Controller tests do not
-establish numerical equivalence or a compile-time speedup.
+GONE (old-python-core r3, 2026-12-08): the incremental development builds below
+(`tools/development_build.py`, `bindings/development_groups.json`,
+`bindings/merged_groups.json`, `bindings/merged_build.sh`) built the old Python
+package's bindings and went with them; the text is kept as history (recoverable
+at 59f6732427). The product is one C library built by `tools/ops/capi_build.sh`.
 
 The compact release host group includes all four runtime builders as logical
 modules, so release imports use the same native entries. Classical, model-selection, manifold and

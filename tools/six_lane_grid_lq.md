@@ -135,20 +135,25 @@ file; the repeats are the noise floor.
 **RACE: `expanded:` workloads** (tools/bench_board_algos.py lanes)
 
 ```
-lq add nv RACE <branch> <lane[,lane]> <ds[,ds]> MOJOLEARN_GRID_TAG=<run>.<pack> MOJOLEARN_BUILD_DEFINES=... BUILDS=build_x,...
-lq add nv RACE <branch> <lane@ds,...> PAIRS MOJOLEARN_GRID_TAG=<run>.B<grp>r<k> BUILDS=build_x
+lq add nv RACE <branch> <lane[,lane]> <ds[,ds]> MOJOLEARN_GRID_TAG=<run>.<pack> MOJOLEARN_BUILD_DEFINES=...
+lq add nv RACE <branch> <lane@ds,...> PAIRS MOJOLEARN_GRID_TAG=<run>.B<grp>r<k>
 ```
 
 - box_job.sh runs overlay_race_job2.sh and prints one `ALGOS ... median_ms= quality={json} digest=<16 hex>` line
   per race.
-- A binding the line did not list is built with the same exported defines, and the race is retried.
+- THE ARM IS THE CORE C LIBRARY (2026-12-08). No line carries `BUILDS=` any more: the old binding shards
+  (`bindings/build_<x>.sh`) went with the old package. The arm is the core library of the box's column (sm_89 /
+  gfx942, identical) built with the line's `MOJOLEARN_BUILD_DEFINES` by `tools/ops/capi_arms.sh` (which calls
+  `tools/ops/capi_build.sh --define ... --out-dir`) and loaded by the shipped adapter through the arm's
+  `MOJOLEARN_LIB_DIR` / `MOJOLEARN_LIB_NAME`. On a RACE line box_job.sh must do that build itself (box-side change,
+  owed: see the lane's WIRING note); CMD lines build it in tools/six_lane_grid_bb.py.
 
 **CMD: every other family**, through tools/bench_board.py
 
 ```
 lq add nv CMD <branch> <run>.<pack>.bb MOJOLEARN_GRID_TAG=<run>.<pack>.bb MOJOLEARN_BUILD_DEFINES=... \
    $PWD/.pixi/envs/default/bin/python tools/six_lane_grid_bb.py --tag <run>.<pack>.bb --vendor nvidia \
-   --race classical:kmeans:taxi --race trees:rf:istella ... BUILDS=build,build_<x>,...
+   --race classical:kmeans:taxi --race trees:rf:istella ...
 ```
 
 - The B lines use the tag `<run>.C<grp>r<k>`.
@@ -161,14 +166,16 @@ lq add nv CMD <branch> <run>.<pack>.bb MOJOLEARN_GRID_TAG=<run>.<pack>.bb MOJOLE
     `gbdt-categorical:taxicat` -> taxi.
 
   Each (family, lane, dataset) must be a race that `bench_board.plan_races` plans in IDENTICAL on the vendor.
-- `BUILDS=`: the base `build` (core `_mojolearn`), plus the pack's bindings, plus the members' workload bindings
-  from the plan. The CMD path has no retry-on-missing-binding loop, so this list must be complete.
-- box_job.sh (CMD) builds those bindings in a detached worktree of the branch, with every `MOJOLEARN_*` token
-  exported. That export is the box delegate's change of 2026-10-07; the tokens also sit before the interpreter
-  as an environment prefix. It then runs the command in the worktree.
+- box_job.sh (CMD) makes a detached worktree of the branch, with every `MOJOLEARN_*` token exported (the box
+  delegate's change of 2026-10-07; the tokens also sit before the interpreter as an environment prefix), and runs the
+  command in the worktree.
 - tools/six_lane_grid_bb.py:
-  1. Puts the tree's `python/` on the pixi interpreter with a `.pth` file. bench_board drops `PYTHONPATH`, and
-     the `.pth` is how the built bindings get installed here. It also installs scikit-learn if it is missing.
+  0. Gets the arm: the prebuilt one in `<tree>/build/grid-arm` (installed from a `PREBUILT=` store), else
+     `tools/ops/capi_arms.sh --target sm_89|gfx942 --mode identical --out-root <job dir>/arm A=<defines>` (B: no
+     defines); exports its `arm.env` to every bench_board child and prints `GRIDBB-ARM ...`. A failed build ends
+     the line with `GRIDBB-DONE ... arm=BUILD-FAILED`.
+  1. Puts the tree's shipped adapter (`python_capi`) on the pixi interpreter with a `.pth` file (bench_board drops
+     `PYTHONPATH`). It also installs scikit-learn if it is missing.
   2. Runs `bench_board.py --modes identical --rows full --rounds 1 --no-infer --skip-install --python-env
      <that python> --cache /root/board-0833/cache --no-smoke-gate`. Our arm only, since the opponent store at
      `<job dir>/opponent-store.jsonl` is empty. Output goes to `--out /root/lq/out/<id>/bb` (the job dir outlives
@@ -191,52 +198,30 @@ lq add nv CMD <branch> <run>.<pack>.bb MOJOLEARN_GRID_TAG=<run>.<pack>.bb MOJOLE
 - The taxi/Istella npz under bench_board's `--data-root` default (`$GBM_BENCH_DATA` or `~/datasets/gbm-bench`).
 - pip in the pixi env. The script bootstraps it with ensurepip, as overlay_race_job2.sh does.
 
-## Prebuilt bindings (build once on a CPU box, race on the GPU boxes)
+## Prebuilt arms (build once on a CPU box, race on the GPU boxes)
 
-Each lq line makes the GPU box build `build` + its `BUILDS=` scripts (about 4 min per line; the builds, not the
-races, dominate GPU time). `tools/six_lane_grid_prebuild.py` builds every needed (binding, define set) once on a
-CPU-only Linux x86_64 box and ships the `.so` files to the boxes; `render --prebuilt /root/grid-prebuilt` adds
-`PREBUILT=/root/grid-prebuilt` to every line, and box_job.sh (tools/ops/box_job_prebuilt.patch) installs from the
-store instead of building, falling back to the build when the store cannot serve the line.
+(The per-binding prebuild of `tools/six_lane_grid_prebuild.py` went with the old binding shards, 2026-12-08.) An
+arm is one core C library per (vendor, define set). `tools/six_lane_ab.py compile` builds the grid's arms on a
+CPU-only Linux x86_64 box (cross compiles: the target is explicit), all arms of one column in ONE
+`tools/ops/capi_arms.sh` call: arms side by side, one compiler thread each, as many as the box's memory admits
+(`tools/ops/box_mem_sched.sh`; estimate the box's measured peak of the column, else 100 GiB: a full library peaked at
+93 GiB), and writes the store `<output>/<vendor>/lookup.tsv`.
 
 ```
-# 1. plan (Mac or build box; metadata only): the deduplicated artifacts for the rendered lines
-python3 tools/six_lane_grid_prebuild.py plan --plan-dir ~/mojolearn-evidence/grid-lq/plan --vendor nvidia --out <store>
-python3 tools/six_lane_grid_prebuild.py plan --lines ~/mojolearn-evidence/grid-lq/nv.txt --vendor nvidia --out <store>  # the exact queued lines
-# 2. build (CPU-only Linux box, in the frozen tree, `pixi install` done): parallel cross compiles, resumable
-python3 tools/six_lane_grid_prebuild.py build --vendor nvidia --out <store> --jobs 16           # sm_89
-python3 tools/six_lane_grid_prebuild.py build --vendor amd    --out <store> --jobs 16           # gfx942
-# 3. pack + ship: one tar per vendor; the credential stays on the Mac (presigned PUT), or push from the Mac with aws
-python3 tools/six_lane_grid_prebuild.py pack --out <store>                                       # <store>/grid-prebuilt-<vendor>-<sha12>.tar.gz + .json
-python3 tools/six_lane_grid_prebuild.py presign-put --key grid-prebuilt/<source_sha>/nvidia-<tarsha12>.tar.gz    # Mac
-python3 tools/six_lane_grid_prebuild.py push --sidecar <store>/grid-prebuilt-nvidia-<sha12>.tar.gz.json --put-url '<URL>'  # box
-# 4. the GPU box fetches, verifies and unpacks to /root/grid-prebuilt/<vendor>/ (script printed on the Mac, run via lq CMD or by the orchestrator)
-python3 tools/six_lane_grid_prebuild.py box-script nvidia <store>/grid-prebuilt-nvidia-<sha12>.tar.gz.json > nv-fetch.sh
-# 5. render with the token
+python3 tools/six_lane_ab.py compile --plan experiments/six_lane_integration/grid/grid-build-plan.json \
+  --vendor nvidia --nvidia-target native --nvidia-arch sm_89 --output /root/grid-prebuilt
+python3 tools/six_lane_ab.py compile --plan ... --vendor amd --accelerator gfx942 --output /root/grid-prebuilt
 python3 tools/six_lane_grid_lq.py render ... --prebuilt /root/grid-prebuilt --out ~/mojolearn-evidence/grid-lq/nv.txt
 ```
 
-- Dedup: a define changes a binding's bits only when its NAME is referenced by a file in that binding's Mojo import
-  closure (the hook's import graph, tools/hooks/no_host_routes.py Tree, the same one the box uses to pick rebuilds;
-  `core/six_lane_experiment_guards.mojo` names every define and is excluded). Each (binding, defines that reach it) is
-  compiled once and serves every full define set that narrows to it. At f5ea97003: 1388 lines x bindings = 3276 box
-  builds per vendor -> 2186 distinct (binding, full set) -> 1488 artifacts per vendor (24 bindings, 179 defines).
-- Fidelity: `build` runs the real `bindings/build_<x>.sh` with the box's environment (`MOJOLEARN_NUMERIC_MODE=identical`,
-  `MOJOLEARN_TARGET_COLUMN=<vendor>`, `MOJOLEARN_GPU_ARCHS=sm_89|gfx942`, `MOJOLEARN_BUILD_DEFINES=<effective set>`,
-  `MOJOLEARN_COMPILE_JOBS=1`) under a `pixi` shim that records the `mojo build` argv instead of compiling, then runs that
-  argv with the real compiler and `-o` at the artifact. Host bindings are not prebuilt (races never load them; ID lines
-  never carry `PREBUILT=`).
-- Store layout: `<store>/<vendor>/<binding>/<key>/_mojolearn_<x>.so` + `receipt.json` (defines, serves, argv, script
-  sha, closure sha, compiler version, source sha, host), `<vendor>/manifest.json`, `<vendor>/lookup.tsv`
-  (`binding  sha256(sorted full define set)  artifact  artifact_sha256  dest`). `plan.json` carries the counts and
-  `estimate_minutes_at_jobs` (60 s per compile).
-- Install (`tools/six_lane_grid_install_prebuilt.sh <tree> <vendor> <defines-csv|-> <bindings-csv> [store]`): exit 0
-  when every listed binding was copied to its `dest` and sha-verified; exit 2 when the store is missing, was built from
-  another commit than the tree's HEAD, a host binding is listed, the (binding, define set) is absent or a file is
-  corrupt: box_job.sh then builds everything as before. rc.txt shows `<build> rc=prebuilt` or `prebuilt rc=miss ...`.
-- A Mac can run `plan` and a `build` smoke (the dry run emulates Linux, so the recorded argv is the box's), but its
-  artifacts are Mach-O: `box_usable=false`, excluded from lookup.tsv and pack. Real artifacts come from Linux x86_64.
-- Tests: `cd tools && python3 test_six_lane_grid_prebuild.py` (synthetic tree, fake compiler, fake .so files).
+- Store layout: `<store>/arms/<target>-identical/<key>/libmojolearn_core_<target>_identical.so` (+ build.log,
+  arm.env, arms.tsv), `<store>/<key>/receipt.json` (defines, source closure sha, compiler, source sha, host),
+  `<store>/<vendor>/lookup.tsv` (first line `# source_sha=...`; rows `defines_sha  library path  sha256  name`, the
+  define-set key `six_lane_ab.defines_sha`: NAME alone = NAME=1, the mode define dropped, sorted unique).
+- Install (`tools/six_lane_grid_install_prebuilt.sh <tree> <vendor> <defines-csv|-> <builds-csv|-> [store]`): exit 0
+  when the arm was copied to `<tree>/build/grid-arm` with its `arm.env` and sha-verified; exit 2 when the store is
+  missing, was built from another commit than the tree's HEAD, the define set is absent or the file is corrupt:
+  tools/six_lane_grid_bb.py then builds the arm itself.
 
 ## Collect outputs (`--out`)
 

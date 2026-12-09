@@ -154,6 +154,7 @@ from training.byte_lm_glue_abi import (
     BG_ATTENTION_ARM, BG_MEMORY_PROFILE, BG_STEP_GLUE_ARM, byte_lm_glue_read_text, byte_lm_glue_read_int,
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE
+from training.byte_lm_format import byte_lm_model_format_is  # lane split-build round 2: moved there, unchanged
 
 comptime _CPU_COLUMN = is_defined["MOJOLEARN_COLUMN_CPU"]()
 
@@ -2122,26 +2123,7 @@ def byte_lm_trainer_export_checkpoint_binary(state: Int, path: String) raises ->
     return byte_binary_checkpoint_write(path, c[].core.data, c[].shape, a[0], a[1], a[2], a[3])
 
 
-def byte_lm_model_format_is(bytes: Int, length: Int) -> Bool:
-    """Whether model file bytes are a byte-LM JSON checkpoint (`mojolearn_model_format` / `_load` dispatch): the
-    canonical envelope starts `{"payload":` and names its schema at its end."""
-    var prefix = String("{\"payload\":")
-    var view = prefix.as_bytes()
-    if length < len(view) + 10:
-        return False
-    var src = _U8P(unsafe_from_address=bytes)
-    for i in range(len(view)):  # small-loop(the envelope's first bytes)
-        if src[i] != view[i]:
-            return False
-    var tail = String(BYTE_JSON_SCHEMA).as_bytes()
-    var end = length - 1 if Int(src[length - 1]) == 10 else length
-    var start = end - 2 - len(tail)
-    if start < 0:
-        return False
-    for i in range(len(tail)):  # small-loop(the schema's bytes)
-        if src[start + i] != tail[i]:
-            return False
-    return True
+# `byte_lm_model_format_is`: moved unchanged to training/byte_lm_format.mojo (lane split-build round 2; imported above)
 
 
 def byte_lm_trainer_load_state(state: Int, metadata: String, p: MemberMatrix, m: MemberMatrix, v: MemberMatrix,

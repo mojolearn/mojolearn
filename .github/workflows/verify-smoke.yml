@@ -117,6 +117,8 @@ jobs:
       # mojolearn==<version>` exactly as a downstream user installs it. Crashes (signals) are rerun under gdb with
       # the faulting instruction. Reports only (continue-on-error). A token starting `scorer-probe` runs the probe
       # alone and skips the smoke, so one probe per Python version costs minutes, not the full smoke.
+      # (lane old-python-core r3, 2026-12-08: the probe lists and drives the shipped adapter over the C library, the
+      # wheel's `mojolearn` package (python_capi/mojolearn_capi), by its public names; never the old package.)
       - name: Default-scorer probe (every public score, one process per class)
         continue-on-error: true
         env:

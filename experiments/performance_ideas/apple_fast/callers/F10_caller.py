@@ -2,19 +2,63 @@
 # F10: qualification pending. Build every independent variant; device quality,
 # complete-call speed, peak scratch and opponent admission remain separate gates.
 # New experiment mechanisms remain opt-in; existing promoted defaults are retained.
-"""Individual Mamba fusion arms at actual full forward callers and references."""
+"""Individual Mamba fusion arms at actual full forward callers and references.
+
+Through the shipped adapter (2026-12-08, lane old-python-core r3 E). The corpus weight readers came from the old
+package's test bindings/mojolearn/tests/test_mamba_surface.py (deleted with the package); they are copied below
+unchanged (file reading only, the shapes of each committed case).
+"""
 import json
+import os
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'apple_fast'))
 from support import ROOT,capture_main,binding_check,consumed
 
+
+def _f32(path, shape):
+    import numpy as np
+    return np.fromfile(path, dtype="<f4").reshape(shape)
+
+
+def _m1_weights(case_dir, dm):
+    di, r = 2 * dm, (dm + 15) // 16
+    f = lambda name, shape: _f32(os.path.join(case_dir, name + ".f32"), shape)
+    return {"norm.weight": f("norm.weight", (dm,)), "in_proj.weight": f("in_proj.weight", (2 * di, dm)),
+            "conv1d.weight": f("conv1d.weight", (di, 1, 4)), "conv1d.bias": f("conv1d.bias", (di,)),
+            "x_proj.weight": f("x_proj.weight", (r + 32, di)), "dt_proj.weight": f("dt_proj.weight", (di, r)),
+            "dt_proj.bias": f("dt_proj.bias", (di,)), "A_log": f("A_log", (di, 16)), "D": f("D", (di,)),
+            "out_proj.weight": f("out_proj.weight", (dm, di))}
+
+
+def _m2_weights(case_dir, dm):
+    di = 2 * dm
+    h, cd, dip = di // 64, di + 256, 2 * di + 256 + di // 64
+    f = lambda name, shape: _f32(os.path.join(case_dir, name + ".f32"), shape)
+    return {"block_norm.weight": f("block_norm.weight", (dm,)), "in_proj.weight": f("in_proj.weight", (dip, dm)),
+            "conv1d.weight": f("conv1d.weight", (cd, 1, 4)), "conv1d.bias": f("conv1d.bias", (cd,)),
+            "dt_bias": f("dt_bias", (h,)), "A_log": f("A_log", (h,)), "D": f("D", (h,)),
+            "norm.weight": f("norm.weight", (di,)), "out_proj.weight": f("out_proj.weight", (dm, di))}
+
+
+def _m3_weights_corpus(case_dir, dm):
+    di = 2 * dm
+    h = di // 64
+    dip = 2 * di + 256 + 3 * h + 32
+    f = lambda name, shape: _f32(os.path.join(case_dir, name + ".f32"), shape)
+    return {"block_norm.weight": f("block_norm.weight", (dm,)), "in_proj.weight": f("in_proj.weight", (dip, dm)),
+            "dt_bias": f("dt_bias", (h,)), "B_norm.weight": f("B_norm.weight", (128,)),
+            "C_norm.weight": f("C_norm.weight", (128,)), "B_bias": f("B_bias", (h, 128)),
+            "C_bias": f("C_bias", (h, 128)), "D": f("D", (h,)), "out_proj.weight": f("out_proj.weight", (dm, di))}
+
+
+fixture = SimpleNamespace(f32=_f32, m1_weights=_m1_weights, m2_weights=_m2_weights,
+                          m3_weights_corpus=_m3_weights_corpus)
+
 def exercise(args):
     import numpy as np
-    from mojolearn import Mamba1Block,Mamba2Block,Mamba3Block
-    from mojolearn import _mojolearn_mamba as binding
-    sys.path.insert(0,str(ROOT/'bindings/mojolearn/tests'))
-    import test_mamba_surface as fixture
+    from mojolearn_capi import Mamba1Block,Mamba2Block,Mamba3Block
     cases={}
     families=[('mamba2',Mamba2Block,fixture.m2_weights,'residual.out')]
     if args.variant in ('mamba1-input','chunk-scan'):
@@ -55,10 +99,10 @@ def exercise(args):
 
             count+=1
         assert count>=2,'missing meaningful independent Mamba corpus coverage'
-    return dict(binding=binding_check(binding,'mamba'),cases=cases)
+    return dict(binding=binding_check(),cases=cases)
 def training(cls,weights,opts,x):
     import numpy as np
-    from mojolearn import SGD
+    from mojolearn_capi import SGD
     parameters={name:np.asarray(value).copy() for name,value in weights.items()}
     model=cls(parameters,**opts)
     optimizer=SGD(list(parameters.values()),lr=.001,resident=False)

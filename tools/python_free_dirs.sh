@@ -2,38 +2,19 @@
 # SPDX-License-Identifier: Apache-2.0
 # Python-free kernel directories and RUN modules. Exit non-zero, listing the
 # files, when
-#   - a Mojo file outside bindings/, experiments/, bench/ and tests/ imports
-#     Python, or
+#   - a Mojo file outside experiments/, bench/ and tests/ imports Python, or
 #   - a file listed in tools/python_free_doors.txt (paths or globs; RUN modules
-#     and entry tables, wherever they live, bindings/ included), or any file
-#     matching `*_run.mojo`, imports Python, or
-#   - a Mojo file under bindings/ (the Python adapter's one tree; providers/python/
-#     folded into it, lane SPLIT 2026-12-05) imports Python and is
-#     not a boundary file: `bindings/_mojolearn*.mojo` and `bindings/entry/*.mojo`
-#     (PUBLISH), `bindings/py_*.mojo` (shared CPython primitives), `*_unpack.mojo`
-#     (UNPACK), `*_pack.mojo` (PACK), `*_door.mojo` (one public operation's
-#     unpack, typed RUN call and pack), or an `allow:` line of
-#     tools/python_free_doors.txt (dated, owner named; it only shrinks).
-#     Everything else there is checked like a kernel directory, or
-#   - a Mojo file that is not a boundary file (outside experiments/, bench/
-#     and tests/) imports a boundary module (`bindings.<x>` or
-#     `providers.python.<x>` whose file matches a boundary pattern or an
-#     `allow:` line): RUN reaches the boundary only through typed values and
-#     entry tables, never by import, so no typed file can name a
-#     Python-holding struct (every one lives in a boundary file), or
-#   - a Mojo file outside bindings/, experiments/, bench/ and tests/ imports
-#     ANY module of bindings/ (lane SPLIT 2026-12-05: after the move bindings/
-#     is the adapter, and the core, checks/ included, never imports the
-#     adapter; no case is admitted: the native check that published two
-#     embedding images' rows moved to tests/native/).
+#     and entry tables), or any file matching `*_run.mojo`, imports Python, or
+#   - a Mojo file outside experiments/, bench/ and tests/ imports a module of
+#     bindings/ or providers.python (the old Python package and its doors,
+#     deleted by lane old-python-core 2026-12-08: the core is Mojo only and is
+#     reached through the C interface; no Mojo file has a Python boundary).
 # "Imports Python" is `from python ...`, `from std.python ...`, `import
 # python`, a `providers.python` module, or naming the `PythonObject` type.
 # A kernel directory whose files import no Python cannot run Python. This is an
 # import grep, not a source-count gate: one match is a failure, and there is no
 # baseline (AGENTS.md "The Python source guards are retired" forbids count
-# gates). It takes milliseconds; bindings/merged_build.sh and
-# tools/development_build.py run it before any compile, and the pre-push hook
-# runs it over the pushed tree.
+# gates). It takes milliseconds; the pre-push hook runs it over the pushed tree.
 #
 # Usage: tools/python_free_dirs.sh [<commit>]
 #   no argument: the working tree of the checkout this script lives in (tracked
@@ -46,7 +27,7 @@ set -u -o pipefail
 rev=${1:-}
 pattern='^[[:space:]]*(from|import)[[:space:]]+((std\.)?python|providers\.python)([.[:space:]]|$)|PythonObject'
 doors_file=tools/python_free_doors.txt
-kernel_excludes=(bindings experiments bench tests)
+kernel_excludes=(experiments bench tests)
 
 if [ -z "$rev" ]; then
     cd "$(dirname "$0")/.." || exit 2
@@ -68,23 +49,15 @@ else
     doors_text=$(cat "$doors_file")
 fi
 doors=('*_run.mojo')
-# The boundary files that may import Python inside bindings/.
-boundary_allow=('bindings/_mojolearn*.mojo' 'bindings/entry/*.mojo' 'bindings/py_*.mojo'
-                '*_unpack.mojo' '*_pack.mojo' '*_door.mojo')
-allowed=()
 while IFS= read -r line; do
     line=${line%%#*}
     line=$(printf '%s' "$line" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
-    case "$line" in
-        allow:*) line=${line#allow:}; line=${line#"${line%%[![:space:]]*}"}
-                 [ -n "$line" ] && allowed+=("$line") ;;
-        *) [ -n "$line" ] && doors+=("$line") ;;
-    esac
+    [ -n "$line" ] && doors+=("$line")
 done <<< "$doors_text"
 
-# A literal door or allow entry (no glob) that does not exist is a stale list entry.
+# A literal door entry (no glob) that does not exist is a stale list entry.
 missing=()
-for door in "${doors[@]}" ${allowed[@]+"${allowed[@]}"}; do
+for door in "${doors[@]}"; do
     case "$door" in *[*?[]*) continue ;; esac
     if [ -n "$rev" ]; then
         git cat-file -e "$rev:$door" 2>/dev/null || missing+=("$door")
@@ -144,33 +117,6 @@ else
     for door in "${doors[@]}"; do door_spec+=(":(glob)$door"); done
 fi
 
-# is_boundary <path>: the path matches a boundary pattern or an allow: line
-# (a pattern with a slash matches the whole path, a bare one the file name).
-is_boundary() {
-    local a
-    for a in "${boundary_allow[@]}" ${allowed[@]+"${allowed[@]}"}; do
-        case "$a" in
-            */*) case "$1" in $a) return 0 ;; esac ;;
-            *) case "${1##*/}" in $a) return 0 ;; esac ;;
-        esac
-    done
-    return 1
-}
-
-# boundary_hits: the Python-importing Mojo files under bindings/ that match no
-# boundary pattern and no allow: line.
-boundary_hits() {
-    local f
-    while IFS= read -r f; do
-        [ -n "$f" ] || continue
-        is_boundary "$f" || printf '%s\n' "$f"
-    done < <(if [ $in_git = 1 ]; then
-                 grep_paths ':(glob)bindings/**/*.mojo'
-             else
-                 grep_paths ':(glob)bindings/*.mojo'
-             fi)
-}
-
 # import_lines: "<file>:<line>" for every `from|import bindings.<x>` or
 # `providers.python.<x>` line of the Mojo files outside experiments/, bench/
 # and tests/ (one grep over the tree, as grep_paths reads it).
@@ -198,41 +144,26 @@ import_lines() {
     return 0
 }
 
-# import_hits: "<file> imports <module>" for each non-boundary Mojo file that
-# imports a boundary module (the fourth check), and for each Mojo file outside
-# bindings/ that imports any module of bindings/ or providers.python (the
-# fifth; see the header).
+# import_hits: "<file> imports <module>" for each Mojo file (outside
+# experiments/, bench/ and tests/) that imports a module of bindings/ or
+# providers.python (the third check; see the header).
 import_hits() {
-    local line f mod src
+    local line f mod
     while IFS= read -r line; do
         [ -n "$line" ] || continue
         f=${line%%:*}
-        case "$f" in
-            bindings/*) ;;
-            *) mod=${line#*:}
-               mod=${mod#"${mod%%[![:space:]]*}"}
-               case "$mod" in from*) mod=${mod#from} ;; import*) mod=${mod#import} ;; esac
-               mod=${mod#"${mod%%[![:space:]]*}"}
-               mod=${mod%%[!A-Za-z0-9_.]*}
-               printf '%s imports %s (the core never imports the adapter)\n' "$f" "$mod"
-               continue ;;
-        esac
-        is_boundary "$f" && continue
         # The module name, by parameter expansion (no process per line).
         mod=${line#*:}
         mod=${mod#"${mod%%[![:space:]]*}"}
         case "$mod" in from*) mod=${mod#from} ;; import*) mod=${mod#import} ;; esac
         mod=${mod#"${mod%%[![:space:]]*}"}
         mod=${mod%%[!A-Za-z0-9_.]*}
-        src=${mod//.//}.mojo
-        is_boundary "$src" || continue
-        printf '%s imports %s\n' "$f" "$mod"
+        printf '%s imports %s (the core never imports the old package)\n' "$f" "$mod"
     done < <(import_lines)
 }
 
 kernel_hits=$(grep_paths "${kernel_spec[@]}")
 door_hits=$(grep_paths "${door_spec[@]}")
-bnd_hits=$(boundary_hits)
 imp_hits=$(import_hits)
 if [ $grep_status -ne 0 ]; then
     echo "python_free_dirs: git grep failed (status $grep_status)" >&2
@@ -240,28 +171,20 @@ if [ $grep_status -ne 0 ]; then
 fi
 bad=0
 if [ -n "$kernel_hits" ]; then
-    echo "python_free_dirs: these Mojo files outside bindings/, experiments/, bench/ and tests/ import Python;" >&2
-    echo "move their UNPACK/PACK into bindings/ (or the boundary test into tests/):" >&2
+    echo "python_free_dirs: these Mojo files outside experiments/, bench/ and tests/ import Python;" >&2
+    echo "the core is Mojo only (Python is an adapter over the C interface, python_capi/):" >&2
     printf '  %s\n' $kernel_hits >&2
     bad=1
 fi
 if [ -n "$door_hits" ]; then
     echo "python_free_dirs: these RUN modules or entry tables ($doors_file, or *_run.mojo) import Python;" >&2
-    echo "RUN uses typed Mojo values; keep Python in the UNPACK/PACK binding:" >&2
+    echo "RUN uses typed Mojo values:" >&2
     printf '  %s\n' $door_hits >&2
     bad=1
 fi
-if [ -n "$bnd_hits" ]; then
-    echo "python_free_dirs: these Mojo files under bindings/ import Python but are not" >&2
-    echo "boundary files (_mojolearn*, entry/*, py_*, *_unpack, *_pack, *_door, or an allow: line in $doors_file);" >&2
-    echo "move their RUN work to a Python-free module and rename the rest:" >&2
-    printf '  %s\n' $bnd_hits >&2
-    bad=1
-fi
 if [ -n "$imp_hits" ]; then
-    echo "python_free_dirs: these Mojo files import a boundary module (*_door, *_unpack, *_pack, py_*, _mojolearn*," >&2
-    echo "entry/* or an allow: line), or sit outside bindings/ and import any bindings/ module; RUN takes typed values" >&2
-    echo "and entry tables, never an adapter import:" >&2
+    echo "python_free_dirs: these Mojo files import a module of bindings/ or providers.python (the deleted old" >&2
+    echo "package); the core takes typed values and entry tables, never an adapter import:" >&2
     printf '%s\n' "$imp_hits" | sed 's/^/  /' >&2
     bad=1
 fi
@@ -271,4 +194,4 @@ if [ ${#missing[@]} -gt 0 ]; then
     bad=1
 fi
 [ $bad = 0 ] || exit 1
-echo "python_free_dirs: no kernel-directory Mojo file, listed door, *_run.mojo or non-boundary binding imports Python, and no non-boundary Mojo file imports a boundary module"
+echo "python_free_dirs: no kernel-directory Mojo file, listed door or *_run.mojo imports Python, and no Mojo file imports the old package"

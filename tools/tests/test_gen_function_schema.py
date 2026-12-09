@@ -432,21 +432,17 @@ def test_lanes_cases_header(repo):
     assert "#define MOJOLEARN_FUNCTION_CASE_COUNT 0" in fn.cases_c_text(gen, [], 7)
 
 
-def test_signature_check(repo):
-    py = repo / "bindings" / "mojolearn"
-    py.mkdir(parents=True)
-    (py / "m.py").write_text("def beta(y_true, y_pred, *, p=2.0):\n    pass\n\n\n"
-                             "def gamma(y_true, y_pred=None, *, p=3.0):\n    pass\n")
+def test_cli_check():
+    # lane old-python-core r3 G: a "python" naming the old package's file is provenance text (no def is read); a
+    # command line is checked against the shipped adapter's commands (the template's CLI_COMMANDS / CLI_SELECTORS)
     f = good()
     f["python"] = "bindings/mojolearn/m.py"
-    assert fn.signature_problems(gen, [f]) == []
-    g = dict(f, python="bindings/mojolearn/m.py gamma")
-    found = fn.signature_problems(gen, [g])
-    assert any("(y_pred): optional False, Python default None" in x for x in found)
-    assert any("(p): Python default 3.0, schema 2.0" in x for x in found)
-    assert fn.signature_problems(gen, [dict(f, python="bindings/mojolearn/m.py delta")]) == [
-        "metrics.beta: no module-level def delta in bindings/mojolearn/m.py"]
-    assert fn.unchecked([good(), f]) == ["metrics.beta"]
+    assert fn.cli_problems([f]) == []
+    assert fn.cli_problems([dict(f, python="python -m mojolearn verify")]) == []
+    found = fn.cli_problems([dict(f, python="python -m mojolearn no-such-command")])
+    assert any("no command 'no-such-command'" in x for x in found), found
+    found = fn.cli_problems([dict(f, python="python -m mojolearn verify --no-such-flag")])
+    assert any("no flag '--no-such-flag'" in x for x in found), found
 
 
 def test_function_params_take_the_pass3_readings(repo):
@@ -859,13 +855,6 @@ def test_w2_dst_of_part_of_none_positional_and_notices(repo):
     assert ok and found == [], found
     layout = fn.layout_lines(gen, 0, w, ABI, gen.Texts())
     assert "    o3.notice_bits.append(0)" in layout and "    o3.notice_categories.append(3)" in layout
-    py = repo / "bindings" / "mojolearn"
-    py.mkdir(parents=True)
-    (py / "m.py").write_text("def gamma(x, out_buf, *, n=-1, norm=0, program=None, weights=None):\n    pass\n")
-    w["python"] = "bindings/mojolearn/m.py"
-    assert fn.signature_problems(gen, [w]) == []
-    no_mark = dict(w, arrays=[w["arrays"][0], dict(w["arrays"][1], none_positional=None), w["arrays"][2]])
-    assert any("(out_buf): optional True" in x for x in fn.signature_problems(gen, [no_mark]))
     notice = dict(w, outputs=w["outputs"][:3] + [dict(w["outputs"][3], dtype="F64")])
     assert any("notices is a nonempty list, on an I64" in x for x in checked(notice)[1])
 
@@ -889,15 +878,6 @@ def test_w2_default_python_dict_lending_and_cv_roles(repo):
     ok, found = checked(w)
     assert ok and found == [], found
     assert fn.manifest_function(gen, w)["arrays"][1]["default_python"] == "0.0"
-    py = repo / "bindings" / "mojolearn"
-    py.mkdir(parents=True)
-    (py / "m.py").write_text("def gamma(x, out_buf=0.0, *, n=-1, norm=0, program=None, weights=None, options=None, "
-                             "method='auto'):\n    pass\n")
-    w["python"] = "bindings/mojolearn/m.py"
-    assert fn.signature_problems(gen, [w]) == []
-    (py / "m.py").write_text("def gamma(x, out_buf=1.0, *, n=-1, norm=0, program=None, weights=None, options=None, "
-                             "method='auto'):\n    pass\n")
-    assert any("schema default_python '0.0'" in x for x in fn.signature_problems(gen, [w]))
     (repo / "core" / "p_entry.mojo").write_text("def p_fn_v1[DEVICE: Bool](operation: Int) -> Int:\n    return 0\n")
     del gen._PROBLEMS[:]
     assert gen.function_ref("core/p_entry.mojo p_fn_v1", "w", "host") is not None and gen._PROBLEMS == []
@@ -945,7 +925,7 @@ def test_repository_function_schemas_load():
     # the repository's own core/schema/functions/*.json (none before the F lanes merge) and the lanes' cases
     estimators, functions, constants, digest = gen.load_all()
     assert isinstance(functions, list) and len(constants) == 49 and isinstance(digest, int)
-    assert fn.signature_problems(gen, functions) == []
+    assert fn.cli_problems(functions) == []
     fn.outputs_of(gen, functions, gen.abi_numbers(), digest)
 
 

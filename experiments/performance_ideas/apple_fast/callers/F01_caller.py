@@ -7,6 +7,11 @@
 Measurement revision 2026-10-06 enables the previously compiled complete scoped
 adapter set: PCA covariance uses split-K, transform/inverse may use NT layouts.
 The initial recipe omitted those adapters and failed its positive reach gate.
+
+Through the shipped adapter (2026-12-08, lane old-python-core r3 E). Dropped: the `reach` column and its
+candidate gate, read from the old estimators door's `scoped_gemm_count`; that counter left with the scoped GEMM
+adapter family it counted (MOJOLEARN_SCOPED_GEMM_*, deleted 2026-11-09, docs/TOMBSTONES.md) and the core keeps
+no such count.
 """
 import sys
 from pathlib import Path
@@ -16,9 +21,8 @@ from support import capture_main, binding_check, consumed
 
 def exercise(args):
     import numpy as np
-    from mojolearn import PCA
-    from mojolearn import _mojolearn_estimators as binding
-    identity = binding_check(binding, 'estimators')
+    from mojolearn_capi import PCA
+    identity = binding_check()
     cases = {}
     # Generic aspect-ratio spread covers tails and neighboring widths, not board rows.
     for rows, columns, rank in ((997, 37, 7), (1009, 41, 9), (4093, 129, 17), (4127, 137, 19)):
@@ -26,7 +30,6 @@ def exercise(args):
         x = rng.normal(size=(rows, columns)).astype('float32')
         q = rng.normal(size=(113, columns)).astype('float32')
         model = PCA(n_components=rank, numeric_mode='fast')
-        before = [int(binding.scoped_gemm_count(route, arm)) for route in range(3) for arm in range(3)]
         import time
         start=time.perf_counter_ns();model.fit(x)
         singular=np.asarray(model.singular_values_,float);singular.tobytes();np.asarray(model.components_).tobytes()
@@ -39,15 +42,11 @@ def exercise(args):
         transformed, cold = consumed(lambda: model.transform(q))
         projected, repeated = consumed(lambda: model.transform(q))
         restored, inverse = consumed(lambda: model.inverse_transform(projected))
-        after = [int(binding.scoped_gemm_count(route, arm)) for route in range(3) for arm in range(3)]
-        reached = [b - a for a, b in zip(before, after)]
-        if args.arm == 'B' and not any(reached[i] for i in (1, 2, 4, 5, 7, 8)):
-            raise AssertionError('candidate did not reach an actual fitted caller')
         ref = np.asarray(q, np.float64)
         error = float(np.linalg.norm(np.asarray(restored, np.float64) - ref) / np.linalg.norm(ref))
         cases[f'{rows}x{columns}'] = dict(contract=dict(rows=rows, columns=columns, rank=rank, seed=904),
              metrics=dict(reconstruction=dict(value=error, rtol=1e-3, atol=1e-6),singular_error=dict(value=singular_error,rtol=.1,atol=2e-6),noise_error=dict(value=noise_error,rtol=.1,atol=1e-6)),
-             fit_ms=fit_ms,cold_transform_ms=cold, repeated_transform_ms=repeated, inverse_ms=inverse, reach=reached,
+             fit_ms=fit_ms,cold_transform_ms=cold, repeated_transform_ms=repeated, inverse_ms=inverse,
              fitted_state_finite=bool(np.isfinite(np.asarray(model.components_)).all()))
     return dict(binding=identity, cases=cases)
 

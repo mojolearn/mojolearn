@@ -73,7 +73,9 @@ from core.parallel_drive import par_twin_release_handle
 # lane wire-core2: the late-bound member entries (core/member_late_entry.mojo) are published from here
 from core.member_late_entry import member_late_publish
 from core.member_families import MEMBER_FAMILY_NN_SCVI
-from autograd.scvi_member import scvi_member_v2, scvi_member_settings, scvi_member_device_set
+# lane split-build round 2: SCVI's bodies through core/seam_neural.mojo (inlined direct calls in the single library;
+# through the neural unit in a split build)
+from core.seam_neural import seam_scvi_publish_late, seam_scvi_settings, seam_scvi_device_set
 # lane integ2 (misc-a2 W-LATE-1): Conformal (55) and the explainers of Explain (56) are late-bound too (their members
 # fit and query nested states through the host door)
 from core.member_families import MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_EXPLAIN
@@ -83,7 +85,7 @@ from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT
 from core.conformal_member import conformal_member_v1
 from core.explain_member import explain_member_v1
 from core.member_schema_table import SCHEMA_ESTIMATOR_COUNT
-from tokenizer.corpus_entry import tok_state_mint
+from core.seam_lm_tok import seam_tok_state_mint  # lane split-build round 2 (tokenizer/corpus_entry.mojo)
 from core.member_host_params import member_host_named_state, member_host_spec_nested_fit, member_host_lend_specs
 from core.member_host_params import member_host_nested_clones
 # lane core-params W5 / W6 / W7 (applied by lane wire5-core): the waiting replacement, the lifted param groups
@@ -175,7 +177,7 @@ def member_state_publish_late(family: Int) raises:
     if family == MEMBER_FAMILY_PARALLEL:
         member_late_publish(MEMBER_FAMILY_PARALLEL, parallel_member_v1)
     elif family == MEMBER_FAMILY_NN_SCVI:
-        member_late_publish(MEMBER_FAMILY_NN_SCVI, scvi_member_v2)
+        seam_scvi_publish_late()
     elif family == MEMBER_FAMILY_CONFORMAL:
         member_late_publish(MEMBER_FAMILY_CONFORMAL, conformal_member_v1)
     elif family == MEMBER_FAMILY_EXPLAIN:
@@ -302,7 +304,7 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
             var minted = member_state_at(e.family, handle)
             var saved_keys = List[String]()
             var saved_values = List[SchemaValue]()
-            scvi_member_settings(minted[].state, saved_keys, saved_values)
+            seam_scvi_settings(minted[].state, saved_keys, saved_values)
             member_host_record_settings(minted[].record, saved_keys, saved_values)
         except error:
             try:
@@ -314,7 +316,7 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
         # leftovers3 (nn-scvi D3): the device the construction was given, written into its model file as Python's
         for k in range(len(keys)):  # small-loop(the construction's given values: a few)
             if keys[k] == "device" and values[k].kind == SCHEMA_VALUE_TEXT:
-                scvi_member_device_set(member_state_at(e.family, handle)[].state, values[k].text)
+                seam_scvi_device_set(member_state_at(e.family, handle)[].state, values[k].text)
     # (an optimizer's device word against its lr_schedule's: core/member_host_door.mojo `_optim_device_word`, in the
     # one tail of every construction by name; old-python-core r2 F13 moved it there from here)
     if e.constructs >= 0 and e.family == MEMBER_FAMILY_NLME:
@@ -587,7 +589,7 @@ def member_state_output_mint(family: Int, kind: Int, member_handle: Int, index: 
     a C53 "keep" param's state), let go at its own free. A refusal frees what was made. Once per state output."""
     var handle: Int
     if family == MEMBER_FAMILY_LM_TOKENIZER:
-        handle = tok_state_mint(kind, member_handle)
+        handle = seam_tok_state_mint(kind, member_handle)
     else:
         var at = index if index >= 0 else member_state_schema_of(family, kind)
         if at < 0:
@@ -759,20 +761,11 @@ def member_state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int
     # lane old-python-core r2 F1 (the old package's bindings/mojolearn/_sk_validate.py:447-455, scikit-learn's
     # `column_or_1d(y, warn=True)`): an (n, 1) MATRIX y given to a fit whose schema y is a vector (SCHEMA_INPUT_Y_VECTOR)
     # is raveled (kept as a vector y: the outputs and attributes presented by the fit's y take its rank 1) and raises
-    # the DataConversionWarning after the fit (`_y_column_notice`). A meta-estimator that re-admits its fit (a search,
-    # Stacking, Calibrated) is left to its own notices. CARE: one Bool test for every fit whose y is not a matrix; the
-    # record's input words (read at construction) for the rest, no schema lookup
-    var y_column = False
-    if y_matrix and call.y.cols == 1 and call.y.supplied():
-        var inputs = -1
-        if operation == MEMBER_OP_PARTIAL_FIT:
-            inputs = entry[].record.partial_inputs
-        elif call.fit_output >= 0 and call.fit_output < len(entry[].record.fit_inputs):
-            inputs = entry[].record.fit_inputs[call.fit_output]
-        if (inputs >= 0 and (inputs & SCHEMA_INPUT_Y_VECTOR) != 0 and (inputs & SCHEMA_INPUT_Y_RAW) == 0
-                and not meta_admit_renews(entry[].plan)):
-            y_column = True
-            y_matrix = False
+    # the DataConversionWarning after the fit (`member_state_y_column_notice`). One body with the Mojo API's Member
+    # (mojo_api/member.mojo `_fit` / `partial_fit`, lane old-python-core r3 MY)
+    var y_column = member_state_y_column(entry[].record, entry[].plan, y_matrix, call, operation)
+    if y_column:
+        y_matrix = False
     if call.classes == MEMBER_CLASSES_GIVEN:
         # a y passed at all (decision (o): an empty y is Python's y=[], given) is routed (one body with the Mojo API's
         # Member, `member_state_route_y`)
@@ -820,7 +813,8 @@ def member_state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int
     _ = len(meta_fit.groups)
     _ = len(meta_fit.counts)
     if y_column:
-        _y_column_notice(entry)  # after keep_fit, which clears the last call's warnings
+        # after keep_fit, which clears the last call's warnings
+        member_state_y_column_notice(entry[].record, entry[].plan, entry[].state)
     if entry[].plan.family == MEMBER_FAMILY_DENSITY and entry[].record.index >= 0:
         _size1_notices(entry)  # lane old-python-core r2 F9: one compare for every other family
     _ = member_state_complex_notices(entry, x_given_word, y_word)  # lane old-python-core r2 F9: two compares otherwise
@@ -877,18 +871,40 @@ def member_state_complex_notices(entry: MemberStatePtr, x_dtype: Int, y_dtype: I
     return True
 
 
-def _y_column_notice(entry: MemberStatePtr) raises:
-    """lane old-python-core r2 F1: the fit's DataConversionWarning (a column-vector y raveled, `member_state_fit`) on
-    the record's per-call notice channel (mojolearn_estimator_notice answers it; the C fit answers MOJOLEARN_NOTICED
-    to a caller that asked with MOJOLEARN_CALL_NOTICES). That channel is answered in place of a family's fit notices,
-    so a family that keeps fit notices (MEMBER_CAN_NOTICES) has them rendered here, after it, in their order (scikit-
-    learn raises the conversion warning in validate_data, before the fit's own). Only a fit given a column y pays it."""
-    entry[].record.add_call_notice(MEMBER_NOTICE_CATEGORY_DATA_CONVERSION, String(MEMBER_NOTICE_COLUMN_Y_TEXT))
-    if (entry[].record.mask & MEMBER_CAN_NOTICES) == 0:
+def member_state_y_column(record: MemberSchemaRecord, plan: MemberPlan, y_matrix: Bool, call: MemberCall,
+                          operation: Int) -> Bool:
+    """lane old-python-core r2 F1 (one body since r3 MY: the C path's `member_state_fit` and the Mojo API's Member
+    `_fit` / `partial_fit`): whether this fit's y is a COLUMN VECTOR to ravel, scikit-learn's `column_or_1d(y,
+    warn=True)`: an (n, 1) MATRIX y (`y_matrix`, MEMBER_Y_MATRIX already taken off its dtype word) given to a fit (or
+    a partial step, `operation` MEMBER_OP_PARTIAL_FIT) whose schema y is a vector (SCHEMA_INPUT_Y_VECTOR, not
+    SCHEMA_INPUT_Y_RAW). True: the caller keeps y as a vector (y_matrix False) and, after a successful fit's keep_fit,
+    calls `member_state_y_column_notice`. A meta-estimator that re-admits its fit (a search, Stacking, Calibrated) is
+    left to its own notices. CARE: one Bool test for every fit whose y is not a matrix; the record's input words (read
+    at construction) for the rest, no schema lookup."""
+    if not (y_matrix and call.y.cols == 1 and call.y.supplied()):
+        return False
+    var inputs = -1
+    if operation == MEMBER_OP_PARTIAL_FIT:
+        inputs = record.partial_inputs
+    elif call.fit_output >= 0 and call.fit_output < len(record.fit_inputs):
+        inputs = record.fit_inputs[call.fit_output]
+    return (inputs >= 0 and (inputs & SCHEMA_INPUT_Y_VECTOR) != 0 and (inputs & SCHEMA_INPUT_Y_RAW) == 0
+            and not meta_admit_renews(plan))
+
+
+def member_state_y_column_notice(mut record: MemberSchemaRecord, plan: MemberPlan, state: Int) raises:
+    """lane old-python-core r2 F1: the fit's DataConversionWarning (a column-vector y raveled, `member_state_y_column`)
+    on the record's per-call notice channel (mojolearn_estimator_notice answers it; the C fit answers MOJOLEARN_NOTICED
+    to a caller that asked with MOJOLEARN_CALL_NOTICES; the Mojo API's `Member.notices` reads the same channel). That
+    channel is answered in place of a family's fit notices, so a family that keeps fit notices (MEMBER_CAN_NOTICES) has
+    them rendered here, after it, in their order (scikit-learn raises the conversion warning in validate_data, before
+    the fit's own). Only a fit given a column y pays it. One body for the C path and the Mojo API (r3 MY)."""
+    record.add_call_notice(MEMBER_NOTICE_CATEGORY_DATA_CONVERSION, String(MEMBER_NOTICE_COLUMN_Y_TEXT))
+    if (record.mask & MEMBER_CAN_NOTICES) == 0:
         return
     # the kept plan's member carries no capability mask (as capi `mojolearn_estimator_notice` reads it): the record's
-    var plan = entry[].plan.copy()
-    plan.member.capabilities = entry[].record.mask
-    var found = member_notices_render(plan, entry[].state)
+    var rendered = plan.copy()
+    rendered.member.capabilities = record.mask
+    var found = member_notices_render(rendered, state)
     for i in range(found.count()):  # small-loop(the fit's notices: a few)
-        entry[].record.add_call_notice(found.categories[i], found.texts[i].copy())
+        record.add_call_notice(found.categories[i], found.texts[i].copy())

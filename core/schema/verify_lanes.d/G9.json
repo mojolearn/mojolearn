@@ -78,7 +78,7 @@
   {"lane": "identity.transformer.backward", "old_case": "tools/identity_break.py:transformer (backward(x, grad_output))", "profile": "identity",
    "note": "TransformerBlock(n_heads 2) (weights by load_state_dict, nn3_ramp, as the core TransformerBlock lane): backward(x, grad_output) on (2, 6, 8) ramps; the input gradient digested.",
    "estimator": "TransformerBlock", "construct": {"n_heads": 2}, "fit": false,
-   "arrays": {"method": "load_state_dict", "fill": "nn3_ramp", "words": {"d_model": 8, "intermediate": 16, "n_heads": 2, "n_kv_heads": 2, "head_dim": 4}}, "fixture": "sequence_d8",
+   "arrays": {"method": "load_state_dict", "fill": "nn3_ramp", "words": {"d_model": 8, "intermediate": 16, "n_heads": 2, "n_kv_heads": 2, "head_dim": 4, "gate_proj.weight": 1}}, "fixture": "sequence_d8",
    "calls": [{"method": "backward", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [2, 6, 8]}, {"key": "y", "fill": "ramp", "shape": [2, 6, 8]}], "digest": true}]},
 
   {"lane": "identity.graph.integer_loop_state.refused", "old_case": "_verify_graph.py:integer_loop_state_refusal", "profile": "identity",

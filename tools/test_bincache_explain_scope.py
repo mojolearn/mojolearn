@@ -5,7 +5,6 @@ import io
 import os
 import subprocess
 import sys
-import tempfile
 from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
@@ -69,14 +68,5 @@ def test_since_prints_the_groups_each_changed_file_invalidates(tmp_path):
     assert "core/unrelated.mojo invalidates no merged group" in lines
 
 
-def test_invalidations_walk_the_group_closures():
-    groups = [("identical", "_g1", "default", ["_m1"]), ("host", "_g2", "host", ["_m2"])]
-    closures = {"_m1": {"core/a.mojo": "x", "core/b.mojo": "y"}, "_m2": {"core/b.mojo": "y"}}
-    import compile_closures as cc
-    with mock.patch.object(cc, "group_rows", lambda tree, plat: groups), \
-            mock.patch.object(cc, "closure_of", lambda tree, roots: closures[roots[0].stem]):
-        out = bc.invalidations(tempfile.gettempdir(), ["core/a.mojo", "core/b.mojo", "core/z.mojo"],
-                               platforms=("linux",))
-    assert out == {"core/a.mojo": ["linux/identical/_g1"], "core/b.mojo": ["linux/identical/_g1", "linux/host/_g2"],
-                   "core/z.mojo": []}
-    assert bc.invalidation_lines(out)[2] == "core/z.mojo invalidates no merged group"
+# (lane old-python-core r3, 2026-12-08: test_invalidations_walk_the_group_closures patched tools/compile_closures.py,
+# the merged binding groups' closure walker, deleted with them; recoverable at 59f6732427.)

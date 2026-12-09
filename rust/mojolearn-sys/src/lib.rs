@@ -164,6 +164,13 @@ pub const MOJOLEARN_STRIDED_SWAP: i64 = 1;
 /// Julia's DateTime milliseconds, Python's date ordinals) instead of 1970-01-01; the core shifts them once (a unit from a
 /// day to a microsecond; any other unit, or the flag on another dtype, refused in words). No adapter shifts an epoch.
 pub const MOJOLEARN_STRIDED_EPOCH_RATA_DIE: i64 = 2;
+/// flags (ABI 15, lane old-python-core r3 NA, same bump, signatures unchanged; core/admission_array.mojo
+/// ADMIT_STRIDED_INT_NA): MOJOLEARN_DTYPE_I32 elements whose INT32_MIN is the missing value (R's NA_integer_, and the NA
+/// of R's logical, whose storage is the same int32 0 / 1). The core converts them once into the argument's float dtype,
+/// INT32_MIN as NaN (never by pointer); the flag on another dtype, or on an argument that takes no real numbers, is
+/// refused in words. R lends an integer or logical matrix, rank-3 array or table column (a NUMBERS piece) as it is
+/// with this flag; no adapter converts one to double.
+pub const MOJOLEARN_STRIDED_INT_NA: i64 = 4;
 /// `#define MOJOLEARN_DTYPE_BOOL` of the header.
 pub const MOJOLEARN_DTYPE_BOOL: i64 = 16;
 /// one byte, 0 false
@@ -976,7 +983,7 @@ pub const MOJOLEARN_VERIFY_OUTCOME_UNSTABLE: i64 = 5;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 435;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 1093449585099977346;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 423197716306012223;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -6322,7 +6329,7 @@ pub struct mojolearn_strided {
     pub rank: i64,
     /// MOJOLEARN_DTYPE_DATETIME: Y 0, M 1, W 2, D 4, h 5, m 6, s 7, ms 8, us 9, ns 10, ps 11, fs 12, as 13
     pub unit: i64,
-    /// MOJOLEARN_STRIDED_SWAP, MOJOLEARN_STRIDED_EPOCH_RATA_DIE
+    /// MOJOLEARN_STRIDED_SWAP, MOJOLEARN_STRIDED_EPOCH_RATA_DIE, MOJOLEARN_STRIDED_INT_NA
     pub flags: i64,
     /// MOJOLEARN_DTYPE_DATETIME: the unit multiplier (0 or 1: one unit)
     /// words 6 .. 13: the extents, axis 0 first (rank of them; the rest 0). Eight named words, not an array

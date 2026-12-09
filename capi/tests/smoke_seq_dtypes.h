@@ -64,6 +64,19 @@ static int64_t sdt_compile(int64_t family, int64_t state, const char *loss, cons
     return sdt_method(family, state, SDT_Q_COMPILE, 3, k, kk, nn, ii, tx);
 }
 
+/* compile(loss, optimizer, lr=0.01, eps=eps) (lane rt4-neural: a float16 model's Adam takes an eps a float16 word
+   holds; torch.optim.Adam's default 1e-8 rounds to 0 in float16, so a parameter whose gradient (or its square)
+   rounds to 0 steps by 0 / 0 or m / 0, as PyTorch's model.half() with Adam does: sequence/seq_wide.mojo
+   `_opt_body`, "each tensor op rounded to the storage type") */
+static int64_t sdt_compile_eps(int64_t family, int64_t state, const char *loss, const char *optimizer, double eps) {
+    const char *k[4] = {"loss", "optimizer", "lr", "eps"};
+    int64_t kk[4] = {MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_FLOAT};
+    double nn[4] = {0, 0, 0.01, eps};
+    int64_t ii[4] = {0, 0, 0, 0};
+    const char *tx[4] = {loss, optimizer, NULL, NULL};
+    return sdt_method(family, state, SDT_Q_COMPILE, 4, k, kk, nn, ii, tx);
+}
+
 /* to(dtype=dtype) */
 static int64_t sdt_to(int64_t family, int64_t state, const char *dtype) {
     const char *k[1] = {"dtype"};
@@ -192,7 +205,9 @@ static void sdt_fit_case(void) {
     OK(sdt_linear(f, s, 8));
     OK(sdt_method(f, s, SDT_Q_RELU, 0, NULL, NULL, NULL, NULL, NULL));
     OK(sdt_linear(f, s, 2));
-    OK(sdt_compile(f, s, "cross_entropy", "adam"));
+    /* lane rt4-neural (smoke 3347bc5613: loss_curve_ nan from epoch 0, predict_proba 0xFE00 NaNs): Adam's default eps
+       1e-8 is 0 in float16 (PyTorch's half Adam NaNs the same way); 1e-4 is a float16 word */
+    OK(sdt_compile_eps(f, s, "cross_entropy", "adam", 1e-4));
     OK(sdt_to(f, s, "float16"));
     OK(sdt_fit(f, s, MOJOLEARN_CONFORMANCE_Y_CODES, MOJOLEARN_DTYPE_I32));
     /* lane rt3 (smoke a81d6963ca: every row's float16 predict_proba was two 0xFE00 NaNs, the labels 0 / 1): this
@@ -230,7 +245,9 @@ static void sdt_fit_case(void) {
             uint16_t h = proba[2 * i + j];
             int e = (h >> 10) & 31;
             double frac = (double)(h & 1023);
-            double v = e == 0 ? ldexp(frac, -24) : ldexp(1024.0 + frac, e - 25);
+            /* e 31: infinity or NaN (rt4-neural: a NaN pair 0xFE00 0xFE00 was decoded as -2 * 98304 = -196608) */
+            double v = e == 31 ? (frac == 0.0 ? INFINITY : NAN)
+                                : (e == 0 ? ldexp(frac, -24) : ldexp(1024.0 + frac, e - 25));
             sum += (h & 0x8000) ? -v : v;
         }
         CHECK(fabs(sum - 1.0) <= 2.0 * ldexp(1.0, -10), "float16 predict_proba row %d sums to %.6f", i, sum);

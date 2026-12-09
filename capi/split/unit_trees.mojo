@@ -1,0 +1,79 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE TREES FAMILY UNIT of the split C library (lane split-build, 2026-12-08; core/split_unit.mojo; the form of
+capi/split/unit_neural.mojo): Forest (core/member_route_rows_forest.mojo), Tree, ExtraTrees, Dart, IsolationForest
+(fam2c), Gbdt (p3gbdt: its own kind rule), Explain (late-bound: published at HELLO), and the catboost auto-rate function
+table. The statements of core/member_route_resolve.mojo and core/function_route_rows.mojo for them, in the same order.
+Exports `mjunit_trees_v1` only."""
+from core.native_descriptor_abi import NativeDescriptorError
+from core.member_abi import MemberPlan
+from core.member_families import MEMBER_FAMILY_EXPLAIN, member_family_name
+from core.member_late_entry import member_late_publish
+from core.split_unit import (
+    SPLIT_OP_HELLO, SPLIT_OP_REFUSAL, SPLIT_OP_ROUTE, SPLIT_OP_NEW_KIND, SPLIT_OP_WORDS, SPLIT_OP_FN_ROUTE,
+    split_int, split_unit_hello, split_put_text, split_put_plan, split_put_function_route, split_put_result,
+    split_unit_fail, split_with_kind, split_library_refusal, split_table_at, split_not_here,
+)
+from core.split_unit_map import SPLIT_UNIT_TREES
+from core.member_route_rows_forest import forest_route_serves, forest_route_row
+from core.member_route_rows_fam2c import fam2c_route_serves, fam2c_route
+from core.member_route_rows_p3gbdt import p3gbdt_route_serves, p3gbdt_route, p3gbdt_route_refusal
+from core.member_route_rows_explain import explain_route_serves, explain_route_kind
+from core.function_rows_p3gbdt import fn_p3gbdt_route_serves, fn_p3gbdt_route
+# Explain's member (late-bound: core/member_late_entry.mojo)
+from core.explain_member import explain_member_v1
+
+
+def _refusal(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) -> String:
+    if p3gbdt_route_serves(family):
+        return p3gbdt_route_refusal(family, kind, device, mode, vendor)  # the kind rule (HostGBDT on a GPU column)
+    return String("")
+
+
+def _route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) raises -> MemberPlan:
+    if p3gbdt_route_serves(family):
+        return p3gbdt_route(family, kind, device, mode, vendor)  # sets plan.kind itself
+    if fam2c_route_serves(family):
+        return split_with_kind(fam2c_route(family, device, mode, vendor), kind)
+    if forest_route_serves(family):
+        # core/member_route_resolve.mojo `_own_route`: the library's rules, then the row
+        var refusal = split_library_refusal(device, mode, vendor)
+        if refusal.byte_length() > 0:
+            raise Error(refusal)
+        return split_with_kind(forest_route_row(family, device, mode, vendor), kind)
+    if explain_route_serves(family):
+        return split_with_kind(explain_route_kind(family, kind, device, mode, vendor), kind)
+    raise split_not_here("trees", "the " + member_family_name(family) + " member family")
+
+
+def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    if operation == SPLIT_OP_HELLO:
+        split_unit_hello(SPLIT_UNIT_TREES, aa, na)
+        member_late_publish(MEMBER_FAMILY_EXPLAIN, explain_member_v1)
+    elif operation == SPLIT_OP_REFUSAL:
+        split_put_text(split_int(aa, na, 0), _refusal(split_int(pp, np, 0), split_int(pp, np, 1),
+            split_int(pp, np, 2), split_int(pp, np, 3), split_int(pp, np, 4)))
+    elif operation == SPLIT_OP_ROUTE:
+        split_put_plan(split_int(aa, na, 0), _route(split_int(pp, np, 0), split_int(pp, np, 1),
+            split_int(pp, np, 2), split_int(pp, np, 3), split_int(pp, np, 4)))
+    elif operation == SPLIT_OP_NEW_KIND:
+        split_put_result(result, -1)
+    elif operation == SPLIT_OP_WORDS:
+        pass
+    elif operation == SPLIT_OP_FN_ROUTE:
+        var table = split_table_at(split_int(aa, na, 0))
+        if not fn_p3gbdt_route_serves(table[]):
+            raise split_not_here("trees", "the function entry table '" + table[] + "'")
+        split_put_function_route(split_int(aa, na, 1), fn_p3gbdt_route(table[]))
+        split_put_result(result, 1)
+    else:
+        raise split_not_here("trees", "operation " + String(operation))
+
+
+@export
+def mjunit_trees_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,
+                    context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    try:
+        _answer(operation, aa, na, pp, np, result)
+        return 0
+    except problem:
+        return split_unit_fail(problem, context, sink)

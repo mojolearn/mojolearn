@@ -1359,10 +1359,17 @@ def tok_require_vocabulary(expected_doc: JsonDoc, expected: Int, sha: String, n_
     if expected < 0:
         raise Error("ValueError: mojolearn: this model carries no vocabulary identity (a byte model, or trained without "
             + "lm_corpus); there is nothing to check a tokenizer against")
-    if (not json_string_is(expected_doc, json_member(expected_doc, expected, "sha256"), sha)
-            or not json_number_equals(expected_doc, json_member(expected_doc, expected, "n_vocab"), n_vocab)):
+    var sha_node = json_member(expected_doc, expected, "sha256")
+    var size_node = json_member(expected_doc, expected, "n_vocab")
+    if (not json_string_is(expected_doc, sha_node, sha)
+            or not json_number_equals(expected_doc, size_node, n_vocab)):
+        # lane rt4-graph (2026-12-08): both identities named in the refusal (built only when it fails), so a record
+        # that names the wrong vocabulary says which one it named and which one the tokenizer is
+        var named_size = expected_doc.text[size_node].copy() if size_node >= 0 else String("none")
         raise Error("ValueError: mojolearn: vocabulary mismatch: the model and tokenizer have different vocabulary hashes "
-            + "or sizes; its ids would decode to the wrong text")
+            + "or sizes; its ids would decode to the wrong text (the model names sha256 "
+            + json_string(expected_doc, sha_node) + ", n_vocab " + named_size + "; the tokenizer has sha256 " + sha
+            + ", n_vocab " + String(n_vocab) + ")")
 
 
 def tok_expected_vocabulary(doc: JsonDoc, root: Int) -> Int:

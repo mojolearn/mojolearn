@@ -5,11 +5,12 @@ Read-only, source text only (imports nothing of the package). rc 0 clean, rc 1 w
 offending code line, rc 2 on a usage or git error. Run from anywhere inside the worktree.
 
 A finding is a TRACKED `.mojo` file (`git ls-files`, the index of the worktree this script lives in)
-outside the adapter trees and the non-shipping trees
+outside the non-shipping trees
 
-    bindings/                             (the Python adapter's one tree; providers/python/ folded into
-                                          it, lane SPLIT 2026-12-05: a file there now is NOT exempt)
     tests/  bench/  experiments/          (never built into the package)
+
+(bindings/, the old Python package and its Mojo doors, was deleted by lane old-python-core on 2026-12-08: the
+Python adapter is python_capi/, Python over the C interface, and holds no Mojo.)
 
 whose CODE, with comments, docstrings and string literals blanked, either
 
@@ -19,10 +20,10 @@ whose CODE, with comments, docstrings and string literals blanked, either
   - names `PythonObject`.
 
 With --adapter-imports it ALSO fails on the import direction (a core file depending on an adapter file): any
-import statement, in code, of a module of bindings/ or providers/python/: `from bindings.x import`,
-`import bindings.x`, `from bindings import x`, and a bare `from x import` / `import x` that the build's include
-roots (`-I . -I bindings`, the binding compile lines) resolve into bindings/ because the repository root has no `x`
-module or package. In tools/ops/merge_checks.sh as `adapter` since lane SPLIT (2026-12-05): at the head that added
+import statement, in code, of a module of the deleted bindings/ or providers/python/: `from bindings.x import`,
+`import bindings.x`, `from bindings import x`. (The bare `from x import` that the old binding compile lines'
+`-I bindings` root resolved into bindings/ went with that root.) In tools/ops/merge_checks.sh as `adapter` since
+lane SPLIT (2026-12-05): at the head that added
 it (w7-MOVE-PREP) 335 statements failed; the Python adapter move (tools/ops/python_adapter_move_map.tsv) took the
 Python-free targets out of bindings/ to the core side, and the two image-root imports of
 checks/native_tests/neural_entry.mojo moved with their cases to tests/native/neural_entry_embedding.mojo.
@@ -40,8 +41,7 @@ scanned file outside mojo_api/ (core, checks/, capi/) imports a module of mojo_a
 another.
 
 There is NO allow list and no baseline: one finding fails. What it does not do (tools/python_free_dirs.sh
-keeps doing it): the boundary naming inside bindings/, the RUN-module list, the
-"no non-boundary file imports a boundary module" check, and untracked files.
+keeps doing it): the RUN-module list and untracked files.
 
 The files are split over every core (one worker per core from os.cpu_count(), chunks of files); the
 whole read is well under a second.
@@ -55,8 +55,8 @@ import re
 import subprocess
 import sys
 
-#: The trees where Python may appear: the adapter and the trees that are never built into the package.
-EXEMPT_PREFIXES = ("bindings/", "tests/", "bench/", "experiments/")
+#: The trees where Python may appear: the trees that are never built into the package.
+EXEMPT_PREFIXES = ("tests/", "bench/", "experiments/")
 
 IMPORT_RE = re.compile(
     r"^[ \t]*(?:from[ \t]+(?:(?:std\.)?python|providers\.python)(?:\.[\w.]+)?[ \t]+import\b"
@@ -76,15 +76,12 @@ IMPORT_STMT_RE = re.compile(r"^[ \t]*import[ \t]+([A-Za-z_][\w.]*(?:[ \t]+as[ \t
                             r"(?:[ \t]*,[ \t]*[A-Za-z_][\w.]*(?:[ \t]+as[ \t]+\w+)?)*)")
 
 
-def adapter_module(module, names, bare_adapter):
-    """The adapter module an import of `module` (with the imported `names` of a `from` form) reaches, or None.
-    bare_adapter: the first components a bare import resolves into bindings/ (no root module or package)."""
+def adapter_module(module, names):
+    """The adapter module an import of `module` (with the imported `names` of a `from` form) reaches, or None."""
     if ADAPTER_DOTTED_RE.match(module):
         return module
     if module == "providers" and "python" in names:
         return "providers.python"
-    if module.split(".")[0] in bare_adapter:
-        return "bindings." + module
     return None
 
 
@@ -120,9 +117,9 @@ def blank_non_code(text):
     return "".join(out)
 
 
-def scan_one(root, rel, bare_adapter=None):
-    """[(rel, line number, what, the original line)] of one file. bare_adapter (a set, or None for no
-    import-direction check): see adapter_module."""
+def scan_one(root, rel, adapter_imports=False):
+    """[(rel, line number, what, the original line)] of one file; adapter_imports: also the import-direction
+    check (see adapter_module)."""
     try:
         with open(os.path.join(root, rel), encoding="utf-8", errors="replace") as f:
             text = f.read()
@@ -130,7 +127,7 @@ def scan_one(root, rel, bare_adapter=None):
         # a tracked file absent from a sparse checkout: read its staged text
         text = subprocess.run(["git", "-C", root, "show", ":" + rel], capture_output=True, text=True,
                               errors="replace").stdout
-    if bare_adapter is None and "python" not in text and "PythonObject" not in text:
+    if not adapter_imports and "python" not in text and "PythonObject" not in text:
         return []
     raw = text.splitlines()
     code = blank_non_code(text).splitlines()
@@ -141,16 +138,16 @@ def scan_one(root, rel, bare_adapter=None):
             what = "imports Python"
         elif PYOBJ_RE.search(line):
             what = "names PythonObject"
-        elif bare_adapter is not None:
+        elif adapter_imports:
             m = FROM_STMT_RE.match(line)
             mods = []
             if m:
                 names = [n.split()[0] for n in m.group(2).replace(")", " ").split(",") if n.strip()]
-                mods = [adapter_module(m.group(1), names, bare_adapter)]
+                mods = [adapter_module(m.group(1), names)]
             else:
                 m = IMPORT_STMT_RE.match(line)
                 if m:
-                    mods = [adapter_module(part.split()[0], [], bare_adapter) for part in m.group(1).split(",")]
+                    mods = [adapter_module(part.split()[0], []) for part in m.group(1).split(",")]
             mods = [x for x in mods if x]
             if mods:
                 what = "imports the adapter (%s)" % ", ".join(mods)
@@ -180,34 +177,19 @@ def scan_one(root, rel, bare_adapter=None):
     return hits
 
 
-def scan_chunk(root, rels, bare_adapter=None):
+def scan_chunk(root, rels, adapter_imports=False):
     out = []
     for rel in rels:
-        out.extend(scan_one(root, rel, bare_adapter))
+        out.extend(scan_one(root, rel, adapter_imports))
     return out
-
-
-def bare_adapter_names(files):
-    """First components a bare `from x import` resolves into bindings/: a bindings/ module or package name with no
-    module or package of that name at the repository root (the root comes first among the include roots)."""
-    root_names, adapter_names = set(), set()
-    for f in files:
-        parts = f.split("/")
-        if len(parts) == 1:
-            if f.endswith(".mojo"):
-                root_names.add(parts[0][:-len(".mojo")])
-        else:
-            root_names.add(parts[0])
-        if parts[0] == "bindings" and len(parts) >= 2 and f.endswith(".mojo"):
-            adapter_names.add(parts[1][:-len(".mojo")] if len(parts) == 2 else parts[1])
-    return adapter_names - root_names
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--root", default=None, help="the worktree root (default: this script's checkout)")
     ap.add_argument("--adapter-imports", action="store_true",
-                    help="also fail on a file outside the adapter importing a module of bindings/ (or providers.python)")
+                    help="also fail on a file importing a module of bindings/ or providers.python (the deleted old "
+                         "package), capi/ (from outside it) or mojo_api/ (from outside it)")
     args = ap.parse_args()
     root = args.root or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
     try:
@@ -218,27 +200,26 @@ def main():
     except (OSError, subprocess.CalledProcessError) as e:
         print("check_python_only_in_adapter: git failed: %s" % e, file=sys.stderr)
         return 2
-    every = [f for f in files if f]
-    bare = bare_adapter_names(every) if args.adapter_imports else None
-    files = sorted(f for f in every if not f.startswith(EXEMPT_PREFIXES))
+    files = sorted(f for f in files if f and not f.startswith(EXEMPT_PREFIXES))
+    adapter_imports = bool(args.adapter_imports)
     workers = max(1, os.cpu_count() or 1)
     size = max(1, (len(files) + workers - 1) // workers)
     chunks = [files[i:i + size] for i in range(0, len(files), size)]
     hits = []
     with concurrent.futures.ProcessPoolExecutor(max_workers=workers) as pool:
-        for part in pool.map(scan_chunk, [root] * len(chunks), chunks, [bare] * len(chunks)):
+        for part in pool.map(scan_chunk, [root] * len(chunks), chunks, [adapter_imports] * len(chunks)):
             hits.extend(part)
     hits.sort()
     if hits:
         names = sorted({h[0] for h in hits})
-        print("check_python_only_in_adapter: %d lines in %d files outside bindings/ "
+        print("check_python_only_in_adapter: %d lines in %d tracked Mojo files "
               "(tests/, bench/, experiments/ exempt) import Python or name PythonObject%s:"
-              % (len(hits), len(names), " or import the adapter" if bare is not None else ""))
+              % (len(hits), len(names), " or import the adapter" if adapter_imports else ""))
         for rel, line, what, src in hits:
             print("  %s:%d: %s: %s" % (rel, line, what, src))
         return 1
-    print("check_python_only_in_adapter: %d tracked Mojo files outside the adapter read; none imports Python or "
-          "names PythonObject%s" % (len(files), "; none imports the adapter" if bare is not None else ""))
+    print("check_python_only_in_adapter: %d tracked Mojo files read; none imports Python or "
+          "names PythonObject%s" % (len(files), "; none imports the adapter" if adapter_imports else ""))
     return 0
 
 

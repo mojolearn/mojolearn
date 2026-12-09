@@ -58,7 +58,7 @@ There are three ways to choose a mode. A narrower choice overrides a wider one.
 
 | Scope | How |
 |---|---|
-| Process, before import | Set `MOJOLEARN_NUMERIC_MODE` to `identical` or `fast` in the environment |
+| Process, before import | Set `MOJOLEARN_LIB_NAME` to a `fast` library, such as `mojolearn_core_sm_89_fast` (see [Devices and the CPU](devices.md#which-column-runs)) |
 | Process, at runtime | `mojolearn.set_numeric_mode("fast")`, which returns the previous mode |
 | One estimator | `numeric_mode=` on estimators whose constructor has it |
 

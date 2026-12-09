@@ -218,6 +218,7 @@ from autograd.sequential_compile_admit import (
 )
 from autograd.sequential_compile_admit import seq_compile_amp_at  # lane mixed-precision
 from autograd.amp_words import NN_AMP_MARK, NN_AMP_WORDS
+from sequence.sequential_blocks import SEQ_BLOCK_CHECKPOINT  # lane split-build: the block word in a model-free module
 
 comptime _NAME = "Sequential"
 comptime _CHUNK = 256
@@ -271,8 +272,8 @@ comptime _BLOCK_VAL_CURVE = MEMBER_BLOCK_FAMILY + 8
 # backoff_factor, growth_interval, _growth_tracker] of the last fit or step compiled with grad_scaler=True
 comptime _BLOCK_AMP = MEMBER_BLOCK_FAMILY + 9
 comptime _BLOCKS = 11
-#: the IMPORT block of a model file's bytes (mojolearn_model_load)
-comptime SEQ_BLOCK_CHECKPOINT = MEMBER_BLOCK_FAMILY + 32
+#: the IMPORT block of a model file's bytes (mojolearn_model_load): SEQ_BLOCK_CHECKPOINT, now
+#: sequence/sequential_blocks.mojo (imported above; lane split-build)
 # ---- the admit methods' queries (module note)
 comptime _Q_RESIDUAL_BLOCK = 29
 comptime _Q_PARALLEL = 30

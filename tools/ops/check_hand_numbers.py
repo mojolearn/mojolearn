@@ -99,7 +99,6 @@ NOT_A_TABLE = {
     "METRICS_RANK_OPERATIONS": "a text table of names, not a count",
     "METRICS_CLUSTER_OPERATIONS": "a text table of names, not a count",
     "METRICS_REG_OPERATIONS": "a text table of names, not a count",
-    "_RS_OPERATIONS": "the resample table's count as the rows door reads it: MIRRORS",
 }
 # Tables whose codes the stem rule cannot find. count name -> spec:
 #   names:    regex of the code names (full match), read in `files` (None: the count's own file);
@@ -109,9 +108,6 @@ NOT_A_TABLE = {
 #             only uniqueness and "every code below the count" are checked;
 #   base:     the first code (1 for a table numbered from 1, whose count is the number of codes).
 TABLES: dict[str, dict] = {
-    "RS_OPERATIONS": {"names": r"_?RS_OP_\w+", "files": [
-        "bindings/linalg_ops_resample_door.mojo", "bindings/resample_resident_pyapi_door.mojo",
-        "bindings/resample_rows_pyapi_door.mojo"]},
     # MEMBER_OP_NAMES (64, get_feature_names_out) is a method op the CORE answers (core/member_names.mojo), never
     # sent to a member entry: it is not a code of the member table and must stay at or above its count ("above"),
     # so a member operation added later can never take its value (core/member_schema_types.mojo SCHEMA_OP_NAMES)
@@ -174,7 +170,9 @@ TABLES: dict[str, dict] = {
 MIRRORS: list[list[tuple[str, str | None]]] = [
     [("LINALG_NATIVE_OPERATION_COUNT", None), ("CAUSAL_LINALG_OPERATIONS", None), ("LIN_OPERATION_COUNT", None)],
     [("CAUSAL_PRIMITIVE_OPERATIONS", None), ("SAMBA_PRIMITIVE_OPERATIONS", None), ("TRAINING_PRIMITIVE_COUNT", None)],
-    [("RS_OPERATIONS", None), ("_RS_OPERATIONS", None), ("RESAMPLE_NATIVE_OPERATION_COUNT", None)],
+    # the resample doors' RS_OPERATIONS / _RS_OPERATIONS went with the old package (2026-12-08); the two native
+    # tables (device and host) still restate one count
+    [("RESAMPLE_NATIVE_OPERATION_COUNT", None)],
     [("PARALLEL_SCHEDULE_OPERATIONS", None), ("BYTE_LM_SCHEDULE_OPERATION_COUNT", None)],
     [("PF_OPERATIONS", "portfolio/words.mojo"), ("PORTFOLIO_NATIVE_OPERATION_COUNT", "portfolio/words.mojo")],
     [("VERIFY_COMMANDS_OPERATION_COUNT", "core/verify_commands_entry.mojo"),

@@ -147,6 +147,13 @@ def check_tv_equals_plain() raises:
                                          False, _p(zeros), False, n, 1, 1, m[0].copy(), m[1].copy()))
     var tv = HostCoxSteps(cox_prepare(_p(x), _p(stop), _p(e), _p(w), I32P(unsafe_from_address=Int(codes.unsafe_ptr())),
                                       False, _p(zeros), True, n, 1, 1, m[0].copy(), m[1].copy()))
+    # native-fix2 (2026-12-08): x, stop, e and zeros named after the second prepare reads them by address (their last
+    # named use was `_p(...)` in its argument list, so Mojo could free them before cox_prepare read them: AGENTS.md
+    # part 6; only w and codes were kept, and the time-varying prepare gathered freed words)
+    _ = len(x)
+    _ = len(stop)
+    _ = len(e)
+    _ = len(zeros)
     var beta: List[Float64] = [0.7]
     var a = plain.evaluate(beta, COX_EFRON)
     var b = tv.evaluate(beta, COX_EFRON)

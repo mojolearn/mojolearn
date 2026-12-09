@@ -16,9 +16,9 @@
 # script is absent is printed as "absent" and does not fail the run.
 #
 # The checks (their semantics are their own; this script only runs them and reports):
-#   admitted  tools/check_admitted_call.py                      count = calls over allowance
 #   pyfree    tools/python_free_dirs.sh                         count = '-' (pass/fail only)
-#   keys      tools/gen_keys_table.py --check                   count = tables that differ
+#   (admitted, tools/check_admitted_call.py, and keys, tools/gen_keys_table.py, checked the old Python package's
+#   doors; deleted with them, old-python-core r3, held at 59f6732427)
 #   imports   tools/ops/check_imports_defined.py ROOT           count = unresolved, new = not in
 #             (base tools/ops/check_imports_defined.base.txt)           the base
 #   names     tools/ops/check_names_used_defined.py --base tools/ops/check_names_used_defined.base.txt
@@ -56,13 +56,11 @@ logdir=$(cd "$1" && pwd)
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root" || exit 2
 
-names=(admitted pyfree keys imports names hand adapter core capi pypi schema formats)
+names=(pyfree imports names hand adapter core capi pypi schema formats)
 script_of() {
     # no associative arrays: macOS /bin/bash is 3.2
     case $1 in
-        admitted) echo tools/check_admitted_call.py ;;
         pyfree) echo tools/python_free_dirs.sh ;;
-        keys) echo tools/gen_keys_table.py ;;
         imports) echo tools/ops/check_imports_defined.py ;;
         names) echo tools/ops/check_names_used_defined.py ;;
         hand) echo tools/ops/check_hand_numbers.py ;;
@@ -80,9 +78,7 @@ run_one() {
     # $1 = check name; writes LOGDIR/<name>.log and LOGDIR/<name>.rc
     local name=$1 log="$logdir/$1.log" rc
     case $name in
-        admitted) python3 tools/check_admitted_call.py ;;
         pyfree) bash tools/python_free_dirs.sh ;;
-        keys) python3 tools/gen_keys_table.py --check ;;
         imports) python3 tools/ops/check_imports_defined.py "$root" ;;
         names) python3 tools/ops/check_names_used_defined.py --base tools/ops/check_names_used_defined.base.txt \
                    --kinds acdef ;;
@@ -118,8 +114,6 @@ for name in "${names[@]}"; do
     extra=
     failed=$rc
     case $name in
-        admitted) count=$(sed -n 's/.* \([0-9][0-9]*\) over allowance.*/\1/p' "$log" | tail -n 1) ;;
-        keys) count=$(grep -c '^KEYS-TABLE ' "$log") ;;
         imports)
             count=$(sed -n 's/^check_imports_defined: \([0-9][0-9]*\) unresolved.*/\1/p' "$log" | tail -n 1)
             grep -v '^check_imports_defined: ' "$log" | grep -vxF -f "$imports_base" > "$logdir/imports.new"

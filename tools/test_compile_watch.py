@@ -80,11 +80,8 @@ def test_watch_marks_a_stall_and_returns_when_the_build_ends(tmp_path):
     assert rc == 0 and not marker.exists()
 
 
-def test_cross_compile_check_uses_this_rule():
-    text = (ROOT / "tools" / "cross_compile_check.py").read_text()
-    assert "compile_watch.StallClock(" in text and "compile_watch.first_error_lines(" in text
-    shell = (ROOT / "bindings" / "linux" / "binding_timeout.sh").read_text()
-    assert "tools/compile_watch.py" in shell
+# (lane old-python-core r3, 2026-12-08: test_cross_compile_check_uses_this_rule read tools/cross_compile_check.py and
+# bindings/linux/binding_timeout.sh, the old binding groups' compile drivers, deleted with them.)
 
 
 def test_process_table_probe_distinguishes_tree_and_group(monkeypatch):

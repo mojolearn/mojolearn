@@ -28,7 +28,8 @@ from core.member_labels import MemberLabels, MEMBER_LABELS_TEXT
 from core.cluster_member_words import member_words_take_f32, member_words_f32_slots
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from sequence.xseq_neural_run import xseq_run_class_counts, xseq_run_remap_codes, xseq_run_step_weights
+# lane split-build round 2: the model-free helpers' own module (moved unchanged), so this file compiles no model glue
+from sequence.xseq_steps import xseq_run_class_counts, xseq_run_remap_codes, xseq_run_step_weights
 
 #: the score's `lengths` header word (core/schema/sequence.json score: pack matrix_words 11) and the PREDICT words'
 #: count before the array headers (sequence/sequence_member.mojo _PREDICT_WORDS)

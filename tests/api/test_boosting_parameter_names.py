@@ -11,14 +11,10 @@ import pytest
 
 mojolearn = pytest.importorskip("mojolearn_capi")
 
-# GAP (lane old-python-tools, 2026-12-08): the adapter's GradientBoostingClassifier / GradientBoostingRegressor take
-# no **kwargs (only GradientBoosting is "kwargs" in capi/mojolearn_api.json), so the other libraries' names reach the
-# core on GradientBoosting only. The old package accepted them on all three classes.
-_ADAPTER_GAP = pytest.mark.skip(reason="GAP: GradientBoostingClassifier/Regressor in mojolearn_capi take no other "
-                                       "libraries' parameter names (no **kwargs in the manifest)")
-ADAPTERS = tuple(pytest.param(c, marks=_ADAPTER_GAP)
-                 for c in (mojolearn.GradientBoostingClassifier, mojolearn.GradientBoostingRegressor))
-ALL = ADAPTERS + (mojolearn.GradientBoosting,)
+# lane old-python-core r3: GradientBoostingClassifier / GradientBoostingRegressor take the other libraries' names too
+# (core/schema/gbdt.json kwargs_names on both, the same core/gbdt_schema.mojo gbdt_schema_names as GradientBoosting's),
+# as the old package's classes did.
+ALL = (mojolearn.GradientBoostingClassifier, mojolearn.GradientBoostingRegressor, mojolearn.GradientBoosting)
 
 # (Deleted: test_every_canonical_name_is_a_parameter read the old package's name table,
 # bindings/mojolearn/_boosting_param_names.py; the table is the core's now, core/gbdt_schema.mojo.)

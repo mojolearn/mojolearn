@@ -9,7 +9,7 @@ suspect: REFUSED, STARTED, FAILED, an UNSUPPORTED without a named reason, or a r
 not run.
 
 Changed code: `git diff --name-only <source_commit> HEAD`. A change to shared smoke/board/parameter/fairness
-code, to the library (python/, bindings/, any .mojo), or to any Python file outside tools/ and bench/speed/
+code, to the library (capi/, python_capi/, any .mojo; bindings/ while an old commit has it), or to any Python file outside tools/ and bench/speed/
 re-runs everything; a change to a family driver, or a tools module a family driver imports (statically, or
 through the drivers' _load/_tool/_sibling/_load_tool/_module helpers), re-runs that family. Tests, docs and
 results never count. When the diff cannot be computed (unknown commit), everything runs.
@@ -87,7 +87,7 @@ def families_for_changes(changed, root=ROOT):
         if ignored(path):
             skipped[path] = "test, doc or result file"
             continue
-        if path.startswith(("bindings/", "bindings/")) or path.endswith(".mojo") or os.path.basename(path) in (
+        if path.startswith(("capi/", "python_capi/", "bindings/")) or path.endswith(".mojo") or os.path.basename(path) in (
                 "pixi.toml", "pixi.lock", "pyproject.toml", "setup.py"):
             return "library or environment changed: %s" % path, {}, skipped
         if not path.endswith(".py"):

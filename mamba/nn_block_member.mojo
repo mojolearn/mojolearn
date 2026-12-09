@@ -2766,6 +2766,11 @@ def _nn_block_member(operation: Int, address: Int) raises -> Int:
         # forward / step / decode write B x L * d_model: the x view's own width
         call[].out_cols = call[].x.cols
         call[].out_dtype = MEMBER_F32
+        # lane rt4-neural (smoke 3347bc5613: "forward's output is not sized by the core"): a query is sized by the core
+        # only when its member answers the rows (core/member_host_door.mojo `member_host_call_result`, asks_query);
+        # every data query of this family writes x's shape, so its rows are x's B rows. One store per OUTPUTS call
+        if (call[].flags & MEMBER_FAMILY_QUERY) != 0 and call[].x.rows > 0:
+            call[].dst.rows = call[].x.rows
         return 0
     var slot = _at(call[].state)
     var kind = slot[].kind

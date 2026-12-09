@@ -1394,7 +1394,8 @@ checks/native_tests/verify_lane_faults.mojo	core/sabotage/coverage_label_encode.
 # (every column); TargetEncoder cv=<splitter> fit_transform (lane TargetEncoder.cv_splitter)
 checks/native_tests/verify_lane_faults.mojo	core/sabotage/c_target_splits_train_short.patch	# column: cpu
 # Written, caught only by C smoke parts (no Mojo driver can reach them; not .checks rows):
-# capi/sabotage/c_index_base_not_applied.patch (the index base, smoke part index_base). (transformer/sabotage/
+# capi/sabotage/c_index_base_not_applied.patch (the index base, smoke part index_base): removed from the tree 2026-12-08
+# (nothing ran it: the push fence refuses an unnamed patch; at fc7bfd5046; OWED: docs/plans/FAULT_ARMS_OWED_2026-12-08.md). (transformer/sabotage/
 # c_generate_ids_shift.patch has a Mojo driver since lane leftovers-b: the rows below.)
 # ---- verify-forms: three of lane coverage's C-smoke-only arms, now with a Mojo driver (lane verify-forms,
 # 2026-12-08; checks/native_tests/c_smoke_fixes_check.mojo, `# native-check: cpu`)

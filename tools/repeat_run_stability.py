@@ -427,7 +427,7 @@ def concurrent_probe(repeats=12):
     NEEDS BOTH BINARY SETS BUILT. Reports what is missing rather than
     quietly comparing one.
     """
-    import mojolearn as ml
+    import mojolearn_capi as ml  # the shipped adapter over the C library (never the old package)
     rng = np.random.default_rng(2)
     idx = rng.integers(0, 8, size=(4096, 8)).astype(np.float32)   # tie-rich
     q = rng.integers(0, 8, size=(64, 8)).astype(np.float32)
@@ -507,7 +507,7 @@ def main():
         explicit = any(a.startswith("--repeats") for a in sys.argv[1:])
         return concurrent_probe(args.repeats if explicit else 12)
 
-    import mojolearn as ml
+    import mojolearn_capi as ml  # the shipped adapter over the C library (never the old package)
 
     mode = ml.numeric_mode()
     want = os.environ.get("MOJOLEARN_NUMERIC_MODE", "fast").strip().lower() or "fast"

@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE KERNEL-METHODS FAMILY UNIT of the split C library (lane split-build, 2026-12-08; core/split_unit.mojo; the form
+of capi/split/unit_neural.mojo): KernelSvm, KernelRidge, KernelApprox, NaiveBayes, Discriminant, Gp (fam2b), with the
+statements of core/member_route_resolve.mojo for them. Exports `mjunit_kernel_v1` only."""
+from core.native_descriptor_abi import NativeDescriptorError
+from core.member_abi import MemberPlan
+from core.member_families import member_family_name
+from core.split_unit import (
+    SPLIT_OP_HELLO, SPLIT_OP_REFUSAL, SPLIT_OP_ROUTE, SPLIT_OP_NEW_KIND, SPLIT_OP_WORDS, SPLIT_OP_FN_ROUTE,
+    split_int, split_unit_hello, split_put_text, split_put_plan, split_put_result, split_unit_fail, split_with_kind,
+    split_not_here,
+)
+from core.split_unit_map import SPLIT_UNIT_KERNEL
+from core.member_route_rows_fam2b import fam2b_route_serves, fam2b_route
+
+
+def _route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) raises -> MemberPlan:
+    if fam2b_route_serves(family):
+        return split_with_kind(fam2b_route(family, device, mode, vendor), kind)
+    raise split_not_here("kernel", "the " + member_family_name(family) + " member family")
+
+
+def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    if operation == SPLIT_OP_HELLO:
+        split_unit_hello(SPLIT_UNIT_KERNEL, aa, na)
+    elif operation == SPLIT_OP_REFUSAL:
+        split_put_text(split_int(aa, na, 0), String(""))  # fam2b has no rule of its own in the resolver
+    elif operation == SPLIT_OP_ROUTE:
+        split_put_plan(split_int(aa, na, 0), _route(split_int(pp, np, 0), split_int(pp, np, 1),
+            split_int(pp, np, 2), split_int(pp, np, 3), split_int(pp, np, 4)))
+    elif operation == SPLIT_OP_NEW_KIND:
+        split_put_result(result, -1)
+    elif operation == SPLIT_OP_WORDS:
+        pass
+    else:
+        raise split_not_here("kernel", "operation " + String(operation))
+
+
+@export
+def mjunit_kernel_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,
+                     context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    try:
+        _answer(operation, aa, na, pp, np, result)
+        return 0
+    except problem:
+        return split_unit_fail(problem, context, sink)

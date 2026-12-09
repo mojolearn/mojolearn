@@ -44,7 +44,8 @@ previous = mojolearn.set_numeric_mode("fast")            # returns the previous 
 mojolearn.set_numeric_mode("identical")                  # back to the default
 ```
 
-You can also set `MOJOLEARN_NUMERIC_MODE` in the environment before import.
+You can also choose a `fast` library for the whole process before import with `MOJOLEARN_LIB_NAME`; see
+[Devices and the CPU](devices.md#which-column-runs).
 
 Estimators that take a `numeric_mode=` argument, such as
 `RandomForestClassifier`, override the process mode per call. Asking a family for a mode it does not ship raises

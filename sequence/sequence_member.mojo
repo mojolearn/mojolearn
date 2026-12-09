@@ -174,8 +174,9 @@ from sequence.xseq_neural_run import (
     xseq_run_rnn_fit, xseq_run_rnn_layout, xseq_run_rnn_predict,
     XseqRnnFitOptions, XseqRnnPredictOptions, xseq_run_rnn_fit_options, xseq_run_rnn_predict_options,
     xseq_run_rnn_layout_dirs, xseq_run_rnn_param_count_dirs, xseq_run_rnn_fit_stream,
-    xseq_run_balanced_class_weights, xseq_run_step_weights, xseq_run_lengths_check,
+    xseq_run_balanced_class_weights, xseq_run_lengths_check,
 )
+from sequence.xseq_steps import xseq_run_step_weights  # lane split-build round 2: moved there unchanged
 from core.class_weight_plan import class_weight_plan
 from core.member_class_weight import MEMBER_CW_DICT
 from autograd.batch_source import SOURCE_PART_WORDS, RNN_STREAM_MONITOR_WORDS, RNN_STREAM_POSITION_WORDS

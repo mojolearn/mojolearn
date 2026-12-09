@@ -3,8 +3,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn
 """tools/test_targeted_rows.py -- tools/ops/targeted_rows.py (the targeted measurement, Andrew 2026-11-17) on
 in-memory fixtures (no box, no git archive): the selection reasons and their order, the estimate and the split under
-the cap, the interleave chunks, the box plan against the real planner, the lane -> estimator module -> bindings map,
-the changed-lane reason with a stubbed closure diff, the SUMMARY, and the job and stage wiring. Each test is
+the cap, the interleave chunks, the box plan against the real planner, the changed-lane reason with a stubbed closure diff, the SUMMARY, and the job and stage wiring. Each test is
 independent (the suite runs its files in parallel)."""
 import json
 import os
@@ -138,40 +137,24 @@ class BoxPlan(unittest.TestCase):
 
 
 class LaneMap(unittest.TestCase):
-    PKG = Path(HERE).parent / "bindings" / "mojolearn"
+    # old-python-core r3 L (2026-12-08): every race runs through the one C library, so its closure decides them all
 
-    def test_call_maps_to_module_and_bindings(self):
-        lazy = TR.lazy_names(self.PKG)
-        race = {"cells": [{"arm": "ours", "call": "mojolearn.DBSCAN(algorithm='brute', eps=3)"}]}
-        f, why = TR.race_module(race, lazy, self.PKG)
-        self.assertEqual((f.name, why), ("density.py", None))
-        self.assertIn("_mojolearn_estimators", TR.module_bindings(f))
-        self.assertEqual(TR.script_of("_mojolearn_x_trees"), "build_x_trees.sh")
-        self.assertEqual(TR.script_of("_mojolearn"), "build.sh")
+    def test_the_library_root_exists(self):
+        self.assertTrue((Path(HERE).parent / TR.CAPI_ROOT).is_file())
 
-    def test_uncertain_without_a_call(self):
-        f, why = TR.race_module({"cells": [{"arm": "ours"}]}, TR.lazy_names(self.PKG), self.PKG)
-        self.assertIsNone(f)
-        self.assertIn("no public estimator", why)
-
-    def test_changed_reason_from_the_closure_digests(self):
-        races = {A: {"cells": [{"arm": "ours", "call": "mojolearn.KNeighborsRegressor()"}]},
-                 B: {"cells": [{"arm": "ours", "call": "mojolearn.DBSCAN()"}]},
-                 C: {"cells": [{"arm": "ours"}]}}
-        lazy = TR.lazy_names(self.PKG)
-        fa, _ = TR.race_module(races[A], lazy, self.PKG)
-        scripts_a = {TR.script_of(b) for b in TR.module_bindings(fa)}
-        closures = {s: {"sources": ["core/x.mojo"]} for s in ("build_estimators.sh", "build_estimators_host.sh")}
-        closures.update({s: {"sources": []} for s in scripts_a})
-        changed = {s: s == "build_estimators.sh" for s in closures}
-        with mock.patch.object(TR, "closure_change", return_value=(changed, ["core/x.mojo"], closures)):
+    def test_changed_reason_from_the_library_closure(self):
+        races = {A: {"cells": [{"arm": "ours"}]}, B: {"cells": [{"arm": "ours"}]}, C: {"cells": [{"arm": "ours"}]}}
+        with mock.patch.object(TR, "closure_change", return_value=["core/x.mojo"]):
             out, notes = TR.changed_races([A, B, C, D], {"races": races}, "HEAD")
-        self.assertEqual(out.get(B), "changed")            # DBSCAN -> density.py -> _mojolearn_estimators changed
-        self.assertEqual(out.get(C), "changed?")           # no call recorded: included
+        self.assertEqual({r: out.get(r) for r in (A, B, C)}, {A: "changed", B: "changed", C: "changed"})
         self.assertEqual(out.get(D), "changed?")           # never ran in the stored board: included
-        if "build_estimators.sh" not in scripts_a:
-            self.assertNotIn(A, out)
-        self.assertIn("closures changed 1 of", notes[0])
+        self.assertIn("1 files changed", notes[0])
+        self.assertIn("never ran it 1", notes[1])
+
+    def test_unchanged_library_selects_only_never_ran(self):
+        with mock.patch.object(TR, "closure_change", return_value=[]):
+            out, notes = TR.changed_races([A, D], {"races": {A: {"cells": []}}}, "HEAD")
+        self.assertEqual(out, {D: "changed?"})
 
 
 class Summary(unittest.TestCase):

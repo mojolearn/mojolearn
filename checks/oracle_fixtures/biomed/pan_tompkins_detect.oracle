@@ -9,7 +9,7 @@
 oracle 1
 family biomed
 endpoint mojolearn.pan_tompkins_detect
-reference wfdb 4.1.2 rdrecord / rdann of the MIT-BIH Arrhythmia Database (PhysioNet mitdb 1.0.0), the expert beat annotations as the reference; wfdb's XQRS on the same excerpt for the record (its statistics in `why`)
+reference wfdb 6.1.0 rdrecord / rdann of the MIT-BIH Arrhythmia Database (PhysioNet mitdb 1.0.0), the expert beat annotations as the reference; wfdb's XQRS on the same excerpt for the record (its statistics in `why`)
 call mojolearn.ecg.pan_tompkins_detect(sig, fs); compare_annotations(ref, detected, 0.15 * fs)
 regenerate ~/mojolearn-evidence/oracle-venv/bin/python -I tools/oracle/gen_biomed.py --write
 case mitdb_100
@@ -25,7 +25,7 @@ in64 36 36 4645216725028044800 4649034229399683072 4651532319817990144 465312881
 out 1 1 plain 0 4584304132692975288 4607182418800017408
 out 1 1 plain 0 4584304132692975288 4607182418800017408
 out 1 1 plain 0 4624296097384025293 0
-why record 100, lead 0, the first 30 s (beats within 0.5 s of either end left out): sensitivity and positive predictivity within 0.03 of 1 and the mean timing error within 40 ms; wfdb's XQRS on this excerpt: sensitivity 1.0000, positive predictivity 0.9730
+why record 100, lead 0, the first 30 s (beats within 0.5 s of either end left out): sensitivity and positive predictivity within 0.03 of 1 and the mean timing error within 40 ms; wfdb's XQRS on this excerpt: sensitivity 1.0000, positive predictivity 1.0000
 end
 case mitdb_105
 op BIO_OP_DETECT
@@ -40,7 +40,7 @@ in64 40 40 4641135337865740288 4646782429585997824 4649438849678704640 465169944
 out 1 1 plain 0 4584304132692975288 4607182418800017408
 out 1 1 plain 0 4584304132692975288 4607182418800017408
 out 1 1 plain 0 4624296097384025293 0
-why record 105, lead 0, the first 30 s (beats within 0.5 s of either end left out): sensitivity and positive predictivity within 0.03 of 1 and the mean timing error within 40 ms; wfdb's XQRS on this excerpt: sensitivity 1.0000, positive predictivity 0.9756
+why record 105, lead 0, the first 30 s (beats within 0.5 s of either end left out): sensitivity and positive predictivity within 0.03 of 1 and the mean timing error within 40 ms; wfdb's XQRS on this excerpt: sensitivity 1.0000, positive predictivity 1.0000
 end
 case mitdb_119
 op BIO_OP_DETECT
@@ -70,5 +70,5 @@ in64 50 50 4641557550330806272 4647204642051063808 4649342092655460352 465071428
 out 1 1 plain 0 4584304132692975288 4607182418800017408
 out 1 1 plain 0 4584304132692975288 4607182418800017408
 out 1 1 plain 0 4624296097384025293 0
-why record 208, lead 0, the first 30 s (beats within 0.5 s of either end left out): sensitivity and positive predictivity within 0.03 of 1 and the mean timing error within 40 ms; wfdb's XQRS on this excerpt: sensitivity 0.6200, positive predictivity 0.9394
+why record 208, lead 0, the first 30 s (beats within 0.5 s of either end left out): sensitivity and positive predictivity within 0.03 of 1 and the mean timing error within 40 ms; wfdb's XQRS on this excerpt: sensitivity 0.6200, positive predictivity 1.0000
 end

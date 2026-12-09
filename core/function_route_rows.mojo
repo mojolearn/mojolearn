@@ -1,0 +1,187 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE FUNCTION ROUTE ROWS' DISPATCH (moved out of core/function_route.mojo unchanged, statement for statement, by lane
+split-build, 2026-12-08): `function_rows_route(table)`, the route of one entry table on this library's column (the
+metrics tables' rows, now core/function_rows_metrics.mojo, then every core/function_rows_<lane>.mojo), asked ONCE PER
+FUNCTION PER PROCESS by
+core/function_route.mojo `_plan_build`. core/function_route.mojo's module note describes the rows' form.
+
+WHY ITS OWN FILE. This module is the one place the function route imports the rows files (and through them every
+function family's entries and kernels). The split C library (core/split_unit.mojo, `tools/ops/capi_build.sh --split`)
+stages capi/split/front/core/function_route_rows.mojo over this file, so the front library's function route asks the
+family unit that holds the rows instead of compiling them in; the plan table, the call and the sizing in
+core/function_route.mojo are the same file in both builds. The single-unit build compiles exactly what it compiled
+before the move. A wiring lane adds its import and its two dispatch lines HERE.
+"""
+from core.member_route_rule import member_route_column_name
+from core.function_call import FunctionRoute
+# the metrics tables (the template rows, core/function_route.mojo's own before lane split-build moved them to a rows
+# file of their own, unchanged) and the x_metrics program entry of each column
+from core.function_rows_metrics import fn_metrics_route_serves, fn_metrics_route, FN_METRICS_ROUTE_TABLES
+# ---- the rows files' imports (W1 / W2 add one line per core/function_rows_<lane>.mojo)
+# lane FORMATS (wired by P3-W1-AUDIT, p3-formats-RESULT.md SHARED NEED 3): `supported_formats`' table
+from core.function_rows_formats import fn_formats_route_serves, fn_formats_route, FN_FORMATS_ROUTE_TABLES
+# lane F9 (wired by W1C-CAPI, p3-f9-RESULT.md WIRING LINES): the runtime and tsa stationarity tables
+from core.function_rows_f9 import fn_f9_route_serves, fn_f9_route, FN_F9_ROUTE_TABLES
+# lane M-GBDT (wired by W1C-CAPI, audit-p3-m-gbdt-RESULT.md WIRING LINES): catboost_auto_learning_rate's table
+from core.function_rows_p3gbdt import fn_p3gbdt_route_serves, fn_p3gbdt_route, FN_P3GBDT_ROUTE_TABLES
+# ---- the second batch (wired by W2-CAPI, 2026-12-06: each lane's audited WIRING LINES; every rows file keeps its device
+#      tables behind `comptime if MEMBER_ROUTE_COLUMN_HOST`, so a CPU library elaborates none of them)
+# lane F1 / F1b: the metrics function table (46 ops; its own cluster / R2 companions)
+from core.function_rows_f1 import fn_f1_route_serves, fn_f1_route, FN_F1_ROUTE_TABLES
+# lane F2a: stats, preprocessing functions
+from core.function_rows_f2a import fn_f2a_route_serves, fn_f2a_route, FN_F2A_ROUTE_TABLES
+# lane F2b: survival functions, scorecard
+from core.function_rows_f2b import fn_f2b_route_serves, fn_f2b_route, FN_F2B_ROUTE_TABLES
+# lane F3a: linalg, linalg_fast
+from core.function_rows_f3a import fn_f3a_route_serves, fn_f3a_route, FN_F3A_ROUTE_TABLES
+# lane F3b: fft, decomposition functions
+from core.function_rows_f3b import fn_f3b_route_serves, fn_f3b_route, FN_F3B_ROUTE_TABLES
+# lane F4: image, medimg, signal, neuralops
+from core.function_rows_f4 import fn_f4_route_serves, fn_f4_route, FN_F4_ROUTE_TABLES
+# lane F5: astro, pde, portfolio, pharmadev, mcrisk, optimize, pharmacometrics
+from core.function_rows_f5 import fn_f5_route_serves, fn_f5_route, FN_F5_ROUTE_TABLES
+# lane F6a: conformal, causal, resample
+from core.function_rows_f6a import fn_f6a_route_serves, fn_f6a_route, FN_F6A_ROUTE_TABLES
+# lane F6b: bayes, chem, geostat functions
+from core.function_rows_f6b import fn_f6b_route_serves, fn_f6b_route, FN_F6B_ROUTE_TABLES
+# lane F7: graph, manifold functions
+from core.function_rows_f7 import fn_f7_route_serves, fn_f7_route, FN_F7_ROUTE_TABLES
+# lane F8: model_selection functions
+from core.function_rows_f8 import fn_f8_route_serves, fn_f8_route, FN_F8_ROUTE_TABLES
+# lane N-NLME: pharmacometrics.read_nmtran / write
+from core.function_rows_p3nlme import fn_p3nlme_route_serves, fn_p3nlme_route, FN_P3NLME_ROUTE_TABLES
+# lane NEW-SIGNAL: the spectral table
+from core.function_rows_new_signal import fn_new_signal_route_serves, fn_new_signal_route, FN_NEW_SIGNAL_ROUTE_TABLES
+# lane NEW-CSP: the cross-spectral table
+from core.function_rows_new_csp import fn_new_csp_route_serves, fn_new_csp_route, FN_NEW_CSP_ROUTE_TABLES
+# lane NEW-FINANCE: covariance, portfolio CVaR
+from core.function_rows_new_finance import fn_new_finance_route_serves, fn_new_finance_route, FN_NEW_FINANCE_ROUTE_TABLES
+# lane NEW-BIOMED: time-varying Cox, the Cox path, ECG
+from core.function_rows_biomed import fn_biomed_route_serves, fn_biomed_route, FN_BIOMED_ROUTE_TABLES
+# wave 1 of everything behind the C interface (lane wire-core, 2026-12-07; each lane's RESULT "WIRING"):
+# lane NN1 (ops.gradcheck, BatchSource.seal), NN2b (the training functions), LM1 (lm_corpus), LM3 (the HF models'
+# functions), misc-b (check, recipe, runtime), misc-a (model selection CV tools, host models), P1a (parallel classical),
+# P1b (parallel ensemble / forecasting / GP / graph / preprocessing / model selection), P1c (cross_vendor)
+from core.function_rows_nn1 import fn_nn1_route_serves, fn_nn1_route, FN_NN1_ROUTE_TABLES
+from core.function_rows_nn2b import fn_nn2b_route_serves, fn_nn2b_route, FN_NN2B_ROUTE_TABLES
+from core.function_rows_lm1 import fn_lm1_route_serves, fn_lm1_route, FN_LM1_ROUTE_TABLES
+from core.function_rows_lm3 import fn_lm3_route_serves, fn_lm3_route, FN_LM3_ROUTE_TABLES
+# the second wave (lane integ2): lm2b's SmallByteLanguageModelTrainer.parameter_registry function table
+from core.function_rows_lm2b import fn_lm2b_route_serves, fn_lm2b_route, FN_LM2B_ROUTE_TABLES
+from core.function_rows_custom_evidence import (
+    fn_custom_evidence_route_serves, fn_custom_evidence_route, FN_CUSTOM_EVIDENCE_ROUTE_TABLES,
+)
+from core.function_rows_misc_b import fn_misc_b_route_serves, fn_misc_b_route, FN_MISC_B_ROUTE_TABLES
+from core.function_rows_misca import fn_misca_route_serves, fn_misca_route, FN_MISCA_ROUTE_TABLES
+from core.function_rows_p1a import fn_p1a_route_serves, fn_p1a_route, FN_P1A_ROUTE_TABLES
+from core.function_rows_p1b import fn_p1b_route_serves, fn_p1b_route, FN_P1B_ROUTE_TABLES
+from core.function_rows_p1c import fn_p1c_route_serves, fn_p1c_route, FN_P1C_ROUTE_TABLES
+# the move lanes (lane wire5-core): lane recipe-core's verify_recipe (`verify --recipe` in core)
+from core.function_rows_recipe import fn_recipe_route_serves, fn_recipe_route, FN_RECIPE_ROUTE_TABLES
+# lane core-formats (W1): the medical-image formats table (core/function_rows_medimage.mojo, on lane/core-formats: this
+# line compiles once that lane is merged into the same integration branch)
+from core.function_rows_medimage import fn_medimage_route_serves, fn_medimage_route, FN_MEDIMAGE_ROUTE_TABLES
+# lane hdf5 (W1, wired by genfix4): the .h5ad reader (core/function_rows_h5ad.mojo)
+from core.function_rows_h5ad import fn_h5ad_route_serves, fn_h5ad_route, FN_H5AD_ROUTE_TABLES
+# lane wire6 (core-verify-commands W-VC1): the verify subcommands' table, its entry LATE-BOUND (the row imports no entry:
+# core/function_rows_verify_commands.mojo module note)
+from core.function_rows_verify_commands import (
+    fn_verify_commands_route_serves, fn_verify_commands_route, FN_VERIFY_COMMANDS_ROUTE_TABLES,
+)
+
+#: The metrics tables (core/function_route.mojo's own before the move; the refusal's words name them first).
+comptime FUNCTION_ROUTE_OWN_TABLES = FN_METRICS_ROUTE_TABLES
+
+
+def function_rows_route(table: String) raises -> FunctionRoute:
+    """The route of `table` on this library's column: the metrics rows, then every rows file's, else a refusal naming
+    the routed tables. Once per function per process (at its plan: core/function_route.mojo `_plan_build`)."""
+    if fn_metrics_route_serves(table):
+        return fn_metrics_route(table)
+    # ---- the rows files' dispatch (W1 wires wave 1's, W2 wave 2's: two lines per core/function_rows_<lane>.mojo)
+    #     if fn_<lane>_route_serves(table):
+    #         return fn_<lane>_route(table)
+    if fn_formats_route_serves(table):
+        return fn_formats_route(table)
+    if fn_f9_route_serves(table):
+        return fn_f9_route(table)
+    if fn_p3gbdt_route_serves(table):
+        return fn_p3gbdt_route(table)
+    # the second batch (W2-CAPI): one compare chain per table, once per function per process (at its plan)
+    if fn_f1_route_serves(table):
+        return fn_f1_route(table)
+    if fn_f2a_route_serves(table):
+        return fn_f2a_route(table)
+    if fn_f2b_route_serves(table):
+        return fn_f2b_route(table)
+    if fn_f3a_route_serves(table):
+        return fn_f3a_route(table)
+    if fn_f3b_route_serves(table):
+        return fn_f3b_route(table)
+    if fn_f4_route_serves(table):
+        return fn_f4_route(table)
+    if fn_f5_route_serves(table):
+        return fn_f5_route(table)
+    if fn_f6a_route_serves(table):
+        return fn_f6a_route(table)
+    if fn_f6b_route_serves(table):
+        return fn_f6b_route(table)
+    if fn_f7_route_serves(table):
+        return fn_f7_route(table)
+    if fn_f8_route_serves(table):
+        return fn_f8_route(table)
+    if fn_p3nlme_route_serves(table):
+        return fn_p3nlme_route(table)
+    if fn_new_signal_route_serves(table):
+        return fn_new_signal_route(table)
+    if fn_new_csp_route_serves(table):
+        return fn_new_csp_route(table)
+    if fn_new_finance_route_serves(table):
+        return fn_new_finance_route(table)
+    if fn_biomed_route_serves(table):
+        return fn_biomed_route(table)
+    # wave 1 of everything behind the C interface (lane wire-core, each lane's WIRING lines)
+    if fn_nn1_route_serves(table):
+        return fn_nn1_route(table)
+    if fn_nn2b_route_serves(table):
+        return fn_nn2b_route(table)
+    if fn_lm1_route_serves(table):
+        return fn_lm1_route(table)
+    if fn_lm3_route_serves(table):
+        return fn_lm3_route(table)
+    if fn_lm2b_route_serves(table):
+        return fn_lm2b_route(table)
+    if fn_custom_evidence_route_serves(table):
+        return fn_custom_evidence_route(table)
+    if fn_verify_commands_route_serves(table):
+        return fn_verify_commands_route(table)  # lane wire6 (W-VC1), after custom_evidence
+    if fn_misc_b_route_serves(table):
+        return fn_misc_b_route(table)
+    if fn_misca_route_serves(table):
+        return fn_misca_route(table)
+    if fn_p1a_route_serves(table):
+        return fn_p1a_route(table)
+    if fn_p1b_route_serves(table):
+        return fn_p1b_route(table)
+    if fn_p1c_route_serves(table):
+        return fn_p1c_route(table)
+    # the move lanes (lane wire5-core, 2026-12-07): lane recipe-core's verify_recipe
+    if fn_recipe_route_serves(table):
+        return fn_recipe_route(table)
+    if fn_medimage_route_serves(table):
+        return fn_medimage_route(table)
+    if fn_h5ad_route_serves(table):
+        return fn_h5ad_route(table)
+    return FunctionRoute.refused("NotImplementedError: mojolearn core: the function entry table '" + table
+        + "' has no route in this library (" + member_route_column_name() + "); routed: " + FUNCTION_ROUTE_OWN_TABLES
+        + ", " + FN_FORMATS_ROUTE_TABLES + ", " + FN_F9_ROUTE_TABLES + ", " + FN_P3GBDT_ROUTE_TABLES + ", "
+        + FN_F1_ROUTE_TABLES + ", " + FN_F2A_ROUTE_TABLES + ", " + FN_F2B_ROUTE_TABLES + ", " + FN_F3A_ROUTE_TABLES
+        + ", " + FN_F3B_ROUTE_TABLES + ", " + FN_F4_ROUTE_TABLES + ", " + FN_F5_ROUTE_TABLES + ", "
+        + FN_F6A_ROUTE_TABLES + ", " + FN_F6B_ROUTE_TABLES + ", " + FN_F7_ROUTE_TABLES + ", " + FN_F8_ROUTE_TABLES
+        + ", " + FN_P3NLME_ROUTE_TABLES + ", " + FN_NEW_SIGNAL_ROUTE_TABLES + ", " + FN_NEW_CSP_ROUTE_TABLES + ", "
+        + FN_NEW_FINANCE_ROUTE_TABLES + ", " + FN_BIOMED_ROUTE_TABLES + ", " + FN_NN1_ROUTE_TABLES + ", "
+        + FN_NN2B_ROUTE_TABLES + ", " + FN_LM1_ROUTE_TABLES + ", " + FN_LM3_ROUTE_TABLES + ", " + FN_LM2B_ROUTE_TABLES + ", " + FN_CUSTOM_EVIDENCE_ROUTE_TABLES
+        + ", " + FN_MISC_B_ROUTE_TABLES
+        + ", " + FN_MISCA_ROUTE_TABLES + ", " + FN_P1A_ROUTE_TABLES + ", " + FN_P1B_ROUTE_TABLES + ", "
+        + FN_P1C_ROUTE_TABLES + ", " + FN_RECIPE_ROUTE_TABLES + ", " + FN_MEDIMAGE_ROUTE_TABLES + ", "
+        + FN_H5AD_ROUTE_TABLES + ", " + FN_VERIFY_COMMANDS_ROUTE_TABLES)

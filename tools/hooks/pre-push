@@ -29,9 +29,8 @@
 # judge against the merge-base; removing the test file itself is refused too.
 #
 # Which refs the remaining checks judge:
-#   refs/heads/main                       the whole tree
-#   refs/heads/<anything else>            --branch: only what it adds over its
-#                                         merge-base with main (lane/*, fix/*, ...)
+#   refs/heads/* (main, lane/*, fix/*, ...) the pushed tree (the tombstone fence
+#                                         against its merge-base with main)
 #   refs/heads/archive/*, refs/tags/archive-*, refs/tags/archive/*
 #                                         SKIPPED, with one line saying so: archive
 #                                         refs are never merged, so the
@@ -56,7 +55,7 @@ here=$(dirname "$0")
 # installed copies never update themselves (an Oct 8 copy refused tagged driver loops on 2026-10-17): say so when the
 # checkout's hooks differ from the installed ones
 top=$(git rev-parse --show-toplevel 2>/dev/null)
-for f in pre-push mojo_import_graph.py rebuild_fence.py; do
+for f in pre-push; do
     if [ -f "$top/tools/hooks/$f" ] && ! cmp -s "$top/tools/hooks/$f" "$here/$f"; then
         echo "pre-push: the installed $f differs from tools/hooks/$f in this checkout; run bash tools/hooks/install.sh" >&2
     fi
@@ -74,12 +73,9 @@ echo "$refs" | while read -r local_ref local_sha remote_ref remote_sha; do
         refs/heads/*) ;;
         *) continue ;;
     esac
-    # a push to main is judged on the whole tree; any other branch only on what
-    # it adds over its merge-base with main (owner, 2026-10-07)
-    mode=--branch
-    [ "$remote_ref" = "refs/heads/main" ] && mode=
-    # the rebuild fence (2026-10-17): a lane change to a module most bindings import is refused
-    if [ -f "$here/rebuild_fence.py" ]; then python3 "$here/rebuild_fence.py" "$local_sha" $mode || exit 4; fi
+    # (The rebuild fence, 2026-10-17, refused a lane change to a module most of the old Python package's bindings
+    # imported, judged on the whole tree for main and on what a branch adds otherwise; it went with those bindings,
+    # old-python-core r3, and with it the only check that read that --branch mode.)
     # the tombstone fence (2026-10-28): the record only grows (tools/tests/test_tombstones_preserved.py,
     # the pushed commit's copy, judged against the merge-base with main)
     tomb_test=tools/tests/test_tombstones_preserved.py
@@ -133,24 +129,8 @@ echo "$refs" | while read -r local_ref local_sha remote_ref remote_sha; do
         [ $status -eq 0 ] || { echo "pre-push: REFUSED by tools/block_tables_check.py: a layer code is missing from a table" >&2; exit 4; }
     fi
 
-    # The runtime's host route table (lane host-surface-1, 2026-11-28): bindings/mojolearn/_host_routes.py is
-    # generated from host_surface.py and its _surface_<lane>.py fragments by tools/host_routes_table.py, and
-    # `import mojolearn` reads it instead of the manifest. A manifest edit that changes a route, an alias or an
-    # expansion binding without `--write` is refused. The pushed tree's generator, manifest, fragments and table,
-    # exported to a scratch directory (the manifest reads its fragments beside itself); seconds.
-    if git cat-file -e "$local_sha:tools/host_routes_table.py" 2>/dev/null; then
-        routes=$(mktemp -d "${TMPDIR:-/tmp}/host-routes.XXXXXX") || exit 4
-        mkdir -p "$routes/pkg" || { rm -rf "$routes"; exit 4; }
-        git show "$local_sha:tools/host_routes_table.py" >"$routes/host_routes_table.py" || { rm -rf "$routes"; exit 4; }
-        for f in $(git ls-tree --name-only "$local_sha" bindings/mojolearn/ | grep -E '/(host_surface|_host_routes|_surface_[a-z]+)\.py$'); do
-            git show "$local_sha:$f" >"$routes/pkg/${f##*/}" || { rm -rf "$routes"; exit 4; }
-        done
-        python3 "$routes/host_routes_table.py" --check --pkg "$routes/pkg" >"$routes/check.log" 2>&1
-        status=$?
-        grep -E 'STALE|run python3' "$routes/check.log" | cut -c1-240 | head -n 20 >&2
-        rm -rf "$routes"
-        [ $status -eq 0 ] || { echo "pre-push: REFUSED by tools/host_routes_table.py --check: bindings/mojolearn/_host_routes.py disagrees with host_surface.py" >&2; exit 4; }
-    fi
+    # (The old Python package's host route table check, tools/host_routes_table.py --check, went with that package,
+    # old-python-core r3.)
 
     # Run output stays out of the tree (2026-11-21): new files under bench/results/ outside the allowlist,
     # new *.log there and new docs/handoffs/ files are refused; they belong in ~/mojolearn-evidence/ and R2.

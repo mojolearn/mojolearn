@@ -20,12 +20,10 @@ for h in pre-commit pre-push; do
     chmod +x "$hooks/$h"
     echo "installed $hooks/$h"
 done
-# Rebuild scope uses only the import graph, with no runtime classification.
-cp "$here/mojo_import_graph.py" "$hooks/mojo_import_graph.py"
-# the rebuild fence (2026-10-17): refuses a lane change to a module most bindings import
-cp "$here/rebuild_fence.py" "$hooks/rebuild_fence.py"
-chmod +x "$hooks/rebuild_fence.py"
 # Owner 2026-11-10: retire the misleading Python source guard, including
-# its previously installed copy in the shared hooks directory.
-rm -f "$hooks/no_python_in_kernels.py" "$hooks/no_compute_in_shells.py" "$hooks/no_host_routes.py" "$hooks/no_runtime_import_module.py"
-echo "installed $hooks/mojo_import_graph.py"
+# its previously installed copy in the shared hooks directory. The rebuild
+# fence (rebuild_fence.py and its mojo_import_graph.py) counted the old Python
+# package's binding builds a change reaches; it went with those bindings
+# (old-python-core r3, held at 59f6732427), and its installed copies go here.
+rm -f "$hooks/no_python_in_kernels.py" "$hooks/no_compute_in_shells.py" "$hooks/no_host_routes.py" "$hooks/no_runtime_import_module.py" \
+      "$hooks/rebuild_fence.py" "$hooks/mojo_import_graph.py"

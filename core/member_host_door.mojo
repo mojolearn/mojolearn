@@ -222,7 +222,9 @@ from core.sequential_layers_result import sequential_layers_result, SEQUENTIAL_L
 from core.member_families import MEMBER_FAMILY_NN_SEQUENTIAL
 from core.member_families import MEMBER_FAMILY_NN_OPTIM  # old-python-core r2 F13 (`_optim_device_word`)
 from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR
-from training.optim_member import optim_member_device_set  # already in this file's closure (the nn2b route rows)
+# lane split-build round 2: through core/seam_nn_optim.mojo (the inlined direct call in the single library; the neural
+# unit's entry in a split build)
+from core.seam_nn_optim import seam_optim_device_set
 
 
 #: Or-ed into a view's dtype word by an adapter (the C API's MOJOLEARN_LAYOUT_COLUMN_MAJOR mirrors it;
@@ -3345,7 +3347,7 @@ def _optim_device_word(plan: MemberPlan, state: Int, keys: List[String], values:
     if word.byte_length() == 0:
         return
     try:
-        optim_member_device_set(state, word, schedule)
+        seam_optim_device_set(state, word, schedule)
     except error:
         var free = MemberCall(plan.route, state)
         try:

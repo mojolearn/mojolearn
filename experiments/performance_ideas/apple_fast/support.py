@@ -4,7 +4,6 @@ Fixtures may use NumPy for input construction and independent quality oracles;
 none of these functions is imported by mojolearn's public runtime.
 """
 import argparse
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -15,6 +14,10 @@ import time
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / 'tools'))
 CALLERS = Path(__file__).resolve().parent / 'callers'
+# An arm is ONE core library (tools/capi_ab_arm.py): the Metal column in the fast mode, loaded by the shipped
+# adapter through MOJOLEARN_LIB_DIR / MOJOLEARN_LIB_NAME. The old per-family bindings, their
+# `<family>_numeric_mode()` / `<family>_vendor()` probes and their reach counters are gone with the old package.
+LIBRARY_TARGET, LIBRARY_MODE = 'metal', 'fast'
 
 
 def card(idea):
@@ -30,25 +33,25 @@ def caller(idea, name='caller.py'):
 
 def apple_fast(load_product=True):
     if not __debug__:raise RuntimeError('quality qualification requires Python assertions enabled')
-    if os.environ.get('MOJOLEARN_NUMERIC_MODE') != 'fast' or os.environ.get('MOJOLEARN_VENDOR') != 'apple':
-        raise RuntimeError('requires explicit Apple FAST mode')
+    import capi_ab_arm
+    if load_product and os.environ.get('MOJOLEARN_LIB_NAME') != capi_ab_arm.library_name(LIBRARY_TARGET, LIBRARY_MODE):
+        raise RuntimeError('requires the arm\'s Apple fast library (MOJOLEARN_LIB_NAME, set by pair.py)')
     chip = subprocess.check_output(['sysctl', '-n', 'machdep.cpu.brand_string'], text=True).strip()
     correctness_only=os.environ.get('MOJOLEARN_EXPERIMENT_CORRECTNESS_ONLY')=='1'
     if 'Apple M3 Ultra' not in chip and not ('Apple M4' in chip and correctness_only):
         raise RuntimeError('requires retained M3 Ultra, or explicit untimed M4 correctness verification')
     if load_product:
-        import mojolearn
+        import mojolearn_capi as mojolearn
+        binding_check()
         return mojolearn
     return None
 
 
-def binding_check(binding, family):
-    mode = getattr(binding, family + '_numeric_mode')()
-    vendor = getattr(binding, family + '_vendor')()
-    if int(mode) != 0 or str(vendor) != 'metal':
-        raise RuntimeError('hidden non-FAST/non-Apple binding: ' + family)
-    path = Path(binding.__file__).resolve()
-    return dict(path=str(path), sha256=hashlib.sha256(path.read_bytes()).hexdigest(), mode='fast', vendor='metal')
+def binding_check():
+    """The arm's library as loaded (path, sha256, column), refusing any but the Metal column in the fast mode.
+    The packet keeps its `binding` field: pair.py checks its sha256 against the arm's built library."""
+    import capi_ab_arm
+    return capi_ab_arm.loaded_library(vendor='metal', mode=LIBRARY_MODE)
 
 
 def consumed(call):
@@ -86,7 +89,7 @@ def capture_main(exercise):
         packet=discard_times(packet)
     packet.update(schema=1, arm=args.arm, variant=args.variant,
                   source_sha=subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
-                  mode='fast', vendor='apple', timing_contract='public caller through first read',
+                  mode=LIBRARY_MODE, vendor='apple', timing_contract='public caller through first read',
                   digest_equality_required=False, promotion_authorized=False,
                   correctness_only=correctness_only,performance='pending',
                   verification_host=subprocess.check_output(['sysctl','-n','machdep.cpu.brand_string'],text=True).strip())

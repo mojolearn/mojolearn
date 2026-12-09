@@ -26,11 +26,11 @@ jobs:
         with:
           python-version: "3.12"
       - name: Syntax
-        run: python -m py_compile bindings/mojolearn_diagnostics.py
+        run: python -m py_compile python_capi/mojolearn_diagnostics.py
       - name: Doctor works without an installed native package
         run: |
           set +e
-          python bindings/mojolearn_diagnostics.py doctor --json > doctor.json
+          python python_capi/mojolearn_diagnostics.py doctor --json > doctor.json
           status=$?
           set -e
           test "$status" -eq 1
@@ -38,7 +38,7 @@ jobs:
       - name: Support bundle is complete and path-safe
         run: |
           echo 'print("minimal reproducer")' > reproduce.py
-          python bindings/mojolearn_diagnostics.py bug-report reproduce.py --output report.zip
+          python python_capi/mojolearn_diagnostics.py bug-report reproduce.py --output report.zip
           python - <<'PY'
           import zipfile
           with zipfile.ZipFile("report.zip") as archive:

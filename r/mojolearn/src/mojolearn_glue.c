@@ -180,7 +180,9 @@ SEXP ml_abi_check(SEXP wrappers_hash) {
 #define ML_R_INTEGERS (MOJOLEARN_DTYPE_I32 | MOJOLEARN_LAYOUT_COLUMN_MAJOR)
 
 static void ml_matrix_shape(SEXP X, int64_t *rows, int64_t *cols) {
-    if (TYPEOF(X) != REALSXP) Rf_error("X must be a double matrix (R/model.R converts an integer one)");
+    if (TYPEOF(X) != REALSXP && TYPEOF(X) != INTSXP && TYPEOF(X) != LGLSXP) {
+        Rf_error("X must be a double, integer or logical matrix");
+    }
     SEXP dim = Rf_getAttrib(X, R_DimSymbol);
     if (TYPEOF(dim) != INTSXP || XLENGTH(dim) != 2) Rf_error("X must be a matrix");
     *rows = INTEGER(dim)[0];
@@ -292,10 +294,11 @@ static int64_t ml_step_width(int64_t cols, int64_t flags) {
 static void *ml_alloc(int64_t count, size_t elem);  /* below */
 
 /* ---- THE TABLE X (lane forms-c, ABI 15; capi/mojolearn_core.h "A TABLE X", plan TABLE_FORM "r") ----------------------
- * A data frame with a character or factor column (R/model.R `.ml_table` marks it "mojolearn_table", its integer and
- * logical columns as doubles so that R's NA stays NaN) is ONE borrowed mojolearn_table of one piece per column, passed
- * where x goes with MOJOLEARN_X_TABLE:
+ * A data frame with a character or factor column (R/model.R `.ml_table` marks it "mojolearn_table") is ONE borrowed
+ * mojolearn_table of one piece per column, passed where x goes with MOJOLEARN_X_TABLE:
  *   - a double column: a NUMBERS piece, a rank-1 strided descriptor of R's own doubles (no copy);
+ *   - an integer or logical column: a NUMBERS piece of R's own int32 (no copy) with MOJOLEARN_STRIDED_INT_NA (lane
+ *     old-python-core r3 NA): the core reads NA_integer_ / NA as NaN (R/model.R made a double copy before);
  *   - a factor: a CODES piece, its integer codes by pointer (from 1, NA_integer_ missing: MOJOLEARN_COLUMN_ONE_BASED;
  *     no code shifted here) and its levels as its one category piece (CELLS);
  *   - a character column: a CELLS piece laid out ONCE (`ml_cells_piece`): a uint8 tag per row (CELL_TEXT, or CELL_NONE
@@ -315,6 +318,16 @@ static const mojolearn_strided *ml_strided1(const void *data, int64_t dtype, int
     d->rank = 1;
     d->extent0 = n;
     d->stride0 = item;
+    return d;
+}
+
+/* R's int32 elements (an integer or logical vector / array): MOJOLEARN_DTYPE_I32 with MOJOLEARN_STRIDED_INT_NA, so
+ * the core reads NA_integer_ and a logical NA (both INT_MIN) as NaN when it converts them once (lane old-python-core
+ * r3 NA; no copy here) */
+static const mojolearn_strided *ml_strided1_na(const int *data, int64_t n) {
+    mojolearn_strided *d = (mojolearn_strided *)ml_strided1((const void *)data, MOJOLEARN_DTYPE_I32, n,
+                                                            (int64_t)sizeof(int));
+    d->flags = MOJOLEARN_STRIDED_INT_NA;
     return d;
 }
 
@@ -388,8 +401,15 @@ static const void *ml_table(SEXP X, int64_t *rows, int64_t *cols, int64_t *dtype
             pc->rows = (int64_t)XLENGTH(col);
             pc->data = ml_strided1((const void *)REAL(col), MOJOLEARN_DTYPE_F64, (int64_t)XLENGTH(col),
                                    (int64_t)sizeof(double));
+        } else if (TYPEOF(col) == INTSXP || TYPEOF(col) == LGLSXP) {
+            /* R's int32 as it is (a logical's TRUE / FALSE are 1 / 0); NA read as NaN by the core */
+            memset(pc, 0, sizeof *pc);
+            pc->kind = MOJOLEARN_COLUMN_NUMBERS;
+            pc->feature = (int64_t)j;
+            pc->rows = (int64_t)XLENGTH(col);
+            pc->data = ml_strided1_na(TYPEOF(col) == LGLSXP ? LOGICAL(col) : INTEGER(col), (int64_t)XLENGTH(col));
         } else {
-            Rf_error("mojolearn: table column %lld is not double, character or a factor (R/model.R converts it)",
+            Rf_error("mojolearn: table column %lld is not double, integer, logical, character or a factor",
                      (long long)j + 1);
         }
     }
@@ -416,7 +436,10 @@ static const void *ml_x(SEXP X, ml_sparse_counted *sp, int64_t *rows, int64_t *c
     if (TYPEOF(X) == VECSXP) return ml_table(X, rows, cols, dtype);
     if (Rf_isS4(X)) return ml_sparse(X, sp, rows, cols, dtype);
     SEXP dim = Rf_getAttrib(X, R_DimSymbol);
-    if (TYPEOF(X) == REALSXP && TYPEOF(dim) == INTSXP && XLENGTH(dim) == 3) {
+    /* lane old-python-core r3 NA: an integer or logical X (matrix or rank 3) is R's own int32, lent as it is with
+     * MOJOLEARN_STRIDED_INT_NA (the core reads NA as NaN and converts once; R/model.R made a double copy before) */
+    int ints = TYPEOF(X) == INTSXP || TYPEOF(X) == LGLSXP;
+    if ((TYPEOF(X) == REALSXP || ints) && TYPEOF(dim) == INTSXP && XLENGTH(dim) == 3) {
         /* A RANK-3 X (rows x steps x features, R's column-major array): ONE strided descriptor of R's own doubles
          * (ABI 14, capi/mojolearn_core.h "A STRIDED ARRAY": X of rank 3 is n x t x f); the core converts it once
          * (lane adapters-cost: R/model.R `.ml_x3` copied it through aperm into the X3 columns on every call). *rows
@@ -425,13 +448,14 @@ static const void *ml_x(SEXP X, ml_sparse_counted *sp, int64_t *rows, int64_t *c
         int64_t n = INTEGER(dim)[0], t = INTEGER(dim)[1], f = INTEGER(dim)[2];
         mojolearn_strided *d = (mojolearn_strided *)ml_alloc(1, sizeof(mojolearn_strided));
         memset(d, 0, sizeof(mojolearn_strided));
-        d->data = (const void *)REAL(X);
-        d->dtype = MOJOLEARN_DTYPE_F64;
+        d->data = ints ? (const void *)(TYPEOF(X) == LGLSXP ? LOGICAL(X) : INTEGER(X)) : (const void *)REAL(X);
+        d->dtype = ints ? MOJOLEARN_DTYPE_I32 : MOJOLEARN_DTYPE_F64;
+        d->flags = ints ? MOJOLEARN_STRIDED_INT_NA : 0;
         d->rank = 3;
         d->extent0 = n;
         d->extent1 = t;
         d->extent2 = f;
-        d->stride0 = (int64_t)sizeof(double);
+        d->stride0 = ints ? (int64_t)sizeof(int) : (int64_t)sizeof(double);
         d->stride1 = d->stride0 * (n > 0 ? n : 1);
         d->stride2 = d->stride1 * (t > 0 ? t : 1);
         *rows = n;
@@ -440,6 +464,21 @@ static const void *ml_x(SEXP X, ml_sparse_counted *sp, int64_t *rows, int64_t *c
         return (const void *)d;
     }
     ml_matrix_shape(X, rows, cols);
+    if (ints) {
+        /* an integer or logical matrix: one rank-2 strided descriptor of R's column-major int32 */
+        mojolearn_strided *d = (mojolearn_strided *)ml_alloc(1, sizeof(mojolearn_strided));
+        memset(d, 0, sizeof(mojolearn_strided));
+        d->data = (const void *)(TYPEOF(X) == LGLSXP ? LOGICAL(X) : INTEGER(X));
+        d->dtype = MOJOLEARN_DTYPE_I32;
+        d->flags = MOJOLEARN_STRIDED_INT_NA;
+        d->rank = 2;
+        d->extent0 = *rows;
+        d->extent1 = *cols;
+        d->stride0 = (int64_t)sizeof(int);
+        d->stride1 = d->stride0 * (*rows > 0 ? *rows : 1);
+        *dtype = MOJOLEARN_LAYOUT_STRIDED;
+        return (const void *)d;
+    }
     return (const void *)REAL(X);
 }
 

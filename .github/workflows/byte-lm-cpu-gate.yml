@@ -1,8 +1,7 @@
 # Byte LM CPU checks (DEVIATIONS 2610-2616, 2640) on GitHub's free standard
 # runners: ARM64 Linux (Azure Cobalt 100), x86-64 Linux and Apple M1 macOS.
 #
-# What it checks on each runner: the CPU binding builds ON THAT RUNNER, its host
-# plumbing tests pass, the shape derivation and capture-harness witness tests
+# What it checks on each runner: the shape derivation and capture-harness witness tests
 # pass, the seeded initializer reproduces its pinned digest, and the host kernels
 # match their oracles by bits (including exp and SiLU on all 2^32 patterns).
 # No stored capture is read and no GPU is used or wanted.
@@ -107,46 +106,13 @@ jobs:
           run-install: true
           cache: true
 
-      - name: Build the CPU binding (production)
-        run: |
-          set -o pipefail
-          pixi run mojo --version | tee "$GATE_OUT/mojo_version.txt"
-          sh bindings/build_byte_lm_host.sh 2>&1 | tee "$GATE_OUT/build_prod.log"
-
-      # DEVIATION 2680 PROBE, NOT A GATE, hence continue-on-error: it must
-      # never be able to fail this workflow. One question, measured instead of
-      # argued from a comment: transformer/checks/transformer_backward_oracle
-      # computes on the host but imports three names from gemm/checks/
-      # gemm_backward, which imports max.gpu.host, and one from
-      # core/identity_trace, which does too. _mojolearn_byte_lm_host.mojo says
-      # HOST ONLY, nothing imported from the GPU side. If the toolchain
-      # enforces that, this compile fails here with no accelerator target and
-      # the error names what has to move; if it succeeds, the rule is policy
-      # the compiler does not enforce and the CPU trainer needs no refactor.
-      # Compiling the module is the test: an import forces its transitive
-      # imports to be analyzed. Delete the step and the probe once answered.
-      - name: Probe, does the host backward oracle compile with no GPU
-        if: always()
-        continue-on-error: true
-        run: |
-          set -o pipefail
-          pixi run mojo build -j 1 -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . -I bindings \
-            training/checks/byte_lm_host_bwd_probe.mojo -o "$GATE_OUT/bwd_probe" 2>&1 \
-            | tee "$GATE_OUT/bwd_probe.log"
-          echo "probe exit ${PIPESTATUS[0]}" | tee -a "$GATE_OUT/bwd_probe.log"
-
-      # Fake-binding plumbing tests (bindings/mojolearn/tests/test_byte_lm_host.py):
-      # refusals, the threaded flag, the helper fallback and the CPU-only
-      # selector. They prove wiring, never arithmetic, and need the production
-      # binding built above so `import mojolearn` takes the CPU-only path.
-      - name: Host plumbing tests
-        if: always()
-        run: |
-          set -o pipefail
-          python3 -m pip install --quiet numpy pytest
-          cd bindings
-          python3 -m pytest -q mojolearn/tests/test_byte_lm_host.py \
-            mojolearn/tests/test_byte_lm_host_trainer.py 2>&1 | tee "$GATE_OUT/pytest_host.log"
+      # lane old-python-core r3 (2026-12-08): the old package's CPU binding build
+      # (bindings/build_byte_lm_host.sh), its plumbing tests (bindings/mojolearn/tests/
+      # test_byte_lm_host*.py) and the DEVIATION 2680 probe (its source,
+      # training/checks/byte_lm_host_bwd_probe.mojo, is gone) are removed with
+      # the old package. The byte LM's C entries are checked by the core verify.
+      - name: Mojo version
+        run: pixi run mojo --version | tee "$GATE_OUT/mojo_version.txt"
 
       # DEVIATION 2682. The shape helper replaced five sets of shape literals
       # with one derivation, so the derivation is checked against the literals

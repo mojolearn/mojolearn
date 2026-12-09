@@ -83,7 +83,8 @@ VERIFY_TABLE = "core/verify_table.mojo"
 VERIFY_LANES = "core/schema/verify_lanes.json"
 FAMILIES = "core/member_families.mojo"
 MEMBER_RESOLVER = "core/member_route_resolve.mojo"
-FUNCTION_ROUTE = "core/function_route.mojo"
+# the function route's rows dispatch (moved out of core/function_route.mojo unchanged by lane split-build, 2026-12-08)
+FUNCTION_ROUTE = "core/function_route_rows.mojo"
 FUNCTION_SCHEMA_DIR = "core/schema/functions"
 CHECKS_DIR = "tools/identity_lanes"
 DECLARED = "tools/ops/api_coverage_declared.tsv"
@@ -108,7 +109,7 @@ GAP_REASONS = (
 #: imports of a rows file that are route infrastructure, not a family's body
 INFRA_MODULES = re.compile(r"^core\.(device_route|entry_table|member_abi|member_families|member_route_rule|"
                            r"member_route_rows|device_work_lock|native_descriptor_abi|native_descriptor_fixed_call|"
-                           r"function_call|member_route_resolve|function_route)$")
+                           r"function_call|member_route_resolve|function_route|function_route_rows)$")
 GUARD_RE = re.compile(r"^\s*comptime if (not )?(MEMBER_ROUTE_COLUMN_HOST\b|.*COLUMN_CPU|.*TARGET_COLUMN)")
 # A guard on a module's own column alias (lane gpu-gaps, 2026-12-08): `comptime if [not] NAME [and ...]:` where the
 # module defines `comptime NAME = <an expression naming the column>` (xtrees/glue_runs.mojo

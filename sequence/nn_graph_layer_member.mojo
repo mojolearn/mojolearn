@@ -2645,6 +2645,11 @@ def _nn_graph_layer_member(operation: Int, address: Int) raises -> Int:
         # MoEBlock.forward writes x's width (float32); every other method sizes its outputs by its dst block
         call[].out_cols = call[].x.cols if kind == NN_GRAPH_KIND_MOE else 0
         call[].out_dtype = MEMBER_F32
+        # lane rt4-neural (smoke 3347bc5613: "MoEBlock.forward's output is not sized by the core"): the core sizes a
+        # query only when its member answers the rows (core/member_host_door.mojo `member_host_call_result`); forward
+        # writes x's shape, so x's rows. One compare per OUTPUTS call
+        if kind == NN_GRAPH_KIND_MOE and call[].x.rows > 0:
+            call[].dst.rows = call[].x.rows
     else:
         member_unsupported(_name(kind), operation)
     return 0

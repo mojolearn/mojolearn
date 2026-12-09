@@ -794,7 +794,7 @@
   {"lane": "identity.transformer-window", "old_case": "tools/identity_break.py:transformer-window", "profile": "identity",
    "note": "TransformerBlock sliding-window attention (window 4, below the sequence length 6: a different mask and a shorter key span than the full causal block); forward on the sequence fixture, weights by load_state_dict (nn3_ramp) as the core TransformerBlock lane.",
    "estimator": "TransformerBlock", "construct": {"n_heads": 2, "window": 4},
-   "arrays": {"method": "load_state_dict", "fill": "nn3_ramp", "words": {"d_model": 8, "intermediate": 16, "n_heads": 2, "n_kv_heads": 2, "head_dim": 4}}, "fixture": "sequence_d8", "call": {"method": "forward", "input": "x"}},
+   "arrays": {"method": "load_state_dict", "fill": "nn3_ramp", "words": {"d_model": 8, "intermediate": 16, "n_heads": 2, "n_kv_heads": 2, "head_dim": 4, "gate_proj.weight": 1}}, "fixture": "sequence_d8", "call": {"method": "forward", "input": "x"}},
   {"lane": "identity.optim-sgd", "old_case": "tools/identity_break.py:optim-sgd", "profile": "identity",
    "note": "SGD with momentum 0.9, Nesterov, coupled weight decay 0.01, a clip on the step (max_norm 1) and a constant schedule with warmup (ConstantLR peak 0.01, two warmup steps); the state after a step digested.",
    "make": [{"estimator": "ConstantLR", "construct": {"peak_lr": 0.01, "warmup_steps": 2}}],

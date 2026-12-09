@@ -10,8 +10,7 @@ from support import capture_main,binding_check,consumed
 
 def exercise(args):
     import numpy as np
-    from mojolearn import NearestNeighbors
-    from mojolearn import _mojolearn as binding
+    from mojolearn_capi import NearestNeighbors  # through the shipped adapter (2026-12-08, old-python-core r3 E)
     cases={}
     for rows,d,k in ((1031,7,5),(2017,15,11),(4093,23,13)):
         rng=np.random.default_rng(116);x=rng.normal(size=(rows,d)).astype('float32');q=rng.normal(size=(131,d)).astype('float32')
@@ -29,5 +28,5 @@ def exercise(args):
         error=float(np.max(np.abs(distance-reference_distance)))
         cases[f'{rows}-{d}-k{k}']=dict(contract=dict(rows=rows,d=d,k=k,seed=116,api='exact brute'),
             metrics=dict(missed_exact_candidates=dict(value=missed,rtol=0,atol=0),distance_error=dict(value=error,rtol=.1,atol=1e-5)),query_ms=elapsed)
-    return dict(binding=binding_check(binding,'mojolearn'),cases=cases)
+    return dict(binding=binding_check(),cases=cases)
 if __name__=='__main__':capture_main(exercise)

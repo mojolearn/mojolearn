@@ -13486,10 +13486,11 @@ class GradientBoostingClassifier(_Estimator):
     _estimator_type = 'classifier'
     _ATTRIBUTE_NAMES = ('n_features_in_', 'n_classes_', 'classes_', 'feature_importances_', 'best_iteration_', 'stopped_early_', 'learning_rate_', 'loss_curve_', 'test_loss_curve_', 'numeric_mode_', 'fit_loop_', 'model_')
     _FIT = _M_GradientBoostingClassifier_fit
+    _KWARGS = True
     _MODEL_FILE = True
 
-    def __init__(self, *, n_estimators=None, max_depth=6, learning_rate=None, l2_leaf_reg=None, border_count=128, random_state=0, leaf_estimation_method=None, leaf_estimation_iterations=None, bootstrap_type=None, bagging_temperature=1.0, subsample=None, od_type=None, od_pvalue=None, od_wait=None, use_best_model=None, best_model_min_trees=1, score_function=None, nan_mode='Min', random_strength=None, use_pointwise_searcher=False, boost_from_average=None, border_build_max_samples=200000, class_weights=None, grow_policy=None, max_leaves=None, min_data_in_leaf=1, min_split_gain=None, min_child_hessian=None, feature_fraction=1.0, feature_border_type='GreedyLogSum', boosting_type=None, fold_len_multiplier=2.0, fold_permutation_block=None, monotone_constraints=None, interaction_constraints=None, reg_alpha=None, max_delta_step=None, scale_pos_weight=None, monotone_constraints_method='basic', monotone_penalty=0.0, numeric_mode=None, device=None):
-        self._construct((n_estimators, max_depth, learning_rate, l2_leaf_reg, border_count, random_state, leaf_estimation_method, leaf_estimation_iterations, bootstrap_type, bagging_temperature, subsample, od_type, od_pvalue, od_wait, use_best_model, best_model_min_trees, score_function, nan_mode, random_strength, use_pointwise_searcher, boost_from_average, border_build_max_samples, class_weights, grow_policy, max_leaves, min_data_in_leaf, min_split_gain, min_child_hessian, feature_fraction, feature_border_type, boosting_type, fold_len_multiplier, fold_permutation_block, monotone_constraints, interaction_constraints, reg_alpha, max_delta_step, scale_pos_weight, monotone_constraints_method, monotone_penalty, numeric_mode, device), None, arrays=None, x=None, trees=None)
+    def __init__(self, *, n_estimators=None, max_depth=6, learning_rate=None, l2_leaf_reg=None, border_count=128, random_state=0, leaf_estimation_method=None, leaf_estimation_iterations=None, bootstrap_type=None, bagging_temperature=1.0, subsample=None, od_type=None, od_pvalue=None, od_wait=None, use_best_model=None, best_model_min_trees=1, score_function=None, nan_mode='Min', random_strength=None, use_pointwise_searcher=False, boost_from_average=None, border_build_max_samples=200000, class_weights=None, grow_policy=None, max_leaves=None, min_data_in_leaf=1, min_split_gain=None, min_child_hessian=None, feature_fraction=1.0, feature_border_type='GreedyLogSum', boosting_type=None, fold_len_multiplier=2.0, fold_permutation_block=None, monotone_constraints=None, interaction_constraints=None, reg_alpha=None, max_delta_step=None, scale_pos_weight=None, monotone_constraints_method='basic', monotone_penalty=0.0, numeric_mode=None, device=None, **kwargs):
+        self._construct((n_estimators, max_depth, learning_rate, l2_leaf_reg, border_count, random_state, leaf_estimation_method, leaf_estimation_iterations, bootstrap_type, bagging_temperature, subsample, od_type, od_pvalue, od_wait, use_best_model, best_model_min_trees, score_function, nan_mode, random_strength, use_pointwise_searcher, boost_from_average, border_build_max_samples, class_weights, grow_policy, max_leaves, min_data_in_leaf, min_split_gain, min_child_hessian, feature_fraction, feature_border_type, boosting_type, fold_len_multiplier, fold_permutation_block, monotone_constraints, interaction_constraints, reg_alpha, max_delta_step, scale_pos_weight, monotone_constraints_method, monotone_penalty, numeric_mode, device), kwargs, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None, eval_set=_D_M_GradientBoostingClassifier_fit[0]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -13723,10 +13724,11 @@ class GradientBoostingRegressor(_Estimator):
     _estimator_type = 'regressor'
     _ATTRIBUTE_NAMES = ('n_features_in_', 'feature_importances_', 'best_iteration_', 'stopped_early_', 'learning_rate_', 'loss_curve_', 'test_loss_curve_', 'numeric_mode_', 'fit_loop_', 'model_')
     _FIT = _M_GradientBoostingRegressor_fit
+    _KWARGS = True
     _MODEL_FILE = True
 
-    def __init__(self, *, n_estimators=None, max_depth=6, learning_rate=None, l2_leaf_reg=None, border_count=128, random_state=0, leaf_estimation_method=None, leaf_estimation_iterations=None, bootstrap_type=None, bagging_temperature=1.0, subsample=None, od_type=None, od_pvalue=None, od_wait=None, use_best_model=None, best_model_min_trees=1, score_function=None, nan_mode='Min', random_strength=None, use_pointwise_searcher=False, boost_from_average=None, border_build_max_samples=200000, class_weights=None, grow_policy=None, max_leaves=None, min_data_in_leaf=1, min_split_gain=None, min_child_hessian=None, feature_fraction=1.0, feature_border_type='GreedyLogSum', boosting_type=None, fold_len_multiplier=2.0, fold_permutation_block=None, monotone_constraints=None, interaction_constraints=None, reg_alpha=None, max_delta_step=None, scale_pos_weight=None, monotone_constraints_method='basic', monotone_penalty=0.0, numeric_mode=None, device=None):
-        self._construct((n_estimators, max_depth, learning_rate, l2_leaf_reg, border_count, random_state, leaf_estimation_method, leaf_estimation_iterations, bootstrap_type, bagging_temperature, subsample, od_type, od_pvalue, od_wait, use_best_model, best_model_min_trees, score_function, nan_mode, random_strength, use_pointwise_searcher, boost_from_average, border_build_max_samples, class_weights, grow_policy, max_leaves, min_data_in_leaf, min_split_gain, min_child_hessian, feature_fraction, feature_border_type, boosting_type, fold_len_multiplier, fold_permutation_block, monotone_constraints, interaction_constraints, reg_alpha, max_delta_step, scale_pos_weight, monotone_constraints_method, monotone_penalty, numeric_mode, device), None, arrays=None, x=None, trees=None)
+    def __init__(self, *, n_estimators=None, max_depth=6, learning_rate=None, l2_leaf_reg=None, border_count=128, random_state=0, leaf_estimation_method=None, leaf_estimation_iterations=None, bootstrap_type=None, bagging_temperature=1.0, subsample=None, od_type=None, od_pvalue=None, od_wait=None, use_best_model=None, best_model_min_trees=1, score_function=None, nan_mode='Min', random_strength=None, use_pointwise_searcher=False, boost_from_average=None, border_build_max_samples=200000, class_weights=None, grow_policy=None, max_leaves=None, min_data_in_leaf=1, min_split_gain=None, min_child_hessian=None, feature_fraction=1.0, feature_border_type='GreedyLogSum', boosting_type=None, fold_len_multiplier=2.0, fold_permutation_block=None, monotone_constraints=None, interaction_constraints=None, reg_alpha=None, max_delta_step=None, scale_pos_weight=None, monotone_constraints_method='basic', monotone_penalty=0.0, numeric_mode=None, device=None, **kwargs):
+        self._construct((n_estimators, max_depth, learning_rate, l2_leaf_reg, border_count, random_state, leaf_estimation_method, leaf_estimation_iterations, bootstrap_type, bagging_temperature, subsample, od_type, od_pvalue, od_wait, use_best_model, best_model_min_trees, score_function, nan_mode, random_strength, use_pointwise_searcher, boost_from_average, border_build_max_samples, class_weights, grow_policy, max_leaves, min_data_in_leaf, min_split_gain, min_child_hessian, feature_fraction, feature_border_type, boosting_type, fold_len_multiplier, fold_permutation_block, monotone_constraints, interaction_constraints, reg_alpha, max_delta_step, scale_pos_weight, monotone_constraints_method, monotone_penalty, numeric_mode, device), kwargs, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None, eval_set=_D_M_GradientBoostingRegressor_fit[0]):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -18807,15 +18809,15 @@ _M_CausalLM_resume_generation = _Method('CausalLM', 'resume_generation', 0, outp
 _D_M_CausalLM_resume_generation = (None,)
 _K_M_CausalLM_resume_generation = ((b'tokenizer', ''),)
 _S_M_CausalLM_resume_generation = ((b'tokenizer', '', 'estimator'),)
-_M_CausalLM_state_dict = _Method('CausalLM', 'state_dict', 0, outputs=('names',), admit=True, out_specs=(('names', 'data', None, None, False, False, None, False),))
+_M_CausalLM_state_dict = _Method('CausalLM', 'state_dict', 0, outputs=('names',), admit=True, out_specs=(('names', 'data', None, None, False, False, 'names_dict', False),))
 _D_M_CausalLM_state_dict = ()
 _K_M_CausalLM_state_dict = ()
 _S_M_CausalLM_state_dict = ()
-_M_CausalLM_parameters = _Method('CausalLM', 'parameters', 0, outputs=('names',), admit=True, out_specs=(('names', 'data', None, None, False, False, None, False),))
+_M_CausalLM_parameters = _Method('CausalLM', 'parameters', 0, outputs=('names',), admit=True, out_specs=(('names', 'data', None, None, False, False, 'names_values', False),))
 _D_M_CausalLM_parameters = ()
 _K_M_CausalLM_parameters = ()
 _S_M_CausalLM_parameters = ()
-_M_CausalLM_named_parameters = _Method('CausalLM', 'named_parameters', 0, outputs=('names',), admit=True, out_specs=(('names', 'data', None, None, False, False, None, False),))
+_M_CausalLM_named_parameters = _Method('CausalLM', 'named_parameters', 0, outputs=('names',), admit=True, out_specs=(('names', 'data', None, None, False, False, 'names_items', False),))
 _D_M_CausalLM_named_parameters = ()
 _K_M_CausalLM_named_parameters = ()
 _S_M_CausalLM_named_parameters = ()
@@ -19168,15 +19170,15 @@ _M_ParallelCausalLM_resume_generation = _Method('ParallelCausalLM', 'resume_gene
 _D_M_ParallelCausalLM_resume_generation = (None,)
 _K_M_ParallelCausalLM_resume_generation = ((b'tokenizer', ''),)
 _S_M_ParallelCausalLM_resume_generation = ((b'tokenizer', '', 'estimator'),)
-_M_ParallelCausalLM_state_dict = _Method('ParallelCausalLM', 'state_dict', 0, outputs=('names',), admit=True, out_specs=(('names', 'data', None, None, False, False, None, False),))
+_M_ParallelCausalLM_state_dict = _Method('ParallelCausalLM', 'state_dict', 0, outputs=('names',), admit=True, out_specs=(('names', 'data', None, None, False, False, 'names_dict', False),))
 _D_M_ParallelCausalLM_state_dict = ()
 _K_M_ParallelCausalLM_state_dict = ()
 _S_M_ParallelCausalLM_state_dict = ()
-_M_ParallelCausalLM_parameters = _Method('ParallelCausalLM', 'parameters', 0, outputs=('names',), admit=True, out_specs=(('names', 'data', None, None, False, False, None, False),))
+_M_ParallelCausalLM_parameters = _Method('ParallelCausalLM', 'parameters', 0, outputs=('names',), admit=True, out_specs=(('names', 'data', None, None, False, False, 'names_values', False),))
 _D_M_ParallelCausalLM_parameters = ()
 _K_M_ParallelCausalLM_parameters = ()
 _S_M_ParallelCausalLM_parameters = ()
-_M_ParallelCausalLM_named_parameters = _Method('ParallelCausalLM', 'named_parameters', 0, outputs=('names',), admit=True, out_specs=(('names', 'data', None, None, False, False, None, False),))
+_M_ParallelCausalLM_named_parameters = _Method('ParallelCausalLM', 'named_parameters', 0, outputs=('names',), admit=True, out_specs=(('names', 'data', None, None, False, False, 'names_items', False),))
 _D_M_ParallelCausalLM_named_parameters = ()
 _K_M_ParallelCausalLM_named_parameters = ()
 _S_M_ParallelCausalLM_named_parameters = ()

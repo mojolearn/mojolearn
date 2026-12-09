@@ -24,7 +24,8 @@ version = release
 # Release facts the prose restates, filled in at build time so no page hand-types them: {{release}} is the
 # documented version; {{nvidia_arches}} / {{amd_arches}} (and *_examples) are the GPU architectures that
 # release's vendor packages ship, read from their PyPI summaries ("... binaries for mojolearn <version>
-# (<arch>, <arch>); ..." written by bindings/linux/pack_wheel.py), the same source mojolearn.org uses.
+# (<arch>, <arch>); ..."), the same source mojolearn.org uses. The old package's pack_wheel.py wrote that summary;
+# its packer, tools/ops/capi_wheel.py, must write it for the vendor wheels (until it does, set the two variables below).
 # MOJOLEARN_DOCS_NVIDIA_ARCHES / MOJOLEARN_DOCS_AMD_ARCHES ("sm_89" or "a,b") override that for an offline build.
 ARCH_EXAMPLES = {
     "sm_80": "A100, A30", "sm_86": "RTX 30, A40", "sm_89": "L40S, L40, L4, RTX 4090, RTX 6000 Ada",

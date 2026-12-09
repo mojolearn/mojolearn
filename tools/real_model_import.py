@@ -49,7 +49,7 @@ layout (DIR/<wnid>/<file>.JPEG; the class index is the wnid's position in sorted
 weights use). Only the metric value is recorded (accuracy.value, with the slice's file-list sha256): the
 images stay on the box and never enter the repository or the wheel. torchvision's own published top-1
 (the weights' meta) is recorded beside it as source.published_top1. tools/model_catalog.py builds
-bindings/mojolearn/models/catalog.json from these JSON files.
+transformer/model_catalog.json from these JSON files.
 
 Box needs: torch, torchvision, transformers (SmolLM2), onnxruntime (the ONNX reference), onnx (to
 convert a model-zoo file below opset 13: onnx.version_converter.convert_version(model, 13), saved beside
