@@ -18,7 +18,7 @@ from pde.pde_fn_entry import pde_fn_entry_v1, PDE_FN_ABI, PDE_FN_OPERATION_COUNT
 from pde.host.native_entry import pde_host_native_v1
 from pde.native_entry import pde_native_v1
 # portfolio (core/portfolio_fn_entry.mojo; the family tables portfolio/host/native.mojo and portfolio/native.mojo)
-from core.portfolio_fn_entry import portfolio_fn_entry_v1, PORTFOLIO_FN_ABI, PORTFOLIO_FN_OPERATION_COUNT
+from portfolio.portfolio_fn_entry import portfolio_fn_entry_v1, PORTFOLIO_FN_ABI, PORTFOLIO_FN_OPERATION_COUNT
 from portfolio.host.native import portfolio_native_v1 as portfolio_table_host_v1
 from portfolio.native import portfolio_native_v1 as portfolio_table_device_v1
 # pharmadev (core/pharmadev_fn_entry.mojo; the family tables pharmadev/pharmadev_host.mojo and
