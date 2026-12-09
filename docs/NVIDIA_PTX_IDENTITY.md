@@ -4,125 +4,55 @@ Andrew 2026-10-10: PTX is a normal target; no flag.
 
 ## Distribution layout
 
-The release packages native `sm_89` and PTX `sm_80` in one wheel,
-`mojolearn-nvidia` (Andrew 2026-11-05), at the existing loader paths
-(`cuda_native/sm_89`, `cuda_ptx/sm_80`). Its marker binds the PTX manifest's
-SHA256.
-
-Releases through 0.8.52 shipped native `sm_89` only. The native and PTX
-sets together packed at 134.1 MiB, over PyPI's 100 MiB file limit, so
-releases 0.8.53 to 0.8.65 shipped the PTX set in its own exactly pinned
-`mojolearn-nvidia-ptx`. PyPI granted `mojolearn-nvidia` 250 MiB per file on
-2026-11-04 (`packaging/pypi_limits.json`) and the two sets pack to about
-63 MiB, so the split is undone.
-
-Upgrading from a release with `mojolearn-nvidia-ptx`: pip installs the new
-`mojolearn-nvidia`, which writes the `cuda_ptx/sm_80` files over the old
-ones, and leaves `mojolearn-nvidia-ptx` installed because nothing removes
-an orphaned distribution. The loader never reads it; a stale PTX file the
-new manifest does not list fails the manifest check at import (fail
-closed), never loads. A later `pip uninstall mojolearn-nvidia-ptx` deletes
-the files its old RECORD lists, which are now `mojolearn-nvidia`'s, and the
-import then refuses with "missing its PTX set"; the repair is
-`pip install --force-reinstall --no-deps "mojolearn-nvidia==<version>"`.
-
-## Available build slots
-
-The NVIDIA install supports two kinds of set, registered in
-`python/mojolearn/gpu_plugins.py`:
-
-| Slot | Directory | Code | Runs on |
-| --- | --- | --- | --- |
-| native `sm_89` | `cuda_native/sm_89` | cubins (IDENTICAL compiled with a pinned ptxas, contraction off) | Ada (L40S, L40, RTX 4090, RTX 6000 Ada) |
-| PTX `sm_80` | `cuda_ptx/sm_80` | rounding-pinned PTX, compiled by the driver on the user's machine | every NVIDIA GPU of compute capability 8.0 or newer |
-
-Other native architectures stay registered (`sm_90`/`sm_90a`, Blackwell
-`sm_100`/`sm_100a`, `sm_103`/`sm_103a`, `sm_120`/`sm_120a`, `sm_121`/`sm_121a`):
-a wheel that carries one of those sets loads it. The release ships sm_89
-because of PyPI's 100 MiB file limit (`pack_wheel.py` checks every wheel at
-pack time and fails with the per-set sizes).
+`mojolearn-nvidia` carries the C library's two NVIDIA columns, each in both modes:
+`libmojolearn_core_sm_89_<mode>` (native, Ada: L40S, L40, RTX 4090, RTX 6000 Ada) and
+`libmojolearn_core_sm_80_<mode>` (the PTX column). Every library lands in `mojolearn/lib/`, and
+`mojolearn/lib/columns.json` names each library's column (`tools/ops/capi_wheel.py`).
 
 ## What the loader does
 
-`_backend._vendor_base`: native first, then PTX.
+Every adapter asks one selector which library to open, `adapters/select/mojolearn_select.c`:
 
-1. `MOJOLEARN_GPU_ARCH` picks a directory by name, as for any architecture;
-   `MOJOLEARN_GPU_ARCH=sm_80` selects the PTX set.
-2. A native set the device can run (exact match, the `a` suffix, or the
-   same-family rule) is loaded.
-3. Otherwise, **if the PTX set is installed**, on any NVIDIA device of compute capability 8.0 or newer (A100
-   sm_80, A10/A40 sm_86, H100/H200 sm_90, Blackwell sm_100/sm_120, ...), the
-   PTX set is loaded, in every numeric mode, IDENTICAL included. A device older
-   than 8.0 refuses. Without a compatible native set or an installed PTX set,
-   the GPU is unsupported by that install. The CPU is never substituted.
+1. An explicit choice wins: the adapter's argument, else `MOJOLEARN_LIB_NAME` (for example
+   `mojolearn_core_sm_80_identical`). It must be a library `columns.json` lists.
+2. Else, on an NVIDIA device, the `identical` library built for the device's compute capability
+   (`sm_<major><minor>`), else the PTX library (`sm_80`) when the capability is 8.0 or newer (A100 sm_80, A10/A40
+   sm_86, H100/H200 sm_90, Blackwell sm_100/sm_120, ...).
+3. Else the CPU library (`mojolearn_core`).
 
-There is no flag, no admission record and no local qualification step. The
-PTX set is checked like a native set before any binding loads: the vendor
-marker (`gpu_plugin.json`) binds the PTX manifest (`PTX_BASELINE.json`,
-schema `mojolearn.ptx-set.v2`) by SHA256, every binding must match the
-manifest, and the manifest's source commit must be the clean installed
-source. A missing or altered PTX set refuses at import.
-`_backend.baseline_selection_receipt()` records the selection and every PTX
-binding the process loaded.
+The probe asks the driver only (`libcuda.so.1`: the device count and compute capability) and loads no Mojolearn
+code. There is no flag, no admission record and no local qualification step.
 
 ## Identity: the PTX column
 
-The PTX set's identity is decided the way every native set's is, by the
-reference table (`python/mojolearn/verify_reference/table.json`):
+The PTX library is a column of the core verify like every other (`tools/ops/core_verify_column.sh --target sm_80`).
+In `identical` mode it must give the same digest as every other column for every lane; the references are recorded
+from the CPU column (`python3 tools/ops/gen_verify_table.py --record`). A mismatch is a bug to fix in the PTX code
+generation, never a reason to rerun and never a reason for a separate qualification step.
 
-- **Recorded once** on any NVIDIA box, `REPEATS=1`, through the PTX set:
+## Where PTX codegen can differ from the native libraries
 
-  ```sh
-  # in a built checkout of the frozen commit, with the cuda-sm_80 leg's
-  # sets/cuda/sm_80 copied to python/mojolearn/cuda/sm_80
-  tools/record_identity_column.sh nvidia-ptx-<gpu>-sm80 /abs/outdir
-  ```
+The native library is compiled ahead of time; the PTX library is compiled by the user's driver. These are the places
+the two can produce different bits. The old package's PTX rewrite and manifest (`packaging/linux/ptx_contract.py`,
+`ptx_baseline.py`) went with it: the C library's `sm_80` build applies no PTX rewrite of its own, so each item below
+is held by the kernels' source alone.
 
-  The label `nvidia-ptx-*` makes the record the `ptx` device class; the
-  script sets `MOJOLEARN_GPU_ARCH=sm_80` and its preflight refuses unless the
-  PTX set is what loaded. `tools/identity_break.py` refuses a PTX run without
-  a PTX label and a PTX label without the PTX set.
-- **Admitted** with the other columns by `tools/admit_identity_columns.sh`.
-  The PTX column never decides a reference: the reference is NVIDIA == AMD.
-  Every PTX digest must equal it. A differing part is listed in the table's
-  `ptx_divergent` and fails the admission (`PTX rc=1`).
-- **IDENTICAL on PTX is allowed** when the PTX digests equal the NVIDIA ==
-  AMD digests. A mismatch is a bug to fix in the PTX codegen, never a reason
-  to rerun and never a reason for a separate qualification step.
-
-## Where PTX codegen can differ from the native cubins
-
-The native IDENTICAL sets are compiled here with a pinned ptxas (12.5) and
-`--fmad=false`; the PTX set is compiled by the user's driver. These are the
-places the two can produce different bits, and what holds each one:
-
-1. **Contraction (FMA).** The driver JIT compiles with fmad on, so a plain
-   `mul.f32` feeding a plain `add.f32` may become one `fma.rn.f32`.
-   `packaging/linux/ptx_contract.py` gives every plain float `mul`/`add`/`sub`
-   in the IDENTICAL set its `.rn` spelling (ptxas never contracts `.rn`
-   instructions), and `ptx_baseline.py` refuses an IDENTICAL module that still
-   carries one. A divergence here means an op the pass missed (an `f64` form,
-   a vector form, a new mnemonic) or an explicit `fma` in the source that the
+1. **Contraction (FMA).** The driver JIT compiles with fmad on, so a plain `mul.f32` feeding a plain `add.f32` may
+   become one `fma.rn.f32`. Only instructions spelled `.rn` are never contracted by ptxas. A divergence here means a
+   plain float `mul` / `add` / `sub` the native build did not contract, or an explicit `fma` in the source that the
    native path reads differently.
-2. **Flush to zero (ftz).** `.ftz` variants flush subnormal inputs and results
-   to zero. The two paths must agree on every `.ftz` spelling; a driver default
-   or a `-ftz` JIT option that differs from the cubin build flushes subnormals
-   on one side only. Look for `.ftz` in the PTX and the denormal mode of the
-   cubin build.
-3. **Approximate math.** `rcp.approx`, `sqrt.approx`, `rsqrt.approx`,
-   `ex2.approx`, `lg2.approx`, `sin.approx`, `cos.approx`, `tanh.approx` and
-   `div.approx`/`div.full` are implementation-defined: their results can change
-   between the ptxas that built the cubins and the user's driver, and between
-   driver versions. `ptx_baseline.py` inventories every approximate instruction
-   per module (`approx` in the manifest). IDENTICAL kernels must use the
-   IEEE-rounded forms (`div.rn`, `sqrt.rn`, `rcp.rn`) or the owned math
-   library; an approximate instruction in an IDENTICAL module is the first
-   suspect for a divergent part.
-4. **Target differences.** The PTX targets sm_80; the cubins target sm_89.
-   Code paths keyed on the architecture at compile time (warp-level or
-   tensor-core instructions, `__nanosleep`, async copies) can take a different
-   branch, and a different fold order changes bits. IDENTICAL kernels must not
-   key their arithmetic on the architecture.
+2. **Flush to zero (ftz).** `.ftz` variants flush subnormal inputs and results to zero. The two paths must agree on
+   every `.ftz` spelling; a driver default or a `-ftz` JIT option that differs from the native build flushes
+   subnormals on one side only. Look for `.ftz` in the PTX and the denormal mode of the native build.
+3. **Approximate math.** `rcp.approx`, `sqrt.approx`, `rsqrt.approx`, `ex2.approx`, `lg2.approx`, `sin.approx`,
+   `cos.approx`, `tanh.approx` and `div.approx`/`div.full` are implementation-defined: their results can change
+   between the ptxas that built the native library and the user's driver, and between driver versions. `identical`
+   kernels must use the IEEE-rounded forms (`div.rn`, `sqrt.rn`, `rcp.rn`) or the owned math library; an approximate
+   instruction in an `identical` kernel is the first suspect for a divergent part.
+4. **Target differences.** The PTX targets sm_80; the native library targets sm_89. Code paths keyed on the
+   architecture at compile time (warp-level or tensor-core instructions, `__nanosleep`, async copies) can take a
+   different branch, and a different fold order changes bits. `identical` kernels must not key their arithmetic on
+   the architecture.
 
 ## Build, pack, release
 
@@ -151,8 +81,8 @@ receipts, went with the old package and the old release graph: lane leftovers-to
 
 An installed PTX record can support an additional tested hardware
 and driver configuration in the MLSys paper. Retain the GPU model, driver,
-exact wheel bytes and their source commit, PTX selection and loaded-binding
-hashes, reference-table hash, selected methods, fixtures, parts and verdicts.
+exact wheel bytes and their source commit, the selected library and its sha256,
+and the core verify's evidence document for the column.
 Keep these as a dated evidence record; later code changes do not update it.
 Archive rented-box outputs on the Mac and in R2 before teardown.
 
