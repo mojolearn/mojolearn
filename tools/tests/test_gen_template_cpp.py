@@ -136,11 +136,24 @@ def test_fold_bodies_one_line_members():
              "        return call_rows<T>(detail::Method{1, 2}, X, {});", "    }", "    explicit Toy(int a) : Model(a) {",
              "    }", "    Toy &fit(const Input &X) {", "        fit_with(X);", "        return *this;", "    }",
              "    struct Params {", "        int a;", "    };"]
+    # lane g1-size2: up to three simple statements fold too (a fit's fit_with and return *this)
     assert cpp.fold_bodies(lines) == [
         "    /// P.",
         "    template <class T = float> Matrix<T> predict(const Input &X) { return call_rows<T>(detail::Method{1, 2}, "
         "X, {}); }",
-        "    explicit Toy(int a) : Model(a) {}"] + lines[7:]
+        "    explicit Toy(int a) : Model(a) {}",
+        "    Toy &fit(const Input &X) { fit_with(X); return *this; }"] + lines[11:]
+    # a body with a block of its own stays as it is
+    block = ["    void f() {", "        if (a) {", "            b();", "        }", "    }"]
+    assert cpp.fold_bodies(block) == block
+
+
+def test_trail_docs_puts_a_one_line_members_doc_on_its_line():
+    # lane g1-size2: `///` lines above a one-line member become its `///<`; a struct and a label keep theirs
+    lines = ["    /// P.", "    ///", "    /// More.", "    double p() { return 1.0; }", "    /// S.", "    struct S {",
+             "    };", "    // LEFT: x", "    int q;"]
+    assert cpp.trail_docs(lines) == ["    double p() { return 1.0; }  ///< P. More.", "    /// S.", "    struct S {",
+                                     "    };", "    // LEFT: x", "    int q;"]
 
 
 def test_function_out_and_array_list():

@@ -401,11 +401,12 @@ def params_struct(owner, params, struct, indent, scope, lend=False, kwargs=False
         claim("%s::%s" % (scope, struct), names, "kwargs", "the pass-through keywords (\"kwargs\": true)")
         out.append("%s    Keywords kwargs;  ///< Any other keyword by its name (Python's **kwargs: alias names pass "
                    "through to the core, which refuses an unknown one in its words)." % indent)
-    out.append("%s    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the "
-               "call)%s." % (indent, "; every ARRAY value is LENT (the core decides view or copy): the model holds its "
-                             "buffer, shared" if lend else ""))
-    out.append("%s    detail::Pack pack() const { return detail::pack_fields<%s>(*this, %s, {%s}%s); }" % (
-        indent, struct, "true" if lend else "false", ", ".join(packs), ", &kwargs" if kwargs else ""))
+    # (lane g1-size2: its doc on its own line, `///<`: one line, the same doxygen)
+    out.append("%s    detail::Pack pack() const { return detail::pack_fields<%s>(*this, %s, {%s}%s); }  ///< The set "
+               "fields as the core's named values (borrowed from this struct: keep it alive for the call)%s." % (
+                   indent, struct, "true" if lend else "false", ", ".join(packs), ", &kwargs" if kwargs else "",
+                   "; every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared"
+                   if lend else ""))
     out.append("%s};" % indent)
     return out
 
@@ -1561,13 +1562,16 @@ def class_lines(e, top, left_classes=None):
                    "params.pack(), %s, Input()) {}" % (cls, arg, cstr(e["name"]), arg))
     # lane A3-CPP (ABI 10): the class's Python name (mojolearn::load<%s>(path)) and a model of a state the core minted
     # (clone<%s>(), a model file's load), checked to be of this class (ABI 11: the class the core answers for the state)
-    out.append("    static constexpr const char *python_class = %s;" % cstr(e["name"]))
+    # (lane g1-size2: the class's constants on one line; documented once on Model)
+    consts = "    static constexpr const char *python_class = %s;" % cstr(e["name"])
     if e["model_file"] is not None:
         # W2-GEN T-CR (ABI 11, manifest "model_file" / "model_format"): the core's model file for this class, or none
         fmt = e.get("model_format")
-        out.append("    static constexpr bool has_model_file = %s;" % ("true" if e.get("model_file") else "false"))
-        out.append("    static constexpr const char *file_format = %s;" % (cstr(fmt) if isinstance(fmt, str) and fmt
-                                                                          else "nullptr"))
+        consts += " static constexpr bool has_model_file = %s;" % ("true" if e.get("model_file") else "false")
+        consts += " static constexpr const char *file_format = %s;" % (cstr(fmt) if isinstance(fmt, str) and fmt
+                                                                       else "nullptr")
+    out.append(consts)
+    if e["model_file"] is not None:
         if not e.get("model_file"):
             # Python has no save for it: no model-file save here either (the block form, SavedModel, stays)
             out.append("    /// No model file for this class (Python has no save): save() gives the block form only.")
@@ -1603,7 +1607,7 @@ def class_lines(e, top, left_classes=None):
     for m, form in e["cpp_methods"]:
         if by_data and m is data_fit:
             continue  # its constructor runs it (construct_input data)
-        out.append("")
+        # (lane g1-size2: no blank line between members; each member's doc is on its line, trail_docs)
         lazy = iterated_cpp(e, m)
         if lazy is not None:
             # lane adapters-thin (leftover, manifest "iterated": LeavePOut.split over split_window): the whole-answer
@@ -1627,8 +1631,7 @@ def class_lines(e, top, left_classes=None):
                 # lane wire-gen2 (C60 "output" "same" / "csr", contract A3.6): the overload for a SparseMatrix X,
                 # answered in CSR form (Model::call_sparse reads the RESULT's parts; X's structure when the core keeps it)
                 lit = method_literal(m, form).replace(FORMS[m["output"]["form"]], "MOJOLEARN_OUTPUT_RESULT", 1)
-                out += ["",
-                        "    /// %s of a SparseMatrix X: the answer in CSR form (same_structure: X's own indices and "
+                out += ["    /// %s of a SparseMatrix X: the answer in CSR form (same_structure: X's own indices and "
                         "indptr)." % m["public"],
                         "    SparseResult %s(const SparseMatrix &X, const Keywords &keywords = {}) {" % method_name(m),
                         "        return call_sparse(%s, X, keywords);" % lit,
@@ -1637,8 +1640,6 @@ def class_lines(e, top, left_classes=None):
             if left_classes is not None:
                 left_classes.add((e["name"], m["name"]))
             out.append("    // LEFT: %s.%s: %s" % (e["name"], m["name"], comment(why)))
-    if e["cpp_attributes"]:
-        out.append("")
     for a, form, element in e["cpp_attributes"]:
         # (lane thin6-g1: the accessors one after another, each its doc and one line: no blank line between them)
         if form == "keyed_states":
@@ -1649,19 +1650,28 @@ def class_lines(e, top, left_classes=None):
         except (Refused, KeyError) as why:
             out.append("    // LEFT: %s.%s: %s" % (e["name"], a["name"], comment(why)))
     out.append("};")
-    return fold_bodies(out)
+    return trail_docs(fold_bodies(out))
 
 
 #: a class member's signature opening its body, at the class's indent (fold_bodies)
 _MEMBER_OPEN = re.compile(r"^    [^ /].*[^=] \{$")
 _TEMPLATE_HEAD = re.compile(r"^    template <.*>$")
+#: the most statements fold_bodies puts on one line (a fit's `fit_with(...); return *this;`)
+_FOLD_STATEMENTS = 3
+
+
+def _simple_statement(body):
+    """True for a body line of exactly one simple statement at the member's body indent (no nested block opened)."""
+    return (body.startswith("        ") and body[8:9] not in (" ", "/", "") and body.endswith(";")
+            and body.count("{") == body.count("}"))
 
 
 def fold_bodies(lines):
     """THE ONE-LINE MEMBERS (lane thin6-g1, decided item 7): every member function of a generated class whose body is
-    one statement (or empty) is written on its signature's line, `sig { statement }` (`sig {}`), and a `template <...>`
-    head joins the line it heads, as the accessors already were: the same declarations, a third of the lines. A
-    nested struct, a class, an enum or anything at another indent passes as it is."""
+    at most three simple statements (or empty) is written on its signature's line, `sig { s1; s2; }` (`sig {}`), and a
+    `template <...>` head joins the line it heads, as the accessors already were: the same declarations, a third of
+    the lines. A nested struct, a class, an enum or anything at another indent passes as it is. (lane g1-size2: up to
+    three statements, was one: a fit's `fit_with(...); return *this;` is one line.)"""
     out, i = [], 0
     while i < len(lines):
         line = lines[i]
@@ -1674,14 +1684,40 @@ def fold_bodies(lines):
             out.append(line + "}")
             i += 2
             continue
-        if opens and i + 2 < len(lines) and lines[i + 2] == "    }":
-            body = lines[i + 1]
-            if body.startswith("        ") and body[8:9] not in (" ", "/", "") and body.endswith(";") \
-                    and body.count("{") == body.count("}"):
-                out.append("%s %s }" % (line, body.strip()))
-                i += 3
+        if opens:
+            n = 1
+            while n <= _FOLD_STATEMENTS and i + n < len(lines) and _simple_statement(lines[i + n]):
+                n += 1
+            if 1 < n and i + n < len(lines) and lines[i + n] == "    }":
+                out.append("%s %s }" % (line, " ".join(b.strip() for b in lines[i + 1:i + n])))
+                i += n + 1
                 continue
         out.append(line)
+        i += 1
+    return out
+
+
+#: a member written on one line at the class's indent (after fold_bodies): a function, a constant, a deleted one
+_ONE_LINE_MEMBER = re.compile(r"^    [^ /].*(\}|;)$")
+
+
+def trail_docs(lines):
+    """THE DOC ON ITS MEMBER'S LINE (lane g1-size2; Andrew: "Rust, Go and C++ should drop to about a third of their
+    size"): the `///` lines right above a one-line member become that member's trailing `///<` comment (doxygen's
+    after-member form: the same documentation), joined into one sentence run. A member of several lines, a nested
+    struct, an access label or a `//` comment keeps its doc above it."""
+    out, i = [], 0
+    while i < len(lines):
+        j = i
+        while j < len(lines) and lines[j].startswith("    ///") and not lines[j].startswith("    ///<"):
+            j += 1
+        if j > i and j < len(lines) and _ONE_LINE_MEMBER.match(lines[j]) and "///" not in lines[j] \
+                and not re.match(r"^    (public|private|protected):", lines[j]):
+            text = " ".join(x[7:].strip() for x in lines[i:j] if x[7:].strip())
+            out.append("%s  ///< %s" % (lines[j], text) if text else lines[j])
+            i = j + 1
+            continue
+        out.append(lines[i])
         i += 1
     return out
 
