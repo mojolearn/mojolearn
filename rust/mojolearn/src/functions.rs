@@ -9361,7 +9361,7 @@ pub mod bayes {
     }
 
     impl<'a> Rhat<'a> {
-        /// The keys of a dict of arrays; C takes one array a call, so only None (default `None`).
+        /// With a dict of arrays: the keys to diagnose, in their order (a name or a list of names; None every key). With one array: None (default `None`).
         pub fn var_names(mut self, var_names: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"var_names", var_names.into());
@@ -9412,7 +9412,7 @@ pub mod bayes {
     }
 
     impl<'a> Ess<'a> {
-        /// The keys of a dict of arrays; C takes one array a call, so only None (default `None`).
+        /// With a dict of arrays: the keys to diagnose, in their order (a name or a list of names; None every key). With one array: None (default `None`).
         pub fn var_names(mut self, var_names: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"var_names", var_names.into());
@@ -9477,7 +9477,7 @@ pub mod bayes {
     }
 
     impl<'a> Mcse<'a> {
-        /// The keys of a dict of arrays; C takes one array a call, so only None (default `None`).
+        /// With a dict of arrays: the keys to diagnose, in their order (a name or a list of names; None every key). With one array: None (default `None`).
         pub fn var_names(mut self, var_names: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"var_names", var_names.into());
@@ -9528,7 +9528,7 @@ pub mod bayes {
     }
 
     impl<'a> Summary<'a> {
-        /// The keys of a dict of arrays; C takes one array a call, so only None (default `None`).
+        /// With a dict of arrays: the keys to diagnose, in their order (a name or a list of names; None every key). With one array: None (default `None`).
         pub fn var_names(mut self, var_names: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"var_names", var_names.into());

@@ -31,7 +31,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(610697590571866312LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(1011137683273535775LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -1358,7 +1358,7 @@ namespace bayes {
 
 /// The parameters of rhat (Python's names); a field left unset is not sent: the core's default applies.
 struct rhat_params {
-    /// list of numbers or tuple of numbers or str or None, default None: The keys of a dict of arrays; C takes one array a call, so only None.
+    /// list of numbers or tuple of numbers or str or None, default None: With a dict of arrays: the keys to diagnose, in their order (a name or a list of names; None every key). With one array: None.
     std::optional<Value> var_names;
     /// str, default 'rank': 'rank' (the larger of the bulk and folded rank-normalized split R-hat), 'split', 'folded', 'z_scale' or 'identity'.
     std::optional<Value> method;
@@ -1394,7 +1394,7 @@ namespace bayes {
 
 /// The parameters of ess (Python's names); a field left unset is not sent: the core's default applies.
 struct ess_params {
-    /// list of numbers or tuple of numbers or str or None, default None: The keys of a dict of arrays; C takes one array a call, so only None.
+    /// list of numbers or tuple of numbers or str or None, default None: With a dict of arrays: the keys to diagnose, in their order (a name or a list of names; None every key). With one array: None.
     std::optional<Value> var_names;
     /// str, default 'bulk': Which effective sample size: 'bulk', 'tail', 'quantile', 'local', 'mean', 'sd', 'median', 'mad', 'z_scale', 'folded' or 'identity'.
     std::optional<Value> method;
@@ -1436,7 +1436,7 @@ namespace bayes {
 
 /// The parameters of mcse (Python's names); a field left unset is not sent: the core's default applies.
 struct mcse_params {
-    /// list of numbers or tuple of numbers or str or None, default None: The keys of a dict of arrays; C takes one array a call, so only None.
+    /// list of numbers or tuple of numbers or str or None, default None: With a dict of arrays: the keys to diagnose, in their order (a name or a list of names; None every key). With one array: None.
     std::optional<Value> var_names;
     /// str, default 'mean': 'mean' or 'sd': which estimate's standard error.
     std::optional<Value> method;
@@ -1472,7 +1472,7 @@ namespace bayes {
 
 /// The parameters of summary (Python's names); a field left unset is not sent: the core's default applies.
 struct summary_params {
-    /// list of numbers or tuple of numbers or str or None, default None: The keys of a dict of arrays; C takes one array a call, so only None.
+    /// list of numbers or tuple of numbers or str or None, default None: With a dict of arrays: the keys to diagnose, in their order (a name or a list of names; None every key). With one array: None.
     std::optional<Value> var_names;
     /// str or None, default None: Where the diagnostics run: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     std::optional<Value> device;

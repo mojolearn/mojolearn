@@ -7,7 +7,7 @@
 array_astype(a, dtype, ...)
 }
 \arguments{
-\item{a}{an array (F32/F64/F16/I8/I32/I64/U8/U32/BF16/BOOL).}
+\item{a}{an array (F32/F64/F16/I8/I16/I32/I64/U8/U16/U32/U64/BF16/BOOL).}
 \item{dtype}{The target element type: a typestr ('<f4', '<f8', '<f2', '<i4', '<i8', '|i1', '<i2', '<u4', '<u8', '|u1') or numpy's name of one (required).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }

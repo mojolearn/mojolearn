@@ -1493,7 +1493,7 @@ func BayesRhat(data Array, opts ...Option) (Outputs, error) {
 	return fnBayesRhat.call([]fnArray{{"data", data, rankAsGiven}}, opts)
 }
 
-// BayesRhatVarNames sets var_names (list|tuple|str|None: give a Value, such as Int, Float, Str, Dict or None): The keys of a dict of arrays; C takes one array a call, so only None. Default: None.
+// BayesRhatVarNames sets var_names (list|tuple|str|None: give a Value, such as Int, Float, Str, Dict or None): With a dict of arrays: the keys to diagnose, in their order (a name or a list of names; None every key). With one array: None. Default: None.
 func BayesRhatVarNames(v Value) Option {
 	return With("var_names", v)
 }
@@ -1523,7 +1523,7 @@ func BayesEss(data Array, opts ...Option) (Outputs, error) {
 	return fnBayesEss.call([]fnArray{{"data", data, rankAsGiven}}, opts)
 }
 
-// BayesEssVarNames sets var_names (list|tuple|str|None: give a Value, such as Int, Float, Str, Dict or None): The keys of a dict of arrays; C takes one array a call, so only None. Default: None.
+// BayesEssVarNames sets var_names (list|tuple|str|None: give a Value, such as Int, Float, Str, Dict or None): With a dict of arrays: the keys to diagnose, in their order (a name or a list of names; None every key). With one array: None. Default: None.
 func BayesEssVarNames(v Value) Option {
 	return With("var_names", v)
 }
@@ -1563,7 +1563,7 @@ func BayesMcse(data Array, opts ...Option) (Outputs, error) {
 	return fnBayesMcse.call([]fnArray{{"data", data, rankAsGiven}}, opts)
 }
 
-// BayesMcseVarNames sets var_names (list|tuple|str|None: give a Value, such as Int, Float, Str, Dict or None): The keys of a dict of arrays; C takes one array a call, so only None. Default: None.
+// BayesMcseVarNames sets var_names (list|tuple|str|None: give a Value, such as Int, Float, Str, Dict or None): With a dict of arrays: the keys to diagnose, in their order (a name or a list of names; None every key). With one array: None. Default: None.
 func BayesMcseVarNames(v Value) Option {
 	return With("var_names", v)
 }
@@ -1593,7 +1593,7 @@ func BayesSummary(data Array, opts ...Option) (Outputs, error) {
 	return fnBayesSummary.call([]fnArray{{"data", data, rankAsGiven}}, opts)
 }
 
-// BayesSummaryVarNames sets var_names (list|tuple|str|None: give a Value, such as Int, Float, Str, Dict or None): The keys of a dict of arrays; C takes one array a call, so only None. Default: None.
+// BayesSummaryVarNames sets var_names (list|tuple|str|None: give a Value, such as Int, Float, Str, Dict or None): With a dict of arrays: the keys to diagnose, in their order (a name or a list of names; None every key). With one array: None. Default: None.
 func BayesSummaryVarNames(v Value) Option {
 	return With("var_names", v)
 }
@@ -17582,7 +17582,7 @@ func ArrayReduceWhat(v string) Option {
 var fnArrayAstype = &function{path: "array_astype"}
 
 // ArrayAstype is array_astype: The elements of a flat array converted to another dtype, in storage order, as the raw bytes of the new elements: float to float rounds to nearest even through float64 (float32 overflows to infinity; float16 refuses a finite value past its range), an integer to float is correctly rounded through float64, float to integer truncates toward zero, and a NaN, an infinity or a value outside the target's range is refused, never wrapped.
-// Its arrays: a (F32/F64/F16/I8/I32/I64/U8/U32/BF16/BOOL).
+// Its arrays: a (F32/F64/F16/I8/I16/I32/I64/U8/U16/U32/U64/BF16/BOOL).
 // Its options: ArrayAstypeDtype.
 // It returns the function's outputs by name: value (data).
 func ArrayAstype(a Array, opts ...Option) (Outputs, error) {

@@ -1079,7 +1079,7 @@ pub const MOJOLEARN_VERIFY_OUTCOME_UNSTABLE: i64 = 5;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 435;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 610697590571866312;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 1011137683273535775;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -6951,6 +6951,10 @@ extern "C" {
     /// convention, saved in the state blob; a FIT's given y is routed as
     /// MOJOLEARN_CLASSES_GIVEN; a fit output of class codes on TEXT labels (fit_predict) with n_dst 0 and result answers the
     /// labels themselves; x / y / weights may be strided descriptors (MOJOLEARN_LAYOUT_STRIDED).
+    /// A RAGGED method (its X a list of items: texts / byte strings, id sequences) takes its items as the array block, one
+    /// entry named "X" per item (the core joins them; y their lengths is the core's). An EMPTY item list is sent as no X
+    /// and n_arrays 0: the core takes it as the X of zero items (lane thin5-core) and the method answers or refuses zero
+    /// items in its own words.
     pub fn mojolearn_member_call_named(family: i64, state: i64, op: i64, x: *const c_void, rows: i64, cols: i64, x_dtype: i64, y: *const c_void, y_rows: i64, y_cols: i64, y_dtype: i64, weights: *const c_void, weights_len: i64, weights_dtype: i64, n_keywords: i64, keywords: *const *const c_char, kinds: *const i64, numbers: *const f64, integers: *const i64, texts: *const *const c_char, tuples: *const *const f64, handles: *const *const i64, n_arrays: i64, array_keys: *const *const c_char, arrays: *const *const c_void, ranks: *const i64, shapes: *const *const i64, array_dtypes: *const i64, n_dst: i64, dsts: *const *mut c_void, dst_ranks: *const i64, dst_shapes: *const *const i64, dst_dtypes: *const i64, flags: i64, value: *mut f64, result: *mut i64) -> i64;
     /// Output `index` of method `method` of `estimator`: its name into name_buf, *dtype (MOJOLEARN_DTYPE_*) and *rank (0 a
     /// number, 1 a vector, 2 a matrix, -1 the estimator itself); *n_outputs the method's output count (index -1 with

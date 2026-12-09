@@ -3,7 +3,7 @@ function varargout = mcse(varargin)
 %   [mcse] = mojolearn.bayes.mcse(data, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     data: an array (F64).
-%     var_names: The keys of a dict of arrays; C takes one array a call, so only None (list|tuple|str|None, default null).
+%     var_names: With a dict of arrays: the keys to diagnose, in their order (a name or a list of names; None every key). With one array: None (list|tuple|str|None, default null).
 %     method: 'mean' or 'sd': which estimate's standard error (str, default "mean").
 %     device: Where the diagnostics run: None uses this library's column (str|None, default null).
 %   Outputs, in this order: mcse

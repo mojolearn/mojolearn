@@ -15,7 +15,6 @@ from ._runtime import _part_of, _whole_of  # noqa: F401
 from ._runtime import _flat, _as_bytes, _no_none_items  # noqa: F401
 from ._runtime import _shards_flat  # noqa: F401
 from ._runtime import _number_or, _arg_form, _numbers_items  # noqa: F401
-from ._runtime import _per_key, _chains, _unchain  # noqa: F401
 
 _INF = float("inf")
 _NAN = float("nan")
@@ -943,7 +942,7 @@ def ballistic_trajectory(r0, v0, t_eval, *, method=_FD_F_astro_ballistic_traject
     """
     return _function_call(_F_astro_ballistic_trajectory, (('r0', r0), ('v0', v0), ('t_eval', t_eval)), (('method', method, _FD_F_astro_ballistic_trajectory[0]), ('t0', t0, _FD_F_astro_ballistic_trajectory[1]), ('dt', dt, _FD_F_astro_ballistic_trajectory[2]), ('rtol', rtol, _FD_F_astro_ballistic_trajectory[3]), ('atol', atol, _FD_F_astro_ballistic_trajectory[4]), ('max_step', max_step, _FD_F_astro_ballistic_trajectory[5]), ('first_step', first_step, _FD_F_astro_ballistic_trajectory[6]), ('max_steps', max_steps, _FD_F_astro_ballistic_trajectory[7]), ('g', g, _FD_F_astro_ballistic_trajectory[8]), ('ballistic_coefficient', ballistic_coefficient, _FD_F_astro_ballistic_trajectory[9]), ('rho0', rho0, _FD_F_astro_ballistic_trajectory[10]), ('h0', h0, _FD_F_astro_ballistic_trajectory[11]), ('scale_height', scale_height, _FD_F_astro_ballistic_trajectory[12]), ('numeric_mode', numeric_mode, _FD_F_astro_ballistic_trajectory[13]), ('device', device, _FD_F_astro_ballistic_trajectory[14])))
 
-_F_bayes_rhat = _Function('bayes.rhat', {'var_names': 'list|tuple|str|None'}, dtypes={'data': ('F64',)})
+_F_bayes_rhat = _Function('bayes.rhat', {'var_names': 'list|tuple|str|None'}, dtypes={'data': ('F64',)}, lists={'data': 'per_key'})
 _FD_F_bayes_rhat = (None, 'rank', None)
 
 
@@ -954,7 +953,8 @@ def rhat(data, *, var_names=_FD_F_bayes_rhat[0], method=_FD_F_bayes_rhat[1], dev
     ----------
     data : array (F64)
     var_names : list or tuple or str or None, default=None
-        The keys of a dict of arrays; C takes one array a call, so only None.
+        With a dict of arrays: the keys to diagnose, in their order (a name or a list of names; None every key).
+        With one array: None.
     method : str, default='rank'
         'rank' (the larger of the bulk and folded rank-normalized split R-hat), 'split', 'folded', 'z_scale' or
         'identity'.
@@ -965,12 +965,9 @@ def rhat(data, *, var_names=_FD_F_bayes_rhat[0], method=_FD_F_bayes_rhat[1], dev
     -------
     its output
     """
-    if isinstance(data, dict):
-        return _per_key(rhat, data, var_names, 'bayes.rhat', {'method': method, 'device': device})
-    data, _dshape = _chains(data)
-    return _unchain(_function_call(_F_bayes_rhat, (('data', data),), (('var_names', var_names, _FD_F_bayes_rhat[0]), ('method', method, _FD_F_bayes_rhat[1]), ('device', device, _FD_F_bayes_rhat[2]))), _dshape)
+    return _function_call(_F_bayes_rhat, (('data', data),), (('var_names', var_names, _FD_F_bayes_rhat[0]), ('method', method, _FD_F_bayes_rhat[1]), ('device', device, _FD_F_bayes_rhat[2])))
 
-_F_bayes_ess = _Function('bayes.ess', {'var_names': 'list|tuple|str|None', 'prob': 'float|int|tuple|list|None'}, dtypes={'data': ('F64',)})
+_F_bayes_ess = _Function('bayes.ess', {'var_names': 'list|tuple|str|None', 'prob': 'float|int|tuple|list|None'}, dtypes={'data': ('F64',)}, lists={'data': 'per_key'})
 _FD_F_bayes_ess = (None, 'bulk', False, None, None)
 
 
@@ -981,7 +978,8 @@ def ess(data, *, var_names=_FD_F_bayes_ess[0], method=_FD_F_bayes_ess[1], relati
     ----------
     data : array (F64)
     var_names : list or tuple or str or None, default=None
-        The keys of a dict of arrays; C takes one array a call, so only None.
+        With a dict of arrays: the keys to diagnose, in their order (a name or a list of names; None every key).
+        With one array: None.
     method : str, default='bulk'
         Which effective sample size: 'bulk', 'tail', 'quantile', 'local', 'mean', 'sd', 'median', 'mad', 'z_scale',
         'folded' or 'identity'.
@@ -996,12 +994,9 @@ def ess(data, *, var_names=_FD_F_bayes_ess[0], method=_FD_F_bayes_ess[1], relati
     -------
     its output
     """
-    if isinstance(data, dict):
-        return _per_key(ess, data, var_names, 'bayes.ess', {'method': method, 'relative': relative, 'prob': prob, 'device': device})
-    data, _dshape = _chains(data)
-    return _unchain(_function_call(_F_bayes_ess, (('data', data),), (('var_names', var_names, _FD_F_bayes_ess[0]), ('method', method, _FD_F_bayes_ess[1]), ('relative', relative, _FD_F_bayes_ess[2]), ('prob', prob, _FD_F_bayes_ess[3]), ('device', device, _FD_F_bayes_ess[4]))), _dshape)
+    return _function_call(_F_bayes_ess, (('data', data),), (('var_names', var_names, _FD_F_bayes_ess[0]), ('method', method, _FD_F_bayes_ess[1]), ('relative', relative, _FD_F_bayes_ess[2]), ('prob', prob, _FD_F_bayes_ess[3]), ('device', device, _FD_F_bayes_ess[4])))
 
-_F_bayes_mcse = _Function('bayes.mcse', {'var_names': 'list|tuple|str|None'}, dtypes={'data': ('F64',)})
+_F_bayes_mcse = _Function('bayes.mcse', {'var_names': 'list|tuple|str|None'}, dtypes={'data': ('F64',)}, lists={'data': 'per_key'})
 _FD_F_bayes_mcse = (None, 'mean', None)
 
 
@@ -1012,7 +1007,8 @@ def mcse(data, *, var_names=_FD_F_bayes_mcse[0], method=_FD_F_bayes_mcse[1], dev
     ----------
     data : array (F64)
     var_names : list or tuple or str or None, default=None
-        The keys of a dict of arrays; C takes one array a call, so only None.
+        With a dict of arrays: the keys to diagnose, in their order (a name or a list of names; None every key).
+        With one array: None.
     method : str, default='mean'
         'mean' or 'sd': which estimate's standard error.
     device : str or None, default=None
@@ -1022,12 +1018,9 @@ def mcse(data, *, var_names=_FD_F_bayes_mcse[0], method=_FD_F_bayes_mcse[1], dev
     -------
     its output
     """
-    if isinstance(data, dict):
-        return _per_key(mcse, data, var_names, 'bayes.mcse', {'method': method, 'device': device})
-    data, _dshape = _chains(data)
-    return _unchain(_function_call(_F_bayes_mcse, (('data', data),), (('var_names', var_names, _FD_F_bayes_mcse[0]), ('method', method, _FD_F_bayes_mcse[1]), ('device', device, _FD_F_bayes_mcse[2]))), _dshape)
+    return _function_call(_F_bayes_mcse, (('data', data),), (('var_names', var_names, _FD_F_bayes_mcse[0]), ('method', method, _FD_F_bayes_mcse[1]), ('device', device, _FD_F_bayes_mcse[2])))
 
-_F_bayes_summary = _Function('bayes.summary', {'var_names': 'list|tuple|str|None'}, result_object=True, dtypes={'data': ('F64',)})
+_F_bayes_summary = _Function('bayes.summary', {'var_names': 'list|tuple|str|None'}, result_object=True, dtypes={'data': ('F64',)}, lists={'data': 'per_key'})
 _FD_F_bayes_summary = (None, None)
 
 
@@ -1038,7 +1031,8 @@ def summary(data, *, var_names=_FD_F_bayes_summary[0], device=_FD_F_bayes_summar
     ----------
     data : array (F64)
     var_names : list or tuple or str or None, default=None
-        The keys of a dict of arrays; C takes one array a call, so only None.
+        With a dict of arrays: the keys to diagnose, in their order (a name or a list of names; None every key).
+        With one array: None.
     device : str or None, default=None
         Where the diagnostics run: None uses this library's column.
 
@@ -1046,10 +1040,7 @@ def summary(data, *, var_names=_FD_F_bayes_summary[0], device=_FD_F_bayes_summar
     -------
     one result object with the attributes mean, sd, mcse_mean, mcse_sd, ess_bulk, ess_tail, r_hat
     """
-    if isinstance(data, dict):
-        return _per_key(summary, data, var_names, 'bayes.summary', {'device': device})
-    data, _dshape = _chains(data)
-    return _unchain(_function_call(_F_bayes_summary, (('data', data),), (('var_names', var_names, _FD_F_bayes_summary[0]), ('device', device, _FD_F_bayes_summary[1]))), _dshape)
+    return _function_call(_F_bayes_summary, (('data', data),), (('var_names', var_names, _FD_F_bayes_summary[0]), ('device', device, _FD_F_bayes_summary[1])))
 
 _F_ecg_pan_tompkins_detect = _Function('ecg.pan_tompkins_detect', {}, dtypes={'sig': ('F32',)})
 _FD_F_ecg_pan_tompkins_detect = (5.0, 15.0, 3)
@@ -12755,7 +12746,7 @@ def array_reduce(a, what):
     """
     return _function_call(_F_array_reduce, (('a', a),), (('what', what, _REQUIRED),))
 
-_F_array_astype = _Function('array_astype', {}, dtypes={'a': ('F32', 'F64', 'F16', 'I8', 'I32', 'I64', 'U8', 'U32', 'BF16', 'BOOL')})
+_F_array_astype = _Function('array_astype', {}, dtypes={'a': ('F32', 'F64', 'F16', 'I8', 'I16', 'I32', 'I64', 'U8', 'U16', 'U32', 'U64', 'BF16', 'BOOL')})
 
 
 def array_astype(a, dtype):
@@ -12766,7 +12757,7 @@ def array_astype(a, dtype):
 
     Parameters
     ----------
-    a : array (F32/F64/F16/I8/I32/I64/U8/U32/BF16/BOOL)
+    a : array (F32/F64/F16/I8/I16/I32/I64/U8/U16/U32/U64/BF16/BOOL)
     dtype : str
         The target element type: a typestr ('<f4', '<f8', '<f2', '<i4', '<i8', '|i1', '<i2', '<u4', '<u8', '|u1') or
         numpy's name of one.

@@ -1953,7 +1953,7 @@ export array_reduce
 
 The elements of a flat array converted to another dtype, in storage order, as the raw bytes of the new elements: float to float rounds to nearest even through float64 (float32 overflows to infinity; float16 refuses a finite value past its range), an integer to float is correctly rounded through float64, float to integer truncates toward zero, and a NaN, an infinity or a value outside the target's range is refused, never wrapped.
 
-- `a`: an array (F32/F64/F16/I8/I32/I64/U8/U32/BF16/BOOL).
+- `a`: an array (F32/F64/F16/I8/I16/I32/I64/U8/U16/U32/U64/BF16/BOOL).
 - `dtype` (required): The target element type: a typestr ('<f4', '<f8', '<f2', '<i4', '<i8', '|i1', '<i2', '<u4', '<u8', '|u1') or numpy's name of one.
 
 Returns its output, or a NamedTuple of its outputs by name (value).
@@ -3380,7 +3380,7 @@ end # @eval Astro
 The potential scale reduction factor R-hat of each parameter (ArviZ's definitions).
 
 - `data`: an array (F64).
-- `var_names` (default `nothing`): The keys of a dict of arrays; C takes one array a call, so only None.
+- `var_names` (default `nothing`): With a dict of arrays: the keys to diagnose, in their order (a name or a list of names; None every key). With one array: None.
 - `method` (default `"rank"`): 'rank' (the larger of the bulk and folded rank-normalized split R-hat), 'split', 'folded', 'z_scale' or 'identity'.
 - `device` (default `nothing`): Where the diagnostics run: None uses this library's column.
 
@@ -3394,7 +3394,7 @@ rhat(data; var_names = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Moj
 The effective sample size of each parameter (ArviZ's definitions, Geyer's initial monotone sequence).
 
 - `data`: an array (F64).
-- `var_names` (default `nothing`): The keys of a dict of arrays; C takes one array a call, so only None.
+- `var_names` (default `nothing`): With a dict of arrays: the keys to diagnose, in their order (a name or a list of names; None every key). With one array: None.
 - `method` (default `"bulk"`): Which effective sample size: 'bulk', 'tail', 'quantile', 'local', 'mean', 'sd', 'median', 'mad', 'z_scale', 'folded' or 'identity'.
 - `relative` (default `false`): Divide by the number of draws (Python's truth value of the argument).
 - `prob` (default `nothing`): The probability of 'tail', 'quantile' and 'local' (ArviZ's): None, one number, or a pair (low, high).
@@ -3410,7 +3410,7 @@ ess(data; var_names = Mojolearn._UNSET, method = Mojolearn._UNSET, relative = Mo
 The Monte Carlo standard error of the mean or of the standard deviation of each parameter.
 
 - `data`: an array (F64).
-- `var_names` (default `nothing`): The keys of a dict of arrays; C takes one array a call, so only None.
+- `var_names` (default `nothing`): With a dict of arrays: the keys to diagnose, in their order (a name or a list of names; None every key). With one array: None.
 - `method` (default `"mean"`): 'mean' or 'sd': which estimate's standard error.
 - `device` (default `nothing`): Where the diagnostics run: None uses this library's column.
 
@@ -3424,7 +3424,7 @@ mcse(data; var_names = Mojolearn._UNSET, method = Mojolearn._UNSET, device = Moj
 ArviZ's summary columns of each parameter: mean, sd, mcse_mean, mcse_sd, ess_bulk, ess_tail and r_hat.
 
 - `data`: an array (F64).
-- `var_names` (default `nothing`): The keys of a dict of arrays; C takes one array a call, so only None.
+- `var_names` (default `nothing`): With a dict of arrays: the keys to diagnose, in their order (a name or a list of names; None every key). With one array: None.
 - `device` (default `nothing`): Where the diagnostics run: None uses this library's column.
 
 Returns its output, or a NamedTuple of its outputs by name (mean, sd, mcse_mean, mcse_sd, ess_bulk, ess_tail, r_hat).

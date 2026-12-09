@@ -53,7 +53,7 @@ from core.function_call import (
 
 comptime FUNCTION_SCHEMA_COUNT = 562
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`: the manifest covers the functions).
-comptime FUNCTION_SCHEMA_HASH = 610697590571866312
+comptime FUNCTION_SCHEMA_HASH = 1011137683273535775
 # The table index of each function (by its public path).
 comptime FUNCTION_INDEX_REFINE = 0
 comptime FUNCTION_INDEX_KNN_GRAPH = 1
@@ -12771,7 +12771,7 @@ comptime SCHEMA_TEXT_FNARRAYASTYPE_DTYPE_KIND5: StaticString = "TypeError: {esti
 comptime SCHEMA_TEXT_FNARRAYASTYPE_DTYPE_KIND6: StaticString = "TypeError: {estimator}: dtype takes str, not an array"
 comptime SCHEMA_TEXT_FNARRAYASTYPE_DTYPE_KIND7: StaticString = "TypeError: {estimator}: dtype takes str, not a dict"
 comptime SCHEMA_TEXT_FNARRAYASTYPE_DTYPE_ENUM: StaticString = "TypeError: Array.astype: unsupported dtype {repr} (one of '<f4', '<f8', '<f2', '<i4', '<i8', '|i1', '<i2', '<u4', '<u8', '|u1')"
-comptime SCHEMA_TEXT_FN_ARRAY_ASTYPE_A_DTYPE_TEXT: StaticString = "TypeError: array_astype(): an array of dtype {dtype_name} is not converted here (float32, float64, float16, int8, int32, int64, uint8, uint32, bool and bfloat16 bits as uint16 are)"
+comptime SCHEMA_TEXT_FN_ARRAY_ASTYPE_A_DTYPE_TEXT: StaticString = "TypeError: array_astype(): an array of dtype {dtype_name} is not converted here (float32, float64, float16, int8, int16, int32, int64, uint8, uint16, uint32, uint64, bool and bfloat16 bits as uint16 are)"
 comptime SCHEMA_TEXT_FNMODELSSAFETENSORSWIDENF16_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_FNMODELSSAFETENSORSWIDENF16_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_FNMODELSSAFETENSORSWIDENF16_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
@@ -22925,12 +22925,16 @@ def _layout_31() -> FunctionLayout:
     a0.dim1 = 1
     a0.axes.append(2)
     a0.shape_text = String(SCHEMA_TEXT_FN_BAYES_RHAT_DATA_SHAPE_TEXT)
+    a0.fold_tail = True
     lay.arrays.append(a0^)
     var o0 = FunctionOutputSpec(String("rhat"), 1, 1, 1, 1)
     o0.dim0 = 2
+    o0.tail_of = 0
     lay.outputs.append(o0^)
     lay.devices = 3
     lay.modes = 3
+    lay.per_key = 0
+    lay.per_key_names = String("var_names")
     return lay^
 
 
@@ -23063,14 +23067,18 @@ def _layout_32() -> FunctionLayout:
     a0.dim1 = 1
     a0.axes.append(2)
     a0.shape_text = String(SCHEMA_TEXT_FN_BAYES_ESS_DATA_SHAPE_TEXT)
+    a0.fold_tail = True
     lay.arrays.append(a0^)
     var o0 = FunctionOutputSpec(String("ess"), 1, 1, 1, 1)
     o0.dim0 = 2
+    o0.tail_of = 0
     lay.outputs.append(o0^)
     lay.devices = 3
     lay.modes = 3
     lay.aux_count_index.append(9)
     lay.aux_count_slot.append(6)
+    lay.per_key = 0
+    lay.per_key_names = String("var_names")
     return lay^
 
 
@@ -23146,12 +23154,16 @@ def _layout_33() -> FunctionLayout:
     a0.dim1 = 1
     a0.axes.append(2)
     a0.shape_text = String(SCHEMA_TEXT_FN_BAYES_MCSE_DATA_SHAPE_TEXT)
+    a0.fold_tail = True
     lay.arrays.append(a0^)
     var o0 = FunctionOutputSpec(String("mcse"), 1, 1, 1, 1)
     o0.dim0 = 2
+    o0.tail_of = 0
     lay.outputs.append(o0^)
     lay.devices = 3
     lay.modes = 3
+    lay.per_key = 0
+    lay.per_key_names = String("var_names")
     return lay^
 
 
@@ -23207,6 +23219,7 @@ def _layout_34() -> FunctionLayout:
     a0.dim1 = 1
     a0.axes.append(2)
     a0.shape_text = String(SCHEMA_TEXT_FN_BAYES_SUMMARY_DATA_SHAPE_TEXT)
+    a0.fold_tail = True
     lay.arrays.append(a0^)
     var o0 = FunctionOutputSpec(String("mean"), 1, 1, 1, 2)
     o0.dim0 = 2
@@ -23232,6 +23245,8 @@ def _layout_34() -> FunctionLayout:
     lay.result_object = True
     lay.devices = 3
     lay.modes = 3
+    lay.per_key = 0
+    lay.per_key_names = String("var_names")
     return lay^
 
 
@@ -72859,7 +72874,7 @@ def _layout_469() -> FunctionLayout:
     lay.dim_slots.append(-1)
     lay.dims.append(String("m"))
     lay.dim_slots.append(-1)
-    var a0 = FunctionArraySpec(String("a"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_BF16 | FUNCTION_DTYPE_BOOL, -1, 1, 3)
+    var a0 = FunctionArraySpec(String("a"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_U64 | FUNCTION_DTYPE_BF16 | FUNCTION_DTYPE_BOOL, -1, 1, 3)
     a0.role = String("data")
     a0.dim0 = 0
     a0.dtype_slot = 9

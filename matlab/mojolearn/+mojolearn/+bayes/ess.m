@@ -3,7 +3,7 @@ function varargout = ess(varargin)
 %   [ess] = mojolearn.bayes.ess(data, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     data: an array (F64).
-%     var_names: The keys of a dict of arrays; C takes one array a call, so only None (list|tuple|str|None, default null).
+%     var_names: With a dict of arrays: the keys to diagnose, in their order (a name or a list of names; None every key). With one array: None (list|tuple|str|None, default null).
 %     method: Which effective sample size: 'bulk', 'tail', 'quantile', 'local', 'mean', 'sd', 'median', 'mad', 'z_scale', 'folded' or 'identity' (str, default "bulk").
 %     relative: Divide by the number of draws (Python's truth value of the argument) (bool|int|float|str|None, default false).
 %     prob: The probability of 'tail', 'quantile' and 'local' (ArviZ's): None, one number, or a pair (low, high) (float|int|tuple|list|None, default null).

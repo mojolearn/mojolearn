@@ -2,7 +2,7 @@ function varargout = array_astype(varargin)
 %ARRAY_ASTYPE  The elements of a flat array converted to another dtype, in storage order, as the raw bytes of the new elements: float to float rounds to nearest even through float64 (float32 overflows to infinity; float16 refuses a finite value past its range), an integer to float is correctly rounded through float64, float to integer truncates toward zero, and a NaN, an infinity or a value outside the target's range is refused, never wrapped.
 %   [value] = mojolearn.array_astype(a, dtype, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     a: an array (F32/F64/F16/I8/I32/I64/U8/U32/BF16/BOOL).
+%     a: an array (F32/F64/F16/I8/I16/I32/I64/U8/U16/U32/U64/BF16/BOOL).
 %     dtype: The target element type: a typestr ('<f4', '<f8', '<f2', '<i4', '<i8', '|i1', '<i2', '<u4', '<u8', '|u1') or numpy's name of one (str, required).
 %   Outputs, in this order: value
 %

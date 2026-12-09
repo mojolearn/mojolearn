@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 15,
-  "schema_hash": 610697590571866312,
+  "schema_hash": 1011137683273535775,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -181333,7 +181333,7 @@
           "default": null,
           "keyword_only": true,
           "stage": "fit",
-          "doc": "The keys of a dict of arrays; C takes one array a call, so only None."
+          "doc": "With a dict of arrays: the keys to diagnose, in their order (a name or a list of names; None every key). With one array: None."
         },
         {
           "name": "method",
@@ -181378,13 +181378,11 @@
             "I64"
           ],
           "shape": "[m,n] or [m,n,k]",
-          "rank": [
-            2,
-            3
-          ],
+          "rank": "any",
           "optional": false,
           "inplace": false,
-          "order": "C"
+          "order": "C",
+          "fold_tail": true
         }
       ],
       "outputs": [
@@ -181394,7 +181392,8 @@
           "dtype": "F64",
           "shape": "[k]",
           "rank": 1,
-          "conditional": false
+          "conditional": false,
+          "tail_of": "data"
         }
       ],
       "takes_estimator": false,
@@ -181459,7 +181458,7 @@
           "default": null,
           "keyword_only": true,
           "stage": "fit",
-          "doc": "The keys of a dict of arrays; C takes one array a call, so only None."
+          "doc": "With a dict of arrays: the keys to diagnose, in their order (a name or a list of names; None every key). With one array: None."
         },
         {
           "name": "method",
@@ -181526,13 +181525,11 @@
             "I64"
           ],
           "shape": "[m,n] or [m,n,k]",
-          "rank": [
-            2,
-            3
-          ],
+          "rank": "any",
           "optional": false,
           "inplace": false,
-          "order": "C"
+          "order": "C",
+          "fold_tail": true
         }
       ],
       "outputs": [
@@ -181542,7 +181539,8 @@
           "dtype": "F64",
           "shape": "[k]",
           "rank": 1,
-          "conditional": false
+          "conditional": false,
+          "tail_of": "data"
         }
       ],
       "takes_estimator": false,
@@ -181597,7 +181595,7 @@
           "default": null,
           "keyword_only": true,
           "stage": "fit",
-          "doc": "The keys of a dict of arrays; C takes one array a call, so only None."
+          "doc": "With a dict of arrays: the keys to diagnose, in their order (a name or a list of names; None every key). With one array: None."
         },
         {
           "name": "method",
@@ -181639,13 +181637,11 @@
             "I64"
           ],
           "shape": "[m,n] or [m,n,k]",
-          "rank": [
-            2,
-            3
-          ],
+          "rank": "any",
           "optional": false,
           "inplace": false,
-          "order": "C"
+          "order": "C",
+          "fold_tail": true
         }
       ],
       "outputs": [
@@ -181655,7 +181651,8 @@
           "dtype": "F64",
           "shape": "[k]",
           "rank": 1,
-          "conditional": false
+          "conditional": false,
+          "tail_of": "data"
         }
       ],
       "takes_estimator": false,
@@ -181705,7 +181702,7 @@
           "default": null,
           "keyword_only": true,
           "stage": "fit",
-          "doc": "The keys of a dict of arrays; C takes one array a call, so only None."
+          "doc": "With a dict of arrays: the keys to diagnose, in their order (a name or a list of names; None every key). With one array: None."
         },
         {
           "name": "device",
@@ -181735,13 +181732,11 @@
             "I64"
           ],
           "shape": "[m,n] or [m,n,k]",
-          "rank": [
-            2,
-            3
-          ],
+          "rank": "any",
           "optional": false,
           "inplace": false,
-          "order": "C"
+          "order": "C",
+          "fold_tail": true
         }
       ],
       "outputs": [
@@ -249291,10 +249286,13 @@
             "F64",
             "F16",
             "I8",
+            "I16",
             "I32",
             "I64",
             "U8",
+            "U16",
             "U32",
+            "U64",
             "BF16",
             "BOOL"
           ],

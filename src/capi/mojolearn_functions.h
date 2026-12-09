@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 562
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 610697590571866312LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 1011137683273535775LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -6277,7 +6277,7 @@
 #define MOJOLEARN_FN_ARRAY_ASTYPE "array_astype"
 /* array_astype: The elements of a flat array converted to another dtype, in storage order, as the raw bytes of the new elements: float to float rounds to nearest even through float64 (float32 overflows to infinity; float16 refuses a finite value past its range), an integer to float is correctly rounded through float64, float to integer truncates toward zero, and a NaN, an infinity or a value outside the target's range is refused, never wrapped.
  *   devices cpu, gpu, modes identical, fast
- *   array  a                    data       F32/F64/F16/I8/I32/I64/U8/U32/BF16/BOOL [n]
+ *   array  a                    data       F32/F64/F16/I8/I16/I32/I64/U8/U16/U32/U64/BF16/BOOL [n]
  *   value  dtype                enum                   construct default null
  *   output value                data   U8 [m]
  */
