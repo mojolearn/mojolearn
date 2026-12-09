@@ -2,6 +2,12 @@
 
 Python/NumPy are test tools only. The generated suite executes all product
 operations, graph traversal, and gradient computation in compiled Mojo.
+
+    python3 -I tools/oracle/gen_autograd_gradients.py
+
+writes src/autograd/checks/gradients.mojo and src/autograd/checks/oracle_manifest.json.
+(Moved from src/autograd/checks/generate_oracles.py by lane src-no-python, 2026-12-09: no Python under src/.
+The header line it writes still names the old file name, so the committed output stays byte-identical.)
 """
 from pathlib import Path
 import json
@@ -107,7 +113,7 @@ def main():
     for name, *_ in cases:
         lines.append(f'    _{name.replace("-1", "all")}(ex, tape)')
     lines.append(f'    print("PASS finite-difference cases={len(cases)}")')
-    root = Path(__file__).resolve().parent
+    root = Path(__file__).resolve().parents[2] / 'src' / 'autograd' / 'checks'
     (root / 'gradients.mojo').write_text('\n'.join(lines) + '\n')
     (root / 'oracle_manifest.json').write_text(json.dumps({'method': 'NumPy float64 central differences, epsilon=1e-5*max(1,abs(x)); float32-representable inputs', 'numpy': np.__version__, 'cases': records}, indent=2) + '\n')
     print(json.dumps({'cases': len(cases), 'gradient_elements': sum(r['input_elements'] for r in records)}))

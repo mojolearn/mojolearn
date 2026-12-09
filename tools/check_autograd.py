@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # The 48 mlp_cases digests (case, epochs, digest), recorded on host, Metal, NVIDIA and AMD.
 MLP_DIGESTS = ROOT / 'src/autograd/checks/mlp_cases_digests.tsv'
 # The generated higher-order suite names its expected counts on its first line
-# (autograd/checks/generate_higher_oracles.py): '# HIGHER_EXPECT cases=N refusals=K fused=F'.
+# (tools/oracle/gen_autograd_higher.py): '# HIGHER_EXPECT cases=N refusals=K fused=F'.
 HIGHER_SUITE = ROOT / 'src/autograd/checks/higher.mojo'
 
 

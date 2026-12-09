@@ -16,7 +16,11 @@ where they are trivial (x^3, the softmax Hessian, the tanh network's input
 derivatives) and are cross-checked against the differences here.
 
 Usage:
-    python3 -I autograd/checks/generate_higher_oracles.py [--fused]
+    python3 -I tools/oracle/gen_autograd_higher.py [--fused]
+
+(Moved from src/autograd/checks/generate_higher_oracles.py by lane src-no-python, 2026-12-09: no Python under
+src/. The default output is src/autograd/checks/higher.mojo; the header line it writes still names the old path,
+so the committed output stays byte-identical.)
 
 ``--fused`` emits the linear, loss and dropout cases (the fused-kind
 lowerings); without it those three kinds get refusal cases instead. The
@@ -738,7 +742,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--fused', action='store_true',
                         help='emit the linear, loss and dropout cases (else their refusal cases)')
-    parser.add_argument('--output', type=Path, default=Path(__file__).resolve().parent / 'higher.mojo')
+    parser.add_argument('--output', type=Path, default=Path(__file__).resolve().parents[2] / 'src' / 'autograd' / 'checks' / 'higher.mojo')
     args = parser.parse_args()
     cases = build_cases(args.fused)
     body_lines, records = [], []
