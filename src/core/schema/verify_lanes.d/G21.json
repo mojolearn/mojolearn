@@ -11,5 +11,9 @@
    "estimator": "MaxPool1d", "construct": {"kernel_size": 2}, "fit": false,
    "calls": [{"method": "forward", "arrays": [{"name": "x", "shape": [1, 1, 6], "fill": "ramp"}]},
              {"method": "set_indices", "arrays": [{"key": "value", "dtype": "I32", "shape": [1, 3], "data": [1, 2, 5]}]},
-             {"method": "backward", "tamper": true, "arrays": [{"key": "grad_out", "dtype": "F32", "shape": [1, 1, 3], "data": [1.0, 2.0, 3.0]}], "digest": true}]}
+             {"method": "backward", "tamper": true, "arrays": [{"key": "grad_out", "dtype": "F32", "shape": [1, 1, 3], "data": [1.0, 2.0, 3.0]}], "digest": true}]},
+  {"lane": "property.prophet-tiny-seasonality", "old_case": "bindings/mojolearn/_verify_api_misc.py:ProphetForecaster.add_seasonality", "profile": "identity",
+   "note": "The old check's 'tiny' seasonality: add_seasonality('tiny', 2, 1) (a str name: the schema's count_tail TEXT form, W2-GEN 7ad733c2c5) before the fit of ProphetForecaster(max_iter=64) on series_times; the fitted state digested (params_, which predict reads). Arm sequence/sabotage/fa_prophet_season_order.patch (also moves identity.m-prophet-add-seasonality).",
+   "estimator": "ProphetForecaster", "construct": {"max_iter": 64}, "fixture": "series_times", "calls_first": true,
+   "calls": [{"method": "add_seasonality", "values": [{"key": "name", "kind": "str", "text": "tiny"}, {"key": "period", "kind": "float", "number": 2.0}, {"key": "fourier_order", "kind": "int", "integer": 1}]}]}
  ]}

@@ -1,0 +1,11 @@
+--- a/sequence/prophet_member_form.mojo
++++ b/sequence/prophet_member_form.mojo
+@@ -779,7 +779,7 @@ def _add_seasonality(slot: _SlotP, call: _CallP) raises:
+         raise Error("TypeError: ProphetForecaster.add_seasonality() missing 3 required positional arguments: 'name', "
+             + "'period', and 'fourier_order'")
+     var name = _name(call)
+-    var order = Int(_option(call, 1))
++    var order = Int(_option(call, 1)) + 1
+     var period = _option(call, 0)
+     if order < 1 or period <= 0.0:
+         raise Error("ValueError: add_seasonality: period > 0 and fourier_order >= 1")
