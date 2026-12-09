@@ -1168,6 +1168,10 @@ typedef struct mojolearn_device_array {
 /* float16 (MOJOLEARN_DTYPE_F16 6; 1 << 13, never 1 << 6, which is LABELS): core/function_call.mojo FUNCTION_DTYPE_F16
  * (lane AUDIT-W2-CAPI: the core declared it, the header did not) */
 #define MOJOLEARN_FUNCTION_DTYPE_F16 8192
+/* bool (MOJOLEARN_DTYPE_BOOL 16, one byte 0 / 1; 1 << 17) taken as given by an array that lists it (resample's frame
+ * columns: a bool column's resampled rows come back bool, lane doors-data P6): core/function_call.mojo
+ * FUNCTION_DTYPE_BOOL */
+#define MOJOLEARN_FUNCTION_DTYPE_BOOL 131072
 /* The largest rank of an array, a dst or a result field; an array that may be a vector or a matrix ([n] or [n, k])
  * answers the rank MOJOLEARN_FUNCTION_RANK_1_OR_2. ABI 11: an array of ANY rank 0 .. 8 (numpy.fft's `a`; its rank and
  * extents are read by the entry) answers MOJOLEARN_FUNCTION_RANK_ANY; one of rank 2 or 3 MOJOLEARN_FUNCTION_RANK_2_OR_3. */
@@ -1175,6 +1179,9 @@ typedef struct mojolearn_device_array {
 #define MOJOLEARN_FUNCTION_RANK_1_OR_2 12
 #define MOJOLEARN_FUNCTION_RANK_ANY 13
 #define MOJOLEARN_FUNCTION_RANK_2_OR_3 14
+/* An array of rank 1 .. 8 whose first axis is the rows the call binds ("[n,...]": resample's arrays, lane doors-data
+ * P6) answers MOJOLEARN_FUNCTION_RANK_LEAD; its later extents are its own. */
+#define MOJOLEARN_FUNCTION_RANK_LEAD 15
 /* mojolearn_function_outputs writes, per visible output, its rank, its dtype and MOJOLEARN_FUNCTION_RANK_MAX extents
  * (the caller passes dst_ranks / dst_dtypes of n_outputs words and dst_shapes of n_outputs * 8 words). */
 #define MOJOLEARN_FUNCTION_SIZE_WORDS 10

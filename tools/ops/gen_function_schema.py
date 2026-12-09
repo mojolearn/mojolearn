@@ -210,7 +210,9 @@ ARRAY_DTYPE_MASK = {"F32": 1, "F64": 2, "I32": 4, "I64": 8, "U8": 16, "text": 32
                     "F16": 8192,
                     # lane wiring-rows (parity-main G08 W8): core/function_call.mojo FUNCTION_DTYPE_I16 / _U16 / _U64
                     # (1 << 14 .. 1 << 16: codes 17 .. 19 lie past the word's low bits), cast sources only
-                    "I16": 16384, "U16": 32768, "U64": 65536}
+                    "I16": 16384, "U16": 32768, "U64": 65536,
+                    # audit doors-data I: core/function_call.mojo FUNCTION_DTYPE_BOOL (1 << 17): bool taken as given
+                    "BOOL": 131072}
 #: the MEMBER dtype codes (core/member_abi.mojo) of a cast target and of an output
 MEMBER_DTYPES = ("F32", "F64", "I32", "I64")
 #: W2-GEN: a cast target may also be complex64 (a C128 array cast once to it: audit-p3-f3b SN4); a cast SOURCE may also
@@ -249,6 +251,9 @@ RANK_1_OR_2 = 12
 #: one table; wiring-contracts.md W2-GEN / W2-CAPI)
 RANK_ANY = 13
 RANK_2_OR_3 = 14
+#: audit doors-data I: FUNCTION_RANK_LEAD ("[n,...]": rank 1 .. RANK_MAX, its first axis binding n, the rest nothing;
+#: ResampleRows of any rank). An array form only: an output never takes it
+RANK_LEAD = 15
 OUTPUT_KEYS = {"name", "kind", "dtype", "shape", "pack", "result", "capacity", "elements", "bound", "count",
                "count_minus", "hidden", "doc",
                # the F0 audit (lane RECONCILE): the output exists only while a packed int param holds a value
@@ -337,6 +342,8 @@ SHAPE_RE = re.compile(r"^\[((?:[a-z][a-z0-9_]*)(?:,[a-z][a-z0-9_]*)*)?\]$")
 SHAPE_OR_RE = re.compile(r"^\[([a-z][a-z0-9_]*)\] or \[([a-z][a-z0-9_]*),([a-z][a-z0-9_]*)\]$")
 #: W2-GEN: "[...]" (RANK_ANY) and "[a,b] or [a,b,c]" (RANK_2_OR_3)
 SHAPE_ANY_RE = re.compile(r"^\[\.\.\.\]$")
+#: audit doors-data I: "[n,...]" (RANK_LEAD)
+SHAPE_LEAD_RE = re.compile(r"^\[([a-z][a-z0-9_]*),\.\.\.\]$")
 SHAPE_OR3_RE = re.compile(r"^\[([a-z][a-z0-9_]*),([a-z][a-z0-9_]*)\] or \[([a-z][a-z0-9_]*),([a-z][a-z0-9_]*),"
                           r"([a-z][a-z0-9_]*)\]$")
 #: "<count>", or "<symbol>[ * m][ // d][ + a]" (the F0 audit's divisor: rfft's "n // 2 + 1"); W2-GEN (audit-p3-f8
@@ -960,6 +967,9 @@ def shape_dims(shape):
         return None
     if SHAPE_ANY_RE.match(shape):
         return RANK_ANY, []  # W2-GEN (audit-p3-f3b SN1): any rank; binds no symbol
+    m = SHAPE_LEAD_RE.match(shape)
+    if m:
+        return RANK_LEAD, [m.group(1)]  # audit doors-data I: rank 1 .. RANK_MAX, the first axis binds its symbol
     m = SHAPE_OR3_RE.match(shape)
     if m:
         # W2-GEN (audit-p3-f6a N5): "[a,b] or [a,b,c]": rank 2 binds c to 1
@@ -1007,7 +1017,8 @@ def check_array(gen, f, a, w, req):
     dims = shape_dims(a.get("shape"))
     if dims is None:
         gen.problem(w, "shape is \"[]\", \"[n]\", \"[n,d]\", ... (at most %d axes), \"[n] or [n,k]\", \"[a,b] or "
-                       "[a,b,c]\" or \"[...]\" (any rank) over the dims' symbols" % RANK_MAX)
+                       "[a,b,c]\", \"[n,...]\" (rank 1 or more, its rows n) or \"[...]\" (any rank) over the dims' "
+                       "symbols" % RANK_MAX)
     else:
         for sym in dims[1]:
             if sym not in (f.get("dims") or {}):
@@ -1245,7 +1256,7 @@ def check_output(gen, f, o, w, req, outs):
     elif shape is not None or (kind == "array" and "shape_of" not in o):
         dims = shape_dims(shape)
         # (an entry output may be rank 0 "[]" or any rank "[...]": the entry decides its fields' shapes)
-        if dims is None or dims[0] in (RANK_1_OR_2, RANK_2_OR_3) or (dims[0] in (0, RANK_ANY) and not entry):
+        if dims is None or dims[0] in (RANK_1_OR_2, RANK_2_OR_3, RANK_LEAD) or (dims[0] in (0, RANK_ANY) and not entry):
             gen.problem(w, "an %s output's shape is \"[a]\", \"[a,b]\", ... (at most %d axes) over the dims' symbols "
                            "(an entry output's may be \"[]\" or \"[...]\")" % (kind, RANK_MAX))
             dims = None
@@ -2023,7 +2034,8 @@ def manifest_array(a):
     out = {"name": a["name"], "role": a["role"], "dtypes": list(a["dtypes"]), "cast": a.get("cast"),
            "cast_from": list(a.get("cast_from", MEMBER_DTYPES)) if "cast" in a else [],
            "shape": a["shape"],
-           "rank": {RANK_1_OR_2: [1, 2], RANK_2_OR_3: [2, 3], RANK_ANY: "any"}.get(rank, rank),
+           # (audit doors-data I: "[n,...]" is "any" to an adapter, which passes the array at its own rank)
+           "rank": {RANK_1_OR_2: [1, 2], RANK_2_OR_3: [2, 3], RANK_ANY: "any", RANK_LEAD: "any"}.get(rank, rank),
            "optional": bool(a.get("optional")), "inplace": bool(a.get("inplace")),
            # audit-p3-f9 SN A3: R / Julia / Fortran-order callers pass their native matrices with no copy
            "order": a.get("order", "C")}
@@ -2099,7 +2111,8 @@ ARRAY_DTYPE_NAMES = {"F32": "FUNCTION_DTYPE_F32", "F64": "FUNCTION_DTYPE_F64", "
                      "I8": "FUNCTION_DTYPE_I8", "C64": "FUNCTION_DTYPE_C64", "C128": "FUNCTION_DTYPE_C128",
                      "F16": "FUNCTION_DTYPE_F16",  # (genfix: core/function_call.mojo declares it, 8192)
                      # lane wiring-rows (parity-main G08 W8): cast sources only (core/function_call.mojo declares them)
-                     "I16": "FUNCTION_DTYPE_I16", "U16": "FUNCTION_DTYPE_U16", "U64": "FUNCTION_DTYPE_U64"}
+                     "I16": "FUNCTION_DTYPE_I16", "U16": "FUNCTION_DTYPE_U16", "U64": "FUNCTION_DTYPE_U64",
+                     "BOOL": "FUNCTION_DTYPE_BOOL"}  # (audit doors-data I)
 
 
 def function_imports(functions):
@@ -2113,7 +2126,7 @@ def function_imports(functions):
             names |= {ARRAY_DTYPE_NAMES[d] for d in a["dtypes"]}
             names |= {ARRAY_DTYPE_NAMES[d] for d in a.get("cast_from", ())}
             rank = shape_dims(a["shape"])[0]
-            if rank in (RANK_2_OR_3, RANK_ANY):
+            if rank in (RANK_2_OR_3, RANK_ANY, RANK_LEAD):
                 names.add(rank_word(rank))
         if any(output_rank(o) == "any" for o in f["outputs"]):
             names.add("FUNCTION_RANK_ANY")
@@ -2438,7 +2451,7 @@ def rank_word(rank):
     """An array spec's rank as the table writes it: the number, or F0's FUNCTION_RANK_1_OR_2 for "[n] or [n,k]"
     (W2-GEN: FUNCTION_RANK_2_OR_3, FUNCTION_RANK_ANY)."""
     return {RANK_1_OR_2: "FUNCTION_RANK_1_OR_2", RANK_2_OR_3: "FUNCTION_RANK_2_OR_3",
-            RANK_ANY: "FUNCTION_RANK_ANY"}.get(rank, str(rank))
+            RANK_ANY: "FUNCTION_RANK_ANY", RANK_LEAD: "FUNCTION_RANK_LEAD"}.get(rank, str(rank))
 
 
 def axes_lines(v, symbols, dims):

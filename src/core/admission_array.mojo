@@ -968,6 +968,15 @@ def admission_accept_of_function_dtypes(bits: Int) -> Int:
         accept |= 1 << MEMBER_C128
     if (bits & 8192) != 0:
         accept |= 1 << ADMIT_DTYPE_F16
+    # audit doors-data I: int16 / uint16 / uint64 (1 << 14 .. 1 << 16) and bool (1 << 17) where an array lists them
+    if (bits & 16384) != 0:
+        accept |= 1 << ADMIT_DTYPE_I16
+    if (bits & 32768) != 0:
+        accept |= 1 << ADMIT_DTYPE_U16
+    if (bits & 65536) != 0:
+        accept |= 1 << ADMIT_DTYPE_U64
+    if (bits & 131072) != 0:
+        accept |= 1 << ADMIT_DTYPE_BOOL
     return accept
 
 
