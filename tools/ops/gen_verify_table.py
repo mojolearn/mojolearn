@@ -74,25 +74,26 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-CONFORMANCE = REPO / "capi" / "tests" / "conformance.json"
-FUNCTION_CONFORMANCE = REPO / "capi" / "tests" / "function_conformance.json"
-MANIFEST = REPO / "capi" / "mojolearn_api.json"
-RUNTIME_FUNCTIONS = REPO / "core" / "schema" / "functions" / "runtime.json"
-REFERENCES = REPO / "core" / "verify_references.json"  # the merged view (derived; lane verify-parts)
-REFERENCES_DIR = REPO / "core" / "verify_references"  # one file per unit: the references themselves
-TABLE = REPO / "core" / "verify_table.mojo"
+SRC = REPO / "src"  # the Mojo import root (2026-12-09): every source, reference and generated table is under it
+CONFORMANCE = SRC / "capi" / "tests" / "conformance.json"
+FUNCTION_CONFORMANCE = SRC / "capi" / "tests" / "function_conformance.json"
+MANIFEST = SRC / "capi" / "mojolearn_api.json"
+RUNTIME_FUNCTIONS = SRC / "core" / "schema" / "functions" / "runtime.json"
+REFERENCES = SRC / "core" / "verify_references.json"  # the merged view (derived; lane verify-parts)
+REFERENCES_DIR = SRC / "core" / "verify_references"  # one file per unit: the references themselves
+TABLE = SRC / "core" / "verify_table.mojo"
 # sub-lane split-verify (2026-12-08): THE VERIFY BY UNIT. TABLE is the FRONT'S INDEX (names, kinds, each lane's table
 # and number in it, its reference, its estimator family, the coverage listing: no lane, no fixture); the lanes are
 # written ONE TABLE PER UNIT of the split C library's map (UNITS: the lanes of that unit's families and function tables),
 # core/verify_table_<unit>.mojo, each answering its lanes (`verify_<unit>_answer`, core/verify_run.mojo `verify_serve`);
 # the fixtures are FIXTURES_TABLE; LANES_SINGLE asks a table by a direct call (the single library) and LANES_SPLIT, the
 # split build's overlay of it, through the unit's entry (core/split_unit.mojo SPLIT_OP_VERIFY).
-FIXTURES_TABLE = REPO / "core" / "verify_fixtures.mojo"
+FIXTURES_TABLE = SRC / "core" / "verify_fixtures.mojo"
 UNIT_TABLE = "core/verify_table_%s.mojo"
-LANES_SINGLE = REPO / "core" / "verify_lanes.mojo"
-LANES_SPLIT = REPO / "capi" / "split" / "front" / "core" / "verify_lanes.mojo"
+LANES_SINGLE = SRC / "core" / "verify_lanes.mojo"
+LANES_SPLIT = SRC / "capi" / "split" / "front" / "core" / "verify_lanes.mojo"
 UNITS = REPO / "tools" / "ops" / "capi_units.json"
-FUNCTION_SCHEMA_DIR = REPO / "core" / "schema" / "functions"
+FUNCTION_SCHEMA_DIR = SRC / "core" / "schema" / "functions"
 #: a function rows file's tables (tools/ops/capi_split.py TABLES_RE)
 ROUTE_TABLES_RE = re.compile(r'^comptime FN_\w+_ROUTE_TABLES\s*=\s*"([^"]*)"', re.M)
 #: the unit that runs a lane no unit's families or tables name (the front's own function tables, an estimator of no
@@ -575,7 +576,9 @@ def file_bytes(f):
     if "hex" in f:
         return bytes.fromhex(f["hex"]), -1
     if "source" in f:
-        return (REPO / f["source"]).read_bytes(), -1
+        # import-root-relative, or a repository-relative file outside src/ (python_capi/..., 2026-12-09)
+        p = SRC / f["source"]
+        return (p if p.exists() else REPO / f["source"]).read_bytes(), -1
     if "safetensors" in f:
         return safetensors_bytes(f["safetensors"])
     if "onnx" in f:
@@ -1379,7 +1382,7 @@ def table_text(conformance, function_conformance, manifest, references):
     for name in fixture_codes:
         if name not in conformance.get("fixtures", {}):
             raise TableError("fixture %r of tools/ops/gen_member_schema.py FIXTURES is not in %s" % (
-                name, CONFORMANCE.relative_to(REPO)))
+                name, CONFORMANCE.relative_to(SRC)))
     est, est_why = estimator_lanes(conformance, fixture_codes, fit_forms, references)
     fns, fn_fixture, fn_why = function_lanes(function_conformance, manifest, references)
     fns += verify_function_lanes(conformance, manifest, references)  # lane verify-in-core
@@ -1400,7 +1403,7 @@ def table_text(conformance, function_conformance, manifest, references):
     files[TABLE] = index_text(conformance, lanes, est, rows, units)
     files[FIXTURES_TABLE] = fixtures_text(conformance, fixture_codes)
     for t, u in enumerate(units):
-        files[REPO / (UNIT_TABLE % u)] = unit_table_text(u, [l for l in lanes if l["table"] == t])
+        files[SRC / (UNIT_TABLE % u)] = unit_table_text(u, [l for l in lanes if l["table"] == t])
     files[LANES_SINGLE] = lanes_single_text(units)
     files[LANES_SPLIT] = lanes_split_text(units)
     return files, lanes, rows, units
@@ -1437,10 +1440,10 @@ def verify_units(manifest, lanes):
         for f in u.get("families", []):
             by_family[int(f)] = t
         for rel in u.get("function_rows", []):
-            if not (REPO / rel).is_file():
+            if not (SRC / rel).is_file():
                 raise TableError("tools/ops/capi_units.json unit %s: its function rows file %s is missing" % (
                     u["unit"], rel))
-            found = ROUTE_TABLES_RE.search((REPO / rel).read_text())
+            found = ROUTE_TABLES_RE.search((SRC / rel).read_text())
             for table in (found.group(1).split(",") if found else []):
                 if table.strip():
                     by_table[table.strip()] = t
@@ -1817,7 +1820,7 @@ def load_references():
             for key, digest in (doc.get("lanes") or {}).items():
                 if key in refs and refs[key] != digest:
                     raise TableError("reference %s is in two unit files with two digests (the second: %s)" % (
-                        key, path.relative_to(REPO)))
+                        key, path.relative_to(SRC)))
                 refs[key] = digest
             docs[path.stem] = doc
         return refs, docs, False, merged
@@ -1955,7 +1958,7 @@ def main():
     # verify-parts: every unit's reference file and the merged view, and no reference file of a unit the map no
     # longer has (its references are placed in the units' files first)
     files.update(ref_files)
-    stale = [p for p in sorted((REPO / "core").glob("verify_table_*.mojo")) if p not in files]
+    stale = [p for p in sorted((SRC / "core").glob("verify_table_*.mojo")) if p not in files]
     if not args.record:
         stale += [p for p in sorted(REFERENCES_DIR.glob("*.json")) if p not in files]
     differs = [p for p, text in files.items() if (p.read_text() if p.exists() else None) != text]
@@ -1967,20 +1970,20 @@ def main():
         if differs or stale:
             for p in differs:
                 print("VERIFY TABLE %s differs from its inputs: run python3 tools/ops/gen_verify_table.py" %
-                      p.relative_to(REPO))
+                      p.relative_to(SRC))
             for p in stale:
                 print("VERIFY TABLE %s is of no unit of tools/ops/capi_units.json: run python3 "
-                      "tools/ops/gen_verify_table.py" % p.relative_to(REPO))
+                      "tools/ops/gen_verify_table.py" % p.relative_to(SRC))
             return 1
         print("gen_verify_table: %s; up to date" % summary)
         return 0
     for p in differs:
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(files[p])
-        print("gen_verify_table: wrote %s" % p.relative_to(REPO))
+        print("gen_verify_table: wrote %s" % p.relative_to(SRC))
     for p in stale:
         p.unlink()
-        print("gen_verify_table: removed %s (no unit of tools/ops/capi_units.json)" % p.relative_to(REPO))
+        print("gen_verify_table: removed %s (no unit of tools/ops/capi_units.json)" % p.relative_to(SRC))
     print("gen_verify_table: %s" % summary)
     return 0
 

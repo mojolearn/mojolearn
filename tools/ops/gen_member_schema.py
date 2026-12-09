@@ -7280,7 +7280,8 @@ def _verify_file_ok(f):
     if forms[0] == "hex":
         return isinstance(v, str) and len(v) % 2 == 0 and re.match(r"^[0-9a-f]*$", v) is not None
     if forms[0] == "source":
-        p = SRC / v if isinstance(v, str) else None
+        # import-root-relative, or a repository-relative file outside src/ (python_capi/..., 2026-12-09)
+        p = (SRC / v if (SRC / v).exists() else REPO / v) if isinstance(v, str) else None
         return p is not None and ".." not in v and p.is_file() and p.stat().st_size <= 256 * 1024
     if forms[0] == "safetensors":
         ts = v.get("tensors") if isinstance(v, dict) else None
