@@ -712,7 +712,7 @@ def _wp_set_node(slot: _Slot, call: _Call) raises:
         var shape = _shape_with(slot, slot[].lengths[level])
         want_rows = shape[0]
         want_cols = shape[1]
-    var vector_ok = rows == 1 and (want_rows == 1 or want_cols == 1)
+    var vector_ok = rows == 1  # a flat vector of the node's element count, row-major (a C caller's one-row form)
     if rows * cols != want_rows * want_cols or (not vector_ok and (rows != want_rows or cols != want_cols)):
         raise Error("ValueError: WaveletPacket.__setitem__: the data for node " + _path_text(level, index)
                     + " has shape (" + String(rows) + ", " + String(cols) + "); the node holds (" + String(want_rows)
