@@ -1432,31 +1432,11 @@ def method_lines(e, m):
         # lane wiring-core (parity-main G14 W9, "y_structured"): a structured y of two fields (event, time: scikit-
         # survival's Surv) laid out as the n x 2 float rows the schema's "y_pairs" form reads, event first
         y_arg = "_structured_y(%s)" % y_arg
-    vector_row = bool(m.get("x_vector_row")) and x_arg != "None"
-    vector_column = bool(m.get("x_vector_column")) and x_arg != "None"
-    if vector_row:
-        # lane wiring-core (parity-main G10 W3, the manifest's "x_vector_row"): a rank-1 X of d values is ONE row (1, d)
-        # (a view), and the call's one answer is then Python's scalar (the copulas' logpdf / pdf / cdf)
-        pre.append("        _vec = _is_vector(%s)" % x_arg)
-        x_arg = "_row_of(%s)" % x_arg
-    elif vector_column:
-        # lane wiring-core (parity-main G11 W1, "x_vector_column"): a rank-1 X (or a Python number) of an "[n,1]" method
-        # is n x 1 (a view), the answer back in X's rank (Cholesky.solve's B, KaplanMeierFitter's times)
-        pre.append("        _xrank = _rank_of(%s)" % x_arg)
-        x_arg = "_column_of(%s)" % x_arg
-    lead_rows = bool(m.get("x_lead_rows")) and x_arg != "None"
-    if lead_rows:
-        # lane wiring-core (parity-main G08 W7, "x_lead_rows"): an X of any rank (..., d) is its (prod(leading), d)
-        # rows (a view), the answer reshaped to X's shape (LayerNorm forward / backward / call)
-        pre.append("        _xshape = _shape_of(%s)" % x_arg)
-        x_arg = "_lead_rows(%s)" % x_arg
-    any_rank = (bool(m.get("x_any_rank")) and x_arg != "None" and not vector_row and not vector_column
-                and not lead_rows)
-    if any_rank:
-        # lane wiring-core (parity-main G16 W4, "x_any_rank"): an X of any rank is its values as one column (size x 1,
-        # a view), the answer reshaped to X's shape (VariogramModel's lags)
-        pre.append("        _xshape = _shape_of(%s)" % x_arg)
-        x_arg = "_flat_column(%s)" % x_arg
+    # (Deleted, lane thin4-core D1 a: the x forms' layout here, `_is_vector` / `_row_of`, `_rank_of` / `_column_of`,
+    # `_shape_of` / `_lead_rows` / `_flat_column`, and the answer's `_scalar_if` / `_in_rank` / `_in_shape`. X goes as the
+    # caller holds it (any rank, its strided descriptor); the core takes it in the method's form (SchemaMethod.x_vector)
+    # and answers in X's terms: mojolearn_member_output_form_x for a dst (the slot's `xform`), the RESULT laid out by
+    # the core for a named call.)
     # lack-a W2 / ABI 14 (lane wire5-gen, core-params row 26): the CORE chooses the method a call with these flags runs
     # (mojolearn_estimator_method_for: two flags, or a flag whose method is not served, refused in its words); the
     # chosen method's outputs are answered in Python's order (layout). (Deleted: the exclusive check and the refusal.)
@@ -1505,12 +1485,6 @@ def method_lines(e, m):
         call = "_contain(%s, %r, %r, %r)" % (call, cf["container"], tuple(cf["item_types"]), cf["rows"])
     # (lane adapters-thin, row 1: THE LIST FORM is the core's: a fit of several outputs answers MOJOLEARN_CALL_FORM_LIST
     # and `_apply` reads the list from the RESULT; `self._split_outputs` is deleted)
-    if vector_row:
-        call = "_scalar_if(%s, _vec)" % call  # (lane wiring-core, G10 W3: a vector in, a Python float out)
-    elif vector_column:
-        call = "_in_rank(%s, _xrank)" % call  # (lane wiring-core, G11 W1: 1-D in, 1-D out; a scalar in, a scalar out)
-    elif any_rank or lead_rows:
-        call = "_in_shape(%s, _xshape)" % call  # (lane wiring-core, G16 W4 / G08 W7: the answer in X's shape)
     # (lane runtime-decisions: the rows x (t * o) answer of a staged method comes at rank 3 from the core, schema
     # "staged_by": core/member_present_entry.mojo `_stages_of`; the `_rank3` reshape is deleted)
     pa =m.get("python_answer") if isinstance(m.get("python_answer"), dict) else None
@@ -1518,17 +1492,8 @@ def method_lines(e, m):
         pre.append("        %s" % call)
         call = "self" if pa["form"] == "self" else "None"
     # (Deleted, lane thin4-core D1 f: "scalar_dict", RandomStream.state_dict's outputs are "rank": 0 and its answer
-    # "dict_of")
-    elif pa and pa.get("form") == "shaped":
-        # lane leftovers-b (parity-main G15 W4): an X given in another rank (x_lead_rows / x_any_rank) answers in X's
-        # shape; "key" makes Python's (y, key) pair (Generator.dropout). Layout only
-        xs = "_xshape" if (any_rank or lead_rows) else "None"
-        if pa.get("key"):
-            call = "_shaped(%s, %r, %r, %s, %r)" % (call, pa["values"], pa["shape"], xs, tuple(pa["key"]))
-        elif xs != "None":
-            call = "_shaped(%s, %r, %r, %s)" % (call, pa["values"], pa["shape"], xs)
-        else:
-            call = "_shaped(%s, %r, %r)" % (call, pa["values"], pa["shape"])
+    # "dict_of"; "shaped", `_shaped`: the values output's "shape_block", X's shape and Generator.dropout's (y, key)
+    # pair ("answer_pair") are the core's)
     elif pa and pa.get("form") == "attribute":
         # lane wiring-core (parity-main G11 W6): the call, then the named attribute of the object (a decode session's
         # sync_state / load_state / close return its held state)
@@ -1942,6 +1907,9 @@ def slot_lines(e, m):
         windows = {mm["iterated"]["window"] for mm in e.get("offered_methods", ())
                    if isinstance(mm.get("iterated"), dict) and mm["iterated"].get("window")}
         extra.append("flat=True" if m["name"] in windows else "flat='iter'")
+    elif m.get("answer_pair"):
+        # lane thin4-core (D1 f; was `_shaped`'s key): the core answers the pair (first, {name: value}) in its nesting
+        extra.append("flat=True")
     if m.get("protocol"):
         extra.append("protocol=%r" % m["protocol"])
     if m.get("output_key"):
@@ -1951,6 +1919,10 @@ def slot_lines(e, m):
         extra.append("x_optional=True")
     if x is not None and x.get("dtype") in ("given", "C64"):
         extra.append("xdtype=%r" % x["dtype"])
+    if x is not None and any(m.get(k) for k in plan.X_FORM_KEYS):
+        # lane thin4-core (D1 a): the method states an x form (plan.CORE_READ_KEYS): its dst is sized by
+        # mojolearn_member_output_form_x from X's descriptor (the answer in X's terms); X goes as the caller holds it
+        extra.append("xform=True")
     fields = result_object_fields(m, {a["name"]: a for a in e["attributes"]})
     if fields:
         extra.append("result_object=(%r, %s)" % (m["result_object"]["class"], py_value(tuple(fields))))
@@ -2503,11 +2475,11 @@ def estimators_py(plans):
             "                       _state_dict_out, _state_dict_in, _tuple_items, _dict_given, _dict_entry,", "                       _is_mapping, _is_bytes_like, _dict_of_block, _dict_of_value, _UNSET,",
             # adapters4 (genfix4 G4-2): another object's held arrays (GradScaler.step's optimizer)
             # lane parity-wiring (plan.container_of): a read presented as a tuple / list / dict; a method's call shaped
-            "                       _held_of, _Contained, _contain, _shaped,",
-            # lane wiring-core: a method's Python answer forms
-            "                       _answer_form, _kw_given, _is_vector, _row_of,",
-            "                       _scalar_if, _rank_of, _column_of, _in_rank, _shape_of, _flat_column, _in_shape,",
-            "                       _structured_y, _SplitFields, _lead_rows, _keyed,",
+            "                       _held_of, _Contained, _contain,",
+            # lane wiring-core: a method's Python answer forms (lane thin4-core D1 a / f: the rank forms and `_shaped`
+            # are the core's)
+            "                       _answer_form, _kw_given,",
+            "                       _structured_y, _SplitFields, _keyed,",
             # lane old-python-core r2 F3: python_answer "steps" (a lazy iterator of (step, item))
             "                       _steps_answer,",
             # lane old-python-core r2 F4: python_answer "torch" (ImportedProgram.run_torch). Lane parity-tests

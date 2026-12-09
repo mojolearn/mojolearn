@@ -534,10 +534,7 @@ PYTHON_ONLY_KEYS = {
     "python_answer": "Python's answer object of a call (self for chaining, None, a dict, a SimpleNamespace, a NumPy "
                      "array shaped by the shape field, a tuple of tuples, a node object, (y, key), a lazy iterator "
                      "of (step, item)); other languages read the RESULT's named fields",
-    "x_vector_row": "NumPy's rank-1 X of the old package (a vector as one row); other languages pass the [1, d] matrix",
-    "x_vector_column": "NumPy's rank-1 X of the old package (a vector as one column); other languages pass [n, 1]",
-    "x_any_rank": "NumPy's any-rank X of the old package (flattened as one column, answered in X's shape)",
-    "x_lead_rows": "NumPy's (..., d) X of the old package (its leading axes as rows, answered in X's shape)",
+    # (lane thin4-core D1 a: x_vector_row / x_vector_column / x_any_rank / x_lead_rows moved to CORE_READ_KEYS)
     "y_structured": "NumPy's structured (event, time) array (scikit-survival's Surv); no other language has the type",
     # (lane adapter-split-key: "python_split_by" is gone; its cut is the method key "split_by_attribute", rendered by
     # every adapter: plan `split_by_attribute`)
@@ -615,6 +612,11 @@ RUNTIME_CARRIED_KEYS = {
 }
 
 
+#: lane thin4-core (D1 a): the method keys of an x form (SchemaMethod.x_vector), read by the core; a template marks
+#: the slot that sizes its dst through mojolearn_member_output_form_x and does nothing else with them
+X_FORM_KEYS = ("x_vector_row", "x_vector_column", "x_any_rank", "x_lead_rows")
+
+
 #: lane adapters-thin: manifest keys NO template reads any more, because the core applies them (THE CORE FORMS above);
 #: each with where the core reads it. A template that names one again is deciding what the core decides.
 CORE_READ_KEYS = {
@@ -630,6 +632,15 @@ CORE_READ_KEYS = {
     "lent": "capi `_c_named_into`: every construction ARRAY may be LENT; the core decides view or copy",
     "nested_result": "core/member_host_door.mojo: a nested_result RESULT answered by dotted names",
     "adapter_filled": "core/runtime_digest_value.mojo: digest's TREE (`tree_filled`); y_ndim stays the adapter's",
+    # lane thin4-core (D1 a): THE X FORMS, SchemaMethod.x_vector: X goes as the caller holds it (any rank, its strided
+    # descriptor), the core takes it in the method's form and answers in X's terms (mojolearn_member_output_form_x for
+    # a dst; the RESULT laid out by the core). A template only marks the slot that sizes through the _x entry
+    "x_vector_row": "capi `_strided_in` / `_x_form_rows`: a vector X as one row; one value answered as a scalar",
+    "x_vector_column": "capi `_strided_in` / `_x_form_rows`: a vector (or a number) as one column, answered in X's rank",
+    "x_any_rank": "capi `_strided_in` / `_x_form_rows`: X's values as one column, the answer in X's shape",
+    "x_lead_rows": "capi `_strided_in` / `_x_form_rows`: X (..., d) as its leading rows, the answer in X's shape",
+    # lane thin4-core (D1 f): a RESULT output the core answers from the class's constant or a construction parameter
+    "given": "core/member_host_door.mojo `_given_field` (SchemaMethod.out_given_*)",
 }
 
 

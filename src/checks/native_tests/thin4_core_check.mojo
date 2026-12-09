@@ -14,6 +14,8 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_I8
 from core.array_reduce import array_astype_into, ARRAY_REDUCE_CHUNK
+from core.member_result import member_result_pair_dict, member_result_reshape
+from core.result_store import ResultArray
 
 
 def _extent(n: Int) -> List[Int]:
@@ -101,6 +103,33 @@ def test_astype_first_refusal_in_storage_order_across_tasks() raises:
     _ = len(ext)
     require(named.find("element " + String(ARRAY_REDUCE_CHUNK + 5) + " (1000)") >= 0,
             "the refusal is not the first refused element in storage order: " + named)
+
+
+def _f64_field(name: String, n: Int) -> ResultArray:
+    var bytes = List[UInt8](length=max(n * 8, 8), fill=UInt8(0))
+    return ResultArray(name.copy(), MEMBER_F64, 1, n, 0, bytes^)
+
+
+def test_pair_dict_answer_and_reshape() raises:
+    # Generator.dropout's (y, key): "values" -> "0", the key's fields "1.<name>" in the dict's order, the root a tuple
+    var result = List[ResultArray]()
+    result.append(_f64_field(String("values"), 6))
+    result.append(_f64_field(String("seed"), 1))
+    result.append(_f64_field(String("p"), 1))
+    var names: List[String] = [String("p"), String("seed")]
+    member_result_pair_dict(result, String("values"), names)
+    require(result[0].name == "0" and result[1].name == "1.p" and result[2].name == "1.seed",
+            "the pair answer's fields are not 0, 1.p, 1.seed in the dict's order")
+    var nested = False
+    for f in range(len(result)):  # small-loop(the answer's fields)
+        if result[f].name == "@nesting":
+            nested = True
+    require(nested, "the pair answer declares no @nesting")
+    # the answer laid out in X's shape (2, 1, 3): the bytes kept, rank 3
+    var dims: List[Int] = [2, 1, 3]
+    member_result_reshape(result[0], dims^)
+    require(result[0].rank == 3 and result[0].rows == 2 and result[0].cols == 3 and result[0].count() == 6,
+            "the answer is not laid out at (2, 1, 3)")
 
 
 def main() raises:

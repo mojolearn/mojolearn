@@ -132,9 +132,11 @@ def test_g10_w3_g11_w1_g16_w4_g08_w7_x_forms():
           method("variogram", op="PREDICT", form="rows", shape="[n,d]", x_any_rank=True),
           method("forward", op="TRANSFORM", form="rows", shape="[n,d]", x_lead_rows=True)]
     text = estimators_text(estimator(methods=[method()] + ms))
-    assert "_row_of(" in text and "_scalar_if(" in text
-    assert "_column_of(" in text and "_in_rank(" in text
-    assert "_flat_column(" in text and "_lead_rows(" in text and "_in_shape(" in text
+    # lane thin4-core (D1 a): the x forms are the core's: X goes as given, the slot is marked to size through
+    # mojolearn_member_output_form_x, and no layout or reshape helper is called
+    for gone in ("_row_of(", "_scalar_if(", "_column_of(", "_in_rank(", "_flat_column(", "_lead_rows(", "_in_shape("):
+        assert gone not in text, gone
+    assert text.count("xform=True") == 4
 
 
 def test_g17_w4_staged_rank3_and_g16_w5_split():

@@ -368,6 +368,56 @@ def member_result_shaped_by(mut field: ResultArray, extents: MemberMatrix) raise
     if total != field.count():
         raise Error("RuntimeError: mojolearn core: the extents of " + field.name + " cover " + String(total)
             + " values, the field holds " + String(field.count()))
+    member_result_reshape(field, dims^)
+
+
+def member_result_pair_dict(mut result: List[ResultArray], first: String, names: List[String]) raises:
+    """THE PAIR ANSWER (lane thin4-core, D1 f; was python_capi `_shaped`'s key, Generator.dropout's (y, key)): the
+    fields of `result` answered as the pair (first, {name: value}): field `first` renamed "0", each field of `names`
+    renamed "1.<name>" in that order (the dict's key order), any other field after them as it was, and "@nesting"
+    declaring the root a TUPLE of 2 ("1" a mapping by default). A missing field is refused in words. Once per such
+    RESULT call; a handful of fields moved, no element copied."""
+    var out = List[ResultArray](capacity=len(result) + 3)
+    var used = List[Bool](length=len(result), fill=False)
+    var at = -1
+    for f in range(len(result)):  # small-loop(the fields of one result)
+        if result[f].name == first:
+            at = f
+            break
+    if at < 0:
+        raise Error("RuntimeError: mojolearn core: the pair's first output " + first + " is not in the result")
+    var head = result[at].copy()
+    head.name = String("0")
+    out.append(head^)
+    used[at] = True
+    for k in range(len(names)):  # small-loop(the dict's names: a handful)
+        var found = -1
+        for f in range(len(result)):  # small-loop(the fields of one result)
+            if not used[f] and result[f].name == names[k]:
+                found = f
+                break
+        if found < 0:
+            raise Error("RuntimeError: mojolearn core: the pair's output " + names[k] + " is not in the result")
+        var item = result[found].copy()
+        item.name = "1." + names[k]
+        out.append(item^)
+        used[found] = True
+    for f in range(len(result)):  # small-loop(the fields of one result: any beside the pair's)
+        if not used[f]:
+            out.append(result[f].copy())
+    var nesting = ResultNesting()
+    nesting.as_tuple(String(""), 2)
+    var declared = nesting.fields()
+    for d in range(len(declared)):  # small-loop(the three nesting fields)
+        out.append(declared[d].copy())
+    result = out^
+
+
+def member_result_reshape(mut field: ResultArray, var dims: List[Int]):
+    """`field` laid out at `dims` (rank len(dims), 0 .. 8; their product its element count, which the caller checked):
+    the bytes are not moved (row-major either way). The one layout writer of `member_result_shaped_by` and of the
+    answer in X's shape (lane thin4-core, capi `_x_answer_result`). Once per such field."""
+    var n = len(dims)
     field.shape = List[Int]()
     if n == 0:
         field.rank = 0

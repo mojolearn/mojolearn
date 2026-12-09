@@ -1160,6 +1160,11 @@ struct SchemaGate(Copyable, Movable):
 #: lane thin2-core (row 23; SchemaMethod.x_vector): the form a method gives a rank-1 X
 comptime METHOD_X_VECTOR_ROW = 1
 comptime METHOD_X_VECTOR_COLUMN = 2
+#: lane thin4-core (D1 a; was python_capi `_lead_rows` / `_flat_column` and `_shape_of` / `_in_shape`): an X of ANY
+#: rank (..., d) taken as its (prod(leading), d) rows ("x_lead_rows": LayerNorm, Generator.dropout), or as its values in
+#: one column (size, 1) ("x_any_rank": VariogramModel's lags); the answer in X's shape (capi `_x_answer_extents`)
+comptime METHOD_X_LEAD_ROWS = 3
+comptime METHOD_X_ANY_RANK = 4
 
 
 struct SchemaMethod(Copyable, Movable):
@@ -1331,7 +1336,8 @@ struct SchemaMethod(Copyable, Movable):
     var out_text_bool: Int
     # lane thin2-core (row 23; capi `_strided_in`): a rank-1 X (a strided descriptor of rank 1) this method admits:
     # METHOD_X_VECTOR_ROW ("x_vector_row": one row of d values, the copulas' logpdf), METHOD_X_VECTOR_COLUMN
-    # ("x_vector_column": n rows of one value, Cholesky.solve's B); 0 none (refused as every rank-1 X)
+    # ("x_vector_column": n rows of one value, Cholesky.solve's B); 0 none (refused as every rank-1 X). Lane thin4-core:
+    # METHOD_X_LEAD_ROWS / METHOD_X_ANY_RANK, an X of any rank (the strided descriptor's rank read by the core)
     var x_vector: Int
     # lane thin3-core (row 31, THE RAGGED X; core/member_call_forms.mojo `member_call_ragged`): a "ragged" {"X": "y"}
     # method's item dtype (MEMBER_U8 4 for "x_dtype" U8, MEMBER_I64 3 for I64); its X may come as an ARRAY LIST (the
@@ -1346,6 +1352,11 @@ struct SchemaMethod(Copyable, Movable):
     var out_given_at: List[Int]
     var out_given_param: List[String]
     var out_given_text: List[String]
+    # lane thin4-core (D1 f; was python_capi `_shaped`'s key): a method answered as the PAIR (first, {name: value})
+    # (schema "answer_pair"; core/member_result.mojo `member_result_pair_dict`): the first output's name ("" none: one
+    # length test per RESULT call) and the outputs of the dict, in its key order
+    var pair_first: String
+    var pair_dict: List[String]
     # ---- lane core-params W1 (applied by lane wire5-core, interface version 14; WIRE_MOVE_CONTRACT.md A4): the call
     # forms the core decides (core/member_call_forms.mojo). Every list empty for a method without the schema key: a call
     # of it pays one length test.
@@ -1446,6 +1457,8 @@ struct SchemaMethod(Copyable, Movable):
         self.out_given_at = List[Int]()
         self.out_given_param = List[String]()
         self.out_given_text = List[String]()
+        self.pair_first = String("")
+        self.pair_dict = List[String]()
         self.flag_names = List[String]()
         self.flag_methods = List[Int]()
         self.flag_exclusive = String("")
