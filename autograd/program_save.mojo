@@ -106,6 +106,11 @@ def program_verify_report[E: Exec & Movable & Deinitable, KIND: Int](
         if seeded:
             item = _program_input(Int(arrays[k].data.unsafe_ptr()), CAST_KIND_SIGNED if ids else CAST_KIND_FLOAT, 4,
                                   _shape_list(arrays[k].shape), "numeric program input")
+            # lane smoke-rest (smoke 17b5d89640: usermodel-bayes / usermodel-optimize / fn-seqmc-user, "input 0 must
+            # keep its captured shape (2); got (2, 1)"): a seeded input IS made at its captured shape (above); the
+            # array-input rule of `_program_input` (rank 1 read as one column) made a program captured over a rank-1
+            # tensor refuse its own save. The descriptor's C-order bytes are the same; once per input per save
+            item.shape = arrays[k].shape
         else:
             item = _program_input(given.addresses[k], given.kinds[k], given.itemsizes[k], given.shapes[k],
                                   "numeric program input")
