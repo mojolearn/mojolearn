@@ -28,15 +28,15 @@ from sequence.sequence_steps_run import sequence_steps_run_answer
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
-    if operation == SPLIT_OP_VERIFY:
-        verify_nnmodels_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_nnmodels.mojo)
-        return
-    if operation == SPLIT_OP_HELLO:
-        split_unit_hello(SPLIT_UNIT_NNMODELS, aa, na)
-    elif operation == SPLIT_OP_SEAM:
+    if operation == SPLIT_OP_SEAM:
+        # audit2-seams (2026-12-09): SEAM first of the operations (was third), and in it by how often each is asked:
+        # the admission (62 per public call, 68 per shape read), the step words (74 / 75 per fit or score with
+        # lengths), state_dict (per call), then the schema hooks (per param admission) and the archive (save / load)
         var seam = split_int(pp, np, 0)
-        if seam == SEAM_SCHEMA_HOOK:
-            split_hooks_answer(aa, na, pp, np)
+        if member_admit_nnmodels_answer(seam, aa, na, pp, np):  # split-seams-b: core/seam_admit.mojo
+            pass
+        elif sequence_steps_run_answer(seam, aa, na, pp, np):  # split-seams-b: core/seam_seq_steps.mojo
+            pass
         elif seam == SEAM_SEQUENCE_STATE_DICT:
             # the host door's Sequence state_dict (core/seam_sequence.mojo, seams-a id 37): once per call
             sequence_state_dict(MutPointer[MemberPlan, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[],
@@ -50,12 +50,16 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
                 split_int(pp, np, 1),
                 MutPointer[List[String], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 2))[],
                 MutPointer[List[SchemaValue], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 3))[])
-        elif archive_unit_arima_answer(seam, aa, na, pp, np):  # split-seams-b: core/seam_archive.mojo
-            pass
-        elif member_admit_nnmodels_answer(seam, aa, na, pp, np):  # split-seams-b: core/seam_admit.mojo
-            pass
-        elif not sequence_steps_run_answer(seam, aa, na, pp, np):  # split-seams-b: core/seam_seq_steps.mojo
+        elif seam == SEAM_SCHEMA_HOOK:
+            split_hooks_answer(aa, na, pp, np)
+        elif not archive_unit_arima_answer(seam, aa, na, pp, np):  # split-seams-b: core/seam_archive.mojo
             raise split_not_here("nnmodels", "seam " + String(seam))
+        return
+    if operation == SPLIT_OP_VERIFY:
+        verify_nnmodels_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_nnmodels.mojo)
+        return
+    if operation == SPLIT_OP_HELLO:
+        split_unit_hello(SPLIT_UNIT_NNMODELS, aa, na)
     elif operation == SPLIT_OP_REFUSAL:
         split_put_text(split_int(aa, na, 0), String(""))  # fam2g has no rule of its own in the resolver
     elif operation == SPLIT_OP_ROUTE:
