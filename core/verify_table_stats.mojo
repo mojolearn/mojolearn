@@ -321,7 +321,6 @@ def _lane_13() raises -> VerifyLane:
     lane.fit_method = String("")
     lane.call_method = String("match")
     lane.call_input = 1
-    lane.batch = True
     lane.call_keys.append(String("treatment"))
     lane.call_values.append(SchemaValue(_f64([0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0])))
     return lane^
@@ -1365,7 +1364,6 @@ def _lane_89() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(9), String("")))
     lane.call_method = String("match")
     lane.call_input = 1
-    lane.batch = True
     lane.call_keys.append(String("treatment"))
     lane.call_values.append(SchemaValue(_f64([0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0])))
     return lane^
@@ -1383,7 +1381,6 @@ def _lane_90() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
     lane.call_method = String("match")
     lane.call_input = 1
-    lane.batch = True
     lane.call_keys.append(String("treatment"))
     lane.call_values.append(SchemaValue(_f64([0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0])))
     return lane^
@@ -1401,7 +1398,6 @@ def _lane_91() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
     lane.call_method = String("match")
     lane.call_input = 1
-    lane.batch = True
     lane.call_keys.append(String("treatment"))
     lane.call_values.append(SchemaValue(_f64([0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0])))
     return lane^

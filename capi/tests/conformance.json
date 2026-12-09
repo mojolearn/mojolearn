@@ -2511,7 +2511,8 @@
               ]
             }
           ]
-        }
+        },
+        "batch": false
       },
       "skip": "spec",
       "construct": []
@@ -20791,7 +20792,8 @@
           "method": "split",
           "input": "x",
           "keywords": []
-        }
+        },
+        "batch": false
       },
       "skip": "spec",
       "construct": []
@@ -20858,7 +20860,8 @@
               ]
             }
           ]
-        }
+        },
+        "batch": false
       },
       "skip": "spec",
       "construct": []
@@ -20937,7 +20940,8 @@
           "method": "split",
           "input": "x",
           "keywords": []
-        }
+        },
+        "batch": false
       },
       "skip": "spec",
       "construct": []
@@ -20961,7 +20965,8 @@
           "method": "split",
           "input": "x",
           "keywords": []
-        }
+        },
+        "batch": false
       },
       "skip": "spec",
       "construct": []
@@ -20991,7 +20996,8 @@
           "method": "split",
           "input": "x",
           "keywords": []
-        }
+        },
+        "batch": false
       },
       "skip": "spec",
       "construct": [
@@ -21040,7 +21046,8 @@
               ]
             }
           ]
-        }
+        },
+        "batch": false
       },
       "skip": "spec",
       "construct": []
@@ -21089,7 +21096,8 @@
               ]
             }
           ]
-        }
+        },
+        "batch": false
       },
       "skip": "spec",
       "construct": [
@@ -21138,7 +21146,8 @@
           "method": "split",
           "input": "x",
           "keywords": []
-        }
+        },
+        "batch": false
       },
       "skip": "spec",
       "construct": [
@@ -21205,7 +21214,8 @@
           "method": "split",
           "input": "x",
           "keywords": []
-        }
+        },
+        "batch": false
       },
       "skip": "spec",
       "construct": [
@@ -21264,7 +21274,8 @@
           "method": "split",
           "input": "x",
           "keywords": []
-        }
+        },
+        "batch": false
       },
       "skip": "spec",
       "construct": []
@@ -21318,7 +21329,8 @@
               ]
             }
           ]
-        }
+        },
+        "batch": false
       },
       "skip": "spec",
       "construct": []
@@ -21393,7 +21405,8 @@
           "method": "split",
           "input": "x",
           "keywords": []
-        }
+        },
+        "batch": false
       },
       "skip": "spec",
       "construct": []
@@ -21625,7 +21638,8 @@
           "method": "smooth",
           "input": "x",
           "keywords": []
-        }
+        },
+        "batch": false
       },
       "skip": "spec",
       "construct": []
@@ -21649,7 +21663,8 @@
           "method": "filter",
           "input": "x",
           "keywords": []
-        }
+        },
+        "batch": false
       },
       "skip": "spec",
       "construct": []
@@ -21673,7 +21688,8 @@
           "method": "filter",
           "input": "x",
           "keywords": []
-        }
+        },
+        "batch": false
       },
       "skip": "spec",
       "construct": []
@@ -78931,6 +78947,7 @@
           "input": "x",
           "keywords": []
         },
+        "batch": false,
         "set_params": [
           {
             "param": "n_splits",
@@ -78965,7 +78982,8 @@
           "method": "split",
           "input": "x",
           "keywords": []
-        }
+        },
+        "batch": false
       }
     },
     {
@@ -137195,7 +137213,8 @@
           "method": "split",
           "input": "x",
           "keywords": []
-        }
+        },
+        "batch": false
       }
     },
     {
@@ -184570,7 +184589,8 @@
               ]
             }
           ]
-        }
+        },
+        "batch": false
       }
     },
     {
@@ -184621,7 +184641,8 @@
               ]
             }
           ]
-        }
+        },
+        "batch": false
       }
     },
     {
@@ -184672,7 +184693,8 @@
               ]
             }
           ]
-        }
+        },
+        "batch": false
       }
     },
     {
@@ -194490,7 +194512,8 @@
               ]
             }
           ]
-        }
+        },
+        "batch": false
       }
     },
     {
@@ -194557,7 +194580,8 @@
               "value": "viterbi"
             }
           ]
-        }
+        },
+        "batch": false
       }
     },
     {
@@ -194624,7 +194648,8 @@
               "value": "map"
             }
           ]
-        }
+        },
+        "batch": false
       }
     },
     {
@@ -194686,7 +194711,8 @@
               ]
             }
           ]
-        }
+        },
+        "batch": false
       }
     },
     {
@@ -194856,7 +194882,8 @@
               "value": "map"
             }
           ]
-        }
+        },
+        "batch": false
       }
     },
     {
@@ -194911,7 +194938,8 @@
               ]
             }
           ]
-        }
+        },
+        "batch": false
       }
     },
     {
@@ -195023,7 +195051,8 @@
               "value": "viterbi"
             }
           ]
-        }
+        },
+        "batch": false
       }
     },
     {
@@ -195160,7 +195189,8 @@
               ]
             }
           ]
-        }
+        },
+        "batch": false
       }
     },
     {
@@ -195863,7 +195893,8 @@
           "method": "filter",
           "input": "x",
           "keywords": []
-        }
+        },
+        "batch": false
       }
     },
     {
@@ -196012,7 +196043,8 @@
           "method": "smooth",
           "input": "x",
           "keywords": []
-        }
+        },
+        "batch": false
       }
     },
     {
@@ -196161,7 +196193,8 @@
           "method": "loglikelihood",
           "input": "x",
           "keywords": []
-        }
+        },
+        "batch": false
       }
     },
     {
@@ -196353,7 +196386,8 @@
               "cols": 4
             }
           ]
-        }
+        },
+        "batch": false
       }
     },
     {
@@ -196578,7 +196612,8 @@
           "method": "smooth",
           "input": "x",
           "keywords": []
-        }
+        },
+        "batch": false
       }
     },
     {
@@ -196803,7 +196838,8 @@
           "method": "loglikelihood",
           "input": "x",
           "keywords": []
-        }
+        },
+        "batch": false
       }
     },
     {
@@ -197205,7 +197241,8 @@
           "method": "smooth",
           "input": "x",
           "keywords": []
-        }
+        },
+        "batch": false
       }
     },
     {
@@ -197607,7 +197644,8 @@
           "method": "loglikelihood",
           "input": "x",
           "keywords": []
-        }
+        },
+        "batch": false
       }
     },
     {
@@ -197768,7 +197806,8 @@
           "method": "filter",
           "input": "x",
           "keywords": []
-        }
+        },
+        "batch": false
       }
     },
     {
@@ -197929,7 +197968,8 @@
           "method": "loglikelihood",
           "input": "x",
           "keywords": []
-        }
+        },
+        "batch": false
       }
     },
     {
@@ -198090,7 +198130,8 @@
           "method": "filter",
           "input": "x",
           "keywords": []
-        }
+        },
+        "batch": false
       }
     },
     {
@@ -198251,7 +198292,8 @@
           "method": "loglikelihood",
           "input": "x",
           "keywords": []
-        }
+        },
+        "batch": false
       }
     },
     {
@@ -198412,7 +198454,8 @@
           "method": "filter",
           "input": "x",
           "keywords": []
-        }
+        },
+        "batch": false
       }
     },
     {
@@ -198573,7 +198616,8 @@
           "method": "loglikelihood",
           "input": "x",
           "keywords": []
-        }
+        },
+        "batch": false
       }
     },
     {
@@ -198734,7 +198778,8 @@
           "method": "filter",
           "input": "x",
           "keywords": []
-        }
+        },
+        "batch": false
       }
     },
     {
@@ -198895,7 +198940,8 @@
           "method": "loglikelihood",
           "input": "x",
           "keywords": []
-        }
+        },
+        "batch": false
       }
     },
     {
@@ -198922,7 +198968,8 @@
           "method": "filter",
           "input": "x",
           "keywords": []
-        }
+        },
+        "batch": false
       }
     },
     {
@@ -198949,7 +198996,8 @@
           "method": "loglikelihood",
           "input": "x",
           "keywords": []
-        }
+        },
+        "batch": false
       }
     },
     {
@@ -198981,7 +199029,8 @@
           "method": "filter",
           "input": "x",
           "keywords": []
-        }
+        },
+        "batch": false
       }
     },
     {
@@ -199013,7 +199062,8 @@
           "method": "loglikelihood",
           "input": "x",
           "keywords": []
-        }
+        },
+        "batch": false
       }
     },
     {
