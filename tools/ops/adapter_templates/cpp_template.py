@@ -2392,15 +2392,17 @@ def registry_hpp(plans, left_classes=(), left_functions=()):
                     "const mojolearn::Input &y, bool &refused) {",
                     "                  %s m(mojolearn::detail::made_by_name(%s, params));" % (cls, cstr(e["name"])),
                     "                  m.fit(X, y);",
-                    # (as double whatever the method's default element type: the runner reads only the shapes)
-                    "                  std::vector<mojolearn::Matrix<double>> parts = m.%s_outputs<double>(X);" % fn,
+                    # (lane thin3-g1: in the method's own element type, the generated default, since the parts are
+                    # the core's bytes; the runner reads only each part's shape)
+                    "                  std::vector<Shape> shapes;",
+                    "                  for (const auto &p : m.%s_outputs(X)) shapes.emplace_back(p.rows(), p.cols());" % fn,
                     "                  refused = false;",
                     "                  try {",
                     "                      (void)m.%s(X);" % fn,
                     "                  } catch (const mojolearn::Error &) {",
                     "                      refused = true;",
                     "                  }",
-                    "                  return parts;",
+                    "                  return shapes;",
                     "              }}"]))
     functions = [f["path"] for f in plans["functions"] if not function_reason(f) and f["path"] not in left_functions]
     lines = ["// SPDX-License-Identifier: Apache-2.0",
@@ -2409,7 +2411,8 @@ def registry_hpp(plans, left_classes=(), left_functions=()):
              "// never do): what the generated classes and functions are, which the one case file",
              "// (src/capi/tests/conformance.cases, read by the runner) does not hold. Data and generic dispatch only.",
              "#ifndef MOJOLEARN_CPP_REGISTRY_GENERATED_HPP", "#define MOJOLEARN_CPP_REGISTRY_GENERATED_HPP", "",
-             "#include <array>", "#include <vector>", "", '#include "mojolearn/estimators.hpp"', "",
+             "#include <array>", "#include <cstdint>", "#include <utility>", "#include <vector>", "",
+             '#include "mojolearn/estimators.hpp"', "",
              "namespace registry {", "",
              "/// The classes estimators.hpp offers with a fit, by Python name.",
              "inline constexpr std::array<const char *, %d> fits = {{" % len(fits)]
@@ -2426,11 +2429,12 @@ def registry_hpp(plans, left_classes=(), left_functions=()):
     lines.append(",\n".join("    %s" % cstr(p) for p in functions))
     lines += ["}};", "",
               "/// A list-form method's per-output call (the generated `<method>_outputs`), by (class, method): the class made",
-              "/// from `params`, fitted on (X, y); `refused` says whether the one-array form refused the same model.",
+              "/// from `params`, fitted on (X, y), each part's (rows, cols); `refused` says whether the one-array form",
+              "/// refused the same model.",
+              "using Shape = std::pair<std::int64_t, std::int64_t>;",
               "struct SplitCall {", "    const char *estimator;", "    const char *method;",
-              "    std::vector<mojolearn::Matrix<double>> (*call)(const mojolearn::Keywords &params, "
-              "const mojolearn::Input &X,", "                                                   "
-              "const mojolearn::Input &y, bool &refused);", "};", "",
+              "    std::vector<Shape> (*call)(const mojolearn::Keywords &params, const mojolearn::Input &X,",
+              "                               const mojolearn::Input &y, bool &refused);", "};", "",
               "inline const std::array<SplitCall, %d> splits = {{" % len(splits)]
     lines.append(",\n".join(splits))
     lines += ["}};", "", "} // namespace registry", "", "#endif // MOJOLEARN_CPP_REGISTRY_GENERATED_HPP"]

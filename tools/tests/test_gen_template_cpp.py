@@ -283,7 +283,9 @@ def test_layer3_no_case_data_is_generated_only_the_registry():
     if "SplitCall{\"Toy\"" in text:  # (a list-form method of X alone: cpp_split_offered)
         assert 'SplitCall{"Toy", "predict_proba",' in text
         assert "mojolearn::Toy m(mojolearn::detail::made_by_name(\"Toy\", params));" in text
-        assert "m.predict_proba_outputs<double>(X);" in text
+        # lane thin3-g1: in the method's own element type (the parts are the core's bytes); only the shapes returned
+        assert "for (const auto &p : m.predict_proba_outputs(X)) shapes.emplace_back(p.rows(), p.cols());" in text
+        assert "using Shape = std::pair<std::int64_t, std::int64_t>;" in text
 
 
 # ---- lane adapter-names: the one name rule (names.ident("cpp", ...)) and the generator check ------------------------

@@ -1579,7 +1579,7 @@ void split_record(const Node &s) {
             params.set(nested.get("param").text(), Value(*base));
         }
         bool refused = false;
-        const std::vector<mojolearn::Matrix<double>> parts = call->call(params, X, Input(y.data(), rows, t), refused);
+        const std::vector<registry::Shape> parts = call->call(params, X, Input(y.data(), rows, t), refused);
         // (the SPLIT rule: the one-array form refuses a fit of several outputs, naming this method)
         if (refused) {
             check::pass();
@@ -1588,18 +1588,17 @@ void split_record(const Node &s) {
         }
         CHECK(static_cast<std::int64_t>(parts.size()) == t);
         for (std::size_t j = 0; j < parts.size() && j < counts.size(); ++j) {
-            if (parts[j].rows() == rows && parts[j].cols() == counts[j]) {
+            if (parts[j].first == rows && parts[j].second == counts[j]) {
                 check::pass();
             } else {
-                check::fail(__LINE__, what + ": part " + std::to_string(j) + " is " + std::to_string(parts[j].rows()) +
-                                          " x " + std::to_string(parts[j].cols()));
+                check::fail(__LINE__, what + ": part " + std::to_string(j) + " is " + std::to_string(parts[j].first) +
+                                          " x " + std::to_string(parts[j].second));
             }
         }
         if (!s.has("whole") || s.get("whole").truthy()) {
             bool ignored = false;
-            const std::vector<mojolearn::Matrix<double>> whole =
-                call->call(Keywords(), X, Input(first.data(), rows, 1), ignored);
-            CHECK(whole.size() == 1 && whole[0].rows() == rows && whole[0].cols() == counts[0]);
+            const std::vector<registry::Shape> whole = call->call(Keywords(), X, Input(first.data(), rows, 1), ignored);
+            CHECK(whole.size() == 1 && whole[0].first == rows && whole[0].second == counts[0]);
         }
         // (else a META fits a 2-D label matrix only: no one-output answer)
     } catch (const std::exception &e) {
