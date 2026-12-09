@@ -329,6 +329,7 @@ def check_combat_least_squares() raises:
     var model = combat_fit(Int(table.unsafe_ptr()), 10, 3, spec, True)
     var out = List[Float32](length=20, fill=Float32(0))
     combat_transform(model, spec, Int(table.unsafe_ptr()), 10, 3, Int(out.unsafe_ptr()), True)
+    _ = len(table)  # audit native-fix3 D: read through its address by the calls above (AGENTS.md part 6)
     for f in range(2):  # small-loop(the two features)
         for j in range(2):  # small-loop(the two sites)
             var s = 0.0
@@ -357,6 +358,8 @@ def check_combat_refusals() raises:
         combat_transform(model, spec, Int(held.unsafe_ptr()), 1, 3, Int(out.unsafe_ptr()), True)
     except e:
         refused = String(e).find("are not part of the training dataset") >= 0
+    _ = len(table)  # audit native-fix3 D: read through their addresses by the calls above (AGENTS.md part 6)
+    _ = len(held)
     require(refused, "a site never seen at fit is refused in neuroCombatFromTraining's words")
     # a categorical covariate equal to the site: confounded
     var conf: List[Float32] = [
@@ -370,6 +373,7 @@ def check_combat_refusals() raises:
         _ = combat_fit(Int(conf.unsafe_ptr()), 6, 3, cspec, True)
     except e:
         text = String(e)
+    _ = len(conf)  # audit native-fix3 D: read through its address by the fit above
     require(text == COMBAT_CONFOUNDED_TEXT, "a covariate confounded with the sites is refused in words, got: " + text)
 
 
@@ -470,6 +474,7 @@ def check_combat_held_out_row() raises:
         var row: List[Float32] = [table[i * 3], table[i * 3 + 1], table[i * 3 + 2]]
         var one = List[Float32](length=2, fill=Float32(0))
         combat_transform(model, spec, Int(row.unsafe_ptr()), 1, 3, Int(one.unsafe_ptr()), True)
+        _ = len(row)  # audit native-fix3 D: read through its address by the transform above
         require(one[0] == full[i * 2] and one[1] == full[i * 2 + 1], "subject " + String(i)
                 + " transformed alone equals its row of the whole table")
 
@@ -491,6 +496,7 @@ def check_combat_zero_variance_and_labels() raises:
     require(model.delta_hat[1] == 1.0, "a feature constant within a site has delta_hat 1 there (convert_zeroes)")
     var out = List[Float32](length=12, fill=Float32(0))
     combat_transform(model, spec, Int(t.unsafe_ptr()), 6, 3, Int(out.unsafe_ptr()), True)
+    _ = len(t)  # audit native-fix3 D: read through its address by the calls above
     for i in range(12):  # small-loop(the harmonized words)
         require(out[i] == out[i] and abs(Float64(out[i])) < 1.0e30, "harmonized word " + String(i) + " is finite")
     var one: List[Float32] = [1, 1.0, 2, 1.5, 1, 0.7, 2, 2.5, 1, 1.1, 2, 2.0]
@@ -541,6 +547,8 @@ def check_ecg_compare_and_hrv() raises:
     for j in range(CMP_WORDS):  # small-loop(their addresses)
         addresses.append(Int(stats[j].unsafe_ptr()))
     compare_host(1, Int(annot.unsafe_ptr()), 3, Int(test.unsafe_ptr()), 3, 10, Int(matching.unsafe_ptr()), addresses)
+    _ = len(annot)  # audit native-fix3 D: read through their addresses by the call above (AGENTS.md part 6)
+    _ = len(test)
     require(stats[0][0] == 2.0 and stats[1][0] == 1.0 and stats[2][0] == 1.0, "tp 2, fp 1, fn 1")
     require(_near(stats[3][0], 2.0 / 3.0, 1e-15) and _near(stats[4][0], 2.0 / 3.0, 1e-15), "sensitivity and +P 2/3")
     require(stats[6][0] == 3.5 and stats[7][0] == -3.5, "timing error: mean |e| 3.5, mean e -3.5")
@@ -563,6 +571,7 @@ def check_ecg_compare_and_hrv() raises:
     var counts = List[Int32](length=1, fill=Int32(0))
     rr_host(1, Int(beats.unsafe_ptr()), 5, 100.0, True, 0.95, True, 1.05, True, Int(rr.unsafe_ptr()),
             Int(counts.unsafe_ptr()))
+    _ = len(beats)  # audit native-fix3 D: read through its address by the calls above
     require(counts[0] == 2 and rr[0] == 1.0 and rr[1] == 1.0 and rr[2] != rr[2],
             "calc_rr in seconds with [0.95, 1.05]: the two 1 s intervals kept, NaN after")
 
@@ -598,6 +607,8 @@ def check_ecg_detect_and_correct() raises:
     var guess: List[Int32] = [Int32(truth[3] - 5), -1]
     var fixed = List[Int32](length=2, fill=Int32(-1))
     correct_peaks_host(Int(sig.unsafe_ptr()), 1, n, Int(guess.unsafe_ptr()), 2, 20, 50, CP_UP, Int(fixed.unsafe_ptr()))
+    _ = len(sig)  # audit native-fix3 D: read through their addresses by the calls above
+    _ = len(guess)
     require(Int(fixed[0]) == truth[3] and fixed[1] == -1, "correct_peaks moved the guess onto the peak")
 
 
@@ -645,9 +656,11 @@ def check_ecg_compare_rules() raises:
         ecg_rows_check(Int(bad.unsafe_ptr()), 1, 2, -1, True, ECG_MONOTONE_TEXT)
     except e:
         text = String(e)
+    _ = len(bad)  # audit native-fix3 D: read through its address by the check above
     require(text == ECG_MONOTONE_TEXT, "a decreasing reference location is refused, got: " + text)
     var equal: List[Int32] = [100, 100, -1]
     ecg_rows_check(Int(equal.unsafe_ptr()), 1, 3, -1, True, ECG_MONOTONE_TEXT)  # equal locations are allowed
+    _ = len(equal)
 
 
 def check_ecg_rr_bounds() raises:
@@ -664,12 +677,15 @@ def check_ecg_rr_bounds() raises:
     rr_host(1, Int(beats.unsafe_ptr()), 5, 100.0, True, 0.0, False, 1.0, True, Int(rr.unsafe_ptr()),
             Int(counts.unsafe_ptr()))
     require(counts[0] == 1 and _near(rr[0], 0.9, 1e-15), "max_rr 1.0 keeps only rr < 1.0")
+    _ = len(beats)  # audit native-fix3 D: read through their addresses by the calls above (AGENTS.md part 6)
     var hr = List[Float64](length=1, fill=-1.0)
     var r1: List[Float64] = [1.0, nan[DType.float64]()]
     mean_hr_host(1, Int(r1.unsafe_ptr()), 2, 0.0, True, 0.0, False, 0.5, True, Int(hr.unsafe_ptr()))
+    _ = len(r1)
     require(hr[0] == 0.0, "calc_mean_hr with no interval left is 0 (wfdb), got " + String(hr[0]))
     var rs: List[Float64] = [100.0, 100.0, 110.0, 90.0]
     mean_hr_host(1, Int(rs.unsafe_ptr()), 4, 100.0, False, 0.0, False, 0.0, False, Int(hr.unsafe_ptr()))
+    _ = len(rs)
     require(_near(hr[0], 60.0, 1e-15), "calc_mean_hr in samples: 60 / 100 * 100")
 
 
@@ -686,6 +702,8 @@ def check_ecg_correct_window() raises:
     var guess: List[Int32] = [3, 20]
     var fixed = List[Int32](length=2, fill=Int32(-1))
     correct_peaks_host(Int(sig.unsafe_ptr()), 1, n, Int(guess.unsafe_ptr()), 2, 10, 101, CP_UP, Int(fixed.unsafe_ptr()))
+    _ = len(sig)  # audit native-fix3 D: read through their addresses by the calls in this check (AGENTS.md part 6)
+    _ = len(guess)
     require(fixed[0] == 8 and fixed[1] == 30, "early peak to 8, window end included: got " + String(fixed[0]) + ", "
             + String(fixed[1]))
     var far: List[Int32] = [210, -1]
@@ -694,9 +712,11 @@ def check_ecg_correct_window() raises:
         ecg_rows_check(Int(far.unsafe_ptr()), 1, 2, n + 10, False, ECG_PEAK_RANGE_TEXT)
     except e:
         text = String(e)
+    _ = len(far)
     require(text == ECG_PEAK_RANGE_TEXT, "a peak whose window starts past the signal is refused")
     var near: List[Int32] = [209, -1]
     ecg_rows_check(Int(near.unsafe_ptr()), 1, 2, n + 10, False, ECG_PEAK_RANGE_TEXT)  # its window [199, 200) is kept
+    _ = len(near)
 
 
 def _pt_place(mut w: List[Float32], mut f: List[Float32], mut d: List[Float32], loc: Int, h: Float32, hf: Float32,
@@ -718,6 +738,7 @@ def _pt_run(w: List[Float32], f: List[Float32], d: List[Float32], n: Int, fs: Fl
                  SigPtr(unsafe_from_address=Int(w.unsafe_ptr())), IP32(unsafe_from_address=Int(beats.unsafe_ptr())),
                  IP32(unsafe_from_address=Int(reg.unsafe_ptr())), IP32(unsafe_from_address=Int(counts.unsafe_ptr())),
                  n)
+    _ = len(reg)  # audit native-fix3 D: written through its address by the body above (AGENTS.md part 6)
     var got = List[Int]()
     for k in range(Int(counts[0])):  # small-loop(the line's beats)
         got.append(Int(beats[k]))
