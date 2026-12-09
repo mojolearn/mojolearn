@@ -79,7 +79,8 @@ def test_result_form_several_outputs_in_order():
                                        {"name": "indices", "kind": "rows", "positions": True}])
     text = generated(manifest([estimator(methods=[fit(), kn])]))
     assert 'call = "result", outputs = c("distances", "indices")' in text
-    assert 'positions = c("indices")' in text
+    # thin6-g2: no estimator positions list (the core writes positions in R's base, "none" -1; nothing is mapped)
+    assert 'positions = c("indices")' not in text
 
 
 def test_x_less_rows_is_result_and_names_form():

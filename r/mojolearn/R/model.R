@@ -7,8 +7,8 @@
 # through the generic glue src/mojolearn_glue.c. What stays here is R's idiom only: R values sorted into the core's
 # value kinds, data frames to matrices (the core casts R's column-major doubles and writes R's outputs: ABI 6),
 # labels handed to the core as they are (text packed once by the glue, numbers as doubles: the core encodes them and
-# keeps classes_; ABI 9 amended) and a text fit's predicted class index looked up in classes_ as an R factor, cluster
-# numbers from 1, S3 dispatch, and the external-pointer lifetime.
+# keeps classes_; ABI 9 amended) and a text fit's predicted class index looked up in classes_ as an R factor, S3
+# dispatch, and the external-pointer lifetime.
 # THREADS (capi/mojolearn_core.h "THREADS", ABI 10): R calls the core from its one main thread only, one call at a
 # time, so one state is never used by two threads, and the ONE PROCESS-WIDE LOCK the header asks for every kind
 # without MOJOLEARN_GIL_FREE and every function (decision (b)) is R's single thread itself; the package holds no lock
@@ -181,7 +181,8 @@ centers <- function(model, ...) UseMethod("centers")
   # whose integers are positions (the manifest's "positions": a GBDT's categorical_features column indices; a method
   # keyword or a function value marked so, `pos_params`; a value carrying attr "ml_base1") is sent AS GIVEN, from 1,
   # with MOJOLEARN_VALUE_BASE1 or-ed into its kind below: the core takes 1 off once (a logical mask is not positions
-  # and goes unflagged); R's NA is the core's 1-based "none", 0
+  # and goes unflagged). "No position" is the core's -1 in every base (decided item 4): given as -1; R's NA is not
+  # mapped (thin6-g2: the NA -> 0 map is deleted)
   # (lane adapters-thin K7 row 35: a delivered value sent as the named block only, `.ml_delivered_value`)
   if (length(params) > 0L) params <- params[!vapply(params, inherits, logical(1), "mojolearn_unsent")]
   base1 <- character(0)
@@ -189,7 +190,6 @@ centers <- function(model, ...) UseMethod("centers")
     p <- params[[key]]
     if ((key %in% pos_params || isTRUE(attr(p, "ml_base1"))) && !is.logical(p) &&
         (is.numeric(p) || inherits(p, "integer64"))) {
-      if (is.numeric(p) && anyNA(p)) p[is.na(p)] <- 0L
       attr(p, "ml_base1") <- NULL
       params[[key]] <- p
       base1 <- c(base1, key)
@@ -1084,10 +1084,10 @@ is_live <- function(model) {
 # An output as R gives it, in the core's presented form (ABI 14 mojolearn_member_output_form: its rank, a vector or a
 # matrix, and its dtype; lane adapters2): a classifier's predictions (the class role) of a fit on text labels -> a
 # factor whose levels are classes_ (the core answers the labels themselves, read once after the fit for the levels),
-# of a fit on logical labels -> logical, of a fit on numbers -> the numbers the core wrote; clusters from 1 (cluster
-# labels); a vector -> named by the rows of X; a matrix of X's width under the manifest's "[n,d]" -> X's dimnames;
+# of a fit on logical labels -> logical, of a fit on numbers -> the numbers the core wrote; cluster labels as the core
+# wrote them; a vector -> named by the rows of X; a matrix of X's width under the manifest's "[n,d]" -> X's dimnames;
 # any other matrix -> the rows' names.
-.ml_output <- function(model, method, role, out, X, positioned = FALSE) {
+.ml_output <- function(model, method, role, out, X) {
   # every output keeps the rows' names of X (a data frame's own row names; none for a tibble or an unnamed matrix).
   # lane forms-c: a table X (a data frame) names them as its matrix would: its own row names only (`.ml_table_rows`)
   rn <- if (is.data.frame(X)) .ml_table_rows(X) else rownames(X)
@@ -1098,14 +1098,9 @@ is_live <- function(model) {
   }
   # (thin5-g2: the `logical_labels` branch, `as.vector(out) != 0`, is deleted: a fit on logical labels answers R's
   # logical itself, MOJOLEARN_DTYPE_BOOL32 into an R logical, the glue's ml_result)
-  if (role == .ml_roles[["cluster_labels"]]) {
-    v <- as.vector(out) + 1L
-    names(v) <- rn
-    return(v)
-  }
-  # a method whose output is row / node positions (the manifest's "positions": a tree's apply): from 1, as R counts
-  # (`positioned`: a RESULT field already converted by its own name, `.ml_result_value`)
-  if (!positioned && method %in% .ml_spec(model$estimator)$positions) out <- .ml_positions(out)
+  # (thin6-g2, decided items 3 and 4: cluster labels are the core's values, 0-based ids, no `+ 1L`; positions come in
+  # the state's index base from the core, its "none" -1, no NA map: the `cluster_labels` branch and `.ml_positions`
+  # are deleted)
   if (!is.matrix(out)) {
     if (!is.null(X) && length(out) == NROW(X)) names(out) <- rn
     return(out)
@@ -1196,7 +1191,6 @@ is_live <- function(model) {
   }
   flags <- (if (.partial) .ml_op_partial_fit else 0) + x3$steps * 65536
   meth <- .ml_spec(model$estimator)$methods[[method]]
-  positioned <- FALSE
   if ((m[[4L]] == .ml_outputs[["result"]] || identical(meth$call, "result")) && m[[1L]] == .ml_op_fit) {
     # ABI 10: a FIT method whose outputs are a RESULT (RandomTreesEmbedding's fit_transform: its width is known only
     # after the fit; lane W2-GEN: a fit method of several or data-sized outputs, the template's call "result"):
@@ -1205,9 +1199,7 @@ is_live <- function(model) {
                             .ml_named_keywords(keywords), m[[2L]] + x3$steps * 65536, 0L, integer(0), integer(0), TRUE),
                       X = X, y = y, sample_weight = sample_weight)
     .ml_warn_result(r$fields)
-    out <- .ml_result_value(r$fields, .ml_spec(model$estimator)$positions, meth)
-    # a field converted by its own name is not converted again by `.ml_output` (positions counted once)
-    positioned <- any(names(r$fields) %in% .ml_spec(model$estimator)$positions)
+    out <- .ml_result_value(r$fields, meth)
   } else if (!is.null(names_in)) {
     # (the fit that keeps X's names: mojolearn_member_call_named, op FIT or PARTIAL_FIT, no output)
     .ml_na_words(.Call(C_ml_call_named, state, m[[1L]], X, y, sample_weight, .ml_named_keywords(keywords),
@@ -1237,7 +1229,7 @@ is_live <- function(model) {
   rc <- .ml_spec(model$estimator)$result_r_class
   if (!is.null(rc)) class(model) <- unique(c(rc, class(model)))
   output <- if (is.null(out)) NULL else if (is.list(out) || is.null(X)) out else {
-    .ml_output(model, method, m[[6L]], out, X, positioned = positioned)
+    .ml_output(model, method, m[[6L]], out, X)
   }
   list(model = model, output = output)
 }
@@ -1249,12 +1241,10 @@ is_live <- function(model) {
 # The fields of a method's RESULT (the glue copied each out: R/model.R reshapes a rank above 2), read by the one nested
 # reader (`.ml_result_read`): one field (VALUE) as itself, several as a named list (dotted names nested: a nested_result
 # method's "a.b" is result$a$b; ABI 15, lane adapters-thin K6: `.ml_nest` and its "a__b" split deleted).
-.ml_result_value <- function(fields, positions = character(0), meth = NULL) {
+.ml_result_value <- function(fields, meth = NULL) {
   if (is.null(fields)) return(NULL)
   f <- lapply(fields, .ml_function_output)
   attributes(f) <- c(attributes(f), attributes(fields)[grepl("^ml_", names(attributes(fields)))])
-  # the fields that are row positions (a splitter's train / test, radius_neighbors' indices): from 1 (`.ml_positions`)
-  for (k in intersect(names(f), positions)) if (!is.null(f[[k]])) f[k] <- list(.ml_positions(f[[k]]))
   out <- .ml_result_read(f)
   # lane W2-GEN: several outputs in Python's tuple order (the manifest's outputs; a field the core did not keep for
   # these keywords is absent)
@@ -1332,21 +1322,11 @@ is_live <- function(model) {
 # of the base language takes the shape"). The shape field is not part of it.
 .ml_csr <- function(f) list(f$indptr, f$indices, f$data)
 
-# ROW / COLUMN / NODE POSITIONS AS R COUNTS THEM (orchestrator decision, audit-a3-r): the core's positions count from
-# 0; an R user subscripts R data with them, so every output, attribute or result field the manifest marks
-# "positions" (the generated `positions` of its estimator or function) comes back from 1, as R's cluster numbers do.
-# A negative word is the core's "none" (OPTICS' predecessor_ of the first row, a search's missing neighbour): NA. One
-# vectorized pass per read, at the boundary; identifiers (a hash index, a class code) are not marked and stay as they
-# are.
-# Positions come from the library already 1-based (lane wiring-core: mojolearn_estimator_index_base on every adopted
-# state, "__index_base__" on every function call; no adapter adds or subtracts 1): the core's "none" word is then 0,
-# R's NA. A comparison, no arithmetic.
-.ml_positions <- function(x) {
-  if (is.list(x)) return(lapply(x, .ml_positions))
-  if (!is.numeric(x)) return(x)
-  x[!is.na(x) & x <= 0] <- NA
-  x
-}
+# ROW / COLUMN / NODE POSITIONS: the core writes them in the state's index base (1 for R:
+# mojolearn_estimator_index_base on every adopted state, "__index_base__" on every function call; src/core/index_base.mojo)
+# and answers "none" (OPTICS' predecessor_ of the first row, a search's missing neighbour) as -1 in every base
+# (Andrew, 2026-12-09, decided item 4). R reads them as written: `.ml_positions` (its NA map of the "none" word) and the
+# generated `positions` lists it read are deleted (thin6-g2).
 
 # The core's operation words this runtime names (capi/mojolearn_core.h MOJOLEARN_OP_FIT / _PARTIAL_FIT).
 .ml_op_fit <- 3L
@@ -1511,16 +1491,15 @@ is_live <- function(model) {
                                       as.integer(dtypes), ranks, as.integer(result) + if (xform) 2L else 0L),
                                 newdata = X, y = y, sample_weight = sample_weight), state)
   .ml_warn_result(r$fields)  # a method's RESULT warnings (mojolearn_result_notice), as Python raises them
-  positions <- .ml_spec(model$estimator)$positions
   if (call == "names") {
     # get_feature_names_out: the RESULT's TEXT field "names", a character vector
     return(if (is.null(r$fields$names)) character(0) else as.character(r$fields$names))
   }
   if (result) {
-    out <- .ml_result_value(r$fields, positions, meth)
-    # one output of rows by the method's role (a label transformer's labels, cluster numbers from 1, a row vector)
+    out <- .ml_result_value(r$fields, meth)
+    # one output of rows by the method's role (a label transformer's labels, a row vector)
     if (!is.list(out) && !is.null(out) && form == .ml_outputs[["rows"]]) {
-      out <- .ml_output(model, method, m[[6L]], out, X, positioned = any(names(r$fields) %in% positions))
+      out <- .ml_output(model, method, m[[6L]], out, X)
     }
     return(out)
   }
@@ -1530,15 +1509,10 @@ is_live <- function(model) {
     # lane adapters-thin K2: THE LIST FORM, a list of one matrix per output, read by the one nested reader)
     one <- if (length(r$outputs) == 0L && !is.null(r$fields)) .ml_form_answer(r$fields) else r$outputs[[1L]]
     if (is.list(one) && !is.data.frame(one)) return(one)
-    # (one output named as the method, or by its own name: kneighbors(return_distance = FALSE)'s indices)
-    if (length(outs$names) >= 1L && outs$names[[1L]] %in% positions && !(method %in% positions)) {
-      one <- .ml_positions(one)
-    }
     return(.ml_output(model, method, m[[6L]], one, X))
   }
   out <- r$outputs
   names(out) <- outs$names[seq_len(n_dst)]
-  for (k in intersect(names(out), positions)) out[[k]] <- .ml_positions(out[[k]])  # kneighbors' indices, from 1
   out
 }
 
@@ -1682,9 +1656,7 @@ attribute <- function(model, name) {
   value <- .ml_classed(.Call(C_ml_attribute, .state(model), name))
   # ABI 15 (lane adapters-thin K4): a container attribute is the core's nested RESULT, read by the one nested reader
   # (a tuple / list an R list of items in their stated types, rows of pairs, a CSR a dgRMatrix)
-  value <- if (!is.null(attr(value, "ml_form"))) .ml_result_value(value) else .ml_function_output(value)
-  # an attribute of row positions (support_, core_sample_indices_, ...: the manifest's "positions"): from 1
-  if (name %in% info$positions) .ml_positions(value) else value
+  if (!is.null(attr(value, "ml_form"))) .ml_result_value(value) else .ml_function_output(value)
 }
 
 # (thin3-g2: `.ml_rows_container`, a "container_rows" attribute's flat read made R lists, is deleted: the core's
@@ -1831,15 +1803,11 @@ get_params <- function(model) {
   .ml_param_values(.ml_used_state(model), model$estimator, model$params)
 }
 
-# get_params() of a state: every parameter of `estimator` read from the core (`.ml_param_value`), a position parameter
-# (the manifest's "positions") from 1 as it was given (`.ml_values` took 1 off).
+# get_params() of a state: every parameter of `estimator` read from the core (`.ml_param_value`; a position parameter
+# in the state's index base, as the core holds it).
 .ml_param_values <- function(state, estimator, params) {
   keys <- names(.ml_spec(estimator)$values)
-  pos <- .ml_spec(estimator)$position_params
-  out <- lapply(keys, function(k) {
-    v <- .ml_param_value(.Call(C_ml_get_param, state, k), k, params)
-    if (k %in% pos) .ml_positions(v) else v
-  })
+  out <- lapply(keys, function(k) .ml_param_value(.Call(C_ml_get_param, state, k), k, params))
   names(out) <- keys
   out
 }
@@ -2130,10 +2098,6 @@ print.mojolearn_model <- function(x, ...) {
     } else if (is.list(o) && length(o) > 0L && all(vapply(o, typeof, character(1)) == "externalptr")) {
       out[[k]] <- lapply(o, function(s) .ml_wrap_state(s, .ml_state_class(s)))
     }
-  }
-  # outputs of row positions (the manifest's "positions"): from 1 (`.ml_positions`)
-  for (k in intersect(names(out), .ml_fn_spec(path)$positions)) {
-    if (!is.null(out[[k]])) out[[k]] <- .ml_positions(out[[k]])
   }
   # lane wire-gen (G2): text outputs decoded; a "state" output (two int64 words: family, handle) a model of its class
   for (k in intersect(names(out), names(info$texts))) out[[k]] <- .ml_text_value(out[[k]], info$texts[[k]])

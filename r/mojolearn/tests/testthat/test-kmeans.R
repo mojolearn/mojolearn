@@ -6,15 +6,16 @@ test_that("KMeans matches the smoke test (core_member_smoke.mojo kmeans_case)", 
   m <- kmeans_fit(x, n_clusters = 2, init = "k-means++", n_init = 1, max_iter = 300,
                   tol = 1e-4, random_state = 7, metric = "euclidean", oversampling_factor = 2)
   first <- m$cluster[1L]; second <- m$cluster[7L]
-  expect_true(first != second && first %in% 1:2 && second %in% 1:2)
+  # cluster labels are the core's ids, from 0, in every language (decided item 3); a center's row is its id + 1
+  expect_true(first != second && first %in% 0:1 && second %in% 0:1)
   expect_equal(m$cluster, c(rep(first, 6L), rep(second, 6L)))
   query <- rbind(c(9.5, 10.25, 10.0), c(0.25, -0.5, 0.0))
   expect_equal(predict(m, query), c(second, first))
   cen <- centers(m)
   expect_equal(dim(cen), c(2L, 3L))
   want_first <- colMeans(x[1:6, ]); want_second <- colMeans(x[7:12, ])
-  expect_true(all(abs(cen[first, ] - want_first) <= 1e-5))
-  expect_true(all(abs(cen[second, ] - want_second) <= 1e-5))
+  expect_true(all(abs(cen[first + 1L, ] - want_first) <= 1e-5))
+  expect_true(all(abs(cen[second + 1L, ] - want_second) <= 1e-5))
 })
 
 test_that("a KMeans saved and restored keeps its centers and predictions", {

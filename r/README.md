@@ -40,8 +40,8 @@ given by name: `standard_scaler(FALSE)` is refused, not read as `copy = FALSE`),
 
 Methods of several outputs (`kneighbors`, `predict(return_std = TRUE)`) return a named list in Python's tuple order;
 `get_feature_names_out` returns a character vector. Row, column and node positions (kneighbors' indices, a
-splitter's train / test rows, `support_`) count from 1, as R does, and a position parameter is given from 1; the
-core's "none" is `NA`. A method that returns a Python result object (STL's `fit`) returns a named list of its
+splitter's train / test rows, `support_`) count from 1, as R does, and a position parameter is given from 1; "no
+position" is `-1`, as in every language. A method that returns a Python result object (STL's `fit`) returns a named list of its
 fields, the fitted model in its attribute `"model"`. An array-valued keyword (`exog`, `lengths`, `classes`) is
 given by name. Python's `out=` is not taken: R values are not written in place, the output is returned.
 
@@ -54,7 +54,7 @@ is a Suggest, checked when `sce_run()` is called. Worked example: `?"mojolearn-s
 
 Every model is an S3 object (`mojolearn_model` plus its estimator's class); `print` names the estimator, its
 parameters and its fitted shape. `fit` returns a NEW fitted model (R value semantics); the unfitted model is
-unchanged. Cluster numbers are 1-based in R (the method's role says "cluster labels"); a classifier's `y` may
+unchanged. Cluster labels are ids from 0, as in every language (DBSCAN's noise is `-1`); a classifier's `y` may
 be a character vector or a factor (its labels go to the core as text: the core encodes them, and
 `attribute(model, "classes_")` is the labels SORTED AS PYTHON SORTS THEM, by code point, so `"B"` comes before `"a"`;
 a factor is read as its labels, so the classes follow that sorted order and not the factor's level order, and a

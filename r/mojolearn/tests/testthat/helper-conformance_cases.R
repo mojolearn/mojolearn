@@ -302,8 +302,9 @@ mlc_function_case <- function(c, positions) {
   }
   expect <- lapply(c$expect, function(x) {
     vals <- if (length(x$values) == 0L) double(0) else vapply(x$values, mlc_elem, numeric(1))
-    # an output of positions is expected 1-based (plan.expected_values: R sends base 1, the core adds it)
-    if (x$name %in% positions) vals <- vals + 1
+    # an output of positions is expected 1-based (plan.expected_values: R sends base 1, the core adds it); the core's
+    # "no position" is -1 in every base (decided item 4), not shifted
+    if (x$name %in% positions) vals <- ifelse(vals >= 0, vals + 1, vals)
     out <- list(name = x$name, values = vals, tolerance = mlc_elem(if (is.null(x$tolerance)) 0 else x$tolerance))
     if (!is.null(x$text)) out$text <- x$text
     if (!is.null(x$dtype)) out$dtype <- x$dtype
