@@ -666,14 +666,15 @@ def inert_text(text):
 
 def dotted_text_reader(read_rel):
     """imported_text for a tree: `read_rel(rel)` gives a file's text or None; a dotted module is read from
-    <a/b>.mojo or <a/b>/__init__.mojo, then from bindings/ (the build's include roots)."""
+    <a/b>.mojo or <a/b>/__init__.mojo (the build's include root; the old second root bindings/ went with the old
+    package, 2026-12-08)."""
     memo = {}
 
     def imported_text(module):
         if module not in memo:
             base = module.replace(".", "/")
             memo[module] = None
-            for rel in (base + ".mojo", base + "/__init__.mojo", "bindings/" + base + ".mojo"):
+            for rel in (base + ".mojo", base + "/__init__.mojo"):
                 t = read_rel(rel)
                 if t is not None:
                     memo[module] = t

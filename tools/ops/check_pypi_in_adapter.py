@@ -7,8 +7,8 @@ Read-only, source text only. rc 0 clean, rc 1 with one line per finding, rc 2 on
 
 A finding is a line of a TRACKED text file (`git ls-files` of the worktree this script lives in) outside
 
-    bindings/            the Python adapter's one tree (bindings/pypi/: the publication steps, the TestPyPI
-                         rehearsal, the publisher, the published check; bindings/pypi_limits.*)
+    python_capi/         the Python adapter's tree (the old package's tree bindings/, with bindings/pypi/, was
+                         deleted by lane old-python-core on 2026-12-08)
     docs/  docs-site/    the documentation
 
 that names the PACKAGE-INDEX PUBLICATION (PUBLISH_RE): twine, TestPyPI, upload.pypi.org, Trusted Publishing, the
@@ -36,7 +36,7 @@ import subprocess
 import sys
 
 #: the adapter's tree and the documentation
-EXEMPT_PREFIXES = ("bindings/", "docs/", "docs-site/")
+EXEMPT_PREFIXES = ("python_capi/", "docs/", "docs-site/")
 
 PUBLISH_RE = re.compile(
     r"\btwine\b|testpypi|test\.pypi|upload\.pypi|trusted[ -]publish|pypi-publish|pypi_limits|over_pypi_limit"
@@ -46,7 +46,8 @@ PUBLISH_RE = re.compile(
 
 #: the release driver: it registers the adapter's steps (STEP_TABLE rows, REHEARSAL_STEP, wire_rehearsal,
 #: ADAPTER_RELEASE_STEPS), keeps --publish none|testpypi|pypi and its help, its docstring (the --help epilog), the
-#: step_record / linux-pack log lines, all byte-identical. Its implementations of the publication are in bindings/pypi/.
+#: step_record / linux-pack log lines, all byte-identical. (Its old implementations of the publication, bindings/pypi/,
+#: went with the old package; the C library's are tools/release_capi.py and tools/ops/capi_wheel.py, listed below.)
 DRIVER = "tools/release.py"
 DRIVER_CAP = 41
 
@@ -66,36 +67,30 @@ REASONED = (
     ("experiments/*", "removed code kept as patches; never built or run"),
     ("training/corpus/*", "third-party text corpus (a word, not the tool)"),
     ("tools/ops/check_pypi_in_adapter.py", "this check"),
+    # the C library's release and wheel (the Python adapter's publication since the old package was deleted)
+    ("tools/release_capi.py", "the C library's release driver: --publish testpypi|pypi dispatches "
+                              "release-provenance.yml"),
+    ("tools/ops/capi_wheel.py", "packs and audits the C library wheels against PyPI's per-file limits"),
+    ("packaging/pypi_limits.json", "the per-file limits PyPI granted, read by tools/ops/capi_wheel.py"),
     # the measurement build path (tools/release.py candidate) reads these; moving them changes that path
-    ("tools/wheel_api_audit.py", "MEASUREMENT PATH: linux-pack's split_audit (the per-project size limits); also "
-                                 "loaded by tools/prebuild_check.py from a commit's tools/ (older commits)"),
     ("tools/release_candidate.py", "MEASUREMENT PATH: the measurement build's driver; candidate.json records "
                                    "over_pypi_limit from linux-pack's split audit"),
     ("tools/release_reuse.py", "MEASUREMENT PATH: reuse-plan reads the previous release's bytes from the index it "
                                "was published to (CHANNELS testpypi / pypi)"),
     ("tools/release_requirements.json", "MEASUREMENT PATH: the build-tool inputs of the compile requirements list "
-                                        "bindings/pypi_limits.*"),
+                                        "the old pypi_limits files"),
     ("tools/release_remote_pack.py", "MEASUREMENT PATH: the GitHub pack runner (a comment naming the twine image)"),
     # gate inputs and the opt-in GPU route
     ("tools/pypi_wheel_install.py", "installs a published or candidate wheel for the boards and gates; one of "
                                     "release_publish_admission.POLICY_FILES (moving it changes the policy digest)"),
-    ("tools/release_wheel_smoke.sh", "the --gpu-smoke wheel smoke and its --from-index user install; "
-                                     "tools/qualify_verifier_wheel.py (a candidate-gate source input) names its "
-                                     "index check by its tools/ path"),
-    ("tools/index_release_check.py", "the --from-index check of tools/release_wheel_smoke.sh (as above)"),
+    ("tools/release_wheel_smoke.sh", "the --gpu-smoke wheel smoke and its --from-index user install"),
     ("tools/index_install_check.sh", "the two-vendor --from-index wrapper of tools/release_wheel_smoke.sh"),
-    ("tools/qualify_verifier_wheel.py", "a candidate-gate source input (tools/release_requirements.json): an edit "
-                                        "re-keys the gate"),
-    ("tools/gemm_remote_leg.sh", "a bench leg that installs the candidate from TestPyPI (an index read)"),
-    ("tools/one_layout.py", "the Linux qualification route's layout check (check_linux_release_qualification.py "
-                            "and linux_surface_qualification.sh, a refused overlay name, import it by its tools/ path)"),
     # the driver's shared tables that name the adapter's steps and evidence
     ("tools/release_evidence_set.py", "the record step: the evidence of every step, the adapter's included, by step "
-                                      "name; reads the published check's failure kinds from bindings/pypi/"),
+                                      "name"),
     ("tools/release_verdicts.py", "the one HARD/SOFT verdict table of every step (rehearsal/*)"),
     ("tools/release_native_checks.py", "a docstring naming the steps native-checks gates"),
     ("tools/docs_facts.py", "the README facts generator (a published-on-PyPI sentence)"),
-    ("tools/apple_github_build.py", "an incident reference in a comment (TestPyPI 0.1.0a2)"),
 )
 
 
@@ -158,7 +153,7 @@ def main():
             print("%s\t%d\t%s" % (rel, n, why))
     if bad:
         names = sorted({b[0] for b in bad})
-        print("check_pypi_in_adapter: %d lines in %d files outside bindings/ (docs/, docs-site/ exempt) name the "
+        print("check_pypi_in_adapter: %d lines in %d files outside python_capi/ (docs/, docs-site/ exempt) name the "
               "package-index publication and are not on the reasoned list:" % (len(bad), len(names)))
         for rel, n, text in bad:
             print("  %s:%d: %s" % (rel, n, text[:200]))

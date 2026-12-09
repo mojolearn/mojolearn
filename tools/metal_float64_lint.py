@@ -130,8 +130,9 @@ def is_apple_test(cond, names=None):
 _FROM = re.compile(r"^[ \t]*from[ \t]+(\.*[A-Za-z_][\w.]*|\.+)[ \t]+import[ \t]+(\([^)]*\)|[^\n]+)", re.M)
 _IMPORT = re.compile(r"^[ \t]*import[ \t]+([A-Za-z_][\w.]*)", re.M)
 _METHOD = re.compile(r"\.([A-Za-z_]\w*)\s*[\[(]")
-#: Roots a module name resolves against: the repository and bindings/ (the builds pass -I . -I bindings).
-_ROOTS = ("", "bindings/")
+#: Roots a module name resolves against: the repository (the C library build passes -I .; the old second root
+#: bindings/ went with the old package, 2026-12-08).
+_ROOTS = ("",)
 #: Files whose kernels are not shipped (native tests, oracles): their launches are not roots.
 _TEST = re.compile(r"(^|/)(native_tests|tests)/|oracle|(^|/)test_")
 

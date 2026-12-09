@@ -4,7 +4,8 @@
 # tombstones are a permanent record (AGENTS.md "Deleting an experiment"), so every marker block (the TOMBSTONE
 # line and the comment lines continuing it, as tools/tests/test_tombstones_preserved.py reads them) is kept here
 # verbatim, under the path it lived in.
-# bindings/ deleted at DELETION_PENDING by lane old-python-core; code recoverable at RECOVERABLE_PENDING.
+# bindings/ deleted by lane old-python-core in the commit whose parent is 216b2387dc ("old-python-core r3 DEL: delete
+# bindings/"); code recoverable at 216b2387dc (git show 216b2387dc:<path>).
 
 # ---- from bindings/_mojolearn.mojo
 # TOMBSTONE: the base binding transpose_f32 / cast_colmajor_f64_to_f32 exports deleted 2026-11-23 on lane/sab-host-missed-cls (no product caller); code recoverable at 4519097d38.
