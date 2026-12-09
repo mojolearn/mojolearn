@@ -52,7 +52,9 @@ written into the program as run-time search paths.
 
 - **Parameters.** `Estimator::Params` has one field per Python parameter, in Python's order. A field you leave unset is
   not sent, so the default is the library's. The C++ type of a value is its Python type: `3` is an int, `3.0` a float,
-  `"auto"` a str, `mojolearn::none` is None, `mojolearn::Value::numbers({0.0, 1.0})` a tuple. An invalid value is
+  `"auto"` a str, `mojolearn::none` is None, `mojolearn::Value::numbers({0.0, 1.0})` a tuple of numbers,
+  `Value::tuple({"localhost", 8080})` a tuple of values of any kind, `Value::list({...})` a list and
+  `Value::map({{"k", 1}})` a dict (`digest(value)` takes any of them). An invalid value is
   refused with the same message Python gives, at the same point (the constructor or `fit`). With C++20 you can write
   `KMeans km({.n_clusters = 2})`.
 - **Estimators as values.** A model is passed as a value as it is (`Value(km)`); a list of steps is
@@ -86,9 +88,11 @@ written into the program as run-time search paths.
   `model.clone()` (a new unfitted model with the same parameters; `clone<mojolearn::KMeans>()` for the typed class).
   `Value::integers({...})` passes exact 64-bit integers and `Value::texts({...})` a list of texts. An array given to a
   constructor or to `set_params` is lent to the library, not copied: the model shares its buffer until it is freed.
-- **Several outputs.** A method with several or data-sized outputs (`kfold.split(X)`, `nn.kneighbors(X)`,
-  `pls.transform(X, Y)`, `gmm.sample()`) returns `mojolearn::Outputs`, read by name in Python's order:
-  `out.array("test")`, `out.scalar("n_splits")`, `out.texts("names")`, `out[0]`. Methods without `X` take none
+- **Several outputs.** A method with several or data-sized outputs (`nn.kneighbors(X)`, `pls.transform(X, Y)`,
+  `gmm.sample()`, `kfold.get_n_splits()`) returns `mojolearn::Outputs`, read by name in Python's order:
+  `out.array("distances")`, `out.scalar("n_splits")`, `out.texts("names")`, `out[0]`. A splitter's `split(X)` returns
+  its (train, test) splits as `std::vector<mojolearn::Split>` (`s.train()`, `s.test()`: int64 row indices); a lazy
+  split (`LeavePOut`) returns a `Windows` walked with `next(std::vector<Split> &)`. Methods without `X` take none
   (`tree.get_depth()`); Python's `len(grid)`, `iter`, `grid[i]` and `obj(...)` are `size()`, `items()`, `at(i)` and
   `operator()`. `get_feature_names_out()` returns a `std::vector<std::string>`.
 - **Array keywords.** `exog`, `lengths` and a partial fit's `classes` are arguments of the method (`Value::array`,

@@ -2206,31 +2206,6 @@ private:
 };
 
 class Outputs;
-struct Split;
-
-/// AN ANSWER READ A WINDOW AT A TIME (lane adapters-thin, leftover; the manifest's "iterated": LeavePOut.split over
-/// split_window): Python's generator, as C++ walks it: next() asks the core for the next window of at most `chunk`
-/// splits (one window call) and answers its splits, each one (train, test) pair of index arrays as the core answers
-/// them (lane thin3-g1: the window RESULT's pairs, "<j>.0" / "<j>.1", in scikit-learn's order); false past the last
-/// split. The total is the core's (one count call, made when the Windows is made). Nothing is computed here. A
-/// generated method's Windows views its X and its model (as any Input does): both must outlive the walk.
-class Windows {
-public:
-    Windows(std::function<Outputs(std::int64_t start, std::int64_t count)> window, std::int64_t total,
-            std::int64_t chunk)
-        : window_(std::move(window)), total_(total), chunk_(chunk > 0 ? chunk : 1) {}
-
-    /// The next window's splits into `out` (its items replaced); false (and `out` untouched) past the last split.
-    bool next(std::vector<Split> &out);
-    /// The number of splits in all (the core's count).
-    std::int64_t total() const noexcept { return total_; }
-
-private:
-    std::function<Outputs(std::int64_t, std::int64_t)> window_;
-    std::int64_t total_ = 0;
-    std::int64_t chunk_ = 1;
-    std::int64_t start_ = 0;
-};
 
 /// A warning a fit or a RESULT left, as Python raises it: its category (MOJOLEARN_NOTICE_CATEGORY_*) and its text.
 struct Warning {
@@ -2634,19 +2609,56 @@ struct Split {
     const AnyArray &test() const { return pair[1].array(); }
 };
 
-inline bool Windows::next(std::vector<Split> &out) {
-    if (start_ >= total_) return false;
-    const Outputs window = window_(start_, chunk_);
-    start_ += chunk_;
-    out.clear();
-    out.reserve(window.size());
-    for (std::size_t k = 0; k < window.size(); ++k) {  // driver-loop: over the window's splits
-        const Outputs::Entry &e = window[k];
+namespace detail {
+
+/// A splitter's answer as its (train, test) splits (thin4-g1: every splitter's split and split_window state "pairs";
+/// the core answers the list of pairs, "<j>.0" / "<j>.1", one top-level entry per split): each entry's pair, shared
+/// with the answer (no copy of an index array). Nothing is cut here. (Deleted: the four flat outputs train /
+/// train_ends / test / test_ends a caller cut by the ends.)
+inline std::vector<Split> splits_of(const Outputs &answer) {
+    std::vector<Split> out;
+    out.reserve(answer.size());
+    for (std::size_t k = 0; k < answer.size(); ++k) {  // driver-loop: over the answer's splits
+        const Outputs::Entry &e = answer[k];
         if (!e.tree || e.tree->size() != 2) {
-            throw Error("RuntimeError: mojolearn: the window's split '" + e.name + "' is not a (train, test) pair");
+            throw Error("RuntimeError: mojolearn: the split '" + e.name + "' is not a (train, test) pair");
         }
         out.push_back(Split{*e.tree});
     }
+    return out;
+}
+
+} // namespace detail
+
+/// AN ANSWER READ A WINDOW AT A TIME (lane adapters-thin, leftover; the manifest's "iterated": LeavePOut.split over
+/// split_window): Python's generator, as C++ walks it: next() asks the core for the next window of at most `chunk`
+/// splits (one window call, answered as its (train, test) splits: detail::splits_of) and moves them out; false past
+/// the last split. The total is the core's (one count call, made when the Windows is made). Nothing is computed here.
+/// A generated method's Windows views its X and its model (as any Input does): both must outlive the walk. (thin4-g1:
+/// defined after Split, so the window function's type names a complete Split.)
+class Windows {
+public:
+    Windows(std::function<std::vector<Split>(std::int64_t start, std::int64_t count)> window, std::int64_t total,
+            std::int64_t chunk)
+        : window_(std::move(window)), total_(total), chunk_(chunk > 0 ? chunk : 1) {}
+
+    /// The next window's splits into `out` (its items replaced); false (and `out` untouched) past the last split.
+    bool next(std::vector<Split> &out);
+    /// The number of splits in all (the core's count).
+    std::int64_t total() const noexcept { return total_; }
+
+private:
+    std::function<std::vector<Split>(std::int64_t, std::int64_t)> window_;  // a window method's splits
+    std::int64_t total_ = 0;
+    std::int64_t chunk_ = 1;
+    std::int64_t start_ = 0;
+};
+
+inline bool Windows::next(std::vector<Split> &out) {
+    if (start_ >= total_) return false;
+    std::vector<Split> window = window_(start_, chunk_);
+    start_ += chunk_;
+    out = std::move(window);
     return true;
 }
 

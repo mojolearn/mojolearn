@@ -91,7 +91,9 @@ its table of the generated types (`estimators::registry`, doc-hidden) into the c
   lends a reference into the value and cannot fail, and each item is the core's answer to a call; no `IntoIterator`:
   the core answers every item in one RESULT call that can refuse, so `items()` returns it whole). An attribute whose rank a
   setting decides is an `NdArray` of the state's shape; a handle-valued attribute gives owned `Estimator`s. Values gain
-  `Value::Integers` / `Value::Texts`; `get_param` answers a value's elements. `SparseMatrix` (CSR / CSC / COO over the
+  `Value::Integers` / `Value::Texts`; nested values are `Value::List`, `Value::Tuple` (a tuple of values of any kind;
+  `Value::Numbers` is a tuple of numbers) and `Value::Map`, and `Value::ByteString` is Python's bytes (what
+  `digest(value)` takes); `get_param` answers a value's elements. `SparseMatrix` (CSR / CSC / COO over the
   caller's slices, the header's `mojolearn_sparse` descriptor) passes where X goes; `View::sequences` is X of rank 3.
 - Two ways to keep a fitted model, one per case (the manifest decides, ABI 11 `model_file` / `model_format`): `save()`
   is the core's model file, offered only on a class the core serves one for (`HAS_MODEL_FILE`, `MODEL_FORMAT`; one

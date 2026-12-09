@@ -681,18 +681,22 @@ void result_outputs() {
     const Input x(kX.data(), kRows, kCols);
     // a splitter (no fit): split's data-sized outputs from a RESULT, read by name; get_n_splits the same way
     mojolearn::Estimator kfold("KFold", Keywords{{"n_splits", 3}});
-    const mojolearn::Outputs split = kfold.call_outputs("split", x);
-    const mojolearn::AnyArray &train = split.array("train");
-    const mojolearn::AnyArray &test = split.array("test");
-    CHECK(train.dtype() == MOJOLEARN_DTYPE_I64 && test.dtype() == MOJOLEARN_DTYPE_I64);
-    CHECK(train.size() + test.size() == 3 * kRows);  // every row is in one test fold and two train folds
+    // thin4-g1: the core answers a splitter's split as its (train, test) pairs (detail::splits_of reads them)
+    const std::vector<mojolearn::Split> split = mojolearn::detail::splits_of(kfold.call_outputs("split", x));
+    CHECK(split.size() == 3);
+    std::size_t rows_seen = 0;
+    for (const mojolearn::Split &s : split) {
+        CHECK(s.train().dtype() == MOJOLEARN_DTYPE_I64 && s.test().dtype() == MOJOLEARN_DTYPE_I64);
+        rows_seen += static_cast<std::size_t>(s.train().size() + s.test().size());
+    }
+    CHECK(rows_seen == static_cast<std::size_t>(3 * kRows));  // every row is in one test fold and two train folds
     CHECK(kfold.call_outputs("get_n_splits").scalar("n_splits") == 3.0);
     // a TEXT y through call_named (ABI 10): StratifiedKFold splits on text labels
     std::vector<std::string> labels;
     for (std::int64_t i = 0; i < kRows; ++i) labels.push_back(i % 2 == 0 ? "a" : "b");
     mojolearn::Estimator strat("StratifiedKFold", Keywords{{"n_splits", 2}});
-    const mojolearn::Outputs folds = strat.call_outputs("split", x, labels);
-    CHECK(folds.array("test").size() == kRows);
+    const std::vector<mojolearn::Split> folds = mojolearn::detail::splits_of(strat.call_outputs("split", x, labels));
+    CHECK(folds.size() == 2 && folds[0].test().size() + folds[1].test().size() == kRows);
     // a method without X answering one number (a tree's depth): mojolearn_member_call_named with x NULL
     mojolearn::Estimator tree("DecisionTreeClassifier", Keywords{{"random_state", 0}});
     std::vector<double> two;

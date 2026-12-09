@@ -1026,6 +1026,16 @@ def _method_lines(e, cls, m, form, names):
         out.append("        fit_with(%s, %s, %s, %s, keywords, MOJOLEARN_OP_PARTIAL_FIT%s);" % (lit, X, yy, w, extra))
         out.append("        return *this;")
         out.append("    }")
+    elif form == "result" and m.get("pairs") and m.get("protocol") != "getitem":
+        # thin4-g1 (THE PAIRS FORM, every splitter's split and split_window: manifest "pairs"): the core answers the
+        # list of (train, test) pairs; the method answers them as Splits (detail::splits_of, nothing cut here; was:
+        # Outputs of the four flat outputs train / train_ends / test / test_ends)
+        out.append("    /// %s(%s): the (train, test) splits, in Python's order: each Split's train() and test() the core's "
+                   "int64 row indices." % (shown_name, shown))
+        out += keyword_doc(m)
+        out.append("    std::vector<Split> %s(%s) {" % (name, params))
+        out.append("        return detail::splits_of(call_result(%s, %s, %s, %s, keywords%s));" % (lit, X, yy, w, extra))
+        out.append("    }")
     elif form == "result":
         protocol = m.get("protocol")
         # lane adapters-thin (row 10, plan "nested_answer"): the core answers the dict of dicts by dotted names, nested
