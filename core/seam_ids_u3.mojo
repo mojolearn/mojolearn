@@ -39,3 +39,12 @@ comptime SEAM_UMAP_SPECTRAL_WHOLE_HOST = 604
 #: host components report: addresses [the caller's CooGraph, the caller's SpectralInitReport, seed (UInt64)]; ints
 #: after the id [n_components]; no answer word.
 comptime SEAM_UMAP_SPECTRAL_REPORT_HOST = 605
+
+# ---- ensemble/seam_meta_iterimp.mojo: the IterativeImputer owner (x_prep/meta_iterimp_owner.mojo, the prep stack)
+# adopting the META member's ITERIMP kind (untangle-classical-AUDIT F, O6): the META member's entry address, once per
+# IterativeImputer construction, and the held steps lent to its ITERIMP state, once per fit of a supplied estimator;
+# answered by the meta unit (capi/split/unit_meta.mojo), which compiles the META member.
+#: addresses [the caller's Int (assigned the code address of ensemble_member_v2)]; no ints after the id.
+comptime SEAM_META_ENSEMBLE_ENTRY = 606
+#: addresses [the caller's List[IterImpHeldStep] (taken: left empty)]; ints after the id [state, gil]; no answer word.
+comptime SEAM_META_ITERIMP_ADOPT = 607

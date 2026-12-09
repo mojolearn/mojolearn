@@ -73,7 +73,10 @@ from core.member_schema_cache import schema_estimator_ref
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
-from ensemble.ensemble_member import ensemble_member_v2, META_ITERIMP, META_PARAM_COUNT, meta_iterimp_adopt
+# lane untangle3 (O6): the META member's ITERIMP words from core, its entry and the steps' loan through its seam (the meta
+# unit compiles the member), so the prep stack imports no META member code
+from core.meta_words import META_ITERIMP, META_PARAM_COUNT
+from ensemble.seam_meta_iterimp import seam_ensemble_member_entry, seam_meta_iterimp_adopt_at
 from x_prep.meta_iterimp_run import MetaIterImpFitBox, MetaIterImpApplyBox, MetaIterImpOut, META_ITERIMP_BOX
 from x_prep.prep_encode_imputer_run import ImputerFit, ImputerApply
 from x_prep.iterimp_run import (
@@ -418,7 +421,7 @@ def _new(call: _CallPtr) raises:
     inner.family = MEMBER_FAMILY_ENSEMBLE
     inner.kind = META_ITERIMP
     inner.route = call[].route
-    inner.member = MemberRef(EntryRef(ensemble_member_v2, 0), 0)
+    inner.member = MemberRef(EntryRef(seam_ensemble_member_entry(), 0), 0)  # lane untangle3: the entry through its seam
     inner.params = List[Float64](length=META_PARAM_COUNT, fill=0.0)
     inner.params[0] = Float64(META_ITERIMP)
     var made = member_new(inner)
@@ -614,7 +617,10 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
             # until the next fit (audit-p3-e1d: were read and adopted per transform, one plan copy per step per
             # call, which the door had removed, lane SHR-B; and the classifier code type asked per transform).
             # The kind's state BORROWS them (`meta_iterimp_adopt`: never freed there); this state owns the states.
-            meta_iterimp_adopt(slot[].inner, _held_steps(slot), MEMBER_GIL_DOOR)
+            # lane untangle3 (O6): the loan through its seam (the steps moved out of `lent`, as the temporary was)
+            var lent = _held_steps(slot)
+            seam_meta_iterimp_adopt_at(slot[].inner, Int(UnsafePointer(to=lent)), MEMBER_GIL_DOOR)
+            _ = len(lent)  # the loan took the steps through this address
         slot[].scalar_words = [Float64(d), Float64(slot[].n_iter), Float64(slot[].n_missing), Float64(slot[].out_cols)]
         slot[].fitted = True
     finally:

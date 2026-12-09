@@ -65,6 +65,9 @@ from parallel.parallel_drive import par_twin_release_handle
 from core.seam_ids_verify import SEAM_META_ITERIMP_STEPS, SEAM_CROSS_SOCKET_OPEN
 from core.meta_iterimp_words import MetaIterImpSteps
 from x_prep.meta_iterimp_owner import meta_iterimp_steps
+# lane untangle3 (O6, ids 606-607): the IterativeImputer owner's uses of the META member (ensemble/seam_meta_iterimp.mojo),
+# answered by the META member's own module (already this unit's import: no new edge)
+from ensemble.ensemble_member import meta_iterimp_seam_answer
 from training.cross_vendor_socket_run import cross_socket_open
 
 
@@ -140,7 +143,9 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
             split_int(pp, np, 2) != 0)
     elif front_seam_meta_answer(seam, aa, na, pp, np):  # lane untangle-front: core/seam_capi_results.mojo (444)
         pass
-    elif not split_member_answer(seam, aa, na, pp, np):  # split-seams-b: core/seam_split.mojo
+    elif split_member_answer(seam, aa, na, pp, np):  # split-seams-b: core/seam_split.mojo
+        pass
+    elif not meta_iterimp_seam_answer(seam, aa, na, pp, np):  # lane untangle3 (606-607): after every per-call seam
         raise split_not_here("meta", "seam " + String(seam))
 
 
