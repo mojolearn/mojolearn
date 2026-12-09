@@ -938,6 +938,44 @@ func loadFunctionCases(xs []caseNode) {
 
 // ---- the list form (S records; split_cases_go) -----------------------------------------------------------------
 
+// listShapes is callList in the method's own element type (lane thin3-g1: the dst list form writes the core's dtype,
+// as the generated <Method>Outputs asks it), answering each part's (rows, cols).
+func listShapes(m *Model, md *methodInfo, x Array) ([][2]int, error) {
+	// (a test file cannot name cgo's types: the form's dtype word is read without them)
+	m.mu.Lock()
+	xv, err := viewOf(x)
+	f32 := false
+	if err == nil {
+		form, ferr := m.presentedForm(md.op, md.queryFlags(), xv, arrayView{absent: true})
+		err, f32 = ferr, DType(form[2]) == Float32
+	}
+	m.mu.Unlock()
+	if err != nil {
+		return nil, err
+	}
+	shapes := func(rows, cols []int) [][2]int {
+		out := make([][2]int, len(rows))
+		for i := range rows {
+			out[i] = [2]int{rows[i], cols[i]}
+		}
+		return out
+	}
+	if f32 {
+		parts, err := callList[float32](m, md, x, nil)
+		rows, cols := make([]int, len(parts)), make([]int, len(parts))
+		for i, p := range parts {
+			rows[i], cols[i] = p.Rows, p.Cols
+		}
+		return shapes(rows, cols), err
+	}
+	parts, err := callList[float64](m, md, x, nil)
+	rows, cols := make([]int, len(parts)), make([]int, len(parts))
+	for i, p := range parts {
+		rows[i], cols[i] = p.Rows, p.Cols
+	}
+	return shapes(rows, cols), err
+}
+
 // TestSplitOutputs replays the list form of a method (the core cuts a fit of several outputs: lane adapters-thin K2):
 // each case fits its estimator on the rows x outputs y and calls the list-form companion (callList, what the
 // generated `<Method>Outputs` calls), checking the parts' count and shapes; the one-array form is refused for a fit of
@@ -979,7 +1017,7 @@ func TestSplitOutputs(t *testing.T) {
 			if _, err := m.fit(info.fit, x, y, nil); err != nil {
 				t.Fatalf("fit on %d outputs: %v", k, err)
 			}
-			parts, err := callList[float64](m, md, x, nil)
+			parts, err := listShapes(m, md, x)
 			if err != nil {
 				t.Fatalf("%s outputs: %v", method, err)
 			}
@@ -990,8 +1028,8 @@ func TestSplitOutputs(t *testing.T) {
 				t.Fatalf("%d parts, want %d", len(parts), len(counts))
 			}
 			for j, p := range parts {
-				if p.Rows != rows || p.Cols != counts[j] {
-					t.Errorf("part %d is %d x %d, want %d x %d", j, p.Rows, p.Cols, rows, counts[j])
+				if p[0] != rows || p[1] != counts[j] {
+					t.Errorf("part %d is %d x %d, want %d x %d", j, p[0], p[1], rows, counts[j])
 				}
 			}
 			if c.has("whole") && !c.field("whole").truthy() {
@@ -1009,8 +1047,8 @@ func TestSplitOutputs(t *testing.T) {
 			if _, err := one.fit(info.fit, x, Vector(first), nil); err != nil {
 				t.Fatalf("fit on one output: %v", err)
 			}
-			whole, err := callList[float64](one, md, x, nil)
-			if err != nil || len(whole) != 1 || whole[0].Rows != rows || whole[0].Cols != counts[0] {
+			whole, err := listShapes(one, md, x)
+			if err != nil || len(whole) != 1 || whole[0][0] != rows || whole[0][1] != counts[0] {
 				t.Errorf("one output: %d parts (%v), want one %d x %d", len(whole), err, rows, counts[0])
 			}
 		})
