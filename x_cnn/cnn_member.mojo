@@ -93,7 +93,7 @@ from training.mlp_member import _entropy_seed
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock, shared_slot_try_lock
-from sequence.neural_model_dispatch import CNN_FIT, CNN_PREDICT, CNN_OPEN, SESSION_CLOSE
+from sequence.neural_model_ops import CNN_FIT, CNN_PREDICT, CNN_OPEN, SESSION_CLOSE  # the leaf (split-stack-nn)
 from sequence.fit_loop_words import FIT_LOOP_MARK, fit_loop_words, fit_loop_ms_words
 from sequence.xseq_neural_run import XseqNeuralEntry, xseq_neural_run_call
 from core.seq_member_rows import seq_rows_route, seq_rows_open, seq_rows_close, seq_rows_count

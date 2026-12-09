@@ -68,7 +68,7 @@ from core.hotpath_impl import cast_elements
 from core.training_embedding_inputs import embedding_cast_refusal
 from core.xcnn_entry_table import XC_RES_ALLOC, XC_RES_FREE
 from sequence.xseq_native_common_run import xseq_stream_child_seed
-from sequence.neural_model_dispatch import (
+from sequence.neural_model_ops import (  # the leaf (split-stack-nn)
     SEQ_MOE_FORWARD, SEQ_MOE_BACKWARD, SEQ_MOE_WEIGHTS_PUT, SEQ_MOE_WEIGHTS_FREE,
 )
 from sequence.xseq_neural_run import XseqNeuralEntry, xseq_neural_run_call

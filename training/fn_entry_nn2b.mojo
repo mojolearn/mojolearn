@@ -76,7 +76,7 @@ from training.optimizer_native_api import (
 )
 from training.training_linear_run import linear_dimensions
 from training.checks.optimizer_contract import microbatch_split_is_identical
-from sequence.neural_model_dispatch import SEQ_LAYER_NORM
+from sequence.neural_model_ops import SEQ_LAYER_NORM  # the leaf (split-stack-nn)
 from core.import_formats_table import IMPORT_ONNX_ROWS, import_onnx_op, import_onnx_subset, import_onnx_listed
 
 # the table's words: moved unchanged to the leaf training/fn_entry_nn2b_words.mojo (sub-lane split-stack-nn: the route

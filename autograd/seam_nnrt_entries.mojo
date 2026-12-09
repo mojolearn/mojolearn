@@ -12,6 +12,9 @@ Each getter picks the library's column at compile time (`comptime if MEMBER_ROUT
 """
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+# the seam words: imported here so a split build's stage (tools/ops/capi_split.py: the closure of the single forms)
+# carries the module the split form and the stack unit read
+from autograd.seam_nnrt_ids import SEAM_NNRT_ENTRY, NNRT_ENTRY_COUNT
 from sequence.model_host_dispatch import model_native_v1 as _seq_model_host_v1
 from sequence.model_device_dispatch import model_native_v1 as _seq_model_device_v1
 from sequence.xseq_glue_host import x_sequence_glue_host_v1

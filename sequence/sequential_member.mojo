@@ -193,7 +193,7 @@ from autograd.model_checkpoint import model_checkpoint_wide_append, model_checkp
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from sequence.fit_loop_words import FIT_LOOP_MARK, fit_loop_words, fit_loop_ms_words
 from sequence.xseq_neural_run import XseqNeuralEntry, xseq_neural_run_call
-from sequence.neural_model_dispatch import MODEL_IMPORT_PARAMS, MODEL_EXPORT_PARAMS
+from sequence.neural_model_ops import MODEL_IMPORT_PARAMS, MODEL_EXPORT_PARAMS  # the leaf (split-stack-nn)
 from sequence.perf3_seq_resident_words import seq_resident_token, seq_resident_owner_died
 from sequence.sequential_checkpoint_run import _quote
 from autograd.model import FS_AMP  # lane mixed-precision: the scaler's training-state words
