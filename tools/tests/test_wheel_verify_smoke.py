@@ -269,13 +269,14 @@ class AdaptersStep(unittest.TestCase):
     the framework adapters, and a skip for the extra's own package failing. Nothing is installed here."""
 
     def test_every_extra_of_the_package_metadata_is_listed(self):
-        text = (ROOT / "bindings" / "pyproject.toml").read_text()
+        # the SHIPPED package (lane verify-in-core round 3: python_capi, installed as `mojolearn`)
+        text = (ROOT / "python_capi" / "pyproject.toml").read_text()
         block = text.split("[project.optional-dependencies]", 1)[1].split("\n[", 1)[0]
         extras = {line.split("=", 1)[0].strip() for line in block.splitlines()
                   if "=" in line and not line.lstrip().startswith("#")}
-        # numpy and verify front no adapter; every other extra must be exercised by the step
-        self.assertEqual(extras - {"numpy", "verify"}, set(smoke.ADAPTER_EXTRAS))
-        tests = ROOT / "bindings" / "mojolearn" / "tests"
+        # numpy, verify and test front no adapter; every other extra must be exercised by the step
+        self.assertEqual(extras - {"numpy", "verify", "test"}, set(smoke.ADAPTER_EXTRAS))
+        tests = ROOT / "python_capi" / "tests"
         for extra, spec in smoke.ADAPTER_EXTRAS.items():
             for t in spec["tests"]:
                 self.assertTrue((tests / t).is_file(), f"{extra}: {t}")
@@ -294,16 +295,11 @@ class AdaptersStep(unittest.TestCase):
         self.assertIn("rocm", amd[1])
         self.assertEqual(amd[2:], ["--extra-index-url", smoke.PYPI_SIMPLE])
 
-    def test_the_torch_extra_is_run_torch_only(self):
-        # torch.ops.mojolearn.train was removed (2026-11-30): the torch extra has no adapter module and runs on every
-        # side (run_torch needs no shipped adapter file); the removed module refuses by name in the import step
-        spec = smoke.ADAPTER_EXTRAS["torch"]
-        self.assertEqual(spec["modules"], ())
-        self.assertNotIn("max", smoke.ADAPTER_EXTRAS)   # the MAX operations and the max extra were removed (2026-11-30)
-        # mojolearn.adapters.max is the MAX format converter: absent MAX is environment, refused by name
+    def test_no_extra_of_the_old_package_is_listed(self):
+        # lane verify-in-core round 3: the shipped package declares no adapter extra, so none is listed (the old
+        # package's torch / anndata / medimage extras went with it); the MAX converter still runs where MAX is installed
+        self.assertEqual(smoke.ADAPTER_EXTRAS, {})
         self.assertIn("needs MAX", smoke.IMPORT_ENVIRONMENT["mojolearn.adapters.max"][0])
-        self.assertNotIn("test_framework_version_metadata.py", spec["tests"])
-        self.assertIn("removed", smoke.IMPORT_ENVIRONMENT["mojolearn.adapters.torch"][0])
 
     def test_sides(self):
         self.assertEqual(smoke.adapter_sides(False), [("cpu", {})])

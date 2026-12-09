@@ -1066,19 +1066,11 @@ def split_long_files(par, splittable, args, argv, cwd, env):
 #: adapter module of its own: mojolearn.adapters.torch (torch.ops.mojolearn.train) and the max extra (the MAX
 #: operations) were removed on 2026-11-30 (docs/TOMBSTONES.md). mojolearn.adapters.max is now the MAX format converter,
 #: with no extra: cmd_adapters runs it as pool adapters-max where MAX is installed in the smoke venv.
-ADAPTER_EXTRAS = {
-    "torch": dict(modules=(), imports=("torch", "onnx", "onnxscript"),
-                  tests=("test_torch_compile_backend.py", "test_torch_native_modes.py", "test_torch_state_dict.py",
-                         "test_torch_program_module_admission.py", "test_onnx_reader_native_provider.py"),
-                  checkers=()),
-    # one extra for both front-ends: `mojolearn[anndata]` installs anndata and mudata (bindings/pyproject.toml)
-    "anndata": dict(modules=("mojolearn.adapters.anndata", "mojolearn.adapters.mudata"),
-                    imports=("anndata", "mudata"), tests=("test_anndata_adapter.py", "test_mudata_adapter.py"),
-                    checkers=(("check-anndata", "check_anndata_adapter.py"), ("check-mudata", "check_mudata_adapter.py"))),
-    "medimage": dict(modules=("mojolearn.adapters.medimage",), imports=("nibabel", "pydicom"),
-                     tests=("test_medimage_adapter.py", "test_predict_float16.py"),
-                     checkers=(("check-medimage", "check_medimage_adapter.py"),)),
-}
+#: lane verify-in-core round 3: the SHIPPED package (python_capi/pyproject.toml: extras numpy and test only; its tests
+#: python_capi/tests) has no adapter extra and no adapter test file; the entries of the old package's extras (torch,
+#: anndata, medimage: bindings/pyproject.toml and bindings/mojolearn/tests, deleted with the old package) are gone
+#: (recoverable at 838ad63a2e). An extra the shipped pyproject declares gets its entry here with its tests.
+ADAPTER_EXTRAS = {}
 #: what the tests and checkers need beyond each extra (pytest pinned like the tests step), installed after the imports
 ADAPTER_TEST_DEPS = ("pytest==8.3.5", "numpy")
 #: an install phase's bound (adapter_gate.INSTALL_SECONDS: a CUDA torch is about 3 GB of wheels; slow is not broken)

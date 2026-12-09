@@ -70,7 +70,8 @@ def test_every_public_metric_has_a_lane_with_concrete_parameters():
         # None on both sides is a library default, never a matched value (bench_board_params.check)
         assert all(v is not None for v in params.values()), name
         assert binding in ("_mojolearn_metrics", "_mojolearn_x_metrics"), name
-        assert (sk is None) == (name in ("entropy", "kl_divergence")), name
+        # (lane verify-in-core round 3: the two report bundles have no library opponent: M.NO_OPPONENT)
+        assert (sk is None) == (name in ("entropy", "kl_divergence") or name in M.NO_OPPONENT), name
     assert set(M.CUML) <= lanes
 
 
@@ -82,6 +83,8 @@ def test_metric_lanes_plan_their_peers_gpu_first():
             name = B.ALGOS.LANES[r["lane"]]["metric"]
             if vendor == "nvidia" and name in M.CUML:
                 assert r["opponents"] == ["cuml-gpu"], r["id"]
+            elif name in M.NO_OPPONENT:
+                assert r["opponents"] == [], r["id"]   # our arm alone (its parts race in their own lanes)
             else:
                 assert r["opponents"] == ["sklearn-cpu" if M.spec_of(name)[3] else "scipy-cpu"], r["id"]
 

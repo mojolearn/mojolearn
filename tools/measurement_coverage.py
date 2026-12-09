@@ -218,6 +218,12 @@ API_NOT_MEASURED = (
     ("mojolearn.verify*", "the verify command's own entries (a testing tool, never product work to time)"),
     ("mojolearn.conformance_*", "the cross-language conformance tooling; no compute"),
     ("mojolearn.check_verdict", "a verdict getter of the check tooling; no compute"),
+    # lane verify-in-core round 3
+    ("mojolearn.cross_vendor.trainer_state_hash", "the cross-vendor evidence's digest of a trainer's state (a SHA-256 "
+                                                  "over its blocks): identity tooling, no product compute to time"),
+    ("mojolearn.models.safetensors.widen_f16", "the safetensors loader's float16 -> float32 widening of one tensor, "
+                                              "timed inside every safetensors model load lane; alone it is a copy "
+                                              "with no library opponent (numpy astype is not a race)"),
     ("mojolearn.activity_*", "an activity marker pair; no compute"),
     ("mojolearn.*numeric_profile*", "getter or setter of the numeric profile; no compute"),
     ("mojolearn.set_numeric_mode", "a setter; no compute"),
