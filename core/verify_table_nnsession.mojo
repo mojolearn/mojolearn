@@ -23,7 +23,7 @@ from core.split_verify import verify_ask_at
 from core.split_verify import verify_serve, verify_serve_refused
 
 #: the lanes of this table (the front's index numbers them 0 .. count - 1 here)
-comptime VERIFY_NNSESSION_LANE_COUNT = 458
+comptime VERIFY_NNSESSION_LANE_COUNT = 459
 
 
 def _f64(values: List[Float64]) -> List[Float64]:
@@ -1132,11 +1132,8 @@ def _lane_38() raises -> VerifyLane:
     call_0.keys.append(String("value"))
     call_0.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
     lane.calls.append(call_0^)
-    var call_1 = VerifyCall(String("full"))
-    call_1.keys.append(String("shape"))
-    call_1.values.append(SchemaValue(_f64([1.0, 1.0])))
-    call_1.keys.append(String("value"))
-    call_1.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
+    var call_1 = VerifyCall(String("tensor"))
+    call_1.arrays.append(VerifyArray(String("x"), 0, _shape([Int64(1), Int64(1)]), verify_hex_bytes(String("00000000"))))
     lane.calls.append(call_1^)
     var call_2 = VerifyCall(String("matmul"))
     call_2.ref_keys.append(String("a"))
@@ -2006,7 +2003,7 @@ def _lane_48() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
     var call_0 = VerifyCall(String("full"))
     call_0.keys.append(String("shape"))
-    call_0.values.append(SchemaValue(_f64([3.0, 4.0])))
+    call_0.values.append(SchemaValue(_f64([19.0, 4.0])))
     call_0.keys.append(String("value"))
     call_0.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
     lane.calls.append(call_0^)
@@ -2068,7 +2065,7 @@ def _lane_49() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
     var call_0 = VerifyCall(String("full"))
     call_0.keys.append(String("shape"))
-    call_0.values.append(SchemaValue(_f64([3.0, 4.0])))
+    call_0.values.append(SchemaValue(_f64([19.0, 4.0])))
     call_0.keys.append(String("value"))
     call_0.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
     lane.calls.append(call_0^)
@@ -2251,11 +2248,8 @@ def _lane_51() raises -> VerifyLane:
     call_0.keys.append(String("value"))
     call_0.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
     lane.calls.append(call_0^)
-    var call_1 = VerifyCall(String("full"))
-    call_1.keys.append(String("shape"))
-    call_1.values.append(SchemaValue(_f64([1.0, 4.0])))
-    call_1.keys.append(String("value"))
-    call_1.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
+    var call_1 = VerifyCall(String("tensor"))
+    call_1.arrays.append(VerifyArray(String("x"), 0, _shape([Int64(1), Int64(4)]), verify_hex_bytes(String("00000000000000000000000000000000"))))
     lane.calls.append(call_1^)
     var call_2 = VerifyCall(String("matmul"))
     call_2.ref_keys.append(String("a"))
@@ -3707,15 +3701,12 @@ def _lane_70() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
     var call_0 = VerifyCall(String("full"))
     call_0.keys.append(String("shape"))
-    call_0.values.append(SchemaValue(_f64([3.0, 1.0])))
+    call_0.values.append(SchemaValue(_f64([5.0, 1.0])))
     call_0.keys.append(String("value"))
     call_0.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
     lane.calls.append(call_0^)
-    var call_1 = VerifyCall(String("full"))
-    call_1.keys.append(String("shape"))
-    call_1.values.append(SchemaValue(_f64([1.0, 1.0])))
-    call_1.keys.append(String("value"))
-    call_1.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
+    var call_1 = VerifyCall(String("tensor"))
+    call_1.arrays.append(VerifyArray(String("x"), 0, _shape([Int64(1), Int64(1)]), verify_hex_bytes(String("00000000"))))
     lane.calls.append(call_1^)
     var call_2 = VerifyCall(String("matmul"))
     call_2.ref_keys.append(String("a"))
@@ -3774,15 +3765,12 @@ def _lane_71() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
     var call_0 = VerifyCall(String("full"))
     call_0.keys.append(String("shape"))
-    call_0.values.append(SchemaValue(_f64([3.0, 1.0])))
+    call_0.values.append(SchemaValue(_f64([5.0, 1.0])))
     call_0.keys.append(String("value"))
     call_0.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
     lane.calls.append(call_0^)
-    var call_1 = VerifyCall(String("full"))
-    call_1.keys.append(String("shape"))
-    call_1.values.append(SchemaValue(_f64([1.0, 1.0])))
-    call_1.keys.append(String("value"))
-    call_1.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
+    var call_1 = VerifyCall(String("tensor"))
+    call_1.arrays.append(VerifyArray(String("x"), 0, _shape([Int64(1), Int64(1)]), verify_hex_bytes(String("00000000"))))
     lane.calls.append(call_1^)
     var call_2 = VerifyCall(String("matmul"))
     call_2.ref_keys.append(String("a"))
@@ -3796,11 +3784,8 @@ def _lane_71() raises -> VerifyLane:
     call_3.ref_keys.append(String("outputs"))
     call_3.ref_calls.append(2)
     lane.calls.append(call_3^)
-    var call_4 = VerifyCall(String("full"))
-    call_4.keys.append(String("shape"))
-    call_4.values.append(SchemaValue(_f64([1.0, 1.0])))
-    call_4.keys.append(String("value"))
-    call_4.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 3.0, String("")))
+    var call_4 = VerifyCall(String("tensor"))
+    call_4.arrays.append(VerifyArray(String("x"), 0, _shape([Int64(1), Int64(1)]), verify_hex_bytes(String("00004040"))))
     lane.calls.append(call_4^)
     var call_5 = VerifyCall(String("matmul"))
     call_5.ref_keys.append(String("a"))
@@ -7615,6 +7600,8 @@ def _lane_144() raises -> VerifyLane:
     lane.fill_rule = 1
     lane.fill_keys.append(String("d_model"))
     lane.fill_values.append(8)
+    lane.fill_keys.append(String("gate_proj.weight"))
+    lane.fill_values.append(1)
     lane.fill_keys.append(String("head_dim"))
     lane.fill_values.append(4)
     lane.fill_keys.append(String("intermediate"))
@@ -8502,13 +8489,9 @@ def _lane_159() raises -> VerifyLane:
     call_0.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
     lane.calls.append(call_0^)
     var call_1 = VerifyCall(String("tensor"))
-    call_1.keys.append(String("requires_grad"))
-    call_1.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
     call_1.arrays.append(VerifyArray(String("x"), 0, _shape([Int64(3), Int64(2)]), verify_hex_bytes(String("0000003f000080bf0000803e0000003f000040bf0000003e"))))
     lane.calls.append(call_1^)
     var call_2 = VerifyCall(String("tensor"))
-    call_2.keys.append(String("requires_grad"))
-    call_2.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
     call_2.arrays.append(VerifyArray(String("x"), 0, _shape([Int64(2), Int64(1)]), verify_hex_bytes(String("0000403f000080be"))))
     lane.calls.append(call_2^)
     var call_3 = VerifyCall(String("matmul"))
@@ -10902,7 +10885,7 @@ def _lane_174() raises -> VerifyLane:
     lane.calls.append(call_16^)
     var call_17 = VerifyCall(String("full"))
     call_17.keys.append(String("shape"))
-    call_17.values.append(SchemaValue(_f64([3.0])))
+    call_17.values.append(SchemaValue(_f64([3.0, 1.0])))
     call_17.keys.append(String("value"))
     call_17.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
     lane.calls.append(call_17^)
@@ -11323,11 +11306,8 @@ def _lane_177() raises -> VerifyLane:
     call_5.keys.append(String("value"))
     call_5.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
     lane.calls.append(call_5^)
-    var call_6 = VerifyCall(String("full"))
-    call_6.keys.append(String("shape"))
-    call_6.values.append(SchemaValue(_f64([2.0, 2.0, 8.0])))
-    call_6.keys.append(String("value"))
-    call_6.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
+    var call_6 = VerifyCall(String("tensor"))
+    call_6.arrays.append(VerifyArray(String("x"), 0, _shape([Int64(2), Int64(2), Int64(8)]), verify_hex_bytes(String("0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"))))
     lane.calls.append(call_6^)
     var call_7 = VerifyCall(String("permute"))
     call_7.ref_keys.append(String("x"))
@@ -25395,6 +25375,87 @@ def _lane_415() raises -> VerifyLane:
 
 
 def _lane_416() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.graph.broadcast_relu_training_run_first"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 0
+    lane.fit_form = 0
+    lane.estimator = String("Session")
+    lane.fit_method = String("")
+    lane.keys.append(String("record"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    var call_0 = VerifyCall(String("full"))
+    call_0.keys.append(String("shape"))
+    call_0.values.append(SchemaValue(_f64([4.0, 3.0])))
+    call_0.keys.append(String("value"))
+    call_0.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
+    lane.calls.append(call_0^)
+    var call_1 = VerifyCall(String("tensor"))
+    call_1.arrays.append(VerifyArray(String("x"), 0, _shape([Int64(1), Int64(3)]), verify_hex_bytes(String("000000bf0000803e0000403f"))))
+    call_1.tamper = True
+    lane.calls.append(call_1^)
+    var call_2 = VerifyCall(String("expand"))
+    call_2.ref_keys.append(String("x"))
+    call_2.ref_calls.append(1)
+    call_2.keys.append(String("shape"))
+    call_2.values.append(_integers_value(_i64([Int64(4), Int64(3)])))
+    lane.calls.append(call_2^)
+    var call_3 = VerifyCall(String("relu"))
+    call_3.ref_keys.append(String("x"))
+    call_3.ref_calls.append(2)
+    lane.calls.append(call_3^)
+    var call_4 = VerifyCall(String("add"))
+    call_4.ref_keys.append(String("a"))
+    call_4.ref_calls.append(0)
+    call_4.ref_keys.append(String("b"))
+    call_4.ref_calls.append(3)
+    lane.calls.append(call_4^)
+    var call_5 = VerifyCall(String("capture"))
+    call_5.ref_keys.append(String("inputs"))
+    call_5.ref_calls.append(0)
+    call_5.ref_keys.append(String("outputs"))
+    call_5.ref_calls.append(4)
+    lane.calls.append(call_5^)
+    var call_6 = VerifyCall(String("run"))
+    call_6.on_call = 5
+    call_6.keys.append(String("optimize"))
+    call_6.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    call_6.arrays.append(VerifyArray(String("arrays"), 0, _shape([Int64(4), Int64(3)]), verify_hex_bytes(String("000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"))))
+    lane.calls.append(call_6^)
+    var call_7 = VerifyCall(String("optimizer"))
+    call_7.keys.append(String("kind"))
+    call_7.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("adam")))
+    call_7.keys.append(String("lr"))
+    call_7.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.03125, String("")))
+    lane.calls.append(call_7^)
+    var call_8 = VerifyCall(String("fit"))
+    call_8.on_call = 5
+    call_8.ref_keys.append(String("optimizer"))
+    call_8.ref_calls.append(7)
+    call_8.ref_keys.append(String("parameters"))
+    call_8.ref_calls.append(1)
+    call_8.keys.append(String("epochs"))
+    call_8.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
+    call_8.keys.append(String("batch_size"))
+    call_8.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(4), String("")))
+    call_8.keys.append(String("shuffle"))
+    call_8.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    call_8.keys.append(String("targets"))
+    call_8.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
+    call_8.arrays.append(VerifyArray(String("arrays"), 0, _shape([Int64(4), Int64(3)]), verify_hex_bytes(String("000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"))))
+    call_8.arrays.append(VerifyArray(String("arrays"), 0, _shape([Int64(4), Int64(3)]), verify_hex_bytes(String("000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"))))
+    lane.calls.append(call_8^)
+    var call_9 = VerifyCall(String("optimizer_state"))
+    call_9.ref_keys.append(String("optimizer"))
+    call_9.ref_calls.append(7)
+    call_9.ref_keys.append(String("param"))
+    call_9.ref_calls.append(1)
+    call_9.digest = True
+    lane.calls.append(call_9^)
+    lane.digest_call = 9
+    lane.same_as = String("identity.graph.broadcast_relu_training")
+    return lane^
+
+
+def _lane_417() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.mamba1.backward"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 15
     lane.fit_form = 0
@@ -25418,7 +25479,7 @@ def _lane_416() raises -> VerifyLane:
     return lane^
 
 
-def _lane_417() raises -> VerifyLane:
+def _lane_418() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.mamba2.backward"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 16
     lane.fit_form = 0
@@ -25444,7 +25505,7 @@ def _lane_417() raises -> VerifyLane:
     return lane^
 
 
-def _lane_418() raises -> VerifyLane:
+def _lane_419() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.mamba3.backward"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 16
     lane.fit_form = 0
@@ -25470,7 +25531,7 @@ def _lane_418() raises -> VerifyLane:
     return lane^
 
 
-def _lane_419() raises -> VerifyLane:
+def _lane_420() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.transformer.backward"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 15
     lane.fit_form = 0
@@ -25502,7 +25563,7 @@ def _lane_419() raises -> VerifyLane:
     return lane^
 
 
-def _lane_420() raises -> VerifyLane:
+def _lane_421() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.graph.integer_loop_state.refused"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -25558,7 +25619,7 @@ def _lane_420() raises -> VerifyLane:
     return lane^
 
 
-def _lane_421() raises -> VerifyLane:
+def _lane_422() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.graph.broadcast_relu_validation.ambiguous_refused"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -25598,7 +25659,7 @@ def _lane_421() raises -> VerifyLane:
     return lane^
 
 
-def _lane_422() raises -> VerifyLane:
+def _lane_423() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.graph.broadcast_relu_validation.reshape_refused"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -25644,12 +25705,12 @@ def _lane_422() raises -> VerifyLane:
     return lane^
 
 
-def _lane_423() raises -> VerifyLane:
+def _lane_424() raises -> VerifyLane:
     var lane = VerifyLane(String("importers.supported_ops"), VERIFY_KIND_FUNCTION, String(""), False)
     return lane^
 
 
-def _lane_424() raises -> VerifyLane:
+def _lane_425() raises -> VerifyLane:
     var lane = VerifyLane(String("ops.gradcheck"), VERIFY_KIND_FUNCTION, String(""), False)
     var make_0 = VerifyMake(String("Session"))
     make_0.keys.append(String("record"))
@@ -25720,14 +25781,14 @@ def _lane_424() raises -> VerifyLane:
     return lane^
 
 
-def _lane_425() raises -> VerifyLane:
+def _lane_426() raises -> VerifyLane:
     var lane = VerifyLane(String("training.linear_forward"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.arrays.append(VerifyArray(String("a"), 0, _shape([Int64(1), Int64(2)]), verify_hex_bytes(String("0000803f00000040"))))
     lane.arrays.append(VerifyArray(String("weight"), 0, _shape([Int64(2), Int64(2)]), verify_hex_bytes(String("0000803f0000803f0000004000000000"))))
     return lane^
 
 
-def _lane_426() raises -> VerifyLane:
+def _lane_427() raises -> VerifyLane:
     var lane = VerifyLane(String("training.linear_backward"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.arrays.append(VerifyArray(String("dc"), 0, _shape([Int64(1), Int64(2)]), verify_hex_bytes(String("0000803f0000803f"))))
     lane.arrays.append(VerifyArray(String("a"), 0, _shape([Int64(1), Int64(2)]), verify_hex_bytes(String("0000803f00000040"))))
@@ -25735,7 +25796,7 @@ def _lane_426() raises -> VerifyLane:
     return lane^
 
 
-def _lane_427() raises -> VerifyLane:
+def _lane_428() raises -> VerifyLane:
     var lane = VerifyLane(String("training.rms_norm_forward"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.keys.append(String("eps"))
     lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
@@ -25744,7 +25805,7 @@ def _lane_427() raises -> VerifyLane:
     return lane^
 
 
-def _lane_428() raises -> VerifyLane:
+def _lane_429() raises -> VerifyLane:
     var lane = VerifyLane(String("training.rms_norm_backward"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.keys.append(String("eps"))
     lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1e-06, String("")))
@@ -25754,14 +25815,14 @@ def _lane_428() raises -> VerifyLane:
     return lane^
 
 
-def _lane_429() raises -> VerifyLane:
+def _lane_430() raises -> VerifyLane:
     var lane = VerifyLane(String("training.embedding_forward"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.arrays.append(VerifyArray(String("weight"), 0, _shape([Int64(3), Int64(2)]), verify_hex_bytes(String("0000803f0000004000004040000080400000a0400000c040"))))
     lane.arrays.append(VerifyArray(String("ids"), 2, _shape([Int64(2)]), verify_hex_bytes(String("0200000000000000"))))
     return lane^
 
 
-def _lane_430() raises -> VerifyLane:
+def _lane_431() raises -> VerifyLane:
     var lane = VerifyLane(String("training.embedding_backward"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.keys.append(String("vocab"))
     lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
@@ -25770,7 +25831,7 @@ def _lane_430() raises -> VerifyLane:
     return lane^
 
 
-def _lane_431() raises -> VerifyLane:
+def _lane_432() raises -> VerifyLane:
     var lane = VerifyLane(String("training.accumulation_is_aligned"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.keys.append(String("tokens"))
     lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
@@ -25779,7 +25840,7 @@ def _lane_431() raises -> VerifyLane:
     return lane^
 
 
-def _lane_432() raises -> VerifyLane:
+def _lane_433() raises -> VerifyLane:
     var lane = VerifyLane(String("training.accumulate_grads"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.keys.append(String("tokens"))
     lane.values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
@@ -25788,7 +25849,7 @@ def _lane_432() raises -> VerifyLane:
     return lane^
 
 
-def _lane_433() raises -> VerifyLane:
+def _lane_434() raises -> VerifyLane:
     var lane = VerifyLane(String("training.chunked_lm_head_loss"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.arrays.append(VerifyArray(String("hidden"), 0, _shape([Int64(1), Int64(2)]), verify_hex_bytes(String("0000000000000000"))))
     lane.arrays.append(VerifyArray(String("weight"), 0, _shape([Int64(2), Int64(2)]), verify_hex_bytes(String("0000803f00000000000000000000803f"))))
@@ -25796,7 +25857,7 @@ def _lane_433() raises -> VerifyLane:
     return lane^
 
 
-def _lane_434() raises -> VerifyLane:
+def _lane_435() raises -> VerifyLane:
     var lane = VerifyLane(String("training.mlp_inference_sessions"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.arrays.append(VerifyArray(String("inputs"), 0, _shape([Int64(1), Int64(1)]), verify_hex_bytes(String("0000803f"))))
     lane.arrays.append(VerifyArray(String("weight1"), 0, _shape([Int64(1), Int64(1)]), verify_hex_bytes(String("0000803f"))))
@@ -25806,7 +25867,7 @@ def _lane_434() raises -> VerifyLane:
     return lane^
 
 
-def _lane_435() raises -> VerifyLane:
+def _lane_436() raises -> VerifyLane:
     var lane = VerifyLane(String("training.residual_dropout"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.keys.append(String("p"))
     lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
@@ -25815,7 +25876,7 @@ def _lane_435() raises -> VerifyLane:
     return lane^
 
 
-def _lane_436() raises -> VerifyLane:
+def _lane_437() raises -> VerifyLane:
     var lane = VerifyLane(String("training.residual_dropout_backward"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.keys.append(String("p"))
     lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
@@ -25823,7 +25884,7 @@ def _lane_436() raises -> VerifyLane:
     return lane^
 
 
-def _lane_437() raises -> VerifyLane:
+def _lane_438() raises -> VerifyLane:
     var lane = VerifyLane(String("clip_grad_norm_"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.keys.append(String("max_norm"))
     lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 10.0, String("")))
@@ -25831,14 +25892,14 @@ def _lane_437() raises -> VerifyLane:
     return lane^
 
 
-def _lane_438() raises -> VerifyLane:
+def _lane_439() raises -> VerifyLane:
     var lane = VerifyLane(String("cross_entropy"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.arrays.append(VerifyArray(String("logits"), 0, _shape([Int64(1), Int64(2)]), verify_hex_bytes(String("0000000000000000"))))
     lane.arrays.append(VerifyArray(String("targets"), 2, _shape([Int64(1)]), verify_hex_bytes(String("00000000"))))
     return lane^
 
 
-def _lane_439() raises -> VerifyLane:
+def _lane_440() raises -> VerifyLane:
     var lane = VerifyLane(String("layer_norm_forward"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.keys.append(String("eps"))
     lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
@@ -25846,7 +25907,7 @@ def _lane_439() raises -> VerifyLane:
     return lane^
 
 
-def _lane_440() raises -> VerifyLane:
+def _lane_441() raises -> VerifyLane:
     var lane = VerifyLane(String("layer_norm_backward"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.keys.append(String("eps"))
     lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
@@ -25857,7 +25918,7 @@ def _lane_440() raises -> VerifyLane:
     return lane^
 
 
-def _lane_441() raises -> VerifyLane:
+def _lane_442() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.cross-entropy-arms.none"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("cross_entropy")
     lane.keys.append(String("reduction"))
@@ -25867,7 +25928,7 @@ def _lane_441() raises -> VerifyLane:
     return lane^
 
 
-def _lane_442() raises -> VerifyLane:
+def _lane_443() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.cross-entropy-arms.sum"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("cross_entropy")
     lane.keys.append(String("reduction"))
@@ -25879,7 +25940,7 @@ def _lane_442() raises -> VerifyLane:
     return lane^
 
 
-def _lane_443() raises -> VerifyLane:
+def _lane_444() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.cross-entropy-arms.smooth"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("cross_entropy")
     lane.keys.append(String("label_smoothing"))
@@ -25891,7 +25952,7 @@ def _lane_443() raises -> VerifyLane:
     return lane^
 
 
-def _lane_444() raises -> VerifyLane:
+def _lane_445() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.cross-entropy-arms.masked"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("cross_entropy")
     lane.keys.append(String("ignore_index"))
@@ -25903,7 +25964,7 @@ def _lane_444() raises -> VerifyLane:
     return lane^
 
 
-def _lane_445() raises -> VerifyLane:
+def _lane_446() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.training-chunked-lm-head"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("training.chunked_lm_head_loss")
     lane.keys.append(String("return_grad"))
@@ -25914,7 +25975,7 @@ def _lane_445() raises -> VerifyLane:
     return lane^
 
 
-def _lane_446() raises -> VerifyLane:
+def _lane_447() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.training-device-cross-entropy"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("cross_entropy")
     lane.keys.append(String("label_smoothing"))
@@ -25926,7 +25987,7 @@ def _lane_446() raises -> VerifyLane:
     return lane^
 
 
-def _lane_447() raises -> VerifyLane:
+def _lane_448() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.sequence-layernorm-backward"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("layer_norm_backward")
     lane.keys.append(String("eps"))
@@ -25936,7 +25997,7 @@ def _lane_447() raises -> VerifyLane:
     return lane^
 
 
-def _lane_448() raises -> VerifyLane:
+def _lane_449() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.public-residual-dropout"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("training.residual_dropout")
     lane.keys.append(String("p"))
@@ -25952,7 +26013,7 @@ def _lane_448() raises -> VerifyLane:
     return lane^
 
 
-def _lane_449() raises -> VerifyLane:
+def _lane_450() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.public-residual-dropout.backward"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("training.residual_dropout_backward")
     lane.keys.append(String("p"))
@@ -25967,7 +26028,7 @@ def _lane_449() raises -> VerifyLane:
     return lane^
 
 
-def _lane_450() raises -> VerifyLane:
+def _lane_451() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-training-cross-entropy"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("cross_entropy")
     lane.keys.append(String("label_smoothing"))
@@ -25979,7 +26040,7 @@ def _lane_450() raises -> VerifyLane:
     return lane^
 
 
-def _lane_451() raises -> VerifyLane:
+def _lane_452() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-training-chunked-lm-head-loss"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("training.chunked_lm_head_loss")
     lane.keys.append(String("return_grad"))
@@ -25990,7 +26051,7 @@ def _lane_451() raises -> VerifyLane:
     return lane^
 
 
-def _lane_452() raises -> VerifyLane:
+def _lane_453() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-training-clip-grad-norm"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("clip_grad_norm_")
     lane.keys.append(String("max_norm"))
@@ -25999,7 +26060,7 @@ def _lane_452() raises -> VerifyLane:
     return lane^
 
 
-def _lane_453() raises -> VerifyLane:
+def _lane_454() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-training-accumulate-grads"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("training.accumulate_grads")
     lane.keys.append(String("tokens"))
@@ -26009,7 +26070,7 @@ def _lane_453() raises -> VerifyLane:
     return lane^
 
 
-def _lane_454() raises -> VerifyLane:
+def _lane_455() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-training-residual-dropout"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("training.residual_dropout")
     lane.keys.append(String("p"))
@@ -26025,7 +26086,7 @@ def _lane_454() raises -> VerifyLane:
     return lane^
 
 
-def _lane_455() raises -> VerifyLane:
+def _lane_456() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-training-residual-dropout-backward"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("training.residual_dropout_backward")
     lane.keys.append(String("p"))
@@ -26040,7 +26101,7 @@ def _lane_455() raises -> VerifyLane:
     return lane^
 
 
-def _lane_456() raises -> VerifyLane:
+def _lane_457() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-layer-norm-forward"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("layer_norm_forward")
     lane.keys.append(String("eps"))
@@ -26051,7 +26112,7 @@ def _lane_456() raises -> VerifyLane:
     return lane^
 
 
-def _lane_457() raises -> VerifyLane:
+def _lane_458() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.sequence-layernorm.functional"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("layer_norm_forward")
     lane.keys.append(String("normalized_shape"))
@@ -27007,6 +27068,8 @@ def _lanes_7(at: Int) raises -> VerifyLane:
         return _lane_456()
     if at == 457:
         return _lane_457()
+    if at == 458:
+        return _lane_458()
     raise Error("RuntimeError: mojolearn core verify: no lane " + String(at) + " in the nnsession table")
 
 
@@ -27026,9 +27089,9 @@ def verify_nnsession_lane(at: Int) raises -> VerifyLane:
         return _lanes_5(at)
     if at >= 0 and at < 448:
         return _lanes_6(at)
-    if at >= 0 and at < 458:
+    if at >= 0 and at < 459:
         return _lanes_7(at)
-    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 458 lanes of the nnsession table")
+    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 459 lanes of the nnsession table")
 
 
 def verify_nnsession_answer(aa: Int, na: Int) raises:

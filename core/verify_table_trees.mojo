@@ -8635,6 +8635,7 @@ def _lane_295() raises -> VerifyLane:
     lane.fixture = 6
     lane.fit_form = 0
     lane.estimator = String("GradientBoosting")
+    lane.fit_method = String("")
     lane.keys.append(String("n_estimators"))
     lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
     lane.keys.append(String("max_depth"))
@@ -8645,11 +8646,17 @@ def _lane_295() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
     lane.keys.append(String("bootstrap_type"))
     lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("No")))
-    lane.call_method = String("predict_proba")
-    lane.call_input = 1
-    lane.batch = True
-    lane.roundtrip = True
-    lane.fit_weights = [Float32(0.5), Float32(0.75), Float32(1.0), Float32(1.25), Float32(1.5), Float32(0.6), Float32(0.9), Float32(1.1), Float32(1.4), Float32(0.7), Float32(1.2), Float32(0.8)]
+    var call_0 = VerifyCall(String("fit"))
+    call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000080be000000000000803e000000000000803e000080be0000803e000080be00000000000080be000000000000803e000000000000803e000080be0000803e000080be0000000000001c410000204100002441000020410000244100001c410000244100001c410000204100001c410000204100002441000020410000244100001c410000244100001c4100002041"))))
+    call_0.arrays.append(VerifyArray(String("y"), 0, _shape([Int64(12)]), verify_hex_bytes(String("000000000000000000000000000000000000803f0000803f0000803f0000803f00000040000000400000004000000040"))))
+    call_0.arrays.append(VerifyArray(String("sample_weight"), 0, _shape([Int64(12)]), verify_hex_bytes(String("0000003f0000403f0000803f0000a03f0000c03f9a99193f6666663fcdcc8c3f3333b33f3333333f9a99993fcdcc4c3f"))))
+    call_0.tamper = True
+    lane.calls.append(call_0^)
+    var call_1 = VerifyCall(String("predict_proba"))
+    call_1.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000080be000000000000803e000000000000803e000080be0000803e000080be00000000000080be000000000000803e000000000000803e000080be0000803e000080be0000000000001c410000204100002441000020410000244100001c410000244100001c410000204100001c410000204100002441000020410000244100001c410000244100001c4100002041"))))
+    call_1.digest = True
+    lane.calls.append(call_1^)
+    lane.digest_call = 1
     return lane^
 
 

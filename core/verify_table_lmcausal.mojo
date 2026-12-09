@@ -316,9 +316,14 @@ def _lane_8() raises -> VerifyLane:
     call_0.keys.append(String("max_new_tokens"))
     call_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
     call_0.refs.append(VerifyRef(String("tokenizer"), False, _ints([0]), List[String]()))
-    call_0.digest = True
     lane.calls.append(call_0^)
-    lane.digest_call = 0
+    var call_1 = VerifyCall(String("read"))
+    call_1.on_call = 0
+    call_1.keys.append(String("max_tokens"))
+    call_1.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    call_1.digest = True
+    lane.calls.append(call_1^)
+    lane.digest_call = 1
     lane.file_names.append(String("tiny-llama260/config.json"))
     lane.file_texts.append(String("{\"model_type\": \"llama\", \"hidden_size\": 8, \"num_attention_heads\": 2, \"num_key_value_heads\": 2, \"intermediate_size\": 16, \"num_hidden_layers\": 1, \"vocab_size\": 260, \"rms_norm_eps\": 1e-06, \"max_position_embeddings\": 64, \"tie_word_embeddings\": false}"))
     lane.file_binary.append(False)

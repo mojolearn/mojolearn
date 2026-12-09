@@ -4580,7 +4580,7 @@
  *   value  forward              estimator              construct default null
  *   value  backward             estimator              construct default null
  *   value  saved                int_list               construct default []
- *   value  outputs              ignored                construct default null
+ *   value  outputs              number                 construct default null
  *   value  expected             estimator              construct default null
  *   value  eps                  number                 construct default 0.005
  *   value  atol                 number                 construct default 1e-05

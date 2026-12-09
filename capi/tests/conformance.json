@@ -24606,20 +24606,18 @@
             "as": "$x"
           },
           {
-            "method": "full",
-            "values": [
+            "method": "tensor",
+            "arrays": [
               {
-                "key": "shape",
-                "kind": "numbers",
-                "tuple": [
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
                   1,
                   1
+                ],
+                "data": [
+                  0.0
                 ]
-              },
-              {
-                "key": "value",
-                "kind": "float",
-                "number": 0.0
               }
             ],
             "as": "$w"
@@ -27923,7 +27921,7 @@
                 "key": "shape",
                 "kind": "numbers",
                 "tuple": [
-                  3,
+                  19,
                   4
                 ]
               },
@@ -28094,7 +28092,7 @@
                 "key": "shape",
                 "kind": "numbers",
                 "tuple": [
-                  3,
+                  19,
                   4
                 ]
               },
@@ -28609,20 +28607,21 @@
             "as": "$a"
           },
           {
-            "method": "full",
-            "values": [
+            "method": "tensor",
+            "arrays": [
               {
-                "key": "shape",
-                "kind": "numbers",
-                "tuple": [
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
                   1,
                   4
+                ],
+                "data": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0
                 ]
-              },
-              {
-                "key": "value",
-                "kind": "float",
-                "number": 0.0
               }
             ],
             "as": "$w"
@@ -32754,7 +32753,7 @@
                 "key": "shape",
                 "kind": "numbers",
                 "tuple": [
-                  3,
+                  5,
                   1
                 ]
               },
@@ -32767,20 +32766,18 @@
             "as": "$x"
           },
           {
-            "method": "full",
-            "values": [
+            "method": "tensor",
+            "arrays": [
               {
-                "key": "shape",
-                "kind": "numbers",
-                "tuple": [
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
                   1,
                   1
+                ],
+                "data": [
+                  0.0
                 ]
-              },
-              {
-                "key": "value",
-                "kind": "float",
-                "number": 0.0
               }
             ],
             "as": "$w"
@@ -32959,7 +32956,7 @@
                 "key": "shape",
                 "kind": "numbers",
                 "tuple": [
-                  3,
+                  5,
                   1
                 ]
               },
@@ -32972,20 +32969,18 @@
             "as": "$x"
           },
           {
-            "method": "full",
-            "values": [
+            "method": "tensor",
+            "arrays": [
               {
-                "key": "shape",
-                "kind": "numbers",
-                "tuple": [
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
                   1,
                   1
+                ],
+                "data": [
+                  0.0
                 ]
-              },
-              {
-                "key": "value",
-                "kind": "float",
-                "number": 0.0
               }
             ],
             "as": "$w"
@@ -33019,20 +33014,18 @@
             "as": "$p"
           },
           {
-            "method": "full",
-            "values": [
+            "method": "tensor",
+            "arrays": [
               {
-                "key": "shape",
-                "kind": "numbers",
-                "tuple": [
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
                   1,
                   1
+                ],
+                "data": [
+                  3.0
                 ]
-              },
-              {
-                "key": "value",
-                "kind": "float",
-                "number": 3.0
               }
             ],
             "as": "$v"
@@ -72818,7 +72811,7 @@
       "verify": {
         "estimator": "GradientBoosting",
         "fixture": "class_y",
-        "fit_method": "fit",
+        "fit_method": "",
         "fit_form": "xy",
         "before_fit": false,
         "gpu_only": false,
@@ -72853,24 +72846,70 @@
         "makes": [],
         "grid": [],
         "fit_keywords": [],
-        "call": {
-          "method": "predict_proba",
-          "input": "x",
-          "keywords": []
-        },
-        "sample_weight": [
-          0.5,
-          0.75,
-          1.0,
-          1.25,
-          1.5,
-          0.6,
-          0.9,
-          1.1,
-          1.4,
-          0.7,
-          1.2,
-          0.8
+        "call": null,
+        "calls": [
+          {
+            "method": "fit",
+            "tamper": true,
+            "arrays": [
+              {
+                "key": "X",
+                "from": "x"
+              },
+              {
+                "key": "y",
+                "dtype": "F32",
+                "shape": [
+                  12
+                ],
+                "data": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  1,
+                  1,
+                  1,
+                  1,
+                  2,
+                  2,
+                  2,
+                  2
+                ]
+              },
+              {
+                "key": "sample_weight",
+                "dtype": "F32",
+                "shape": [
+                  12
+                ],
+                "data": [
+                  0.5,
+                  0.75,
+                  1.0,
+                  1.25,
+                  1.5,
+                  0.6,
+                  0.9,
+                  1.1,
+                  1.4,
+                  0.7,
+                  1.2,
+                  0.8
+                ]
+              }
+            ]
+          },
+          {
+            "method": "predict_proba",
+            "arrays": [
+              {
+                "key": "X",
+                "from": "x"
+              }
+            ],
+            "digest": true
+          }
         ]
       }
     },
@@ -78271,7 +78310,7 @@
       "name": "identity.nlme-nmtran.from-nmtran-write-back",
       "verify": {
         "estimator": "NonlinearMixedEffects.from_nmtran",
-        "fixture": "shared",
+        "fixture": "records",
         "fit_method": "",
         "fit_form": "xy",
         "before_fit": false,
@@ -78287,11 +78326,59 @@
         "makes": [],
         "grid": [],
         "fit_keywords": [],
-        "call": {
-          "method": "to_nmtran",
-          "input": "none",
-          "keywords": []
-        },
+        "call": null,
+        "calls": [
+          {
+            "method": "fit",
+            "arrays": [
+              {
+                "key": "X",
+                "from": "x"
+              },
+              {
+                "key": "y",
+                "from": "y"
+              },
+              {
+                "key": "AMT",
+                "dtype": "F64",
+                "rows": 25,
+                "cols": 0,
+                "data": [
+                  100.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  100.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  100.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  100.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  100.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              }
+            ]
+          },
+          {
+            "method": "to_nmtran",
+            "digest": true
+          }
+        ],
         "files": [
           {
             "name": "nmtran-run.ctl",
@@ -85948,7 +86035,7 @@
         "calls": [
           {
             "method": "stream_text",
-            "digest": true,
+            "as": "$s",
             "values": [
               {
                 "key": "text",
@@ -85963,6 +86050,18 @@
               {
                 "key": "tokenizer",
                 "ref": "make:0"
+              }
+            ]
+          },
+          {
+            "on": "$s",
+            "method": "read",
+            "digest": true,
+            "values": [
+              {
+                "key": "max_tokens",
+                "kind": "int",
+                "integer": 3
               }
             ]
           }
@@ -92187,7 +92286,8 @@
             "intermediate": 16,
             "n_heads": 2,
             "n_kv_heads": 2,
-            "head_dim": 4
+            "head_dim": 4,
+            "gate_proj.weight": 1
           }
         },
         "roundtrip": true,
@@ -96515,13 +96615,6 @@
                 ]
               }
             ],
-            "values": [
-              {
-                "key": "requires_grad",
-                "kind": "bool",
-                "integer": 1
-              }
-            ],
             "as": "$w1"
           },
           {
@@ -96538,13 +96631,6 @@
                   0.75,
                   -0.25
                 ]
-              }
-            ],
-            "values": [
-              {
-                "key": "requires_grad",
-                "kind": "bool",
-                "integer": 1
               }
             ],
             "as": "$w2"
@@ -103528,7 +103614,8 @@
                 "key": "shape",
                 "kind": "numbers",
                 "tuple": [
-                  3
+                  3,
+                  1
                 ]
               },
               {
@@ -104697,21 +104784,50 @@
             "as": "$xin"
           },
           {
-            "method": "full",
-            "values": [
+            "method": "tensor",
+            "arrays": [
               {
-                "key": "shape",
-                "kind": "numbers",
-                "tuple": [
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
                   2,
                   2,
                   8
+                ],
+                "data": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0
                 ]
-              },
-              {
-                "key": "value",
-                "kind": "float",
-                "number": 0.0
               }
             ],
             "as": "$kwt"
@@ -186455,11 +186571,53 @@
         "makes": [],
         "grid": [],
         "fit_keywords": [],
-        "call": {
-          "method": "variogram",
-          "input": "x",
-          "keywords": []
-        }
+        "call": null,
+        "calls": [
+          {
+            "method": "variogram",
+            "arrays": [
+              {
+                "key": "X",
+                "dtype": "F32",
+                "shape": [
+                  6,
+                  1
+                ],
+                "data": [
+                  0.0,
+                  0.5,
+                  1.0,
+                  2.0,
+                  4.0,
+                  8.0
+                ]
+              }
+            ],
+            "digest": true
+          },
+          {
+            "method": "covariance",
+            "arrays": [
+              {
+                "key": "X",
+                "dtype": "F32",
+                "shape": [
+                  6,
+                  1
+                ],
+                "data": [
+                  0.0,
+                  0.5,
+                  1.0,
+                  2.0,
+                  4.0,
+                  8.0
+                ]
+              }
+            ],
+            "digest": true
+          }
+        ]
       }
     },
     {
@@ -193412,7 +193570,8 @@
               "value": 2
             }
           ]
-        }
+        },
+        "batch": false
       }
     },
     {
@@ -194133,11 +194292,7 @@
             "kind": "numbers",
             "value": [
               0.09,
-              0.04,
-              0.05,
-              0.05,
-              0.05,
-              0.05
+              0.04
             ]
           },
           {
@@ -194161,6 +194316,11 @@
             "param": "method",
             "kind": "str",
             "value": "focei"
+          },
+          {
+            "param": "eta",
+            "kind": "str",
+            "value": "CL\u001fV1"
           },
           {
             "param": "error",
@@ -194236,12 +194396,7 @@
             "kind": "numbers",
             "value": [
               0.05,
-              0.09,
-              0.04,
-              0.05,
-              0.05,
-              0.05,
-              0.05
+              0.09
             ]
           },
           {
@@ -194265,6 +194420,11 @@
             "param": "method",
             "kind": "str",
             "value": "laplace"
+          },
+          {
+            "param": "eta",
+            "kind": "str",
+            "value": "KA\u001fCL"
           },
           {
             "param": "error",
@@ -195530,8 +195690,8 @@
             "values": [
               {
                 "key": "state",
-                "kind": "numbers",
-                "tuple": [
+                "kind": "integers",
+                "integers": [
                   20261201,
                   7,
                   1
@@ -224797,6 +224957,272 @@
                 "key": "optimize",
                 "kind": "bool",
                 "integer": 1
+              }
+            ]
+          },
+          {
+            "method": "optimizer",
+            "values": [
+              {
+                "key": "kind",
+                "kind": "str",
+                "text": "adam"
+              },
+              {
+                "key": "lr",
+                "kind": "float",
+                "number": 0.03125
+              }
+            ],
+            "as": "$opt"
+          },
+          {
+            "on": "$p",
+            "method": "fit",
+            "arrays": [
+              {
+                "key": "arrays",
+                "dtype": "F32",
+                "shape": [
+                  4,
+                  3
+                ],
+                "data": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              },
+              {
+                "key": "arrays",
+                "dtype": "F32",
+                "shape": [
+                  4,
+                  3
+                ],
+                "data": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              }
+            ],
+            "values": [
+              {
+                "key": "optimizer",
+                "ref": "$opt"
+              },
+              {
+                "key": "parameters",
+                "ref": "$w"
+              },
+              {
+                "key": "epochs",
+                "kind": "int",
+                "integer": 2
+              },
+              {
+                "key": "batch_size",
+                "kind": "int",
+                "integer": 4
+              },
+              {
+                "key": "shuffle",
+                "kind": "bool",
+                "integer": 0
+              },
+              {
+                "key": "targets",
+                "kind": "bool",
+                "integer": 1
+              }
+            ]
+          },
+          {
+            "method": "optimizer_state",
+            "values": [
+              {
+                "key": "optimizer",
+                "ref": "$opt"
+              },
+              {
+                "key": "param",
+                "ref": "$w"
+              }
+            ],
+            "digest": true
+          }
+        ],
+        "same_as": "identity.graph.broadcast_relu_training"
+      }
+    },
+    {
+      "name": "identity.graph.broadcast_relu_training_run_first",
+      "verify": {
+        "estimator": "Session",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "record",
+            "kind": "bool",
+            "value": false
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "full",
+            "values": [
+              {
+                "key": "shape",
+                "kind": "numbers",
+                "tuple": [
+                  4,
+                  3
+                ]
+              },
+              {
+                "key": "value",
+                "kind": "float",
+                "number": 0.0
+              }
+            ],
+            "as": "$x"
+          },
+          {
+            "method": "tensor",
+            "tamper": true,
+            "arrays": [
+              {
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
+                  1,
+                  3
+                ],
+                "data": [
+                  -0.5,
+                  0.25,
+                  0.75
+                ]
+              }
+            ],
+            "as": "$w"
+          },
+          {
+            "method": "expand",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$w"
+              },
+              {
+                "key": "shape",
+                "kind": "integers",
+                "integers": [
+                  4,
+                  3
+                ]
+              }
+            ],
+            "as": "$e"
+          },
+          {
+            "method": "relu",
+            "values": [
+              {
+                "key": "x",
+                "ref": "$e"
+              }
+            ],
+            "as": "$r"
+          },
+          {
+            "method": "add",
+            "values": [
+              {
+                "key": "a",
+                "ref": "$x"
+              },
+              {
+                "key": "b",
+                "ref": "$r"
+              }
+            ],
+            "as": "$o"
+          },
+          {
+            "method": "capture",
+            "values": [
+              {
+                "key": "inputs",
+                "ref": "$x"
+              },
+              {
+                "key": "outputs",
+                "ref": "$o"
+              }
+            ],
+            "as": "$p"
+          },
+          {
+            "on": "$p",
+            "method": "run",
+            "arrays": [
+              {
+                "key": "arrays",
+                "dtype": "F32",
+                "shape": [
+                  4,
+                  3
+                ],
+                "data": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              }
+            ],
+            "values": [
+              {
+                "key": "optimize",
+                "kind": "bool",
+                "integer": 0
               }
             ]
           },
@@ -257014,8 +257440,7 @@
         {
           "key": "renal_clearance",
           "dtype": "F64",
-          "rows": 1,
-          "cols": 0,
+          "shape": [],
           "data": [
             3.0
           ]
@@ -257039,8 +257464,7 @@
         {
           "key": "bioavailability",
           "dtype": "F64",
-          "rows": 1,
-          "cols": 0,
+          "shape": [],
           "data": [
             0.7
           ]
@@ -257048,8 +257472,7 @@
         {
           "key": "lag",
           "dtype": "F64",
-          "rows": 1,
-          "cols": 0,
+          "shape": [],
           "data": [
             0.5
           ]
@@ -257057,8 +257480,7 @@
         {
           "key": "vmax",
           "dtype": "F64",
-          "rows": 1,
-          "cols": 0,
+          "shape": [],
           "data": [
             40.0
           ]
@@ -257066,8 +257488,7 @@
         {
           "key": "km",
           "dtype": "F64",
-          "rows": 1,
-          "cols": 0,
+          "shape": [],
           "data": [
             2.0
           ]
@@ -257330,8 +257751,7 @@
         {
           "key": "renal_clearance",
           "dtype": "F64",
-          "rows": 1,
-          "cols": 0,
+          "shape": [],
           "data": [
             3.0
           ]

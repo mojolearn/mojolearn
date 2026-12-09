@@ -57966,7 +57966,7 @@ def _params_345() -> SchemaEstimator:
     p2.scalar_as_list = 1
     e.params.append(p2^)
     # outputs
-    var p3 = SchemaParam("outputs", SCHEMA_IGNORED)
+    var p3 = SchemaParam("outputs", SCHEMA_NUMBER)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p3.kind_texts[1] = String(SCHEMA_TEXT_FNOPSGRADCHECK_OUTPUTS_KIND1)
     p3.kind_texts[2] = String(SCHEMA_TEXT_FNOPSGRADCHECK_OUTPUTS_KIND2)
@@ -57976,6 +57976,7 @@ def _params_345() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNOPSGRADCHECK_OUTPUTS_KIND7)
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 2
+    p3.none_number = 0.0
     p3.stage = SCHEMA_STAGE_CONSTRUCT
     p3.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p3^)
