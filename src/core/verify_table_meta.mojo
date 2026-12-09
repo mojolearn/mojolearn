@@ -4531,16 +4531,14 @@ def _lane_203() raises -> VerifyLane:
 
 def _lane_204() raises -> VerifyLane:
     var lane = VerifyLane(String("parallel_preprocessing.transform_scaler"), VERIFY_KIND_FUNCTION, String(""), False)
-    var make_0 = VerifyMake(String("MinMaxScaler"))
+    var make_0 = VerifyMake(String("StandardScaler"))
     make_0.fit = True
-    make_0.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(8), Int64(2)]), verify_hex_bytes(String("0000000000000000000000000000803f0000803f000000000000803f0000803f0000a0400000a0400000a0400000c0400000c0400000a0400000c0400000c040"))))
+    make_0.fit_arrays.append(VerifyArray(String("X"), 0, _shape([Int64(6), Int64(3)]), verify_hex_bytes(String("0000003f0000803f000000c00000c03f0000000000004040000080bf000020400000803e00000040000000bf0000803f000060400000a03f0000c0bf000020c00000403f00000040"))))
     lane.makes.append(make_0^)
     lane.refs.append(VerifyRef(String("estimator"), False, _ints([0]), List[String]()))
     lane.keys.append(String("devices"))
     lane.values.append(_integers_value(_i64([Int64(0)])))
-    lane.keys.append(String("columns_per_shard"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(1), String("")))
-    lane.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(8), Int64(2)]), verify_hex_bytes(String("0000000000000000000000000000803f0000803f000000000000803f0000803f0000a0400000a0400000a0400000c0400000c0400000a0400000c0400000c040"))))
+    lane.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(6), Int64(3)]), verify_hex_bytes(String("0000003f0000803f000000c00000c03f0000000000004040000080bf000020400000803e00000040000000bf0000803f000060400000a03f0000c0bf000020c00000403f00000040"))))
     return lane^
 
 

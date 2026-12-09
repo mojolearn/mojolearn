@@ -135,7 +135,7 @@ def _lane_1() raises -> VerifyLane:
 def _lane_2() raises -> VerifyLane:
     var lane = VerifyLane(String("metrics.r2_score"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.arrays.append(VerifyArray(String("y_true"), 1, _shape([Int64(4)]), verify_hex_bytes(String("0000000000000840000000000000e0bf00000000000000400000000000001c40"))))
-    lane.arrays.append(VerifyArray(String("y_pred"), 1, _shape([Int64(4)]), verify_hex_bytes(String("0000000000000440000000000000000000000000000000400000000000002040"))))
+    lane.arrays.append(VerifyArray(String("y_pred"), 1, _shape([Int64(4)]), verify_hex_bytes(String("0000000000000840000000000000e0bf00000000000000400000000000001c40"))))
     return lane^
 
 
@@ -301,6 +301,8 @@ def _lane_24() raises -> VerifyLane:
 
 def _lane_25() raises -> VerifyLane:
     var lane = VerifyLane(String("metrics.roc_curve"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.keys.append(String("drop_intermediate"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
     lane.arrays.append(VerifyArray(String("y_true"), 3, _shape([Int64(4)]), verify_hex_bytes(String("0000000000000000000000000000000001000000000000000100000000000000"))))
     lane.arrays.append(VerifyArray(String("y_score"), 0, _shape([Int64(4)]), verify_hex_bytes(String("cdcccc3dcdcccc3e3333b33ecdcc4c3f"))))
     return lane^

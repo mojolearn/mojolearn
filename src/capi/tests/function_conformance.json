@@ -22810,6 +22810,156 @@
       "source": null,
       "cases": [
         {
+          "source": "the definition: a zero residual sum gives 1 - 0 / ssto = 1.0 (was capi/tests/function_smoke.c r2_case `one`)",
+          "values": [],
+          "arrays": [
+            {
+              "key": "y_true",
+              "dtype": "F64",
+              "rows": 4,
+              "cols": 0,
+              "data": [
+                3.0,
+                -0.5,
+                2.0,
+                7.0
+              ]
+            },
+            {
+              "key": "y_pred",
+              "dtype": "F64",
+              "rows": 4,
+              "cols": 0,
+              "data": [
+                3.0,
+                -0.5,
+                2.0,
+                7.0
+              ]
+            }
+          ],
+          "expect": [
+            {
+              "name": "score",
+              "values": [
+                1.0
+              ],
+              "tolerance": 0
+            }
+          ],
+          "refusal": null
+        },
+        {
+          "source": "scikit-learn r2_score two-output docstring data (sklearn/metrics/_regression.py), multioutput='raw_values', each column by the definition 1 - SSres / SStot: 209.5 / 217 and 89 / 98, to 1e-5 (float32 sums) (was capi/tests/function_smoke.c r2_case `raw`)",
+          "values": [
+            {
+              "key": "multioutput",
+              "kind": "str",
+              "text": "raw_values"
+            }
+          ],
+          "arrays": [
+            {
+              "key": "y_true",
+              "dtype": "F64",
+              "rows": 3,
+              "cols": 2,
+              "data": [
+                0.5,
+                1.0,
+                -1.0,
+                1.0,
+                7.0,
+                -6.0
+              ]
+            },
+            {
+              "key": "y_pred",
+              "dtype": "F64",
+              "rows": 3,
+              "cols": 2,
+              "data": [
+                0.0,
+                2.0,
+                -1.0,
+                2.0,
+                8.0,
+                -5.0
+              ]
+            }
+          ],
+          "expect": [
+            {
+              "name": "score",
+              "values": [
+                0.9654377880184332,
+                0.9081632653061225
+              ],
+              "tolerance": 1e-05
+            }
+          ],
+          "refusal": null
+        },
+        {
+          "source": "Python's own words for an unknown keyword (was capi/tests/function_smoke.c r2_case)",
+          "values": [
+            {
+              "key": "bogus",
+              "kind": "int",
+              "number": 1,
+              "integer": 1
+            }
+          ],
+          "arrays": [
+            {
+              "key": "y_true",
+              "dtype": "F64",
+              "rows": 4,
+              "cols": 0,
+              "data": [
+                3.0,
+                -0.5,
+                2.0,
+                7.0
+              ]
+            },
+            {
+              "key": "y_pred",
+              "dtype": "F64",
+              "rows": 4,
+              "cols": 0,
+              "data": [
+                2.5,
+                0.0,
+                2.0,
+                8.0
+              ]
+            }
+          ],
+          "expect": [],
+          "refusal": "TypeError: r2_score() got an unexpected keyword argument 'bogus'"
+        },
+        {
+          "source": "Python's own words for a missing positional argument (was capi/tests/function_smoke.c r2_case)",
+          "values": [],
+          "arrays": [
+            {
+              "key": "y_true",
+              "dtype": "F64",
+              "rows": 4,
+              "cols": 0,
+              "data": [
+                3.0,
+                -0.5,
+                2.0,
+                7.0
+              ]
+            }
+          ],
+          "expect": [],
+          "refusal": "TypeError: r2_score() missing 1 required positional argument: 'y_pred'"
+        },
+        {
           "source": "scikit-learn r2_score docstring data (sklearn/metrics/_regression.py): 1 - 1.5 / 29.1875",
           "values": [],
           "arrays": [
@@ -24775,6 +24925,118 @@
       "function": "metrics.roc_curve",
       "source": null,
       "cases": [
+        {
+          "source": "scikit-learn roc_curve docstring with the positive class 1 of {0, 1}, drop_intermediate=True given; thresholds the float32 scores widened, the first +inf (bindings/mojolearn/_metrics_curves.py:26-28) (was capi/tests/function_smoke.c roc_case `doc`)",
+          "values": [
+            {
+              "key": "drop_intermediate",
+              "kind": "bool",
+              "number": 1,
+              "integer": 1
+            }
+          ],
+          "arrays": [
+            {
+              "key": "y_true",
+              "dtype": "I64",
+              "rows": 4,
+              "cols": 0,
+              "data": [
+                0,
+                0,
+                1,
+                1
+              ]
+            },
+            {
+              "key": "y_score",
+              "dtype": "F32",
+              "rows": 4,
+              "cols": 0,
+              "data": [
+                0.1,
+                0.4,
+                0.35,
+                0.8
+              ]
+            }
+          ],
+          "expect": [
+            {
+              "name": "fpr",
+              "values": [
+                0.0,
+                0.0,
+                0.5,
+                0.5,
+                1.0
+              ],
+              "tolerance": 0
+            },
+            {
+              "name": "tpr",
+              "values": [
+                0.0,
+                0.5,
+                0.5,
+                1.0,
+                1.0
+              ],
+              "tolerance": 0
+            },
+            {
+              "name": "thresholds",
+              "values": [
+                "inf",
+                0.800000011920929,
+                0.4000000059604645,
+                0.3499999940395355,
+                0.10000000149011612
+              ],
+              "tolerance": 0
+            }
+          ],
+          "refusal": null
+        },
+        {
+          "source": "Python's own words for an unknown keyword (was capi/tests/function_smoke.c roc_case)",
+          "values": [
+            {
+              "key": "bogus",
+              "kind": "int",
+              "number": 1,
+              "integer": 1
+            }
+          ],
+          "arrays": [
+            {
+              "key": "y_true",
+              "dtype": "I64",
+              "rows": 4,
+              "cols": 0,
+              "data": [
+                0,
+                0,
+                1,
+                1
+              ]
+            },
+            {
+              "key": "y_score",
+              "dtype": "F32",
+              "rows": 4,
+              "cols": 0,
+              "data": [
+                0.1,
+                0.4,
+                0.35,
+                0.8
+              ]
+            }
+          ],
+          "expect": [],
+          "refusal": "TypeError: roc_curve() got an unexpected keyword argument 'bogus'"
+        },
         {
           "source": "scikit-learn roc_curve docstring with the positive class 1 of {0, 1}; thresholds the float32 scores widened, the first +inf (bindings/mojolearn/_metrics_curves.py:26-28); its RESULT holds fpr, tpr, thresholds only, a warning is a notice on it (core/metrics_fn_entry.mojo; lane fnfix: the 'warning' expectation named no output)",
           "values": [],
@@ -41921,6 +42183,117 @@
       "estimator_cases": [
         {
           "function": "parallel_preprocessing.transform_scaler",
+          "source": "capi/tests/smoke_p1b.h:102-109 (lane P1b): transform_scaler of a fitted StandardScaler (devices (0,)) answers the plain transform bit for bit (function_estimator_cases_p1b.json covers MinMaxScaler)",
+          "column": "any",
+          "estimator_key": "estimator",
+          "make": {
+            "estimator": "StandardScaler",
+            "construct": []
+          },
+          "prefit": [
+            {
+              "dtype": "F32",
+              "rows": 6,
+              "cols": 3,
+              "data": [
+                0.5,
+                1.0,
+                -2.0,
+                1.5,
+                0.0,
+                3.0,
+                -1.0,
+                2.5,
+                0.25,
+                2.0,
+                -0.5,
+                1.0,
+                3.5,
+                1.25,
+                -1.5,
+                -2.5,
+                0.75,
+                2.0
+              ],
+              "key": "X"
+            }
+          ],
+          "values": [
+            {
+              "key": "devices",
+              "kind": "integers",
+              "integers": [
+                0
+              ]
+            }
+          ],
+          "arrays": [
+            {
+              "dtype": "F32",
+              "rows": 6,
+              "cols": 3,
+              "data": [
+                0.5,
+                1.0,
+                -2.0,
+                1.5,
+                0.0,
+                3.0,
+                -1.0,
+                2.5,
+                0.25,
+                2.0,
+                -0.5,
+                1.0,
+                3.5,
+                1.25,
+                -1.5,
+                -2.5,
+                0.75,
+                2.0
+              ],
+              "key": "X"
+            }
+          ],
+          "same_as": {
+            "method": "transform",
+            "arrays": [
+              {
+                "dtype": "F32",
+                "rows": 6,
+                "cols": 3,
+                "data": [
+                  0.5,
+                  1.0,
+                  -2.0,
+                  1.5,
+                  0.0,
+                  3.0,
+                  -1.0,
+                  2.5,
+                  0.25,
+                  2.0,
+                  -0.5,
+                  1.0,
+                  3.5,
+                  1.25,
+                  -1.5,
+                  -2.5,
+                  0.75,
+                  2.0
+                ],
+                "key": "X"
+              }
+            ],
+            "keywords": [],
+            "outputs": {
+              "value": "transform"
+            }
+          },
+          "compare": "outputs"
+        },
+        {
+          "function": "parallel_preprocessing.transform_scaler",
           "source": "bindings/mojolearn/parallel_preprocessing.py transform_scaler (the value estimator.transform(X) returns)",
           "column": "any",
           "estimator_key": "estimator",
@@ -48216,6 +48589,33 @@
       "source": null,
       "cases": [
         {
+          "source": "capi/tests/smoke_misc_b.h:128-140 (lane misc-b): a fast library's own mode is accepted and its previous default, 'fast', answered as JSON text (an identical library's twin is function_conformance_misc_b.json case 2)",
+          "values": [
+            {
+              "key": "mode",
+              "kind": "str",
+              "text": "fast"
+            }
+          ],
+          "arrays": [],
+          "expect": [
+            {
+              "name": "value",
+              "values": [
+                34,
+                102,
+                97,
+                115,
+                116,
+                34
+              ],
+              "tolerance": 0
+            }
+          ],
+          "refusal": null,
+          "column": "gpu_fast"
+        },
+        {
           "source": "bindings/backend_public_native_door.mojo:485-520: the library's own mode is accepted and the previous default ('identical') returned; CPU column",
           "values": [
             {
@@ -52605,6 +53005,237 @@
       "function": "signal.coherence_multitaper",
       "source": null,
       "cases": [
+        {
+          "source": "capi/tests/smoke_new_csp.h:141-176 (lane new-csp): two epochs of two IDENTICAL channels (epoch 0 the 32-sample noise, epoch 1 the same reversed), sfreq 32: S_01 = S_00 word for word and its imaginary part 0, so the coherence is 1 at every frequency (16 frequencies, 1 .. 16 Hz)",
+          "values": [
+            {
+              "key": "sfreq",
+              "kind": "float",
+              "number": 32.0
+            }
+          ],
+          "arrays": [
+            {
+              "key": "X",
+              "dtype": "F32",
+              "rows": 2,
+              "cols": 64,
+              "shape": [
+                2,
+                2,
+                32
+              ],
+              "data": [
+                0.3,
+                -1.2,
+                0.8,
+                0.1,
+                -0.5,
+                1.7,
+                -0.9,
+                0.4,
+                1.1,
+                -0.2,
+                -1.4,
+                0.6,
+                0.9,
+                -0.7,
+                0.2,
+                1.3,
+                -1.1,
+                0.5,
+                0.05,
+                -0.6,
+                1.0,
+                -1.5,
+                0.7,
+                0.25,
+                -0.35,
+                1.2,
+                -0.8,
+                0.45,
+                -1.0,
+                0.15,
+                0.95,
+                -0.4,
+                0.3,
+                -1.2,
+                0.8,
+                0.1,
+                -0.5,
+                1.7,
+                -0.9,
+                0.4,
+                1.1,
+                -0.2,
+                -1.4,
+                0.6,
+                0.9,
+                -0.7,
+                0.2,
+                1.3,
+                -1.1,
+                0.5,
+                0.05,
+                -0.6,
+                1.0,
+                -1.5,
+                0.7,
+                0.25,
+                -0.35,
+                1.2,
+                -0.8,
+                0.45,
+                -1.0,
+                0.15,
+                0.95,
+                -0.4,
+                -0.4,
+                0.95,
+                0.15,
+                -1.0,
+                0.45,
+                -0.8,
+                1.2,
+                -0.35,
+                0.25,
+                0.7,
+                -1.5,
+                1.0,
+                -0.6,
+                0.05,
+                0.5,
+                -1.1,
+                1.3,
+                0.2,
+                -0.7,
+                0.9,
+                0.6,
+                -1.4,
+                -0.2,
+                1.1,
+                0.4,
+                -0.9,
+                1.7,
+                -0.5,
+                0.1,
+                0.8,
+                -1.2,
+                0.3,
+                -0.4,
+                0.95,
+                0.15,
+                -1.0,
+                0.45,
+                -0.8,
+                1.2,
+                -0.35,
+                0.25,
+                0.7,
+                -1.5,
+                1.0,
+                -0.6,
+                0.05,
+                0.5,
+                -1.1,
+                1.3,
+                0.2,
+                -0.7,
+                0.9,
+                0.6,
+                -1.4,
+                -0.2,
+                1.1,
+                0.4,
+                -0.9,
+                1.7,
+                -0.5,
+                0.1,
+                0.8,
+                -1.2,
+                0.3
+              ]
+            }
+          ],
+          "expect": [
+            {
+              "name": "coherence",
+              "shape": [
+                16,
+                2,
+                2
+              ],
+              "tolerance": 1e-05,
+              "values": [
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0
+              ]
+            }
+          ],
+          "refusal": null
+        },
         {
           "source": "lane VERIFY-COVER: two epochs of two channels of 16 samples at 100 Hz, quarter-rate tones of different phase and amplitude on different ramps",
           "values": [
