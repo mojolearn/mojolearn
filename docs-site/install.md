@@ -28,10 +28,9 @@ pip install mojolearn-amd      # mojolearn-core + AMD
 `mojolearn-core` has no macOS wheel; on a Mac, `pip install mojolearn`. Both platforms also train and
 predict on the CPU (see [Devices and the CPU](user_guide/devices.md)).
 
-Optional extras add NumPy without changing any numerical implementation:
+The `numpy` extra adds NumPy without changing any numerical implementation:
 
 ```sh
-pip install "mojolearn[verify]"   # NumPy for verification fixtures
 pip install "mojolearn[numpy]"    # NumPy-backed conveniences (ANN filtering, TSNE, sequence APIs)
 ```
 
