@@ -42,11 +42,15 @@ from checks.native_tests.parity_c_common import (
     kw_bool, int_tuple,
 )
 from core.result_store import ResultArray, result_at, result_release
-from core.function_route import function_find, function_run, function_plan_at
-from core.function_call import FunctionView
+from core.function_route import function_find, function_run, function_plan_at, function_sizes
+from core.function_call import FunctionView, FUNCTION_SIZE_WORDS, FUNCTION_OUTPUT_SCALAR
 from core.native_archive_npy_header import npy_header_v1
-from core.member_abi import MEMBER_F32, MEMBER_I64
+from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I64
 from autograd.batch_source import batch_source_seal
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_DICT
+from core.native_json_value import (
+    JsonDoc, json_parse, json_member, json_kind, json_number_int, JSON_OBJECT, JSON_NUMBER,
+)
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
@@ -314,28 +318,63 @@ def free_all(handles: List[Int]):
 # ---------------------------------------------------------------------------------------------------------- functions
 
 
-def fn_fields(name: String, kw: Kw) raises -> List[ResultArray]:
-    """Schema function `name` run by name with `kw` (core/verify_run.mojo `_function_state`'s call): its RESULT
-    fields, copied out, the RESULT released."""
+def fn_call(name: String, kw: Kw, array_keys: List[String], mut block: Block) raises -> List[ResultArray]:
+    """Schema function `name` run by name with `kw` and the arrays of `block` under `array_keys` (a list array: its
+    key once per item), as core/verify_run.mojo `_call_function` runs one: the arrays as ranked views, the visible
+    SCALAR outputs as rank-0 float64 fields, then the RESULT's fields copied out and the RESULT released. An array
+    the function writes in place (clip_grad_norm_'s grads) is read back from `block.bytes`."""
     var id = function_find(name)
     require(id >= 0, "no function named " + name + " in the core schema")
+    var views = List[FunctionView](capacity=block.count())
+    for j in range(block.count()):  # small-loop(the call's arrays: a few)
+        views.append(FunctionView.ranked(Int(block.bytes[j].unsafe_ptr()), Int(block.ranks[j]),
+                                         Int(block.dims[j].unsafe_ptr()) if len(block.dims[j]) > 0 else 0,
+                                         Int(block.dtypes[j])))
     var plan = function_plan_at(id)
     var n_scalars = len(plan[].scalars)
     var scalars = List[Float64](length=n_scalars if n_scalars > 0 else 1, fill=0.0)
-    var handle = function_run(id, kw.keys, kw.values, List[String](), List[FunctionView](), List[FunctionView](),
+    var sizes = function_sizes(id, kw.keys, kw.values, array_keys, views)
+    var handle = function_run(id, kw.keys, kw.values, array_keys, views, List[FunctionView](),
                               Int(scalars.unsafe_ptr()), n_scalars)
+    block.keep()
     var out = List[ResultArray]()
-    if handle != 0:
-        try:
+    try:
+        var s = 0
+        var scalars_in_values = not plan[].layout.result_object
+        for k in range(len(plan[].visible) if scalars_in_values else 0):  # small-loop(the visible outputs)
+            ref o = plan[].layout.outputs[plan[].visible[k]]
+            if o.kind != FUNCTION_OUTPUT_SCALAR:
+                continue
+            if sizes[FUNCTION_SIZE_WORDS * k + 1] >= 0 and s < len(scalars):
+                var word = List[UInt8](length=8, fill=UInt8(0))
+                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(word.unsafe_ptr()))[] = scalars[s]
+                out.append(ResultArray(o.name.copy(), MEMBER_F64, 0, 1, 0, word^))
+            s += 1
+        if handle != 0:
             var kept = result_at(handle)
             for f in range(len(kept[].arrays)):  # small-loop(the RESULT's fields: a handful)
                 out.append(kept[].arrays[f].copy())
-        except error:
-            result_release(handle)
-            raise error^
+    except error:
         result_release(handle)
+        raise error^
+    result_release(handle)
     _ = len(scalars)
+    _ = len(views)
     return out^
+
+
+def fn_fields(name: String, kw: Kw) raises -> List[ResultArray]:
+    """Schema function `name` run by name with `kw` and no arrays (`fn_call`)."""
+    var block = Block()
+    return fn_call(name, kw, List[String](), block)
+
+
+def fn_call_refusal(name: String, kw: Kw, array_keys: List[String], mut block: Block) raises -> String:
+    try:
+        _ = fn_call(name, kw, array_keys, block)
+    except error:
+        return String(error)
+    return String("")
 
 
 def fn_refusal(name: String, kw: Kw) raises -> String:
@@ -802,3 +841,110 @@ def group_params(count: Int) -> Kw:
 def state_fields(h: Int) raises -> List[ResultArray]:
     """state_dict()'s named fields (an optimizer's t, exp_avg, ... ; grouped: state.<g>.* and param_groups.<g>.*)."""
     return call0(h, String("state_dict"), Kw())
+
+
+# ---------------------------------------------------------------------------------------------------------- dicts
+
+
+def dict_value(keys: List[String], numbers: List[Float64], texts: List[String]) -> SchemaValue:
+    """A DICT value as the C library decodes a dict with text keys: `keys`, their numbers, and (a text value) their
+    texts, parallel (training/schedule_schema.mojo reads `texts[k]` for 'kind'; an empty `texts`: numbers only)."""
+    var v = SchemaValue(SCHEMA_VALUE_DICT, numbers.copy(), 0, keys.copy())
+    v.texts = texts.copy()
+    return v^
+
+
+def _moment_name(name: String) -> Bool:
+    """A training optimizer state_dict's array leaves (training/optim_member.mojo `_load_torch` finds them by name)."""
+    return (name.endswith("exp_avg") or name.endswith("exp_avg_sq") or name.endswith("buf_initialized")
+            or name.endswith("max_exp_avg_sq"))
+
+
+def flat_dict(fields: List[ResultArray], arrays: Bool, mut block: Block) -> SchemaValue:
+    """A state_dict's fields handed back as Python's flattened dict (python_dict_flatten: a list's items numbered
+    '<key>.<k>'): every numeric leaf into the DICT; with `arrays`, the moment arrays (`_moment_name`) into `block`
+    by name instead (a training optimizer's load_state_dict). The reserved '@' fields are left out."""
+    var keys = List[String]()
+    var numbers = List[Float64]()
+    for i in range(len(fields)):  # small-loop(a state dict's fields: a few dozen)
+        ref f = fields[i]
+        if f.name.startswith("@"):
+            continue
+        if arrays and _moment_name(f.name):
+            block.raw(f.data, f.dtype, _shape_of_field(f))
+            block.name_last(f.name)
+            continue
+        var v = f64s(f)
+        if f.rank == 0:
+            keys.append(f.name.copy())
+            numbers.append(v[0] if len(v) > 0 else 0.0)
+        else:
+            for k in range(len(v)):  # small-loop(a leaf's items: a few)
+                keys.append(f.name + "." + String(k))
+                numbers.append(v[k])
+    return dict_value(keys, numbers, List[String]())
+
+
+def _shape_of_field(r: ResultArray) -> List[Int]:
+    var out = List[Int]()
+    if r.rank == 0:
+        return out^
+    if len(r.shape) > 0:
+        for k in range(len(r.shape)):  # small-loop(a field's rank)
+            out.append(r.shape[k])
+        return out^
+    out.append(r.rows)
+    if r.rank >= 2:
+        out.append(r.cols)
+    return out^
+
+
+def opt_load_state_refusal(h: Int, fields: List[ResultArray]) raises -> String:
+    """A training optimizer's load_state_dict(state_dict()) with the fields given: the refusal words, "" when it
+    loaded (the moment arrays by name, the numeric leaves as the DICT `state`)."""
+    var block = Block()
+    var state = flat_dict(fields, True, block)
+    var kw = Kw()
+    kw.keys.append("state")
+    kw.values.append(state^)
+    var none = List[Float32]()
+    try:
+        _ = pc_call(h, String("load_state_dict"), none, 0, 0, 0, kw, block)
+    except error:
+        return String(error)
+    return String("")
+
+
+struct JsonText(Movable):
+    """A JSON text a method answered (optimizer_state, BatchSource.state_dict, ImportedProgram.io), parsed once by
+    the core's reader (core/native_json_value.mojo)."""
+    var doc: JsonDoc
+    var root: Int
+
+    def __init__(out self, text: String) raises:
+        self.doc = JsonDoc()
+        var raw = List[UInt8](capacity=text.byte_length())
+        for c in text.as_bytes():  # small-loop(a short report's bytes)
+            raw.append(c)
+        self.root = json_parse(self.doc, raw)
+
+    def has(self, name: String) -> Bool:
+        return json_member(self.doc, self.root, name) >= 0
+
+    def names(self) -> List[String]:
+        if self.root < 0 or json_kind(self.doc, self.root) != JSON_OBJECT:
+            return List[String]()
+        return self.doc.names[self.root].copy()
+
+    def int_of(self, name: String) raises -> Int:
+        var node = json_member(self.doc, self.root, name)
+        require(node >= 0, "the JSON has no " + name)
+        return json_number_int(self.doc, node)
+
+    def float_of(self, name: String) raises -> Float64:
+        var node = json_member(self.doc, self.root, name)
+        require(node >= 0 and json_kind(self.doc, node) == JSON_NUMBER, "the JSON has no number " + name)
+        return atof(self.doc.text[node])
+
+    def kind_of(self, name: String) -> Int:
+        return json_kind(self.doc, json_member(self.doc, self.root, name))

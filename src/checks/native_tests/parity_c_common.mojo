@@ -187,6 +187,8 @@ struct Block(Movable):
     var keys: List[List[UInt8]]
     var key_ptrs: List[Int]
     var named: Bool
+    # `repeat`: array i's pointer is array same_as[i]'s (-1 or absent: its own bytes)
+    var same_as: List[Int]
 
     def __init__(out self):
         self.bytes = List[List[UInt8]]()
@@ -199,6 +201,7 @@ struct Block(Movable):
         self.keys = List[List[UInt8]]()
         self.key_ptrs = List[Int]()
         self.named = False
+        self.same_as = List[Int]()
 
     def count(self) -> Int:
         return len(self.present)
@@ -270,11 +273,27 @@ struct Block(Movable):
         self.dims.append(List[Int64]())
         self.dtypes.append(Int64(MEMBER_F32))
 
+    def repeat(mut self, j: Int):
+        """Array j again, at ITS address (the same caller array given twice: a parameter named by two groups)."""
+        while len(self.same_as) < len(self.present):  # small-loop(the block's arrays)
+            self.same_as.append(-1)
+        self.bytes.append(List[UInt8](length=8, fill=UInt8(0)))
+        self.present.append(True)
+        self.ranks.append(self.ranks[j])
+        self.dims.append(self.dims[j].copy())
+        self.dtypes.append(self.dtypes[j])
+        self.same_as.append(j)
+
     def seal(mut self, mut call: MemberCall):
         """The block's words into the call (the C library's `_block_into` for a block passed through)."""
         self.ptrs = List[Int](capacity=len(self.present))
         self.shapes = List[Int](capacity=len(self.present))
         for i in range(len(self.present)):  # small-loop(the method's arrays: a handful)
+            var src = self.same_as[i] if i < len(self.same_as) else -1
+            if src >= 0:
+                self.ptrs.append(Int(self.bytes[src].unsafe_ptr()))
+                self.shapes.append(Int(self.dims[i].unsafe_ptr()) if len(self.dims[i]) > 0 else 0)
+                continue
             self.ptrs.append(Int(self.bytes[i].unsafe_ptr()) if self.present[i] else 0)
             self.shapes.append(Int(self.dims[i].unsafe_ptr()) if len(self.dims[i]) > 0 else 0)
         call.arrays = Int(self.ptrs.unsafe_ptr())
