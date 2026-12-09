@@ -25,7 +25,7 @@
   {"dir": "metrics", "unit": "prep", "all_leaves": false,
    "leaves": [
     {"module": "metrics/checks/device_io.mojo", "reason": "the pinned device read used inside scoring loops; imports only core/transfer.mojo"},
-    {"module": "metrics/checks/pinned_sum.mojo", "reason": "the pinned-order sum, a hot inner reduction of every score; imports only device_io.mojo and checks/"}
+    {"module": "metrics/checks/pinned_sum.mojo", "reason": "the pinned-order sum, a hot inner reduction of every score; imports only device_io.mojo, checks/ and the floor (core/canonical_nan.mojo)"}
    ]},
   {"dir": "x_metrics", "unit": "prep", "all_leaves": false,
    "leaves": [
