@@ -17,11 +17,11 @@ from core.split_unit import SPLIT_OP_VERIFY
 from core.verify_table_nnsession import verify_nnsession_answer
 from core.split_unit_fn import split_put_function_route
 from core.split_hooks_nnsession import split_hooks_answer  # generated into the split stage by tools/ops/capi_split.py
-from core.member_route_rows_nn1 import nn1_route_serves, nn1_route
-from core.member_route_rows_nn3 import nn3_route_serves, nn3_route
-from core.member_route_rows_nn2b import nn2b_route_serves, nn2b_route, nn2b_route_refusal
-from core.function_rows_nn1 import fn_nn1_route_serves, fn_nn1_route
-from core.function_rows_nn2b import fn_nn2b_route_serves, fn_nn2b_route
+from autograd.member_route_rows_nn1 import nn1_route_serves, nn1_route
+from mamba.member_route_rows_nn3 import nn3_route_serves, nn3_route
+from training.member_route_rows_nn2b import nn2b_route_serves, nn2b_route, nn2b_route_refusal
+from autograd.function_rows_nn1 import fn_nn1_route_serves, fn_nn1_route
+from training.function_rows_nn2b import fn_nn2b_route_serves, fn_nn2b_route
 from training.optim_member import optim_member_device_set
 
 

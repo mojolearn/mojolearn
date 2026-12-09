@@ -7,7 +7,7 @@ names through the metricsfn unit's entry (core/split_unit.mojo SPLIT_OP_SEAM; id
 compiles no metrics program (gp_native_score, metrics_reg_run, x_metrics, metrics/host). Buffers cross by address.
 
 Once per score call (never per row: the programs split their passes over the host's cores in the unit as before)."""
-from core.member_score import (
+from metrics.member_score import (
     member_score_accuracy, member_score_accuracy_weighted, member_score_r2, member_score_r2_weighted,
 )
 

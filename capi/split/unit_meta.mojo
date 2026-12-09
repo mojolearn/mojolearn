@@ -18,14 +18,14 @@ from core.split_unit_map import SPLIT_UNIT_META
 from core.split_unit import SPLIT_OP_VERIFY
 from core.verify_table_meta import verify_meta_answer
 from core.split_unit_fn import split_put_function_route
-from core.member_route_rows_meta import meta_route_serves, meta_route, meta_route_refusal
-from core.member_route_rows_split import split_route_serves, split_route, split_route_refusal
-from core.member_route_rows_conformal import conformal_route_serves, conformal_route, conformal_route_refusal
-from core.member_route_rows_parallel import parallel_route_serves, parallel_route, parallel_route_refusal
-from core.member_route_rows_p1c import p1c_route_serves, p1c_route, p1c_route_refusal
-from core.function_rows_p1a import fn_p1a_route_serves, fn_p1a_route
-from core.function_rows_p1b import fn_p1b_route_serves, fn_p1b_route
-from core.function_rows_p1c import fn_p1c_route_serves, fn_p1c_route
+from ensemble.member_route_rows_meta import meta_route_serves, meta_route, meta_route_refusal
+from model_selection.member_route_rows_split import split_route_serves, split_route, split_route_refusal
+from conformal.member_route_rows_conformal import conformal_route_serves, conformal_route, conformal_route_refusal
+from parallel.member_route_rows_parallel import parallel_route_serves, parallel_route, parallel_route_refusal
+from training.member_route_rows_p1c import p1c_route_serves, p1c_route, p1c_route_refusal
+from parallel.function_rows_p1a import fn_p1a_route_serves, fn_p1a_route
+from parallel.function_rows_p1b import fn_p1b_route_serves, fn_p1b_route
+from training.function_rows_p1c import fn_p1c_route_serves, fn_p1c_route
 # the late-bound members (core/member_late_entry.mojo)
 from parallel.parallel_member import parallel_member_v1
 from conformal.conformal_member import conformal_member_v1
@@ -52,7 +52,7 @@ from ensemble.meta_admit_named import meta_admit_named, meta_admit_renew, meta_a
 from ensemble.meta_admit import meta_admit_release
 from causal.meta_admit_causal import meta_admit_causal_release
 from ensemble.meta_admit_result import meta_fitted_clone
-from core.meta_admit_search import meta_search_notices_keep
+from model_selection.meta_admit_search import meta_search_notices_keep
 from ensemble.ensemble_member import meta_state_view, meta_state_nested_plan, meta_state_nested_words
 from parallel.parallel_member import parallel_member_attach
 from parallel.parallel_drive import par_twin_release_handle

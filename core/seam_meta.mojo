@@ -21,7 +21,7 @@ from ensemble.meta_admit_named import meta_admit_named, meta_admit_renew, meta_a
 from ensemble.meta_admit import meta_admit_release
 from causal.meta_admit_causal import meta_admit_causal_release
 from ensemble.meta_admit_result import meta_fitted_clone
-from core.meta_admit_search import meta_search_notices_keep
+from model_selection.meta_admit_search import meta_search_notices_keep
 from ensemble.ensemble_member import meta_state_view, meta_state_nested_plan, meta_state_nested_words
 # (the Parallel / Conformal state calls of core/member_state_ops.mojo are core/seam_meta_state.mojo, the cross-vendor
 # port word of core/core_verify.mojo is core/seam_cross_vendor.mojo: conformal_member imports member_host_params, which

@@ -17,9 +17,9 @@ from core.split_unit_map import SPLIT_UNIT_NNLAYER
 from core.split_unit import SPLIT_OP_VERIFY
 from core.verify_table_nnlayer import verify_nnlayer_answer
 from core.split_hooks_nnlayer import split_hooks_answer  # generated into the split stage by tools/ops/capi_split.py
-from core.member_route_rows_nn2a import nn2a_route_serves, nn2a_route, nn2a_route_refusal, nn2a_layer_kind_served
-from core.member_route_rows_nncnn import nncnn_route, nncnn_route_refusal, nncnn_kind_served
-from core.member_route_rows_nngraph import nngraph_route_serves, nngraph_route, nngraph_route_refusal
+from sequence.member_route_rows_nn2a import nn2a_route_serves, nn2a_route, nn2a_route_refusal, nn2a_layer_kind_served
+from x_cnn.member_route_rows_nncnn import nncnn_route, nncnn_route_refusal, nncnn_kind_served
+from x_cnn.member_route_rows_nngraph import nngraph_route_serves, nngraph_route, nngraph_route_refusal
 from sequence.sequential_member import sequential_model_bytes
 
 comptime _KIND_NONE = -1

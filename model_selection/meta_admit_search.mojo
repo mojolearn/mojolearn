@@ -86,7 +86,7 @@ from core.seed_none import seed_of_none, SEED_NONE_SEARCH
 from core.member_families import MEMBER_FAMILY_SPLIT  # lane lack-a3 (scorer_)
 from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT, MEMBER_ROUTE_COLUMN_HOST
 from core.member_route_resolve import member_route, member_route_words
-from core.member_route_rows_meta import meta_route_entries
+from ensemble.member_route_rows_meta import meta_route_entries
 from core.member_schema import (
     SchemaAt, schema_check_on, schema_check_at, schema_words_staged_on, schema_find,
 )
