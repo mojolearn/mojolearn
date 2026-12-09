@@ -1,0 +1,12 @@
+diff --git a/ensemble/forest_multi_output.mojo b/ensemble/forest_multi_output.mojo
+--- a/ensemble/forest_multi_output.mojo
++++ b/ensemble/forest_multi_output.mojo
+@@ -160,7 +160,7 @@ def multi_output_argmax[wide: Bool](src: Int, dst: Int, rows: Int, shape: MultiOutputShape):
+                          imm stride, imm width}:
+         for i in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
+             for o in range(n_out):  # native data loop (one row's outputs)
+-                var base = i * width + o * stride
++                var base = i * width  # SABOTAGE (trees-multi-argmax-output0): every output's class from output 0's votes
+                 var best = 0
+                 for c in range(1, count_words[o]):  # native data loop (one output's classes)
+                     if votes[base + c] > votes[base + best]:

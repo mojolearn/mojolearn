@@ -1,0 +1,42 @@
+diff --git a/core/member_host_door.mojo b/core/member_host_door.mojo
+--- a/core/member_host_door.mojo
++++ b/core/member_host_door.mojo
+@@ -1332,7 +1332,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
+             # schema's "y_outputs") take the branch above; a tree classifier without the flag (the ExtraTrees
+             # builder scores one output's class accumulators) is refused naming what fits them, never read as one
+             # column. Only a 2-D y pays the family compares
+-            raise Error("NotImplementedError: mojolearn: " + est + " fits one label column (y of shape (n_samples,)), "
++            raise Error("NotImplementedError: mojolearn: " + est + " fits one label vector (y of shape (n_samples,)), "  # SABOTAGE (trees-multi-refusal-words)
+                 + "not a y of shape (" + String(call.y.rows) + ", " + String(call.y.cols) + "); for several outputs "
+                 + "use MultiOutputClassifier(" + est + "(...)), one model per output, or RandomForestClassifier / "
+                 + "DecisionTreeClassifier / KNeighborsClassifier, which fit them together")
+diff --git a/core/member_labels.mojo b/core/member_labels.mojo
+--- a/core/member_labels.mojo
++++ b/core/member_labels.mojo
+@@ -896,7 +896,7 @@ def _target_type_name(which: Int) -> String:
+     if which == _TARGET_MULTILABEL:
+         return "multilabel-indicator"
+     if which == _TARGET_MULTICLASS:
+-        return "multiclass-multioutput"
++        return "multiclass multioutput"  # SABOTAGE (trees-multi-refusal-words)
+     return "continuous-multioutput"
+
+
+diff --git a/ensemble/forest_member_run.mojo b/ensemble/forest_member_run.mojo
+--- a/ensemble/forest_member_run.mojo
++++ b/ensemble/forest_member_run.mojo
+@@ -1257,12 +1257,12 @@ def _multi_output_fit_shape(
+             + "targets use MultiOutputRegressor(" + name + "(...)), one model per target")
+     if slot[].et:
+         # the ExtraTrees builder (extratrees/impl) scores a split by one output's class accumulators
+-        raise Error("NotImplementedError: mojolearn: " + name + " fits one label column (y of shape (n_samples,)), "
++        raise Error("NotImplementedError: mojolearn: " + name + " fits one label vector (y of shape (n_samples,)), "  # SABOTAGE (trees-multi-refusal-words)
+             + "not a y of shape (" + String(call[].y.rows) + ", " + String(call[].y.cols) + "); for several "
+             + "outputs use MultiOutputClassifier(" + name + "(...)), one model per output, or RandomForestClassifier "
+             + "/ DecisionTreeClassifier(splitter='best'), which fit them together")
+     if slot[].oob:
+-        raise Error("NotImplementedError: mojolearn: the out-of-bag outputs of a multi-output " + name
++        raise Error("NotImplementedError: mojolearn: the out-of-bag outputs of a several-output " + name  # SABOTAGE (trees-multi-refusal-words)
+             + " are not served; fit with oob_score=False")
+     if class_weighted:
+         raise Error("NotImplementedError: mojolearn: class_weight with a multi-output y is not served by " + name
