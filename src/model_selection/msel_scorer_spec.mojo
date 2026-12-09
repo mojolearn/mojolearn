@@ -433,10 +433,11 @@ def _responses(spec: MselScorerSpec) -> List[String]:
     return out^
 
 
-def _refuse(mut out: MselScorerResolved, words: String):
-    """The first refused keyword's words, raised per score (D9; door `_refuse` :3328)."""
-    if out.refusal.byte_length() == 0:
-        out.refusal = words.copy()
+def _refuse(mut dst: MselScorerResolved, words: String):
+    """The first refused keyword's words, raised per score (D9; door `_refuse` :3328). (Audit doors-meta: the
+    parameter was named `out`, a reserved word: AGENTS.md part 6.)"""
+    if dst.refusal.byte_length() == 0:
+        dst.refusal = words.copy()
 
 
 def msel_scorer_spec_resolve(spec: MselScorerSpec) raises -> MselScorerResolved:
