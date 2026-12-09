@@ -26,7 +26,7 @@ from core.parallel_drive import (
     par_rebase_offsets, par_gather_cols, par_place_cols, par_shards, par_devices, par_csr_starts, par_twin_take,
     par_twin_put, par_twin_give, par_cut, par_halves,
 )
-from core.parallel_plan_run import PLAN_DEVICES_REFUSAL
+from parallel.parallel_plan_run import PLAN_DEVICES_REFUSAL
 
 
 def _same_ints(got: List[Int], want: List[Int], what: String) raises:

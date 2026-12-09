@@ -167,7 +167,7 @@ from neighbors.neighbors_knn_run import knn_search_run, knn_rbc_search_run
 from neighbors.neighbors_knn_run import (
     KNN_DIST_L2_SQRT_EXPANDED, KNN_DIST_L2_SQRT_UNEXPANDED, KNN_DIST_L1, KNN_DIST_LINF, KNN_DIST_LP,
 )
-from core.parallel_neighbor_worker_run import (
+from parallel.parallel_neighbor_worker_run import (
     neighbor_features_admit, neighbor_k_admit, neighbor_filled_admit, neighbor_radius_admit, neighbor_sort_admit,
 )
 from neighbors.neighbors_knn_run import knn_rbc_metric_resolve

@@ -6,7 +6,7 @@ from std.ffi import external_call
 from std.memory import unsafe_memcpy
 from std.os import getenv
 from core.shared_slot import SharedSlot
-from core.parallel_worker_request import WorkerRequest, worker_request_decode, WORKER_NO_HANDLE
+from parallel.parallel_worker_request import WorkerRequest, worker_request_decode, WORKER_NO_HANDLE
 
 
 #: `ShardCounters.transport_fault` values: the transport negative control

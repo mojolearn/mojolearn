@@ -13,12 +13,12 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.hotpath_impl_rows import ordered_fold_f32
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.parallel_entry_table import (
+from parallel.parallel_entry_table import (
     PARALLEL_TABLE_BASE, PB_ORDERED_FOLD_F32, PB_REBASE_OFFSETS, ParallelEntryKey, parallel_check_spans,
     parallel_table_publish,
 )
 from core.shared_slot import SharedSlot
-from core.array_helpers_run import shard_topk_merge_f32_host_run
+from parallel.array_helpers_run import shard_topk_merge_f32_host_run
 from core.msel_host_run import msel_rebase_offsets_i32_host_run
 
 

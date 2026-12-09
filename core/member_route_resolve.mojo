@@ -156,7 +156,7 @@ from core.member_route_rows_explain import explain_route_serves, explain_route_k
 # the second wave (lane integ2; misc-a2 W-ROUTE-2): Conformal (55)
 from core.member_route_rows_conformal import conformal_route_serves, conformal_route, conformal_route_refusal
 # lane P1b: Parallel (76)
-from core.member_route_rows_parallel import parallel_route_serves, parallel_route, parallel_route_refusal
+from parallel.member_route_rows_parallel import parallel_route_serves, parallel_route, parallel_route_refusal
 # lane P1c: CrossVendor (77)
 from core.member_route_rows_p1c import p1c_route_serves, p1c_route, p1c_route_refusal
 # wave 2 (lane wire-core2): NnSequential (63) and NnLayer (64) by kind (nn-cnn 0-11, nn-graph 12, 13, 15, 16, nn2a

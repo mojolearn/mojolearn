@@ -14,11 +14,11 @@ from checks.vendor import COMPILED_VENDOR
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.neural_context import process_ctx
-from core.parallel_entry_table import (
+from parallel.parallel_entry_table import (
     PARALLEL_TABLE_BASE, PB_ORDERED_FOLD_F32, PB_REBASE_OFFSETS, ParallelEntryKey, parallel_check_spans,
     parallel_entry_vendor, parallel_table_publish,
 )
-from core.shard_merge_device import device_shard_topk_merge_f32
+from parallel.shard_merge_device import device_shard_topk_merge_f32
 from core.shared_slot import SharedSlot
 from core.hotpath_device_run import ordered_fold_f32_device_run
 from core.msel_device_run import msel_rebase_offsets_i32_device_run

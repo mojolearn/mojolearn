@@ -8,7 +8,7 @@ native check compiles this file alone.
 
 CARE: once per call; k device words, one plan word triple per row block (model-sized: the blocks are rows_per_shard
 rows each)."""
-from core.parallel_plan_run import PLAN_DEVICES_REFUSAL, plan_indices_admit
+from parallel.parallel_plan_run import PLAN_DEVICES_REFUSAL, plan_indices_admit
 
 
 def pc_devices_admit(words: List[Float64]) raises -> List[Int]:

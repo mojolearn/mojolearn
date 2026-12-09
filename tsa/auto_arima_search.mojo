@@ -75,7 +75,7 @@ from core.tsa_hw_run import tsa_select_d_run
 from core.hotpath_impl import ic_running_min_f32_host, ic_running_min_f64_host
 from core.ic_min_device import device_ic_running_min
 from core.neural_context import process_ctx
-from core.parallel_base_entry_device import CORE_DEVCTX_SLOT
+from parallel.parallel_base_entry_device import CORE_DEVCTX_SLOT
 from arima.autoarima_search_run import _penalty
 from arima.tsa_arima_run import _penalties
 from tsa.forecast_member import forecast_member_v2

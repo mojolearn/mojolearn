@@ -18,11 +18,11 @@ from core.archive_entry_table import ARCHIVE_TABLE_IVF, archive_check_spans, arc
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.neural_context import process_ctx
-from core.parallel_entry_table import (
+from parallel.parallel_entry_table import (
     PARALLEL_TABLE_IVF, PI_SHARD_PLAN, PI_MERGE_SHARDS, ParallelEntryKey, parallel_check_spans,
     parallel_entry_vendor, parallel_table_publish,
 )
-from core.shard_merge_device import device_ivf_merge_shards, device_ivf_shard_plan, device_root_f32
+from parallel.shard_merge_device import device_ivf_merge_shards, device_ivf_shard_plan, device_root_f32
 from core.shared_slot import SharedSlot
 from ivf.impl.neighbors.ivf_common import postprocess_distances_is_identity
 from ivf.resident import ivf_resident_export_list_data

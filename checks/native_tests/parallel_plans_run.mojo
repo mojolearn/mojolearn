@@ -16,26 +16,26 @@ test_distributed_ivf.py, test_parallel_byte_borrowed_inputs.py).
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from core.hotpath_impl import HP_I32, HP_U32
-from core.parallel_shard_native_run import (
+from parallel.parallel_shard_native_run import (
     shard_member_host, shard_store_once, scaler_result_method, gpc_ovr_columns, gpc_predict_plan,
     forest_rebased_length, reference_ids_code, reference_block_k, reference_block_bytes, query_ranges_nonempty,
     ivf_parts_count, ivf_part_start, ivf_map_address, ivf_cosine_finalize,
 )
-from core.parallel_shard_common_run import shard_wave_end, shard_worker_of
+from parallel.parallel_shard_common_run import shard_wave_end, shard_worker_of
 from core.parallel_byte_native_run import (
     PARALLEL_REPLICA, PARALLEL_MODEL_POOL, PARALLEL_OFFLOAD,
     byte_shape_admit, byte_tensor_count, byte_tensor_name, byte_tensor_shape, byte_registry_add,
     byte_profile_base, byte_optimizer_scalar_admit, byte_devices_admit, byte_pool_optimizer, byte_model_pool_admit,
 )
-from core.parallel_causal_native_run import causal_norm_rows, causal_primitive_device_at, causal_block_uses_options
-from core.parallel_forecast_native_run import (
+from parallel.parallel_causal_native_run import causal_norm_rows, causal_primitive_device_at, causal_block_uses_options
+from parallel.parallel_forecast_native_run import (
     forecast_shard_width, forecast_worker_slot, forecast_hw_one_series, forecast_member_host,
 )
-from core.parallel_neighbor_worker_run import (
+from parallel.parallel_neighbor_worker_run import (
     NEIGHBOR_VOTE_REGRESS, NEIGHBOR_VOTE_CLASSIFY, neighbor_knn_rbc, neighbor_ids_dtype, neighbor_vote_route,
 )
-from core.parallel_mlp_native_run import mlp_fold_on_host, mlp_shards_admit, mlp_fold_admit, mlp_tensor_count_admit
-from core.parallel_public_result_run import parallel_result_widen_ndarray, parallel_result_widen_array
+from parallel.parallel_mlp_native_run import mlp_fold_on_host, mlp_shards_admit, mlp_fold_admit, mlp_tensor_count_admit
+from parallel.parallel_public_result_run import parallel_result_widen_ndarray, parallel_result_widen_array
 
 comptime PARALLEL_PLANS_RUN_FIXTURES = 8
 

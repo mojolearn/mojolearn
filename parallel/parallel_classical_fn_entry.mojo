@@ -83,7 +83,7 @@ from core.parallel_drive import (
     par_dispatch, par_unit_enter, par_unit_exit, par_errors_raise, par_shards, par_place_cols, par_rows_call, par_halves,
     par_twin_free,
 )
-from core.parallel_fn_entry import _Blocks, _export_all
+from parallel.parallel_fn_entry import _Blocks, _export_all
 from sequence.forecast_x_member import FX_BLOCK_HW_COMPS, FX_BLOCK_HW_STATS, FX_BLOCK_HW_FLAGS, FX_FIT_SERIES_GIVEN
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT
 from core.member_schema_cache import schema_estimator_ref
@@ -94,8 +94,8 @@ from core.device_plan import (
     device_plan_enter, device_plan_exit, device_plan_ranks_take, device_plan_log_take, DEVICE_PLAN_WORKER,
     DEVICE_PLAN_CHOLESKY,
 )
-from core.parallel_plan_run import PLAN_VENDOR_REFUSAL, plan_mode_admitted
-from core.parallel_classical_plan import pc_devices_admit
+from parallel.parallel_plan_run import PLAN_VENDOR_REFUSAL, plan_mode_admitted
+from parallel.parallel_classical_plan import pc_devices_admit
 from core.mode_answer import MODE_FAMILY_LINALG, MODE_FAMILY_KERNEL, MODE_FAMILY_TSA
 from core.member_route_rule import (
     MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_IDENTICAL_ELSEWHERE_TEXT,

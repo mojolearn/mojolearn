@@ -104,11 +104,11 @@ from gaussian_process.gp_member import GP_FIT_CLASS_RANGE, GP_CLASS_RANGE_SPAN
 from sequence.forecast_x_member import FX_BLOCK_HW_COMPS, FX_BLOCK_HW_STATS, FX_BLOCK_HW_FLAGS
 from core.device_plan import device_plan_enter, device_plan_exit, DEVICE_PLAN_WORKER
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from core.parallel_shard_common_run import shard_bounds, shard_read_shift
-from core.parallel_shard_native_run import (
+from parallel.parallel_shard_common_run import shard_bounds, shard_read_shift
+from parallel.parallel_shard_native_run import (
     shard_positive_admit, shard_features_admit, scaler_weight_admit, forest_count_admit, SHARD_INT32_LIMIT,
 )
-from core.parallel_forecast_native_run import (
+from parallel.parallel_forecast_native_run import (
     forecast_exog_admit, forecast_span_admit, forecast_positive_admit, forecast_out_of_sample_admit,
     forecast_index_admit,
 )

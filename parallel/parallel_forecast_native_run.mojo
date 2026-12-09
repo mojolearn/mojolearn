@@ -8,8 +8,8 @@ these arguments, runs the shards on the process pool and packs the result;
 no Python object reaches this file. The copies are one transfer per shard
 block; the shards themselves run one per device in the workers."""
 from core.mode_answer import MODE_FAMILY_TSA
-from core.parallel_plan_run import plan_mode_admitted
-from core.parallel_shard_common_run import shard_block_copy
+from parallel.parallel_plan_run import plan_mode_admitted
+from parallel.parallel_shard_common_run import shard_block_copy
 
 comptime FORECAST_F32 = 4
 comptime FORECAST_I32 = 4
