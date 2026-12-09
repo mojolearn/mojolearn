@@ -104,6 +104,7 @@ from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import schema_method_find
 from core.member_schema_types import (
     SchemaValue, SchemaNested, SCHEMA_INPUT_X, SCHEMA_INPUT_Y, SCHEMA_INPUT_Y_CODES, SCHEMA_INPUT_NO_X, SCHEMA_INPUT_X3,
+    SCHEMA_INPUT_Y_LABELS,
     SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST,
 )
 from core.member_host_door import member_host_named_refusal, member_host_grid, member_host_call_result
@@ -649,6 +650,14 @@ def _call_digest(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut fx: Ve
         call.x = _view(Int(fx.x.unsafe_ptr()), fx.rows, fx.cols, MEMBER_F32)
     if lane.call_input == VERIFY_INPUT_XY:
         call.y = _view(Int(fx.y.unsafe_ptr()), fx.rows, 1, MEMBER_F32)
+        # WIRING fix-classical W2 (applied by audit verify-parts, 2026-12-09; 19 score lanes): a classifier fitted on
+        # the fixture's int32 codes (`_fixture_fit`: its fit reads SCHEMA_INPUT_Y_CODES) scores the same codes with
+        # their class count, as the C smoke's call does, never the float y. Two bit tests per lane call
+        if ((e.methods[m].inputs & (SCHEMA_INPUT_Y_CODES | SCHEMA_INPUT_Y_LABELS)) != 0 and len(fx.codes) > 0
+                and lane.fit_method.byte_length() > 0
+                and (_fit_inputs(index, lane.fit_method) & SCHEMA_INPUT_Y_CODES) != 0):
+            call.y = _view(Int(fx.codes.unsafe_ptr()), fx.rows, 1, MEMBER_I32)
+            call.classes = fx.classes
     if len(fx.bytes) > 0 and lane.call_input != VERIFY_INPUT_NONE:
         # THE TEXT FIXTURE (lane LM1 G8; contract A6): the documents' bytes and their lengths, as given
         call.x = _view(Int(fx.bytes.unsafe_ptr()), 1, len(fx.bytes), MEMBER_U8)
@@ -679,6 +688,7 @@ def _call_digest(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut fx: Ve
                                         kept)
         _ = len(fx.x)
         _ = len(fx.y)
+        _ = len(fx.codes)  # W2: a score call reads the codes
         _ = len(fx.bytes)
         _ = len(fx.lengths)
         if len(made) == 0:
@@ -695,6 +705,7 @@ def _call_digest(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut fx: Ve
     member_host_call_result(entry[].plan, entry[].record, op, call, call_keys, call_values, kept)
     _ = len(fx.x)  # the call's views read the fixture's lists: alive past the call (AGENTS.md part 6)
     _ = len(fx.y)
+    _ = len(fx.codes)  # W2: a score call reads the codes
     _ = len(fx.bytes)
     _ = len(fx.lengths)
     if lane.digest_make >= 0:
