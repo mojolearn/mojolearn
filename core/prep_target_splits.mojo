@@ -29,7 +29,9 @@ from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR
 from core.msel_split_spec_run import (
     MselSplitSpec, MselSides, MselGroupCodes, MSEL_SPEC_NONE, msel_spec_sides, msel_spec_sides_targets,
 )
-from core.split_member import split_spec_of_handle
+# lane split-seams-b: the splitter's spec through core/seam_split.mojo (the SPLIT family's member, its unit in a split
+# build); once per construction / set_params
+from core.seam_split import seam_split_spec_of_handle
 
 #: The parameter whose splitter or folds this module reads (TargetEncoder's `cv`).
 comptime _CV_KEY = "cv"
@@ -65,7 +67,7 @@ def prep_target_cv_capture(mut record: MemberSchemaRecord):
     if handle == 0:
         return
     try:
-        var spec = split_spec_of_handle(handle)
+        var spec = seam_split_spec_of_handle(handle)
         if spec.kind != MSEL_SPEC_NONE:
             record.cv_spec.append(spec^)
     except:

@@ -127,6 +127,8 @@ from core.msel_split_spec_run import (
 from x_prep.stats_tests_run import StResample
 # lane parity-large-c (G18): the precomputed folds (`_IterableCV`, kind MSEL_SPEC_LISTED) and their one reader
 from core.msel_split_spec_run import MSEL_SPEC_LISTED, msel_listed_sides_of_words
+from core.seam_words import seam_word  # lane split-seams-b: `split_member_answer`
+from core.seam_ids_b import SEAM_SPLIT_SPEC
 
 # ---- the kinds beside the splitters' MSEL_SPEC_* codes (core/schema/split.json "kind" and NEW word 0)
 comptime SPLIT_KIND_GRID = 20
@@ -433,6 +435,16 @@ def _repeated_folds(words: List[Float64]) raises -> Int:
         raise Error("k-fold cross-validation requires at least one train/test split by setting n_splits=2 or more, "
                     + "got n_splits=" + String(k) + ".")
     return k
+
+
+def split_member_answer(seam: Int, aa: Int, na: Int, pp: Int, np: Int) raises -> Bool:
+    """The meta unit's answer to SEAM_SPLIT_SPEC (core/seam_split.mojo's split form, lane split-seams-b;
+    core/seam_ids_b.mojo's layout): True when `seam` is it. Once per construction that reads a splitter cv."""
+    if seam == SEAM_SPLIT_SPEC:
+        MutPointer[MselSplitSpec, MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 0))[] = (
+            split_spec_of_handle(seam_word(pp, np, 1)))
+        return True
+    return False
 
 
 def split_spec_of_handle(handle: Int) raises -> MselSplitSpec:

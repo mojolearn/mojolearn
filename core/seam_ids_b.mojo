@@ -40,3 +40,6 @@ comptime SEAM_KSVM_FP_SHAPE = 71
 #: a fingerprint KernelSvm fit's admission (`seam_ksvm_fp_admit_fit`): addresses [plan, settings, x, est, the caller's
 #: Int (the FIT flags)], ints [seam]. Once per such fit.
 comptime SEAM_KSVM_FP_FIT = 72
+#: a splitter state's spec (core/seam_split.mojo `seam_split_spec_of_handle`, the meta unit: SPLIT's): addresses [the
+#: caller's MselSplitSpec], ints [seam, handle]. Once per construction / set_params of a state whose cv is a splitter.
+comptime SEAM_SPLIT_SPEC = 73
