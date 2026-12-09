@@ -2301,7 +2301,9 @@ def module_function_lines(e, m):
     header = lines[0]
     sig = header[header.index("(") + 1:header.rindex(")")]
     args = [a.strip() for a in sig.split(",")]
-    first = "estimator"
+    # audit extras-into-core (2026-12-09): "python_function_self" names the first argument as the old package did
+    # (adapters.medimage.predict_labels(model, X, ...)); else "estimator"
+    first = m.get("python_function_self") or "estimator"
     names = [a.split("=")[0] for a in args[1:] if a != "*"]
     if first in names:
         raise Refused("its python_function %s has an argument named %s" % (m["python_function"], first))
@@ -2413,6 +2415,7 @@ def estimators_py(plans):
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []
     functions_of = {}  # estimator -> its methods' module-level forms ("python_function")
+    placed_in = {}  # module -> the module-level forms placed there by "python_function_module"
     taken = {e["name"] for e in estimators} | RUNTIME_NAMES
     for e in estimators:
         if e.get("public_alias_of"):
@@ -2472,6 +2475,11 @@ def estimators_py(plans):
                                                                           m["python_function"], why))
                 continue
             out += ["", ""] + lines + [""]
+            if m.get("python_function_module"):
+                # audit extras-into-core (2026-12-09): placed in the module the manifest names (Sequential's
+                # predict_labels in adapters.medimage, as the old package's), not beside the estimator
+                placed_in.setdefault(m["python_function_module"], []).append(m["python_function"])
+                continue
             functions_of.setdefault(e["name"], []).append(m["python_function"])
     defs = [e["py_def"] for e in estimators if e.get("py_def")]
     # a module-level method form of an estimator the manifest places in no submodule: top-level
@@ -2489,10 +2497,10 @@ def estimators_py(plans):
     layout = public_layout(plans)
     out += ["#: {public submodule: the estimators it holds} (the import paths of origin/main's package:",
             "#: mojolearn.linear_model.Ridge)", "MODULES = {"]
-    for module in sorted(layout):
-        held = sorted(n for n in layout[module] if n in names)
+    for module in sorted(set(layout) | set(placed_in)):
+        held = sorted(n for n in layout.get(module, ()) if n in names)
         held = sorted(set(held + [def_of[n] for n in held if n in def_of]
-                          + [f for n in held for f in functions_of.get(n, ())]))
+                          + [f for n in held for f in functions_of.get(n, ())] + placed_in.get(module, [])))
         if held:
             out.append("    %r: (%s%s)," % (module, ", ".join(repr(n) for n in held), "," if len(held) == 1 else ""))
     out.append("}")

@@ -722,6 +722,9 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # approximate_predict); a method the Python class does not have yet (GARCH.simulate: served in C, the
                # Python pass adds it): the signature check reads the def / skips the method
                "python_function", "python_pending",
+               # audit extras-into-core (2026-12-09): the public module python_function is placed in (else the
+               # estimator's modules) and the name of its first argument (else "estimator")
+               "python_function_module", "python_function_self",
                # lane wire-gen (docs/plans/WIRE_WAVE1_CONTRACT.md G1 / G2; the grammar C54 / C59 of
                # docs/plans/SCHEMA_READER_SPEC.md): a method run by a typed core admission (SchemaMethod.admit), its
                # array block, the caller's names for it, the refusal of an unknown name; C60 a sparse X rule (lane
@@ -2670,6 +2673,10 @@ def check_method(e, m, where):
     if "python_function" in m and (not isinstance(m["python_function"], str)
                                    or not re.match(r"^[a-z_][a-z0-9_]*$", m["python_function"])):
         problem(w, "python_function is the module-level def (taking the estimator first) Python spells this method as")
+    for key in ("python_function_module", "python_function_self"):
+        if key in m and ("python_function" not in m or not isinstance(m[key], str)
+                         or not re.match(r"^[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)*$", m[key])):
+            problem(w, "%s names a module path / argument name, beside a python_function" % key)
     if "python_pending" in m and m["python_pending"] is not True:
         problem(w, "python_pending takes true (the Python class has no such method yet)")
     if "input_names" in m:
@@ -5923,7 +5930,8 @@ def manifest_method(m):
             positional.insert(positional.index(x_in) + 1, y_in)
     out = {"name": m["name"], "op": m["op"], "fit_output": m.get("fit_output"), "inputs": inputs, "output": output,
            "positional": positional}
-    for key in ("python_name", "nested_result", "python_function", "c_only"):  # (c_only: lane wire5-gen, W-LO13)
+    for key in ("python_name", "nested_result", "python_function", "python_function_module", "python_function_self",
+                "c_only"):  # (c_only: lane wire5-gen, W-LO13; the python_function_* pair: audit extras-into-core)
         if key in m:
             out[key] = m[key]
     if "python_unused" in m:
