@@ -2055,7 +2055,7 @@
     "public-scorer-factories"
    ],
    "patches": [
-    "bindings/sabotage/coverage_mf_rows8c_member_score.patch"
+    "mixture/sabotage/coverage_mf_rows8c_member_score.patch"
    ],
    "sides": [
     "cpu",
@@ -2324,7 +2324,7 @@
    ],
    "patches": [
     "core/sabotage/coverage_mojolearn_rf_impl.patch",
-    "bindings/sabotage/coverage_precise_rf_aux_oob_score.patch"
+    "ensemble/sabotage/coverage_precise_rf_aux_oob_score.patch"
    ],
    "sides": [
     "gpu"
@@ -6316,7 +6316,7 @@
     "public-scorer-factories"
    ],
    "patches": [
-    "bindings/sabotage/coverage_msel_r9c_scorers.patch"
+    "core/sabotage/coverage_msel_r9c_scorers.patch"
    ],
    "sides": [
     "cpu",
@@ -6385,7 +6385,7 @@
     "trees-shap-permutation"
    ],
    "patches": [
-    "bindings/sabotage/coverage_msel_r9d_scorers.patch",
+    "core/sabotage/coverage_msel_r9d_scorers.patch",
     "xtrees/checks/sabotage/gate_auxiliary_mean_gpu.patch",
     "xtrees/checks/sabotage/gate_onehot_gpu.patch",
     "xtrees/checks/sabotage/coverage_xtrees_device_dart_drop_count.patch",
@@ -6421,7 +6421,7 @@
     "public-scorer-factories"
    ],
    "patches": [
-    "bindings/sabotage/coverage_msel_rows8a_rows.patch"
+    "core/sabotage/coverage_msel_rows8a_rows.patch"
    ],
    "sides": [
     "cpu",
@@ -6453,7 +6453,7 @@
     "public-scorer-factories"
    ],
    "patches": [
-    "bindings/sabotage/coverage_msel_rows8b_multi_output.patch"
+    "core/sabotage/coverage_msel_rows8b_multi_output.patch"
    ],
    "sides": [
     "cpu",
@@ -6485,7 +6485,7 @@
     "public-scorer-factories"
    ],
    "patches": [
-    "bindings/sabotage/coverage_msel_rows8d_joined_rows.patch"
+    "core/sabotage/coverage_msel_rows8d_joined_rows.patch"
    ],
    "sides": [
     "cpu",
@@ -6517,7 +6517,7 @@
     "public-scorer-factories"
    ],
    "patches": [
-    "bindings/sabotage/coverage_msel_score8_rows.patch"
+    "core/sabotage/coverage_msel_score8_rows.patch"
    ],
    "sides": [
     "cpu",
@@ -6549,7 +6549,7 @@
     "public-scorer-factories"
    ],
    "patches": [
-    "bindings/sabotage/coverage_msel_score8b_rows.patch"
+    "core/sabotage/coverage_msel_score8b_rows.patch"
    ],
    "sides": [
     "cpu",
@@ -6581,7 +6581,7 @@
     "trees-stacking-clf"
    ],
    "patches": [
-    "bindings/sabotage/coverage_mf_del8_unit_classes.patch"
+    "core/sabotage/coverage_mf_del8_unit_classes.patch"
    ],
    "sides": [
     "cpu",
