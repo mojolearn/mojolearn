@@ -83,8 +83,9 @@ def test_estimator_forms_and_slots():
             '  Runtime.call m.model 1 "predict" (Option.some X) Option.none Option.none kwargs') in text
     assert 'Runtime.call m.model 2 "score" (Option.some X) (Option.some y) Option.none kwargs' in text
     assert 'def nFeaturesIn_ (m : Toy) : IO Value := Runtime.attr m.model "n_features_in_" 0' in text
-    assert 'def loadState (bytes : ByteArray) : IO Toy := do return ⟨← Estimator.loadState bytes "Toy"⟩' in text
-    assert "def saveModel (m : Toy)" in text
+    # (thin-g3, Layer 2: the common scikit-learn methods one macro line each, Mojolearn/Runtime.lean)
+    assert 'mojolearn_common Toy "Toy"' in text and "def loadState" not in text
+    assert 'mojolearn_model_file Toy "Toy"' in text
 
 
 def test_left_out_with_reasons():
@@ -93,7 +94,7 @@ def test_left_out_with_reasons():
     reasons = {m: why for _, m, why in left}
     assert "taken" in reasons["clone"]
     assert "protocol" in reasons["__neg__"]
-    assert "def saveModel" not in text
+    assert "mojolearn_model_file" not in text
     _, left = offered_text(estimator([method("predict")]))
     assert left and left[0][1] is None
 

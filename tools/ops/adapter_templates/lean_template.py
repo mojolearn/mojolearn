@@ -1063,36 +1063,12 @@ def estimator_text(e, first_slot):
             out.append("def %s (m : %s) : IO Value := %s" % (a["lean_name"], name, read))
         out.append("")
     out += for_in_lines(e, methods)
-    out += [doc("scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can "
-                "carry it)."),
-            "def setParams (m : %s) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=" % name,
-            "  Runtime.setParams m.model (Runtime.given p.toArgs kwargs)", "",
-            doc("scikit-learn's `get_params()[key]`, by Python name."),
-            "def getParam (m : %s) (key : String) : IO Value := m.model.getParam key" % name, "",
-            doc("scikit-learn's `get_params(deep)`."),
-            "def getParams (m : %s) (deep : Bool := true) : IO (Array (String × Value)) := m.model.getParams deep"
-            % name, "",
-            doc("scikit-learn's `clone`: a new unfitted `%s` with the same parameters." % name),
-            "def clone (m : %s) : IO %s := do return ⟨← m.model.clone⟩" % (name, name), "",
-            doc("The fitted digest (64 hex digits): the same on every device in identical mode."),
-            "def digest (m : %s) : IO String := m.model.digest" % name, "",
-            doc("The digest of the training records."),
-            "def trainingDigest (m : %s) : IO String := m.model.trainingDigest" % name, "",
-            doc("'identical' or 'fast': the numeric mode the model runs in."),
-            "def numericModeUsed (m : %s) : IO String := m.model.numericModeUsed" % name, "",
-            doc("'cpu', 'metal', 'cuda' or 'hip': the vendor the model runs on."),
-            "def vendorUsed (m : %s) : IO String := m.model.vendorUsed" % name, "",
-            doc("The model's whole state (fitted or not) as bytes, for `loadState`."),
-            "def saveState (m : %s) : IO ByteArray := m.model.saveState" % name, "",
-            doc("A `%s` from `saveState`'s bytes (refused for another class)." % name),
-            "def loadState (bytes : ByteArray) : IO %s := do return ⟨← Estimator.loadState bytes %s⟩" % (
-                name, lean_string(name)), ""]
+    # thin-g3 (adapters-dedup Layer 2, the compact form): the scikit-learn methods every class declares (setParams ..
+    # loadState; saveModel / loadModel where the model file serves the class) are ONE macro line each
+    # (Mojolearn/Runtime.lean `mojolearn_common` / `mojolearn_model_file`): the same names, signatures and docs
+    out += ["mojolearn_common %s %s" % (name, lean_string(name)), ""]
     if e["model_file_stated"] is not False:
-        out += [doc("The model file bytes (the format Python's `save` writes)."),
-                "def saveModel (m : %s) : IO ByteArray := m.model.saveModel" % name, "",
-                doc("A fitted `%s` from model file bytes (refused for another class)." % name),
-                "def loadModel (bytes : ByteArray) : IO %s := do return ⟨← Estimator.loadModel bytes %s⟩" % (
-                    name, lean_string(name)), ""]
+        out += ["mojolearn_model_file %s %s" % (name, lean_string(name)), ""]
     out += ["end %s" % name, ""]
     return out, slot
 

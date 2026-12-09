@@ -838,4 +838,48 @@ def column : IO (Array String) := Runtime.column
 /-- The Mojolearn version the loaded library was built with. -/
 def version : IO String := Runtime.version
 
+/-! THE GENERATED CLASSES' COMMON DECLARATIONS (thin-g3, adapters-dedup Layer 2, the compact form): every generated class
+`E` (lean/Mojolearn/Generated) declares inside `namespace E` the same scikit-learn methods over its `model`; one macro
+line each writes them, with the names, signatures and docs the template wrote one by one. The names are the caller's
+(`mkIdent`, no macro scope): `E.setParams`, `E.loadState`, ... as before; `Params` is the class's own structure. -/
+
+open Lean in
+/-- `mojolearn_common E "Name"` (inside `namespace E`): `setParams`, `getParam`, `getParams`, `clone`, `digest`,
+`trainingDigest`, `numericModeUsed`, `vendorUsed`, `saveState` and `loadState` of the generated class `E` whose Python
+name is "Name". -/
+macro "mojolearn_common " E:ident name:str : command => do
+  let params := mkIdent `Params
+  `(
+  /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
+  def $(mkIdent `setParams) (m : $E) (p : $params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
+    Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
+  /-- scikit-learn's `get_params()[key]`, by Python name. -/
+  def $(mkIdent `getParam) (m : $E) (key : String) : IO Value := m.model.getParam key
+  /-- scikit-learn's `get_params(deep)`. -/
+  def $(mkIdent `getParams) (m : $E) (deep : Bool := true) : IO (Array (String × Value)) := m.model.getParams deep
+  /-- scikit-learn's `clone`: a new unfitted model of this class with the same parameters. -/
+  def $(mkIdent `clone) (m : $E) : IO $E := do return ⟨← m.model.clone⟩
+  /-- The fitted digest (64 hex digits): the same on every device in identical mode. -/
+  def $(mkIdent `digest) (m : $E) : IO String := m.model.digest
+  /-- The digest of the training records. -/
+  def $(mkIdent `trainingDigest) (m : $E) : IO String := m.model.trainingDigest
+  /-- 'identical' or 'fast': the numeric mode the model runs in. -/
+  def $(mkIdent `numericModeUsed) (m : $E) : IO String := m.model.numericModeUsed
+  /-- 'cpu', 'metal', 'cuda' or 'hip': the vendor the model runs on. -/
+  def $(mkIdent `vendorUsed) (m : $E) : IO String := m.model.vendorUsed
+  /-- The model's whole state (fitted or not) as bytes, for `loadState`. -/
+  def $(mkIdent `saveState) (m : $E) : IO ByteArray := m.model.saveState
+  /-- A model of this class from `saveState`'s bytes (refused for another class). -/
+  def $(mkIdent `loadState) (bytes : ByteArray) : IO $E := do return ⟨← Estimator.loadState bytes $name⟩)
+
+open Lean in
+/-- `mojolearn_model_file E "Name"` (inside `namespace E`, a class the model file serves): `saveModel` and
+`loadModel`. -/
+macro "mojolearn_model_file " E:ident name:str : command =>
+  `(
+  /-- The model file bytes (the format Python's `save` writes). -/
+  def $(mkIdent `saveModel) (m : $E) : IO ByteArray := m.model.saveModel
+  /-- A fitted model of this class from model file bytes (refused for another class). -/
+  def $(mkIdent `loadModel) (bytes : ByteArray) : IO $E := do return ⟨← Estimator.loadModel bytes $name⟩)
+
 end Mojolearn
