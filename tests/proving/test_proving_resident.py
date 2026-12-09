@@ -1,9 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0
-"""resident() scope (lane ma-core round 6, arena): inside `with resident():` a cross-validation over a member
-uploads X once for every fold, gives the scores it gives outside the scope, and leaves no pin on X.
+"""The resident route of model selection (lane ma-core round 6, arena; converted by lane old-python-core r3 RES,
+2026-12-08): a cross-validation over a member keeps X on the device for every fold and candidate, gives the scores the
+same member gives fitted fold by fold, and leaves no reference on X.
 
-The resident store is device state, so every test here is `gpu`. The scope's counters are read with
-`resident.stats()` ({prefix: (uploads, hits)} of the active scope).
+The old package's private `mojolearn._arena_io.resident()` scope (opened by its model selection on the caller's behalf,
+and by a caller around several calls) is gone with that package. The core now opens that scope itself around every
+search and cv tool fit whose caller gives none (core/ensemble_member.mojo `_fit_search`, THE CALL'S OWN RESIDENT
+SCOPE), so one call uploads X once. The scope lives inside the call, so its (uploads, hits) counters are not a public
+observable: these tests check what a caller sees (the same scores as the per-fold fits, which take no scope; no pin
+left on X; the fold count changes no score) and the error_score rules on the same route.
+
+The resident store is device state, so every test here is `gpu`.
 """
 import sys
 
@@ -17,60 +24,40 @@ pytestmark = pytest.mark.gpu
 X, Y, C = data(rows=240)
 
 
-def _resident():
-    # GAP (lane old-python-tools, 2026-12-08; checked by lane old-python-core r3 PF): the resident() scope was the old
-    # package's private `mojolearn._arena_io.resident`. The core has no equivalent observable: no C entry that opens
-    # and closes a device input cache shared by the calls inside it (capi/mojolearn_core.h names none; its device lock
-    # covers "resident caches" of one call only), no schema function for it (core/schema/functions), and no per-scope
-    # (uploads, hits) counters to read back. These tests skip until the core serves the scope and its counters.
-    pytest.skip("GAP: the core serves no resident() scope (no C entry opening a device input cache across calls, no "
-                "per-scope upload/hit counters); was the old package's private _arena_io.resident")
+def _fold_by_fold(name, X_, y, n_splits):
+    """The scores of `name` fitted and scored one fold at a time (separate public calls: no search, no scope), over
+    the folds StratifiedKFold(n_splits) gives."""
+    splitter = cls("StratifiedKFold")(n_splits=n_splits)
+    scores = []
+    for train, test in splitter.split(X_, y):
+        model = cls(name)().fit(X_[train], y[train])
+        scores.append(float(model.score(X_[test], y[test])))
+    return np.asarray(scores, dtype=np.float64)
 
 
-def _scores_in_scope(estimator, X_, y, cv, **more):
-    resident = _resident()
-    with resident():
-        scores = np.asarray(cls("cross_val_score")(estimator, X_, y, cv=cv, **more))
-        stats = resident.stats()
-    return scores, stats
+def test_gaussian_nb_cross_val_score_on_the_resident_route_equals_the_fold_by_fold_fits():
+    for n_splits in (5, 3):
+        expected = _fold_by_fold("GaussianNB", X, C, n_splits)
+        before = sys.getrefcount(X)
+        scores = np.asarray(cls("cross_val_score")(cls("GaussianNB")(), X, C,
+                                                   cv=cls("StratifiedKFold")(n_splits=n_splits)), dtype=np.float64)
+        assert sys.getrefcount(X) == before, "the cross-validation left a reference on X"
+        assert_same(scores, expected, f"cross_val_score cv={n_splits} against the fold-by-fold fits")
 
 
-def test_gaussian_nb_cross_val_score_in_resident_equals_outside_and_uploads_once():
-    outside = np.asarray(cls("cross_val_score")(cls("GaussianNB")(), X, C, cv=5))
-    before = sys.getrefcount(X)
-    inside, stats = _scores_in_scope(cls("GaussianNB")(), X, C, 5)
-    assert_same(inside, outside, "scores in resident()")
-    assert sys.getrefcount(X) == before, "resident() left a pin on X"
-    assert stats, "the scope recorded no cache: the member did not go through resident()"
-    uploads = sum(u for u, _ in stats.values())
-    hits = sum(h for _, h in stats.values())
-    assert 1 <= uploads <= 2, f"X (and at most y) are uploaded once for every fold: {stats}"
-    assert hits >= 4, f"the later folds read the uploaded X: {stats}"
-    # The number of folds does not change the uploads.
-    _, three = _scores_in_scope(cls("GaussianNB")(), X, C, 3)
-    assert sum(u for u, _ in three.values()) == uploads, (three, stats)
-
-
-def _validate_in_scope(estimator, X_, y, cv, **more):
-    resident = _resident()
-    with resident():
-        scores = np.asarray(cls("cross_validate")(estimator, X_, y, cv=cv, **more)["test_score"])
-        stats = resident.stats()
-    return scores, stats
-
-
-def test_failing_unit_in_resident_gives_error_score_and_releases_the_pin():
+def test_failing_unit_on_the_resident_route_gives_error_score_and_releases_the_pin():
     # A number for error_score ("error_score : 'raise' or numeric", cross_validate's and cross_val_score's
     # docstrings): the failing units score it, with scikit-learn's warnings (lane w3f3-b).
     bad = X.copy()
     bad[5, 2] = np.nan
-    outside = np.asarray(cls("cross_validate")(cls("GaussianNB")(), bad, binary(C), cv=3,
-                                               error_score=0.0)["test_score"])
     before = sys.getrefcount(bad)
-    inside, _ = _validate_in_scope(cls("GaussianNB")(), bad, binary(C), 3, error_score=0.0)
-    assert_same(inside, outside, "error_score in resident()")
-    assert np.any(inside == 0.0)
-    assert sys.getrefcount(bad) == before, "a failing unit left a pin on X"
+    first = np.asarray(cls("cross_validate")(cls("GaussianNB")(), bad, binary(C), cv=3,
+                                             error_score=0.0)["test_score"])
+    second = np.asarray(cls("cross_validate")(cls("GaussianNB")(), bad, binary(C), cv=3,
+                                              error_score=0.0)["test_score"])
+    assert sys.getrefcount(bad) == before, "a failing unit left a reference on X"
+    assert_same(second, first, "error_score on two calls")
+    assert np.any(first == 0.0)
 
 
 def test_numeric_error_score_forgives_a_failing_fit_and_a_failing_score_and_raise_raises():
@@ -91,12 +78,9 @@ def test_numeric_error_score_forgives_a_failing_fit_and_a_failing_score_and_rais
             cls("cross_validate")(cls(name)(), bad, y, cv=splits[1:2], error_score="raise")
 
 
-def test_nested_resident_scope_shares_the_outer_uploads():
-    resident = _resident()
-    with resident():
-        first = np.asarray(cls("cross_val_score")(cls("GaussianNB")(), X, C, cv=3))
-        with resident():
-            second = np.asarray(cls("cross_val_score")(cls("GaussianNB")(), X, C, cv=3))
-        stats = resident.stats()
-    assert_same(second, first, "nested scope")
-    assert sum(u for u, _ in stats.values()) <= 2, f"the nested scope uploaded X again: {stats}"
+def test_repeated_cross_validation_calls_give_the_same_scores():
+    # The old nested resident() scope shared the outer uploads across calls; each call now owns its scope (freed
+    # when the call returns), so a second call uploads again and must give the same scores.
+    first = np.asarray(cls("cross_val_score")(cls("GaussianNB")(), X, C, cv=3))
+    second = np.asarray(cls("cross_val_score")(cls("GaussianNB")(), X, C, cv=3))
+    assert_same(second, first, "two calls")
