@@ -4759,6 +4759,13 @@ class _Estimator:
     # a user subclass's own constructor signature (None: the generated class's, _PARAMS)
     _SIGNATURE = None
     _ATTRIBUTE_NAMES = ()
+    # audit deleted-api-audit: scikit-learn's feature_names_in_ on every class (the old package set it after a fit on a
+    # DataFrame of string columns: bindings/mojolearn/_sk_validate.py:547-570 at e8b04101e1^); the core keeps X's column
+    # names on the state and answers this reserved attribute (core/member_schema_run.mojo
+    # SCHEMA_FEATURE_NAMES_ATTRIBUTE), AttributeError when none were given, so hasattr() is False as scikit-learn's. Read
+    # by name at its first read after a fit, as every attribute; a class whose schema declares one replaces it
+    feature_names_in_ = _Attribute("feature_names_in_", 1, -1,
+                                   "Names of the features seen during fit (a DataFrame's string column names).")
     _FIT = None
     _estimator_type = None
     # ABI 11 (the manifest's "construct_input": "data"): the constructor takes the data first and fits (no fit is
