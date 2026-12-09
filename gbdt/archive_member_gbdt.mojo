@@ -18,11 +18,11 @@ float64 [features, approx_dim, n_classes (0: None), bias, best_iteration, stoppe
 boosting], FEATURE_IMPORTANCES float32 1 x features (0 rows: none; the import takes the public float64 vector).
 The file: category_map <i8 (when held), feature_importances <f8 (when held), loss (text), model <u1 (the text's
 UTF-8 bytes), meta <i8 [n_features_in_, approx_dim_, n_classes_ or -1, best_iteration_ or -1, stopped_early_],
-bias <f8 [bias_].
+bias <f8 [bias_], params (the construct values' text), fitted <f8 [learning_rate_, boosting code], and an adapter
+classifier's classes (lane fix-trees-meta; a file without params / fitted is refused at the load).
 
-What the Python package's loaded model does not hold (its load sets loss_curve_ / test_loss_curve_ to None and
-no learning rate, no fit loop): learning_rate_ and fit_loop_ are refused after the load in Python's words
-(`ArchiveLoad.not_held`); the curves are empty blocks, as the loaded model's None.
+What the loaded model does not hold: fit_loop_ is refused after the load in Python's words (`ArchiveLoad.not_held`);
+the curves are empty blocks, as the loaded model's None.
 
 Cost: once per save or load. The save reads the text in place (no copy before the writer's one copy into the file);
 the load copies the text once into the int32 words the member's IMPORT takes (the IMPORT copies them once more and
@@ -148,7 +148,7 @@ def archive_save_gbdt(plan: MemberPlan, record: MemberSchemaRecord, state: Int) 
     # the fitted state Y"): the file held no settings and no learning_rate_ / boosting_type_, so the loaded state
     # answered another member digest (core/member_digest.mojo hashes both and the settings). Now `params` (the record's
     # construct values, the module file's text: core/archive_member_module.mojo `archive_params_text`) and `fitted`
-    # <f8 [learning_rate_, boosting code] (SCALARS words 6 and 8); a file without them loads as before. Once per save
+    # <f8 [learning_rate_, boosting code] (SCALARS words 6 and 8); a file without them is refused at the load. Once per save
     archive_add_named(file, archive_string(String("params"), archive_params_text(record, False)))
     var fitted: List[Float64] = [archive_f64_at(scalars, 6, est), archive_f64_at(scalars, 8, est)]
     archive_add_named(file, archive_f64_words(String("fitted"), fitted))
@@ -201,16 +201,18 @@ def archive_load_gbdt(members: List[NativeArchiveDecoded], index: Int, saved: St
         load.put(String("loss"), archive_value_text(plan.texts[0]))
     # lane fix-trees-meta: the saved construct values (after the loss the file's own member gives) and the fitted
     # learning rate and boosting code, when the file holds them (`archive_save_gbdt`)
+    # (audit fix-trees-meta) a file of the older layout (no params / fitted: every save of this layout writes both) is
+    # refused in words, never loaded with default settings and no learning_rate_ (another model than the one saved;
+    # no users to migrate)
     var at_params = _member_at(members, String("params"))
-    if at_params >= 0:
-        archive_put_params(load, archive_saved_text(members, String("params")))
-    var learning_rate = 0.0
-    var boosting = 0.0
     var at_fitted = _member_at(members, String("fitted"))
-    var held_rate = at_fitted >= 0 and members[at_fitted].layout.count == 2
-    if held_rate:
-        learning_rate = archive_f64(members[at_fitted], 0)
-        boosting = archive_f64(members[at_fitted], 1)
+    if at_params < 0 or at_fitted < 0 or members[at_fitted].layout.count != 2:
+        raise Error("ValueError: mojolearn: the model bytes hold a " + saved + " saved in the older mojolearn-gbdt-1 "
+            + "layout without its settings (no params / fitted member); this version reads only files that hold "
+            + "them: fit and save the model again")
+    archive_put_params(load, archive_saved_text(members, String("params")))
+    var learning_rate = archive_f64(members[at_fitted], 0)
+    var boosting = archive_f64(members[at_fitted], 1)
     var features = plan.ints[ARCHIVE_GBDT_FEATURES]
     var classes = plan.ints[ARCHIVE_GBDT_CLASSES]
     ref model = members[plan.blocks[ARCHIVE_GBDT_MODEL]]
@@ -224,16 +226,13 @@ def archive_load_gbdt(members: List[NativeArchiveDecoded], index: Int, saved: St
     if plan.blocks[ARCHIVE_GBDT_IMPORTANCES] >= 0:
         ref imp = members[plan.blocks[ARCHIVE_GBDT_IMPORTANCES]]
         load.block(archive_block_of(MEMBER_BLOCK_FEATURE_IMPORTANCES, imp, 1, imp.layout.count))
-    # the scalars last (MEMBER_IMPORT_DONE): learning_rate and boosting from the file's `fitted` member, else 0 (not in
-    # the file: learning_rate_ refused below) and 0 (Plain)
+    # the scalars last (MEMBER_IMPORT_DONE): learning_rate and boosting from the file's `fitted` member
     var scalars: List[Float64] = [
         Float64(features), Float64(dim), Float64(classes if classes > 0 else 0), plan.reals[0],
         Float64(plan.ints[ARCHIVE_GBDT_BEST]), Float64(plan.ints[ARCHIVE_GBDT_STOPPED]), learning_rate,
         Float64(model.layout.count), boosting,
     ]
     load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, scalars))
-    if not held_rate:
-        load.not_held(String("learning_rate_"))
     load.not_held(String("fit_loop_"))
     if saved == "GradientBoostingClassifier":
         # lane fix-trees-meta: the classifier adapter's class table (`archive_save_gbdt`), restored as its labels

@@ -32,7 +32,8 @@ THE FILE (one ZIP through the core's one writer `archive_zip_bytes`, members in 
                    n NONE (then its integer word: given or left out)
                    q NUMBERS (comma-separated float64 bits <TAB> comma-separated exact ints <TAB> integer word)
                    a ARRAY (cols <TAB> comma-separated float64 bits <TAB> comma-separated exact ints <TAB> integer word)
-                   d DICT (text keys joined by U+001F <TAB> float64 bits <TAB> exact ints <TAB> integer word)
+                   d DICT (the key count, then U+001F before each text key <TAB> float64 bits <TAB> exact ints <TAB>
+                     integer word; count 0: an empty dict or numeric keys, held in the bits as the value says)
                  any other kind is refused in words at the save (the tree formats, which write the same text as their
                  `params` member, leave it out instead: `archive_params_text`'s `strict`)
   import:  block_000 ... (each exported block's words, its dtype, shape [rows, cols]); blocks (int64: each block's
@@ -196,13 +197,14 @@ def archive_params_text(record: MemberSchemaRecord, strict: Bool) raises -> Stri
             line += ("a\t" + String(v.cols) + "\t" + _bits(v.numbers) + "\t" + _ints(v.exact) + "\t"
                 + String(Int(v.integer)))
         elif v.kind == SCHEMA_VALUE_DICT:
-            # d DICT: the text keys joined by U+001F (empty: numeric keys, held in `numbers` as the value says) <TAB>
-            # the float64 bits <TAB> the exact ints <TAB> the integer word
-            var joined = String("")
+            # d DICT: the key count, then each text key after a U+001F (0: numeric keys, held in `numbers` as the
+            # value says) <TAB> the float64 bits <TAB> the exact ints <TAB> the integer word. The count keeps an empty
+            # dict, an empty-string key and a numeric-key dict apart (audit fix-trees-meta: the joined keys alone
+            # read one '' key back as a numeric-key dict)
+            var joined = String(len(v.keys))
             var plain = True
             for j in range(len(v.keys)):  # small-loop(a dict parameter's keys, once per save)
-                if j > 0:
-                    joined += chr(0x1F)
+                joined += chr(0x1F)
                 joined += v.keys[j]
                 if not _plain(v.keys[j]) or v.keys[j].find(chr(0x1F)) >= 0:
                     plain = False
@@ -303,10 +305,11 @@ def archive_put_params(mut load: ArchiveLoad, text: String) raises:
             if len(f) < 6:
                 raise _bad_params(line)
             var keys = List[String]()
-            if value.byte_length() > 0:
-                var items = value.split(chr(0x1F))
-                for j in range(len(items)):  # small-loop(the dict's keys)
-                    keys.append(String(items[j]))
+            var items = value.split(chr(0x1F))
+            if len(items) < 1 or atol(String(items[0])) != len(items) - 1:
+                raise _bad_params(line)  # the key count disagrees with the keys (a file this writer did not make)
+            for j in range(1, len(items)):  # small-loop(the dict's keys)
+                keys.append(String(items[j]))
             var mapping = SchemaValue(SCHEMA_VALUE_DICT, _f64_list(String(f[3])), 0, keys^)
             mapping.exact = _i64_list(String(f[4]))
             mapping.integer = Int64(atol(String(f[5])))

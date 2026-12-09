@@ -94,18 +94,20 @@ def archive_save_forest(plan: MemberPlan, record: MemberSchemaRecord, state: Int
 # its member digest (core/member_digest.mojo: the fitted attributes and the settings) was another than the fitted
 # state's. The files now also hold the record's construct values (`params`, the module file's text:
 # core/archive_member_module.mojo `archive_params_text`) and the hashed fitted attributes the fit kept: the loaded
-# state answers what the saved one answered. A file without them (an older save) loads as before. Once per save or
-# load; nothing per row.
+# state answers what the saved one answered. A file without `params` (an older save) is refused in words, never read
+# with default settings (audit fix-trees-meta). Once per save or load; nothing per row or per tree.
 
 def _held_view(plan: MemberPlan, state: Int, block: Int) raises -> MemberMatrix:
     """Block `block` of the fitted state as a host view, or an empty view when the member answers AttributeError (the
     fit kept no such output: no importances, no out-of-bag outputs)."""
+    # (audit fix-trees-meta) one return after the try: no `return` inside `try` (a compile risk the lane named)
+    var view = MemberMatrix()
     try:
-        return archive_block(plan, state, block, String(""))
+        view = archive_block(plan, state, block, String(""))
     except error:
-        if String(error).startswith("AttributeError:"):
-            return MemberMatrix()
-        raise error^
+        if not String(error).startswith("AttributeError:"):
+            raise error^
+    return view
 
 
 def _add_fitted_rest(mut file: List[NativeArchiveMember], plan: MemberPlan, record: MemberSchemaRecord,
@@ -132,12 +134,18 @@ def _member_at(members: List[NativeArchiveDecoded], name: String) -> Int:
     return -1
 
 
-def _load_fitted_rest(mut load: ArchiveLoad, members: List[NativeArchiveDecoded], classifier: Bool) raises:
+def _load_fitted_rest(mut load: ArchiveLoad, members: List[NativeArchiveDecoded], classifier: Bool, saved: String,
+                      tag: String) raises:
     """The members `_add_fitted_rest` wrote, put back: the construct values, then the importances and out-of-bag
-    blocks (before the SCALARS block, which completes the import); an attribute the file does not hold is refused
-    after the load in Python's words, as before (`ArchiveLoad.not_held`)."""
-    if _member_at(members, String("params")) >= 0:
-        archive_put_params(load, archive_saved_text(members, String("params")))
+    blocks (before the SCALARS block, which completes the import); an attribute the fit did not keep is refused
+    after the load in Python's words, as before (`ArchiveLoad.not_held`). A file of the older layout (no `params`:
+    every save of this layout writes it) is refused in words (audit fix-trees-meta: it would load with the class's
+    default settings and no fitted attributes, another model than the one saved; there are no users to migrate)."""
+    if _member_at(members, String("params")) < 0:
+        raise Error("ValueError: mojolearn: the model bytes hold a " + saved + " saved in the older " + tag
+            + " layout without its settings (no params member); this version reads only files that hold them: "
+            + "fit and save the model again")
+    archive_put_params(load, archive_saved_text(members, String("params")))
     var imp = _member_at(members, String("feature_importances"))
     if imp >= 0:
         load.block(archive_block_of(MEMBER_BLOCK_FEATURE_IMPORTANCES, members[imp], 1, members[imp].layout.count))
@@ -188,7 +196,7 @@ def archive_load_forest(members: List[NativeArchiveDecoded], tag: String) raises
     ref leaves = members[plan.blocks[ARCHIVE_FOREST_LEAVES]]
     var leaf_rows = leaves.layout.count // outputs if outputs > 0 else 0
     load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 4, leaves, leaf_rows, outputs))
-    _load_fitted_rest(load, members, classifier)  # lane fix-trees-meta: settings, importances, out-of-bag
+    _load_fitted_rest(load, members, classifier, saved, tag)  # lane fix-trees-meta: settings, importances, out-of-bag
     var scalars: List[Float64] = [Float64(features), Float64(trees), Float64(nodes), Float64(outputs),
                                   Float64(outputs) if classifier else 0.0]
     if extra:
