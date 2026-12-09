@@ -41,9 +41,9 @@ lib/columns.json, its file installed). A case runs its two arms as two processes
 host (another target's, for example the PTX sm_80 fast library beside a native sm_89 one), never hidden.
 
 PARALLEL PLAN (AGENTS.md hard rules): the units are the cases; the wheel smoke runs one case per process, one worker
-per core, each admitted by its measured memory (wheel_verify_smoke_plan/fast.tsv); `all` runs them on
-os.cpu_count() workers itself. Inside a fit case the two arms run at once (two processes), so a case's wall time is
-its slower arm's.
+per core, each admitted by its measured memory (wheel_verify_smoke_plan/fast.tsv; a fit case at two arms' memory);
+`all` runs them itself on half the allocation's cores, admitted the same way (cmd_all). Inside a fit case the two
+arms run at once (two processes), so a case's wall time is its slower arm's.
 """
 import json
 import os
@@ -555,25 +555,98 @@ def cmd_run(args):
     return 0 if record.get("verdict") in ("ok", "n/a") else 1
 
 
+#: the measured peak RSS of one arm per case (MB): the wheel smoke's committed plan beside this file
+PLAN_TSV = os.path.join(os.path.dirname(os.path.abspath(__file__)), "wheel_verify_smoke_plan", "fast.tsv")
+#: an arm the plan has not measured (wheel_verify_smoke.py MEM_PER_WORKER_MB), and the margin on a measured peak
+#: (its MEM_MARGIN)
+ARM_MB_DEFAULT = 2048.0
+ARM_MB_MARGIN = 1.25
+
+
+def measured_arm_mb():
+    """{case: peak RSS MB of one arm} from PLAN_TSV (unit, rc, status, seconds, peak_rss_mb); {} when absent."""
+    out = {}
+    try:
+        with open(PLAN_TSV) as fh:
+            rows = [line.rstrip("\n").split("\t") for line in fh if line.strip()]
+    except OSError:
+        return out
+    col = rows[0].index("peak_rss_mb") if rows and "peak_rss_mb" in rows[0] else None
+    for r in rows[1:]:
+        try:
+            out[r[0]] = float(r[col])
+        except (TypeError, ValueError, IndexError):
+            pass
+    return out
+
+
+def allocation():
+    """(cores, available memory MB or None) of this allocation: tools/ops/allocation.py beside this file (the job's
+    MOJOLEARN_ALLOC_CORES, else affinity capped by the cgroup quota; MemAvailable capped by the cgroup limit), loaded
+    by path; without it the affinity and /proc/meminfo."""
+    import importlib.util
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "allocation.py")
+    if os.path.isfile(path):
+        spec = importlib.util.spec_from_file_location("fast_smoke_allocation", path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        avail = mod.mem_available_bytes()
+        return mod.cores()[0], (None if avail is None else avail / 2.0 ** 20)
+    cores = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else (os.cpu_count() or 1)
+    try:
+        with open("/proc/meminfo") as fh:
+            avail = next((int(x.split()[1]) / 1024.0 for x in fh if x.startswith("MemAvailable:")), None)
+    except OSError:
+        avail = None
+    return cores, avail
+
+
 def cmd_all(args):
-    """Every case side by side, os.cpu_count() workers (each case starts its own two arm processes); one line per
-    case and a summary; exit 0 when every case answered ok or n/a."""
+    """Every case side by side; one line per case and a summary; exit 0 when every case answered ok or n/a.
+    PARALLEL PLAN: a fit case runs its two arms at once (two processes, two cores), a refusal case one: workers = the
+    allocation's cores / 2 (--workers overrides), and a case starts only while its arms' measured memory (PLAN_TSV x
+    ARM_MB_MARGIN, ARM_MB_DEFAULT unmeasured; x2 for a fit case) fits in 90 % of the available memory less the
+    running cases' reservations (one case always runs, however large)."""
+    import threading
     from concurrent.futures import ThreadPoolExecutor
     os.makedirs(args.out, exist_ok=True)
-    workers = max(1, args.workers or (os.cpu_count() or 1))
+    cores, avail = allocation()
+    workers = max(1, args.workers or cores // 2)
+    peaks = measured_arm_mb()
+    budget = None if avail is None else 0.9 * avail
+    held = [0.0, 0]          # MB reserved, cases running
+    cond = threading.Condition()
+
+    def need(case):
+        arms = 2 if CASES[case]["kind"] == "fit" else 1
+        peak = peaks.get(case)
+        return arms * (peak * ARM_MB_MARGIN if peak else ARM_MB_DEFAULT)
 
     def one(case):
-        path = os.path.join(args.out, case + ".json")
-        p = subprocess.run([sys.executable, "-I", os.path.abspath(__file__), "run", case, "--json", path],
-                           capture_output=True, text=True)
-        return case, p.returncode, (p.stdout or p.stderr).strip().splitlines()[-1:] or [""]
+        mb = need(case)
+        with cond:
+            cond.wait_for(lambda: budget is None or held[1] == 0 or held[0] + mb <= budget)
+            held[0] += mb
+            held[1] += 1
+        try:
+            path = os.path.join(args.out, case + ".json")
+            p = subprocess.run([sys.executable, "-I", os.path.abspath(__file__), "run", case, "--json", path],
+                               capture_output=True, text=True)
+            return case, p.returncode, (p.stdout or p.stderr).strip().splitlines()[-1:] or [""]
+        finally:
+            with cond:
+                held[0] -= mb
+                held[1] -= 1
+                cond.notify_all()
 
     bad = 0
+    # the largest reservations first, so the small cases fill the room around them
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        for case, rc, last in pool.map(one, sorted(CASES)):
+        for case, rc, last in pool.map(one, sorted(CASES, key=lambda c: (-need(c), c))):
             bad += rc != 0
             print("%s rc=%d %s" % (case, rc, last[0][:400]), flush=True)
-    print("fast smoke: %d cases, %d failed, %d workers (records under %s)" % (len(CASES), bad, workers, args.out))
+    print("fast smoke: %d cases, %d failed, %d workers of %d cores, memory %s MB (records under %s)"
+          % (len(CASES), bad, workers, cores, "unbounded" if budget is None else "%.0f" % budget, args.out))
     return 1 if bad else 0
 
 
@@ -593,7 +666,8 @@ def main(argv=None):
     p.set_defaults(func=cmd_arm)
     p = sub.add_parser("all")
     p.add_argument("--out", required=True)
-    p.add_argument("--workers", type=int, default=0, help="default: os.cpu_count()")
+    p.add_argument("--workers", type=int, default=0,
+                   help="default: the allocation's cores / 2 (each fit case runs two arm processes)")
     p.set_defaults(func=cmd_all)
     args = ap.parse_args(argv)
     return args.func(args)

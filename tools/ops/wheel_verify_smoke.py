@@ -705,14 +705,17 @@ def crash_trace(uname, argv, out, cwd, env):
 
 
 def run_pool(name, units, args, cwd, env, timeout, ok_codes=(0,), serial=(), environment=None, skips=False,
-             check=None, envs=None):
+             check=None, envs=None, mem_scale=None):
     """units: [(unit name, argv)]. Runs the parallel units across the planned workers, then `serial` ones alone.
     envs: {unit: environment} for units that run under their own environment (the adapters step: one per extra and
     side); every other unit runs under ENV.
     environment: {unit: (regex, reason)}; a failing unit whose log matches its regex is status `env`, not failed.
     skips: the units are pytest files run with -rs; a passing file whose every test was skipped is `env`.
     check: check(unit) -> None or a reason; called after a unit that exited ok, a reason turns it `failed` (the
-    fast pool: a case whose record's verdict is not ok or n/a)."""
+    fast pool: a case whose record's verdict is not ok or n/a).
+    mem_scale: {unit: factor} on its host and device reservation, for a unit that runs several processes at once (the
+    fast pool: a fit case runs its identical and fast arms together, and its measured peak, ru_maxrss over its
+    descendants, is one arm's)."""
     environment = dict(environment or {})
     out = Path(args.out) / name
     logs = out / "logs"
@@ -759,7 +762,8 @@ def run_pool(name, units, args, cwd, env, timeout, ok_codes=(0,), serial=(), env
     gate = MemoryGate(avail * 0.9 if avail else None, gpu["budget"] if gpu else None)
 
     def reserve(uname):
-        return reserve_mb(plan, uname), (reserve_gpu_mb(plan, uname, gpu["default_mb"]) if gpu else 0.0)
+        k = (mem_scale or {}).get(uname, 1)
+        return k * reserve_mb(plan, uname), (k * reserve_gpu_mb(plan, uname, gpu["default_mb"]) if gpu else 0.0)
 
     def worker():
         while True:
@@ -963,7 +967,9 @@ def cmd_fast(args):
     jdir.mkdir(parents=True, exist_ok=True)
     units = [(c["name"], [args.python, "-I", str(FAST_TOOL), "run", c["name"], "--json", str(jdir / f"{c['name']}.json")])
              for c in listed["cases"]]
-    rc = run_pool("fast", units, args, cwd, child_env(), args.timeout, check=fast_check(jdir))
+    # a fit case runs its two arms at once (fast_smoke.py _run_arms): two arms' memory; a refusal case one arm
+    rc = run_pool("fast", units, args, cwd, child_env(), args.timeout, check=fast_check(jdir),
+                  mem_scale={c["name"]: 2 for c in listed["cases"] if c["expect"] == "fit"})
     fits = [c for c in listed["cases"] if c["expect"] == "fit"]
     refusals = [c for c in listed["cases"] if c["expect"] == "refusal"]
     summary(args.out, f"  fast families with fast kernels, fit in fast and identical: {len(fits)} ("
