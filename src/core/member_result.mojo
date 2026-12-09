@@ -408,29 +408,40 @@ def member_result_cut_by(mut result: List[ResultArray], values: String, counts: 
     var total = 0
     for j in range(len(sizes)):  # small-loop(the parts)
         total += sizes[j]
-    ref whole = result[at_v]
-    var n = whole.count()
+    # lane thin5-core (D2 b; AGENTS.md part 6): no `ref` into `result` is held across its change. What the cut needs of
+    # the values field is read into locals first: its count, dtype and bytes (its bytes SWAPPED out, not copied, the
+    # field is dropped below); then the two fields are popped and the parts appended in place: each value copied ONCE
+    # (into its part), no field beside the pair copied.
+    var n = result[at_v].count()
     if total != n:
         raise Error("RuntimeError: mojolearn core: the counts " + counts + " cover " + String(total) + " of the "
             + String(n) + " values of " + values)
-    var parts = List[ResultArray](capacity=len(sizes))
-    var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(whole.data.unsafe_ptr()))
-    if whole.dtype == SCHEMA_DTYPE_TEXT:
+    var dtype = result[at_v].dtype
+    var item = result[at_v].byte_count() // max(n, 1)
+    var whole_data = List[UInt8]()
+    swap(whole_data, result[at_v].data)
+    _ = result.pop(max(at_v, at_c))
+    _ = result.pop(min(at_v, at_c))
+    var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(whole_data.unsafe_ptr()))
+    var n_bytes = len(whole_data)
+    var nesting = ResultNesting()
+    if dtype == SCHEMA_DTYPE_TEXT:
         # TEXT values (NUL-ended, back to back): part j the bytes of its counts[j] values, their NULs kept
         var at = 0
         for j in range(len(sizes)):  # native data loop (the parts: their values' bytes, once)
             var bytes = List[UInt8]()
             var left = sizes[j]
-            while left > 0 and at < len(whole.data):  # driver-loop: over this part's values
+            while left > 0 and at < n_bytes:  # driver-loop: over this part's values
                 bytes.append(src[at])
                 if src[at] == 0:
                     left -= 1
                 at += 1
             if len(bytes) == 0:
                 bytes.append(UInt8(0))  # (an empty part: no value, one byte of storage)
-            parts.append(ResultArray(String(j), SCHEMA_DTYPE_TEXT, 1, sizes[j], 0, bytes^))
+            if leaf_tuple:
+                nesting.as_tuple(String(j), sizes[j])
+            result.append(ResultArray(String(j), SCHEMA_DTYPE_TEXT, 1, sizes[j], 0, bytes^))
     else:
-        var item = whole.byte_count() // max(n, 1)
         var start = 0
         for j in range(len(sizes)):  # native data loop (the parts: one memcpy each)
             var k = sizes[j]
@@ -438,23 +449,15 @@ def member_result_cut_by(mut result: List[ResultArray], values: String, counts: 
             if k > 0:
                 unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(data.unsafe_ptr())),
                               src=src + start * item, count=k * item)
-            parts.append(ResultArray(String(j), whole.dtype, 1, k, 0, data^))
+            if leaf_tuple:
+                nesting.as_tuple(String(j), k)
+            result.append(ResultArray(String(j), dtype, 1, k, 0, data^))
             start += k
-    _ = len(whole.data)  # read through `src` above
-    var out = List[ResultArray](capacity=len(result) + len(parts) + 1)
-    for f in range(len(result)):  # small-loop(the fields beside the cut pair)
-        if f != at_v and f != at_c:
-            out.append(result[f].copy())
-    var nesting = ResultNesting()
-    for j in range(len(parts)):  # small-loop(the parts, each a tuple leaf when asked)
-        if leaf_tuple:
-            nesting.as_tuple(String(j), sizes[j])
-        out.append(parts[j].copy())
-    nesting.as_list(String(""), len(parts))
+    _ = len(whole_data)  # read through `src` above
+    nesting.as_list(String(""), len(sizes))
     var declared = nesting.fields()
     for d in range(len(declared)):  # small-loop(the three nesting fields)
-        out.append(declared[d].copy())
-    result = out^
+        result.append(declared[d].copy())
 
 
 def member_result_pair_dict(mut result: List[ResultArray], first: String, names: List[String]) raises:
