@@ -1239,6 +1239,11 @@ struct MemberPlan(Copyable, Movable):
     var cw_keys: List[Float64]
     var cw_word: Int
     var cw_form: Int
+    #   cw_names      nested-meta AUDIT H: the fit's classes as scikit-learn prints them (code order), when `cw_keys` was
+    #                 rebuilt over a LABELS fit (CalibratedClassifierCV, MultiOutputClassifier per output:
+    #                 ensemble/ensemble_member.mojo `meta_state_nested_cw`), so an absent-key refusal of a fold names
+    #                 the labels, not their codes; empty otherwise (no allocation)
+    var cw_names: List[String]
 
     def __init__(out self):
         self.family = -1
@@ -1265,6 +1270,7 @@ struct MemberPlan(Copyable, Movable):
         self.cw_keys = List[Float64]()
         self.cw_word = -1
         self.cw_form = 0
+        self.cw_names = List[String]()
 
 
 #: `MemberPlan.cw_form` (lane nested-meta P3 b): how a nested estimator's class_weight dict table reaches its fit.

@@ -986,6 +986,44 @@ def member_host_cw_match(value: SchemaValue, fit_classes: List[MemberLabels], la
     return _cw_match(value, fit_classes, labelled, count)
 
 
+def member_host_cw_codes_spec(value: SchemaValue, fit_classes: List[MemberLabels], labelled: Bool, count: Int,
+                              mut names: List[String]) raises -> List[Float64]:
+    """nested-meta AUDIT H: a class_weight DICT re-keyed by CLASS CODE over a fit's `count` classes (the encoded labels
+    `fit_classes` of a labelled fit, else codes 0 .. count-1), in core/member_plan_cw.mojo's spec form [keys naming no
+    class, n, (code, weight) x n], matched as `_cw_match` matches them (`_cw_key_is`); `names` the classes as
+    scikit-learn prints them (`_cw_class_repr`) for a labelled fit, else empty. Never refuses: each fit or fold of the
+    nested estimator reads the spec over the classes it holds (core/member_plan_cw.mojo, the absent-key rule there).
+    For a META whose nested estimator is fitted on the META's own labels or a subset of them (CalibratedClassifierCV,
+    MultiOutputClassifier per output, RFE). Once per such fit."""
+    var coded = not labelled or len(fit_classes) == 0
+    var table = fit_classes[0].copy() if not coded else MemberLabels(MEMBER_F64, List[UInt64]())
+    var n = len(value.keys) if len(value.keys) > 0 else len(value.numbers) // 2
+    var first = 0 if len(value.keys) > 0 else n
+    var pairs = List[Float64]()
+    var unknown = 0
+    for key in range(n):  # small-loop(the dict's keys, once per fit)
+        var found = False
+        for c in range(count):  # small-loop(the fit's classes)
+            if _cw_key_is(value, key, table, c, coded):
+                pairs.append(Float64(c))
+                pairs.append(value.numbers[first + key])
+                found = True
+                break
+        if not found:
+            unknown += 1
+    var spec = List[Float64](capacity=2 + len(pairs))
+    spec.append(Float64(unknown))
+    spec.append(Float64(len(pairs) // 2))
+    for i in range(len(pairs)):  # small-loop(the matched pairs)
+        spec.append(pairs[i])
+    names = List[String]()
+    if not coded:
+        for c in range(count):  # small-loop(the fit's classes: their printed form, once per fit)
+            names.append(_cw_class_repr(table, c, coded))
+    _ = table.dtype  # read through its address by `_cw_key_is` above
+    return spec^
+
+
 def _cw_match(value: SchemaValue, fit_classes: List[MemberLabels], labelled: Bool, count: Int) raises -> List[Float64]:
     """A DICT class_weight's weights in THIS fit's class order (moved out of `_class_weight_table`, parity-main G19,
     unchanged): the dict's keys matched to the fit's `count` classes (the encoded labels `fit_classes` of a labelled

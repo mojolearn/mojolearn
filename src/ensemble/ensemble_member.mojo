@@ -267,8 +267,10 @@ from core.host_finite_scan import host_all_finite_f32
 from ensemble.member_unit_classes import member_unit_recode_rows
 from core.array_helpers_impl import class_ratio_f64
 from core.class_weight_plan import ClassWeightInputs, class_weight_rows_plan
-from core.member_plan_cw import member_plan_cw_codes, member_plan_cw_option_table  # lane nested-meta P3 b
-from core.member_plan_cw import member_plan_cw_held  # nested-meta AUDIT C: a lacking stack fold's held codes
+from core.member_plan_cw import member_plan_cw_codes  # lane nested-meta P3 b (the Bagging / AdaBoost tail)
+from core.member_plan_cw import (  # nested-meta AUDIT C / H: the per-fit tables, one body in core
+    member_plan_cw_dict, member_plan_cw_table, member_plan_cw_narrow,
+)
 from ensemble.bag_draws import BagWeights, bag_weights, bag_rows_count, bag_draw_units, bag_counts_units
 from core.label_weights_native_api import (
     LabelWeightsDriver, LabelWeightsRequest, LABEL_WEIGHTS_COUNTS, LABEL_WEIGHTS_ROWS,
@@ -2465,39 +2467,32 @@ def _add(slot: _SlotPtr, mut run: MemberSetRun, u: Int, classes: Int, target: In
 
 def _add_drawn(slot: _SlotPtr, mut run: MemberSetRun, u: Int, classes: Int, target: Int, weights: Int, draw: Int,
                count: Int, column_draw: Int, column_count: Int) raises:
-    # raises since lane nested-meta: a nested class_weight dict's absent-key refusal (`_nested_cw_table`); every
-    # caller is a raising FIT
+    # raises since lane nested-meta: a nested class_weight dict's absent-key refusal (core/member_plan_cw.mojo
+    # `member_plan_cw_table`); every caller is a raising FIT
     """Nested member `u` into `run`, reading its row draw and its feature
     subset (counts 0: every row / column)."""
     # The slot's own plan carries the class count too: the RUNs' member calls
     # read it in place (`_member_of`).
     slot[].plans[u].classes = classes
-    var form = slot[].plans[u].cw_form
-    if (form == MEMBER_CW_FORM_OPTION or form == MEMBER_CW_FORM_GIVEN) and not _cw_built(slot[].plans[u], classes):
+    if member_plan_cw_dict(slot[].plans[u]) and not _cw_built(slot[].plans[u], classes):
         # a nested class_weight DICT (lane nested-meta P3 b): its table over the codes this member is fitted on (a
-        # vote's, a stack's codes 0 .. k-1, a OneVsRest unit's 0 / 1), built ONCE into the slot's plan (a stack's
-        # folds and later fits over the same classes copy it: the weights come from the construction's dict); one
-        # compare for every plan without
-        _nested_cw_table(slot[].plans[u], classes)
+        # vote's, a stack's codes 0 .. k-1, a OneVsRest unit's 0 / 1, a calibration's or an output's codes over the
+        # spec its fit-time admission rebuilt from the labels: `meta_state_nested_cw`), built ONCE into the slot's
+        # plan (a stack's folds and later fits over the same classes copy it); one compare for every plan without
+        member_plan_cw_table(slot[].plans[u], classes)
     _add_plan(slot, run, u, slot[].plans[u].copy(), target, weights, draw, count, column_draw, column_count)
 
 
 def _add_held(slot: _SlotPtr, mut run: MemberSetRun, u: Int, held: List[Int32], target: Int, weights: Int, draw: Int,
               count: Int) raises:
-    """`_add` for a stack's fold whose train rows LACK some classes (re-coded onto the `held` codes it holds;
-    nested-meta AUDIT C): a nested class_weight dict's table is read over the held codes (re-coded class c' weighs
-    as code held[c'], `member_plan_cw_held`), built on this fold's plan copy only (never cached on the slot's plan,
-    whose table is the full fit's). One compare for every plan without a dict."""
-    var classes = len(held)
-    var form = slot[].plans[u].cw_form
-    if form != MEMBER_CW_FORM_OPTION and form != MEMBER_CW_FORM_GIVEN:
-        _add(slot, run, u, classes, target, weights, draw, count)
-        return
-    slot[].plans[u].classes = classes
+    """`_add` for a stack's fold whose rows LACK some classes (re-coded onto the `held` codes they hold;
+    nested-meta AUDIT C): a nested class_weight
+    dict's table is read over the held codes (re-coded class c' weighs as code held[c'], core/member_plan_cw.mojo
+    `member_plan_cw_narrow`), built on this unit's plan copy only (never cached on the slot's plan, whose table is the
+    full fit's). The caller asks it only for a plan with a dict (`member_plan_cw_dict`)."""
+    slot[].plans[u].classes = len(held)
     var plan = slot[].plans[u].copy()
-    var all_one = True
-    var weights_of = member_plan_cw_held(plan.cw_keys, held, all_one)
-    _nested_cw_write(plan, weights_of, all_one)
+    member_plan_cw_narrow(plan, held)
     _add_plan(slot, run, u, plan^, target, weights, draw, count, 0, 0)
 
 
@@ -2517,38 +2512,14 @@ def _add_plan(slot: _SlotPtr, mut run: MemberSetRun, u: Int, var plan: MemberPla
 
 
 def _cw_built(plan: MemberPlan, classes: Int) -> Bool:
-    """The plan's dict table is already over `classes` codes (`_nested_cw_table` wrote it: the option table's count
-    word, or the MEMBER_CW_GIVEN table's length). Two compares."""
+    """The plan's dict table is already over `classes` codes (core/member_plan_cw.mojo `member_plan_cw_table` wrote
+    it: the option table's count word, or the MEMBER_CW_GIVEN table's length). Two compares. (The tables of the
+    nested-meta lane's `_nested_cw_table` / `_nested_cw_write` moved to core/member_plan_cw.mojo, AUDIT H: one body
+    with the calibration folds, the outputs and the IterativeImputer steps.)"""
     if plan.cw_form == MEMBER_CW_FORM_GIVEN:
         return len(plan.cw_given) == classes
     var at = plan.cw_word + 1
     return at >= 1 and len(plan.fit_options) > at and plan.fit_options[at] == Float64(classes)
-
-
-def _nested_cw_table(mut plan: MemberPlan, classes: Int) raises:
-    """A nested estimator's class_weight DICT read over the codes 0 .. classes-1 its META fits it on (lane
-    nested-meta P3 b; core/member_plan_cw.mojo): the tree families' table after their class_weight option word, as a
-    standalone fit's (core/member_host_door.mojo `_class_weight_table`), or x_linear's MEMBER_CW_GIVEN float32 table
-    (`_class_weight_given`), lent by core/member_abi.mojo `member_fit_lent`. scikit-learn's absent-key refusal raised
-    here, before the unit's fit, as the nested fit raises it. Once per unit per fit of a plan with a dict."""
-    if classes <= 0:
-        return
-    var all_one = True
-    var weights = member_plan_cw_codes(plan.cw_keys, classes, all_one)
-    _nested_cw_write(plan, weights, all_one)
-
-
-def _nested_cw_write(mut plan: MemberPlan, weights: List[Float64], all_one: Bool):
-    """A nested dict's weights onto `plan` in its form (`_nested_cw_table`'s tail; nested-meta AUDIT C: one body
-    with `_add_held`): the tree families' option table, or x_linear's MEMBER_CW_GIVEN float32 words."""
-    var classes = len(weights)
-    if plan.cw_form == MEMBER_CW_FORM_OPTION:
-        member_plan_cw_option_table(plan.fit_options, plan.cw_word, weights, all_one)
-    else:
-        var table = List[Float32](capacity=classes)
-        for c in range(classes):  # small-loop(the fit's classes: the float32 words the member reads)
-            table.append(Float32(weights[c]))
-        plan.cw_given = table^
 
 
 def _expand(slot: _SlotPtr, units: Int):
@@ -3384,7 +3355,7 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
                 classes = len(held[f])
             var lacking = classifier and len(held[f]) > 0
             for u in range(bases):  # driver-loop: over the stacked members
-                if lacking:
+                if lacking and member_plan_cw_dict(slot[].plans[u]):
                     # a lacking fold: a nested class_weight dict read over its held codes (nested-meta AUDIT C)
                     _add_held(slot, run, u, held[f], target, weights, tr_x[f], tr_n[f])
                 else:
@@ -3673,8 +3644,19 @@ def _fit_cal(slot: _SlotPtr, call: _CallPtr) raises:
     var run = MemberSetRun(x, x_rows, d, MEMBER_I32, MEMBER_I32)
     run.cap = slot[].cap
     run.scope = call[].scope
+    # A nested class_weight DICT (nested-meta AUDIT H; its spec rebuilt over this fit's labels by the fit-time
+    # admission, `meta_state_nested_cw`): a fold whose train rows lack classes reads it over the classes it holds (the
+    # codes `cal_fold_classes_run` re-codes it onto, ascending: the same marks), as scikit-learn's fold fit reads the
+    # dict over the fold's labels; one class pass over the folds, only for a base with a dict (one compare otherwise)
+    var cal_held = List[List[Int32]]()
+    if used > 0 and member_plan_cw_dict(slot[].plans[0]):
+        var cal_recoded = List[List[Int32]]()
+        _held_and_codes(draw_codes, k, x_rows, tr_x, tr_n, cal_held, cal_recoded)
     for f in range(used):  # driver-loop: over the cv folds (admission, once each)
-        _add(slot, run, f, k, draw_codes, 0, tr_x[f], tr_n[f])
+        if f < len(cal_held) and len(cal_held[f]) > 0:
+            _add_held(slot, run, f, cal_held[f], draw_codes, 0, tr_x[f], tr_n[f])
+        else:
+            _add(slot, run, f, k, draw_codes, 0, tr_x[f], tr_n[f])
     if not ensemble:
         _add(slot, run, used, k, draw_codes, 0, index, n if indexed else 0)
     var offered = _offer_scope(slot, run, call)
@@ -7909,6 +7891,33 @@ def meta_state_base_word(state: Int, at: Int, value: Float64) raises:
     if len(slot[].base_plans) < 1 or at < 0 or at >= len(slot[].base_plans[0].params):
         raise Error("member ABI: a meta member's base plan has no word " + String(at))
     slot[].base_plans[0].params[at] = value
+
+
+def meta_state_nested_cw(state: Int, var specs: List[List[Float64]], var names: List[List[String]]) raises:
+    """THE FIT-TIME ADMISSION (nested-meta AUDIT H): a unit kind's nested class_weight DICT rebuilt over THIS fit's
+    labels (core/meta_admit_vote.mojo `meta_vote_renew`; core/member_host_door.mojo `member_host_cw_codes_spec`: its
+    weights keyed by class CODE, the keys that name no label counted, the labels as scikit-learn prints them), so each
+    unit's table (`_add_drawn`, a lacking calibration fold's `_add_held`) reads the dict as the estimator's own fit on
+    those labels does. CalibratedClassifierCV: one spec, the base plan's. MultiOutputClassifier: one spec per output,
+    THE OUTPUT PLANS (`_expand` takes unit u's own plan when the base plans are one per unit). Nothing for a base
+    without a dict (its cw_form). Once per fit of such a state."""
+    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    if len(slot[].base_plans) < 1 or len(specs) == 0 or len(specs) != len(names):
+        return
+    if not member_plan_cw_dict(slot[].base_plans[0]):
+        return
+    var template = slot[].base_plans[0].copy()
+    var mask = slot[].base_masks[0] if len(slot[].base_masks) > 0 else 0
+    var plans = List[MemberPlan](capacity=len(specs))
+    var masks = List[Int](capacity=len(specs))
+    for j in range(len(specs)):  # small-loop(the outputs: one spec each, once per fit)
+        var plan = template.copy()
+        plan.cw_keys = specs[j].copy()
+        plan.cw_names = names[j].copy()
+        plans.append(plan^)
+        masks.append(mask)
+    slot[].base_plans = plans^
+    slot[].base_masks = masks^
 
 
 def _cal_lacking(plan: CalFitPlan, upto: Int, k: Int, mut out: List[List[Float64]]):
