@@ -211,6 +211,8 @@
         {"name": "a_prior_", "block": "FAMILY+10", "shape": "[b]", "dtype": "F64", "doc": "Inverse-gamma shape of each site's scale prior."},
         {"name": "b_prior_", "block": "FAMILY+11", "shape": "[b]", "dtype": "F64", "doc": "Inverse-gamma scale of each site's scale prior."},
         {"name": "feature_columns_", "block": "FAMILY+12", "shape": "[d]", "dtype": "F64", "as": "I64", "doc": "Positions of the harmonized feature columns in the table."},
+        {"name": "categorical_levels_", "block": "FAMILY+13", "shape": "[l]", "dtype": "F64", "note": "rt4r2-walk (2026-12-08): the categorical covariates' levels transform builds its design from (combat/combat.mojo :794, called from biomed/biomed_member.mojo :481); hashed by digest_", "doc": "The levels of each categorical covariate seen at fit, flat."},
+        {"name": "categorical_level_counts_", "block": "FAMILY+14", "shape": "[c]", "dtype": "F64", "as": "I64", "note": "rt4r2-walk: the number of levels of each categorical covariate (FAMILY+14)", "doc": "How many levels each categorical covariate has."},
         {"name": "mod_mean_", "block": "FAMILY+15", "shape": "[n,d]", "dtype": "F64", "doc": "The covariates' part of each training subject's fitted mean (estimates['mod.mean'], samples as rows)."}
       ]
     }

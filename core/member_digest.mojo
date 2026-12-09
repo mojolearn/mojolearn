@@ -115,10 +115,10 @@ def _training_names() -> String:
         + "|stress_|lower_bound_|converged_|stopped_early_|retcode_|info_|sse_|criterion_"
         + "|log_marginal_likelihood_value_|validation_curve_|n_epochs_|history_|optimizer_m_|optimizer_v_"
         + "|optimizer_runs_|optimizer_w_|cv_results_|best_score_|scores_|coefs_paths_|mse_path_"
-        + "|elbo_|sweeps_|test_loss_curve_|validation_loss_|reconstruction_error_|n_levels_|n_iterations_"
-        # lane nn-cnn2: Dropout2d's forward counter (Python's training_digest_, bindings/mojolearn/_digest_rows_neural.py
-        # TRAINING_EXTRA_BY_NAME)
-        + "|calls_|")
+        + "|elbo_|sweeps_|test_loss_curve_|validation_loss_|reconstruction_error_|n_levels_|n_iterations_|")
+        # rt4r2-walk (2026-12-08): Dropout2d's forward counter calls_ is no longer a training record: the next
+        # training forward's mask stream is drawn at it (x_cnn/nn_cnn_layers.mojo :1433, :1482), so it decides an
+        # answer and digest_ hashes it (Python's training_digest_ listed it: bindings/mojolearn/_digest_rows_neural.py)
 
 
 def _run_names() -> String:
@@ -133,7 +133,14 @@ def _run_names() -> String:
         + "|clamped_|n_clamped_|"
         # lane nn-cnn2: the CNN pools' winners and Dropout2d's mask of the LAST call (core/schema/nn_cnn_layers.json;
         # Python's digest_ skips them: bindings/mojolearn/_cnn_layers.py :20-23)
-        + "|indices_|mask_|")
+        + "|indices_|mask_|"
+        # rt4r2-walk (2026-12-08): records of WHERE or HOW a state runs, never of what it answers, which differ by
+        # column or host or after a call: the ANN indexes' n_candidates_ (set by the last search), a state's device
+        # ('cpu' / 'gpu': CausalLM, Tokenizer) and devices, an optimizer's resident_ (host vs device), the
+        # Coordinator's bound_port, the parallel trainer's has_device_fold (its read opens a session), and the file
+        # paths a state was read from (Checkpoint root, SafetensorsFile path, Tokenizer source, BpeTokenizer
+        # vocabulary_source: the same model read from two places is the same model)
+        + "|n_candidates_|device|devices|resident_|bound_port|has_device_fold|root|path|source|vocabulary_source|")
 
 
 def _refused(est: String, why: String) -> Error:
