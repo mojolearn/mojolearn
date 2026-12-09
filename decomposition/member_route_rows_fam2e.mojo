@@ -110,7 +110,7 @@ from x_decomp.xdecomp_member import (
     XDECOMP_KIND_ALS,
 )
 from x_decomp.ipca_native_api import IPCA_NATIVE_COUNT
-from x_decomp.nmf_native_api import NMF_NATIVE_COUNT
+from x_decomp.nmf_words import NMF_NATIVE_COUNT
 # Manifold: UMAP
 from umap.manifold_member import manifold_member_v2, MF_INIT_WORD, MANIFOLD_INIT_RANDOM, MANIFOLD_INIT_PCA
 from umap.neighbors_entry_table_umap import UMAP_OPERATION_COUNT
