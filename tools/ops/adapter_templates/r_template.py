@@ -1129,12 +1129,11 @@ def functions_r(plans):
 
 
 def function_forms_r(f):
-    """lane wiring-core (plan's function plan; R/model.R `.ml_function_forms`): the scalar I64 flags answered as
-    TRUE / FALSE, the handles a call answers (with the param whose given model they may be), and the outputs cut by a
-    lengths or ends output: now the core's (plan output "nested", "sizes_outputs")."""
+    """lane wiring-core (plan's function plan; R/model.R `.ml_function_forms`): the handles a call answers (with the
+    param whose given model they may be), and the outputs cut by a lengths or ends output: now the core's (plan output
+    "nested", "sizes_outputs"). (thin6-g2: no "bools": a scalar flag output is the core's MOJOLEARN_DTYPE_BOOL,
+    thin6-core M3.)"""
     out = ""
-    if f["bool_outputs"]:
-        out += ", bools = c(%s)" % ", ".join(json.dumps(n) for n in f["bool_outputs"])
     handles = [o for o in f["outputs"] if "handle_family" in o]
     if handles:
         out += ", handles = list(%s)" % ", ".join(

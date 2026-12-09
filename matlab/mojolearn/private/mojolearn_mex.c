@@ -3918,7 +3918,10 @@ static void cmd_function_call(ML_ARGS) {
     for (int64_t k = 0; k < n_out; k++) {
         if (okind[k] == MOJOLEARN_OUTPUT_KIND_SCALAR) {
             double x = values[scalar++];
-            if (sdtypes[k] >= 0) mxSetCell(outs, (mwIndex)k, ml_scalar(x));
+            /* thin6-g2 (thin6-core M3): a scalar flag output is answered as MOJOLEARN_DTYPE_BOOL, its value word 0 / 1:
+             * MATLAB's logical by that dtype word (Model.m's "bool_outputs" map of the manifest's list is deleted) */
+            if (sdtypes[k] == MOJOLEARN_DTYPE_BOOL) mxSetCell(outs, (mwIndex)k, mxCreateLogicalScalar(x != 0.0));
+            else if (sdtypes[k] >= 0) mxSetCell(outs, (mwIndex)k, ml_scalar(x));
             continue;
         }
         int keyed = 0;

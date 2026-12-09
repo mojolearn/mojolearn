@@ -1467,7 +1467,10 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
     for (int64_t k = 0; k < n_out; k++) {
         if (okind[k] == MOJOLEARN_OUTPUT_KIND_SCALAR) {
             double x = values[scalar++];
-            if (sdtypes[k] >= 0) SET_VECTOR_ELT(out, (R_xlen_t)k, Rf_ScalarReal(x)); /* absent: NULL */
+            /* thin6-g2 (thin6-core M3): a scalar flag output is answered as MOJOLEARN_DTYPE_BOOL, value word 0 / 1: R's
+             * logical by that dtype word (model.R's "bools" map of the manifest's list is deleted) */
+            if (sdtypes[k] == MOJOLEARN_DTYPE_BOOL) SET_VECTOR_ELT(out, (R_xlen_t)k, Rf_ScalarLogical(x != 0.0));
+            else if (sdtypes[k] >= 0) SET_VECTOR_ELT(out, (R_xlen_t)k, Rf_ScalarReal(x)); /* absent: NULL */
             continue;
         }
         int keyed = 0;

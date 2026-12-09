@@ -2112,14 +2112,12 @@ print.mojolearn_model <- function(x, ...) {
   .ml_result_classed(out, info$result_class)
 }
 
-# lane wiring-core (manifest-only forms, layout only): a scalar I64 flag as TRUE / FALSE ("bools"); a handle the call
-# answers ("handles": check_cv's cv, get_scorer's scorer) as the caller's own model when it is the one given, NULL for
+# lane wiring-core (manifest-only forms, layout only): a handle the call answers ("handles": check_cv's cv, get_scorer's scorer) as the caller's own model when it is the one given, NULL for
 # 0, else a NEW model of the class the core names (the caller owns it); an output of state handles the core answers as
 # (family, handle) rows ("state_rows"), a list of models.
 .ml_function_forms <- function(out, info, given) {
-  for (k in intersect(names(out), info$bools)) {
-    if (!is.null(out[[k]])) out[[k]] <- as.vector(out[[k]])[[1L]] != 0
-  }
+  # (thin6-g2, thin6-core M3: a scalar flag output is the core's MOJOLEARN_DTYPE_BOOL, read by the glue as R's logical;
+  # the "bools" map of 0 / 1 to TRUE / FALSE is deleted)
   for (k in intersect(names(out), names(info$handles))) {
     h <- out[[k]]
     if (!is.numeric(h) || length(h) == 0L) next

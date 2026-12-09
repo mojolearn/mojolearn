@@ -281,7 +281,7 @@ def test_round2_function_output_keys():
                      {"name": "offsets", "kind": "array"}]}
     out = render(manifest([estimator()], functions=[f]))
     text = out[PKG + "+model_selection/cross_validate.m"] + out[PKG + "+internal/ml_function_spec.m"]
-    assert "'bool_outputs', {{'packed'}}" in text
+    assert "'bool_outputs'" not in text  # thin6-g2: the core answers the flag as BOOL (thin6-core M3)
     assert "'state_rows', {{'estimator'}}" in text and "'state_families'" not in text
     assert "'handle_names', {{'splitter'}}, 'handle_families', [37], 'handle_given', {{'cv'}}" in text
     # lane adapters-thin (K3): the cut outputs are read nested (the core cuts; no split marks here)

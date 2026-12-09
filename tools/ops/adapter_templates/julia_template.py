@@ -995,13 +995,8 @@ def constructor(e, rows=None, kw_docs=None):
             answers.append("%s => (:param,)" % jl_string(a["name"]))
         elif form == "dict_keys":
             answers.append("%s => (:dict_keys, %s)" % (jl_string(a["name"]), jl_strings(a["dict_keys"])))
-        elif a["nested"] and a.get("container_rows"):
-            # lane adapters-thin (K4; open decision 5, the rows of a flat read in Julia and R): a "container_rows"
-            # attribute keeps today's answer, a flat read one container per row (runtime `_rows_container`); every
-            # other container attribute is the core's nested RESULT (MOJOLEARN_PRESENT_RESULT): no entry here
-            answers.append("%s => (:rows, %s, String[%s])" % (
-                jl_string(a["name"]), jl_string(a.get("container")),
-                ", ".join(jl_string(t) for t in a.get("item_types") or [])))
+        # (thin6-g2, decided item 2: no (:rows, ...) answer: a "container_rows" attribute is the core's nested RESULT
+        # like every container attribute, read by the one nested reader)
         elif a["keyed_states"]:
             # plan `keyed_states`: a STATE attribute keyed by another (SurvivalX fitters_ by causes_): a Dict of the two
             answers.append("%s => (:keyed, %s)" % (jl_string(a["name"]), jl_string(a["keyed_states"])))
@@ -1479,9 +1474,7 @@ def function_slot(f):
     if f["sizes_outputs"]:
         # the outputs the core cuts by and leaves out of the RESULT (plan "sizes_outputs"): never offered
         kws.append("sizes = %s" % jl_strings(f["sizes_outputs"]))
-    if f["bool_outputs"]:
-        # lane wiring-core (parity-main G14 W3): a scalar I64 flag answered as a Bool (has_fused, is_packed)
-        kws.append("bools = %s" % jl_strings(f["bool_outputs"]))
+    # (thin6-g2: no "bools": a scalar flag output is answered as MOJOLEARN_DTYPE_BOOL by the core, thin6-core M3)
     if f["text_outputs"]:
         # thin3-g2 (thin2-core row 32): the text outputs kept in the RESULT (no dst): the core answers each as one TEXT
         # value ("utf8" / "json" / "json_tuple") or as BOOL ("bool")
