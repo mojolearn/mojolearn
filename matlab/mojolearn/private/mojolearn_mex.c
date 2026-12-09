@@ -598,7 +598,7 @@ static size_t ml_elem(int64_t dtype) {
         case MOJOLEARN_DTYPE_F64: case MOJOLEARN_DTYPE_I64: case MOJOLEARN_DTYPE_C64: case MOJOLEARN_DTYPE_ESTIMATOR:
         case MOJOLEARN_DTYPE_DATETIME_NS: case MOJOLEARN_DTYPE_U64: return 8;
         case MOJOLEARN_DTYPE_C128: return 16;
-        case MOJOLEARN_DTYPE_U8: case MOJOLEARN_DTYPE_I8: case MOJOLEARN_DTYPE_TEXT: return 1;
+        case MOJOLEARN_DTYPE_U8: case MOJOLEARN_DTYPE_I8: case MOJOLEARN_DTYPE_TEXT: case MOJOLEARN_DTYPE_BOOL: return 1;
         case MOJOLEARN_DTYPE_F16: case MOJOLEARN_DTYPE_BF16: case MOJOLEARN_DTYPE_I16: case MOJOLEARN_DTYPE_U16: return 2;
         default: return 4;
     }
@@ -613,6 +613,11 @@ static mxClassID ml_class(int64_t dtype) {
         case MOJOLEARN_DTYPE_U8: return mxUINT8_CLASS;
         case MOJOLEARN_DTYPE_I8: return mxINT8_CLASS;
         case MOJOLEARN_DTYPE_U32: return mxUINT32_CLASS;
+        /* (lane doors-data D1: a classifier's classes_ in the dtype of its fit's labels, which ml_class_dtype hands
+         * the core as these codes; a double array would take their 2- or 8-byte words as doubles) */
+        case MOJOLEARN_DTYPE_I16: return mxINT16_CLASS;
+        case MOJOLEARN_DTYPE_U16: return mxUINT16_CLASS;
+        case MOJOLEARN_DTYPE_U64: return mxUINT64_CLASS;
         default: return mxDOUBLE_CLASS;
     }
 }
@@ -1927,7 +1932,7 @@ static mxArray *ml_result_field(int64_t result, const char *name) {
         }
         return out;
     }
-    if (dtype == MOJOLEARN_DTYPE_U8) {
+    if (dtype == MOJOLEARN_DTYPE_U8 || dtype == MOJOLEARN_DTYPE_BOOL) {  /* (BOOL: lane doors-data D1, bool labels) */
         unsigned char *bytes = (unsigned char *)mxMalloc(count > 0 ? (size_t)count : 1);
         if (count > 0) rc = ml_result_get(result, name, bytes, count, -1, &rows, &cols, &dtype);
         if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
@@ -2728,8 +2733,9 @@ static mxArray *ml_attribute_value(const char *est, int64_t state, const char *a
     }
     mwSize dims[ML_RANK_MAX];
     mwSize nd = ml_dims_of(r, ext, dims);
-    if (dtype == MOJOLEARN_DTYPE_U8) {
-        /* a Python bool or bool array: one byte 0 / 1 an element, copied as stored only (the header) */
+    if (dtype == MOJOLEARN_DTYPE_U8 || dtype == MOJOLEARN_DTYPE_BOOL) {
+        /* a Python bool or bool array: one byte 0 / 1 an element, copied as stored only (the header); BOOL: the classes_
+         * of a fit on logical labels (lane doors-data D1) */
         unsigned char *bytes = (unsigned char *)mxMalloc(n > 0 ? (size_t)n : 1);
         if (n > 0) ML_CHECK("attribute", ml_attr_read(est, state, attribute, item, bytes, n, -1, &rows, &cols, &dtype));
         mxArray *out = mxCreateLogicalArray(nd, dims);

@@ -2279,8 +2279,15 @@ def _tanimoto_only(slot: _Slot) -> Bool:
     return tanimoto
 
 
+#: The largest unpacked fingerprint X in bytes (core/fn_entry_kit.mojo FN_FIELD_MAX_BYTES: 2^47, past any memory a call
+#: can hold); a larger one is refused in words (audit doors-data E)
+comptime _FP_MAX_BYTES = 140737488355328
+
+
 def _fp_word_item(dtype: Int) -> Int:
     """Bytes of one integer / bool word the GP member admits for fingerprints (0: a dtype the core casts itself)."""
+    if dtype < MEMBER_U8:
+        return 0  # float32 / float64 / int32 / int64 (codes 0 .. 3): one compare (audit doors-data E)
     if dtype == MEMBER_U8 or dtype == MEMBER_I8 or dtype == MEMBER_BOOL:
         return 1
     if dtype == MEMBER_U16 or dtype == MEMBER_I16:
@@ -2311,6 +2318,12 @@ def _fp_words_in(slot: _Slot, call: _Call, fit: Bool) raises -> Bool:
     var unsigned = dtype == MEMBER_U8 or dtype == MEMBER_U16 or dtype == MEMBER_U32 or dtype == MEMBER_U64
     var bits = unsigned and _tanimoto_only(slot)
     var cols = x.cols * item * 8 if bits else x.cols
+    # audit doors-data E: the unpacked rows are n x (bits) float32 words; a size no allocation can hold is refused in
+    # words before the allocation (the bound is core/fn_entry_kit.mojo FN_FIELD_MAX_BYTES, 2^47 bytes: past any
+    # memory a call can hold), never an abort inside it
+    if n > 0 and cols > 0 and n > _FP_MAX_BYTES // (cols * 4):
+        raise Error("MemoryError: mojolearn core: a fingerprint X of " + String(n) + " rows x " + String(cols)
+            + " columns of float32 cannot be allocated")
     var held = List[Float32](unsafe_uninit_length=max(n * cols, 1))  # every word written below
     if n > 0 and cols > 0:
         if bits:
@@ -2337,10 +2350,16 @@ def _gp_member_whole(operation: Int, address: Int) raises -> Int:
         if not _spec(fp_slot):
             var saved = call[].x
             if _fp_words_in(fp_slot, call, operation == MEMBER_OP_FIT):
+                # audit doors-data E: the caller's view restored on both edges without a `return` inside `try` /
+                # `finally` (the raise edge re-raises the member's own error)
+                var answer = 0
                 try:
-                    return _gp_member_body(operation, address)
-                finally:
+                    answer = _gp_member_body(operation, address)
+                except e:
                     call[].x = saved
+                    raise e^
+                call[].x = saved
+                return answer
     return _gp_member_body(operation, address)
 
 
