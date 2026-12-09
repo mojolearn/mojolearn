@@ -1215,7 +1215,7 @@ def lazy_rs(m, lazy, names):
     name = names.take(rust_ident(str(m["public"]), "method %s" % m["name"]), "method %s (lazy)" % m["name"])
     return ["    /// `%s` of the Python class, lazily: an iterator of one window of at most %d splits read from the core"
             % (m["public"], chunk),
-            "    /// at a time (`%s`), each its named outputs (the `train` / `test` lists, nested)." % window,
+            "    /// at a time (`%s`), each item one (train, test) split." % window,
             "    pub fn %s<'a>(&'a self, x: impl Into<View<'a>>) -> Result<Windows<'a>> {" % name,
             "        let x: View<'a> = x.into();",
             "        let total = count_of(&self.%s(Some(x), None)?, %s);" % (total, rust_str(count)),

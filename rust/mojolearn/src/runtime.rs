@@ -6858,9 +6858,10 @@ pub(crate) fn output_wholes(outputs: &Outputs, name: &str) -> Result<Vec<i64>> {
 }
 
 /// AN ANSWER READ A WINDOW AT A TIME (lane adapters-thin, leftover; the manifest's "iterated": LeavePOut.split over
-/// split_window): Python's generator as Rust walks it, an iterator whose each item is one window call's outputs (the
-/// `train` / `test` lists, nested) of at most `chunk` splits; the total is the core's (one count call, made when it is
-/// made). Nothing is computed here.
+/// split_window): Python's generator as Rust walks it, an iterator whose each item is one window call's splits (at most
+/// `chunk`), each one (train, test) pair of int64 index arrays as the core answers them (lane thin3-g1: the window
+/// RESULT's pairs, moved out, no copy); the total is the core's (one count call, made when it is made). Nothing is
+/// computed here.
 pub struct Windows<'s> {
     window: Box<dyn FnMut(i64, i64) -> Result<Outputs> + 's>,
     total: i64,
@@ -6880,16 +6881,37 @@ impl<'s> Windows<'s> {
 }
 
 impl Iterator for Windows<'_> {
-    type Item = Result<Outputs>;
+    type Item = Result<Vec<(NdArray, NdArray)>>;
 
-    fn next(&mut self) -> Option<Result<Outputs>> {
+    fn next(&mut self) -> Option<Self::Item> {
         if self.start >= self.total {
             return None;
         }
         let out = (self.window)(self.start, self.chunk);
         self.start += self.chunk;
-        Some(out)
+        Some(out.and_then(window_pairs))
     }
+}
+
+/// A window RESULT's splits as (train, test) pairs: the core's root "" LIST of TUPLEs of two arrays, moved out.
+fn window_pairs(mut out: Outputs) -> Result<Vec<(NdArray, NdArray)>> {
+    let bad = || Error::adapter("RuntimeError", "mojolearn core answered a window that is not a list of (train, test) pairs");
+    let Some(FunctionOutput::List(splits)) = out.take("") else {
+        return Err(bad());
+    };
+    splits
+        .into_iter()
+        .map(|split| match split {
+            FunctionOutput::Tuple(pair) => {
+                let mut pair = pair.into_iter();
+                match (pair.next(), pair.next(), pair.next()) {
+                    (Some(FunctionOutput::Array(train)), Some(FunctionOutput::Array(test)), None) => Ok((train, test)),
+                    _ => Err(bad()),
+                }
+            }
+            _ => Err(bad()),
+        })
+        .collect()
 }
 
 impl fmt::Debug for Windows<'_> {
