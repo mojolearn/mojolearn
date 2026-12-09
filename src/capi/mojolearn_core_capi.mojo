@@ -107,6 +107,7 @@ from core.member_state_ops import (
     member_state_mint_made, member_state_fit, member_state_free, member_state_new_named, member_state_nested_of,
     member_state_publish_late, member_state_construction_notices, member_state_complex_notices,
     member_state_y_column, member_state_y_column_notice,  # lane old-python-core r3 MY: a RESULT fit's column y
+    member_state_fit_result,  # lane thin3-core: the RESULT fit's one body (the Mojo API's Member calls it too)
 )
 from core.member_digest import result_digest_hex
 from core.core_verify import (
@@ -1877,31 +1878,12 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                     MEMBER_OP_FIT, query):
                 # lane sparse2 W1 (contract A3.6; wired by lane integ2): a sparse X's fit output of a new structure
                 # (HighlyVariableGenes.fit_transform) is the member's CSR RESULT. One test for every other fit
-                call.fit_output = query
-                call.dst = MemberMatrix()
-                # lane old-python-core r3 MY: y's rank and the column-vector y, as the RESULT fit below
-                var sparse_y_matrix = member_present_take_y_matrix(call.y)
-                var sparse_y_word = (call.y.dtype & 255) if call.y.supplied() else -1
-                var sparse_y_column = member_state_y_column(entry[].record, entry[].plan, sparse_y_matrix, call,
-                                                            MEMBER_OP_FIT)
-                if sparse_y_column:
-                    sparse_y_matrix = False
-                var sparse_fitted = MemberFitKept()
-                try:
-                    member_host_fit_sparse_result(plan, entry[].record, call, named.keys, named.values, sparse_fitted,
-                                                  kept)
-                except error:
-                    entry[].record.keep_fit(sparse_fitted)
-                    raise error^
-                sparse_fitted.y_matrix_set = True  # the fit's y rank and dtype, as member_state_fit keeps them
-                sparse_fitted.y_matrix = sparse_y_matrix
-                sparse_fitted.y_dtype = sparse_y_word
-                entry[].record.keep_fit(sparse_fitted)
+                # (lane thin3-core: the one core body, core/member_state_ops.mojo `member_state_fit_result`, which the
+                # Mojo API's Member calls too)
+                var sparse_y_column = member_state_fit_result(entry, call, query, True, named.keys, named.values, kept)
                 _keep_label_source(entry, strided)  # lane doors-data D1: two compares
-                if sparse_y_column:
-                    member_state_y_column_notice(entry[].record, entry[].plan, entry[].state)
-                    if notices_word != 0:  # the caller asked (MOJOLEARN_CALL_NOTICES): MOJOLEARN_NOTICED
-                        noticed = True
+                if sparse_y_column and notices_word != 0:  # the caller asked (MOJOLEARN_CALL_NOTICES): MOJOLEARN_NOTICED
+                    noticed = True
                 _feature_names_after_fit(entry, feature_names, names_mode)
             elif n_dst == 0 and not entry[].record.returns_result(MEMBER_OP_FIT, query) and _fit_text_labels(
                     entry, call, query, _x_rows(call, x_dtype, rows), _x_cols(call, x_dtype, cols), steps, named,
@@ -1914,30 +1896,13 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                     raise Error("ValueError: mojolearn core C API: mojolearn_member_call_named: " + entry[].record.name
                         + " has no fit method with fit_output " + String(query) + " whose outputs are a RESULT (any "
                         + "other fit is mojolearn_member_fit)")
-                call.fit_output = query
-                call.dst = MemberMatrix()
                 # lane old-python-core r3 MY: y's rank and the column-vector y (ravel + DataConversionWarning), the
-                # steps `member_state_fit` takes for every other fit; one AND and one Bool test without a matrix y
-                var y_matrix = member_present_take_y_matrix(call.y)
-                var y_word = (call.y.dtype & 255) if call.y.supplied() else -1
-                var y_column = member_state_y_column(entry[].record, entry[].plan, y_matrix, call, MEMBER_OP_FIT)
-                if y_column:
-                    y_matrix = False
-                var fitted = MemberFitKept()
-                try:
-                    member_host_fit_result(plan, entry[].record, call, named.keys, named.values, fitted, kept)
-                except error:
-                    entry[].record.keep_fit(fitted)
-                    raise error^
-                fitted.y_matrix_set = True  # the fit's y rank and dtype, as member_state_fit keeps them
-                fitted.y_matrix = y_matrix
-                fitted.y_dtype = y_word
-                entry[].record.keep_fit(fitted)
+                # steps `member_state_fit` takes for every other fit; lane thin3-core: the one core body
+                # (core/member_state_ops.mojo `member_state_fit_result`, which the Mojo API's Member calls too)
+                var y_column = member_state_fit_result(entry, call, query, False, named.keys, named.values, kept)
                 _keep_label_source(entry, strided)  # lane doors-data D1: two compares
-                if y_column:
-                    member_state_y_column_notice(entry[].record, entry[].plan, entry[].state)
-                    if notices_word != 0:  # the caller asked (MOJOLEARN_CALL_NOTICES): MOJOLEARN_NOTICED
-                        noticed = True
+                if y_column and notices_word != 0:  # the caller asked (MOJOLEARN_CALL_NOTICES): MOJOLEARN_NOTICED
+                    noticed = True
                 _feature_names_after_fit(entry, feature_names, names_mode)
         elif admit or makes_state:
             # interface version 13 (lane wire-core): an admit method (its outputs written by the member into the dst

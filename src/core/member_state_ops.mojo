@@ -28,6 +28,8 @@ Serial by nature: one state per call; the member's own RUN is parallel inside as
 """
 from core.member_abi import MemberCall, member_call, MEMBER_OP_FREE, MEMBER_OP_PARTIAL_FIT, MEMBER_OP_FIT
 from core.member_host_door import member_host_fit, member_host_partial_fit, MemberNamed
+from core.member_host_door import member_host_fit_result, member_host_fit_sparse_result  # lane thin3-core
+from core.member_abi import MemberMatrix  # lane thin3-core: member_state_fit_result's no-dst call
 from core.member_schema_state import MemberSchemaRecord, MemberFitKept
 from core.member_schema_types import (
     SchemaValue, SchemaNested, SchemaParam, SchemaMethod, SCHEMA_FITTED_KEEP, SCHEMA_VALUE_ESTIMATOR, SCHEMA_OUT_STATE,
@@ -809,6 +811,41 @@ def member_state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int
     if entry[].plan.family == MEMBER_FAMILY_DENSITY and entry[].record.index >= 0:
         _size1_notices(entry)  # lane old-python-core r2 F9: one compare for every other family
     _ = member_state_complex_notices(entry, x_given_word, y_word)  # lane old-python-core r2 F9: two compares otherwise
+
+
+def member_state_fit_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, sparse: Bool,
+                            keys: List[String], values: List[SchemaValue], mut kept: List[ResultArray]) raises -> Bool:
+    """THE FIT WHOSE OUTPUT IS A RESULT (lane thin3-core, thin3-g3 NEEDS 3; lifted from capi/mojolearn_core_capi.mojo
+    `_call_named_body`'s two RESULT-fit branches, statement for statement, so the C root and the Mojo API's Member
+    `fit_result` run ONE body): fit_output `query` of the state at `entry`, no dst, its outputs copied once into `kept`
+    (`member_host_fit_result`; `sparse`: a sparse X's CSR RESULT, `member_host_fit_sparse_result`). y's rank and the
+    column-vector y (ravel + DataConversionWarning) as `member_state_fit` takes them; what the fit changed goes into the
+    record on both paths. Answers whether the column-vector y's notice was raised (the C root then answers
+    MOJOLEARN_NOTICED to a caller that asked). Once per such fit; the caller keeps the label source and the feature
+    names (its own steps, unchanged)."""
+    call.fit_output = query
+    call.dst = MemberMatrix()
+    var y_matrix = member_present_take_y_matrix(call.y)
+    var y_word = (call.y.dtype & 255) if call.y.supplied() else -1
+    var y_column = member_state_y_column(entry[].record, entry[].plan, y_matrix, call, MEMBER_OP_FIT)
+    if y_column:
+        y_matrix = False
+    var fitted = MemberFitKept()
+    try:
+        if sparse:
+            member_host_fit_sparse_result(entry[].plan, entry[].record, call, keys, values, fitted, kept)
+        else:
+            member_host_fit_result(entry[].plan, entry[].record, call, keys, values, fitted, kept)
+    except error:
+        entry[].record.keep_fit(fitted)
+        raise error^
+    fitted.y_matrix_set = True  # the fit's y rank and dtype, as member_state_fit keeps them
+    fitted.y_matrix = y_matrix
+    fitted.y_dtype = y_word
+    entry[].record.keep_fit(fitted)
+    if y_column:
+        member_state_y_column_notice(entry[].record, entry[].plan, entry[].state)
+    return y_column
 
 
 def _size1_notices(entry: MemberStatePtr) raises:
