@@ -6,7 +6,7 @@
 
 test_that("the case file is read whole: every record, the counts as its header states", {
   expect_false(is.null(mlc_file), info = sprintf("no case file at '%s' (set MOJOLEARN_CASES)", mlc_path))
-  for (k in c("F", "E", "S", "V", "X")) {
+  for (k in c("F", "E", "S", "V", "X", "M")) {
     cat(sprintf("cases %s %d\n", k, length(mlc_file$records[[k]])))
     expect_identical(length(mlc_file$records[[k]]), mlc_file$counts[[k]])
   }
