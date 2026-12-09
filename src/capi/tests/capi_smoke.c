@@ -9,7 +9,7 @@
  *                   k-means++, n_init 1, max_iter 300, tol 1e-4, seed 7, euclidean, oversampling 2): the groups
  *                   split, the two query rows follow them, the centers are the group means.
  *   LinearRegression  fit + predict + coefficients on an exact system y = 1 + 2 x0 - 3 x1 (6 rows).
- *   Ridge           alpha 1, no intercept, X = [[1,0],[0,1],[1,1]], y = [1,2,3]: coef = [7/8, 11/8].
+ *   (Ridge alpha 1 without intercept, MinMaxScaler's feature_range: member cases of member_cases_proof.json)
  *   RandomForestClassifier  the library's constructor defaults with 10 trees, on 20 rows split by x0 >= 10;
  *                   predicts the two extremes.
  * Also: KMeans fit_predict (fit_output), fitted shapes, a LinearRegression save (export by index) and restore
@@ -262,20 +262,8 @@ static void linear_case(void) {
                                   MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, got, 1, 1, MOJOLEARN_DTYPE_F32, 0, NULL),
             "LinearRegression predict with 3 columns after a 2-column fit");
     OK(mojolearn_member_free(MOJOLEARN_FAMILY_LINEAR, state));
-
-    float rx[6] = {1, 0, 0, 1, 1, 1}, ry[3] = {1, 2, 3};
-    double rparams[3] = {1.0, 0.0, 1.0};
-    state = 0;
-    OK(mojolearn_member_new(MOJOLEARN_FAMILY_LINEAR, rparams, 3, MOJOLEARN_DEVICE_DEFAULT, &state));
-    if (state == 0) return;
-    OK(mojolearn_member_fit(MOJOLEARN_FAMILY_LINEAR, state, rx, 3, 2, MOJOLEARN_DTYPE_F32,
-                            ry, 3, 1, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
-    float rq[4] = {1, 0, 0, 1}, rgot[2] = {0, 0};
-    OK(mojolearn_member_call(MOJOLEARN_FAMILY_LINEAR, state, MOJOLEARN_OP_PREDICT, rq, 2, 2, MOJOLEARN_DTYPE_F32,
-                             NULL, 0, 0, 0, NULL, 0, 0, rgot, 2, 1, MOJOLEARN_DTYPE_F32, 0, NULL));
-    CHECK(fabs(rgot[0] - 0.875) <= 1e-5 && fabs(rgot[1] - 1.375) <= 1e-5, "Ridge predict %g, %g (expected 0.875, 1.375)",
-          rgot[0], rgot[1]);
-    OK(mojolearn_member_free(MOJOLEARN_FAMILY_LINEAR, state));
+    /* (Ridge alpha 1 without intercept, predict [7/8, 11/8]: the member case ridge_without_intercept of
+       capi/tests/member_cases_proof.json, every language's runner; lane cases-m) */
 }
 
 /* ---- RandomForestClassifier */
@@ -745,57 +733,23 @@ static void schema_case(void) {
 
 static void minmax_case(void) {
     enum { n = 4, d = 2 };
-    float x[n * d] = {0, 10, 1, 20, 2, 30, 3, 40}, z[n * d];
+    float x[n * d] = {0, 10, 1, 20, 2, 30, 3, 40};
     int64_t family = -1, state = 0, r = 0, c = 0, t = -1;
     const char *k[1] = {"feature_range"};
-    int64_t kk[1] = {MOJOLEARN_VALUE_NUMBERS}, len2[1] = {2}, len3[1] = {3};
-    double nn[1] = {0.0}, range23[2] = {2.0, 3.0}, range11[2] = {1.0, 1.0}, range3[3] = {0.0, 1.0, 2.0};
-    const double *t23[1] = {range23}, *t11[1] = {range11}, *t3[1] = {range3};
+    int64_t kk[1] = {MOJOLEARN_VALUE_NUMBERS}, len2[1] = {2};
+    double nn[1] = {0.0}, range23[2] = {2.0, 3.0};
+    const double *t23[1] = {range23};
     /* the defaults: feature_range (0, 1) */
     OK(mojolearn_estimator_new_named(MOJOLEARN_EST_MINMAXSCALER, 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state));
     CHECK(family == MOJOLEARN_FAMILY_SCALER, "MinMaxScaler family %lld", (long long)family);
     OK(mojolearn_member_free(family, state));
-    /* feature_range = (2, 3): transform maps each column's min to 2 and max to 3 */
+    /* (feature_range = (2, 3): its transform, data_max_ and n_features_in_, and the four configurations refused at fit
+       are the member cases minmax_* of capi/tests/member_cases_proof.json, every language's runner; lane cases-m) */
     OK(mojolearn_estimator_new_named(MOJOLEARN_EST_MINMAXSCALER, 1, k, kk, nn, len2, NULL, t23, &family, &state));
     OK(mojolearn_member_fit(family, state, x, n, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0,
                             0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
-    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_TRANSFORM, x, n, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0,
-                             MOJOLEARN_DTYPE_F32, NULL, 0, 0, z, n, d, MOJOLEARN_DTYPE_F32, 0, NULL));
-    CHECK(fabs(z[0] - 2.0) <= 1e-6 && fabs(z[1] - 2.0) <= 1e-6 && fabs(z[6] - 3.0) <= 1e-6 && fabs(z[7] - 3.0) <= 1e-6,
-          "MinMaxScaler(feature_range=(2, 3)).transform: [%g, %g ... %g, %g]", z[0], z[1], z[6], z[7]);
-    float dmax[d];
-    OK(mojolearn_estimator_attribute(MOJOLEARN_EST_MINMAXSCALER, state, "data_max_", dmax, (int64_t)sizeof dmax, -1, &r, &c,
-                                     &t));
-    CHECK(r == 1 && c == d && t == MOJOLEARN_DTYPE_F32 && dmax[0] == 3.0f && dmax[1] == 40.0f,
-          "MinMaxScaler.data_max_ [%g, %g]", dmax[0], dmax[1]);
-    CHECK(attr_i64(MOJOLEARN_EST_MINMAXSCALER, state, "n_features_in_") == d, "MinMaxScaler.n_features_in_");
     REFUSED(mojolearn_estimator_attribute(MOJOLEARN_EST_STANDARDSCALER, state, "mean_", NULL, 0, -1, &r, &c, &t),
             "a MinMaxScaler state read as a StandardScaler");
-    OK(mojolearn_member_free(family, state));
-    /* refused at FIT (Python's MinMaxScaler checks its configuration in fit), in the Python door's words */
-    OK(mojolearn_estimator_new_named(MOJOLEARN_EST_MINMAXSCALER, 1, k, kk, nn, len2, NULL, t11, &family, &state));
-    REFUSED(mojolearn_member_fit(family, state, x, n, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32,
-                                 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL), "MinMaxScaler(feature_range=(1, 1)).fit");
-    EXPECT_TEXT("feature_range must have lower < upper after Float32 conversion");
-    OK(mojolearn_member_free(family, state));
-    OK(mojolearn_estimator_new_named(MOJOLEARN_EST_MINMAXSCALER, 1, k, kk, nn, len3, NULL, t3, &family, &state));
-    REFUSED(mojolearn_member_fit(family, state, x, n, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32,
-                                 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL), "MinMaxScaler(feature_range=(0, 1, 2)).fit");
-    EXPECT_TEXT("feature_range must contain two numeric endpoints");
-    OK(mojolearn_member_free(family, state));
-    int64_t fk[1] = {MOJOLEARN_VALUE_FLOAT};
-    double half[1] = {0.5};
-    OK(mojolearn_estimator_new_named(MOJOLEARN_EST_MINMAXSCALER, 1, k, fk, half, NULL, NULL, NULL, &family, &state));
-    REFUSED(mojolearn_member_fit(family, state, x, n, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32,
-                                 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL), "MinMaxScaler(feature_range=0.5).fit");
-    EXPECT_TEXT("feature_range must be a reusable tuple, list or 1D array");
-    OK(mojolearn_member_free(family, state));
-    /* a tuple given where a parameter takes none: refused at that parameter's stage, never read as a number */
-    const char *ck[1] = {"clip"};
-    OK(mojolearn_estimator_new_named(MOJOLEARN_EST_MINMAXSCALER, 1, ck, kk, nn, len2, NULL, t23, &family, &state));
-    REFUSED(mojolearn_member_fit(family, state, x, n, d, MOJOLEARN_DTYPE_F32, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32,
-                                 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL), "MinMaxScaler(clip=(2, 3)).fit");
-    EXPECT_TEXT("clip must be a bool");
     OK(mojolearn_member_free(family, state));
     /* a NUMBERS value with no tuples array: the arguments are refused, nothing made */
     REFUSED(mojolearn_estimator_new_named(MOJOLEARN_EST_MINMAXSCALER, 1, k, kk, nn, len2, NULL, NULL, &family, &state),
