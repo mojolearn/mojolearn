@@ -590,7 +590,8 @@ def _method_blocks(m, fit_params):
                        '        """`%s` per output: %s"""' % (m["name"], plan.split_doc(sb, None, "parts")),
                        '        var answer = self.member.list_outputs(MEMBER_OP_%s, f32_matrix(x, rows, cols, "X"))'
                        % m["op"],
-                       "        return answer.list_%s(String(%s))" % (elem.lower(), json.dumps(out_name))])
+                       # (thin-g3 audit: NamedOutputs' readers are list_f32 / list_f64, not list_float32 / _float64)
+                       "        return answer.list_f%s(String(%s))" % (elem[-2:], json.dumps(out_name))])
     return blocks
 
 
@@ -890,6 +891,13 @@ def attribute_text(a):
         contained = container_attribute_text(a, doc)
         if contained is not None:
             return contained
+    elif a.get("python_container"):
+        # thin-g3 audit: a container only Python presents (plan PYTHON_CONTAINERS: labels_dict, ragged, records,
+        # named) keeps the Mojo accessor it had at ff270fa293 (the read in its stated item type: the same public
+        # signature); the core does not nest these reads
+        kept = python_container_text(a, a["python_container"], doc)
+        if kept is not None:
+            return kept
     if a.get("ragged_lengths"):
         # lane wire-gen2 (lm1 G5): a list of byte strings, item by item (Member.attribute_item_bytes)
         return ["    def %s(self, item: Int) raises -> List[UInt8]:" % a["name"],
@@ -1012,6 +1020,67 @@ def container_attribute_text(a, doc):
             "            var row = List[%s](capacity=w)" % elem,
             "            for k in range(w):  # small-loop(one record's items)",
             "                row.append(r.%s(p + \".\" + String(k)))" % at,
+            "            out.append(row^)",
+            "        return out^"]
+
+
+#: a Python-only container's item type as the Mojo type and the conversion of a float64 read `%s` (the ff270fa293 form)
+MOJO_ITEM_CASTS = {"int": ("Int", "Int(%s)"), "float": ("Float64", "%s"), "bool": ("Bool", "%s != 0.0")}
+
+
+def python_container_text(a, pc, doc):
+    """thin-g3 audit (the public Mojo API as at ff270fa293): an attribute whose container only Python presents
+    (plan.python_container: labels_dict, ragged, records, named; a rows_tuple keeps the attribute's own read) in the
+    Mojo form it had: the read in its stated item type (a List of Int / Bool / Float64, a List[String] of a text read, a
+    Tuple of a fixed mixed width, one per row a List of them), or None (the attribute's own form serves it). Each element
+    converted once; nothing computed."""
+    name, key = a["name"], json.dumps(a["name"])
+    if pc["container"] == "rows_tuple" or a.get("list") or a.get("state") or a.get("text"):
+        return None
+    types = list(pc.get("item_types") or [])
+    rows = bool(a.get("container_rows"))
+    if a.get("dtype") in ("text", "TEXT"):
+        return ["    def %s(self) raises -> List[String]:" % name,
+                '        """%s (Python\'s %s of texts)."""' % (doc, pc["container"]),
+                "        return self.member.attribute_texts(String(%s))" % key]
+    width = _static_length(a.get("shape"), 1 if rows else 0)
+    mixed = len(set(types)) > 1 and all(t in MOJO_ITEM_CASTS for t in types)
+    if mixed and width and width >= 2:
+        items = [types[k % len(types)] for k in range(width)]
+        tup = "Tuple[%s]" % ", ".join(MOJO_ITEM_CASTS[t][0] for t in items)
+        if not rows:
+            return ["    def %s(self) raises -> %s:" % (name, tup),
+                    '        """%s (Python\'s tuple, its items in their types)."""' % doc,
+                    "        var v = self.member.attribute_as_f64(String(%s))" % key,
+                    "        if len(v) != %d:" % width,
+                    '            raise Error("ValueError: mojolearn Mojo API: %s holds " + String(len(v)) + " values, '
+                    'not %d")' % (name, width),
+                    "        return (%s)" % ", ".join(MOJO_ITEM_CASTS[t][1] % ("v[%d]" % k) for k, t in enumerate(items))]
+        return ["    def %s(self) raises -> List[%s]:" % (name, tup),
+                '        """%s (Python\'s list of tuples, one per row, their items in their types)."""' % doc,
+                "        var v = self.member.attribute_as_f64(String(%s))" % key,
+                "        var out = List[%s](capacity=len(v) // %d)" % (tup, width),
+                "        for r in range(len(v) // %d):  # driver-loop: over the records (one per row)" % width,
+                "            out.append((%s))" % ", ".join(
+                    MOJO_ITEM_CASTS[t][1] % ("v[%d * r + %d]" % (width, k)) for k, t in enumerate(items)),
+                "        return out^"]
+    one = types[0] if len(set(types)) == 1 else "float"
+    elem, call = {"int": ("Int", "attribute_ints"), "bool": ("Bool", "attribute_bools")}.get(
+        one, ("Float64", "attribute_as_f64"))
+    if not rows:
+        return ["    def %s(self) raises -> List[%s]:" % (name, elem),
+                '        """%s (Python\'s %s of %s)."""' % (doc, pc["container"], one),
+                "        return self.member.%s(String(%s))" % (call, key)]
+    return ["    def %s(self) raises -> List[List[%s]]:" % (name, elem),
+            '        """%s (Python\'s list of %ss, one per row)."""' % (doc, pc["container"]),
+            "        var v = self.member.%s(String(%s))" % (call, key),
+            "        var shape = self.member.attribute_shape(String(%s))" % key,
+            "        var width = shape[2] if shape[0] >= 2 else 2",
+            "        var out = List[List[%s]](capacity=len(v) // width if width > 0 else 0)" % elem,
+            "        for r in range(len(v) // width if width > 0 else 0):  # driver-loop: over the records (one per row)",
+            "            var row = List[%s](capacity=width)" % elem,
+            "            for k in range(width):  # small-loop(one record's items)",
+            "                row.append(v[width * r + k])",
             "            out.append(row^)",
             "        return out^"]
 
@@ -1424,7 +1493,39 @@ def mojo_offered(plans):
                 # run-time shape beside its flat words (Member.attribute_shape): attribute_text
                 attrs.append(a)
         e["offered_attributes"] = attrs
+    # thin-g3 (the manifest's "iterated": LeavePOut.split over split_window): a method whose answer Python yields a window
+    # at a time is offered as a `Windows` walk (member.mojo) when its window method is served here (Member.call_named,
+    # X only); its count read once from the total method; it is no longer LEFT
+    for e in estimators:
+        served = {m["name"]: m for m in e.get("named_methods", [])}
+        for m in e.get("methods") or []:
+            it = m.get("iterated")
+            if not isinstance(it, dict) or not it.get("window") or not it.get("total") or m["name"] in served:
+                continue
+            window = served.get(it["window"])
+            total = next((x for x in e.get("methods") or [] if x["name"] == it["total"]), None)
+            if window is None or total is None or not any(i["name"] == "X" for i in window["inputs"]):
+                continue
+            e.setdefault("iterated_methods", []).append((m, window, total, int(it.get("chunk") or 1)))
+            left = [x for x in left if not (x[0] == e["name"] and x[1] == m["name"])]
     return estimators, left
+
+
+def iterated_method_text(m, window, total, chunk):
+    """The lazy form of a method Python yields a window at a time (thin-g3; `mojo_offered`): the count once (the total
+    method through Member.call_named, X only), then a `Windows` whose every `next` is ONE call of the window method.
+    Nothing computed here; the splits are the core's."""
+    count = ((total.get("outputs") or [{}])[0]).get("name") or total["name"]
+    return ["    def %s(mut self, x: List[Float32], rows: Int, cols: Int) raises -> Windows:" % method_ident(m),
+            '        """Python\'s `%s`, lazily: a `Windows` of at most %d splits read from the core at a time (`%s`), the '
+            'count read once (`%s`). Walk it with `while w.has_next(): var window = w.next(model.member, '
+            'f32_matrix(x, rows, cols, "X"))`, `x` kept alive while walking."""' % (
+                m["name"], chunk, window["name"], total["name"]),
+            "        var answer = self.member.call_named(%s, %d, f32_matrix(x, rows, cols, \"X\"), MemberMatrix(), "
+            "MemberMatrix(), List[String](), List[SchemaValue](), MemberMatrix(), MemberMatrix())" % (
+                op_word(total), total["query"] if total.get("query") is not None else -1),
+            "        return Windows(count_value(answer, String(%s)), %d, %s, %d)" % (
+                json.dumps(count), chunk, op_word(window), window["query"] if window.get("query") is not None else -1)]
 
 
 def op_names(estimators):
@@ -1702,6 +1803,11 @@ def render(manifest, conformance, function_conformance=None):
         for m in e.get("named_methods", []):
             out.append("")
             out += core_name_docs(named_method_text(m), m["public"], mojo_name(m["public"], "method"))
+        for m, window, total, chunk in e.get("iterated_methods", []):
+            # thin-g3 (manifest "iterated"): the lazy form, a Windows walk over the window method
+            out.append("")
+            out += core_name_docs(iterated_method_text(m, window, total, chunk), m["public"],
+                                  mojo_name(m["public"], "method"))
         for m in e.get("admit_methods", []):
             out.append("")
             out += core_name_docs(admit_method_text(m), m["public"], mojo_name(m["public"], "method"))
@@ -1828,6 +1934,8 @@ def render(manifest, conformance, function_conformance=None):
              "    lend_f32,",
              # lane forms-c: THE TABLE X (the table overloads of a text_x estimator's x_table methods)
              "    Table,",
+             # thin-g3: a method answered a window at a time (manifest "iterated": LeavePOut.split)
+             "    Windows, count_value,",
              ")",
              "from std.memory import ArcPointer",
              "",

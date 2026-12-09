@@ -649,6 +649,40 @@ def withoutOutputs (sizes : Array String) (v : Value) : Value :=
   | .fields fs => .fields (fs.filter fun (k, _) => !sizes.contains k)
   | other => other
 
+/-- A method's answer read from the core a WINDOW at a time (thin-g3; the manifest's "iterated": LeavePOut.split over
+split_window, as Python's generator, C++'s and Rust's `Windows`, Julia's lazy sequence): `for w in ← m.split X do ...`
+asks the core for the splits `chunk` at a time, `w` each window's answer as the core gives it (its splits' train / test
+rows and where each split ends in them). Only the window starts are counted here; the splits are the core's. -/
+structure Windows where
+  /-- The window method: the answer of at most `size` splits from position `start`. -/
+  window : (start size : Nat) → IO Value
+  /-- The number of splits in all (the core's count, read once). -/
+  total : Nat
+  /-- The most splits one window holds. -/
+  chunk : Nat
+
+instance : ForIn IO Windows Value where
+  forIn w b f := do
+    let step := max w.chunk 1
+    let mut acc := b
+    for k in [0:(w.total + step - 1) / step] do  -- driver-loop: over the windows (one core call each)
+      match ← f (← w.window (k * step) step) acc with
+      | .done a => return a
+      | .yield a => acc := a
+    return acc
+
+/-- The count a count method answers (an int, a whole float, or an array of one element), as a `Nat`. -/
+def countOf (v : Value) : IO Nat :=
+  match v with
+  | .int i => pure i.toInt.toNat
+  | .float f => pure f.toUInt64.toNat
+  | .array a =>
+    if a.size != 1 then throw (IO.userError s!"mojolearn (Lean adapter): expected one count, got {v.render}")
+    else match a.dtype with
+      | .f32 | .f64 => pure (a.getFloat 0).toUInt64.toNat
+      | _ => pure (a.getInt 0).toInt.toNat
+  | other => throw (IO.userError s!"mojolearn (Lean adapter): expected a count, got {other.render}")
+
 -- (Deleted, lane runtime-decisions: seriesOfNd, seriesOf, exogRows and exogFrom, the regressors' layout by the series
 -- count; the core takes exog in any rank: core/member_call_forms.mojo member_call_exog, tsa/forecast_member.mojo
 -- forecast_exog_rows.)
@@ -803,5 +837,49 @@ def column : IO (Array String) := Runtime.column
 
 /-- The Mojolearn version the loaded library was built with. -/
 def version : IO String := Runtime.version
+
+/-! THE GENERATED CLASSES' COMMON DECLARATIONS (thin-g3, adapters-dedup Layer 2, the compact form): every generated class
+`E` (lean/Mojolearn/Generated) declares inside `namespace E` the same scikit-learn methods over its `model`; one macro
+line each writes them, with the names, signatures and docs the template wrote one by one. The names are the caller's
+(`mkIdent`, no macro scope): `E.setParams`, `E.loadState`, ... as before; `Params` is the class's own structure. -/
+
+open Lean in
+/-- `mojolearn_common E "Name"` (inside `namespace E`): `setParams`, `getParam`, `getParams`, `clone`, `digest`,
+`trainingDigest`, `numericModeUsed`, `vendorUsed`, `saveState` and `loadState` of the generated class `E` whose Python
+name is "Name". -/
+macro "mojolearn_common " E:ident name:str : command => do
+  let params := mkIdent `Params
+  `(
+  /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
+  def $(mkIdent `setParams) (m : $E) (p : $params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
+    Runtime.setParams m.model (Runtime.given p.toArgs kwargs)
+  /-- scikit-learn's `get_params()[key]`, by Python name. -/
+  def $(mkIdent `getParam) (m : $E) (key : String) : IO Value := m.model.getParam key
+  /-- scikit-learn's `get_params(deep)`. -/
+  def $(mkIdent `getParams) (m : $E) (deep : Bool := true) : IO (Array (String × Value)) := m.model.getParams deep
+  /-- scikit-learn's `clone`: a new unfitted model of this class with the same parameters. -/
+  def $(mkIdent `clone) (m : $E) : IO $E := do return ⟨← m.model.clone⟩
+  /-- The fitted digest (64 hex digits): the same on every device in identical mode. -/
+  def $(mkIdent `digest) (m : $E) : IO String := m.model.digest
+  /-- The digest of the training records. -/
+  def $(mkIdent `trainingDigest) (m : $E) : IO String := m.model.trainingDigest
+  /-- 'identical' or 'fast': the numeric mode the model runs in. -/
+  def $(mkIdent `numericModeUsed) (m : $E) : IO String := m.model.numericModeUsed
+  /-- 'cpu', 'metal', 'cuda' or 'hip': the vendor the model runs on. -/
+  def $(mkIdent `vendorUsed) (m : $E) : IO String := m.model.vendorUsed
+  /-- The model's whole state (fitted or not) as bytes, for `loadState`. -/
+  def $(mkIdent `saveState) (m : $E) : IO ByteArray := m.model.saveState
+  /-- A model of this class from `saveState`'s bytes (refused for another class). -/
+  def $(mkIdent `loadState) (bytes : ByteArray) : IO $E := do return ⟨← Estimator.loadState bytes $name⟩)
+
+open Lean in
+/-- `mojolearn_model_file E "Name"` (inside `namespace E`, a class the model file serves): `saveModel` and
+`loadModel`. -/
+macro "mojolearn_model_file " E:ident name:str : command =>
+  `(
+  /-- The model file bytes (the format Python's `save` writes). -/
+  def $(mkIdent `saveModel) (m : $E) : IO ByteArray := m.model.saveModel
+  /-- A fitted model of this class from model file bytes (refused for another class). -/
+  def $(mkIdent `loadModel) (bytes : ByteArray) : IO $E := do return ⟨← Estimator.loadModel bytes $name⟩)
 
 end Mojolearn

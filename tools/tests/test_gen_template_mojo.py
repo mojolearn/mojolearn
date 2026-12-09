@@ -210,6 +210,41 @@ def test_container_forms_and_rank4_shape():
     assert "def weight__shape(self) raises -> List[Int]:" in text
     assert "CSRRecord" not in text and "attribute_csr" not in text and "split_columns" not in text
     assert "lend_f32," in text and "from std.memory import ArcPointer" in text
+    # thin-g3 audit: a container only Python presents (labels_dict, ragged) keeps its ff270fa293 Mojo accessor
+    py = [{"name": "scores_", "dtype": "F32", "rank": 2, "shape": "[f,m]", "doc": "S.", "container": "labels_dict",
+           "item_types": ["float"]},
+          {"name": "parameter_shapes", "dtype": "I64", "rank": 1, "shape": "[s]", "doc": "P.", "container": "ragged",
+           "item_types": ["int"]}]
+    text = render(manifest([estimator(attributes=py)]))[OUT]
+    assert "def scores_(self) raises -> List[Float64]:" in text
+    assert 'return self.member.attribute_as_f64(String("scores_"))' in text
+    assert "def parameter_shapes(self) raises -> List[Int]:" in text
+    assert 'return self.member.attribute_ints(String("parameter_shapes"))' in text
+
+
+def test_list_form_companion_reads_with_list_f32():
+    # thin-g3 audit: the list form's `<method>_outputs` reads the core's cut answer with NamedOutputs.list_f32 / _f64
+    # (mojo_api/member.mojo), the names those readers have
+    fit = method()
+    proba = method("predict_proba", op="PREDICT_PROBA", form="rows", split_by_attribute="n_classes_per_output_",
+                   output={"form": "rows", "dtype": "F32", "shape": "[n,k]", "role": "values"})
+    text = render(manifest([estimator(methods=[fit, proba], role="classifier")]))[OUT]
+    assert "answer.list_float" not in text
+    if "def predict_proba_outputs(" in text:
+        assert "answer.list_f32(" in text
+
+
+def test_iterated_split_is_a_windows_walk():
+    # thin-g3 (manifest "iterated": LeavePOut.split over split_window): the count once through the total method, then
+    # a Windows whose every next() is one call of the window method (its op and query)
+    split = {"name": "split", "public": "split", "op": "TRANSFORM", "query": None}
+    window = {"name": "split_window", "public": "split_window", "op": "TRANSFORM", "query": 1}
+    total = {"name": "get_n_splits", "public": "get_n_splits", "op": "SCORE", "query": None,
+             "outputs": [{"name": "n_splits"}]}
+    text = "\n".join(mojo_template.iterated_method_text(split, window, total, 4096))
+    assert "def split(mut self, x: List[Float32], rows: Int, cols: Int) raises -> Windows:" in text
+    assert 'var answer = self.member.call_named(MEMBER_OP_SCORE, -1, f32_matrix(x, rows, cols, "X"),' in text
+    assert 'return Windows(count_value(answer, String("n_splits")), 4096, MEMBER_OP_TRANSFORM, 1)' in text
 
 
 def test_nn_block_state_lends_float32_and_named_value_is_a_value():
@@ -225,7 +260,8 @@ def test_nn_block_state_lends_float32_and_named_value_is_a_value():
     nv = [{"name": "classes", "value": "array|None", "default": None, "keyword_only": True, "doc": "C.",
            "named_value": True}]
     text = render(manifest([estimator(name="M", params=nv)]))[OUT]
-    assert "classes: Optional[Value] = None" in text and "values.append(classes.value().named())" in text
+    # (lane adapters-thin Layer 2: one `put` per constructor parameter, the same key and value)
+    assert "classes: Optional[Value] = None" in text and 'put(keys, values, "classes", classes.value().named())' in text
 
 
 def test_function_split_and_parts_lines():

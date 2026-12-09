@@ -962,6 +962,45 @@ def construction_lines(e, struct, fn, entry, ret, what, fn_doc=None):
     return out
 
 
+def iterated_of(e, m):
+    """(window method, total method, chunk) of a method answered lazily (thin-g3; the manifest's "iterated":
+    {"window", "total", "chunk"}: LeavePOut.split over split_window, as python_template.py's generator and the C++ /
+    Rust / Julia templates' windows), or None (no "iterated", a rich form, or its window / total method not offered in
+    Lean: the method keeps its whole answer)."""
+    it = m.get("iterated")
+    if not isinstance(it, dict) or not it.get("window") or not it.get("total") or is_rich(m):
+        return None
+    by_name = {x["name"]: x for x in e["offered_methods"]}
+    window, total = by_name.get(it["window"]), by_name.get(it["total"])
+    if window is None or total is None or is_rich(window) or is_rich(total):
+        return None
+    return window, total, int(it.get("chunk") or 1)
+
+
+def iterated_text(e, m, lazy, slots):
+    """The public method of an iterated answer (thin-g3): the method's own arguments, the total method's count read
+    once with them (Python's `self.<total>(*args, **kwargs)`), and a `Runtime.Windows` whose window is ONE call of the
+    window method (its X, `start` and `count`; slot resolved once like every generated slot). `for w in ← m.split X do`
+    walks it. None when the method's call is not the plain form (it keeps its whole answer)."""
+    window, total, chunk = lazy
+    counted = method_text(e, dict(m, name=total["name"]), slots[total["name"]])
+    if len(counted) != 3 or not counted[1].endswith(" : IO Value :="):
+        return None
+    head = counted[1][:-len(" : IO Value :=")]
+    names = {i["name"]: i for i in m["inputs"]}
+    x_arg = "Option.none" if "X" not in names else "X" if names["X"].get("optional") else "(Option.some X)"
+    lines = [doc("Python's `%s.%s`, lazily: `for w in ← m.%s X do`, each `w` one window of at most %d splits read "
+                 "from the core (`%s`), the count read once (`%s`)." % (
+                     e["name"], m["name"], m["lean_name"], chunk, window["name"], total["name"])),
+             "%s : IO Runtime.Windows := do" % head,
+             "  let total_ ← Runtime.countOf (← %s)" % counted[2].strip(),
+             "  let window_ : Nat → Nat → IO Value := fun start_ size_ => Runtime.call m.model %d %s %s Option.none "
+             "Option.none (Runtime.given #[(\"start\", Runtime.intArg start_), (\"count\", Runtime.intArg size_)] #[])"
+             % (slots[window["name"]], lean_string(window["name"]), x_arg),
+             "  return { window := window_, total := total_, chunk := %d }" % chunk]
+    return lines
+
+
 def for_in_lines(e, methods):
     """Lean's `for x in model do` where the manifest marks __len__ and __getitem__ (an index keyword first): each item
     is the core's answer of `get i` (a driver loop over the items, as Python's iteration by index)."""
@@ -999,9 +1038,14 @@ def estimator_text(e, first_slot):
            "instance : Coe %s Estimator := ⟨%s.model⟩" % (name, name), "",
            "namespace %s" % name, ""]
     out += construction_lines(e, "Params", "new", name, name, name)
+    slots = {m["name"]: first_slot + k for k, m in enumerate(methods)}
     slot = first_slot
     for m in methods:
-        out += rich_method_text(e, m, slot) if is_rich(m) else method_text(e, m, slot)
+        lazy = iterated_of(e, m)
+        lines = iterated_text(e, m, lazy, slots) if lazy is not None else None
+        if lines is None:
+            lines = rich_method_text(e, m, slot) if is_rich(m) else method_text(e, m, slot)
+        out += lines
         out.append("")
         slot += 1
     for a in attrs:
@@ -1019,36 +1063,12 @@ def estimator_text(e, first_slot):
             out.append("def %s (m : %s) : IO Value := %s" % (a["lean_name"], name, read))
         out.append("")
     out += for_in_lines(e, methods)
-    out += [doc("scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can "
-                "carry it)."),
-            "def setParams (m : %s) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=" % name,
-            "  Runtime.setParams m.model (Runtime.given p.toArgs kwargs)", "",
-            doc("scikit-learn's `get_params()[key]`, by Python name."),
-            "def getParam (m : %s) (key : String) : IO Value := m.model.getParam key" % name, "",
-            doc("scikit-learn's `get_params(deep)`."),
-            "def getParams (m : %s) (deep : Bool := true) : IO (Array (String × Value)) := m.model.getParams deep"
-            % name, "",
-            doc("scikit-learn's `clone`: a new unfitted `%s` with the same parameters." % name),
-            "def clone (m : %s) : IO %s := do return ⟨← m.model.clone⟩" % (name, name), "",
-            doc("The fitted digest (64 hex digits): the same on every device in identical mode."),
-            "def digest (m : %s) : IO String := m.model.digest" % name, "",
-            doc("The digest of the training records."),
-            "def trainingDigest (m : %s) : IO String := m.model.trainingDigest" % name, "",
-            doc("'identical' or 'fast': the numeric mode the model runs in."),
-            "def numericModeUsed (m : %s) : IO String := m.model.numericModeUsed" % name, "",
-            doc("'cpu', 'metal', 'cuda' or 'hip': the vendor the model runs on."),
-            "def vendorUsed (m : %s) : IO String := m.model.vendorUsed" % name, "",
-            doc("The model's whole state (fitted or not) as bytes, for `loadState`."),
-            "def saveState (m : %s) : IO ByteArray := m.model.saveState" % name, "",
-            doc("A `%s` from `saveState`'s bytes (refused for another class)." % name),
-            "def loadState (bytes : ByteArray) : IO %s := do return ⟨← Estimator.loadState bytes %s⟩" % (
-                name, lean_string(name)), ""]
+    # thin-g3 (adapters-dedup Layer 2, the compact form): the scikit-learn methods every class declares (setParams ..
+    # loadState; saveModel / loadModel where the model file serves the class) are ONE macro line each
+    # (Mojolearn/Runtime.lean `mojolearn_common` / `mojolearn_model_file`): the same names, signatures and docs
+    out += ["mojolearn_common %s %s" % (name, lean_string(name)), ""]
     if e["model_file_stated"] is not False:
-        out += [doc("The model file bytes (the format Python's `save` writes)."),
-                "def saveModel (m : %s) : IO ByteArray := m.model.saveModel" % name, "",
-                doc("A fitted `%s` from model file bytes (refused for another class)." % name),
-                "def loadModel (bytes : ByteArray) : IO %s := do return ⟨← Estimator.loadModel bytes %s⟩" % (
-                    name, lean_string(name)), ""]
+        out += ["mojolearn_model_file %s %s" % (name, lean_string(name)), ""]
     out += ["end %s" % name, ""]
     return out, slot
 

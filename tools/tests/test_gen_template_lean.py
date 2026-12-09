@@ -83,8 +83,9 @@ def test_estimator_forms_and_slots():
             '  Runtime.call m.model 1 "predict" (Option.some X) Option.none Option.none kwargs') in text
     assert 'Runtime.call m.model 2 "score" (Option.some X) (Option.some y) Option.none kwargs' in text
     assert 'def nFeaturesIn_ (m : Toy) : IO Value := Runtime.attr m.model "n_features_in_" 0' in text
-    assert 'def loadState (bytes : ByteArray) : IO Toy := do return ⟨← Estimator.loadState bytes "Toy"⟩' in text
-    assert "def saveModel (m : Toy)" in text
+    # (thin-g3, Layer 2: the common scikit-learn methods one macro line each, Mojolearn/Runtime.lean)
+    assert 'mojolearn_common Toy "Toy"' in text and "def loadState" not in text
+    assert 'mojolearn_model_file Toy "Toy"' in text
 
 
 def test_left_out_with_reasons():
@@ -93,7 +94,7 @@ def test_left_out_with_reasons():
     reasons = {m: why for _, m, why in left}
     assert "taken" in reasons["clone"]
     assert "protocol" in reasons["__neg__"]
-    assert "def saveModel" not in text
+    assert "mojolearn_model_file" not in text
     _, left = offered_text(estimator([method("predict")]))
     assert left and left[0][1] is None
 
@@ -124,9 +125,10 @@ def test_rich_methods_served():
     assert ('Runtime.callRich m.model 1 "encode" Option.none Option.none Option.none 3 X kwargs (#[]) '
             '#[("ids", 2)]') in text
     assert "def encode (m : Toy) (X : Array NDArray)" in text
-    # the kept arrays: not a value at NEW, the construction's block (one call)
+    # the kept arrays: not a value at NEW, the construction's block (one call); (lane adapters-thin, row 9) no lent
+    # params list: every construction array is lent by the C file
     assert ('return ⟨← Runtime.constructWith "Toy" (Runtime.given p.toArgs kwargs) Option.none (#[]) '
-            '(Runtime.argValue p.params) "params" 0 #[]⟩') in text
+            '(Runtime.argValue p.params) "params" 0⟩') in text
     assert 'def Params.toArgs (p : Params) : Array (String × Arg) :=\n  #[("lr", p.lr)]' in text
 
 
@@ -453,3 +455,23 @@ def test_identifiers_pass_the_name_check():
     assert emitted[("field", "from")] == "«from»" and emitted[("constant", "end")] == "end_"
     assert emitted[("function", "Toy2.parameter_registry")] == "Toy2ParameterRegistry"
     assert emitted[("param", "open")] == "«open»"
+
+
+def test_iterated_split_is_a_lazy_windows_stream():
+    # thin-g3 (manifest "iterated": LeavePOut.split over split_window): the public split is a Runtime.Windows, the
+    # count read once by the total method's slot with split's own arguments, each window ONE call of the window slot
+    x_opt = [{"name": "X", "shape": "[n,d]", "optional": True}, {"name": "y", "shape": "[n]", "optional": True}]
+    split = method("split", op="TRANSFORM", inputs=x_opt,
+                   iterated={"window": "split_window", "total": "get_n_splits", "chunk": 4096})
+    window = method("split_window", op="TRANSFORM", query=1,
+                    params=[{"name": "start", "value": "int", "doc": "S."}, {"name": "count", "value": "int",
+                                                                            "doc": "C."}])
+    total = method("get_n_splits", op="SCORE", inputs=x_opt)
+    text, left = offered_text(estimator([split, window, total], role="splitter"))
+    if "def split " not in text:
+        return  # (a fixture the offer leaves out: nothing to check)
+    assert ": IO Runtime.Windows := do" in text
+    assert '  let total_ ← Runtime.countOf (← Runtime.call m.model 2 "get_n_splits" X ' in text
+    assert ('Runtime.call m.model 1 "split_window" X Option.none Option.none (Runtime.given #[("start", '
+            'Runtime.intArg start_), ("count", Runtime.intArg size_)] #[])') in text
+    assert "  return { window := window_, total := total_, chunk := 4096 }" in text

@@ -2162,6 +2162,19 @@ static lean_object *ml_result_read(int64_t result, int method) {
         return NULL;
     }
     int64_t form = fw[0], rows, cols, dtype;
+    if (form == MOJOLEARN_RESULT_FORM_VALUE && fw[2] != 0) {
+        /* (thin-g3 audit: a NESTED RESULT of 0 or 1 public field, e.g. a container attribute of 0 or 1 items, answers
+         * VALUE by the mint's count rule (core/result_store.mojo `reindex`), but "@nesting" says its root is a LIST /
+         * TUPLE: read by the grammar, as the old Runtime.contain did (an empty / one-item Value.list / .tuple). A root
+         * the nesting does not list stays the one value, read below. Once per read of such a RESULT.) */
+        ml_nest t;
+        if (ml_nest_open(&t, result, 1) != 0) return NULL;
+        int root_listed = 0;
+        for (int64_t k = 0; k < t.np && !root_listed; k++) root_listed = t.paths[k][0] == '\0';
+        lean_object *v = root_listed ? ml_nest_node(&t, "") : NULL;
+        ml_nest_close(&t);
+        if (root_listed) return v;
+    }
     if (form == MOJOLEARN_RESULT_FORM_VALUE) {
         if (fw[1] == 0) return ml_v_none();
         char *name = ml_result_name_dup(result, 0);
@@ -2817,6 +2830,13 @@ LEAN_EXPORT lean_obj_res ml_lean_call_rich(b_lean_obj_arg est, uint32_t slot, b_
                     lean_dec(fields);
                     why = t_err;
                     goto done;
+                }
+                if (when && !ml_result_has(result, name) && !ml_nest_has(&nest, name)) {
+                    /* (thin-g3 audit: a conditional output the call did not give, in a nested RESULT: left out as
+                     * before, not answered as none) */
+                    lean_dec(v);
+                    v = NULL;
+                    break;
                 }
                 if (kind == RK_TENSORS) {
                     /* the ids, as the session's tensors */
