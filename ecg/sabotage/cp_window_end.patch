@@ -1,7 +1,7 @@
 diff --git a/ecg/qrs_body.mojo b/ecg/qrs_body.mojo
 --- a/ecg/qrs_body.mojo
 +++ b/ecg/qrs_body.mojo
-@@ -369,7 +369,7 @@
+@@ -383,7 +383,7 @@
          both[line * cap + q] = Int32(-1)
          return
      var a = max(0, ind - radius)

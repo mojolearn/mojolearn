@@ -1,7 +1,7 @@
 diff --git a/ecg/qrs_body.mojo b/ecg/qrs_body.mojo
 --- a/ecg/qrs_body.mojo
 +++ b/ecg/qrs_body.mojo
-@@ -564,7 +564,7 @@
+@@ -578,7 +578,7 @@
      if k < 1:
          dst[line] = D64_ZERO
          return

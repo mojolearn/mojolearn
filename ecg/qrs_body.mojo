@@ -289,13 +289,17 @@ def pt_line_body(line: Int, n: Int, fs: Float32, f: SigPtr, d: SigPtr, w: SigPtr
                     var back_slope = _peak_abs(d, line, locs_temp - half, locs_temp + half, n)[1]
                     var thr_i2 = sig_mul(Float32(0.5), thr_i1)
                     var thr_f2 = sig_mul(Float32(0.5), thr_f1)
-                    # native-fix3 (2026-12-09; oracle_biomed mitdb_119, positive predictivity 32 / 34): the paper's
-                    # T-wave identification holds for the search-back's QRS too (a waveform less than 360 ms after
-                    # the previous QRS whose maximal slope is under half that QRS's is a T wave). It was applied to
-                    # the candidates only, so the largest integrator sample of a long gap after a beat (its T wave,
-                    # which the same waveform as a candidate is refused for) could become a beat: on an irregular
-                    # rhythm the candidate's halved thresholds are exactly I2 / F2, so only the T-wave rule told them
-                    # apart. Same words otherwise (one more |d| scan per search-back, which read it already)
+                    # native-fix3 (2026-12-09): the paper's T-wave identification holds for EVERY QRS identification
+                    # whose RR interval is under 360 ms, the search-back's included (a waveform less than 360 ms after
+                    # the previous QRS whose maximal slope is under half that QRS's is a T wave); the second reference,
+                    # wfdb's XQRS, applies it in its back-search too (`_is_qrs(backsearch=True)` -> `_is_twave`). It
+                    # was applied to the candidates only, so the largest integrator sample of a long gap after a beat
+                    # (its T wave, which the same waveform as a candidate is refused for) could become a beat. The
+                    # constants are the paper's (360 ms, one half), not chosen for any record. In principle a real QRS
+                    # less than 360 ms after the previous one with under half its slope is now missed by the
+                    # search-back as it already was by the candidate rule (sensitivity can only drop there; positive
+                    # predictivity rises). Same words otherwise (the |d| scan the acceptance already made, moved
+                    # before the test)
                     var t_wave = back[0] - last_b < tw and back_slope < sig_mul(Float32(0.5), last_slope)
                     if pks_temp > thr_i2 and back[1] > thr_f2 and back[0] > last_b and not t_wave and n_beats < cap:
                         var rr = back[0] - last_b

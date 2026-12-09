@@ -1,7 +1,7 @@
 diff --git a/ecg/qrs_body.mojo b/ecg/qrs_body.mojo
 --- a/ecg/qrs_body.mojo
 +++ b/ecg/qrs_body.mojo
-@@ -531,7 +531,7 @@
+@@ -545,7 +545,7 @@
          dst[q] = D64_NAN
      var k = 0
      for q in range(1, n_beats):  # successive beats, in order

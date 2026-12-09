@@ -1,7 +1,7 @@
 diff --git a/ecg/qrs_body.mojo b/ecg/qrs_body.mojo
 --- a/ecg/qrs_body.mojo
 +++ b/ecg/qrs_body.mojo
-@@ -600,7 +600,7 @@
+@@ -614,7 +614,7 @@
      for q in range(1, n_beats):  # the deviations, ascending
          var e = dsub(_rr_ms(row, q, to_ms), mean_rr)
          ss = dadd(ss, dmul(e, e))
