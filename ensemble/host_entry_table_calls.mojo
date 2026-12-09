@@ -13,7 +13,7 @@ text its former Python export raised. The caller decides the GIL: the grove
 operations keep it held, the others may release it.
 """
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_word
-from core.host_entry_table import (
+from ensemble.host_entry_table import (
     HostEntryKey, host_table_entry, HOST_TABLE_FOREST_HOST, FOREST_HOST_ABI, FH_OP_COUNT,
     FH_RF_PREDICT_PROBA, FH_RF_PREDICT_REG, FH_ET_PREDICT, FH_GROVES_PREPARE, FH_GROVES_PREDICT,
     FH_GBDT_EXPAND_CTR, FH_GBDT_PREDICT, FH_GBDT_SIGMOID_PAIR, FH_GROVES_RELEASE,

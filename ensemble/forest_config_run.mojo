@@ -26,7 +26,7 @@ from std.math import sqrt, isinf, isnan
 from checks.numerics import portable_log2_64
 from core.entry_table import EntryRef
 from core.forest_calls import xf_dt_default_bins
-from core.forest_fit_request import ForestFitArgs
+from ensemble.forest_fit_request import ForestFitArgs
 from xtrees.trees_forest_run import ForestFit
 
 comptime FOREST_FEATURES_ALL = 0

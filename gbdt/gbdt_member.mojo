@@ -153,7 +153,7 @@ from std.collections import Optional
 from core.host_archive_gbdt import HostArchiveGBDT, host_archive_gbdt_text
 from core.sha256 import Sha256
 from core.seed_u64 import seed_of_word
-from core.host_entry_table_calls import fh_gbdt_expand_ctr, fh_gbdt_predict, fh_gbdt_sigmoid_pair
+from ensemble.host_entry_table_calls import fh_gbdt_expand_ctr, fh_gbdt_predict, fh_gbdt_sigmoid_pair
 from core.host_helpers_impl import argmax_rows_f64, argmax_rows_f32
 from core.label_words_impl import id_words_coded, group_runs_scan
 from core.gbdt_config_run import (

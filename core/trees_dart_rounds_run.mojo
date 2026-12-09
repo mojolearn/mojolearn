@@ -30,7 +30,7 @@ on the device inside the image's step, fit and add.
 """
 from core.entry_table import EntryRef
 from core.forest_calls import xf_fit_dart, xf_export_sizes, xf_export_into, xf_export_release
-from core.forest_fit_request import ForestFitArgs
+from ensemble.forest_fit_request import ForestFitArgs
 from xtrees.dart_abi import XD_CAP_ROUND
 from xtrees.dart_calls import xd_caps, xd_open, xd_step, xd_add, xd_close
 from xtrees.glue_calls import (
@@ -40,8 +40,8 @@ from xtrees.glue_calls import (
 from xtrees.trees_boost_run import boost_dart_cap_check, _sub_seed
 from xtrees.trees_forest_run import forest_export_counts
 from core.trees_public_inputs_run import TREES_NONFINITE
-from core.forest_fit_request import FOREST_ARG_NO_INT
-from core.forest_config_run import ForestConfig, forest_request, FOREST_FEATURES_FRACTION
+from ensemble.forest_fit_request import FOREST_ARG_NO_INT
+from ensemble.forest_config_run import ForestConfig, forest_request, FOREST_FEATURES_FRACTION
 
 # The x_trees glue entry is resolved once per fit (lane loops-trees-ab, 2026-11-11), by the CALLER: the plan
 # carries the glue EntryRef the member's route names (`route.second`: the Python door resolved it from the trees

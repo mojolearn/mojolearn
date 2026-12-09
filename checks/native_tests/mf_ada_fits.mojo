@@ -43,11 +43,11 @@ from ensemble.forest_member import forest_member_publish_image
 from extratrees.extra_trees_member import extra_trees_member_publish_image
 from core.label_weights_native_api import LabelWeightsDriver
 from core.label_weights_native import label_weights_native_v1
-from core.forest_config_run import ForestConfig, forest_target_need
+from ensemble.forest_config_run import ForestConfig, forest_target_need
 from core.forest_calls import (
     xf_ref, xf_caps, xf_export_sizes, xf_export_into, xf_export_release, xf_session_open, xf_session_close,
 )
-from core.forest_entry_table import ForestEntryKey, FOREST_TABLE_RF, FOREST_TABLE_ET
+from ensemble.forest_entry_table import ForestEntryKey, FOREST_TABLE_RF, FOREST_TABLE_ET
 from xtrees.glue_calls import xt_ref
 from xtrees.trees_forest_run import forest_export_counts
 from xtrees.trees_ada_fit_run import AdaFitPlan, AdaFitResult, ada_fit_run, ada_release_handles, ada_release_members

@@ -18,7 +18,7 @@ op is one put, free or gather on one device context.
 """
 from core.entry_table import EntryRef, entry_table_publish, entry_table_resolve
 from core.native_descriptor_abi import NativeDescriptorCall
-from core.forest_entry_table import FOREST_TABLE_RF, FOREST_TABLE_ET
+from ensemble.forest_entry_table import FOREST_TABLE_RF, FOREST_TABLE_ET
 from x_prep.transport_abi import XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE, XP_OP_COUNT
 
 #: The schema of a forest store transport entry (the x_prep op numbering).

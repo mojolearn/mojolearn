@@ -82,7 +82,7 @@ from core.member_route_rule import (
 )
 from core.member_route_rows import forest_route_row, member_route_row_device
 # DecisionTree* and the DART members: the RandomForest images' forest entries
-from core.forest_fit_request import XF_OP_COUNT
+from ensemble.forest_fit_request import XF_OP_COUNT
 from ensemble.mojolearn_rf_host_run import rf_host_forest_entry_native
 from ensemble.mojolearn_rf_gpu_run import rf_gpu_forest_entry_native
 from xtrees.tree_member import tree_member_v2

@@ -24,9 +24,9 @@ parallel builders; callers run independent fits as case-table rows across the ho
 """
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.trees_entry_table import TreesEntryKey
-from core.forest_entry_table import ForestEntryKey, FOREST_TABLE_RF, FOREST_TABLE_ET
+from ensemble.forest_entry_table import ForestEntryKey, FOREST_TABLE_RF, FOREST_TABLE_ET
 from core.forest_calls import xf_ref, xf_caps, xf_export_sizes, xf_export_into, xf_export_release
-from core.forest_fit_request import XF_CAP_DEVICE_SCAN
+from ensemble.forest_fit_request import XF_CAP_DEVICE_SCAN
 from extratrees.mojolearn_et_host_run import publish_et_host_forest
 from ensemble.mojolearn_rf_host_run import publish_rf_host_forest
 from xtrees.glue_runs import publish_x_trees_glue

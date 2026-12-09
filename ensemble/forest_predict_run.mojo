@@ -19,7 +19,7 @@ Routes (the door's former string tests on the engine and the capabilities):
 Nothing here loops over rows.
 """
 from core.entry_table import EntryRef
-from core.forest_fit_request import (
+from ensemble.forest_fit_request import (
     XF_CAP_ORDERED_RESIDENT, XF_CAP_FUSED_LABELS, XF_CAP_RESIDENT_LABELS, XF_CAP_STRICT,
 )
 

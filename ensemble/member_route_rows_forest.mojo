@@ -16,7 +16,7 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR
 from ensemble.forest_member import forest_member_v2
 from ensemble.mojolearn_rf_host_run import rf_host_forest_entry_native
 from ensemble.mojolearn_rf_gpu_run import rf_gpu_forest_entry_native
-from core.forest_fit_request import XF_OP_COUNT
+from ensemble.forest_fit_request import XF_OP_COUNT
 from core.member_route_rows_fam2c import forest_auxiliary_route
 from xtrees.glue_runs import x_trees_glue_v1
 from xtrees.glue_abi import XT_OP_COUNT

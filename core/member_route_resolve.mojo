@@ -83,7 +83,7 @@ from core.member_route_rule import (
 # core/member_route_rows_own.mojo and core/member_route_rows_forest.mojo by lane split-build, 2026-12-08, so the units
 # of the split C library can hold them (classical and trees)
 from glm.member_route_rows_own import own_route_serves, own_route_row
-from core.member_route_rows_forest import forest_route_serves, forest_route_row
+from ensemble.member_route_rows_forest import forest_route_serves, forest_route_row
 # The pass 2 families (module note)
 from glm.member_route_rows_fam2a import fam2a_route_serves, fam2a_route
 from core.member_route_rows_fam2b import fam2b_route_serves, fam2b_route
@@ -101,7 +101,7 @@ from core.member_route_rows_fam2g import fam2g_route_serves, fam2g_route
 # The META family ENSEMBLE (lane E0's route row, wired by lane P3-W1: E0 W-1): its plan's six NEW words come only from
 # a kind's admission (core/meta_admit.mojo `meta_admit_plan`), so a construction from raw words names no plan store
 # entry and is refused by the member in its words
-from core.member_route_rows_meta import meta_route_serves, meta_route, meta_route_refusal
+from ensemble.member_route_rows_meta import meta_route_serves, meta_route, meta_route_refusal
 # ---- the wave-1 member lanes' rows files (W1 / W2 add one import and their dispatch lines per
 #      core/member_route_rows_<lane>.mojo; wired by W1C-CAPI, 2026-12-06)
 # lane M-GBDT: Gbdt (16) on both columns (moved out of fam2c with the GBDT GPU guard)

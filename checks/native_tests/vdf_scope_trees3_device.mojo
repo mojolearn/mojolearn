@@ -26,7 +26,7 @@ from std.testing import TestSuite
 from checks.native_tests.kit import upload_whole_into
 from checks.native_tests.testsuite_cases import require as _require
 from core.entry_table import entry_ref_unresolved
-from core.forest_config_run import forest_request
+from ensemble.forest_config_run import forest_request
 from xtrees.trees_forest_run import ForestFit
 from ensemble.instruments import StageTimes
 from checks.native_tests.bm_trees_et_fits import EtSpec, et_config

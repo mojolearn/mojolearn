@@ -21,8 +21,8 @@ from core.device_work_lock import DeviceWorkHold, device_work_entry
 from core.shared_slot import SharedSlot
 from core.trees_entry_table import TreesEntryKey
 from core.gbdt_entry_table import gbdt_vendor_word
-from core.forest_entry_table import ForestEntryKey, forest_table_publish
-from core.forest_fit_request import (
+from ensemble.forest_entry_table import ForestEntryKey, forest_table_publish
+from ensemble.forest_fit_request import (
     ForestFitArgs, FOREST_ENTRY_ABI, XF_OP_COUNT, XF_CAPS, XF_NUMERIC_MODE, XF_DT_DEFAULT_BINS, XF_FIT, XF_FIT_DART,
     XF_EXPORT_SIZES, XF_EXPORT_INTO, XF_EXPORT_VERIFY, XF_EXPORT_RELEASE, XF_PREDICT, XF_RESIDENT_PREPARE,
     XF_RESIDENT_PREDICT, XF_RESIDENT_LABELS, XF_RESIDENT_RELEASE, XF_STRICT_PREPARE, XF_STRICT_PREDICT,

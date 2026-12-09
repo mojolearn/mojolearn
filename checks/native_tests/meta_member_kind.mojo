@@ -94,8 +94,8 @@ from core.member_abi import MEMBER_OP_SCORE
 from core.msel_search_run import MselSearchPlan, msel_search_run
 from core.entry_table import entry_ref_gil_free
 from core.forest_calls import xf_ref, xf_caps
-from core.forest_entry_table import ForestEntryKey, FOREST_TABLE_RF
-from core.forest_fit_request import XF_CAP_SESSION
+from ensemble.forest_entry_table import ForestEntryKey, FOREST_TABLE_RF
+from ensemble.forest_fit_request import XF_CAP_SESSION
 from core.member_abi import MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE, MEMBER_BLOCK_BY_INDEX, MEMBER_OP_NEW
 from core.member_families import MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST
 from checks.native_tests.bm_rest_boost_fits import publish_host_images, trees_key

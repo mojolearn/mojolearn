@@ -73,8 +73,8 @@ from std.sys.info import size_of
 from std.memory import unsafe_memcpy, bitcast
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.entry_table import EntryRef, entry_ref_unresolved, entry_ref_gil_free
-from core.forest_fit_request import ForestFitArgs
-from core.forest_config_run import ForestConfig, forest_request
+from ensemble.forest_fit_request import ForestFitArgs
+from ensemble.forest_config_run import ForestConfig, forest_request
 from core.trees_dart_rounds_run import (
     DartWords, DartRounds, dart_starts, dart_round_plan, dart_round_admit, dart_rounds_run,
     DART_M_OFF_START, DART_M_NODE_START, DART_M_VAL_START, DART_M_VAL_N, DART_M_WORDS, DART_M_OFF_N,
