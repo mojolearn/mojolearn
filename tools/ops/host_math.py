@@ -322,7 +322,8 @@ def audit_file(path):
     if extra is None:
         # the second read is part of the audit on disk: a missing or failing nm is a refusal, never a quiet pass
         # (audit of lane host-math; the box bootstrap installs binutils, macOS has the Xcode nm)
-        problems.append("%s: nm could not read its undefined symbols (no nm or llvm-nm on PATH, or it failed)" % path.name)
+        problems.append("%s: nm could not read its undefined symbols (no nm or llvm-nm on PATH, or it failed)"
+                        % path.name)
     if path.name not in HELPER_NAMES and not FAST.search(path.name):
         problems += helper_problems(path.name, path.parent / HELPER[fmt], row.get("owned_imports", []))
     return row, problems

@@ -255,7 +255,8 @@ def test_libm_is_never_dropped_from_under_an_import_it_serves(tmp_path, monkeypa
     lib = tmp_path / "libAsyncRTRuntimeGlobals.so"
     lib.write_bytes(elf(["sqrt", "feclearexcept", "memcpy"], needed=["libm.so.6", "libc.so.6"]))
     _row, problems = hm.pin_file(lib)
-    assert problems[0] == "libAsyncRTRuntimeGlobals.so: feclearexcept (defined by libm.so.6, which the stage would drop)"
+    assert problems[0] == ("libAsyncRTRuntimeGlobals.so: feclearexcept (defined by libm.so.6, which the stage would "
+                           "drop)")
     assert "libAsyncRTRuntimeGlobals.so: sqrt" in problems
     assert "libAsyncRTRuntimeGlobals.so: depends on libm.so.6" in problems
 
