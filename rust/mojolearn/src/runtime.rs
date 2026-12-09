@@ -1421,6 +1421,48 @@ impl<T: Element> Matrix<T> {
     }
 }
 
+/// A split method's answer (lane adapter-split-key: the manifest's "split_by_attribute", MultiOutputClassifier's and a
+/// multi-output k-NN classifier's predict_proba): ONE column-major buffer of rows x (k_1 + ... + k_t) elements the core
+/// wrote, and the core's per-output counts k_j; [`PerOutput::part`] is output j's (rows, k_j) column-major view of it
+/// (its columns are contiguous there: no copy). A one-output fit has one part, the whole answer.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PerOutput<T: Element> {
+    data: Vec<T>,
+    rows: usize,
+    counts: Vec<usize>,
+}
+
+impl<T: Element> PerOutput<T> {
+    /// The number of outputs.
+    pub fn len(&self) -> usize {
+        self.counts.len()
+    }
+
+    /// True when it has no output.
+    pub fn is_empty(&self) -> bool {
+        self.counts.is_empty()
+    }
+
+    /// Output j's (rows, k_j) column-major view, or None past the last output.
+    pub fn part(&self, j: usize) -> Option<MatrixView<'_, T>> {
+        let k = *self.counts.get(j)?;
+        let at: usize = self.counts[..j].iter().sum();
+        let data = &self.data[at * self.rows..(at + k) * self.rows];
+        Some(MatrixView { data, rows: self.rows, cols: k, layout: Layout::ColumnMajor, vector: false })
+    }
+
+    /// Every output's view, in order.
+    pub fn parts(&self) -> Vec<MatrixView<'_, T>> {
+        (0..self.counts.len()).filter_map(|j| self.part(j)).collect()
+    }
+
+    /// The whole answer, rows x (sum k_j), column-major.
+    pub fn whole(&self) -> MatrixView<'_, T> {
+        let cols = self.counts.iter().sum();
+        MatrixView { data: &self.data, rows: self.rows, cols, layout: Layout::ColumnMajor, vector: false }
+    }
+}
+
 /// Class labels a classifier gives back, in the form it was fitted with.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Labels {
@@ -3754,6 +3796,53 @@ impl Estimator {
         let dtype = T::DTYPE | layout_bit(dst.layout);
         let out = OutBuf::of(dst.data, dst.rows, dst.cols, dtype);
         self.call_raw(&info, &x, &YArg::none(), &out, options, ptr::null_mut())
+    }
+
+    /// Lane adapter-split-key (the manifest's "split_by_attribute", plan.split_by_attribute: one rule for every
+    /// adapter): a rows call as one (n, k_j) view per output ([`PerOutput`]: the core writes ONE column-major buffer,
+    /// each output's columns contiguous in it; no copy), k_j read from the core: `counts` 0 ("item_sizes") each item's
+    /// element count of the LIST attribute (mojolearn_estimator_attribute_form kind MOJOLEARN_PRESENT_LIST, then
+    /// mojolearn_estimator_attribute_item with no dst; any other form, a one-output fit: one part, the whole answer),
+    /// 1 ("values") the integer vector attribute's values.
+    #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers a split method
+    pub(crate) fn call_split<T: Element>(&self, info: MethodInfo, x: View<'_>, options: Option<&Options<'_>>,
+                                         attribute: &CStr, counts: i64) -> Result<PerOutput<T>> {
+        let (rows, cols, _) = self.call_size(&info, &x)?;
+        let mut data = zeroed::<T>(product(rows, cols)?, "the call's output")?;
+        let out = OutBuf::of(&mut data, rows, cols, T::DTYPE | layout_bit(Layout::ColumnMajor));
+        self.call_raw(&info, &x, &YArg::none(), &out, options, ptr::null_mut())?;
+        let mut ks: Vec<usize> = Vec::new();
+        if counts == 1 {
+            for v in self.attribute_matrix::<i64>(attribute)?.as_slice() {  // (the counts, one per output)
+                ks.push(whole(*v, "a per-output count")?);
+            }
+        } else {
+            let form = self.attr_form(attribute)?;
+            let items = if form[0] == sys::MOJOLEARN_PRESENT_LIST { form[2] } else { 0 };
+            let state = self.state;
+            // driver-loop: over the fit's outputs (one size ask each, once per call)
+            for item in 0..items {
+                let (mut r, mut c, mut dtype) = (0i64, 0i64, 0i64);
+                let rc = self.locked(&[], || {
+                    // SAFETY: dst NULL sizes the item; r, c and dtype live locals.
+                    unsafe {
+                        sys::mojolearn_estimator_attribute_item(self.name.as_ptr(), state, attribute.as_ptr(), item, ptr::null_mut(), 0, -1, &mut r, &mut c, &mut dtype)
+                    }
+                });
+                check("estimator_attribute_item", rc)?;
+                ks.push(whole(r.max(0) * c.max(0), "a per-output count")?);
+            }
+        }
+        if ks.is_empty() {
+            ks.push(cols); // (no cut: the whole answer is the one part)
+        }
+        if ks.iter().sum::<usize>() != cols {
+            return Err(Error::adapter(
+                "RuntimeError",
+                format!("{}: the per-output counts do not cover the answer's {cols} columns", self.name()),
+            ));
+        }
+        Ok(PerOutput { data, rows, counts: ks })
     }
 
     pub(crate) fn call_labels(&self, info: MethodInfo, x: View<'_>, options: Option<&Options<'_>>) -> Result<Labels> {

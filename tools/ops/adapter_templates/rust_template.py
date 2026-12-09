@@ -1192,6 +1192,14 @@ def method_rs(e, m, kind, detail, cell, names):
     return (method_forms_doc(m) + lines) if lines else lines
 
 
+def rust_split_offered(m, kind, detail, x_opt):
+    """Lane adapter-split-key: True when a rows method's per-output form `<method>_outputs(x)` is written (plan
+    split_by_attribute on a rows method of a required X answering numbers of a fixed element type); the conformance's
+    split cases call only such a method."""
+    return bool(m.get("split_by_attribute") and kind == "rows" and detail != "labels" and not x_opt
+                and any(i["name"] == "X" for i in m.get("inputs") or []) and not m.get("output_dtype_from_block"))
+
+
 def method_rs_lines(e, m, kind, detail, cell, names):
     if kind == "admit":
         return admit_rs(e, m, cell, names)
@@ -1351,6 +1359,20 @@ def method_rs_lines(e, m, kind, detail, cell, names):
                 "    pub fn %s<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {"
                 % into,
                 "        self.inner.call_into(%s.get()?, x.into(), dst, None)" % cell,
+                "    }", ""]
+    sb = m.get("split_by_attribute")
+    if rust_split_offered(m, kind, detail, x_opt):
+        # lane adapter-split-key (plan.split_by_attribute): Python's list of one (n, k_j) array per output, as
+        # PerOutput (one column-major buffer the core writes, one view per output: no copy), k_j read from the core;
+        # the whole-matrix method above is unchanged
+        split = names.take(name + "_outputs", "method %s" % m["name"])
+        out += [head,
+                "    ///",
+                "    /// One (rows, k_j) column-major view per output of the fit (Python's list of arrays; a one-output",
+                "    /// fit: one part, the whole answer), the column counts read from the core (`%s`)." % sb["attribute"],
+                "    pub fn %s<'a>(&self, x: impl Into<View<'a>>) -> Result<PerOutput<%s>> {" % (split, detail),
+                "        self.inner.call_split(%s.get()?, x.into(), None, %s, %d)" % (cell, c_lit(sb["attribute"]),
+                                                                                  sb["word"]),
                 "    }", ""]
     if (m.get("sparse") or {}).get("output") in ("same", "csr") and kind in ("rows", "result"):
         # lane wire-gen2 (C60 "output" "same" / "csr", contract A3.6): a sparse X answered in CSR form (its structure
@@ -1853,6 +1875,8 @@ def estimators_text(plans):
             "    Device, Element, Error, Estimator, FunctionOutput, Labels, Matrix, MatrixViewMut, MethodCell, Mode,",
             "    NdArray, Options, Outputs, ParamValue, Params, Result, SavedState, Target, Value, Vendor, View, Warning,",
             "    AdmitResult, ArrayRef, SparseMatrix, SparseOutput, HeldArrays,",
+            # (lane adapter-split-key: a split method's per-output form)
+            "    PerOutput,",
             "};",
             "#[allow(unused_imports)]",
             "use crate::runtime::{dict_of, output_reals, output_wholes, rows_of, tuple_of, tuple_rows};",
@@ -2783,7 +2807,72 @@ def cases_text(conformance, plans, function_conformance):
     out += ["    // LEFT: %s: %s\n    (%s, %s)," % (n, " ".join(why.split()).replace("*/", "* /"), rust_str(n),
                                                    rust_str(why)) for n, why in fleft]
     out.append("];")
+    out += split_cases_rs(conformance, estimators)
     return "\n".join(out) + "\n"
+
+
+def split_cases_rs(conformance, estimators):
+    """Lane adapter-split-key: capi/tests/conformance.json "split_outputs" (split_by_attribute) as one generated
+    function, `split_cases()`: each case builds its type, fits it on the rows x outputs y and calls the method's
+    per-output form (`<method>_outputs`), returning the failures (the parts' count and shapes; a one-output fit gives
+    one part, the whole). tests/conformance.rs reports them."""
+    by_name = {e["name"]: e for e in estimators}
+    out = ["", "/// The per-output cut of a split method (split_by_attribute, lane adapter-split-key), replayed through",
+           "/// the generated types: the failures, each in words.", "pub fn split_cases() -> Vec<String> {",
+           "    #[allow(unused_mut)]", "    let mut failures: Vec<String> = Vec::new();"]
+    for c in conformance.get("split_outputs") or []:
+        e = by_name.get(c["estimator"])
+        found = None
+        if e is not None:
+            for m, kind, detail in e.get("rust_methods", []):
+                ins = {i["name"]: i for i in m["inputs"]}
+                if (m["name"] == c["method"]
+                        and rust_split_offered(m, kind, detail, "X" in ins and ins["X"].get("optional"))):
+                    found = (m, detail)
+        if found is None:
+            out.append("    // LEFT: %s.%s: no Rust per-output form" % (c["estimator"], c["method"]))
+            continue
+        m, detail = found
+        fn = rust_ident(m["public"], "method %s" % m["public"]) + "_outputs"
+        rows, cols, t = int(c["rows"]), int(c["cols"]), int(c["outputs"])
+        what = rust_str("%s.%s" % (c["estimator"], c["method"]))
+        first = [c["y"][i * t] for i in range(rows)]
+        out += ["    {",
+                "        let what = %s;" % what,
+                "        let x: Vec<f64> = vec![%s];" % ", ".join(repr(float(v)) for v in c["x"]),
+                "        let y: Vec<f64> = vec![%s];" % ", ".join(repr(float(v)) for v in c["y"]),
+                "        let first: Vec<f64> = vec![%s];" % ", ".join(repr(float(v)) for v in first),
+                "        let counts: [usize; %d] = [%s];" % (len(c["counts"]), ", ".join(
+                    str(int(k)) for k in c["counts"])),
+                "        let run = || -> mojolearn::Result<Vec<String>> {",
+                "            let mut bad = Vec::new();",
+                "            let xv = mojolearn::MatrixView::new(&x, %d, %d)?;" % (rows, cols),
+                "            let mut m = mojolearn::%s::builder().build()?;" % e["name"],
+                "            m.fit(xv, mojolearn::MatrixView::new(&y, %d, %d)?)?;" % (rows, t),
+                "            let parts = m.%s(xv)?;" % fn,
+                "            if parts.len() != counts.len() {",
+                "                bad.push(format!(\"{what}: {} parts, want {}\", parts.len(), counts.len()));",
+                "            }",
+                "            for (j, p) in parts.parts().iter().enumerate() {",
+                "                if p.rows() != %d || Some(&p.cols()) != counts.get(j) {" % rows,
+                "                    bad.push(format!(\"{what}: part {j} is {} x {}\", p.rows(), p.cols()));",
+                "                }",
+                "            }",
+                "            let mut one = mojolearn::%s::builder().build()?;" % e["name"],
+                "            one.fit(xv, &first[..])?;",
+                "            let whole = one.%s(xv)?;" % fn,
+                "            if whole.len() != 1 || whole.whole().rows() != %d || whole.whole().cols() != counts[0] {" % rows,
+                "                bad.push(format!(\"{what}: one output gives {} parts\", whole.len()));",
+                "            }",
+                "            Ok(bad)",
+                "        };",
+                "        match run() {",
+                "            Ok(bad) => failures.extend(bad),",
+                "            Err(e) => failures.push(format!(\"{what}: {e}\")),",
+                "        }",
+                "    }"]
+    out += ["    failures", "}"]
+    return out
 
 
 def render(manifest, conformance, function_conformance=None):
