@@ -32,7 +32,6 @@ from core.native_archive_span import ArchiveSpan
 from core.native_archive_linear import native_archive_field_index
 from core.native_archive_scalar_text import archive_data_word, archive_bytes_repr, archive_scalar_text
 from core.native_archive_unicode import archive_text_equal, archive_text_string
-from core.host_archive_gbdt import HostArchiveGBDT, host_archive_gbdt_text
 from std.math import isfinite, trunc
 from core.host_finite_scan import host_finite_status
 from umap.host_archive_native_run import _umap_whole, _umap_real
@@ -72,13 +71,7 @@ def archive_escaped(text: String) -> String:
     return text.replace(archive_mark(), archive_mark() + "U" + archive_mark())
 
 
-def _archive_gbdt_parse(text: String) raises -> HostArchiveGBDT:
-    """`host_archive_gbdt_text`, its refusals escaped (they may quote the
-    saved model text)."""
-    try:
-        return host_archive_gbdt_text(text)
-    except problem:
-        raise Error(archive_escaped(String(problem)))
+# `_archive_gbdt_parse`: core/native_archive_gbdt_text.mojo (lane split-seams-b: moved unchanged with its callers)
 
 
 def archive_repr_float(value: Float64) -> String:
@@ -567,33 +560,8 @@ def native_archive_gbdt_plan(members: List[NativeArchiveDecoded], numpy: Bool, p
     return plan^
 
 
-def native_archive_gbdt_text_plan(members: List[NativeArchiveDecoded], mut plan: NativeArchivePlan, numpy: Bool,
-                                  print_mode: Int, binding_error: String, binding: Bool,
-                                  layout: String) raises -> HostArchiveGBDT:
-    """`HostGBDT.from_file` / `host_model`, second part (after CPython decoded
-    the text): the parsed model text, its cross-checks against meta and bias,
-    the binding the model predicts with (`binding`; else ImportError with
-    `binding_error`), the optional saved numeric_mode, the loading class's
-    layout refusal (`layout`, where the old loader allocated), the category
-    map and the importances. Returns the parsed text (the adapter publishes
-    it as `_arrays`, as `host_archive_gbdt_state` does)."""
-    var parsed = _archive_gbdt_parse(archive_utf8_text(members[plan.blocks[ARCHIVE_GBDT_MODEL]]))
-    ref meta = members[plan.blocks[ARCHIVE_GBDT_META]]
-    if archive_i64(meta, 0) != parsed.metadata["n_input_features"] or archive_i64(meta, 1) != parsed.metadata["dim"]:
-        raise Error("saved gradient boosting metadata disagrees with its model text")
-    if archive_f64(members[plan.blocks[ARCHIVE_GBDT_BIAS]], 0) != parsed.bias:
-        raise Error("saved gradient boosting bias disagrees with its model text")
-    if not binding:
-        raise Error("ImportError: " + archive_escaped(binding_error))
-    if archive_has(members, "numeric_mode"):
-        var mode = archive_text(members, "numeric_mode", numpy, print_mode)
-        if mode != "fast" and mode != "identical":
-            raise Error("invalid saved numeric_mode")
-        plan.flags |= ARCHIVE_MODE_FAST if mode == "fast" else ARCHIVE_MODE_IDENTICAL
-    archive_layout(layout)
-    _gbdt_optional_tail(members, plan, parsed.metadata["n_input_features"])
-    plan.ints = [archive_i64(meta, 2)]
-    return parsed^
+# `native_archive_gbdt_text_plan`: core/native_archive_gbdt_text.mojo (lane split-seams-b: it parses the model text
+# with the gbdt code, which this shared reader does not import)
 
 
 def native_archive_public_gbdt_plan(members: List[NativeArchiveDecoded], numpy: Bool, print_mode: Int,
@@ -678,11 +646,7 @@ def native_archive_public_gbdt_ctr(members: List[NativeArchiveDecoded], mut plan
         plan.flags |= ARCHIVE_GBDT_CTR
 
 
-def native_archive_gbdt_dim(members: List[NativeArchiveDecoded]) raises -> Int:
-    """The output dimension the native text reader parses (the CPU binding's
-    route for a CTR text)."""
-    var model = archive_exact(members, "model", "<u1")
-    return host_archive_gbdt_text(archive_utf8_text(members[model])).metadata["dim"]
+# `native_archive_gbdt_dim`: core/native_archive_gbdt_text.mojo (lane split-seams-b)
 
 
 def native_archive_public_gbdt_tail(members: List[NativeArchiveDecoded], mut plan: NativeArchivePlan,

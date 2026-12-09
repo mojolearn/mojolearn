@@ -37,10 +37,11 @@ from core.archive_member_trees import archive_load_forest
 from core.native_archive_read import NativeArchiveDecoded
 from core.native_archive_reader import (
     NativeArchivePlan, native_archive_forest_plan, native_archive_forest_device, native_archive_text_check,
-    native_archive_gbdt_plan, native_archive_gbdt_text_plan, archive_utf8_text, archive_i64, archive_f64,
+    native_archive_gbdt_plan, archive_utf8_text, archive_i64, archive_f64,
     ARCHIVE_GBDT_MODEL, ARCHIVE_GBDT_META, ARCHIVE_GBDT_BIAS, ARCHIVE_GBDT_CATEGORY_MAP, ARCHIVE_GBDT_IMPORTANCES,
     ARCHIVE_MODE_FAST, ARCHIVE_MODE_IDENTICAL,
 )
+from core.native_archive_gbdt_text import native_archive_gbdt_text_plan  # lane split-seams-b (moved unchanged)
 
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 
