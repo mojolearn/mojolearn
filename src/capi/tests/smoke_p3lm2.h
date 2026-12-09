@@ -397,29 +397,10 @@ static void smoke_p3lm2(void) {
     /* 1. the config */
     OK(lm2_config(4, &cf, &cs));
     if (cs == 0) return;
-    int64_t r = 0, c = 0, t = -1, total = 0, tensors = 0;
-    OK(mojolearn_estimator_attribute("ByteLanguageModelConfig", cs, "n_total", &total, sizeof total,
-                                     MOJOLEARN_DTYPE_I64, &r, &c, &t));
-    OK(mojolearn_estimator_attribute("ByteLanguageModelConfig", cs, "n_tensors", &tensors, sizeof tensors,
-                                     MOJOLEARN_DTYPE_I64, &r, &c, &t));
-    CHECK(total == LM2_N && tensors == LM2_T, "ByteLanguageModelConfig: n_total %lld n_tensors %lld", (long long)total,
-          (long long)tensors);
-    int64_t reg = 0;
-    OK(lm2_call(cf, cs, MOJOLEARN_OP_TRANSFORM, lm2_query("ByteLanguageModelConfig", "parameter_registry"), NULL, 0,
-                0, MOJOLEARN_DTYPE_F32, NULL, &reg));
-    if (reg) {
-        int64_t offsets[LM2_T];
-        OK(mojolearn_result_get(reg, "offsets", offsets, sizeof offsets, MOJOLEARN_DTYPE_I64, &r, &c, &t));
-        /* embed 8 x 4, block0.norm1_w 4, w_q 4 x 4, w_k 2 x 4, w_v 2 x 4, w_o 4 x 4, norm2_w 4, gate / up 4 x 4,
-           down 4 x 4, lm_head 8 x 4 (bindings/byte_lm_metadata_pyapi_door.mojo `_Shape.shapes`) */
-        static const int64_t want[LM2_T] = {0, 32, 36, 52, 60, 68, 84, 88, 104, 120, 136};
-        for (int i = 0; i < LM2_T; i++) CHECK(offsets[i] == want[i], "registry offset %d = %lld", i, (long long)offsets[i]);
-        OK(mojolearn_result_free(reg));
-    }
-    int64_t bf = -1, bs = 0;
-    CHECK(lm2_config(5, &bf, &bs) != 0, "ByteLanguageModelConfig: d_model 5 != n_heads * head_dim was not refused");
-    CHECK(strcmp(last_error(), "ValueError: Byte-LM requires L <= 8192, DM = H*HD, H divisible by KV, and even HD") == 0,
-          "ByteLanguageModelConfig refusal text: %s", last_error());
+    int64_t r = 0, c = 0, t = -1;
+    /* lane csmoke2-b: the config's n_total / n_tensors / registry offsets and its d_model 5 refusal are the member cases
+       csmoke_b.p3lm2_config and _d_model_five; every trainer check below takes the config as a construct value
+       (shape=, FORM NEEDED CREF) */
 
     /* 2. three steps, then the same three through train_steps */
     int64_t f1 = -1, s1 = 0, f2 = -1, s2 = 0;

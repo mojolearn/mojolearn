@@ -1325,6 +1325,26 @@
      "calls": [
        {"method": "train", "arrays": [{"key": "X", "dtype": "U8", "shape": [1, 0], "data": []}, {"key": "y", "dtype": "I64", "shape": [0, 1], "data": []}],
         "refusal": {"any": true}}
-     ]}
+     ]},
+
+    {"name": "p3lm2_config",
+     "fixture": "capi/tests/smoke_p3lm2.h:394-418 smoke_p3lm2 (via lm2_config :46-59): ByteLanguageModelConfig(batch=1, length=4, d_model=4, n_heads=2, n_kv=1, head_dim=2, intermediate=4, n_layers=1, vocab_size=8): n_total 168, n_tensors 11, parameter_registry's offsets 0, 32, 36, 52, 60, 68, 84, 88, 104, 120, 136 (bindings/byte_lm_metadata_pyapi_door.mojo `_Shape.shapes`)",
+     "estimator": "ByteLanguageModelConfig",
+     "construct": [{"param": "batch", "kind": "int", "value": 1}, {"param": "length", "kind": "int", "value": 4}, {"param": "d_model", "kind": "int", "value": 4},
+                   {"param": "n_heads", "kind": "int", "value": 2}, {"param": "n_kv", "kind": "int", "value": 1}, {"param": "head_dim", "kind": "int", "value": 2},
+                   {"param": "intermediate", "kind": "int", "value": 4}, {"param": "n_layers", "kind": "int", "value": 1}, {"param": "vocab_size", "kind": "int", "value": 8}],
+     "calls": [
+       {"attribute": "n_total", "expect": [{"values": [168]}]},
+       {"attribute": "n_tensors", "expect": [{"values": [11]}]},
+       {"method": "parameter_registry", "expect": [{"of": "offsets", "values": [0, 32, 36, 52, 60, 68, 84, 88, 104, 120, 136]}]}
+     ]},
+
+    {"name": "p3lm2_config_d_model_five",
+     "fixture": "capi/tests/smoke_p3lm2.h:419-422 smoke_p3lm2: ByteLanguageModelConfig with d_model 5 (!= n_heads * head_dim) refused at construction",
+     "estimator": "ByteLanguageModelConfig",
+     "construct": [{"param": "batch", "kind": "int", "value": 1}, {"param": "length", "kind": "int", "value": 4}, {"param": "d_model", "kind": "int", "value": 5},
+                   {"param": "n_heads", "kind": "int", "value": 2}, {"param": "n_kv", "kind": "int", "value": 1}, {"param": "head_dim", "kind": "int", "value": 2},
+                   {"param": "intermediate", "kind": "int", "value": 4}, {"param": "n_layers", "kind": "int", "value": 1}, {"param": "vocab_size", "kind": "int", "value": 8}],
+     "refusal": {"text": "ValueError: Byte-LM requires L <= 8192, DM = H*HD, H divisible by KV, and even HD"}}
   ]
 }
