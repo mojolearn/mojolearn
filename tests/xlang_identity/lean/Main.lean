@@ -122,7 +122,9 @@ def runDigest (c : Json) (out : System.FilePath) : IO Unit := do
   let id ← IO.ofExcept (c.getObjValAs? String "id")
   let v ← IO.ofExcept (taggedValue (← IO.ofExcept (c.getObjVal? "value")))
   match ← Mojolearn.digest v with
-  | .text s =>
+  | .text j =>
+    -- (the output is JSON text, a JSON string of the 64 digits: read as JSON here, as Python's json.loads)
+    let s ← IO.ofExcept (Json.parse j >>= (·.getStr?))
     unless s.utf8ByteSize == 64 do throw (IO.userError s!"xlang_lean: {id}: digest answered {s}, not 64 hex digits")
     IO.FS.writeBinFile (out / s!"{id}.digest.bin") s.toUTF8
   | other => throw (IO.userError s!"xlang_lean: {id}: digest answered {other.render}, not a text")
