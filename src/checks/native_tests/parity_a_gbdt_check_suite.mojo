@@ -32,6 +32,9 @@ is the adapter's mapping, not checked here: plan 6b lists the core texts that lo
     20     the default feature_fraction 1.0 with cat_features [0]: admitted
     21     subsample 0.5 under the default (Bayesian, defaulted): "the default bootstrap_type='Bayesian'" ... "does not
            support subsample" (CatBoost's words, bootstrap_options.h:18)
+    22-26  class_weights under Logloss: [] "class_weights is empty", [1, -1] and [1, inf] "must have finite nonnegative
+           entries", [1, 2] admitted; [1, 1] under RMSE "not accepted with loss='RMSE'" (test_gbdt_input_safety.py
+           `test_nonfinite_class_weights_refused`)
 
 Every case builds its own values: independent units across the host cores (`check_cases`).
 """
@@ -39,10 +42,10 @@ from std.math import inf, nan
 from checks.native_tests.testsuite_cases import check_cases, require
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NUMBERS
 from gbdt.gbdt_schema import (
-    gbdt_store, _learner_defaults, _LOSS, _SUBSAMPLE, _CAT, _SCORE, _GROW, _GAIN, _HESSIAN, _FRACTION,
+    gbdt_store, _learner_defaults, _LOSS, _SUBSAMPLE, _CLASS_WEIGHTS, _CAT, _SCORE, _GROW, _GAIN, _HESSIAN, _FRACTION,
 )
 
-comptime PARITY_GBDT_CASES = 22
+comptime PARITY_GBDT_CASES = 27
 
 
 def _f(x: Float64) -> SchemaValue:
@@ -137,9 +140,33 @@ def store_case(unit: Int) raises:
         want = String("NotImplementedError: mojolearn: feature_fraction < 1 requires numeric features")
     elif unit == 20:
         v[_CAT] = _first_column()
-    else:
+    elif unit == 21:
         v[_SUBSAMPLE] = _f(0.5)
         want = String("the default bootstrap_type='Bayesian'")
+    else:
+        # class_weights under Logloss (RMSE has no classes): [] refused empty, [1, -1] and [1, inf] refused,
+        # [1, 2] admitted; [1, 1] under RMSE refused
+        v[_LOSS] = _t("Logloss")
+        var weights = SchemaValue(SCHEMA_VALUE_NUMBERS, 0.0, String(""))
+        if unit == 22:
+            want = String("class_weights is empty; pass None for none")
+        elif unit == 23:
+            weights.numbers.append(1.0)
+            weights.numbers.append(-1.0)
+            want = String("class_weights must have finite nonnegative entries")
+        elif unit == 24:
+            weights.numbers.append(1.0)
+            weights.numbers.append(inf[DType.float64]())
+            want = String("class_weights must have finite nonnegative entries")
+        elif unit == 25:
+            weights.numbers.append(1.0)
+            weights.numbers.append(2.0)
+        else:
+            v[_LOSS] = _t("RMSE")
+            weights.numbers.append(1.0)
+            weights.numbers.append(1.0)
+            want = String("class_weights is not accepted with loss='RMSE'")
+        v[_CLASS_WEIGHTS] = weights^
     var said = _refusal(v)
     if want.byte_length() == 0:
         require(said.byte_length() == 0, "case " + String(unit) + ": admitted values were refused: " + said)
