@@ -361,9 +361,11 @@ def _run(row, args, adata=None, joint=False):
     plan = _core("anndata_plan")(row["name"], _json.dumps(arguments), _json.dumps(container), joint=joint)
     if isinstance(plan, (str, bytes, bytearray)):
         plan = _json.loads(plan)
+    # the reads in the old driver's order: the rules' (keywords), then the method keywords' (gr.spatial_autocorr's
+    # gene positions, refused before X or the graph is read), then the positional inputs
     keywords = _resolve(adata, plan["keywords"], objects)
-    inputs = _resolve(adata, plan["inputs"], objects)
     extra = _resolve(adata, plan["extra"], objects)
+    inputs = _resolve(adata, plan["inputs"], objects)
     api = _api(plan["api"])
     if plan["method"] is None:
         model, result = None, api(*inputs, **keywords, **extra)
