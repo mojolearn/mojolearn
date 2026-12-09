@@ -92,6 +92,7 @@ from core.member_abi import (
     MEMBER_HOME_HOST, MEMBER_BLOCK_FITTED_SHAPE, MEMBER_SERIES_MAJOR,
 )
 from core.member_labels import MEMBER_CLASSES_LABELS
+from core.admitted_weights import admitted_fill  # lane doors-meta D6: a 0-d sample_weight broadcast to X's rows
 from core.index_base import index_base_add as _add_base  # the body moved unchanged (lane split-coremove, 2026-12-08)
 from core.member_host_surface import member_host_defaults, member_host_shape, member_host_shape_from_fit
 from core.member_host_door import (
@@ -335,9 +336,15 @@ def _x_cols(call: MemberCall, x_dtype: Int, cols: Int) -> Int:
 
 
 def _w_view(weights: Int, weights_len: Int, weights_dtype: Int) -> MemberMatrix:
-    """A call's sample weights: `_view` (a vector), or a STRIDED word's placeholder (`_y_view`'s rule)."""
+    """A call's sample weights: `_view` (a vector), or a STRIDED word's placeholder (`_y_view`'s rule). Lane
+    doors-meta D6: a non-NULL pointer with weights_len 0 is GIVEN and EMPTY (`_y_view`'s decision (o) rule): kept
+    with its address (given() stays false) so `_strided_in` refuses it in the deleted door's words, as
+    `check_sample_weight` did (e8b04101e1^ bindings/admitted_family_door.mojo:412 `_weight_buffer`); it was read as
+    "not given" and ignored. One compare per call."""
     if weights != 0 and (weights_dtype & ADMIT_LAYOUT_STRIDED) != 0:
         return MemberMatrix(weights, 1, 1, weights_dtype)
+    if weights != 0 and weights_len == 0:
+        return MemberMatrix(weights, 0, 1, weights_dtype)
     return _view(weights, weights_len, 1, weights_dtype)
 
 
@@ -353,11 +360,13 @@ struct _StridedHeld(Movable):
     var x: List[UInt64]
     var y: List[UInt64]
     var weights: List[UInt64]
+    var weights_fill: List[Float32]  # lane doors-meta D6: a 0-d sample_weight broadcast to X's rows
 
     def __init__(out self):
         self.x = List[UInt64]()
         self.y = List[UInt64]()
         self.weights = List[UInt64]()
+        self.weights_fill = List[Float32]()
 
 
 def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _StridedHeld) raises:
@@ -391,9 +400,26 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
         if a.rows == 0:
             call.y.data = a.address if a.address != 0 else 1  # a given empty y stays given (decision (o))
     if (call.weights.dtype & ADMIT_LAYOUT_STRIDED) != 0 and call.weights.data != 0:
-        var a = admission_array(call.weights.data, ADMIT_ACCEPT_FLOATS, ADMIT_RANK_1, "sample_weight", False, True,
+        # lane doors-meta D6: rank 0 too (bit 1 << 0), a scalar weight broadcast to X's rows as the deleted door did
+        # (e8b04101e1^ bindings/admitted_family_door.mojo:412 `_weight_buffer`, scikit-learn's _check_sample_weight)
+        var a = admission_array(call.weights.data, ADMIT_ACCEPT_FLOATS, ADMIT_RANK_1 | 1, "sample_weight", False, True,
                                 held.weights)
-        call.weights = MemberMatrix(a.address, a.rows, 1, a.dtype)
+        if a.rank == 0:
+            var value = Float32(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a.address)[]) if (
+                (a.dtype & 255) == MEMBER_F64) else MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a.address)[]
+            var n = call.x.rows if call.x.data != 0 else 0
+            held.weights_fill = List[Float32](unsafe_uninit_length=max(n, 1))
+            admitted_fill[DType.float32](MutPointer[Float32, MutUntrackedOrigin](
+                unsafe_from_address=Int(held.weights_fill.unsafe_ptr())), n, value)  # row tasks across the cores
+            call.weights = MemberMatrix(Int(held.weights_fill.unsafe_ptr()), n, 1, MEMBER_F32)
+        else:
+            call.weights = MemberMatrix(a.address, a.rows, 1, a.dtype)
+            if a.rows == 0:
+                call.weights.data = a.address if a.address != 0 else 1  # given and empty (below), as y's rule
+    if call.weights.data != 0 and call.weights.rows == 0 and call.x.rows > 0:
+        # lane doors-meta D6: a GIVEN EMPTY sample_weight (`_w_view`) is refused in the deleted door's words
+        # (check_sample_weight, e8b04101e1^ bindings/admitted_family_door.mojo:412); one compare for every other call
+        raise Error("ValueError: sample_weight.shape == (0,), expected (" + String(call.x.rows) + ",)!")
 
 
 def _x_view(x: Int, rows: Int, cols: Int, x_dtype: Int) -> MemberMatrix:

@@ -387,6 +387,13 @@ static void fam2a_weights_case(void) {
                                  NULL, NULL, NULL, NULL),
             "SGDRegressor.fit with 3 sample weights for 12 rows");
     EXPECT_TEXT("sample_weight.shape == (3,), expected (12,)!");
+    /* lane doors-meta D6: a non-NULL weights pointer with weights_len 0 is a GIVEN EMPTY sample_weight, refused in the
+     * deleted door's words (check_sample_weight); it was read as "none" and ignored */
+    REFUSED(mojolearn_member_fit(family, state, MOJOLEARN_CONFORMANCE_X, n, d, MOJOLEARN_DTYPE_F32, MOJOLEARN_CONFORMANCE_Y,
+                                 n, 1, MOJOLEARN_DTYPE_F32, w, 0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL,
+                                 NULL, NULL, NULL, NULL),
+            "SGDRegressor.fit with an empty sample_weight");
+    EXPECT_TEXT("sample_weight.shape == (0,), expected (12,)!");
     OK(mojolearn_member_free(family, state));
 }
 
