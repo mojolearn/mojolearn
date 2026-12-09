@@ -134,14 +134,23 @@ for _name, _where in _runtime.EXCEPTION_MODULES.items():
     for _module in _where:
         _m = _modules.get(_module)
         if _m is None:
-            _full = __name__ + "." + _module
-            _m = _sys.modules.get(_full)
-            if _m is None:
-                _m = _types.ModuleType(_full, "The public module `%s` of the Mojolearn core." % _module)
-                _m.__all__ = []
-                _sys.modules[_full] = _m
-                setattr(_sys.modules[__name__], _module, _m)
-                _public.append(_module)
+            # each part of a dotted module made and set on its parent, as the estimators' modules above (audit
+            # deleted-api-audit: "models.config" was set as one attribute named "models.config" when no estimator had
+            # made that module first)
+            _parent = _sys.modules[__name__]
+            _path = []
+            for _part in _module.split("."):
+                _path.append(_part)
+                _full = __name__ + "." + ".".join(_path)
+                _m = _sys.modules.get(_full)
+                if _m is None:
+                    _m = _types.ModuleType(_full, "The public module `%s` of the Mojolearn core." % ".".join(_path))
+                    _m.__all__ = []
+                    _sys.modules[_full] = _m
+                    setattr(_parent, _part, _m)
+                    if len(_path) == 1:
+                        _public.append(_part)
+                _parent = _m
             _modules[_module] = _m
         setattr(_m, _name, _cls)
         _m.__all__.append(_name)
