@@ -1157,6 +1157,11 @@ struct SchemaGate(Copyable, Movable):
         self.text = String("")
 
 
+#: lane thin2-core (row 23; SchemaMethod.x_vector): the form a method gives a rank-1 X
+comptime METHOD_X_VECTOR_ROW = 1
+comptime METHOD_X_VECTOR_COLUMN = 2
+
+
 struct SchemaMethod(Copyable, Movable):
     """One public method: its member operation (MEMBER_OP_*), the operation whose training-row output a fit also
     writes (`fit_output`, 0 none), its inputs (SCHEMA_INPUT_* mask), its output form (SCHEMA_OUTPUT_*), dtype
@@ -1324,6 +1329,10 @@ struct SchemaMethod(Copyable, Movable):
     # or "bool" (`out_text_bool`: the same bytes as MOJOLEARN_DTYPE_BOOL). 0 none: one compare per RESULT call
     var out_text_string: Int
     var out_text_bool: Int
+    # lane thin2-core (row 23; capi `_strided_in`): a rank-1 X (a strided descriptor of rank 1) this method admits:
+    # METHOD_X_VECTOR_ROW ("x_vector_row": one row of d values, the copulas' logpdf), METHOD_X_VECTOR_COLUMN
+    # ("x_vector_column": n rows of one value, Cholesky.solve's B); 0 none (refused as every rank-1 X)
+    var x_vector: Int
     # ---- lane core-params W1 (applied by lane wire5-core, interface version 14; WIRE_MOVE_CONTRACT.md A4): the call
     # forms the core decides (core/member_call_forms.mojo). Every list empty for a method without the schema key: a call
     # of it pays one length test.
@@ -1419,6 +1428,7 @@ struct SchemaMethod(Copyable, Movable):
         self.fold_pairs = False
         self.out_text_string = 0
         self.out_text_bool = 0
+        self.x_vector = 0
         self.flag_names = List[String]()
         self.flag_methods = List[Int]()
         self.flag_exclusive = String("")

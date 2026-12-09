@@ -226,6 +226,7 @@ from core.member_param_tree import tree_fold_words
 from core.member_untyped import UNTYPED_MARK
 from core.array_contiguous import array_contiguous  # thin-core audit: a C-order copy of a described array
 from core.member_schema_types import SCHEMA_INTEGERS_BOOLS
+from core.member_schema_types import METHOD_X_VECTOR_ROW  # lane thin2-core (row 23): a rank-1 X's form
 from core.member_schema_types import SCHEMA_ARRAY_FROM_F32, SCHEMA_ARRAY_FROM_F16  # lane leftovers-b
 from core.member_abi import MEMBER_X_AS_GIVEN, MEMBER_Y_AS_GIVEN, MEMBER_DATETIME_NS, MEMBER_I32, MEMBER_U8
 from core.member_abi import MEMBER_X_FP_WORDS  # lane doors-data D5
@@ -408,7 +409,22 @@ def _keep_label_source(entry: MemberStatePtr, held: _StridedHeld):
         entry[].record.y_dtype = held.y_source
 
 
-def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _StridedHeld) raises:
+def _x_vector(entry: MemberStatePtr, op: Int, method_query: Int, x: Int, x_dtype: Int) -> Int:
+    """Lane thin2-core (row 23): the form the called method gives a RANK-1 X (SchemaMethod.x_vector: 1 one row, 2 one
+    column, 0 none), read only when X is a strided descriptor of rank 1 (word 2 of mojolearn_strided); 0 otherwise.
+    One bit test for every call without a strided X, one word read with one."""
+    if x == 0 or (x_dtype & ADMIT_LAYOUT_STRIDED) == 0 or (x_dtype & TABLE_X) != 0:
+        return 0
+    if Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=x)[2]) != 1 or not entry[].record.named():
+        return 0
+    try:
+        var m = _method_index(entry[].record, op, method_query)
+        return schema_estimator_ref(entry[].record.index)[].methods[m].x_vector if m >= 0 else 0
+    except:
+        return 0
+
+
+def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _StridedHeld, x_vector: Int = 0) raises:
     """THE STRIDED X, y AND WEIGHTS of a call (interface version 14, lane core-admission W-ADM2, applied by lane
     wire5-core at the C boundary so no core cast changes its signature): each view whose dtype word carries
     MOJOLEARN_LAYOUT_STRIDED is admitted by core/admission_array.mojo `admission_array` in Python's words and replaced by
@@ -431,11 +447,21 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
             # lane doors-data D5: fingerprint words (uint8 / int8 / bool / int16 / uint16 / uint32 / uint64) by pointer,
             # their bytes read as packed bits by the k-NN member; one AND for every other state
             accept |= _ACCEPT_FP_WORDS
-        var a = admission_array(call.x.data, accept, ADMIT_RANK_2 | 8, "X", False, not given, held.x)
+        # lane thin2-core (row 23): a rank-1 X is admitted for a method that states its form (`x_vector`), else refused
+        # in the admission's words as before
+        var x_ranks = ADMIT_RANK_2 | 8 | (ADMIT_RANK_1 if x_vector != 0 else 0)
+        var a = admission_array(call.x.data, accept, x_ranks, "X", False, not given, held.x)
         var steps = 0
         if a.rank == 3:
             steps = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call.x.data)[7])  # extents[1]
-        call.x = MemberMatrix(a.address, a.rows, a.cols, a.dtype)
+        if a.rank == 1:
+            var n = a.rows * max(a.cols, 1)
+            if x_vector == METHOD_X_VECTOR_ROW:
+                call.x = MemberMatrix(a.address, 1, n, a.dtype)  # d values: ONE row (1, d)
+            else:
+                call.x = MemberMatrix(a.address, n, 1, a.dtype)  # n values: one column (n, 1)
+        else:
+            call.x = MemberMatrix(a.address, a.rows, a.cols, a.dtype)
         call.x.steps = steps
     if (call.y.dtype & ADMIT_LAYOUT_STRIDED) != 0 and call.y.data != 0:
         var given = (mask & MEMBER_Y_AS_GIVEN) != 0
@@ -938,7 +964,9 @@ def mojolearn_member_call(family: Int, state: Int, op: Int, x: Int, rows: Int, c
         # SCORE's sample_weight, float32 or float64 as the caller holds it (cast once by the core's door)
         call.weights = _w_view(weights, weights_len, weights_dtype)
         var strided = _StridedHeld()
-        _strided_in(call, entry[].record.mask, family, strided)  # interface version 14: four bit tests without one
+        # (lane thin2-core, row 23: a rank-1 X in the method's stated form; one bit test without a strided X)
+        _strided_in(call, entry[].record.mask, family, strided,
+                    _x_vector(entry, op, query - 1 if query > 0 else -1, x, x_dtype & ~CAPI_ARRAY_INOUT))
         call.dst = _view(dst, dst_rows, dst_cols, dst_dtype)
         call.flags = 0
         if query > 0:
@@ -1708,7 +1736,9 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         call.y = _y_view(y, y_rows, y_cols, y_dtype)
         call.weights = _w_view(weights, weights_len, weights_dtype)
         var strided = _StridedHeld()
-        _strided_in(call, entry[].record.mask, family, strided)  # interface version 14: four bit tests without one
+        # (lane thin2-core, row 23: a rank-1 X in the method's stated form; one bit test without a strided X)
+        _strided_in(call, entry[].record.mask, family, strided,
+                    _x_vector(entry, op, method_query, x, x_dtype & ~CAPI_ARRAY_INOUT) if op != MEMBER_OP_FIT else 0)
         var names_held = List[UInt64]()
         if len(feature_names) > 0 and op != MEMBER_OP_FIT:
             _feature_names_x(entry, call, feature_names, op, method_query, names_held)  # row 32: X by name

@@ -5366,6 +5366,12 @@ def method_pass3_lines(e, m, k, texts):
         out.append("    m%d.out_text_string = %d" % (k, string_bits))
     if bool_bits:
         out.append("    m%d.out_text_bool = %d" % (k, bool_bits))
+    # lane thin2-core (row 23): the rank-1 X the core admits for this method (SchemaMethod.x_vector: 1 one row, 2 one
+    # column), was Python's `_row_of` / `_column_of` and R's / MATLAB's rank rules
+    if m.get("x_vector_row"):
+        out.append("    m%d.x_vector = 1" % k)
+    elif m.get("x_vector_column"):
+        out.append("    m%d.x_vector = 2" % k)
     # lane runtime-decisions (an output's "none_negative"): the integer fields the core answers as None when negative
     none_neg = sum(1 << j for j, o in enumerate(m.get("outputs") or []) if isinstance(o, dict)
                    and o.get("none_negative"))
