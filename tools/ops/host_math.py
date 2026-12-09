@@ -36,7 +36,8 @@ Modular" otherwise forbids: an authorized exception, like the PTX .rn pin (tools
 
 THE SWITCH. MOJOLEARN_HOST_MATH_OWNED, default 1 (on, as the old build ran it unconditionally). Off (=0), nothing is
 renamed and no helper is built: the AUDIT alone runs, so an identical library or a bundled runtime library that still
-imports a C99 math function FAILS its build or its wheel audit; it never ships unprotected.
+imports a C99 math function FAILS its build; tools/ops/capi_wheel.py pack and the release box job refuse the switch
+off outright. It never ships unprotected.
 
 THE AUDIT refuses, in every identical library, every unit, the selector, every bundled runtime library: an undefined
 symbol in MATH_SYMBOLS (the C99 math entry points in their double, float and long double forms, and the private
@@ -48,7 +49,8 @@ bits across machines); the runtime libraries are shared by both modes and are al
 
 LIEF (1.0.0, pixi.toml [feature.pkg.pypi-dependencies]) is a BUILD tool only, needed by `pin` when a rename is due;
 `require` finds a Python that has it (MOJOLEARN_HOST_MATH_PYTHON, this interpreter, the pixi `pkg` environment, else
-`pixi install --locked -e pkg` once) and refuses in words without it. The audit needs no LIEF and no tool.
+`pixi install --locked -e pkg` once) and refuses in words without it. The audit needs no LIEF; on disk it also reads
+every library with `nm` (refused without it).
 
 PARALLEL PLAN (AGENTS.md hard rules): the libraries are independent units; `pin` and `audit` given several run them in
 a process pool, workers = min(libraries, the cores this process may use, the memory available / (4 x the largest

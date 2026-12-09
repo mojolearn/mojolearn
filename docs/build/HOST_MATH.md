@@ -15,15 +15,18 @@ in e8b04101e1, restored 2026-12-09):
   core libraries: the `checks/numerics.mojo` log, log2 and exp polynomials (contraction off, only the explicit fma
   sites fuse), `log10` exact at every normal decimal power, `log2f` as the rounded double `log2`, the hardware square
   root (correctly rounded on both baselines), and exact bit operations for `frexp`, `ldexp`, `modf` and `lround`.
-  Linux x86-64-v3 (armv8-a on ARM64 Linux) with no libc; macOS arm64 at the Apple M1 baseline, macOS 11. It imports
+  Linux x86-64-v3 (armv8-a on ARM64 Linux) with no libc and no stack protector; macOS arm64 at the Apple M1 baseline, macOS 11. It imports
   nothing.
 - **What the stage rewrites.** `tools/ops/host_math.py pin` renames each libm import in `NAMES` (`sqrt log log2
   log2f log10 frexp ldexp lround modf`) to its owned entry point (`sqrt` becomes `mojolearn_sqrt`), drops the libm
-  dependency (ELF) and adds `libMojolearnMath` in its place (ELF: `DT_NEEDED libMojolearnMath.so` with `$ORIGIN` in
-  the search path; Mach-O: `@loader_path/libMojolearnMath.dylib`, then an ad-hoc re-sign). It runs on every `identical`
+  dependency (ELF) and adds `libMojolearnMath` in its place (ELF: `DT_NEEDED libMojolearnMath.so` with `$ORIGIN`
+  appended to the RUNPATH or RPATH, or a new DT_RPATH when it has neither, so the R, Go, C++ and MATLAB adapters'
+  program DT_RPATH still finds a dev-tree core's runtime libraries; Mach-O: `@loader_path/libMojolearnMath.dylib`, then an ad-hoc re-sign). It runs on every `identical`
   library the build makes (`tools/ops/capi_build.sh` on the single library, `tools/ops/capi_split.py` on the front and
   every unit in its build worker, last of each library's gates and before `units.json` hashes it) and on every Mojo
-  runtime library `tools/ops/capi_wheel.py pack` bundles. A library with nothing to rename is not written.
+  runtime library `tools/ops/capi_wheel.py pack` bundles. A library with nothing to rename is not written. libm is never dropped while it still serves an import:
+  every undefined symbol the build host's libm defines (not only the C99 names: fenv, `nan`, ...) that the stage does
+  not rename is refused first, and nothing is written.
 - **What it costs at run time.** Nothing but the renamed call: the dynamic linker binds the import directly to the
   owned function. No wrapper, no table, no indirection beyond the PLT slot the libm call already used; the helper is
   loaded once with the library.
@@ -31,7 +34,9 @@ in e8b04101e1, restored 2026-12-09):
   audit` (on the packed bytes) refuse any `identical` library, split unit, the selector or a bundled runtime library
   that imports a C99 math function (`MATH_SYMBOLS`: every C99 entry point in its double, float and long double forms,
   and Apple's private `__sincosf_stret` family) or depends on libm, a bundled libm, and a shipped helper that does not
-  export what the libraries import or that imports anything. Each refusal names its (library, symbol) pair. A name the
+  export what the libraries import or that imports anything. A library of which no undefined symbol is read, a
+  library on disk that `nm` cannot read, and a shipped `.so`/`.dylib` that is not an ELF or Mach-O image are refused
+  too: an empty read proves nothing. Each refusal names its (library, symbol) pair. A name the
   stage does not rename fails closed: the fix is an owned body in `portable_math.c` and the name in `NAMES`, or, for
   the core's own code, a route through `checks/numerics.mojo`.
 - **`fast`.** `fast` libraries are never renamed and never refused (recorded in the audit row), as the old build
@@ -41,8 +46,8 @@ in e8b04101e1, restored 2026-12-09):
 ## The switch
 
 One stage, one switch: `MOJOLEARN_HOST_MATH_OWNED`, default `1` (on). With `0` nothing is built or renamed and the
-audit alone runs, so an `identical` library or a bundled runtime library that imports libm fails its build or the
-wheel audit. It never ships unprotected.
+audit alone runs, so an `identical` library that imports libm fails its build. A release never runs with it off:
+`tools/ops/capi_wheel.py pack` and `tools/ops/capi_release_build_job.sh` refuse `0`. It never ships unprotected.
 
 ## Build tools
 
@@ -51,7 +56,7 @@ never a runtime dependency. `tools/ops/host_math.py require` finds a Python with
 running interpreter, or the `pkg` environment, installed once with `pixi install --locked -e pkg`) and an optimized
 `identical` build without it is refused in words before the compile. The laptop's `-O0` compile check
 (`capi_build.sh --compile-check`) builds no library and needs none of this. The helper needs a C compiler (`$CC`, else
-`cc`, `clang` on macOS). The audit needs no tool. The Linux release box job (`tools/ops/capi_release_build_job.sh`)
+`cc`, `clang` on macOS). The wheel audit needs no tool; the build-time audit also reads every library with `nm` and refuses without it. The Linux release box job (`tools/ops/capi_release_build_job.sh`)
 installs the `pkg` environment; the Apple workflow installs `default pkg`.
 
 ## Why the build rewrites toolchain output
