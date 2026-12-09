@@ -57,7 +57,7 @@ jobs:
       - name: Scheduler and checkpoint regressions (CPU only, no bindings)
         run: |
           /tmp/yaml-venv/bin/pip install --quiet pytest==8.3.5 numpy==2.2.6
-          /tmp/yaml-venv/bin/python -m pytest -q tools/test_mac_slot.py tools/test_logical_shard_identity.py tools/tests/test_check_split_seams.py tools/tests/test_check_pipefail_pipes.py tools/tests/test_check_src_mojo_only.py
+          /tmp/yaml-venv/bin/python -m pytest -q tools/test_mac_slot.py tools/test_logical_shard_identity.py tools/tests/test_check_split_seams.py tools/tests/test_check_pipefail_pipes.py tools/tests/test_check_src_mojo_only.py tools/tests/test_identity_math_lint.py
       # (lane verify-in-core round 3, sub-lane T3, 2026-12-08: the old release gate's measurement smoke test and the
       # light-route release check's test are deleted with those tools)
       - name: Every place that states the package version says capi/VERSION
@@ -88,6 +88,12 @@ jobs:
         # `SRC_NOT_MOJO <path>: <why>` line per Python file or other program under src/; its test runs above; the same
         # check as merge_checks.sh `srconly`
         run: python3 tools/ops/check_src_mojo_only.py
+      - name: Identical code calls the owned math, never raw std.math
+        # lane mathlint (2026-12-09): tools/identity_math_lint.py over the .mojo files under src/ (import-root-relative
+        # names, as its allow list tools/identity_math_lint_allow.txt writes them): a raw transcendental or sqrt, or a
+        # float-exponent `**`, outside checks/numerics.mojo's seams and the allow list fails, and so does an allow line
+        # that matches nothing; its test runs above; the same check as merge_checks.sh `mathlint`
+        run: python3 tools/identity_math_lint.py
       - name: Shared code never imports family code (the layering of the core)
         # lane split-build round 3 (sub-lane split-layering, 2026-12-08): tools/ops/check_layering.py over the C
         # library's import graph, placed by tools/ops/layering.json and tools/ops/capi_units.json; the report first
