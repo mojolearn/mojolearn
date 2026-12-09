@@ -1664,9 +1664,15 @@ struct SchemaAttribute(Copyable, Movable):
     # its index, -1 none)
     var item_keys: List[String]
     var keys_from_at: Int
+    # lane thin7-core (item 2; the old package's IncrementalPCA / KernelPCA took an assigned components_ /
+    # eigenvectors_ into the next call): a whole-block attribute the caller may ASSIGN on a fitted state
+    # (core/member_schema_run.mojo `schema_attribute_assign`, capi mojolearn_estimator_set_attribute): the new values,
+    # the attribute's own shape, are imported into the state's block. GEN: "assignable"
+    var assignable: Bool
 
     def __init__(out self, var name: String, source: Int, block: Int, index: Int, rank: Int, dtype: Int):
         self.name = name^
+        self.assignable = False
         self.source = source
         self.block = block
         self.index = index

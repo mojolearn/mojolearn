@@ -525,6 +525,7 @@ _estimator_method = _C["mojolearn_estimator_method"]
 _attribute_info = _C["mojolearn_estimator_attribute_info"]
 _attribute = _C["mojolearn_estimator_attribute"]
 _attribute_item = _C["mojolearn_estimator_attribute_item"]
+_set_attribute = _C["mojolearn_estimator_set_attribute"]  # lane thin7-core (item 2)
 _new_with_handles = _C["mojolearn_estimator_new_with_handles"]
 _set_params = _C["mojolearn_estimator_set_params"]
 _get_param = _C["mojolearn_estimator_get_param"]
@@ -4842,13 +4843,29 @@ class _Estimator:
             self.set_params(**{name: value})
             return
         if name not in self._PARAM_SET and isinstance(getattr(type(self), name, None), _FITTED_DESCRIPTORS):
-            # lane thin6-core (item 3; parity audit: `_Attribute` had no __set__, so an assignment silently shadowed the
-            # core's fitted value and the next call never saw it): a fitted attribute is the core's state, read-only
-            # here; refused in words naming the native way, before anything is stored. One class lookup per
-            # assignment of a name that is no parameter (never on a call path)
-            raise AttributeError("%s.%s is a fitted attribute the core holds and is read-only: fit again (or set the "
-                                 "parameter it comes from with set_params) to change it" % (type(self).__name__, name))
+            # lane thin7-core (item 2; was thin6-core's refusal here): a fitted attribute is the core's state; the
+            # assignment is the core's (mojolearn_estimator_set_attribute: an attribute the schema declares
+            # assignable, IncrementalPCA.components_ / KernelPCA.eigenvectors_, is taken by the next call; any other
+            # is refused in the core's words). One class lookup per assignment of a name that is no parameter
+            self._assign_attribute(name, value)
+            return
         object.__setattr__(self, name, value)
+
+    def _assign_attribute(self, name, value):
+        """mojolearn_estimator_set_attribute: `value` laid out once as dense row-major float32 (as it is) or float64
+        (one conversion, glue) and handed over whole; the core checks the attribute, shape and dtype and copies it."""
+        arr = _laid_out(value, name)
+        arr = _np.ascontiguousarray(arr, dtype=_np.float32 if arr.dtype == _np.float32 else _np.float64)
+        rows, cols = (arr.shape[0], arr.shape[1]) if arr.ndim == 2 else ((1, arr.shape[0]) if arr.ndim == 1
+                                                                          else (1, arr.size))
+        code = DTYPE_F32 if arr.dtype == _np.float32 else DTYPE_F64
+        d = self.__dict__
+        with d["_lock"]:
+            rc = _set_attribute(self._NAME_B, self._live(), name.encode("utf-8"), arr.ctypes.data, rows, cols, code)
+            if rc:
+                _raise("estimator_set_attribute", rc)
+            d.pop(name, None)  # a cached read of it is stale now
+        del arr
 
     def get_params(self, deep=True):
         """The estimator's parameters, by name: the values it was made with (scikit-learn's get_params). With

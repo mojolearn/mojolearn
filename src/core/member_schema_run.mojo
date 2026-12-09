@@ -32,6 +32,7 @@ from core.member_abi import (
     MemberCall, MemberPlan, MemberMatrix, member_call, MEMBER_OP_EXPORT, MEMBER_I64, MEMBER_I32, MEMBER_F32,
     MEMBER_F64, MEMBER_U8, MEMBER_BLOCK_SCALARS, MEMBER_NONE,
 )
+from core.member_abi import MEMBER_OP_IMPORT  # lane thin7-core (item 2): `schema_attribute_assign`
 from core.member_host_surface import member_host_shape
 from core.member_families import MEMBER_FAMILY_NN_BLOCK, MEMBER_FAMILY_LM_TOKENIZER
 # the same word as core/member_host_door.mojo MEMBER_LAYOUT_COLUMN_MAJOR (256), read from the light result store so
@@ -129,6 +130,47 @@ struct SchemaAttributeRead(Copyable, Movable):
 
     def bytes(self) -> Int:
         return self.rows * self.cols * self.element_bytes()
+
+
+def schema_attribute_assign(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator,
+                            which: Int, src: Int, rows: Int, cols: Int, dtype: Int) raises:
+    """ASSIGN fitted attribute `which` of `state` (lane thin7-core, item 2; the old package's IncrementalPCA /
+    KernelPCA took an assigned components_ / eigenvectors_ into their next call, e8b04101e1^ bindings/mojolearn/
+    _decomp_ipca.py): only an attribute the schema declares "assignable" (a whole numeric export block); the new
+    values are `rows` x `cols` dense row-major float32 or float64 words at `src`, the attribute's CURRENT shape (read
+    once here, the state's own refusal when unfitted). They are imported into the state's block by the member's IMPORT
+    (the one op a model load writes blocks with), float64 converted once to float32. Every refusal is in Python's words
+    (AttributeError for an attribute that is not assignable, ValueError for a shape, TypeError for a dtype). Once per
+    assignment; nothing on any call path."""
+    if which < 0 or which >= len(e.attributes):
+        raise Error("ValueError: mojolearn core: " + e.name + " has no attribute " + String(which))
+    ref a = e.attributes[which]
+    if not a.assignable or a.source != SCHEMA_ATTR_BLOCK:
+        raise Error("AttributeError: " + e.name + "." + a.name + " is a fitted attribute the core holds and is read-only:"
+            + " fit again (or set the parameter it comes from with set_params) to change it")
+    if src == 0 or rows < 0 or cols < 0:
+        raise Error("ValueError: " + e.name + "." + a.name + ": the assigned array is NULL or has a negative extent")
+    var now = schema_attribute_read(plan, record, state, e, which)  # the fitted shape (unfitted: the state's words)
+    if now.rows != rows or now.cols != cols:
+        raise Error("ValueError: " + e.name + "." + a.name + " has shape (" + String(now.rows) + ", "
+            + String(now.cols) + "); the assigned array has shape (" + String(rows) + ", " + String(cols) + ")")
+    var n = rows * cols
+    var held = List[Float32]()
+    var address = src
+    if dtype == MEMBER_F64:
+        held = List[Float32](length=max(n, 1), fill=Float32(0))
+        var from64 = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=src)
+        for i in range(n):  # one conversion of the assigned values (once per assignment)
+            held[i] = Float32(from64[i])
+        address = Int(held.unsafe_ptr())
+    elif dtype != MEMBER_F32:
+        raise Error("TypeError: " + e.name + "." + a.name + " takes float32 or float64 values")
+    var call = MemberCall(plan.route, state)
+    call.block = a.block
+    call.flags = 0  # one block into a fitted state: never MEMBER_IMPORT_DONE (the state stays fitted as it is)
+    call.x = MemberMatrix(address, rows, cols, MEMBER_F32)
+    _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
+    _ = len(held)  # read through `address` by the IMPORT above: alive past it
 
 
 def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator,

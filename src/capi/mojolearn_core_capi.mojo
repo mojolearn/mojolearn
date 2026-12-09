@@ -5831,3 +5831,42 @@ def mojolearn_result_digest(result: Int, name: Int, buf: Int, cap: Int, length: 
         return CAPI_OK
     except error:
         return _refused(String(error))
+
+
+# ---- lane thin7-core (wave 6, appended): entries the adapters' last decisions moved into the core
+
+
+from core.member_schema_run import schema_attribute_assign  # lane thin7-core (item 2)
+from core.process_lock import ProcessLockScope as _Thin7LockScope  # (aliased: the C root's own import is dev-cpu-audit's)
+
+#: the forwarded-entry slot of mojolearn_estimator_set_attribute (core/column_forward.mojo COLUMN_FORWARD_SLOTS 64:
+#: the C root numbers its own from 0 upward; this lane's appended entries count down from the last slot)
+comptime _FW_SET_ATTRIBUTE = 63
+
+
+@export
+def mojolearn_estimator_set_attribute(estimator: Int, state: Int, attribute: Int, src: Int, rows: Int, cols: Int,
+                                      dtype: Int) abi("C") -> Int:
+    """ASSIGN A FITTED ATTRIBUTE (lane thin7-core, item 2; the old package's IncrementalPCA.components_ /
+    KernelPCA.eigenvectors_ assigned and used by the next call): `rows` x `cols` dense row-major MOJOLEARN_DTYPE_F32 or
+    _F64 values at `src`, the attribute's current shape, into fitted `state`. Only an attribute the schema declares
+    assignable (core/member_schema_run.mojo `schema_attribute_assign`); any other is refused in Python's AttributeError
+    words, a wrong shape in ValueError's, a dtype in TypeError's. The values are copied: src is not kept. Under the
+    process lock as every call naming a state of a kind without MOJOLEARN_GIL_FREE (core/process_lock.mojo). Once per
+    assignment."""
+    if attribute == 0 or src == 0:
+        return _arguments("mojolearn_estimator_set_attribute: attribute and src must not be NULL")
+    if state == 0:
+        return _arguments("mojolearn_estimator_set_attribute: state is 0 (a fitted state)")
+    try:
+        ref e = schema_estimator_ref(_estimator_index(estimator))[]
+        var which = _attribute_index(e, attribute)
+        var entry = _entry(e.family, state)
+        if column_forward_owned(entry[].library):  # a CPU state's (one compare), as every attribute entry
+            return column_call7(_fwd(_FW_SET_ATTRIBUTE, "mojolearn_estimator_set_attribute"), estimator, state,
+                                attribute, src, rows, cols, dtype)
+        with _Thin7LockScope(entry[].process_lock, entry[].record.mask):
+            schema_attribute_assign(entry[].plan, entry[].record, entry[].state, e, which, src, rows, cols, dtype)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))

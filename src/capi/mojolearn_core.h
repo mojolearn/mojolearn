@@ -2223,6 +2223,16 @@ int64_t mojolearn_verify_run(int64_t lane, int64_t flags, int64_t *result);
  * lane; "" when it has one). result may NOT be NULL. */
 int64_t mojolearn_verify_coverage(int64_t *result);
 
+/* ---- lane thin7-core (wave 6, appended) */
+
+/* ASSIGN A FITTED ATTRIBUTE: `rows` x `cols` dense row-major values of `dtype` (MOJOLEARN_DTYPE_F32 or _F64) at `src`,
+ * the attribute's current shape, into the fitted `state` (IncrementalPCA.components_, KernelPCA.eigenvectors_: the
+ * next call uses them). Only an attribute the manifest marks "assignable"; any other is refused in AttributeError's
+ * words, a shape in ValueError's, a dtype in TypeError's. The values are copied (src is not kept). estimator, attribute
+ * and src may NOT be NULL. */
+int64_t mojolearn_estimator_set_attribute(const char *estimator, int64_t state, const char *attribute, const void *src,
+                                          int64_t rows, int64_t cols, int64_t dtype);
+
 #ifdef __cplusplus
 }
 #endif

@@ -927,7 +927,10 @@ ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labe
                   # lane parity-wiring (parity-large-c W5): the export block whose float64 words are the attribute's
                   # FULL shape for this state (SchemaAttribute.shape_block; up to MOJOLEARN_SHAPE_MAX 8 extents, read
                   # with mojolearn_estimator_attribute_shape_n)
-                  "shape_block"}
+                  "shape_block",
+                  # lane thin7-core (item 2): a whole-block attribute the caller may assign on a fitted state, the
+                  # attribute's own shape (SchemaAttribute.assignable; capi mojolearn_estimator_set_attribute)
+                  "assignable"}
 #: lane parity-wiring: SchemaAttribute.present_bits by schema key (core/member_schema_types.mojo SCHEMA_PRESENT_*), and
 #: SchemaAttribute.rank3_kind by "rank3" key (SCHEMA_RANK3_*)
 PRESENT_BITS = {"scalar_when_one": 1, "rank_by_y": 2, "none_unless_word": 4, "none_when_empty": 8,
@@ -3634,9 +3637,13 @@ def check_attribute(e, a, where):
             not isinstance(a["item_keys"], list) or not a["item_keys"]
             or not all(isinstance(k, str) and k for k in a["item_keys"]))):
         problem(w, "item_keys (a nonempty list of names) goes with container records / named")
-    for key in ("none", "text_block", "dtype_from_block", "positions", "self", "python_method"):
+    for key in ("none", "text_block", "dtype_from_block", "positions", "self", "python_method", "assignable"):
         if key in a and a[key] is not True:
             problem(w, "%s takes true" % key)
+    if a.get("assignable") and ("block" not in a or any(k in a for k in (
+            "row", "at", "column", "stride", "columns", "part", "list_from", "list", "state", "text_block"))):
+        # lane thin7-core (item 2): only a whole numeric export block is imported back (the member's IMPORT op)
+        problem(w, "assignable goes with a whole numeric block")
     if a.get("self") and "c_pending" not in a:
         # misc-b W3: the C reader refuses it (c_pending's text: the caller holds the state's own handle); an adapter
         # answers the estimator object itself
@@ -5275,6 +5282,9 @@ def estimator_lines(i, e, texts, hooks, finishes):
         if a.get("positions"):
             # lane wiring-core (no adapter shifts an index): the core adds the state's index base to this read
             body.append("    a%d.positions = True" % k)
+        if a.get("assignable"):
+            # lane thin7-core (item 2): the caller may assign it on a fitted state (mojolearn_estimator_set_attribute)
+            body.append("    a%d.assignable = True" % k)
         r3 = a.get("rank3") if isinstance(a.get("rank3"), dict) else {}
         if "lead_word" in r3:
             body.append("    a%d.rank3_kind = %d" % (k, RANK3_KINDS["lead_word"]))

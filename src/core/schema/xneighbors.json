@@ -464,7 +464,7 @@
       ],
       "attributes": [
         {"name": "eigenvalues_", "block": "FAMILY+1", "shape": "[c]", "dtype": "F32", "doc": "Eigenvalues of the centered kernel matrix, in decreasing order."},
-        {"name": "eigenvectors_", "block": "FAMILY+2", "shape": "[n,c]", "dtype": "F32", "doc": "Eigenvectors of the centered kernel matrix."},
+        {"name": "eigenvectors_", "block": "FAMILY+2", "shape": "[n,c]", "dtype": "F32", "assignable": true, "doc": "Eigenvectors of the centered kernel matrix."},
         {"name": "X_fit_", "block": "FAMILY", "shape": "[n,d]", "dtype": "F32", "note": "rt4r2-walk (2026-12-08): KPCA_BLOCK_ROWS, the training rows transform reads (cluster/xneighbors_member.mojo :2320-2328); with the centerer's two blocks below, hashed by digest_", "doc": "The training rows transform computes the kernel against."},
         {"name": "K_fit_rows_", "block": "FAMILY+3", "shape": "[n]", "dtype": "F32", "note": "rt4r2-walk: KPCA_BLOCK_COLUMNS, the kernel centerer's column means transform reads", "doc": "Column means of the training kernel (the kernel centerer's)."},
         {"name": "K_fit_all_", "block": "FAMILY+4", "shape": "scalar", "dtype": "F32", "note": "rt4r2-walk: KPCA_BLOCK_TOTAL, the kernel centerer's mean transform reads", "doc": "Mean of the training kernel."},

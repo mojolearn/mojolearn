@@ -47,7 +47,7 @@
          "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
       "attributes": [
-        {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "Principal axes, sorted by decreasing explained variance."},
+        {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "assignable": true, "doc": "Principal axes, sorted by decreasing explained variance."},
         {"name": "singular_values_", "block": "FAMILY+1", "shape": "[c]", "dtype": "F32", "doc": "Singular values of each component."},
         {"name": "mean_", "block": "FAMILY+2", "shape": "[d]", "dtype": "F32", "doc": "Per-feature mean."},
         {"name": "var_", "block": "FAMILY+3", "shape": "[d]", "dtype": "F32", "doc": "Per-feature variance."},
