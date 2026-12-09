@@ -136,8 +136,7 @@ struct CNamed(Movable):
     words. Addresses point into the caller's values (alive for the call) or into this value's own text buffers."""
 
     var n: Int
-    var key_bytes: List[UInt8]
-    var key_ptrs: List[Int]
+    var keys: CKeys
     var kinds: List[Int64]
     var numbers: List[Float64]
     var integers: List[Int64]
@@ -148,10 +147,10 @@ struct CNamed(Movable):
     var word_store: List[List[Int64]]
     var takes_handles: Bool
 
-    def __init__(out self, n: Int):
-        self.n = n
-        self.key_bytes = List[UInt8]()
-        self.key_ptrs = List[Int](capacity=n)
+    def __init__(out self, keys: List[String]):
+        self.n = len(keys)
+        var n = self.n
+        self.keys = CKeys(keys)
         self.kinds = List[Int64](capacity=n)
         self.numbers = List[Float64](capacity=n)
         self.integers = List[Int64](capacity=n)
@@ -164,7 +163,7 @@ struct CNamed(Movable):
 
     @always_inline
     def keys_at(self) -> Int:
-        return Int(self.key_ptrs.unsafe_ptr()) if self.n > 0 else 0
+        return self.keys.keys_at()
 
     @always_inline
     def kinds_at(self) -> Int:
@@ -358,22 +357,7 @@ def c_named(keys: List[String], values: List[SchemaValue]) raises -> CNamed:
     var n = len(values)
     if len(keys) != n:
         raise Error("ValueError: mojolearn Mojo API: " + String(len(keys)) + " keys for " + String(n) + " values")
-    var out = CNamed(n)
-    var total = 0
-    for i in range(n):  # small-loop(the call's keys)
-        total += keys[i].byte_length() + 1
-    out.key_bytes = List[UInt8](length=max(total, 1), fill=0)
-    var base = Int(out.key_bytes.unsafe_ptr())
-    var at = 0
-    for i in range(n):  # small-loop(the call's keys): one copy of each key's bytes, NUL-ended by the fill
-        var view = keys[i].as_bytes()
-        var m = len(view)
-        if m > 0:
-            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=base + at),
-                          src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(view.unsafe_ptr())),
-                          count=m)
-        out.key_ptrs.append(base + at)
-        at += m + 1
+    var out = CNamed(keys)
     for i in range(n):  # small-loop(the call's values)
         out.add(values[i])
     return out^
@@ -384,7 +368,7 @@ def c_named(keys: List[String], values: List[SchemaValue]) raises -> CNamed:
 
 struct CArrays(Movable):
     """Views as an array block: `ptrs[i]` the elements (0: an absent optional array), `ranks[i]` 1 (cols 0: a vector)
-    or 2, `shapes[i]` the address of its extents (rows, cols), `dtypes[i]` its dtype word; `key_ptrs` the caller's
+    or 2, `shapes[i]` the address of its extents (rows, cols), `dtypes[i]` its dtype word; `keys` the caller's
     names NUL-ended (none: the declared order). Sized once (no growth after the addresses are taken)."""
 
     var n: Int
@@ -393,7 +377,7 @@ struct CArrays(Movable):
     var extents: List[Int64]
     var shapes: List[Int]
     var dtypes: List[Int64]
-    var keys: CNamed
+    var keys: CKeys
 
     def __init__(out self, arrays: List[MemberMatrix], array_keys: List[String]):
         var n = len(arrays)
@@ -412,7 +396,7 @@ struct CArrays(Movable):
             self.shapes.append(base + 16 * k)
             self.dtypes.append(Int64(arrays[k].dtype))
         # the names: NUL-ended in one buffer (`c_named`'s key layout; none: the declared order)
-        self.keys = _names_only(array_keys)
+        self.keys = CKeys(array_keys)
 
     @always_inline
     def ptrs_at(self) -> Int:
@@ -432,28 +416,39 @@ struct CArrays(Movable):
 
     @always_inline
     def keys_at(self) -> Int:
-        return Int(self.keys.key_ptrs.unsafe_ptr()) if len(self.keys.key_ptrs) > 0 else 0
+        return self.keys.keys_at()
 
 
-def _names_only(names: List[String]) -> CNamed:
-    """`names` NUL-ended in one buffer and their addresses (an array block's keys): `c_named`'s key layout alone."""
-    var out = CNamed(0)
-    var total = 0
-    for i in range(len(names)):  # small-loop(the block's names)
-        total += names[i].byte_length() + 1
-    out.key_bytes = List[UInt8](length=max(total, 1), fill=0)
-    var base = Int(out.key_bytes.unsafe_ptr())
-    var at = 0
-    for i in range(len(names)):  # small-loop(the block's names): one copy of each name's bytes
-        var view = names[i].as_bytes()
-        var m = len(view)
-        if m > 0:
-            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=base + at),
-                          src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(view.unsafe_ptr())),
-                          count=m)
-        out.key_ptrs.append(base + at)
-        at += m + 1
-    return out^
+struct CKeys(Movable):
+    """Names as a C `const char *const *` (an array block's or a function call's array keys): their bytes NUL-ended in
+    one buffer sized once, and their addresses; none: `keys_at` 0 (the declared order)."""
+
+    var n: Int
+    var bytes: List[UInt8]
+    var ptrs: List[Int]
+
+    def __init__(out self, names: List[String]):
+        self.n = len(names)
+        var total = 0
+        for i in range(self.n):  # small-loop(the call's names)
+            total += names[i].byte_length() + 1
+        self.bytes = List[UInt8](length=max(total, 1), fill=0)
+        self.ptrs = List[Int](capacity=self.n)
+        var base = Int(self.bytes.unsafe_ptr())
+        var at = 0
+        for i in range(self.n):  # small-loop(the call's names): one copy of each name's bytes, NUL-ended by the fill
+            var view = names[i].as_bytes()
+            var m = len(view)
+            if m > 0:
+                unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=base + at),
+                              src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(view.unsafe_ptr())),
+                              count=m)
+            self.ptrs.append(base + at)
+            at += m + 1
+
+    @always_inline
+    def keys_at(self) -> Int:
+        return Int(self.ptrs.unsafe_ptr()) if self.n > 0 else 0
 
 
 # ---- RESULT handles: read by name (mojolearn_result_*)

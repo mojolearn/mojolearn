@@ -1,61 +1,65 @@
 # SPDX-License-Identifier: Apache-2.0
-"""THE MOJO ADAPTER'S FUNCTION CALL (lane A2-R, 2026-12-06): one call of a public function of the core
-(core/function_route.mojo: the plan of the function found once by its path, the call, its RESULT), the same path the C
-API's mojolearn_function_call takes (capi/mojolearn_core_capi.mojo), so a Mojo user gets the same admission, refusal
-texts and outputs. Core-side like mojo_api/member.mojo: it imports core only (never bindings/, capi/ or Python).
+"""THE MOJO ADAPTER'S FUNCTION CALL (lane A2-R, 2026-12-06; OVER THE C ENTRIES since lane mojo-over-c, 2026-12-09):
+one call of a public function of the core through the C root's entries (capi/mojolearn_core_capi.mojo
+mojolearn_function_find / _describe / _output / _call, called in process: mojo_api/member.mojo module note), so a Mojo
+user gets the same admission, refusal texts and outputs as every language, the core's process lock (taken by
+core/function_route.mojo `function_run` behind the entry) and the CPU column's forward of a GPU build (a host-only
+function, or one asked device='cpu', runs in the CPU library beside it: the entry forwards it).
 
-  id        `function_id(path)`: core/function_route.mojo `function_find`, ONCE per path (keep the id; a call looks
-            nothing up by name)
-  call      `function_call(id, keys, values, array_keys, arrays)`: named values (mojo_api/member.mojo named_*), arrays
-            by key (`FunctionArray`: the caller's elements in one of the dtypes the core takes, row-major, a vector
-            with cols 0), the visible scalars into one buffer and every array output kept in the call's RESULT
-            (core/result_store.mojo), read back once each as float64 (one conversion by the core: result_copy) and
-            the RESULT released before the call returns
-  outputs   `FunctionOutputs`: each visible output by name, row-major float64 elements and its shape; an output
-            absent for these values (`present` False) holds nothing; ABI 11: a complex output as its (re, im) parts,
-            an entry-minted output read from the RESULT, and the call's warnings (`notices`, `notice_categories`)
+  id        `function_id(path)`: mojolearn_function_find, ONCE per path (keep the id; a call looks nothing up by name).
+            Its visible outputs' names and kinds are read ONCE per id per process (mojolearn_function_describe /
+            _output) and kept (`_FUNCTION_META`)
+  call      `function_call(id, keys, values, array_keys, arrays)`: named values (mojo_api/member.mojo named_*, laid
+            out by mojo_api/capi_pack.mojo `CNamed`), arrays by key (`FunctionArray`: the caller's elements, row-major,
+            by address), the visible scalars into one buffer and every array output kept in the call's RESULT, read
+            back once each as float64 (one conversion by the core: mojolearn_result_get) and the RESULT freed before the
+            call returns
+  outputs   `FunctionOutputs`: each visible output by name, row-major float64 elements and its shape; an output absent
+            for these values (`present` False) holds nothing; a complex output as its (re, im) parts, an entry-minted
+            output read from the RESULT, and the call's warnings (`notices`, `notice_categories`)
 
-THREADS (capi/mojolearn_core.h "THREADS"): a function is called one call at a time per process unless its plan says
-MOJOLEARN_GIL_FREE (no function does yet): THE CORE takes that process-wide lock itself (core/function_route.mojo
-`function_run`, core/process_lock.mojo), so a caller may call from any thread and serializes nothing; the core's
-device lock covers the device. Serial by nature (one call); the function's body is parallel inside as its family is.
+THREADS: the core takes the process-wide lock itself for a function call (core/function_route.mojo `function_run`), so
+a caller may call from any thread and serializes nothing. Serial by nature (one call); the function's body is parallel
+inside as its family is.
 """
-from core.function_route import function_find, function_run, function_plan_at
-from core.function_call import FunctionView, FUNCTION_OUTPUT_SCALAR
-from core.result_store import result_at, result_copy, result_release, RESULT_DTYPE_TEXT, ResultArray
-from core.result_store import result_notice_at
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
-# THE ONE dtype table's complex codes (lane W2-CORE's core/member_abi.mojo; capi/mojolearn_core.h MOJOLEARN_DTYPE_C64 /
-# _C128)
+# THE ONE dtype table's codes (core/member_abi.mojo; capi/mojolearn_core.h MOJOLEARN_DTYPE_*)
 from core.member_abi import MEMBER_C64, MEMBER_C128
 from core.member_abi import MEMBER_U8, MEMBER_I8, MEMBER_U32, MEMBER_BF16
-# lane forms-b round 2: a state handle a function answers, owned by an AnsweredState and freed once
 from core.member_abi import MEMBER_ESTIMATOR
-from core.member_state_ops import member_state_free
-from core.member_host_params import member_host_estimator_value
-from core.member_schema_types import SchemaValue
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_ESTIMATOR
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from capi.mojolearn_core_capi import (
+    mojolearn_function_find, mojolearn_function_describe, mojolearn_function_output, mojolearn_function_call,
+    mojolearn_member_free,
+)
+from mojo_api.capi_pack import (
+    c_named, c_text, text_of, capi_check, CKeys, result_has, result_size, result_f64, result_i64, result_text_bytes,
+    result_names, result_notices, result_free, CAPI_DTYPE_TEXT,
+)
 from mojo_api.member import mojo_api_error, text_labels, text_values, named_text
-# lane adapters-thin (K3, K5): the one nested-RESULT reading and the one tree packer
+# the one nested-RESULT reading and the one tree packer
 from mojo_api.member import result_nested_count, result_field_f64, TreeValue
-from std.memory import bitcast
+
+#: capi/mojolearn_core.h MOJOLEARN_OUTPUT_KIND_SCALAR (a visible output answered in `values`)
+comptime _OUTPUT_SCALAR = 0
 
 
 struct FunctionArray(Copyable, Movable):
     """One array argument: `rows` x `cols` (cols 0: a vector of `rows` elements) of `dtype` (MEMBER_F32 / _F64 / _I32 /
-    _I64), row-major, held in the one list of its dtype. The caller's List is MOVED in (`FunctionArray.f64(xs^, ...)`):
-    no copy of the elements (the Care rule: an adapter adds no copy of the data per call); a caller that keeps its list
-    passes `xs.copy()`, its own choice. The view points at the list this value owns, alive for the call (lane
-    AUDIT-A2-R: was one copy of every array into a byte buffer)."""
+    _I64, ...), row-major, held in the one list of its dtype. The caller's List is MOVED in (`FunctionArray.f64(xs^,
+    ...)`): no copy of the elements (an adapter adds no copy of the data per call); a caller that keeps its list passes
+    `xs.copy()`, its own choice. The entry reads the list this value owns, by address, for the call."""
 
     var f32s: List[Float32]
     var f64s: List[Float64]
     var i32s: List[Int32]
     var i64s: List[Int64]
-    # ABI 10 (decision (c)): TEXT labels (a metric's y_true / y_pred on str labels), packed once (`text_labels`: the
-    # values' UTF-8 bytes, each NUL-ended, a NUL inside one refused), a vector of `rows` values
+    # TEXT labels (a metric's y_true / y_pred on str labels), packed once (`text_labels`: the values' UTF-8 bytes, each
+    # NUL-ended, a NUL inside one refused), a vector of `rows` values
     var texts: List[UInt8]
-    # ABI 11 (THE ONE dtype table; GEN's Mojo API need, lane AUDIT-W2-CAPI): uint8 / int8 / uint32 / bfloat16-bits
-    # elements (complex64 travels in `f32s`, complex128 in `f64s`, as their (re, im) parts)
+    # uint8 / int8 / uint32 / bfloat16-bits elements (complex64 travels in `f32s`, complex128 in `f64s`, as their (re,
+    # im) parts)
     var u8s: List[UInt8]
     var i8s: List[Int8]
     var u32s: List[UInt32]
@@ -84,7 +88,7 @@ struct FunctionArray(Copyable, Movable):
     @staticmethod
     def text(values: List[String]) raises -> FunctionArray:
         """A TEXT array of labels (MOJOLEARN_DTYPE_TEXT, rank 1): the one packing copy of the values, the labels' form."""
-        var a = FunctionArray(len(values), 0, RESULT_DTYPE_TEXT)
+        var a = FunctionArray(len(values), 0, CAPI_DTYPE_TEXT)
         a.texts = text_labels(values)
         return a^
 
@@ -178,8 +182,7 @@ struct FunctionArray(Copyable, Movable):
 
     def with_shape(var self, extents: List[Int]) raises -> FunctionArray:
         """This array as rank len(extents) (3 .. 8; numpy.fft's `a`, a volume), its elements row-major: the extents'
-        product must be the element count. The C API's ranks / shapes words (core/function_call.mojo
-        `FunctionView.ranked`)."""
+        product must be the element count (the entry's ranks / shapes words)."""
         if len(extents) < 3 or len(extents) > 8:
             raise mojo_api_error("with_shape takes 3 .. 8 extents (rank 1 and 2 are rows / cols), got "
                 + String(len(extents)))
@@ -196,7 +199,7 @@ struct FunctionArray(Copyable, Movable):
             self.shape.append(Int64(extents[axis]))
         return self^
 
-    def _address(self) -> Int:
+    def address(self) -> Int:
         """The address of the elements (0 when there are none: a given array of no elements)."""
         if self.dtype == MEMBER_F64 or self.dtype == MEMBER_C128:
             return Int(self.f64s.unsafe_ptr()) if len(self.f64s) > 0 else 0
@@ -204,7 +207,7 @@ struct FunctionArray(Copyable, Movable):
             return Int(self.i32s.unsafe_ptr()) if len(self.i32s) > 0 else 0
         if self.dtype == MEMBER_I64:
             return Int(self.i64s.unsafe_ptr()) if len(self.i64s) > 0 else 0
-        if self.dtype == RESULT_DTYPE_TEXT:
+        if self.dtype == CAPI_DTYPE_TEXT:
             return Int(self.texts.unsafe_ptr()) if len(self.texts) > 0 else 0
         if self.dtype == MEMBER_U8:
             return Int(self.u8s.unsafe_ptr()) if len(self.u8s) > 0 else 0
@@ -216,12 +219,8 @@ struct FunctionArray(Copyable, Movable):
             return Int(self.bf16s.unsafe_ptr()) if len(self.bf16s) > 0 else 0
         return Int(self.f32s.unsafe_ptr()) if len(self.f32s) > 0 else 0
 
-    def view(self) raises -> FunctionView:
-        """The core's view of it (no copy): valid while this value lives. A rank above 2 (`with_shape`) is the C API's
-        ranked form (its extents read from this value's `shape`)."""
-        if len(self.shape) > 0:
-            return FunctionView.ranked(self._address(), len(self.shape), Int(self.shape.unsafe_ptr()), self.dtype)
-        return FunctionView(self._address(), self.rows, self.cols, self.dtype)
+    # (Deleted, lane mojo-over-c: `view`, the core's FunctionView of this array. The entry reads the array by its
+    # address, rank, extents and dtype word: `_ArrayWords` below.)
 
 
 struct FunctionOutputs(Movable):
@@ -234,20 +233,18 @@ struct FunctionOutputs(Movable):
     var values: List[List[Float64]]
     var rows: List[Int]
     var cols: List[Int]
-    # ABI 10 (decision (a)): a TEXT output's values (get_feature_names_out's names; empty for every other output, whose
-    # `values` hold its numbers)
+    # a TEXT output's values (get_feature_names_out's names; empty for every other output, whose `values` hold its
+    # numbers)
     var texts: List[List[String]]
-    # ABI 11 (THE ONE LIST row 2): the warnings the call left on its RESULT, in Python's order, and their categories
-    # (MOJOLEARN_NOTICE_CATEGORY_* 1 .. 7, named by mojo_api/member.mojo `notice_category_name`: UserWarning,
-    # RuntimeWarning, UndefinedMetricWarning, DataConversionWarning, DeprecationWarning, ComplexWarning,
-    # NumericProfileSpeedWarning): the C API's mojolearn_result_notice
+    # the warnings the call left on its RESULT, in Python's order, and their categories (MOJOLEARN_NOTICE_CATEGORY_*,
+    # named by mojo_api/member.mojo `notice_category_name`): the C API's mojolearn_result_notice
     var notices: List[String]
     var notice_categories: List[Int]
-    # lane forms-b round 2: an int64 output's words exact (a state handle of 2**53 and above is not a float64), empty
-    # for any other output: the handles `take_state` / `take_handle` adopt and `handle` reads
+    # an int64 output's words exact (a state handle of 2**53 and above is not a float64), empty for any other output:
+    # the handles `take_state` / `take_handle` adopt and `handle` reads
     var exact: List[List[Int64]]
-    # lane adapters-thin (K3): a nested output's items (the core's "<output>.<i>" fields, a LIST in "@nesting"), one
-    # float64 List each; empty for every other output (aligned with the names)
+    # a nested output's items (the core's "<output>.<i>" fields, a LIST in "@nesting"), one float64 List each; empty for
+    # every other output (aligned with the names)
     var lists: List[List[List[Float64]]]
 
     def __init__(out self):
@@ -285,8 +282,7 @@ struct FunctionOutputs(Movable):
         return self.values[k].copy()
 
     def ints(self, name: String) raises -> List[Int]:
-        """Lane forms-b (plan.container_of, item type "int"): output `name`'s elements as Python's ints (a change of
-        type: the core's float64 holds each exactly)."""
+        """Output `name`'s elements as Python's ints (a change of type: the core's float64 holds each exactly)."""
         var k = self.index(name)
         if k < 0 or not self.present[k]:
             raise mojo_api_error("no output named '" + name + "' in this call's outputs")
@@ -298,23 +294,23 @@ struct FunctionOutputs(Movable):
 
     def flag(self, name: String) raises -> Bool:
         """A scalar flag output (has_fused's `available`, is_packed's `packed`: the core answers it as
-        MOJOLEARN_DTYPE_BOOL, its value word 0 / 1; thin6-core M3) as Python's bool."""
+        MOJOLEARN_DTYPE_BOOL, its value word 0 / 1) as Python's bool."""
         var values = self.get(name)
         return len(values) > 0 and values[0] != 0.0
 
     def handle(self, name: String) raises -> Int:
-        """Lane forms-b round 2: a scalar state-handle output's handle, exact (0: None). Compare it with the handle of
-        the estimator you gave (the generated FN_<PATH>_<OUTPUT>_GIVEN_PARAM names that param): the same handle is your
-        own object, never taken."""
+        """A scalar state-handle output's handle, exact (0: None). Compare it with the handle of the estimator you gave
+        (the generated FN_<PATH>_<OUTPUT>_GIVEN_PARAM names that param): the same handle is your own object, never
+        taken."""
         var k = self.index(name)
         if k < 0 or not self.present[k] or k >= len(self.exact) or len(self.exact[k]) == 0:
             raise mojo_api_error("no state-handle output named '" + name + "' in this call's outputs")
         return Int(self.exact[k][0])
 
     def take_handle(mut self, name: String, family: Int) raises -> AnsweredState:
-        """Lane forms-b round 2 (the manifest's "handle_family": check_cv's splitter, get_scorer's specification): the
-        NEW state a scalar output answers, of member family `family` (the generated FN_<PATH>_<OUTPUT>_HANDLE_FAMILY),
-        owned by the AnsweredState (freed once); taken once (the output then holds 0)."""
+        """The NEW state a scalar output answers (the manifest's "handle_family": check_cv's splitter, get_scorer's
+        specification), of member family `family`, owned by the AnsweredState (freed once); taken once (the output then
+        holds 0)."""
         var h = self.handle(name)
         self.exact[self.index(name)][0] = 0
         return AnsweredState(family, h)
@@ -328,9 +324,7 @@ struct FunctionOutputs(Movable):
         return len(self.exact[k]) // 2
 
     def take_state(mut self, name: String, item: Int) raises -> AnsweredState:
-        """Lane forms-b round 2 (the manifest's "state_family": cross_validate's estimator): item `item` of an output
-        of NEW states, which the core answers as int64 rows (family, handle) (lane thin3-g3; thin2-core rows 16-17: was
-        the handle here and its family read from the families output, which the core now leaves out), owned by the
+        """Item `item` of an output of NEW states, which the core answers as int64 rows (family, handle), owned by the
         AnsweredState (handle 0, a failed fit: an empty one); taken once (the item's handle then holds 0)."""
         var k = self.index(name)
         if k < 0 or k >= len(self.exact) or item < 0 or 2 * item + 1 >= len(self.exact[k]):
@@ -341,10 +335,9 @@ struct FunctionOutputs(Movable):
         return AnsweredState(family, h)
 
     def list(self, name: String) raises -> List[List[Float64]]:
-        """Lane adapters-thin (K3, plan output "nested"): output `name` as the list the core answers it as (a "split_by"
-        output the core cut by its sizes, a "list" / "per_item" output): one float64 row-major List per item, read
-        from the RESULT's "<name>.<i>" fields by the nesting the core wrote (core/result_store.mojo THE NESTING OF A
-        DOTTED RESULT). No cut here. (Was `split`, the cut by FN_<PATH>_<OUTPUT>_SPLIT_* constants.)"""
+        """Output `name` as the list the core answers it as (a "split_by" output the core cut by its sizes, a "list" /
+        "per_item" output): one float64 row-major List per item, read from the RESULT's "<name>.<i>" fields by the
+        nesting the core wrote. No cut here."""
         var k = self.index(name)
         if k < 0 or not self.present[k]:
             raise mojo_api_error("no output named '" + name + "' in this call's outputs")
@@ -352,10 +345,9 @@ struct FunctionOutputs(Movable):
 
 
 struct AnsweredState(Movable):
-    """Lane forms-b round 2: a NEW state a function answered (cross_validate's fitted estimators, check_cv's splitter),
-    owned by this value and freed exactly once when it goes (core/member_state_ops.mojo `member_state_free`, the C
-    library's mojolearn_member_free). `value()` passes it on as an ESTIMATOR value; handle 0 (a failed fit, None) holds
-    nothing."""
+    """A NEW state a function answered (cross_validate's fitted estimators, check_cv's splitter), owned by this value
+    and freed exactly once when it goes (mojolearn_member_free). `value()` passes it on as an ESTIMATOR value; handle 0
+    (a failed fit, None) holds nothing."""
 
     var family: Int
     var handle: Int
@@ -366,24 +358,21 @@ struct AnsweredState(Movable):
 
     def __del__(deinit self):
         if self.handle != 0:
-            try:
-                member_state_free(self.family, self.handle)
-            except:
-                pass  # a destructor cannot raise; the table's generation check refuses any later use
+            _ = mojolearn_member_free(self.family, self.handle)  # a destructor cannot raise
 
     def value(self) raises -> SchemaValue:
-        """This state as an ESTIMATOR value of a later call (its table handle, as the C library resolves one)."""
+        """This state as an ESTIMATOR value of a later call (its table handle, which the entry resolves)."""
         if self.handle == 0:
             raise mojo_api_error("this answered state is None (no state was made)")
-        return member_host_estimator_value(self.handle)
+        var handles: List[Int64] = [Int64(self.handle)]
+        return SchemaValue(SCHEMA_VALUE_ESTIMATOR, handles^, List[String]())
 
 
 struct DigestOf(Movable):
-    """Lane adapters-thin (K5, plan `tree_filled`): digest(value) of ANY value as ONE TREE (the adapter's one tree packer,
-    mojo_api/member.mojo `TreeValue`, written node by node in Python's walk order) and the arrays inside it, moved in as
-    the call's "items" list (an ARRAY node's word is its item index; a bool array's bytes with the BOOL dtype). The core
-    writes the structure text from the TREE (core/member_param_tree.mojo `tree_digest_structure`). (Deleted: DigestText,
-    the structure encoder, and digest_value / digest_array; a numeric array alone goes as `digest(array)`.)"""
+    """digest(value) of ANY value as ONE TREE (the adapter's one tree packer, mojo_api/member.mojo `TreeValue`, written
+    node by node in Python's walk order) and the arrays inside it, moved in as the call's "items" list (an ARRAY node's
+    word is its item index; a bool array's bytes with the BOOL dtype). The core writes the structure text from the
+    TREE."""
 
     var tree: TreeValue
     var items: List[FunctionArray]
@@ -420,8 +409,12 @@ def digest(var a: FunctionArray) raises -> FunctionOutputs:
 
 def function_id(path: String) raises -> Int:
     """The id of the public function at `path` ("metrics.r2_score"; a top-level one its bare name), refused in the
-    core's words when the library has none: resolve it ONCE and keep it."""
-    return function_find(path)
+    core's words when the library has none (mojolearn_function_find): resolve it ONCE and keep it."""
+    var name = c_text(path)
+    var out = Array[Int64, 1](fill=Int64(0))
+    capi_check(mojolearn_function_find(Int(name.unsafe_ptr()), Int(out.unsafe_ptr())))
+    _ = len(name)
+    return Int(out[0])
 
 
 def function_call(id: Int, keys: List[String], values: List[SchemaValue], array_keys: List[String],
@@ -430,182 +423,276 @@ def function_call(id: Int, keys: List[String], values: List[SchemaValue], array_
     return function_call_by_key(id, keys, values, array_keys, arrays, String(""))
 
 
-def _field_index(fields: List[ResultArray], name: String) -> Int:
-    """The position of RESULT field `name`, -1 when there is none (a scan of the few fields, once per output read)."""
-    for k in range(len(fields)):  # small-loop(the result's fields)
-        if fields[k].name == name:
-            return k
-    return -1
+# ---- a function's visible outputs, read ONCE per id per process (mojolearn_function_describe / _output)
 
 
-def _push_field(mut out: FunctionOutputs, field: ResultArray) raises:
-    """adapters4 (genfix4 G4-1): one RESULT field appended to `out` under its own name (a TEXT field as its values,
-    every other dtype as its float64 elements row-major, a complex one as its (re, im) parts)."""
-    out.names.append(field.name.copy())
-    out.exact.append(List[Int64]())  # (lane forms-b round 2: aligned with the names)
-    out.lists.append(List[List[Float64]]())  # (lane adapters-thin: aligned with the names)
-    if field.dtype == RESULT_DTYPE_TEXT:
-        out.texts.append(text_values(field.data))
+struct _FunctionMeta(Defaultable, Movable):
+    """The visible outputs' names and kinds of each function id asked so far (`ids[k]`, `names[k]`, `kinds[k]`), and the
+    lock word; filled once per id, read by every later call of it."""
+
+    var lock: List[Int64]
+    var ids: List[Int]
+    var names: List[List[String]]
+    var kinds: List[List[Int]]
+
+    def __init__(out self):
+        # side-effect free besides building the value (core/shared_slot.mojo, FIRST CREATION)
+        self.lock = List[Int64](length=1, fill=Int64(0))
+        self.ids = List[Int]()
+        self.names = List[List[String]]()
+        self.kinds = List[List[Int]]()
+
+
+comptime _FUNCTION_META = SharedSlot[_FunctionMeta, "MojolearnMojoApiFunctionMetaV1", 1]
+
+
+def _read_meta(id: Int, mut names: List[String], mut kinds: List[Int]) raises:
+    """Function `id`'s visible outputs from the entries: the count (mojolearn_function_describe), then each output's
+    name and kind (mojolearn_function_output: the text buffer protocol)."""
+    var counts = Array[Int64, 3](fill=Int64(0))  # n_params, n_arrays, n_outputs
+    var at = Int(counts.unsafe_ptr())
+    capi_check(mojolearn_function_describe(id, at, at + 8, at + 16, 0, 0, 0))
+    var n = Int(counts[2])
+    for k in range(n):  # small-loop(the function's visible outputs, once per id per process)
+        var words = Array[Int64, 2](fill=Int64(0))  # length, kind
+        var w = Int(words.unsafe_ptr())
+        capi_check(mojolearn_function_output(id, k, 0, 0, w, w + 8, 0, 0))
+        var m = Int(words[0])
+        var buf = List[UInt8](length=m + 1, fill=0)
+        capi_check(mojolearn_function_output(id, k, Int(buf.unsafe_ptr()), m + 1, w, w + 8, 0, 0))
+        names.append(text_of(buf, m))
+        kinds.append(Int(words[1]))
+
+
+def _function_meta(id: Int, mut names: List[String], mut kinds: List[Int]) raises:
+    """Function `id`'s visible outputs (names, kinds), read from the entries the first time the id is called in this
+    process and kept (`_FUNCTION_META`): every later call pays one slot fetch, the slot's lock and a scan of the ids
+    asked so far (a few). (Was the core's plan read in place: core/function_route.mojo `function_plan_at`.)"""
+    var slot = _FUNCTION_META.get_or_create_ptr()
+    var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].lock.unsafe_ptr())
+    shared_slot_lock(word)
+    var at = -1
+    for k in range(len(slot[].ids)):  # small-loop(the function ids this process called: a few)
+        if slot[].ids[k] == id:
+            at = k
+            break
+    if at >= 0:
+        names = slot[].names[at].copy()
+        kinds = slot[].kinds[at].copy()
+        shared_slot_unlock(word)
+        return
+    shared_slot_unlock(word)
+    var read_names = List[String]()
+    var read_kinds = List[Int]()
+    _read_meta(id, read_names, read_kinds)  # (outside the lock: the entries take their own; a second reader repeats it)
+    shared_slot_lock(word)
+    var known = False
+    for k in range(len(slot[].ids)):  # small-loop(the function ids this process called)
+        if slot[].ids[k] == id:
+            known = True
+            break
+    if not known:
+        slot[].ids.append(id)
+        slot[].names.append(read_names.copy())
+        slot[].kinds.append(read_kinds.copy())
+    shared_slot_unlock(word)
+    names = read_names^
+    kinds = read_kinds^
+
+
+struct _ArrayWords(Movable):
+    """The call's arrays as the entry reads them (capi/mojolearn_core.h "THE FUNCTIONS": key, data, rank, shape, dtype):
+    addresses into the caller's FunctionArrays (no copy), one extents buffer sized once."""
+
+    var ptrs: List[Int]
+    var ranks: List[Int64]
+    var shapes: List[Int]
+    var dtypes: List[Int64]
+    var extents: List[Int64]
+
+    def __init__(out self, arrays: List[FunctionArray]):
+        var n = len(arrays)
+        self.ptrs = List[Int](capacity=n)
+        self.ranks = List[Int64](capacity=n)
+        self.shapes = List[Int](capacity=n)
+        self.dtypes = List[Int64](capacity=n)
+        self.extents = List[Int64](length=max(8 * n, 1), fill=Int64(0))
+        var base = Int(self.extents.unsafe_ptr())
+        for i in range(n):  # small-loop(the call's arrays)
+            ref a = arrays[i]
+            self.ptrs.append(a.address())
+            self.dtypes.append(Int64(a.dtype))
+            self.shapes.append(base + 64 * i)
+            if len(a.shape) > 0:
+                self.ranks.append(Int64(len(a.shape)))
+                for axis in range(len(a.shape)):  # small-loop(the array's axes: at most 8)
+                    self.extents[8 * i + axis] = a.shape[axis]
+            elif a.cols == 0:
+                self.ranks.append(1)
+                self.extents[8 * i] = Int64(a.rows)
+            else:
+                self.ranks.append(2)
+                self.extents[8 * i] = Int64(a.rows)
+                self.extents[8 * i + 1] = Int64(a.cols)
+
+
+def _push_field(mut out: FunctionOutputs, result: Int, name: String) raises:
+    """One RESULT field appended to `out` under its own name (a TEXT field as its values, every other dtype as its
+    float64 elements row-major, a complex one as its (re, im) parts)."""
+    var size = result_size(result, name)
+    out.names.append(name.copy())
+    out.exact.append(List[Int64]())  # (aligned with the names)
+    out.lists.append(List[List[Float64]]())  # (aligned with the names)
+    if size[2] == CAPI_DTYPE_TEXT:
+        out.texts.append(text_values(result_text_bytes(result, name)))
         out.present.append(True)
         out.values.append(List[Float64]())
-        out.rows.append(field.rows)
+        out.rows.append(size[0])
         out.cols.append(0)
         return
     out.texts.append(List[String]())
-    var count = field.rows * (field.cols if field.cols > 0 else 1)
-    if field.dtype == MEMBER_C64 or field.dtype == MEMBER_C128:
-        count *= 2
-    var elements = List[Float64](length=count, fill=0.0)
-    if count > 0:
-        result_copy(field, Int(elements.unsafe_ptr()), count * 8, MEMBER_F64)
     out.present.append(True)
-    out.values.append(elements^)
-    out.rows.append(field.rows)
-    out.cols.append(field.cols)
+    out.values.append(result_f64(result, name))
+    out.rows.append(size[0])
+    out.cols.append(size[1] if size[1] > 0 else 0)
 
 
 def function_call_by_key(id: Int, keys: List[String], values: List[SchemaValue], array_keys: List[String],
                          arrays: List[FunctionArray], by_key: String) raises -> FunctionOutputs:
-    """ONE CALL of function `id` whose output `by_key` (the generated FN_<PATH>_BY_KEY: the manifest's
-    "fields_by_key", read_h5ad's "elements"; "" none) is ONE RESULT FIELD PER KEY (adapters4, genfix4 G4-1): that
-    output is present with no values of its own, and every RESULT field no visible output names follows the visible
-    outputs, named by its key and read in its own form (`get(key)` / `text(key)`)."""
-    # the core's once-per-process setup runs where the function's plan is first built (core/function_route.mojo
-    # `_plan_build`, audit2-core-2): a call of a built plan pays nothing for it (was a named-slot lookup per call)
-    var views = List[FunctionView](capacity=len(arrays))
-    for i in range(len(arrays)):  # small-loop(the call's arrays)
-        views.append(arrays[i].view())
-    var plan = function_plan_at(id)
-    var n_scalars = len(plan[].scalars)
-    var scalars = List[Float64](length=n_scalars if n_scalars > 0 else 1, fill=0.0)
-    # which outputs exist for these values: one byte per visible output, written by the call itself (lane care-spine:
-    # was a sizing pass, `function_sizes`, before every call: a second reading of the keywords and arrays)
-    var present = List[UInt8](length=max(len(plan[].visible), 1), fill=UInt8(0))
-    # no dst: every array output is kept in the RESULT (as the C smoke reads them) and copied out once below
-    var handle = function_run(id, keys, values, array_keys, views, List[FunctionView](), Int(scalars.unsafe_ptr()),
-                              n_scalars, Int(present.unsafe_ptr()))
-    _ = len(arrays)  # the views above read the arrays' bytes: alive past the call (AGENTS.md part 6)
+    """ONE CALL of function `id` (mojolearn_function_call) whose output `by_key` (the generated FN_<PATH>_BY_KEY: the
+    manifest's "fields_by_key", read_h5ad's "elements"; "" none) is ONE RESULT FIELD PER KEY: that output is present
+    with no values of its own, and every RESULT field no visible output names follows the visible outputs, named by
+    its key and read in its own form (`get(key)` / `text(key)`). The visible scalars come back in one buffer (an output
+    absent for these values keeps its place as NaN, read as present: the entry answers no presence word for a scalar);
+    every array output is kept in the RESULT and copied out once; the RESULT is freed before this returns."""
+    var names = List[String]()
+    var kinds = List[Int]()
+    _function_meta(id, names, kinds)
+    var n_scalars = 0
+    for k in range(len(kinds)):  # small-loop(the function's visible outputs)
+        if kinds[k] == _OUTPUT_SCALAR:
+            n_scalars += 1
+    var scalars = List[Float64](length=max(n_scalars, 1), fill=0.0)
+    var c = c_named(keys, values)
+    var block = _ArrayWords(arrays)
+    var key_words = CKeys(array_keys)
+    var result = Array[Int64, 1](fill=Int64(0))
+    var n_arrays = len(arrays)
+    capi_check(mojolearn_function_call(
+        id, c.n, c.keys_at(), c.kinds_at(), c.numbers_at(), c.integers_at(), c.texts_at(), c.tuples_at(),
+        c.handles_at(), n_arrays, key_words.keys_at(), Int(block.ptrs.unsafe_ptr()) if n_arrays > 0 else 0,
+        Int(block.ranks.unsafe_ptr()) if n_arrays > 0 else 0, Int(block.shapes.unsafe_ptr()) if n_arrays > 0 else 0,
+        Int(block.dtypes.unsafe_ptr()) if n_arrays > 0 else 0, 0, 0, 0, 0, 0, Int(scalars.unsafe_ptr()), n_scalars,
+        Int(result.unsafe_ptr())))
+    # (named again after the call: the entry read them through their addresses, AGENTS.md part 6)
+    _ = len(values)
+    _ = len(arrays)
+    _ = c.n
+    _ = len(block.ptrs)
+    _ = key_words.n
+    var handle = Int(result[0])
     var out = FunctionOutputs()
-    var mapped = List[String]()  # (lane thin6-g3: the mapping outputs' "<name>." prefixes, read after the visible ones)
+    var mapped = List[String]()  # the mapping outputs' "<name>." prefixes, read after the visible ones
     try:
+        var public = List[String]()
+        if handle != 0:
+            public = result_names(handle)
         var s = 0
-        for k in range(len(plan[].visible)):  # small-loop(the function's visible outputs)
-            ref o = plan[].layout.outputs[plan[].visible[k]]
-            var exists = present[k] != 0
-            out.names.append(o.name.copy())
+        for k in range(len(names)):  # small-loop(the function's visible outputs)
+            ref name = names[k]
+            out.names.append(name.copy())
             out.texts.append(List[String]())
-            out.exact.append(List[Int64]())  # (lane forms-b round 2: filled below for an int64 / state field)
-            out.lists.append(List[List[Float64]]())  # (lane adapters-thin: filled below for a nested output)
-            if o.kind == FUNCTION_OUTPUT_SCALAR:
+            out.exact.append(List[Int64]())  # (filled below for an int64 / state field)
+            out.lists.append(List[List[Float64]]())  # (filled below for a nested output)
+            if kinds[k] == _OUTPUT_SCALAR:
                 var one: List[Float64] = [scalars[s] if s < len(scalars) else 0.0]
                 s += 1
-                out.present.append(exists)
+                out.present.append(True)
                 out.values.append(one^)
                 out.rows.append(1)
                 out.cols.append(0)
                 continue
-            if len(by_key) > 0 and o.name == by_key:
-                # adapters4 (genfix4 G4-1): its fields follow the visible outputs (below)
+            if len(by_key) > 0 and name == by_key:
+                # its fields follow the visible outputs (below)
                 out.present.append(handle != 0)
                 out.values.append(List[Float64]())
                 out.rows.append(0)
                 out.cols.append(0)
                 continue
-            if not exists or handle == 0:
-                out.present.append(False)
-                out.values.append(List[Float64]())
-                out.rows.append(0)
-                out.cols.append(0)
-                continue
-            var kept = result_at(handle)
-            # lane thin6-g3 (thin6-core M1, the core's function-output containers): a field of the output's own name is
-            # read as its values even when "@nesting" lists it (a rank-1 LEAF listed TUPLE / LIST: causal's band, its
-            # numbers ARE the container's items; was read as items "band.0" .. that do not exist)
-            var at = _field_index(kept[].arrays, o.name)
-            var items = result_nested_count(kept[].arrays, o.name) if at < 0 else -1
+            var has = handle != 0 and result_has(handle, name)
+            # a field of the output's own name is read as its values even when "@nesting" lists it (a rank-1 LEAF
+            # listed TUPLE / LIST: causal's band)
+            var items = -1
+            if handle != 0 and not has:
+                items = result_nested_count(handle, name)
             if items >= 0:
-                # lane adapters-thin (K3): an output the core cut by its sizes or listed by item ("<name>.<i>" fields,
-                # "<name>" a LIST in "@nesting"): one float64 List per item (an item with no field is empty)
+                # an output the core cut by its sizes or listed by item ("<name>.<i>" fields, "<name>" a LIST in
+                # "@nesting"): one float64 List per item (an item with no field is empty)
                 var parts = List[List[Float64]](capacity=items)
                 for j in range(items):  # driver-loop: over the output's items (one copy each)
-                    parts.append(result_field_f64(kept[].arrays, o.name + "." + String(j)))
+                    parts.append(result_field_f64(handle, name + "." + String(j)))
                 out.lists[len(out.lists) - 1] = parts^
                 out.present.append(True)
                 out.values.append(List[Float64]())
                 out.rows.append(items)
                 out.cols.append(0)
                 continue
-            if at < 0:
-                # lane thin6-g3 (thin6-core M1): a MAPPING the core nests by name (fields "<name>.<field>": npde's
-                # npde_tests / npd_tests, the output's own field gone): present with no values of its own; its fields
-                # follow the visible outputs, each under its dotted name (`get("npde_tests.mean")`), read below
-                out.present.append(True)
+            if not has:
+                # a MAPPING the core nests by name (fields "<name>.<field>": npde's npde_tests): present with no values
+                # of its own, its fields following the visible outputs under their dotted names; else absent for these
+                # values (no field of it in the RESULT)
+                var prefix = name + "."
+                var nested = False
+                for p in range(len(public)):  # small-loop(the RESULT's public fields)
+                    if public[p].startswith(prefix):
+                        nested = True
+                        break
+                out.present.append(nested)
                 out.values.append(List[Float64]())
                 out.rows.append(0)
                 out.cols.append(0)
-                mapped.append(o.name + ".")
+                if nested:
+                    mapped.append(prefix^)
                 continue
-            ref field = kept[].arrays[at]
-            if field.dtype == RESULT_DTYPE_TEXT:
-                # a TEXT output (ABI 10, decision (a)): its NUL-ended values, split once
-                out.texts[len(out.texts) - 1] = text_values(field.data)
+            var size = result_size(handle, name)
+            if size[2] == CAPI_DTYPE_TEXT:
+                # a TEXT output: its NUL-ended values, split once
+                out.texts[len(out.texts) - 1] = text_values(result_text_bytes(handle, name))
                 out.present.append(True)
                 out.values.append(List[Float64]())
-                out.rows.append(field.rows)
+                out.rows.append(size[0])
                 out.cols.append(0)
                 continue
-            var count = field.rows * (field.cols if field.cols > 0 else 1)
-            if field.dtype == MEMBER_C64 or field.dtype == MEMBER_C128:
-                count *= 2  # ABI 11: a complex field read as its (re, im) parts (the header's DTYPES)
-            var elements = List[Float64](length=count, fill=0.0)
-            if count > 0:
-                result_copy(field, Int(elements.unsafe_ptr()), count * 8, MEMBER_F64)
-            if (field.dtype == MEMBER_I64 or field.dtype == MEMBER_ESTIMATOR) and count > 0:
-                # lane forms-b round 2 (wiring-core's "state_family" / "handle_family"): the int64 words exact, once
-                var words = List[Int64](length=count, fill=0)
-                result_copy(field, Int(words.unsafe_ptr()), count * 8, MEMBER_I64)
-                out.exact[len(out.exact) - 1] = words^
+            var elements = result_f64(handle, name)  # (a complex field as its (re, im) parts)
+            if (size[2] == MEMBER_I64 or size[2] == MEMBER_ESTIMATOR) and len(elements) > 0:
+                # the int64 words exact, once ("state_family" / "handle_family" outputs)
+                out.exact[len(out.exact) - 1] = result_i64(handle, name)
             out.present.append(True)
             out.values.append(elements^)
-            out.rows.append(field.rows)
-            out.cols.append(field.cols)
+            out.rows.append(size[0])
+            out.cols.append(size[1] if size[1] > 0 else 0)
         if len(by_key) > 0 and handle != 0:
-            # adapters4 (genfix4 G4-1): every RESULT field no visible output names, by its key, in the RESULT's order
-            var kept = result_at(handle)
+            # every public RESULT field no visible output names, by its key, in the RESULT's order
             var visible = len(out.names)
-            # (lane adapters-thin, K1: the core's PUBLIC fields, FunctionResult.public: no '@' or notice name filter
-            # here)
-            for p in range(len(kept[].public)):  # small-loop(the RESULT's fields: one per key read)
-                ref field = kept[].arrays[kept[].public[p]]
+            for p in range(len(public)):  # small-loop(the RESULT's fields: one per key read)
                 var named = False
                 for q in range(visible):  # small-loop(the function's visible outputs)
-                    if out.names[q] == field.name:
+                    if out.names[q] == public[p]:
                         named = True
                         break
                 if not named:
-                    _push_field(out, field)
+                    _push_field(out, handle, public[p])
         if len(mapped) > 0:
-            # lane thin6-g3 (thin6-core M1): a mapping output's fields, each under its dotted name, in the RESULT's order
-            var kept = result_at(handle)
-            for p in range(len(kept[].public)):  # small-loop(the RESULT's public fields)
-                ref field = kept[].arrays[kept[].public[p]]
+            # a mapping output's fields, each under its dotted name, in the RESULT's order
+            for p in range(len(public)):  # small-loop(the RESULT's public fields)
                 for q in range(len(mapped)):  # small-loop(the call's mapping outputs: one or two)
-                    if field.name.startswith(mapped[q]):
-                        _push_field(out, field)
+                    if public[p].startswith(mapped[q]):
+                        _push_field(out, handle, public[p])
                         break
         if handle != 0:
-            # ABI 11: the call's warnings (core/result_store.mojo `result_notice_at`, the C API's mojolearn_result_notice)
-            var at = 0
-            while True:  # small-loop(the call's warnings: a handful)
-                var category = -1
-                var text = String("")
-                if not result_notice_at(handle, at, category, text):
-                    break
-                out.notices.append(text^)
-                out.notice_categories.append(category)
-                at += 1
+            # the call's warnings (mojolearn_result_notice)
+            result_notices(handle, out.notices, out.notice_categories)
     finally:
-        if handle != 0:
-            result_release(handle)
+        result_free(handle)
     _ = len(scalars)
     return out^
