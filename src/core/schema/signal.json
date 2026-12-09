@@ -227,6 +227,29 @@
           "outputs": [
             {"name": "data", "kind": "data", "dtype": "F32", "block": "FAMILY+5", "doc": "The signal rebuilt from the leaves at maxlevel."}
           ]
+        },
+        {
+          "name": "__setitem__", "op": "PREDICT", "query": 83, "inputs": [], "python_positional": ["path", "data"],
+          "python_answer": {"form": "none"},
+          "note": "lane doors-data D3 (the deleted door signal_door.mojo:1826 `_wp_reconstruct` read the node holders' CURRENT data, so a caller could edit a node's coefficients, pywt's denoise idiom, and reconstruct): signal/signal_member.mojo WP_SET_NODE (MEMBER_BLOCK_FAMILY + 19) writes the node's coefficients in place in the tree (the root '' its data); reconstruct then reads the edited leaves. The words: data's matrix header at options 0 .. 2 and its float32 elements appended, the path's words from option 3 (packed first: the parameter order).",
+          "params": [
+            {
+              "name": "path", "type": "hook", "hook": "signal/signal_schema.mojo wp_path_hook", "default": null, "required": true,
+              "pack": {"option": 3},
+              "kind_texts": ["", "", "", "", ""],
+              "stage": "call", "value": "str",
+              "doc": "The node's path ('' the root, 'a', 'ad', ...)."
+            },
+            {
+              "name": "data", "type": "array", "default": null, "required": true, "pack": {"matrix_words": 0},
+              "kind_texts": ["TypeError: WaveletPacket.__setitem__: data must be an array of the node's shape", "TypeError: WaveletPacket.__setitem__: data must be an array of the node's shape", "TypeError: WaveletPacket.__setitem__: data must be an array of the node's shape", "TypeError: WaveletPacket.__setitem__: data must be an array of the node's shape", "", "", "", "TypeError: WaveletPacket.__setitem__: data must be an array of the node's shape"],
+              "stage": "call", "value": "array",
+              "doc": "The node's new coefficients, in the node's shape."
+            }
+          ],
+          "outputs": [
+            {"name": "data", "kind": "data", "dtype": "F32", "block": "FAMILY+4", "doc": "The node's coefficients as now held (Python returns None)."}
+          ]
         }
       ],
       "attributes": [
