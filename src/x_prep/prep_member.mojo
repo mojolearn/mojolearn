@@ -304,7 +304,8 @@ from core.member_labels import member_labels_encode, MEMBER_LABELS_TEXT
 from core.member_schema_text import schema_repr_text, schema_float_repr
 from core.native_string import unsafe_string_from_utf8_cstr
 # Scrublet (kind 19, lane M-PREP): the door's RUN, moved to x_prep (spec Q11), and its size checks
-from std.math import sqrt, nan
+from std.math import nan
+from core.d64_words import dsqrt64  # the owned float64 sqrt (lane mathlint, 2026-12-09)
 from neighbors.neighbors_entry_table import NeighborsEntryKey
 from x_prep.scrublet import db_round_half_even, db_check, DB_THRESHOLD_OK
 from x_prep.scrublet_run import (
@@ -6877,7 +6878,7 @@ def _fit_scrublet(slot: _Slot, call: _Call) raises:
     var automatic = w[7] == 0.0
     var seed = seed_of_word(w[9])  # the seed's int64 bits (prep.json Scrublet pack word_bits; parity-wiring, seeds W9)
     var m = Int(Float64(n) * ratio)
-    var k = db_round_half_even(0.5 * sqrt(Float64(n))) if w[10] == 0.0 else Int(w[2])
+    var k = db_round_half_even(0.5 * dsqrt64(Float64(n))) if w[10] == 0.0 else Int(w[2])
     var k_adj = db_round_half_even(Float64(k) * (1.0 + Float64(m) / Float64(max(n, 1))))
     db_check(n, genes_all, g, m, k, k_adj, comps)
     var cells = n + m
