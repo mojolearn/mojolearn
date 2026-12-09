@@ -133,6 +133,7 @@ from autograd.autograd_ops_frontend_run import (
     _SOP_CUSTOM_OP, _SOP_CUSTOM, _SOP_EMBEDDING, _SOP_TAKE, _SOP_GRADCHECK, _SOP_LOAD_CONTROL, _SOP_LOAD_WEIGHTS,
     _SOP_PG_OPTIMIZER, _SOP_PG_STATE_DICT, _SOP_PG_LOAD_STATE_DICT,
 )
+from autograd.autograd_ops_frontend_run import _SOP_UPLOAD  # lane doors-device (P13)
 from autograd.session_op_admit import SessionArgs, SessionArrays, SessionSink, session_eager, session_h
 # lane P1c2: DistributedProgram (kind 5) / PartitionedProgram (kind 6); that file imports nothing of this one
 from autograd.owned_program_member import (
@@ -865,6 +866,15 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
             requires_grad = a.truthy(0)
         sink.put_int(0, "result", session_input_tensor(s[], input, as_ids, query == _SOP_STATE, requires_grad))
         _ = input^
+        return
+    if query == _SOP_UPLOAD:
+        # lane doors-device (P13): Session.upload(x, a): the host array `a` (the block's first) written into tensor x's
+        # own words in place, refused for another shape (the old sequence device door's UPLOAD,
+        # bindings/sequence_device_native_pack.mojo:262-268); the answer is x itself
+        var h = session_h(a, 0)
+        var made = arrays.input(0, "a", s[].holds_ids(h))
+        s[].upload_into(h, made[0], made[1])
+        sink.put_int(0, "result", h)
         return
     if query == _SOP_SHAPE:
         var sh = s[].shape_nd(session_h(a, 0))

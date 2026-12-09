@@ -1010,6 +1010,34 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         self.ex.sync()
         self.steps.release_parked()
 
+    def holds_ids(self, h: Int) raises -> Bool:
+        """Whether tensor h holds int32 ids (Session.ids, Session.state with ids) rather than float32 words."""
+        return self.int_words[self._slot(h)]
+
+    def upload_into(mut self, h: Int, src: CastIn, shape: ShapeN) raises:
+        """Session.upload (lane doors-device, P13; the old sequence device door's UPLOAD, bindings/
+        sequence_device_native_pack.mojo:262): the caller's array written IN PLACE into tensor h's own words, cast on
+        the executor as `upload` casts (float32 words; int32 ids for an ids tensor). Its shape must be the tensor's
+        (refused in the door's words). A tensor that is a view of another's words (it owns none) is refused: writing
+        it would change the tensor it views. One upload; nothing else of the session changes."""
+        var slot = self._slot(h)
+        var have = self.shapes[slot]
+        var same = have.ndim == shape.ndim
+        for k in range(have.ndim if same else 0):  # small-loop(the tensor's rank: at most 8)
+            if have.d[k] != shape.d[k]:
+                same = False
+        if not same:
+            raise Error("ValueError: uploaded array shape does not match the device tensor")
+        if self.owned[slot] == 0:
+            raise Error("ValueError: Session.upload: the tensor is a view of another tensor's values; upload into "
+                        + "the tensor it views")
+        src.check("ops: upload")
+        var dst = FP(unsafe_from_address=self.owned[slot])
+        if self.int_words[slot]:
+            upload_cast_i32(self.ex, dst, src, "ops: upload")
+        else:
+            upload_cast(self.ex, dst, src)
+
     def download(mut self, h: Int, dst: FP) raises:
         """The tensor's rows x cols floats (row-major) into the caller's memory."""
         var slot = self._slot(h)

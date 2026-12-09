@@ -166,6 +166,9 @@ comptime _SOP_CONV_LINEAR = 145
 comptime _SOP_LSTM = 146
 comptime _SOP_GRU = 147
 comptime _SOP_RNN = 148
+# lane doors-device (P13): Session.upload(x, a), a host array written into an existing tensor in place
+# (autograd/ops_api.mojo `OpsSession.upload_into`; the old sequence device door's UPLOAD)
+comptime _SOP_UPLOAD = 149
 # nn-blocks-qkv begin: attention over explicit q, k, v (122); its own name code, clear of the shared 1xx run
 comptime _SOP_ATTENTION_QKV = 1122
 # nn-blocks-qkv end
