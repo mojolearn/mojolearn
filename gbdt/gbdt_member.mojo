@@ -2743,6 +2743,17 @@ def _argmax_into(src: Int, wide: Bool, rows: Int, cols: Int, dst: Int):
     host_parallelize(task, tasks)
 
 
+def _classes_loss_refusal(loss: String) -> String:
+    """`predict_classes`' refusal of a regression loss (one text for the call and its sizing; built on a refusal only)."""
+    return "mojolearn: predict_classes needs a classification loss; this model was fitted with '" + loss + "'."
+
+
+def _proba_loss_refusal(loss: String) -> String:
+    """`predict_proba`'s refusal of a loss with no probabilities (one text for the call and its sizing)."""
+    return ("mojolearn: predict_proba is defined for Logloss, CrossEntropy, MultiClass and MultiClassOneVsAll; this "
+        + "model was fitted with '" + loss + "'. Use predict() and apply the link yourself.")
+
+
 def _booster_classes(slot: _SlotPtr, call: _CallPtr) raises:
     """`GradientBoosting.predict_classes` (GB_FLAG_CLASSES), the door's `gbdt_predict_classes` moved: int64
     class codes rows x 1 into `call.dst`. FAST (the route's tier word 0): the resident direct-class kernels
@@ -2751,8 +2762,7 @@ def _booster_classes(slot: _SlotPtr, call: _CallPtr) raises:
     a binary loss, the softmax / sigmoid rows of a multi-output loss). The caller refused a regression loss."""
     ref loss = slot[].config.loss
     if not _multi_output(loss) and not _binary(loss):
-        raise Error("mojolearn: predict_classes needs a classification loss; this model was fitted with '"
-                    + loss + "'.")
+        raise Error(_classes_loss_refusal(loss))
     _require_fitted(slot, "predict_proba()")
     _x(slot, call)
     _dense(call[].dst, MEMBER_I64, "the predict_classes output")
@@ -2941,9 +2951,7 @@ def _proba(slot: _SlotPtr, call: _CallPtr) raises:
                         + String(slot[].classes))
         return
     if not _binary(loss):
-        raise Error("mojolearn: predict_proba is defined for Logloss, "
-                    + "CrossEntropy, MultiClass and MultiClassOneVsAll; this model was fitted with '"
-                    + loss + "'. Use predict() and apply the link yourself.")
+        raise Error(_proba_loss_refusal(loss))
     _require_fitted(slot, "predict_proba()")
     _x(slot, call)
     _dense(call[].dst, MEMBER_F64, "the predict_proba output")
@@ -3348,6 +3356,23 @@ def _member[I: GbdtMemberImage](operation: Int, address: Int) raises -> Int:
         else:
             loss = _loss_of_words(call)
             kind = _kind_word(_F64P(unsafe_from_address=call[].params)[0])
+        var booster = kind == _KIND_BOOSTER or kind == _KIND_FEATURE_FREQ or kind == _KIND_ORDERED
+        if (call[].flags & MEMBER_FAMILY_QUERY) != 0 and call[].block == GB_QUERY_CLASSES and booster:
+            # lane fix-trees-meta (smoke 2afcec3334: "GradientBoosting.predict_classes's output is not sized by the
+            # core"; OrderedRMSE / ExperimentalTwoLevelFeatureFreq predict_classes refused in other words): the query
+            # asked as itself (core/member_host_door.mojo `member_host_call_result`) is sized here: int64 rows x 1,
+            # rows X's; a regression loss refused first in `_booster_classes`' own words. Once per sizing
+            if not _multi_output(loss) and not _binary(loss):
+                raise Error(_classes_loss_refusal(loss))
+            call[].dst.rows = call[].x.rows
+            call[].out_cols = 1
+            call[].out_dtype = MEMBER_I64
+            return 0
+        if call[].flags == MEMBER_OP_PREDICT_PROBA and (kind == _KIND_FEATURE_FREQ or kind == _KIND_ORDERED):
+            # lane fix-trees-meta (smoke 2afcec3334: their predict_proba refused in other words, "a OrderedRMSE member
+            # has no predict_proba"): they inherit GradientBoosting.predict_proba, whose RMSE fit is refused in
+            # `_proba`'s words; the sizing refuses in the same words before any buffer is made
+            raise Error(_proba_loss_refusal(loss))
         if kind == _KIND_CLASSIFIER:
             # Two classes, one model dimension, before and after a fit.
             if call[].flags == MEMBER_OP_PREDICT:
