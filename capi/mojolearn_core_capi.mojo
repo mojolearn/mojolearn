@@ -122,6 +122,7 @@ from core.member_route_resolve import (
 from core.member_state_table import (
     MemberStatePtr, member_state_mint, member_state_at, member_state_find, MEMBER_STATE_LIBRARY,
     member_state_keep_owned,  # lane wiring-core: a construction owns the folds splitter its FOLD_PAIRS value made
+    member_state_add_index_base,  # lane wiring-core's index base step (moved to the core by old-python-core r4 R)
 )
 # lane wiring-core (parity-wiring's W6 defect): a kept RESULT owns the folds splitters its call made
 from core.result_store import result_hold_states, result_release_states
@@ -3229,36 +3230,15 @@ def mojolearn_estimator_attribute(estimator: Int, state: Int, attribute: Int, ds
             schema_attribute_copy(attr, dst, dst_bytes, dst_dtype)  # dst_dtype -1: as stored (ABI 6)
             if which >= 0 and e.attributes[which].positions and entry[].index_base != 0:
                 # lane wiring-core: the state's index base added to a read of positions, once, in the caller's dst
-                _add_base(dst, attr.rows * max(attr.cols, 1), dst_dtype if dst_dtype >= 0 else attr.dtype,
-                          entry[].index_base)
+                member_state_add_index_base(dst, attr.rows * max(attr.cols, 1),
+                                            dst_dtype if dst_dtype >= 0 else attr.dtype, entry[].index_base)
         return CAPI_OK
     except error:
         return _refused(String(error))
 
 
-def _add_base(dst: Int, count: Int, dtype: Int, base: Int):
-    """Lane wiring-core (coordinator's rule: no adapter shifts an index): THE INDEX BASE added once to `count`
-    positions of `dtype` at `dst` (a 1-based language's state: Julia, R). The core's "none" word -1 becomes 0, the
-    1-based languages' none inside an array. A float or int word per element; other dtypes are no positions."""
-    var mask = dtype & 0xFF
-    if mask == MEMBER_I64:
-        var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
-        for k in range(count):  # small-loop(the read's positions, once per read)
-            w[k] += Int64(base)
-    elif mask == MEMBER_I32:
-        var w = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dst)
-        for k in range(count):  # small-loop(the read's positions, once per read)
-            w[k] += Int32(base)
-    elif mask == MEMBER_F64:
-        var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst)
-        for k in range(count):  # small-loop(the read's positions, once per read)
-            w[k] += Float64(base)
-    elif mask == MEMBER_F32:
-        var w = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst)
-        for k in range(count):  # small-loop(the read's positions, once per read)
-            w[k] += Float32(base)
-
-
+# The index base step itself is core/member_state_table.mojo `member_state_add_index_base` (old-python-core r4 R: moved
+# from this file's `_add_base` so its fault arm has a Mojo driver).
 def _outputs_add_base(entry: MemberStatePtr, op: Int, method_query: Int, dst: MemberMatrix, second: MemberMatrix,
                       mut kept: List[ResultArray]) raises:
     """Lane wiring-core: a call's outputs of positions (SchemaMethod.out_positions bit k) in the state's index base:
@@ -3270,15 +3250,15 @@ def _outputs_add_base(entry: MemberStatePtr, op: Int, method_query: Int, dst: Me
         return
     var base = entry[].index_base
     if (pos & 1) != 0 and dst.data != 0:
-        _add_base(dst.data, dst.rows * max(dst.cols, 1), dst.dtype, base)
+        member_state_add_index_base(dst.data, dst.rows * max(dst.cols, 1), dst.dtype, base)
     if (pos & 2) != 0 and second.data != 0:
-        _add_base(second.data, second.rows * max(second.cols, 1), second.dtype, base)
+        member_state_add_index_base(second.data, second.rows * max(second.cols, 1), second.dtype, base)
     for k in range(len(m.out_names)):  # small-loop(the method's outputs: a handful)
         if ((pos >> k) & 1) == 0:
             continue
         for f in range(len(kept)):  # small-loop(the RESULT's fields)
             if kept[f].name == m.out_names[k]:
-                _add_base(Int(kept[f].data.unsafe_ptr()), kept[f].count(), kept[f].dtype, base)
+                member_state_add_index_base(Int(kept[f].data.unsafe_ptr()), kept[f].count(), kept[f].dtype, base)
 
 
 def _take_index_base(mut named: _Named) -> Int:
@@ -3304,14 +3284,14 @@ def _function_add_base(function: Int, outs: List[FunctionView], result: Int, bas
             continue
         if specs[k].positions:
             if visible < len(outs) and outs[visible].data != 0:
-                _add_base(outs[visible].data, outs[visible].rows * max(outs[visible].cols, 1), outs[visible].dtype,
-                          base)
+                member_state_add_index_base(outs[visible].data, outs[visible].rows * max(outs[visible].cols, 1),
+                                            outs[visible].dtype, base)
             elif result != 0:
                 var kept = result_at(result)
                 for f in range(len(kept[].arrays)):  # small-loop(the RESULT's fields)
                     if kept[].arrays[f].name == specs[k].name:
-                        _add_base(Int(kept[].arrays[f].data.unsafe_ptr()), kept[].arrays[f].count(),
-                                  kept[].arrays[f].dtype, base)
+                        member_state_add_index_base(Int(kept[].arrays[f].data.unsafe_ptr()), kept[].arrays[f].count(),
+                                                    kept[].arrays[f].dtype, base)
         visible += 1
 
 
